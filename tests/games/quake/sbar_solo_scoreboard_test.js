@@ -41,8 +41,13 @@ const FILE_STATE = {
 
 // Every test runs with FILE_STATE set and restores it after
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+// A test can ask to be told of each character, to see the state it is drawn in
+let onCharacter = null;
 TC_BindClient({
-  drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
+  drawCharacter: (x, y, c) => {
+    drawn.push({ x, y, c });
+    if (onCharacter !== null) onCharacter();
+  },
 });
 
 const XOFS = (drawGetVirtualWidth() - 320) >> 1;
@@ -142,57 +147,67 @@ stateTest(
 );
 
 stateTest(
-  "Sbar_DrawScrollString clips to the bar and keeps save/restore balanced",
+  "Sbar_DrawScrollString clips to the bar and a reset ends the clip",
   async () => {
-    const { drawInit, drawSetClipRect, drawResetClipping } = await import(
-      "../../../src/core/draw/gl_draw.ts"
-    );
-    const calls = [];
-    const ctx = {
-      save: () => calls.push("save"),
-      restore: () => calls.push("restore"),
-      beginPath: () => {},
-      rect: (x, y, w, h) => calls.push(`rect ${x} ${y} ${w} ${h}`),
-      clip: () => calls.push("clip"),
-      drawImage: () => {},
-      fillText: () => {},
-      fillRect: () => {},
-      setTransform: () => {},
-      clearRect: () => {},
+    const draw = await import("../../../src/core/draw/gl_draw.ts");
+    const { d2dList, D2D_B_CH, D2D_B_CLIP, D2D_B_CW, D2D_B_CX, D2D_B_CY } =
+      await import("../../../src/core/draw/draw2d.ts");
+
+    // The clip rectangle of each batch, in virtual pixels; null if unclipped
+    const clips = () => {
+      const scale = draw.drawGetUIScale();
+      const out = [];
+      for (let b = 0; b < d2dList.batchCount; b++) {
+        const o = b * 8;
+        const batch = d2dList.batches;
+        out.push(
+          batch[o + D2D_B_CLIP] === 0 ? null : [
+            batch[o + D2D_B_CX] / scale,
+            batch[o + D2D_B_CY] / scale,
+            batch[o + D2D_B_CW] / scale,
+            batch[o + D2D_B_CH] / scale,
+          ],
+        );
+      }
+      return out;
     };
-    try {
-      drawInit({ width: 640, height: 480, getContext: () => ctx });
-    } catch {
-      // no WAD in tests; only the overlay context matters here
-    }
 
     // A second clip replaces the first; a reset with no clip does nothing
-    calls.length = 0;
-    drawSetClipRect(0, 0, 10, 10);
-    drawSetClipRect(5, 5, 10, 10);
-    drawResetClipping();
-    drawResetClipping();
+    draw.drawBeginFrame();
+    draw.drawSetClipRect(0, 0, 10, 10);
+    draw.drawFill(0, 0, 1, 1, 0);
+    draw.drawSetClipRect(5, 5, 10, 10);
+    draw.drawFill(0, 0, 1, 1, 0);
+    draw.drawResetClipping();
+    draw.drawResetClipping();
+    draw.drawFill(0, 0, 1, 1, 0);
     assertEqual(
-      calls.join(","),
-      "save,rect 0 0 10 10,clip,restore,save,rect 5 5 10 10,clip,restore",
-      "clip calls",
+      JSON.stringify(clips()),
+      "[[0,0,10,10],[5,5,10,10],null]",
+      "clip rectangles",
     );
 
     cl.levelname = "An extremely long level name for scrolling";
     cl.worldmodel = { name: "maps/start.bsp" };
+    // a fill where each character goes puts the clip in force into the list
+    onCharacter = () => draw.drawFill(0, 0, 1, 1, 0);
     try {
       for (const gametype of [0, 1]) {
         cl.gametype = gametype;
-        calls.length = 0;
+        draw.drawBeginFrame();
         sbar.sbarSoloScoreboard();
         const xofs = gametype === 1 ? 0 : (drawGetVirtualWidth() - 320) >> 1;
+        const scroll = clips().filter((c) => c !== null);
         assertEqual(
-          calls.join(","),
-          `save,rect ${xofs} 0 320 ${drawGetVirtualHeight()},clip,restore`,
+          JSON.stringify(scroll),
+          JSON.stringify([[xofs, 0, 320, drawGetVirtualHeight()]]),
           "scroll clip, gametype " + gametype,
         );
+        draw.drawFill(0, 0, 1, 1, 0);
+        assertEqual(clips().at(-1), null, "the clip ended with the string");
       }
     } finally {
+      onCharacter = null;
       cl.gametype = 0;
     }
   },

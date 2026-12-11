@@ -1,6 +1,6 @@
 # Engine interfaces
 
-Built, except moving the fog state into `view` (decision 3), the `rdata` entity slot (decision 5), the `Draw2D` port (decision 6) and the debug view's final cut, which deletes `rSetDebugServerHooks` (3.1); status and open work: [codebase](../wiki/codebase.md). Full text with history: `git show fe7b366:docs/design/engine-interfaces.md`.
+Built, except moving the fog state into `view` (decision 3), the `rdata` entity slot (decision 5) and the debug view's final cut, which deletes `rSetDebugServerHooks` (3.1); status and open work: [codebase](../wiki/codebase.md). Full text with history: `git show fe7b366:docs/design/engine-interfaces.md`.
 
 The interfaces Phase 2 implements: the per-frame snapshot the renderer draws
 (`RenderFrame`), the map-lifetime calls (`RenderSession`), the `Renderer` port,

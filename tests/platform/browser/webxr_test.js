@@ -1283,24 +1283,18 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
   }
 });
 
-Deno.test("HUD quad texture is re-created on resize and released with the session", async () => {
+Deno.test("HUD quad shows the render side's target, swapped when it changes, and is released with the session", async () => {
   let ended = 0;
   let offers = 0;
-  let clock = 100;
 
   await withFakeXR(({ fake, scene, three }) => {
-    const canvas = {
-      width: 640,
-      height: 480,
-      getContext() {
-        return {};
-      },
-    };
+    // What the 2D pass offers while a session presents: its target's texture
+    const first = { name: "target 1" };
+    const source = { texture: first, width: 640, height: 480 };
     webxr.xrSetTestOverrides({
       renderer: fake.renderer,
       THREE: three.THREE,
-      overlayCanvas: canvas,
-      now: () => clock,
+      hud: source,
     });
     webxr.xrSetSessionEndCallback(() => {
       ended++;
@@ -1313,11 +1307,6 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     // Not in a session: nothing happens
     webxr.xrUpdateHUD();
     webxr.xrRenderHUD(camera);
-    assertEqual(
-      three.created.textures.length,
-      0,
-      "no texture outside a session",
-    );
     assertEqual(
       fake.renderer.renders.length,
       0,
@@ -1332,28 +1321,33 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
       false,
       "quad not in the world scene",
     );
-    assertEqual(hud().visible, false, "hidden until the first upload");
+    assertEqual(hud().visible, false, "hidden until the layer is there");
     webxr.xrRenderHUD(camera);
     assertEqual(
       fake.renderer.renders.length,
       0,
-      "nothing to draw before the first upload",
+      "nothing to draw before the layer",
     );
 
+    // The 2D pass has drawn nothing yet
+    source.width = 0;
     webxr.xrUpdateHUD();
-    assertEqual(three.created.textures.length, 1, "texture created");
-    assertEqual(hud().visible, true, "visible after upload");
-    assertEqual(
-      hud().material.map,
-      three.created.textures[0],
-      "texture on the material",
-    );
+    assertEqual(hud().visible, false, "no layer, no quad");
+    source.width = 640;
+
+    webxr.xrUpdateHUD();
+    assertEqual(hud().visible, true, "visible with the layer");
+    assertEqual(hud().material.map, first, "target on the material");
     assertEqual(
       hud().material.needsUpdate,
       true,
-      "first map recompiles the material",
+      "the first map recompiles the material",
     );
-    assertEqual(fake.renderer.initialized, 1, "uploaded to the GPU");
+    assertEqual(
+      three.created.textures.length,
+      0,
+      "the quad makes no texture of its own",
+    );
 
     webxr.xrRenderHUD(camera);
     assertEqual(fake.renderer.renders.length, 1, "HUD rendered");
@@ -1368,80 +1362,43 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
       "with the view camera",
     );
 
-    clock += 0.01;
-    webxr.xrUpdateHUD();
-    assertEqual(
-      three.created.textures.length,
-      1,
-      "same size keeps the texture",
-    );
-    assertEqual(fake.renderer.initialized, 1, "no upload within the interval");
-
-    clock += 0.03;
-    webxr.xrUpdateHUD();
-    assertEqual(
-      fake.renderer.initialized,
-      2,
-      "uploads again after the interval",
-    );
-
+    // The same target every frame changes nothing
     hud().material.needsUpdate = false;
-    canvas.width = 1280;
-    clock += 0.001;
     webxr.xrUpdateHUD();
-    assertEqual(
-      three.created.textures.length,
-      2,
-      "resized canvas gets a new texture",
-    );
-    assertEqual(
-      three.created.textures[0].disposed,
-      true,
-      "old texture disposed",
-    );
-    assertEqual(
-      hud().material.map,
-      three.created.textures[1],
-      "new texture on the material",
-    );
     assertEqual(
       hud().material.needsUpdate,
       false,
-      "swapping maps needs no recompile",
+      "the same target needs no recompile",
     );
-    assertEqual(fake.renderer.initialized, 3, "new texture uploads at once");
+
+    // A new size brings a new target: the quad follows it
+    const second = { name: "target 2" };
+    source.texture = second;
+    source.width = 1280;
+    source.height = 720;
+    webxr.xrUpdateHUD();
+    assertEqual(hud().material.map, second, "new target shown");
 
     const quad = hud();
     fake.fire("sessionend");
     assertEqual(hud(), undefined, "quad removed");
-    assertEqual(quad.material.map, null, "map cleared");
-    assertEqual(
-      three.created.textures[1].disposed,
-      true,
-      "texture disposed with the session",
-    );
     assertEqual(ended, 1, "session end callback called");
     assertEqual(scene.scale.value, 1, "scene scale restored");
     assertEqual(webxr.isXRActive(), false, "inactive");
 
-    webxr.xrUpdateHUD();
-    assertEqual(
-      three.created.textures.length,
-      2,
-      "no upload after the session",
-    );
-
-    // A new session uploads at once and recompiles for the new map
     quad.material.needsUpdate = false;
+    webxr.xrUpdateHUD();
+    assertEqual(quad.material.needsUpdate, false, "nothing after the session");
+
+    // A new session finds the target again
     fake.fire("sessionstart");
     assertEqual(hud(), quad, "same quad shown again");
     webxr.xrUpdateHUD();
     assertEqual(
-      fake.renderer.initialized,
-      4,
-      "first frame of a new session uploads",
+      quad.material.needsUpdate,
+      true,
+      "a new session sets the map again",
     );
-    assertEqual(quad.material.needsUpdate, true, "null to map recompiles");
     fake.fire("sessionend");
     webxr.xrSetSessionEndCallback(null);
   }, {

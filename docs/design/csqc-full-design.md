@@ -385,9 +385,9 @@ today:
   into the main canvas per frame (`beginView`, `renderView`, `endFrame`). Until
   PR 13, a second `renderscene` in one frame (split views, a
   picture-in-picture) prints once and is ignored.
-- **2D above the scene until PR 11.** `gl_draw.ts` draws to a Canvas 2D overlay
-  above the 3D canvas. In QSS, 2D drawn before `renderscene` is covered by the
-  scene; in Icaro it stays on top until PR 11 draws 2D on the GPU. AD draws
+- **2D above the scene.** `gl_draw.ts` appends to the 2D command list, which
+  the GPU pass draws after the whole 3D view (PR 11). In QSS, 2D drawn before
+  `renderscene` is covered by the scene; in Icaro it stays on top. AD draws
   its HUD after `renderscene`, so it is not affected.
 
 ### Entities in the scene

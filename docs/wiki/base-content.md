@@ -137,8 +137,8 @@ built.
   temporary folder by `TD_WithBasePak` (`tests/support/test_data.js`):
   `headless_client`, `headless_record`, `headless_game_dirs`, `max_msglen`,
   `stufftext_trust` and `url_config`. So do the tests that mount a pak
-  themselves and need nothing of LibreQuake's: `canvas2d_restore`,
-  `conback_version`, `gl_texturemode` and `stub_game` (which no longer skips
+  themselves and need nothing of LibreQuake's: `conback_version`,
+  `gl_texturemode` and `stub_game` (which no longer skips
   without LibreQuake). `protocol_icaro` (its data tests parse LibreQuake's
   `demo1.dem` and `demo3.dem`; the base has no demo), `dedicated_model_load` (it
   asserts warp polygons; the base's rooms have no water), `loose_cfg_exec` (its

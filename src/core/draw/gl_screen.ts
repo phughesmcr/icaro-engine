@@ -47,7 +47,6 @@ import {
   drawTileClear,
   type GLPic,
   glSet2D,
-  r_draw2d,
   scr_conalpha,
 } from "./gl_draw.ts";
 import {
@@ -724,7 +723,6 @@ export function scrInit(): void {
   cvarRegisterVariable(scr_conscale);
   cvarRegisterVariable(scr_crosshairscale);
   cvarRegisterVariable(scr_conalpha); // Ironwail registers it in Draw_Init
-  cvarRegisterVariable(r_draw2d);
   cvarRegisterVariable(scr_usekfont); // 2021 re-release
   cvarRegisterVariable(r_waterwarp);
   cvarRegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init

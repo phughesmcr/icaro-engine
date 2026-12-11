@@ -41,7 +41,7 @@ function stub_canvas(log) {
   return c;
 }
 
-// The page's canvases: a 640x480 WebGL view and its overlay
+// The page's canvas: a 640x480 WebGL view
 function stub_page(log) {
   return {
     gl: {
@@ -55,7 +55,6 @@ function stub_page(log) {
         },
       },
     },
-    overlay: { name: "overlay" },
   };
 }
 
@@ -64,26 +63,26 @@ const log = [];
 const page = stub_page(log);
 
 Deno.test({
-  name: "agent screen: RGBA pixels at a chosen size, overlay on top",
+  name: "agent screen: RGBA pixels at a chosen size, 2D layer on top",
   ...ENGINE_TEST,
   fn: () => {
     log.length = 0;
-    const a = agentScreenRGBA(page.gl, page.overlay, 84);
+    const a = agentScreenRGBA(page.gl, true, 84);
     assert(a.width === 84 && a.height === 63, "aspect kept: " + a.height);
     assert(a.data.length === 84 * 63 * 4, "RGBA bytes: " + a.data.length);
     const draws = log.filter((l) => l[0] === "drawImage").map((l) => l[1]);
-    assert(draws.join() === "gl,overlay", "draw order: " + draws);
+    assert(draws.join() === "gl", "the game canvas only: " + draws);
     const reads = log.filter((l) => l[0] === "getContext");
     // the file's first capture makes the canvas and its context
     assert(reads.length === 1, "one context: " + reads.length);
     assert(reads[0][2] === true, "a context for reading back");
 
     log.length = 0;
-    const b = agentScreenRGBA(page.gl, null, 64, 48);
+    const b = agentScreenRGBA(page.gl, false, 64, 48);
     assert(b.width === 64 && b.height === 48, "both sizes given");
     assert(
       log.filter((l) => l[0] === "drawImage").map((l) => l[1]).join() === "gl",
-      "no overlay when it is null",
+      "the 3D view alone without the overlay",
     );
     assert(
       !log.some((l) => l[0] === "createElement"),
@@ -91,22 +90,22 @@ Deno.test({
     );
     assert(!d2dPassSkipped(), "the 2D pass is back after a 3D-only frame");
 
-    const tiny = agentScreenRGBA(page.gl, null, 1, 1);
+    const tiny = agentScreenRGBA(page.gl, false, 1, 1);
     assert(tiny.width === SCREEN_MIN && tiny.height === SCREEN_MIN, "min");
-    const huge = agentScreenRGBA(page.gl, null, 1e6);
+    const huge = agentScreenRGBA(page.gl, false, 1e6);
     assert(huge.width === SCREEN_MAX, "max");
-    const def = agentScreenRGBA(page.gl, null, NaN, NaN);
+    const def = agentScreenRGBA(page.gl, false, NaN, NaN);
     assert(def.width === 84 && def.height === 63, "defaults");
 
     // A phone held upright: the height from the aspect is clamped too
     try {
       page.gl.width = 400;
       page.gl.height = 900;
-      const tall = agentScreenRGBA(page.gl, null, SCREEN_MAX);
+      const tall = agentScreenRGBA(page.gl, false, SCREEN_MAX);
       assert(tall.height === SCREEN_MAX, "tall: " + tall.height);
       page.gl.width = 4000;
       page.gl.height = 100;
-      const wide = agentScreenRGBA(page.gl, null, SCREEN_MIN);
+      const wide = agentScreenRGBA(page.gl, false, SCREEN_MIN);
       assert(wide.height === SCREEN_MIN, "wide: " + wide.height);
     } finally {
       page.gl.width = 640;
@@ -120,11 +119,11 @@ Deno.test({
   ...ENGINE_TEST,
   fn: () => {
     log.length = 0;
-    const url = agentScreenshot(page.gl, page.overlay, 320, "image/png");
+    const url = agentScreenshot(page.gl, 320, "image/png");
     assert(url.startsWith("data:image/png"), url);
     const out = log.find((l) => l[0] === "toDataURL");
     assert(out[3] === 320 && out[4] === 240, "size " + out[3] + "x" + out[4]);
-    agentScreenshot(page.gl, null, 8);
+    agentScreenshot(page.gl, 8);
     const small = log.filter((l) => l[0] === "toDataURL").at(-1);
     assert(small[3] === 32 && small[1] === "image/jpeg", "min 32, JPEG");
   },

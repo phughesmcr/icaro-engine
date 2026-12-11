@@ -374,8 +374,7 @@ that; it was not measured.
 moves.
 
 - **Candidates for the base** (boot, commands, protocol, server plumbing; they
-  name `GD_MAPS.level` or only mount the pak): `canvas2d_restore`,
-  `conback_version`, `gl_texturemode`, `guest_powers`, `host_cheat_args`,
+  name `GD_MAPS.level` or only mount the pak): `conback_version`, `gl_texturemode`, `guest_powers`, `host_cheat_args`,
   `host_cmd_ironwail_fixes`, `pr_precache_lazy_pak`, `protocol_icaro`,
   `sv_engine_fixes`, `trust_flags`, `url_config`, `loose_cfg_exec`,
   `server_lobby`, `max_msglen`, `stufftext_trust`, `changelevel_missing_map`,

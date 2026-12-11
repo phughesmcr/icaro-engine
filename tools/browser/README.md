@@ -195,8 +195,7 @@ message once. With it off nothing is queried or resolved.
 
 What it measures: the GPU's time inside the frame's render passes, summed (the
 clear, world, blend, warp and gamma passes). It is not the whole frame's GPU
-cost: it leaves out the 2D overlay canvas (HUD, menu and console, drawn on a
-separate canvas), copies outside passes and the compositor, and Chrome rounds
+cost: it leaves out copies outside passes and the compositor, and Chrome rounds
 timer queries (values come in about 0.01 ms steps). It is not the frame's
 latency, and it is not comparable between the two backends.
 

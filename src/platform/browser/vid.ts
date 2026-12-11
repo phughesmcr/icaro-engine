@@ -75,7 +75,7 @@ export function vidComputePixelRatio(
 }
 
 // Applies a changed vid_dprcap: a 'resize' event reaches vidResize and
-// gl_draw's overlay canvas, which both re-read vidGetPixelRatio. Called
+// gl_draw's screen size, which both re-read vidGetPixelRatio. Called
 // once a frame; it only compares numbers.
 export function vidCheckPixelRatio(): void {
   if (vid_dprcap.value === _appliedDprCap) return;
@@ -367,7 +367,7 @@ export function vidResize(
   // Re-read the pixel ratio: browser zoom and moving the window to a
   // screen with another DPI change it and fire 'resize'.
   r.setSize(c.width, c.height);
-  r.setPixelRatio(vidGetPixelRatio() * vidState.vidRenderScale);
+  r.setPixelRatio(vidGetPixelRatio());
 }
 
 // vidShutdown

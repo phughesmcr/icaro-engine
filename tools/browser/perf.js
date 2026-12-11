@@ -1007,7 +1007,7 @@ const report = {
       "before a value arrives, and frames drawn meanwhile have none), as " +
       "median, p95 and mean of those values; frameMedianMs is the median " +
       "frame time of that pass, so it shows what timing costs. Excludes the " +
-      "2D overlay canvas, copies outside passes and the compositor. null " +
+      "copies outside passes and the compositor. null " +
       "when the device can't time the GPU",
     main: "CDP Performance.getMetrics deltas over the timed pass, per " +
       "frame: TaskDuration (all main-thread tasks), ScriptDuration, " +

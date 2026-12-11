@@ -250,7 +250,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       cvarRegisterVariable(vid_vsync);
       await vidInit(hostBasepal, gammaval > 0 ? gammaval : null);
 
-      // Wire Draw externals before drawInit so overlay canvas gets correct size
+      // Wire Draw externals before drawInit, which reads the screen size
       drawSetExternals({
         vid: vid,
         hostBasepal,
