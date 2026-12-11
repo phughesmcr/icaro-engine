@@ -505,8 +505,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
     gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
     assertEqual(
       gl_playerskin.rGetPlayerSkinTexture(0),
-      skin,
-      "a sprite leaves the skin alone",
+      null,
+      "a sprite has no skin to translate",
     );
   } finally {
     d8to24table[64] = oldPalette[0];

@@ -499,7 +499,7 @@ function clNewTempEntity() {
   ent.forcelink = false;
   ent.model = null;
   ent.frame = 0;
-  ent.colormap = null;
+  ent.colormap = 0;
   ent.skinnum = 0;
   ent.effects = 0;
   ent.origin.fill(0);
@@ -509,7 +509,7 @@ function clNewTempEntity() {
   clVisedicts[clState.clNumvisedicts] = ent;
   clState.clNumvisedicts++;
 
-  ent.colormap = null; // vid.colormap
+  ent.colormap = 0; // vid.colormap
   return ent;
 }
 

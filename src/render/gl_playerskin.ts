@@ -15,37 +15,136 @@ import { rBound } from "../core/draw/r_bind.ts";
 
 // rTranslatePlayerSkin
 //
-// Translates a skin texture by the per-player color lookup.
-// For Three.js, builds a new texture with translated colors.
-// Stores the result in _playerSkinTextures[playernum] for gl_mesh.ts to use.
+// Translates a skin texture by the per-player colour lookup. For Three.js it
+// builds a texture with the translated colours. gl_mesh.ts draws it for any
+// alias entity whose colormap names the player (a player's own entity and
+// the corpses the progs copy it to), as Quakespasm-Spiked's r_alias.c does.
+// Textures are shared per player, model header and skin, not made per entity.
 
-const _playerSkinTextures: (QuakeTexture | null)[] = new Array(MAX_SCOREBOARD)
+interface PlayerSkin {
+  hdr: RenderAliasHeader;
+  skinnum: number;
+  texture: QuakeTexture;
+}
+
+/** Most translated skins one player keeps: a player model has one or two. */
+const MAX_SKINS_PER_PLAYER = 8;
+
+const _playerSkins: PlayerSkin[][] = Array.from(
+  { length: MAX_SCOREBOARD },
+  () => [],
+);
+
+// The skin of the player's own entity, as rTranslatePlayerSkin last made it.
+const _slotSkins: (QuakeTexture | null)[] = new Array(MAX_SCOREBOARD)
   .fill(null);
 
 export function rGetPlayerSkinTexture(playernum: number): QuakeTexture | null {
-  return _playerSkinTextures[playernum];
+  return _slotSkins[playernum];
 }
 
-// The colours each slot was last translated with, so gl_mesh.ts can
-// translate again for a new model header without reading the scoreboard.
+// The colours each slot was last translated with (cl.scores[].colors, passed
+// in by the client). They stay when the player leaves: QuakeWorld keeps a
+// leaver's corpses coloured, and the server no longer resets them.
 const _playerSkinColors = new Uint8Array(MAX_SCOREBOARD);
 
-/** gl_mesh.ts: translate again with the slot's last colours (new header). */
-export function rRetranslatePlayerSkin(playernum: number): void {
-  rTranslatePlayerSkin(playernum, _playerSkinColors[playernum]);
+/**
+ * The player's skin `skinnum` of `paliashdr` in the player's colours, made
+ * on first use and kept until the colours change. `null` when the model has
+ * no skin to translate (an MD5 can have none).
+ * @see Quakespasm-Spiked Quake/r_alias.c R_DrawAliasModel
+ */
+export function rGetPlayerSkin(
+  playernum: number,
+  paliashdr: RenderAliasHeader,
+  skinnum: number,
+): QuakeTexture | null {
+  if (paliashdr.numskins === 0) {
+    return null;
+  }
+  if (skinnum < 0 || skinnum >= paliashdr.numskins) {
+    skinnum = 0;
+  }
+  const skins = _playerSkins[playernum];
+  for (let i = 0; i < skins.length; i++) {
+    const skin = skins[i];
+    if (skin.hdr === paliashdr && skin.skinnum === skinnum) {
+      return skin.texture;
+    }
+  }
+  const texture = buildPlayerSkin(
+    paliashdr,
+    skinnum,
+    _playerSkinColors[playernum],
+  );
+  if (texture === null) {
+    return null;
+  }
+  if (skins.length >= MAX_SKINS_PER_PLAYER) {
+    const old = skins.shift()!;
+    if (_slotSkins[playernum] === old.texture) {
+      _slotSkins[playernum] = null;
+    }
+    old.texture.dispose();
+  }
+  skins.push({ hdr: paliashdr, skinnum, texture });
+  return texture;
 }
 
 /**
- * RenderSession.translatePlayerSkin. `colors` is cl.scores[playernum].colors,
+ * RenderSession.translatePlayerSkin: the player's colours changed (or the
+ * palette or gl_playermip did). `colors` is cl.scores[playernum].colors,
  * which the client passes in (the renderer no longer reads the scoreboard).
+ * Every skin made for the player is dropped and made again on use; the
+ * player's own entity's is made now.
  * @see WinQuake/gl_rmisc.c R_TranslatePlayerSkin
  */
 export function rTranslatePlayerSkin(playernum: number, colors: number): void {
+  // before anything can return: rGetPlayerSkin makes the other skins from it
+  _playerSkinColors[playernum] = colors;
+
   const clEntities = rBound.rWorld !== null ? rBound.rWorld.entities : null;
   if (clEntities === null) {
     return;
   }
-  _playerSkinColors[playernum] = colors;
+
+  const skins = _playerSkins[playernum];
+  for (let i = 0; i < skins.length; i++) {
+    skins[i].texture.dispose();
+  }
+  skins.length = 0;
+  _slotSkins[playernum] = null;
+
+  // locate the original skin pixels
+  const entity = clEntities[1 + playernum];
+  if (entity == null || entity.model == null) {
+    return; // player doesn't have a model yet
+  }
+
+  const model = entity.model;
+  if (model.type !== mod_alias) {
+    return; // only translate skins on alias models
+  }
+
+  // the skin of the header that is drawn: the .mdl's or its MD5's
+  const paliashdr = model.cache != null ?
+    modEnhancedAliasHeader(model) as RenderAliasHeader :
+    null;
+  if (paliashdr == null) {
+    return;
+  }
+  _slotSkins[playernum] = rGetPlayerSkin(playernum, paliashdr, entity.skinnum);
+}
+
+function buildPlayerSkin(
+  paliashdr: RenderAliasHeader,
+  skinnum: number,
+  colors: number,
+): QuakeTexture | null {
+  const original = paliashdr.texels[skinnum] as Uint8Array | null; // C: byte *
+  if (original == null) {
+    return null; // checked first: this runs every frame for such a skin
+  }
 
   const top = colors & 0xf0;
   const bottom = (colors & 15) << 4;
@@ -70,33 +169,6 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
     } else {
       translate[BOTTOM_RANGE + i] = bottom + 15 - i;
     }
-  }
-
-  // locate the original skin pixels
-  const entity = clEntities[1 + playernum];
-  if (entity == null || entity.model == null) {
-    return; // player doesn't have a model yet
-  }
-
-  const model = entity.model;
-  if (model.type !== mod_alias) {
-    return; // only translate skins on alias models
-  }
-
-  // the skin of the header that is drawn: the .mdl's or its MD5's
-  const paliashdr = model.cache != null ?
-    modEnhancedAliasHeader(model) as RenderAliasHeader :
-    null;
-  if (paliashdr == null || paliashdr.numskins === 0) {
-    return; // an MD5 can have no skin files
-  }
-
-  const skinnum = (entity.skinnum >= 0 && entity.skinnum < paliashdr.numskins) ?
-    entity.skinnum :
-    0;
-  const original = paliashdr.texels[skinnum] as Uint8Array | null; // C: byte *
-  if (original == null) {
-    return;
   }
 
   const inwidth = paliashdr.skinwidth;
@@ -142,11 +214,6 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
     }
   }
 
-  // Dispose previous translated texture for this player
-  if (_playerSkinTextures[playernum] != null) {
-    _playerSkinTextures[playernum].dispose();
-  }
-
   const texture = asQuakeTexture(
     new THREE.DataTexture(
       pixels,
@@ -159,9 +226,9 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
   texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
-  // gl_mesh.ts retranslates when the drawn header changes (an MD5 arriving
-  // or r_enhancedmodels toggled), as Ironwail's R_ENHANCEDMODELS_f does
+  // rGetPlayerSkin keys on the header, so an MD5 arriving or r_enhancedmodels
+  // toggled (Ironwail's R_ENHANCEDMODELS_f) gets a skin of its own
   texture._paliashdr = paliashdr;
 
-  _playerSkinTextures[playernum] = texture;
+  return texture;
 }
