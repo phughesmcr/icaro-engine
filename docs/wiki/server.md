@@ -29,7 +29,7 @@ server runs NetQuake physics.
 | Per-client entity visibility fields | QSS, FTE | partial | #867; a `viewmodelforclient` entity isn't drawn on its view (N25) |
 | More than 16 player slots | QSS | partial | the client reads 255 (#913); the server hosts 16 |
 | Clipping against rotated brush models | QSS, FTE | missing | so `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
-| 2021 rerelease saves (version 6) | IW | done | #PRNUM; `load <name> kex`; a save of another game says how to switch to it, where Ironwail switches (Icaro reloads the page) |
+| 2021 rerelease saves (version 6) | IW | done | #1036; `load <name> kex`; a save of another game says how to switch to it, where Ironwail switches (Icaro reloads the page) |
 | `sv_netsort`: nearest entities first past the client's cap | IW | missing | |
 | `map_checks` | IW | missing | |
 | `sv_gameplayfix_elevators` | IW | missing | the lift is blocked instead of nudging its rider up |
