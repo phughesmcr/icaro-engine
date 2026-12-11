@@ -34,7 +34,7 @@ as FTEQW's.
 | Particle effect, rain and snow builtins in the server's progs | QSS, FTE | done | #878, #887, #889, #892 |
 | CSQC HUD | IW | done | #510, #521 |
 | CSQC console, print, centerprint, damage and key hooks (`ConsoleCommand`, `Parse_Print`, `Parse_CenterPrint`, `Parse_Damage`, `InputEvent`), `+showscores` told to the program, and their builtins | QSS | done | PR 1 of the full CSQC (1022); not yet: `setpause`, `keynumtostring_omgwtf`, the `_menu` forms, the `vid_conwidth` and `vid_conheight` autocvars |
-| A program's `cmd` lines held until `begin` is sent, so Arcane Dimensions' `cmd csqcping` survives `spawn` | Icaro (QSS runs them at once) | done | PR 2 of the full CSQC (PR_NUMBER) |
+| A program's `cmd` lines held until `begin` is sent, so Arcane Dimensions' `cmd csqcping` survives `spawn` | Icaro (QSS runs them at once) | done | PR 2 of the full CSQC (1025) |
 | MenuQC | QSS, FTE | missing | |
 | Precache or `setmodel` during play | QSS, FTE | partial | a name already precached works (#871); a new one ends the map (N4) |
 | `tracebox`, and `traceline`'s extra `MOVE_*` flags and forms | QSS, FTE | missing | `traceline` takes id's four arguments; the flags are FTE's |
@@ -60,7 +60,7 @@ as FTEQW's.
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022) and 2 (PR_NUMBER) open | #1010 |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022) and 2 (1025) open | #1010 |
 
 Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
 gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
