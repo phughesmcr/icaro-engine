@@ -43,15 +43,17 @@ TURN credentials last 1 hour; a joiner renews them and restarts ICE over the
 data channel, and a host answers with its newest. The lobby Worker stops minting
 them once 31 days of relayed bytes reach a cap, or can't be read. An
 allowlisting lobby refuses an upgrade with no `Origin`, which can still be
-forged. One credential per session, a Turnstile token on repeated joins and
-usage alerts aren't done.
+forged, but a join also needs a Turnstile token when it is on. Credentials go
+to a session: a joiner's renewal needs the ticket its join was given and ends
+12 hours after the join, and the `ALERT_WEBHOOK_URL` secret gets a daily usage
+alert (#1005; `lobby/worker/README.md`).
 
 ### S6 (Medium) Room creation abuse
 
 Both browser-room lobbies refuse a public room whose name holds a link or a
 blocked word, refuse to host for an IP in `BLOCKED_HOSTS`, and cap each IP's
-idle sockets at 4. There is no sharding, report button or durable per-minute
-limit; a WAF rule is a dashboard step. Hosting takes a Turnstile token when it
+idle sockets at 4. There is no sharding or report button; the per-IP host, join
+and TURN-minting limits are kept in the Durable Object's storage (#1005). A WAF rule is a dashboard step. Hosting takes a Turnstile token when it
 is on (the check fails closed), room codes are 8 characters, and the lobby holds
 at most 500 rooms and 1000 open sockets (`RTC_LOBBY_LIMITS`; the per-IP limits
 are in `lobby/worker/README.md`, "Abuse limits").
@@ -84,7 +86,7 @@ fuzzed.
 
 | Actor                        | Can do today                                     | Gate                               |
 | ---------------------------- | ------------------------------------------------ | ---------------------------------- |
-| Anonymous web client         | Open 16 sockets per IP, list rooms, join by code | Origin (can be forged), rate limits |
+| Anonymous web client         | Open 16 sockets per IP, list rooms, join by code | Turnstile on join, Origin (can be forged), rate limits |
 | Room creator                 | Create 2 rooms per IP                            | Turnstile                          |
 | Joiner (guest)               | Chat; coop cheats with `sv_guestcheats 1` (S4)   | No `kick` or `pause`; flood limits |
 | Malicious host               | Listed `stuffcmd`s, grief (S1)                   | `SERVER_OK` allowlist              |

@@ -16,7 +16,7 @@ Icaro citations are `file:line` on `dev` at `bbcb183` (2026-11-26).
 
 ## Already decided
 
-- Keep `PROTOCOL_ICARO` (1015, `src/core/common/protocol_defs.ts:26`) as the base.
+- Keep `PROTOCOL_ICARO` (1015, `src/core/common/protocol_defs.ts:48`) as the base.
 - Add a capability word to the server hello.
 - Move Icaro's private svcs into a reserved range.
 - The client dispatches per protocol, with readers for NetQuake 15, FitzQuake
@@ -498,7 +498,7 @@ profile defines:
 - its temp-entity table, since TE numbers are game-layer too;
 - the entity and player bits it uses in the profile ranges (`PE` 24 to 30, `PF`
   20 to 22), with the fields they fill;
-- its stats: how many (`MAX_CL_STATS` is 32 in `src/core/common/engine_defs.ts:54`) and
+- its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/core/common/engine_defs.ts:99-100`) and
   which are strings;
 - its `svc_clientdata` layout;
 - its escape ids from `0x8000` up;

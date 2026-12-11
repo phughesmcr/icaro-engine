@@ -24,7 +24,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 | LibreQuake, the free stand-in for id's data | Icaro | done | #264, #266 |
 | A game chosen by its content's `icaro-module.txt` | Icaro | done | #692, #704 |
 | Icaro's own module and the shared menu screens | Icaro | done | #700, #702 |
-| A fork's game directory over Icaro's base, built and deployed | Icaro | done | `client-build-game`; see GAMEDEV |
+| A fork's game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game`, see GAMEDEV |
 | Adding a game on Icaro's base in Options, Game data | Icaro | missing | the panel handles mods of id's data only |
 
 ## Open issues
