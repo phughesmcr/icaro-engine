@@ -1928,7 +1928,7 @@ export function clParseClientdata(
 
   // Update client-side prediction with authoritative server state
   // This provides the base position/velocity for prediction to build on
-  if (cl.viewentity >= 1 && cl.viewentity < clEntities.length) {
+  if (cl.playerentity >= 1 && cl.playerentity < clEntities.length) {
     // QuakeWorld-style reconciliation baseline: the newest move the server
     // says it read
     if (cls.netcon != null && clMoveack >= 0) {
@@ -1943,7 +1943,7 @@ export function clParseClientdata(
 
     // Then set the server state on the newly acknowledged frame
     // This provides the base position/velocity for prediction replay
-    const ent = clEntities[cl.viewentity];
+    const ent = clEntities[cl.playerentity];
     clSetServerState(ent.msgOrigins[0], cl.mvelocity[0], cl.onground);
   }
 }
@@ -2535,6 +2535,11 @@ function clParseSvcSetview(_cmd: number) {
   }
   clEnsureEntities(num + 1);
   cl.viewentity = num;
+  // The server sends the client's own edict first (SV_SendServerinfo);
+  // later ones are cameras (Icaro: prediction keeps following the player).
+  if (cl.playerentity === 0) {
+    cl.playerentity = num;
+  }
 }
 
 function clParseSvcLightstyle(_cmd: number) {

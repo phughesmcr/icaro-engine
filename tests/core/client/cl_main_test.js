@@ -180,6 +180,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
     maxclients: cl.maxclients,
     num: cl.numEntities,
     view: cl.viewentity,
+    player: cl.playerentity,
     model: cl.modelPrecache[1],
   };
   const ent = clEntities[1];
@@ -204,6 +205,8 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       sv.active = true; // no client prediction: the camera is ent.origin
       cl.maxclients = 1;
       cl.viewentity = 1;
+      cl.playerentity = 1;
+      cl.playerentity = 1;
       cl.numEntities = 2;
       cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0 };
       cl.mtime[0] = 1.0;
@@ -236,6 +239,8 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       cl.maxclients = old.maxclients;
       cl.numEntities = old.num;
       cl.viewentity = old.view;
+      cl.playerentity = old.player;
+      cl.playerentity = old.player;
       cl.modelPrecache[1] = old.model;
       ent.model = oldEnt.model;
       ent.origin.set(oldEnt.origin);
@@ -406,6 +411,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     maxclients: cl.maxclients,
     num: cl.numEntities,
     view: cl.viewentity,
+    player: cl.playerentity,
     model: cl.modelPrecache[1],
     m0: cl.mtime[0],
     demo: cls.demoplayback,
@@ -444,6 +450,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     cls.demoplayback = false;
     cl.maxclients = 1;
     cl.viewentity = 1;
+    cl.playerentity = 1;
     cl.numEntities = 2;
     cl.mtime[0] = 1.0;
     const player = { name: "progs/player.mdl", flags: 0, synctype: 0 };
@@ -512,6 +519,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     cl.maxclients = old.maxclients;
     cl.numEntities = old.num;
     cl.viewentity = old.view;
+    cl.playerentity = old.player;
     cl.modelPrecache[1] = old.model;
     cl.mtime[0] = old.m0;
     cls.demoplayback = old.demo;
