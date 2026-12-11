@@ -805,6 +805,13 @@ Deno.test("client build: an external script is not hashed", () => {
   assert(scripts.length === 1 && scripts[0] === "a()", `${scripts}`);
 });
 
+Deno.test("client build: a script ends at an end tag with space before >", () => {
+  const scripts = Client_InlineScripts(
+    "<script>a()</script ><script>b()</SCRIPT\n>",
+  );
+  assert(scripts.join() === "a(),b()", `${scripts}`);
+});
+
 Deno.test("client build: Vite consumes the entry, index.html, src/ and static/vendor/", () => {
   for (
     const path of [
