@@ -112,7 +112,7 @@ export interface PakSyncReader extends PakReader {
 
 /**
  * Single directory entry inside a `.pak` archive (`WinQuake/common.c`
- * `Packfile`). Fields use `declare` to preserve V8 hidden-class layout.
+ * `packfile_t`). Fields use `declare` to preserve V8 hidden-class layout.
  * @see WinQuake/common.c packfile_t
  */
 export class Packfile {

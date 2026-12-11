@@ -561,7 +561,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   directory's loose files are searched before its own paks, and a game
   directory needs no pak, as in Quakespasm-Spiked; loose files in the data
   folder's `id1/` (when the pak is elsewhere) come after every pak, through
-  `COM_EnsureFile`.
+  `comEnsureFile`.
 - In room mode, reports its player count to the lobby on a structured stdout
   status line (`@@ICARO_STATUS`), on every change and at least every 5s
   (`ROOM_STATUS_INTERVAL_S`). That line is the lobby's only signal from the

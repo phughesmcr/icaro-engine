@@ -3,7 +3,7 @@
  * `defaultPakFs` (`src/core/pak/pak_fs.ts`) wired to `comArgsState`,
  * `pak_prefetch`, `sys`, `audioPort`, and `userdata_port`.
  *
- * Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/common.c; Ironwail Quake/host_cmd.c
+ * Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/common.c; Ironwail Quake/host_cmd.c; Quakespasm-Spiked Quake/common.c
  *
  * @module
  */

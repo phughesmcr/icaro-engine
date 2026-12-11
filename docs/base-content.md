@@ -216,7 +216,7 @@ from running the engine without each file, except where it says so.
 
 | File                                 | Loaded by                                                                  | Fails how                                                                                                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `gfx/pop.lmp`                        | `comCheckRegistered` (`src/core/common/common.ts`), from `comInit` in hostInit | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `comModified` (`COM_LoadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`COM_BaseIsOwnData`). See below. |
+| `gfx/pop.lmp`                        | `comCheckRegistered` (`src/core/common/common.ts`), from `comInit` in hostInit | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `comModified` (`COM_LoadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`comBaseIsOwnData`). See below. |
 | `gfx/palette.lmp` (768 bytes)        | `hostInit` (`host.ts`)                                                    | Warns. In the browser `vidInit` and `Draw_Init` then have no palette; what that draws was not tried.                                                                                      |
 | `gfx/colormap.lmp`                   | `hostInit`                                                                | Warns. Needed for lit alias models and the player colour translation.                                                                                                                      |
 | `gfx.wad`                            | `loadWad` (`client/cl_host.ts`), client hosts only                         | **Fatal** (`W_LoadWadFile: couldn't load gfx.wad`, as in C). Hosts with no client never load it.                                                                                           |
@@ -238,7 +238,7 @@ cost of setting the `registered` cvar to 1. The maintainer chose the other way
 (Decisions): the base ships no `pop.lmp` and `registered` stays 0.
 
 What lifts the check is `icaro-module.txt`, the file that names the game module,
-in the base's own `pak0.pak` (`COM_BaseIsOwnData`, `pak.ts`): such a base is not
+in the base's own `pak0.pak` (`comBaseIsOwnData`, `pak.ts`): such a base is not
 id's data. `comCheckRegistered` then passes for the base and for a game
 directory on it, which is no modified copy of id's shareware (decided on
 2026-12-04, for `GAMEDEV.md`'s game directories). For the same reason the `game`
@@ -458,7 +458,7 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   `<data>/icaro/id1/pak0.pak` (no network; it should take well under a second,
   not measured). Servers, `headlessInit` (`opts.base`), the desktop host and
   tools find it there, as they find `<data>/librequake/`.
-- **Tests**: build it in memory and mount it with `COM_OpenBlobPak`
+- **Tests**: build it in memory and mount it with `comOpenBlobPak`
   (`tests/support/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
   no data folder and no task run first. `gamedata/game_data.ts` gains the base's
   constants (`GD_BASE_PAK`, its map roles) beside LibreQuake's.

@@ -324,7 +324,7 @@ settings (10.8), and the agent (10.9a, 10.9b). Still there:
 - `svc_sellscreen` runs `help`, a command only Quake's module has.
 - The shared screens need Quake's box pictures (`gfx/box_*.lmp`, `bigbox.lmp`)
   and menu sounds (`misc/menu*.wav`) in the game's content.
-- `COM_ListMaps` leaves out maps of 32 KB or less unless asked, as QuakeSpasm
+- `comListMaps` leaves out maps of 32 KB or less unless asked, as QuakeSpasm
   does, so the `maps` command misses a game's small maps. Icaro's room menu asks.
 - The room menu wants episodes, so Icaro's module has one, "All levels".
 - The temp entities are Quake's, sounds included (`wizard/hit.wav`,
