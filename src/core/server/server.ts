@@ -187,6 +187,14 @@ export class Server {
   /** Ironwail server.h: Host_CheckAutosave's state (host.ts) */
   declare autosave: Autosave;
 
+  /**
+   * `models[index]`, for the world's queries (WorldSource)
+   * @see WinQuake/server.h server_t.models
+   */
+  model(index: number): Model | null | undefined {
+    return this.models[index];
+  }
+
   constructor() {
     this.active = false; // false if only a net client
 

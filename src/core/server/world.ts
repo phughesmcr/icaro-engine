@@ -305,7 +305,7 @@ export function svHullForEntity(
   const solid = ent.v.solid;
   const model: Model | null | undefined =
     solid === SOLID_BSP || solid === SOLID_BSPTRIGGER ?
-      world.source.models[ent.v.modelindex | 0] :
+      world.source.model(ent.v.modelindex | 0) :
       null;
 
   if (model !== null && model !== undefined && model.type === 0) { // mod_brush

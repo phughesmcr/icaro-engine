@@ -852,7 +852,7 @@ Deno.test("two worlds link their own edicts: a trace in one never meets the othe
       worldmodel: sv.worldmodel,
       edicts: prAllocEdicts(4, 105),
       numEdicts: 4,
-      models: sv.models,
+      model: (i) => sv.models[i],
       time: 1,
     });
     svClearWorld(other);

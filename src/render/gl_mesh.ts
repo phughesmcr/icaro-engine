@@ -20,6 +20,7 @@ import type { Model, MTriangle, STVert } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import {
   entScaleDecode,
+  LERP_EXPLICIT,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -617,6 +618,29 @@ export class LerpData {
 // it to GL_DrawAliasShadow for the same entity (QS passes it on the stack).
 export const aliasLerpData = new LerpData();
 
+/**
+ * The pose of a frame at an animation time in seconds, for an entity a CSQC
+ * program drew with explicit frames: a frame group's pose is the time over
+ * its interval, wrapped. A frame out of range is 0.
+ * Deviation: the second frame's group length is its own (QSS takes the first
+ * frame's).
+ * @see Quakespasm-Spiked Quake/r_alias.c R_SetupAliasFrame
+ */
+function rExplicitPose(
+  paliashdr: RenderAliasHeader,
+  frame: number,
+  time: number,
+): number {
+  if (frame >= paliashdr.numframes || frame < 0) frame = 0;
+  const info = paliashdr.frames != null ? paliashdr.frames[frame] : undefined;
+  if (info == null) return frame;
+  let pose = info.firstpose;
+  if (info.numposes > 1 && info.interval > 0) {
+    pose += (Math.trunc(time / info.interval) >>> 0) % info.numposes;
+  }
+  return pose < paliashdr.numposes ? pose : 0;
+}
+
 // rSetupAliasFrame -- johnfitz -- rewritten to support lerping
 //
 // Ported from: QuakeSpasm r_alias.c. Deliberate deviation for r_lerpmodels
@@ -640,6 +664,13 @@ export function rSetupAliasFrame(
         (e.model != null ? e.model.name : "") + "'\n",
     );
     frame = 0;
+  }
+
+  if ((e.lerpflags & LERP_EXPLICIT) !== 0) {
+    lerpdata.pose1 = rExplicitPose(paliashdr, frame, e.frame1time);
+    lerpdata.pose2 = rExplicitPose(paliashdr, e.frame2, e.frame2time);
+    lerpdata.blend = e.lerpfrac;
+    return;
   }
 
   let posenum: number;
