@@ -20,7 +20,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 | Mission packs and Quoth (`-hipnotic`, `-rogue`, `-quoth`) | id, QS | done | #277; they stack with other game directories (#846) |
 | 2021 rerelease and Dimension of the Machine | IW | partial | `?base=rerelease`; saves are on [server](server.md) |
 | `mapdb.json` episode list | IW | missing | the file only identifies the pak |
-| Rerelease bots and `.nav` monster pathing | KEX | missing | [design](../design/rerelease-bots-nav.md); `ex_walkpathtogoal` returns `PATH_ERROR`, as Ironwail's, and the bot builtins aren't bound |
+| Rerelease bots and `.nav` monster pathing | KEX | missing | [design](../design/rerelease-bots-nav.md); `ex_walkpathtogoal` returns `PATH_ERROR`, as Ironwail's, and the bot builtins aren't bound; design #1037 |
 | KEX fonts | KEX | missing | |
 | The rerelease ctf's team prompt (`ex_prompt`, `ex_promptchoice`, `ex_clearprompt`) | KEX | missing | `checkextension("EX_PROMPT")` is false, so ctf never calls them: it centerprints its MOTD and takes impulse 1, 2 or jump |
 | The rerelease ctf's score HUD (`ctfscores`) | KEX | missing | ctf stuffs `ctfscores <red> <blue> <flags>`, which Ironwail doesn't have either, so the console says "Unknown command" |
