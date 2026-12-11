@@ -541,7 +541,6 @@ export function rSetupGL(): void {
       _setupGLViewport,
       rRefdef.vrect,
       rRefdef.vrectScale,
-      vidState.vidRenderScale,
       _setupGLDrawingBufferSize.x,
       _setupGLDrawingBufferSize.y,
       vidState.renderer.getPixelRatio(),
@@ -900,32 +899,37 @@ function rViewBufferSize(): void {
     _setupGLViewport,
     rRefdef.vrect,
     rRefdef.vrectScale,
-    vidState.vidRenderScale,
     _setupGLDrawingBufferSize.x,
     _setupGLDrawingBufferSize.y,
     pixelRatio,
   );
-  _postViewSize[0] = Math.floor(_setupGLViewport[2] * pixelRatio);
-  _postViewSize[1] = Math.floor(_setupGLViewport[3] * pixelRatio);
+  // the view's rectangle on the canvas, times the render scale
+  _postViewSize[0] = Math.max(
+    1,
+    Math.floor(_setupGLViewport[2] * pixelRatio * vidState.vidRenderScale),
+  );
+  _postViewSize[1] = Math.max(
+    1,
+    Math.floor(_setupGLViewport[3] * pixelRatio * vidState.vidRenderScale),
+  );
 }
 
 /**
  * Port-only helper for rSetupGL's glViewport. Writes the Three.js viewport
  * (x, y, width, height in CSS pixels, top-left origin) for a view rectangle
- * in virtual 2D coordinates. vrectScale maps those to 2D overlay pixels;
- * renderScale (vidRenderScale, from ?scale=) is the WebGL buffer's size
- * relative to the overlay, so the result is the same at every render scale.
+ * in virtual 2D coordinates. vrectScale maps those to the canvas's pixels,
+ * which are the 2D drawing's too: a render scale below 1 shrinks the view's
+ * target (gl_postprocess.ts), not the canvas.
  */
 export function rVrectToViewport(
   out: Float64Array,
   vrect: VRect,
   vrectScale: number,
-  renderScale: number,
   bufferWidth: number,
   bufferHeight: number,
   pixelRatio: number,
 ): Float64Array {
-  const scale = vrectScale * renderScale;
+  const scale = vrectScale;
   let x = vrect.x * scale;
   let x2 = (vrect.x + vrect.width) * scale;
   let y = bufferHeight - vrect.y * scale;
@@ -1743,6 +1747,7 @@ export function rRenderView(): void {
       true,
       _postViewSize[0],
       _postViewSize[1],
+      vidState.vidRenderScale < 1,
     );
   } else {
     rPostprocessBeginView(vidState.renderer, false, 0, 0);

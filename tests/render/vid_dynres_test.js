@@ -384,7 +384,7 @@ Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
   withRenderer(0.5, (r, calls) => {
     vid.vidSetDynamicScale(0.7);
     if (!near(vidState.vidRenderScale, 0.35)) throw new Error("product");
-    if (calls.length !== 1 || !near(calls[0], 2 * 0.35)) {
+    if (calls.length !== 1 || !near(calls[0], 2)) {
       throw new Error(`setPixelRatio ${calls}`);
     }
     r.xr.isPresenting = true;

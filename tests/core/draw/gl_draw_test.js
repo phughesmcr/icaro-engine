@@ -149,9 +149,8 @@ Deno.test("r_draw2d 1 appends fills, fades and clips to the command list", async
   }
 });
 
-// The pass draws at the buffer's size, so a render scale below 1 (or no
-// renderer) keeps 2D on the overlay, which stays full size
-Deno.test("2D stays on the overlay with no renderer, below render scale 1 and with r_draw2d 0", async () => {
+// With no renderer there is no pass to draw the list
+Deno.test("2D stays on the overlay with no renderer and with r_draw2d 0", async () => {
   const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
   const { vidState } = await import("../../../src/platform/vid_state.ts");
   const renderer = vidState.renderer;
@@ -166,11 +165,8 @@ Deno.test("2D stays on the overlay with no renderer, below render scale 1 and wi
     vidState.renderer = {};
     vidState.vidRenderScale = 1;
     if (quadsAfterFill(() => {}) !== 1) throw new Error("not on the list");
-    if (quadsAfterFill(() => (vidState.vidRenderScale = 0.5)) !== 0) {
-      throw new Error("render scale 0.5 drew on the list");
-    }
-    if (quadsAfterFill(() => (vidState.vidRenderScale = 1.5)) !== 1) {
-      throw new Error("render scale 1.5 left the list");
+    if (quadsAfterFill(() => (vidState.vidRenderScale = 0.5)) !== 1) {
+      throw new Error("render scale 0.5 left the list");
     }
     draw.r_draw2d.value = 0;
     if (quadsAfterFill(() => {}) !== 0) throw new Error("r_draw2d 0");

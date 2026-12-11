@@ -128,10 +128,10 @@ export function vidResetPixelRatio(): void {
 // pixels, for weak GPUs such as smart-TV browsers. Clamped to 0.25..1;
 // missing or invalid values give 1 (full resolution).
 
-// WebGL drawing-buffer pixels per 2D overlay pixel: ?scale= (set once by
-// vidInit) times the dynamic resolution step (vidSetDynamicScale), divided
-// by r_scale (vidSetScaleDivisor). rSetupGL scales the view rectangle by it.
-// It is vidState.vidRenderScale.
+// The 3D view's pixels per canvas pixel: ?scale= (set once by vidInit) times
+// the dynamic resolution step (vidSetDynamicScale), divided by r_scale
+// (vidSetScaleDivisor). gl_postprocess.ts sizes the view's target by it. It is
+// vidState.vidRenderScale.
 let vidBaseScale = 1; // ?scale=
 let vidDynScale = 1; // vid_dynres step
 let vidScaleDiv = 1; // r_scale
@@ -145,18 +145,16 @@ export function vidSetTestRenderer(r: RendererLike, basescale: number): void {
   vidState.vidRenderScale = basescale;
 }
 
-// Recomputes vidRenderScale and resizes the drawing buffer. The canvas's CSS
-// size and the 2D overlay are unchanged.
+// Recomputes vidRenderScale. The canvas and the 2D drawing keep their size.
 function vidApplyRenderScale() {
   vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
   if (vidState.renderer === null) return;
   if (
     vidState.renderer.xr != null && vidState.renderer.xr.isPresenting === true
   ) return;
-  vidState.renderer.setPixelRatio(
-    vidGetPixelRatio() * vidState.vidRenderScale,
-  );
-  vidSetPixelated();
+  // the canvas stays full size: gl_postprocess.ts draws the 3D view into a
+  // smaller target, so the 2D drawing is sharp at any render scale
+  vidState.renderer.setPixelRatio(vidGetPixelRatio());
 }
 
 /**
@@ -172,9 +170,9 @@ export function vidSetDynamicScale(scale: number): void {
  * Ironwail r_scale (gl_screen.c SCR_UpdateScreen sets r_refdef.scale): the 3D
  * view is drawn at 1/divisor of the screen's pixels and stretched back with
  * nearest filtering. Ironwail renders to a smaller framebuffer and scales it
- * up (R_WarpScaleView); here the WebGL canvas is the smaller buffer, which
- * the browser stretches with image-rendering: pixelated. The divisor is
- * multiplied with ?scale= and vid_dynres rather than replacing them.
+ * up (R_WarpScaleView); so does gl_postprocess.ts's view target, which
+ * rGammaCorrect draws to the full-size canvas. The divisor is multiplied with
+ * ?scale= and vid_dynres rather than replacing them.
  */
 export function vidSetScaleDivisor(divisor: number): void {
   if (divisor === vidScaleDiv) return;
@@ -185,14 +183,6 @@ export function vidSetScaleDivisor(divisor: number): void {
 /** The screen's height in device pixels (Ironwail's vid.height). */
 export function vidPhysicalHeight(): number {
   return Math.floor(vid.height * vidGetPixelRatio());
-}
-
-// A lower-resolution buffer is stretched with hard pixel edges, not blurred
-function vidSetPixelated() {
-  if (canvas === null || canvas.style == null) return;
-  canvas.style.imageRendering = vidBaseScale < 1 || vidScaleDiv > 1 ?
-    "pixelated" :
-    "";
 }
 
 // The ?scale= render scale, read in url_config.ts
@@ -309,15 +299,12 @@ export async function vidInit(
   await vidState.renderer.init();
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
-  // vidParseRenderScale). The 2D overlay canvas in gl_draw.ts keeps the
-  // same vidGetPixelRatio, so menus and the HUD stay sharp.
+  // vidParseRenderScale), into a smaller target (gl_postprocess.ts). The
+  // canvas keeps vidGetPixelRatio, so menus and the HUD stay sharp.
   vidBaseScale = vidParseRenderScale(search);
   vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
   vidState.renderer.setSize(canvas.width, canvas.height);
-  vidState.renderer.setPixelRatio(
-    vidGetPixelRatio() * vidState.vidRenderScale,
-  );
-  vidSetPixelated();
+  vidState.renderer.setPixelRatio(vidGetPixelRatio());
   vidState.renderer.outputColorSpace = THREE.SRGBColorSpace;
   vidState.renderer.autoClear = false; // we manage clearing ourselves, like Quake did
   vidState.renderer.sortObjects = false; // we sort manually via BSP front-to-back

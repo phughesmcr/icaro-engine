@@ -25,9 +25,10 @@ const pp = await import("../../src/render/gl_postprocess.ts");
 const { rBBoxColor, rShowTrisMode } = await import(
   "../../src/render/gl_rdebug.ts"
 );
-const { rGammaCorrect, rPostprocessOwnsBlend } = await import(
-  "../../src/render/gl_gamma.ts"
-);
+const { rGammaCorrect, rPostprocessOwnsBlend, rPostprocessWanted } =
+  await import(
+    "../../src/render/gl_gamma.ts"
+  );
 await import("../../src/core/client/view.ts");
 const { gl_polyblend } = await import("../../src/render/glquake.ts");
 const { mod_alias, mod_brush, mod_sprite } = await import(
@@ -121,7 +122,7 @@ Deno.test("r_scale: Ironwail's CLAMP (1, (int)r_scale, vid.maxscale)", () => {
   assertEqual(vid_state_ns.vidMaxScale(2160), 9, "2160p");
 });
 
-Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () => {
+Deno.test("r_scale divides the 3D view with ?scale= and vid_dynres, not the canvas", () => {
   const hadWindow = "window" in globalThis;
   const oldWindow = globalThis.window;
   globalThis.window = { location: { search: "" }, devicePixelRatio: 2 };
@@ -147,7 +148,9 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "resized once");
     if (!near(vidState.vidRenderScale, 0.125)) throw new Error("0.5 / 4");
-    if (!near(calls[0], 2 * 0.125)) throw new Error(`pixel ratio ${calls}`);
+    if (!near(calls[0], 2)) {
+      throw new Error(`the canvas kept its size: ${calls}`);
+    }
     vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "no resize while unchanged");
 
@@ -269,6 +272,36 @@ Deno.test("r_showtris and r_showbboxes: Ironwail's modes and colours", () => {
   assertEqual(rBBoxColor(1, -1, 0), 0x7f800080, "no model");
   assertEqual(rBBoxColor(1, mod_brush, 50), 0x7f0000ff, "alive: red");
   assertEqual(rBBoxColor(-1, mod_brush, 50), 0x7fffffff, "negative: white");
+});
+
+Deno.test("a render scale below 1 draws the view into a smaller target, sampled with Nearest", () => {
+  const oldGamma = clFrame.v_gamma;
+  const oldContrast = clFrame.v_contrast;
+  const oldSoftemu = softemu.r_softemu.value;
+  const r = { setRenderTarget() {} };
+  try {
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
+    softemu.r_softemu.value = 0;
+    vid.vidSetTestRenderer(r, 1);
+    assertEqual(rPostprocessWanted(), false, "full scale, nothing to run");
+    vid.vidSetTestRenderer(r, 0.5);
+    assertEqual(rPostprocessWanted(), true, "scaled: the stretch is a pass");
+
+    pp.rPostprocessBeginView(r, true, 32, 24, true);
+    const scaled = pp.rPostprocessSource();
+    assertEqual(scaled.magFilter, 1003, "NearestFilter");
+    pp.rPostprocessEndView(r);
+    pp.rPostprocessPresented();
+    pp.rPostprocessBeginView(r, true, 64, 48, false);
+    assertEqual(pp.rPostprocessSource().magFilter, 1006, "LinearFilter");
+  } finally {
+    vid.vidSetTestRenderer(null, 1);
+    pp.rPostprocessContextRestored();
+    softemu.r_softemu.value = oldSoftemu;
+    clFrame.v_gamma = oldGamma;
+    clFrame.v_contrast = oldContrast;
+  }
 });
 
 Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => {

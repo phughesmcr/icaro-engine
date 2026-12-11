@@ -63,8 +63,8 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
   mounts them in place of the fetched URLs. It imports and exports saves,
   `config.cfg` and demos (`navigator.share` where the browser takes the file,
   else a download).
-- **22, dynamic resolution**: `vid_dynres` (default 0) steps the 3D view's
-  drawing buffer between 1 and 0.5 times `?scale=`, and leaves the 2D overlay
+- **22, dynamic resolution**: `vid_dynres` (default 0) steps the 3D
+  view's render target between 1 and 0.5 times `?scale=`, and leaves the 2D drawing
   sharp. It times frames on the frame loop's clock, averages blocks of them,
   believes a faster rate only once about 2 s of blocks agree, and gives the full
   scale back when two or more steps end at a floor that is no faster.
