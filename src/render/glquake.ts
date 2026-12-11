@@ -91,6 +91,14 @@ declare module "../core/draw/render_port.ts" {
 export type QuakeTexture = GpuTexture;
 
 /**
+ * Mints core's GpuTexture handle (a brand with no runtime form) from a
+ * texture built here, at an upload site.
+ */
+export function asQuakeTexture(texture: THREE.Texture): QuakeTexture {
+  return texture as QuakeTexture;
+}
+
+/**
  * An alias header as the renderer sees it: md5 is the MD5 replacement mesh
  * gl_md5.ts hangs on an .md5mesh header, and the rest are the caches gl_mesh.ts
  * and gl_md5.ts hang on a header (the culling sphere, the pose templates, the

@@ -29,7 +29,6 @@ import {
   vectorNormalize,
 } from "../core/common/mathlib.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../core/console/cmd.ts";
-import {} from "../core/console/cvar.ts";
 import { urlCfgAssetPathIsSafe } from "../platform/sys.ts";
 import {
   type DecodedImage,

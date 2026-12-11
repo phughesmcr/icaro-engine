@@ -92,8 +92,6 @@ Three.js is a [renderer](renderer.md) project.
   `cl_parse.ts`, `cl_fte.ts`, `cl_csqc.ts`, `part_script.ts`). The layer check
   reports cycles and doesn't fail on them.
 - No test catches a module global duplicated across files.
-- `src/render/` still bridges Three.js types with `as unknown as`, and
-  `gl_sky.ts` has an empty `import {}`.
 - The renderer still hangs its Three.js objects on underscore fields of
   entities, where [engine-interfaces](../design/engine-interfaces.md) planned
   one `rdata` slot for them.

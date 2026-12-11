@@ -1959,7 +1959,7 @@ export function rNewMap(): void {
   } else {
     // WinQuake memsets one static entity, so preserve its published identity.
     for (const key of Object.keys(rState.rWorldEntity)) {
-      delete (rState.rWorldEntity as unknown as Record<string, unknown>)[key];
+      Reflect.deleteProperty(rState.rWorldEntity, key);
     }
     Object.assign(rState.rWorldEntity, resetWorldEntity);
   }

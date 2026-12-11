@@ -31,15 +31,22 @@ interface BatchInternals {
   _mergedDrawCounts: Int32Array;
   _mergedDrawInstanceCounts: Int32Array;
   _mergedDrawCount: number;
+  _updateDrawParameters: DrawParameters;
 }
 
 /** Three.js's own method, kept to hand a batch that sorts or culls back to it. */
-const _stockUpdate = (THREE.BatchedMesh.prototype as unknown as {
-  _updateDrawParameters: DrawParameters;
-})._updateDrawParameters;
+const _stockUpdate = _internals(THREE.BatchedMesh.prototype)
+  ._updateDrawParameters;
+
+type BatchWithInternals = THREE.BatchedMesh & BatchInternals;
+
+/** @types/three leaves BatchedMesh's private members out. */
+function _internals(batch: THREE.BatchedMesh): BatchWithInternals {
+  return batch as BatchWithInternals;
+}
 
 type DrawParameters = (
-  this: THREE.BatchedMesh,
+  this: BatchWithInternals,
   camera: THREE.Camera,
   geometry: THREE.BufferGeometry,
   material: THREE.Material & { wireframe?: boolean },
@@ -69,18 +76,17 @@ const mergedUpdate: DrawParameters = function (
     _stockUpdate.call(this, camera, geometry, material, drawFormat);
     return;
   }
-  const self = this as unknown as BatchInternals;
-  if (!self._visibilityChanged) return;
+  if (!this._visibilityChanged) return;
 
   const index = geometry.getIndex();
   const bytesPerElement = index === null ? 1 : index.array.BYTES_PER_ELEMENT;
   const merged = drawFormat === "merged";
-  const starts = merged ? self._mergedDrawStarts : self._multiDrawStarts;
-  const counts = merged ? self._mergedDrawCounts : self._multiDrawCounts;
-  const instanceCounts = self._mergedDrawInstanceCounts;
-  const infos = self._instanceInfo;
-  const geometries = self._geometryInfo;
-  const indirect = self._indirectTexture.image.data;
+  const starts = merged ? this._mergedDrawStarts : this._multiDrawStarts;
+  const counts = merged ? this._mergedDrawCounts : this._multiDrawCounts;
+  const instanceCounts = this._mergedDrawInstanceCounts;
+  const infos = this._instanceInfo;
+  const geometries = this._geometryInfo;
+  const indirect = this._indirectTexture.image.data;
 
   let draws = 0;
   let runEnd = -1;
@@ -103,11 +109,11 @@ const mergedUpdate: DrawParameters = function (
     runEnd = start + range.count * bytesPerElement;
   }
 
-  self._indirectTexture.needsUpdate = true;
-  self._multiDrawCount = merged ? 0 : draws;
-  self._mergedDrawCount = merged ? draws : 0;
-  self._multiDrawBytesPerElement = bytesPerElement;
-  self._visibilityChanged = false;
+  this._indirectTexture.needsUpdate = true;
+  this._multiDrawCount = merged ? 0 : draws;
+  this._mergedDrawCount = merged ? draws : 0;
+  this._multiDrawBytesPerElement = bytesPerElement;
+  this._visibilityChanged = false;
 };
 
 /**
@@ -115,6 +121,5 @@ const mergedUpdate: DrawParameters = function (
  * (mergedUpdate). Call it once, right after creating the batch.
  */
 export function rMergeBatchDraws(batch: THREE.BatchedMesh): void {
-  (batch as unknown as { _updateDrawParameters: DrawParameters })
-    ._updateDrawParameters = mergedUpdate;
+  _internals(batch)._updateDrawParameters = mergedUpdate;
 }
