@@ -57,7 +57,7 @@
 // pak is found at once, so such a map signs on within a few frames, but the
 // caller must still yield to the event loop between frames while a level
 // loads, or those promises never run. headlessMap and headlessWaitSignon
-// do that (a macrotask between frames) and give up after max_frames.
+// do that (a macrotask between frames) and give up after maxFrames.
 //
 // Console output goes to console.log (sysPrintf), so stdout is not free for
 // a protocol: a stdio server has to redirect console.log.
@@ -565,20 +565,20 @@ const _nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
  * Steps frames, yielding to the event loop between them, until the client
  * has all its signon messages (cls.signon === SIGNONS). Use it after a level
  * change the game started (changelevel, a reconnect). Resolves with the
- * number of frames run; rejects after max_frames.
+ * number of frames run; rejects after maxFrames.
  */
 export async function headlessWaitSignon(
-  max_frames = 1000,
+  maxFrames = 1000,
   dt = HEADLESS_FRAMETIME,
 ): Promise<number> {
-  for (let frames = 0; frames < max_frames; frames++) {
+  for (let frames = 0; frames < maxFrames; frames++) {
     if (cls.signon === SIGNONS) return frames;
     headlessFrame(dt);
     await _nextTask();
   }
-  if (cls.signon === SIGNONS) return max_frames;
+  if (cls.signon === SIGNONS) return maxFrames;
   throw new Error(
-    "headless_wait_signon: no signon after " + max_frames + " frames",
+    "headless_wait_signon: no signon after " + maxFrames + " frames",
   );
 }
 
@@ -587,28 +587,28 @@ export async function headlessWaitSignon(
  * run, once the client has signed on to it. The signon count has to drop
  * first, so a client already in a level doesn't count as ready on the old
  * one while the map file is fetched. That relies on signon taking more than
- * one frame, as it does over loopback (one signon reply per frame). Rejects after max_frames (a missing map,
+ * one frame, as it does over loopback (one signon reply per frame). Rejects after maxFrames (a missing map,
  * or a hostError while spawning, which the frame loop prints and swallows).
  */
 export async function headlessMap(
   name: string,
-  max_frames = 1000,
+  maxFrames = 1000,
   dt = HEADLESS_FRAMETIME,
 ): Promise<number> {
   if (/["\s;]/.test(name) === true) {
     throw new Error("headless_map: bad map name " + JSON.stringify(name));
   }
   cbufAddText("map " + name + "\n");
-  for (let frames = 0; frames < max_frames; frames++) {
+  for (let frames = 0; frames < maxFrames; frames++) {
     headlessFrame(dt);
     await _nextTask();
     if (cls.signon !== SIGNONS) {
       return frames + 1 +
-        await headlessWaitSignon(max_frames - frames - 1, dt);
+        await headlessWaitSignon(maxFrames - frames - 1, dt);
     }
   }
   throw new Error(
-    "headless_map: " + name + " did not start after " + max_frames + " frames",
+    "headless_map: " + name + " did not start after " + maxFrames + " frames",
   );
 }
 
