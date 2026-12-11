@@ -14,9 +14,10 @@ import { Lobby_IpKey } from "../../lobby_protocol.ts";
 export function Lobby_OriginAllowed(origin, allowed) {
   // The list stops other sites' pages from using this lobby (and its TURN
   // relays) through their visitors' browsers, which always send Origin on a
-  // WebSocket upgrade. A non-browser client could forge the header, so
-  // requiring it is a speed bump for scripts (curl, a bare WebSocket
-  // library), not a lock: the rate limits are what hold them. Deno clients
+  // WebSocket upgrade. A non-browser client can send any Origin, so this
+  // is a filter for browsers, not a check on scripts (curl, a bare WebSocket
+  // library): Turnstile on hosting and joining, and the Durable Object's
+  // stored per-IP and per-session budgets, are what hold them. Deno clients
   // (the headless host, the agent MCP server) send no Origin, so they are
   // refused too, but they lose nothing: this lobby serves only rooms hosted
   // in browsers, and Deno has no RTCPeerConnection to join one. The Deno

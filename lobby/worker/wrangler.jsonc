@@ -24,12 +24,13 @@
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
-    // Turnstile on LOBBY_HOST (lobby/turnstile.ts): the game page's
+    // Turnstile on LOBBY_HOST and LOBBY_JOIN (lobby/turnstile.ts): the game page's
     // hostnames, never localhost here. The check is on only while the
     // TURNSTILE_SITEKEY secret is stored.
     "TURNSTILE_HOSTNAMES": "quake.anglezarke.games",
     // Pages allowed to open lobby sockets (src/gate.js), comma-separated.
-    // While it is set, a request with no Origin is refused too. Add
+    // While it is set, a request with no Origin is refused too. A browser
+    // filter only: a script can send any Origin (README.md, "Abuse limits"). Add
     // "http://localhost:8137" to test a local page against this lobby, or
     // pass --var LOBBY_ORIGINS: to wrangler dev to accept anything.
     "LOBBY_ORIGINS": "https://quake.anglezarke.games",
@@ -37,8 +38,8 @@
     // spending cutoff (src/turn_budget.js)
     "TURN_TTL_SECONDS": "600"
   },
-  // Per-IP limits that survive the Durable Object's hibernation (its own
-  // limits are in memory). Approximate and per Cloudflare location. Each
+  // Cheap per-IP filters in front of the Durable Object's exact limits,
+  // which it keeps in its storage. Approximate and per Cloudflare location. Each
   // namespace_id must be unique in the account. Past LOBBY_CONNECT_LIMIT
   // the Worker answers 429 without waking the object; past
   // LOBBY_TURN_LIMIT a host or joiner gets STUN only. If a deploy refuses
@@ -59,7 +60,8 @@
   // and TURNSTILE_SECRET, and TURN_KEY_ID and TURN_KEY_API_TOKEN for TURN
   // credentials, with TURN_ANALYTICS_ACCOUNT_ID and TURN_ANALYTICS_API_TOKEN
   // for the spending cutoff (without them there is no TURN).
-  // Optional var: TURN_CAP_GB (500, the default; README.md, "TURN").
+  // Optional vars: TURN_CAP_GB (500, the default) and TURN_ALERT_GB (half of
+  // it); optional secret: ALERT_WEBHOOK_URL (README.md, "Usage alert").
   // Optional secret: BLOCKED_HOSTS, client IPs that may not host a room,
   // comma-separated (README.md, "Room names and blocked hosts").
 }

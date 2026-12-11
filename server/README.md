@@ -678,9 +678,11 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   `rl_step`) on lq_e1m1: the spec against the vector, replay by seed, `truth`,
   the rewards and episode ends, and the Gymnasium env's call sequence over MCP
 - `../lobby/tests/lobby_rtc_test.js` — `../lobby/lobby_rtc.ts`: hosting, listing, joining, who
-  may signal whom, limits, pruning and restoring after hibernation
+  may signal whom, Turnstile on joins, renewal tickets, the TURN minting budget,
+  limits kept in storage, pruning and restoring after hibernation
 - `../lobby/tests/lobby_core_test.js` — The Cloudflare lobby's Durable Object
-  logic (`../lobby/worker/src/lobby_core.js`) with a fake `ctx`
+  logic (`../lobby/worker/src/lobby_core.js`) with a fake `ctx`, including
+  per-IP limits that outlive hibernation and the TURN usage alert
 - `../lobby/tests/gate_test.js` — The Cloudflare lobby Worker's
   checks before the Durable Object (`../lobby/worker/src/gate.js`: path,
   upgrade, Origin, per-IP connection limit) and its TURN minting limit
@@ -790,8 +792,15 @@ When it is on:
 - `LOBBY_HOST` (a room hosted in a browser) needs a token the same way. The
   hosting tab (`src/platform/browser/net/net_rtclobby.ts`) shows the widget over its running game,
   then registers again with the token.
+- `LOBBY_JOIN` for a room hosted in a browser needs a token too (action
+  `join_room`), checked again after Siteverify answers. The lobby then gives
+  the joiner a renewal ticket with its TURN credentials; a reconnect that sends
+  `{ "room": ..., "renew": <ticket> }` skips the widget, and `LOBBY_RENEW`
+  needs the ticket (`lobby/lobby_rtc.ts`).
 
-Listing and joining live rooms need no token.
+Listing rooms, and joining rooms hosted on a server, need no token. `Origin` is
+checked only to turn away other sites' pages in a browser; any other client can
+send whatever it likes, so the token and the per-IP budgets are the gate.
 
 To try it locally, the widget's hostname list in the Cloudflare dashboard must
 include `localhost`; then run `deno task lobby` with the real sitekey and secret

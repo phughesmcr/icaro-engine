@@ -823,6 +823,8 @@ Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_JOIN needs a token fo
     "challenge",
   );
   assertEqual(asked.closed.code, 1000, "no joiner without a token");
+  // Whatever Origin got it past the Worker, no token means no credentials
+  assertEqual(asked.sent.length, 1, "no LOBBY_ICE");
 
   const joinWs = await connect(core, "10.0.0.2");
   await core.message(

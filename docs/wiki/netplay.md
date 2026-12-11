@@ -56,9 +56,10 @@ Spectators are on [client](client.md), the 16-player limit on
   explained.
 - A client sees only its own packet loss. Loss toward the server, and other
   players' loss, need a protocol change.
-- TURN: credentials are minted for each host, join and renewal rather than one
-  per session; there are no usage alerts and no Turnstile check on joining; and
-  a forged `Origin` gets through.
+- TURN usage alerts reach the maintainer only through the `ALERT_WEBHOOK_URL`
+  webhook or the Worker's logs: Cloudflare has no TURN usage notification, and
+  its budget alerts need a pay-as-you-go account. A host's credential refresh
+  has no cap other than its room's life and the per-IP minting budget.
 - With the server on the page (`host_serverworker 0`), the hidden-tab ticks
   don't run while the host is in WebXR, and a shown host stalled by real window
   occlusion hasn't been tried. (unchecked)
@@ -70,9 +71,11 @@ Spectators are on [client](client.md), the 16-player limit on
   play-tested. (unchecked)
 - Whether every single-player start path runs `maxplayers 1` hasn't been
   checked. (unchecked)
-- The lobby's per-minute limits are approximate: the Durable Object's reset
-  when it hibernates and Cloudflare's count per location. A WAF rule is an
-  optional dashboard step.
+- The lobby's Workers rate-limit bindings are approximate (each Cloudflare
+  location counts on its own); they are only a first filter in front of the
+  Durable Object's stored limits. Its per-socket message limit resets when it
+  hibernates, and a write past the Free plan's daily storage quota is kept only
+  in memory. A WAF rule is an optional dashboard step.
 - Of the file names a server sends that the client fetches, only map, sky and
   alias model names are known to be checked.
 - The connect screen doesn't show which lobby host a join link uses.
