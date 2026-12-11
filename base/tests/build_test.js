@@ -21,7 +21,7 @@ import { Base_ReadSources } from "../gen/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
-// LibreQuake's gfx/palette.lmp, which is also byte-identical to id's
+// Quake's gfx/palette.lmp, as in id1/pak0.pak (public domain, THIRD_PARTY.md)
 const PALETTE_SHA256 =
   "6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe";
 
@@ -134,7 +134,6 @@ Deno.test("base: the pak holds the core files", () => {
   const pak = build();
   const names = directory(pak);
   const want = [
-    "docs/librequake-copying",
     "gfx.wad",
     "gfx/colormap.lmp",
     "gfx/conback.lmp",
@@ -196,25 +195,12 @@ Deno.test("base: the pak holds the core files", () => {
   assertEqual(rc.includes("\r"), false, "quake.rc is LF");
 });
 
-Deno.test("base: the palette is LibreQuake's, and the licence text ships with it", async () => {
+Deno.test("base: the palette is Quake's, as in id1's pak0.pak", async () => {
   const sources = Base_ReadSources(BASE_DIR);
   assertEqual(
     await webCryptoHex(sources.get("gfx/palette.lmp")),
     PALETTE_SHA256,
     "palette",
-  );
-  const licence = new TextDecoder().decode(
-    sources.get("docs/librequake-copying"),
-  );
-  assertEqual(
-    licence.includes("Contributors to the LibreQuake project"),
-    true,
-    "copyright line",
-  );
-  assertEqual(
-    licence.includes("Neither the name of the LibreQuake project"),
-    true,
-    "BSD 3-clause clause",
   );
 });
 

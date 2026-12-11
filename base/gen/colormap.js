@@ -6,7 +6,8 @@
 // palette itself, rows above it brighten (clamped to 255) and the last row is
 // black, then maps the result to the nearest palette colour (squared RGB
 // distance, the lowest index winning a tie). Fitted to LibreQuake's colormap,
-// whose 16384 bytes it reproduces exactly when given LibreQuake's palette.
+// whose 16384 bytes it reproduces exactly when given Quake's palette (the same
+// bytes as LibreQuake's).
 // Integer arithmetic only, so every engine and platform gives the same bytes.
 
 export const COLORMAP_SHADES = 64;
