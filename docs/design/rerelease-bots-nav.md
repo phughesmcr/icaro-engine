@@ -40,9 +40,10 @@ Every rerelease progs (`quakec`, `_hipnotic`, `_rogue`, `_ctf`, `_mg1`,
   engine's own (C++) bot update; `PostThink` may override the bot's usercmd.
 - `FL_ISBOT` (8192) is tested but never set by QC, so the engine sets it.
   Bots run the ordinary player functions: `PlayerPreThink` in ctf sets
-  `impulse 103` for a bot with no team (it picks one), `W_ChangeWeapon` lets a
-  bot pick its own weapon, `T_Damage` stops a coop bot hurting a human, mg1's
-  horde powerups skip bots. `FL_NO_BOTS` (65536) on an item hides it from
+  `impulse 103` for a bot with no team (it picks one), `Deathmatch_Weapon`
+  (the switch on picking a weapon up) leaves a bot to choose its own,
+  `T_Damage` stops a coop bot hurting a human, and mg1's `horde_key_touch`
+  ignores bots. `FL_NO_BOTS` (65536) on an item hides it from
   bots.
 
 ### The data
@@ -57,7 +58,7 @@ The rerelease's paks carry, under `bots/`:
 - `characters.txt`: 173 bot characters, each with a display name, a short
   name that the `addbot` console command takes, and shirt and pants colours.
 - `chats.txt`: chat lines by event, as localisation keys (`m_bot_chat_*`).
-- `settings_PC.txt` (and identical Consoles and Nintendo copies): six skill
+- `settings_PC.txt` (and byte-identical Consoles and Nintendo copies): six skill
   levels, practice to nightmare, each about 40 tunables in five groups:
   aiming, behaviours, movement, senses, weapons.
 - `weapons.txt`, `items.txt`, `monsters.txt`: how bots rate and use each
@@ -76,7 +77,9 @@ These files are id's data: never committed, quoted or used in tests.
 ## The `.nav` format
 
 Little-endian. QuakeNavSharp (jpiolho, MIT) documents versions 14 and 15;
-the rest was worked out against the shipped files. All 68 of versions 12-18
+the rest was worked out against the shipped files. The same author's Steam
+guide to the format (workshop item 2584757297) wasn't reachable from this
+session and may settle some of the inferred points below. All 68 of versions 12-18
 (the 67 map graphs and one test graph) parse this way, with every index in
 range, contiguous link runs and no bytes left over.
 
@@ -98,21 +101,28 @@ What is inferred:
 
 - **The v16+ header float** is 0.8 in id1 and ctf and 0.95 in mg3's dm1.
   Meaning unknown; kept raw.
-- **Node flag 256** appears only with "check for floor", on nodes over doors
-  and plats in single-player maps. Meaning unknown; kept raw.
+- **Node flag 256** is on 216 nodes in the single-player, horde and mg3 dm1
+  graphs, 96 of them with "check for floor"; the ones checked sit over doors
+  and plats. Meaning unknown; kept raw.
 - **The v18 link extra byte** is 0xff on all but seven links, which are 0x0f
   (all in ctf1). `teams.txt` caps teams at four, so it may be a team mask.
   Unknown; kept raw.
-- **Traversal points**: on a walk-off-ledge link the second point is at the
-  ledge edge and the third is the target node's origin, so they read as
-  world-space waypoints for the jump or drop.
-- **Edicts** tie a link to a brush entity it waits on. Their boxes are the
-  entity's absolute box as spawned: a door's or button's model bounds widened
-  by 2, and a `func_plat` at its lowered spawn position. The trailing
+- **Traversal points** are world coordinates whose roles depend on the link
+  type. Walk off ledge: the first is zero (unused), the second at the ledge
+  edge, the third the target node's origin. Long jump and barrier jump: a
+  run-up point near the source, the take-off point, and the landing near the
+  target. Elevator and manual jump: a point to one side of the source (where
+  to wait or approach, perhaps), the source node's origin, and the target's.
+- **Edicts** tie a link to a brush entity it waits on. Their boxes are a
+  brush model's bounds widened by 2 units on every side, at some position of
+  the entity: of the 478 edicts in the shipped graphs, 215 sit at the model's
+  map position, 176 differ only in height (plats, lifts, doors) and 87 are
+  elsewhere, every one of those the size of a button, train or secret door
+  (which move). The trailing
   integers (QuakeNavSharp's targetname and classname, then EntityId) are
   small negative numbers that match neither the entity's index in the map nor
   its edict number. They look like KEX's runtime string handles, so Icaro
-  finds the entity by its box instead (PR 2).
+  finds the entity by its box's size and position instead (PR 2).
 - **Node radius** (4 to 56, mostly 32) reads as how close counts as having
   reached the node.
 
@@ -128,9 +138,11 @@ and imports nothing.
 
 Loading for a map (PR 2):
 
-- The file is `bots/navigation/<map>.nav` in the game's search path, as KEX
-  and the Quake II rerelease name it. The first one found wins, so a mod's
-  own graph overrides id1's for a map of the same name, as for any file.
+- The file is `bots/navigation/<map>.nav`, as KEX and the Quake II
+  rerelease name it, and only from a search path at least as high as the one
+  the map's `.bsp` came from, as Quakespasm-Spiked takes a `.lit`
+  (`Mod_LoadLighting`). Without that rule, dopa's, mg1's, mg3's and rogue's
+  own `start.bsp` would get id1's `start.nav`, which is for another map.
 - `.nav` is already a deferred extension (`pak_readers.ts`): the browser
   fetches it only on demand. `PakFs.ensureFile` fetches it with
   `maps/<map>.bsp`, as it does `.lit` and `.ent`, so the server finds it
@@ -140,9 +152,12 @@ Loading for a map (PR 2):
   into a server-owned `svNav` that the next spawn replaces. A missing file is
   silent; a broken one prints the `KexNavError` message once and the map runs
   without a graph.
-- Edicts are resolved then: each is matched to the solid brush entity whose
-  `absmin`/`absmax` match its box within 2.5 units per side; an edict with no
-  match leaves its link usable. (**inferred**)
+- Edicts are resolved then, against brush entities (`model` `*n`) whose
+  model is the box's size (within 2.5 units per axis): the one whose
+  `absmin`/`absmax` match the box, else one with the same horizontal
+  footprint, else the nearest. An edict with no same-sized entity leaves its
+  link usable. (**inferred**; against the shipped maps every edict has a
+  same-sized candidate)
 - A spatial grid of node indices (cells of 256 units) answers "nearest node"
   without a scan; it is built once per map.
 - `src/core/` can't name Quake content, so the path lives in the engine

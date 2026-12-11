@@ -32,8 +32,8 @@ export const KEXNAV_NODE_UNDERWATER = 16;
 export const KEXNAV_NODE_HAZARD = 32;
 export const KEXNAV_NODE_CHECK_FLOOR = 64;
 export const KEXNAV_NODE_CHECK_SOLID = 128;
-// 256 is undocumented. It is set only beside KEXNAV_NODE_CHECK_FLOOR, on
-// nodes over doors and plats in the single-player maps; kept raw.
+// 256 is undocumented: set on some nodes of the single-player, horde and
+// Dawn of the Machine graphs, often over doors and plats; kept raw.
 
 /** Link types, as QuakeNavSharp names them. */
 export const KEXNAV_LINK_WALK = 0;
@@ -117,16 +117,18 @@ export interface KexNav {
   /** Index into the edicts of the first edict on the link, or -1. */
   readonly linkEdict: Int32Array;
   /**
-   * Three points (nine floats) per traversal, in world coordinates. For a
-   * walk-off-ledge link the second is at the ledge and the third is the
-   * target node's origin. (inferred from the files)
+   * Three points (nine floats) per traversal, in world coordinates, whose
+   * roles depend on the link type: for a walk-off-ledge link the first is
+   * zero, the second at the ledge and the third the target node's origin.
+   * (inferred from the files; see the design)
    */
   readonly traversalPoints: Float32Array;
   /** The link each edict belongs to. */
   readonly edictLink: Uint16Array;
   /**
-   * mins then maxs per edict: the brush entity's absolute box as it spawned
-   * (a model's bounds widened by 2 units), which is how a loader can find it.
+   * mins then maxs per edict: a brush model's bounds widened by 2 units, at
+   * the entity's map position or where it moves to; a loader finds the
+   * entity by this box's size and position.
    */
   readonly edictBox: Float32Array;
   /**
