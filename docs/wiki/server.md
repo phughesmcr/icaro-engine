@@ -55,6 +55,9 @@ without prediction; it predicts since #941.
   saves in browser storage haven't been tried. (unchecked)
 - Version 6 saves were tested with a hand-written file, not one the 2021
   rerelease wrote. (unchecked)
+- `load` doesn't clear the world edict before parsing it, nor clear and unlink
+  the edicts the map spawned past the save's last one, as Ironwail's
+  `Host_Loadgame_f` does (`ED_ClearEdict`).
 - The `sv_user.c` movement functions, `svMovestep`, `kill`, `pause`, `status`
   and `color` were audited from memory of the C, not against its source.
 - `sv_nostep` and the water-jump fix weren't compared with the reference

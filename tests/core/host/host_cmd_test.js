@@ -563,6 +563,39 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
   }
 });
 
+Deno.test("load takes a version 6 save of the running game directories, joined by ;", async () => {
+  const argv = comArgsState.comArgv;
+  const { quakeContent } = await import("../../../src/games/quake/content.ts");
+  // an unsafe map name stops the load just after the header
+  const save = (game) =>
+    KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n")
+      .replace("\nstart\n", "\n../evil\n");
+  const passes = (game) => {
+    localStorage.setItem("quake_save_kex", save(game));
+    const out = exec("load kex\n");
+    if (out.includes("Savegame has a bad map name: ../evil\n")) return true;
+    assertEqual(
+      out.includes('Savegame is for game "' + game + '"'),
+      true,
+      game + ": " + out,
+    );
+    return false;
+  };
+  try {
+    common.comSetContent(quakeContent); // its mission packs
+    common.comInitArgv(["quake", "-game", "mg1"]);
+    assertEqual(passes("mg1"), true, "mg1 running");
+    assertEqual(passes("id1"), false, "id1 under mg1");
+    common.comInitArgv(["quake", "-hipnotic", "-game", "quoth"]);
+    assertEqual(passes("hipnotic;quoth"), true, "a mission pack and a mod");
+    assertEqual(passes("quoth"), false, "the mod alone");
+  } finally {
+    localStorage.removeItem("quake_save_kex");
+    common.comSetContent(null);
+    common.comInitArgv(argv ?? []);
+  }
+});
+
 Deno.test("a level change asks for the loading plaque while still signed on (sv_main.c SV_SendReconnect)", async () => {
   const old = { state: client.cls.state, signon: client.cls.signon };
   const oldClient = gameClientState.client;
