@@ -65,8 +65,8 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 ## Open issues
 
-- Trails while paused, particles against water and fog, decal clipping and rain
-  on submodels haven't been compared with Quakespasm-Spiked.
+- The skyroom view draws no scripted or classic particles, so rain or fire
+  placed there is missing; Quakespasm-Spiked draws them.
 - `r_part_adaptive` doesn't limit id's own particles.
 - Whether the order of alpha passes should follow Ironwail's
   `R_GetEffectiveAlphaMode` is not settled.
@@ -79,7 +79,7 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969 |
+| Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969, #972, #976, #979, #980 |
 | FTE's stains on world surfaces (`r_stains`) | done | #970 |
 | A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
 
@@ -90,6 +90,9 @@ when it loaded (its lightmaps are then RGB), else grey.
 
 ## Decisions
 
+- Scripted particles add nothing while the game is paused.
+  Quakespasm-Spiked keeps adding to a lightning beam, and spawns a type's
+  `countextra` and `die 0` particles.
 - `r_lerpmodels`, `r_lerpmove` and `r_waterwarp` default to 0; QuakeSpasm and
   Ironwail use 1.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's

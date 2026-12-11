@@ -1215,7 +1215,8 @@ export function glCreateScriptParticleMaterial(
     depthWrite: false,
     transparent: true,
     side: THREE.DoubleSide,
-    fog: blend === "blend",
+    // QSS draws every scripted particle and decal with fog off
+    fog: false,
   });
   const tint = attribute("tint", "vec4");
   let colour: Vec3Node, alpha;
@@ -1248,15 +1249,6 @@ export function glCreateScriptParticleMaterial(
   // canvas does, so what's behind keeps its own
   material.blendSrcAlpha = THREE.ZeroFactor;
   material.blendDstAlpha = THREE.OneFactor;
-  // fog turns a premultiplied colour into its own, and fades what any other
-  // mode would add to or take from what's behind
-  const fog = densityFogFactor(_uSceneFogDensity);
-  const clear = float(1.0).sub(fog);
-  if (blend === "premul") {
-    colour = mix(colour, _fromSRGB(_uSceneFogColor).mul(alpha), fog);
-  } else if (blend === "adda" || blend === "invmoda") {
-    alpha = alpha.mul(clear);
-  } else colour = colour.mul(clear);
   material.colorNode = vec4(colour, alpha);
   return material;
 }

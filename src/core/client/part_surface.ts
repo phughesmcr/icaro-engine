@@ -224,7 +224,7 @@ export function runSurfaceEmitters(
     return;
   }
 
-  for (let i = 0; i < cl.numEntities; i++) {
+  models: for (let i = 0; i < cl.numEntities; i++) {
     const ent = clEntities[i];
     const model = ent.model;
     const from = model === null ? undefined : emitters.get(model);
@@ -242,7 +242,7 @@ export function runSurfaceEmitters(
       while (from.next[k] < from.time) {
         const { count, capacity } = particles;
         // no pool yet: the first drop makes it
-        if (capacity !== 0 && count >= capacity) return;
+        if (capacity !== 0 && count >= capacity) continue models;
         from.next[k] += 10000 / rate;
         drop(world, from, k, ent, time, vieworg);
       }
