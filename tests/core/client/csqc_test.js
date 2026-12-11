@@ -28,6 +28,7 @@ import {
 } from "../../../src/core/client/cl_parse.ts";
 import {
   cbufExecute,
+  cbufIsEmpty,
   cmdExecuteString,
   cmdFindCommand,
 } from "../../../src/core/console/cmd.ts";
@@ -43,11 +44,20 @@ import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import {
+  K_ALT,
+  K_ESCAPE,
   K_F11,
   K_F12,
+  key_console,
+  key_game,
   key_menu,
 } from "../../../src/platform/ports/input_port.ts";
-import { keybindings } from "../../../src/core/keys/key_tables.ts";
+import {
+  keybindings,
+  keyKeynumToString,
+} from "../../../src/core/keys/key_tables.ts";
+import { keyEvent } from "../../../src/core/keys/keys.ts";
+import { inAttack } from "../../../src/core/client/cl_input.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
   ev_function,
@@ -55,8 +65,10 @@ import {
   OP_ADD_F,
   OP_CALL0,
   OP_DONE,
+  OP_RETURN,
   OP_STORE_F,
   OP_STORE_S,
+  OP_STORE_V,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
   sbarDraw,
@@ -77,7 +89,19 @@ globalThis.window ??= { devicePixelRatio: 1 };
 
 // builtin numbers the programs use; 999 is pfFixme
 const BUILTINS = {
+  error: 10,
+  objerror: 11,
+  ftos: 26,
   etos: 65,
+  cprint: 338,
+  print: 339,
+  keynumtostring: 340,
+  stringtokeynum: 341,
+  getkeybind: 342,
+  isdemo: 349,
+  isserver: 350,
+  serverkey: 354,
+  findkeysforcommand: 521,
   break: 6,
   cvar: 45,
   localcmd: 46,
@@ -86,12 +110,27 @@ const BUILTINS = {
   fixme: 999,
 };
 
-const COUNTERS = ["n_init", "n_hud", "n_scores", "n_shutdown", "result"];
+const COUNTERS = [
+  "n_init",
+  "n_hud",
+  "n_scores",
+  "n_shutdown",
+  "n_cmd",
+  "n_print",
+  "n_center",
+  "n_damage",
+  "n_input",
+  "result",
+];
 
 /**
  * A program with the given CSQC functions, each a list of builtin calls
- * [ name, ...stringArgs ]. Each function counts its runs in a global; "result"
- * holds the last call's return.
+ * [ name, ...args ], or { calls, returns } to return a float too. An arg is a
+ * string constant, a number (an edict reference), { f } (a float), { prev }
+ * (the last call's string return, or { prev: "f" } its float) or { arg: i, k,
+ * f } (the function's own parm i: its string, or with f its float, k being
+ * the component of a vector). Each function counts its runs in a global;
+ * "result" holds the last call's return.
  */
 function program(functions, { crc = PROGHEADER_CRC } = {}) {
   const w = new ProgsWriter();
@@ -104,13 +143,42 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_DrawHud: "n_hud",
     CSQC_DrawScores: "n_scores",
     CSQC_Shutdown: "n_shutdown",
+    CSQC_ConsoleCommand: "n_cmd",
+    CSQC_Parse_Print: "n_print",
+    CSQC_Parse_CenterPrint: "n_center",
+    CSQC_Parse_Damage: "n_damage",
+    CSQC_InputEvent: "n_input",
   };
+  // the parms a function is called with, copied before a call overwrites them
+  const incoming = w.global(null, 0, 12);
 
-  for (const [fname, calls] of Object.entries(functions)) {
+  for (const [fname, spec] of Object.entries(functions)) {
+    const { calls, returns } = Array.isArray(spec) ? { calls: spec } : spec;
     const body = [[OP_ADD_F, ofs[counter[fname]], one, ofs[counter[fname]]]];
+    for (let i = 0; i < 4; i++) {
+      body.push([OP_STORE_V, parm(i), incoming + i * 3]);
+    }
     for (const [name, ...args] of calls) {
       builtins[name] ??= w.builtin(name, BUILTINS[name]);
       args.forEach((arg, i) => {
+        if (typeof arg === "object") {
+          if ("arg" in arg) {
+            body.push([
+              arg.f === true ? OP_STORE_F : OP_STORE_S,
+              incoming + arg.arg * 3 + (arg.k ?? 0),
+              parm(i),
+            ]);
+          } else if ("f" in arg) {
+            body.push([OP_STORE_F, w.float(arg.f), parm(i)]);
+          } else {
+            body.push([
+              arg.prev === "f" ? OP_STORE_F : OP_STORE_S,
+              OFS_RETURN,
+              parm(i),
+            ]);
+          }
+          return;
+        }
         // a number is passed as its int bits (an edict reference)
         const from = typeof arg === "number" ?
           w.int(arg) :
@@ -120,7 +188,10 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
       body.push([OP_CALL0 + args.length, builtins[name]]);
       body.push([OP_STORE_F, OFS_RETURN, ofs.result]);
     }
-    body.push([OP_DONE]);
+    // OP_DONE returns what is at global 0: a return value needs OP_RETURN
+    body.push(
+      returns !== undefined ? [OP_RETURN, w.float(returns)] : [OP_DONE],
+    );
     w.function(fname, {}, () => body);
   }
 
@@ -647,4 +718,303 @@ Deno.test("csqc: any other throw unloads too, and the next program runs", async 
   } finally {
     clShutdownCSProgs();
   }
+});
+
+// The console, print, damage and key hooks (Quakespasm-Spiked's)
+
+/** The engine runs `line` as the player typed it; returns the console text */
+function typed(line, source = srcCommand) {
+  return captured(() => cmdExecuteString(line, source));
+}
+
+Deno.test("csqc hooks: a registered command's line is the program's, else gamecode isn't running", () => {
+  const calls = [["print", "[cmd "], ["print", { arg: 0 }], ["print", "]"]];
+  const init = [["registercommand", "csqctest_a"]];
+  const g = load({
+    CSQC_Init: init,
+    CSQC_DrawHud: [],
+    CSQC_ConsoleCommand: { calls, returns: 1 },
+  });
+  try {
+    assertEqual(typed("csqctest_a one two"), "[cmd csqctest_a one two]");
+    assertEqual(g("n_cmd"), 1);
+    // a line a client sent is never the program's
+    assert(!typed("csqctest_a", 0).includes("[cmd"), "offered a client's line");
+    assertEqual(g("n_cmd"), 1, "ran for a client's line");
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  const g2 = load({
+    CSQC_Init: init,
+    CSQC_DrawHud: [],
+    CSQC_ConsoleCommand: { calls: [], returns: 0 },
+  });
+  try {
+    assert(
+      typed("csqctest_a x").includes(
+        'gamecode not running, cannot "csqctest_a"',
+      ),
+      "no refusal",
+    );
+    assertEqual(g2("n_cmd"), 1);
+  } finally {
+    clShutdownCSProgs();
+  }
+  // unloaded: the command is gone, and the hook with it
+  assert(cmdFindCommand("csqctest_a") === null, "left registered");
+});
+
+Deno.test("csqc hooks: input commands are offered first and +showscores is told", () => {
+  const swallow = (returns) =>
+    load({
+      CSQC_DrawHud: [],
+      CSQC_ConsoleCommand: { calls: [["print", { arg: 0 }]], returns },
+    });
+
+  let g = swallow(1);
+  try {
+    inAttack.state = 0;
+    assert(typed("+attack 112").includes("+attack 112"), "not offered");
+    assertEqual(inAttack.state & 1, 0, "+attack ran as well as the program");
+    assertEqual(g("n_cmd"), 1);
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  g = swallow(0);
+  try {
+    typed("+attack 112");
+    assertEqual(inAttack.state & 1, 1, "+attack didn't run");
+    typed("-attack 112");
+    assertEqual(inAttack.state & 1, 0, "-attack didn't run");
+    assertEqual(g("n_cmd"), 2);
+
+    // Sbar_CSQCCommand: the name only, from the game's own command (the
+    // engine's is the game's, so its effect isn't this test's to see)
+    assertEqual(typed("+showscores"), "+showscores");
+    assertEqual(typed("-showscores"), "-showscores");
+    assertEqual(g("n_cmd"), 4);
+  } finally {
+    clShutdownCSProgs();
+    inAttack.state = 0;
+  }
+  // without a program the commands are the engine's own
+  typed("+attack 112");
+  assertEqual(inAttack.state & 1, 1);
+  typed("-attack 112");
+});
+
+Deno.test("csqc hooks: server print goes whole lines to CSQC_Parse_Print", () => {
+  const printed = [
+    ["print", "<"],
+    ["print", { arg: 0 }],
+    ["ftos", { arg: 1, f: true }],
+    ["print", { prev: "s" }],
+    ["print", ">"],
+  ];
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Parse_Print: printed,
+  });
+  try {
+    const hook = clState.csqcParsePrint;
+    assert(hook !== null, "no hook");
+    assertEqual(captured(() => hook("hel")), "");
+    assertEqual(g("n_print"), 0, "ran for half a line");
+    assertEqual(captured(() => hook("lo\nwor")), "<hello\n2>");
+    assertEqual(captured(() => hook("ld\r\x01a\n")), "<world\r2><\x01a\n3>");
+    assertEqual(g("n_print"), 3);
+
+    // text held when the program goes comes out as it was
+    hook("tail");
+    assertEqual(captured(() => clShutdownCSProgs()), "tail");
+  } finally {
+    clShutdownCSProgs();
+  }
+  assert(clState.csqcParsePrint === null, "hook left");
+});
+
+Deno.test("csqc hooks: centerprint and damage are the program's to take", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Parse_CenterPrint: [["print", { arg: 0 }]],
+    CSQC_Parse_Damage: {
+      calls: [
+        ["ftos", { arg: 0, f: true }],
+        ["print", { prev: "s" }],
+        ["print", "/"],
+        ["ftos", { arg: 1, f: true }],
+        ["print", { prev: "s" }],
+        ["print", "/"],
+        ["ftos", { arg: 2, k: 1, f: true }],
+        ["print", { prev: "s" }],
+      ],
+      returns: 1,
+    },
+  });
+  try {
+    assertEqual(captured(() => clState.csqcParseCenterPrint("hi")), "hi");
+    assertEqual(g("n_center"), 1);
+    assertEqual(clState.csqcParseDamage(3, 4, 5, 6, 7), true);
+  } finally {
+    clShutdownCSProgs();
+  }
+  assert(clState.csqcParseCenterPrint === null, "hook left");
+  assert(clState.csqcParseDamage === null, "hook left");
+
+  // an answer of 0 leaves the hit to the engine
+  load({
+    CSQC_DrawHud: [],
+    CSQC_Parse_Damage: { calls: [], returns: 0 },
+  });
+  try {
+    assertEqual(clState.csqcParseDamage(1, 2, 3, 4, 5), false);
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the console's", () => {
+  const key = (down, k) => keyEvent(k, down);
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 1 },
+  });
+  const savedDest = keyState.keyDest;
+  const savedBinding = keybindings[113];
+  const savedTilde = keybindings[96];
+  try {
+    keyState.keyDest = key_game;
+    keybindings[113] = "echo csqctest_key";
+    keybindings[96] = "toggleconsole";
+    while (!cbufIsEmpty()) cbufExecute();
+
+    key(true, 113);
+    assertEqual(g("n_input"), 1, "a key down in the game");
+    assert(cbufIsEmpty(), "the binding ran for a swallowed key");
+    key(false, 113);
+    assertEqual(g("n_input"), 2, "a key up");
+
+    key(true, 96); // the console's key
+    key(false, 96);
+    assertEqual(g("n_input"), 2, "the console's key offered");
+    key(true, K_ESCAPE);
+    key(false, K_ESCAPE);
+    assertEqual(g("n_input"), 2, "Escape offered");
+
+    // only a release is offered outside the game
+    keyState.keyDest = key_console;
+    key(true, 113);
+    assertEqual(g("n_input"), 2, "a key down in the console");
+    key(false, 113);
+    assertEqual(g("n_input"), 3);
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
+    keybindings[113] = savedBinding;
+    keybindings[96] = savedTilde;
+    while (!cbufIsEmpty()) cbufExecute();
+  }
+  assert(keyState.csqcKeyHook === null, "hook left");
+
+  // a program that doesn't swallow it leaves the key to the engine
+  const g2 = load({
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 0 },
+  });
+  try {
+    keyState.keyDest = key_game;
+    keybindings[113] = "echo csqctest_key";
+    key(true, 113);
+    assertEqual(g2("n_input"), 1);
+    assert(!cbufIsEmpty(), "the binding didn't run");
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
+    keybindings[113] = savedBinding;
+    key(false, 113);
+    while (!cbufIsEmpty()) cbufExecute();
+  }
+});
+
+Deno.test("csqc builtins: key names, bindings and server keys", () => {
+  const saved = keybindings[113];
+  keybindings[113] = "+csqctest";
+  const results = [];
+  const show = (name, ...args) => [
+    [name, ...args],
+    ["print", { prev: "s" }],
+    ["print", "|"],
+  ];
+  const showf = (name, ...args) => [
+    [name, ...args],
+    ["ftos", { prev: "f" }],
+    ["print", { prev: "s" }],
+    ["print", "|"],
+  ];
+  try {
+    const out = captured(() => {
+      load({
+        CSQC_DrawHud: [],
+        CSQC_Init: [
+          ["print", "^"], // after the load's own text
+          ...show("keynumtostring", { f: 113 }),
+          ...show("keynumtostring", { f: 132 }),
+          ...showf("stringtokeynum", "alt"),
+          ...showf("stringtokeynum", "nosuchkey"),
+          ...show("getkeybind", { f: 113 }),
+          ...show("findkeysforcommand", "+csqctest"),
+          ...show("findkeysforcommand", "+csqctestnot"),
+          ...show("serverkey", "maxclients"),
+          ...show("serverkey", "nosuchkey"),
+          ...showf("isdemo"),
+          ["cprint", "csqctest centre"],
+        ],
+      });
+    });
+    results.push(...out.split("^")[1].split("|"));
+  } finally {
+    clShutdownCSProgs();
+    keybindings[113] = saved;
+  }
+  assertEqual(results[0], "q");
+  assertEqual(results[1], keyKeynumToString(K_ALT));
+  assertEqual(results[2], "132"); // the program's number, not Icaro's
+  assertEqual(results[3], "-1");
+  assertEqual(results[4], "+csqctest");
+  assertEqual(results[5], "113 -1"); // at least two keys, -1 pads
+  assertEqual(results[6], "-1 -1");
+  assertEqual(results[7], String(cl.maxclients));
+  assertEqual(results[8], "");
+  assertEqual(results[9], cls.demoplayback ? "1" : "0");
+});
+
+Deno.test("csqc builtins: objerror prints and the program carries on, error is a program error", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [["objerror", "csqctest oops"]],
+  });
+  try {
+    assertEqual(g("n_init"), 1);
+    assert(clHasCSQCHud(), "objerror unloaded the program");
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  let thrown = null;
+  const out = captured(() => {
+    try {
+      load({ CSQC_DrawHud: [], CSQC_Init: [["error", "csqctest boom"]] });
+    } catch (e) {
+      thrown = e;
+    }
+  });
+  assert(
+    /Program error/.test(String(thrown)),
+    "not a program error: " + thrown,
+  );
+  assert(out.includes("csqctest boom"), out);
+  assert(clQcvm.progs === null && clHasCSQCHud() === false, "still loaded");
+  assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 });

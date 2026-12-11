@@ -142,7 +142,7 @@ demos). On the player's own server they behave as in Ironwail.
 | ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `localcmd` #46     | `Cbuf_AddText`                | whole lines through `cbufAddUntrustedQCText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server |
 | `cvar_set` #72     | any cvar                      | `SERVER_OK` cvars only, not saved, restored on disconnect, as a stuffed command                                   |
-| `registercommand`  | adds a command, never removed | refuses existing names; capped; removed at shutdown (deviation, local too)                                        |
+| `registercommand`  | adds a command, never removed | refuses existing names; capped; removed at shutdown (deviation, local too); its line goes to `CSQC_ConsoleCommand` |
 | `autocvar_`        | creates the cvar if missing   | the same: an existing cvar is only read; a created one is never saved                                             |
 | `break` #6         | crashes on purpose            | prints (deviation, local too)                                                                                     |
 | `cvar` #45         | reads any cvar                | the same: a value can leave only through `cmd`, if the player's own program sends it                              |
@@ -197,7 +197,12 @@ Ironwail's whole client table (`pr_cmds.c`):
   `drawsetcliparea` 324, `drawresetcliparea` 325, `drawstring` 326,
   `stringwidth` 327, `drawsubpic` 328, `getstati` 330, `getstatf` 331,
   `getstats` 332, `getplayerkeyvalue` 348, `getplayerkeyfloat` (bound by name),
-  `registercommand` 352.
+  `registercommand` 352; and, with the console and event hooks of
+  [csqc-full-design](csqc-full-design.md) PR 1: `error` 10, `objerror` 11,
+  `freepic` 319, `cprint` 338, `print` 339, `keynumtostring` 340,
+  `stringtokeynum` 341, `getkeybind` 342, `isdemo` 349, `isserver` 350,
+  `serverkey` 354, `findkeysforcommand` 521, and `serverkeyfloat` and
+  `findkeysforcommandex` (bound by name).
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
   Ironwail registers for both VMs. Icaro has them in `src/core/progs/pr_builtins.ts`,
   for both tables to use.

@@ -4,7 +4,7 @@
  * scaling, and DOM-free structural paste/clipboard hooks. Contains zero ambient
  * singleton imports so isolated instances can be constructed in tests or tools.
  *
- * Origin: Icaro; WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
+ * Origin: Icaro; WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c; Quakespasm-Spiked Quake/keys.c
  *
  * @module
  */
@@ -631,6 +631,17 @@ export class KeySystem {
       return;
     }
 
+    // Quakespasm-Spiked CSQC_HandleKeyEvent: the client program may swallow a
+    // key in the game, or any release. Deviation: Escape (above) and the
+    // console's key are never offered, so a program cannot trap the player.
+    const csqcHook = this.state.csqcKeyHook;
+    if (
+      csqcHook !== null && (this.state.keyDest === key_game || !down) &&
+      !this.#isConsoleToggleKey(key) && csqcHook(down, key) === true
+    ) {
+      return;
+    }
+
     // Key-up events only release button commands (leading '+'), even in console mode.
     if (!down) {
       const kb = this.bindings.getBinding(key);
@@ -701,6 +712,14 @@ export class KeySystem {
         this.#fatalError("Bad key_dest");
       }
     }
+  }
+
+  /** Whether key is bound to toggleconsole, in any case */
+  #isConsoleToggleKey(key: number): boolean {
+    const kb = this.bindings.getBinding(key);
+    return kb !== null && kb.trimStart().toLowerCase().startsWith(
+      "toggleconsole",
+    );
   }
 
   /** Clears all held key flags and repeat counts (`WinQuake/keys.c` `Key_ClearStates`). */

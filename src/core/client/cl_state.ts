@@ -50,6 +50,32 @@ interface ClState {
   clClearState: () => void;
   /** cl_main.c CL_SignonReply, for cl_parse.ts; set by CL_Init */
   clSignonReply: () => void;
+  /**
+   * Not in C: the client program's CSQC_Parse_Print, while one is loaded. It
+   * takes a server's print and returns true when the program has it (cl_csqc.ts
+   * flushes text it held before a program unloaded).
+   * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParsePrint
+   */
+  csqcParsePrint: ((msg: string) => boolean) | null;
+  /**
+   * Not in C: CSQC_Parse_CenterPrint; true when the program took the text.
+   * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseCenterPrint
+   */
+  csqcParseCenterPrint: ((msg: string) => boolean) | null;
+  /**
+   * Not in C: CSQC_Parse_Damage (armor, blood, the origin's x, y and z); true
+   * when the program took the hit and the engine's view kick is skipped.
+   * @see Quakespasm-Spiked Quake/view.c V_ParseDamage
+   */
+  csqcParseDamage:
+    | ((
+      armor: number,
+      blood: number,
+      x: number,
+      y: number,
+      z: number,
+    ) => boolean)
+    | null;
 }
 
 function clNotInitialised(): void {}
@@ -64,4 +90,7 @@ export const clState: ClState = {
   clDisconnect: clNotInitialised,
   clClearState: clNotInitialised,
   clSignonReply: clNotInitialised,
+  csqcParsePrint: null,
+  csqcParseCenterPrint: null,
+  csqcParseDamage: null,
 };
