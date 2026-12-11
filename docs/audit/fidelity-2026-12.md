@@ -892,6 +892,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 31 (#968):** the `spark`, `linespark`, `sparkfan` and `texturedspark` shapes,
   the shape worked out for a type with no `type` or `texture`, and
   `r_part_sparks`, `r_part_sparks_trifan` and `r_part_sparks_textured`.
+- **Part 32:** QSS's draw order (what darkens, then what covers, then what
+  adds; type by type in activation order, decals with them), `spawnmode
+  syncfield` and `r_part_maxdecals`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

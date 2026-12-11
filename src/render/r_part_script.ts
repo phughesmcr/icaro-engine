@@ -15,9 +15,13 @@ import {
   pscriptRunParticleWeather,
   pscriptUpdateParticles,
 } from "../core/client/part_script.ts";
-import { decals, MAX_SCRIPT_DECALS } from "../core/client/part_decal.ts";
+import { decals } from "../core/client/part_decal.ts";
 import { runSurfaceEmitters } from "../core/client/part_surface.ts";
-import type { ParticleType } from "../core/client/part_type.ts";
+import {
+  type ParticleType,
+  pscriptEnterRunList,
+  runList,
+} from "../core/client/part_type.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import { glCreateScriptParticleMaterial } from "./gl_materials.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
@@ -76,13 +80,9 @@ interface Look {
 
 const looks: Look[] = [];
 const lookKeys = new Map<string, number>();
-/** The looks' indices, in drawing order */
-const order: number[] = [];
 const pictures = new Map<string, Picture>();
 /** the configs the pictures were last asked for with */
 let pictureGeneration = -1;
-/** How many each look has this frame, then where its next one goes */
-let counts = new Int32Array(64);
 
 const SORT = {
   subtract: 0,
@@ -236,14 +236,6 @@ function lookOf(t: ParticleType): number {
     };
     looks.push(look);
     lookKeys.set(key, l);
-    let at = order.length;
-    while (at > 0 && looks[order[at - 1]].sort > look.sort) at--;
-    order.splice(at, 0, l);
-    if (looks.length > counts.length) {
-      const grown = new Int32Array(counts.length * 2);
-      grown.set(counts);
-      counts = grown;
-    }
   }
   t.look = l;
   return l;
@@ -263,7 +255,6 @@ interface Group {
 /** A mesh of the particles or of the decals */
 interface Batch {
   /** indices or corners a quad or a triangle is drawn with */
-  readonly perPrimitive: number;
   /** the quads the particles have room for; unused by decals */
   quads: number;
   mesh: THREE.Mesh;
@@ -281,16 +272,16 @@ interface Batch {
   readonly groups: Group[];
 }
 
-let particleBatch: Batch | null = null;
-let decalBatch: Batch | null = null;
+let batch: Batch | null = null;
 
 /** The quads the particles have room for, which doubles as more are live */
 let quadRoom = 1024;
 
 /** The room needed now: never more than the pool holds */
 function quadsNeeded(): number {
-  while (quadRoom < particles.count) quadRoom *= 2;
-  return Math.min(quadRoom, particles.capacity);
+  const live = particles.count + decals.count;
+  while (quadRoom < live) quadRoom *= 2;
+  return Math.min(quadRoom, particles.capacity + decals.capacity);
 }
 
 function geometryOf(
@@ -329,25 +320,20 @@ function quadBuffers(max: number) {
 function meshOf(
   geometry: THREE.BufferGeometry,
   materials: THREE.Material[],
-  renderOrder: number,
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, materials);
   mesh.frustumCulled = false;
-  mesh.renderOrder = renderOrder;
   return mesh;
 }
 
 function newBatch(
   buffers: ReturnType<typeof quadBuffers>,
-  perPrimitive: number,
-  renderOrder: number,
 ): Batch {
   const { geometry, ...attributes } = buffers;
   const materials: MeshBasicNodeMaterial[] = [];
   return {
     ...attributes,
-    perPrimitive,
-    mesh: meshOf(geometry, materials, renderOrder),
+    mesh: meshOf(geometry, materials),
     count: 0,
     materials,
     sources: [],
@@ -357,8 +343,8 @@ function newBatch(
 }
 
 /**
- * Gives the particles room for what is live, or no more than a lowered pool
- * holds. Their mesh is new, over the old materials.
+ * Gives the batch room for what is live, or no more than lowered pools
+ * hold. Their mesh is new, over the old materials.
  */
 function fitBatch(batch: Batch, quads: number): void {
   if (batch.quads === quads) return;
@@ -367,34 +353,20 @@ function fitBatch(batch: Batch, quads: number): void {
   mesh.geometry.dispose();
   const { geometry, ...buffers } = quadBuffers(quads);
   Object.assign(batch, buffers);
-  batch.mesh = meshOf(geometry, batch.materials, mesh.renderOrder);
-}
-
-/** The triangles' buffers, made when the first decal is drawn */
-function createDecalBatch(): Batch {
-  const max = MAX_SCRIPT_DECALS;
-  const position = new THREE.BufferAttribute(new Float32Array(max * 9), 3);
-  const tint = new THREE.BufferAttribute(new Float32Array(max * 12), 4);
-  const uv = new THREE.BufferAttribute(new Float32Array(max * 6), 2);
-  const geometry = geometryOf(position, tint, uv);
-  // under the particles
-  return newBatch(
-    { geometry, position, tint, uv, quads: 0 },
-    3,
-    -1,
-  );
+  batch.mesh = meshOf(geometry, batch.materials);
 }
 
 /**
  * The look's place in the batch's materials, its material made anew when its
  * picture has arrived or changed
  */
-function slotOf(batch: Batch, l: number): number {
+function slotOf(batch: Batch, l: number, decal: boolean): number {
   const look = looks[l];
   const fallback = look.fallback;
   const source = look.picture?.texture ??
     (fallback === "ball" || fallback === "beam" ? fallback : madeUp(fallback));
-  const slot = batch.slots[l] ??= batch.materials.length;
+  const key = l * 2 + (decal ? 1 : 0);
+  const slot = batch.slots[key] ??= batch.materials.length;
   if (batch.sources[slot] === source) return slot;
   batch.materials[slot]?.dispose();
   const material = glCreateScriptParticleMaterial(
@@ -403,7 +375,7 @@ function slotOf(batch: Batch, l: number): number {
     // the fan's colour fades as its alpha does already
     look.premultiply && source !== madeUps.get("fan"),
   );
-  if (batch === decalBatch) {
+  if (decal) {
     // over the surface it lies on
     material.polygonOffset = true;
     material.polygonOffsetFactor = -1;
@@ -415,37 +387,54 @@ function slotOf(batch: Batch, l: number): number {
 }
 
 /**
- * Gives each look counted in `counts` its run of the batch, one after another
- * in drawing order, and leaves in `counts` where each run starts
+ * Gives each type in the run list its quads of the batch: what darkens, then
+ * what covers, then what adds, and within each in the list's order. Types with
+ * nothing to draw leave the list. Neighbours that look alike are one group.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
  */
 function layOut(batch: Batch): void {
+  let kept = 0;
+  for (let i = 0; i < runList.length; i++) {
+    const t = runList[i];
+    if (t.draws === 0) t.running = false;
+    else runList[kept++] = t;
+  }
+  runList.length = kept;
+
   const { geometry } = batch.mesh;
   let start = 0, runs = 0;
-  for (let i = 0; i < order.length; i++) {
-    const l = order[i];
-    const count = counts[l];
-    if (count === 0) continue;
-    const group = batch.groups[runs] ??= {
-      start: 0,
-      count: 0,
-      materialIndex: 0,
-    };
-    group.start = start * batch.perPrimitive;
-    group.count = count * batch.perPrimitive;
-    group.materialIndex = slotOf(batch, l);
-    geometry.groups[runs++] = group;
-    counts[l] = start;
-    start += count;
+  for (let sort = 0; sort < 3; sort++) {
+    for (let i = 0; i < runList.length; i++) {
+      const t = runList[i];
+      if (looks[t.look].sort !== sort) continue;
+      const slot = slotOf(batch, t.look, t.decal);
+      const count = t.draws;
+      if (runs > 0 && geometry.groups[runs - 1].materialIndex === slot) {
+        geometry.groups[runs - 1].count! += count * 6;
+      } else {
+        const group = batch.groups[runs] ??= {
+          start: 0,
+          count: 0,
+          materialIndex: 0,
+        };
+        group.start = start * 6;
+        group.count = count * 6;
+        group.materialIndex = slot;
+        geometry.groups[runs++] = group;
+      }
+      t.draws = start;
+      start += count;
+    }
   }
   geometry.groups.length = runs;
   batch.count = start;
 }
 
 /**
- * Decal `n` as the batch's next triangle
+ * Decal `n` as the batch's quad `quad`, whose other triangle has no area
  * @see Quakespasm-Spiked Quake/r_part_fte.c R_AddClippedDecal
  */
-function writeDecal(batch: Batch, n: number, triangle: number): void {
+function writeDecal(batch: Batch, n: number, quad: number): void {
   const d = decals;
   const t = d.type[n]!;
   vertices = batch.position.array as Float32Array;
@@ -461,19 +450,19 @@ function writeDecal(batch: Batch, n: number, triangle: number): void {
   for (let i = 0; i < 3; i++) {
     const v = n * 9 + i * 3;
     corner(
-      triangle * 3 + i,
+      quad * 4 + i,
       d.vertex[v] + (origin?.[0] ?? 0),
       d.vertex[v + 1] + (origin?.[1] ?? 0),
       d.vertex[v + 2] + (origin?.[2] ?? 0),
     );
-    uvs[triangle * 6 + i * 2] = (d.texcoord[n * 6 + i * 2] - s0) / width;
-    uvs[triangle * 6 + i * 2 + 1] = (d.texcoord[n * 6 + i * 2 + 1] - t0) /
+    uvs[quad * 8 + i * 2] = (d.texcoord[n * 6 + i * 2] - s0) / width;
+    uvs[quad * 8 + i * 2 + 1] = (d.texcoord[n * 6 + i * 2 + 1] - t0) /
       height;
     // premultiplied, the corner's share is of the whole colour
     const fade = Math.max(0, d.fade[n * 3 + i]);
     tint(
       batch,
-      triangle * 12 + i * 4,
+      quad * 16 + i * 4,
       1,
       d.rgba,
       n * 4,
@@ -481,8 +470,10 @@ function writeDecal(batch: Batch, n: number, triangle: number): void {
       t.premul === 2,
       look.premultiply ? fade : 1,
     );
-    if (!look.premultiply) batch.tint.array[triangle * 12 + i * 4 + 3] *= fade;
+    if (!look.premultiply) batch.tint.array[quad * 16 + i * 4 + 3] *= fade;
   }
+  const last = quad * 12;
+  vertices.copyWithin(last + 9, last + 6, last + 9);
 }
 
 /** A drawing buffer pixel's size a unit ahead of the view */
@@ -890,51 +881,47 @@ export function rDrawScriptParticles(scene: THREE.Scene | null): void {
     reloadPictures();
   }
 
-  counts.fill(0);
-  for (let n = 0; n < decals.count; n++) {
-    const l = lookOf(decals.type[n]!);
-    counts[l]++;
-  }
-  if (decals.count > 0) decalBatch ??= createDecalBatch();
-  if (decalBatch !== null) {
-    layOut(decalBatch);
-    for (let n = 0; n < decals.count; n++) {
-      const l = decals.type[n]!.look;
-      writeDecal(decalBatch, n, counts[l]++);
-    }
-    show(scene, decalBatch);
-  }
-
-  counts.fill(0);
+  for (let i = 0; i < runList.length; i++) runList[i].draws = 0;
+  for (let n = 0; n < decals.count; n++) count(decals.type[n]!);
   for (let n = 0; n < particles.count; n++) {
     const t = particles.type[n]!;
     if (t.shape === "invisible") continue;
     if (t.beam && particles.beamNext[n] < 0) continue;
-    const l = lookOf(t);
-    counts[l]++;
+    count(t);
   }
   const height = vid_state.renderer?.getDrawingBufferSize(_bufferSize).y ?? 0;
   pixelSize = height > 0 ?
     2 * Math.tan(r_refdef.fov_y * Math.PI / 360) / height :
     0;
   const quads = quadsNeeded();
-  if (particleBatch !== null) fitBatch(particleBatch, quads);
-  else if (particles.count > 0) {
-    particleBatch = newBatch(quadBuffers(quads), 6, 0);
+  if (batch !== null) fitBatch(batch, quads);
+  else if (particles.count > 0 || decals.count > 0) {
+    batch = newBatch(quadBuffers(quads));
   }
-  if (particleBatch !== null) {
-    layOut(particleBatch);
+  if (batch !== null) {
+    layOut(batch);
+    for (let n = 0; n < decals.count; n++) {
+      writeDecal(batch, n, decals.type[n]!.draws++);
+    }
     for (let n = 0; n < particles.count; n++) {
       const t = particles.type[n]!;
       if (t.shape === "invisible") continue;
       const next = t.beam ? particles.beamNext[n] : -1;
       if (t.beam && next < 0) continue;
-      const quad = counts[t.look]++;
-      if (t.beam) writeBeam(particleBatch, n, next, quad, cl.time);
-      else write(particleBatch, n, quad);
+      const quad = t.draws++;
+      if (t.beam) writeBeam(batch, n, next, quad, cl.time);
+      else write(batch, n, quad);
     }
-    show(scene, particleBatch);
+    show(scene, batch);
   }
+}
+
+/** One more for `t` to draw this frame */
+function count(t: ParticleType): void {
+  lookOf(t);
+  // what spawned it put it in the list, unless something else did
+  pscriptEnterRunList(t, false);
+  t.draws++;
 }
 
 /**
@@ -942,8 +929,7 @@ export function rDrawScriptParticles(scene: THREE.Scene | null): void {
  * one out
  */
 function show(scene: THREE.Scene, batch: Batch): void {
-  // vertices a primitive: a quad's 4, a triangle's 3
-  const corners = batch.count * (batch.perPrimitive === 6 ? 4 : 3);
+  const corners = batch.count * 4;
   if (corners === 0) {
     if (batch.mesh.parent !== null) scene.remove(batch.mesh);
     return;

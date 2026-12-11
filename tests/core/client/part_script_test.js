@@ -1,3 +1,8 @@
+import {
+  ParticleType,
+  pscriptEnterRunList,
+  runList,
+} from "../../../src/core/client/part_type.ts";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
@@ -1369,5 +1374,44 @@ Deno.test("the spark cvars turn shapes into lines, or draw nothing", () => {
     r_part_sparks.value = 1;
     r_part_sparks_trifan.value = 1;
     r_part_sparks_textured.value = 1;
+  }
+});
+
+/** Spawns one particle of each effect named, of the config `keys` */
+function spawnAll(keys, ...names) {
+  pscriptClearParticles();
+  r_particledesc.string = "classic";
+  rain(null, 1);
+  pscriptParseParticleEffectFile("test", keys);
+  for (const name of names) {
+    pscriptRunEffect(null, name, new Float32Array(3), null, 1, 1);
+  }
+}
+
+const dots = ["a", "b", "c"].map((name) =>
+  `r_part ${name}\n{\ncount 1\ndie 9\n}\n`
+).join("");
+
+Deno.test("a type joins the run list second at a point, as its first does", () => {
+  spawnAll(dots, "test.a", "test.b", "test.c", "test.b");
+  assertEqual(runList.map((t) => t.name).join(" "), "a c b");
+  const first = new ParticleType("test", "mark");
+  pscriptEnterRunList(first, true);
+  assertEqual(runList[0], first, "decals and trails go first");
+  pscriptClearParticles();
+  assertEqual(runList.length, 0);
+  assert(!first.running);
+});
+
+Deno.test("syncfield spawns around the model normals", () => {
+  const keys = "r_part field\n{\ncount 200\ndie 9\n" +
+    "spawnmode syncfield\nareaspread 100\nareaspreadvert 100\n}\n";
+  spawnAll(keys, "test.field");
+  assertEqual(particles.type[0].spawnParam1, 16, "the arm's length");
+  assertEqual(particles.count, 200);
+  for (let n = 0; n < particles.count; n++) {
+    // on a ball of the spread, give or take the arm
+    const r = Math.hypot(...particles.org.subarray(n * 3, n * 3 + 3));
+    assert(r > 83.9 && r < 116.1, "particle " + n + " at " + r);
   }
 });

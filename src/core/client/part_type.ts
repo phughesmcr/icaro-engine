@@ -219,6 +219,10 @@ export class ParticleType {
   beamTexStep = false;
   /** the renderer's index for its texture and blending, or -1 */
   look = -1;
+  /** it is in `runList` */
+  running = false;
+  /** the renderer's: how many it draws this frame, then where its next goes */
+  draws = 0;
   /** from a config loaded only because a name asked for it */
   weak = false;
 
@@ -284,4 +288,29 @@ export function addColourVariation(
     }
     rgba[at + j] += own * range + t.rgbChange[j] * age;
   }
+}
+
+/**
+ * The types with something to draw, in the order they are drawn in
+ * @see Quakespasm-Spiked Quake/r_part_fte.c part_run_list
+ */
+export const runList: ParticleType[] = [];
+
+/**
+ * Puts a type that isn't in the run list at its head, as for a trail or a
+ * decal, or second, as for a spawn at a point
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+export function pscriptEnterRunList(t: ParticleType, atHead: boolean): void {
+  if (t.running) return;
+  t.running = true;
+  runList.push(t);
+  const at = atHead ? 0 : Math.min(1, runList.length - 1);
+  for (let i = runList.length - 1; i > at; i--) runList[i] = runList[i - 1];
+  runList[at] = t;
+}
+
+export function pscriptClearRunList(): void {
+  for (let i = 0; i < runList.length; i++) runList[i].running = false;
+  runList.length = 0;
 }
