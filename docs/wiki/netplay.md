@@ -114,6 +114,19 @@ Spectators are on [client](client.md), the 16-player limit on
   player falling at 700 units a second below the map's floor): the replay lands
   on one side of something the server's move did not. That cause isn't found;
   it needs a recorded fall to replay. None had a dead player.
+- The rerelease ctf's grapple sets its owner's velocity from QuakeC every
+  0.1 s (up to 1000 units a second, `HookPull` in `quakec_ctf/hook.qc`), which
+  the client's movement can't predict. When the hook latches, and again when
+  it lets go, the view is corrected by about that speed times the round trip,
+  measured 2026-12-11 on ctf1 (two clients on `127.0.0.1`, one hooking in four
+  directions): up to 4 units at lag 0, 95 to 135 at lag 50 with jitter 10,
+  and 95 to 230 at lag 100. Past 64 units the view snaps rather than decays.
+  Between those two moments the per-move error stays small (p95 0.1 to 0.15,
+  at most 14). QuakeWorld's `pmove` doesn't model a grapple either, and its
+  client never smooths, so its view snaps at each latch and release too.
+  Hiding it would take an Icaro change (a larger smoothing limit for a
+  velocity the server set) or predicting the hook, which no reference engine
+  does. (unchecked in the browser)
 - A client sees only its own packet loss. Loss toward the server, and other
   players' loss, need a protocol change.
 - TURN usage alerts reach the maintainer only through the `ALERT_WEBHOOK_URL`
