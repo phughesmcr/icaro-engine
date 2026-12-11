@@ -35,7 +35,13 @@ the installed app (PWA), and static hosting. Phones and headsets are on
 
 ## Open issues
 
-- Safari and Firefox haven't been run. (unchecked)
+- Real Safari and Firefox haven't been run. Playwright's WebKit plays on both
+  renderers without errors; its Firefox wouldn't start
+  ([browser-check-2026-12-11-webkit](../browser-check-2026-12-11-webkit.md)).
+  (unchecked)
+- WebKit logs "Game data: The operation failed for an unknown transient
+  reason" when OPFS won't open, though the IndexedDB fallback works
+  (`udOpenStore`, `src/platform/browser/userdata.ts`).
 - A deployed build's CSP, compression and CDN caching haven't been checked.
   (unchecked)
 - Offline play hasn't been rechecked on a device since the libraries were

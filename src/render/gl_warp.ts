@@ -6,10 +6,8 @@ import { sysError } from "../platform/sys.ts";
 import { gl_subdivide_size } from "./glquake.ts";
 import { GLPoly, VERTEXSIZE } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
+import { FLT_MAX } from "../core/common/mathlib.ts";
 import type { Model, MSurface } from "../core/model/mod_types.ts";
-
-// <float.h> FLT_MAX: the largest finite 32-bit float
-const FLT_MAX = 3.4028234663852886e+38;
 
 export const skytexturenum = 0;
 

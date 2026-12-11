@@ -45,6 +45,9 @@ export interface FloorDivModResult {
 /** Pi constant preserved verbatim from `WinQuake/mathlib.h`. */
 export const M_PI: number = 3.14159265358979323846;
 
+/** The largest finite 32-bit float (`<float.h>` `FLT_MAX`). */
+export const FLT_MAX = 3.4028234663852886e+38;
+
 /**
  * Shared zero vector `[0, 0, 0]` (`WinQuake/mathlib.c`).
  * @see WinQuake/mathlib.c vec3_origin

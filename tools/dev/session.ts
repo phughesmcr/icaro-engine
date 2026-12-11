@@ -19,7 +19,8 @@
  * spawn (DEV_BACKENDS).
  */
 
-import { fileURLToPath } from "node:url";
+import { isAbsolute, join, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** A request line */
 export type DevRequest = { id: number; op: string; args: unknown[] };
@@ -56,6 +57,7 @@ export type DevOpenOptions = {
   headed?: boolean; // show the window (default false, unless HEADED=1)
   ref?: string; // serve this commit instead of the working tree
   checkout?: string; // serve the checkout in this folder (absolute path)
+  root?: string; // run the session from this worktree of this repository
   timeout?: number; // ms a request may take (default 120000); not sent on
 };
 
@@ -65,7 +67,10 @@ const CLOSE_TIMEOUT = 5_000;
 const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
 const STDERR_LINES = 40;
 
-type Backend = (dir: string) => { command: string; args: string[] };
+type Backend = (
+  dir: string,
+  root: URL,
+) => { command: string; args: string[] };
 
 /**
  * How each backend's child is started. dir is a temporary folder of the
@@ -73,7 +78,7 @@ type Backend = (dir: string) => { command: string; args: string[] };
  */
 const DEV_BACKENDS: Record<string, Backend> = {
   // No --allow-net: nothing in it can listen or connect. It writes only in dir.
-  headless: (dir) => ({
+  headless: (dir, root) => ({
     command: Deno.execPath(),
     args: [
       "run",
@@ -81,17 +86,71 @@ const DEV_BACKENDS: Record<string, Backend> = {
       "--allow-read",
       "--allow-write=" + dir,
       "--allow-env=ICARO_DATA,HOME,USERPROFILE",
-      "--config=" + fileURLToPath(new URL("deno.json", ROOT)),
-      fileURLToPath(new URL("tools/dev/headless_child.ts", ROOT)),
+      "--config=" + fileURLToPath(new URL("deno.json", root)),
+      fileURLToPath(new URL("tools/dev/headless_child.ts", root)),
       dir,
     ],
   }),
   // Node, as Playwright needs it (browser_backend.js)
-  browser: (dir) => ({
+  browser: (dir, root) => ({
     command: "node",
-    args: [fileURLToPath(new URL("tools/dev/browser_backend.js", ROOT)), dir],
+    args: [fileURLToPath(new URL("tools/dev/browser_backend.js", root)), dir],
   }),
 };
+
+// The folder a checkout's git data is shared from: its .git folder, or for a
+// worktree the one its .git file's gitdir names through commondir
+async function common_dir(root: string): Promise<string> {
+  const dotgit = join(root, ".git");
+  let info: Deno.FileInfo;
+  try {
+    info = await Deno.stat(dotgit);
+  } catch {
+    throw new Error("open: " + root + " is not a git checkout");
+  }
+  if (info.isDirectory === true) return await Deno.realPath(dotgit);
+  const text = await Deno.readTextFile(dotgit);
+  const named = /^gitdir: *(.+)$/m.exec(text);
+  if (named === null) throw new Error("open: " + root + " has no gitdir");
+  const gitdir = resolve(root, named[1].trim());
+  try {
+    const common = (await Deno.readTextFile(join(gitdir, "commondir"))).trim();
+    return await Deno.realPath(resolve(gitdir, common));
+  } catch {
+    return await Deno.realPath(gitdir);
+  }
+}
+
+/**
+ * The checkout a session runs from, as a folder URL: this one, or the absolute
+ * path of another worktree of the same repository (`git worktree add`). Any
+ * other folder is refused, since its scripts would run here.
+ */
+export async function dev_root(
+  root: string | undefined,
+  here = fileURLToPath(ROOT),
+): Promise<URL> {
+  if (root === undefined) return ROOT;
+  if (isAbsolute(root) === false) {
+    throw new Error("open: root is an absolute path");
+  }
+  const real = await Deno.realPath(root).catch(() => {
+    throw new Error("open: no folder " + JSON.stringify(root));
+  });
+  if (await common_dir(real) !== await common_dir(here)) {
+    throw new Error(
+      "open: " + JSON.stringify(root) +
+        " is not a checkout of this repository (a worktree of " + here + ")",
+    );
+  }
+  const url = pathToFileURL(real + sep);
+  try {
+    await Deno.stat(new URL("tools/dev/headless_child.ts", url));
+  } catch {
+    throw new Error("open: " + root + " has no tools/dev/headless_child.ts");
+  }
+  return url;
+}
 
 /** The lines of a byte stream, without their newlines */
 export async function* dev_lines(
@@ -344,7 +403,7 @@ export class DevSession {
 export async function dev_open(
   options: DevOpenOptions = {},
 ): Promise<DevSession> {
-  const { timeout = DEFAULT_TIMEOUT, ...sent } = options;
+  const { timeout = DEFAULT_TIMEOUT, root: asked, ...sent } = options;
   const name = sent.backend ?? "headless";
   if (Object.hasOwn(DEV_BACKENDS, name) === false) {
     throw new Error(
@@ -353,13 +412,14 @@ export async function dev_open(
     );
   }
 
+  const root = await dev_root(asked);
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-" });
   let session: DevSession;
   try {
-    const { command, args } = DEV_BACKENDS[name](dir);
+    const { command, args } = DEV_BACKENDS[name](dir, root);
     const child = new Deno.Command(command, {
       args,
-      cwd: fileURLToPath(ROOT),
+      cwd: fileURLToPath(root),
       stdin: "piped",
       stdout: "piped",
       stderr: "piped",

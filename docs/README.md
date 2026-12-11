@@ -66,6 +66,9 @@ Code cites these.
 - [browser-check-2026-12-11](browser-check-2026-12-11.md): `dev` after the
   renames and the particle work, on both renderers, with AD, the mission
   packs, a QSS demo and host prediction.
+- [browser-check-2026-12-11-webkit](browser-check-2026-12-11-webkit.md):
+  Playwright's WebKit on both renderers and in rooms with Chromium; Firefox
+  wouldn't start.
 
 ## Step numbers in code comments
 
