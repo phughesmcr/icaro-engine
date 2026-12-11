@@ -7,7 +7,7 @@ await import("../../src/render/gl_rsurf.ts");
 const gl_mesh = await import("../../src/render/gl_mesh.ts");
 const gl_materials = await import("../../src/render/gl_materials.ts");
 const glquake = await import("../../src/render/glquake.ts");
-const { GL_AliasLight, R_GunFovScale } = await import(
+const { glAliasLight, rGunFovScale } = await import(
   "../../src/render/gl_mesh.ts"
 );
 const { cl_gun_fovscale } = await import("../../src/core/draw/render.ts");
@@ -79,7 +79,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     const shade = new Float64Array(3);
 
     shade.fill(0.5);
-    const mesh = gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade);
+    const mesh = gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade);
     const geo = entity._aliasGeo;
     const mat = mesh.material;
 
@@ -104,7 +104,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     // .lit tinted shade updates RGB uniforms in O(1)
     shade.set([0.8, 0.4, 0.2]);
     const sv = new Float32Array([0, 1, 0]);
-    gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade, sv);
+    gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade, sv);
     assertNear(mat.shadeColor.x, 0.8, 1e-6, "tint r");
     assertNear(mat.shadeColor.y, 0.4, 1e-6, "tint g");
     assertNear(mat.shadeColor.z, 0.2, 1e-6, "tint b");
@@ -114,18 +114,18 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
 
     // gl_overbright_models toggles uOverbrightModels between 1 and 2
     glquake.gl_overbright_models.value = 1;
-    gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade, sv);
+    gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade, sv);
     assertEqual(mat.overbrightModels, 2, "overbright on");
 
     // Unlit draw disables GPU lighting via uLitEnabled
-    gl_mesh.R_DrawAliasModel(entity, paliashdr, null, undefined);
+    gl_mesh.rDrawAliasModel(entity, paliashdr, null, undefined);
     assertEqual(mat.hasLighting, false, "unlit disables lighting");
   } finally {
     glquake.gl_overbright_models.value = oldOverbright;
   }
 });
 
-// GL_DrawAliasFrame: every pose of an alias model shares one index attribute,
+// glDrawAliasFrame: every pose of an alias model shares one index attribute,
 // so a pose change doesn't make a new attribute and GL buffer.
 // Two poses of one 4-vertex strip (two triangles).
 function buildHeaderGlAliasIndex() {
@@ -143,8 +143,8 @@ function buildHeaderGlAliasIndex() {
 
 Deno.test("GL_DrawAliasFrame shares one index attribute across poses", () => {
   const paliashdr = buildHeaderGlAliasIndex();
-  const t0 = gl_mesh.GL_DrawAliasFrame(paliashdr, 0);
-  const t1 = gl_mesh.GL_DrawAliasFrame(paliashdr, 1);
+  const t0 = gl_mesh.glDrawAliasFrame(paliashdr, 0);
+  const t1 = gl_mesh.glDrawAliasFrame(paliashdr, 1);
 
   assertEqual(
     t0.indexAttr !== undefined && t0.indexAttr !== null,
@@ -158,7 +158,7 @@ Deno.test("GL_DrawAliasFrame shares one index attribute across poses", () => {
     "Uint16 for a small model",
   );
 
-  // Strip winding as built by GL_DrawAliasFrame
+  // Strip winding as built by glDrawAliasFrame
   const expected = [0, 2, 1, 2, 3, 1];
   assertEqual(t0.indexAttr.count, expected.length, "index count");
   for (let i = 0; i < expected.length; i++) {
@@ -167,21 +167,21 @@ Deno.test("GL_DrawAliasFrame shares one index attribute across poses", () => {
 });
 
 Deno.test("GL_AliasLight clamps like glColor3f and stays in display space", () => {
-  assertNear(GL_AliasLight(0), 0, 1e-9, "black");
-  assertNear(GL_AliasLight(-0.5), 0, 1e-9, "negative clamps");
-  assertNear(GL_AliasLight(NaN), 0, 1e-9, "NaN clamps");
-  assertNear(GL_AliasLight(1), 1, 1e-9, "full");
-  assertNear(GL_AliasLight(1.8), 1, 1e-9, "overbright clamps");
+  assertNear(glAliasLight(0), 0, 1e-9, "black");
+  assertNear(glAliasLight(-0.5), 0, 1e-9, "negative clamps");
+  assertNear(glAliasLight(NaN), 0, 1e-9, "NaN clamps");
+  assertNear(glAliasLight(1), 1, 1e-9, "full");
+  assertNear(glAliasLight(1.8), 1, 1e-9, "overbright clamps");
   // no sRGB decode: the level is what glColor3f was given
-  assertNear(GL_AliasLight(128 / 255), 128 / 255, 1e-9, "mid");
-  assertNear(GL_AliasLight(5 / 255), 5 / 255, 1e-9, "dim");
+  assertNear(glAliasLight(128 / 255), 128 / 255, 1e-9, "mid");
+  assertNear(glAliasLight(5 / 255), 5 / 255, 1e-9, "dim");
   // gl_overbright_models doubles the clamped level
-  assertNear(GL_AliasLight(0.2, true), 0.4, 1e-9, "overbright doubles");
-  assertNear(GL_AliasLight(1.8, true), 2, 1e-9, "clamp then double");
-  assertNear(GL_AliasLight(-1, true), 0, 1e-9, "overbright negative is dark");
+  assertNear(glAliasLight(0.2, true), 0.4, 1e-9, "overbright doubles");
+  assertNear(glAliasLight(1.8, true), 2, 1e-9, "clamp then double");
+  assertNear(glAliasLight(-1, true), 0, 1e-9, "overbright negative is dark");
 });
 
-// R_GetAliasMaterial caches by skin texture: a single-frame skin, whose four
+// rGetAliasMaterial caches by skin texture: a single-frame skin, whose four
 // gl_texturenum slots hold one texture (Mod_LoadAllSkins), keeps one material
 // as cl.time advances; an animated skin still cycles.
 function materialsOverTime(skinGroup, hasLighting) {
@@ -192,7 +192,7 @@ function materialsOverTime(skinGroup, hasLighting) {
   for (let i = 0; i < 4; i++) {
     cl.time = 1 + i * 0.1 + 0.01;
     result.push(
-      gl_mesh.R_GetAliasMaterial(paliashdr, entity, hasLighting, null),
+      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null),
     );
   }
 
@@ -224,14 +224,14 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
     const seen = new Set();
     for (let i = 0; i < 4; i++) {
       cl.time = 1 + i * 0.1 + 0.01;
-      const m = gl_mesh.R_GetAliasMaterial(paliashdr, entity, true, null);
+      const m = gl_mesh.rGetAliasMaterial(paliashdr, entity, true, null);
       assertEqual(m.map, texs[Math.floor(cl.time * 10) & 3], `frame ${i} skin`);
       seen.add(m);
     }
 
     assertEqual(seen.size, 4, "one material per skin frame");
 
-    const unlit = gl_mesh.R_GetAliasMaterial(paliashdr, entity, false, null);
+    const unlit = gl_mesh.rGetAliasMaterial(paliashdr, entity, false, null);
     assertEqual(seen.has(unlit), false, "unlit material is separate");
   } finally {
     cl.time = oldTime;
@@ -257,11 +257,11 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
 
     r_refdef.fov_y = fovYFor(120);
     cl_gun_fovscale.value = 0;
-    assertNear(R_GunFovScale(), 1, 1e-6, "cvar 0 leaves the gun unscaled");
+    assertNear(rGunFovScale(), 1, 1e-6, "cvar 0 leaves the gun unscaled");
 
     cl_gun_fovscale.value = 1;
     assertNear(
-      R_GunFovScale(),
+      rGunFovScale(),
       Math.tan(Math.PI / 3),
       1e-6,
       "fov 120, full correction",
@@ -269,7 +269,7 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
 
     cl_gun_fovscale.value = 0.5;
     assertNear(
-      R_GunFovScale(),
+      rGunFovScale(),
       1 + (Math.tan(Math.PI / 3) - 1) * 0.5,
       1e-6,
       "fov 120, half correction",
@@ -277,10 +277,10 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
 
     cl_gun_fovscale.value = 1;
     r_refdef.fov_y = fovYFor(90);
-    assertNear(R_GunFovScale(), 1, 1e-6, "fov 90");
+    assertNear(rGunFovScale(), 1, 1e-6, "fov 90");
 
     r_refdef.fov_y = fovYFor(75);
-    assertNear(R_GunFovScale(), 1, 1e-6, "fov below 90");
+    assertNear(rGunFovScale(), 1, 1e-6, "fov below 90");
   } finally {
     cl_gun_fovscale.string = oldString;
     cl_gun_fovscale.value = oldValue;
@@ -513,7 +513,7 @@ Deno.test("cl_gun_x/y/z move the view model right, up and forward (Ironwail r_al
 
     const position = { x: 10, y: 20, z: 30 };
     // x and y take the fov scale, forward doesn't
-    gl_mesh.R_GunOffset(position, [0.5, 0.25, 2], 2);
+    gl_mesh.rGunOffset(position, [0.5, 0.25, 2], 2);
     assertNear(position.x, 10 + 5 * 2, 1e-6, "forward");
     assertNear(position.y, 20 - 2 * 0.5 * 2, 1e-6, "right");
     assertNear(position.z, 30 + 3 * 0.25 * 2, 1e-6, "up");

@@ -4,14 +4,14 @@
 // be committed.
 import { assertEqual } from "../support/assert.js";
 import * as THREE from "three";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const gl_brush = await import("../../src/render/gl_brush.ts");
 const gl_water = await import("../../src/render/gl_water.ts");
 await import("../../src/render/gl_rmain.ts");
-const { R_EntAlpha_Apply } = await import("../../src/render/gl_entalpha.ts");
+const { rEntAlphaApply } = await import("../../src/render/gl_entalpha.ts");
 const { r_wateralpha } = await import("../../src/render/glquake.ts");
 const model_mod = await import("../../src/core/model/model.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
@@ -58,7 +58,7 @@ function loadLiquidMap() {
 function withLiquidModel(fn) {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const oldScene = r_state.scene;
+  const oldScene = rState.scene;
   const oldWaterAlpha = r_wateralpha.value;
   const oldLitWater = gl_water.r_litwater.value;
   const mod = loadLiquidMap();
@@ -67,14 +67,14 @@ function withLiquidModel(fn) {
     cl.worldmodel = mod;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = mod;
-    gl_rsurf.GL_BuildLightmaps();
-    r_state.scene = new THREE.Scene();
+    gl_rsurf.glBuildLightmaps();
+    rState.scene = new THREE.Scene();
     fn(mod);
   } finally {
     r_wateralpha.value = oldWaterAlpha;
     gl_water.r_litwater.value = oldLitWater;
-    gl_rsurf.GL_BuildLightmaps(); // drops the brush groups and materials
-    r_state.scene = oldScene;
+    gl_rsurf.glBuildLightmaps(); // drops the brush groups and materials
+    rState.scene = oldScene;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
@@ -93,10 +93,10 @@ function makeEntity(model, x = 0) {
   };
 }
 
-/** What gl_rmain.ts R_DrawBrushModel does for one entity. */
+/** What gl_rmain.ts rDrawBrushModel does for one entity. */
 function draw(entity) {
-  gl_brush.R_DrawBrushModel(entity);
-  R_EntAlpha_Apply(entity);
+  gl_brush.rDrawBrushModel(entity);
+  rEntAlphaApply(entity);
 }
 
 function liquidMeshes(entity) {
@@ -129,11 +129,11 @@ Deno.test("a brush entity's liquid faces are drawn", () => {
 
     const entity = makeEntity(mod, 8);
     draw(entity);
-    assertEqual(entity._brushGroup.parent, r_state.scene, "in the scene");
+    assertEqual(entity._brushGroup.parent, rState.scene, "in the scene");
     assertEqual(drawnTriangles(entity), tris, "every liquid triangle");
     assertEqual(entity._brushGroup.position.x, 8, "posed with the entity");
     for (const mesh of liquidMeshes(entity)) {
-      // R_DrawBrushModel draws only the faces turned to the viewer
+      // rDrawBrushModel draws only the faces turned to the viewer
       assertEqual(mesh.material.side, THREE.FrontSide, "front faces only");
     }
 
@@ -205,7 +205,7 @@ Deno.test("a brush entity's liquid follows r_litwater", () => {
 // liquid's.
 Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () => {
   withLiquidModel((mod) => {
-    gl_water.GL_WaterAlphaForSurface(mod.surfaces[0]); // reads the map's keys
+    gl_water.glWaterAlphaForSurface(mod.surfaces[0]); // reads the map's keys
     r_wateralpha.value = 0.4;
     const plain = makeEntity(mod);
     const faded = makeEntity(mod, 64);

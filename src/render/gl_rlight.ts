@@ -18,16 +18,16 @@ import {
 } from "../core/common/mathlib.ts";
 import { DLight, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
 import {
-  d_lightstylevalue,
+  dLightStyleValue,
   gl_flashblend,
   mod_lightgrid,
   r_dynamic,
 } from "./glquake.ts";
 import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
-import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
+import { glCreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "../core/draw/render.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import type {
   mleaf_t,
@@ -46,7 +46,7 @@ const PLANE_X = 0;
 const PLANE_Y = 1;
 const PLANE_Z = 2;
 
-// Scratch vectors for RecursiveLightPoint, indexed by the number of planes
+// Scratch vectors for recursiveLightPoint, indexed by the number of planes
 // the trace has crossed. Most maps need fewer than 32; a deeper BSP grows
 // the pool the first time it gets there (_getLightMid).
 const _lightMidPool: Float32Array[] = [];
@@ -94,7 +94,7 @@ const ABRUPT_LIGHTSTYLE_STEP = 6;
 // Ironwail stores both in lightstyle_t when the style arrives (cl_main.c
 // CL_SetLightstyle); here they are computed from the map when a flat mode asks,
 // which keeps them out of the renderer port and can't go stale.
-function R_FlatLightStyle(style: LightStyle, peak: boolean): number {
+function rFlatLightStyle(style: LightStyle, peak: boolean): number {
   let total = 0;
   let highest = 0; // 'a'
   for (let i = 0; i < style.length; i++) {
@@ -106,7 +106,8 @@ function R_FlatLightStyle(style: LightStyle, peak: boolean): number {
   return peak ? highest : Math.trunc(total / style.length);
 }
 
-export function R_AnimateLight(
+/** @see WinQuake/gl_rlight.c R_AnimateLight */
+export function rAnimateLight(
   cl: { time: number },
   clLightstyle: readonly LightStyle[],
 ): void {
@@ -118,14 +119,14 @@ export function R_AnimateLight(
   if (!r_lerplightstyles.value) f = 0;
 
   // Ironwail also fills a float array for its GPU lightmaps; here
-  // R_BlendLightmaps scales d_lightstylevalue into the world shader's
-  // (GL_SetLightstyles)
+  // rBlendLightmaps scales dLightStyleValue into the world shader's
+  // (glSetLightstyles)
   // every style a svc_lightstyle or a surface can name, as QuakeSpasm-Spiked
   // (id and Ironwail animate the first 64)
-  for (let j = 0; j < d_lightstylevalue.length; j++) {
+  for (let j = 0; j < dLightStyleValue.length; j++) {
     const style = clLightstyle[j];
     if (!style || !style.length) {
-      d_lightstylevalue[j] = 256;
+      dLightStyleValue[j] = 256;
       continue;
     }
 
@@ -133,9 +134,9 @@ export function R_AnimateLight(
     let k: number;
     let n: number;
     if (r_flatlightstyles.value === 2) {
-      k = n = R_FlatLightStyle(style, true);
+      k = n = rFlatLightStyle(style, true);
     } else if (r_flatlightstyles.value === 1 || !r_dynamic.value) {
-      k = n = R_FlatLightStyle(style, false);
+      k = n = rFlatLightStyle(style, false);
     } else {
       const index = i % style.length;
       const next = index + 1 === style.length ? 0 : index + 1;
@@ -151,7 +152,7 @@ export function R_AnimateLight(
     }
 
     // the Int32Array truncates, as C's (int)
-    d_lightstylevalue[j] = k * 22 + (n - k) * 22 * f;
+    dLightStyleValue[j] = k * 22 + (n - k) * 22 * f;
   }
 }
 
@@ -159,7 +160,8 @@ export function R_AnimateLight(
 
 // Blends into the frame's vBlend (the client's one array, vCalcBlend's
 // output), as C's AddLightBlend writes view.c's v_blend.
-function AddLightBlend(
+/** @see WinQuake/gl_rlight.c AddLightBlend */
+function addLightBlend(
   r: number,
   g: number,
   b: number,
@@ -178,14 +180,14 @@ function AddLightBlend(
   vBlend[2] = vBlend[2] * (1 - a2f) + b * a2f;
 }
 
-// R_RenderDlight
+// rRenderDlight
 //
 // Renders a dynamic light using Three.js PointLight.
 
 // Reusable vector for distance check
 const _dlightV = new Float32Array(3);
 
-// Reusable vectors for R_LightPoint
+// Reusable vectors for rLightPoint
 const _lightPointStart = new Float32Array(3);
 const _lightPointEnd = new Float32Array(3);
 
@@ -214,20 +216,21 @@ const DLIGHT_FLASHBLEND_COLOR = 0xffaa44;
 function _getDlightCorona(index: number): THREE.Sprite {
   if (_dlightCoronaPool[index] != null) return _dlightCoronaPool[index];
 
-  const material = GL_CreateDlightCoronaMaterial(DLIGHT_FLASHBLEND_COLOR);
+  const material = glCreateDlightCoronaMaterial(DLIGHT_FLASHBLEND_COLOR);
   const sprite = new THREE.Sprite(material);
   sprite.frustumCulled = false;
   _dlightCoronaPool[index] = sprite;
   return sprite;
 }
 
-// Reach of a dynamic light: R_AddDynamicLights stops where rad - dist
+// Reach of a dynamic light: rAddDynamicLights stops where rad - dist
 // falls to minlight.
-export function R_DlightDistance(light: DLight): number {
+export function rDlightDistance(light: DLight): number {
   return light.radius - light.minlight;
 }
 
-function R_RenderDlight(
+/** @see WinQuake/gl_rlight.c R_RenderDlight */
+function rRenderDlight(
   light: DLight,
   dlightIndex: number,
 ): THREE.Sprite | null {
@@ -236,7 +239,7 @@ function R_RenderDlight(
   vectorSubtract(light.origin, r_origin, _dlightV);
   if (vectorLength(_dlightV) < rad) {
     // view is inside the dlight - add screen blend, and no corona
-    AddLightBlend(1, 0.5, 0, light.radius * 0.0003);
+    addLightBlend(1, 0.5, 0, light.radius * 0.0003);
     return null;
   }
 
@@ -258,28 +261,31 @@ function R_RenderDlight(
   return corona;
 }
 
-// R_RenderDlights
+// rRenderDlights
 //
 // Updates lightweight additive dlight coronas when gl_flashblend 1 is set,
 // without creating PointLights or recompiling scene shaders.
 
 let _dlightLimit = MAX_DLIGHTS;
 
-export function R_SetDlightLimit(n: number): void {
+export function rSetDlightLimit(n: number): void {
   _dlightLimit = n;
 }
 
-/** `frame` is the RenderFrame: its clock and dlights. */
-export function R_RenderDlights(
+/**
+ * `frame` is the RenderFrame: its clock and dlights.
+ * @see WinQuake/gl_rlight.c R_RenderDlights
+ */
+export function rRenderDlights(
   frame: RenderFrame,
   scene: THREE.Scene | null,
 ): void {
   if (gl_flashblend.value === 0) {
-    R_RemoveDlights();
+    rRemoveDlights();
     return;
   }
 
-  r_state.r_dlightframecount = r_state.r_framecount + 1;
+  rState.rDlightFrameCount = rState.rFrameCount + 1;
 
   let rendered = 0;
 
@@ -291,12 +297,12 @@ export function R_RenderDlights(
     const pooled = _dlightCoronaPool[i];
 
     const isActive = l != null && l.die >= time && l.radius > 0 &&
-      R_DlightDistance(l) > 0 && rendered < _dlightLimit;
+      rDlightDistance(l) > 0 && rendered < _dlightLimit;
 
     if (isActive) {
       rendered++;
 
-      const corona = R_RenderDlight(l, i);
+      const corona = rRenderDlight(l, i);
       if (corona === null) {
         if (pooled != null && pooled.parent != null) {
           pooled.parent.remove(pooled);
@@ -311,7 +317,7 @@ export function R_RenderDlights(
 }
 
 // Not in C: removes every pooled dlight corona from its scene.
-export function R_RemoveDlights(): void {
+export function rRemoveDlights(): void {
   for (let i = 0; i < _dlightCoronaPool.length; i++) {
     const sprite = _dlightCoronaPool[i];
     if (sprite != null && sprite.parent != null) {
@@ -329,8 +335,9 @@ export function R_RemoveDlights(): void {
  * ("johnfitz -- rewritten to use LordHavoc's lighting speedup"): of a node's
  * surfaces, only those whose nearest point is within the light's radius are
  * marked, so the rest get no dynamic lightmap rebuilt. id marks them all.
+ * @see WinQuake/gl_rlight.c R_MarkLights
  */
-export function R_MarkLights(
+export function rMarkLights(
   light: DLight,
   num: number,
   node: mnode_t | mleaf_t,
@@ -346,12 +353,12 @@ export function R_MarkLights(
 
   // a node's children are never NULL (Mod_LoadNodes)
   if (dist > light.radius) {
-    R_MarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
+    rMarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
     return;
   }
 
   if (dist < -light.radius) {
-    R_MarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
+    rMarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
     return;
   }
 
@@ -360,7 +367,7 @@ export function R_MarkLights(
   const word = num >> 5;
   const bit = 1 << (num & 31);
   const surfStart = (node as mnode_t).firstsurface;
-  const dlightframecount = r_state.r_dlightframecount;
+  const dlightframecount = rState.rDlightFrameCount;
   for (let i = 0; i < (node as mnode_t).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
@@ -405,12 +412,15 @@ export function R_MarkLights(
     surf.dlightbits[word] |= bit;
   }
 
-  R_MarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
-  R_MarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
+  rMarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
+  rMarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
 }
 
-/** `frame` gives the clock and dlights, `world` the worldmodel. */
-export function R_PushDlights(
+/**
+ * `frame` gives the clock and dlights, `world` the worldmodel.
+ * @see WinQuake/gl_rlight.c R_PushDlights
+ */
+export function rPushDlights(
   frame: RenderFrame,
   world: RenderWorld | null,
 ): void {
@@ -418,7 +428,7 @@ export function R_PushDlights(
     return;
   }
 
-  r_state.r_dlightframecount = r_state.r_framecount + 1; // because the count hasn't
+  rState.rDlightFrameCount = rState.rFrameCount + 1; // because the count hasn't
   //  advanced yet for this frame
 
   // world is not null: the client binds its world before it renders a view
@@ -438,7 +448,7 @@ export function R_PushDlights(
       continue;
     }
     // a world with nodes has surfaces (Mod_LoadBrushModel)
-    R_MarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces!);
+    rMarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces!);
   }
 }
 
@@ -446,10 +456,11 @@ export function R_PushDlights(
 
 export const lightspot = new Float32Array(3);
 
-// RecursiveLightPoint
+// recursiveLightPoint
 
-// Not exported: it reads the trace state that only R_LightPoint resets.
-function RecursiveLightPoint(
+// Not exported: it reads the trace state that only rLightPoint resets.
+/** @see WinQuake/gl_rlight.c RecursiveLightPoint */
+function recursiveLightPoint(
   node: mnode_t | mleaf_t | null,
   start: Vec3Read,
   end: Vec3Read,
@@ -489,7 +500,7 @@ function RecursiveLightPoint(
   const side = front < 0 ? 1 : 0;
 
   if ((back < 0) === (front < 0)) {
-    return RecursiveLightPoint(
+    return recursiveLightPoint(
       (node as mnode_t).children[side],
       start,
       end,
@@ -506,7 +517,7 @@ function RecursiveLightPoint(
   mid[2] = start[2] + (end[2] - start[2]) * frac;
 
   // go down front side
-  let r: number = RecursiveLightPoint(
+  let r: number = recursiveLightPoint(
     (node as mnode_t).children[side],
     start,
     mid,
@@ -523,7 +534,7 @@ function RecursiveLightPoint(
 
   // check for impact on this node
   vectorCopy(mid, lightspot);
-  r_state.lightplane = plane;
+  rState.lightplane = plane;
 
   const surfStart = (node as mnode_t).firstsurface;
   for (let i = 0; i < (node as mnode_t).numsurfaces; i++) {
@@ -595,7 +606,7 @@ function RecursiveLightPoint(
         maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
         maps++
       ) {
-        const scale = d_lightstylevalue[surf.styles[maps]];
+        const scale = dLightStyleValue[surf.styles[maps]];
         r += lightmap[lightmapOffset] * scale;
         g += lightmap[lightmapOffset + 1] * scale;
         b += lightmap[lightmapOffset + 2] * scale;
@@ -620,7 +631,7 @@ function RecursiveLightPoint(
         maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
         maps++
       ) {
-        const scale = d_lightstylevalue[surf.styles[maps]];
+        const scale = dLightStyleValue[surf.styles[maps]];
         r += lightmap[lightmapOffset] * scale;
         lightmapOffset += ((surf.extents[0] >> shift) + 1) *
           ((surf.extents[1] >> shift) + 1);
@@ -634,7 +645,7 @@ function RecursiveLightPoint(
   }
 
   // go down back side
-  return RecursiveLightPoint(
+  return recursiveLightPoint(
     (node as mnode_t).children[side ? 0 : 1],
     mid,
     end,
@@ -643,13 +654,14 @@ function RecursiveLightPoint(
   );
 }
 
-// R_LightPoint
+// rLightPoint
 
 // ofs (Ironwail): start the trace this far above p. R_SetupAliasLighting
 // retries with ofs = model maxs[2] * 0.5 when the first trace is black, for
 // models whose origin is just below the floor.
 // `cl` is anything with the worldmodel (the RenderWorld, or client.ts cl).
-export function R_LightPoint(
+/** @see WinQuake/gl_rlight.c R_LightPoint */
+export function rLightPoint(
   p: Vec3Read,
   cl: { readonly worldmodel: model_t | null },
   ofs = 0,
@@ -674,7 +686,7 @@ export function R_LightPoint(
     cl.worldmodel.lightgrid ?? null :
     null;
   if (grid !== null && needSpot === false) {
-    return R_LightGridPoint(grid, start);
+    return rLightGridPoint(grid, start);
   }
 
   // Deliberate deviation (QuakeSpasm/Ironwail): trace 8192 units, not 2048
@@ -686,7 +698,7 @@ export function R_LightPoint(
   _lightRayOrg = start;
   _lightMaxDist = LIGHTPOINT_MAXDIST;
 
-  let r = RecursiveLightPoint(
+  let r = recursiveLightPoint(
     // a world with lightdata is a loaded brush model: nodes and surfaces
     cl.worldmodel.nodes![0],
     start,
@@ -698,11 +710,11 @@ export function R_LightPoint(
     r = 0;
   }
 
-  return grid !== null ? R_LightGridPoint(grid, start) : r;
+  return grid !== null ? rLightGridPoint(grid, start) : r;
 }
 
 // Leaves the light grid's light at the point in lightcolor; returns its mean
-function R_LightGridPoint(grid: LightGrid, p: Float32Array): number {
-  sampleLightGrid(grid, p[0], p[1], p[2], d_lightstylevalue, lightcolor);
+function rLightGridPoint(grid: LightGrid, p: Float32Array): number {
+  sampleLightGrid(grid, p[0], p[1], p[2], dLightStyleValue, lightcolor);
   return ((lightcolor[0] + lightcolor[1] + lightcolor[2]) / 3) | 0;
 }

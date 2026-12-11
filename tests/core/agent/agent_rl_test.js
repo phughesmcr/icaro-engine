@@ -490,7 +490,7 @@ function counting_renderer(count) {
       vpn: new Float32Array(3),
       vright: new Float32Array(3),
       vup: new Float32Array(3),
-      r_framecount: 0,
+      rFrameCount: 0,
       gpu_status: 0,
     },
     beginView: () => 0,

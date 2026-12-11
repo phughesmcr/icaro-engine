@@ -51,7 +51,7 @@ declare module "../core/draw/render_port.ts" {
    * _clearEntityMeshCache (gl_rmain.ts) resets them.
    */
   interface EntitySlots {
-    // gl_mesh.ts R_DrawAliasModel
+    // gl_mesh.ts rDrawAliasModel
     _aliasMesh?:
       | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
       | null;
@@ -64,16 +64,16 @@ declare module "../core/draw/render_port.ts" {
     _playerMaterial?: AliasMaterial | null;
     _playerSkinTexture?: GpuTexture | null;
     _skinRetranslated?: aliashdr_t;
-    // gl_mesh.ts GL_DrawAliasShadow
+    // gl_mesh.ts glDrawAliasShadow
     _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
     _aliasShadowGeo?: THREE.BufferGeometry | null;
     _aliasShadowPosArray?: Float32Array | null;
     _aliasShadowVertCount?: number;
-    // gl_rmain.ts R_DrawViewModel: base material to its depth-hacked clone
+    // gl_rmain.ts rDrawViewModel: base material to its depth-hacked clone
     _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
-    // gl_rmain.ts R_DrawSpriteModel
+    // gl_rmain.ts rDrawSpriteModel
     _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
-    // gl_brush.ts R_DrawBrushModel
+    // gl_brush.ts rDrawBrushModel
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
     _brushGroupFrame?: number;
     _brushAnimSurfaces?: BrushAnimSurface[] | null;
@@ -98,7 +98,7 @@ export type QuakeTexture = GpuTexture;
  */
 export type RenderAliasHeader = aliashdr_t & {
   md5?: MD5Model | null;
-  poseverts_count?: number;
+  posevertsCount?: number;
   _cullCenter?: number[];
   _cullRadius?: number;
   _geoCache?: Map<number, AliasPoseTemplate> | null;
@@ -111,7 +111,7 @@ export type RenderAliasHeader = aliashdr_t & {
 
 /**
  * A scene with three's WebGPU fog node (Renderer reads scene.fogNode; the
- * Scene typings don't declare it). gl_rmain.ts R_SetupFog sets it.
+ * Scene typings don't declare it). gl_rmain.ts rSetupFog sets it.
  */
 export type FogScene = THREE.Scene & { fogNode?: Node | null };
 
@@ -120,14 +120,14 @@ export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
   _quakeOwner?: RenderEntity | null;
 };
 
-/** gl_brush.ts R_DrawBrushModel: a child mesh of a brush group whose texture animates. */
+/** gl_brush.ts rDrawBrushModel: a child mesh of a brush group whose texture animates. */
 export interface BrushAnimSurface {
   childIdx: number;
   baseTex: texture_t;
   lmTex: THREE.Texture | null;
 }
 
-/** gl_water.ts R_BuildBrushLiquids: a liquid mesh of a brush group. */
+/** gl_water.ts rBuildBrushLiquids: a liquid mesh of a brush group. */
 export interface BrushLiquid {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** The lightmap block of a lit liquid, else -1. */
@@ -135,14 +135,14 @@ export interface BrushLiquid {
   surfaces: msurface_t[];
 }
 
-/** A cached sky geometry (gl_skychain.ts EmitSkyPolysQuake). */
+/** A cached sky geometry (gl_skychain.ts emitSkyPolysQuake). */
 interface SkyGeometryCache {
   geometry: THREE.BufferGeometry;
   vertexCount: number;
 }
 
 /**
- * What gl_skychain.ts R_DrawSkyChain reads of a sky surface, and what it caches
+ * What gl_skychain.ts rDrawSkyChain reads of a sky surface, and what it caches
  * on it: a world msurface_t, or a brush entity's face moved into world space.
  */
 export interface SkySurface {
@@ -154,7 +154,7 @@ export interface SkySurface {
   _skyMesh2?: THREE.Mesh | null;
 }
 
-/** gl_brush.ts R_DrawBrushSky: a brush entity's sky faces. */
+/** gl_brush.ts rDrawBrushSky: a brush entity's sky faces. */
 export interface BrushSky {
   /** The model's surfaces and first surface the faces were taken from. */
   surfaces: msurface_t[];
@@ -178,7 +178,8 @@ export const BACKFACE_EPSILON = 0.01;
 // with the code that writes it, mostly gl_rmain.ts and render.ts (r_refdef,
 // r_origin, vpn, vright, vup).
 
-export const d_lightstylevalue = new Int32Array(256);
+/** @see WinQuake/gl_rmain.c d_lightstylevalue */
+export const dLightStyleValue = new Int32Array(256);
 
 // CVARS (placeholder objects matching Cvar structure)
 
@@ -219,7 +220,7 @@ export const r_lightmap: CvarDesc = {
  * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
  * above GLQuake's 128-sample clamp survives, and doubles them in the world
  * shader (gl_lightmap.ts). gl_overbright_models doubles alias model light
- * (gl_rmain.ts R_SetupAliasLighting, gl_mesh.ts). Both default to 1 and are
+ * (gl_rmain.ts rSetupAliasLighting, gl_mesh.ts). Both default to 1 and are
  * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
  * gl_overbright_models and always overbrights the world.
  */
@@ -328,7 +329,7 @@ export const mod_lightgrid: CvarDesc = {
 /**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
  * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
- * (gl_rlight.ts R_RenderDlights) and leaves the world unlit, as GLQuake, whose
+ * (gl_rlight.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
  * default is 1, does. Archived as in QuakeSpasm.
  */
 export const gl_flashblend: CvarDesc = {
@@ -386,7 +387,7 @@ export const gl_subdivide_size: CvarDesc = {
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (Draw_TextureMode_f rejects any other name).
-export function GL_ThreeFilter(
+export function glThreeFilter(
   filter: number,
 ): THREE.MinificationTextureFilter {
   switch (filter) {
@@ -413,16 +414,16 @@ export function GL_ThreeFilter(
  * gl_draw.c GL_Upload32: a mipmapped texture gets gl_filter_min / gl_filter_max,
  * any other texture gets gl_filter_max both ways.
  */
-export function GL_SetTextureFilter(
+export function glSetTextureFilter(
   texture: THREE.Texture,
   mipmap: boolean,
 ): void {
-  texture.minFilter = GL_ThreeFilter(
+  texture.minFilter = glThreeFilter(
     mipmap ? gl_texfilter.gl_filter_min : gl_texfilter.gl_filter_max,
   );
   // gl_filter_max is only ever GL_NEAREST or GL_LINEAR (Draw_TextureMode_f
   // modes[].maximize), a magnification filter
-  texture.magFilter = GL_ThreeFilter(
+  texture.magFilter = glThreeFilter(
     gl_texfilter.gl_filter_max,
   ) as THREE.MagnificationTextureFilter;
 }
@@ -430,13 +431,13 @@ export function GL_SetTextureFilter(
 // Track all game textures for filter updates
 export const _allGameTextures: THREE.Texture[] = [];
 
-export function GL_RegisterTexture(texture: THREE.Texture | null): void {
+export function glRegisterTexture(texture: THREE.Texture | null): void {
   if (texture != null && _allGameTextures.includes(texture) === false) {
     _allGameTextures.push(texture);
   }
 }
 
-// GL_ScaledTextureSize
+// glScaledTextureSize
 //
 // The size GL_Upload32 (gl_draw.c) uploads a texture at: shifted down by
 // gl_picmip, then clamped to gl_max_size. GLQuake first rounds up to a power of
@@ -445,25 +446,25 @@ export function GL_RegisterTexture(texture: THREE.Texture | null): void {
 // Returns the shared _scaledSize scratch object.
 const _scaledSize = { width: 0, height: 0 };
 
-export function GL_ScaledTextureSize(
+export function glScaledTextureSize(
   width: number,
   height: number,
   mip: number = gl_picmip.value,
 ): { width: number; height: number } {
   // JS shifts wrap at 32; past 30 every size floors to 1 anyway.
   const shift = Math.min(30, Math.max(0, mip | 0));
-  let scaled_width = width >> shift;
-  let scaled_height = height >> shift;
+  let scaledWidth = width >> shift;
+  let scaledHeight = height >> shift;
 
-  if (scaled_width > gl_max_size.value) {
-    scaled_width = gl_max_size.value | 0;
+  if (scaledWidth > gl_max_size.value) {
+    scaledWidth = gl_max_size.value | 0;
   }
-  if (scaled_height > gl_max_size.value) {
-    scaled_height = gl_max_size.value | 0;
+  if (scaledHeight > gl_max_size.value) {
+    scaledHeight = gl_max_size.value | 0;
   }
 
-  _scaledSize.width = Math.max(1, scaled_width);
-  _scaledSize.height = Math.max(1, scaled_height);
+  _scaledSize.width = Math.max(1, scaledWidth);
+  _scaledSize.height = Math.max(1, scaledHeight);
   return _scaledSize;
 }
 
@@ -472,7 +473,7 @@ export function GL_ScaledTextureSize(
  * 8-bit palette indices picks the same source texels, so the base and fullbright
  * textures split from the result keep matching sizes.
  */
-export function GL_ResampleTexture8(
+export function glResampleTexture8(
   data: ArrayLike<number>,
   inwidth: number,
   inheight: number,
@@ -530,15 +531,15 @@ function _onCullMaterialDispose(event: { target: THREE.Material }): void {
   event.target.removeEventListener("dispose", _onCullMaterialDispose);
 }
 
-function GL_CullSide(): THREE.Side {
+function glCullSide(): THREE.Side {
   return gl_cull.value !== 0 ? THREE.FrontSide : THREE.DoubleSide;
 }
 
-export function GL_RegisterCullMaterial<M extends THREE.Material | null>(
+export function glRegisterCullMaterial<M extends THREE.Material | null>(
   material: M,
 ): M {
   if (material == null || _cullMaterialRefs.has(material)) return material;
-  material.side = GL_CullSide();
+  material.side = glCullSide();
   const ref = new WeakRef(material);
   _cullMaterialRefs.set(material, ref);
   _cullMaterials.add(ref);
@@ -547,12 +548,12 @@ export function GL_RegisterCullMaterial<M extends THREE.Material | null>(
   return material;
 }
 
-// Called once per frame from R_SetupGL; only walks the set when gl_cull changes.
-export function GL_UpdateCull(): void {
+// Called once per frame from rSetupGL; only walks the set when gl_cull changes.
+export function glUpdateCull(): void {
   if (gl_cull.value === _cullValue) return;
   _cullValue = gl_cull.value;
 
-  const side = GL_CullSide();
+  const side = glCullSide();
   for (const ref of _cullMaterials) {
     const material = ref.deref();
     if (material === undefined) {
@@ -565,7 +566,7 @@ export function GL_UpdateCull(): void {
   }
 }
 
-export function GL_UnregisterTexture(texture: THREE.Texture | null): void {
+export function glUnregisterTexture(texture: THREE.Texture | null): void {
   if (texture == null) return;
   const index = _allGameTextures.indexOf(texture);
   if (index !== -1) _allGameTextures.splice(index, 1);
@@ -576,10 +577,10 @@ export function GL_UnregisterTexture(texture: THREE.Texture | null): void {
  * mipmap texture objects". As in C, textures without mipmaps keep the filter
  * they were loaded with.
  */
-export function GL_UpdateTextureFiltering(): void {
+export function glUpdateTextureFiltering(): void {
   for (const texture of _allGameTextures) {
     if (texture != null && texture.generateMipmaps === true) {
-      GL_SetTextureFilter(texture, true);
+      glSetTextureFilter(texture, true);
       texture.needsUpdate = true;
     }
   }

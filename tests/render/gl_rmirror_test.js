@@ -1,5 +1,5 @@
 import { assertEqual, assertNear } from "../support/assert.js";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
@@ -47,7 +47,7 @@ function perspectiveZeroToOne(fovY, aspect, near, far) {
   return m;
 }
 
-// camera world matrix like R_SetupGL builds: x = right, y = up, z = -forward
+// camera world matrix like rSetupGL builds: x = right, y = up, z = -forward
 function cameraWorld(pos, fwd, up) {
   const r = [
     fwd[1] * up[2] - fwd[2] * up[1],
@@ -58,22 +58,22 @@ function cameraWorld(pos, fwd, up) {
 }
 
 Deno.test("R_MirrorGate only opens below r_mirroralpha 1 and never under XR", () => {
-  assertEqual(gl_rmirror.R_MirrorGate(1, false), false, "default alpha 1");
-  assertEqual(gl_rmirror.R_MirrorGate(1.5, false), false, "alpha above 1");
+  assertEqual(gl_rmirror.rMirrorGate(1, false), false, "default alpha 1");
+  assertEqual(gl_rmirror.rMirrorGate(1.5, false), false, "alpha above 1");
   assertEqual(
-    gl_rmirror.R_MirrorGate(0.999, false),
+    gl_rmirror.rMirrorGate(0.999, false),
     true,
     "alpha just under 1",
   );
-  assertEqual(gl_rmirror.R_MirrorGate(0, false), true, "alpha 0");
-  assertEqual(gl_rmirror.R_MirrorGate(0.5, true), false, "XR active");
+  assertEqual(gl_rmirror.rMirrorGate(0, false), true, "alpha 0");
+  assertEqual(gl_rmirror.rMirrorGate(0.5, true), false, "XR active");
 });
 
 Deno.test("R_ReflectPoint and R_ReflectVector reflect through the plane", () => {
   const n = norm([1, 2, 2]);
   const dist = 7;
   const p = [3, -4, 10];
-  const q = gl_rmirror.R_ReflectPoint([0, 0, 0], p, n, dist);
+  const q = gl_rmirror.rReflectPoint([0, 0, 0], p, n, dist);
 
   // the midpoint lies on the plane
   const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
@@ -94,11 +94,11 @@ Deno.test("R_ReflectPoint and R_ReflectVector reflect through the plane", () => 
   );
 
   // reflecting twice is the identity
-  const back = gl_rmirror.R_ReflectPoint([0, 0, 0], q, n, dist);
+  const back = gl_rmirror.rReflectPoint([0, 0, 0], q, n, dist);
   for (let i = 0; i < 3; i++) assertNear(back[i], p[i], 1e-5, "involution");
 
   // a point on the plane stays put
-  const on = gl_rmirror.R_ReflectPoint(
+  const on = gl_rmirror.rReflectPoint(
     [0, 0, 0],
     [n[0] * dist, n[1] * dist, n[2] * dist],
     n,
@@ -109,12 +109,12 @@ Deno.test("R_ReflectPoint and R_ReflectVector reflect through the plane", () => 
   }
 
   // vectors: the normal flips, in-plane vectors stay
-  const flipped = gl_rmirror.R_ReflectVector([0, 0, 0], n, n);
+  const flipped = gl_rmirror.rReflectVector([0, 0, 0], n, n);
   for (let i = 0; i < 3; i++) {
     assertNear(flipped[i], -n[i], 1e-5, "normal flips");
   }
   const inPlane = norm([2, -1, 0]); // 1*2 + 2*-1 + 0 = 0, perpendicular to n
-  const same = gl_rmirror.R_ReflectVector([0, 0, 0], inPlane, n);
+  const same = gl_rmirror.rReflectVector([0, 0, 0], inPlane, n);
   for (let i = 0; i < 3; i++) {
     assertNear(same[i], inPlane[i], 1e-5, "in-plane vector fixed");
   }
@@ -125,7 +125,7 @@ Deno.test("R_MirrorCameraWorld is a proper rotation placed at the reflected eye"
   const dist = 100; // mirror plane y = 100
   const f = norm([1, 1, 0]);
   const cam = cameraWorld([10, 40, 20], f, [0, 0, 1]);
-  const out = gl_rmirror.R_MirrorCameraWorld(new Array(16), cam, n, dist);
+  const out = gl_rmirror.rMirrorCameraWorld(new Array(16), cam, n, dist);
 
   assertNear(out[12], 10, 1e-5, "eye x");
   assertNear(out[13], 160, 1e-5, "eye y reflected");
@@ -164,12 +164,12 @@ Deno.test("R_ObliqueProjection puts the near plane on the mirror plane", () => {
   const dist = 50;
   const eye = [120, 90, 30]; // n . eye = 148.5 > dist: viewer side is positive
   const cam = cameraWorld(eye, norm([-1, -0.7, 0]), [0, 0, 1]); // up must be perpendicular to forward
-  const world = gl_rmirror.R_MirrorCameraWorld(new Array(16), cam, n, dist);
-  const view = gl_rmirror.R_RigidInverse(new Array(16), world);
+  const world = gl_rmirror.rMirrorCameraWorld(new Array(16), cam, n, dist);
+  const view = gl_rmirror.rRigidInverse(new Array(16), world);
   const proj = perspective(1.5, 4 / 3, 4, 4096);
 
-  const clip = gl_rmirror.R_PlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
-  gl_rmirror.R_ObliqueProjection(proj, clip);
+  const clip = gl_rmirror.rPlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
+  gl_rmirror.rObliqueProjection(proj, clip);
 
   function clipOf(p) {
     return mul(proj, mul(view, [p[0], p[1], p[2], 1]));
@@ -203,12 +203,12 @@ Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror
   const dist = 50;
   const eye = [120, 90, 30];
   const cam = cameraWorld(eye, norm([-1, -0.7, 0]), [0, 0, 1]);
-  const world = gl_rmirror.R_MirrorCameraWorld(new Array(16), cam, n, dist);
-  const view = gl_rmirror.R_RigidInverse(new Array(16), world);
+  const world = gl_rmirror.rMirrorCameraWorld(new Array(16), cam, n, dist);
+  const view = gl_rmirror.rRigidInverse(new Array(16), world);
   const proj = perspectiveZeroToOne(1.5, 4 / 3, 4, 4096);
 
-  const clip = gl_rmirror.R_PlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
-  gl_rmirror.R_ObliqueProjection(proj, clip, 0, true);
+  const clip = gl_rmirror.rPlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
+  gl_rmirror.rObliqueProjection(proj, clip, 0, true);
 
   function clipOf(p) {
     return mul(proj, mul(view, [p[0], p[1], p[2], 1]));
@@ -260,14 +260,14 @@ function mirrorWorld() {
 function withWorld(alpha, fn) {
   const w = mirrorWorld();
   const oldWorld = cl.worldmodel;
-  const oldNum = r_state.mirrortexturenum;
+  const oldNum = rState.mirrortexturenum;
   const oldAlpha = glquake.r_mirroralpha.value;
   const oldTexsort = glquake.gl_texsort.value;
 
   cl.worldmodel = { numtextures: 1, textures: [w.tex] };
-  r_state.mirrortexturenum = 0;
-  r_state.mirror = false;
-  r_state.mirror_plane = null;
+  rState.mirrortexturenum = 0;
+  rState.mirror = false;
+  rState.mirrorPlane = null;
   glquake.r_mirroralpha.value = alpha;
   glquake.gl_texsort.value = 1;
 
@@ -275,9 +275,9 @@ function withWorld(alpha, fn) {
     fn(w);
   } finally {
     cl.worldmodel = oldWorld;
-    r_state.mirrortexturenum = oldNum;
-    r_state.mirror = false;
-    r_state.mirror_plane = null;
+    rState.mirrortexturenum = oldNum;
+    rState.mirror = false;
+    rState.mirrorPlane = null;
     glquake.r_mirroralpha.value = oldAlpha;
     glquake.gl_texsort.value = oldTexsort;
   }
@@ -285,11 +285,11 @@ function withWorld(alpha, fn) {
 
 Deno.test("default r_mirroralpha 1 never starts a mirror pass", () => {
   withWorld(1, (w) => {
-    gl_rsurf.DrawTextureChains();
+    gl_rsurf.drawTextureChains();
 
-    assertEqual(r_state.mirror, false, "mirror flag stays clear");
-    assertEqual(r_state.mirror_plane, null, "no mirror plane");
-    assertEqual(gl_mirrorchain.R_GetMirrorItems().length, 0, "no mirror items");
+    assertEqual(rState.mirror, false, "mirror flag stays clear");
+    assertEqual(rState.mirrorPlane, null, "no mirror plane");
+    assertEqual(gl_mirrorchain.rGetMirrorItems().length, 0, "no mirror items");
     assertEqual(
       w.tex.texturechain,
       null,
@@ -300,11 +300,11 @@ Deno.test("default r_mirroralpha 1 never starts a mirror pass", () => {
 
 Deno.test("r_mirroralpha below 1 flags the mirror and clears the chain", () => {
   withWorld(0.5, (w) => {
-    gl_rsurf.DrawTextureChains();
+    gl_rsurf.drawTextureChains();
 
-    assertEqual(r_state.mirror, true, "mirror flag set");
+    assertEqual(rState.mirror, true, "mirror flag set");
     assertEqual(
-      r_state.mirror_plane,
+      rState.mirrorPlane,
       w.plane,
       "plane of the first chain surface",
     );
@@ -318,16 +318,16 @@ Deno.test("r_mirroralpha below 1 flags the mirror and clears the chain", () => {
 
 Deno.test("mirror texture is recognised by name, independent of mirrortexturenum", () => {
   assertEqual(
-    gl_mirrorchain.R_IsMirrorTexture({ name: "window02_1" }),
+    gl_mirrorchain.rIsMirrorTexture({ name: "window02_1" }),
     true,
     "window02_1",
   );
   assertEqual(
-    gl_mirrorchain.R_IsMirrorTexture({ name: "window02_2" }),
+    gl_mirrorchain.rIsMirrorTexture({ name: "window02_2" }),
     false,
     "other window",
   );
-  assertEqual(gl_mirrorchain.R_IsMirrorTexture(null), false, "null");
+  assertEqual(gl_mirrorchain.rIsMirrorTexture(null), false, "null");
 });
 
 // Golden Rule #4: after the first frame, the pass reuses its scratch objects.
@@ -422,7 +422,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
   for (let frame = 0; frame < 4; frame++) {
     // frame 3 has fewer surfaces than before: the spare mesh is hidden
     const frameItems = frame === 3 ? items.slice(0, 1) : items;
-    const drawn = gl_rmirror.R_MirrorPass(
+    const drawn = gl_rmirror.rMirrorPass(
       renderer,
       scene,
       camera,
@@ -472,7 +472,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
       `frame ${frame} spare mesh visibility`,
     );
 
-    gl_rmirror.R_MirrorCleanup();
+    gl_rmirror.rMirrorCleanup();
     assertEqual(
       scene.children.indexOf(group),
       -1,
@@ -497,13 +497,13 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     batch,
     instanceId: 2,
   }];
-  gl_rmirror.R_MirrorPass(renderer, scene, camera, plane, moreItems, 0.5, hide);
+  gl_rmirror.rMirrorPass(renderer, scene, camera, plane, moreItems, 0.5, hide);
   assertEqual(group.children.length, 3, "pool grown to three meshes");
   assertEqual(group.children[0], meshes[0], "grown pool keeps mesh 0");
   assertEqual(group.children[1], meshes[1], "grown pool keeps mesh 1");
   assertEqual(group.children[2].geometry, geoms[2], "new mesh geometry");
   assertEqual(batch.vis[2], false, "third surface hidden in the main view");
-  gl_rmirror.R_MirrorCleanup();
+  gl_rmirror.rMirrorCleanup();
   assertEqual(batch.vis[2], true, "third surface visibility restored");
 
   // a new map with fewer mirror surfaces: geometries replaced, meshes kept,
@@ -514,7 +514,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     batch,
     instanceId: 2,
   }];
-  gl_rmirror.R_MirrorPass(renderer, scene, camera, plane, newItems, 0.5, hide);
+  gl_rmirror.rMirrorPass(renderer, scene, camera, plane, newItems, 0.5, hide);
   assertEqual(
     meshes[0].geometry,
     newItems[0].geom,
@@ -530,7 +530,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     );
   }
 
-  gl_rmirror.R_MirrorCleanup();
+  gl_rmirror.rMirrorCleanup();
   for (let i = 0; i < group.children.length; i++) {
     const g = group.children[i].geometry;
     assertEqual(
@@ -566,7 +566,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
 
   // eye on the mirror plane: nothing drawn, nothing to undo
   camera.matrixWorld.elements[12] = 0.2;
-  const onPlane = gl_rmirror.R_MirrorPass(
+  const onPlane = gl_rmirror.rMirrorPass(
     renderer,
     scene,
     camera,
@@ -591,7 +591,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     true,
     "mirror surface left visible with the eye on the plane",
   );
-  gl_rmirror.R_MirrorCleanup();
+  gl_rmirror.rMirrorCleanup();
   assertEqual(
     batch.vis[0],
     true,
@@ -600,5 +600,5 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
   camera.matrixWorld.elements[12] = 64;
 
   // nothing to undo: a second cleanup is a no-op
-  gl_rmirror.R_MirrorCleanup();
+  gl_rmirror.rMirrorCleanup();
 });

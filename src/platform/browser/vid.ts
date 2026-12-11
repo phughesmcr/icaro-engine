@@ -134,7 +134,7 @@ export function VID_ResetPixelRatio(): void {
 
 // WebGL drawing-buffer pixels per 2D overlay pixel: ?scale= (set once by
 // VID_Init) times the dynamic resolution step (VID_SetDynamicScale), divided
-// by r_scale (VID_SetScaleDivisor). R_SetupGL scales the view rectangle by it.
+// by r_scale (VID_SetScaleDivisor). rSetupGL scales the view rectangle by it.
 // It is vid_state.vid_renderscale.
 let vid_basescale = 1; // ?scale=
 let vid_dynscale = 1; // vid_dynres step

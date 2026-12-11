@@ -12,32 +12,32 @@ const snd_dma = await import("../../src/core/sound/snd_dma.ts");
 const cmd = await import("../../src/core/console/cmd.ts");
 
 Deno.test("R_ParsePointFile reads triples until one fails, like the fscanf loop", () => {
-  const coords = r_part.R_ParsePointFile(
+  const coords = r_part.rParsePointFile(
     "1 2 3\n-4.5 5e1 6\n7 8 oops\n9 10 11\n",
   );
   assertEqual(coords.length, 6, "two points");
   assertEqual(coords[3], -4.5, "negative");
   assertEqual(coords[4], 50, "exponent");
 
-  assertEqual(r_part.R_ParsePointFile("").length, 0, "empty file");
+  assertEqual(r_part.rParsePointFile("").length, 0, "empty file");
   assertEqual(
-    r_part.R_ParsePointFile("1 2 3\n4 5").length,
+    r_part.rParsePointFile("1 2 3\n4 5").length,
     3,
     "partial triple dropped",
   );
 });
 
 Deno.test("R_LoadPointFile stops at the particle limit and counts like C", () => {
-  r_part.R_InitParticles();
+  r_part.rInitParticles();
   try {
-    assertEqual(r_part.R_LoadPointFile([0, 0, 0, 1, 1, 1]), 2, "two points");
+    assertEqual(r_part.rLoadPointFile([0, 0, 0, 1, 1, 1]), 2, "two points");
 
     // 16384 particles (MAX_PARTICLES), two used: C bumps c before
     // finding the pool empty.
     const many = new Array(3 * 16500).fill(0);
-    assertEqual(r_part.R_LoadPointFile(many), 16383, "pool exhausted");
+    assertEqual(r_part.rLoadPointFile(many), 16383, "pool exhausted");
   } finally {
-    r_part.R_ClearParticles();
+    r_part.rClearParticles();
   }
 });
 

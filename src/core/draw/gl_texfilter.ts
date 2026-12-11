@@ -4,7 +4,7 @@
 // state the gl_texturemode command sets (Draw_TextureMode_f in gl_draw.ts) and
 // the menu reads. Three-free, so gl_draw.ts and menu_options.ts need no
 // renderer import (docs/design/engine-interfaces.md 3.1, 2D); the renderer maps
-// these values to its own filters (glquake.ts GL_ThreeFilter) when
+// these values to its own filters (glquake.ts glThreeFilter) when
 // Renderer.textureModeChanged runs.
 
 export const GL_NEAREST = 0x2600;

@@ -7,9 +7,9 @@
 // query objects) and a read-back, so it is switched on for one frame at a time
 // and only while r_gputime is not 0:
 //
-//   R_GPUTime_BeginFrame  turns tracking on, unless a read-back is still out
+//   rGPUTimeBeginFrame  turns tracking on, unless a read-back is still out
 //   ...the frame's passes: clear, world, blend, warp, gamma...
-//   R_GPUTime_EndFrame    asks three to resolve them and turns tracking off
+//   rGPUTimeEndFrame    asks three to resolve them and turns tracking off
 //
 // So a batch of queries holds exactly one engine frame and the resolved value
 // is that frame's total, summed over its passes. Frames drawn while a
@@ -30,7 +30,7 @@ import { conPrintf } from "../core/common/common.ts";
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 
 /** 1 times the GPU frame (and the overlay shows it); 0 is off. */
 export const r_gputime: CvarDesc = { name: "r_gputime", string: "0", value: 0 };
@@ -59,9 +59,9 @@ export const gputime = {
 
 let sampling = false; // tracking is on for this frame
 let pending = false; // a resolve is out
-let frame_start = 0; // r_framecount when the frame began
+let frameStart = 0; // rFrameCount when the frame began
 
-export function R_GPUTime_Init(): void {
+export function rGPUTimeInit(): void {
   cvarRegisterVariable(r_gputime);
   Object.defineProperty(globalThis, "gpu_time", {
     value: gputime,
@@ -70,7 +70,7 @@ export function R_GPUTime_Init(): void {
 }
 
 /** Whether the device exposes timer queries (three: `timestamp-query`). */
-function GPUTime_Supported(): boolean {
+function gputimeSupported(): boolean {
   const r = vid_state.renderer;
   if (r === null) return false;
   try {
@@ -81,7 +81,7 @@ function GPUTime_Supported(): boolean {
 }
 
 /** Once a frame, before the frame draws. */
-export function R_GPUTime_BeginFrame(): void {
+export function rGPUTimeBeginFrame(): void {
   if (r_gputime.value === 0) {
     if (gputime.status !== GPU_OFF) gputime.status = GPU_OFF;
     return;
@@ -91,7 +91,7 @@ export function R_GPUTime_BeginFrame(): void {
 
   if (gputime.status === GPU_OFF) {
     // just turned on: ask the device once per time it is turned on
-    if (GPUTime_Supported()) {
+    if (gputimeSupported()) {
       gputime.status = GPU_TIMING;
     } else {
       gputime.status = GPU_UNAVAILABLE;
@@ -105,10 +105,10 @@ export function R_GPUTime_BeginFrame(): void {
 
   r.backend.trackTimestamp = true;
   sampling = true;
-  frame_start = r_state.r_framecount;
+  frameStart = rState.rFrameCount;
 }
 
-function GPUTime_Resolved(ms: unknown): void {
+function gputimeResolved(ms: unknown): void {
   pending = false;
   // three hands back its last value when no query finished (a disjoint
   // timer, or a lost context): that is not a new frame
@@ -119,19 +119,19 @@ function GPUTime_Resolved(ms: unknown): void {
   }
 }
 
-function GPUTime_Failed(): void {
+function gputimeFailed(): void {
   pending = false;
   gputime.status = GPU_UNAVAILABLE;
   conPrintf("r_gputime: reading the GPU timer failed; timing stopped\n");
 }
 
 /** Once a frame, after its last render pass (the gamma pass). */
-export function R_GPUTime_EndFrame(): void {
+export function rGPUTimeEndFrame(): void {
   if (!sampling) return;
   sampling = false;
   const r = vid_state.renderer;
   if (r === null) return;
-  if (r_state.r_framecount === frame_start) {
+  if (rState.rFrameCount === frameStart) {
     // no 3D view drew (loading, no world yet): nothing to resolve
     r.backend.trackTimestamp = false;
     return;
@@ -139,6 +139,6 @@ export function R_GPUTime_EndFrame(): void {
   pending = true;
   // three checks trackTimestamp when resolveTimestampsAsync is called, before
   // its first await, so tracking can go off right after the call
-  r.resolveTimestampsAsync("render").then(GPUTime_Resolved, GPUTime_Failed);
+  r.resolveTimestampsAsync("render").then(gputimeResolved, gputimeFailed);
   r.backend.trackTimestamp = false;
 }

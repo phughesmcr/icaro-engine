@@ -7,15 +7,15 @@
 // on func_illusionary, func_wall and similar brush entities.
 //
 // The port draws a brush entity as a cached THREE.Group whose meshes share
-// materials from gl_brush.ts's material cache. R_EntAlpha_Apply runs after
-// gl_brush.ts R_DrawBrushModel and swaps each mesh's material for a
+// materials from gl_brush.ts's material cache. rEntAlphaApply runs after
+// gl_brush.ts rDrawBrushModel and swaps each mesh's material for a
 // transparent clone keyed by (base material, alpha byte), and swaps the base
 // back when the entity turns opaque again. Liquid faces are left alone: there
 // the entity's alpha replaces the water alpha (gl_water.ts).
 //
 // Alias models (Ironwail r_alias.c R_DrawAliasModel, ENTALPHA_DECODE into
-// the instance alpha): R_EntAlpha_ApplyMesh swaps the one mesh's material
-// the same way, after gl_mesh.ts R_DrawAliasModel has set it. Ironwail
+// the instance alpha): rEntAlphaApplyMesh swaps the one mesh's material
+// the same way, after gl_mesh.ts rDrawAliasModel has set it. Ironwail
 // draws a translucent alias model without depth writes and without back
 // face culling (GLS_NO_ZWRITE, ~GLS_CULL_BACK), so those clones are double
 // sided. The view model gets the alpha svc_clientdata's SU_WEAPONALPHA
@@ -23,7 +23,7 @@
 //
 // Sprites ignore alpha, as in Ironwail: r_sprite.c draws every sprite in the
 // opaque pass (GLS_BLEND_OPAQUE) whatever its alpha. Like every other entity,
-// a sprite at ENTALPHA_ZERO is not drawn (gl_rmain.ts R_DrawEntitiesOnList,
+// a sprite at ENTALPHA_ZERO is not drawn (gl_rmain.ts rDrawEntitiesOnList,
 // as Ironwail's R_SortEntities drops it).
 
 import * as THREE from "three";
@@ -32,7 +32,7 @@ import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
 } from "../core/common/engine_defs.ts";
-import { GL_RegisterCullMaterial } from "./glquake.ts";
+import { glRegisterCullMaterial } from "./glquake.ts";
 import type { RenderEntity } from "./glquake.ts";
 
 /**
@@ -91,7 +91,7 @@ function _alphaClone(
     if (double === true) {
       clone.side = THREE.DoubleSide;
     } else {
-      GL_RegisterCullMaterial(clone);
+      glRegisterCullMaterial(clone);
     }
     clones.set(alpha, clone);
     _baseByClone.set(clone, base);
@@ -100,8 +100,8 @@ function _alphaClone(
   return clone;
 }
 
-/** Called once per drawn brush entity, after gl_brush.ts R_DrawBrushModel. */
-export function R_EntAlpha_Apply(e: RenderEntity): void {
+/** Called once per drawn brush entity, after gl_brush.ts rDrawBrushModel. */
+export function rEntAlphaApply(e: RenderEntity): void {
   const group = e._brushGroup;
   if (group == null) return;
 
@@ -116,7 +116,7 @@ export function R_EntAlpha_Apply(e: RenderEntity): void {
     const mesh = children[i];
     const current = mesh.material;
     if (current == null) continue;
-    // liquids take the entity's alpha in gl_water.ts R_UpdateBrushLiquids
+    // liquids take the entity's alpha in gl_water.ts rUpdateBrushLiquids
     const kind = current.userData.quakeKind;
     if (kind === "turb" || kind === "turb-lit") continue;
     const base = _baseByClone.get(current);
@@ -142,7 +142,7 @@ function _cloneAlphaTest(base: AlphaMaterial, clone: AlphaMaterial): number {
 }
 
 // gl_mesh.ts changes some alias materials in place: an entity's
-// r_lerpmodels material (R_GetAliasLerpMaterial) takes the map, fullbright
+// r_lerpmodels material (rGetAliasLerpMaterial) takes the map, fullbright
 // mask, alphaTest and vertexColors of whichever cached skin it follows. A
 // clone made earlier would keep the old skin, so copy them across when they
 // differ. The lerp blend is one shared uniform object (AliasMaterial.copy).
@@ -167,9 +167,9 @@ function _syncClone(clone: AlphaMaterial, base: AlphaMaterial): void {
 
 /**
  * Called once per drawn alias entity (the view model included), after
- * gl_mesh.ts R_DrawAliasModel has set the mesh's material for this frame.
+ * gl_mesh.ts rDrawAliasModel has set the mesh's material for this frame.
  */
-export function R_EntAlpha_ApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
+export function rEntAlphaApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
   const alpha = e.alpha;
   const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
 
@@ -192,8 +192,8 @@ export function R_EntAlpha_ApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
   e._entalphaApplied = blended;
 }
 
-// True for a transparent clone made here (gl_rmain.ts R_DrawViewModel uses
+// True for a transparent clone made here (gl_rmain.ts rDrawViewModel uses
 // it as is instead of cloning it again for the depth range hack).
-export function R_EntAlpha_IsClone(material: THREE.Material): boolean {
+export function rEntAlphaIsClone(material: THREE.Material): boolean {
   return _baseByClone.has(material);
 }

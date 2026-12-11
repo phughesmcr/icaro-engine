@@ -226,7 +226,7 @@ export async function freeze(
   const renderer = clState.clRenderer;
   if (renderer !== null) {
     const warmup = await import("../../render/gl_warmup.ts");
-    while (warmup.R_WarmupPending() === true) {
+    while (warmup.rWarmupPending() === true) {
       await new Promise((done) => setTimeout(done, 20));
     }
   }

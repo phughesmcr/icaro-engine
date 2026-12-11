@@ -1,6 +1,6 @@
 // gl_rlight.ts: lightmaps, light styles and dynamic lights.
 import { assertEqual, assertNear } from "../support/assert.js";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/gl_rsurf.ts");
@@ -29,7 +29,7 @@ const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
 const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
 
 // A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
-// s along y and t along z: the fields R_MarkLights reads.
+// s along y and t along z: the fields rMarkLights reads.
 function nodeSurface(planeDist, fields) {
   return {
     plane: { normal: new Float32Array([1, 0, 0]), dist: planeDist },
@@ -75,7 +75,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     light.radius = 100;
     light.origin.fill(0);
 
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
 
     assertNear(clFrame.vBlend[0], 1, 1e-6, "inside-light red blend");
     assertNear(clFrame.vBlend[1], 0.5, 1e-6, "inside-light green blend");
@@ -85,32 +85,32 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
 
     clFrame.vBlend.fill(0);
     light.origin.set([50, 0, 0]);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "pooled light attached once");
     const pointLight = scene.children[0];
 
     clFrame.vBlend.fill(0);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "pooled light not duplicated");
     assertEqual(scene.children[0], pointLight, "pooled light reused");
 
     clFrame.vBlend.fill(0);
     light.origin.set([0, 0, 0]);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 0, "view entered: corona removed");
 
     clFrame.vBlend.fill(0);
     light.origin.set([35, 0, 0]);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertNear(clFrame.vBlend[3], 0, 1e-6, "radius boundary has no blend");
 
     light.die = 9;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 0, "expired pooled light detached");
   } finally {
     clDlights[clDlights.length - 1].die = 0;
     clDlights[clDlights.length - 1].radius = 0;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     clFrame.vBlend.set(oldBlend);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
@@ -124,7 +124,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
 });
 
 Deno.test("dynamic light marks use the renderer frame counter", () => {
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -164,23 +164,23 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
     clDlights[0].radius = 64;
     clDlights[0].origin.fill(0);
 
-    r_state.r_framecount = 41;
-    gl_rlight.R_PushDlights(clFrame, clWorld);
+    rState.rFrameCount = 41;
+    gl_rlight.rPushDlights(clFrame, clWorld);
 
-    assertEqual(r_state.r_framecount, 41, "shared pre-frame count");
-    assertEqual(r_state.r_dlightframecount, 42, "dynamic-light frame");
+    assertEqual(rState.rFrameCount, 41, "shared pre-frame count");
+    assertEqual(rState.rDlightFrameCount, 42, "dynamic-light frame");
     assertEqual(surface.dlightframe, 42, "marked surface frame");
     assertEqual(surface.dlightbits[0], 1, "marked surface bits");
     assertEqual(surface.dlightbits[1], 0, "stale high word cleared");
 
-    assertEqual(++r_state.r_framecount, 42, "advanced renderer frame");
+    assertEqual(++rState.rFrameCount, 42, "advanced renderer frame");
     assertEqual(
       surface.dlightframe,
-      r_state.r_framecount,
+      rState.rFrameCount,
       "mark consumed by the rendered frame",
     );
   } finally {
-    r_state.r_framecount = oldFrame;
+    rState.rFrameCount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -193,8 +193,8 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
 });
 
 Deno.test("inline brush models receive dynamic light marks", () => {
-  const oldFrame = r_state.r_framecount;
-  const oldBrushPolys = r_state.c_brush_polys;
+  const oldFrame = rState.rFrameCount;
+  const oldBrushPolys = rState.cBrushPolys;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -274,16 +274,16 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     clDlights[0].radius = 64;
     clDlights[0].origin.fill(0);
 
-    r_state.r_framecount = 41;
-    gl_rlight.R_PushDlights(clFrame, clWorld);
-    ++r_state.r_framecount;
-    gl_brush.R_DrawBrushModel(entity);
+    rState.rFrameCount = 41;
+    gl_rlight.rPushDlights(clFrame, clWorld);
+    ++rState.rFrameCount;
+    gl_brush.rDrawBrushModel(entity);
 
     assertEqual(brushSurface.dlightframe, 42, "brush surface frame");
     assertEqual(brushSurface.dlightbits[0], 1, "brush surface bits");
   } finally {
-    r_state.r_framecount = oldFrame;
-    r_state.c_brush_polys = oldBrushPolys;
+    rState.rFrameCount = oldFrame;
+    rState.cBrushPolys = oldBrushPolys;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -314,7 +314,7 @@ function restoreLights(saved) {
 }
 
 Deno.test("light 40 marks only its own surfaces and bit", () => {
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -365,8 +365,8 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     clDlights[3].radius = 64;
     clDlights[3].origin.set([1000, 0, 0]);
 
-    r_state.r_framecount = 10;
-    gl_rlight.R_PushDlights(clFrame, clWorld);
+    rState.rFrameCount = 10;
+    gl_rlight.rPushDlights(clFrame, clWorld);
 
     assertEqual(surfaceA.dlightbits[0], 0, "A: no alias onto light 8");
     assertEqual(surfaceA.dlightbits[1], 1 << 8, "A: light 40 bit");
@@ -377,15 +377,15 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     // light 3 bit must not survive.
     clDlights[3].radius = 0;
     clDlights[40].origin.set([1000, 0, 0]);
-    r_state.r_framecount = 11;
-    gl_rlight.R_PushDlights(clFrame, clWorld);
+    rState.rFrameCount = 11;
+    gl_rlight.rPushDlights(clFrame, clWorld);
 
     assertEqual(surfaceB.dlightframe, 12, "B marked this frame");
     assertEqual(surfaceB.dlightbits[0], 0, "B: stale light 3 bit cleared");
     assertEqual(surfaceB.dlightbits[1], 1 << 8, "B: light 40 bit");
     assertEqual(surfaceA.dlightframe, 11, "A not marked this frame");
   } finally {
-    r_state.r_framecount = oldFrame;
+    rState.rFrameCount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -393,10 +393,10 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
   }
 });
 
-// A one-block map, so R_BuildDynamicLightmap has a dlight plane to write.
+// A one-block map, so rBuildDynamicLightmap has a dlight plane to write.
 function buildDynamicBlock() {
   const oldModel = cl.modelPrecache[1];
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   try {
     cl.modelPrecache[1] = {
       name: "maps/__dlight.bsp",
@@ -414,10 +414,10 @@ function buildDynamicBlock() {
       edges: [],
       surfedges: [],
     };
-    gl_rsurf.GL_BuildLightmaps();
+    gl_rsurf.glBuildLightmaps();
   } finally {
     cl.modelPrecache[1] = oldModel;
-    r_state.r_framecount = oldFrame;
+    rState.rFrameCount = oldFrame;
   }
 }
 
@@ -426,7 +426,7 @@ function dynamicLight(surface) {
   surface.lightmaptexturenum = 0;
   surface.light_s = 0;
   surface.light_t = 0;
-  gl_lightmap.R_BuildDynamicLightmap(surface);
+  gl_lightmap.rBuildDynamicLightmap(surface);
   const data = TL_PlaneData(0, 3);
   const smax = (surface.extents[0] >> 4) + 1;
   const tmax = (surface.extents[1] >> 4) + 1;
@@ -440,7 +440,7 @@ function dynamicLight(surface) {
 }
 
 Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   const oldWorldmodel = cl.worldmodel;
   const oldLights = saveLights();
 
@@ -469,7 +469,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
       light.minlight = 0;
     }
 
-    r_state.r_framecount = 5;
+    rState.rFrameCount = 5;
 
     // Only light 40's bit is set. A bright light 8 must not be read.
     surface.dlightbits[1] = 1 << 8;
@@ -482,7 +482,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
     clDlights[40].origin.set([0, 0, 16]);
     assertEqual(dynamicLight(surface)[0] > 0, true, "light 40 adds light");
   } finally {
-    r_state.r_framecount = oldFrame;
+    rState.rFrameCount = oldFrame;
     cl.worldmodel = oldWorldmodel;
     restoreLights(oldLights);
   }
@@ -490,7 +490,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
 
 // QuakeSpasm R_MarkLights (LordHavoc's speedup)
 Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => {
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -532,15 +532,15 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     clDlights[0].radius = 50;
     clDlights[0].origin.set([30, 0, 0]);
 
-    r_state.r_framecount = 20;
-    gl_rlight.R_PushDlights(clFrame, clWorld);
+    rState.rFrameCount = 20;
+    gl_rlight.rPushDlights(clFrame, clWorld);
 
     assertEqual(under.dlightframe, 21, "surface under the light");
     assertEqual(near.dlightframe, 21, "surface inside the radius");
     assertEqual(far.dlightframe, -1, "surface at the radius");
     assertEqual(corner.dlightframe, -1, "surface past the corner distance");
   } finally {
-    r_state.r_framecount = oldFrame;
+    rState.rFrameCount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -549,7 +549,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
 });
 
 Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -608,8 +608,8 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
       ]);
 
       cl.worldmodel = { nodes: [root], surfaces: [surface] };
-      r_state.r_framecount = 30;
-      gl_rlight.R_PushDlights(clFrame, clWorld);
+      rState.rFrameCount = 30;
+      gl_rlight.rPushDlights(clFrame, clWorld);
       if (surface.dlightframe === 31) {
         marked++;
         continue;
@@ -617,10 +617,10 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
       skipped++;
 
       // build it as if it had been marked: no luxel changes by more than the
-      // one step that R_AddDynamicLights' integer distances allow at the rim
+      // one step that rAddDynamicLights' integer distances allow at the rim
       cl.worldmodel = null;
       surface.dlightframe = 30;
-      r_state.r_framecount = 30;
+      rState.rFrameCount = 30;
       surface.dlightbits[0] = 1;
       for (const value of dynamicLight(surface)) {
         assertEqual(value <= 1, true, `case ${n}: skipped surface lit`);
@@ -630,7 +630,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
     assertEqual(marked > 100, true, "cases that are marked");
     assertEqual(skipped > 100, true, "cases that are skipped");
   } finally {
-    r_state.r_framecount = oldFrame;
+    rState.rFrameCount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -638,8 +638,8 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
   }
 });
 
-// Runs R_AnimateLight on one style per map (style 0 onwards) and returns their
-// d_lightstylevalue entries. cvars: [lerp, flat, dynamic].
+// Runs rAnimateLight on one style per map (style 0 onwards) and returns their
+// dLightStyleValue entries. cvars: [lerp, flat, dynamic].
 function animate(time, maps, [lerp, flat, dynamic] = [1, 0, 1]) {
   const cvars = [
     gl_rlight.r_lerplightstyles,
@@ -647,7 +647,7 @@ function animate(time, maps, [lerp, flat, dynamic] = [1, 0, 1]) {
     glquake.r_dynamic,
   ];
   const oldCvars = cvars.map((cvar) => cvar.value);
-  const oldValues = glquake.d_lightstylevalue.slice();
+  const oldValues = glquake.dLightStyleValue.slice();
   try {
     cvars[0].value = lerp;
     cvars[1].value = flat;
@@ -656,11 +656,11 @@ function animate(time, maps, [lerp, flat, dynamic] = [1, 0, 1]) {
     for (let i = styles.length; i < 64; i++) {
       styles.push({ map: "", length: 0 });
     }
-    gl_rlight.R_AnimateLight({ time }, styles);
-    return Array.from(glquake.d_lightstylevalue.subarray(0, maps.length));
+    gl_rlight.rAnimateLight({ time }, styles);
+    return Array.from(glquake.dLightStyleValue.subarray(0, maps.length));
   } finally {
     cvars.forEach((cvar, i) => cvar.value = oldCvars[i]);
-    glquake.d_lightstylevalue.set(oldValues);
+    glquake.dLightStyleValue.set(oldValues);
   }
 }
 

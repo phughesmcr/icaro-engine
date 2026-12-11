@@ -19,7 +19,7 @@ const { cl, clEntities } = await import(
   "../../src/core/client/client.ts"
 );
 const gl_playerskin = await import("../../src/render/gl_playerskin.ts");
-const { r_avertexnormals } = await import("../../src/render/anorm_dots.ts");
+const { rAvertexNormals } = await import("../../src/render/anorm_dots.ts");
 const {
   conSetPrintFunctions,
 } = await import(
@@ -216,7 +216,7 @@ async function withEnhanced(value, fn) {
 // Parsing and skinning
 
 Deno.test("MD5_ParseModel reads joints, mesh and every anim frame as a pose", () => {
-  const md5 = gl_md5.MD5_ParseModel("progs/x.md5mesh", md5mesh("x"), MD5ANIM);
+  const md5 = gl_md5.md5ParseModel("progs/x.md5mesh", md5mesh("x"), MD5ANIM);
   assertEqual(md5.numjoints, 2, "numjoints");
   assertEqual(md5.names[1], "child", "joint name");
   assertEqual(md5.parents[1], 0, "parent");
@@ -233,16 +233,16 @@ Deno.test("MD5_ParseModel reads joints, mesh and every anim frame as a pose", ()
 });
 
 Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
-  const md5 = gl_md5.MD5_ParseModel("progs/x.md5mesh", md5mesh("x"), MD5ANIM);
+  const md5 = gl_md5.md5ParseModel("progs/x.md5mesh", md5mesh("x"), MD5ANIM);
   const out = new Float32Array(9);
   const normals = new Float32Array(9);
   const lni = new Uint8Array(3);
 
-  gl_md5.MD5_SkinPose(md5, 0, out, normals, lni);
+  gl_md5.md5SkinPose(md5, 0, out, normals, lni);
   assertNear(out[0], 10, 1e-4, "pose 0 v0 x");
   assertNear(out[8], 10, 1e-4, "pose 0 v2 z");
 
-  gl_md5.MD5_SkinPose(md5, 1, out, normals, lni);
+  gl_md5.md5SkinPose(md5, 1, out, normals, lni);
   assertNear(out[0], 10, 1e-4, "pose 1 v0 x (root did not move)");
   assertNear(out[4], 10, 1e-4, "pose 1 v1 y");
   assertNear(out[8], 20, 1e-4, "pose 1 v2 z (child moved up 10)");
@@ -252,15 +252,15 @@ Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
   assertNear(len, 1, 1e-4, "unit normal");
   assertEqual(
     lni[0],
-    gl_md5.MD5_NearestNormal(normals[0], normals[1], normals[2]),
+    gl_md5.md5NearestNormal(normals[0], normals[1], normals[2]),
     "lightnormalindex",
   );
 });
 
 Deno.test("MD5_NearestNormal picks the Quake normal closest to the direction", () => {
   for (const i of [0, 5, 37, 161]) {
-    const n = r_avertexnormals[i];
-    assertEqual(gl_md5.MD5_NearestNormal(n[0], n[1], n[2]), i, "normal " + i);
+    const n = rAvertexNormals[i];
+    assertEqual(gl_md5.md5NearestNormal(n[0], n[1], n[2]), i, "normal " + i);
   }
 });
 
@@ -278,7 +278,7 @@ Deno.test("MD5 vertices keep their four strongest weights, renormalised", () => 
     ],
     counts: [[0, 1], [1, 1], [2, 5]],
   });
-  const md5 = gl_md5.MD5_ParseModel("progs/x.md5mesh", mesh, MD5ANIM);
+  const md5 = gl_md5.md5ParseModel("progs/x.md5mesh", mesh, MD5ANIM);
   assertEqual(md5.maxinfluences, 5, "maxinfluences counts every weight");
   let sum = 0;
   for (let k = 0; k < 4; k++) sum += md5.weight[8 + k];
@@ -313,7 +313,7 @@ Deno.test("MD5_ParseModel rejects a missing anim, extra meshes and bad indices",
   for (const [mesh, anim, message] of cases) {
     let error = null;
     try {
-      gl_md5.MD5_ParseModel("progs/x.md5mesh", mesh, anim);
+      gl_md5.md5ParseModel("progs/x.md5mesh", mesh, anim);
     } catch (e) {
       error = e;
     }
@@ -349,7 +349,7 @@ Deno.test("MD5_ParseModel rejects a count its text can't hold before allocating 
   ];
   for (const [meshText, animText, what] of cases) {
     assertThrows(
-      () => gl_md5.MD5_ParseModel("progs/x.md5mesh", meshText, animText),
+      () => gl_md5.md5ParseModel("progs/x.md5mesh", meshText, animText),
       new RegExp("has a bad " + what + " count \\(" + big + "\\)$"),
       what,
     );
@@ -358,7 +358,7 @@ Deno.test("MD5_ParseModel rejects a count its text can't hold before allocating 
   // a negative count is a huge MD5UINT
   assertThrows(
     () =>
-      gl_md5.MD5_ParseModel(
+      gl_md5.md5ParseModel(
         "progs/x.md5mesh",
         mesh.replace("numverts 3", "numverts -1"),
         MD5ANIM,
@@ -559,10 +559,10 @@ Deno.test("GL_DrawAliasFrame skins an MD5 pose once and shares the uvs and index
     const mod = model_mod.Mod_ForName(name + ".mdl", true);
     const hdr = alias_mod.Mod_EnhancedAliasHeader(mod);
 
-    const t0 = gl_mesh.GL_DrawAliasFrame(hdr, 0);
-    const t1 = gl_mesh.GL_DrawAliasFrame(hdr, 1);
-    assertEqual(gl_mesh.GL_DrawAliasFrame(hdr, 1), t1, "cached");
-    assertEqual(gl_mesh.GL_DrawAliasFrame(hdr, 2), null, "no pose 2");
+    const t0 = gl_mesh.glDrawAliasFrame(hdr, 0);
+    const t1 = gl_mesh.glDrawAliasFrame(hdr, 1);
+    assertEqual(gl_mesh.glDrawAliasFrame(hdr, 1), t1, "cached");
+    assertEqual(gl_mesh.glDrawAliasFrame(hdr, 2), null, "no pose 2");
     assertEqual(t0.vertexCount, 3, "vertexCount");
     assertEqual(t0.uvAttr, t1.uvAttr, "shared uvs");
     assertEqual(t0.indexAttr, t1.indexAttr, "shared index");
@@ -599,24 +599,24 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     const mdl = model_mod.Mod_Extradata(mod);
     const md5 = alias_mod.Mod_EnhancedAliasHeader(mod);
     const e = buildEntity(mod);
-    const lerpdata = new gl_mesh.lerpdata_t();
+    const lerpdata = new gl_mesh.LerpData();
     const lightspot = new Float32Array(3);
     const shadevector = new Float32Array([0.5, 0.5, 1]);
 
     // both have 3 vertices, so only the index tells them apart
-    gl_mesh.R_DrawAliasModel(e, mdl, DOTS, SHADE);
-    gl_mesh.R_SetupAliasFrame(e, mdl, 0, lerpdata);
-    gl_mesh.GL_DrawAliasShadow(e, mdl, lerpdata, lightspot, shadevector);
-    const mdlIndex = gl_mesh.GL_DrawAliasFrame(mdl, 0).indexAttr;
+    gl_mesh.rDrawAliasModel(e, mdl, DOTS, SHADE);
+    gl_mesh.rSetupAliasFrame(e, mdl, 0, lerpdata);
+    gl_mesh.glDrawAliasShadow(e, mdl, lerpdata, lightspot, shadevector);
+    const mdlIndex = gl_mesh.glDrawAliasFrame(mdl, 0).indexAttr;
     assertEqual(e._aliasShadowGeo.index, mdlIndex, ".mdl shadow index");
 
     e.frame = 1;
-    gl_mesh.R_DrawAliasModel(e, md5, DOTS, SHADE);
-    const t1 = gl_md5.GL_DrawMD5Frame(md5, 1);
+    gl_mesh.rDrawAliasModel(e, md5, DOTS, SHADE);
+    const t1 = gl_md5.glDrawMD5Frame(md5, 1);
     assertEqual(e._aliasGeo.index, t1.indexAttr, "MD5 index");
-    gl_mesh.R_SetupAliasFrame(e, md5, 1, lerpdata);
+    gl_mesh.rSetupAliasFrame(e, md5, 1, lerpdata);
     assertEqual(lerpdata.pose2, 1, "frame 1 is pose 1");
-    gl_mesh.GL_DrawAliasShadow(e, md5, lerpdata, lightspot, shadevector);
+    gl_mesh.glDrawAliasShadow(e, md5, lerpdata, lightspot, shadevector);
     assertEqual(
       e._aliasShadowGeo.index,
       t1.indexAttr,
@@ -625,8 +625,8 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
 
     // a frame the .mdl has but the MD5 lacks, or the reverse, draws frame 0
     e.frame = 7;
-    gl_mesh.R_DrawAliasModel(e, md5, DOTS, SHADE);
-    gl_mesh.R_SetupAliasFrame(e, md5, 7, lerpdata);
+    gl_mesh.rDrawAliasModel(e, md5, DOTS, SHADE);
+    gl_mesh.rSetupAliasFrame(e, md5, 7, lerpdata);
     assertEqual(lerpdata.pose2, 0, "past numposes: pose 0");
   }));
 
@@ -658,16 +658,16 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
         mod = model_mod.Mod_ForName(base + ".mdl", true);
         mdl = model_mod.Mod_Extradata(mod);
         ent.model = mod;
-        gl_playerskin.R_TranslatePlayerSkin(0);
+        gl_playerskin.rTranslatePlayerSkin(0);
       });
-      const mdlTexture = gl_playerskin.R_GetPlayerSkinTexture(0);
+      const mdlTexture = gl_playerskin.rGetPlayerSkinTexture(0);
       assertEqual(mdlTexture._paliashdr, mdl, base + ": .mdl translation");
 
       await withEnhanced(1, () => {
         md5 = alias_mod.Mod_EnhancedAliasHeader(mod);
         assertEqual(md5 !== mdl, true, base + ": MD5 loaded");
-        gl_mesh.R_DrawAliasModel(ent, md5, DOTS, SHADE);
-        const texture = gl_playerskin.R_GetPlayerSkinTexture(0);
+        gl_mesh.rDrawAliasModel(ent, md5, DOTS, SHADE);
+        const texture = gl_playerskin.rGetPlayerSkinTexture(0);
         if (translates) {
           assertEqual(
             texture._paliashdr,
@@ -679,9 +679,9 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
             16,
             base + ": at the MD5 skin width",
           );
-          gl_mesh.R_DrawAliasModel(ent, md5, DOTS, SHADE);
+          gl_mesh.rDrawAliasModel(ent, md5, DOTS, SHADE);
           assertEqual(
-            gl_playerskin.R_GetPlayerSkinTexture(0),
+            gl_playerskin.rGetPlayerSkinTexture(0),
             texture,
             base + ": not again",
           );

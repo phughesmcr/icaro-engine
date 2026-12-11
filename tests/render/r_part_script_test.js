@@ -11,7 +11,7 @@ import {
 await import("../../src/render/gl_rsurf.ts");
 const THREE = await import("three");
 const { cl } = await import("../../src/core/client/client.ts");
-const { R_DrawScriptParticles } = await import(
+const { rDrawScriptParticles } = await import(
   "../../src/render/r_part_script.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -30,19 +30,19 @@ Deno.test("particles move with the client's time, not with each draw", () => {
       "r_part drift\n{\ncount 1\ndie 100\ngravity 100\n}\n",
     );
     cl.oldtime = cl.time = 10;
-    R_DrawScriptParticles(scene);
+    rDrawScriptParticles(scene);
     spawn(1);
 
     // gravity changes the velocity after the position: two frames to fall
     for (const time of [10.1, 10.2]) {
       cl.oldtime = cl.time;
       cl.time = time;
-      R_DrawScriptParticles(scene);
+      rDrawScriptParticles(scene);
     }
     const fallen = particles.org[2];
     assertEqual(fallen < 0, true, "fell");
     // timerefresh draws on while the client's last frame time stands
-    R_DrawScriptParticles(scene);
+    rDrawScriptParticles(scene);
     assertEqual(particles.org[2], fallen, "no further");
   } finally {
     pscriptClearParticles();
@@ -65,7 +65,7 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
     cl.oldtime = cl.time = 10;
     spawn(1);
     particles.rgba.set([-0.5, 2, 0.5, 1]);
-    R_DrawScriptParticles(scene);
+    rDrawScriptParticles(scene);
     let tint = null;
     scene.traverse((o) => {
       tint ??= o.geometry?.getAttribute("tint")?.array ?? null;

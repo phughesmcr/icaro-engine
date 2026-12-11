@@ -20,11 +20,11 @@ import {
   r_skyfog,
   Sky_ParseSkyfog,
 } from "../../../src/core/draw/gl_fog.ts";
-import { GL_GetSkyFog } from "../../../src/render/gl_materials.ts";
+import { glGetSkyFog } from "../../../src/render/gl_materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
-const { R_SetupFog } = await import("../../../src/render/gl_rmain.ts");
+const { rSetupFog } = await import("../../../src/render/gl_rmain.ts");
 
 // Fog_Init binds the client's clock; the fades here run against cl.time.
 Fog_SetClock(cl);
@@ -33,7 +33,7 @@ Fog_SetClock(cl);
 // frame's fog, the renderer applies it.
 function setupFrame(scene) {
   Fog_FillFrame();
-  R_SetupFog(scene, cl_fog);
+  rSetupFog(scene, cl_fog);
 }
 
 function worldspawn(keys) {
@@ -212,7 +212,7 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
         throw new Error("no-fog map should still have the scene fog node");
       }
       assertNear(scene.fog.density, 0, 1e-6, "no-fog map density");
-      assertNear(GL_GetSkyFog().w, 0, 1e-6, "no sky fog without fog");
+      assertNear(glGetSkyFog().w, 0, 1e-6, "no sky fog without fog");
       const fogNode = scene.fogNode;
 
       Fog_NewMap({ entities: worldspawn('"fog" "0.032 1 0.5 0"') });
@@ -231,8 +231,8 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
       if (scene.fogNode === null || scene.fogNode === undefined) {
         throw new Error("fogged map has no scene.fogNode");
       }
-      assertNear(GL_GetSkyFog().w, 0.5, 1e-6, "r_skyfog default");
-      assertNear(GL_GetSkyFog().x, 1, 1e-6, "sky fog colour");
+      assertNear(glGetSkyFog().w, 0.5, 1e-6, "r_skyfog default");
+      assertNear(glGetSkyFog().x, 1, 1e-6, "sky fog colour");
 
       setupFrame(scene);
       if (scene.fog !== fogObject) {
@@ -266,18 +266,18 @@ Deno.test("skyfog worldspawn key overrides r_skyfog until the cvar changes", () 
       Sky_ParseSkyfog(ents);
       Fog_ParseWorldspawn(ents);
       setupFrame(scene);
-      assertNear(GL_GetSkyFog().w, 0.8, 1e-6, "map skyfog");
+      assertNear(glGetSkyFog().w, 0.8, 1e-6, "map skyfog");
       assertNear(Fog_GetState().skyfog, 0.8, 1e-6, "state skyfog");
 
       // R_SetSkyfog_f: setting the cvar overrides the map's value
       r_skyfog.value = 0.1;
       setupFrame(scene);
-      assertNear(GL_GetSkyFog().w, 0.1, 1e-6, "cvar skyfog");
+      assertNear(glGetSkyFog().w, 0.1, 1e-6, "cvar skyfog");
 
-      // clamped to [0, 1] in R_SetupFog
+      // clamped to [0, 1] in rSetupFog
       r_skyfog.value = 3;
       setupFrame(scene);
-      assertNear(GL_GetSkyFog().w, 1, 1e-6, "clamped skyfog");
+      assertNear(glGetSkyFog().w, 1, 1e-6, "clamped skyfog");
     });
   } finally {
     r_skyfog.value = savedValue;

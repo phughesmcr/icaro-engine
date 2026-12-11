@@ -309,24 +309,24 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
 
   try {
     assertEqual(part.r_particles.string, "1", "QuakeSpasm's default");
-    part.R_InitParticles();
-    part.R_SetParticleScene(scene);
+    part.rInitParticles();
+    part.rSetParticleScene(scene);
     client.cl.time = 10;
     client.cl.oldtime = 9.99;
-    part.R_RocketTrail(
+    part.rRocketTrail(
       new Float32Array([0, 0, 0]),
       new Float32Array([2, 0, 0]),
       3,
     );
 
-    part.R_DrawParticles();
+    part.rDrawParticles();
     assertEqual(scene.children.length, 1, "drawn at 1");
     const material = scene.children[0].material;
     const dot = material.map;
     assertEqual(dot.magFilter, THREE.LinearFilter, "id's dot is linear");
 
     cvar.cvarSet("r_particles", "2");
-    part.R_DrawParticles();
+    part.rDrawParticles();
     const square = material.map;
     if (square === dot) throw new Error("r_particles 2 kept the dot");
     assertEqual(square.magFilter, THREE.NearestFilter, "square is nearest");
@@ -337,17 +337,17 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
     assertEqual(a(4, 0), 0, "outside clear");
 
     cvar.cvarSet("r_particles", "0");
-    part.R_DrawParticles();
+    part.rDrawParticles();
     assertEqual(scene.children.length, 0, "hidden at 0");
 
     cvar.cvarSet("r_particles", "1");
-    part.R_DrawParticles();
+    part.rDrawParticles();
     assertEqual(scene.children.length, 1, "back at 1");
     assertEqual(material.map, dot, "dot again");
   } finally {
     cvar.cvarSet("r_particles", "1");
-    part.R_ClearParticles();
-    part.R_DrawParticles();
+    part.rClearParticles();
+    part.rDrawParticles();
     client.cl.time = oldTime;
     client.cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(
