@@ -21,6 +21,11 @@ around it. Search paths are on [platform](platform.md), downloads on
 | 2021 rerelease and Dimension of the Machine | IW | partial | `?base=rerelease`; saves are on [server](server.md) |
 | `mapdb.json` episode list | IW | missing | the file only identifies the pak |
 | Rerelease bots and KEX fonts | | missing | |
+| The rerelease ctf's team prompt (`ex_prompt`, `ex_promptchoice`, `ex_clearprompt`) | KEX | missing | `checkextension("EX_PROMPT")` is false, so ctf never calls them: it centerprints its MOTD and takes impulse 1, 2 or jump |
+| The rerelease ctf's score HUD (`ctfscores`) | KEX | missing | ctf stuffs `ctfscores <red> <blue> <flags>`, which Ironwail doesn't have either, so the console says "Unknown command" |
+| Dawn of the Machine's Laser Cannon and Mjolnir on the status bar | KEX | missing | `mg3` isn't a mission pack, so the classic bar shows neither, as Ironwail's |
+| `mg3` turns `scr_usekfont` on over original id1 data | IW | missing | `Ironwail Quake/common.c`; the rerelease's `quake.rc` turns it on already, and core can't name `mg3` |
+| The Keys menu's Laser Cannon (hipnotic, `mg3`) and Mjolnir (hipnotic) rows | IW | done | |
 | LibreQuake, the free stand-in for id's data | Icaro | done | #264, #266 |
 | A game chosen by its content's `icaro-module.txt` | Icaro | done | #692, #704 |
 | Icaro's own module and the shared menu screens | Icaro | done | #700, #702 |
@@ -45,8 +50,16 @@ Content not covered:
 
 - Third-party Quoth maps and Copper haven't been played, and Arcane Dimensions
   only lightly. (unchecked)
-- The rerelease's own `hipnotic`, `rogue`, `dopa`, `mg3` and `ctf` haven't
-  been run in a browser. (unchecked)
+- The rerelease's own `ctf`, `mg3`, `hipnotic`, `rogue` and `dopa` (2026-12-11,
+  `?base=rerelease&game=<dir>`): every map loads headless without an error
+  (`deno task dev-tour`), and a few of each load in the browser. Every `$`
+  string their progs and maps use is in the rerelease's `loc_english.txt`, and
+  pickups, obituaries, map titles and centerprints come out localized. ctf's
+  team pick, colours and joins work with `teamplay 1025`. `mg3`'s `func_bob`
+  warns about `DP_SV_ROTATINGBMODEL`, but its `avelocity_x` is a bob rate, so
+  not turning is right; its `progs/ogre_rocket.md5anim` has more bones than its
+  mesh, so the `.mdl` is drawn, as in Ironwail. Not played through: no finale,
+  no CTF capture, no two-player CTF. (partly unchecked)
 - Lobby rooms run LibreQuake full's maps, so a lite player on `start` loads a
   different `start.bsp`. Joining a room from the menu during a LibreQuake game
   is untried. (unchecked)

@@ -617,7 +617,7 @@ const menuScreens: Record<MState, MenuScreen> = {
 // QS/Ironwail add the previous-weapon row (impulse 12) and Ironwail the
 // weapon rows (impulse 1-8) to id's list. Labels stop before the cursor at
 // x 130, so the launchers are shortened.
-const bindnames: readonly MenuBind[] = [
+const weaponBindnames: readonly MenuBind[] = [
   ["+attack", "attack"],
   ["impulse 10", "next weapon"],
   ["impulse 12", "prev weapon"],
@@ -629,8 +629,32 @@ const bindnames: readonly MenuBind[] = [
   ["impulse 6", "grenades"],
   ["impulse 7", "rockets"],
   ["impulse 8", "thunderbolt"],
+];
+const laserCannonBind: MenuBind = ["impulse 225", "laser cannon"];
+const bindnames: readonly MenuBind[] = [...weaponBindnames, ...moveBindnames];
+// Ironwail lists the Laser Cannon for hipnotic and mg3, and Mjolnir for
+// hipnotic only (Dawn of the Machine's Mjolnir takes the extra weapon slot)
+const hipnoticBindnames: readonly MenuBind[] = [
+  ...weaponBindnames,
+  laserCannonBind,
+  ["impulse 226", "mjolnir"],
   ...moveBindnames,
 ];
+const mg3Bindnames: readonly MenuBind[] = [
+  ...weaponBindnames,
+  laserCannonBind,
+  ...moveBindnames,
+];
+
+/**
+ * The Keys menu's rows for the game directories mounted now
+ * @see Ironwail Quake/menu.c M_Keys_Populate
+ */
+function quakeBindnames(): readonly MenuBind[] {
+  if (quakeArgsState.hipnotic === true) return hipnoticBindnames;
+  if (quakeArgsState.mg3 === true) return mg3Bindnames;
+  return bindnames;
+}
 
 /** Quake's menus, for the shared screens. mInit sets it. */
 const quakeMenus: MenuGame = {
@@ -650,6 +674,8 @@ const quakeMenus: MenuGame = {
     multiplayerRows: "gfx/mp_menu.lmp",
     player: MENUPLYR_PIC,
   },
-  bindnames,
+  get bindnames() {
+    return quakeBindnames();
+  },
   rooms: quakeRoomMenu,
 };

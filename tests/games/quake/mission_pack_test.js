@@ -25,6 +25,7 @@ const menu_dispatch = await import(
   "../../../src/games/shared/menu/menu_dispatch.ts"
 );
 const menu_levels = await import("../../../src/games/quake/menu_levels.ts");
+const menu_game = await import("../../../src/games/shared/menu/menu_game.ts");
 const menu_gameoptions = await import(
   "../../../src/games/shared/menu/menu_gameoptions.ts"
 );
@@ -139,6 +140,45 @@ Deno.test("-quoth and -game <mission pack> set the flags as in QuakeSpasm", () =
     assertEqual(flags("-game", "Rogue"), "true,false,false", "-game Rogue");
     assertEqual(flags("-game", "mymod"), "false,false,true", "a mod");
     assertEqual(flags("-game", "../rogue"), "false,false,true", "a path");
+  } finally {
+    common.comInitArgv([]);
+  }
+});
+
+Deno.test("-game mg3 sets mg3 and no mission pack, as Ironwail", () => {
+  try {
+    common.comInitArgv(["quake", "-game", "mg3"]);
+    assertEqual(quakeArgsState.mg3, true, "mg3");
+    assertEqual(quakeArgsState.standardQuake, true, "not a mission pack");
+    common.comInitArgv(["quake", "-game", "mg1"]);
+    assertEqual(quakeArgsState.mg3, false, "mg1 is not mg3");
+  } finally {
+    common.comInitArgv([]);
+  }
+});
+
+Deno.test("the keys menu lists the laser cannon for hipnotic and mg3, Mjolnir for hipnotic", () => {
+  const extra = () =>
+    menu_game.menuGame.bindnames
+      .map(([command]) => command)
+      .filter((command) =>
+        command === "impulse 225" || command === "impulse 226"
+      )
+      .join();
+  try {
+    menu.mInit();
+    common.comInitArgv([]);
+    assertEqual(extra(), "", "id1");
+    common.comInitArgv(["quake", "-hipnotic"]);
+    assertEqual(extra(), "impulse 225,impulse 226", "hipnotic");
+    common.comInitArgv(["quake", "-game", "mg3"]);
+    assertEqual(extra(), "impulse 225", "mg3");
+    const rows = menu_game.menuGame.bindnames.map(([command]) => command);
+    assertEqual(
+      rows.indexOf("impulse 225"),
+      rows.indexOf("impulse 8") + 1,
+      "after the thunderbolt, as Ironwail's default_keybinds",
+    );
   } finally {
     common.comInitArgv([]);
   }
