@@ -120,10 +120,12 @@ Spectators are on [client](client.md), the 16-player limit on
   it lets go, the view is corrected by about that speed times the round trip,
   measured 2026-12-11 on ctf1 (two clients on `127.0.0.1`, one hooking in four
   directions): up to 4 units at lag 0, 95 to 135 at lag 50 with jitter 10,
-  and 95 to 230 at lag 100. Past 64 units the view snaps rather than decays.
-  Between those two moments the per-move error stays small (p95 0.1 to 0.15,
-  at most 14). QuakeWorld's `pmove` doesn't model a grapple either, and its
-  client never smooths, so its view snaps at each latch and release too.
+  and 70 to 230 at lag 100. Past 64 units the view snaps rather than decays.
+  The per-move prediction error over the same windows stays small (p95 0.1
+  to 0.15, at most 14). id's QuakeWorld has no grapple in `pmove.c`, and its
+  `CL_PredictMove` (`QW/client/cl_pred.c`) only lerps between the last two
+  predicted frames, with no decay of a correction, so its view snaps at each
+  latch and release too.
   Hiding it would take an Icaro change (a larger smoothing limit for a
   velocity the server set) or predicting the hook, which no reference engine
   does. (unchecked in the browser)
