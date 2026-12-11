@@ -68,6 +68,7 @@ import {
   rCleanupWaterMeshes as rCleanupWaterMeshesRsurf,
   rDrawWaterSurfaces as rDrawWaterSurfacesRsurf,
   rDrawWorld as rDrawWorldImpl,
+  rHideWorld,
   rMarkLeaves as rMarkLeavesImpl,
 } from "./gl_rsurf.ts";
 import { rDrawBrushModel as rDrawBrushModelRsurf } from "./gl_brush.ts";
@@ -566,6 +567,15 @@ export function rSetupGL(): void {
 // Scene background while XR is presenting (see rRenderView)
 const _xrBackground = new THREE.Color(0x000000);
 
+/**
+ * Whether the view being drawn has the world (RenderFrame.drawworld): false
+ * for a CSQC view with VF_DRAWWORLD 0
+ * @see Quakespasm-Spiked Quake/gl_rmain.c r_refdef.drawworld
+ */
+function rDrawsWorld(): boolean {
+  return rBound.rFrame === null || rBound.rFrame.drawworld;
+}
+
 /** @see WinQuake/gl_rmain.c R_Clear */
 export function rClear(): void {
   if (!vidState.renderer) return;
@@ -573,7 +583,8 @@ export function rClear(): void {
   // In Three.js, clearing is handled by renderer.clear()
   // We configure the clear behavior based on cvars
 
-  if (gl_clear.value) {
+  // Quakespasm-Spiked: a view without the world keeps what is behind it
+  if (gl_clear.value && rDrawsWorld()) {
     vidState.renderer.setClearColor(0x000000, 1);
     vidState.renderer.clear(true, true, false);
   } else {
@@ -1604,9 +1615,13 @@ function rRenderScene(inSkyRoom = false): void {
     rSetupFog(rState.scene, rBound.rFrame.fog); // johnfitz (Ironwail R_SetupView)
   }
 
-  rMarkLeaves(); // done here so we know if we're in water
+  if (rDrawsWorld()) {
+    rMarkLeaves(); // done here so we know if we're in water
 
-  rDrawWorld(); // adds static entities to the list
+    rDrawWorld(); // adds static entities to the list
+  } else {
+    rHideWorld();
+  }
 
   rDrawEntitiesOnList();
 
@@ -1626,6 +1641,8 @@ function rRenderScene(inSkyRoom = false): void {
 
   rRenderDlights();
 
+  // Deviation: Quakespasm-Spiked skips these with drawworld 0; the scene keeps
+  // the last frame's particle meshes, so they are drawn and move on
   rDrawParticles();
 }
 
@@ -1654,6 +1671,7 @@ function rRenderSkyRoom(): THREE.Scene | null {
   _skyroomFrame = -1;
   if (
     !skyroom.enabled || !_skyroomVisible || isXRActive() ||
+    rDrawsWorld() === false ||
     renderer === null || cl === null || worldmodel === null
   ) {
     return null;
@@ -1759,7 +1777,7 @@ export function rRenderView(): void {
   _skyroomVisible = rTakeSkySeen() &&
     rState.rViewLeaf?.contents !== CONTENTS_SOLID;
   rDrawViewModel();
-  rDrawWaterSurfaces();
+  if (rDrawsWorld()) rDrawWaterSurfaces();
 
   // render mirror view
   rMirror();
@@ -1788,7 +1806,7 @@ export function rRenderView(): void {
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
   // In XR this only hands vBlend to xrRenderHUD, which draws it.
-  rPolyBlend();
+  if (rDrawsWorld()) rPolyBlend();
 
   rPostprocessEndView(vidState.renderer);
 

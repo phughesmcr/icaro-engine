@@ -1,0 +1,341 @@
+// Origin: Quakespasm-Spiked Quake/pr_ext.c
+/**
+ * The view a client program draws with: its `VF_*` properties, the scene the
+ * engine hands it (`clearscene`, `addentities`), `renderscene`, and `project`
+ * and `unproject`. The builtins in cl_csqc.ts are thin callers of this; it
+ * holds no QuakeC state, so it is tested without a program.
+ * @module
+ */
+import { conPrintf } from "../common/con_print.ts";
+import { angleVectors } from "../common/mathlib.ts";
+import { cvarVariableValue } from "../console/cvar.ts";
+import { drawGetCanvasScale } from "../draw/gl_draw.ts";
+import { scrDrawCrosshair } from "../draw/gl_screen.ts";
+import { rRefdef } from "../draw/render.ts";
+import { gameClientState } from "../game/game_client.ts";
+import { vid } from "../../platform/vid_state.ts";
+import { cl } from "./client.ts";
+import { clFrame } from "./cl_frame.ts";
+import { clState } from "./cl_state.ts";
+import { vCalcViewRefdef, vDrawViewModel, vRenderScene } from "./view.ts";
+
+/**
+ * `VF_*`: the numbers of `setproperty` and `getproperty`, shared by every
+ * engine (QSS pr_ext.c; FTE's pr_common.h has the same ones).
+ */
+export const VF_MIN = 1;
+export const VF_MIN_X = 2;
+export const VF_MIN_Y = 3;
+export const VF_SIZE = 4;
+export const VF_SIZE_X = 5;
+export const VF_SIZE_Y = 6;
+export const VF_VIEWPORT = 7;
+export const VF_FOV = 8;
+export const VF_FOV_X = 9;
+export const VF_FOV_Y = 10;
+export const VF_ORIGIN = 11;
+export const VF_ORIGIN_X = 12;
+export const VF_ORIGIN_Y = 13;
+export const VF_ORIGIN_Z = 14;
+export const VF_ANGLES = 15;
+export const VF_ANGLES_X = 16;
+export const VF_ANGLES_Y = 17;
+export const VF_ANGLES_Z = 18;
+export const VF_DRAWWORLD = 19;
+export const VF_DRAWENGINESBAR = 20;
+export const VF_DRAWCROSSHAIR = 21;
+export const VF_MINDIST = 23;
+export const VF_MAXDIST = 24;
+export const VF_CL_VIEWANGLES = 33;
+export const VF_CL_VIEWANGLES_X = 34;
+export const VF_CL_VIEWANGLES_Y = 35;
+export const VF_CL_VIEWANGLES_Z = 36;
+export const VF_ACTIVESEAT = 202;
+export const VF_AFOV = 203;
+export const VF_SCREENVSIZE = 204;
+export const VF_SCREENPSIZE = 205;
+
+/** `addentities`' masks: the engine's entities, and the weapon model */
+export const MASK_ENGINE = 1;
+export const MASK_VIEWMODEL = 2;
+
+/** QSS gl_rmain.c NEARCLIP */
+const NEARCLIP = 4;
+
+/**
+ * The program's view, reset by `clearscene` (zeroed, as QSS's `viewprops`:
+ * a program asks for the engine's status bar and crosshair with
+ * `VF_DRAWENGINESBAR` and `VF_DRAWCROSSHAIR`).
+ * @see Quakespasm-Spiked Quake/pr_ext.c viewprops
+ */
+export const csqcView = {
+  /** `VF_MIN`, in the program's pixels */
+  minX: 0,
+  minY: 0,
+  /** `VF_SIZE` */
+  sizeX: 0,
+  sizeY: 0,
+  fovX: 0,
+  fovY: 0,
+  /** `VF_AFOV`: the fov at 4:3, 0 for the `fov` cvar */
+  afov: 0,
+  origin: new Float32Array(3),
+  angles: new Float32Array(3),
+  drawsbar: false,
+  drawcrosshair: false,
+  /** `MASK_VIEWMODEL` was added to the scene */
+  viewmodel: false,
+  /** `renderscene` has drawn this frame */
+  rendered: false,
+  /** the scene's first view of this frame is drawn: a second is refused */
+  warned: false,
+  /** `clNumvisedicts` as the engine's relink left it, restored after the frame */
+  engineCount: 0,
+};
+
+/**
+ * The scale of the program's canvas, in physical pixels per program pixel
+ * (QSS PR_GetVMScale): the status bar's, which scr_sbarscale sets.
+ */
+export function csqcViewScale(): number {
+  return drawGetCanvasScale(cvarVariableValue("scr_sbarscale"));
+}
+
+/**
+ * Start of the frame's scene: remembers the engine's entity list, which
+ * `addentities` offers, and allows one `renderscene`.
+ */
+export function csqcViewBeginFrame(): void {
+  csqcView.engineCount = clState.clNumvisedicts;
+  csqcView.rendered = false;
+}
+
+/**
+ * End of the frame's scene: the engine's list is back as the relink left
+ * it, for the next frame's, and the world is drawn again unless a program
+ * says otherwise.
+ */
+export function csqcViewEndFrame(): void {
+  clState.clNumvisedicts = csqcView.engineCount;
+  clFrame.drawworld = true;
+}
+
+/**
+ * clearscene #300: forgets the scene, gives every property its default and
+ * the engine's view origin and angles.
+ * @param width the program's canvas, in its pixels
+ * @param height likewise
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_clearscene
+ */
+export function csqcViewClearScene(width: number, height: number): void {
+  clState.clNumvisedicts = 0;
+
+  csqcView.minX = 0;
+  csqcView.minY = 0;
+  csqcView.sizeX = width;
+  csqcView.sizeY = height;
+  csqcView.fovX = 0;
+  csqcView.fovY = 0;
+  csqcView.afov = 0;
+  csqcView.drawsbar = false;
+  csqcView.drawcrosshair = false;
+  csqcView.viewmodel = false;
+
+  clFrame.drawworld = true;
+  vCalcViewRefdef();
+  csqcView.origin.set(rRefdef.vieworg);
+  csqcView.angles.set(rRefdef.viewangles);
+}
+
+/**
+ * addentities #301: the engine's entities, and the weapon model, to the scene.
+ * Deviation: the engine's entities are the list the client's relink made this
+ * frame (the player's own left out unless chase_active is on, as QSS), not
+ * walked from cl.entities again.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_addentities
+ */
+export function csqcViewAddEntities(mask: number): void {
+  if ((mask & MASK_ENGINE) !== 0) {
+    // nothing else writes the list yet (PR 6 keeps the engine's apart), so
+    // the entities are still where the relink put them
+    if (clState.clNumvisedicts === 0) {
+      clState.clNumvisedicts = csqcView.engineCount;
+    }
+  }
+  if ((mask & MASK_VIEWMODEL) !== 0) csqcView.viewmodel = true;
+}
+
+/**
+ * The rectangle, angles and fov of the program's view in rRefdef, in the
+ * canvas's pixels: vrect in pixels, so vrectScale is 1.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_computerefdef
+ */
+export function csqcViewComputeRefdef(): void {
+  const s = csqcViewScale();
+  const v = csqcView;
+
+  rRefdef.vieworg.set(v.origin);
+  rRefdef.viewangles.set(v.angles);
+  rRefdef.vrectScale = 1;
+  rRefdef.vrect.x = Math.trunc(v.minX * s);
+  rRefdef.vrect.y = Math.trunc(v.minY * s);
+  rRefdef.vrect.width = Math.trunc(v.sizeX * s);
+  rRefdef.vrect.height = Math.trunc(v.sizeY * s);
+
+  if (v.fovX !== 0 && v.fovY !== 0) {
+    rRefdef.fovX = v.fovX;
+    rRefdef.fovY = v.fovY;
+    return;
+  }
+
+  if (v.afov === 0) v.afov = cvarVariableValue("fov");
+  const w = rRefdef.vrect.width;
+  const h = rRefdef.vrect.height;
+  // QSS compares with `4/3`, which is 1 in C's integer division: a view
+  // narrower than it is tall takes the fov for its height
+  if (w / h < 1) {
+    rRefdef.fovY = v.afov;
+    const x = h / Math.tan(v.afov / 360 * Math.PI);
+    rRefdef.fovX = Math.atan(w / x) * 360 / Math.PI; // QSS CalcFovy(afov, h, w)
+  } else {
+    // Hor+: the fov is the 4:3 view's, the width follows the aspect ratio
+    let fovY = Math.tan(v.afov * Math.PI / 360) * (3 / 4);
+    let fovX = fovY * w / h;
+    fovX = Math.atan(fovX) * (360 / Math.PI);
+    fovY = Math.atan(fovY) * (360 / Math.PI);
+    rRefdef.fovX = fovX;
+    rRefdef.fovY = fovY;
+  }
+}
+
+/**
+ * renderscene #304: draws the view with the program's properties, then the
+ * engine's status bar and crosshair if it asked. Deviation: one view a frame
+ * (the renderer has one target until PR 13); a second prints once and is
+ * ignored.
+ * @param setCanvas puts the program's canvas back after the engine's drawing
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_renderscene
+ */
+export function csqcViewRender(setCanvas: () => void): void {
+  csqcViewComputeRefdef();
+  if (rRefdef.vrect.width < 1 || rRefdef.vrect.height < 1) {
+    return; // can't draw nuffin
+  }
+
+  if (csqcView.rendered) {
+    if (csqcView.warned === false) {
+      csqcView.warned = true;
+      conPrintf("renderscene: only one view a frame is drawn\n");
+    }
+    return;
+  }
+  csqcView.rendered = true;
+
+  clFrame.drawviewmodel = false;
+  vRenderScene(csqcView.viewmodel && vDrawViewModel());
+
+  // the next frame's view is the engine's again
+  vid.recalcRefdef = true;
+
+  if (cl.intermission === 0) {
+    if (csqcView.drawsbar) {
+      const client = gameClientState.client;
+      if (client !== null) client.drawHud();
+    }
+    if (csqcView.drawcrosshair) scrDrawCrosshair();
+  }
+  setCanvas();
+}
+
+/** The program's view as the matrices of QSS's PF_cl_genProjectMatricies */
+const forward = new Float32Array(3);
+const right = new Float32Array(3);
+const up = new Float32Array(3);
+const delta = new Float32Array(3);
+
+/**
+ * The depth terms of a perspective projection with these planes, so that
+ * ndc z = A + B / distance; far under near is an infinite far plane.
+ * @see Quakespasm-Spiked Quake/mathlib.c Matrix4_ProjectionMatrix
+ */
+function depthTerms(far: number): [number, number] {
+  if (far < NEARCLIP) {
+    const epsilon = 1 / (1 << 22);
+    return [1 - epsilon, (epsilon - 2) * NEARCLIP];
+  }
+  return [
+    (far + NEARCLIP) / (far - NEARCLIP),
+    -2 * far * NEARCLIP / (far - NEARCLIP),
+  ];
+}
+
+/**
+ * project #311: a world point to the program's pixels (x, y) and its
+ * clip-space depth (z, negated for a point behind the view).
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_project
+ */
+export function csqcViewProject(
+  x: number,
+  y: number,
+  z: number,
+  out: Float32Array,
+): void {
+  const s = csqcViewScale();
+  csqcViewComputeRefdef();
+  angleVectors(rRefdef.viewangles, forward, right, up);
+
+  delta[0] = x - rRefdef.vieworg[0];
+  delta[1] = y - rRefdef.vieworg[1];
+  delta[2] = z - rRefdef.vieworg[2];
+  const dist = delta[0] * forward[0] + delta[1] * forward[1] +
+    delta[2] * forward[2]; // clip w
+  const [a, b] = depthTerms(cvarVariableValue("gl_farclip"));
+  const tx = Math.tan(rRefdef.fovX * Math.PI / 360);
+  const ty = Math.tan(rRefdef.fovY * Math.PI / 360);
+  const cx = (delta[0] * right[0] + delta[1] * right[1] + delta[2] * right[2]) /
+    (tx * dist);
+  const cy = (delta[0] * up[0] + delta[1] * up[1] + delta[2] * up[2]) /
+    (ty * dist);
+  let cz = a + b / dist;
+  if (dist < 0) cz = -cz;
+
+  const vx = rRefdef.vrect.x + rRefdef.vrect.width * (1 + cx) / 2;
+  const vy = rRefdef.vrect.y + rRefdef.vrect.height * (1 - (1 + cy) / 2);
+  out[0] = vx / s;
+  out[1] = vy / s;
+  out[2] = cz;
+}
+
+/**
+ * unproject #310: a point of the program's pixels with a depth (0 is the near
+ * plane, 1 the far) to the world.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_unproject
+ */
+export function csqcViewUnproject(
+  x: number,
+  y: number,
+  z: number,
+  out: Float32Array,
+): void {
+  const s = csqcViewScale();
+  csqcViewComputeRefdef();
+  angleVectors(rRefdef.viewangles, forward, right, up);
+
+  // to the view's rectangle, then clip space (y up)
+  const nx = ((x * s - rRefdef.vrect.x) / rRefdef.vrect.width) * 2 - 1;
+  const ny = (1 - (y * s - rRefdef.vrect.y) / rRefdef.vrect.height) * 2 - 1;
+  let nz = z * 2 - 1;
+  // QSS: depth 1 is the far plane, where the maths of an infinite one fails
+  if (nz >= 1) nz = 0.999999;
+
+  const [a, b] = depthTerms(cvarVariableValue("gl_farclip"));
+  const dist = b / (nz - a);
+  const tx = Math.tan(rRefdef.fovX * Math.PI / 360);
+  const ty = Math.tan(rRefdef.fovY * Math.PI / 360);
+  const px = nx * tx * dist;
+  const py = ny * ty * dist;
+  for (let i = 0; i < 3; i++) {
+    out[i] = rRefdef.vieworg[i] + forward[i] * dist + right[i] * px +
+      up[i] * py;
+  }
+}

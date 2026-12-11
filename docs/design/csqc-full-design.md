@@ -390,6 +390,21 @@ today:
   scene; in Icaro it stays on top until PR 11 draws 2D on the GPU. AD draws
   its HUD after `renderscene`, so it is not affected.
 
+PR 4 as built (`cl_csqc_view.ts`; `view.ts`'s `vRenderScene`; `gl_rmain.ts`):
+
+- The engine's list is `clRelinkEntities`'s output; `addentities(MASK_ENGINE)`
+  keeps it, `clearscene` empties it, and the frame restores it afterwards.
+  There is no `addentity` until PR 6, so a program's own entities are not
+  drawn yet.
+- `getproperty` returns `VF_ORIGIN` and `VF_ANGLES` in the return value (QSS
+  also writes `PARM1`), and refuses them, with `VF_CL_VIEWANGLES`, to a
+  program that is not full.
+- With `VF_DRAWWORLD` 0 the world, its water and the sky room are skipped
+  and the colour buffer is not cleared (as QSS's `R_Clear`). Particles are
+  still drawn: Icaro's particle system has no per-view switch.
+- The rectangle is in canvas pixels (`vrectScale` 1), so it does not move
+  with a render-scale change.
+
 ### Entities in the scene
 
 - `addentity(e)` (QSS `PR_addentity_internal`) finds the model by

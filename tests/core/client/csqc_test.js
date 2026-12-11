@@ -14,6 +14,7 @@ import {
   cl_nocsqc,
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
+  clCanUpdateCSQCView,
   clCSQCIsFull,
   clCSQCSignonBegun,
   clDrawCSQCHud,
@@ -21,7 +22,18 @@ import {
   clLoadCSProgs,
   clLoadCSProgsFrom,
   clShutdownCSProgs,
+  clUpdateCSQCView,
 } from "../../../src/core/client/cl_csqc.ts";
+import {
+  csqcViewScale,
+  VF_DRAWCROSSHAIR,
+  VF_DRAWWORLD,
+  VF_MIN_Y,
+  VF_SIZE,
+  VF_VIEWPORT,
+} from "../../../src/core/client/cl_csqc_view.ts";
+import { SIGNONS } from "../../../src/core/host/client_host.ts";
+import { rRefdef } from "../../../src/core/draw/render.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { comBlockChecksum } from "../../../src/core/common/mdfour.ts";
 import {
@@ -117,6 +129,11 @@ const BUILTINS = {
   localcmd: 46,
   cvar_set: 72,
   registercommand: 352,
+  clearscene: 300,
+  addentities: 301,
+  setproperty: 303,
+  renderscene: 304,
+  getproperty: 309,
   fixme: 999,
 };
 
@@ -131,6 +148,8 @@ const COUNTERS = [
   "n_damage",
   "n_input",
   "n_stuff",
+  "n_update",
+  "n_loading",
   "result",
 ];
 
@@ -160,6 +179,8 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_Parse_Damage: "n_damage",
     CSQC_InputEvent: "n_input",
     CSQC_Parse_StuffCmd: "n_stuff",
+    CSQC_UpdateView: "n_update",
+    CSQC_UpdateViewLoading: "n_loading",
   };
   // the parms a function is called with, copied before a call overwrites them
   const incoming = w.global(null, 0, 12);
@@ -182,6 +203,11 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
             ]);
           } else if ("f" in arg) {
             body.push([OP_STORE_F, w.float(arg.f), parm(i)]);
+          } else if ("v" in arg) {
+            const x = w.float(arg.v[0]);
+            w.float(arg.v[1]);
+            w.float(arg.v[2]);
+            body.push([OP_STORE_V, x, parm(i)]);
           } else {
             body.push([
               arg.prev === "f" ? OP_STORE_F : OP_STORE_S,
@@ -1243,4 +1269,211 @@ Deno.test("csqc builtins: objerror prints and the program carries on, error is a
   assert(out.includes("csqctest boom"), out);
   assert(clQcvm.progs === null && clHasCSQCHud() === false, "still loaded");
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
+});
+
+// the scene: CSQC_UpdateView and its builtins (cl_csqc_view.ts)
+
+const NETQUAKE_DEMO = {
+  hash: 0,
+  size: 0,
+  demo: true,
+  protocol: PROTOCOL_VERSION,
+};
+
+/** fn with a fake renderer, logging what a frame hands it, and a live player */
+function withRenderer(fn) {
+  const log = [];
+  const saved = [
+    clState.clRenderer,
+    clState.clNumvisedicts,
+    cl.stats[STAT_HEALTH],
+    cl.intermission,
+    cls.signon,
+  ];
+  cls.signon = SIGNONS;
+  clState.clRenderer = {
+    session: { cancelWarmup() {} }, // clDisconnect, after a Host_Error
+    feedback: { rFrameCount: 0 }, // a print redraws the screen
+    beginView: () => {
+      log.push("begin");
+      return 0;
+    },
+    renderView: (frame) => {
+      log.push({
+        vrect: [
+          rRefdef.vrect.x,
+          rRefdef.vrect.y,
+          rRefdef.vrect.width,
+          rRefdef.vrect.height,
+        ],
+        scale: rRefdef.vrectScale,
+        fov: [rRefdef.fovX, rRefdef.fovY],
+        world: frame.drawworld,
+        viewmodel: frame.drawviewmodel,
+        n: frame.numvisedicts,
+      });
+    },
+    endFrame: () => log.push("end"),
+  };
+  cl.stats[STAT_HEALTH] = 100;
+  cl.intermission = 0;
+  try {
+    return fn(log);
+  } finally {
+    [clState.clRenderer, clState.clNumvisedicts, cl.stats[STAT_HEALTH]] = saved;
+    cl.intermission = saved[3];
+    cls.signon = saved[4];
+    clShutdownCSProgs();
+  }
+}
+
+const SCENE = [
+  ["clearscene"],
+  ["addentities", { f: 3 }],
+  ["setproperty", { f: VF_SIZE }, { v: [200, 100, 0] }],
+  ["setproperty", { f: VF_DRAWCROSSHAIR }, { f: 1 }],
+  ["renderscene"],
+];
+
+Deno.test("csqc view: a full program's UpdateView draws the engine's scene", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const read = load({ CSQC_Init: [], CSQC_UpdateView: SCENE });
+      clState.clNumvisedicts = 5;
+      assert(clCanUpdateCSQCView(), "UpdateView can't run");
+      clUpdateCSQCView();
+      assertEqual(read("n_update"), 1, "UpdateView runs once");
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 1, "one view: " + JSON.stringify(log));
+      const view = views[0];
+      const s = csqcViewScale();
+      assertEqual(view.vrect[0], 0);
+      assertEqual(view.vrect[2], Math.trunc(200 * s), "VF_SIZE x the scale");
+      assertEqual(view.vrect[3], Math.trunc(100 * s));
+      assertEqual(view.scale, 1, "the rectangle is in pixels");
+      assert(
+        view.fov[0] > view.fov[1] && view.fov[1] > 0 && view.fov[0] < 180,
+        "a Hor+ fov: " + view.fov,
+      );
+      assertEqual(view.n, 5, "MASK_ENGINE: the relink's entities");
+      assertEqual(view.viewmodel, true, "MASK_VIEWMODEL: the weapon");
+      assertEqual(view.world, true);
+      assertEqual(clState.clNumvisedicts, 5, "the engine's list is back");
+    }));
+});
+
+Deno.test("csqc view: only the masks asked for are added, and a second renderscene is ignored", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const read = load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          ["addentities", { f: 2 }],
+          ["setproperty", { f: VF_VIEWPORT }, { v: [0, 0, 0] }, {
+            v: [100, 50, 0],
+          }],
+          ["setproperty", { f: VF_DRAWWORLD }, { f: 0 }],
+          ["getproperty", { f: VF_DRAWWORLD }],
+          ["renderscene"],
+          ["renderscene"],
+        ],
+      });
+      clState.clNumvisedicts = 5;
+      const out = captured(() => clUpdateCSQCView());
+      assertEqual(read("result"), 0, "VF_DRAWWORLD reads back");
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 1, "one view: " + JSON.stringify(log));
+      assertEqual(views[0].n, 0, "no MASK_ENGINE, no engine entities");
+      assertEqual(views[0].viewmodel, true);
+      assertEqual(views[0].world, false, "VF_DRAWWORLD 0");
+      assert(out.includes("only one view a frame"), out);
+      assertEqual(out.split("only one view").length, 2, "said once");
+    }));
+});
+
+Deno.test("csqc view: properties read back, and clearscene resets them", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer(() => {
+      const read = load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          ["setproperty", { f: VF_MIN_Y }, { f: 7 }],
+          ["getproperty", { f: VF_MIN_Y }],
+        ],
+        CSQC_UpdateViewLoading: [
+          ["clearscene"],
+          ["getproperty", { f: VF_MIN_Y }],
+        ],
+      });
+      clUpdateCSQCView();
+      assertEqual(read("result"), 7, "VF_MIN_Y");
+      assertEqual(read("n_loading"), 0);
+      const saved = cls.signon;
+      cls.signon = 2;
+      try {
+        clUpdateCSQCView();
+      } finally {
+        cls.signon = saved;
+      }
+      assertEqual(read("n_loading"), 1, "UpdateViewLoading until signon ends");
+      assertEqual(read("n_update"), 1);
+      assertEqual(read("result"), 0, "clearscene's defaults");
+    }));
+});
+
+Deno.test("csqc view: a HUD-only program is never given the view, and one with no DrawHud needs to be full", () => {
+  const p = program({ CSQC_Init: [], CSQC_DrawHud: [], CSQC_UpdateView: [] });
+  withIdentity({ hash: 1, size: 1 }, () => {
+    try {
+      assert(clLoadCSProgsFrom(() => p.data), "didn't load");
+      assertEqual(clCSQCIsFull(), false);
+      assertEqual(clCanUpdateCSQCView(), false, "HUD-only");
+      assertEqual(clState.csqcUpdateView, null);
+    } finally {
+      clShutdownCSProgs();
+    }
+  });
+  const bare = program({ CSQC_Init: [], CSQC_UpdateView: [] });
+  withIdentity({ hash: 1, size: 1 }, () => {
+    assert(
+      clLoadCSProgsFrom(() => bare.data) === false,
+      "a program with only UpdateView isn't the server's",
+    );
+  });
+  withIdentity(NETQUAKE_DEMO, () => {
+    try {
+      assert(clLoadCSProgsFrom(() => bare.data), "the server's own loads");
+      assert(clCanUpdateCSQCView(), "and runs");
+      assert(clState.csqcUpdateView !== null, "scrUpdateScreen's hook");
+    } finally {
+      clShutdownCSProgs();
+    }
+    assertEqual(clState.csqcUpdateView, null, "gone with the program");
+  });
+});
+
+Deno.test("csqc view: an error in UpdateView unloads the program and the engine's list comes back", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer(() => {
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [["clearscene"], ["error", "csqcview boom"]],
+      });
+      clState.clNumvisedicts = 4;
+      let thrown = null;
+      const out = captured(() => {
+        try {
+          clUpdateCSQCView();
+        } catch (e) {
+          thrown = e;
+        }
+      });
+      assert(/Program error/.test(String(thrown)), "thrown: " + thrown);
+      assert(out.includes("csqcview boom"), out);
+      assertEqual(clState.clNumvisedicts, 4, "the relink's list");
+      assert(clQcvm.progs === null, "unloaded");
+      assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
+    }));
 });

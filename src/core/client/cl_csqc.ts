@@ -24,7 +24,11 @@ import {
   cmdSetQcConsoleHook,
 } from "../console/cmd.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
-import { cvarSet, cvarSetFromServer } from "../console/cvar.ts";
+import {
+  cvarSet,
+  cvarSetFromServer,
+  cvarVariableValue,
+} from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { cvarState } from "../console/cvar_state.ts";
 import {
@@ -44,6 +48,7 @@ import {
   drawMarkupStringEx,
   drawRawStringEx,
   drawResetClipping,
+  drawSetCanvasScale,
   drawSetClipRect,
   drawSubPicScaled,
   type GLPic,
@@ -108,6 +113,46 @@ import { qAtof } from "../common/parse.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
+import {
+  csqcView,
+  csqcViewAddEntities,
+  csqcViewBeginFrame,
+  csqcViewClearScene,
+  csqcViewEndFrame,
+  csqcViewProject,
+  csqcViewRender,
+  csqcViewScale,
+  csqcViewUnproject,
+  VF_ACTIVESEAT,
+  VF_AFOV,
+  VF_ANGLES,
+  VF_ANGLES_X,
+  VF_ANGLES_Z,
+  VF_CL_VIEWANGLES,
+  VF_CL_VIEWANGLES_X,
+  VF_CL_VIEWANGLES_Z,
+  VF_DRAWCROSSHAIR,
+  VF_DRAWENGINESBAR,
+  VF_DRAWWORLD,
+  VF_FOV,
+  VF_FOV_X,
+  VF_FOV_Y,
+  VF_MAXDIST,
+  VF_MIN,
+  VF_MIN_X,
+  VF_MIN_Y,
+  VF_MINDIST,
+  VF_ORIGIN,
+  VF_ORIGIN_X,
+  VF_ORIGIN_Z,
+  VF_SCREENPSIZE,
+  VF_SCREENVSIZE,
+  VF_SIZE,
+  VF_SIZE_X,
+  VF_SIZE_Y,
+  VF_VIEWPORT,
+} from "./cl_csqc_view.ts";
+import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
 import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
 import { clState } from "./cl_state.ts";
@@ -141,6 +186,8 @@ const csqc = {
   parse_stuffcmd: 0,
   drawhud: 0,
   drawscores: 0,
+  updateview: 0,
+  updateviewloading: 0,
   shutdown: 0,
   consolecommand: 0,
   parse_print: 0,
@@ -822,6 +869,269 @@ function pfClObjerror(): void {
  */
 function pfClFreepic(): void {}
 
+// the view -- Quakespasm-Spiked pr_ext.c
+
+/** puts the program's canvas on the 2D overlay, as CSQC_DrawHud's */
+function csqcSetCanvas(): void {
+  drawSetCanvasScale(cvarVariableValue("scr_sbarscale"));
+}
+
+/**
+ * clearscene #300
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_clearscene
+ */
+function pfClClearscene(): void {
+  csqcViewClearScene(drawGetVirtualWidth(), drawGetVirtualHeight());
+}
+
+/**
+ * addentities #301 (mask)
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_addentities
+ */
+function pfClAddentities(): void {
+  const mask = prGlobalFloat(OFS_PARM0) | 0;
+  if (mask !== 0) csqcViewAddEntities(mask);
+}
+
+/**
+ * setproperty #303 (property, ...): `setviewprop`
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_setproperty
+ */
+function pfClSetproperty(): void {
+  const prop = prGlobalFloat(OFS_PARM0) | 0;
+  const v = csqcView;
+  const a = prGlobalVector(OFS_PARM1);
+  const f = a[0];
+
+  switch (prop) {
+    case VF_MIN:
+      v.minX = a[0];
+      v.minY = a[1];
+      break;
+    case VF_MIN_X:
+      v.minX = f;
+      break;
+    case VF_MIN_Y:
+      v.minY = f;
+      break;
+    case VF_SIZE:
+      v.sizeX = a[0];
+      v.sizeY = a[1];
+      break;
+    case VF_SIZE_X:
+      v.sizeX = f;
+      break;
+    case VF_SIZE_Y:
+      v.sizeY = f;
+      break;
+    case VF_VIEWPORT: {
+      const size = prGlobalVector(OFS_PARM2);
+      v.minX = a[0];
+      v.minY = a[1];
+      v.sizeX = size[0];
+      v.sizeY = size[1];
+      break;
+    }
+    case VF_FOV:
+      v.fovX = a[0];
+      v.fovY = a[1];
+      break;
+    case VF_FOV_X:
+      v.fovX = f;
+      break;
+    case VF_FOV_Y:
+      v.fovY = f;
+      break;
+    case VF_ORIGIN:
+      v.origin.set(a);
+      break;
+    case VF_ORIGIN_X:
+    case VF_ORIGIN_X + 1:
+    case VF_ORIGIN_Z:
+      v.origin[prop - VF_ORIGIN_X] = f;
+      break;
+    case VF_ANGLES:
+      v.angles.set(a);
+      break;
+    case VF_ANGLES_X:
+    case VF_ANGLES_X + 1:
+    case VF_ANGLES_Z:
+      v.angles[prop - VF_ANGLES_X] = f;
+      break;
+    case VF_DRAWWORLD:
+      clFrame.drawworld = f !== 0;
+      break;
+    case VF_DRAWENGINESBAR:
+      v.drawsbar = f !== 0;
+      break;
+    case VF_DRAWCROSSHAIR:
+      v.drawcrosshair = f !== 0;
+      break;
+    case VF_CL_VIEWANGLES:
+      cl.viewangles.set(a);
+      break;
+    case VF_CL_VIEWANGLES_X:
+    case VF_CL_VIEWANGLES_X + 1:
+    case VF_CL_VIEWANGLES_Z:
+      cl.viewangles[prop - VF_CL_VIEWANGLES_X] = f;
+      break;
+    case VF_ACTIVESEAT:
+      if (f !== 0) conPrintf("VF_ACTIVESEAT: splitscreen not supported\n");
+      break;
+    case VF_AFOV:
+      v.afov = f;
+      break;
+    default:
+      conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
+      break;
+  }
+}
+
+/**
+ * getproperty #309 (property): a float or a vector, by the property.
+ * Deviation: VF_ORIGIN and VF_ANGLES answer in the return value, where
+ * Quakespasm-Spiked writes them into the first argument's slot (FTE returns
+ * them). The view's origin and angles are the game's, so only the server's own
+ * program may read them.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getproperty
+ */
+function pfClGetproperty(): void {
+  const prop = prGlobalFloat(OFS_PARM0) | 0;
+  const v = csqcView;
+  const ret = prGlobalVector(OFS_RETURN);
+  ret[0] = ret[1] = ret[2] = 0;
+
+  if (
+    csqc.full === false &&
+    ((prop >= VF_ORIGIN && prop <= VF_ANGLES_Z) ||
+      (prop >= VF_CL_VIEWANGLES && prop <= VF_CL_VIEWANGLES_Z))
+  ) {
+    conPrintf(
+      "PF_getproperty(%i): not allowed to access game properties\n",
+      prop,
+    );
+    return;
+  }
+
+  switch (prop) {
+    case VF_MIN:
+      ret[0] = v.minX;
+      ret[1] = v.minY;
+      break;
+    case VF_MIN_X:
+      ret[0] = v.minX;
+      break;
+    case VF_MIN_Y:
+      ret[0] = v.minY;
+      break;
+    case VF_SIZE:
+      ret[0] = v.sizeX;
+      ret[1] = v.sizeY;
+      break;
+    case VF_SIZE_X:
+      ret[0] = v.sizeX;
+      break;
+    case VF_SIZE_Y:
+      ret[0] = v.sizeY;
+      break;
+    case VF_FOV:
+      ret[0] = v.fovX;
+      ret[1] = v.fovY;
+      break;
+    case VF_FOV_X:
+      ret[0] = v.fovX;
+      break;
+    case VF_FOV_Y:
+      ret[0] = v.fovY;
+      break;
+    case VF_ORIGIN:
+      ret.set(v.origin);
+      break;
+    case VF_ORIGIN_X:
+    case VF_ORIGIN_X + 1:
+    case VF_ORIGIN_Z:
+      ret[0] = v.origin[prop - VF_ORIGIN_X];
+      break;
+    case VF_ANGLES:
+      ret.set(v.angles);
+      break;
+    case VF_ANGLES_X:
+    case VF_ANGLES_X + 1:
+    case VF_ANGLES_Z:
+      ret[0] = v.angles[prop - VF_ANGLES_X];
+      break;
+    case VF_DRAWWORLD:
+      ret[0] = clFrame.drawworld ? 1 : 0;
+      break;
+    case VF_DRAWENGINESBAR:
+      ret[0] = v.drawsbar ? 1 : 0;
+      break;
+    case VF_DRAWCROSSHAIR:
+      ret[0] = v.drawcrosshair ? 1 : 0;
+      break;
+    case VF_MINDIST:
+      ret[0] = 4; // NEARCLIP
+      break;
+    case VF_MAXDIST:
+      ret[0] = cvarVariableValue("gl_farclip");
+      break;
+    case VF_CL_VIEWANGLES:
+      ret.set(cl.viewangles);
+      break;
+    case VF_CL_VIEWANGLES_X:
+    case VF_CL_VIEWANGLES_X + 1:
+    case VF_CL_VIEWANGLES_Z:
+      ret[0] = cl.viewangles[prop - VF_CL_VIEWANGLES_X];
+      break;
+    case VF_ACTIVESEAT:
+      break;
+    case VF_AFOV:
+      ret[0] = v.afov;
+      break;
+    case VF_SCREENVSIZE:
+      ret[0] = drawGetVirtualWidth();
+      ret[1] = drawGetVirtualHeight();
+      break;
+    case VF_SCREENPSIZE: {
+      // the canvas is the program's while it draws
+      const s = csqcViewScale();
+      ret[0] = drawGetVirtualWidth() * s;
+      ret[1] = drawGetVirtualHeight() * s;
+      break;
+    }
+    default:
+      conPrintf("PF_getproperty(%i): unsupported property\n", prop);
+      break;
+  }
+}
+
+/**
+ * renderscene #304
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_renderscene
+ */
+function pfClRenderscene(): void {
+  csqcViewRender(csqcSetCanvas);
+}
+
+/**
+ * project #311 (vector): a world point to the program's pixels
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_project
+ */
+function pfClProject(): void {
+  const p = prGlobalVector(OFS_PARM0);
+  csqcViewProject(p[0], p[1], p[2], prGlobalVector(OFS_RETURN));
+}
+
+/**
+ * unproject #310 (vector): a point of the program's pixels, and depth, to the
+ * world
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_unproject
+ */
+function pfClUnproject(): void {
+  const p = prGlobalVector(OFS_PARM0);
+  csqcViewUnproject(p[0], p[1], p[2], prGlobalVector(OFS_RETURN));
+}
+
 /**
  * The client's rows of Ironwail's builtin table: its PF_BOTH and PF_CSQC
  * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
@@ -901,6 +1211,13 @@ const csqcRows: [string, Builtin, number][] = [
   ["serverkeyfloat", pfClServerkeyfloat, 0],
   ["getplayerkeyfloat", pfClGetplayerkeyfloat, 0],
   ["registercommand", pfClRegistercommand, 352],
+  ["clearscene", pfClClearscene, 300],
+  ["addentities", pfClAddentities, 301],
+  ["setproperty", pfClSetproperty, 303],
+  ["renderscene", pfClRenderscene, 304],
+  ["getproperty", pfClGetproperty, 309],
+  ["unproject", pfClUnproject, 310],
+  ["project", pfClProject, 311],
   ["vectorvectors", pf.pfVectorvectors, 432],
   ["tokenize", pf.pfTokenize, 441],
   ["argv", pf.pfArgV, 442],
@@ -1021,15 +1338,22 @@ export function clLoadCSProgsFrom(
     // only a progs with CSQC_DrawHud is of use: else it is a (misnamed)
     // server progs, or a full csqc one, which isn't supported
     let data = read("csprogs.dat");
+    // (a program the server's own, with CSQC_UpdateView, needs no DrawHud:
+    // as in Quakespasm-Spiked, whose own HUD it is)
     let usable = prLoadClientProgs(data, "csprogs.dat") &&
       (csqcFunction("CSQC_DrawHud") !== 0 ||
-        csqcFunction("CSQC_DrawScores") !== 0);
+        csqcFunction("CSQC_DrawScores") !== 0 ||
+        (csqcFunction("CSQC_UpdateView") !== 0 && csqcIsFull(data!)));
     if (usable === false) {
       data = read("progs.dat");
       usable = prLoadClientProgs(data, "progs.dat") &&
         csqcFunction("CSQC_DrawHud") !== 0;
     }
-    if (usable === false || csqcFunction("CSQC_DrawHud") === 0) {
+    if (
+      usable === false ||
+      (csqcFunction("CSQC_DrawHud") === 0 &&
+        (csqcFunction("CSQC_UpdateView") === 0 || csqcIsFull(data!) === false))
+    ) {
       prClearProgs(clQcvm);
       return false;
     }
@@ -1046,6 +1370,11 @@ export function clLoadCSProgsFrom(
 
     csqc.drawhud = csqcFunction("CSQC_DrawHud");
     csqc.drawscores = csqcFunction("CSQC_DrawScores");
+    // runs only for the server's own program, which draws the view itself
+    csqc.updateview = csqc.full ? csqcFunction("CSQC_UpdateView") : 0;
+    csqc.updateviewloading = csqc.full ?
+      csqcFunction("CSQC_UpdateViewLoading") :
+      0;
     csqc.shutdown = csqcFunction("CSQC_Shutdown");
     csqc.consolecommand = csqcFunction("CSQC_ConsoleCommand");
     csqc.parse_print = csqcFunction("CSQC_Parse_Print");
@@ -1161,6 +1490,7 @@ function clClearCSProgs(): void {
   csqc.held.length = 0;
   csqc.trusted = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
+  csqc.updateview = csqc.updateviewloading = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
   csqc.parse_damage = csqc.inputevent = csqc.parse_stuffcmd = 0;
   csqc.full = false;
@@ -1191,7 +1521,15 @@ function csqcSetHooks(): void {
   clState.csqcParseStuffCmd = csqc.parse_stuffcmd !== 0 ?
     csqcParseStuffCmd :
     null;
+  clState.csqcUpdateView = csqc.updateview !== 0 ? csqcUpdateView : null;
   keyState.csqcKeyHook = csqc.inputevent !== 0 ? csqcKeyEvent : null;
+}
+
+/** clState.csqcUpdateView: whether the program drew the frame's view */
+function csqcUpdateView(): boolean {
+  if (clCanUpdateCSQCView() === false) return false;
+  clUpdateCSQCView();
+  return true;
 }
 
 /** True when a hook may call the program now */
@@ -1427,6 +1765,46 @@ export function clDrawCSQCHud(
     drawResetClipping(); // a clip area ends with the program's drawing
   }
   return drawscores !== 0;
+}
+
+/**
+ * Whether CSQC_UpdateView (or CSQC_UpdateViewLoading, until signon ends)
+ * draws the frame: the server's own program, with a world to draw and a call
+ * possible now
+ * @see Quakespasm-Spiked Quake/gl_screen.c SCR_UpdateScreen
+ */
+export function clCanUpdateCSQCView(): boolean {
+  return csqc.updateview !== 0 && csqc.full && cl.worldmodel !== null &&
+    clQcvm.progs !== null && csqcCanCall();
+}
+
+/**
+ * Runs the frame's view in the program: CSQC_UpdateView(width, height, true),
+ * which clears the scene, adds the engine's entities and renders it, then
+ * draws its HUD. Check clCanUpdateCSQCView first. The frame's rest (the
+ * engine's dialogs, centre print, console, menu) is the caller's.
+ * @see Quakespasm-Spiked Quake/gl_screen.c SCR_UpdateScreen
+ */
+export function clUpdateCSQCView(): void {
+  const loading = cls.signon !== SIGNONS && csqc.updateviewloading !== 0;
+
+  prSwitchQCVM(clQcvm);
+  csqcSetCanvas();
+  try {
+    csqcViewBeginFrame();
+    csqcSetFrame();
+    csqcSetGlobal(csqc.intermission, cl.intermission);
+    csqcSetGlobal(csqc.intermission_time, cl.completedTime);
+    prSetGlobalFloat(OFS_PARM0, drawGetVirtualWidth());
+    prSetGlobalFloat(OFS_PARM1, drawGetVirtualHeight());
+    prSetGlobalFloat(OFS_PARM2, 1); // notmenu
+    csqcExecute(loading ? csqc.updateviewloading : csqc.updateview);
+  } finally {
+    csqcViewEndFrame();
+    prSwitchQCVM(null);
+    drawResetClipping(); // a clip area ends with the program's drawing
+    drawSetCanvasScale(0);
+  }
 }
 
 /** CSQC_DrawScores at intermission. Check clCanDrawCSQCScores first */

@@ -1504,8 +1504,12 @@ export function scrUpdateScreen(): void {
   // With no renderer (the headless host, decision 4) the view is not
   // computed at all: vCalcRefdef writes client state (cl.viewent, the pitch
   // drift) that would change what agents send.
+  let csqcDrewView = false;
   if (clState.clRenderer !== null) {
-    vRenderView();
+    // A client program with CSQC_UpdateView draws the view and its HUD itself
+    // (Quakespasm-Spiked SCR_UpdateScreen); endFrame follows either way
+    csqcDrewView = clState.csqcUpdateView !== null && clState.csqcUpdateView();
+    if (csqcDrewView === false) vRenderView();
 
     // R_WarpScreen (Fitz/QS r_waterwarp 1), then R_GammaCorrect (QuakeSpasm
     // GLSLGamma_GammaCorrect) on the finished view
@@ -1515,29 +1519,31 @@ export function scrUpdateScreen(): void {
   glSet2D();
 
   // draw any areas not covered by the refresh
-  scrTileClear();
+  if (csqcDrewView === false) scrTileClear();
 
   if (scrDrawdialog) {
-    if (client !== null) client.drawHud();
+    if (client !== null && csqcDrewView === false) client.drawHud();
     drawFadeScreen();
     scrDrawNotifyString();
   } else if (scrState.scrDrawloading) {
     scrDrawLoading();
-    if (client !== null) client.drawHud();
+    if (client !== null && csqcDrewView === false) client.drawHud();
   } else if (cl.intermission === 1 && keyState.keyDest === key_game) {
     if (client !== null) client.drawIntermission();
   } else if (cl.intermission === 2 && keyState.keyDest === key_game) {
     if (client !== null) client.drawFinale();
     scrCheckDrawCenterString();
   } else {
-    scrDrawCrosshair();
+    // the program draws its own, or asks the engine for them (VF_DRAWENGINESBAR,
+    // VF_DRAWCROSSHAIR)
+    if (csqcDrewView === false) scrDrawCrosshair();
 
     scrDrawRam();
     scrDrawNet();
     scrDrawTurtle();
     scrDrawPause();
     scrCheckDrawCenterString();
-    if (client !== null) client.drawHud();
+    if (client !== null && csqcDrewView === false) client.drawHud();
     scrDrawNetGraph();
     scrDrawFPS(); //johnfitz
     scrDrawGPU();
