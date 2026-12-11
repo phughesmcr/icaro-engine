@@ -101,3 +101,41 @@ Deno.test("load turns nomonsters off before loading", () => {
     }
   }
 });
+
+Deno.test("load resets deathmatch, coop and teamplay, as a single-player game", () => {
+  const oldStorage = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "localStorage",
+  );
+  const oldDemonum = client.cls.demonum;
+  const registered = [];
+  for (const v of [server.deathmatch, server.coop, server.teamplay]) {
+    if (cvar.cvarFindVar(v.name) === null) {
+      cvar.cvarRegisterVariable(v);
+      registered.push(v);
+    }
+  }
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: () => null },
+  });
+  try {
+    for (const name of ["deathmatch", "coop", "teamplay"]) {
+      cvar.cvarSetValue(name, 1);
+    }
+    output(() => cmd.cmdExecuteString("load missing", cmd_state.srcCommand));
+    for (const name of ["deathmatch", "coop", "teamplay"]) {
+      assertEqual(cvar.cvarVariableValue(name), 0, name + " reset");
+    }
+  } finally {
+    for (const name of ["deathmatch", "coop", "teamplay"]) {
+      cvar.cvarSetValue(name, 0);
+    }
+    client.cls.demonum = oldDemonum;
+    if (oldStorage === undefined) {
+      delete globalThis.localStorage;
+    } else {
+      Object.defineProperty(globalThis, "localStorage", oldStorage);
+    }
+  }
+});

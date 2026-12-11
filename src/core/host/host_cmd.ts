@@ -1868,6 +1868,17 @@ function hostKickF(ctx: CmdExecutionContext) {
       return;
     }
 
+    // Deviation from id, QuakeSpasm and Ironwail, whose console `kick` can
+    // name the host's own client on a listen server and drop the host from
+    // their own game: refused here.
+    if (
+      ctx.source === srcCommand && target !== null &&
+      netIsLocalServerSocket(target.netconnection)
+    ) {
+      conPrintf("Can't kick yourself.\n");
+      return;
+    }
+
     let message = null;
     if (cmdArgc() > 2) {
       // message = COM_Parse( Cmd_Args() ): skip the first token (the
@@ -2262,6 +2273,14 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
   if (nomonsters.value !== 0) {
     conWarning('"%s" disabled automatically.\n', nomonsters.name);
     cvarSetValue(nomonsters.name, 0);
+  }
+
+  // id's #ifdef QUAKE2 block reset these too; QuakeSpasm and Ironwail dropped
+  // it, so a save loaded after a coop or deathmatch game kept the game mode.
+  // Saves are single-player (Host_Savegame_f needs maxclients 1), so Icaro
+  // resets all three.
+  for (const name of ["deathmatch", "coop", "teamplay"]) {
+    if (cvarVariableValue(name) !== 0) cvarSetValue(name, 0);
   }
 
   const clhost = clientHostState.host;

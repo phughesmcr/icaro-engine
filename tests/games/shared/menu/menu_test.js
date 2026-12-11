@@ -804,3 +804,26 @@ Deno.test("every menu with rows gives them unique ids and labels", () => {
     menuState.mState = menu_state_ns.m_none;
   }
 });
+
+Deno.test("New Game queues single-player cvars before the map", async () => {
+  const { mNewGame } = await import(
+    "../../../../src/games/shared/menu/menu_main.ts"
+  );
+  cmd.cbufInit();
+  try {
+    mNewGame();
+    const lines = [];
+    cmd.cbufExecute((line) => {
+      lines.push(line.trim());
+    });
+    assertEqual(
+      lines.join("; "),
+      "maxplayers 1; deathmatch 0; coop 0; map start",
+      "queued",
+    );
+  } finally {
+    cmd.cbufInit();
+    keyState.keyDest = inputPort.key_game;
+    menuState.mState = menu_state_ns.m_none;
+  }
+});

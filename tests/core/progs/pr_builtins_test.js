@@ -6,6 +6,7 @@ import { assertEqual } from "../../support/assert.js";
 import {
   floatToString,
   pfCheckextension,
+  pfCvarSet,
   pfFtos,
   pfVtos,
   pr_brokenfloatconvert,
@@ -14,7 +15,11 @@ import {
   formatFloat32Fixed,
   pfFormat51f,
 } from "../../../src/core/progs/pr_print.ts";
-import { OFS_PARM0, OFS_RETURN } from "../../../src/core/progs/pr_comp.ts";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_RETURN,
+} from "../../../src/core/progs/pr_comp.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -22,6 +27,10 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
+import { conSetPrintFunctions } from "../../../src/core/common/con_print.ts";
+import { sprintf } from "../../../src/core/console/sprintf.ts";
+import { cvarRegisterVariable } from "../../../src/core/console/cvar.ts";
+import { Cvar } from "../../../src/core/console/cvar_registry.ts";
 
 // Fresh globals and a temp string ring, plus extra strings; returns a
 // restore function and the offset of each extra string
@@ -198,4 +207,37 @@ Deno.test("PF_Format5_1f prints as C's %5.1f", () => {
     [-12345.5, "-12345.5"],
   ];
   for (const [v, text] of cases) assertEqual(pfFormat51f(v), text, text);
+});
+
+Deno.test("cvar_set of an unknown cvar is a developer message, a known one is set", () => {
+  const { restore, offsets } = setup([
+    "no_such_qc_cvar",
+    "pr_builtins_test_cvar",
+    "7",
+  ]);
+  const normal = [];
+  const developer = [];
+  const printer = (out) => (fmt, ...args) => out.push(sprintf(fmt, ...args));
+  conSetPrintFunctions(printer(normal), printer(developer));
+  const known = new Cvar("pr_builtins_test_cvar", "1");
+  try {
+    cvarRegisterVariable(known);
+    qcvm.prGlobalsInt[OFS_PARM0] = offsets[0];
+    qcvm.prGlobalsInt[OFS_PARM1] = offsets[2];
+    pfCvarSet();
+    assertEqual(normal.length, 0, "nothing for the player");
+    assertEqual(
+      developer.join(""),
+      "Cvar_Set: variable no_such_qc_cvar not found\n",
+      "developer text",
+    );
+
+    qcvm.prGlobalsInt[OFS_PARM0] = offsets[1];
+    pfCvarSet();
+    assertEqual(known.string, "7", "a known cvar is set");
+    assertEqual(developer.length, 1, "no more messages");
+  } finally {
+    conSetPrintFunctions(() => {}, () => {});
+    restore();
+  }
 });
