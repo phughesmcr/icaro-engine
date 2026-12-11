@@ -19,6 +19,7 @@ import {
   glSetParticleUnits,
 } from "./gl_materials.ts";
 import type { ParticleNodeMaterial } from "./gl_materials.ts";
+import { srgbToLinearValue } from "../core/common/mathlib.ts";
 import { comCheckParm, conPrintf, qAtoi } from "../core/common/common.ts";
 import { comStripExtension } from "../core/common/path.ts";
 import { comEnsureFile, comLoadFileAsString } from "../core/pak/pak.ts";
@@ -71,10 +72,7 @@ export function rAddLast(scene: THREE.Scene, object: THREE.Object3D): void {
 // Quake palette values are sRGB; Three.js expects vertex colors in linear space.
 export const srgbToLinear = new Float32Array(256);
 for (let i = 0; i < 256; i++) {
-  const s = i / 255;
-  srgbToLinear[i] = s <= 0.04045 ?
-    s / 12.92 :
-    Math.pow((s + 0.055) / 1.055, 2.4);
+  srgbToLinear[i] = srgbToLinearValue(i / 255);
 }
 
 const ramp1 = [0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61];

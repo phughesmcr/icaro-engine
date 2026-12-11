@@ -113,6 +113,16 @@ export function vectorMA(
   vecc[2] = veca[2] + scale * vecb[2];
 }
 
+/** One sRGB channel in 0..1 as a linear-light value (the sRGB EOTF). */
+export function srgbToLinearValue(v: number): number {
+  return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
+}
+
+/** Returns `x` limited to `[min, max]`; NaN stays NaN. */
+export function clamp(x: number, min: number, max: number): number {
+  return x < min ? min : (x > max ? max : x);
+}
+
 /**
  * Returns `1` if `v1` and `v2` have identical components, else `0`.
  * @see WinQuake/mathlib.c VectorCompare

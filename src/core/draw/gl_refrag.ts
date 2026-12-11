@@ -3,7 +3,8 @@
 
 import { CONTENTS_SOLID } from "../model/bspfile.ts";
 import { Efrag, type Entity, ENTSCALE_DECODE } from "../common/engine_defs.ts";
-import type { MLeaf, MNode, Model, MPlane } from "../model/mod_types.ts";
+import { boxOnPlaneSide } from "../common/mathlib.ts";
+import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
 
 // ENTITY FRAGMENT FUNCTIONS
 
@@ -24,93 +25,6 @@ export interface EfragClientState {
 let _cl: EfragClientState | null = null;
 export function rEfragInit(cl: EfragClientState): void {
   _cl = cl;
-}
-
-/**
- * Returns 1 if box is entirely on front side of plane,
- * 2 if entirely on back side, or 3 if crossing the plane
- */
-function BOX_ON_PLANE_SIDE(
-  emins: Float32Array,
-  emaxs: Float32Array,
-  p: MPlane,
-) {
-  const normal = p.normal;
-  const dist = p.dist;
-
-  // Fast axial cases
-  if (p.type < 3) {
-    if (dist <= emins[p.type]) {
-      return 1;
-    }
-    if (dist >= emaxs[p.type]) {
-      return 2;
-    }
-    return 3;
-  }
-
-  // General case
-  let dist1, dist2;
-
-  switch (p.signbits) {
-    case 0:
-      dist1 = normal[0] * emaxs[0] + normal[1] * emaxs[1] +
-        normal[2] * emaxs[2];
-      dist2 = normal[0] * emins[0] + normal[1] * emins[1] +
-        normal[2] * emins[2];
-      break;
-    case 1:
-      dist1 = normal[0] * emins[0] + normal[1] * emaxs[1] +
-        normal[2] * emaxs[2];
-      dist2 = normal[0] * emaxs[0] + normal[1] * emins[1] +
-        normal[2] * emins[2];
-      break;
-    case 2:
-      dist1 = normal[0] * emaxs[0] + normal[1] * emins[1] +
-        normal[2] * emaxs[2];
-      dist2 = normal[0] * emins[0] + normal[1] * emaxs[1] +
-        normal[2] * emins[2];
-      break;
-    case 3:
-      dist1 = normal[0] * emins[0] + normal[1] * emins[1] +
-        normal[2] * emaxs[2];
-      dist2 = normal[0] * emaxs[0] + normal[1] * emaxs[1] +
-        normal[2] * emins[2];
-      break;
-    case 4:
-      dist1 = normal[0] * emaxs[0] + normal[1] * emaxs[1] +
-        normal[2] * emins[2];
-      dist2 = normal[0] * emins[0] + normal[1] * emins[1] +
-        normal[2] * emaxs[2];
-      break;
-    case 5:
-      dist1 = normal[0] * emins[0] + normal[1] * emaxs[1] +
-        normal[2] * emins[2];
-      dist2 = normal[0] * emaxs[0] + normal[1] * emins[1] +
-        normal[2] * emaxs[2];
-      break;
-    case 6:
-      dist1 = normal[0] * emaxs[0] + normal[1] * emins[1] +
-        normal[2] * emins[2];
-      dist2 = normal[0] * emins[0] + normal[1] * emaxs[1] +
-        normal[2] * emaxs[2];
-      break;
-    case 7:
-      dist1 = normal[0] * emins[0] + normal[1] * emins[1] +
-        normal[2] * emins[2];
-      dist2 = normal[0] * emaxs[0] + normal[1] * emaxs[1] +
-        normal[2] * emaxs[2];
-      break;
-    default:
-      dist1 = dist2 = 0; // shut up compiler
-      break;
-  }
-
-  let sides = 0;
-  if (dist1 >= dist) sides = 1;
-  if (dist2 < dist) sides |= 2;
-
-  return sides;
 }
 
 /**
@@ -236,7 +150,7 @@ function rSplitEntityOnNode(
 
   // NODE_MIXED - recurse down the contacted sides
   const splitplane = (node as MNode).plane!; // a node has a plane
-  const sides = BOX_ON_PLANE_SIDE(rEmins, rEmaxs, splitplane);
+  const sides = boxOnPlaneSide(rEmins, rEmaxs, splitplane);
 
   if (sides === 3) {
     // Split on this plane
