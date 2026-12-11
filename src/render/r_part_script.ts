@@ -51,6 +51,8 @@ export function rParticleWeather(
 
 /** A picture a particle type names, loaded or on its way */
 interface Picture {
+  name: string;
+  nearest: boolean;
   texture: THREE.Texture | null;
 }
 
@@ -89,30 +91,47 @@ const SORT = {
   premul: 2,
 } as const;
 
-/** @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture */
 function pictureOf(name: string, nearest: boolean): Picture | null {
   if (name === "") return null;
   const key = (nearest ? "nearest " : "") + name;
   let picture = pictures.get(key);
-  if (picture !== undefined) return picture;
-  picture = { texture: null };
-  pictures.set(key, picture);
-  const file = Image_FindExternal("textures/" + name) ??
-    Image_FindExternal(name);
-  if (file !== null) {
-    const into = picture;
-    Image_LoadExternal(file).then((image) => {
-      if (image !== null) {
-        into.texture = dataTexture(
-          image.data,
-          image.width,
-          image.height,
-          nearest,
-        );
-      }
-    }).catch((e) => conDPrintf("%s: %s\n", file, String(e)));
+  if (picture === undefined) {
+    picture = { name, nearest, texture: null };
+    pictures.set(key, picture);
+    loadPicture(picture);
   }
   return picture;
+}
+
+/**
+ * Loads a picture's file. What it had stays drawn until the new one is here,
+ * and a picture of the same size goes into the same texture.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
+ * @see Quakespasm-Spiked Quake/image.c Image_LoadImage
+ */
+function loadPicture(picture: Picture): void {
+  const { name } = picture;
+  const base = name.slice(name.lastIndexOf("/") + 1);
+  const file = Image_FindExternal("textures/" + name) ??
+    Image_FindExternal("textures/" + base) ?? Image_FindExternal(name);
+  if (file === null) {
+    picture.texture?.dispose();
+    picture.texture = null;
+    return;
+  }
+  Image_LoadExternal(file).then((image) => {
+    if (image === null) return;
+    const { data, width, height } = image;
+    const old = picture.texture;
+    const size = old?.image as { width: number; height: number } | undefined;
+    if (old !== null && size?.width === width && size.height === height) {
+      old.image = { data, width, height };
+      old.needsUpdate = true;
+      return;
+    }
+    picture.texture = dataTexture(data, width, height, picture.nearest);
+    old?.dispose();
+  }).catch((e) => conDPrintf("%s: %s\n", file, String(e)));
 }
 
 /** As QSS uploads a particle's picture: repeating, and without mipmaps */
@@ -226,11 +245,7 @@ function lookOf(t: ParticleType): number {
 
 /** Looks the pictures up again, for the files of the new configs and map */
 function reloadPictures(): void {
-  for (const picture of pictures.values()) picture.texture?.dispose();
-  pictures.clear();
-  for (const look of looks) {
-    look.picture = pictureOf(look.name, look.nearest);
-  }
+  for (const picture of pictures.values()) loadPicture(picture);
 }
 
 interface Group {
