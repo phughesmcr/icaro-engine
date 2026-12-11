@@ -55,13 +55,15 @@ export const PROTOCOL_ICARO = 1015;
 // (short), its length in milliseconds (float), angles, forward/side/up,
 // buttons, impulse and the server time its frame drew other players at (float,
 // -1 for none), which the server rewinds the player's hitscan to
-// (sv_antilag.ts); the server runs each new move on its own, as QW's SV_RunCmd
-// does (sv_user.ts). The wide svc_spawnbaseline, svc_spawnstatic and
+// (sv_antilag.ts), and (revision 9) the number of the last svc_icaro_teleport
+// its client had read (byte), by which the server turns a move made before a
+// turn of the view (sv_teleport.ts); the server runs each new move on its own,
+// as QW's SV_RunCmd does (sv_user.ts). The wide svc_spawnbaseline, svc_spawnstatic and
 // svc_spawnstaticsound fields go as FitzQuake's *2 messages (42 to 44,
 // ICARO_BASELINE_BITS), as QuakeSpasm does, and the particle effect messages
 // are svcdp_precache, svcdp_pointparticles, svcdp_pointparticles1 and
 // svcdp_trailparticles.
-export const ICARO_REVISION = 8;
+export const ICARO_REVISION = 9;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
@@ -421,6 +423,17 @@ export const svc_moveack = 102;
 // last one it sent: QuakeWorld's svc_chokecount (QW/server/sv_send.c), under
 // an Icaro number, since 42 is FitzQuake's svc_spawnbaseline2
 export const svc_chokecount = 103;
+// Revision 9. A turn of the player's view (svc_setangle) and how far the turns
+// so far have turned it: [byte] the turn's number, [float] x 3 the turns added
+// up (degrees, 0 to 360), [angle] x 3 the view angles it set, as svc_setangle
+// writes them. Sent in every
+// datagram until the client's moves carry its number (sv_teleport.ts).
+export const svc_icaro_teleport = 104;
+/**
+ * Turns remembered: a move more turns behind than this isn't turned, on
+ * either side. A power of two that divides 256.
+ */
+export const TELEPORT_RING = 64;
 
 // [short id] [short length] [length bytes]: an optional extension. id and
 // length are unsigned. Ids 0x0000 to 0x7fff are the engine's, 0x8000 to

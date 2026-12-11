@@ -39,6 +39,7 @@ transports, rooms and lobby have no reference.
 | Other players drawn between snapshots | id, IW | done | #620; `cl_predict_players 1` extrapolates, as QuakeWorld does |
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
+| Moves sent before a teleport turned with the view, so a high-ping player leaves it facing forward | MVDSV | done | #1023 |
 | A client can't rewind shots further back than it draws other players (`cl_interp_ratio` at most 4) | Icaro | done | #1021 |
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
 | `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616, #1000; inbound only |
@@ -180,7 +181,7 @@ whether the netplay harness keeps adding lag at the socket instead of with
 
 ## Decisions
 
-- `PROTOCOL_ICARO` is versioned (revision 8) with capability words. Client and
+- `PROTOCOL_ICARO` is versioned (revision 9) with capability words. Client and
   server change together and only the current revision is read: no migration
   code before release, so older Icaro demos don't play (#915).
 - Rooms are browser-hosted. A permanent set of Cloudflare servers is no longer
