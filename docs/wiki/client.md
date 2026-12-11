@@ -41,8 +41,6 @@ Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
 
 ## Open issues
 
-- `chase_right` moves the chase camera the opposite way from QuakeSpasm and
-  Ironwail: `chase.ts` has id's sign.
 - `ctfscores`, which CTF maps send, is an unknown command. FTEQW has it and
   Ironwail doesn't; whether to make it a no-op or a scoreboard is undecided.
 - In XR the HUD upload cost is unmeasured, and the view model without a tracked
@@ -60,6 +58,8 @@ Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
   `v_gunkick` to 1 (Ironwail: 2), which keep id's view.
 - Unlike id: `cl_bobcycle 0` turns bob off, sky brushes don't tint the view,
   and stair steps aren't smoothed in noclip.
+- A positive `chase_right` moves the chase camera right, as in QuakeSpasm and
+  Ironwail; id's moves it left (#959).
 - `svc_cdtrack 0` stops the music (D5).
 - `clc_move` always sends 16-bit angles, where id sends 8-bit ones.
 - A bad server message is a `Host_Error` where C calls `Sys_Error`, and
