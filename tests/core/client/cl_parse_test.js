@@ -69,6 +69,8 @@ const { svc_achievement, svc_updatestat } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 
+const defs = await import("../../../src/games/shared/protocol.ts");
+
 const { STAT_TOTALSECRETS } = await import(
   "../../../src/games/quake/quakedef.ts"
 );
@@ -1191,6 +1193,53 @@ Deno.test(fuzzName(999), async () => {
     [0, PRFL_INT32COORD | PRFL_SHORTANGLE],
     750,
   );
+});
+
+// sPrecacheSound returns null without audio output, so a line per sound would
+// fill the notify area; C hands the null on to S_StartSound
+Deno.test("a sound with no precached sfx is skipped without a print", () => {
+  const savedMessage = {
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+  };
+  const savedCommonMessage = msgState.netMessage;
+  const savedPrecache = cl.soundPrecache[3];
+  const printed = [];
+  const { svc_localsound, svc_sound } = defs;
+  try {
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(64);
+    net_framing.netMessage.maxsize = 64;
+    cl.soundPrecache[3] = null;
+    szClear(net_framing.netMessage);
+    msgWriteByte(net_framing.netMessage, svc_sound);
+    msgWriteByte(net_framing.netMessage, 0); // default volume and attenuation
+    common.msgWriteShort(net_framing.netMessage, 8); // entity 1, channel 0
+    msgWriteByte(net_framing.netMessage, 3);
+    for (let i = 0; i < 3; i++) common.msgWriteCoord(net_framing.netMessage, 0);
+    msgWriteByte(net_framing.netMessage, svc_localsound);
+    msgWriteByte(net_framing.netMessage, 0);
+    msgWriteByte(net_framing.netMessage, 3);
+    withSound(() => {
+      // after the sound system's own start-up lines
+      common.conSetPrintFunctions((text) => printed.push(text), () => {});
+      clParseServerMessage();
+    });
+    assertEqual(
+      msgState.msgReadCount,
+      net_framing.netMessage.cursize,
+      "read both",
+    );
+    assertEqual(printed.join(""), "", "printed");
+  } finally {
+    common.conSetPrintFunctions(null, null);
+    cl.soundPrecache[3] = savedPrecache;
+    net_framing.netMessage.data = savedMessage.data;
+    net_framing.netMessage.maxsize = savedMessage.maxsize;
+    net_framing.netMessage.cursize = savedMessage.cursize;
+    msgState.netMessage = savedCommonMessage;
+  }
 });
 
 Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => {
