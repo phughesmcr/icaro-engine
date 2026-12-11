@@ -54,7 +54,8 @@ Content not covered:
   `?base=rerelease&game=<dir>`): every map loads headless without an error
   (`deno task dev-tour`), and a few of each load in the browser. Every `$`
   string their progs and maps use is in the rerelease's `loc_english.txt`, and
-  pickups, obituaries, map titles and centerprints come out localized. ctf's
+  in ctf, `mg3`, hipnotic and rogue sessions pickups, obituaries, map titles and
+  centerprints come out localized. ctf's
   team pick, colours and joins work with `teamplay 1025`. `mg3`'s `func_bob`
   warns about `DP_SV_ROTATINGBMODEL`, but its `avelocity_x` is a bob rate, so
   not turning is right; its `progs/ogre_rocket.md5anim` has more bones than its
