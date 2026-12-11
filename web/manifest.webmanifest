@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Icaro Engine",
   "short_name": "Icaro",
-  "description": "Quake in the browser. Play LibreQuake, or add your own pak files. A link joins a multiplayer room.",
+  "description": "A web-native indie game engine. Play in the browser, or add your own pak files. A link joins a multiplayer room.",
   "categories": ["games"],
   "start_url": "./",
   "scope": "./",
