@@ -8,14 +8,14 @@
 import type { DLight, Entity } from "../common/engine_defs.ts";
 import type { AliasHdr, Model, MSurface, Texture } from "../model/mod_types.ts";
 
-/** Structural view of `refdef_t` (render.ts); `r_refdef` satisfies it. */
+/** Structural view of `RefDef` (render.ts); `rRefdef` satisfies it. */
 export interface RefDef {
   readonly vrect: { x: number; y: number; width: number; height: number };
   vrectScale: number;
   readonly vieworg: Float32Array; // [3]
   readonly viewangles: Float32Array; // [3]
-  fov_x: number;
-  fov_y: number;
+  fovX: number;
+  fovY: number;
 }
 
 /** Structural view of the client's `LightStyle` (client.ts). */
@@ -27,7 +27,7 @@ export interface LightStyle {
 /** Resolved fog for this frame (Ironwail gl_fog.c Fog_GetColor/GetDensity). */
 export interface RenderFog {
   density: number; // 0 = off; the node stays, only the value changes (#346)
-  readonly color: Float32Array; // [4] r, g, b, 1: Fog_GetColor's own array
+  readonly color: Float32Array; // [4] r, g, b, 1: fogGetColor's own array
   skyfog: number; // r_skyfog, or the worldspawn "skyfog" key
 }
 
@@ -46,7 +46,7 @@ export interface RenderFrame {
   readonly frametime: number; // hostFrametime (sound mixing, dlight decay)
 
   // View.
-  readonly refdef: RefDef; // r_refdef itself (plain field)
+  readonly refdef: RefDef; // rRefdef itself (plain field)
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
   readonly forceunderwater: boolean; // accessor: cl.forceunderwater (warp)
@@ -75,8 +75,8 @@ export interface RenderWorld {
   readonly worldmodel: Model | null; // accessor: cl.worldmodel
   readonly modelPrecache: readonly (Model | null)[]; // accessor
   readonly entities: readonly Entity[]; // clEntities (grows in place)
-  readonly static_entities: readonly Entity[]; // clStaticEntities
-  readonly temp_entities: readonly Entity[]; // clTempEntities
+  readonly staticEntities: readonly Entity[]; // clStaticEntities
+  readonly tempEntities: readonly Entity[]; // clTempEntities
 }
 
 /** Structural view of a local server edict, for r_showbboxes. */
@@ -262,16 +262,16 @@ export interface ParticleSink {
 
 /** What the renderer computed this frame that the client reads back. */
 export interface RenderFeedback {
-  readonly r_origin: Float32Array; // [3] view origin used (XR: the head)
+  readonly rOrigin: Float32Array; // [3] view origin used (XR: the head)
   readonly vpn: Float32Array; // [3]
   readonly vright: Float32Array; // [3]
   readonly vup: Float32Array; // [3]
   readonly rFrameCount: number; // 3D frames drawn (scr_showfps)
   /** r_gputime: 0 off, 1 timing, 2 on but this device can't time the GPU */
-  readonly gpu_status: number;
+  readonly gpuStatus: number;
   /** Frames with a GPU time, and the sum of those times in ms (only grow). */
-  readonly gpu_samples: number;
-  readonly gpu_total_ms: number;
+  readonly gpuSamples: number;
+  readonly gpuTotalMs: number;
 }
 
 /**
@@ -302,18 +302,18 @@ export interface Renderer {
   /**
    * Once per frame, after vCalcRefdef. Returns 0 if this frame won't draw
    * (r_norefresh, or no world yet: rRenderView's early returns). Otherwise
-   * sets r_origin (r_refdef.vieworg, or last frame's XR head) and the view
+   * sets rOrigin (rRefdef.vieworg, or last frame's XR head) and the view
    * leaf, and returns the leaf's contents (CONTENTS_*, always negative).
    */
   beginView(vieworg: Float32Array): number;
   /**
-   * SCR_UpdateScreen: rCheckQuality and vidDynResFrame. `timedemo` is
+   * scrUpdateScreen: rCheckQuality and vidDynResFrame. `timedemo` is
    * cls.timedemo, which dynresHeld needs.
    */
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
   /** vRenderView: rPushDlights then rRenderView. */
   renderView(frame: RenderFrame): void;
-  /** SCR_UpdateScreen tail: rWarpScreen then rGammaCorrect. */
+  /** scrUpdateScreen tail: rWarpScreen then rGammaCorrect. */
   endFrame(frame: RenderFrame): void;
   /**
    * Web-only: draws the last view's scene once more, off screen, and reads its

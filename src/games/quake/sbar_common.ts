@@ -5,8 +5,8 @@
 // are all in sbar.c. It imports neither bar, so they can't form a cycle.
 
 import {
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
 } from "../../core/draw/gl_draw.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
@@ -54,7 +54,7 @@ export const STAT_MINUS = 10; // num frame for '-' stats digit
 // gl_screen.ts split (phase 4B). gl_screen_hud.ts registers them.
 
 // QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
-// bar is translucent and drawn over a full-height view (SCR_CalcRefdef). Icaro
+// bar is translucent and drawn over a full-height view (scrCalcRefdef). Icaro
 // took the same default (it used to be 1); 1 keeps the opaque WinQuake bar
 // with the view shrunk above it.
 export const scr_sbaralpha = {
@@ -147,10 +147,10 @@ export let scoreboardlines = 0;
 // The virtual screen the status bar is laid out on (the UI canvas)
 export const _vid = {
   get width() {
-    return Draw_GetVirtualWidth();
+    return drawGetVirtualWidth();
   },
   get height() {
-    return Draw_GetVirtualHeight();
+    return drawGetVirtualHeight();
   },
 };
 

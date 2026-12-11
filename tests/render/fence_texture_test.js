@@ -1,6 +1,6 @@
 // Fence ('{') textures (QuakeSpasm/Ironwail, from ericw): Mod_LoadTextures
 // loads a world texture whose name starts with '{' with TEXPREF_ALPHA, so
-// palette index 255 is transparent, TexMgr_AlphaEdgeFix recolours those texels,
+// palette index 255 is transparent, texmgrAlphaEdgeFix recolours those texels,
 // and the world and brush materials alpha-test it at 0.666. Other textures
 // load as before.
 
@@ -10,7 +10,7 @@ import { assertEqual } from "../support/assert.js";
 await import("../../src/render/gl_rsurf.ts");
 const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
 const model_mod = await import("../../src/core/model/model.ts");
-const { TexMgr_AlphaEdgeFix } = await import("../../src/core/draw/image.ts");
+const { texmgrAlphaEdgeFix } = await import("../../src/core/draw/image.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
 const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const { d8to24table, vid } = await import("../../src/platform/vid_state.ts");
@@ -183,7 +183,7 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
     const solid = textures.get("{solid").glTexture;
     const c10 = rgb(10);
 
-    // TexMgr_AlphaEdgeFix: the average RGB of the opaque neighbours. (1, 1)
+    // texmgrAlphaEdgeFix: the average RGB of the opaque neighbours. (1, 1)
     // has seven of index 10 and the fullbright texel, black in the base.
     const avg = (c) => Math.floor(c10[c] * 7 / 8);
     assertTexel(
@@ -267,6 +267,6 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
 Deno.test("TexMgr_AlphaEdgeFix leaves a texel with no opaque neighbour", () => {
   // 2 x 1: both transparent, so nothing to average
   const data = new Uint8Array([1, 2, 3, 0, 4, 5, 6, 0]);
-  TexMgr_AlphaEdgeFix(data, 2, 1);
+  texmgrAlphaEdgeFix(data, 2, 1);
   assertEqual(data.join(","), "1,2,3,0,4,5,6,0", "unchanged");
 });

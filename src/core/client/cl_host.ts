@@ -12,7 +12,7 @@ import { comCheckParm, conPrintf, qAtof } from "../common/common.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { comLoadFile } from "../pak/pak.ts";
-import { W_LoadWadFile } from "../draw/wad.ts";
+import { wLoadWadFile } from "../draw/wad.ts";
 import { sysError } from "../../platform/sys.ts";
 import { keySetExternals } from "../keys/keys.ts";
 import { conSetExternals } from "../console/console.ts";
@@ -54,33 +54,33 @@ import {
   sUpdate,
 } from "../sound/snd_dma.ts";
 import {
-  Draw_CachePic,
-  Draw_Character,
-  Draw_ConsoleBackground,
-  Draw_FadeScreen,
-  Draw_Fill,
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
-  Draw_Init,
-  Draw_Pic,
-  Draw_PicFromWad,
-  Draw_SetAlpha,
-  Draw_SetCanvasScale,
-  Draw_SetExternals,
-  Draw_String,
-  Draw_SubPic,
-  Draw_TransPic,
-  Draw_TransPicTranslate,
+  drawCachePic,
+  drawCharacter,
+  drawConsoleBackground,
+  drawFadeScreen,
+  drawFill,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawInit,
+  drawPic,
+  drawPicFromWad,
+  drawSetAlpha,
+  drawSetCanvasScale,
+  drawSetExternals,
+  drawString,
+  drawSubPic,
+  drawTransPic,
+  drawTransPicTranslate,
 } from "../draw/gl_draw.ts";
 import {
   scr_conscale,
-  SCR_Init,
-  SCR_UpdateScreen,
   scrEndLoadingPlaque,
+  scrInit,
+  scrUpdateScreen,
 } from "../draw/gl_screen.ts";
-import { scr_state } from "../draw/scr_state.ts";
-import { R_Efrag_Init } from "../draw/gl_refrag.ts";
-import { Fog_Init } from "../draw/gl_fog.ts";
+import { scrState } from "../draw/scr_state.ts";
+import { rEfragInit } from "../draw/gl_refrag.ts";
+import { fogInit } from "../draw/gl_fog.ts";
 import { vec3Origin, vectorCopy } from "../common/mathlib.ts";
 import { clFrame, clListener, clWorld } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
@@ -176,17 +176,17 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   game_client_state.client = game !== null && game.createClient !== null ?
     game.createClient({
       renderer,
-      Draw_CachePic,
-      Draw_PicFromWad,
-      Draw_Pic,
-      Draw_TransPic,
-      Draw_TransPicTranslate,
-      Draw_SubPic,
-      Draw_Character,
-      Draw_String,
-      Draw_Fill,
-      Draw_FadeScreen,
-      Draw_ConsoleBackground,
+      drawCachePic,
+      drawPicFromWad,
+      drawPic,
+      drawTransPic,
+      drawTransPicTranslate,
+      drawSubPic,
+      drawCharacter,
+      drawString,
+      drawFill,
+      drawFadeScreen,
+      drawConsoleBackground,
       sLocalSound,
       inRequestPointerLock,
       netMultiplayerAvailable,
@@ -230,7 +230,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
             "or the server could not be reached.",
         );
       }
-      W_LoadWadFile(wadData);
+      wLoadWadFile(wadData);
       conPrintf("Loaded gfx.wad\n");
     },
 
@@ -250,8 +250,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       cvarRegisterVariable(vid_vsync);
       await vidInit(hostBasepal, gammaval > 0 ? gammaval : null);
 
-      // Wire Draw externals before Draw_Init so overlay canvas gets correct size
-      Draw_SetExternals({
+      // Wire Draw externals before drawInit so overlay canvas gets correct size
+      drawSetExternals({
         vid: vid,
         hostBasepal,
         d8to24table: getPaletteTable(),
@@ -263,12 +263,12 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
           null,
       });
 
-      Draw_Init();
+      drawInit();
 
-      SCR_Init();
+      scrInit();
       // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state
       // since the Renderer port, kept by hosts with no renderer too.
-      Fog_Init(clFrame);
+      fogInit(clFrame);
       // rInit, which also registers the model uploader (ModelUploader)
       if (renderer !== null) await renderer.init();
       sInit();
@@ -283,12 +283,12 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       conSetExternals({
         cls: cls,
         vid: vid,
-        Draw_Character: Draw_Character,
-        Draw_String: Draw_String,
-        Draw_ConsoleBackground: Draw_ConsoleBackground,
-        Draw_SetAlpha: Draw_SetAlpha,
-        Draw_GetVirtualWidth: Draw_GetVirtualWidth,
-        Draw_GetVirtualHeight: Draw_GetVirtualHeight,
+        drawCharacter,
+        drawString,
+        drawConsoleBackground,
+        drawSetAlpha,
+        drawGetVirtualWidth,
+        drawGetVirtualHeight,
         sLocalSound,
         getRealtime: getRealtime,
         developer: developer,
@@ -296,12 +296,12 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
 
       keySetExternals({
         cls: cls,
-        Draw_GetVirtualHeight: Draw_GetVirtualHeight,
-        Draw_SetCanvasScale: Draw_SetCanvasScale,
+        drawGetVirtualHeight,
+        drawSetCanvasScale,
         scr_conscale: scr_conscale,
       });
 
-      R_Efrag_Init(cl);
+      rEfragInit(cl);
     },
 
     beforeFrame: () => {
@@ -323,22 +323,22 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
 
     renderFrame: (maxfpsValue, now) => {
       // web-only: an agent step that draws nothing
-      if (scr_state.scr_skipdraw === true) return;
+      if (scrState.scrSkipdraw === true) return;
       // rCheckQuality and vidDynResFrame
       if (renderer !== null) {
         renderer.beginFrame(maxfpsValue, cls.timedemo === true, now);
       }
-      SCR_UpdateScreen();
+      scrUpdateScreen();
     },
 
     updateAudio: () => {
       if (cls.signon === SIGNONS) {
         // The listener is where the renderer last drew from (XR: the head).
         // With no renderer its vectors stay zero, as the headless stub
-        // renderer left r_origin, vpn, vright and vup (2.4).
+        // renderer left rOrigin, vpn, vright and vup (2.4).
         if (renderer !== null) {
           const fb = renderer.feedback;
-          vectorCopy(fb.r_origin, clListener.origin);
+          vectorCopy(fb.rOrigin, clListener.origin);
           vectorCopy(fb.vpn, clListener.forward);
           vectorCopy(fb.vright, clListener.right);
           vectorCopy(fb.vup, clListener.up);

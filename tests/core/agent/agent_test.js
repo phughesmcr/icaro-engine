@@ -47,7 +47,7 @@ Deno.test("agent: console lines and centerprints become events", () => {
     con.conPrintf("meshing progs/soldier.mdl...\n"); // loading chatter: dropped
     con.conPrintf("half a ");
     con.conPrintf("line\n");
-    scr.SCR_CenterPrint("This hall selects\nEASY skill");
+    scr.scrCenterPrint("This hall selects\nEASY skill");
     const events = agent.Agent_Observe({ ents: 0, format: "json" }).events;
     assert(
       JSON.stringify(events) ===

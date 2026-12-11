@@ -14,7 +14,7 @@ const console_ = await import("../src/core/console/console.ts");
 const sprintf_ns = await import("../src/core/console/sprintf.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const gl_screen = await import("../src/core/draw/gl_screen.ts");
-const scr_state = await import("../src/core/draw/scr_state.ts");
+const scrState = await import("../src/core/draw/scr_state.ts");
 import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const menu_dispatch = await import("../src/games/shared/menu/menu_dispatch.ts");
@@ -117,8 +117,8 @@ Deno.test("chat input draws a blinking cursor", () => {
   let now = 0;
   console_.conSetExternals({
     getRealtime: () => now,
-    Draw_Character: (x, _y, num) => drawn.push([x, num]),
-    Draw_String: () => {},
+    drawCharacter: (x, _y, num) => drawn.push([x, num]),
+    drawString: () => {},
   });
   keyState.keyDest = inputPort.key_message;
   // empty chat buffer: cursor right after "say:" at column 5
@@ -140,8 +140,8 @@ Deno.test("chat input draws a blinking cursor", () => {
     // the module's own defaults: time 0, nothing drawn
     console_.conSetExternals({
       getRealtime: () => 0,
-      Draw_Character: () => {},
-      Draw_String: () => {},
+      drawCharacter: () => {},
+      drawString: () => {},
     });
   }
 });
@@ -152,12 +152,12 @@ function sbarDraws(num, digits) {
 
   const drawn = [];
   TC_BindClient({
-    Draw_PicFromWad: (name) => {
+    drawPicFromWad: (name) => {
       const m = /^num_(\d|minus)$/.exec(name);
       if (!m) return { name };
       return m[1] === "minus" ? pics[10] : pics[Number(m[1])];
     },
-    Draw_Pic: (x, _y, pic) => drawn.push([x, pic.frame]),
+    drawPic: (x, _y, pic) => drawn.push([x, pic.frame]),
   });
   const restoreCl = TC_Set(cl, { gametype: 1 }); // GAME_DEATHMATCH: no centring offset
   sbar.Sbar_Init();
@@ -196,16 +196,16 @@ Deno.test("Sbar_DrawNum draws the minus sign inside the digit cells", () => {
 });
 
 Deno.test("sizeup/sizedown go through Cvar_SetValue", () => {
-  gl_screen.SCR_Init();
+  gl_screen.scrInit();
   cvar.cvarSet("viewsize", "100");
 
   cmd.cmdExecuteString("sizeup");
-  assertEqual(scr_state.scr_viewsize.value, 110, "sizeup value");
-  assertEqual(Number(scr_state.scr_viewsize.string), 110, "sizeup string");
+  assertEqual(scrState.scr_viewsize.value, 110, "sizeup value");
+  assertEqual(Number(scrState.scr_viewsize.string), 110, "sizeup string");
 
   cmd.cmdExecuteString("sizedown");
   cmd.cmdExecuteString("sizedown");
-  assertEqual(Number(scr_state.scr_viewsize.string), 90, "sizedown string");
+  assertEqual(Number(scrState.scr_viewsize.string), 90, "sizedown string");
 
   cvar.cvarSet("viewsize", "100");
 });
@@ -278,18 +278,18 @@ Deno.test("Escape cancels the New Game confirmation", () => {
 // Taps at the YES / NO choices, on an element the size of _vid. The New Game
 // text is two lines, so its choice row starts a blank line under them.
 function modalChoiceY() {
-  return Math.floor(draw.Draw_GetVirtualHeight() * 0.35) + 2 * 8 + 8 + 4;
+  return Math.floor(draw.drawGetVirtualHeight() * 0.35) + 2 * 8 + 8 + 4;
 }
 
 function tapModal(dx) {
-  const w = draw.Draw_GetVirtualWidth();
-  const h = draw.Draw_GetVirtualHeight();
+  const w = draw.drawGetVirtualWidth();
+  const h = draw.drawGetVirtualHeight();
   menu_dispatch.M_TouchInput((w >> 1) + dx, modalChoiceY(), w, h);
 }
 
 function tapQuit(vx, vy) {
-  const w = draw.Draw_GetVirtualWidth();
-  const h = draw.Draw_GetVirtualHeight();
+  const w = draw.drawGetVirtualWidth();
+  const h = draw.drawGetVirtualHeight();
   menu_dispatch.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 }
 
@@ -336,8 +336,8 @@ Deno.test("touch answers the dialog on YES or NO, but not straight after it open
     assertEqual(keys.keyModalActive(), true, "early tap ignored");
 
     clock.now += 1;
-    const w = draw.Draw_GetVirtualWidth();
-    const h = draw.Draw_GetVirtualHeight();
+    const w = draw.drawGetVirtualWidth();
+    const h = draw.drawGetVirtualHeight();
     menu_dispatch.M_TouchInput(w >> 1, 2, w, h); // top of the screen
     menu_dispatch.M_TouchInput(w >> 1, h - 2, w, h); // bottom
     tapModal(-100); // left of YES
@@ -468,8 +468,8 @@ Deno.test("yes/no prompts: the mouse selects YES or NO, the wheel does not", () 
 
   try {
     withNewGameMenu((clock) => {
-      const w = draw.Draw_GetVirtualWidth();
-      const h = draw.Draw_GetVirtualHeight();
+      const w = draw.drawGetVirtualWidth();
+      const h = draw.drawGetVirtualHeight();
       const moveQuit = (vx, vy) =>
         menu_dispatch.M_Mousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 
@@ -486,7 +486,7 @@ Deno.test("yes/no prompts: the mouse selects YES or NO, the wheel does not", () 
       cmd.cbufExecute();
       assertEqual(issued.join(","), "disconnect", "hovered YES taken");
 
-      // SCR_ModalMessage: hovering moves the choice both ways
+      // scrModalMessage: hovering moves the choice both ways
       issued.length = 0;
       cmd.cmdExecuteString("menu_singleplayer");
       menu_dispatch.M_Keydown(inputPort.K_ENTER);

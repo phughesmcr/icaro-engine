@@ -956,7 +956,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
     "../../src/games/shared/protocol.ts"
   );
   const { vCalcRefdef } = await import("../../src/core/client/view.ts");
-  const { r_refdef } = await import("../../src/core/draw/render.ts");
+  const { rRefdef } = await import("../../src/core/draw/render.ts");
   const { STAT_WEAPON, STAT_WEAPONFRAME } = await import(
     "../../src/games/quake/quakedef.ts"
   );
@@ -973,8 +973,8 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           viewent: cl.viewent,
           weapon: cl.stats[STAT_WEAPON],
           weaponframe: cl.stats[STAT_WEAPONFRAME],
-          vieworg: Float32Array.from(r_refdef.vieworg),
-          viewangles: Float32Array.from(r_refdef.viewangles),
+          vieworg: Float32Array.from(rRefdef.vieworg),
+          viewangles: Float32Array.from(rRefdef.viewangles),
         };
         try {
           const view = cl.viewent = new Entity();
@@ -1024,8 +1024,8 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           cl.viewent = old.viewent;
           cl.stats[STAT_WEAPON] = old.weapon;
           cl.stats[STAT_WEAPONFRAME] = old.weaponframe;
-          r_refdef.vieworg.set(old.vieworg);
-          r_refdef.viewangles.set(old.viewangles);
+          rRefdef.vieworg.set(old.vieworg);
+          rRefdef.viewangles.set(old.viewangles);
         }
       }),
   );

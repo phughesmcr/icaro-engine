@@ -5,7 +5,7 @@ await import("../../../src/render/gl_rsurf.ts");
 const draw = await import("../../../src/core/draw/gl_draw.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const con = await import("../../../src/core/console/console.ts");
-const { Draw_GetVirtualHeight } = await import(
+const { drawGetVirtualHeight } = await import(
   "../../../src/core/draw/gl_draw.ts"
 );
 globalThis.window = { devicePixelRatio: 1, innerWidth: 412, innerHeight: 891 };
@@ -13,7 +13,7 @@ cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();
 
-// Draw_Fill caches one colour string per palette index. The palette is
+// drawFill caches one colour string per palette index. The palette is
 // rewritten in place (gamma shifts), so the cache must follow its values.
 Deno.test("Draw_Fill sets the palette colour and follows in-place palette changes", () => {
   const styles = [];
@@ -27,20 +27,20 @@ Deno.test("Draw_Fill sets the palette colour and follows in-place palette change
     },
   };
   try {
-    draw.Draw_Init({ width: 640, height: 480, getContext: () => ctx });
+    draw.drawInit({ width: 640, height: 480, getContext: () => ctx });
   } catch { /* no WAD here: the context is set before the pics load */ }
 
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   pal.set([255, 0, 1], 255 * 3);
-  draw.Draw_SetExternals({ hostBasepal: pal });
+  draw.drawSetExternals({ hostBasepal: pal });
 
-  draw.Draw_Fill(0, 0, 1, 1, 5);
-  draw.Draw_Fill(0, 0, 1, 1, 5);
-  draw.Draw_Fill(0, 0, 1, 1, 255);
+  draw.drawFill(0, 0, 1, 1, 5);
+  draw.drawFill(0, 0, 1, 1, 5);
+  draw.drawFill(0, 0, 1, 1, 255);
   pal.set([11, 21, 31], 5 * 3); // vidShiftPalette rewrites in place
-  draw.Draw_Fill(0, 0, 1, 1, 5);
-  draw.Draw_Fill(0, 0, 1, 1, 256); // out of range
+  draw.drawFill(0, 0, 1, 1, 5);
+  draw.drawFill(0, 0, 1, 1, 256); // out of range
 
   const expected = [
     "rgb(10,20,30)",
@@ -61,10 +61,10 @@ const realtime = 1;
 let top = -1;
 
 con.conSetExternals({
-  Draw_Character: (_x, y) => {
+  drawCharacter: (_x, y) => {
     if (top < 0 || y < top) top = y;
   },
-  Draw_GetVirtualHeight,
+  drawGetVirtualHeight,
   getRealtime: () => realtime,
 });
 
@@ -89,7 +89,7 @@ Deno.test("Con_SetNotifyTop moves the notify lines below the buttons", () => {
   try {
     con.conPrintf("You got the nails\n");
     con.conSetNotifyTop(56);
-    const expected = Math.ceil(56 * Draw_GetVirtualHeight() / 891);
+    const expected = Math.ceil(56 * drawGetVirtualHeight() / 891);
     const row = firstNotifyRow();
     if (expected <= 0 || row !== expected) {
       throw new Error(`expected row ${expected}, got ${row}`);

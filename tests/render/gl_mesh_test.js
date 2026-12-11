@@ -19,12 +19,12 @@ const {
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
-  r_refdef,
+  rRefdef,
   vpn,
   vright,
   vup,
 } = await import("../../src/core/draw/render.ts");
-const { SCR_Init } = await import("../../src/core/draw/gl_screen.ts");
+const { scrInit } = await import("../../src/core/draw/gl_screen.ts");
 const { r_waterwarp } = await import("../../src/core/draw/render.ts");
 const { cvarFindVar } = await import("../../src/core/console/cvar.ts");
 const types_mod = await import("../../src/core/model/mod_types.ts");
@@ -238,7 +238,7 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
   }
 });
 
-// gl_screen.ts SCR_CalcRefdef: fov_y = CalcFov( fov, 4, 3 ).
+// gl_screen.ts scrCalcRefdef: fovY = CalcFov( fov, 4, 3 ).
 function fovYFor(fov) {
   return Math.atan(3 / (4 / Math.tan(fov / 360 * Math.PI))) * 360 / Math.PI;
 }
@@ -246,7 +246,7 @@ function fovYFor(fov) {
 Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
   const oldString = cl_gun_fovscale.string;
   const oldValue = cl_gun_fovscale.value;
-  const oldFovY = r_refdef.fov_y;
+  const oldFovY = rRefdef.fovY;
 
   try {
     if (cl_gun_fovscale.string !== "0") {
@@ -255,7 +255,7 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
       );
     }
 
-    r_refdef.fov_y = fovYFor(120);
+    rRefdef.fovY = fovYFor(120);
     cl_gun_fovscale.value = 0;
     assertNear(rGunFovScale(), 1, 1e-6, "cvar 0 leaves the gun unscaled");
 
@@ -276,22 +276,22 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
     );
 
     cl_gun_fovscale.value = 1;
-    r_refdef.fov_y = fovYFor(90);
+    rRefdef.fovY = fovYFor(90);
     assertNear(rGunFovScale(), 1, 1e-6, "fov 90");
 
-    r_refdef.fov_y = fovYFor(75);
+    rRefdef.fovY = fovYFor(75);
     assertNear(rGunFovScale(), 1, 1e-6, "fov below 90");
   } finally {
     cl_gun_fovscale.string = oldString;
     cl_gun_fovscale.value = oldValue;
-    r_refdef.fov_y = oldFovY;
+    rRefdef.fovY = oldFovY;
   }
 });
 
 // Ironwail registers cl_gun_fovscale in SCR_Init. r_waterwarp is there too,
 // not in the renderer, so a host with no renderer accepts cfgs that set it.
 Deno.test("SCR_Init registers cl_gun_fovscale and r_waterwarp", () => {
-  SCR_Init();
+  scrInit();
   if (cvarFindVar("cl_gun_fovscale") !== cl_gun_fovscale) {
     throw new Error("cl_gun_fovscale is not registered");
   }

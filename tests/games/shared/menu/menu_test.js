@@ -159,8 +159,8 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     saved = changed.map((name) => [name, cvar.cvarVariableString(name)]);
 
     // Tap at a point in the 320x200 menu space
-    const w = draw.Draw_GetVirtualWidth();
-    const h = draw.Draw_GetVirtualHeight();
+    const w = draw.drawGetVirtualWidth();
+    const h = draw.drawGetVirtualHeight();
     const tap = (vx, vy) =>
       menu_dispatch.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
     const near = (a, b, m) =>
@@ -297,8 +297,8 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
       cvar.cvarRegisterVariable(sound.volume);
     }
 
-    const w = draw.Draw_GetVirtualWidth();
-    const h = draw.Draw_GetVirtualHeight();
+    const w = draw.drawGetVirtualWidth();
+    const h = draw.drawGetVirtualHeight();
     const finger = (vx, vy) =>
       menu_dispatch.M_TouchInput(
         vx + (w - 320) / 2,
@@ -502,8 +502,8 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     });
     menu.M_Init();
     TC_BindClient({
-      Draw_CachePic: () => ({ width: 0, height: 0 }),
-      Draw_Character: (x, y, code) => {
+      drawCachePic: () => ({ width: 0, height: 0 }),
+      drawCharacter: (x, y, code) => {
         if (y === 52 && x >= 16 && x < 16 + 39 * 8) {
           glyphs.push(code - 128);
         }
@@ -615,7 +615,7 @@ Deno.test("M_Draw restores the automatic scale", () => {
     cmd.cmdExecuteString("menu_main");
     menu_dispatch.M_Draw();
     assertEqual(
-      draw.Draw_GetVirtualWidth(),
+      draw.drawGetVirtualWidth(),
       320,
       "automatic virtual width after drawing",
     );
@@ -628,7 +628,7 @@ function modalYesNo() {
   let no = null;
   for (let y = 0; y < 240 && (yes === null || no === null); y++) {
     for (let x = 0; x < 320; x++) {
-      const c = screen.SCR_ModalYesNoAt(x, y);
+      const c = screen.scrModalYesNoAt(x, y);
       if (c === 1 && yes === null) yes = [x, y];
       if (c === 0 && no === null) no = [x, y];
     }
@@ -672,11 +672,11 @@ Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic sc
 Deno.test("the menu is drawn on the menu canvas", () => {
   const drawn = [];
   TC_BindClient({
-    Draw_CachePic: () => ({ width: 100, height: 20 }),
-    Draw_TransPic: (x, y) => drawn.push([x, y]),
-    Draw_Pic: () => {},
-    Draw_SubPic: () => {},
-    Draw_Character: () => {},
+    drawCachePic: () => ({ width: 100, height: 20 }),
+    drawTransPic: (x, y) => drawn.push([x, y]),
+    drawPic: () => {},
+    drawSubPic: () => {},
+    drawCharacter: () => {},
   });
 
   // qplaque is the first pic, at menu ( 16, 4 )
@@ -713,11 +713,11 @@ async function drawnLabels() {
   const gl_draw = await import("../../../../src/core/draw/gl_draw.ts");
   const lines = new Map();
   TC_BindClient({
-    Draw_CachePic: () => ({ width: 0, height: 0 }),
-    Draw_Pic: () => {},
-    Draw_TransPic: () => {},
-    Draw_Character: (x, y, code) => {
-      const mx = x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
+    drawCachePic: () => ({ width: 0, height: 0 }),
+    drawPic: () => {},
+    drawTransPic: () => {},
+    drawCharacter: (x, y, code) => {
+      const mx = x - ((gl_draw.drawGetVirtualWidth() - 320) >> 1);
       if (mx < 16 || mx >= 200 || code < 128) return; // values, cursor
       lines.set(y, (lines.get(y) ?? "") + String.fromCharCode(code - 128));
     },

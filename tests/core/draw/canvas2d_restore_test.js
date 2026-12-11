@@ -8,7 +8,7 @@ import { TD_MountBase } from "../../support/test_data.js";
 
 await import("../../../src/render/gl_rsurf.ts");
 
-const { Canvas2D_DrawRestorable } = await import(
+const { canvas2dDrawRestorable } = await import(
   "../../../src/core/draw/canvas2d.ts"
 );
 const draw = await import("../../../src/core/draw/gl_draw.ts");
@@ -81,7 +81,7 @@ async function withFakeDocument(fn) {
 Deno.test("Canvas2D_DrawRestorable draws now and on each restore, and never cancels a loss", () => {
   const canvas = fakeCanvas();
   const contexts = [];
-  Canvas2D_DrawRestorable(canvas, (ctx) => contexts.push(ctx));
+  canvas2dDrawRestorable(canvas, (ctx) => contexts.push(ctx));
   assertEqual(contexts.length, 1, "drawn when made");
 
   canvas.lose();
@@ -99,32 +99,32 @@ Deno.test("Canvas2D_DrawRestorable draws now and on each restore, and never canc
 
 Deno.test("Canvas2D_DrawRestorable only draws on a canvas without events", () => {
   let draws = 0;
-  Canvas2D_DrawRestorable({ getContext: () => ({}) }, () => draws++);
+  canvas2dDrawRestorable({ getContext: () => ({}) }, () => draws++);
   assertEqual(draws, 1, "draws");
 });
 
 Deno.test("the charset, conback and WAD pics come back after a lost context", async () => {
   await TD_MountBase();
   const gfx = pak.comFindFile("gfx.wad").data.slice();
-  wad.W_LoadWadFile(gfx.buffer);
+  wad.wLoadWadFile(gfx.buffer);
 
   await withFakeDocument((made) => {
     const palette = new Uint8Array(768);
     for (let i = 0; i < 768; i++) palette[i] = i % 251;
     vidSetPalette(palette);
-    draw.Draw_SetExternals({ d8to24table });
+    draw.drawSetExternals({ d8to24table });
 
     const overlay = fakeCanvas();
-    draw.Draw_Init(overlay);
-    const pic = draw.Draw_PicFromWad("net");
+    draw.drawInit(overlay);
+    const pic = draw.drawPicFromWad("net");
 
     // charset, conback, disc, backtile and net
     assertEqual(made.length, 5, "canvases made");
     assertEqual(made[4], pic.canvas, "the pic's canvas");
     const before = made.map((c) => c.bitmap);
 
-    draw.Draw_TileClear(0, 0, 8, 8);
-    draw.Draw_TileClear(0, 0, 8, 8);
+    draw.drawTileClear(0, 0, 8, 8);
+    draw.drawTileClear(0, 0, 8, 8);
     assertEqual(overlay.patterns, 1, "the tile pattern is cached");
 
     // a redraw must not depend on the lump or the palette staying as they
@@ -138,7 +138,7 @@ Deno.test("the charset, conback and WAD pics come back after a lost context", as
       assertEqual(made[i].bitmap, before[i], `canvas ${i} after the restore`);
     }
 
-    draw.Draw_TileClear(0, 0, 8, 8);
+    draw.drawTileClear(0, 0, 8, 8);
     assertEqual(overlay.patterns, 2, "the tile pattern is made again");
   });
 });
@@ -159,7 +159,7 @@ Deno.test("a cached PNG pic comes back after a lost context", async () => {
 
   try {
     await withFakeDocument(async () => {
-      const pic = await draw.Draw_CachePicFromPNG("gfx/test.lmp", "test.png");
+      const pic = await draw.drawCachePicFromPNG("gfx/test.lmp", "test.png");
       assertEqual(pic.canvas.bitmap, "test.png", "drawn when loaded");
       pic.canvas.lose();
       assertEqual(pic.canvas.bitmap, "test.png", "after the restore");

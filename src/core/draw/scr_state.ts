@@ -16,26 +16,38 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 
-export interface scr_state_t {
-  /** pixel lines of the console on screen; slides towards scr_conlines */
-  scr_con_current: number;
-  /** ready to draw */
-  scr_initialized: boolean;
-  /** screen updates are off while a map loads (scrBeginLoadingPlaque) */
-  scr_disabled_for_loading: boolean;
-  /** draw the loading plaque on the next update */
-  scr_drawloading: boolean;
+export interface ScrState {
+  /**
+   * pixel lines of the console on screen; slides towards scrConlines
+   * @see WinQuake/gl_screen.c scr_con_current
+   */
+  scrConCurrent: number;
+  /**
+   * ready to draw
+   * @see WinQuake/gl_screen.c scr_initialized
+   */
+  scrInitialized: boolean;
+  /**
+   * screen updates are off while a map loads (scrBeginLoadingPlaque)
+   * @see WinQuake/gl_screen.c scr_disabled_for_loading
+   */
+  scrDisabledForLoading: boolean;
+  /**
+   * draw the loading plaque on the next update
+   * @see WinQuake/gl_screen.c scr_drawloading
+   */
+  scrDrawloading: boolean;
   /** web-only: an agent step that draws nothing (Agent_Step's render false) */
-  scr_skipdraw: boolean;
+  scrSkipdraw: boolean;
 }
 
 /** The screen state (GLQuake screen.h / gl_screen.c globals). */
-export const scr_state: scr_state_t = {
-  scr_con_current: 0,
-  scr_initialized: false,
-  scr_disabled_for_loading: false,
-  scr_drawloading: false,
-  scr_skipdraw: false,
+export const scrState: ScrState = {
+  scrConCurrent: 0,
+  scrInitialized: false,
+  scrDisabledForLoading: false,
+  scrDrawloading: false,
+  scrSkipdraw: false,
 };
 
 /** gl_screen.c scr_viewsize, the "viewsize" cvar (SCR_Init registers it) */

@@ -260,8 +260,8 @@ function M_TouchItem_Adjust(item: TouchItem, dir: number) {
 }
 
 function M_Touch_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
-  const p = qc_services.Draw_CachePic(menu_game.pics.options);
+  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
+  const p = qc_services.drawCachePic(menu_game.pics.options);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   M_PrintWhite(112, 32, "Touch Controls");

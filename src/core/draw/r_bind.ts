@@ -13,37 +13,37 @@ import type {
   RenderWorld,
 } from "./render_port.ts";
 
-export interface r_bound_t {
+export interface RBound {
   /** The client's frame (2.1), or null when no client is bound. */
-  r_frame: RenderFrame | null;
+  rFrame: RenderFrame | null;
   /** The client's world (2.2), bound with the frame. */
-  r_world: RenderWorld | null;
+  rWorld: RenderWorld | null;
   /** The local server for r_showbboxes (2.2 setDebugServer), or null. */
-  r_debugserver: DebugServerView | null;
+  rDebugserver: DebugServerView | null;
 }
 
 /**
  * What the port has bound. Plain data, no accessors: renderer loops read a
  * field into a local once per call.
  */
-export const r_bound: r_bound_t = {
-  r_frame: null,
-  r_world: null,
-  r_debugserver: null,
+export const rBound: RBound = {
+  rFrame: null,
+  rWorld: null,
+  rDebugserver: null,
 };
 
 /** Renderer.bind: the client's frame and world, or null to unbind (tests). */
-export function R_BindScene(
+export function rBindScene(
   frame: RenderFrame | null,
   world: RenderWorld | null,
 ): void {
-  r_bound.r_frame = frame;
-  r_bound.r_world = world;
+  rBound.rFrame = frame;
+  rBound.rWorld = world;
 }
 
 /** RenderSession.setDebugServer. */
-export function R_SetDebugServer(view: DebugServerView | null): void {
-  r_bound.r_debugserver = view;
+export function rSetDebugServer(view: DebugServerView | null): void {
+  rBound.rDebugserver = view;
 }
 
 /** What sv_main.ts registers: its live server objects and svFatPVS. */
@@ -64,7 +64,7 @@ export interface DebugServerHooks {
  * server only through it. sv_main.ts calls this once at import. Edicts are
  * the server's own objects, not wrappers, so the view allocates nothing.
  */
-export function R_SetDebugServerHooks(hooks: DebugServerHooks): void {
+export function rSetDebugServerHooks(hooks: DebugServerHooks): void {
   const { getSv, getSvPlayer, svFatPVS } = hooks;
   const view: DebugServerView = {
     active: () => {
@@ -81,5 +81,5 @@ export function R_SetDebugServerHooks(hooks: DebugServerHooks): void {
     },
     fatPVS: (org: Float32Array) => svFatPVS(org),
   };
-  R_SetDebugServer(view);
+  rSetDebugServer(view);
 }

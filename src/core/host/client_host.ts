@@ -116,10 +116,10 @@ export interface ClientHost {
   clearMemory(): void;
   /** hostInit: vInit and chaseInit, before COM_Init */
   initPreLocal(): void;
-  /** hostInit: W_LoadWadFile ("gfx.wad") */
+  /** hostInit: wLoadWadFile ("gfx.wad") */
   loadWad(): void;
   /**
-   * hostInit: vidInit, Draw_Init, SCR_Init, rInit, S_Init, cdAudioInit,
+   * hostInit: vidInit, drawInit, scrInit, rInit, S_Init, cdAudioInit,
    * Sbar_Init, clInit and inInit
    */
   initClient(parms: ClientInitParms): Promise<void>;
@@ -136,7 +136,7 @@ export interface ClientHost {
   readFromServer(): void;
   /** Web-only: whether a WebXR session sets the frame rate */
   isXRActive(): boolean;
-  /** SCR_UpdateScreen (and the renderer's frame start) */
+  /** scrUpdateScreen (and the renderer's frame start) */
   renderFrame(maxfps: number, now: number): void;
   /** S_Update, clDecayLights and cdAudioUpdate */
   updateAudio(): void;

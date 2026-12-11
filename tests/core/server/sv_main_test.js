@@ -28,7 +28,7 @@ import {
   svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
 import { Client, sv, svs } from "../../../src/core/server/server.ts";
-import { r_bound } from "../../../src/core/draw/r_bind.ts";
+import { rBound } from "../../../src/core/draw/r_bind.ts";
 import { netState } from "../../../src/core/net/net_state.ts";
 import {
   prAllocEdicts,
@@ -985,7 +985,7 @@ Deno.test("sv_main gives the renderer's debug view the server's player", () => {
   try {
     hostState.svPlayer = fakePlayer;
     assertEqual(
-      r_bound.r_debugserver.player(),
+      rBound.rDebugserver.player(),
       fakePlayer,
       "the DebugServerView returns the active sv_player",
     );

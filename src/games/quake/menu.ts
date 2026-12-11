@@ -188,7 +188,7 @@ function M_Main_DrawRows(y: number, mainPic: ClientPic) {
     M_DrawTransPic(
       72,
       y + MAIN_SPLIT,
-      qc_services.Draw_CachePic("gfx/menumods.lmp"),
+      qc_services.drawCachePic("gfx/menumods.lmp"),
     );
   } else {
     M_Print(74, y + MAIN_SPLIT + 6, "MODS");
@@ -208,8 +208,8 @@ function M_Main_DrawRows(y: number, mainPic: ClientPic) {
 function M_Main_Draw() {
   const inGame = M_InGame();
 
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
-  const p = qc_services.Draw_CachePic("gfx/ttl_main.lmp");
+  M_DrawTransPic(16, 4, qc_services.drawCachePic("gfx/qplaque.lmp"));
+  const p = qc_services.drawCachePic("gfx/ttl_main.lmp");
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   // menu.c M_Main_Draw draws gfx/mainmenu.lmp. The port adds a Continue row
@@ -219,7 +219,7 @@ function M_Main_Draw() {
   // rows always come from the game's data, whose fourth row reads HELP,
   // because it opens M_Menu_Help_f. Ironwail's Mods row splits them after the
   // third.
-  const mainPic = qc_services.Draw_CachePic("gfx/mainmenu.lmp");
+  const mainPic = qc_services.drawCachePic("gfx/mainmenu.lmp");
 
   if (inGame) {
     if (m_continue_pic !== null) {
@@ -240,7 +240,7 @@ function M_Main_Draw() {
   M_DrawTransPic(
     54,
     32 + m_main_cursor * 20,
-    qc_services.Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qc_services.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
@@ -323,12 +323,12 @@ function M_Menu_SinglePlayer_f() {
 }
 
 function M_SinglePlayer_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
-  const p = qc_services.Draw_CachePic("gfx/ttl_sgl.lmp");
+  M_DrawTransPic(16, 4, qc_services.drawCachePic("gfx/qplaque.lmp"));
+  const p = qc_services.drawCachePic("gfx/ttl_sgl.lmp");
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
-  M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/sp_menu.lmp"));
+  M_DrawTransPic(72, 32, qc_services.drawCachePic("gfx/sp_menu.lmp"));
   if (m_singleplayer_mapsgfx) {
-    M_DrawTransPic(72, 92, qc_services.Draw_CachePic("gfx/sp_maps.lmp"));
+    M_DrawTransPic(72, 92, qc_services.drawCachePic("gfx/sp_maps.lmp"));
   } else {
     M_Print(74, 98, "MAPS");
   }
@@ -337,7 +337,7 @@ function M_SinglePlayer_Draw() {
   M_DrawTransPic(
     54,
     32 + m_singleplayer_cursor * 20,
-    qc_services.Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qc_services.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
@@ -415,7 +415,7 @@ function M_Menu_Help_f() {
 }
 
 function M_Help_Draw() {
-  M_DrawPic(0, 0, qc_services.Draw_CachePic("gfx/help" + help_page + ".lmp"));
+  M_DrawPic(0, 0, qc_services.drawCachePic("gfx/help" + help_page + ".lmp"));
 }
 
 function M_Help_Key(key: number) {

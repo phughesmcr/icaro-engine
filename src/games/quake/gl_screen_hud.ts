@@ -10,11 +10,11 @@ import { cl } from "../../core/client/client.ts";
 import { clHasCSQCHud } from "../../core/client/cl_csqc.ts";
 import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import {
-  Draw_GetCanvasScale,
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
-  Draw_SetCanvasScale,
-  Draw_TileClear,
+  drawGetCanvasScale,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawSetCanvasScale,
+  drawTileClear,
 } from "../../core/draw/gl_draw.ts";
 import { GAME_DEATHMATCH } from "../../core/common/protocol_defs.ts";
 import { Sbar_Draw } from "./sbar.ts";
@@ -22,7 +22,7 @@ import { scr_hudstyle, SCR_ModernHud, scr_sbaralpha } from "./sbar_common.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
 import { sbar_state } from "./sbar_state.ts";
 
-// The HUD cvars' values when the refdef was last sized (SCR_UpdateScreen)
+// The HUD cvars' values when the refdef was last sized (scrUpdateScreen)
 let oldsbaralpha = 1;
 let oldsbarscale = 0;
 let oldhudstyle = 0;
@@ -43,7 +43,7 @@ export function SCR_InitHud(): void {
 }
 
 /**
- * SCR_UpdateScreen's checks of the HUD cvars: whether one that sizes the view
+ * scrUpdateScreen's checks of the HUD cvars: whether one that sizes the view
  * changed since the last call, or a client program's HUD (CSQC) was loaded or
  * unloaded, so the refdef must be recalculated.
  */
@@ -77,65 +77,65 @@ export function SCR_HudLayoutChanged(): boolean {
 }
 
 /**
- * SCR_CalcRefdef's sb_lines: the lines the status bar takes from the view at
+ * scrCalcRefdef's sbLines: the lines the status bar takes from the view at
  * viewsize `size` (120 for intermission), in the UI-scale units of
- * vrectScale. Sets sbar_state.sb_lines, which chooses what Sbar_Draw draws.
+ * vrectScale. Sets sbar_state.sbLines, which chooses what Sbar_Draw draws.
  */
 export function SCR_HudLines(size: number, vrectScale: number): number {
-  let sb_lines;
+  let sbLines;
   // Ironwail: with CSQC_DrawHud the view is full height
   if (size >= 120 || clHasCSQCHud()) {
-    sb_lines = 0; // no status bar at all
+    sbLines = 0; // no status bar at all
   } else if (size >= 110) {
-    sb_lines = 24; // no inventory
+    sbLines = 24; // no inventory
   } else {
-    sb_lines = 24 + 16 + 8;
+    sbLines = 24 + 16 + 8;
   }
-  sbar_state.sb_lines = sb_lines;
+  sbar_state.sbLines = sbLines;
 
   // QS SCR_CalcRefdef: a translucent status bar takes no lines from the
   // view, which extends under it. The status bar keeps its own lines
   // (sbar.ts still needs them to choose what to draw); this copy sizes the
-  // view and SCR_TileClear.
+  // view and scrTileClear.
   if (scr_sbaralpha.value < 1) {
-    sb_lines = 0;
+    sbLines = 0;
   }
   // Ironwail SCR_CalcRefdef: the modern HUD is drawn over the view
   if (SCR_ModernHud()) {
-    sb_lines = 0;
+    sbLines = 0;
   }
 
   // Ironwail SCR_CalcRefdef: the status bar is sb_lines * scr_sbarscale
   // physical pixels tall; convert that to the UI-scale units used here
   hud_lines = Math.floor(
-    sb_lines * Draw_GetCanvasScale(scr_sbarscale.value) / vrectScale,
+    sbLines * drawGetCanvasScale(scr_sbarscale.value) / vrectScale,
   );
   return hud_lines;
 }
 
 /**
- * Sbar_Draw's Draw_TileClear calls: the parts of the status bar's rows that
+ * Sbar_Draw's drawTileClear calls: the parts of the status bar's rows that
  * the 320-wide bar leaves uncovered, one either side of it, or one to its
  * right in deathmatch. Writes them to sbar_strips in the default canvas's
  * units and returns how many there are. There are none when the view takes
  * those rows (scr_sbaralpha below 1, the modern or CSQC HUD, viewsize 120).
  * Sbar_Draw's other call, the whole row when scr_sbaralpha is below 1, never
- * runs: sb_lines is 0 then. Leaves the default canvas current, with no
+ * runs: sbLines is 0 then. Leaves the default canvas current, with no
  * clipping.
  */
 export function SCR_SbarStrips(): number {
   if (hud_lines === 0 || cl.intermission !== 0) return 0;
 
   // the bar's canvas, to place its edges as Sbar_DrawPic does
-  Draw_SetCanvasScale(scr_sbarscale.value);
-  const canvasWidth = Draw_GetVirtualWidth();
-  Draw_SetCanvasScale(0);
+  drawSetCanvasScale(scr_sbarscale.value);
+  const canvasWidth = drawGetVirtualWidth();
+  drawSetCanvasScale(0);
   if (canvasWidth <= 320) return 0;
 
   const deathmatch = cl.gametype === GAME_DEATHMATCH;
   const left = deathmatch ? 0 : (canvasWidth - 320) >> 1;
-  const ratio = Draw_GetCanvasScale(scr_sbarscale.value) /
-    Draw_GetCanvasScale(0);
+  const ratio = drawGetCanvasScale(scr_sbarscale.value) /
+    drawGetCanvasScale(0);
   const barEnd = (left + 320) * ratio;
 
   let n = 0;
@@ -144,7 +144,7 @@ export function SCR_SbarStrips(): number {
     sbar_strips[n++] = left * ratio;
   }
   sbar_strips[n++] = barEnd;
-  sbar_strips[n++] = Draw_GetVirtualWidth() - barEnd;
+  sbar_strips[n++] = drawGetVirtualWidth() - barEnd;
   return n >> 1;
 }
 
@@ -155,16 +155,16 @@ export function SCR_SbarStrips(): number {
 export function SCR_DrawSbar(): void {
   const strips = SCR_SbarStrips();
   if (strips > 0) {
-    // the same canvas, so the same tile pattern, as SCR_TileClear's borders
-    const y = Draw_GetVirtualHeight() - hud_lines;
+    // the same canvas, so the same tile pattern, as scrTileClear's borders
+    const y = drawGetVirtualHeight() - hud_lines;
     for (let i = 0; i < strips * 2; i += 2) {
-      Draw_TileClear(sbar_strips[i], y, sbar_strips[i + 1], hud_lines);
+      drawTileClear(sbar_strips[i], y, sbar_strips[i + 1], hud_lines);
     }
   }
-  Draw_SetCanvasScale(scr_sbarscale.value);
+  drawSetCanvasScale(scr_sbarscale.value);
   try {
     Sbar_Draw();
   } finally {
-    Draw_SetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 }

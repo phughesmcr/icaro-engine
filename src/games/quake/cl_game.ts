@@ -35,10 +35,10 @@ import {
   SCR_InitHud,
 } from "./gl_screen_hud.ts";
 import {
-  SCR_ModalMessage,
-  SCR_UpdateScreen,
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
+  scrModalMessage,
+  scrUpdateScreen,
 } from "../../core/draw/gl_screen.ts";
 import { qc_services } from "../shared/qc_services.ts";
 import { quakeTempEntities } from "../shared/cl_tent.ts";
@@ -116,10 +116,10 @@ const quakeClient: GameClient = {
   drawMenu: M_Draw,
   powerupCshift: vCalcPowerupCshift,
   hidesViewModel: V_HidesViewModel,
-  updateScreen: SCR_UpdateScreen,
+  updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,
-  modalMessage: SCR_ModalMessage,
+  modalMessage: scrModalMessage,
 };
 
 /**

@@ -1171,7 +1171,7 @@ let loadGeneration = 0;
 
 /**
  * A game file's text, fetched if need be, or null. Only what the search path
- * knows of is asked for, as with Image_FindExternal: most maps have no
+ * knows of is asked for, as with imageFindExternal: most maps have no
  * `map_<name>.cfg`, and QSS's looking for one would be a failed request.
  */
 async function readFile(path: string): Promise<string | null> {

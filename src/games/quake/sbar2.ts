@@ -2,7 +2,7 @@
 // Origin: Ironwail Quake/sbar.c; Ironwail Quake/gl_draw.c
 // the modern HUD (hudstyle 1 and 2):
 // Sbar_Draw's modern branch, Sbar_DrawInventory2, Sbar_DrawFrags2,
-// Sbar_DrawSigils and Sbar_DrawSmallNum; Draw_SubPic and CANVAS_SBAR2 are from
+// Sbar_DrawSigils and Sbar_DrawSmallNum; drawSubPic and CANVAS_SBAR2 are from
 // Quake/gl_draw.c (Draw_SubPic, GL_SetCanvas).
 //
 // It is laid out on the whole screen (CANVAS_SBAR2), so the Sbar2_ helpers take
@@ -11,9 +11,9 @@
 // canvas.
 
 import {
-  Draw_GetCanvasScale,
-  Draw_GetOverlayCanvas,
-  Draw_SetCanvasScale,
+  drawGetCanvasScale,
+  drawGetOverlayCanvas,
+  drawSetCanvasScale,
 } from "../../core/draw/gl_draw.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
@@ -83,23 +83,23 @@ export function Sbar2_CanvasScale(
 
 function Sbar2_SetCanvas() {
   const dpr = vidGetPixelRatio();
-  Draw_SetCanvasScale(
+  drawSetCanvasScale(
     Sbar2_CanvasScale(
       scr_sbarscale.value,
       Math.floor(vid.width * dpr),
       Math.floor(vid.height * dpr),
-      Draw_GetCanvasScale(0),
+      drawGetCanvasScale(0),
     ),
   );
 }
 
 function Sbar2_DrawPic(x: number, y: number, pic: ClientPic) {
   if (pic == null) return;
-  qc_services.Draw_Pic(x, y + 24, pic);
+  qc_services.drawPic(x, y + 24, pic);
 }
 
 function Sbar2_DrawCharacter(x: number, y: number, num: number) {
-  qc_services.Draw_Character(x, y + 24, num);
+  qc_services.drawCharacter(x, y + 24, num);
 }
 
 function Sbar2_DrawString(x: number, y: number, str: string) {
@@ -133,9 +133,9 @@ function Sbar2_DrawSubPic(
   alpha: number,
 ) {
   if (pic == null || pic.canvas == null) return;
-  const canvas = Draw_GetOverlayCanvas();
+  const canvas = drawGetOverlayCanvas();
   if (canvas === null) return;
-  // Draw_Init took this canvas's 2D context, so getContext returns it
+  // drawInit took this canvas's 2D context, so getContext returns it
   const ctx = canvas.getContext("2d")!;
   const oldAlpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
@@ -359,14 +359,14 @@ function Sbar2_DrawFrags() {
     const s = cl.scores[fragsort[i]];
     if (s == null || s.name == null || s.name.length === 0) continue;
 
-    qc_services.Draw_Fill(
+    qc_services.drawFill(
       x + 6,
       y + 1,
       28,
       4,
       Sbar_ColorForMap(s.colors & 0xf0),
     );
-    qc_services.Draw_Fill(
+    qc_services.drawFill(
       x + 6,
       y + 5,
       28,
@@ -461,13 +461,13 @@ function Sbar2_DrawPicAlpha(
   alpha: number,
 ) {
   if (pic == null) return;
-  const canvas = Draw_GetOverlayCanvas();
+  const canvas = drawGetOverlayCanvas();
   if (canvas === null) return;
-  // Draw_Init took this canvas's 2D context, so getContext returns it
+  // drawInit took this canvas's 2D context, so getContext returns it
   const ctx = canvas.getContext("2d")!;
   const oldAlpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha > 0 ? alpha : 0;
-  qc_services.Draw_Pic(
+  qc_services.drawPic(
     x + ((_vid.width - 320) >> 1),
     y + _vid.height - SBAR_HEIGHT,
     pic,
@@ -514,5 +514,5 @@ export function Sbar2_Draw(style: number): void {
 
   Sbar2_DrawInventory(style);
   if (cl.maxclients !== 1) Sbar2_DrawFrags();
-  Draw_SetCanvasScale(scr_sbarscale.value); // back to CANVAS_SBAR
+  drawSetCanvasScale(scr_sbarscale.value); // back to CANVAS_SBAR
 }

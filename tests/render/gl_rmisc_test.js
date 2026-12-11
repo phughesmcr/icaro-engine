@@ -28,7 +28,7 @@ const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { r_refdef } = await import("../../src/core/draw/render.ts");
+const { rRefdef } = await import("../../src/core/draw/render.ts");
 
 function captureRendererState() {
   const worldEntity = rState.rWorldEntity;
@@ -545,11 +545,11 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   gl_rmisc.rInit();
   const oldString = gl_rmain.gl_farclip.string;
   const defaultString = gl_rmain.gl_farclip.defaultString;
-  r_refdef.vrect.x = 0;
-  r_refdef.vrect.y = 0;
-  r_refdef.vrect.width = 320;
-  r_refdef.vrect.height = 200;
-  r_refdef.fov_y = 70;
+  rRefdef.vrect.x = 0;
+  rRefdef.vrect.y = 0;
+  rRefdef.vrect.width = 320;
+  rRefdef.vrect.height = 200;
+  rRefdef.fovY = 70;
 
   try {
     cvarSet("gl_farclip", defaultString);

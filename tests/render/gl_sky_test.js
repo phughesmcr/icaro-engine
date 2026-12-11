@@ -1,9 +1,6 @@
 // gl_sky.ts: sky textures, skyboxes and drawing the sky.
 import { assert, assertEqual } from "../support/assert.js";
-import {
-  Image_LoadExternal,
-  Image_LoadTGA,
-} from "../../src/core/draw/image.ts";
+import { imageLoadExternal, imageLoadTGA } from "../../src/core/draw/image.ts";
 import {
   cubemapOrder,
   skyClearAll,
@@ -33,7 +30,7 @@ const { cl } = await import("../../src/core/client/client.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../../src/core/model/mod_types.ts"
 );
-const { r_refdef } = await import("../../src/core/draw/render.ts");
+const { rRefdef } = await import("../../src/core/draw/render.ts");
 const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
   "../../src/core/common/engine_defs.ts"
 );
@@ -75,11 +72,11 @@ function tga(
   return new Uint8Array([...header, ...id, ...body]);
 }
 
-// Image_LoadTGA
+// imageLoadTGA
 
 Deno.test("Image_LoadTGA flips a bottom-up 24-bit targa and swaps BGR", () => {
   // 2x2, bottom row first: bottom = red, green; top = blue, white
-  const image = Image_LoadTGA(
+  const image = imageLoadTGA(
     tga({
       type: 2,
       width: 2,
@@ -124,7 +121,7 @@ Deno.test("Image_LoadTGA flips a bottom-up 24-bit targa and swaps BGR", () => {
 });
 
 Deno.test("Image_LoadTGA keeps a top-down 32-bit targa and skips the image ID", () => {
-  const image = Image_LoadTGA(
+  const image = imageLoadTGA(
     tga({
       type: 2,
       width: 2,
@@ -151,7 +148,7 @@ Deno.test("Image_LoadTGA refuses a size its file can't hold before allocating it
   // 65535 x 65535 would be 17 GB of RGBA from a 21-byte file
   for (const type of [2, 10]) {
     assertEqual(
-      Image_LoadTGA(tga({
+      imageLoadTGA(tga({
         type,
         width: 0xffff,
         height: 0xffff,
@@ -164,7 +161,7 @@ Deno.test("Image_LoadTGA refuses a size its file can't hold before allocating it
   }
 
   // the bound is the densest run-length encoding: one packet of 128 pixels
-  const runs = Image_LoadTGA(tga({
+  const runs = imageLoadTGA(tga({
     type: 10,
     width: 16,
     height: 8,
@@ -173,7 +170,7 @@ Deno.test("Image_LoadTGA refuses a size its file can't hold before allocating it
   }));
   assertEqual(runs.data.length, 16 * 8 * 4, "128 pixels in one packet load");
   assertEqual(
-    Image_LoadTGA(tga({
+    imageLoadTGA(tga({
       type: 10,
       width: 16,
       height: 9,
@@ -185,7 +182,7 @@ Deno.test("Image_LoadTGA refuses a size its file can't hold before allocating it
   );
 
   // a truncated uncompressed targa still loads, padded with 0, as before
-  const cut = Image_LoadTGA(tga({
+  const cut = imageLoadTGA(tga({
     type: 2,
     width: 4,
     height: 4,
@@ -200,7 +197,7 @@ Deno.test("Image_LoadTGA refuses a size its file can't hold before allocating it
 
 Deno.test("Image_LoadTGA decodes run-length packets that cross rows", () => {
   // 3x2 top-down, 24-bit: a run of 4 (crosses into row 2), then 2 raw pixels
-  const image = Image_LoadTGA(
+  const image = imageLoadTGA(
     tga({
       type: 10,
       width: 3,
@@ -250,7 +247,7 @@ Deno.test("Image_LoadTGA decodes run-length packets that cross rows", () => {
   ], "pixels");
 
   // the same bottom-up, 32-bit: the first packets fill the bottom row
-  const up = Image_LoadTGA(tga({
+  const up = imageLoadTGA(tga({
     type: 10,
     width: 3,
     height: 2,
@@ -301,7 +298,7 @@ Deno.test("Image_LoadTGA decodes run-length packets that cross rows", () => {
 });
 
 Deno.test("Image_LoadTGA reads grayscale and paletted targas", () => {
-  const gray = Image_LoadTGA(
+  const gray = imageLoadTGA(
     tga({
       type: 3,
       width: 2,
@@ -313,7 +310,7 @@ Deno.test("Image_LoadTGA reads grayscale and paletted targas", () => {
   );
   assertPixels(gray, [7, 7, 7, 255, 200, 200, 200, 255], "grayscale");
 
-  const paletted = Image_LoadTGA(
+  const paletted = imageLoadTGA(
     tga({
       type: 1,
       width: 2,
@@ -329,16 +326,16 @@ Deno.test("Image_LoadTGA reads grayscale and paletted targas", () => {
 
 Deno.test("Image_LoadTGA refuses unsupported targas without ending the game", () => {
   assertEqual(
-    Image_LoadTGA(tga({ type: 9, width: 1, height: 1, bpp: 8, body: [0] })),
+    imageLoadTGA(tga({ type: 9, width: 1, height: 1, bpp: 8, body: [0] })),
     null,
     "RLE paletted",
   );
   assertEqual(
-    Image_LoadTGA(tga({ type: 2, width: 1, height: 1, bpp: 16, body: [0, 0] })),
+    imageLoadTGA(tga({ type: 2, width: 1, height: 1, bpp: 16, body: [0, 0] })),
     null,
     "16-bit",
   );
-  assertEqual(Image_LoadTGA(new Uint8Array(4)), null, "truncated header");
+  assertEqual(imageLoadTGA(new Uint8Array(4)), null, "truncated header");
 });
 
 // Skyboxes
@@ -397,7 +394,7 @@ addSkyBox("__test_c/c_", 2, { sizes: { lf: 1 } });
 /** The six faces of a box as skyLoadSkyBox reads them */
 function boxFaces(name) {
   return Promise.all(
-    SUF.map((suf) => Image_LoadExternal("gfx/env/" + name + suf + ".tga")),
+    SUF.map((suf) => imageLoadExternal("gfx/env/" + name + suf + ".tga")),
   ).then((images) => skyLoadSkyBoxFaces(name, images));
 }
 
@@ -697,13 +694,13 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
   const vertex = (mesh, i) =>
     Array.from(mesh.geometry.attributes.position.array.slice(i * 3, i * 3 + 3))
       .map((v) => Math.round(v)).join(" ");
-  const oldVieworg = Array.from(r_refdef.vieworg);
+  const oldVieworg = Array.from(rRefdef.vieworg);
   const oldModels = cl.modelPrecache.slice();
 
   withWorld([], () => {
     try {
       cl.modelPrecache.fill(null);
-      r_refdef.vieworg.set([100, 10, 10]);
+      rRefdef.vieworg.set([100, 10, 10]);
       gl_rsurf.rDrawWorld(); // creates the world group
 
       const entity = makeEntity(100);
@@ -716,7 +713,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
 
       // a second entity of the same model has geometry of its own
       const other = makeEntity(300);
-      r_refdef.vieworg.set([300, 10, 10]);
+      rRefdef.vieworg.set([300, 10, 10]);
       gl_brush.rDrawBrushModel(other);
       assert(meshOf(other, 0) !== mesh, "entities share a sky mesh");
       assert(vertex(mesh, 2) === "164 0 0", "first entity's sky moved");
@@ -724,7 +721,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       const geometry = mesh.geometry;
       entity.origin[0] = 200;
       entity.angles[1] = 90; // yaw
-      r_refdef.vieworg.set([200, 10, 10]);
+      rRefdef.vieworg.set([200, 10, 10]);
       gl_brush.rDrawBrushModel(entity);
       assert(mesh.geometry === geometry, "moving rebuilt the geometry");
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
@@ -741,7 +738,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       const raised = makeEntity(0);
       raised.scale = ENTSCALE_ENCODE(2);
       front.plane.dist = 8;
-      r_refdef.vieworg.set([0, 0, 12]);
+      rRefdef.vieworg.set([0, 0, 12]);
       gl_brush.rDrawBrushModel(raised);
       assert(meshOf(raised, 0) == null, "face behind its scaled plane drawn");
       front.plane.dist = 0;
@@ -751,7 +748,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       gl_rsurf.rCleanupWaterMeshes();
       assert(mesh.parent === null, "sky of an undrawn entity stayed");
     } finally {
-      r_refdef.vieworg.set(oldVieworg);
+      rRefdef.vieworg.set(oldVieworg);
       for (let i = 0; i < oldModels.length; i++) {
         cl.modelPrecache[i] = oldModels[i];
       }

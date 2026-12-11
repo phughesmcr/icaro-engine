@@ -14,7 +14,7 @@ const glquake = await import("../../../src/render/glquake.ts");
 const gl_rlight = await import("../../../src/render/gl_rlight.ts");
 const r_part = await import("../../../src/render/r_part.ts");
 const { cl, clDlights } = await import("../../../src/core/client/client.ts");
-const { r_origin } = await import("../../../src/core/draw/render.ts");
+const { rOrigin } = await import("../../../src/core/draw/render.ts");
 const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
 );
@@ -304,7 +304,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
 Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
-  const oldOrigin = new Float32Array(r_origin);
+  const oldOrigin = new Float32Array(rOrigin);
   const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
@@ -316,7 +316,7 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
   try {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
-    r_origin.set([1000, 1000, 1000]);
+    rOrigin.set([1000, 1000, 1000]);
     for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
@@ -351,7 +351,7 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
     gl_rlight.rSetDlightLimit(64);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
-    r_origin.set(oldOrigin);
+    rOrigin.set(oldOrigin);
     clDlights.forEach((light, i) => {
       light.die = oldLights[i].die;
       light.radius = oldLights[i].radius;

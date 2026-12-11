@@ -22,7 +22,7 @@ import type { ParticleNodeMaterial } from "./gl_materials.ts";
 import { comCheckParm, conPrintf, qAtoi } from "../core/common/common.ts";
 import { comStripExtension } from "../core/common/path.ts";
 import { comEnsureFile, comLoadFileAsString } from "../core/pak/pak.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import { pscriptClearParticles } from "../core/client/part_script.ts";
 import { MAX_PARTICLES, rState } from "./r_state.ts";
 import { comArgsState } from "../core/common/com_args_state.ts";
@@ -139,7 +139,7 @@ export const r_particles = {
 /**
  * Particle size, from gl_rmisc.c R_DrawParticles:
  *
- * 	scale = (p->org - r_origin) . vpn;
+ * 	scale = (p->org - rOrigin) . vpn;
  * 	if (scale < 20) scale = 1; else scale = 1 + scale * 0.004;
  *
  * Each particle is a triangle with 1.5 * scale legs, textured so the 4x4 dot in
@@ -378,19 +378,19 @@ export function rLoadPointFile(coords: number[]): number {
  */
 export function rReadPointFileF(): void {
   if (
-    r_bound.r_world === null || r_bound.r_world.worldmodel === null ||
-    r_bound.r_world.worldmodel === undefined
+    rBound.rWorld === null || rBound.rWorld.worldmodel === null ||
+    rBound.rWorld.worldmodel === undefined
   ) {
     conPrintf("pointfile: no map loaded\n");
     return;
   }
 
-  const name = comStripExtension(r_bound.r_world.worldmodel.name) + ".pts";
-  const worldmodel = r_bound.r_world.worldmodel;
+  const name = comStripExtension(rBound.rWorld.worldmodel.name) + ".pts";
+  const worldmodel = rBound.rWorld.worldmodel;
 
   comEnsureFile(name).then((found) => {
     // the map changed while the file was loading
-    if (r_bound.r_world === null || r_bound.r_world.worldmodel !== worldmodel) {
+    if (rBound.rWorld === null || rBound.rWorld.worldmodel !== worldmodel) {
       return;
     }
 
@@ -408,7 +408,7 @@ export function rReadPointFileF(): void {
 
 /** @see WinQuake/r_part.c R_ParticleExplosion */
 export function rParticleExplosion(org: Float32Array): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
 
@@ -442,7 +442,7 @@ export function rParticleExplosion2(
   colorStart: number,
   colorLength: number,
 ): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
   let colorMod = 0;
@@ -465,7 +465,7 @@ export function rParticleExplosion2(
 
 /** @see WinQuake/r_part.c R_BlobExplosion */
 export function rBlobExplosion(org: Float32Array): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
 
@@ -498,7 +498,7 @@ export function rRunParticleEffect(
   color: number,
   count: number,
 ): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
 
@@ -543,7 +543,7 @@ const _lavasplashDir = new Float32Array(3);
 
 /** @see WinQuake/r_part.c R_LavaSplash */
 export function rLavaSplash(org: Float32Array): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
   const dir = _lavasplashDir;
@@ -579,7 +579,7 @@ const _teleportsplashDir = new Float32Array(3);
 
 /** @see WinQuake/r_part.c R_TeleportSplash */
 export function rTeleportSplash(org: Float32Array): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
   const dir = _teleportsplashDir;
@@ -624,7 +624,7 @@ export function rRocketTrail(
   end: Float32Array,
   type: number,
 ): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
 
@@ -740,7 +740,7 @@ const beamlength = 16;
 
 /** @see WinQuake/r_part.c R_EntityParticles */
 export function rEntityParticles(ent: Entity): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const time = cl.time;
 
@@ -839,7 +839,7 @@ export function rGetParticleMaterial(): ParticleNodeMaterial {
 
 /** @see WinQuake/r_part.c R_DrawParticles */
 export function rDrawParticles(): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null || _scene === null) return;
 
   // a zero delta means the client is paused and particle physics is frozen

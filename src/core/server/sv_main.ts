@@ -270,7 +270,7 @@ import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { EntityState } from "../common/engine_defs.ts";
-import { R_SetDebugServerHooks } from "../draw/r_bind.ts";
+import { rSetDebugServerHooks } from "../draw/r_bind.ts";
 import type { PacketEntities } from "../common/protocol_defs.ts";
 import type { Server } from "./server.ts";
 import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
@@ -351,7 +351,7 @@ export function svInit() {
   }
 }
 
-R_SetDebugServerHooks({
+rSetDebugServerHooks({
   getSv: () => sv,
   getSvPlayer: () => hostState.svPlayer,
   svFatPVS,

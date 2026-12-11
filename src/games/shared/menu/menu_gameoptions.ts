@@ -5,8 +5,8 @@
 import type { MenuLevel } from "./menu_game.ts";
 import { cl_name } from "../../../core/client/cl_main.ts";
 import {
-  SCR_CenterPrint,
   scrBeginLoadingPlaque,
+  scrCenterPrint,
   scrEndLoadingPlaque,
 } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
@@ -143,8 +143,8 @@ export function M_Menu_GameOptions_f(): void {
 // the lobby clamps them and the room process applies them before its map
 // spawns.
 function M_GameOptions_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
-  const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
+  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
+  const p = qc_services.drawCachePic(menu_game.pics.multiplayer);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   // Begin game button
@@ -428,7 +428,7 @@ function M_HostInBrowser(mapName: string) {
       room.id,
       room.public === true ? "listed" : "private",
     );
-    SCR_CenterPrint("Room code: " + room.id);
+    scrCenterPrint("Room code: " + room.id);
     // The address to share
     history.replaceState(null, "", sysPageURL(room.id));
   }).catch((e: HostRoomError) => {

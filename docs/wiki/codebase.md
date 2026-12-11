@@ -27,7 +27,8 @@ names is still going on, one area per PR.
 | `app/` | done | #978 |
 | `core/pak/` | done | #982 |
 | `core/model/` | done | #986 |
-| `core/` draw and agent; `games/` | missing | |
+| `core/draw/` | done | |
+| `core/agent/`, leftovers in `core/common/`, `core/game/` and `core/keys/`; `games/` | missing | |
 
 One C name in a done area is left (`sv_spawn_notice`), and `cd_audio.ts` keeps
 its file name.
@@ -93,7 +94,7 @@ Three.js is a [renderer](renderer.md) project.
 - The renderer still hangs its Three.js objects on underscore fields of
   entities, where [engine-interfaces](../design/engine-interfaces.md) planned
   one `rdata` slot for them.
-- The debug views still get the local server through `R_SetDebugServerHooks`,
+- The debug views still get the local server through `rSetDebugServerHooks`,
   which `sv_main.ts` calls, instead of through `setDebugServer`.
 - `sv`, `cl` and the active `qcvm` are module globals: one world per process.
 - The browser, headless host and dedicated server each build their own pak

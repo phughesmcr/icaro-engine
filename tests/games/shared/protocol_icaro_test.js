@@ -135,7 +135,7 @@ const { clParseServerMessage, clSetProtocol } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { LERP_FINISH } = await import("../../../src/core/common/engine_defs.ts");
-const { Fog_GetState, Fog_Update } = await import(
+const { fogGetState, fogUpdate } = await import(
   "../../../src/core/draw/gl_fog.ts"
 );
 const { skyGetSkyBox, skyLoadSkyBox } = await import(
@@ -937,18 +937,18 @@ Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () =>
       common.msgWriteByte(m, svc_skybox);
       common.msgWriteString(m, "");
     }, () => {
-      const fog = Fog_GetState();
+      const fog = fogGetState();
       assertEqual(fog.density, 51 / 255, "fog density");
       assertEqual(fog.red, 1, "fog red");
       assertEqual(fog.green, 0, "fog green");
       assertEqual(fog.blue, 102 / 255, "fog blue");
-      assertEqual(fog.fade_time, 2.5, "fog time");
+      assertEqual(fog.fadeTime, 2.5, "fog time");
       assertEqual(bonus.percent, 50, "bf");
       assertEqual(skyGetSkyBox(), null, "skybox off");
     });
   } finally {
     bonus.percent = savedPercent;
-    Fog_Update(0, 0.3, 0.3, 0.3, 0);
+    fogUpdate(0, 0.3, 0.3, 0.3, 0);
     await skyLoadSkyBox("");
   }
 });

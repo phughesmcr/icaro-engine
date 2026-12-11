@@ -1,6 +1,6 @@
 # Engine interfaces
 
-Built, except moving the fog state into `view` (decision 3), the `rdata` entity slot (decision 5), the `Draw2D` port (decision 6) and the debug view's final cut, which deletes `R_SetDebugServerHooks` (3.1); status and open work: [codebase](../wiki/codebase.md). Full text with history: `git show fe7b366:docs/design/engine-interfaces.md`.
+Built, except moving the fog state into `view` (decision 3), the `rdata` entity slot (decision 5), the `Draw2D` port (decision 6) and the debug view's final cut, which deletes `rSetDebugServerHooks` (3.1); status and open work: [codebase](../wiki/codebase.md). Full text with history: `git show fe7b366:docs/design/engine-interfaces.md`.
 
 The interfaces Phase 2 implements: the per-frame snapshot the renderer draws
 (`RenderFrame`), the map-lifetime calls (`RenderSession`), the `Renderer` port,
@@ -52,14 +52,14 @@ creating new upward edges, and the client's objects already have these shapes.
 ```ts
 import type { DLight, Entity } from "../common/engine_defs.ts";
 
-/** Structural view of `refdef_t` (render.ts); `r_refdef` satisfies it. */
+/** Structural view of `RefDef` (render.ts); `rRefdef` satisfies it. */
 export interface RefDef {
   readonly vrect: { x: number; y: number; width: number; height: number };
   vrectScale: number;
   readonly vieworg: Float32Array; // [3]
   readonly viewangles: Float32Array; // [3]
-  fov_x: number;
-  fov_y: number;
+  fovX: number;
+  fovY: number;
 }
 
 /** Structural view of the client's `LightStyle` (client.ts). */
@@ -71,7 +71,7 @@ export interface LightStyle {
 /** Resolved fog for this frame (Ironwail gl_fog.c Fog_GetColor/GetDensity). */
 export interface RenderFog {
   density: number; // 0 = off; the node stays, only the value changes (#346)
-  readonly color: Float32Array; // [4] r, g, b, 1: Fog_GetColor's own array
+  readonly color: Float32Array; // [4] r, g, b, 1: fogGetColor's own array
   skyfog: number; // r_skyfog, or the worldspawn "skyfog" key
 }
 
@@ -90,7 +90,7 @@ export interface RenderFrame {
   readonly frametime: number; // hostFrametime (sound mixing, dlight decay)
 
   // View.
-  readonly refdef: RefDef; // r_refdef itself
+  readonly refdef: RefDef; // rRefdef itself
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
   readonly forceunderwater: boolean; // accessor: cl.forceunderwater (warp)
@@ -144,11 +144,11 @@ How it is bound and filled:
     // oldtime, viewentity, maxclients and forceunderwater read cl the same
     // way; realtime and frametime read hostTiming; signon reads cls and
     // sv_gravity the cvar.
-    refdef: r_refdef,
+    refdef: rRefdef,
     visedicts: clVisedicts,
     dlights: clDlights,
     lightstyles: clLightstyle,
-    fog: cl_fog, // 2.6
+    fog: clFog, // 2.6
     drawviewmodel: false, // written by vRenderView, as are the rest
     vBlend,
     v_gamma: 1,
@@ -173,7 +173,7 @@ How it is bound and filled:
     with no copy step to miss. Particles, sounds and `svc_fog` read in the
     middle of parsing, so a copy taken once per frame would change their timing.
 - **The view is written in `vRenderView`** before `renderView`. `refdef` is
-  `r_refdef` itself; `drawviewmodel` folds `chase_active`, `IT_INVISIBILITY` and
+  `rRefdef` itself; `drawviewmodel` folds `chase_active`, `IT_INVISIBILITY` and
   `STAT_HEALTH` into one bit, which removes the renderer's need for `cl.items`,
   `cl.stats` and the `chase_active` hook. `v_gamma` and `v_contrast` are copied
   here too. The accessor `signon` replaces `isConnectedAndSignedOn`, and
@@ -183,7 +183,7 @@ How it is bound and filled:
   copied per frame.
 - **One visedict count.** `clState.clNumvisedicts` (`cl_state.ts`) stays the
   only count; the frame has no storage of its own. The client writes it
-  directly, and the renderer's `R_StoreEfrags` appends static entities through
+  directly, and the renderer's `rStoreEfrags` appends static entities through
   the frame's setter, as C does. This replaces
   `getNumVisEdicts`/`setNumVisEdicts`. A reader that loops over the list caches
   the count in a local first, as `rDrawEntitiesOnList` does.
@@ -219,8 +219,8 @@ export interface RenderWorld {
   readonly worldmodel: Model | null; // accessor: cl.worldmodel
   readonly modelPrecache: readonly (Model | null)[]; // accessor
   readonly entities: readonly Entity[]; // clEntities (grows in place)
-  readonly static_entities: readonly Entity[]; // clStaticEntities
-  readonly temp_entities: readonly Entity[]; // clTempEntities
+  readonly staticEntities: readonly Entity[]; // clStaticEntities
+  readonly tempEntities: readonly Entity[]; // clTempEntities
 }
 
 /** Structural view of a local server edict, for r_showbboxes. */
@@ -394,10 +394,10 @@ Notes:
   renderer keeps the last colours per player slot (a preallocated
   `Uint8Array(MAX_SCOREBOARD)`), which the frame-time retranslate in
   `gl_playerskin.ts` uses when a model's header changes.
-- **`setDebugServer`** is where `R_SetDebugServerHooks` ends up. The composition
+- **`setDebugServer`** is where `rSetDebugServerHooks` ends up. The composition
   root registers a `DebugServerView` when a local server starts, and null when
   it stops. `fatPVS` fixes the two-argument type. The cut is staged so 2D never
-  edits `sv_main.ts`: 2D keeps `R_SetDebugServerHooks` (now in `r_bind.ts`)
+  edits `sv_main.ts`: 2D keeps `rSetDebugServerHooks` (now in `r_bind.ts`)
   as the entry point and adapts what it stores into the `DebugServerView` the
   renderer reads.
 - **Console commands** (`fog`, `pointfile`, `timerefresh`, `sky`) keep
@@ -440,14 +440,14 @@ export interface ParticleSink {
 
 /** What the renderer computed this frame that the client reads back. */
 export interface RenderFeedback {
-  readonly r_origin: Float32Array; // [3] view origin used (XR: the head)
+  readonly rOrigin: Float32Array; // [3] view origin used (XR: the head)
   readonly vpn: Float32Array; // [3]
   readonly vright: Float32Array; // [3]
   readonly vup: Float32Array; // [3]
   readonly rFrameCount: number; // 3D frames drawn (scr_showfps)
-  readonly gpu_status: number; // r_gputime: 0 off, 1 timing, 2 no GPU timer
-  readonly gpu_samples: number; // frames with a GPU time (only grows)
-  readonly gpu_total_ms: number; // their sum, in ms (averaged as differences)
+  readonly gpuStatus: number; // r_gputime: 0 off, 1 timing, 2 no GPU timer
+  readonly gpuSamples: number; // frames with a GPU time (only grows)
+  readonly gpuTotalMs: number; // their sum, in ms (averaged as differences)
 }
 
 /** Web-only: the 3D view's depth and entity labels, width * height of each. */
@@ -471,15 +471,15 @@ export interface Renderer {
   /**
    * Once per frame, after vCalcRefdef. Returns 0 if this frame won't draw
    * (r_norefresh, or no world yet: rRenderView's early returns). Otherwise
-   * sets r_origin (r_refdef.vieworg, or last frame's XR head) and the view
+   * sets rOrigin (rRefdef.vieworg, or last frame's XR head) and the view
    * leaf, and returns the leaf's contents (CONTENTS_*, always negative).
    */
   beginView(vieworg: Float32Array): number;
-  /** SCR_UpdateScreen: rCheckQuality and vidDynResFrame. */
+  /** scrUpdateScreen: rCheckQuality and vidDynResFrame. */
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
   /** vRenderView: rPushDlights then rRenderView. */
   renderView(frame: RenderFrame): void;
-  /** SCR_UpdateScreen tail: rWarpScreen then rGammaCorrect. */
+  /** scrUpdateScreen tail: rWarpScreen then rGammaCorrect. */
   endFrame(frame: RenderFrame): void;
   /**
    * Web-only: draws the last view again off screen and reads it back. Null
@@ -501,9 +501,9 @@ The frame, in order (the calls behind each step in brackets):
    it through its getter), then parses. Parsing calls `renderer.particles.*`,
    sound starts and `renderer.session.translatePlayerSkin`.
 2. `ClientHost.renderFrame` calls `renderer.beginFrame(maxfps, timedemo, now)`
-   [`rCheckQuality`, `vidDynResFrame`], then `SCR_UpdateScreen`.
+   [`rCheckQuality`, `vidDynResFrame`], then `scrUpdateScreen`.
 3. `vRenderView` runs `vCalcRefdef`, then
-   `const contents = renderer.beginView(r_refdef.vieworg)`. If `contents` is
+   `const contents = renderer.beginView(rRefdef.vieworg)`. If `contents` is
    non-zero it calls `vSetContentsColor(contents)` and `vCalcBlend()` itself
    and fills `frame.vBlend`. Either way it fills the rest of the view and calls
    `renderer.renderView(frame)` [`rPushDlights`, `rRenderView`], which still
@@ -521,7 +521,7 @@ The frame, in order (the calls behind each step in brackets):
      (`gl_rmain.ts`: `_xrLastViewOrg`, the jump test,
      `xrResetHeadOrigin`, `xrGetHeadOrigin`) moves into `beginView` unchanged,
      owned by 2D. It runs once per frame, as now; `rSetupFrame` then reuses the
-     `r_origin` and `rViewLeaf` `beginView` set, and still computes
+     `rOrigin` and `rViewLeaf` `beginView` set, and still computes
      `vpn`/`vright`/`vup`.
    - **`timerefresh` bypasses `vRenderView`.** It calls `rRenderView` 128
      times with only the yaw changing (`gl_rmisc.ts`). It is inside the
@@ -533,7 +533,7 @@ The frame, in order (the calls behind each step in brackets):
      `rAnimateLight` and the `rFrameCount` increment rather than after. None
      of the four reads what the others write, so no output should change, but 2D
      must confirm it with the render bench.
-4. `SCR_UpdateScreen` draws the 2D layers and calls `renderer.endFrame(frame)`
+4. `scrUpdateScreen` draws the 2D layers and calls `renderer.endFrame(frame)`
    [`rWarpScreen`, `rGammaCorrect`].
 5. `updateAudio` reads `renderer.feedback` for the listener (2.4).
 
@@ -576,7 +576,7 @@ all three:
   listener's arrays);
 - with a renderer, the vectors are copied from `renderer.feedback`; with none
   (headless), they are left as allocated: zeros. That is what headless passed
-  before: `r_origin`, `vpn`, `vright` and `vup` are written only by the
+  before: `rOrigin`, `vpn`, `vright` and `vup` are written only by the
   renderer's view setup, which the headless stub never ran, so `updateAudio`
   (`cl_host.ts`) handed `sUpdate` zeros;
 - `sSetCallbacks` keeps its audio-unlock members (`onUnlockAudio`,
@@ -642,10 +642,10 @@ await hostInit(parms, game, clhost);
   `SCR_SetExternals({ V_RenderView: noop })` stub (`headless_host.ts`). It
   still calls `vidInit(…, { headless: true })`, which returns before creating a
   canvas or a three.js renderer.
-  - **With no renderer, `SCR_UpdateScreen` skips `vRenderView` entirely**,
+  - **With no renderer, `scrUpdateScreen` skips `vRenderView` entirely**,
     exactly as the noop does today. This is required, not a detail: it is what
     keeps view computation off the headless host. `vCalcRefdef` writes
-    `r_refdef.vieworg`/`viewangles`, `cl.viewent` (origin, angles, model, frame,
+    `rRefdef.vieworg`/`viewangles`, `cl.viewent` (origin, angles, model, frame,
     colormap), the player entity's angles, `_oldz` and `steptime`, and through
     `vDriftPitch` (`view.ts`) it writes `cl.driftmove`, `cl.pitchvel` and
     `cl.viewangles[PITCH]`, which feeds the agents' movement commands. Running
@@ -664,23 +664,23 @@ await hostInit(parms, game, clhost);
 
 Before 2D, `gl_fog.ts` held both the fog state machine and the three.js calls
 that apply it. Only `Fog_SetupFrame(scene)` used three, called from
-`gl_rmain.ts` and `gl_warmup.ts`; it is now `Fog_FillFrame` (`gl_fog.ts`, steps
+`gl_rmain.ts` and `gl_warmup.ts`; it is now `fogFillFrame` (`gl_fog.ts`, steps
 1 and 2 below) and `rSetupFog` (`gl_rmain.ts`, steps 3 and 4). The rest
-(`Fog_Update`, `Fog_ParseServerMessage`, `Fog_FogCommand_f`,
-`Fog_ParseWorldspawn`, `Sky_ParseSkyfog`, `Fog_GetColor`, `Fog_GetDensity`,
-`Fog_NewMap`, `Fog_Init`) is client state that reads `cl.time` and the net
+(`fogUpdate`, `fogParseServerMessage`, `fogFogCommandF`,
+`fogParseWorldspawn`, `skyParseSkyfog`, `fogGetColor`, `fogGetDensity`,
+`fogNewMap`, `fogInit`) is client state that reads `cl.time` and the net
 message.
 
 `Fog_SetupFrame` did four things, which split between the two sides:
 
 | Step                                                                                                   | Side     | Fills / does                                                                   |
 | ------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------ |
-| 1. `r_skyfog` change detection (`_seenSkyFog`; sets `skyfog` as `R_SetSkyfog_f` does)                  | client   | `frame.fog.skyfog`, together with `Sky_ParseSkyfog` (the worldspawn key)       |
-| 2. `Fog_GetDensity()` and `Fog_GetColor()`, both fading against `cl.time`                              | client   | `frame.fog.density`; `frame.fog.color` is `Fog_GetColor`'s own 4-element array |
+| 1. `r_skyfog` change detection (`_seenSkyFog`; sets `skyfog` as `R_SetSkyfog_f` does)                  | client   | `frame.fog.skyfog`, together with `skyParseSkyfog` (the worldspawn key)       |
+| 2. `fogGetDensity()` and `fogGetColor()`, both fading against `cl.time`                              | client   | `frame.fog.density`; `frame.fog.color` is `fogGetColor`'s own 4-element array |
 | 3. `glSetSkyFog(c0, c1, c2, density > 0 ? clamp(skyfog, 0, 1) : 0)` (three, `gl_materials.ts`)         | renderer | reads `frame.fog`                                                              |
 | 4. create or update the scene's `FogExp2` (`_threeFog`) with `density / 64 / scene.scale.x` and colour | renderer | reads `frame.fog`; changes values, never the node (#346)                       |
 
-- `Fog_GetColor` returns the same `_fogColor` array every call, 4 elements with
+- `fogGetColor` returns the same `_fogColor` array every call, 4 elements with
   `c[3] = 1`, so `frame.fog.color` can be that array itself: no copy, stable
   identity. Hence `[4]` in `RenderFog`.
 - Steps 1 and 2 run in `vRenderView` before `renderView`, and before
@@ -750,41 +750,41 @@ export interface GameModule {
   initCommands(): void; // the game's commands (Quake's give)
 }
 
-/** A 2D picture the draw functions take (gl_draw.ts qpic_t). */
-export type ClientPic = qpic_t | null;
+/** A 2D picture the draw functions take (gl_draw.ts GLPic). */
+export type ClientPic = GLPic | null;
 
 /** What the engine gives a game's client half. */
 export interface ClientServices {
   readonly renderer: Renderer | null;
   // gl_draw.ts
-  readonly Draw_CachePic: (path: string) => ClientPic;
-  readonly Draw_PicFromWad: (name: string) => ClientPic;
-  readonly Draw_Pic: (x: number, y: number, pic: ClientPic) => void;
-  readonly Draw_TransPic: (x: number, y: number, pic: ClientPic) => void;
-  readonly Draw_TransPicTranslate: (
+  readonly drawCachePic: (path: string) => ClientPic;
+  readonly drawPicFromWad: (name: string) => ClientPic;
+  readonly drawPic: (x: number, y: number, pic: ClientPic) => void;
+  readonly drawTransPic: (x: number, y: number, pic: ClientPic) => void;
+  readonly drawTransPicTranslate: (
     x: number,
     y: number,
     pic: ClientPic,
     translation: Uint8Array,
   ) => void;
-  readonly Draw_SubPic: (
+  readonly drawSubPic: (
     x: number,
     y: number,
     pic: ClientPic,
     srcY: number,
     srcH: number,
   ) => void;
-  readonly Draw_Character: (x: number, y: number, num: number) => void;
-  readonly Draw_String: (x: number, y: number, str: string) => void;
-  readonly Draw_Fill: (
+  readonly drawCharacter: (x: number, y: number, num: number) => void;
+  readonly drawString: (x: number, y: number, str: string) => void;
+  readonly drawFill: (
     x: number,
     y: number,
     w: number,
     h: number,
     c: number,
   ) => void;
-  readonly Draw_FadeScreen: () => void;
-  readonly Draw_ConsoleBackground: (lines: number) => void;
+  readonly drawFadeScreen: () => void;
+  readonly drawConsoleBackground: (lines: number) => void;
   readonly sLocalSound: (name: string) => void;
   readonly inRequestPointerLock: () => void; // web-only (in_web.ts)
   // Web-only: the lobby and browser-hosted rooms (net_main.ts), null for a
@@ -809,7 +809,7 @@ export interface ClientCshift {
 /** Client-side game code: menus, HUD and intermission (G4). */
 export interface GameClient {
   initMenus(): void; // M_Init (hostInit)
-  initScreen(): void; // the HUD's cvars (SCR_Init)
+  initScreen(): void; // the HUD's cvars (scrInit)
   initHud(): void; // Sbar_Init (the ClientHost's initClient)
 
   keydown(key: number): void; // M_Keydown
@@ -822,7 +822,7 @@ export interface GameClient {
   shouldReturnOnError(): boolean; // web-only mShouldReturnOnError
   connectionError(reason: string): void; // web-only mConnectionError
 
-  hudLines(size: number, vrectScale: number): number; // sb_lines
+  hudLines(size: number, vrectScale: number): number; // sbLines
   hudLayoutChanged(): boolean; // a HUD setting that sizes the view changed
   hudChanged(): void; // Sbar_Changed
   drawHud(): void; // Sbar_Draw
@@ -834,7 +834,7 @@ export interface GameClient {
   hidesViewModel(items: number): boolean; // rDrawViewModel's item check
 
   // The screen, until the engine half of gl_screen.ts moves into core
-  updateScreen(): void; // SCR_UpdateScreen
+  updateScreen(): void; // scrUpdateScreen
   beginLoadingPlaque(): void; // scrBeginLoadingPlaque
   endLoadingPlaque(): void; // scrEndLoadingPlaque
   modalMessage(text: string, callback: (yes: boolean) => void): void;
@@ -972,14 +972,14 @@ export interface ClientHost {
   // host.c
   clearMemory(): void; // dFlushCaches
   initPreLocal(): void; // vInit, chaseInit
-  loadWad(): void; // W_LoadWadFile("gfx.wad")
+  loadWad(): void; // wLoadWadFile("gfx.wad")
   initClient(parms: ClientInitParms): Promise<void>; // vidInit to inInit
   beforeFrame(): void; // inCommands
   sendCmd(): void; // clSendCmd
   accumulateCmd(): boolean; // clAccumulateCmd
   readFromServer(): void; // clReadFromServer
   isXRActive(): boolean; // web-only
-  renderFrame(maxfps: number, now: number): void; // SCR_UpdateScreen
+  renderFrame(maxfps: number, now: number): void; // scrUpdateScreen
   updateAudio(): void; // sUpdate, clDecayLights, cdAudioUpdate
   endLoadingPlaque(): void; // scrEndLoadingPlaque (hostError)
   onServerShutdown(): void; // web-only: a browser-hosted room shut down
@@ -1075,7 +1075,7 @@ Where every measured read goes.
 | `cl.scores[n].colors`                             | `session.translatePlayerSkin(n, colors)`, plus the renderer's per-slot cache (2.2) |
 | `cl.stats[STAT_HEALTH]`, `cl.items`               | `frame.drawviewmodel`                                                              |
 | `r_scene.cls`                                     | never read: dropped                                                                |
-| `entities`, `static_entities`, `temp_entities`    | `RenderWorld`                                                                      |
+| `entities`, `staticEntities`, `tempEntities`    | `RenderWorld`                                                                      |
 | `visedicts`, `getNumVisEdicts`, `setNumVisEdicts` | `frame.visedicts`, `frame.numvisedicts` (get/set over `clState.clNumvisedicts`)    |
 | `dlights`, `lightstyle`                           | `frame.dlights`, `frame.lightstyles`                                               |
 | `isDedicated`                                     | `modLoadClientAssets()` (5 uses); `modHasUploader()` (6 uses) (2.2, 2.5)         |
@@ -1086,8 +1086,8 @@ Where every measured read goes.
 | `getSv`, `getSvPlayer`, `svFatPVS`                | `session.setDebugServer(DebugServerView)`                                          |
 | `cl` arguments (`rNewMap`, `rWarmupStart`, …)     | `session.newMap(world)`, `session.warmup(frame)`, `renderView(frame)`              |
 | `R_SetParticleExternals` (`sv_gravity`, `scene`)  | `frame.sv_gravity`; `scene` stays inside the implementation                        |
-| `R_Efrag_SetExternals({ cl })`                    | `R_Efrag_Init(cl)`, typed: see below                                               |
-| `r_origin`, `vpn`, `vright`, `vup`, `rFrameCount` | `renderer.feedback`                                                                |
+| `R_Efrag_SetExternals({ cl })`                    | `rEfragInit(cl)`, typed: see below                                               |
+| `rOrigin`, `vpn`, `vright`, `vup`, `rFrameCount` | `renderer.feedback`                                                                |
 | the renderer's `v_blend` array                    | `frame.vBlend`                                                                     |
 | `camera`, `scene` imported by `engine_start.ts`   | returned by `rCreateBrowserRenderer` (2.5)                                        |
 | `Mod_SetRendererHooks`                            | `renderer.models` (`ModelUploader`)                                                |
@@ -1095,7 +1095,7 @@ Where every measured read goes.
 
 **Efrags stay outside the port.** `gl_refrag.ts` links entities into BSP leaves
 for the client (C's `r_efrag.c`); it doesn't reach three and runs with or
-without a renderer. The client hands it its state with `R_Efrag_Init`,
+without a renderer. The client hands it its state with `rEfragInit`,
 typed as `EfragClientState`, a structural view of what it reads:
 `{ readonly worldmodel: Model | null; freeEfrags: Efrag | null }`. The
 client passes `cl`, which satisfies it. `freeEfrags` is a list head the efrag
@@ -1116,7 +1116,7 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   only the port types.
 - Removes every `r_scene` read, `R_SetScene`, `R_SetViewHooks`,
   `R_Misc_SetCallbacks` (dead; deleted, decision 8), `R_SetParticleExternals`,
-  and the `cl` arguments (efrags excepted, 2.8). `R_SetDebugServerHooks`
+  and the `cl` arguments (efrags excepted, 2.8). `rSetDebugServerHooks`
   stays as the entry point into a `DebugServerView` until the final cut after 2E;
   the renderer calls `fatPVS` through that view, not `svFatPVS` through
   `r_scene`.
@@ -1126,16 +1126,16 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   three after 2D:
   - `gl_refrag.ts` (efrags are client-side world linking) and `model.ts` (model
     loading);
-  - `render.ts` (`r_refdef`, `LERP_*`, `r_lerpmodels`, `r_lerpmove`,
-    `R_AddEfrags`, `R_RemoveEfrags`), once 2D cuts its one three edge: it
+  - `render.ts` (`rRefdef`, `LERP_*`, `r_lerpmodels`, `r_lerpmove`,
+    `rAddEfrags`, `rRemoveEfrags`), once 2D cuts its one three edge: it
     re-exports the `r_part.ts` spawners, which callers reach through
-    `renderer.particles` instead. `r_origin`, `vpn`, `vright` and `vup` are read
+    `renderer.particles` instead. `rOrigin`, `vpn`, `vright` and `vup` are read
     from `renderer.feedback`;
-  - `gl_fog.ts` (`Fog_ParseServerMessage`), once `Fog_SetupFrame` leaves it
+  - `gl_fog.ts` (`fogParseServerMessage`), once `Fog_SetupFrame` leaves it
     (2.6);
     - `gl_draw.ts`: the `Draw2D` port comes in Phase 3 with the client (decision
       6).
-- Moves the texture filter state (`gl_filter_min`, `gl_filter_max`, the `GL_*`
+- Moves the texture filter state (`glFilterMin`, `glFilterMax`, the `GL_*`
   filter constants) out of `glquake.ts` into a new three-free module, and
   `glUpdateTextureFiltering` behind `Renderer.textureModeChanged()`. That cuts
   the three edge from `gl_draw.ts` and `menu.ts`.
@@ -1202,7 +1202,7 @@ state objects' fields included, takes TypeScript names that cite their C
 originals with `@see`; what players or content see, and file-format and protocol
 constants, keep the reference's spelling; and an area not yet renamed keeps its
 C names until its own rename PR. So the port has `vBlend` and `rFrameCount`
-beside `r_origin`, `vpn` and `drawviewmodel`. The port methods stay thin and
+beside `rOrigin`, `vpn` and `drawviewmodel`. The port methods stay thin and
 cite the function they call in a comment, as the blocks above do.
 
 ### 4.3 Warm-up and fog (#346)

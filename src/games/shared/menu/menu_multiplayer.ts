@@ -42,20 +42,20 @@ export function M_Menu_MultiPlayer_f(): void {
 }
 
 function M_MultiPlayer_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
-  const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
+  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
+  const p = qc_services.drawCachePic(menu_game.pics.multiplayer);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
   M_DrawTransPic(
     72,
     32,
-    qc_services.Draw_CachePic(menu_game.pics.multiplayer_rows),
+    qc_services.drawCachePic(menu_game.pics.multiplayer_rows),
   );
 
   const f = Math.floor(hostTiming.hostTime * 10) % 6;
   M_DrawTransPic(
     54,
     32 + m_multiplayer_cursor * 20,
-    qc_services.Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qc_services.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 
   // Error message from connection attempt

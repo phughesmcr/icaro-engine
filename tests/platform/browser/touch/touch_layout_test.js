@@ -673,10 +673,10 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       stats: new Array(32).fill(0),
     });
     cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
-    draw.Draw_SetExternals({ vid: hudVid });
+    draw.drawSetExternals({ vid: hudVid });
     const oldStyle = sbar_common.scr_hudstyle.string;
     const oldScale = hud_cvars.scr_sbarscale.value;
-    const oldLines = sbar_state.sb_lines;
+    const oldLines = sbar_state.sbLines;
     const oldMirror = touch.touch_lefthanded.string;
     let inset = INSETS[0];
     globalThis.getComputedStyle = () => ({
@@ -687,7 +687,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     const lifts = [];
     try {
       touch.touchEnable();
-      sbar_state.sb_lines = 48;
+      sbar_state.sbLines = 48;
       for (const [vw, vh] of [...PHONES, ...TABLETS]) {
         for (const style of ["0", "1", "2"]) {
           for (const sbarscale of [0, 3]) { // automatic, LibreQuake's
@@ -750,7 +750,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       cvar.cvarSet("hudstyle", oldStyle);
       cvar.cvarSet("touch_lefthanded", oldMirror);
       hud_cvars.scr_sbarscale.value = oldScale;
-      sbar_state.sb_lines = oldLines;
+      sbar_state.sbLines = oldLines;
       restoreCl();
       hudScreen(640, 480);
       windowTarget.devicePixelRatio = undefined;
@@ -765,12 +765,12 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
   withFakeDom(() => {
     setup();
     tl.tlSetStore(tl.tlParse(null));
-    const oldLines = sbar_state.sb_lines;
+    const oldLines = sbar_state.sbLines;
     try {
       touch.touchEnable();
       // The fake screen is 640x480 at ratio 1: UI scale 2, so the bar fills
       // the bottom edge, 96 px tall
-      sbar_state.sb_lines = 48;
+      sbar_state.sbLines = 48;
       tl.tlMoveButton("touch-fire", 100, 30); // the player put FIRE low
       tl.tlSetButton("touch-weapon-prev", undefined, undefined, 50); // resized
       tl.tlSave();
@@ -810,7 +810,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       // No bar (viewsize 120): back down
       editor.teClose();
       tl.tlResetButtons();
-      sbar_state.sb_lines = 0;
+      sbar_state.sbLines = 0;
       touch.touchFrame();
       assertEqual(
         byId("touch-jump").style.bottom,
@@ -819,7 +819,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       );
     } finally {
       editor.teClose();
-      sbar_state.sb_lines = oldLines;
+      sbar_state.sbLines = oldLines;
       tl.tlSetStore(tl.tlParse(null));
       touch.touchFrame();
       touch.touchDisable();

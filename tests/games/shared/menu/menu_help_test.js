@@ -36,8 +36,8 @@ let characters = ""; // what the menu printed in text
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
 const gl_draw = await import("../../../../src/core/draw/gl_draw.ts");
-const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
-const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
+const mx = (x) => x - ((gl_draw.drawGetVirtualWidth() - 320) >> 1);
+const my = (y) => y - ((gl_draw.drawGetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
 const FILE_STATE = {
   cls: { state: 0, demoplayback: false, demonum: -1 },
@@ -48,17 +48,17 @@ const FILE_STATE = {
 // Every test runs with FILE_STATE set and restores it after
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 TC_BindClient({
-  Draw_CachePic: pic,
-  Draw_Pic: record,
-  Draw_TransPic: record,
-  Draw_SubPic: (x, y, p, srcY, srcH) =>
+  drawCachePic: pic,
+  drawPic: record,
+  drawTransPic: record,
+  drawSubPic: (x, y, p, srcY, srcH) =>
     drawn.push(
       p.name + "@" + mx(x) + "," + my(y) + "[" + srcY + "+" + srcH + "]",
     ),
-  Draw_Character: (_x, _y, num) => {
+  drawCharacter: (_x, _y, num) => {
     characters += String.fromCharCode(num & 127);
   },
-  Draw_FadeScreen: () => {},
+  drawFadeScreen: () => {},
 });
 
 function draw() {

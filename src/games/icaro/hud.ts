@@ -14,10 +14,10 @@ import {
 } from "../../core/client/cl_csqc.ts";
 import { cl } from "../../core/client/client.ts";
 import {
-  Draw_GetCanvasScale,
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
-  Draw_SetCanvasScale,
+  drawGetCanvasScale,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawSetCanvasScale,
 } from "../../core/draw/gl_draw.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { cmdAddCommand } from "../../core/console/cmd.ts";
@@ -64,21 +64,21 @@ export function HUD_InitScreen(): void {
   cvarRegisterVariable(scr_sbarscale);
 }
 
-// Draw_CachePic prints each time it misses, so a game without the picture is
+// drawCachePic prints each time it misses, so a game without the picture is
 // found out here
 function HUD_LoadPic(path: string): ClientPic {
-  return comFindFile(path) !== null ? qc_services.Draw_CachePic(path) : null;
+  return comFindFile(path) !== null ? qc_services.drawCachePic(path) : null;
 }
 
 /** GameClient.initHud */
 export function HUD_Init(): void {
   for (let i = 0; i < 10; i++) {
-    digits[i] = qc_services.Draw_PicFromWad("num_" + i);
-    low_digits[i] = qc_services.Draw_PicFromWad("anum_" + i);
+    digits[i] = qc_services.drawPicFromWad("num_" + i);
+    low_digits[i] = qc_services.drawPicFromWad("anum_" + i);
   }
   for (let i = 0; i < 5; i++) {
-    faces[i] = qc_services.Draw_PicFromWad("face" + (i + 1));
-    pain_faces[i] = qc_services.Draw_PicFromWad("face_p" + (i + 1));
+    faces[i] = qc_services.drawPicFromWad("face" + (i + 1));
+    pain_faces[i] = qc_services.drawPicFromWad("face_p" + (i + 1));
   }
   complete_pic = HUD_LoadPic("gfx/complete.lmp");
   finale_pic = HUD_LoadPic("gfx/finale.lmp");
@@ -110,16 +110,16 @@ function HUD_DrawHealth() {
   let face = 4 - Math.floor(health / 20);
   if (face < 0) face = 0;
   const pics = cl.time <= cl.faceanimtime ? pain_faces : faces;
-  const y = Draw_GetVirtualHeight() - MARGIN - PIC_SIZE;
+  const y = drawGetVirtualHeight() - MARGIN - PIC_SIZE;
   let x = MARGIN;
-  if (pics[face] !== null) qc_services.Draw_TransPic(x, y, pics[face]);
+  if (pics[face] !== null) qc_services.drawTransPic(x, y, pics[face]);
 
   const nums = health <= LOW_HEALTH ? low_digits : digits;
   let unit = health >= 100 ? 100 : health >= 10 ? 10 : 1;
   for (; unit >= 1; unit /= 10) {
     x += PIC_SIZE;
     const pic = nums[Math.floor(health / unit) % 10];
-    if (pic !== null) qc_services.Draw_TransPic(x, y, pic);
+    if (pic !== null) qc_services.drawTransPic(x, y, pic);
   }
 }
 
@@ -147,10 +147,10 @@ function HUD_DrawSmallNumber(right: number, y: number, value: number) {
   let x = right;
   do {
     x -= 8;
-    qc_services.Draw_Character(x, y, 48 + left % 10); // '0'
+    qc_services.drawCharacter(x, y, 48 + left % 10); // '0'
     left = Math.floor(left / 10);
   } while (left > 0);
-  if (value < 0) qc_services.Draw_Character(x - 8, y, 45); // '-'
+  if (value < 0) qc_services.drawCharacter(x - 8, y, 45); // '-'
 }
 
 /** Each player's colours, frags and name. */
@@ -159,21 +159,21 @@ function HUD_DrawPlayers() {
   const count = HUD_SortPlayers();
   if (scores.length === 0) return;
 
-  const left = (Draw_GetVirtualWidth() - LIST_WIDTH) >> 1;
+  const left = (drawGetVirtualWidth() - LIST_WIDTH) >> 1;
   for (let i = 0; i < count; i++) {
     const s = scores[players[i]];
     const y = LIST_TOP + i * LIST_ROW;
     // the shirt and pants ramps' middle shade
-    qc_services.Draw_Fill(left, y, 8, 4, (s.colors & 0xf0) + 8);
-    qc_services.Draw_Fill(left, y + 4, 8, 4, ((s.colors & 15) << 4) + 8);
+    qc_services.drawFill(left, y, 8, 4, (s.colors & 0xf0) + 8);
+    qc_services.drawFill(left, y + 4, 8, 4, ((s.colors & 15) << 4) + 8);
     HUD_DrawSmallNumber(left + 40, y, s.frags);
-    qc_services.Draw_String(left + 48, y, s.name);
+    qc_services.drawString(left + 48, y, s.name);
   }
 }
 
 function HUD_DrawTitle(pic: ClientPic) {
   if (pic === null) return;
-  qc_services.Draw_TransPic((Draw_GetVirtualWidth() - pic.width) >> 1, 16, pic);
+  qc_services.drawTransPic((drawGetVirtualWidth() - pic.width) >> 1, 16, pic);
 }
 
 function HUD_DrawContents() {
@@ -194,17 +194,17 @@ function HUD_DrawContents() {
 
 /** GameClient.drawHud, on the HUD's own canvas (scr_sbarscale) */
 export function HUD_Draw(): void {
-  Draw_SetCanvasScale(scr_sbarscale.value);
+  drawSetCanvasScale(scr_sbarscale.value);
   try {
     HUD_DrawContents();
   } finally {
-    Draw_SetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 }
 
 /** GameClient.drawIntermission: the level is over. */
 export function HUD_DrawIntermission(): void {
-  Draw_SetCanvasScale(scr_sbarscale.value);
+  drawSetCanvasScale(scr_sbarscale.value);
   try {
     if (clCanDrawCSQCScores()) {
       clDrawCSQCIntermission(showscores);
@@ -213,7 +213,7 @@ export function HUD_DrawIntermission(): void {
     HUD_DrawTitle(complete_pic);
     if (cl.maxclients > 1) HUD_DrawPlayers();
   } finally {
-    Draw_SetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 }
 
@@ -242,7 +242,7 @@ export function HUD_Footprint(): FootprintRect[] {
     return footprint;
   }
   const dpr = vidGetPixelRatio();
-  const scale = Draw_GetCanvasScale(scr_sbarscale.value);
+  const scale = drawGetCanvasScale(scr_sbarscale.value);
   const bottom = Math.ceil(Math.floor(vid.height * dpr) / scale);
   const k = scale / dpr;
   r.x = MARGIN * k;

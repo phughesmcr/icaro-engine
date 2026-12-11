@@ -34,22 +34,22 @@ import {
 } from "../common/engine_defs.ts";
 import { STAT_TOTALSECRETS, VERSION } from "../common/engine_defs.ts";
 import {
-  Draw_CachePicQC,
-  Draw_CharacterEx,
-  Draw_ClearCachePicQC,
-  Draw_FillEx,
-  Draw_GetStringWidth,
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
-  Draw_MarkupStringEx,
-  Draw_RawStringEx,
-  Draw_ResetClipping,
-  Draw_SetClipRect,
-  Draw_SubPicScaled,
+  drawCachePicQC,
+  drawCharacterEx,
+  drawClearCachePicQC,
+  drawFillEx,
+  drawGetStringWidth,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawMarkupStringEx,
+  drawRawStringEx,
+  drawResetClipping,
+  drawSetClipRect,
+  drawSubPicScaled,
+  type GLPic,
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
-  type qpic_t,
 } from "../draw/gl_draw.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { comLoadFile } from "../pak/pak.ts";
@@ -251,7 +251,7 @@ function pfClRegistercommand(): void {
 function pfClDrawcharacter(): void {
   const pos = G_VECTOR(OFS_PARM0);
   const size = G_VECTOR(OFS_PARM2);
-  Draw_CharacterEx(
+  drawCharacterEx(
     pos[0],
     pos[1],
     size[0],
@@ -271,7 +271,7 @@ function pfClDrawrawstring(): void {
   if (text === "") return;
   const pos = G_VECTOR(OFS_PARM0);
   const size = G_VECTOR(OFS_PARM2);
-  Draw_RawStringEx(
+  drawRawStringEx(
     pos[0],
     pos[1],
     size[0],
@@ -291,7 +291,7 @@ function pfClDrawstring(): void {
   if (text === "") return;
   const pos = G_VECTOR(OFS_PARM0);
   const size = G_VECTOR(OFS_PARM2);
-  Draw_MarkupStringEx(
+  drawMarkupStringEx(
     pos[0],
     pos[1],
     size[0],
@@ -310,7 +310,7 @@ function pfClStringwidth(): void {
   const charWidth = qcvm.prArgc > 2 ? G_VECTOR(OFS_PARM2)[0] : 8;
   G_FLOAT_SET(
     OFS_RETURN,
-    Draw_GetStringWidth(
+    drawGetStringWidth(
       G_STRING(OFS_PARM0),
       G_FLOAT(OFS_PARM1) !== 0,
       charWidth,
@@ -318,8 +318,8 @@ function pfClStringwidth(): void {
   );
 }
 
-function csqcPic(parm: number): qpic_t | null {
-  return Draw_CachePicQC(G_STRING(parm), PICFLAG_AUTO);
+function csqcPic(parm: number): GLPic | null {
+  return drawCachePicQC(G_STRING(parm), PICFLAG_AUTO);
 }
 
 /**
@@ -331,7 +331,7 @@ function pfClDrawpic(): void {
   if (pic === null) return;
   const pos = G_VECTOR(OFS_PARM0);
   const size = G_VECTOR(OFS_PARM2);
-  Draw_SubPicScaled(
+  drawSubPicScaled(
     pos[0],
     pos[1],
     size[0],
@@ -357,7 +357,7 @@ function pfClDrawsubpic(): void {
   const size = G_VECTOR(OFS_PARM1);
   const srcpos = G_VECTOR(OFS_PARM3);
   const srcsize = G_VECTOR(OFS_PARM4);
-  Draw_SubPicScaled(
+  drawSubPicScaled(
     pos[0],
     pos[1],
     size[0],
@@ -379,7 +379,7 @@ function pfClDrawsubpic(): void {
 function pfClDrawfill(): void {
   const pos = G_VECTOR(OFS_PARM0);
   const size = G_VECTOR(OFS_PARM1);
-  Draw_FillEx(
+  drawFillEx(
     pos[0],
     pos[1],
     size[0],
@@ -394,7 +394,7 @@ function pfClDrawfill(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_drawsetclip
  */
 function pfClDrawsetcliparea(): void {
-  Draw_SetClipRect(
+  drawSetClipRect(
     G_FLOAT(OFS_PARM0),
     G_FLOAT(OFS_PARM1),
     G_FLOAT(OFS_PARM2),
@@ -407,7 +407,7 @@ function pfClDrawsetcliparea(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_iscachedpic
  */
 function pfClIscachedpic(): void {
-  const pic = Draw_CachePicQC(G_STRING(OFS_PARM0), PICFLAG_NOLOAD);
+  const pic = drawCachePicQC(G_STRING(OFS_PARM0), PICFLAG_NOLOAD);
   G_FLOAT_SET(OFS_RETURN, pic !== null ? 1 : 0);
 }
 
@@ -418,7 +418,7 @@ function pfClIscachedpic(): void {
 function pfClPrecachePic(): void {
   const flags = qcvm.prArgc > 1 ? G_FLOAT(OFS_PARM1) >>> 0 : 0;
   const name = G_INT(OFS_PARM0);
-  const pic = Draw_CachePicQC(G_STRING(OFS_PARM0), flags);
+  const pic = drawCachePicQC(G_STRING(OFS_PARM0), flags);
   G_INT_SET(
     OFS_RETURN,
     pic === null && (flags & PICFLAG_BLOCK) !== 0 ? 0 : name,
@@ -606,7 +606,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["drawpic", pfClDrawpic, 322],
   ["drawfill", pfClDrawfill, 323],
   ["drawsetcliparea", pfClDrawsetcliparea, 324],
-  ["drawresetcliparea", Draw_ResetClipping, 325],
+  ["drawresetcliparea", drawResetClipping, 325],
   ["drawstring", pfClDrawstring, 326],
   ["stringwidth", pfClStringwidth, 327],
   ["drawsubpic", pfClDrawsubpic, 328],
@@ -749,7 +749,7 @@ export function clLoadCSProgsFrom(
 
     csqc.active = true;
     csqc.trusted = clStuffTextIsLocal();
-    Draw_ClearCachePicQC();
+    drawClearCachePicQC();
     csqcInitBuiltins();
     prEnableAutocvars();
     // checkextension's DP_ENT_ALPHA and DP_ENT_SCALE (Quakespasm-Spiked
@@ -849,8 +849,8 @@ export function clClearCSProgs(): void {
   csqc.cmdline = "";
   csqc.trusted = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
-  Draw_ResetClipping();
-  Draw_ClearCachePicQC();
+  drawResetClipping();
+  drawClearCachePicQC();
 }
 
 // the calls -- sbar.c Sbar_Draw and Sbar_IntermissionOverlay
@@ -884,8 +884,8 @@ function csqcSetFrame(): void {
 /** (virtsize, showscores), written again for each call */
 function csqcSetDrawParms(showscores: boolean): void {
   const size = G_VECTOR(OFS_PARM0);
-  size[0] = Draw_GetVirtualWidth();
-  size[1] = Draw_GetVirtualHeight();
+  size[0] = drawGetVirtualWidth();
+  size[1] = drawGetVirtualHeight();
   size[2] = 0;
   G_FLOAT_SET(OFS_PARM1, showscores ? 1 : 0);
 }
@@ -912,7 +912,7 @@ export function clDrawCSQCHud(
     }
   } finally {
     prSwitchQCVM(null);
-    Draw_ResetClipping(); // a clip area ends with the program's drawing
+    drawResetClipping(); // a clip area ends with the program's drawing
   }
   return drawscores !== 0;
 }
@@ -928,6 +928,6 @@ export function clDrawCSQCIntermission(showscores: boolean): void {
     csqcExecute(csqc.drawscores);
   } finally {
     prSwitchQCVM(null);
-    Draw_ResetClipping();
+    drawResetClipping();
   }
 }

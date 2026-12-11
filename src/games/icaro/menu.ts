@@ -180,15 +180,15 @@ function M_Main_Count(): number {
 
 export function M_Menu_Main_f(): void {
   M_Main_Open();
-  // Draw_CachePic prints each time it misses, so look before drawing
+  // drawCachePic prints each time it misses, so look before drawing
   m_main_rowspic = comFindFile(ROWS_PIC) !== null ?
-    qc_services.Draw_CachePic(ROWS_PIC) :
+    qc_services.drawCachePic(ROWS_PIC) :
     null;
 }
 
 function M_Main_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(PLAQUE_PIC));
-  const title = qc_services.Draw_CachePic(TITLE_PIC);
+  M_DrawTransPic(16, 4, qc_services.drawCachePic(PLAQUE_PIC));
+  const title = qc_services.drawCachePic(TITLE_PIC);
   if (title !== null) M_DrawPic((320 - title.width) / 2, 4, title);
 
   const count = M_Main_Count();
@@ -205,7 +205,7 @@ function M_Main_Draw() {
   M_DrawTransPic(
     54,
     ROWS_TOP + m_main_cursor * ROW_HEIGHT,
-    qc_services.Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qc_services.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 

@@ -3,9 +3,9 @@
 // open menu's screen (MenuScreen), which the game lists in its MenuGame
 
 import { cls } from "../../../core/client/client.ts";
-import { Draw_SetCanvasScale } from "../../../core/draw/gl_draw.ts";
-import { SCR_ModalYesNoAt } from "../../../core/draw/gl_screen.ts";
-import { scr_state } from "../../../core/draw/scr_state.ts";
+import { drawSetCanvasScale } from "../../../core/draw/gl_draw.ts";
+import { scrModalYesNoAt } from "../../../core/draw/gl_screen.ts";
+import { scrState } from "../../../core/draw/scr_state.ts";
 import { conToggleConsoleF } from "../../../core/console/console.ts";
 import {
   cvarFindVar,
@@ -184,20 +184,20 @@ export function M_Draw(): void {
   }
 
   if (!m_recursiveDraw) {
-    if (scr_state.scr_con_current !== 0) {
-      qc_services.Draw_ConsoleBackground(_vid.height);
+    if (scrState.scrConCurrent !== 0) {
+      qc_services.drawConsoleBackground(_vid.height);
     } else {
-      qc_services.Draw_FadeScreen();
+      qc_services.drawFadeScreen();
     }
   } else {
     m_recursiveDraw = false;
   }
 
-  Draw_SetCanvasScale(M_MenuCanvasScale()); // GL_SetCanvas( CANVAS_MENU )
+  drawSetCanvasScale(M_MenuCanvasScale()); // GL_SetCanvas( CANVAS_MENU )
   try {
     M_DrawState();
   } finally {
-    Draw_SetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 
   if (menu_state.m_entersound) {
@@ -240,7 +240,7 @@ let m_mouse_click = false;
 let m_vx = 0;
 let m_vy = 0;
 // The same point on the automatic UI scale's virtual screen, where
-// SCR_ModalMessage's YES/NO is drawn
+// scrModalMessage's YES/NO is drawn
 let m_sx = 0;
 let m_sy = 0;
 
@@ -256,12 +256,12 @@ function M_ToMenuSpace(x: number, y: number, w: number, h: number) {
   m_sx = (x / w) * _vid.width;
   m_sy = (y / h) * _vid.height;
 
-  Draw_SetCanvasScale(M_MenuCanvasScale());
+  drawSetCanvasScale(M_MenuCanvasScale());
   try {
     m_vx = (x / w) * _vid.width - (_vid.width - 320) / 2;
     m_vy = (y / h) * _vid.height - (_vid.height - 200) / 2;
   } finally {
-    Draw_SetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 
   return Number.isFinite(m_vx) && Number.isFinite(m_vy);
@@ -320,7 +320,7 @@ export function M_Mousemove(x: number, y: number, w: number, h: number): void {
   if (keyModalActive()) {
     // the choice under the mouse takes the selection
     if (ui_mouse.value !== 0) {
-      const choice = SCR_ModalYesNoAt(m_sx, m_sy);
+      const choice = scrModalYesNoAt(m_sx, m_sy);
       if (choice >= 0) keySetModalYes(choice === 1);
     }
 
@@ -346,7 +346,7 @@ export function M_MouseButton(
 }
 
 /**
- * Touch tap (or, while SCR_ModalMessage is up, mouse click) on the menu.
+ * Touch tap (or, while scrModalMessage is up, mouse click) on the menu.
  * Converts element coordinates to the 320x200 menu space and selects there.
  * fromTouch is true when touch.ts passes a finger tap (see M_MenuClick).
  */
@@ -370,7 +370,7 @@ export function M_TouchInput(
   const vx = m_vx;
   const vy = m_vy;
 
-  // SCR_ModalMessage is up: no Y key on touch, so a tap on its YES or NO
+  // scrModalMessage is up: no Y key on touch, so a tap on its YES or NO
   // answers it and other taps do nothing. Taps right after the dialog
   // opens are ignored, so a double click on "New Game" can't confirm it.
   if (keyModalActive()) {
@@ -378,7 +378,7 @@ export function M_TouchInput(
       return;
     }
 
-    const choice = SCR_ModalYesNoAt(m_sx, m_sy);
+    const choice = scrModalYesNoAt(m_sx, m_sy);
     if (choice < 0) {
       return;
     }

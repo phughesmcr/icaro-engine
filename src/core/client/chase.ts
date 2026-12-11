@@ -14,7 +14,7 @@ import {
   vectorSubtract,
 } from "../common/mathlib.ts";
 import { cl } from "./client.ts";
-import { r_refdef } from "../draw/render.ts";
+import { rRefdef } from "../draw/render.ts";
 import { pmRecursiveHullCheck, PmTrace } from "./pmove.ts";
 
 export const chase_back = new Cvar(
@@ -127,30 +127,30 @@ export function chaseUpdate(): void {
   // Chase_UpdateForDrawing): a positive chase_right moves the camera to the
   // player's right. id's Chase_Update subtracts it, which moves it left.
   for (let i = 0; i < 3; i++) {
-    chaseDest[i] = r_refdef.vieworg[i] -
+    chaseDest[i] = rRefdef.vieworg[i] -
       forward[i] * chase_back.value +
       right[i] * chase_right.value;
   }
-  chaseDest[2] = r_refdef.vieworg[2] + chase_up.value;
+  chaseDest[2] = rRefdef.vieworg[2] + chase_up.value;
 
   // Deliberate deviation, from Ironwail (chase.c Chase_UpdateForDrawing):
   // id never traces chaseDest, so the camera went through walls. Stop it
   // at the first wall between the eye and the ideal spot.
-  traceLine(r_refdef.vieworg, chaseDest, stop);
+  traceLine(rRefdef.vieworg, chaseDest, stop);
   vectorCopy(stop, chaseDest);
 
   // find the spot the player is looking at
-  vectorMA(r_refdef.vieworg, 4096, forward, dest);
-  traceLine(r_refdef.vieworg, dest, stop);
+  vectorMA(rRefdef.vieworg, 4096, forward, dest);
+  traceLine(rRefdef.vieworg, dest, stop);
 
   // calculate pitch to look at the same spot from camera
-  vectorSubtract(stop, r_refdef.vieworg, stop);
+  vectorSubtract(stop, rRefdef.vieworg, stop);
   let dist = dotProduct(stop, forward);
   if (dist < 1) {
     dist = 1;
   }
-  r_refdef.viewangles[PITCH] = -Math.atan(stop[2] / dist) / M_PI * 180;
+  rRefdef.viewangles[PITCH] = -Math.atan(stop[2] / dist) / M_PI * 180;
 
   // move towards destination
-  vectorCopy(chaseDest, r_refdef.vieworg);
+  vectorCopy(chaseDest, rRefdef.vieworg);
 }

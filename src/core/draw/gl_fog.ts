@@ -6,9 +6,9 @@
 // See docs/archive/port-review.md section 7.
 //
 // This module is the client-side fog state (docs/design/engine-interfaces.md 2.6,
-// decision 3) and does not import three: Fog_FillFrame resolves this frame's
-// density, colour and sky fog into cl_fog, the RenderFrame's fog, and the
-// renderer applies it (gl_rmain.ts rSetupFog). Fog_Init binds the client's
+// decision 3) and does not import three: fogFillFrame resolves this frame's
+// density, colour and sky fog into clFog, the RenderFrame's fog, and the
+// renderer applies it (gl_rmain.ts rSetupFog). fogInit binds the client's
 // clock; until then the fades run against time 0, as with no client before.
 // The rerelease QuakeC sets fog with stuffcmd, which reaches the client's
 // command buffer. svc_fog (Fog_ParseServerMessage) comes only from FitzQuake
@@ -35,18 +35,28 @@ import type { RenderFog } from "./render_port.ts";
 const DEFAULT_DENSITY = 0.0;
 const DEFAULT_GRAY = 0.3;
 
-let fog_density = DEFAULT_DENSITY;
-let fog_red = DEFAULT_GRAY;
-let fog_green = DEFAULT_GRAY;
-let fog_blue = DEFAULT_GRAY;
+/** @see Ironwail Quake/gl_fog.c fog_density */
+let fogDensity = DEFAULT_DENSITY;
+/** @see Ironwail Quake/gl_fog.c fog_red */
+let fogRed = DEFAULT_GRAY;
+/** @see Ironwail Quake/gl_fog.c fog_green */
+let fogGreen = DEFAULT_GRAY;
+/** @see Ironwail Quake/gl_fog.c fog_blue */
+let fogBlue = DEFAULT_GRAY;
 
-let old_density = DEFAULT_DENSITY;
-let old_red = DEFAULT_GRAY;
-let old_green = DEFAULT_GRAY;
-let old_blue = DEFAULT_GRAY;
+/** @see Ironwail Quake/gl_fog.c old_density */
+let oldDensity = DEFAULT_DENSITY;
+/** @see Ironwail Quake/gl_fog.c old_red */
+let oldRed = DEFAULT_GRAY;
+/** @see Ironwail Quake/gl_fog.c old_green */
+let oldGreen = DEFAULT_GRAY;
+/** @see Ironwail Quake/gl_fog.c old_blue */
+let oldBlue = DEFAULT_GRAY;
 
-let fade_time = 0; // duration of fade
-let fade_done = 0; // time when fade will be done
+/** @see Ironwail Quake/gl_fog.c fade_time */
+let fadeTime = 0; // duration of fade
+/** @see Ironwail Quake/gl_fog.c fade_done */
+let fadeDone = 0; // time when fade will be done
 
 // gl_sky.c
 // SERVER_OK: Copper, Alkaline, progs_dump fog.qc; AD globalfog.qc
@@ -54,10 +64,10 @@ export const r_skyfog = new Cvar("r_skyfog", "0.5", false, false, SERVER_OK);
 let skyfog = 0.5; // ericw
 // r_skyfog's value when it last applied. Ironwail's cvar callback
 // (R_SetSkyfog_f) overrides the worldspawn's skyfog when the cvar is set;
-// this port's cvars have no callbacks, so Fog_FillFrame applies a change.
+// this port's cvars have no callbacks, so fogFillFrame applies a change.
 let _seenSkyFog = 0.5;
 
-// The client's clock (cl.time through the RenderFrame), bound by Fog_Init.
+// The client's clock (cl.time through the RenderFrame), bound by fogInit.
 /** What the fades read of the client: cl.time */
 export interface FogClock {
   readonly time: number;
@@ -66,43 +76,46 @@ export interface FogClock {
 let _clock: FogClock | null = null;
 
 /** Binds the clock the fades run against (tests pass `cl`). */
-export function Fog_SetClock(clock: FogClock | null): void {
+export function fogSetClock(clock: FogClock | null): void {
   _clock = clock;
 }
 
-/** What Fog_GetState returns: the current fog and the fade it is in */
+/** What fogGetState returns: the current fog and the fade it is in */
 export interface FogState {
   density: number;
   red: number;
   green: number;
   blue: number;
-  old_density: number;
-  old_red: number;
-  old_green: number;
-  old_blue: number;
-  fade_time: number;
-  fade_done: number;
+  oldDensity: number;
+  oldRed: number;
+  oldGreen: number;
+  oldBlue: number;
+  fadeTime: number;
+  fadeDone: number;
   skyfog: number;
 }
 
-export function Fog_GetState(): FogState {
+export function fogGetState(): FogState {
   return {
-    density: fog_density,
-    red: fog_red,
-    green: fog_green,
-    blue: fog_blue,
-    old_density,
-    old_red,
-    old_green,
-    old_blue,
-    fade_time,
-    fade_done,
+    density: fogDensity,
+    red: fogRed,
+    green: fogGreen,
+    blue: fogBlue,
+    oldDensity,
+    oldRed,
+    oldGreen,
+    oldBlue,
+    fadeTime,
+    fadeDone,
     skyfog,
   };
 }
 
-/** update internal variables */
-export function Fog_Update(
+/**
+ * update internal variables
+ * @see Ironwail Quake/gl_fog.c Fog_Update
+ */
+export function fogUpdate(
   density: number,
   red: number,
   green: number,
@@ -113,30 +126,33 @@ export function Fog_Update(
   // save previous settings for fade
   if (time > 0) {
     // check for a fade in progress
-    if (_clock !== null && fade_done > clTime) {
-      const f = (fade_done - clTime) / fade_time;
-      old_density = f * old_density + (1.0 - f) * fog_density;
-      old_red = f * old_red + (1.0 - f) * fog_red;
-      old_green = f * old_green + (1.0 - f) * fog_green;
-      old_blue = f * old_blue + (1.0 - f) * fog_blue;
+    if (_clock !== null && fadeDone > clTime) {
+      const f = (fadeDone - clTime) / fadeTime;
+      oldDensity = f * oldDensity + (1.0 - f) * fogDensity;
+      oldRed = f * oldRed + (1.0 - f) * fogRed;
+      oldGreen = f * oldGreen + (1.0 - f) * fogGreen;
+      oldBlue = f * oldBlue + (1.0 - f) * fogBlue;
     } else {
-      old_density = fog_density;
-      old_red = fog_red;
-      old_green = fog_green;
-      old_blue = fog_blue;
+      oldDensity = fogDensity;
+      oldRed = fogRed;
+      oldGreen = fogGreen;
+      oldBlue = fogBlue;
     }
   }
 
-  fog_density = density;
-  fog_red = red;
-  fog_green = green;
-  fog_blue = blue;
-  fade_time = time;
-  fade_done = clTime + time;
+  fogDensity = density;
+  fogRed = red;
+  fogGreen = green;
+  fogBlue = blue;
+  fadeTime = time;
+  fadeDone = clTime + time;
 }
 
-/** handle an SVC_FOG message from server */
-export function Fog_ParseServerMessage(): void {
+/**
+ * handle an SVC_FOG message from server
+ * @see Ironwail Quake/gl_fog.c Fog_ParseServerMessage
+ */
+export function fogParseServerMessage(): void {
   const density = msgReadByte() / 255.0;
   const red = msgReadByte() / 255.0;
   const green = msgReadByte() / 255.0;
@@ -144,15 +160,18 @@ export function Fog_ParseServerMessage(): void {
   let time = msgReadShort() / 100.0;
   if (time < 0.0) time = 0.0;
 
-  Fog_Update(density, red, green, blue, time);
+  fogUpdate(density, red, green, blue, time);
 }
 
 function _g(v: number) {
   return qFormatFloat("g", 0, -1, -1, v);
 }
 
-/** handle the 'fog' console command */
-export function Fog_FogCommand_f(): void {
+/**
+ * handle the 'fog' console command
+ * @see Ironwail Quake/gl_fog.c Fog_FogCommand_f
+ */
+export function fogFogCommandF(): void {
   let d, r, g, b, t;
 
   switch (cmdArgc()) {
@@ -163,27 +182,27 @@ export function Fog_FogCommand_f(): void {
       conPrintf("   fog <red> <green> <blue>\n");
       conPrintf("   fog <density> <red> <green> <blue>\n");
       conPrintf("current values:\n");
-      conPrintf('   "density" is "' + _g(fog_density) + '"\n');
-      conPrintf('   "red"     is "' + _g(fog_red) + '"\n');
-      conPrintf('   "green"   is "' + _g(fog_green) + '"\n');
-      conPrintf('   "blue"    is "' + _g(fog_blue) + '"\n');
+      conPrintf('   "density" is "' + _g(fogDensity) + '"\n');
+      conPrintf('   "red"     is "' + _g(fogRed) + '"\n');
+      conPrintf('   "green"   is "' + _g(fogGreen) + '"\n');
+      conPrintf('   "blue"    is "' + _g(fogBlue) + '"\n');
       return;
     case 2:
       d = qAtof(cmdArgv(1));
       t = 0.0;
-      r = fog_red;
-      g = fog_green;
-      b = fog_blue;
+      r = fogRed;
+      g = fogGreen;
+      b = fogBlue;
       break;
     case 3: // TEST
       d = qAtof(cmdArgv(1));
       t = qAtof(cmdArgv(2));
-      r = fog_red;
-      g = fog_green;
-      b = fog_blue;
+      r = fogRed;
+      g = fogGreen;
+      b = fogBlue;
       break;
     case 4:
-      d = fog_density;
+      d = fogDensity;
       t = 0.0;
       r = qAtof(cmdArgv(1));
       g = qAtof(cmdArgv(2));
@@ -212,7 +231,7 @@ export function Fog_FogCommand_f(): void {
   else if (g > 1.0) g = 1.0;
   if (b < 0.0) b = 0.0;
   else if (b > 1.0) b = 1.0;
-  Fog_Update(d, r, g, b, t);
+  fogUpdate(d, r, g, b, t);
 }
 
 /**
@@ -221,7 +240,7 @@ export function Fog_FogCommand_f(): void {
  */
 const _scanFloat = /\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
 
-export function Fog_ScanFloats(value: string, out: number[]): number {
+export function fogScanFloats(value: string, out: number[]): number {
   _scanFloat.lastIndex = 0;
   let n = 0;
   while (n < out.length) {
@@ -245,21 +264,24 @@ function _worldspawnKey(token: string) {
   );
 }
 
-/** called at map load */
-export function Fog_ParseWorldspawn(entities: string | null | undefined): void {
+/**
+ * called at map load
+ * @see Ironwail Quake/gl_fog.c Fog_ParseWorldspawn
+ */
+export function fogParseWorldspawn(entities: string | null | undefined): void {
   // initially no fog
-  fog_density = DEFAULT_DENSITY;
-  fog_red = DEFAULT_GRAY;
-  fog_green = DEFAULT_GRAY;
-  fog_blue = DEFAULT_GRAY;
+  fogDensity = DEFAULT_DENSITY;
+  fogRed = DEFAULT_GRAY;
+  fogGreen = DEFAULT_GRAY;
+  fogBlue = DEFAULT_GRAY;
 
-  old_density = DEFAULT_DENSITY;
-  old_red = DEFAULT_GRAY;
-  old_green = DEFAULT_GRAY;
-  old_blue = DEFAULT_GRAY;
+  oldDensity = DEFAULT_DENSITY;
+  oldRed = DEFAULT_GRAY;
+  oldGreen = DEFAULT_GRAY;
+  oldBlue = DEFAULT_GRAY;
 
-  fade_time = 0.0;
-  fade_done = 0.0;
+  fadeTime = 0.0;
+  fadeDone = 0.0;
 
   if (entities === null || entities === undefined) {
     return;
@@ -285,15 +307,15 @@ export function Fog_ParseWorldspawn(entities: string | null | undefined): void {
     }
 
     if (key === "fog") {
-      _fogScan[0] = fog_density;
-      _fogScan[1] = fog_red;
-      _fogScan[2] = fog_green;
-      _fogScan[3] = fog_blue;
-      Fog_ScanFloats(parser.token, _fogScan);
-      fog_density = _fogScan[0];
-      fog_red = _fogScan[1];
-      fog_green = _fogScan[2];
-      fog_blue = _fogScan[3];
+      _fogScan[0] = fogDensity;
+      _fogScan[1] = fogRed;
+      _fogScan[2] = fogGreen;
+      _fogScan[3] = fogBlue;
+      fogScanFloats(parser.token, _fogScan);
+      fogDensity = _fogScan[0];
+      fogRed = _fogScan[1];
+      fogGreen = _fogScan[2];
+      fogBlue = _fogScan[3];
     }
   }
 }
@@ -302,7 +324,7 @@ export function Fog_ParseWorldspawn(entities: string | null | undefined): void {
 //
 // The worldspawn "skyfog" key overrides r_skyfog for this map. The skybox
 // part ("sky") is skyNewMap in gl_sky.ts.
-export function Sky_ParseSkyfog(entities: string | null | undefined): void {
+export function skyParseSkyfog(entities: string | null | undefined): void {
   skyfog = r_skyfog.value;
   _seenSkyFog = r_skyfog.value;
 
@@ -336,25 +358,26 @@ export function Sky_ParseSkyfog(entities: string | null | undefined): void {
   }
 }
 
-// Fog_GetColor
+// fogGetColor
 //
 // calculates fog color for this frame, taking into account fade times
 const _fogColor = new Float32Array(4);
 
-export function Fog_GetColor(): Float32Array {
+/** @see Ironwail Quake/gl_fog.c Fog_GetColor */
+export function fogGetColor(): Float32Array {
   const c = _fogColor;
   const clTime = _clock !== null ? _clock.time : 0;
 
-  if (fade_done > clTime) {
-    const f = (fade_done - clTime) / fade_time;
-    c[0] = f * old_red + (1.0 - f) * fog_red;
-    c[1] = f * old_green + (1.0 - f) * fog_green;
-    c[2] = f * old_blue + (1.0 - f) * fog_blue;
+  if (fadeDone > clTime) {
+    const f = (fadeDone - clTime) / fadeTime;
+    c[0] = f * oldRed + (1.0 - f) * fogRed;
+    c[1] = f * oldGreen + (1.0 - f) * fogGreen;
+    c[2] = f * oldBlue + (1.0 - f) * fogBlue;
     c[3] = 1.0;
   } else {
-    c[0] = fog_red;
-    c[1] = fog_green;
-    c[2] = fog_blue;
+    c[0] = fogRed;
+    c[1] = fogGreen;
+    c[2] = fogBlue;
     c[3] = 1.0;
   }
 
@@ -370,66 +393,73 @@ export function Fog_GetColor(): Float32Array {
   return c;
 }
 
-/** returns current density of fog */
-export function Fog_GetDensity(): number {
+/**
+ * returns current density of fog
+ * @see Ironwail Quake/gl_fog.c Fog_GetDensity
+ */
+export function fogGetDensity(): number {
   const clTime = _clock !== null ? _clock.time : 0;
-  if (fade_done > clTime) {
-    const f = (fade_done - clTime) / fade_time;
-    return f * old_density + (1.0 - f) * fog_density;
+  if (fadeDone > clTime) {
+    const f = (fadeDone - clTime) / fadeTime;
+    return f * oldDensity + (1.0 - f) * fogDensity;
   }
 
-  return fog_density;
+  return fogDensity;
 }
 
 /**
  * The RenderFrame's fog (docs/design/engine-interfaces.md 2.6). One object for the
- * client's lifetime: `color` is Fog_GetColor's own array, so the renderer's
+ * client's lifetime: `color` is fogGetColor's own array, so the renderer's
  * fog uniforms change values, never identity (#346).
  */
-export const cl_fog: RenderFog = { density: 0, color: _fogColor, skyfog: 0.5 };
+export const clFog: RenderFog = { density: 0, color: _fogColor, skyfog: 0.5 };
 
 /**
  * Ironwail Fog_SetupFrame, steps 1 and 2: the r_skyfog change and this
- * frame's density and colour, into cl_fog. vRenderView calls it before
+ * frame's density and colour, into clFog. vRenderView calls it before
  * renderView, and clParseServerInfo before the warm-up, so the warm-up
- * compiles with the first frame's fog. The renderer applies cl_fog
+ * compiles with the first frame's fog. The renderer applies clFog
  * (gl_rmain.ts rSetupFog: glSetSkyFog and the scene's FogExp2).
  */
-export function Fog_FillFrame(): void {
+export function fogFillFrame(): void {
   if (r_skyfog.value !== _seenSkyFog) {
     _seenSkyFog = r_skyfog.value;
     skyfog = r_skyfog.value; // R_SetSkyfog_f
   }
 
-  cl_fog.density = Fog_GetDensity();
-  Fog_GetColor(); // fills cl_fog.color
-  cl_fog.skyfog = skyfog;
+  clFog.density = fogGetDensity();
+  fogGetColor(); // fills clFog.color
+  clFog.skyfog = skyfog;
 }
 
 //  INIT
 
-/** called whenever a map is loaded */
-export function Fog_NewMap(worldmodel: Model | null | undefined): void {
+/**
+ * called whenever a map is loaded
+ * @see Ironwail Quake/gl_fog.c Fog_NewMap
+ */
+export function fogNewMap(worldmodel: Model | null | undefined): void {
   const entities = worldmodel !== null && worldmodel !== undefined ?
     worldmodel.entities :
     null;
-  Sky_ParseSkyfog(entities); // gl_sky.c Sky_NewMap
-  Fog_ParseWorldspawn(entities); // for global fog
+  skyParseSkyfog(entities); // gl_sky.c Sky_NewMap
+  fogParseWorldspawn(entities); // for global fog
 }
 
 /**
  * called when quake initializes. Web port: the client calls it (it was in
  * rInit) with its clock, so hosts without a renderer keep the fog state.
+ * @see Ironwail Quake/gl_fog.c Fog_Init
  */
-export function Fog_Init(clock: FogClock | null = null): void {
+export function fogInit(clock: FogClock | null = null): void {
   _clock = clock;
   // SERVER_OK: quakec_mg1/mg3 fog.qc, Copper, Alkaline, progs_dump, AD
-  cmdAddCommand("fog", Fog_FogCommand_f, SERVER_OK);
+  cmdAddCommand("fog", fogFogCommandF, SERVER_OK);
   cvarRegisterVariable(r_skyfog); // gl_sky.c Sky_Init
 
   // set up global fog
-  fog_density = DEFAULT_DENSITY;
-  fog_red = DEFAULT_GRAY;
-  fog_green = DEFAULT_GRAY;
-  fog_blue = DEFAULT_GRAY;
+  fogDensity = DEFAULT_DENSITY;
+  fogRed = DEFAULT_GRAY;
+  fogGreen = DEFAULT_GRAY;
+  fogBlue = DEFAULT_GRAY;
 }

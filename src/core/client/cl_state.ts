@@ -18,7 +18,7 @@ import type { Renderer } from "../draw/render_port.ts";
 export interface ClState {
   /**
    * Entities in cl_visedicts this frame (cl_main.c). CL_RelinkEntities,
-   * clUpdateTEnts and R_StoreEfrags append to it, so callers read it afresh.
+   * clUpdateTEnts and rStoreEfrags append to it, so callers read it afresh.
    * @see WinQuake/cl_main.c cl_numvisedicts
    */
   clNumvisedicts: number;

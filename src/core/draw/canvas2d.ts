@@ -14,7 +14,7 @@
 // given.
 
 /**
- * A canvas Canvas2D_DrawRestorable can draw on: an HTMLCanvasElement or an
+ * A canvas canvas2dDrawRestorable can draw on: an HTMLCanvasElement or an
  * OffscreenCanvas, whose 2D context is C. Core is checked without the DOM
  * library, so the context type comes from the caller.
  */
@@ -30,7 +30,7 @@ export interface Canvas2D<C> {
  * outlives the canvas. The listener lives as long as the canvas does. Call
  * once per canvas, when it is made.
  */
-export function Canvas2D_DrawRestorable<C>(
+export function canvas2dDrawRestorable<C>(
   canvas: Canvas2D<C>,
   draw: (ctx: C) => void,
 ): void {

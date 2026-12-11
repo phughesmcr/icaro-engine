@@ -8,7 +8,7 @@ import {
   host_timescale,
 } from "../../../src/core/host/host.ts";
 import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { scr_state } from "../../../src/core/draw/scr_state.ts";
+import { scrState } from "../../../src/core/draw/scr_state.ts";
 import { TC_RestoreState, TC_SetState } from "../../support/client_bind.js";
 
 // Load the renderer's module cycle in its safe order.
@@ -112,17 +112,17 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
     for (const timescale of [0, 0.5, 2]) {
       // No world: the console is forced fully down
       cl.worldmodel = null;
-      scr.SCR_SetUpToDrawConsole();
-      const full = scr_state.scr_con_current;
+      scr.scrSetUpToDrawConsole();
+      const full = scrState.scrConCurrent;
 
       // In game with the console closed it slides up 300 * 0.1 = 30 lines
       // for 0.1 s of real time, whatever the timescale
       cl.worldmodel = {};
       host.host_timescale.value = timescale;
       hostTiming.hostFrametime = 0.1 * (timescale > 0 ? timescale : 1);
-      scr.SCR_SetUpToDrawConsole();
+      scr.scrSetUpToDrawConsole();
       assertEqual(
-        Math.round((full - scr_state.scr_con_current) * 1000) / 1000,
+        Math.round((full - scrState.scrConCurrent) * 1000) / 1000,
         30,
         "slide at host_timescale " + timescale,
       );

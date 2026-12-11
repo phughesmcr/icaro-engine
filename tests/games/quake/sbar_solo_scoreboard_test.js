@@ -15,7 +15,7 @@ const { cl } = await import("../../../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.js";
 const host = await import("../../../src/core/host/host.ts");
 const server = await import("../../../src/core/server/server.ts");
-const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
+const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
   "../../../src/core/draw/gl_draw.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
@@ -42,11 +42,11 @@ const FILE_STATE = {
 // Every test runs with FILE_STATE set and restores it after
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 TC_BindClient({
-  Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
+  drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
 });
 
-const XOFS = (Draw_GetVirtualWidth() - 320) >> 1;
-const YOFS = Draw_GetVirtualHeight() - 24; // SBAR_HEIGHT
+const XOFS = (drawGetVirtualWidth() - 320) >> 1;
+const YOFS = drawGetVirtualHeight() - 24; // SBAR_HEIGHT
 
 // The text drawn on sbar row y, with the bar-relative x of its first character
 function row(y) {
@@ -144,7 +144,7 @@ stateTest(
 stateTest(
   "Sbar_DrawScrollString clips to the bar and keeps save/restore balanced",
   async () => {
-    const { Draw_Init, Draw_SetClipRect, Draw_ResetClipping } = await import(
+    const { drawInit, drawSetClipRect, drawResetClipping } = await import(
       "../../../src/core/draw/gl_draw.ts"
     );
     const calls = [];
@@ -161,17 +161,17 @@ stateTest(
       clearRect: () => {},
     };
     try {
-      Draw_Init({ width: 640, height: 480, getContext: () => ctx });
+      drawInit({ width: 640, height: 480, getContext: () => ctx });
     } catch {
       // no WAD in tests; only the overlay context matters here
     }
 
     // A second clip replaces the first; a reset with no clip does nothing
     calls.length = 0;
-    Draw_SetClipRect(0, 0, 10, 10);
-    Draw_SetClipRect(5, 5, 10, 10);
-    Draw_ResetClipping();
-    Draw_ResetClipping();
+    drawSetClipRect(0, 0, 10, 10);
+    drawSetClipRect(5, 5, 10, 10);
+    drawResetClipping();
+    drawResetClipping();
     assertEqual(
       calls.join(","),
       "save,rect 0 0 10 10,clip,restore,save,rect 5 5 10 10,clip,restore",
@@ -185,10 +185,10 @@ stateTest(
         cl.gametype = gametype;
         calls.length = 0;
         sbar.Sbar_SoloScoreboard();
-        const xofs = gametype === 1 ? 0 : (Draw_GetVirtualWidth() - 320) >> 1;
+        const xofs = gametype === 1 ? 0 : (drawGetVirtualWidth() - 320) >> 1;
         assertEqual(
           calls.join(","),
-          `save,rect ${xofs} 0 320 ${Draw_GetVirtualHeight()},clip,restore`,
+          `save,rect ${xofs} 0 320 ${drawGetVirtualHeight()},clip,restore`,
           "scroll clip, gametype " + gametype,
         );
       }
@@ -201,9 +201,9 @@ stateTest(
 stateTest("the deathmatch ranking title sits above its rows", () => {
   const pics = [];
   TC_BindClient({
-    Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
-    Draw_CachePic: (name) => ({ name, width: 192, height: 24 }),
-    Draw_Pic: (x, y, pic) => pics.push({ x, y, name: pic.name }),
+    drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
+    drawCachePic: (name) => ({ name, width: 192, height: 24 }),
+    drawPic: (x, y, pic) => pics.push({ x, y, name: pic.name }),
   });
   try {
     cl.gametype = 1;
@@ -217,7 +217,7 @@ stateTest("the deathmatch ranking title sits above its rows", () => {
   } finally {
     cl.gametype = 0;
     TC_BindClient({
-      Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
+      drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
     });
   }
 });
@@ -227,19 +227,19 @@ stateTest("a negative intermission count keeps its minus sign", async () => {
   const saved = sb_nums[0].slice();
   const figures = [];
   const bound = {
-    Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
+    drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
   };
   TC_BindClient({
     ...bound,
-    Draw_CachePic: () => null,
-    Draw_TransPic: (x, y, pic) => figures.push({ x, y, pic }),
+    drawCachePic: () => null,
+    drawTransPic: (x, y, pic) => figures.push({ x, y, pic }),
   });
   try {
     for (let i = 0; i <= 10; i++) sb_nums[0][i] = "num" + i;
     cl.stats[STAT_SECRETS] = -3;
     sbar.Sbar_IntermissionOverlay();
 
-    const yofs = (Draw_GetVirtualHeight() - 200) >> 1;
+    const yofs = (drawGetVirtualHeight() - 200) >> 1;
     const secrets = figures.filter((f) =>
       f.y === yofs + 104 && f.x < XOFS + 232
     );

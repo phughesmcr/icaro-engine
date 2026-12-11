@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { conPrintf } from "../core/common/common.ts";
 import { cmdAddCommand } from "../core/console/cmd.ts";
 import { sysFloatTime } from "../platform/sys.ts";
-import { r_refdef } from "../core/draw/render.ts";
+import { rRefdef } from "../core/draw/render.ts";
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
   dLightStyleValue,
@@ -52,10 +52,10 @@ import { r_flatlightstyles, r_lerplightstyles } from "./gl_rlight.ts";
 import { glModelUploadInit } from "./gl_model_upload.ts";
 import { rReadPointFileF } from "./r_part.ts";
 import { skyInit, skyNewMap } from "./gl_sky.ts";
-import { R_ClearLeafEfrags } from "../core/draw/gl_refrag.ts";
+import { rClearLeafEfrags } from "../core/draw/gl_refrag.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
 import type { RenderWorld } from "../core/draw/render_port.ts";
 // rTranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
@@ -106,7 +106,7 @@ export function rInitParticleTexture(): THREE.DataTexture {
  * @see WinQuake/gl_rmisc.c R_TimeRefresh_f
  */
 export function rTimeRefreshF(): void {
-  const cl = r_bound.r_world;
+  const cl = rBound.rWorld;
   // rRenderView draws nothing without a world or with r_norefresh set, so
   // the timing would be meaningless (gl_rmisc.c prints it anyway).
   if (cl === null || !cl.worldmodel || r_norefresh.value) {
@@ -134,11 +134,11 @@ export function rTimeRefreshF(): void {
 
   const start = sysFloatTime();
   for (let i = 0; i < 128; i++) {
-    r_refdef.viewangles[1] = i / 128.0 * 360.0;
-    // rSetupFrame no longer sets r_origin and the view leaf; rBeginView
+    rRefdef.viewangles[1] = i / 128.0 * 360.0;
+    // rSetupFrame no longer sets rOrigin and the view leaf; rBeginView
     // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).
-    rBeginView(r_refdef.vieworg);
+    rBeginView(rRefdef.vieworg);
     rRenderView();
   }
 
@@ -239,7 +239,7 @@ export function rNewMap(cl: RenderWorld): {
   }
 
   // clear out efrags in case the level hasn't been reloaded
-  R_ClearLeafEfrags(cl.worldmodel);
+  rClearLeafEfrags(cl.worldmodel);
 
   rNewMapRmain();
 

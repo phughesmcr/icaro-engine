@@ -292,7 +292,7 @@ export function xrSetCamera(camera: THREE.Object3D | null): void {
 // GLQuake culls BSP nodes and brush models against the camera's frustum
 // (R_SetFrustum, R_CullBox in gl_rmain.c). In XR the camera is the headset,
 // which turns and moves on its own, so the frustum rSetFrustum builds from
-// r_refdef.viewangles (the body) is the wrong one. These build one frustum
+// rRefdef.viewangles (the body) is the wrong one. These build one frustum
 // per XR view (eye) from this frame's pose instead; rCullBox then culls a
 // box only when every eye's frustum excludes it.
 //
@@ -491,7 +491,7 @@ export function xrPollInput(): void {
 // xrUpdateHUD
 //
 // Uploads the 2D overlay canvas (menu, console, HUD) to the headset quad.
-// Called from inCommands(), before SCR_UpdateScreen clears the canvas, so
+// Called from inCommands(), before scrUpdateScreen clears the canvas, so
 // the canvas holds the previous frame's complete 2D drawing.
 
 export function xrUpdateHUD(): void {

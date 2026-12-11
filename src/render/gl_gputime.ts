@@ -35,9 +35,9 @@ import { rState } from "./r_state.ts";
 /** 1 times the GPU frame (and the overlay shows it); 0 is off. */
 export const r_gputime: CvarDesc = { name: "r_gputime", string: "0", value: 0 };
 
-/** RenderFeedback.gpu_status: r_gputime is 0 */
+/** RenderFeedback.gpuStatus: r_gputime is 0 */
 export const GPU_OFF = 0;
-/** timing; gpu_samples says how many frames have a value */
+/** timing; gpuSamples says how many frames have a value */
 export const GPU_TIMING = 1;
 /** r_gputime is on but this device or browser can't time the GPU */
 export const GPU_UNAVAILABLE = 2;

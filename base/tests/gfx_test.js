@@ -5,10 +5,10 @@
 import { assertEqual } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
-  W_CleanupName,
-  W_GetLumpinfo,
-  W_GetLumpName,
-  W_LoadWadFile,
+  wCleanupName,
+  wGetLumpinfo,
+  wGetLumpName,
+  wLoadWadFile,
 } from "../../src/core/draw/wad.ts";
 import {
   COLOUR_INK,
@@ -356,16 +356,16 @@ Deno.test("wad: Wad_Write round-trips through src/core/draw/wad.ts", () => {
   );
 
   // the engine reads it back; a copy so that its view owns a fresh buffer
-  W_LoadWadFile(wad.slice().buffer);
+  wLoadWadFile(wad.slice().buffer);
   for (const lump of lumps) {
-    const info = W_GetLumpinfo(lump.name);
+    const info = wGetLumpinfo(lump.name);
     assertEqual(info.name, lump.name, "name");
     assertEqual(info.type, lump.type, lump.name + " type");
     assertEqual(info.size, lump.data.length, lump.name + " size");
     assertEqual(info.disksize, lump.data.length, lump.name + " disksize");
     assertEqual(info.compression, 0, lump.name + " compression");
     assertEqual(info.filepos % 4, 0, lump.name + " is 4-byte aligned");
-    const view = W_GetLumpName(lump.name);
+    const view = wGetLumpName(lump.name);
     assertEqual(
       sameBytes(
         view.data.subarray(view.offset, view.offset + view.size),
@@ -376,10 +376,10 @@ Deno.test("wad: Wad_Write round-trips through src/core/draw/wad.ts", () => {
     );
   }
   // lookup is case-insensitive, as in C
-  assertEqual(W_GetLumpinfo("ALPHA").name, "alpha", "case");
-  assertEqual(W_CleanupName("MiD_1"), "mid_1", "cleanup");
+  assertEqual(wGetLumpinfo("ALPHA").name, "alpha", "case");
+  assertEqual(wCleanupName("MiD_1"), "mid_1", "cleanup");
   throws(
-    () => W_GetLumpinfo("nothere"),
+    () => wGetLumpinfo("nothere"),
     /not found/,
     "a missing lump is fatal, as in C",
   );
@@ -447,8 +447,8 @@ Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's size
   for (const name of ["backtile", "conchars", "disc", "net", "turtle"]) {
     assertEqual(names.includes(name), true, name + " is in gfx.wad");
   }
-  W_LoadWadFile(gfx.wad.slice().buffer);
-  assertEqual(W_GetLumpinfo("conchars").size, 16384, "conchars");
+  wLoadWadFile(gfx.wad.slice().buffer);
+  assertEqual(wGetLumpinfo("conchars").size, 16384, "conchars");
 
   const sizes = {
     backtile: [64, 64],
@@ -457,7 +457,7 @@ Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's size
     turtle: [32, 32],
   };
   for (const [name, [w, h]] of Object.entries(sizes)) {
-    const view = W_GetLumpName(name);
+    const view = wGetLumpName(name);
     const pic = qpic(view.data.subarray(view.offset, view.offset + view.size));
     assertEqual(pic.width + "x" + pic.height, w + "x" + h, name);
     // not blank, not one flat colour
@@ -473,9 +473,9 @@ Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's size
 
 Deno.test("gfx: the pics use transparency where they should", () => {
   const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
-  W_LoadWadFile(gfx.wad.slice().buffer);
+  wLoadWadFile(gfx.wad.slice().buffer);
   const pic = (name) => {
-    const v = W_GetLumpName(name);
+    const v = wGetLumpName(name);
     return qpic(v.data.subarray(v.offset, v.offset + v.size));
   };
   for (const name of ["disc", "net", "turtle"]) {

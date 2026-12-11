@@ -63,12 +63,12 @@ export interface ConVid {
 export interface ConExternals {
   /** Client connection/signon state (`cls`). */
   cls?: ConClientStatic;
-  /** Physical video size fallback when `Draw_GetVirtualWidth`/`Height` are unset. */
+  /** Physical video size fallback when `drawGetVirtualWidth`/`Height` are unset. */
   vid?: ConVid;
   /** Returns virtual 2D width in Quake pixels for line-width calculations. */
-  Draw_GetVirtualWidth?: () => number;
+  drawGetVirtualWidth?: () => number;
   /** Returns virtual 2D height in Quake pixels for scrollback bounds and notify scaling. */
-  Draw_GetVirtualHeight?: () => number;
+  drawGetVirtualHeight?: () => number;
   /** Returns browser viewport height in CSS pixels for touch-control notify offset. */
   getViewportHeightCss?: () => number;
   /** Triggers a text file download in the browser for `condump`. */
@@ -78,13 +78,13 @@ export interface ConExternals {
   /** `developer` cvar reference gating `conDPrintf`. */
   developer?: { value: number };
   /** Draws a single 8x8 font glyph at `(x, y)`. */
-  Draw_Character?: (x: number, y: number, num: number) => void;
+  drawCharacter?: (x: number, y: number, num: number) => void;
   /** Draws a string at `(x, y)`. */
-  Draw_String?: (x: number, y: number, str: string) => void;
+  drawString?: (x: number, y: number, str: string) => void;
   /** Draws the console background down to `lines` pixels. */
-  Draw_ConsoleBackground?: (lines: number) => void;
+  drawConsoleBackground?: (lines: number) => void;
   /** Sets the alpha of the 2D drawing that follows (fading notify lines). */
-  Draw_SetAlpha?: (alpha: number) => void;
+  drawSetAlpha?: (alpha: number) => void;
   /** Plays a local UI sound (used for `\x01` chat prefix in `conPrint`). */
   sLocalSound?: (name: string) => void;
 }
@@ -96,7 +96,7 @@ export interface ConExternalsResolved extends ConDrawExternals {
   /** Fallback video dimensions when virtual size getters are unset. */
   realVid: ConVid;
   /** Returns virtual 2D width in Quake pixels. */
-  Draw_GetVirtualWidth: () => number;
+  drawGetVirtualWidth: () => number;
   /** Triggers a text file download in the browser for `condump`. */
   downloadTextFile: (filename: string, text: string) => void;
   /** `developer` cvar reference gating `dprintf`. */
@@ -107,7 +107,7 @@ export interface ConExternalsResolved extends ConDrawExternals {
 
 /** Mutable per-instance runtime flags and hooks owned by `ConsoleHost`. */
 export interface ConRuntimeState {
-  /** Private redraw-suppression guard for `safePrintf` (separate from `scr_disabled_for_loading`). */
+  /** Private redraw-suppression guard for `safePrintf` (separate from `scrDisabledForLoading`). */
   safePrint: boolean;
   /** Re-entrancy guard for `printf` -> `updateScreen`. */
   inUpdate: boolean;
@@ -131,7 +131,7 @@ export interface ConGameClient {
   menuMain(): void;
   /** Ends any active loading plaque when toggling the console (`scrEndLoadingPlaque`). */
   endLoadingPlaque(): void;
-  /** Forces an immediate screen update during signon prints (`SCR_UpdateScreen`). */
+  /** Forces an immediate screen update during signon prints (`scrUpdateScreen`). */
   updateScreen(): void;
 }
 
@@ -241,16 +241,16 @@ export class ConsoleHost {
     const ext: ConExternalsResolved = {
       cls: { state: 0, signon: 0 },
       realVid: { width: 640, height: 480 },
-      Draw_GetVirtualWidth: (): number => ext.realVid.width,
-      Draw_GetVirtualHeight: (): number => ext.realVid.height,
+      drawGetVirtualWidth: (): number => ext.realVid.width,
+      drawGetVirtualHeight: (): number => ext.realVid.height,
       getViewportHeightCss: defaultViewportHeightCss,
       downloadTextFile: defaultDownloadTextFile,
       getRealtime: (): number => 0,
       developer: { value: 0 },
-      Draw_Character: null,
-      Draw_String: null,
-      Draw_ConsoleBackground: null,
-      Draw_SetAlpha: null,
+      drawCharacter: null,
+      drawString: null,
+      drawConsoleBackground: null,
+      drawSetAlpha: null,
       sLocalSound: null,
     };
     this.ext = ext;
@@ -280,11 +280,11 @@ export class ConsoleHost {
   setExternals(externals: ConExternals): void {
     if (externals.cls !== undefined) this.ext.cls = externals.cls;
     if (externals.vid !== undefined) this.ext.realVid = externals.vid;
-    if (externals.Draw_GetVirtualWidth !== undefined) {
-      this.ext.Draw_GetVirtualWidth = externals.Draw_GetVirtualWidth;
+    if (externals.drawGetVirtualWidth !== undefined) {
+      this.ext.drawGetVirtualWidth = externals.drawGetVirtualWidth;
     }
-    if (externals.Draw_GetVirtualHeight !== undefined) {
-      this.ext.Draw_GetVirtualHeight = externals.Draw_GetVirtualHeight;
+    if (externals.drawGetVirtualHeight !== undefined) {
+      this.ext.drawGetVirtualHeight = externals.drawGetVirtualHeight;
     }
     if (externals.getViewportHeightCss !== undefined) {
       this.ext.getViewportHeightCss = externals.getViewportHeightCss;
@@ -298,17 +298,17 @@ export class ConsoleHost {
     if (externals.developer !== undefined) {
       this.ext.developer = externals.developer;
     }
-    if (externals.Draw_Character !== undefined) {
-      this.ext.Draw_Character = externals.Draw_Character;
+    if (externals.drawCharacter !== undefined) {
+      this.ext.drawCharacter = externals.drawCharacter;
     }
-    if (externals.Draw_String !== undefined) {
-      this.ext.Draw_String = externals.Draw_String;
+    if (externals.drawString !== undefined) {
+      this.ext.drawString = externals.drawString;
     }
-    if (externals.Draw_ConsoleBackground !== undefined) {
-      this.ext.Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
+    if (externals.drawConsoleBackground !== undefined) {
+      this.ext.drawConsoleBackground = externals.drawConsoleBackground;
     }
-    if (externals.Draw_SetAlpha !== undefined) {
-      this.ext.Draw_SetAlpha = externals.Draw_SetAlpha;
+    if (externals.drawSetAlpha !== undefined) {
+      this.ext.drawSetAlpha = externals.drawSetAlpha;
     }
     if (externals.sLocalSound !== undefined) {
       this.ext.sLocalSound = externals.sLocalSound;
@@ -382,7 +382,7 @@ export class ConsoleHost {
 
   /** Reformats the console scrollback buffer if the line width has changed (WinQuake `console.c`). */
   checkResize(): void {
-    this.buffer.resize(this.state, this.ext.Draw_GetVirtualWidth());
+    this.buffer.resize(this.state, this.ext.drawGetVirtualWidth());
   }
 
   /** Initializes the console buffer, `con_notifytime`, and console commands (WinQuake `console.c`). */
@@ -450,7 +450,7 @@ export class ConsoleHost {
 
     // update the screen if the console is displayed
     if (this.ext.cls.signon !== SIGNONS && this.runtime.safePrint === false) {
-      // protect against infinite loop if something in SCR_UpdateScreen calls conPrintf
+      // protect against infinite loop if something in scrUpdateScreen calls conPrintf
       if (this.runtime.inUpdate === false) {
         this.runtime.inUpdate = true;
         try {
@@ -501,7 +501,7 @@ export class ConsoleHost {
 
   /** Scrolls the console back (`lines > 0`) or forward (QuakeSpasm `Con_Scroll`). */
   scroll(lines: number): void {
-    conScroll(this.state, this.ext.Draw_GetVirtualHeight(), lines);
+    conScroll(this.state, this.ext.drawGetVirtualHeight(), lines);
   }
 
   /** Keeps notify lines below `cssPx` CSS pixels from the window top. */

@@ -25,8 +25,8 @@ import {
 } from "./client.ts";
 import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
-import { r_refdef } from "../draw/render.ts";
-import { cl_fog } from "../draw/gl_fog.ts";
+import { rRefdef } from "../draw/render.ts";
+import { clFog } from "../draw/gl_fog.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
 import type {
@@ -55,7 +55,7 @@ export const clFrame: RenderFrame = {
   get frametime() {
     return hostTiming.hostFrametime;
   },
-  refdef: r_refdef,
+  refdef: rRefdef,
   get viewentity() {
     return cl.viewentity;
   },
@@ -87,7 +87,7 @@ export const clFrame: RenderFrame = {
   },
   dlights: clDlights,
   lightstyles: clLightstyle,
-  fog: cl_fog,
+  fog: clFog,
 };
 
 export const clWorld: RenderWorld = {
@@ -98,14 +98,14 @@ export const clWorld: RenderWorld = {
     return cl.modelPrecache;
   },
   entities: clEntities,
-  static_entities: clStaticEntities,
-  temp_entities: clTempEntities,
+  staticEntities: clStaticEntities,
+  tempEntities: clTempEntities,
 };
 
 /**
  * The sound listener (2.4). updateAudio copies the vectors from the
  * renderer's feedback; with no renderer (headless) they stay zero, as the
- * stub renderer left r_origin, vpn, vright and vup before.
+ * stub renderer left rOrigin, vpn, vright and vup before.
  */
 export const clListener: SoundListener = {
   origin: new Float32Array(3),

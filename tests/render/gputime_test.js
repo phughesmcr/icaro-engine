@@ -14,7 +14,7 @@ import {
   rGPUTimeEndFrame,
 } from "../../src/render/gl_gputime.ts";
 import { rState } from "../../src/render/r_state.ts";
-import { SCR_FormatGPU } from "../../src/core/draw/gl_screen.ts";
+import { scrFormatGPU } from "../../src/core/draw/gl_screen.ts";
 
 function stub({ supported }) {
   const log = { resolves: 0, trackAtResolve: null };
@@ -109,8 +109,8 @@ Deno.test("r_gputime 1 on a device with no timer queries asks nothing", async ()
 });
 
 Deno.test("SCR_FormatGPU", () => {
-  assertEqual(SCR_FormatGPU(1, -1), "gpu ...", "no window yet");
-  assertEqual(SCR_FormatGPU(1, 1.5625), " 1.56 ms gpu", "two decimals");
-  assertEqual(SCR_FormatGPU(1, 12.349), "12.35 ms gpu", "wider");
-  assertEqual(SCR_FormatGPU(2, -1), "gpu n/a", "no timer on the device");
+  assertEqual(scrFormatGPU(1, -1), "gpu ...", "no window yet");
+  assertEqual(scrFormatGPU(1, 1.5625), " 1.56 ms gpu", "two decimals");
+  assertEqual(scrFormatGPU(1, 12.349), "12.35 ms gpu", "wider");
+  assertEqual(scrFormatGPU(2, -1), "gpu n/a", "no timer on the device");
 });

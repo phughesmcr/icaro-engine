@@ -1,5 +1,5 @@
 // Tests for the 2021 rerelease centerprint word wrap (Ironwail COM_WordWrap,
-// comAdvanceLineWrapped, SCR_GetCenterPrintWrapLimit and SCR_CenterPrint
+// comAdvanceLineWrapped, scrGetCenterPrintWrapLimit and scrCenterPrint
 // with scr_usekfont). The expected strings were worked out by hand from
 // Ironwail's C, not taken from the port's output.
 
@@ -21,12 +21,12 @@ const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 // Sets the physical size with a UI scale of 1, so the centerprint canvas is
 // width units wide; returns a restore function
 function useScreen(width, height) {
-  const savedConHeight = draw.SCR_GetConHeight();
-  draw.Draw_SetExternals({ vid: { width, height } });
-  draw.SCR_SetConHeight(height);
+  const savedConHeight = draw.scrGetConHeight();
+  draw.drawSetExternals({ vid: { width, height } });
+  draw.scrSetConHeight(height);
   return () => {
-    draw.Draw_SetExternals({ vid: { width: 640, height: 480 } });
-    draw.SCR_SetConHeight(savedConHeight);
+    draw.drawSetExternals({ vid: { width: 640, height: 480 } });
+    draw.scrSetConHeight(savedConHeight);
   };
 }
 
@@ -86,7 +86,7 @@ stateTest(
     ) {
       const restore = useScreen(width, height);
       try {
-        assertEqual(scr.SCR_GetCenterPrintWrapLimit(), cols, `${width} wide`);
+        assertEqual(scr.scrGetCenterPrintWrapLimit(), cols, `${width} wide`);
       } finally {
         restore();
       }
@@ -102,14 +102,14 @@ stateTest("SCR_CenterPrint wraps only when scr_usekfont is set", () => {
 
   try {
     scr.scr_usekfont.value = 0;
-    scr.SCR_CenterPrint(text);
-    let center = scr.SCR_GetCenterString();
+    scr.scrCenterPrint(text);
+    let center = scr.scrGetCenterString();
     assertEqual(center.text, text, "id behaviour: unchanged");
     assertEqual(center.lines, 1, "one line");
 
     scr.scr_usekfont.value = 1;
-    scr.SCR_CenterPrint(text + "\nSecond line");
-    center = scr.SCR_GetCenterString();
+    scr.scrCenterPrint(text + "\nSecond line");
+    center = scr.scrGetCenterString();
     assertEqual(
       center.text,
       "You need the gold key to open this door,\n" +

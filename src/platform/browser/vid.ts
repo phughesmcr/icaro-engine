@@ -455,7 +455,7 @@ export function vidHandlePause(_pause: boolean): void {
 // everything else, or the -gamma command-line value (read by hostInit and
 // passed in, so vid.ts needn't import common.ts). The port takes the non-3Dfx
 // path. Like the C it rewrites the palette in place, so host_basepal
-// (Draw_Fill, 2D pics) sees the corrected colours too.
+// (drawFill, 2D pics) sees the corrected colours too.
 
 /** @see WinQuake/gl_vidnt.c vid_gamma */
 let vidGamma = 1.0;

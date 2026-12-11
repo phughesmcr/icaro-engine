@@ -4,15 +4,15 @@ import { assertEqual, assertJson, assertThrows } from "../../support/assert.js";
 import {
   CMP_NONE,
   defaultWad,
-  SwapPic,
+  swapPic,
   TYP_QPIC,
-  W_CleanupName,
-  W_FindLumpinfo,
-  W_GetLumpinfo,
-  W_GetLumpName,
-  W_GetLumpNum,
-  W_LoadWadFile,
   WadFile,
+  wCleanupName,
+  wFindLumpinfo,
+  wGetLumpinfo,
+  wGetLumpName,
+  wGetLumpNum,
+  wLoadWadFile,
 } from "../../../src/core/draw/wad.ts";
 
 /** Builds a minimal valid WAD2 buffer from `{ name, type?, payload }` entries. */
@@ -73,8 +73,8 @@ Deno.test("WadFile performs isolated O(1) lookup with first-entry-wins on duplic
   assertEqual(wadA.findLumpInfo("other"), null, "wadA isolated from wadB");
   assertEqual(wadB.findLumpInfo("conchars"), null, "wadB isolated from wadA");
 
-  // Case-insensitive lookup via W_CleanupName
-  assertEqual(W_CleanupName("ConChars\0ignored"), "conchars", "cleanup name");
+  // Case-insensitive lookup via wCleanupName
+  assertEqual(wCleanupName("ConChars\0ignored"), "conchars", "cleanup name");
   const cc = wadA.getLumpName("ConChars");
   assertEqual(cc.size, 4, "conchars size");
   assertEqual(cc.data[cc.offset], 1, "conchars first byte");
@@ -106,17 +106,17 @@ Deno.test("WadFile performs isolated O(1) lookup with first-entry-wins on duplic
 });
 
 Deno.test("W_* facade delegates to defaultWad", () => {
-  W_LoadWadFile(
+  wLoadWadFile(
     buildWad([
       { name: "FACADE", payload: new Uint8Array([42, 43]) },
     ]),
   );
 
   assertEqual(defaultWad.numLumps, 1, "defaultWad updated");
-  assertEqual(W_FindLumpinfo("facade")?.size, 2, "W_FindLumpinfo");
-  assertEqual(W_GetLumpinfo("FACADE").size, 2, "W_GetLumpinfo");
-  const byName = W_GetLumpName("facade");
-  const byNum = W_GetLumpNum(0);
+  assertEqual(wFindLumpinfo("facade")?.size, 2, "W_FindLumpinfo");
+  assertEqual(wGetLumpinfo("FACADE").size, 2, "W_GetLumpinfo");
+  const byName = wGetLumpName("facade");
+  const byNum = wGetLumpNum(0);
   assertEqual(byName.data[byName.offset], 42, "W_GetLumpName");
   assertEqual(byNum.data[byNum.offset + 1], 43, "W_GetLumpNum");
 });
@@ -134,7 +134,7 @@ Deno.test("SwapPic honours non-zero Uint8Array byteOffset and offset", () => {
   rootView.setInt32(24, 2, true); // height = 2
   backing.set([11, 22, 33, 44, 55, 66], 28);
 
-  const pic = SwapPic(slice, 4);
+  const pic = swapPic(slice, 4);
   assertEqual(pic.width, 3, "qpic width");
   assertEqual(pic.height, 2, "qpic height");
   assertJson(
@@ -144,7 +144,7 @@ Deno.test("SwapPic honours non-zero Uint8Array byteOffset and offset", () => {
   );
 
   assertThrows(
-    () => SwapPic(slice, slice.byteLength - 4),
+    () => swapPic(slice, slice.byteLength - 4),
     /SwapPic: offset out of bounds/,
     "truncated qpic header rejected",
   );

@@ -37,7 +37,7 @@ import {
   type Texture,
   VERTEXSIZE,
 } from "../core/model/mod_types.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import type { Vec3Read } from "../core/common/mathlib.ts";
 import {
   rReadFrameClock,
@@ -166,7 +166,7 @@ const worldAnimatedMeshes: {
 // and rMergeBatchDraws (gl_world_batch.ts) draws each run as one call.
 
 export function rBuildWorldMeshes(): void {
-  const clRef = r_bound.r_world;
+  const clRef = rBound.rWorld;
   if (!clRef || !clRef.worldmodel) return;
 
   const root = rEnsureWorldGroup();

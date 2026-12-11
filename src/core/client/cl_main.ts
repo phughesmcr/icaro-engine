@@ -124,8 +124,8 @@ import {
   vectorMA,
 } from "../common/mathlib.ts";
 import type { EntityState } from "../common/engine_defs.ts";
-import { r_lerpmodels, r_lerpmove, r_refdef, vpn } from "../draw/render.ts";
-import { R_RemoveEfrags } from "../draw/gl_refrag.ts";
+import { r_lerpmodels, r_lerpmove, rRefdef, vpn } from "../draw/render.ts";
+import { rRemoveEfrags } from "../draw/gl_refrag.ts";
 import { traceLine } from "./chase.ts";
 import { clParticles } from "./cl_frame.ts";
 import {
@@ -152,10 +152,10 @@ import {
 import { sv } from "../server/server.ts";
 import { localServer } from "../host/local_server.ts";
 import {
-  SCR_CenterPrint,
-  SCR_UpdateZoom,
   scrBeginLoadingPlaque,
+  scrCenterPrint,
   scrEndLoadingPlaque,
+  scrUpdateZoom,
 } from "../draw/gl_screen.ts";
 import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { cdAudioStop } from "../../platform/ports/audio_port.ts";
@@ -1571,7 +1571,7 @@ export function clRelinkEntities(): void {
       frac * (cl.mvelocity[0][i] - cl.mvelocity[1][i]);
   }
 
-  SCR_UpdateZoom(); // Ironwail
+  scrUpdateZoom(); // Ironwail
 
   if (cls.demoplayback) {
     // interpolate the angles
@@ -1622,7 +1622,7 @@ export function clRelinkEntities(): void {
     if (ent.model == null) {
       // empty slot
       if (ent.forcelink) {
-        R_RemoveEfrags(ent); // just became empty
+        rRemoveEfrags(ent); // just became empty
       }
 
       continue;
@@ -1896,10 +1896,10 @@ const _traceposHit = new Float32Array(3);
 function clTraceposF(): void {
   if (cls.state !== ca_connected) return;
 
-  vectorMA(r_refdef.vieworg, 8192, vpn, _traceposEnd);
+  vectorMA(rRefdef.vieworg, 8192, vpn, _traceposEnd);
 
   // C prints "didn't hit" for the zeroed endpos of a trace that hit nothing
-  if (!traceLine(r_refdef.vieworg, _traceposEnd, _traceposHit)) {
+  if (!traceLine(rRefdef.vieworg, _traceposEnd, _traceposHit)) {
     conPrintf("Tracepos: trace didn't hit anything\n");
   } else {
     conPrintf(
@@ -1957,7 +1957,7 @@ export function clInit(): void {
     isHidden: () =>
       typeof document !== "undefined" && document.visibilityState === "hidden",
     print: (str: string) => conPrintf("%s", str),
-    notify: (str: string) => SCR_CenterPrint(str),
+    notify: (str: string) => scrCenterPrint(str),
     messageAge: () =>
       cls.signon === SIGNONS && cls.netcon != null ?
         sysFloatTime() - cls.netcon.lastMessageTime :

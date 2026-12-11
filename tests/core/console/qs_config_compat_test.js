@@ -260,7 +260,7 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () =>
     fillText: () => {},
   };
   try {
-    draw.Draw_Init({ width: 640, height: 480, getContext: () => ctx });
+    draw.drawInit({ width: 640, height: 480, getContext: () => ctx });
   } catch {
     // no WAD in tests; only the overlay context matters here
   }
@@ -270,10 +270,10 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () =>
 
   const bg = (lines) => {
     alphas.length = 0;
-    draw.Draw_ConsoleBackground(lines);
+    draw.drawConsoleBackground(lines);
     return alphas.length === 0 ? null : alphas[0];
   };
-  const h = draw.Draw_GetVirtualHeight();
+  const h = draw.drawGetVirtualHeight();
   const y = (h * 3) >> 2;
 
   try {

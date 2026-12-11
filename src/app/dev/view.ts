@@ -22,10 +22,10 @@
 
 import { cl, clEntities, clStaticEntities } from "../../core/client/client.ts";
 import { clState } from "../../core/client/cl_state.ts";
-import { SCR_UpdateScreen } from "../../core/draw/gl_screen.ts";
+import { scrUpdateScreen } from "../../core/draw/gl_screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../core/console/cvar.ts";
 import { hostState, hostTiming } from "../../core/host/host_state.ts";
-import { r_refdef } from "../../core/draw/render.ts";
+import { rRefdef } from "../../core/draw/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
 import { svLinkEdict, svPointContents } from "../../core/server/world.ts";
 import { Agent_Lockstep, Agent_Step } from "../../core/agent/agent.ts";
@@ -282,7 +282,7 @@ function drawFrozen(hide: boolean): void {
     hostTiming.hostFrametime = 0;
     cl.oldtime = cl.time;
     cl.lastReceivedMessage = cl.time; // or the "net" icon shows
-    SCR_UpdateScreen();
+    scrUpdateScreen();
   } finally {
     hostTiming.realtime = realtime;
     hostTiming.hostFrametime = frametime;
@@ -303,7 +303,7 @@ export function draw(): {
   viewangles: number[] | null;
 } {
   if (frozen === null) {
-    SCR_UpdateScreen();
+    scrUpdateScreen();
   } else {
     devCheckWrite("view draw");
     drawFrozen(frozen.hide);
@@ -313,7 +313,7 @@ export function draw(): {
   }
   return {
     drawn: true,
-    vieworg: Array.from(r_refdef.vieworg),
-    viewangles: Array.from(r_refdef.viewangles),
+    vieworg: Array.from(rRefdef.vieworg),
+    viewangles: Array.from(rRefdef.viewangles),
   };
 }

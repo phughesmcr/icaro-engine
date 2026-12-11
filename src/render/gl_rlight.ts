@@ -26,9 +26,9 @@ import {
 import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { glCreateDlightCoronaMaterial } from "./gl_materials.ts";
-import { r_origin } from "../core/draw/render.ts";
+import { rOrigin } from "../core/draw/render.ts";
 import { rState } from "./r_state.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import type { MLeaf, MNode, Model, MSurface } from "../core/model/mod_types.ts";
 import type {
   LightStyle,
@@ -162,8 +162,8 @@ function addLightBlend(
   b: number,
   a2: number,
 ): void {
-  if (r_bound.r_frame === null) return;
-  const vBlend = r_bound.r_frame.vBlend;
+  if (rBound.rFrame === null) return;
+  const vBlend = rBound.rFrame.vBlend;
   let a: number;
 
   vBlend[3] = a = vBlend[3] + a2 * (1 - vBlend[3]);
@@ -231,7 +231,7 @@ function rRenderDlight(
 ): THREE.Sprite | null {
   const rad = light.radius * 0.35;
 
-  vectorSubtract(light.origin, r_origin, _dlightV);
+  vectorSubtract(light.origin, rOrigin, _dlightV);
   if (vectorLength(_dlightV) < rad) {
     // view is inside the dlight - add screen blend, and no corona
     addLightBlend(1, 0.5, 0, light.radius * 0.0003);
@@ -427,7 +427,7 @@ export function rPushDlights(
   //  advanced yet for this frame
 
   // world is not null: the client binds its world before it renders a view
-  // (R_BindScene); only tests unbind it
+  // (rBindScene); only tests unbind it
   const worldmodel = world!.worldmodel;
   if (!worldmodel || !worldmodel.nodes) {
     return;

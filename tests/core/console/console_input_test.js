@@ -44,12 +44,12 @@ keys.keyInit();
 con.conInit();
 keys.keySetExternals({
   scr_conscale: scr.scr_conscale,
-  Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
-  Draw_SetCanvasScale: draw.Draw_SetCanvasScale,
+  drawGetVirtualHeight: draw.drawGetVirtualHeight,
+  drawSetCanvasScale: draw.drawSetCanvasScale,
 });
 con.conSetExternals({
-  Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
-  Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+  drawGetVirtualWidth: draw.drawGetVirtualWidth,
+  drawGetVirtualHeight: draw.drawGetVirtualHeight,
 });
 
 const {
@@ -77,7 +77,7 @@ keys.keyInit();
 
 keys.keySetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
 
-// no SCR_UpdateScreen on Enter
+// no scrUpdateScreen on Enter
 globalThis.window = { devicePixelRatio: 1 };
 
 // gl_draw.ts sizes the console from it
@@ -87,7 +87,7 @@ con.conInit();
 const drawn = new Map();
 
 con.conSetExternals({
-  Draw_Character: (x, y, c) => {
+  drawCharacter: (x, y, c) => {
     const row = drawn.get(y) ?? [];
     row[(x >> 3) - 1] = c;
     drawn.set(y, row);
@@ -769,7 +769,7 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
 
 Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () => {
   let virtualWidth = 320; // (320 >> 3) - 2 = 38 cols
-  con.conSetExternals({ Draw_GetVirtualWidth: () => virtualWidth });
+  con.conSetExternals({ drawGetVirtualWidth: () => virtualWidth });
   try {
     con.conCheckResize();
     assertEqual(conState.conLineWidth, 38, "initial width");
@@ -809,7 +809,7 @@ Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () =
       "second line preserved on grow",
     );
   } finally {
-    con.conSetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.conSetExternals({ drawGetVirtualWidth: draw.drawGetVirtualWidth });
     con.conCheckResize();
   }
 });
@@ -1201,10 +1201,10 @@ Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args"
 Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching window", () => {
   let top = -1;
   con.conSetExternals({
-    Draw_Character: (_x, y) => {
+    drawCharacter: (_x, y) => {
       if (top < 0 || y < top) top = y;
     },
-    Draw_GetVirtualHeight: () => 240,
+    drawGetVirtualHeight: () => 240,
     getViewportHeightCss: () => 600,
     getRealtime: () => 1,
   });
@@ -1217,12 +1217,12 @@ Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching 
   } finally {
     con.conSetNotifyTop(0);
     con.conSetExternals({
-      Draw_Character: (x, y, c) => {
+      drawCharacter: (x, y, c) => {
         const row = drawn.get(y) ?? [];
         row[(x >> 3) - 1] = c;
         drawn.set(y, row);
       },
-      Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+      drawGetVirtualHeight: draw.drawGetVirtualHeight,
       getRealtime: () => 0,
     });
   }
@@ -1233,8 +1233,8 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
   const alphas = [];
   let now = 0;
   con.conSetExternals({
-    Draw_Character: (x, y, c) => glyphs.push({ x, y, c }),
-    Draw_SetAlpha: (alpha) => alphas.push(alpha),
+    drawCharacter: (x, y, c) => glyphs.push({ x, y, c }),
+    drawSetAlpha: (alpha) => alphas.push(alpha),
     getRealtime: () => now,
   });
   const names = ["con_notifycenter", "con_notifyfade", "con_notifyfadetime"];
@@ -1263,12 +1263,12 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
   } finally {
     names.forEach((name, i) => cvar.cvarSet(name, saved[i]));
     con.conSetExternals({
-      Draw_Character: (x, y, c) => {
+      drawCharacter: (x, y, c) => {
         const row = drawn.get(y) ?? [];
         row[(x >> 3) - 1] = c;
         drawn.set(y, row);
       },
-      Draw_SetAlpha: () => {},
+      drawSetAlpha: () => {},
       getRealtime: () => 0,
     });
   }
@@ -1276,10 +1276,10 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
 
 Deno.test("Con_Init accepts optional externals", () => {
   try {
-    con.conInit({ Draw_GetVirtualWidth: () => 480 });
+    con.conInit({ drawGetVirtualWidth: () => 480 });
     assertEqual(conState.conLineWidth, (480 >> 3) - 2, "width from Con_Init");
   } finally {
-    con.conSetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.conSetExternals({ drawGetVirtualWidth: draw.drawGetVirtualWidth });
     con.conCheckResize();
   }
 });

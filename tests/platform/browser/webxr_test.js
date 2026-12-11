@@ -297,7 +297,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
 });
 
 // WebXR render path. XR-1: rCullBox culls with the headset's eye frusta,
-// not the body's frustum from r_refdef.viewangles. XR-2: rPolyBlend draws
+// not the body's frustum from rRefdef.viewangles. XR-2: rPolyBlend draws
 // vBlend in the headset.
 const S = vidState.XR_SCALE;
 
@@ -374,27 +374,27 @@ function box(origin, dir, dist) {
 }
 
 // Runs fn with rSetFrustum's inputs set to the body's view, then restores them
-function withBodyView(angles, origin, fov_x, fov_y, fn) {
+function withBodyView(angles, origin, fovX, fovY, fn) {
   const saved = {
-    fov_x: render.r_refdef.fov_x,
-    fov_y: render.r_refdef.fov_y,
-    origin: Float32Array.from(render.r_origin),
+    fovX: render.rRefdef.fovX,
+    fovY: render.rRefdef.fovY,
+    origin: Float32Array.from(render.rOrigin),
     vpn: Float32Array.from(render.vpn),
     vright: Float32Array.from(render.vright),
     vup: Float32Array.from(render.vup),
   };
 
   try {
-    render.r_refdef.fov_x = fov_x;
-    render.r_refdef.fov_y = fov_y;
-    render.r_origin.set(origin);
+    render.rRefdef.fovX = fovX;
+    render.rRefdef.fovY = fovY;
+    render.rOrigin.set(origin);
     angleVectors(angles, render.vpn, render.vright, render.vup);
     gl_rmain.rSetFrustum();
     fn();
   } finally {
-    render.r_refdef.fov_x = saved.fov_x;
-    render.r_refdef.fov_y = saved.fov_y;
-    render.r_origin.set(saved.origin);
+    render.rRefdef.fovX = saved.fovX;
+    render.rRefdef.fovY = saved.fovY;
+    render.rOrigin.set(saved.origin);
     render.vpn.set(saved.vpn);
     render.vright.set(saved.vright);
     render.vup.set(saved.vup);
@@ -407,13 +407,13 @@ Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () =
 
   // 90° (rSetFrustum's unnormalized branch) and 106.26° x 90°
   for (
-    const [fov_x, fov_y] of [[90, 90], [
+    const [fovX, fovY] of [[90, 90], [
       2 * Math.atan(4 / 3) * 180 / Math.PI,
       90,
     ]]
   ) {
-    const tx = Math.tan(fov_x / 2 * Math.PI / 180),
-      ty = Math.tan(fov_y / 2 * Math.PI / 180);
+    const tx = Math.tan(fovX / 2 * Math.PI / 180),
+      ty = Math.tan(fovY / 2 * Math.PI / 180);
     const planes = newPlanes();
     webxr.xrFrustumFromView(
       projection(-tx, tx, -ty, ty),
@@ -421,7 +421,7 @@ Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () =
       planes,
     );
 
-    withBodyView(angles, origin, fov_x, fov_y, () => {
+    withBodyView(angles, origin, fovX, fovY, () => {
       for (const q of gl_frustum.frustum) {
         const len = Math.hypot(q.normal[0], q.normal[1], q.normal[2]);
         const match = planes.find((p) =>
@@ -430,11 +430,11 @@ Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () =
         );
         assert(
           match !== undefined,
-          `fov ${fov_x}: no eye plane matches body plane ${q.normal}`,
+          `fov ${fovX}: no eye plane matches body plane ${q.normal}`,
         );
         assert(
           Math.abs(match.dist - q.dist / len) < 1e-3,
-          `fov ${fov_x}: dist ${match.dist} vs ${q.dist / len}`,
+          `fov ${fovX}: dist ${match.dist} vs ${q.dist / len}`,
         );
       }
     });
@@ -873,22 +873,22 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
 
   const savedModel = cl.worldmodel;
   const savedWorldEntity = rState.rWorldEntity;
-  const savedOrg = Float32Array.from(render.r_refdef.vieworg);
-  const savedAngles = Float32Array.from(render.r_refdef.viewangles);
+  const savedOrg = Float32Array.from(render.rRefdef.vieworg);
+  const savedAngles = Float32Array.from(render.rRefdef.viewangles);
 
   webxr.xrSetTestOverrides({ renderer: fake, THREE: { Group } });
 
   try {
     cl.worldmodel = worldmodel;
     gl_rmain.rNewMap(); // the world entity rBeginView checks
-    render.r_refdef.vieworg.set([64, 32, 0]);
-    render.r_refdef.viewangles.set([0, 0, 0]);
+    render.rRefdef.vieworg.set([64, 32, 0]);
+    render.rRefdef.viewangles.set([0, 0, 0]);
 
     // Desktop: the body
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
     assert(
-      render.r_origin[0] === 64 && render.r_origin[1] === 32 &&
-        render.r_origin[2] === 0,
+      render.rOrigin[0] === 64 && render.rOrigin[1] === 32 &&
+        render.rOrigin[2] === 0,
       "desktop r_origin is vieworg",
     );
     assert(
@@ -928,66 +928,66 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     fire("sessionstart");
 
     // Presenting but no pose yet: still the body
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
-    assert(render.r_origin[0] === 64, "no pose yet: r_origin is vieworg");
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    assert(render.rOrigin[0] === 64, "no pose yet: r_origin is vieworg");
     assert(rState.rViewLeaf === emptyLeaf, "no pose yet: body leaf");
 
     // rSetupGL has posed the rig and the eyes are known
     gl_frustum.rSetupXRFrustum();
 
     // The next frame uses that head
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
     assert(
-      Math.abs(render.r_origin[0] - (64 + S)) < 1e-3,
-      `head x: ${render.r_origin[0]}`,
+      Math.abs(render.rOrigin[0] - (64 + S)) < 1e-3,
+      `head x: ${render.rOrigin[0]}`,
     );
     assert(
-      Math.abs(render.r_origin[1] - 32) < 1e-3 &&
-        Math.abs(render.r_origin[2]) < 1e-3,
+      Math.abs(render.rOrigin[1] - 32) < 1e-3 &&
+        Math.abs(render.rOrigin[2]) < 1e-3,
       "head y and z",
     );
     assert(rState.rViewLeaf === waterLeaf, "view leaf is the head's");
 
     // A teleport (view origin jump) drops the stale head for that frame
-    render.r_refdef.vieworg.set([64 + 1000, 32, 0]);
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
+    render.rRefdef.vieworg.set([64 + 1000, 32, 0]);
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
     assert(
-      render.r_origin[0] === 64 + 1000,
+      render.rOrigin[0] === 64 + 1000,
       "after a jump r_origin is vieworg",
     );
     gl_frustum.rSetupXRFrustum();
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
     assert(
-      Math.abs(render.r_origin[0] - (64 + S)) < 1e-3,
+      Math.abs(render.rOrigin[0] - (64 + S)) < 1e-3,
       "re-recorded head is used again",
     );
 
     // A new map does the same
     gl_rmain.rNewMap();
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
-    assert(render.r_origin[0] === 1064, "after R_NewMap r_origin is vieworg");
-    render.r_refdef.vieworg.set([64, 32, 0]);
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    assert(render.rOrigin[0] === 1064, "after R_NewMap r_origin is vieworg");
+    render.rRefdef.vieworg.set([64, 32, 0]);
 
     // Session over: the body again, and no stale head next session
     fire("sessionend");
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
-    assert(render.r_origin[0] === 64, "after the session r_origin is vieworg");
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    assert(render.rOrigin[0] === 64, "after the session r_origin is vieworg");
     assert(
       rState.rViewLeaf === emptyLeaf,
       "after the session the body leaf",
     );
     fire("sessionstart");
-    gl_rmain.rBeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.rRefdef.vieworg);
     assert(
-      render.r_origin[0] === 64,
+      render.rOrigin[0] === 64,
       "a new session starts without the old head",
     );
   } finally {
     if (webxr.isXRActive()) fire("sessionend");
     cl.worldmodel = savedModel;
     rState.rWorldEntity = savedWorldEntity;
-    render.r_refdef.vieworg.set(savedOrg);
-    render.r_refdef.viewangles.set(savedAngles);
+    render.rRefdef.vieworg.set(savedOrg);
+    render.rRefdef.viewangles.set(savedAngles);
     webxr.xrSetTestOverrides();
   }
 });

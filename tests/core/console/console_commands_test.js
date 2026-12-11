@@ -32,7 +32,7 @@ import { hostState } from "../../../src/core/host/host_state.ts";
 import { K_F11 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { comAddGameDirectory } from "../../../src/core/pak/pak.ts";
-import { r_refdef, vpn } from "../../../src/core/draw/render.ts";
+import { rRefdef, vpn } from "../../../src/core/draw/render.ts";
 import { vectorCopy } from "../../../src/core/common/mathlib.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
@@ -196,11 +196,11 @@ Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", (
 });
 
 Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () => {
-  const origin = Array.from(r_refdef.vieworg);
+  const origin = Array.from(rRefdef.vieworg);
   const forward = Array.from(vpn);
   try {
     run("setpos 40 -24 320 0 0 0", 8);
-    vectorCopy(clEntities[cl.viewentity].origin, r_refdef.vieworg);
+    vectorCopy(clEntities[cl.viewentity].origin, rRefdef.vieworg);
     vpn.set([0, 0, -1]);
     const down = /^Tracepos: \((-?\d+) (-?\d+) (-?\d+)\)\n$/.exec(
       run("tracepos"),
@@ -210,10 +210,10 @@ Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () =>
     assert(+down[3] < 320, "below the start");
 
     // a view origin in solid never sets C's endpos
-    r_refdef.vieworg.set([100000, 100000, 100000]);
+    rRefdef.vieworg.set([100000, 100000, 100000]);
     assertJson(run("tracepos"), "Tracepos: trace didn't hit anything\n");
   } finally {
-    r_refdef.vieworg.set(origin);
+    rRefdef.vieworg.set(origin);
     vpn.set(forward);
   }
 });

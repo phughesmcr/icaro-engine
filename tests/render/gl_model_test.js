@@ -1,7 +1,7 @@
 // model.ts, mod_shared.ts and gl_model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
 import { assertEqual, assertThrows } from "../support/assert.js";
-import { gl_texfilter } from "../../src/core/draw/gl_texfilter.ts";
+import { glTexFilter } from "../../src/core/draw/gl_texfilter.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/gl_rsurf.ts");
@@ -51,8 +51,8 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
   const spriteDescriptors = Object.getOwnPropertyDescriptors(sprite);
   const aliasDescriptors = Object.getOwnPropertyDescriptors(alias);
   const oldRegistry = glquake._allGameTextures.slice();
-  const oldFilterMin = gl_texfilter.gl_filter_min;
-  const oldFilterMax = gl_texfilter.gl_filter_max;
+  const oldFilterMin = glTexFilter.glFilterMin;
+  const oldFilterMax = glTexFilter.glFilterMax;
   const base = makeTexture("brush base");
   const fullbright = makeTexture("brush fullbright");
   const spriteTexture = makeTexture("sprite");
@@ -126,8 +126,8 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
       "particle registry retention",
     );
 
-    gl_texfilter.gl_filter_min = gl_texfilter_ns.GL_LINEAR_MIPMAP_LINEAR;
-    gl_texfilter.gl_filter_max = gl_texfilter_ns.GL_LINEAR;
+    glTexFilter.glFilterMin = gl_texfilter_ns.GL_LINEAR_MIPMAP_LINEAR;
+    glTexFilter.glFilterMax = gl_texfilter_ns.GL_LINEAR;
     glquake.glUpdateTextureFiltering();
     assertEqual(aliasTexture.needsUpdate, true, "alias filtering update");
     assertEqual(
@@ -161,8 +161,8 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
       glquake._allGameTextures.length,
       ...oldRegistry,
     );
-    gl_texfilter.gl_filter_min = oldFilterMin;
-    gl_texfilter.gl_filter_max = oldFilterMax;
+    glTexFilter.glFilterMin = oldFilterMin;
+    glTexFilter.glFilterMax = oldFilterMax;
   }
 });
 

@@ -26,9 +26,9 @@ import { modLoadMD5MeshModel as modLoadMD5MeshModelMd5 } from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/draw/render.ts";
 import { conPrintf } from "../core/common/common.ts";
 import {
-  Image_FindExternal,
-  Image_LoadExternal,
-  TexMgr_AlphaEdgeFix,
+  imageFindExternal,
+  imageLoadExternal,
+  texmgrAlphaEdgeFix,
 } from "../core/draw/image.ts";
 import {
   _allGameTextures,
@@ -70,7 +70,7 @@ function _asQuakeTexture(texture: THREE.Texture): QuakeTexture {
 // mixes by); without it they are blacked out of the base (world textures,
 // drawn with the fullbright texture as an emissive map).
 // fence marks a world cutout ('{') texture, passed with alpha set (Ironwail's
-// TEXPREF_ALPHA): index 255 is transparent, TexMgr_AlphaEdgeFix recolours
+// TEXPREF_ALPHA): index 255 is transparent, texmgrAlphaEdgeFix recolours
 // those texels, and texture._cutout tells gl_world_meshes.ts to alpha-test it. As in
 // TexMgr_LoadImage8's "detect false alpha cases", a fence texture with no
 // index 255 texel loads opaque.
@@ -115,7 +115,7 @@ export function glLoadTexture(
     // table's entry 255 has alpha 0 (vidSetPalette), so a transparent
     // texel (MF_HOLEY skins, sprites) keeps the palette RGB for the filter
     // and mipmaps to blend, not black. Fence textures replace it below
-    // (TexMgr_AlphaEdgeFix).
+    // (texmgrAlphaEdgeFix).
     const color = d8to24table[palIdx];
     rgba[i * 4] = color & 0xff;
     rgba[i * 4 + 1] = (color >> 8) & 0xff;
@@ -160,13 +160,13 @@ export function glLoadTexture(
         // A world layer is opaque black elsewhere: its alpha 1 tells the
         // shader the base was blacked out (gl_materials.ts _worldTexel). A
         // fence's is Ironwail's d_8to24table_fbright_fence, which
-        // TexMgr_AlphaEdgeFix averages in. A skin's alpha is its mask.
+        // texmgrAlphaEdgeFix averages in. A skin's alpha is its mask.
         fbRgba[i * 4 + 3] = 255;
       }
     }
 
     if (fence === true && hasTransparent === true) {
-      TexMgr_AlphaEdgeFix(fbRgba, width, height);
+      texmgrAlphaEdgeFix(fbRgba, width, height);
     }
 
     fullbrightTexture = _asQuakeTexture(
@@ -188,7 +188,7 @@ export function glLoadTexture(
   // black-out: the NOBRIGHT fence palette); its mipmaps are plain 2x2 RGBA
   // averages, as WebGL's generateMipmap makes.
   if (fence === true && hasTransparent === true) {
-    TexMgr_AlphaEdgeFix(rgba, width, height);
+    texmgrAlphaEdgeFix(rgba, width, height);
   }
 
   const texture = _asQuakeTexture(
@@ -347,7 +347,7 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
 
 /**
  * Replaces texture, made by glLoadTexture from the 8-bit pixels, with the
- * image file base (Image_FindExternal), and its fullbright layer with the
+ * image file base (imageFindExternal), and its fullbright layer with the
  * image file glow (base's _glow or _luma, or null). mask is true for an alias
  * skin, whose fullbright layer is a mask (glGlowMask).
  *
@@ -404,14 +404,14 @@ export function glLoadExternalTexture(
  * the 8-bit texels, so that keeps the original skin.
  */
 export function glLoadExternalSkin(texture: QuakeTexture, name: string): void {
-  const base = Image_FindExternal(name);
+  const base = imageFindExternal(name);
   if (base === null) {
     return;
   }
 
-  let glow = Image_FindExternal(name + "_glow");
+  let glow = imageFindExternal(name + "_glow");
   if (glow === null) {
-    glow = Image_FindExternal(name + "_luma");
+    glow = imageFindExternal(name + "_luma");
   }
 
   glLoadExternalTexture(texture, base, glow, true);
@@ -433,8 +433,8 @@ async function glInstallExternalTexture(
 ): Promise<void> {
   try {
     const images = await Promise.all([
-      Image_LoadExternal(base),
-      glow !== null ? Image_LoadExternal(glow) : null,
+      imageLoadExternal(base),
+      glow !== null ? imageLoadExternal(glow) : null,
     ]);
     const image = images[0];
     const glowImage = images[1];
@@ -539,7 +539,7 @@ function glCreateFallbackTexture(fallback: Texture): void {
 
 // A 32-bit sprite frame (QSS gl_model.c, spr32): TexMgr_LoadImage's SRC_RGBA
 // with TEXPREF_ALPHA and TEXPREF_NOPICMIP, so no gl_picmip, and
-// TexMgr_AlphaEdgeFix recolours the transparent texels.
+// texmgrAlphaEdgeFix recolours the transparent texels.
 export function glLoadSpriteRGBA(
   name: string,
   width: number,
@@ -547,7 +547,7 @@ export function glLoadSpriteRGBA(
   data: Uint8Array,
 ): QuakeTexture {
   const rgba = data.slice(0, width * height * 4);
-  TexMgr_AlphaEdgeFix(rgba, width, height);
+  texmgrAlphaEdgeFix(rgba, width, height);
 
   const texture = _asQuakeTexture(
     new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat),

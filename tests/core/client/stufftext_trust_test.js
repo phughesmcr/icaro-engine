@@ -38,7 +38,7 @@ import { hostWriteConfiguration } from "../../../src/core/host/host.ts";
 import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { inAttack } from "../../../src/core/client/cl_input.ts";
-import { Fog_GetState } from "../../../src/core/draw/gl_fog.ts";
+import { fogGetState } from "../../../src/core/draw/gl_fog.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
@@ -302,7 +302,7 @@ Deno.test("stufftext: allowed commands from a remote host still run", () => {
   });
   assert(cl.cshifts[CSHIFT_BONUS].percent === 50, "bf ran");
   assert((inAttack.state & 1) === 0, "-attack ran");
-  assert(Fog_GetState().density === 0.5, "fog ran");
+  assert(fogGetState().density === 0.5, "fog ran");
 });
 
 Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect", () => {

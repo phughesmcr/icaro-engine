@@ -74,7 +74,7 @@ function rWarpCreate(): ScreenWarpMaterial {
 }
 
 /**
- * Called by SCR_UpdateScreen right after vRenderView. Warps the 3D view
+ * Called by scrUpdateScreen right after vRenderView. Warps the 3D view
  * rendered this frame when rWaterWarpActive says so. time is cl.time, as in
  * Ironwail R_WarpScaleView, and forceunderwater is cl.forceunderwater. The
  * view is in gl_postprocess.ts's target (none

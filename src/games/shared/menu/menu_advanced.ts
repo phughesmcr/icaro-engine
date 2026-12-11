@@ -134,9 +134,9 @@ export function M_Menu_Advanced_f(): void {
 // labels reach x 16, where the plaque is drawn
 function M_Advanced_DrawHeader(title: string, plaque: boolean) {
   if (plaque === true) {
-    M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
+    M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
   }
-  const p = qc_services.Draw_CachePic(menu_game.pics.options);
+  const p = qc_services.drawCachePic(menu_game.pics.options);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
   M_PrintWhite((320 - title.length * 8) >> 1, 32, title);
 }

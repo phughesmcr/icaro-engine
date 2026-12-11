@@ -807,7 +807,7 @@ export function urlCfgLobbyServer(raw: unknown): string | null {
   return u.protocol === "ws:" ? null : lobby;
 }
 
-// SCR_ModalMessage draws 40 characters of a line and drops the rest
+// scrModalMessage draws 40 characters of a line and drops the rest
 const LOBBY_PROMPT_WIDTH = 38;
 
 /**

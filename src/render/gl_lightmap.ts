@@ -50,7 +50,7 @@ import {
 } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
 import { stainChangedSurfaces } from "../core/client/part_stain.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 
 /** three's WebGLBackend, whose copyTextureToTexture rUploadLightmapRect calls. */
 interface WebGLLightmapBackend extends RendererBackendLike {
@@ -236,7 +236,7 @@ export function rUpdateSurfaceLightmap(fa: MSurface): void {
 
 /** @see WinQuake/gl_rsurf.c R_AddDynamicLights */
 export function rAddDynamicLights(surf: MSurface): void {
-  const clDlights = r_bound.r_frame !== null ? r_bound.r_frame.dlights : null;
+  const clDlights = rBound.rFrame !== null ? rBound.rFrame.dlights : null;
   if (!clDlights) return;
 
   const smax = (surf.extents[0] >> surf.lmshift) + 1;
@@ -491,7 +491,7 @@ export function rUpdateLightmapUniforms(): void {
   // C code: r_fullbright.value || !cl.worldmodel->lightdata. This checks the
   // world's lightdata, not a surface's samples: a surface without samples in a
   // lit world is dark, not fullbright.
-  const world = r_bound.r_world !== null ? r_bound.r_world.worldmodel : null;
+  const world = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
   const full = r_fullbright.value !== 0 ||
     (world !== null && world !== undefined && world.lightdata == null);
   glSetFullLight(
@@ -937,7 +937,7 @@ export function rSetLightmapFormat(litfile: boolean): void {
  * the planes' data, the surfaces' samples and the block textures.
  */
 export function rBuildLightmapPlanes(
-  clRef: NonNullable<typeof r_bound.r_world>,
+  clRef: NonNullable<typeof rBound.rWorld>,
   litfile: boolean,
 ): void {
   // The planes the map needs: its mono samples fit one; coloured ones take a

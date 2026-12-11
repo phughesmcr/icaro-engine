@@ -42,11 +42,12 @@ export const r_nolerp_list: CvarDesc = {
   value: 0,
 };
 
-// refdef_t -- refresh definition
+// RefDef -- refresh definition
 //
 // !!! if this is changed, it must be changed in asm_draw.h too !!!
 
-export class refdef_t {
+/** @see WinQuake/render.h refdef_t */
+export class RefDef {
   declare vrect: VRect;
   declare vrectScale: number;
   declare aliasvrect: VRect;
@@ -57,12 +58,18 @@ export class refdef_t {
   declare vrectrightedge: number;
   declare fvrectx: number;
   declare fvrecty: number;
-  declare fvrectx_adj: number;
-  declare fvrecty_adj: number;
-  declare vrect_x_adj_shift20: number;
-  declare vrectright_adj_shift20: number;
-  declare fvrectright_adj: number;
-  declare fvrectbottom_adj: number;
+  /** @see WinQuake/render.h refdef_t.fvrectx_adj */
+  declare fvrectxAdj: number;
+  /** @see WinQuake/render.h refdef_t.fvrecty_adj */
+  declare fvrectyAdj: number;
+  /** @see WinQuake/render.h refdef_t.vrect_x_adj_shift20 */
+  declare vrectXAdjShift20: number;
+  /** @see WinQuake/render.h refdef_t.vrectright_adj_shift20 */
+  declare vrectrightAdjShift20: number;
+  /** @see WinQuake/render.h refdef_t.fvrectright_adj */
+  declare fvrectrightAdj: number;
+  /** @see WinQuake/render.h refdef_t.fvrectbottom_adj */
+  declare fvrectbottomAdj: number;
   declare fvrectright: number;
   declare fvrectbottom: number;
   declare horizontalFieldOfView: number;
@@ -70,8 +77,8 @@ export class refdef_t {
   declare yOrigin: number;
   declare vieworg: Float32Array;
   declare viewangles: Float32Array;
-  declare fov_x: number;
-  declare fov_y: number;
+  declare fovX: number;
+  declare fovY: number;
   declare ambientlight: number;
 
   constructor() {
@@ -85,12 +92,12 @@ export class refdef_t {
     this.vrectrightedge = 0; // rightmost right edge we care about
     this.fvrectx = 0;
     this.fvrecty = 0; // for floating-point compares
-    this.fvrectx_adj = 0;
-    this.fvrecty_adj = 0; // left and top edges, for clamping
-    this.vrect_x_adj_shift20 = 0; // (vrect.x + 0.5 - epsilon) << 20
-    this.vrectright_adj_shift20 = 0; // (vrectright + 0.5 - epsilon) << 20
-    this.fvrectright_adj = 0;
-    this.fvrectbottom_adj = 0; // right and bottom edges, for clamping
+    this.fvrectxAdj = 0;
+    this.fvrectyAdj = 0; // left and top edges, for clamping
+    this.vrectXAdjShift20 = 0; // (vrect.x + 0.5 - epsilon) << 20
+    this.vrectrightAdjShift20 = 0; // (vrectright + 0.5 - epsilon) << 20
+    this.fvrectrightAdj = 0;
+    this.fvrectbottomAdj = 0; // right and bottom edges, for clamping
     this.fvrectright = 0; // rightmost edge, for Alias clamping
     this.fvrectbottom = 0; // bottommost edge, for Alias clamping
     this.horizontalFieldOfView = 0; // at Z = 1.0, this many X is visible
@@ -101,8 +108,8 @@ export class refdef_t {
     this.vieworg = new Float32Array(3);
     this.viewangles = new Float32Array(3);
 
-    this.fov_x = 0;
-    this.fov_y = 0;
+    this.fovX = 0;
+    this.fovY = 0;
 
     this.ambientlight = 0;
   }
@@ -110,7 +117,8 @@ export class refdef_t {
 
 // Globals
 
-export const r_refdef = new refdef_t();
+/** @see QuakeSpasm Quake/gl_rmain.c r_refdef */
+export const rRefdef = new RefDef();
 
 // Registered by SCR_Init (GLQuake never registered it; Ironwail does in
 // gl_rmisc.c R_Init). Fitz, QS and Ironwail default to 1 and archive it; 0
@@ -157,7 +165,8 @@ export const cl_gun_z: CvarDesc = {
 };
 
 // view origin
-export const r_origin = new Float32Array(3);
+/** @see QuakeSpasm Quake/gl_rmain.c r_origin */
+export const rOrigin = new Float32Array(3);
 export const vpn = new Float32Array(3); // view plane normal (forward)
 export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector

@@ -217,12 +217,12 @@ from running the engine without each file, except where it says so.
 | File                                 | Loaded by                                                                  | Fails how                                                                                                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `gfx/pop.lmp`                        | `comCheckRegistered` (`src/core/common/common.ts`), from `comInit` in hostInit | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `comModified` (`COM_LoadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`comBaseIsOwnData`). See below. |
-| `gfx/palette.lmp` (768 bytes)        | `hostInit` (`host.ts`)                                                    | Warns. In the browser `vidInit` and `Draw_Init` then have no palette; what that draws was not tried.                                                                                      |
+| `gfx/palette.lmp` (768 bytes)        | `hostInit` (`host.ts`)                                                    | Warns. In the browser `vidInit` and `drawInit` then have no palette; what that draws was not tried.                                                                                      |
 | `gfx/colormap.lmp`                   | `hostInit`                                                                | Warns. Needed for lit alias models and the player colour translation.                                                                                                                      |
-| `gfx.wad`                            | `loadWad` (`client/cl_host.ts`), client hosts only                         | **Fatal** (`W_LoadWadFile: couldn't load gfx.wad`, as in C). Hosts with no client never load it.                                                                                           |
-| `conchars` lump (128×128)            | `Draw_Init` (`gl_draw.ts`)                                                 | **Fatal**, as above.                                                                                                                                                                       |
-| `gfx/conback.lmp` (320×200)          | `Draw_Init`                                                                | Warns ("Couldn't load gfx/conback.lmp"); the console has no background.                                                                                                                    |
-| `disc`, `backtile` lumps             | `Draw_Init`                                                                | Warns; `Draw_Pic` skips a null pic.                                                                                                                                                        |
+| `gfx.wad`                            | `loadWad` (`client/cl_host.ts`), client hosts only                         | **Fatal** (`wLoadWadFile: couldn't load gfx.wad`, as in C). Hosts with no client never load it.                                                                                           |
+| `conchars` lump (128×128)            | `drawInit` (`gl_draw.ts`)                                                 | **Fatal**, as above.                                                                                                                                                                       |
+| `gfx/conback.lmp` (320×200)          | `drawInit`                                                                | Warns ("Couldn't load gfx/conback.lmp"); the console has no background.                                                                                                                    |
+| `disc`, `backtile` lumps             | `drawInit`                                                                | Warns; `drawPic` skips a null pic.                                                                                                                                                        |
 | `quake.rc`                           | `hostInit` (`exec quake.rc`)                                              | Not tried. `exec` prints that it can't find it, and then nothing runs `default.cfg`, so no keys are bound but the WASD set `hostInit` adds.                                               |
 | `default.cfg`                        | `exec default.cfg` in `quake.rc`                                           | Optional: `exec` (`src/core/console/cmd_system.ts`) falls back to the game module's embedded copy (`default_cfg.ts` in its folder), as Ironwail does with QuakeSpasm's.                      |
 | `sound/misc/talk.wav`                | `src/core/console/con_buffer.ts` (wired via `console_host.ts`)             | Warns ("Couldn't load", `snd_mem.ts`) when first played.                                                                                                                                   |
@@ -250,8 +250,8 @@ QuakeSpasm's.
 
 ### Tier 2: menus and HUD
 
-All of these warn and draw nothing when missing (`Draw_PicFromWad` and
-`Draw_CachePic` return null; `Draw_Pic`, `M_DrawPic` and `M_DrawTransPic` skip
+All of these warn and draw nothing when missing (`drawPicFromWad` and
+`drawCachePic` return null; `drawPic`, `M_DrawPic` and `M_DrawTransPic` skip
 null). The base ships all of them so that nothing is missing and a test can say
 so.
 

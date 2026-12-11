@@ -95,7 +95,7 @@ export function autosaveParseMeta(
 export function autosaveOfferDecision(
   state: AutosaveOfferState,
 ): "wait" | "skip" | "offer" {
-  if (state.dedicated === true) return "skip"; // SCR_ModalMessage would answer yes
+  if (state.dedicated === true) return "skip"; // scrModalMessage would answer yes
   if (autosaveUrlBlocksOffer(state.search)) return "skip";
   if (state.connected === true) return "skip"; // the player already started a game
   if (autosaveParseMeta(state.metaText, state.now) === null) return "skip";

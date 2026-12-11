@@ -30,7 +30,7 @@ import { glCreateShowTrisMaterial } from "./gl_materials.ts";
 import type { ShowTrisMaterial } from "./gl_materials.ts";
 import type { DebugEdict } from "../core/draw/render_port.ts";
 import { vidState } from "../platform/vid_state.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 
 /** Ironwail r_showtris (gl_rmain.c): 0 off, 1 through walls, 2 visible only */
 export const r_showtris = { name: "r_showtris", string: "0", value: 0 };
@@ -113,7 +113,7 @@ export function rShowTris(
   scene: THREE.Scene | null,
   camera: THREE.Camera | null,
 ): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   const mode = rShowTrisMode(
     r_showtris.value,
     cl !== null ? cl.maxclients : 0,
@@ -309,9 +309,9 @@ function rEdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
  * @see Ironwail Quake/gl_rmain.c R_ShowBoundingBoxes
  */
 export function rShowBoundingBoxes(camera: THREE.Camera | null): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   // the local server, through the DebugServerView sv_main.ts registers
-  const sv = r_bound.r_debugserver;
+  const sv = rBound.rDebugserver;
   const mode = Math.abs(Math.trunc(r_showbboxes.value));
   if (
     mode === 0 || (cl !== null && cl.maxclients > 1) ||

@@ -16,7 +16,7 @@ import {
   glSetSolidSkySpeed,
   type SkyBoxNodeMaterial,
 } from "./gl_materials.ts";
-import { r_origin } from "../core/draw/render.ts";
+import { rOrigin } from "../core/draw/render.ts";
 import { type SkySurface } from "./glquake.ts";
 import { VERTEXSIZE } from "../core/model/mod_types.ts";
 import { modelState } from "../core/model/model_state.ts";
@@ -54,7 +54,7 @@ function emitSkyPolysQuake(
   layer: number,
 ): THREE.BufferGeometry | null {
   // The UVs are computed in the vertex shader (R_PatchSkyVertexShader) from
-  // r_origin and speedscale, so the geometry is static and built once.
+  // rOrigin and speedscale, so the geometry is static and built once.
 
   // We use two caches per surface: _skyGeoCache (solid layer) and _skyGeoCache2 (alpha layer)
   const cacheKey = layer === 1 ? "_skyGeoCache2" : "_skyGeoCache";
@@ -200,7 +200,7 @@ export function rDrawSkyChain(s: SkySurface): void {
   let solidSpeed = time * 8;
   solidSpeed -= (solidSpeed | 0) & ~127;
   glSetSolidSkySpeed(solidSpeed);
-  glSetSkyOrigin(r_origin[0], r_origin[1], r_origin[2]);
+  glSetSkyOrigin(rOrigin[0], rOrigin[1], rOrigin[2]);
 
   for (let fa: SkySurface | null = s; fa; fa = fa.texturechain) {
     if (!fa.polys) continue;

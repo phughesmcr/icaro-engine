@@ -13,7 +13,7 @@
 
 import type { AgentGame } from "./agent_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
-import type { qpic_t } from "../draw/gl_draw.ts";
+import type { GLPic } from "../draw/gl_draw.ts";
 import type {
   netCanHostInBrowser,
   netCreateRoom,
@@ -140,8 +140,8 @@ export interface GameModule {
   initCommands(): void;
 }
 
-/** A 2D picture the draw functions take: gl_draw.ts qpic_t */
-export type ClientPic = qpic_t | null;
+/** A 2D picture the draw functions take: gl_draw.ts GLPic */
+export type ClientPic = GLPic | null;
 
 /**
  * What the engine gives a game's client half: the renderer, the 2D draw
@@ -152,34 +152,34 @@ export type ClientPic = qpic_t | null;
 export interface ClientServices {
   /** The Renderer port, or null for a host that draws nothing */
   readonly renderer: Renderer | null;
-  readonly Draw_CachePic: (path: string) => ClientPic;
-  readonly Draw_PicFromWad: (name: string) => ClientPic;
-  readonly Draw_Pic: (x: number, y: number, pic: ClientPic) => void;
-  readonly Draw_TransPic: (x: number, y: number, pic: ClientPic) => void;
-  readonly Draw_TransPicTranslate: (
+  readonly drawCachePic: (path: string) => ClientPic;
+  readonly drawPicFromWad: (name: string) => ClientPic;
+  readonly drawPic: (x: number, y: number, pic: ClientPic) => void;
+  readonly drawTransPic: (x: number, y: number, pic: ClientPic) => void;
+  readonly drawTransPicTranslate: (
     x: number,
     y: number,
     pic: ClientPic,
     translation: Uint8Array,
   ) => void;
-  readonly Draw_SubPic: (
+  readonly drawSubPic: (
     x: number,
     y: number,
     pic: ClientPic,
     srcY: number,
     srcH: number,
   ) => void;
-  readonly Draw_Character: (x: number, y: number, num: number) => void;
-  readonly Draw_String: (x: number, y: number, str: string) => void;
-  readonly Draw_Fill: (
+  readonly drawCharacter: (x: number, y: number, num: number) => void;
+  readonly drawString: (x: number, y: number, str: string) => void;
+  readonly drawFill: (
     x: number,
     y: number,
     w: number,
     h: number,
     c: number,
   ) => void;
-  readonly Draw_FadeScreen: () => void;
-  readonly Draw_ConsoleBackground: (lines: number) => void;
+  readonly drawFadeScreen: () => void;
+  readonly drawConsoleBackground: (lines: number) => void;
   /** sLocalSound */
   readonly sLocalSound: (name: string) => void;
   /** Web-only: the platform's pointer lock (in_web.ts) */
@@ -270,7 +270,7 @@ export interface GameClient {
   hudLines(size: number, vrectScale: number): number;
   /**
    * Whether a HUD setting that sizes the view changed since the last call
-   * (SCR_UpdateScreen, every frame), so the refdef must be recalculated
+   * (scrUpdateScreen, every frame), so the refdef must be recalculated
    */
   hudLayoutChanged(): boolean;
   /** Sbar_Changed: redraw the status bar */
@@ -298,13 +298,13 @@ export interface GameClient {
   // The screen, which docs/design/engine-interfaces.md 2.7 puts on GameClient:
   // core's keys.ts and console.ts and host_cmd.ts reach it through here
   // until the engine half of gl_screen.ts moves into core (phase 4D).
-  /** SCR_UpdateScreen */
+  /** scrUpdateScreen */
   updateScreen(): void;
   /** scrBeginLoadingPlaque */
   beginLoadingPlaque(): void;
   /** scrEndLoadingPlaque */
   endLoadingPlaque(): void;
-  /** SCR_ModalMessage */
+  /** scrModalMessage */
   modalMessage(text: string, callback: (yes: boolean) => void): void;
 }
 
@@ -334,7 +334,7 @@ export interface ClientAssets {
   readonly fullLightModels: readonly string[];
   /** The default of r_nolerp_list: models whose frames aren't blended */
   readonly noLerpModels: readonly string[];
-  /** The picture Draw_TransPicTranslate recolours */
+  /** The picture drawTransPicTranslate recolours */
   readonly translatedPic: string | null;
 }
 

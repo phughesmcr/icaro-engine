@@ -175,7 +175,7 @@ async function rWarmupRun(
  * compiling the pipelines the level's first frames will need via
  * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
  * worldmodel); `fog` is the first frame's fog, which the client has already
- * resolved (gl_fog.ts Fog_FillFrame), or null to leave the scene's as is.
+ * resolved (gl_fog.ts fogFillFrame), or null to leave the scene's as is.
  */
 export function rWarmupStart(
   cl: RenderWorld | null,
@@ -206,7 +206,7 @@ export function rWarmupStart(
 
   try {
     if (_test === null && fog !== null) {
-      // The scene's fog as its first frame will have it (Fog_NewMap has read
+      // The scene's fog as its first frame will have it (fogNewMap has read
       // the map's): render objects compiled with other fog state are rebuilt
       // on that frame, which is what compiling them here is meant to avoid.
       rSetupFog(s, fog);

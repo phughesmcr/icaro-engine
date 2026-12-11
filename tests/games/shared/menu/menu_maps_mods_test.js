@@ -44,12 +44,12 @@ const sounds = [];
 const ran = [];
 
 const services = {
-  Draw_CachePic: () => ({ width: 240, height: 112 }),
-  Draw_Pic: () => {},
-  Draw_TransPic: () => {},
-  Draw_SubPic: () => {},
-  Draw_FadeScreen: () => {},
-  Draw_Character: (x, y, code) => {
+  drawCachePic: () => ({ width: 240, height: 112 }),
+  drawPic: () => {},
+  drawTransPic: () => {},
+  drawSubPic: () => {},
+  drawFadeScreen: () => {},
+  drawCharacter: (x, y, code) => {
     if (!screen.has(y)) screen.set(y, new Map());
     screen.get(y).set(x, code);
   },
@@ -58,8 +58,8 @@ const services = {
 };
 
 // The menu is centred in the 2D screen
-const originX = () => (draw.Draw_GetVirtualWidth() - 320) >> 1;
-const originY = () => (draw.Draw_GetVirtualHeight() - 200) >> 1;
+const originX = () => (draw.drawGetVirtualWidth() - 320) >> 1;
+const originY = () => (draw.drawGetVirtualHeight() - 200) >> 1;
 
 /** Draws a frame; returns its rows of text by their y in the 320x200 menu */
 function frame() {
@@ -115,8 +115,8 @@ function sent() {
 }
 
 function pointer(fn, vx, vy) {
-  const w = draw.Draw_GetVirtualWidth();
-  const h = draw.Draw_GetVirtualHeight();
+  const w = draw.drawGetVirtualWidth();
+  const h = draw.drawGetVirtualHeight();
   fn(vx + originX(), vy + originY(), w, h);
 }
 

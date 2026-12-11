@@ -14,7 +14,7 @@
  */
 
 import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS } from "./bspfile.ts";
-import { Image_FindExternal } from "../draw/image.ts";
+import { imageFindExternal } from "../draw/image.ts";
 import { conDPrintf, conPrintf } from "../common/common.ts";
 import { comSkipPath, comStripExtension } from "../common/path.ts";
 import { comFindFile, comGameDirName } from "../pak/pak.ts";
@@ -95,9 +95,9 @@ export function loadExternalTexture(
   // this also replaces the '*' with a '#'
   const name = liquid === true ? "#" + tx.name.substring(1) : tx.name;
 
-  let base = Image_FindExternal("textures/" + mapname + "/" + name);
+  let base = imageFindExternal("textures/" + mapname + "/" + name);
   if (base === null) {
-    base = Image_FindExternal("textures/" + name);
+    base = imageFindExternal("textures/" + name);
   }
   if (base === null) {
     return;
@@ -106,9 +106,9 @@ export function loadExternalTexture(
   let glow: string | null = null;
   if (liquid === false) {
     const found = comStripExtension(base);
-    glow = Image_FindExternal(found + "_glow");
+    glow = imageFindExternal(found + "_glow");
     if (glow === null) {
-      glow = Image_FindExternal(found + "_luma");
+      glow = imageFindExternal(found + "_luma");
     }
   }
 

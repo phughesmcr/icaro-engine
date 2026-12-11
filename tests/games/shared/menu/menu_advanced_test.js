@@ -377,8 +377,8 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     cvar.cvarSet("test_adv_slider", "-70");
     const value = (name) => cvar.cvarFindVar(name).value;
 
-    const w = draw.Draw_GetVirtualWidth();
-    const h = draw.Draw_GetVirtualHeight();
+    const w = draw.drawGetVirtualWidth();
+    const h = draw.drawGetVirtualHeight();
     const tap = (vx, vy) =>
       menu_dispatch.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
     const row = (r) => 48 + r * 8 + 4;

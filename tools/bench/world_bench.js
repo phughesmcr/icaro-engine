@@ -17,8 +17,8 @@ import {
 } from "../../src/core/model/model.ts";
 import { cl } from "../../src/core/client/client.ts";
 import {
-  r_origin,
-  r_refdef,
+  rOrigin,
+  rRefdef,
   vpn,
   vright,
   vup,
@@ -46,7 +46,7 @@ const gl_rmain = await import("../../src/render/gl_rmain.ts");
 const gl_frustum = await import("../../src/render/gl_frustum.ts");
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
-const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
+const { rBindScene } = await import("../../src/core/draw/r_bind.ts");
 const { clFrame, clWorld } = await import(
   "../../src/core/client/cl_frame.ts"
 );
@@ -54,7 +54,7 @@ const { glModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
 const { modRegisterUploader } = await import("../../src/core/model/model.ts");
-R_BindScene(clFrame, clWorld);
+rBindScene(clFrame, clWorld);
 modRegisterUploader(glModelUploader);
 
 await bench_mount([], () => {
@@ -128,12 +128,12 @@ for (const map of MAPS) {
   const angles = new Float32Array(3);
   let views = 0, waterNow = 0, waterGroups = 0, skyNow = 0, skyGroups = 0;
   let waterBatched = 0;
-  r_refdef.fov_x = 90;
-  r_refdef.fov_y = 90;
+  rRefdef.fovX = 90;
+  rRefdef.fovY = 90;
   for (const leaf of spots) {
     const mm = leaf.minmaxs;
     for (let k = 0; k < 3; k++) {
-      r_origin[k] = r_refdef.vieworg[k] = (mm[k] + mm[k + 3]) / 2;
+      rOrigin[k] = rRefdef.vieworg[k] = (mm[k] + mm[k + 3]) / 2;
     }
     for (let yaw = 0; yaw < 360; yaw += 90) {
       angles[1] = yaw;
@@ -142,7 +142,7 @@ for (const map of MAPS) {
       rState.rViewLeaf = leaf;
       rState.rOldViewLeaf = null;
       gl_rsurf.rMarkLeaves();
-      gl_frustum.modelorg.set(r_origin);
+      gl_frustum.modelorg.set(rOrigin);
       ++rState.rFrameCount;
       gl_rsurf.rRecursiveWorldNode(world.nodes[0]);
       views++;

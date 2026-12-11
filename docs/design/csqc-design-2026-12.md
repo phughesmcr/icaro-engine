@@ -209,12 +209,12 @@ VM sorts for itself, since core may not import the game's `sbar.ts`.
 ## Drawing, and the classic HUD
 
 The CSQC canvas is the screen from its top left, scaled by
-`CLAMP(1, scr_sbarscale, width / 320)`, which is what `Draw_SetCanvasScale`
-already does for the status bar. `drawsetcliparea` has `Draw_SetClipRect`.
-`gl_draw.ts` has the rest: `Draw_SubPicScaled` (a pic or part of one at any
-size, in a colour with alpha), `Draw_CharacterEx`, `Draw_RawStringEx`,
-`Draw_MarkupStringEx`, `Draw_GetStringWidth`, `Draw_FillEx` and
-`Draw_CachePicQC`. Tinted copies are cached in a fixed number of slots
+`CLAMP(1, scr_sbarscale, width / 320)`, which is what `drawSetCanvasScale`
+already does for the status bar. `drawsetcliparea` has `drawSetClipRect`.
+`gl_draw.ts` has the rest: `drawSubPicScaled` (a pic or part of one at any
+size, in a colour with alpha), `drawCharacterEx`, `drawRawStringEx`,
+`drawMarkupStringEx`, `drawGetStringWidth`, `drawFillEx` and
+`drawCachePicQC`. Tinted copies are cached in a fixed number of slots
 (`draw_tint.ts`), never made each frame; a missing pic is remembered, not
 retried or printed each frame. `gfx/name` with no extension is a `gfx.wad` lump,
 as in `DrawQC_CachePic`. A bare name also finds a wad pic the engine has already
