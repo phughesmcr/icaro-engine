@@ -33,7 +33,7 @@ its file name.
 
 - A new check is a behaviour change. One that rejects content `dev` accepts
   needs a reference that rejects it too, or a reason in a comment and the PR
-  body. Damaged content raises `comHostError`, not `Sys_Error`, unless the
+  body. Damaged content raises `comHostError`, not `sysError`, unless the
   reference's own check is fatal.
 - Keep `declare` fields on hot structs (`Cvar`, `Edict`, `Entity`, BSP and
   model structs), so TypeScript emits no initializers that change V8's hidden
