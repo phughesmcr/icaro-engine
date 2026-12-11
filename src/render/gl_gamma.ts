@@ -39,6 +39,8 @@ import {
   rPostprocessSource,
 } from "./gl_postprocess.ts";
 import { rBound } from "../core/draw/r_bind.ts";
+import { rState } from "./r_state.ts";
+import { rWaterWarpActive } from "./gl_screenwarp.ts";
 
 interface GammaPass {
   scene: THREE.Scene;
@@ -105,8 +107,9 @@ function rGammaContextRestored(): void {
 /**
  * Whether rRenderView should draw the view off-screen (gl_postprocess.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
- * r_softemu), r_waterwarp 1, whose warp waits on rMarkLeaves to know if
- * the eye is in a liquid, or a render scale below 1 (Ironwail's r_scale draws
+ * r_softemu), r_waterwarp 1 with the eye in a liquid (the view leaf is the
+ * eye's, set by rBeginView before the view is drawn; Ironwail's water_warp),
+ * or a render scale below 1 (Ironwail's r_scale draws
  * the view into a smaller framebuffer that R_WarpScaleView stretches back).
  * Never in WebXR.
  */
@@ -116,7 +119,11 @@ export function rPostprocessWanted(): boolean {
   return vidState.vidRenderScale < 1 ||
     rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) ||
     rSoftEmuActive() !== 0 ||
-    (r_waterwarp.value !== 0 && r_waterwarp.value <= 1);
+    (rState.rViewLeaf !== null && rWaterWarpActive(
+      r_waterwarp.value,
+      rState.rViewLeaf.contents,
+      rBound.rFrame.forceunderwater,
+    ));
 }
 
 vidRegisterContextRestoredHook(rGammaContextRestored);

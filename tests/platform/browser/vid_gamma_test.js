@@ -29,6 +29,10 @@ const {
 } = await import("../../../src/render/gl_postprocess.ts");
 const { v_contrast } = await import("../../../src/core/client/view.ts");
 const { r_waterwarp } = await import("../../../src/core/draw/render.ts");
+const { rState } = await import("../../../src/render/r_state.ts");
+const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
+  "../../../src/core/model/bspfile.ts"
+);
 // The renderer reads gamma and contrast from the frame, which vRenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, clFrame } = await import(
@@ -215,13 +219,18 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
   const oldGamma = clFrame.v_gamma;
   const oldContrast = clFrame.v_contrast;
   const oldWarp = r_waterwarp.value;
+  const oldLeaf = rState.rViewLeaf;
   const r = gammaRenderer();
   try {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
     r_waterwarp.value = 1;
-    // the warp needs the view off-screen even out of a liquid
+    // the warp needs the view off-screen only while the eye is in a liquid
+    // (Ironwail's water_warp), so r_waterwarp 1 by default costs nothing in air
+    rState.rViewLeaf = { contents: CONTENTS_EMPTY };
+    assertEqual(rPostprocessWanted(), false, "not wanted in air");
+    rState.rViewLeaf = { contents: CONTENTS_WATER };
     assertEqual(rPostprocessWanted(), true, "wanted for the warp");
     renderView(r, 64, 48);
     rGammaCorrect();
@@ -229,7 +238,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     assertEqual(r.renders[0].gamma, 1, "gamma 1");
     assertEqual(r.renders[0].contrast, 1, "contrast 1");
 
-    // Ironwail's r_waterwarp 2 warps the world's texture coordinates instead
+    // r_waterwarp 2 wobbles the FOV instead (gl_rmain.ts rSetupFrame)
     r_waterwarp.value = 2;
     assertEqual(rPostprocessWanted(), false, "not for r_waterwarp 2");
   } finally {
@@ -238,6 +247,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
     r_waterwarp.value = oldWarp;
+    rState.rViewLeaf = oldLeaf;
   }
 });
 

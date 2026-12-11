@@ -101,8 +101,11 @@ when it loaded (its lightmaps are then RGB), else grey.
 - Scripted particles add nothing while the game is paused.
   Quakespasm-Spiked keeps adding to a lightning beam, and spawns a type's
   `countextra` and `die 0` particles.
-- `r_lerpmodels`, `r_lerpmove` and `r_waterwarp` default to 0; QuakeSpasm and
-  Ironwail use 1.
+- `r_lerpmodels` and `r_lerpmove` default to 0; QuakeSpasm and Ironwail use 1.
+- `r_waterwarp` defaults to 1, as QuakeSpasm and Ironwail do, but its modes
+  follow Ironwail's: 1 warps the finished view (a full-screen pass, only while
+  the eye is in a liquid), 2 wobbles the FOV, which is QuakeSpasm's only mode,
+  so QuakeSpasm's 1 is 2 here.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
   GLQuake draws flash blends.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
