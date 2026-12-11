@@ -124,6 +124,12 @@ function mUnbindCommand(command: string) {
 
 /** @see WinQuake/menu.c M_Menu_Keys_f */
 export function mMenuKeysF(): void {
+  // a game's rows can change with its game directories, as Ironwail's
+  // M_Keys_Populate refills them on entry: keep the cursor on one
+  if (mKeysCursor >= menuGame.bindnames.length) {
+    mKeysCursor = menuGame.bindnames.length - 1;
+    mKeysAutoScroll();
+  }
   setKeyDest(key_menu);
   menuState.mState = m_keys;
   menuState.mEntersound = true;

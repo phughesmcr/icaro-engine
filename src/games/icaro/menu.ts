@@ -277,7 +277,7 @@ function mCreditsDraw() {
   mPrint(16, 80, "Quake, by id Software");
   mPrint(16, 90, "QuakeSpasm and Ironwail");
   mPrintWhite(16, 110, "Colours");
-  mPrint(16, 122, "LibreQuake's palette");
+  mPrint(16, 122, "Quake's palette (public domain)");
   mPrintWhite(16, SOURCE_TOP, "Source code");
   mPrint(16, SOURCE_TOP + 10, "github.com/phughesmcr/icaro-engine");
 }

@@ -29,7 +29,8 @@ follows them.
   choose the basedir, for usability and testing (step 11). Which basedir a first
   visit starts in was decided on 2026-12-03, below.
 - **The palette: LibreQuake's.** Its `palette.lmp` (BSD 3-clause) is committed,
-  with an entry in `THIRD_PARTY.md` and LibreQuake's licence text.
+  with an entry in `THIRD_PARTY.md` and LibreQuake's licence text. (Superseded:
+  Decisions, 2026-12-11.)
 - **`pop.lmp`: none.** Icaro's own pak is exempt from the "modified" check
   instead of shipping a generated `pop.lmp`. That is a deliberate deviation from
   id's `common.c`, noted in a code comment and in the PR that makes it (step 1).
@@ -71,6 +72,15 @@ follows them.
   none. `base/qc/progs.sha256` records the hash of the sources it was compiled
   from, and a test compares it. No compiler version or compiled bytes are
   pinned, and the pak still has no pinned size or SHA-256.
+
+## Decisions, 2026-12-11
+
+- **The palette: Quake's, public domain.** John Carmack stated that Quake's
+  palette is public domain ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
+  `base/gfx/palette.lmp` keeps the same 768 bytes, which were already id's, but
+  is now credited as id's palette rather than LibreQuake's copy of it. The pak
+  no longer ships LibreQuake's licence text (`docs/librequake-copying`), which
+  was there only for the palette.
 
 ## What the engine loads, and what happens when it's missing
 
@@ -172,7 +182,7 @@ and `sell.lmp` are 64 KB each), `progs.dat` 332 KB, `menu1.wav` 135 KB,
 `wind2.wav` 706 KB. Copying LibreQuake's files would not make a small base.
 
 LibreQuake's `gfx/palette.lmp` hashed byte-identical to id's (`id1/PAK0.PAK`,
-compared locally, nothing copied). Its `colormap.lmp` differs (16,384 bytes
+compared locally). Its `colormap.lmp` differs (16,384 bytes
 against id's 16,385).
 
 ## Where each item comes from
@@ -184,11 +194,12 @@ code (GPL-2, like the engine; no new licence), Icaro's own hand-made art
 `src/platform/librequake_release.ts` names. Every third-party item gets a
 `THIRD_PARTY.md` entry in the PR that adds it, and a BSD 3-clause item ships its
 licence text beside it, in the repository and in the pak (`docs/` in the pak, as
-the room image does).
+the room image does). The one exception is the palette, which is id's and in
+the public domain (Decisions, 2026-12-11).
 
 | Item                                   | Source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Licence                |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `gfx/palette.lmp`                      | LibreQuake's, committed as the 768-byte lump (`base/gfx/palette.lmp`, with its licence text in `base/docs/`). Quake content's textures and skins are palette indices, and the engine and content assume Quake's fullbright range (224–255) and colour ranges, so an original palette would break mods run on the base.                                                                                                                                                                                                                                                                                  | BSD 3-clause (decided) |
+| `gfx/palette.lmp`                      | Quake's, committed as the 768-byte lump (`base/gfx/palette.lmp`). Quake content's textures and skins are palette indices, and the engine and content assume Quake's fullbright range (224–255) and colour ranges, so a palette of Icaro's own would break mods run on the base.                                                                                                                                                                                                                                                                                                                         | Public domain          |
 | `gfx/colormap.lmp`                     | Generated from the palette: 64 light levels, nearest colour, fullbrights unshaded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Icaro's                |
 | `gfx/pop.lmp`                          | None: `icaro-module.txt` in the pak lifts the registered check.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                      |
 | `conchars`                             | Icaro's own 8×8 glyphs, committed as a text bitmap (one `#`/`.` grid per glyph); the coloured half (128–255) and Quake's special glyphs (console separators, slider, brackets, gold digits) generated by recolouring and drawing.                                                                                                                                                                                                                                                                                                                                                                       | Icaro's                |

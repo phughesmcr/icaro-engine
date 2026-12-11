@@ -73,7 +73,7 @@ export const quakeProducts: PlatformProducts = Object.freeze({
       has: Object.freeze(["mg-dawn.nfo"]),
       bots: "required",
       dir: "rerelease/mg3",
-      label: "Dimension of the Doomed",
+      label: "Dawn of the Machine",
     }),
     Object.freeze({
       has: Object.freeze(["maps/horde1.bsp"]),
@@ -139,7 +139,7 @@ export const quakeProducts: PlatformProducts = Object.freeze({
       }),
       Object.freeze({
         dir: "rerelease/mg3",
-        label: "Dimension of the Doomed",
+        label: "Dawn of the Machine",
         query: "?base=rerelease&game=mg3",
       }),
       Object.freeze({
@@ -160,7 +160,7 @@ export const quakeProducts: PlatformProducts = Object.freeze({
       rogue: "Dissolution of Eternity",
       quoth: "Quoth",
       mg1: "Dimension of the Machine",
-      mg3: "Dimension of the Doomed",
+      mg3: "Dawn of the Machine",
       dopa: "Dimension of the Past",
       ctf: "Capture the Flag",
     }),

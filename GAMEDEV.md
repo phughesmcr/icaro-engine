@@ -199,7 +199,7 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
 - Distributing a changed engine, or any desktop build, means offering its
   complete source under the GPL; a public fork does that.
 - LibreQuake's art keeps its BSD licence and credits; id's data is never
-  shipped. [THIRD_PARTY.md](THIRD_PARTY.md) lists what else Icaro uses.
+  shipped, apart from Quake's palette in the base, which is public domain. [THIRD_PARTY.md](THIRD_PARTY.md) lists what else Icaro uses.
 
 ## Not yet
 

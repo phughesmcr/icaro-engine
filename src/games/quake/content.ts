@@ -1,4 +1,4 @@
-// Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c
+// Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
 // Quake's GameContent (src/core/game/game_module.ts): id's mission packs and Quoth,
 // and the picture that only the registered version has. The entry points
 // install it before they read the arguments (comSetContent), whichever game
@@ -17,6 +17,11 @@ interface QuakeArgsState {
   rogue: boolean;
   /** -hipnotic, -quoth, or -game hipnotic / quoth */
   hipnotic: boolean;
+  /**
+   * -game mg3, the rerelease's Dawn of the Machine; not a mission pack
+   * @see Ironwail Quake/common.c mg3
+   */
+  mg3: boolean;
 }
 
 /**
@@ -27,6 +32,7 @@ export const quakeArgsState: QuakeArgsState = {
   standardQuake: true,
   rogue: false,
   hipnotic: false,
+  mg3: false,
 };
 
 // this graphic needs to be in the pak file to use registered features
@@ -64,6 +70,7 @@ export const quakeContent: GameContent = {
     const hipnotic = dirs.includes("hipnotic") || dirs.includes("quoth");
     quakeArgsState.rogue = rogue;
     quakeArgsState.hipnotic = hipnotic;
+    quakeArgsState.mg3 = dirs.includes("mg3");
     quakeArgsState.standardQuake = rogue === false && hipnotic === false;
   },
 };

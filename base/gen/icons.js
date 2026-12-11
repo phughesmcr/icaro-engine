@@ -79,7 +79,7 @@ function outline(t) {
 
 /**
  * Colour keys: the palette index of each tone (outline, dark, mid, light,
- * white, accent), for LibreQuake's palette.
+ * white, accent), for Quake's palette.
  */
 export const KEYS = {
   grey: [1, 4, 8, 12, 15, 95],

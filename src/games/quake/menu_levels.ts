@@ -309,7 +309,7 @@ const MOD_TITLES: Record<string, string> = {
   dopa: "Dimension of the Past",
   hipnotic: "Scourge of Armagon",
   mg1: "Dimension of the Machine",
-  mg3: "Dimension of the Doomed",
+  mg3: "Dawn of the Machine",
   quoth: "Quoth",
   rogue: "Dissolution of Eternity",
 };
