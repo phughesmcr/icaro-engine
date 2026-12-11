@@ -16,7 +16,7 @@ decisions behind it are in [base-content](../base-content.md).
 | Base pak: console, menus, HUD, sounds, QuakeC, two rooms | done | steps 1 to 10 |
 | Engine pak, mounted under every game | done | #496 |
 | The base as the launcher's first Play | done | #503; replaced step 11 |
-| Quake's public-domain palette, without LibreQuake's licence text | done | PR pending |
+| Quake's public-domain palette, without LibreQuake's licence text | done | #1032 |
 
 ## Projects
 
