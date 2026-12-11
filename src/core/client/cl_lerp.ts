@@ -28,6 +28,7 @@ import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { hostTiming } from "../host/host_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
+import { CL_INTERP_RATIO_MAX } from "../common/protocol_defs.ts";
 
 /** Snapshots kept: a power of two, 0.5 s at 60 Hz */
 const LERP_SNAPSHOTS = 32;
@@ -183,8 +184,11 @@ export function clLerpUpdate(enabled: boolean): boolean {
     _fromSeq = -1;
     return false;
   }
-  const target = hostTiming.realtime + _offset -
-    cl_interp_ratio.value * _interval;
+  // capped: the server rewinds shots no further back (sv_antilag.ts)
+  const ratio = cl_interp_ratio.value < CL_INTERP_RATIO_MAX ?
+    cl_interp_ratio.value :
+    CL_INTERP_RATIO_MAX;
+  const target = hostTiming.realtime + _offset - ratio * _interval;
   if (_renderSet === false || Math.abs(target - _render) > LERP_RESET) {
     _render = target;
     _renderSet = true;

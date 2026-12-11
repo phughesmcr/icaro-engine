@@ -222,3 +222,46 @@ Deno.test("a player that isn't solid now isn't hit where it was", async () => {
     assert(shoot(s, shooter, start, then) !== target, "dead now");
   });
 });
+
+Deno.test("a view time older than the acknowledged snapshot allows is held to the window", async () => {
+  const { svAntilagClampViewtime, ANTILAG_NONE } = await import(
+    "../../../src/core/server/sv_antilag.ts"
+  );
+  const { Client } = await import("../../../src/core/server/server.ts");
+  const { CL_INTERP_RATIO_MAX } = await import(
+    "../../../src/core/common/protocol_defs.ts"
+  );
+  const client = new Client();
+  assertEqual(svAntilagClampViewtime(client, 3), 3, "no acknowledgement yet");
+  client.antilagAckTime = 10;
+  client.antilagInterval = 0.05;
+  const earliest = 10 - (CL_INTERP_RATIO_MAX + 1) * 0.05 - 0.1;
+  assertNear(svAntilagClampViewtime(client, 9.5), earliest, 1e-9, "held");
+  assertEqual(svAntilagClampViewtime(client, 9.9), 9.9, "within the window");
+  assertEqual(
+    svAntilagClampViewtime(client, ANTILAG_NONE),
+    ANTILAG_NONE,
+    "no view time stays none",
+  );
+});
+
+Deno.test("an acknowledgement records its snapshot's send time and the interval before it", async () => {
+  const { svAntilagNoteAck } = await import(
+    "../../../src/core/server/sv_antilag.ts"
+  );
+  const { Client } = await import("../../../src/core/server/server.ts");
+  const { PE_UPDATE_MASK } = await import(
+    "../../../src/core/common/protocol_defs.ts"
+  );
+  const client = new Client();
+  for (let seq = 0; seq < 300; seq++) {
+    client.frames[seq & PE_UPDATE_MASK].senttime = seq / 60;
+  }
+  client.outgoingSequence = 300;
+  svAntilagNoteAck(client, 297 & 255);
+  assertNear(client.antilagAckTime, 297 / 60, 1e-9, "its send time");
+  assertNear(client.antilagInterval, 1 / 60, 1e-9, "the interval");
+  svAntilagNoteAck(client, 300 & 255); // the frame being built
+  svAntilagNoteAck(client, (300 - 60) & 255); // overwritten in the frames
+  assertNear(client.antilagAckTime, 297 / 60, 1e-9, "kept");
+});

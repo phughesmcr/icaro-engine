@@ -377,6 +377,8 @@ export function svSendServerinfo(client: Client): void {
 
   // the client restarts its move sequences with the level
   client.moveSequence = -1;
+  // and its snapshots: sv.time starts again
+  client.antilagAckTime = -1;
   // and its player runs with the frame until its first move of the level
   client.runsMoves = false;
   // and its budget: the last level's bytes are long gone

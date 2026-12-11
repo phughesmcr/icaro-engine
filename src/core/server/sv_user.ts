@@ -3,7 +3,13 @@
 
 import { sysPrintf } from "../../platform/sys.ts";
 import { MOVE_NOMONSTERS, svMoveInto, Trace } from "./world.ts";
-import { ANTILAG_NONE, svAntilagBegin, svAntilagEnd } from "./sv_antilag.ts";
+import {
+  ANTILAG_NONE,
+  svAntilagBegin,
+  svAntilagClampViewtime,
+  svAntilagEnd,
+  svAntilagNoteAck,
+} from "./sv_antilag.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
   cbufInsertText,
@@ -821,7 +827,7 @@ export function svRunCmd(client: Client, m: SvMove): number {
     hostTiming.hostFrametime = step * 0.001;
     if (globals !== null) globals.frametime = hostTiming.hostFrametime;
     // revision 6: its shots find the others where its frame drew them
-    svAntilagBegin(client.edict!, m.viewtime);
+    svAntilagBegin(client.edict!, svAntilagClampViewtime(client, m.viewtime));
     for (let i = 0; i < steps && client.active; i++) {
       svApplyMove(client, m, i === 0 ? m.impulse : 0);
       svClientThink(client);
@@ -1044,6 +1050,7 @@ export function svReadClientMessage(client: Client): boolean {
 
         case clc_delta:
           client.deltaSequence = msgReadByte();
+          svAntilagNoteAck(client, client.deltaSequence);
           break;
 
         case clc_icaro_ext: {
