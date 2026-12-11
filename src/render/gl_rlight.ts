@@ -10,7 +10,14 @@ import {
 } from "../core/model/bsp_lightgrid.ts";
 import { modLeafPVS } from "../core/model/mod_shared.ts";
 import { modPointInLeaf } from "../core/model/model.ts";
-import { SURF_DRAWTILED } from "../core/model/mod_types.ts";
+import {
+  SURF_DRAWLAVA,
+  SURF_DRAWSLIME,
+  SURF_DRAWTELE,
+  SURF_DRAWTILED,
+  SURF_DRAWTURB,
+  SURF_DRAWWATER,
+} from "../core/model/mod_types.ts";
 import {
   dotProduct,
   type Vec3Read,
@@ -24,8 +31,10 @@ import {
   gl_flashblend,
   mod_lightgrid,
   r_dynamic,
+  r_novis,
 } from "./glquake.ts";
 import {
+  CONTENTS_SOLID,
   MAXLIGHTMAPS,
   PLANE_X,
   PLANE_Y,
@@ -349,7 +358,7 @@ export const r_dlightpvs: CvarDesc = {
 const _pvsRows: Uint8Array[] = [];
 const _pvsOrigin: Float32Array[] = [];
 const _pvsWorld: (Model | null)[] = [];
-// 1: the row filters (0: the light is unfiltered: solid leaf or no vis data)
+// 1: the row filters (0: the light is unfiltered: solid leaf)
 const _pvsFilters = new Uint8Array(MAX_DLIGHTS);
 for (let i = 0; i < MAX_DLIGHTS; i++) {
   _pvsRows[i] = new Uint8Array(0);
@@ -360,18 +369,101 @@ for (let i = 0; i < MAX_DLIGHTS; i++) {
 // need no clearing between lights or frames.
 let _pvsStamp = 0;
 
-/** Whether `r_dlightpvs` applies to `world`: it needs leafs and PVS data. */
+const LIQUID_SURFS = SURF_DRAWWATER | SURF_DRAWTELE | SURF_DRAWSLIME |
+  SURF_DRAWLAVA;
+
+// Whether each leaf holds a liquid surface the map's PVS can't see across,
+// for the world and transparency mask it was worked out for.
+const _opaqueWaterLeafs = new Map<MLeaf, boolean>();
+let _opaqueWaterWorld: Model | null = null;
+let _opaqueWaterMask = 0;
+
+/**
+ * Whether `leaf` holds a liquid surface whose type isn't vis-transparent
+ * (`Model.contentstransparent`, from modCheckWaterVis): the map's PVS then
+ * doesn't connect the water and the air on either side of it, so a light or an
+ * entity there is judged by a fat PVS or not at all, as the view does
+ * (gl_rsurf.ts rLeafNearWaterPortal).
+ * @see QuakeSpasm Quake/r_world.c R_MarkSurfaces nearwaterportal
+ */
+function leafHasOpaqueWater(leaf: MLeaf, world: Model): boolean {
+  const mask = world.contentstransparent;
+  if (_opaqueWaterWorld !== world || _opaqueWaterMask !== mask) {
+    _opaqueWaterLeafs.clear();
+    _opaqueWaterWorld = world;
+    _opaqueWaterMask = mask;
+  }
+  let opaque = _opaqueWaterLeafs.get(leaf);
+  if (opaque === undefined) {
+    opaque = false;
+    const marks = leaf.firstmarksurface;
+    if (marks !== 0) {
+      for (let i = 0; i < leaf.nummarksurfaces; i++) {
+        const flags = marks[i].flags;
+        if ((flags & SURF_DRAWTURB) === 0) continue;
+        const liquid = flags & LIQUID_SURFS;
+        if (liquid === 0 || (liquid & ~mask) !== 0) {
+          opaque = true;
+          break;
+        }
+      }
+    }
+    _opaqueWaterLeafs.set(leaf, opaque);
+  }
+  return opaque;
+}
+
+/**
+ * Adds the PVS of every leaf within 8 units of `org` to `row`.
+ * @see WinQuake/sv_main.c SV_AddToFatPVS
+ */
+function addToFatPVS(
+  org: ArrayLike<number>,
+  node: MNode | MLeaf,
+  world: Model,
+  row: Uint8Array,
+  bytes: number,
+): void {
+  while (true) {
+    if (node.contents < 0) {
+      if (node.contents !== CONTENTS_SOLID) {
+        const pvs = modLeafPVS(node as MLeaf, world);
+        for (let i = 0; i < bytes; i++) row[i] |= pvs[i];
+      }
+      return;
+    }
+    const plane = (node as MNode).plane!;
+    const d = org[0] * plane.normal[0] + org[1] * plane.normal[1] +
+      org[2] * plane.normal[2] - plane.dist;
+    if (d > 8) {
+      node = (node as MNode).children[0]!;
+    } else if (d < -8) {
+      node = (node as MNode).children[1]!;
+    } else {
+      addToFatPVS(org, (node as MNode).children[0]!, world, row, bytes);
+      node = (node as MNode).children[1]!;
+    }
+  }
+}
+
+/**
+ * Whether `r_dlightpvs` applies to `world`: it needs leafs and PVS data, and
+ * not `r_novis` (which draws every leaf).
+ */
 function dlightPvsApplies(world: Model | null): world is Model {
   // `!= null`: a model built by hand (a test's) may lack the fields
-  return r_dlightpvs.value !== 0 && world != null && world.nodes != null &&
-    world.nodes.length > 0 && world.leafs != null && world.leafs.length > 1 &&
-    world.numleafs > 0;
+  return r_dlightpvs.value !== 0 && r_novis.value === 0 && world != null &&
+    world.nodes != null && world.nodes.length > 0 && world.leafs != null &&
+    world.leafs.length > 1 && world.numleafs > 0 && world.visdata !== null;
 }
 
 /**
  * The PVS row of dynamic light `slot`'s leaf in `world`, or null when it
- * lights everything: r_dlightpvs is off, the world has no leafs, or the light
- * is inside solid (leaf 0 sees all, as in Mod_LeafPVS).
+ * lights everything: r_dlightpvs is off, `r_novis` is on, the world has no
+ * leafs or vis data, or the light is inside solid (leaf 0 sees all, as in
+ * Mod_LeafPVS). A light in a leaf with a liquid surface that the map's PVS
+ * can't see across gets the fat PVS of its origin (what the view uses there),
+ * so a quad glow on a waist-deep player lights both sides of the surface.
  */
 export function rDlightPvs(
   slot: number,
@@ -392,7 +484,13 @@ export function rDlightPvs(
     } else {
       let row = _pvsRows[slot];
       if (row.length < bytes) row = _pvsRows[slot] = new Uint8Array(bytes);
-      row.set(modLeafPVS(leaf, world).subarray(0, bytes));
+      if (leafHasOpaqueWater(leaf, world)) {
+        row.fill(0, 0, bytes);
+        addToFatPVS(origin, world.nodes![0], world, row, bytes);
+      } else {
+        const pvs = modLeafPVS(leaf, world);
+        for (let i = 0; i < bytes; i++) row[i] = pvs[i];
+      }
       _pvsFilters[slot] = 1;
     }
     cached[0] = origin[0];
@@ -403,17 +501,32 @@ export function rDlightPvs(
   return _pvsFilters[slot] !== 0 ? _pvsRows[slot] : null;
 }
 
+const _leafProbe = new Float32Array(3);
+
 /**
  * The PVS bit number of the leaf holding `origin` in `world`, for
- * rDlightSeesLeaf; -1 when nothing is filtered (r_dlightpvs 0, or `origin` is
- * inside solid).
+ * rDlightSeesLeaf; -1 when nothing is filtered (r_dlightpvs 0, r_novis 1,
+ * `origin` is inside solid, or its leaf holds a liquid surface the map's PVS
+ * can't see across: a light on the other side of the surface would be
+ * rejected). `lift` is how far above `origin` to try again when it is in solid
+ * leaf 0, which an entity standing on a floor plane is (pointInLeaf sends a
+ * point on a plane to the back): half the model's height, as rAliasLightPoint.
  */
 export function rDlightLeafBit(
   origin: ArrayLike<number>,
   world: Model | null,
+  lift = 0,
 ): number {
   if (!dlightPvsApplies(world)) return -1;
-  return modPointInLeaf(origin, world)._leafIndex - 1;
+  let leaf = modPointInLeaf(origin, world);
+  if (leaf === world.leafs![0] && lift > 0) {
+    _leafProbe[0] = origin[0];
+    _leafProbe[1] = origin[1];
+    _leafProbe[2] = origin[2] + lift;
+    leaf = modPointInLeaf(_leafProbe, world);
+  }
+  if (leaf._leafIndex === 0 || leafHasOpaqueWater(leaf, world)) return -1;
+  return leaf._leafIndex - 1;
 }
 
 /**

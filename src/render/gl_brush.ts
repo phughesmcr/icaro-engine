@@ -27,7 +27,7 @@ import {
   type WorldNodeMaterial,
 } from "./gl_materials.ts";
 import { entScaleDecode, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
-import { rMarkLights } from "./gl_rlight.ts";
+import { rDlightLeafBit, rDlightSeesLeaf, rMarkLights } from "./gl_rlight.ts";
 import { rRefdef } from "../core/draw/render.ts";
 import { rCullBox } from "./gl_frustum.ts";
 import {
@@ -136,11 +136,23 @@ export function rDrawBrushModel(e: RenderEntity): void {
   ) {
     // a brush model has nodes and surfaces (modLoadBrushModel)
     const root = clmodel.nodes![clmodel.hulls[0].firstclipnode];
+    // r_dlightpvs (gl_rlight.ts): the world leaf at the model's centre, found
+    // at the first light (-2 until then)
+    const world = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
+    let leafBit = -2;
     for (let k = 0; k < MAX_DLIGHTS; k++) {
       const light = clDlights[k];
       if (light.die < time || light.radius === 0) {
         continue;
       }
+
+      if (leafBit === -2) {
+        _brushTemp[0] = (mins[0] + maxs[0]) * 0.5;
+        _brushTemp[1] = (mins[1] + maxs[1]) * 0.5;
+        _brushTemp[2] = (mins[2] + maxs[2]) * 0.5;
+        leafBit = rDlightLeafBit(_brushTemp, world);
+      }
+      if (!rDlightSeesLeaf(k, light, world, leafBit)) continue;
 
       rMarkLights(light, k, root, clmodel.surfaces!);
     }

@@ -117,9 +117,15 @@ when it loaded (its lightmaps are then RGB), else grey.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
   GLQuake draws flash blends.
 - `r_dlightpvs 1` (default) keeps a dynamic light to the leafs its own leaf's
-  PVS sees, on world surfaces and on entities' light, so a flash in the next
-  room doesn't light this side of the wall (Quake Info Pool bug 12).
-  QuakeSpasm and Ironwail light everything in the radius; `0` does the same.
+  PVS sees, on world surfaces, brush entities and models' light (an entity on
+  the floor plane is looked up half its height higher), so a flash in the next
+  room doesn't light this side of the wall (Quake Info Pool bug 12). It is off
+  with `r_novis 1` and on a map without vis data. On a map not vised for
+  transparent water (id1), a light in a leaf with a water surface uses the fat
+  PVS of its origin, and an entity in such a leaf is not filtered, so a quad
+  glow or an underwater explosion lights both sides of the surface, as the
+  view's own fat PVS does. QuakeSpasm and Ironwail light everything in the
+  radius; `0` does the same.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
   automatic UI scale.
 - Fog density is FitzQuake's `density / 64` over view depth, so the centre of
