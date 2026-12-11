@@ -2171,6 +2171,9 @@ function emitFrom(
   }
 }
 
+/** the next particle a full pool gives up */
+let recycle = 0;
+
 /**
  * Moves the particles on by `frametime`, and bounces or splashes those whose
  * type clips against the world and its brush entities.
@@ -2186,6 +2189,13 @@ export function pscriptUpdateParticles(
   const p = particles;
   if (frametime <= 0) return;
   pscriptUpdateDecals(frametime, time);
+  // a full pool gives some up, so that new effects show
+  if (p.count > 0 && p.count >= room()) {
+    for (let i = 0; i < 256; i++) {
+      if (recycle >= p.count) recycle = 0;
+      p.die[recycle++] = -1;
+    }
+  }
 
   brushCount = -1;
   flurryTime -= frametime;

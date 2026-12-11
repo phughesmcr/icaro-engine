@@ -11,6 +11,7 @@ import {
   pscriptRunEffect,
   pscriptRunParticle,
   pscriptRunParticleWeather,
+  pscriptSetParticleLimit,
   pscriptTrail,
   pscriptUpdateParticles,
   r_part_beams,
@@ -560,6 +561,22 @@ Deno.test("circle, telebox, nospreadlast and countrand place particles", () => {
       assert(at(99, 0) > 396, `pushed ahead: ${at(99, 0)}`);
     },
   );
+});
+
+Deno.test("a full pool gives up 256 particles for new ones", () => {
+  withEffects("r_part mote\n{\n  count 1\n  die 60\n}\n", (_world, run) => {
+    try {
+      pscriptSetParticleLimit(300);
+      run("mote", 400);
+      assertEqual(particles.count, 300);
+      pscriptUpdateParticles(null, 0.1, 1.1);
+      assertEqual(particles.count, 44);
+      pscriptUpdateParticles(null, 0.1, 1.2);
+      assertEqual(particles.count, 44, "only when full");
+    } finally {
+      pscriptSetParticleLimit(Infinity);
+    }
+  });
 });
 
 Deno.test("inwater starts the effect from the type it names, in a liquid", () => {
