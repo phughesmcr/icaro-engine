@@ -9,7 +9,7 @@ import { sysPrintf } from "../sys.ts";
 import type { StorageStore } from "./storage_port.ts";
 import { portRegister } from "./port_register.ts";
 
-export interface StoragePort {
+interface StoragePort {
   comAddVirtualFile: (name: string, data: Uint8Array) => void;
   comSetUserFiles: (files: Map<string, Blob>) => void;
   comSetUserPaks: (paks: Map<string, Blob>) => void;
@@ -25,7 +25,7 @@ export interface StoragePort {
   gameDirs: () => string[];
 }
 
-export interface UserdataDriver {
+interface UserdataDriver {
   keepDemo: (name: string, data: Uint8Array<ArrayBuffer>) => void;
   openStore: (() => Promise<StorageStore | null>) | null;
 }

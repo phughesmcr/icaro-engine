@@ -150,11 +150,6 @@ export function modGetNoLerpList(): string {
   return defaultModelCache.getNoLerpList();
 }
 
-/** Fills `defaultModelCache`'s all-visible PVS fallback buffer (`modInit`'s memset of `mod_novis`). */
-export function modInitNoVis(): void {
-  defaultModelCache.initNoVis();
-}
-
 /**
  * Grows `defaultModelCache`'s `mod_novis` and `decompressed` PVS buffers to
  * hold one row for `numleafs` leafs (`modAllocVisBuffers`).

@@ -32,7 +32,7 @@ import { agentLockstep, agentStep } from "../../core/agent/agent.ts";
 import { sysSetRandomSeed } from "../../platform/sys.ts";
 import { devCheckWrite } from "./guard.ts";
 
-export interface DevView {
+interface DevView {
   /** The player's origin, as setpos takes it; the eye is viewheight above */
   origin?: number[];
   /** [pitch, yaw, roll] in degrees */
@@ -49,7 +49,7 @@ export interface DevViewResult {
   contents: number;
 }
 
-export interface DevFreeze {
+interface DevFreeze {
   /** Run the game until cl.time is this (seconds); left out, hold it here */
   time?: number;
   seed?: number;

@@ -182,7 +182,7 @@ export function createBlobReader(blob: Blob): PakReader {
 }
 
 /** Options accepted by `openLazyPack`. */
-export interface OpenLazyPackOptions extends LoadPackOptions {
+interface OpenLazyPackOptions extends LoadPackOptions {
   /** Optional progress callback reporting eager-fetch completion (`0..1`). */
   onProgress?: ComProgress;
   /** Optional system log printf sink for summary fetch statistics. */
@@ -278,7 +278,7 @@ export async function openLazyPack(
 }
 
 /** Options accepted by `openBlobPak`. */
-export interface OpenBlobPakOptions extends OpenLazyPackOptions {
+interface OpenBlobPakOptions extends OpenLazyPackOptions {
   /** Threshold in bytes above which the Blob opens lazily (defaults to `COM_LAZY_PAK_SIZE`). */
   lazyPakSize?: number;
 }

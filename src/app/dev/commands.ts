@@ -15,7 +15,7 @@ import { cmdFindCommand, cmdServerMayRun } from "../../core/console/cmd.ts";
 import { cmdState } from "../../core/console/cmd_state.ts";
 import { devMatches, devTrustNames } from "./cvars.ts";
 
-export interface DevCommand {
+interface DevCommand {
   name: string;
   /**
    * platform/trust.ts: "SERVER_OK", "CLIENT_OK" (which a client's command
@@ -24,7 +24,7 @@ export interface DevCommand {
   trust: string[];
 }
 
-export interface DevAlias {
+interface DevAlias {
   name: string;
   /** the command text it inserts */
   value: string;
@@ -32,7 +32,7 @@ export interface DevAlias {
   trust: string[];
 }
 
-export interface DevName {
+interface DevName {
   name: string;
   command: DevCommand | null;
   /** a command of the same name runs instead of the alias */

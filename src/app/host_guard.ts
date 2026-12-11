@@ -58,7 +58,7 @@ function hostGuardDescribe(error: unknown): string {
 }
 
 /** The engine functions hostGuardCreate uses; tests replace them */
-export interface HostGuardExternals {
+interface HostGuardExternals {
   /** hostFrame */
   frame?: (time: number) => void;
   /** hostFramecount: rises with each completed frame */

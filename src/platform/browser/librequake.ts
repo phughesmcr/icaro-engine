@@ -36,7 +36,7 @@ import {
 } from "./userdata.ts";
 
 /** The manifest lqInstall writes; lqInstalled checks only its version */
-export interface LQManifest {
+interface LQManifest {
   readonly version: string;
   readonly variant: string;
   readonly sha256: string;
@@ -44,20 +44,20 @@ export interface LQManifest {
 }
 
 /** A stored part of a download */
-export interface LQPart {
+interface LQPart {
   readonly key: string;
   readonly offset: number;
   readonly size: number;
 }
 
 /** What LQError explains */
-export type LQErrorKind = "http" | "hash" | "quota";
+type LQErrorKind = "http" | "hash" | "quota";
 
 /** The phase lqInstall's onProgress reports */
-export type LQPhase = "download" | "verify" | "unpack";
+type LQPhase = "download" | "verify" | "unpack";
 
 /** lqDownload's options */
-export interface LQDownloadOpts {
+interface LQDownloadOpts {
   readonly fetch?: typeof fetch | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly onProgress?: ((bytes: number, total: number) => void) | undefined;
@@ -93,7 +93,7 @@ export class LQError extends Error {
 }
 
 /** The URL a release downloads from, resolved against base (the page). */
-export function lqDownloadURL(
+function lqDownloadURL(
   release: LQRelease,
   base: string | undefined,
 ): string {
@@ -157,7 +157,7 @@ export async function lqParts(
 }
 
 /** Removes every stored part of every LibreQuake download. */
-export async function lqRemoveParts(store: StorageStore): Promise<void> {
+async function lqRemoveParts(store: StorageStore): Promise<void> {
   for (const { key } of await store.list()) {
     if (key.startsWith(UD_LQ_PARTS)) await store.remove(key);
   }
@@ -412,7 +412,7 @@ export async function lqInstall(
 }
 
 /** Removes LibreQuake's unpacked files and its manifest (manifest first). */
-export async function lqRemoveFiles(store: StorageStore): Promise<void> {
+async function lqRemoveFiles(store: StorageStore): Promise<void> {
   await store.remove(UD_LQ_MANIFEST);
   for (const { key } of await store.list()) {
     if (key.startsWith(UD_LQ_PREFIX)) await store.remove(key);

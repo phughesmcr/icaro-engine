@@ -6,12 +6,12 @@
 // Chromium only: where window.launchQueue is missing, nothing happens.
 
 /** What Chromium's window.launchQueue hands the consumer. */
-export interface PWALaunchParams {
+interface PWALaunchParams {
   targetURL: string;
 }
 
 /** The slice of window used here (launchQueue is Chromium only). */
-export interface PWALaunchWindow {
+interface PWALaunchWindow {
   location: { href: string; assign(url: string): void };
   performance?: {
     // PerformanceNavigationTiming entries have a type; the DOM types say

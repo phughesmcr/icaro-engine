@@ -5,10 +5,10 @@
 // notices). The entry point installs the data once before anything reads it.
 
 /** Whether a pak rule requires, forbids or ignores a bots/ entry. */
-export type PakBotsMatch = "required" | "forbidden" | "any";
+type PakBotsMatch = "required" | "forbidden" | "any";
 
 /** One ordered rule udClassifyPak checks against a pak's file names. */
-export interface PakRule {
+interface PakRule {
   readonly has: readonly string[];
   readonly lacks?: readonly string[];
   readonly bots: PakBotsMatch;
@@ -17,20 +17,20 @@ export interface PakRule {
 }
 
 /** A label and query string for a playable option. */
-export interface PlayOptionData {
+interface PlayOptionData {
   readonly label: string;
   readonly query: string;
 }
 
 /** A product entry checked by its pak directory and offered with a query. */
-export interface PlayProductEntry {
+interface PlayProductEntry {
   readonly dir: string;
   readonly label: string;
   readonly query: string;
 }
 
 /** Product facts udPlayOptions and udImport read. */
-export interface PlayOptionsData {
+interface PlayOptionsData {
   readonly libreQuake: PlayOptionData;
   readonly baseRegistered: PlayOptionData;
   readonly baseShareware: PlayOptionData;
@@ -41,7 +41,7 @@ export interface PlayOptionsData {
 }
 
 /** Product titles, game labels and notices the launcher reads. */
-export interface IntroProductsData {
+interface IntroProductsData {
   readonly gameLabels: Readonly<Record<string, string>>;
   readonly titles: {
     readonly rerelease: string;

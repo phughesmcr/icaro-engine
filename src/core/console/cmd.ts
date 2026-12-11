@@ -69,11 +69,6 @@ export function cbufIsEmpty(): boolean {
   return defaultConsole.cmds.cbuf.isEmpty();
 }
 
-/** Causes execution of the remainder of the command buffer to wait a frame. */
-export function cbufWait(): void {
-  defaultConsole.cmds.cbuf.wait();
-}
-
 /**
  * Executes queued commands from the command buffer (WinQuake `cmd.c`).
  * @see WinQuake/cmd.c Cbuf_Execute

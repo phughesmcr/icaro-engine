@@ -17,7 +17,7 @@ import {
   storageSetSetting,
 } from "../../ports/storage_port.ts";
 
-export interface TLState {
+interface TLState {
   /** bumped on every layout change, so touch.ts lays the buttons out again */
   tlVersion: number;
 }
@@ -28,7 +28,7 @@ export const tlState: TLState = {
 };
 
 /** A built-in button's override in a profile (fields absent for hide-only ones) */
-export interface TLButtonState {
+interface TLButtonState {
   hidden: boolean;
   cx?: number;
   cy?: number;
@@ -36,7 +36,7 @@ export interface TLButtonState {
 }
 
 /** A player-made command button */
-export interface TLCustomButton {
+interface TLCustomButton {
   label: string;
   command: string;
   cx: number;
@@ -45,19 +45,19 @@ export interface TLCustomButton {
   hidden: boolean;
 }
 
-export interface TLProfile {
+interface TLProfile {
   name: string;
   buttons: Record<string, TLButtonState>;
   custom: TLCustomButton[];
 }
 
-export interface TLStore {
+interface TLStore {
   active: string;
   profiles: TLProfile[];
 }
 
 /** A built-in button's default centre and size */
-export interface TLMovable {
+interface TLMovable {
   id: string;
   label: string;
   cx: number;
@@ -66,7 +66,7 @@ export interface TLMovable {
 }
 
 /** A button as tlButton reports it */
-export interface TLButtonOut {
+interface TLButtonOut {
   cx: number;
   cy: number;
   size: number;
@@ -74,7 +74,7 @@ export interface TLButtonOut {
 }
 
 /** A HUD footprint rectangle from the top left of the screen (Sbar footprint) */
-export interface TLRect {
+interface TLRect {
   x: number;
   y: number;
   w: number;
@@ -82,7 +82,7 @@ export interface TLRect {
 }
 
 /** A HUD rectangle as distances from the action-side and bottom edges */
-export interface TLHudEdge {
+interface TLHudEdge {
   near: number;
   far: number;
   bottom: number;
@@ -90,14 +90,14 @@ export interface TLHudEdge {
 }
 
 /** A button circle as tlHudOverlap takes it */
-export interface TLHudButton {
+interface TLHudButton {
   x: number;
   y: number;
   size: number;
 }
 
 /** The fields tlSetCustom may change */
-export interface TLCustomFields {
+interface TLCustomFields {
   label?: string;
   command?: string;
   cx?: number;
@@ -107,7 +107,7 @@ export interface TLCustomFields {
 }
 
 /** The localStorage subset tlSetStorage swaps in (tests) */
-export interface TLStorageLike {
+interface TLStorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
@@ -184,7 +184,7 @@ function tlText(v: unknown, max: number): string {
 }
 
 /** A profile with every button where touchLayout always put it */
-export function tlNewProfile(name: string): TLProfile {
+function tlNewProfile(name: string): TLProfile {
   return { name, buttons: {}, custom: [] };
 }
 

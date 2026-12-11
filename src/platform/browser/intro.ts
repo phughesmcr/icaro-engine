@@ -66,20 +66,20 @@ import {
 } from "./userdata.ts";
 
 /** Whether static/ serves id1's paks (introLocalPaks) */
-export interface IntroPaks {
+interface IntroPaks {
   readonly pak0: boolean;
   readonly pak1: boolean;
 }
 
 /** The content a launch wants (introWant) */
-export interface IntroWanted {
+interface IntroWanted {
   readonly base: string | null;
   readonly named: boolean;
   readonly missing?: boolean;
 }
 
 /** introDecide's inputs */
-export interface IntroDecideArgs {
+interface IntroDecideArgs {
   readonly params: URLSearchParams;
   readonly played: boolean;
   readonly choice: string | null;
@@ -93,12 +93,12 @@ export interface IntroDecideArgs {
 }
 
 /** introDecide's answer: start at once, or ask */
-export type IntroDecision =
+type IntroDecision =
   | { readonly start: string | null }
   | { readonly ask: IntroWanted };
 
 /** The browser as introGate uses it; tests pass their own */
-export interface IntroEnv {
+interface IntroEnv {
   readonly document: Document;
   get(key: string): string | null;
   set(key: string, value: string): void;
@@ -135,7 +135,7 @@ export interface IntroEnv {
 }
 
 /** What the launcher reads of a Gamepad */
-export interface IntroPad {
+interface IntroPad {
   readonly connected: boolean;
   readonly buttons: ArrayLike<{ readonly pressed: boolean } | undefined>;
   readonly axes: ArrayLike<number | undefined>;
@@ -154,7 +154,7 @@ export const INTRO_PAD_PRESS = 4;
 export const INTRO_PAD_BACK = 8;
 
 /** introPadStep's memory, { down: null, armed: 0, polls: 0 } to begin */
-export interface IntroPadState {
+interface IntroPadState {
   /** What was down at the last poll, null when no pad was listed */
   down: number | null;
   /** PRESS and BACK seen going down, which act when let go */
@@ -652,7 +652,7 @@ async function introStoredKeys(
  * The launcher's library: what the stored keys can start (udPlayOptions),
  * but LibreQuake, which has its own card.
  */
-export function introLibrary(keys: ReadonlySet<string>): UDPlayOption[] {
+function introLibrary(keys: ReadonlySet<string>): UDPlayOption[] {
   return udPlayOptions(keys).filter((o) => o.query !== "?base=librequake");
 }
 

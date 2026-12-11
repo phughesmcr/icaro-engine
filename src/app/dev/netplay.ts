@@ -14,13 +14,13 @@ import {
 } from "../../core/client/cl_pred.ts";
 
 /** Records already read: a read's next, passed back, skips them */
-export interface NetplayCursor {
+interface NetplayCursor {
   errors: number;
   moves: number;
   corrections: number;
 }
 
-export interface NetplayError {
+interface NetplayError {
   /** The command's sequence (restarts at a level change) */
   sequence: number;
   /** The client's realtime when the server's origin was parsed */
@@ -31,7 +31,7 @@ export interface NetplayError {
   error: number;
 }
 
-export interface NetplayMove {
+interface NetplayMove {
   player: number;
   serverSequence: number;
   time: number;
@@ -41,7 +41,7 @@ export interface NetplayMove {
   distance: number;
 }
 
-export interface NetplayCorrection {
+interface NetplayCorrection {
   /** The client's realtime of the frame */
   time: number;
   /** How far corrections moved the drawn view in it, in Quake units */
@@ -50,7 +50,7 @@ export interface NetplayCorrection {
   replay: number;
 }
 
-export interface NetplayRead {
+interface NetplayRead {
   errors: NetplayError[];
   moves: NetplayMove[];
   /** One per predicted frame */

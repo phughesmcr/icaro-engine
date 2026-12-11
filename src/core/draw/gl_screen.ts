@@ -942,7 +942,7 @@ function scrDrawPause() {
 }
 
 /** @see WinQuake/gl_screen.c SCR_DrawLoading */
-export function scrDrawLoading(): void {
+function scrDrawLoading(): void {
   if (!scrState.scrDrawloading) {
     return;
   }

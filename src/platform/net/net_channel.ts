@@ -15,15 +15,6 @@ import {
   wtParseHello,
 } from "./net_framing.ts";
 
-/** Narrow byte-packet channel implemented by browser/server/worker transports. */
-export interface PacketChannel {
-  sendReliable(data: Uint8Array): void;
-  sendUnreliable(data: Uint8Array): void;
-  close(): void;
-  bufferedAmount(): number;
-  maxDatagram: number;
-}
-
 /** Queued inbound packet awaiting delivery to qGetMessage. */
 export interface PendingPacket {
   reliable: boolean;
@@ -45,7 +36,7 @@ export interface SequencedSocket {
  * showpackets and showdrop can print it as QW's Netchan_Process does.
  * net_diag.ts is in core, which this layer can't import.
  */
-export type StalePacketHandler = (
+type StalePacketHandler = (
   sock: SequencedSocket,
   sequence: number,
   reliable: boolean,
@@ -60,12 +51,12 @@ export function netChannelSetStaleHandler(handler: StalePacketHandler): void {
 }
 
 /** Server-side validation result for a client ICARO hello payload. */
-export type HelloValidation =
+type HelloValidation =
   | { ok: true; version: number }
   | { ok: false; version: number; logReason: string; rejectReason: string };
 
 /** Client-side parsed result for a server ICARO handshake reply payload. */
-export type HandshakeReplyCheck =
+type HandshakeReplyCheck =
   | {
     ok: true;
     accepted: boolean;
@@ -197,7 +188,7 @@ export function netChannelFramePacket(packet: Uint8Array): Uint8Array {
   return frame;
 }
 
-export interface SequencerOptions {
+interface SequencerOptions {
   /** Cap on queued messages (0 disables hard overflow rejection; streams pause instead). */
   maxPendingMessages?: number;
   /**
@@ -218,7 +209,7 @@ export interface SequencerOptions {
   queue?: PendingPacket[];
 }
 
-export interface NextSequencedPacket {
+interface NextSequencedPacket {
   reliable: boolean;
   payload: Uint8Array;
 }

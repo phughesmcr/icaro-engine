@@ -132,7 +132,7 @@ export interface EntitySlots {
 }
 
 /** Unique nominal brand symbol for `GpuTexture`. */
-export declare const gpuTexture: unique symbol;
+declare const gpuTexture: unique symbol;
 
 /**
  * Brand for GPU objects core stores: the uploader mints it, so a renderer

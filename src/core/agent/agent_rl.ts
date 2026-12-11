@@ -209,7 +209,7 @@ function agentRLSize(l: RLLayout): number {
 }
 
 /** The action space in agentRLSpec: each slot's name, choices and no-op. */
-export interface AgentRLAction {
+interface AgentRLAction {
   names: string[];
   nvec: number[];
   values: (readonly (string | number)[])[];
@@ -217,7 +217,7 @@ export interface AgentRLAction {
 }
 
 /** The observation's layout, bounds and actions (agentRLSpec). */
-export interface AgentRLSpec {
+interface AgentRLSpec {
   version: number;
   size: number;
   /** each block of the observation: name, offset, size and its own extras */

@@ -165,7 +165,7 @@ interface PlaneLike {
  * Hull as svHullForEntity returns it: a loaded model's Hull, or the box
  * hull, whose clipnodes and planes are plain objects.
  */
-export interface HullLike {
+interface HullLike {
   clipnodes: ClipNodeLike[] | null;
   planes: PlaneLike[] | null;
   firstclipnode: number;
@@ -1028,15 +1028,6 @@ export function svPointContents(p: Vec3Read): number {
     cont = CONTENTS_WATER;
   }
   return cont;
-}
-
-/** @see WinQuake/world.c SV_TruePointContents */
-export function svTruePointContents(p: Vec3Read): number {
-  if (!sv.worldmodel || !sv.worldmodel.hulls) {
-    return CONTENTS_EMPTY;
-  }
-
-  return svHullPointContents(sv.worldmodel.hulls[0], 0, p);
 }
 
 const touchHullTrace = new Trace();

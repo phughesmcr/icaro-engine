@@ -14,7 +14,7 @@ export const GL_LINEAR_MIPMAP_NEAREST = 0x2701;
 export const GL_NEAREST_MIPMAP_LINEAR = 0x2702;
 export const GL_LINEAR_MIPMAP_LINEAR = 0x2703;
 
-export interface GLTexFilter {
+interface GLTexFilter {
   /** @see WinQuake/gl_draw.c gl_filter_min */
   glFilterMin: number;
   /** @see WinQuake/gl_draw.c gl_filter_max */

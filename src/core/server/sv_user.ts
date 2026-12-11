@@ -133,7 +133,7 @@ let cmd: Client["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
 let vCalcRoll = _vCalcRoll;
 
 /** The call targets svUserTestHooks can replace. */
-export interface SvUserHooks {
+interface SvUserHooks {
   vCalcRoll?: typeof _vCalcRoll;
 }
 
@@ -366,7 +366,7 @@ export function svAccelerate(): void {
 }
 
 /** @see WinQuake/sv_user.c SV_AirAccelerate */
-export function svAirAccelerate(wishveloc: ArrayLike<number>): void {
+function svAirAccelerate(wishveloc: ArrayLike<number>): void {
   // Use cached buffer instead of allocating per-call
   _airaccelWishvel[0] = wishveloc[0];
   _airaccelWishvel[1] = wishveloc[1];
@@ -498,7 +498,7 @@ function svWaterJump(ent: Edict): void {
 //
 // new, alternate noclip. old noclip is still handled in svAirMove
 /** @see QuakeSpasm Quake/sv_user.c SV_NoclipMove */
-export function svNoclipMove(ent: Edict): void {
+function svNoclipMove(ent: Edict): void {
   angleVectors(ent.v.v_angle, forward, right, up);
 
   velocity[0] = forward[0] * cmd.forwardmove + right[0] * cmd.sidemove;

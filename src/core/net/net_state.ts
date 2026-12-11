@@ -12,7 +12,7 @@
 
 import type { NetSocket } from "./net.ts";
 
-export interface NetState {
+interface NetState {
   /**
    * the open sockets, oldest first (C: a linked list, newest first)
    * @see WinQuake/net_main.c net_activeSockets

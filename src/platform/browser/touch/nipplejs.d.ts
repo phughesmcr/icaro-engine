@@ -4,7 +4,7 @@
 // package's own are in a separate file this repo doesn't vendor).
 
 /** Options for nipplejs.create (the ones touch.ts sets) */
-export interface JoystickManagerOptions {
+interface JoystickManagerOptions {
   zone: HTMLElement;
   mode?: "dynamic" | "semi" | "static";
   size?: number;
@@ -15,7 +15,7 @@ export interface JoystickManagerOptions {
 }
 
 /** The knob's state in a "move" event */
-export interface JoystickOutputData {
+interface JoystickOutputData {
   /** Knob offset as a fraction of the radius, y up */
   vector: { x: number; y: number };
   force: number;
@@ -23,13 +23,13 @@ export interface JoystickOutputData {
 }
 
 /** What a joystick event handler receives */
-export interface JoystickEventData {
+interface JoystickEventData {
   type: string;
   target: unknown;
   data?: JoystickOutputData;
 }
 
-export type JoystickHandler = (
+type JoystickHandler = (
   evt: JoystickEventData,
   data?: JoystickOutputData,
 ) => void;

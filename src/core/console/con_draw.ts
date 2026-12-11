@@ -58,7 +58,7 @@ export interface ConDrawExternals {
  * over the character on alternate frames, a block in insert mode and an
  * underscore in overwrite mode (QS has pictures for these).
  */
-export function conDrawInput(
+function conDrawInput(
   state: ConState,
   ext: ConDrawExternals,
   keyState: KeyState,

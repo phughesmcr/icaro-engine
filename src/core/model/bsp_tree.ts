@@ -301,7 +301,7 @@ export function loadLeafs(
  * Recursively links each BSP node and leaf's `parent` pointer starting from
  * `node` (`Mod_SetParent`). Uses `isLeafNode` narrowing with zero type casts.
  */
-export function setParent(
+function setParent(
   node: MNode | MLeaf,
   parent: MNode | null,
 ): void {

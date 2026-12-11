@@ -428,11 +428,11 @@ function vDriftPitch() {
 /** @see WinQuake/view.c cshift_empty */
 export const cshiftEmpty = { destcolor: [130, 80, 50], percent: 0 };
 /** @see WinQuake/view.c cshift_water */
-export const cshiftWater = { destcolor: [130, 80, 50], percent: 128 };
+const cshiftWater = { destcolor: [130, 80, 50], percent: 128 };
 /** @see WinQuake/view.c cshift_slime */
-export const cshiftSlime = { destcolor: [0, 25, 5], percent: 150 };
+const cshiftSlime = { destcolor: [0, 25, 5], percent: 150 };
 /** @see WinQuake/view.c cshift_lava */
-export const cshiftLava = { destcolor: [255, 80, 0], percent: 150 };
+const cshiftLava = { destcolor: [255, 80, 0], percent: 150 };
 
 export const v_gamma = new Cvar("gamma", "1", true, false, URL_SAFE);
 /** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.ts applies both. */
@@ -795,7 +795,7 @@ function vAddIdle() {
  * Roll is induced by movement and damage
  * @see WinQuake/view.c V_CalcViewRoll
  */
-export function vCalcViewRoll(): void {
+function vCalcViewRoll(): void {
   // In WebXR the headset owns the view orientation: rolling or kicking the
   // rig is a comfort problem, so skip strafe roll, damage kick and the dead
   // roll (the kick timer still runs down).

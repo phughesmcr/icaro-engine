@@ -18,7 +18,7 @@ export function qIsSpace(c: number): boolean {
 }
 
 /** Returns the index of the first non-whitespace character in `str`, or `str.length`. */
-export function qSkipSpace(str: string): number {
+function qSkipSpace(str: string): number {
   let pos = 0;
   while (pos < str.length && qIsSpace(str.charCodeAt(pos))) {
     pos++;

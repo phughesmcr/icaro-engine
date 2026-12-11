@@ -38,7 +38,7 @@ import {
 } from "../../core/pak/pak.ts";
 import type { ComMap, Pack } from "../../core/pak/pak_format.ts";
 
-export interface DevPack {
+interface DevPack {
   /** the pak's URL or path, or its file name when it was added without one */
   where: string;
   files: number;
@@ -48,7 +48,7 @@ export interface DevPack {
   lazy: boolean;
 }
 
-export interface DevSearchPath {
+interface DevSearchPath {
   game: string;
   mods: { name: string; path_id: number }[];
   /** first searched first */
@@ -67,7 +67,7 @@ export interface DevSearchPath {
   loaded: string[];
 }
 
-export interface DevFilePlace {
+interface DevFilePlace {
   kind: "pak" | "loaded" | "stored" | "loose";
   /** the pak, or the loose file's URL or path; null for "loaded" */
   where: string | null;
@@ -82,7 +82,7 @@ export interface DevFilePlace {
   fetched: boolean;
 }
 
-export interface DevFile {
+interface DevFile {
   name: string;
   places: DevFilePlace[];
   /**

@@ -16,7 +16,7 @@ const lineWrapStep = { len: 0, next: 0 };
  * Returns the length of the non-whitespace word starting at `text[start]`.
  * @see QuakeSpasm Quake/common.c COM_WordLength
  */
-export function comWordLength(text: string, start: number): number {
+function comWordLength(text: string, start: number): number {
   let i = start;
   while (i < text.length && qIsSpace(text.charCodeAt(i)) === false) {
     i++;

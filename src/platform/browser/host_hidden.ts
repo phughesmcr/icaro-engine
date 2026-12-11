@@ -119,13 +119,13 @@ export const HOSTHIDDEN_AWAY_MESSAGE =
 export const HOSTHIDDEN_BACK_MESSAGE = "The host's game is back\n";
 
 /** The ticker that backs up src/app/main.ts's animation loop (hostHiddenChooseDriver). */
-export type HostHiddenDriver = "raf" | "worker" | "timer";
+type HostHiddenDriver = "raf" | "worker" | "timer";
 
 /**
  * src/app/main.ts's frame function: timestamp in ms on performance.now()'s clock;
  * false when it ran no frame.
  */
-export type HostHiddenFrame = (timestamp: number) => boolean;
+type HostHiddenFrame = (timestamp: number) => boolean;
 
 /** The watch on a shown host's animation loop (hostStallNew). */
 export interface HostStall {
@@ -255,7 +255,7 @@ export function hostStallTickDue(
  * The host's console line when its tab is shown again after awayMs hidden
  * with the given driver.
  */
-export function hostHiddenReturnMessage(
+function hostHiddenReturnMessage(
   awayMs: number,
   driver: HostHiddenDriver,
 ): string {

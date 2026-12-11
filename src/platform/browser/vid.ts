@@ -20,10 +20,6 @@ import {
   urlCfgRenderScale,
 } from "./url_config.ts";
 
-// menu callback function pointers (stubs for browser)
-export const vidMenuDrawFn = null;
-export const vidMenuKeyFn = null;
-
 // The Three.js renderer (WebGPURenderer with automatic WebGL2 fallback) is
 // vidState.renderer (vid_state.ts), so target-neutral modules can read it.
 
@@ -404,48 +400,6 @@ export function vidShutdown(): void {
     canvas.parentNode.removeChild(canvas);
     canvas = null;
   }
-}
-
-// vidUpdate
-//
-// Flushes the given rectangles from the view buffer to the screen.
-// In Three.js, the actual rendering is handled by renderer.render() in
-// gl_rmain.ts, so this is largely a no-op.
-
-/** @see WinQuake/vid.h VID_Update */
-export function vidUpdate(_rects: unknown): void {
-  // Three.js handles buffer swaps internally via renderer.render()
-}
-
-// vidSetMode
-//
-// Sets the mode; only used by the Quake engine for resetting to mode 0
-// (the base mode) on memory allocation failures.
-
-/** @see WinQuake/gl_vidnt.c VID_SetMode */
-export function vidSetMode(
-  _modenum: number,
-  palette: Uint8Array | null,
-): number {
-  // In browser, we only have one "mode" - the canvas size
-  if (palette !== null) {
-    vidSetPalette(palette);
-  }
-
-  vid.recalcRefdef = 1;
-
-  return 1; // success
-}
-
-// vidHandlePause
-//
-// Called only on Win32, when pause happens, so the mouse can be released.
-// In browser, we use Pointer Lock API instead.
-
-/** @see WinQuake/gl_vidnt.c VID_HandlePause */
-export function vidHandlePause(_pause: boolean): void {
-  // Browser: Pointer Lock API handles this naturally
-  // When paused, we can exit pointer lock if desired
 }
 
 // Check_Gamma (gl_vidnt.c)

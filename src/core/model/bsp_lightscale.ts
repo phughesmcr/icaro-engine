@@ -34,7 +34,7 @@ const VANILLA_LMSHIFT = 4;
 const SIZEOF_DECOUPLED_LM = 40;
 
 /** What a map says about its faces' lightmaps, when it is not vanilla's. */
-export interface FaceLightmaps {
+interface FaceLightmaps {
   readonly defaultShift: number;
   /** One `LMSHIFT` byte a face. */
   readonly shifts: Uint8Array | null;

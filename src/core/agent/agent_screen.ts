@@ -130,7 +130,7 @@ export function agentScreenshot(
 }
 
 /** agentScreenRGBA's pixels: RGBA bytes, row by row from the top left. */
-export interface AgentScreenRGBA {
+interface AgentScreenRGBA {
   width: number;
   height: number;
   data: ImageDataArray;

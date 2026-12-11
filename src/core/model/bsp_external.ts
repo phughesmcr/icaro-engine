@@ -51,7 +51,7 @@ export const external_vis: CvarDesc = {
 };
 
 /** Validated compressed PVS and BSP29 leaf payload extracted from an external `.vis` patch. */
-export interface ExternalVisData {
+interface ExternalVisData {
   /** Compressed PVS bytes from the matching `vispatch_t` entry. */
   readonly vis: Uint8Array;
   /** Raw BSP29 `dleaf_t` bytes from the matching `vispatch_t` entry. */
@@ -314,7 +314,7 @@ export function loadExternalEntities(
  * (`QuakeSpasm` `gl_model.c` `loadname == sv.name`). Clients connected to a
  * remote server have no `sv` and keep the BSP's embedded visibility.
  */
-export function isServerWorld(ctx: BspLoadContext): boolean {
+function isServerWorld(ctx: BspLoadContext): boolean {
   const sv = serverContext.sv;
   if (sv === null || sv.modelname === "") return false;
   const loadname = comStripExtension(comSkipPath(ctx.mod.name));
@@ -365,7 +365,7 @@ function findVisibilityExternal(ctx: BspLoadContext): Uint8Array | null {
  * deviation: C errors or reads out of bounds; here invalid entries fall back
  * to the BSP's own visibility and leafs.
  */
-export function externalLeafsFit(
+function externalLeafsFit(
   ctx: BspLoadContext,
   leafs: Uint8Array,
   visleafs: number,

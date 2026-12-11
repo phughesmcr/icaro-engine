@@ -353,7 +353,7 @@ function hostUserFileKeyFor(dir: string | null, name: string): string {
 }
 
 /** The settings key the running game's config is saved under */
-export function hostConfigKey(): string {
+function hostConfigKey(): string {
   return hostConfigKeyFor(comModDirs()[0]?.name ?? null);
 }
 

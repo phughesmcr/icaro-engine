@@ -169,7 +169,7 @@ declare global {
 }
 
 /** What engineStart needs from main.ts. */
-export interface EngineStartArgs {
+interface EngineStartArgs {
   /** what desktopInit returned (null in a standard browser tab) */
   desktop: DesktopSessionConfig | null;
   /** urlCfgParse's result */

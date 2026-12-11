@@ -158,7 +158,7 @@ export function headlessServerWorker(): ServerWorker | null {
 }
 
 /** headlessInit's and headlessSearchPaths' options (see headlessInit). */
-export interface HeadlessOptions {
+interface HeadlessOptions {
   pak?: string;
   pakSequence?: boolean;
   base?: string;
@@ -298,7 +298,7 @@ function memoryStorage() {
  * An existing window or document is kept. localStorage is always replaced,
  * since Deno's own persists to disk.
  */
-export function headlessInstallGlobals(): void {
+function headlessInstallGlobals(): void {
   Object.defineProperty(globalThis, "localStorage", {
     value: memoryStorage(),
     configurable: true,
@@ -354,7 +354,7 @@ function _pakMissing(pak: string): string {
 }
 
 /** Where the headless host finds its game data (headlessSearchPaths). */
-export interface HeadlessSearchPaths {
+interface HeadlessSearchPaths {
   pak: string;
   pakSequence: boolean;
   argv: string[];

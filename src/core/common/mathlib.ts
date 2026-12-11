@@ -17,10 +17,10 @@ export type Vec3Read = ArrayLike<number>;
 export type Vec3Write = Float32Array | Float64Array | number[];
 
 /** Read-only 3x3 (or 3x4) row-major matrix view. */
-export type Mat3Read = ArrayLike<ArrayLike<number>>;
+type Mat3Read = ArrayLike<ArrayLike<number>>;
 
 /** Writable 3x3 (or 3x4) row-major matrix target. */
-export type Mat3Write = ArrayLike<Float32Array | Float64Array | number[]>;
+type Mat3Write = ArrayLike<Float32Array | Float64Array | number[]>;
 
 /** Plane representation accepted by `boxOnPlaneSide` (`MPlane`-compatible). */
 export interface PlaneLike {
@@ -32,14 +32,6 @@ export interface PlaneLike {
   type: number;
   /** Bitmask of negative normal components (`bit 0..2` for X/Y/Z). */
   signbits: number;
-}
-
-/** Floor-division quotient and non-negative remainder returned by `floorDivMod`. */
-export interface FloorDivModResult {
-  /** 32-bit floored integer quotient. */
-  quotient: number;
-  /** Non-negative floored integer remainder. */
-  remainder: number;
 }
 
 /** Pi constant preserved verbatim from `WinQuake/mathlib.h`. */
@@ -165,16 +157,6 @@ export function vectorNormalize(v: Vec3Write): number {
   }
 
   return length;
-}
-
-/**
- * Negates all three components of `v` in place.
- * @see WinQuake/mathlib.c VectorInverse
- */
-export function vectorInverse(v: Vec3Write): void {
-  v[0] = -v[0];
-  v[1] = -v[1];
-  v[2] = -v[2];
 }
 
 /**
@@ -350,7 +332,7 @@ export function angleVectors(
  * Multiplies two 3x3 rotation matrices `out = in1 * in2`.
  * @see WinQuake/mathlib.c R_ConcatRotations
  */
-export function rConcatRotations(
+function rConcatRotations(
   in1: Mat3Read,
   in2: Mat3Read,
   out: Mat3Write,
@@ -449,7 +431,7 @@ const rotateForwardVec = new Float32Array(3);
  * Projects point `p` orthogonally onto the plane through the origin with `normal`, writing to `dst`.
  * @see WinQuake/mathlib.c ProjectPointOnPlane
  */
-export function projectPointOnPlane(
+function projectPointOnPlane(
   dst: Vec3Write,
   p: Vec3Read,
   normal: Vec3Read,
@@ -562,46 +544,5 @@ export function rotatePointAroundVector(
 
   for (let i = 0; i < 3; i++) {
     dst[i] = rot[i][0] * point[0] + rot[i][1] * point[1] + rot[i][2] * point[2];
-  }
-}
-
-/**
- * Returns mathematically correct (floor-based) quotient and remainder for
- * `numer` and `denom`, both of which should contain no fractional part. The
- * quotient must fit in 32 bits.
- * @see WinQuake/mathlib.c FloorDivMod
- */
-export function floorDivMod(numer: number, denom: number): FloorDivModResult {
-  let q: number;
-  let r: number;
-
-  if (numer >= 0.0) {
-    const x = Math.floor(numer / denom);
-    q = x | 0;
-    r = Math.floor(numer - (x * denom)) | 0;
-  } else {
-    const x = Math.floor(-numer / denom);
-    q = -(x | 0);
-    r = Math.floor(-numer - (x * denom)) | 0;
-    if (r !== 0) {
-      q--;
-      r = (denom | 0) - r;
-    }
-  }
-
-  return { quotient: q, remainder: r };
-}
-
-/**
- * Returns the greatest common divisor of non-negative integers `i1` and `i2`.
- * @see WinQuake/mathlib.c GreatestCommonDivisor
- */
-export function greatestCommonDivisor(i1: number, i2: number): number {
-  if (i1 > i2) {
-    if (i2 === 0) return i1;
-    return greatestCommonDivisor(i2, i1 % i2);
-  } else {
-    if (i1 === 0) return i2;
-    return greatestCommonDivisor(i1, i2 % i1);
   }
 }

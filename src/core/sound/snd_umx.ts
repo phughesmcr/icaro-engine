@@ -32,7 +32,7 @@ export const UMX_TYPES: readonly string[] = [
 ];
 
 /** A read position in the file's bytes, which umxGetFCI advances */
-export interface UMXCursor {
+interface UMXCursor {
   pos: number;
 }
 

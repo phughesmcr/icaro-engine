@@ -64,12 +64,6 @@ export function chaseInit(): void {
   cvarRegisterVariable(chase_active);
 }
 
-/** @see WinQuake/chase.c Chase_Reset */
-export function chaseReset(): void {
-  // for respawning and teleporting
-  // start position 12 units behind head
-}
-
 /**
  * True if the trace stopped short of end.
  * @see WinQuake/chase.c TraceLine

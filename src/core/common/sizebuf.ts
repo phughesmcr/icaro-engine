@@ -13,7 +13,7 @@ import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { HostError } from "../host/host_error.ts";
 
 /** Construction options for `SizeBuf`. */
-export interface SizeBufOptions {
+interface SizeBufOptions {
   /** Initial capacity in bytes; when provided, allocates backing storage immediately. */
   size?: number;
   /** If false, overflow raises `onHostError`/`hostError`/`sysError` instead of clearing. */

@@ -247,7 +247,7 @@ function fanLength(starttri: number, startv: number): number {
  * for the model, which holds for all frames
  * @see WinQuake/gl_mesh.c BuildTris
  */
-export function buildTris(): void {
+function buildTris(): void {
   // build tristrips
   numorder = 0;
   numcommands = 0;

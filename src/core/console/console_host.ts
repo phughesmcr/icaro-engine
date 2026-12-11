@@ -44,7 +44,7 @@ import type { CommandSystem } from "./cmd_system.ts";
 export const USER_FILE_PREFIX = "icaro_file_";
 
 /** Subset of client static state (`cls`) inspected by the console. */
-export interface ConClientStatic {
+interface ConClientStatic {
   /** Client connection state (`ca_dedicated`, `ca_disconnected`, `ca_connected`). */
   state: number;
   /** Client signon stage (`SIGNONS` when fully connected and rendering). */
@@ -52,7 +52,7 @@ export interface ConClientStatic {
 }
 
 /** Video dimensions in pixels. */
-export interface ConVid {
+interface ConVid {
   /** Width in pixels. */
   width: number;
   /** Height in pixels. */
@@ -90,7 +90,7 @@ export interface ConExternals {
 }
 
 /** Fully populated external callbacks and state read by `ConsoleHost`. */
-export interface ConExternalsResolved extends ConDrawExternals {
+interface ConExternalsResolved extends ConDrawExternals {
   /** Client connection/signon state (`cls`). */
   cls: ConClientStatic;
   /** Fallback video dimensions when virtual size getters are unset. */
@@ -106,7 +106,7 @@ export interface ConExternalsResolved extends ConDrawExternals {
 }
 
 /** Mutable per-instance runtime flags and hooks owned by `ConsoleHost`. */
-export interface ConRuntimeState {
+interface ConRuntimeState {
   /** Private redraw-suppression guard for `safePrintf` (separate from `scrDisabledForLoading`). */
   safePrint: boolean;
   /** Re-entrancy guard for `printf` -> `updateScreen`. */
@@ -118,7 +118,7 @@ export interface ConRuntimeState {
 }
 
 /** Required sibling subsystems injected into `ConsoleHost`. */
-export interface ConsoleHostDeps {
+interface ConsoleHostDeps {
   /** Command system used for console command registration and tab completion. */
   cmds: CommandSystem;
   /** Cvar registry used for `con_notifytime` registration and tab completion. */
@@ -136,7 +136,7 @@ export interface ConGameClient {
 }
 
 /** Construction options for `ConsoleHost`. */
-export interface ConsoleHostOptions {
+interface ConsoleHostOptions {
   /** Backing console layout/init state (defaults to a fresh isolated `ConState`). */
   state?: ConState;
   /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `KeyState`). */

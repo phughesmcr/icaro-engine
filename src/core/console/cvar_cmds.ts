@@ -47,7 +47,7 @@ const CVAR_FLOAT_PREFIX = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/;
  * strings (including `inf`, `nan`, and hex) compare against `variable.string`.
  * @see Ironwail Quake/cvar.c Cvar_HasValue
  */
-export function cvarHasValue(variable: Cvar, value: string): boolean {
+function cvarHasValue(variable: Cvar, value: string): boolean {
   const m = CVAR_FLOAT_PREFIX.exec(value);
   if (m !== null) {
     return Math.fround(parseFloat(m[0])) === Math.fround(variable.value);

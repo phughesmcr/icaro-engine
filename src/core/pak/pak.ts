@@ -182,11 +182,6 @@ export function comListMaps(minSize?: number): ComMap[] {
   return defaultPakFs.listMaps(minSize);
 }
 
-/** Returns `com_basedir` without a trailing slash, or `null` if unmounted. */
-export function comBaseDirectory(): string | null {
-  return defaultPakFs.baseDirectory();
-}
-
 /** Lists available game directories beside the base directory (`Modlist_Init`). */
 export function comListGameDirs(): string[] {
   return defaultPakFs.listGameDirs();

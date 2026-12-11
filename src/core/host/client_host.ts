@@ -84,7 +84,7 @@ export interface ClientAutosave {
 }
 
 /** What hostInit hands the client's initClient step. */
-export interface ClientInitParms {
+interface ClientInitParms {
   /** @see WinQuake/host.c host_basepal */
   readonly hostBasepal: Uint8Array | null;
   /** @see WinQuake/host.c host_colormap */
@@ -160,7 +160,7 @@ export interface ClientHost {
   clClearSignons(): void;
 }
 
-export interface ClientHostState {
+interface ClientHostState {
   /** The engine client, or null on a dedicated server (and before hostInit) */
   host: ClientHost | null;
 }

@@ -35,13 +35,13 @@ export const AUTOSAVE_META_KEY = "quake_autosave_meta";
 export const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A parsed AUTOSAVE_META_KEY record: when it was written and the map */
-export interface AutosaveMeta {
+interface AutosaveMeta {
   t: number;
   map: string;
 }
 
 /** What autosaveOfferDecision decides from (client_host.ts ClientAutosave) */
-export interface AutosaveOfferState {
+interface AutosaveOfferState {
   search: string;
   now: number;
   metaText: string | null | undefined;

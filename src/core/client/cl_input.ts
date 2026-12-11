@@ -96,23 +96,23 @@ const USE_QW_COMMAND_EXTENSIONS = true;
 /** @see WinQuake/cl_input.c in_mlook */
 export const inMlook = new KButton();
 /** @see WinQuake/cl_input.c in_klook */
-export const inKlook = new KButton();
+const inKlook = new KButton();
 /** @see WinQuake/cl_input.c in_left */
-export const inLeft = new KButton();
+const inLeft = new KButton();
 /** @see WinQuake/cl_input.c in_right */
 export const inRight = new KButton();
 /** @see WinQuake/cl_input.c in_forward */
 export const inForward = new KButton();
 /** @see WinQuake/cl_input.c in_back */
-export const inBack = new KButton();
+const inBack = new KButton();
 /** @see WinQuake/cl_input.c in_lookup */
-export const inLookup = new KButton();
+const inLookup = new KButton();
 /** @see WinQuake/cl_input.c in_lookdown */
-export const inLookdown = new KButton();
+const inLookdown = new KButton();
 /** @see WinQuake/cl_input.c in_moveleft */
-export const inMoveleft = new KButton();
+const inMoveleft = new KButton();
 /** @see WinQuake/cl_input.c in_moveright */
-export const inMoveright = new KButton();
+const inMoveright = new KButton();
 /** @see WinQuake/cl_input.c in_strafe */
 export const inStrafe = new KButton();
 /** @see WinQuake/cl_input.c in_speed */
@@ -121,7 +121,7 @@ export const inSpeed = new KButton();
  * +button3 to +button8, in bit order from 4 up. +use is +button3.
  * @see Quakespasm-Spiked Quake/cl_input.c in_button3 to in_button8
  */
-export const extraButtons: readonly KButton[] = Array.from(
+const extraButtons: readonly KButton[] = Array.from(
   { length: 6 },
   () => new KButton(),
 );
@@ -130,7 +130,7 @@ export const inJump = new KButton();
 /** @see WinQuake/cl_input.c in_attack */
 export const inAttack = new KButton();
 /** @see WinQuake/cl_input.c in_up */
-export const inUp = new KButton();
+const inUp = new KButton();
 /** @see WinQuake/cl_input.c in_down */
 export const inDown = new KButton();
 
@@ -356,7 +356,7 @@ function inImpulse() {
  * 1.0 if held for the entire time
  * @see WinQuake/cl_input.c CL_KeyState
  */
-export function clKeyState(key: KButton): number {
+function clKeyState(key: KButton): number {
   let val;
   const impulsedown = key.state & 2;
   const impulseup = key.state & 4;

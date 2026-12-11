@@ -1719,7 +1719,7 @@ function handleBlur(): void {
 // wave-out snd_blocked to -1; the port starts it true instead.
 let soundActive = true;
 
-export function inSoundActivate(active: boolean): void {
+function inSoundActivate(active: boolean): void {
   if (active === false && soundActive === true) {
     sBlockSound();
     soundActive = false;

@@ -55,7 +55,7 @@ import {
 } from "../model/bspfile.ts";
 import type { SoundListener } from "../draw/render_port.ts";
 
-export interface SoundState {
+interface SoundState {
   /**
    * the channels in use: ambients, dynamics, then statics (sStaticSound)
    * @see WinQuake/snd_dma.c total_channels
