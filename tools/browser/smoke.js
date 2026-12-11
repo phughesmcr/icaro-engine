@@ -139,13 +139,24 @@ async function waitForUI(page, ui) {
   );
 }
 
-/** The bottom of the view, where only the status bar draws (viewsize 100). */
-function statusBar(page) {
+/**
+ * The bottom of the view, where only the status bar draws (viewsize 100), as
+ * the engine draws it (icaro.screen_rgba): the status bar is on the game canvas,
+ * which a page screenshot may not capture on a software WebGPU device.
+ */
+async function statusBar(page) {
   const { width, height } = page.viewportSize();
-  const bar = Math.floor(height / 20);
-  return page.screenshot({
-    clip: { x: 0, y: height - bar, width, height: bar },
-  });
+  const rows = Math.max(1, Math.floor(height / 20 * 160 / width));
+  const bytes = await page.evaluate(
+    (rows) => {
+      const view = globalThis.icaro.screen_rgba(160, 0, true);
+      return Array.from(
+        view.data.subarray(view.data.length - rows * view.width * 4),
+      );
+    },
+    rows,
+  );
+  return Buffer.from(bytes);
 }
 
 /** Icaro's own paks, as the site serves them */
