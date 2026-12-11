@@ -1416,7 +1416,7 @@ function netHasFreeClientSlot(): boolean {
 
 /** @see WinQuake/net_main.c NET_Close */
 export function netClose(sock: NetSocket | null): void {
-  if (!sock) {
+  if (sock === null) {
     return;
   }
 
@@ -1446,7 +1446,7 @@ export function netClose(sock: NetSocket | null): void {
  * @see WinQuake/net_main.c NET_GetMessage
  */
 export function netGetMessage(sock: NetSocket | null): NetReceived {
-  if (!sock) {
+  if (sock === null) {
     return -1;
   }
 
@@ -1507,7 +1507,7 @@ export function netSendMessage(
   sock: NetSocket | null,
   data: SizeBufLike,
 ): NetSent {
-  if (!sock) {
+  if (sock === null) {
     return -1;
   }
 
@@ -1534,7 +1534,7 @@ export function netSendUnreliableMessage(
   sock: NetSocket | null,
   data: SizeBufLike,
 ): NetSent {
-  if (!sock) {
+  if (sock === null) {
     return -1;
   }
 
@@ -1562,7 +1562,7 @@ export function netSendUnreliableMessage(
  * @see WinQuake/net_main.c NET_CanSendMessage
  */
 export function netCanSendMessage(sock: NetSocket | null): boolean {
-  if (!sock) {
+  if (sock === null) {
     return false;
   }
 
@@ -1588,7 +1588,7 @@ export function netCanSendMessage(sock: NetSocket | null): boolean {
 export function netCanSendUnreliableMessage(
   sock: NetSocket | null,
 ): boolean {
-  if (!sock) {
+  if (sock === null) {
     return false;
   }
 
@@ -1625,7 +1625,7 @@ export function netSendToAll(data: SizeBufLike, blocktime: number): number {
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = clients[i];
-    if (!client.netconnection) {
+    if (client.netconnection === null) {
       continue;
     }
     if (client.active) {

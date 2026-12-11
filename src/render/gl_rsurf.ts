@@ -214,7 +214,7 @@ export function rRenderBrushPoly(fa: MSurface): void {
 
 /** @see WinQuake/gl_rsurf.c R_RecursiveWorldNode */
 export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
-  if (!node) return;
+  if (node === null) return;
 
   if (node.contents === -2) { // CONTENTS_SOLID
     return;
@@ -310,7 +310,7 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
         }
 
         const surf = worldmodel.surfaces[surfIdx];
-        if (!surf) continue;
+        if (surf === undefined) continue;
 
         if (surf.visframe !== framecount) {
           continue;
@@ -359,7 +359,7 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
 /** @see WinQuake/gl_rsurf.c R_DrawWorld */
 export function rDrawWorld(): void {
   const clRef = rBound.rWorld;
-  if (!clRef || !clRef.worldmodel) return;
+  if (clRef === null || clRef.worldmodel === null) return;
   // rInit creates the world entity before any frame
   rState.rWorldEntity!.model = clRef.worldmodel;
   rState.rWorldEntity!.frame = 0;
@@ -416,7 +416,7 @@ export function rCleanupWaterMeshes(): void {
 /** @see WinQuake/gl_rsurf.c DrawTextureChains */
 export function drawTextureChains(): void {
   const clRef = rBound.rWorld;
-  if (!clRef || !clRef.worldmodel) return;
+  if (clRef === null || clRef.worldmodel === null) return;
 
   if (!gl_texsort.value) {
     if (skychain) {
@@ -431,10 +431,10 @@ export function drawTextureChains(): void {
   const mirrortexturenum = rState.mirrortexturenum;
   for (let i = 0; i < worldmodel.numtextures; i++) {
     const t = worldmodel.textures![i]; // set when numtextures > 0
-    if (!t) continue;
+    if (t === null) continue;
 
     let s = t.texturechain;
-    if (!s) continue;
+    if (s === null) continue;
 
     // QuakeSpasm Sky_ProcessTextureChains: every sky texture's chain, not
     // only skytexturenum's (id's other sky chains reach EmitBothSkyLayers
@@ -474,7 +474,7 @@ export function rDrawWaterSurfaces(): void {
   }
 
   if (!gl_texsort.value) {
-    if (!waterchain) {
+    if (waterchain === null) {
       return;
     }
 
@@ -492,10 +492,10 @@ export function rDrawWaterSurfaces(): void {
 
     for (let i = 0; i < worldmodel.numtextures; i++) {
       const t = worldmodel.textures![i]; // set when numtextures > 0
-      if (!t) continue;
+      if (t === null) continue;
 
       let s = t.texturechain;
-      if (!s) continue;
+      if (s === null) continue;
 
       if (!(s.flags & SURF_DRAWTURB)) {
         continue;
@@ -565,7 +565,7 @@ export function rMarkLeaves(): void {
     if (vis[i >> 3] & (1 << (i & 7))) {
       // a loaded map has leafs
       let node: MNode | MLeaf | null = worldmodel.leafs![i + 1];
-      if (!node) continue;
+      if (node === null || node === undefined) continue;
 
       while (node) {
         if (node.visframe === visframecount) {
@@ -860,7 +860,7 @@ export function glBuildLightmaps(): void {
   rResetLiquidAlpha();
 
   const clRef = rBound.rWorld;
-  if (!clRef) return;
+  if (clRef === null) return;
 
   rDisposeWorldBatches();
 
@@ -881,7 +881,7 @@ export function glBuildLightmaps(): void {
   let litfile = false;
   for (let j = 1; j < MAX_MODELS; j++) {
     const m = clRef.modelPrecache ? clRef.modelPrecache[j] : null;
-    if (!m) break;
+    if (m === null || m === undefined) break;
     if (m.litfile === true) {
       litfile = true;
       break;
@@ -897,7 +897,7 @@ export function glBuildLightmaps(): void {
   // build lightmaps for all brush models
   for (let j = 1; j < MAX_MODELS; j++) {
     const m = clRef.modelPrecache ? clRef.modelPrecache[j] : null;
-    if (!m) break;
+    if (m === null || m === undefined) break;
     if (m.name && m.name.charAt(0) === "*") {
       continue;
     }
