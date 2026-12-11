@@ -20,7 +20,7 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   the service worker and the client CSP name no jsDelivr. Under Deno, zip.js
   still comes from jsDelivr. There is no bundle (step 2); #332's `deno bundle`
   trial is in
-  [`../archive/architecture-plan-2026-11.md`](../archive/architecture-plan-2026-11.md#deno-bundle-332).
+  [`../architecture-plan-2026-11.md`](../architecture-plan-2026-11.md#deno-bundle-332).
   This bears on O2's note about the CDN modules, but its CSP wasn't rechecked.
   The deployed site wasn't checked, and needs a client redeploy. **Since (#338,
   #341):** B2 is done. `deno task client-build` bundled the engine with
@@ -36,7 +36,7 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   `src/app/headless_host.ts` (#669). The entries below name the files where they
   were at the time.
 
-- A1 is open; `../archive/architecture-plan-2026-11.md` (#260) plans the
+- A1 is open; `../architecture-plan-2026-11.md` (#260) plans the
   layering. The `gl_model.js` split A1 asks for first is done (#280), as is the
   plan's step 1, a layer checker with a ratchet (#295), but the server still
   reaches `three`. At `da4ea21` `deno task layers` counts static import cycles
@@ -73,7 +73,7 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   no `lq1` directory and no committed pak: the browser downloads a pinned
   release from R2 into its own storage, under `static/librequake/id1`; CI fails
   on any tracked pak; and the game-room image fetches LibreQuake while building.
-  See `../librequake-content.md`.
+  See `../../librequake-content.md`.
 - Findings that are fully done were cut to one line each at `3ab989a`
   (2026-12-02); `git show 3ab989a:docs/audit/architecture.md` has the full text.
 - The other findings weren't rechecked.
@@ -256,7 +256,7 @@ QuakeSpasm on every platform, and BYO paks (#240) are one more mount source.
 ### B1. Deno Desktop exists and fits, with caveats (High for the direction, M)
 
 **Done, but not as proposed (#340, #341):** the spike's verdict was not to ship
-on Deno 2.9.8 (`../archive/desktop-spike.md`); the desktop host is Electron
+on Deno 2.9.8 (`../desktop-spike.md`); the desktop host is Electron
 (`desktop/`). Open: one command-line parser shared by web, desktop and the
 servers through the `Host` port (A4); `desktop/args.js` has its own.
 
@@ -458,7 +458,7 @@ is no longer tracked, and id's artwork was replaced.
 ### L3. LibreQuake as the default content (High for the direction, M)
 
 **Done, but not as proposed (#264, #265, #266, #268, #270, #271):** see the
-status above, `../librequake-content.md`, and `THIRD_PARTY.md` for LibreQuake's
+status above, `../../librequake-content.md`, and `THIRD_PARTY.md` for LibreQuake's
 licences.
 
 ## Other

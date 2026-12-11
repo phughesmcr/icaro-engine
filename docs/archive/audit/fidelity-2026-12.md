@@ -1,6 +1,6 @@
 # Fidelity audit, December 2026
 
-A check of `engine-by-area.md` against the code and of ported behaviour against
+A check of `archive/engine-by-area.md` against the code and of ported behaviour against
 its reference, area by area. Snapshot of `dev` at `ed534fa` (2026-12-10);
 the doc's paths and every function named below were checked again at
 `de1dcb7`.
@@ -27,7 +27,7 @@ nothing settles which layer the behaviour belongs to, the item is under
 
 Six readers took one or more areas each: Console, Sound and Model; Client;
 Server; QuakeC and Net; Renderer; Platform. Each checked every row of its
-areas in `engine-by-area.md` (files, functions, status) and fixed the wrong
+areas in `archive/engine-by-area.md` (files, functions, status) and fixed the wrong
 ones in the same PR as this file, then spot-checked the ported behaviour that
 players or content see: cvars and their defaults and flags, commands, QuakeC
 builtins, protocol fields, physics, and message and file formats. A seventh
@@ -221,7 +221,7 @@ regressions.
   (`BSPVERSION_QUAKE64`, with 16-bit RGB lightmaps); Ironwail has no Q64 code.
 - **Differs:** `src/` accepts BSP29, 2PSB and BSP2 only and calls `Sys_Error`
   on `Q64 `. Already recorded in `compat-standard.md` (finding 7 and its
-  matrix: QuakeSpasm yes, Ironwail no); `engine-by-area.md` has no row for it.
+  matrix: QuakeSpasm yes, Ironwail no); `archive/engine-by-area.md` has no row for it.
 - **Who notices:** players loading Quake 64 map ports.
 - **QSS / FTEQW:** both match QuakeSpasm. QSS `Quake/gl_model.c`
   `Mod_LoadBrushModel` (`case BSPVERSION_QUAKE64`, with Q64 paths in
@@ -500,7 +500,7 @@ both) have the behaviour. Most are **extensions**: `src/` matches id,
 QuakeSpasm and Ironwail, the governing references, and the entry says what
 QSS-era or FTE-era content would need. The few marked **regression** were
 read against QuakeSpasm or Ironwail and differ from them too. Gaps already
-in `engine-by-area.md` or above are left out (tracebox, the file builtins,
+in `archive/engine-by-area.md` or above are left out (tracebox, the file builtins,
 MD3 and IQM, pk3, `r_particledesc`, B1 to B6, V1, V10, D1, D3, D4). IDs run
 in rank order across the section. In the cosmetic table, QSS paths are
 relative to `Quake/` and FTE paths to `engine/`.
@@ -531,7 +531,7 @@ found.
   when extensions are active.
 - **Differs:** a demo a QSS user records in a default setup fails at the
   first message; so do FTE NQ demos with extensions active. This adds a demo
-  cost to the Net row "No FTE PEXT handshake" in `engine-by-area.md`.
+  cost to the Net row "No FTE PEXT handshake" in `archive/engine-by-area.md`.
 - **Content:** every QSS-recorded 666/999 demo, inferred from the defaults;
   no sample demo was on disk.
 - **Size:** L (S to strip the prefix and refuse cleanly; the stream behind it
@@ -554,7 +554,7 @@ found.
 - **Differs:** a Nehahra demo stops on its first `showlmp` or `hidelmp`
   message, or on any svc 37 to 44 it sends. This answers B2's open question
   for the reader side; whether Nehahra's demos contain 37 to 44 was not
-  checked. `engine-by-area.md`'s FTE `PEXT_SHOWPIC` row is FTE's own
+  checked. `archive/engine-by-area.md`'s FTE `PEXT_SHOWPIC` row is FTE's own
   showpic, not these.
 - **Content:** Nehahra (named in QSS's comment).
 - **Size:** S.
@@ -914,7 +914,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Differs:** AD's `worldspawn` sets `weathersys` from both extensions; its
   weather runs in QSS and FTE and is off in `src/`. The client half is
   among [N3](#n3-temp-entities-past-ids-0-to-13-stop-the-demo)'s `TEDP_*`
-  temp entities. QSS has the `te_*` builtins too; `engine-by-area.md`'s
+  temp entities. QSS has the `te_*` builtins too; `archive/engine-by-area.md`'s
   `te_*` row now says so.
 - **Content:** Arcane Dimensions 1.80 (read).
 - **Size:** M.
@@ -1419,7 +1419,7 @@ loose files can do.
 In the data folder, `copper/` ships loose `progs.dat`, `csprogs.dat` and
 `quake.rc` beside its `pak0.pak` and works only because the pak exists.
 Loose-only mods and map packs are inferred to be a common form, not checked.
-The rule is in neither this audit's first pass, `engine-by-area.md` nor
+The rule is in neither this audit's first pass, `archive/engine-by-area.md` nor
 AGENTS.md. Changing it is M (Deno can accept any existing directory; the
 browser needs a probe or a manifest to keep the typo guard).
 
@@ -1484,7 +1484,7 @@ A mod that sets `avelocity` on a door or platform without the extension spins
 in FTE and Icaro and stays still in id, QuakeSpasm, Ironwail and QSS; which
 shipped mods do so is inferred. Arcane Dimensions 1.80 checks
 `DP_SV_ROTATINGBMODEL`. The rerelease's progs never rotate pushers in
-Ironwail, the rerelease reference, or in FTE. `engine-by-area.md`'s QuakeC
+Ironwail, the rerelease reference, or in FTE. `archive/engine-by-area.md`'s QuakeC
 Undecided note (whether a mod sets `.avelocity` only after `checkextension`)
 is the same question.
 
@@ -1529,7 +1529,7 @@ pass's gaps (it was N14).
 
 ## Doc corrections in this PR
 
-`engine-by-area.md` rows fixed in the same PR, by area:
+`archive/engine-by-area.md` rows fixed in the same PR, by area:
 
 - **Console:** the draw primitives are in `src/core/draw/`, not
   `src/core/client/`.
@@ -1580,7 +1580,7 @@ Partial and loses a Not ported; Platform loses a Partial. The second pass
 moves one Renderer row from Partial to Not ported (Renderer Partial 4, Not
 ported 12). All Partial is 19 and All Not ported is 59.
 
-Not changed in `engine-by-area.md`, though the second pass bears on them:
+Not changed in `archive/engine-by-area.md`, though the second pass bears on them:
 the Net row "No FTE PEXT handshake" and the Net Undecided note (FTE demo and
 server join without PEXT). N1 adds that the handshake gap also costs QSS
 demo playback, but the readers gave no replacement text and the question of
@@ -1600,9 +1600,9 @@ builtins #405 to 433 too (N16), so it is now QSS and FTE.
   reasoned from the code. The second pass read the mods' compiled QuakeC
   (AD 1.80, Copper 1.30, Quoth 2, the rerelease's); Alkaline and progs_dump
   are not on disk, so where they are named it is inferred.
-- `engine-map.md` still has the rows this PR corrects here (the NetQuake
+- `archive/engine-map.md` still has the rows this PR corrects here (the NetQuake
   server section, `net_numlandrivers`, `SV_Frame`); it now says
-  `engine-by-area.md` is current.
+  `archive/engine-by-area.md` is current.
 - Two candidate gap rows were not added: QuakeSpasm `cl_parse.c`'s Nehahra
   `U_TRANS` and Ironwail's console cvars (C7). Q64 BSP has no row either. The
   N entries were not added as rows; N1, N14, N15 and N16 refine existing

@@ -13,19 +13,19 @@ with them weren't rechecked, except where a doc says so.
   (`platform/`, `core/`, `render/`, `games/`, `app/`), what is left of
   Phases 2 to 8, how steps are run, Phase 9 (multiplayer, done) and Phase 10
   (Icaro apart from Quake, done).
-- `engine-map.md`: where the Quake subsystems live under `src/`, and the
+- `archive/engine-map.md`: where the Quake subsystems live under `src/`, and the
   December 2026 census of WinQuake, GLQuake, QuakeWorld, the software
   renderer, Ironwail, QuakeSpasm, QuakeSpasm-Spiked and FTEQW.
-- `engine-by-area.md`: that same map grouped by engine area (console, client,
+- `archive/engine-by-area.md`: that same map grouped by engine area (console, client,
   server, QuakeC, net, renderer, sound, platform, model).
-- `ts-refactor-plan.md`: idiomatic TypeScript conventions, compiler settings,
+- `archive/ts-refactor-plan.md`: idiomatic TypeScript conventions, compiler settings,
   area-by-area refactor roadmap and per-area verification gates for `src/`.
 - `audit/`: the November 2026 audit against `vision.md` (runtime and standard
   compatibility, rendering, multiplayer security, architecture).
-  `audit/README.md` has the decisions, roadmap and status; the track files are
-  snapshots. `audit/fteqw-review-2026-12.md` is a December 2026 review of
+  `archive/audit/README.md` has the decisions, roadmap and status; the track files are
+  snapshots. `archive/audit/fteqw-review-2026-12.md` is a December 2026 review of
   `src/` against FTEQW: ranked robustness and security findings.
-  `audit/fidelity-2026-12.md` checks `engine-by-area.md` and ported behaviour
+  `archive/audit/fidelity-2026-12.md` checks `archive/engine-by-area.md` and ported behaviour
   against id, QuakeSpasm and Ironwail: ranked fidelity fixes, none made yet.
 - `base-content.md`: Icaro's own base content (`?base=icaro`) and engine pak.
   Steps 1 to 10 are built; the intro design's step 4 replaces step 11.
@@ -35,7 +35,7 @@ with them weren't rechecked, except where a doc says so.
   built but the store wrappers (item 23); tested on one phone, tier 3 only in
   emulation.
 
-- `browser-check-2026-12-09.md`: a browser check of `dev` at `adc758a`, after
+- `archive/browser-check-2026-12-09.md`: a browser check of `dev` at `adc758a`, after
   the TypeScript refactor: both renderers, menus, HUD, audio and touch. A
   snapshot; it found nothing to fix.
 
@@ -48,7 +48,7 @@ with them weren't rechecked, except where a doc says so.
 Design notes for a phase or a feature, with the evidence and the maintainer's
 decisions. Code cites them.
 
-- `design/multiplayer-design-2026-12.md`: the evidence for Phase 9: transports,
+- `archive/multiplayer-design-2026-12.md`: the evidence for Phase 9: transports,
   `PROTOCOL_ICARO`, server, prediction and rooms; gaps against QW, QuakeSpasm
   and Ironwail. Read on `dev` `d40509a`; nothing is built.
 - `design/protocol-design.md`: the versioned Icaro protocol (hello, game
@@ -85,13 +85,13 @@ decisions. Code cites them.
 Phase 6 performance measurements. Snapshots; Phase 6's steps are in
 `archive/architecture-phases-2026-12.md`.
 
-- `perf/perf-baseline-2026-12.md`: low-end frame times on `dev` `d92d4b9`, both
+- `archive/perf/perf-baseline-2026-12.md`: low-end frame times on `dev` `d92d4b9`, both
   backends and profiles, and where the time goes.
-- `perf/perf-device-2026-12.md`: step 6.D on a Galaxy S25 Ultra: frame, GPU and
+- `archive/perf/perf-device-2026-12.md`: step 6.D on a Galaxy S25 Ultra: frame, GPU and
   load times, heap, draws and thermals.
 - `perf/perf-bundle-2026-12.md`: what the production client loads before the
   intro page and first frame, and the chunk split that followed (step 6.9).
-- `perf/perf-memory-load-2026-12.md`: step 6.8's heap snapshot and load
+- `archive/perf/perf-memory-load-2026-12.md`: step 6.8's heap snapshot and load
   timeline, with the two fixes that followed.
 - `perf/perf-world-batches-2026-12.md`: step 6.6a's world-batching prototype
   (on a branch, not merged), its measurements and the 6.6b design.

@@ -121,6 +121,6 @@ Three.js is a [renderer](renderer.md) project.
 ## Design notes
 
 [architecture-plan](../architecture-plan.md) (the layer target and phase
-decisions); [ts-refactor-plan](../ts-refactor-plan.md) (the finished waves);
+decisions); [ts-refactor-plan](../archive/ts-refactor-plan.md) (the finished waves);
 [engine-interfaces](../design/engine-interfaces.md);
 [`tools/dev`](../../tools/dev/README.md).

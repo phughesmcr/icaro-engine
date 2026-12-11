@@ -30,7 +30,7 @@ Nothing was fixed. The screenshots show LibreQuake only.
 - LibreQuake from the data folder (`?base=librequake&map=lq_e1m1`) and, in
   the smoke test, Icaro's base.
 - `dev` at `adc758a`. The one later commit on `dev` when this was written,
-  `a94ed0e` (#769), only folds a change note into `architecture-plan.md`.
+  `a94ed0e` (#769), only folds a change note into `../architecture-plan.md`.
 
 ## Smoke test
 

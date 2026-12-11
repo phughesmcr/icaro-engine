@@ -26,10 +26,10 @@ Checked at `dev` `eac77a1` (2026-11-28), with findings 1 and 4 to 8 updated at
   (`README.md`).
 - The 8 community maps in `static/maps/` were removed (#259), and the shareware
   pak is no longer tracked (#270).
-- LibreQuake is now the default content (`../librequake-content.md`).
+- LibreQuake is now the default content (`../../librequake-content.md`).
 - Finding 2: the client reads 666 and 999 (#278); no 666 demo was run.
 - Finding 3: `-quoth` is recognised (#277). With Quoth's data, a browser check
-  at `3603119` (`../archive/browser-check-content-2026-11-27.md`, #306) loaded
+  at `3603119` (`../browser-check-content-2026-11-27.md`, #306) loaded
   11 of 12 maps; `kellbase1_fan` has no player start. Third-party Quoth maps
   weren't run.
 - Findings that are fully done were cut to one line each at `3ab989a`
