@@ -335,3 +335,36 @@ r_part te_lightning4
     script.pscriptClearParticles();
   }
 });
+
+Deno.test("a temp entity spawned by name takes its arguments, and an unknown name is refused", async () => {
+  const { clSpawnTEnt } = await import("../../../src/games/shared/cl_tent.ts");
+  await TD_MountBase();
+  const args = {
+    pos: new Float32Array([0, 0, 64]),
+    dir: new Float32Array(3),
+    end: new Float32Array([0, 0, 0]),
+    rgb: new Float32Array(3),
+    count: 1,
+    entity: -7,
+    colorStart: 0,
+    colorLength: 0,
+    radius: 0,
+    life: 0,
+    hasRgb: false,
+    model: "progs/player.mdl",
+  };
+  const saved = { world: cl.worldmodel, time: cl.time };
+  try {
+    cl.time = 30;
+    for (const b of client.clBeams) b.model = null;
+    assertEqual(clSpawnTEnt("te_lightning4", args), true);
+    const beam = client.clBeams.find((b) => b.model !== null);
+    assertEqual(beam.entity, -7, "the program's own owner, never the view's");
+    assertEqual(beam.start[2], 64);
+    assertEqual(clSpawnTEnt("te_nothing", args), false);
+  } finally {
+    for (const b of client.clBeams) b.model = null;
+    cl.worldmodel = saved.world;
+    cl.time = saved.time;
+  }
+});

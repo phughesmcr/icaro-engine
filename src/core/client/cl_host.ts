@@ -8,6 +8,7 @@
 // game's client half (platform.game: its GameClient and temp entities), which
 // this module never imports.
 
+import { csqcListener } from "./cl_csqc_fx.ts";
 import { comCheckParm, conPrintf, qAtof } from "../common/common.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
@@ -342,6 +343,14 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
           vectorCopy(fb.vpn, clListener.forward);
           vectorCopy(fb.vright, clListener.right);
           vectorCopy(fb.vup, clListener.up);
+        }
+        // SetListener: the program's, for this frame only
+        if (csqcListener.defined === true) {
+          csqcListener.defined = false;
+          vectorCopy(csqcListener.origin, clListener.origin);
+          vectorCopy(csqcListener.forward, clListener.forward);
+          vectorCopy(csqcListener.right, clListener.right);
+          vectorCopy(csqcListener.up, clListener.up);
         }
         sUpdate(
           clListener.origin,

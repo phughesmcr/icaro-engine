@@ -308,12 +308,47 @@ export interface GameClient {
   modalMessage(text: string, callback: (yes: boolean) => void): void;
 }
 
+/**
+ * What a temp entity is spawned with, whether read from svc_temp_entity or
+ * given by a CSQC `te_*` builtin. A caller sets the fields its effect reads.
+ */
+export interface TempEntityArgs {
+  /** The origin; a beam's start */
+  readonly pos: Float32Array;
+  /** The direction or velocity; a beam's end is `end` */
+  readonly dir: Float32Array;
+  /** A beam's end */
+  readonly end: Float32Array;
+  /** The colour of a light, 0 to 1 a channel */
+  readonly rgb: Float32Array;
+  /** Particles, or how many of an effect */
+  count: number;
+  /** A beam's owner; negative for the client program's own */
+  entity: number;
+  /** An explosion2's first and length of its colour range */
+  colorStart: number;
+  colorLength: number;
+  /** A flash's radius in units and its life in seconds */
+  radius: number;
+  life: number;
+  /** An explosion's light takes `rgb` (twice, as DarkPlaces expects) */
+  hasRgb: boolean;
+  /** A beam's model, when the effect's own is not wanted */
+  model: string | null;
+}
+
 /** Temp entities: the game's TE numbers (protocol-design.md) */
 export interface TempEntities {
   /** clInitTEnts: precache the beam models */
   init(): void;
   /** clParseTEnt: reads svc_temp_entity's payload */
   parse(): void;
+  /**
+   * clSpawnTEnt: spawns the effect a CSQC `te_*` builtin names (`"te_spike"`,
+   * `"te_lightning1"`, ...), with the sound and light the wire message has;
+   * false when the game has no such effect
+   */
+  spawn(name: string, args: TempEntityArgs): boolean;
   /** clUpdateTEnts: beams into the visedicts */
   update(): void;
 }
