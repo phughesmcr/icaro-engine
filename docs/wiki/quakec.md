@@ -64,7 +64,7 @@ as FTEQW's.
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Full CSQC: the rest of Quakespasm-Spiked's client builtins and entry points, with the view and input functions Arcane Dimensions uses | in progress | |
+| Full CSQC: the rest of Quakespasm-Spiked's client builtins and entry points, with the view and input functions Arcane Dimensions uses | in progress | #1010 |
 
 Designed in [csqc-full-design](../design/csqc-full-design.md), as eleven
 PRs: the console and event hooks, the csprogs identity, `CSQC_UpdateView` with
