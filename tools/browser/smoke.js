@@ -139,13 +139,24 @@ async function waitForUI(page, ui) {
   );
 }
 
-/** The bottom of the view, where only the status bar draws (viewsize 100). */
-function statusBar(page) {
+/**
+ * The bottom of the view, where only the status bar draws (viewsize 100), as
+ * the engine draws it (icaro.screen_rgba): the status bar is on the game canvas,
+ * which a page screenshot may not capture on a software WebGPU device.
+ */
+async function statusBar(page) {
   const { width, height } = page.viewportSize();
-  const bar = Math.floor(height / 20);
-  return page.screenshot({
-    clip: { x: 0, y: height - bar, width, height: bar },
-  });
+  const rows = Math.max(1, Math.floor(height / 20 * 160 / width));
+  const bytes = await page.evaluate(
+    (rows) => {
+      const view = globalThis.icaro.screen_rgba(160, 0, true);
+      return Array.from(
+        view.data.subarray(view.data.length - rows * view.width * 4),
+      );
+    },
+    rows,
+  );
+  return Buffer.from(bytes);
 }
 
 /** Icaro's own paks, as the site serves them */
@@ -198,6 +209,25 @@ async function playBase(page, problems, renderer) {
     // past the notify lines and the console closing
     await waitFrames(page, 60);
     const before = await statusBar(page);
+    // Every pixel of the strip has alpha 255, so none lit means the page's
+    // readback of the canvas is empty: some software WebGPU devices (the CI
+    // runner's) give no pixels from a canvas, and then nothing here can be seen
+    if (before.every((v) => v === 0)) {
+      const gpu = await page.evaluate(async () => {
+        const adapter = await navigator.gpu?.requestAdapter();
+        const info = adapter?.info;
+        return info === undefined ? "no adapter" : [
+          info.vendor,
+          info.architecture,
+          info.description,
+          info.isFallbackAdapter === true ? "fallback adapter" : "",
+        ].filter((x) => x).join(" ");
+      }).catch(() => "unknown adapter");
+      console.log(
+        `${renderer}: the frame reads back empty (${gpu}); status bar not checked`,
+      );
+      return;
+    }
     await waitFrames(page, 10);
     if (!before.equals(await statusBar(page))) {
       problems.push("the status bar changes on its own");

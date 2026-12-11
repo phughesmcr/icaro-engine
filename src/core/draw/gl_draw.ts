@@ -9,8 +9,10 @@ import { conPrintf } from "../console/console.ts";
 import { TYP_QPIC, wFindLumpinfo, wGetLumpName } from "./wad.ts";
 import {
   d8to24table as vidD8to24table,
+  isXRActive,
   vidGetPixelRatio,
   vidSetOverlayCanvasGetter,
+  vidState,
 } from "../../platform/vid_state.ts";
 import { comEnsureFile, comFindFile } from "../pak/pak.ts";
 import { canvas2dDrawRestorable } from "./canvas2d.ts";
@@ -101,15 +103,24 @@ let d8to24table: Uint32Array | null = null;
 let _textureModeChanged: (() => void) | null = null;
 
 /**
- * Icaro: 1 draws the HUD, menus and console through the 2D command list
- * (draw2d.ts) and the renderer's 2D pass; 0 draws them on the Canvas 2D
- * overlay. Read once a frame, in drawBeginFrame.
+ * Icaro: 1 (the default) draws the HUD, menus and console through the 2D
+ * command list (draw2d.ts) and the renderer's 2D pass; 0 draws them on the
+ * Canvas 2D overlay. The overlay also draws them where the pass can't: with no
+ * renderer, in XR, and while the render scale (?scale=, r_scale, vid_dynres)
+ * is below 1, which would draw 2D at the 3D view's reduced size. Read once a
+ * frame, in drawBeginFrame.
  */
 export const r_draw2d = {
   name: "r_draw2d",
-  string: "0",
-  value: 0,
+  string: "1",
+  value: 1,
 };
+
+// Whether the next frame's 2D drawing goes to the command list
+function _drawsOnGpu(): boolean {
+  return r_draw2d.value !== 0 && vidState.renderer !== null &&
+    vidState.vidRenderScale >= 1 && !isXRActive();
+}
 
 // This frame's r_draw2d, so a frame is drawn one way throughout
 let _gpu = false;
@@ -637,7 +648,7 @@ export function drawBeginFrame(): void {
   // clear below
   drawResetClipping();
 
-  const gpu = r_draw2d.value !== 0;
+  const gpu = _drawsOnGpu();
   if (gpu !== _gpu && overlayCtx !== null) {
     // the overlay shows nothing of the frames the list drew
     overlayCtx.setTransform(1, 0, 0, 1, 0, 0);

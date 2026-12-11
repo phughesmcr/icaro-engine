@@ -111,7 +111,9 @@ Deno.test("r_draw2d 1 appends fills, fades and clips to the command list", async
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   draw.drawSetExternals({ hostBasepal: pal });
-  draw.r_draw2d.value = 1;
+  const { vidState } = await import("../../../src/platform/vid_state.ts");
+  const renderer = vidState.renderer;
+  vidState.renderer = {}; // only its presence is read
   try {
     draw.drawBeginFrame();
     const scale = draw.drawGetUIScale();
@@ -142,7 +144,45 @@ Deno.test("r_draw2d 1 appends fills, fades and clips to the command list", async
     draw.drawBeginFrame();
     if (d2dList.quads !== 0) throw new Error("not emptied");
   } finally {
-    draw.r_draw2d.value = 0; // the file's fake overlay has no setTransform
+    vidState.renderer = renderer;
+    draw.drawBeginFrame(); // back to the overlay for the rest of the file
+  }
+});
+
+// The pass draws at the buffer's size, so a render scale below 1 (or no
+// renderer) keeps 2D on the overlay, which stays full size
+Deno.test("2D stays on the overlay with no renderer, below render scale 1 and with r_draw2d 0", async () => {
+  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
+  const { vidState } = await import("../../../src/platform/vid_state.ts");
+  const renderer = vidState.renderer;
+  const renderScale = vidState.vidRenderScale;
+  const quadsAfterFill = (setup) => {
+    setup();
+    draw.drawBeginFrame();
+    draw.drawFill(0, 0, 4, 4, 0);
+    return d2dList.quads;
+  };
+  try {
+    vidState.renderer = {};
+    vidState.vidRenderScale = 1;
+    if (quadsAfterFill(() => {}) !== 1) throw new Error("not on the list");
+    if (quadsAfterFill(() => (vidState.vidRenderScale = 0.5)) !== 0) {
+      throw new Error("render scale 0.5 drew on the list");
+    }
+    if (quadsAfterFill(() => (vidState.vidRenderScale = 1.5)) !== 1) {
+      throw new Error("render scale 1.5 left the list");
+    }
+    draw.r_draw2d.value = 0;
+    if (quadsAfterFill(() => {}) !== 0) throw new Error("r_draw2d 0");
+    draw.r_draw2d.value = 1;
+    if (quadsAfterFill(() => (vidState.renderer = null)) !== 0) {
+      throw new Error("no renderer drew on the list");
+    }
+  } finally {
+    draw.r_draw2d.value = 1;
+    vidState.renderer = renderer;
+    vidState.vidRenderScale = renderScale;
+    draw.drawBeginFrame();
   }
 });
 

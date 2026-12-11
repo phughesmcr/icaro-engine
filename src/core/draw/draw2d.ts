@@ -327,6 +327,22 @@ export function d2dBeginFrame(width: number, height: number): void {
   _curTex = -1;
 }
 
+let _passSkipped = false;
+
+/**
+ * Icaro: true leaves the renderer's 2D pass out of the frames drawn next, so
+ * the canvas holds the 3D view alone (the agent API's screen_rgba without its
+ * overlay).
+ */
+export function d2dSetPassSkipped(skipped: boolean): void {
+  _passSkipped = skipped;
+}
+
+/** Whether the renderer leaves the 2D pass out (d2dSetPassSkipped) */
+export function d2dPassSkipped(): boolean {
+  return _passSkipped;
+}
+
 /** Pixels per virtual pixel for what is appended next */
 export function d2dSetScale(scale: number): void {
   _scale = scale;

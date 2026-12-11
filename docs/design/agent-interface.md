@@ -54,7 +54,8 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   overlay = true )`
   (`agentScreenRGBA`), which returns `{ width, height,
   data }` with RGBA
-  bytes of the 3D view and, unless `overlay` is false, the 2D overlay, scaled to
+  bytes of the 3D view and, unless `overlay` is false, the 2D drawing (the HUD, menus and
+  console), scaled to
   the size asked for (height 0 keeps the view's aspect; each side is clamped to
   16–1920). The headless server has no renderer, so the MCP `screenshot` tool
   always returns an error that names these two calls.

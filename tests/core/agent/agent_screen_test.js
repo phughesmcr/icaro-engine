@@ -11,6 +11,7 @@ import {
   SCREEN_MAX,
   SCREEN_MIN,
 } from "../../../src/core/agent/agent.ts";
+import { d2dPassSkipped } from "../../../src/core/draw/draw2d.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
@@ -88,6 +89,7 @@ Deno.test({
       !log.some((l) => l[0] === "createElement"),
       "the canvas is reused",
     );
+    assert(!d2dPassSkipped(), "the 2D pass is back after a 3D-only frame");
 
     const tiny = agentScreenRGBA(page.gl, null, 1, 1);
     assert(tiny.width === SCREEN_MIN && tiny.height === SCREEN_MIN, "min");

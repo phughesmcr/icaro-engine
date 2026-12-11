@@ -72,6 +72,11 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
   and fences on Quoth and Arcane Dimensions maps. (unchecked)
 - Weak and mobile GPUs haven't been tried with lightmap dynamic lights, and
   `vid_vsync` was checked at 120 Hz only. (unchecked)
+- On the CI runner's software WebGPU adapter, `icaro.screen_rgba` and the
+  `screenshot` command read back an empty frame (all zero, alpha included), as
+  does a page screenshot. Agents on such a device get no pixels from either; the
+  browser smoke test skips its status bar check there and logs the adapter.
+  (#1027)
 
 ## Projects
 
@@ -80,7 +85,7 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 | Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969, #972, #976, #979, #980, #983 |
 | FTE's stains on world surfaces (`r_stains`) | done | #970 |
 | `BatchedMesh`'s private members in one adapter, checked at `rInit` (`three_batched_mesh.ts`) | done | #1003 |
-| 2D on the GPU (`Draw2D`): the HUD, menus, console and CSQC 2D builtins as one command list, drawn in an orthographic pass into the game canvas; the Canvas 2D overlay goes. Step 1, the list, atlas and pass behind `r_draw2d` (default 0): done | in progress | #1024 |
+| 2D on the GPU (`Draw2D`): the HUD, menus, console and CSQC 2D builtins as one command list, drawn in an orthographic pass into the game canvas; the Canvas 2D overlay goes. Step 1, the list, atlas and pass behind `r_draw2d`: done (#1024). Step 2, `r_draw2d` defaults to 1; the overlay still draws in XR, with no renderer and below render scale 1 (`?scale=`, `r_scale`, `vid_dynres`): done (#1027). Next: the render scale draws only the 3D view small, then the overlay goes | in progress | #1024 |
 | A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
 
 Stains follow FTEQW, because Quakespasm-Spiked compiles them out. They are off
