@@ -425,7 +425,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-1 · Dying restarts the level with a fresh inventory — **high**, Verified
 
-- **Port:** [`src/core/host_cmd.js:428`](../../src/core/host_cmd.js)
+- **Port:** [`src/core/host_cmd.js:428`](../../src/core/host/host_cmd.ts)
   `Host_Restart_f` runs `Cbuf_AddText('map ' + mapname)`.
 - **C:** `host_cmd.c` `Host_Restart_f` calls `SV_SpawnServer(mapname)` directly.
   It also returns early during demo playback and for commands not typed locally.
@@ -448,7 +448,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-2 · No muzzle-flash light for any player — **medium-high**, Verified
 
-- **Port:** [`src/core/client/cl_main.js:973`](../../src/core/client/cl_main.js)
+- **Port:** [`src/core/client/cl_main.js:973`](../../src/core/client/cl_main.ts)
   `CL_LinkPlayers` handles only `EF_BRIGHTLIGHT` and `EF_DIMLIGHT`.
   - `EF_MUZZLEFLASH` is only checked for packet entities (`:765`) and in the
     NetQuake relink loop (`:1243`).
@@ -463,7 +463,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-3 · Dynamic light brightness depends on lifetime, not radius — **medium-high**, Verified
 
-- **Port:** [`src/gl_rlight.js:172-182`](../../src/render/gl_rlight.js) at
+- **Port:** [`src/gl_rlight.js:172-182`](../../src/render/gl_rlight.ts) at
   `dfef74a`
 
   ```js
@@ -487,7 +487,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 ### SP-4 · Damage kick and strafe roll use zeroed prediction state — **medium**, Verified
 
 - **Port:**
-  - [`src/core/client/view.js:389`](../../src/core/client/view.js) and `:396`
+  - [`src/core/client/view.js:389`](../../src/core/client/view.ts) and `:396`
     (`V_ParseDamage`) use `cl_simorg` and `cl_simangles`.
   - `:739` (`V_CalcViewRoll`) uses `V_CalcRoll(cl_simangles, cl_simvel)` (all
     three at `dfef74a`).
@@ -511,7 +511,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-5 · Map-load "settle" frames run with the wrong time step — **medium**, Verified
 
-- **Port:** [`src/core/server/sv_main.js:2261`](../../src/core/server/sv_main.js)
+- **Port:** [`src/core/server/sv_main.js:2261`](../../src/core/server/sv_main.ts)
   sets `host_timing.host_frametime` to 0.1 and then calls `SV_Physics()` twice
   (checked at `a04d782`).
 - **Mechanism:**
@@ -534,7 +534,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-6 · `SV_WalkMove` can throw on an empty step trace — **medium (rare)**, Verified
 
-- **Port:** [`src/core/server/sv_phys.js:1218`](../../src/core/server/sv_phys.js)
+- **Port:** [`src/core/server/sv_phys.js:1218`](../../src/core/server/sv_phys.ts)
   (at `dfef74a`) sets `steptrace = {}` before the step-up `SV_FlyMove`. `:1177`
   then runs `if (clip & 2) SV_WallFriction(ent, steptrace)`.
 - **Mechanism:** `SV_FlyMove` only fills `steptrace` when it hits a vertical
@@ -550,7 +550,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-7 · Sound channel selection and ambient spatialisation — **medium**, Verified
 
-- **Channel picking:** [`src/core/snd_dma.js:400`](../../src/core/snd_dma.js)
+- **Channel picking:** [`src/core/snd_dma.js:400`](../../src/core/sound/snd_dma.ts)
   `SND_PickChannel`.
   - The first empty and first finished channel are skipped with `continue`, so
     they never become `first_to_die`.
@@ -558,7 +558,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
     `end - paintedtime` is the sound's total length, not the time remaining.
   - C's `SND_PickChannel` picks the channel nearest completion, and empty
     channels (end = 0) win.
-- **Ambient channels:** [`src/core/snd_dma.js:751`](../../src/core/snd_dma.js) (at
+- **Ambient channels:** [`src/core/snd_dma.js:751`](../../src/core/sound/snd_dma.ts) (at
   `dfef74a`) `S_Update` spatialises channels starting at `i = 0`. C starts at
   `NUM_AMBIENTS`.
 - **Effect:**
@@ -571,7 +571,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-8 · Demos recorded by the port likely play back without entities — **medium**, Verified (code path), not run
 
-- **Port:** [`src/core/client/cl_main.js:989`](../../src/core/client/cl_main.js)
+- **Port:** [`src/core/client/cl_main.js:989`](../../src/core/client/cl_main.ts)
   (at `dfef74a`) has
   `usePacketEntities = CL_GetValidSequence() !== 0 && cls.demoplayback === false`.
 - **Mechanism:**
@@ -585,7 +585,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-9 · Freed entities are never unlinked from the world — **low-medium**, Verified
 
-- **Port:** [`src/core/pr_edict.js:150`](../../src/core/pr_edict.js) (at `dfef74a`)
+- **Port:** [`src/core/pr_edict.js:150`](../../src/core/progs/pr_edict.ts) (at `dfef74a`)
   `ED_Free` only runs `sv.SV_UnlinkEdict` if it exists. Nothing assigns it.
 - **C:** `pr_edict.c` `ED_Free` calls `SV_UnlinkEdict(ed)` unconditionally.
 - **Effect:** removed entities (rockets, gibs, triggers) stay in the area-node
@@ -604,13 +604,13 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 - **Port:**
   - The client datagram is
     `{ maxsize: MAX_DATAGRAM /*1024*/, allowoverflow: false }`
-    ([`src/core/server/sv_main.js:1880`](../../src/core/server/sv_main.js)). (Since
+    ([`src/core/server/sv_main.js:1880`](../../src/core/server/sv_main.ts)). (Since
     then, `maxsize` is set per client by `SV_ClientDatagramSize`, and
     `MAX_DATAGRAM` is 64000 since #475; see section 7.)
   - Entities are capped only by count (`:1403`). `SV_WriteDelta`,
     `SV_EmitPacketEntities` and `SV_WritePlayersToClient` never check the
     remaining size.
-  - `src/common.js:230` at `dfef74a` (now [`src/core/sz.ts`](../../src/core/sz.ts))
+  - `src/common.js:230` at `dfef74a` (now [`src/core/sz.ts`](../../src/core/common/sizebuf.ts))
     `SZ_GetSpace` then calls
     `Sys_Error('SZ_GetSpace: overflow without allowoverflow set')`.
 - **C:** `sv_main.c` `SV_WriteEntitiesToClient` stops with "packet overflow"
@@ -628,7 +628,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MP-2 · Hard cap of 64 entities per packet — **medium**, Verified
 
-- **Port:** [`src/core/server/sv_main.js:1403`](../../src/core/server/sv_main.js)
+- **Port:** [`src/core/server/sv_main.js:1403`](../../src/core/server/sv_main.ts)
   has `if ( pack.num_entities >= MAX_PACKET_ENTITIES ) continue;`, where
   `MAX_PACKET_ENTITIES = 64`.
 - **C:** NetQuake has no count cap; its only limit is the byte-budget check
@@ -638,7 +638,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MP-3 · Team chat is never team-only — **medium**, Verified
 
-- **Port:** [`src/core/console.js:162`](../../src/core/console.js)
+- **Port:** [`src/core/console.js:162`](../../src/core/console/console.ts)
   `Con_MessageMode2_f` only sets `key_dest`. `team_message`
   (`src/core/keys.js:304`) is never assigned anywhere.
 - **C:** `console.c` sets `team_message = true` in `Con_MessageMode2_f` and
@@ -654,20 +654,20 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 ### MP-5 · Other multiplayer divergences — **low to low-medium**, Reported
 
 - **`kill` with a local server:**
-  [`src/core/host_cmd.js:746`](../../src/core/host_cmd.js) `Host_Kill_f`
+  [`src/core/host_cmd.js:746`](../../src/core/host/host_cmd.ts) `Host_Kill_f`
   re-executes the command locally with stale `host_client`/`sv_player` instead
   of forwarding it. With `maxclients > 1` it can kill the last-iterated client
   rather than the one who typed it.
 - **`bprint` to connecting clients:**
-  [`src/core/server/pr_cmds.js:285`](../../src/core/server/pr_cmds.js) `PF_bprint`
+  [`src/core/server/pr_cmds.js:285`](../../src/core/server/pr_cmds.ts) `PF_bprint`
   writes to clients that are active but not yet spawned, and also echoes to the
   local console. C goes through `SV_BroadcastPrintf`, which requires `spawned`.
 - **Duplicate console lines:** `SV_BroadcastPrintf` (`src/core/host.js:868` at
   `dfef74a`) also prints locally, so pause and fraglimit messages appear twice
   on a listen server.
-- **`kick` reason:** [`src/core/host_cmd.js:1109`](../../src/core/host_cmd.js)
+- **`kick` reason:** [`src/core/host_cmd.js:1109`](../../src/core/host/host_cmd.ts)
   `Host_Kick_f` includes the player's name in the kick reason.
-- **`status`:** [`src/core/host_cmd.js:224`](../../src/core/host_cmd.js)
+- **`status`:** [`src/core/host_cmd.js:224`](../../src/core/host/host_cmd.ts)
   `Host_Status_f` is a three-line stub with no client list and no forwarding to
   a remote server.
 - **Monster interpolation:** `U_NOLERP` / `MOVETYPE_STEP` is not carried by
@@ -689,7 +689,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MOD-1 · `find()` with an empty string ends the game — **medium (mods)**, Verified
 
-- **Port:** [`src/core/server/pr_cmds.js:870`](../../src/core/server/pr_cmds.js)
+- **Port:** [`src/core/server/pr_cmds.js:870`](../../src/core/server/pr_cmds.ts)
   (at `dfef74a`) `PF_Find` does `if ( ! s ) PR_RunError(...)`, and
   `if ( ! t ) continue;` for each entity.
 - **C:** `pr_cmds.c` `PF_Find` tests `char *` pointers there, and those are
@@ -708,7 +708,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MOD-3 · Entity strings with bytes ≥ 0x80 are corrupted — **low-medium**, Reported
 
-- **Port:** [`src/core/pr_edict.js:663`](../../src/core/pr_edict.js) `ED_NewString`
+- **Port:** [`src/core/pr_edict.js:663`](../../src/core/progs/pr_edict.ts) `ED_NewString`
   encodes strings as UTF-8, but `PR_GetString` decodes them byte by byte as
   Latin-1.
 - **Effect:** coloured or gold text in entity fields reads back as two garbage
