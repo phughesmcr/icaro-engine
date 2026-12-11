@@ -819,6 +819,9 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.lightTime = a;
       break;
     // C: deprecated spellings
+    case "diesubrand":
+      t.randDie = a;
+      break;
     case "offsetspread":
       t.spawnVel = a;
       break;
