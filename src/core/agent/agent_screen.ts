@@ -4,6 +4,7 @@
 // Web-only: the view buffers and the view and menu images.
 
 import { clamp } from "../common/mathlib.ts";
+import { d2dSetPassSkipped } from "../draw/draw2d.ts";
 import { scrUpdateScreen } from "../draw/gl_screen.ts";
 import { clState } from "../client/cl_state.ts";
 import { rRefdef } from "../draw/render.ts";
@@ -84,7 +85,14 @@ function agentScreenDraw(
   w: number,
   h: number,
 ): CanvasRenderingContext2D {
-  scrUpdateScreen(); // draw now, so the WebGL buffer is still readable
+  // draw now, so the WebGL buffer is still readable; with no overlay the 3D
+  // view alone is wanted, which the renderer's 2D pass would otherwise cover
+  d2dSetPassSkipped(overlayCanvas === null);
+  try {
+    scrUpdateScreen();
+  } finally {
+    d2dSetPassSkipped(false);
+  }
   if (screenCanvas === null) {
     screenCanvas = glCanvas.ownerDocument.createElement("canvas");
     screenCtx = screenCanvas.getContext("2d", { willReadFrequently: true });

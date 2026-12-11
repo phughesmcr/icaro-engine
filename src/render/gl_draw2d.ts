@@ -31,10 +31,12 @@ import {
   D2D_MAX_QUADS,
   d2dGetTexture,
   d2dList,
+  d2dPassSkipped,
   d2dReleased,
 } from "../core/draw/draw2d.ts";
 import {
   isXRActive,
+  type RendererLike,
   vidRegisterContextRestoredHook,
   vidState,
 } from "../platform/vid_state.ts";
@@ -43,8 +45,11 @@ import { glCreateDraw2DMaterial } from "./gl_materials.ts";
 interface Draw2DPass {
   scene: THREE.Scene;
   camera: THREE.OrthographicCamera;
-  geometry: THREE.BufferGeometry;
-  mesh: THREE.Mesh;
+  /**
+   * One mesh a batch of a draw (made as needed), each over the same buffers
+   * with a draw range of its own, so a run of batches is one render call
+   */
+  meshes: THREE.Mesh[];
   uSize: ReturnType<typeof uniform<"vec2", THREE.Vector2>>;
   /** One range per buffer, reused each frame: [0, what the frame filled] */
   posRange: { start: number; count: number };
@@ -92,22 +97,10 @@ function createPass(): Draw2DPass {
   }
   const index = new THREE.BufferAttribute(indices, 1);
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", pos);
-  geometry.setAttribute("uv", uv);
-  geometry.setAttribute("color", color);
-  geometry.setIndex(index);
-
-  const mesh = new THREE.Mesh(geometry);
-  mesh.frustumCulled = false;
-  const scene = new THREE.Scene();
-  scene.add(mesh);
-
   pass = {
-    scene,
+    scene: new THREE.Scene(),
     camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
-    geometry,
-    mesh,
+    meshes: [],
     uSize: uniform(new THREE.Vector2(1, 1)),
     posRange: { start: 0, count: 0 },
     uvRange: { start: 0, count: 0 },
@@ -118,6 +111,26 @@ function createPass(): Draw2DPass {
     index,
   };
   return pass;
+}
+
+/** The pool's mesh k, made on first use: hidden, in the scene */
+function batchMesh(p: Draw2DPass, k: number): THREE.Mesh {
+  let mesh = p.meshes[k];
+  if (mesh === undefined) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", p.pos);
+    geometry.setAttribute("uv", p.uv);
+    geometry.setAttribute("color", p.color);
+    geometry.setIndex(p.index);
+    mesh = new THREE.Mesh(geometry);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    // transparent objects are drawn in render order: the list's
+    mesh.renderOrder = k;
+    p.scene.add(mesh);
+    p.meshes[k] = mesh;
+  }
+  return mesh;
 }
 
 /** The page's GPU texture and material, made on first use */
@@ -180,6 +193,35 @@ function upload(
   attribute.needsUpdate = true;
 }
 
+// The run of batches that is drawn next: how many meshes, and their clip
+let _groupCount = 0;
+let _groupClip = false;
+let _gx0 = 0;
+let _gy0 = 0;
+let _gx1 = 0;
+let _gy1 = 0;
+let _scissored = false;
+
+/** Renders the group's meshes, in one call, under the group's clip */
+function flushGroup(r: RendererLike, p: Draw2DPass, ratio: number): void {
+  if (_groupClip) {
+    r.setScissor(
+      (_gx0 + 0.25) / ratio,
+      (_gy0 + 0.25) / ratio,
+      (_gx1 - _gx0 + 0.25) / ratio,
+      (_gy1 - _gy0 + 0.25) / ratio,
+    );
+    r.setScissorTest(true);
+    _scissored = true;
+  } else if (_scissored) {
+    r.setScissorTest(false);
+    _scissored = false;
+  }
+  r.render(p.scene, p.camera);
+  for (let k = 0; k < _groupCount; k++) p.meshes[k].visible = false;
+  _groupCount = 0;
+}
+
 /**
  * Draws the frame's 2D command list into the canvas, over the 3D view. Call it
  * once the view is finished (after endFrame: gamma and the water warp are the
@@ -190,6 +232,7 @@ export function rDraw2D(): void {
   if (r === null || isXRActive()) return;
 
   dropReleased();
+  if (d2dPassSkipped()) return;
 
   const quads = d2dList.quads;
   const batchCount = d2dList.batchCount;
@@ -225,44 +268,53 @@ export function rDraw2D(): void {
   r.autoClear = false;
   r.outputColorSpace = THREE.LinearSRGBColorSpace;
   r.toneMapping = THREE.NoToneMapping;
-  let scissored = false;
+  _groupCount = 0;
+  _scissored = false;
 
+  // A run of batches with one clip is one render call: three's cost of a call
+  // (a render pass on WebGPU) is the pass's main one
   for (let b = 0; b < batchCount; b++) {
     const o = b * D2D_BATCH_INTS;
     const gpu = gpuPage(p, batches[o + D2D_B_TEX]);
     if (gpu === null) continue; // its page was released
 
-    if (batches[o + D2D_B_CLIP] !== 0) {
-      const x0 = Math.round(batches[o + D2D_B_CX] * sx);
-      const y0 = Math.round(batches[o + D2D_B_CY] * sy);
-      const x1 = Math.round(
-        (batches[o + D2D_B_CX] + batches[o + D2D_B_CW]) * sx,
-      );
-      const y1 = Math.round(
-        (batches[o + D2D_B_CY] + batches[o + D2D_B_CH]) * sy,
-      );
-      r.setScissor(
-        (x0 + 0.25) / ratio,
-        (y0 + 0.25) / ratio,
-        (x1 - x0 + 0.25) / ratio,
-        (y1 - y0 + 0.25) / ratio,
-      );
-      r.setScissorTest(true);
-      scissored = true;
-    } else if (scissored) {
-      r.setScissorTest(false);
-      scissored = false;
+    const clip = batches[o + D2D_B_CLIP] !== 0;
+    let x0 = 0;
+    let y0 = 0;
+    let x1 = 0;
+    let y1 = 0;
+    if (clip) {
+      x0 = Math.round(batches[o + D2D_B_CX] * sx);
+      y0 = Math.round(batches[o + D2D_B_CY] * sy);
+      x1 = Math.round((batches[o + D2D_B_CX] + batches[o + D2D_B_CW]) * sx);
+      y1 = Math.round((batches[o + D2D_B_CY] + batches[o + D2D_B_CH]) * sy);
+    }
+    if (
+      _groupCount > 0 &&
+      (clip !== _groupClip || x0 !== _gx0 || y0 !== _gy0 || x1 !== _gx1 ||
+        y1 !== _gy1)
+    ) {
+      flushGroup(r, p, ratio);
+    }
+    if (_groupCount === 0) {
+      _groupClip = clip;
+      _gx0 = x0;
+      _gy0 = y0;
+      _gx1 = x1;
+      _gy1 = y1;
     }
 
-    p.mesh.material = gpu.material;
-    p.geometry.setDrawRange(
+    const mesh = batchMesh(p, _groupCount++);
+    mesh.material = gpu.material;
+    mesh.geometry.setDrawRange(
       batches[o + D2D_B_START] * 6,
       batches[o + D2D_B_COUNT] * 6,
     );
-    r.render(p.scene, p.camera);
+    mesh.visible = true;
   }
+  if (_groupCount > 0) flushGroup(r, p, ratio);
 
-  if (scissored) r.setScissorTest(false);
+  if (_scissored) r.setScissorTest(false);
   r.autoClear = autoClear;
   r.outputColorSpace = colorSpace;
   r.toneMapping = toneMapping;
