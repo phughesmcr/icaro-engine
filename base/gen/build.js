@@ -42,7 +42,6 @@ export const BASE_PAK_BUDGET = 2 * 1024 * 1024;
 export const BASE_COPIED_FILES = [
   "gfx/palette.lmp",
   "quake.rc",
-  "docs/librequake-copying",
 ];
 
 /**
