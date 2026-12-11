@@ -16,7 +16,7 @@ function nopic(): null {
   return null;
 }
 /** The client services; the game's createClient copies the engine's in. */
-export const qc_services: ClientServices = {
+export const qcServices: ClientServices = {
   renderer: null,
   drawCachePic: nopic,
   drawPicFromWad: nopic,

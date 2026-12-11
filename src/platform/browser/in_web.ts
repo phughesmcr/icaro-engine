@@ -1549,7 +1549,7 @@ function handleMouseDown(event: MouseEvent): void {
   // goes back, and both can be bound in Customize Controls). Ironwail's
   // in_sdl.c also calls M_Mousemove on button events, so the click acts on
   // the row under the cursor. Touch mode and scrModalMessage keep the tap
-  // path below. M_Keydown ignores mouse keys when ui_mouse is 0.
+  // path below. mKeydown ignores mouse keys when ui_mouse is 0.
   if (
     _keyDest() === key_menu && !touchMode && !pointerLocked &&
     !keyModalActive()

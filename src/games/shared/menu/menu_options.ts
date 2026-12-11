@@ -26,41 +26,42 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../../platform/ports/input_port.ts";
-import { M_Menu_Advanced_f } from "./menu_advanced.ts";
+import { mMenuAdvancedF } from "./menu_advanced.ts";
 import {
-  M_DrawCharacter,
-  M_DrawCheckbox,
-  M_DrawPic,
-  M_DrawSlider,
-  M_DrawTransPic,
-  M_Print,
-  M_RowAt,
-  M_SliderTapFraction,
+  mDrawCharacter,
+  mDrawCheckbox,
+  mDrawPic,
+  mDrawSlider,
+  mDrawTransPic,
+  mPrint,
+  mRowAt,
+  mSliderTapFraction,
   SLIDER_TAP_LEFT,
 } from "./menu_draw.ts";
-import { menu_game } from "./menu_game.ts";
-import { M_Menu_Keys_f } from "./menu_keys.ts";
+import { menuGame } from "./menu_game.ts";
+import { mMenuKeysF } from "./menu_keys.ts";
 import {
   m_none,
-  M_OnOff,
   m_options,
-  M_Percent,
-  M_Row,
-  M_Screen,
   m_video,
-  menu_state,
   type MenuScreen,
+  menuState,
+  mOnOff,
+  mPercent,
+  mRow,
+  mScreen,
   setKeyDest,
 } from "./menu_state.ts";
-import { M_Menu_Touch_f } from "./menu_touch.ts";
-import { qc_services } from "../qc_services.ts";
+import { mMenuTouchF } from "./menu_touch.ts";
+import { qcServices } from "../qc_services.ts";
 
 // OPTIONS MENU HELPERS
 
-function M_AdjustSliders(dir: number) {
-  qc_services.sLocalSound("misc/menu3.wav");
+/** @see WinQuake/menu.c M_AdjustSliders */
+function mAdjustSliders(dir: number) {
+  qcServices.sLocalSound("misc/menu3.wav");
 
-  switch (m_options_cursor) {
+  switch (mOptionsCursor) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
       // command between GLQuake's default and a nearest-texel mode
       cbufAddText(
@@ -154,9 +155,9 @@ function M_AdjustSliders(dir: number) {
 // OPTIONS MENU
 
 /**
- * An options row: its stable id (web-only, M_MenuRows), the text as drawn
- * (M_Options_Draw pads it to line up) and, for a row with a value, how to read
- * it. The rows are in cursor order (M_Options_Key and M_AdjustSliders go by
+ * An options row: its stable id (web-only, mMenuRows), the text as drawn
+ * (mOptionsDraw pads it to line up) and, for a row with a value, how to read
+ * it. The rows are in cursor order (mOptionsKey and mAdjustSliders go by
  * index).
  */
 interface OptionsRow {
@@ -164,7 +165,7 @@ interface OptionsRow {
   readonly label: string;
   /** a toggle's state */
   readonly on?: () => boolean;
-  /** a slider's position, 0 to 1 (M_DrawSlider clamps it) */
+  /** a slider's position, 0 to 1 (mDrawSlider clamps it) */
   readonly slider?: () => number;
 }
 
@@ -241,31 +242,33 @@ const optionsRows: readonly OptionsRow[] = [
   { id: "options.credits", label: "               Credits" },
 ];
 const OPTIONS_ITEMS = optionsRows.length;
-let m_options_cursor = 0;
+let mOptionsCursor = 0;
 
-export function M_Menu_Options_f(): void {
+/** @see WinQuake/menu.c M_Menu_Options_f */
+export function mMenuOptionsF(): void {
   setKeyDest(key_menu);
-  menu_state.m_state = m_options;
-  menu_state.m_entersound = true;
+  menuState.mState = m_options;
+  menuState.mEntersound = true;
 }
 
-function M_Options_Draw() {
-  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
-  const p = qc_services.drawCachePic(menu_game.pics.options);
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+/** @see WinQuake/menu.c M_Options_Draw */
+function mOptionsDraw() {
+  mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
+  const p = qcServices.drawCachePic(menuGame.pics.options);
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < OPTIONS_ITEMS; i++) {
     const row = optionsRows[i];
     const y = 32 + i * 8;
-    M_Print(16, y, row.label);
-    if (row.slider !== undefined) M_DrawSlider(220, y, row.slider());
-    else if (row.on !== undefined) M_DrawCheckbox(220, y, row.on());
+    mPrint(16, y, row.label);
+    if (row.slider !== undefined) mDrawSlider(220, y, row.slider());
+    else if (row.on !== undefined) mDrawCheckbox(220, y, row.on());
   }
 
   // cursor
-  M_DrawCharacter(
+  mDrawCharacter(
     200,
-    32 + m_options_cursor * 8,
+    32 + mOptionsCursor * 8,
     12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
@@ -273,8 +276,8 @@ function M_Options_Draw() {
 // QuakeSpasm menu.c OPT_DEFAULTS: asks, then resets the archived cvars and
 // runs default.cfg, which unbinds all. exec adds the web defaults as at first
 // run (host.ts Host_ExecFilter). C's prompt also gives up after 15 s.
-function M_Options_ResetDefaults() {
-  menu_state.m_modal_time = hostTiming.realtime;
+function mOptionsResetDefaults() {
+  menuState.mModalTime = hostTiming.realtime;
   scrModalMessage(
     "This will reset all controls\nand stored cvars. Continue? (y/n)\n",
     function (yes) {
@@ -286,68 +289,69 @@ function M_Options_ResetDefaults() {
   );
 }
 
-function M_Options_Key(key: number) {
+/** @see WinQuake/menu.c M_Options_Key */
+function mOptionsKey(key: number) {
   switch (key) {
     case K_ESCAPE:
-      menu_game.M_Menu_Main_f();
+      menuGame.mMenuMainF();
       break;
     case K_ENTER:
-      menu_state.m_entersound = true;
-      switch (m_options_cursor) {
+      menuState.mEntersound = true;
+      switch (mOptionsCursor) {
         case 0:
-          M_Menu_Keys_f();
+          mMenuKeysF();
           break;
         case 1:
-          menu_state.m_state = m_none;
+          menuState.mState = m_none;
           conToggleConsoleF();
           break;
         case 14:
-          M_Menu_Touch_f();
+          mMenuTouchF();
           break;
         case 15:
-          M_Menu_Advanced_f();
+          mMenuAdvancedF();
           break;
         case 16:
           cbufAddText("menu_gamedata\n");
           break;
         case 17:
-          menu_game.M_Menu_Credits_f();
+          menuGame.mMenuCreditsF();
           break;
         case 2:
-          M_Options_ResetDefaults();
+          mOptionsResetDefaults();
           break;
         default:
-          M_AdjustSliders(1);
+          mAdjustSliders(1);
           break;
       }
 
       break;
     case K_UPARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      m_options_cursor--;
-      if (m_options_cursor < 0) {
-        m_options_cursor = OPTIONS_ITEMS - 1;
+      qcServices.sLocalSound("misc/menu1.wav");
+      mOptionsCursor--;
+      if (mOptionsCursor < 0) {
+        mOptionsCursor = OPTIONS_ITEMS - 1;
       }
       break;
     case K_DOWNARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      m_options_cursor++;
-      if (m_options_cursor >= OPTIONS_ITEMS) {
-        m_options_cursor = 0;
+      qcServices.sLocalSound("misc/menu1.wav");
+      mOptionsCursor++;
+      if (mOptionsCursor >= OPTIONS_ITEMS) {
+        mOptionsCursor = 0;
       }
       break;
     case K_LEFTARROW:
-      M_AdjustSliders(-1);
+      mAdjustSliders(-1);
       break;
     case K_RIGHTARROW:
-      M_AdjustSliders(1);
+      mAdjustSliders(1);
       break;
   }
 }
 
 // Set an Options slider (rows 4 to 8) from a fraction of its range
-function M_Options_SetSlider(item: number, r: number) {
-  qc_services.sLocalSound("misc/menu3.wav");
+function mOptionsSetSlider(item: number, r: number) {
+  qcServices.sLocalSound("misc/menu3.wav");
 
   switch (item) {
     case 4: // screen size, 30 to 120 in steps of 10
@@ -368,58 +372,61 @@ function M_Options_SetSlider(item: number, r: number) {
   }
 }
 
-function M_OptionsRow(row: OptionsRow) {
+function mOptionsRow(row: OptionsRow) {
   if (row.slider !== undefined) {
-    return M_Row(row.id, row.label, "slider", M_Percent(row.slider()));
+    return mRow(row.id, row.label, "slider", mPercent(row.slider()));
   }
   if (row.on !== undefined) {
-    return M_Row(row.id, row.label, "toggle", M_OnOff(row.on()));
+    return mRow(row.id, row.label, "toggle", mOnOff(row.on()));
   }
-  return M_Row(row.id, row.label);
+  return mRow(row.id, row.label);
 }
 
-export const optionsScreen: MenuScreen = M_Screen({
-  draw: M_Options_Draw,
-  key: M_Options_Key,
-  rowAt: (vy, slack) => M_RowAt(vy, 32, 8, OPTIONS_ITEMS, slack),
+export const optionsScreen: MenuScreen = mScreen({
+  draw: mOptionsDraw,
+  key: mOptionsKey,
+  rowAt: (vy, slack) => mRowAt(vy, 32, 8, OPTIONS_ITEMS, slack),
   hover: (row) => {
-    m_options_cursor = row;
+    mOptionsCursor = row;
   },
   click: (row, vx) => {
-    m_options_cursor = row;
+    mOptionsCursor = row;
 
     // Tapping on a slider sets it there (Enter only ever raises it)
     if (row >= 4 && row <= 8 && vx >= SLIDER_TAP_LEFT) {
-      M_Options_SetSlider(row, M_SliderTapFraction(vx));
+      mOptionsSetSlider(row, mSliderTapFraction(vx));
       return;
     }
 
-    M_Options_Key(K_ENTER);
+    mOptionsKey(K_ENTER);
   },
-  cursor: () => m_options_cursor,
+  cursor: () => mOptionsCursor,
   dense: true,
-  rows: () => optionsRows.map(M_OptionsRow),
+  rows: () => optionsRows.map(mOptionsRow),
 });
 
 // VIDEO MENU (stub)
 
-export function M_Menu_Video_f(): void {
+/** @see WinQuake/menu.c M_Menu_Video_f */
+export function mMenuVideoF(): void {
   setKeyDest(key_menu);
-  menu_state.m_state = m_video;
-  menu_state.m_entersound = true;
+  menuState.mState = m_video;
+  menuState.mEntersound = true;
 }
 
-function M_Video_Draw() {
-  M_Print(16, 32, "Video settings not available in browser");
+/** @see WinQuake/menu.c M_Video_Draw */
+function mVideoDraw() {
+  mPrint(16, 32, "Video settings not available in browser");
 }
 
-function M_Video_Key(key: number) {
+/** @see WinQuake/menu.c M_Video_Key */
+function mVideoKey(key: number) {
   if (key === K_ESCAPE) {
-    M_Menu_Options_f();
+    mMenuOptionsF();
   }
 }
 
-export const videoScreen: MenuScreen = M_Screen({
-  draw: M_Video_Draw,
-  key: M_Video_Key,
+export const videoScreen: MenuScreen = mScreen({
+  draw: mVideoDraw,
+  key: mVideoKey,
 });

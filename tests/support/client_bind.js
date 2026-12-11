@@ -12,13 +12,13 @@ import {
   quakeClientGame,
 } from "../../src/games/quake/cl_game.ts";
 import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
-import { qc_services } from "../../src/games/shared/qc_services.ts";
+import { qcServices } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { sv } from "../../src/core/server/server.ts";
 import { hostTiming } from "../../src/core/host/host_state.ts";
 import { clState } from "../../src/core/client/cl_state.ts";
 
-const defaults = { ...qc_services };
+const defaults = { ...qcServices };
 const engine = { cl, cls, sv, hostTiming };
 
 /**
@@ -26,7 +26,7 @@ const engine = { cl, cls, sv, hostTiming };
  * (services a previous call gave are dropped), and returns it.
  */
 export function TC_BindClient(services = {}) {
-  Object.assign(qc_services, defaults);
+  Object.assign(qcServices, defaults);
   gameClientState.client = createQuakeClient(services);
   gameClientState.tempEntities = quakeTempEntities;
   gameClientState.protocolId = quakeClientGame.protocol.id;

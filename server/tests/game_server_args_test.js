@@ -295,7 +295,7 @@ Deno.test("-trustproxy trusts the forwarded client address from any peer; -room 
 });
 
 Deno.test("room options are parsed as clamped integers and applied as cvars before the map spawns", async () => {
-  const { Room_ApplyGameOptions: applyGameOptions } = await import(
+  const { roomApplyGameOptions: applyGameOptions } = await import(
     "../../src/games/shared/room_rules.ts"
   );
   const server = await import("../../src/core/server/server.ts");
@@ -383,7 +383,7 @@ Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a death
 });
 
 Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel on in deathmatch, off in co-op", async () => {
-  const { Room_ApplyExitRules: applyExitRules } = await import(
+  const { roomApplyExitRules: applyExitRules } = await import(
     "../../src/games/shared/room_rules.ts"
   );
   const cvar = await import("../../src/core/console/cvar.ts");

@@ -52,7 +52,7 @@ import {
 } from "../../core/client/cl_csqc.ts";
 import { keyState } from "../../core/keys/key_state.ts";
 import { quake_args_state } from "./content.ts";
-import { qc_services } from "../shared/qc_services.ts";
+import { qcServices } from "../shared/qc_services.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
 import type { Model } from "../../core/model/mod_types.ts";
 import {
@@ -129,158 +129,158 @@ export function Sbar_Init(): void {
   inputRegisterPort({ sbarGetFootprint: Sbar_GetFootprint });
 
   for (let i = 0; i < 10; i++) {
-    sb_nums[0][i] = qc_services.drawPicFromWad("num_" + i);
-    sb_nums[1][i] = qc_services.drawPicFromWad("anum_" + i);
+    sb_nums[0][i] = qcServices.drawPicFromWad("num_" + i);
+    sb_nums[1][i] = qcServices.drawPicFromWad("anum_" + i);
   }
 
-  sb_nums[0][10] = qc_services.drawPicFromWad("num_minus");
-  sb_nums[1][10] = qc_services.drawPicFromWad("anum_minus");
+  sb_nums[0][10] = qcServices.drawPicFromWad("num_minus");
+  sb_nums[1][10] = qcServices.drawPicFromWad("anum_minus");
 
-  sb_colon = qc_services.drawPicFromWad("num_colon");
-  sb_slash = qc_services.drawPicFromWad("num_slash");
+  sb_colon = qcServices.drawPicFromWad("num_colon");
+  sb_slash = qcServices.drawPicFromWad("num_slash");
 
-  sb_weapons[0][0] = qc_services.drawPicFromWad("inv_shotgun");
-  sb_weapons[0][1] = qc_services.drawPicFromWad("inv_sshotgun");
-  sb_weapons[0][2] = qc_services.drawPicFromWad("inv_nailgun");
-  sb_weapons[0][3] = qc_services.drawPicFromWad("inv_snailgun");
-  sb_weapons[0][4] = qc_services.drawPicFromWad("inv_rlaunch");
-  sb_weapons[0][5] = qc_services.drawPicFromWad("inv_srlaunch");
-  sb_weapons[0][6] = qc_services.drawPicFromWad("inv_lightng");
+  sb_weapons[0][0] = qcServices.drawPicFromWad("inv_shotgun");
+  sb_weapons[0][1] = qcServices.drawPicFromWad("inv_sshotgun");
+  sb_weapons[0][2] = qcServices.drawPicFromWad("inv_nailgun");
+  sb_weapons[0][3] = qcServices.drawPicFromWad("inv_snailgun");
+  sb_weapons[0][4] = qcServices.drawPicFromWad("inv_rlaunch");
+  sb_weapons[0][5] = qcServices.drawPicFromWad("inv_srlaunch");
+  sb_weapons[0][6] = qcServices.drawPicFromWad("inv_lightng");
 
-  sb_weapons[1][0] = qc_services.drawPicFromWad("inv2_shotgun");
-  sb_weapons[1][1] = qc_services.drawPicFromWad("inv2_sshotgun");
-  sb_weapons[1][2] = qc_services.drawPicFromWad("inv2_nailgun");
-  sb_weapons[1][3] = qc_services.drawPicFromWad("inv2_snailgun");
-  sb_weapons[1][4] = qc_services.drawPicFromWad("inv2_rlaunch");
-  sb_weapons[1][5] = qc_services.drawPicFromWad("inv2_srlaunch");
-  sb_weapons[1][6] = qc_services.drawPicFromWad("inv2_lightng");
+  sb_weapons[1][0] = qcServices.drawPicFromWad("inv2_shotgun");
+  sb_weapons[1][1] = qcServices.drawPicFromWad("inv2_sshotgun");
+  sb_weapons[1][2] = qcServices.drawPicFromWad("inv2_nailgun");
+  sb_weapons[1][3] = qcServices.drawPicFromWad("inv2_snailgun");
+  sb_weapons[1][4] = qcServices.drawPicFromWad("inv2_rlaunch");
+  sb_weapons[1][5] = qcServices.drawPicFromWad("inv2_srlaunch");
+  sb_weapons[1][6] = qcServices.drawPicFromWad("inv2_lightng");
 
   for (let i = 0; i < 5; i++) {
-    sb_weapons[2 + i][0] = qc_services.drawPicFromWad(
+    sb_weapons[2 + i][0] = qcServices.drawPicFromWad(
       "inva" + (i + 1) + "_shotgun",
     );
-    sb_weapons[2 + i][1] = qc_services.drawPicFromWad(
+    sb_weapons[2 + i][1] = qcServices.drawPicFromWad(
       "inva" + (i + 1) + "_sshotgun",
     );
-    sb_weapons[2 + i][2] = qc_services.drawPicFromWad(
+    sb_weapons[2 + i][2] = qcServices.drawPicFromWad(
       "inva" + (i + 1) + "_nailgun",
     );
-    sb_weapons[2 + i][3] = qc_services.drawPicFromWad(
+    sb_weapons[2 + i][3] = qcServices.drawPicFromWad(
       "inva" + (i + 1) + "_snailgun",
     );
-    sb_weapons[2 + i][4] = qc_services.drawPicFromWad(
+    sb_weapons[2 + i][4] = qcServices.drawPicFromWad(
       "inva" + (i + 1) + "_rlaunch",
     );
-    sb_weapons[2 + i][5] = qc_services.drawPicFromWad(
+    sb_weapons[2 + i][5] = qcServices.drawPicFromWad(
       "inva" + (i + 1) + "_srlaunch",
     );
-    sb_weapons[2 + i][6] = qc_services.drawPicFromWad(
+    sb_weapons[2 + i][6] = qcServices.drawPicFromWad(
       "inva" + (i + 1) + "_lightng",
     );
   }
 
-  sb_ammo[0] = qc_services.drawPicFromWad("sb_shells");
-  sb_ammo[1] = qc_services.drawPicFromWad("sb_nails");
-  sb_ammo[2] = qc_services.drawPicFromWad("sb_rocket");
-  sb_ammo[3] = qc_services.drawPicFromWad("sb_cells");
+  sb_ammo[0] = qcServices.drawPicFromWad("sb_shells");
+  sb_ammo[1] = qcServices.drawPicFromWad("sb_nails");
+  sb_ammo[2] = qcServices.drawPicFromWad("sb_rocket");
+  sb_ammo[3] = qcServices.drawPicFromWad("sb_cells");
 
-  sb_armor[0] = qc_services.drawPicFromWad("sb_armor1");
-  sb_armor[1] = qc_services.drawPicFromWad("sb_armor2");
-  sb_armor[2] = qc_services.drawPicFromWad("sb_armor3");
+  sb_armor[0] = qcServices.drawPicFromWad("sb_armor1");
+  sb_armor[1] = qcServices.drawPicFromWad("sb_armor2");
+  sb_armor[2] = qcServices.drawPicFromWad("sb_armor3");
 
   // Draw_Init loads this as draw_disc; sbar.c draws it over the armour icon
-  sb_pics.sb_disc = qc_services.drawPicFromWad("disc");
+  sb_pics.sb_disc = qcServices.drawPicFromWad("disc");
 
-  sb_items[0] = qc_services.drawPicFromWad("sb_key1");
-  sb_items[1] = qc_services.drawPicFromWad("sb_key2");
-  sb_items[2] = qc_services.drawPicFromWad("sb_invis");
-  sb_items[3] = qc_services.drawPicFromWad("sb_invuln");
-  sb_items[4] = qc_services.drawPicFromWad("sb_suit");
-  sb_items[5] = qc_services.drawPicFromWad("sb_quad");
+  sb_items[0] = qcServices.drawPicFromWad("sb_key1");
+  sb_items[1] = qcServices.drawPicFromWad("sb_key2");
+  sb_items[2] = qcServices.drawPicFromWad("sb_invis");
+  sb_items[3] = qcServices.drawPicFromWad("sb_invuln");
+  sb_items[4] = qcServices.drawPicFromWad("sb_suit");
+  sb_items[5] = qcServices.drawPicFromWad("sb_quad");
 
-  sb_sigil[0] = qc_services.drawPicFromWad("sb_sigil1");
-  sb_sigil[1] = qc_services.drawPicFromWad("sb_sigil2");
-  sb_sigil[2] = qc_services.drawPicFromWad("sb_sigil3");
-  sb_sigil[3] = qc_services.drawPicFromWad("sb_sigil4");
+  sb_sigil[0] = qcServices.drawPicFromWad("sb_sigil1");
+  sb_sigil[1] = qcServices.drawPicFromWad("sb_sigil2");
+  sb_sigil[2] = qcServices.drawPicFromWad("sb_sigil3");
+  sb_sigil[3] = qcServices.drawPicFromWad("sb_sigil4");
 
-  sb_faces[4][0] = qc_services.drawPicFromWad("face1");
-  sb_faces[4][1] = qc_services.drawPicFromWad("face_p1");
-  sb_faces[3][0] = qc_services.drawPicFromWad("face2");
-  sb_faces[3][1] = qc_services.drawPicFromWad("face_p2");
-  sb_faces[2][0] = qc_services.drawPicFromWad("face3");
-  sb_faces[2][1] = qc_services.drawPicFromWad("face_p3");
-  sb_faces[1][0] = qc_services.drawPicFromWad("face4");
-  sb_faces[1][1] = qc_services.drawPicFromWad("face_p4");
-  sb_faces[0][0] = qc_services.drawPicFromWad("face5");
-  sb_faces[0][1] = qc_services.drawPicFromWad("face_p5");
+  sb_faces[4][0] = qcServices.drawPicFromWad("face1");
+  sb_faces[4][1] = qcServices.drawPicFromWad("face_p1");
+  sb_faces[3][0] = qcServices.drawPicFromWad("face2");
+  sb_faces[3][1] = qcServices.drawPicFromWad("face_p2");
+  sb_faces[2][0] = qcServices.drawPicFromWad("face3");
+  sb_faces[2][1] = qcServices.drawPicFromWad("face_p3");
+  sb_faces[1][0] = qcServices.drawPicFromWad("face4");
+  sb_faces[1][1] = qcServices.drawPicFromWad("face_p4");
+  sb_faces[0][0] = qcServices.drawPicFromWad("face5");
+  sb_faces[0][1] = qcServices.drawPicFromWad("face_p5");
 
-  sb_pics.sb_face_invis = qc_services.drawPicFromWad("face_invis");
-  sb_pics.sb_face_invuln = qc_services.drawPicFromWad("face_invul2");
-  sb_pics.sb_face_invis_invuln = qc_services.drawPicFromWad("face_inv2");
-  sb_pics.sb_face_quad = qc_services.drawPicFromWad("face_quad");
+  sb_pics.sb_face_invis = qcServices.drawPicFromWad("face_invis");
+  sb_pics.sb_face_invuln = qcServices.drawPicFromWad("face_invul2");
+  sb_pics.sb_face_invis_invuln = qcServices.drawPicFromWad("face_inv2");
+  sb_pics.sb_face_quad = qcServices.drawPicFromWad("face_quad");
 
   cmdAddCommand("+showscores", Sbar_ShowScores);
   cmdAddCommand("-showscores", Sbar_DontShowScores);
 
-  sb_sbar = qc_services.drawPicFromWad("sbar");
-  sb_pics.sb_ibar = qc_services.drawPicFromWad("ibar");
-  sb_scorebar = qc_services.drawPicFromWad("scorebar");
+  sb_sbar = qcServices.drawPicFromWad("sbar");
+  sb_pics.sb_ibar = qcServices.drawPicFromWad("ibar");
+  sb_scorebar = qcServices.drawPicFromWad("scorebar");
 
   //MED 01/04/97 added new hipnotic weapons
   if (quake_args_state.hipnotic) {
-    hsb_weapons[0][0] = qc_services.drawPicFromWad("inv_laser");
-    hsb_weapons[0][1] = qc_services.drawPicFromWad("inv_mjolnir");
-    hsb_weapons[0][2] = qc_services.drawPicFromWad("inv_gren_prox");
-    hsb_weapons[0][3] = qc_services.drawPicFromWad("inv_prox_gren");
-    hsb_weapons[0][4] = qc_services.drawPicFromWad("inv_prox");
+    hsb_weapons[0][0] = qcServices.drawPicFromWad("inv_laser");
+    hsb_weapons[0][1] = qcServices.drawPicFromWad("inv_mjolnir");
+    hsb_weapons[0][2] = qcServices.drawPicFromWad("inv_gren_prox");
+    hsb_weapons[0][3] = qcServices.drawPicFromWad("inv_prox_gren");
+    hsb_weapons[0][4] = qcServices.drawPicFromWad("inv_prox");
 
-    hsb_weapons[1][0] = qc_services.drawPicFromWad("inv2_laser");
-    hsb_weapons[1][1] = qc_services.drawPicFromWad("inv2_mjolnir");
-    hsb_weapons[1][2] = qc_services.drawPicFromWad("inv2_gren_prox");
-    hsb_weapons[1][3] = qc_services.drawPicFromWad("inv2_prox_gren");
-    hsb_weapons[1][4] = qc_services.drawPicFromWad("inv2_prox");
+    hsb_weapons[1][0] = qcServices.drawPicFromWad("inv2_laser");
+    hsb_weapons[1][1] = qcServices.drawPicFromWad("inv2_mjolnir");
+    hsb_weapons[1][2] = qcServices.drawPicFromWad("inv2_gren_prox");
+    hsb_weapons[1][3] = qcServices.drawPicFromWad("inv2_prox_gren");
+    hsb_weapons[1][4] = qcServices.drawPicFromWad("inv2_prox");
 
     for (let i = 0; i < 5; i++) {
-      hsb_weapons[2 + i][0] = qc_services.drawPicFromWad(
+      hsb_weapons[2 + i][0] = qcServices.drawPicFromWad(
         "inva" + (i + 1) + "_laser",
       );
-      hsb_weapons[2 + i][1] = qc_services.drawPicFromWad(
+      hsb_weapons[2 + i][1] = qcServices.drawPicFromWad(
         "inva" + (i + 1) + "_mjolnir",
       );
-      hsb_weapons[2 + i][2] = qc_services.drawPicFromWad(
+      hsb_weapons[2 + i][2] = qcServices.drawPicFromWad(
         "inva" + (i + 1) + "_gren_prox",
       );
-      hsb_weapons[2 + i][3] = qc_services.drawPicFromWad(
+      hsb_weapons[2 + i][3] = qcServices.drawPicFromWad(
         "inva" + (i + 1) + "_prox_gren",
       );
-      hsb_weapons[2 + i][4] = qc_services.drawPicFromWad(
+      hsb_weapons[2 + i][4] = qcServices.drawPicFromWad(
         "inva" + (i + 1) + "_prox",
       );
     }
 
-    hsb_items[0] = qc_services.drawPicFromWad("sb_wsuit");
-    hsb_items[1] = qc_services.drawPicFromWad("sb_eshld");
+    hsb_items[0] = qcServices.drawPicFromWad("sb_wsuit");
+    hsb_items[1] = qcServices.drawPicFromWad("sb_eshld");
   }
 
   if (quake_args_state.rogue) {
-    rsb_invbar[0] = qc_services.drawPicFromWad("r_invbar1");
-    rsb_invbar[1] = qc_services.drawPicFromWad("r_invbar2");
+    rsb_invbar[0] = qcServices.drawPicFromWad("r_invbar1");
+    rsb_invbar[1] = qcServices.drawPicFromWad("r_invbar2");
 
-    rsb_weapons[0] = qc_services.drawPicFromWad("r_lava");
-    rsb_weapons[1] = qc_services.drawPicFromWad("r_superlava");
-    rsb_weapons[2] = qc_services.drawPicFromWad("r_gren");
-    rsb_weapons[3] = qc_services.drawPicFromWad("r_multirock");
-    rsb_weapons[4] = qc_services.drawPicFromWad("r_plasma");
+    rsb_weapons[0] = qcServices.drawPicFromWad("r_lava");
+    rsb_weapons[1] = qcServices.drawPicFromWad("r_superlava");
+    rsb_weapons[2] = qcServices.drawPicFromWad("r_gren");
+    rsb_weapons[3] = qcServices.drawPicFromWad("r_multirock");
+    rsb_weapons[4] = qcServices.drawPicFromWad("r_plasma");
 
-    rsb_items[0] = qc_services.drawPicFromWad("r_shield1");
-    rsb_items[1] = qc_services.drawPicFromWad("r_agrav1");
+    rsb_items[0] = qcServices.drawPicFromWad("r_shield1");
+    rsb_items[1] = qcServices.drawPicFromWad("r_agrav1");
 
     // PGM 01/19/97 - team color border
-    rsb_teambord = qc_services.drawPicFromWad("r_teambord");
+    rsb_teambord = qcServices.drawPicFromWad("r_teambord");
 
-    rsb_ammo[0] = qc_services.drawPicFromWad("r_ammolava");
-    rsb_ammo[1] = qc_services.drawPicFromWad("r_ammomulti");
-    rsb_ammo[2] = qc_services.drawPicFromWad("r_ammoplasma");
+    rsb_ammo[0] = qcServices.drawPicFromWad("r_ammolava");
+    rsb_ammo[1] = qcServices.drawPicFromWad("r_ammomulti");
+    rsb_ammo[2] = qcServices.drawPicFromWad("r_ammoplasma");
   }
 }
 
@@ -293,9 +293,9 @@ function Sbar_DrawPic(x: number, y: number, pic: ClientPic | undefined) {
   if (pic === null || pic === undefined) return;
 
   if (cl.gametype === GAME_DEATHMATCH) {
-    qc_services.drawPic(x, y + (_vid.height - SBAR_HEIGHT), pic);
+    qcServices.drawPic(x, y + (_vid.height - SBAR_HEIGHT), pic);
   } else {
-    qc_services.drawPic(
+    qcServices.drawPic(
       x + ((_vid.width - 320) >> 1),
       y + (_vid.height - SBAR_HEIGHT),
       pic,
@@ -332,9 +332,9 @@ function Sbar_DrawPicAlpha(
 /** Draws one solid graphics character */
 function Sbar_DrawCharacter(x: number, y: number, num: number) {
   if (cl.gametype === GAME_DEATHMATCH) {
-    qc_services.drawCharacter(x + 4, y + _vid.height - SBAR_HEIGHT, num);
+    qcServices.drawCharacter(x + 4, y + _vid.height - SBAR_HEIGHT, num);
   } else {
-    qc_services.drawCharacter(
+    qcServices.drawCharacter(
       x + ((_vid.width - 320) >> 1) + 4,
       y + _vid.height - SBAR_HEIGHT,
       num,
@@ -345,7 +345,7 @@ function Sbar_DrawCharacter(x: number, y: number, num: number) {
 function Sbar_DrawString(x: number, y: number, str: string) {
   if (cl.gametype === GAME_DEATHMATCH) {
     for (let i = 0; i < str.length; i++) {
-      qc_services.drawCharacter(
+      qcServices.drawCharacter(
         x + i * 8,
         y + _vid.height - SBAR_HEIGHT,
         str.charCodeAt(i),
@@ -353,7 +353,7 @@ function Sbar_DrawString(x: number, y: number, str: string) {
     }
   } else {
     for (let i = 0; i < str.length; i++) {
-      qc_services.drawCharacter(
+      qcServices.drawCharacter(
         x + ((_vid.width - 320) >> 1) + i * 8,
         y + _vid.height - SBAR_HEIGHT,
         str.charCodeAt(i),
@@ -593,8 +593,8 @@ function Sbar_DrawFrags() {
     top = Sbar_ColorForMap(top);
     bottom = Sbar_ColorForMap(bottom);
 
-    qc_services.drawFill(xofs + x * 8 + 10, y, 28, 4, top);
-    qc_services.drawFill(xofs + x * 8 + 10, y + 4, 28, 3, bottom);
+    qcServices.drawFill(xofs + x * 8 + 10, y, 28, 4, top);
+    qcServices.drawFill(xofs + x * 8 + 10, y + 4, 28, 3, bottom);
 
     // draw number
     const f = s.frags;
@@ -785,8 +785,8 @@ function Sbar_DrawFace() {
     }
 
     Sbar_DrawPic(112, 0, rsb_teambord);
-    qc_services.drawFill(xofs, _vid.height - SBAR_HEIGHT + 3, 22, 9, top);
-    qc_services.drawFill(xofs, _vid.height - SBAR_HEIGHT + 12, 22, 9, bottom);
+    qcServices.drawFill(xofs, _vid.height - SBAR_HEIGHT + 3, 22, 9, top);
+    qcServices.drawFill(xofs, _vid.height - SBAR_HEIGHT + 12, 22, 9, bottom);
 
     // draw number
     f = s.frags;
@@ -1072,16 +1072,16 @@ function Sbar_DrawPing() {
   const y = 8;
 
   for (let i = 0; i < str.length; i++) {
-    qc_services.drawCharacter(x + i * 8, y, str.charCodeAt(i));
+    qcServices.drawCharacter(x + i * 8, y, str.charCodeAt(i));
   }
 }
 
 function Sbar_DeathmatchOverlay() {
-  const pic = qc_services.drawCachePic("gfx/ranking.lmp");
+  const pic = qcServices.drawCachePic("gfx/ranking.lmp");
   if (pic != null) {
     // as C's M_DrawPic: centred across, not down, so the title stays above
     // the rows
-    qc_services.drawPic(
+    qcServices.drawPic(
       ((320 - pic.width) / 2) + ((_vid.width - 320) >> 1),
       8,
       pic,
@@ -1110,24 +1110,24 @@ function Sbar_DeathmatchOverlay() {
     top = Sbar_ColorForMap(top);
     bottom = Sbar_ColorForMap(bottom);
 
-    qc_services.drawFill(x, y, 40, 4, top);
-    qc_services.drawFill(x, y + 4, 40, 4, bottom);
+    qcServices.drawFill(x, y, 40, 4, top);
+    qcServices.drawFill(x, y + 4, 40, 4, bottom);
 
     // draw number
     const f = s.frags;
     const num = String(f).padStart(3, " ");
 
-    qc_services.drawCharacter(x + 8, y, num.charCodeAt(0));
-    qc_services.drawCharacter(x + 16, y, num.charCodeAt(1));
-    qc_services.drawCharacter(x + 24, y, num.charCodeAt(2));
+    qcServices.drawCharacter(x + 8, y, num.charCodeAt(0));
+    qcServices.drawCharacter(x + 16, y, num.charCodeAt(1));
+    qcServices.drawCharacter(x + 24, y, num.charCodeAt(2));
 
     if (k === cl.viewentity - 1) {
-      qc_services.drawCharacter(x - 8, y, 12);
+      qcServices.drawCharacter(x - 8, y, 12);
     }
 
     // draw name
     for (let j = 0; j < s.name.length; j++) {
-      qc_services.drawCharacter(x + 64 + j * 8, y, s.name.charCodeAt(j));
+      qcServices.drawCharacter(x + 64 + j * 8, y, s.name.charCodeAt(j));
     }
 
     if (k === cl.viewentity - 1) Sbar_DrawLoss(x + 192, y);
@@ -1155,7 +1155,7 @@ function Sbar_DrawLoss(x: number, y: number) {
   }
   const high = loss > 25 ? 128 : 0;
   for (let i = 0; i < sbar_lossstring.length; i++) {
-    qc_services.drawCharacter(
+    qcServices.drawCharacter(
       x + i * 8,
       y,
       sbar_lossstring.charCodeAt(i) | high,
@@ -1215,25 +1215,25 @@ export function Sbar_MiniDeathmatchOverlay(): void {
     top = Sbar_ColorForMap(top);
     bottom = Sbar_ColorForMap(bottom);
 
-    qc_services.drawFill(x, y + 1, 40, 3, top);
-    qc_services.drawFill(x, y + 4, 40, 4, bottom);
+    qcServices.drawFill(x, y + 1, 40, 3, top);
+    qcServices.drawFill(x, y + 4, 40, 4, bottom);
 
     // draw number
     const f = s.frags;
     const num = String(f).padStart(3, " ");
 
-    qc_services.drawCharacter(x + 8, y, num.charCodeAt(0));
-    qc_services.drawCharacter(x + 16, y, num.charCodeAt(1));
-    qc_services.drawCharacter(x + 24, y, num.charCodeAt(2));
+    qcServices.drawCharacter(x + 8, y, num.charCodeAt(0));
+    qcServices.drawCharacter(x + 16, y, num.charCodeAt(1));
+    qcServices.drawCharacter(x + 24, y, num.charCodeAt(2));
 
     if (k === cl.viewentity - 1) {
-      qc_services.drawCharacter(x, y, 16);
-      qc_services.drawCharacter(x + 32, y, 17);
+      qcServices.drawCharacter(x, y, 16);
+      qcServices.drawCharacter(x + 32, y, 17);
     }
 
     // draw name
     for (let j = 0; j < s.name.length; j++) {
-      qc_services.drawCharacter(x + 48 + j * 8, y, s.name.charCodeAt(j));
+      qcServices.drawCharacter(x + 48 + j * 8, y, s.name.charCodeAt(j));
     }
 
     y += 8;
@@ -1268,7 +1268,7 @@ function Sbar_IntermissionNumber(
     }
 
     if (sb_nums[color] && sb_nums[color][frame]) {
-      qc_services.drawTransPic(x, y, sb_nums[color][frame]);
+      qcServices.drawTransPic(x, y, sb_nums[color][frame]);
     }
     x += 24;
   }
@@ -1297,14 +1297,14 @@ export function Sbar_IntermissionOverlay(): void {
   const xofs = (_vid.width - 320) >> 1;
   const yofs = (_vid.height - 200) >> 1;
 
-  const pic_complete = qc_services.drawCachePic("gfx/complete.lmp");
+  const pic_complete = qcServices.drawCachePic("gfx/complete.lmp");
   if (pic_complete !== null) {
-    qc_services.drawPic(xofs + 64, yofs + 24, pic_complete);
+    qcServices.drawPic(xofs + 64, yofs + 24, pic_complete);
   }
 
-  const pic_inter = qc_services.drawCachePic("gfx/inter.lmp");
+  const pic_inter = qcServices.drawCachePic("gfx/inter.lmp");
   if (pic_inter !== null) {
-    qc_services.drawTransPic(xofs + 0, yofs + 56, pic_inter);
+    qcServices.drawTransPic(xofs + 0, yofs + 56, pic_inter);
   }
 
   // time
@@ -1312,17 +1312,17 @@ export function Sbar_IntermissionOverlay(): void {
   Sbar_IntermissionNumber(xofs + 160, yofs + 64, dig, 3, 0);
   const num = Math.floor(cl.completedTime) - dig * 60;
   if (sb_colon !== null) {
-    qc_services.drawTransPic(xofs + 234, yofs + 64, sb_colon);
+    qcServices.drawTransPic(xofs + 234, yofs + 64, sb_colon);
   }
   if (sb_nums[0][Math.floor(num / 10)]) {
-    qc_services.drawTransPic(
+    qcServices.drawTransPic(
       xofs + 246,
       yofs + 64,
       sb_nums[0][Math.floor(num / 10)],
     );
   }
   if (sb_nums[0][num % 10]) {
-    qc_services.drawTransPic(xofs + 266, yofs + 64, sb_nums[0][num % 10]);
+    qcServices.drawTransPic(xofs + 266, yofs + 64, sb_nums[0][num % 10]);
   }
 
   // secrets
@@ -1334,7 +1334,7 @@ export function Sbar_IntermissionOverlay(): void {
     0,
   );
   if (sb_slash !== null) {
-    qc_services.drawTransPic(xofs + 232, yofs + 104, sb_slash);
+    qcServices.drawTransPic(xofs + 232, yofs + 104, sb_slash);
   }
   Sbar_IntermissionNumber(
     xofs + 240,
@@ -1353,7 +1353,7 @@ export function Sbar_IntermissionOverlay(): void {
     0,
   );
   if (sb_slash !== null) {
-    qc_services.drawTransPic(xofs + 232, yofs + 144, sb_slash);
+    qcServices.drawTransPic(xofs + 232, yofs + 144, sb_slash);
   }
   Sbar_IntermissionNumber(
     xofs + 240,
@@ -1365,8 +1365,8 @@ export function Sbar_IntermissionOverlay(): void {
 }
 
 export function Sbar_FinaleOverlay(): void {
-  const pic = qc_services.drawCachePic("gfx/finale.lmp");
+  const pic = qcServices.drawCachePic("gfx/finale.lmp");
   if (pic !== null) {
-    qc_services.drawTransPic((_vid.width - pic.width) / 2, 16, pic);
+    qcServices.drawTransPic((_vid.width - pic.width) / 2, 16, pic);
   }
 }

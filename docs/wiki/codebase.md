@@ -30,7 +30,8 @@ names is still going on, one area per PR.
 | `core/draw/` | done | #988 |
 | `core/agent/` | done | #989 |
 | C names left over in done areas (`gameClientState`, error and worklet classes, a few functions) | done | #990 |
-| `games/` | missing | |
+| `games/shared/` | done | |
+| `games/quake/` and `games/icaro/` | missing | |
 
 `cd_audio.ts` keeps its file name.
 

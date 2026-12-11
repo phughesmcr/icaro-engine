@@ -86,11 +86,11 @@ export interface KeyConsoleState {
 
 /** Menu and screen callbacks invoked by keyboard dispatch (`GameClient` bridge). */
 export interface KeyMenuHooks {
-  /** Dispatches a key press to the active menu (`M_Keydown`). */
+  /** Dispatches a key press to the active menu (`mKeydown`). */
   keydown(key: number): void;
   /** Returns true when the active menu permits autorepeat for `key`. */
   keyRepeats(key: number): boolean;
-  /** Toggles the main menu (`M_ToggleMenu_f`). */
+  /** Toggles the main menu (`mToggleMenuF`). */
   toggleMenu(): void;
   /** Forces an immediate screen update after submitting a disconnected console line. */
   updateScreen(): void;

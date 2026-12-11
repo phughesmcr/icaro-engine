@@ -36,31 +36,31 @@ import {
   key_game,
   key_menu,
 } from "../../../platform/ports/input_port.ts";
-import { _vid, M_MenuCanvasScale, scr_menuscale } from "./menu_draw.ts";
-import { menu_game, type MenuGame, set_menu_game } from "./menu_game.ts";
+import { _vid, mMenuCanvasScale, scr_menuscale } from "./menu_draw.ts";
+import { type MenuGame, menuGame, setMenuGame } from "./menu_game.ts";
 import {
   getKeyDest,
   m_keys,
   m_lanconfig,
   m_main,
-  M_MenuName,
   m_none,
-  M_Screen,
-  menu_state,
   type MenuRow,
   type MenuScreen,
+  menuState,
+  mMenuName,
   MODAL_TOUCH_DELAY,
+  mScreen,
   setKeyDest,
 } from "./menu_state.ts";
-import type { m_state_t } from "./menu_state.ts";
-import { qc_services } from "../qc_services.ts";
+import type { MState } from "./menu_state.ts";
+import { qcServices } from "../qc_services.ts";
 
 /**
  * The game's M_Init calls it: sets the game's menus and registers the cvars the
  * dispatch reads.
  */
-export function M_InitMenus(game: MenuGame): void {
-  set_menu_game(game);
+export function mInitMenus(game: MenuGame): void {
+  setMenuGame(game);
 
   if (cvarFindVar(ui_mouse.name) === null) {
     cvarRegisterVariable(ui_mouse);
@@ -70,45 +70,46 @@ export function M_InitMenus(game: MenuGame): void {
   }
 }
 
-const noScreen = M_Screen();
+const noScreen = mScreen();
 
 /** The open menu's screen; one that does nothing if the game has none for it */
-function M_CurrentScreen(): MenuScreen {
-  return menu_game.screens[menu_state.m_state] ?? noScreen;
+function mCurrentScreen(): MenuScreen {
+  return menuGame.screens[menuState.mState] ?? noScreen;
 }
 
-let m_recursiveDraw = false;
+let mRecursiveDraw = false;
 
 inputRegisterPort({
-  mMouseButton: M_MouseButton,
-  mMousemove: M_Mousemove,
-  mTouchInput: M_TouchInput,
-  menuBindGrab: () => menu_state.m_state === m_keys && menu_state.bind_grab,
+  mMouseButton,
+  mMousemove,
+  mTouchInput,
+  menuBindGrab: () => menuState.mState === m_keys && menuState.bindGrab,
 });
 
-export function M_ToggleMenu_f(): void {
-  menu_state.m_entersound = true;
+/** @see WinQuake/menu.c M_ToggleMenu_f */
+export function mToggleMenuF(): void {
+  menuState.mEntersound = true;
 
   if (getKeyDest() === key_menu) {
-    if (menu_state.m_state !== m_main) {
-      menu_game.M_Menu_Main_f();
+    if (menuState.mState !== m_main) {
+      menuGame.mMenuMainF();
       return;
     }
 
     setKeyDest(key_game);
-    menu_state.m_state = m_none;
+    menuState.mState = m_none;
     return;
   }
 
   if (getKeyDest() === key_console) {
     conToggleConsoleF();
   } else {
-    menu_game.M_Menu_Main_f();
+    menuGame.mMenuMainF();
   }
 }
 
 // Check if we're currently playing (not watching demos)
-export function M_InGame(): boolean {
+export function mInGame(): boolean {
   // ca_connected = 2 in client.ts
   // Don't show Continue during demo playback - only when actually playing
   if (cls.demoplayback) {
@@ -124,8 +125,8 @@ export function M_InGame(): boolean {
  * every level and close the menu), and so is a key while it is being bound
  * or is still held from being bound, so the repeat doesn't move the cursor.
  */
-export function M_KeyRepeats(key: number): boolean {
-  if (menu_state.bind_grab || key === menu_state.bind_grab_key) {
+export function mKeyRepeats(key: number): boolean {
+  if (menuState.bindGrab || key === menuState.bindGrabKey) {
     return false;
   }
 
@@ -133,27 +134,28 @@ export function M_KeyRepeats(key: number): boolean {
     key === K_LEFTARROW || key === K_RIGHTARROW;
 }
 
-export function M_Keydown(key: number): void {
+/** @see WinQuake/menu.c M_Keydown */
+export function mKeydown(key: number): void {
   // Ironwail M_Keydown: mouse keys only work with ui_mouse, except while
   // binding a key (they are bound then). The wheel and MOUSE2 map to the
   // keys each menu already handles: Ironwail scrolls its list menus with the
   // wheel, and the port's other menus move the cursor with it.
-  const click = m_mouse_click;
-  m_mouse_click = false;
+  const click = mMouseClick;
+  mMouseClick = false;
 
   // A fresh press (or another key's repeat) ends the hold on a grabbed key
-  if (menu_state.bind_grab === false) {
-    menu_state.bind_grab_key = -1;
+  if (menuState.bindGrab === false) {
+    menuState.bindGrabKey = -1;
   }
 
   // Ironwail's list menus scroll with the wheel themselves
-  const wheel = M_CurrentScreen().wheel;
+  const wheel = mCurrentScreen().wheel;
 
-  if (menu_state.bind_grab === false) {
+  if (menuState.bindGrab === false) {
     switch (key) {
       case K_MOUSE1:
-        if (ui_mouse.value !== 0 && click === true && m_mouse_valid === true) {
-          M_MenuClick(m_mousex, m_mousey);
+        if (ui_mouse.value !== 0 && click === true && mMouseValid === true) {
+          mMenuClick(mMousex, mMousey);
         }
         return;
       case K_MOUSE2:
@@ -175,40 +177,41 @@ export function M_Keydown(key: number): void {
     }
   }
 
-  M_CurrentScreen().key?.(key);
+  mCurrentScreen().key?.(key);
 }
 
-export function M_Draw(): void {
-  if (menu_state.m_state === m_none || getKeyDest() !== key_menu) {
+/** @see WinQuake/menu.c M_Draw */
+export function mDraw(): void {
+  if (menuState.mState === m_none || getKeyDest() !== key_menu) {
     return;
   }
 
-  if (!m_recursiveDraw) {
+  if (!mRecursiveDraw) {
     if (scrState.scrConCurrent !== 0) {
-      qc_services.drawConsoleBackground(_vid.height);
+      qcServices.drawConsoleBackground(_vid.height);
     } else {
-      qc_services.drawFadeScreen();
+      qcServices.drawFadeScreen();
     }
   } else {
-    m_recursiveDraw = false;
+    mRecursiveDraw = false;
   }
 
-  drawSetCanvasScale(M_MenuCanvasScale()); // GL_SetCanvas( CANVAS_MENU )
+  drawSetCanvasScale(mMenuCanvasScale()); // GL_SetCanvas( CANVAS_MENU )
   try {
-    M_DrawState();
+    mDrawState();
   } finally {
     drawSetCanvasScale(0);
   }
 
-  if (menu_state.m_entersound) {
-    qc_services.sLocalSound("misc/menu2.wav");
-    menu_state.m_entersound = false;
+  if (menuState.mEntersound) {
+    qcServices.sLocalSound("misc/menu2.wav");
+    menuState.mEntersound = false;
   }
 }
 
-// M_Draw's dispatch, drawn on the menu canvas
-function M_DrawState() {
-  M_CurrentScreen().draw?.();
+// mDraw's dispatch, drawn on the menu canvas
+function mDrawState() {
+  mCurrentScreen().draw?.();
 }
 
 // MENU MOUSE AND TOUCH
@@ -229,20 +232,20 @@ export const ui_mouse = {
 };
 
 // Last mouse position in the 320x200 menu space (Ironwail m_mousex/m_mousey)
-let m_mousex = 0;
-let m_mousey = 0;
-let m_mouse_valid = false;
-// Set by M_MouseButton for the mouse key press that follows it. Other
+let mMousex = 0;
+let mMousey = 0;
+let mMouseValid = false;
+// Set by mMouseButton for the mouse key press that follows it. Other
 // senders of K_MOUSE1 (the gamepad's right trigger) carry no position.
-let m_mouse_click = false;
+let mMouseClick = false;
 
-// M_ToMenuSpace result
-let m_vx = 0;
-let m_vy = 0;
+// mToMenuSpace result
+let mVx = 0;
+let mVy = 0;
 // The same point on the automatic UI scale's virtual screen, where
 // scrModalMessage's YES/NO is drawn
-let m_sx = 0;
-let m_sy = 0;
+let mSx = 0;
+let mSy = 0;
 
 /**
  * Maps a point on the element the menu is drawn into (CSS pixels, w x h) to
@@ -252,19 +255,19 @@ let m_sy = 0;
  * false when the point is not finite (a zero or missing surface size), so a
  * bad position can't reach a menu cursor.
  */
-function M_ToMenuSpace(x: number, y: number, w: number, h: number) {
-  m_sx = (x / w) * _vid.width;
-  m_sy = (y / h) * _vid.height;
+function mToMenuSpace(x: number, y: number, w: number, h: number) {
+  mSx = (x / w) * _vid.width;
+  mSy = (y / h) * _vid.height;
 
-  drawSetCanvasScale(M_MenuCanvasScale());
+  drawSetCanvasScale(mMenuCanvasScale());
   try {
-    m_vx = (x / w) * _vid.width - (_vid.width - 320) / 2;
-    m_vy = (y / h) * _vid.height - (_vid.height - 200) / 2;
+    mVx = (x / w) * _vid.width - (_vid.width - 320) / 2;
+    mVy = (y / h) * _vid.height - (_vid.height - 200) / 2;
   } finally {
     drawSetCanvasScale(0);
   }
 
-  return Number.isFinite(m_vx) && Number.isFinite(m_vy);
+  return Number.isFinite(mVx) && Number.isFinite(mVy);
 }
 
 /**
@@ -272,28 +275,28 @@ function M_ToMenuSpace(x: number, y: number, w: number, h: number) {
  * Rows are the values the menu's cursor takes. slack (menu units) lets a tap
  * just above or below an evenly spaced list take its end row.
  */
-export function M_MenuRowAt(vx: number, vy: number, slack = 0): number {
+export function mMenuRowAt(vx: number, vy: number, slack = 0): number {
   // NaN fails every comparison below, so it would come back as a NaN row
   if (!Number.isFinite(vx) || !Number.isFinite(vy) || vx < 0 || vx > 320) {
     return -1;
   }
 
-  return M_CurrentScreen().rowAt(vy, slack);
+  return mCurrentScreen().rowAt(vy, slack);
 }
 
 /** Ironwail M_<menu>_Mousemove: the row under the mouse takes the cursor */
-export function M_UpdateHover(): void {
-  if (m_mouse_valid === false || menu_state.bind_grab || ui_mouse.value === 0) {
+export function mUpdateHover(): void {
+  if (mMouseValid === false || menuState.bindGrab || ui_mouse.value === 0) {
     return;
   }
 
-  const screen = M_CurrentScreen();
+  const screen = mCurrentScreen();
   if (screen.hoverAt !== undefined) {
-    screen.hoverAt(m_mousex, m_mousey);
+    screen.hoverAt(mMousex, mMousey);
     return;
   }
 
-  const row = M_MenuRowAt(m_mousex, m_mousey);
+  const row = mMenuRowAt(mMousex, mMousey);
   if (row < 0) {
     return;
   }
@@ -305,29 +308,30 @@ export function M_UpdateHover(): void {
  * Ironwail M_Mousemove. in_web.ts calls this while a menu is up and the
  * pointer is not locked: x, y are relative to the element the menu is drawn
  * into, which is w x h CSS pixels.
+ * @see Ironwail Quake/menu.c M_Mousemove
  */
-export function M_Mousemove(x: number, y: number, w: number, h: number): void {
-  if (!M_ToMenuSpace(x, y, w, h)) {
+export function mMousemove(x: number, y: number, w: number, h: number): void {
+  if (!mToMenuSpace(x, y, w, h)) {
     // Forget the last position too, so a MOUSE1 that follows doesn't click
-    m_mouse_valid = false;
+    mMouseValid = false;
     return;
   }
 
-  m_mousex = m_vx;
-  m_mousey = m_vy;
-  m_mouse_valid = true;
+  mMousex = mVx;
+  mMousey = mVy;
+  mMouseValid = true;
 
   if (keyModalActive()) {
     // the choice under the mouse takes the selection
     if (ui_mouse.value !== 0) {
-      const choice = scrModalYesNoAt(m_sx, m_sy);
+      const choice = scrModalYesNoAt(mSx, mSy);
       if (choice >= 0) keySetModalYes(choice === 1);
     }
 
     return;
   }
 
-  M_UpdateHover();
+  mUpdateHover();
 }
 
 /**
@@ -335,22 +339,22 @@ export function M_Mousemove(x: number, y: number, w: number, h: number): void {
  * button key in a menu (Ironwail's in_sdl.c calls M_Mousemove on button
  * events). Only a K_MOUSE1 sent this way clicks at the mouse position.
  */
-export function M_MouseButton(
+export function mMouseButton(
   x: number,
   y: number,
   w: number,
   h: number,
 ): void {
-  M_Mousemove(x, y, w, h);
-  m_mouse_click = true;
+  mMousemove(x, y, w, h);
+  mMouseClick = true;
 }
 
 /**
  * Touch tap (or, while scrModalMessage is up, mouse click) on the menu.
  * Converts element coordinates to the 320x200 menu space and selects there.
- * fromTouch is true when touch.ts passes a finger tap (see M_MenuClick).
+ * fromTouch is true when touch.ts passes a finger tap (see mMenuClick).
  */
-export function M_TouchInput(
+export function mTouchInput(
   touchX: number,
   touchY: number,
   screenWidth: number,
@@ -358,27 +362,27 @@ export function M_TouchInput(
   fromTouch = false,
 ): void {
   // If no menu is shown (e.g. during demo playback), show the menu
-  if (menu_state.m_state === m_none) {
-    M_ToggleMenu_f();
+  if (menuState.mState === m_none) {
+    mToggleMenuF();
     return;
   }
 
-  if (!M_ToMenuSpace(touchX, touchY, screenWidth, screenHeight)) {
+  if (!mToMenuSpace(touchX, touchY, screenWidth, screenHeight)) {
     return;
   }
 
-  const vx = m_vx;
-  const vy = m_vy;
+  const vx = mVx;
+  const vy = mVy;
 
   // scrModalMessage is up: no Y key on touch, so a tap on its YES or NO
   // answers it and other taps do nothing. Taps right after the dialog
   // opens are ignored, so a double click on "New Game" can't confirm it.
   if (keyModalActive()) {
-    if (hostTiming.realtime - menu_state.m_modal_time < MODAL_TOUCH_DELAY) {
+    if (hostTiming.realtime - menuState.mModalTime < MODAL_TOUCH_DELAY) {
       return;
     }
 
-    const choice = scrModalYesNoAt(m_sx, m_sy);
+    const choice = scrModalYesNoAt(mSx, mSy);
     if (choice < 0) {
       return;
     }
@@ -389,35 +393,35 @@ export function M_TouchInput(
     return;
   }
 
-  M_MenuClick(vx, vy, fromTouch === true);
+  mMenuClick(vx, vy, fromTouch === true);
 }
 
 /** A tap or MOUSE1 at a point in menu space. touch is true for a finger tap. */
-function M_MenuClick(vx: number, vy: number, touch = false) {
+function mMenuClick(vx: number, vy: number, touch = false) {
   // Click outside menu area acts like pressing escape (go back)
   if (vx < 0 || vx > 320 || vy < 0 || vy > 200) {
-    M_Keydown(K_ESCAPE);
+    mKeydown(K_ESCAPE);
     return;
   }
 
-  const screen = M_CurrentScreen();
+  const screen = mCurrentScreen();
   // The long lists' "more" rows, scrollbar and rows of dots
   if (screen.clickScroll?.(vx, vy) === true) {
     return;
   }
 
-  const row = M_MenuRowAt(
+  const row = mMenuRowAt(
     vx,
     vy,
-    touch && M_IsDenseList() ? TOUCH_ROW_SLACK : 0,
+    touch && mIsDenseList() ? TOUCH_ROW_SLACK : 0,
   );
 
   // Deviation (web-only, docs/mobile-roadmap.md B3): the dense lists' rows
   // are 8 to 12 menu units apart, about as wide as a fingertip on a phone,
   // so a tap that lands on the neighbour must not act on it. A tap on
   // another row only moves the cursor there; a tap on the cursor row acts.
-  if (touch && row >= 0 && M_TouchSelectFirst(row)) {
-    qc_services.sLocalSound("misc/menu1.wav");
+  if (touch && row >= 0 && mTouchSelectFirst(row)) {
+    qcServices.sLocalSound("misc/menu1.wav");
     return;
   }
 
@@ -432,8 +436,8 @@ function M_MenuClick(vx: number, vy: number, touch = false) {
 const TOUCH_ROW_SLACK = 4;
 
 // Menus whose rows are under 20 units apart
-function M_IsDenseList() {
-  return M_CurrentScreen().dense === true;
+function mIsDenseList() {
+  return mCurrentScreen().dense === true;
 }
 
 // For a tap on row of a dense list: if row is not the cursor row, move the
@@ -441,10 +445,10 @@ function M_IsDenseList() {
 // on the cursor row, return false. Not while the keys menu waits for a key
 // to bind, and not in a room list long enough to scroll: the list follows
 // the cursor, so the second tap would land on another room.
-function M_TouchSelectFirst(row: number) {
-  const screen = M_CurrentScreen();
+function mTouchSelectFirst(row: number) {
+  const screen = mCurrentScreen();
   if (
-    menu_state.bind_grab || screen.dense !== true || row === screen.cursor?.()
+    menuState.bindGrab || screen.dense !== true || row === screen.cursor?.()
   ) {
     return false;
   }
@@ -457,19 +461,19 @@ function M_TouchSelectFirst(row: number) {
 // MENU ROWS (menu_state.ts)
 
 /**
- * The open menu's rows in cursor order (M_AgentState's cursor indexes them):
+ * The open menu's rows in cursor order (mAgentState's cursor indexes them):
  * main, single player, multiplayer, quit, options, Customize controls, Touch
  * controls, Advanced and its pages. Null for the other menus.
  */
-export function M_MenuRows(): MenuRow[] | null {
-  return M_CurrentScreen().rows?.() ?? null;
+export function mMenuRows(): MenuRow[] | null {
+  return mCurrentScreen().rows?.() ?? null;
 }
 
-/** The open menu as the agent sees it (M_AgentState). */
+/** The open menu as the agent sees it (mAgentState). */
 export interface MenuAgentState {
-  state: m_state_t;
+  state: MState;
   cursor: number;
-  in_game: boolean;
+  inGame: boolean;
   grab: boolean;
   name: string;
   rows: MenuRow[] | null;
@@ -477,23 +481,23 @@ export interface MenuAgentState {
 
 /**
  * Web-only: the open menu's cursor row, for src/core/agent/agent_text.ts
- * (M_MenuRows has the
+ * (mMenuRows has the
  * rows' text). Rows count as the menu draws them; the main menu's first row is the
  * port's Continue row while in a game.
  */
-export function M_AgentState(): MenuAgentState {
+export function mAgentState(): MenuAgentState {
   // Join Game's list cursor isn't reported (m_slist reports it)
-  const cursor = menu_state.m_state === m_lanconfig ?
+  const cursor = menuState.mState === m_lanconfig ?
     -1 :
-    M_CurrentScreen().cursor?.() ?? -1;
+    mCurrentScreen().cursor?.() ?? -1;
 
   return {
-    state: menu_state.m_state,
+    state: menuState.mState,
     cursor: cursor,
-    in_game: M_InGame(),
+    inGame: mInGame(),
     /** the Customize controls menu takes the next key as a binding */
-    grab: menu_state.m_state === m_keys && menu_state.bind_grab,
-    name: M_MenuName(menu_state.m_state),
-    rows: M_MenuRows(),
+    grab: menuState.mState === m_keys && menuState.bindGrab,
+    name: mMenuName(menuState.mState),
+    rows: mMenuRows(),
   };
 }

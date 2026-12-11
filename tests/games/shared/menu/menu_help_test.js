@@ -7,7 +7,7 @@ const cmd = await import("../../../../src/core/console/cmd.ts");
 const cvar = await import("../../../../src/core/console/cvar.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
-import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
   "../../../../src/games/shared/menu/menu_dispatch.ts"
@@ -64,7 +64,7 @@ TC_BindClient({
 function draw() {
   drawn.length = 0;
   characters = "";
-  menu_dispatch.M_Draw();
+  menu_dispatch.mDraw();
   return drawn.slice();
 }
 
@@ -100,11 +100,11 @@ stateTest(
       }
 
       while (mainCursor() !== 4) {
-        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+        menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       }
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       assertEqual(
-        menu_state.m_state,
+        menuState.mState,
         menu_state_ns.m_help,
         "Help item opens M_Menu_Help_f",
       );
@@ -115,34 +115,34 @@ stateTest(
       );
 
       // menu.c M_Help_Key: up/right go forward, down/left back, both wrap
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
-      menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(inputPort.K_UPARROW);
       assertEqual(draw()[0], "gfx/help2.lmp@0,0", "two pages on");
-      menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       assertEqual(
         draw()[0],
         "gfx/help5.lmp@0,0",
         "wraps back to the last page",
       );
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
       assertEqual(
         draw()[0],
         "gfx/help0.lmp@0,0",
         "wraps forward to the first page",
       );
 
-      menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+      menu_dispatch.mKeydown(inputPort.K_ESCAPE);
       assertEqual(
-        menu_state.m_state,
+        menuState.mState,
         menu_state_ns.m_main,
         "Escape returns to the main menu",
       );
 
       cmd.cmdExecuteString("help");
-      assertEqual(menu_state.m_state, menu_state_ns.m_help, "help command");
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+      assertEqual(menuState.mState, menu_state_ns.m_help, "help command");
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
       cmd.cmdExecuteString("help");
       assertEqual(draw()[0], "gfx/help0.lmp@0,0", "reopening starts at page 0");
     }),
@@ -175,11 +175,11 @@ stateTest(
         }
       }
       while (mainCursor() !== 5) {
-        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+        menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       }
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       assertEqual(
-        menu_state.m_state,
+        menuState.mState,
         menu_state_ns.m_help,
         "in game, Help is the sixth row",
       );
@@ -192,7 +192,7 @@ stateTest(
     withMenu(() => {
       cmd.cmdExecuteString("menu_credits");
       assertEqual(
-        menu_state.m_state,
+        menuState.mState,
         menu_state_ns.m_credits,
         "the credits screen stays on menu_credits",
       );
@@ -200,16 +200,16 @@ stateTest(
       // Port addition: Credits is the last Options row, so mouse and touch
       // players can still reach it
       cmd.cmdExecuteString("menu_options");
-      menu_dispatch.M_Keydown(inputPort.K_UPARROW); // the cursor starts on row 0, so this wraps to the last row
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_UPARROW); // the cursor starts on row 0, so this wraps to the last row
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       assertEqual(
-        menu_state.m_state,
+        menuState.mState,
         menu_state_ns.m_credits,
         "Options last row opens Credits",
       );
-      menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+      menu_dispatch.mKeydown(inputPort.K_ESCAPE);
       assertEqual(
-        menu_state.m_state,
+        menuState.mState,
         menu_state_ns.m_options,
         "Escape returns to Options",
       );
@@ -231,11 +231,11 @@ stateTest(
       draw();
       assertEqual(characters.includes("LAUNCHER"), true, "the row");
       // below Quit, so the other rows keep their places
-      menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+      menu_dispatch.mKeydown(inputPort.K_UPARROW);
       while (mainCursor() !== 6) {
-        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+        menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       }
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       cmd.cbufExecute();
       assertEqual(ran, 1, "at once without a game");
 
@@ -244,26 +244,26 @@ stateTest(
       TC_SetState(FILE_STATE);
       cmd.cmdExecuteString("menu_main");
       while (mainCursor() !== 7) {
-        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+        menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       }
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       draw();
       assertEqual(characters.includes("the launcher?"), true, "asks");
-      menu_dispatch.M_Keydown("n".charCodeAt(0));
+      menu_dispatch.mKeydown("n".charCodeAt(0));
       cmd.cbufExecute();
       assertEqual(ran, 1, "no");
       while (mainCursor() !== 7) {
-        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+        menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       }
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
-      menu_dispatch.M_Keydown("y".charCodeAt(0));
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown("y".charCodeAt(0));
       cmd.cbufExecute();
       assertEqual(ran, 2, "yes");
 
       cmd.cmdExecuteString("menu_quit");
       draw();
       assertEqual(characters.includes("to quit?"), true, "Quit asks its own");
-      menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+      menu_dispatch.mKeydown(inputPort.K_ESCAPE);
     } finally {
       FILE_STATE.sv.active = false;
       cmd.cmdRemoveCommand("menu_launcher");
@@ -284,31 +284,31 @@ stateTest(
 
       // cursor row 5 is Frag Limit (cursor table y 88), row 6 Time Limit (96)
       for (let i = 0; i < 5; i++) {
-        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+        menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       }
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
       assertEqual(server.fraglimit.value, 10, "frag limit steps by 10");
-      menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
-      menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+      menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+      menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
       assertEqual(server.fraglimit.value, 100, "below 0 wraps to 100");
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
       assertEqual(server.fraglimit.value, 0, "above 100 wraps to 0");
 
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
       assertEqual(server.timelimit.value, 5, "time limit steps by 5");
-      menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
-      menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+      menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+      menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
       assertEqual(server.timelimit.value, 60, "below 0 wraps to 60");
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
       assertEqual(server.timelimit.value, 0, "above 60 wraps to 0");
 
       // nine rows: down three more times wraps back to Begin Game (row 0)
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
       const oldFragValue = server.fraglimit.value;
-      menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW); // no-op on Begin Game
+      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW); // no-op on Begin Game
       assertEqual(server.fraglimit.value, oldFragValue, "row 0 ignores arrows");
     } finally {
       cvar.cvarSet("fraglimit", oldFrag);

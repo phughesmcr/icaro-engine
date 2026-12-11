@@ -8,7 +8,7 @@ const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const inputPort = await import("../src/platform/ports/input_port.ts");
 const { keybindings } = await import("../src/core/keys/key_tables.ts");
-import { menu_state } from "../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const menu_state_ns = await import("../src/games/shared/menu/menu_state.ts");
 const { cls } = await import("../src/core/client/client.ts");
@@ -114,7 +114,7 @@ stateTest("a stray key-up does not answer a modal prompt", () => {
 
 stateTest("menus let held arrow keys repeat but not Enter", () => {
   keys.keyClearStates();
-  menu.M_Menu_Main_f();
+  menu.mMenuMainF();
   assertEqual(keyState.keyDest, inputPort.key_menu, "main menu open");
 
   try {
@@ -136,7 +136,7 @@ stateTest("menus let held arrow keys repeat but not Enter", () => {
     keys.keyEvent(K_ENTER, true); // repeat, ignored
     keys.keyEvent(K_ENTER, false);
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_singleplayer,
       "Enter did not repeat",
     );
@@ -152,7 +152,7 @@ stateTest(
     const oldBindings = keybindings.slice();
     keys.keyClearStates();
     cmd.cmdExecuteString("menu_keys");
-    assertEqual(menu_state.m_state, menu_state_ns.m_keys, "keys menu open");
+    assertEqual(menuState.mState, menu_state_ns.m_keys, "keys menu open");
 
     try {
       keys.keyEvent(K_ENTER, true); // start the grab

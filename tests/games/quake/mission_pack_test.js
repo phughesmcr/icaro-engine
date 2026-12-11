@@ -456,7 +456,7 @@ if (cvar.cvarFindVar("teamplay") === null) {
 
 function gameOptionsKeys(...presses) {
   cmd.cmdExecuteString("menu_gameoptions");
-  for (const k of presses) menu_dispatch.M_Keydown(k);
+  for (const k of presses) menu_dispatch.mKeydown(k);
 }
 
 Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue teamplay modes", () => {
@@ -467,7 +467,7 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     menu.M_Init();
     assertEqual(menu_levels.M_NumEpisodes(), 6, "hipnotic episodes");
     assertEqual(
-      menu_gameoptions.M_StartLevel().name,
+      menu_gameoptions.mStartLevel().name,
       "start",
       "hipnotic starts at Command HQ",
     );
@@ -485,15 +485,15 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
       inputPort.K_RIGHTARROW,
     );
     assertEqual(
-      menu_gameoptions.M_StartLevel().name,
+      menu_gameoptions.mStartLevel().name,
       "hip1m2",
       "Fortress of the Dead, second level",
     );
-    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
     assertEqual(
-      menu_gameoptions.M_StartLevel().name,
+      menu_gameoptions.mStartLevel().name,
       "hipdm1",
       "wraps back to the Deathmatch Arena",
     );
@@ -501,22 +501,22 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     common.comInitArgv(["quake", "-rogue"]);
     menu.M_Init();
     assertEqual(menu_levels.M_NumEpisodes(), 4, "rogue episodes");
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
     assertEqual(
-      menu_gameoptions.M_StartLevel().name,
+      menu_gameoptions.mStartLevel().name,
       "ctf1",
       "rogue Deathmatch Arena",
     );
 
     // up to Teamplay (row 3); one step left from Off wraps to the last mode
     cvar.cvarSetValue("teamplay", 0);
-    for (let i = 0; i < 4; i++) menu_dispatch.M_Keydown(inputPort.K_UPARROW);
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+    for (let i = 0; i < 4; i++) menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
     assertEqual(server.teamplay.value, 6, "rogue wraps to Three Team CTF");
 
     common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", 0);
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
     assertEqual(server.teamplay.value, 2, "id1 wraps to Friendly Fire");
   } finally {
     common.comInitArgv([]);

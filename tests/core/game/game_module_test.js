@@ -30,17 +30,17 @@ Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () 
   if (rules === null) throw new Error("roomRules is null");
   assertEqual(
     rules.applyGameOptions,
-    room_rules.Room_ApplyGameOptions,
+    room_rules.roomApplyGameOptions,
     "applyGameOptions",
   );
   assertEqual(
     rules.exitRuleValues,
-    room_rules.Room_ExitRuleValues,
+    room_rules.roomExitRuleValues,
     "exitRuleValues",
   );
   assertEqual(
     rules.applyExitRules,
-    room_rules.Room_ApplyExitRules,
+    room_rules.roomApplyExitRules,
     "applyExitRules",
   );
 });

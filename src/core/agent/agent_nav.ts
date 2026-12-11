@@ -1393,7 +1393,7 @@ export function agentKey(name: string, count: number = 1): string {
 /**
  * Moves the menu cursor to a row and presses enter: the row with that id
  * (agentMenu), else that label, else the first whose label contains it. Only
- * menus with rows (M_MenuRows).
+ * menus with rows (mMenuRows).
  */
 export function agentMenuSelect(label: unknown): string {
   const open = agentMenu();

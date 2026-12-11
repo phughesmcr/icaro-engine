@@ -76,28 +76,37 @@ import type { Model } from "../../core/model/mod_types.ts";
 import type { Sfx } from "../../core/sound/sound.ts";
 import type { TempEntities } from "../../core/game/game_module.ts";
 
-let num_temp_entities = 0;
+/** @see WinQuake/cl_tent.c num_temp_entities */
+let numTempEntities = 0;
 
-let cl_sfx_wizhit: Sfx | null = null;
-let cl_sfx_knighthit: Sfx | null = null;
-let cl_sfx_tink1: Sfx | null = null;
-let cl_sfx_ric1: Sfx | null = null;
-let cl_sfx_ric2: Sfx | null = null;
-let cl_sfx_ric3: Sfx | null = null;
-let cl_sfx_r_exp3: Sfx | null = null;
+/** @see WinQuake/cl_tent.c cl_sfx_wizhit */
+let clSfxWizhit: Sfx | null = null;
+/** @see WinQuake/cl_tent.c cl_sfx_knighthit */
+let clSfxKnighthit: Sfx | null = null;
+/** @see WinQuake/cl_tent.c cl_sfx_tink1 */
+let clSfxTink1: Sfx | null = null;
+/** @see WinQuake/cl_tent.c cl_sfx_ric1 */
+let clSfxRic1: Sfx | null = null;
+/** @see WinQuake/cl_tent.c cl_sfx_ric2 */
+let clSfxRic2: Sfx | null = null;
+/** @see WinQuake/cl_tent.c cl_sfx_ric3 */
+let clSfxRic3: Sfx | null = null;
+/** @see WinQuake/cl_tent.c cl_sfx_r_exp3 */
+let clSfxRExp3: Sfx | null = null;
 
 /** @see WinQuake/cl_tent.c CL_InitTEnts */
 export function clInitTEnts(): void {
-  cl_sfx_wizhit = sPrecacheSound("wizard/hit.wav");
-  cl_sfx_knighthit = sPrecacheSound("hknight/hit.wav");
-  cl_sfx_tink1 = sPrecacheSound("weapons/tink1.wav");
-  cl_sfx_ric1 = sPrecacheSound("weapons/ric1.wav");
-  cl_sfx_ric2 = sPrecacheSound("weapons/ric2.wav");
-  cl_sfx_ric3 = sPrecacheSound("weapons/ric3.wav");
-  cl_sfx_r_exp3 = sPrecacheSound("weapons/r_exp3.wav");
+  clSfxWizhit = sPrecacheSound("wizard/hit.wav");
+  clSfxKnighthit = sPrecacheSound("hknight/hit.wav");
+  clSfxTink1 = sPrecacheSound("weapons/tink1.wav");
+  clSfxRic1 = sPrecacheSound("weapons/ric1.wav");
+  clSfxRic2 = sPrecacheSound("weapons/ric2.wav");
+  clSfxRic3 = sPrecacheSound("weapons/ric3.wav");
+  clSfxRExp3 = sPrecacheSound("weapons/r_exp3.wav");
 }
 
-function CL_ParseBeam(
+/** @see WinQuake/cl_tent.c CL_ParseBeam */
+function clParseBeam(
   m: Model | null,
   trailName: string,
   impactName: string,
@@ -156,11 +165,11 @@ const _mins = new Float32Array(3);
 const _maxs = new Float32Array(3);
 const _dir = new Float32Array(3);
 
-function CL_ReadCoords(out: Float32Array) {
+function clReadCoords(out: Float32Array) {
   for (let i = 0; i < 3; i++) out[i] = msgReadCoord();
 }
 
-function CL_SkipCoords(count: number) {
+function clSkipCoords(count: number) {
   for (let i = 0; i < count; i++) msgReadCoord();
 }
 
@@ -193,7 +202,8 @@ function darkPlaces(
   conPrintf("CL_ParseTEnt: TEDP_" + name.slice(3) + " unavailable\n");
 }
 
-export function CL_ParseTEnt(): void {
+/** @see WinQuake/cl_tent.c CL_ParseTEnt */
+export function clParseTEnt(): void {
   const pos = new Float32Array(3);
 
   const type = msgReadByte();
@@ -205,7 +215,7 @@ export function CL_ParseTEnt(): void {
       if (!scripted("te_wizspike", pos)) {
         clParticles.runParticleEffect(pos, vec3Origin, 20, 30);
       }
-      sStartSound(-1, 0, cl_sfx_wizhit, pos, 1, 1);
+      sStartSound(-1, 0, clSfxWizhit, pos, 1, 1);
       break;
 
     case TE_KNIGHTSPIKE: // spike hitting wall
@@ -215,7 +225,7 @@ export function CL_ParseTEnt(): void {
       if (!scripted("te_knightspike", pos)) {
         clParticles.runParticleEffect(pos, vec3Origin, 226, 20);
       }
-      sStartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
+      sStartSound(-1, 0, clSfxKnighthit, pos, 1, 1);
       break;
 
     case TEDP_SPIKEQUAD:
@@ -229,15 +239,15 @@ export function CL_ParseTEnt(): void {
         clParticles.runParticleEffect(pos, vec3Origin, 0, 10);
       }
       if (Math.random() * 5 | 0) {
-        sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
+        sStartSound(-1, 0, clSfxTink1, pos, 1, 1);
       } else {
         const rnd = Math.random() * 4 | 0; // rand() & 3: ric3 on 0 and 3
         if (rnd === 1) {
-          sStartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
+          sStartSound(-1, 0, clSfxRic1, pos, 1, 1);
         } else if (rnd === 2) {
-          sStartSound(-1, 0, cl_sfx_ric2, pos, 1, 1);
+          sStartSound(-1, 0, clSfxRic2, pos, 1, 1);
         } else {
-          sStartSound(-1, 0, cl_sfx_ric3, pos, 1, 1);
+          sStartSound(-1, 0, clSfxRic3, pos, 1, 1);
         }
       }
 
@@ -257,15 +267,15 @@ export function CL_ParseTEnt(): void {
         clParticles.runParticleEffect(pos, vec3Origin, 0, 20);
       }
       if (Math.random() * 5 | 0) {
-        sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
+        sStartSound(-1, 0, clSfxTink1, pos, 1, 1);
       } else {
         const rnd = Math.random() * 4 | 0; // rand() & 3: ric3 on 0 and 3
         if (rnd === 1) {
-          sStartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
+          sStartSound(-1, 0, clSfxRic1, pos, 1, 1);
         } else if (rnd === 2) {
-          sStartSound(-1, 0, cl_sfx_ric2, pos, 1, 1);
+          sStartSound(-1, 0, clSfxRic2, pos, 1, 1);
         } else {
-          sStartSound(-1, 0, cl_sfx_ric3, pos, 1, 1);
+          sStartSound(-1, 0, clSfxRic3, pos, 1, 1);
         }
       }
 
@@ -305,7 +315,7 @@ export function CL_ParseTEnt(): void {
         // twice the value, as DarkPlaces expects (Quakespasm-Spiked)
         for (let i = 0; i < 3; i++) dl.color[i] = msgReadCoord() * 2;
       }
-      sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
+      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
       break;
     }
 
@@ -314,11 +324,11 @@ export function CL_ParseTEnt(): void {
       pos[1] = msgReadCoord();
       pos[2] = msgReadCoord();
       if (!scripted("te_tarexplosion", pos)) clParticles.blobExplosion(pos);
-      sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
+      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
       break;
 
     case TE_LIGHTNING1: // lightning bolts
-      CL_ParseBeam(
+      clParseBeam(
         modForName("progs/bolt.mdl", true),
         "te_lightning1",
         "te_lightning1_end",
@@ -326,7 +336,7 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TE_LIGHTNING2: // lightning bolts
-      CL_ParseBeam(
+      clParseBeam(
         modForName("progs/bolt2.mdl", true),
         "te_lightning2",
         "te_lightning2_end",
@@ -334,7 +344,7 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TE_LIGHTNING3: // lightning bolts
-      CL_ParseBeam(
+      clParseBeam(
         modForName("progs/bolt3.mdl", true),
         "te_lightning3",
         "te_lightning3_end",
@@ -343,7 +353,7 @@ export function CL_ParseTEnt(): void {
 
     // PGM 01/21/97
     case TE_BEAM: // grappling hook beam
-      CL_ParseBeam(
+      clParseBeam(
         modForName("progs/beam.mdl", true),
         "te_beam",
         "te_beam_end",
@@ -379,12 +389,12 @@ export function CL_ParseTEnt(): void {
       dl2.radius = 350;
       dl2.die = cl.time + 0.5;
       dl2.decay = 300;
-      sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
+      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
       break;
     }
 
     case TENEH_LIGHTNING4:
-      CL_ParseBeam(
+      clParseBeam(
         modForName(msgReadString(), false),
         "te_lightning4",
         "te_lightning4_end",
@@ -406,9 +416,9 @@ export function CL_ParseTEnt(): void {
     // scripted particles, or not at all
     case TEDP_PARTICLERAIN:
     case TEDP_PARTICLESNOW: {
-      CL_ReadCoords(_mins);
-      CL_ReadCoords(_maxs);
-      CL_ReadCoords(_dir);
+      clReadCoords(_mins);
+      clReadCoords(_maxs);
+      clReadCoords(_dir);
       const count = msgReadShort() & 0xffff;
       const colour = msgReadByte();
       clParticles.particleWeather(
@@ -424,7 +434,7 @@ export function CL_ParseTEnt(): void {
 
     case TEDP_BLOOD:
     case TEDP_SPARK:
-      CL_ReadCoords(pos);
+      clReadCoords(pos);
       for (let i = 0; i < 3; i++) _dir[i] = msgReadChar();
       darkPlaces(
         type === TEDP_BLOOD ? "TE_BLOOD" : "TE_SPARK",
@@ -436,7 +446,7 @@ export function CL_ParseTEnt(): void {
 
     case TEDP_SMALLFLASH:
     case TEDP_PLASMABURN:
-      CL_ReadCoords(pos);
+      clReadCoords(pos);
       darkPlaces(
         type === TEDP_SMALLFLASH ? "TE_SMALLFLASH" : "TE_PLASMABURN",
         pos,
@@ -444,26 +454,26 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TEDP_BLOODSHOWER:
-      CL_SkipCoords(7); // mins, maxs, speed
+      clSkipCoords(7); // mins, maxs, speed
       msgReadShort(); // count
       break;
 
     case TEDP_EXPLOSIONRGB:
-      CL_SkipCoords(3);
+      clSkipCoords(3);
       for (let i = 0; i < 3; i++) msgReadByte(); // colour
       break;
 
     case TEDP_PARTICLECUBE:
-      CL_SkipCoords(9); // mins, maxs, direction
+      clSkipCoords(9); // mins, maxs, direction
       msgReadShort(); // count
       msgReadByte(); // first colour
       msgReadByte(); // random colours
-      CL_SkipCoords(1); // speed
+      clSkipCoords(1); // speed
       break;
 
     case TEDP_FLAMEJET:
-      CL_ReadCoords(pos);
-      CL_ReadCoords(_dir);
+      clReadCoords(pos);
+      clReadCoords(_dir);
       darkPlaces("TE_FLAMEJET", pos, msgReadByte(), _dir);
       break;
 
@@ -474,15 +484,16 @@ export function CL_ParseTEnt(): void {
   }
 }
 
-function CL_NewTempEntity() {
+/** @see WinQuake/cl_tent.c CL_NewTempEntity */
+function clNewTempEntity() {
   if (clState.clNumvisedicts === MAX_VISEDICTS) {
     return null;
   }
-  if (num_temp_entities === MAX_TEMP_ENTITIES) {
+  if (numTempEntities === MAX_TEMP_ENTITIES) {
     return null;
   }
 
-  const ent = clTempEntities[num_temp_entities];
+  const ent = clTempEntities[numTempEntities];
 
   // clear entity
   ent.forcelink = false;
@@ -494,7 +505,7 @@ function CL_NewTempEntity() {
   ent.origin.fill(0);
   ent.angles.fill(0);
 
-  num_temp_entities++;
+  numTempEntities++;
   clVisedicts[clState.clNumvisedicts] = ent;
   clState.clNumvisedicts++;
 
@@ -502,33 +513,33 @@ function CL_NewTempEntity() {
   return ent;
 }
 
-// CL_TEntRand
+// clTEntRand
 //
 // Stands in for C's srand/rand in CL_UpdateTEnts (mulberry32). The seed is
 // mixed, so neighbouring seeds give unrelated rolls, as rand() does.
-let _tent_seed = 0;
+let _tentSeed = 0;
 
-export function CL_TEntSRand(seed: number): void {
-  _tent_seed = seed | 0;
+export function clTEntSRand(seed: number): void {
+  _tentSeed = seed | 0;
 }
 
-export function CL_TEntRand(): number {
-  _tent_seed = (_tent_seed + 0x6D2B79F5) | 0;
-  let t = _tent_seed;
+export function clTEntRand(): number {
+  _tentSeed = (_tentSeed + 0x6D2B79F5) | 0;
+  let t = _tentSeed;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) & 0x7fffffff;
 }
 
 // Golden Rule #4: scratch vectors for clUpdateTEnts
-const _beam_dist = new Float32Array(3);
-const _beam_org = new Float32Array(3);
+const _beamDist = new Float32Array(3);
+const _beamOrg = new Float32Array(3);
 
 /** @see WinQuake/cl_tent.c CL_UpdateTEnts */
 export function clUpdateTEnts(): void {
-  num_temp_entities = 0;
+  numTempEntities = 0;
 
-  CL_TEntSRand(Math.floor(cl.time * 1000)); //johnfitz -- freeze beams when paused
+  clTEntSRand(Math.floor(cl.time * 1000)); //johnfitz -- freeze beams when paused
 
   // cl_tent.c: beams expire against cl.time, as set in CL_ParseBeam
   const beamTime = cl.time;
@@ -561,7 +572,7 @@ export function clUpdateTEnts(): void {
     if (scriptedTrail) continue;
 
     // calculate pitch and yaw
-    const dist = _beam_dist;
+    const dist = _beamDist;
     vectorSubtract(b.end, b.start, dist);
 
     let yaw, pitch;
@@ -586,11 +597,11 @@ export function clUpdateTEnts(): void {
     }
 
     // add new entities for the lightning
-    const org = _beam_org;
+    const org = _beamOrg;
     vectorCopy(b.start, org);
     let d = vectorNormalize(dist);
     while (d > 0) {
-      const ent = CL_NewTempEntity();
+      const ent = clNewTempEntity();
       if (ent === null) {
         return;
       }
@@ -598,7 +609,7 @@ export function clUpdateTEnts(): void {
       ent.model = b.model;
       ent.angles[0] = pitch;
       ent.angles[1] = yaw;
-      ent.angles[2] = CL_TEntRand() % 360;
+      ent.angles[2] = clTEntRand() % 360;
 
       for (let j = 0; j < 3; j++) {
         org[j] += dist[j] * 30;
@@ -615,6 +626,6 @@ export function clUpdateTEnts(): void {
  */
 export const quakeTempEntities: TempEntities = {
   init: clInitTEnts,
-  parse: CL_ParseTEnt,
+  parse: clParseTEnt,
   update: clUpdateTEnts,
 };

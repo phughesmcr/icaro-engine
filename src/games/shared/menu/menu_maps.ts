@@ -21,47 +21,47 @@ import {
   hostGameSwitchRefusal,
 } from "../../../core/host/host_cmd.ts";
 import {
-  M_List_CenterCursor,
-  M_List_Char,
-  M_List_ClearSearch,
-  M_List_GetScrollbar,
-  M_List_KeepSearchVisible,
-  M_List_Key,
-  M_List_New,
-  M_List_Scroll,
-  M_List_SelectNextActive,
-  m_list_thumb,
-  M_List_Update,
-  M_List_UseScrollbar,
-  M_Ticker_Init,
-  M_Ticker_Key,
-  M_Ticker_Update,
-  type menulist_t,
-  type menuticker_t,
+  type MenuList,
+  type MenuTicker,
+  mListCenterCursor,
+  mListChar,
+  mListClearSearch,
+  mListGetScrollbar,
+  mListKeepSearchVisible,
+  mListKey,
+  mListNew,
+  mListScroll,
+  mListSelectNextActive,
+  mListThumb,
+  mListUpdate,
+  mListUseScrollbar,
+  mTickerInit,
+  mTickerKey,
+  mTickerUpdate,
 } from "./menu_list.ts";
 import { cl, cls } from "../../../core/client/client.ts";
 import { hostTiming } from "../../../core/host/host_state.ts";
-import { qc_services } from "../qc_services.ts";
+import { qcServices } from "../qc_services.ts";
 import {
   getKeyDest,
   m_maps,
   m_mods,
   m_none,
-  M_Screen,
-  type m_state_t,
-  menu_state,
   type MenuScreen,
+  menuState,
+  mScreen,
+  type MState,
   setKeyDest,
 } from "./menu_state.ts";
-import { M_Keydown, M_UpdateHover } from "./menu_dispatch.ts";
-import { menu_game } from "./menu_game.ts";
+import { mKeydown, mUpdateHover } from "./menu_dispatch.ts";
+import { menuGame } from "./menu_game.ts";
 import {
-  M_DrawCharacter,
-  M_DrawEllipsisBar,
-  M_DrawTextBox,
-  M_Print,
-  M_PrintWhite,
-  M_RowAt,
+  mDrawCharacter,
+  mDrawEllipsisBar,
+  mDrawTextBox,
+  mPrint,
+  mPrintWhite,
+  mRowAt,
 } from "./menu_draw.ts";
 
 // LEVELS AND MODS MENUS
@@ -92,7 +92,7 @@ export interface MapsMenuGame {
   dirTitle(dir: string): string;
 }
 
-let maps_game: MapsMenuGame = {
+let mapsGame: MapsMenuGame = {
   recheck() {},
   baseHeading: () => "Base levels",
   levelTitle: () => "",
@@ -100,8 +100,8 @@ let maps_game: MapsMenuGame = {
 };
 
 /** The game's M_Init calls it. Without it, levels and mods have no titles. */
-export function M_Maps_SetGame(game: MapsMenuGame): void {
-  maps_game = game;
+export function mMapsSetGame(game: MapsMenuGame): void {
+  mapsGame = game;
 }
 
 /** A row of a list menu; a heading, message or blank line isn't selectable */
@@ -118,14 +118,14 @@ interface MenuListItem {
 interface ListMenu {
   title: string;
   items: MenuListItem[];
-  list: menulist_t;
-  ticker: menuticker_t;
-  prev_cursor: number;
+  list: MenuList;
+  ticker: MenuTicker;
+  prevCursor: number;
   /** columns for the name, its padding included */
   namecols: number;
   /** selectable rows */
   count: number;
-  /** pixels from one row to the next (M_ListMenu_Layout); 0 until set */
+  /** pixels from one row to the next (mListMenuLayout); 0 until set */
   rowheight: number;
 }
 
@@ -139,18 +139,18 @@ const LIST_ROW = 8;
 // A portrait phone's width limits the menu's scale to about 1, so 16 there
 const LIST_TOUCH_ROW = 16;
 
-function M_ListMenu_New(title: string, namecols: number): ListMenu {
+function mListMenuNew(title: string, namecols: number): ListMenu {
   const menu: ListMenu = {
     title,
     items: [],
-    list: M_List_New(
+    list: mListNew(
       (i) => menu.items[i].selectable,
       (i, text) =>
         menu.items[i].name.toLowerCase().includes(text) ||
         menu.items[i].description.toLowerCase().includes(text),
     ),
-    ticker: { scroll_time: 0, scroll_wait_time: 1 },
-    prev_cursor: 0,
+    ticker: { scrollTime: 0, scrollWaitTime: 1 },
+    prevCursor: 0,
     namecols,
     count: 0,
     rowheight: 0,
@@ -158,23 +158,23 @@ function M_ListMenu_New(title: string, namecols: number): ListMenu {
   return menu;
 }
 
-const mapsmenu = M_ListMenu_New("Levels", 14);
-const modsmenu = M_ListMenu_New("Mods", 16);
-let m_mods_prevmenu: m_state_t = m_none;
-let m_list_realtime = 0;
+const mapsmenu = mListMenuNew("Levels", 14);
+const modsmenu = mListMenuNew("Mods", 16);
+let mModsPrevmenu: MState = m_none;
+let mListRealtime = 0;
 
 /** The list menu that is up (Levels or Mods) */
-function M_ListMenu() {
-  return menu_state.m_state === m_mods ? modsmenu : mapsmenu;
+function mListMenu() {
+  return menuState.mState === m_mods ? modsmenu : mapsmenu;
 }
 
-function M_ListMenu_Clear(menu: ListMenu) {
+function mListMenuClear(menu: ListMenu) {
   menu.items.length = 0;
   menu.count = 0;
-  M_List_ClearSearch(menu.list);
+  mListClearSearch(menu.list);
 }
 
-function M_ListMenu_Add(
+function mListMenuAdd(
   menu: ListMenu,
   name: string,
   description: string,
@@ -189,7 +189,7 @@ function M_ListMenu_Add(
   });
 }
 
-function M_ListMenu_AddDecoration(menu: ListMenu, text: string) {
+function mListMenuAddDecoration(menu: ListMenu, text: string) {
   menu.items.push({
     name: text,
     description: "",
@@ -200,25 +200,25 @@ function M_ListMenu_AddDecoration(menu: ListMenu, text: string) {
 }
 
 // Puts the box's size and the cursor in order once the items are in
-function M_ListMenu_Start(menu: ListMenu, cursor: number) {
+function mListMenuStart(menu: ListMenu, cursor: number) {
   const list = menu.list;
   list.numitems = menu.items.length;
   list.cursor = cursor;
   list.scroll = 0;
   if (cursor < 0) {
     list.cursor = 0;
-    M_List_SelectNextActive(list, 0, 1, false);
+    mListSelectNextActive(list, 0, 1, false);
   }
   menu.rowheight = 0;
-  M_ListMenu_Layout(menu);
-  menu.prev_cursor = list.cursor;
-  M_Ticker_Init(menu.ticker);
-  m_list_realtime = hostTiming.realtime;
+  mListMenuLayout(menu);
+  menu.prevCursor = list.cursor;
+  mTickerInit(menu.ticker);
+  mListRealtime = hostTiming.realtime;
 }
 
 // Sizes the box for how it is being used, which can change while it is up
 // (the touch overlay appears a frame after a command opens the menu)
-function M_ListMenu_Layout(menu: ListMenu) {
+function mListMenuLayout(menu: ListMenu) {
   const rowheight = touchMenuShown() ? LIST_TOUCH_ROW : LIST_ROW;
   if (rowheight === menu.rowheight) return;
 
@@ -228,27 +228,27 @@ function M_ListMenu_Layout(menu: ListMenu) {
     list.numitems,
     Math.floor(LIST_HEIGHT / rowheight),
   );
-  M_List_CenterCursor(list);
+  mListCenterCursor(list);
 }
 
 // The scrollbar's height in 8 pixel cells
-function M_ListMenu_Track(menu: ListMenu) {
+function mListMenuTrack(menu: ListMenu) {
   return menu.list.viewsize * menu.rowheight / 8;
 }
 
 // The box's top, centred in the 320x200 menu
-function M_ListMenu_Top(menu: ListMenu) {
+function mListMenuTop(menu: ListMenu) {
   const height = menu.list.viewsize * menu.rowheight + LIST_OFS + 16;
   return ((200 - height) >> 1) & ~7;
 }
 
-function M_ListMenu_RowAt(vy: number, slack: number) {
-  const menu = M_ListMenu();
+function mListMenuRowAt(vy: number, slack: number) {
+  const menu = mListMenu();
   const list = menu.list;
-  M_ListMenu_Layout(menu);
-  const row = M_RowAt(
+  mListMenuLayout(menu);
+  const row = mRowAt(
     vy,
-    M_ListMenu_Top(menu) + LIST_OFS,
+    mListMenuTop(menu) + LIST_OFS,
     menu.rowheight,
     Math.min(list.viewsize, list.numitems - list.scroll),
     slack,
@@ -259,35 +259,36 @@ function M_ListMenu_RowAt(vy: number, slack: number) {
 
 // A click or tap on the scrollbar jumps there; one on the dots above or below
 // the rows scrolls a page (touch has no wheel)
-function M_ListMenu_ClickScroll(vx: number, vy: number) {
-  const menu = M_ListMenu();
+function mListMenuClickScroll(vx: number, vy: number) {
+  const menu = mListMenu();
   const list = menu.list;
-  M_ListMenu_Layout(menu);
+  mListMenuLayout(menu);
   if (list.numitems <= list.viewsize) return false;
 
   // the bands that page are as tall as a row
   const band = menu.rowheight;
-  const top = M_ListMenu_Top(menu) + LIST_OFS;
+  const top = mListMenuTop(menu) + LIST_OFS;
   const bottom = top + list.viewsize * band;
   if (vy >= top - band && vy < top && list.scroll > 0) {
-    M_List_Scroll(list, -list.viewsize);
+    mListScroll(list, -list.viewsize);
   } else if (
     vy >= bottom && vy < bottom + band &&
     list.scroll + list.viewsize < list.numitems
   ) {
-    M_List_Scroll(list, list.viewsize);
+    mListScroll(list, list.viewsize);
   } else if (vx >= LIST_X + (LIST_COLS - 1) * 8 && vy >= top && vy < bottom) {
-    M_List_UseScrollbar(list, vy - top, M_ListMenu_Track(menu));
+    mListUseScrollbar(list, vy - top, mListMenuTrack(menu));
   } else {
     return false;
   }
 
-  qc_services.sLocalSound("misc/menu1.wav");
+  qcServices.sLocalSound("misc/menu1.wav");
   return true;
 }
 
 // Ironwail M_PrintScroll: text too long for width characters goes round
-function M_PrintScroll(
+/** @see Ironwail Quake/menu.c M_PrintScroll */
+function mPrintScroll(
   x: number,
   y: number,
   width: number,
@@ -308,37 +309,37 @@ function M_PrintScroll(
     const c = ofs < len ? str.charCodeAt(ofs) : " /// ".charCodeAt(ofs - len);
     // the search's match is drawn white (COM_TintSubstring)
     const tint = found >= 0 && ofs >= found && ofs < found + match.length;
-    M_DrawCharacter(x + i * 8, y, tint ? c : c | 128);
+    mDrawCharacter(x + i * 8, y, tint ? c : c | 128);
     if (++ofs >= len + 5) ofs = 0;
   }
 }
 
-function M_ListMenu_Draw() {
-  const menu = M_ListMenu();
+function mListMenuDraw() {
+  const menu = mListMenu();
   const list = menu.list;
-  M_ListMenu_Layout(menu);
+  mListMenuLayout(menu);
   const rowheight = menu.rowheight;
-  const frametime = Math.max(0, hostTiming.realtime - m_list_realtime);
-  m_list_realtime = hostTiming.realtime;
+  const frametime = Math.max(0, hostTiming.realtime - mListRealtime);
+  mListRealtime = hostTiming.realtime;
 
-  M_List_Update(list, frametime);
-  if (menu.prev_cursor !== list.cursor) {
-    menu.prev_cursor = list.cursor;
-    M_Ticker_Init(menu.ticker);
+  mListUpdate(list, frametime);
+  if (menu.prevCursor !== list.cursor) {
+    menu.prevCursor = list.cursor;
+    mTickerInit(menu.ticker);
   } else {
-    M_Ticker_Update(menu.ticker, frametime);
+    mTickerUpdate(menu.ticker, frametime);
   }
 
   const namecols = menu.namecols;
   const desccols = LIST_COLS - 1 - namecols;
-  const top = M_ListMenu_Top(menu);
+  const top = mListMenuTop(menu);
   const y = top + LIST_OFS;
   const bottom = y + list.viewsize * rowheight;
   const match = list.search.toLowerCase();
 
-  M_PrintWhite(LIST_X, top + 8, menu.title);
-  M_DrawQuakeBar(LIST_X - 8, top + 16, namecols + 1);
-  M_DrawQuakeBar(LIST_X + namecols * 8, top + 16, LIST_COLS + 1 - namecols);
+  mPrintWhite(LIST_X, top + 8, menu.title);
+  mDrawQuakeBar(LIST_X - 8, top + 16, namecols + 1);
+  mDrawQuakeBar(LIST_X + namecols * 8, top + 16, LIST_COLS + 1 - namecols);
 
   let first = -1;
   let visible = 0;
@@ -349,7 +350,7 @@ function M_ListMenu_Draw() {
     const iy = y + (idx - list.scroll) * rowheight + ((rowheight - 8) >> 1);
 
     if (!item.selectable) {
-      M_PrintWhite(
+      mPrintWhite(
         LIST_X + ((LIST_COLS - item.name.length) >> 1) * 8,
         iy,
         item.name,
@@ -364,23 +365,23 @@ function M_ListMenu_Draw() {
     const found = match === "" ? -1 : item.name.toLowerCase().indexOf(match);
     for (let j = 0; j < namecols - 2 && j < item.name.length; j++) {
       const tint = found >= 0 && j >= found && j < found + match.length;
-      M_DrawCharacter(
+      mDrawCharacter(
         LIST_X + j * 8,
         iy,
         item.name.charCodeAt(j) ^ mask ^ (tint ? 128 : 0),
       );
     }
-    M_PrintScroll(
+    mPrintScroll(
       LIST_X + namecols * 8,
       iy,
       desccols,
       item.description,
-      idx === list.cursor ? menu.ticker.scroll_time : 0,
+      idx === list.cursor ? menu.ticker.scrollTime : 0,
       match,
     );
 
     if (idx === list.cursor) {
-      M_DrawCharacter(
+      mDrawCharacter(
         LIST_X - 8,
         iy,
         12 + (Math.floor(hostTiming.realtime * 4) & 1),
@@ -393,67 +394,68 @@ function M_ListMenu_Draw() {
   const countcol = touchMenuShown() ?
     menu.title.length + 2 :
     LIST_COLS - shown.length;
-  M_Print(LIST_X + countcol * 8, top + 8, shown);
+  mPrint(LIST_X + countcol * 8, top + 8, shown);
 
-  if (M_List_GetScrollbar(list, M_ListMenu_Track(menu))) {
-    M_DrawTextBox(
+  if (mListGetScrollbar(list, mListMenuTrack(menu))) {
+    mDrawTextBox(
       LIST_X + (LIST_COLS - 1) * 8 - 4,
-      y + m_list_thumb.y - 4,
+      y + mListThumb.y - 4,
       0,
-      m_list_thumb.height - 1,
+      mListThumb.height - 1,
     );
-    if (list.scroll > 0) M_DrawEllipsisBar(LIST_X, y - 8, LIST_COLS);
+    if (list.scroll > 0) mDrawEllipsisBar(LIST_X, y - 8, LIST_COLS);
     if (list.scroll + list.viewsize < list.numitems) {
-      M_DrawEllipsisBar(LIST_X, bottom, LIST_COLS);
+      mDrawEllipsisBar(LIST_X, bottom, LIST_COLS);
     }
   }
 
   if (list.search !== "") {
     const sy = bottom + 8;
     const text = list.search.slice(-(LIST_COLS - 10));
-    M_Print(LIST_X, sy, "Search:");
-    M_PrintWhite(LIST_X + 64, sy, text);
-    M_DrawCharacter(
+    mPrint(LIST_X, sy, "Search:");
+    mPrintWhite(LIST_X + 64, sy, text);
+    mDrawCharacter(
       LIST_X + 64 + text.length * 8,
       sy,
-      list.search_errtimeout > 0 ? 11 ^ 128 : 11,
+      list.searchErrtimeout > 0 ? 11 ^ 128 : 11,
     );
   }
 }
 
-function M_DrawQuakeBar(x: number, y: number, cols: number) {
-  M_DrawCharacter(x, y, 29);
-  for (let i = 1; i < cols - 1; i++) M_DrawCharacter(x + i * 8, y, 30);
-  M_DrawCharacter(x + (cols - 1) * 8, y, 31);
+/** @see Ironwail Quake/menu.c M_DrawQuakeBar */
+function mDrawQuakeBar(x: number, y: number, cols: number) {
+  mDrawCharacter(x, y, 29);
+  for (let i = 1; i < cols - 1; i++) mDrawCharacter(x + i * 8, y, 30);
+  mDrawCharacter(x + (cols - 1) * 8, y, 31);
 }
 
-const M_LocalSound = (name: string) => qc_services.sLocalSound(name);
+const mLocalSound = (name: string) => qcServices.sLocalSound(name);
 
 // The keys both list menus share; true when one was used up
-function M_ListMenu_Key(menu: ListMenu, key: number) {
-  M_ListMenu_Layout(menu); // PgUp and PgDn move by the rows shown
-  if (M_List_Key(menu.list, key, M_LocalSound)) {
+function mListMenuKey(menu: ListMenu, key: number) {
+  mListMenuLayout(menu); // PgUp and PgDn move by the rows shown
+  if (mListKey(menu.list, key, mLocalSound)) {
     // Ironwail M_List_UpdateMouseSelection: the row now under the mouse
     if (key === K_MWHEELUP || key === K_MWHEELDOWN) {
-      M_UpdateHover();
+      mUpdateHover();
     }
     return true;
   }
-  if (M_Ticker_Key(menu.ticker, key, M_LocalSound)) {
-    M_List_KeepSearchVisible(menu.list, 1);
+  if (mTickerKey(menu.ticker, key, mLocalSound)) {
+    mListKeepSearchVisible(menu.list, 1);
     return true;
   }
   // there is no M_Charinput: characters arrive as keys
   if (key >= 32 && key < 127) {
-    M_List_Char(menu.list, key, M_LocalSound);
+    mListChar(menu.list, key, mLocalSound);
     return true;
   }
   return false;
 }
 
 /** The selectable item under the cursor, or null; Enter clears the search */
-function M_ListMenu_Choose(menu: ListMenu) {
-  M_List_ClearSearch(menu.list);
+function mListMenuChoose(menu: ListMenu) {
+  mListClearSearch(menu.list);
   const item = menu.items[menu.list.cursor];
   return item !== undefined && item.selectable ? item : null;
 }
@@ -462,7 +464,7 @@ function M_ListMenu_Choose(menu: ListMenu) {
 // end and deathmatch, then id1's by start, episode, end, deathmatch and rest
 const MAP_ID_START = 4;
 
-function M_MapType(name: string, base: boolean) {
+function mMapType(name: string, base: boolean) {
   const lower = name.toLowerCase();
   if (base) {
     if (lower === "start") return MAP_ID_START;
@@ -477,9 +479,10 @@ function M_MapType(name: string, base: boolean) {
   return 1;
 }
 
-function M_Maps_Init() {
-  M_ListMenu_Clear(mapsmenu);
-  maps_game.recheck();
+/** @see Ironwail Quake/menu.c M_Maps_Init */
+function mMapsInit() {
+  mListMenuClear(mapsmenu);
+  mapsGame.recheck();
 
   const running = cls.state === 2 ? hostClientMapName(cl) : ""; // ca_connected
   const maps = comListMaps()
@@ -489,7 +492,7 @@ function M_Maps_Init() {
     // Deviation: id1's b_*.bsp are item boxes, not levels. Ironwail lists the
     // ones over 32k, which LibreQuake's are
     .filter((map) => !map.base || !map.name.toLowerCase().startsWith("b_"))
-    .map((map) => ({ ...map, type: M_MapType(map.name, map.base) }))
+    .map((map) => ({ ...map, type: mMapType(map.name, map.base) }))
     .sort((a, b) => a.type - b.type); // stable: comListMaps sorts by name
 
   let cursor = -1;
@@ -499,13 +502,13 @@ function M_Maps_Init() {
     // M_Maps_AddSeparator
     if (prev >= 0 && prev !== map.type && map.type >= MAP_ID_START) {
       if (prev < MAP_ID_START) {
-        M_ListMenu_AddDecoration(mapsmenu, "");
-        M_ListMenu_AddDecoration(
+        mListMenuAddDecoration(mapsmenu, "");
+        mListMenuAddDecoration(
           mapsmenu,
-          QBAR + " " + maps_game.baseHeading() + " " + QBAR,
+          QBAR + " " + mapsGame.baseHeading() + " " + QBAR,
         );
       }
-      M_ListMenu_AddDecoration(mapsmenu, "");
+      mListMenuAddDecoration(mapsmenu, "");
     }
     prev = map.type;
 
@@ -518,27 +521,28 @@ function M_Maps_Init() {
     ) {
       cursor = at;
     }
-    M_ListMenu_Add(
+    mListMenuAdd(
       mapsmenu,
       map.name,
-      maps_game.levelTitle(map.name, map.base),
+      mapsGame.levelTitle(map.name, map.base),
       isActive,
     );
   }
 
-  if (mapsmenu.count === 0) M_ListMenu_AddDecoration(mapsmenu, "No maps found");
-  M_ListMenu_Start(mapsmenu, cursor >= 0 ? cursor : active);
+  if (mapsmenu.count === 0) mListMenuAddDecoration(mapsmenu, "No maps found");
+  mListMenuStart(mapsmenu, cursor >= 0 ? cursor : active);
 }
 
 /**
  * Ironwail M_Menu_Maps_f: menu_maps [map]. Deviation: with a map, Ironwail
  * goes on to its Skill menu; here the map is only selected.
+ * @see Ironwail Quake/menu.c M_Menu_Maps_f
  */
-export function M_Menu_Maps_f(map: string | null = null): void {
+export function mMenuMapsF(map: string | null = null): void {
   setKeyDest(key_menu);
-  menu_state.m_state = m_maps;
-  menu_state.m_entersound = true;
-  M_Maps_Init();
+  menuState.mState = m_maps;
+  menuState.mEntersound = true;
+  mMapsInit();
 
   if (map !== null) {
     const name = map.replace(/\.bsp$/i, "").toLowerCase();
@@ -550,21 +554,21 @@ export function M_Menu_Maps_f(map: string | null = null): void {
       return;
     }
     mapsmenu.list.cursor = at;
-    M_List_CenterCursor(mapsmenu.list);
+    mListCenterCursor(mapsmenu.list);
   }
 }
 
 // The command reads its argument here: the Maps row opens the menu with
 // whatever the last command left in cmdArgv
-export function M_MenuMaps_Cmd(): void {
-  M_Menu_Maps_f(cmdArgc() >= 2 ? cmdArgv(1) : null);
+export function mMenuMapsCmd(): void {
+  mMenuMapsF(cmdArgc() >= 2 ? cmdArgv(1) : null);
 }
 
 // What Ironwail's Skill menu sends, at the current skill
-function M_Maps_Launch(name: string) {
+function mMapsLaunch(name: string) {
   setKeyDest(key_game);
-  menu_state.m_state = m_none;
-  qc_services.inRequestPointerLock();
+  menuState.mState = m_none;
+  qcServices.inRequestPointerLock();
   if (localServer().active) {
     cbufAddText("disconnect\n");
   }
@@ -575,28 +579,30 @@ function M_Maps_Launch(name: string) {
   cbufAddText('map "' + name + '"\n');
 }
 
-function M_Maps_Key(key: number) {
-  if (M_ListMenu_Key(mapsmenu, key)) return;
+/** @see Ironwail Quake/menu.c M_Maps_Key */
+function mMapsKey(key: number) {
+  if (mListMenuKey(mapsmenu, key)) return;
 
   switch (key) {
     case K_ESCAPE:
-      menu_game.M_Menu_SinglePlayer_f();
+      menuGame.mMenuSinglePlayerF();
       break;
     case K_ENTER: {
-      const item = M_ListMenu_Choose(mapsmenu);
+      const item = mListMenuChoose(mapsmenu);
       if (item === null) {
-        qc_services.sLocalSound("misc/menu3.wav");
+        qcServices.sLocalSound("misc/menu3.wav");
       } else {
-        M_Maps_Launch(item.name);
+        mMapsLaunch(item.name);
       }
       break;
     }
   }
 }
 
-function M_Mods_Init() {
-  M_ListMenu_Clear(modsmenu);
-  maps_game.recheck();
+/** @see Ironwail Quake/menu.c M_Mods_Init */
+function mModsInit() {
+  mListMenuClear(modsmenu);
+  mapsGame.recheck();
 
   const current = hostGameName().toLowerCase();
   const names = comListGameDirs();
@@ -611,57 +617,59 @@ function M_Mods_Init() {
     const active = lower === current;
     if (active) cursor = modsmenu.items.length;
     else others = true; // id1 too, which is the way back
-    M_ListMenu_Add(modsmenu, name, maps_game.dirTitle(lower), active);
+    mListMenuAdd(modsmenu, name, mapsGame.dirTitle(lower), active);
   }
 
   // Not in Ironwail, whose list also offers downloads: say why there is
   // nothing to choose, and why a choice would be refused (`game` says so only
   // on the console, which the menu hides)
   if (!others) {
-    M_ListMenu_AddDecoration(modsmenu, "");
-    M_ListMenu_AddDecoration(modsmenu, "No other mods found.");
-    M_ListMenu_AddDecoration(modsmenu, "Add a mission pack in Options,");
-    M_ListMenu_AddDecoration(modsmenu, "Game data, or open the game with");
-    M_ListMenu_AddDecoration(modsmenu, "?game=<directory> in its address.");
+    mListMenuAddDecoration(modsmenu, "");
+    mListMenuAddDecoration(modsmenu, "No other mods found.");
+    mListMenuAddDecoration(modsmenu, "Add a mission pack in Options,");
+    mListMenuAddDecoration(modsmenu, "Game data, or open the game with");
+    mListMenuAddDecoration(modsmenu, "?game=<directory> in its address.");
   }
   const refusal = hostGameSwitchRefusal();
   if (refusal !== null) {
-    M_ListMenu_AddDecoration(modsmenu, "");
-    M_ListMenu_AddDecoration(modsmenu, refusal);
+    mListMenuAddDecoration(modsmenu, "");
+    mListMenuAddDecoration(modsmenu, refusal);
   }
 
-  M_ListMenu_Start(modsmenu, cursor);
+  mListMenuStart(modsmenu, cursor);
 }
 
-export function M_Menu_Mods_f(): void {
-  m_mods_prevmenu = getKeyDest() === key_menu &&
-      menu_state.m_state !== m_mods ?
-    menu_state.m_state :
+/** @see Ironwail Quake/menu.c M_Menu_Mods_f */
+export function mMenuModsF(): void {
+  mModsPrevmenu = getKeyDest() === key_menu &&
+      menuState.mState !== m_mods ?
+    menuState.mState :
     m_none;
   setKeyDest(key_menu);
-  menu_state.m_state = m_mods;
-  menu_state.m_entersound = true;
-  M_Mods_Init();
+  menuState.mState = m_mods;
+  menuState.mEntersound = true;
+  mModsInit();
 }
 
-function M_Mods_Key(key: number) {
-  if (M_ListMenu_Key(modsmenu, key)) return;
+/** @see Ironwail Quake/menu.c M_Mods_Key */
+function mModsKey(key: number) {
+  if (mListMenuKey(modsmenu, key)) return;
 
   switch (key) {
     case K_ESCAPE:
-      menu_state.m_state = m_mods_prevmenu;
-      if (m_mods_prevmenu === m_none) setKeyDest(key_game);
-      qc_services.sLocalSound("misc/menu2.wav");
+      menuState.mState = mModsPrevmenu;
+      if (mModsPrevmenu === m_none) setKeyDest(key_game);
+      qcServices.sLocalSound("misc/menu2.wav");
       break;
     case K_ENTER: {
-      const item = M_ListMenu_Choose(modsmenu);
+      const item = mListMenuChoose(modsmenu);
       if (item === null) {
-        qc_services.sLocalSound("misc/menu3.wav");
+        qcServices.sLocalSound("misc/menu3.wav");
         break;
       }
       // the running game needs no command
       if (!item.active) cbufAddText('game "' + item.name + '"\n');
-      menu_game.M_Menu_Main_f();
+      menuGame.mMenuMainF();
       break;
     }
   }
@@ -669,20 +677,20 @@ function M_Mods_Key(key: number) {
 
 // Ironwail's Levels and Mods are one list menu
 const listMenuMembers: Partial<MenuScreen> = {
-  clickScroll: M_ListMenu_ClickScroll,
+  clickScroll: mListMenuClickScroll,
   wheel: "keys",
-  draw: M_ListMenu_Draw,
-  rowAt: M_ListMenu_RowAt,
+  draw: mListMenuDraw,
+  rowAt: mListMenuRowAt,
   hover: (row) => {
-    M_ListMenu().list.cursor = row;
+    mListMenu().list.cursor = row;
   },
   click: (row) => {
-    M_ListMenu().list.cursor = row;
-    M_Keydown(K_ENTER);
+    mListMenu().list.cursor = row;
+    mKeydown(K_ENTER);
   },
-  cursor: () => M_ListMenu().list.cursor,
+  cursor: () => mListMenu().list.cursor,
   dense: true,
 };
 
-export const mapsScreen = M_Screen({ ...listMenuMembers, key: M_Maps_Key });
-export const modsScreen = M_Screen({ ...listMenuMembers, key: M_Mods_Key });
+export const mapsScreen = mScreen({ ...listMenuMembers, key: mMapsKey });
+export const modsScreen = mScreen({ ...listMenuMembers, key: mModsKey });

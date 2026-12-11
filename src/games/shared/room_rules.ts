@@ -2,7 +2,7 @@
 // Web addition: the game rules a multiplayer room applies before its map
 // spawns. server/game_server.ts uses them for lobby rooms. A room hosted in a
 // browser (docs/design/browser-hosted-rooms.md) takes its exit rules from
-// Room_ExitRuleValues (M_HostInBrowser in menu_gameoptions.ts) and its game options from
+// roomExitRuleValues (mHostInBrowser in menu_gameoptions.ts) and its game options from
 // the menu's cvars, so both kinds of room behave alike.
 // Moved here from server/game_server.ts.
 //
@@ -26,7 +26,7 @@ import {
   timelimit,
 } from "../../core/server/server.ts";
 
-/** The options Room_ApplyGameOptions applies, in order */
+/** The options roomApplyGameOptions applies, in order */
 const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [
   "coop",
   "teamplay",
@@ -41,7 +41,7 @@ const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [
  * room is exactly as before. hostInitLocal never runs in the dedicated room,
  * so register any it hasn't, or cvarSetValue finds nothing.
  */
-export function Room_ApplyGameOptions(options: RoomOptions): void {
+export function roomApplyGameOptions(options: RoomOptions): void {
   const cvars: Record<keyof RoomOptions, Cvar> = {
     coop,
     teamplay,
@@ -56,8 +56,8 @@ export function Room_ApplyGameOptions(options: RoomOptions): void {
   }
 }
 
-/** The noexit and samelevel values Room_ApplyExitRules sets. */
-export function Room_ExitRuleValues(
+/** The noexit and samelevel values roomApplyExitRules sets. */
+export function roomExitRuleValues(
   options: RoomOptions,
 ): { noexit: number; samelevel: number } {
   const coopRoom = options.coop === 1;
@@ -74,9 +74,9 @@ export function Room_ExitRuleValues(
  * goes through the cvar list; the dedicated room never registers them in
  * hostInitLocal, so register them first.
  */
-export function Room_ApplyExitRules(options: RoomOptions): void {
+export function roomApplyExitRules(options: RoomOptions): void {
   const coopRoom = options.coop === 1;
-  const rules = Room_ExitRuleValues(options);
+  const rules = roomExitRuleValues(options);
   for (
     const [cvar, value] of [[noexit, rules.noexit], [
       samelevel,

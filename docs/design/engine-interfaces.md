@@ -734,9 +734,9 @@ export interface RoomOptions {
 }
 
 export interface RoomRules {
-  applyGameOptions(options: RoomOptions): void; // Room_ApplyGameOptions
+  applyGameOptions(options: RoomOptions): void; // roomApplyGameOptions
   exitRuleValues(options: RoomOptions): { noexit: number; samelevel: number };
-  applyExitRules(options: RoomOptions): void; // Room_ApplyExitRules
+  applyExitRules(options: RoomOptions): void; // roomApplyExitRules
 }
 
 /** Everything a game supplies to the engine's server and host. */
@@ -812,10 +812,10 @@ export interface GameClient {
   initScreen(): void; // the HUD's cvars (scrInit)
   initHud(): void; // Sbar_Init (the ClientHost's initClient)
 
-  keydown(key: number): void; // M_Keydown
-  keyRepeats(key: number): boolean; // web-only M_KeyRepeats
-  toggleMenu(): void; // M_ToggleMenu_f
-  menuMain(): void; // M_Menu_Main_f
+  keydown(key: number): void; // mKeydown
+  keyRepeats(key: number): boolean; // web-only mKeyRepeats
+  toggleMenu(): void; // mToggleMenuF
+  menuMain(): void; // mMenuMainF
   menuState(): ClientMenuState; // web-only: cursor, grab, name and rows
   loadPics(load: (path: string) => Promise<ClientPic>): Promise<void>; // web-only
 
@@ -828,7 +828,7 @@ export interface GameClient {
   drawHud(): void; // Sbar_Draw
   drawIntermission(): void; // Sbar_IntermissionOverlay
   drawFinale(): void; // Sbar_FinaleOverlay
-  drawMenu(): void; // M_Draw
+  drawMenu(): void; // mDraw
 
   powerupCshift(items: number, cshift: ClientCshift): void; // view.c
   hidesViewModel(items: number): boolean; // rDrawViewModel's item check
@@ -843,7 +843,7 @@ export interface GameClient {
 /** Temp entities: the game's TE numbers (protocol-design.md). */
 export interface TempEntities {
   init(): void; // clInitTEnts: precache the beam models
-  parse(): void; // CL_ParseTEnt: reads svc_temp_entity's payload
+  parse(): void; // clParseTEnt: reads svc_temp_entity's payload
   update(): void; // clUpdateTEnts: beams into the visedicts
 }
 
@@ -920,7 +920,7 @@ How the seams map:
 | G6: `clc_stringcmd` for `cmdForwardToServer`     | not `GameModule`: `cmdForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`                        |
 | G6: `net_main`, `net_loop` read `sv`, `svs`      | not `GameModule`: `server_context.ts` (2E)                                                                                                  |
 | protocol (`protocol-design.md` "Game profiles")  | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                             |
-| room rules                                       | `roomRules`, which `server/game_server.ts` reads; `menu_gameoptions.ts`, a game module itself, still imports `Room_ExitRuleValues` directly |
+| room rules                                       | `roomRules`, which `server/game_server.ts` reads; `menu_gameoptions.ts`, a game module itself, still imports `roomExitRuleValues` directly |
 
 The Quake implementation, abridged (`src/games/quake/game.ts` and
 `src/games/quake/cl_game.ts`):
@@ -939,9 +939,9 @@ export const quakeGame = {
   assets: quakeAssets, // src/games/quake/assets.ts
   defaultCfg: default_cfg,
   roomRules: {
-    applyGameOptions: Room_ApplyGameOptions,
-    exitRuleValues: Room_ExitRuleValues,
-    applyExitRules: Room_ApplyExitRules,
+    applyGameOptions: roomApplyGameOptions,
+    exitRuleValues: roomExitRuleValues,
+    applyExitRules: roomApplyExitRules,
   },
   initCommands() {
     cmdAddCommand("give", Host_Give_f, CLIENT_OK);

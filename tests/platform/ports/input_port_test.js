@@ -6,7 +6,7 @@ import {
   touchMenuShown,
 } from "../../../src/platform/ports/input_port.ts";
 
-// menu.ts M_MenuCanvasScale picks the touch-fit scale from this result
+// menu.ts mMenuCanvasScale picks the touch-fit scale from this result
 Deno.test("Touch_MenuShown is false with no touch driver, else the driver's touchMenuShown", () => {
   if (touchMenuShown() !== false) {
     throw new Error("Touch_MenuShown should be false with no driver");

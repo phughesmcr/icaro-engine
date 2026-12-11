@@ -812,7 +812,7 @@ async function _wsConnectDirect(
     }
 
     // Connected: a later failure no longer returns to the Join menu
-    // (_Datagram_Connect clears m_return_onerror here), as in
+    // (_Datagram_Connect clears mReturnOnerror here), as in
     // net_webtransport.ts.
     mClearReturnOnError();
     return sock;

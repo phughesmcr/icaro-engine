@@ -17,18 +17,18 @@ import { comFindFile, comListMaps } from "../../core/pak/pak.ts";
 import { localServer } from "../../core/host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
 import {
-  M_InGame,
-  M_InitMenus,
-  M_ToggleMenu_f,
+  mInGame,
+  mInitMenus,
+  mToggleMenuF,
 } from "../shared/menu/menu_dispatch.ts";
 import {
-  M_DrawPic,
-  M_DrawSubPic,
-  M_DrawTextBox,
-  M_DrawTransPic,
-  M_Print,
-  M_PrintWhite,
-  M_RowAt,
+  mDrawPic,
+  mDrawSubPic,
+  mDrawTextBox,
+  mDrawTransPic,
+  mPrint,
+  mPrintWhite,
+  mRowAt,
 } from "../shared/menu/menu_draw.ts";
 import type {
   MenuEpisode,
@@ -38,48 +38,48 @@ import type {
 } from "../shared/menu/menu_game.ts";
 import {
   gameOptionsScreen,
-  M_Menu_GameOptions_f,
+  mMenuGameOptionsF,
 } from "../shared/menu/menu_gameoptions.ts";
 import {
   lanConfigScreen,
-  M_Menu_LanConfig_f,
+  mMenuLanConfigF,
   slistScreen,
 } from "../shared/menu/menu_join.ts";
 import {
   keysScreen,
-  M_Menu_Keys_f,
+  mMenuKeysF,
   moveBindnames,
 } from "../shared/menu/menu_keys.ts";
 import {
-  M_Main_Close,
-  M_Main_Continue,
-  M_Main_Launcher,
-  M_Main_Open,
-  M_Main_Quit,
-  M_NewGame,
+  mMainClose,
+  mMainContinue,
+  mMainLauncher,
+  mMainOpen,
+  mMainQuit,
+  mNewGame,
 } from "../shared/menu/menu_main.ts";
 import {
-  M_Menu_MultiPlayer_f,
+  mMenuMultiPlayerF,
   multiplayerScreen,
 } from "../shared/menu/menu_multiplayer.ts";
 import {
-  M_Menu_Options_f,
-  M_Menu_Video_f,
+  mMenuOptionsF,
+  mMenuVideoF,
   optionsScreen,
   videoScreen,
 } from "../shared/menu/menu_options.ts";
 import {
   LAUNCHER_COMMAND,
-  M_Menu_Quit_f,
+  mMenuQuitF,
   quitScreen,
 } from "../shared/menu/menu_quit.ts";
 import {
   loadScreen,
-  M_Menu_Load_f,
-  M_Menu_Save_f,
+  mMenuLoadF,
+  mMenuSaveF,
   saveScreen,
 } from "../shared/menu/menu_save.ts";
-import { M_Menu_Setup_f, setupScreen } from "../shared/menu/menu_setup.ts";
+import { mMenuSetupF, setupScreen } from "../shared/menu/menu_setup.ts";
 import {
   m_advanced,
   m_advpage,
@@ -92,18 +92,18 @@ import {
   m_multiplayer,
   m_options,
   m_quit,
-  M_Row,
   m_save,
-  M_Screen,
   m_setup,
   m_slist,
   m_touch,
   m_video,
-  menu_state,
+  menuState,
+  mRow,
+  mScreen,
   setKeyDest,
 } from "../shared/menu/menu_state.ts";
 import { touchScreen } from "../shared/menu/menu_touch.ts";
-import { qc_services } from "../shared/qc_services.ts";
+import { qcServices } from "../shared/qc_services.ts";
 import { PLAYER_PIC } from "./assets.ts";
 
 // MAIN MENU
@@ -129,36 +129,36 @@ const mainRows: readonly MainRow[] = [
   {
     id: "main.continue",
     label: "Continue",
-    shown: M_InGame,
-    run: M_Main_Continue,
+    shown: mInGame,
+    run: mMainContinue,
   },
-  { id: "main.new_game", label: "New Game", shown: always, run: M_NewGame },
-  { id: "main.load", label: "Load", shown: always, run: M_Menu_Load_f },
+  { id: "main.new_game", label: "New Game", shown: always, run: mNewGame },
+  { id: "main.load", label: "Load", shown: always, run: mMenuLoadF },
   {
     id: "main.save",
     label: "Save",
-    // M_Menu_Save_f opens nothing without a single player game
+    // mMenuSaveF opens nothing without a single player game
     shown: () => localServer().active && localServer().maxClients === 1,
-    run: M_Menu_Save_f,
+    run: mMenuSaveF,
   },
   {
     id: "main.rooms",
     label: "Rooms",
     shown: always,
-    run: M_Menu_MultiPlayer_f,
+    run: mMenuMultiPlayerF,
   },
   {
     id: "main.options",
     label: "Options",
     shown: always,
-    run: M_Menu_Options_f,
+    run: mMenuOptionsF,
   },
-  { id: "main.quit", label: "Quit", shown: always, run: M_Main_Quit },
+  { id: "main.quit", label: "Quit", shown: always, run: mMainQuit },
   {
     id: "main.launcher",
     label: "Launcher",
     shown: () => cmdExists(LAUNCHER_COMMAND),
-    run: M_Main_Launcher,
+    run: mMainLauncher,
   },
 ];
 
@@ -178,34 +178,34 @@ function M_Main_Count(): number {
   return count;
 }
 
-export function M_Menu_Main_f(): void {
-  M_Main_Open();
+export function mMenuMainF(): void {
+  mMainOpen();
   // drawCachePic prints each time it misses, so look before drawing
   m_main_rowspic = comFindFile(ROWS_PIC) !== null ?
-    qc_services.drawCachePic(ROWS_PIC) :
+    qcServices.drawCachePic(ROWS_PIC) :
     null;
 }
 
 function M_Main_Draw() {
-  M_DrawTransPic(16, 4, qc_services.drawCachePic(PLAQUE_PIC));
-  const title = qc_services.drawCachePic(TITLE_PIC);
-  if (title !== null) M_DrawPic((320 - title.width) / 2, 4, title);
+  mDrawTransPic(16, 4, qcServices.drawCachePic(PLAQUE_PIC));
+  const title = qcServices.drawCachePic(TITLE_PIC);
+  if (title !== null) mDrawPic((320 - title.width) / 2, 4, title);
 
   const count = M_Main_Count();
   for (let i = 0; i < count; i++) {
     const y = ROWS_TOP + i * ROW_HEIGHT;
     if (m_main_rowspic !== null) {
-      M_DrawSubPic(72, y, m_main_rowspic, shown[i] * ROW_HEIGHT, ROW_HEIGHT);
+      mDrawSubPic(72, y, m_main_rowspic, shown[i] * ROW_HEIGHT, ROW_HEIGHT);
     } else {
-      M_Print(74, y + 6, mainRows[shown[i]].label);
+      mPrint(74, y + 6, mainRows[shown[i]].label);
     }
   }
 
   const f = Math.floor(hostTiming.hostTime * 10) % 6;
-  M_DrawTransPic(
+  mDrawTransPic(
     54,
     ROWS_TOP + m_main_cursor * ROW_HEIGHT,
-    qc_services.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
@@ -214,31 +214,30 @@ function M_Main_Key(key: number) {
 
   switch (key) {
     case K_ESCAPE:
-      M_Main_Close();
+      mMainClose();
       break;
 
     case K_DOWNARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
+      qcServices.sLocalSound("misc/menu1.wav");
       m_main_cursor = (m_main_cursor + 1) % count;
       break;
 
     case K_UPARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
+      qcServices.sLocalSound("misc/menu1.wav");
       m_main_cursor = (m_main_cursor + count - 1) % count;
       break;
 
     case K_ENTER:
-      menu_state.m_entersound = true;
+      menuState.mEntersound = true;
       mainRows[shown[m_main_cursor]].run();
       break;
   }
 }
 
-const mainScreen = M_Screen({
+const mainScreen = mScreen({
   draw: M_Main_Draw,
   key: M_Main_Key,
-  rowAt: (vy, slack) =>
-    M_RowAt(vy, ROWS_TOP, ROW_HEIGHT, M_Main_Count(), slack),
+  rowAt: (vy, slack) => mRowAt(vy, ROWS_TOP, ROW_HEIGHT, M_Main_Count(), slack),
   hover: (row) => {
     m_main_cursor = row;
   },
@@ -248,9 +247,7 @@ const mainScreen = M_Screen({
   },
   cursor: () => m_main_cursor,
   rows: () =>
-    mainRows.filter((row) => row.shown()).map((row) =>
-      M_Row(row.id, row.label)
-    ),
+    mainRows.filter((row) => row.shown()).map((row) => mRow(row.id, row.label)),
 });
 
 // CREDITS
@@ -262,31 +259,31 @@ function M_OpenSource() {
   if (typeof window !== "undefined") window.open(SOURCE_URL, "_blank");
 }
 
-function M_Menu_Credits_f(): void {
+function mMenuCreditsF(): void {
   setKeyDest(key_menu);
-  menu_state.m_state = m_credits;
-  menu_state.m_entersound = true;
+  menuState.mState = m_credits;
+  menuState.mEntersound = true;
 }
 
 function M_Credits_Draw() {
-  M_DrawTextBox(0, 16, 38, 18);
-  M_PrintWhite(16, 32, "Icaro Engine");
-  M_Print(16, 48, "Based on three-quake by mrdoob");
-  M_PrintWhite(16, 68, "With code from");
-  M_Print(16, 80, "Quake, by id Software");
-  M_Print(16, 90, "QuakeSpasm and Ironwail");
-  M_PrintWhite(16, 110, "Colours");
-  M_Print(16, 122, "LibreQuake's palette");
-  M_PrintWhite(16, SOURCE_TOP, "Source code");
-  M_Print(16, SOURCE_TOP + 10, "github.com/phughesmcr/icaro-engine");
+  mDrawTextBox(0, 16, 38, 18);
+  mPrintWhite(16, 32, "Icaro Engine");
+  mPrint(16, 48, "Based on three-quake by mrdoob");
+  mPrintWhite(16, 68, "With code from");
+  mPrint(16, 80, "Quake, by id Software");
+  mPrint(16, 90, "QuakeSpasm and Ironwail");
+  mPrintWhite(16, 110, "Colours");
+  mPrint(16, 122, "LibreQuake's palette");
+  mPrintWhite(16, SOURCE_TOP, "Source code");
+  mPrint(16, SOURCE_TOP + 10, "github.com/phughesmcr/icaro-engine");
 }
 
 function M_Credits_Key(key: number) {
-  if (key === K_ESCAPE) M_Menu_Options_f(); // its Credits row opened this
+  if (key === K_ESCAPE) mMenuOptionsF(); // its Credits row opened this
   else if (key === K_ENTER) M_OpenSource();
 }
 
-const creditsScreen = M_Screen({
+const creditsScreen = mScreen({
   draw: M_Credits_Draw,
   key: M_Credits_Key,
   clickPage: (_vx, vy) => M_Credits_Key(vy >= SOURCE_TOP ? K_ENTER : K_ESCAPE),
@@ -344,12 +341,12 @@ const icaroMenus: MenuGame = {
     [m_advanced]: advancedScreen,
     [m_advpage]: advPageScreen,
   },
-  M_Menu_Main_f,
+  mMenuMainF,
   // Load and Save are the main menu's own rows
-  M_Menu_SinglePlayer_f: M_Menu_Main_f,
-  M_Menu_MultiPlayer_f,
-  M_Menu_Options_f,
-  M_Menu_Credits_f,
+  mMenuSinglePlayerF: mMenuMainF,
+  mMenuMultiPlayerF,
+  mMenuOptionsF,
+  mMenuCreditsF,
   pics: {
     plaque: PLAQUE_PIC,
     options: "gfx/p_option.lmp",
@@ -357,7 +354,7 @@ const icaroMenus: MenuGame = {
     load: "gfx/p_load.lmp",
     save: "gfx/p_save.lmp",
     multiplayer: "gfx/ttl_rooms.lmp",
-    multiplayer_rows: "gfx/mp_menu.lmp",
+    multiplayerRows: "gfx/mp_menu.lmp",
     player: PLAYER_PIC,
   },
   bindnames: [["+attack", "attack"], ...moveBindnames],
@@ -366,20 +363,20 @@ const icaroMenus: MenuGame = {
 
 /** GameClient.initMenus */
 export function M_Init(): void {
-  M_InitMenus(icaroMenus);
+  mInitMenus(icaroMenus);
   M_Rooms_ListLevels();
 
-  cmdAddCommand("togglemenu", M_ToggleMenu_f);
-  cmdAddCommand("menu_main", M_Menu_Main_f);
-  cmdAddCommand("menu_load", M_Menu_Load_f);
-  cmdAddCommand("menu_save", M_Menu_Save_f);
-  cmdAddCommand("menu_multiplayer", M_Menu_MultiPlayer_f);
-  cmdAddCommand("menu_setup", M_Menu_Setup_f);
-  cmdAddCommand("menu_options", M_Menu_Options_f);
-  cmdAddCommand("menu_keys", M_Menu_Keys_f);
-  cmdAddCommand("menu_video", M_Menu_Video_f);
-  cmdAddCommand("menu_credits", M_Menu_Credits_f);
-  cmdAddCommand("menu_quit", M_Menu_Quit_f);
-  cmdAddCommand("menu_lanconfig", M_Menu_LanConfig_f);
-  cmdAddCommand("menu_gameoptions", M_Menu_GameOptions_f);
+  cmdAddCommand("togglemenu", mToggleMenuF);
+  cmdAddCommand("menu_main", mMenuMainF);
+  cmdAddCommand("menu_load", mMenuLoadF);
+  cmdAddCommand("menu_save", mMenuSaveF);
+  cmdAddCommand("menu_multiplayer", mMenuMultiPlayerF);
+  cmdAddCommand("menu_setup", mMenuSetupF);
+  cmdAddCommand("menu_options", mMenuOptionsF);
+  cmdAddCommand("menu_keys", mMenuKeysF);
+  cmdAddCommand("menu_video", mMenuVideoF);
+  cmdAddCommand("menu_credits", mMenuCreditsF);
+  cmdAddCommand("menu_quit", mMenuQuitF);
+  cmdAddCommand("menu_lanconfig", mMenuLanConfigF);
+  cmdAddCommand("menu_gameoptions", mMenuGameOptionsF);
 }

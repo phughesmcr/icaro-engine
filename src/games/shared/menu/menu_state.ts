@@ -9,8 +9,8 @@
 // This module imports only key_state.ts, which imports nothing, so the
 // menu files and the tests can all import it without changing which modules
 // load, or in which order.
-// menu_state is plain data, every field initialised here in a fixed order and
-// none behind an accessor. The key handlers change m_state mid-event, so code
+// menuState is plain data, every field initialised here in a fixed order and
+// none behind an accessor. The key handlers change mState mid-event, so code
 // reads it afresh.
 
 import { keyState } from "../../../core/keys/key_state.ts";
@@ -71,13 +71,13 @@ const MENU_NAMES: Record<number, string | undefined> = {
   [m_mods]: "mods",
 };
 
-/** The agent's name for a menu state (M_AgentState). */
-export function M_MenuName(state: number): string {
+/** The agent's name for a menu state (mAgentState). */
+export function mMenuName(state: number): string {
   return MENU_NAMES[state] ?? String(state);
 }
 
-/** A value of menu_state.m_state. */
-export type m_state_t =
+/** A value of menuState.mState. */
+export type MState =
   | typeof m_none
   | typeof m_main
   | typeof m_singleplayer
@@ -104,40 +104,53 @@ export type m_state_t =
   | typeof m_maps
   | typeof m_mods;
 
-export interface menu_state_t {
+export interface MenuState {
   /** the menu showing: m_none, m_main, ... */
-  m_state: m_state_t;
-  /** play the menu-entry sound on the next M_Draw */
-  m_entersound: boolean;
-  /** the menu a failed connection goes back to, if m_return_onerror */
-  m_return_state: m_state_t;
-  m_return_onerror: boolean;
-  /** why it failed, or why a room menu refused */
-  m_return_reason: string;
-  /** the keys menu takes the next key as a binding */
-  bind_grab: boolean;
+  mState: MState;
+  /**
+   * play the menu-entry sound on the next mDraw
+   * @see WinQuake/menu.c m_entersound
+   */
+  mEntersound: boolean;
+  /**
+   * the menu a failed connection goes back to, if mReturnOnerror
+   * @see WinQuake/menu.c m_return_state
+   */
+  mReturnState: MState;
+  /** @see WinQuake/menu.c m_return_onerror */
+  mReturnOnerror: boolean;
+  /**
+   * why it failed, or why a room menu refused
+   * @see WinQuake/menu.c m_return_reason
+   */
+  mReturnReason: string;
+  /**
+   * the keys menu takes the next key as a binding
+   * @see WinQuake/menu.c bind_grab
+   */
+  bindGrab: boolean;
   /** the key the last grab bound; its autorepeats are dropped */
-  bind_grab_key: number;
+  bindGrabKey: number;
   /**
    * not in C: when the last yes/no prompt (SCR_ModalMessage, the quit menu)
-   * opened, for M_TouchInput and M_Quit_Touch
+   * opened, for mTouchInput and mQuitTouch
    */
-  m_modal_time: number;
+  mModalTime: number;
 }
 
 /** The menu state (WinQuake menu.c globals). */
-export const menu_state: menu_state_t = {
-  m_state: m_none,
-  m_entersound: false,
-  m_return_state: m_none,
-  m_return_onerror: false,
-  m_return_reason: "",
-  bind_grab: false,
-  bind_grab_key: -1,
-  m_modal_time: 0,
+export const menuState: MenuState = {
+  mState: m_none,
+  mEntersound: false,
+  mReturnState: m_none,
+  mReturnOnerror: false,
+  mReturnReason: "",
+  bindGrab: false,
+  bindGrabKey: -1,
+  mModalTime: 0,
 };
 
-/** Seconds after m_modal_time that a tap can't answer the prompt */
+/** Seconds after mModalTime that a tap can't answer the prompt */
 export const MODAL_TOUCH_DELAY = 0.5;
 
 export function getKeyDest(): KeyDest {
@@ -175,7 +188,7 @@ export interface MenuRow {
   value: string | null;
 }
 
-export function M_Row(
+export function mRow(
   id: string,
   label: string,
   kind: MenuRowKind = "button",
@@ -184,11 +197,11 @@ export function M_Row(
   return { id: id, label: label.trim(), kind: kind, value: value };
 }
 
-export function M_OnOff(on: boolean): "on" | "off" {
+export function mOnOff(on: boolean): "on" | "off" {
   return on ? "on" : "off";
 }
 
-export function M_Percent(r: number): string {
+export function mPercent(r: number): string {
   return Math.round(Math.min(Math.max(r, 0), 1) * 100) + "%";
 }
 
@@ -204,7 +217,7 @@ export interface MenuScreen {
   /** the cursor row at menu y, or -1 */
   rowAt: (vy: number, slack: number) => number;
   /**
-   * the row under the mouse takes the cursor; M_TouchSelectFirst uses it too,
+   * the row under the mouse takes the cursor; mTouchSelectFirst uses it too,
    * and relies on cursor() to tell whether it did
    */
   hover?: (row: number) => void;
@@ -227,14 +240,14 @@ export interface MenuScreen {
   cursor?: () => number;
   /** rows under 20 units apart: a tap on another row only selects it */
   dense?: boolean;
-  /** the rows as text (M_MenuRows) */
+  /** the rows as text (mMenuRows) */
   rows?: () => MenuRow[];
 }
 
-function M_NoRowAt() {
+function mNoRowAt() {
   return -1;
 }
 
-export function M_Screen(members: Partial<MenuScreen> = {}): MenuScreen {
-  return { rowAt: M_NoRowAt, ...members };
+export function mScreen(members: Partial<MenuScreen> = {}): MenuScreen {
+  return { rowAt: mNoRowAt, ...members };
 }

@@ -127,7 +127,7 @@ export interface ConsoleHostDeps {
 
 /** Minimal game-client callbacks invoked by `ConsoleHost`. */
 export interface ConGameClient {
-  /** Opens the main menu when closing the console while disconnected (`M_Menu_Main_f`). */
+  /** Opens the main menu when closing the console while disconnected (`mMenuMainF`). */
   menuMain(): void;
   /** Ends any active loading plaque when toggling the console (`scrEndLoadingPlaque`). */
   endLoadingPlaque(): void;

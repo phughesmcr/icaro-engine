@@ -17,32 +17,32 @@ import {
 import { netRegisterPort } from "../../../platform/net/net_framing.ts";
 import { sysPageURL } from "../../../platform/sys.ts";
 import {
-  M_DrawCharacter,
-  M_DrawPic,
-  M_DrawTransPic,
-  M_Print,
-  M_PrintWhite,
-  M_RowAt,
+  mDrawCharacter,
+  mDrawPic,
+  mDrawTransPic,
+  mPrint,
+  mPrintWhite,
+  mRowAt,
 } from "./menu_draw.ts";
-import { menu_game } from "./menu_game.ts";
+import { menuGame } from "./menu_game.ts";
 import {
   m_lanconfig,
   m_multiplayer,
   m_none,
-  M_Screen,
-  menu_state,
   type MenuScreen,
+  menuState,
+  mScreen,
   setKeyDest,
 } from "./menu_state.ts";
-import { qc_services } from "../qc_services.ts";
+import { qcServices } from "../qc_services.ts";
 
 // LAN CONFIG MENU (Join Game)
 
-// The lobby comes from qc_services.netLobbyServer (the page's ?server= parameter, or the
+// The lobby comes from qcServices.netLobbyServer (the page's ?server= parameter, or the
 // transport's default), which is null when ?server= is not a valid address.
 export const M_BAD_LOBBY_REASON = "?server= refused";
 
-/** A lobby room in the Join Game list (M_ValidRooms) */
+/** A lobby room in the Join Game list (mValidRooms) */
 interface MenuRoom {
   id: string;
   name: string;
@@ -53,37 +53,38 @@ interface MenuRoom {
 }
 
 // Room list state
-let slist_rooms: MenuRoom[] = [];
-let slist_cursor = 0;
-let slist_fetching = false;
-let slist_error = "";
+let slistRooms: MenuRoom[] = [];
+/** @see WinQuake/menu.c slist_cursor */
+let slistCursor = 0;
+let slistFetching = false;
+let slistError = "";
 // Bumped by each fetch; a reply from an older fetch is dropped, so a slow
 // early reply can't replace a newer list or end "Searching..." early.
-let slist_generation = 0;
+let slistGeneration = 0;
 // Web addition: a room code typed in Join Game, joined instead of the list's
 // selection when it isn't empty
-let slist_code = "";
+let slistCode = "";
 const SLIST_CODE_MAX = 8; // browser-hosted rooms' codes; lobby rooms' have 6
 
 /**
  * Fetch room list from the lobby (WebTransport or WebSocket)
  */
-async function M_FetchRooms() {
-  const generation = ++slist_generation;
-  slist_fetching = true;
-  slist_error = "";
-  slist_rooms = [];
+async function mFetchRooms() {
+  const generation = ++slistGeneration;
+  slistFetching = true;
+  slistError = "";
+  slistRooms = [];
 
   // Check that the browser has a remote transport before attempting
   if (
-    qc_services.netMultiplayerAvailable === null ||
-    qc_services.netMultiplayerAvailable() === false
+    qcServices.netMultiplayerAvailable === null ||
+    qcServices.netMultiplayerAvailable() === false
   ) {
-    slist_fetching = false;
+    slistFetching = false;
     alert(
       "Multiplayer requires a browser with WebTransport, WebSocket or WebRTC support.",
     );
-    menu_game.M_Menu_Main_f();
+    menuGame.mMenuMainF();
     return;
   }
 
@@ -92,44 +93,44 @@ async function M_FetchRooms() {
 
   try {
     if (
-      qc_services.netQueryRooms === null ||
-      qc_services.netLobbyServer === null
+      qcServices.netQueryRooms === null ||
+      qcServices.netLobbyServer === null
     ) {
       throw new Error("Multiplayer not available");
     }
 
-    const serverUrl = qc_services.netLobbyServer();
+    const serverUrl = qcServices.netLobbyServer();
     if (serverUrl === null) {
       throw new Error(M_BAD_LOBBY_REASON);
     }
 
-    reply = await qc_services.netQueryRooms(serverUrl);
+    reply = await qcServices.netQueryRooms(serverUrl);
   } catch (e) {
     error = e;
   }
 
   // A newer fetch has started: its reply decides the list.
-  if (generation !== slist_generation) return;
+  if (generation !== slistGeneration) return;
 
   if (error !== null) {
-    slist_error = (error instanceof Error && error.message.length !== 0) ?
+    slistError = (error instanceof Error && error.message.length !== 0) ?
       error.message :
       "Failed to fetch rooms";
-    conPrintf("Room fetch error: %s\n", slist_error);
+    conPrintf("Room fetch error: %s\n", slistError);
   } else {
-    slist_rooms = M_ValidRooms(reply);
+    slistRooms = mValidRooms(reply);
   }
 
   // The list may be shorter than the one the cursor was on.
-  if (slist_cursor >= slist_rooms.length) {
-    slist_cursor = Math.max(0, slist_rooms.length - 1);
+  if (slistCursor >= slistRooms.length) {
+    slistCursor = Math.max(0, slistRooms.length - 1);
   }
-  slist_fetching = false;
+  slistFetching = false;
 }
 
-// Keep the room entries M_LanConfig_Draw and Join can use; the lobby reply is
+// Keep the room entries mLanConfigDraw and Join can use; the lobby reply is
 // parsed JSON, so anything else (null, a string, a missing field) is skipped.
-function M_ValidRooms(reply: unknown): MenuRoom[] {
+function mValidRooms(reply: unknown): MenuRoom[] {
   const valid: MenuRoom[] = [];
   if (Array.isArray(reply) === false) return valid;
 
@@ -168,19 +169,19 @@ function M_ValidRooms(reply: unknown): MenuRoom[] {
 
 /**
  * Called when a connection attempt fails.
- * If m_return_onerror is set, returns to the saved menu state with error message.
+ * If mReturnOnerror is set, returns to the saved menu state with error message.
  * Otherwise falls back to the Multiplayer menu (e.g., for URL-based joins).
  */
 export function mConnectionError(reason: string): void {
-  menu_state.m_return_reason = reason || "Connection failed";
+  menuState.mReturnReason = reason || "Connection failed";
 
-  if (menu_state.m_return_onerror) {
+  if (menuState.mReturnOnerror) {
     // Return to the menu we came from
-    menu_state.m_state = menu_state.m_return_state;
-    menu_state.m_return_onerror = false;
+    menuState.mState = menuState.mReturnState;
+    menuState.mReturnOnerror = false;
   } else {
     // Fall back to Multiplayer menu (for URL-based joins that bypass menu)
-    menu_state.m_state = m_multiplayer;
+    menuState.mState = m_multiplayer;
   }
 }
 
@@ -190,80 +191,82 @@ export function mConnectionError(reason: string): void {
  * m_return_onerror in _Datagram_Connect (net_dgrm.c) once the server
  * accepts; the port calls this from the WebTransport driver's equivalent.
  */
-export function M_ClearReturnOnError(): void {
-  menu_state.m_return_onerror = false;
+export function mClearReturnOnError(): void {
+  menuState.mReturnOnerror = false;
 }
 
 netRegisterPort({
-  clearReturnOnError: M_ClearReturnOnError,
+  clearReturnOnError: mClearReturnOnError,
   connectionError: mConnectionError,
-  openMainMenu: () => menu_game.M_Menu_Main_f(),
+  openMainMenu: () => menuGame.mMenuMainF(),
 });
 
 /**
  * Check if we should return to menu on connection error.
  */
 export function mShouldReturnOnError(): boolean {
-  return menu_state.m_return_onerror;
+  return menuState.mReturnOnerror;
 }
 
 // LAN CONFIG MENU (Join Game via WebTransport or WebSocket)
 
-export function M_Menu_LanConfig_f(): void {
+/** @see WinQuake/menu.c M_Menu_LanConfig_f */
+export function mMenuLanConfigF(): void {
   setKeyDest(key_menu);
-  menu_state.m_state = m_lanconfig;
-  menu_state.m_entersound = true;
+  menuState.mState = m_lanconfig;
+  menuState.mEntersound = true;
 
-  slist_cursor = 0;
-  slist_code = "";
-  menu_state.m_return_onerror = false;
-  menu_state.m_return_reason = "";
+  slistCursor = 0;
+  slistCode = "";
+  menuState.mReturnOnerror = false;
+  menuState.mReturnReason = "";
 
   // Fetch room list
-  M_FetchRooms();
+  mFetchRooms();
 }
 
-function M_LanConfig_Draw() {
-  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
-  const p = qc_services.drawCachePic(menu_game.pics.multiplayer);
+/** @see WinQuake/menu.c M_LanConfig_Draw */
+function mLanConfigDraw() {
+  mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
+  const p = qcServices.drawCachePic(menuGame.pics.multiplayer);
   const basex = (320 - (p !== null ? p.width : 0)) / 2;
-  M_DrawPic(basex, 4, p);
+  mDrawPic(basex, 4, p);
 
-  M_Print(basex, 32, "Join Game");
+  mPrint(basex, 32, "Join Game");
 
-  if (slist_fetching) {
-    M_Print(basex, 52, "Searching for games...");
-  } else if (slist_error.length !== 0) {
-    M_Print(basex, 52, "Error: " + slist_error.substring(0, 30));
-    M_Print(basex, 68, "Press SPACE to retry");
-  } else if (slist_rooms.length === 0) {
-    M_Print(basex, 52, "No games found");
-    M_Print(basex, 68, "Press SPACE to refresh");
+  if (slistFetching) {
+    mPrint(basex, 52, "Searching for games...");
+  } else if (slistError.length !== 0) {
+    mPrint(basex, 52, "Error: " + slistError.substring(0, 30));
+    mPrint(basex, 68, "Press SPACE to retry");
+  } else if (slistRooms.length === 0) {
+    mPrint(basex, 52, "No games found");
+    mPrint(basex, 68, "Press SPACE to refresh");
   } else {
     // Draw room list
     const maxVisible = 8;
-    const startIdx = Math.max(0, slist_cursor - maxVisible + 1);
+    const startIdx = Math.max(0, slistCursor - maxVisible + 1);
 
     for (
       let i = 0;
-      i < maxVisible && (startIdx + i) < slist_rooms.length;
+      i < maxVisible && (startIdx + i) < slistRooms.length;
       i++
     ) {
-      const room = slist_rooms[startIdx + i];
+      const room = slistRooms[startIdx + i];
       const y = 52 + i * 12;
 
       // Room name and map
       const info = room.map + " (" + room.playerCount + "/" + room.maxPlayers +
         ")";
-      M_Print(basex, y, info);
+      mPrint(basex, y, info);
 
       // Room ID
-      M_PrintWhite(basex + 180, y, room.id);
+      mPrintWhite(basex + 180, y, room.id);
     }
 
     // Draw cursor
-    const cursorY = 52 + (slist_cursor - startIdx) * 12;
-    M_DrawCharacter(
+    const cursorY = 52 + (slistCursor - startIdx) * 12;
+    mDrawCharacter(
       basex - 8,
       cursorY,
       12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
@@ -271,154 +274,155 @@ function M_LanConfig_Draw() {
   }
 
   // Web addition: join by code
-  M_Print(basex, 152, "Room code:");
-  M_PrintWhite(basex + 88, 152, slist_code);
-  if (slist_code.length < SLIST_CODE_MAX) {
-    M_DrawCharacter(
-      basex + 88 + slist_code.length * 8,
+  mPrint(basex, 152, "Room code:");
+  mPrintWhite(basex + 88, 152, slistCode);
+  if (slistCode.length < SLIST_CODE_MAX) {
+    mDrawCharacter(
+      basex + 88 + slistCode.length * 8,
       152,
       10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
     );
   }
 
   // Error message from connection attempt
-  if (menu_state.m_return_reason.length !== 0) {
-    M_PrintWhite(basex, 170, menu_state.m_return_reason);
+  if (menuState.mReturnReason.length !== 0) {
+    mPrintWhite(basex, 170, menuState.mReturnReason);
   }
 }
 
-function M_LanConfig_Key(key: number) {
+/** @see WinQuake/menu.c M_LanConfig_Key */
+function mLanConfigKey(key: number) {
   switch (key) {
     case K_ESCAPE:
-      menu_game.M_Menu_MultiPlayer_f();
+      menuGame.mMenuMultiPlayerF();
       break;
 
     case K_UPARROW:
-      if (slist_rooms.length > 0) {
-        qc_services.sLocalSound("misc/menu1.wav");
-        slist_cursor--;
-        if (slist_cursor < 0) {
-          slist_cursor = slist_rooms.length - 1;
+      if (slistRooms.length > 0) {
+        qcServices.sLocalSound("misc/menu1.wav");
+        slistCursor--;
+        if (slistCursor < 0) {
+          slistCursor = slistRooms.length - 1;
         }
       }
 
       break;
 
     case K_DOWNARROW:
-      if (slist_rooms.length > 0) {
-        qc_services.sLocalSound("misc/menu1.wav");
-        slist_cursor++;
-        if (slist_cursor >= slist_rooms.length) {
-          slist_cursor = 0;
+      if (slistRooms.length > 0) {
+        qcServices.sLocalSound("misc/menu1.wav");
+        slistCursor++;
+        if (slistCursor >= slistRooms.length) {
+          slistCursor = 0;
         }
       }
 
       break;
 
     case K_ENTER:
-      if (slist_code.length > 0) {
-        M_LanConfig_JoinCode();
+      if (slistCode.length > 0) {
+        mLanConfigJoinCode();
         break;
       }
 
-      M_LanConfig_JoinSelected();
+      mLanConfigJoinSelected();
       break;
 
     case K_BACKSPACE:
-      if (slist_code.length > 0) {
-        slist_code = slist_code.substring(0, slist_code.length - 1);
+      if (slistCode.length > 0) {
+        slistCode = slistCode.substring(0, slistCode.length - 1);
       }
       break;
 
     case 32: // SPACE - refresh
-      M_FetchRooms();
+      mFetchRooms();
       break;
 
     default:
       // Web addition: letters and digits type a room code
       if (
-        slist_code.length < SLIST_CODE_MAX &&
+        slistCode.length < SLIST_CODE_MAX &&
         /^[0-9A-Za-z]$/.test(String.fromCharCode(key))
       ) {
-        slist_code += String.fromCharCode(key).toUpperCase();
+        slistCode += String.fromCharCode(key).toUpperCase();
       }
       break;
   }
 }
 
-function M_LanConfig_JoinSelected() {
-  if (slist_rooms.length === 0 || slist_cursor >= slist_rooms.length) return;
+function mLanConfigJoinSelected() {
+  if (slistRooms.length === 0 || slistCursor >= slistRooms.length) return;
 
-  const room = slist_rooms[slist_cursor];
+  const room = slistRooms[slistCursor];
 
   // Don't allow joining full rooms
   if (room.playerCount >= room.maxPlayers) {
-    qc_services.sLocalSound("misc/menu2.wav");
-    menu_state.m_return_reason = "Room is full (" + room.playerCount + "/" +
+    qcServices.sLocalSound("misc/menu2.wav");
+    menuState.mReturnReason = "Room is full (" + room.playerCount + "/" +
       room.maxPlayers + " players)";
     return;
   }
 
-  M_LanConfig_Join(room.id);
+  mLanConfigJoin(room.id);
 }
 
 // Web addition: lobby rooms have 6-character codes and rooms hosted in
 // browsers 8 (lobby/lobby_rtc.ts)
-function M_LanConfig_JoinCode() {
-  if (slist_code.length !== 6 && slist_code.length !== 8) {
-    qc_services.sLocalSound("misc/menu2.wav");
-    menu_state.m_return_reason = "A room code has 6 or 8 characters";
+function mLanConfigJoinCode() {
+  if (slistCode.length !== 6 && slistCode.length !== 8) {
+    qcServices.sLocalSound("misc/menu2.wav");
+    menuState.mReturnReason = "A room code has 6 or 8 characters";
     return;
   }
 
-  M_LanConfig_Join(slist_code);
+  mLanConfigJoin(slistCode);
 }
 
-function M_LanConfig_Join(roomId: string) {
+function mLanConfigJoin(roomId: string) {
   // Always join through the lobby using room ID.
   // This avoids connecting to stale room-port data from an old room list.
   // netLobbyJoinURL checks the lobby and encodes the id, so neither
   // can end the quoted connect argument. A browser-hosted room's code
   // becomes an rtc: address for the WebRTC driver.
-  const connectUrl = qc_services.netLobbyServer !== null &&
-      qc_services.netLobbyJoinURL !== null ?
-    qc_services.netLobbyJoinURL(qc_services.netLobbyServer(), roomId) :
+  const connectUrl = qcServices.netLobbyServer !== null &&
+      qcServices.netLobbyJoinURL !== null ?
+    qcServices.netLobbyJoinURL(qcServices.netLobbyServer(), roomId) :
     null;
   if (connectUrl === null) {
-    qc_services.sLocalSound("misc/menu2.wav");
-    menu_state.m_return_reason = M_BAD_LOBBY_REASON;
+    qcServices.sLocalSound("misc/menu2.wav");
+    menuState.mReturnReason = M_BAD_LOBBY_REASON;
     return;
   }
 
   // Join selected room
-  menu_state.m_entersound = true;
+  menuState.mEntersound = true;
 
   // Update browser URL so user can share it
   history.replaceState(null, "", sysPageURL(roomId));
 
   // Set up error return
-  menu_state.m_return_state = menu_state.m_state;
-  menu_state.m_return_onerror = true;
+  menuState.mReturnState = menuState.mState;
+  menuState.mReturnOnerror = true;
 
   // Close menu and connect
   setKeyDest(key_game);
-  menu_state.m_state = m_none;
+  menuState.mState = m_none;
   cbufAddText('connect "' + connectUrl + '"\n');
 }
 
-const LAN_MAX_VISIBLE = 8; // rooms M_LanConfig_Draw shows
+const LAN_MAX_VISIBLE = 8; // rooms mLanConfigDraw shows
 
-export const lanConfigScreen: MenuScreen = M_Screen({
-  draw: M_LanConfig_Draw,
-  key: M_LanConfig_Key,
+export const lanConfigScreen: MenuScreen = mScreen({
+  draw: mLanConfigDraw,
+  key: mLanConfigKey,
   rowAt: (vy, slack) => {
-    // Room list at y 52, 12px apart, scrolled as M_LanConfig_Draw does
-    const start = Math.max(0, slist_cursor - LAN_MAX_VISIBLE + 1);
-    const row = M_RowAt(
+    // Room list at y 52, 12px apart, scrolled as mLanConfigDraw does
+    const start = Math.max(0, slistCursor - LAN_MAX_VISIBLE + 1);
+    const row = mRowAt(
       vy,
       52,
       12,
-      Math.min(LAN_MAX_VISIBLE, slist_rooms.length - start),
+      Math.min(LAN_MAX_VISIBLE, slistRooms.length - start),
       slack,
     );
     return row < 0 ? -1 : start + row;
@@ -426,14 +430,14 @@ export const lanConfigScreen: MenuScreen = M_Screen({
   // The list scrolls with the cursor, so hovering a scrolled list would
   // move it under the mouse; clicks still select
   hover: (row) => {
-    if (slist_rooms.length <= LAN_MAX_VISIBLE) slist_cursor = row;
+    if (slistRooms.length <= LAN_MAX_VISIBLE) slistCursor = row;
   },
   click: (row) => {
-    slist_cursor = row;
-    M_LanConfig_JoinSelected();
+    slistCursor = row;
+    mLanConfigJoinSelected();
   },
-  cursor: () => slist_cursor,
+  cursor: () => slistCursor,
   dense: true,
 });
 
-export const slistScreen: MenuScreen = M_Screen({ cursor: () => slist_cursor });
+export const slistScreen: MenuScreen = mScreen({ cursor: () => slistCursor });

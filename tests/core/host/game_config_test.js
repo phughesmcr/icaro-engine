@@ -307,14 +307,14 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 
   const reset = (answer) => {
     cmd.cmdExecuteString("menu_options");
-    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-    menu_dispatch.M_Keydown(inputPort.K_ENTER); // Reset to defaults
+    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(inputPort.K_ENTER); // Reset to defaults
     keys.keyEvent(answer.charCodeAt(0), true);
     keys.keyEvent(answer.charCodeAt(0), false);
     run("");
-    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
-    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_UPARROW);
   };
 
   startup(

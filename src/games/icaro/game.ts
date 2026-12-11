@@ -25,9 +25,9 @@ import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
 import { CLIENT_OK } from "../../platform/trust.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import {
-  Room_ApplyExitRules,
-  Room_ApplyGameOptions,
-  Room_ExitRuleValues,
+  roomApplyExitRules,
+  roomApplyGameOptions,
+  roomExitRuleValues,
 } from "../shared/room_rules.ts";
 import { icaroAssets } from "./assets.ts";
 import { default_cfg } from "./default_cfg.ts";
@@ -44,9 +44,9 @@ export const icaroGame: GameModule = {
   assets: icaroAssets,
   defaultCfg: default_cfg,
   roomRules: {
-    applyGameOptions: Room_ApplyGameOptions,
-    exitRuleValues: Room_ExitRuleValues,
-    applyExitRules: Room_ApplyExitRules,
+    applyGameOptions: roomApplyGameOptions,
+    exitRuleValues: roomExitRuleValues,
+    applyExitRules: roomApplyExitRules,
   },
   initCommands() {
     cmdAddCommand("give", Give_f, CLIENT_OK);

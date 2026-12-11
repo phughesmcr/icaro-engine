@@ -251,7 +251,7 @@ QuakeSpasm's.
 ### Tier 2: menus and HUD
 
 All of these warn and draw nothing when missing (`drawPicFromWad` and
-`drawCachePic` return null; `drawPic`, `M_DrawPic` and `M_DrawTransPic` skip
+`drawCachePic` return null; `drawPic`, `mDrawPic` and `mDrawTransPic` skip
 null). The base ships all of them so that nothing is missing and a test can say
 so.
 

@@ -234,7 +234,7 @@ const LQ_EPISODES = [
 // only those. The deathmatch maps are loose files that the search path can't
 // list, so they are offered with the full release, which is the one that has
 // lq_e1m1. Both answers are kept until the game options menu opens again
-// (M_Menu_GameOptions_f), since the menu draws ask every frame and
+// (mMenuGameOptionsF), since the menu draws ask every frame and
 // comFileExists walks every pak's directory.
 let m_lq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
 let m_lq_checked = false;
