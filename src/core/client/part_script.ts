@@ -302,6 +302,31 @@ function partInfoF(): void {
   );
 }
 
+/**
+ * Each type's beam segments. A segment here is a particle linked to the next,
+ * so the free ones are the pool's free particles, and none is ever without a
+ * particle or dead, as C's can be.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_BeamInfo_f
+ */
+function beamInfoF(): void {
+  const live = new Map<ParticleType, { last: number; total: number }>();
+  for (let i = 0; i < particles.count; i++) {
+    const t = particles.type[i]!;
+    if (!t.beam) continue;
+    let e = live.get(t);
+    if (e === undefined) live.set(t, e = { last: 0, total: 0 });
+    e.total++;
+    if (particles.beamNext[i] < 0) e.last++;
+  }
+  conPrintf((room() - particles.count) + " free beams\n");
+  for (const [t, e] of live) {
+    conPrintf(
+      "Type " + t.key + " = 0 NULL p, 0 DEAD, " + e.last + " LASTSEG, " +
+        e.total + " total\n",
+    );
+  }
+}
+
 export function pscriptInit(): void {
   cvarRegisterVariable(r_part_density);
   cvarRegisterVariable(r_bouncysparks);
@@ -313,6 +338,7 @@ export function pscriptInit(): void {
   cvarRegisterVariable(r_part_sparks_textured);
   cvarRegisterVariable(r_lightflicker);
   cmdAddCommand("r_partinfo", partInfoF);
+  cmdAddCommand("r_beaminfo", beamInfoF);
   cmdAddCommand("r_partredirect", partRedirectF);
 }
 

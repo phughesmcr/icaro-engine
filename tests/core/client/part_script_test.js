@@ -3,6 +3,8 @@ import {
   pscriptEnterRunList,
   runList,
 } from "../../../src/core/client/part_type.ts";
+import { cmdExecuteString } from "../../../src/core/console/cmd.ts";
+import { conSetPrintFunctions } from "../../../src/core/common/con_print.ts";
 import {
   r_bloodstains,
   r_stains,
@@ -17,6 +19,7 @@ import {
   pscriptClearParticles,
   pscriptEmit,
   pscriptFindParticleType,
+  pscriptInit,
   pscriptModelEffects,
   pscriptParseParticleEffectFile,
   pscriptRunEffect,
@@ -1547,4 +1550,26 @@ Deno.test("r_stains 0 leaves a stains particle to fly on, as QSS does", () => {
     assertEqual(surf.stain, null);
     assertEqual(particles.count, 1);
   });
+});
+
+Deno.test("r_beaminfo counts each beam type's segments and ends", () => {
+  const lines = [];
+  pscriptInit();
+  withEffects(BEAMS, (world) => {
+    beamTrail(world, 0, 30, 1);
+    conSetPrintFunctions((text) => lines.push(text), () => {});
+    try {
+      cmdExecuteString("r_beaminfo");
+    } finally {
+      conSetPrintFunctions(null, null);
+    }
+  });
+  const total = lines.join("").match(/ (\d+) total/)[1];
+  assert(lines.join("").includes("free beams"), "the free count");
+  assert(
+    lines.join("").includes(
+      "Type test.beam = 0 NULL p, 0 DEAD, 1 LASTSEG, " + total + " total",
+    ),
+    lines.join(""),
+  );
 });
