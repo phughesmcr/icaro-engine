@@ -60,6 +60,7 @@ import {
 } from "../common/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
+  pm_bunnyspeedcap,
   sv_accelerate,
   sv_edgefriction,
   sv_friction,
@@ -372,6 +373,10 @@ function svWaterJump(ent: Edict): void {
 export function svAirMove(ent: Edict): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _airmoveWishvel;
+  // Not in id's: bug #5, see nq_move.ts capAcceleratedSpeed
+  const speedcap = pm_bunnyspeedcap.value > 0 ?
+    sv_maxspeed.value * pm_bunnyspeedcap.value :
+    Infinity;
 
   wishspeed = nqWishVelocity(
     ent.v.angles,
@@ -405,6 +410,7 @@ export function svAirMove(ent: Edict): void {
       wishspeed,
       sv_accelerate.value,
       hostTiming.hostFrametime,
+      speedcap,
     );
   }
 }

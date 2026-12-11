@@ -239,13 +239,18 @@ import {
 } from "../progs/progs.ts";
 import { svClearWorld } from "./world.ts";
 import {
+  pm_bunnyspeedcap,
   setPhysicsSoundDefaults,
   sv_accelerate,
   sv_edgefriction,
   sv_freezenonclients,
   sv_friction,
   sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_creasevelocity,
+  sv_gameplayfix_entityground,
+  sv_gameplayfix_maxvelocitylength,
   sv_gameplayfix_spawnbeforethinks,
+  sv_gameplayfix_tosssplash,
   sv_idealpitchscale,
   sv_maxspeed,
   sv_maxvelocity,
@@ -253,6 +258,7 @@ import {
   sv_sound_land,
   sv_sound_watersplash,
   sv_stopspeed,
+  svMovefixMask,
   svPhysics,
 } from "./sv_phys.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
@@ -345,6 +351,11 @@ export function svInit() {
   cvarRegisterVariable(sv_freezenonclients);
   cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
   cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
+  cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
+  cvarRegisterVariable(sv_gameplayfix_entityground);
+  cvarRegisterVariable(sv_gameplayfix_creasevelocity);
+  cvarRegisterVariable(pm_bunnyspeedcap);
+  cvarRegisterVariable(sv_gameplayfix_tosssplash);
   setPhysicsSoundDefaults(serverContext.game);
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);
@@ -477,6 +488,8 @@ export function svSendServerinfo(client: Client): void {
  * NetQuake-physics mode.
  */
 export function svWriteMovevars(msg: SizeBufLike): void {
+  const movefix = svMovefixMask();
+  const bunnycap = pm_bunnyspeedcap.value;
   msgWriteByte(msg, svc_stufftext);
   msgWriteString(
     msg,
@@ -494,12 +507,15 @@ export function svWriteMovevars(msg: SizeBufLike): void {
       " " + sv_edgefriction.value +
       " " + sv_maxvelocity.value +
       " " + sv_altnoclip.value +
+      // the sv_gameplayfix_* mask and pm_bunnyspeedcap: only when one is on,
+      // so the command is as it always was with all of them at their defaults
+      (movefix !== 0 || bunnycap !== 0 ? " " + movefix + " " + bunnycap : "") +
       "\n",
   );
 }
 
 // Movevar cvar values last sent to all clients
-const _movevarsSent = new Float64Array(8);
+const _movevarsSent = new Float64Array(10);
 
 function svSnapshotMovevars() {
   _movevarsSent[0] = sv_gravity.value;
@@ -510,6 +526,8 @@ function svSnapshotMovevars() {
   _movevarsSent[5] = sv_edgefriction.value;
   _movevarsSent[6] = sv_maxvelocity.value;
   _movevarsSent[7] = sv_altnoclip.value;
+  _movevarsSent[8] = svMovefixMask();
+  _movevarsSent[9] = pm_bunnyspeedcap.value;
 }
 
 /**
@@ -525,7 +543,9 @@ export function svCheckMovevars() {
     _movevarsSent[4] === sv_friction.value &&
     _movevarsSent[5] === sv_edgefriction.value &&
     _movevarsSent[6] === sv_maxvelocity.value &&
-    _movevarsSent[7] === sv_altnoclip.value
+    _movevarsSent[7] === sv_altnoclip.value &&
+    _movevarsSent[8] === svMovefixMask() &&
+    _movevarsSent[9] === pm_bunnyspeedcap.value
   ) {
     return;
   }

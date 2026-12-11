@@ -29,6 +29,11 @@ import {
   nqWishVelocity,
 } from "../common/nq_move.ts";
 import { nqFlyMove, type NqMover, nqWalkMove } from "../common/nq_phys.ts";
+import {
+  NQFIX_CREASE_VELOCITY,
+  NQFIX_ENTITY_GROUND,
+  NQFIX_MAXVELOCITY_LENGTH,
+} from "../common/phys_cvars.ts";
 import type { Model } from "../model/mod_types.ts";
 import {
   CONTENTS_CURRENT_0,
@@ -136,6 +141,10 @@ export const movevars = {
   edgefriction: 2, // edgefriction (sv_phys.c)
   maxvelocity: 2000, // sv_maxvelocity (sv_phys.c)
   altnoclip: 0, // sv_altnoclip (johnfitz, sv_user.c); 0 is id's noclip
+  // The NQFIX_* mask of the server's sv_gameplayfix_* movement options
+  // (phys_cvars.ts); 0 is Quake's own physics, as a server that sends none
+  gameplayfix: 0,
+  bunnyspeedcap: 0, // pm_bunnyspeedcap (sv_phys.ts); 0 is off
   rollangle: 2, // cl_rollangle (view.c), read by V_CalcRoll in SV_ClientThink
   rollspeed: 200, // cl_rollspeed (view.c)
 };
@@ -1875,6 +1884,10 @@ function pmNQUserFriction() {
 function pmNQAirMove() {
   const wishvel = _nqWishvel;
   const wishdir = _nqWishdir;
+  // pm_bunnyspeedcap (nq_move.ts capAcceleratedSpeed)
+  const speedcap = movevars.bunnyspeedcap > 0 ?
+    movevars.maxspeed * movevars.bunnyspeedcap :
+    Infinity;
   const wishspeed = nqWishVelocity(
     pmove.entangles,
     pmove.cmd.forwardmove,
@@ -1907,6 +1920,7 @@ function pmNQAirMove() {
       wishspeed,
       movevars.accelerate,
       frametime,
+      speedcap,
     );
   }
 }
@@ -2198,9 +2212,11 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
   hit(_self, trace) {
     // only SOLID_BSP ground counts: world and brush physents,
     // not other players (SOLID_SLIDEBOX) or box physents
+    // (sv_gameplayfix_entityground: any physent grounds, as in QW)
     if (
       trace.plane.normal[2] > 0.7 && trace.ent >= 0 &&
-      pmove.physents[trace.ent].model != null
+      (pmove.physents[trace.ent].model != null ||
+        (movevars.gameplayfix & NQFIX_ENTITY_GROUND) !== 0)
     ) {
       pmove.onground = true;
     }
@@ -2221,6 +2237,9 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
     // sv_nostep is not known client-side; it defaults to 0
     return pmove.movetype === PM_MOVETYPE_WALK &&
       !(pmove.waterjumptime > 0); // FL_WATERJUMP
+  },
+  creaseVelocity() {
+    return (movevars.gameplayfix & NQFIX_CREASE_VELOCITY) !== 0;
   },
   land() {
     // The C sets FL_ONGROUND here only if the *player* is SOLID_BSP,
@@ -2343,6 +2362,7 @@ function pmNQPlayerMove() {
   // svPhysicsClient
 
   // SV_CheckVelocity (QuakeSpasm's NaN checks, without the per-frame print)
+  const lengthFix = (movevars.gameplayfix & NQFIX_MAXVELOCITY_LENGTH) !== 0;
   for (let i = 0; i < 3; i++) {
     if (Number.isNaN(pmove.velocity[i])) {
       pmove.velocity[i] = 0;
@@ -2350,10 +2370,21 @@ function pmNQPlayerMove() {
     if (Number.isNaN(pmove.origin[i])) {
       pmove.origin[i] = 0;
     }
+    if (lengthFix) {
+      continue;
+    }
     if (pmove.velocity[i] > movevars.maxvelocity) {
       pmove.velocity[i] = movevars.maxvelocity;
     } else if (pmove.velocity[i] < -movevars.maxvelocity) {
       pmove.velocity[i] = -movevars.maxvelocity;
+    }
+  }
+  if (lengthFix) {
+    // sv_gameplayfix_maxvelocitylength (sv_phys.ts svCheckVelocity)
+    const v = pmove.velocity;
+    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length > movevars.maxvelocity) {
+      vectorScale(v, movevars.maxvelocity / length, v);
     }
   }
 
