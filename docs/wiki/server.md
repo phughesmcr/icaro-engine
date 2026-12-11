@@ -32,7 +32,7 @@ server runs NetQuake physics.
 | More than 16 player slots | QSS | partial | the client reads 255 (#913); the server hosts 16 |
 | Clipping against rotated brush models | QSS, FTE | missing | so `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
 | 2021 rerelease saves (version 6) | IW | done | #1036; `load <name> kex`; a save of another game says how to switch to it, where Ironwail switches (Icaro reloads the page) |
-| `load` clears each edict before parsing it, the world too, clears and unlinks the map's edicts past the save's last one, and stops with a host error on a wrong save version | IW | done | #PR; an autoload only prints the error |
+| `load` clears each edict before parsing it, the world too, clears and unlinks the map's edicts past the save's last one, and stops with a host error on a wrong save version | IW | done | #1050; an autoload only prints the error |
 | `sv_netsort`: nearest entities first past the client's cap | IW | missing | |
 | `map_checks` | IW | missing | |
 | `sv_gameplayfix_elevators` | IW | missing | the lift is blocked instead of nudging its rider up |
