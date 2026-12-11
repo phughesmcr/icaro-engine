@@ -739,7 +739,7 @@ export function clSetUpPlayerPrediction(
     pplayer.active = true;
 
     // For the local player, use our predicted position
-    if (j + 1 === cl.viewentity) {
+    if (j + 1 === cl.playerentity) {
       if (clState.clPredictionActive) {
         vectorCopy(clSimorg, pplayer.origin);
         vectorCopy(clSimvel, pplayer.velocity);
@@ -1289,7 +1289,7 @@ export function clSetPlayerInfo(
   const pplayer = predictedPlayers[playernum];
 
   // before stateOrigin and serverSequence are overwritten
-  if (playernum + 1 !== cl.viewentity && pplayer.serverSequence >= 0) {
+  if (playernum + 1 !== cl.playerentity && pplayer.serverSequence >= 0) {
     clRecordPlayerMove(playernum, pplayer, origin);
   }
 
@@ -1315,7 +1315,7 @@ export function clSetPlayerInfo(
   pplayer.mtime = cl.mtime[0];
   pplayer.serverSequence = serverSequence;
 
-  if (playernum + 1 === cl.viewentity) {
+  if (playernum + 1 === cl.playerentity) {
     _clServermovetype = (flags & PF_NOCLIP) !== 0 ?
       PM_MOVETYPE_NOCLIP :
       (flags & PF_FLY) !== 0 ?
@@ -1370,8 +1370,8 @@ export function clSetPlayerInfo(
   // svc_packetentities, so clEntities[viewentity] is never updated
   // by entity updates. Without this, the NQ camera (vCalcRefdef)
   // reads stale [0,0,0] from the entity.
-  if (playernum + 1 === cl.viewentity) {
-    const ent = clEntities[cl.viewentity];
+  if (playernum + 1 === cl.playerentity) {
+    const ent = clEntities[cl.playerentity];
 
     // Update entity origin directly — vCalcRefdef reads ent.origin
     // for the camera position in single player (sv.active).
@@ -2022,7 +2022,7 @@ export function clPredictMove(): void {
     _roundedSequence = -1;
   }
   const oldphysent = pmove.numphysent;
-  clSetSolidPlayers(cl.viewentity - 1);
+  clSetSolidPlayers(cl.playerentity - 1);
 
   // The server sends the view player's movetype with its playerinfo
   _clPredmovetype = _clServermovetype;

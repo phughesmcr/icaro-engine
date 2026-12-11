@@ -81,6 +81,7 @@ import {
   Trace,
 } from "./world.ts";
 import { svStartSound } from "./sv_send.ts";
+import type { World } from "./world_state.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { prGlobalStruct } from "../progs/progs_state.ts";
 import {
@@ -270,6 +271,7 @@ let svTestentitypositionFn: typeof _svTestEntityPosition =
  * @see WinQuake/world.c SV_Move
  */
 export function svMove(
+  world: World,
   start: Vec3Read,
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -277,31 +279,35 @@ export function svMove(
   type: number,
   passedict: Edict | null,
 ): Trace {
-  return svMoveFn(start, mins, maxs, end, type, passedict);
+  return svMoveFn(world, start, mins, maxs, end, type, passedict);
 }
 
 /**
  * world.c SV_LinkEdict, through the test seam
  * @see WinQuake/world.c SV_LinkEdict
  */
-export function svLinkEdict(ent: Edict, touchTriggers: boolean): void {
-  return svLinkedictFn(ent, touchTriggers);
+export function svLinkEdict(
+  world: World,
+  ent: Edict,
+  touchTriggers: boolean,
+): void {
+  return svLinkedictFn(world, ent, touchTriggers);
 }
 
 /**
  * world.c SV_PointContents, through the test seam
  * @see WinQuake/world.c SV_PointContents
  */
-export function svPointContents(p: Vec3Read): number {
-  return svPointcontentsFn(p);
+export function svPointContents(world: World, p: Vec3Read): number {
+  return svPointcontentsFn(world, p);
 }
 
 /**
  * world.c SV_TestEntityPosition, through the test seam
  * @see WinQuake/world.c SV_TestEntityPosition
  */
-export function svTestEntityPosition(ent: Edict): Edict | null {
-  return svTestentitypositionFn(ent);
+export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
+  return svTestentitypositionFn(world, ent);
 }
 
 /** The call targets svPhysTestHooks can replace */
@@ -357,7 +363,7 @@ export function svCheckAllEnts(): void {
       continue;
     }
 
-    if (svTestEntityPosition(check)) {
+    if (svTestEntityPosition(sv.world, check)) {
       conPrintf("entity in invalid position\n");
     }
   }
@@ -489,7 +495,15 @@ export function svImpact(e1: Edict, e2: Edict): void {
  */
 const SV_MOVER: NqMover<Edict, Trace> = {
   trace(ent, start, end) {
-    return svMove(start, ent.v.mins, ent.v.maxs, end, MOVE_NORMAL, ent);
+    return svMove(
+      sv.world,
+      start,
+      ent.v.mins,
+      ent.v.maxs,
+      end,
+      MOVE_NORMAL,
+      ent,
+    );
   },
   push(ent, push) {
     return svPushEntity(ent, push);
@@ -587,6 +601,7 @@ export function svPushEntity(ent: Edict, push: Vec3Read): Trace {
   let trace;
   if (ent.v.movetype === MOVETYPE_FLYMISSILE) {
     trace = svMove(
+      sv.world,
       ent.v.origin,
       ent.v.mins,
       ent.v.maxs,
@@ -600,6 +615,7 @@ export function svPushEntity(ent: Edict, push: Vec3Read): Trace {
   ) {
     // only clip against bmodels
     trace = svMove(
+      sv.world,
       ent.v.origin,
       ent.v.mins,
       ent.v.maxs,
@@ -609,6 +625,7 @@ export function svPushEntity(ent: Edict, push: Vec3Read): Trace {
     );
   } else {
     trace = svMove(
+      sv.world,
       ent.v.origin,
       ent.v.mins,
       ent.v.maxs,
@@ -619,7 +636,7 @@ export function svPushEntity(ent: Edict, push: Vec3Read): Trace {
   }
 
   vectorCopy(trace.endpos, ent.v.origin);
-  svLinkEdict(ent, true);
+  svLinkEdict(sv.world, ent, true);
 
   if (trace.ent) {
     svImpact(ent, trace.ent);
@@ -684,7 +701,7 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
   vectorAdd(pusher.v.origin, linear, pusher.v.origin);
   vectorAdd(pusher.v.angles, amove, pusher.v.angles);
   pusher.v.ltime += movetime;
-  svLinkEdict(pusher, false);
+  svLinkEdict(sv.world, pusher, false);
 
   // See if any solid entities are inside the final position
   let numMoved = 0;
@@ -764,7 +781,7 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
     }
 
     // If it is still inside the pusher, block
-    const block = svTestEntityPosition(check);
+    const block = svTestEntityPosition(sv.world, check);
     if (block) {
       // Fail the move
       if (check.v.mins[0] === check.v.maxs[0]) {
@@ -781,11 +798,11 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
       }
 
       vectorCopy(entorig, check.v.origin);
-      svLinkEdict(check, true);
+      svLinkEdict(sv.world, check, true);
 
       vectorCopy(pushorig, pusher.v.angles);
       vectorCopy(origin, pusher.v.origin);
-      svLinkEdict(pusher, false);
+      svLinkEdict(sv.world, pusher, false);
       pusher.v.ltime -= movetime;
 
       // If the pusher has a "blocked" function, call it
@@ -804,7 +821,7 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
           amove,
           movedEdict[i]!.v.angles,
         );
-        svLinkEdict(movedEdict[i]!, false);
+        svLinkEdict(sv.world, movedEdict[i]!, false);
       }
       return;
     } else {
@@ -844,7 +861,7 @@ export function svPushMove(pusher: Edict, movetime: number): void {
   // move the pusher to it's final position
   vectorAdd(pusher.v.origin, move, pusher.v.origin);
   pusher.v.ltime += movetime;
-  svLinkEdict(pusher, false);
+  svLinkEdict(sv.world, pusher, false);
 
   // see if any solid entities are inside the final position
   let numMoved = 0;
@@ -918,14 +935,14 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       // if it is still inside the pusher, block. A contents volume (water) is
       // tested while not solid, so only something else can block it
       if (pusher.v.skin < 0) {
-        block = svTestEntityPosition(check);
+        block = svTestEntityPosition(sv.world, check);
         pusher.v.solid = solidBackup;
       } else {
         pusher.v.solid = solidBackup;
-        block = svTestEntityPosition(check);
+        block = svTestEntityPosition(sv.world, check);
       }
     } else {
-      block = svTestEntityPosition(check);
+      block = svTestEntityPosition(sv.world, check);
     }
     if (block) {
       // fail the move
@@ -943,10 +960,10 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       }
 
       vectorCopy(entorig, check.v.origin);
-      svLinkEdict(check, true);
+      svLinkEdict(sv.world, check, true);
 
       vectorCopy(pushorig, pusher.v.origin);
-      svLinkEdict(pusher, false);
+      svLinkEdict(sv.world, pusher, false);
       pusher.v.ltime -= movetime;
 
       // if the pusher has a "blocked" function, call it
@@ -961,7 +978,7 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       // move back any entities we already moved
       for (let i = 0; i < numMoved; i++) {
         vectorCopy(movedFrom[i], movedEdict[i]!.v.origin);
-        svLinkEdict(movedEdict[i]!, false);
+        svLinkEdict(sv.world, movedEdict[i]!, false);
       }
 
       return;
@@ -1036,16 +1053,16 @@ export function svPhysicsPusher(ent: Edict): void {
 export function svCheckStuck(ent: Edict): void {
   const org = _checkstuckOrg;
 
-  if (!svTestEntityPosition(ent)) {
+  if (!svTestEntityPosition(sv.world, ent)) {
     vectorCopy(ent.v.origin, ent.v.oldorigin);
     return;
   }
 
   vectorCopy(ent.v.origin, org);
   vectorCopy(ent.v.oldorigin, ent.v.origin);
-  if (!svTestEntityPosition(ent)) {
+  if (!svTestEntityPosition(sv.world, ent)) {
     conDPrintf("Unstuck.\n");
-    svLinkEdict(ent, true);
+    svLinkEdict(sv.world, ent, true);
     return;
   }
 
@@ -1055,9 +1072,9 @@ export function svCheckStuck(ent: Edict): void {
         ent.v.origin[0] = org[0] + i;
         ent.v.origin[1] = org[1] + j;
         ent.v.origin[2] = org[2] + z;
-        if (!svTestEntityPosition(ent)) {
+        if (!svTestEntityPosition(sv.world, ent)) {
           conDPrintf("Unstuck.\n");
-          svLinkEdict(ent, true);
+          svLinkEdict(sv.world, ent, true);
           return;
         }
       }
@@ -1073,7 +1090,7 @@ export function svCheckStuck(ent: Edict): void {
  * @see Quakespasm-Spiked Quake/world.c SV_PointContentsAllBsps
  */
 function pointContentsAllBsps(p: Vec3Read): number {
-  return svEntityContents(p) ?? svPointContents(p);
+  return svEntityContents(sv.world, p) ?? svPointContents(sv.world, p);
 }
 
 /**
@@ -1082,7 +1099,7 @@ function pointContentsAllBsps(p: Vec3Read): number {
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_CheckWater
  */
 function ladderAhead(ent: Edict): boolean {
-  if (!inLadder(ent)) return false;
+  if (!inLadder(sv.world, ent)) return false;
 
   const yaw = (Math.PI / 180) * ent.v.angles[1];
   const ahead = _ladderAhead;
@@ -1090,6 +1107,7 @@ function ladderAhead(ent: Edict): boolean {
   ahead[0] += 24 * Math.cos(yaw);
   ahead[1] += 24 * Math.sin(yaw);
   return svMove(
+    sv.world,
     ent.v.origin,
     ent.v.mins,
     ent.v.maxs,
@@ -1107,6 +1125,7 @@ function ladderAhead(ent: Edict): boolean {
 function insidePusher(pusher: Edict, check: Edict): boolean {
   if (pusher.v.skin < 0) {
     return svClipMoveToEntity(
+      sv.world,
       pusher,
       check.v.origin,
       check.v.mins,
@@ -1115,7 +1134,7 @@ function insidePusher(pusher: Edict, check: Edict): boolean {
       _inpusherTrace,
     ).startsolid;
   }
-  return svTestEntityPosition(check) !== null;
+  return svTestEntityPosition(sv.world, check) !== null;
 }
 
 /** @see WinQuake/sv_phys.c SV_CheckWater */
@@ -1269,7 +1288,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
   }
 
   // call standard player post-think
-  svLinkEdict(ent, true);
+  svLinkEdict(sv.world, ent, true);
 
   const wasunderwater = ent.v.waterlevel >= 3;
 
@@ -1344,7 +1363,7 @@ export function svPhysicsFollow(ent: Edict): void {
     ent.v.origin[2] = dotProduct(local, up) + aiment.v.origin[2];
   }
   vectorAdd(turned, ent.v.v_angle, ent.v.angles);
-  svLinkEdict(ent, true);
+  svLinkEdict(sv.world, ent, true);
 }
 
 /**
@@ -1370,7 +1389,7 @@ export function svPhysicsNoclip(ent: Edict): void {
     ent.v.origin,
   );
 
-  svLinkEdict(ent, false);
+  svLinkEdict(sv.world, ent, false);
 }
 
 /** Plays the sound a cvar names, if it names one. */
@@ -1382,7 +1401,7 @@ function svStartPhysicsSound(ent: Edict, sound: Cvar): void {
 
 /** @see WinQuake/sv_phys.c SV_CheckWaterTransition */
 export function svCheckWaterTransition(ent: Edict): void {
-  const cont = svPointContents(ent.v.origin);
+  const cont = svPointContents(sv.world, ent.v.origin);
 
   if (ent.v.watertype === 0) {
     // just spawned here (watertype not yet initialized)
@@ -1555,7 +1574,7 @@ export function svPhysicsStep(ent: Edict): void {
     svAddGravity(ent);
     svCheckVelocity(ent);
     svFlyMove(ent, hostTiming.hostFrametime);
-    svLinkEdict(ent, true);
+    svLinkEdict(sv.world, ent, true);
 
     if ((ent.v.flags | 0) & FL_ONGROUND) {
       // just hit ground
@@ -1596,7 +1615,7 @@ export function svPhysics(): void {
     }
 
     if (globals.force_retouch) {
-      svLinkEdict(ent, true); // force retouch even for stationary
+      svLinkEdict(sv.world, ent, true); // force retouch even for stationary
     }
 
     if (i > 0 && i <= svs.maxclients) {
@@ -1637,7 +1656,7 @@ export function svPhysics(): void {
         }
         svCheckStuck(ent);
         svWalkMove(ent);
-        svLinkEdict(ent, true);
+        svLinkEdict(sv.world, ent, true);
       }
     }
     // id's SV_Physics calls Sys_Error for any other movetype. Deviation

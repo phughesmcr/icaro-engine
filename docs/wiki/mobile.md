@@ -32,7 +32,7 @@ comments cite. Items 8 and 9 (manifest, offline play) are on [web](web.md).
 | 13 | Reconnect after a lost connection | partial | #210, #239; see Open issues |
 | 14 | Autosave on hide, with a Continue offer | done | #211 |
 | 15 | WebGL context-loss recovery | done | #214 |
-| 16 | Shader warm-up behind the loading plaque | done | #215 |
+| 16 | Shader warm-up behind the loading plaque | done | #215, #1066 |
 | 17 | `vid_quality` presets | done | #212 |
 | 18 | Touch layout editor, custom buttons, profiles | partial | #254; stick zone fixed, the bar buttons only hide, menu button fixed |
 | 19 | Gyro aim modes, dead zone, smoothing | done | #247 |

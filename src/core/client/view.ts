@@ -200,12 +200,16 @@ const _calcrefdefOrigin = new Float32Array(3);
  * (clSimorg/clSimangles/clSimvel). Those are only written by
  * clPredictMove, which doesn't run with a local server in step with the
  * client (clServerInStep) or during demo
- * playback; there the view uses clEntities[cl.viewentity] and cl state,
- * as WinQuake's view.c does.
+ * playback, or with the view on a camera rather than the local player; there
+ * the view uses clEntities[cl.viewentity] and cl state, as WinQuake's view.c
+ * does.
  */
 export function vUsePrediction(): boolean {
+  // Icaro (no reference): prediction is of the local player, so a camera
+  // set by svc_setview shows its own entity's origin, as WinQuake does
   return (clServerInStep() === false) && (cls.demoplayback === false) &&
-    (cl_nopred.value === 0) && clState.clPredictionActive;
+    (cl_nopred.value === 0) && clState.clPredictionActive &&
+    cl.viewentity === cl.playerentity;
 }
 
 // vCalcBob

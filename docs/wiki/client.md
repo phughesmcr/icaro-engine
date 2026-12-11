@@ -64,6 +64,9 @@ Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
 - `clc_move` always sends 16-bit angles, where id sends 8-bit ones.
 - A bad server message is a `hostError` where C calls `Sys_Error`, and
   `svc_setview` is bounds-checked.
+- Prediction follows the local player (`cl.playerentity`, from the first
+  `svc_setview`), not `cl.viewentity`: a camera a mod sets with a later
+  `svc_setview` shows its own entity's origin, as in WinQuake.
 - The quit prompt is YES / NO, for gamepads and touch, without id's messages.
 - The Setup menu has no Hostname row: a room takes `cl_name` as its host
   name.

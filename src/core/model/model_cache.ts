@@ -353,6 +353,12 @@ export class ModelCache {
     this.state.uploader.subdivideSurface(s);
   }
 
+  /** Delegates to the bound uploader's `polyForUnlitSurface` (`modPolyForUnlitSurfaceHook`). */
+  polyForUnlitSurface(s: MSurface): void {
+    if (this.state.uploader === null) return;
+    this.state.uploader.polyForUnlitSurface(s);
+  }
+
   /** Delegates to the bound uploader's `makeAliasModelDisplayLists`. */
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void {
     if (this.state.uploader === null) return;

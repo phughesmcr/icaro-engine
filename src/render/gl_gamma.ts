@@ -105,13 +105,26 @@ function rGammaContextRestored(): void {
 }
 
 /**
- * Whether the gamma pass applies this frame's view blend (gl_polyblend 0, the
- * deviation rPolyBlend describes; r_softemu always does, as Ironwail's pass
- * blends the palette). WebXR draws the blend itself.
+ * Whether the plain gamma pass applies this frame's view blend (gl_polyblend 0,
+ * the deviation rPolyBlend describes). r_softemu's palette pass blends in both
+ * cases (rPostprocessOwnsBlend); Ironwail's blends only with gl_polyblend
+ * non-zero (gl_texmgr.c GLPalette_Postprocess), so applying it for
+ * gl_polyblend 0 is part of the same deviation. WebXR draws the blend itself.
  */
 function rGammaBlends(): boolean {
   return rBound.rFrame !== null && rBound.rFrame.vBlend[3] !== 0 &&
     gl_polyblend.value === 0 && isXRActive() === false;
+}
+
+/**
+ * Whether this frame's gamma pass would only copy the view to the canvas:
+ * gamma and contrast 1, no r_softemu, and no blend for it to apply.
+ * gl_screenwarp.ts then draws the warp to the canvas itself.
+ */
+export function rGammaPassOnlyCopies(): boolean {
+  return rBound.rFrame !== null &&
+    rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) === false &&
+    rSoftEmuActive() === 0 && rGammaBlends() === false;
 }
 
 /**
@@ -185,8 +198,8 @@ export function rGammaCorrect(): void {
       0;
   }
 
-  // the palette passes always blend (rPostprocessOwnsBlend); the plain pass
-  // only for gl_polyblend 0
+  // the palette passes blend whatever gl_polyblend is (Ironwail's only with
+  // it non-zero; see rGammaBlends); the plain pass only for gl_polyblend 0
   const vBlend = rBound.rFrame.vBlend;
   if (vBlend[3] !== 0 && (softemu !== 0 || rGammaBlends())) {
     gammaUniforms.uBlendColor.value.set(

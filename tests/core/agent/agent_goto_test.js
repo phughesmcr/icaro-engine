@@ -387,7 +387,7 @@ Deno.test({
 async function stand(at) {
   const me = sv.edicts[1];
   me.v.origin.set(at);
-  svLinkEdict(me, false);
+  svLinkEdict(sv.world, me, false);
   await agentStep({}, 18, { ents: 0 });
 }
 const moved = (ed, from) =>

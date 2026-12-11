@@ -893,7 +893,7 @@ Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it
       ent.v.velocity.set(velocity);
       ent.v.flags = flags;
       ent.v.groundentity = groundentity;
-      m.svLinkEdict(ent, false);
+      m.svLinkEdict(m.sv.world, ent, false);
       client.cmdTime = m.svMoveClock();
     };
 
