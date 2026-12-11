@@ -120,15 +120,19 @@ export class RefDef {
 /** @see QuakeSpasm Quake/gl_rmain.c r_refdef */
 export const rRefdef = new RefDef();
 
-// Registered by SCR_Init (GLQuake never registered it; Ironwail does in
-// gl_rmisc.c R_Init). Fitz, QS and Ironwail default to 1 and archive it; 0
-// keeps GLQuake's unwarped view. Deviation: registered by the client, not
-// the renderer, so a host with no renderer still accepts cfgs that set it
+// Registered by SCR_Init (GLQuake never registered it; QuakeSpasm does in
+// gl_rmisc.c R_Init). QuakeSpasm and Ironwail default to 1; only Ironwail
+// archives it. 0 keeps GLQuake's unwarped view. 1 is Ironwail's screen warp
+// (gl_screenwarp.ts), above 1 its FOV wobble, QuakeSpasm's only mode
+// (gl_rmain.ts rSetupFrame). Quake Info Pool's bug list #143 asks for the
+// warp by default. Deviation: QuakeSpasm's 1 is the FOV wobble, which is 2
+// here. Registered by the client, not the renderer, so a host with no
+// renderer still accepts cfgs that set it
 // (docs/design/engine-interfaces.md 4.5).
 export const r_waterwarp: CvarDesc = {
   name: "r_waterwarp",
-  string: "0",
-  value: 0,
+  string: "1",
+  value: 1,
   archive: true,
   flags: URL_SAFE,
 };

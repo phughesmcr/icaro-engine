@@ -41,10 +41,16 @@ import {
   rShowBoundingBoxes,
   rShowTris,
 } from "./gl_rdebug.ts";
+import {
+  rWaterWarpFovActive,
+  rWaterWarpFovScaleX,
+  rWaterWarpFovScaleY,
+} from "./gl_screenwarp.ts";
 import { vidDynResInit } from "./vid_dynres.ts";
 import { partCapInit } from "./r_part_cap.ts";
 import {
   r_nolerp_list,
+  r_waterwarp,
   rOrigin,
   rRefdef,
   vpn,
@@ -216,9 +222,23 @@ export const gl_farclip: CvarDesc = {
 
 // rSetFrustum
 
+/**
+ * A field of view with tan( fov / 2 ) scaled, as r_waterwarp 2 does
+ * @see Ironwail Quake/gl_rmain.c R_SetupView
+ */
+function rScaleFov(fov: number, scale: number): number {
+  return scale === 1 ?
+    fov :
+    Math.atan(Math.tan(fov * (Math.PI / 360)) * scale) *
+    (360 / Math.PI);
+}
+
 /** @see WinQuake/gl_rmain.c R_SetFrustum */
 export function rSetFrustum(): void {
-  if (rRefdef.fovX === 90) {
+  // Ironwail's r_fovx and r_fovy: the refdef's, or the FOV warp's
+  const fovX = rScaleFov(rRefdef.fovX, rState.fovScaleX);
+  const fovY = rScaleFov(rRefdef.fovY, rState.fovScaleY);
+  if (fovX === 90) {
     // front side is visible
     vectorAdd(vpn, vright, frustum[0].normal);
     vectorSubtract(vpn, vright, frustum[1].normal);
@@ -231,28 +251,28 @@ export function rSetFrustum(): void {
       frustum[0].normal,
       vup,
       vpn,
-      -(90 - rRefdef.fovX / 2),
+      -(90 - fovX / 2),
     );
     // rotate VPN left by FOV_X/2 degrees
     rotatePointAroundVector(
       frustum[1].normal,
       vup,
       vpn,
-      90 - rRefdef.fovX / 2,
+      90 - fovX / 2,
     );
     // rotate VPN up by FOV_Y/2 degrees
     rotatePointAroundVector(
       frustum[2].normal,
       vright,
       vpn,
-      90 - rRefdef.fovY / 2,
+      90 - fovY / 2,
     );
     // rotate VPN down by FOV_Y/2 degrees
     rotatePointAroundVector(
       frustum[3].normal,
       vright,
       vpn,
-      -(90 - rRefdef.fovY / 2),
+      -(90 - fovY / 2),
     );
   }
 
@@ -331,6 +351,23 @@ export function rSetupFrame(): void {
 
   rAnimateLight();
 
+  // r_waterwarp above 1: Ironwail R_SetupView wobbles the FOV while the eye
+  // is in a liquid (or the server forces underwater). The view leaf is the
+  // eye's, set by rBeginView.
+  rState.fovScaleX = 1;
+  rState.fovScaleY = 1;
+  if (
+    cl !== null && rState.rViewLeaf !== null &&
+    rWaterWarpFovActive(
+      r_waterwarp.value,
+      rState.rViewLeaf.contents,
+      cl.forceunderwater,
+    )
+  ) {
+    rState.fovScaleX = rWaterWarpFovScaleX(cl.time);
+    rState.fovScaleY = rWaterWarpFovScaleY(cl.time);
+  }
+
   ++rState.rFrameCount;
 
   // build the transformation matrix for the given view angles; rOrigin
@@ -350,7 +387,11 @@ export function rSetupFrame(): void {
 
 /** @see WinQuake/gl_rmain.c R_SetupGL */
 export function rSetupGL(): void {
-  const screenaspect = rRefdef.vrect.width / rRefdef.vrect.height;
+  // r_waterwarp 2 scales tan( fov_y / 2 ) and, so the view's width follows,
+  // the aspect by the ratio of the two scales (rSetupFrame)
+  const fovY = rScaleFov(rRefdef.fovY, rState.fovScaleY);
+  const screenaspect = rRefdef.vrect.width / rRefdef.vrect.height *
+    (rState.fovScaleX / rState.fovScaleY);
 
   // set drawing parms: glEnable/glDisable(GL_CULL_FACE) from gl_cull
   glUpdateCull();
@@ -358,7 +399,7 @@ export function rSetupGL(): void {
   // set up Three.js camera to match Quake's perspective
   if (rState.camera == null) {
     rState.camera = new THREE.PerspectiveCamera(
-      rRefdef.fovY,
+      fovY,
       screenaspect,
       4, // zNear
       gl_farclip.value, // zFar
@@ -369,7 +410,7 @@ export function rSetupGL(): void {
     // In XR: Three.js composes rig.matrixWorld × camera.matrix (headset pose).
     xrSetCamera(rState.camera);
   } else {
-    rState.camera.fov = rRefdef.fovY;
+    rState.camera.fov = fovY;
     rState.camera.aspect = screenaspect;
 
     // In XR mode, scene is in meters (1/XR_SCALE). Three.js XR uses

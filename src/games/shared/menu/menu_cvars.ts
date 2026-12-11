@@ -104,7 +104,7 @@ export const advancedPages: MenuCvarPage[] = [
 			{ label: 'Lava opacity', cvar: 'r_lavaalpha', min: 0, max: 1, step: 0.1, zero: 'water' },
 			{ label: 'Slime opacity', cvar: 'r_slimealpha', min: 0, max: 1, step: 0.1, zero: 'water' },
 			{ label: 'Tele opacity', cvar: 'r_telealpha', min: 0, max: 1, step: 0.1, zero: 'water' },
-			{ label: 'Underwater warp', cvar: 'r_waterwarp' },
+			{ label: 'Underwater warp', cvar: 'r_waterwarp', values: [ 0, 1, 2 ], names: [ 'off', 'screen', 'fov' ] },
 			{ label: 'Dynamic lights', cvar: 'r_dynamic' },
 			{ label: 'Flash blend', cvar: 'gl_flashblend' },
 			{ label: 'Animation lerp', cvar: 'r_lerpmodels', values: [ 0, 1, 2 ], names: [ 'off', 'on', 'all' ] },
