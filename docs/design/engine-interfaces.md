@@ -40,8 +40,8 @@ Where this design departs from the brief it answers:
 
 ## 2. Interfaces
 
-These are written as TypeScript in `src/core/` (proposed file
-`src/core/draw/render_port.ts`, plus `src/core/game/game_module.ts`). Every block below
+These are written as TypeScript in `src/core/`
+(`src/core/draw/render_port.ts`, plus `src/core/game/game_module.ts`). Every block below
 type-checked with `deno check` against the current `mod_types.ts`,
 `engine_defs.ts` and `progs.ts` while this doc was written. The types are
 structural: core `.ts` files can't import `client.ts` or `render.ts` without
@@ -141,8 +141,9 @@ How it is bound and filled:
     set numvisedicts(n) {
       clState.clNumvisedicts = n;
     },
-    // oldtime, viewentity and maxclients read cl the same way; realtime and
-    // frametime read hostTiming; signon reads cls and sv_gravity the cvar.
+    // oldtime, viewentity, maxclients and forceunderwater read cl the same
+    // way; realtime and frametime read hostTiming; signon reads cls and
+    // sv_gravity the cvar.
     refdef: r_refdef,
     visedicts: clVisedicts,
     dlights: clDlights,
@@ -257,7 +258,7 @@ export interface DebugServerView {
  * renderer fills by `declare module` (src/render/glquake.ts), so it reads its
  * own fields on GpuTexture and Entity without casts.
  */
-declare const gpuTexture: unique symbol;
+export declare const gpuTexture: unique symbol;
 export type GpuTexture = {
   readonly [gpuTexture]: true;
   dispose(): void;
@@ -281,6 +282,13 @@ export interface ModelUploader {
     keepBase: boolean,
     fence: boolean,
   ): GpuTexture | null;
+  // spr32 sprite frames
+  loadSpriteRGBA(
+    name: string,
+    width: number,
+    height: number,
+    data: Uint8Array,
+  ): GpuTexture | null;
   unregisterTexture(texture: GpuTexture): void;
   createFallbackTexture(tx: texture_t): void;
   loadExternalTexture(
@@ -301,7 +309,7 @@ export interface ModelUploader {
   checkAnisotropy(maxAnisotropy: number): void;
   // renderer cvars the loader reads
   novis(): number; // r_novis
-  fullbright(): boolean; // vid.fullbright
+  fullbright(): number; // vid.fullbright, the first fullbright index
   nolerpList(): string; // r_nolerp_list
 }
 
@@ -418,6 +426,15 @@ export interface ParticleSink {
   blobExplosion(org: Float32Array): void;
   lavaSplash(org: Float32Array): void;
   teleportSplash(org: Float32Array): void;
+  // DarkPlaces rain or snow in a box (part_script.ts)
+  particleWeather(
+    mins: Float32Array,
+    maxs: Float32Array,
+    dir: Float32Array,
+    count: number,
+    colour: number,
+    effect: "rain" | "snow",
+  ): void;
   clear(): void; // rClearParticles
 }
 
@@ -427,10 +444,18 @@ export interface RenderFeedback {
   readonly vpn: Float32Array; // [3]
   readonly vright: Float32Array; // [3]
   readonly vup: Float32Array; // [3]
-  rFrameCount: number; // 3D frames drawn (scr_showfps)
-  gpu_status: number; // r_gputime: 0 off, 1 timing, 2 no GPU timer on the device
-  gpu_samples: number; // frames with a GPU time (only grows)
-  gpu_total_ms: number; // their sum, in ms (the overlay averages differences)
+  readonly rFrameCount: number; // 3D frames drawn (scr_showfps)
+  readonly gpu_status: number; // r_gputime: 0 off, 1 timing, 2 no GPU timer
+  readonly gpu_samples: number; // frames with a GPU time (only grows)
+  readonly gpu_total_ms: number; // their sum, in ms (averaged as differences)
+}
+
+/** Web-only: the 3D view's depth and entity labels, width * height of each. */
+export interface ViewBuffers {
+  width: number;
+  height: number;
+  depth: Float32Array; // along the view axis, Quake units; 0 = nothing drawn
+  labels: Uint16Array; // index in clEntities; 0 = the world or nothing
 }
 
 /** The port the host and client call. core/ defines it; render/ implements it. */
@@ -456,6 +481,11 @@ export interface Renderer {
   renderView(frame: RenderFrame): void;
   /** SCR_UpdateScreen tail: rWarpScreen then rGammaCorrect. */
   endFrame(frame: RenderFrame): void;
+  /**
+   * Web-only: draws the last view again off screen and reads it back. Null
+   * while the view can't be drawn (warm-up, no view yet, WebXR).
+   */
+  readViewBuffers(width: number, height: number): Promise<ViewBuffers> | null;
   /** gl_texturemode changed the filter state (glUpdateTextureFiltering). */
   textureModeChanged(): void;
   shutdown(): void;
@@ -470,8 +500,8 @@ The frame, in order (the calls behind each step in brackets):
 1. Host frame: `clReadFromServer` advances `cl.time` (the frame's clock reads
    it through its getter), then parses. Parsing calls `renderer.particles.*`,
    sound starts and `renderer.session.translatePlayerSkin`.
-2. `SCR_UpdateScreen` calls `renderer.beginFrame(maxfps, timedemo, now)`
-   [`rCheckQuality`, `vidDynResFrame`].
+2. `ClientHost.renderFrame` calls `renderer.beginFrame(maxfps, timedemo, now)`
+   [`rCheckQuality`, `vidDynResFrame`], then `SCR_UpdateScreen`.
 3. `vRenderView` runs `vCalcRefdef`, then
    `const contents = renderer.beginView(r_refdef.vieworg)`. If `contents` is
    non-zero it calls `vSetContentsColor(contents)` and `vCalcBlend()` itself
@@ -511,7 +541,8 @@ Rules:
 
 - **Per-frame methods take no allocations.** `beginView` returns a number and
   writes only renderer state; `feedback` is preallocated; every other method
-  returns `void`.
+  returns `void`. `readViewBuffers` is the exception: web-only, on demand, not
+  per frame.
 - **The `r_fullbright` multiplayer lock** (`rSetupFrame`) reads
   `frame.maxclients`, as it reads `cl.maxclients` today.
 - **No three.js type appears in the port.** `camera` and `scene` stay inside the
@@ -541,7 +572,8 @@ arguments, and `hostFrametime` through `sSetCallbacks`. The listener replaces
 all three:
 
 - the client owns one `SoundListener`, binds it to sound once, and fills it
-  before `sUpdate`;
+  before `sUpdate`, which still takes the four vectors as arguments (the
+  listener's arrays);
 - with a renderer, the vectors are copied from `renderer.feedback`; with none
   (headless), they are left as allocated: zeros. That is what headless passed
   before: `r_origin`, `vpn`, `vright` and `vup` are written only by the
@@ -554,9 +586,10 @@ all three:
 Sound starts from the parser (`sStartSound`) use `viewentity` from the bound
 listener, so the listener must hold the current `cl.viewentity` from signon, not
 just at `sUpdate`. The client's listener (`clListener`, `cl_frame.ts`) does:
-`viewentity`, `worldmodel` and `frametime` are getters over `cl.viewentity`,
-`cl.worldmodel` and `hostFrametime`, so nothing has to write them. `worldmodel`
-is null unless connected, as C's `S_UpdateAmbientSounds` does nothing then.
+`viewentity`, `worldmodel`, `frametime` and `forceunderwater` are getters over
+`cl.viewentity`, `cl.worldmodel`, `hostFrametime` and `cl.forceunderwater`, so
+nothing has to write them. `worldmodel` is null unless connected, as C's
+`S_UpdateAmbientSounds` does nothing then.
 
 ### 2.5 Composition roots
 
@@ -570,22 +603,35 @@ is imported only by `engine_start.ts`. Today's three hosts become:
 ```js
 // src/app/render_browser.ts (new): the only importer of the implementation
 import { createThreeRenderer } from "../render/three_renderer.ts";
-export function rCreateBrowserRenderer(vid) {
-  return createThreeRenderer(vid); // { renderer, camera, scene }
+export function rCreateBrowserRenderer() {
+  return createThreeRenderer(); // { renderer, camera, scene }
 }
 
 // src/app/engine_start.ts (browser)
-const { renderer, camera, scene } = rCreateBrowserRenderer(vid);
-clHostRegister(platform, { renderer }); // Renderer.init registers the uploader
-await hostInit(params);
-xrInit(camera, scene);
+const browserRenderer = rCreateBrowserRenderer(); // camera, scene: getters
+const clhost = clHostRegister({
+  vid,
+  renderer: browserRenderer.renderer, // Renderer.init registers the uploader
+  game: clientGame,
+  // ... the platform's video, input, audio and autosave functions
+});
+await hostInit(parms, game, clhost);
+xrInit(browserRenderer.scene);
 
 // server/game_server.ts (dedicated): in Host_Init_Server, its own hostInit
 Mod_SetLoadClientAssets(false); // no clHostRegister, no renderer
 
 // src/app/headless_host.ts
 Mod_SetLoadClientAssets(false);
-clHostRegister(platform, { renderer: null });
+const clhost = clHostRegister({
+  vid,
+  renderer: null,
+  game: clientGame,
+  vidInit: (palette, gammaparm) =>
+    vidInit(palette, gammaparm, { headless: true }),
+  // ... the platform's other video, input and autosave functions
+});
+await hostInit(parms, game, clhost);
 ```
 
 - **Only `src/app/render_browser.ts` imports the three.js implementation**, and
@@ -593,8 +639,9 @@ clHostRegister(platform, { renderer: null });
   three; the implementation lives in `src/render/` (moved there by 2F); `games/`
   reaches the renderer only through the port it is handed.
 - **The headless host passes `null`**, which replaces its
-  `vidInit(…, { headless: true })` stub and
-  `SCR_SetExternals({ V_RenderView: noop })` (`headless_host.ts`).
+  `SCR_SetExternals({ V_RenderView: noop })` stub (`headless_host.ts`). It
+  still calls `vidInit(…, { headless: true })`, which returns before creating a
+  canvas or a three.js renderer.
   - **With no renderer, `SCR_UpdateScreen` skips `vRenderView` entirely**,
     exactly as the noop does today. This is required, not a detail: it is what
     keeps view computation off the headless host. `vCalcRefdef` writes
@@ -611,7 +658,7 @@ clHostRegister(platform, { renderer: null });
     check `agent_mcp` and the headless tests. Decision 4 chose this over keeping
     a stub renderer.
 - **`Mod_SetLoadClientAssets(false)`** is called by the dedicated and headless
-  hosts; draw-data work keys on `Mod_HasUploader()` (2.2).
+  hosts and the server worker; draw-data work keys on `Mod_HasUploader()` (2.2).
 
 ### 2.6 Fog state
 
@@ -704,7 +751,7 @@ export interface GameModule {
 }
 
 /** A 2D picture the draw functions take (gl_draw.ts qpic_t). */
-export type ClientPic = object | null;
+export type ClientPic = qpic_t | null;
 
 /** What the engine gives a game's client half. */
 export interface ClientServices {
@@ -905,6 +952,7 @@ export const quakeGame = {
 export const quakeClientGame = {
   createClient: createQuakeClient, // the menus, HUD and screen
   assets: quakeClientAssets,
+  agent: quakeAgent, // src/games/quake/agent_game.ts
   protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
 };
 ```
@@ -917,6 +965,7 @@ export interface ClientHost {
   readonly cls: ClientStatic; // the cls fields the host reads and writes
   readonly cl: ClientState; // the cl fields the host reads and writes
   readonly cl_name: { readonly string: string }; // _cl_name
+  cl_rate: { value: number }; // _cl_rate
   readonly cl_color: { readonly value: number }; // _cl_color
   readonly autosave: ClientAutosave | null; // the page's autosave, if any
 
@@ -941,6 +990,7 @@ export interface ClientHost {
   clEstablishConnection(host: string): Promise<boolean>;
   clNextDemo(): void;
   clStopPlayback(): void;
+  clClearSignons(): void; // starts the signon again (reconnect)
 }
 ```
 
@@ -964,9 +1014,9 @@ row):
   `sSetListener` (`snd_dma.ts`). `clHostRegister` binds the client's
   `clListener` (`cl_frame.ts`); a host with no client leaves it `null`.
 - **`SoundCallbacks`** (`src/platform/ports/audio_port.ts`): `sSetCallbacks`
-  takes `{ onUnlockAudio, onBlockSound, onUnblockSound }`, all optional; a
-  missing member leaves that callback as it was. The browser CD/BGM driver
-  (`cd_audio.ts`) installs them through `audio_port.setSoundCallbacks`.
+  takes `{ onUnlockAudio, onBlockSound, onUnblockSound }`, all required, or
+  null to unbind them. The browser CD/BGM driver (`cd_audio.ts`) installs them
+  through `audioPort.setSoundCallbacks`.
   `getHostFrametime` is gone: the listener's `frametime` replaced it (2.8).
 
 **The stub game** (`tests/stub_game_test.js`) is Phase 4's acceptance test. It
@@ -1047,9 +1097,9 @@ Where every measured read goes.
 for the client (C's `r_efrag.c`); it doesn't reach three and runs with or
 without a renderer. The client hands it its state with `R_Efrag_Init`,
 typed as `EfragClientState`, a structural view of what it reads:
-`{ freeEfrags: Efrag | null; worldmodel: model_t | null }`. The client passes
-`cl`, which satisfies it. `freeEfrags` is a list head the efrag code rewrites,
-so it must be the client's own object, not a copy.
+`{ readonly worldmodel: model_t | null; freeEfrags: Efrag | null }`. The
+client passes `cl`, which satisfies it. `freeEfrags` is a list head the efrag
+code rewrites, so it must be the client's own object, not a copy.
 
 ## 3. Migration
 
@@ -1140,8 +1190,8 @@ go the same way.
 ### 4.1 Hot-path allocation
 
 - **The frame and listener are allocated once.** No method in 2.1 to 2.4 returns
-  an object; `beginView` returns a number, and preallocated feedback carries the
-  rest.
+  an object, except the on-demand `readViewBuffers`; `beginView` returns a
+  number, and preallocated feedback carries the rest.
 - **`DebugServerView.edict(n)`** must return the existing edict, not a wrapper.
   It runs per edict per frame when `r_showbboxes` is set.
 
