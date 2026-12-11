@@ -24,7 +24,7 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | Fence textures | QS, IW | done | #253 |
 | Lit water (`r_litwater`) | QS, IW | done | #303 |
 | Entity `.scale` | QS, IW | done | #299, #473 |
-| Skyrooms | QSS, FTE | done | #868 |
+| Skyrooms | QSS, FTE | done | #868, #983 |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | #289 |
 | Alpha edge fix on `MF_HOLEY` skins, 8-bit sprites and replacement textures | QS, IW | partial | only world fences and 32-bit sprites have it |
 | `.pcx` and `.jpeg` images, and skybox faces in any image format | QS, IW, QSS | done | |
@@ -65,8 +65,6 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 ## Open issues
 
-- The skyroom view draws no scripted or classic particles, so rain or fire
-  placed there is missing; Quakespasm-Spiked draws them.
 - `r_part_adaptive` doesn't limit id's own particles.
 - Whether the order of alpha passes should follow Ironwail's
   `R_GetEffectiveAlphaMode` is not settled.
@@ -79,7 +77,7 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969, #972, #976, #979, #980 |
+| Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969, #972, #976, #979, #980, #983 |
 | FTE's stains on world surfaces (`r_stains`) | done | #970 |
 | A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
 
@@ -90,6 +88,9 @@ when it loaded (its lightmaps are then RGB), else grey.
 
 ## Decisions
 
+- With a skyroom on screen, rain and snow fall from the surfaces either view
+  sees. Quakespasm-Spiked rains only from those the skyroom's camera sees, so
+  the sky outside stops (#983).
 - Scripted particles add nothing while the game is paused.
   Quakespasm-Spiked keeps adding to a lightning beam, and spawns a type's
   `countextra` and `die 0` particles.

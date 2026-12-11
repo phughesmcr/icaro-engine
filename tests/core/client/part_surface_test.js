@@ -193,3 +193,15 @@ Deno.test("a full pool doesn't stop a later model's rain clock", () => {
     }
   });
 });
+
+Deno.test("it rains from a surface only the skyroom sees", () => {
+  const world = ceiling("sky1");
+  withLevel(world, () => {
+    // the view is frame 8, far off; the skyroom was frame 7, under the ceiling
+    const far = new Float32Array([9000, 0, 0]);
+    withEvenOdds(() => {
+      runSurfaceEmitters(world, 0.5, 1, 8, far, 7, eye);
+    });
+    assert(particles.count > 100, `${particles.count} drops`);
+  });
+});

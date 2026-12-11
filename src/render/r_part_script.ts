@@ -863,10 +863,15 @@ let oldTime = 0;
 
 /**
  * Moves the scripted particles on to the client's time and draws them. Drawing
- * the same time again, as timerefresh does, moves nothing.
+ * the same time again, as timerefresh does, moves nothing. `skyframecount` and
+ * `skyorg` are of the skyroom drawn before this view, so that it rains there.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles
  */
-export function rDrawScriptParticles(scene: THREE.Scene | null): void {
+export function rDrawScriptParticles(
+  scene: THREE.Scene | null,
+  skyframecount = -1,
+  skyorg: Float32Array | null = null,
+): void {
   const cl = r_bound.r_frame;
   if (cl === null || scene === null) return;
 
@@ -877,9 +882,27 @@ export function rDrawScriptParticles(scene: THREE.Scene | null): void {
     // loaded with the map, so that its first temp entity has them
     pscriptEnsureConfigs(world);
     const { rFrameCount } = rState;
-    runSurfaceEmitters(world, frametime, cl.time, rFrameCount, r_origin);
+    runSurfaceEmitters(
+      world,
+      frametime,
+      cl.time,
+      rFrameCount,
+      r_origin,
+      skyframecount,
+      skyorg,
+    );
   }
   pscriptUpdateParticles(world, frametime, cl.time);
+  rShowScriptParticles(scene);
+}
+
+/**
+ * Lays the scripted particles out for the view being drawn, without moving
+ * them: a skyroom's camera sees them from elsewhere
+ */
+export function rShowScriptParticles(scene: THREE.Scene): void {
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
 
   if (pictureGeneration !== pscriptGeneration()) {
     pictureGeneration = pscriptGeneration();
