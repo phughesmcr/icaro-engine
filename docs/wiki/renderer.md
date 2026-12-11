@@ -25,7 +25,7 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | Lit water (`r_litwater`) | QS, IW | done | #303 |
 | Entity `.scale` | QS, IW | done | #299, #473 |
 | Skyrooms | QSS, FTE | done | #868, #983 |
-| Scrolling sky computed per pixel (no sky ripples at `gl_subdivide_size` seams) | IW | done | #1041 |
+| Scrolling sky computed per pixel (no sky ripples at `gl_subdivide_size` seams); one polygon per sky face | IW, QS | done | #1041, #1059 |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | #289 |
 | Player colours on any alias entity whose `colormap` names a player (corpses), kept when the player leaves | QSS | done | #1045 |
 | Alpha edge fix on `MF_HOLEY` skins, 8-bit sprites and replacement textures | QS, IW | partial | only world fences and 32-bit sprites have it |
