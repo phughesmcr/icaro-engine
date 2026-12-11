@@ -102,7 +102,8 @@ under the GPL. For a game built on Icaro:
 
 The GPL covers the code only. LibreQuake has its own licences (BSD 3-clause art
 and maps, GPL-2 QuakeC). id's Quake data, which players add themselves, has id's
-terms, and its artwork and logo are id's art and marks.
+terms, and its artwork and logo are id's art and marks. Quake's palette, which
+Icaro's base ships, is public domain.
 [THIRD_PARTY.md](THIRD_PARTY.md) lists these and the other code and data Icaro
 ships or loads that it didn't write.
 
