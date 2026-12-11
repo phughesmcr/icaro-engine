@@ -148,7 +148,13 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - Cap each message at `NET_MAXMESSAGE` (64,000 bytes).
   - Cap the queued reliable bytes per peer.
   - Drop a peer whose hello doesn't arrive within 25 s of its offer, the
-    joiner's own connect deadline, so a joiner still trying isn't dropped.
+    joiner's own connect deadline, so a slow ICE isn't cut off; or within 5 s
+    of its reliable channel arriving, since a joiner sends its hello as soon as
+    the channel opens.
+  - Hold at most 8 peers that haven't been accepted. An offer past that drops
+    the oldest, so offers that never finish can't lock real joiners out; a
+    flood fast enough to push out a joiner still in ICE is for the lobby's rate
+    limits.
   - The server drivers do the same at the byte level; the engine has no per-peer
     limits of its own [code].
 - **Shared code:** the hello, handshake and sequence helpers in

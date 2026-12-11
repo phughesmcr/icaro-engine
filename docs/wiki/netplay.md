@@ -41,6 +41,7 @@ transports, rooms and lobby have no reference.
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
 | `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616, #1000; inbound only |
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |
+| Joiners that stall their handshake can't lock others out of a browser-hosted room | Icaro | done | #1002; past 8 the oldest is dropped, and a joiner with its channel open has 5 s to say hello |
 | Fake lag and loss, and a headless multi-client harness | Icaro | done | #597, #603 |
 
 Spectators are on [client](client.md), the 16-player limit on
@@ -89,8 +90,6 @@ Spectators are on [client](client.md), the 16-player limit on
 - With the server on the page (`host_serverworker 0`), the hidden-tab ticks
   don't run while the host is in WebXR, and a shown host stalled by real window
   occlusion hasn't been tried. (unchecked)
-- A joiner that gives up or never says hello holds one of the host's 8
-  handshaking slots for up to 25 s (#329), so a flood blocks new joiners.
 - How often connections need TURN is unknown, the bandwidth figures are
   estimates, and the escape message's 4 extra bytes are unmeasured. (unchecked)
 - Snapshots to joiners at the host's rate, up to 72 Hz, haven't been

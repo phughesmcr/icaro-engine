@@ -70,6 +70,7 @@ const TIMEOUTS = {
   connectMs: 1500,
   handshakeMs: 5000,
   hostHelloMs: 5000,
+  openHelloMs: 5000,
   pendingAcceptMs: 5000,
   closeFlushMs: 300,
   iceDisconnectMs: 100,
@@ -88,16 +89,22 @@ const ROOM = "ROOM1";
 // Relays signals between the joiner (this tab's client role, id joinerId) and
 // the host (this tab's host role, addressed by the room code), as the lobby
 // will. With relay off it only records them, for tests that play the joiner
-// by hand.
+// by hand. The host's signals to other ids (joiners played by hand) are only
+// recorded too. afterOffer, if set, runs once the joiner's offer is delivered.
 function makeLobby({ joinerId = "joiner1", relay = true } = {}) {
   const lobby = {
     log: [],
     relay,
+    afterOffer: null,
     send(to, kind, data) {
       lobby.log.push({ to, kind, data });
       if (lobby.relay !== true) return;
+      if (to !== ROOM && to !== joinerId) return;
       const from = to === ROOM ? joinerId : ROOM;
-      setTimeout(() => rtc.rtcHandleSignal(from, kind, data), 1);
+      setTimeout(() => {
+        rtc.rtcHandleSignal(from, kind, data);
+        if (kind === "offer" && lobby.afterOffer !== null) lobby.afterOffer();
+      }, 1);
     },
     iceServers() {
       return Promise.resolve([{ urls: "stun:stun.example.test" }]);
@@ -383,7 +390,7 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
   }
 });
 
-Deno.test("RTC: the host ignores offers while not listening, malformed and repeated ones, and past the handshaking cap", async () => {
+Deno.test("RTC: the host ignores offers while not listening and malformed ones, replaces repeated ones, and past the handshaking cap drops the oldest", async () => {
   const teardown = setup();
   try {
     const lobby = makeLobby({ relay: false });
@@ -417,6 +424,16 @@ Deno.test("RTC: the host ignores offers while not listening, malformed and repea
       8,
       "eight handshaking peers at most, one per id",
     );
+
+    // p0's repeat moved it to the back, so p8 pushed out p1, the oldest
+    const answered = (id) =>
+      lobby.log.some((m) => m.to === id && m.kind === "answer");
+    await waitFor(() => answered("p8"), 1000, "answer to p8");
+    await waitFor(() => answered("p7"), 1000, "answer to p7");
+    for (const id of ["p0", "p2", "p3", "p4", "p5", "p6"]) {
+      assert(answered(id), "answer to " + id);
+    }
+    assert(answered("p1") === false, "p1 was dropped before its answer");
 
     // Stopping drops the handshaking peers
     rtc.rtcListen(false);
@@ -508,6 +525,121 @@ Deno.test("RTC: a joiner that never says hello is dropped at the handshake timeo
         1000,
         "silent joiner's channel closed",
       );
+    });
+    assert(output.includes("handshake timed out"), "timeout logged: " + output);
+  } finally {
+    await teardown();
+  }
+});
+
+/** Bare offers from ids that will never take the answer, as a flood sends. */
+function floodOffers(tag, count = 8) {
+  for (let i = 0; i < count; i++) {
+    rtc.rtcHandleSignal(tag + i, "offer", {
+      type: "offer",
+      sdp: "v=0 stalled-" + tag + i,
+    });
+  }
+}
+
+Deno.test("RTC: offers that never finish ICE can't lock a real joiner out, nor push out an accepted one", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeLobby({ joinerId: "real" });
+    rtc.rtcSetSignaller(lobby);
+
+    floodOffers("stall");
+    assertEqual(
+      rtc.rtcGetStatsForTest().handshaking,
+      8,
+      "the flood holds every handshaking slot",
+    );
+
+    const { sock, serverSock } = await connect(lobby);
+    assertEqual(
+      rtc.rtcGetStatsForTest().handshaking,
+      7,
+      "the oldest stalled offer made room for the real joiner",
+    );
+
+    floodOffers("more");
+    await delay(50);
+    const stats = rtc.rtcGetStatsForTest();
+    assertEqual(stats.handshaking, 8, "the new flood holds every slot");
+    assertEqual(
+      stats.connections,
+      2,
+      "the accepted joiner stays (its socket and the host's)",
+    );
+
+    rtc.rtcQSendMessage(sock, message([7, 8]));
+    let got = [];
+    await waitFor(
+      () => {
+        got = got.concat(drain(serverSock).filter((m) => m !== 0));
+        return got.length > 0;
+      },
+      1000,
+      "the accepted joiner still reaches the host",
+    );
+    assertEqual(got[0].ret, 1, "a reliable message");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: joiners whose channels open but never say hello can't lock a real joiner out, and go soon", async () => {
+  const teardown = setup();
+  try {
+    // The hello deadline outlasts the real joiner's whole connect (1.5 s), so
+    // the silent joiners are still there when it offers; the offer deadline
+    // is far past both
+    rtc.rtcSetTimeouts({ openHelloMs: 2000, hostHelloMs: 20000 });
+    const lobby = makeLobby({ joinerId: "real" });
+    rtc.rtcSetSignaller(lobby);
+
+    const silent = [];
+    for (let i = 0; i < 8; i++) {
+      silent.push(await rawJoiner("silent" + i, lobby));
+    }
+    assertEqual(
+      rtc.rtcGetStatsForTest().handshaking,
+      8,
+      "the silent joiners hold every handshaking slot",
+    );
+
+    // One more offer while the real joiner is mid-ICE pushes out the oldest
+    // silent joiner, not the real one
+    lobby.afterOffer = () => {
+      lobby.afterOffer = null;
+      floodOffers("late", 1);
+    };
+
+    const { output } = await captureOutput(async () => {
+      const start = performance.now();
+      await connect(lobby);
+      assertEqual(lobby.afterOffer, null, "the late offer came");
+      const open = () =>
+        silent.filter((j) => j.reliable.readyState === "open").length;
+      await waitFor(() => open() <= 6, 500, "silent joiners pushed out");
+      assertEqual(
+        open(),
+        6,
+        "two silent joiners pushed out, one each for the real and late offers",
+      );
+      assert(
+        silent[0].reliable.readyState !== "open" &&
+          silent[1].reliable.readyState !== "open",
+        "the oldest two went",
+      );
+
+      // Well inside the 20 s from their offers
+      await waitFor(
+        () => silent.every((j) => j.reliable.readyState === "closed"),
+        5000,
+        "the rest dropped at the hello deadline",
+      );
+      assert(performance.now() - start < 8000, "before the offer deadline");
     });
     assert(output.includes("handshake timed out"), "timeout logged: " + output);
   } finally {
