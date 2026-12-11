@@ -8,6 +8,8 @@ import {
   type LightGrid,
   sampleLightGrid,
 } from "../core/model/bsp_lightgrid.ts";
+import { modLeafPVS } from "../core/model/mod_shared.ts";
+import { modPointInLeaf } from "../core/model/model.ts";
 import { SURF_DRAWTILED } from "../core/model/mod_types.ts";
 import {
   dotProduct,
@@ -326,12 +328,125 @@ export function rRemoveDlights(): void {
 // DYNAMIC LIGHTS
 
 /**
+ * r_dlightpvs: a dynamic light only lights what its own leaf can see. Not in
+ * id's engine, QuakeSpasm or Ironwail, where a dlight lights every surface and
+ * entity inside its radius, through walls (Quake Info Pool bug 12, "light
+ * shines through walls"). DarkPlaces limits a light to the leafs its own leaf's
+ * PVS reaches; this does the same for world surfaces (rMarkLights) and for
+ * entities (rDlightSeesLeaf). 0 is the old behaviour exactly. Registered in
+ * gl_rmisc.ts.
+ */
+export const r_dlightpvs: CvarDesc = {
+  name: "r_dlightpvs",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+// Each light slot's PVS row (a copy: the decompressed row is shared), with
+// the light origin and world it was taken for. Rebuilt only when the light
+// moves, so a static flash costs one decompress and a rocket one per frame.
+const _pvsRows: Uint8Array[] = [];
+const _pvsOrigin: Float32Array[] = [];
+const _pvsWorld: (Model | null)[] = [];
+// 1: the row filters (0: the light is unfiltered: solid leaf or no vis data)
+const _pvsFilters = new Uint8Array(MAX_DLIGHTS);
+for (let i = 0; i < MAX_DLIGHTS; i++) {
+  _pvsRows[i] = new Uint8Array(0);
+  _pvsOrigin[i] = new Float32Array(3);
+  _pvsWorld[i] = null;
+}
+// Stamp for rMarkLights: each light's marking run gets its own, so surfaces
+// need no clearing between lights or frames.
+let _pvsStamp = 0;
+
+/** Whether `r_dlightpvs` applies to `world`: it needs leafs and PVS data. */
+function dlightPvsApplies(world: Model | null): world is Model {
+  // `!= null`: a model built by hand (a test's) may lack the fields
+  return r_dlightpvs.value !== 0 && world != null && world.nodes != null &&
+    world.nodes.length > 0 && world.leafs != null && world.leafs.length > 1 &&
+    world.numleafs > 0;
+}
+
+/**
+ * The PVS row of dynamic light `slot`'s leaf in `world`, or null when it
+ * lights everything: r_dlightpvs is off, the world has no leafs, or the light
+ * is inside solid (leaf 0 sees all, as in Mod_LeafPVS).
+ */
+export function rDlightPvs(
+  slot: number,
+  light: DLight,
+  world: Model | null,
+): Uint8Array | null {
+  if (!dlightPvsApplies(world)) return null;
+  const origin = light.origin;
+  const cached = _pvsOrigin[slot];
+  if (
+    _pvsWorld[slot] !== world || cached[0] !== origin[0] ||
+    cached[1] !== origin[1] || cached[2] !== origin[2]
+  ) {
+    const leaf = modPointInLeaf(origin, world);
+    const bytes = (world.numleafs + 7) >> 3;
+    if (leaf === world.leafs![0]) {
+      _pvsFilters[slot] = 0;
+    } else {
+      let row = _pvsRows[slot];
+      if (row.length < bytes) row = _pvsRows[slot] = new Uint8Array(bytes);
+      row.set(modLeafPVS(leaf, world).subarray(0, bytes));
+      _pvsFilters[slot] = 1;
+    }
+    cached[0] = origin[0];
+    cached[1] = origin[1];
+    cached[2] = origin[2];
+    _pvsWorld[slot] = world;
+  }
+  return _pvsFilters[slot] !== 0 ? _pvsRows[slot] : null;
+}
+
+/**
+ * The PVS bit number of the leaf holding `origin` in `world`, for
+ * rDlightSeesLeaf; -1 when nothing is filtered (r_dlightpvs 0, or `origin` is
+ * inside solid).
+ */
+export function rDlightLeafBit(
+  origin: ArrayLike<number>,
+  world: Model | null,
+): number {
+  if (!dlightPvsApplies(world)) return -1;
+  return modPointInLeaf(origin, world)._leafIndex - 1;
+}
+
+/**
+ * Whether dynamic light `slot` reaches the leaf with PVS bit `leafBit` (from
+ * rDlightLeafBit): true when its own leaf sees it, or when nothing filters.
+ * Entities call this once per light in reach, so a flash in the next room
+ * does not light a monster on this side of the wall.
+ */
+export function rDlightSeesLeaf(
+  slot: number,
+  light: DLight,
+  world: Model | null,
+  leafBit: number,
+): boolean {
+  if (leafBit < 0) return true;
+  const pvs = rDlightPvs(slot, light, world);
+  return pvs === null || (pvs[leafBit >> 3] & (1 << (leafBit & 7))) !== 0;
+}
+
+/**
  * Deliberate deviation, from QuakeSpasm: takes the light's index rather than
  * its bit, and sets that bit in the surface's dlightbits word array, so more
  * than 32 lights (MAX_DLIGHTS) can be told apart. Also QuakeSpasm's
  * ("johnfitz -- rewritten to use LordHavoc's lighting speedup"): of a node's
  * surfaces, only those whose nearest point is within the light's radius are
  * marked, so the rest get no dynamic lightmap rebuilt. id marks them all.
+ *
+ * Deliberate deviation, from DarkPlaces, for the Quake Info Pool's "light
+ * shines through walls": with `pvs` (rDlightPvs, from the light's own leaf) a
+ * surface is only marked if a leaf in that PVS lists it, so a light does not
+ * reach a face on the far side of a wall. The leaves stamp their surfaces
+ * with `stamp` first, and the nodes mark them after their children, which
+ * leaves the marks the same as before without `pvs`.
  * @see WinQuake/gl_rlight.c R_MarkLights
  */
 export function rMarkLights(
@@ -339,8 +454,20 @@ export function rMarkLights(
   num: number,
   node: MNode | MLeaf,
   surfaces: MSurface[],
+  pvs: Uint8Array | null = null,
+  stamp = 0,
 ): void {
   if (node.contents < 0) {
+    if (pvs !== null) {
+      const leaf = node as MLeaf;
+      const bit = leaf._leafIndex - 1; // leaf 0 is solid and has no bit
+      const marks = leaf.firstmarksurface;
+      if (bit >= 0 && marks !== 0 && (pvs[bit >> 3] & (1 << (bit & 7))) !== 0) {
+        for (let i = 0; i < leaf.nummarksurfaces; i++) {
+          marks[i].dlightpvs = stamp;
+        }
+      }
+    }
     return;
   }
 
@@ -350,14 +477,17 @@ export function rMarkLights(
 
   // a node's children are never NULL (loadNodes)
   if (dist > light.radius) {
-    rMarkLights(light, num, (node as MNode).children[0]!, surfaces);
+    rMarkLights(light, num, (node as MNode).children[0]!, surfaces, pvs, stamp);
     return;
   }
 
   if (dist < -light.radius) {
-    rMarkLights(light, num, (node as MNode).children[1]!, surfaces);
+    rMarkLights(light, num, (node as MNode).children[1]!, surfaces, pvs, stamp);
     return;
   }
+
+  rMarkLights(light, num, (node as MNode).children[0]!, surfaces, pvs, stamp);
+  rMarkLights(light, num, (node as MNode).children[1]!, surfaces, pvs, stamp);
 
   const maxdist = light.radius * light.radius;
   // mark the polygons
@@ -368,6 +498,7 @@ export function rMarkLights(
   for (let i = 0; i < (node as MNode).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (surf === undefined) continue;
+    if (pvs !== null && surf.dlightpvs !== stamp) continue;
     const info = surf.texinfo ?? null;
     if (info === null) continue; // every BSP face has one (loadFaces)
 
@@ -408,9 +539,6 @@ export function rMarkLights(
 
     surf.dlightbits[word] |= bit;
   }
-
-  rMarkLights(light, num, (node as MNode).children[0]!, surfaces);
-  rMarkLights(light, num, (node as MNode).children[1]!, surfaces);
 }
 
 /**
@@ -445,7 +573,15 @@ export function rPushDlights(
       continue;
     }
     // a world with nodes has surfaces (modLoadBrushModel)
-    rMarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces!);
+    const pvs = rDlightPvs(i, l, worldmodel);
+    rMarkLights(
+      l,
+      i,
+      worldmodel.nodes[0],
+      worldmodel.surfaces!,
+      pvs,
+      pvs !== null ? ++_pvsStamp : 0,
+    );
   }
 }
 
