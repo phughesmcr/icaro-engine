@@ -18,7 +18,7 @@ interface SbarState {
   /**
    * Write-only, kept so the sbar.c reset sites still map 1:1. Its reader, the
    * `sbUpdates >= vid.numpages` early-out in sbarDraw, is left out: the
-   * canvas overlay is cleared every frame, so the HUD must redraw every frame.
+   * 2D list is rebuilt every frame, so the HUD must redraw every frame.
    * @see WinQuake/sbar.c sb_updates
    */
   sbUpdates: number;
