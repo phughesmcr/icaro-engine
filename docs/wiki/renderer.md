@@ -112,8 +112,15 @@ when it loaded (its lightmaps are then RGB), else grey.
   display values before gamma, as WinQuake's palette shift did; GLQuake,
   QuakeSpasm and Ironwail drop them. Tints are turned off with
   `gl_cshiftpercent` and its per-kind cvars (QuakeSpasm's; id's QuakeWorld has
-  `v_contentblend` and `gl_cshiftpercent`, which these cover). WebXR has no
-  gamma pass: there `gl_polyblend 0` still drops the tints.
+  `v_contentblend` and `gl_cshiftpercent`, which these cover); with every tint
+  at 0 there is no blend and no off-screen pass. The options menu has "Blend
+  all" and the per-kind rows, and no `gl_polyblend` row (it was "Screen
+  blends", an off switch that no longer turns tints off); `?gl_polyblend=0`
+  is still accepted and means the gamma-pass blend, so use
+  `?gl_cshiftpercent=0` for no flashes. `r_softemu`'s palette pass blends the
+  tints for either value; Ironwail's blends only with `gl_polyblend` non-zero,
+  so that too is part of this deviation. WebXR has no gamma pass: there
+  `gl_polyblend 0` still drops the tints.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
   GLQuake draws flash blends.
 - `r_dlightpvs 1` (default) keeps a dynamic light to the leafs its own leaf's
