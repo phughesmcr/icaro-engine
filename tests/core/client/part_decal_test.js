@@ -5,6 +5,7 @@ import {
   pscriptClipDecal,
   pscriptUpdateDecals,
   r_decal_noperpendicular,
+  r_part_maxdecals,
 } from "../../../src/core/client/part_decal.ts";
 import { ParticleType } from "../../../src/core/client/part_type.ts";
 import { SURF_DRAWTURB } from "../../../src/core/model/mod_types.ts";
@@ -145,4 +146,21 @@ Deno.test("a splat's mark stays 20 s before it fades", () => {
   pscriptUpdateDecals(1, decals.die[0] - 1);
   assertNear(decals.rgba[3], alpha - 0.5, 1e-6, "fading");
   pscriptClearDecals();
+});
+
+Deno.test("r_part_maxdecals sizes the pool at the next mark", () => {
+  try {
+    pscriptClearDecals();
+    r_part_maxdecals.value = 1;
+    mark(floor(), 8);
+    assertEqual(decals.capacity, 1);
+    assertEqual(decals.count, 1, "one of the mark's two triangles");
+    r_part_maxdecals.value = 0;
+    mark(floor(), 8);
+    assertEqual(decals.capacity, 1, "no fewer than one");
+  } finally {
+    r_part_maxdecals.value = 8192;
+    mark(floor(), 8);
+    pscriptClearDecals();
+  }
 });

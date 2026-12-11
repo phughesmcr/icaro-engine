@@ -40,7 +40,10 @@ import {
   LEGACY_NAMES,
   type ParticleSound,
   ParticleType,
+  pscriptClearRunList,
+  pscriptEnterRunList,
 } from "./part_type.ts";
+import { rAvertexNormals } from "../common/anorms.ts";
 import {
   pscriptImportEffectInfo,
   pscriptParseParticleFont,
@@ -56,10 +59,10 @@ import {
 } from "../common/mathlib.ts";
 import {
   decals,
-  MAX_SCRIPT_DECALS,
   pscriptClearDecals,
   pscriptClipDecal,
   pscriptUpdateDecals,
+  r_part_maxdecals,
 } from "./part_decal.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
@@ -286,7 +289,7 @@ function partInfoF(): void {
       " free, " + traces + " traces.\n",
   );
   conPrintf(
-    decals.count + " decals, " + (MAX_SCRIPT_DECALS - decals.count) +
+    decals.count + " decals, " + (decals.capacity - decals.count) +
       " free.\n",
   );
 }
@@ -295,6 +298,7 @@ export function pscriptInit(): void {
   cvarRegisterVariable(r_part_density);
   cvarRegisterVariable(r_bouncysparks);
   cvarRegisterVariable(r_particle_tracelimit);
+  cvarRegisterVariable(r_part_maxdecals);
   cvarRegisterVariable(r_part_sparks);
   cvarRegisterVariable(r_part_sparks_trifan);
   cvarRegisterVariable(r_part_sparks_textured);
@@ -383,6 +387,7 @@ function recolour(config: string, name: string): ParticleType | null {
     key,
     colorIndex: Number(codes[1]),
     colorRand: Number(codes[2]),
+    running: false,
   });
   types.set(key, t);
   return t;
@@ -405,7 +410,6 @@ function setVec3(out: Float32Array, args: string[]): void {
   for (let i = 0; i < 3; i++) out[i] = Number(args[i] ?? 0) || 0;
 }
 
-/** The `spawnmode`s drawn apart from the box, in `spawnMode`'s order from 1 */
 /** by `spawnMode`, from 1; 0 is the box */
 const SPAWN_MODES = [
   "circle",
@@ -416,6 +420,7 @@ const SPAWN_MODES = [
   "telebox",
   "lavasplash",
   "distball",
+  "syncfield",
 ];
 const BOX = 0,
   CIRCLE = 1,
@@ -425,7 +430,8 @@ const BOX = 0,
   TRACER = 5,
   TELEBOX = 6,
   LAVASPLASH = 7,
-  DISTBALL = 8;
+  DISTBALL = 8,
+  FIELD = 9;
 
 /**
  * `sound name [volume attenuation pitch delay weight]`, or `name=value` for
@@ -743,6 +749,10 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       break;
     case "spawnmode":
       t.spawnMode = SPAWN_MODES.indexOf(args[0] ?? "") + 1;
+      if (t.spawnMode === FIELD) {
+        t.spawnParam1 = 16;
+        t.spawnParam2 = 0;
+      }
       if (n > 1) t.spawnParam1 = b;
       if (n > 2) t.spawnParam2 = Number(args[2]) || 0;
       break;
@@ -1302,6 +1312,7 @@ export function pscriptClearParticles(): void {
   emitters.clear();
   emitterWait.clear();
   pscriptClearDecals();
+  pscriptClearRunList();
   types.clear();
   forgetLookups();
   loadedDesc = null;
@@ -1696,6 +1707,38 @@ function gridShape(t: ParticleType, i: number): void {
   _shape[5] = vz * speed * t.spawnVelVert;
 }
 
+/** each normal's two turning speeds, made for the first `syncfield` */
+const _avelocities = new Float32Array(rAvertexNormals.length * 2);
+
+/**
+ * `syncfield`: a ball of the 162 model normals, each with an arm turning at
+ * its own speeds
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ApplyOrgVel
+ */
+function fieldShape(t: ParticleType, i: number, time: number): void {
+  if (_avelocities[0] === 0 && _avelocities[1] === 0) {
+    for (let n = 0; n < _avelocities.length; n++) {
+      _avelocities[n] = Math.floor(Math.random() * 256) * 0.01;
+    }
+  }
+  const j = i % rAvertexNormals.length;
+  const m = Math.floor(i / rAvertexNormals.length);
+  const yaw = time * _avelocities[j * 2] + m;
+  const pitch = time * _avelocities[j * 2 + 1] + m;
+  const x = Math.cos(pitch) * Math.cos(yaw);
+  const y = Math.cos(pitch) * Math.sin(yaw);
+  const z = -Math.sin(pitch);
+  const pulse = t.spawnParam2 * Math.sin(time + j + m);
+  const out = t.areaSpread + pulse;
+  const normal = rAvertexNormals[j];
+  _shape[0] = normal[0] * out + x * t.spawnParam1;
+  _shape[1] = normal[1] * out + y * t.spawnParam1;
+  _shape[2] = normal[2] * (t.areaSpreadVert + pulse) + z * t.spawnParam1;
+  _shape[3] = x * t.spawnVel;
+  _shape[4] = y * t.spawnVel;
+  _shape[5] = z * t.spawnVelVert;
+}
+
 /**
  * `_shape` for particle `i` of a spawn at a point; `angle` is its place on a
  * `uniformcircle`
@@ -1706,6 +1749,7 @@ function pointShape(
   i: number,
   angle: number | null,
   velScale: number,
+  time: number,
 ): void {
   _shape[6] = t.orgAdd + Math.random() * t.randomOrgAdd;
   _shape[7] = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
@@ -1714,6 +1758,8 @@ function pointShape(
     gridShape(t, i);
   } else if (mode === DISTBALL) {
     distBallShape(t, t.areaSpreadVert === 0);
+  } else if (mode === FIELD) {
+    fieldShape(t, i, time);
   } else if (angle !== null) {
     setShape(t, Math.cos(angle), Math.sin(angle), 0);
   } else if (mode === BOX || mode === UNICIRCLE) {
@@ -1891,8 +1937,9 @@ function spawn(
   const step = circleStep(t, pcount);
   for (let i = 0; i < pcount && p.count < room(); i++) {
     const angle = step === null ? null : step * i;
-    pointShape(t, i, angle, velScale);
+    pointShape(t, i, angle, velScale, time);
     spawnOne(org, t, colorIndex, time);
+    pscriptEnterRunList(t, false);
     if (t.beam) {
       p.beamS[p.count - 1] = i;
       if (i > 0) linkBeam(p.count - 2, p.count - 1);
@@ -2091,8 +2138,9 @@ export function pscriptEmit(
     let n = 0;
     for (; n < count && p.count < room(); n++) {
       const angle = step === null ? null : step * n;
-      pointShape(t, n, angle, dirLength);
+      pointShape(t, n, angle, dirLength, time);
       spawnOne(org, t, t.colorIndex, time);
+      pscriptEnterRunList(t, false);
       if (t.beam) {
         p.beamS[p.count - 1] = n;
         if (n > 0) linkBeam(p.count - 2, p.count - 1);
@@ -2240,6 +2288,7 @@ function drawTrail(
         t.colorIndex + ((turns & 4) << 1) :
         t.colorIndex;
       spawnOne(_trailOrg, t, colour, time);
+      pscriptEnterRunList(t, true);
       if (t.countRand !== 0) {
         const jitter = Math.random() / t.countRand;
         ahead += jitter;

@@ -20,6 +20,7 @@ import {
   addColourVariation,
   applyRamp,
   type ParticleType,
+  pscriptEnterRunList,
 } from "./part_type.ts";
 
 /**
@@ -29,27 +30,47 @@ import {
  */
 export const r_decal_noperpendicular = new Cvar("r_decal_noperpendicular", "1");
 
-/** In triangles: QSS's default `r_part_maxdecals` */
-export const MAX_SCRIPT_DECALS = 8192;
+/**
+ * In triangles; a new size takes hold at the next mark
+ * @see Quakespasm-Spiked Quake/r_part_fte.c r_part_maxdecals
+ */
+export const r_part_maxdecals = new Cvar("r_part_maxdecals", "8192");
+/** @see Quakespasm-Spiked Quake/r_part_fte.c MAX_DECALS */
+const MAX_DECALS = 1 << 18;
+
+/** The pool's arrays, for `size` triangles */
+function pool(size: number) {
+  return {
+    capacity: size,
+    /** relative to the entity's origin, where there is one */
+    vertex: new Float32Array(size * 9),
+    texcoord: new Float32Array(size * 6),
+    /** each corner's share of the alpha */
+    fade: new Float32Array(size * 3),
+    /** sRGB colour and alpha, 0 to 1 */
+    rgba: new Float32Array(size * 4),
+    die: new Float64Array(size),
+    type: new Array<ParticleType | null>(size).fill(null),
+    /** the brush entity it is on, or null for the world */
+    entity: new Array<Entity | null>(size).fill(null),
+  };
+}
 
 /** The live decals, a triangle each, in no order */
-export const decals = {
-  count: 0,
-  /** relative to the entity's origin, where there is one */
-  vertex: new Float32Array(MAX_SCRIPT_DECALS * 9),
-  texcoord: new Float32Array(MAX_SCRIPT_DECALS * 6),
-  /** each corner's share of the alpha */
-  fade: new Float32Array(MAX_SCRIPT_DECALS * 3),
-  /** sRGB colour and alpha, 0 to 1 */
-  rgba: new Float32Array(MAX_SCRIPT_DECALS * 4),
-  die: new Float64Array(MAX_SCRIPT_DECALS),
-  type: new Array<ParticleType | null>(MAX_SCRIPT_DECALS).fill(null),
-  /** the brush entity it is on, or null for the world */
-  entity: new Array<Entity | null>(MAX_SCRIPT_DECALS).fill(null),
-};
+export const decals = { count: 0, ...pool(8192) };
 
 /** The next decals to give up when the pool is full */
 let recycle = 0;
+
+/** Makes the pool anew if r_part_maxdecals isn't what it was made for */
+function sizePool(): void {
+  const wanted = Math.trunc(r_part_maxdecals.value);
+  const size = Math.max(1, Math.min(wanted, MAX_DECALS));
+  if (size === decals.capacity) return;
+  Object.assign(decals, pool(size));
+  decals.count = 0;
+  recycle = 0;
+}
 
 export function pscriptClearDecals(): void {
   decals.count = 0;
@@ -138,6 +159,7 @@ function addTriangle(
 ): void {
   const t = _mark.type!;
   const n = decals.count++;
+  pscriptEnterRunList(t, true);
   for (let i = 0; i < 3; i++) {
     const from = (i === 0 ? a : i === 1 ? b : c) * 3;
     let s = 0, u = 0, depth = 0;
@@ -209,7 +231,7 @@ function markSurface(model: model_t, surf: msurface_t): void {
     input = output;
     output = swap;
   }
-  for (; count > 2 && decals.count < MAX_SCRIPT_DECALS; count--) {
+  for (; count > 2 && decals.count < decals.capacity; count--) {
     addTriangle(input, 0, count - 2, count - 1);
   }
 }
@@ -250,6 +272,7 @@ export function pscriptClipDecal(
   time: number,
   anyCell = true,
 ): void {
+  sizePool();
   if (!(size > 0) || model.nodes === null) return;
   _mark.type = t;
   _mark.entity = entity;
@@ -296,10 +319,10 @@ const _scale = new Float32Array(1);
 export function pscriptUpdateDecals(frametime: number, time: number): void {
   if (frametime <= 0) return;
   // a full pool gives up some, so that new ones show
-  if (decals.count >= MAX_SCRIPT_DECALS) {
+  if (decals.count >= decals.capacity) {
     for (let i = 0; i < 256; i++) {
       decals.die[recycle] = -1;
-      recycle = (recycle + 1) % MAX_SCRIPT_DECALS;
+      recycle = (recycle + 1) % decals.capacity;
     }
   }
   for (let n = decals.count - 1; n >= 0; n--) {
