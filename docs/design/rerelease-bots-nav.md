@@ -114,8 +114,8 @@ What is inferred:
   target. Elevator and manual jump: a point to one side of the source (where
   to wait or approach, perhaps), the source node's origin, and the target's.
 - **Edicts** tie a link to a brush entity it waits on. Their boxes are a
-  brush model's bounds widened by 2 units on every side, at some position of
-  the entity: of the 478 edicts in the shipped graphs, 215 sit at the model's
+  brush model's bounds widened by 2 units on every side (a trigger's by 1),
+  at some position of the entity: of the 478 edicts in the shipped graphs, 215 sit at the model's
   map position, 176 differ only in height (plats, lifts, doors) and 87 are
   elsewhere, every one of those the size of a button, train or secret door
   (which move). The trailing
@@ -133,10 +133,10 @@ with no edict table; the loader refuses them.
 
 `src/core/model/kex_nav.ts` (PR 1) is a pure parser: `parseKexNav(bytes)`
 returns typed arrays (per node, per link, per traversal, per edict, plus a
-link-to-edict index) or throws `KexNavError` with a code. It knows no paths
-and imports nothing.
+link-to-edict index) or throws `KexNavError` with a code. It imports
+nothing; `kexNavFileName` gives a map's `.nav` path.
 
-Loading for a map (PR 2):
+Loading for a map (PR 2, `src/core/server/sv_nav.ts`):
 
 - The file is `bots/navigation/<map>.nav`, as KEX and the Quake II
   rerelease name it, and only from a search path at least as high as the one
@@ -148,18 +148,31 @@ Loading for a map (PR 2):
   `maps/<map>.bsp`, as it does `.lit` and `.ent`, so the server finds it
   synchronously at spawn, in the page or a Worker. The dedicated server reads
   it from disk.
-- The server loads it in `svSpawnServer` after the entities have spawned,
-  into a server-owned `svNav` that the next spawn replaces. A missing file is
-  silent; a broken one prints the `KexNavError` message once and the map runs
-  without a graph.
-- Edicts are resolved then, against brush entities (`model` `*n`) whose
-  model is the box's size (within 2.5 units per axis): the one whose
-  `absmin`/`absmax` match the box, else one with the same horizontal
-  footprint, else the nearest. An edict with no same-sized entity leaves its
-  link usable. (**inferred**; against the shipped maps every edict has a
-  same-sized candidate)
-- A spatial grid of node indices (cells of 256 units) answers "nearest node"
-  without a scan; it is built once per map.
+- The server loads it in `svSpawnServer` once `edLoadFromFile` has spawned
+  the entities (before the first physics frames), into `sv.nav`, which the
+  next spawn's fresh `Server` drops. A missing file is silent; a broken one
+  prints the `KexNavError` message once and the map runs without a graph.
+- Edicts are resolved then. The candidates are the entities with a brush
+  model (`*n`) and those with no model but a box: triggers, which drop their
+  model once `setmodel` has sized them, and which the graphs tie links to
+  (shootable `trigger_once`s and `trigger_multiple`s). A candidate's box is
+  its origin plus `mins` and `maxs`; it must be the edict's box, less 2
+  units a side, within 2.5 units per axis. Of those: the one at the same
+  place (every coordinate within 1 unit), else one with the same horizontal
+  footprint, else the nearest by centre, the first in edict order on a tie.
+  An edict with no same-sized entity is left unresolved (-1) and its link
+  usable. Each resolved edict keeps the entity's edict number and
+  `modelindex`, so a reader can check the slot after a loaded game has
+  replaced the entities. (**inferred**) Against all 67 shipped map graphs,
+  spawned at the default skill: of 478 edicts, 348 match in place, 36 by
+  footprint, 91 by nearness (53 of those had more than one same-sized
+  candidate, so the nearest is a guess) and 3 not at all: two whose
+  submodel (a plat, a button) has no entity once the map has spawned, and
+  one (in e2m6) that no submodel fits. Matching after the first physics
+  frames instead does no better.
+- A grid of node indices over x and y (cells of 256 units) answers
+  "nearest node within a distance, among those a test accepts" by rings of
+  cells, without a scan or an allocation; it is built once per map.
 - `src/core/` can't name Quake content, so the path lives in the engine
   layer as KEX's convention, not a game's; `deno task layers` must pass.
 
