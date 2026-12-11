@@ -32,7 +32,7 @@ for building the engine itself. All of it is Icaro's own.
 | Fair-play benchmark profile | missing | `attack` aims for the agent |
 | Rerelease `.nav` loader, MCP App view | missing | |
 | Scripted dev sessions, headless or browser | done | `deno task dev-run`, `dev-tour`; #516, #523 |
-| Dev MCP server; inspect cvars, edicts and views | done | `deno task dev-mcp`; #514, #542; `open`'s `checkout` runs a worktree's code |
+| Dev MCP server; inspect cvars, edicts and views | done | `deno task dev-mcp`; #514, #542; `open`'s `checkout` runs a worktree's code (#1009) |
 | Compare a build or a benchmark with a commit | done | `dev-compare`, `bench-ab`; #541, #543 |
 
 ## Open issues
