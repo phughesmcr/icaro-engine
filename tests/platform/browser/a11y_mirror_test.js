@@ -1,15 +1,15 @@
 import {
   A11Y_ANNOUNCE_MS,
-  A11y_CenterPrint,
-  A11y_Frame,
-  A11y_Init,
   A11Y_MENU_POLL_MS,
-  A11y_Prompt,
   A11Y_QUEUE_MAX,
   A11Y_REPEAT_MS,
-  A11y_RowText,
-  A11y_ServerPrint,
-  A11y_Shutdown,
+  a11yCenterPrint,
+  a11yFrame,
+  a11yInit,
+  a11yPrompt,
+  a11yRowText,
+  a11yServerPrint,
+  a11yShutdown,
 } from "../../../src/platform/browser/a11y_mirror.ts";
 import { Agent_CleanText } from "../../../src/core/agent/agent.ts";
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
@@ -96,7 +96,7 @@ const row = (id, label, value = null) => ({ id, label, value });
 
 // The mirror over a fake page and a game the test changes
 function setup() {
-  A11y_Shutdown();
+  a11yShutdown();
   const doc = fakeDocument();
   const state = {
     menu: null, // { menu, cursor, grab, rows } while a menu is open
@@ -108,7 +108,7 @@ function setup() {
     health: 100,
     intermission: 0,
   };
-  A11y_Init({
+  a11yInit({
     menuOpen: () => state.menu !== null,
     menu: () => {
       state.menuReads++;
@@ -157,7 +157,7 @@ Deno.test("the live regions are in the page, empty and polite or assertive", () 
   assertEquals(status.textContent, "");
   assertEquals(alert.textContent, "");
   assert(doc.byId("a11y-mirror").style.cssText.includes("clip-path"));
-  A11y_Shutdown();
+  a11yShutdown();
   assertEquals(doc.body.children.length, 0);
 });
 
@@ -166,71 +166,71 @@ Deno.test("a new level is announced by its title, or its map name", () => {
   state.level = {};
   state.title = "the Slipgate Complex";
   state.map = "maps/e1m1.bsp";
-  A11y_Frame(0);
+  a11yFrame(0);
   assertEquals(status.textContent, "Level: the Slipgate Complex");
 
   state.level = {};
   state.title = "";
   state.map = "maps/lq_e1m2.bsp";
-  A11y_Frame(A11Y_ANNOUNCE_MS);
+  a11yFrame(A11Y_ANNOUNCE_MS);
   assertEquals(status.textContent, "Level: lq_e1m2");
 
   // The same world loaded again, after a restart
   state.level = null;
-  A11y_Frame(A11Y_ANNOUNCE_MS + 1);
+  a11yFrame(A11Y_ANNOUNCE_MS + 1);
   state.level = {};
-  A11y_Frame(A11Y_REPEAT_MS * 3);
+  a11yFrame(A11Y_REPEAT_MS * 3);
   assertEquals(status.history.length, 3);
 });
 
 Deno.test("centerprints and server lines are read as plain text", () => {
   const { status } = setup();
   // Gold characters, bar graphics and line breaks
-  A11y_CenterPrint("\x1d\x1e\x1f\nThis door opens\n  \xe5lsewhere\n");
-  A11y_Frame(0);
+  a11yCenterPrint("\x1d\x1e\x1f\nThis door opens\n  \xe5lsewhere\n");
+  a11yFrame(0);
   assertEquals(status.textContent, "This door opens elsewhere");
 
   // QuakeC prints a pickup in pieces
-  A11y_ServerPrint("You receive ");
-  A11y_ServerPrint("25");
-  A11y_Frame(A11Y_ANNOUNCE_MS);
+  a11yServerPrint("You receive ");
+  a11yServerPrint("25");
+  a11yFrame(A11Y_ANNOUNCE_MS);
   assertEquals(status.textContent, "This door opens elsewhere");
-  A11y_ServerPrint(" health\n");
-  A11y_ServerPrint("\x01player: hello\n");
-  A11y_Frame(A11Y_ANNOUNCE_MS * 2);
+  a11yServerPrint(" health\n");
+  a11yServerPrint("\x01player: hello\n");
+  a11yFrame(A11Y_ANNOUNCE_MS * 2);
   assertEquals(status.textContent, "You receive 25 health. player: hello");
 });
 
 Deno.test("the server's unended version line does not join the next one", () => {
   const { state, status } = setup();
-  A11y_ServerPrint("\x02\nVERSION 1.09 SERVER (62091 CRC)");
+  a11yServerPrint("\x02\nVERSION 1.09 SERVER (62091 CRC)");
   state.level = {};
   state.title = "Start";
-  A11y_Frame(0);
-  A11y_ServerPrint("godmode ON\n");
-  A11y_Frame(A11Y_ANNOUNCE_MS);
+  a11yFrame(0);
+  a11yServerPrint("godmode ON\n");
+  a11yFrame(A11Y_ANNOUNCE_MS);
   assertEquals(status.history, ["Level: Start", "godmode ON"]);
 });
 
 Deno.test("nothing a demo says is announced", () => {
   const { state, status } = setup();
   state.demo = true;
-  A11y_CenterPrint("the demo's message");
-  A11y_ServerPrint("You got the shells\n");
-  A11y_Frame(0);
+  a11yCenterPrint("the demo's message");
+  a11yServerPrint("You got the shells\n");
+  a11yFrame(0);
   assertEquals(status.history.length, 0);
 });
 
 Deno.test("the polite region is written at most once an interval", () => {
   const { status } = setup();
-  A11y_CenterPrint("one");
-  A11y_Frame(0);
-  A11y_CenterPrint("two");
-  A11y_CenterPrint("three");
-  A11y_CenterPrint("three");
-  for (let t = 16; t < A11Y_ANNOUNCE_MS; t += 16) A11y_Frame(t);
+  a11yCenterPrint("one");
+  a11yFrame(0);
+  a11yCenterPrint("two");
+  a11yCenterPrint("three");
+  a11yCenterPrint("three");
+  for (let t = 16; t < A11Y_ANNOUNCE_MS; t += 16) a11yFrame(t);
   assertEquals(status.history, ["one"]);
-  A11y_Frame(A11Y_ANNOUNCE_MS);
+  a11yFrame(A11Y_ANNOUNCE_MS);
   assertEquals(status.history, ["one", "two. three"]);
 });
 
@@ -238,22 +238,22 @@ Deno.test("a repeated message is dropped until the repeat time has passed", () =
   const { status } = setup();
   // A door says this on every touch
   for (let t = 0; t < A11Y_REPEAT_MS; t += 500) {
-    A11y_CenterPrint("This door opens elsewhere");
-    A11y_Frame(t);
+    a11yCenterPrint("This door opens elsewhere");
+    a11yFrame(t);
   }
   assertEquals(status.history.length, 1);
-  A11y_CenterPrint("This door opens elsewhere");
-  A11y_Frame(A11Y_REPEAT_MS);
+  a11yCenterPrint("This door opens elsewhere");
+  a11yFrame(A11Y_REPEAT_MS);
   assertEquals(status.history.length, 2);
 });
 
 Deno.test("a flood keeps the engine's messages over server chatter", () => {
   const { status } = setup();
-  A11y_CenterPrint("first");
-  A11y_Frame(0);
-  A11y_CenterPrint("You found a secret area!");
-  for (let i = 0; i < 20; i++) A11y_ServerPrint("line " + i + "\n");
-  A11y_Frame(A11Y_ANNOUNCE_MS);
+  a11yCenterPrint("first");
+  a11yFrame(0);
+  a11yCenterPrint("You found a secret area!");
+  for (let i = 0; i < 20; i++) a11yServerPrint("line " + i + "\n");
+  a11yFrame(A11Y_ANNOUNCE_MS);
   const said = status.textContent;
   assert(said.startsWith("You found a secret area! "), said);
   assert(said.includes("line 19"), said);
@@ -264,33 +264,33 @@ Deno.test("death is announced at once, assertively, and holds the rest back", ()
   const { state, status, alert } = setup();
   state.level = {};
   state.title = "Start";
-  A11y_Frame(0);
+  a11yFrame(0);
 
   state.health = -5;
-  A11y_ServerPrint("player was ventilated by a Grunt\n");
-  A11y_Frame(A11Y_ANNOUNCE_MS * 2);
+  a11yServerPrint("player was ventilated by a Grunt\n");
+  a11yFrame(A11Y_ANNOUNCE_MS * 2);
   assertEquals(alert.textContent, "You died.");
   assertEquals(status.textContent, "Level: Start");
-  A11y_Frame(A11Y_ANNOUNCE_MS * 3);
+  a11yFrame(A11Y_ANNOUNCE_MS * 3);
   assertEquals(status.textContent, "player was ventilated by a Grunt");
   assertEquals(alert.history, ["You died."]);
 
   // The next death is a change again
   state.health = 100;
-  A11y_Frame(A11Y_ANNOUNCE_MS * 4);
+  a11yFrame(A11Y_ANNOUNCE_MS * 4);
   state.health = 0;
-  A11y_Frame(A11Y_ANNOUNCE_MS * 5);
+  a11yFrame(A11Y_ANNOUNCE_MS * 5);
   assertEquals(alert.history, ["You died.", "", "You died."]);
 });
 
 Deno.test("a y/n question is said at once, in a demo too", () => {
   const { state, alert } = setup();
   state.demo = true;
-  A11y_Prompt("Are you sure you want to\nstart a new game?\n");
-  A11y_Prompt(""); // answered
-  A11y_Prompt("Are you sure you want to\nstart a new game?\n");
-  A11y_Prompt("");
-  A11y_Prompt("Reset all controls. Continue? (y/n)\n");
+  a11yPrompt("Are you sure you want to\nstart a new game?\n");
+  a11yPrompt(""); // answered
+  a11yPrompt("Are you sure you want to\nstart a new game?\n");
+  a11yPrompt("");
+  a11yPrompt("Reset all controls. Continue? (y/n)\n");
   assertEquals(alert.history, [
     "Are you sure you want to start a new game? Press y or n.",
     "",
@@ -303,9 +303,9 @@ Deno.test("a y/n question is said at once, in a demo too", () => {
 Deno.test("the intermission is announced with kills and secrets", () => {
   const { state, status } = setup();
   state.level = {};
-  A11y_Frame(0);
+  a11yFrame(0);
   state.intermission = 1;
-  A11y_Frame(A11Y_ANNOUNCE_MS);
+  a11yFrame(A11Y_ANNOUNCE_MS);
   assertEquals(
     status.textContent,
     "Level complete. Kills 3 of 10, secrets 1 of 2.",
@@ -315,7 +315,7 @@ Deno.test("the intermission is announced with kills and secrets", () => {
 Deno.test("the menu is a listbox whose active option follows the cursor", () => {
   const { state, list, doc } = setup();
   state.menu = options(0);
-  A11y_Frame(0);
+  a11yFrame(0);
   assertEquals(list.hidden, false);
   assertEquals(list.attributes["aria-label"], "Options menu");
   assertEquals(list.children.map((c) => c.textContent), [
@@ -330,7 +330,7 @@ Deno.test("the menu is a listbox whose active option follows the cursor", () => 
   assert(doc.activeElement === list);
 
   state.menu = options(1);
-  A11y_Frame(A11Y_MENU_POLL_MS);
+  a11yFrame(A11Y_MENU_POLL_MS);
   assertEquals(
     list.attributes["aria-activedescendant"],
     "a11y-row-options.gamma",
@@ -339,7 +339,7 @@ Deno.test("the menu is a listbox whose active option follows the cursor", () => 
   assertEquals(list.children[1].attributes["aria-selected"], "true");
 
   state.menu = null;
-  A11y_Frame(A11Y_MENU_POLL_MS * 2);
+  a11yFrame(A11Y_MENU_POLL_MS * 2);
   assertEquals(list.hidden, true);
   assertEquals(list.children.length, 0);
   assertEquals(list.attributes["aria-label"], undefined);
@@ -349,17 +349,17 @@ Deno.test("the menu is a listbox whose active option follows the cursor", () => 
 Deno.test("an open menu is read on a throttle and written only when it changes", () => {
   const { state, doc } = setup();
   state.menu = options(0);
-  for (let t = 0; t < 1000; t += 10) A11y_Frame(t);
+  for (let t = 0; t < 1000; t += 10) a11yFrame(t);
   assertEquals(state.menuReads, 1000 / A11Y_MENU_POLL_MS);
   const writes = doc.writes;
-  for (let t = 1000; t < 3000; t += 10) A11y_Frame(t);
+  for (let t = 1000; t < 3000; t += 10) a11yFrame(t);
   assertEquals(doc.writes, writes);
 
   state.menu = null;
-  A11y_Frame(3000);
+  a11yFrame(3000);
   const closed = doc.writes;
   const reads = state.menuReads;
-  for (let t = 3010; t < 4000; t += 10) A11y_Frame(t);
+  for (let t = 3010; t < 4000; t += 10) a11yFrame(t);
   assertEquals(doc.writes, closed);
   assertEquals(state.menuReads, reads);
 });
@@ -367,13 +367,13 @@ Deno.test("an open menu is read on a throttle and written only when it changes",
 Deno.test("a submenu replaces the options and drops the spare ones", () => {
   const { state, list } = setup();
   state.menu = options(1);
-  A11y_Frame(0);
+  a11yFrame(0);
   state.menu = {
     menu: "singleplayer",
     cursor: 0,
     rows: [row("singleplayer.new_game", "New Game")],
   };
-  A11y_Frame(A11Y_MENU_POLL_MS);
+  a11yFrame(A11Y_MENU_POLL_MS);
   assertEquals(list.attributes["aria-label"], "Single player menu");
   assertEquals(list.children.map((c) => c.id), [
     "a11y-row-singleplayer.new_game",
@@ -387,20 +387,20 @@ Deno.test("a submenu replaces the options and drops the spare ones", () => {
 Deno.test("a value changed under the cursor is announced, the latest only", () => {
   const { state, status, list } = setup();
   state.menu = options(1);
-  A11y_Frame(0);
+  a11yFrame(0);
   assertEquals(status.history.length, 0);
 
   state.menu = options(1, "60%");
-  A11y_Frame(100);
+  a11yFrame(100);
   assertEquals(list.children[1].textContent, "Brightness: 60%");
   assertEquals(status.history, ["Brightness: 60%"]);
 
   // A held key: only where it got to
   state.menu = options(1, "70%");
-  A11y_Frame(200);
+  a11yFrame(200);
   state.menu = options(1, "80%");
-  A11y_Frame(300);
-  A11y_Frame(100 + A11Y_ANNOUNCE_MS);
+  a11yFrame(300);
+  a11yFrame(100 + A11Y_ANNOUNCE_MS);
   assertEquals(status.history, ["Brightness: 60%", "Brightness: 80%"]);
 });
 
@@ -413,12 +413,12 @@ Deno.test("waiting for a key binding is announced", () => {
     rows: [row("keys.attack", "attack", value)],
   });
   state.menu = keys(false, "CTRL");
-  A11y_Frame(0);
+  a11yFrame(0);
   state.menu = keys(true, "CTRL");
-  A11y_Frame(100);
+  a11yFrame(100);
   assertEquals(status.textContent, "Press a key for attack");
   state.menu = keys(false, "MOUSE1");
-  A11y_Frame(100 + A11Y_ANNOUNCE_MS);
+  a11yFrame(100 + A11Y_ANNOUNCE_MS);
   assertEquals(status.textContent, "attack: MOUSE1");
 });
 
@@ -429,7 +429,7 @@ Deno.test("the quit menu has no active row; a menu without rows says so", () => 
     cursor: -1,
     rows: [row("quit.yes", "y = quit"), row("quit.no", "n = stay")],
   };
-  A11y_Frame(0);
+  a11yFrame(0);
   assertEquals(
     list.attributes["aria-label"],
     "Quit? Press y to quit, n to stay",
@@ -437,7 +437,7 @@ Deno.test("the quit menu has no active row; a menu without rows says so", () => 
   assertEquals(list.attributes["aria-activedescendant"], undefined);
 
   state.menu = { menu: "load", cursor: 0, rows: null };
-  A11y_Frame(100);
+  a11yFrame(100);
   assertEquals(list.hidden, true);
   assertEquals(
     status.textContent,
@@ -450,17 +450,17 @@ Deno.test("the menu does not take the focus from a text field", () => {
   const input = doc.createElement("input");
   doc.activeElement = input;
   state.menu = options(0);
-  A11y_Frame(0);
+  a11yFrame(0);
   assert(doc.activeElement === input);
   assertEquals(list.hidden, false);
 
   doc.activeElement = doc.body;
   state.menu = options(1);
-  A11y_Frame(100);
+  a11yFrame(100);
   assert(doc.activeElement === list);
 });
 
 Deno.test("a row's text is its label, and its value if it has one", () => {
-  assertEquals(A11y_RowText(row("a", "Load")), "Load");
-  assertEquals(A11y_RowText(row("a", "Crosshair", "off")), "Crosshair: off");
+  assertEquals(a11yRowText(row("a", "Load")), "Load");
+  assertEquals(a11yRowText(row("a", "Crosshair", "off")), "Crosshair: off");
 });

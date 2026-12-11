@@ -20,7 +20,7 @@
 
 import type { StorageStore } from "../ports/storage_port.ts";
 // @ts-types="../zipjs.d.ts"
-import type * as LQ_ZipModule from "@zip.js/zip.js";
+import type * as LQZipModule from "@zip.js/zip.js";
 import {
   LQ_DOWNLOAD_BASE,
   LQ_Extract,
@@ -29,14 +29,14 @@ import {
   UD_LQ_PREFIX,
 } from "../librequake_release.ts";
 import {
-  UD_ErrorField,
   UD_LQ_MANIFEST,
   UD_LQ_PARTS,
-  UD_OpenStore,
+  udErrorField,
+  udOpenStore,
 } from "./userdata.ts";
 
-/** The manifest LQ_Install writes; LQ_Installed checks only its version */
-export interface LQ_Manifest {
+/** The manifest lqInstall writes; lqInstalled checks only its version */
+export interface LQManifest {
   readonly version: string;
   readonly variant: string;
   readonly sha256: string;
@@ -44,35 +44,35 @@ export interface LQ_Manifest {
 }
 
 /** A stored part of a download */
-export interface LQ_Part {
+export interface LQPart {
   readonly key: string;
   readonly offset: number;
   readonly size: number;
 }
 
-/** What LQ_Error explains */
-export type LQ_ErrorKind = "http" | "hash" | "quota";
+/** What LQError explains */
+export type LQErrorKind = "http" | "hash" | "quota";
 
-/** The phase LQ_Install's onProgress reports */
-export type LQ_Phase = "download" | "verify" | "unpack";
+/** The phase lqInstall's onProgress reports */
+export type LQPhase = "download" | "verify" | "unpack";
 
-/** LQ_Download's options */
-export interface LQ_DownloadOpts {
+/** lqDownload's options */
+export interface LQDownloadOpts {
   readonly fetch?: typeof fetch | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly onProgress?: ((bytes: number, total: number) => void) | undefined;
   readonly url: string;
 }
 
-/** LQ_Install's options; store, fetch, zip and freeSpace default to the browser's */
-export interface LQ_InstallOpts {
+/** lqInstall's options; store, fetch, zip and freeSpace default to the browser's */
+export interface LQInstallOpts {
   readonly store?: StorageStore | null;
   readonly fetch?: typeof fetch;
   readonly signal?: AbortSignal;
   readonly url?: string;
   readonly zip?: LQ_Zip;
   readonly freeSpace?: () => Promise<number>;
-  readonly onProgress?: (phase: LQ_Phase, done: number, total: number) => void;
+  readonly onProgress?: (phase: LQPhase, done: number, total: number) => void;
 }
 
 /**
@@ -82,18 +82,18 @@ export interface LQ_InstallOpts {
 export const LQ_PART_BYTES = 8 * 1024 * 1024;
 
 /** An error the intro page explains: kind is "http", "hash" or "quota". */
-export class LQ_Error extends Error {
-  declare kind: LQ_ErrorKind;
+export class LQError extends Error {
+  declare kind: LQErrorKind;
 
-  constructor(kind: LQ_ErrorKind, message: string) {
+  constructor(kind: LQErrorKind, message: string) {
     super(message);
-    this.name = "LQ_Error";
+    this.name = "LQError";
     this.kind = kind;
   }
 }
 
 /** The URL a release downloads from, resolved against base (the page). */
-export function LQ_DownloadURL(
+export function lqDownloadURL(
   release: LQ_Release,
   base: string | undefined,
 ): string {
@@ -101,9 +101,9 @@ export function LQ_DownloadURL(
 }
 
 /** The stored manifest ({ version, variant, files }), or null. */
-export async function LQ_Installed(
+export async function lqInstalled(
   store: StorageStore | null,
-): Promise<LQ_Manifest | null> {
+): Promise<LQManifest | null> {
   if (store === null) return null;
   try {
     const blob = await store.get(UD_LQ_MANIFEST);
@@ -118,7 +118,7 @@ export async function LQ_Installed(
 
 // Store key of the part that starts at offset: sorted by name, the parts are
 // in file order
-function LQ_PartKey(release: LQ_Release, offset: number): string {
+function lqPartKey(release: LQ_Release, offset: number): string {
   return UD_LQ_PARTS + release.variant + "-" + release.version + "/" +
     String(offset).padStart(12, "0");
 }
@@ -129,11 +129,11 @@ function LQ_PartKey(release: LQ_Release, offset: number): string {
  * before (a gap or an overlap) end the list; they and anything after are
  * listed in stale for removal.
  */
-export async function LQ_Parts(
+export async function lqParts(
   store: StorageStore,
   release: LQ_Release,
-): Promise<{ parts: LQ_Part[]; stale: LQ_Part[]; bytes: number }> {
-  const prefix = LQ_PartKey(release, 0).slice(0, -12);
+): Promise<{ parts: LQPart[]; stale: LQPart[]; bytes: number }> {
+  const prefix = lqPartKey(release, 0).slice(0, -12);
   const found = (await store.list())
     .filter((i) => i.key.startsWith(prefix))
     .map((i) => ({
@@ -142,8 +142,8 @@ export async function LQ_Parts(
       size: i.size,
     }))
     .sort((a, b) => a.offset - b.offset);
-  const parts: LQ_Part[] = [];
-  const stale: LQ_Part[] = [];
+  const parts: LQPart[] = [];
+  const stale: LQPart[] = [];
   let bytes = 0;
   for (const part of found) {
     if (stale.length === 0 && part.offset === bytes && part.size > 0) {
@@ -157,14 +157,14 @@ export async function LQ_Parts(
 }
 
 /** Removes every stored part of every LibreQuake download. */
-export async function LQ_RemoveParts(store: StorageStore): Promise<void> {
+export async function lqRemoveParts(store: StorageStore): Promise<void> {
   for (const { key } of await store.list()) {
     if (key.startsWith(UD_LQ_PARTS)) await store.remove(key);
   }
 }
 
-function LQ_IsQuota(e: unknown): boolean {
-  return UD_ErrorField(e, "name") === "QuotaExceededError";
+function lqIsQuota(e: unknown): boolean {
+  return udErrorField(e, "name") === "QuotaExceededError";
 }
 
 /**
@@ -175,15 +175,15 @@ function LQ_IsQuota(e: unknown): boolean {
  * Received bytes are stored before an error or a cancel is passed on, so
  * the next try resumes after them.
  */
-export async function LQ_Download(
+export async function lqDownload(
   store: StorageStore,
   release: LQ_Release,
-  opts: LQ_DownloadOpts,
+  opts: LQDownloadOpts,
 ): Promise<Blob> {
   const doFetch = opts.fetch ?? globalThis.fetch;
   const onProgress = opts.onProgress ?? (() => {});
 
-  let { parts, stale, bytes } = await LQ_Parts(store, release);
+  let { parts, stale, bytes } = await lqParts(store, release);
   for (const part of stale) await store.remove(part.key);
   if (bytes > release.size) {
     for (const part of parts) await store.remove(part.key);
@@ -212,11 +212,11 @@ export async function LQ_Download(
       );
       if (range !== null && Number(range[1]) !== bytes) {
         await response.body?.cancel();
-        throw new LQ_Error("http", "the server resumed at the wrong place");
+        throw new LQError("http", "the server resumed at the wrong place");
       }
     } else if (response.status !== 200) {
       await response.body?.cancel();
-      throw new LQ_Error(
+      throw new LQError(
         "http",
         response.status === 404 ?
           "the download isn't available from this site yet" :
@@ -231,7 +231,7 @@ export async function LQ_Download(
     let pending = 0;
     const flush = async () => {
       if (pending === 0) return;
-      const key = LQ_PartKey(release, bytes);
+      const key = lqPartKey(release, bytes);
       const blob = new Blob(chunks);
       chunks = [];
       const size = pending;
@@ -248,7 +248,7 @@ export async function LQ_Download(
         chunks.push(value);
         pending += value.length;
         if (bytes + pending > release.size) {
-          throw new LQ_Error("hash", "the download is larger than expected");
+          throw new LQError("hash", "the download is larger than expected");
         }
         if (pending >= LQ_PART_BYTES) await flush();
         onProgress(bytes + pending, release.size);
@@ -256,7 +256,7 @@ export async function LQ_Download(
       await flush();
     } catch (e) {
       // keep what arrived, unless it is the overrun or storage is full
-      if (e instanceof LQ_Error === false && LQ_IsQuota(e) === false) {
+      if (e instanceof LQError === false && lqIsQuota(e) === false) {
         try {
           await flush();
         } catch {
@@ -266,11 +266,11 @@ export async function LQ_Download(
       reader.cancel().catch(() => {});
       // an overrun means the host serves another file: resuming would only
       // overrun again, so start from nothing next time
-      if (e instanceof LQ_Error && e.kind === "hash") {
+      if (e instanceof LQError && e.kind === "hash") {
         for (const part of parts) await store.remove(part.key);
       }
-      if (LQ_IsQuota(e)) {
-        throw new LQ_Error(
+      if (lqIsQuota(e)) {
+        throw new LQError(
           "quota",
           "this browser's storage for the site is full",
         );
@@ -280,7 +280,7 @@ export async function LQ_Download(
   }
 
   if (bytes !== release.size) {
-    throw new LQ_Error(
+    throw new LQError(
       "http",
       "the download ended early (" + bytes + " of " + release.size +
         " bytes); try again to resume it",
@@ -290,7 +290,7 @@ export async function LQ_Download(
   const blobs: Blob[] = [];
   for (const part of parts) {
     const blob = await store.get(part.key);
-    if (blob === null) throw new LQ_Error("http", "a stored part is missing");
+    if (blob === null) throw new LQError("http", "a stored part is missing");
     blobs.push(blob);
   }
   return new Blob(blobs);
@@ -300,7 +300,7 @@ export async function LQ_Download(
  * Hex SHA-256 of a Blob. Web Crypto has no streaming digest, so the whole
  * zip is read into memory once (116 MB for full).
  */
-export async function LQ_Sha256(blob: Blob): Promise<string> {
+export async function lqSha256(blob: Blob): Promise<string> {
   const digest = new Uint8Array(
     await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()),
   );
@@ -308,7 +308,7 @@ export async function LQ_Sha256(blob: Blob): Promise<string> {
 }
 
 // Free space the browser will give this origin, or Infinity if it won't say
-async function LQ_FreeSpace(): Promise<number> {
+async function lqFreeSpace(): Promise<number> {
   try {
     const est = await globalThis.navigator.storage.estimate();
     if (typeof est.quota !== "number") return Infinity;
@@ -320,29 +320,29 @@ async function LQ_FreeSpace(): Promise<number> {
 
 /**
  * Downloads, checks and unpacks a release, then writes the manifest that
- * makes UD_MountPaks mount it. opts: { store, fetch, signal, url, zip,
+ * makes udMountPaks mount it. opts: { store, fetch, signal, url, zip,
  * freeSpace, onProgress(phase, done, total) } with phase "download",
  * "verify" or "unpack"; store, fetch, zip and freeSpace default to the
- * browser's. Throws an LQ_Error the intro page explains, or the fetch's
+ * browser's. Throws an LQError the intro page explains, or the fetch's
  * AbortError when cancelled. The download's parts stay for a resume unless
  * the zip fails its hash; unpacked files are removed if unpacking fails.
  */
-export async function LQ_Install(
+export async function lqInstall(
   release: LQ_Release,
-  opts: LQ_InstallOpts = {},
-): Promise<LQ_Manifest> {
-  const store = opts.store ?? await UD_OpenStore();
+  opts: LQInstallOpts = {},
+): Promise<LQManifest> {
+  const store = opts.store ?? await udOpenStore();
   if (store === null) {
-    throw new LQ_Error("quota", "this browser has no storage for game data");
+    throw new LQError("quota", "this browser has no storage for game data");
   }
   const onProgress = opts.onProgress ?? (() => {});
 
   // the zip and its unpacked files sit side by side until the zip goes
-  const { bytes } = await LQ_Parts(store, release);
+  const { bytes } = await lqParts(store, release);
   const need = release.size - bytes + release.unpacked;
-  const free = await (opts.freeSpace ?? LQ_FreeSpace)();
+  const free = await (opts.freeSpace ?? lqFreeSpace)();
   if (need > free) {
-    throw new LQ_Error(
+    throw new LQError(
       "quota",
       "it needs " + Math.ceil(need / 1e6) + " MB of storage and this " +
         "browser offers the site " + Math.max(0, Math.floor(free / 1e6)) +
@@ -350,18 +350,18 @@ export async function LQ_Install(
     );
   }
 
-  const zipBlob = await LQ_Download(store, release, {
+  const zipBlob = await lqDownload(store, release, {
     fetch: opts.fetch,
     signal: opts.signal,
-    url: opts.url ?? LQ_DownloadURL(release, globalThis.location?.href),
+    url: opts.url ?? lqDownloadURL(release, globalThis.location?.href),
     onProgress: (done, total) => onProgress("download", done, total),
   });
 
   onProgress("verify", 0, 1);
-  const sha = await LQ_Sha256(zipBlob);
+  const sha = await lqSha256(zipBlob);
   if (sha !== release.sha256) {
-    await LQ_RemoveParts(store);
-    throw new LQ_Error(
+    await lqRemoveParts(store);
+    throw new LQError(
       "hash",
       "the download doesn't match the pinned release (SHA-256 " + sha + ")",
     );
@@ -369,7 +369,7 @@ export async function LQ_Install(
 
   // the old install stops counting before its files are replaced
   await store.remove(UD_LQ_MANIFEST);
-  const zip: typeof LQ_ZipModule = opts.zip ?? await import("@zip.js/zip.js");
+  const zip: typeof LQZipModule = opts.zip ?? await import("@zip.js/zip.js");
   let keys: string[];
   try {
     keys = await LQ_Extract(
@@ -380,9 +380,9 @@ export async function LQ_Install(
       (done, total) => onProgress("unpack", done, total),
     );
   } catch (e) {
-    await LQ_RemoveFiles(store);
-    if (LQ_IsQuota(e)) {
-      throw new LQ_Error(
+    await lqRemoveFiles(store);
+    if (lqIsQuota(e)) {
+      throw new LQError(
         "quota",
         "this browser's storage for the site is full",
       );
@@ -407,12 +407,12 @@ export async function LQ_Install(
     UD_LQ_MANIFEST,
     new Blob([JSON.stringify(manifest)], { type: "application/json" }),
   );
-  await LQ_RemoveParts(store);
+  await lqRemoveParts(store);
   return manifest;
 }
 
 /** Removes LibreQuake's unpacked files and its manifest (manifest first). */
-export async function LQ_RemoveFiles(store: StorageStore): Promise<void> {
+export async function lqRemoveFiles(store: StorageStore): Promise<void> {
   await store.remove(UD_LQ_MANIFEST);
   for (const { key } of await store.list()) {
     if (key.startsWith(UD_LQ_PREFIX)) await store.remove(key);

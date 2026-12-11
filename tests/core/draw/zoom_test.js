@@ -228,13 +228,13 @@ function withPointerLock(fn) {
   cmd.cbufExecute();
 }
 
-// Moves the mouse by 10, 10 and runs IN_Move from level, facing yaw 90
+// Moves the mouse by 10, 10 and runs inMove from level, facing yaw 90
 function moveMouse(body) {
   body.fire("mousemove", { movementX: 10, movementY: 10, preventDefault() {} });
   cl.viewangles[PITCH] = 0;
   cl.viewangles[YAW] = 90;
   const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
-  input.IN_Move(move);
+  input.inMove(move);
   return {
     pitch: cl.viewangles[PITCH],
     yaw: cl.viewangles[YAW] - 90,
@@ -335,7 +335,7 @@ Deno.test("pitch drift stops only when the mouse moves", () => {
     withPointerLock((body) => {
       cl.time = 5;
       cl.nodrift = false;
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
       assertEqual(cl.nodrift, false, "a still mouse leaves the drift");
       moveMouse(body);
       assertEqual(cl.nodrift, true, "motion stops it");
@@ -405,7 +405,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
       hostTiming.hostFrametime = 0.1;
       const pitch = () => {
         cl.viewangles[PITCH] = 0;
-        input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+        input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
         return cl.viewangles[PITCH];
       };
       const unzoomed = pitch();
@@ -434,8 +434,8 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
     cvar.cvarSet("freelook", "0");
     cl_input.inMlook.state = 0;
     withPointerLock((body) => {
-      touch.Touch_Init(body);
-      touch.Touch_Enable();
+      touch.touchInit(body);
+      touch.touchEnable();
       try {
         const look = find(body, "touch-look");
         let id = 0;
@@ -452,12 +452,12 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
             };
           };
           id++;
-          touch.Touch_GetLookDelta();
+          touch.touchGetLookDelta();
           look.fire("touchstart", at(300));
           look.fire("touchmove", at(320));
           look.fire("touchend", at(320));
           cl.viewangles[YAW] = 90;
-          input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+          input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
           return cl.viewangles[YAW] - 90;
         };
         const unzoomed = drag();
@@ -470,7 +470,7 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
           "scaled like the mouse",
         );
       } finally {
-        touch.Touch_Disable();
+        touch.touchDisable();
       }
     });
   });

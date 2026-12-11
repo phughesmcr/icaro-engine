@@ -50,7 +50,7 @@ globalThis.window = {
 globalThis.RTCPeerConnection = FakeRTCPeerConnection;
 
 const RTC_LEVEL = 1;
-assertEqual(rtc.RTC_Init(RTC_LEVEL), true, "RTC_Init");
+assertEqual(rtc.rtcInit(RTC_LEVEL), true, "RTC_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -79,7 +79,7 @@ const TIMEOUTS = {
 };
 const SHORT_HANDSHAKE_MS = 300;
 const SHORT_PENDING_ACCEPT_MS = 400;
-rtc.RTC_SetTimeouts(TIMEOUTS);
+rtc.rtcSetTimeouts(TIMEOUTS);
 
 const ROOM = "ROOM1";
 
@@ -97,7 +97,7 @@ function makeLobby({ joinerId = "joiner1", relay = true } = {}) {
       lobby.log.push({ to, kind, data });
       if (lobby.relay !== true) return;
       const from = to === ROOM ? joinerId : ROOM;
-      setTimeout(() => rtc.RTC_HandleSignal(from, kind, data), 1);
+      setTimeout(() => rtc.rtcHandleSignal(from, kind, data), 1);
     },
     iceServers() {
       return Promise.resolve([{ urls: "stun:stun.example.test" }]);
@@ -109,18 +109,18 @@ function makeLobby({ joinerId = "joiner1", relay = true } = {}) {
 // The shared net server, with the WebRTC driver in slot 1
 function setup({ maxclients = 2, sockets = 8 } = {}) {
   const restore = setupNetServer({
-    checkNewConnections: rtc.RTC_CheckNewConnections,
+    checkNewConnections: rtc.rtcCheckNewConnections,
     maxclients,
     sockets,
   });
-  rtc.RTC_Listen(true);
+  rtc.rtcListen(true);
   FakeRTCPeerConnection.instances.length = 0;
 
   return async function teardown() {
-    rtc.RTC_Shutdown();
-    assertEqual(rtc.RTC_Init(RTC_LEVEL), true, "RTC_Init again");
-    rtc.RTC_SetSignaller(null);
-    rtc.RTC_SetTimeouts(TIMEOUTS);
+    rtc.rtcShutdown();
+    assertEqual(rtc.rtcInit(RTC_LEVEL), true, "RTC_Init again");
+    rtc.rtcSetSignaller(null);
+    rtc.rtcSetTimeouts(TIMEOUTS);
     // Let the fakes' delivery and close timers run out
     await delay(30);
 
@@ -131,7 +131,7 @@ function setup({ maxclients = 2, sockets = 8 } = {}) {
 function drain(sock) {
   const results = [];
   while (true) {
-    const ret = rtc.RTC_QGetMessage(sock);
+    const ret = rtc.rtcQGetMessage(sock);
     if (ret <= 0) {
       results.push(ret);
       return results;
@@ -145,8 +145,8 @@ function drain(sock) {
 }
 
 async function connect(lobby = makeLobby()) {
-  rtc.RTC_SetSignaller(lobby);
-  const sock = await rtc.RTC_Connect("rtc:" + ROOM);
+  rtc.rtcSetSignaller(lobby);
+  const sock = await rtc.rtcConnect("rtc:" + ROOM);
   assert(sock != null, "client connected");
   const [serverSock] = svCheckForNewClients();
   assert(serverSock != null, "host accepted the joiner");
@@ -154,7 +154,7 @@ async function connect(lobby = makeLobby()) {
 }
 
 // A joiner played by hand: its own peer connection, offering through
-// RTC_HandleSignal as the lobby would. The lobby must not relay.
+// rtcHandleSignal as the lobby would. The lobby must not relay.
 async function rawJoiner(id, lobby) {
   const pc = new FakeRTCPeerConnection();
   const reliable = pc.createDataChannel("reliable", { ordered: true });
@@ -169,7 +169,7 @@ async function rawJoiner(id, lobby) {
   await pc.setLocalDescription(offer);
   const from = lobby.log.length; // only an answer to this offer
   const isAnswer = (m, i) => i >= from && m.to === id && m.kind === "answer";
-  rtc.RTC_HandleSignal(id, "offer", offer);
+  rtc.rtcHandleSignal(id, "offer", offer);
 
   await waitFor(() => lobby.log.some(isAnswer), 1000, "answer to " + id);
   const answer = lobby.log.find(isAnswer).data;
@@ -247,22 +247,22 @@ Deno.test("RTC: joiner and host handshake, signal, and exchange reliable and unr
 
     // Host to joiner
     assertEqual(
-      rtc.RTC_CanSendMessage(serverSock),
+      rtc.rtcCanSendMessage(serverSock),
       true,
       "host can send reliable",
     );
     assertEqual(
-      rtc.RTC_CanSendUnreliableMessage(serverSock),
+      rtc.rtcCanSendUnreliableMessage(serverSock),
       true,
       "host can send unreliable",
     );
     assertEqual(
-      rtc.RTC_QSendMessage(serverSock, message([1, 2, 3])),
+      rtc.rtcQSendMessage(serverSock, message([1, 2, 3])),
       1,
       "host reliable send",
     );
     assertEqual(
-      rtc.RTC_SendUnreliableMessage(serverSock, message([4, 5])),
+      rtc.rtcSendUnreliableMessage(serverSock, message([4, 5])),
       1,
       "host unreliable send",
     );
@@ -283,8 +283,8 @@ Deno.test("RTC: joiner and host handshake, signal, and exchange reliable and unr
     );
 
     // Joiner to host, acknowledging the highest sequence received
-    rtc.RTC_SendUnreliableMessage(sock, message([6]));
-    rtc.RTC_QSendMessage(sock, message([7]));
+    rtc.rtcSendUnreliableMessage(sock, message([6]));
+    rtc.rtcQSendMessage(sock, message([7]));
     const sent = unreliable.sent[0];
     assertEqual(packetSequence(sent), 0, "joiner first packet sequence");
     assertEqual(packetAck(sent), 1, "joiner acks the host's highest sequence");
@@ -310,21 +310,21 @@ Deno.test("RTC: a full host rejects with a reason and the joiner frees everythin
     await connect(makeLobby({ joinerId: "joiner1" }));
     const freeBefore = freeSocketCount();
 
-    rtc.RTC_SetSignaller(makeLobby({ joinerId: "joiner2" }));
+    rtc.rtcSetSignaller(makeLobby({ joinerId: "joiner2" }));
     const { result, output } = await captureOutput(() =>
-      rtc.RTC_Connect("rtc:" + ROOM)
+      rtc.rtcConnect("rtc:" + ROOM)
     );
 
     assertEqual(result, null, "second joiner refused");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), freeBefore, "no socket leaked");
     await waitFor(
-      () => rtc.RTC_GetStatsForTest().peers === 1,
+      () => rtc.rtcGetStatsForTest().peers === 1,
       1000,
       "rejected peer closed",
     );
     assertEqual(
-      rtc.RTC_GetStatsForTest().client,
+      rtc.rtcGetStatsForTest().client,
       false,
       "no client connection left",
     );
@@ -337,7 +337,7 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
   const teardown = setup();
   try {
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
 
     const bad = await rawJoiner("bad", lobby);
     bad.reliable.send(new Uint8Array([1, 2, 3]));
@@ -368,7 +368,7 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
     );
 
     await waitFor(
-      () => rtc.RTC_GetStatsForTest().peers === 0,
+      () => rtc.rtcGetStatsForTest().peers === 0,
       1000,
       "rejected peers closed",
     );
@@ -387,41 +387,41 @@ Deno.test("RTC: the host ignores offers while not listening, malformed and repea
   const teardown = setup();
   try {
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
     const offer = { type: "offer", sdp: "v=0 fake-offer-x" };
 
-    rtc.RTC_Listen(false);
-    rtc.RTC_HandleSignal("a", "offer", offer);
+    rtc.rtcListen(false);
+    rtc.rtcHandleSignal("a", "offer", offer);
     assertEqual(
-      rtc.RTC_GetStatsForTest().peers,
+      rtc.rtcGetStatsForTest().peers,
       0,
       "no peer while not listening",
     );
-    rtc.RTC_Listen(true);
+    rtc.rtcListen(true);
 
-    rtc.RTC_HandleSignal("a", "offer", { type: "answer", sdp: "v=0" });
-    rtc.RTC_HandleSignal("a", "offer", { type: "offer", sdp: 42 });
-    rtc.RTC_HandleSignal("a", "offer", null);
-    rtc.RTC_HandleSignal("a", "offer", {
+    rtc.rtcHandleSignal("a", "offer", { type: "answer", sdp: "v=0" });
+    rtc.rtcHandleSignal("a", "offer", { type: "offer", sdp: 42 });
+    rtc.rtcHandleSignal("a", "offer", null);
+    rtc.rtcHandleSignal("a", "offer", {
       type: "offer",
       sdp: "v=0 " + "x".repeat(70000),
     });
-    rtc.RTC_HandleSignal(42, "offer", offer);
-    assertEqual(rtc.RTC_GetStatsForTest().peers, 0, "malformed offers ignored");
+    rtc.rtcHandleSignal(42, "offer", offer);
+    assertEqual(rtc.rtcGetStatsForTest().peers, 0, "malformed offers ignored");
 
-    for (let i = 0; i < 8; i++) rtc.RTC_HandleSignal("p" + i, "offer", offer);
-    rtc.RTC_HandleSignal("p0", "offer", offer);
-    rtc.RTC_HandleSignal("p8", "offer", offer);
+    for (let i = 0; i < 8; i++) rtc.rtcHandleSignal("p" + i, "offer", offer);
+    rtc.rtcHandleSignal("p0", "offer", offer);
+    rtc.rtcHandleSignal("p8", "offer", offer);
     assertEqual(
-      rtc.RTC_GetStatsForTest().peers,
+      rtc.rtcGetStatsForTest().peers,
       8,
       "eight handshaking peers at most, one per id",
     );
 
     // Stopping drops the handshaking peers
-    rtc.RTC_Listen(false);
+    rtc.rtcListen(false);
     assertEqual(
-      rtc.RTC_GetStatsForTest().peers,
+      rtc.rtcGetStatsForTest().peers,
       0,
       "handshaking peers dropped",
     );
@@ -434,26 +434,26 @@ Deno.test("RTC: candidates before the remote description are queued, malformed o
   const teardown = setup();
   try {
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
 
     const pc = new FakeRTCPeerConnection();
     pc.createDataChannel("reliable");
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
 
-    rtc.RTC_HandleSignal("j", "offer", offer);
-    rtc.RTC_HandleSignal("j", "candidate", {
+    rtc.rtcHandleSignal("j", "offer", offer);
+    rtc.rtcHandleSignal("j", "candidate", {
       candidate: "candidate:early",
       sdpMid: "0",
       sdpMLineIndex: 0,
     });
-    rtc.RTC_HandleSignal("j", "candidate", { candidate: 7, sdpMid: "0" });
-    rtc.RTC_HandleSignal("j", "candidate", { candidate: "candidate:nomid" });
-    rtc.RTC_HandleSignal("j", "candidate", {
+    rtc.rtcHandleSignal("j", "candidate", { candidate: 7, sdpMid: "0" });
+    rtc.rtcHandleSignal("j", "candidate", { candidate: "candidate:nomid" });
+    rtc.rtcHandleSignal("j", "candidate", {
       candidate: "x".repeat(2000),
       sdpMid: "0",
     });
-    rtc.RTC_HandleSignal("nobody", "candidate", {
+    rtc.rtcHandleSignal("nobody", "candidate", {
       candidate: "candidate:stray",
       sdpMid: "0",
     });
@@ -463,7 +463,7 @@ Deno.test("RTC: candidates before the remote description are queued, malformed o
       1000,
       "answer",
     );
-    rtc.RTC_HandleSignal("j", "candidate", {
+    rtc.rtcHandleSignal("j", "candidate", {
       candidate: "candidate:late",
       sdpMid: "0",
       sdpMLineIndex: 0,
@@ -491,15 +491,15 @@ Deno.test("RTC: candidates before the remote description are queued, malformed o
 Deno.test("RTC: a joiner that never says hello is dropped at the handshake timeout", async () => {
   const teardown = setup();
   try {
-    rtc.RTC_SetTimeouts({ hostHelloMs: SHORT_HANDSHAKE_MS });
+    rtc.rtcSetTimeouts({ hostHelloMs: SHORT_HANDSHAKE_MS });
 
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
 
     const { output } = await captureOutput(async () => {
       const silent = await rawJoiner("silent", lobby);
       await waitFor(
-        () => rtc.RTC_GetStatsForTest().peers === 0,
+        () => rtc.rtcGetStatsForTest().peers === 0,
         1000,
         "silent peer dropped",
       );
@@ -520,10 +520,10 @@ Deno.test("RTC: a joiner that never says hello is dropped at the handshake timeo
 Deno.test("RTC: the host keeps a slow joiner past the reply timeout", async () => {
   const teardown = setup();
   try {
-    rtc.RTC_SetTimeouts({ handshakeMs: SHORT_HANDSHAKE_MS });
+    rtc.rtcSetTimeouts({ handshakeMs: SHORT_HANDSHAKE_MS });
 
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
 
     const slow = await rawJoiner("slow", lobby);
     await delay(SHORT_HANDSHAKE_MS * 2);
@@ -540,29 +540,29 @@ Deno.test("RTC: the host keeps a slow joiner past the reply timeout", async () =
 Deno.test("RTC: a hello the server never accepts is freed after the pending timeout", async () => {
   const teardown = setup();
   try {
-    rtc.RTC_SetTimeouts({ pendingAcceptMs: SHORT_PENDING_ACCEPT_MS });
+    rtc.rtcSetTimeouts({ pendingAcceptMs: SHORT_PENDING_ACCEPT_MS });
 
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
     const freeBefore = freeSocketCount();
 
     const joiner = await rawJoiner("late", lobby);
     joiner.reliable.send(helloBytes());
     await waitFor(
-      () => rtc.RTC_GetStatsForTest().pending === 1,
+      () => rtc.rtcGetStatsForTest().pending === 1,
       1000,
       "pending socket",
     );
     assertEqual(freeSocketCount(), freeBefore - 1, "socket allocated");
 
     await waitFor(
-      () => rtc.RTC_GetStatsForTest().pending === 0,
+      () => rtc.rtcGetStatsForTest().pending === 0,
       1500,
       "pending timeout",
     );
     assertEqual(freeSocketCount(), freeBefore, "socket freed");
     await waitFor(
-      () => rtc.RTC_GetStatsForTest().peers === 0,
+      () => rtc.rtcGetStatsForTest().peers === 0,
       1000,
       "peer closed",
     );
@@ -581,7 +581,7 @@ Deno.test("RTC: oversized unreliable messages go reliable; backed-up ones are dr
     // Too big for one unfragmented packet: sent on the reliable channel
     const big = new Uint8Array(1200).fill(9);
     const { output } = await captureOutput(() =>
-      rtc.RTC_SendUnreliableMessage(serverSock, message(big))
+      rtc.rtcSendUnreliableMessage(serverSock, message(big))
     );
     assert(
       output.includes("using the reliable channel"),
@@ -595,14 +595,14 @@ Deno.test("RTC: oversized unreliable messages go reliable; backed-up ones are dr
     // Host: a backed-up unreliable channel stops datagrams, using no sequence
     hostConn.unreliable.bufferedAmount = 64 * 1024;
     assertEqual(
-      rtc.RTC_CanSendUnreliableMessage(serverSock),
+      rtc.rtcCanSendUnreliableMessage(serverSock),
       false,
       "host gates datagrams",
     );
     const hostSeq = serverSock.sendSequence;
     const hostSent = hostConn.unreliable.sent.length;
     assertEqual(
-      rtc.RTC_SendUnreliableMessage(serverSock, message([1])),
+      rtc.rtcSendUnreliableMessage(serverSock, message([1])),
       1,
       "host drop reports success",
     );
@@ -613,12 +613,12 @@ Deno.test("RTC: oversized unreliable messages go reliable; backed-up ones are dr
     // Joiner: a dropped move still uses its sequence
     clientConn.unreliable.bufferedAmount = 64 * 1024;
     assertEqual(
-      rtc.RTC_CanSendUnreliableMessage(sock),
+      rtc.rtcCanSendUnreliableMessage(sock),
       true,
       "joiner always may send",
     );
     const clientSeq = sock.sendSequence;
-    rtc.RTC_SendUnreliableMessage(sock, message([2]));
+    rtc.rtcSendUnreliableMessage(sock, message([2]));
     assertEqual(
       sock.sendSequence,
       clientSeq + 1,
@@ -630,16 +630,16 @@ Deno.test("RTC: oversized unreliable messages go reliable; backed-up ones are dr
     // Reliable backpressure
     hostConn.reliable.bufferedAmount = 256 * 1024;
     assertEqual(
-      rtc.RTC_CanSendMessage(serverSock),
+      rtc.rtcCanSendMessage(serverSock),
       false,
       "reliable backpressure",
     );
     hostConn.reliable.bufferedAmount = 1024 * 1024;
     const stalled = await captureOutput(() =>
-      rtc.RTC_QSendMessage(serverSock, message([3]))
+      rtc.rtcQSendMessage(serverSock, message([3]))
     );
     assertEqual(stalled.result, -1, "stalled channel fails the send");
-    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "and the connection");
+    assertEqual(rtc.rtcQGetMessage(serverSock), -1, "and the connection");
   } finally {
     await teardown();
   }
@@ -654,7 +654,7 @@ Deno.test("RTC: a guest reads every unreliable update in order, the newest past 
     );
 
     for (let i = 1; i <= 3; i++) {
-      rtc.RTC_SendUnreliableMessage(serverSock, message([i]));
+      rtc.rtcSendUnreliableMessage(serverSock, message([i]));
     }
     await delay(10);
     const got = drain(sock);
@@ -667,7 +667,7 @@ Deno.test("RTC: a guest reads every unreliable update in order, the newest past 
     // A guest that stops reading (a hidden tab) keeps only the newest
     const sent = MAX_QUEUED_UNRELIABLE_CLIENT + 5;
     for (let i = 1; i <= sent; i++) {
-      rtc.RTC_SendUnreliableMessage(serverSock, message([i]));
+      rtc.rtcSendUnreliableMessage(serverSock, message([i]));
     }
     await delay(10);
     const later = drain(sock).slice(0, -1).map((r) => r.payload[0]);
@@ -686,11 +686,11 @@ Deno.test("RTC: lost and reordered unreliable packets", async () => {
     const channel = serverSock.driverdata.unreliable;
 
     channel.dropNext = 1;
-    rtc.RTC_SendUnreliableMessage(serverSock, message([1])); // lost
+    rtc.rtcSendUnreliableMessage(serverSock, message([1])); // lost
     channel.extraDelayMs = 30;
-    rtc.RTC_SendUnreliableMessage(serverSock, message([2])); // late
+    rtc.rtcSendUnreliableMessage(serverSock, message([2])); // late
     channel.extraDelayMs = 0;
-    rtc.RTC_SendUnreliableMessage(serverSock, message([3]));
+    rtc.rtcSendUnreliableMessage(serverSock, message([3]));
 
     await delay(10);
     const first = drain(sock);
@@ -716,7 +716,7 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
   const teardown = setup();
   try {
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
 
     const joiner = await rawJoiner("j1", lobby);
     joiner.reliable.send(helloBytes());
@@ -757,7 +757,7 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
       joiner.reliable.send(gamePacket(1, 0, new Uint8Array([5])));
       await delay(10);
       assertEqual(
-        rtc.RTC_QGetMessage(serverSock),
+        rtc.rtcQGetMessage(serverSock),
         -1,
         "text kills the connection",
       );
@@ -789,7 +789,7 @@ Deno.test("RTC: a new offer from a known lobby id replaces the old connection", 
       "logged: " + output,
     );
     assertEqual(
-      rtc.RTC_QGetMessage(serverSock),
+      rtc.rtcQGetMessage(serverSock),
       -1,
       "the old socket reports the loss",
     );
@@ -804,7 +804,7 @@ Deno.test("RTC: remote candidates are capped per peer connection", async () => {
     const { serverSock } = await connect();
     const hostPc = serverSock.driverdata.pc;
     for (let i = 0; i < 200; i++) {
-      rtc.RTC_HandleSignal("joiner1", "candidate", {
+      rtc.rtcHandleSignal("joiner1", "candidate", {
         candidate: "candidate:flood" + i,
         sdpMid: "0",
       });
@@ -831,11 +831,11 @@ Deno.test("RTC: an answer that fails to apply ends the connect at once", async (
         kind,
         kind === "answer" ? { type: "answer", sdp: "not sdp" } : data,
       );
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
 
     const start = performance.now();
     const { result, output } = await captureOutput(() =>
-      rtc.RTC_Connect("rtc:" + ROOM)
+      rtc.rtcConnect("rtc:" + ROOM)
     );
     assertEqual(result, null, "connect failed");
     assert(output.includes("bad answer"), "logged: " + output);
@@ -845,7 +845,7 @@ Deno.test("RTC: an answer that fails to apply ends the connect at once", async (
       "before the connect deadline",
     );
     assertEqual(
-      rtc.RTC_GetStatsForTest().client,
+      rtc.rtcGetStatsForTest().client,
       false,
       "no client connection left",
     );
@@ -858,9 +858,9 @@ Deno.test("RTC: a second connect supersedes the first without an error for it", 
   const teardown = setup();
   try {
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
 
-    const first = captureOutput(() => rtc.RTC_Connect("rtc:" + ROOM));
+    const first = captureOutput(() => rtc.rtcConnect("rtc:" + ROOM));
     await waitFor(
       () => lobby.log.some((m) => m.kind === "offer"),
       1000,
@@ -868,7 +868,7 @@ Deno.test("RTC: a second connect supersedes the first without an error for it", 
     );
     lobby.relay = true;
 
-    const sock = await rtc.RTC_Connect("rtc:" + ROOM);
+    const sock = await rtc.rtcConnect("rtc:" + ROOM);
     const { result, output } = await first;
     assertEqual(result, null, "first connect gave up");
     assert(
@@ -895,19 +895,19 @@ Deno.test("RTC: stopping listening drops handshaking peers but keeps connected o
     lobby.relay = false;
     await rawJoiner("other", lobby);
     assertEqual(
-      rtc.RTC_GetStatsForTest().peers,
+      rtc.rtcGetStatsForTest().peers,
       2,
       "one connected, one handshaking",
     );
 
-    rtc.RTC_Listen(false);
+    rtc.rtcListen(false);
     await waitFor(
-      () => rtc.RTC_GetStatsForTest().peers === 1,
+      () => rtc.rtcGetStatsForTest().peers === 1,
       1000,
       "handshaking peer dropped",
     );
-    assertEqual(rtc.RTC_QGetMessage(serverSock), 0, "connected peer kept");
-    assertEqual(rtc.RTC_CanSendMessage(serverSock), true, "and usable");
+    assertEqual(rtc.rtcQGetMessage(serverSock), 0, "connected peer kept");
+    assertEqual(rtc.rtcCanSendMessage(serverSock), true, "and usable");
   } finally {
     await teardown();
   }
@@ -918,8 +918,8 @@ Deno.test("RTC: a host close delivers the queued disconnect before the channels 
   try {
     const { sock, serverSock } = await connect();
 
-    rtc.RTC_QSendMessage(serverSock, message([svc_disconnect]));
-    rtc.RTC_Close(serverSock);
+    rtc.rtcQSendMessage(serverSock, message([svc_disconnect]));
+    rtc.rtcClose(serverSock);
     net_qsocket.netFreeQSocket(serverSock);
 
     await waitFor(
@@ -935,7 +935,7 @@ Deno.test("RTC: a host close delivers the queued disconnect before the channels 
     );
     assertEqual(got[1], -1, "then the connection ends");
     await waitFor(
-      () => rtc.RTC_GetStatsForTest().peers === 0,
+      () => rtc.rtcGetStatsForTest().peers === 0,
       1000,
       "host peer closed",
     );
@@ -949,13 +949,13 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
   try {
     const { sock, serverSock, lobby } = await connect();
 
-    rtc.RTC_QSendMessage(sock, message([clc_disconnect]));
-    rtc.RTC_Close(sock);
+    rtc.rtcQSendMessage(sock, message([clc_disconnect]));
+    rtc.rtcClose(sock);
     net_qsocket.netFreeQSocket(sock);
-    assertEqual(rtc.RTC_GetStatsForTest().closing, 1, "close in progress");
+    assertEqual(rtc.rtcGetStatsForTest().closing, 1, "close in progress");
 
     // A new connect starts only after the old close finishes
-    const reconnect = rtc.RTC_Connect("rtc:" + ROOM);
+    const reconnect = rtc.rtcConnect("rtc:" + ROOM);
     await waitFor(
       () => serverSock.driverdata.dead === true,
       1000,
@@ -968,10 +968,10 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
       "disconnect delivered",
     );
     assertEqual(got[1], -1, "then the connection ends");
-    assertEqual(rtc.RTC_GetStatsForTest().closing, 0, "close finished");
+    assertEqual(rtc.rtcGetStatsForTest().closing, 0, "close finished");
 
     // Let the server drop the old client, as svDropClient would
-    rtc.RTC_Close(serverSock);
+    rtc.rtcClose(serverSock);
     net_qsocket.netFreeQSocket(serverSock);
     svs.clients[0].active = false;
     netState.netActiveConnections = 0;
@@ -1055,9 +1055,9 @@ Deno.test("RTC: an ICE restart keeps the session: same socket, no reconnect, no 
     await delay(10); // the first candidates
     const signalled = lobby.log.length;
     const send = (n) => {
-      assertEqual(rtc.RTC_QSendMessage(sock, message([n])), 1, "guest send");
+      assertEqual(rtc.rtcQSendMessage(sock, message([n])), 1, "guest send");
       assertEqual(
-        rtc.RTC_QSendMessage(serverSock, message([n + 10])),
+        rtc.rtcQSendMessage(serverSock, message([n + 10])),
         1,
         "host send",
       );
@@ -1120,7 +1120,7 @@ Deno.test("RTC: a joiner disconnected for a while restarts ICE; one that recover
 Deno.test("RTC: on a dead path the ICE restart is given up and the connection ends", async () => {
   const teardown = setup();
   try {
-    rtc.RTC_SetTimeouts({ iceRestartMs: 100 });
+    rtc.rtcSetTimeouts({ iceRestartMs: 100 });
     const { sock, serverSock, guestPc, hostPc } = await connectPair();
     for (const end of [sock, serverSock]) {
       end.driverdata.reliable.pathDown = true;
@@ -1130,12 +1130,12 @@ Deno.test("RTC: on a dead path the ICE restart is given up and the connection en
     await captureOutput(async () => {
       hostPc.fail();
       guestPc.fail();
-      assertEqual(rtc.RTC_QGetMessage(serverSock), 0, "waits for a restart");
+      assertEqual(rtc.rtcQGetMessage(serverSock), 0, "waits for a restart");
       await delay(150);
     });
     assertEqual(guestPc.restarts, 1, "the joiner tried");
-    assertEqual(rtc.RTC_QGetMessage(sock), -1, "guest ends");
-    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "host ends");
+    assertEqual(rtc.rtcQGetMessage(sock), -1, "guest ends");
+    assertEqual(rtc.rtcQGetMessage(serverSock), -1, "host ends");
   } finally {
     await teardown();
   }
@@ -1150,7 +1150,7 @@ Deno.test("RTC: a string on the reliable channel that is no signal drops the pee
       await delay(20);
     });
     assert(output.includes("bad signal"), "logged: " + output);
-    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "dropped");
+    assertEqual(rtc.rtcQGetMessage(serverSock), -1, "dropped");
   } finally {
     await teardown();
   }
@@ -1159,7 +1159,7 @@ Deno.test("RTC: a string on the reliable channel that is no signal drops the pee
 Deno.test("RTC: a host ignores ICE restarts that come too close together", async () => {
   const teardown = setup();
   try {
-    rtc.RTC_SetTimeouts({ iceRestartMinMs: 60000 });
+    rtc.rtcSetTimeouts({ iceRestartMinMs: 60000 });
     const { guestPc, hostPc } = await connectPair();
     await failAndRecover(guestPc, hostPc);
     const taken = hostPc.remoteDescription.sdp;
@@ -1183,7 +1183,7 @@ Deno.test("RTC: a flood of in-band signals drops the peer", async () => {
       await delay(30);
     });
     assert(output.includes("bad signal"), "logged: " + output);
-    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "dropped");
+    assertEqual(rtc.rtcQGetMessage(serverSock), -1, "dropped");
   } finally {
     await teardown();
   }
@@ -1241,12 +1241,12 @@ Deno.test("RTC: a joiner renews TURN credentials before they expire and restarts
       "host answers with its newest",
     );
 
-    assertEqual(rtc.RTC_QSendMessage(sock, message([7])), 1, "send");
+    assertEqual(rtc.rtcQSendMessage(sock, message([7])), 1, "send");
     assertEqual(await reliableBytes(serverSock, 1), "1:7", "same session");
     await waitFor(() => guestPc.restarts === 2, 2000, "and again");
     assertEqual(FakeRTCPeerConnection.instances.length, 2, "no reconnect");
 
-    rtc.RTC_Close(sock);
+    rtc.rtcClose(sock);
     const renewals = lobby.renewals.length;
     await delay(lifetimeMs);
     assertEqual(lobby.renewals.length, renewals, "stops with the connection");
@@ -1295,16 +1295,16 @@ Deno.test("RTC: a failed credential renewal is retried and keeps the old servers
 Deno.test("RTC: the connect deadline gives up when no answer comes", async () => {
   const teardown = setup();
   try {
-    rtc.RTC_SetTimeouts({ connectMs: 150 });
+    rtc.rtcSetTimeouts({ connectMs: 150 });
     const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
     const freeBefore = freeSocketCount();
 
     const watch = watchConnectFailure();
     let result, output;
     try {
       ({ result, output } = await captureOutput(() =>
-        rtc.RTC_Connect("rtc:" + ROOM)
+        rtc.rtcConnect("rtc:" + ROOM)
       ));
     } finally {
       watch.restore();
@@ -1324,7 +1324,7 @@ Deno.test("RTC: the connect deadline gives up when no answer comes", async () =>
       "peer connection closed",
     );
     assertEqual(
-      rtc.RTC_GetStatsForTest().client,
+      rtc.rtcGetStatsForTest().client,
       false,
       "no client connection left",
     );
@@ -1337,7 +1337,7 @@ Deno.test("RTC: an aborted connect ends at once, with no error", async () => {
   const teardown = setup();
   try {
     const lobby = makeLobby({ relay: false }); // no answer ever comes
-    rtc.RTC_SetSignaller(lobby);
+    rtc.rtcSetSignaller(lobby);
     const freeBefore = freeSocketCount();
 
     // Once while the attempt waits for an answer, once before it exists
@@ -1345,7 +1345,7 @@ Deno.test("RTC: an aborted connect ends at once, with no error", async () => {
       lobby.log.length = 0;
       const { result, output } = await captureOutput(async () => {
         let settled = null;
-        const connecting = rtc.RTC_Connect("rtc:" + ROOM).then((sock) => {
+        const connecting = rtc.rtcConnect("rtc:" + ROOM).then((sock) => {
           settled = { sock };
         });
         if (offered) {
@@ -1372,7 +1372,7 @@ Deno.test("RTC: an aborted connect ends at once, with no error", async () => {
 
     assertEqual(freeSocketCount(), freeBefore, "no socket allocated");
     assertEqual(
-      rtc.RTC_GetStatsForTest().client,
+      rtc.rtcGetStatsForTest().client,
       false,
       "no client connection left",
     );
@@ -1384,22 +1384,22 @@ Deno.test("RTC: an aborted connect ends at once, with no error", async () => {
 Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
   const teardown = setup();
   try {
-    assertEqual(rtc.RTC_IsRoomAddress("rtc:ABC"), true, "rtc: address");
-    assertEqual(rtc.RTC_IsRoomAddress("RTC:ABC"), true, "any case");
-    assertEqual(rtc.RTC_IsRoomAddress("rtc:"), false, "no code");
+    assertEqual(rtc.rtcIsRoomAddress("rtc:ABC"), true, "rtc: address");
+    assertEqual(rtc.rtcIsRoomAddress("RTC:ABC"), true, "any case");
+    assertEqual(rtc.rtcIsRoomAddress("rtc:"), false, "no code");
     assertEqual(
-      rtc.RTC_IsRoomAddress("wss://host/mp"),
+      rtc.rtcIsRoomAddress("wss://host/mp"),
       false,
       "websocket address",
     );
 
-    rtc.RTC_SetSignaller(makeLobby());
-    let r = await captureOutput(() => rtc.RTC_Connect("rtc:bad code!"));
+    rtc.rtcSetSignaller(makeLobby());
+    let r = await captureOutput(() => rtc.rtcConnect("rtc:bad code!"));
     assertEqual(r.result, null, "bad code refused");
     assert(r.output.includes("bad room address"), "logged: " + r.output);
 
-    rtc.RTC_SetSignaller(null);
-    r = await captureOutput(() => rtc.RTC_Connect("rtc:" + ROOM));
+    rtc.rtcSetSignaller(null);
+    r = await captureOutput(() => rtc.rtcConnect("rtc:" + ROOM));
     assertEqual(r.result, null, "no lobby refused");
     assert(r.output.includes("no lobby"), "logged: " + r.output);
     assertEqual(
@@ -1422,7 +1422,7 @@ Deno.test("RTC: RTC_Init fails without RTCPeerConnection", async () => {
   const saved = globalThis.RTCPeerConnection;
   delete globalThis.RTCPeerConnection;
   try {
-    const { result } = await captureOutput(() => rtc.RTC_Init(RTC_LEVEL));
+    const { result } = await captureOutput(() => rtc.rtcInit(RTC_LEVEL));
     assertEqual(result, false, "RTC_Init without RTCPeerConnection");
   } finally {
     globalThis.RTCPeerConnection = saved;
@@ -1442,7 +1442,7 @@ async function receivePattern(sock, n, what) {
     1000,
     what,
   );
-  assertEqual(rtc.RTC_QGetMessage(sock), 1, what + " is reliable");
+  assertEqual(rtc.rtcQGetMessage(sock), 1, what + " is reliable");
   assertEqual(net_message.cursize, n, what + " size");
   const expected = patternMessage(n).data;
   for (let i = 0; i < n; i++) {
@@ -1460,21 +1460,21 @@ Deno.test("RTC: a NET_MAXMESSAGE (64000-byte) reliable message fits one data-cha
     assertEqual(size, 64000, "NET_MAXMESSAGE");
 
     assertEqual(
-      rtc.RTC_QSendMessage(serverSock, patternMessage(size)),
+      rtc.rtcQSendMessage(serverSock, patternMessage(size)),
       1,
       "host sends",
     );
     await receivePattern(sock, size, "host -> joiner");
 
     assertEqual(
-      rtc.RTC_QSendMessage(sock, patternMessage(size)),
+      rtc.rtcQSendMessage(sock, patternMessage(size)),
       1,
       "joiner sends",
     );
     await receivePattern(serverSock, size, "joiner -> host");
 
     const { result } = await captureOutput(() =>
-      rtc.RTC_QSendMessage(serverSock, patternMessage(size + 1))
+      rtc.rtcQSendMessage(serverSock, patternMessage(size + 1))
     );
     assertEqual(result, -1, "host refuses NET_MAXMESSAGE + 1");
   } finally {

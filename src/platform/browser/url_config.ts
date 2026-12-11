@@ -30,8 +30,8 @@
 //                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
-// sys.js, net_main.ts and the net drivers). URLCfg_LobbyServer below is the
-// check net_main.ts runs on ?server=, and URLCfg_LobbyPrompt the question
+// sys.js, net_main.ts and the net drivers). urlCfgLobbyServer below is the
+// check net_main.ts runs on ?server=, and urlCfgLobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
 // (netUnconfirmedLobby). URLCfg_MapPathIsSafe is the check cl_parse.ts runs
 // on the map a server names before fetching it, and URLCfg_AssetPathIsSafe
@@ -54,7 +54,7 @@ import {
 } from "../ports/url_config_port.ts";
 
 /** A ?cfg. allowlist entry: a cvar's value type and range */
-export type URLCfg_CvarSpec =
+export type URLCfgCvarSpec =
   | { readonly type: "bool" }
   | {
     readonly type: "int" | "float";
@@ -62,22 +62,22 @@ export type URLCfg_CvarSpec =
     readonly max: number;
   };
 
-/** URLCfg_ParseCvarValue's result: the value to set, or why it was refused */
-export type URLCfg_CvarResult =
+/** urlCfgParseCvarValue's result: the value to set, or why it was refused */
+export type URLCfgCvarResult =
   | { error: string; value?: undefined; clamped?: undefined }
   | { error?: undefined; value: string; clamped: boolean };
 
-/** What ?game= asks for (URLCfg_Game) */
-export interface URLCfg_GameArg {
+/** What ?game= asks for (urlCfgGame) */
+export interface URLCfgGameArg {
   readonly dir: string;
   /** true for -rogue, -hipnotic and -quoth */
   readonly mission: boolean;
 }
 
-/** URLCfg_Parse's result (see there) */
-export interface URLCfg_Config {
+/** urlCfgParse's result (see there) */
+export interface URLCfgConfig {
   /** one per ?game=, in mount order */
-  readonly games: readonly URLCfg_GameArg[];
+  readonly games: readonly URLCfgGameArg[];
   readonly base: string | null;
   readonly particles: string | null;
   readonly listen: string | null;
@@ -90,8 +90,8 @@ export interface URLCfg_Config {
   readonly messages: readonly string[];
 }
 
-/** URLCfg_BaseDirs's result (see there) */
-export interface URLCfg_Dirs {
+/** urlCfgBaseDirs's result (see there) */
+export interface URLCfgDirs {
   basedir: string;
   id1dir: string;
   message: string | null;
@@ -265,7 +265,7 @@ const MENU_CVARS = [
 // Kept in step with the URL_SAFE flag by tests/core/console/trust_flags_test.js.
 // A table kept in rows: deno fmt would split each entry
 // deno-fmt-ignore
-const OWN_CVARS: Readonly<Record<string, URLCfg_CvarSpec>> = {
+const OWN_CVARS: Readonly<Record<string, URLCfgCvarSpec>> = {
   viewsize:           { type: "int", min: 30, max: 120 },
   gamma:              { type: "float", min: 0.5, max: 2 },
   contrast:           { type: "float", min: 1, max: 2 },
@@ -285,7 +285,7 @@ const OWN_CVARS: Readonly<Record<string, URLCfg_CvarSpec>> = {
 };
 
 /** A menu row's range, as an allowlist entry (see MENU_CVARS) */
-function URLCfg_SpecFromMenuRow(item: URLCfgMenuRow): URLCfg_CvarSpec {
+function urlCfgSpecFromMenuRow(item: URLCfgMenuRow): URLCfgCvarSpec {
   if (item.min !== undefined) {
     return { type: "float", min: item.min, max: item.max };
   }
@@ -299,8 +299,8 @@ function URLCfg_SpecFromMenuRow(item: URLCfgMenuRow): URLCfg_CvarSpec {
   return { type: "bool" };
 }
 
-function URLCfg_PopulateMenuCvars(
-  table: Record<string, URLCfg_CvarSpec>,
+function urlCfgPopulateMenuCvars(
+  table: Record<string, URLCfgCvarSpec>,
   advancedPages: readonly URLCfgMenuPage[],
 ): void {
   const rows = new Map<string, URLCfgMenuRow>();
@@ -314,7 +314,7 @@ function URLCfg_PopulateMenuCvars(
     if (row === undefined) {
       throw new Error("url_config: no Advanced-page row for " + name);
     }
-    table[name] = Object.freeze(URLCfg_SpecFromMenuRow(row));
+    table[name] = Object.freeze(urlCfgSpecFromMenuRow(row));
   }
 }
 
@@ -323,14 +323,14 @@ function URLCfg_PopulateMenuCvars(
  * min, max }. Populated with OWN_CVARS at import and extended with MENU_CVARS
  * as soon as menu_cvars.ts registers advancedPages.
  */
-export const URLCFG_CVARS: Record<string, URLCfg_CvarSpec> = Object.create(
+export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
   null,
 );
 for (const name of Object.keys(OWN_CVARS)) {
   URLCFG_CVARS[name] = Object.freeze({ ...OWN_CVARS[name] });
 }
 URLCfg_OnMenuPages((pages) => {
-  URLCfg_PopulateMenuCvars(URLCFG_CVARS, pages);
+  urlCfgPopulateMenuCvars(URLCFG_CVARS, pages);
 });
 
 /**
@@ -338,10 +338,10 @@ URLCfg_OnMenuPages((pages) => {
  * Cvar_Set, rebuilt from the parsed number), or { error } saying why the value
  * was refused. A number outside the range is clamped, with { clamped: true }.
  */
-export function URLCfg_ParseCvarValue(
+export function urlCfgParseCvarValue(
   name: string,
   raw: string,
-): URLCfg_CvarResult {
+): URLCfgCvarResult {
   if (!Object.hasOwn(URLCFG_CVARS, name)) {
     return { error: "not a setting a link may change" };
   }
@@ -362,7 +362,7 @@ export function URLCfg_ParseCvarValue(
 }
 
 /** The range of a cvar's allowlist entry, in words, for console messages */
-function URLCfg_Expected(name: string): string {
+function urlCfgExpected(name: string): string {
   const spec = URLCFG_CVARS[name];
   if (spec.type === "bool") return "0 or 1";
   return (spec.type === "int" ? "a whole number " : "a number ") +
@@ -374,7 +374,7 @@ function URLCfg_Expected(name: string): string {
  * where cvars is [[name, value]] in URL order (the last of a repeated name
  * wins) and messages says what was ignored or clamped.
  */
-export function URLCfg_ParseCvars(
+export function urlCfgParseCvars(
   params: URLSearchParams,
 ): { cvars: [string, string][]; messages: string[] } {
   const found = new Map<string, string>();
@@ -393,7 +393,7 @@ export function URLCfg_ParseCvars(
       continue;
     }
 
-    const result = URLCfg_ParseCvarValue(name, raw);
+    const result = urlCfgParseCvarValue(name, raw);
     if (result.error !== undefined) {
       messages.push(
         "Ignoring cfg." + name.slice(0, URLCFG_MAX_VALUE_LENGTH) + ' "' +
@@ -405,7 +405,7 @@ export function URLCfg_ParseCvars(
     if (result.clamped === true) {
       messages.push(
         "cfg." + name + ' "' + raw + '" clamped to ' + result.value +
-          " (expected " + URLCfg_Expected(name) + ")",
+          " (expected " + urlCfgExpected(name) + ")",
       );
     }
     found.delete(name); // a repeated name moves to its last position
@@ -416,7 +416,7 @@ export function URLCfg_ParseCvars(
 
 // ?dpr=: a number (clamped to 0.5-4), 'native', or null when absent or
 // invalid
-function URLCfg_ParsePixelRatioValue(
+function urlCfgParsePixelRatioValue(
   raw: string | null,
 ): number | "native" | null {
   if (raw === null) return null;
@@ -427,15 +427,15 @@ function URLCfg_ParsePixelRatioValue(
   return Math.min(4, Math.max(0.5, value));
 }
 
-/** The ?dpr= override (vid.ts VID_GetPixelRatio): a number, 'native' or null */
-export function URLCfg_PixelRatio(
+/** The ?dpr= override (vid.ts vidGetPixelRatio): a number, 'native' or null */
+export function urlCfgPixelRatio(
   params: URLSearchParams,
 ): number | "native" | null {
-  return URLCfg_ParsePixelRatioValue(params.get("dpr"));
+  return urlCfgParsePixelRatioValue(params.get("dpr"));
 }
 
-/** The ?scale= render scale (vid.ts VID_Init): 0.25 to 1, 1 when absent */
-export function URLCfg_RenderScale(params: URLSearchParams): number {
+/** The ?scale= render scale (vid.ts vidInit): 0.25 to 1, 1 when absent */
+export function urlCfgRenderScale(params: URLSearchParams): number {
   // parseFloat(null) is NaN, as the absent case is here
   const raw = params.get("scale");
   const value = raw === null ? NaN : parseFloat(raw);
@@ -445,8 +445,8 @@ export function URLCfg_RenderScale(params: URLSearchParams): number {
 
 const RENDERER_BACKENDS = ["webgpu", "webgl"];
 
-/** The ?renderer= backend override (vid.ts VID_Init): 'webgpu', 'webgl', or null (auto) */
-export function URLCfg_Renderer(params: URLSearchParams): string | null {
+/** The ?renderer= backend override (vid.ts vidInit): 'webgpu', 'webgl', or null (auto) */
+export function urlCfgRenderer(params: URLSearchParams): string | null {
   const raw = params.get("renderer");
   if (raw === null) return null;
   const lower = raw.toLowerCase();
@@ -455,11 +455,11 @@ export function URLCfg_Renderer(params: URLSearchParams): string | null {
 
 /**
  * What a ?game= value (null when absent) asks for: { dir, mission } as
- * URLCfg_Parse's game, or null when it is absent or not a name a link may
+ * urlCfgParse's game, or null when it is absent or not a name a link may
  * use. The intro page (src/platform/browser/intro.ts) reads ?game= through this
  * too.
  */
-export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
+export function urlCfgGame(gameArg: string | null): URLCfgGameArg | null {
   if (gameArg === null) return null;
   // Mission packs match in any case, as in QuakeSpasm's q_strcasecmp
   const mission = gameArg.toLowerCase();
@@ -473,13 +473,13 @@ export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
 }
 
 /**
- * Every ?game= that URLCfg_Game accepts, in order and each once: the
+ * Every ?game= that urlCfgGame accepts, in order and each once: the
  * directories QSS's `game a b` takes. At most URLCFG_MAX_GAMES of them.
  */
-export function URLCfg_Games(params: URLSearchParams): URLCfg_GameArg[] {
-  const games: URLCfg_GameArg[] = [];
+export function urlCfgGames(params: URLSearchParams): URLCfgGameArg[] {
+  const games: URLCfgGameArg[] = [];
   for (const value of params.getAll("game")) {
-    const game = URLCfg_Game(value);
+    const game = urlCfgGame(value);
     if (game === null) continue;
     const lower = game.dir.toLowerCase();
     if (games.some((g) => g.dir.toLowerCase() === lower)) continue;
@@ -498,11 +498,11 @@ export function URLCfg_Games(params: URLSearchParams): URLCfg_GameArg[] {
  * stays as it is. An explicit ?base= or ?game= still picks other content.
  * null too for a name ?game= wouldn't take as a game directory.
  */
-export function URLCfg_DefaultGameSearch(
+export function urlCfgDefaultGameSearch(
   search: string,
   game: string | null,
 ): string | null {
-  const arg = URLCfg_Game(game);
+  const arg = urlCfgGame(game);
   if (arg === null || arg.mission) return null;
   const params = new URLSearchParams(search);
   if (params.has("base") || params.has("game")) return null;
@@ -515,7 +515,7 @@ export function URLCfg_DefaultGameSearch(
  * Whether ?launcher=1 asks for the launcher where a launch would skip it. Any
  * other value is ignored.
  */
-export function URLCfg_Launcher(params: URLSearchParams): boolean {
+export function urlCfgLauncher(params: URLSearchParams): boolean {
   return params.get("launcher") === "1";
 }
 
@@ -525,24 +525,24 @@ export function URLCfg_Launcher(params: URLSearchParams): boolean {
  * - game: { dir, mission } or null. mission is true for -rogue, -hipnotic
  *   and -quoth.
  * - base: ?base= as written (null if absent); the intro page decides the
- *   base, and URLCfg_BaseDirs checks it.
+ *   base, and urlCfgBaseDirs checks it.
  * - particles: the -particles count as a string, or null
  * - listen: null, "" (-listen alone) or the count as a string
  * - agent: "lockstep", "realtime" or null; map: a checked map name or null;
  * - serverWorker: ?serverworker= as true (1), false (0) or null
  *   skill: 0-3 (1 when absent or invalid)
- * - cvars: [[name, value]] from ?cfg. (URLCfg_ParseCvars)
+ * - cvars: [[name, value]] from ?cfg. (urlCfgParseCvars)
  * - messages: what was ignored, for the console
  */
-export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
+export function urlCfgParse(search: string | URLSearchParams): URLCfgConfig {
   const params = search instanceof URLSearchParams ?
     search :
     new URLSearchParams(search);
   const messages: string[] = [];
 
-  const games = URLCfg_Games(params);
+  const games = urlCfgGames(params);
   for (const value of params.getAll("game").slice(0, URLCFG_MAX_GAMES)) {
-    if (URLCfg_Game(value) !== null) continue;
+    if (urlCfgGame(value) !== null) continue;
     messages.push(
       'Ignoring game "' + value.slice(0, URLCFG_MAX_VALUE_LENGTH) +
         '" (expected a directory name: up to 32 letters, digits, _ and -,' +
@@ -607,7 +607,7 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
     1;
 
   const dprArg = params.get("dpr");
-  if (dprArg !== null && URLCfg_ParsePixelRatioValue(dprArg) === null) {
+  if (dprArg !== null && urlCfgParsePixelRatioValue(dprArg) === null) {
     messages.push(
       'Ignoring dpr "' + dprArg + '" (expected a number or native)',
     );
@@ -617,7 +617,7 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
     messages.push('Ignoring scale "' + scaleArg + '" (expected a number)');
   }
   const rendererArg = params.get("renderer");
-  if (rendererArg !== null && URLCfg_Renderer(params) === null) {
+  if (rendererArg !== null && urlCfgRenderer(params) === null) {
     messages.push(
       'Ignoring renderer "' + rendererArg + '" (expected ' +
         RENDERER_BACKENDS.join(", ") + ")",
@@ -625,14 +625,14 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
   }
 
   const launcherArg = params.get("launcher");
-  if (launcherArg !== null && URLCfg_Launcher(params) === false) {
+  if (launcherArg !== null && urlCfgLauncher(params) === false) {
     messages.push(
       'Ignoring launcher "' + launcherArg.slice(0, URLCFG_MAX_VALUE_LENGTH) +
         '" (expected 1)',
     );
   }
 
-  const cfg = URLCfg_ParseCvars(params);
+  const cfg = urlCfgParseCvars(params);
   messages.push(...cfg.messages);
 
   return Object.freeze({
@@ -650,13 +650,13 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
 }
 
 /**
- * The command line URLCfg_Parse's result stands for, as COM_InitArgv takes
+ * The command line urlCfgParse's result stands for, as COM_InitArgv takes
  * it: [] when there is nothing to pass, otherwise "quake" and the flags.
  * withGame false leaves ?game= out (src/app/main.ts: the link asked for a pack of
  * id's data that this browser doesn't have, so LibreQuake plays without it).
  */
-export function URLCfg_Argv(
-  cfg: Pick<URLCfg_Config, "games" | "particles" | "listen">,
+export function urlCfgArgv(
+  cfg: Pick<URLCfgConfig, "games" | "particles" | "listen">,
   withGame = true,
 ): string[] {
   const args: string[] = [];
@@ -676,11 +676,11 @@ export function URLCfg_Argv(
 }
 
 /**
- * The directories for a base the intro page settled on (Intro_Gate's result):
+ * The directories for a base the intro page settled on (introGate's result):
  * { basedir, id1dir, message } where message is null, or says an unknown base
  * was ignored (and static/ is used, as for id's data).
  */
-export function URLCfg_BaseDirs(base: string | null): URLCfg_Dirs {
+export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
   const productDirs = Products_Get().baseDirs;
   if (base !== null) {
     if (Object.hasOwn(productDirs, base)) {
@@ -705,26 +705,26 @@ export function URLCfg_BaseDirs(base: string | null): URLCfg_Dirs {
 
 /**
  * The search string `game <dir>` reloads the page with (host_cmd.ts
- * hostGameF; dirs empty for id1 alone): the running base (Intro_Gate's, null
+ * hostGameF; dirs empty for id1 alone): the running base (introGate's, null
  * for id's data), so the intro page doesn't pick another, then ?game= and the
- * parameters of search that still apply, each only as URLCfg_Parse accepts it.
+ * parameters of search that still apply, each only as urlCfgParse accepts it.
  * ?map=, ?skill=, ?room=, ?server= and ?transport= are dropped: they belong to
  * the game being left.
  */
-export function URLCfg_GameSwitchSearch(
+export function urlCfgGameSwitchSearch(
   search: string,
   base: string | null,
   dirs: readonly string[],
 ): string {
   const old = new URLSearchParams(search);
-  const cfg = URLCfg_Parse(old);
+  const cfg = urlCfgParse(old);
   const productDirs = Products_Get().baseDirs;
   const knownBase = base !== null &&
     (Object.hasOwn(productDirs, base) || Object.hasOwn(URLCFG_BASE_DIRS, base));
   const out = new URLSearchParams();
   out.set("base", knownBase ? base : "id1");
   for (const dir of dirs) {
-    const game = URLCfg_Game(dir);
+    const game = urlCfgGame(dir);
     if (game !== null) out.append("game", game.dir);
   }
 
@@ -734,12 +734,12 @@ export function URLCfg_GameSwitchSearch(
   if (cfg.serverWorker !== null) {
     out.set("serverworker", cfg.serverWorker ? "1" : "0");
   }
-  const dpr = URLCfg_PixelRatio(old);
+  const dpr = urlCfgPixelRatio(old);
   if (dpr !== null) out.set("dpr", String(dpr));
   if (Number.isFinite(parseFloat(old.get("scale") ?? ""))) {
-    out.set("scale", String(URLCfg_RenderScale(old)));
+    out.set("scale", String(urlCfgRenderScale(old)));
   }
-  const renderer = URLCfg_Renderer(old);
+  const renderer = urlCfgRenderer(old);
   if (renderer !== null) out.set("renderer", renderer);
   if (old.get("sw") === "off") out.set("sw", "off"); // src/app/main.ts SW_Register
   for (const [name, value] of cfg.cvars) out.set("cfg." + name, value);
@@ -760,7 +760,7 @@ const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
  * network: localhost, *.localhost, 127.0.0.0/8, [::1], 10.0.0.0/8,
  * 172.16.0.0/12 or 192.168.0.0/16.
  */
-function URLCfg_HostIsLocal(hostname: string): boolean {
+function urlCfgHostIsLocal(hostname: string): boolean {
   if (hostname === "localhost" || hostname.endsWith(".localhost")) return true;
   if (hostname === "[::1]") return true;
   const ip = IPV4.exec(hostname);
@@ -772,7 +772,7 @@ function URLCfg_HostIsLocal(hostname: string): boolean {
 }
 
 /** Whether hostname is a public DNS name: two or more labels, a TLD that isn't all digits */
-function URLCfg_HostIsDnsName(hostname: string): boolean {
+function urlCfgHostIsDnsName(hostname: string): boolean {
   if (hostname.length > 253) return false;
   const labels = hostname.split(".");
   if (labels.length < 2) return false;
@@ -785,14 +785,14 @@ function URLCfg_HostIsDnsName(hostname: string): boolean {
  * ('https://host[:port]', or 'wss://host[:port]/path' or ws://), or null
  * when the link's lobby is refused. On top of Sys_ParseLobbyURL's syntax:
  * - the host is a public DNS name (two or more labels, no underscores) or
- *   this machine or a private network (URLCfg_HostIsLocal); not a public
+ *   this machine or a private network (urlCfgHostIsLocal); not a public
  *   IP address or a single-label intranet name
  * - plain ws:// only to this machine or a private network (LAN play and
  *   local development); a public lobby needs wss://, https:// or wts://
  * This narrows what a crafted link can point at; it can't tell a hostile
  * lobby on a real domain from a friendly one.
  */
-export function URLCfg_LobbyServer(raw: unknown): string | null {
+export function urlCfgLobbyServer(raw: unknown): string | null {
   const lobby = Sys_ParseLobbyURL(raw);
   if (lobby === null) return null;
   let u;
@@ -802,8 +802,8 @@ export function URLCfg_LobbyServer(raw: unknown): string | null {
     return null;
   }
   const hostname = u.hostname.toLowerCase();
-  if (URLCfg_HostIsLocal(hostname)) return lobby;
-  if (URLCfg_HostIsDnsName(hostname) === false) return null;
+  if (urlCfgHostIsLocal(hostname)) return lobby;
+  if (urlCfgHostIsDnsName(hostname) === false) return null;
   return u.protocol === "ws:" ? null : lobby;
 }
 
@@ -814,7 +814,7 @@ const LOBBY_PROMPT_WIDTH = 38;
  * The yes/no question for netUnconfirmedLobby's lobby. The whole host is
  * shown, wrapped: a cut-off one could read as another's.
  */
-export function URLCfg_LobbyPrompt(lobby: string): string {
+export function urlCfgLobbyPrompt(lobby: string): string {
   const host = new URL(lobby).host;
   let lines = "";
   for (let i = 0; i < host.length; i += LOBBY_PROMPT_WIDTH) {

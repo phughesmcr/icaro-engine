@@ -10,15 +10,15 @@ import {
   getXRRig,
   isXRActive,
   vid,
-  VID_CheckPixelRatio,
   vid_state,
-  XR_GetControllerWorldPose,
-  XR_GetHeadOrigin,
-  XR_PolyBlend,
-  XR_RenderHUD,
-  XR_ResetHeadOrigin,
+  vidCheckPixelRatio,
   XR_SCALE,
-  XR_SetCamera,
+  xrGetControllerWorldPose,
+  xrGetHeadOrigin,
+  xrPolyBlend,
+  xrRenderHUD,
+  xrResetHeadOrigin,
+  xrSetCamera,
 } from "../platform/vid_state.ts";
 import {
   glCreatePolyBlendMaterial,
@@ -294,11 +294,11 @@ export function rBeginView(vieworg: Vec3Read): number {
     const dz = vieworg[2] - _xrLastViewOrg[2];
     vectorCopy(vieworg, _xrLastViewOrg);
     if (dx * dx + dy * dy + dz * dz > XR_ORIGIN_JUMP * XR_ORIGIN_JUMP) {
-      XR_ResetHeadOrigin();
+      xrResetHeadOrigin();
     }
   }
 
-  if (isXRActive() === false || XR_GetHeadOrigin(r_origin) === false) {
+  if (isXRActive() === false || xrGetHeadOrigin(r_origin) === false) {
     vectorCopy(vieworg, r_origin);
   }
 
@@ -360,7 +360,7 @@ export function rSetupGL(): void {
     // Parent camera to XR rig (if available).
     // In non-XR: parent doesn't matter (matrixAutoUpdate = false).
     // In XR: Three.js composes rig.matrixWorld × camera.matrix (headset pose).
-    XR_SetCamera(rState.camera);
+    xrSetCamera(rState.camera);
   } else {
     rState.camera.fov = r_refdef.fov_y;
     rState.camera.aspect = screenaspect;
@@ -719,7 +719,7 @@ export function rDrawViewModel(): void {
       _entityMeshesInScene.add(mesh);
     }
 
-    if (XR_GetControllerWorldPose(_xrControllerWorldPos, _xrControllerQuat)) {
+    if (xrGetControllerWorldPose(_xrControllerWorldPos, _xrControllerQuat)) {
       // Controller world pos is in meters → multiply by XR_SCALE for scene-local Quake units
       mesh.position.copy(_xrControllerWorldPos).multiplyScalar(XR_SCALE);
 
@@ -1454,8 +1454,8 @@ function rDrawSpriteModel(e: RenderEntity): void {
 // In Three.js, we use a screen-space overlay.
 //
 // In WebXR a 2D overlay can't cover both eyes, so the blend goes to
-// XR_PolyBlend, which draws it head-locked with GLQuake's quad (see there)
-// when rRenderView calls XR_RenderHUD.
+// xrPolyBlend, which draws it head-locked with GLQuake's quad (see there)
+// when rRenderView calls xrRenderHUD.
 
 let polyBlendMesh:
   | THREE.Mesh<THREE.PlaneGeometry, MeshBasicNodeMaterial>
@@ -1484,7 +1484,7 @@ export function rPolyBlend(): void {
   }
 
   if (isXRActive()) {
-    XR_PolyBlend(vBlend);
+    xrPolyBlend(vBlend);
     return;
   }
 
@@ -1769,14 +1769,14 @@ export function rRenderView(): void {
   rState.mirror = false;
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
-  // In XR this only hands vBlend to XR_RenderHUD, which draws it.
+  // In XR this only hands vBlend to xrRenderHUD, which draws it.
   rPolyBlend();
 
   rPostprocessEndView(vid_state.renderer);
 
   if (isXRActive() && rState.camera) {
     // The blend, then the 2D overlay quad, on top of the world and particles
-    XR_RenderHUD(rState.camera);
+    xrRenderHUD(rState.camera);
   }
 
   // Clean up water meshes AFTER rendering (they need to exist during render)
@@ -1931,7 +1931,7 @@ export function rInit(): void {
 
 /** @see WinQuake/gl_rmisc.c R_NewMap */
 export function rNewMap(): void {
-  XR_ResetHeadOrigin(); // web-only: the old map's head position is meaningless
+  xrResetHeadOrigin(); // web-only: the old map's head position is meaningless
 
   // clear old data
   rState.rViewLeaf = null;
@@ -2131,7 +2131,7 @@ export function rCheckQuality(): void {
     rApplyQualityPreset(_appliedQuality);
   }
 
-  VID_CheckPixelRatio();
+  vidCheckPixelRatio();
   rSetParticleLimit(r_particlecap.value);
 }
 

@@ -31,10 +31,7 @@ import {
   lookstrafe,
 } from "./cl_shared.ts";
 import { clState } from "./cl_state.ts";
-import {
-  IN_Move,
-  INPUT_RegisterPort,
-} from "../../platform/ports/input_port.ts";
+import { inMove, INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { netSendUnreliableMessage } from "../net/net_main.ts";
 import {
   clGetFrame,
@@ -606,7 +603,7 @@ export function clAccumulateCmd(): boolean {
   cmd.forwardmove = 0;
   cmd.sidemove = 0;
   cmd.upmove = 0;
-  IN_Move(cmd);
+  inMove(cmd);
   return true;
 }
 
@@ -749,7 +746,7 @@ export function clSendMove(cmd: Usercmd): void {
 /**
  * johnfitz -- variable pitch clamping: cl_maxpitch / cl_minpitch replace
  * id's hard-coded 80 / -70 in CL_AdjustAngles and the mouse look (in_win.c
- * IN_MouseMove, here IN_Move), plus the port's gamepad and touch look
+ * inMouseMove, here inMove), plus the port's gamepad and touch look
  */
 export function clClampPitch(): void {
   if (cl.viewangles[PITCH] > cl_maxpitch.value) {

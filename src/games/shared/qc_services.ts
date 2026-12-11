@@ -30,7 +30,7 @@ export const qc_services: ClientServices = {
   Draw_FadeScreen: noop,
   Draw_ConsoleBackground: noop,
   sLocalSound: noop,
-  IN_RequestPointerLock: noop,
+  inRequestPointerLock: noop,
   netMultiplayerAvailable: null,
   netLobbyServer: null,
   netQueryRooms: null,

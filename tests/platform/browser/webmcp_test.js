@@ -3,15 +3,15 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import {
   webmcp,
-  WebMCP_Init,
-  WebMCP_Registered,
-  WebMCP_Shutdown,
-  WebMCP_Sync,
   WEBMCP_TOOL_NAMES,
+  webMcpInit,
+  webMcpRegistered,
+  webMcpShutdown,
+  webMcpSync,
 } from "../../../src/platform/browser/webmcp.ts";
 import {
-  URLCfg_Parse,
-  URLCfg_ParseCvarValue,
+  urlCfgParse,
+  urlCfgParseCvarValue,
 } from "../../../src/platform/browser/url_config.ts";
 import {
   cvarFindVar,
@@ -23,28 +23,28 @@ import { cmdServerMayRun } from "../../../src/core/console/cmd.ts";
 Deno.test("WebMCP_Init gracefully no-ops when document.modelContext is unavailable", () => {
   const api = { observe: () => ({}) };
   assertEqual(
-    JSON.stringify(WebMCP_Init(api, null)),
+    JSON.stringify(webMcpInit(api, null)),
     JSON.stringify({ registered: 0, supported: false }),
     "null document",
   );
   assertEqual(
-    JSON.stringify(WebMCP_Init(api, {})),
+    JSON.stringify(webMcpInit(api, {})),
     JSON.stringify({ registered: 0, supported: false }),
     "document without modelContext",
   );
   assertEqual(
-    JSON.stringify(WebMCP_Init(api, { modelContext: {} })),
+    JSON.stringify(webMcpInit(api, { modelContext: {} })),
     JSON.stringify({ registered: 0, supported: false }),
     "modelContext without registerTool",
   );
   assertEqual(
     JSON.stringify(
-      WebMCP_Init(null, { modelContext: { registerTool() {} } }),
+      webMcpInit(null, { modelContext: { registerTool() {} } }),
     ),
     JSON.stringify({ registered: 0, supported: false }),
     "null api",
   );
-  WebMCP_Shutdown();
+  webMcpShutdown();
 });
 
 Deno.test("WebMCP_Init registers all 8 structured tools with valid schemas and delegates execute()", async () => {
@@ -93,8 +93,8 @@ Deno.test("WebMCP_Init registers all 8 structured tools with valid schemas and d
     },
   };
 
-  const res = WebMCP_Init(api, fakeDoc);
-  WebMCP_Shutdown();
+  const res = webMcpInit(api, fakeDoc);
+  webMcpShutdown();
   assertEqual(res.supported, true, "supported");
   assertEqual(res.registered, WEBMCP_TOOL_NAMES.length, "registered 8 tools");
 
@@ -176,8 +176,8 @@ Deno.test("WebMCP_Init handles registration throws and invalid/failing execute()
     cmd: () => {},
   };
 
-  const res = WebMCP_Init(api, fakeDoc);
-  WebMCP_Shutdown();
+  const res = webMcpInit(api, fakeDoc);
+  webMcpShutdown();
   assertEqual(res.supported, true, "supported");
   assertEqual(
     res.registered,
@@ -234,15 +234,15 @@ Deno.test("WebMCP_Sync registers nothing while webmcp is 0", () => {
   try {
     for (let i = 0; i < 3; i++) {
       assertEqual(
-        WebMCP_Sync({}, webmcp.value !== 0, host),
+        webMcpSync({}, webmcp.value !== 0, host),
         null,
         "no change while off",
       );
     }
     assertEqual(host.calls(), 0, "registerTool never called");
-    assertEqual(WebMCP_Registered(), false, "not registered");
+    assertEqual(webMcpRegistered(), false, "not registered");
   } finally {
-    WebMCP_Shutdown();
+    webMcpShutdown();
   }
 });
 
@@ -250,7 +250,7 @@ Deno.test("WebMCP_Sync registers on opt-in and removes on opt-out, repeatedly", 
   const host = FakeModelContext();
   try {
     for (let round = 0; round < 2; round++) {
-      const on = WebMCP_Sync({}, true, host);
+      const on = webMcpSync({}, true, host);
       assertEqual(on.enabled, true, "enabled");
       assertEqual(on.supported, true, "supported");
       assertEqual(
@@ -259,15 +259,15 @@ Deno.test("WebMCP_Sync registers on opt-in and removes on opt-out, repeatedly", 
         "all tools registered, round " + round,
       );
       assertEqual(host.tools.size, WEBMCP_TOOL_NAMES.length, "host has tools");
-      assertEqual(WebMCP_Registered(), true, "registered");
-      assertEqual(WebMCP_Sync({}, true, host), null, "no change while on");
+      assertEqual(webMcpRegistered(), true, "registered");
+      assertEqual(webMcpSync({}, true, host), null, "no change while on");
 
-      const off = WebMCP_Sync({}, false, host);
+      const off = webMcpSync({}, false, host);
       assertEqual(off.enabled, false, "disabled");
       assertEqual(off.registered, WEBMCP_TOOL_NAMES.length, "count removed");
       assertEqual(host.tools.size, 0, "abort removed every tool");
-      assertEqual(WebMCP_Registered(), false, "not registered");
-      assertEqual(WebMCP_Sync({}, false, host), null, "no change while off");
+      assertEqual(webMcpRegistered(), false, "not registered");
+      assertEqual(webMcpSync({}, false, host), null, "no change while off");
     }
     assertEqual(
       host.calls(),
@@ -275,7 +275,7 @@ Deno.test("WebMCP_Sync registers on opt-in and removes on opt-out, repeatedly", 
       "one registerTool per tool per opt-in",
     );
   } finally {
-    WebMCP_Shutdown();
+    webMcpShutdown();
   }
 });
 
@@ -290,11 +290,11 @@ Deno.test("turning WebMCP off calls unregisterTool where the host has it", () =>
     },
   };
   try {
-    WebMCP_Sync({}, true, host);
-    WebMCP_Sync({}, false, host);
+    webMcpSync({}, true, host);
+    webMcpSync({}, false, host);
     assertEqual(removed.join(","), WEBMCP_TOOL_NAMES.join(","), "unregistered");
   } finally {
-    WebMCP_Shutdown();
+    webMcpShutdown();
   }
 });
 
@@ -307,30 +307,30 @@ Deno.test("WebMCP_Init catches a host's promise rejections (the draft's register
     },
   };
   try {
-    WebMCP_Sync({}, true, host);
+    webMcpSync({}, true, host);
     // an unhandled rejection would fail this test once the microtasks run
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assertEqual(WebMCP_Registered(), true, "still opted in");
+    assertEqual(webMcpRegistered(), true, "still opted in");
   } finally {
-    WebMCP_Shutdown();
+    webMcpShutdown();
   }
 });
 
 Deno.test("WebMCP_Sync reports an unsupported browser once, without retrying", () => {
   try {
-    const on = WebMCP_Sync({}, true, {});
+    const on = webMcpSync({}, true, {});
     assertEqual(on.supported, false, "unsupported");
     assertEqual(on.registered, 0, "nothing registered");
-    assertEqual(WebMCP_Sync({}, true, {}), null, "no retry every frame");
+    assertEqual(webMcpSync({}, true, {}), null, "no retry every frame");
   } finally {
-    WebMCP_Shutdown();
+    webMcpShutdown();
   }
 });
 
 Deno.test("a URL or a remote server can't turn webmcp on", () => {
-  const result = URLCfg_ParseCvarValue("webmcp", "1");
+  const result = urlCfgParseCvarValue("webmcp", "1");
   assert(result.error !== undefined, "?cfg.webmcp is refused");
-  const cfg = URLCfg_Parse("?cfg.webmcp=1");
+  const cfg = urlCfgParse("?cfg.webmcp=1");
   assertEqual(cfg.cvars.length, 0, "no cvar from the link");
 
   // the trust gates themselves, with the cvar registered as in a browser

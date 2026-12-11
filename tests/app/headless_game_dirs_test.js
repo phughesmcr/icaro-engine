@@ -139,7 +139,7 @@ function makePak(files) {
 
 // A colormap no Quake pak ships, so finding it in host_colormap shows the
 // fixture's gfx/colormap.lmp was mounted when hostInit loaded it. (Not the
-// palette: VID_Init applies gamma to hostBasepal in place.)
+// palette: vidInit applies gamma to hostBasepal in place.)
 const FIXTURE_COLORMAP = new Uint8Array(64 * 256 + 1);
 for (let i = 0; i < FIXTURE_COLORMAP.length; i++) {
   FIXTURE_COLORMAP[i] = (i * 7 + 3) & 255;

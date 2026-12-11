@@ -1,10 +1,10 @@
 // Origin: QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h; QuakeSpasm Quake/gl_vidsdl.c
 // Gamma and contrast (QuakeSpasm gl_vidsdl.c vid_gamma and vid_contrast).
 // GLQuake's gamma cvar did nothing: VID_ShiftPalette (gl_vidnt.c) is an empty
-// stub, and the only gamma is Check_Gamma's, baked into the palette (vid.ts).
+// stub, and the only gamma is checkGamma's, baked into the palette (vid.ts).
 // QuakeSpasm 0.92 and Ironwail apply both cvars to the finished frame with a
 // shader: pow( colour * contrast, gamma ), contrast clamped to [1, 2], and
-// nothing done while both are 1. Check_Gamma's palette curve stays under it,
+// nothing done while both are 1. checkGamma's palette curve stays under it,
 // so Icaro at gamma g is GLQuake's look with QuakeSpasm's curve on top.
 //
 // Uses TSL NodeMaterials (gl_materials.ts) so the pass runs natively on both

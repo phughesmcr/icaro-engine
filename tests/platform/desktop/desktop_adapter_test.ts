@@ -21,13 +21,13 @@ import {
 } from "../../../src/platform/ports/storage_port.ts";
 import { WT_GetTrustedCertHashes } from "../../../src/platform/net/net_framing.ts";
 import {
-  UD_OpenStore,
-  UD_RememberChoice,
+  udOpenStore,
+  udRememberChoice,
 } from "../../../src/platform/browser/userdata.ts";
 import {
-  Autosave_Consume,
-  Autosave_ReadMeta,
-  Autosave_WriteMeta,
+  autosaveConsume,
+  autosaveReadMeta,
+  autosaveWriteMeta,
 } from "../../../src/platform/browser/autosave.ts";
 
 function assert(cond: boolean, msg: string): asserts cond {
@@ -141,11 +141,11 @@ Deno.test("desktop adapter: captures 100% of settings without touching globalThi
 
     // Synchronous writes + async IPC flush across storage_port, userdata, autosave
     assertEqual(Storage_SetSetting("quake_save_s0", "5\ntest\n"), true, "save");
-    UD_RememberChoice("id1");
-    assertEqual(Autosave_WriteMeta(123456, "hip1m1"), true, "autosave meta");
-    assert(Autosave_ReadMeta() !== null, "autosave meta readable");
-    Autosave_Consume();
-    assertEqual(Autosave_ReadMeta(), null, "autosave meta consumed");
+    udRememberChoice("id1");
+    assertEqual(autosaveWriteMeta(123456, "hip1m1"), true, "autosave meta");
+    assert(autosaveReadMeta() !== null, "autosave meta readable");
+    autosaveConsume();
+    assertEqual(autosaveReadMeta(), null, "autosave meta consumed");
 
     Storage_RemoveSetting("quake_cvar_fov");
     assertEqual(Storage_GetSetting("quake_cvar_fov"), null, "removed sync");
@@ -213,7 +213,7 @@ Deno.test("desktop adapter: registers desktop StorageStore, native argv, rendere
     assertEqual(hashes[0].value[0], 0x01, "cert hash first byte");
 
     // userdata.ts UD_OpenStore honors Storage_RegisterStoreOpener
-    const store = await UD_OpenStore();
+    const store = await udOpenStore();
     assert(store !== null, "UD_OpenStore returned store");
     assertEqual(store.kind, "desktop", "store kind is desktop");
 

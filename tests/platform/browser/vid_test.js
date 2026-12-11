@@ -4,12 +4,12 @@ import { assertEqual } from "../../support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const {
-  VID_ParsePixelRatio,
-  VID_ComputePixelRatio,
-  VID_GetPixelRatio,
-  VID_ResetPixelRatio,
-  VID_ParseRenderScale,
-  VID_Resize,
+  vidParsePixelRatio,
+  vidComputePixelRatio,
+  vidGetPixelRatio,
+  vidResetPixelRatio,
+  vidParseRenderScale,
+  vidResize,
 } = await import("../../../src/platform/browser/vid.ts");
 const { VID_SetPalette, vid, d_8to24table } = await import(
   "../../../src/platform/vid_state.ts"
@@ -17,19 +17,19 @@ const { VID_SetPalette, vid, d_8to24table } = await import(
 const { rVrectToViewport } = await import("../../../src/render/gl_rmain.ts");
 const { rInitSky } = await import("../../../src/render/gl_warp.ts");
 
-// VID_GetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
+// vidGetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
 Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {
-  assertEqual(VID_ParsePixelRatio(""), null, "none");
-  assertEqual(VID_ParsePixelRatio("?scale=0.5"), null, "other param");
-  assertEqual(VID_ParsePixelRatio("?dpr=1.5"), 1.5, "number");
-  assertEqual(VID_ParsePixelRatio("?dpr=native"), "native", "native");
-  assertEqual(VID_ParsePixelRatio("?dpr=NATIVE"), "native", "native case");
-  assertEqual(VID_ParsePixelRatio("?dpr=9"), 4, "clamped high");
-  assertEqual(VID_ParsePixelRatio("?dpr=0.1"), 0.5, "clamped low");
-  assertEqual(VID_ParsePixelRatio("?dpr=abc"), null, "invalid");
-  assertEqual(VID_ParsePixelRatio("?dpr="), null, "empty");
-  assertEqual(VID_ParsePixelRatio("?dpr=0"), null, "zero");
-  assertEqual(VID_ParsePixelRatio("?dpr=-2"), null, "negative");
+  assertEqual(vidParsePixelRatio(""), null, "none");
+  assertEqual(vidParsePixelRatio("?scale=0.5"), null, "other param");
+  assertEqual(vidParsePixelRatio("?dpr=1.5"), 1.5, "number");
+  assertEqual(vidParsePixelRatio("?dpr=native"), "native", "native");
+  assertEqual(vidParsePixelRatio("?dpr=NATIVE"), "native", "native case");
+  assertEqual(vidParsePixelRatio("?dpr=9"), 4, "clamped high");
+  assertEqual(vidParsePixelRatio("?dpr=0.1"), 0.5, "clamped low");
+  assertEqual(vidParsePixelRatio("?dpr=abc"), null, "invalid");
+  assertEqual(vidParsePixelRatio("?dpr="), null, "empty");
+  assertEqual(vidParsePixelRatio("?dpr=0"), null, "zero");
+  assertEqual(vidParsePixelRatio("?dpr=-2"), null, "negative");
 });
 
 Deno.test("VID_ComputePixelRatio caps touch devices at 2, and vid_dprcap caps any", () => {
@@ -50,7 +50,7 @@ Deno.test("VID_ComputePixelRatio caps touch devices at 2, and vid_dprcap caps an
       [3, "native", true, 1, 3, "?dpr=native beats vid_dprcap"],
     ]
   ) {
-    assertEqual(VID_ComputePixelRatio(dpr, param, touch, cap), want, message);
+    assertEqual(vidComputePixelRatio(dpr, param, touch, cap), want, message);
   }
 });
 
@@ -61,13 +61,13 @@ function withWindow(win, fn) {
     configurable: true,
     writable: true,
   });
-  VID_ResetPixelRatio();
+  vidResetPixelRatio();
   try {
     fn();
   } finally {
     if (had !== undefined) Object.defineProperty(globalThis, "window", had);
     else delete globalThis.window;
-    VID_ResetPixelRatio();
+    vidResetPixelRatio();
   }
 }
 
@@ -86,21 +86,21 @@ Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
     location: { search: "" },
     matchMedia: media(true, false),
   }, () => {
-    assertEqual(VID_GetPixelRatio(), 2, "phone");
+    assertEqual(vidGetPixelRatio(), 2, "phone");
   });
   withWindow({
     devicePixelRatio: 3,
     location: { search: "" },
     matchMedia: media(false, true),
   }, () => {
-    assertEqual(VID_GetPixelRatio(), 3, "desktop");
+    assertEqual(vidGetPixelRatio(), 3, "desktop");
   });
   withWindow({
     devicePixelRatio: 3,
     location: { search: "" },
     matchMedia: media(true, true, true),
   }, () => {
-    assertEqual(VID_GetPixelRatio(), 3, "touch laptop with a mouse");
+    assertEqual(vidGetPixelRatio(), 3, "touch laptop with a mouse");
   });
   // hover alone, with no fine pointer, is still a phone
   withWindow({
@@ -108,7 +108,7 @@ Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
     location: { search: "" },
     matchMedia: media(true, false, true),
   }, () => {
-    assertEqual(VID_GetPixelRatio(), 2, "coarse and hover only");
+    assertEqual(vidGetPixelRatio(), 2, "coarse and hover only");
   });
   // measured on a Galaxy S25 Ultra: the stylus is fine but can't hover
   withWindow({
@@ -116,45 +116,45 @@ Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
     location: { search: "" },
     matchMedia: media(true, true, false),
   }, () => {
-    assertEqual(VID_GetPixelRatio(), 2, "phone with a stylus");
+    assertEqual(vidGetPixelRatio(), 2, "phone with a stylus");
   });
   withWindow({ devicePixelRatio: 3 }, () => {
-    assertEqual(VID_GetPixelRatio(), 3, "no matchMedia or location");
+    assertEqual(vidGetPixelRatio(), 3, "no matchMedia or location");
   });
   withWindow({
     devicePixelRatio: 3,
     location: { search: "?dpr=native" },
     matchMedia: media(true, false),
   }, () => {
-    assertEqual(VID_GetPixelRatio(), 3, "?dpr=native");
+    assertEqual(vidGetPixelRatio(), 3, "?dpr=native");
   });
   withWindow({
     devicePixelRatio: 3,
     location: { search: "?dpr=1" },
     matchMedia: media(true, false),
   }, () => {
-    assertEqual(VID_GetPixelRatio(), 1, "?dpr=1");
+    assertEqual(vidGetPixelRatio(), 1, "?dpr=1");
   });
 });
 
-// VID_ParseRenderScale: the web-only ?scale= option for weak GPUs.
+// vidParseRenderScale: the web-only ?scale= option for weak GPUs.
 
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
 Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full resolution", () => {
-  assertEqual(VID_ParseRenderScale(""), 1, "no query");
-  assertEqual(VID_ParseRenderScale("?game=rogue"), 1, "no scale");
-  assertEqual(VID_ParseRenderScale("?scale=0.5"), 0.5, "half");
+  assertEqual(vidParseRenderScale(""), 1, "no query");
+  assertEqual(vidParseRenderScale("?game=rogue"), 1, "no scale");
+  assertEqual(vidParseRenderScale("?scale=0.5"), 0.5, "half");
   assertEqual(
-    VID_ParseRenderScale("?game=hipnotic&scale=0.75"),
+    vidParseRenderScale("?game=hipnotic&scale=0.75"),
     0.75,
     "with another param",
   );
-  assertEqual(VID_ParseRenderScale("?scale=0.1"), 0.25, "clamped low");
-  assertEqual(VID_ParseRenderScale("?scale=2"), 1, "clamped high");
-  assertEqual(VID_ParseRenderScale("?scale=abc"), 1, "invalid");
-  assertEqual(VID_ParseRenderScale("?scale="), 1, "empty");
-  assertEqual(VID_ParseRenderScale("?scale=Infinity"), 1, "infinite");
+  assertEqual(vidParseRenderScale("?scale=0.1"), 0.25, "clamped low");
+  assertEqual(vidParseRenderScale("?scale=2"), 1, "clamped high");
+  assertEqual(vidParseRenderScale("?scale=abc"), 1, "invalid");
+  assertEqual(vidParseRenderScale("?scale="), 1, "empty");
+  assertEqual(vidParseRenderScale("?scale=Infinity"), 1, "infinite");
 });
 
 // id's R_SetupGL measures y from the bottom for glViewport; three.js
@@ -304,14 +304,14 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
   };
 
   try {
-    VID_Resize(renderer, canvas);
+    vidResize(renderer, canvas);
     assertEqual(calls.length, 0, "renderer untouched while presenting");
     assertEqual(canvas.width, 640, "canvas untouched while presenting");
     assertEqual(vid.width, savedWidth, "vid untouched while presenting");
 
-    // The sessionend listener calls VID_Resize again
+    // The sessionend listener calls vidResize again
     renderer.xr.isPresenting = false;
-    VID_Resize(renderer, canvas);
+    vidResize(renderer, canvas);
     assertEqual(canvas.width, 1000, "canvas width");
     assertEqual(canvas.height, 500, "canvas height");
     assertEqual(vid.width, 1000, "vid.width");
@@ -321,7 +321,7 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
 
     // A renderer without WebXR resizes as before
     calls.length = 0;
-    VID_Resize({
+    vidResize({
       setSize() {
         calls.push(1);
       },

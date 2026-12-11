@@ -12,7 +12,7 @@ const q = await import("../../../../src/games/quake/quakedef.ts");
 
 function registerCvars() {
   if (cvar.cvarFindVar("touch_aimassist") === null) {
-    touch.Touch_RegisterCvars();
+    touch.touchRegisterCvars();
   }
   if (cvar.cvarFindVar("sv_aim") === null) {
     // sv_main.ts's sv_aim, without importing the server
@@ -40,33 +40,33 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
     // At the default level, a console sv_aim stands
     cvar.cvarSet("sv_aim", "0.5");
     level("0");
-    touch.Touch_AimAssistFrame();
+    touch.touchAimAssistFrame();
     assertNear(sv_aim.value, 0.5, 1e-9, "default level leaves sv_aim alone");
 
     // A saved level other than the default is applied on the first frame
     level("3");
-    touch.Touch_AimAssistFrame();
+    touch.touchAimAssistFrame();
     assertNear(sv_aim.value, 0.87, 1e-9, "level 3 applied");
 
     // Later console edits stand until the level changes again
     cvar.cvarSet("sv_aim", "0.95");
-    touch.Touch_AimAssistFrame();
+    touch.touchAimAssistFrame();
     assertNear(sv_aim.value, 0.95, 1e-9, "console edit kept");
 
     level("0");
-    touch.Touch_AimAssistFrame();
+    touch.touchAimAssistFrame();
     assertNear(sv_aim.value, 1, 1e-9, "level 0 turns autoaim off");
 
     // Out of range or between levels: clamped and rounded
     level("9");
-    touch.Touch_AimAssistFrame();
+    touch.touchAimAssistFrame();
     assertNear(sv_aim.value, 0.8, 1e-9, "clamped to level 4");
     level("2.6");
-    touch.Touch_AimAssistFrame();
+    touch.touchAimAssistFrame();
     assertNear(sv_aim.value, 0.87, 1e-9, "rounded to level 3");
   } finally {
     level(oldLevel);
-    touch.Touch_AimAssistFrame();
+    touch.touchAimAssistFrame();
     cvar.cvarSet("sv_aim", oldAim);
   }
 });
@@ -164,7 +164,7 @@ Deno.test("wheel: slots run clockwise from straight up", () => {
 
   for (const [dx, dy, slot] of cases) {
     assertEqual(
-      touch.Touch_WheelSlotAt(dx, dy, IN, OUT),
+      touch.touchWheelSlotAt(dx, dy, IN, OUT),
       slot,
       `(${dx}, ${dy})`,
     );
@@ -174,7 +174,7 @@ Deno.test("wheel: slots run clockwise from straight up", () => {
 Deno.test("wheel: sector edges and the wrap past slot 1", () => {
   // 20 degrees either side of up is still slot 1; 25 degrees is the next slot
   const at = (deg) =>
-    touch.Touch_WheelSlotAt(
+    touch.touchWheelSlotAt(
       Math.sin(deg * Math.PI / 180) * 100,
       -Math.cos(deg * Math.PI / 180) * 100,
       IN,
@@ -189,18 +189,18 @@ Deno.test("wheel: sector edges and the wrap past slot 1", () => {
 });
 
 Deno.test("wheel: dead zone and far distance select nothing", () => {
-  assertEqual(touch.Touch_WheelSlotAt(0, 0, IN, OUT), null, "centre");
+  assertEqual(touch.touchWheelSlotAt(0, 0, IN, OUT), null, "centre");
   assertEqual(
-    touch.Touch_WheelSlotAt(0, -29, IN, OUT),
+    touch.touchWheelSlotAt(0, -29, IN, OUT),
     null,
     "inside dead zone",
   );
   assertEqual(
-    touch.Touch_WheelSlotAt(0, -31, IN, OUT),
+    touch.touchWheelSlotAt(0, -31, IN, OUT),
     1,
     "just outside dead zone",
   );
-  assertEqual(touch.Touch_WheelSlotAt(0, -191, IN, OUT), null, "too far");
+  assertEqual(touch.touchWheelSlotAt(0, -191, IN, OUT), null, "too far");
 });
 
 function weapons() {
@@ -213,7 +213,7 @@ Deno.test("wheel: weapons come from items and ammo stats", () => {
   const stats = new Int32Array(q.MAX_CL_STATS);
   stats[q.STAT_SHELLS] = 25;
   stats[q.STAT_ROCKETS] = 0;
-  const w = touch.Touch_WheelWeapons(
+  const w = touch.touchWheelWeapons(
     q.IT_AXE | q.IT_SHOTGUN | q.IT_ROCKET_LAUNCHER,
     stats,
     weapons(),
@@ -229,41 +229,41 @@ Deno.test("wheel: weapons come from items and ammo stats", () => {
 
 Deno.test("wheel: an unowned slot cancels, an owned one selects", () => {
   const stats = new Int32Array(q.MAX_CL_STATS);
-  const w = touch.Touch_WheelWeapons(q.IT_AXE | q.IT_SHOTGUN, stats, weapons());
+  const w = touch.touchWheelWeapons(q.IT_AXE | q.IT_SHOTGUN, stats, weapons());
 
-  assertEqual(touch.Touch_WheelSelect(0, -90, IN, OUT, w), 1, "axe (up)");
+  assertEqual(touch.touchWheelSelect(0, -90, IN, OUT, w), 1, "axe (up)");
   assertEqual(
-    touch.Touch_WheelSelect(64, -64, IN, OUT, w),
+    touch.touchWheelSelect(64, -64, IN, OUT, w),
     2,
     "shotgun (up-right)",
   );
   assertEqual(
-    touch.Touch_WheelSelect(0, 90, IN, OUT, w),
+    touch.touchWheelSelect(0, 90, IN, OUT, w),
     null,
     "slot 5 not owned",
   );
-  assertEqual(touch.Touch_WheelSelect(0, 0, IN, OUT, w), null, "centre");
+  assertEqual(touch.touchWheelSelect(0, 0, IN, OUT, w), null, "centre");
 });
 
 Deno.test("buttons: quick save and load need a local single-player game", () => {
   const out = { save: false, load: false, console: false, chat: false };
 
-  touch.Touch_ButtonsVisible(true, false, false, out);
+  touch.touchButtonsVisible(true, false, false, out);
   assertEqual(out.save, true, "sp save");
   assertEqual(out.load, false, "sp load without a slot");
   assertEqual(out.console, true, "sp console");
   assertEqual(out.chat, false, "sp chat");
 
-  touch.Touch_ButtonsVisible(true, false, true, out);
+  touch.touchButtonsVisible(true, false, true, out);
   assertEqual(out.load, true, "sp load with a slot");
 
-  touch.Touch_ButtonsVisible(false, true, true, out);
+  touch.touchButtonsVisible(false, true, true, out);
   assertEqual(out.save, false, "mp save");
   assertEqual(out.load, false, "mp load even with a slot");
   assertEqual(out.chat, true, "mp chat");
   assertEqual(out.console, true, "mp console");
 
-  touch.Touch_ButtonsVisible(false, false, true, out);
+  touch.touchButtonsVisible(false, false, true, out);
   assertEqual(
     out.save || out.load || out.console || out.chat,
     false,
@@ -273,19 +273,19 @@ Deno.test("buttons: quick save and load need a local single-player game", () => 
 
 Deno.test("buttons: the bar shrinks to fit a narrow screen", () => {
   // touch_size 2 on a 320 px portrait screen: four buttons from x = 100
-  const s = touch.Touch_BarScale(2, 100, 320, 4);
+  const s = touch.touchBarScale(2, 100, 320, 4);
   if (!(s < 2 && s >= 0.5)) throw new Error(`scale ${s}`);
   const end = 100 + 4 * 44 * s + 3 * 6;
   if (end > 320 - 12 + 1e-9) throw new Error(`row ends at ${end}`);
 
   assertEqual(
-    touch.Touch_BarScale(1, 60, 844, 4),
+    touch.touchBarScale(1, 60, 844, 4),
     1,
     "room to spare keeps touch_size",
   );
-  assertEqual(touch.Touch_BarScale(1, 60, 100, 4), 0.5, "never below 0.5");
-  assertEqual(touch.Touch_BarScale(1.5, 60, 320, 0), 1.5, "nothing shown");
-  assertEqual(touch.Touch_BarScale(1.5, 60, 0, 4), 1.5, "no window");
+  assertEqual(touch.touchBarScale(1, 60, 100, 4), 0.5, "never below 0.5");
+  assertEqual(touch.touchBarScale(1.5, 60, 320, 0), 1.5, "nothing shown");
+  assertEqual(touch.touchBarScale(1.5, 60, 0, 4), 1.5, "no window");
 });
 
 // DOM-level: tap versus hold on WPN▶
@@ -365,8 +365,8 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
 
   try {
     client.cl.items = q.IT_AXE | q.IT_SHOTGUN | q.IT_ROCKET_LAUNCHER;
-    touch.Touch_Init(body);
-    touch.Touch_Enable();
+    touch.touchInit(body);
+    touch.touchEnable();
 
     const wpn = all.find((e) => e.textContent === "WPN▶");
     if (wpn === undefined) throw new Error("WPN button not created");
@@ -447,10 +447,10 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     wpn.fire("touchstart", ev("touchstart", 528, 328));
     await wait(360);
     wpn.fire("touchmove", ev("touchmove", 528 - 92, 328));
-    touch.Touch_ReleaseButtons();
+    touch.touchReleaseButtons();
     wpn.fire("touchend", ev("touchend", 528 - 92, 328));
     wpn.fire("touchstart", ev("touchstart", 528, 328));
-    touch.Touch_ReleaseButtons();
+    touch.touchReleaseButtons();
     await wait(360);
     wpn.fire("touchend", ev("touchend", 528, 328));
     run();
@@ -473,11 +473,11 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     down.fire("touchcancel", ev("touchcancel", 140, 40));
     assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on touchcancel");
     down.fire("touchstart", ev("touchstart", 140, 40));
-    touch.Touch_ReleaseButtons();
+    touch.touchReleaseButtons();
     assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on release-all");
     cl_input.inDown.state = 0;
 
-    touch.Touch_Disable();
+    touch.touchDisable();
   } finally {
     client.cl.items = savedItems;
     for (const name in saved) {

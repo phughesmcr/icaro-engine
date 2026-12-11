@@ -31,7 +31,7 @@ import {
   INPUT_RegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
+import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
 import { qc_services } from "../shared/qc_services.ts";
 
@@ -241,7 +241,7 @@ export function HUD_Footprint(): FootprintRect[] {
         0;
     return footprint;
   }
-  const dpr = VID_GetPixelRatio();
+  const dpr = vidGetPixelRatio();
   const scale = Draw_GetCanvasScale(scr_sbarscale.value);
   const bottom = Math.ceil(Math.floor(vid.height * dpr) / scale);
   const k = scale / dpr;

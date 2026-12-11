@@ -99,7 +99,7 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
 
     withPitchLimits("85", "-70", () => {
       cl.viewangles[PITCH] = 0;
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
       assertEqual(cl.viewangles[PITCH], 85, "stick look stops at cl_maxpitch");
     });
   } finally {

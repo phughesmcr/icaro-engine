@@ -39,7 +39,7 @@ export interface AutosaveMeta {
   map: string;
 }
 
-/** What Autosave_OfferDecision decides from (client_host.ts ClientAutosave) */
+/** What autosaveOfferDecision decides from (client_host.ts ClientAutosave) */
 export interface AutosaveOfferState {
   search: string;
   now: number;
@@ -54,17 +54,17 @@ export interface AutosaveOfferState {
 }
 
 // The page opened with a URL that decides what to play itself
-export function Autosave_UrlBlocksOffer(search: string): boolean {
+export function autosaveUrlBlocksOffer(search: string): boolean {
   const params = new URLSearchParams(search);
   return params.has("room") || params.has("map") || params.has("agent");
 }
 
-export function Autosave_EncodeMeta(now: number, mapname: string): string {
+export function autosaveEncodeMeta(now: number, mapname: string): string {
   return JSON.stringify({ t: now, map: mapname });
 }
 
 // Returns { t, map }, or null for a missing, malformed, stale or future record
-export function Autosave_ParseMeta(
+export function autosaveParseMeta(
   text: string | null | undefined,
   now: number,
 ): AutosaveMeta | null {
@@ -92,30 +92,30 @@ export function Autosave_ParseMeta(
  * Returns 'wait' (try again next frame), 'skip' (never offer this page load)
  * or 'offer'.
  */
-export function Autosave_OfferDecision(
+export function autosaveOfferDecision(
   state: AutosaveOfferState,
 ): "wait" | "skip" | "offer" {
   if (state.dedicated === true) return "skip"; // SCR_ModalMessage would answer yes
-  if (Autosave_UrlBlocksOffer(state.search)) return "skip";
+  if (autosaveUrlBlocksOffer(state.search)) return "skip";
   if (state.connected === true) return "skip"; // the player already started a game
-  if (Autosave_ParseMeta(state.metaText, state.now) === null) return "skip";
+  if (autosaveParseMeta(state.metaText, state.now) === null) return "skip";
   if (state.saveExists !== true) return "skip";
   if (state.ready !== true || state.modalActive === true) return "wait";
   return "offer";
 }
 
-export function Autosave_ReadMeta(): string | null {
+export function autosaveReadMeta(): string | null {
   return Storage_GetSetting(AUTOSAVE_META_KEY);
 }
 
-export function Autosave_WriteMeta(now: number, mapname: string): boolean {
+export function autosaveWriteMeta(now: number, mapname: string): boolean {
   return Storage_SetSetting(
     AUTOSAVE_META_KEY,
-    Autosave_EncodeMeta(now, mapname),
+    autosaveEncodeMeta(now, mapname),
   );
 }
 
 // Mark the autosave consumed: nothing is offered until the next one is written
-export function Autosave_Consume(): void {
+export function autosaveConsume(): void {
   Storage_RemoveSetting(AUTOSAVE_META_KEY);
 }

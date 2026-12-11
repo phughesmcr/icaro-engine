@@ -3,7 +3,7 @@
 // Also where a row is under the mouse or a finger, for the screens' rowAt.
 
 import { URL_SAFE } from "../../../platform/trust.ts";
-import { Touch_MenuShown } from "../../../platform/ports/input_port.ts";
+import { touchMenuShown } from "../../../platform/ports/input_port.ts";
 import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
@@ -38,13 +38,13 @@ export const scr_menuscale = {
  * that fits 320x200 ), for Draw_SetCanvasScale. 0 is the automatic scale.
  *
  * Deviation (web-only, docs/mobile-roadmap.md B3): while the menu takes
- * taps (Touch_MenuShown), the automatic scale is the most that fits rather
+ * taps (touchMenuShown), the automatic scale is the most that fits rather
  * than the whole-number UI scale. A 740x360 phone at DPR 2 gets 3.6
  * instead of 3, so menu rows are a fifth taller under the finger.
  */
 export function M_MenuCanvasScale(): number {
   const touchFit = !(scr_menuscale.value > 0);
-  if (touchFit && !Touch_MenuShown()) {
+  if (touchFit && !touchMenuShown()) {
     return 0;
   }
 

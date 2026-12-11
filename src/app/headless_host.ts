@@ -28,7 +28,7 @@
 // Cbuf_AddText (src/core/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
-// - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
+// - Video: vidInit runs in headless mode (no WebGLRenderer), and the client
 //   is registered with no Renderer (docs/design/engine-interfaces.md 2.5, decision
 //   4): SCR_UpdateScreen skips vRenderView (view refdef plus the 3D pass),
 //   so r_refdef is not updated, and models load without GPU data or client
@@ -91,43 +91,43 @@ import { cls } from "../core/client/client.ts";
 import { ca_connected, SIGNONS } from "../core/host/client_host.ts";
 import { netSetBrowserTransports } from "../core/net/net_main.ts";
 import {
-  WS_CanSendMessage,
-  WS_CanSendUnreliableMessage,
-  WS_CheckNewConnections,
-  WS_Close,
-  WS_Connect,
-  WS_CreateRoom,
-  WS_DefaultServer,
-  WS_Init,
-  WS_IsWebSocketURL,
-  WS_Listen,
-  WS_LobbyURL,
-  WS_PageIsLocal,
-  WS_QGetMessage,
-  WS_QSendMessage,
-  WS_QueryRooms,
-  WS_RoomURL,
-  WS_SearchForHosts,
-  WS_SendUnreliableMessage,
-  WS_ServerBase,
-  WS_Shutdown,
-  WS_ToWebSocketURL,
+  wsCanSendMessage,
+  wsCanSendUnreliableMessage,
+  wsCheckNewConnections,
+  wsClose,
+  wsConnect,
+  wsCreateRoom,
+  wsDefaultServer,
+  wsInit,
+  wsIsWebSocketURL,
+  wsListen,
+  wsLobbyURL,
+  wsPageIsLocal,
+  wsQGetMessage,
+  wsQSendMessage,
+  wsQueryRooms,
+  wsRoomURL,
+  wsSearchForHosts,
+  wsSendUnreliableMessage,
+  wsServerBase,
+  wsShutdown,
+  wsToWebSocketURL,
 } from "../platform/browser/net/net_websocket.ts";
-import { VID_Init, VID_Shutdown } from "../platform/browser/vid.ts";
+import { vidInit, vidShutdown } from "../platform/browser/vid.ts";
 import { d_8to24table, vid } from "../platform/vid_state.ts";
 import {
-  IN_Commands,
-  IN_Init,
-  IN_RequestPointerLock,
-  IN_Shutdown,
-  IN_UpdateTouch,
+  inCommands,
+  inInit,
+  inRequestPointerLock,
+  inShutdown,
+  inUpdateTouch,
 } from "../platform/browser/in_web.ts";
 import {
-  Autosave_Consume,
-  Autosave_OfferDecision,
-  Autosave_ReadMeta,
   AUTOSAVE_SLOT,
-  Autosave_WriteMeta,
+  autosaveConsume,
+  autosaveOfferDecision,
+  autosaveReadMeta,
+  autosaveWriteMeta,
 } from "../platform/browser/autosave.ts";
 import {
   GD_BASE_PAK,
@@ -179,28 +179,28 @@ function _registerWebSocket() {
       driver: {
         name: "WebSocket",
         initialized: false,
-        init: WS_Init,
-        listen: WS_Listen,
-        searchForHosts: WS_SearchForHosts,
-        connect: WS_Connect,
-        checkNewConnections: WS_CheckNewConnections,
-        qGetMessage: WS_QGetMessage,
-        qSendMessage: WS_QSendMessage,
-        sendUnreliableMessage: WS_SendUnreliableMessage,
-        canSendMessage: WS_CanSendMessage,
-        canSendUnreliableMessage: WS_CanSendUnreliableMessage,
-        close: WS_Close,
-        shutdown: WS_Shutdown,
+        init: wsInit,
+        listen: wsListen,
+        searchForHosts: wsSearchForHosts,
+        connect: wsConnect,
+        checkNewConnections: wsCheckNewConnections,
+        qGetMessage: wsQGetMessage,
+        qSendMessage: wsQSendMessage,
+        sendUnreliableMessage: wsSendUnreliableMessage,
+        canSendMessage: wsCanSendMessage,
+        canSendUnreliableMessage: wsCanSendUnreliableMessage,
+        close: wsClose,
+        shutdown: wsShutdown,
       },
-      queryRooms: WS_QueryRooms,
-      createRoom: WS_CreateRoom,
-      isWebSocketURL: WS_IsWebSocketURL,
-      toWebSocketURL: WS_ToWebSocketURL,
-      defaultServer: WS_DefaultServer,
-      pageIsLocal: WS_PageIsLocal,
-      serverBase: WS_ServerBase,
-      lobbyURL: WS_LobbyURL,
-      roomURL: WS_RoomURL,
+      queryRooms: wsQueryRooms,
+      createRoom: wsCreateRoom,
+      isWebSocketURL: wsIsWebSocketURL,
+      toWebSocketURL: wsToWebSocketURL,
+      defaultServer: wsDefaultServer,
+      pageIsLocal: wsPageIsLocal,
+      serverBase: wsServerBase,
+      lobbyURL: wsLobbyURL,
+      roomURL: wsRoomURL,
     },
   });
 }
@@ -493,20 +493,20 @@ export async function headless_init(
     // The game's client half: its menus, HUD and temp entities
     game: clientGame,
     getPaletteTable: () => d_8to24table,
-    VID_Init: (palette, gammaparm) =>
-      VID_Init(palette, gammaparm, { headless: true }),
-    VID_Shutdown,
-    IN_Init,
-    IN_Commands,
-    IN_UpdateTouch,
-    IN_RequestPointerLock,
-    IN_Shutdown,
+    vidInit: (palette, gammaparm) =>
+      vidInit(palette, gammaparm, { headless: true }),
+    vidShutdown,
+    inInit,
+    inCommands,
+    inUpdateTouch,
+    inRequestPointerLock,
+    inShutdown,
     autosave: {
-      Autosave_Consume,
-      Autosave_OfferDecision,
-      Autosave_ReadMeta,
+      autosaveConsume,
+      autosaveOfferDecision,
+      autosaveReadMeta,
       AUTOSAVE_SLOT,
-      Autosave_WriteMeta,
+      autosaveWriteMeta,
     },
   });
 
@@ -645,7 +645,7 @@ export async function headless_connect(
   url: string,
   timeout_seconds = 30,
 ): Promise<void> {
-  if (WS_IsWebSocketURL(url) === false || /["\s;]/.test(url) === true) {
+  if (wsIsWebSocketURL(url) === false || /["\s;]/.test(url) === true) {
     throw new Error("headless_connect: bad address " + JSON.stringify(url));
   }
   cbufAddText('connect "' + url + '"\n');

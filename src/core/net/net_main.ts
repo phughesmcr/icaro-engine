@@ -142,7 +142,7 @@ export interface NetBrowserTransports {
   wt: NetWtTransport | null;
   ws: NetWsTransport | null;
   rtc: NetRtcTransport | null;
-  /** URLCfg_LobbyServer: the checked lobby address, or null */
+  /** urlCfgLobbyServer: the checked lobby address, or null */
   lobbyServerCheck: ((server: string) => string | null) | null;
   getTurnstileToken:
     | ((sitekey: string, action: string) => Promise<string>)
@@ -979,7 +979,7 @@ function _netConnect(
 //                        page's default is asked about first
 // Without either, a page on localhost uses WebTransport and the local lobby
 // (SYS_DEFAULT_LOBBY), and a page on any other host uses WebSocket and the
-// lobby at /mp on its own host (WS_DefaultServer): WebTransport's default
+// lobby at /mp on its own host (wsDefaultServer): WebTransport's default
 // lobby, https://localhost:4433, can't work for a public page, and WebTransport
 // doesn't reach a lobby behind Cloudflare (docs/archive/always-on-hosting.md).
 
@@ -997,7 +997,7 @@ function _netDriverReady(level: number): boolean {
 /**
  * The transport decision behind netUseWebSocket, from its inputs: whether
  * each driver is ready, the page's ?transport= and ?server= (null when
- * absent), and whether the page is local (WS_PageIsLocal). An empty ?server=
+ * absent), and whether the page is local (wsPageIsLocal). An empty ?server=
  * counts as absent, as in netLobbyServer.
  */
 export function netChooseWebSocket(
@@ -1085,7 +1085,7 @@ export function netAcceptLobby(lobby: string): void {
 }
 
 /**
- * The lobby URL: ?server= checked by URLCfg_LobbyServer, or the transport's
+ * The lobby URL: ?server= checked by urlCfgLobbyServer, or the transport's
  * default. Null when ?server= is not a valid lobby address, or names a lobby
  * the player hasn't said yes to (callers refuse to connect rather than fall
  * back to a default).
@@ -1303,7 +1303,7 @@ export function netCanHostInBrowser(): boolean {
 /**
  * Whether Start Game's Host on starts at "This browser", from its inputs:
  * whether this browser can host, and the page's ?server= (null when absent)
- * and whether the page is local (WS_PageIsLocal). Off localhost with no
+ * and whether the page is local (wsPageIsLocal). Off localhost with no
  * ?server=, the lobby is the Cloudflare one (lobby/worker/), which can't
  * start rooms on a server, so "Lobby server" would fail there. An empty
  * ?server= counts as absent, as in netLobbyServer.

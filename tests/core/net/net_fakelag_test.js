@@ -16,7 +16,7 @@ const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const sys = await import("../../../src/platform/sys.ts");
 const { SERVER_OK, URL_SAFE } = await import("../../../src/platform/trust.ts");
-const { URLCfg_Parse } = await import(
+const { urlCfgParse } = await import(
   "../../../src/platform/browser/url_config.ts"
 );
 const { serverContext } = await import(
@@ -404,7 +404,7 @@ Deno.test("no link or remote server can set the fake network cvars", () => {
     assertEqual(v.flags & (URL_SAFE | SERVER_OK), 0, name + ": flags");
     assertEqual(v.archive, false, name + ": not saved");
     assertEqual(cmd.cmdServerMayRun(name), false, name + ": stuffcmd");
-    assertJson(URLCfg_Parse("?cfg." + name + "=50").cvars, [], name + ": URL");
+    assertJson(urlCfgParse("?cfg." + name + "=50").cvars, [], name + ": URL");
 
     quietly(() => {
       cvar.cvarSetTransient(name, "50");

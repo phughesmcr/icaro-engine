@@ -18,7 +18,7 @@ const { NET_RegisterBrowserTransports } = await import(
   "../../../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const { WS_Connect } = await import(
+const { wsConnect } = await import(
   "../../../src/platform/browser/net/net_websocket.ts"
 );
 const { svs } = await import("../../../src/core/server/server.ts");
@@ -468,7 +468,7 @@ common.szAlloc(cls.message, 1024);
 
 const HOST = "ws://game.test/";
 
-const level = net.netDrivers.findIndex((d) => d.connect === WS_Connect);
+const level = net.netDrivers.findIndex((d) => d.connect === wsConnect);
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

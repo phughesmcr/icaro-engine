@@ -6,7 +6,7 @@
 // gl_rmain.ts still builds
 // frustum[] in rSetFrustum.
 
-import { isXRActive, XR_SetupFrusta } from "../platform/vid_state.ts";
+import { isXRActive, xrSetupFrusta } from "../platform/vid_state.ts";
 import { boxOnPlaneSide, type Vec3Read } from "../core/common/mathlib.ts";
 import { PLANE_ANYZ } from "../core/model/bspfile.ts";
 import { mplane_t } from "../core/model/mod_types.ts";
@@ -99,7 +99,7 @@ export function rSetupXRFrustum(): void {
     return;
   }
 
-  rXRViews = XR_SetupFrusta(rXRFrustum);
+  rXRViews = xrSetupFrusta(rXRFrustum);
 
   for (let v = 0; v < rXRViews; v++) {
     for (let i = 0; i < 4; i++) {

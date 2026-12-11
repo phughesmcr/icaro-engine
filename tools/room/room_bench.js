@@ -70,7 +70,7 @@ net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
 net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
 const quietLog = console.log;
 console.log = () => {}; // the client driver's conPrintf
-if (client.WS_Init(1) === false) throw new Error("WS_Init failed");
+if (client.wsInit(1) === false) throw new Error("WS_Init failed");
 
 // Start the room
 const preload = new URL("../netplay/room_preload.ts", import.meta.url).pathname;
@@ -162,7 +162,7 @@ function sendStringCmds(bot, cmds) {
     cmdMsg.data[n++] = 0;
   }
   cmdMsg.cursize = n;
-  if (client.WS_QSendMessage(bot.sock, cmdMsg) === -1) bot.dead = true;
+  if (client.wsQSendMessage(bot.sock, cmdMsg) === -1) bot.dead = true;
 }
 
 // svc_signonnum n anywhere in a reliable message (it ends the serverinfo and
@@ -181,7 +181,7 @@ function botFrame(now) {
   for (const bot of bots) {
     if (bot.dead) continue;
     let r;
-    while ((r = client.WS_QGetMessage(bot.sock)) > 0) {
+    while ((r = client.wsQGetMessage(bot.sock)) > 0) {
       const d = net_framing.net_message.data;
       const len = net_framing.net_message.cursize;
       if (r === 1) {
@@ -261,7 +261,7 @@ function botFrame(now) {
       moveBuf[o++] = bot.seq & 255;
     }
     if (
-      client.WS_SendUnreliableMessage(bot.sock, {
+      client.wsSendUnreliableMessage(bot.sock, {
         data: moveBuf,
         cursize: o,
       }) === -1
@@ -281,7 +281,7 @@ try {
   }
 
   for (let i = 0; i < opts.bots; i++) {
-    const sock = await client.WS_Connect(
+    const sock = await client.wsConnect(
       "ws://127.0.0.1:" + opts.wsport + "/?ip=10.0.0." + (i + 1),
     );
     if (sock === null) throw new Error("bot " + i + " could not connect");

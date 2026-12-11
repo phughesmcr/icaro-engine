@@ -33,7 +33,7 @@ export interface PWALaunchWindow {
  * URL while playing; with no game (the server ended it, say) the address can
  * still name the room, and the link loads it again.
  */
-export function PWA_LaunchURL(
+export function pwaLaunchURL(
   targetURL: string,
   currentURL: string,
   playing: boolean,
@@ -64,7 +64,7 @@ export function PWA_LaunchURL(
  * the first launch delivered can be the one that opened the page, and the game
  * may have rewritten the address since.
  */
-export function PWA_InitLaunchQueue(
+export function pwaInitLaunchQueue(
   win: PWALaunchWindow,
   isPlaying: () => boolean,
   pageURL: string = win.location.href,
@@ -84,7 +84,7 @@ export function PWA_InitLaunchQueue(
     first = false;
     if (opening) return;
 
-    const url = PWA_LaunchURL(
+    const url = pwaLaunchURL(
       params.targetURL,
       win.location.href,
       isPlaying(),

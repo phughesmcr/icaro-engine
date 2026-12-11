@@ -14,7 +14,7 @@ import {
   COM_FindFile,
   COM_IsBasePakURL,
 } from "../../src/core/pak/pak.ts";
-import { URLCfg_BaseDirs } from "../../src/platform/browser/url_config.ts";
+import { urlCfgBaseDirs } from "../../src/platform/browser/url_config.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
@@ -101,7 +101,7 @@ function assertProgress(seen, message) {
 Deno.test("Icaro's pak URLs are the ones the engine and the site use", () => {
   assertJson(
     PAK_BASE_URL,
-    URLCfg_BaseDirs("icaro").id1dir + "/pak0.pak",
+    urlCfgBaseDirs("icaro").id1dir + "/pak0.pak",
     "the base's pak0",
   );
   assertJson(PAK_BASE_URL, "static/" + BASE_PAK_PATH, "built base pak");

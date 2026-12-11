@@ -16,7 +16,7 @@ import {
 } from "../../core/draw/gl_draw.ts";
 import { comSkipPath, comStripExtension } from "../../core/common/path.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
-import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
+import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import {
   INPUT_RegisterPort,
   key_menu,
@@ -862,7 +862,7 @@ export function Sbar_GetFootprint(): SbarRect[] {
   if (clHasCSQCHud()) return Sbar_FootprintEnd(0);
 
   let n = 0;
-  const dpr = VID_GetPixelRatio();
+  const dpr = vidGetPixelRatio();
   const physW = Math.floor(vid.width * dpr);
   const physH = Math.floor(vid.height * dpr);
   const style = SCR_HudStyle();

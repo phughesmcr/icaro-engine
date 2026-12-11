@@ -11,7 +11,7 @@ const {
   rWarmupSetTest,
   R_WARMUP_MAX_WAIT_MS,
 } = await import("../../src/render/gl_warmup.ts");
-const { GL_DeviceLost, GL_ContextLoss_Reset } = await import(
+const { glDeviceLost, glContextLossReset } = await import(
   "../../src/platform/browser/gl_contextloss.ts"
 );
 const THREE = await import("three");
@@ -79,14 +79,14 @@ const level = { worldmodel: {} };
 
 async function withFake(fn) {
   const r = fakeRenderer();
-  GL_ContextLoss_Reset();
+  glContextLossReset();
   rWarmupSetTest({ renderer: r, scene: new THREE.Scene() });
   try {
     await fn(r);
   } finally {
     rWarmupCancel();
     rWarmupSetTest(null);
-    GL_ContextLoss_Reset();
+    glContextLossReset();
   }
 }
 
@@ -169,7 +169,7 @@ Deno.test("a rejected compileAsync ends the warm-up without throwing uncaught", 
 
 Deno.test("a lost context skips starting compileAsync", async () => {
   await withFake((r) => {
-    GL_DeviceLost({ api: "WebGPU", reason: "unknown", message: "test" });
+    glDeviceLost({ api: "WebGPU", reason: "unknown", message: "test" });
     rWarmupStart(level);
     check(rWarmupPending() === false, "not started when context lost");
     check(r.calls.length === 0, "no compileAsync calls when context lost");

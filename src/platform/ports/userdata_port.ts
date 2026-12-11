@@ -69,7 +69,7 @@ export function STORAGE_RegisterUserdata(
 }
 
 /** Keeps a recorded demo via the registered userdata store (if any). */
-export function UD_KeepDemo(
+export function udKeepDemo(
   name: string,
   data: Uint8Array<ArrayBuffer>,
 ): void {

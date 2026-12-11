@@ -200,14 +200,14 @@ export interface XRRigLike {
 export interface XRDriver {
   isXRActive(): boolean;
   getXRRig(): XRRigLike | null;
-  XR_GetControllerWorldPose(outPos: unknown, outQuat: unknown): boolean;
-  XR_GetHeadOrigin(out: Float32Array | number[]): boolean;
-  XR_GetAimAngles(outAngles: Float32Array | number[]): boolean;
-  XR_PolyBlend(blend: Float32Array | number[]): void;
-  XR_RenderHUD(camera: unknown): void;
-  XR_ResetHeadOrigin(): void;
-  XR_SetCamera(camera: unknown): void;
-  XR_SetupFrusta(views: unknown): number;
+  xrGetControllerWorldPose(outPos: unknown, outQuat: unknown): boolean;
+  xrGetHeadOrigin(out: Float32Array | number[]): boolean;
+  xrGetAimAngles(outAngles: Float32Array | number[]): boolean;
+  xrPolyBlend(blend: Float32Array | number[]): void;
+  xrRenderHUD(camera: unknown): void;
+  xrResetHeadOrigin(): void;
+  xrSetCamera(camera: unknown): void;
+  xrSetupFrusta(views: unknown): number;
 }
 
 // vid.h constants
@@ -268,11 +268,11 @@ export const vid_vsync: CvarDesc = {
 };
 
 export interface vid_state_t {
-  /** the live renderer (vid.ts creates it), or null before VID_Init */
+  /** the live renderer (vid.ts creates it), or null before vidInit */
   renderer: RendererLike | null;
   /** the canvas's render scale (vid.ts VID_UpdateRenderScale) */
   vid_renderscale: number;
-  /** VID_IsTouchPrimary's answer (vid.ts VID_GetPixelRatio sets it) */
+  /** vidIsTouchPrimary's answer (vid.ts vidGetPixelRatio sets it) */
   touch_primary: boolean;
 }
 
@@ -345,24 +345,24 @@ export function VID_RegisterDriver(driver: Partial<VidDriver>): void {
   }
 }
 
-export function VID_GetPixelRatio(): number {
+export function vidGetPixelRatio(): number {
   return _vidDriver.getPixelRatio();
 }
 
-export function VID_CheckPixelRatio(): void {
+export function vidCheckPixelRatio(): void {
   _vidDriver.checkPixelRatio();
 }
 
-export function VID_SetDynamicScale(scale: number): void {
+export function vidSetDynamicScale(scale: number): void {
   _vidDriver.setDynamicScale(scale);
 }
 
-export function VID_SetScaleDivisor(divisor: number): void {
+export function vidSetScaleDivisor(divisor: number): void {
   _vidDriver.setScaleDivisor(divisor);
 }
 
-export function VID_PhysicalHeight(): number {
-  return Math.floor(vid.height * VID_GetPixelRatio());
+export function vidPhysicalHeight(): number {
+  return Math.floor(vid.height * vidGetPixelRatio());
 }
 
 // Overlay canvas getter registered by gl_draw.ts so webxr.ts / in_web.ts do
@@ -406,11 +406,11 @@ export function VID_NotifyContextRestored(): void {
   }
 }
 
-export function GL_ContextLoss_Init(r: RendererLike | null): void {
+export function glContextLossInit(r: RendererLike | null): void {
   _contextLossDriver.init(r);
 }
 
-export function GL_ContextLost(): boolean {
+export function glContextLost(): boolean {
   return _contextLossDriver.isLost();
 }
 
@@ -420,42 +420,42 @@ export const XR_SCALE = 30;
 const _xrDriver: XRDriver = {
   isXRActive: () => false,
   getXRRig: () => null,
-  XR_GetControllerWorldPose: (_outPos: unknown, _outQuat: unknown) => false,
-  XR_GetHeadOrigin: (_out: Float32Array | number[]) => false,
-  XR_GetAimAngles: (_outAngles: Float32Array | number[]) => false,
-  XR_PolyBlend: (_blend: Float32Array | number[]) => {},
-  XR_RenderHUD: (_camera: unknown) => {},
-  XR_ResetHeadOrigin: () => {},
-  XR_SetCamera: (_camera: unknown) => {},
-  XR_SetupFrusta: (_views: unknown) => 0,
+  xrGetControllerWorldPose: (_outPos: unknown, _outQuat: unknown) => false,
+  xrGetHeadOrigin: (_out: Float32Array | number[]) => false,
+  xrGetAimAngles: (_outAngles: Float32Array | number[]) => false,
+  xrPolyBlend: (_blend: Float32Array | number[]) => {},
+  xrRenderHUD: (_camera: unknown) => {},
+  xrResetHeadOrigin: () => {},
+  xrSetCamera: (_camera: unknown) => {},
+  xrSetupFrusta: (_views: unknown) => 0,
 };
 
 export function VID_RegisterXR(driver: Partial<XRDriver>): void {
   if (driver.isXRActive !== undefined) _xrDriver.isXRActive = driver.isXRActive;
   if (driver.getXRRig !== undefined) _xrDriver.getXRRig = driver.getXRRig;
-  if (driver.XR_GetControllerWorldPose !== undefined) {
-    _xrDriver.XR_GetControllerWorldPose = driver.XR_GetControllerWorldPose;
+  if (driver.xrGetControllerWorldPose !== undefined) {
+    _xrDriver.xrGetControllerWorldPose = driver.xrGetControllerWorldPose;
   }
-  if (driver.XR_GetHeadOrigin !== undefined) {
-    _xrDriver.XR_GetHeadOrigin = driver.XR_GetHeadOrigin;
+  if (driver.xrGetHeadOrigin !== undefined) {
+    _xrDriver.xrGetHeadOrigin = driver.xrGetHeadOrigin;
   }
-  if (driver.XR_GetAimAngles !== undefined) {
-    _xrDriver.XR_GetAimAngles = driver.XR_GetAimAngles;
+  if (driver.xrGetAimAngles !== undefined) {
+    _xrDriver.xrGetAimAngles = driver.xrGetAimAngles;
   }
-  if (driver.XR_PolyBlend !== undefined) {
-    _xrDriver.XR_PolyBlend = driver.XR_PolyBlend;
+  if (driver.xrPolyBlend !== undefined) {
+    _xrDriver.xrPolyBlend = driver.xrPolyBlend;
   }
-  if (driver.XR_RenderHUD !== undefined) {
-    _xrDriver.XR_RenderHUD = driver.XR_RenderHUD;
+  if (driver.xrRenderHUD !== undefined) {
+    _xrDriver.xrRenderHUD = driver.xrRenderHUD;
   }
-  if (driver.XR_ResetHeadOrigin !== undefined) {
-    _xrDriver.XR_ResetHeadOrigin = driver.XR_ResetHeadOrigin;
+  if (driver.xrResetHeadOrigin !== undefined) {
+    _xrDriver.xrResetHeadOrigin = driver.xrResetHeadOrigin;
   }
-  if (driver.XR_SetCamera !== undefined) {
-    _xrDriver.XR_SetCamera = driver.XR_SetCamera;
+  if (driver.xrSetCamera !== undefined) {
+    _xrDriver.xrSetCamera = driver.xrSetCamera;
   }
-  if (driver.XR_SetupFrusta !== undefined) {
-    _xrDriver.XR_SetupFrusta = driver.XR_SetupFrusta;
+  if (driver.xrSetupFrusta !== undefined) {
+    _xrDriver.xrSetupFrusta = driver.xrSetupFrusta;
   }
 }
 
@@ -467,37 +467,37 @@ export function getXRRig(): XRRigLike | null {
   return _xrDriver.getXRRig();
 }
 
-export function XR_GetControllerWorldPose(
+export function xrGetControllerWorldPose(
   outPos: unknown,
   outQuat: unknown,
 ): boolean {
-  return _xrDriver.XR_GetControllerWorldPose(outPos, outQuat);
+  return _xrDriver.xrGetControllerWorldPose(outPos, outQuat);
 }
 
-export function XR_GetHeadOrigin(out: Float32Array | number[]): boolean {
-  return _xrDriver.XR_GetHeadOrigin(out);
+export function xrGetHeadOrigin(out: Float32Array | number[]): boolean {
+  return _xrDriver.xrGetHeadOrigin(out);
 }
 
-export function XR_GetAimAngles(outAngles: Float32Array | number[]): boolean {
-  return _xrDriver.XR_GetAimAngles(outAngles);
+export function xrGetAimAngles(outAngles: Float32Array | number[]): boolean {
+  return _xrDriver.xrGetAimAngles(outAngles);
 }
 
-export function XR_PolyBlend(blend: Float32Array | number[]): void {
-  _xrDriver.XR_PolyBlend(blend);
+export function xrPolyBlend(blend: Float32Array | number[]): void {
+  _xrDriver.xrPolyBlend(blend);
 }
 
-export function XR_RenderHUD(camera: unknown): void {
-  _xrDriver.XR_RenderHUD(camera);
+export function xrRenderHUD(camera: unknown): void {
+  _xrDriver.xrRenderHUD(camera);
 }
 
-export function XR_ResetHeadOrigin(): void {
-  _xrDriver.XR_ResetHeadOrigin();
+export function xrResetHeadOrigin(): void {
+  _xrDriver.xrResetHeadOrigin();
 }
 
-export function XR_SetCamera(camera: unknown): void {
-  _xrDriver.XR_SetCamera(camera);
+export function xrSetCamera(camera: unknown): void {
+  _xrDriver.xrSetCamera(camera);
 }
 
-export function XR_SetupFrusta(views: unknown): number {
-  return _xrDriver.XR_SetupFrusta(views);
+export function xrSetupFrusta(views: unknown): number {
+  return _xrDriver.xrSetupFrusta(views);
 }

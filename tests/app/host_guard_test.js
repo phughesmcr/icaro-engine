@@ -11,8 +11,8 @@ import {
 import { HostError } from "../../src/core/host/host_error.ts";
 import { Sys_Error, Sys_IsFatalError } from "../../src/platform/sys.ts";
 import {
-  VID_StartFrameLoop,
-  VID_StopFrameLoop,
+  vidStartFrameLoop,
+  vidStopFrameLoop,
 } from "../../src/platform/browser/vid_vsync.ts";
 import { vid_vsync } from "../../src/platform/vid_state.ts";
 
@@ -266,7 +266,7 @@ Deno.test("host guard: both of vid_vsync.ts's loops survive a throw", async () =
   const s = setup();
 
   try {
-    VID_StartFrameLoop(renderer, s.guard, () => 0);
+    vidStartFrameLoop(renderer, s.guard, () => 0);
     const original = console.error;
     console.error = () => {};
     try {
@@ -291,7 +291,7 @@ Deno.test("host guard: both of vid_vsync.ts's loops survive a throw", async () =
     }
   } finally {
     vid_vsync.value = oldVsync;
-    VID_StopFrameLoop();
+    vidStopFrameLoop();
     if (hadDocument) globalThis.document = oldDocument;
     else delete globalThis.document;
   }

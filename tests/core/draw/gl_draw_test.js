@@ -95,7 +95,7 @@ Deno.test("Con_SetNotifyTop moves the notify lines below the buttons", () => {
       throw new Error(`expected row ${expected}, got ${row}`);
     }
 
-    // Touch_Disable passes 0: back to the top
+    // touchDisable passes 0: back to the top
     con.conSetNotifyTop(0);
     if (firstNotifyRow() !== 0) throw new Error("offset not cleared");
   } finally {

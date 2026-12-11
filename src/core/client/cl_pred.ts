@@ -44,7 +44,7 @@ import {
 } from "../common/protocol_defs.ts";
 import { localServer } from "../host/local_server.ts";
 import { sv } from "../server/server.ts";
-import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
+import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
 import {
@@ -78,7 +78,7 @@ export function clQuantizeAngle(f: number): number {
  * along them, so prediction must use the same ones (IN-3).
  */
 export function clMoveAngles(): Float32Array {
-  if (isXRActive() && XR_GetAimAngles(_xrAimAngles)) {
+  if (isXRActive() && xrGetAimAngles(_xrAimAngles)) {
     return _xrAimAngles;
   }
   return cl.viewangles;

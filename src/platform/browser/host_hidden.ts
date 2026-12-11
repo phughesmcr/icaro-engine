@@ -44,15 +44,15 @@ import {
   type DynResStateLike,
   host_hidden_port,
 } from "../ports/host_hidden_port.ts";
-import { VID_SetDynamicScale } from "./vid.ts";
-import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.ts";
+import { vidSetDynamicScale } from "./vid.ts";
+import { wakeLockHold, wakeLockRelease } from "./wake_lock.ts";
 import { isXRActive } from "./webxr.ts";
 
 const conPrintf = (...args: [string, ...unknown[]]) =>
   host_hidden_port.conPrintf(...args);
-const MSG_WriteByte = (sb: SizeBufLike, c: number) =>
+const msgWriteByte = (sb: SizeBufLike, c: number) =>
   host_hidden_port.msgWriteByte(sb, c);
-const MSG_WriteString = (sb: SizeBufLike, s: string) =>
+const msgWriteString = (sb: SizeBufLike, s: string) =>
   host_hidden_port.msgWriteString(sb, s);
 const dynresResetTiming = (st: DynResStateLike) =>
   host_hidden_port.dynresResetTiming(st);
@@ -118,7 +118,7 @@ export const HOSTHIDDEN_AWAY_MESSAGE =
 /** What the joiners are told when it is shown again. */
 export const HOSTHIDDEN_BACK_MESSAGE = "The host's game is back\n";
 
-/** The ticker that backs up src/app/main.ts's animation loop (HostHidden_ChooseDriver). */
+/** The ticker that backs up src/app/main.ts's animation loop (hostHiddenChooseDriver). */
 export type HostHiddenDriver = "raf" | "worker" | "timer";
 
 /**
@@ -127,8 +127,8 @@ export type HostHiddenDriver = "raf" | "worker" | "timer";
  */
 export type HostHiddenFrame = (timestamp: number) => boolean;
 
-/** The watch on a shown host's animation loop (HostStall_New). */
-export interface HostStall_t {
+/** The watch on a shown host's animation loop (hostStallNew). */
+export interface HostStall {
   /** when the animation loop's last frame began */
   loopStart: number;
   /** and ended */
@@ -152,7 +152,7 @@ export interface HostStall_t {
  * setTimeout, which a hidden page runs at most once a second). Only a page
  * that hosts a room needs one.
  */
-export function HostHidden_ChooseDriver(
+export function hostHiddenChooseDriver(
   hosting: boolean,
   workerUsable: boolean,
 ): HostHiddenDriver {
@@ -161,7 +161,7 @@ export function HostHidden_ChooseDriver(
 }
 
 /** The watch on a shown host's animation loop. Times are in ms. */
-export function HostStall_New(now: number): HostStall_t {
+export function hostStallNew(now: number): HostStall {
   return {
     loopStart: now, // when the animation loop's last frame began
     loopEnd: now, // and ended
@@ -175,8 +175,8 @@ export function HostStall_New(now: number): HostStall_t {
 }
 
 /** The animation loop ran a frame from start to end. */
-export function HostStall_LoopFrame(
-  st: HostStall_t,
+export function hostStallLoopFrame(
+  st: HostStall,
   start: number,
   end: number,
 ): void {
@@ -197,30 +197,30 @@ export function HostStall_LoopFrame(
   st.loopStart = start;
   st.loopEnd = end;
   st.ticked = 0;
-  _HostStall_Frame(st, start, end);
+  _hostStallFrame(st, start, end);
 }
 
 /** A tick ran a frame from start to end. */
-export function HostStall_TickFrame(
-  st: HostStall_t,
+export function hostStallTickFrame(
+  st: HostStall,
   start: number,
   end: number,
 ): void {
   st.ticked += end - start;
-  _HostStall_Frame(st, start, end);
+  _hostStallFrame(st, start, end);
 }
 
-function _HostStall_Frame(st: HostStall_t, start: number, end: number) {
+function _hostStallFrame(st: HostStall, start: number, end: number) {
   st.frameStart = start;
   st.frameEnd = end;
   st.asked = false;
 }
 
 /**
- * After HostStall_TickDue said no at now: how soon to ask the Worker for one
+ * After hostStallTickDue said no at now: how soon to ask the Worker for one
  * more tick (ms), or 0 for none. At most one for each frame.
  */
-export function HostStall_RetryDelay(st: HostStall_t, now: number): number {
+export function hostStallRetryDelay(st: HostStall, now: number): number {
   if (st.stalled !== true || st.asked === true) return 0;
   if (now - st.frameEnd >= HOSTSTALL_MIN_IDLE_MS) return 0;
   st.asked = true;
@@ -235,8 +235,8 @@ export function HostStall_RetryDelay(st: HostStall_t, now: number): number {
  * A shown one's do while its animation loop is stalled. None do in WebXR,
  * whose session runs its own frames.
  */
-export function HostStall_TickDue(
-  st: HostStall_t,
+export function hostStallTickDue(
+  st: HostStall,
   now: number,
   hidden: boolean,
   xr: boolean,
@@ -255,7 +255,7 @@ export function HostStall_TickDue(
  * The host's console line when its tab is shown again after awayMs hidden
  * with the given driver.
  */
-export function HostHidden_ReturnMessage(
+export function hostHiddenReturnMessage(
   awayMs: number,
   driver: HostHiddenDriver,
 ): string {
@@ -267,23 +267,23 @@ export function HostHidden_ReturnMessage(
   return line + "\n";
 }
 
-let hosthidden_frame: HostHiddenFrame | null = null; // src/app/main.ts's frame function
-let hosthidden_hosting = false;
-let hosthidden_hidden = false;
-let hosthidden_driver: HostHiddenDriver = "raf";
-let hosthidden_worker: Worker | null = null;
-let hosthidden_worker_failed = false;
-let hosthidden_timer: ReturnType<typeof setTimeout> | null = null;
-let hosthidden_away_since = 0;
-let hosthidden_dynres_level = 0;
-const hosthidden_stall = HostStall_New(0);
+let hostHiddenFrame: HostHiddenFrame | null = null; // src/app/main.ts's frame function
+let hostHiddenHosting = false;
+let hostHiddenHidden = false;
+let hostHiddenActiveDriver: HostHiddenDriver = "raf";
+let hostHiddenWorker: Worker | null = null;
+let hostHiddenWorkerFailed = false;
+let hostHiddenTimer: ReturnType<typeof setTimeout> | null = null;
+let hostHiddenAwaySince = 0;
+let hostHiddenDynresLevel = 0;
+const hostHiddenStall = hostStallNew(0);
 
 // The frame function as the animation loop runs it: frame, watched
-function _HostHidden_LoopFrame(timestamp: number): boolean {
+function _hostHiddenLoopFrame(timestamp: number): boolean {
   const start = performance.now();
-  // set: HostHidden_Init sets it before it hands this function out
-  const result = hosthidden_frame!(timestamp);
-  HostStall_LoopFrame(hosthidden_stall, start, performance.now());
+  // set: hostHiddenInit sets it before it hands this function out
+  const result = hostHiddenFrame!(timestamp);
+  hostStallLoopFrame(hostHiddenStall, start, performance.now());
   return result;
 }
 
@@ -292,28 +292,28 @@ function _HostHidden_LoopFrame(timestamp: number): boolean {
  * on performance.now()'s clock. Returns the function to give that loop, so
  * its frames can be told from the ticker's. Safe to call more than once.
  */
-export function HostHidden_Init(frame: HostHiddenFrame): HostHiddenFrame {
-  const first = hosthidden_frame === null;
-  hosthidden_frame = frame;
+export function hostHiddenInit(frame: HostHiddenFrame): HostHiddenFrame {
+  const first = hostHiddenFrame === null;
+  hostHiddenFrame = frame;
   if (first === true && typeof document !== "undefined") {
-    hosthidden_hidden = document.visibilityState === "hidden";
+    hostHiddenHidden = document.visibilityState === "hidden";
     document.addEventListener("visibilitychange", () => {
-      HostHidden_SetHidden(document.visibilityState === "hidden");
+      hostHiddenSetHidden(document.visibilityState === "hidden");
     });
   }
-  return _HostHidden_LoopFrame;
+  return _hostHiddenLoopFrame;
 }
 
 /**
  * net_rtclobby.ts: a room hosted here was listed (true) or has ended
  * (false).
  */
-export function HostHidden_SetHosting(on: boolean): void {
-  if (on === hosthidden_hosting) return;
-  hosthidden_hosting = on;
+export function hostHiddenSetHosting(on: boolean): void {
+  if (on === hostHiddenHosting) return;
+  hostHiddenHosting = on;
   if (on === true) {
-    Object.assign(hosthidden_stall, HostStall_New(performance.now()));
-    WakeLock_Hold(HOSTHIDDEN_WAKE_REASON);
+    Object.assign(hostHiddenStall, hostStallNew(performance.now()));
+    wakeLockHold(HOSTHIDDEN_WAKE_REASON);
     // tellJoiners is set while the server runs in a Worker
     conPrintf(
       "%s",
@@ -323,55 +323,55 @@ export function HostHidden_SetHosting(on: boolean): void {
     );
     // The room was listed after the tab was hidden: count the time away
     // from now, so the return is reported as for a hide while hosting
-    if (hosthidden_hidden === true) {
-      hosthidden_away_since = performance.now();
-      hosthidden_dynres_level = host_hidden_port.dynresState.level;
+    if (hostHiddenHidden === true) {
+      hostHiddenAwaySince = performance.now();
+      hostHiddenDynresLevel = host_hidden_port.dynresState.level;
     }
   } else {
-    WakeLock_Release(HOSTHIDDEN_WAKE_REASON);
-    hosthidden_away_since = 0;
+    wakeLockRelease(HOSTHIDDEN_WAKE_REASON);
+    hostHiddenAwaySince = 0;
   }
-  _HostHidden_Update();
+  _hostHiddenUpdate();
 }
 
 /** True while a room hosted here is running. */
-export function HostHidden_IsHosting(): boolean {
-  return hosthidden_hosting;
+export function hostHiddenIsHosting(): boolean {
+  return hostHiddenHosting;
 }
 
 /** The ticker running now: "raf" (none), "worker" or "timer". */
-export function HostHidden_Driver(): HostHiddenDriver {
-  return hosthidden_driver;
+export function hostHiddenDriver(): HostHiddenDriver {
+  return hostHiddenActiveDriver;
 }
 
 /** The page was hidden (true) or shown again (false). */
-export function HostHidden_SetHidden(hidden: boolean): void {
-  if (hidden === hosthidden_hidden) return;
-  hosthidden_hidden = hidden;
+export function hostHiddenSetHidden(hidden: boolean): void {
+  if (hidden === hostHiddenHidden) return;
+  hostHiddenHidden = hidden;
   // shown again: give the animation loop its time before calling it stalled
   if (hidden === false) {
-    Object.assign(hosthidden_stall, HostStall_New(performance.now()));
+    Object.assign(hostHiddenStall, hostStallNew(performance.now()));
   }
 
-  if (hosthidden_hosting === true) {
+  if (hostHiddenHosting === true) {
     if (hidden === true) {
-      hosthidden_away_since = performance.now();
-      hosthidden_dynres_level = host_hidden_port.dynresState.level;
-      HostHidden_TellJoiners(HOSTHIDDEN_AWAY_MESSAGE);
+      hostHiddenAwaySince = performance.now();
+      hostHiddenDynresLevel = host_hidden_port.dynresState.level;
+      hostHiddenTellJoiners(HOSTHIDDEN_AWAY_MESSAGE);
       // A phone may freeze the page as soon as this handler returns: send
       // the notice now rather than on the next tick
-      _HostHidden_RunFrame();
-    } else if (hosthidden_away_since !== 0) {
+      _hostHiddenRunFrame();
+    } else if (hostHiddenAwaySince !== 0) {
       conPrintf(
         "%s",
-        HostHidden_ReturnMessage(
-          performance.now() - hosthidden_away_since,
-          hosthidden_driver,
+        hostHiddenReturnMessage(
+          performance.now() - hostHiddenAwaySince,
+          hostHiddenActiveDriver,
         ),
       );
-      hosthidden_away_since = 0;
-      HostHidden_TellJoiners(HOSTHIDDEN_BACK_MESSAGE);
-      _HostHidden_RestoreDynRes();
+      hostHiddenAwaySince = 0;
+      hostHiddenTellJoiners(HOSTHIDDEN_BACK_MESSAGE);
+      _hostHiddenRestoreDynRes();
     }
   }
 }
@@ -379,10 +379,10 @@ export function HostHidden_SetHidden(hidden: boolean): void {
 /**
  * svc_print msg to every spawned remote client, as svBroadcastPrintf does
  * but without the host's own player (the loopback connection, driver 0),
- * which gets HostHidden_ReturnMessage instead. Returns how many were told:
+ * which gets hostHiddenReturnMessage instead. Returns how many were told:
  * 0 when the server runs in a Worker, which tells them itself.
  */
-export function HostHidden_TellJoiners(msg: string): number {
+export function hostHiddenTellJoiners(msg: string): number {
   if (host_hidden_port.tellJoiners !== null) {
     host_hidden_port.tellJoiners(msg);
     return 0;
@@ -397,8 +397,8 @@ export function HostHidden_TellJoiners(msg: string): number {
     }
     const sock = client.netconnection;
     if (sock === null || sock === undefined || sock.driver === 0) continue;
-    MSG_WriteByte(client.message, host_hidden_port.svcPrint);
-    MSG_WriteString(client.message, msg);
+    msgWriteByte(client.message, host_hidden_port.svcPrint);
+    msgWriteString(client.message, msg);
     told++;
   }
   return told;
@@ -406,84 +406,84 @@ export function HostHidden_TellJoiners(msg: string): number {
 
 // vid_dynres reads the 20 Hz hidden frames as slow and steps the resolution
 // down: put back the step the page had when it was hidden
-function _HostHidden_RestoreDynRes() {
+function _hostHiddenRestoreDynRes() {
   const dynresState = host_hidden_port.dynresState;
   const DYNRES_STEPS = host_hidden_port.dynresSteps;
-  if (dynresState.level === hosthidden_dynres_level) return;
-  dynresState.level = hosthidden_dynres_level;
+  if (dynresState.level === hostHiddenDynresLevel) return;
+  dynresState.level = hostHiddenDynresLevel;
   dynresResetTiming(dynresState);
-  VID_SetDynamicScale(DYNRES_STEPS[hosthidden_dynres_level]);
+  vidSetDynamicScale(DYNRES_STEPS[hostHiddenDynresLevel]);
 }
 
-function _HostHidden_RunFrame() {
-  if (hosthidden_frame !== null) hosthidden_frame(performance.now());
+function _hostHiddenRunFrame() {
+  if (hostHiddenFrame !== null) hostHiddenFrame(performance.now());
 }
 
 // A tick from either ticker
-function _HostHidden_Tick() {
+function _hostHiddenTick() {
   const start = performance.now();
   if (
-    HostStall_TickDue(
-      hosthidden_stall,
+    hostStallTickDue(
+      hostHiddenStall,
       start,
-      hosthidden_hidden,
+      hostHiddenHidden,
       isXRActive(),
     ) === false
   ) {
-    _HostHidden_AskAgain(HostStall_RetryDelay(hosthidden_stall, start));
+    _hostHiddenAskAgain(hostStallRetryDelay(hostHiddenStall, start));
     return;
   }
-  if (hosthidden_hidden === true) {
-    _HostHidden_RunFrame();
+  if (hostHiddenHidden === true) {
+    _hostHiddenRunFrame();
   } else {
     // vid_dynres mustn't time a shown host's tick frames: their spacing says
     // nothing about the GPU or the display's refresh interval
     dynresResetTiming(host_hidden_port.dynresState);
-    _HostHidden_RunFrame();
+    _hostHiddenRunFrame();
     dynresResetTiming(host_hidden_port.dynresState);
   }
-  HostStall_TickFrame(hosthidden_stall, start, performance.now());
+  hostStallTickFrame(hostHiddenStall, start, performance.now());
 }
 
 // The page's own timer isn't asked: it ticks again from the end of a frame,
 // and a throttled page may be holding its timers back too
-function _HostHidden_AskAgain(delay: number) {
-  if (delay <= 0 || hosthidden_driver !== "worker") return;
-  if (hosthidden_worker !== null) {
-    hosthidden_worker.postMessage({ once: delay });
+function _hostHiddenAskAgain(delay: number) {
+  if (delay <= 0 || hostHiddenActiveDriver !== "worker") return;
+  if (hostHiddenWorker !== null) {
+    hostHiddenWorker.postMessage({ once: delay });
   }
 }
 
-function _HostHidden_Update() {
-  const want = HostHidden_ChooseDriver(
-    hosthidden_hosting,
-    hosthidden_worker_failed === false && typeof Worker !== "undefined",
+function _hostHiddenUpdate() {
+  const want = hostHiddenChooseDriver(
+    hostHiddenHosting,
+    hostHiddenWorkerFailed === false && typeof Worker !== "undefined",
   );
-  if (want === hosthidden_driver) return;
-  _HostHidden_Stop();
-  hosthidden_driver = want;
+  if (want === hostHiddenActiveDriver) return;
+  _hostHiddenStop();
+  hostHiddenActiveDriver = want;
   if (want === "worker") {
-    if (_HostHidden_StartWorker() === false) {
-      hosthidden_driver = "timer";
-      _HostHidden_StartTimer();
+    if (_hostHiddenStartWorker() === false) {
+      hostHiddenActiveDriver = "timer";
+      _hostHiddenStartTimer();
     }
   } else if (want === "timer") {
-    _HostHidden_StartTimer();
+    _hostHiddenStartTimer();
   }
 }
 
-function _HostHidden_Stop() {
-  if (hosthidden_worker !== null) hosthidden_worker.postMessage(0);
-  if (hosthidden_timer !== null) {
-    clearTimeout(hosthidden_timer);
-    hosthidden_timer = null;
+function _hostHiddenStop() {
+  if (hostHiddenWorker !== null) hostHiddenWorker.postMessage(0);
+  if (hostHiddenTimer !== null) {
+    clearTimeout(hostHiddenTimer);
+    hostHiddenTimer = null;
   }
 }
 
-function _HostHidden_StartWorker(): boolean {
-  if (hosthidden_worker === null) {
+function _hostHiddenStartWorker(): boolean {
+  if (hostHiddenWorker === null) {
     try {
-      hosthidden_worker = new Worker(
+      hostHiddenWorker = new Worker(
         new URL("./host_tick_worker.ts", import.meta.url),
       );
     } catch (err) {
@@ -491,43 +491,43 @@ function _HostHidden_StartWorker(): boolean {
         "Hidden host ticker unavailable:",
         err instanceof Error ? err.message : String(err),
       );
-      hosthidden_worker_failed = true;
+      hostHiddenWorkerFailed = true;
       return false;
     }
-    hosthidden_worker.onmessage = _HostHidden_OnTick;
+    hostHiddenWorker.onmessage = _hostHiddenOnTick;
     // A Worker that fails to load (a CSP refusal, a 404) reports it here:
     // fall back to the page's own timer
-    hosthidden_worker.onerror = () => {
-      hosthidden_worker_failed = true;
-      if (hosthidden_worker !== null) hosthidden_worker.terminate();
-      hosthidden_worker = null;
-      if (hosthidden_driver === "worker") {
-        hosthidden_driver = "raf";
-        _HostHidden_Update();
+    hostHiddenWorker.onerror = () => {
+      hostHiddenWorkerFailed = true;
+      if (hostHiddenWorker !== null) hostHiddenWorker.terminate();
+      hostHiddenWorker = null;
+      if (hostHiddenActiveDriver === "worker") {
+        hostHiddenActiveDriver = "raf";
+        _hostHiddenUpdate();
       }
     };
   }
-  hosthidden_worker.postMessage(HOSTHIDDEN_TICK_MS);
+  hostHiddenWorker.postMessage(HOSTHIDDEN_TICK_MS);
   return true;
 }
 
-function _HostHidden_OnTick() {
+function _hostHiddenOnTick() {
   // A tick queued before the driver stopped
-  if (hosthidden_driver !== "worker") return;
-  _HostHidden_Tick();
+  if (hostHiddenActiveDriver !== "worker") return;
+  _hostHiddenTick();
 }
 
-function _HostHidden_StartTimer() {
-  hosthidden_timer = setTimeout(_HostHidden_OnTimer, HOSTHIDDEN_TICK_MS);
+function _hostHiddenStartTimer() {
+  hostHiddenTimer = setTimeout(_hostHiddenOnTimer, HOSTHIDDEN_TICK_MS);
 }
 
-function _HostHidden_OnTimer() {
-  hosthidden_timer = null;
-  if (hosthidden_driver !== "timer") return;
-  _HostHidden_Tick();
+function _hostHiddenOnTimer() {
+  hostHiddenTimer = null;
+  if (hostHiddenActiveDriver !== "timer") return;
+  _hostHiddenTick();
   // unless the frame ended the room, which stopped the ticker, or ended it
   // and listed another, which started a new one
-  if (hosthidden_driver === "timer" && hosthidden_timer === null) {
-    _HostHidden_StartTimer();
+  if (hostHiddenActiveDriver === "timer" && hostHiddenTimer === null) {
+    _hostHiddenStartTimer();
   }
 }

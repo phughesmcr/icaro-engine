@@ -238,7 +238,7 @@ export const K_DPAD_LEFT_ALT = 169;
 /** DPAD_RIGHT with +altmodifier held (`Ironwail Quake/keys.h` `K_DPAD_RIGHT_ALT`). */
 export const K_DPAD_RIGHT_ALT = 170;
 // A pad button pressed while +altmodifier is held. The first ten follow
-// K_LTHUMB..K_RTRIGGER in order (in_web.ts GP_GameKey).
+// K_LTHUMB..K_RTRIGGER in order (in_web.ts gpGameKey).
 /** LTHUMB with +altmodifier held (`Ironwail Quake/keys.h` `K_LTHUMB_ALT`). */
 export const K_LTHUMB_ALT = 174;
 /** RTHUMB with +altmodifier held (`Ironwail Quake/keys.h` `K_RTHUMB_ALT`). */
@@ -538,23 +538,23 @@ export function INPUT_RegisterDriver(driver: Partial<InputDriver>): void {
   }
 }
 
-export function IN_Move(cmd: Usercmd): void {
+export function inMove(cmd: Usercmd): void {
   _driver.move(cmd);
 }
 
-export function IN_SetAgentDriven(flag: boolean): void {
+export function inSetAgentDriven(flag: boolean): void {
   _driver.setAgentDriven(flag);
 }
 
-export function Touch_ExitFullscreen(): void {
+export function touchExitFullscreen(): void {
   _driver.touchExitFullscreen();
 }
 
 /** True while the touch menu overlay is up (menu_draw.ts touch-fit scale). */
-export function Touch_MenuShown(): boolean {
+export function touchMenuShown(): boolean {
   return _driver.touchMenuShown();
 }
 
-export function Turnstile_Cancel(): void {
+export function turnstileCancel(): void {
   _driver.turnstileCancel();
 }

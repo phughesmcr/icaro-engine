@@ -7,13 +7,13 @@
 import { assert } from "../../support/assert.js";
 import * as zip from "@zip.js/zip.js";
 import {
-  LQ_Download,
-  LQ_Error,
-  LQ_Install,
-  LQ_Installed,
   LQ_PART_BYTES,
-  LQ_Parts,
-  LQ_Sha256,
+  lqDownload,
+  LQError,
+  lqInstall,
+  lqInstalled,
+  lqParts,
+  lqSha256,
 } from "../../../src/platform/browser/librequake.ts";
 import {
   LQ_EntryPath,
@@ -176,7 +176,7 @@ Deno.test("LQ_EntryPath keeps id1's files as plain lower-case paths", () => {
 Deno.test("LQ_Sha256 matches Web Crypto on the whole file", async () => {
   const bytes = new TextEncoder().encode("abc");
   assert(
-    await LQ_Sha256(new Blob([bytes])) ===
+    await lqSha256(new Blob([bytes])) ===
       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     "sha256 of abc",
   );
@@ -221,16 +221,16 @@ Deno.test("LQ_Download resumes from its stored parts with a Range request", asyn
   const server = fakeServer(bytes, { cutAt });
   let failed = false;
   try {
-    await LQ_Download(store, release, { fetch: server.fetch, url: "z" });
+    await lqDownload(store, release, { fetch: server.fetch, url: "z" });
   } catch (e) {
     failed = e instanceof TypeError;
   }
   assert(failed, "the cut is passed on");
-  const kept = await LQ_Parts(store, release);
+  const kept = await lqParts(store, release);
   assert(kept.bytes === cutAt, "kept " + kept.bytes + " of " + cutAt);
   assert(kept.parts.length === 2, "a whole part and the rest");
 
-  const blob = await LQ_Download(store, release, {
+  const blob = await lqDownload(store, release, {
     fetch: server.fetch,
     url: "z",
   });
@@ -239,22 +239,22 @@ Deno.test("LQ_Download resumes from its stored parts with a Range request", asyn
     server.requests[1].range === "bytes=" + cutAt + "-",
     "resume range " + server.requests[1].range,
   );
-  assert(await LQ_Sha256(blob) === release.sha256, "resumed zip intact");
+  assert(await lqSha256(blob) === release.sha256, "resumed zip intact");
 });
 
 Deno.test("LQ_Download starts over when the server ignores Range", async () => {
   const { bytes, release } = await makeRelease();
   const store = memoryStore();
   const server = fakeServer(bytes, { cutAt: 100000, ignoreRange: true });
-  await LQ_Download(store, release, { fetch: server.fetch, url: "z" })
+  await lqDownload(store, release, { fetch: server.fetch, url: "z" })
     .catch(() => {});
-  const blob = await LQ_Download(store, release, {
+  const blob = await lqDownload(store, release, {
     fetch: server.fetch,
     url: "z",
   });
   assert(server.requests[1].range !== null, "asked for a range");
   assert(blob.size === bytes.length, "size " + blob.size);
-  assert(await LQ_Sha256(blob) === release.sha256, "whole file");
+  assert(await lqSha256(blob) === release.sha256, "whole file");
 });
 
 Deno.test("LQ_Download rejects a 404 and a file that runs long", async () => {
@@ -262,26 +262,26 @@ Deno.test("LQ_Download rejects a 404 and a file that runs long", async () => {
   const notFound = () => Promise.resolve(new Response("no", { status: 404 }));
   let err = null;
   try {
-    await LQ_Download(store, LQ_RELEASES.lite, { fetch: notFound, url: "z" });
+    await lqDownload(store, LQ_RELEASES.lite, { fetch: notFound, url: "z" });
   } catch (e) {
     err = e;
   }
-  assert(err instanceof LQ_Error && err.kind === "http", "404 kind");
+  assert(err instanceof LQError && err.kind === "http", "404 kind");
 
   const { bytes, release } = await makeRelease();
   const short = { ...release, size: bytes.length - 10 };
   err = null;
   try {
-    await LQ_Download(store, short, {
+    await lqDownload(store, short, {
       fetch: fakeServer(bytes).fetch,
       url: "z",
     });
   } catch (e) {
     err = e;
   }
-  assert(err instanceof LQ_Error && err.kind === "hash", "overrun kind");
+  assert(err instanceof LQError && err.kind === "hash", "overrun kind");
   assert(bytes.length > LQ_PART_BYTES, "a part was stored before the overrun");
-  const left = await LQ_Parts(store, short);
+  const left = await lqParts(store, short);
   assert(left.parts.length === 0, "an overrun keeps no parts");
 });
 
@@ -289,7 +289,7 @@ Deno.test("LQ_Install checks the hash, unpacks, then writes the manifest", async
   const { bytes, release } = await makeRelease();
   const store = memoryStore();
   const phases = new Set();
-  const manifest = await LQ_Install(release, {
+  const manifest = await lqInstall(release, {
     store,
     fetch: fakeServer(bytes).fetch,
     url: "z",
@@ -298,7 +298,7 @@ Deno.test("LQ_Install checks the hash, unpacks, then writes the manifest", async
     onProgress: (phase) => phases.add(phase),
   });
   assert(manifest.variant === "full", "variant");
-  assert((await LQ_Installed(store)).files === 4, "manifest stored");
+  assert((await lqInstalled(store)).files === 4, "manifest stored");
   assert(store.files.has(UD_LQ_PREFIX + "pak0.pak"), "pak stored");
   assert(
     [...store.files.keys()].every((k) => !k.startsWith(UD_LQ_PARTS)),
@@ -316,7 +316,7 @@ Deno.test("LQ_Install refuses a zip whose hash differs and drops it", async () =
   const wrong = { ...release, sha256: "0".repeat(64) };
   let err = null;
   try {
-    await LQ_Install(wrong, {
+    await lqInstall(wrong, {
       store,
       fetch: fakeServer(bytes).fetch,
       url: "z",
@@ -326,9 +326,9 @@ Deno.test("LQ_Install refuses a zip whose hash differs and drops it", async () =
   } catch (e) {
     err = e;
   }
-  assert(err instanceof LQ_Error && err.kind === "hash", "hash kind");
+  assert(err instanceof LQError && err.kind === "hash", "hash kind");
   assert(store.files.size === 0, "nothing kept: " + [...store.files.keys()]);
-  assert(await LQ_Installed(store) === null, "not installed");
+  assert(await lqInstalled(store) === null, "not installed");
 });
 
 Deno.test("LQ_Install refuses without downloading when storage is short", async () => {
@@ -336,7 +336,7 @@ Deno.test("LQ_Install refuses without downloading when storage is short", async 
   let fetched = false;
   let err = null;
   try {
-    await LQ_Install(LQ_RELEASES.full, {
+    await lqInstall(LQ_RELEASES.full, {
       store,
       fetch: () => {
         fetched = true;
@@ -349,7 +349,7 @@ Deno.test("LQ_Install refuses without downloading when storage is short", async 
   } catch (e) {
     err = e;
   }
-  assert(err instanceof LQ_Error && err.kind === "quota", "quota kind");
+  assert(err instanceof LQError && err.kind === "quota", "quota kind");
   assert(fetched === false, "no download started");
 });
 
@@ -359,7 +359,7 @@ Deno.test("LQ_Install reports storage refused part way as quota", async () => {
   const store = memoryStore(bytes.length + 1024 * 1024);
   let err = null;
   try {
-    await LQ_Install(release, {
+    await lqInstall(release, {
       store,
       fetch: fakeServer(bytes).fetch,
       url: "z",
@@ -369,8 +369,8 @@ Deno.test("LQ_Install reports storage refused part way as quota", async () => {
   } catch (e) {
     err = e;
   }
-  assert(err instanceof LQ_Error && err.kind === "quota", "quota kind");
-  assert(await LQ_Installed(store) === null, "not installed");
+  assert(err instanceof LQError && err.kind === "quota", "quota kind");
+  assert(await lqInstalled(store) === null, "not installed");
   assert(
     [...store.files.keys()].every((k) => !k.startsWith(UD_LQ_PREFIX)),
     "unpacked files removed",

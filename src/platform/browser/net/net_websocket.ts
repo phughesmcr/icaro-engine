@@ -66,20 +66,20 @@ const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   net_port.conPrintf(...args);
 const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   net_port.conDPrintf(...args);
-const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
-const SZ_Write = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
+const szClear = (buf: SizeBufLike) => net_port.szClear(buf);
+const szWrite = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
   net_port.szWrite(buf, data, len);
 const netLobbyVerifyError = (data: Uint8Array) =>
   net_port.lobbyVerifyError(data);
 const netNewQSocket = (driver: number, pending?: number) =>
   net_port.newQSocket(driver, pending);
 const netQuietConnect = () => net_port.quietConnect();
-const M_ClearReturnOnError = () => net_port.clearReturnOnError();
+const mClearReturnOnError = () => net_port.clearReturnOnError();
 
-let ws_initialized = false;
+let wsInitialized = false;
 
 // This driver's index in netDrivers (net_dgrm.c's myDriverLevel)
-let ws_driverlevel = -1;
+let wsDriverlevel = -1;
 
 // WebSocket.readyState values (the constants are not on every stub)
 const WS_OPEN = 1;
@@ -99,7 +99,7 @@ const WS_MAX_PENDING_MESSAGES = MAX_PENDING_MESSAGES_CLIENT;
 // Outbound backpressure, in bytes the browser has queued but not yet handed
 // to TCP. Unreliable messages are dropped past the first limit (each drop
 // still uses up a sequence number, so commands stored for prediction keep
-// distinct sequences), WS_CanSendMessage reports false past the second, and
+// distinct sequences), wsCanSendMessage reports false past the second, and
 // past the third the socket is treated as dead.
 const WS_MAX_UNRELIABLE_BUFFERED = 16 * 1024;
 const WS_MAX_RELIABLE_BUFFERED = 256 * 1024;
@@ -121,21 +121,21 @@ const LOBBY_ERROR = 0x82;
 const LOBBY_VERIFY = 0x86;
 
 /** A message to send: a sizebuf_t, or just its data and length */
-type ws_message_t = Pick<SizeBufLike, "data" | "cursize">;
+type WSMessage = Pick<SizeBufLike, "data" | "cursize">;
 
 /** A lobby reply frame: [type:1][length:2][data] */
-interface ws_lobby_frame_t {
+interface WSLobbyFrame {
   type: number;
   data: Uint8Array;
 }
 
 /** What a lobby sends for a room (only its id is read) */
-interface ws_room_t {
+interface WSRoom {
   id?: unknown;
 }
 
-/** WS_SetTimeouts' settings */
-export interface ws_timeouts_t {
+/** wsSetTimeouts' settings */
+export interface WSTimeouts {
   connectMs?: number;
   handshakeMs?: number;
   closeFlushMs?: number;
@@ -143,20 +143,20 @@ export interface ws_timeouts_t {
 }
 
 // Active connections
-const ws_connections = new Map<QSocket, WebSocketConnection>();
+const wsConnections = new Map<QSocket, WebSocketConnection>();
 
 // Closed connections whose close has not finished (see NetClosingSet)
-const ws_closing = new NetClosingSet<WebSocketConnection>();
+const wsClosing = new NetClosingSet<WebSocketConnection>();
 
 /** One connect: the sockets its deadline closes */
-type ws_attempt_t = NetConnectAttempt<WebSocket>;
+type WSAttempt = NetConnectAttempt<WebSocket>;
 
 // Outgoing message scratch: [channel:1][header:9][payload]. WebSocket.send
 // copies the bytes before it returns, so one buffer serves every send.
-const ws_sendbuf = new Uint8Array(
+const wsSendbuf = new Uint8Array(
   WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES + NET_MAXMESSAGE,
 );
-const ws_sendview = new DataView(ws_sendbuf.buffer);
+const wsSendview = new DataView(wsSendbuf.buffer);
 
 /**
  * A connection. A socket's driverdata is its connection (C's void
@@ -200,7 +200,7 @@ class WebSocketConnection {
 }
 
 /** sock's connection (C: void *driverdata), null once it has closed */
-function _WS_Connection(sock: QSocket): WebSocketConnection | null {
+function _wsConnection(sock: QSocket): WebSocketConnection | null {
   return sock.driverdata as WebSocketConnection | null;
 }
 
@@ -209,12 +209,12 @@ function _WS_Connection(sock: QSocket): WebSocketConnection | null {
 // The WebTransport URLs this port has always used (https://, wts://, wt://,
 // or a bare host:port) become WebSocket URLs with the same host, port, path and
 // query: https/wts/wt and no scheme give wss://, http gives ws://.
-export function WS_IsWebSocketURL(url: string): boolean {
+export function wsIsWebSocketURL(url: string): boolean {
   return typeof url === "string" && /^wss?:\/\//i.test(url);
 }
 
-export function WS_ToWebSocketURL(url: string): string {
-  if (WS_IsWebSocketURL(url)) return url;
+export function wsToWebSocketURL(url: string): string {
+  if (wsIsWebSocketURL(url)) return url;
   if (/^http:\/\//i.test(url)) return "ws://" + url.substring(7);
   if (/^https:\/\//i.test(url)) return "wss://" + url.substring(8);
   if (/^wts:\/\//i.test(url)) return "wss://" + url.substring(6);
@@ -228,19 +228,19 @@ export function WS_ToWebSocketURL(url: string): string {
  * or trailing slash. The lobby is at <base>/lobby and room <id> at
  * <base>/room/<id>.
  */
-export function WS_ServerBase(serverUrl: string): string {
-  const url = new URL(WS_ToWebSocketURL(serverUrl));
+export function wsServerBase(serverUrl: string): string {
+  const url = new URL(wsToWebSocketURL(serverUrl));
   url.search = "";
   url.hash = "";
   return url.toString().replace(/\/+$/, "");
 }
 
-export function WS_LobbyURL(serverUrl: string): string {
-  return WS_ServerBase(serverUrl) + "/lobby";
+export function wsLobbyURL(serverUrl: string): string {
+  return wsServerBase(serverUrl) + "/lobby";
 }
 
-export function WS_RoomURL(serverUrl: string, roomId: string): string {
-  return WS_ServerBase(serverUrl) + "/room/" + encodeURIComponent(roomId);
+export function wsRoomURL(serverUrl: string, roomId: string): string {
+  return wsServerBase(serverUrl) + "/room/" + encodeURIComponent(roomId);
 }
 
 /**
@@ -248,7 +248,7 @@ export function WS_RoomURL(serverUrl: string, roomId: string): string {
  * file: page with no host) or there is no page at all (Deno). Such a page
  * expects a local `deno task lobby`; any other page is hosted.
  */
-export function WS_PageIsLocal(): boolean {
+export function wsPageIsLocal(): boolean {
   const loc = globalThis.location;
   if (
     loc == null || typeof loc.hostname !== "string" || loc.hostname.length === 0
@@ -264,8 +264,8 @@ export function WS_PageIsLocal(): boolean {
 /**
  * The lobby to use when the page has no ?server=: see WS_DEFAULT_LOBBY_PATH.
  */
-export function WS_DefaultServer(): string {
-  if (WS_PageIsLocal()) return WS_DEFAULT_LOCAL_LOBBY;
+export function wsDefaultServer(): string {
+  if (wsPageIsLocal()) return WS_DEFAULT_LOCAL_LOBBY;
 
   const loc = globalThis.location;
   return (loc.protocol === "https:" ? "wss://" : "ws://") + loc.host +
@@ -276,9 +276,9 @@ export function WS_DefaultServer(): string {
  * Shorten the connect, handshake and close-flush timeouts (tests use this).
  * Values that are not positive numbers leave the current setting.
  */
-export function WS_SetTimeouts(
+export function wsSetTimeouts(
   { connectMs = 0, handshakeMs = 0, closeFlushMs = 0, lobbyMs = 0 }:
-    ws_timeouts_t = {},
+    WSTimeouts = {},
 ): void {
   if (connectMs > 0) WS_CONNECT_TIMEOUT_MS = connectMs;
   if (handshakeMs > 0) WS_HANDSHAKE_TIMEOUT_MS = handshakeMs;
@@ -286,19 +286,19 @@ export function WS_SetTimeouts(
   if (lobbyMs > 0) WS_LOBBY_TIMEOUT_MS = lobbyMs;
 }
 
-export function WS_Init(level: number): boolean {
+export function wsInit(level: number): boolean {
   if (typeof WebSocket === "undefined") {
     conPrintf("WebSocket not available in this browser\n");
     return false;
   }
 
-  if (ws_initialized === false && typeof window !== "undefined") {
+  if (wsInitialized === false && typeof window !== "undefined") {
     // Send a clean disconnect when the page is hidden for good (browser only)
     window.addEventListener("pagehide", _onPageHide);
   }
 
-  ws_driverlevel = level;
-  ws_initialized = true;
+  wsDriverlevel = level;
+  wsInitialized = true;
   conPrintf("WebSocket driver initialized\n");
 
   return true;
@@ -311,51 +311,51 @@ const _pageHideMessage = {
 };
 
 function _onPageHide(): void {
-  for (const [sock, conn] of ws_connections) {
+  for (const [sock, conn] of wsConnections) {
     try {
       if (conn.connected === true) {
-        WS_QSendMessage(sock, _pageHideMessage);
+        wsQSendMessage(sock, _pageHideMessage);
       }
 
       // The page is going away: close now. WebSocket sends the close
       // frame after the messages already queued.
-      _WS_CloseConnection(conn);
-      _WS_FinishClose(conn);
+      _wsCloseConnection(conn);
+      _wsFinishClose(conn);
     } catch {
       // Ignore errors during shutdown
     }
   }
 
-  ws_connections.clear();
+  wsConnections.clear();
 }
 
-export function WS_Shutdown(): void {
-  for (const conn of ws_connections.values()) {
+export function wsShutdown(): void {
+  for (const conn of wsConnections.values()) {
     try {
-      _WS_CloseConnection(conn);
+      _wsCloseConnection(conn);
     } catch {
       // Ignore errors during shutdown
     }
   }
 
-  ws_connections.clear();
-  ws_initialized = false;
+  wsConnections.clear();
+  wsInitialized = false;
 }
 
 /** Browser clients don't listen for connections */
-export function WS_Listen(_state: boolean): void {
+export function wsListen(_state: boolean): void {
 }
 
-/** No broadcast discovery: the menu asks the lobby (WS_QueryRooms) */
-export function WS_SearchForHosts(_xmit: boolean): void {
+/** No broadcast discovery: the menu asks the lobby (wsQueryRooms) */
+export function wsSearchForHosts(_xmit: boolean): void {
 }
 
 /** Browser clients don't accept connections */
-export function WS_CheckNewConnections(): null {
+export function wsCheckNewConnections(): null {
   return null;
 }
 
-export function WS_GetAnyMessage(): number {
+export function wsGetAnyMessage(): number {
   return 0;
 }
 
@@ -363,9 +363,9 @@ export function WS_GetAnyMessage(): number {
 //
 // Every socket is opened with binaryType 'arraybuffer': the default 'blob'
 // would make each message an asynchronous read.
-function _WS_OpenSocket(
+function _wsOpenSocket(
   url: string,
-  attempt: ws_attempt_t | null,
+  attempt: WSAttempt | null,
 ): WebSocket {
   const socket = new WebSocket(url);
   socket.binaryType = "arraybuffer";
@@ -373,9 +373,9 @@ function _WS_OpenSocket(
   return socket;
 }
 
-function _WS_CloseSocket(
+function _wsCloseSocket(
   socket: WebSocket,
-  attempt: ws_attempt_t | null,
+  attempt: WSAttempt | null,
 ): void {
   if (attempt !== null) attempt.untrack(socket);
   socket.onopen = null;
@@ -388,7 +388,7 @@ function _WS_CloseSocket(
 }
 
 // Resolves when the socket opens; rejects if it closes or errors first.
-function _WS_WaitOpen(socket: WebSocket): Promise<void> {
+function _wsWaitOpen(socket: WebSocket): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     socket.onopen = () => resolve();
     socket.onerror = () => reject(new Error("WebSocket error"));
@@ -407,7 +407,7 @@ function _WS_WaitOpen(socket: WebSocket): Promise<void> {
 
 // Resolves to the next message as a Uint8Array, or null if the socket closes
 // first. A text message is a protocol error.
-function _WS_NextMessage(socket: WebSocket): Promise<Uint8Array | null> {
+function _wsNextMessage(socket: WebSocket): Promise<Uint8Array | null> {
   return new Promise<Uint8Array | null>((resolve, reject) => {
     socket.onmessage = (event) => {
       socket.onmessage = null;
@@ -427,7 +427,7 @@ function _WS_NextMessage(socket: WebSocket): Promise<Uint8Array | null> {
 //
 // One request per socket to <base>/lobby, in the lobby's framed format
 // [type:1][length:2][data], one frame per WebSocket message each way.
-function _WS_EncodeLobbyFrame(type: number, data: Uint8Array): Uint8Array {
+function _wsEncodeLobbyFrame(type: number, data: Uint8Array): Uint8Array {
   const frame = new Uint8Array(3 + data.length);
   frame[0] = type;
   frame[1] = data.length & 0xff;
@@ -436,20 +436,20 @@ function _WS_EncodeLobbyFrame(type: number, data: Uint8Array): Uint8Array {
   return frame;
 }
 
-async function _WS_LobbyRequest(
+async function _wsLobbyRequest(
   serverUrl: string,
   type: number,
   data: Uint8Array,
-  attempt: ws_attempt_t | null,
-): Promise<ws_lobby_frame_t> {
-  const socket = _WS_OpenSocket(WS_LobbyURL(serverUrl), attempt);
+  attempt: WSAttempt | null,
+): Promise<WSLobbyFrame> {
+  const socket = _wsOpenSocket(wsLobbyURL(serverUrl), attempt);
   const guard = <T>(promise: Promise<T>): Promise<T> =>
     attempt !== null ? attempt.wait(promise) : promise;
 
   try {
     const opened = await guard(
       NET_WithTimeout(
-        _WS_WaitOpen(socket).then(() => true),
+        _wsWaitOpen(socket).then(() => true),
         WS_LOBBY_TIMEOUT_MS,
         false,
       ),
@@ -458,8 +458,8 @@ async function _WS_LobbyRequest(
       throw new LobbyTimeoutError("Lobby connection timed out");
     }
 
-    const reply = _WS_NextMessage(socket);
-    socket.send(_WS_EncodeLobbyFrame(type, data));
+    const reply = _wsNextMessage(socket);
+    socket.send(_wsEncodeLobbyFrame(type, data));
     const message = await guard(
       NET_WithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
     );
@@ -474,20 +474,20 @@ async function _WS_LobbyRequest(
 
     return { type: message[0], data: message.subarray(3) };
   } finally {
-    _WS_CloseSocket(socket, attempt);
+    _wsCloseSocket(socket, attempt);
   }
 }
 
-function _WS_LobbyErrorText(data: Uint8Array): string {
+function _wsLobbyErrorText(data: Uint8Array): string {
   const text = new TextDecoder().decode(data).trim();
   return text.length > 0 ? text : "Lobby request failed";
 }
 
 /** Room list from the lobby. Resolves to an array of room objects. */
-export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
-  if (ws_initialized === false) throw new Error("WebSocket not initialized");
+export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
+  if (wsInitialized === false) throw new Error("WebSocket not initialized");
 
-  conDPrintf("Querying rooms from " + WS_LobbyURL(serverUrl) + "\n");
+  conDPrintf("Querying rooms from " + wsLobbyURL(serverUrl) + "\n");
 
   try {
     // Ask for rooms hosted in browsers too when this browser can join them
@@ -495,9 +495,9 @@ export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
     const request = typeof RTCPeerConnection !== "undefined" ?
       new TextEncoder().encode('{"rtc":true}') :
       new Uint8Array(0);
-    const reply = await _WS_LobbyRequest(serverUrl, LOBBY_LIST, request, null);
+    const reply = await _wsLobbyRequest(serverUrl, LOBBY_LIST, request, null);
     if (reply.type === LOBBY_ERROR) {
-      throw new Error(_WS_LobbyErrorText(reply.data));
+      throw new Error(_wsLobbyErrorText(reply.data));
     }
     if (reply.type !== LOBBY_ROOMS) {
       throw new Error("Unexpected response type: " + reply.type);
@@ -525,24 +525,24 @@ export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
 }
 
 /** Ask the lobby for a new room. Resolves to the room object. */
-export async function WS_CreateRoom(
+export async function wsCreateRoom(
   serverUrl: string,
   config: unknown,
-): Promise<ws_room_t> {
-  if (ws_initialized === false) throw new Error("WebSocket not initialized");
+): Promise<WSRoom> {
+  if (wsInitialized === false) throw new Error("WebSocket not initialized");
 
-  conDPrintf("Creating room on " + WS_LobbyURL(serverUrl) + "\n");
+  conDPrintf("Creating room on " + wsLobbyURL(serverUrl) + "\n");
 
   try {
     const configData = new TextEncoder().encode(JSON.stringify(config));
-    const reply = await _WS_LobbyRequest(
+    const reply = await _wsLobbyRequest(
       serverUrl,
       LOBBY_CREATE,
       configData,
       null,
     );
     if (reply.type === LOBBY_ERROR) {
-      throw new Error(_WS_LobbyErrorText(reply.data));
+      throw new Error(_wsLobbyErrorText(reply.data));
     }
     if (reply.type === LOBBY_VERIFY) throw netLobbyVerifyError(reply.data);
     if (reply.type !== LOBBY_ROOMS) {
@@ -552,7 +552,7 @@ export async function WS_CreateRoom(
       throw new Error("Server returned empty room response");
     }
 
-    let room: ws_room_t | null;
+    let room: WSRoom | null;
     try {
       room = JSON.parse(new TextDecoder().decode(reply.data));
     } catch (e) {
@@ -587,10 +587,10 @@ export async function WS_CreateRoom(
  *     (it may re-create an expired room), then connect to wss://host/mp/room/ROOMID
  *   - "wss://host/mp/room/ROOMID": connect to the room through the lobby's proxy
  *   - "ws://127.0.0.1:4433": a standalone game server
- * Any WebTransport-style URL is converted first (WS_ToWebSocketURL).
+ * Any WebTransport-style URL is converted first (wsToWebSocketURL).
  */
-export async function WS_Connect(host: string | null): Promise<QSocket | null> {
-  if (ws_initialized === false) {
+export async function wsConnect(host: string | null): Promise<QSocket | null> {
+  if (wsInitialized === false) {
     conPrintf("WebSocket not initialized\n");
     return null;
   }
@@ -599,9 +599,9 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
   if (host === null) return null;
 
   // clEstablishConnection has just closed the previous connection.
-  await ws_closing.wait();
+  await wsClosing.wait();
 
-  let url = WS_ToWebSocketURL(host);
+  let url = wsToWebSocketURL(host);
   let roomId: string | null = null;
 
   try {
@@ -629,27 +629,27 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
 
   try {
     if (roomId === null) {
-      return await _WS_ConnectDirect(url, host, null, attempt);
+      return await _wsConnectDirect(url, host, null, attempt);
     }
 
-    return await _WS_ConnectViaLobby(url, host, roomId, attempt);
+    return await _wsConnectViaLobby(url, host, roomId, attempt);
   } finally {
     attempt.finish();
   }
 }
 
 /** Ask the lobby for roomId, then connect to the room's proxy path. */
-async function _WS_ConnectViaLobby(
+async function _wsConnectViaLobby(
   url: string,
   host: string,
   roomId: string,
-  attempt: ws_attempt_t,
+  attempt: WSAttempt,
 ): Promise<QSocket | null> {
-  let reply: ws_lobby_frame_t;
+  let reply: WSLobbyFrame;
 
   try {
     conPrintf("Sending LOBBY_JOIN for room: " + roomId + "\n");
-    reply = await _WS_LobbyRequest(
+    reply = await _wsLobbyRequest(
       url,
       LOBBY_JOIN,
       new TextEncoder().encode(roomId),
@@ -675,12 +675,12 @@ async function _WS_ConnectViaLobby(
   }
 
   if (reply.type === LOBBY_ERROR) {
-    const errMsg = _WS_LobbyErrorText(reply.data);
+    const errMsg = _wsLobbyErrorText(reply.data);
     conPrintf("Join failed: " + errMsg + "\n");
     return NET_FailConnect(errMsg, attempt.quiet, true);
   }
 
-  let room: ws_room_t | null = null;
+  let room: WSRoom | null = null;
   if (reply.type === LOBBY_ROOMS && reply.data.length > 0) {
     try {
       room = JSON.parse(new TextDecoder().decode(reply.data));
@@ -704,8 +704,8 @@ async function _WS_ConnectViaLobby(
   // The lobby's reply carries the room's port, which only WebTransport uses:
   // a WebSocket client reaches the room through the lobby's /room/<id> path.
   conPrintf("Joining room " + room.id + " through the lobby\n");
-  return await _WS_ConnectDirect(
-    WS_RoomURL(url, room.id),
+  return await _wsConnectDirect(
+    wsRoomURL(url, room.id),
     host,
     roomId,
     attempt,
@@ -713,24 +713,24 @@ async function _WS_ConnectViaLobby(
 }
 
 /** Open the game socket, send the hello and wait for the server's reply. */
-async function _WS_ConnectDirect(
+async function _wsConnectDirect(
   url: string,
   originalHost: string,
   roomId: string | null,
-  attempt: ws_attempt_t,
+  attempt: WSAttempt,
 ): Promise<QSocket | null> {
   conPrintf("WebSocket connecting directly to " + url + "\n");
 
   let socket: WebSocket | null = null;
 
   try {
-    socket = _WS_OpenSocket(url, attempt);
-    await attempt.wait(_WS_WaitOpen(socket));
+    socket = _wsOpenSocket(url, attempt);
+    await attempt.wait(_wsWaitOpen(socket));
 
     conPrintf("WebSocket connection established\n");
 
     // Connect handshake: the server assigns a client slot or says why not
-    const replyPromise = _WS_NextMessage(socket);
+    const replyPromise = _wsNextMessage(socket);
     socket.send(NetChannel_BuildHello(false));
     const payload = await attempt.wait(
       NET_WithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
@@ -760,7 +760,7 @@ async function _WS_ConnectDirect(
 
     if (reply.accepted === false) {
       conPrintf("Server refused connection: " + reply.reason + "\n");
-      _WS_CloseSocket(socket, attempt);
+      _wsCloseSocket(socket, attempt);
       socket = null;
       return NET_FailConnect(reply.reason, attempt.quiet, true);
     }
@@ -771,7 +771,7 @@ async function _WS_ConnectDirect(
 
     // No await from here on: the socket is either handed to the caller or
     // never allocated, so a failed connect cannot leak it.
-    const sock = netNewQSocket(ws_driverlevel);
+    const sock = netNewQSocket(wsDriverlevel);
     if (sock === null) {
       throw new Error("no free sockets");
     }
@@ -785,10 +785,10 @@ async function _WS_ConnectDirect(
     conn.connected = true;
     conn.sock = sock;
     sock.driverdata = conn;
-    ws_connections.set(sock, conn);
+    wsConnections.set(sock, conn);
 
     socket.onopen = null;
-    socket.onmessage = (event) => _WS_OnMessage(conn, event.data);
+    socket.onmessage = (event) => _wsOnMessage(conn, event.data);
     socket.onerror = () => {
       if (conn.closing !== true && conn.connected === true) {
         conPrintf("WebSocket connection error\n");
@@ -796,14 +796,14 @@ async function _WS_ConnectDirect(
       }
     };
     // Per original Quake design: don't set sock.disconnected here. A
-    // closed connection makes WS_QGetMessage return -1, which leads to
+    // closed connection makes wsQGetMessage return -1, which leads to
     // hostError -> clDisconnect -> netClose.
     socket.onclose = () => {
       if (conn.closing !== true && conn.connected === true) {
         conPrintf("WebSocket connection closed\n");
       }
       conn.connected = false;
-      _WS_FinishClose(conn);
+      _wsFinishClose(conn);
     };
 
     // Update URL with room parameter for easy sharing
@@ -814,11 +814,11 @@ async function _WS_ConnectDirect(
     // Connected: a later failure no longer returns to the Join menu
     // (_Datagram_Connect clears m_return_onerror here), as in
     // net_webtransport.ts.
-    M_ClearReturnOnError();
+    mClearReturnOnError();
     return sock;
   } catch (error) {
     if (socket !== null) {
-      _WS_CloseSocket(socket, attempt);
+      _wsCloseSocket(socket, attempt);
     }
 
     return NET_FailCaughtConnect(
@@ -831,19 +831,19 @@ async function _WS_ConnectDirect(
   }
 }
 
-/** Queue one received message for WS_QGetMessage. */
-function _WS_OnMessage(conn: WebSocketConnection, raw: unknown): void {
+/** Queue one received message for wsQGetMessage. */
+function _wsOnMessage(conn: WebSocketConnection, raw: unknown): void {
   if (conn.connected !== true) return;
 
   if (!(raw instanceof ArrayBuffer) || raw.byteLength < WS_CHANNEL_BYTES + 1) {
-    _WS_ProtocolError(conn, "malformed message from server");
+    _wsProtocolError(conn, "malformed message from server");
     return;
   }
 
   const bytes = new Uint8Array(raw);
   const channel = bytes[0];
   if (channel !== WS_CHANNEL_RELIABLE && channel !== WS_CHANNEL_UNRELIABLE) {
-    _WS_ProtocolError(conn, "unknown channel " + channel + " from server");
+    _wsProtocolError(conn, "unknown channel " + channel + " from server");
     return;
   }
 
@@ -859,7 +859,7 @@ function _WS_OnMessage(conn: WebSocketConnection, raw: unknown): void {
       return;
     }
 
-    _WS_ProtocolError(
+    _wsProtocolError(
       conn,
       "oversized reliable message (" + bytes.length + " bytes)",
     );
@@ -868,11 +868,11 @@ function _WS_OnMessage(conn: WebSocketConnection, raw: unknown): void {
 
   const data = bytes.subarray(WS_CHANNEL_BYTES);
   if (conn.sequencer.push(channel === WS_CHANNEL_RELIABLE, data) === false) {
-    _WS_ProtocolError(conn, "receive queue overflow");
+    _wsProtocolError(conn, "receive queue overflow");
   }
 }
 
-function _WS_ProtocolError(conn: WebSocketConnection, reason: string): void {
+function _wsProtocolError(conn: WebSocketConnection, reason: string): void {
   conPrintf("WebSocket: " + reason + ", disconnecting\n");
   conn.connected = false;
   conn.error = new Error(reason);
@@ -880,8 +880,8 @@ function _WS_ProtocolError(conn: WebSocketConnection, reason: string): void {
 }
 
 /** Returns 0 = no message, 1 = reliable, 2 = unreliable, -1 = error */
-export function WS_QGetMessage(sock: QSocket): NetReceived {
-  const conn = _WS_Connection(sock);
+export function wsQGetMessage(sock: QSocket): NetReceived {
+  const conn = _wsConnection(sock);
   if (conn == null) return -1;
 
   const seq = NetChannel_EnsureSequencer(conn);
@@ -893,7 +893,7 @@ export function WS_QGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a server-sized payload overflow net_message (SZ_Write
+    // Never let a server-sized payload overflow net_message (szWrite
     // would call Sys_Error and kill the tab).
     if (next.payload.length > net_message.maxsize) {
       if (next.reliable === false) {
@@ -907,7 +907,7 @@ export function WS_QGetMessage(sock: QSocket): NetReceived {
         continue;
       }
 
-      _WS_ProtocolError(
+      _wsProtocolError(
         conn,
         "oversized reliable message from server (" + next.payload.length +
           " bytes)",
@@ -915,8 +915,8 @@ export function WS_QGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    SZ_Clear(net_message);
-    SZ_Write(net_message, next.payload, next.payload.length);
+    szClear(net_message);
+    szWrite(net_message, next.payload, next.payload.length);
 
     sock.lastMessageTime = performance.now() / 1000;
 
@@ -930,35 +930,35 @@ export function WS_QGetMessage(sock: QSocket): NetReceived {
   return -1;
 }
 
-function _WS_BufferedAmount(conn: WebSocketConnection): number {
+function _wsBufferedAmount(conn: WebSocketConnection): number {
   const amount = conn.socket.bufferedAmount;
   return typeof amount === "number" ? amount : 0;
 }
 
 /** [channel][magic][sequence][ack][payload] from the send scratch buffer. */
-function _WS_SendPacket(
+function _wsSendPacket(
   sock: QSocket,
   conn: WebSocketConnection,
   channel: number,
-  data: ws_message_t,
+  data: WSMessage,
 ): void {
   const length = data.cursize;
-  ws_sendbuf[0] = channel;
+  wsSendbuf[0] = channel;
   NetChannel_EnsureSequencer(conn).writePacketInto(
     sock,
-    ws_sendbuf,
-    ws_sendview,
+    wsSendbuf,
+    wsSendview,
     WS_CHANNEL_BYTES,
     data.data,
     length,
   );
   conn.socket.send(
-    ws_sendbuf.subarray(0, WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES + length),
+    wsSendbuf.subarray(0, WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES + length),
   );
 }
 
 // Common checks before a send; returns false if the connection can't send.
-function _WS_CheckSendable(conn: WebSocketConnection): boolean {
+function _wsCheckSendable(conn: WebSocketConnection): boolean {
   if (conn.error !== null) {
     conn.connected = false;
     return false;
@@ -969,7 +969,7 @@ function _WS_CheckSendable(conn: WebSocketConnection): boolean {
     return false;
   }
 
-  if (_WS_BufferedAmount(conn) >= WS_HARD_BUFFERED) {
+  if (_wsBufferedAmount(conn) >= WS_HARD_BUFFERED) {
     conPrintf("WebSocket: send buffer stalled, disconnecting\n");
     conn.connected = false;
     conn.error = new Error("send buffer stalled");
@@ -980,10 +980,10 @@ function _WS_CheckSendable(conn: WebSocketConnection): boolean {
 }
 
 /** Send a reliable message. TCP handles ordering and retransmission. */
-export function WS_QSendMessage(sock: QSocket, data: ws_message_t): NetSent {
-  const conn = _WS_Connection(sock);
+export function wsQSendMessage(sock: QSocket, data: WSMessage): NetSent {
+  const conn = _wsConnection(sock);
   if (conn == null || conn.connected !== true) return -1;
-  if (_WS_CheckSendable(conn) === false) return -1;
+  if (_wsCheckSendable(conn) === false) return -1;
 
   if (data.cursize > NET_MAXMESSAGE) {
     conPrintf(
@@ -993,7 +993,7 @@ export function WS_QSendMessage(sock: QSocket, data: ws_message_t): NetSent {
   }
 
   try {
-    _WS_SendPacket(sock, conn, WS_CHANNEL_RELIABLE, data);
+    _wsSendPacket(sock, conn, WS_CHANNEL_RELIABLE, data);
   } catch (error) {
     conPrintf("WS_QSendMessage error: " + NET_ErrorMessage(error) + "\n");
     conn.connected = false;
@@ -1008,28 +1008,28 @@ export function WS_QSendMessage(sock: QSocket, data: ws_message_t): NetSent {
  * Send an unreliable message on the same stream, or drop it while the socket is
  * backed up (see WS_MAX_UNRELIABLE_BUFFERED).
  */
-export function WS_SendUnreliableMessage(
+export function wsSendUnreliableMessage(
   sock: QSocket,
-  data: ws_message_t,
+  data: WSMessage,
 ): NetSent {
-  const conn = _WS_Connection(sock);
+  const conn = _wsConnection(sock);
   if (conn == null || conn.connected !== true) {
     conDPrintf("WS_SendUnreliableMessage: no connection\n");
     return -1;
   }
 
-  if (_WS_CheckSendable(conn) === false) return -1;
+  if (_wsCheckSendable(conn) === false) return -1;
 
   if (
     data.cursize > NET_MAXMESSAGE ||
-    _WS_BufferedAmount(conn) >= WS_MAX_UNRELIABLE_BUFFERED
+    _wsBufferedAmount(conn) >= WS_MAX_UNRELIABLE_BUFFERED
   ) {
     sock.sendSequence = (sock.sendSequence + 1) | 0;
     return 1;
   }
 
   try {
-    _WS_SendPacket(sock, conn, WS_CHANNEL_UNRELIABLE, data);
+    _wsSendPacket(sock, conn, WS_CHANNEL_UNRELIABLE, data);
   } catch {
     // Unreliable: a failed send is a dropped message; the next reliable
     // send or the close event reports a dead socket.
@@ -1038,20 +1038,20 @@ export function WS_SendUnreliableMessage(
   return 1;
 }
 
-export function WS_CanSendMessage(sock: QSocket): boolean {
-  const conn = _WS_Connection(sock);
+export function wsCanSendMessage(sock: QSocket): boolean {
+  const conn = _wsConnection(sock);
   if (conn == null) return false;
 
   return conn.connected === true && conn.socket.readyState === WS_OPEN &&
-    _WS_BufferedAmount(conn) < WS_MAX_RELIABLE_BUFFERED;
+    _wsBufferedAmount(conn) < WS_MAX_RELIABLE_BUFFERED;
 }
 
 /**
  * True while connected: a message that can't go out now is dropped by
- * WS_SendUnreliableMessage, which still uses up its sequence number.
+ * wsSendUnreliableMessage, which still uses up its sequence number.
  */
-export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
-  const conn = _WS_Connection(sock);
+export function wsCanSendUnreliableMessage(sock: QSocket): boolean {
+  const conn = _wsConnection(sock);
   if (conn == null) return false;
 
   return conn.connected === true && conn.socket.readyState === WS_OPEN;
@@ -1060,27 +1060,27 @@ export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
 /**
  * Graceful close: stop delivering messages and give the server
  * WS_CLOSE_FLUSH_MS to act on the clc_disconnect already sent and close the
- * socket itself (its close is what ws_closing waits for);
+ * socket itself (its close is what wsClosing waits for);
  * then close from this end.
  */
-function _WS_CloseConnection(conn: WebSocketConnection): void {
+function _wsCloseConnection(conn: WebSocketConnection): void {
   if (conn.closing === true) return;
   conn.closing = true;
   conn.connected = false;
-  if (conn.closeFinished !== true) ws_closing.add(conn);
+  if (conn.closeFinished !== true) wsClosing.add(conn);
 
   if (conn.error !== null || conn.socket.readyState !== WS_OPEN) {
-    _WS_FinishClose(conn);
+    _wsFinishClose(conn);
     return;
   }
 
   conn.closeTimer = setTimeout(() => {
     conn.closeTimer = null;
-    _WS_FinishClose(conn);
+    _wsFinishClose(conn);
   }, WS_CLOSE_FLUSH_MS);
 }
 
-function _WS_FinishClose(conn: WebSocketConnection): void {
+function _wsFinishClose(conn: WebSocketConnection): void {
   if (conn.closeFinished === true) return;
   conn.closeFinished = true;
   conn.connected = false;
@@ -1099,20 +1099,20 @@ function _WS_FinishClose(conn: WebSocketConnection): void {
     socket.close(1000);
   } catch { /* ignore */ }
 
-  ws_closing.finished(conn);
+  wsClosing.finished(conn);
 }
 
 /**
  * Close a connection. The socket is detached at once (netClose frees it
  * straight after); the close finishes in the background.
  */
-export function WS_Close(sock: QSocket): void {
-  const conn = _WS_Connection(sock);
+export function wsClose(sock: QSocket): void {
+  const conn = _wsConnection(sock);
   if (conn == null) return;
 
-  _WS_CloseConnection(conn);
+  _wsCloseConnection(conn);
 
-  ws_connections.delete(sock);
+  wsConnections.delete(sock);
   conn.sock = null;
   sock.driverdata = null;
 }
