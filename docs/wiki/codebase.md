@@ -88,6 +88,11 @@ Three.js is a [renderer](renderer.md) project.
 - No test catches a module global duplicated across files.
 - `src/render/` still bridges Three.js types with `as unknown as`, and
   `gl_sky.ts` has an empty `import {}`.
+- The renderer still hangs its Three.js objects on underscore fields of
+  entities, where [engine-interfaces](../design/engine-interfaces.md) planned
+  one `rdata` slot for them.
+- The debug views still get the local server through `R_SetDebugServerHooks`,
+  which `sv_main.ts` calls, instead of through `setDebugServer`.
 - `sv`, `cl` and the active `qcvm` are module globals: one world per process.
 - The browser, headless host and dedicated server each build their own pak
   mount list.

@@ -46,6 +46,7 @@ as FTEQW's.
 | `skel_*`, `shaderforname`, RGB `lightstyle` | FTE | missing | |
 | `calltimeofday`, `stuffcmdflags`, `pointcontentsmask` | FTE | missing | |
 | `SV_PausedTic` | FTE | missing | |
+| The `GameCommand` entry point | QSS | missing | |
 | `sv_gameplayfix_random` | IW | missing | `random()` can return 0, which Ironwail's default never does |
 
 ## Open issues
@@ -66,8 +67,9 @@ as FTEQW's.
 
 It covers `renderscene`, `setproperty`, `getentity`, `getinputstate`,
 `runstandardplayerphysics`, `setattachment`, `getentitytoken`, the particle
-builtins in client progs, and `CSQC_UpdateView`, `CSQC_InputEvent` and
-`CSQC_Parse_*`.
+builtins in client progs, `CSQC_UpdateView`, `CSQC_InputEvent`,
+`CSQC_ConsoleCommand` and `CSQC_Parse_*`, CSQC entity networking and
+prediction, and csprogs download.
 
 ## Decisions
 

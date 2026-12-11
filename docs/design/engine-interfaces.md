@@ -1,30 +1,20 @@
 # Engine interfaces
 
+Built, except moving the fog state into `view` (decision 3), the `rdata` entity slot (decision 5), the `Draw2D` port (decision 6) and the debug view's final cut, which deletes `R_SetDebugServerHooks` (3.1); status and open work: [codebase](../wiki/codebase.md). Full text with history: `git show fe7b366:docs/design/engine-interfaces.md`.
+
 The interfaces Phase 2 implements: the per-frame snapshot the renderer draws
 (`RenderFrame`), the map-lifetime calls (`RenderSession`), the `Renderer` port,
-what sound needs, and the `GameModule` a game hands the engine. The design
-starts from a measurement of what crosses today's boundaries.
-
-Measured on `dev` at `791098b` (the #346 merge). A snapshot: check counts
-against the code before relying on them. Numbers marked _estimated_ were
-reasoned from reading code, not measured.
+what sound needs, and the `GameModule` a game hands the engine.
 
 Where this sits: `docs/architecture-plan.md` defines the platform, core and game
-layers and the seams G1 to G6. The layer checker (`deno task layers`) reports 0
-upward imports today, because the file-level violations have already been cut by
-hook setters. What remains is what this doc addresses:
-
-- `r_scene` (`src/core/common/engine_defs.ts`), an untyped bag of client state the
-  renderer and sound code read (`cl: unknown`, `cls: unknown`);
-- the hook setters, which wire game code into core at import time;
-- game-side files that import renderer modules directly;
-- three.js inside `src/core/` (21 files import it).
+layers. The seams G1 to G6 are in
+`docs/archive/architecture-plan-2026-11.md`.
 
 Step names used below come from the maintainer's staged plan for this work,
 which is not in the repository:
 
 - **1B**: one trust model for cvars and commands (`SERVER_OK`, `CLIENT_OK`,
-  `URL_SAFE` flags), running now.
+  `URL_SAFE` flags).
 - **2D**: put the renderer behind the port this doc defines.
 - **2E**: untangle the server (the 7-file cycle, `sv`/`svs`/host timing in owned
   objects, the `SV_*` setters), in parallel with 2D.
@@ -39,275 +29,10 @@ Where this design departs from the brief it answers:
 - Model upload hangs off the `Renderer` (`renderer.models`), not the session: it
   is registered once at init and outlives maps.
 - The session has no console-command method: renderer commands keep registering
-  themselves (1.7).
+  themselves.
 - Particles go through a `ParticleSink` on the port, not the frame, because the
   client spawns them while parsing, before the frame is filled.
-- The headless host passes no renderer. This was offered as an open question and
-  is now decided (section 6, decision 4).
-
-## 1. Measurement
-
-### 1.1 `r_scene` reads by phase
-
-Unit: lines containing `r_scene.` in `src/core/`, excluding `engine_defs.ts`
-(where it is defined, 21 lines) and tests. Command:
-`rg -c "r_scene\." src/core -g '!engine_defs.ts'`. Each line was classified by
-its enclosing function and that function's callers.
-
-Phases:
-
-- **frame**: runs every rendered frame (or every client frame).
-- **load**: map load, model load or shader warm-up.
-- **command**: runs only when a console command or a server message that acts
-  like one (`svc_fog`) is handled.
-- **event**: runs at message or UI time, before the frame is filled: a sound
-  starts, a player's colours change.
-- **debug**: runs only when a debug cvar is set.
-
-| file                 | frame  | load   | command | event | debug | test  | total   |
-| -------------------- | ------ | ------ | ------- | ----- | ----- | ----- | ------- |
-| `r_part.js`          | 25     | 0      | 5       | 0     | 0     | 0     | 30      |
-| `gl_rmain.js`        | 20     | 4      | 0       | 0     | 0     | 2     | 26      |
-| `gl_rsurf.js`        | 22     | 2      | 0       | 0     | 0     | 0     | 24      |
-| `mod_alias.js`       | 0      | 6      | 0       | 0     | 0     | 0     | 6       |
-| `gl_rdebug.js`       | 0      | 0      | 0       | 0     | 6     | 0     | 6       |
-| `snd_dma.js`         | 3      | 0      | 0       | 2     | 0     | 0     | 5       |
-| `gl_mesh.js`         | 5      | 0      | 0       | 0     | 0     | 0     | 5       |
-| `mod_brush.js`       | 0      | 3      | 0       | 0     | 0     | 0     | 3       |
-| `gl_rmisc.js`        | 0      | 0      | 1       | 2     | 0     | 0     | 3       |
-| `gl_gamma.js`        | 3      | 0      | 0       | 0     | 0     | 0     | 3       |
-| `gl_fog.js`          | 2      | 0      | 1       | 0     | 0     | 0     | 3       |
-| `gl_softemu.js`      | 2      | 0      | 0       | 0     | 0     | 0     | 2       |
-| `gl_rlight.js`       | 2      | 0      | 0       | 0     | 0     | 0     | 2       |
-| `gl_model_upload.js` | 0      | 2      | 0       | 0     | 0     | 0     | 2       |
-| **total**            | **84** | **17** | **7**   | **4** | **6** | **2** | **120** |
-
-Notes on the classification:
-
-- **22 of the 84 frame lines are particle spawners** in `r_part.js`
-  (`R_ParticleExplosion`, `R_ParticleExplosion2`, `R_BlobExplosion`,
-  `R_RunParticleEffect`, `R_LavaSplash`, `R_TeleportSplash`, `R_RocketTrail`,
-  `R_EntityParticles`). The client calls them while parsing and relinking,
-  before the frame is filled; they read `cl.time`. That leaves 62 lines read
-  while drawing.
-- **Mixed-phase functions** were counted under their most frequent phase:
-  - `R_BuildLightMap` and `R_BuildLightMapRGBA` (4 lines): frame, and load
-    through `GL_CreateSurfaceLightmap`.
-  - `R_TextureAnimation`: frame, and load through `R_BuildWorldMeshes`.
-  - `Fog_GetColor` and `Fog_GetDensity`: frame, and warm-up through
-    `Fog_SetupFrame`.
-  - `SND_Spatialize`: frame (`S_Update`), and event (`S_StartSound`,
-    `S_StaticSound`).
-  - `R_TranslatePlayerSkin`: event (svc updates, `CL_NewTranslation`), and a
-    frame-time retranslate at `gl_mesh.js:1049`.
-- **command**: `R_ReadPointFile_f` (`pointfile`), `R_TimeRefresh_f`
-  (`timerefresh`), and `Fog_Update` (the `fog` command and `svc_fog`).
-- **event**: `SND_PickChannel` (from `S_StartSound`), `S_LocalSound`, and
-  `R_TranslatePlayerSkin`.
-- **debug**: `R_ShowTris` and `R_ShowBoundingBoxes`. `R_RenderView` calls them
-  every frame, but they return at once unless their cvar is set.
-- **test**: `R_CountRenderedDlights`, used only by `gl_rmain_test.js`.
-- **load**: `R_NewMap`, `R_BuildWorldMeshes`, `GL_BuildLightmaps`, and the
-  `isDedicated()` checks in `mod_alias.js`, `mod_brush.js` and
-  `gl_model_upload.js`.
-
-Per field (unit: occurrences, command
-`rg -o "r_scene\.\w+" src/core -g '!engine_defs.ts'`): `cl` 95, `isDedicated`
-11, `dlights` 6, `entities` 4, `visedicts` 3, then 2 each for `v_gamma`,
-`v_contrast`, `lightstyle`, `getNumVisEdicts` and `SV_FatPVS`, and 1 each for
-`temp_entities`, `static_entities`, `setNumVisEdicts`, `isConnectedAndSignedOn`,
-`getSv`, `getSvPlayer`, `getRealtime`, `chase_active`, `V_SetContentsColor` and
-`V_CalcBlend`. `r_scene.cls` is never read.
-
-The 95 `r_scene.cl` occurrences fall on 79 lines in 9 files: `r_part.js` 32,
-`gl_rsurf.js` 22, `gl_rmain.js` 17, `snd_dma.js` 9, `gl_fog.js` 5, `gl_mesh.js`
-5, `gl_rdebug.js` 2, `gl_rmisc.js` 2, `gl_softemu.js` 1. The Phase 2 plan's
-figure of 86 reads across 11 files was not reproduced at this commit with any
-unit tried.
-
-### 1.2 The `cl` fields actually used
-
-Unit: occurrences of `r_scene.cl.<field>`, and of `<alias>.<field>` where the
-alias is a local copy of `r_scene.cl` (`const cl = r_scene.cl`, `cl_ref`),
-comments stripped. Parameters that receive `cl` (`R_NewMap(cl)`,
-`R_LightPoint(p, cl)`, `gl_refrag.js`'s `_cl`) are not counted here; 1.3 lists
-those channels. Counted that wider way the totals grow: every
-`<name>.worldmodel` in `src/core/` outside tests and `engine_defs.ts` gives 65
-(`gl_rsurf.js` 23, `gl_rmisc.js` 16, `gl_rlight.js` 8, `r_part.js` 5,
-`gl_rmain.js` 4, `gl_refrag.js` 3, `gl_softemu.js`, `snd_dma.js` and
-`gl_warmup.js` 2 each); an independent review counted about 58 with its own
-alias rule. The field list is the same either way. Ten fields:
-
-| field            | uses | notes                                                                                                                                    |
-| ---------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `time`           | 35   | particles, animation, lightstyles, fog fades, water warp                                                                                 |
-| `worldmodel`     | 35   | subfields `entities`, `haslitwater`, `leafs`, `lightdata`, `litfile`, `name`, `nodes`, `numleafs`, `numtextures`, `surfaces`, `textures` |
-| `viewent`        | 8    | the viewmodel entity                                                                                                                     |
-| `maxclients`     | 6    | multiplayer `r_fullbright` lock, player skin slots                                                                                       |
-| `model_precache` | 5    |                                                                                                                                          |
-| `viewentity`     | 4    | player entity: skip its model, its sounds aren't spatialized                                                                             |
-| `scores`         | 4    | `.colors`, for skin translation                                                                                                          |
-| `stats`          | 2    | `STAT_HEALTH`, viewmodel visibility                                                                                                      |
-| `items`          | 1    | `IT_INVISIBILITY` (524288), viewmodel visibility                                                                                         |
-| `oldtime`        | 1    |                                                                                                                                          |
-
-`cl` writes happen in `cl_main.js` (`CL_ClearState` 214–224, `CL_LerpPoint`
-696–716, `CL_ReadFromServer` 1399–1400), `cl_parse.js` (`maxclients` 622,
-`worldmodel` 746, `viewentity` 2057) and `cl_demo.js:144`.
-
-### 1.3 Channels that bypass `r_scene`
-
-These carry client state into the renderer without going through `r_scene`, so
-removing `r_scene` alone would not cut the dependency:
-
-- **`cl` passed as an argument:** `R_NewMap(cl)` (`gl_rmisc.js:380`, called from
-  `cl_parse.js:748`), `R_WarmupStart(cl)` (`cl_parse.js:749`),
-  `R_PushDlights(cl)` (`view.js:988`), `R_LightPoint(p, cl)`,
-  `R_AnimateLight(cl, cl_lightstyle)`, `R_RenderDlights(cl, scene)`.
-- **`R_Efrag_SetExternals({ cl })`** (`cl_host.js:330`): `gl_refrag.js` reads
-  `cl.free_efrags` (6 times) and `cl.worldmodel` (3).
-- **`R_SetParticleExternals`**: `{ sv_gravity }` from `cl_host.js:191`, and
-  `{ scene }` from `gl_rmain.js:1915` and `tools/bench/render_bench.js:55`.
-
-### 1.4 What flows back
-
-The flow is not one-way. The renderer writes into client state, and game code
-reads renderer outputs:
-
-- **Visedicts append.** `R_RecursiveWorldNode` calls `R_StoreEfrags`, which
-  appends static entities to the client's visedicts through `setNumVisEdicts`,
-  as C's `R_StoreEfrags` does.
-- **Contents colour.** `R_SetupFrame` (`gl_rmain.js:487`) finds the view leaf
-  with `Mod_PointInLeaf`, then calls the client's `V_SetContentsColor` and
-  `V_CalcBlend` through `r_scene`. Under XR the origin used is last frame's head
-  position.
-- **Entity fields.** The renderer writes per-entity state:
-  - C-parity lerp fields: `previouspose`, `currentpose`, `lerpstart`,
-    `lerptime`, `movelerpstart`, `lerpflags`, `_lerphdr`;
-  - efrag fields: `topnode`, `efrag`;
-  - about 20 underscore fields that hold three.js objects: `_aliasMesh`,
-    `_aliasGeo`, `_spriteMesh`, `_playerMaterial`, `_viewmodelMaterials`,
-    `_brushGroup`, `_aliasShadow*`, `_entalphaApplied`, `_skinRetranslated` and
-    others.
-- **Outputs the game reads:**
-  - `r_origin`, `vpn`, `vright`, `vup` (`render.js`), passed to `S_Update` by
-    `cl_host.js` `updateAudio`;
-  - `r_framecount` (`glquake.js`), read by `gl_screen.js` for `scr_showfps`;
-  - `v_blend` (`glquake.js`), written by `view.js`, read by the renderer;
-  - `camera` and `scene` (`gl_rmain.js`), imported by `main.js` for `XR_Init`
-    and the window debug handle.
-
-### 1.5 Game files that import renderer modules
-
-All outside `src/core/`. Of the modules listed, `gl_model.js` (the model loading
-facade), `vid_dynres.js` and `gl_refrag.js` don't reach three at all.
-`render.js` reaches it through `r_part.js`, and `gl_draw.js` through
-`glquake.js` (texture filter state for `gl_texturemode`). The rest import three
-directly.
-
-| importer       | renderer imports                                                                                                                                                                                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main.js`      | `gl_rmain` {camera, scene}; `gl_draw` {Draw_CachePicFromPNG, Draw_GetOverlayCanvas}                                                                                                                                                                             |
-| `chase.js`     | `render` {r_refdef, R_SetViewHooks}                                                                                                                                                                                                                             |
-| `cl_host.js`   | `gl_draw` (many, Draw_SetExternals); `gl_rmisc` {D_FlushCaches, R_Init}; `gl_rmain` {R_CheckQuality}; `gl_refrag` {R_Efrag_SetExternals}; `r_part` {R_SetParticleExternals}; `render` {r_origin, vpn, vright, vup}; `vid_dynres` {DynRes_Held, VID_DynResFrame} |
-| `cl_main.js`   | `render` {LERP_*, R_EntityParticles, r_lerpmodels, r_lerpmove, R_RemoveEfrags, R_RocketTrail}; `gl_warmup` {R_WarmupCancel, R_WarmupWhenReady}                                                                                                                  |
-| `cl_parse.js`  | `gl_model` {Mod_ForName}; `gl_rmisc` {R_TranslatePlayerSkin, R_NewMap}; `gl_warmup` {R_WarmupStart}; `render` {LERP_*, R_AddEfrags, R_ParseParticleEffect, R_RemoveEfrags}; `gl_fog` {Fog_ParseServerMessage}; `gl_sky` {Sky_LoadSkyBox}                        |
-| `cl_tent.js`   | `render` {R_BlobExplosion, R_LavaSplash, R_ParticleExplosion, R_ParticleExplosion2, R_RunParticleEffect, R_TeleportSplash}; `gl_model` {Mod_ForName}                                                                                                            |
-| `gl_screen.js` | `gl_draw` (many); `render` {r_refdef}; `glquake` {r_framecount}; `gl_screenwarp` {R_WarpScreen, R_WaterWarp_Init}; `gl_gamma` {R_GammaCorrect}                                                                                                                  |
-| `menu.js`      | `glquake` {gl_filter_max, GL_LINEAR}; `gl_draw`                                                                                                                                                                                                                 |
-| `sbar.js`      | `gl_draw`                                                                                                                                                                                                                                                       |
-| `view.js`      | `render` {r_refdef, R_SetViewHooks}; `gl_rmain` {R_RenderView}; `gl_rlight` {R_PushDlights}; `glquake` {v_blend}                                                                                                                                                |
-
-`render.js`'s `R_ParseParticleEffect` allocates two `Float32Array`s per call, a
-Golden Rule #4 violation that predates this design.
-
-### 1.6 The hook setters
-
-Who sets each, who calls it, what crosses. "Tests" lists test or bench files
-that call the setter directly or read what it set through `r_scene`; those are
-the seams a replacement must keep.
-
-| setter                    | defined              | set by                                                                              | crosses                                                                                                                                                                                                                                                 | tests                                                                                                                                |
-| ------------------------- | -------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `R_SetScene`              | `engine_defs.ts:312` | `client.js:297–311`; `host.js:1071`                                                 | cl, cls, dlights, entities, lightstyle, static/temp entities, visedicts, get/setNumVisEdicts, isDedicated, isConnectedAndSignedOn; getRealtime                                                                                                          | none                                                                                                                                 |
-| `R_SetViewHooks`          | `engine_defs.ts:339` | `view.js:1046–1051`; `chase.js:21`                                                  | v_gamma, v_contrast, V_CalcBlend, V_SetContentsColor; chase_active                                                                                                                                                                                      | `gl_rmain_test.js:6`, `:25` (`r_scene.chase_active` binding)                                                                         |
-| `R_SetDebugServerHooks`   | `engine_defs.ts:352` | `sv_main.js:339–343`                                                                | getSv, getSvPlayer, SV_FatPVS (typed with two arguments; the real `SV_FatPVS(org)` takes one)                                                                                                                                                           | `lq_style_cvars_test.js:349` (`r_scene.getSvPlayer()`)                                                                               |
-| `Host_SetClientHooks`     | `host.js:111`        | `cl_host.js:166`; `gl_screen.js:1288`; `cl_main.js:1595–1600`                       | 18 hooks: clearMemory, initPreLocal, loadWad, initMenus, initParticles, initClient, beforeFrame, sendCmd, accumulateCmd, readFromServer, isXRActive, renderFrame, updateAudio, endLoadingPlaque, disconnect, nextDemo, onServerShutdown, shutdownClient | none                                                                                                                                 |
-| `Host_Cmd_SetClientHooks` | `host_cmd.js:174`    | `cl_host.js:146–164`; `gl_screen.js:1287`; `cl_main.js:1588–1594`; `cl_demo.js:483` | cl_color, cl_name, CL_Disconnect, CL_EstablishConnection, CL_NextDemo, CL_StopPlayback, SCR_BeginLoadingPlaque, SCR_ModalMessage, five Autosave_* functions                                                                                             | none                                                                                                                                 |
-| `Cmd_SetClientCallbacks`  | `cmd.js:111`         | `cl_host.js:284`                                                                    | getClientState → {cls, ca_connected} (allocates per call; only `Cmd_ForwardToServer` uses it), clc_stringcmd                                                                                                                                            | none                                                                                                                                 |
-| `Cmd_SetDefaultCfg`       | `cmd.js:104`         | `host.js:1072`                                                                      | the `default_cfg` text                                                                                                                                                                                                                                  | none                                                                                                                                 |
-| `S_SetCallbacks`          | `snd_dma.js:193`     | `cl_host.js:262`; `cd_audio.js:990` through `audio_port.setSoundCallbacks`          | getHostFrametime; onUnlockAudio, onBlockSound, onUnblockSound                                                                                                                                                                                           | `sound_ironwail_fixes_test.js`, `in_web_input_test.js`                                                                               |
-| `R_Misc_SetCallbacks`     | `gl_rmisc.js:71`     | no caller                                                                           | nothing: dead                                                                                                                                                                                                                                           | none                                                                                                                                 |
-| `Mod_SetRendererHooks`    | `model.js:58`        | `gl_model_upload.js:506–524` (`GL_ModelUpload_Init`)                                | 14 hooks: initCvars, unregisterTexture, createFallbackTexture, loadTexture, loadExternalTexture, loadExternalSkin, subdivideSurface, makeAliasModelDisplayLists, loadMD5MeshModel, initSky, checkAnisotropy, getNoVis, getFullbright, getNoLerpList     | `tools/bench/net_bench.js:348` resets with `null`                                                                                    |
-| `SV_SetCallbacks`         | `sv_phys.js:235`     | `sv_main.js:2434–2445` (`SV_SpawnServer`)                                           | SV_Move, SV_TestEntityPosition, SV_LinkEdict, SV_PointContents, SV_StartSound, PR_ExecuteProgram, EDICT_TO_PROG, PROG_TO_EDICT, NEXT_EDICT, GetEdictFieldValue                                                                                          | 6: sv_client_cmd, sv_freezenonclients, cl_pred_nq, sv_phys, sv_ironwail_fixes, sv_altnoclip                                          |
-| `SV_Move_SetCallbacks`    | `sv_move.js:67`      | `pr_cmds.js:2368–2372` (`PR_InitBuiltins`)                                          | PF_changeyaw, G_FLOAT, G_FLOAT_SET                                                                                                                                                                                                                      | none                                                                                                                                 |
-| `SV_User_SetCallbacks`    | `sv_user.js:109`     | `sv_main.js:328–336`                                                                | V_CalcRoll, SV_DropClient, NET_GetMessage, Cbuf_InsertText, Cmd_ExecuteString, set_host_client, get_key_dest, host_client                                                                                                                               | 5: angle_precision, sv_client_cmd, cl_pred_nq, sv_altnoclip, protocol_icaro                                                          |
-| `SV_SetState`             | `sv_phys.js:208`     | `sv_main.js:2433` (`SV_SpawnServer`)                                                | sv, svs, pr_global_struct                                                                                                                                                                                                                               | 7: sv_freezenonclients, angle_precision, sv_client_cmd, cl_pred_nq, sv_ironwail_fixes, protocol_icaro, sv_altnoclip                  |
-| `NET_SetServerState`      | `net.js:294`         | `server.js:270`                                                                     | sv, svs (the G6 reads in `net_main` and `net_loop`)                                                                                                                                                                                                     | none                                                                                                                                 |
-| `PR_SetHostError`         | `progs.js:294`       | `sv_main.js:307`                                                                    | Host_Error                                                                                                                                                                                                                                              | 8: sv_qc_robustness, pr_edict_lookup, pr_address, qc_ironwail_fixes, ed_parseglobals, protocol_icaro, qc_extension_builtins, pr_exec |
-
-Two of these cross more than their names suggest:
-
-- **The three `SV_*` setters carry engine-internal functions, not game code.**
-  `SV_Move`, `SV_LinkEdict`, `PR_ExecuteProgram`, `NET_GetMessage` and the rest
-  are server and progs machinery that every game shares. They exist to break the
-  7-file server cycle, not to inject game behaviour. `V_CalcRoll` is already in
-  `v_roll.js`, which `sv_main.js:260` imports directly. The one host-level
-  signal is `get_key_dest`: `SV_RunClients` (`sv_user.js:726`) runs only if
-  `svs.maxclients > 1 || key_dest === key_game`, so a local game pauses while a
-  menu is up. See section 3.3 and decision 2.
-- **`Host_SetClientHooks` has three setters across three files** that merge into
-  one object. It is the host's whole view of the client.
-- **`SV_SetState`, `NET_SetServerState` and `PR_SetHostError`** hand server
-  state or the host's error function to engine code. Like the `SV_*` setters
-  they are cycle breakers, and they belong with 2E's server state objects, not
-  with `GameModule`.
-
-Also measured, because the plan's G4 seam covers them (set from game code,
-defined in core or game):
-
-| setter                   | defined            | set by                                                                   | tests |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------ | ----- |
-| `Key_SetExternals`       | `keys.js:410`      | `cl_host.js`, `gl_screen.js:622`, `menu.js:3568` and `:4448`             | 3     |
-| `Draw_SetExternals`      | `gl_draw.js:335`   | `cl_host.js`, `sbar.js`                                                  | 6     |
-| `Con_SetExternals`       | `console.js:96`    | `cl_host.js`, `gl_screen.js:629`                                         | 5     |
-| `M_SetExternals`         | `menu.js:711`      | `cl_host.js` (about 34 members: cls, sv, svs, cl, vid, Draw__, NET__, …) | 11    |
-| `SCR_SetExternals`       | `gl_screen.js:253` | `cl_host.js`; `src/app/headless_host.ts` (`{ V_RenderView: noop }`)   | 8     |
-| `Sbar_SetExternals`      | `sbar.js:175`      | `cl_host.js` (cl, vid, Draw_*, hipnotic, rogue)                          | 6     |
-| `R_Efrag_SetExternals`   | `gl_refrag.js:17`  | `cl_host.js:330`                                                         | 1     |
-| `R_SetParticleExternals` | `r_part.js:256`    | `cl_host.js:191`, `gl_rmain.js:1915`, `render_bench.js:55`               | 5     |
-
-### 1.7 Renderer and sound console commands
-
-`fog` (`gl_fog.js`), `timerefresh` and `pointfile` (`gl_rmisc.js`), `sky`
-(`gl_sky.js`), `gl_texturemode`, `scr_conheight`, `uiscale+` and `uiscale-`
-(`gl_draw.js`), and `play`, `playvol`, `stopsound`, `soundlist` and `soundinfo`
-(`snd_dma.js`). They register themselves with `Cmd_AddCommand`; the design keeps
-that, so the console reaches them without a port method.
-
-### 1.8 What the hosts do today
-
-- **Browser** (`main.js:328`): `CL_Host_Register(platform)`, then `Host_Init`.
-- **Headless** (`src/app/headless_host.ts`): also calls `CL_Host_Register`,
-  with a `VID_Init({ headless: true })` stub and
-  `SCR_SetExternals({ V_RenderView: noop })`. It runs the client with a stub
-  renderer, not without one: it still loads client assets (`.lit`, external
-  textures, skins) and builds draw data.
-- **Dedicated server** (`server/game_server.ts`): no client. `isDedicated()` is
-  true, so `mod_alias.js`, `mod_brush.js` and `gl_model_upload.js` skip client
-  assets and draw data. `R_InitTextures` still runs.
-- **`isDedicated()` is read live**: it is `cls.state === ca_dedicated`
-  (`client.js:308`). `cls.state` becomes `ca_dedicated` only once, in
-  `server/game_server.ts:394`, before any model loads, so in practice it is a
-  startup constant. Its 11 uses do two different things:
-  - **skip client assets** (5): external skins (`mod_alias.js:274`), MD5
-    replacements (`mod_alias.js:575`), external textures (`mod_brush.js:377`),
-    `.lit` files (`mod_brush.js:498`, `:539`);
-  - **skip draw data no server reads** (6): skin flood-fill and texel copies
-    (`mod_alias.js:251`, `:291`, `:295`), alias display lists
-    (`mod_alias.js:490`, combined with `Mod_HasRendererHooks()`), texture
-    resampling and RGBA conversion (`gl_model_upload.js:77`), warp subdivision
-    (`GL_SubdivideSurface`, `gl_model_upload.js:222`).
+- The headless host passes no renderer (section 6, decision 4).
 
 ## 2. Interfaces
 
@@ -389,8 +114,7 @@ How it is bound and filled:
 
 - **One object, bound once.** The client allocates it at `CL_Init` and hands it
   to the renderer and sound code at registration. Particle spawners, sound
-  starts and skin translation read it outside `renderView` too (the 22 spawner
-  lines and the 4 event lines in 1.1), so the renderer keeps the reference
+  starts and skin translation read it outside `renderView` too, so the renderer keeps the reference
   rather than receiving the frame only as an argument. `renderView(frame)` still
   takes it, so a test can pass its own. Binding by reference means the frame
   can't cross to a worker; that is accepted for Phase 2 (decision 1).
@@ -455,7 +179,7 @@ How it is bound and filled:
   copied per frame.
 - **One visedict count.** `cl_numvisedicts` in `client.js` stays the only count;
   the frame has no storage of its own. The client keeps writing it through
-  `set_cl_numvisedicts` (the writers are in 3.2), and the renderer's
+  `set_cl_numvisedicts`, and the renderer's
   `R_StoreEfrags` appends static entities through the frame's setter, as C does.
   This replaces `getNumVisEdicts`/`setNumVisEdicts`. A reader that loops over
   the list caches the count in a local first, as `R_DrawEntitiesOnList` does
@@ -472,7 +196,7 @@ What the frame deliberately leaves out:
   the frame is filled, so they go through `renderer.particles` (2.3). The
   spawners read the clock from the bound frame.
 - **Entity state** stays on the entities. The renderer reads `entity_t` fields
-  and keeps writing its lerp and efrag fields (1.4); those are C-parity and keep
+  and keeps writing its lerp and efrag fields; those are C-parity and keep
   their names. Its three.js objects on underscore fields are private to the
   renderer and stay as they are in Phase 2; Phase 3 moves them to one opaque
   `rdata` slot (decision 5).
@@ -611,7 +335,7 @@ Notes:
   `model_precache` are getters over `cl`
   (`get worldmodel() { return cl.worldmodel; }`). Together, binding at
   registration and the getters keep code that assigns `cl.worldmodel` without
-  calling `R_NewMap` working: the three benches in 3.2's test seams do exactly
+  calling `R_NewMap` working: three benches do exactly
   that, and their checksums must not change. If 2D binds the world only in
   `newMap`, or copies its fields, those benches must call `session.newMap` after
   assigning.
@@ -623,7 +347,7 @@ Notes:
   and is registered once by `Renderer.init`, so `Mod_SetRendererHooks` goes away
   as a public setter but keeps its test seam (`net_bench.js:348`) as
   `Mod_RegisterUploader(null)`.
-- **`isDedicated` splits in two.** Its 11 uses (1.8) ask two different
+- **`isDedicated` splits in two.** Its 11 uses ask two different
   questions, and with the headless host passing `null` (decision 4) both answers
   follow from whether the host draws:
   - the 6 draw-data uses (skin flood-fill and texel copies, alias display lists,
@@ -651,7 +375,7 @@ Notes:
   meshes feed only drawing (`R_LightPoint` is called only from `gl_rmain.js` and
   `gl_rlight.js`), and collision uses the BSP hulls. That is a behaviour change
   (4.5): faster map loads, nothing agents observe. `isDedicated()` itself is
-  read live, but its value is fixed before any model loads (1.8), and both
+  read live, but its value is fixed before any model loads, and both
   replacements are set before `Host_Init` loads one.
 - **Warm-up takes the frame** (#346): see 4.3.
 - **`translatePlayerSkin`** reads `cl.scores[n].colors` today. It takes the
@@ -662,7 +386,7 @@ Notes:
 - **`setDebugServer`** is where `R_SetDebugServerHooks` ends up. The composition
   root registers a `DebugServerView` when a local server starts, and null when
   it stops. `fatPVS` fixes the two-argument type. The cut is staged so 2D never
-  edits `sv_main.js` (3.2): 2D keeps `R_SetDebugServerHooks` in `engine_defs.ts`
+  edits `sv_main.js`: 2D keeps `R_SetDebugServerHooks` in `engine_defs.ts`
   as the entry point and adapts what it stores into the `DebugServerView` the
   renderer reads.
 - **Console commands** (`fog`, `pointfile`, `timerefresh`, `sky`) keep
@@ -1101,16 +825,12 @@ What changed from the first sketch:
   The protocol versions are core's (`protocol_defs.ts`), not the game's.
 - **`createClient` moved off `GameModule` onto `ClientGame`**, so the dedicated
   server, which imports the `GameModule`, loads no client module.
-- **`GameClient` grew** from 8 members to 22: the menu, HUD, intermission,
-  connection-error and powerup hooks the engine client called directly before
-  4B. `ClientServices` grew from the renderer alone to the draw functions, the
-  menu sound, pointer lock and the lobby.
 
 Both halves come from a table of games: `src/app/games.ts` has the server halves
 and `src/app/client_games.ts` the client halves, so the dedicated server loads
 no client module. The entry points read the tables and name no game: once the
 paks are mounted, `chooseGame` (`games.ts`) reads the module's name from
-`icaro-module.txt`, and content without one gets `quake`. `headless_init` takes a
+`icaro-module.txt`, and content without one gets `quake`. `headlessInit` takes a
 `GameChoice` as its first argument: the content, and a function it calls for both
 halves after mounting.
 
@@ -1136,21 +856,20 @@ Where each half goes at run time:
   `host.js` and `host_cmd.js` reach the game's client half only there, and find
   `client` null on a dedicated server.
 
-How the seams map. The middle column is the snapshot this doc measured
-(`791098b`):
+How the seams map:
 
-| seam                                             | measured                                                                                                                      | now                                                                                                                             |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| G1 render scene                                  | `r_scene` (`R_SetScene`)                                                                                                      | not `GameModule`: `RenderFrame` and `RenderSession` (2.1, 2.2)                                                                  |
-| G2 header constants                              | mostly done: `engine_defs.ts`, re-exported by `quakedef.js` and `protocol.js`                                                 | the stats layout is core's (`engine_defs.ts`); item bits stay in the game, behind `GameClient` hooks and `initCommands`         |
-| G3 QuakeC profile, progdefs                      | `PR_RegisterProfile` from 5 files (`progdefs.js:1090`, `pr_cmds.js:2375`, `server.js:263`, `sv_main.js:345`, `world.js:1336`) | `progs`, given to `PR_Init`: CRC, builtins, extension cvar. The field layout is core's (`progdefs.js`)                          |
-| G4 keys, draw, menus                             | `Key_`, `M_`, `Sbar_`, `SCR_`, `Con_SetExternals`; `Host_Cmd_SetClientHooks`' SCR members                                     | `ClientGame.createClient(services)` returns the `GameClient`, held in `game_client_state`                                       |
-| G5 renderer calling the view                     | `R_SetViewHooks` (`V_CalcBlend`, `V_SetContentsColor`, `chase_active`, gamma, contrast)                                       | not `GameModule`: the client fills `v_blend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)                       |
-| G6 engine services calling the game: default.cfg | `Cmd_SetDefaultCfg` (`host.js:1072`)                                                                                          | `defaultCfg`, given to `Cmd_Init`                                                                                               |
-| G6: `clc_stringcmd` for `Cmd_ForwardToServer`    | `Cmd_SetClientCallbacks`                                                                                                      | not `GameModule`: `Cmd_ForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`           |
-| G6: `net_main`, `net_loop` read `sv`, `svs`      | `NET_SetServerState`                                                                                                          | not `GameModule`: `server_context.ts` (2E)                                                                                      |
-| protocol (`protocol-design.md` "Game profiles")  | game-layer svc 0 to 95, TE table (`cl_tent.js`, imported by `cl_parse.js`), PE/PF bits, stats                                 | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                 |
-| room rules                                       | `room_rules.js`, imported by `menu.js` and `server/game_server.ts`                                                            | `roomRules`, which `server/game_server.ts` reads; `menu.js`, a game module itself, still imports `Room_ExitRuleValues` directly |
+| seam                                             | now                                                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| G1 render scene                                  | not `GameModule`: `RenderFrame` and `RenderSession` (2.1, 2.2)                                                                  |
+| G2 header constants                              | the stats layout is core's (`engine_defs.ts`); item bits stay in the game, behind `GameClient` hooks and `initCommands`         |
+| G3 QuakeC profile, progdefs                      | `progs`, given to `PR_Init`: CRC, builtins, extension cvar. The field layout is core's (`progdefs.js`)                          |
+| G4 keys, draw, menus                             | `ClientGame.createClient(services)` returns the `GameClient`, held in `game_client_state`                                       |
+| G5 renderer calling the view                     | not `GameModule`: the client fills `v_blend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)                       |
+| G6 engine services calling the game: default.cfg | `defaultCfg`, given to `Cmd_Init`                                                                                               |
+| G6: `clc_stringcmd` for `Cmd_ForwardToServer`    | not `GameModule`: `Cmd_ForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`           |
+| G6: `net_main`, `net_loop` read `sv`, `svs`      | not `GameModule`: `server_context.ts` (2E)                                                                                      |
+| protocol (`protocol-design.md` "Game profiles")  | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                 |
+| room rules                                       | `roomRules`, which `server/game_server.ts` reads; `menu.js`, a game module itself, still imports `Room_ExitRuleValues` directly |
 
 The Quake implementation, abridged (`src/games/quake/game.ts` and
 `src/games/quake/cl_game.ts`):
@@ -1187,11 +906,7 @@ export const quakeClientGame = {
 ```
 
 **The `ClientHost` port** (`src/core/host/client_host.ts`) is what the host,
-`host_cmd.js` and `cmd.js` call or read of the engine client. It replaced three
-setters, all deleted: `Host_SetClientHooks` (`host.js`),
-`Host_Cmd_SetClientHooks` (`host_cmd.js`) and `Cmd_SetClientCallbacks`
-(`cmd.js`). Their screen and menu members went to `GameClient` (4B); the rest is
-engine client machinery, which is this port:
+`host_cmd.js` and `cmd.js` call or read of the engine client:
 
 ```ts
 export interface ClientHost {
@@ -1293,7 +1008,7 @@ base, and checks that its import graph reaches nothing in `src/games/`.
 
 ### 2.8 Coverage
 
-Where every measured read goes. Nothing in section 1 is left without a home.
+Where every measured read goes.
 
 | today                                              | replacement                                                                        |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -1347,11 +1062,11 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   only the port types.
 - Removes every `r_scene` read, `R_SetScene`, `R_SetViewHooks`,
   `R_Misc_SetCallbacks` (dead; deleted, decision 8), `R_SetParticleExternals`,
-  and the `cl` arguments (efrags excepted, 2.8) in 1.3. `R_SetDebugServerHooks`
-  stays as the entry point into a `DebugServerView` until the final cut after 2E
-  (3.2); the renderer calls `fatPVS` through that view, not `SV_FatPVS` through
+  and the `cl` arguments (efrags excepted, 2.8). `R_SetDebugServerHooks`
+  stays as the entry point into a `DebugServerView` until the final cut after 2E;
+  the renderer calls `fatPVS` through that view, not `SV_FatPVS` through
   `r_scene`.
-- Replaces the game-side renderer imports in 1.5 with calls through the port.
+- Replaces the game-side renderer imports with calls through the port.
   `vid_dynres.js` doesn't reach three, but its call moves into
   `renderer.beginFrame`. What stays as a plain import, because it doesn't reach
   three after 2D:
@@ -1384,7 +1099,7 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 - Moves `Cmd_SetDefaultCfg` to a host-side registration that Phase 4 later fills
   from `GameModule.defaultCfg`. _Proposed_: it can stay as is in Phase 2.
 
-**2F: the moves (done).**
+**2F: the moves.**
 
 - Moves the 20 three-importing renderer modules, `three_renderer.js` and
   `anorm_dots.ts` from `src/core/` to `src/render/`. `tools/layer_graph.js`
@@ -1395,105 +1110,10 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 - Renames `server.js`, `sv_move.js` and `sv_send.js` in `src/games/quake/` to
   `.ts`. The other server files 2E touched stay `.js` until Phase 3 types them.
 
-### 3.2 Block ownership
-
-The plan gives 2D "the renderer files", `engine_defs.ts`, `mod_brush.js`,
-`mod_alias.js`, `snd_dma.js`, `model.js`, and the hook blocks in `client.js`,
-`view.js`, `chase.js`, `sv_main.js` and `host.js`; and 2E the 7 cycle files plus
-`sv_phys.js` and `sv_user.js`. The callers that must change for 2D are not in
-either list. Proposed ownership, by line at `791098b`:
-
-| file                                                                                           | lines                                 | owner | why                                                                                  |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------- | ----- | ------------------------------------------------------------------------------------ |
-| `client.js`                                                                                    | 297–311 (`R_SetScene`)                | 2D    | becomes frame allocation and binding                                                 |
-| `view.js`                                                                                      | 1046–1051, `V_RenderView` (967–)      | 2D    | fills the frame, calls `beginView`, `V_CalcBlend`                                    |
-| `chase.js`                                                                                     | 21                                    | 2D    | `chase_active` folds into `drawviewmodel`                                            |
-| `host.js`                                                                                      | 1071 (`R_SetScene` getRealtime)       | 2D    | frame clock                                                                          |
-| `host.js`                                                                                      | 1072 (`Cmd_SetDefaultCfg`), rest      | 2E    | adjacent to 1071: whichever merges second rebases one line                           |
-| `sv_main.js`                                                                                   | whole file, including 28 and 339–343  | 2E    | the setters, `PR_RegisterProfile`; the `R_SetDebugServerHooks` call stays as it is   |
-| `engine_defs.ts`                                                                               | `R_SetDebugServerHooks` (352)         | 2D    | stays the entry point, typed with one argument, feeding the `DebugServerView`        |
-| `cl_host.js`                                                                                   | whole file                            | 2D    | renderer creation, `renderFrame`, `updateAudio`, the externals at 191, 262, 284, 330 |
-| `cl_main.js`                                                                                   | renderer imports and their call sites | 2D    | particles, warm-up, efrags                                                           |
-| `cl_parse.js`                                                                                  | renderer imports and their call sites | 2D    | `newMap`, warm-up, skin translation, fog, sky                                        |
-| `cl_tent.js`                                                                                   | renderer imports and their call sites | 2D    | particles                                                                            |
-| `gl_screen.js`                                                                                 | `SCR_UpdateScreen`, renderer imports  | 2D    | `beginFrame`, `endFrame`, `r_framecount`                                             |
-| `main.js`                                                                                      | renderer imports, `CL_Host_Register`  | 2D    | browser composition root                                                             |
-| `src/app/headless_host.ts`                                                                      | 357–381                               | 2D    | null renderer (decision 4), `Mod_SetLoadClientAssets(false)`                         |
-| `server/game_server.ts`                                                                        | next to 394 (`ca_dedicated`)          | 2D    | one added line, `Mod_SetLoadClientAssets(false)`                                     |
-| `sv_phys.js`, `sv_user.js`, `sv_move.js`, `pr_cmds.js`, `world.js`, `server.js`, `host_cmd.js` | all                                   | 2E    |                                                                                      |
-
-**`sv_main.js` has one owner, 2E.** 2D needs nothing in it: the call at 339–343
-and its import at 28 stay as they are, and 2D changes what
-`R_SetDebugServerHooks` does inside `engine_defs.ts`. The final cut
-(`sv_main.js` exports a `SV_DebugView`, the composition root calls
-`renderer.session.setDebugServer(SV_DebugView)`, and `R_SetDebugServerHooks` is
-deleted) needs both steps: 2E does it if 2D has merged first, otherwise it is a
-one-file follow-up after both.
-
-**The visedict count's writers don't change.** They keep writing the canonical
-count through `set_cl_numvisedicts`, which the frame's accessor reads:
-`CL_LinkPacketEntities` (`cl_main.js:830`, `:1002–1003`), `CL_LinkPlayers`
-(`:1177–1182`), `CL_RelinkEntities` (the reset at `:1197`, and `:1385–1387`),
-`CL_UpdateTEnts` (`cl_tent.js:270`, `:290–291`), and the renderer's
-`R_StoreEfrags` through the frame's setter (today `gl_rsurf.js:1882–1886`
-through `setNumVisEdicts`). Likewise none of the 8 `cl.time` writes (2.1)
-changes.
-
-Rules that keep the two steps parallel:
-
-- **2E must not edit `cl_host.js`.** `Host_SetClientHooks` (`host.js:111`) is
-  2E's, but its members are set from `cl_host.js`, so 2E keeps the hook names
-  and signatures unchanged in Phase 2.
-- **2E keeps its export names.** Client files that 2D edits import server and
-  host state by name: `view.js` (`host_frametime`, `sv` from `host.js`),
-  `menu.js` (`coop`, `skill`, `svs`, `teamplay` from `server.js`), `cl_host.js`
-  (`sv`, `svs`), `cl_input.js` (`host_frametime`, `host_netframetime`,
-  `realtime`), `cl_pred.js` (`host_netaccum`, `host_netinterval`, `realtime`,
-  `sv`) and `cl_parse.js` (`realtime`, `sv`). The debug-server hookup in
-  `sv_main.js:339–343` reads `sv` and `sv_player` (`server.js`) and `SV_FatPVS`
-  (`sv_main.js:985`), and 2D's adapter relies on their shapes. When 2E moves
-  that state into owned objects, it keeps those exports working (the object
-  itself, or a live binding) and leaves renaming the importers to Phase 3.
-
-**Overlap with 1B** (one trust model), which owns `cmd.js`, `cvar.js`,
-`sv_user.js`, `url_config.js` and the registration lines of `fog` and `r_skyfog`
-in `gl_fog.js`:
-
-- 2D edits `gl_fog.js` (2.6) but not its registration lines.
-- 2E edits `sv_user.js`'s setter block (109–) and `cmd.js` only if it moves
-  `Cmd_SetDefaultCfg`; it should leave `cmd.js` alone in Phase 2.
-- Phase 2 does not wait for 1B; whichever lands second rebases.
-
-**Test seams to keep** (the tests in 1.6): `S_SetCallbacks` (2 tests),
-`SV_SetCallbacks` (6), `SV_User_SetCallbacks` (5), `SV_SetState` (7),
-`PR_SetHostError` (8), `R_SetParticleExternals` (5 tests and `render_bench.js`),
-`R_Efrag_SetExternals` (1) and `Mod_SetRendererHooks(null)` in `net_bench.js`.
-Also these, which reach state the port replaces:
-
-- `tests/render/gl_rmain_test.js:6` and `:25` import `r_scene` and check that
-  `r_scene.chase_active` is the registered `chase_active` cvar. When
-  `drawviewmodel` replaces the hook, 2D rewrites the test to check the frame bit
-  under chase cam.
-- `tests/render/lq_style_cvars_test.js:349` calls `r_scene.getSvPlayer()` after
-  `SV_SetPlayer`. When the debug hooks become a `DebugServerView`, the test
-  reads the view's player instead.
-- `tools/bench/build_bench.js:161`, `world_bench.js:81` and `net_bench.js:362`
-  assign `cl.worldmodel` directly. With `RenderWorld`'s accessors (2.2) they
-  keep working unchanged; if 2D copies instead, they need `session.newMap`, and
-  their checksums must not change either way.
-
-- `tests/core/draw/external_textures_test.js:11` and `gl_model_test.js` import
-  `gl_model_upload.js`, whose import today registers the uploader
-  (`gl_model_upload.js:527`). When 2D removes that (2.2), a test that needs draw
-  data registers the uploader itself with `Mod_RegisterUploader`.
-
-A replacement must give each test a way to inject the same thing, or the PR
-updates the test in the same commit.
-
 ### 3.3 The `SV_*` setters
 
 The plan says to replace the three `SV_*_SetCallbacks` with `GameModule` pieces.
-What they carry (1.6) is engine-internal, so they don't fit a game interface.
+What they carry is engine-internal, so they don't fit a game interface.
 Per member:
 
 | member                                                                                                      | where it should come from                               |
@@ -1509,7 +1129,7 @@ Per member:
 Decided (decision 2): 2E turns these into direct imports plus a `ServerContext`
 it owns, and only `SV_Move_SetCallbacks`' QuakeC members move toward
 `GameModule.progs`. `SV_SetState`, `NET_SetServerState` and `PR_SetHostError`
-(1.6) go the same way.
+go the same way.
 
 ## 4. Risks
 
@@ -1520,11 +1140,6 @@ it owns, and only `SV_Move_SetCallbacks`' QuakeC members move toward
   rest.
 - **`DebugServerView.edict(n)`** must return the existing edict, not a wrapper.
   It runs per edict per frame when `r_showbboxes` is set.
-- **`Cmd_SetClientCallbacks`' `getClientState`** allocates per call today. It is
-  a command path, not a hot path; leave it.
-- **`R_ParseParticleEffect`** allocates two `Float32Array`s per call today. When
-  2D routes it through `ParticleSink.runParticleEffect`, it should use module
-  scratch, which is a fix, not a behaviour change.
 
 ### 4.2 C-parity names
 
@@ -1588,23 +1203,6 @@ Each must be noted in the 2D PR body and checked: render bench checksums,
 headless tests, and a browser check of the viewmodel under invisibility and
 death, underwater tint, and chase cam.
 
-## 5. What was measured and what wasn't
-
-- **Measured:** every count in section 1, with its unit and command, at
-  `791098b`. The setter tables come from reading each call site.
-- **Not reproduced:** the plan's "86 `r_scene.cl` reads across 11 files". This
-  doc finds 95 occurrences on 79 lines in 9 files.
-- **Type-checked:** the six TS blocks in section 2, extracted from this file
-  into one scratch module in `src/core/` and checked with `deno check` against
-  the current types (the scratch module is not committed). The JS sketches (2.5,
-  the Quake module) were not run.
-- **Measured since review:** the 8 `cl.time` writes (2.1), the visedict count's
-  writers (3.2), the three extra setters (1.6) and the 11 `isDedicated` uses
-  (1.8).
-- **Estimated:** that moving the blend calls ahead of `R_AnimateLight` changes
-  no output (2.3), and what the stub game needs to load a map (2.7).
-- **Not done:** no engine code was written or run against these interfaces.
-
 ## 6. Decisions (2026-12-01)
 
 The user answered the open questions of the first draft on 2026-12-01, agreeing
@@ -1627,4 +1225,4 @@ with each recommendation below. The sections above are written to match.
 7. **`drawviewmodel` is computed client-side.** 2D's browser check covers the
    viewmodel under invisibility and death, the underwater tint and chase cam
    (4.5).
-8. **2D deletes `R_Misc_SetCallbacks`**, which has no caller (1.6).
+8. **2D deletes `R_Misc_SetCallbacks`**, which has no caller.

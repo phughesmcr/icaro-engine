@@ -1,13 +1,6 @@
 # CSQC HUD design (December 2026)
 
-Step 7.9 of
-[../archive/architecture-phases-2026-12.md](../archive/architecture-phases-2026-12.md),
-for finding F2 of
-[../archive/fidelity-baseline-2026-12.md](../archive/fidelity-baseline-2026-12.md).
-A design note, written before any code changed. Step 7.10 builds it, and parts a
-to g are done (the HUD included: #490, #494, #502, #501, #510; Arcane
-Dimensions' extras, part g: #521; loose files, part f: #524); the maintainer
-approved its cut on 2026-12-03 ([Decided](#decided-on-2026-12-03)).
+Built; status and open work: [quakec](../wiki/quakec.md). Full text with history: `git show fe7b366:docs/design/csqc-design-2026-12.md`.
 
 Reference: Ironwail at `3fa96fe` (`host.c`, `pr_exec.c`, `pr_edict.c`,
 `pr_cmds.c`, `sbar.c`, `cl_parse.c`, `cl_main.c`, `sv_main.c`, `sv_user.c`).
@@ -37,12 +30,7 @@ program anyway. AD's other builtins outside that set (#300-304, #339, #354,
 client entry point at all.
 
 So Ironwail's set is enough for both HUDs. AD's `UpdateView`, `InputEvent` and
-`Parse_*` stay out, as the plan's "Not planned" says.
-
-No other content in the data folder (LibreQuake, id1, the mission packs, quoth,
-the rerelease's games, Icaro's base) has a `csprogs.dat`, a `CSQC_DrawHud` or a
-`CSQC_DrawScores` in its `progs.dat`, or a call to #232. So nothing below
-changes their HUD, their message stream or the bench checksums.
+`Parse_*` stay out.
 
 ## A second progs beside the server's
 
@@ -66,8 +54,6 @@ switch.
   screen (`src/core/console/console_host.ts`), a server builtin's print
   included. `Host_Error` resets
   both depths.
-- Gate: `server_bench` checksums and times, before and after. If a `let` binding
-  costs measurably, keep `const qcvm` and copy the fields on a switch.
 
 State that is per VM (held in `qcvm`, or reached through it), and what stays
 outside (the client's builtin table is in `cl_csqc.ts`):
@@ -128,13 +114,10 @@ Follows `host.c CL_LoadCSProgs`.
 ### A prerequisite: loose `progs.dat`
 
 Copper ships `progs.dat` and `csprogs.dat` loose beside its pak, so they must
-be searched before the directories below. Before part f Icaro searched every
-pak before any loose file, so it ran id's QuakeC under Copper; the Copper rows
-of the fidelity baseline's tour were made that way.
+be searched before the directories below.
 
-Part f gave those two names, and no others, their directory's place in the
-search path. Since then every loose file in a game directory has it, and in
-Quakespasm-Spiked's order: the directory's loose files, then its paks, then the
+Every loose file in a game directory has its directory's place in the search
+path, in Quakespasm-Spiked's order: the directory's loose files, then its paks, then the
 directory below (`src/core/pak/pak_fs.ts`). Over HTTP a browser reads the
 directory's `icaro-files.json` listing; without one it asks for the two progs
 files of a directory other than the base.
@@ -262,34 +245,9 @@ Before the calls, set `time`, `frametime`, `cltime`, `clframetime`,
 `player_localentnum` and the other CSQC globals, as `Sbar_Draw` does in
 Ironwail.
 
-## The cut of 7.10
-
-Each part is one PR of at most about 20 files, keeps `deno task ci`, `layers`
-and `smoke` green and the bench checksums unchanged. CI has no QuakeC compiler,
-so the "small test progs" is built by a synthetic progs writer in `tests/`, as
-`tools/formats/synthetic_bsp.js` does for maps; no `.dat` is committed.
-
-| Part | What                                                                                                                                                                          | Files (about)                                                                                             | Tests                                                                                                                  | Browser check                              |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| a    | Move the shared builtins out of `core/server/pr_cmds.ts`. Mechanical, no behaviour change; its own PR                                                                         | `pr_cmds.ts`, new `core/pr_builtins.ts`, importers (8)                                                    | existing                                                                                                               | none (smoke)                               |
-| b    | The second VM: `qcvm` switch, per-VM state, split non-fatal loader                                                                                                            | `progs_state`, `progs`, `pr_exec`, `pr_edict`, `pr_cmds`, `pr_builtins`, synthetic writer, tests (10)     | two progs run alternately with separate stacks, strings and indexes; bad header is not fatal; `server_bench`           | none (smoke)                               |
-| c    | Custom stats, server and client                                                                                                                                               | `sv_main`, `pr_cmds`, `server`, `client`, `cl_parse`, `engine_defs`, `quakedef`, tests (10)               | server to client round trip of each type; `//st` never runs a command; bounds; stream unchanged with none registered   | classic HUD on id1 or LibreQuake           |
-| d    | The 2D draw functions                                                                                                                                                         | `gl_draw`, canvas helpers, tests (5)                                                                      | against a recording canvas context; no new canvas on a repeated draw                                                   | classic HUD and menus unchanged            |
-| e    | The HUD: load and shutdown, client builtins, `cl_nocsqc`, the gates, the trust rules                                                                                          | new `core/client/cl_csqc`, `cl_main`, `cmd`, `cvar`, `sbar`, `gl_screen_hud`, input footprint, tests (14) | each gate with and without a test program; each trust row, `;` included; error unloads cleanly; headless loads nothing | test program's HUD; classic HUD without it |
-| f    | **Copper**: loose `progs.dat` and `csprogs.dat` in reference order                                                                                                            | `pak`, `engine_start`, `game_server`, `headless_host`, tests (8)                                          | search order; a loose-file game directory                                                                              | Copper: HUD, scores, keys, tints           |
-| g    | **Arcane Dimensions**: external images in the HUD, `autocvar_`, `SV_ParseClientCommand` (`sv_user.c`; AD's `CSQC_Init` reports itself with `cmd`, and Icaro has no such hook) | `cl_csqc`, `sv_user`, `pr_edict`, `image`, tests (8)                                                      | the hook, `spawn`/`prespawn`/`begin` excluded; a TGA and PNG HUD pic                                                   | AD: HUD, scores, a map with its keys       |
-
-Order: a, b, then c and d in either order, e, f, g. Part f changes which
-`progs.dat` Copper runs, so it lands after c and e, or Copper loses its tints.
-
-Part f and step 7.14 both change `pak.ts` in Wave D: whichever starts second
-waits for the first. For part e's browser check, the synthetic writer builds a
-test `csprogs.dat` into a throwaway game directory's `pak0.pak` (a directory
-needs one to mount) in the data folder; nothing of it is committed.
-
 ## Decided on 2026-12-03
 
-The maintainer approved the cut of 7.10 into parts a to g, and decided:
+The maintainer decided:
 
 1. A remote server's CSQC `localcmd` may run `cmd`, as well as the `SERVER_OK`
    commands: `cmd` only sends text back to the server the client is connected
@@ -300,7 +258,7 @@ The maintainer approved the cut of 7.10 into parts a to g, and decided:
    Ironwail's global `qcvm` and `PR_SwitchQCVM`, per AGENTS.md's rule on
    module-export globals.
 
-Checked for part g, with AD 1.81 from the data folder:
+Checked with AD 1.81 from the data folder:
 
 - AD's `CSQC_Init` sends `cmd csqcping`. Its server's `SV_ParseClientCommand`
   sets `self.ext_csqc` for that and passes every other command to

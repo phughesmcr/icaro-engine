@@ -40,12 +40,16 @@ the installed app (PWA), and static hosting. Phones and headsets are on
   (unchecked)
 - Offline play hasn't been rechecked on a device since the libraries were
   vendored and bundled. A track never played isn't cached. (unchecked)
+- Not tried: a real gamepad or VoiceOver on the launcher, and sound after a
+  start made with a gamepad alone, where nothing asks for a tap or key.
+  (unchecked)
 - The dev server sends no Content Security Policy: the web's is in the built
   `_headers`, and the desktop host sends its own.
 
 ## Projects
 
-None is planned. The bundle's deferred lazy loads are on [perf](perf.md).
+None is planned. The bundle's deferred lazy loads are on [perf](perf.md). A
+live room behind the launcher, in place of the still, was left for later.
 
 ## Decisions
 

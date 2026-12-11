@@ -46,6 +46,10 @@ server runs NetQuake physics.
   saves in browser storage haven't been tried. (unchecked)
 - The `sv_user.c` movement functions, `SV_movestep`, `kill`, `pause`, `status`
   and `color` were audited from memory of the C, not against its source.
+- `sv_nostep` and the water-jump fix weren't compared with the reference
+  engines. (unchecked)
+- Hull traces compute in doubles where C uses float, so knife-edge cases may
+  differ; not measured.
 
 ## Decisions
 
