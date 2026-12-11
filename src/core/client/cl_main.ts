@@ -136,7 +136,7 @@ import {
 } from "./part_script.ts";
 import { clState } from "./cl_state.ts";
 import { cl_nocsqc, clLoadCSProgs, clShutdownCSProgs } from "./cl_csqc.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import {
   cl_forwardspeed,
   cl_shownet,
@@ -2033,7 +2033,7 @@ function clInitInput() {
  * @see WinQuake/cl_tent.c CL_InitTEnts
  */
 function clInitTEnts() {
-  const te = game_client_state.tempEntities;
+  const te = gameClientState.tempEntities;
   if (te !== null) te.init();
 }
 
@@ -2042,19 +2042,19 @@ function clInitTEnts() {
  * @see WinQuake/cl_tent.c CL_UpdateTEnts
  */
 function clUpdateTEnts() {
-  const te = game_client_state.tempEntities;
+  const te = gameClientState.tempEntities;
   if (te !== null) te.update();
 }
 
 /** Web-only menu_join.ts mShouldReturnOnError */
 function mShouldReturnOnError() {
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   return client !== null && client.shouldReturnOnError();
 }
 
 /** Web-only menu_join.ts mConnectionError */
 function mConnectionError(reason: string): void {
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null) client.connectionError(reason);
 }
 

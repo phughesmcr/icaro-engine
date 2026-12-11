@@ -24,7 +24,7 @@ import {
   urlCfgGameSwitchSearch,
   urlCfgLobbyPrompt,
 } from "../platform/browser/url_config.ts";
-import { game_client_state } from "../core/game/game_client.ts";
+import { gameClientState } from "../core/game/game_client.ts";
 import type { ClientPic } from "../core/game/game_module.ts";
 import { contentGame } from "./client_games.ts";
 import { hostGuardCreate } from "./host_guard.ts";
@@ -224,7 +224,7 @@ function webMcpFrame() {
 const a11ySources = {
   menuOpen: () => keyState.keyDest === key_menu,
   menu: () => {
-    const client = game_client_state.client;
+    const client = gameClientState.client;
     const state = client !== null ? client.menuState() : null;
     const open = agentMenu();
     return {
@@ -553,7 +553,7 @@ export async function engineStart(
     loadingOverlay.remove();
   }
 
-  const gameClient = game_client_state.client;
+  const gameClient = gameClientState.client;
   if (gameClient !== null) await gameClient.loadPics(engineLoadPNGPic);
 
   // Check URL parameters for auto-join

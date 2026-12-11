@@ -188,7 +188,7 @@ export function svMovestep(
     for (let i = 0; i < 2; i++) {
       vectorAdd(ent.v.origin, move, neworg);
       // Not in C, which reads stray memory: an enemy that names no edict is
-      // a PR_BadEdictError (a prRunError; only builtins reach here)
+      // a PRBadEdictError (a prRunError; only builtins reach here)
       const enemy = prBuiltinEdict(ent.v.enemy);
       if (i === 0 && enemy !== sv.edicts![0]) {
         const dz = ent.v.origin[2] - enemy.v.origin[2];
@@ -468,7 +468,7 @@ export function svMoveToGoal() {
   const globals = prGlobalStruct();
   const ent = prBuiltinEdict(globals.self);
   // Not in C, which reads stray memory: a goalentity that names no edict is
-  // a PR_BadEdictError (a prRunError). The enemy below is only compared.
+  // a PRBadEdictError (a prRunError). The enemy below is only compared.
   const goal = prBuiltinEdict(ent.v.goalentity);
   const dist = G_FLOAT(4); // OFS_PARM0
 

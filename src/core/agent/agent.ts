@@ -8,7 +8,7 @@
 // window.icaro. Nothing here touches window or document at import time.
 // The code is in the agent_*.ts modules beside this one, which it re-exports.
 
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import { AGENT_BUTTONS } from "./agent_core.ts";
 
 export {
@@ -105,7 +105,7 @@ export {
 
 /** icaro.help(): the shared manual, with this game's sentences spliced in. */
 export function agentHelp(): string {
-  const w = game_client_state.agent.text;
+  const w = gameClientState.agent.text;
   return `Icaro Engine${w.title} agent API: window.icaro
 Start:  await icaro.new_game('lq_e1m1', 1)   // map, skill 0-3; returns an observation
 Clock:  icaro.attach('lockstep')  // game frozen between steps (best for agents)

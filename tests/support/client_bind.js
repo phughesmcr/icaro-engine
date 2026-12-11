@@ -6,7 +6,7 @@
 // and SCR_SetExternals; they now set that state (cl, cls, sv, hostTiming)
 // directly, with TC_Set.
 
-import { game_client_state } from "../../src/core/game/game_client.ts";
+import { gameClientState } from "../../src/core/game/game_client.ts";
 import {
   createQuakeClient,
   quakeClientGame,
@@ -27,12 +27,12 @@ const engine = { cl, cls, sv, hostTiming };
  */
 export function TC_BindClient(services = {}) {
   Object.assign(qc_services, defaults);
-  game_client_state.client = createQuakeClient(services);
-  game_client_state.tempEntities = quakeTempEntities;
-  game_client_state.protocolId = quakeClientGame.protocol.id;
-  game_client_state.assets = quakeClientGame.assets;
-  game_client_state.agent = quakeClientGame.agent;
-  return game_client_state.client;
+  gameClientState.client = createQuakeClient(services);
+  gameClientState.tempEntities = quakeTempEntities;
+  gameClientState.protocolId = quakeClientGame.protocol.id;
+  gameClientState.assets = quakeClientGame.assets;
+  gameClientState.agent = quakeClientGame.agent;
+  return gameClientState.client;
 }
 
 /**

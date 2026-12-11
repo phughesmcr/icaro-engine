@@ -479,8 +479,9 @@ export function svImpact(e1: Edict, e2: Edict): void {
 /**
  * Slide off of the impacting object
  * returns the blocked flags (1 = floor, 2 = step / wall)
+ * @see WinQuake/sv_phys.c ClipVelocity
  */
-export function ClipVelocity(
+export function clipVelocity(
   _in: Vec3Read,
   normal: Vec3Read,
   out: Vec3Write,
@@ -626,7 +627,7 @@ export function svFlyMove(
     // modify original_velocity so it parallels all of the clip planes
     let i, j;
     for (i = 0; i < numplanes; i++) {
-      ClipVelocity(originalVelocity, planes[i], newVelocity, 1);
+      clipVelocity(originalVelocity, planes[i], newVelocity, 1);
       for (j = 0; j < numplanes; j++) {
         if (j !== i) {
           if (dotProduct(newVelocity, planes[j]) < 0) {
@@ -1770,7 +1771,7 @@ export function svPhysicsToss(ent: Edict): void {
     backoff = 1;
   }
 
-  ClipVelocity(ent.v.velocity, trace.plane.normal, ent.v.velocity, backoff);
+  clipVelocity(ent.v.velocity, trace.plane.normal, ent.v.velocity, backoff);
 
   // stop if on ground
   if (trace.plane.normal[2] > 0.7) {

@@ -14,7 +14,7 @@
 import { type AgentGame, NO_AGENT_GAME } from "./agent_game.ts";
 import type { ClientAssets, GameClient, TempEntities } from "./game_module.ts";
 
-export interface game_client_state_t {
+export interface GameClientState {
   /** The game's client half, or null before clHostRegister */
   client: GameClient | null;
   /** The game's temp entities, or null before clHostRegister */
@@ -40,7 +40,7 @@ export const NO_CLIENT_ASSETS: ClientAssets = {
 };
 
 /** The installed game client. clHostRegister writes it. */
-export const game_client_state: game_client_state_t = {
+export const gameClientState: GameClientState = {
   client: null,
   tempEntities: null,
   protocolId: "",

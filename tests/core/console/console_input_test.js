@@ -2,7 +2,7 @@
 import { assertEqual } from "../../support/assert.js";
 import { createKeyState, keyState } from "../../../src/core/keys/key_state.ts";
 import { conState } from "../../../src/core/console/con_state.ts";
-import { game_client_state } from "../../../src/core/game/game_client.ts";
+import { gameClientState } from "../../../src/core/game/game_client.ts";
 import { defaultViewportHeightCss } from "../../../src/core/console/con_draw.ts";
 import { ConsoleSystem } from "../../../src/core/console/console_system.ts";
 
@@ -380,7 +380,7 @@ Deno.test("console: history storage is off under Deno unless a store is set", ()
 Deno.test("console: pasted text goes in at the cursor, up to the first line break", () => {
   reset();
   type("connect ");
-  keys.PasteToConsole("https://example.com:4433/room\nquit\n");
+  keys.pasteToConsole("https://example.com:4433/room\nquit\n");
   assertEqual(
     lineWithCursor(),
     "connect https://example.com:4433/room|",
@@ -388,7 +388,7 @@ Deno.test("console: pasted text goes in at the cursor, up to the first line brea
   );
 
   press(K_HOME);
-  keys.PasteToConsole("\tsayé ");
+  keys.pasteToConsole("\tsayé ");
   assertEqual(
     lineWithCursor(),
     " say |connect https://example.com:4433/room",
@@ -397,15 +397,15 @@ Deno.test("console: pasted text goes in at the cursor, up to the first line brea
 
   // cut to the line length
   reset();
-  keys.PasteToConsole("x".repeat(400));
+  keys.pasteToConsole("x".repeat(400));
   assertEqual(line().length, MAXCMDLINE - 2, "filled to the limit");
-  keys.PasteToConsole("y");
+  keys.pasteToConsole("y");
   assertEqual(line().length, MAXCMDLINE - 2, "full line takes no more");
 
   reset();
   type("ab");
   press(K_LEFTARROW);
-  keys.PasteToConsole("z".repeat(300));
+  keys.pasteToConsole("z".repeat(300));
   assertEqual(
     line().length,
     MAXCMDLINE - 2,
@@ -830,9 +830,9 @@ Deno.test("Con_Clear_f resets the buffer to spaces", () => {
 });
 
 Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on throw", () => {
-  const prevClient = game_client_state.client;
+  const prevClient = gameClientState.client;
   let updates = 0;
-  game_client_state.client = {
+  gameClientState.client = {
     updateScreen: () => updates++,
     menuMain: () => {},
     endLoadingPlaque: () => {},
@@ -865,7 +865,7 @@ Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on thro
       "guard restored after throw so Con_Printf updates again",
     );
   } finally {
-    game_client_state.client = prevClient;
+    gameClientState.client = prevClient;
     con.conSetExternals({ cls: { state: 0, signon: 0 } });
   }
 });

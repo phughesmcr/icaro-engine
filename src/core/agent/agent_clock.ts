@@ -3,7 +3,7 @@
 
 import { cl, cls } from "../client/client.ts";
 import { ca_connected, SIGNONS } from "../host/client_host.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import {
   PITCH,
   STAT_HEALTH,
@@ -97,7 +97,7 @@ export function agentStatEvents(): void {
       );
     }
     const gained = cl.items & ~prevItems;
-    const keys = game_client_state.agent.keysGained(gained);
+    const keys = gameClientState.agent.keysGained(gained);
     if (keys !== "") agentPushEvent("key: " + keys);
   }
 

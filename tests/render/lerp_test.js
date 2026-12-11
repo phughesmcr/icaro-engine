@@ -38,7 +38,7 @@ const { MOD_NOLERP, mod_alias } = await import(
 const { modSetExtraFlags, nameInList } = await import(
   "../../src/core/model/mod_alias.ts"
 );
-const { game_client_state, NO_CLIENT_ASSETS } = await import(
+const { gameClientState, NO_CLIENT_ASSETS } = await import(
   "../../src/core/game/game_client.ts"
 );
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
@@ -172,22 +172,22 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
   }));
 
 Deno.test("Mod_SetExtraFlags marks the game's double size and full light models", () => {
-  const oldAssets = game_client_state.assets;
+  const oldAssets = gameClientState.assets;
   const flags = (name) => {
     const mod = makeEntity(name).model;
     modSetExtraFlags(mod);
     return [mod.doublesize, mod.fulllight].join();
   };
   try {
-    game_client_state.assets = quakeClientAssets;
+    gameClientState.assets = quakeClientAssets;
     assertEqual(flags("progs/eyes.mdl"), "true,false", "eyes");
     assertEqual(flags("progs/flame.mdl"), "false,true", "flame");
     assertEqual(flags("progs/flame2.mdl"), "false,true", "flame2");
     assertEqual(flags("progs/ogre.mdl"), "false,false", "ogre");
-    game_client_state.assets = NO_CLIENT_ASSETS;
+    gameClientState.assets = NO_CLIENT_ASSETS;
     assertEqual(flags("progs/eyes.mdl"), "false,false", "eyes, no game");
   } finally {
-    game_client_state.assets = oldAssets;
+    gameClientState.assets = oldAssets;
   }
 });
 

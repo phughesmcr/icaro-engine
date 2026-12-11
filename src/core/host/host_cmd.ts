@@ -159,12 +159,12 @@ import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmdState, srcClient, srcCommand } from "../console/cmd_state.ts";
 import { sprintf } from "../console/sprintf.ts";
 import { keyState } from "../keys/key_state.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import type { GameModule } from "../game/game_module.ts";
 
 // The engine client is clientHostState.host (client_host.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the
-// game client's (game_client_state.client, null on a dedicated server).
+// game client's (gameClientState.client, null on a dedicated server).
 
 // _cl_name and _cl_color with no client, and the slot autosave.ts saves to
 const noClName = { string: "player" };
@@ -216,13 +216,13 @@ function hostPageAutosave() {
 
 /** gl_screen.c SCR_BeginLoadingPlaque, through the game client if there is one */
 function scrBeginLoadingPlaque() {
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null) client.beginLoadingPlaque();
 }
 
 /** gl_screen.c SCR_EndLoadingPlaque, through the game client if there is one */
 function scrEndLoadingPlaque() {
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null) client.endLoadingPlaque();
 }
 
@@ -1041,7 +1041,7 @@ function hostAutoLoad(command: string): boolean {
   ) return false;
 
   if (sv_autoload.value < 2) {
-    const client = game_client_state.client;
+    const client = gameClientState.client;
     // with no screen to ask on, yes, as C's dedicated SCR_ModalMessage
     if (client !== null) {
       // the dead player's progs can queue restart again while we ask
@@ -2213,7 +2213,7 @@ export function hostMaybeOfferContinue() {
   if (decision === "wait") return false;
   if (decision === "skip") return true;
 
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client === null) return true;
   client.modalMessage("Continue your last game?\n", function (yes) {
     autosave.autosaveConsume();
@@ -2463,8 +2463,9 @@ export function hostVersionF() {
  * The view* commands step a "viewthing" entity through a model's frames, for
  * modders inspecting a model. They read both the local server's edicts and the
  * client's model_precache, so like C they only work in a local game.
+ * @see WinQuake/host_cmd.c FindViewthing
  */
-export function FindViewthing() {
+export function findViewthing() {
   for (let i = 0; i < sv.numEdicts; i++) {
     const e = EDICT_NUM(i);
     if (prGetString(e.v.classname) === "viewthing") {
@@ -2478,7 +2479,7 @@ export function FindViewthing() {
 
 /** @see WinQuake/host_cmd.c Host_Viewmodel_f */
 export function hostViewmodelF() {
-  const e = FindViewthing();
+  const e = findViewthing();
   if (e === null) {
     return;
   }
@@ -2496,7 +2497,7 @@ export function hostViewmodelF() {
 
 /** @see WinQuake/host_cmd.c Host_Viewframe_f */
 export function hostViewframeF() {
-  const e = FindViewthing();
+  const e = findViewthing();
   if (e === null) {
     return;
   }
@@ -2519,7 +2520,8 @@ function hostViewthingModel(e: Edict): Model | null {
     null;
 }
 
-function PrintFrameName(m: Model, frame: number): void {
+/** @see WinQuake/host_cmd.c PrintFrameName */
+function printFrameName(m: Model, frame: number): void {
   // C casts any model's extra data to aliashdr_t and reads garbage for a
   // brush or sprite model; the port's modExtradata would sysError on a
   // brush model instead, so only alias models print a name.
@@ -2540,7 +2542,7 @@ function PrintFrameName(m: Model, frame: number): void {
 
 /** @see WinQuake/host_cmd.c Host_Viewnext_f */
 export function hostViewnextF() {
-  const e = FindViewthing();
+  const e = findViewthing();
   if (e === null) {
     return;
   }
@@ -2551,12 +2553,12 @@ export function hostViewnextF() {
     e.v.frame = m.numframes - 1;
   }
 
-  PrintFrameName(m, e.v.frame);
+  printFrameName(m, e.v.frame);
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewprev_f */
 export function hostViewprevF() {
-  const e = FindViewthing();
+  const e = findViewthing();
   if (e === null) {
     return;
   }
@@ -2568,7 +2570,7 @@ export function hostViewprevF() {
     e.v.frame = 0;
   }
 
-  PrintFrameName(m, e.v.frame);
+  printFrameName(m, e.v.frame);
 }
 
 /**

@@ -108,7 +108,7 @@ import {
   clientHostState,
 } from "./client_host.ts";
 import type { GameModule } from "../game/game_module.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import { hostInitCommands, hostMaybeOfferContinue } from "./host_cmd.ts";
 import { hostState, hostTiming, type QuakeParms } from "./host_state.ts";
 import {
@@ -567,7 +567,7 @@ export async function hostInit(
   conSetPrintFunctions(RealConPrintf, RealConDPrintf);
 
   // M_Init: the game client's menus
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (clhost !== null && client !== null) client.initMenus();
   prInit(game.progs);
   modInit();

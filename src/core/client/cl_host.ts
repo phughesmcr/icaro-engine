@@ -85,7 +85,7 @@ import { vec3Origin, vectorCopy } from "../common/mathlib.ts";
 import { clFrame, clListener, clWorld } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
-import { game_client_state, NO_CLIENT_ASSETS } from "../game/game_client.ts";
+import { gameClientState, NO_CLIENT_ASSETS } from "../game/game_client.ts";
 import { NO_AGENT_GAME } from "../game/agent_game.ts";
 import { r_nolerp_list } from "../draw/render.ts";
 import type { DrawVid } from "../draw/gl_draw.ts";
@@ -165,15 +165,15 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
 
   // The game's client half, made once with the engine's services; core's
   // keys.ts and console.ts, the client and the screen call it from here.
-  game_client_state.tempEntities = game !== null ?
+  gameClientState.tempEntities = game !== null ?
     game.protocol.tempEntities :
     null;
-  game_client_state.protocolId = game !== null ? game.protocol.id : "";
-  game_client_state.assets = game !== null ? game.assets : NO_CLIENT_ASSETS;
-  game_client_state.agent = game !== null ? game.agent : NO_AGENT_GAME;
+  gameClientState.protocolId = game !== null ? game.protocol.id : "";
+  gameClientState.assets = game !== null ? game.assets : NO_CLIENT_ASSETS;
+  gameClientState.agent = game !== null ? game.agent : NO_AGENT_GAME;
   // Before renderer.init registers the cvar, so this is also its default
-  r_nolerp_list.string = game_client_state.assets.noLerpModels.join(",");
-  game_client_state.client = game !== null && game.createClient !== null ?
+  r_nolerp_list.string = gameClientState.assets.noLerpModels.join(",");
+  gameClientState.client = game !== null && game.createClient !== null ?
     game.createClient({
       renderer,
       drawCachePic,
@@ -255,8 +255,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
         vid: vid,
         hostBasepal,
         d8to24table: getPaletteTable(),
-        Sbar_Changed: game_client_state.client !== null ?
-          game_client_state.client.hudChanged :
+        Sbar_Changed: gameClientState.client !== null ?
+          gameClientState.client.hudChanged :
           null,
         textureModeChanged: renderer !== null ?
           renderer.textureModeChanged :
@@ -274,7 +274,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       sInit();
       cdAudioInit();
       // Sbar_Init
-      const client = game_client_state.client;
+      const client = gameClientState.client;
       if (client !== null) client.initHud();
       clInit();
       inInit();

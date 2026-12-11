@@ -24,7 +24,7 @@ import {
   scrUpdateScreen,
 } from "../src/core/draw/gl_screen.ts";
 import {
-  game_client_state,
+  gameClientState,
   NO_CLIENT_ASSETS,
 } from "../src/core/game/game_client.ts";
 import { NO_AGENT_GAME } from "../src/core/game/agent_game.ts";
@@ -127,8 +127,8 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
     headlessInit({ content: null, choose: () => stub }, { pak })
   );
 
-  assert(game_client_state.client === stubClient, "the stub's GameClient");
-  assert(game_client_state.protocolId === "stub", "the stub's protocol id");
+  assert(gameClientState.client === stubClient, "the stub's GameClient");
+  assert(gameClientState.protocolId === "stub", "the stub's protocol id");
   assert(cmdExists("stub_game"), "the stub's command");
   for (const name of ["give", "menu_main", "+showscores"]) {
     assert(!cmdExists(name), name + " is Quake's, not the engine's");

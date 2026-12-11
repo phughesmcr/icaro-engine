@@ -4,7 +4,7 @@
 
 import { cl, clEntities, cls } from "../client/client.ts";
 import { ca_connected, SIGNONS } from "../host/client_host.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import type { ClientMenuState } from "../game/game_module.ts";
 import {
   type Entity,
@@ -51,7 +51,7 @@ const NO_MENU: ClientMenuState = {
 
 /** The open menu, from the bound game. No game: a menu with nothing in it. */
 export function agentMenuState(): ClientMenuState {
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client === null) return NO_MENU;
   return client.menuState();
 }
@@ -161,7 +161,7 @@ export function agentPlayer(truth = true): AgentPlayer | null {
     dead: st[STAT_HEALTH] <= 0,
     hp: st[STAT_HEALTH],
   } as AgentPlayer;
-  const combat = game_client_state.agent.combat();
+  const combat = gameClientState.agent.combat();
   if (combat !== null) {
     player.armor = combat.armor;
     player.armor_type = combat.armor_type;
@@ -196,7 +196,7 @@ export function agentStatusText(): string {
   if (cl.intermission !== 0) s += " INTERMISSION";
   else if (st[STAT_HEALTH] <= 0) s += " DEAD";
   s += " hp=" + st[STAT_HEALTH];
-  const combat = game_client_state.agent.combat();
+  const combat = gameClientState.agent.combat();
   if (combat !== null) s += combat.clause;
   s += " kills=" + st[STAT_MONSTERS] + "/" + st[STAT_TOTALMONSTERS] +
     " secrets=" + st[STAT_SECRETS] + "/" + st[STAT_TOTALSECRETS];
@@ -225,7 +225,7 @@ export function agentModelKind(ent: Entity): string | null {
     /\.(mdl|spr|bsp)$/,
     "",
   );
-  return game_client_state.agent.modelKind(base, ent.skinnum);
+  return gameClientState.agent.modelKind(base, ent.skinnum);
 }
 
 // The server's edict for a client entity, when this game runs a local server

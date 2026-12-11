@@ -331,7 +331,7 @@ import {
 } from "../net/net_diag.ts";
 import { clDemoFetchFile, clGetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import {
   fogFillFrame,
   fogNewMap,
@@ -613,7 +613,7 @@ function clParseIcaroHello() {
   }
 
   const game = msgReadString();
-  if (game !== game_client_state.protocolId) {
+  if (game !== gameClientState.protocolId) {
     hostError("This client can't play " + game);
   }
   clIcaro.game = game;
@@ -750,7 +750,7 @@ export function clParseServerInfo(): void {
   }
 
   let protocolflags = 0;
-  clIcaro.game = game_client_state.protocolId;
+  clIcaro.game = gameClientState.protocolId;
   clIcaro.required.length = 0;
   clIcaro.optional.length = 0;
   clResetEntScale();
@@ -825,7 +825,7 @@ export function clParseServerInfo(): void {
 
     modelPrecache[nummodels] = s;
 
-    if (s === game_client_state.assets.playerModel) {
+    if (s === gameClientState.assets.playerModel) {
       clState.clPlayerindex = nummodels;
     }
   }
@@ -2607,7 +2607,7 @@ function clParseSvcSpawnstatic(_cmd: number) {
 
 function clParseSvcTempEntity(_cmd: number) {
   // cl_tent.c CL_ParseTEnt: the game's temp entities (protocol.tempEntities)
-  const te = game_client_state.tempEntities;
+  const te = gameClientState.tempEntities;
   if (te === null) hostError("CL_ParseTEnt: no temp entities");
   clEventCounts.tempents++;
   te.parse();
@@ -3447,7 +3447,7 @@ export const clIcaro: {
   required: number[];
   optional: number[];
 } = {
-  game: "", // the installed game's (game_client_state.protocolId) once read
+  game: "", // the installed game's (gameClientState.protocolId) once read
   required: [],
   optional: [],
 };

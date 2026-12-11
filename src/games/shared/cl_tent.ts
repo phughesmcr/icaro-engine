@@ -611,7 +611,7 @@ export function clUpdateTEnts(): void {
 /**
  * protocol.h's temp entities (docs/design/engine-interfaces.md 2.7 TempEntities), for the
  * game module's protocol.tempEntities. The engine client calls them through
- * game_client_state.tempEntities.
+ * gameClientState.tempEntities.
  */
 export const quakeTempEntities: TempEntities = {
   init: clInitTEnts,

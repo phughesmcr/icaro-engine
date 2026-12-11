@@ -45,7 +45,7 @@ import { cl_forwardspeed, lookspring } from "./cl_shared.ts";
 import { fogFillFrame } from "../draw/gl_fog.ts";
 import { conState } from "../console/con_state.ts";
 import { scr_viewsize } from "../draw/scr_state.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import {
   cl_nopred,
   clGetPredictedPlayer,
@@ -600,7 +600,7 @@ export function vSetContentsColor(contents: number): void {
  * @see WinQuake/view.c V_CalcPowerupCshift
  */
 function vCalcPowerupCshift() {
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null) {
     client.powerupCshift(cl.items, cl.cshifts[CSHIFT_POWERUP]);
   } else {
@@ -1028,7 +1028,7 @@ export function vCalcRefdef(): void {
  * answer from RenderFrame.drawviewmodel.
  */
 export function vDrawViewModel(): boolean {
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   return cvarVariableValue("chase_active") === 0 &&
     (client === null || !client.hidesViewModel(cl.items)) &&
     cl.stats[STAT_HEALTH] > 0;

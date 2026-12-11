@@ -12,7 +12,7 @@ import {
   RL_MAX_TICS,
 } from "./agent_limits.ts";
 import { cl, clEntities } from "../client/client.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import {
   type Entity,
   PITCH,
@@ -92,7 +92,7 @@ const RL_POSE: [string, number, number][] = [
 
 /** Health, the game's status fields, then the pose. A new array: spec only. */
 function agentRLStatus(): [string, number, number][] {
-  const game = game_client_state.agent.rlStatus;
+  const game = gameClientState.agent.rlStatus;
   const out: [string, number, number][] = [RL_HEALTH[0]];
   for (let i = 0; i < game.length; i++) {
     const field = game[i];
@@ -102,7 +102,7 @@ function agentRLStatus(): [string, number, number][] {
   return out;
 }
 function agentRLStatusCount(): number {
-  return 1 + game_client_state.agent.rlStatus.length + RL_POSE.length;
+  return 1 + gameClientState.agent.rlStatus.length + RL_POSE.length;
 }
 
 // Per entity slot, egocentric (forward along your yaw, left, up from the eye)
@@ -295,7 +295,7 @@ export function agentRLSpec(opts: AgentRLOpts = {}): AgentRLSpec {
   };
 }
 function agentRLAction(): AgentRLAction {
-  const weapon = game_client_state.agent.rlWeaponValues;
+  const weapon = gameClientState.agent.rlWeaponValues;
   const values: (readonly (string | number)[])[] = [];
   for (let i = 0; i < RL_ACTION.length; i++) values.push(RL_ACTION[i][1]);
   values.push(weapon);
@@ -309,7 +309,7 @@ function agentRLAction(): AgentRLAction {
 
 /** The game's content class, else the kinds both QuakeC profiles share. */
 function agentRLClassOfKind(kind: string): number {
-  const c = game_client_state.agent.rlClass(kind);
+  const c = gameClientState.agent.rlClass(kind);
   if (c !== 0) return c;
   if (kind === "player") return 2;
   if (kind === "door" || kind === "secret_door" || kind === "gate") return 11;
@@ -436,7 +436,7 @@ function agentRLFill(l: RLLayout): Float32Array {
   if (me === undefined || me === null) return o;
   const st = cl.stats;
   const useTruth = l.truth && sv.active === true;
-  const game = game_client_state.agent;
+  const game = gameClientState.agent;
 
   let p = 0;
   o[p++] = st[STAT_HEALTH];
@@ -523,7 +523,7 @@ export function agentRLObserve(opts: AgentRLOpts = {}): Float32Array {
 
 // Sets the buttons, look and impulse of an rl action vector
 function agentRLAct(action: ArrayLike<number>) {
-  const weapon = game_client_state.agent.rlWeaponValues;
+  const weapon = gameClientState.agent.rlWeaponValues;
   const n = RL_ACTION.length + 1;
   if (action === null || typeof action !== "object") {
     throw new Error("rl: action must be " + n + " integers");
@@ -561,7 +561,7 @@ function agentRLAct(action: ArrayLike<number>) {
     clClampPitch();
   }
   if (chosen !== 0) {
-    const impulses = game_client_state.agent.rlImpulses;
+    const impulses = gameClientState.agent.rlImpulses;
     if (impulses !== null) cmdExecuteString(impulses[chosen], srcCommand);
   }
   agentSetButtons(rlButtons);

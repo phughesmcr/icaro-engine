@@ -709,7 +709,7 @@ why. A game hands the engine two objects, and the engine hands the host a third:
 `src/core/game/game_module.ts` holds the game types (`GameModule`, `ProgsProfile`,
 `RoomRules`, `ClientGame`, `ClientServices`, `GameClient`, `TempEntities`) and
 `GameContent`, what the engine must know of the content before a pak is mounted.
-`src/core/game/game_client.ts` declares no game type: it holds `game_client_state`,
+`src/core/game/game_client.ts` declares no game type: it holds `gameClientState`,
 where `clHostRegister` installs the game's client half.
 `src/core/host/client_host.ts` holds the `ClientHost` port and `clientHostState`.
 All three import only types, so any module can import them without joining a
@@ -902,7 +902,7 @@ Where each half goes at run time:
 - **`ClientGame`**: the entry point passes it to `clHostRegister` as
   `platform.game`. `clHostRegister` calls `createClient(services)` once and
   writes the result, `protocol.tempEntities`, `protocol.id`, `assets` and
-  `agent` to `game_client_state` (`game_client.ts`). A host with no game gets
+  `agent` to `gameClientState` (`game_client.ts`). A host with no game gets
   `NO_AGENT_GAME`. The client, `keys.ts`, `console.ts`,
   `host.ts` and `host_cmd.ts` reach the game's client half only there, and find
   `client` null on a dedicated server.
@@ -914,7 +914,7 @@ How the seams map:
 | G1 render scene                                  | not `GameModule`: `RenderFrame` and `RenderSession` (2.1, 2.2)                                                                              |
 | G2 header constants                              | the stats layout is core's (`engine_defs.ts`); item bits stay in the game, behind `GameClient` hooks and `initCommands`                     |
 | G3 QuakeC profile, progdefs                      | `progs`, given to `prInit`: CRC, builtins, extension cvar. The field layout is core's (`progdefs.ts`)                                       |
-| G4 keys, draw, menus                             | `ClientGame.createClient(services)` returns the `GameClient`, held in `game_client_state`                                                   |
+| G4 keys, draw, menus                             | `ClientGame.createClient(services)` returns the `GameClient`, held in `gameClientState`                                                   |
 | G5 renderer calling the view                     | not `GameModule`: the client fills `vBlend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)                                    |
 | G6 engine services calling the game: default.cfg | `defaultCfg`, given to `cmdInit`                                                                                                            |
 | G6: `clc_stringcmd` for `cmdForwardToServer`     | not `GameModule`: `cmdForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`                        |

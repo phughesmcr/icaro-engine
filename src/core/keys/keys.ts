@@ -35,7 +35,7 @@ import {
   conScroll,
   conTabComplete,
 } from "../console/console.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import { keyState } from "./key_state.ts";
 import { keybindings, keyLines } from "./key_tables.ts";
 import {
@@ -94,19 +94,19 @@ const defaultHistoryStore: KeyHistoryDefaultStore = {
 
 const defaultMenuHooks: KeyMenuHooks = {
   keydown(key: number): void {
-    const client = game_client_state.client;
+    const client = gameClientState.client;
     if (client !== null) client.keydown(key);
   },
   keyRepeats(key: number): boolean {
-    const client = game_client_state.client;
+    const client = gameClientState.client;
     return client !== null && client.keyRepeats(key);
   },
   toggleMenu(): void {
-    const client = game_client_state.client;
+    const client = gameClientState.client;
     if (client !== null) client.toggleMenu();
   },
   updateScreen(): void {
-    const client = game_client_state.client;
+    const client = gameClientState.client;
     if (client !== null) client.updateScreen();
   },
 };
@@ -186,8 +186,11 @@ export function historyInit(): void {
   defaultKeySystem.editor.historyInit();
 }
 
-/** Inserts sanitized clipboard text at the console cursor (`QuakeSpasm Quake/keys.c` `PasteToConsole`). */
-export function PasteToConsole(text: string): void {
+/**
+ * Inserts sanitized clipboard text at the console cursor.
+ * @see QuakeSpasm Quake/keys.c PasteToConsole
+ */
+export function pasteToConsole(text: string): void {
   defaultKeySystem.editor.pasteToConsole(text);
 }
 

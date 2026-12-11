@@ -76,7 +76,7 @@ import {
 import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { cl, cls } from "../client/client.ts";
 import { vRenderView, vUpdatePalette } from "../client/view.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import { clFrame } from "../client/cl_frame.ts";
 import { clState } from "../client/cl_state.ts";
 import { scr_viewsize, scrState } from "./scr_state.ts";
@@ -583,7 +583,7 @@ export function scrCalcRefdef(): void {
   _rRefdef.vrectScale = drawGetUIScale();
 
   // force the status bar to redraw
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null) client.hudChanged();
 
   // bound viewsize
@@ -720,7 +720,7 @@ export function scrInit(): void {
   cvarRegisterVariable(scr_clock);
   cvarRegisterVariable(r_netgraph);
   // The game's HUD cvars (Quake: scr_sbaralpha, scr_sbarscale, hudstyle)
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null) client.initScreen();
   cvarRegisterVariable(scr_conscale);
   cvarRegisterVariable(scr_crosshairscale);
@@ -1004,7 +1004,7 @@ export function scrSetUpToDrawConsole(): void {
   }
 
   if (clearconsole++ < _vid.numpages) {
-    const client = game_client_state.client;
+    const client = gameClientState.client;
     if (client !== null) client.hudChanged();
   } else if (clearnotify++ < _vid.numpages) {
     // nothing
@@ -1399,7 +1399,7 @@ export function scrBeginLoadingPlaque(): void {
   scrState.scrConCurrent = 0;
 
   scrState.scrDrawloading = true;
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null) client.hudChanged();
   scrUpdateScreen();
   scrState.scrDrawloading = false;
@@ -1476,7 +1476,7 @@ export function scrUpdateScreen(): void {
 
   // The game's HUD settings that size the view (Quake: scr_sbaralpha,
   // scr_sbarscale, hudstyle)
-  const client = game_client_state.client;
+  const client = gameClientState.client;
   if (client !== null && client.hudLayoutChanged()) {
     _vid.recalcRefdef = true;
   }

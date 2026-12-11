@@ -13,7 +13,7 @@ const { MAX_DLIGHTS } = await import("../../src/core/common/engine_defs.ts");
 const view = await import("../../src/core/client/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.js");
-const { game_client_state } = await import(
+const { gameClientState } = await import(
   "../../src/core/game/game_client.ts"
 );
 const { createQuakeClient } = await import("../../src/games/quake/cl_game.ts");
@@ -47,7 +47,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   const oldItems = cl.items;
   const oldHealth = cl.stats[0];
   const oldViewent = cl.viewent;
-  const oldClient = game_client_state.client;
+  const oldClient = gameClientState.client;
   let modelReads = 0;
 
   try {
@@ -78,9 +78,9 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
 
     cl.items = 524288; // IT_INVISIBILITY
     // the item check is the game's (GameClient.hidesViewModel)
-    game_client_state.client = null;
+    gameClientState.client = null;
     assertEqual(view.vDrawViewModel(), true, "no game client: items ignored");
-    game_client_state.client = createQuakeClient({});
+    gameClientState.client = createQuakeClient({});
     assertEqual(view.vDrawViewModel(), false, "invisible");
     cl.items = 0;
     cl.stats[0] = 0;
@@ -93,7 +93,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cl.items = oldItems;
     cl.stats[0] = oldHealth;
     cl.viewent = oldViewent;
-    game_client_state.client = oldClient;
+    gameClientState.client = oldClient;
   }
 });
 

@@ -21,7 +21,7 @@ import { TD_WithBasePak } from "../support/test_data.js";
 import { keyState } from "../../src/core/keys/key_state.ts";
 import { cvarFindVar } from "../../src/core/console/cvar.ts";
 import { r_nolerp_list } from "../../src/core/draw/render.ts";
-import { game_client_state } from "../../src/core/game/game_client.ts";
+import { gameClientState } from "../../src/core/game/game_client.ts";
 import { createQuakeClient } from "../../src/games/quake/cl_game.ts";
 import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
 import { clState } from "../../src/core/client/cl_state.ts";
@@ -53,11 +53,11 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
   // the game's client half (docs/design/engine-interfaces.md 2.7): menus, HUD and
   // temp entities reach the engine only through these
   assert(
-    game_client_state.client === createQuakeClient({}),
+    gameClientState.client === createQuakeClient({}),
     "game_client_state.client is not Quake's GameClient",
   );
   assert(
-    game_client_state.tempEntities === quakeTempEntities,
+    gameClientState.tempEntities === quakeTempEntities,
     "game_client_state.tempEntities is not cl_tent.ts's",
   );
   // CL_Init gave cl_state the cl_main.c calls the client's lower modules make
@@ -74,12 +74,12 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
 
   // view.ts's powerup colour shift comes from the game
   const cshift = { destcolor: [0, 0, 0], percent: 0 };
-  game_client_state.client.powerupCshift(IT_QUAD, cshift);
+  gameClientState.client.powerupCshift(IT_QUAD, cshift);
   assert(
     cshift.destcolor.join() === "0,0,255" && cshift.percent === 30,
     "quad cshift " + JSON.stringify(cshift),
   );
-  game_client_state.client.powerupCshift(0, cshift);
+  gameClientState.client.powerupCshift(0, cshift);
   assert(cshift.percent === 0, "no powerup, no cshift");
 });
 

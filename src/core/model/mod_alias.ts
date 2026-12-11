@@ -58,7 +58,7 @@ import { comStripExtension } from "../common/path.ts";
 import { comEnsureFile, comFileExists, comFindFile } from "../pak/pak.ts";
 import { comErrorMessage } from "../pak/pak_format.ts";
 import { modelState } from "./model_state.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 
 const SIZEOF_MDL = 84;
 const SIZEOF_DALIASSKINTYPE = 4;
@@ -919,7 +919,7 @@ export function nameInList(list: string, name: string): boolean {
  * changes; because cvars here have no callbacks, `gl_mesh.ts`
  * `rSetupAliasFrame` reruns it when the list string differs from
  * `mod.extraFlagsList`. Also sets `mod.doublesize` and `mod.fulllight` from
- * `game_client_state.assets` so drawing compares no model names.
+ * `gameClientState.assets` so drawing compares no model names.
  * @see QuakeSpasm Quake/gl_model.c Mod_SetExtraFlags
  */
 export function modSetExtraFlags(mod: Model | null | undefined): void {
@@ -937,7 +937,7 @@ export function modSetExtraFlags(mod: Model | null | undefined): void {
 
   mod.extraFlagsList = nolerpList;
 
-  const assets = game_client_state.assets;
+  const assets = gameClientState.assets;
   mod.doublesize = assets.doubleSizeModels.includes(mod.name);
   mod.fulllight = assets.fullLightModels.includes(mod.name);
 }

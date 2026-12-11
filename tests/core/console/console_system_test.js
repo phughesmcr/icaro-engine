@@ -9,7 +9,7 @@ import { storageRegisterSettings } from "../../../src/platform/ports/storage_por
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { SizeBuf } from "../../../src/core/common/sizebuf.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
-import { game_client_state } from "../../../src/core/game/game_client.ts";
+import { gameClientState } from "../../../src/core/game/game_client.ts";
 import { createKeyState, keyState } from "../../../src/core/keys/key_state.ts";
 import {
   createKeyTables,
@@ -90,7 +90,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
   const savedRow = keyLines[savedEditLine].slice();
   const savedArgc = comArgsState.comArgc;
   const savedArgv = comArgsState.comArgv;
-  const savedClient = game_client_state.client;
+  const savedClient = gameClientState.client;
 
   let globalClientCalls = 0;
   try {
@@ -99,7 +99,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
     writeEditLine(keyLines, keyState, "global_prompt");
     comArgsState.comArgc = 3;
     comArgsState.comArgv = ["quake", "+echo", "global_arg"];
-    game_client_state.client = {
+    gameClientState.client = {
       menuMain: () => globalClientCalls++,
       endLoadingPlaque: () => globalClientCalls++,
       updateScreen: () => globalClientCalls++,
@@ -145,7 +145,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
     sys.cmds.executeString("stuffcmds");
     assertEqual(sys.cmds.cbuf.isEmpty(), true, "global com_args_state ignored");
 
-    // printf while signon != SIGNONS does not touch global game_client_state
+    // printf while signon != SIGNONS does not touch global gameClientState
     sys.con.printf("signon message\n");
     assertEqual(globalClientCalls, 0, "global game_client_state untouched");
   } finally {
@@ -156,7 +156,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
     keyLines[savedEditLine].set(savedRow);
     comArgsState.comArgc = savedArgc;
     comArgsState.comArgv = savedArgv;
-    game_client_state.client = savedClient;
+    gameClientState.client = savedClient;
   }
 });
 

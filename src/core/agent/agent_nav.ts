@@ -19,7 +19,7 @@ import {
   STAT_HEALTH,
   YAW,
 } from "../common/engine_defs.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import { cbufAddText, cbufExecute, cmdExecuteString } from "../console/cmd.ts";
 import { srcCommand } from "../console/cmd_state.ts";
 import { netCanSendMessage } from "../net/net_main.ts";
@@ -541,7 +541,7 @@ async function agentGotoNow(
         }
         if (
           shooting &&
-          game_client_state.agent.weaponLimit() === "ammo" &&
+          gameClientState.agent.weaponLimit() === "ammo" &&
           cl.stats[STAT_AMMO] <= 0
         ) {
           why = "out of ammo (it has to be shot)";
@@ -803,7 +803,7 @@ function agentUseAim(): boolean {
   const ed = agentUseEdict(useNum);
   if (ed === null || agentUseInLine(ed) === false) return false;
   if (
-    game_client_state.agent.weaponLimit() === "melee" &&
+    gameClientState.agent.weaponLimit() === "melee" &&
     Math.hypot(
         useTrace.endpos[0] - useEye[0],
         useTrace.endpos[1] - useEye[1],
@@ -933,7 +933,7 @@ function agentIsMonsterModel(ent: Entity): boolean {
   if (is === undefined) {
     const kind = agentModelKind(ent);
     is = kind !== null &&
-      game_client_state.agent.monsterKinds.has(kind);
+      gameClientState.agent.monsterKinds.has(kind);
     enemyModel.set(name, is);
   }
   return is;
@@ -1215,7 +1215,7 @@ async function agentAttackNow(target: number, opts: AgentAttackOpts) {
           break;
         }
 
-        if (game_client_state.agent.weaponLimit() === "melee") {
+        if (gameClientState.agent.weaponLimit() === "melee") {
           if (dist > ATTACK_AXE_REACH) {
             why = "out of reach (axe only: get within " + ATTACK_AXE_REACH +
               " units)";

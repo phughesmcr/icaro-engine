@@ -19,7 +19,7 @@ const cvar_registry = await import(
   "../../../src/core/console/cvar_registry.ts"
 );
 const host = await import("../../../src/core/host/host.ts");
-const { game_client_state } = await import(
+const { gameClientState } = await import(
   "../../../src/core/game/game_client.ts"
 );
 const pr_edict = await import("../../../src/core/progs/pr_edict.ts");
@@ -462,7 +462,7 @@ Deno.test("load refuses a save whose missing map has an unsafe name, before any 
 
 Deno.test("a level change asks for the loading plaque while still signed on (sv_main.c SV_SendReconnect)", async () => {
   const old = { state: client.cls.state, signon: client.cls.signon };
-  const oldClient = game_client_state.client;
+  const oldClient = gameClientState.client;
   const plaques = [];
   try {
     await TD_MountBase();
@@ -478,13 +478,13 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     });
     client.cls.state = client_host.ca_connected;
     client.cls.signon = 4;
-    game_client_state.client = {
+    gameClientState.client = {
       beginLoadingPlaque: () => plaques.push(client.cls.signon),
     };
     output(() => sv_main.svSpawnServer("start"));
     assertEqual(JSON.stringify(plaques), "[4]", "asked during the spawn");
   } finally {
-    game_client_state.client = oldClient;
+    gameClientState.client = oldClient;
     client.cls.state = old.state;
     client.cls.signon = old.signon;
     server.sv.active = false;

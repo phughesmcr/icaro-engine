@@ -27,7 +27,7 @@ import { srcCommand } from "../../../src/core/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
 import { STAT_HEALTH } from "../../../src/core/common/engine_defs.ts";
-import { game_client_state } from "../../../src/core/game/game_client.ts";
+import { gameClientState } from "../../../src/core/game/game_client.ts";
 import { keyEvent } from "../../../src/core/keys/keys.ts";
 import { hostWriteConfiguration } from "../../../src/core/host/host.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
@@ -81,7 +81,7 @@ conSetAgentHook(null);
 // vidGetPixelRatio reads it; after hostInit, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };
 
-const client = game_client_state.client;
+const client = gameClientState.client;
 
 function press(key) {
   keyEvent(key, true);
