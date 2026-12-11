@@ -882,6 +882,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   splats, the 20 s hold on splat marks, the deprecated key spellings, and
   effectinfo's unknown types, value counts, orientations, older names,
   `particlefont.txt` comments and zero `stretchfactor`.
+  Also `diesubrand`, and `r_effect`/`r_trail` assignments outlast a config
+  change.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

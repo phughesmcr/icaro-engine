@@ -334,7 +334,7 @@ prediction (below).
 | Rerelease builtins 79-81, ex_*  | yes             | yes            | yes             | yes                                               |
 | `str2chr`, `strconv`, trig, ... | no              | yes            | yes             | no (`PF_Fixme`)                                   |
 | FRIK_FILE, strbuf, tracebox     | no              | yes            | no              | no                                                |
-| CSQC                            | no              | yes            | no              | no                                                |
+| CSQC                            | no              | yes            | no              | HUD only (Ironwail's set, #510)                   |
 | `-quoth`, `-game` (multiple)    | yes             | yes            | yes             | no (finding 4)                                    |
 | BSP29, BSP2                     | yes             | yes            | yes             | yes                                               |
 | BSP 2PSB                        | yes             | yes            | yes             | no                                                |

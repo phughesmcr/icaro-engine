@@ -1243,7 +1243,7 @@ Deno.test("r_effect and r_trail give models their effects", () => {
     assertEqual(pscriptModelEffects("progs/lamp.mdl")?.replace, false, "lamp");
 
     pscriptClearParticles();
-    assertEqual(pscriptModelEffects("progs/flame.mdl"), undefined, "cleared");
+    assertEqual(pscriptModelEffects("progs/flame.mdl")?.emit, "flame", "kept");
   } finally {
     r_particledesc.string = saved;
     pscriptClearParticles();

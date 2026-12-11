@@ -150,7 +150,7 @@ export interface ModelEffects {
   forwards: boolean;
 }
 
-/** By model name */
+/** By model name. As in QSS they outlast the configs that gave them. */
 const modelEffects = new Map<string, ModelEffects>();
 
 /** Models that take none, as a large effect would show them through walls */
@@ -1190,7 +1190,6 @@ export function pscriptClearParticles(): void {
   emitters.clear();
   emitterWait.clear();
   pscriptClearDecals();
-  modelEffects.clear();
   types.clear();
   forgetLookups();
   loadedDesc = null;
