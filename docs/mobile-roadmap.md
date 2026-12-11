@@ -1,44 +1,10 @@
 # Mobile roadmap
 
-Built except item 23 (store wrappers); status and open work: [mobile](wiki/mobile.md). Full text with history: `git show fe7b366:docs/mobile-roadmap.md`. The bug table and items are
+Built except item 23 (store wrappers); status, open work and how the built items behave: [mobile](wiki/mobile.md). Full text with history: `git show fe7b366:docs/mobile-roadmap.md`. The bug table and items are
 the review and plan as written, before the fixes.
 
 Goal: make Icaro the most mobile-friendly Quake engine.
 
-## Status
-
-- **Tier 3** (each is web-only):
-  - 18, HUD layout editor: Edit Layout on the Touch Controls page, or
-    `touch_editlayout`, moves, resizes and hides FIRE, JUMP, the two weapon
-    buttons and DOWN. It adds up to 8 custom buttons that run any command (a
-    `+command` is held while pressed), and keeps up to 8 named profiles in
-    `localStorage` (`icaro_touch_layouts`; `touch_layout <name>` switches). The
-    move stick's zone can't be edited, the SAVE, LOAD, CON and CHAT bar buttons
-    can only be hidden, and the menu button can't be hidden or moved.
-  - 19, gyro modes: `touch_gyro` 2 (only while a finger aims) and 3 (only
-    while FIRE is held), with `touch_gyro_deadzone` and `touch_gyro_smooth`
-    (both default 0).
-  - 20, look curve: `touch_look_screen` (default 1) scales drag look by
-    screen size on touch-first devices whose short side is over 430 CSS px, so
-    phones are unchanged; `touch_look_accel` (default 0) adds acceleration.
-  - 21, bring your own data: Options → Game data (or `menu_gamedata`)
-    copies the player's own paks into OPFS, or IndexedDB where OPFS can't be
-    written, and mounts them in place of the fetched URLs. It imports and
-    exports saves, `config.cfg` and demos (`navigator.share` where the browser
-    takes the file, else a download).
-  - 22, dynamic resolution: `vid_dynres` (default 0) steps the 3D view's
-    drawing buffer between 1 and 0.5 times `?scale=` from a frame-time EMA. The
-    2D overlay stays sharp. It times frames on the frame loop's clock, averages
-    blocks of them, believes a faster rate only once about 2 s of blocks agree
-    on it, never expects faster than 60 Hz on touch-primary devices, and gives
-    the full scale back when two or more steps end at a floor that is no faster.
-  - 24, aim assist: the Touch Controls page's Aim Assist slider
-    (`touch_aimassist` 0–4, default 0) sets `sv_aim` (1 to 0.8; level 2 is
-    id's 0.93) and shows the level `sv_aim` is at. `sv_aim` defaults to 1
-    (autoaim off, as QuakeSpasm-Spiked); a saved level is applied at start.
-    Only the browser's own server reads `sv_aim`, so it does
-    nothing in a lobby room, and `pfAim` adjusts only pitch, so the help is
-    vertical.
 ## Confirmed bugs
 
 | #  | Bug                                                                                                                                                                                                                                                                                                                                                     | Evidence                                                                                                                       | Effort     |
