@@ -1,6 +1,6 @@
 // The base's generated 2D art for the console and screen (web-only tooling):
 // gfx/conback.lmp, and the gfx.wad lumps backtile, disc, net and turtle. All
-// of it is drawn by code (raster.js) in palette indices of LibreQuake's
+// of it is drawn by code (raster.js) in palette indices of Quake's
 // palette, the one the base ships: the blue-grey ramp is 32-47, the brown
 // ramp 16-31, the grey ramp 0-15, the orange ramp 80-111.
 //

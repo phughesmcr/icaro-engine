@@ -736,10 +736,13 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 8, 10, -1]) {
+  for (
+    const revision of [0, ICARO_REVISION - 1, ICARO_REVISION + 1, -1]
+  ) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
-      "Server uses Icaro revision " + revision + ", not 9. Update the client.",
+      "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
+        ". Update the client.",
     );
   }
   expectServerinfoError(

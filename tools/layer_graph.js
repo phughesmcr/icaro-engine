@@ -477,7 +477,7 @@ export const DUPLICATE_GLOBALS = [
   {
     why: PER_C_FILE,
     names: ["MAX_CLIP_PLANES", "STOP_EPSILON"],
-    files: ["src/core/client/pmove.ts", "src/core/server/sv_phys.ts"],
+    files: ["src/core/client/pmove.ts", "src/core/common/nq_phys.ts"],
   },
   {
     why: PER_C_FILE,
@@ -485,8 +485,8 @@ export const DUPLICATE_GLOBALS = [
     files: [
       "src/core/agent/nav.ts",
       "src/core/client/pmove.ts",
+      "src/core/common/nq_phys.ts",
       "src/core/server/sv_move.ts",
-      "src/core/server/sv_phys.ts",
     ],
   },
   {
