@@ -27,6 +27,7 @@ import { glUpdateTextureFiltering } from "./glquake.ts";
 import { glModelUploader } from "./gl_model_upload.ts";
 import { rWarpScreen } from "./gl_screenwarp.ts";
 import { rGammaCorrect } from "./gl_gamma.ts";
+import { rDraw2D } from "./gl_draw2d.ts";
 import { dynresHeld, vidDynResFrame } from "./vid_dynres.ts";
 import { partCapFrame } from "./r_part_cap.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
@@ -122,6 +123,7 @@ const renderer: Renderer = {
     rGammaCorrect();
     rGPUTimeEndFrame();
   },
+  draw2D: rDraw2D,
   readViewBuffers: rReadViewBuffers,
   textureModeChanged: glUpdateTextureFiltering,
   shutdown() {

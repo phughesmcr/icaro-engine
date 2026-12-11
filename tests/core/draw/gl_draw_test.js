@@ -22,6 +22,8 @@ Deno.test("Draw_Fill sets the palette colour and follows in-place palette change
       styles.push(v);
     },
     fillRect() {},
+    setTransform() {},
+    clearRect() {},
     getContext() {
       return this;
     },
@@ -102,3 +104,54 @@ Deno.test("Con_SetNotifyTop moves the notify lines below the buttons", () => {
     con.conSetNotifyTop(0);
   }
 });
+
+// r_draw2d 1: the drawing goes to the 2D command list instead of the overlay
+Deno.test("r_draw2d 1 appends fills, fades and clips to the command list", async () => {
+  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
+  const pal = new Uint8Array(768);
+  pal.set([10, 20, 30], 5 * 3);
+  draw.drawSetExternals({ hostBasepal: pal });
+  draw.r_draw2d.value = 1;
+  try {
+    draw.drawBeginFrame();
+    const scale = draw.drawGetUIScale();
+    draw.drawFill(2, 3, 4, 5, 5);
+    assertGpuFill(d2dList, 0, [2 * scale, 3 * scale], [10, 20, 30, 255]);
+
+    draw.drawSetAlpha(0.5);
+    draw.drawFill(0, 0, 1, 1, 5);
+    draw.drawSetAlpha(1);
+    if (d2dList.color[16 + 3] !== 128) {
+      throw new Error("alpha byte " + d2dList.color[16 + 3]);
+    }
+
+    draw.drawSetClipRect(0, 0, 10, 10);
+    draw.drawFill(0, 0, 1, 1, 5);
+    draw.drawResetClipping();
+    draw.drawFill(0, 0, 1, 1, 5);
+    if (d2dList.batchCount !== 3) {
+      throw new Error("batches " + d2dList.batchCount);
+    }
+
+    draw.drawFadeScreen();
+    if (d2dList.color[(d2dList.quads - 1) * 16 + 3] !== 204) {
+      throw new Error("fade alpha");
+    }
+
+    // a new frame starts the list over
+    draw.drawBeginFrame();
+    if (d2dList.quads !== 0) throw new Error("not emptied");
+  } finally {
+    draw.r_draw2d.value = 0; // the file's fake overlay has no setTransform
+  }
+});
+
+function assertGpuFill(list, quad, [x, y], rgba) {
+  if (list.pos[quad * 8] !== x || list.pos[quad * 8 + 1] !== y) {
+    throw new Error(
+      "fill at " + list.pos[quad * 8] + "," + list.pos[quad * 8 + 1],
+    );
+  }
+  const got = Array.from(list.color.subarray(quad * 16, quad * 16 + 4));
+  if (got.join() !== rgba.join()) throw new Error("colour " + got);
+}

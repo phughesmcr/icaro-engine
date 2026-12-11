@@ -11,9 +11,11 @@
 // canvas.
 
 import {
+  drawGetAlpha,
   drawGetCanvasScale,
-  drawGetOverlayCanvas,
+  drawSetAlpha,
   drawSetCanvasScale,
+  drawSubPicScaled,
 } from "../../core/draw/gl_draw.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
@@ -137,25 +139,20 @@ function sbar2DrawSubPic(
   th: number,
   alpha: number,
 ) {
-  if (pic == null || pic.canvas == null) return;
-  const canvas = drawGetOverlayCanvas();
-  if (canvas === null) return;
-  // drawInit took this canvas's 2D context, so getContext returns it
-  const ctx = canvas.getContext("2d")!;
-  const oldAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
-  ctx.drawImage(
-    pic.canvas,
-    s * pic.width,
-    t * pic.height,
-    sw * pic.width,
-    th * pic.height,
+  if (pic == null) return;
+  drawSubPicScaled(
     x,
     y,
     w,
     h,
+    pic,
+    s,
+    t,
+    sw,
+    th,
+    null,
+    alpha > 0 ? (alpha < 1 ? alpha : 1) : 0,
   );
-  ctx.globalAlpha = oldAlpha;
 }
 
 /** Ironwail's weapon flash frame: 0 owned, 1 active, 2-6 just picked up */
@@ -473,18 +470,14 @@ function sbar2DrawPicAlpha(
   alpha: number,
 ) {
   if (pic == null) return;
-  const canvas = drawGetOverlayCanvas();
-  if (canvas === null) return;
-  // drawInit took this canvas's 2D context, so getContext returns it
-  const ctx = canvas.getContext("2d")!;
-  const oldAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha > 0 ? alpha : 0;
+  const oldAlpha = drawGetAlpha();
+  drawSetAlpha(alpha > 0 ? alpha : 0);
   qcServices.drawPic(
     x + ((_vid.width - 320) >> 1),
     y + _vid.height - SBAR_HEIGHT,
     pic,
   );
-  ctx.globalAlpha = oldAlpha;
+  drawSetAlpha(oldAlpha);
 }
 
 /**

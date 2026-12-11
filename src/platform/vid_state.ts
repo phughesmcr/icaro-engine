@@ -158,6 +158,8 @@ export interface RendererLike {
     minDepth?: number,
     maxDepth?: number,
   ): void;
+  setScissor(x: number, y: number, width: number, height: number): void;
+  setScissorTest(enable: boolean): void;
   getViewport(target: RendererViewportLike): RendererViewportLike;
   getCurrentViewport?(target: RendererViewportLike): RendererViewportLike;
   getDrawingBufferSize(target: RendererSizeLike): RendererSizeLike;

@@ -7,9 +7,10 @@
 import { cmdAddCommand } from "../../core/console/cmd.ts";
 import { skill, teamplay } from "../../core/server/server.ts";
 import {
+  drawGetAlpha,
   drawGetCanvasScale,
-  drawGetOverlayCanvas,
   drawResetClipping,
+  drawSetAlpha,
   drawSetCanvasScale,
   drawSetClipRect,
   drawSetExternals,
@@ -328,15 +329,10 @@ function sbarDrawPicAlpha(
     return;
   }
 
-  const canvas = drawGetOverlayCanvas();
-  if (canvas === null) return;
-
-  // drawInit took this canvas's 2D context, so getContext returns it
-  const ctx = canvas.getContext("2d")!;
-  const oldAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha > 0 ? alpha : 0;
+  const oldAlpha = drawGetAlpha();
+  drawSetAlpha(alpha > 0 ? alpha : 0);
   sbarDrawPic(x, y, pic);
-  ctx.globalAlpha = oldAlpha;
+  drawSetAlpha(oldAlpha);
 }
 
 /**

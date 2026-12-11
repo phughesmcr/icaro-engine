@@ -496,6 +496,7 @@ function counting_renderer(count) {
     beginView: () => 0,
     renderView: () => {},
     endFrame: () => count.frames++,
+    draw2D: () => {},
     readViewBuffers: (width, height) => {
       count.reads.push([width, height]);
       // not ready the first time, as during a level's warm-up

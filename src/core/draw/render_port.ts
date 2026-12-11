@@ -316,6 +316,11 @@ export interface Renderer {
   /** scrUpdateScreen tail: rWarpScreen then rGammaCorrect. */
   endFrame(frame: RenderFrame): void;
   /**
+   * scrUpdateScreen tail: draws the frame's 2D command list (draw2d.ts) over
+   * the finished view. Nothing when the list is empty.
+   */
+  draw2D(): void;
+  /**
    * Web-only: draws the last view's scene once more, off screen, and reads its
    * depth and entity labels back. Call it after a draw. Null while the view
    * can't be drawn (a level's warm-up, no view yet, WebXR). Costs nothing

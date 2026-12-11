@@ -34,6 +34,20 @@ import {
   glTexFilter,
 } from "./gl_texfilter.ts";
 import { conState } from "../console/con_state.ts";
+import {
+  D2D_WHITE,
+  d2dBeginFrame,
+  d2dCreateImage,
+  d2dDrawImage,
+  d2dFillRect,
+  type D2DImage,
+  d2dResetClip,
+  d2dRGBA,
+  d2dSetAlpha,
+  d2dSetClip,
+  d2dSetScale,
+  d2dWriteImage,
+} from "./draw2d.ts";
 import { gameClientState } from "../game/game_client.ts";
 import { imageFindExternal, imageLoadExternal } from "./image.ts";
 import { type DecodedImage, imageLoadTGA } from "./image.ts";
@@ -47,6 +61,8 @@ export interface GLPic {
   width: number;
   height: number;
   canvas: HTMLCanvasElement | null;
+  /** The pic's texels in the 2D command list's pages (draw2d.ts) */
+  image?: D2DImage;
   /** No loader sets it; drawPic draws it for a pic that has one */
   imageData?: ImageData;
 }
@@ -61,6 +77,7 @@ let overlayCtx: CanvasRenderingContext2D | null = null;
 
 // Charset
 let charCanvas: HTMLCanvasElement | null = null;
+let charImage: D2DImage | null = null;
 // gl_draw.c draw_chars: the conchars lump's palette indices, kept for
 // Draw_CharToConback. C turns its 0s into 255 in place; this copy is left
 // as loaded, and drawCharToConback skips both.
@@ -82,6 +99,22 @@ let d8to24table: Uint32Array | null = null;
 // Renderer.textureModeChanged (glUpdateTextureFiltering): re-filters the
 // loaded textures after gl_texturemode. Null until the client sets it.
 let _textureModeChanged: (() => void) | null = null;
+
+/**
+ * Icaro: 1 draws the HUD, menus and console through the 2D command list
+ * (draw2d.ts) and the renderer's 2D pass; 0 draws them on the Canvas 2D
+ * overlay. Read once a frame, in drawBeginFrame.
+ */
+export const r_draw2d = {
+  name: "r_draw2d",
+  string: "0",
+  value: 0,
+};
+
+// This frame's r_draw2d, so a frame is drawn one way throughout
+let _gpu = false;
+// The alpha of the 2D drawing that follows (drawSetAlpha), for the command list
+let _curAlpha = 1;
 
 // UI SCALING
 //
@@ -202,8 +235,9 @@ export function drawSetCanvasScale(value: number): void {
   _canvasScale = value > 0 ? drawGetCanvasScale(value) : 0;
   _calculateUIScale();
 
+  const scale = _canvasScale > 0 ? _canvasScale : _uiScale;
+  d2dSetScale(scale);
   if (overlayCtx !== null) {
-    const scale = _canvasScale > 0 ? _canvasScale : _uiScale;
     overlayCtx.setTransform(scale, 0, 0, scale, 0, 0);
   }
 }
@@ -428,12 +462,7 @@ function _loadCharset() {
 
   const charWidth = 128;
   const charHeight = 128;
-  const cs = document.createElement("canvas");
-  cs.width = charWidth;
-  cs.height = charHeight;
-  const ctx = cs.getContext("2d")!; // a new canvas has a 2D context
-  const imageData = ctx.createImageData(charWidth, charHeight);
-  const pixels = imageData.data;
+  const pixels = new Uint8Array(charWidth * charHeight * 4);
 
   for (let i = 0; i < charWidth * charHeight; i++) {
     // C turns index 0 into 255 (Draw_Init) and uploads through GL_Upload8,
@@ -446,8 +475,8 @@ function _loadCharset() {
     pixels[i * 4 + 3] = palIdx === 255 ? 0 : 255;
   }
 
-  _putPixels(cs, imageData);
-  charCanvas = cs;
+  charCanvas = _canvasOf(charWidth, charHeight, pixels);
+  charImage = d2dCreateImage(charWidth, charHeight, pixels);
   drawChars = data;
 }
 
@@ -534,13 +563,13 @@ function _loadConback() {
   ).slice();
   drawConbackVersion(pixels, width, height, drawChars);
 
-  const cs = _qpicToCanvas(width, height, pixels, false);
-  if (cs === null) return;
+  const pic = _qpic(width, height, pixels, false);
 
   conback = {
     width: _vid.width,
     height: _vid.height,
-    canvas: cs,
+    canvas: pic.canvas,
+    image: pic.image,
   };
 }
 
@@ -608,6 +637,24 @@ export function drawBeginFrame(): void {
   // clear below
   drawResetClipping();
 
+  const gpu = r_draw2d.value !== 0;
+  if (gpu !== _gpu && overlayCtx !== null) {
+    // the overlay shows nothing of the frames the list drew
+    overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+    overlayCtx.clearRect(0, 0, overlayCanvas!.width, overlayCanvas!.height);
+  }
+  _gpu = gpu;
+
+  // The list starts over whichever way this frame draws: a frame the overlay
+  // draws has none, and the renderer's pass finds it empty
+  _canvasScale = 0;
+  _calculateUIScale();
+  d2dBeginFrame(_physicalWidth, _physicalHeight);
+  d2dSetScale(_uiScale);
+  _curAlpha = 1;
+
+  if (_gpu) return;
+
   if (overlayCtx !== null) {
     // Reset transform and clear
     overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -632,7 +679,7 @@ export function drawBeginFrame(): void {
  * @see WinQuake/gl_draw.c Draw_Character
  */
 export function drawCharacter(x: number, y: number, num: number): void {
-  if (overlayCtx === null) return;
+  if (!_gpu && overlayCtx === null) return;
 
   num &= 255;
 
@@ -642,6 +689,25 @@ export function drawCharacter(x: number, y: number, num: number): void {
     return; // totally off screen
   }
 
+  if (_gpu) {
+    if (charImage !== null) {
+      d2dDrawImage(
+        charImage,
+        (num & 15) * 8,
+        (num >> 4) * 8,
+        8,
+        8,
+        x,
+        y,
+        8,
+        8,
+        D2D_WHITE,
+      );
+    }
+    return;
+  }
+  const ctx = overlayCtx!; // checked above
+
   // Draw character using the charset texture
   // The charset is a 16x16 grid of 8x8 characters (256 total)
   // Characters 0-127 are normal, 128-255 are the alternate (brown/gold) set
@@ -650,7 +716,7 @@ export function drawCharacter(x: number, y: number, num: number): void {
     const row = num >> 4; // num is 0..255
     const col = num & 15;
 
-    overlayCtx.drawImage(
+    ctx.drawImage(
       charCanvas,
       col * 8,
       row * 8,
@@ -665,12 +731,12 @@ export function drawCharacter(x: number, y: number, num: number): void {
     // Fallback: render as text
     const charCode = num & 127;
     const isAlt = num > 127;
-    overlayCtx.fillStyle = isAlt ? "#ff8800" : "#ffffff";
-    overlayCtx.font = "8px monospace";
-    overlayCtx.textBaseline = "top";
+    ctx.fillStyle = isAlt ? "#ff8800" : "#ffffff";
+    ctx.font = "8px monospace";
+    ctx.textBaseline = "top";
 
     if (charCode >= 32 && charCode < 127) {
-      overlayCtx.fillText(String.fromCharCode(charCode), x, y);
+      ctx.fillText(String.fromCharCode(charCode), x, y);
     }
   }
 }
@@ -696,7 +762,26 @@ export function drawAltString(x: number, y: number, str: string): void {
 
 /** @see WinQuake/gl_draw.c Draw_Pic */
 export function drawPic(x: number, y: number, pic: GLPic | null): void {
-  if (overlayCtx === null || pic === null) return;
+  if (pic === null) return;
+
+  if (_gpu) {
+    if (pic.image !== undefined) {
+      d2dDrawImage(
+        pic.image,
+        0,
+        0,
+        pic.width,
+        pic.height,
+        x,
+        y,
+        pic.width,
+        pic.height,
+        D2D_WHITE,
+      );
+    }
+    return;
+  }
+  if (overlayCtx === null) return;
 
   if (pic.canvas !== null) {
     overlayCtx.drawImage(pic.canvas, x, y);
@@ -730,6 +815,24 @@ export function drawSubPic(
 ): void {
   if (x < 0 || y < 0 || pic == null) return;
 
+  if (_gpu) {
+    if (pic.image !== undefined) {
+      d2dDrawImage(
+        pic.image,
+        0,
+        srcY,
+        pic.width,
+        srcH,
+        x,
+        y,
+        pic.width,
+        srcH,
+        D2D_WHITE,
+      );
+    }
+    return;
+  }
+
   if (pic.canvas !== null) {
     // read unchecked: menus draw only after drawInit
     overlayCtx!.drawImage(
@@ -759,10 +862,12 @@ let menuplyrPixels: Uint8Array | null = null;
 let menuplyrWidth = 0;
 let menuplyrHeight = 0;
 
-// Cached canvas/context/imagedata for drawTransPicTranslate (Golden Rule #4)
+// Cached pixels, canvas and 2D page for drawTransPicTranslate (Golden Rule #4)
+const _transPixels = new Uint8Array(64 * 64 * 4);
 let _transCanvas: HTMLCanvasElement | null = null;
 let _transCtx: CanvasRenderingContext2D | null = null;
 let _transImageData: ImageData | null = null;
+let _transImage: D2DImage | null = null;
 
 /** @see WinQuake/gl_draw.c Draw_TransPicTranslate */
 export function drawTransPicTranslate(
@@ -772,26 +877,16 @@ export function drawTransPicTranslate(
   translation: Uint8Array,
 ): void {
   if (menuplyrPixels == null || pic == null) return;
-  if (overlayCtx == null) return;
+  if (!_gpu && overlayCtx == null) return;
 
   const pal = d8to24table || vidD8to24table;
   if (pal == null) return;
-
-  // Create or reuse cached canvas
-  if (_transCanvas == null) {
-    _transCanvas = document.createElement("canvas");
-    _transCanvas.width = 64;
-    _transCanvas.height = 64;
-    _transCtx = _transCanvas.getContext("2d")!; // a new canvas has a 2D context
-    _transImageData = _transCtx.createImageData(64, 64);
-  }
 
   // The original C code resamples the menuplyr pic to 64x64.
   // menuplyr.lmp is typically larger, so we scale down.
   const srcW = menuplyrWidth;
   const srcH = menuplyrHeight;
-  // _transCtx and _transImageData are made with _transCanvas above
-  const dest = _transImageData!.data;
+  const dest = _transPixels;
 
   for (let v = 0; v < 64; v++) {
     const srcRow = ((v * srcH) >> 6) * srcW;
@@ -818,10 +913,40 @@ export function drawTransPicTranslate(
     }
   }
 
+  if (_gpu) {
+    if (_transImage === null) _transImage = d2dCreateImage(64, 64, null, true);
+    d2dWriteImage(_transImage, dest);
+    // stretched to the pic's size, matching the original GL quad
+    d2dDrawImage(
+      _transImage,
+      0,
+      0,
+      64,
+      64,
+      x,
+      y,
+      pic.width,
+      pic.height,
+      D2D_WHITE,
+    );
+    return;
+  }
+
+  // Create or reuse cached canvas
+  if (_transCanvas == null) {
+    _transCanvas = document.createElement("canvas");
+    _transCanvas.width = 64;
+    _transCanvas.height = 64;
+    _transCtx = _transCanvas.getContext("2d")!; // a new canvas has a 2D context
+    _transImageData = _transCtx.createImageData(64, 64);
+  }
+
+  // _transCtx and _transImageData are made with _transCanvas above
+  _transImageData!.data.set(dest);
   _transCtx!.putImageData(_transImageData!, 0, 0);
 
   // Draw at (x, y) stretched to pic dimensions, matching original GL quad
-  overlayCtx.drawImage(_transCanvas, x, y, pic.width, pic.height);
+  overlayCtx!.drawImage(_transCanvas, x, y, pic.width, pic.height);
 }
 
 /**
@@ -844,7 +969,7 @@ export const scr_conalpha = {
  * @see WinQuake/gl_draw.c Draw_ConsoleBackground
  */
 export function drawConsoleBackground(lines: number): void {
-  if (overlayCtx === null) return;
+  if (!_gpu && overlayCtx === null) return;
 
   let alpha;
   if (scr_conalpha.value < 0) {
@@ -857,11 +982,34 @@ export function drawConsoleBackground(lines: number): void {
     if (!(alpha > 0)) return;
   }
 
-  const oldAlpha = overlayCtx.globalAlpha;
-  overlayCtx.globalAlpha = alpha;
+  if (_gpu) {
+    d2dSetAlpha(alpha);
+    if (conback !== null && conback.image !== undefined) {
+      d2dDrawImage(
+        conback.image,
+        0,
+        0,
+        conback.image.width,
+        conback.image.height,
+        0,
+        lines - _vid.height,
+        _vid.width,
+        _vid.height,
+        D2D_WHITE,
+      );
+    } else {
+      // Fallback: solid black background
+      d2dFillRect(0, 0, _vid.width, lines, d2dRGBA(0, 0, 0, 255));
+    }
+    d2dSetAlpha(_curAlpha);
+    return;
+  }
+  const overlayCtx_ = overlayCtx!; // checked above
+  const oldAlpha = overlayCtx_.globalAlpha;
+  overlayCtx_.globalAlpha = alpha;
 
   if (conback !== null && conback.canvas !== null) {
-    overlayCtx.drawImage(
+    overlayCtx_.drawImage(
       conback.canvas,
       0,
       lines - _vid.height,
@@ -870,11 +1018,11 @@ export function drawConsoleBackground(lines: number): void {
     );
   } else {
     // Fallback: solid black background
-    overlayCtx.fillStyle = "rgb(0, 0, 0)";
-    overlayCtx.fillRect(0, 0, _vid.width, lines);
+    overlayCtx_.fillStyle = "rgb(0, 0, 0)";
+    overlayCtx_.fillRect(0, 0, _vid.width, lines);
   }
 
-  overlayCtx.globalAlpha = oldAlpha;
+  overlayCtx_.globalAlpha = oldAlpha;
 }
 
 let _tilePattern: CanvasPattern | null = null; // of drawBacktile (drawTileClear)
@@ -907,6 +1055,10 @@ export function drawTileClear(
   w: number,
   h: number,
 ): void {
+  if (_gpu) {
+    _tileClearGpu(x, y, w, h);
+    return;
+  }
   if (overlayCtx === null) return;
 
   if (drawBacktile !== null && drawBacktile.canvas !== null) {
@@ -929,6 +1081,46 @@ export function drawTileClear(
   }
 }
 
+/**
+ * drawTileClear for the command list: the tile's quads, each cut at the
+ * rectangle's edges. The tile starts at the screen's top left, as the canvas's
+ * pattern does.
+ */
+function _tileClearGpu(x: number, y: number, w: number, h: number) {
+  const tile = drawBacktile !== null ? drawBacktile.image : undefined;
+  if (tile === undefined) {
+    d2dFillRect(x, y, w, h, d2dRGBA(0x20, 0x20, 0x20, 255));
+    return;
+  }
+
+  const tw = tile.width;
+  const th = tile.height;
+  if (!(w > 0 && h > 0 && tw > 0 && th > 0)) return;
+
+  const x1 = x + w;
+  const y1 = y + h;
+  for (let ty = Math.floor(y / th) * th; ty < y1; ty += th) {
+    const top = ty < y ? y : ty;
+    const bottom = ty + th > y1 ? y1 : ty + th;
+    for (let tx = Math.floor(x / tw) * tw; tx < x1; tx += tw) {
+      const left = tx < x ? x : tx;
+      const right = tx + tw > x1 ? x1 : tx + tw;
+      d2dDrawImage(
+        tile,
+        left - tx,
+        top - ty,
+        right - left,
+        bottom - top,
+        left,
+        top,
+        right - left,
+        bottom - top,
+        D2D_WHITE,
+      );
+    }
+  }
+}
+
 const _fillKeys = new Int32Array(256); // 0 = not built yet
 const _fillStyles = new Array(256).fill("");
 
@@ -943,6 +1135,25 @@ export function drawFill(
   h: number,
   c: number,
 ): void {
+  if (_gpu) {
+    if (hostBasepal !== null && c >= 0 && c < 256) {
+      d2dFillRect(
+        x,
+        y,
+        w,
+        h,
+        d2dRGBA(
+          hostBasepal[c * 3],
+          hostBasepal[c * 3 + 1],
+          hostBasepal[c * 3 + 2],
+          255,
+        ),
+      );
+    } else {
+      d2dFillRect(x, y, w, h, D2D_WHITE);
+    }
+    return;
+  }
   if (overlayCtx === null) return;
 
   if (hostBasepal !== null && c >= 0 && c < 256) {
@@ -967,10 +1178,14 @@ export function drawFill(
 
 /** @see WinQuake/gl_draw.c Draw_FadeScreen */
 export function drawFadeScreen(): void {
-  if (overlayCtx === null) return;
-
-  overlayCtx.fillStyle = "rgba(0, 0, 0, 0.8)";
-  overlayCtx.fillRect(0, 0, _vid.width, _vid.height);
+  if (_gpu) {
+    d2dFillRect(0, 0, _vid.width, _vid.height, d2dRGBA(0, 0, 0, 204));
+  } else if (overlayCtx !== null) {
+    overlayCtx.fillStyle = "rgba(0, 0, 0, 0.8)";
+    overlayCtx.fillRect(0, 0, _vid.width, _vid.height);
+  } else {
+    return;
+  }
 
   if (_sbarChanged !== null) _sbarChanged();
 }
@@ -994,12 +1209,19 @@ export function drawEndDisc(): void {
   // Nothing to do in GL mode
 }
 
+/** The alpha drawSetAlpha set last */
+export function drawGetAlpha(): number {
+  return _curAlpha;
+}
+
 /**
  * Sets the alpha of the 2D drawing that follows (the console's fading notify
  * lines); the caller puts 1 back.
  * @see Ironwail Quake/gl_draw.c GL_SetCanvasColor
  */
 export function drawSetAlpha(alpha: number): void {
+  _curAlpha = alpha;
+  d2dSetAlpha(alpha);
   if (overlayCtx !== null) overlayCtx.globalAlpha = alpha;
 }
 
@@ -1016,6 +1238,11 @@ export function drawSetClipRect(
   width: number,
   height: number,
 ): void {
+  if (_gpu) {
+    d2dSetClip(x, y, width, height);
+    _clipping = true;
+    return;
+  }
   if (overlayCtx === null) return;
 
   if (_clipping) overlayCtx.restore(); // a scissor replaces the last one; keep save/restore balanced
@@ -1029,9 +1256,13 @@ export function drawSetClipRect(
 // Draw_ResetClipping -- Ironwail
 /** @see Ironwail Quake/gl_draw.c Draw_ResetClipping */
 export function drawResetClipping(): void {
-  if (overlayCtx === null || !_clipping) return;
+  if (!_clipping) return;
 
-  overlayCtx.restore();
+  if (_gpu) {
+    d2dResetClip();
+  } else if (overlayCtx !== null) {
+    overlayCtx.restore();
+  }
   _clipping = false;
 }
 
@@ -1042,6 +1273,16 @@ export function drawResetClipping(): void {
 // floats of 0..1 and alpha one, rounded to bytes as GL_SetCanvasColor does.
 // Ironwail ignores the builtins' drawflag, and so do these. The classic HUD and
 // menus keep their own functions above.
+
+/** The vertex colour of a CSQC colour (0..1 floats, or null for white) and alpha */
+function _exColor(rgb: ArrayLike<number> | null, alpha: number): number {
+  return rgb === null ? d2dRGBA(255, 255, 255, drawTintByte(alpha)) : d2dRGBA(
+    drawTintByte(rgb[0]),
+    drawTintByte(rgb[1]),
+    drawTintByte(rgb[2]),
+    drawTintByte(alpha),
+  );
+}
 
 /**
  * Draws a source rectangle of a canvas into (x, y, w, h), multiplied by rgb
@@ -1087,6 +1328,24 @@ export function drawSubPicScaled(
   rgb: ArrayLike<number> | null,
   alpha: number,
 ): void {
+  if (_gpu) {
+    if (pic === null || pic.image === undefined || !(alpha > 0)) return;
+    d2dSetAlpha(1); // the colour's alpha replaces the canvas's
+    d2dDrawImage(
+      pic.image,
+      s1 * pic.width,
+      t1 * pic.height,
+      sw * pic.width,
+      th * pic.height,
+      x,
+      y,
+      w,
+      h,
+      _exColor(rgb, alpha),
+    );
+    d2dSetAlpha(_curAlpha);
+    return;
+  }
   if (overlayCtx === null || pic === null || pic.canvas === null) return;
   if (!(alpha > 0)) return;
 
@@ -1145,11 +1404,34 @@ export function drawCharacterEx(
   rgb: ArrayLike<number>,
   alpha: number,
 ): void {
+  if (_gpu) {
+    if (charImage === null || !(alpha > 0) || y <= -h) return;
+    _glyphGpu(charImage, x, y, w, h, num, _exColor(rgb, alpha));
+    return;
+  }
   if (overlayCtx === null || charCanvas === null) return;
   if (!(alpha > 0) || y <= -h) return; // y: totally off screen
 
   const chars = drawTintGet(charCanvas, drawTintPack(rgb));
   _drawGlyph(overlayCtx, chars, x, y, w, h, num, alpha);
+}
+
+/** One glyph's quad for the command list: _drawGlyph's, in a colour */
+function _glyphGpu(
+  chars: D2DImage,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  num: number,
+  rgba: number,
+) {
+  num &= 255;
+  if ((num & 0x7f) === 32) return;
+
+  d2dSetAlpha(1); // the colour's alpha replaces the canvas's
+  d2dDrawImage(chars, (num & 15) * 8, (num >> 4) * 8, 8, 8, x, y, w, h, rgba);
+  d2dSetAlpha(_curAlpha);
 }
 
 /** str from its index start, each character ORed with mask, w apart */
@@ -1164,6 +1446,15 @@ function _drawStringFrom(
   rgb: ArrayLike<number>,
   alpha: number,
 ) {
+  if (_gpu) {
+    if (charImage === null || !(alpha > 0) || y <= -h) return;
+    const rgba = _exColor(rgb, alpha);
+    for (let i = start; i < str.length; i++) {
+      _glyphGpu(charImage, x, y, w, h, str.charCodeAt(i) | mask, rgba);
+      x += w;
+    }
+    return;
+  }
   if (overlayCtx === null || charCanvas === null) return;
   if (!(alpha > 0) || y <= -h) return;
 
@@ -1235,6 +1526,13 @@ export function drawFillEx(
   rgb: ArrayLike<number>,
   alpha: number,
 ): void {
+  if (_gpu) {
+    if (!(alpha > 0)) return;
+    d2dSetAlpha(1); // the colour's alpha replaces the canvas's
+    d2dFillRect(x, y, w, h, _exColor(rgb, alpha));
+    d2dSetAlpha(_curAlpha);
+    return;
+  }
   if (overlayCtx === null || !(alpha > 0)) return;
 
   const oldAlpha = overlayCtx.globalAlpha;
@@ -1304,12 +1602,14 @@ function _externalPicSize(
   return { width, height };
 }
 
-/** Draws a decoded image on a pic's canvas */
-function _putImage(canvas: HTMLCanvasElement, image: DecodedImage) {
+/** Draws a decoded image on a pic's canvas and in its 2D page */
+function _putImage(pic: GLPic, image: DecodedImage) {
+  const canvas = pic.canvas!; // _loadExternalPic made it
   const ctx = canvas.getContext("2d")!; // a new canvas has a 2D context
   const imageData = ctx.createImageData(image.width, image.height);
   imageData.data.set(image.data);
   _putPixels(canvas, imageData);
+  if (pic.image !== undefined) d2dWriteImage(pic.image, image.data);
 }
 
 /**
@@ -1354,17 +1654,23 @@ function _loadExternalPic(
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;
+  const pic: GLPic = {
+    width: size.width,
+    height: size.height,
+    canvas,
+    image: d2dCreateImage(size.width, size.height),
+  };
   if (image !== null) {
-    _putImage(canvas, image);
+    _putImage(pic, image);
   } else {
     imageLoadExternal(filename).then((decoded) => {
       if (decoded !== null && _qcpics.get(name) === entry) {
-        _putImage(canvas, decoded);
+        _putImage(pic, decoded);
       }
     });
   }
 
-  return { width: size.width, height: size.height, canvas };
+  return pic;
 }
 
 /**
@@ -1465,23 +1771,17 @@ export function glSet2D(): void {
 }
 
 /**
- * Convert palette-indexed GLPic pixel data to a canvas.
+ * Convert palette-indexed GLPic pixel data to RGBA texels.
  * If alpha is true, palette index 255 is treated as transparent.
  */
-function _qpicToCanvas(
+function _qpicToRGBA(
   width: number,
   height: number,
   data: Uint8Array,
   alpha: boolean,
-) {
+): Uint8Array {
   const pal = d8to24table ?? vidD8to24table;
-
-  const cs = document.createElement("canvas");
-  cs.width = width;
-  cs.height = height;
-  const ctx = cs.getContext("2d")!; // a new canvas has a 2D context
-  const imageData = ctx.createImageData(width, height);
-  const pixels = imageData.data;
+  const pixels = new Uint8Array(width * height * 4);
 
   for (let i = 0; i < width * height; i++) {
     // GL_Upload8 copies d8to24table[ p ] for every texel: index 255
@@ -1494,8 +1794,39 @@ function _qpicToCanvas(
     pixels[i * 4 + 3] = alpha && palIdx === 255 ? 0 : 255;
   }
 
+  return pixels;
+}
+
+/** A canvas holding the texels, drawn again after a lost context */
+function _canvasOf(
+  width: number,
+  height: number,
+  rgba: Uint8Array,
+): HTMLCanvasElement {
+  const cs = document.createElement("canvas");
+  cs.width = width;
+  cs.height = height;
+  const ctx = cs.getContext("2d")!; // a new canvas has a 2D context
+  const imageData = ctx.createImageData(width, height);
+  imageData.data.set(rgba);
   _putPixels(cs, imageData);
   return cs;
+}
+
+/** A pic of palette-indexed pixels, as a canvas and in the 2D pages */
+function _qpic(
+  width: number,
+  height: number,
+  data: Uint8Array,
+  alpha: boolean,
+): GLPic {
+  const rgba = _qpicToRGBA(width, height, data, alpha);
+  return {
+    width,
+    height,
+    canvas: _canvasOf(width, height, rgba),
+    image: d2dCreateImage(width, height, rgba),
+  };
 }
 
 /**
@@ -1518,10 +1849,22 @@ export function drawCachePicFromPNG(
         drawTintInvalidate();
       });
 
+      // the page gets the texels the browser decoded
+      const texels = cs.getContext("2d")!.getImageData(
+        0,
+        0,
+        img.width,
+        img.height,
+      ).data;
       const pic: GLPic = {
         width: img.width,
         height: img.height,
         canvas: cs,
+        image: d2dCreateImage(
+          img.width,
+          img.height,
+          new Uint8Array(texels.buffer, texels.byteOffset, texels.length),
+        ),
       };
 
       cachepics.set(path, pic);
@@ -1575,13 +1918,7 @@ export function drawCachePic(path: string): GLPic | null {
     menuplyrHeight = height;
   }
 
-  const cs = _qpicToCanvas(width, height, pixels, true);
-
-  const pic: GLPic = {
-    width: width,
-    height: height,
-    canvas: cs,
-  };
+  const pic = _qpic(width, height, pixels, true);
 
   cachepics.set(path, pic);
   return pic;
@@ -1622,13 +1959,7 @@ export function drawPicFromWad(name: string): GLPic | null {
     width * height,
   );
 
-  const cs = _qpicToCanvas(width, height, pixels, true);
-
-  const pic: GLPic = {
-    width: width,
-    height: height,
-    canvas: cs,
-  };
+  const pic = _qpic(width, height, pixels, true);
 
   cachepics.set(name, pic);
   return pic;

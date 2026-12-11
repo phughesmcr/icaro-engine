@@ -39,6 +39,9 @@ function fakeCanvas() {
   };
   const ctx = {
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    getImageData: (_x, _y, w, h) => ({
+      data: new Uint8ClampedArray(w * h * 4),
+    }),
     putImageData(image) {
       canvas.bitmap = image.data.join(",");
     },
