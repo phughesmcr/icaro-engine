@@ -1,0 +1,123 @@
+# Renderer
+
+Drawing the world, models, sky, water, lights, particles and the 2D layer, on
+Three.js's `WebGPURenderer` with a WebGL2 fallback. Loading models is on
+[model](model.md), the screen and HUD on [client](client.md), and WebXR on
+[mobile](mobile.md).
+
+## In the code
+
+- `src/render/`: `gl_*.ts`, `r_part*.ts`; `src/app/render_browser.ts`.
+- `src/core/draw/`: 2D drawing, images, fog and WAD files.
+- `src/core/client/part_*.ts`: scripted particles.
+- Tests: `tests/render/`, `tests/core/draw/`, `tests/core/client/part_*`.
+
+## References
+
+`WinQuake/gl_*.c` (GLQuake), extended as QuakeSpasm and Ironwail do. Scripted
+particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
+
+## Features
+
+| Feature | From | Status | Notes / PR |
+| --- | --- | --- | --- |
+| Fence textures | QS, IW | done | #253 |
+| Lit water (`r_litwater`) | QS, IW | done | #303 |
+| Entity `.scale` | QS, IW | done | #299, #473 |
+| Skyrooms | QSS, FTE | done | #868 |
+| `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | #289 |
+| Alpha edge fix on `MF_HOLEY` skins, 8-bit sprites and replacement textures | QS, IW | partial | only world fences and 32-bit sprites have it |
+| `.pcx` and `.lmp` images; skybox faces other than `.tga` | IW | missing | |
+| `r_skyalpha`, `r_fastsky` | QS, IW | missing | |
+| `skywind` | IW | missing | |
+| `r_oldskyleaf` | QS, IW | missing | |
+| `r_oldwater`, `r_waterquality` | QS | missing | |
+| `r_quadparticles` | QS | missing | |
+| `gl_zfix` | QS, IW | missing | |
+| Entity box filters, links and health colours (`r_showbboxes_*`) | IW | missing | |
+| `r_noshadow_list` | QS, IW | missing | with `r_shadows`, every alias model casts one |
+| `colormod` | QSS, FTE | missing | |
+| `r_pos`, `devstats` | QS, IW | missing | |
+| `r_drawflat` | id, QS | missing | |
+| `r_stereo`, `r_stereodepth` | QS | missing | |
+
+### Scripted particles
+
+| Feature | From | Status | Notes / PR |
+| --- | --- | --- | --- |
+| `r_part` configs, `effectinfo.txt`, temp entities, rain and snow, trails, beams, decals, ramps, `r_effect` and `r_trail` | QSS | partial | #878 to #950; gaps below |
+| Colour and motion keys, spawn modes and trail shapes | QSS | partial | #948 to #950; no `syncfield` |
+| `texture`, `tcoords`, `atlas`, `blend` in `r_part` | QSS | missing | every `r_part` type is a soft ball: the largest gap |
+| `spark`, `linespark`, `sparkfan` and `normal` types, type inference | QSS | missing | |
+| `lightradius` and the other light keys, `r_lightflicker` | QSS | missing | |
+| Splat decal from `clipbounce -2` | QSS | missing | |
+| A full pool recycles old particles | QSS | in progress | #951 |
+| Legacy effect names, `r_partredirect`, namespaces | QSS | in progress | #954 |
+| `r_part_density`, `r_bouncysparks`, `r_particle_tracelimit`, `r_partinfo` | QSS | in progress | #956 |
+| `r_part_sparks*`, `r_part_maxdecals`, `r_beaminfo` | QSS | missing | |
+| `.traileffectnum` and `.emiteffectnum` on an entity with no model | FTE | missing | they emit nothing, as in Quakespasm-Spiked |
+| `svcfte_particle2`, `3` and `4` | FTE | missing | |
+| Lower particle limit while a touch device's frames are slow (`r_part_adaptive`) | Icaro | done | #937 |
+
+Client QuakeC's particle builtins are on [quakec](quakec.md).
+
+## Open issues
+
+- `effectinfo.txt` and `particlefont.txt` edge cases differ from
+  Quakespasm-Spiked: argument counts aren't checked, an unknown `type` draws
+  additive rather than alpha-blended, a font line with a trailing comment is
+  dropped, and `textures/particles/particlefont` isn't tried.
+- Splat decals that aren't `cdecal` fade from the start and last 20 s less than
+  in Quakespasm-Spiked.
+- Decals draw first and particles are grouped by blend, where Quakespasm-Spiked
+  draws type by type, so overlapping effects can composite differently.
+- Trails while paused, particles against water and fog, decal clipping and rain
+  on submodels haven't been compared with Quakespasm-Spiked.
+- `r_part_adaptive` doesn't limit id's own particles.
+- Whether the order of alpha passes should follow Ironwail's
+  `R_GetEffectiveAlphaMode` is not settled.
+- Not compared by eye: dynamic lights and `r_litwater` against the references,
+  and fences on Quoth and Arcane Dimensions maps. (unchecked)
+- Weak and mobile GPUs haven't been tried with lightmap dynamic lights, and
+  `vid_vsync` was checked at 120 Hz only. (unchecked)
+
+## Projects
+
+| Project | Status | PR |
+| --- | --- | --- |
+| Scripted particles as Quakespasm-Spiked's, in full | in progress | #951, #954, #956 |
+| FTE's stains on world surfaces (`r_stains`) | later | |
+| A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
+
+Stains are not in the code: `effectinfo.txt`'s stain keys are ignored.
+Quakespasm-Spiked compiles them out, so FTEQW is the reference.
+
+## Decisions
+
+- `r_lerpmodels`, `r_lerpmove` and `r_waterwarp` default to 0; QuakeSpasm and
+  Ironwail use 1.
+- Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
+  GLQuake draws flash blends.
+- `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
+  automatic UI scale.
+- Fog density is FitzQuake's `density / 64` over view depth, so the centre of
+  the view is a little denser than in Ironwail.
+- Transparency is Three.js's sorting: no `r_oit` or `r_alphasort`.
+- No antialiasing (`vid_fsaa`).
+- Gamma covers the 3D view only, not the 2D layer or WebXR (#272).
+- `r_softemu 2` draws like 3.
+- External images come from paks and listed loose files; the client never
+  asks a web server for an unlisted name.
+- `^` colour markup is drawn as written, as in Ironwail.
+- Skyrooms aren't drawn in WebXR.
+- A map's own sky layers aren't replaced by external images.
+- As Quakespasm-Spiked: no clipped-decal surface mask, and
+  `DP_SV_POINTPARTICLES` isn't offered.
+- The software renderer is not ported, and `r_lightmapwide` has nothing to
+  port: style lights are combined on the GPU in floating point.
+
+## Design notes
+
+[engine-interfaces](../design/engine-interfaces.md) §2.3 and §6 (the renderer
+port); [perf-world-batches](../perf/perf-world-batches-2026-12.md) (the
+world's texture arrays).
