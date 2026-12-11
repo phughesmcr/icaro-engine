@@ -11,8 +11,8 @@
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
 //     tools/netplay/scenarios/movers.js [results.jsonl] [--only=<regexp>]
 //
-// 240 runs of a few seconds each, about 12 minutes. It prints a table and, given a file, appends
-// each run to it.
+// 360 runs of a few seconds each, about 18 minutes. It prints a table and,
+// given a file, appends each run to it.
 
 import { netplay_run } from "../run.ts";
 import {
@@ -25,7 +25,7 @@ import {
 } from "./map_patch.js";
 
 const SPEEDS = [100, 150, 400];
-const TICRATES = [0.05, 0.0139];
+const TICRATES = [0.05, 1 / 60, 0.0139];
 const LAGS = [0, 100];
 const RUNS = 5;
 // the baseline's seeds
@@ -97,7 +97,9 @@ if (import.meta.main) {
       let pak = null;
       for (const ticrate of TICRATES) {
         for (const lag of LAGS) {
-          const id = `${kind}-${speed}/t${ticrate}/lag${lag}`;
+          const id = `${kind}-${speed}/t${
+            Number(ticrate.toFixed(4))
+          }/lag${lag}`;
           if (only !== undefined && !new RegExp(only).test(id)) continue;
           pak ??= await patchedPak(
             mover.map,
