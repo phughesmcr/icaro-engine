@@ -1116,3 +1116,84 @@ Deno.test("RTC lobby: an 8-character code joins over WebRTC, a 6-character one t
   );
   assertEqual(netMain.netLobbyJoinURL(null, "ABCDEFGH"), null, "no lobby");
 });
+
+// A Turnstile hook that challenges with the action it is asked for, and
+// passes the token "good"
+function joinTurnstile(calls) {
+  return (token, _ip, action) => {
+    calls.push((token ?? "-") + "/" + action);
+    if (token === undefined) {
+      return Promise.resolve({ challenge: { sitekey: "sitekey", action } });
+    }
+    return Promise.resolve(
+      token === "good" ? null : { error: "Verification failed. Try again." },
+    );
+  };
+}
+
+Deno.test("RTC lobby: a join the lobby checks shows the widget once, and a reconnect sends its ticket instead", async () => {
+  const calls = [];
+  const widget = [];
+  const { lobbyServer, teardown } = setup({ turnstile: joinTurnstile(calls) });
+  try {
+    lobbyServer.lobby.iceTtlSeconds = 3600; // tickets need TURN's lifetime
+    rtcLobbySetTurnstileTokenSource((_sitekey, action) => {
+      widget.push(action);
+      return Promise.resolve("good");
+    });
+    const { address, sock } = await hostAndJoin();
+    assertEqual(widget.join(), "create_room,join_room", "the widget, twice");
+    assertEqual(
+      calls.join(),
+      "-/create_room,good/create_room,-/join_room,good/join_room",
+      "each asked without, then with its token",
+    );
+
+    rtc.rtcClose(sock);
+    const again = await rtc.rtcConnect(address);
+    assert(again !== null, "reconnected");
+    assertEqual(widget.length, 2, "no widget for the reconnect");
+    assertEqual(calls.length, 4, "nor a Siteverify call");
+    rtc.rtcClose(again);
+    rtcLobbyServerShutdown();
+  } finally {
+    rtcLobbySetTurnstileTokenSource(null);
+    await teardown();
+  }
+});
+
+Deno.test("RTC lobby: a join's widget that takes too long fails the connect", async () => {
+  const { teardown } = setup({ turnstile: joinTurnstile([]) });
+  try {
+    rtcLobbySetTimeouts({ joinVerifyMs: 50 });
+    let hostToken = true;
+    rtcLobbySetTurnstileTokenSource(() => {
+      // The host's token comes at once; the joiner's never does
+      if (hostToken) {
+        hostToken = false;
+        return Promise.resolve("good");
+      }
+      return new Promise(() => {});
+    });
+    const hosting = rtcLobbyHostRoom(
+      { hostName: "Tester" },
+      svs.spawncount,
+      false,
+    );
+    spawn();
+    const room = await hosting;
+    const { result, output } = await captureOutput(() =>
+      rtc.rtcConnect("rtc:" + room.id)
+    );
+    assertEqual(result, null, "no connection");
+    assert(
+      output.includes("Verification timed out"),
+      "the reason shown: " + output,
+    );
+    rtcLobbyServerShutdown();
+  } finally {
+    rtcLobbySetTimeouts({ joinVerifyMs: 20000 });
+    rtcLobbySetTurnstileTokenSource(null);
+    await teardown();
+  }
+});

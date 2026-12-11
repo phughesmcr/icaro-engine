@@ -5,6 +5,7 @@
 import { assert, assertEqual } from "../../tests/support/assert.js";
 import {
   Lobby_FilterIceServers,
+  Lobby_ParseRtcJoin,
   LOBBY_TIMED_OUT,
   Lobby_WantsRtcRooms,
   RTC_DEFAULT_ICE_SERVERS,
@@ -13,6 +14,9 @@ import {
   RtcLobby,
 } from "../lobby_rtc.ts";
 import {
+  createCachedStore,
+  createMemoryStore,
+  createStoredRateLimiter,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
@@ -28,6 +32,7 @@ import {
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
+  Lobby_StoreSweep,
   LOBBY_VERIFY,
 } from "../lobby_protocol.ts";
 
@@ -1007,9 +1012,12 @@ Deno.test("one IP's sockets that haven't hosted or joined are capped", async () 
   assertEqual(lobby.canOpen("10.0.0.1"), true, "after hosting");
 });
 
-function renew(lobby, sid, ip, code, now = 0) {
+function renew(lobby, sid, ip, request, now = 0) {
   lobby.open(sid, ip, now);
-  return lobby.handle(sid, LOBBY_RENEW, encoder.encode(code), now);
+  const data = typeof request === "string" ?
+    encoder.encode(request) :
+    json(request);
+  return lobby.handle(sid, LOBBY_RENEW, data, now);
 }
 
 const turnList = (name) => [{
@@ -1018,18 +1026,31 @@ const turnList = (name) => [{
   credential: "c",
 }];
 
-Deno.test("LOBBY_RENEW gives a connected joiner fresh ICE servers, even in a full room", async () => {
+// Short enough that a host's heartbeat (90 s timeout) isn't needed between
+// a join and a renewal
+const TTL = 100;
+const TTL_MS = TTL * 1000;
+
+function beat(lobby, sid, now) {
+  return lobby.handle(sid, LOBBY_HEARTBEAT, json({}), now);
+}
+
+Deno.test("LOBBY_RENEW with the join's ticket gives fresh ICE servers once per interval, even in a full room", async () => {
   let minted = 0;
   const lobby = makeLobby({
     iceServers: () => turnList("u" + ++minted),
-    iceTtlSeconds: 3600,
+    iceTtlSeconds: TTL,
   });
   const { frames, room } = await host(lobby, "h", "10.0.0.1", {
     maxPlayers: 2,
   });
   assertEqual(body(frames[0]).iceTtl, undefined, "a host isn't told");
+  assertEqual(body(frames[0]).renew, undefined, "nor given a ticket");
   const joined = await join(lobby, "j", "10.0.0.2", room.id);
-  assertEqual(body(joined[0]).iceTtl, 3600, "a joiner is told the lifetime");
+  const record = body(joined[0]);
+  assertEqual(record.iceTtl, TTL, "a joiner is told the lifetime");
+  assert(/^[A-HJ-NP-Z2-9]{24}$/.test(record.renew), "ticket: " + record.renew);
+  const ticket = record.renew;
   lobby.close("j");
   await lobby.handle("h", LOBBY_HEARTBEAT, json({ players: 2 }), 0);
   assertEqual(
@@ -1038,12 +1059,40 @@ Deno.test("LOBBY_RENEW gives a connected joiner fresh ICE servers, even in a ful
     "the room is full",
   );
 
-  const fresh = await renew(lobby, "r", "10.0.0.2", room.id.toLowerCase());
+  const early = await renew(lobby, "r0", "10.0.0.2", {
+    room: room.id,
+    renew: ticket,
+  }, TTL_MS * 0.3);
+  assertEqual(body(early[0]), "No new ICE servers. Try again later.", "early");
+  assertEqual(minted, 2, "nothing minted early");
+
+  const at = TTL_MS / 2;
+  const fresh = await renew(lobby, "r", "10.0.0.2", {
+    room: room.id.toLowerCase(),
+    renew: ticket,
+  }, at);
   assertEqual(fresh.map((f) => f.type).join(), [LOBBY_ROOMS, LOBBY_ICE].join());
-  assertEqual(body(fresh[0]).iceTtl, 3600, "lifetime again");
+  assertEqual(body(fresh[0]).iceTtl, TTL, "lifetime again");
+  assertEqual(body(fresh[0]).renew, ticket, "the same ticket");
   assertEqual(body(fresh[1])[0].username, "u3", "new credentials");
   assertEqual(lobby.isLongLived("r"), false, "a one-request socket");
+  assertEqual(
+    body(
+      (await renew(lobby, "r2", "10.0.0.2", {
+        room: room.id,
+        renew: ticket,
+      }, at + 1000))[0],
+    ),
+    "No new ICE servers. Try again later.",
+    "a second renewal in the same interval",
+  );
+  assertEqual(minted, 3, "one mint per interval");
 
+  assertEqual(
+    body((await renew(lobby, "old", "10.0.0.2", room.id, at * 2))[0]),
+    "Renewal refused. Rejoin the room.",
+    "a code without a ticket",
+  );
   assertEqual(
     (await lobby.handle("h", LOBBY_RENEW, encoder.encode(room.id), 0))[0].type,
     LOBBY_ERROR,
@@ -1051,37 +1100,384 @@ Deno.test("LOBBY_RENEW gives a connected joiner fresh ICE servers, even in a ful
   );
 });
 
-Deno.test("LOBBY_RENEW refuses unknown rooms, is rate limited with joins, and never hands out STUN only", async () => {
+Deno.test("LOBBY_RENEW refuses unknown rooms and tickets, never hands out STUN only, and stops with the room or the session cap", async () => {
   let servers = turnList("u");
+  let minted = 0;
   const lobby = makeLobby({
-    iceServers: () => servers,
-    iceTtlSeconds: 3600,
-    limits: { joinsPerIpPerWindow: 2 },
+    iceServers: () => {
+      minted++;
+      return servers;
+    },
+    iceTtlSeconds: TTL,
+    limits: { joinMissesPerIpPerWindow: 3, turnSessionMs: 3 * TTL_MS },
   });
   const { room } = await host(lobby, "h", "10.0.0.1");
+  const other = (await host(lobby, "h2", "10.0.0.9")).room;
+  const ticket = body((await join(lobby, "j", "10.0.0.2", room.id))[0]).renew;
+  const t = TTL_MS / 2;
+  const before = minted;
+
   assertEqual(
-    (await renew(lobby, "a", "10.0.0.2", "ABCDEFGH"))[0].type,
-    LOBBY_ERROR,
-    "unknown room",
+    body((await renew(lobby, "a", "10.0.0.2", "nonsense", t))[0]),
+    "Room not found. The game may have ended.",
+    "not a room code",
   );
+  assertEqual(
+    body(
+      (await renew(lobby, "b", "10.0.0.2", {
+        room: other.id,
+        renew: ticket,
+      }, t))[0],
+    ),
+    "Renewal refused. Rejoin the room.",
+    "another room's ticket",
+  );
+  assertEqual(
+    body(
+      (await renew(lobby, "c", "10.0.0.2", {
+        room: room.id,
+        renew: "A".repeat(24),
+      }, t))[0],
+    ),
+    "Renewal refused. Rejoin the room.",
+    "a made-up ticket",
+  );
+  assertEqual(minted, before, "nothing minted for a refusal");
 
   servers = [];
-  const none = await renew(lobby, "b", "10.0.0.2", room.id);
+  const none = await renew(lobby, "d", "10.0.0.2", {
+    room: room.id,
+    renew: ticket,
+  }, t);
   assertEqual(body(none[0]), "No new ICE servers. Try again later.");
-
   servers = turnList("u");
   assertEqual(
-    (await renew(lobby, "c", "10.0.0.2", room.id))[0].type,
+    (await renew(lobby, "e", "10.0.0.2", {
+      room: room.id,
+      renew: ticket,
+    }, t + 10000))[0].type,
     LOBBY_ROOMS,
-    "the window's second",
+    "a failed mint doesn't use up the interval",
   );
-  const limited = await renew(lobby, "d", "10.0.0.2", room.id);
-  assert(body(limited[0]).startsWith("Too many joins"), body(limited[0]));
+  // Renewing every half TTL, the session ends at turnSessionMs
+  let at = t + 10000;
+  for (let n = 0; n < 4; n++) {
+    at += TTL_MS / 2;
+    await beat(lobby, "h", at);
+    await beat(lobby, "h2", at);
+    await renew(
+      lobby,
+      "f" + n,
+      "10.0.0.2",
+      { room: room.id, renew: ticket },
+      at,
+    );
+  }
+  await beat(lobby, "h", 3 * TTL_MS);
+  await beat(lobby, "h2", 3 * TTL_MS);
   assertEqual(
-    body((await join(lobby, "e", "10.0.0.2", room.id))[0]),
-    body(limited[0]),
-    "renewals and joins share the limit",
+    body(
+      (await renew(lobby, "g", "10.0.0.2", {
+        room: room.id,
+        renew: ticket,
+      }, 3 * TTL_MS))[0],
+    ),
+    "Renewal refused. Rejoin the room.",
+    "past turnSessionMs",
   );
+
+  // A fresh join's ticket stops with its room
+  lobby.open("j2", "10.0.0.3", at);
+  const second = body(
+    (await lobby.handle("j2", LOBBY_JOIN, encoder.encode(other.id), at))[0],
+  ).renew;
+  lobby.close("h2");
+  await beat(lobby, "h", at + TTL_MS / 2);
+  assertEqual(
+    body(
+      (await renew(lobby, "k", "10.0.0.3", {
+        room: other.id,
+        renew: second,
+      }, at + TTL_MS / 2))[0],
+    ),
+    "Room not found. The game may have ended.",
+    "the room has gone",
+  );
+  assertEqual(lobby.store.get("turn:" + second), undefined, "ticket dropped");
+
+  // Bad tickets count as misses, like wrong codes: the expired one was the
+  // window's first, so the third is the last
+  const end = 3 * TTL_MS;
+  const stale = { room: room.id, renew: ticket };
+  await renew(lobby, "m1", "10.0.0.2", stale, end);
+  await renew(lobby, "m2", "10.0.0.2", stale, end);
+  const limited = await renew(lobby, "m3", "10.0.0.2", stale, end);
+  assert(body(limited[0]).startsWith("Too many attempts"), body(limited[0]));
+});
+
+Deno.test("LOBBY_JOIN with Turnstile: no token gets LOBBY_VERIFY for join_room, a good token joins, a bad one is refused", async () => {
+  const { turnstile, calls } = fakeTurnstile((token) =>
+    token === undefined ?
+      { challenge: { sitekey: "sitekey", action: "join_room" } } :
+      turnstileVerdict(token)
+  );
+  const lobby = makeLobby({ turnstile, limits: { joinsPerIpPerWindow: 2 } });
+  const { room } = await host(lobby, "h", "10.0.0.1", {
+    turnstile: "good",
+  });
+  calls.length = 0;
+
+  const asked = await join(lobby, "j1", "10.0.0.2", room.id);
+  assertEqual(asked[0].type, LOBBY_VERIFY, "LOBBY_VERIFY");
+  assertEqual(body(asked[0]).action, "join_room", "join's action");
+  assertEqual(lobby.sessions.get("j1").role, null, "not joined");
+
+  lobby.open("j2", "10.0.0.2", 0);
+  const refused = await lobby.handle(
+    "j2",
+    LOBBY_JOIN,
+    json({ room: room.id, turnstile: "bad" }),
+    0,
+  );
+  assertEqual(body(refused[0]), "Verification failed. Try again.", "bad");
+
+  lobby.open("j3", "10.0.0.2", 0);
+  const joined = await lobby.handle(
+    "j3",
+    LOBBY_JOIN,
+    json({ room: room.id.toLowerCase(), turnstile: "good" }),
+    0,
+  );
+  assertEqual(joined[0].type, LOBBY_ROOMS, "joined with a good token");
+  assertEqual(lobby.sessions.get("j3").alias, room.id.toLowerCase(), "alias");
+  assertEqual(
+    calls.map((c) => (c.token ?? "-") + "/" + c.action).join(","),
+    "-/join_room,bad/join_room,good/join_room",
+    "tokens checked for join_room",
+  );
+
+  // Each token spent the join budget (2): a third is refused before
+  // Siteverify sees it
+  lobby.open("j4", "10.0.0.2", 0);
+  const limited = await lobby.handle(
+    "j4",
+    LOBBY_JOIN,
+    json({ room: room.id, turnstile: "good" }),
+    0,
+  );
+  assert(body(limited[0]).startsWith("Too many joins"), body(limited[0]));
+  assertEqual(calls.length, 3, "no Siteverify call past the budget");
+});
+
+Deno.test("LOBBY_JOIN with Turnstile: the room and the socket are checked again after Siteverify", async () => {
+  let release = null;
+  // "hold" waits for release(); any other token passes at once
+  const turnstile = (token) =>
+    token === "hold" ?
+      new Promise((resolve) => release = () => resolve(null)) :
+      Promise.resolve(token === undefined ? { challenge: CHALLENGE } : null);
+  const lobby = makeLobby({ turnstile });
+  const { room } = await host(lobby, "h", "10.0.0.1", { turnstile: "t" });
+
+  lobby.open("j", "10.0.0.2", 0);
+  const pending = lobby.handle(
+    "j",
+    LOBBY_JOIN,
+    json({ room: room.id, turnstile: "hold" }),
+    0,
+  );
+  lobby.close("h"); // the host leaves while Siteverify answers
+  release();
+  assertEqual(
+    body((await pending)[0]),
+    "Room not found. The game may have ended.",
+    "room gone",
+  );
+  assertEqual(lobby.peers.size, 0, "no joiner");
+
+  const { room: again } = await host(lobby, "h2", "10.0.0.1", {
+    turnstile: "t",
+  });
+  lobby.open("j2", "10.0.0.2", 0);
+  const closing = lobby.handle(
+    "j2",
+    LOBBY_JOIN,
+    json({ room: again.id, turnstile: "hold" }),
+    0,
+  );
+  lobby.close("j2"); // the joiner's socket closes
+  release();
+  assertEqual((await closing).length, 0, "nothing to send");
+  assertEqual(lobby.peers.size, 0, "still no joiner");
+});
+
+Deno.test("LOBBY_JOIN: a reconnect with its ticket skips Turnstile and keeps the session", async () => {
+  let minted = 0;
+  const { turnstile, calls } = fakeTurnstile(turnstileVerdict);
+  const lobby = makeLobby({
+    turnstile,
+    iceServers: () => turnList("u" + ++minted),
+    iceTtlSeconds: 3600,
+  });
+  const { room } = await host(lobby, "h", "10.0.0.1", { turnstile: "good" });
+  const other = (await host(lobby, "h2", "10.0.0.1", { turnstile: "good" }))
+    .room;
+  lobby.open("j", "10.0.0.2", 0);
+  const first = await lobby.handle(
+    "j",
+    LOBBY_JOIN,
+    json({ room: room.id, turnstile: "good" }),
+    0,
+  );
+  const ticket = body(first[0]).renew;
+  lobby.close("j");
+  calls.length = 0;
+
+  lobby.open("r", "10.0.0.2", 1000);
+  const back = await lobby.handle(
+    "r",
+    LOBBY_JOIN,
+    json({ room: room.id, renew: ticket }),
+    1000,
+  );
+  assertEqual(back[0].type, LOBBY_ROOMS, "rejoined");
+  assertEqual(body(back[0]).renew, ticket, "the same ticket");
+  assertEqual(calls.length, 0, "no Turnstile");
+  assertEqual(lobby.store.get("turn:" + ticket).since, 0, "same session");
+
+  lobby.open("x", "10.0.0.2", 1000);
+  const elsewhere = await lobby.handle(
+    "x",
+    LOBBY_JOIN,
+    json({ room: other.id, renew: ticket }),
+    1000,
+  );
+  assertEqual(elsewhere[0].type, LOBBY_VERIFY, "another room needs a token");
+});
+
+Deno.test("TURN minting: each IP has an hourly budget, then STUN only", async () => {
+  let minted = 0;
+  const lobby = makeLobby({
+    iceServers: () => turnList("u" + ++minted),
+    iceTtlSeconds: 3600,
+    limits: { turnMintsPerIpPerWindow: 2 },
+  });
+  const { frames, room } = await host(lobby, "h", "10.0.0.1");
+  assertEqual(body(frames[1])[0].username, "u1", "the host's");
+  const a = await join(lobby, "a", "10.0.0.1", room.id);
+  assertEqual(body(a[1])[0].username, "u2", "the second");
+  const b = await join(lobby, "b", "10.0.0.1", room.id);
+  assertEqual(
+    JSON.stringify(body(b[1])),
+    JSON.stringify(RTC_DEFAULT_ICE_SERVERS),
+    "STUN past the budget",
+  );
+  assertEqual(minted, 2, "nothing minted past it");
+  const c = await join(lobby, "c", "10.0.0.2", room.id);
+  assertEqual(body(c[1])[0].username, "u3", "another IP's budget");
+  await beat(lobby, "h", 3600 * 1000);
+  const later = await join(lobby, "d", "10.0.0.1", room.id, 3600 * 1000);
+  assertEqual(body(later[1])[0].username, "u4", "the next hour");
+
+  // Without TURN there is nothing to budget
+  const stun = makeLobby({ limits: { turnMintsPerIpPerWindow: 0 } });
+  const plain = await host(stun, "h", "10.0.0.1");
+  assertEqual(
+    JSON.stringify(body(plain.frames[1])),
+    JSON.stringify(RTC_DEFAULT_ICE_SERVERS),
+    "STUN as ever",
+  );
+});
+
+Deno.test("the per-IP limits and tickets in a durable store outlive the lobby's memory", async () => {
+  const store = createMemoryStore();
+  const options = {
+    store,
+    iceServers: () => turnList("u"),
+    iceTtlSeconds: TTL,
+    limits: { hostsPerIpPerWindow: 1, joinsPerIpPerWindow: 1 },
+  };
+  const first = makeLobby(options);
+  const { room } = await host(first, "h", "10.0.0.1");
+  const ticket = body((await join(first, "j", "10.0.0.2", room.id))[0]).renew;
+  const record = first.record("h");
+
+  // A Durable Object waking: a new lobby, the host's record, the same store
+  const second = makeLobby(options);
+  second.restore("h", record);
+  second.open("h2", "10.0.0.1", 1000);
+  assert(
+    body((await second.handle("h2", LOBBY_HOST, json({}), 1000))[0])
+      .startsWith("Too many rooms created"),
+    "the host limit holds",
+  );
+  assert(
+    body((await join(second, "j2", "10.0.0.2", room.id, 1000))[0])
+      .startsWith("Too many joins"),
+    "the join limit holds",
+  );
+  const fresh = await renew(second, "r", "10.0.0.2", {
+    room: room.id,
+    renew: ticket,
+  }, TTL_MS / 2);
+  assertEqual(fresh[0].type, LOBBY_ROOMS, "the ticket still renews");
+
+  // prune() sweeps what has expired
+  second.prune(2 * 3600 * 1000);
+  assertEqual([...store.list({ prefix: "" })].length, 0, "swept");
+});
+
+Deno.test("Lobby_ParseRtcJoin reads a bare code or the JSON form", () => {
+  const parse = (text) => Lobby_ParseRtcJoin(encoder.encode(text));
+  const bare = parse(" abcdefgh \n");
+  assertEqual(bare.text, "abcdefgh", "text");
+  assertEqual(bare.code, "ABCDEFGH", "code");
+  assertEqual(bare.turnstile, undefined, "no token");
+  const full = parse(
+    JSON.stringify({ room: "abcdefgh", turnstile: "t", renew: "r" }),
+  );
+  assertEqual(full.code, "ABCDEFGH", "JSON code");
+  assertEqual(full.turnstile, "t", "token");
+  assertEqual(full.renew, "r", "ticket");
+  assertEqual(parse("{nonsense").code, "", "bad JSON has no code");
+  assertEqual(parse(JSON.stringify({ room: 5 })).code, "", "no string room");
+});
+
+Deno.test("createCachedStore keeps working in memory when its durable store fails", () => {
+  const failing = {
+    get: () => {
+      throw new Error("read");
+    },
+    put: () => {
+      throw new Error("rows written limit");
+    },
+    delete: () => {
+      throw new Error("delete");
+    },
+    list: () => {
+      throw new Error("list");
+    },
+  };
+  const store = createCachedStore(failing);
+  const limiter = createStoredRateLimiter(store, "x", 1, 1000);
+  assertEqual(limiter.tryTake("k", 0), true, "first");
+  assertEqual(limiter.tryTake("k", 10), false, "held in memory");
+  assertEqual(limiter.size(), 1, "listed from memory");
+  Lobby_StoreSweep(store, "rate:", 2000);
+  assertEqual(limiter.size(), 0, "swept");
+
+  // A working durable store is read through after the cache is lost
+  const durable = createMemoryStore();
+  createStoredRateLimiter(createCachedStore(durable), "y", 1, 1000)
+    .tryTake("k", 0);
+  const woken = createStoredRateLimiter(
+    createCachedStore(durable),
+    "y",
+    1,
+    1000,
+  );
+  assertEqual(woken.canTake("k", 10), false, "the hit was stored");
+  assertEqual(woken.canTake("k", 1000), true, "and expires with its window");
 });
 
 Deno.test("per-IP limits count an IPv6 /64 as one client", () => {

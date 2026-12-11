@@ -7,6 +7,7 @@
 
 import { sysPrintf } from "../src/platform/sys.ts";
 import {
+  Lobby_ParseRtcJoin,
   Lobby_WantsRtcRooms,
   RTC_LOBBY_LIMITS,
   RTC_ROOM_CODE_PATTERN,
@@ -316,15 +317,16 @@ export async function handleLobbyRequest(
     case LOBBY_JOIN: {
       // Get room info so client knows which port to connect to
       const roomId = new TextDecoder().decode(msg.data).trim().toUpperCase();
-      if (RTC_ROOM_CODE_PATTERN.test(roomId)) {
+      const rtcCode = Lobby_ParseRtcJoin(msg.data).code;
+      if (RTC_ROOM_CODE_PATTERN.test(rtcCode)) {
         // serveLobbySocket hands these to rtcLobby; this is the
         // WebTransport lobby, which can't keep the socket open
         sysPrintf(
           "JOIN %s from %s: browser-hosted room, not over WebTransport\n",
-          roomId,
+          rtcCode,
           address,
         );
-        return errorReply(rtcLobby.refuseJoin(roomId, ip, Date.now()));
+        return errorReply(rtcLobby.refuseJoin(rtcCode, ip, Date.now()));
       }
       let room = ROOM_ID_PATTERN.test(roomId) ?
         RoomManager_GetRoom(roomId) :

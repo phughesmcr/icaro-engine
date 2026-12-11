@@ -1,6 +1,7 @@
 // Tests for the lobby Durable Object's logic (lobby/worker/src/
 // lobby_core.js) with a fake ctx: one-request sockets, hosts and joiners
-// that stay, waking from hibernation, the alarm, and TURN credentials.
+// that stay, waking from hibernation, the alarm, TURN credentials, the
+// stored limits and the usage alert.
 
 import { assert, assertEqual } from "../../tests/support/assert.js";
 import {
@@ -9,7 +10,10 @@ import {
   TURN_REFRESH_FRACTION,
   TURN_TTL_SECONDS,
 } from "../worker/src/lobby_core.js";
-import { TURN_USAGE_TTL_MS } from "../worker/src/turn_budget.js";
+import {
+  TURN_ALERT_REPEAT_MS,
+  TURN_USAGE_TTL_MS,
+} from "../worker/src/turn_budget.js";
 import {
   LOBBY_TIMED_OUT,
   RTC_DEFAULT_ICE_SERVERS,
@@ -66,6 +70,27 @@ class FakeHibernatableSocket {
   }
 }
 
+// ctx.storage.kv: values are structured clones, as the real one stores them
+function fakeKv() {
+  const entries = new Map();
+  return {
+    entries,
+    get: (key) =>
+      entries.has(key) ? structuredClone(entries.get(key)) : undefined,
+    put: (key, value) => {
+      entries.set(key, structuredClone(value));
+    },
+    delete: (key) => entries.delete(key),
+    *list({ prefix = "" } = {}) {
+      for (const key of [...entries.keys()].sort()) {
+        if (key.startsWith(prefix)) {
+          yield [key, structuredClone(entries.get(key))];
+        }
+      }
+    },
+  };
+}
+
 function fakeCtx() {
   const ctx = {
     sockets: [],
@@ -77,6 +102,8 @@ function fakeCtx() {
       return ctx.sockets.filter((ws) => ws.closed === null);
     },
     storage: {
+      // A SQLite-backed object's synchronous key-value API
+      kv: fakeKv(),
       getAlarm: () => Promise.resolve(ctx.alarm),
       setAlarm: (ms) => {
         ctx.alarm = ms;
@@ -694,19 +721,193 @@ Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner
     TURN_KEY_API_TOKEN: "token",
     TURN_TTL_SECONDS: "86400",
   };
-  const core = new LobbyCore(fakeCtx(), env, {
+  const ctx = fakeCtx();
+  const clock = { t: 0 };
+  const core = new LobbyCore(ctx, env, {
     fetch: withUsage(fetch),
-    now: () => 0,
+    now: () => clock.t,
   });
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, {}));
   assertEqual(bodies[0].ttl, TURN_TTL_SECONDS, "the var can't lengthen it");
+  const code = hostWs.sent[0].body.id;
 
-  const renewWs = await connect(core, "10.0.0.2");
-  await core.message(renewWs, frame(LOBBY_RENEW, hostWs.sent[0].body.id));
+  const joinWs = await connect(core, "10.0.0.2");
+  await core.message(joinWs, frame(LOBBY_JOIN, code));
+  const ticket = joinWs.sent[0].body.renew;
+  assertEqual(typeof ticket, "string", "the joiner's ticket");
+  core.closed(joinWs, 1000);
+
+  // Halfway through, after a hibernation: the ticket is in storage
+  clock.t = TURN_TTL_SECONDS * 500;
+  await core.message(hostWs, frame(LOBBY_HEARTBEAT, {}));
+  const woken = new LobbyCore(ctx, env, {
+    fetch: withUsage(fetch),
+    now: () => clock.t,
+  });
+  const renewWs = await connect(woken, "10.0.0.2");
+  await woken.message(
+    renewWs,
+    frame(LOBBY_RENEW, { room: code, renew: ticket }),
+  );
   assertEqual(renewWs.sent[0].body.iceTtl, TURN_TTL_SECONDS, "lifetime");
-  assertEqual(renewWs.sent[1].body[0].username, "u2", "fresh credentials");
+  assertEqual(renewWs.sent[1].body[0].username, "u4", "fresh credentials");
   assertEqual(renewWs.closed.code, 1000, "one request per socket");
+
+  const bare = await connect(woken, "10.0.0.2");
+  await woken.message(bare, frame(LOBBY_RENEW, code));
+  assertEqual(
+    bare.sent[0].body,
+    "Renewal refused. Rejoin the room.",
+    "no ticket, no credentials",
+  );
+  assertEqual(bodies.length, 4, "host, join, host refresh and one renewal");
+});
+
+Deno.test("Cloudflare lobby: per-IP limits are kept in storage, so hibernation doesn't reset them", async () => {
+  const ctx = fakeCtx();
+  const make = () => new LobbyCore(ctx, {}, { now: () => 0 });
+  const first = make();
+  const hostWs = await connect(first, "10.0.0.1");
+  await first.message(hostWs, frame(LOBBY_HOST, {}));
+  const code = hostWs.sent[0].body.id;
+  for (let n = 0; n < RTC_LOBBY_LIMITS.joinMissesPerIpPerWindow; n++) {
+    const miss = await connect(first, "10.0.0.2");
+    await first.message(miss, frame(LOBBY_JOIN, "ZZZZZZZZ"));
+  }
+  assert(
+    [...ctx.storage.kv.entries.keys()].some((k) => k.startsWith("rate:miss:")),
+    "misses stored",
+  );
+
+  // Each wake starts with an empty memory
+  const woken = make();
+  const guess = await connect(woken, "10.0.0.2");
+  await woken.message(guess, frame(LOBBY_JOIN, code));
+  assert(
+    guess.sent[0].body.startsWith("Too many attempts"),
+    "the miss limit holds after waking: " + guess.sent[0].body,
+  );
+  const other = await connect(woken, "10.0.0.3");
+  await woken.message(other, frame(LOBBY_JOIN, code));
+  assertEqual(other.sent[0].type, LOBBY_ROOMS, "another IP joins");
+});
+
+Deno.test("Cloudflare lobby: with TURNSTILE_SITEKEY, LOBBY_JOIN needs a token for join_room", async () => {
+  const env = {
+    TURNSTILE_SITEKEY: "sitekey",
+    TURNSTILE_SECRET: "secret",
+    TURNSTILE_HOSTNAMES: "anglezarke.games",
+  };
+  const actions = [];
+  const fetch = (_url, init) => {
+    const body = new URLSearchParams(init.body);
+    const token = body.get("response");
+    actions.push(token);
+    return Promise.resolve(Response.json({
+      success: token === "host" || token === "join",
+      action: token === "host" ? "create_room" : "join_room",
+      hostname: "anglezarke.games",
+    }));
+  };
+  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => 0 });
+  const hostWs = await connect(core, "10.0.0.1");
+  await core.message(hostWs, frame(LOBBY_HOST, { turnstile: "host" }));
+  const code = hostWs.sent[0].body.id;
+
+  const asked = await connect(core, "10.0.0.2");
+  await core.message(asked, frame(LOBBY_JOIN, code));
+  assertEqual(
+    JSON.stringify(asked.sent[0].body),
+    '{"sitekey":"sitekey","action":"join_room"}',
+    "challenge",
+  );
+  assertEqual(asked.closed.code, 1000, "no joiner without a token");
+
+  const joinWs = await connect(core, "10.0.0.2");
+  await core.message(
+    joinWs,
+    frame(LOBBY_JOIN, { room: code, turnstile: "join" }),
+  );
+  assertEqual(joinWs.sent[0].type, LOBBY_ROOMS, "joined");
+  assertEqual(joinWs.closed, null, "the joiner stays to signal");
+  assertEqual(actions.join(), "host,join", "both tokens redeemed");
+});
+
+Deno.test("Cloudflare lobby: the usage alert goes to the webhook once a day per cause, across hibernation", async () => {
+  const posts = [];
+  let bytes = 0;
+  let usageFails = false;
+  const clock = { t: 0 };
+  const fetch = (url, init) => {
+    if (url.includes("example.test")) {
+      posts.push(JSON.parse(init.body));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    if (url.endsWith("/graphql") && usageFails) {
+      return Promise.resolve(new Response("no", { status: 500 }));
+    }
+    return withUsage(
+      () =>
+        Promise.resolve(Response.json({
+          iceServers: [{ urls: ["turn:turn.example:3478"], username: "u" }],
+        })),
+      () => bytes,
+    )(url, init);
+  };
+  const ctx = fakeCtx();
+  const env = {
+    ...BUDGET_ENV,
+    TURN_KEY_ID: "id",
+    TURN_KEY_API_TOKEN: "token",
+    TURN_CAP_GB: "10",
+    ALERT_WEBHOOK_URL: "https://hooks.example.test/alert",
+  };
+  const make = () => new LobbyCore(ctx, env, { fetch, now: () => clock.t });
+  const ask = async (core) => {
+    clock.t += TURN_USAGE_TTL_MS;
+    return (await core.iceServers("10.0.0.1", "host")).length;
+  };
+
+  let core = make();
+  bytes = 4e9;
+  assertEqual(await ask(core), 1, "under the alert level");
+  assertEqual(posts.length, 0, "no alert");
+  bytes = 5e9;
+  await ask(core);
+  assertEqual(posts.length, 1, "half the cap by default");
+  assert(posts[0].text.includes("5.00 of 10 GB"), posts[0].text);
+  assertEqual(posts[0].content, posts[0].text, "Discord's field too");
+  await ask(core);
+  core = make(); // hibernation
+  await ask(core);
+  assertEqual(posts.length, 1, "once a day, even after waking");
+
+  bytes = 10e9;
+  assertEqual(await ask(core), 0, "the cutoff");
+  assert(posts[1].text.includes("stopped minting"), posts[1].text);
+  usageFails = true;
+  await ask(core);
+  assert(posts[2].text.includes("can't be read"), posts[2].text);
+  assertEqual(posts.length, 3, "one of each");
+
+  usageFails = false;
+  bytes = 5e9;
+  clock.t += TURN_ALERT_REPEAT_MS;
+  await ask(core);
+  assertEqual(posts.length, 4, "again the next day");
+
+  // An alert level of its own, and no webhook: the log line only
+  const quiet = new LobbyCore(fakeCtx(), {
+    ...env,
+    TURN_ALERT_GB: "8",
+    ALERT_WEBHOOK_URL: "http://plain.example.test/",
+  }, { fetch, now: () => clock.t });
+  await ask(quiet);
+  assertEqual(posts.length, 4, "5 GB is under 8");
+  bytes = 8e9;
+  await ask(quiet);
+  assertEqual(posts.length, 4, "an http URL isn't posted to");
 });
 
 Deno.test("Cloudflare lobby: TURN stops at the usage cap, and when usage is unknown", async () => {

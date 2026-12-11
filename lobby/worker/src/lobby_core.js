@@ -6,14 +6,17 @@
 //
 // The object hibernates between messages and loses its memory, so each
 // socket's session state lives in its attachment ({ sid, record }) and the
-// constructor rebuilds the lobby from ctx.getWebSockets(). An alarm, set
+// constructor rebuilds the lobby from ctx.getWebSockets(). The per-IP limits
+// on hosting, joining and TURN credentials, and joiners' TURN sessions, are
+// kept in the object's storage (ctx.storage.kv, through createCachedStore),
+// so they hold exactly across hibernation. An alarm, set
 // only while sockets are open, closes hosts that stopped sending heartbeats
 // and joiners that ran out of time: webSocketClose doesn't always come when
 // a connection drops.
 //
 // This lobby only knows rooms hosted in browsers. LOBBY_CREATE is refused,
 // since nothing here can start a Deno room. With TURNSTILE_SITEKEY set, a
-// LOBBY_HOST needs a Turnstile token (lobby/turnstile.ts).
+// LOBBY_HOST and a LOBBY_JOIN need a Turnstile token (lobby/turnstile.ts).
 
 import {
   LOBBY_TIMED_OUT,
@@ -21,6 +24,8 @@ import {
   RtcLobby,
 } from "../../lobby_rtc.ts";
 import {
+  createCachedStore,
+  createMemoryStore,
   LOBBY_CREATE,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
@@ -73,7 +78,12 @@ export class LobbyCore {
     this.env = env;
     this.fetch = fetch;
     this.now = now;
-    this.turnBudget = new TurnBudget(env, { fetch, now });
+    // No kv in a test's fake ctx, or a class without SQLite storage
+    const kv = ctx.storage?.kv;
+    this.store = kv !== undefined && kv !== null ?
+      createCachedStore(kv) :
+      createMemoryStore();
+    this.turnBudget = new TurnBudget(env, { fetch, now, store: this.store });
     // TURNSTILE_HOSTNAMES is a var; TURNSTILE_SITEKEY and TURNSTILE_SECRET are secrets
     this.turnstileConfig = Turnstile_ConfigFrom((name) => env[name]);
     const ttl = Number.parseInt(env.TURN_TTL_SECONDS ?? "", 10);
@@ -89,6 +99,7 @@ export class LobbyCore {
       turnstile: (token, ip, action) =>
         Turnstile_Check(this.turnstileConfig, token, ip, action, this.fetch),
       blockedHosts: env.BLOCKED_HOSTS,
+      store: this.store,
     });
     this.sockets = new Map(); // session id -> WebSocket
 
@@ -219,13 +230,14 @@ export class LobbyCore {
    * ICE servers for a client that has just hosted or joined: Cloudflare
    * TURN credentials when TURN_KEY_ID and TURN_KEY_API_TOKEN are set (as
    * secrets), else STUN only (lobby_rtc.ts falls back to it on any
-   * failure). The lobby only asks after a LOBBY_HOST, LOBBY_JOIN or
-   * LOBBY_RENEW passes its limits, or for a live host's refresh, so a client
-   * can't mint credentials by connecting alone.
-   * Those limits live in memory and start again when the object
-   * hibernates, so the LOBBY_TURN_LIMIT binding also caps minting per IP;
-   * past it, the client gets STUN only, as it does once the account's
-   * relayed bytes reach the cap or can't be read (turn_budget.js).
+   * failure). The lobby only asks after a LOBBY_HOST or LOBBY_JOIN passes
+   * its limits and Turnstile, for a LOBBY_RENEW with its join's ticket, or
+   * for a live host's refresh, and each ask spends the IP's stored hourly
+   * budget (lobby_rtc.ts turnMintsPerIpPerWindow), so a client can't mint
+   * credentials by connecting alone. The LOBBY_TURN_LIMIT binding is a
+   * cheaper, approximate filter in front of that; past either, the client
+   * gets STUN only, as it does once the account's relayed bytes reach the
+   * cap or can't be read (turn_budget.js).
    */
   async iceServers(ip, _role) {
     if (this._turnConfigured() === false) return [];

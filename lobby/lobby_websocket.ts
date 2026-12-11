@@ -10,7 +10,7 @@ import {
   WT_HANDSHAKE_REJECT,
   wtBuildHandshakeReplyFrame,
 } from "../src/platform/net/net_framing.ts";
-import { RTC_ROOM_CODE_PATTERN } from "./lobby_rtc.ts";
+import { Lobby_ParseRtcJoin, RTC_ROOM_CODE_PATTERN } from "./lobby_rtc.ts";
 import {
   Lobby_DecodeFrame,
   Lobby_EncodeFrame as encodeFrame,
@@ -105,9 +105,7 @@ function isRtcRequest(type: number, data: Uint8Array): boolean {
     type === LOBBY_HEARTBEAT || type === LOBBY_RENEW
   ) return true;
   return type === LOBBY_JOIN &&
-    RTC_ROOM_CODE_PATTERN.test(
-      new TextDecoder().decode(data).trim().toUpperCase(),
-    );
+    RTC_ROOM_CODE_PATTERN.test(Lobby_ParseRtcJoin(data).code);
 }
 
 // A text message (not an ArrayBuffer) is malformed too
