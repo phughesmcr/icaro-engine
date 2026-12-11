@@ -52,7 +52,7 @@ this doc is the older snapshot.
     2D overlay stays sharp. Its thresholds weren't checked on a phone. **Checked
     (#454)** on a Galaxy S25 Ultra: the thresholds stand, but the refresh
     estimate falls too low and the scale drops to 0.5 while frames are on time
-    (`perf/perf-device-2026-12.md`). **Done (#456):** `vid_dynres` no longer
+    (`archive/perf/perf-device-2026-12.md`). **Done (#456):** `vid_dynres` no longer
     takes the shortest frame interval ever seen as the refresh interval. It now
     times frames on the frame loop's clock, averages blocks of them, believes a
     faster rate only once about 2 s of blocks agree on it, never expects faster

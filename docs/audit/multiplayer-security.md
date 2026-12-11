@@ -44,7 +44,7 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   and its Workers. #307 separately fixed a null `usercmd` that froze a host once
   as a guest joined. Since #314, `src/app/host_guard.js` keeps the browser's
   frame loop running after an unexpected throw, and calls `Host_Error`, which
-  ends the room, if frames keep failing (limits in `README.md`'s status; a
+  ends the room, if frames keep failing (limits in `../archive/audit/README.md`'s status; a
   hosted room with a guest wasn't tried with it). #315's check, mostly with a
   faked hidden state, also saw a host tab that still reported `visible`, with
   its `requestAnimationFrame` throttled, run in slow motion (seen only in that

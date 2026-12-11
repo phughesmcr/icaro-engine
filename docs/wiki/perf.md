@@ -15,12 +15,12 @@ What has been measured, and the performance work still open. Each report in
 
 | Date | What | Headline | Report |
 | --- | --- | --- | --- |
-| 2026-12-02 | Baseline before Phase 6, 4x CPU throttle | median frame 2.0-6.7 ms WebGPU, 2.2-9.2 ms WebGL2 | [baseline](../perf/perf-baseline-2026-12.md) |
+| 2026-12-02 | Baseline before Phase 6, 4x CPU throttle | median frame 2.0-6.7 ms WebGPU, 2.2-9.2 ms WebGL2 | [baseline](../archive/perf/perf-baseline-2026-12.md) |
 | 2026-12-02 | Production bundle | 597 KB gzip before the first frame; 25 KB for the launcher | [bundle](../perf/perf-bundle-2026-12.md) |
 | 2026-12-03 | World batches, step 6.7 | about 1 ms (WebGPU) and 1.9 ms (WebGL2) saved by merging runs | [world batches](../perf/perf-world-batches-2026-12.md) |
-| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; JS heap 66 MB and load 2.4-2.6 s on `lq_e1m1` | [device](../perf/perf-device-2026-12.md) |
-| 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | [device](../perf/perf-device-2026-12.md) |
-| 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | [memory and load](../perf/perf-memory-load-2026-12.md) |
+| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; JS heap 66 MB and load 2.4-2.6 s on `lq_e1m1` | [device](../archive/perf/perf-device-2026-12.md) |
+| 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | [device](../archive/perf/perf-device-2026-12.md) |
+| 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | [memory and load](../archive/perf/perf-memory-load-2026-12.md) |
 
 ## Open issues
 

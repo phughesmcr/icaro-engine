@@ -222,7 +222,7 @@ the fact gives **absolute values, not the before/after change** a step claimed.
 | 6.7  | −0.2 to −0.4 ms                | **Still an estimate** for the time. Draws: 126 (`lq_e1m1`), 221 (`lqdm4`), as on the desktop                |
 | 6.8  | `lq_e1m1` heap under 70 MB     | **Device number: 66.4 MB** (dev), 64.9 MB (prod), WebGPU                                                    |
 | 6.8  | Load under 3 s (at 4×)         | **Device number: 2.4 s** WebGPU, 2.6 s WebGL2 (prod, over USB)                                              |
-| 6.9  | Critical-path JS gzip −20%     | Not a device figure (bytes). Not met, per `perf-bundle-2026-12.md`                                          |
+| 6.9  | Critical-path JS gzip −20%     | Not a device figure (bytes). Not met, per `../../perf/perf-bundle-2026-12.md`                                          |
 
 ## Targets to use
 

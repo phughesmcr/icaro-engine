@@ -34,7 +34,7 @@ reference engines, what is open and what is planned.
   which C is in each file's Origin line and `@see` tags
   (`deno task layers --origins`).
 - Short IDs (N6, D4) are finding and decision numbers from
-  [fidelity-2026-12](../audit/fidelity-2026-12.md).
+  [fidelity-2026-12](../archive/audit/fidelity-2026-12.md).
 
 ## Keeping it current
 
