@@ -1,0 +1,84 @@
+# Agent
+
+How programs and AI agents play the game (the agent API and MCP), and the tools
+for building the engine itself. All of it is Icaro's own.
+
+## In the code
+
+- `src/core/agent/`: the API (`agent.ts` re-exports it), macros, the walk
+  graph, the `rl` tier.
+- `src/app/headless_host.ts`: the game under Deno with no rendering.
+- `server/agent_mcp.ts` and `agent_mcp_http.ts`: the MCP server.
+- `src/platform/browser/webmcp.ts`; `tools/agent/` (Gymnasium, nav builder).
+- `src/app/dev/` and `tools/dev/`: the developer tools.
+- Tests: `tests/core/agent/`, `tests/app/dev/`, `server/tests/`,
+  `tools/tests/`.
+
+## Features
+
+| Feature | Status | Notes / PR |
+| --- | --- | --- |
+| `window.icaro`: observe, step and console commands | done | text tiers, events, menu text; #286 |
+| Lockstep and realtime clocks | done | lockstep runs one 1/72 s tic per frame |
+| ASCII map and screenshots | done | screenshots in the browser only; #246 |
+| `goto`, `attack` and `turn_to` macros | partial | #194, #237; `goto` and `attack` need lockstep |
+| `use` macro and menu row labels | partial | #556; `use` isn't an MCP tool |
+| Numeric `rl` tier, pixel buffers, render skip | done | #243, #558 |
+| Headless host, seeded randomness and clock | done | #190, #191 |
+| MCP server over stdio and loopback HTTP, any local content | done | headless host only; #325, #599 |
+| Gymnasium environment | partial | #244; one environment, no scenario files |
+| WebMCP tools (`webmcp 1`) | done | off by default; no URL or remote server can set it |
+| `llms.txt` | done | #556 |
+| Fair-play benchmark profile | missing | `attack` aims for the agent |
+| Rerelease `.nav` loader, MCP App view | missing | |
+| Scripted dev sessions, headless or browser | done | `deno task dev-run`, `dev-tour`; #516, #523 |
+| Dev MCP server; inspect cvars, edicts and views | done | `deno task dev-mcp`; #514, #542 |
+| Compare a build or a benchmark with a commit | done | `dev-compare`, `bench-ab`; #541, #543 |
+
+## Open issues
+
+- `goto` stalled on id1 `e1m1` at a shoot-to-open secret door (#50, from
+  inside) and at a door opened by a trigger the walk graph doesn't list (#65).
+  (unchecked)
+- The walk graph knows Quake's doors, lifts, buttons and teleporters by class
+  name, so a game with its own names gets less help.
+- Lockstep pins cvars by writing them directly, so QuakeC's `autocvar_`
+  globals don't see the pinned values.
+- The observation carries no schema version; only `rl_spec` has one.
+- Headless, with no audio, every sound prints `not precached`. The agent's
+  event log filters the lines out.
+- `cmd` guesses how long to wait for a remote server's reply; it hasn't been
+  checked against one. (unchecked)
+- Content other than LibreQuake has been played over MCP for only a second.
+  (unchecked)
+- `tools/agent/icaro_env.py` isn't linted or run in CI.
+
+## Projects
+
+| Project | Status | Notes |
+| --- | --- | --- |
+| Finish the agent API and MCP | later | third in [vision](../vision.md)'s plan order |
+| Macros in realtime mode | missing | |
+| Vectorised environments and a training run | missing | |
+| Measure which observation an agent plays best with | later | tokens and success per level |
+| Step a server that runs in the Worker | missing | `?agent=` keeps the server on the page |
+
+Undecided: whether `window.icaro` should need `?agent=` in production, whether
+agents may join the public lobby and how they're labelled, and whether a
+benchmark should see other players as NetQuake or QuakeWorld shows them.
+
+## Decisions
+
+- The debugging page globals (`window.sv`, `cl`, `scene` and the rest) stay in
+  production builds. They aren't part of the dev tools.
+- MCP over HTTP listens on `127.0.0.1` only, with a token and an Origin check.
+- Dev tools are never console commands, cvars, builtins or protocol messages,
+  and their writes need this process to run the server with only loopback
+  clients.
+- No baseline images are committed.
+
+## Design notes
+
+[agent-interface](../design/agent-interface.md);
+[agent-tools-design](../design/agent-tools-design-2026-12.md);
+[`tools/dev`](../../tools/dev/README.md).

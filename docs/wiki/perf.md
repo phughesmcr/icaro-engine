@@ -1,0 +1,56 @@
+# Performance
+
+What has been measured, and the performance work still open. Each report in
+`docs/perf/` is a dated snapshot; netplay's numbers are not here.
+
+## In the code
+
+- `tools/bench/`: benchmarks with checksums (`deno task bench-ab`).
+- `tools/browser/perf.js`: frame time, memory and load in a browser or on a
+  phone (`deno task perf`).
+- `src/render/vid_dynres.ts`, `gl_warmup.ts`, `gl_world_batch.ts`;
+  `src/platform/perf_marks.ts`.
+
+## Measurements
+
+| Date | What | Headline | Report |
+| --- | --- | --- | --- |
+| 2026-12-02 | Baseline before Phase 6, 4x CPU throttle | median frame 2.0-6.7 ms WebGPU, 2.2-9.2 ms WebGL2 | [baseline](../perf/perf-baseline-2026-12.md) |
+| 2026-12-02 | Production bundle | 597 KB gzip before the first frame; 25 KB for the launcher | [bundle](../perf/perf-bundle-2026-12.md) |
+| 2026-12-03 | World batches, step 6.7 | about 1 ms (WebGPU) and 1.9 ms (WebGL2) saved by merging runs | [world batches](../perf/perf-world-batches-2026-12.md) |
+| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; JS heap 66 MB and load 2.4-2.6 s on `lq_e1m1` | [device](../perf/perf-device-2026-12.md) |
+| 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | [device](../perf/perf-device-2026-12.md) |
+| 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | [memory and load](../perf/perf-memory-load-2026-12.md) |
+
+## Open issues
+
+- No low-end device has been measured ([mobile](mobile.md)). (unchecked)
+- GPU memory, native memory on a phone and battery drain are unmeasured.
+  (unchecked)
+- The memory cost of the server Worker's second copy of the engine on a low-end
+  phone is unmeasured. (unchecked)
+- `demo3`'s map failed to load in one `timedemo` attempt (#326), cause unknown.
+  (unchecked)
+
+## Projects
+
+| Project | Status | Notes |
+| --- | --- | --- |
+| Rendering performance and more | in progress | second in [vision](../vision.md)'s plan order |
+| Load the agent API, transports, touch controls and WebMCP lazily | missing | about 48 KB gzip (2026-12-02); `chase.ts` is also imported both ways |
+| Smaller heap: the world model's typed-array views | missing | about 11 MB (2026-12-03) |
+| Drop textures' CPU copies after upload | missing | 19 MB native; context loss and `gl_picmip` need them re-read |
+| A GPU time readout | missing | `scr_showfps` has none |
+
+## Decisions
+
+- Targets are proposed and not yet set: 16.7 ms a frame (8.3 ms with touch) on
+  a flagship phone, `lq_e1m1` under 70 MB of JS heap and 3 s to load. Low-end
+  targets wait for a low-end phone.
+- A timing change is judged by interleaved A/B runs against a 5% gate.
+- No low-end preset until a low-end device shows the need; the lever measured
+  so far is pixels (`vid_dprcap`, `r_scale`, `vid_dynres`).
+
+## Design notes
+
+[architecture-phases](../archive/architecture-phases-2026-12.md), Phase 6.

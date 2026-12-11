@@ -1,0 +1,126 @@
+# Codebase
+
+How the source is organised and changed: layers, the TypeScript refactor, tests
+and Three.js. [AGENTS.md](../../AGENTS.md) has the rules every change follows;
+this page doesn't repeat them.
+
+## In the code
+
+- `src/`: five layers, `platform/`, `core/`, `render/`, `games/` and `app/`
+  (`tools/layer_graph.js`, `deno task layers`).
+- `tests/`, `tools/`, `tools/dev/`.
+- `.github/workflows/`: `ci.yml` (format, tests, lint, check, client build) and
+  `runtime.yml` (browser smoke test of the base, game-room image).
+
+## TypeScript refactor
+
+Every area of `src/` has had its refactor wave. Moving C names to TypeScript
+names is still going on, one area per PR.
+
+| Area | Status | PR |
+| --- | --- | --- |
+| `core/` console, keys, common, sound and progs | done | #895, #803, #899, #897, #907 |
+| `core/` server, client, host and net | done | #925, #933, #942, #946 |
+| `render/` | done | #952 |
+| `platform/browser/` | in progress | #961 |
+| `core/` model, draw, pak and agent; `games/`, the rest of `platform/`, `app/` | missing | |
+
+Some C names in done areas wait for the area that owns them (`d_8to24table`,
+`VID_*`, `IN_*`, `net_message`, `sv_spawn_notice`), and `cd_audio.ts` keeps
+its file name.
+
+## Rules for a refactor
+
+- A new check is a behaviour change. One that rejects content `dev` accepts
+  needs a reference that rejects it too, or a reason in a comment and the PR
+  body. Damaged content raises `comHostError`, not `Sys_Error`, unless the
+  reference's own check is fatal.
+- Keep `declare` fields on hot structs (`Cvar`, `Edict`, `Entity`, BSP and
+  model structs), so TypeScript emits no initializers that change V8's hidden
+  classes or overwrite descriptor fields.
+- Use `const` values with union types, not `enum`, and assert `never` in the
+  `default` (`_exhaustive`) of a switch over a closed union.
+- To retire a global that callers across modules use, first add the explicit
+  parameter with a thin wrapper or default, move the callers, then remove it.
+- A `Map` or `Set` that replaces a list keeps the order players, configs or
+  tests see (`cvarWriteVariables`, `cmdlist`, command registration).
+- Prefer `init(deps)` or a typed port set once over a mutable bag of callbacks.
+  Where boot or tests still need partial registration, check each field with
+  `!== undefined`, and delete dead ones.
+- Group module-private state into typed objects. Add a class only when the game
+  needs more than one instance or it replaces the old code; easier testing
+  isn't enough. Keep zero-import `*_state.ts` cycle breakers, and no
+  static-only singleton classes. The first refactor wave predates this:
+  simplify its classes when they get in the way, not in a sweep.
+- A refactored file has a `/** ... @module */` header with a short synopsis.
+  JSDoc says what the name and type don't (behaviour, units, reference,
+  deviation), with no `{T}` tags. `deno doc --lint` finds missing types.
+- Annotate the return type of an exported function.
+- Test through what the game calls. Don't add an export or a class only for a
+  test, or test a state the game can't reach.
+
+## Verification gates
+
+Every PR runs `deno task layers` and `deno task ci`. By area, also:
+
+| Area | Gate |
+| --- | --- |
+| Net and server | `deno task test-net`; `deno task netplay <script>` when transport, rate or prediction logic moves |
+| Model, QuakeC, server physics, prediction, renderer | `deno task bench-ab` against `origin/dev`: no checksum drift or slower frames |
+| Console drawing, sound, client UI, renderer, browser platform | `deno task smoke`, `deno task dev-compare`, the `icaro-browser-check` skill; list a skipped one under Not verified |
+
+For netplay, use a script with `runs: 8` and compare the medians in `stable`
+([Comparing two builds](../../tools/netplay/README.md#comparing-two-builds)).
+
+## Three.js
+
+`three` 0.187.0 from npm. `src/render/` and the browser's video and WebXR
+drivers import it. `gl_world_batch.ts` replaces `BatchedMesh`'s private
+`_updateDrawParameters`, so a version bump has to check it. The deeper pass on
+Three.js is a [renderer](renderer.md) project.
+
+## Open issues
+
+- One import cycle of five files in `src/core/client/` (`cl_main.ts`,
+  `cl_parse.ts`, `cl_fte.ts`, `cl_csqc.ts`, `part_script.ts`). The layer check
+  reports cycles and doesn't fail on them.
+- No test catches a module global duplicated across files.
+- `src/render/` still bridges Three.js types with `as unknown as`, and
+  `gl_sky.ts` has an empty `import {}`.
+- `sv`, `cl` and the active `qcvm` are module globals: one world per process.
+- The browser, headless host and dedicated server each build their own pak
+  mount list.
+- No test fails when a frame allocates, so the rule rests on review.
+- `pr_sprintf.ts` has no direct test, and no test hashes a rendered frame.
+- There is no coverage task or report, and CI runs no benchmarks, licence scan
+  or dependency scan.
+- `deno task check` names only some of the JavaScript in `tools/` and `base/`.
+- Some files are very large (`cl_parse.ts` is about 3,500 lines).
+- The README says GPL version 2 and not whether "or later" applies.
+
+## Projects
+
+| Project | Status | Notes |
+| --- | --- | --- |
+| Rename the remaining areas to TypeScript names | in progress | see the table above |
+
+## Decisions
+
+- `strict`, `noFallthroughCasesInSwitch` and `noImplicitReturns` are on.
+  `exactOptionalPropertyTypes` waits: structs copy optional properties across.
+- `noUncheckedIndexedAccess` stays off: vectors and typed arrays are indexed
+  everywhere, and `!` on each read catches nothing.
+- The re-export surfaces of `agent.ts`, `quakedef.ts`, `common.ts` and
+  `games/shared/protocol.ts` stay.
+- `host_client` stays the context of a client's commands, and `sv_player` and
+  `qcvm` stay globals, as the C code reads them.
+- Tools for building the engine are not a goal of their own.
+- The engine is GPL-2.0 and takes GPL-compatible libraries; game data may be
+  proprietary ([README](../../README.md#license)).
+
+## Design notes
+
+[architecture-plan](../architecture-plan.md) (the layer target and phase
+decisions); [ts-refactor-plan](../ts-refactor-plan.md) (the finished waves);
+[engine-interfaces](../design/engine-interfaces.md);
+[`tools/dev`](../../tools/dev/README.md).
