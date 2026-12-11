@@ -28,9 +28,16 @@
 // or render (docs/architecture-plan.md, Phase 10). Those belong in
 // src/games/quake/. ENGINE_NAMES below lists the ones the engine keeps.
 //
+// Module globals duplicated across src/ files fail too: a top-level const or let
+// whose name another src/ file also declares, when either exports it or it is
+// a SCREAMING_CASE constant. Import it from one file instead; DUPLICATE_GLOBALS
+// below lists the deliberate copies. A private camelCase name (a module's
+// scratch buffer) may repeat.
+//
 // tools/tests/layer_graph_test.js fails when a violation or a name appears that
-// is not in tools/layer_baseline.txt, when one listed there has gone, or when a
-// file is missing from LAYERS. Each step of the plan lowers the baseline.
+// is not in tools/layer_baseline.txt, when one listed there has gone, when a
+// file is missing from LAYERS, or when a global is duplicated. Each step of the
+// plan lowers the baseline.
 //
 // Usage, from the repository root:
 //   deno task layers             report violations, Quake names and cycles
@@ -412,10 +419,215 @@ export function quakeNameKey(q) {
   return `name ${q.file}: ${q.name}`;
 }
 
+const IN_WEB = "in_web.ts is a layer below core: it reaches core's cvars, " +
+  "buttons and constants through the input port, under core's names";
+const PER_C_FILE =
+  "C #defines it in each .c file, and each port keeps its own copy";
+const RENDER = "src/render/ keeps its own copy; not yet imported from core";
+const PER_GAME =
+  "each game's own content and layout; a game imports no other game";
+
+/**
+ * Module globals that stay declared in more than one src/ file, grouped by
+ * reason. A file not listed for a name fails the check.
+ */
+export const DUPLICATE_GLOBALS = [
+  {
+    why: IN_WEB,
+    names: [
+      "cl_backspeed",
+      "cl_movespeedkey",
+      "cl_pitchspeed",
+      "cl_sidespeed",
+      "cl_yawspeed",
+      "inMlook",
+      "inStrafe",
+    ],
+    files: ["src/core/client/cl_input.ts", "src/platform/browser/in_web.ts"],
+  },
+  {
+    why: IN_WEB,
+    names: ["cl_forwardspeed", "freelook", "lookstrafe"],
+    files: ["src/core/client/cl_shared.ts", "src/platform/browser/in_web.ts"],
+  },
+  {
+    why: IN_WEB,
+    names: ["m_forward", "m_pitch", "m_side", "m_yaw", "sensitivity"],
+    files: ["src/core/client/cl_main.ts", "src/platform/browser/in_web.ts"],
+  },
+  {
+    why: IN_WEB,
+    names: ["movevars"],
+    files: ["src/core/client/pmove.ts", "src/platform/browser/in_web.ts"],
+  },
+  {
+    why: IN_WEB,
+    names: ["ca_connected"],
+    files: ["src/core/host/client_host.ts", "src/platform/browser/in_web.ts"],
+  },
+  {
+    why: IN_WEB,
+    names: ["PITCH", "YAW"],
+    files: ["src/core/common/engine_defs.ts", "src/platform/browser/in_web.ts"],
+  },
+  {
+    why: PER_C_FILE,
+    names: ["DIST_EPSILON"],
+    files: ["src/core/client/pmove.ts", "src/core/server/world.ts"],
+  },
+  {
+    why: PER_C_FILE,
+    names: ["MAX_CLIP_PLANES", "STOP_EPSILON"],
+    files: ["src/core/client/pmove.ts", "src/core/server/sv_phys.ts"],
+  },
+  {
+    why: PER_C_FILE,
+    names: ["STEPSIZE"],
+    files: [
+      "src/core/agent/nav.ts",
+      "src/core/client/pmove.ts",
+      "src/core/server/sv_move.ts",
+      "src/core/server/sv_phys.ts",
+    ],
+  },
+  {
+    why: RENDER,
+    names: ["FLT_MAX"],
+    files: ["src/core/model/bsp_geometry.ts", "src/render/gl_warp.ts"],
+  },
+  {
+    why: RENDER,
+    names: ["PLANE_X", "PLANE_Y", "PLANE_Z"],
+    files: ["src/core/model/bspfile.ts", "src/render/gl_rlight.ts"],
+  },
+  {
+    why: PER_GAME,
+    names: ["LIST_ROW"],
+    files: ["src/games/icaro/hud.ts", "src/games/shared/menu/menu_maps.ts"],
+  },
+  {
+    why: PER_GAME,
+    names: ["PLAYER_MODEL"],
+    files: ["src/games/icaro/assets.ts", "src/games/quake/assets.ts"],
+  },
+  {
+    why: PER_GAME,
+    names: ["TEXT"],
+    files: ["src/games/icaro/agent_game.ts", "src/games/quake/agent_game.ts"],
+  },
+  {
+    why: PER_GAME,
+    names: ["defaultCfg"],
+    files: ["src/games/icaro/default_cfg.ts", "src/games/quake/default_cfg.ts"],
+  },
+  {
+    why: "importing it would put the worklet's module in the engine's bundle",
+    names: ["WATERFX_PROCESSOR_NAME"],
+    files: [
+      "src/core/sound/snd_dma.ts",
+      "src/core/sound/snd_waterfx_worklet.ts",
+    ],
+  },
+  {
+    why: "each console registry's own silent default",
+    names: ["NOOP_PRINTF"],
+    files: [
+      "src/core/console/cmd_system.ts",
+      "src/core/console/con_tab.ts",
+      "src/core/console/cvar_registry.ts",
+    ],
+  },
+  {
+    why:
+      "different values: the client's and server's end markers for entity merges",
+    names: ["PE_NUM_END"],
+    files: ["src/core/client/cl_parse.ts", "src/core/server/sv_main.ts"],
+  },
+  {
+    why: "each file's own view of the UI canvas's size",
+    names: ["_vid"],
+    files: [
+      "src/core/draw/gl_draw.ts",
+      "src/core/draw/gl_screen.ts",
+      "src/games/quake/sbar_common.ts",
+      "src/games/shared/menu/menu_draw.ts",
+    ],
+  },
+  {
+    why: "gl_draw.ts holds the host's override of vid_state.ts's palette",
+    names: ["d8to24table"],
+    files: ["src/core/draw/gl_draw.ts", "src/platform/vid_state.ts"],
+  },
+  {
+    why: "pr_edict.ts reads whichever cvar prSetDeathmatch hands it",
+    names: ["deathmatch"],
+    files: ["src/core/progs/pr_edict.ts", "src/core/server/server.ts"],
+  },
+  {
+    why: "CSQC sorts its own scoreboard, apart from the Quake game's bar",
+    names: ["fragsort", "scoreboardlines"],
+    files: ["src/core/client/cl_csqc.ts", "src/games/quake/sbar_common.ts"],
+  },
+  {
+    why: "nav.ts's own scratch, not the agent's last line of sight",
+    names: ["losStart"],
+    files: ["src/core/agent/agent_text.ts", "src/core/agent/nav.ts"],
+  },
+  {
+    why: "unrelated: a script particle pool and the renderer's particle sink",
+    names: ["particles"],
+    files: ["src/core/client/part_script.ts", "src/render/three_renderer.ts"],
+  },
+];
+
+const CONSTANT_NAME = /^[A-Z][A-Z0-9_]*$/;
+
+/**
+ * One parsed file's top-level const and let declarations:
+ * [{ name, exported, constant }].
+ */
+function readGlobals(ast) {
+  const out = [];
+  const listed = new Set();
+  for (const n of ast.program.body) {
+    const exported = n.type === "ExportNamedDeclaration";
+    if (exported && n.source === null) {
+      for (const sp of n.specifiers) listed.add(sp.local.name);
+    }
+    const decl = exported ? n.declaration : n;
+    if (decl?.type !== "VariableDeclaration" || decl.declare === true) continue;
+    for (const d of decl.declarations) {
+      if (d.id.type !== "Identifier") continue;
+      out.push({
+        name: d.id.name,
+        exported,
+        constant: decl.kind === "const" && CONSTANT_NAME.test(d.id.name),
+      });
+    }
+  }
+  // `export { x };` of a local declaration
+  for (const g of out) if (listed.has(g.name)) g.exported = true;
+  return out;
+}
+
+/**
+ * The names declared in more than one file that are exported by one of them or
+ * constants in one: [{ name, files }], by name.
+ */
+function duplicatedGlobals(globals) {
+  const out = [];
+  for (const [name, list] of globals) {
+    if (list.length < 2) continue;
+    if (!list.some((g) => g.exported || g.constant)) continue;
+    out.push({ name, files: list.map((g) => g.file) });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
  * Reads the import graph under root and classifies it with layers.
  * Returns { files, edges, unassigned, stale, violations, quakeNames, cycles,
- * layerCycles, three }.
+ * layerCycles, three, duplicates }.
  */
 export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   const files = listFiles(root);
@@ -423,6 +635,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   const pairs = new Map();
   const three = [];
   const quakeNames = [];
+  const globals = new Map();
   const layerOf = (f) =>
     Object.hasOwn(layers, f) ? layers[f] : deriveSrcLayer(f);
   for (const f of files) {
@@ -430,6 +643,12 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     if (NAME_CHECKED.has(layerOf(f))) {
       for (const name of readQuakeNames(ast)) {
         quakeNames.push({ file: f, name });
+      }
+    }
+    if (f.startsWith("src/")) {
+      for (const g of readGlobals(ast)) {
+        if (!globals.has(g.name)) globals.set(g.name, []);
+        globals.get(g.name).push({ file: f, ...g });
       }
     }
     for (const imp of readImports(ast)) {
@@ -494,6 +713,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     cycles,
     layerCycles,
     three: three.sort(),
+    duplicates: duplicatedGlobals(globals),
   };
 }
 
@@ -542,10 +762,11 @@ function describe(v) {
 
 /**
  * Compares an analysis with the baseline text. Returns a list of problems,
- * each a message for the author; empty when the graph matches.
+ * each a message for the author; empty when the graph matches. allowed is the
+ * duplicated globals to accept, as DUPLICATE_GLOBALS.
  */
-export function check(result, baselineText) {
-  const problems = [];
+export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
+  const problems = checkDuplicates(result, allowed);
   for (const f of result.unassigned) {
     problems.push(
       `${f} has no layer. Add it to LAYERS in tools/layer_graph.js (see ` +
@@ -592,6 +813,42 @@ export function check(result, baselineText) {
       } gone: ${k}. Lower the baseline: run \`${UPDATE_COMMAND}\` ` +
         `and commit ${BASELINE_FILE}.`,
     );
+  }
+  return problems;
+}
+
+/**
+ * A problem for each duplicated global with a file the allowlist doesn't name,
+ * and for each allowlisted file that no longer holds a duplicate.
+ */
+function checkDuplicates(result, allowed) {
+  const problems = [];
+  const okFiles = new Map();
+  for (const { names, files } of allowed) {
+    for (const name of names) {
+      if (!okFiles.has(name)) okFiles.set(name, new Set());
+      for (const f of files) okFiles.get(name).add(f);
+    }
+  }
+  const found = new Map(result.duplicates.map((d) => [d.name, d.files]));
+  for (const [name, files] of found) {
+    if (files.every((f) => okFiles.get(name)?.has(f))) continue;
+    problems.push(
+      `Duplicated module global ${name}: ${files.join(", ")}. Declare it in ` +
+        "one file (for a C constant, the one that stands for its header) and " +
+        "import it. If the copies must stay apart, add them to " +
+        "DUPLICATE_GLOBALS in tools/layer_graph.js with the reason.",
+    );
+  }
+  const present = new Set(result.files);
+  for (const [name, files] of okFiles) {
+    for (const f of files) {
+      if (!present.has(f) || found.get(name)?.includes(f)) continue;
+      problems.push(
+        `DUPLICATE_GLOBALS in tools/layer_graph.js lists ${name} in ${f}, ` +
+          "which no longer duplicates it. Remove it from the list.",
+      );
+    }
   }
   return problems;
 }
@@ -665,6 +922,9 @@ function report(result) {
   }
   p();
   p(`three importers (${result.three.length}): ${result.three.join(" ")}`);
+  p();
+  p(`Module globals declared in several src/ files: ${result.duplicates.length}`);
+  for (const d of result.duplicates) p(`  ${d.name}: ${d.files.join(" ")}`);
 }
 
 const ORIGIN_LINE = /^(?:\/\/|\s*\*) Origin: (.*)$/;

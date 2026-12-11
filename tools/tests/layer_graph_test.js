@@ -4,11 +4,13 @@
 // (docs/architecture-plan.md, 10.2 and 10.10), and the baseline in
 // tools/layer_baseline.txt must drop the ones that have gone.
 
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import {
   analyse,
   check,
   countByKind,
   deriveSrcLayer,
+  DUPLICATE_GLOBALS,
   formatBaseline,
   parseBaseline,
   quakeNameKey,
@@ -382,7 +384,7 @@ Deno.test("layer check fails on a new or gone Quake name in platform, core and r
   const root = makeTree({
     "server/entry.js": "",
     "src/platform/p.ts": 'export const d = "hipnotic";\n',
-    "src/platform/browser/w.ts": 'export const m = "maps/r1m1.bsp";\n',
+    "src/platform/browser/w.ts": 'export const map = "maps/r1m1.bsp";\n',
     "src/platform/deno/d.ts": 'export const q = "quoth";\n',
     "src/platform/desktop/k.ts": 'export const g = "mg1";\n',
     "src/core/a.ts": 'export const m: string = "progs/ogre.mdl";\n',
@@ -517,4 +519,55 @@ Deno.test("main.ts static imports reach only src/games/quake/products.ts in src/
       }`,
     );
   }
+});
+
+/** check()'s problems for a tree of src/ files, with an allowlist. */
+function duplicateProblems(files, allowed) {
+  const root = makeTree({ "server/entry.js": "", ...files });
+  try {
+    const result = analyse(
+      root,
+      { "server/entry.js": "app" },
+    );
+    return check(result, "", allowed).filter((p) =>
+      p.includes("DUPLICATE") ||
+      p.startsWith("Duplicated")
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+}
+
+const COPIES = {
+  "src/core/a.ts": "export const SIZE = 1;\nconst LIMIT = 2;\n" +
+    "export let count = 0;\nconst moved = 1;\nconst _scratch = [];\n",
+  "src/core/b.ts": "const SIZE = 1;\nconst LIMIT = 2;\nconst count = 0;\n" +
+    "const moved = 2;\nconst _scratch = [];\nexport { moved };\n" +
+    "function f() {\n  const SIZE = 3;\n}\n",
+};
+
+Deno.test("layer check fails on a global exported or SCREAMING_CASE and declared twice", () => {
+  const names = duplicateProblems(COPIES, [])
+    .map((p) => p.match(/^Duplicated module global (\w+):/)[1]);
+  assertEqual(names.join(" "), "count LIMIT moved SIZE");
+});
+
+Deno.test("layer check passes allowlisted duplicates and fails on a stale entry", () => {
+  const files = ["src/core/a.ts", "src/core/b.ts"];
+  const all = ["count", "LIMIT", "moved", "SIZE"];
+  const allowed = [{ why: "test", names: all, files }];
+  assertEqual(duplicateProblems(COPIES, allowed).length, 0);
+  const stale = duplicateProblems(COPIES, [
+    ...allowed,
+    { why: "test", names: ["_scratch"], files: ["src/core/a.ts"] },
+  ]);
+  assertEqual(stale.length, 1);
+  assert(stale[0].includes("lists _scratch in src/core/a.ts"), stale[0]);
+});
+
+Deno.test("every file DUPLICATE_GLOBALS names exists", () => {
+  const files = new Set(analyse().files);
+  const missing = DUPLICATE_GLOBALS.flatMap((e) => e.files)
+    .filter((f) => !files.has(f));
+  assertEqual(missing.join(" "), "");
 });

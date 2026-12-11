@@ -45,6 +45,7 @@ import { productsGet } from "../ports/products_port.ts";
 import { comGameDirIsValid } from "../sys.ts";
 import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
+import { SAVE_STORAGE_PREFIX, SAVEGAME_VERSION } from "../save_names.ts";
 
 const comAddVirtualFile = (name: string, data: Uint8Array) =>
   storagePort.comAddVirtualFile(name, data);
@@ -59,10 +60,6 @@ const cmdAddCommand = (name: string, fn: () => void) =>
   storagePort.cmdAddCommand(name, fn);
 const keyWriteBindings = () => storagePort.keyWriteBindings();
 const cvarWriteVariables = () => storagePort.cvarWriteVariables();
-
-// localStorage keys of host_cmd.ts (saves)
-const SAVE_STORAGE_PREFIX = "quake_save_";
-const SAVEGAME_VERSION = "5"; // host_cmd.ts
 
 const OPFS_DIR = "icaro-userdata";
 const IDB_NAME = "icaro-userdata";
@@ -330,7 +327,7 @@ export function udSaveSlot(filename: string, text: string): string | null {
   const m = /^([A-Za-z0-9_-]{1,32})\.sav$/i.exec(filename);
   if (m === null) return null;
   const first = text.split("\n", 1)[0].trim();
-  if (first !== SAVEGAME_VERSION) return null;
+  if (first !== String(SAVEGAME_VERSION)) return null;
   return m[1];
 }
 

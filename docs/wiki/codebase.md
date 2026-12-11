@@ -88,7 +88,8 @@ Three.js is a [renderer](renderer.md) project.
 
 ## Open issues
 
-- No test catches a module global duplicated across files.
+- `gl_rlight.ts` and `gl_warp.ts` keep their own `PLANE_*` and `FLT_MAX`
+  (allowlisted in `DUPLICATE_GLOBALS`, `tools/layer_graph.js`).
 - The renderer still hangs its Three.js objects on underscore fields of
   entities, where [engine-interfaces](../design/engine-interfaces.md) planned
   one `rdata` slot for them.

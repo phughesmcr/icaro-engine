@@ -13,7 +13,7 @@
  */
 
 import { USER_FILE_PREFIX } from "../core/console/console_host.ts";
-import { SAVE_STORAGE_PREFIX } from "../core/host/host_cmd.ts";
+import { SAVE_STORAGE_PREFIX } from "../platform/save_names.ts";
 import type { RTCRelayMessage } from "../platform/browser/net/net_rtcrelay.ts";
 
 /** How long the page waits for `ready` before it runs the server itself. */

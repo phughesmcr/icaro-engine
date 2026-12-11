@@ -29,7 +29,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../model/bspfile.ts";
-import { brushBlocks } from "../common/engine_defs.ts";
+import { brushBlocks, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 
 // Movement constants
 const STEPSIZE = 18;
@@ -1732,10 +1732,6 @@ function spectatorMove() {
 // as the QC VM does.
 //
 // What still cannot match client-side is listed in pmNQPlayerMove.
-
-const PITCH = 0;
-const YAW = 1;
-const ROLL = 2;
 
 const _nqWishvel = new Float32Array(3);
 const _nqWishdir = new Float32Array(3);

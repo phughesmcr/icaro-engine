@@ -161,16 +161,20 @@ import { sprintf } from "../console/sprintf.ts";
 import { keyState } from "../keys/key_state.ts";
 import { gameClientState } from "../game/game_client.ts";
 import type { GameModule } from "../game/game_module.ts";
+import {
+  AUTOSAVE_SLOT,
+  SAVE_STORAGE_PREFIX,
+  SAVEGAME_VERSION,
+} from "../../platform/save_names.ts";
 
 // The engine client is clientHostState.host (client_host.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the
 // game client's (gameClientState.client, null on a dedicated server).
 
-// _cl_name and _cl_color with no client, and the slot autosave.ts saves to
+// _cl_name and _cl_color with no client
 const noClName = { string: "player" };
 const noClColor = { value: 0 };
 const noClRate = { value: SV_RATE_DEFAULT };
-const AUTOSAVE_SLOT = "autosave";
 
 /** cls.state == ca_dedicated: no client, or one set dedicated (tools, tests) */
 function hostDedicated() {
@@ -1885,9 +1889,6 @@ function hostKickF() {
   }
 }
 
-const SAVEGAME_VERSION = 5;
-/** The localStorage key prefix of a save slot (a server Worker's too) */
-export const SAVE_STORAGE_PREFIX = "quake_save_";
 /** Ironwail host.c Host_CheckAutosave's save folder */
 const AUTOSAVE_DIR = "autosave/";
 

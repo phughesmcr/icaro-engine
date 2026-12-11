@@ -5,6 +5,7 @@
 // games use the same QuakeC profile.
 
 import type { AgentGame, AgentText } from "../../core/game/agent_game.ts";
+import { NO_KINDS, NO_WEAPON_VALUES } from "../../core/game/agent_game.ts";
 
 const TEXT: AgentText = {
   title: "",
@@ -13,9 +14,6 @@ const TEXT: AgentText = {
   attackHow: "killed, gone, out of sight, died...",
   playerFacts: "ground, water, dead, hp, ",
 };
-
-const NO_KINDS: ReadonlySet<string> = new Set();
-const NO_WEAPON_VALUES: readonly number[] = [0];
 
 /** Icaro's ClientGame.agent. A model keeps its file name. */
 export const icaroAgent: AgentGame = {

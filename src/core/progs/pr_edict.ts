@@ -81,7 +81,15 @@ import {
 } from "./pr_file.ts";
 import { edPrint, prUglyValueString } from "./pr_print.ts";
 import { GlobalVars } from "../server/progdefs.ts";
-import { EF_QEX_PENTALIGHT, EF_QEX_QUADLIGHT } from "../server/server.ts";
+import {
+  EF_QEX_PENTALIGHT,
+  EF_QEX_QUADLIGHT,
+  MOVETYPE_STEP,
+  SPAWNFLAG_NOT_DEATHMATCH,
+  SPAWNFLAG_NOT_EASY,
+  SPAWNFLAG_NOT_HARD,
+  SPAWNFLAG_NOT_MEDIUM,
+} from "../server/server.ts";
 import {
   serverContext,
   svServer,
@@ -104,15 +112,6 @@ const saved1 = new Cvar("saved1", "0", true);
 const saved2 = new Cvar("saved2", "0", true);
 const saved3 = new Cvar("saved3", "0", true);
 const saved4 = new Cvar("saved4", "0", true);
-
-// Spawn flag constants
-const SPAWNFLAG_NOT_EASY = 256;
-const SPAWNFLAG_NOT_MEDIUM = 512;
-const SPAWNFLAG_NOT_HARD = 1024;
-const SPAWNFLAG_NOT_DEATHMATCH = 2048;
-
-// Movetype constant needed by edCount
-const MOVETYPE_STEP = 4;
 
 // deathmatch cvar reference (stub)
 let deathmatch: { value: number } = { value: 0 };

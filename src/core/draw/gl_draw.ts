@@ -23,7 +23,7 @@ import {
   drawTintStyle,
 } from "./draw_tint.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
-import { GLQUAKE_VERSION, VERSION } from "../common/engine_defs.ts";
+import { GLQUAKE_VERSION, MAX_QPATH, VERSION } from "../common/engine_defs.ts";
 import {
   GL_LINEAR,
   GL_LINEAR_MIPMAP_LINEAR,
@@ -1257,7 +1257,6 @@ export const PICFLAG_MIPMAP = 8; // accepted; the port has no mipmaps
 export const PICFLAG_BLOCK = 512; // loading is synchronous: for the caller
 export const PICFLAG_NOLOAD = 0x80000000;
 
-const MAX_QPATH = 64; // quakedef.h
 /** The most names remembered; past it, a new name draws nothing */
 const MAX_QC_PICS = 1024;
 

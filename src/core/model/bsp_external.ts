@@ -13,7 +13,7 @@
  * @module
  */
 
-import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS } from "./bspfile.ts";
+import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS, SIZEOF_DLEAF } from "./bspfile.ts";
 import { imageFindExternal } from "../draw/image.ts";
 import { conDPrintf, conPrintf } from "../common/common.ts";
 import { comSkipPath, comStripExtension } from "../common/path.ts";
@@ -61,7 +61,6 @@ export interface ExternalVisData {
 // vispatch_t: char mapname[32], int filelen (of the data after the header)
 const VISPATCH_NAME_LEN = 32;
 const VISPATCH_HEADER_LEN = 36;
-const SIZEOF_DLEAF = 28;
 
 /**
  * Returns `true` when an override at `pathId` lives in a lower-priority game
