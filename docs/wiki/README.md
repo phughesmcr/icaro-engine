@@ -10,9 +10,9 @@ read those.
 | Quake areas | Icaro areas |
 | --- | --- |
 | [console](console.md) | netplay |
-| client | web |
-| server | mobile |
-| quakec | [desktop](desktop.md) |
+| [client](client.md) | web |
+| [server](server.md) | mobile |
+| [quakec](quakec.md) | [desktop](desktop.md) |
 | net | agent |
 | renderer | games |
 | [sound](sound.md) | base-content |
