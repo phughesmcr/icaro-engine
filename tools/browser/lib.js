@@ -445,7 +445,13 @@ export function gpuErrorProbe() {
   for (const name of ["createRenderPipeline", "createRenderPipelineAsync"]) {
     const create = GPUDevice.prototype[name];
     GPUDevice.prototype[name] = function (...args) {
-      globalThis.__smokePipelines.push(args[0]?.label ?? "(no label)");
+      const d = args[0];
+      // the colour and depth formats say which render target a pipeline is for
+      globalThis.__smokePipelines.push(
+        `${d?.label ?? "(no label)"} ` +
+          `[${d?.fragment?.targets?.map((t) => t?.format).join(",")}] ` +
+          `${d?.depthStencil?.format}`,
+      );
       return create.apply(this, args);
     };
   }
@@ -579,7 +585,8 @@ export function isGpuWarning(text) {
 /**
  * The labels of the WebGPU render pipelines the page has created, in order
  * (none on WebGL2). Three.js labels each with its material
- * (`renderPipeline_<material name or type>_<material id>`).
+ * (`renderPipeline_<material name or type>_<material id>`); the probe adds the
+ * colour and depth formats.
  */
 export function pipelineLabels(page) {
   return page.evaluate(() => globalThis.__smokePipelines);
