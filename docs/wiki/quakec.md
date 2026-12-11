@@ -37,6 +37,7 @@ as FTEQW's.
 | A program's `cmd` lines held until `begin` is sent, so Arcane Dimensions' `cmd csqcping` survives `spawn` | Icaro (QSS runs them at once) | done | PR 2 of the full CSQC (1025) |
 | The client program's identity: MD4 `Com_BlockChecksum` of `csprogs.dat`, sent in the hello (`ICARO_REVISION` 10), full or HUD-only at load, `CSQC_Init`'s first argument, `serverkey` `*csprogs` and `*csprogssize`, `CSQC_Parse_StuffCmd` (full only) | QSS | done | PR 3 of the full CSQC (1028); the server's program is the one in its search path when the map spawns |
 | `CSQC_UpdateView` and `CSQC_UpdateViewLoading` (full programs only) with the engine's scene: `clearscene`, `addentities` (engine masks), `setproperty`/`getproperty` for QSS's `VF_*`, `renderscene`, `project`, `unproject`, `drawworld` in `RenderFrame`; Arcane Dimensions draws its own view | QSS | done | PR 4 of the full CSQC (1035); one view a frame, particles still drawn with `VF_DRAWWORLD` 0, no `addentity` until PR 6 |
+| CSQC entities, server side: `SendEntity`, `SendFlags` and `pvsflags` fields, `MSG_ENTITY`, `enablecsqc` and `disablecsqc`, a per-client mask of pending flags that a dropped datagram's frame returns, `svcdp_csqcentities` sized as `ICARO_REVISION` 11 (the client skips it until PR 9) | QSS | done | PR 8 of the full CSQC; no client sends `enablecsqc` yet, so no live run exercises the loss path |
 | MenuQC | QSS, FTE | missing | |
 | Precache or `setmodel` during play | QSS, FTE | partial | a name already precached works (#871); a new one ends the map (N4) |
 | `tracebox`, and `traceline`'s extra `MOVE_*` flags and forms | QSS, FTE | missing | `traceline` takes id's four arguments; the flags are FTE's |
@@ -62,7 +63,7 @@ as FTEQW's.
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028) and 4 (1035) open | #1010 |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035) and 8 open | #1010 |
 
 Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
 gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:

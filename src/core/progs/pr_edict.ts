@@ -160,6 +160,11 @@ export const prExtfields = {
   viewmodelforclient: -1,
   exteriormodeltoclient: -1,
   customizeentityforclient: -1,
+  // CSQC entities (sv_csqc.ts): the function .SendEntity(entity to, float
+  // changedflags) and the floats .SendFlags and .pvsflags
+  SendEntity: -1,
+  SendFlags: -1,
+  pvsflags: -1,
 };
 
 /**
@@ -911,6 +916,9 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   prExtfields.customizeentityforclient = edFindFieldOffset(
     "customizeentityforclient",
   );
+  prExtfields.SendEntity = edFindFieldOffset("SendEntity");
+  prExtfields.SendFlags = edFindFieldOffset("SendFlags");
+  prExtfields.pvsflags = edFindFieldOffset("pvsflags");
 
   // Quakespasm-Spiked PR_ClearProgs clears the whole qcvm_t: a new progs
   // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL

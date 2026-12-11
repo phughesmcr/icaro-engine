@@ -10,6 +10,7 @@ import {
   svAntilagEnd,
   svAntilagNoteAck,
 } from "./sv_antilag.ts";
+import { svCsqcAck } from "./sv_csqc.ts";
 import { svTeleportTurn } from "./sv_teleport.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
@@ -919,6 +920,7 @@ export function svReadClientMessage(client: Client): boolean {
         case clc_delta:
           client.deltaSequence = msgReadByte();
           svAntilagNoteAck(client, client.deltaSequence);
+          svCsqcAck(client, client.deltaSequence);
           break;
 
         case clc_icaro_ext: {

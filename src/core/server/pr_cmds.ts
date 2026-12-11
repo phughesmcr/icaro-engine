@@ -146,6 +146,7 @@ import {
   NUM_PING_TIMES,
   ss_active,
   ss_loading,
+  svCsqcEntityBuffer,
   svCustomstats,
   svs,
   teamplay,
@@ -1344,6 +1345,9 @@ const MSG_BROADCAST = 0; // unreliable to all
 const MSG_ONE = 1; // reliable to one (msg_entity)
 const MSG_ALL = 2; // reliable to all
 const MSG_INIT = 3; // write to the init string
+// MSG_MULTICAST (4) is not here yet
+/** What SendEntity writes: the bytes of one CSQC entity update (sv_csqc.ts) */
+const MSG_ENTITY = 5;
 
 /** @see WinQuake/pr_cmds.c WriteDest */
 function writeDest(): SizeBuf | null {
@@ -1368,6 +1372,8 @@ function writeDest(): SizeBuf | null {
       return svServer().reliableDatagram;
     case MSG_INIT:
       return pfSignon();
+    case MSG_ENTITY: // Quakespasm-Spiked reuses its multicast buffer
+      return svCsqcEntityBuffer();
     default:
       prRunError("WriteDest: bad destination");
       return null;
@@ -1661,8 +1667,8 @@ function infoKey(entnum: number, key: string): string | null {
     case "*VIP":
     case "*spectator":
       return "";
-    case "csqcactive": // the server doesn't run CSQC for its clients
-      return "0";
+    case "csqcactive": // it has sent enablecsqc (sv_csqc.ts)
+      return client.csqcActive ? "1" : "0";
     default:
       return null;
   }

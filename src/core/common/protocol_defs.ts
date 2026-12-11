@@ -67,7 +67,9 @@ export const PROTOCOL_ICARO = 1015;
 // Revision 10 adds the server's csprogs.dat identity to the hello: its
 // Com_BlockChecksum and its size (two longs, 0 and 0 for none), which the client
 // compares with the program it loads (cl_csqc.ts).
-export const ICARO_REVISION = 10;
+// Revision 11 sends svcdp_csqcentities (58) to the clients that sent
+// enablecsqc, with a short length after each update (CSQC_ENT_*, below).
+export const ICARO_REVISION = 11;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
@@ -292,6 +294,19 @@ export const PEXT2_INFOBLOBS = 0x00000080;
 export const svcfte_spawnstatic2 = 21;
 export const svcdp_updatestatbyte = 51;
 export const svcdp_csqcentities = 58;
+/**
+ * svcdp_csqcentities is a list of entries ended by a short 0. Each opens with
+ * a short, the entity number and the bits below. A remove (CSQC_ENT_REMOVE)
+ * is only that. An update has, after the number, a short length and that many
+ * bytes: what the program's SendEntity wrote, which only CSQC_Ent_Update reads
+ * (revision 11 and later; Quakespasm-Spiked's form has no length).
+ * @see Quakespasm-Spiked Quake/sv_main.c SVFTE_WriteCSQCEntitiesToClient
+ */
+export const CSQC_ENT_REMOVE = 0x8000;
+/** The number's 14 low bits are in the short, and its higher bits in a byte after it */
+export const CSQC_ENT_LONG = 0x4000;
+/** The largest length of one update, the length being a short */
+export const CSQC_ENT_MAX_BYTES = 0xffff;
 export const svcfte_spawnbaseline2 = 66;
 export const svcfte_updatestatstring = 78;
 export const svcfte_updatestatfloat = 79;
