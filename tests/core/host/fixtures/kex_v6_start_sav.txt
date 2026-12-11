@@ -1,0 +1,113 @@
+6
+id1
+Introduction_____________kills:__0/__2
+50
+0
+4353
+100
+0
+25
+0
+0
+1
+0
+0
+0
+0
+0
+0
+0
+2
+start
+12.5
+m
+mmnmmommommnonmmonqnmmo
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+m
+{
+"total_secrets" "6"
+"total_monsters" "2"
+"found_secrets" "1"
+"killed_monsters" "0"
+"serverflags" "0"
+}
+{
+"modelindex" "1"
+"absmin" "-2048 -2048 -512"
+"absmax" "2048 2048 512"
+"solid" "4"
+"movetype" "7"
+"classname" "worldspawn"
+"model" "maps/start.bsp"
+"message" "$qc_start_title"
+}
+{
+"classname" "player"
+"origin" "544 288 32"
+"angles" "0 90 0"
+"v_angle" "10 90 0"
+"health" "100"
+"netname" "kex } player"
+"fired_weapon" "1"
+"healthrot_nextcheck" "0"
+}
