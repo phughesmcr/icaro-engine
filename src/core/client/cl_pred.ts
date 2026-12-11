@@ -383,6 +383,10 @@ export const clViewcorrections = new NetMetricRing(1024, 3);
 export const clSimsmooth = new Float32Array(3);
 const SMOOTH_MSEC = 100; // time constant of the decay
 const SMOOTH_SNAP = 64; // further out than this, the view snaps
+// With a brush entity moving: the first snapshot of a lift or door that
+// started a round trip ago moves a rider by the brush's speed times that, up
+// to about 100 units at speed 400, which is a correction and not a teleport
+const SMOOTH_SNAP_MOVER = 128;
 let _smoothTime = 0;
 
 // The command clPredictMove last predicted into each frame's playerstate
@@ -1867,7 +1871,8 @@ function clCorrectView(last: number) {
   let ox = clSimsmooth[0] * keep - x;
   let oy = clSimsmooth[1] * keep - y;
   let oz = clSimsmooth[2] * keep - z;
-  if (Math.hypot(ox, oy, oz) > SMOOTH_SNAP) {
+  const snap = _moverCount > 0 ? SMOOTH_SNAP_MOVER : SMOOTH_SNAP;
+  if (Math.hypot(ox, oy, oz) > snap) {
     ox = oy = oz = 0;
   }
 
