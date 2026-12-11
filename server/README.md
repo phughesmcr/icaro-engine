@@ -264,7 +264,7 @@ datagrams. Each message starts with a channel byte (reliable or unreliable; see
 TCP segment delays every later message (head-of-line blocking): on a lossy link
 the game stutters where WebTransport would drop the odd update. To stop stale
 updates piling up, senders drop unreliable messages while their socket is backed
-up, the server also drops them while the client is more than 20 packets (about a
+up, the server also drops them while the client is more than 60 packets (about a
 second) behind in acknowledging, and a client keeps only the newest 24
 unreliable messages queued (0.4 s of a 60 Hz server). Below that a client
 parses every update it received, in order, however slowly it draws, so it
@@ -460,7 +460,8 @@ that frame's snapshot and tells the client with the next one
 a temporary entity) is lost to that client, as with a dropped packet. Reliable
 messages and the signon are never held back, and the player on the host's own
 machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
-8 players on LibreQuake's `lqdm7` take 2.8 to 4.3 KB/s each at 20 Hz.
+8 players on LibreQuake's `lqdm7` take 2.8 to 4.3 KB/s each at 20 Hz
+(`-ticrate 0.05`); the default 60 Hz sends three times the snapshots.
 
 ## Limits on a client
 

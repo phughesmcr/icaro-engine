@@ -223,7 +223,7 @@ PRs #34 to #114:
   [`rerelease-gaps.md`](rerelease-gaps.md) (#110) lists what still blocks that
   content.
 - **Docs and tooling:** this fix status (#34), scoped test permissions and
-  pinned CI tooling (#35), [`port-inventory.md`](port-inventory.md)
+  pinned CI tooling (#35), `port-inventory.md` (since removed)
   (#36, #40, #108), and the README credits for Ironwail, QuakeSpasm and
   FitzQuake (#50).
 
@@ -247,7 +247,7 @@ PRs #115 to #140:
   alias vertices relit only when the lighting changes (#132), no redundant
   background clear outside XR (#133), and the VR HUD drawn in its own pass with
   capped texture uploads (#135).
-  [`threejs-review.md`](threejs-review.md) (#130, #138) is the review
+  `threejs-review.md` (since removed; #130, #138) is the review
   these came from.
 - **Menus:** the Advanced options pages were reorganised, with 39 player-facing
   cvar rows (#115) and Local game and Developer pages (#116); the Developer page
@@ -1901,5 +1901,5 @@ permissions more narrowly (see `deno.json`).
 Compare each `.js` and `.ts` file under `src/` with the C file named on its
 first line (`// Ported from: …`).
 
-See [`port-inventory.md`](port-inventory.md) for the item-by-item
+See `port-inventory.md`, since removed (git history), for the item-by-item
 inventory of unported C functions, cvars and commands.

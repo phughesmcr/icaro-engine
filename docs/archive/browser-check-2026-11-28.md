@@ -7,8 +7,7 @@ and a browser-hosted room. Also save and load, the LibreQuake demos and a short
 stretch of play. A snapshot.
 
 Nothing was fixed. The [candidate follow-ups](#candidate-follow-ups) are at the
-end. The screenshots show LibreQuake only, some with generated test textures or
-lighting.
+end. The screenshots were removed; git history has them.
 
 Status since (checked at `dev` `409254d` by reading the code; this check wasn't
 rerun). #329–#335 need a client redeploy to reach players (none was done or
@@ -164,10 +163,6 @@ committed.
 `lq_e0m1` has lit water (118 lit liquid faces). From (487, 1911, 20), pitch 30,
 yaw 90, the frame's mean luma was 78.56 with `r_litwater 1` and 63.65 with `0`.
 
-| `r_litwater 1`                                                  | `r_litwater 0`                                                    |
-| --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| ![lit water](browser-check-2026-11-28/01-lq_e0m1-litwater1.jpg) | ![unlit water](browser-check-2026-11-28/02-lq_e0m1-litwater0.jpg) |
-
 `start` also has lit liquid faces (34, on teleporter and drain textures).
 `lq_e1m1` has 210 liquid faces with no lightmap. Looking at its pool from (-640,
 440, 215), the frame was near black with `r_litwater 1` (mean luma 14.98) and
@@ -180,10 +175,8 @@ compared with Ironwail here.
   screenshot 05 (mean luma 8.73 then, 8.71 now; regions within 0.4).
 - `start` matches its screenshot 04.
 - The fog in `demo3` (`lqdm3`) looks consistent with screenshot 10, from a
-  different moment. The frame below, from that demo's cutscene, fills the view,
+  different moment. A frame from that demo's cutscene filled the view,
   without the black band the earlier check reported for cutscenes (FAIL B).
-
-![demo3 fog](browser-check-2026-11-28/12-demo3-fog.jpg)
 
 ### Entity scale
 
@@ -193,10 +186,6 @@ engine's `scale` field offset was pointed at the unused `lip` field of
 over the wire (protocol 1015) to the client and renderer. Soldiers drew
 correctly at 2× and 0.5×, and at 1.5× and 0.5×, scaled about their origins.
 Brush models, static entities and demos weren't checked.
-
-| Before                                                         | Injected scales                                                  |
-| -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| ![before](browser-check-2026-11-28/03-entity-scale-before.jpg) | ![scaled](browser-check-2026-11-28/04-entity-scale-injected.jpg) |
 
 ### External textures
 
@@ -215,8 +204,6 @@ LibreQuake ships no replacement textures.
   AD map checked used three or more. Neither AD's nor Quoth's paks have model
   skin replacements.
 
-![fixture textures](browser-check-2026-11-28/05-external-textures-fixture.jpg)
-
 ### BSPX and 2PSB
 
 - LibreQuake's maps do carry BSPX tables, with only a `BRUSHLIST` lump, which
@@ -229,8 +216,6 @@ LibreQuake ships no replacement textures.
   from a pak with `developer 1`, printed `bspx ldr lighting loaded` and
   `Map has lit water`, and drew the world and models in red.
 - 2PSB wasn't checked in the browser.
-
-![fixture lighting](browser-check-2026-11-28/06-bspx-rgblighting-synthetic.jpg)
 
 ### `vid_vsync`
 
@@ -256,17 +241,9 @@ centre, and `2` is modern with them at the right. `3` (QuakeWorld) isn't ported
 and draws the classic bar, so it has no screenshot. LibreQuake's modern config
 selects `2`, and its retro config `0`.
 
-| `hudstyle 0`                                                | `hudstyle 1`                                                 | `hudstyle 2`                                                 |
-| ----------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| ![classic](browser-check-2026-11-28/07-start-hudstyle0.jpg) | ![modern 1](browser-check-2026-11-28/08-start-hudstyle1.jpg) | ![modern 2](browser-check-2026-11-28/09-start-hudstyle2.jpg) |
-
 The console drew correctly, with no `Client removed` line in what it showed. The
 retro settings, set by hand (`r_softemu 3`, `r_scale 4`, model and movement lerp
 off, `hudstyle 0`), also drew correctly.
-
-| Console                                             | Retro settings                                                 |
-| --------------------------------------------------- | -------------------------------------------------------------- |
-| ![console](browser-check-2026-11-28/10-console.jpg) | ![retro](browser-check-2026-11-28/11-start-retro-softemu3.jpg) |
 
 ### 2D context loss
 

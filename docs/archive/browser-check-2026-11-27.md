@@ -2,9 +2,9 @@
 
 Read-only check in the Claude desktop app's built-in browser pane (Chromium,
 headless audio) against `deno task serve` on port 8137, with LibreQuake from
-`deno task fetch-data` (full variant). Screenshots are in
-[`browser-check-2026-11-27/`](browser-check-2026-11-27/). Screenshots 19 and 20
-showed retail Quake and Arcane Dimensions data and are not committed.
+`deno task fetch-data` (full variant). The screenshots it numbers were removed; git
+history has all but 19 and 20, which showed retail data and were never
+committed.
 
 Status since (checked at `dev` `3603119` by reading the code, not rerun in a
 browser): FAIL A and FAIL B were fixed in PR #282; the loose `.cfg` files, the

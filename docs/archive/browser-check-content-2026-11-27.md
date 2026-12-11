@@ -270,16 +270,16 @@ changes one setting from the row before. All ten look as intended:
 
 | Shot                                                             | Settings                           | What it shows                                                                                                        |
 | ---------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [01](browser-check-content-2026-11-27/01-hudstyle0-alpha1.jpg)   | `hudstyle 0`, `scr_sbaralpha 1`    | The classic bar, opaque; the 3D view stops at its top edge                                                           |
-| [02](browser-check-content-2026-11-27/02-hudstyle0-alpha0.3.jpg) | `scr_sbaralpha 0.3`                | The bar's background translucent, the floor drawn under it to the bottom edge (the view grows, as in QuakeSpasm)     |
-| [03](browser-check-content-2026-11-27/03-hudstyle1.jpg)          | `scr_sbaralpha 0.75`, `hudstyle 1` | Ironwail's centre-ammo HUD: health bottom left, current ammo bottom right, ammo counts in a row at the bottom centre |
-| [04](browser-check-content-2026-11-27/04-hudstyle2.jpg)          | `hudstyle 2`                       | The side-ammo HUD: the ammo list above the current ammo, bottom right                                                |
-| [05](browser-check-content-2026-11-27/05-hudstyle2-alpha0.3.jpg) | `scr_sbaralpha 0.3`                | As 04, the ammo panel's background fainter                                                                           |
-| [06](browser-check-content-2026-11-27/06-r_scale2.jpg)           | `hudstyle 0`, `r_scale 2`          | The 3D view at half resolution, the bar still sharp                                                                  |
-| [07](browser-check-content-2026-11-27/07-r_scale4.jpg)           | `r_scale 4`                        | The 3D view at a quarter resolution, the bar sharp                                                                   |
-| [08](browser-check-content-2026-11-27/08-r_softemu1.jpg)         | `r_scale 1`, `r_softemu 1`         | Software emulation: a slightly warmer palette and faint dithering                                                    |
-| [09](browser-check-content-2026-11-27/09-r_softemu2.jpg)         | `r_softemu 2`                      | Stronger dithering and banding                                                                                       |
-| [10](browser-check-content-2026-11-27/10-r_softemu3.jpg)         | `r_softemu 3`                      | The strongest: darker, the heaviest dithering; the HUD unaffected                                                    |
+| 01   | `hudstyle 0`, `scr_sbaralpha 1`    | The classic bar, opaque; the 3D view stops at its top edge                                                           |
+| 02 | `scr_sbaralpha 0.3`                | The bar's background translucent, the floor drawn under it to the bottom edge (the view grows, as in QuakeSpasm)     |
+| 03          | `scr_sbaralpha 0.75`, `hudstyle 1` | Ironwail's centre-ammo HUD: health bottom left, current ammo bottom right, ammo counts in a row at the bottom centre |
+| 04          | `hudstyle 2`                       | The side-ammo HUD: the ammo list above the current ammo, bottom right                                                |
+| 05 | `scr_sbaralpha 0.3`                | As 04, the ammo panel's background fainter                                                                           |
+| 06           | `hudstyle 0`, `r_scale 2`          | The 3D view at half resolution, the bar still sharp                                                                  |
+| 07           | `r_scale 4`                        | The 3D view at a quarter resolution, the bar sharp                                                                   |
+| 08         | `r_scale 1`, `r_softemu 1`         | Software emulation: a slightly warmer palette and faint dithering                                                    |
+| 09         | `r_softemu 2`                      | Stronger dithering and banding                                                                                       |
+| 10         | `r_softemu 3`                      | The strongest: darker, the heaviest dithering; the HUD unaffected                                                    |
 
 On hipnotic, `hudstyle` 0, 1 and 2 were looked at but not saved (commercial
 art): its extra weapons showed in all three. The rogue and Quoth status bars
