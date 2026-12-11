@@ -27,7 +27,8 @@ transports, rooms and lobby have no reference.
 | --- | --- | --- | --- |
 | Dedicated rooms over WebTransport or WebSocket | Icaro | done | [server README](../../server/README.md) |
 | Browser-hosted rooms over WebRTC, listed by a lobby | Icaro | done | [design](../design/browser-hosted-rooms.md) |
-| A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321 |
+| A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321, #896, #898; the server runs in a Worker by default, so a hidden desktop tab is done; a locked or frozen phone page still stops the room |
+| The room host predicts its own movement as a joiner does | Icaro | done | #941 |
 | TURN relay, credential refresh, ICE restart and a usage cap | Icaro | done | #618, #643, #1005 |
 | Relay-only connections, so peers don't see each other's IP | Icaro | missing | |
 | Lobby sharding, and reporting or banning a host | Icaro | missing | one Durable Object; a name filter and a blocked-hosts list (#609) |
@@ -162,7 +163,7 @@ Spectators are on [client](client.md), the 16-player limit on
 
 | Project | Status | PR |
 | --- | --- | --- |
-| A lobby or relay server set | later | |
+| A permanent lobby or relay server set | not planned | see Decisions: rooms are browser-hosted |
 | The rest of the protocol design: game profiles and delta baselines (migration steps 4 to 6) | later | |
 
 Steps 1 to 3 of [protocol-design](../design/protocol-design.md) are built

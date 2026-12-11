@@ -67,8 +67,8 @@ Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
 - The quit prompt is YES / NO, for gamepads and touch, without id's messages.
 - The Setup menu has no Hostname row: a room takes `cl_name` as its host
   name.
-- `cl_crossx`, `cl_crossy` and the software renderer's screen code are not
-  ported; GLQuake doesn't use the cvars either.
+- `cl_crossx` and `cl_crossy` are registered and do nothing, as in GLQuake;
+  the software renderer's screen code is not ported.
 
 ## Design notes
 

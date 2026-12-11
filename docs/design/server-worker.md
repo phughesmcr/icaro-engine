@@ -13,7 +13,10 @@ Option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
 
-## Today
+## Before #898
+
+This is how it was before the Worker became the default (`host_serverworker`
+1, #898).
 
 A browser page runs one host (`src/core/host/host.ts`): `Host_Init` with a
 `ClientHost`, then `Host_Frame` from the animation loop (`src/app/main.ts`).
@@ -183,7 +186,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   (`cl_pred.ts`): a server in this thread, or single player's. Then there is
   no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
   render-time lerp buffer. A room's host in Worker mode has both.
-- **Trust**: `cl_parse.ts:2067` trusts the local server's `stufftext`
+- **Trust**: `clParseSvcStufftext` (`cl_parse.ts`) trusts the local server's `stufftext`
   (`sv.active` and `Loop_IsClientSocket`). The Worker's connection is driver 0,
   so a mod's `stuffcmd` in single player stays trusted, as now.
 - **Client actions that end the server**: `disconnect`, `Host_Error` and
