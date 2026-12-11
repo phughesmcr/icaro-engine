@@ -189,7 +189,7 @@ already running, which must be on this machine (`127.0.0.1`, `localhost` or
 | ----------------------- | ------------------------------------------------------------- |
 | `map(name)`             | Starts the map and waits for signon; throws if it can't       |
 | `cmd(text)`             | Runs console text; returns the console lines it printed       |
-| `step(tics, action?, o?)` | Tics of 1/72 s (0 to 4320) with `Agent_Step`'s action       |
+| `step(tics, action?, o?)` | Tics of 1/72 s (0 to 4320) with `agentStep`'s action       |
 | `dev(module, fn, ...a)` | Calls an export of `src/app/dev/<module>.ts` in the engine    |
 | `eval(fn, arg?)`        | Runs `fn(load, arg)` in the engine                            |
 | `shot(file)`            | Browser only: writes a PNG of the page; returns its path      |
@@ -198,7 +198,7 @@ already running, which must be on this machine (`127.0.0.1`, `localhost` or
 | `request(op, ...args)`  | Sends any op of the protocol                                  |
 | `close()`               | Ends the child (the runner does it too)                       |
 
-`step`'s options are `Agent_Step`'s observation options: `format` (`"text"`,
+`step`'s options are `agentStep`'s observation options: `format` (`"text"`,
 the default, or `"json"`, an object with the nearest entities as fields),
 `ents` (how many, default 10) and `map` (an ASCII map that many cells across,
 default none). Positions in either are rounded to whole units; `dev("edicts",
@@ -453,7 +453,7 @@ deno task dev-mcp
 
 `open` returns `{ session, mark }`: the id (`s1`, `s2`, ...) that the others
 take, and the log's position after start-up, for `log`'s `since`. `step`'s
-`action` takes `Agent_Step`'s fields by name (`buttons`, `yaw`, `pitch`,
+`action` takes `agentStep`'s fields by name (`buttons`, `yaw`, `pitch`,
 `face`, `impulse`, `hold`) and refuses others. `dev`'s description lists the
 functions of each module, `netplay`'s `read` among them. The `shot` tool
 returns `{ path, width, height, luminance }` (the session's `shot` and `stats`

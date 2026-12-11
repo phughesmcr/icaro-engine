@@ -9,7 +9,7 @@ the ViZDoom mould. It must stay fast and keep observations cheap in tokens.
 ## Status
 
 The core is `src/core/agent/agent.ts`, which re-exports the agent modules
-beside it in `agent/`: `Agent_Step` is in `agent_observe.ts`, menu and movement
+beside it in `agent/`: `agentStep` is in `agent_observe.ts`, menu and movement
 commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
 `agent_screen.ts`. It is exposed as `window.icaro` by `src/app/engine_start.ts`
 (`icaro.help()` prints the usage). How it differs from the design below:
@@ -36,7 +36,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   `turn_to` and `attack`, and of those MCP tools and `observe`) adds an ASCII
   grid of 32-unit cells, 5 to 41 across, turned freely with the view so the
   player is `^` at the centre facing up (the grid is resampled, not snapped to
-  90 degrees). `Agent_Map()` returns an object with the rows for programs.
+  90 degrees). `agentMap()` returns an object with the rows for programs.
   Floors come from the walk graph's cell index (the node nearest the player's
   height: level, a ledge up to 64 units above, or a drop down to 256), walls and
   liquids from hull 0 point contents, and closed doors, lifts and `func_wall`s
@@ -52,7 +52,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   JPEG data URL) and
   `icaro.screen_rgba( width = 84, height = 0,
   overlay = true )`
-  (`Agent_ScreenRGBA`), which returns `{ width, height,
+  (`agentScreenRGBA`), which returns `{ width, height,
   data }` with RGBA
   bytes of the 3D view and, unless `overlay` is false, the 2D overlay, scaled to
   the size asked for (height 0 keeps the view's aspect; each side is clamped to
@@ -68,7 +68,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`, `menu` and
   `screenshot` (`step`, `goto`, `turn_to`, `attack` and `observe` take `map`;
   `screenshot` always errors, see above). Each result is the text observation
-  plus `tic=N hash=H` (tics since `start`, and `Agent_StateHash`, a hash of the
+  plus `tic=N hash=H` (tics since `start`, and `agentStateHash`, a hash of the
   server's edicts and the client's stats). `start` with a `seed` turns on both
   determinism hooks below, with a virtual clock that advances one tic per frame;
   without one they are off. It is built on the official MCP TypeScript SDK
@@ -110,7 +110,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   both opt-in. `tests/determinism_test.js` checks them.
 - `turn_to( id | { yaw }, { ents, map } )` and
   `attack( id, { max_tics, stop_on_enemy, ents, map } )`: in
-  `src/core/agent/agent_nav.ts` (`Agent_TurnTo`, `Agent_Attack`, and the MCP
+  `src/core/agent/agent_nav.ts` (`agentTurnTo`, `agentAttack`, and the MCP
   `turn_to` and `attack` tools). Look changes in this API are immediate, so
   `turn_to` sets the view at once (yaw and pitch at the entity's centre) and
   doesn't advance the game. `attack` (lockstep only) aims at the target's centre
@@ -127,7 +127,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
 - Navigation: `src/core/agent/nav.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline.
   `agent_nav_graph.ts` marks the graph stale on each level event while an agent
-  is attached and builds it the first time a query needs it (`Agent_NavGraph()`,
+  is attached and builds it the first time a query needs it (`agentNavGraph()`,
   `goto`, `map`), with the server's skill and deathmatch filters as of the level
   event.
 - `goto( id | [x, y, z], { max_tics, stop_on_damage, stop_on_enemy, ents, map } )`:
@@ -370,7 +370,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     `screen_rgba( width, height, overlay )` and `view_buffers( width, height )`.
     Events come back inside each observation. Of the macro actions `goto`,
     `turn_to`, `attack` and `use` are built (no `act`).
-  - `view_buffers( width = 84, height = 0 )` (async; `Agent_ViewBuffers`) draws
+  - `view_buffers( width = 84, height = 0 )` (async; `agentViewBuffers`) draws
     the view and returns `{ width, height, depth, labels }`, row by row from the
     top left, new arrays each call. `depth` (`Float32Array`) is the distance
     along the view axis in Quake units, 0 where nothing was drawn. `labels`

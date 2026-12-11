@@ -6,7 +6,7 @@
 import { assert } from "../../support/assert.js";
 import { mcp_session } from "../../support/agent_mcp_client.js";
 import {
-  Agent_Entities,
+  agentEntities,
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
 } from "../../../src/core/agent/agent.ts";
@@ -43,7 +43,7 @@ async function meet_monster() {
   await call("start", { map: ATTACK_MAP, skill: 1, seed: 1 });
   await call("cmd", { text: "god" });
   await call("goto", { pos: HEALTH, ents: 0 });
-  const m = Agent_Entities(64).find((e) =>
+  const m = agentEntities(64).find((e) =>
     e.hp !== null && e.visible === true && e.dist < 400
   );
   assert(m !== undefined, "no monster near after the first goto");
@@ -85,7 +85,7 @@ Deno.test({
     assert(first(text).startsWith("attack #" + m.id + ": killed ("), text);
     assert(cl.stats[STAT_SHELLS] < shells, "no shells spent");
     assert(
-      !Agent_Entities(64).some((e) => e.id === m.id && e.hp !== null),
+      !agentEntities(64).some((e) => e.id === m.id && e.hp !== null),
       "it is still listed alive",
     );
     // the attack button is let go (the client's stats lag a message)
@@ -101,7 +101,7 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await meet_monster();
-    const far = Agent_Entities(64).find((e) =>
+    const far = agentEntities(64).find((e) =>
       e.visible === false && e.hp === null
     );
     assert(far !== undefined, "something hidden from the start");

@@ -13,11 +13,11 @@ import { AGENT_BUTTONS } from "./agent_core.ts";
 
 export {
   AGENT_BUTTONS,
-  Agent_CleanText,
-  Agent_ConsoleHook,
   AGENT_KEYS,
   type AgentAction,
   type AgentAttackOpts,
+  agentCleanText,
+  agentConsoleHook,
   type AgentEntities,
   type AgentEntity,
   type AgentGotoOpts,
@@ -34,27 +34,27 @@ export {
   type AgentUI,
   type AgentXYZ,
 } from "./agent_core.ts";
-export { Agent_NavGraph } from "./agent_nav_graph.ts";
+export { agentNavGraph } from "./agent_nav_graph.ts";
 export {
-  Agent_Attach,
-  Agent_Detach,
-  Agent_Lockstep,
-  Agent_Mode,
-  Agent_Serial,
   AGENT_TIC,
-  Agent_Tics,
+  agentAttach,
+  agentDetach,
+  agentLockstep,
+  agentMode,
+  agentSerial,
+  agentTics,
 } from "./agent_clock.ts";
 export {
-  Agent_Entities,
-  Agent_Level,
-  Agent_Menu,
-  Agent_Player,
-  Agent_State,
-  Agent_StatusText,
-  Agent_UI,
-  Agent_UIText,
+  agentEntities,
+  agentLevel,
+  agentMenu,
+  agentPlayer,
+  agentState,
+  agentStatusText,
+  agentUI,
+  agentUIText,
 } from "./agent_text.ts";
-export { Agent_Map } from "./agent_map.ts";
+export { agentMap } from "./agent_map.ts";
 export {
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
@@ -70,41 +70,41 @@ export {
   RL_MAX_TICS,
 } from "./agent_limits.ts";
 export {
-  Agent_EventsSince,
-  Agent_Observe,
-  Agent_StateHash,
-  Agent_Step,
+  agentEventsSince,
+  agentObserve,
+  agentStateHash,
+  agentStep,
 } from "./agent_observe.ts";
 export {
-  Agent_Attack,
-  Agent_Command,
-  Agent_Goto,
-  Agent_Key,
-  Agent_MenuSelect,
-  Agent_NewGame,
-  Agent_StartsLoad,
-  Agent_TurnTo,
-  Agent_Use,
+  agentAttack,
+  agentCommand,
+  agentGoto,
+  agentKey,
+  agentMenuSelect,
+  agentNewGame,
+  agentStartsLoad,
+  agentTurnTo,
+  agentUse,
 } from "./agent_nav.ts";
 export {
-  Agent_RLObserve,
-  Agent_RLSpec,
-  Agent_RLStep,
+  agentRLObserve,
   type AgentRLOpts,
+  agentRLSpec,
+  agentRLStep,
   RL_CLASSES,
   RL_REWARD,
   RL_VERSION,
 } from "./agent_rl.ts";
 export {
-  Agent_ScreenRGBA,
-  Agent_Screenshot,
-  Agent_ViewBuffers,
+  agentScreenRGBA,
+  agentScreenshot,
+  agentViewBuffers,
   SCREEN_MAX,
   SCREEN_MIN,
 } from "./agent_screen.ts";
 
 /** icaro.help(): the shared manual, with this game's sentences spliced in. */
-export function Agent_Help(): string {
+export function agentHelp(): string {
   const w = game_client_state.agent.text;
   return `Icaro Engine${w.title} agent API: window.icaro
 Start:  await icaro.new_game('lq_e1m1', 1)   // map, skill 0-3; returns an observation

@@ -16,7 +16,7 @@
  * each ending in "/". line gets every line the engine console prints.
  */
 export async function Dev_SessionOps(src, repo, line) {
-  // Highest step in one call: Agent_Step clamps to it, this refuses instead
+  // Highest step in one call: agentStep clamps to it, this refuses instead
   const MAX_TICS = 72 * 60;
   const engine = (path) => import(src + path);
   const con = await engine("core/console/console.ts");
@@ -28,8 +28,8 @@ export async function Dev_SessionOps(src, repo, line) {
   let partial = "";
   let said = null; // the lines of the cmd that is running
   const tap = (text) => {
-    if (attached === true) agent.Agent_ConsoleHook(text);
-    partial += agent.Agent_CleanText(text);
+    if (attached === true) agent.agentConsoleHook(text);
+    partial += agent.agentCleanText(text);
     const end = partial.lastIndexOf("\n");
     if (end < 0) return;
     for (const each of partial.slice(0, end).split("\n")) {
@@ -39,7 +39,7 @@ export async function Dev_SessionOps(src, repo, line) {
     }
     partial = partial.slice(end + 1);
   };
-  // again before each op: Agent_Detach and Agent_Attach take the hook
+  // again before each op: agentDetach and agentAttach take the hook
   const hook = () => con.conSetAgentHook(tap);
 
   /** eval's load: an engine module by its path from the repository root */
@@ -59,7 +59,7 @@ export async function Dev_SessionOps(src, repo, line) {
   const ops = {
     hook,
     attach() {
-      agent.Agent_Attach("lockstep");
+      agent.agentAttach("lockstep");
       attached = true;
       hook();
     },
@@ -77,7 +77,7 @@ export async function Dev_SessionOps(src, repo, line) {
       // so that the level counts as loaded only once the new one is
       const { srcCommand } = await engine("core/console/cmd_state.ts");
       cmd.cmdExecuteString("disconnect", srcCommand);
-      await agent.Agent_Command("map " + name);
+      await agent.agentCommand("map " + name);
       const { sv } = await engine("core/server/server.ts");
       const client = await engine("core/client/client.ts");
       const { SIGNONS } = await engine("core/host/client_host.ts");
@@ -96,7 +96,7 @@ export async function Dev_SessionOps(src, repo, line) {
     async cmd(text) {
       said = [];
       try {
-        await agent.Agent_Command(text);
+        await agent.agentCommand(text);
         return said.join("\n");
       } finally {
         said = null;
@@ -112,7 +112,7 @@ export async function Dev_SessionOps(src, repo, line) {
       if (format !== undefined && format !== "text" && format !== "json") {
         throw new Error("step: format is text or json");
       }
-      const obs = await agent.Agent_Step(action, tics, { format, ents, map });
+      const obs = await agent.agentStep(action, tics, { format, ents, map });
       // as JSON alike from both backends, as dev's results are
       return format === "json" ? JSON.parse(JSON.stringify(obs)) : obs;
     },

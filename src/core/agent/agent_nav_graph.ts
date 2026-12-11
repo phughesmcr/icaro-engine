@@ -6,42 +6,42 @@
 import { cl } from "../client/client.ts";
 import { MAX_EDICTS } from "../common/engine_defs.ts";
 import { deathmatch, skill } from "../server/server.ts";
-import { Nav_Build, type NavGraph } from "./nav.ts";
-import { Agent_PushEvent, agent_state } from "./agent_core.ts";
+import { navBuild, type NavGraph } from "./nav.ts";
+import { agentPushEvent, agentStore } from "./agent_core.ts";
 
-let nav_stale = false; // a level began since the graph was built (or tried)
-let nav_skill = 0; // the skill and mode that level began with
-let nav_deathmatch = false;
+let navStale = false; // a level began since the graph was built (or tried)
+let navSkill = 0; // the skill and mode that level began with
+let navDeathmatch = false;
 
 // Marks the walk graph stale for the level just loaded (from
-// Agent_StatEvents' level event). Agent_Nav builds it on first use: the
+// agentStatEvents' level event). agentNav builds it on first use: the
 // build is hundreds of milliseconds of main-thread time (about 1.3 s under
 // the 4x low-end throttle, tools/browser/perf.js) and a game whose agent
-// never walks or maps (`?map=` starts one through Agent_NewGame) never needs
+// never walks or maps (`?map=` starts one through agentNewGame) never needs
 // it. The entity lump is filtered for the game's skill and mode as the
 // server did, read now, not at first use.
-export function Agent_NavBuild(): void {
-  agent_state.nav_graph = null;
-  nav_stale = true;
-  nav_skill = skill.value | 0;
-  nav_deathmatch = deathmatch.value !== 0;
-  goto_avoid.length = 0;
-  goto_avoid_links.length = 0;
-  agent_state.goto_base_cost = null;
+export function agentNavBuild(): void {
+  agentStore.navGraph = null;
+  navStale = true;
+  navSkill = skill.value | 0;
+  navDeathmatch = deathmatch.value !== 0;
+  gotoAvoid.length = 0;
+  gotoAvoidLinks.length = 0;
+  agentStore.gotoBaseCost = null;
 }
 
 // Builds the stale walk graph now
-function Agent_NavEnsure() {
-  nav_stale = false;
+function agentNavEnsure() {
+  navStale = false;
   const m = cl.worldmodel;
   if (m === null || m.hulls === undefined || m.entities === undefined) return;
   try {
-    agent_state.nav_graph = Nav_Build(m, {
-      skill: nav_skill,
-      deathmatch: nav_deathmatch,
+    agentStore.navGraph = navBuild(m, {
+      skill: navSkill,
+      deathmatch: navDeathmatch,
     });
   } catch (e) {
-    Agent_PushEvent(
+    agentPushEvent(
       "nav: no graph for this level (" +
         (e instanceof Error ? e.message : String(e)) + ")",
     );
@@ -49,14 +49,14 @@ function Agent_NavEnsure() {
 }
 
 // The walk graph of the current level, built on first use, or null
-export function Agent_Nav(): NavGraph | null {
-  if (nav_stale === true) Agent_NavEnsure();
-  return agent_state.nav_graph;
+export function agentNav(): NavGraph | null {
+  if (navStale === true) agentNavEnsure();
+  return agentStore.navGraph;
 }
 
 // The current level's walk graph (src/core/agent/nav.ts), or null
-export function Agent_NavGraph(): NavGraph | null {
-  return Agent_Nav();
+export function agentNavGraph(): NavGraph | null {
+  return agentNav();
 }
 
 /**
@@ -72,18 +72,18 @@ interface GotoAvoid {
   y: number;
   z: number;
 }
-export const goto_avoid: GotoAvoid[] = []; // { e: graph entity, num: edict or -1, x, y, z: its absmin then }
-export const goto_avoid_links: number[] = []; // graph links a goto was blocked on with nothing to name
+export const gotoAvoid: GotoAvoid[] = []; // { e: graph entity, num: edict or -1, x, y, z: its absmin then }
+export const gotoAvoidLinks: number[] = []; // graph links a goto was blocked on with nothing to name
 
 // A monster counts as announced once a macro has seen it (in sight when the
 // macro began, or reported when it came into sight), so one that ducks in and
 // out of view at a corner stops only one macro. Cleared on each level event.
-export const enemy_known = new Uint8Array(MAX_EDICTS);
+export const enemyKnown = new Uint8Array(MAX_EDICTS);
 
-/** Model name -> whether its kind is a monster (cleared with enemy_known). */
-export const enemy_model = new Map<string, boolean>();
+/** Model name -> whether its kind is a monster (cleared with enemyKnown). */
+export const enemyModel = new Map<string, boolean>();
 
-export function Agent_EnemyReset(): void {
-  enemy_known.fill(0);
-  enemy_model.clear();
+export function agentEnemyReset(): void {
+  enemyKnown.fill(0);
+  enemyModel.clear();
 }

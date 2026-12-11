@@ -199,7 +199,7 @@ export function dev_mcp_server(): McpServer {
     ),
   );
 
-  // Agent_Step's action and observation options, by name: an unknown one is
+  // agentStep's action and observation options, by name: an unknown one is
   // an error rather than a step without it
   const STEP_ACTION = z.strictObject({
     buttons: z.union([z.string(), z.array(z.string())]).optional().describe(

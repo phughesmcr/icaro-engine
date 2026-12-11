@@ -2280,12 +2280,12 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
       );
       assertEqual(
         hide(dom, () => {
-          agent.Agent_Attach("lockstep");
+          agent.agentAttach("lockstep");
         }),
         input_port_ns.key_game,
         "an attached agent keeps playing",
       );
-      agent.Agent_Detach();
+      agent.agentDetach();
     });
   } finally {
     keyState.keyDest = oldDest;

@@ -1,13 +1,13 @@
-// src/core/agent/agent_screen.ts screen tier: Agent_Screenshot and
-// Agent_ScreenRGBA against
+// src/core/agent/agent_screen.ts screen tier: agentScreenshot and
+// agentScreenRGBA against
 // stub canvases (the headless host has no renderer), and the MCP screenshot
 // tool, which says it has no pixels headless.
 
 import { assert } from "../../support/assert.js";
 import { mcp_session } from "../../support/agent_mcp_client.js";
 import {
-  Agent_ScreenRGBA,
-  Agent_Screenshot,
+  agentScreenRGBA,
+  agentScreenshot,
   SCREEN_MAX,
   SCREEN_MIN,
 } from "../../../src/core/agent/agent.ts";
@@ -67,7 +67,7 @@ Deno.test({
   ...ENGINE_TEST,
   fn: () => {
     log.length = 0;
-    const a = Agent_ScreenRGBA(page.gl, page.overlay, 84);
+    const a = agentScreenRGBA(page.gl, page.overlay, 84);
     assert(a.width === 84 && a.height === 63, "aspect kept: " + a.height);
     assert(a.data.length === 84 * 63 * 4, "RGBA bytes: " + a.data.length);
     const draws = log.filter((l) => l[0] === "drawImage").map((l) => l[1]);
@@ -78,7 +78,7 @@ Deno.test({
     assert(reads[0][2] === true, "a context for reading back");
 
     log.length = 0;
-    const b = Agent_ScreenRGBA(page.gl, null, 64, 48);
+    const b = agentScreenRGBA(page.gl, null, 64, 48);
     assert(b.width === 64 && b.height === 48, "both sizes given");
     assert(
       log.filter((l) => l[0] === "drawImage").map((l) => l[1]).join() === "gl",
@@ -89,22 +89,22 @@ Deno.test({
       "the canvas is reused",
     );
 
-    const tiny = Agent_ScreenRGBA(page.gl, null, 1, 1);
+    const tiny = agentScreenRGBA(page.gl, null, 1, 1);
     assert(tiny.width === SCREEN_MIN && tiny.height === SCREEN_MIN, "min");
-    const huge = Agent_ScreenRGBA(page.gl, null, 1e6);
+    const huge = agentScreenRGBA(page.gl, null, 1e6);
     assert(huge.width === SCREEN_MAX, "max");
-    const def = Agent_ScreenRGBA(page.gl, null, NaN, NaN);
+    const def = agentScreenRGBA(page.gl, null, NaN, NaN);
     assert(def.width === 84 && def.height === 63, "defaults");
 
     // A phone held upright: the height from the aspect is clamped too
     try {
       page.gl.width = 400;
       page.gl.height = 900;
-      const tall = Agent_ScreenRGBA(page.gl, null, SCREEN_MAX);
+      const tall = agentScreenRGBA(page.gl, null, SCREEN_MAX);
       assert(tall.height === SCREEN_MAX, "tall: " + tall.height);
       page.gl.width = 4000;
       page.gl.height = 100;
-      const wide = Agent_ScreenRGBA(page.gl, null, SCREEN_MIN);
+      const wide = agentScreenRGBA(page.gl, null, SCREEN_MIN);
       assert(wide.height === SCREEN_MIN, "wide: " + wide.height);
     } finally {
       page.gl.width = 640;
@@ -118,11 +118,11 @@ Deno.test({
   ...ENGINE_TEST,
   fn: () => {
     log.length = 0;
-    const url = Agent_Screenshot(page.gl, page.overlay, 320, "image/png");
+    const url = agentScreenshot(page.gl, page.overlay, 320, "image/png");
     assert(url.startsWith("data:image/png"), url);
     const out = log.find((l) => l[0] === "toDataURL");
     assert(out[3] === 320 && out[4] === 240, "size " + out[3] + "x" + out[4]);
-    Agent_Screenshot(page.gl, null, 8);
+    agentScreenshot(page.gl, null, 8);
     const small = log.filter((l) => l[0] === "toDataURL").at(-1);
     assert(small[3] === 32 && small[1] === "image/jpeg", "min 32, JPEG");
   },

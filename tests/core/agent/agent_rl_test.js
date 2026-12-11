@@ -7,16 +7,16 @@
 import { assert, assertThrows } from "../../support/assert.js";
 import { mcp_session } from "../../support/agent_mcp_client.js";
 import {
-  Agent_Attach,
-  Agent_Entities,
-  Agent_Map,
-  Agent_RLObserve,
-  Agent_RLSpec,
-  Agent_RLStep,
-  Agent_StateHash,
-  Agent_Step,
-  Agent_TurnTo,
-  Agent_ViewBuffers,
+  agentAttach,
+  agentEntities,
+  agentMap,
+  agentRLObserve,
+  agentRLSpec,
+  agentRLStep,
+  agentStateHash,
+  agentStep,
+  agentTurnTo,
+  agentViewBuffers,
   RL_CLASSES,
   RL_DEFAULT_TICS,
   RL_MAX_ENTS,
@@ -73,7 +73,7 @@ Deno.test({
   name: "agent rl: the spec describes the vector, and MCP agrees",
   ...ENGINE_TEST,
   fn: async () => {
-    const spec = Agent_RLSpec();
+    const spec = agentRLSpec();
     assert(spec.version === 1, "version " + spec.version);
     const sum = spec.fields.reduce((n, f) => n + f.size, 0);
     assert(sum === spec.size, "fields add up to " + sum + ", not " + spec.size);
@@ -98,7 +98,7 @@ Deno.test({
       "noop " + spec.action.noop,
     );
     assert(spec.tics === RL_DEFAULT_TICS, "default tics");
-    const big = Agent_RLSpec({ ents: 2, rays: 4, map: 5 });
+    const big = agentRLSpec({ ents: 2, rays: 4, map: 5 });
     assert(
       big.size === spec.fields[0].offset + at(spec, "time") + 1 + 2 * 8 + 4 +
           25,
@@ -119,7 +119,7 @@ Deno.test({
     const mspec = JSON.parse(
       (await call("rl_spec", { ents: 2 })).split("\n")[0],
     );
-    assert(mspec.size === Agent_RLSpec({ ents: 2 }).size, "rl_spec size");
+    assert(mspec.size === agentRLSpec({ ents: 2 }).size, "rl_spec size");
 
     for (
       const bad of [{ ents: -1 }, { ents: 65 }, { rays: 1.5 }, { map: 4 }, {
@@ -127,7 +127,7 @@ Deno.test({
       }]
     ) {
       assertThrows(
-        () => Agent_RLSpec(bad),
+        () => agentRLSpec(bad),
         new RegExp("rl: " + Object.keys(bad)[0]),
         "accepted " + JSON.stringify(bad),
       );
@@ -145,8 +145,8 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
-    const spec = Agent_RLSpec({ map: 21 });
-    const o = Agent_RLObserve({ map: 21 }).slice();
+    const spec = agentRLSpec({ map: 21 });
+    const o = agentRLObserve({ map: 21 }).slice();
     assert(o.length === spec.size, "length " + o.length);
     assert(o[at(spec, "health")] === 100, "health " + o[at(spec, "health")]);
     assert(o[at(spec, "weapon")] === 2, "weapon (shotgun) " + o[2]);
@@ -161,9 +161,9 @@ Deno.test({
       );
     }
 
-    // Slot 0 is the nearest entity Agent_Entities lists
+    // Slot 0 is the nearest entity agentEntities lists
     const ents = spec.fields.find((f) => f.name === "ents");
-    const e0 = Agent_Entities(1)[0];
+    const e0 = agentEntities(1)[0];
     const p = ents.offset;
     assert(o[p] === 1, "slot 0 empty");
     assert(Math.abs(o[p + 5] - e0.dist) <= 1, o[p + 5] + " vs " + e0.dist);
@@ -180,7 +180,7 @@ Deno.test({
 
     // Map codes are the map tier's glyphs
     const map = spec.fields.find((f) => f.name === "map");
-    const m = Agent_Map(21);
+    const m = agentMap(21);
     for (let row = 0; row < 21; row++) {
       for (let col = 0; col < 21; col++) {
         const g = m.rows[row][col] ?? " ";
@@ -199,16 +199,16 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
-    const h = Agent_StateHash();
-    Agent_RLObserve({ map: 21 });
-    Agent_RLSpec();
-    assert(Agent_StateHash() === h, "an rl read changed the game");
+    const h = agentStateHash();
+    agentRLObserve({ map: 21 });
+    agentRLSpec();
+    assert(agentStateHash() === h, "an rl read changed the game");
 
     // No god: walk at the grunts of the first hall until hurt (seed 1)
     await call("goto", { pos: HEALTH, ents: 0, max_tics: 200 });
     let hurt = 0;
     for (let i = 0; i < 200 && hurt === 0; i++) {
-      const r = await Agent_RLStep(NOOP, 4);
+      const r = await agentRLStep(NOOP, 4);
       if (r.reward < 0) hurt = r.reward;
       assert(r.terminated === false, "died standing: " + r.why);
     }
@@ -239,7 +239,7 @@ Deno.test({
       await call("start", { map: GD_MAPS.level, skill: 1, seed: 7 });
       const out = [];
       for (const a of actions) {
-        const r = await Agent_RLStep(a, 3);
+        const r = await agentRLStep(a, 3);
         out.push(Array.from(r.obs).join(",") + "|" + r.reward + "|" + r.why);
       }
       return out;
@@ -301,10 +301,10 @@ Deno.test({
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
     await call("cmd", { text: "god" });
     await call("goto", { pos: HEALTH, ents: 0 }); // near the grunts
-    const spec = Agent_RLSpec({ ents: 64 });
+    const spec = agentRLSpec({ ents: 64 });
     const p = spec.fields.find((f) => f.name === "ents").offset;
     const slots = (truth) => {
-      const o = Agent_RLObserve({ ents: 64, truth });
+      const o = agentRLObserve({ ents: 64, truth });
       const s = [];
       for (let j = 0; j < 64; j++) {
         const q = p + j * 8;
@@ -337,15 +337,15 @@ Deno.test({
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
     await call("cmd", { text: "god" });
     await call("goto", { pos: HEALTH, ents: 0 });
-    const m = Agent_Entities(64).find((e) => e.hp !== null && e.dist < 400);
+    const m = agentEntities(64).find((e) => e.hp !== null && e.dist < 400);
     assert(m !== undefined, "no monster near");
     let total = 0;
     for (let i = 0; i < 100; i++) {
-      if (!Agent_Entities(64).some((e) => e.id === m.id && e.hp !== null)) {
+      if (!agentEntities(64).some((e) => e.id === m.id && e.hp !== null)) {
         break;
       }
-      Agent_TurnTo(m.id);
-      const r = await Agent_RLStep([0, 0, 5, 2, 1, 0, 0, 0], 4);
+      agentTurnTo(m.id);
+      const r = await agentRLStep([0, 0, 5, 2, 1, 0, 0, 0], 4);
       total += r.reward;
     }
     assert(
@@ -363,10 +363,10 @@ Deno.test({
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
     await call("goto", { pos: HEALTH, ents: 0 });
     await call("cmd", { text: "give h 1" });
-    await Agent_RLStep(FORWARD, 1); // hold a button: released at the end
+    await agentRLStep(FORWARD, 1); // hold a button: released at the end
     let d = null;
     for (let i = 0; i < 300 && (d === null || !d.terminated); i++) {
-      d = await Agent_RLStep(FORWARD, 4);
+      d = await agentRLStep(FORWARD, 4);
     }
     assert(d.terminated && d.why === "died", "1 hp: " + d.why);
     assert(
@@ -377,25 +377,25 @@ Deno.test({
 
     // Dead, attack (pressed after the death animation) respawns: the same
     // map again, unrewarded
-    const wait = await Agent_RLStep(NOOP, 144); // up to 1.1 s of falling
+    const wait = await agentRLStep(NOOP, 144); // up to 1.1 s of falling
     assert(wait.why === "" && wait.obs[25] === 1, "dead and waiting");
-    const again = await Agent_RLStep([0, 0, 5, 2, 1, 0, 0, 0], 72);
+    const again = await agentRLStep([0, 0, 5, 2, 1, 0, 0, 0], 72);
     assert(again.why === "level restarted", "respawn: " + again.why);
     assert(again.reward === 0, "restart rewarded " + again.reward);
     assert(again.obs[0] === 100, "health after the restart " + again.obs[0]);
 
     // The kill command restarts the level at once in single player
     cbufAddText("kill\n");
-    const k = await Agent_RLStep(NOOP, 8);
+    const k = await agentRLStep(NOOP, 8);
     assert(k.why === "level restarted", "kill: " + k.why);
 
     // not GD_MAPS.next: that is GRUNT_MAP, the map we are on
     cbufAddText("changelevel " + GD_MAPS.level + "\n");
-    const c = await Agent_RLStep(NOOP, 8);
+    const c = await agentRLStep(NOOP, 8);
     assert(c.why === "level changed", "changelevel: " + c.why);
     assert(c.reward === RL_REWARD.exit, "exit reward " + c.reward);
 
-    const w = await Agent_RLStep(NOOP, 2, { reward: { tic: -0.5 } });
+    const w = await agentRLStep(NOOP, 2, { reward: { tic: -0.5 } });
     assert(w.reward === -1 && w.why === "", "tic weight: " + w.reward);
   },
 });
@@ -427,16 +427,16 @@ Deno.test({
     const reward = { exit: 3, tic: 0 };
     let d = null;
     for (let i = 0; i < 20 && (d === null || !d.terminated); i++) {
-      d = await Agent_RLStep(NOOP, 4, { reward });
+      d = await agentRLStep(NOOP, 4, { reward });
     }
     assert(d.why === "level done", "the exit: " + d.why);
     assert(d.reward === 3, "exit weight " + d.reward);
     assert(d.obs[26] === 1, "intermission flag " + d.obs[26]);
 
     // Stepping on in intermission, and leaving it, isn't paid again
-    const on = await Agent_RLStep(NOOP, 72 * 5, { reward });
+    const on = await agentRLStep(NOOP, 72 * 5, { reward });
     assert(on.why === "" && on.reward === 0, "in intermission: " + on.reward);
-    const next = await Agent_RLStep([0, 0, 5, 2, 1, 0, 0, 0], 72, { reward });
+    const next = await agentRLStep([0, 0, 5, 2, 1, 0, 0, 0], 72, { reward });
     assert(next.why === "level changed", "after intermission: " + next.why);
     assert(next.reward === 0, "paid twice: " + next.reward);
   },
@@ -452,7 +452,7 @@ Deno.test({
     ) {
       let threw = false;
       try {
-        await Agent_RLStep(a, 1);
+        await agentRLStep(a, 1);
       } catch (e) {
         threw = e instanceof Error && /^rl: action/.test(e.message);
       }
@@ -473,7 +473,7 @@ Deno.test({
       (await call("rl_step", { action: NOOP, tics: 1, ents: 1, rays: 0 }))
         .split("\n")[0],
     );
-    assert(ok.obs.length === Agent_RLSpec({ ents: 1, rays: 0 }).size, "size");
+    assert(ok.obs.length === agentRLSpec({ ents: 1, rays: 0 }).size, "size");
     assert(ok.terminated === false && ok.tics === 1, JSON.stringify(ok));
   },
 });
@@ -514,23 +514,21 @@ Deno.test({
     const count = { frames: 0, reads: [] };
     clState.clRenderer = counting_renderer(count);
     try {
-      await Agent_Step({}, 4);
+      await agentStep({}, 4);
       assert(count.frames === 4, "drawn tics: " + count.frames);
-      await Agent_Step({}, 4, { render: false });
-      await Agent_RLStep(NOOP, 4, { render: false });
+      await agentStep({}, 4, { render: false });
+      await agentRLStep(NOOP, 4, { render: false });
       assert(count.frames === 4, "skipped tics drew: " + count.frames);
       assert(scrState.scrSkipdraw === false, "left skipping");
-      await Agent_RLStep(NOOP, 2);
+      await agentRLStep(NOOP, 2);
       assert(count.frames === 6, "drawing again: " + count.frames);
 
-      Agent_Attach("realtime");
+      agentAttach("realtime");
       let error = "";
-      await Agent_Step({}, 1, { render: false }).catch((e) =>
-        error = e.message
-      );
+      await agentStep({}, 1, { render: false }).catch((e) => error = e.message);
       assert(/needs lockstep/.test(error), "realtime: " + error);
     } finally {
-      Agent_Attach("lockstep");
+      agentAttach("lockstep");
       clState.clRenderer = null;
     }
   },
@@ -542,7 +540,7 @@ Deno.test({
   fn: async () => {
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
     let error = "";
-    await Agent_ViewBuffers().catch((e) => error = e.message);
+    await agentViewBuffers().catch((e) => error = e.message);
     assert(/browser's renderer/.test(error), "headless: " + error);
 
     const count = { frames: 0, reads: [] };
@@ -551,10 +549,10 @@ Deno.test({
     try {
       rRefdef.vrect.width = 640;
       rRefdef.vrect.height = 480;
-      const b = await Agent_ViewBuffers();
+      const b = await agentViewBuffers();
       assert(b.width === 84 && b.height === 63, "aspect: " + b.height);
       assert(count.reads.length === 2 && count.frames === 2, "retried");
-      await Agent_ViewBuffers(1, 1e6);
+      await agentViewBuffers(1, 1e6);
       assert(count.reads.at(-1).join() === "16,1920", "clamped");
     } finally {
       rRefdef.vrect.width = width;

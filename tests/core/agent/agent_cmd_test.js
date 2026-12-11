@@ -1,4 +1,4 @@
-// src/core/agent/agent_nav.ts Agent_Command over the headless host: each
+// src/core/agent/agent_nav.ts agentCommand over the headless host: each
 // call returns the
 // console output of its own command, in lockstep (through server/agent_mcp.ts)
 // and in realtime, where the host's own frames run the game.
@@ -6,10 +6,10 @@
 import { assert } from "../../support/assert.js";
 import { mcp_session } from "../../support/agent_mcp_client.js";
 import {
-  Agent_Attach,
-  Agent_Command,
-  Agent_NewGame,
-  Agent_Tics,
+  agentAttach,
+  agentCommand,
+  agentNewGame,
+  agentTics,
 } from "../../../src/core/agent/agent.ts";
 import { headlessFrame } from "../../../src/app/headless_host.ts";
 import "../../../src/core/host/host.ts";
@@ -42,15 +42,15 @@ Deno.test({
     // command with the next move (svRunCmd runs a move as it is read), so a
     // server command runs one more tic.
     await call("step", { tics: 4 });
-    let tic = Agent_Tics();
+    let tic = agentTics();
     const on = await call("cmd", { text: "god" });
     assert(on.includes("godmode ON"), "god:\n" + on);
-    assert(Agent_Tics() - tic === 2, "god ran " + (Agent_Tics() - tic));
-    tic = Agent_Tics();
+    assert(agentTics() - tic === 2, "god ran " + (agentTics() - tic));
+    tic = agentTics();
     const echo = await call("cmd", { text: "echo lockstep-echo" });
     assert(echo.includes("lockstep-echo"), "echo:\n" + echo);
     assert(!echo.includes("godmode"), "echo repeats god:\n" + echo);
-    assert(Agent_Tics() - tic === 1, "echo ran " + (Agent_Tics() - tic));
+    assert(agentTics() - tic === 1, "echo ran " + (agentTics() - tic));
     const off = await call("cmd", { text: "god" });
     assert(off.includes("godmode OFF"), "god again:\n" + off);
   },
@@ -63,11 +63,11 @@ Deno.test({
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
     // The host runs its own frames, slower than one per tic, as a busy or
     // throttled browser tab does
-    Agent_Attach("realtime");
+    agentAttach("realtime");
     const driver = setInterval(() => headlessFrame(), 60);
     try {
       const frame = hostTiming.hostFramecount;
-      const echo = await Agent_Command("echo realtime-echo");
+      const echo = await agentCommand("echo realtime-echo");
       assert(echo.includes("realtime-echo"), "echo:\n" + echo);
       // In a game it waits for a frame, so the command has taken effect
       assert(
@@ -76,16 +76,16 @@ Deno.test({
       );
 
       // god runs on the server: its reply comes back over the connection
-      const on = await Agent_Command("god");
+      const on = await agentCommand("god");
       assert(on.includes("godmode ON"), "god:\n" + on);
-      const next = await Agent_Command("echo after-god");
+      const next = await agentCommand("echo after-god");
       assert(next.includes("after-god"), "echo:\n" + next);
       assert(!next.includes("godmode"), "echo repeats god:\n" + next);
-      const off = await Agent_Command("god");
+      const off = await agentCommand("god");
       assert(off.includes("godmode OFF"), "god again:\n" + off);
     } finally {
       clearInterval(driver);
-      Agent_Attach("lockstep");
+      agentAttach("lockstep");
     }
   },
 });
@@ -95,21 +95,21 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
-    Agent_Attach("realtime");
+    agentAttach("realtime");
     const driver = setInterval(() => headlessFrame(), 20);
     try {
       // what -listen 4 sets up at start (host.c Host_FindMaxClients)
-      await Agent_Command("disconnect\nmaxplayers 4");
-      await Agent_NewGame(GD_MAPS.level, 1, true);
+      await agentCommand("disconnect\nmaxplayers 4");
+      await agentNewGame(GD_MAPS.level, 1, true);
       assert(svs.maxclients === 4, "listen: " + svs.maxclients);
       assert(cvarVariableValue("deathmatch") === 1, "not deathmatch");
 
-      await Agent_NewGame(GD_MAPS.level, 1);
+      await agentNewGame(GD_MAPS.level, 1);
       assert(svs.maxclients === 1, "single: " + svs.maxclients);
       assert(cvarVariableValue("deathmatch") === 0, "still deathmatch");
     } finally {
       clearInterval(driver);
-      Agent_Attach("lockstep");
+      agentAttach("lockstep");
     }
   },
 });

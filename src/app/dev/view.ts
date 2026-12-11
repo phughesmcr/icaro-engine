@@ -28,7 +28,7 @@ import { hostState, hostTiming } from "../../core/host/host_state.ts";
 import { rRefdef } from "../../core/draw/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
 import { svLinkEdict, svPointContents } from "../../core/server/world.ts";
-import { Agent_Lockstep, Agent_Step } from "../../core/agent/agent.ts";
+import { agentLockstep, agentStep } from "../../core/agent/agent.ts";
 import { sysSetRandomSeed } from "../../platform/sys.ts";
 import { devCheckWrite } from "./guard.ts";
 
@@ -58,7 +58,7 @@ export interface DevFreeze {
 }
 
 const TIC = 1 / 72;
-// Agent_Step's own limit
+// agentStep's own limit
 const MAX_TICS = 72 * 60;
 // enough for the server's move to reach the client and its two last origins
 // to agree, so nothing lerps between the old place and the new
@@ -104,7 +104,7 @@ function vector(value: unknown, name: string): number[] {
 }
 
 function needLockstep(what: string): void {
-  if (Agent_Lockstep() !== true) {
+  if (agentLockstep() !== true) {
     throw new Error(what + " needs lockstep, as a dev session has");
   }
 }
@@ -163,11 +163,11 @@ export async function set(view: DevView): Promise<DevViewResult> {
   if (fov !== null) cvarSetValue("fov", fov);
 
   // buttons "": a held step's buttons would walk the player off the spot
-  await Agent_Step({ buttons: "" }, SET_TICS);
+  await agentStep({ buttons: "" }, SET_TICS);
   if (angles !== null) {
     // svc_setangle rounds to the protocol's angle steps
     for (let i = 0; i < 3; i++) cl.viewangles[i] = angles[i];
-    await Agent_Step({ buttons: "" }, 2);
+    await agentStep({ buttons: "" }, 2);
   }
 
   const at = Array.from(clEntities[cl.viewentity].origin);
@@ -240,7 +240,7 @@ export async function freeze(
   }
   frozen = { hide };
 
-  if (tics > 0) await Agent_Step({ buttons: "" }, tics);
+  if (tics > 0) await agentStep({ buttons: "" }, tics);
   if (time !== undefined && Math.abs(cl.time - time) > TIC) {
     throw new Error(
       "view freeze: the game is at " + cl.time.toFixed(3) +

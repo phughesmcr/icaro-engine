@@ -37,7 +37,7 @@ export interface ScrState {
    * @see WinQuake/gl_screen.c scr_drawloading
    */
   scrDrawloading: boolean;
-  /** web-only: an agent step that draws nothing (Agent_Step's render false) */
+  /** web-only: an agent step that draws nothing (agentStep's render false) */
   scrSkipdraw: boolean;
 }
 

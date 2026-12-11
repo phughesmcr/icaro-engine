@@ -50,7 +50,7 @@ for (const r of RENDERERS) {
 }
 
 // Waits until the console is open or closed, as the agent API reports it
-// (agent.ts Agent_UIText: the observation says "ui=console" while it is open)
+// (agent.ts agentUIText: the observation says "ui=console" while it is open)
 async function waitForConsole(page, open) {
   await page.waitForFunction(
     (open) =>

@@ -11,7 +11,7 @@ import {
   a11yServerPrint,
   a11yShutdown,
 } from "../../../src/platform/browser/a11y_mirror.ts";
-import { Agent_CleanText } from "../../../src/core/agent/agent.ts";
+import { agentCleanText } from "../../../src/core/agent/agent.ts";
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 
 const assertEquals = (a, b) =>
@@ -126,7 +126,7 @@ function setup() {
       out.totalSecrets = 2;
     },
     demo: () => state.demo,
-    clean: Agent_CleanText,
+    clean: agentCleanText,
   }, doc);
 
   return {

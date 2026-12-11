@@ -37,7 +37,7 @@ export type DevReply =
  */
 export type DevLogEntry = { seq: number; kind: string; text: string };
 
-/** step's observation options, as Agent_Step takes them */
+/** step's observation options, as agentStep takes them */
 export type DevStepOpts = {
   format?: "text" | "json"; // "text" (default) or "json", an object
   ents?: number; // entities listed (default 10)
@@ -241,7 +241,7 @@ export class DevSession {
   }
 
   /**
-   * Runs lockstep tics (1/72 s each) with Agent_Step's action held, and
+   * Runs lockstep tics (1/72 s each) with agentStep's action held, and
    * resolves with the observation: its text, or with format "json" its object
    */
   step(

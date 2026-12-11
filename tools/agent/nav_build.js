@@ -24,13 +24,13 @@ import { memoryInit } from "../../src/core/common/zone.ts";
 import { modSetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { modForName, modInit } from "../../src/core/model/model.ts";
 import {
-  Nav_Build,
-  Nav_Components,
   NAV_LINK_DOOR,
   NAV_LINK_DROP,
   NAV_LINK_PLAT,
   NAV_LINK_TELEPORT,
   NAV_NODE_EXIT,
+  navBuild,
+  navComponents,
 } from "../../src/core/agent/nav.ts";
 import { arg, median } from "../bench/args.js";
 import { GD_ID1_DIR, GD_PAK_PATH } from "../../gamedata/game_data.ts";
@@ -79,25 +79,25 @@ function count_flag(arr, n, flag) {
 
 function to_json(g) {
   const links = [];
-  for (let a = 0; a < g.node_count; a++) {
-    for (let l = g.link_start[a]; l < g.link_start[a + 1]; l++) {
+  for (let a = 0; a < g.nodeCount; a++) {
+    for (let l = g.linkStart[a]; l < g.linkStart[a + 1]; l++) {
       links.push([
         a,
-        g.link_to[l],
-        g.link_flags[l],
-        g.link_ent[l],
-        Math.round(g.link_cost[l] * 10) / 10,
+        g.linkTo[l],
+        g.linkFlags[l],
+        g.linkEnt[l],
+        Math.round(g.linkCost[l] * 10) / 10,
       ]);
     }
   }
   const nodes = [];
-  for (let i = 0; i < g.node_count; i++) {
+  for (let i = 0; i < g.nodeCount; i++) {
     nodes.push([
-      g.node_pos[i * 3],
-      g.node_pos[i * 3 + 1],
-      Math.round(g.node_pos[i * 3 + 2] * 100) / 100,
-      g.node_flags[i],
-      g.node_ent[i],
+      g.nodePos[i * 3],
+      g.nodePos[i * 3 + 1],
+      Math.round(g.nodePos[i * 3 + 2] * 100) / 100,
+      g.nodeFlags[i],
+      g.nodeEnt[i],
     ]);
   }
   const ents = g.ents.map((e) => ({ ...e }));
@@ -127,13 +127,13 @@ for (const map of maps) {
   const times = [];
   let g = null;
   for (let r = 0; r < RUNS; r++) {
-    g = Nav_Build(model, opts);
-    times.push(g.build_ms);
+    g = navBuild(model, opts);
+    times.push(g.buildMs);
   }
 
-  const comp = Nav_Components(g);
+  const comp = navComponents(g);
   const sizes = new Map();
-  for (let i = 0; i < g.node_count; i++) {
+  for (let i = 0; i < g.nodeCount; i++) {
     sizes.set(comp[i], (sizes.get(comp[i]) || 0) + 1);
   }
   let biggest = 0;
@@ -144,13 +144,13 @@ for (const map of maps) {
     load_ms: load_ms.toFixed(1),
     first_ms: times[0].toFixed(1),
     median_ms: median(times).toFixed(1),
-    nodes: g.node_count,
-    links: g.link_count,
-    drop: count_flag(g.link_flags, g.link_count, NAV_LINK_DROP),
-    door: count_flag(g.link_flags, g.link_count, NAV_LINK_DOOR),
-    plat: count_flag(g.link_flags, g.link_count, NAV_LINK_PLAT),
-    tele: count_flag(g.link_flags, g.link_count, NAV_LINK_TELEPORT),
-    exit: count_flag(g.node_flags, g.node_count, NAV_NODE_EXIT),
+    nodes: g.nodeCount,
+    links: g.linkCount,
+    drop: count_flag(g.linkFlags, g.linkCount, NAV_LINK_DROP),
+    door: count_flag(g.linkFlags, g.linkCount, NAV_LINK_DOOR),
+    plat: count_flag(g.linkFlags, g.linkCount, NAV_LINK_PLAT),
+    tele: count_flag(g.linkFlags, g.linkCount, NAV_LINK_TELEPORT),
+    exit: count_flag(g.nodeFlags, g.nodeCount, NAV_NODE_EXIT),
     comps: sizes.size,
     biggest,
     traces: g.traces,

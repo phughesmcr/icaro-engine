@@ -36,7 +36,7 @@
 // (sysSetRandomSeed) and replaces the clock with a virtual one that
 // advances one tic per frame (sysSetClockOverride). The same seed, map,
 // skill and calls then give the same state: every result ends with the tic
-// count and a hash of the server's state (Agent_StateHash) to compare.
+// count and a hash of the server's state (agentStateHash) to compare.
 //
 // The engine prints to console.log, and stdout belongs to the protocol, so
 // the stdio entry point sends console output to stderr before it loads the
@@ -431,7 +431,7 @@ const MENU_ARGS = z.strictObject({ label: z.string() });
 // ENGINE
 
 let engine: Promise<Engine> | null = null;
-let game_origin = 0; // Agent_Tics() when the current game started
+let game_origin = 0; // agentTics() when the current game started
 
 // Loads the engine and starts the headless host in lockstep (once)
 export function agent_mcp_engine(): Promise<Engine> {
@@ -452,7 +452,7 @@ export function agent_mcp_engine(): Promise<Engine> {
       cmdState: await import("../src/core/console/cmd_state.ts"),
       server: await import("../src/core/server/server.ts"),
     };
-    e.agent.Agent_Attach("lockstep");
+    e.agent.agentAttach("lockstep");
     return e;
   })();
   return engine;
@@ -465,8 +465,8 @@ function mcp_text(text: string): string {
 }
 
 function footer(e: Engine): string {
-  const hash = e.agent.Agent_StateHash();
-  return "tic=" + (e.agent.Agent_Tics() - game_origin) +
+  const hash = e.agent.agentStateHash();
+  return "tic=" + (e.agent.agentTics() - game_origin) +
     (hash !== "" ? " hash=" + hash : "");
 }
 
@@ -486,19 +486,19 @@ async function agent_mcp_start(
   }
 
   e.cmd.cmdExecuteString("disconnect", e.cmdState.srcCommand);
-  game_origin = e.agent.Agent_Tics();
+  game_origin = e.agent.agentTics();
   if (args.seed !== undefined) {
     e.sys.sysSetRandomSeed(args.seed);
     const origin = game_origin;
     e.sys.sysSetClockOverride(() =>
-      CLOCK_BASE + (e.agent.Agent_Tics() - origin) * e.agent.AGENT_TIC
+      CLOCK_BASE + (e.agent.agentTics() - origin) * e.agent.AGENT_TIC
     );
   } else {
     e.sys.sysSetRandomSeed(null);
     e.sys.sysSetClockOverride(null);
   }
 
-  return await e.agent.Agent_NewGame(map, args.skill ?? 1);
+  return await e.agent.agentNewGame(map, args.skill ?? 1);
 }
 
 // TOOLS
@@ -594,7 +594,7 @@ export function agent_mcp_server(): McpServer {
       if (args.face !== undefined) action.face = args.face;
       if (args.impulse !== undefined) action.impulse = args.impulse;
       if (args.hold !== undefined) action.hold = args.hold;
-      return e.agent.Agent_Step(action, args.tics ?? 1, {
+      return e.agent.agentStep(action, args.tics ?? 1, {
         ents: args.ents ?? 10,
         map: args.map ?? 0,
       });
@@ -617,7 +617,7 @@ export function agent_mcp_server(): McpServer {
       ) {
         throw new Error("goto takes id or pos (one of them)");
       }
-      return e.agent.Agent_Goto(target, {
+      return e.agent.agentGoto(target, {
         max_tics: args.max_tics ?? GOTO_DEFAULT_TICS,
         stop_on_damage: args.stop_on_damage !== false,
         stop_on_enemy: args.stop_on_enemy !== false,
@@ -644,7 +644,7 @@ export function agent_mcp_server(): McpServer {
       ) {
         throw new Error("turn_to takes id or yaw (one of them)");
       }
-      return e.agent.Agent_TurnTo(target, {
+      return e.agent.agentTurnTo(target, {
         ents: args.ents ?? 10,
         map: args.map ?? 0,
       });
@@ -660,7 +660,7 @@ export function agent_mcp_server(): McpServer {
       annotations: { ...LOCAL, idempotentHint: false },
     },
     tool((e, args: z.infer<typeof ATTACK_ARGS>) =>
-      e.agent.Agent_Attack(args.id, {
+      e.agent.agentAttack(args.id, {
         max_tics: args.max_tics ?? ATTACK_DEFAULT_TICS,
         stop_on_enemy: args.stop_on_enemy !== false,
         ents: args.ents ?? 10,
@@ -678,7 +678,7 @@ export function agent_mcp_server(): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     tool((e, args: z.infer<typeof OBSERVE_ARGS>) =>
-      e.agent.Agent_Observe({
+      e.agent.agentObserve({
         ents: args.ents ?? 10,
         truth: args.truth !== false,
         map: args.map ?? 0,
@@ -696,7 +696,7 @@ export function agent_mcp_server(): McpServer {
     },
     tool(
       (e, args: z.infer<typeof RL_SPEC_ARGS>) =>
-        JSON.stringify(e.agent.Agent_RLSpec(args)),
+        JSON.stringify(e.agent.agentRLSpec(args)),
       false,
     ),
   );
@@ -711,7 +711,7 @@ export function agent_mcp_server(): McpServer {
     },
     tool(async (e, args: z.infer<typeof RL_STEP_ARGS>) => {
       const { action, tics, ...opts } = args;
-      const r = await e.agent.Agent_RLStep(
+      const r = await e.agent.agentRLStep(
         action,
         tics ?? RL_DEFAULT_TICS,
         opts,
@@ -735,7 +735,7 @@ export function agent_mcp_server(): McpServer {
       annotations: LOCAL,
     },
     tool(async (e, args: z.infer<typeof CMD_ARGS>) => {
-      const out = await e.agent.Agent_Command(args.text);
+      const out = await e.agent.agentCommand(args.text);
       return out !== "" ? out : "(no output)";
     }),
   );
@@ -749,7 +749,7 @@ export function agent_mcp_server(): McpServer {
       annotations: LOCAL,
     },
     tool((e, args: z.infer<typeof KEY_ARGS>) =>
-      e.agent.Agent_Key(args.name, args.count ?? 1)
+      e.agent.agentKey(args.name, args.count ?? 1)
     ),
   );
 
@@ -762,7 +762,7 @@ export function agent_mcp_server(): McpServer {
       annotations: LOCAL,
     },
     tool((e, args: z.infer<typeof MENU_ARGS>) =>
-      e.agent.Agent_MenuSelect(args.label)
+      e.agent.agentMenuSelect(args.label)
     ),
   );
 

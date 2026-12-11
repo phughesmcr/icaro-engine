@@ -10,7 +10,7 @@
 // event, and src/core/agent/agent_nav.ts's goto follows it).
 // Nothing here touches window or document.
 //
-// How the graph is built (Nav_Build):
+// How the graph is built (navBuild):
 //   1. Floor faces (plane normal z > 0.7, not sky or liquid) of the world,
 //      and the tops of doors and plats in their map positions, are sampled
 //      on a grid (opts.grid, default 32 units). Each sample is settled onto
@@ -38,7 +38,7 @@
 //
 // Coordinates are player origins (feet + 24), as the server stores them.
 //
-// Queries (Nav_FindPath, Nav_NearestNode) allocate nothing: they use
+// Queries (navFindPath, navNearestNode) allocate nothing: they use
 // scratch arrays owned by the graph, and the path they return is
 // overwritten by the next query on the same graph.
 
@@ -105,7 +105,7 @@ const SURF_DRAWTURB = 0x10;
 const CLIP_STATIC = 0; // blocks moves and fits (func_wall)
 const CLIP_MOVER = 1; // a floor only: ignored when a trace starts inside it
 
-/** Nav_Build options; any left out take DEFAULT_OPTS */
+/** navBuild options; any left out take DEFAULT_OPTS */
 export interface NavOpts {
   grid?: number;
   maxdrop?: number;
@@ -114,7 +114,7 @@ export interface NavOpts {
   deathmatch?: boolean;
 }
 
-/** Nav_Build options with the defaults filled in */
+/** navBuild options with the defaults filled in */
 export interface NavOptsFull {
   grid: number;
   maxdrop: number;
@@ -123,7 +123,7 @@ export interface NavOptsFull {
   deathmatch: boolean;
 }
 
-/** How a door or plat is opened (door_opens) */
+/** How a door or plat is opened (doorOpens) */
 export type NavOpens =
   | "trigger_or_shoot"
   | "trigger"
@@ -161,10 +161,10 @@ export interface NavEnt {
   drop?: number;
   /** info_teleport_destination: where the player lands */
   dest?: number[];
-  /** the nodes it marks (mark_order classes only) */
+  /** the nodes it marks (markOrder classes only) */
   nodes?: number;
   /** trigger_teleport: the node at its destination, or -1; unset if it has no target */
-  dest_node?: number;
+  destNode?: number;
 }
 
 /** The path a query returns, overwritten by the next query on its graph */
@@ -178,30 +178,30 @@ export interface NavPath {
   flags: Uint16Array;
 }
 
-/** A walk graph (Nav_Build); links and cells are CSR arrays */
+/** A walk graph (navBuild); links and cells are CSR arrays */
 export interface NavGraph {
   name: string;
   grid: number;
   opts: NavOptsFull;
-  node_count: number;
-  node_pos: Float32Array;
-  node_flags: Uint8Array;
-  node_ent: Int16Array;
-  link_count: number;
-  link_start: Int32Array;
-  link_to: Int32Array;
-  link_flags: Uint16Array;
-  link_ent: Int16Array;
-  link_cost: Float32Array;
+  nodeCount: number;
+  nodePos: Float32Array;
+  nodeFlags: Uint8Array;
+  nodeEnt: Int16Array;
+  linkCount: number;
+  linkStart: Int32Array;
+  linkTo: Int32Array;
+  linkFlags: Uint16Array;
+  linkEnt: Int16Array;
+  linkCost: Float32Array;
   ents: NavEnt[];
-  cell_x0: number;
-  cell_y0: number;
-  cell_w: number;
-  cell_h: number;
-  cell_start: Int32Array;
-  cell_nodes: Int32Array;
+  cellX0: number;
+  cellY0: number;
+  cellW: number;
+  cellH: number;
+  cellStart: Int32Array;
+  cellNodes: Int32Array;
   worldmodel: Model;
-  build_ms: number;
+  buildMs: number;
   traces: number;
   _g: Float32Array;
   _parent: Int32Array;
@@ -209,8 +209,8 @@ export interface NavGraph {
   _stamp: Uint32Array;
   _closed: Uint32Array;
   _gen: number;
-  _heap_node: Int32Array;
-  _heap_f: Float32Array;
+  _heapNode: Int32Array;
+  _heapF: Float32Array;
   path: NavPath;
 }
 
@@ -225,8 +225,8 @@ interface NavClip {
   offset: Float32Array;
   emins: Float32Array;
   emaxs: Float32Array;
-  blocks_fit: boolean;
-  plat_low: boolean;
+  blocksFit: boolean;
+  platLow: boolean;
 }
 
 const DEFAULT_OPTS: NavOptsFull = {
@@ -239,24 +239,24 @@ const DEFAULT_OPTS: NavOptsFull = {
 
 // TRACES (build time)
 
-// TypeScript keeps a narrowed tr.startsolid across nav_trace() calls, so a
+// TypeScript keeps a narrowed tr.startsolid across navTrace() calls, so a
 // check after an earlier "=== true" one reads it as a plain boolean
 const tr = new Trace();
-const tr_sub = new Trace();
-const t_start = new Float32Array(3);
-const t_end = new Float32Array(3);
-const t_start_l = new Float32Array(3);
-const t_end_l = new Float32Array(3);
-const t_point = new Float32Array(3);
+const trSub = new Trace();
+const tStart = new Float32Array(3);
+const tEnd = new Float32Array(3);
+const tStartL = new Float32Array(3);
+const tEndL = new Float32Array(3);
+const tPoint = new Float32Array(3);
 
-// Build context: set by Nav_Build for the traces below, which run only
+// Build context: set by navBuild for the traces below, which run only
 // inside it (so they read the hulls with !)
-let b_hull1: Hull | null = null;
-let b_hull0: Hull | null = null;
-let b_clips: NavClip[] = [];
-let trace_hit_clip = -1; // clip the last trace stopped on, -1 for the world
+let bHull1: Hull | null = null;
+let bHull0: Hull | null = null;
+let bClips: NavClip[] = [];
+let traceHitClip = -1; // clip the last trace stopped on, -1 for the world
 
-function trace_reset(t: Trace, end: Vec3Read): void {
+function traceReset(t: Trace, end: Vec3Read): void {
   t.allsolid = true;
   t.startsolid = false;
   t.inopen = false;
@@ -272,34 +272,34 @@ function trace_reset(t: Trace, end: Vec3Read): void {
   t.ent = null;
 }
 
-// Player-box trace from t_start to t_end against the world and the clips
-// (movers too when movers is true). The result is in tr; trace_hit_clip
+// Player-box trace from tStart to tEnd against the world and the clips
+// (movers too when movers is true). The result is in tr; traceHitClip
 // says what it stopped on. Like svMove with MOVE_NOMONSTERS, but on
 // submodel hulls straight from the world model, so no server is needed.
-function nav_trace(movers: boolean): void {
-  trace_reset(tr, t_end);
-  trace_hit_clip = -1;
+function navTrace(movers: boolean): void {
+  traceReset(tr, tEnd);
+  traceHitClip = -1;
   svRecursiveHullCheck(
-    b_hull1!,
-    b_hull1!.firstclipnode,
+    bHull1!,
+    bHull1!.firstclipnode,
     0,
     1,
-    t_start,
-    t_end,
+    tStart,
+    tEnd,
     tr,
   );
   if (tr.allsolid === true || tr.startsolid === true) {
     return;
   }
 
-  const lo0 = Math.min(t_start[0], t_end[0]),
-    hi0 = Math.max(t_start[0], t_end[0]);
-  const lo1 = Math.min(t_start[1], t_end[1]),
-    hi1 = Math.max(t_start[1], t_end[1]);
-  const lo2 = Math.min(t_start[2], t_end[2]),
-    hi2 = Math.max(t_start[2], t_end[2]);
-  for (let i = 0; i < b_clips.length; i++) {
-    const c = b_clips[i];
+  const lo0 = Math.min(tStart[0], tEnd[0]),
+    hi0 = Math.max(tStart[0], tEnd[0]);
+  const lo1 = Math.min(tStart[1], tEnd[1]),
+    hi1 = Math.max(tStart[1], tEnd[1]);
+  const lo2 = Math.min(tStart[2], tEnd[2]),
+    hi2 = Math.max(tStart[2], tEnd[2]);
+  for (let i = 0; i < bClips.length; i++) {
+    const c = bClips[i];
     if (c.kind === CLIP_MOVER && movers !== true) {
       continue;
     }
@@ -311,58 +311,58 @@ function nav_trace(movers: boolean): void {
     }
 
     for (let k = 0; k < 3; k++) {
-      t_start_l[k] = t_start[k] - c.offset[k];
-      t_end_l[k] = t_end[k] - c.offset[k];
+      tStartL[k] = tStart[k] - c.offset[k];
+      tEndL[k] = tEnd[k] - c.offset[k];
     }
 
-    trace_reset(tr_sub, t_end_l);
+    traceReset(trSub, tEndL);
     svRecursiveHullCheck(
-      b_hull1!,
+      bHull1!,
       c.headnode,
       0,
       1,
-      t_start_l,
-      t_end_l,
-      tr_sub,
+      tStartL,
+      tEndL,
+      trSub,
     );
-    if (tr_sub.startsolid === true) {
+    if (trSub.startsolid === true) {
       if (c.kind === CLIP_MOVER) {
         continue; // inside a door: it will open (or is the floor of another)
       }
       tr.startsolid = true;
       tr.fraction = 0;
-      tr.endpos[0] = t_start[0];
-      tr.endpos[1] = t_start[1];
-      tr.endpos[2] = t_start[2];
-      trace_hit_clip = i;
+      tr.endpos[0] = tStart[0];
+      tr.endpos[1] = tStart[1];
+      tr.endpos[2] = tStart[2];
+      traceHitClip = i;
       return;
     }
 
-    if (tr_sub.fraction < tr.fraction) {
-      tr.fraction = tr_sub.fraction;
-      tr.endpos[0] = tr_sub.endpos[0] + c.offset[0];
-      tr.endpos[1] = tr_sub.endpos[1] + c.offset[1];
-      tr.endpos[2] = tr_sub.endpos[2] + c.offset[2];
-      tr.plane.normal[0] = tr_sub.plane.normal[0];
-      tr.plane.normal[1] = tr_sub.plane.normal[1];
-      tr.plane.normal[2] = tr_sub.plane.normal[2];
-      trace_hit_clip = i;
+    if (trSub.fraction < tr.fraction) {
+      tr.fraction = trSub.fraction;
+      tr.endpos[0] = trSub.endpos[0] + c.offset[0];
+      tr.endpos[1] = trSub.endpos[1] + c.offset[1];
+      tr.endpos[2] = trSub.endpos[2] + c.offset[2];
+      tr.plane.normal[0] = trSub.plane.normal[0];
+      tr.plane.normal[1] = trSub.plane.normal[1];
+      tr.plane.normal[2] = trSub.plane.normal[2];
+      traceHitClip = i;
     }
   }
 }
 
 // True if the player box fits at p: not in the world, a func_wall or a
 // lowered plat
-function nav_fits(p: Vec3Read): boolean {
+function navFits(p: Vec3Read): boolean {
   if (
-    svHullPointContents(b_hull1!, b_hull1!.firstclipnode, p) === CONTENTS_SOLID
+    svHullPointContents(bHull1!, bHull1!.firstclipnode, p) === CONTENTS_SOLID
   ) {
     return false;
   }
 
-  for (let i = 0; i < b_clips.length; i++) {
-    const c = b_clips[i];
-    if (c.blocks_fit !== true) {
+  for (let i = 0; i < bClips.length; i++) {
+    const c = bClips[i];
+    if (c.blocksFit !== true) {
       continue;
     }
     if (
@@ -371,11 +371,11 @@ function nav_fits(p: Vec3Read): boolean {
     ) {
       continue;
     }
-    t_point[0] = p[0] - c.offset[0];
-    t_point[1] = p[1] - c.offset[1];
-    t_point[2] = p[2] - c.offset[2];
+    tPoint[0] = p[0] - c.offset[0];
+    tPoint[1] = p[1] - c.offset[1];
+    tPoint[2] = p[2] - c.offset[2];
     if (
-      svHullPointContents(b_hull1!, c.headnode, t_point) === CONTENTS_SOLID
+      svHullPointContents(bHull1!, c.headnode, tPoint) === CONTENTS_SOLID
     ) {
       return false;
     }
@@ -384,21 +384,21 @@ function nav_fits(p: Vec3Read): boolean {
   return true;
 }
 
-function point_contents0(x: number, y: number, z: number): number {
-  t_point[0] = x;
-  t_point[1] = y;
-  t_point[2] = z;
-  return svHullPointContents(b_hull0!, b_hull0!.firstclipnode, t_point);
+function pointContents0(x: number, y: number, z: number): number {
+  tPoint[0] = x;
+  tPoint[1] = y;
+  tPoint[2] = z;
+  return svHullPointContents(bHull0!, bHull0!.firstclipnode, tPoint);
 }
 
-function is_liquid(c: number): boolean {
+function isLiquid(c: number): boolean {
   return c <= CONTENTS_WATER && c !== CONTENTS_SOLID;
 }
 
 // ENTITY LUMP
 
 // The entity lump as a list of key/value objects (edParseEdict's input)
-function parse_entities(text: string | null | undefined): NavLumpEnt[] {
+function parseEntities(text: string | null | undefined): NavLumpEnt[] {
   const out: NavLumpEnt[] = [];
   if (text === null || text === undefined) {
     return out;
@@ -431,7 +431,7 @@ function parse_entities(text: string | null | undefined): NavLumpEnt[] {
 }
 
 // edLoadFromFile's skill and deathmatch filter
-function entity_spawns(e: NavLumpEnt, opts: NavOptsFull): boolean {
+function entitySpawns(e: NavLumpEnt, opts: NavOptsFull): boolean {
   const sf = e.spawnflags !== undefined ? (parseInt(e.spawnflags) | 0) : 0;
   if (opts.deathmatch === true) {
     return (sf & SPAWNFLAG_NOT_DEATHMATCH) === 0;
@@ -445,7 +445,7 @@ function entity_spawns(e: NavLumpEnt, opts: NavOptsFull): boolean {
   return (sf & SPAWNFLAG_NOT_HARD) === 0;
 }
 
-function parse_vec(s: string | undefined): number[] {
+function parseVec(s: string | undefined): number[] {
   const v = [0, 0, 0];
   if (s === undefined) {
     return v;
@@ -458,7 +458,7 @@ function parse_vec(s: string | undefined): number[] {
 }
 
 // How a door or plat is opened, from doors.qc and plats.qc spawn functions
-function door_opens(e: NavLumpEnt): NavOpens {
+function doorOpens(e: NavLumpEnt): NavOpens {
   const sf = e.spawnflags !== undefined ? (parseInt(e.spawnflags) | 0) : 0;
   if (e.classname === "func_door_secret") {
     if (e.targetname !== undefined) {
@@ -496,7 +496,7 @@ const NAV_CLASSES = new Set([
 // BUILD
 
 // Vertices of surface s in the xy plane, into xs/ys; returns the count
-function surface_polygon(
+function surfacePolygon(
   model: Model,
   s: MSurface,
   xs: Float64Array,
@@ -517,7 +517,7 @@ function surface_polygon(
 }
 
 // Point in a convex polygon (either winding), edges included
-function in_polygon(
+function inPolygon(
   xs: Float64Array,
   ys: Float64Array,
   n: number,
@@ -572,7 +572,7 @@ const NUDGES = [
  * cl.worldmodel). opts: grid (32), maxdrop (256), jump (40), skill (1),
  * deathmatch (false).
  */
-export function Nav_Build(
+export function navBuild(
   worldmodel: Model,
   opts: NavOpts = {},
 ): NavGraph {
@@ -580,18 +580,18 @@ export function Nav_Build(
   const o = { ...DEFAULT_OPTS, ...opts };
   const G = o.grid;
 
-  b_hull1 = worldmodel.hulls[1];
-  b_hull0 = worldmodel.hulls[0];
-  b_clips = [];
+  bHull1 = worldmodel.hulls[1];
+  bHull0 = worldmodel.hulls[0];
+  bClips = [];
 
   // entities
-  const lump = parse_entities(worldmodel.entities);
+  const lump = parseEntities(worldmodel.entities);
   const ents: NavEnt[] = [];
-  const by_targetname = new Map<string, number[]>();
-  const lump_to_ent = new Map<number, number>();
+  const byTargetname = new Map<string, number[]>();
+  const lumpToEnt = new Map<number, number>();
   for (let i = 0; i < lump.length; i++) {
     const e = lump[i];
-    if (NAV_CLASSES.has(e.classname) !== true || entity_spawns(e, o) !== true) {
+    if (NAV_CLASSES.has(e.classname) !== true || entitySpawns(e, o) !== true) {
       continue;
     }
 
@@ -600,7 +600,7 @@ export function Nav_Build(
       targetname: e.targetname !== undefined ? e.targetname : null,
       target: e.target !== undefined ? e.target : null,
       model: -1,
-      origin: parse_vec(e.origin),
+      origin: parseVec(e.origin),
       mins: null,
       maxs: null,
       opens: null,
@@ -635,7 +635,7 @@ export function Nav_Build(
       rec.classname === "func_door" || rec.classname === "func_door_secret" ||
       rec.classname === "func_plat"
     ) {
-      rec.opens = door_opens(e);
+      rec.opens = doorOpens(e);
     }
 
     if (rec.classname === "func_plat") {
@@ -653,8 +653,8 @@ export function Nav_Build(
       const yaw = e.angle !== undefined ?
         Number(e.angle) :
         (e.mangle !== undefined ?
-          parse_vec(e.mangle)[1] :
-          parse_vec(e.angles)[1]);
+          parseVec(e.mangle)[1] :
+          parseVec(e.angles)[1]);
       const a = yaw * Math.PI / 180;
       rec.dest = [
         rec.origin[0] + 32 * Math.cos(a),
@@ -663,12 +663,12 @@ export function Nav_Build(
       ];
     }
 
-    lump_to_ent.set(i, ents.length);
+    lumpToEnt.set(i, ents.length);
     if (rec.targetname !== null) {
-      if (by_targetname.has(rec.targetname) !== true) {
-        by_targetname.set(rec.targetname, []);
+      if (byTargetname.has(rec.targetname) !== true) {
+        byTargetname.set(rec.targetname, []);
       }
-      by_targetname.get(rec.targetname)!.push(ents.length); // set above
+      byTargetname.get(rec.targetname)!.push(ents.length); // set above
     }
 
     ents.push(rec);
@@ -677,15 +677,15 @@ export function Nav_Build(
   // Who fires each door or plat: any lump entity that targets it
   for (let i = 0; i < lump.length; i++) {
     const e = lump[i];
-    if (entity_spawns(e, o) !== true) {
+    if (entitySpawns(e, o) !== true) {
       continue;
     }
     for (const key of ["target", "killtarget"]) {
-      const list = e[key] !== undefined ? by_targetname.get(e[key]) : undefined;
+      const list = e[key] !== undefined ? byTargetname.get(e[key]) : undefined;
       if (list === undefined) {
         continue;
       }
-      const me = lump_to_ent.get(i);
+      const me = lumpToEnt.get(i);
       for (const j of list) {
         const rec = ents[j];
         if (rec.opens === null) {
@@ -704,11 +704,11 @@ export function Nav_Build(
   }
 
   // clipping hulls of brush entities
-  function add_clip(
+  function addClip(
     ent: number,
     kind: number,
     dz: number,
-    blocks_fit: boolean,
+    blocksFit: boolean,
   ): void {
     const rec = ents[ent];
     const sm = worldmodel.submodels![rec.model];
@@ -724,27 +724,27 @@ export function Nav_Build(
       emaxs[k] = sm.maxs[k] + offset[k] - PLAYER_MINS[k] + 1;
     }
 
-    b_clips.push({
+    bClips.push({
       ent,
       kind,
       headnode: sm.headnode[1],
       offset,
       emins,
       emaxs,
-      blocks_fit,
-      plat_low: dz !== 0,
+      blocksFit,
+      platLow: dz !== 0,
     });
   }
 
   for (let i = 0; i < ents.length; i++) {
     const c = ents[i].classname;
     if (c === "func_wall") {
-      add_clip(i, CLIP_STATIC, 0, true);
+      addClip(i, CLIP_STATIC, 0, true);
     } else if (c === "func_door" || c === "func_door_secret") {
-      add_clip(i, CLIP_MOVER, 0, false);
+      addClip(i, CLIP_MOVER, 0, false);
     } else if (c === "func_plat") {
-      add_clip(i, CLIP_MOVER, 0, false);
-      add_clip(i, CLIP_MOVER, -ents[i].drop!, true); // set for every plat
+      addClip(i, CLIP_MOVER, 0, false);
+      addClip(i, CLIP_MOVER, -ents[i].drop!, true); // set for every plat
     }
   }
 
@@ -761,7 +761,7 @@ export function Nav_Build(
     pclip: number[] = [];
   const xs = new Float64Array(64), ys = new Float64Array(64);
 
-  function sample_surface(s: MSurface, clip: NavClip | null): void {
+  function sampleSurface(s: MSurface, clip: NavClip | null): void {
     const plane = s.plane!; // every loaded surface has one
     let nz = plane.normal[2];
     if ((s.flags & SURF_PLANEBACK) !== 0) {
@@ -774,7 +774,7 @@ export function Nav_Build(
       return;
     }
 
-    const n = surface_polygon(worldmodel, s, xs, ys);
+    const n = surfacePolygon(worldmodel, s, xs, ys);
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (let i = 0; i < n; i++) {
       if (xs[i] < x0) x0 = xs[i];
@@ -788,7 +788,7 @@ export function Nav_Build(
     for (let gx = Math.ceil(x0 / G); gx * G <= x1; gx++) {
       for (let gy = Math.ceil(y0 / G); gy * G <= y1; gy++) {
         const x = gx * G, y = gy * G;
-        if (in_polygon(xs, ys, n, x, y) !== true) {
+        if (inPolygon(xs, ys, n, x, y) !== true) {
           continue;
         }
         const cell = (gx - gx0) + (gy - gy0) * gw;
@@ -811,16 +811,16 @@ export function Nav_Build(
           // The box rests up to a step above the face where it
           // overlaps a ledge, so start a step up; under a low
           // ceiling, start just above the face instead
-          t_start[0] = sx;
-          t_start[1] = sy;
-          t_start[2] = sz + STEPSIZE + 1;
-          t_end[0] = sx;
-          t_end[1] = sy;
-          t_end[2] = sz - 16;
-          nav_trace(true);
+          tStart[0] = sx;
+          tStart[1] = sy;
+          tStart[2] = sz + STEPSIZE + 1;
+          tEnd[0] = sx;
+          tEnd[1] = sy;
+          tEnd[2] = sz - 16;
+          navTrace(true);
           if (tr.startsolid === true || tr.allsolid === true) {
-            t_start[2] = sz + 1;
-            nav_trace(true);
+            tStart[2] = sz + 1;
+            navTrace(true);
           }
 
           if (
@@ -829,11 +829,11 @@ export function Nav_Build(
           ) {
             continue;
           }
-          if (nav_fits(tr.endpos) !== true) {
+          if (navFits(tr.endpos) !== true) {
             continue;
           }
           const ez = tr.endpos[2];
-          const fc = point_contents0(sx, sy, ez - 23);
+          const fc = pointContents0(sx, sy, ez - 23);
           if (fc === CONTENTS_LAVA) {
             break;
           }
@@ -859,9 +859,9 @@ export function Nav_Build(
           // the floor actually reached: next to another door's top,
           // that door may be the one stood on
           pclip.push(
-            trace_hit_clip !== -1 &&
-              b_clips[trace_hit_clip].kind === CLIP_MOVER ?
-              trace_hit_clip :
+            traceHitClip !== -1 &&
+              bClips[traceHitClip].kind === CLIP_MOVER ?
+              traceHitClip :
               -1,
           );
           break;
@@ -871,58 +871,58 @@ export function Nav_Build(
   }
 
   for (let i = 0; i < worldmodel.nummodelsurfaces; i++) {
-    sample_surface(
+    sampleSurface(
       worldmodel.surfaces![worldmodel.firstmodelsurface + i],
       null,
     );
   }
 
-  for (const c of b_clips) {
+  for (const c of bClips) {
     if (c.kind !== CLIP_MOVER) {
       continue;
     }
     const sm = worldmodel.submodels![ents[c.ent].model];
     for (let i = 0; i < sm.numfaces; i++) {
-      sample_surface(worldmodel.surfaces![sm.firstface + i], c);
+      sampleSurface(worldmodel.surfaces![sm.firstface + i], c);
     }
   }
 
   const N = px.length;
-  const node_pos = new Float32Array(N * 3);
-  const node_flags = new Uint8Array(N);
-  const node_ent = new Int16Array(N).fill(-1);
+  const nodePos = new Float32Array(N * 3);
+  const nodeFlags = new Uint8Array(N);
+  const nodeEnt = new Int16Array(N).fill(-1);
   for (let i = 0; i < N; i++) {
-    node_pos[i * 3] = px[i];
-    node_pos[i * 3 + 1] = py[i];
-    node_pos[i * 3 + 2] = pz[i];
+    nodePos[i * 3] = px[i];
+    nodePos[i * 3 + 1] = py[i];
+    nodePos[i * 3 + 2] = pz[i];
     let f = 0;
-    if (is_liquid(point_contents0(px[i], py[i], pz[i]))) {
+    if (isLiquid(pointContents0(px[i], py[i], pz[i]))) {
       f |= NAV_NODE_WATER;
     }
-    if (point_contents0(px[i], py[i], pz[i] - 23) === CONTENTS_SLIME) {
+    if (pointContents0(px[i], py[i], pz[i] - 23) === CONTENTS_SLIME) {
       f |= NAV_NODE_SLIME;
     }
     if (pclip[i] !== -1) {
-      const c = b_clips[pclip[i]];
+      const c = bClips[pclip[i]];
       f |= NAV_NODE_MOVER;
-      node_ent[i] = c.ent;
+      nodeEnt[i] = c.ent;
       if (ents[c.ent].classname === "func_plat") {
         f |= NAV_NODE_PLAT;
       }
     }
 
-    node_flags[i] = f;
+    nodeFlags[i] = f;
   }
 
   // entity marks on nodes
-  function box_touches(
+  function boxTouches(
     i: number,
     mins: Vec3Read,
     maxs: Vec3Read,
     grow: number,
   ): boolean {
     for (let k = 0; k < 3; k++) {
-      const p = node_pos[i * 3 + k];
+      const p = nodePos[i * 3 + k];
       if (
         p + PLAYER_MAXS[k] + grow < mins[k] ||
         p + PLAYER_MINS[k] - grow > maxs[k]
@@ -935,41 +935,41 @@ export function Nav_Build(
   }
 
   // True if node i stands on the top of brush entity e
-  function stands_on(i: number, e: number): boolean {
-    return pclip[i] !== -1 && b_clips[pclip[i]].ent === e;
+  function standsOn(i: number, e: number): boolean {
+    return pclip[i] !== -1 && bClips[pclip[i]].ent === e;
   }
 
   // True if the player can walk from node i into the box (within reach):
   // a clear trace to the nearest origin where the player box touches it
-  function can_reach(i: number, mins: Vec3Read, maxs: Vec3Read): boolean {
+  function canReach(i: number, mins: Vec3Read, maxs: Vec3Read): boolean {
     for (let k = 0; k < 3; k++) {
-      const p = node_pos[i * 3 + k];
+      const p = nodePos[i * 3 + k];
       const lo = mins[k] - PLAYER_MAXS[k], hi = maxs[k] - PLAYER_MINS[k];
-      t_start[k] = p;
-      t_end[k] = k === 2 ? p : Math.min(Math.max(p, lo), hi);
+      tStart[k] = p;
+      tEnd[k] = k === 2 ? p : Math.min(Math.max(p, lo), hi);
     }
 
     if (
-      node_pos[i * 3 + 2] < mins[2] - PLAYER_MAXS[2] ||
-      node_pos[i * 3 + 2] > maxs[2] - PLAYER_MINS[2]
+      nodePos[i * 3 + 2] < mins[2] - PLAYER_MAXS[2] ||
+      nodePos[i * 3 + 2] > maxs[2] - PLAYER_MINS[2]
     ) {
       return false;
     }
-    nav_trace(false);
+    navTrace(false);
     return tr.startsolid !== true && tr.fraction === 1;
   }
 
   // [ classname, flag, reach ]: reach also marks nodes a grid step away
   // that can walk into it (slipgates and buttons sit in wall openings)
-  const node_tele = new Int16Array(N); // the teleporter a TELEPORT node is in
-  const mark_order: [string, number, boolean][] = [
+  const nodeTele = new Int16Array(N); // the teleporter a TELEPORT node is in
+  const markOrder: [string, number, boolean][] = [
     ["func_button", NAV_NODE_BUTTON, true],
     ["func_door", NAV_NODE_DOOR, false],
     ["func_door_secret", NAV_NODE_DOOR, false],
     ["trigger_changelevel", NAV_NODE_EXIT, true],
     ["trigger_teleport", NAV_NODE_TELEPORT, true],
   ];
-  for (const [cls, flag, reach] of mark_order) {
+  for (const [cls, flag, reach] of markOrder) {
     for (let e = 0; e < ents.length; e++) {
       const rec = ents[e];
       if (rec.classname !== cls) {
@@ -984,51 +984,51 @@ export function Nav_Build(
       for (let i = 0; i < N; i++) {
         // these classes are brush entities: mins and maxs are set
         if (
-          box_touches(i, rec.mins!, rec.maxs!, 0) !== true &&
-          (reach !== true || box_touches(i, rec.mins!, rec.maxs!, G) !== true ||
-            can_reach(i, rec.mins!, rec.maxs!) !== true)
+          boxTouches(i, rec.mins!, rec.maxs!, 0) !== true &&
+          (reach !== true || boxTouches(i, rec.mins!, rec.maxs!, G) !== true ||
+            canReach(i, rec.mins!, rec.maxs!) !== true)
         ) {
           continue;
         }
         // a door's own top isn't "at" the door
-        if (flag === NAV_NODE_DOOR && stands_on(i, e) === true) {
+        if (flag === NAV_NODE_DOOR && standsOn(i, e) === true) {
           continue;
         }
-        node_flags[i] |= flag;
-        node_ent[i] = e;
+        nodeFlags[i] |= flag;
+        nodeEnt[i] = e;
         if (flag === NAV_NODE_TELEPORT) {
-          node_tele[i] = e;
+          nodeTele[i] = e;
         }
         rec.nodes!++; // zeroed above
       }
     }
   }
 
-  // The graph without links, so Nav_NearestNode can place teleport
+  // The graph without links, so navNearestNode can place teleport
   // destinations
   const graph: NavGraph = {
     name: worldmodel.name,
     grid: G,
     opts: o,
-    node_count: N,
-    node_pos,
-    node_flags,
-    node_ent,
-    link_count: 0,
-    link_start: new Int32Array(0),
-    link_to: new Int32Array(0),
-    link_flags: new Uint16Array(0),
-    link_ent: new Int16Array(0),
-    link_cost: new Float32Array(0),
+    nodeCount: N,
+    nodePos,
+    nodeFlags,
+    nodeEnt,
+    linkCount: 0,
+    linkStart: new Int32Array(0),
+    linkTo: new Int32Array(0),
+    linkFlags: new Uint16Array(0),
+    linkEnt: new Int16Array(0),
+    linkCost: new Float32Array(0),
     ents,
-    cell_x0: gx0,
-    cell_y0: gy0,
-    cell_w: gw,
-    cell_h: gh,
-    cell_start: new Int32Array(0),
-    cell_nodes: new Int32Array(0),
+    cellX0: gx0,
+    cellY0: gy0,
+    cellW: gw,
+    cellH: gh,
+    cellStart: new Int32Array(0),
+    cellNodes: new Int32Array(0),
     worldmodel,
-    build_ms: 0,
+    buildMs: 0,
     traces: 0,
     _g: new Float32Array(N),
     _parent: new Int32Array(N),
@@ -1036,8 +1036,8 @@ export function Nav_Build(
     _stamp: new Uint32Array(N),
     _closed: new Uint32Array(N),
     _gen: 0,
-    _heap_node: new Int32Array(0),
-    _heap_f: new Float32Array(0),
+    _heapNode: new Int32Array(0),
+    _heapF: new Float32Array(0),
     path: {
       count: 0,
       cost: 0,
@@ -1046,14 +1046,14 @@ export function Nav_Build(
       flags: new Uint16Array(N),
     },
   };
-  build_cells(graph, pcell);
+  buildCells(graph, pcell);
 
   // Teleport destinations, and the triggers a walk can pass through
-  const sweep_trig: number[] = [];
+  const sweepTrig: number[] = [];
   for (let e = 0; e < ents.length; e++) {
     const rec = ents[e];
     if (rec.classname === "trigger_changelevel") {
-      sweep_trig.push(e);
+      sweepTrig.push(e);
       continue;
     }
 
@@ -1063,14 +1063,14 @@ export function Nav_Build(
     ) {
       continue;
     }
-    rec.dest_node = -1;
-    const dl = by_targetname.get(rec.target);
+    rec.destNode = -1;
+    const dl = byTargetname.get(rec.target);
     if (dl === undefined || ents[dl[0]].dest === undefined) {
       continue;
     }
-    rec.dest_node = Nav_NearestNode(graph, ents[dl[0]].dest!, 128); // checked above
-    if (rec.dest_node >= 0) {
-      sweep_trig.push(e);
+    rec.destNode = navNearestNode(graph, ents[dl[0]].dest!, 128); // checked above
+    if (rec.destNode >= 0) {
+      sweepTrig.push(e);
     }
   }
 
@@ -1082,10 +1082,10 @@ export function Nav_Build(
     lcost: number[] = [];
   const pa = new Float32Array(3);
   let traces = 0;
-  let walk_ent = -1; // the trigger walk() last touched
+  let walkEnt = -1; // the trigger walk() last touched
 
   // Simulated walk from node a to node b: link flags, -1 if it fails, or
-  // -2 if it touches a teleporter (walk_ent) on the way. movers false
+  // -2 if it touches a teleporter (walkEnt) on the way. movers false
   // walks as if every door and plat had moved away; maxdrop is the
   // longest fall allowed.
   function walk(
@@ -1094,16 +1094,16 @@ export function Nav_Build(
     movers: boolean,
     maxdrop: number,
   ): number {
-    const ax = node_pos[a * 3],
-      ay = node_pos[a * 3 + 1],
-      az = node_pos[a * 3 + 2];
-    const bx = node_pos[b * 3],
-      by = node_pos[b * 3 + 1],
-      bz = node_pos[b * 3 + 2];
+    const ax = nodePos[a * 3],
+      ay = nodePos[a * 3 + 1],
+      az = nodePos[a * 3 + 2];
+    const bx = nodePos[b * 3],
+      by = nodePos[b * 3 + 1],
+      bz = nodePos[b * 3 + 2];
     const dx = bx - ax, dy = by - ay;
     const steps = Math.ceil(Math.sqrt(dx * dx + dy * dy) / SUBSTEP);
     let flags = 0;
-    walk_ent = -1;
+    walkEnt = -1;
     pa[0] = ax;
     pa[1] = ay;
     pa[2] = az;
@@ -1111,13 +1111,13 @@ export function Nav_Build(
       const tx = ax + dx * s / steps, ty = ay + dy * s / steps;
 
       // step up
-      t_start[0] = pa[0];
-      t_start[1] = pa[1];
-      t_start[2] = pa[2];
-      t_end[0] = pa[0];
-      t_end[1] = pa[1];
-      t_end[2] = pa[2] + STEPSIZE;
-      nav_trace(false);
+      tStart[0] = pa[0];
+      tStart[1] = pa[1];
+      tStart[2] = pa[2];
+      tEnd[0] = pa[0];
+      tEnd[1] = pa[1];
+      tEnd[2] = pa[2] + STEPSIZE;
+      navTrace(false);
       traces++;
       if (tr.startsolid === true) {
         return -1;
@@ -1125,21 +1125,21 @@ export function Nav_Build(
       const uz = tr.endpos[2];
 
       // move
-      t_start[2] = uz;
-      t_end[0] = tx;
-      t_end[1] = ty;
-      t_end[2] = uz;
-      nav_trace(false);
+      tStart[2] = uz;
+      tEnd[0] = tx;
+      tEnd[1] = ty;
+      tEnd[2] = uz;
+      navTrace(false);
       traces++;
       if (tr.startsolid || tr.fraction < 1) {
         return -1;
       }
 
       // settle down, as far as a drop allows
-      t_start[0] = tx;
-      t_start[1] = ty;
-      t_end[2] = uz - STEPSIZE - maxdrop;
-      nav_trace(movers);
+      tStart[0] = tx;
+      tStart[1] = ty;
+      tEnd[2] = uz - STEPSIZE - maxdrop;
+      navTrace(movers);
       traces++;
       if (
         tr.startsolid || tr.fraction === 1 ||
@@ -1155,7 +1155,7 @@ export function Nav_Build(
         x1 = Math.max(pa[0], tx) + PLAYER_MAXS[0];
       const y0 = Math.min(pa[1], ty) + PLAYER_MINS[1],
         y1 = Math.max(pa[1], ty) + PLAYER_MAXS[1];
-      for (const e of sweep_trig) {
+      for (const e of sweepTrig) {
         const r = ents[e];
         // triggers are brush entities: mins and maxs are set
         if (
@@ -1165,7 +1165,7 @@ export function Nav_Build(
         ) {
           continue;
         }
-        walk_ent = e;
+        walkEnt = e;
         if (r.classname === "trigger_teleport") {
           return -2; // teleported here: the caller links to the destination
         }
@@ -1176,11 +1176,11 @@ export function Nav_Build(
         flags |= NAV_LINK_DROP;
       }
       if (
-        trace_hit_clip !== -1 && b_clips[trace_hit_clip].kind === CLIP_MOVER
+        traceHitClip !== -1 && bClips[traceHitClip].kind === CLIP_MOVER
       ) {
         flags |= NAV_LINK_MOVER;
       }
-      const fc = point_contents0(tx, ty, nz - 23);
+      const fc = pointContents0(tx, ty, nz - 23);
       if (fc === CONTENTS_LAVA) {
         return -1;
       }
@@ -1203,30 +1203,30 @@ export function Nav_Build(
   // can swim up and climb out (a water jump, sv_user.c / CheckWaterJump);
   // then the move across at b's height is clear. Link flags, or -1
   function swim(a: number, b: number): number {
-    const ax = node_pos[a * 3],
-      ay = node_pos[a * 3 + 1],
-      az = node_pos[a * 3 + 2];
-    const bx = node_pos[b * 3],
-      by = node_pos[b * 3 + 1],
-      bz = node_pos[b * 3 + 2];
-    if (bz <= az || is_liquid(point_contents0(ax, ay, bz - 24 - 16)) !== true) {
+    const ax = nodePos[a * 3],
+      ay = nodePos[a * 3 + 1],
+      az = nodePos[a * 3 + 2];
+    const bx = nodePos[b * 3],
+      by = nodePos[b * 3 + 1],
+      bz = nodePos[b * 3 + 2];
+    if (bz <= az || isLiquid(pointContents0(ax, ay, bz - 24 - 16)) !== true) {
       return -1;
     }
-    t_start[0] = ax;
-    t_start[1] = ay;
-    t_start[2] = az;
-    t_end[0] = ax;
-    t_end[1] = ay;
-    t_end[2] = bz;
-    nav_trace(false);
+    tStart[0] = ax;
+    tStart[1] = ay;
+    tStart[2] = az;
+    tEnd[0] = ax;
+    tEnd[1] = ay;
+    tEnd[2] = bz;
+    navTrace(false);
     traces++;
     if (tr.startsolid === true || tr.fraction < 1) {
       return -1;
     }
-    t_start[2] = bz;
-    t_end[0] = bx;
-    t_end[1] = by;
-    nav_trace(false);
+    tStart[2] = bz;
+    tEnd[0] = bx;
+    tEnd[1] = by;
+    navTrace(false);
     traces++;
     if (tr.startsolid || tr.fraction < 1) {
       return -1;
@@ -1240,32 +1240,32 @@ export function Nav_Build(
   // the ceiling is low, crossing just above b's height is tried too.
   // Link flags, or -1
   function jump(a: number, b: number): number {
-    const az = node_pos[a * 3 + 2], bz = node_pos[b * 3 + 2];
+    const az = nodePos[a * 3 + 2], bz = nodePos[b * 3 + 2];
     if (bz > az + o.jump - 2) {
       return -1;
     }
-    if (jump_at(a, b, az + o.jump) === true) {
-      return jump_trig(a, b, az + o.jump) === true ? -1 : NAV_LINK_JUMP;
+    if (jumpAt(a, b, az + o.jump) === true) {
+      return jumpTrig(a, b, az + o.jump) === true ? -1 : NAV_LINK_JUMP;
     }
-    if (bz + 1 > az && jump_at(a, b, bz + 1) === true) {
-      return jump_trig(a, b, bz + 1) === true ? -1 : NAV_LINK_JUMP;
+    if (bz + 1 > az && jumpAt(a, b, bz + 1) === true) {
+      return jumpTrig(a, b, bz + 1) === true ? -1 : NAV_LINK_JUMP;
     }
     return -1;
   }
 
   // Whether a jump's box (up to top) touches a teleporter or exit trigger:
   // such jumps aren't linked, as walk() alone handles those triggers
-  function jump_trig(a: number, b: number, top: number): boolean {
-    const ax = node_pos[a * 3], ay = node_pos[a * 3 + 1];
-    const bx = node_pos[b * 3], by = node_pos[b * 3 + 1];
-    const z0 = Math.min(node_pos[a * 3 + 2], node_pos[b * 3 + 2]) +
+  function jumpTrig(a: number, b: number, top: number): boolean {
+    const ax = nodePos[a * 3], ay = nodePos[a * 3 + 1];
+    const bx = nodePos[b * 3], by = nodePos[b * 3 + 1];
+    const z0 = Math.min(nodePos[a * 3 + 2], nodePos[b * 3 + 2]) +
       PLAYER_MINS[2];
     const z1 = top + PLAYER_MAXS[2];
     const x0 = Math.min(ax, bx) + PLAYER_MINS[0],
       x1 = Math.max(ax, bx) + PLAYER_MAXS[0];
     const y0 = Math.min(ay, by) + PLAYER_MINS[1],
       y1 = Math.max(ay, by) + PLAYER_MAXS[1];
-    for (const e of sweep_trig) {
+    for (const e of sweepTrig) {
       const r = ents[e];
       // as in walk(): mins and maxs are set
       if (
@@ -1280,42 +1280,42 @@ export function Nav_Build(
     return false;
   }
 
-  function jump_at(a: number, b: number, top: number): boolean {
-    const ax = node_pos[a * 3],
-      ay = node_pos[a * 3 + 1],
-      az = node_pos[a * 3 + 2];
-    const bx = node_pos[b * 3],
-      by = node_pos[b * 3 + 1],
-      bz = node_pos[b * 3 + 2];
-    t_start[0] = ax;
-    t_start[1] = ay;
-    t_start[2] = az;
-    t_end[0] = ax;
-    t_end[1] = ay;
-    t_end[2] = top;
-    nav_trace(false);
+  function jumpAt(a: number, b: number, top: number): boolean {
+    const ax = nodePos[a * 3],
+      ay = nodePos[a * 3 + 1],
+      az = nodePos[a * 3 + 2];
+    const bx = nodePos[b * 3],
+      by = nodePos[b * 3 + 1],
+      bz = nodePos[b * 3 + 2];
+    tStart[0] = ax;
+    tStart[1] = ay;
+    tStart[2] = az;
+    tEnd[0] = ax;
+    tEnd[1] = ay;
+    tEnd[2] = top;
+    navTrace(false);
     traces++;
     if (tr.startsolid === true || tr.fraction < 1) {
       return false;
     }
-    t_start[2] = top;
-    t_end[0] = bx;
-    t_end[1] = by;
-    nav_trace(false);
+    tStart[2] = top;
+    tEnd[0] = bx;
+    tEnd[1] = by;
+    navTrace(false);
     traces++;
     if (tr.startsolid || tr.fraction < 1) {
       return false;
     }
-    t_start[0] = bx;
-    t_start[1] = by;
-    t_end[2] = bz - 1;
-    nav_trace(true);
+    tStart[0] = bx;
+    tStart[1] = by;
+    tEnd[2] = bz - 1;
+    navTrace(true);
     traces++;
     return !tr.startsolid && tr.fraction < 1 &&
       Math.abs(tr.endpos[2] - bz) <= 1;
   }
 
-  function add_link(
+  function addLink(
     a: number,
     b: number,
     flags: number,
@@ -1330,9 +1330,9 @@ export function Nav_Build(
   }
 
   function dist(a: number, b: number): number {
-    const dx = node_pos[b * 3] - node_pos[a * 3];
-    const dy = node_pos[b * 3 + 1] - node_pos[a * 3 + 1];
-    const dz = node_pos[b * 3 + 2] - node_pos[a * 3 + 2];
+    const dx = nodePos[b * 3] - nodePos[a * 3];
+    const dy = nodePos[b * 3 + 1] - nodePos[a * 3 + 1];
+    const dz = nodePos[b * 3 + 2] - nodePos[a * 3 + 2];
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
 
@@ -1346,27 +1346,27 @@ export function Nav_Build(
     }
   }
 
-  const tele_seen = new Set<number>();
+  const teleSeen = new Set<number>();
   for (let a = 0; a < N; a++) {
     // a node in a teleporter leads only to its destination
     // (one whose destination has no node walks on as usual)
-    // dest_node is unset on a teleporter with no target: undefined >= 0 is
+    // destNode is unset on a teleporter with no target: undefined >= 0 is
     // false, so the ! below only quiets the type
     if (
-      (node_flags[a] & NAV_NODE_TELEPORT) !== 0 &&
-      ents[node_tele[a]].dest_node! >= 0
+      (nodeFlags[a] & NAV_NODE_TELEPORT) !== 0 &&
+      ents[nodeTele[a]].destNode! >= 0
     ) {
-      const te = node_tele[a];
-      add_link(a, ents[te].dest_node!, NAV_LINK_TELEPORT, te, 16);
+      const te = nodeTele[a];
+      addLink(a, ents[te].destNode!, NAV_LINK_TELEPORT, te, 16);
       continue;
     }
 
-    tele_seen.clear();
+    teleSeen.clear();
     const cell = pcell[a];
     const cx = cell % gw, cy = (cell - cx) / gw;
-    const az = node_pos[a * 3 + 2];
+    const az = nodePos[a * 3 + 2];
     // stairs climb a few steps per link; swimming up can climb more
-    const maxrise = (node_flags[a] & NAV_NODE_WATER) !== 0 ?
+    const maxrise = (nodeFlags[a] & NAV_NODE_WATER) !== 0 ?
       1024 :
       STEPSIZE * 2.5;
     for (let oy = -1; oy <= 1; oy++) {
@@ -1380,9 +1380,9 @@ export function Nav_Build(
         }
 
         for (const b of list) {
-          const dz = node_pos[b * 3 + 2] - az;
+          const dz = nodePos[b * 3 + 2] - az;
           // liquid breaks a fall (and swimming down is no fall)
-          const maxdrop = (node_flags[b] & NAV_NODE_WATER) !== 0 ?
+          const maxdrop = (nodeFlags[b] & NAV_NODE_WATER) !== 0 ?
             MAX_WATER_DROP :
             o.maxdrop;
           if (dz > maxrise || dz < -(maxdrop + STEPSIZE)) {
@@ -1393,7 +1393,7 @@ export function Nav_Build(
           // floor): reachable once the door has opened
           if (
             flags === -1 &&
-            ((node_flags[a] | node_flags[b]) & NAV_NODE_DOOR) !== 0
+            ((nodeFlags[a] | nodeFlags[b]) & NAV_NODE_DOOR) !== 0
           ) {
             flags = walk(a, b, false, maxdrop);
             if (flags >= 0) {
@@ -1404,15 +1404,15 @@ export function Nav_Build(
           if (flags === -2) {
             // walked or fell into a teleporter
             if (
-              tele_seen.has(walk_ent) !== true &&
-              ents[walk_ent].dest_node! >= 0 // as above
+              teleSeen.has(walkEnt) !== true &&
+              ents[walkEnt].destNode! >= 0 // as above
             ) {
-              tele_seen.add(walk_ent);
-              add_link(
+              teleSeen.add(walkEnt);
+              addLink(
                 a,
-                ents[walk_ent].dest_node!,
+                ents[walkEnt].destNode!,
                 NAV_LINK_TELEPORT,
-                walk_ent,
+                walkEnt,
                 16,
               );
             }
@@ -1420,12 +1420,12 @@ export function Nav_Build(
             continue;
           }
 
-          const exit_ent = walk_ent;
-          if (flags < 0 && (node_flags[a] & NAV_NODE_WATER) !== 0) {
+          const exitEnt = walkEnt;
+          if (flags < 0 && (nodeFlags[a] & NAV_NODE_WATER) !== 0) {
             flags = swim(a, b);
           }
           if (
-            flags < 0 && o.jump > 0 && (node_flags[a] & NAV_NODE_WATER) === 0
+            flags < 0 && o.jump > 0 && (nodeFlags[a] & NAV_NODE_WATER) === 0
           ) {
             flags = jump(a, b);
           }
@@ -1443,10 +1443,10 @@ export function Nav_Build(
             const r = ents[d];
             // doors are brush entities: mins and maxs are set
             if (
-              box_touches(a, r.mins!, r.maxs!, 0) === true ||
-              box_touches(b, r.mins!, r.maxs!, 0) === true
+              boxTouches(a, r.mins!, r.maxs!, 0) === true ||
+              boxTouches(b, r.mins!, r.maxs!, 0) === true
             ) {
-              if (stands_on(a, d) === true || stands_on(b, d) === true) {
+              if (standsOn(a, d) === true || standsOn(b, d) === true) {
                 continue;
               }
               flags |= NAV_LINK_DOOR;
@@ -1456,31 +1456,31 @@ export function Nav_Build(
             }
           }
 
-          // the mover is what b (or a) stands on: node_ent may name a
+          // the mover is what b (or a) stands on: nodeEnt may name a
           // button or trigger instead
           if ((flags & NAV_LINK_MOVER) !== 0 && ent === -1) {
             ent = pclip[b] !== -1 ?
-              b_clips[pclip[b]].ent :
-              (pclip[a] !== -1 ? b_clips[pclip[a]].ent : -1);
+              bClips[pclip[b]].ent :
+              (pclip[a] !== -1 ? bClips[pclip[a]].ent : -1);
           }
           if ((flags & NAV_LINK_EXIT) !== 0) {
             // reaching b this way changes level (e1m6 falls into it)
-            ent = exit_ent;
-            node_flags[b] |= NAV_NODE_EXIT;
-            node_ent[b] = exit_ent;
+            ent = exitEnt;
+            nodeFlags[b] |= NAV_NODE_EXIT;
+            nodeEnt[b] = exitEnt;
           }
-          if (((node_flags[a] | node_flags[b]) & NAV_NODE_WATER) !== 0) {
+          if (((nodeFlags[a] | nodeFlags[b]) & NAV_NODE_WATER) !== 0) {
             flags |= NAV_LINK_WATER;
             cost *= 1.5;
           }
 
-          if (((node_flags[a] | node_flags[b]) & NAV_NODE_SLIME) !== 0) {
+          if (((nodeFlags[a] | nodeFlags[b]) & NAV_NODE_SLIME) !== 0) {
             flags |= NAV_LINK_SLIME;
           }
           if ((flags & NAV_LINK_SLIME) !== 0) {
             cost = cost * 4 + 64;
           }
-          add_link(a, b, flags, ent, cost);
+          addLink(a, b, flags, ent, cost);
         }
       }
     }
@@ -1490,67 +1490,67 @@ export function Nav_Build(
   // same cell, both ways
   for (let a = 0; a < N; a++) {
     if (
-      pclip[a] === -1 || b_clips[pclip[a]].plat_low === true ||
-      ents[b_clips[pclip[a]].ent].classname !== "func_plat"
+      pclip[a] === -1 || bClips[pclip[a]].platLow === true ||
+      ents[bClips[pclip[a]].ent].classname !== "func_plat"
     ) {
       continue;
     }
-    const e = b_clips[pclip[a]].ent;
+    const e = bClips[pclip[a]].ent;
     for (const b of cells.get(pcell[a])!) { // a's own cell
       if (
-        b === a || pclip[b] === -1 || b_clips[pclip[b]].ent !== e ||
-        b_clips[pclip[b]].plat_low !== true
+        b === a || pclip[b] === -1 || bClips[pclip[b]].ent !== e ||
+        bClips[pclip[b]].platLow !== true
       ) {
         continue;
       }
-      const cost = Math.abs(node_pos[a * 3 + 2] - node_pos[b * 3 + 2]) + 64;
-      add_link(a, b, NAV_LINK_PLAT | NAV_LINK_MOVER, e, cost);
-      add_link(b, a, NAV_LINK_PLAT | NAV_LINK_MOVER, e, cost);
+      const cost = Math.abs(nodePos[a * 3 + 2] - nodePos[b * 3 + 2]) + 64;
+      addLink(a, b, NAV_LINK_PLAT | NAV_LINK_MOVER, e, cost);
+      addLink(b, a, NAV_LINK_PLAT | NAV_LINK_MOVER, e, cost);
     }
   }
 
   // compact the links (CSR, sorted by from node, stable)
   const L = lfrom.length;
-  const link_start = new Int32Array(N + 1);
+  const linkStart = new Int32Array(N + 1);
   for (let i = 0; i < L; i++) {
-    link_start[lfrom[i] + 1]++;
+    linkStart[lfrom[i] + 1]++;
   }
   for (let i = 0; i < N; i++) {
-    link_start[i + 1] += link_start[i];
+    linkStart[i + 1] += linkStart[i];
   }
-  const fill = link_start.slice(0, N);
-  const link_to = new Int32Array(L);
-  const link_flags = new Uint16Array(L);
-  const link_ent = new Int16Array(L);
-  const link_cost = new Float32Array(L);
+  const fill = linkStart.slice(0, N);
+  const linkTo = new Int32Array(L);
+  const linkFlags = new Uint16Array(L);
+  const linkEnt = new Int16Array(L);
+  const linkCost = new Float32Array(L);
   for (let i = 0; i < L; i++) {
     const j = fill[lfrom[i]]++;
-    link_to[j] = lto[i];
-    link_flags[j] = lflags[i];
-    link_ent[j] = lent[i];
-    link_cost[j] = lcost[i];
+    linkTo[j] = lto[i];
+    linkFlags[j] = lflags[i];
+    linkEnt[j] = lent[i];
+    linkCost[j] = lcost[i];
   }
 
-  graph.link_count = L;
-  graph.link_start = link_start;
-  graph.link_to = link_to;
-  graph.link_flags = link_flags;
-  graph.link_ent = link_ent;
-  graph.link_cost = link_cost;
-  graph._heap_node = new Int32Array(L + 2);
-  graph._heap_f = new Float32Array(L + 2);
+  graph.linkCount = L;
+  graph.linkStart = linkStart;
+  graph.linkTo = linkTo;
+  graph.linkFlags = linkFlags;
+  graph.linkEnt = linkEnt;
+  graph.linkCost = linkCost;
+  graph._heapNode = new Int32Array(L + 2);
+  graph._heapF = new Float32Array(L + 2);
   graph.traces = traces;
 
-  b_clips = [];
-  b_hull0 = null;
-  b_hull1 = null;
-  graph.build_ms = performance.now() - t0;
+  bClips = [];
+  bHull0 = null;
+  bHull1 = null;
+  graph.buildMs = performance.now() - t0;
   return graph;
 }
 
 // Spatial index: nodes by grid cell (CSR)
-function build_cells(graph: NavGraph, pcell: number[]): void {
-  const ncells = graph.cell_w * graph.cell_h;
+function buildCells(graph: NavGraph, pcell: number[]): void {
+  const ncells = graph.cellW * graph.cellH;
   const start = new Int32Array(ncells + 1);
   for (let i = 0; i < pcell.length; i++) {
     start[pcell[i] + 1]++;
@@ -1563,45 +1563,45 @@ function build_cells(graph: NavGraph, pcell: number[]): void {
   for (let i = 0; i < pcell.length; i++) {
     nodes[fill[pcell[i]]++] = i;
   }
-  graph.cell_start = start;
-  graph.cell_nodes = nodes;
+  graph.cellStart = start;
+  graph.cellNodes = nodes;
 }
 
 // QUERIES
 
 const NEAREST_K = 8;
-const near_node = new Int32Array(NEAREST_K);
-const near_score = new Float64Array(NEAREST_K);
-const los_trace = new Trace();
-const los_start = new Float32Array(3);
-const los_end = new Float32Array(3);
+const nearNode = new Int32Array(NEAREST_K);
+const nearScore = new Float64Array(NEAREST_K);
+const losTrace = new Trace();
+const losStart = new Float32Array(3);
+const losEnd = new Float32Array(3);
 
 // Line of sight (hull 0) from p to node i in graph's world
-function node_visible(graph: NavGraph, p: Vec3Read, i: number): boolean {
+function nodeVisible(graph: NavGraph, p: Vec3Read, i: number): boolean {
   const hull = graph.worldmodel.hulls[0];
-  los_start[0] = p[0];
-  los_start[1] = p[1];
-  los_start[2] = p[2];
+  losStart[0] = p[0];
+  losStart[1] = p[1];
+  losStart[2] = p[2];
   if (
-    svHullPointContents(hull, hull.firstclipnode, los_start) === CONTENTS_SOLID
+    svHullPointContents(hull, hull.firstclipnode, losStart) === CONTENTS_SOLID
   ) {
-    los_start[2] += 16; // an item origin on the floor
+    losStart[2] += 16; // an item origin on the floor
   }
-  los_end[0] = graph.node_pos[i * 3];
-  los_end[1] = graph.node_pos[i * 3 + 1];
-  los_end[2] = graph.node_pos[i * 3 + 2];
-  trace_reset(los_trace, los_end);
+  losEnd[0] = graph.nodePos[i * 3];
+  losEnd[1] = graph.nodePos[i * 3 + 1];
+  losEnd[2] = graph.nodePos[i * 3 + 2];
+  traceReset(losTrace, losEnd);
   svRecursiveHullCheck(
     hull,
     hull.firstclipnode,
     0,
     1,
-    los_start,
-    los_end,
-    los_trace,
+    losStart,
+    losEnd,
+    losTrace,
   );
-  return los_trace.startsolid !== true && los_trace.allsolid !== true &&
-    los_trace.fraction === 1;
+  return losTrace.startsolid !== true && losTrace.allsolid !== true &&
+    losTrace.fraction === 1;
 }
 
 /**
@@ -1609,33 +1609,33 @@ function node_visible(graph: NavGraph, p: Vec3Read, i: number): boolean {
  * too) within maxdist units, preferring nodes in line of sight and at the
  * same height. -1 if there is none.
  */
-export function Nav_NearestNode(
+export function navNearestNode(
   graph: NavGraph,
   p: Vec3Read,
   maxdist = 256,
 ): number {
   const G = graph.grid;
-  const cx = Math.round(p[0] / G) - graph.cell_x0;
-  const cy = Math.round(p[1] / G) - graph.cell_y0;
+  const cx = Math.round(p[0] / G) - graph.cellX0;
+  const cy = Math.round(p[1] / G) - graph.cellY0;
   // a node can sit 16 units off its cell's sample point (NUDGES)
   const r = Math.ceil((maxdist + 16) / G) + 1;
-  const pos = graph.node_pos;
+  const pos = graph.nodePos;
   let count = 0;
   const max2 = maxdist * maxdist;
 
   for (
     let y = Math.max(0, cy - r);
-    y <= Math.min(graph.cell_h - 1, cy + r);
+    y <= Math.min(graph.cellH - 1, cy + r);
     y++
   ) {
     for (
       let x = Math.max(0, cx - r);
-      x <= Math.min(graph.cell_w - 1, cx + r);
+      x <= Math.min(graph.cellW - 1, cx + r);
       x++
     ) {
-      const c = x + y * graph.cell_w;
-      for (let j = graph.cell_start[c]; j < graph.cell_start[c + 1]; j++) {
-        const i = graph.cell_nodes[j];
+      const c = x + y * graph.cellW;
+      for (let j = graph.cellStart[c]; j < graph.cellStart[c + 1]; j++) {
+        const i = graph.cellNodes[j];
         const dx = pos[i * 3] - p[0],
           dy = pos[i * 3 + 1] - p[1],
           dz = pos[i * 3 + 2] - p[2];
@@ -1645,19 +1645,19 @@ export function Nav_NearestNode(
         }
         // height differences count double: prefer this floor
         const score = d2 + 3 * dz * dz;
-        if (count === NEAREST_K && score >= near_score[NEAREST_K - 1]) {
+        if (count === NEAREST_K && score >= nearScore[NEAREST_K - 1]) {
           continue;
         }
 
         let k = count < NEAREST_K ? count++ : NEAREST_K - 1;
-        while (k > 0 && near_score[k - 1] > score) {
-          near_score[k] = near_score[k - 1];
-          near_node[k] = near_node[k - 1];
+        while (k > 0 && nearScore[k - 1] > score) {
+          nearScore[k] = nearScore[k - 1];
+          nearNode[k] = nearNode[k - 1];
           k--;
         }
 
-        near_score[k] = score;
-        near_node[k] = i;
+        nearScore[k] = score;
+        nearNode[k] = i;
       }
     }
   }
@@ -1666,17 +1666,17 @@ export function Nav_NearestNode(
     return -1;
   }
   for (let k = 0; k < count; k++) {
-    if (node_visible(graph, p, near_node[k]) === true) {
-      return near_node[k];
+    if (nodeVisible(graph, p, nearNode[k]) === true) {
+      return nearNode[k];
     }
   }
-  return near_node[0];
+  return nearNode[0];
 }
 
 // Straight-line distance. Teleport links (cost 16) make it overestimate,
 // so a path that could use a teleporter may not be the shortest
 function heuristic(graph: NavGraph, a: number, b: number): number {
-  const pos = graph.node_pos;
+  const pos = graph.nodePos;
   const dx = pos[b * 3] - pos[a * 3],
     dy = pos[b * 3 + 1] - pos[a * 3 + 1],
     dz = pos[b * 3 + 2] - pos[a * 3 + 2];
@@ -1688,22 +1688,22 @@ function heuristic(graph: NavGraph, a: number, b: number): number {
  * pos as xyz triples, and flags: the link flags used to reach each waypoint)
  * or null. graph.path is overwritten by the next query: copy what you keep.
  */
-export function Nav_FindPathNodes(
+export function navFindPathNodes(
   graph: NavGraph,
   start: number,
   goal: number,
 ): NavPath | null {
   if (
-    start < 0 || goal < 0 || start >= graph.node_count ||
-    goal >= graph.node_count
+    start < 0 || goal < 0 || start >= graph.nodeCount ||
+    goal >= graph.nodeCount
   ) {
     return null;
   }
 
   const g = graph._g, parent = graph._parent, plink = graph._plink;
   const stamp = graph._stamp, closed = graph._closed;
-  const hn = graph._heap_node, hf = graph._heap_f;
-  const ls = graph.link_start, lt = graph.link_to, lc = graph.link_cost;
+  const hn = graph._heapNode, hf = graph._heapF;
+  const ls = graph.linkStart, lt = graph.linkTo, lc = graph.linkCost;
   const gen = ++graph._gen;
 
   stamp[start] = gen;
@@ -1792,10 +1792,10 @@ export function Nav_FindPathNodes(
   let k = count - 1;
   for (let n = goal; n !== -1; n = parent[n], k--) {
     path.node[k] = n;
-    path.pos[k * 3] = graph.node_pos[n * 3];
-    path.pos[k * 3 + 1] = graph.node_pos[n * 3 + 1];
-    path.pos[k * 3 + 2] = graph.node_pos[n * 3 + 2];
-    path.flags[k] = plink[n] >= 0 ? graph.link_flags[plink[n]] : 0;
+    path.pos[k * 3] = graph.nodePos[n * 3];
+    path.pos[k * 3 + 1] = graph.nodePos[n * 3 + 1];
+    path.pos[k * 3 + 2] = graph.nodePos[n * 3 + 2];
+    path.flags[k] = plink[n] >= 0 ? graph.linkFlags[plink[n]] : 0;
   }
 
   return path;
@@ -1803,30 +1803,30 @@ export function Nav_FindPathNodes(
 
 /**
  * A path from point from to point to (player origins), through the nodes
- * nearest each. Returns graph.path (see Nav_FindPathNodes) or null.
+ * nearest each. Returns graph.path (see navFindPathNodes) or null.
  */
-export function Nav_FindPath(
+export function navFindPath(
   graph: NavGraph,
   from: Vec3Read,
   to: Vec3Read,
 ): NavPath | null {
-  const a = Nav_NearestNode(graph, from);
+  const a = navNearestNode(graph, from);
   if (a < 0) {
     return null;
   }
-  const b = Nav_NearestNode(graph, to);
+  const b = navNearestNode(graph, to);
   if (b < 0) {
     return null;
   }
-  return Nav_FindPathNodes(graph, a, b);
+  return navFindPathNodes(graph, a, b);
 }
 
 /**
  * Connected components with links taken as two-way; for diagnostics. Returns
  * an Int32Array of component ids (allocates).
  */
-export function Nav_Components(graph: NavGraph): Int32Array {
-  const N = graph.node_count;
+export function navComponents(graph: NavGraph): Int32Array {
+  const N = graph.nodeCount;
   const parent = new Int32Array(N);
   for (let i = 0; i < N; i++) {
     parent[i] = i;
@@ -1841,8 +1841,8 @@ export function Nav_Components(graph: NavGraph): Int32Array {
   };
 
   for (let a = 0; a < N; a++) {
-    for (let l = graph.link_start[a]; l < graph.link_start[a + 1]; l++) {
-      const ra = find(a), rb = find(graph.link_to[l]);
+    for (let l = graph.linkStart[a]; l < graph.linkStart[a + 1]; l++) {
+      const ra = find(a), rb = find(graph.linkTo[l]);
       if (ra !== rb) {
         parent[ra] = rb;
       }

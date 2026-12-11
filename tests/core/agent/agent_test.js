@@ -40,15 +40,15 @@ input.clInitInput();
 menu.M_Init();
 
 Deno.test("agent: console lines and centerprints become events", () => {
-  agent.Agent_Attach("realtime");
+  agent.agentAttach("realtime");
   try {
-    agent.Agent_Observe({ ents: 0 }); // drain
+    agent.agentObserve({ ents: 0 }); // drain
     con.conPrintf("You got the %s\n", "Shotgun");
     con.conPrintf("meshing progs/soldier.mdl...\n"); // loading chatter: dropped
     con.conPrintf("half a ");
     con.conPrintf("line\n");
     scr.scrCenterPrint("This hall selects\nEASY skill");
-    const events = agent.Agent_Observe({ ents: 0, format: "json" }).events;
+    const events = agent.agentObserve({ ents: 0, format: "json" }).events;
     assert(
       JSON.stringify(events) ===
         JSON.stringify([
@@ -59,24 +59,24 @@ Deno.test("agent: console lines and centerprints become events", () => {
       "events: " + JSON.stringify(events),
     );
     assert(
-      agent.Agent_Observe({ ents: 0, format: "json" }).events.length === 0,
+      agent.agentObserve({ ents: 0, format: "json" }).events.length === 0,
       "events are returned once",
     );
   } finally {
-    agent.Agent_Detach();
+    agent.agentDetach();
   }
 
   con.conPrintf("after detach\n");
-  agent.Agent_Attach("realtime");
+  agent.agentAttach("realtime");
   try {
     assert(
-      agent.Agent_Observe({ ents: 0, format: "json" }).events.every((e) =>
+      agent.agentObserve({ ents: 0, format: "json" }).events.every((e) =>
         e.includes("after detach") === false
       ),
       "no events while detached",
     );
   } finally {
-    agent.Agent_Detach();
+    agent.agentDetach();
   }
 });
 
@@ -86,40 +86,40 @@ Deno.test("agent: Quake text is cleaned to ASCII", () => {
     "i".charCodeAt(0) | 128,
   );
   assert(
-    agent.Agent_CleanText("\x01" + gold + "\tthere\n") === "Hi there\n",
-    "got " + JSON.stringify(agent.Agent_CleanText("\x01" + gold + "\tthere\n")),
+    agent.agentCleanText("\x01" + gold + "\tthere\n") === "Hi there\n",
+    "got " + JSON.stringify(agent.agentCleanText("\x01" + gold + "\tthere\n")),
   );
 });
 
 Deno.test("agent: held buttons press and release the client buttons", async () => {
-  agent.Agent_Attach("realtime");
+  agent.agentAttach("realtime");
   try {
-    await agent.Agent_Step({ buttons: "forward,attack", hold: true }, 0, {
+    await agent.agentStep({ buttons: "forward,attack", hold: true }, 0, {
       ents: 0,
     });
     assert(
       (input.inForward.state & 1) === 1 && (input.inAttack.state & 1) === 1,
       "forward and attack down",
     );
-    await agent.Agent_Step({ buttons: ["attack"], hold: true }, 0, { ents: 0 });
+    await agent.agentStep({ buttons: ["attack"], hold: true }, 0, { ents: 0 });
     assert((input.inForward.state & 1) === 0, "forward released");
     assert((input.inAttack.state & 1) === 1, "attack still down");
     await assertRejects(
-      () => agent.Agent_Step({ buttons: "fly" }, 0, { ents: 0 }),
+      () => agent.agentStep({ buttons: "fly" }, 0, { ents: 0 }),
       /"fly"/,
       "unknown button rejected",
     );
     // a step that names no buttons leaves the held ones down
-    await agent.Agent_Step({ yaw: 10 }, 0, { ents: 0 });
+    await agent.agentStep({ yaw: 10 }, 0, { ents: 0 });
     assert((input.inAttack.state & 1) === 1, "a step without buttons keeps");
-    await agent.Agent_Step({ buttons: "attack" }, 0, { ents: 0 });
+    await agent.agentStep({ buttons: "attack" }, 0, { ents: 0 });
     assert((input.inAttack.state & 1) === 0, "released when not held");
-    await agent.Agent_Step({ buttons: "attack", hold: true }, 0, { ents: 0 });
-    await agent.Agent_Step({ buttons: "" }, 0, { ents: 0 });
+    await agent.agentStep({ buttons: "attack", hold: true }, 0, { ents: 0 });
+    await agent.agentStep({ buttons: "" }, 0, { ents: 0 });
     assert((input.inAttack.state & 1) === 0, 'buttons "" releases');
-    await agent.Agent_Step({ buttons: "jump", hold: true }, 0, { ents: 0 });
+    await agent.agentStep({ buttons: "jump", hold: true }, 0, { ents: 0 });
   } finally {
-    agent.Agent_Detach();
+    agent.agentDetach();
   }
 
   assert((input.inJump.state & 1) === 0, "detach releases held buttons");
@@ -152,8 +152,8 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
   });
 
   try {
-    agent.Agent_Attach("lockstep");
-    assert(agent.Agent_Lockstep() === true, "lockstep on");
+    agent.agentAttach("lockstep");
+    assert(agent.agentLockstep() === true, "lockstep on");
     assert(
       Math.abs(vars[0].v.value - 1 / 72) < 1e-9,
       "host_framerate pinned to one tic: " + vars[0].v.value,
@@ -163,8 +163,8 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
       vars[2].v.value === 72 && vars[2].v.string === "72",
       "host_maxfps pinned to 72",
     );
-    agent.Agent_Attach("realtime");
-    assert(agent.Agent_Lockstep() === false, "lockstep off");
+    agent.agentAttach("realtime");
+    assert(agent.agentLockstep() === false, "lockstep off");
     for (let i = 0; i < values.length; i++) {
       assert(
         vars[i].v.string === values[i][1],
@@ -174,7 +174,7 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
     assert(vars[2].v.value === 250, "host_maxfps value restored");
     assert(writes === 0, "archived cvars not written to storage: " + writes);
   } finally {
-    agent.Agent_Detach();
+    agent.agentDetach();
     for (const { v, old } of vars) {
       v.string = old;
       v.value = Number.parseFloat(old) || 0;
@@ -196,7 +196,7 @@ Deno.test("agent: commands that load a map are recognised", () => {
     ]
   ) {
     assert(
-      agent.Agent_StartsLoad(text) === true,
+      agent.agentStartsLoad(text) === true,
       "loads: " + JSON.stringify(text),
     );
   }
@@ -204,7 +204,7 @@ Deno.test("agent: commands that load a map are recognised", () => {
     const text of ["god", "mapname", "give s 100", "impulse 9", "restarted"]
   ) {
     assert(
-      agent.Agent_StartsLoad(text) === false,
+      agent.agentStartsLoad(text) === false,
       "does not load: " + JSON.stringify(text),
     );
   }
@@ -212,15 +212,15 @@ Deno.test("agent: commands that load a map are recognised", () => {
 
 Deno.test("agent: async calls run one at a time in call order", async () => {
   const order = [];
-  const a = agent.Agent_Serial(async () => {
+  const a = agent.agentSerial(async () => {
     await new Promise((r) => setTimeout(r, 20));
     order.push("a");
   });
-  const b = agent.Agent_Serial(() => {
+  const b = agent.agentSerial(() => {
     order.push("b");
     throw new Error("b failed");
   });
-  const c = agent.Agent_Serial(() => {
+  const c = agent.agentSerial(() => {
     order.push("c");
     return "c";
   });
@@ -241,25 +241,25 @@ Deno.test("agent: menus are described as text", () => {
   try {
     menu.M_Menu_Main_f();
     assert(
-      agent.Agent_UIText().startsWith(
+      agent.agentUIText().startsWith(
         "ui=menu:main items=[>Single Player|Multiplayer|",
       ),
-      agent.Agent_UIText(),
+      agent.agentUIText(),
     );
     menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
     assert(
-      agent.Agent_UIText().includes("[Single Player|>Multiplayer|"),
-      agent.Agent_UIText(),
+      agent.agentUIText().includes("[Single Player|>Multiplayer|"),
+      agent.agentUIText(),
     );
     menu_dispatch.M_Keydown(inputPort.K_UPARROW);
     menu_dispatch.M_Keydown(inputPort.K_ENTER);
     assert(
-      agent.Agent_UIText().startsWith(
+      agent.agentUIText().startsWith(
         "ui=menu:singleplayer items=[>New Game|Load|Save|Maps]",
       ),
-      agent.Agent_UIText(),
+      agent.agentUIText(),
     );
-    const ui = agent.Agent_UI();
+    const ui = agent.agentUI();
     assert(
       ui.focus === "menu" && ui.menu.menu === "singleplayer" &&
         ui.menu.rows[0].label === "New Game",
@@ -270,7 +270,7 @@ Deno.test("agent: menus are described as text", () => {
     TC_RestoreState();
   }
 
-  assert(agent.Agent_UIText() === "ui=game", "back in game");
+  assert(agent.agentUIText() === "ui=game", "back in game");
 });
 
 Deno.test("agent: menu rows are read and selected by id or label", () => {
@@ -278,23 +278,23 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
   TC_SetState({ sv: { active: false } });
   try {
     menu.M_Menu_Main_f();
-    agent.Agent_MenuSelect("main.options");
-    const open = agent.Agent_Menu();
+    agent.agentMenuSelect("main.options");
+    const open = agent.agentMenu();
     assert(
       open.menu === "options" && open.cursor === 0 &&
         open.rows[0].id === "options.controls",
       JSON.stringify(open).slice(0, 120),
     );
     assert(
-      agent.Agent_UIText().includes("|Screen size: "),
-      agent.Agent_UIText(),
+      agent.agentUIText().includes("|Screen size: "),
+      agent.agentUIText(),
     );
-    agent.Agent_MenuSelect("Customize controls");
-    assert(agent.Agent_Menu().menu === "keys", agent.Agent_UIText());
+    agent.agentMenuSelect("Customize controls");
+    assert(agent.agentMenu().menu === "keys", agent.agentUIText());
     // enter on a binding row waits for a key: menu() must not feed it arrows
-    agent.Agent_MenuSelect("keys.attack");
+    agent.agentMenuSelect("keys.attack");
     assertThrows(
-      () => agent.Agent_MenuSelect("keys.jump"),
+      () => agent.agentMenuSelect("keys.jump"),
       /waiting for a key/,
       "selecting while a key is awaited",
     );
@@ -304,7 +304,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
     TC_RestoreState();
   }
 
-  assert(agent.Agent_Menu() === null, "no menu in game");
+  assert(agent.agentMenu() === null, "no menu in game");
 });
 
 Deno.test("agent: entities are listed nearest first with the yaw that faces them", () => {
@@ -348,7 +348,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     clEntities[2] = ent("progs/soldier.mdl", 300, 0, 0); // to the right: turn -90
     clEntities[3] = ent("maps/b_shell0.bsp", 0, 100, 0); // straight ahead
 
-    const list = agent.Agent_Entities(10, false);
+    const list = agent.agentEntities(10, false);
     assert(list.length === 2, "two entities, got " + list.length);
     assert(
       list[0].kind === "shells" && list[0].yaw === 0,
@@ -361,17 +361,17 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
 
     clEntities[3].msgtime = 4; // not in the latest update
     assert(
-      agent.Agent_Entities(10, false).length === 1,
+      agent.agentEntities(10, false).length === 1,
       "stale entity dropped",
     );
 
-    const text = agent.Agent_Observe({ events: false });
+    const text = agent.agentObserve({ events: false });
     assert(text.includes("#2 grunt 300u yaw-90"), text);
 
     // json: the same facts as fields, the player's unrounded
     clEntities[1].origin.set([0.25, -0.5, 24.125]);
     clEntities[2].angles[1] = -90;
-    const obs = agent.Agent_Observe({ events: false, format: "json" });
+    const obs = agent.agentObserve({ events: false, format: "json" });
     assert(obs.state === "game" && obs.ui.focus === "game", "in game");
     assert(obs.level.map === "test", "level: " + JSON.stringify(obs.level));
     assert(

@@ -19,17 +19,13 @@ import {
 import { NAV_NODE_SLIME, NAV_NODE_WATER } from "./nav.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import {
-  Agent_BrushKind,
+  agentBrushKind,
   type AgentMapView,
   TRIGGER_KINDS,
 } from "./agent_core.ts";
-import { Agent_Nav } from "./agent_nav_graph.ts";
-import { Agent_AngleMod, Agent_Ready } from "./agent_clock.ts";
-import {
-  Agent_Edict,
-  Agent_LineOfSight,
-  Agent_ModelKind,
-} from "./agent_text.ts";
+import { agentNav } from "./agent_nav_graph.ts";
+import { agentAngleMod, agentReady } from "./agent_clock.ts";
+import { agentEdict, agentLineOfSight, agentModelKind } from "./agent_text.ts";
 
 // MAP TIER
 
@@ -45,16 +41,16 @@ const MAP_SOLID = 1; // the world is solid at body height
 const MAP_BRUSH = 2; // a brush entity (door, lift, wall) fills body height
 export const MAP_REACHED = 4; // the flood from your cell got here
 const MAP_NODE = 8; // a walk graph node stands here
-const map_x = new Float32Array(MAP_N); // sample point of each cell
-const map_y = new Float32Array(MAP_N);
-const map_z = new Float32Array(MAP_N); // its floor's player origin z, or yours
-export const map_state = new Uint8Array(MAP_N);
-export const map_glyph = new Uint8Array(MAP_N);
-const map_queue = new Int16Array(MAP_N);
-const map_point = new Float32Array(3);
-const map_a = new Float32Array(3);
-const map_b = new Float32Array(3);
-const map_me = new Float32Array(3);
+const mapX = new Float32Array(MAP_N); // sample point of each cell
+const mapY = new Float32Array(MAP_N);
+const mapZ = new Float32Array(MAP_N); // its floor's player origin z, or yours
+export const mapState = new Uint8Array(MAP_N);
+export const mapGlyph = new Uint8Array(MAP_N);
+const mapQueue = new Int16Array(MAP_N);
+const mapPoint = new Float32Array(3);
+const mapA = new Float32Array(3);
+const mapB = new Float32Array(3);
+const mapMe = new Float32Array(3);
 
 // Glyphs: one character per cell
 const G_FLOOR = 46; // '.' floor within a step of your height
@@ -66,7 +62,7 @@ const G_SLIME = 33; // '!' slime or lava
 const G_NONE = 32; // ' ' nothing to stand on, or not seen
 
 /** Glyph for an entity kind on the map tier; 0 for none. */
-function Agent_MapGlyph(kind: string): number {
+function agentMapGlyph(kind: string): number {
   const glyph = game_client_state.agent.mapGlyph(kind);
   if (glyph !== 0) return glyph;
   if (kind === "player") return 80; // 'P'
@@ -80,7 +76,7 @@ function Agent_MapGlyph(kind: string): number {
 }
 
 /** The cell index of world point (x, y), or -1 outside the map. */
-function Agent_MapCell(
+function agentMapCell(
   n: number,
   x: number,
   y: number,
@@ -88,7 +84,7 @@ function Agent_MapCell(
   sin: number,
 ): number {
   const R = (n - 1) / 2;
-  const dx = x - map_me[0], dy = y - map_me[1];
+  const dx = x - mapMe[0], dy = y - mapMe[1];
   const fwd = dx * cos + dy * sin;
   const right = dx * sin - dy * cos;
   const r = R - Math.round(fwd / MAP_CELL);
@@ -99,7 +95,7 @@ function Agent_MapCell(
 
 // Marks the cells whose sample point lies in the box, flat, where the box
 // spans body height over the cell's floor. Returns how many it marked.
-function Agent_MapBox(
+function agentMapBox(
   n: number,
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -108,13 +104,13 @@ function Agent_MapBox(
 ): number {
   let marked = 0;
   for (let i = 0; i < n * n; i++) {
-    if (map_x[i] < mins[0] || map_x[i] > maxs[0]) continue;
-    if (map_y[i] < mins[1] || map_y[i] > maxs[1]) continue;
+    if (mapX[i] < mins[0] || mapX[i] > maxs[0]) continue;
+    if (mapY[i] < mins[1] || mapY[i] > maxs[1]) continue;
     // body from a step above the feet (origin - 24 + 18) to the head (+32)
-    if (maxs[2] <= map_z[i] - 6 || mins[2] >= map_z[i] + 32) continue;
-    if (!block && (map_state[i] & (MAP_SOLID | MAP_BRUSH)) !== 0) continue;
-    if (block) map_state[i] |= MAP_BRUSH;
-    if (glyph !== 0) map_glyph[i] = glyph;
+    if (maxs[2] <= mapZ[i] - 6 || mins[2] >= mapZ[i] + 32) continue;
+    if (!block && (mapState[i] & (MAP_SOLID | MAP_BRUSH)) !== 0) continue;
+    if (block) mapState[i] |= MAP_BRUSH;
+    if (glyph !== 0) mapGlyph[i] = glyph;
     marked++;
   }
   return marked;
@@ -122,15 +118,15 @@ function Agent_MapBox(
 
 // Whether a player can see across from cell a to neighbour b: a world trace
 // at the higher of their two heights, so a ledge or a drop isn't a wall
-function Agent_MapOpen(a: number, b: number): boolean {
-  const z = Math.max(map_z[a], map_z[b]);
-  map_a[0] = map_x[a];
-  map_a[1] = map_y[a];
-  map_a[2] = z;
-  map_b[0] = map_x[b];
-  map_b[1] = map_y[b];
-  map_b[2] = z;
-  return Agent_LineOfSight(map_a, map_b);
+function agentMapOpen(a: number, b: number): boolean {
+  const z = Math.max(mapZ[a], mapZ[b]);
+  mapA[0] = mapX[a];
+  mapA[1] = mapY[a];
+  mapA[2] = z;
+  mapB[0] = mapX[b];
+  mapB[1] = mapY[b];
+  mapB[2] = z;
+  return agentLineOfSight(mapA, mapB);
 }
 
 /**
@@ -145,11 +141,11 @@ function Agent_MapOpen(a: number, b: number): boolean {
  * teleporters too, and brush entities get their kind. Returns null before a
  * level is loaded.
  */
-export function Agent_Map(
+export function agentMap(
   size = MAP_DEFAULT_SIZE,
   truth = true,
 ): AgentMapView | null {
-  const n = Agent_MapFill(size, truth);
+  const n = agentMapFill(size, truth);
   if (n === 0) return null;
   const centre = (n * n - 1) / 2;
   const rows = [];
@@ -158,29 +154,29 @@ export function Agent_Map(
     for (let c = 0; c < n; c++) {
       const i = r * n + c;
       if (i === centre) s += "^";
-      else if ((map_state[i] & MAP_REACHED) === 0) s += " ";
-      else s += String.fromCharCode(map_glyph[i]);
+      else if ((mapState[i] & MAP_REACHED) === 0) s += " ";
+      else s += String.fromCharCode(mapGlyph[i]);
     }
     rows.push(s.trimEnd());
   }
   return {
     size: n,
     cell: MAP_CELL,
-    yaw: Agent_AngleMod(Math.round(cl.viewangles[YAW])),
-    x: Math.round(map_me[0]),
-    y: Math.round(map_me[1]),
-    z: Math.round(map_me[2]),
+    yaw: agentAngleMod(Math.round(cl.viewangles[YAW])),
+    x: Math.round(mapMe[0]),
+    y: Math.round(mapMe[1]),
+    z: Math.round(mapMe[2]),
     rows,
   };
 }
 
 /**
- * Agent_Map's cells without the strings (the rl tier reads them): fills
- * map_state and map_glyph for an n x n grid and returns n, or 0 before a
- * level is loaded. A cell is drawn if MAP_REACHED is set in map_state.
+ * agentMap's cells without the strings (the rl tier reads them): fills
+ * mapState and mapGlyph for an n x n grid and returns n, or 0 before a
+ * level is loaded. A cell is drawn if MAP_REACHED is set in mapState.
  */
-export function Agent_MapFill(size: number, truth: boolean): number {
-  if (Agent_Ready() === false) return 0;
+export function agentMapFill(size: number, truth: boolean): number {
+  if (agentReady() === false) return 0;
   const me = clEntities[cl.viewentity];
   const world = cl.worldmodel;
   if (me === undefined || me === null || world === null) return 0;
@@ -190,12 +186,12 @@ export function Agent_MapFill(size: number, truth: boolean): number {
   if ((n & 1) === 0) n++;
   const R = (n - 1) / 2;
   const useTruth = truth === true && sv.active === true;
-  const graph = Agent_Nav();
+  const graph = agentNav();
   const hull0 = world.hulls[0];
 
-  map_me[0] = me.origin[0];
-  map_me[1] = me.origin[1];
-  map_me[2] = me.origin[2];
+  mapMe[0] = me.origin[0];
+  mapMe[1] = me.origin[1];
+  mapMe[2] = me.origin[2];
   const yaw = cl.viewangles[YAW];
   const cos = Math.cos(yaw * Math.PI / 180);
   const sin = Math.sin(yaw * Math.PI / 180);
@@ -205,66 +201,66 @@ export function Agent_MapFill(size: number, truth: boolean): number {
     for (let c = 0; c < n; c++) {
       const i = r * n + c;
       const fwd = (R - r) * MAP_CELL, right = (c - R) * MAP_CELL;
-      const x = map_me[0] + fwd * cos + right * sin;
-      const y = map_me[1] + fwd * sin - right * cos;
-      map_x[i] = x;
-      map_y[i] = y;
-      map_z[i] = map_me[2];
-      map_state[i] = 0;
-      map_glyph[i] = G_NONE;
+      const x = mapMe[0] + fwd * cos + right * sin;
+      const y = mapMe[1] + fwd * sin - right * cos;
+      mapX[i] = x;
+      mapY[i] = y;
+      mapZ[i] = mapMe[2];
+      mapState[i] = 0;
+      mapGlyph[i] = G_NONE;
 
       // The graph node in this cell nearest your height
-      let best = -1, best_dz = 0;
+      let best = -1, bestDz = 0;
       if (graph !== null) {
-        const cx = Math.round(x / graph.grid) - graph.cell_x0;
-        const cy = Math.round(y / graph.grid) - graph.cell_y0;
-        if (cx >= 0 && cx < graph.cell_w && cy >= 0 && cy < graph.cell_h) {
-          const cell = cx + cy * graph.cell_w;
+        const cx = Math.round(x / graph.grid) - graph.cellX0;
+        const cy = Math.round(y / graph.grid) - graph.cellY0;
+        if (cx >= 0 && cx < graph.cellW && cy >= 0 && cy < graph.cellH) {
+          const cell = cx + cy * graph.cellW;
           for (
-            let j = graph.cell_start[cell];
-            j < graph.cell_start[cell + 1];
+            let j = graph.cellStart[cell];
+            j < graph.cellStart[cell + 1];
             j++
           ) {
-            const k = graph.cell_nodes[j];
-            const dz = graph.node_pos[k * 3 + 2] - map_me[2];
+            const k = graph.cellNodes[j];
+            const dz = graph.nodePos[k * 3 + 2] - mapMe[2];
             if (dz > MAP_LEDGE || dz < -MAP_DROP) continue;
-            if (best === -1 || Math.abs(dz) < Math.abs(best_dz)) {
+            if (best === -1 || Math.abs(dz) < Math.abs(bestDz)) {
               best = k;
-              best_dz = dz;
+              bestDz = dz;
             }
           }
         }
       }
 
       if (best !== -1) {
-        map_z[i] = graph!.node_pos[best * 3 + 2]; // best is set only with a graph
-        map_state[i] = MAP_NODE;
-        const f = graph!.node_flags[best];
-        if ((f & NAV_NODE_SLIME) !== 0) map_glyph[i] = G_SLIME;
-        else if ((f & NAV_NODE_WATER) !== 0) map_glyph[i] = G_WATER;
-        else if (best_dz > MAP_STEP) map_glyph[i] = G_HIGH;
-        else if (best_dz < -MAP_STEP) map_glyph[i] = G_LOW;
-        else map_glyph[i] = G_FLOOR;
+        mapZ[i] = graph!.nodePos[best * 3 + 2]; // best is set only with a graph
+        mapState[i] = MAP_NODE;
+        const f = graph!.nodeFlags[best];
+        if ((f & NAV_NODE_SLIME) !== 0) mapGlyph[i] = G_SLIME;
+        else if ((f & NAV_NODE_WATER) !== 0) mapGlyph[i] = G_WATER;
+        else if (bestDz > MAP_STEP) mapGlyph[i] = G_HIGH;
+        else if (bestDz < -MAP_STEP) mapGlyph[i] = G_LOW;
+        else mapGlyph[i] = G_FLOOR;
         continue;
       }
 
-      map_point[0] = x;
-      map_point[1] = y;
-      map_point[2] = map_me[2];
+      mapPoint[0] = x;
+      mapPoint[1] = y;
+      mapPoint[2] = mapMe[2];
       const contents = svHullPointContents(
         hull0,
         hull0.firstclipnode,
-        map_point,
+        mapPoint,
       );
       if (contents === CONTENTS_SOLID || contents === CONTENTS_SKY) {
-        map_state[i] = MAP_SOLID;
-        map_glyph[i] = G_WALL;
+        mapState[i] = MAP_SOLID;
+        mapGlyph[i] = G_WALL;
       } else if (contents === CONTENTS_WATER) {
-        map_glyph[i] = G_WATER;
+        mapGlyph[i] = G_WATER;
       } else if (contents === CONTENTS_SLIME || contents === CONTENTS_LAVA) {
-        map_glyph[i] = G_SLIME;
+        mapGlyph[i] = G_SLIME;
       } else if (graph === null) {
-        map_glyph[i] = G_FLOOR; // no graph: open space, floor unknown
+        mapGlyph[i] = G_FLOOR; // no graph: open space, floor unknown
       }
     }
   }
@@ -278,69 +274,69 @@ export function Agent_MapFill(size: number, truth: boolean): number {
     if (ent.model.name.charCodeAt(0) !== 42) continue; // '*'
     let glyph = G_WALL;
     if (useTruth) {
-      const ed = Agent_Edict(e);
+      const ed = agentEdict(e);
       if (ed === null) continue;
-      const kind = Agent_BrushKind(ed);
+      const kind = agentBrushKind(ed);
       if (kind === undefined && ed.v.solid !== SOLID_BSP) continue;
-      if (kind !== undefined) glyph = Agent_MapGlyph(kind);
+      if (kind !== undefined) glyph = agentMapGlyph(kind);
     }
-    map_a[0] = ent.origin[0] + ent.model.mins[0];
-    map_a[1] = ent.origin[1] + ent.model.mins[1];
-    map_a[2] = ent.origin[2] + ent.model.mins[2];
-    map_b[0] = ent.origin[0] + ent.model.maxs[0];
-    map_b[1] = ent.origin[1] + ent.model.maxs[1];
-    map_b[2] = ent.origin[2] + ent.model.maxs[2];
-    if (Agent_MapBox(n, map_a, map_b, glyph, true) > 0 || glyph === G_WALL) {
+    mapA[0] = ent.origin[0] + ent.model.mins[0];
+    mapA[1] = ent.origin[1] + ent.model.mins[1];
+    mapA[2] = ent.origin[2] + ent.model.mins[2];
+    mapB[0] = ent.origin[0] + ent.model.maxs[0];
+    mapB[1] = ent.origin[1] + ent.model.maxs[1];
+    mapB[2] = ent.origin[2] + ent.model.maxs[2];
+    if (agentMapBox(n, mapA, mapB, glyph, true) > 0 || glyph === G_WALL) {
       continue;
     }
     // A box no sample point falls in (a button on a wall): its centre cell
-    const i = Agent_MapCell(
+    const i = agentMapCell(
       n,
-      (map_a[0] + map_b[0]) / 2,
-      (map_a[1] + map_b[1]) / 2,
+      (mapA[0] + mapB[0]) / 2,
+      (mapA[1] + mapB[1]) / 2,
       cos,
       sin,
     );
-    const z = (map_a[2] + map_b[2]) / 2;
-    if (i !== -1 && z > map_z[i] - 24 && z < map_z[i] + 32) {
-      map_glyph[i] = glyph;
+    const z = (mapA[2] + mapB[2]) / 2;
+    if (i !== -1 && z > mapZ[i] - 24 && z < mapZ[i] + 32) {
+      mapGlyph[i] = glyph;
     }
   }
 
   // Flood from your cell through open cells
   const centre = R * n + R;
-  map_state[centre] &= ~(MAP_SOLID | MAP_BRUSH);
-  map_state[centre] |= MAP_REACHED;
-  map_queue[0] = centre;
+  mapState[centre] &= ~(MAP_SOLID | MAP_BRUSH);
+  mapState[centre] |= MAP_REACHED;
+  mapQueue[0] = centre;
   let head = 0, tail = 1;
   while (head < tail) {
-    const a = map_queue[head++];
+    const a = mapQueue[head++];
     const r = (a / n) | 0, c = a - r * n;
     for (let d = 0; d < 4; d++) {
       const rr = d === 0 ? r - 1 : d === 1 ? r + 1 : r;
       const cc = d === 2 ? c - 1 : d === 3 ? c + 1 : c;
       if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
       const b = rr * n + cc;
-      if ((map_state[b] & MAP_REACHED) !== 0) continue;
+      if ((mapState[b] & MAP_REACHED) !== 0) continue;
       // walls are drawn where the flood touches them, but stop it
-      if ((map_state[b] & (MAP_SOLID | MAP_BRUSH)) !== 0) {
-        map_state[b] |= MAP_REACHED;
+      if ((mapState[b] & (MAP_SOLID | MAP_BRUSH)) !== 0) {
+        mapState[b] |= MAP_REACHED;
         continue;
       }
-      if (Agent_MapOpen(a, b) === false) continue;
-      map_state[b] |= MAP_REACHED;
-      map_queue[tail++] = b;
+      if (agentMapOpen(a, b) === false) continue;
+      mapState[b] |= MAP_REACHED;
+      mapQueue[tail++] = b;
     }
   }
 
   // Exits and teleporters (server truth): their whole box
   if (useTruth) {
     for (let e = 1; e < sv.numEdicts; e++) {
-      const ed = Agent_Edict(e);
+      const ed = agentEdict(e);
       if (ed === null) continue;
       const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
       if (kind === undefined) continue;
-      Agent_MapBox(n, ed.v.absmin, ed.v.absmax, Agent_MapGlyph(kind), false);
+      agentMapBox(n, ed.v.absmin, ed.v.absmax, agentMapGlyph(kind), false);
     }
   }
 
@@ -350,28 +346,28 @@ export function Agent_MapFill(size: number, truth: boolean): number {
     const ent = clEntities[e];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue;
-    const kind = Agent_ModelKind(ent);
+    const kind = agentModelKind(ent);
     if (kind === null || kind === "") continue;
-    if (Math.abs(ent.origin[2] - map_me[2]) > MAP_ENT_DZ) continue;
+    if (Math.abs(ent.origin[2] - mapMe[2]) > MAP_ENT_DZ) continue;
     if (useTruth) {
-      const ed = Agent_Edict(e);
+      const ed = agentEdict(e);
       if (ed !== null && (ed.v.flags & FL_MONSTER) !== 0 && ed.v.health <= 0) {
         continue; // corpse
       }
     }
-    const i = Agent_MapCell(n, ent.origin[0], ent.origin[1], cos, sin);
-    if (i === -1 || (map_state[i] & MAP_REACHED) === 0) continue;
-    const glyph = Agent_MapGlyph(kind);
+    const i = agentMapCell(n, ent.origin[0], ent.origin[1], cos, sin);
+    if (i === -1 || (mapState[i] & MAP_REACHED) === 0) continue;
+    const glyph = agentMapGlyph(kind);
     // monsters and players win a shared cell
-    if (map_glyph[i] === 77 || map_glyph[i] === 80) continue;
-    map_glyph[i] = glyph;
+    if (mapGlyph[i] === 77 || mapGlyph[i] === 80) continue;
+    mapGlyph[i] = glyph;
   }
   return n;
 }
 
 // The map as text: a header, then the rows with the blank rows above and
 // below and the blank columns on the left cut ('^' still marks you)
-export function Agent_MapText(m: AgentMapView): string {
+export function agentMapText(m: AgentMapView): string {
   let top = 0, bottom = m.rows.length;
   while (top < bottom && m.rows[top] === "") top++;
   while (bottom > top && m.rows[bottom - 1] === "") bottom--;
