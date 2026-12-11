@@ -128,6 +128,8 @@ import {
   lightspot,
   rAnimateLight as rAnimateLightImpl,
   rDlightDistance,
+  rDlightLeafBit,
+  rDlightSeesLeaf,
   rLightPoint,
   rPushDlights,
   rRenderDlights as rRenderDlightsImpl,
@@ -1054,12 +1056,20 @@ export function rSetupAliasLighting(
   // add dynamic lights to ambient/shade (gl_rmain.c:482-497)
   if (clDlights !== null) {
     const time = cl.time; // a getter: one read, not one per light
+    // r_dlightpvs (gl_rlight.ts): the entity's leaf, found at the first light
+    // in reach (-2 until then)
+    let leafBit = -2;
     for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
       if (clDlights[lnum].die >= time) {
         vectorSubtract(e.origin, clDlights[lnum].origin, _dlightDist);
         const add = clDlights[lnum].radius - vectorLength(_dlightDist);
 
         if (add > 0) {
+          const world = rBound.rWorld.worldmodel;
+          if (leafBit === -2) leafBit = rDlightLeafBit(e.origin, world);
+          if (!rDlightSeesLeaf(lnum, clDlights[lnum], world, leafBit)) {
+            continue;
+          }
           ambientlight += add;
           shadelight += add;
           // QuakeSpasm R_SetupAliasLighting: lightcolor += add * color

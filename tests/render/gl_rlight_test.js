@@ -761,3 +761,141 @@ Deno.test("r_dynamic defaults to 1 and keeps a saved 0", () => {
     }
   }
 });
+
+// A world of two rooms split by x = 0: leaf 1 on the +x side, leaf 2 on the
+// -x side, with the PVS of leaf 1 seeing only itself. Each room has a wall
+// face on the plane (surfaces[0] faces +x, surfaces[1] faces -x).
+function twoRoomWorld(visible) {
+  const front = { normal: new Float32Array([1, 0, 0]), dist: 0 };
+  const surfaces = [0, 1].map(() =>
+    nodeSurface(0, {
+      dlightframe: -1,
+      dlightbits: new Uint32Array(2),
+      dlightpvs: 0,
+    })
+  );
+  const leaf0 = new mod_types.MLeaf();
+  leaf0.contents = -2;
+  const leafA = new mod_types.MLeaf();
+  leafA.contents = -1;
+  leafA._leafIndex = 1;
+  leafA.firstmarksurface = [surfaces[0]];
+  leafA.nummarksurfaces = 1;
+  // bit 0 is leaf 1, bit 1 is leaf 2
+  leafA.compressedVis = new Uint8Array([visible]);
+  const leafB = new mod_types.MLeaf();
+  leafB.contents = -1;
+  leafB._leafIndex = 2;
+  leafB.firstmarksurface = [surfaces[1]];
+  leafB.nummarksurfaces = 1;
+  leafB.compressedVis = new Uint8Array([0b10]);
+  const root = new mod_types.MNode();
+  root.contents = 0;
+  root.plane = front;
+  root.firstsurface = 0;
+  root.numsurfaces = 2;
+  root.children = [leafA, leafB];
+  const world = {
+    nodes: [root],
+    surfaces,
+    leafs: [leaf0, leafA, leafB],
+    numleafs: 2,
+  };
+  return { world, surfaces, root };
+}
+
+Deno.test("r_dlightpvs keeps a light off the face behind a wall", () => {
+  const oldFrame = rState.rFrameCount;
+  const oldFlashblend = glquake.gl_flashblend.value;
+  const oldPvs = gl_rlight.r_dlightpvs.value;
+  const oldTime = cl.time;
+  const oldWorldmodel = cl.worldmodel;
+  const oldLights = saveLights();
+
+  try {
+    cl.time = 10;
+    glquake.gl_flashblend.value = 0;
+    for (const light of clDlights) {
+      light.die = 0;
+      light.radius = 0;
+    }
+    clDlights[0].die = 11;
+    clDlights[0].radius = 50;
+    clDlights[0].origin.set([20, 0, 0]); // in leaf 1, whose PVS is itself
+
+    for (const [pvsOn, front, back] of [[1, 21, -1], [0, 21, 21]]) {
+      gl_rlight.r_dlightpvs.value = pvsOn;
+      const { world, surfaces } = twoRoomWorld(0b01);
+      cl.worldmodel = world;
+      rState.rFrameCount = 20;
+      gl_rlight.rPushDlights(clFrame, clWorld);
+      assertEqual(surfaces[0].dlightframe, front, `front, pvs ${pvsOn}`);
+      assertEqual(surfaces[1].dlightframe, back, `back, pvs ${pvsOn}`);
+    }
+
+    // with the other room in the light's PVS, both faces are lit
+    gl_rlight.r_dlightpvs.value = 1;
+    const seen = twoRoomWorld(0b11);
+    cl.worldmodel = seen.world;
+    rState.rFrameCount = 20;
+    gl_rlight.rPushDlights(clFrame, clWorld);
+    assertEqual(seen.surfaces[0].dlightframe, 21, "front, both rooms visible");
+    assertEqual(seen.surfaces[1].dlightframe, 21, "back, both rooms visible");
+
+    // a light inside solid is not filtered
+    clDlights[0].origin.set([20, 0, 0]);
+    const solid = twoRoomWorld(0b01);
+    solid.root.children = [solid.world.leafs[0], solid.world.leafs[2]];
+    assertEqual(
+      gl_rlight.rDlightPvs(0, clDlights[0], solid.world) === null,
+      true,
+      "solid leaf sees everything",
+    );
+  } finally {
+    rState.rFrameCount = oldFrame;
+    glquake.gl_flashblend.value = oldFlashblend;
+    gl_rlight.r_dlightpvs.value = oldPvs;
+    cl.time = oldTime;
+    cl.worldmodel = oldWorldmodel;
+    restoreLights(oldLights);
+  }
+});
+
+Deno.test("r_dlightpvs decides which entities a light reaches", () => {
+  const oldPvs = gl_rlight.r_dlightpvs.value;
+  try {
+    const { world } = twoRoomWorld(0b01);
+    const light = { origin: new Float32Array([20, 0, 0]), radius: 50 };
+    const here = gl_rlight.rDlightLeafBit([10, 0, 0], world);
+    const there = gl_rlight.rDlightLeafBit([-10, 0, 0], world);
+    gl_rlight.r_dlightpvs.value = 1;
+    assertEqual(here, 0, "leaf 1 is bit 0");
+    assertEqual(there, 1, "leaf 2 is bit 1");
+    assertEqual(
+      gl_rlight.rDlightSeesLeaf(1, light, world, here),
+      true,
+      "same room",
+    );
+    assertEqual(
+      gl_rlight.rDlightSeesLeaf(1, light, world, there),
+      false,
+      "next room",
+    );
+    // the cache follows the light
+    light.origin.set([-20, 0, 0]);
+    assertEqual(
+      gl_rlight.rDlightSeesLeaf(1, light, world, there),
+      true,
+      "moved light",
+    );
+    gl_rlight.r_dlightpvs.value = 0;
+    assertEqual(gl_rlight.rDlightLeafBit([-10, 0, 0], world), -1, "cvar off");
+    assertEqual(
+      gl_rlight.rDlightSeesLeaf(1, light, world, -1),
+      true,
+      "unfiltered",
+    );
+  } finally {
+    gl_rlight.r_dlightpvs.value = oldPvs;
+  }
+});

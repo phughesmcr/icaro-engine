@@ -105,6 +105,10 @@ when it loaded (its lightmaps are then RGB), else grey.
   Ironwail use 1.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
   GLQuake draws flash blends.
+- `r_dlightpvs 1` (default) keeps a dynamic light to the leafs its own leaf's
+  PVS sees, on world surfaces and on entities' light, so a flash in the next
+  room doesn't light this side of the wall (Quake Info Pool bug 12).
+  QuakeSpasm and Ironwail light everything in the radius; `0` does the same.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
   automatic UI scale.
 - Fog density is FitzQuake's `density / 64` over view depth, so the centre of
