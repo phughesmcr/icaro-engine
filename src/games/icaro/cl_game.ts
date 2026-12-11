@@ -33,20 +33,20 @@ import { qcServices } from "../shared/qc_services.ts";
 import { icaroAgent } from "./agent_game.ts";
 import { icaroClientAssets } from "./assets.ts";
 import {
-  HUD_Draw,
-  HUD_DrawFinale,
-  HUD_DrawIntermission,
-  HUD_Init,
-  HUD_InitScreen,
-  HUD_Lines,
+  hudDraw,
+  hudDrawFinale,
+  hudDrawIntermission,
+  hudInit,
+  hudInitScreen,
+  hudLines,
 } from "./hud.ts";
 import { mInit, mMenuMainF } from "./menu.ts";
 
 /** Every member is bound here once, so the frame loop's calls allocate nothing. */
 const icaroClient: GameClient = {
   initMenus: mInit,
-  initScreen: HUD_InitScreen,
-  initHud: HUD_Init,
+  initScreen: hudInitScreen,
+  initHud: hudInit,
   keydown: mKeydown,
   keyRepeats: mKeyRepeats,
   toggleMenu: mToggleMenuF,
@@ -56,14 +56,14 @@ const icaroClient: GameClient = {
   loadPics: () => Promise.resolve(),
   shouldReturnOnError: mShouldReturnOnError,
   connectionError: mConnectionError,
-  hudLines: HUD_Lines,
+  hudLines,
   // the HUD takes no lines from the view, whatever its settings
   hudLayoutChanged: () => false,
   // it is drawn afresh each frame
   hudChanged() {},
-  drawHud: HUD_Draw,
-  drawIntermission: HUD_DrawIntermission,
-  drawFinale: HUD_DrawFinale,
+  drawHud: hudDraw,
+  drawIntermission: hudDrawIntermission,
+  drawFinale: hudDrawFinale,
   drawMenu: mDraw,
   // no powerups
   powerupCshift(_items: number, cshift: ClientCshift) {

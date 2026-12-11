@@ -49,12 +49,15 @@ export const icaroGame: GameModule = {
     applyExitRules: roomApplyExitRules,
   },
   initCommands() {
-    cmdAddCommand("give", Give_f, CLIENT_OK);
+    cmdAddCommand("give", giveF, CLIENT_OK);
   },
 };
 
-/** give h <health>: Quake's cheat, for the one thing this game's player has. */
-function Give_f() {
+/**
+ * give h <health>: Quake's cheat, for the one thing this game's player has.
+ * @see WinQuake/host_cmd.c Host_Give_f
+ */
+function giveF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;

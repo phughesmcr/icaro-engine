@@ -164,9 +164,10 @@ const mainRows: readonly MainRow[] = [
 
 // the mainRows that show, from the top (mMainCount)
 const shown = new Uint8Array(mainRows.length);
+/** @see WinQuake/menu.c m_main_cursor */
 let mMainCursor = 0;
 // null for a game without it: the rows are text then
-let m_main_rowspic: ClientPic = null;
+let mMainRowsPic: ClientPic = null;
 
 /** Fills `shown`, keeps the cursor on a row, and returns how many show. */
 function mMainCount(): number {
@@ -178,14 +179,16 @@ function mMainCount(): number {
   return count;
 }
 
+/** @see WinQuake/menu.c M_Menu_Main_f */
 export function mMenuMainF(): void {
   mMainOpen();
   // drawCachePic prints each time it misses, so look before drawing
-  m_main_rowspic = comFindFile(ROWS_PIC) !== null ?
+  mMainRowsPic = comFindFile(ROWS_PIC) !== null ?
     qcServices.drawCachePic(ROWS_PIC) :
     null;
 }
 
+/** @see WinQuake/menu.c M_Main_Draw */
 function mMainDraw() {
   mDrawTransPic(16, 4, qcServices.drawCachePic(PLAQUE_PIC));
   const title = qcServices.drawCachePic(TITLE_PIC);
@@ -194,8 +197,8 @@ function mMainDraw() {
   const count = mMainCount();
   for (let i = 0; i < count; i++) {
     const y = ROWS_TOP + i * ROW_HEIGHT;
-    if (m_main_rowspic !== null) {
-      mDrawSubPic(72, y, m_main_rowspic, shown[i] * ROW_HEIGHT, ROW_HEIGHT);
+    if (mMainRowsPic !== null) {
+      mDrawSubPic(72, y, mMainRowsPic, shown[i] * ROW_HEIGHT, ROW_HEIGHT);
     } else {
       mPrint(74, y + 6, mainRows[shown[i]].label);
     }
@@ -209,6 +212,7 @@ function mMainDraw() {
   );
 }
 
+/** @see WinQuake/menu.c M_Main_Key */
 function mMainKey(key: number) {
   const count = mMainCount();
 
@@ -255,7 +259,7 @@ const mainScreen = mScreen({
 const SOURCE_URL = "https://github.com/phughesmcr/icaro-engine";
 const SOURCE_TOP = 148;
 
-function M_OpenSource() {
+function mOpenSource() {
   if (typeof window !== "undefined") window.open(SOURCE_URL, "_blank");
 }
 
@@ -280,7 +284,7 @@ function mCreditsDraw() {
 
 function mCreditsKey(key: number) {
   if (key === K_ESCAPE) mMenuOptionsF(); // its Credits row opened this
-  else if (key === K_ENTER) M_OpenSource();
+  else if (key === K_ENTER) mOpenSource();
 }
 
 const creditsScreen = mScreen({
@@ -303,7 +307,7 @@ const episodes: readonly MenuEpisode[] = [episode];
 const teamplayNames = ["Off", "No Friendly Fire", "Friendly Fire"];
 
 /** A new game's map is first, then the rest by name. */
-function M_Rooms_ListLevels() {
+function mRoomsListLevels() {
   // 0: the base's maps are smaller than Quake's item models, which the default
   // size leaves out, so those go by their names here
   const names = comListMaps(0).map((map) => map.name)
@@ -313,7 +317,7 @@ function M_Rooms_ListLevels() {
 }
 
 const icaroRooms: RoomMenuGame = {
-  recheck: M_Rooms_ListLevels,
+  recheck: mRoomsListLevels,
   episodes: () => episodes,
   numEpisodes: () => episodes.length,
   level: (index) => levels[index],
@@ -361,10 +365,13 @@ const icaroMenus: MenuGame = {
   rooms: icaroRooms,
 };
 
-/** GameClient.initMenus */
+/**
+ * GameClient.initMenus
+ * @see WinQuake/menu.c M_Init
+ */
 export function mInit(): void {
   mInitMenus(icaroMenus);
-  M_Rooms_ListLevels();
+  mRoomsListLevels();
 
   cmdAddCommand("togglemenu", mToggleMenuF);
   cmdAddCommand("menu_main", mMenuMainF);

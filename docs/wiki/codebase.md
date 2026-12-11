@@ -14,8 +14,8 @@ this page doesn't repeat them.
 
 ## TypeScript refactor
 
-Every area of `src/` has had its refactor wave. Moving C names to TypeScript
-names is still going on, one area per PR.
+Every area of `src/` has had its refactor wave, and its C names have moved to
+TypeScript names, one area per PR.
 
 | Area | Status | PR |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ names is still going on, one area per PR.
 | C names left over in done areas (`gameClientState`, error and worklet classes, a few functions) | done | #990 |
 | `games/shared/` | done | #991 |
 | `games/quake/` | done | #992 |
-| `games/icaro/` | missing | |
+| `games/icaro/` | done | |
 
 `cd_audio.ts` keeps its file name.
 
@@ -114,7 +114,7 @@ Three.js is a [renderer](renderer.md) project.
 
 | Project | Status | Notes |
 | --- | --- | --- |
-| Rename the remaining areas to TypeScript names | in progress | see the table above |
+| Rename the remaining areas to TypeScript names | done | see the table above |
 
 ## Decisions
 
