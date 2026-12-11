@@ -60,6 +60,9 @@ Code cites these.
   before the intro page and first frame.
 - [perf-world-batches](perf/perf-world-batches-2026-12.md): what the
   world-batching steps 6.6b and 6.7 rest on.
+- [browser-check-2026-12-11](browser-check-2026-12-11.md): `dev` after the
+  renames and the particle work, on both renderers, with AD, the mission
+  packs, a QSS demo and host prediction.
 
 ## Step numbers in code comments
 

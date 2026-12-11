@@ -352,7 +352,7 @@ export function agentCleanText(txt: string): string {
 
 // Console lines that are loading chatter, not game events
 const AGENT_NOISE =
-  /^(meshing |Connecting to local|VERSION [0-9.]+ SERVER|Loading |execing |Unknown command "?(startdemos|demos)|couldn't exec|Client .* removed$|[0-9]+ demo\(s\) in loop$|CL_ParseStartSoundPacket: sound_num [0-9]+ not precached$)/;
+  /^(meshing |Connecting to local|VERSION [0-9.]+ SERVER|Loading |execing |Unknown command "?(startdemos|demos)|couldn't exec|Client .* removed$|[0-9]+ demo\(s\) in loop$)/;
 
 // Exported for tools/dev/headless_child.ts, which takes the console's one hook
 // to keep a log and passes each line on

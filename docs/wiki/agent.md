@@ -45,8 +45,6 @@ for building the engine itself. All of it is Icaro's own.
 - Lockstep pins cvars by writing them directly, so QuakeC's `autocvar_`
   globals don't see the pinned values.
 - The observation carries no schema version; only `rl_spec` has one.
-- Headless, with no audio, every sound prints `not precached`. The agent's
-  event log filters the lines out.
 - `cmd` guesses how long to wait for a remote server's reply; it hasn't been
   checked against one. (unchecked)
 - Content other than LibreQuake has been played over MCP for only a second.

@@ -508,11 +508,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     printed.length = 0;
     clParseServerMessage();
     assertEqual(msgState.msgReadCount, 6, "read both messages");
-    assertEqual(
-      printed.join(""),
-      "CL_ParseLocalSound: sound_num 3 not precached\n",
-      "second sound missing",
-    );
+    assertEqual(printed.join(""), "", "the missing sound prints nothing");
   } finally {
     cl.soundPrecache[2] = savedPrecache;
     net_framing.netMessage.data = saved.data;
