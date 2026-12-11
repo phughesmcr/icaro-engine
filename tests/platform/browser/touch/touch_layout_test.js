@@ -664,7 +664,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     setup();
     tl.tlSetStore(tl.tlParse(null));
     if (cvar.cvarFindVar("hudstyle") === null) {
-      cvar.cvarRegisterVariable(sbar_common.scr_hudstyle);
+      cvar.cvarRegisterVariable(sbar_common.hudstyle);
     }
     const restoreCl = TC_Set(cl, {
       intermission: 0,
@@ -674,7 +674,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     });
     cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
     draw.drawSetExternals({ vid: hudVid });
-    const oldStyle = sbar_common.scr_hudstyle.string;
+    const oldStyle = sbar_common.hudstyle.string;
     const oldScale = hud_cvars.scr_sbarscale.value;
     const oldLines = sbarState.sbLines;
     const oldMirror = touch.touch_lefthanded.string;

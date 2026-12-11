@@ -27,7 +27,7 @@ import {
   SOLID_TRIGGER,
 } from "../common/engine_defs.ts";
 import {
-  EDICT_TO_PROG as _EDICT_TO_PROG,
+  EDICT_TO_PROG,
   NEXT_EDICT,
   prGetString,
   PROG_TO_EDICT,
@@ -251,13 +251,12 @@ export function setPhysicsSoundDefaults(game: GameModule | null): void {
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
-// to world.ts and the progs module, here. They are private, so only
+// to world.ts, here. They are private, so only
 // svPhysTestHooks can rebind them; sv_phys.ts, sv_move.ts and sv_user.ts call
 // them through the functions below, which keep the C names and arity.
 let svMoveFn: typeof _svMove = _svMove;
 let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;
 let svPointcontentsFn: typeof _svPointContents = _svPointContents;
-let edictToProgFn: typeof _EDICT_TO_PROG = _EDICT_TO_PROG;
 let svTestentitypositionFn: typeof _svTestEntityPosition =
   _svTestEntityPosition;
 
@@ -300,17 +299,11 @@ export function svTestEntityPosition(ent: Edict): Edict | null {
   return svTestentitypositionFn(ent);
 }
 
-/** progs.h EDICT_TO_PROG, through the test seam */
-export function EDICT_TO_PROG(e: Edict): number {
-  return edictToProgFn(e);
-}
-
 /** The call targets svPhysTestHooks can replace */
 export interface SvPhysHooks {
   svMove?: typeof _svMove;
   svLinkEdict?: typeof _svLinkEdict;
   svPointContents?: typeof _svPointContents;
-  EDICT_TO_PROG?: typeof _EDICT_TO_PROG;
   svTestEntityPosition?: typeof _svTestEntityPosition;
 }
 
@@ -332,10 +325,6 @@ export function svPhysTestHooks(hooks: SvPhysHooks): SvPhysHooks {
   if (hooks.svPointContents !== undefined) {
     prev.svPointContents = svPointcontentsFn;
     svPointcontentsFn = hooks.svPointContents;
-  }
-  if (hooks.EDICT_TO_PROG !== undefined) {
-    prev.EDICT_TO_PROG = edictToProgFn;
-    edictToProgFn = hooks.EDICT_TO_PROG;
   }
   if (hooks.svTestEntityPosition !== undefined) {
     prev.svTestEntityPosition = svTestentitypositionFn;

@@ -259,7 +259,6 @@ SV_TestState({
     svPointContents: testSV_PointContents,
     svTestEntityPosition: testSV_TestEntityPosition,
     svLinkEdict: () => {},
-    EDICT_TO_PROG: () => 0,
   },
   user: { vCalcRoll: testV_CalcRoll },
   client: hostClient,

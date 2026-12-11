@@ -18,9 +18,10 @@ import {
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
 import { YAW } from "../common/engine_defs.ts";
 import { sysRandom } from "../../platform/sys.ts";
-import { EDICT_TO_PROG, svLinkEdict, svPointContents } from "./sv_phys.ts";
+import { svLinkEdict, svPointContents } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, svMoveInto, Trace } from "./world.ts";
 import {
+  EDICT_TO_PROG,
   G_FLOAT,
   G_FLOAT_SET,
   prBuiltinEdict,
@@ -464,6 +465,7 @@ export function svCloseEnough(ent: Edict, goal: Edict, dist: number) {
   return true;
 }
 
+/** @see WinQuake/sv_move.c SV_MoveToGoal */
 export function svMoveToGoal() {
   const globals = prGlobalStruct();
   const ent = prBuiltinEdict(globals.self);

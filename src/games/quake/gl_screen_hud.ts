@@ -18,7 +18,7 @@ import {
 } from "../../core/draw/gl_draw.ts";
 import { GAME_DEATHMATCH } from "../../core/common/protocol_defs.ts";
 import { sbarDraw } from "./sbar.ts";
-import { scr_hudstyle, scr_sbaralpha, scrModernHud } from "./sbar_common.ts";
+import { hudstyle, scr_sbaralpha, scrModernHud } from "./sbar_common.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
 import { sbarState } from "./sbar_state.ts";
 
@@ -39,7 +39,7 @@ export const sbarStrips = new Float64Array(4);
 export function scrInitHud(): void {
   cvarRegisterVariable(scr_sbaralpha);
   cvarRegisterVariable(scr_sbarscale);
-  cvarRegisterVariable(scr_hudstyle);
+  cvarRegisterVariable(hudstyle);
 }
 
 /**
@@ -62,8 +62,8 @@ export function scrHudLayoutChanged(): boolean {
   }
 
   // Ironwail: SCR_HUDStyle_f invalidates the refdef
-  if (oldhudstyle !== scr_hudstyle.value) {
-    oldhudstyle = scr_hudstyle.value;
+  if (oldhudstyle !== hudstyle.value) {
+    oldhudstyle = hudstyle.value;
     changed = true;
   }
 

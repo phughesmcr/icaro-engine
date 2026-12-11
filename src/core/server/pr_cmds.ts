@@ -111,11 +111,7 @@ import { svAntilagMoveInto, svAntilagOrigin } from "./sv_antilag.ts";
 import { mod_brush, type Model } from "../model/mod_types.ts";
 import { sysRandom } from "../../platform/sys.ts";
 import { SOLID_BSP } from "../common/engine_defs.ts";
-import {
-  svCheckBottom,
-  svMovestep,
-  svMoveToGoal as SV_MoveToGoal_Real,
-} from "./sv_move.ts";
+import { svCheckBottom, svMovestep, svMoveToGoal } from "./sv_move.ts";
 import {
   sv_aim,
   svModelIndex,
@@ -1544,11 +1540,6 @@ function pfChangelevel(): void {
 
   const s = G_STRING(OFS_PARM0);
   cbufAddText("changelevel " + s + "\n");
-}
-
-/** @see WinQuake/sv_move.c SV_MoveToGoal */
-function svMoveToGoal(): void {
-  SV_MoveToGoal_Real();
 }
 
 // EXTENSION BUILT-INS

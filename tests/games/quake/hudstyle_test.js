@@ -57,7 +57,7 @@ Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => 
   scr.scrInit();
   const cvar = cvarFindVar("hudstyle");
   if (cvar === null) throw new Error("hudstyle not registered");
-  assertEqual(cvar, sbar_common.scr_hudstyle, "the sbar_common.ts cvar");
+  assertEqual(cvar, sbar_common.hudstyle, "the sbar_common.ts cvar");
   // Deviation: Ironwail defaults to 2 (modern, side ammo); Icaro keeps the
   // classic status bar unless a config asks for another
   assertEqual(cvar.defaultString, "0", "default");
@@ -65,7 +65,7 @@ Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => 
 });
 
 Deno.test("hudstyle values clamp like Ironwail's 0..3", () => {
-  const old = sbar_common.scr_hudstyle.string;
+  const old = sbar_common.hudstyle.string;
   try {
     for (
       const [value, style, modern] of [
@@ -100,13 +100,13 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
       ),
     () => {},
   );
-  const old = sbar_common.scr_hudstyle.string;
+  const old = sbar_common.hudstyle.string;
   try {
     cmd.cbufAddText("hudstyle 2\n");
     cmd.cbufExecute();
     const out = printed.join("");
     if (out.includes("Unknown command")) throw new Error(out);
-    assertEqual(sbar_common.scr_hudstyle.value, 2, "hudstyle set");
+    assertEqual(sbar_common.hudstyle.value, 2, "hudstyle set");
   } finally {
     cvarSet("hudstyle", old);
     common.conSetPrintFunctions(null, null);
@@ -121,7 +121,7 @@ Deno.test("the modern HUD takes no lines from the view", () => {
     time: 0,
   });
   const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });
-  const old = sbar_common.scr_hudstyle.string;
+  const old = sbar_common.hudstyle.string;
   const oldScale = hud_cvars.scr_sbarscale.value;
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   try {
@@ -181,7 +181,7 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
   });
   cl.stats[0] = 100; // STAT_HEALTH
   const restoreVid = TC_Set(vid, { width: 640, height: 480 });
-  const old = sbar_common.scr_hudstyle.string;
+  const old = sbar_common.hudstyle.string;
   const oldScale = hud_cvars.scr_sbarscale.value;
   const oldLines = sbarState.sbLines;
   const used = (rects) => rects.filter((r) => r.w > 0 && r.h > 0);

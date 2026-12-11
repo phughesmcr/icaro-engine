@@ -178,6 +178,11 @@ pak or the game directory is missing, so the launcher never downloads one. A
 `ref` whose `package-lock.json` differs from the installed modules runs
 `npm ci`.
 
+A `ref` must be merge `cf530da` (PR #989, the `core/agent` rename to TypeScript
+names) or later, for `dev-compare` too: the session calls engine functions by
+their current names, so an older commit fails to open with an error such as
+`agent.agentAttach is not a function`.
+
 `HEADED=1` shows the window, and `CHANNEL` and `SWIFTSHADER` work as for the
 smoke test (`tools/browser/README.md`). `ICARO_URL` uses a server that is
 already running, which must be on this machine (`127.0.0.1`, `localhost` or
