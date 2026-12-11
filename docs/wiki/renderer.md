@@ -72,6 +72,11 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
   and fences on Quoth and Arcane Dimensions maps. (unchecked)
 - Weak and mobile GPUs haven't been tried with lightmap dynamic lights, and
   `vid_vsync` was checked at 120 Hz only. (unchecked)
+- On the CI runner's software WebGPU adapter, `icaro.screen_rgba` and the
+  `screenshot` command read back an empty frame (all zero, alpha included), as
+  does a page screenshot. Agents on such a device get no pixels from either; the
+  browser smoke test skips its status bar check there and logs the adapter.
+  (#1027)
 
 ## Projects
 
