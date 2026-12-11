@@ -99,6 +99,7 @@ regressions.
 
 ## Content-breaking
 
+<a id="b2-nehahras-u_trans-is-not-read-on-protocol-15"></a>
 ### B2. Nehahra's `U_TRANS` is not read on protocol 15 **Fixed (#817)**
 
 - **Where:** Client. `src/core/client/cl_parse.ts` `CL_ParseUpdate`.
@@ -255,6 +256,7 @@ regressions.
 
 ## Visible
 
+<a id="v1-a-rotating-movetype_push-drops-its-linear-motion"></a>
 ### V1. A rotating MOVETYPE_PUSH drops its linear motion **Fixed (#860)**
 
 - **Where:** Server. `src/core/server/sv_phys.ts` `SV_Physics_Pusher`,
@@ -376,6 +378,7 @@ regressions.
   quicksave).
 - **Size:** S. **Confidence:** read.
 
+<a id="v10-a-player-edict-with-movetype-11-doesnt-move"></a>
 ### V10. A player edict with movetype 11 doesn't move **Fixed (#828)**
 
 - **Where:** Server. `src/core/server/sv_phys.ts` `SV_Physics_Client`.
@@ -537,6 +540,7 @@ found.
 - **Size:** L (S to strip the prefix and refuse cleanly; the stream behind it
   needs replacement deltas).
 
+<a id="n2-nehahras-svcs-35-and-36-and-37-to-44-on-protocol-15"></a>
 #### N2. Nehahra's svcs 35 and 36, and 37 to 44 on protocol 15 **Fixed (#837)**
 
 - **Area:** Client. **Kind:** extension for 35 and 36; regression against
@@ -559,6 +563,7 @@ found.
 - **Content:** Nehahra (named in QSS's comment).
 - **Size:** S.
 
+<a id="n3-temp-entities-past-ids-0-to-13-stop-the-demo"></a>
 #### N3. Temp entities past id's 0 to 13 stop the demo **Fixed (#848)**
 
 - **Area:** Client. **Kind:** extension; QuakeSpasm and Ironwail not read.
@@ -665,6 +670,7 @@ found.
   plain names). Inferred, rare for single player.
 - **Size:** S.
 
+<a id="n8-dp-particle-svcs-54-and-60-to-62-are-illegible"></a>
 #### N8. DP particle svcs 54 and 60 to 62 are illegible **Fixed (#841)**
 
 - **Area:** Client. **Kind:** extension.
@@ -772,6 +778,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
+<a id="n15-point-particles-and-scripted-effects"></a>
 #### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960, #967, #968, #969, #970)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
@@ -902,6 +909,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   CSQC's, and those of one-frame (`die 0`) types, whose trace in FTE starts
   from an unset point.
 
+<a id="n16-rain-and-snow-dp_te_particlerain-dp_te_particlesnow"></a>
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
 - **Area:** QuakeC and Client. **Kind:** extension.

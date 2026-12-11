@@ -734,7 +734,7 @@ access (the download).
 The entry point is `deno run` on
 `server/game_server.ts -pak /app/data/librequake/id1/pak0.pak`, as the
 unprivileged `deno` user. Arguments after the image name are passed on to it
-(see [`game_server.ts` options](#game_serverjs)) and replace the defaults,
+(see [`game_server.ts` options](#game_serverts)) and replace the defaults,
 `-map start -cert /certs/cert.pem -key /certs/key.pem -wsport 4433 -wshost 0.0.0.0`.
 The room can listen on any port of `0.0.0.0`, `[::]` and `127.0.0.1` and read
 `/app/data` and `/certs`. A room still needs a TLS certificate and key for its
