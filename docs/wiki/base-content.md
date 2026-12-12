@@ -168,5 +168,8 @@ built.
 
 ## Design notes
 
+- Generators in `base/gen/` and the writers they use in `tools/formats/` use only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`), so they give the same bytes on every platform.
+
+
 [base-content](../base-content.md);
 [intro-design](../design/intro-design-2026-12.md), the engine pak.

@@ -12,7 +12,7 @@ after it are the history and measurements behind the first two steps.
 
 Why it changed: the product is now a general-purpose indie engine based on
 modern Quake engines, with Quake as its first game module and its test suite
-(`docs/vision.md`). Measured at `dev` `791098b` (2026-12-01), after #341:
+(`docs/vision.md`, since deleted). Measured at `dev` `791098b` (2026-12-01), after #341:
 
 - **`games/quake/` is not a game layer.** It holds the host, server, physics and
   client. Only the HUD, menus, progdefs, temp entities, default.cfg and room
@@ -713,7 +713,7 @@ Progress:
 The maintainer approved this table as is on 2026-12-03 (7.17 and 7.18 were added
 later that day). Each step's session reads the reference source (the
 `quake-c-reference` skill) and the docs its findings cite before changing code.
-Phase 7 is single-player fidelity (`../vision.md` goal 1). The findings (F1 and
+Phase 7 is single-player fidelity (`vision.md` goal 1, since deleted). The findings (F1 and
 so on), their evidence and what wasn't checked are in
 `fidelity-baseline-2026-12.md`.
 

@@ -59,7 +59,7 @@ for building the engine itself. All of it is Icaro's own.
 
 | Project | Status | Notes |
 | --- | --- | --- |
-| Finish the agent API and MCP | later | third in [vision](../vision.md)'s plan order |
+| Finish the agent API and MCP | later | third in the old plan order (`docs/vision.md`, deleted 2026-12-12) |
 | Macros in realtime mode | missing | |
 | Vectorised environments and a training run | missing | |
 | Measure which observation an agent plays best with | later | tokens and success per level |

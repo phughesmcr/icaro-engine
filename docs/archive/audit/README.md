@@ -1,7 +1,7 @@
 # Audit, November 2026: summary and roadmap
 
 A snapshot of `dev` at `2798ac9` (2026-11-26), taken against the direction in
-`docs/vision.md` and the rules in AGENTS.md as rewritten by #245. Five tracks,
+`docs/vision.md` (since deleted) and the rules in AGENTS.md as rewritten by #245. Five tracks,
 each in its own file:
 
 - `compat-runtime.md`: what runs, measured by loading content headless.

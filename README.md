@@ -4,8 +4,7 @@ A web-native indie game engine based on modern Quake engines. It runs in the
 browser on Three.js (WebGPU, with a WebGL2 fallback), on low-end devices as well
 as high-end ones, and builds to a desktop app. Quake, its mods and the 2021
 rerelease are its first game and its test suite. It began as a fork of
-[three-quake](https://github.com/mrdoob/three-quake); [docs/vision.md](docs/vision.md)
-has the goals.
+[three-quake](https://github.com/mrdoob/three-quake)
 
 Play it at [quake.anglezarke.games](https://quake.anglezarke.games). No game
 data is included: the launcher starts Icaro's own small base content, offers
@@ -79,7 +78,7 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   (tests of several modules at once at the top), the network tests (`net/`)
   and the helpers all tests share (`support/`). The other folders' tests are in
   their own `tests/`.
-- `docs/`: vision, plans, designs and audits ([docs/README.md](docs/README.md)).
+- `docs/`: plans, designs and audits ([docs/README.md](docs/README.md)).
 
 `deno task` lists the commands, each with what it does. [AGENTS.md](AGENTS.md)
 has the code style and Git workflow for contributors, human or not.

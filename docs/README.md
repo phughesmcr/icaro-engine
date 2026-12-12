@@ -18,7 +18,6 @@ other documents say why things are as they are.
 
 ## Direction and rules
 
-- [vision.md](vision.md): the project's goals and direction.
 - [architecture-plan.md](architecture-plan.md): the five layers of `src/`, how
   steps are run, and the decisions of Phases 9 and 10.
 

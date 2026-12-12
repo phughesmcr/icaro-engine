@@ -46,7 +46,7 @@ The maintainer decided:
 
 1. Multiplayer moves to Phase 9. Its first step is the multi-client harness.
 2. The MCP server comes last (8.11).
-3. `../vision.md` is re-examined, in a PR of its own.
+3. `vision.md` was re-examined and deleted in the 2026-12-12 structure review (`docs/design/structure-review-2026-12.md`).
 4. Steps 8.1 to 8.7 are approved. 8.8 to 8.11 are decided after a few steps have
    used them.
 5. Work starts now, without waiting for Phase 7's last steps, with one session

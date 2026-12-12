@@ -162,6 +162,10 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 
 ## Design notes
 
+- `icaro-module.txt`: the first line of a pak's `icaro-module.txt` names the game module its content plays with (`chooseGame`, `src/app/games.ts`). The first one in the search path wins; Icaro's base says `icaro`; content without one gets `quake`. Every entry point mounts its paks before it chooses. In the base's own `pak0.pak` the file also lifts the registered check for that base and the game directories on it (`comBaseIsOwnData`, `src/core/pak/pak.ts`), a deliberate deviation from id's `common.c`. Never put it in `icaro/engine.pak`. `icaro` is a reserved game directory.
+- Server flags: `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`. Client flags are in [web](web.md).
+
+
 [GAMEDEV](../../GAMEDEV.md) (making a game in a fork);
 [engine-interfaces](../design/engine-interfaces.md) §2.7 (`GameModule`);
 [architecture-plan](../architecture-plan.md#measured-again-1011-2026-12-07)

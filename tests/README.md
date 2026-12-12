@@ -1,0 +1,10 @@
+# Tests
+
+The file layout and the one-file command are in [AGENTS.md](../AGENTS.md). This page holds the exceptions and the support rules.
+
+- Asserts come from `@std/assert` and structure from `@std/testing`. Until the freeze, `tests/support/assert.js` keeps its plain `Error` asserts; at the freeze it re-exports `@std/assert`.
+- Shared helpers and fakes go in `tests/support/`; data goes in a `fixtures/` folder beside its test. Restore cvars in `finally`.
+- The preload gives each file an empty in-memory `localStorage`. Deno's own `localStorage` persists to disk and is shared by all test files.
+- Some tests need more than the default grants. `tests/app/dev/dev_edicts_test.js` and `dev_view_test.js` also need `--allow-run=deno`. In `tools/tests/`, `dev_run_test.js`, `dev_tour_test.js`, `dev_mcp_test.js` and `pak_folder_test.js` also need `--allow-run=deno`.
+- Network tests (real sockets) live in `tests/net/`. `deno task test`, `test-changed` and so `ci` skip them; run them with `deno task test-net`, which grants only `--allow-net=127.0.0.1`. Nothing they start may listen on another address.
+- `deno task test` skips type-checking and prints a dot per test; `deno task check` type-checks; `deno task test-changed` runs the tests affected since `origin/dev`.
