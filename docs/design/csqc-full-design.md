@@ -1007,6 +1007,7 @@ These rows are added:
 | File reads (PR 23) | the search path | same |
 | File writes (PR 23) | under `data/` in the settings store, as `pr_files.ts` | only under `data/csqc/<hash>/`, 4 MB |
 | `uri_get`, `uri_post` (PR 24) | own origin freely; other origins with the player's approval, per origin; never credentials, never redirects | every origin, the site's included, with approval |
+| Console links (PR 26) | the program is told of a click and decides; the engine runs nothing from a link, and a console takes no typed line | same |
 | `sendpacket` (PR 25) | only to the connected server, over the game connection, rate-limited | same |
 | `setlocaluserinfo` (PR 26) | keys the player could `setinfo`; never `*` keys | also never `name`, colours, `team` or any key holding a password |
 | `clipboard_set` (PR 26) | only inside an input event (the browser needs a user gesture) | same |
@@ -1026,11 +1027,22 @@ PR 26 (`cl_csqc_info.ts`) keeps the userinfo builtins to what NetQuake has
 (`name`, `topcolor`, `bottomcolor`, `rate` through the player's own commands;
 a downloaded program sets none, and no program a `*` key). `CL_RotateMoves`
 does nothing and returns 0 on an Icaro revision 9 stream, which turns the
-moves for a teleport itself. Left out, with the reason: `CSQC_ConsoleLink` and
-`con_*` (one console, no links), the `*blob` builtins (pointers: PR 27),
-`getlocationname` (no location files), `getplayerstat`,
-`setmousetarget`/`getmousetarget` (`setcursormode` is the mouse's) and
-`CSIE_PASTE` (FTEQW's own code for it is commented out).
+moves for a teleport itself.
+
+Its leftovers are three modules. `cl_csqc_con.ts` is `FTE_CSQC_ALTCONSOLES`
+(`con_*`, `CSQC_ConsoleLink`): up to 16 named consoles of 1024 lines, drawn by
+the program, scrolled by keys, the wheel or `con_input`, with `^[text\key\value^]`
+links. A click on a link calls `CSQC_ConsoleLink(text, info)` in the program,
+which decides; the engine never runs one. They take no typed line (FTEQW's
+QC consoles take none either), and `""` is the main console, which a program
+prints to but can't draw. `cl_csqc_loc.ts` is `getlocationname`: the map's
+`locs/<name>.loc` (points or boxes), `someplace` without one. `cl_csqc_blob.ts`
+is the four `*blob` builtins over text keys. `getplayerstat` answers for the
+watched player only, and `setmousetarget`/`getmousetarget` are the cursor
+(`setcursormode`). `CSIE_PASTE` is not built: FTEQW's own code for it in a
+client program is commented out (its menu program's is live). `getextresponse`
+answers the null string, as there are no out-of-band packets.
+`FTE_INFOBLOBS` is not offered, since it needs a protocol extension.
 
 ## Testing
 
@@ -1952,7 +1964,7 @@ own layout, present in every program.
 | 621 | `gethostcachenumber` | QSS, FTE | PR 29 |
 | 622 | `gethostcacheindexforkey` | QSS, FTE | PR 29 |
 | 623 | `addwantedhostcachekey` | QSS, FTE | PR 29 |
-| 624 | `getextresponse` | FTE | browser: no UDP or DNS API, so no out-of-band packets |
+| 624 | `getextresponse` | FTE | PR 26 (answers the null string: the browser has no UDP or DNS API, so no out-of-band packets) |
 | 625 | `netaddress_resolve` | FTE | browser: no UDP or DNS API, so no out-of-band packets |
 | 626 | `getgamedirinfo` | QSS, FTE | PR 23 |
 | 627 | `sprintf` | QSS, FTE, DP | built |
