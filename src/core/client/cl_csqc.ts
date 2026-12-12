@@ -191,6 +191,7 @@ import {
   VF_RT_DESTCOLOUR0,
   VF_RT_SOURCECOLOUR,
 } from "./cl_csqc_target.ts";
+import { csqcSkinRows } from "./cl_csqc_skin.ts";
 import {
   csqcNet,
   csqcNetClear,
@@ -1349,6 +1350,7 @@ function csqcBuiltins(): Builtin[] {
       csqcInputRows,
       csqcNetRows,
       csqcPolyRows,
+      csqcSkinRows,
       csqcSkelRows,
     ]
   ) {

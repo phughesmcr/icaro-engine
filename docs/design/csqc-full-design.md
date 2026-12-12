@@ -599,7 +599,27 @@ The other builtins in this PR:
 - `r_readimage` reads a texture's pixels back from the paks. It never reads a
   rendered target, which would cost a GPU readback.
 - The custom-skin builtins (`setcustomskin`, `loadcustomskin`,
-  `applycustomskin`, `releasecustomskin`) build per-entity skins.
+  `applycustomskin`, `releasecustomskin`) build per-entity skins, and
+  `addentity_lighting` lights an entity with a light the program gives. They
+  are a PR of their own, split from PR 14 (`cl_csqc_skin.ts`,
+  `gl_csqcskin.ts`):
+  - A skin is a text file or the program's text. `replace "" "image"` (the
+    empty surface is the fallback, and a model here has one surface, so the
+    first `replace` is used when there is none) draws an image of the paks in
+    place of the model's skin, from the model's own skin until it has loaded;
+    `q1upper` and `q1lower` colour the model's skin as a player's is, as
+    `0xRRGGBB` (the nearest of Quake's colour rows) or a colour 0 to 13.
+    `compose`, `geomset`, `meshgroup`, `qwskin`, `h2class` and the legacy
+    `surface,shader` lines are read and ignored with one warning each.
+  - The ids follow FTEQW's source: `loadcustomskin` returns a 1-based id the
+    program owns; `applycustomskin` stores the id without a reference;
+    `setcustomskin` with a file name keeps the skin loaded for good, and with
+    only text the entity owns it until it is given another skin or freed.
+    Ids are not reused while the program runs; at most 256 skins are held.
+  - `addentity_lighting(e, dir, avg, range)` lights the entity with
+    `avg + range / 2` a channel (1 is full light, as the shade of an
+    overbright model is a half) in place of the light at its origin and the
+    dynamic lights. The direction is not used.
 
 ### Fonts (PR 17)
 
