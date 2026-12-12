@@ -28,7 +28,6 @@
       "tests/",
       "base/tests/",
       "web/librequake_worker/tests/",
-      "desktop/tests/",
       "gamedata/tests/",
       "lobby/tests/",
       "server/tests/",
@@ -44,7 +43,6 @@
       "web/tests/",
       "src/",
       "server/",
-      "desktop/",
       "tests/",
       "web/librequake_worker/",
       "base/",
@@ -63,7 +61,6 @@
       "docs/",
       "server/tests/fixtures/",
       "web/dist/",
-      "desktop/build/",
       "node_modules/",
       "!lobby/worker/src/worker.js"
     ],
@@ -92,7 +89,6 @@
       "web/static/",
       "server/tests/fixtures/",
       "web/dist/",
-      "desktop/build/",
       "node_modules/",
       "package-lock.json",
       ".claude/",
@@ -231,8 +227,8 @@
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node tools/dev/dev_mcp.ts"
     },
     "check": {
-      "description": "Type-check the engine, servers, desktop shell, tools and typed tests.",
-      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/ports/*.ts src/platform/net/*.ts src/platform/browser/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/browser/audio/*.ts src/platform/desktop/*.ts src/core/host/*.ts src/core/sound/*.ts src/core/draw/*.ts src/core/game/*.ts src/core/common/*.ts src/core/console/*.ts src/core/keys/*.ts src/core/pak/*.ts src/core/model/*.ts src/core/net/*.ts src/core/progs/*.ts src/core/client/*.ts src/core/server/*.ts src/render/*.ts src/games/shared/*.ts src/games/shared/menu/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/core/agent/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts desktop/main.js web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tools/migrate/path_map.ts tests/platform/net/net_channel_test.ts server/tests/quic_listen_test.ts tests/platform/desktop/desktop_adapter_test.ts"
+      "description": "Type-check the engine, servers, tools and typed tests.",
+      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/ports/*.ts src/platform/net/*.ts src/platform/browser/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/browser/audio/*.ts src/core/host/*.ts src/core/sound/*.ts src/core/draw/*.ts src/core/game/*.ts src/core/common/*.ts src/core/console/*.ts src/core/keys/*.ts src/core/pak/*.ts src/core/model/*.ts src/core/net/*.ts src/core/progs/*.ts src/core/client/*.ts src/core/server/*.ts src/render/*.ts src/games/shared/*.ts src/games/shared/menu/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/core/agent/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tools/migrate/path_map.ts tests/platform/net/net_channel_test.ts server/tests/quic_listen_test.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
@@ -285,7 +281,7 @@
         "web/build/*.js",
         "web/dist/index.html",
         "vite.config.ts",
-        "desktop/paths.js",
+        "gamedata/serve_files.ts",
         "gamedata/data_dir.ts",
         "gamedata/data_files.ts",
         "src/**",
@@ -305,10 +301,6 @@
     "client-build-game": {
       "description": "Build web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
       "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=web/dist --allow-run=git,node web/build/build.js --game"
-    },
-    "desktop": {
-      "description": "Build the client and open it in Electron.",
-      "command": "deno task -q client-build && npx electron desktop/main.js"
     }
   }
 }

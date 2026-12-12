@@ -20,7 +20,7 @@ machine.
    one.
 2. Nothing reachable from `main.js` or `server/game_server.ts` imports
    `src/app/dev/`. It is not on `window.icaro` or WebMCP, and not in the client
-   build or the desktop app. A test walks the import graph.
+   build. A test walks the import graph.
 3. No URL parameter loads or enables a dev tool.
 4. A write (checked in one place, `src/app/dev/guard.ts`) refuses unless this
    process runs the server (`sv.active`) and every client is the loopback one,

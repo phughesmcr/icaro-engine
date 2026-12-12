@@ -2,7 +2,7 @@
 
 A web-native indie game engine based on modern Quake engines. It runs in the
 browser on Three.js (WebGPU, with a WebGL2 fallback), on low-end devices as well
-as high-end ones, and builds to a desktop app. Quake, its mods and the 2021
+as high-end ones. Quake, its mods and the 2021
 rerelease are its first game and its test suite. It began as a fork of
 [three-quake](https://github.com/mrdoob/three-quake)
 
@@ -67,7 +67,6 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   ([server/README.md](server/README.md), which covers the lobby too).
 - `lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
   Cloudflare Worker ([lobby/worker/README.md](lobby/worker/README.md)).
-- `desktop/`: the Electron app (`deno task desktop`).
 - `base/`: Icaro's own base content and QuakeC, the generators that build it
   (`base/gen/`) and their tests (`base/tests/`).
 - `gamedata/`: where game data is on this machine, and the LibreQuake download
@@ -93,9 +92,9 @@ under the GPL. For a game built on Icaro:
   textures, sounds and music. Shipping a separate work alongside the engine
   doesn't by itself bring it under the GPL ([section 2](LICENSE), "mere
   aggregation").
-- **Engine changes and any desktop build must offer source.** When you
-  distribute a changed engine, or the engine in a compiled or packaged form (a
-  desktop build, say), changed or not, offer its complete source under the GPL
+- **Engine changes and any packaged build must offer source.** When you
+  distribute a changed engine, or the engine in a compiled or packaged form,
+  changed or not, offer its complete source under the GPL
   ([sections 2 and 3](LICENSE)). Copies of the unchanged source keep its notices
   and come with the licence ([section 1](LICENSE)).
 

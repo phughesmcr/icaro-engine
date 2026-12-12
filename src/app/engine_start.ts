@@ -83,11 +83,7 @@ import { netRegisterBrowserTransports } from "./net_browser.ts";
 import { cl, cls } from "../core/client/client.ts";
 import { sv } from "../core/server/server.ts";
 import { rCreateBrowserRenderer } from "./render_browser.ts";
-import {
-  vidInit,
-  vidSetRendererOverride,
-  vidShutdown,
-} from "../platform/browser/vid.ts";
+import { vidInit, vidShutdown } from "../platform/browser/vid.ts";
 import {
   vidStartFrameLoop,
   vidUncappedInterval,
@@ -154,7 +150,6 @@ import {
 } from "../core/agent/agent.ts";
 import { d8to24table, vid, vidState } from "../platform/vid_state.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
-import type { DesktopSessionConfig } from "../platform/desktop/adapter.ts";
 import type { URLCfgConfig } from "../platform/browser/url_config.ts";
 
 declare global {
@@ -172,8 +167,6 @@ declare global {
 
 /** What engineStart needs from main.ts. */
 interface EngineStartArgs {
-  /** what desktopInit returned (null in a standard browser tab) */
-  desktop: DesktopSessionConfig | null;
   /** urlCfgParse's result */
   urlCfg: URLCfgConfig;
   /** the page's URLSearchParams */
@@ -330,17 +323,12 @@ function agentAPI() {
 }
 
 /**
- * Starts the engine. main.ts has parsed the URL, run the desktop bridge and
- * waited for the intro page; this loads the paks, starts the host and the
- * frame loop.
+ * Starts the engine. main.ts has parsed the URL and waited for the intro
+ * page; this loads the paks, starts the host and the frame loop.
  */
 export async function engineStart(
-  { desktop, urlCfg, urlParams, base, basedir, id1dir, argv }: EngineStartArgs,
+  { urlCfg, urlParams, base, basedir, id1dir, argv }: EngineStartArgs,
 ): Promise<void> {
-  if (desktop !== null && desktop.renderer !== null) {
-    vidSetRendererOverride(desktop.renderer);
-  }
-
   // Time since navigation (module download and parse) is this mark's start
   perfMark("engine-start");
   parms.argv = argv;
@@ -348,17 +336,13 @@ export async function engineStart(
   comSetContent(contentGame.content);
   comInitArgv(parms.argv);
 
-  // ?cfg.<cvar>= settings (transient, never saved) and trusted desktop CLI
-  // +cvar/+cmd commands run once quake.rc and the saved config have finished.
-  const desktopCommands = desktop !== null ? desktop.startupCommands : [];
-  if (urlCfg.cvars.length > 0 || desktopCommands.length > 0) {
+  // ?cfg.<cvar>= settings (transient, never saved) run once quake.rc and the
+  // saved config have finished.
+  if (urlCfg.cvars.length > 0) {
     hostSetConfigDoneCallback(() => {
       for (const [name, value] of urlCfg.cvars) {
         cvarSetTransient(name, value);
         conPrintf('Link set %s "%s" (not saved)\n', name, value);
-      }
-      for (const command of desktopCommands) {
-        cbufAddText(command + "\n");
       }
     });
   }
@@ -449,8 +433,7 @@ export async function engineStart(
 
   // docs/design/server-worker.md: host_serverworker 1 (or ?serverworker=1)
   // runs the local server in a Worker that mounts what this page did.
-  // Registered here, the cvar has its saved value already. Not on desktop
-  // yet, whose files the Worker can't fetch the page's way.
+  // Registered here, the cvar has its saved value already.
   cvarRegisterVariable(host_serverworker);
   // The console prints only from hostInit on, so why the server stays on
   // the page waits for it
@@ -460,10 +443,7 @@ export async function engineStart(
     agent: urlCfg.agent !== null,
   });
   let serverWorkerNote = wanted.why;
-  if (wanted.use === true && desktop !== null) {
-    // The default asks for it, so the desktop app says nothing
-    serverWorkerNote = null;
-  } else if (wanted.use === true) {
+  if (wanted.use === true) {
     const mounts: SWMount[] = [
       { kind: "engine", url: COM_ENGINE_PAK_URL },
       { kind: "sequence", url: id1dir + "/pak0.pak" },
@@ -519,13 +499,10 @@ export async function engineStart(
     },
   });
 
-  // `game <dir>` reloads the page (host_cmd.ts hostGameF). Not on desktop:
-  // its command line, not the URL, picks the game (main.ts).
-  if (desktop === null) {
-    hostSetGameSwitcher((dirs) => {
-      location.assign(urlCfgGameSwitchSearch(location.search, base, dirs));
-    });
-  }
+  // `game <dir>` reloads the page (host_cmd.ts hostGameF).
+  hostSetGameSwitcher((dirs) => {
+    location.assign(urlCfgGameSwitchSearch(location.search, base, dirs));
+  });
 
   // Opt-in WebMCP (webmcp.ts): registered before hostInit so its saved
   // value is loaded before the config runs

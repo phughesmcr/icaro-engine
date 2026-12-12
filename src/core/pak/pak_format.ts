@@ -30,7 +30,8 @@ export const GAME_MODULE_FILE = "icaro-module.txt";
  * server answers at `<dir>/icaro-files.json`, as `{"files": [[name, size],
  * ...]}` with names relative to the directory: HTTP can't list a folder, and
  * without it a loose file that should replace a pak's would cost a request per
- * file. `desktop/paths.js` `DESKTOP_LOOSE_LISTING` is the servers' copy.
+ * file. `gamedata/serve_files.ts` `SERVE_LOOSE_LISTING` is the dev server's
+ * copy.
  */
 export const LOOSE_LISTING_FILE = "icaro-files.json";
 

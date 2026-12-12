@@ -1,7 +1,11 @@
 # Desktop
 
-An Electron app that serves the built client from a loopback server and shows it
-in a sandboxed window. `deno task desktop` builds and opens it.
+Archived. Electron left `dev`. The branch `archive/desktop-electron` keeps the
+app as it was. The PWA covers a desktop browser meanwhile. This page is not
+updated.
+
+It was an Electron app that served the built client from a loopback server and
+showed it in a sandboxed window. `deno task desktop` built and opened it.
 
 ## In the code
 
@@ -42,5 +46,5 @@ in a sandboxed window. `deno task desktop` builds and opens it.
 
 ## Design notes
 
-[desktop-spike](../archive/desktop-spike.md);
+[desktop-spike](desktop-spike.md);
 [intro-design](../design/intro-design-2026-12.md), the launcher.
