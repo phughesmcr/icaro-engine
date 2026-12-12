@@ -13,8 +13,11 @@
  *   geometry-set extension, and no tangents or vertex colours.
  * - A model with no bones, or no blend arrays, is one bone that is the
  *   identity, so a static mesh draws.
- * - Each pose of the file is one Quake frame (as an MD5's): frame n is
- *   pose n, and the file's animations are in `SkelModel.anims`.
+ * - A frame is an animation of the file, as FTE's (its poses play at the
+ *   animation's rate), or a pose when the file has no animations. A
+ *   non-looping animation holds its last pose.
+ * - `FTE_EVENT` events are kept, and a bad extension list is ignored rather
+ *   than refusing the model. No other extension is read.
  *
  * Origin: FTEQW engine/common/com_mesh.c
  *
@@ -212,6 +215,7 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
   const num_anims = u32(84), ofs_anims = u32(88);
   const num_frames = u32(92), num_framechannels = u32(96);
   const ofs_frames = u32(100), ofs_bounds = u32(104);
+  const num_extensions = u32(116), ofs_extensions = u32(120);
 
   // Offsets, counts and sizes are doubles here, so a product can't wrap
   const inside = (ofs: number, count: number, size: number, what: string) => {
@@ -415,11 +419,14 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
   const parents = new Int32Array(numjoints);
   const bindposes = new Float32Array(numjoints * 12);
   const inverse = new Float32Array(numjoints * 12);
+  // each joint's bind pose relative to its parent
+  const bindrel = new Float32Array(numjoints * 12);
   if (num_joints === 0) {
     names[0] = "root";
     parents[0] = -1;
     skelMatrixIdentity(bindposes, 0);
     skelMatrixIdentity(inverse, 0);
+    skelMatrixIdentity(bindrel, 0);
   }
 
   const local = new Float32Array(12);
@@ -475,6 +482,7 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
       ch[k] = view.getFloat32(o + 8 + k * 4, true);
     }
     channelsToMatrix(local, 0);
+    bindrel.set(local, j * 12);
     if (parent >= 0) {
       skelMatrixConcat(bindposes, parent * 12, local, 0, bindposes, j * 12);
     } else {
@@ -489,9 +497,15 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     fail("has too many poses for its bones");
   }
   const posedata = new Float32Array(numposes * numjoints * 12);
+  // the same poses relative to the parents
+  const relposes = new Float32Array(numposes * numjoints * 12);
   if (num_frames === 0 || num_joints === 0) {
     for (let p = 0; p < numposes * numjoints; p++) {
       skelMatrixIdentity(posedata, p * 12);
+      relposes.set(
+        bindrel.subarray((p % numjoints) * 12, (p % numjoints) * 12 + 12),
+        p * 12,
+      );
     }
   } else {
     let channels = 0;
@@ -524,6 +538,7 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
         }
 
         channelsToMatrix(local, 0);
+        relposes.set(local, (f * num_joints + j) * 12);
         const parent = parents[j];
         if (parent >= 0) {
           skelMatrixConcat(abs, parent * 12, local, 0, abs, j * 12);
@@ -631,6 +646,17 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     });
   }
 
+  iqmReadEvents(
+    view,
+    bytes,
+    filesize,
+    num_text,
+    ofs_text,
+    num_extensions,
+    ofs_extensions,
+    anims,
+  );
+
   if (num_meshes > 1 && sameMaterial === false) {
     conPrintf(
       "Warning: %s has %d meshes; they are drawn as one, with the first's skin\n",
@@ -646,6 +672,7 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
     bindposes: bindposes,
     numposes: numposes,
     posedata: posedata,
+    relposes: relposes,
     shader: shader,
     numverts: num_vertexes,
     numtris: num_triangles,
@@ -660,6 +687,70 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
   };
 }
 
+const IQM_EXTENSION_SIZE = 16;
+const IQM_EVENT_SIZE = 16;
+const IQM_MAX_EXTENSIONS = 64;
+
+/**
+ * Reads the `FTE_EVENT` extension into the animations' `events`, by time (an
+ * event at the same time as another comes after it). The extensions are a
+ * list linked by offsets, and one that does not hold up is not read: the
+ * events are left out and the model stays.
+ * @see FTEQW engine/common/com_mesh.c IQM_FindExtension
+ */
+function iqmReadEvents(
+  view: DataView,
+  bytes: Uint8Array,
+  filesize: number,
+  num_text: number,
+  ofs_text: number,
+  num_extensions: number,
+  ofs_extensions: number,
+  anims: SkelAnim[],
+): void {
+  if (anims.length === 0) return;
+  const text = (ofs: number): string | null => {
+    if (ofs >= num_text) return null;
+    const start = ofs_text + ofs;
+    const end = ofs_text + num_text;
+    let e = start;
+    while (e < end && bytes[e] !== 0) e++;
+    if (e >= end || e - start > IQM_MAX_NAME) return null;
+    return textDecoder.decode(bytes.subarray(start, e));
+  };
+
+  let ext = ofs_extensions;
+  const count = Math.min(num_extensions, IQM_MAX_EXTENSIONS);
+  for (let i = 0; i < count; i++) {
+    if (ext + IQM_EXTENSION_SIZE > filesize) return;
+    const name = text(view.getUint32(ext, true));
+    const numData = view.getUint32(ext + 4, true);
+    const ofsData = view.getUint32(ext + 8, true);
+    if (name === null || ofsData + numData > filesize) return;
+    if (name.toUpperCase() === "FTE_EVENT") {
+      if (numData % IQM_EVENT_SIZE !== 0) return;
+      for (let o = ofsData; o < ofsData + numData; o += IQM_EVENT_SIZE) {
+        const anim = view.getUint32(o, true);
+        const timestamp = view.getFloat32(o + 4, true);
+        const code = view.getInt32(o + 8, true);
+        const data = text(view.getUint32(o + 12, true));
+        if (
+          anim >= anims.length || Number.isFinite(timestamp) === false ||
+          data === null
+        ) {
+          continue;
+        }
+        const events = anims[anim].events ??= [];
+        let at = events.length;
+        while (at > 0 && events[at - 1].timestamp > timestamp) at--;
+        events.splice(at, 0, { timestamp, code, data });
+      }
+      return;
+    }
+    ext = view.getUint32(ext + 12, true);
+  }
+}
+
 /** The `.iqm` extension, which names a model that is loaded as an IQM */
 export function modIsIQMData(bytes: Uint8Array): boolean {
   if (bytes.byteLength < 16) return false;
@@ -670,7 +761,8 @@ export function modIsIQMData(bytes: Uint8Array): boolean {
 }
 
 /**
- * Loads an `.iqm` file as an alias model: each pose is a frame, `mod.mins`
+ * Loads an `.iqm` file as an alias model: each animation is a frame (a pose
+ * when the file has none), `mod.mins`
  * and `maxs` are the box of every pose, and the renderer (if there is one)
  * gets the skin and the culling sphere. A bad file warns and leaves an
  * invalid model, as Quakespasm-Spiked does for the formats it can't load.
@@ -697,27 +789,35 @@ export function modLoadIQMModel(mod: Model, buffer: ArrayBuffer): void {
     }
 
     const hdr = new AliasHdr();
-    (hdr as AliasHdr & { md5?: SkelModel }).md5 = skel;
+    hdr.md5 = skel;
     hdr.scale[0] = hdr.scale[1] = hdr.scale[2] = 1;
     hdr.numverts = skel.numverts;
     hdr.numtris = skel.numtris;
     hdr.numposes = skel.numposes;
-    hdr.numframes = skel.numposes;
     hdr.frames = [];
-    for (let j = 0; j < skel.numposes; j++) {
-      const frame = new MAliasFrameDesc();
-      frame.firstpose = j;
-      frame.numposes = 1;
-      frame.interval = 0.1;
-      hdr.frames[j] = frame;
-    }
-    for (const anim of skel.anims!) {
-      for (let j = 0; j < anim.numFrames; j++) {
-        const frame = hdr.frames[anim.firstFrame + j];
-        frame.interval = 1 / anim.framerate;
-        if (j === 0) frame.name = anim.name;
+    const anims = skel.anims!; // iqmParseModel always makes them
+    if (anims.length === 0) {
+      // a file with no animations: each pose is a frame
+      for (let j = 0; j < skel.numposes; j++) {
+        const frame = new MAliasFrameDesc();
+        frame.firstpose = j;
+        frame.numposes = 1;
+        frame.interval = 0.1;
+        hdr.frames[j] = frame;
+      }
+    } else {
+      // FTE's frames are the file's animations
+      for (let a = 0; a < anims.length; a++) {
+        const frame = new MAliasFrameDesc();
+        frame.firstpose = anims[a].firstFrame;
+        frame.numposes = Math.max(anims[a].numFrames, 1);
+        frame.interval = 1 / anims[a].framerate;
+        frame.loop = anims[a].loop;
+        frame.name = anims[a].name;
+        hdr.frames[a] = frame;
       }
     }
+    hdr.numframes = hdr.frames.length;
 
     mod.type = mod_alias;
     mod.numframes = hdr.numframes;

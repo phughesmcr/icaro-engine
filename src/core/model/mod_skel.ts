@@ -24,6 +24,19 @@ export interface SkelAnim {
   /** Frames per second */
   framerate: number;
   loop: boolean;
+  /** The animation's events by time, from the file's `FTE_EVENT` extension */
+  events?: SkelEvent[];
+}
+
+/**
+ * A moment of an animation a program is told of (`processmodelevents`).
+ * @see FTEQW engine/common/com_mesh.c iqmext_fte_event
+ */
+export interface SkelEvent {
+  /** Seconds from the animation's start */
+  timestamp: number;
+  code: number;
+  data: string;
 }
 
 /**
@@ -45,6 +58,12 @@ export interface SkelModel {
    * times a weighted sum of them is the posed vertex.
    */
   posedata: Float32Array;
+  /**
+   * The same poses as each joint's transform relative to its parent: 12
+   * floats per joint per pose, which a program's skeleton blends and
+   * rebuilds. An IQM has them; an MD5 replacement has no bones to a program.
+   */
+  relposes?: Float32Array;
   /** The first mesh's material name (an MD5's shader). */
   shader: string;
   numverts: number;
@@ -322,4 +341,163 @@ export function skelCalcBounds(
   maxs[0] = maxx;
   maxs[1] = maxy;
   maxs[2] = maxz;
+}
+
+/** What a model's frames are, for choosing the pose a frame and time are at */
+export interface SkelFrames {
+  numframes: number;
+  numposes: number;
+  frames:
+    | readonly {
+      firstpose: number;
+      numposes: number;
+      interval: number;
+      loop: boolean;
+    }[]
+    | null;
+}
+
+/**
+ * The pose a frame is at after `time` seconds (a framegroup's `interval` a
+ * pose). A frame group repeats; a non-looping one holds its last pose. An
+ * unknown frame is frame 0.
+ * @see FTEQW engine/common/com_mesh.c Alias_BuildSkelLerps
+ */
+export function skelExplicitPose(
+  hdr: SkelFrames,
+  frame: number,
+  time: number,
+): number {
+  if (frame >= hdr.numframes || frame < 0) frame = 0;
+  const info = hdr.frames !== null ? hdr.frames[frame] : undefined;
+  if (info === undefined) return frame;
+  let pose = info.firstpose;
+  if (info.numposes > 1 && info.interval > 0) {
+    const n = Math.trunc(time / info.interval);
+    if (info.loop) {
+      pose += (n >>> 0) % info.numposes;
+    } else {
+      pose += n > 0 ? Math.min(n, info.numposes - 1) : 0;
+    }
+  }
+  return pose < hdr.numposes ? pose : 0;
+}
+
+/** Two frames of a model, the time in each, and the blend towards the second */
+export class SkelFrameGroup {
+  frame1 = 0;
+  frame2 = 0;
+  lerp = 0;
+  time1 = 0;
+  time2 = 0;
+}
+
+/**
+ * An entity's frames: `base` for the bones before `endbone`, `reg` for the
+ * rest (`basebone` of FTE_CSQC_BASEFRAME, less 1).
+ * @see FTEQW engine/common/com_mesh.c framestate_t
+ */
+export class SkelFrameState {
+  endbone = 0;
+  base = new SkelFrameGroup();
+  reg = new SkelFrameGroup();
+}
+
+function skelBlendRange(
+  skel: SkelModel,
+  frames: SkelFrames,
+  group: SkelFrameGroup,
+  lo: number,
+  hi: number,
+  out: Float32Array,
+): void {
+  const rel = skel.relposes!; // the caller checked
+  const nj = skel.numjoints;
+  const p1 = skelExplicitPose(frames, group.frame1, group.time1);
+  const p2 = skelExplicitPose(frames, group.frame2, group.time2);
+  const f = group.lerp > 0 ? (group.lerp < 1 ? group.lerp : 1) : 0;
+  const o1 = p1 * nj * 12, o2 = p2 * nj * 12;
+  for (let b = lo; b < hi; b++) {
+    const o = b * 12;
+    for (let k = 0; k < 12; k++) {
+      out[o + k] = f === 0 ?
+        rel[o1 + o + k] :
+        rel[o1 + o + k] * (1 - f) + rel[o2 + o + k] * f;
+    }
+  }
+}
+
+/**
+ * The matrices, relative to each parent, of the bones `first` to `last - 1`
+ * in a frame state, written to `out` at 12 floats a bone. False when the model
+ * has no relative poses.
+ * @see FTEQW engine/common/com_mesh.c Mod_GetBoneRelations
+ */
+export function skelBoneRelations(
+  skel: SkelModel,
+  frames: SkelFrames,
+  fs: SkelFrameState,
+  first: number,
+  last: number,
+  out: Float32Array,
+): boolean {
+  if (skel.relposes === undefined) return false;
+  const nj = skel.numjoints;
+  if (last > nj) last = nj;
+  if (first < 0) first = 0;
+  const end = fs.endbone < nj ? fs.endbone : nj;
+  if (first < end) {
+    skelBlendRange(skel, frames, fs.base, first, Math.min(last, end), out);
+  }
+  if (last > end) {
+    skelBlendRange(skel, frames, fs.reg, Math.max(first, end), last, out);
+  }
+  return true;
+}
+
+const inverseBinds = new WeakMap<SkelModel, Float32Array>();
+const skinScratch = new Float32Array(12);
+
+/** The inverse of each joint's bind pose, made on first use */
+export function skelInverseBind(skel: SkelModel): Float32Array {
+  let inverse = inverseBinds.get(skel);
+  if (inverse === undefined) {
+    inverse = new Float32Array(skel.numjoints * 12);
+    for (let j = 0; j < skel.numjoints; j++) {
+      skelMatrixInvert(skel.bindposes, j * 12, inverse, j * 12);
+    }
+    inverseBinds.set(skel, inverse);
+  }
+  return inverse;
+}
+
+/**
+ * The skin matrices (absolute joint transform times inverse bind pose) of a
+ * program's bones: `count` matrices, relative to the parents or absolute.
+ * Joints past `count` are left at their bind pose. `out` holds
+ * `numjoints * 12` floats and may not be `bones`.
+ */
+export function skelBonesToSkin(
+  skel: SkelModel,
+  bones: Float32Array,
+  count: number,
+  absolute: boolean,
+  out: Float32Array,
+): void {
+  const nj = skel.numjoints;
+  const n = count < nj ? count : nj;
+  const inverse = skelInverseBind(skel);
+  for (let i = 0; i < n; i++) {
+    const parent = skel.parents[i];
+    if (absolute === false && parent >= 0 && parent < i) {
+      skelMatrixConcat(out, parent * 12, bones, i * 12, out, i * 12);
+    } else {
+      for (let k = 0; k < 12; k++) out[i * 12 + k] = bones[i * 12 + k];
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    skelMatrixConcat(out, i * 12, inverse, i * 12, skinScratch, 0);
+    for (let k = 0; k < 12; k++) out[i * 12 + k] = skinScratch[k];
+  }
+  for (let i = n; i < nj; i++) skelMatrixIdentity(out, i * 12);
 }

@@ -22,6 +22,7 @@ import {
 } from "./bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type { GpuTexture } from "../draw/render_port.ts";
+import type { SkelModel } from "./mod_skel.ts";
 
 // modelgen.h constants
 
@@ -928,6 +929,11 @@ export class MAliasFrameDesc {
   frame = 0;
   /** Frame name from the `.mdl` file (up to 16 chars). */
   name = "";
+  /**
+   * Whether the poses repeat. A frame group of an `.mdl` always does; an
+   * IQM's non-looping animation holds its last pose (FTEQW `IQM_LOOP`).
+   */
+  loop = true;
 }
 
 /**
@@ -1003,6 +1009,11 @@ export class AliasHdr {
   texels: (number | Uint8Array | null)[] = [];
   /** Frame descriptors indexed by entity frame number. */
   frames: MAliasFrameDesc[] = [];
+  /**
+   * The bones and skinned mesh of a skeletal model: an IQM's own, or the
+   * MD5 replacement the renderer hangs on an `.md5mesh` header.
+   */
+  md5?: SkelModel | null;
   // Not in C: the loader's stverts and triangles, set by Mod_LoadAliasModel
   // only when a renderer will build the display lists
   /** Temporary loader `STVert` array used when building display lists. */

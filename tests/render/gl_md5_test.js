@@ -16,6 +16,7 @@ const alias_mod = await import("../../src/core/model/mod_alias.ts");
 const gl_mesh = await import("../../src/render/gl_mesh.ts");
 const gl_md5 = await import("../../src/render/gl_md5.ts");
 const gl_skel = await import("../../src/render/gl_skel.ts");
+const { LERP_EXPLICIT } = await import("../../src/core/common/engine_defs.ts");
 const { cl, clEntities } = await import(
   "../../src/core/client/client.ts"
 );
@@ -928,7 +929,7 @@ Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", 
   addPack([[name + ".iqm", writeIqm()]]);
   const mod = model_mod.modForName(name + ".iqm", true);
   assertEqual(mod.type, types_mod.mod_alias, "an alias model");
-  assertEqual(mod.numframes, 2, "a frame a pose");
+  assertEqual(mod.numframes, 1, "a frame an animation");
   const hdr = model_mod.modExtradata(mod);
   assertEqual(hdr.md5.numjoints, 2, "its skeleton");
   assertEqual(hdr.numskins, 1, "one skin, the placeholder");
@@ -936,14 +937,66 @@ Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", 
   assertEqual(t.numposes, 2, "template poses");
 
   const e = buildEntity(mod);
-  e.frame = 1;
   const lerpdata = new gl_mesh.LerpData();
   gl_mesh.rDrawAliasModel(e, hdr, DOTS, SHADE);
   assertEqual(e._aliasGeo.index, t.indexAttr, "the template's index");
-  gl_mesh.rSetupAliasFrame(e, hdr, 1, lerpdata);
-  assertEqual(lerpdata.pose2, 1, "frame 1 is pose 1");
-  e.frame = 9;
-  gl_mesh.rDrawAliasModel(e, hdr, DOTS, SHADE);
+  assertEqual(e._aliasMesh.frustumCulled, true, "culled by its sphere");
+
+  // a program sets the times of an explicit frame: 0.2 s a pose
+  e.lerpflags = LERP_EXPLICIT;
+  e.frame2 = 0;
+  e.frame1time = 0.25;
+  e.frame2time = 0;
+  e.lerpfrac = 0;
+  gl_mesh.rSetupAliasFrame(e, hdr, 0, lerpdata);
+  assertEqual(lerpdata.pose1, 1, "0.25 s into the animation is pose 1");
   gl_mesh.rSetupAliasFrame(e, hdr, 9, lerpdata);
-  assertEqual(lerpdata.pose2, 0, "a frame it lacks draws pose 0");
+  assertEqual(lerpdata.pose1, 1, "a frame it lacks plays frame 0");
+});
+
+Deno.test("an entity with a pose from its program is skinned from a texture of its own", async () => {
+  const { writeIqm } = await import("../support/iqm_writer.js");
+  const name = "progs/__iqm_" + (serial++);
+  addPack([[name + ".iqm", writeIqm()]]);
+  const mod = model_mod.modForName(name + ".iqm", true);
+  const hdr = model_mod.modExtradata(mod);
+  const t = gl_skel.glSkelTemplate(hdr);
+
+  const a = buildEntity(mod);
+  const b = buildEntity(mod);
+  const c = buildEntity(mod);
+  // identity skin matrices but for a joint moved 7 along x
+  const bones = new Float32Array(24);
+  for (let j = 0; j < 2; j++) {
+    bones[j * 12] = bones[j * 12 + 5] = bones[j * 12 + 10] = 1;
+  }
+  bones[3] = 7;
+  a.skelBones = bones;
+  b.skelBones = new Float32Array(bones);
+  b.skelBones[3] = -7;
+  gl_mesh.rDrawAliasModel(a, hdr, DOTS, SHADE);
+  gl_mesh.rDrawAliasModel(b, hdr, DOTS, SHADE);
+  gl_mesh.rDrawAliasModel(c, hdr, DOTS, SHADE);
+
+  const ta = a._aliasLerpMaterial.boneTexture;
+  const tb = b._aliasLerpMaterial.boneTexture;
+  const tc = c._aliasLerpMaterial.boneTexture;
+  if (ta === t.boneTexture || ta === tb) {
+    throw new Error("each such entity has a texture of its own");
+  }
+  assertEqual(tc, t.boneTexture, "the model's poses for one without");
+  assertEqual(ta.image.data[3], 7, "its joint 0, as the program set it");
+  assertEqual(tb.image.data[3], -7, "the other's");
+  assertEqual(a._aliasMesh.frustumCulled, false, "the sphere is the poses'");
+  assertEqual(c._aliasMesh.frustumCulled, true, "an ordinary one is culled");
+  assertEqual(
+    a._aliasLerpMaterial._uBasePose1.value,
+    0,
+    "from the texture's one pose",
+  );
+
+  // a skeleton of another size is not used: the model's animation is
+  a.skelBones = new Float32Array(12);
+  gl_mesh.rDrawAliasModel(a, hdr, DOTS, SHADE);
+  assertEqual(a._aliasLerpMaterial.boneTexture, t.boneTexture, "mismatch");
 });

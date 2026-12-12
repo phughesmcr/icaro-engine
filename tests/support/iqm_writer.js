@@ -78,6 +78,20 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
   const material = text(m.material ?? "");
   const jointNames = joints.map((j) => text(j.name));
   const animNames = anims.map((a) => text(a.name));
+  // extensions: `events` ({anim, t, code, data}) are the FTE_EVENT one, and
+  // `leadExtension` puts another one before it in the list
+  const events = m.events ?? [];
+  const eventText = events.map((e) => text(e.data));
+  const exts = [];
+  if (m.leadExtension === true) {
+    exts.push({ name: text("FTE_MESH"), count: 0 });
+  }
+  if (events.length > 0) {
+    exts.push({
+      name: text(m.extensionName ?? "FTE_EVENT"),
+      count: events.length,
+    });
+  }
   while (textBytes.length % 4 !== 0) textBytes.push(0);
 
   const verts = m.verts;
@@ -123,6 +137,12 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
     a.offset = at;
     at += a.bytes;
   }
+  const ofsExts = exts.length > 0 ? at : 0;
+  at += exts.length * 16;
+  for (const x of exts) {
+    x.offset = at;
+    at += x.count * 16;
+  }
   const filesize = at;
 
   const out = new Uint8Array(filesize);
@@ -153,6 +173,8 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
   u32(96, numChannels);
   u32(100, ofsFrames);
   u32(104, ofsBounds);
+  u32(116, exts.length);
+  u32(120, ofsExts);
 
   out.set(textBytes, ofsText);
   u32(ofsMeshes + 4, material);
@@ -209,6 +231,22 @@ export function writeIqm(m = iqmDefaultModel(), opts = {}) {
       }
     }
   }
+
+  exts.forEach((x, i) => {
+    const o = ofsExts + i * 16;
+    u32(o, x.name);
+    u32(o + 4, x.count * 16);
+    u32(o + 8, x.offset);
+    u32(o + 12, ofsExts + (i + 1) * 16);
+  });
+  events.forEach((e, i) => {
+    const x = exts[exts.length - 1];
+    const o = x.offset + i * 16;
+    u32(o, e.anim);
+    f32(o + 4, e.t);
+    u32(o + 8, e.code);
+    u32(o + 12, eventText[i]);
+  });
 
   if (ofsBounds !== 0) {
     frames.forEach((_, i) => {

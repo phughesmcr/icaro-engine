@@ -29,7 +29,8 @@ import {
 } from "../core/common/engine_defs.ts";
 import { rGetPlayerSkin } from "./gl_playerskin.ts";
 import { glDrawMD5Frame } from "./gl_md5.ts";
-import { glSkelTemplate } from "./gl_skel.ts";
+import { glSkelDynamicTexture, glSkelTemplate } from "./gl_skel.ts";
+import { skelExplicitPose } from "../core/model/mod_skel.ts";
 import {
   gl_doubleeyes,
   gl_nocolors,
@@ -632,14 +633,7 @@ function rExplicitPose(
   frame: number,
   time: number,
 ): number {
-  if (frame >= paliashdr.numframes || frame < 0) frame = 0;
-  const info = paliashdr.frames != null ? paliashdr.frames[frame] : undefined;
-  if (info == null) return frame;
-  let pose = info.firstpose;
-  if (info.numposes > 1 && info.interval > 0) {
-    pose += (Math.trunc(time / info.interval) >>> 0) % info.numposes;
-  }
-  return pose < paliashdr.numposes ? pose : 0;
+  return skelExplicitPose(paliashdr, frame, time);
 }
 
 // rSetupAliasFrame -- johnfitz -- rewritten to support lerping
@@ -1225,7 +1219,22 @@ export function rDrawAliasModel(
   const material = entity != null ?
     rGetAliasLerpMaterial(entity, baseMaterial, blend) :
     baseMaterial;
-  if (skel !== null) {
+  // A pose a CSQC program built for the entity is one pose, in a texture of
+  // its own; the shadow and the culling sphere still go by the animation
+  const programBones = skel !== null && entity != null &&
+      entity.skelBones != null &&
+      entity.skelBones.length === skel.numjoints * 12 ?
+    entity.skelBones :
+    null;
+  if (programBones !== null) {
+    material.setBones(
+      glSkelDynamicTexture(programBones),
+      skel!.numjoints,
+      0,
+      0,
+      0,
+    );
+  } else if (skel !== null) {
     material.setBones(
       skel.boneTexture,
       skel.numjoints,
@@ -1255,6 +1264,8 @@ export function rDrawAliasModel(
     if (mesh.geometry !== geometry) mesh.geometry = geometry;
     if (mesh.material !== material) mesh.material = material;
   }
+  // a program's pose can leave the sphere that holds the model's poses
+  mesh.frustumCulled = programBones === null;
 
   // Apply entity transform — R_RotateForEntity equivalent
   if (entity) {

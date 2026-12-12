@@ -37,7 +37,7 @@ external skins follow Quakespasm-Spiked.
 | External textures and skins, `_glow` and `_luma` | QS, QSS | done | |
 | `external_textures`, `gl_load24bit`, `_pants` and `_shirt` skins | QS, QSS | missing | external textures are always looked up (deliberate); player colours keep the 8-bit skin |
 | MD3 models | IW | not planned | a precache warns (#870) |
-| IQM models (version 1 and 2: bones, poses, animations, one mesh; no events, tangents or `iqmext_fte_*`), as skeletal models on the GPU | QSS, FTE | partial | PR 18 of the full CSQC; several meshes are drawn as one with the first's skin, whose image is the material's external skin or a grey placeholder |
+| IQM models (version 1 and 2: bones, poses, animations and FTE's `FTE_EVENT` list, one mesh; no tangents or other `iqmext_fte_*`), as skeletal models on the GPU | QSS, FTE | partial | PRs 18 and 19 of the full CSQC; a frame is an animation (a pose when the file has none), as in FTE, and a program's `skel_*` skeletons and base frames are drawn from a per-entity bone texture; several meshes are drawn as one with the first's skin, whose image is the material's external skin or a grey placeholder |
 | MD16, `r_replacemodels` | QSS | missing | N6: a precache warns (#870); fatal only where the model is required |
 
 ## Open issues

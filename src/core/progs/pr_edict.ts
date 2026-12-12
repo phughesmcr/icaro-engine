@@ -1137,6 +1137,13 @@ export function prLoadClientProgs(
   ext.pmove_flags = edFindFieldOffset("pmove_flags");
   ext.tag_entity = edFindFieldOffset("tag_entity");
   ext.tag_index = edFindFieldOffset("tag_index");
+  ext.skeletonindex = edFindFieldOffset("skeletonindex");
+  ext.basebone = edFindFieldOffset("basebone");
+  ext.baseframe = edFindFieldOffset("baseframe");
+  ext.baseframe2 = edFindFieldOffset("baseframe2");
+  ext.baseframe1time = edFindFieldOffset("baseframe1time");
+  ext.baseframe2time = edFindFieldOffset("baseframe2time");
+  ext.baselerpfrac = edFindFieldOffset("baselerpfrac");
 
   return true;
 }

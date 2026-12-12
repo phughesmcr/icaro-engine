@@ -15,6 +15,7 @@ import * as THREE from "three";
 import type { SkelModel } from "../core/model/mod_skel.ts";
 import { modelState } from "../core/model/model_state.ts";
 import { BONE_TEXTURE_WIDTH } from "./gl_materials.ts";
+import { rState } from "./r_state.ts";
 import type { RenderAliasHeader } from "./glquake.ts";
 import type { GpuTexture } from "../core/draw/render_port.ts";
 
@@ -109,4 +110,47 @@ export function glSkelPrepare(hdr: RenderAliasHeader): void {
   modelState.loadmodel?._threeTextures.add(
     template.boneTexture as unknown as GpuTexture,
   );
+}
+
+// The textures of the poses a program built for its entities: one for each
+// such entity drawn in a frame, reused by the next frame's. Not a model's, so
+// they are not freed with one, and the most a frame drew is all there are.
+const dynamicTextures: THREE.DataTexture[] = [];
+let dynamicFrame = -1;
+let dynamicUsed = 0;
+
+/**
+ * A texture holding `bones` (12 floats a joint, a pose a program built) as
+ * the pose 0 the bone texture's fetch reads, distinct from every other one
+ * handed out in this frame.
+ */
+export function glSkelDynamicTexture(bones: Float32Array): THREE.DataTexture {
+  if (dynamicFrame !== rState.rFrameCount) {
+    dynamicFrame = rState.rFrameCount;
+    dynamicUsed = 0;
+  }
+
+  const texels = (bones.length / 12) * 3;
+  const rows = Math.max(1, Math.ceil(texels / BONE_TEXTURE_WIDTH));
+  let tex = dynamicTextures[dynamicUsed];
+  if (tex === undefined || tex.image.height !== rows) {
+    tex?.dispose();
+    const data = new Float32Array(BONE_TEXTURE_WIDTH * rows * 4);
+    tex = new THREE.DataTexture(
+      data,
+      BONE_TEXTURE_WIDTH,
+      rows,
+      THREE.RGBAFormat,
+      THREE.FloatType,
+    );
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    dynamicTextures[dynamicUsed] = tex;
+  }
+
+  (tex.image.data as Float32Array).set(bones);
+  tex.needsUpdate = true;
+  dynamicUsed++;
+  return tex;
 }
