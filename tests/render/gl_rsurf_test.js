@@ -1375,3 +1375,11 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
     rOrigin.set(oldOrigin);
   }
 });
+
+Deno.test("r_drawworld 0 hides the world in single player only", () => {
+  assertEqual(gl_rsurf.rDrawWorldCheatSafe(1, 1), true);
+  assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 1), false);
+  // a multiplayer game ignores it, as QuakeSpasm's R_SetupView does
+  assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 4), true);
+  assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 16), true);
+});

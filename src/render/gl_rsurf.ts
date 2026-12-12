@@ -20,6 +20,7 @@ import { rOrigin, rRefdef } from "../core/draw/render.ts";
 import {
   gl_keeptjunctions,
   gl_texsort,
+  r_drawworld,
   r_mirroralpha,
   r_novis,
 } from "./glquake.ts";
@@ -355,9 +356,30 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
   rRecursiveWorldNode((node as MNode).children[side ? 0 : 1]);
 }
 
+/**
+ * Whether the world's surfaces, water and sky are drawn: r_drawworld 0 hides
+ * them, in single player only. Leaves are still marked and static entities
+ * stored, so entities draw as before.
+ * @see QuakeSpasm Quake/gl_rmain.c r_drawworld_cheatsafe
+ */
+export function rDrawWorldCheatSafe(
+  drawworld: number,
+  maxclients: number,
+): boolean {
+  return maxclients !== 1 || drawworld !== 0;
+}
+
 // rDrawWorld
 
-/** @see WinQuake/gl_rsurf.c R_DrawWorld */
+/**
+ * The world's surfaces, its water and its sky are all in the world group, so
+ * r_drawworld 0 (rDrawWorldCheatSafe) hides that group once the walk has
+ * stored the static entities, where QuakeSpasm returns early from
+ * R_DrawWorld, R_DrawWorld_Water, Sky_ProcessTextureChains and
+ * R_DrawWorld_ShowTris.
+ * @see WinQuake/gl_rsurf.c R_DrawWorld
+ * @see QuakeSpasm Quake/r_world.c R_DrawWorld
+ */
 export function rDrawWorld(): void {
   const clRef = rBound.rWorld;
   if (clRef === null || clRef.worldmodel === null) return;
@@ -379,7 +401,12 @@ export function rDrawWorld(): void {
 
   // create world group if needed
   const root = rEnsureWorldGroup();
-  root.visible = true; // rHideWorld may have hidden it
+  // rHideWorld may have hidden it
+  const cl = rBound.rFrame;
+  root.visible = rDrawWorldCheatSafe(
+    r_drawworld.value,
+    cl !== null ? cl.maxclients : 1,
+  );
 
   // Begin new water/sky frame: clear "this frame" set
   _waterMeshesThisFrame.clear();
