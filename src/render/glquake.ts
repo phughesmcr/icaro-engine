@@ -211,6 +211,12 @@ export const r_drawviewmodel: CvarDesc = {
   flags: URL_SAFE,
 };
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
+/**
+ * r_pos 1 prints the view's position and angles every frame, instead of
+ * r_speeds' line (QuakeSpasm and Ironwail gl_rmain.c).
+ * @see Ironwail Quake/gl_rmain.c r_pos
+ */
+export const r_pos: CvarDesc = { name: "r_pos", string: "0", value: 0 };
 export const r_fullbright: CvarDesc = {
   name: "r_fullbright",
   string: "0",
