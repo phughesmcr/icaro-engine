@@ -444,6 +444,12 @@ export class Entity {
   lerpfrac = 0;
   frame1time = 0;
   frame2time = 0;
+  /**
+   * The skin matrices (12 floats a joint) of the pose a CSQC program built
+   * for this entity, drawn instead of the model's animation; null for none.
+   * @see FTEQW engine/client/pr_csqc.c cs_getframestate skeletonindex
+   */
+  skelBones: Float32Array | null = null;
   /** `EFLAGS_VIEWMODEL` and `EFLAGS_EXTERIORMODEL`, of a CSQC entity */
   eflags = 0;
   /** Previous alias pose index for frame interpolation. */

@@ -40,6 +40,7 @@ import {
 import { sv_gravity } from "../common/phys_cvars.ts";
 import { modForName, modPointInLeaf } from "../model/model.ts";
 import { modLeafPVS } from "../model/mod_shared.ts";
+import { SkelFrameState } from "../model/mod_skel.ts";
 import { mod_brush, type Model } from "../model/mod_types.ts";
 import {
   DEF_SAVEGLOBAL,
@@ -97,6 +98,7 @@ import {
 } from "../server/world.ts";
 import { World, type WorldSource } from "../server/world_state.ts";
 import { cl } from "./client.ts";
+import { csqcSkelClear, csqcSkelEntityPose } from "./cl_csqc_skelobj.ts";
 import { csqcViewAdd } from "./cl_csqc_view.ts";
 
 /**
@@ -213,6 +215,7 @@ export function csqcEntsClear(): void {
   csqcModels.length = 1;
   csqcNameStrings.clear();
   csqcEntities.length = 0;
+  csqcSkelClear();
 }
 
 /** The world's areanodes, once the program's world edict is set */
@@ -900,14 +903,63 @@ function csqcBlendFrames(ed: Edict, e: Entity): void {
   e.lerpfrac = weights[second] / total;
 }
 
+const scratchFrameState = new SkelFrameState();
+
+/**
+ * An edict's frames, as a program sets them: `frame`, `frame2`, `lerpfrac`
+ * and the times of the two, and the bones before `basebone` (from 1) in the
+ * `baseframe` fields. With `RF_WEIRDFRAMETIMES` a time is the start time of
+ * its frame. Returns the edict's `renderflags`.
+ * @see FTEQW engine/client/pr_csqc.c cs_getframestate
+ */
+export function csqcReadFrameState(ed: Edict, fs: SkelFrameState): number {
+  const ext = qcvm.extfields;
+  const f = ed._floatView;
+  const rf = ext.renderflags >= 0 ? f[ext.renderflags] | 0 : 0;
+  const weird = (rf & RF_WEIRDFRAMETIMES) !== 0;
+  const time = weird ? prGlobalStruct().time : 0;
+
+  const reg = fs.reg;
+  reg.frame1 = ed.v.frame | 0;
+  reg.frame2 = ext.frame2 >= 0 ? f[ext.frame2] | 0 : 0;
+  const lerpfrac = ext.lerpfrac >= 0 ? f[ext.lerpfrac] : 0;
+  reg.lerp = lerpfrac < 0 ? 0 : lerpfrac > 1 ? 1 : lerpfrac;
+  reg.time1 = ext.frame1time >= 0 ? f[ext.frame1time] : 0;
+  reg.time2 = ext.frame2time >= 0 ? f[ext.frame2time] : 0;
+  if (weird) {
+    reg.time1 = time - reg.time1;
+    reg.time2 = time - reg.time2;
+  }
+
+  // the base frame covers the bones before the 1-based `basebone`
+  const basebone = ext.basebone >= 0 ? f[ext.basebone] | 0 : 0;
+  fs.endbone = basebone > 1 ? basebone - 1 : 0;
+  const base = fs.base;
+  if (fs.endbone > 0) {
+    base.frame1 = ext.baseframe >= 0 ? f[ext.baseframe] | 0 : 0;
+    base.frame2 = ext.baseframe2 >= 0 ? f[ext.baseframe2] | 0 : 0;
+    const baselerp = ext.baselerpfrac >= 0 ? f[ext.baselerpfrac] : 0;
+    base.lerp = baselerp < 0 ? 0 : baselerp > 1 ? 1 : baselerp;
+    base.time1 = ext.baseframe1time >= 0 ? f[ext.baseframe1time] : 0;
+    base.time2 = ext.baseframe2time >= 0 ? f[ext.baseframe2time] : 0;
+    if (weird) {
+      base.time1 = time - base.time1;
+      base.time2 = time - base.time2;
+    }
+  }
+  return rf;
+}
+
 /**
  * Adds the edict to the scene. Not added: a model that is not found, or a
  * full list.
  * Honoured: origin, angles (through an attachment), skin, frame, `frame2`,
  * `lerpfrac`, `frame1time`, `frame2time`, `alpha` (0 is the default),
- * `scale` (0 is 1) and `renderflags` `RF_VIEWMODEL`, `RF_EXTERNALMODEL` and
- * `RF_WEIRDFRAMETIMES`. `colormod` and the other `RF_*` flags are not drawn
- * yet. `.effects` is not copied, as in QSS.
+ * `scale` (0 is 1), `renderflags` `RF_VIEWMODEL`, `RF_EXTERNALMODEL` and
+ * `RF_WEIRDFRAMETIMES`, and on a model with bones `skeletonindex` and the
+ * `basebone` and `baseframe` fields (`cl_csqc_skelobj.ts`; the shadow and the
+ * culling sphere are still the animation's). `colormod` and the other `RF_*`
+ * flags are not drawn yet. `.effects` is not copied, as in QSS.
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_addentity_internal
  */
 function csqcAddEdict(ed: Edict): void {
@@ -919,7 +971,6 @@ function csqcAddEdict(ed: Edict): void {
   csqcAttach(ed, e.origin, e.angles);
   e.model = model;
   e.skinnum = ed.v.skin | 0;
-  e.frame = ed.v.frame | 0;
   e.effects = 0;
   e.colormap = 0;
   const alpha = ext.alpha >= 0 ? ed._floatView[ext.alpha] : 0;
@@ -927,21 +978,23 @@ function csqcAddEdict(ed: Edict): void {
   const scale = ext.scale >= 0 ? ed._floatView[ext.scale] : 0;
   e.scale = scale !== 0 ? entScaleEncode(scale) : ENTSCALE_DEFAULT;
   e.lerpflags = LERP_EXPLICIT | LERP_RESETANIM | LERP_RESETMOVE;
-  e.frame2 = ext.frame2 >= 0 ? ed._floatView[ext.frame2] | 0 : 0;
-  const lerpfrac = ext.lerpfrac >= 0 ? ed._floatView[ext.lerpfrac] : 0;
-  e.lerpfrac = lerpfrac < 0 ? 0 : lerpfrac > 1 ? 1 : lerpfrac;
-  e.frame1time = ext.frame1time >= 0 ? ed._floatView[ext.frame1time] : 0;
-  e.frame2time = ext.frame2time >= 0 ? ed._floatView[ext.frame2time] : 0;
+  const fs = scratchFrameState;
+  const rf = csqcReadFrameState(ed, fs);
+  e.frame = fs.reg.frame1;
+  e.frame2 = fs.reg.frame2;
+  e.lerpfrac = fs.reg.lerp;
+  e.frame1time = fs.reg.time1;
+  e.frame2time = fs.reg.time2;
   if (ext.lerpfrac3 >= 0 || ext.lerpfrac4 >= 0) csqcBlendFrames(ed, e);
+  csqcSkelEntityPose(
+    e,
+    model,
+    ext.skeletonindex >= 0 ? ed._floatView[ext.skeletonindex] : 0,
+    fs,
+  );
 
-  const rf = ext.renderflags >= 0 ? ed._floatView[ext.renderflags] | 0 : 0;
   e.eflags = (rf & RF_VIEWMODEL) !== 0 ? EFLAGS_VIEWMODEL : 0;
   if ((rf & RF_EXTERNALMODEL) !== 0) e.eflags |= EFLAGS_EXTERIORMODEL;
-  if ((rf & RF_WEIRDFRAMETIMES) !== 0) {
-    const time = prGlobalStruct().time;
-    e.frame1time = time - e.frame1time;
-    e.frame2time = time - e.frame2time;
-  }
   csqcViewAdd(e);
 }
 

@@ -124,6 +124,14 @@ export interface ExtFields {
   pmove_flags: number;
   tag_entity: number;
   tag_index: number;
+  // skeletons and the base frame (cl_csqc_skelobj.ts)
+  skeletonindex: number;
+  basebone: number;
+  baseframe: number;
+  baseframe2: number;
+  baseframe1time: number;
+  baseframe2time: number;
+  baselerpfrac: number;
 }
 
 function prNewExtfields(): ExtFields {
@@ -168,6 +176,13 @@ function prNewExtfields(): ExtFields {
     pmove_flags: -1,
     tag_entity: -1,
     tag_index: -1,
+    skeletonindex: -1,
+    basebone: -1,
+    baseframe: -1,
+    baseframe2: -1,
+    baseframe1time: -1,
+    baseframe2time: -1,
+    baselerpfrac: -1,
   };
 }
 

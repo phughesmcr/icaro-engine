@@ -887,6 +887,32 @@ interface AliasMaterialOptions {
   alphaTest?: number;
   hasLighting?: boolean;
   lerpEnabled?: boolean;
+  /** Skin on the GPU from a bone texture (MD5 and IQM models) */
+  skinned?: boolean;
+}
+
+/** Texels per row of a bone texture (`gl_skel.ts` builds it that wide). */
+export const BONE_TEXTURE_WIDTH = 1024;
+const BONE_TEXTURE_SHIFT = 10;
+
+// A 1x1 bone texture for a skinned material that has no model yet
+let _boneDummyTex: THREE.DataTexture | null = null;
+
+function _getBoneDummyTexture(): THREE.DataTexture {
+  if (_boneDummyTex === null) {
+    _boneDummyTex = new THREE.DataTexture(
+      new Float32Array([1, 0, 0, 0]),
+      1,
+      1,
+      THREE.RGBAFormat,
+      THREE.FloatType,
+    );
+    _boneDummyTex.minFilter = THREE.NearestFilter;
+    _boneDummyTex.magFilter = THREE.NearestFilter;
+    _boneDummyTex.generateMipmaps = false;
+    _boneDummyTex.needsUpdate = true;
+  }
+  return _boneDummyTex;
 }
 
 // Shared viewmodel depth node (maps perspective depth [0, 1] -> [0, 0.3],
@@ -917,6 +943,57 @@ function _aliasShadeDot(
   );
 }
 
+// Ironwail alias vertex shader skinning (r_alias.c, MD5 and IQM models):
+// each vertex's four influences are 3x4 matrices fetched from the bone
+// texture, three texels (rows) a matrix, for the two poses the entity is
+// between. The posed position and normal are the weighted sum of the
+// blended matrices applied to the bind-pose vertex. Joint indexes and weights
+// come as the float attributes boneIdx and boneWt (vec4).
+function _skinAliasVertex(
+  boneTex: TexNode,
+  basePose1: FloatUniform,
+  basePose2: FloatUniform,
+  lerp: FloatUniform,
+): { position: Vec3Node; normal: Vec3Node } {
+  const boneIdx = attribute("boneIdx", "vec4");
+  const boneWt = attribute("boneWt", "vec4");
+  const start1 = int(basePose1);
+  const start2 = int(basePose2);
+  const row = (texel: Node<"int">): Vec4Node =>
+    boneTex.load(
+      ivec2(
+        bitAnd(texel, BONE_TEXTURE_WIDTH - 1),
+        shiftRight(texel, BONE_TEXTURE_SHIFT),
+      ),
+    );
+
+  let m0: Vec4Node = vec4(0.0);
+  let m1: Vec4Node = vec4(0.0);
+  let m2: Vec4Node = vec4(0.0);
+  const idx = [boneIdx.x, boneIdx.y, boneIdx.z, boneIdx.w];
+  const wt = [boneWt.x, boneWt.y, boneWt.z, boneWt.w];
+  for (let k = 0; k < 4; k++) {
+    const joint3 = int(idx[k].add(0.5)).mul(3);
+    const a = start1.add(joint3);
+    const b = start2.add(joint3);
+    m0 = m0.add(mix(row(a), row(b), lerp).mul(wt[k]));
+    m1 = m1.add(mix(row(a.add(1)), row(b.add(1)), lerp).mul(wt[k]));
+    m2 = m2.add(mix(row(a.add(2)), row(b.add(2)), lerp).mul(wt[k]));
+  }
+
+  const p = positionLocal;
+  const position = vec3(
+    dot(m0.xyz, p).add(m0.w),
+    dot(m1.xyz, p).add(m1.w),
+    dot(m2.xyz, p).add(m2.w),
+  );
+  const n = normalLocal;
+  const skinned = vec3(dot(m0.xyz, n), dot(m1.xyz, n), dot(m2.xyz, n));
+  // a zero vector stays zero (md5SkinPose)
+  const normal = skinned.div(max(length(skinned), 1e-6));
+  return { position, normal };
+}
+
 /**
  * TSL MeshBasicNodeMaterial for Quake MDL alias models and Ironwail MD5
  * replacements:
@@ -943,6 +1020,12 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
   private _fullbrightMap: THREE.Texture | null = null;
   private _hasLighting = true;
   private _viewmodelDepth = false;
+  // GPU skinning (options.skinned): the bone texture and the first texel of
+  // the two poses the bones are blended between
+  private _skinned = false;
+  private _boneTexNode: TexNode | null = null;
+  private _uBasePose1: FloatUniform | null = null;
+  private _uBasePose2: FloatUniform | null = null;
 
   constructor(options: AliasMaterialOptions = {}) {
     const skinMap = options.map ?? null;
@@ -975,17 +1058,33 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     this._uLitEnabled = uniform(hasLighting ? 1 : 0);
     this._uLerp = uniform(1);
 
-    // GPU vertex pose lerp: pose1 (previous pose) -> positionLocal (current pose)
-    const pose1Pos = vec3(attribute("pose1", "vec3"));
-    this.positionNode = mix(pose1Pos, positionLocal, this._uLerp);
+    let shade: FloatNode;
+    if (options.skinned === true) {
+      this._skinned = true;
+      this._boneTexNode = texture(_getBoneDummyTexture(), uv());
+      this._uBasePose1 = uniform(0);
+      this._uBasePose2 = uniform(0);
+      const skin = _skinAliasVertex(
+        this._boneTexNode,
+        this._uBasePose1,
+        this._uBasePose2,
+        this._uLerp,
+      );
+      this.positionNode = skin.position;
+      shade = _aliasShadeDot(skin.normal, this._uShadeVector);
+    } else {
+      // GPU vertex pose lerp: pose1 (previous pose) -> positionLocal (current pose)
+      const pose1Pos = vec3(attribute("pose1", "vec3"));
+      this.positionNode = mix(pose1Pos, positionLocal, this._uLerp);
 
-    // GPU directional alias vertex lighting (lerped across pose1/pose2 normals)
-    const dot1 = _aliasShadeDot(
-      vec3(attribute("normal1", "vec3")),
-      this._uShadeVector,
-    );
-    const dot2 = _aliasShadeDot(normalLocal, this._uShadeVector);
-    const shade = mix(dot1, dot2, this._uLerp);
+      // GPU directional alias vertex lighting (lerped across pose1/pose2 normals)
+      const dot1 = _aliasShadeDot(
+        vec3(attribute("normal1", "vec3")),
+        this._uShadeVector,
+      );
+      const dot2 = _aliasShadeDot(normalLocal, this._uShadeVector);
+      shade = mix(dot1, dot2, this._uLerp);
+    }
     const litShade = clamp(this._uShadeColor.mul(shade), 0.0, 1.0).mul(
       this._uOverbrightModels,
     );
@@ -1116,6 +1215,34 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     this._hasLighting = enabled;
   }
 
+  /** Whether this material skins its vertices from a bone texture. */
+  get skinned(): boolean {
+    return this._skinned;
+  }
+
+  /** The bone texture the vertices are skinned from (skinned materials). */
+  get boneTexture(): THREE.Texture | null {
+    return this._boneTexNode !== null ? this._boneTexNode.value : null;
+  }
+
+  /**
+   * Points a skinned material at a bone texture and the two poses the
+   * entity is between: pose indexes into the texture, `numjoints` bones a
+   * pose, and `blend` of the second.
+   */
+  setBones(
+    boneTexture: THREE.Texture,
+    numjoints: number,
+    pose1: number,
+    pose2: number,
+    blend: number,
+  ): void {
+    this._boneTexNode!.value = boneTexture;
+    this._uBasePose1!.value = pose1 * numjoints * 3;
+    this._uBasePose2!.value = pose2 * numjoints * 3;
+    this._uLerp.value = blend;
+  }
+
   /** Enables or disables the viewmodel 0..0.3 depth compression. */
   setViewmodelDepth(enabled: boolean): void {
     if (this._viewmodelDepth === enabled) return;
@@ -1125,7 +1252,7 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
   }
 
   override clone(): this {
-    return new AliasMaterial().copy(this) as this;
+    return new AliasMaterial({ skinned: this._skinned }).copy(this) as this;
   }
 
   override copy(source: THREE.Material): this {
@@ -1147,6 +1274,10 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
       this._fullbrightMap = source._fullbrightMap;
       this._hasLighting = source._hasLighting;
       this._viewmodelDepth = source._viewmodelDepth;
+      this._skinned = source._skinned;
+      this._boneTexNode = source._boneTexNode;
+      this._uBasePose1 = source._uBasePose1;
+      this._uBasePose2 = source._uBasePose2;
       this.depthNode = source.depthNode;
       this.positionNode = source.positionNode;
       this.colorNode = source.colorNode;
@@ -1165,11 +1296,15 @@ export function glCreateAliasMaterial(
   return new AliasMaterial(options);
 }
 
-/** MD5 replacement models share the exact same pose-lerped GPU-lit pipeline. */
+/**
+ * Skeletal models (an MD5 replacement, an IQM) skin on the GPU, from a bone
+ * texture, in one pipeline of their own; their lighting, skins, fog and
+ * alpha are the .mdl material's.
+ */
 export function glCreateMD5Material(
   options: AliasMaterialOptions = {},
 ): AliasMaterial {
-  return new AliasMaterial(options);
+  return new AliasMaterial({ ...options, skinned: true });
 }
 
 // 5. Sprites, Particles & Additive Dlight Coronas
