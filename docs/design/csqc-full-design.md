@@ -764,6 +764,18 @@ compiler emits for its own targets:
   - So are DarkPlaces' `VF_*` 202 to 211, and its four-frame blending fields
     (`frame3`, `frame4`, `lerpfrac3`, `lerpfrac4`), which the alias path reads
     when present.
+  - As built: only the client loader accepts these headers (the server still
+    refuses them). Fields of the program that share a stock name and type move
+    to the engine's `entvars` offsets and the rest shift up, as FTE's
+    `QC_RegisterFieldVar` does; `self` and `time` are required, every other
+    global the engine reads is optional and reads as a spare slot when
+    missing. The header decides `VF_*` 201 to 211 (DarkPlaces' fog and
+    `VF_CLEARSCREEN`), `VF_MAINVIEW` and `VF_MINFPS_QUALITY`, and #326
+    (`drawcolorcodedstring`, with `^0` to `^9` and `^xRGB` codes). The
+    renderer blends two poses, so four-frame blends draw the two heaviest
+    frames. Not built: the dispatch of #8, #305, #309, #504, #513 and the
+    `findchain*_tofield` variants, and DarkPlaces' fog range, alpha and height
+    (kept for `getproperty`, not drawn).
 
 ## Files, URIs, packets and bindings
 

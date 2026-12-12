@@ -6,10 +6,14 @@ import { assert, assertEqual } from "../../support/assert.js";
 import {
   csqcView,
   csqcViewComputeRefdef,
+  csqcViewGetDarkplaces,
   csqcViewProject,
+  csqcViewResetDarkplaces,
   csqcViewScale,
+  csqcViewSetDarkplaces,
   csqcViewUnproject,
 } from "../../../src/core/client/cl_csqc_view.ts";
+import { fogGetState, fogUpdate } from "../../../src/core/draw/gl_fog.ts";
 import { rRefdef } from "../../../src/core/draw/render.ts";
 
 /** fn with the program's view set; the rest as clearscene leaves it */
@@ -112,4 +116,37 @@ Deno.test("csqc view: unproject at depth 0 is on the near plane", () => {
     near(out[1], 4, 0.01, "y");
     near(out[2], 0, 0.01, "z");
   });
+});
+
+Deno.test("DarkPlaces' VF_* 201 to 211 set the fog and are read back", () => {
+  const fog = fogGetState();
+  const saved = [fog.density, fog.red, fog.green, fog.blue];
+  try {
+    csqcViewResetDarkplaces();
+    const v = new Float32Array([0.5, 0.25, 0.125]);
+    const ret = new Float32Array(3);
+    assert(csqcViewSetDarkplaces(202, v), "density");
+    assert(csqcViewSetDarkplaces(203, v), "colour");
+    csqcViewGetDarkplaces(202, ret);
+    assertEqual(ret[0], 0.5);
+    csqcViewGetDarkplaces(203, ret);
+    assertEqual([ret[0], ret[1], ret[2]].join(), "0.5,0.25,0.125");
+    assert(csqcViewSetDarkplaces(205, new Float32Array([1])), "green");
+    csqcViewGetDarkplaces(203, ret);
+    assertEqual(ret[1], 1);
+    // what the engine does not draw is kept for getproperty
+    csqcViewGetDarkplaces(208, ret);
+    assertEqual(ret[0], 0, "start's default");
+    csqcViewSetDarkplaces(208, new Float32Array([64]));
+    csqcViewGetDarkplaces(208, ret);
+    assertEqual(ret[0], 64);
+    csqcViewGetDarkplaces(207, ret);
+    assertEqual(ret[0], 1, "alpha's default");
+    // a number DarkPlaces' header gives no meaning is not answered
+    assert(!csqcViewSetDarkplaces(212, v));
+    assert(!csqcViewGetDarkplaces(1, ret));
+  } finally {
+    fogUpdate(saved[0], saved[1], saved[2], saved[3], 0);
+    csqcViewResetDarkplaces();
+  }
 });

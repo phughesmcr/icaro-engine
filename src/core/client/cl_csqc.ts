@@ -1372,9 +1372,26 @@ function csqcBuiltins(): Builtin[] {
   return table;
 }
 
+let csqcForeignTable: Builtin[] | null = null;
+
+/**
+ * The table for a program built against FTE's or DarkPlaces' header, which
+ * give #326 to `drawcolorcodedstring` where QSS gives it to `drawstring`.
+ * Header-dependent numbers are decided here, once, not in each builtin.
+ */
+function csqcForeignBuiltins(): Builtin[] {
+  if (csqcForeignTable === null) {
+    csqcForeignTable = csqcBuiltins().slice();
+    csqcForeignTable[326] = pfClDrawcolorcodedstring;
+  }
+  return csqcForeignTable;
+}
+
 /** prInitBuiltins for the client's VM, which is active */
 function csqcInitBuiltins(): void {
-  qcvm.prBuiltins = csqcBuiltins();
+  qcvm.prBuiltins = qcvm.prHeaderKind === "profile" ?
+    csqcBuiltins() :
+    csqcForeignBuiltins();
   qcvm.prNumbuiltins = MAX_BUILTINS;
 
   // "= #0": no statements, parms or locals, bound by name
