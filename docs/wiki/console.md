@@ -48,20 +48,20 @@ behaviour). Sources: id (WinQuake/GLQuake), QS, IW, FTE. `if`, `serverinfo`,
 
 | Command | From | Status | Notes / PR |
 | --- | --- | --- | --- |
-| `cd` | id, QS | not planned | #TBD; drives a CD drive. `music`, `music_loop`, `music_pause`, `music_resume`, `music_stop` and `music_jump` play the soundtrack, as in Ironwail, which has no `cd` either (`cd_audio.ts`) |
-| `ban` | id | not planned | #TBD; id builds `NET_Ban_f` only with `BAN_TEST`. A client's `ban` line passes the server's filter as it did in id (`sv_user.ts`) |
-| `vid_describecurrentmode`, `vid_describemode`, `vid_describemodes`, `vid_forcemode`, `vid_nummodes`, `vid_testmode`, `vid_unlock` | id, IW | not planned | #TBD; list or set a video mode. A browser has none |
-| `joyadvancedupdate` | id | not planned | #TBD; Windows joystick set-up. `joy_*` cvars and the Gamepad API cover it |
-| `test`, `test2` | id | not planned | #TBD; debug stubs |
-| `envmap` | id | missing | #TBD; GLQuake's cube-map capture, for skyboxes. Needs a render-to-cube path |
-| `vid_restart` | IW | missing | #TBD; low value; not checked how Icaro applies video cvars |
-| `gl_info`, `hunk_print` | QS, IW | missing | #TBD; renderer and heap reports. A web version would print the adapter and heap size; low value |
-| `gl_describetexturemodes`, `maps_mod`, `menu_gamepad` | QS, IW | unchecked | #TBD; the comparison found no registration; low value |
-| `skies`, `skywind*`, `r_showbboxes_filter*` | IW | missing | #TBD; sky and bounding-box tooling; low value |
-| `setinfo`, `fullinfo`, `localinfo` | FTE | missing | #TBD; as `serverinfo`: no known content needs them |
-| `cprint` | FTE | missing | #TBD; exists only as a CSQC builtin (`cl_csqc.ts`) |
-| `rcon`, `setpass`, `ignore`, `sayone`, `demolist`, `easyrecord` | FTE | not planned | #TBD; remote console, chat and demo management for FTE's QuakeWorld-style servers; low value here |
-| QC debugger (`breakpoint*`, `watchpoint*`, `decompile`), QTV and MVD, SQL, VoIP | FTE | not planned | #TBD; tooling or features for FTE's own platform |
+| `cd` | id, QS | not planned | #1075; drives a CD drive. `music`, `music_loop`, `music_pause`, `music_resume`, `music_stop` and `music_jump` play the soundtrack, as in Ironwail, which has no `cd` either (`cd_audio.ts`) |
+| `ban` | id | not planned | #1075; id builds `NET_Ban_f` only with `BAN_TEST`. A client's `ban` line passes the server's filter as it did in id (`sv_user.ts`) |
+| `vid_describecurrentmode`, `vid_describemode`, `vid_describemodes`, `vid_forcemode`, `vid_nummodes`, `vid_testmode`, `vid_unlock` | id, IW | not planned | #1075; list or set a video mode. A browser has none |
+| `joyadvancedupdate` | id | not planned | #1075; Windows joystick set-up. `joy_*` cvars and the Gamepad API cover it |
+| `test`, `test2` | id | not planned | #1075; debug stubs |
+| `envmap` | id | missing | #1075; GLQuake's cube-map capture, for skyboxes. Needs a render-to-cube path |
+| `vid_restart` | IW | missing | #1075; low value; not checked how Icaro applies video cvars |
+| `gl_info`, `hunk_print` | QS, IW | missing | #1075; renderer and heap reports. A web version would print the adapter and heap size; low value |
+| `gl_describetexturemodes`, `maps_mod`, `menu_gamepad` | QS, IW | unchecked | #1075; the comparison found no registration; low value |
+| `skies`, `skywind*`, `r_showbboxes_filter*` | IW | missing | #1075; sky and bounding-box tooling; low value |
+| `setinfo`, `fullinfo`, `localinfo` | FTE | missing | #1075; as `serverinfo`: no known content needs them |
+| `cprint` | FTE | missing | #1075; exists only as a CSQC builtin (`cl_csqc.ts`) |
+| `rcon`, `setpass`, `ignore`, `sayone`, `demolist`, `easyrecord` | FTE | not planned | #1075; remote console, chat and demo management for FTE's QuakeWorld-style servers; low value here |
+| QC debugger (`breakpoint*`, `watchpoint*`, `decompile`), QTV and MVD, SQL, VoIP | FTE | not planned | #1075; tooling or features for FTE's own platform |
 
 ## Open issues
 
