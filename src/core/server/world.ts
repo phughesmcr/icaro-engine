@@ -1140,7 +1140,12 @@ export function inLadder(world: World, ent: Edict): boolean {
   ) !== null;
 }
 
-/** This could be a lot more efficient... */
+/**
+ * This could be a lot more efficient... Returns the entity that has `ent`
+ * stuck (the world when a trace names none), as Ironwail does, not always the
+ * world as id's: sv_gameplayfix_elevators needs to know the pusher.
+ * @see Ironwail Quake/world.c SV_TestEntityPosition
+ */
 export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
   const trace = svMove(
     world,
@@ -1153,7 +1158,7 @@ export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
   );
 
   if (trace.startsolid) {
-    return world.source.edicts![0];
+    return trace.ent ?? world.source.edicts![0];
   }
 
   return null;
@@ -1162,7 +1167,7 @@ export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
 // LINE TESTING IN HULLS
 
 // 1/32 epsilon to keep floating point happy
-const DIST_EPSILON = 0.03125;
+export const DIST_EPSILON = 0.03125;
 
 // svRecursiveHullCheck
 //

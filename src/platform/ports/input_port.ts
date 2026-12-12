@@ -64,6 +64,8 @@ interface InputPort {
   getKeyDest: () => KeyDest;
   getKeybindings: () => (string | null)[];
   // cmd & cvar & console
+  /** `comCheckParm`: the 1-based index of a command line parameter, or 0. */
+  checkParm: (parm: string) => number;
   cbufAddText: (text: string) => void;
   cmdAddCommand: (name: string, fn: () => void) => void;
   cmdArgc: () => number;
@@ -478,6 +480,7 @@ export const inputPort: InputPort = {
   getKeyDest: () => key_game,
   getKeybindings: () => [],
   // cmd & cvar & console
+  checkParm: (_parm: string) => 0,
   cbufAddText: (_text: string) => {},
   cmdAddCommand: (_name: string, _fn: () => void) => {},
   cmdArgc: () => 0,

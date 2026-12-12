@@ -7,6 +7,9 @@ const MISSION_PACKS = new Set(["-hipnotic", "-rogue", "-quoth"]);
 const BOOLEAN_ENGINE_FLAGS = new Set([
   "-nosound",
   "-nomouse",
+  "-condebug",
+  "-nojoy",
+  "-safe",
   "-developer",
 ]);
 const VALUE_ENGINE_FLAGS = new Set([
@@ -14,11 +17,32 @@ const VALUE_ENGINE_FLAGS = new Set([
   "-particles",
   "-max_edicts",
 ]);
+const WINDOW_MIN = 320;
+const WINDOW_MAX = 16384;
+
+// WinQuake flags that size C memory pools or pick a DOS/Windows driver. V8 has
+// no such pools, so they are accepted and dropped, and an old launch script
+// that passes them still runs.
+const IGNORED_FLAGS = new Set([
+  "-minmemory",
+  "-nocdaudio",
+  "-nolan",
+  "-noudp",
+  "-noipx",
+  "-stdvid",
+  "-dibonly",
+]);
+const IGNORED_VALUE_FLAGS = new Set([
+  "-heapsize",
+  "-zone",
+  "-surfcachesize",
+  "-cachedir",
+]);
 const RENDERER_BACKENDS = new Set(["webgpu", "webgl"]);
 
 /**
  * Parses desktop CLI arguments (without executable path).
- * Returns { basedir, lqMirror, base, renderer, argv, startupCommands,
+ * Returns { width, height (window size or null), basedir, lqMirror, base, renderer, argv, startupCommands,
  * trustedCertHashes, messages }.
  */
 export function Desktop_ParseArgs(rawArgs) {
@@ -30,6 +54,8 @@ export function Desktop_ParseArgs(rawArgs) {
   let lqMirror = null;
   let base = null;
   let renderer = null;
+  let width = null;
+  let height = null;
 
   const isNextOption = (token) =>
     token === undefined || /^[-+][A-Za-z]/.test(token);
@@ -50,6 +76,10 @@ export function Desktop_ParseArgs(rawArgs) {
       engineFlags.push(lower);
     } else if (BOOLEAN_ENGINE_FLAGS.has(lower)) {
       engineFlags.push(lower);
+    } else if (IGNORED_FLAGS.has(lower)) {
+      // Accepted, no effect
+    } else if (IGNORED_VALUE_FLAGS.has(lower)) {
+      takeValue();
     } else if (VALUE_ENGINE_FLAGS.has(lower)) {
       const val = takeValue();
       if (val === null) messages.push(arg + " needs a value");
@@ -58,6 +88,14 @@ export function Desktop_ParseArgs(rawArgs) {
       const val = takeValue();
       if (val !== null) engineFlags.push("-listen", val);
       else engineFlags.push("-listen");
+    } else if (lower === "-dedicated") {
+      // The desktop host is the game window; a dedicated server is
+      // server/game_server.ts. Take C's optional player count with it.
+      if (/^[0-9]+$/.test(String(rawArgs[i + 1]))) i++;
+      messages.push(
+        "Ignoring -dedicated: the desktop app is a client; " +
+          "run server/game_server.ts for a dedicated server",
+      );
     } else if (lower === "-base") {
       const val = takeValue();
       if (val === null) messages.push(arg + " needs a value");
@@ -83,6 +121,30 @@ export function Desktop_ParseArgs(rawArgs) {
           );
         }
       }
+    } else if (lower === "-width" || lower === "-height") {
+      const val = takeValue();
+      const n = val === null ? NaN : parseInt(val, 10);
+      if (n >= WINDOW_MIN && n <= WINDOW_MAX) {
+        if (lower === "-width") width = n;
+        else height = n;
+      } else {
+        messages.push(
+          arg + " needs a size of " + WINDOW_MIN + " to " + WINDOW_MAX,
+        );
+      }
+    } else if (lower === "-conheight") {
+      // The UI's virtual height (the scr_conheight command, at least 200).
+      const val = takeValue();
+      const n = val === null ? NaN : parseInt(val, 10);
+      if (n >= 200 && n <= WINDOW_MAX) {
+        startupCommands.push("scr_conheight " + n);
+      } else messages.push(arg + " needs a size of 200 to " + WINDOW_MAX);
+    } else if (lower === "-conwidth" || lower === "-bpp") {
+      // The UI's width follows its height and the window's shape; the colour
+      // depth is the display's.
+      if (takeValue() === null) messages.push(arg + " needs a value");
+    } else if (lower === "-window" || lower === "-w") {
+      // The desktop window always starts windowed.
     } else if (lower === "-certhash") {
       const val = takeValue();
       if (val === null) messages.push(arg + " needs a SHA-256 hash");
@@ -108,7 +170,15 @@ export function Desktop_ParseArgs(rawArgs) {
     base = "id1";
   }
 
+  // As QuakeSpasm: one given size sets the other at 4:3.
+  if (width !== null && height === null) height = Math.round(width * 3 / 4);
+  else if (height !== null && width === null) {
+    width = Math.round(height * 4 / 3);
+  }
+
   return {
+    width,
+    height,
     basedir,
     lqMirror,
     base,

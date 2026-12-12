@@ -197,6 +197,7 @@ import {
   csqcNetRows,
   csqcNetSignonBegun,
 } from "./cl_csqc_net.ts";
+import { csqcSkelRows } from "./cl_csqc_skel.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
 import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
@@ -1300,6 +1301,7 @@ function csqcBuiltins(): Builtin[] {
       csqcInputRows,
       csqcNetRows,
       csqcDeltaRows,
+      csqcSkelRows,
     ]
   ) {
     for (const [name, func, number] of rows) {

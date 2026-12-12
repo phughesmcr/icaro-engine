@@ -18,9 +18,10 @@ in a sandboxed window. `deno task desktop` builds and opens it.
 | Settings and saves as files in the app's data folder | Icaro | done | #341, #637 |
 | LibreQuake fetched by the app, or read from `-lqmirror` | Icaro | done | #499 |
 | Your own Quake folder, `-basedir` (read-only) | id | done | |
-| Command-line flags and `+` commands | id | partial | a fixed list of flags; others are ignored with a message |
+| Command-line flags and `+` commands | id | partial | a fixed list of flags: `-safe`, `-nosound`, `-nomouse` and `-nojoy` take effect; `-heapsize`, `-zone`, `-surfcachesize`, `-cachedir`, `-minmemory`, `-nolan`, `-noudp`, `-noipx`, `-nocdaudio`, `-stdvid` and `-dibonly` are accepted and ignored; others are ignored with a message. `-condebug`, `-dedicated` and the window-size flags are not yet ported |
 | `game <dir>` while running | QS, IW | missing | says to restart with `-game` |
 | `-renderer`, `-certhash` | Icaro | done | |
+| `-width`, `-height` (window size), `-conheight` (`scr_conheight`); `-window`, `-conwidth`, `-bpp` accepted | id, QS | done | the desktop window already starts windowed; the browser has no equivalent, so no URL parameters |
 | Installers or packaged builds | Icaro | missing | no packager is set up |
 
 ## Open issues

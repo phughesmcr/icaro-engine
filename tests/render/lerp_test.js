@@ -229,6 +229,43 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
   }
 });
 
+Deno.test("r_noshadow_list models get MOD_NOSHADOW, and a changed list takes effect without a reload", async () => {
+  const { r_noshadow_list } = await import("../../src/core/draw/render.ts");
+  const { MOD_NOSHADOW } = await import("../../src/core/model/mod_types.ts");
+  const oldList = r_noshadow_list.string;
+  try {
+    r_noshadow_list.string = quakeClientAssets.noShadowModels.join(",");
+    const hdr = makeHdr();
+    const laser = makeEntity("progs/laser.mdl");
+    const soldier = makeEntity("progs/soldier.mdl");
+    const ld = new LerpData();
+    frame(laser, hdr, 0, 10.0, ld);
+    frame(soldier, hdr, 0, 10.0, ld);
+    assertEqual(
+      (laser.model.flags & MOD_NOSHADOW) !== 0,
+      true,
+      "laser casts no shadow",
+    );
+    assertEqual(
+      soldier.model.flags & MOD_NOSHADOW,
+      0,
+      "soldier is not on the list",
+    );
+
+    r_noshadow_list.string = "progs/soldier.mdl";
+    frame(laser, hdr, 0, 10.1, ld);
+    frame(soldier, hdr, 0, 10.1, ld);
+    assertEqual(laser.model.flags & MOD_NOSHADOW, 0, "laser off the list");
+    assertEqual(
+      (soldier.model.flags & MOD_NOSHADOW) !== 0,
+      true,
+      "soldier on the list",
+    );
+  } finally {
+    r_noshadow_list.string = oldList;
+  }
+});
+
 Deno.test("nameInList matches whole comma-separated entries", () => {
   assertEqual(
     nameInList("progs/flame.mdl,progs/flame2.mdl", "progs/flame2.mdl"),

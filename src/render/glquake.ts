@@ -23,6 +23,7 @@ import type {
 import type { GpuTexture } from "../core/draw/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
 import type { AliasPoseTemplate, MD5Model } from "./gl_md5.ts";
+import type { SkelTemplate } from "./gl_skel.ts";
 import type { Node } from "three/webgpu";
 
 // RENDERER-SIDE SHAPES
@@ -110,6 +111,8 @@ export type RenderAliasHeader = AliasHdr & {
   _geoCache?: Map<number, AliasPoseTemplate> | null;
   _indexAttr?: THREE.BufferAttribute | null;
   _uvAttr?: THREE.BufferAttribute | null;
+  /** The bind-pose mesh and bone texture a skeletal model is skinned from */
+  _skelTemplate?: SkelTemplate | null;
   _materialCache?:
     | Map<GpuTexture | null, (AliasMaterial | null)[]>
     | null;
@@ -211,6 +214,12 @@ export const r_drawviewmodel: CvarDesc = {
   flags: URL_SAFE,
 };
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
+/**
+ * r_pos 1 prints the view's position and angles every frame, instead of
+ * r_speeds' line (QuakeSpasm and Ironwail gl_rmain.c).
+ * @see Ironwail Quake/gl_rmain.c r_pos
+ */
+export const r_pos: CvarDesc = { name: "r_pos", string: "0", value: 0 };
 export const r_fullbright: CvarDesc = {
   name: "r_fullbright",
   string: "0",
@@ -297,6 +306,17 @@ export const r_novis: CvarDesc = {
  * @see QuakeSpasm Quake/gl_rmain.c gl_clear
  */
 export const gl_clear: CvarDesc = { name: "gl_clear", string: "1", value: 1 };
+/**
+ * r_clearcolor: the palette index of the colour gl_clear fills the view with,
+ * default 2 and archived as in QuakeSpasm and Ironwail.
+ * @see QuakeSpasm Quake/gl_rmain.c r_clearcolor
+ */
+export const r_clearcolor: CvarDesc = {
+  name: "r_clearcolor",
+  string: "2",
+  value: 2,
+  archive: true,
+};
 export const gl_cull: CvarDesc = { name: "gl_cull", string: "1", value: 1 };
 export const gl_texsort: CvarDesc = {
   name: "gl_texsort",
@@ -371,10 +391,16 @@ export const gl_doubleeyes: CvarDesc = {
   value: 1,
   flags: URL_SAFE,
 };
+/**
+ * gl_max_size defaults to 0 (no cap) as in QuakeSpasm and Ironwail, not id's
+ * 1024, which downsizes larger textures. Deliberate deviation from
+ * WinQuake/gl_draw.c.
+ * @see QuakeSpasm Quake/gl_texmgr.c gl_max_size
+ */
 export const gl_max_size: CvarDesc = {
   name: "gl_max_size",
-  string: "1024",
-  value: 1024,
+  string: "0",
+  value: 0,
   flags: URL_SAFE,
 };
 export const gl_picmip: CvarDesc = {
@@ -476,11 +502,10 @@ export function glScaledTextureSize(
   let scaledWidth = width >> shift;
   let scaledHeight = height >> shift;
 
-  if (scaledWidth > gl_max_size.value) {
-    scaledWidth = gl_max_size.value | 0;
-  }
-  if (scaledHeight > gl_max_size.value) {
-    scaledHeight = gl_max_size.value | 0;
+  // 0 sets no cap (QuakeSpasm and Ironwail gl_texmgr.c)
+  if (gl_max_size.value > 0) {
+    if (scaledWidth > gl_max_size.value) scaledWidth = gl_max_size.value | 0;
+    if (scaledHeight > gl_max_size.value) scaledHeight = gl_max_size.value | 0;
   }
 
   _scaledSize.width = Math.max(1, scaledWidth);

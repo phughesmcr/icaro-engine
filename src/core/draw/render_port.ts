@@ -200,6 +200,11 @@ export interface ModelUploader {
   polyForUnlitSurface(s: MSurface): void;
   /** Builds packed vertex pose streams and triangle-strip/fan command lists for an alias model. */
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
+  /**
+   * Gives a skeletal model's header (an IQM's, built by `mod_iqm.ts`) its
+   * skin and its culling sphere.
+   */
+  loadSkelModel(mod: Model, hdr: AliasHdr): void;
   /** Parses an `.md5mesh` (and optional `.md5anim`) replacement into an `AliasHdr`. */
   loadMD5MeshModel(
     mod: Model,
@@ -216,6 +221,8 @@ export interface ModelUploader {
   fullbright(): number;
   /** Returns the current string value of `r_nolerp_list`. */
   nolerpList(): string;
+  /** Returns the current string value of `r_noshadow_list`. */
+  noshadowList(): string;
 }
 
 /** Map-lifetime and on-demand calls. */

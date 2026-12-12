@@ -173,11 +173,11 @@ function buildPlayerSkin(
   // port starts from the skin size and only ever shrinks.
   let scaledWidth = Math.min(
     inwidth,
-    gl_max_size.value < 512 ? gl_max_size.value : 512,
+    gl_max_size.value > 0 && gl_max_size.value < 512 ? gl_max_size.value : 512,
   );
   let scaledHeight = Math.min(
     inheight,
-    gl_max_size.value < 256 ? gl_max_size.value : 256,
+    gl_max_size.value > 0 && gl_max_size.value < 256 ? gl_max_size.value : 256,
   );
 
   // allow users to crunch sizes down even more if they want

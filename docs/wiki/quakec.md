@@ -50,7 +50,8 @@ as FTEQW's.
 | `checkbuiltin`, `builtin_find` | QSS, FTE | missing | |
 | `uri_get`, `digest_hex`, `isbackbuffered` | QSS, FTE | missing | |
 | `addprogs`, `externcall`, `sleep`, `fork`, `abort` | FTE | missing | |
-| `skel_*`, `shaderforname`, RGB `lightstyle` | FTE | missing | |
+| `skel_*` (create, build, bone queries and matrices, copy, delete), `skeletonindex`, the base-frame fields and the model events | FTE | partial | PR 19 (open); not the ragdoll builtins (Decision 5), `skel_mmap` or the `_ptr` ones |
+| `shaderforname`, RGB `lightstyle` | FTE | missing | |
 | `calltimeofday`, `stuffcmdflags`, `pointcontentsmask` | FTE | missing | |
 | `SV_PausedTic` | FTE | missing | |
 | The `GameCommand` entry point | QSS | missing | |
@@ -69,7 +70,7 @@ as FTEQW's.
 | The program's effects and sound: `sound`, `pointsound`, `localsound`, `ambientsound`, `stopsound`, `precache_sound`, `soundlength`, `SetListener`, `CSQC_Event_Sound` (the wire's sound, volume 0 to 255, can swallow it); `lightstyle`, `getlightstyle`, `getlightstylergb`; `particle`, `particleeffectnum` (the program's own effects are negative), `pointparticles`, `trailparticles`; `te_*` through the game module's `TempEntities.spawn` (the wire's own code, so the beams, explosions and sounds are the same), `te_muzzleflash`, `dynamiclight_add`/`adddynamiclight` (one frame) | QSS | partial | PR 7 of the full CSQC (1065); not yet: the DarkPlaces particle spawner (`initparticlespawner` to `spawnparticle`, the `particle_*` globals), `adddecal`, `dynamiclight_get`/`set`, `boxparticles`, `getsoundtime`, `getchannellevel`, `soundupdate`, `getsoundindex`, `soundnameforindex`, `particleeffectquery`, `te_bloodshower`, `te_explosionrgb`, `te_particlecube`, `effect` and the scripted-only `te_blood`, `te_spark`, `te_smallflash`, `te_plasmaburn`, `te_flamejet` (unbound, so `checkextension` stays false), `CSQC_Parse_TempEntity` (PR 9) |
 | The program's input and player physics: `CSQC_Input_Frame` (full programs; the `input_*` globals and `clientcommandframe`/`servercommandframe`, what it leaves is sent, angles included) and `getinputstate` (`input_*` for a move still held or the one in the making); `runstandardplayerphysics` on the client's own prediction (`cl_nqpmove`) with `.pmove_flags`; `setcursormode`/`getcursormode` (pointer lock released, `CSQC_InputEvent` `CSIE_MOUSEABS`), `CSIE_MOUSEDELTA` (swallows the look), `setsensitivityscaler`/`setsensitivityscale` (mouse, stick and touch look) | QSS | partial | PR 10 of the full CSQC (1067); not yet: `getmousepos`, `setmousepos`, `CL_RotateMoves` and `CSQC_Parse_SetAngles` (the revision-9 teleport turns the moves), gyroscope and axis events, `input_cursor_*`, `input_clienttime`, the VR `input_*`, `pmove_*` and `movevar_*` globals, `controller_*`/`gp_*` rumble and layout |
 | The engine's entities in the program: `deltalisten` (a listener per model name or `"*"`, run on a mirror edict of the frame's entity with `isnew`, a true return keeps the engine from drawing it; `RSES_NOLERP`/`NOROTATE`; mirrors freed through `CSQC_Ent_Remove` when an entity leaves the frame) and `getentity`/`getentityvec` (QSS's `GE_*` fields: origin, vectors, scale, alpha, colours of a player's pants and shirt, skin, model index, effects, frame, angles); full programs only | QSS, FTE | partial | PR 20 (deltalisten) open; not yet: the entity state Icaro doesn't keep (solid, velocity, `colormod`, glow, tags), `RSES_NOLIGHTS`/`NOTRAILS` (the engine's lights and trails still run), FTE's `GE_MINS` to `GE_LIGHT` |
-| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035), 5 (1053), 6 (1061), 7 (1065), 8 (1062), 9 (1064) and 10 (1067) merged; PR 20 (deltalisten) open | #1010 |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035), 5 (1053), 6 (1061), 7 (1065), 8 (1062), 9 (1064) and 10 (1067) merged; PR 18 (GPU skinning), PR 19 (`skel_*`, model events) and PR 20 (deltalisten) open; not yet: ragdoll (`skel_ragupdate`, `skel_set_bone_world`), `skel_mmap` and the `skel_*_ptr` builtins, so `FTE_CSQC_SKELETONOBJECTS` is not advertised | #1010 |
 
 Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
 gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
@@ -82,7 +83,7 @@ gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
 - **The rest:**
   - renderer work: 2D on the GPU, several scenes a frame, 3D over 2D, render
     targets, fonts, GPU skinning and IQM;
-  - 2D and FTE's 3D polygons, `skel_*` and `deltalisten`;
+  - 2D and FTE's 3D polygons and `deltalisten`;
   - downloading the server's `csprogs.dat`;
   - binding writes, files, `uri_get` and `sendpacket`, with rules for a
     downloaded program;

@@ -256,6 +256,7 @@ import {
   sv_friction,
   sv_gameplayfix_bouncedownslopes,
   sv_gameplayfix_creasevelocity,
+  sv_gameplayfix_elevators,
   sv_gameplayfix_entityground,
   sv_gameplayfix_maxvelocitylength,
   sv_gameplayfix_spawnbeforethinks,
@@ -361,6 +362,7 @@ export function svInit() {
   cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
   cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
   cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
+  cvarRegisterVariable(sv_gameplayfix_elevators);
   cvarRegisterVariable(sv_gameplayfix_entityground);
   cvarRegisterVariable(sv_gameplayfix_creasevelocity);
   cvarRegisterVariable(pm_bunnyspeedcap);
