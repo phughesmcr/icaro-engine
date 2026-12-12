@@ -636,10 +636,19 @@ export class KeySystem {
     // Quakespasm-Spiked CSQC_HandleKeyEvent: the client program may swallow a
     // key in the game, or any release. Deviation: Escape (above) and the
     // console's key are never offered, so a program cannot trap the player.
+    // FTEQW also gives a press the character it types (CSQC_InputEvent's
+    // second parameter, which Quakespasm-Spiked leaves 0).
     const csqcHook = this.state.csqcKeyHook;
     if (
       csqcHook !== null && (this.state.keyDest === key_game || !down) &&
-      !this.#isConsoleToggleKey(key) && csqcHook(down, key) === true
+      !this.#isConsoleToggleKey(key) &&
+      csqcHook(
+          down,
+          key,
+          down && key >= 32 && key < 127 ?
+            (this.state.shiftDown ? this.#keyShift[key] : key) :
+            0,
+        ) === true
     ) {
       return;
     }
