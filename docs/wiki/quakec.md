@@ -64,6 +64,11 @@ as FTEQW's.
 
 ## Open issues
 
+- FTE's `quakec/csqctest` draws a black world in its view: its view is at
+  the player's origin with angles 0 0 0, because Icaro has no `view_angles`
+  global and doesn't send `STAT_VIEWHEIGHT`, but neither explains the black
+  ([browser check](../browser-check-2026-12-12.md#fte-csqctest)).
+
 - Quoth and Copper haven't been run against the current `checkextension`
   answers. (unchecked)
 

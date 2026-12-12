@@ -69,6 +69,9 @@ Code cites these.
 - [browser-check-2026-12-11-webkit](browser-check-2026-12-11-webkit.md):
   Playwright's WebKit on both renderers and in rooms with Chromium; Firefox
   wouldn't start.
+- [browser-check-2026-12-12](browser-check-2026-12-12.md): `dev` once the
+  full CSQC plan had merged, on both renderers, with FTE's csqctest, AD,
+  Copper and netplay through the new `multicast`.
 
 ## Step numbers in code comments
 
