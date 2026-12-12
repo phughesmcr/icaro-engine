@@ -120,6 +120,7 @@ import {
   CSIE_MOUSEABS,
   inputRegisterPort,
 } from "../../platform/ports/input_port.ts";
+import type { Entity } from "../common/engine_defs.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { msgWriteByte, msgWriteString } from "../common/common.ts";
 import { hostError } from "../host/host.ts";
@@ -130,7 +131,22 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import { scenePolyClear } from "../draw/scene_poly.ts";
+import {
+  csqcDeltaActive,
+  csqcDeltaClear,
+  csqcDeltaEnd,
+  csqcDeltaLoad,
+  csqcDeltaRows,
+  csqcDeltaStart,
+  csqcDeltaUpdate,
+} from "./cl_csqc_delta.ts";
 import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
+import {
+  csqcDrawFlagged,
+  csqcPolyClear,
+  csqcPolyRows,
+} from "./cl_csqc_poly.ts";
 import {
   csqcInputClear,
   csqcInputFromGlobals,
@@ -144,6 +160,7 @@ import {
   csqcView,
   csqcViewAddEntities,
   csqcViewBeginFrame,
+  csqcViewBindTarget,
   csqcViewClearScene,
   csqcViewEndFrame,
   csqcViewProject,
@@ -177,8 +194,17 @@ import {
   VF_SIZE,
   VF_SIZE_X,
   VF_SIZE_Y,
+  VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
+  VF_VRBASEORIENTATION,
 } from "./cl_csqc_view.ts";
+import {
+  csqcTargetClear,
+  VF_ENVMAP,
+  VF_RT_DESTCOLOUR0,
+  VF_RT_SOURCECOLOUR,
+} from "./cl_csqc_target.ts";
+import { csqcSkinRows } from "./cl_csqc_skin.ts";
 import {
   csqcNet,
   csqcNetClear,
@@ -949,6 +975,7 @@ function csqcSetCanvas(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_clearscene
  */
 function pfClClearscene(): void {
+  csqcPolyClear();
   csqcViewClearScene(drawGetVirtualWidth(), drawGetVirtualHeight());
 }
 
@@ -1051,7 +1078,43 @@ function pfClSetproperty(): void {
     case VF_AFOV:
       v.afov = f;
       break;
+    case VF_SKYROOM_CAMERA:
+      // FTEQW: the skyroom is drawn from this place, whatever the map says,
+      // turned by an optional axis and angle
+      clFrame.skycamera.set(a);
+      if (qcvm.prArgc >= 4) {
+        clFrame.skyspin.set(prGlobalVector(OFS_PARM2));
+        clFrame.skyspin[3] = prGlobalFloat(OFS_PARM3);
+      } else {
+        clFrame.skyspin.fill(0);
+      }
+      clFrame.skycameraon = true;
+      break;
+    case VF_RT_DESTCOLOUR0:
+      csqcViewBindTarget(
+        prGlobalString(OFS_PARM1),
+        qcvm.prArgc >= 4,
+        qcvm.prArgc >= 3 ? prGlobalFloat(OFS_PARM2) : 1,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[0] : 0,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[1] : 0,
+      );
+      break;
+    case VF_VRBASEORIENTATION:
+      clFrame.vrbaseangles.set(a);
+      clFrame.vrbaseorigin.set(prGlobalVector(OFS_PARM2));
+      clFrame.vrbaseknown = true;
+      break;
     default:
+      if (prop >= VF_RT_SOURCECOLOUR && prop <= VF_ENVMAP) {
+        // nothing here samples them, or draws into more than one target
+        if (v.targetsIgnored === false) {
+          v.targetsIgnored = true;
+          conPrintf(
+            "setviewprop: only VF_RT_DESTCOLOUR0 is drawn into or from\n",
+          );
+        }
+        break;
+      }
       conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
       break;
   }
@@ -1144,6 +1207,12 @@ function pfClGetproperty(): void {
       break;
     case VF_MAXDIST:
       ret[0] = cvarVariableValue("gl_farclip");
+      break;
+    case VF_SKYROOM_CAMERA:
+      if (clFrame.skycameraon) ret.set(clFrame.skycamera);
+      break;
+    case VF_VRBASEORIENTATION:
+      if (clFrame.vrbaseknown) ret.set(clFrame.vrbaseangles);
       break;
     case VF_CL_VIEWANGLES:
       ret.set(cl.viewangles);
@@ -1257,15 +1326,15 @@ const csqcRows: [string, Builtin, number][] = [
   ["precache_pic", pfClPrecachePic, 317],
   ["drawgetimagesize", pfClDrawgetimagesize, 318],
   ["freepic", pfClFreepic, 319],
-  ["drawcharacter", pfClDrawcharacter, 320],
-  ["drawrawstring", pfClDrawrawstring, 321],
-  ["drawpic", pfClDrawpic, 322],
-  ["drawfill", pfClDrawfill, 323],
+  ["drawcharacter", csqcDrawFlagged(pfClDrawcharacter, 6, OFS_PARM5), 320],
+  ["drawrawstring", csqcDrawFlagged(pfClDrawrawstring, 6, OFS_PARM5), 321],
+  ["drawpic", csqcDrawFlagged(pfClDrawpic, 6, OFS_PARM5), 322],
+  ["drawfill", csqcDrawFlagged(pfClDrawfill, 5, OFS_PARM4), 323],
   ["drawsetcliparea", pfClDrawsetcliparea, 324],
   ["drawresetcliparea", drawResetClipping, 325],
-  ["drawstring", pfClDrawstring, 326],
+  ["drawstring", csqcDrawFlagged(pfClDrawstring, 6, OFS_PARM5), 326],
   ["stringwidth", pfClStringwidth, 327],
-  ["drawsubpic", pfClDrawsubpic, 328],
+  ["drawsubpic", csqcDrawFlagged(pfClDrawsubpic, 8, OFS_PARM7), 328],
   ["getstati", pfClGetstati, 330],
   ["getstatf", pfClGetstatf, 331],
   ["getstats", pfClGetstats, 332],
@@ -1319,6 +1388,9 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcPolyRows,
+      csqcSkinRows,
+      csqcDeltaRows,
       csqcUriRows,
       csqcInfoRows,
       csqcSkelRows,
@@ -1516,6 +1588,7 @@ export function clLoadCSProgsFrom(
     csqcSetWorld();
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
+    csqcDeltaLoad(csqc.full);
     csqcUriLoad(
       csqcFunction,
       downloaded,
@@ -1628,10 +1701,15 @@ function clClearCSProgs(): void {
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
   csqcNetClear();
+  csqcDeltaClear();
   csqcUriClear();
   csqcFxClear();
   csqcInputClear();
   csqcInfoClear();
+  csqcPolyClear();
+  scenePolyClear();
+  csqcTargetClear();
+  clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
@@ -1675,6 +1753,9 @@ function csqcSetHooks(): void {
     null;
   clState.csqcEntUpdate = csqcNet.entUpdate !== 0 ? csqcEntUpdateHook : null;
   clState.csqcEntRemove = csqcNet.entUpdate !== 0 ? csqcEntRemoveHook : null;
+  clState.csqcDeltaStart = csqc.full ? csqcDeltaStartHook : null;
+  clState.csqcDeltaUpdate = csqc.full ? csqcDeltaUpdateHook : null;
+  clState.csqcDeltaEnd = csqc.full ? csqcDeltaEndHook : null;
   clState.csqcParseEvent = csqcNet.parseEvent !== 0 ? csqcParseEventHook : null;
   clState.csqcParseTempEntity = csqcNet.parseTempEntity !== 0 ?
     csqcParseTempEntityHook :
@@ -1700,6 +1781,36 @@ function csqcEntRemoveHook(entnum: number): void {
   prSwitchQCVM(clQcvm);
   try {
     csqcNetEntRemove(entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaStart: a frame's engine entities begin */
+function csqcDeltaStartHook(): void {
+  if (csqcDeltaActive()) csqcDeltaStart();
+}
+
+/**
+ * clState.csqcDeltaUpdate: whether the program's `deltalisten` listener draws
+ * the engine's entity, so the engine does not
+ */
+function csqcDeltaUpdateHook(ent: Entity, entnum: number): boolean {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return false;
+  prSwitchQCVM(clQcvm);
+  try {
+    return csqcDeltaUpdate(ent, entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaEnd: the mirrors of entities that left the frame go */
+function csqcDeltaEndHook(): void {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcDeltaEnd();
   } finally {
     prSwitchQCVM(null);
   }

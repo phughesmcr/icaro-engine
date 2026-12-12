@@ -13,6 +13,7 @@
 // none behind an accessor: the entity loops read clNumvisedicts for every
 // entity they add.
 
+import type { Entity } from "../common/engine_defs.ts";
 import type { Renderer } from "../draw/render_port.ts";
 import type { InputCmd } from "./cl_csqc_input.ts";
 
@@ -132,6 +133,16 @@ interface ClState {
   /** Not in C: CSQC_Ent_Remove (or the free it stands for), with csqcEntUpdate */
   csqcEntRemove: ((entnum: number) => void) | null;
   /**
+   * Not in C: the frame's engine entities offered to the program's
+   * `deltalisten` listeners (cl_csqc_delta.ts): the start, each entity about
+   * to be added to the scene (true when the program draws it), the end.
+   * Set for a full program.
+   * @see FTEQW engine/client/pr_csqc.c CSQC_DeltaStart
+   */
+  csqcDeltaStart: (() => void) | null;
+  csqcDeltaUpdate: ((ent: Entity, entnum: number) => boolean) | null;
+  csqcDeltaEnd: (() => void) | null;
+  /**
    * Not in C: CSQC_Parse_Event, which reads the rest of its svcfte_cgamepacket
    * itself
    * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseServerMessage
@@ -173,6 +184,9 @@ export const clState: ClState = {
   csqcParseStuffCmd: null,
   csqcEntUpdate: null,
   csqcEntRemove: null,
+  csqcDeltaStart: null,
+  csqcDeltaUpdate: null,
+  csqcDeltaEnd: null,
   csqcParseEvent: null,
   csqcParseTempEntity: null,
   csqcUpdateView: null,

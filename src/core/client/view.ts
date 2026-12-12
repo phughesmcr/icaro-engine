@@ -1089,9 +1089,11 @@ export function vRenderView(): void {
  * The frame's 3D view from rRefdef and the scene list as they are: the part
  * of vRenderView after vCalcRefdef, which CSQC's renderscene runs too.
  * @param drawviewmodel whether the weapon model is drawn
+ * @param target the view is into a render target: the screen's tint, from
+ * the view's contents, stays as it was
  * @see WinQuake/view.c V_RenderView
  */
-export function vRenderScene(drawviewmodel: boolean): void {
+export function vRenderScene(drawviewmodel: boolean, target = false): void {
   if (clState.clRenderer === null) return;
 
   // The renderer reads these from the frame, not from client state
@@ -1108,7 +1110,8 @@ export function vRenderScene(drawviewmodel: boolean): void {
   // Deviation (engine-interfaces 4.5): the two calls now run before
   // rAnimateLight and the rFrameCount increment, not after.
   const contents = clState.clRenderer.beginView(rRefdef.vieworg);
-  if (contents !== 0) {
+  // a view into a render target leaves the screen's tint alone
+  if (contents !== 0 && target === false) {
     vSetContentsColor(contents);
     vCalcBlend();
   }
