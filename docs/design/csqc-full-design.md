@@ -455,6 +455,35 @@ QSS has only the 2D form: `PF_R_PolygonBegin` makes a 3D polygon a run error
   and vertices past it are dropped with one warning.
 - `addtrisoup_simple` takes a pointer to vertex structs, so it waits for PR 27.
 
+PR 12 as built (`cl_csqc_poly.ts`, `draw2d.ts`, `scene_poly.ts`,
+`gl_scenepoly.ts`):
+
+- A 2D polygon is a triangle fan appended to the 2D list: a triangle is a quad
+  whose fourth vertex repeats its third, so the list, its indices and the
+  pass are unchanged. Each batch has a blend mode (`D2D_BLEND_*`, alpha,
+  additive or modulate); the pass has a material a page and mode.
+- A 3D polygon is triangles in `scenePolyList`, in runs of one picture, blend
+  and culling (64 runs, 16384 vertices). `rDrawScenePolys` gives each run a
+  mesh over the list's buffers, depth-tested and not written, after the
+  entities and particles; the list is emptied by `clearscene` and the end of
+  the frame. The pictures are the 2D pass's pages. A polygon is seen from its
+  clockwise side, as Quake's faces are, unless `DRAWFLAG_TWOSIDED`.
+- `R_EndPolygonRibbon` is 3D only (a ribbon begun as 2D draws nothing). Its
+  width is the half width, in world units, as FTEQW's. It is drawn from both
+  sides, since which face looks at the view depends on the line's direction.
+- The 2D-or-3D guess of a DarkPlaces program waits for PR 28, which knows a
+  program's header. Until then the third argument, else `DRAWFLAG_2D`.
+- Texture coordinates are held to 0..1 (a picture is a rectangle of an atlas
+  page); FTE repeats them. Two vertices are not a line, as FTE draws them.
+- `drawline` takes its width in the program's pixels and draws that width
+  across the line (FTEQW ignores it; DarkPlaces thickens along an axis).
+  `drawrotpic_dp` follows DarkPlaces (`-angle`, the corner at `-org`), where
+  FTEQW's #329 adds `org` and turns the other way.
+- The optional `drawflag` of `drawpic`, `drawsubpic`, `drawfill`,
+  `drawstring`, `drawrawstring` and `drawcharacter` is read only when the
+  call has the argument, and, as FTEQW's `PF_SelectDPDrawFlag`, only additive
+  is drawn.
+
 ### Golden Rule #4
 
 - Per-frame state is preallocated: `viewprops` is one module object, `visedicts`
@@ -1543,13 +1572,13 @@ own layout, present in every program.
 | 303 | `setproperty` | QSS, FTE, DP | PR 4 |
 | 304 | `renderscene` | QSS, FTE, DP | PR 4 |
 | 305 | `dynamiclight_add`, `adddynamiclight`, `adddynamiclight2` | QSS, FTE, DP | PR 7; DarkPlaces' arguments: PR 28 |
-| 306 | `R_BeginPolygon` | QSS, FTE, DP | PR 12 |
-| 307 | `R_PolygonVertex` | QSS, FTE, DP | PR 12 |
-| 308 | `R_EndPolygon` | QSS, FTE, DP | PR 12 |
+| 306 | `R_BeginPolygon` | QSS, FTE, DP | built |
+| 307 | `R_PolygonVertex` | QSS, FTE, DP | built |
+| 308 | `R_EndPolygon` | QSS, FTE, DP | built |
 | 309 | `getproperty`, `getpropertyvec` | QSS, FTE, DP | PR 4; DarkPlaces' arguments: PR 28 |
 | 310 | `unproject`, `cs_unproject` | QSS, FTE, DP | PR 4 |
 | 311 | `project`, `cs_project` | QSS, FTE, DP | PR 4 |
-| 315 | `drawline` | FTE, DP | PR 12 |
+| 315 | `drawline` | FTE, DP | built |
 | 316 | `iscachedpic` | QSS, FTE, DP | built |
 | 317 | `precache_pic`, `precache_cubemap` | QSS, FTE, DP | `precache_pic`: built; `precache_cubemap`: PR 14 |
 | 318 | `drawgetimagesize`, `draw_getimagesize` | QSS, FTE, DP | built |
@@ -1563,7 +1592,7 @@ own layout, present in every program.
 | 326 | `drawstring`, `drawcolorcodedstring`, `drawcolorcodedstring2` | QSS, FTE, DP | built; DarkPlaces' arguments: PR 28 |
 | 327 | `stringwidth` | QSS, FTE | built |
 | 328 | `drawsubpic` | QSS, FTE | built |
-| 329 | `drawrotpic_dp` | FTE | PR 12 |
+| 329 | `drawrotpic_dp` | FTE | built |
 | 330 | `getstati` | QSS, FTE, DP | built |
 | 331 | `getstatf` | QSS, FTE, DP | built |
 | 332 | `getstats` | QSS, FTE, DP | built |
@@ -1824,8 +1853,8 @@ own layout, present in every program.
 | by name | `crossproduct` | QSS, FTE | built |
 | by name | `cvars_haveunsaved` | FTE | PR 15 |
 | by name | `digest_ptr` | FTE | PR 27 |
-| by name | `drawrotpic` | FTE | PR 12 |
-| by name | `drawrotsubpic` | FTE | PR 12 |
+| by name | `drawrotpic` | FTE | built |
+| by name | `drawrotsubpic` | FTE | built |
 | by name | `dynamiclight_spawnstatic` | FTE | PR 7 |
 | by name | `entityfieldref` | QSS, FTE | PR 6 |
 | by name | `entityprotection` | FTE | PR 6 |
@@ -1892,7 +1921,7 @@ own layout, present in every program.
 | by name | `processmodelevents` | FTE | PR 19 |
 | by name | `pushmove` | FTE | PR 6 |
 | by name | `queueaudio` | FTE | PR 16 |
-| by name | `R_EndPolygonRibbon` | FTE | PR 12 |
+| by name | `R_EndPolygonRibbon` | FTE | built |
 | by name | `r_readimage` | FTE | PR 14 |
 | by name | `r_uploadimage` | FTE | PR 14 |
 | by name | `readdouble` | QSS, FTE | PR 9 |

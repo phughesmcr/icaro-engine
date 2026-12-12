@@ -12,6 +12,7 @@ import { cvarVariableValue } from "../console/cvar.ts";
 import { drawGetCanvasScale } from "../draw/gl_draw.ts";
 import { scrDrawCrosshair } from "../draw/gl_screen.ts";
 import { rRefdef } from "../draw/render.ts";
+import { scenePolyClear } from "../draw/scene_poly.ts";
 import { gameClientState } from "../game/game_client.ts";
 import { vid } from "../../platform/vid_state.ts";
 import { cl, clVisedicts } from "./client.ts";
@@ -142,6 +143,7 @@ export function csqcViewEndFrame(): void {
   for (let i = count; i < used; i++) clVisedicts[i] = null;
   clState.clNumvisedicts = count;
   clFrame.drawworld = true;
+  scenePolyClear();
 }
 
 /**
@@ -153,6 +155,7 @@ export function csqcViewEndFrame(): void {
  */
 export function csqcViewClearScene(width: number, height: number): void {
   clState.clNumvisedicts = 0;
+  scenePolyClear();
 
   csqcView.minX = 0;
   csqcView.minY = 0;

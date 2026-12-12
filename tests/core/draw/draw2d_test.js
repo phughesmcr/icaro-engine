@@ -2,6 +2,7 @@
 
 import { assertEqual } from "../../support/assert.js";
 import {
+  D2D_B_BLEND,
   D2D_B_CH,
   D2D_B_CLIP,
   D2D_B_COUNT,
@@ -11,11 +12,17 @@ import {
   D2D_B_START,
   D2D_B_TEX,
   D2D_BATCH_INTS,
+  D2D_BLEND_ADD,
+  D2D_BLEND_ALPHA,
+  D2D_BLEND_MODULATE,
   D2D_MAX_QUADS,
   D2D_WHITE,
   d2dBeginFrame,
   d2dCreateImage,
+  d2dDrawFan,
   d2dDrawImage,
+  d2dDrawLine,
+  d2dDrawRotImage,
   d2dFillRect,
   d2dGetTexture,
   d2dList,
@@ -24,6 +31,7 @@ import {
   d2dResetClip,
   d2dRGBA,
   d2dSetAlpha,
+  d2dSetBlend,
   d2dSetClip,
   d2dSetScale,
   d2dWriteImage,
@@ -198,4 +206,132 @@ Deno.test("releasing a picture on its own page queues the page for the renderer"
   const small = d2dCreateImage(4, 4);
   d2dReleaseImage(small);
   assertEqual(d2dReleased.length, 0, "an atlas rectangle stays");
+});
+
+Deno.test("a blend mode splits batches and is kept in the batch", () => {
+  const image = d2dCreateImage(8, 8);
+  d2dBeginFrame(100, 80);
+  d2dDrawImage(image, 0, 0, 8, 8, 0, 0, 8, 8, D2D_WHITE);
+  d2dSetBlend(D2D_BLEND_ADD);
+  d2dDrawImage(image, 0, 0, 8, 8, 8, 0, 8, 8, D2D_WHITE);
+  d2dDrawImage(image, 0, 0, 8, 8, 16, 0, 8, 8, D2D_WHITE);
+  d2dSetBlend(D2D_BLEND_MODULATE);
+  d2dFillRect(0, 0, 4, 4, D2D_WHITE);
+  d2dSetBlend(99); // not a mode: the plain blend
+  d2dFillRect(0, 0, 4, 4, D2D_WHITE);
+  const modes = [];
+  for (let b = 0; b < d2dList.batchCount; b++) {
+    modes.push(d2dList.batches[b * D2D_BATCH_INTS + D2D_B_BLEND]);
+  }
+  assertEqual(
+    modes.join(),
+    [D2D_BLEND_ALPHA, D2D_BLEND_ADD, D2D_BLEND_MODULATE, D2D_BLEND_ALPHA]
+      .join(),
+    "a batch a run of one mode",
+  );
+  d2dBeginFrame(100, 80);
+  d2dFillRect(0, 0, 4, 4, D2D_WHITE);
+  assertEqual(
+    d2dList.batches[D2D_B_BLEND],
+    D2D_BLEND_ALPHA,
+    "a frame starts with the plain blend",
+  );
+});
+
+Deno.test("a polygon is a fan of triangles with a colour a vertex, its texture held to the picture", () => {
+  const image = d2dCreateImage(16, 16);
+  d2dBeginFrame(100, 80);
+  d2dSetScale(2);
+  // a pentagon: three triangles; the fifth vertex's s is out of range
+  const verts = new Float32Array([
+    0,
+    0,
+    0,
+    0,
+    10,
+    0,
+    1,
+    0,
+    14,
+    8,
+    1,
+    1,
+    5,
+    12,
+    0.5,
+    2,
+    -2,
+    6,
+    -1,
+    0.5,
+  ]);
+  const colors = new Uint32Array([
+    d2dRGBA(255, 0, 0, 255),
+    d2dRGBA(0, 255, 0, 255),
+    d2dRGBA(0, 0, 255, 255),
+    d2dRGBA(9, 9, 9, 255),
+    d2dRGBA(8, 8, 8, 255),
+  ]);
+  assertEqual(d2dDrawFan(image, verts, colors, 5), true);
+  assertEqual(d2dList.quads, 3, "n - 2 triangles");
+  // triangle 1 is vertices 0, 1, 2 with the fourth corner a repeat of the third
+  assertEqual(
+    quadPos(0).join(),
+    [0, 0, 20, 0, 28, 16, 28, 16].join(),
+    "scaled positions, the last repeated",
+  );
+  assertEqual(
+    Array.from(d2dList.color.subarray(0, 16)).join(),
+    [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255].join(),
+    "a colour each, the third again",
+  );
+  // the third triangle has vertices 0, 3, 4: the texture is clamped to 0..1
+  const tex = image.tex;
+  const v = (q, k) => [
+    d2dList.uv[q * 8 + k * 2] * tex.width - image.x,
+    d2dList.uv[q * 8 + k * 2 + 1] * tex.height - image.y,
+  ];
+  assertEqual(v(1, 2).join(), [8, 16].join(), "t 2 is held to 1");
+  assertEqual(v(2, 2).join(), [0, 8].join(), "s -1 is held to 0");
+  assertEqual(d2dDrawFan(image, verts, colors, 2), true, "two draw nothing");
+  assertEqual(d2dList.quads, 3);
+});
+
+Deno.test("a polygon without a picture is a flat colour on a white texel", () => {
+  d2dBeginFrame(100, 80);
+  const verts = new Float32Array([0, 0, 0, 0, 4, 0, 0, 0, 4, 4, 0, 0]);
+  const colors = new Uint32Array([D2D_WHITE, D2D_WHITE, D2D_WHITE]);
+  d2dDrawFan(null, verts, colors, 3);
+  const tex = d2dGetTexture(d2dList.batches[D2D_B_TEX]);
+  assertEqual(tex.atlas, true, "an atlas page's");
+  const u = d2dList.uv[0] * tex.width;
+  assertEqual(u, 1, "the middle of the white 2x2 block");
+  assertEqual(tex.pixels[0], 255, "white");
+});
+
+Deno.test("a line is a quad of its width centred on it, and a rotated picture turns about its pivot", () => {
+  d2dBeginFrame(100, 80);
+  d2dDrawLine(10, 10, 30, 10, 4, D2D_WHITE);
+  assertEqual(d2dList.quads, 1);
+  assertEqual(
+    quadPos(0).join(),
+    [10, 12, 30, 12, 30, 8, 10, 8].join(),
+    "two pixels each side",
+  );
+  d2dDrawLine(5, 5, 5, 5, 4, D2D_WHITE);
+  d2dDrawLine(5, 5, 9, 5, 0, D2D_WHITE);
+  assertEqual(d2dList.quads, 1, "no length or no width draws nothing");
+
+  const image = d2dCreateImage(8, 8);
+  d2dBeginFrame(100, 80);
+  // 90 degrees about (50, 40): the corner at (-4, -4) goes to (4, -4)
+  d2dDrawRotImage(image, 0, 0, 8, 8, 50, 40, -4, -4, 4, 4, 90, D2D_WHITE);
+  const p = quadPos(0).map((x) => Math.round(x));
+  assertEqual(
+    p.join(),
+    [54, 36, 54, 44, 46, 44, 46, 36].join(),
+    "turned a quarter, clockwise on the screen",
+  );
+  const u = (k) => Math.round(d2dList.uv[k] * image.tex.width - image.x);
+  assertEqual([u(0), u(2), u(4), u(6)].join(), [0, 8, 8, 0].join(), "texels");
 });

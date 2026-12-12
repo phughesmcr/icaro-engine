@@ -40,7 +40,7 @@ const MAX_ATLAS_PAGES = 4;
 export const D2D_WHITE = 0xffffffff;
 
 /** How many Int32s one batch takes in D2DList.batches */
-export const D2D_BATCH_INTS = 8;
+export const D2D_BATCH_INTS = 9;
 /** Offsets in a batch: the page's id */
 export const D2D_B_TEX = 0;
 /** 1 when the batch is clipped to the rectangle after it */
@@ -53,6 +53,16 @@ export const D2D_B_CH = 5;
 /** The first quad, and how many */
 export const D2D_B_START = 6;
 export const D2D_B_COUNT = 7;
+/** The blend mode (D2D_BLEND_*) */
+export const D2D_B_BLEND = 8;
+
+/** The blend modes. Src is the pixel drawn, dst the one under it. */
+/** src by its alpha, dst by one minus it */
+export const D2D_BLEND_ALPHA = 0;
+/** src times src alpha, plus dst (FTE's DRAWFLAG_ADDITIVE) */
+export const D2D_BLEND_ADD = 1;
+/** src times dst (DRAWFLAG_MODULATE) */
+export const D2D_BLEND_MODULATE = 2;
 
 /**
  * A page of pixels the renderer makes a GPU texture of. The renderer keeps its
@@ -297,6 +307,8 @@ export function d2dReleaseImage(image: D2DImage): void {
 
 let _scale = 1;
 let _alpha = 1;
+let _blend = D2D_BLEND_ALPHA;
+let _batchBlend = D2D_BLEND_ALPHA;
 let _clipOn = false;
 let _clipEmpty = false;
 let _cx = 0;
@@ -320,6 +332,7 @@ export function d2dBeginFrame(width: number, height: number): void {
   d2dList.height = height;
   _scale = 1;
   _alpha = 1;
+  _blend = D2D_BLEND_ALPHA;
   _clipOn = false;
   _clipEmpty = false;
   _clipSerial++;
@@ -346,6 +359,16 @@ export function d2dPassSkipped(): boolean {
 /** Pixels per virtual pixel for what is appended next */
 export function d2dSetScale(scale: number): void {
   _scale = scale;
+}
+
+/**
+ * How what is appended next is blended (D2D_BLEND_*); a frame starts with
+ * D2D_BLEND_ALPHA. An unknown mode is D2D_BLEND_ALPHA.
+ */
+export function d2dSetBlend(mode: number): void {
+  _blend = mode === D2D_BLEND_ADD || mode === D2D_BLEND_MODULATE ?
+    mode :
+    D2D_BLEND_ALPHA;
 }
 
 /**
@@ -399,7 +422,10 @@ function openBatch(texId: number): boolean {
     return false;
   }
 
-  if (texId === _curTex && _clipSerial === _batchSerial) return true;
+  if (
+    texId === _curTex && _clipSerial === _batchSerial &&
+    _blend === _batchBlend
+  ) return true;
 
   if (d2dList.batchCount >= D2D_MAX_BATCHES) {
     warnOverflow();
@@ -415,9 +441,11 @@ function openBatch(texId: number): boolean {
   batches[o + D2D_B_CH] = _ch;
   batches[o + D2D_B_START] = d2dList.quads;
   batches[o + D2D_B_COUNT] = 0;
+  batches[o + D2D_B_BLEND] = _blend;
   d2dList.batchCount++;
   _curTex = texId;
   _batchSerial = _clipSerial;
+  _batchBlend = _blend;
   return true;
 }
 
@@ -593,4 +621,197 @@ export function d2dFillRect(
   const u = 1 / tex.width;
   const v = 1 / tex.height;
   pushQuad(x, y, w, h, u, v, u, v, packColor(rgba));
+}
+
+// POLYGONS, LINES AND TURNED PICTURES
+//
+// What FTE's polygon, drawline and drawrotpic builtins append. A triangle is a
+// quad whose fourth vertex repeats its third, so the second of the quad's two
+// triangles has no area: the list, its indices and the renderer stay as they
+// are, at the cost of four vertices a triangle.
+
+// one quad: x, y of four vertices; s, t (0..1 of the page) and a colour each
+const _qp = new Float32Array(8);
+const _qs = new Float32Array(8);
+const _qc = new Uint32Array(4);
+
+/** Appends the quad in _qp, _qs and _qc to the open batch */
+function pushScratchQuad(): void {
+  const q = d2dList.quads;
+  const o = q * 8;
+  for (let i = 0; i < 8; i += 2) {
+    pos[o + i] = _qp[i] * _scale;
+    pos[o + i + 1] = _qp[i + 1] * _scale;
+  }
+  uv.set(_qs, o);
+  const c = q * 4;
+  color32[c] = _qc[0];
+  color32[c + 1] = _qc[1];
+  color32[c + 2] = _qc[2];
+  color32[c + 3] = _qc[3];
+  d2dList.quads = q + 1;
+  batches[(d2dList.batchCount - 1) * D2D_BATCH_INTS + D2D_B_COUNT]++;
+}
+
+/** The page a drawing with no picture (a fill) goes on, and its white texel */
+function whitePage(): number {
+  let texId = _curTex;
+  const cur = texId >= 0 ? pages[texId] : null;
+  if (cur === null || cur.atlas === false) {
+    if (atlasPages.length === 0) makeAtlasPage();
+    texId = atlasPages[0].tex.id;
+  }
+  return texId;
+}
+
+/**
+ * Appends a polygon as a triangle fan: n vertices of x, y, s, t in verts (four
+ * floats each, x and y in virtual pixels, s and t in fractions of the picture)
+ * and a colour each in colors. A null picture is a flat colour.
+ *
+ * Deviation: s and t are held to 0..1, where GL repeats (the picture is a
+ * rectangle of an atlas page).
+ * @returns false when the list could not hold it
+ * @see FTEQW engine/client/pr_csqc.c PF_R_PolygonEnd
+ */
+export function d2dDrawFan(
+  image: D2DImage | null,
+  verts: Float32Array,
+  colors: Uint32Array,
+  n: number,
+): boolean {
+  if (_clipEmpty || n < 3) return true;
+  const texId = image === null ? whitePage() : image.tex.id;
+  const tex = pages[texId]!;
+  let u0 = 1 / tex.width;
+  let v0 = 1 / tex.height;
+  let du = 0;
+  let dv = 0;
+  if (image !== null) {
+    u0 = image.x / tex.width;
+    v0 = image.y / tex.height;
+    du = image.width / tex.width;
+    dv = image.height / tex.height;
+  }
+
+  for (let i = 1; i + 1 < n; i++) {
+    if (!openBatch(texId)) return false;
+    for (let k = 0; k < 3; k++) {
+      const v = k === 0 ? 0 : i + k - 1;
+      const s = verts[v * 4 + 2];
+      const t = verts[v * 4 + 3];
+      _qp[k * 2] = verts[v * 4];
+      _qp[k * 2 + 1] = verts[v * 4 + 1];
+      _qs[k * 2] = u0 + (s > 0 ? (s < 1 ? s : 1) : 0) * du;
+      _qs[k * 2 + 1] = v0 + (t > 0 ? (t < 1 ? t : 1) : 0) * dv;
+      _qc[k] = packColor(colors[v]);
+    }
+    // the fourth vertex is the third again: a triangle
+    _qp[6] = _qp[4];
+    _qp[7] = _qp[5];
+    _qs[6] = _qs[4];
+    _qs[7] = _qs[5];
+    _qc[3] = _qc[2];
+    pushScratchQuad();
+  }
+  return true;
+}
+
+/**
+ * Appends a line of the given width between two points, in virtual pixels,
+ * the width across the line: a quad centred on it.
+ * @see FTEQW engine/client/r_2d.c R2D_Line
+ */
+export function d2dDrawLine(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  width: number,
+  rgba: number,
+): void {
+  if (_clipEmpty) return;
+  let dx = x1 - x0;
+  let dy = y1 - y0;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (!(len > 0) || !(width > 0)) return;
+  // half the width, turned a quarter
+  const h = width * 0.5 / len;
+  dx *= h;
+  dy *= h;
+  const texId = whitePage();
+  if (!openBatch(texId)) return;
+  const tex = pages[texId]!;
+  const u = 1 / tex.width;
+  const v = 1 / tex.height;
+  _qp[0] = x0 - dy;
+  _qp[1] = y0 + dx;
+  _qp[2] = x1 - dy;
+  _qp[3] = y1 + dx;
+  _qp[4] = x1 + dy;
+  _qp[5] = y1 - dx;
+  _qp[6] = x0 + dy;
+  _qp[7] = y0 - dx;
+  for (let i = 0; i < 8; i += 2) {
+    _qs[i] = u;
+    _qs[i + 1] = v;
+  }
+  const c = packColor(rgba);
+  _qc[0] = c;
+  _qc[1] = c;
+  _qc[2] = c;
+  _qc[3] = c;
+  pushScratchQuad();
+}
+
+/**
+ * Appends a rectangle of a picture turned about a pivot. The rectangle's
+ * corners are (minX, minY) and (maxX, maxY) from the pivot, before the turn;
+ * (sx, sy, sw, sh) are the texels it shows. The angle is in degrees and turns
+ * the way the picture's top goes towards its right (clockwise on the screen).
+ * @see FTEQW engine/client/r_2d.c R2D_Image2dQuad
+ */
+export function d2dDrawRotImage(
+  image: D2DImage,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  pivotX: number,
+  pivotY: number,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  degrees: number,
+  rgba: number,
+): void {
+  if (_clipEmpty || sw === 0 || sh === 0) return;
+  if (!openBatch(image.tex.id)) return;
+  const rad = degrees * (Math.PI / 180);
+  const cs = Math.cos(rad);
+  const sn = Math.sin(rad);
+  const tex = image.tex;
+  const invX = 1 / tex.width;
+  const invY = 1 / tex.height;
+  const u0 = (image.x + sx) * invX;
+  const v0 = (image.y + sy) * invY;
+  const u1 = (image.x + sx + sw) * invX;
+  const v1 = (image.y + sy + sh) * invY;
+
+  // top left, top right, bottom right, bottom left
+  for (let k = 0; k < 4; k++) {
+    const lx = k === 1 || k === 2 ? maxX : minX;
+    const ly = k >= 2 ? maxY : minY;
+    _qp[k * 2] = pivotX + lx * cs - ly * sn;
+    _qp[k * 2 + 1] = pivotY + lx * sn + ly * cs;
+    _qs[k * 2] = k === 1 || k === 2 ? u1 : u0;
+    _qs[k * 2 + 1] = k >= 2 ? v1 : v0;
+  }
+  const c = packColor(rgba);
+  _qc[0] = c;
+  _qc[1] = c;
+  _qc[2] = c;
+  _qc[3] = c;
+  pushScratchQuad();
 }

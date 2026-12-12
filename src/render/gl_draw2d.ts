@@ -23,6 +23,7 @@ import * as THREE from "three";
 import { type NodeMaterial, RenderTarget } from "three/webgpu";
 import { uniform } from "three/tsl";
 import {
+  D2D_B_BLEND,
   D2D_B_CH,
   D2D_B_CLIP,
   D2D_B_COUNT,
@@ -68,7 +69,8 @@ interface Draw2DPass {
 
 interface GpuPage {
   texture: THREE.DataTexture;
-  material: NodeMaterial;
+  /** By D2D_BLEND_* mode, each made when a batch first uses it */
+  materials: (NodeMaterial | undefined)[];
   /** The page's version that was uploaded */
   version: number;
 }
@@ -139,7 +141,7 @@ function batchMesh(p: Draw2DPass, k: number): THREE.Mesh {
 }
 
 /** The page's GPU texture and material, made on first use */
-function gpuPage(p: Draw2DPass, id: number): GpuPage | null {
+function gpuPage(id: number): GpuPage | null {
   const page = d2dGetTexture(id);
   if (page === null) return null;
 
@@ -161,7 +163,7 @@ function gpuPage(p: Draw2DPass, id: number): GpuPage | null {
     texture.needsUpdate = true;
     gpu = {
       texture,
-      material: glCreateDraw2DMaterial(texture, p.uSize),
+      materials: [undefined, undefined, undefined],
       version: page.version,
     };
     gpuPages[id] = gpu;
@@ -172,6 +174,15 @@ function gpuPage(p: Draw2DPass, id: number): GpuPage | null {
   return gpu;
 }
 
+/**
+ * The GPU texture of a 2D page, for the scene's polygons (gl_scenepoly.ts), or
+ * null once the page is released.
+ */
+export function rDraw2DPageTexture(id: number): THREE.DataTexture | null {
+  const gpu = gpuPage(id);
+  return gpu === null ? null : gpu.texture;
+}
+
 /** Frees the GPU side of the pages that were released */
 function dropReleased(): void {
   for (let i = 0; i < d2dReleased.length; i++) {
@@ -179,7 +190,7 @@ function dropReleased(): void {
     const gpu = gpuPages[id];
     if (gpu !== undefined) {
       gpu.texture.dispose();
-      gpu.material.dispose();
+      for (const m of gpu.materials) m?.dispose();
       gpuPages[id] = undefined;
     }
   }
@@ -353,7 +364,7 @@ export function rDraw2D(): void {
   // (a render pass on WebGPU) is the pass's main one
   for (let b = 0; b < batchCount; b++) {
     const o = b * D2D_BATCH_INTS;
-    const gpu = gpuPage(p, batches[o + D2D_B_TEX]);
+    const gpu = gpuPage(batches[o + D2D_B_TEX]);
     if (gpu === null) continue; // its page was released
 
     const clip = batches[o + D2D_B_CLIP] !== 0;
@@ -382,8 +393,14 @@ export function rDraw2D(): void {
       _gy1 = y1;
     }
 
+    const blend = batches[o + D2D_B_BLEND];
+    let material = gpu.materials[blend];
+    if (material === undefined) {
+      material = glCreateDraw2DMaterial(gpu.texture, p.uSize, blend);
+      gpu.materials[blend] = material;
+    }
     const mesh = batchMesh(p, _groupCount++);
-    mesh.material = gpu.material;
+    mesh.material = material;
     mesh.geometry.setDrawRange(
       batches[o + D2D_B_START] * 6,
       batches[o + D2D_B_COUNT] * 6,

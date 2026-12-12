@@ -146,6 +146,7 @@ import {
 } from "./gl_rlight.ts";
 import { skyroom, skySkyRoomView } from "./gl_sky.ts";
 import { rSetSkyMask, rTakeSkySeen } from "./gl_skychain.ts";
+import { rDrawScenePolys } from "./gl_scenepoly.ts";
 import { _waterMeshesThisFrame } from "./gl_surf_state.ts";
 import {
   aliasLerpData,
@@ -1776,6 +1777,8 @@ function rRenderScene(inSkyRoom = false): void {
   // Deviation: Quakespasm-Spiked skips these with drawworld 0; the scene keeps
   // the last frame's particle meshes, so they are drawn and move on
   rDrawParticles();
+
+  if (rState.scene !== null) rDrawScenePolys(rState.scene);
 }
 
 // The last view saw sky from outside a solid leaf, so this one draws the
