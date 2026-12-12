@@ -48,8 +48,8 @@ Code cites these.
   there.
 - [intro-design](design/intro-design-2026-12.md): the HTML launcher and first
   run.
-- [stage-7-entity-store](design/stage-7-entity-store.md): one entity table
-  for QuakeC and a TypeScript game API.
+- [stage-7-entity-store](design/stage-7-entity-store.md): one edict word
+  block for QuakeC and a TypeScript game API.
 
 ## Reviews and measurements
 
