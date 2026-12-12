@@ -72,6 +72,11 @@ live room behind the launcher, in place of the still, was left for later.
 
 ## Design notes
 
+- Client flags: `?base=librequake|id1|rerelease|icaro`, and `?game=<dir>` (repeat it to stack directories, in mount order). Desktop: `-base`. URL parameters use an explicit allowlist.
+- Dev servers in `.claude/launch.json`: `static`, `client-worker` (`8788`), and `lobby` (`4433`, needs `server/{cert,key}.pem`).
+- Launcher art (backdrops, PNG icons, iOS launch images) is drawn by `base/gen/launcher_art.js` and never committed. The dev server builds it in memory, so restart it after changing its sources; `client-build` writes it into `dist/`.
+
+
 [librequake-content](../librequake-content.md) (the launcher's rules, storage,
 hosting, CSP); [intro-design](../design/intro-design-2026-12.md);
 [`web/worker`](../../web/worker/README.md) (hosting and headers).
