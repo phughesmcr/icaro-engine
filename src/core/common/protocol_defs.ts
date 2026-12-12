@@ -73,7 +73,9 @@ export const PROTOCOL_ICARO = 1015;
 // Revision 12 adds ICARO_EXT_CSDOWNLOAD and ICARO_EXT_CSPROGS: a client that
 // doesn't have the program the hello names asks for it, and the server answers
 // with that file in chunks.
-export const ICARO_REVISION = 12;
+// Revision 13 adds ICARO_EXT_PACKET: the client program's sendpacket, a
+// string for the server program's SV_ParseConnectionlessPacket.
+export const ICARO_REVISION = 13;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
@@ -516,6 +518,16 @@ export const ICARO_EXT_CSDOWNLOAD = 0x0006;
 // bytes, says the server won't send it.
 export const ICARO_EXT_CSPROGS = 0x0006;
 export const CSPROGS_REFUSED = 0xffffffff;
+// ICARO_EXT_PACKET (clc_icaro_ext, revision 13): the bytes of one packet, at
+// most ICARO_PACKET_MAX. The client program's sendpacket is FTE's out-of-band
+// UDP packet to the server it is connected to; here it rides the game
+// connection, and the server hands it to SV_ParseConnectionlessPacket.
+export const ICARO_EXT_PACKET = 0x0007;
+/** The longest packet: a QC temp string, with its NUL, is 1024 (PR 25) */
+export const ICARO_PACKET_MAX = 1023;
+/** The packets a client may send a second, and how many at once (PR 25) */
+export const ICARO_PACKET_RATE = 10;
+export const ICARO_PACKET_BURST = 10;
 /** The most bytes of a csprogs.dat sent or accepted (8 MB, PR 21) */
 export const CSPROGS_MAX_BYTES = 8 * 1024 * 1024;
 /** The bytes of csprogs.dat in one ICARO_EXT_CSPROGS */

@@ -52,6 +52,7 @@ import { rRefdef } from "../../../src/core/draw/render.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { comBlockChecksum } from "../../../src/core/common/mdfour.ts";
 import {
+  clc_icaro_ext,
   clc_stringcmd,
   clcfte_qcrequest,
   CSQC_ENT_REMOVE,
@@ -2318,4 +2319,106 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
   } finally {
     [cls.state, cls.signon, cls.demoplayback] = saved;
   }
+});
+
+// sendpacket (#242, cl_csqc_net.ts): FTE's out-of-band packet, here only to
+// the connected server and on the game connection
+
+async function withPacketConnection(fn) {
+  const { prAppendString } = await import(
+    "../../../src/core/progs/progs.ts"
+  );
+  const { hostTiming } = await import(
+    "../../../src/core/host/host_state.ts"
+  );
+  const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon];
+  const realtime = hostTiming.realtime;
+  cls.state = ca_connected;
+  cls.demoplayback = false;
+  cls.signon = SIGNONS;
+  cls.netcon = { address: "wss://Game.Example:4455/" };
+  const message = [cls.message.data, cls.message.maxsize, cls.message.cursize];
+  cls.message.data = new Uint8Array(2048);
+  cls.message.maxsize = 2048;
+  cls.message.cursize = 0;
+  try {
+    load({ CSQC_Init: [], CSQC_DrawHud: [] });
+    // a call's parms: strings, in order
+    const send = (...parms) => {
+      prSwitchQCVM(clQcvm);
+      try {
+        parms.forEach((p, k) => {
+          clQcvm.prGlobalsInt[OFS_PARM0 + k * 3] = prAppendString(p);
+        });
+        clQcvm.prArgc = parms.length;
+        clQcvm.prBuiltins[242]();
+        return clQcvm.prGlobalsFloat[OFS_RETURN];
+      } finally {
+        prSwitchQCVM(null);
+      }
+    };
+    fn(send, (t) => hostTiming.realtime = t);
+  } finally {
+    [cls.state, cls.signon, cls.demoplayback, cls.netcon] = saved;
+    [cls.message.data, cls.message.maxsize, cls.message.cursize] = message;
+    hostTiming.realtime = realtime;
+    clShutdownCSProgs();
+  }
+}
+
+Deno.test("csqc net: sendpacket writes the joined content as an ICARO_EXT_PACKET to the connected server", async () => {
+  await withPacketConnection((send, at) => {
+    at(1000);
+    const bytes = sent(() => {
+      // the scheme, the case and a closing slash don't tell servers apart
+      assertEqual(send("game.example:4455", "get", "info \xe9"), 0, "sent");
+    });
+    assertEqual(
+      bytes.join(),
+      [clc_icaro_ext, 7, 0, 9, 0, ...text("getinfo \xe9").slice(0, -1)].join(),
+      "the escape, its id and length, and the bytes",
+    );
+  });
+});
+
+Deno.test("csqc net: sendpacket refuses another address, a long packet, no signon and a demo", async () => {
+  await withPacketConnection((send, at) => {
+    at(1000);
+    const none = sent(() => {
+      assertEqual(send("10.0.0.1:4455", "x"), 1, "NETERR_NOROUTE");
+      assertEqual(send("game.example:4456", "x"), 1, "another port");
+      assertEqual(send("game.example:4455", "x".repeat(1024)), 3, "MTU");
+      cls.signon = 0;
+      assertEqual(send("game.example:4455", "x"), 2, "before signon");
+      cls.signon = SIGNONS;
+      cls.demoplayback = true;
+      assertEqual(send("game.example:4455", "x"), 2, "in a demo");
+      cls.demoplayback = false;
+    });
+    assertEqual(none.length, 0, "nothing was written");
+    const max = sent(() => {
+      assertEqual(send("game.example:4455", "x".repeat(1023)), 0, "1023 is");
+    });
+    assertEqual(max.length, 5 + 1023);
+  });
+});
+
+Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", async () => {
+  await withPacketConnection((send, at) => {
+    at(2000);
+    const sentCount = (n) => {
+      let ok = 0;
+      sent(() => {
+        for (let i = 0; i < n; i++) {
+          if (send("game.example:4455", "x") === 0) ok++;
+        }
+      });
+      return ok;
+    };
+    assertEqual(sentCount(25), 10, "the burst");
+    at(2000.5);
+    assertEqual(sentCount(25), 5, "half a second of the rate");
+    at(2000.5);
+    sent(() => assertEqual(send("game.example:4455", "x"), 4, "CLOGGED"));
+  });
 });
