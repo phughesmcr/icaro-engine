@@ -161,7 +161,7 @@ import {
   csqcDeltaStart,
   csqcDeltaUpdate,
 } from "./cl_csqc_delta.ts";
-import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
+import { csqcFxClear, csqcFxRows, csqcLightsUpdate } from "./cl_csqc_fx.ts";
 import {
   csqcDrawFlagged,
   csqcPolyClear,
@@ -2143,6 +2143,7 @@ function csqcParseTempEntityHook(): boolean {
 /** clState.csqcUpdateView: whether the program drew the frame's view */
 function csqcUpdateView(): boolean {
   if (clCanUpdateCSQCView() === false) return false;
+  csqcLightsUpdate();
   clUpdateCSQCView();
   return true;
 }

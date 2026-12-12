@@ -15,7 +15,10 @@ import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
 } from "../../../src/core/client/cl_csqc.ts";
-import { csqcListener } from "../../../src/core/client/cl_csqc_fx.ts";
+import {
+  csqcLightsUpdate,
+  csqcListener,
+} from "../../../src/core/client/cl_csqc_fx.ts";
 import {
   cl,
   clDlights,
@@ -73,6 +76,8 @@ const N = {
   ambientsound: 74,
   localsound: 177,
   dynamiclight_add: 305,
+  dynamiclight_get: 372,
+  dynamiclight_set: 373,
   particleeffectnum: 335,
   pointparticles: 337,
   trailparticles: 336,
@@ -101,6 +106,7 @@ function load() {
       "stopsound",
       "te_muzzleflash",
       "adddynamiclight",
+      "dynamiclight_spawnstatic",
     ]
   ) w.builtin(name, 0);
   w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
@@ -308,6 +314,76 @@ Deno.test("dynamiclight_add makes a light for the frame", () =>
     assertEqual(dl.color[1], 0);
     assertEqual(dl.die, cl.time, "this frame's");
     assert(clDlights.filter((d) => d.radius > 0).length >= before);
+  }));
+
+Deno.test("dynamiclight_set, _get and _spawnstatic keep lights the program draws every frame", () =>
+  withProgram(() => {
+    const spawnstatic = byName("dynamiclight_spawnstatic");
+    assertEqual(bi(N.dynamiclight_get, -1, -1).f, 0, "no lights yet");
+    assertEqual(bi(N.dynamiclight_get, 5, 2).i, 0, "no light 5");
+
+    const a = bi(spawnstatic, { v: [10, 20, 30] }, 300, { v: [1, 0.5, 0] }).f;
+    assertEqual(a, 0);
+    assertEqual(bi(N.dynamiclight_get, a, 2).f, 300, "LFIELD_RADIUS");
+    assertEqual(bi(N.dynamiclight_get, a, 0).v[2], 30, "LFIELD_ORIGIN");
+    assertEqual(bi(N.dynamiclight_get, a, 4).f, -1, "no style");
+
+    // a number past the last makes lights up to it, unused until given a radius
+    bi(N.dynamiclight_set, 2, 2, 150);
+    assertEqual(bi(N.dynamiclight_get, -1, -1).f, 3);
+    assertEqual(bi(N.dynamiclight_get, 1, 2).f, 0, "light 1 is unused");
+    bi(N.dynamiclight_set, 2, 1, { v: [0, 1, 0] });
+    bi(N.dynamiclight_set, 2, 0, { v: [7, 8, 9] });
+    bi(N.dynamiclight_set, 2, 9, { s: "cube" });
+    assertEqual(bi(N.dynamiclight_get, 2, 9).s, "cube");
+    // a number too far is ignored
+    bi(N.dynamiclight_set, 5000, 2, 10);
+    assertEqual(bi(N.dynamiclight_get, -1, -1).f, 3);
+
+    const saved = cl.time;
+    try {
+      cl.time = 1;
+      csqcLightsUpdate();
+      const lit = clDlights.filter((d) => d.radius > 0 && d.die >= cl.time);
+      assert(
+        lit.some((d) =>
+          d.radius === 300 && d.origin[0] === 10 && d.color[1] === 0.5
+        ),
+        "the first light",
+      );
+      assert(
+        lit.some((d) =>
+          d.radius === 150 && d.origin[0] === 7 && d.color[1] === 1
+        ),
+        "the third",
+      );
+      // the same slots on the next frame
+      const slots = lit.length;
+      cl.time = 1.05;
+      csqcLightsUpdate();
+      assertEqual(
+        clDlights.filter((d) => d.radius > 0 && d.die >= cl.time).length,
+        slots,
+        "a light keeps its slot",
+      );
+
+      // a light ends at its die time and fades with its decay
+      bi(N.dynamiclight_set, a, 14, 2);
+      bi(N.dynamiclight_set, 2, 16, 100);
+      cl.time = 1.5;
+      csqcLightsUpdate();
+      assertEqual(bi(N.dynamiclight_get, 2, 2).f, 150 - 100 * 0.45);
+      cl.time = 2;
+      csqcLightsUpdate();
+      assertEqual(bi(N.dynamiclight_get, a, 2).f, 0, "past its die time");
+    } finally {
+      cl.time = saved;
+      for (const d of clDlights) {
+        d.radius = 0;
+        d.die = 0;
+        d.key = 0;
+      }
+    }
   }));
 
 Deno.test("particleeffectnum numbers by name, the server's first and the program's negated", () =>

@@ -29,6 +29,8 @@ import {
 } from "../progs/pr_comp.ts";
 import { prRunError } from "../progs/pr_exec.ts";
 import {
+  prEdictNum,
+  prEdictToProg,
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
@@ -302,6 +304,306 @@ function pfDynamiclightAdd(): void {
   prSetGlobalFloat(OFS_RETURN, 0);
 }
 
+// persistent lights -- FTEQW pr_csqc.c PF_R_DynamicLight_Set
+
+/** `dynamiclight_get` and `_set` fields. @see FTEQW engine/common/pr_common.h lightfield_e */
+const LFIELD_ORIGIN = 0;
+const LFIELD_COLOUR = 1;
+const LFIELD_RADIUS = 2;
+const LFIELD_FLAGS = 3;
+const LFIELD_STYLE = 4;
+const LFIELD_ANGLES = 5;
+const LFIELD_FOV = 6;
+const LFIELD_CORONA = 7;
+const LFIELD_CORONASCALE = 8;
+const LFIELD_CUBEMAPNAME = 9;
+const LFIELD_AMBIENTSCALE = 10;
+const LFIELD_DIFFUSESCALE = 11;
+const LFIELD_SPECULARSCALE = 12;
+const LFIELD_ROTATION = 13;
+const LFIELD_DIETIME = 14;
+const LFIELD_RGBDECAY = 15;
+const LFIELD_RADIUSDECAY = 16;
+const LFIELD_STYLESTRING = 17;
+const LFIELD_NEARCLIP = 18;
+const LFIELD_OWNER = 19;
+
+/** FTEQW's cap on a program's light numbers */
+const MAX_CSQC_LIGHTS = 1000;
+/** Lights drawn at once: they share the client's dynamic light slots */
+const MAX_DRAWN_LIGHTS = 32;
+/** The dynamic light key of persistent light 0; the program's entity keys are negative */
+const LIGHT_KEY_BASE = 0x40000000;
+
+/**
+ * A light the program keeps: `dynamiclight_spawnstatic` or a `dynamiclight_set`
+ * of a number it has not used. Every field FTEQW stores is kept and read back;
+ * a light is drawn as one of the client's dynamic lights (origin, colour,
+ * radius, style, die time and the decays), as the other fields (flags, cone,
+ * cubemap, corona, the shadow scales) belong to FTEQW's real-time lighting.
+ */
+class CsqcLight {
+  origin = new Float32Array(3);
+  colour = new Float32Array([1, 1, 1]);
+  radius = 0;
+  flags = 3; // LFLAG_NORMALMODE | LFLAG_REALTIMEMODE
+  style = -1;
+  angles = new Float32Array(3);
+  fov = 0;
+  nearclip = 0;
+  corona = 0;
+  coronascale = 0;
+  cubemapname = "";
+  stylestring = "";
+  ambientscale = 0;
+  diffusescale = 1;
+  specularscale = 1;
+  rotation = new Float32Array(3);
+  die = 0;
+  rgbdecay = new Float32Array(3);
+  radiusdecay = 0;
+  owner = 0; // a negated edict number, or 0
+}
+
+/** The program's lights; a light with no radius is unused */
+const csqcLights: CsqcLight[] = [];
+
+/** The lights' last update, for their decays */
+let lightsTime = 0;
+
+/** A style's scale as `getlightstylergb`: 'm' is 1.03, 'a' is 0 */
+function lightStyleScale(style: number): number {
+  if (style < 0 || style >= MAX_CL_LIGHTSTYLES) return 1;
+  const s = clLightstyle[style];
+  if (s.length === 0) return 1;
+  return (s.map.charCodeAt(Math.floor(cl.time * 10) % s.length) - 97) * 22 /
+    256;
+}
+
+/**
+ * Puts the program's lights into the client's dynamic lights for the frame:
+ * applies their die time and decays, and gives each its key, so a light
+ * keeps its slot from frame to frame. Not drawn beyond MAX_DRAWN_LIGHTS.
+ */
+export function csqcLightsUpdate(): void {
+  const dt = Math.max(0, cl.time - lightsTime);
+  lightsTime = cl.time;
+  let drawn = 0;
+  for (let i = 0; i < csqcLights.length; i++) {
+    const l = csqcLights[i];
+    if (l.radius <= 0) continue;
+    if (l.die > 0 && cl.time >= l.die) {
+      l.radius = 0;
+      continue;
+    }
+    if (l.radiusdecay !== 0) {
+      l.radius = Math.max(0, l.radius - l.radiusdecay * dt);
+    }
+    for (let c = 0; c < 3; c++) {
+      if (l.rgbdecay[c] !== 0) {
+        l.colour[c] = Math.max(0, l.colour[c] - l.rgbdecay[c] * dt);
+      }
+    }
+    if (l.radius <= 0 || drawn >= MAX_DRAWN_LIGHTS) continue;
+    drawn++;
+    const dl = clAllocDlight(LIGHT_KEY_BASE + i);
+    vectorCopy(l.origin, dl.origin);
+    dl.radius = l.radius;
+    dl.die = cl.time + 0.2;
+    dl.decay = 0;
+    const scale = lightStyleScale(l.style);
+    for (let c = 0; c < 3; c++) dl.color[c] = l.colour[c] * scale;
+  }
+}
+
+/**
+ * float(vector org, float radius, vector rgb) dynamiclight_spawnstatic: a
+ * light that stays until its radius is set to 0; its number
+ * @see FTEQW engine/client/pr_csqc.c PF_R_DynamicLight_AddStatic
+ */
+function pfDynamiclightSpawnstatic(): void {
+  let lno = csqcLights.findIndex((l) => l.radius <= 0);
+  if (lno < 0) {
+    if (csqcLights.length >= MAX_CSQC_LIGHTS) {
+      prSetGlobalFloat(OFS_RETURN, -1);
+      return;
+    }
+    lno = csqcLights.length;
+    csqcLights.push(new CsqcLight());
+  } else {
+    csqcLights[lno] = new CsqcLight();
+  }
+  const l = csqcLights[lno];
+  vectorCopy(prGlobalVector(OFS_PARM0), l.origin);
+  l.radius = prGlobalFloat(OFS_PARM1);
+  vectorCopy(prGlobalVector(OFS_PARM2), l.colour);
+  if (qcvm.prArgc > 3) l.style = prGlobalFloat(OFS_PARM3);
+  if (qcvm.prArgc > 4) l.cubemapname = prGlobalString(OFS_PARM4);
+  prSetGlobalFloat(OFS_RETURN, lno);
+}
+
+/**
+ * void(float lno, float fld, __variant value) dynamiclight_set. Numbers past
+ * the last make lights up to 1000, as FTEQW's does.
+ * @see FTEQW engine/client/pr_csqc.c PF_R_DynamicLight_Set
+ */
+function pfDynamiclightSet(): void {
+  const lno = prGlobalFloat(OFS_PARM0);
+  const field = prGlobalFloat(OFS_PARM1) | 0;
+  if (!(lno >= 0) || lno > MAX_CSQC_LIGHTS) return;
+  const n = lno | 0;
+  while (csqcLights.length <= n) csqcLights.push(new CsqcLight());
+  const l = csqcLights[n];
+  switch (field) {
+    case LFIELD_ORIGIN:
+      vectorCopy(prGlobalVector(OFS_PARM2), l.origin);
+      break;
+    case LFIELD_COLOUR:
+      vectorCopy(prGlobalVector(OFS_PARM2), l.colour);
+      break;
+    case LFIELD_RADIUS:
+      l.radius = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_FLAGS:
+      l.flags = prGlobalFloat(OFS_PARM2) | 0;
+      break;
+    case LFIELD_STYLE:
+      l.style = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_ANGLES:
+      vectorCopy(prGlobalVector(OFS_PARM2), l.angles);
+      break;
+    case LFIELD_FOV:
+      l.fov = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_NEARCLIP:
+      l.nearclip = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_CORONA:
+      l.corona = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_CORONASCALE:
+      l.coronascale = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_CUBEMAPNAME:
+      l.cubemapname = prGlobalString(OFS_PARM2);
+      break;
+    case LFIELD_STYLESTRING:
+      l.stylestring = prGlobalString(OFS_PARM2);
+      break;
+    case LFIELD_AMBIENTSCALE:
+      l.ambientscale = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_DIFFUSESCALE:
+      l.diffusescale = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_SPECULARSCALE:
+      l.specularscale = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_ROTATION:
+      vectorCopy(prGlobalVector(OFS_PARM2), l.rotation);
+      break;
+    case LFIELD_DIETIME:
+      l.die = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_RGBDECAY:
+      vectorCopy(prGlobalVector(OFS_PARM2), l.rgbdecay);
+      break;
+    case LFIELD_RADIUSDECAY:
+      l.radiusdecay = prGlobalFloat(OFS_PARM2);
+      break;
+    case LFIELD_OWNER:
+      l.owner = negatedNumber(edictParm(OFS_PARM2));
+      break;
+    default:
+      break;
+  }
+}
+
+/**
+ * __variant(float lno, float fld) dynamiclight_get: a field of a light, or for
+ * (-1, -1) the number of lights. A number with no light answers 0.
+ * Deviation: `LFIELD_NEARCLIP` answers its value (FTEQW writes it into the
+ * argument, so the program reads 0).
+ * @see FTEQW engine/client/pr_csqc.c PF_R_DynamicLight_Get
+ */
+function pfDynamiclightGet(): void {
+  const lno = prGlobalFloat(OFS_PARM0);
+  const field = prGlobalFloat(OFS_PARM1) | 0;
+  const out = prGlobalVector(OFS_RETURN);
+  if (!(lno >= 0) || lno >= csqcLights.length) {
+    if (field === -1) prSetGlobalFloat(OFS_RETURN, csqcLights.length);
+    else prSetGlobalInt(OFS_RETURN, 0);
+    return;
+  }
+  const l = csqcLights[lno | 0];
+  switch (field) {
+    case LFIELD_ORIGIN:
+      vectorCopy(l.origin, out);
+      break;
+    case LFIELD_COLOUR:
+      vectorCopy(l.colour, out);
+      break;
+    case LFIELD_RADIUS:
+      prSetGlobalFloat(OFS_RETURN, l.radius);
+      break;
+    case LFIELD_FLAGS:
+      prSetGlobalFloat(OFS_RETURN, l.flags);
+      break;
+    case LFIELD_STYLE:
+      prSetGlobalFloat(OFS_RETURN, l.style);
+      break;
+    case LFIELD_ANGLES:
+      vectorCopy(l.angles, out);
+      break;
+    case LFIELD_FOV:
+      prSetGlobalFloat(OFS_RETURN, l.fov);
+      break;
+    case LFIELD_NEARCLIP:
+      prSetGlobalFloat(OFS_RETURN, l.nearclip);
+      break;
+    case LFIELD_CORONA:
+      prSetGlobalFloat(OFS_RETURN, l.corona);
+      break;
+    case LFIELD_CORONASCALE:
+      prSetGlobalFloat(OFS_RETURN, l.coronascale);
+      break;
+    case LFIELD_CUBEMAPNAME:
+      prSetGlobalInt(OFS_RETURN, prSetTempString(l.cubemapname));
+      break;
+    case LFIELD_STYLESTRING:
+      prSetGlobalInt(OFS_RETURN, prSetTempString(l.stylestring));
+      break;
+    case LFIELD_AMBIENTSCALE:
+      prSetGlobalFloat(OFS_RETURN, l.ambientscale);
+      break;
+    case LFIELD_DIFFUSESCALE:
+      prSetGlobalFloat(OFS_RETURN, l.diffusescale);
+      break;
+    case LFIELD_SPECULARSCALE:
+      prSetGlobalFloat(OFS_RETURN, l.specularscale);
+      break;
+    case LFIELD_ROTATION:
+      vectorCopy(l.rotation, out);
+      break;
+    case LFIELD_DIETIME:
+      prSetGlobalFloat(OFS_RETURN, l.die);
+      break;
+    case LFIELD_RGBDECAY:
+      vectorCopy(l.rgbdecay, out);
+      break;
+    case LFIELD_RADIUSDECAY:
+      prSetGlobalFloat(OFS_RETURN, l.radiusdecay);
+      break;
+    case LFIELD_OWNER:
+      prSetGlobalInt(OFS_RETURN, prEdictToProg(prEdictNum(-l.owner)));
+      break;
+    default:
+      prSetGlobalInt(OFS_RETURN, 0);
+      break;
+  }
+}
+
 const _fwd = new Float32Array(3);
 const _right = new Float32Array(3);
 const _up = new Float32Array(3);
@@ -541,6 +843,8 @@ export const csqcFxRows: [string, Builtin, number][] = [
   ["precache_sound2", pfPrecacheSound, 76],
   ["localsound", pfLocalsound, 177],
   ["dynamiclight_add", pfDynamiclightAdd, 305],
+  ["dynamiclight_get", pfDynamiclightGet, 372],
+  ["dynamiclight_set", pfDynamiclightSet, 373],
   ["particleeffectnum", pfParticleeffectnum, 335],
   ["trailparticles", pfTrailparticles, 336],
   ["pointparticles", pfPointparticles, 337],
@@ -570,6 +874,7 @@ export const csqcFxRows: [string, Builtin, number][] = [
   ["soundlength", pfSoundlength, 534],
   // by name
   ["adddynamiclight", pfDynamiclightAdd, 0],
+  ["dynamiclight_spawnstatic", pfDynamiclightSpawnstatic, 0],
   ["getlightstyle", pfGetlightstyle, 0],
   ["getlightstylergb", pfGetlightstylergb, 0],
   ["stopsound", pfStopsound, 0],
@@ -579,6 +884,7 @@ export const csqcFxRows: [string, Builtin, number][] = [
 /** Drops what a program left: its effect names and the listener it set */
 export function csqcFxClear(): void {
   localEffects.length = 1;
+  csqcLights.length = 0;
   csqcListener.defined = false;
   csqcListener.reverb = 0;
 }
