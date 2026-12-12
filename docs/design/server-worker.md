@@ -35,8 +35,7 @@ config lists every archived cvar, and keeps that browser on the page from its
 second load on, until `host_serverworker 1`),
 and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
 the load and survives a `game` switch. `?agent=` keeps the server on the
-page, saying so on the console; the desktop app keeps it there too, for
-now, without a note. `tools/dev`'s browser backend opens its pages with
+page, saying so on the console. `tools/dev`'s browser backend opens its pages with
 `?serverworker=0`, and a dev write in Worker mode is refused with that hint. `headless_init`'s `server_worker` option starts the same Worker
 from Deno, for `tests/app/server_worker_test.js`.
 

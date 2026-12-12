@@ -9,7 +9,6 @@
 
 import { sysError, sysInit, sysPrintf } from "../platform/sys.ts";
 import "../platform/browser/sys_browser.ts";
-import { desktopInit, desktopIsPresent } from "../platform/desktop/adapter.ts";
 import {
   urlCfgArgv,
   urlCfgBaseDirs,
@@ -66,14 +65,11 @@ pwaInitLaunchQueue(
 // fetched before the worker was in control, and which of Icaro's paks the
 // launcher has fetched: those may arrive before the worker is in control, and
 // the engine then doesn't ask for them again. ?sw=off unregisters it.
-// Not on desktop: the host serves the files from disk on a new loopback port
-// each launch, so a worker's cache would only fill the profile.
 function swRegister() {
   if (
     typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
-    !window.isSecureContext ||
-    desktopIsPresent()
+    !window.isSecureContext
   ) {
     return;
   }
@@ -111,30 +107,15 @@ async function main() {
   try {
     sysInit();
 
-    // Initialize desktop bridge before introGate and udMountPaks so disk
-    // settings, disk userdata store, trusted WT cert hashes, and native CLI
-    // argv are active from the start. Returns null in a standard browser tab.
-    const desktop = await desktopInit();
-
     // Every URL parameter is checked in url_config.ts; the messages say
     // what it ignored
     const urlParams = new URLSearchParams(window.location.search);
     const urlCfg = urlCfgParse(urlParams);
     for (const message of urlCfg.messages) sysPrintf("%s\n", message);
 
-    // On desktop, let native CLI -base/-basedir inform introGate without
-    // round-tripping untrusted URL parameters.
-    const introParams = new URLSearchParams(urlParams);
-    if (
-      desktop !== null && desktop.base !== null &&
-      introParams.has("base") === false
-    ) {
-      introParams.set("base", desktop.base);
-    }
-
     // No game starts, and neither LibreQuake nor a player's data is fetched,
     // before a person presses Play on the intro page
-    const base = await introGate(introParams);
+    const base = await introGate(urlParams);
     let withGame = true;
     if (
       base === "librequake" && urlCfg.games.length > 0 && urlCfg.base === null
@@ -146,18 +127,12 @@ async function main() {
     const { basedir, id1dir, message: baseMessage } = urlCfgBaseDirs(base);
     if (baseMessage !== null) sysPrintf("%s\n", baseMessage);
 
-    // The desktop's command line picks the game when it has flags (argv[0] is
-    // the program's name); without any, the page's ?game= does, as the
-    // launcher's and the Game data panel's Play buttons set it
-    const urlArgv = urlCfgArgv(urlCfg, withGame);
-    const argv = desktop !== null && desktop.argv.length > 0 &&
-        (desktop.argv.length > 1 || urlArgv.length === 0) ?
-      [...desktop.argv] :
-      urlArgv;
+    // The page's ?game= picks the game, as the launcher's and the Game data
+    // panel's Play buttons set it
+    const argv = urlCfgArgv(urlCfg, withGame);
 
     const { engineStart } = await enginePromise;
     await engineStart({
-      desktop,
       urlCfg,
       urlParams,
       base,

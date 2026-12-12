@@ -1,5 +1,5 @@
-// Builds web/dist/ for the icaro-client Worker (../worker/README.md) and the
-// desktop app: the browser client's
+// Builds web/dist/ for the icaro-client Worker (../worker/README.md): the
+// browser client's
 // files from an allowlist, never the working tree as a whole. Vite 8
 // (Rolldown) bundles src/ (the entry src/app/main.ts and its Workers) and
 // web/static/vendor/ into content-hashed assets under dist/assets/ and strips

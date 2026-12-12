@@ -1,8 +1,6 @@
 // Which file of the game data folder (data_dir.ts) answers a URL the browser
 // asks for under /static/ (web-only, no C counterpart). The Vite dev and
-// preview servers use it (vite.config.ts). The desktop host's -basedir lookup
-// (Desktop_CandidateEntries, desktop/files.js) is a separate walk with other
-// roots: it tries the shipped dist/ first and knows no game directories.
+// preview servers use it (vite.config.ts).
 
 import { comGameDirIsValid } from "../src/platform/sys.ts";
 
@@ -17,7 +15,7 @@ export function DataDir_IsGameDir(name: string): boolean {
 
 /**
  * Where the data folder holds a file the browser asks for as /static/<rest>
- * (rest has been through Desktop_SafePath: no dot, empty or dot-dot part).
+ * (rest has been through Serve_SafePath: no dot, empty or dot-dot part).
  * The browser's layouts:
  * - id1's paks (static/pak0.pak, ...) are <data>/id1/pak<N>.pak;
  * - a game directory or base (rerelease/..., librequake/..., icaro/...,

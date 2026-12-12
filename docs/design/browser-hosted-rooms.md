@@ -89,7 +89,8 @@ background doesn't slow the room. It doesn't help phones, which suspend Workers
 along with the tab.
 
 **C. A desktop host app built with `deno desktop` (later, optional).** Not
-built. The desktop app is Electron (`desktop/`).
+built. The Electron app that stood in for it is archived
+(`docs/archive/desktop.md`, branch `archive/desktop-electron`).
 
 ## Tick and snapshot rate
 

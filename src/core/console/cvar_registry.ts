@@ -81,7 +81,7 @@ export class Cvar {
   declare name: string;
   /** Current string representation of the variable. */
   declare string: string;
-  /** When true, saved to `config.cfg` (and persisted in browser/desktop settings). */
+  /** When true, saved to `config.cfg` (and persisted in browser settings). */
   declare archive: boolean;
   /** When true, broadcasts changes to connected players. */
   declare server: boolean;

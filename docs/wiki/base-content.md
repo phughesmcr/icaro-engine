@@ -128,11 +128,12 @@ built.
   (`base/gen/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
   `GD_BASE_PAK` and `GD_BASE_MAPS` in `gamedata/game_data.ts`, `-base icaro` for
   the agent MCP server, and `TD_MountBase` in `tests/support/test_data.js`.
-  `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
+  `client-build` and `sw.js` don't ship the pak yet (step 9),
   and the intro page has no setting for it (step 11). **Since #481** the dev
   server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
-  `map start` with no compiler. **Since #488** the client, `sw.js` and the
-  desktop host ship it (step 9).
+  `map start` with no compiler. **Since #488** the client and `sw.js` ship it
+  (step 9). The Electron host that also shipped it is archived
+  ([desktop](../archive/desktop.md)).
 - **Step 8 Done (#484, #487, #500)** (tests onto the base). The headless-host
   tests that need nothing of LibreQuake's run on the base, written to a
   temporary folder by `TD_WithBasePak` (`tests/support/test_data.js`):
@@ -156,8 +157,9 @@ built.
 - **Step 9 Done (#488)** (shipping), widened by
   [intro-design-2026-12.md](../design/intro-design-2026-12.md)'s step 1:
   `client-build` ships the base pak at `static/icaro/id1/pak0.pak`, compressed
-  under the Worker's local server; `sw.js` keeps it for offline play; the
-  desktop host serves it from the built client.
+  under the Worker's local server; `sw.js` keeps it for offline play. The
+  Electron host that also served the built client is archived
+  ([desktop](../archive/desktop.md)).
 - **Step 10 Done (#493)** (smoke), which
   [intro-design-2026-12.md](../design/intro-design-2026-12.md) keeps as its
   step 2: `deno task smoke` first plays the base from the built client on both
