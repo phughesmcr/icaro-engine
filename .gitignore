@@ -61,9 +61,6 @@ web/static/icaro
 web/dist/
 # Where it was before; a checkout from then may still hold it
 cloudflare/client/
-# The desktop build's output (deno task desktop)
-desktop/build/
-
 *.dem
 # A test fixture: recorded on LibreQuake
 !tests/core/client/fixtures/qss_midmap.dem

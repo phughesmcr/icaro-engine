@@ -50,7 +50,7 @@ the installed app (PWA), and static hosting. Phones and headsets are on
   start made with a gamepad alone, where nothing asks for a tap or key.
   (unchecked)
 - The dev server sends no Content Security Policy: the web's is in the built
-  `_headers`, and the desktop host sends its own.
+  `_headers`.
 
 ## Projects
 

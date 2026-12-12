@@ -66,7 +66,7 @@ export function storageRequestPersistence(
   }
 }
 
-// SETTINGS (key/value persistence, e.g. browser localStorage or desktop file)
+// SETTINGS (key/value persistence, e.g. browser localStorage)
 
 let _settingsBackend: SettingsStore | null = null;
 
@@ -175,7 +175,7 @@ let _customStoreOpener: (() => Promise<StorageStore | null>) | null = null;
 let _customStoreOpenerVersion = 0;
 
 /**
- * Registers a custom userdata StorageStore opener (e.g. desktop disk store).
+ * Registers a custom userdata StorageStore opener (e.g. a disk store).
  * Pass null to restore browser OPFS / IndexedDB fallback.
  */
 export function storageRegisterStoreOpener(

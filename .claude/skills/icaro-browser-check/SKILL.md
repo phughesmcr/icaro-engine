@@ -1,6 +1,6 @@
 ---
 name: icaro-browser-check
-description: Check Icaro in a real browser - the automated smoke test, then the game in the desktop app's browser pane driven through window.icaro. Use after a change to rendering, audio, input, touch, menus, HUD, the intro page or multiplayer UI, or when asked for a browser check of dev or of a set of merged PRs.
+description: Check Icaro in a real browser - the automated smoke test, then the game in a browser driven through window.icaro. Use after a change to rendering, audio, input, touch, menus, HUD, the intro page or multiplayer UI, or when asked for a browser check of dev or of a set of merged PRs.
 argument-hint: "[what to check, e.g. PR numbers or a feature]"
 ---
 

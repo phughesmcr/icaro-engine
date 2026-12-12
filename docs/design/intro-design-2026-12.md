@@ -174,14 +174,14 @@ base's art (deterministic arithmetic, no committed binary, no tracked `.pak`)
 and a size test (256 KiB is plenty). `base-build` writes both paks; the Vite
 plugin serves both from memory; `client-build` puts it at
 `dist/static/icaro/engine.pak`, and `build.js` allows exactly that path and the
-base's; the desktop app gets it with `dist/`; AGENTS.md's pak rule names the two
+base's; a built client gets it under `dist/`; AGENTS.md's pak rule names the two
 exceptions to "never publicly deploy".
 
 ## Steps
 
 | Step | Work                                                                                                                                                                                                                                                     | Files | Browser check                                                                                                                                    |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | **Ship the base** (base step 9, wider): `client-build`, `build.js`, compression, `sw.js` offline with ranges, AGENTS.md's pak rule, `THIRD_PARTY.md`.                                                                                                    |    10 | Built client: `?base=icaro` plays; response is compressed; then offline reload plays instead of `conchars not found`. Desktop app `-base icaro`. |
+| 1    | **Ship the base** (base step 9, wider): `client-build`, `build.js`, compression, `sw.js` offline with ranges, AGENTS.md's pak rule, `THIRD_PARTY.md`.                                                                                                    |    10 | Built client: `?base=icaro` plays; response is compressed; then offline reload plays instead of `conchars not found`. |
 | 2    | **Smoke** (base step 10): a base-only run, with the offline reload.                                                                                                                                                                                      |     4 | `deno task smoke`, both renderers, with no LibreQuake present.                                                                                   |
 | 3    | **Engine pak**: builder, `comAddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                                                     |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
 | 4    | **Launcher** (replaces base step 11): the screen, Play on the base, LibreQuake card, the launch table above, `icaro` as a pick, `?launcher=1`, the viewport, docs (README, `../librequake-content.md`, the agent hint). |    14 | Every row of the launch table on desktop and phone, both orientations, keyboard only. Slow phone: button time against 761 ms.                    |
@@ -190,7 +190,7 @@ exceptions to "never publicly deploy".
 | 7    | **Multiplayer card**: room code, links on a first visit.                                                                                                                                                                               |     6 | Two tabs against a local lobby: join by code from the launcher.                                                                                  |
 | 8    | **Gamepad and accessibility** pass over the whole launcher.                                                                                                                                                                            |     6 | A real gamepad; VoiceOver on macOS and iOS; 200% text; reduced motion.                                                                           |
 | 9    | **Art**: the generated backdrop, icons and splash for the launcher.                                                                                                                                                                    |    10 | First screen at phone and desktop sizes; added bytes before first paint.                                                                         |
-| 10   | **Desktop first run**: run the app, confirm the LibreQuake download, fix it (open question 6).                                                                                                                                         |     5 | `deno task desktop` with a fresh profile and no `-lqmirror`.                                                                                     |
+| 10   | **Desktop first run**: archived with the Electron app (`docs/archive/desktop.md`). Not a current step.                                                                                                                                 |     5 | The branch `archive/desktop-electron` keeps `deno task desktop`.                                                                                 |
 
 How base steps 9–11 fit: 9 becomes step 1, with compression and offline added;
 10 becomes step 2; 11 is replaced by step 4. Base step 8 (tests onto the base)
@@ -216,4 +216,5 @@ All six were decided by the maintainer on 2026-12-03, each as recommended.
 6. **Desktop LibreQuake.** If step 10 confirms the 404: ship no LibreQuake card
    there, or have the desktop host fetch the pinned zips from the site?
    **Decided: the host fetches them; the hash check already protects the result,
-   and the web hosting needs no CORS change.**
+   and the web hosting needs no CORS change.** Superseded: the Electron host
+   is archived (`docs/archive/desktop.md`).

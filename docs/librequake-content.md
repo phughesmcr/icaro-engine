@@ -203,11 +203,10 @@ starting at the right place and the hash check catches a bad resume.
 so the zips and unpacked files never reach the static assets, and `sw.js` passes
 `static/librequake/` through without caching (the store already keeps it).
 
-The desktop app has no Worker in front of it, so its loopback server
-(`desktop/files.js`) answers the same path. Without `-lqmirror` it streams the
-pinned `full.zip` or `lite.zip` from the GitHub release, following the redirect
-and passing the page's `Range` on; the page checks the SHA-256 as everywhere
-else (#499).
+The Electron loopback server that streamed those zips is archived
+(`docs/archive/desktop.md`, branch `archive/desktop-electron`). The site's
+worker and the dev server answer the same path; the page checks the SHA-256
+as everywhere else (#499).
 
 For local testing, put `full.zip` and `lite.zip` in
 `~/.quake/librequake/v0.09-beta/` and run `deno task serve`; Vite's dev server
@@ -222,7 +221,7 @@ Since (checked at `dev` `409254d`, 2026-11-28): zip.js is vendored in
 `web/static/vendor/` (#332; `web/` since #571), with its `zip-module.wasm`, which it fetches when the
 browser can't inflate natively, and #334 removed jsDelivr from `script-src`.
 Both load from this origin. #332 read CRC-checked entries from a local
-`lite.zip`, natively and through the wasm, in the desktop app's browser pane on
+`lite.zip`, natively and through the wasm, in a browser pane on
 `deno task serve`, which sends no CSP; it didn't rerun the full download and
 install, and neither load was tried under the built CSP or on the deployed site,
 which needs a client redeploy. The next paragraph is as first written;

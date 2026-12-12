@@ -332,7 +332,7 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
 
 - **Data folder (#436)**: `deno task base-build` writes
   `<data>/icaro/id1/pak0.pak` (no network; it should take well under a second,
-  not measured). Servers, `headlessInit` (`opts.base`), the desktop host and
+  not measured). Servers, `headlessInit` (`opts.base`) and
   tools find it there, as they find `<data>/librequake/`.
 - **Tests**: build it in memory and mount it with `comOpenBlobPak`
   (`tests/support/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
@@ -484,7 +484,7 @@ step 7 wires `?base=`.
    above, one group at a time.
 9. **Shipping** (about 8 files). The first public deployment of the pak:
    `client-build` and `build.js` (allowing exactly the base pak, by its path),
-   `sw.js`, the desktop host's resources, AGENTS.md's pak rule amended (the ban
+   `sw.js`, AGENTS.md's pak rule amended (the ban
    on committing paks stays) and `THIRD_PARTY.md`.
 10. **Smoke** (about 4 files). The base-only run in `tools/browser/smoke.js`.
 11. **Intro `-basedir` setting** (about 6 files). A basedir choice on the intro

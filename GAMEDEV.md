@@ -9,7 +9,7 @@ Codex, Cursor and the like) and reads as well for a person. The README's
 
 - **You are helping someone make their own game in their fork.** Ask what they
   want to make before you change anything: the kind of game, single or
-  multiplayer, browser or desktop, what art and tools they already have. Then
+  multiplayer, browser or phone, what art and tools they already have. Then
   suggest a small first step that runs, such as one room they can walk around.
 - **`AGENTS.md` and `CLAUDE.md` are for contributors to the engine.** Your tools
   load them because they sit at the repository's root. In a game fork these
@@ -62,8 +62,8 @@ Start on `icaro`. A game can live in one of two places:
 1. **A game directory over the base** (recommended): your paks in
    `<data>/icaro/<game>/`, made with the usual Quake tools. `<data>` is
    `$ICARO_DATA`, else `~/.quake`. This is how Quake mods work, it keeps your
-   game apart from the engine, and it runs in the browser, on the desktop and
-   on the servers, and the web build can ship it (see "Ship it").
+   game apart from the engine, and it runs in the browser and on the servers,
+   and the web build can ship it (see "Ship it").
 2. **Replacing the base itself** (`base/`): what the web build deploys today.
    But `base/` is text sources that generators in `base/gen/` turn into the
    pak (bitmaps as text grids, maps and sounds as small descriptions), it has a
@@ -118,8 +118,8 @@ and the commands that build, pack and open it.
 - **Packing**: while you work, a game directory needs no pak: its loose files
   are found before its own paks and those of the directories below, as in
   Quakespasm-Spiked, so a map, model or `progs.dat` you rebuild is used
-  without repacking. The dev server and the desktop app list a game
-  directory's loose files for the browser (`icaro-files.json`), and a folder
+  without repacking. The dev server lists a game directory's loose files for
+  the browser (`icaro-files.json`), and a folder
   with none of a `pak0.pak`, a listing or a `progs.dat` is no game directory.
   `deno task pak <folder> <out.pak>` packs every file under a folder, leaving
   out dot files and `.pak` files, and refuses to write into the repository:
@@ -138,8 +138,7 @@ http://127.0.0.1:8137/?base=icaro&game=<game>&map=<map>
 
 The dev server reads the data folder on each request, so reload the page after
 changing a file. In the console (the `~` key), `path` lists what was mounted
-and `map <name>` loads a map. The desktop app takes the same choice from its
-command line: `-base icaro -game <game>`.
+and `map <name>` loads a map.
 
 Tools for checking a game, for you and the agent:
 
@@ -171,8 +170,6 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
 
 ## Ship it
 
-- **Desktop**: `deno task desktop` builds the client and opens it in Electron
-  (`desktop/`). There's no installer packaging in the repository yet.
 - **Web**: `deno task client-build-game <game>`, then `npx wrangler deploy`
   from `web/worker/`, to the user's own Cloudflare account
   ([web/worker/README.md](web/worker/README.md), "A fork's game
@@ -196,7 +193,7 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
 
 - Your own maps, models, textures, sounds and music may stay proprietary.
 - QuakeC derived from `base/qc/` or LibreQuake's QuakeC is GPL, as they are.
-- Distributing a changed engine, or any desktop build, means offering its
+- Distributing a changed engine, or any packaged build, means offering its
   complete source under the GPL; a public fork does that.
 - LibreQuake's art keeps its BSD licence and credits; id's data is never
   shipped, apart from Quake's palette in the base, which is public domain. [THIRD_PARTY.md](THIRD_PARTY.md) lists what else Icaro uses.
@@ -208,7 +205,9 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   it with `?game=<dir>` over id's data, and keeps its paks as
   `static/<dir>/pakN.pak`, where the `icaro` base never looks (it loads
   `static/icaro/<dir>/`). Deploy the game with the site instead.
-- Installer packaging for the desktop app, and mobile builds.
+- Installer packaging, and mobile builds. The Electron app is archived
+  (`docs/archive/desktop.md`, branch `archive/desktop-electron`); a desktop
+  browser uses the PWA.
 - Formats other than Quake's, and a game module that comes in a pak: it is part
   of the engine's build.
 
