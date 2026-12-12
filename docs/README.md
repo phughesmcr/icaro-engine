@@ -48,8 +48,8 @@ Code cites these.
   there.
 - [intro-design](design/intro-design-2026-12.md): the HTML launcher and first
   run.
-- [stage-5-pmove-protocol](design/stage-5-pmove-protocol.md): one movement
-  function for the server and the client, and one protocol.
+- [stage-5-pmove-protocol](design/stage-5-pmove-protocol.md): QuakeWorld
+  movement for players, and playback-only readers for old demos.
 
 ## Reviews and measurements
 
