@@ -117,6 +117,7 @@ const g = {
   timelength: -1,
   movevalues: -1,
   angles: -1,
+  viewAngles: -1,
   buttons: -1,
   impulse: -1,
   weapon: -1,
@@ -138,6 +139,7 @@ export function csqcInputInit(): void {
   g.timelength = globalOfs("input_timelength", ev_float);
   g.movevalues = globalOfs("input_movevalues", ev_vector);
   g.angles = globalOfs("input_angles", ev_vector);
+  g.viewAngles = globalOfs("view_angles", ev_vector);
   g.buttons = globalOfs("input_buttons", ev_float);
   g.impulse = globalOfs("input_impulse", ev_float);
   // an int in Quakespasm-Spiked, a float in the others
@@ -154,6 +156,16 @@ export function csqcInputInit(): void {
 export function csqcInputClear(): void {
   csqcInput.cursor = false;
   csqcInput.sensitivity = 1;
+}
+
+/**
+ * Sets view_angles, the view's angles (pitch positive down) the program reads
+ * and a prediction routine passes back as `input_angles`. The client's VM is
+ * active.
+ * @see FTEQW engine/client/pr_csqc.c CSQC_ChangeLocalPlayer
+ */
+export function csqcSetViewAngles(angles: Float32Array): void {
+  if (g.viewAngles >= 0) vectorCopy(angles, prGlobalVector(g.viewAngles));
 }
 
 /**

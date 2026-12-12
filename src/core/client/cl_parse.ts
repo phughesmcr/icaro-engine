@@ -38,6 +38,7 @@ import {
   STAT_ARMOR,
   STAT_CELLS,
   STAT_HEALTH,
+  STAT_IDEALPITCH,
   STAT_ITEMS,
   STAT_MONSTERS,
   STAT_NAILS,
@@ -45,6 +46,7 @@ import {
   STAT_ROCKETS,
   STAT_SECRETS,
   STAT_SHELLS,
+  STAT_VIEWHEIGHT,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
 } from "../common/engine_defs.ts";
@@ -1783,17 +1785,13 @@ export function clParseClientdata(
   }
   //johnfitz
 
-  if (bits & SU_VIEWHEIGHT) {
-    cl.viewheight = msgReadChar();
-  } else {
-    cl.viewheight = DEFAULT_VIEWHEIGHT;
-  }
+  // Quakespasm-Spiked's CL_SetStati: the stats follow too, for a client
+  // program's getstatf(STAT_VIEWHEIGHT) and getstatf(STAT_IDEALPITCH)
+  cl.viewheight = (bits & SU_VIEWHEIGHT) ? msgReadChar() : DEFAULT_VIEWHEIGHT;
+  cl.statsf[STAT_VIEWHEIGHT] = cl.stats[STAT_VIEWHEIGHT] = cl.viewheight;
 
-  if (bits & SU_IDEALPITCH) {
-    cl.idealpitch = msgReadChar();
-  } else {
-    cl.idealpitch = 0;
-  }
+  cl.idealpitch = (bits & SU_IDEALPITCH) ? msgReadChar() : 0;
+  cl.statsf[STAT_IDEALPITCH] = cl.stats[STAT_IDEALPITCH] = cl.idealpitch;
 
   // Deliberate deviation, from QuakeSpasm/Ironwail (cl_parse.c
   // CL_ParseClientdata): preserve initial angles (mostly for savegames)
