@@ -12,6 +12,7 @@ import {
   MAX_SOUNDS,
 } from "../common/engine_defs.ts";
 import {
+  ICARO_PACKET_BURST,
   PacketEntities,
   PE_UPDATE_BACKUP,
   SV_RATE_DEFAULT,
@@ -427,6 +428,9 @@ export class Client {
   declare moveTime: number;
   /** Moves the flood limit has ignored */
   declare movesLimited: number;
+  /** The sendpacket limit's bucket: packets allowed now, and when it was filled */
+  declare packetTokens: number;
+  declare packetTime: number;
   /** @see QW/client/net.h netchan_t.outgoing_sequence */
   declare outgoingSequence: number;
   declare peCursor: number;
@@ -532,6 +536,8 @@ export class Client {
     this.moveTokens = SV_MOVE_FLOOD_BURST;
     this.moveTime = 0;
     this.movesLimited = 0;
+    this.packetTokens = ICARO_PACKET_BURST;
+    this.packetTime = 0;
     this.outgoingSequence = 0; // incremented each frame we send to this client
     this.peCursor = 0; // entity number the next packetentities starts at after an overflow
     this.csqcActive = false;

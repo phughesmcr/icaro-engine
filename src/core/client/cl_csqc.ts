@@ -60,7 +60,12 @@ import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { localServer } from "../host/local_server.ts";
 import { keyState } from "../keys/key_state.ts";
-import { KEY_COUNT, keybindings } from "../keys/key_tables.ts";
+import {
+  KEY_BINDMAPS,
+  KEY_COUNT,
+  keybindings,
+  keyLayers,
+} from "../keys/key_tables.ts";
 import { keyKeynumToString, keyStringToKeynum } from "../keys/key_tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../keys/key_qc.ts";
 import { conLogCenterPrint, scrCenterPrint } from "../draw/gl_screen.ts";
@@ -117,6 +122,7 @@ import {
   CSIE_MOUSEABS,
   inputRegisterPort,
 } from "../../platform/ports/input_port.ts";
+import type { Entity } from "../common/engine_defs.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { msgWriteByte, msgWriteString } from "../common/common.ts";
 import { hostError } from "../host/host.ts";
@@ -127,7 +133,23 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import { csqcAudioClear, csqcAudioRows } from "./cl_csqc_audio.ts";
+import { scenePolyClear } from "../draw/scene_poly.ts";
+import {
+  csqcDeltaActive,
+  csqcDeltaClear,
+  csqcDeltaEnd,
+  csqcDeltaLoad,
+  csqcDeltaRows,
+  csqcDeltaStart,
+  csqcDeltaUpdate,
+} from "./cl_csqc_delta.ts";
 import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
+import {
+  csqcDrawFlagged,
+  csqcPolyClear,
+  csqcPolyRows,
+} from "./cl_csqc_poly.ts";
 import {
   csqcInputClear,
   csqcInputFromGlobals,
@@ -141,6 +163,7 @@ import {
   csqcView,
   csqcViewAddEntities,
   csqcViewBeginFrame,
+  csqcViewBindTarget,
   csqcViewClearScene,
   csqcViewEndFrame,
   csqcViewProject,
@@ -174,8 +197,24 @@ import {
   VF_SIZE,
   VF_SIZE_X,
   VF_SIZE_Y,
+  VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
+  VF_VRBASEORIENTATION,
 } from "./cl_csqc_view.ts";
+import { csqcBindClear, csqcBindRows } from "./cl_csqc_bind.ts";
+import {
+  csqcTargetClear,
+  VF_ENVMAP,
+  VF_RT_DESTCOLOUR0,
+  VF_RT_SOURCECOLOUR,
+} from "./cl_csqc_target.ts";
+import { csqcSkinRows } from "./cl_csqc_skin.ts";
+import {
+  csqcFontClear,
+  csqcFontDraw,
+  csqcFontRows,
+  csqcFontWidth,
+} from "./cl_csqc_font.ts";
 import {
   csqcNet,
   csqcNetClear,
@@ -252,6 +291,8 @@ const csqc = {
   input_frame: 0,
   inputevent: 0,
   cltime: -1,
+  /** the float global `drawfont` (DarkPlaces): the font slot drawstring uses */
+  drawfont: -1,
   clframetime: -1,
   intermission: -1,
   intermission_time: -1,
@@ -451,6 +492,19 @@ function pfClDrawrawstring(): void {
   if (text === "") return;
   const pos = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM2);
+  if (
+    csqcFontDraw(
+      csqcDrawfont(),
+      pos[0],
+      pos[1],
+      size[0],
+      size[1],
+      text,
+      prGlobalVector(OFS_PARM3),
+      prGlobalFloat(OFS_PARM4),
+      0,
+    )
+  ) return;
   drawRawStringEx(
     pos[0],
     pos[1],
@@ -471,6 +525,20 @@ function pfClDrawstring(): void {
   if (text === "") return;
   const pos = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM2);
+  const first = text.charCodeAt(0);
+  if (
+    csqcFontDraw(
+      csqcDrawfont(),
+      pos[0],
+      pos[1],
+      size[0],
+      size[1],
+      text,
+      prGlobalVector(OFS_PARM3),
+      prGlobalFloat(OFS_PARM4),
+      first === 1 || first === 2 ? 1 : 0,
+    )
+  ) return;
   drawMarkupStringEx(
     pos[0],
     pos[1],
@@ -488,6 +556,20 @@ function pfClDrawstring(): void {
  */
 function pfClStringwidth(): void {
   const charWidth = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[0] : 8;
+  const charHeight = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[1] : 8;
+  const text = prGlobalString(OFS_PARM0);
+  const first = text.charCodeAt(0);
+  const inFont = csqcFontWidth(
+    csqcDrawfont(),
+    charWidth,
+    charHeight,
+    text,
+    prGlobalFloat(OFS_PARM1) !== 0 && (first === 1 || first === 2) ? 1 : 0,
+  );
+  if (inFont >= 0) {
+    prSetGlobalFloat(OFS_RETURN, inFont);
+    return;
+  }
   prSetGlobalFloat(
     OFS_RETURN,
     drawGetStringWidth(
@@ -496,6 +578,11 @@ function pfClStringwidth(): void {
       charWidth,
     ),
   );
+}
+
+/** The program's `drawfont`: the font slot drawstring uses (0, the default, if it has none) */
+function csqcDrawfont(): number {
+  return csqc.drawfont >= 0 ? qcvm.prGlobalsFloat[csqc.drawfont] : 0;
 }
 
 function csqcPic(parm: number): GLPic | null {
@@ -763,16 +850,20 @@ function pfClStringtokeynum(): void {
 }
 
 /**
- * getkeybind #342. Deviation: Icaro has one bind map, so another's keys are
- * unbound.
+ * getkeybind #342. Deviation: the player's binds are bind map 0 (what the
+ * program's own layer has there comes first), and the other maps hold only
+ * what the program set with `setkeybind`.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getkeybind
  */
 function pfClGetkeybind(): void {
   const keynum = keyQCToNative(Math.trunc(prGlobalFloat(OFS_PARM0)));
-  const bindmap = qcvm.prArgc <= 1 ? 0 : Math.trunc(prGlobalFloat(OFS_PARM1));
-  const bound = bindmap === 0 && keynum >= 0 && keynum < KEY_COUNT ?
-    keybindings[keynum] :
-    null;
+  let bindmap = qcvm.prArgc <= 1 ? 0 : Math.trunc(prGlobalFloat(OFS_PARM1));
+  if (!(bindmap >= 0 && bindmap < KEY_BINDMAPS)) bindmap = 0;
+  let bound: string | null = null;
+  if (keynum >= 0 && keynum < KEY_COUNT) {
+    bound = keyLayers[bindmap][keynum];
+    if (bound === null && bindmap === 0) bound = keybindings[keynum];
+  }
   prSetGlobalInt(OFS_RETURN, prSetTempString(bound ?? ""));
 }
 
@@ -939,6 +1030,7 @@ function csqcSetCanvas(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_clearscene
  */
 function pfClClearscene(): void {
+  csqcPolyClear();
   csqcViewClearScene(drawGetVirtualWidth(), drawGetVirtualHeight());
 }
 
@@ -1041,7 +1133,43 @@ function pfClSetproperty(): void {
     case VF_AFOV:
       v.afov = f;
       break;
+    case VF_SKYROOM_CAMERA:
+      // FTEQW: the skyroom is drawn from this place, whatever the map says,
+      // turned by an optional axis and angle
+      clFrame.skycamera.set(a);
+      if (qcvm.prArgc >= 4) {
+        clFrame.skyspin.set(prGlobalVector(OFS_PARM2));
+        clFrame.skyspin[3] = prGlobalFloat(OFS_PARM3);
+      } else {
+        clFrame.skyspin.fill(0);
+      }
+      clFrame.skycameraon = true;
+      break;
+    case VF_RT_DESTCOLOUR0:
+      csqcViewBindTarget(
+        prGlobalString(OFS_PARM1),
+        qcvm.prArgc >= 4,
+        qcvm.prArgc >= 3 ? prGlobalFloat(OFS_PARM2) : 1,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[0] : 0,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[1] : 0,
+      );
+      break;
+    case VF_VRBASEORIENTATION:
+      clFrame.vrbaseangles.set(a);
+      clFrame.vrbaseorigin.set(prGlobalVector(OFS_PARM2));
+      clFrame.vrbaseknown = true;
+      break;
     default:
+      if (prop >= VF_RT_SOURCECOLOUR && prop <= VF_ENVMAP) {
+        // nothing here samples them, or draws into more than one target
+        if (v.targetsIgnored === false) {
+          v.targetsIgnored = true;
+          conPrintf(
+            "setviewprop: only VF_RT_DESTCOLOUR0 is drawn into or from\n",
+          );
+        }
+        break;
+      }
       conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
       break;
   }
@@ -1134,6 +1262,12 @@ function pfClGetproperty(): void {
       break;
     case VF_MAXDIST:
       ret[0] = cvarVariableValue("gl_farclip");
+      break;
+    case VF_SKYROOM_CAMERA:
+      if (clFrame.skycameraon) ret.set(clFrame.skycamera);
+      break;
+    case VF_VRBASEORIENTATION:
+      if (clFrame.vrbaseknown) ret.set(clFrame.vrbaseangles);
       break;
     case VF_CL_VIEWANGLES:
       ret.set(cl.viewangles);
@@ -1261,15 +1395,15 @@ const csqcRows: [string, Builtin, number][] = [
   ["precache_pic", pfClPrecachePic, 317],
   ["drawgetimagesize", pfClDrawgetimagesize, 318],
   ["freepic", pfClFreepic, 319],
-  ["drawcharacter", pfClDrawcharacter, 320],
-  ["drawrawstring", pfClDrawrawstring, 321],
-  ["drawpic", pfClDrawpic, 322],
-  ["drawfill", pfClDrawfill, 323],
+  ["drawcharacter", csqcDrawFlagged(pfClDrawcharacter, 6, OFS_PARM5), 320],
+  ["drawrawstring", csqcDrawFlagged(pfClDrawrawstring, 6, OFS_PARM5), 321],
+  ["drawpic", csqcDrawFlagged(pfClDrawpic, 6, OFS_PARM5), 322],
+  ["drawfill", csqcDrawFlagged(pfClDrawfill, 5, OFS_PARM4), 323],
   ["drawsetcliparea", pfClDrawsetcliparea, 324],
   ["drawresetcliparea", drawResetClipping, 325],
-  ["drawstring", pfClDrawstring, 326],
+  ["drawstring", csqcDrawFlagged(pfClDrawstring, 6, OFS_PARM5), 326],
   ["stringwidth", pfClStringwidth, 327],
-  ["drawsubpic", pfClDrawsubpic, 328],
+  ["drawsubpic", csqcDrawFlagged(pfClDrawsubpic, 8, OFS_PARM7), 328],
   ["getstati", pfClGetstati, 330],
   ["getstatf", pfClGetstatf, 331],
   ["getstats", pfClGetstats, 332],
@@ -1323,8 +1457,14 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcBindRows,
+      csqcAudioRows,
       csqcCommonRows,
       csqcFileRows,
+      csqcPolyRows,
+      csqcFontRows,
+      csqcSkinRows,
+      csqcDeltaRows,
       csqcUriRows,
       csqcSkelRows,
     ]
@@ -1513,6 +1653,7 @@ export function clLoadCSProgsFrom(
     // runs only for the server's own program: it could hide a server's text
     csqc.parse_stuffcmd = csqc.full ? csqcFunction("CSQC_Parse_StuffCmd") : 0;
     csqc.cltime = csqcFloatGlobal("cltime");
+    csqc.drawfont = csqcFloatGlobal("drawfont");
     csqc.clframetime = csqcFloatGlobal("clframetime");
     csqc.intermission = csqcFloatGlobal("intermission");
     csqc.intermission_time = csqcFloatGlobal("intermission_time");
@@ -1521,6 +1662,7 @@ export function clLoadCSProgsFrom(
     csqcSetWorld();
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
+    csqcDeltaLoad(csqc.full);
     const programHash = comBlockChecksum(new Uint8Array(data!));
     csqcUriLoad(csqcFunction, downloaded, programHash, csqcExecute);
     // a downloaded program writes only under data/csqc/<hash>/, with a quota
@@ -1631,11 +1773,19 @@ function clClearCSProgs(): void {
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
   csqcNetClear();
+  csqcBindClear();
+  csqcDeltaClear();
   csqcUriClear();
   csqcFxClear();
+  csqcAudioClear();
   csqcInputClear();
   clCSQCCommonClear();
   csqcFilesClear();
+  csqcPolyClear();
+  scenePolyClear();
+  csqcTargetClear();
+  csqcFontClear();
+  clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
@@ -1679,6 +1829,9 @@ function csqcSetHooks(): void {
     null;
   clState.csqcEntUpdate = csqcNet.entUpdate !== 0 ? csqcEntUpdateHook : null;
   clState.csqcEntRemove = csqcNet.entUpdate !== 0 ? csqcEntRemoveHook : null;
+  clState.csqcDeltaStart = csqc.full ? csqcDeltaStartHook : null;
+  clState.csqcDeltaUpdate = csqc.full ? csqcDeltaUpdateHook : null;
+  clState.csqcDeltaEnd = csqc.full ? csqcDeltaEndHook : null;
   clState.csqcParseEvent = csqcNet.parseEvent !== 0 ? csqcParseEventHook : null;
   clState.csqcParseTempEntity = csqcNet.parseTempEntity !== 0 ?
     csqcParseTempEntityHook :
@@ -1704,6 +1857,36 @@ function csqcEntRemoveHook(entnum: number): void {
   prSwitchQCVM(clQcvm);
   try {
     csqcNetEntRemove(entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaStart: a frame's engine entities begin */
+function csqcDeltaStartHook(): void {
+  if (csqcDeltaActive()) csqcDeltaStart();
+}
+
+/**
+ * clState.csqcDeltaUpdate: whether the program's `deltalisten` listener draws
+ * the engine's entity, so the engine does not
+ */
+function csqcDeltaUpdateHook(ent: Entity, entnum: number): boolean {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return false;
+  prSwitchQCVM(clQcvm);
+  try {
+    return csqcDeltaUpdate(ent, entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaEnd: the mirrors of entities that left the frame go */
+function csqcDeltaEndHook(): void {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcDeltaEnd();
   } finally {
     prSwitchQCVM(null);
   }
