@@ -70,7 +70,12 @@ export const PROTOCOL_ICARO = 1015;
 // Revision 11 sends svcdp_csqcentities (58) to the clients that sent
 // enablecsqc, with a short length after each update (CSQC_ENT_*, below), and
 // takes clcfte_qcrequest (81), the client program's sendevent.
-export const ICARO_REVISION = 11;
+// Revision 12 adds ICARO_EXT_CSDOWNLOAD and ICARO_EXT_CSPROGS: a client that
+// doesn't have the program the hello names asks for it, and the server answers
+// with that file in chunks.
+// Revision 13 adds ICARO_EXT_PACKET: the client program's sendpacket, a
+// string for the server program's SV_ParseConnectionlessPacket.
+export const ICARO_REVISION = 13;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
@@ -504,6 +509,29 @@ export const ICARO_EXT_ENTEFFECTS = 0x0004;
 // static entity just before it (it never moves, so it has no trail), sent only
 // when it has one
 export const ICARO_EXT_STATICEFFECTS = 0x0005;
+// ICARO_EXT_CSDOWNLOAD (clc_icaro_ext, revision 12): [long hash] [long size],
+// the csprogs.dat identity the hello gave. It asks for that file and no other:
+// the server sends it only when both match the program it spawned with.
+export const ICARO_EXT_CSDOWNLOAD = 0x0006;
+// ICARO_EXT_CSPROGS (svc_icaro_ext, revision 12): [long offset] and the bytes
+// of the file from there, in order. An offset of CSPROGS_REFUSED, with no
+// bytes, says the server won't send it.
+export const ICARO_EXT_CSPROGS = 0x0006;
+export const CSPROGS_REFUSED = 0xffffffff;
+// ICARO_EXT_PACKET (clc_icaro_ext, revision 13): the bytes of one packet, at
+// most ICARO_PACKET_MAX. The client program's sendpacket is FTE's out-of-band
+// UDP packet to the server it is connected to; here it rides the game
+// connection, and the server hands it to SV_ParseConnectionlessPacket.
+export const ICARO_EXT_PACKET = 0x0007;
+/** The longest packet: a QC temp string, with its NUL, is 1024 (PR 25) */
+export const ICARO_PACKET_MAX = 1023;
+/** The packets a client may send a second, and how many at once (PR 25) */
+export const ICARO_PACKET_RATE = 10;
+export const ICARO_PACKET_BURST = 10;
+/** The most bytes of a csprogs.dat sent or accepted (8 MB, PR 21) */
+export const CSPROGS_MAX_BYTES = 8 * 1024 * 1024;
+/** The bytes of csprogs.dat in one ICARO_EXT_CSPROGS */
+export const CSPROGS_CHUNK_BYTES = 4096;
 
 // [byte] sequence number, requests delta compression. QW's clc_delta is 5;
 // Icaro's is in the engine layer, one rule for both directions.

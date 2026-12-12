@@ -932,10 +932,16 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   prExtfuncs.SV_ParseClientCommand = 0;
   prExtfuncs.clientCommand = 0;
   prExtfuncs.EndFrame = 0;
+  prExtfuncs.SV_ParseConnectionlessPacket = 0;
   if (pr_checkextension.value !== 0) {
     prFindParseClientCommand();
     // @see Quakespasm-Spiked Quake/progs.h QCEXTFUNCS_GAME EndFrame
     prExtfuncs.EndFrame = Math.max(0, edFindFunctionIndex("EndFrame"));
+    // @see FTEQW engine/server/pr_cmds.c PR_GameCodePacket
+    prExtfuncs.SV_ParseConnectionlessPacket = Math.max(
+      0,
+      edFindFunctionIndex("SV_ParseConnectionlessPacket"),
+    );
     prEnableAutocvars();
   }
 }
@@ -949,6 +955,7 @@ export const prExtfuncs = {
   SV_ParseClientCommand: 0,
   clientCommand: 0,
   EndFrame: 0,
+  SV_ParseConnectionlessPacket: 0,
 };
 
 /** The longest clc_stringcmd, with its NUL (msgReadString) */

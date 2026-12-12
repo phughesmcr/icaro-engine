@@ -41,6 +41,11 @@ import {
   clc_nop,
   clc_stringcmd,
   clcfte_qcrequest,
+  ICARO_EXT_CSDOWNLOAD,
+  ICARO_EXT_PACKET,
+  ICARO_PACKET_BURST,
+  ICARO_PACKET_MAX,
+  ICARO_PACKET_RATE,
   QCREQUEST_ARGS,
   QCREQUEST_UINT32,
 } from "../common/protocol_defs.ts";
@@ -86,6 +91,7 @@ import {
   ev_vector,
   ev_void,
   OFS_PARM0,
+  OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import {
   CLIENT_COMMAND_SIZE,
@@ -98,6 +104,7 @@ import {
   type Edict,
   prEdictNum,
   prEdictToProg,
+  prGlobalFloat,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
@@ -106,6 +113,8 @@ import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import type { Client } from "./server.ts";
 import { svClientPrintf } from "./sv_send.ts";
 import {
+  CSDOWNLOAD_NONE,
+  CSDOWNLOAD_REFUSE,
   FL_ONGROUND,
   FL_WATERJUMP,
   MOVETYPE_NOCLIP,
@@ -928,6 +937,61 @@ const MAX_UNRELIABLE_PER_CLIENT = 32;
 let _msgLoopCount = 0;
 const MAX_MSG_LOOP_WARN = 100;
 
+/**
+ * Not in C: ICARO_EXT_PACKET, the client program's sendpacket. The server
+ * progs' SV_ParseConnectionlessPacket(sender, body) gets it with self the
+ * client's player, as FTE gives a packet from a connected client; a progs
+ * without one drops it, as does a client that isn't spawned or has sent more
+ * than ICARO_PACKET_RATE a second (ICARO_PACKET_BURST at once). Returns
+ * whether the progs took it (its return value, FTE's PR_GameCodePacket).
+ * Deviation: the sender is the client's own address and the packet came over
+ * its game connection, not UDP.
+ * @see FTEQW engine/server/pr_cmds.c PR_GameCodePacket
+ */
+export function svParsePacket(
+  client: Client,
+  body: string,
+  now: number,
+): boolean {
+  const fnum = prExtfuncs.SV_ParseConnectionlessPacket;
+  if (fnum === 0 || client.spawned === false || client.edict === null) {
+    return false;
+  }
+  const filled = client.packetTokens +
+    Math.max(0, now - client.packetTime) * ICARO_PACKET_RATE;
+  client.packetTokens = Math.min(filled, ICARO_PACKET_BURST);
+  client.packetTime = now;
+  if (client.packetTokens < 1) return false;
+  client.packetTokens--;
+
+  const address = client.netconnection !== null ?
+    client.netconnection.address :
+    "";
+  prSetGlobalInt(OFS_PARM0, prSetTempString(address));
+  prSetGlobalInt(OFS_PARM0 + 3, prSetTempString(body));
+  prGlobalStruct().time = sv.time;
+  prGlobalStruct().self = prEdictToProg(client.edict);
+  prExecuteProgram(fnum);
+  return prGlobalFloat(OFS_RETURN) !== 0;
+}
+
+/**
+ * Not in C: ICARO_EXT_CSDOWNLOAD's request, as sv_user.ts reads it. The
+ * program goes only to the client that names the identity the server spawned
+ * with, and only once at a time; anything else is refused.
+ */
+export function svRequestCsprogs(
+  client: Client,
+  hash: number,
+  size: number,
+): void {
+  if (client.csdownloadPos !== CSDOWNLOAD_NONE) return;
+  client.csdownloadPos = sv.csprogsData !== null && size === sv.csprogsSize &&
+      (hash >>> 0) === (sv.csprogsHash >>> 0) ?
+    0 :
+    CSDOWNLOAD_REFUSE;
+}
+
 /** @see WinQuake/sv_user.c SV_ReadClientMessage */
 export function svReadClientMessage(client: Client): boolean {
   // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
@@ -1020,7 +1084,7 @@ export function svReadClientMessage(client: Client): boolean {
           // Not in C: an Icaro extension (protocol.ts). Revision 1 defines
           // no ids, so each one is skipped by its length. A length past the
           // end of the message is a bad client.
-          msgReadShort(); // id
+          const id = msgReadShort() & 0xffff;
           const length = msgReadShort() & 0xffff;
           if (
             msgState.msgBadRead ||
@@ -1029,7 +1093,23 @@ export function svReadClientMessage(client: Client): boolean {
             sysPrintf("SV_ReadClientMessage: bad clc_icaro_ext\n");
             return false;
           }
-          for (let i = 0; i < length; i++) {
+          let left = length;
+          if (id === ICARO_EXT_CSDOWNLOAD && length >= 8) {
+            // the program's identity: all it can ask for (revision 12)
+            const hash = msgReadLong();
+            const size = msgReadLong() >>> 0;
+            left -= 8;
+            svRequestCsprogs(client, hash, size);
+          } else if (id === ICARO_EXT_PACKET && length <= ICARO_PACKET_MAX) {
+            // the client program's sendpacket (revision 13)
+            let body = "";
+            for (let i = 0; i < length; i++) {
+              body += String.fromCharCode(msgReadByte());
+            }
+            left = 0;
+            svParsePacket(client, body, netState.netTime);
+          }
+          for (let i = 0; i < left; i++) {
             msgReadByte();
           }
           break;
