@@ -91,27 +91,8 @@ import { cls } from "../core/client/client.ts";
 import { ca_connected, SIGNONS } from "../core/host/client_host.ts";
 import { netSetBrowserTransports } from "../core/net/net_main.ts";
 import {
-  wsCanSendMessage,
-  wsCanSendUnreliableMessage,
-  wsCheckNewConnections,
-  wsClose,
-  wsConnect,
-  wsCreateRoom,
-  wsDefaultServer,
-  wsInit,
   wsIsWebSocketURL,
-  wsListen,
-  wsLobbyURL,
-  wsPageIsLocal,
-  wsQGetMessage,
-  wsQSendMessage,
-  wsQueryRooms,
-  wsRoomURL,
-  wsSearchForHosts,
-  wsSendUnreliableMessage,
-  wsServerBase,
-  wsShutdown,
-  wsToWebSocketURL,
+  wsTransport,
 } from "../platform/browser/net/net_websocket.ts";
 import { vidInit, vidShutdown } from "../platform/browser/vid.ts";
 import { d8to24table, vid } from "../platform/vid_state.ts";
@@ -122,13 +103,7 @@ import {
   inShutdown,
   inUpdateTouch,
 } from "../platform/browser/in_web.ts";
-import {
-  AUTOSAVE_SLOT,
-  autosaveConsume,
-  autosaveOfferDecision,
-  autosaveReadMeta,
-  autosaveWriteMeta,
-} from "../platform/browser/autosave.ts";
+import { clientAutosave } from "../platform/browser/autosave.ts";
 import {
   GD_BASE_PAK,
   GD_DATA_DIR,
@@ -166,43 +141,6 @@ interface HeadlessOptions {
   gameDirs?: string[];
   websocket?: boolean;
   serverWorker?: boolean;
-}
-
-/**
- * The client's WebSocket driver alone, as app/net_browser.ts registers it
- * for a page (no WebTransport, WebRTC or Turnstile). Before netInit.
- */
-function _registerWebSocket() {
-  netSetBrowserTransports({
-    ws: {
-      available: () => typeof WebSocket !== "undefined",
-      driver: {
-        name: "WebSocket",
-        initialized: false,
-        init: wsInit,
-        listen: wsListen,
-        searchForHosts: wsSearchForHosts,
-        connect: wsConnect,
-        checkNewConnections: wsCheckNewConnections,
-        qGetMessage: wsQGetMessage,
-        qSendMessage: wsQSendMessage,
-        sendUnreliableMessage: wsSendUnreliableMessage,
-        canSendMessage: wsCanSendMessage,
-        canSendUnreliableMessage: wsCanSendUnreliableMessage,
-        close: wsClose,
-        shutdown: wsShutdown,
-      },
-      queryRooms: wsQueryRooms,
-      createRoom: wsCreateRoom,
-      isWebSocketURL: wsIsWebSocketURL,
-      toWebSocketURL: wsToWebSocketURL,
-      defaultServer: wsDefaultServer,
-      pageIsLocal: wsPageIsLocal,
-      serverBase: wsServerBase,
-      lobbyURL: wsLobbyURL,
-      roomURL: wsRoomURL,
-    },
-  });
 }
 
 /** A directory path without its trailing slash */
@@ -502,16 +440,10 @@ export async function headlessInit(
     inUpdateTouch,
     inRequestPointerLock,
     inShutdown,
-    autosave: {
-      autosaveConsume,
-      autosaveOfferDecision,
-      autosaveReadMeta,
-      AUTOSAVE_SLOT,
-      autosaveWriteMeta,
-    },
+    autosave: clientAutosave,
   });
 
-  if (opts.websocket === true) _registerWebSocket();
+  if (opts.websocket === true) netSetBrowserTransports({ ws: wsTransport() });
 
   if (opts.serverWorker === true) {
     const mounts: SWMount[] = [{
