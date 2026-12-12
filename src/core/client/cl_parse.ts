@@ -111,6 +111,7 @@ import {
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICAP_REQUIRED_KNOWN,
+  ICARO_EXT_CSPROGS,
   ICARO_EXT_ENTEFFECTS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_LERPFINISH,
@@ -316,6 +317,7 @@ import {
 import { vid } from "../../platform/vid_state.ts";
 import { clFrame, clParticles, clWorld } from "./cl_frame.ts";
 import { csqcNet } from "./cl_csqc_net.ts";
+import { csdlChunk } from "./cl_csdownload.ts";
 import { clState } from "./cl_state.ts";
 import {
   clFte,
@@ -2859,6 +2861,8 @@ function clParseSvcIcaroExt(_cmd: number) {
     (clIcaro.optional[0] & ICAP_OPT_LERPFINISH) !== 0
   ) {
     clParseLerpFinish(length);
+  } else if (id === ICARO_EXT_CSPROGS) {
+    csdlChunk(length); // revision 12: part of the server's csprogs.dat
   } else if (
     (id === ICARO_EXT_ENTEFFECTS || id === ICARO_EXT_STATICEFFECTS) &&
     clIcaro.optional.length > 0 &&

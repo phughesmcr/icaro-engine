@@ -33,8 +33,10 @@ import {
   OP_STORE_F,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
+  edFindFunctionIndex,
   prAllocEdicts,
   prExtfields,
+  prExtfuncs,
   prLoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
 import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
@@ -73,7 +75,10 @@ import {
   prGetString,
   prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
-import { svReadQcRequest } from "../../../src/core/server/sv_user.ts";
+import {
+  svParsePacket,
+  svReadQcRequest,
+} from "../../../src/core/server/sv_user.ts";
 import { QCREQUEST_UINT32 } from "../../../src/core/common/protocol_defs.ts";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 
@@ -1015,5 +1020,90 @@ Deno.test("a bad entity number in a qcrequest is the world, and a bad request is
       false,
       "no name",
     );
+  });
+});
+
+// ICARO_EXT_PACKET: the client program's sendpacket, for the server progs'
+// SV_ParseConnectionlessPacket(sender, body)
+
+/** What the hook was called with: [self, sender, body] */
+let packets = [];
+
+function withPacketHook(hook, body) {
+  withCsqcServer(({ client }) => {
+    const p = new ProgsWriter();
+    p.field("SendEntity", ev_function, SEND_ENTITY);
+    p.field("SendFlags", ev_float, SEND_FLAGS);
+    p.field("pvsflags", ev_float, PVS_FLAGS);
+    const record = p.builtin("record", 1);
+    if (hook) {
+      p.function("SV_ParseConnectionlessPacket", {}, () => [
+        [OP_CALL0, record],
+        [OP_RETURN, OFS_RETURN],
+      ]);
+    }
+    prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
+    prInitBuiltins();
+    qcvm.prBuiltins = qcvm.prBuiltins.slice();
+    packets = [];
+    qcvm.prBuiltins[1] = () => {
+      packets.push([
+        qcvm.prGlobalStruct.self,
+        prGetString(qcvm.prGlobalsInt[OFS_PARM0]),
+        prGetString(qcvm.prGlobalsInt[OFS_PARM0 + 3]),
+      ]);
+      qcvm.prGlobalsFloat[OFS_RETURN] = 1;
+    };
+    prSetStringsData(new Uint8Array(8192));
+    const saved = prExtfuncs.SV_ParseConnectionlessPacket;
+    prExtfuncs.SV_ParseConnectionlessPacket = hook ?
+      edFindFunctionIndex("SV_ParseConnectionlessPacket") :
+      0;
+    client.spawned = true;
+    client.netconnection = { address: "10.0.0.7:4455" };
+    try {
+      body({ client });
+    } finally {
+      prExtfuncs.SV_ParseConnectionlessPacket = saved;
+    }
+  });
+}
+
+Deno.test("a packet runs SV_ParseConnectionlessPacket with the client as self and its address as the sender", () => {
+  withPacketHook(true, ({ client }) => {
+    assert(svParsePacket(client, "getinfo \xe9", 10), "the progs took it");
+    assertEqual(packets.length, 1);
+    assertEqual(packets[0][0], prEdictToProg(client.edict), "self");
+    assertEqual(packets[0][1], "10.0.0.7:4455", "sender");
+    assertEqual(packets[0][2], "getinfo \xe9", "body");
+  });
+});
+
+Deno.test("a packet is dropped with no hook or for a client that isn't spawned", () => {
+  withPacketHook(false, ({ client }) => {
+    assert(svParsePacket(client, "x", 10) === false, "no hook");
+    assertEqual(packets.length, 0);
+  });
+  withPacketHook(true, ({ client }) => {
+    client.spawned = false;
+    assert(svParsePacket(client, "x", 10) === false, "not spawned");
+    assertEqual(packets.length, 0);
+  });
+});
+
+Deno.test("packets are limited to 10 a second with a burst of 10, per client", () => {
+  withPacketHook(true, ({ client }) => {
+    for (let i = 0; i < 25; i++) svParsePacket(client, "x", 100);
+    assertEqual(packets.length, 10, "the burst, and no more at once");
+
+    // a second later the bucket has refilled by the rate
+    for (let i = 0; i < 25; i++) svParsePacket(client, "x", 100.5);
+    assertEqual(packets.length, 15, "half a second is five more");
+
+    const other = new Client();
+    other.edict = client.edict;
+    other.spawned = true;
+    svParsePacket(other, "x", 100.5);
+    assertEqual(packets.length, 16, "another client has its own bucket");
   });
 });
