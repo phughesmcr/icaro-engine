@@ -29,6 +29,7 @@ import {
 } from "../core/common/engine_defs.ts";
 import { rGetPlayerSkin } from "./gl_playerskin.ts";
 import { glDrawMD5Frame } from "./gl_md5.ts";
+import { glSkelTemplate } from "./gl_skel.ts";
 import {
   gl_doubleeyes,
   gl_nocolors,
@@ -887,7 +888,8 @@ export function rGetAliasMaterial(
     let playerMaterial = entity._playerMaterial;
     if (
       playerMaterial == null ||
-      entity._playerSkinTexture !== playerSkinTexture
+      entity._playerSkinTexture !== playerSkinTexture ||
+      playerMaterial.skinned !== (paliashdr.md5 != null)
     ) {
       if (playerMaterial != null) {
         playerMaterial.dispose();
@@ -900,6 +902,7 @@ export function rGetAliasMaterial(
             rGetAliasSkinTexture(paliashdr, entity, 0),
           ),
           hasLighting,
+          skinned: paliashdr.md5 != null,
         }),
       );
       // MF_HOLEY isn't applied here: rTranslatePlayerSkin (gl_playerskin.ts)
@@ -938,11 +941,13 @@ export function rGetAliasMaterial(
       fullbrightMap: _skinFullbright(texture),
       alphaTest: _skinAlphaTest(entity),
       hasLighting,
+      skinned: paliashdr.md5 != null,
     });
   } else {
     material = glCreateAliasMaterial({
       color: 0xcccccc,
       hasLighting,
+      skinned: paliashdr.md5 != null,
     });
   }
 
@@ -967,8 +972,16 @@ export function rGetAliasLerpMaterial(
 ): AliasMaterial {
   // _lerpbase is this file's own expando on the material
   let material = entity._aliasLerpMaterial as LerpMaterial | null | undefined;
+  // an .mdl and its skeletal replacement (r_enhancedmodels) are different
+  // pipelines: the entity gets the other kind of material when it changes
+  if (material != null && material.skinned !== base.skinned) {
+    material.dispose();
+    material = null;
+  }
   if (material == null) {
-    material = glRegisterCullMaterial(glCreateAliasMaterial());
+    material = glRegisterCullMaterial(
+      glCreateAliasMaterial({ skinned: base.skinned }),
+    );
     material._lerpbase = null;
     entity._aliasLerpMaterial = material;
   }
@@ -1083,16 +1096,27 @@ export function rDrawAliasModel(
   const pose1 = lerpdata.pose1;
   const hasLighting = shadedots != null && shadecolor !== undefined;
 
-  // Get cached template (shared positions/normals/uvs/indices per model+pose)
-  const template = glDrawAliasFrame(paliashdr, posenum);
-  if (!template) {
+  // A skeletal model (an MD5 replacement, an IQM) is skinned on the GPU from
+  // one shared bind-pose mesh; an .mdl has a template per pose
+  const skel = paliashdr.md5 != null ? glSkelTemplate(paliashdr) : null;
+  let template: AliasPoseTemplate | null = null;
+  let template1: AliasPoseTemplate | null = null;
+  if (skel === null) {
+    // Get cached template (shared positions/normals/uvs/indices per model+pose)
+    template = glDrawAliasFrame(paliashdr, posenum);
+    if (!template) {
+      return null;
+    }
+    // the pose r_lerpmodels blends from; the same template when not lerping
+    template1 = pose1 === posenum ?
+      template :
+      glDrawAliasFrame(paliashdr, pose1);
+    if (!template1) {
+      return null;
+    }
+  } else if (posenum < 0 || posenum >= skel.numposes) {
     return null;
-  }
-  // the pose r_lerpmodels blends from; the same template when not lerping
-  const template1 = pose1 === posenum ?
-    template :
-    glDrawAliasFrame(paliashdr, pose1);
-  if (!template1) {
+  } else if (pose1 < 0 || pose1 >= skel.numposes) {
     return null;
   }
 
@@ -1124,13 +1148,28 @@ export function rDrawAliasModel(
       geometry.boundingSphere.radius = paliashdr._cullRadius!; // set with _cullCenter
     }
 
-    geometry.setAttribute("position", template.posAttr);
-    geometry.setAttribute("pose1", template1.posAttr);
-    geometry.setAttribute("normal", template.normalAttr);
-    geometry.setAttribute("normal1", template1.normalAttr);
-    geometry.setAttribute("uv", template.uvAttr);
-    if (geometry.index !== template.indexAttr) {
-      geometry.setIndex(template.indexAttr);
+    if (skel !== null) {
+      geometry.setAttribute("position", skel.posAttr);
+      geometry.setAttribute("normal", skel.normalAttr);
+      geometry.setAttribute("uv", skel.uvAttr);
+      geometry.setAttribute("boneIdx", skel.boneIdxAttr);
+      geometry.setAttribute("boneWt", skel.boneWtAttr);
+      geometry.deleteAttribute("pose1");
+      geometry.deleteAttribute("normal1");
+      if (geometry.index !== skel.indexAttr) {
+        geometry.setIndex(skel.indexAttr);
+      }
+    } else {
+      geometry.setAttribute("position", template!.posAttr);
+      geometry.setAttribute("pose1", template1!.posAttr);
+      geometry.setAttribute("normal", template!.normalAttr);
+      geometry.setAttribute("normal1", template1!.normalAttr);
+      geometry.setAttribute("uv", template!.uvAttr);
+      geometry.deleteAttribute("boneIdx");
+      geometry.deleteAttribute("boneWt");
+      if (geometry.index !== template!.indexAttr) {
+        geometry.setIndex(template!.indexAttr);
+      }
     }
 
     entity._aliasPosenum = posenum;
@@ -1186,6 +1225,15 @@ export function rDrawAliasModel(
   const material = entity != null ?
     rGetAliasLerpMaterial(entity, baseMaterial, blend) :
     baseMaterial;
+  if (skel !== null) {
+    material.setBones(
+      skel.boneTexture,
+      skel.numjoints,
+      pose1,
+      posenum,
+      blend,
+    );
+  }
   material.setLighting(
     shadeR,
     shadeG,

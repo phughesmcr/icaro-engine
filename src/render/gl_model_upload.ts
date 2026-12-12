@@ -23,7 +23,10 @@ import {
 import {
   glMakeAliasModelDisplayLists as glMakeAliasModelDisplayListsMesh,
 } from "./gl_mesh.ts";
-import { modLoadMD5MeshModel as modLoadMD5MeshModelMd5 } from "./gl_md5.ts";
+import {
+  glLoadSkelModel,
+  modLoadMD5MeshModel as modLoadMD5MeshModelMd5,
+} from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/draw/render.ts";
 import { conPrintf } from "../core/common/common.ts";
 import {
@@ -581,6 +584,7 @@ export const glModelUploader: ModelUploader = {
   subdivideSurface: glSubdivideSurface,
   polyForUnlitSurface: glPolyForUnlitSurface,
   makeAliasModelDisplayLists: glMakeAliasModelDisplayLists,
+  loadSkelModel: glLoadSkelModel,
   loadMD5MeshModel: modLoadMD5MeshModel,
   initSky: rInitSky,
   checkAnisotropy: glCheckAnisotropy,

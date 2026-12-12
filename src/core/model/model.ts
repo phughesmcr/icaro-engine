@@ -21,6 +21,7 @@ import { external_ents, external_vis } from "./bsp_external.ts";
 import { mod_ignorelmscale } from "./bsp_lightscale.ts";
 import { modLoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
 import { modLoadSpriteModel } from "./mod_sprite.ts";
+import { modLoadIQMModel } from "./mod_iqm.ts";
 import type { ModelUploader } from "../draw/render_port.ts";
 import { defaultModelCache } from "./mod_shared.ts";
 
@@ -28,6 +29,7 @@ import { defaultModelCache } from "./mod_shared.ts";
 defaultModelCache.setLoaders({
   loadFile: comLoadFile,
   loadAlias: modLoadAliasModel,
+  loadIQM: modLoadIQMModel,
   loadSprite: modLoadSpriteModel,
   loadBrush: modLoadBrushModel,
 });

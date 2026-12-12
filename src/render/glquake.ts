@@ -23,6 +23,7 @@ import type {
 import type { GpuTexture } from "../core/draw/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
 import type { AliasPoseTemplate, MD5Model } from "./gl_md5.ts";
+import type { SkelTemplate } from "./gl_skel.ts";
 import type { Node } from "three/webgpu";
 
 // RENDERER-SIDE SHAPES
@@ -110,6 +111,8 @@ export type RenderAliasHeader = AliasHdr & {
   _geoCache?: Map<number, AliasPoseTemplate> | null;
   _indexAttr?: THREE.BufferAttribute | null;
   _uvAttr?: THREE.BufferAttribute | null;
+  /** The bind-pose mesh and bone texture a skeletal model is skinned from */
+  _skelTemplate?: SkelTemplate | null;
   _materialCache?:
     | Map<GpuTexture | null, (AliasMaterial | null)[]>
     | null;

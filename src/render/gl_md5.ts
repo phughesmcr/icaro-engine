@@ -8,18 +8,14 @@
 //
 // Deliberate deviations from Ironwail, all in how the model is drawn rather
 // than what is drawn:
-// - Ironwail skins on the GPU, blending the two poses' bone matrices. Here
-//   each pose is skinned on the CPU once, the first time it is drawn, and
-//   cached as a pose template the .mdl path uses (gl_mesh.ts
-//   glDrawAliasFrame), so r_lerpmodels, .lit tint, entity alpha, fog, the
-//   colormap and shadows work unchanged. Skinning is linear in the bone
-//   matrices, so blending the two skinned poses gives the same vertices as
-//   blending the matrices.
+// - Ironwail blends the two poses' bone matrices in the vertex shader from a
+//   buffer of every pose; here the poses are a float texture (gl_skel.ts),
+//   which the shader (gl_materials.ts AliasMaterial, skinned) blends the
+//   same way, so r_lerpmodels, .lit tint, entity alpha, fog, the colormap
+//   and shadows work as for an .mdl. The shadow (glDrawAliasShadow) and the
+//   culling sphere still skin on the CPU, once per pose (md5SkinPose).
 // - Ironwail keeps the four strongest weights of each vertex as bytes (n/255);
 //   the four are picked and renormalised the same way here, as floats.
-// - Ironwail lights an alias vertex from its normal in the shader. This port
-//   lights both kinds from the anorm_dots tables (shadedots), so each skinned
-//   normal is mapped to the nearest of the 162 Quake normals.
 // - One mesh per file: an .md5mesh with more (Ironwail draws each as its own
 //   surface) is not used, and the .mdl is drawn. Every rerelease file has one.
 // - Skins are looked up as progs/<shader>_<skin>_<frame> like Ironwail, but
@@ -36,8 +32,13 @@ import {
   MAX_SKINS,
   MF_HOLEY,
 } from "../core/model/mod_types.ts";
-import { glLoadTexture } from "../core/model/mod_shared.ts";
+import {
+  glLoadTexture,
+  modLoadExternalSkinHook,
+} from "../core/model/mod_shared.ts";
 import type { Model } from "../core/model/mod_types.ts";
+import type { SkelModel } from "../core/model/mod_skel.ts";
+import { glSkelPrepare } from "./gl_skel.ts";
 import type { RenderAliasHeader } from "./glquake.ts";
 
 // Ironwail iqmvert_t: weight[4], idx[4]
@@ -45,26 +46,10 @@ const MD5_MAXINFLUENCES = 4;
 
 /**
  * What md5ParseModel returns: the joints, the poses and the one mesh, with
- * every bind-pose vertex's four strongest weights (Ironwail's iqmvert_t).
+ * every bind-pose vertex's four strongest weights (Ironwail's iqmvert_t). The
+ * same shape an IQM loads into (core/model/mod_skel.ts).
  */
-export interface MD5Model {
-  numjoints: number;
-  names: string[];
-  parents: Int32Array;
-  bindposes: Float32Array;
-  numposes: number;
-  posedata: Float32Array;
-  shader: string;
-  numverts: number;
-  numtris: number;
-  st: Float32Array;
-  xyz: Float32Array;
-  normals: Float32Array;
-  idx: Uint16Array;
-  weight: Float32Array;
-  indexes: Uint32Array;
-  maxinfluences: number;
-}
+export type MD5Model = SkelModel;
 
 /**
  * One pose's geometry template, shared by every entity drawing that pose
@@ -1046,7 +1031,7 @@ export function md5NearestNormal(x: number, y: number, z: number): number {
  * glAliasCullSphere (gl_mesh.ts) for an MD5: one model-space sphere around
  * every vertex of every pose.
  */
-function md5CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
+export function md5CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
   const stride = md5.numverts * 3;
   // every pose's skinned positions, so the radius pass does not skin again
   const all = new Float32Array(md5.numposes * stride);
@@ -1238,6 +1223,7 @@ export function modLoadMD5MeshModel(
 
   md5CullSphere(hdr, md5);
   modLoadMD5Skins(mod, hdr, md5.shader);
+  glSkelPrepare(hdr);
   if (md5.maxinfluences > MD5_MAXINFLUENCES) {
     // Ironwail's Con_DWarning (MD5_BakeInfluences); the port has no
     // Con_DWarning, so conDPrintf with its prefix
@@ -1249,6 +1235,50 @@ export function modLoadMD5MeshModel(
   }
 
   return hdr;
+}
+
+/**
+ * The renderer's part of loading an IQM (core/model/mod_iqm.ts built the
+ * header): its culling sphere, its one skin and the GPU skinning data. The
+ * skin is the external image of the first mesh's material name, as an .mdl's
+ * external skin is (png, tga and so on, found beside the model), on a 1x1
+ * grey until it arrives.
+ * @see FTEQW engine/common/com_mesh.c Mod_LoadInterQuakeModel
+ */
+export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
+  const rhdr = hdr as RenderAliasHeader;
+  const skel = rhdr.md5!; // mod_iqm.ts sets it
+  md5CullSphere(rhdr, skel);
+
+  const dot = skel.shader.lastIndexOf(".");
+  const stem = dot > skel.shader.lastIndexOf("/") && dot > 0 ?
+    skel.shader.substring(0, dot) :
+    skel.shader;
+  if (stem !== "") {
+    const name = mod.name + "_" + stem;
+    const grey = glLoadTexture(
+      name,
+      1,
+      1,
+      new Uint8Array([8]),
+      true,
+      false,
+      false,
+      true,
+    );
+    const slots = rhdr.glTextureNum[0];
+    slots[0] =
+      slots[1] =
+      slots[2] =
+      slots[3] =
+        grey;
+    rhdr.numskins = 1;
+    rhdr.skinwidth = 1;
+    rhdr.skinheight = 1;
+    modLoadExternalSkinHook(grey, stem);
+  }
+
+  glSkelPrepare(rhdr);
 }
 
 /**

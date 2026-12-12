@@ -552,9 +552,12 @@ only because the poses are fixed.
 
 PR 18 adds the two things a program-built pose needs:
 
-- **GPU skinning**, as Ironwail's `r_alias.c` does: bone matrices uploaded per
-  entity into a fixed `Float32Array` texture. It reverses `gl_md5.ts`'s CPU
-  deviation for every MD5 model, so the rerelease models are its first test.
+- **GPU skinning**, as Ironwail's `r_alias.c` does: each model's poses sit in
+  one static float texture (three texels a bone) and the vertex stage blends
+  the two poses of a frame pair. It reverses `gl_md5.ts`'s CPU deviation for
+  every MD5 model, so the rerelease models are its first test. (PR 19's
+  program-built skeletons upload one pose per entity instead.) Shadows and the
+  culling sphere keep the CPU path.
 - **An IQM loader** (FTE `com_mesh.c Mod_LoadInterQuakeModel`), as that is the
   format CSQC mods ship. It is a binary format, so the reader checks every
   offset against the file size.
