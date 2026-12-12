@@ -7,6 +7,7 @@ const MISSION_PACKS = new Set(["-hipnotic", "-rogue", "-quoth"]);
 const BOOLEAN_ENGINE_FLAGS = new Set([
   "-nosound",
   "-nomouse",
+  "-condebug",
   "-developer",
 ]);
 const VALUE_ENGINE_FLAGS = new Set([

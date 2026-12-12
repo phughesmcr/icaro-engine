@@ -78,6 +78,7 @@ export const LAYERS = {
   "server/agent_mcp_http.ts": "app",
   // Not in the plan: where game data is, and the LibreQuake download.
   "gamedata/data_dir.ts": "app",
+  "gamedata/console_log.ts": "app",
   "gamedata/data_files.ts": "app",
   "gamedata/fetch_data.js": "app",
   "gamedata/game_data.ts": "app",

@@ -6,7 +6,7 @@
 // so writing a config (one setting per cvar) rewrites the file once, not once
 // per key. desktop/main.js calls flushSettings when the app quits.
 
-import { renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import {
   mkdir,
   readdir,
@@ -299,8 +299,24 @@ export function Desktop_CreateStore(
     }
   }
 
+  const logPath = join(dataDir, "qconsole.log");
+
+  /** Empties qconsole.log (-condebug), as QuakeSpasm's LOG_Init does. */
+  function resetConsoleLog() {
+    writeFileSync(logPath, "");
+  }
+
+  /** Appends console text to qconsole.log; resetConsoleLog came first. */
+  function appendConsoleLog(text) {
+    if (typeof text !== "string") throw new Error("Invalid log text");
+    appendFileSync(logPath, text);
+  }
+
   return {
     kind: "desktop",
+    logPath,
+    resetConsoleLog,
+    appendConsoleLog,
     dataDir,
     settingsPath,
     userdataDir,

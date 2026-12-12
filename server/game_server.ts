@@ -118,6 +118,9 @@ import {
   formatRoomStatusLine,
   ROOM_STATUS_INTERVAL_S,
 } from "./room_process_manager.ts";
+import { conDebugStart } from "../src/core/console/con_debug.ts";
+import { conDebugRegisterPort } from "../src/platform/ports/condebug_port.ts";
+import { consoleLogOpen } from "../gamedata/console_log.ts";
 import {
   GD_DATA_DIR,
   GD_GameBaseDirectory,
@@ -152,6 +155,7 @@ export interface GameServerConfig {
   parentWatch: boolean;
   gameFlags: GameFlag[];
   gameDir: string | null;
+  conDebug: boolean;
   wsPort: number | null;
   wsHost: string;
   ip: string | null;
@@ -177,6 +181,7 @@ export function createConfig(): GameServerConfig {
     parentWatch: false, // Exit when stdin closes (the lobby holds the other end)
     gameFlags: [], // -rogue, -hipnotic, -quoth: load <basedir>/<name> too
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
+    conDebug: false, // -condebug: log the console to <gamedir>/qconsole.log
     wsPort: null, // -wsport <port>: also accept WebSocket clients (TCP)
     wsHost: "127.0.0.1", // -wshost <addr>: WebSocket listen address
     ip: null, // -ip <addr>: the address the listeners bind (net_wins.c)
@@ -230,6 +235,8 @@ export function parseArgs(
       config.parentWatch = true;
     } else if (arg === "-rogue" || arg === "-hipnotic" || arg === "-quoth") {
       config.gameFlags.push(arg);
+    } else if (arg === "-condebug") {
+      config.conDebug = true;
     } else if (arg === "-game" && args[i + 1]) {
       const dir = args[++i];
       if (isGameDirName(dir)) config.gameDir = dir;
@@ -342,6 +349,7 @@ export function gameArgv(config: GameServerConfig): string[] {
   return [
     "game_server",
     ...config.gameFlags,
+    ...(config.conDebug ? ["-condebug"] : []),
     ...(config.gameDir !== null ? ["-game", config.gameDir] : []),
   ];
 }
@@ -452,6 +460,14 @@ async function Host_Init_Server() {
     CONFIG.pakPath,
     comGameDirArgs(comArgsState.comArgv),
   );
+  // -condebug: <the game directory>/qconsole.log (C's com_gamedir, the last
+  // one added; id1 when no other is named)
+  const logDir = gameDirs.length > 0 ?
+    gameDirs[gameDirs.length - 1] :
+    GD_GameBaseDirectory(CONFIG.pakPath) + "/id1";
+  conDebugRegisterPort({ open: () => consoleLogOpen(logDir) });
+  conDebugStart();
+
   // Quakespasm-Spiked comAddGameDirectory: any existing directory, with or
   // without paks
   for (const dir of gameDirs) {

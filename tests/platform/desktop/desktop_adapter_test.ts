@@ -3,6 +3,7 @@
 // localStorage, StorageStore ("desktop") via UD_OpenStore, native CLI argv,
 // trusted WebTransport cert hashes, and clean reset.
 
+import { conDebugPort } from "../../../src/platform/ports/condebug_port.ts";
 import {
   desktopFlushSettings,
   desktopGetBootConfig,
@@ -52,6 +53,7 @@ function createMockBridge() {
     ["static/pak0.pak", new Uint8Array([0x50, 0x41, 0x43, 0x4b])],
   ]);
   const calls: string[] = [];
+  const logged: string[] = [];
 
   const bridge: IcaroDesktopBridge = {
     getBootConfig() {
@@ -101,9 +103,13 @@ function createMockBridge() {
       diskFiles.delete(key);
       return Promise.resolve();
     },
+    logAppend(text: string) {
+      logged.push(text);
+      return Promise.resolve();
+    },
   };
 
-  return { bridge, diskSettings, diskFiles, calls };
+  return { bridge, diskSettings, diskFiles, calls, logged };
 }
 
 Deno.test("desktop adapter: returns null cleanly when no desktop bridge exists", async () => {
@@ -246,4 +252,20 @@ Deno.test("desktop adapter: registers desktop StorageStore, native argv, rendere
     desktopReset();
     assertEqual(wtGetTrustedCertHashes(), [], "reset cleared cert hashes");
   }
+});
+
+Deno.test("desktop adapter: -condebug log text reaches the host in order", async () => {
+  desktopReset();
+  const { bridge, logged } = createMockBridge();
+  await desktopInit(bridge);
+  assert(conDebugPort.open !== null, "adapter registers the log opener");
+  const sink = conDebugPort.open();
+  assert(sink !== null, "opener returns a writer");
+  sink("a\n");
+  sink("b\n");
+  assertEqual(logged.length, 0, "text waits for the microtask");
+  await Promise.resolve();
+  assertEqual(logged, ["a\nb\n"], "one ordered message");
+  desktopReset();
+  assert(conDebugPort.open === null, "reset clears the opener");
 });

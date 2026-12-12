@@ -26,6 +26,7 @@ do; `seta` from Quakespasm-Spiked.
 | `maps`, `mods`, `game`, `randmap` | QS, IW | done | #474 |
 | `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | #483 |
 | `writeconfig` | IW | done | #483 |
+| `-condebug` (log the console to `qconsole.log`) | id, QS | done | PR pending; the dedicated server writes `<game directory>/qconsole.log` (needs `--allow-write`), the desktop app writes `qconsole.log` in its data folder (its writable game directory), the browser ignores it and says so (`condump` saves the buffer) |
 | A saved config for each game directory | id | done | #491, #533 |
 | Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`) | IW | done | #856 |
 | Completion lists in columns, `con_maxcols` | IW | done | #900 |

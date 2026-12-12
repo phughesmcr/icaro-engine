@@ -491,3 +491,11 @@ Deno.test("sys_ticrate defaults to exactly 1/60 s", async () => {
   const { sys_ticrate } = await import("../../src/core/host/host.ts");
   assertEqual(sys_ticrate.value, 1 / 60);
 });
+
+Deno.test("parseArgs: -condebug reaches the engine's argv only when given", () => {
+  const on = parseArgs(["-condebug"], createConfig());
+  assertEqual(on.conDebug, true, "-condebug parsed");
+  assertEqual(gameArgv(on).includes("-condebug"), true, "in the game argv");
+  const off = parseArgs(["-map", "start"], createConfig());
+  assertEqual(gameArgv(off).includes("-condebug"), false, "off by default");
+});
