@@ -1,9 +1,34 @@
-// Origin: Quakespasm-Spiked Quake/pr_ext.c
+// Origin: Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/common/pr_bgcmd.c
 /**
- * FRIK_FILE's file builtins for the server's progs. Reads come from the game's
- * search path; writes go to the settings store (the browser's storage or the
- * desktop's data folder), as writeconfig's files do, one per game directory.
- * A QuakeC path is always under `data/` and can't leave it.
+ * The file builtins of a VM's progs: FRIK_FILE's (`fopen`, `fgets`, `fputs`,
+ * `fclose`), Quakespasm-Spiked's `fseek`, `buf_loadfile` and `buf_writefile`
+ * and FTEQW's `fsize`, `fread`, `fwrite`, `fexists`, `fremove`, `frename`,
+ * `fcopy` and `rmtree`. Reads come from the game's search path; writes go to
+ * the settings store (the browser's storage or the desktop's data folder), as
+ * writeconfig's files do, one per game directory. A QuakeC path is always
+ * under `data/` and can't leave it.
+ *
+ * A VM's files are its own: another VM's handles are refused, and
+ * `prCloseFiles(vm)` saves and closes a VM's when its progs unload.
+ *
+ * A program that did not come from the player's own files (a downloaded one)
+ * is given a folder with `prFilesSetFolder`: it writes only under
+ * `data/<folder>/`, and what it keeps there is capped at `PR_FILES_QUOTA`
+ * bytes. It reads the same paths as any program, and its own folder first.
+ *
+ * Deviations from the references:
+ * - Written files are text in the settings store (one character a byte), not
+ *   files on disk: `fopen` of a file for appending keeps its text, where
+ *   Quakespasm-Spiked truncates it.
+ * - `fread` and `fwrite` take a pointer, which is a string-table offset
+ *   until the program's memory is a flat one (PR 27); a pointer or size
+ *   outside it is a program error, as in FTEQW.
+ * - `fseek64` and `fsize64` take and return 64 bits as FTEQW's do; the file
+ *   itself is far smaller.
+ * - FTEQW's `rmtree` is a stub; here it removes the stored files under a
+ *   folder of `data/`.
+ * - `fexists` and `fremove` see only the written files, as FTEQW's do in its
+ *   writable path.
  *
  * @module
  */
@@ -13,39 +38,82 @@ import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { comFindFile, comModDirs } from "../pak/pak.ts";
 import {
   storageGetSetting,
+  storageListSettingKeys,
+  storageRemoveSetting,
   storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
-import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../progs/pr_comp.ts";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_PARM3,
+  OFS_RETURN,
+} from "../progs/pr_comp.ts";
 import { pfVarString } from "../progs/pr_builtins.ts";
+import { prRunError } from "../progs/pr_exec.ts";
+import { prStrbufOf, prStrbufPush } from "../progs/pr_strbuf.ts";
 import {
   prGlobalFloat,
+  prGlobalInt,
   prGlobalString,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
   STRINGTEMP_LENGTH,
 } from "../progs/progs.ts";
+import { qcvm } from "../progs/progs_state.ts";
+
+/**
+ * Bytes a program with a folder may keep in it: FTEQW has no such cap, and a
+ * downloaded program is the server's, not the player's.
+ */
+export const PR_FILES_QUOTA = 4 * 1024 * 1024;
+
+/** Files a VM may hold open at once (FTEQW's `MAX_QC_FILES`) */
+const MAX_FILES = 256;
 
 /** An open file: its text, one byte per character. */
 interface QcFile {
+  /** The VM whose progs opened it */
+  readonly owner: object;
   /** Settings key a written file is saved under; null when open for reading */
   readonly key: string | null;
+  /** Whether the owner has a folder, and so a quota */
+  readonly capped: boolean;
+  /** FTEQW's `FRIK_FILE_READNL`: fgets keeps the end of the line */
+  readonly keepEnd: boolean;
   data: string;
-  /** Next character fgets reads */
+  /** Next character fgets and fread read, and fputs and fwrite write */
   offset: number;
+  /** The quota refused a write, and the player was told */
+  refused: boolean;
 }
 
 // handles count from 1 (QC_FILE_BASE); a closed one is null and reused
 const files: (QcFile | null)[] = [];
 
+// the folder of a VM whose progs may write only there: `csqc/<hash>`
+const folders = new WeakMap<object, string>();
+
 const FRIK_FILE_READ = 0;
 const FRIK_FILE_APPEND = 1;
 const FRIK_FILE_WRITE = 2;
+const FRIK_FILE_READNL = 3;
+
+/**
+ * Limits a VM's progs to writing under `data/<folder>/`, with the quota
+ * (`null` lifts it). It is for a program the player did not install.
+ */
+export function prFilesSetFolder(vm: object, folder: string | null): void {
+  if (folder === null) folders.delete(vm);
+  else folders.set(vm, folder);
+}
 
 /**
  * The names a QuakeC path stands for: `data/<name>`, and `fallback`, the name
  * as given, which is only read and is null for a user's config. Null for a
- * path that is refused.
+ * path that is refused. Deviation: a control character, a `.` segment or an
+ * empty one is refused too, so one file has one name.
  * @see Quakespasm-Spiked Quake/pr_ext.c QC_FixFileName
  */
 export function prFixFileName(
@@ -53,7 +121,10 @@ export function prFixFileName(
 ): { path: string; fallback: string | null } | null {
   if (
     name === "" || name.includes(":") || name.includes("\\") ||
-    name.startsWith("/") || name.includes("..")
+    name.startsWith("/") || name.includes("..") || prHasControl(name) ||
+    name.split("/").some((part, i, all) =>
+      part === "." || (part === "" && i < all.length - 1)
+    )
   ) {
     return null;
   }
@@ -64,11 +135,33 @@ export function prFixFileName(
   return { path: "data/" + name, fallback: config ? null : name };
 }
 
+// Whether a name has a control character
+function prHasControl(name: string): boolean {
+  for (let i = 0; i < name.length; i++) {
+    const c = name.charCodeAt(i);
+    if (c < 32 || c === 127) return true;
+  }
+  return false;
+}
+
 function prFileKey(dir: string | null, path: string): string {
   const lower = path.toLowerCase();
   return dir === null || dir === "id1" ?
     USER_FILE_PREFIX + lower :
     USER_FILE_PREFIX + dir + "/" + lower;
+}
+
+// Where a VM's progs write `name`: the path under data/, in its folder if it
+// has one
+function prWritePath(vm: object, name: string): string {
+  const folder = folders.get(vm);
+  return "data/" + (folder === undefined ? "" : folder + "/") + name;
+}
+
+// The settings key `name` is written under, in the game directory first
+// searched
+function prWriteKey(vm: object, name: string): string {
+  return prFileKey(comModDirs()[0]?.name ?? null, prWritePath(vm, name));
 }
 
 // The text of a file: in each directory, first searched first, what was
@@ -93,6 +186,64 @@ function prReadFile(path: string, written: boolean): string | null {
   return written === true ? storageGetSetting(prFileKey(null, path)) : null;
 }
 
+// What a VM's progs read as `name`: its own folder's file, then data/<name>,
+// then the name as given. Null for a refused path or a file that is not there.
+function prLoad(vm: object, name: string, quiet = false): string | null {
+  const fixed = prFixFileName(name);
+  if (fixed === null) {
+    if (quiet === false) conPrintf("qcfopen: Access denied: " + name + "\n");
+    return null;
+  }
+  const folder = folders.get(vm);
+  const own = folder === undefined ?
+    null :
+    prReadFile(prWritePath(vm, name), true);
+  return own ?? prReadFile(fixed.path, true) ??
+    (fixed.fallback === null ? null : prReadFile(fixed.fallback, false));
+}
+
+/**
+ * The text of a file as a VM's progs read it (its folder's file, then
+ * `data/<name>` written or in the search path, then the name as given), or
+ * null; a refused name is told to the console.
+ */
+export function prLoadFile(name: string): string | null {
+  return prLoad(qcvm, name);
+}
+
+// The bytes a VM's folder would hold if the file under `key` were `length`
+// long (and the one under `without` gone). A written file is stored only when
+// closed, so the files the VM has open count at their length now, not at what
+// is stored: many open files can't each take the whole quota.
+function prFolderUsage(
+  vm: object,
+  key: string | null,
+  length: number,
+  without: string | null = null,
+): number {
+  const folder = folders.get(vm);
+  if (folder === undefined) return 0;
+  const open = new Map<string, number>();
+  for (const file of files) {
+    if (file !== null && file.owner === vm && file.key !== null) {
+      open.set(file.key, Math.max(open.get(file.key) ?? 0, file.data.length));
+    }
+  }
+  if (key !== null) open.set(key, Math.max(open.get(key) ?? 0, length));
+  const part = "data/" + folder.toLowerCase() + "/";
+  let used = 0;
+  for (const stored of storageListSettingKeys()) {
+    if (
+      stored !== key && stored !== without && !open.has(stored) &&
+      stored.startsWith(USER_FILE_PREFIX) && stored.includes(part)
+    ) {
+      used += storageGetSetting(stored)?.length ?? 0;
+    }
+  }
+  for (const bytes of open.values()) used += bytes;
+  return used;
+}
+
 function prWriteFile(file: QcFile): void {
   if (file.key === null) return;
   if (storageSetSetting(file.key, file.data) === false) {
@@ -103,14 +254,87 @@ function prWriteFile(file: QcFile): void {
 // the open file of the handle in the first parameter, or null with a warning
 function prGetFile(builtin: string): QcFile | null {
   const file = files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] ?? null;
-  if (file === null) conWarning(builtin + ": file not open\n");
+  if (file === null) {
+    conWarning(builtin + ": file not open\n");
+    return null;
+  }
+  if (file.owner !== qcvm) {
+    conWarning(builtin + ": file is from wrong instance\n");
+    return null;
+  }
   return file;
 }
 
+// Opens a file whose text is known: its handle (counting from 1), or -1
+function prNewFile(file: QcFile): number {
+  let handle = -1;
+  for (let i = 0; i < files.length; i++) {
+    if (files[i] === null) {
+      handle = i;
+      break;
+    }
+  }
+  if (handle < 0) {
+    if (files.length >= MAX_FILES) {
+      conWarning("PF_fopen: too many files are open\n");
+      return -1;
+    }
+    handle = files.length;
+  }
+  files[handle] = file;
+  return handle + 1;
+}
+
 /**
- * float(string filename, float mode) fopen = #110: a handle, or -1. Modes are
- * 0 read, 1 append and 2 write. Deviation: appending keeps the file's text,
- * which Quakespasm-Spiked truncates (it opens with "w+b").
+ * Opens text for reading as the active VM's file: a handle, for
+ * `search_fopen`.
+ */
+export function prOpenText(data: string): number {
+  return prNewFile({
+    owner: qcvm,
+    key: null,
+    capped: false,
+    keepEnd: false,
+    data,
+    offset: 0,
+    refused: false,
+  });
+}
+
+// Writes text at the file's offset, growing it: the characters written, or 0
+// when the quota says no
+function prPut(file: QcFile, text: string, builtin: string): number {
+  if (text.length === 0) return 0;
+  const end = file.offset + text.length;
+  const length = Math.max(file.data.length, end);
+  if (
+    file.capped &&
+    prFolderUsage(file.owner, file.key, length) > PR_FILES_QUOTA
+  ) {
+    if (file.refused === false) {
+      file.refused = true;
+      conWarning(
+        builtin + ": the program's folder is full (" + PR_FILES_QUOTA +
+          " bytes)\n",
+      );
+    }
+    return 0;
+  }
+  if (file.offset === file.data.length) {
+    file.data += text;
+  } else {
+    const head = file.data.padEnd(file.offset, "\0").substring(0, file.offset);
+    file.data = head + text + file.data.substring(end);
+  }
+  file.offset = end;
+  return text.length;
+}
+
+/**
+ * float(string filename, float mode, optional float mmapminsize) fopen =
+ * #110: a handle, or -1. Modes are 0 read, 1 append, 2 write and FTEQW's 3
+ * (read, and fgets keeps the line ends). Deviation: appending keeps the
+ * file's text, which Quakespasm-Spiked truncates (it opens with "w+b").
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fopen
  */
 export function pfFopen(): void {
@@ -125,30 +349,47 @@ export function pfFopen(): void {
   }
 
   let file: QcFile;
-  if (mode === FRIK_FILE_READ) {
-    const data = prReadFile(fixed.path, true) ??
-      (fixed.fallback === null ? null : prReadFile(fixed.fallback, false));
+  if (mode === FRIK_FILE_READ || mode === FRIK_FILE_READNL) {
+    const data = prLoad(qcvm, name, true);
     if (data === null) return;
-    file = { key: null, data, offset: 0 };
+    file = {
+      owner: qcvm,
+      key: null,
+      capped: false,
+      keepEnd: mode === FRIK_FILE_READNL,
+      data,
+      offset: 0,
+      refused: false,
+    };
   } else if (mode === FRIK_FILE_APPEND || mode === FRIK_FILE_WRITE) {
-    const key = prFileKey(comModDirs()[0]?.name ?? null, fixed.path);
+    const key = prWriteKey(qcvm, name);
     const data = mode === FRIK_FILE_APPEND ? storageGetSetting(key) ?? "" : "";
-    file = { key, data, offset: 0 };
+    file = {
+      owner: qcvm,
+      key,
+      capped: folders.has(qcvm),
+      keepEnd: false,
+      data,
+      offset: data.length,
+      refused: false,
+    };
+    if (file.capped && prFolderUsage(qcvm, key, data.length) > PR_FILES_QUOTA) {
+      conWarning("PF_fopen: the program's folder is full\n");
+      return;
+    }
     prWriteFile(file); // the file exists from now, as fopen makes it
   } else {
     conWarning("PF_fopen: unsupported mode: " + mode + "\n");
     return;
   }
 
-  let handle = files.indexOf(null);
-  if (handle < 0) handle = files.length;
-  files[handle] = file;
-  prSetGlobalFloat(OFS_RETURN, handle + 1);
+  prSetGlobalFloat(OFS_RETURN, prNewFile(file));
 }
 
 /**
- * string(float handle) fgets = #112: the next line without its end, cut to a
- * temp string, or the null string at the end of the file
+ * string(float handle) fgets = #112: the next line without its end (with it
+ * for a file opened with mode 3), cut to a temp string, or the null string at
+ * the end of the file
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fgets
  */
 export function pfFgets(): void {
@@ -164,8 +405,11 @@ export function pfFgets(): void {
   let end = data.indexOf("\n", offset);
   if (end < 0) end = data.length;
   file.offset = end + 1;
-  let line = data.substring(offset, Math.min(end, offset + STRINGTEMP_LENGTH));
-  if (line.endsWith("\r")) line = line.slice(0, -1);
+  let line = data.substring(
+    offset,
+    Math.min(file.keepEnd ? end + 1 : end, offset + STRINGTEMP_LENGTH),
+  );
+  if (!file.keepEnd && line.endsWith("\r")) line = line.slice(0, -1);
   prSetGlobalInt(OFS_RETURN, prSetTempString(line));
 }
 
@@ -183,7 +427,7 @@ export function pfFputs(): void {
   }
   // as fputs, up to the first NUL
   const nul = text.indexOf("\0");
-  file.data += nul < 0 ? text : text.substring(0, nul);
+  prPut(file, nul < 0 ? text : text.substring(0, nul), "PF_fputs");
 }
 
 /**
@@ -197,14 +441,352 @@ export function pfFclose(): void {
   files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] = null;
 }
 
+// Sets a 64-bit return, as FTEQW's G_INT64: the low word, then the high
+function prSetReturn64(value: number): void {
+  qcvm.prGlobalsInt[OFS_RETURN] = value | 0;
+  qcvm.prGlobalsInt[OFS_RETURN + 1] = value < 0 ? -1 : 0;
+}
+
+// The file position or size a 64-bit parameter holds, from its low word
+function prParm64(parm: number): number {
+  const low = qcvm.prGlobalsInt[parm] >>> 0;
+  const high = qcvm.prGlobalsInt[parm + 1];
+  return high < 0 ? -1 : high > 0 ? Number.MAX_SAFE_INTEGER : low;
+}
+
+// fseek's work, for the 32-bit and 64-bit forms: the position before, and
+// moves to `to` when it is not null
+function prSeek(file: QcFile, to: number | null): number {
+  const was = file.offset;
+  if (to !== null && to >= 0) file.offset = to;
+  return was;
+}
+
 /**
- * Closes what the progs left open, saving written files: for a new progs and
- * a server shutting down.
+ * int(float handle, optional int newoffset) fseek = #0 ("ftell" is the same
+ * call without the offset): the position the file was at, moved to the new
+ * one if given (a negative one is ignored, as FTEQW does)
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_fseek
+ */
+export function pfFseek(): void {
+  prSetGlobalInt(OFS_RETURN, 0);
+  const file = prGetFile("PF_fseek");
+  if (file === null) return;
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSeek(file, qcvm.prArgc > 1 ? prGlobalInt(OFS_PARM1) : null),
+  );
+}
+
+/**
+ * int64(float handle, optional int64 newoffset) fseek64
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fseek64
+ */
+export function pfFseek64(): void {
+  prSetReturn64(-1);
+  const file = prGetFile("PF_fseek");
+  if (file === null) return;
+  prSetReturn64(prSeek(file, qcvm.prArgc > 1 ? prParm64(OFS_PARM1) : null));
+}
+
+// fsize's work: the size before; a size to change it to, for a written file,
+// cuts or pads it with NULs
+function prSize(file: QcFile, to: number | null): number {
+  const was = file.data.length;
+  if (to === null || to < 0) return was;
+  if (file.key === null) {
+    conWarning("PF_fsize: a file open for reading can't change size\n");
+    return was;
+  }
+  if (
+    file.capped && file.key !== null &&
+    prFolderUsage(file.owner, file.key, to) > PR_FILES_QUOTA
+  ) {
+    conWarning("PF_fsize: the program's folder is full\n");
+    return was;
+  }
+  file.data = to <= was ?
+    file.data.substring(0, to) :
+    file.data.padEnd(to, "\0");
+  return was;
+}
+
+/**
+ * int(float handle, optional int newsize) fsize: the size the file was, and
+ * the new size to cut or pad a written file to
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fsize32
+ */
+export function pfFsize(): void {
+  prSetGlobalInt(OFS_RETURN, -1);
+  const file = prGetFile("PF_fsize");
+  if (file === null) return;
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSize(file, qcvm.prArgc > 1 ? prGlobalInt(OFS_PARM1) : null),
+  );
+}
+
+/**
+ * int64(float handle, optional int64 newsize) fsize64
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fsize64
+ */
+export function pfFsize64(): void {
+  prSetReturn64(-1);
+  const file = prGetFile("PF_fsize");
+  if (file === null) return;
+  prSetReturn64(prSize(file, qcvm.prArgc > 1 ? prParm64(OFS_PARM1) : null));
+}
+
+// The range of the program's memory a pointer and size name, or a program
+// error: the start, with the bytes' end checked against the strings in use
+function prMemory(builtin: string, ptr: number, size: number): number {
+  if (
+    size < 0 || ptr < 1 || ptr > qcvm.prStringsSize ||
+    ptr + size > qcvm.prStringsSize
+  ) {
+    prRunError(builtin + ": invalid ptr / size");
+  }
+  return ptr;
+}
+
+/**
+ * int(float handle, __variant *buffer, int size, optional int dstoffset)
+ * fread = #0: reads up to size bytes into the program's memory, and returns
+ * how many
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fread
+ */
+export function pfFread(): void {
+  prSetGlobalInt(OFS_RETURN, 0);
+  const file = prGetFile("PF_fread");
+  if (file === null) return;
+  const size = prGlobalInt(OFS_PARM2);
+  const at = prGlobalInt(OFS_PARM1) +
+    (qcvm.prArgc > 3 ? prGlobalInt(OFS_PARM3) : 0);
+  prMemory("PF_fread", at, size);
+  if (file.key !== null) {
+    conWarning("PF_fread: file not opened for reading\n");
+    return;
+  }
+  const count = Math.max(0, Math.min(size, file.data.length - file.offset));
+  const memory = qcvm.prStringsData;
+  for (let i = 0; i < count; i++) {
+    memory[at + i] = file.data.charCodeAt(file.offset + i) & 0xff;
+  }
+  file.offset += count;
+  prSetGlobalInt(OFS_RETURN, count);
+}
+
+/**
+ * int(float handle, __variant *buffer, int size, optional int srcoffset)
+ * fwrite = #0: writes size bytes of the program's memory, and returns how
+ * many it wrote
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fwrite
+ */
+export function pfFwrite(): void {
+  prSetGlobalInt(OFS_RETURN, 0);
+  const file = prGetFile("PF_fwrite");
+  if (file === null) return;
+  const size = prGlobalInt(OFS_PARM2);
+  const at = prGlobalInt(OFS_PARM1) +
+    (qcvm.prArgc > 3 ? prGlobalInt(OFS_PARM3) : 0);
+  prMemory("PF_fwrite", at, size);
+  if (file.key === null) {
+    conWarning("PF_fwrite: file not open for writing\n");
+    return;
+  }
+  let text = "";
+  const memory = qcvm.prStringsData;
+  for (let i = 0; i < size; i++) text += String.fromCharCode(memory[at + i]);
+  prSetGlobalInt(OFS_RETURN, prPut(file, text, "PF_fwrite"));
+}
+
+/**
+ * float(string filename, float bufhandle) buf_loadfile = #535: appends the
+ * file's lines to a string buffer
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_loadfile
+ */
+export function pfBufLoadfile(): void {
+  prSetGlobalFloat(OFS_RETURN, 0);
+  const buf = prStrbufOf(prGlobalFloat(OFS_PARM1));
+  if (buf === null) return;
+  const text = prLoad(qcvm, prGlobalString(OFS_PARM0));
+  if (text === null) return;
+  // as the reference, a file that ends with a line end ends with an empty line
+  for (const line of text.split("\n")) {
+    if (!prStrbufPush(buf, line)) return;
+  }
+  prSetGlobalFloat(OFS_RETURN, 1);
+}
+
+/**
+ * float(float filehandle, float bufhandle, optional float startpos, optional
+ * float numstrings) buf_writefile = #536: writes a string buffer's strings,
+ * each with a line end
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_writefile
+ */
+export function pfBufWritefile(): void {
+  prSetGlobalFloat(OFS_RETURN, 0);
+  const file = files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] ?? null;
+  const buf = prStrbufOf(prGlobalFloat(OFS_PARM1));
+  if (buf === null || file === null || file.owner !== qcvm) return;
+  if (file.key === null) {
+    conWarning("buf_writefile: file not open for writing\n");
+    return;
+  }
+  let idx = qcvm.prArgc >= 3 ?
+    Math.max(0, Math.trunc(prGlobalFloat(OFS_PARM2))) :
+    0;
+  let end = qcvm.prArgc >= 4 ?
+    idx + Math.trunc(prGlobalFloat(OFS_PARM3)) :
+    buf.length - idx;
+  idx = Math.min(idx, buf.length);
+  end = Math.min(end, buf.length);
+  for (; idx < end; idx++) {
+    const line = buf[idx];
+    if (line !== null) prPut(file, line + "\n", "buf_writefile");
+  }
+  prSetGlobalFloat(OFS_RETURN, 1);
+}
+
+// The write names of two QuakeC paths, or null: for frename and fcopy
+function prFixPair(from: string, to: string): [string, string] | null {
+  return prFixFileName(from) === null || prFixFileName(to) === null ?
+    null :
+    [from, to];
+}
+
+/**
+ * float(string fname) fexists = #653: whether the file is among the ones the
+ * progs wrote
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fexists
+ */
+export function pfFexists(): void {
+  const name = prGlobalString(OFS_PARM0);
+  prSetGlobalFloat(
+    OFS_RETURN,
+    prFixFileName(name) !== null &&
+      storageGetSetting(prWriteKey(qcvm, name)) !== null ?
+      1 :
+      0,
+  );
+}
+
+/**
+ * float(string fname) fremove = #652: deletes a written file; 0 on success,
+ * -1 for a refused path and -5 when there is no such file
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fremove
+ */
+export function pfFremove(): void {
+  const name = prGlobalString(OFS_PARM0);
+  if (prFixFileName(name) === null) {
+    prSetGlobalFloat(OFS_RETURN, -1);
+    return;
+  }
+  const key = prWriteKey(qcvm, name);
+  if (storageGetSetting(key) === null) {
+    prSetGlobalFloat(OFS_RETURN, -5);
+    return;
+  }
+  storageRemoveSetting(key);
+  prSetGlobalFloat(OFS_RETURN, 0);
+}
+
+/**
+ * float(string src, string dst) frename = #651: moves a written file; 0 on
+ * success, -1 for a refused path and -5 when it can't
+ * @see FTEQW engine/common/pr_bgcmd.c PF_frename
+ */
+export function pfFrename(): void {
+  const pair = prFixPair(prGlobalString(OFS_PARM0), prGlobalString(OFS_PARM1));
+  if (pair === null) {
+    prSetGlobalFloat(OFS_RETURN, -1);
+    return;
+  }
+  const from = prWriteKey(qcvm, pair[0]);
+  const to = prWriteKey(qcvm, pair[1]);
+  const text = storageGetSetting(from);
+  if (text === null) {
+    prSetGlobalFloat(OFS_RETURN, -5);
+    return;
+  }
+  if (from !== to) {
+    if (
+      folders.has(qcvm) &&
+      prFolderUsage(qcvm, to, text.length, from) > PR_FILES_QUOTA
+    ) {
+      prSetGlobalFloat(OFS_RETURN, -5);
+      return;
+    }
+    if (storageSetSetting(to, text) === false) {
+      prSetGlobalFloat(OFS_RETURN, -5);
+      return;
+    }
+    storageRemoveSetting(from);
+  }
+  prSetGlobalFloat(OFS_RETURN, 0);
+}
+
+/**
+ * float(string src, string dst) fcopy = #650: reads a file as fopen does and
+ * writes it as fopen for writing does; 0 on success, -1 for a refused path
+ * or no such file, -2 when the copy can't be saved
+ * @see FTEQW engine/common/pr_bgcmd.c PF_fcopy
+ */
+export function pfFcopy(): void {
+  const pair = prFixPair(prGlobalString(OFS_PARM0), prGlobalString(OFS_PARM1));
+  const text = pair === null ? null : prLoad(qcvm, pair[0], true);
+  if (pair === null || text === null) {
+    prSetGlobalFloat(OFS_RETURN, -1);
+    return;
+  }
+  const to = prWriteKey(qcvm, pair[1]);
+  if (
+    (folders.has(qcvm) &&
+      prFolderUsage(qcvm, to, text.length) > PR_FILES_QUOTA) ||
+    storageSetSetting(to, text) === false
+  ) {
+    prSetGlobalFloat(OFS_RETURN, -2);
+    return;
+  }
+  prSetGlobalFloat(OFS_RETURN, 0);
+}
+
+/**
+ * float(string path) rmtree = #654: removes the written files under a folder
+ * of data/ (and the file of that name); 0 if any was, else -5, and -1 for a
+ * refused path. Never the whole of data/, or of a program's folder.
+ * @see FTEQW engine/common/pr_bgcmd.c PF_rmtree
+ */
+export function pfRmtree(): void {
+  const name = prGlobalString(OFS_PARM0).replace(/\/+$/, "");
+  if (name === "" || prFixFileName(name) === null) {
+    prSetGlobalFloat(OFS_RETURN, -1);
+    return;
+  }
+  const key = prWriteKey(qcvm, name);
+  let removed = false;
+  for (const stored of storageListSettingKeys()) {
+    if (stored === key || stored.startsWith(key + "/")) {
+      storageRemoveSetting(stored);
+      removed = true;
+    }
+  }
+  prSetGlobalFloat(OFS_RETURN, removed ? 0 : -5);
+}
+
+/**
+ * Closes what a VM's progs left open, saving written files: for a new progs
+ * and a server shutting down. With no VM, every VM's.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_frikfile_shutdown
  */
-export function prCloseFiles(): void {
-  for (const file of files) {
-    if (file !== null) prWriteFile(file);
+export function prCloseFiles(owner?: object): void {
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    if (file === null || (owner !== undefined && file.owner !== owner)) {
+      continue;
+    }
+    prWriteFile(file);
+    files[i] = null;
   }
-  files.length = 0;
+  while (files.length > 0 && files[files.length - 1] === null) files.pop();
 }

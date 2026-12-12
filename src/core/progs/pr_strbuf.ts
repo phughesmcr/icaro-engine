@@ -229,6 +229,18 @@ function storeString(buf: Array<string | null>, idx: number, s: string) {
   return true;
 }
 
+/** The active VM's buffer for a handle (a float), or null: for `buf_loadfile`. */
+export function prStrbufOf(handle: number): Array<string | null> | null {
+  const h = Math.trunc(handle);
+  if (h < 1) return null;
+  return state().buffers[h - 1] ?? null;
+}
+
+/** Adds a string at the end of a buffer; false when the buffer is full. */
+export function prStrbufPush(buf: Array<string | null>, text: string): boolean {
+  return buf.length < MAX_STRBUF_ENTRIES && storeString(buf, buf.length, text);
+}
+
 /**
  * void(float bufhandle, float string_index, string str) bufstr_set = #467.
  * Deviation: an index past MAX_STRBUF_ENTRIES is dropped.

@@ -887,6 +887,21 @@ the program came from.
   server's `pr_files.ts`: reads come from the search path, and writes go under
   `data/` in the settings store. A downloaded program reads the same paths but
   writes only under `data/csqc/<hash>/`, with a 4 MB quota.
+  - The code is `server/pr_files.ts` (files, owned by the VM that opened them,
+    and the folder rule: `clLoadCSProgsFrom` calls `csqcFilesSetDownloaded` with
+    the program's hash for a downloaded program) and `server/pr_search.ts` (`search_*`,
+    `whichpack`, `getgamedirinfo`). The server's VM still has only
+    `fopen`, `fclose`, `fgets` and `fputs`.
+  - A name is refused if it has `..`, a `.` or empty segment, a control
+    character, `:`, `\` or a leading `/`; the store never decodes a name, so
+    `%2e%2e` is only a name. `rmtree` removes stored files under a folder of
+    `data/` (FTE's is a stub), and never all of it.
+  - Deviations: files in the store are text, so appending keeps what is
+    there (QSS truncates); `fread` and `fwrite` take a string-table offset as
+    the pointer until PR 27; files have no modification time, so
+    `search_getfilemtime` is the epoch; `whichpack` names the game directory and
+    hides the pak, as QSS does (FTE's `WP_FULLPACKAGEPATH` shows it); a loose
+    file on the Deno disk is not listed.
 - **`uri_get` and `uri_post` (PR 24)** port FTE's `pr_bgcmd.c PF_uri_get`; QSS's
   is a stub.
   - The request is a `fetch` with `credentials: "omit"`,
@@ -923,7 +938,12 @@ the program came from.
   - The layer is cleared when the program unloads.
   - It is never written to `config.cfg`, and `bindlist` shows it apart.
   - Escape, the console key and the menu keys can't be bound, as in
-    `CSQC_InputEvent`.
+    `CSQC_InputEvent`: a key the player has on `toggleconsole`, `togglemenu`
+    or `menu_main` keeps the player's bind, and `setkeybind` returns 0.
+  - There are eight bind maps, as in Quakespasm-Spiked; a key looks up the two
+    that `getbindmaps` names (0 and 1 at first), in order, then the player's.
+    `getkeybind` reads the program's bind first in map 0, and only the
+    program's own in the others. Modifiers are not supported.
 
 ## MenuQC: a follow-on project
 
@@ -982,6 +1002,16 @@ These rows are added:
 A run error in the client program is `hostError`, as now, and `cl_nocsqc 1`
 is the way out. URL parameters stay out of it: `cl_nocsqc` is not `URL_SAFE`
 ([multiplayer-security](../audit/multiplayer-security.md)).
+
+PR 26 (`cl_csqc_info.ts`) keeps the userinfo builtins to what NetQuake has
+(`name`, `topcolor`, `bottomcolor`, `rate` through the player's own commands;
+a downloaded program sets none, and no program a `*` key). `CL_RotateMoves`
+does nothing and returns 0 on an Icaro revision 9 stream, which turns the
+moves for a teleport itself. Left out, with the reason: `CSQC_ConsoleLink` and
+`con_*` (one console, no links), the `*blob` builtins (pointers: PR 27),
+`getlocationname` (no location files), `getplayerstat`,
+`setmousetarget`/`getmousetarget` (`setcursormode` is the mouse's) and
+`CSIE_PASTE` (FTEQW's own code for it is commented out).
 
 ## Testing
 
@@ -1058,7 +1088,7 @@ order within each follows the "Needs" column, not the number.
 | 13  | Several `renderscene`s a frame, 3D over 2D, the skyroom camera, `VF_VRBASEORIENTATION` | M | high (render path) | 4, 11 |
 | 14  | Render targets (`VF_RT_*`, `VF_ENVMAP`, `precache_cubemap`), `r_uploadimage`, `r_readimage`, custom skins | M | medium | 13 |
 | 15  | Common builtins: the server's string, math, tokenizer, buffer and info builtins in the client table, plus FTE's hash tables, JSON, base64, digests, `callfunction` and `strtrim`. Left to other PRs: `buf_loadfile` and `buf_writefile` (23, files), `base64encode`, `base64decode` and `createbuffer` (27, they take pointers); never built: `gettimed` (a double), `cvars_haveunsaved` (no record of unsaved cvars), `strippedstringlen` and `decolorizedstring` (no engine has them) | M | low | |
-| 16  | Audio streams: `queueaudio`, `getqueuedaudiotime` (an `AudioWorklet` queue), `setup_reverb` (a `ConvolverNode`) | S | low | 7 |
+| 16  | Audio streams: `queueaudio`, `getqueuedaudiotime` (an `AudioWorklet` queue), `setup_reverb` (a `ConvolverNode`); the data comes by pointer, which is a string-table offset until PR 27 | S | low | 7 |
 | 17  | Fonts: `findfont`, `loadfont`, `drawfont` through `FontFace` | M | medium | 11 |
 | 18  | GPU skinning (Ironwail's) for MD5, reversing `gl_md5.ts`'s CPU deviation; an IQM loader | L | high (renderer, binary parser) | |
 | 19  | `skel_*`, `skeletonindex`, base-frame fields, model events | M | medium | 6, 18 |
@@ -1203,7 +1233,7 @@ own layout, present in every program.
 | `CSQC_Parse_Damage` | QSS, FTE | PR 1 |
 | `CSQC_Parse_Event` | QSS, FTE | PR 9 |
 | `CSQC_Parse_Print` | QSS, FTE, DP | PR 1 |
-| `CSQC_Parse_SetAngles` | FTE | PR 10 |
+| `CSQC_Parse_SetAngles` | FTE | PR 26 |
 | `CSQC_Parse_StuffCmd` | QSS, FTE, DP | PR 3 |
 | `CSQC_Parse_TempEntity` | QSS, FTE, DP | PR 9 |
 | `CSQC_PlayerInfoChanged` | FTE | PR 26 |
@@ -1213,7 +1243,7 @@ own layout, present in every program.
 | `CSQC_Shutdown` | QSS, FTE, DP | built |
 | `CSQC_UpdateView` | QSS, FTE, DP | PR 4 |
 | `CSQC_UpdateViewLoading` | QSS, FTE | PR 4 |
-| `CSQC_WorldLoaded` | FTE | PR 6 |
+| `CSQC_WorldLoaded` | FTE | PR 26 |
 | `EndFrame` | QSS, FTE | PR 6 |
 | `GameCommand` | QSS, FTE, DP | PR 26 |
 | `StartFrame` | FTE | PR 6 |
@@ -1874,8 +1904,8 @@ own layout, present in every program.
 | 532 | `log` | QSS, FTE | PR 15 |
 | 533 | `getsoundtime` | FTE, DP | PR 7 |
 | 534 | `soundlength` | QSS, FTE, DP | PR 7 |
-| 535 | `buf_loadfile` | QSS, FTE | PR 15 |
-| 536 | `buf_writefile` | QSS, FTE | PR 15 |
+| 535 | `buf_loadfile` | QSS, FTE | PR 23 |
+| 536 | `buf_writefile` | QSS, FTE | PR 23 |
 | 537 | `bufstr_find` | FTE | PR 15 |
 | 540 | `physics_enable` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 541 | `physics_addforce` | FTE | Decision 5: FTE's ODE rigid-body physics |
@@ -1912,7 +1942,7 @@ own layout, present in every program.
 | 630 | `setkeybind`, `setkeybind_bindmap` | QSS, FTE, DP | PR 22 |
 | 631 | `getbindmaps` | QSS, FTE, DP | PR 22 |
 | 632 | `setbindmaps` | QSS, FTE, DP | PR 22 |
-| 638 | `CL_RotateMoves` | FTE | PR 10 |
+| 638 | `CL_RotateMoves` | FTE | PR 26 |
 | 639 | `digest_hex` | QSS, FTE, DP | PR 15 |
 | 640 | `V_CalcRefdef` | FTE, DP | PR 4 |
 | 650 | `fcopy` | FTE | PR 23 |

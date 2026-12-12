@@ -54,6 +54,7 @@ import {
   sShutdown,
   sUpdate,
 } from "../sound/snd_dma.ts";
+import { sReverbSelect } from "../sound/snd_reverb.ts";
 import {
   drawCachePic,
   drawCharacter,
@@ -346,13 +347,16 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
           vectorCopy(fb.vup, clListener.up);
         }
         // SetListener: the program's, for this frame only
+        let reverb = 0;
         if (csqcListener.defined === true) {
           csqcListener.defined = false;
+          reverb = csqcListener.reverb;
           vectorCopy(csqcListener.origin, clListener.origin);
           vectorCopy(csqcListener.forward, clListener.forward);
           vectorCopy(csqcListener.right, clListener.right);
           vectorCopy(csqcListener.up, clListener.up);
         }
+        sReverbSelect(reverb);
         sUpdate(
           clListener.origin,
           clListener.forward,
@@ -361,6 +365,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
         );
         clDecayLights();
       } else {
+        sReverbSelect(0);
         sUpdate(vec3Origin, vec3Origin, vec3Origin, vec3Origin);
       }
       cdAudioUpdate();

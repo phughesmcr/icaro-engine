@@ -517,6 +517,14 @@ export const DUPLICATE_GLOBALS = [
     ],
   },
   {
+    why: "importing it would put the worklet's module in the engine's bundle",
+    names: ["STREAM_PROCESSOR_NAME"],
+    files: [
+      "src/core/sound/snd_stream.ts",
+      "src/core/sound/snd_stream_worklet.ts",
+    ],
+  },
+  {
     why: "each console registry's own silent default",
     names: ["NOOP_PRINTF"],
     files: [

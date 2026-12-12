@@ -167,6 +167,31 @@ export function comModDirs(): PakModDir[] {
   return defaultPakFs.modDirs();
 }
 
+/**
+ * Calls `visit` with every file of the search path (see `PakFileSystem.allFiles`).
+ * @see Quakespasm-Spiked Quake/common.c COM_ListAllFiles
+ */
+export function comAllFiles(
+  visit: (
+    name: string,
+    size: number,
+    gamedir: string,
+    pack: string | null,
+  ) => void,
+): void {
+  defaultPakFs.allFiles(visit);
+}
+
+/**
+ * The game directory and pak (`null`: a loose file) `filename` is found in.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_whichpack
+ */
+export function comFileOrigin(
+  filename: string,
+): { gamedir: string; pack: string | null } | null {
+  return defaultPakFs.fileOrigin(filename);
+}
+
 /** Returns formatted `comPathF` search-path lines. */
 export function comSearchPathLines(): string[] {
   return defaultPakFs.searchPathLines();

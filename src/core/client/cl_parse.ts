@@ -2449,6 +2449,7 @@ function clParseSvcNop(_cmd: number) {
 function clParseSvcTime(_cmd: number) {
   cl.mtime[1] = cl.mtime[0];
   cl.mtime[0] = msgReadFloat();
+  _setAnglesHandled = false;
 }
 
 function clParseSvcClientdata(_cmd: number) {
@@ -2529,10 +2530,22 @@ function clParseSvcServerinfo(_cmd: number) {
   vid.recalcRefdef = true; // leave intermission full screen
 }
 
+// The view's new angles, for CSQC_Parse_SetAngles, and whether the program
+// set the view for a svc_setangle in this message (the revision 9 turn that
+// repeats it then leaves the view as the program made it)
+const _setAngles = new Float32Array(3);
+let _setAnglesHandled = false;
+
 function clParseSvcSetangle(_cmd: number) {
   for (let i = 0; i < 3; i++) {
-    cl.viewangles[i] = msgReadAngle();
+    _setAngles[i] = msgReadAngle();
   }
+  const hook = clState.csqcParseSetAngles;
+  if (hook !== null && hook(_setAngles, false)) {
+    _setAnglesHandled = true;
+    return;
+  }
+  vectorCopy(_setAngles, cl.viewangles);
   vectorCopy(cl.viewangles, cl.setangles); // for vCalcIntermissionRefdef
 }
 
@@ -2593,6 +2606,7 @@ function clParseSvcUpdatename(_cmd: number) {
   // svc_serverinfo allocates cl.scores; C reads it unchecked. QuakeSpasm
   // q_strlcpy's into name[MAX_SCOREBOARDNAME]: at most 31 characters are kept
   cl.scores[i].name = msgReadString().slice(0, MAX_SCOREBOARDNAME - 1);
+  if (clState.csqcPlayerInfoChanged !== null) clState.csqcPlayerInfoChanged(i);
 }
 
 function clParseSvcUpdatefrags(_cmd: number) {
@@ -2612,6 +2626,7 @@ function clParseSvcUpdatecolors(_cmd: number) {
   // svc_serverinfo allocates cl.scores; C reads it unchecked
   cl.scores[i].colors = msgReadByte();
   clNewTranslation(i);
+  if (clState.csqcPlayerInfoChanged !== null) clState.csqcPlayerInfoChanged(i);
 }
 
 function clParseSvcParticle(_cmd: number) {
@@ -2814,7 +2829,13 @@ function clParseSvcIcaroTeleport(_cmd: number) {
   for (let i = 0; i < 3; i++) _teleportCum[i] = msgReadFloat();
   for (let i = 0; i < 3; i++) _teleportAngles[i] = msgReadAngle();
   if (cls.demoplayback) return;
-  if (clTeleportNote(count, _teleportCum)) {
+  // The moves are turned whatever the program makes of the turn
+  // (CSQC_Parse_SetAngles); the view is only set here if it did not set it
+  if (clTeleportNote(count, _teleportCum) && _setAnglesHandled === false) {
+    // the turn this stands in for (svc_setangle) was lost, so the program is
+    // told of it now
+    const hook = clState.csqcParseSetAngles;
+    if (hook !== null && hook(_teleportAngles, false)) return;
     vectorCopy(_teleportAngles, cl.viewangles);
     vectorCopy(cl.viewangles, cl.setangles); // as svc_setangle does
   }
@@ -3252,8 +3273,11 @@ function clParseSvcfteUpdateentities(_cmd: number) {
 
 function clParseSvcfteSetangledelta(_cmd: number) {
   for (let i = 0; i < 3; i++) {
-    cl.viewangles[i] += fteReadAngle16();
+    _setAngles[i] = fteReadAngle16();
   }
+  const hook = clState.csqcParseSetAngles;
+  if (hook !== null && hook(_setAngles, true)) return;
+  for (let i = 0; i < 3; i++) cl.viewangles[i] += _setAngles[i];
   vectorCopy(cl.viewangles, cl.setangles);
 }
 

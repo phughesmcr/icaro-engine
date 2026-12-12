@@ -255,6 +255,8 @@ export class KeySystem {
 
     this.bindings = new KeyBindings({
       bindings: this.tables.keybindings,
+      layers: this.tables.layers,
+      layerMaps: this.tables.layerMaps,
       printf: this.#printf,
       cmdArgs: options.cmdArgs,
     });

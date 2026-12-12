@@ -48,6 +48,7 @@ import {
   clPredictMove,
   clPredictUsercmd,
   clResetPrediction,
+  clRotateMoves,
   clServerInStep,
   clSetPlayerInfo,
   clSetServerSequence,
@@ -1723,4 +1724,44 @@ Deno.test("the snapshots read since the last move are each acknowledged, once, n
   clSetValidSequence(30);
   clSetValidSequence(0); // invalidated: nothing to acknowledge
   assertEqual(clTakeAckedSequences(), 0, "cleared");
+});
+
+Deno.test("clRotateMoves turns the commands the server has not answered, and is undone by the opposite turn", () => {
+  clResetPrediction();
+  const first = [10, 30, 5];
+  const cmd = (angles) => ({
+    msec: 16,
+    angles: new Float32Array(angles),
+    forwardmove: 0,
+    sidemove: 0,
+    upmove: 0,
+    buttons: 0,
+  });
+  const a = clStoreCommand(cmd(first), -1);
+  const b = clStoreCommand(cmd([0, 0, 0]), -1);
+  const c = clStoreCommand(cmd([-20, 200, 0]), -1);
+
+  // the command the server has answered is left as it was
+  clAcknowledgeCommand(a);
+  clRotateMoves([0, 90, 0]);
+  assertJson(Array.from(clGetFrame(a).cmd.angles), first, "answered: left");
+  assertNear(clGetFrame(b).cmd.angles[0], 0, 1e-4, "straight ahead: pitch");
+  assertNear(clGetFrame(b).cmd.angles[1], -90, 1e-3, "straight ahead: yaw");
+  assertNear(clGetFrame(b).cmd.angles[2], 0, 1e-3, "straight ahead: roll");
+  assert(
+    Math.abs(clGetFrame(c).cmd.angles[1] - 200) > 1,
+    "another command turned too",
+  );
+  assertJson(
+    Array.from(clGetFrame(b).sentAngles),
+    [0, 0, 0],
+    "what was sent is not touched",
+  );
+
+  // the opposite turn gives the angles back
+  clRotateMoves([0, -90, 0]);
+  assertNear(clGetFrame(b).cmd.angles[1], 0, 1e-3, "undone: yaw");
+  assertNear(clGetFrame(c).cmd.angles[0], -20, 1e-2, "undone: pitch");
+  assertNear(clGetFrame(c).cmd.angles[1], 200 - 360, 1e-2, "undone: yaw");
+  clResetPrediction();
 });

@@ -6,8 +6,10 @@ import {
   comAddPack,
   comAddPakSequence,
   comAddVirtualFile,
+  comAllFiles,
   comEnsureFile,
   comFileExists,
+  comFileOrigin,
   comFindFile,
   comLoadFileAsString,
   comLoadPackFile,
@@ -1708,4 +1710,19 @@ Deno.test("over HTTP, the listing names the extra paks and pak.lst", async () =>
     1,
     "a pak is fetched as a pak only, not as a loose file too",
   );
+});
+
+Deno.test("comAllFiles lists the files of the search path, and comFileOrigin says where one is", () => {
+  comAddVirtualFile("probe/one.txt", new TextEncoder().encode("1"));
+  const seen = [];
+  comAllFiles((name, size, gamedir, pack) => {
+    if (name === "probe/one.txt") seen.push([size, gamedir, pack]);
+  });
+  assertEqual(JSON.stringify(seen), JSON.stringify([[1, "", null]]));
+  assertEqual(
+    JSON.stringify(comFileOrigin("PROBE/One.txt")),
+    JSON.stringify({ gamedir: "", pack: null }),
+    "case is ignored",
+  );
+  assertEqual(comFileOrigin("probe/nothing.txt"), null);
 });
