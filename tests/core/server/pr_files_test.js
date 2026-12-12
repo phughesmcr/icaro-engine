@@ -3,13 +3,43 @@
 
 import { assertEqual } from "../../support/assert.js";
 import {
+  pfBufLoadfile,
+  pfBufWritefile,
   pfFclose,
+  pfFcopy,
+  pfFexists,
   pfFgets,
   pfFopen,
   pfFputs,
+  pfFread,
+  pfFremove,
+  pfFrename,
+  pfFseek,
+  pfFsize,
+  pfFsize64,
+  pfFwrite,
+  pfRmtree,
+  PR_FILES_QUOTA,
   prCloseFiles,
+  prFilesSetFolder,
   prFixFileName,
 } from "../../../src/core/server/pr_files.ts";
+import {
+  pfGetgamedirinfo,
+  pfSearchBegin,
+  pfSearchEnd,
+  pfSearchFopen,
+  pfSearchGetfilemtime,
+  pfSearchGetfilename,
+  pfSearchGetfilesize,
+  pfSearchGetsize,
+  pfWhichpack,
+} from "../../../src/core/server/pr_search.ts";
+import { comAddVirtualFile } from "../../../src/core/pak/pak.ts";
+import {
+  pfBufCreate,
+  pfBufGetsize,
+} from "../../../src/core/progs/pr_strbuf.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -154,6 +184,444 @@ Deno.test("a file left open is saved when the progs' files are closed", () => {
     assertEqual(lines("a.txt").join("|"), "kept", "saved");
     assertEqual(gets(second), null, "its handle is gone");
     assertEqual(open("x", 7), -1, "unsupported mode");
+  } finally {
+    restore();
+  }
+});
+
+// Calls a builtin: a string is a string offset, a number a float, { i } an int
+function call(fn, ...args) {
+  qcvm.prArgc = args.length;
+  args.forEach((arg, i) => {
+    const ofs = OFS_PARM0 + i * 3;
+    if (typeof arg === "string") qcvm.prGlobalsInt[ofs] = prAppendString(arg);
+    else if (typeof arg === "number") qcvm.prGlobalsFloat[ofs] = arg;
+    else qcvm.prGlobalsInt[ofs] = arg.i;
+  });
+  fn();
+  return qcvm.prGlobalsFloat[OFS_RETURN];
+}
+
+const callInt = (fn, ...args) => {
+  call(fn, ...args);
+  return qcvm.prGlobalsInt[OFS_RETURN];
+};
+
+function storedKeys() {
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+  return keys;
+}
+
+function written(name, text) {
+  const handle = open(name, WRITE);
+  puts(handle, text);
+  close(handle);
+}
+
+Deno.test("a path with a control character, a dot segment or an empty one is refused", () => {
+  for (
+    const name of [
+      "a\0b",
+      "a\nb",
+      "./a",
+      "a/./b",
+      "a//b",
+      "..",
+      "a/..",
+      "%2e%2e/x"
+        .replace("%2e%2e", ".."),
+    ]
+  ) {
+    assertEqual(prFixFileName(name), null, "refused: " + JSON.stringify(name));
+  }
+  // percent signs and dots are only characters: the store never decodes them
+  assertEqual(prFixFileName("%2e%2e/x").path, "data/%2e%2e/x");
+  assertEqual(prFixFileName("a.b/c.d").path, "data/a.b/c.d");
+});
+
+Deno.test("fseek, fsize, fread and fwrite move through a file's bytes", () => {
+  const restore = setup();
+
+  try {
+    const out = open("bin.dat", WRITE);
+    const pointer = prAppendString("abcdefgh");
+    assertEqual(callInt(pfFwrite, out, { i: pointer }, { i: 8 }), 8);
+    assertEqual(callInt(pfFseek, out), 8, "the position after the write");
+    assertEqual(callInt(pfFseek, out, { i: 2 }), 8, "was at 8, now at 2");
+    puts(out, "XY");
+    assertEqual(callInt(pfFsize, out), 8, "overwritten, not grown");
+    assertEqual(callInt(pfFsize, out, { i: 4 }), 8, "was 8, cut to 4");
+    assertEqual(callInt(pfFsize, out), 4);
+    assertEqual(callInt(pfFsize, out, { i: 6 }), 4, "was 4, padded to 6");
+    close(out);
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/bin.dat"),
+      "abXY\0\0",
+    );
+
+    const input = open("bin.dat", READ);
+    const into = prAppendString("........");
+    assertEqual(callInt(pfFread, input, { i: into }, { i: 3 }), 3);
+    assertEqual(prGetString(into), "abX.....", "read into the string table");
+    assertEqual(callInt(pfFread, input, { i: into }, { i: 8 }), 3, "the rest");
+    assertEqual(callInt(pfFseek, input, { i: 1 }), 6, "at the end");
+    assertEqual(callInt(pfFread, input, { i: into }, { i: 2 }), 2);
+    assertEqual(
+      prGetString(into),
+      "bX",
+      "an offset of 0 writes at the pointer",
+    );
+    assertEqual(
+      callInt(pfFwrite, input, { i: into }, { i: 1 }),
+      0,
+      "read-only",
+    );
+    close(input);
+
+    // 64-bit forms: low word, then high
+    const again = open("bin.dat", READ);
+    call(pfFsize64, again);
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 6);
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN + 1], 0);
+    close(again);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("a pointer or size outside the program's memory is a program error", () => {
+  const restore = setup();
+
+  try {
+    const out = open("bin.dat", WRITE);
+    const size = qcvm.prStringsSize;
+    for (const [ptr, n] of [[0, 1], [size, 1], [1, size + 1], [1, -1]]) {
+      let thrown = false;
+      try {
+        call(pfFwrite, out, { i: ptr }, { i: n });
+      } catch {
+        thrown = true;
+      }
+      assertEqual(thrown, true, "refused " + ptr + "," + n);
+    }
+    assertEqual(call(pfFwrite, out, { i: 1 }, { i: 0 }), 0, "nothing to write");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("fopen mode 3 keeps the line ends fgets gives", () => {
+  const restore = setup();
+
+  try {
+    written("lines.txt", "a\r\nb\nc");
+    const handle = open("lines.txt", 3);
+    assertEqual(gets(handle), "a\r\n");
+    assertEqual(gets(handle), "b\n");
+    assertEqual(gets(handle), "c");
+    assertEqual(gets(handle), null);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("fexists, fremove, frename, fcopy and rmtree work on written files only", () => {
+  const restore = setup();
+
+  try {
+    written("save/a.txt", "one");
+    written("save/sub/b.txt", "two");
+    written("keep.txt", "three");
+    assertEqual(call(pfFexists, "save/a.txt"), 1);
+    assertEqual(call(pfFexists, "save"), 0, "a folder is not a file");
+    assertEqual(call(pfFexists, "../x"), 0, "a refused path");
+
+    assertEqual(call(pfFcopy, "save/a.txt", "copy.txt"), 0);
+    assertEqual(lines("copy.txt").join("|"), "one");
+    assertEqual(call(pfFcopy, "nothing.txt", "copy2.txt"), -1, "no source");
+    assertEqual(call(pfFcopy, "a.txt", "../copy.txt"), -1, "refused target");
+
+    assertEqual(call(pfFrename, "copy.txt", "moved.txt"), 0);
+    assertEqual(call(pfFexists, "copy.txt"), 0);
+    assertEqual(lines("moved.txt").join("|"), "one");
+    assertEqual(call(pfFrename, "copy.txt", "moved2.txt"), -5, "gone");
+    assertEqual(call(pfFrename, "moved.txt", "/abs"), -1, "refused target");
+
+    assertEqual(call(pfFremove, "moved.txt"), 0);
+    assertEqual(call(pfFremove, "moved.txt"), -5, "already gone");
+    assertEqual(call(pfFremove, "..\\x"), -1);
+
+    assertEqual(call(pfRmtree, ""), -1, "never everything");
+    assertEqual(call(pfRmtree, "../"), -1);
+    assertEqual(call(pfRmtree, "save/"), 0);
+    assertEqual(call(pfFexists, "save/a.txt"), 0);
+    assertEqual(call(pfFexists, "save/sub/b.txt"), 0);
+    assertEqual(call(pfFexists, "keep.txt"), 1, "outside the folder");
+    assertEqual(call(pfRmtree, "save"), -5, "nothing left");
+    assertEqual(call(pfRmtree, "kee"), -5, "a prefix is not a folder");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("a program with a folder writes only under it, and reads what it wrote", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/abc123");
+  const before = new Set(storedKeys());
+
+  try {
+    written("save.txt", "mine");
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/csqc/abc123/save.txt"),
+      "mine",
+    );
+    assertEqual(localStorage.getItem(USER_FILE_PREFIX + "data/save.txt"), null);
+    assertEqual(lines("save.txt").join("|"), "mine");
+    assertEqual(call(pfFexists, "save.txt"), 1);
+
+    // a file the player or the game wrote is read, never changed
+    localStorage.setItem(USER_FILE_PREFIX + "data/player.txt", "theirs");
+    assertEqual(lines("player.txt").join("|"), "theirs");
+    written("player.txt", "mine too");
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/player.txt"),
+      "theirs",
+    );
+    assertEqual(lines("player.txt").join("|"), "mine too", "its own first");
+    assertEqual(call(pfFremove, "player.txt"), 0);
+    assertEqual(lines("player.txt").join("|"), "theirs", "the player's again");
+
+    // every way to leave the folder is refused
+    for (
+      const name of [
+        "../x.txt",
+        "..",
+        "a/../../x",
+        "/abs.txt",
+        "c:/x",
+        "..\\x",
+        "x\\y",
+        "csqc/../x",
+        "./x",
+      ]
+    ) {
+      assertEqual(open(name, WRITE), -1, "fopen: " + JSON.stringify(name));
+      assertEqual(
+        call(pfFremove, name),
+        -1,
+        "fremove: " + JSON.stringify(name),
+      );
+      assertEqual(call(pfRmtree, name), -1, "rmtree: " + JSON.stringify(name));
+      assertEqual(call(pfFcopy, "save.txt", name), -1, "fcopy to " + name);
+      assertEqual(call(pfFrename, "save.txt", name), -1, "frename to " + name);
+    }
+    assertEqual(
+      storedKeys().filter((key) =>
+        !before.has(key) && key !== USER_FILE_PREFIX + "data/player.txt" &&
+        !key.startsWith(USER_FILE_PREFIX + "data/csqc/abc123/")
+      ).length,
+      0,
+      "nothing was written outside the folder",
+    );
+
+    // another program's folder is only a path to this one: it can't write there
+    written("csqc/other/x.txt", "x");
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/csqc/other/x.txt"),
+      null,
+    );
+    assertEqual(
+      localStorage.getItem(
+        USER_FILE_PREFIX + "data/csqc/abc123/csqc/other/x.txt",
+      ),
+      "x",
+    );
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});
+
+Deno.test("a program's folder is capped at 4 MB, and a rename or copy can't get past it", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/quota");
+
+  try {
+    const chunk = prAppendString("x".repeat(1024 * 1024 - 1));
+    const out = open("big.bin", WRITE);
+    let wrote = 0;
+    for (let i = 0; i < 6; i++) {
+      qcvm.prArgc = 2;
+      qcvm.prGlobalsFloat[OFS_PARM0] = out;
+      qcvm.prGlobalsInt[OFS_PARM1] = chunk;
+      pfFputs();
+      wrote = i + 1;
+    }
+    assertEqual(wrote, 6);
+    close(out);
+    const stored = localStorage.getItem(
+      USER_FILE_PREFIX + "data/csqc/quota/big.bin",
+    );
+    assertEqual(stored.length <= PR_FILES_QUOTA, true, "capped");
+    assertEqual(stored.length >= PR_FILES_QUOTA - 1024 * 1024, true, "filled");
+
+    // the folder is full: another file gets what room is left, which is none
+    // for a copy of this one
+    assertEqual(call(pfFcopy, "big.bin", "copy.bin"), -2, "no room to copy");
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/csqc/quota/copy.bin"),
+      null,
+    );
+    const second = open("more.txt", WRITE);
+    puts(second, "x".repeat(2 * 1024 * 1024));
+    close(second);
+    assertEqual(
+      (localStorage.getItem(USER_FILE_PREFIX + "data/csqc/quota/more.txt") ??
+        "")
+        .length < 2 * 1024 * 1024,
+      true,
+      "refused when over",
+    );
+
+    // another VM's folder doesn't count against this one
+    prFilesSetFolder(qcvm, "csqc/fresh");
+    written("a.txt", "fits");
+    assertEqual(lines("a.txt").join("|"), "fits");
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});
+
+Deno.test("a VM's files are its own: another's handles are refused, and closing one VM leaves the other's", () => {
+  const restore = setup();
+
+  try {
+    const handle = open("mine.txt", WRITE);
+    puts(handle, "kept");
+    const other = {};
+    prCloseFiles(other); // another VM's files: not these
+    puts(handle, "!");
+    close(handle);
+    assertEqual(lines("mine.txt").join("|"), "kept!");
+
+    const again = open("mine.txt", APPEND);
+    prCloseFiles(qcvm);
+    assertEqual(gets(again), null, "this VM's files are closed");
+    assertEqual(open("full.txt", WRITE) > 0, true, "and the handle is free");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("buf_loadfile appends a file's lines and buf_writefile writes a buffer's", () => {
+  const restore = setup();
+
+  try {
+    written("buf.txt", "one\ntwo\n");
+    const bufno = call(pfBufCreate);
+    assertEqual(bufno >= 1, true);
+    assertEqual(call(pfBufLoadfile, "buf.txt", bufno), 1);
+    qcvm.prArgc = 1;
+    qcvm.prGlobalsFloat[OFS_PARM0] = bufno;
+    pfBufGetsize();
+    assertEqual(
+      qcvm.prGlobalsFloat[OFS_RETURN],
+      3,
+      "the line after the last end",
+    );
+    assertEqual(call(pfBufLoadfile, "missing.txt", bufno), 0);
+    assertEqual(call(pfBufLoadfile, "../x", bufno), 0, "refused");
+    assertEqual(call(pfBufLoadfile, "buf.txt", 99), 0, "no such buffer");
+
+    const out = open("out.txt", WRITE);
+    assertEqual(call(pfBufWritefile, out, bufno), 1);
+    assertEqual(call(pfBufWritefile, out, bufno, 1, 1), 1, "just one string");
+    close(out);
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/out.txt"),
+      "one\ntwo\n\ntwo\n",
+    );
+    assertEqual(call(pfBufWritefile, 99, bufno), 0, "no such file");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("search_begin lists matching files without case, and refuses patterns that leave the search path", () => {
+  const restore = setup();
+
+  try {
+    const enc = new TextEncoder();
+    comAddVirtualFile("srchtest/a.txt", enc.encode("alpha"));
+    comAddVirtualFile("srchtest/B.TXT", enc.encode("be"));
+    comAddVirtualFile("srchtest/c.dat", enc.encode("c"));
+
+    const handle = call(pfSearchBegin, "SrchTest/*.txt", 0, 1);
+    assertEqual(handle >= 0, true);
+    assertEqual(call(pfSearchGetsize, handle), 2);
+    const names = [0, 1].map((i) => {
+      call(pfSearchGetfilename, handle, i);
+      return prGetString(qcvm.prGlobalsInt[OFS_RETURN]);
+    }).sort();
+    assertEqual(names.join("|").toLowerCase(), "srchtest/a.txt|srchtest/b.txt");
+    call(pfSearchGetfilename, handle, 2);
+    assertEqual(
+      qcvm.prGlobalsInt[OFS_RETURN],
+      0,
+      "past the end is the null string",
+    );
+    assertEqual(call(pfSearchGetfilesize, handle, 0) > 0, true);
+    call(pfSearchGetfilemtime, handle, 0);
+    assertEqual(
+      prGetString(qcvm.prGlobalsInt[OFS_RETURN]),
+      "1970-01-01 00:00:00",
+    );
+
+    // search_fopen reads a found file
+    const found = call(pfSearchFopen, handle, 0);
+    assertEqual(found > 0, true);
+    assertEqual(gets(found) !== null, true);
+
+    call(pfSearchEnd, handle);
+    assertEqual(call(pfSearchGetsize, handle), 0, "ended");
+
+    assertEqual(call(pfSearchBegin, "nothing/*", 0, 1), -1, "no match is -1");
+    for (
+      const pattern of ["/etc/*", "c:/*", "..\\*", "./*", "a/./b*"]
+    ) {
+      assertEqual(call(pfSearchBegin, pattern, 0, 1), -1, pattern);
+    }
+
+    // sixteen at a time
+    const open16 = [];
+    for (let i = 0; i < 16; i++) {
+      open16.push(call(pfSearchBegin, "srchtest/*", 0, 1));
+    }
+    assertEqual(open16.every((h) => h >= 0), true);
+    assertEqual(call(pfSearchBegin, "srchtest/*", 0, 1), -1, "the 17th");
+    open16.forEach((h) => call(pfSearchEnd, h));
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("whichpack names where a file is, and getgamedirinfo lists game directories", () => {
+  const restore = setup();
+
+  try {
+    comAddVirtualFile("whichtest.txt", new TextEncoder().encode("x"));
+    call(pfWhichpack, "whichtest.txt");
+    assertEqual(
+      prGetString(qcvm.prGlobalsInt[OFS_RETURN]),
+      "",
+      "a loose file outside a directory",
+    );
+    call(pfWhichpack, "no/such/file.txt");
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 0);
+    call(pfGetgamedirinfo, 9999, 0);
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 0, "no such directory");
   } finally {
     restore();
   }

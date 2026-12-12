@@ -838,6 +838,72 @@ export class PakFileSystem {
     }));
   }
 
+  /** The name of the game directory with `pathId`, lower case. */
+  #gameDirNameOf(pathId: number): string {
+    for (const gamedir of this.#gamedirs) {
+      if (gamedir.pathId === pathId) {
+        return comSkipPath(gamedir.dir.replace(/\/$/, "")).toLowerCase();
+      }
+    }
+    return "";
+  }
+
+  /**
+   * Calls `visit` with every file the search path holds, in search order and
+   * without hiding a name a first one has: each game directory's loose files
+   * that are known by name, then each pak's, then the files in memory (whose
+   * game directory is `""`). A loose file on the Deno disk isn't listed.
+   * @see Quakespasm-Spiked Quake/common.c COM_ListAllFiles
+   */
+  allFiles(
+    visit: (
+      name: string,
+      size: number,
+      gamedir: string,
+      pack: string | null,
+    ) => void,
+  ): void {
+    for (const { pack, gamedir, pathId } of this.#searchpaths) {
+      const dirName = this.#gameDirNameOf(pathId);
+      if (gamedir !== null) {
+        for (const [name, entry] of gamedir.files) {
+          visit(name, entry.size, dirName, null);
+        }
+      }
+      if (pack === null) continue;
+      const packName = comSkipPath(pack.filename ?? "");
+      for (const file of pack.files) {
+        visit(file.name, file.filelen, dirName, packName);
+      }
+    }
+    for (const [name, data] of this.#virtualFiles) {
+      visit(name, data.length, "", null);
+    }
+  }
+
+  /**
+   * The game directory that has `filename`, and the pak (`null` for a loose
+   * file) its entry is in, or `null` when it isn't found.
+   * @see Quakespasm-Spiked Quake/pr_ext.c PF_whichpack
+   */
+  fileOrigin(
+    filename: string,
+  ): { gamedir: string; pack: string | null } | null {
+    const found = this.#locate(filename.toLowerCase(), filename);
+    if (found === null) {
+      return this.#virtualFiles.has(filename.toLowerCase()) ?
+        { gamedir: "", pack: null } :
+        null;
+    }
+    if ("gamedir" in found) {
+      return { gamedir: this.#gameDirNameOf(found.gamedir.pathId), pack: null };
+    }
+    return {
+      gamedir: this.#gameDirNameOf(found.pathId),
+      pack: comSkipPath(found.pack.filename ?? ""),
+    };
+  }
+
   /**
    * Formats `comPathF` search-path output lines: game directories and paks
    * in search order, then the loose base paths outside a game directory.

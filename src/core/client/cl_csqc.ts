@@ -188,6 +188,7 @@ import {
   csqcNetSignonBegun,
 } from "./cl_csqc_net.ts";
 import { clCSQCCommonClear, csqcCommonRows } from "./cl_csqc_common.ts";
+import { csqcFileRows, csqcFilesClear } from "./cl_csqc_files.ts";
 import { csqcSkelRows } from "./cl_csqc_skel.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
@@ -1306,6 +1307,7 @@ function csqcBuiltins(): Builtin[] {
       csqcInputRows,
       csqcNetRows,
       csqcCommonRows,
+      csqcFileRows,
       csqcSkelRows,
     ]
   ) {
@@ -1569,6 +1571,7 @@ function clClearCSProgs(): void {
   csqcFxClear();
   csqcInputClear();
   clCSQCCommonClear();
+  csqcFilesClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";

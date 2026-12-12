@@ -166,6 +166,12 @@ const BUILTINS = {
   isserver: 350,
   serverkey: 354,
   findkeysforcommand: 521,
+  fopen: 110,
+  fclose: 111,
+  fgets: 112,
+  fputs: 113,
+  search_begin: 444,
+  search_getsize: 446,
   break: 6,
   cvar: 45,
   localcmd: 46,
@@ -2312,4 +2318,53 @@ Deno.test("csqc common builtins: registercvar makes a cvar once, and not past th
   } finally {
     clShutdownCSProgs();
   }
+});
+
+Deno.test("csqc file builtins: a program writes, reads and loses open files at unload, and its path can't leave data/", () => {
+  const stored = () => {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      keys.push(localStorage.key(i));
+    }
+    return keys.filter((key) => key.endsWith("data/csqctest.txt"));
+  };
+  localStorage.clear();
+  let out;
+  try {
+    out = captured(() => {
+      load({
+        CSQC_DrawHud: [],
+        CSQC_Init: [
+          ["print", "^"],
+          ["fopen", "csqctest.txt", { f: 2 }],
+          ["fputs", { f: 1 }, "hello\nworld\n"],
+          ["fclose", { f: 1 }],
+          ["fopen", "csqctest.txt", { f: 0 }],
+          ["fgets", { f: 1 }],
+          ["print", { prev: "s" }],
+          ["print", "|"],
+          ["fclose", { f: 1 }],
+          ["fopen", "../csqctest.txt", { f: 2 }],
+          ["ftos", { prev: "f" }],
+          ["print", { prev: "s" }],
+          ["print", "|"],
+          ["search_begin", "no/such/*", { f: 0 }, { f: 1 }],
+          ["ftos", { prev: "f" }],
+          ["print", { prev: "s" }],
+          // left open: the unload saves it
+          ["fopen", "csqctest.txt", { f: 1 }],
+          ["fputs", { f: 1 }, "late\n"],
+        ],
+      });
+    });
+    assertEqual(
+      out.split("^")[1].split("|").slice(0, 3).join("|"),
+      "hello|qcfopen: Access denied: ../csqctest.txt\n-1|-1",
+    );
+  } finally {
+    clShutdownCSProgs();
+  }
+  assertEqual(stored().length, 1);
+  assertEqual(localStorage.getItem(stored()[0]), "hello\nworld\nlate\n");
+  localStorage.clear();
 });

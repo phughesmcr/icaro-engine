@@ -164,7 +164,12 @@ import {
   TEDP_PARTICLERAIN,
   TEDP_PARTICLESNOW,
 } from "../common/protocol_defs.ts";
-import { type Builtin, prGlobalStruct, qcvm } from "../progs/progs_state.ts";
+import {
+  type Builtin,
+  prGlobalStruct,
+  qcvm,
+  svQcvm,
+} from "../progs/progs_state.ts";
 import { prParmKey } from "./progdefs.ts";
 import { serverContext, svServer } from "../host/server_context.ts";
 import {
@@ -2171,7 +2176,7 @@ export function prInitProgsBuiltins(): void {
 
   prClearQCTokens();
   svCustomstats.length = 0;
-  prCloseFiles();
+  prCloseFiles(svQcvm);
 }
 
 /**

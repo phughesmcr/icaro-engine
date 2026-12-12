@@ -777,6 +777,21 @@ the program came from.
   server's `pr_files.ts`: reads come from the search path, and writes go under
   `data/` in the settings store. A downloaded program reads the same paths but
   writes only under `data/csqc/<hash>/`, with a 4 MB quota.
+  - The code is `server/pr_files.ts` (files, owned by the VM that opened them,
+    and the folder rule: `csqcFilesSetDownloaded(hash)` in `cl_csqc_files.ts` is
+    what PR 21's download calls) and `server/pr_search.ts` (`search_*`,
+    `whichpack`, `getgamedirinfo`). The server's VM still has only
+    `fopen`, `fclose`, `fgets` and `fputs`.
+  - A name is refused if it has `..`, a `.` or empty segment, a control
+    character, `:`, `\` or a leading `/`; the store never decodes a name, so
+    `%2e%2e` is only a name. `rmtree` removes stored files under a folder of
+    `data/` (FTE's is a stub), and never all of it.
+  - Deviations: files in the store are text, so appending keeps what is
+    there (QSS truncates); `fread` and `fwrite` take a string-table offset as
+    the pointer until PR 27; files have no modification time, so
+    `search_getfilemtime` is the epoch; `whichpack` names the game directory and
+    hides the pak, as QSS does (FTE's `WP_FULLPACKAGEPATH` shows it); a loose
+    file on the Deno disk is not listed.
 - **`uri_get` and `uri_post` (PR 24)** port FTE's `pr_bgcmd.c PF_uri_get`; QSS's
   is a stub.
   - The request is a `fetch` with `credentials: "omit"`,
@@ -1757,8 +1772,8 @@ own layout, present in every program.
 | 532 | `log` | QSS, FTE | PR 15 |
 | 533 | `getsoundtime` | FTE, DP | PR 7 |
 | 534 | `soundlength` | QSS, FTE, DP | PR 7 |
-| 535 | `buf_loadfile` | QSS, FTE | PR 15 |
-| 536 | `buf_writefile` | QSS, FTE | PR 15 |
+| 535 | `buf_loadfile` | QSS, FTE | PR 23 |
+| 536 | `buf_writefile` | QSS, FTE | PR 23 |
 | 537 | `bufstr_find` | FTE | PR 15 |
 | 540 | `physics_enable` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 541 | `physics_addforce` | FTE | Decision 5: FTE's ODE rigid-body physics |
