@@ -11,8 +11,7 @@ other documents say why things are as they are.
   [renderer](wiki/renderer.md), [sound](wiki/sound.md),
   [model](wiki/model.md), [platform](wiki/platform.md).
 - Icaro areas: [netplay](wiki/netplay.md), [web](wiki/web.md),
-  [mobile](wiki/mobile.md), [desktop](wiki/desktop.md),
-  [agent](wiki/agent.md), [games](wiki/games.md),
+  [mobile](wiki/mobile.md), [agent](wiki/agent.md), [games](wiki/games.md),
   [base-content](wiki/base-content.md), [perf](wiki/perf.md),
   [codebase](wiki/codebase.md).
 
@@ -80,6 +79,10 @@ Code cites these.
 - "step 9.M" and "step 10.M": [architecture-plan.md](architecture-plan.md).
 
 ## archive/
+
+The Electron desktop app's wiki page is
+[archive/desktop.md](archive/desktop.md). The branch
+`archive/desktop-electron` keeps the app.
 
 [archive/](archive/) holds dated snapshots: the November and December 2026
 audits (`archive/audit/`), earlier plans, the engine maps, design evidence,

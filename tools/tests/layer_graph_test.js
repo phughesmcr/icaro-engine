@@ -157,7 +157,6 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
     ["src/platform/sys.ts", "platform"],
     ["src/platform/browser/vid.ts", "browser"],
     ["src/platform/deno/sys_server.ts", "deno"],
-    ["src/platform/desktop/host.ts", "desktop"],
     ["src/core/mathlib.ts", "core"],
     ["src/core/client/gl_fog.ts", "core"],
     ["src/render/gl_rmain.ts", "render"],
@@ -174,11 +173,11 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
 
   const root = makeTree({
     "server/entry.js":
-      'import "../src/games/quake/host.js";\nimport "../src/platform/desktop/host.ts";\n',
+      'import "../src/games/quake/host.js";\nimport "../src/platform/deno/host.ts";\n',
     "src/platform/sys.ts": "export const x: number = 1;\n",
-    "src/platform/desktop/host.ts": "export const d: number = 1;\n",
+    "src/platform/deno/host.ts": "export const d: number = 1;\n",
     "src/core/mathlib.ts":
-      'import { x } from "../platform/sys.ts";\nimport { d } from "../platform/desktop/host.ts";\nexport const m = x + d;\n',
+      'import { x } from "../platform/sys.ts";\nimport { d } from "../platform/deno/host.ts";\nexport const m = x + d;\n',
     "src/games/quake/host.js":
       'import { m } from "../../core/mathlib.ts";\nexport const h = m;\n',
     "server/srv.ts": "export const s: number = 1;\n",
@@ -189,7 +188,7 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
       "server/srv.ts": "deno",
     });
     const keys = r.violations.map(violationKey);
-    const want = ["target src/core/mathlib.ts -> src/platform/desktop/host.ts"];
+    const want = ["target src/core/mathlib.ts -> src/platform/deno/host.ts"];
     if (JSON.stringify(keys) !== JSON.stringify(want)) {
       throw new Error(`directory-derived violations ${JSON.stringify(keys)}`);
     }
@@ -386,7 +385,6 @@ Deno.test("layer check fails on a new or gone Quake name in platform, core and r
     "src/platform/p.ts": 'export const d = "hipnotic";\n',
     "src/platform/browser/w.ts": 'export const map = "maps/r1m1.bsp";\n',
     "src/platform/deno/d.ts": 'export const q = "quoth";\n',
-    "src/platform/desktop/k.ts": 'export const g = "mg1";\n',
     "src/core/a.ts": 'export const m: string = "progs/ogre.mdl";\n',
     "src/render/b.js": "export const hud = (s) => s.items & IT_QUAD;\n",
   });
@@ -401,7 +399,6 @@ Deno.test("layer check fails on a new or gone Quake name in platform, core and r
       "src/core/a.ts names progs/ogre.mdl",
       "src/platform/browser/w.ts names maps/r1m1.bsp",
       "src/platform/deno/d.ts names quoth",
-      "src/platform/desktop/k.ts names mg1",
       "src/platform/p.ts names hipnotic",
       "src/render/b.js names IT_QUAD",
     ];
