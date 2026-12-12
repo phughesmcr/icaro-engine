@@ -7,7 +7,9 @@ cache that holds them. Drawing them is the renderer's.
 
 - `src/core/model/`: `model_cache.ts` (the cache and format dispatch),
   `mod_alias.ts`, `mod_sprite.ts`, `mod_brush.ts` and the `bsp_*.ts` files.
-- `src/render/gl_model_upload.ts` and `gl_md5.ts`: textures, skins and MD5.
+- `src/render/gl_model_upload.ts`, `gl_md5.ts` and `gl_skel.ts`: textures,
+  skins, MD5 and the bone texture of a skeletal model; `core/model/mod_iqm.ts`
+  and `mod_skel.ts` read an IQM.
 - Tests: `tests/core/model/`.
 
 ## References
@@ -26,7 +28,7 @@ external skins follow Quakespasm-Spiked.
 | Alias models past QuakeSpasm's limits | IW | done | #813 |
 | Alias bounds from every pose, so `setmodel` gets the real box | IW | done | D4, #806 |
 | 32-bit sprites | QSS | done | #818 |
-| MD5 replacement models (`r_enhancedmodels`) | IW | done | |
+| MD5 replacement models (`r_enhancedmodels`), skinned on the GPU from one bone texture a model | IW | done | PR 18 of the full CSQC; shadows and the cull sphere still skin on the CPU |
 | `.lit`, including HDR; BSPX `RGBLIGHTING`, `LIGHTING_E5BGR9` | QS, QSS | partial | #826; HDR clips to 8-bit lightmaps |
 | BSPX light grid (`LIGHTGRID_OCTREE`) | QSS, FTE | done | #835 |
 | BSPX lightmap scale (`DECOUPLED_LM`, `LMSHIFT`, `LMSTYLE16`) | QSS, FTE | done | #853 |
@@ -35,12 +37,17 @@ external skins follow Quakespasm-Spiked.
 | External textures and skins, `_glow` and `_luma` | QS, QSS | done | |
 | `external_textures`, `gl_load24bit`, `_pants` and `_shirt` skins | QS, QSS | missing | external textures are always looked up (deliberate); player colours keep the 8-bit skin |
 | MD3 models | IW | not planned | a precache warns (#870) |
-| MD16, IQM models, `r_replacemodels` | QSS | missing | N6: a precache warns (#870); fatal only where the model is required |
+| IQM models (version 1 and 2: bones, poses, animations and FTE's `FTE_EVENT` list, one mesh; no tangents or other `iqmext_fte_*`), as skeletal models on the GPU | QSS, FTE | partial | PRs 18 and 19 of the full CSQC; a frame is an animation (a pose when the file has none), as in FTE, and a program's `skel_*` skeletons and base frames are drawn from a per-entity bone texture; several meshes are drawn as one with the first's skin, whose image is the material's external skin or a grey placeholder |
+| MD16, `r_replacemodels` | QSS | missing | N6: a precache warns (#870); fatal only where the model is required |
 
 ## Open issues
 
 - Allocations are bounded by header checks, but an MD5 pose buffer can still be
-  large. (unchecked)
+  large; an IQM's joints, vertices, triangles, frames and pose floats have
+  limits. (unchecked)
+- GPU skinning has been checked only in Playwright's Chromium, not on a phone
+  or a headset, and its frame time against `dev` only on a desktop GPU.
+  (unchecked)
 - BSP2 maps with more than 32767 leafs haven't been checked in a browser;
   2PSB and `RGBLIGHTING` have only synthetic test data. (unchecked)
 - External alias skins haven't been tried with a real replacement skin.
@@ -50,7 +57,7 @@ external skins follow Quakespasm-Spiked.
 
 ## Projects
 
-No model project is planned. MD3, IQM and further BSPX lumps wait for a mod
+No model project is planned. MD3 and further BSPX lumps wait for a mod
 that needs them.
 
 ## Decisions

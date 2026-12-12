@@ -222,6 +222,31 @@ Deno.test("gl_materials: alias & MD5 GPU-lit materials, pose lerp, viewmodel dep
   assertEqual(clone.lerpBlend, 0.75, "clone observes live lerp updates");
 });
 
+Deno.test("gl_materials: a skinned alias material reads its bones from a texture, and its clone shares them", () => {
+  const skin = makeTex();
+  const plain = glCreateAliasMaterial({ map: skin, hasLighting: true });
+  const md5 = glCreateMD5Material({ map: skin });
+  assertEqual(plain.skinned, false, ".mdl material is not skinned");
+  assertEqual(md5.skinned, true, "MD5 material is skinned");
+  assert(md5.positionNode?.isNode === true, "skinned positionNode");
+  assert(md5.positionNode !== plain.positionNode, "its own vertex stage");
+
+  // a texture of 3 texels a bone, poses in a row of BONE_TEXTURE_WIDTH
+  const tex = makeTex();
+  md5.setBones(tex, 2, 0, 1, 0.25);
+  assertEqual(md5.boneTexture, tex, "bone texture");
+  assertEqual(md5.lerpBlend, 0.25, "blend");
+  // a fresh bone count and poses are read by the shader on the next draw
+  md5.setBones(tex, 5, 3, 4, 0.5);
+  assertEqual(md5.lerpBlend, 0.5, "blend updated");
+
+  const clone = md5.clone();
+  assertEqual(clone.skinned, true, "clone stays skinned");
+  assertEqual(clone.boneTexture, tex, "clone shares the bone texture node");
+  md5.setBones(makeTex(), 2, 0, 0, 0.75);
+  assertEqual(clone.lerpBlend, 0.75, "clone observes live blend updates");
+});
+
 Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror, and debug materials", () => {
   const tex = makeTex();
   const sprite = glCreateSpriteMaterial(tex, false);
