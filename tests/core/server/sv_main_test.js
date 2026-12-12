@@ -68,6 +68,7 @@ import {
   svDropClient,
   svFatPVS,
   svParseSkyRoom,
+  svProtocolF,
   svRateCanPacket,
   svRateCharge,
   svWriteClientdataToMessage,
@@ -1316,4 +1317,33 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
     assert(org[0] === 0, "the view origin is left alone");
     sv.skyroomPos = null;
   });
+});
+
+Deno.test("sv_protocol answers as QuakeSpasm's but changes nothing", async () => {
+  const { cmdTokenizeString } = await import(
+    "../../../src/core/console/cmd.ts"
+  );
+  const run = (line) => {
+    const printed = [];
+    conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
+    try {
+      cmdTokenizeString(line);
+      svProtocolF();
+    } finally {
+      conSetPrintFunctions(null, null);
+    }
+    return printed.join("");
+  };
+  assertEqual(run("sv_protocol"), '"sv_protocol" is "1015"\n');
+  for (const p of ["15", "666", "999"]) {
+    assertEqual(
+      run("sv_protocol " + p),
+      "Icaro's server always sends protocol 1015; sv_protocol changes nothing\n",
+    );
+  }
+  assertEqual(
+    run("sv_protocol 1015"),
+    "sv_protocol must be 15 or 666 or 999\n",
+  );
+  assertEqual(run("sv_protocol 15 666"), "usage: sv_protocol <protocol>\n");
 });

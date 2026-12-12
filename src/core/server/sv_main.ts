@@ -32,7 +32,12 @@ import {
   szWrite,
 } from "../common/common.ts";
 import { parseWorldspawn } from "../common/worldspawn.ts";
-import { cmdExecuteString } from "../console/cmd.ts";
+import {
+  cmdAddCommand,
+  cmdArgc,
+  cmdArgv,
+  cmdExecuteString,
+} from "../console/cmd.ts";
 import { srcCommand } from "../console/cmd_state.ts";
 import {
   cvarRegisterVariable,
@@ -134,7 +139,10 @@ import {
   PF_TELEPORT,
   PF_VELOCITY1,
   PF_WEAPONFRAME,
+  PROTOCOL_FITZQUAKE,
   PROTOCOL_ICARO,
+  PROTOCOL_RMQ,
+  PROTOCOL_VERSION,
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
@@ -355,6 +363,43 @@ export const sv_aim = new Cvar("sv_aim", "1");
 // effect until the next time a map is loaded."), as cvar.ts has no callbacks.
 export const max_edicts = new Cvar("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
 
+/**
+ * The sv_protocol command. Deviation: QuakeSpasm picks the protocol the
+ * server sends from the next map on; Icaro's server always sends
+ * PROTOCOL_ICARO, which carries more than 15, 666 and 999 do and which
+ * prediction and netplay need, so a valid value changes nothing and says so.
+ * Mod readmes and configs that set it no longer meet "Unknown command".
+ * QuakeSpasm's -protocol command-line option is not read.
+ * @see QuakeSpasm Quake/sv_main.c SV_Protocol_f
+ */
+export function svProtocolF(): void {
+  switch (cmdArgc()) {
+    case 1:
+      conPrintf('"sv_protocol" is "' + PROTOCOL_ICARO + '"\n');
+      break;
+    case 2: {
+      const i = Number.parseInt(cmdArgv(1), 10);
+      if (
+        i !== PROTOCOL_VERSION && i !== PROTOCOL_FITZQUAKE && i !== PROTOCOL_RMQ
+      ) {
+        conPrintf(
+          "sv_protocol must be " + PROTOCOL_VERSION + " or " +
+            PROTOCOL_FITZQUAKE + " or " + PROTOCOL_RMQ + "\n",
+        );
+      } else {
+        conPrintf(
+          "Icaro's server always sends protocol " + PROTOCOL_ICARO +
+            "; sv_protocol changes nothing\n",
+        );
+      }
+      break;
+    }
+    default:
+      conPrintf("usage: sv_protocol <protocol>\n");
+      break;
+  }
+}
+
 /** @see WinQuake/sv_main.c SV_Init */
 export function svInit() {
   cvarRegisterVariable(sv_maxvelocity);
@@ -382,6 +427,7 @@ export function svInit() {
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);
   cvarRegisterVariable(max_edicts); //johnfitz
+  cmdAddCommand("sv_protocol", svProtocolF); //johnfitz (QuakeSpasm SV_Init)
   prSetDeathmatch(deathmatch);
 
   for (let i = 0; i < MAX_MODELS; i++) {

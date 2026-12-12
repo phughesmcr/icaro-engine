@@ -35,7 +35,7 @@ do; `seta` from Quakespasm-Spiked.
 | `scr_conwidth` | QS, IW | missing | there is `scr_conscale` |
 | `if` | FTE | not planned | the only use in LibreQuake is its engine check (`if "FTE" isin $qt$version$qt then set generic fte`), which is false here either way; a port needs FTE's expression parser, `$qt` macros, `then`, `else` and `{}` blocks; prints a harmless message |
 | `serverinfo` | id, QSS, FTE | missing | prints a harmless message; no known content needs it |
-| `sv_protocol` | IW, QS | not planned | the server speaks only `PROTOCOL_ICARO` (`pr_edict.ts`); protocols 15, 666 and 999 are read for demos only |
+| `sv_protocol` | IW, QS | stub | #1113; accepts 15, 666 and 999 as QuakeSpasm's `SV_Protocol_f` does and changes nothing: the server speaks only `PROTOCOL_ICARO`, and protocols 15, 666 and 999 are read for demos only |
 | `imagelist`, `imagedump` | QS, IW | not planned | |
 
 ## Commands

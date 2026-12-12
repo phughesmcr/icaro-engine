@@ -60,8 +60,8 @@ Content not covered:
 - Ter Shibboleth (2026-12-12, `?base=id1&game=ter_shibboleth`): its five BSP2
   maps, `shib1` to `shib5` (`shib1`'s world batch holds 3.15 million
   vertices), load and run on both renderers; `shib1` draws the same on each.
-  Its readme's `sv_protocol 999` is an unknown command here (QuakeSpasm's
-  `SV_Protocol_f`).
+  Its readme's `sv_protocol 999` is accepted and changes nothing (the server
+  always sends `PROTOCOL_ICARO`).
 - The rerelease's own `ctf`, `mg3`, `hipnotic`, `rogue` and `dopa` (2026-12-11,
   `?base=rerelease&game=<dir>`): every map loads headless without an error
   (`deno task dev-tour`), and a few of each load in the browser. Every `$`
