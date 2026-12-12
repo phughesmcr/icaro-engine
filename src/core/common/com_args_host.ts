@@ -16,6 +16,13 @@ const CMDLINE_LENGTH = 256;
 const NO_PACKS: readonly MissionPack[] = [];
 
 /**
+ * What -safe adds. WinQuake/common.c safeargvs also has -stdvid, -nolan,
+ * -nocdaudio and -dibonly: none of them has an effect here.
+ * @see WinQuake/common.c safeargvs
+ */
+const SAFE_ARGV: readonly string[] = ["-nosound", "-nojoy", "-nomouse"];
+
+/**
  * Instantiable command-line argument and mission-pack host (`WinQuake/common.c`).
  * Operates exclusively on its own `state` without touching ambient
  * `comArgsState`.
@@ -73,7 +80,9 @@ export class CommandArgs {
    * Populates `state` from `argv` (program name first), builds `comCmdLine`,
    * and updates `missionPack` and the active `GameContent`.
    */
-  initArgv(argv: readonly string[]): void {
+  initArgv(inArgv: readonly string[]): void {
+    // WinQuake/common.c COM_InitArgv: -safe adds the safe-mode switches
+    const argv = inArgv.includes("-safe") ? [...inArgv, ...SAFE_ARGV] : inArgv;
     this.state.comArgc = argv.length;
     this.state.comArgv = argv;
 

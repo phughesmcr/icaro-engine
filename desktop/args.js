@@ -7,6 +7,8 @@ const MISSION_PACKS = new Set(["-hipnotic", "-rogue", "-quoth"]);
 const BOOLEAN_ENGINE_FLAGS = new Set([
   "-nosound",
   "-nomouse",
+  "-nojoy",
+  "-safe",
   "-developer",
 ]);
 const VALUE_ENGINE_FLAGS = new Set([
@@ -16,6 +18,25 @@ const VALUE_ENGINE_FLAGS = new Set([
 ]);
 const WINDOW_MIN = 320;
 const WINDOW_MAX = 16384;
+
+// WinQuake flags that size C memory pools or pick a DOS/Windows driver. V8 has
+// no such pools, so they are accepted and dropped, and an old launch script
+// that passes them still runs.
+const IGNORED_FLAGS = new Set([
+  "-minmemory",
+  "-nocdaudio",
+  "-nolan",
+  "-noudp",
+  "-noipx",
+  "-stdvid",
+  "-dibonly",
+]);
+const IGNORED_VALUE_FLAGS = new Set([
+  "-heapsize",
+  "-zone",
+  "-surfcachesize",
+  "-cachedir",
+]);
 const RENDERER_BACKENDS = new Set(["webgpu", "webgl"]);
 
 /**
@@ -54,6 +75,10 @@ export function Desktop_ParseArgs(rawArgs) {
       engineFlags.push(lower);
     } else if (BOOLEAN_ENGINE_FLAGS.has(lower)) {
       engineFlags.push(lower);
+    } else if (IGNORED_FLAGS.has(lower)) {
+      // Accepted, no effect
+    } else if (IGNORED_VALUE_FLAGS.has(lower)) {
+      takeValue();
     } else if (VALUE_ENGINE_FLAGS.has(lower)) {
       const val = takeValue();
       if (val === null) messages.push(arg + " needs a value");
@@ -62,6 +87,14 @@ export function Desktop_ParseArgs(rawArgs) {
       const val = takeValue();
       if (val !== null) engineFlags.push("-listen", val);
       else engineFlags.push("-listen");
+    } else if (lower === "-dedicated") {
+      // The desktop host is the game window; a dedicated server is
+      // server/game_server.ts. Take C's optional player count with it.
+      if (/^[0-9]+$/.test(String(rawArgs[i + 1]))) i++;
+      messages.push(
+        "Ignoring -dedicated: the desktop app is a client; " +
+          "run server/game_server.ts for a dedicated server",
+      );
     } else if (lower === "-base") {
       const val = takeValue();
       if (val === null) messages.push(arg + " needs a value");
