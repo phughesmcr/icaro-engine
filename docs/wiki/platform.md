@@ -35,7 +35,7 @@ gamepad handling follows Ironwail's `in_sdl.c`; localization and the built-in
 | Gamepad sticks, deadzones and response curve | QS, IW | done | look speed: `gp_look_yaw`, `gp_look_pitch` |
 | Bindable pad buttons, captured by the Keys menu | QS, IW | done | #263 |
 | Rumble, `joy_rumble` | IW | done | |
-| `joy_invert`, `joy_sensitivity_*`, `joy_swapmovelook`, `joy_deadzone_trigger` | QS, IW | missing | |
+| `joy_invert`, `joy_sensitivity_*`, `joy_swapmovelook`, `joy_deadzone_trigger` | IW | done | defaults keep Icaro's look speed (140, 150) and trigger threshold (0.5), not IW's |
 | `joy_flick*`, `joy_device`, gamepad `gyro_*` | IW | missing | touch gyro aiming is separate |
 
 ## Open issues

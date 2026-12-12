@@ -436,9 +436,7 @@ export const DUPLICATE_GLOBALS = [
     names: [
       "cl_backspeed",
       "cl_movespeedkey",
-      "cl_pitchspeed",
       "cl_sidespeed",
-      "cl_yawspeed",
       "inMlook",
       "inStrafe",
     ],

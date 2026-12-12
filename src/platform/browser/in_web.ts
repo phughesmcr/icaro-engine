@@ -160,19 +160,9 @@ const cl_movespeedkey = {
     return inputPort.cl_movespeedkey.value;
   },
 };
-const cl_pitchspeed = {
-  get value() {
-    return inputPort.cl_pitchspeed.value;
-  },
-};
 const cl_sidespeed = {
   get value() {
     return inputPort.cl_sidespeed.value;
-  },
-};
-const cl_yawspeed = {
-  get value() {
-    return inputPort.cl_yawspeed.value;
   },
 };
 const inMlook = {
@@ -922,8 +912,8 @@ function gpPollButtons(): void {
   );
 
   // Triggers: jump/attack (in-game), Enter/attack (menu)
-  const ltDown = gpButtonValue(gp, 6) > 0.5;
-  const rtDown = gpButtonValue(gp, 7) > 0.5;
+  const ltDown = gpButtonValue(gp, 6) > joy_deadzone_trigger.value;
+  const rtDown = gpButtonValue(gp, 7) > joy_deadzone_trigger.value;
   gpKeyEdge(
     gpKey(K_LTRIGGER, K_SPACE, inMenu ? K_ENTER : K_SPACE),
     ltDown,
@@ -1009,18 +999,21 @@ function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   const gp = gpGetEnabled();
   if (gp === null) return;
 
-  // Ironwail IN_JoyMove: radial deadzone, then easing, per stick
+  // Ironwail IN_JoyMove: radial deadzone, then easing, per stick.
+  // joy_swapmovelook swaps which stick moves and which looks.
+  const moveAxis = joy_swapmovelook.value !== 0 ? 2 : 0;
+  const lookAxis = joy_swapmovelook.value !== 0 ? 0 : 2;
   gpApplyDeadzone(
     _gpMove,
-    gp.axes?.[0] ?? 0,
-    gp.axes?.[1] ?? 0,
+    gp.axes?.[moveAxis] ?? 0,
+    gp.axes?.[moveAxis + 1] ?? 0,
     joy_deadzone_move.value,
     joy_outer_threshold_move.value,
   );
   gpApplyDeadzone(
     _gpLook,
-    gp.axes?.[2] ?? 0,
-    gp.axes?.[3] ?? 0,
+    gp.axes?.[lookAxis] ?? 0,
+    gp.axes?.[lookAxis + 1] ?? 0,
     joy_deadzone_look.value,
     joy_outer_threshold_look.value,
   );
@@ -1050,13 +1043,14 @@ function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   // Right stick → look (yaw + pitch), always active (no pointer lock required)
   const cl = inputPort.cl;
   if (rx !== 0 && cl !== null) {
-    cl.viewangles[YAW] -= rx * cl_yawspeed.value * _hostFrametime() *
+    cl.viewangles[YAW] -= rx * joy_sensitivity_yaw.value * _hostFrametime() *
       gp_look_yaw.value * inputPort.csqcSensitivity();
   }
 
   if (ry !== 0 && cl !== null) {
     vStopPitchDrift();
-    cl.viewangles[PITCH] += ry * cl_pitchspeed.value * _hostFrametime() *
+    cl.viewangles[PITCH] += ry * joy_sensitivity_pitch.value *
+      (joy_invert.value !== 0 ? -1 : 1) * _hostFrametime() *
       gp_look_pitch.value * inputPort.csqcSensitivity();
     clClampPitch();
   }
@@ -1125,6 +1119,43 @@ const joy_exponent_move = {
   flags: URL_SAFE,
 };
 // QuakeSpasm in_sdl.c (Ironwail dropped it): 0 ignores the gamepad
+// Ironwail in_sdl.c look speed in degrees per second at full deflection.
+// Deviation: the defaults are cl_yawspeed's and cl_pitchspeed's (140, 150),
+// which the look speed used before these existed, not Ironwail's 240 and 130.
+const joy_sensitivity_yaw = {
+  name: "joy_sensitivity_yaw",
+  string: "140",
+  value: 140,
+  archive: true,
+};
+const joy_sensitivity_pitch = {
+  name: "joy_sensitivity_pitch",
+  string: "150",
+  value: 150,
+  archive: true,
+};
+// Ironwail in_sdl.c: 1 inverts the look stick's pitch
+const joy_invert = {
+  name: "joy_invert",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+// Ironwail in_sdl.c: 1 moves with the right stick and looks with the left
+const joy_swapmovelook = {
+  name: "joy_swapmovelook",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+// Ironwail in_sdl.c: how far a trigger is pressed to count as a key press.
+// Deviation: 0.5, the threshold used before this existed, not Ironwail's 0.2.
+const joy_deadzone_trigger = {
+  name: "joy_deadzone_trigger",
+  string: "0.5",
+  value: 0.5,
+  archive: true,
+};
 const joy_enable = {
   name: "joy_enable",
   string: "1",
@@ -2000,6 +2031,11 @@ export function inInit(element?: HTMLElement | null): void {
   cvarRegisterVariable(joy_exponent);
   cvarRegisterVariable(joy_exponent_move);
   cvarRegisterVariable(joy_rumble);
+  cvarRegisterVariable(joy_sensitivity_yaw);
+  cvarRegisterVariable(joy_sensitivity_pitch);
+  cvarRegisterVariable(joy_invert);
+  cvarRegisterVariable(joy_swapmovelook);
+  cvarRegisterVariable(joy_deadzone_trigger);
   cvarRegisterVariable(joy_enable);
   cvarRegisterVariable(xr_snapturn);
   cvarRegisterVariable(xr_turnspeed);
