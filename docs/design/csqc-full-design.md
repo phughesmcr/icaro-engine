@@ -807,7 +807,12 @@ the program came from.
   - The layer is cleared when the program unloads.
   - It is never written to `config.cfg`, and `bindlist` shows it apart.
   - Escape, the console key and the menu keys can't be bound, as in
-    `CSQC_InputEvent`.
+    `CSQC_InputEvent`: a key the player has on `toggleconsole`, `togglemenu`
+    or `menu_main` keeps the player's bind, and `setkeybind` returns 0.
+  - There are eight bind maps, as in Quakespasm-Spiked; a key looks up the two
+    that `getbindmaps` names (0 and 1 at first), in order, then the player's.
+    `getkeybind` reads the program's bind first in map 0, and only the
+    program's own in the others. Modifiers are not supported.
 
 ## MenuQC: a follow-on project
 

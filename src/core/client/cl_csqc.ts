@@ -60,7 +60,12 @@ import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { localServer } from "../host/local_server.ts";
 import { keyState } from "../keys/key_state.ts";
-import { KEY_COUNT, keybindings } from "../keys/key_tables.ts";
+import {
+  KEY_BINDMAPS,
+  KEY_COUNT,
+  keybindings,
+  keyLayers,
+} from "../keys/key_tables.ts";
 import { keyKeynumToString, keyStringToKeynum } from "../keys/key_tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../keys/key_qc.ts";
 import { conLogCenterPrint, scrCenterPrint } from "../draw/gl_screen.ts";
@@ -176,6 +181,7 @@ import {
   VF_SIZE_Y,
   VF_VIEWPORT,
 } from "./cl_csqc_view.ts";
+import { csqcBindClear, csqcBindRows } from "./cl_csqc_bind.ts";
 import {
   csqcNet,
   csqcNetClear,
@@ -744,16 +750,20 @@ function pfClStringtokeynum(): void {
 }
 
 /**
- * getkeybind #342. Deviation: Icaro has one bind map, so another's keys are
- * unbound.
+ * getkeybind #342. Deviation: the player's binds are bind map 0 (what the
+ * program's own layer has there comes first), and the other maps hold only
+ * what the program set with `setkeybind`.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getkeybind
  */
 function pfClGetkeybind(): void {
   const keynum = keyQCToNative(Math.trunc(prGlobalFloat(OFS_PARM0)));
-  const bindmap = qcvm.prArgc <= 1 ? 0 : Math.trunc(prGlobalFloat(OFS_PARM1));
-  const bound = bindmap === 0 && keynum >= 0 && keynum < KEY_COUNT ?
-    keybindings[keynum] :
-    null;
+  let bindmap = qcvm.prArgc <= 1 ? 0 : Math.trunc(prGlobalFloat(OFS_PARM1));
+  if (!(bindmap >= 0 && bindmap < KEY_BINDMAPS)) bindmap = 0;
+  let bound: string | null = null;
+  if (keynum >= 0 && keynum < KEY_COUNT) {
+    bound = keyLayers[bindmap][keynum];
+    if (bound === null && bindmap === 0) bound = keybindings[keynum];
+  }
   prSetGlobalInt(OFS_RETURN, prSetTempString(bound ?? ""));
 }
 
@@ -1290,6 +1300,7 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcBindRows,
       csqcSkelRows,
     ]
   ) {
@@ -1550,6 +1561,7 @@ function clClearCSProgs(): void {
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
   csqcNetClear();
+  csqcBindClear();
   csqcFxClear();
   csqcInputClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);

@@ -110,8 +110,11 @@ import {
   key_menu,
 } from "../../../src/platform/ports/input_port.ts";
 import {
+  KEY_BINDMAPS,
   keybindings,
   keyKeynumToString,
+  keyLayerMaps,
+  keyLayers,
 } from "../../../src/core/keys/key_tables.ts";
 import { keyEvent } from "../../../src/core/keys/keys.ts";
 import { inAttack } from "../../../src/core/client/cl_input.ts";
@@ -161,6 +164,9 @@ const BUILTINS = {
   keynumtostring: 340,
   stringtokeynum: 341,
   getkeybind: 342,
+  setkeybind: 630,
+  getbindmaps: 631,
+  setbindmaps: 632,
   isdemo: 349,
   isserver: 350,
   serverkey: 354,
@@ -1317,6 +1323,53 @@ Deno.test("csqc builtins: key names, bindings and server keys", () => {
   assertEqual(results[7], String(cl.maxclients));
   assertEqual(results[8], "");
   assertEqual(results[9], cls.demoplayback ? "1" : "0");
+});
+
+Deno.test("csqc builtins: setkeybind writes the program's own layer, which unloads with it", () => {
+  const savedBind = keybindings[113];
+  keybindings[113] = "+csqcplayer";
+  try {
+    const show = (name, ...args) => [
+      [name, ...args],
+      ["print", { prev: "s" }],
+      ["print", "|"],
+    ];
+    const g = load({
+      CSQC_DrawHud: [],
+      CSQC_Init: [
+        ["setkeybind", { f: 113 }, "+csqcprogram"], // r0
+        ["setkeybind", { f: 100 }, "+csqcmap2", { f: 2 }], // r1
+        ["setkeybind", { f: 27 }, "quit"], // r2: Escape
+        ["setkeybind", { f: 101 }, "x", { f: 0 }, { f: 1 }], // r3: modifier
+        ["setkeybind", { f: 102 }, "y", { f: 99 }], // r4: map 0
+        ["getbindmaps"], // r5
+        ["setbindmaps", { v: [2, 99, 0] }], // r6
+        ...show("getkeybind", { f: 113 }),
+        ...show("getkeybind", { f: 100 }, { f: 2 }),
+      ],
+    });
+    assertEqual(g("r0"), 1);
+    assertEqual(g("r1"), 1);
+    assertEqual(g("r2"), 0, "Escape cannot be bound");
+    assertEqual(g("r3"), 0, "a modifier is not supported");
+    assertEqual(g("r4"), 1, "a map out of range is map 0");
+    assertEqual(g("r5"), 0, "getbindmaps' first map");
+    assertEqual(keyLayers[0][113], "+csqcprogram");
+    assertEqual(keyLayers[2][100], "+csqcmap2");
+    assertEqual(keyLayers[0][102], "y");
+    assertEqual(keyLayers[0][27], null);
+    assertEqual(keyLayers[0][101], null);
+    assertEqual(keybindings[113], "+csqcplayer", "the player's bind is kept");
+    assertEqual(keyLayerMaps.join(), "2,0", "setbindmaps: 99 is map 0");
+    assertEqual(keyLayers.length, KEY_BINDMAPS);
+  } finally {
+    clShutdownCSProgs();
+    keybindings[113] = savedBind;
+  }
+  assertEqual(keyLayers[0][113], null, "the layer unloads with the program");
+  assertEqual(keyLayers[2][100], null);
+  assertEqual(keyLayerMaps.join(), "0,1", "the bind maps are the default");
+  assertEqual(keybindings[113], savedBind);
 });
 
 Deno.test("csqc builtins: objerror prints and the program carries on, error is a program error", () => {
