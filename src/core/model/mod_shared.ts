@@ -126,6 +126,14 @@ export function modMakeAliasModelDisplayListsHook(
   defaultModelCache.makeAliasModelDisplayLists(mod, hdr);
 }
 
+/**
+ * Delegates to the registered renderer's `loadSkelModel` hook: the skin and
+ * the culling sphere of a skeletal model (an IQM) whose header is built.
+ */
+export function modLoadSkelModelHook(mod: Model, hdr: AliasHdr): void {
+  defaultModelCache.loadSkelModel(mod, hdr);
+}
+
 /** Delegates to the registered renderer's `loadMD5MeshModel` hook. */
 export function modLoadMD5MeshModelHook(
   mod: Model,
