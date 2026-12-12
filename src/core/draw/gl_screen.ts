@@ -124,8 +124,9 @@ const scr_zoomspeed = {
 };
 const scr_conspeed = {
   name: "scr_conspeed",
-  string: "300",
-  value: 300,
+  string: "500",
+  value: 500,
+  archive: true,
   flags: URL_SAFE,
 };
 const scr_centertime = {
@@ -164,12 +165,14 @@ export const scr_showfps = {
   name: "scr_showfps",
   string: "0",
   value: 0,
+  archive: true,
   flags: URL_SAFE,
 };
 export const scr_clock = {
   name: "scr_clock",
   string: "0",
   value: 0,
+  archive: true,
   flags: URL_SAFE,
 };
 export const scr_conscale = {

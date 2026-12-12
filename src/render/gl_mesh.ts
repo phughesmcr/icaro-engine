@@ -52,6 +52,7 @@ import {
   r_lerpmodels,
   r_lerpmove,
   r_nolerp_list,
+  r_noshadow_list,
   rRefdef,
   vpn,
   vright,
@@ -723,7 +724,10 @@ export function rSetupAliasFrame(
 
   // QS sets MOD_NOLERP from a cvar callback when r_nolerp_list changes
   const model = e.model!; // C: currententity->model, never NULL when drawn
-  if (model.extraFlagsList !== r_nolerp_list.string) {
+  if (
+    model.extraFlagsList !== r_nolerp_list.string ||
+    model.extraNoShadowList !== r_noshadow_list.string
+  ) {
     modSetExtraFlags(model);
   }
 

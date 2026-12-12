@@ -221,6 +221,8 @@ export interface ModelUploader {
   fullbright(): number;
   /** Returns the current string value of `r_nolerp_list`. */
   nolerpList(): string;
+  /** Returns the current string value of `r_noshadow_list`. */
+  noshadowList(): string;
 }
 
 /** Map-lifetime and on-demand calls. */

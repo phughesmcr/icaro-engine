@@ -411,6 +411,13 @@ export class ModelCache {
     return this.state.uploader !== null ? this.state.uploader.nolerpList() : "";
   }
 
+  /** Returns the bound uploader's `r_noshadow_list` string, or `""` in CPU-only mode. */
+  getNoShadowList(): string {
+    return this.state.uploader !== null ?
+      this.state.uploader.noshadowList() :
+      "";
+  }
+
   /** Fills the all-visible PVS fallback buffer with `0xff` (`modInit`'s memset of `mod_novis`). */
   initNoVis(): void {
     this.#novis.fill(0xff);

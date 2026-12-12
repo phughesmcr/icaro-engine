@@ -17,6 +17,7 @@ import {
   type WTCertHashInput,
   wtSetTrustedCertHashes,
 } from "../net/net_framing.ts";
+import { conDebugRegisterPort } from "../ports/condebug_port.ts";
 import { sysPrintf } from "../sys.ts";
 
 type DesktopRendererOverride = "webgpu" | "webgl" | null;
@@ -48,6 +49,8 @@ export interface IcaroDesktopBridge {
   storeGet(key: string): Promise<Uint8Array | ArrayBuffer | null>;
   storePut(key: string, data: Uint8Array): Promise<void>;
   storeRemove(key: string): Promise<void>;
+  /** Appends to qconsole.log; the host takes it only when started with -condebug */
+  logAppend(text: string): Promise<void>;
 }
 
 let _activeBridge: IcaroDesktopBridge | null = null;
@@ -64,7 +67,8 @@ function _isValidBridge(value: unknown): value is IcaroDesktopBridge {
     typeof candidate.storeList === "function" &&
     typeof candidate.storeGet === "function" &&
     typeof candidate.storePut === "function" &&
-    typeof candidate.storeRemove === "function";
+    typeof candidate.storeRemove === "function" &&
+    typeof candidate.logAppend === "function";
 }
 
 function _getGlobalBridge(): IcaroDesktopBridge | null {
@@ -95,6 +99,23 @@ function _sendSettingsWrite(write: Promise<void>): void {
     const msg = e instanceof Error ? e.message : String(e);
     sysPrintf("Desktop settings write failed: %s\n", msg);
   });
+}
+
+// -condebug: the host emptied qconsole.log at launch; text queued in one
+// frame goes out as one IPC message, in order
+function _createConsoleLogSink(
+  bridge: IcaroDesktopBridge,
+): (t: string) => void {
+  let pending = "";
+  const flush = () => {
+    const text = pending;
+    pending = "";
+    bridge.logAppend(text).catch(() => {});
+  };
+  return (text: string): void => {
+    if (pending.length === 0) queueMicrotask(flush);
+    pending += text;
+  };
 }
 
 function _createDesktopSettingsStore(
@@ -216,6 +237,8 @@ export async function desktopInit(
   const storageStore = _createDesktopStorageStore(bridge);
   storageRegisterStoreOpener(() => Promise.resolve(storageStore));
 
+  conDebugRegisterPort({ open: () => _createConsoleLogSink(bridge) });
+
   let trustedCertHashesCount = 0;
   if (
     Array.isArray(raw?.trustedCertHashes) && raw.trustedCertHashes.length > 0
@@ -253,6 +276,7 @@ export function desktopReset(): void {
   _bootConfig = null;
   _lastSettingsWrite = Promise.resolve();
   storageRegisterSettings(null);
+  conDebugRegisterPort({ open: null, sink: null });
   storageRegisterStoreOpener(null);
   wtSetTrustedCertHashes(null);
 }
