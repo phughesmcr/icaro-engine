@@ -13,12 +13,18 @@ import { drawGetCanvasScale } from "../draw/gl_draw.ts";
 import { fogGetState, fogUpdate } from "../draw/gl_fog.ts";
 import { scrDrawCrosshair } from "../draw/gl_screen.ts";
 import { rRefdef } from "../draw/render.ts";
+import { scenePolyClear } from "../draw/scene_poly.ts";
 import { gameClientState } from "../game/game_client.ts";
 import { vid } from "../../platform/vid_state.ts";
 import { cl, clVisedicts } from "./client.ts";
 import { type Entity, MAX_VISEDICTS } from "../common/engine_defs.ts";
 import { clFrame } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
+import {
+  type CsqcTarget,
+  csqcTargetFind,
+  csqcTargetSet,
+} from "./cl_csqc_target.ts";
 import { vCalcViewRefdef, vDrawViewModel, vRenderScene } from "./view.ts";
 
 /**
@@ -56,6 +62,8 @@ export const VF_ACTIVESEAT = 202;
 export const VF_AFOV = 203;
 export const VF_SCREENVSIZE = 204;
 export const VF_SCREENPSIZE = 205;
+export const VF_SKYROOM_CAMERA = 222;
+export const VF_VRBASEORIENTATION = 225;
 
 /**
  * DarkPlaces' `VF_*`, for a program built against its header: it numbers
@@ -214,6 +222,15 @@ export function csqcViewGetDarkplaces(
 export const MASK_ENGINE = 1;
 export const MASK_VIEWMODEL = 2;
 
+/**
+ * The views a frame draws. Icaro draws each `renderscene` as it is called, so
+ * this is a cap on the cost of a frame (a render of the world each), not a
+ * pool of slots.
+ */
+export const CSQC_MAX_SCENES = 4;
+/** The views a frame may draw into render targets (a render each, too) */
+export const CSQC_MAX_TARGET_SCENES = 4;
+
 /** QSS gl_rmain.c NEARCLIP */
 const NEARCLIP = 4;
 
@@ -240,10 +257,19 @@ export const csqcView = {
   drawcrosshair: false,
   /** `MASK_VIEWMODEL` was added to the scene */
   viewmodel: false,
-  /** `renderscene` has drawn this frame */
-  rendered: false,
-  /** the scene's first view of this frame is drawn: a second is refused */
+  /** the views `renderscene` has drawn this frame */
+  scenes: 0,
+  /** a view past CSQC_MAX_SCENES was refused: said once */
   warned: false,
+  /** `VF_RT_DESTCOLOUR0`: the target the next view draws into */
+  target: null as CsqcTarget | null,
+  /** a name is bound: a view whose target is not there is not drawn */
+  targetWanted: false,
+  /** the views drawn into targets this frame */
+  targetScenes: 0,
+  targetWarned: false,
+  /** another `VF_RT_*` was set: said once */
+  targetsIgnored: false,
   /** `clNumvisedicts` as the engine's relink left it, restored after the frame */
   engineCount: 0,
 };
@@ -262,13 +288,20 @@ const engineList: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(null);
 
 /**
  * Start of the frame's scene: keeps the engine's entity list, which
- * `addentities` offers, and allows one `renderscene`.
+ * `addentities` offers, and allows CSQC_MAX_SCENES `renderscene`s.
  */
 export function csqcViewBeginFrame(): void {
   const count = clState.clNumvisedicts;
   csqcView.engineCount = count;
   for (let i = 0; i < count; i++) engineList[i] = clVisedicts[i];
-  csqcView.rendered = false;
+  csqcView.scenes = 0;
+  clFrame.viewsdrawn = 0;
+  // Deviation: a target is bound for one frame, so a program that forgets to
+  // unbind it still draws the screen the next
+  csqcView.target = null;
+  csqcView.targetWanted = false;
+  csqcView.targetScenes = 0;
+  clFrame.viewtarget = null;
 }
 
 /**
@@ -296,6 +329,12 @@ export function csqcViewEndFrame(): void {
   for (let i = count; i < used; i++) clVisedicts[i] = null;
   clState.clNumvisedicts = count;
   clFrame.drawworld = true;
+  clFrame.viewsdrawn = 0;
+  clFrame.skycameraon = false;
+  clFrame.viewtarget = null;
+  csqcView.target = null;
+  csqcView.targetWanted = false;
+  scenePolyClear();
 }
 
 /**
@@ -307,6 +346,7 @@ export function csqcViewEndFrame(): void {
  */
 export function csqcViewClearScene(width: number, height: number): void {
   clState.clNumvisedicts = 0;
+  scenePolyClear();
 
   csqcView.minX = 0;
   csqcView.minY = 0;
@@ -320,6 +360,7 @@ export function csqcViewClearScene(width: number, height: number): void {
   csqcView.viewmodel = false;
 
   clFrame.drawworld = true;
+  clFrame.skycameraon = false;
   vCalcViewRefdef();
   csqcView.origin.set(rRefdef.vieworg);
   csqcView.angles.set(rRefdef.viewangles);
@@ -386,10 +427,36 @@ export function csqcViewComputeRefdef(): void {
 }
 
 /**
- * renderscene #304: draws the view with the program's properties, then the
- * engine's status bar and crosshair if it asked. Deviation: one view a frame
- * (the renderer has one target until PR 13); a second prints once and is
- * ignored.
+ * `setviewprop(VF_RT_DESTCOLOUR0, name [, format, size])`: the views draw into
+ * the target of that name until it is set to "". The 4-argument form makes or
+ * resizes the target; with the name alone the target must exist, else the
+ * views are not drawn. FTEQW's other targets (`VF_RT_DESTCOLOUR1` to 7,
+ * `VF_RT_DEPTH`, `VF_RT_SOURCECOLOUR`, `VF_RT_RIPPLE`, `VF_ENVMAP`) are not
+ * drawn into or from here.
+ * @see FTEQW engine/client/pr_csqc.c CSQC_SetProperty
+ */
+export function csqcViewBindTarget(
+  name: string,
+  sized: boolean,
+  format: number,
+  width: number,
+  height: number,
+): void {
+  const v = csqcView;
+  v.targetWanted = name !== "";
+  v.target = name === "" ?
+    null :
+    sized ?
+    csqcTargetSet(name, format, width, height) :
+    csqcTargetFind(name);
+}
+
+/**
+ * renderscene #304: draws the view with the program's properties into its
+ * rectangle, then the engine's status bar and crosshair if it asked. Each call
+ * draws at once, over the views and the 2D drawn before it; the 2D drawn after
+ * it is over the view. Deviation: a frame draws CSQC_MAX_SCENES views, and a
+ * further one prints once and is ignored; QSS has no limit.
  * @param setCanvas puts the program's canvas back after the engine's drawing
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_renderscene
  */
@@ -399,14 +466,23 @@ export function csqcViewRender(setCanvas: () => void): void {
     return; // can't draw nuffin
   }
 
-  if (csqcView.rendered) {
+  if (csqcView.targetWanted) {
+    drawTargetScene();
+    setCanvas();
+    return;
+  }
+
+  if (csqcView.scenes >= CSQC_MAX_SCENES) {
     if (csqcView.warned === false) {
       csqcView.warned = true;
-      conPrintf("renderscene: only one view a frame is drawn\n");
+      conPrintf(
+        "renderscene: only " + CSQC_MAX_SCENES + " views a frame are drawn\n",
+      );
     }
     return;
   }
-  csqcView.rendered = true;
+  // the renderer finishes the views before this one, and draws it over them
+  clFrame.viewsdrawn = csqcView.scenes++;
 
   clFrame.drawviewmodel = false;
   vRenderScene(csqcView.viewmodel && vDrawViewModel());
@@ -422,6 +498,37 @@ export function csqcViewRender(setCanvas: () => void): void {
     if (csqcView.drawcrosshair) scrDrawCrosshair();
   }
   setCanvas();
+}
+
+/**
+ * A view into a render target: the target's whole area, with the view's
+ * field of view and angles. It draws no status bar or crosshair, and is no
+ * more than CSQC_MAX_TARGET_SCENES a frame.
+ */
+function drawTargetScene(): void {
+  const target = csqcView.target;
+  if (target === null) return;
+  if (csqcView.targetScenes >= CSQC_MAX_TARGET_SCENES) {
+    if (csqcView.targetWarned === false) {
+      csqcView.targetWarned = true;
+      conPrintf(
+        "renderscene: only " + CSQC_MAX_TARGET_SCENES +
+          " views a frame are drawn into targets\n",
+      );
+    }
+    return;
+  }
+  csqcView.targetScenes++;
+
+  rRefdef.vrect.x = 0;
+  rRefdef.vrect.y = 0;
+  rRefdef.vrect.width = target.image.width;
+  rRefdef.vrect.height = target.image.height;
+  clFrame.viewtarget = target.image.tex;
+  clFrame.drawviewmodel = false;
+  vRenderScene(false, true);
+  clFrame.viewtarget = null;
+  vid.recalcRefdef = true;
 }
 
 /** The program's view as the matrices of QSS's PF_cl_genProjectMatricies */

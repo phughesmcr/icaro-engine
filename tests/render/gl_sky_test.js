@@ -12,6 +12,7 @@ import {
   skySkyCommandF,
   skySkyRoomCommandF,
   skySkyRoomView,
+  skyTurnView,
 } from "../../src/render/gl_sky.ts";
 import {
   comAddPack,
@@ -800,4 +801,14 @@ Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
   } finally {
     conSetPrintFunctions(() => {}, () => {});
   }
+});
+
+Deno.test("skyTurnView turns a view about an axis, a zero axis being up, and leaves it at 0 degrees", () => {
+  const angles = new Float32Array([20, 30, 40]);
+  skyTurnView(angles, 0, 0, 0, 0);
+  assertEqual([...angles].join(), "20,30,40", "0 degrees");
+  skyTurnView(angles, 0, 0, 0, 90);
+  assertEqual([...angles].map(Math.round).join(), "20,120,40", "about z");
+  skyTurnView(angles, 0, 0, 5, -90);
+  assertEqual([...angles].map(Math.round).join(), "20,30,40", "any length");
 });
