@@ -51,6 +51,7 @@ import { vidDynResInit } from "./vid_dynres.ts";
 import { partCapInit } from "./r_part_cap.ts";
 import {
   r_nolerp_list,
+  r_noshadow_list,
   r_waterwarp,
   rOrigin,
   rRefdef,
@@ -103,6 +104,7 @@ import {
 import {
   mod_alias,
   mod_brush,
+  MOD_NOSHADOW,
   mod_sprite,
   SPR_FACING_UPRIGHT,
   SPR_ORIENTED,
@@ -1285,6 +1287,7 @@ function rDrawAliasModel(e: RenderEntity): void {
   // Draw shadow (Ported from WinQuake/gl_rmain.c:579-591)
   if (
     r_shadows.value !== 0 &&
+    (e.model!.flags & MOD_NOSHADOW) === 0 &&
     (rBound.rFrame === null || e !== rBound.rFrame.viewent) &&
     mesh != null && rState.scene != null
   ) {
@@ -2067,6 +2070,7 @@ export function rInit(): void {
   // but clInit registers them: the client's relink reads them, and a host
   // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
   cvarRegisterVariable(r_nolerp_list);
+  cvarRegisterVariable(r_noshadow_list);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
   cvarRegisterVariable(gl_farclip);
   cvarRegisterVariable(vid_quality);

@@ -41,6 +41,15 @@ export const r_nolerp_list: CvarDesc = {
   string: "", // the game's noLerpModels (clHostRegister)
   value: 0,
 };
+/**
+ * Alias models that cast no shadow with r_shadows (QuakeSpasm and Ironwail
+ * gl_rmain.c); the default is the game's noShadowModels (clHostRegister).
+ */
+export const r_noshadow_list: CvarDesc = {
+  name: "r_noshadow_list",
+  string: "",
+  value: 0,
+};
 
 // RefDef -- refresh definition
 //

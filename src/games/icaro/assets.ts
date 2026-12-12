@@ -23,5 +23,6 @@ export const icaroClientAssets: ClientAssets = {
   doubleSizeModels: [],
   fullLightModels: [],
   noLerpModels: [],
+  noShadowModels: [],
   translatedPic: PLAYER_PIC,
 };
