@@ -221,7 +221,7 @@ Since (checked at `dev` `409254d`, 2026-11-28): zip.js is vendored in
 `web/static/vendor/` (#332; `web/` since #571), with its `zip-module.wasm`, which it fetches when the
 browser can't inflate natively, and #334 removed jsDelivr from `script-src`.
 Both load from this origin. #332 read CRC-checked entries from a local
-`lite.zip`, natively and through the wasm, in a browser pane on
+`lite.zip`, natively and through the wasm, in the desktop app's browser pane on
 `deno task serve`, which sends no CSP; it didn't rerun the full download and
 install, and neither load was tried under the built CSP or on the deployed site,
 which needs a client redeploy. The next paragraph is as first written;

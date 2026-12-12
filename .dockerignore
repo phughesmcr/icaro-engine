@@ -10,6 +10,8 @@
 !src/
 !gamedata/
 gamedata/tests/
+# The Vite dev and preview servers' file policy; the room server never loads it.
+gamedata/serve_files.ts
 server/tests/
 
 # TLS files and env files, even inside the allowlisted directories
