@@ -3,7 +3,12 @@
 // isn't the player's own (docs/design/csqc-design-2026-12.md). The programs are
 // built by synthetic_progs.js; the engine runs headless.
 
-import { assert, assertEqual } from "../../support/assert.js";
+import {
+  assert,
+  assertEqual,
+  assertJson,
+  assertNear,
+} from "../../support/assert.js";
 import {
   headlessFrame,
   headlessInit,
@@ -59,7 +64,11 @@ import {
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
+  svc_icaro_teleport,
+  svc_setangle,
   svc_temp_entity,
+  svc_updatecolors,
+  svc_updatename,
   svcdp_csqcentities,
   svcfte_cgamepacket,
 } from "../../../src/core/common/protocol_defs.ts";
@@ -67,6 +76,12 @@ import { clFte } from "../../../src/core/client/cl_fte.ts";
 import { msgBeginReading } from "../../../src/core/common/common.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
+import {
+  clGetFrame,
+  clResetPrediction,
+  clStoreCommand,
+} from "../../../src/core/client/cl_pred.ts";
+import { shellPort } from "../../../src/platform/ports/shell_port.ts";
 import {
   clClearStuffText,
   clIcaro,
@@ -84,6 +99,7 @@ import {
   cvarFindVar,
   cvarRestoreServerChanges,
   cvarSet,
+  cvarVariableString,
 } from "../../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { Client, sv, svs } from "../../../src/core/server/server.ts";
@@ -224,6 +240,12 @@ const COUNTERS = [
   "n_event",
   "n_spawn",
   "n_temp",
+  "n_world",
+  "n_pinfo",
+  "n_sinfo",
+  "n_render",
+  "n_gamecmd",
+  "n_setang",
   "result",
 ];
 // the return value of the nth call of a function, whatever function it is in
@@ -262,6 +284,12 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_Parse_Event: "n_event",
     CSQC_Ent_Spawn: "n_spawn",
     CSQC_Parse_TempEntity: "n_temp",
+    CSQC_WorldLoaded: "n_world",
+    CSQC_PlayerInfoChanged: "n_pinfo",
+    CSQC_ServerInfoChanged: "n_sinfo",
+    CSQC_RendererRestarted: "n_render",
+    GameCommand: "n_gamecmd",
+    CSQC_Parse_SetAngles: "n_setang",
   };
   for (let i = 0; i < RESULTS; i++) ofs["r" + i] = w.global("r" + i, 2, 3);
   // the parms a function is called with, copied before a call overwrites them
@@ -1698,6 +1726,8 @@ function withFull(functions, body) {
           i: (name) => clQcvm.prGlobalsInt[p.ofs[name]],
           // the first parm CSQC_Ent_Update was last called with
           isnew: () => clQcvm.prGlobalsFloat[p.ofs.incoming],
+          // parm k of the function's last call (a vector takes three)
+          parm: (k) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
         });
       } finally {
         clShutdownCSProgs();
@@ -2228,6 +2258,362 @@ function withE2eServer(body) {
     prExtfields.pvsflags = -1;
   }
 }
+
+/** Loads `functions` as csprogs.dat; returns the reader of its globals */
+function loadWith(functions, downloaded = false) {
+  const p = program(functions);
+  assert(
+    clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null, downloaded),
+    "the program didn't load",
+  );
+  return {
+    g: (name) => clQcvm.prGlobalsFloat[p.ofs[name]],
+    parm: (k) => clQcvm.prGlobalsFloat[p.ofs.incoming + k],
+  };
+}
+
+Deno.test("csqc info: a program learns of the renderer and the world after CSQC_Init, and of a player or the server changing", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  let out = "";
+  let g;
+  out = captured(() => {
+    g = loadWith({
+      CSQC_Init: [["print", "I"]],
+      CSQC_DrawHud: [],
+      CSQC_RendererRestarted: [["print", { arg: 0 }]],
+      CSQC_WorldLoaded: [["print", "W"]],
+      CSQC_PlayerInfoChanged: [],
+      CSQC_ServerInfoChanged: [],
+    });
+  });
+  try {
+    assert(out.includes("IIcaroW"), "init, renderer, world in order: " + out);
+    assertEqual(g.g("n_render"), 1);
+    assertEqual(g.g("n_world"), 1);
+
+    clState.csqcPlayerInfoChanged(3);
+    assertEqual(g.g("n_pinfo"), 1, "player info");
+    assertEqual(g.parm(0), 3, "the player's slot");
+
+    // the engine's own changes of a name and of colours are told too
+    parseMessage([svc_updatename, 0, ...text("zed")], PROTOCOL_ICARO);
+    assertEqual(g.g("n_pinfo"), 2, "a name");
+    assertEqual(g.parm(0), 0);
+    parseMessage([svc_updatecolors, 0, 0x4d], PROTOCOL_ICARO);
+    assertEqual(g.g("n_pinfo"), 3, "colours");
+
+    clCSQCSignonBegun();
+    assertEqual(g.g("n_sinfo"), 1, "server info");
+  } finally {
+    clShutdownCSProgs();
+  }
+  assert(clState.csqcPlayerInfoChanged === null, "hook left");
+  assert(clState.csqcServerInfoChanged === null, "hook left");
+
+  // a program without them is not in the way
+  loadWith({ CSQC_DrawHud: [] });
+  try {
+    assert(clState.csqcPlayerInfoChanged === null, "no hook");
+    clCSQCSignonBegun();
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc info: cl_cmd is the program's GameCommand while it is loaded", () => {
+  assert(cmdFindCommand("cl_cmd") === null, "not before");
+  loadWith({
+    CSQC_DrawHud: [],
+    GameCommand: [["print", { arg: 0 }]],
+  });
+  try {
+    const out = captured(() => cmdExecuteString("cl_cmd hello world"));
+    assert(out.includes("hello world"), out);
+  } finally {
+    clShutdownCSProgs();
+  }
+  assert(cmdFindCommand("cl_cmd") === null, "removed at unload");
+  loadWith({ CSQC_DrawHud: [] });
+  try {
+    assert(cmdFindCommand("cl_cmd") === null, "none without GameCommand");
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc info: getlocaluserinfo and setlocaluserinfo keep to keys the player could set", () => {
+  const saved = ["_cl_name", "_cl_color", "_cl_rate"].map((n) => [
+    n,
+    cvarVariableString(n),
+  ]);
+  const set = (key, value) => [
+    "setlocaluserinfo",
+    { f: 0 },
+    key,
+    value,
+  ];
+  try {
+    cmdExecuteString('name "Original"', srcCommand);
+    cmdExecuteString("color 3 5", srcCommand);
+    const read = (key) => {
+      let value;
+      loadWith({
+        CSQC_DrawHud: [],
+        CSQC_Parse_CenterPrint: [
+          ["getlocaluserinfo", { f: 0 }, key],
+          ["print", { prev: "s" }],
+        ],
+      });
+      try {
+        value = captured(() => clState.csqcParseCenterPrint("x"));
+      } finally {
+        clShutdownCSProgs();
+      }
+      return value;
+    };
+    assertEqual(read("name"), "Original");
+    assertEqual(read("topcolor"), "3");
+    assertEqual(read("bottomcolor"), "5");
+    assertEqual(read("*ip"), "", "no star key");
+
+    const change = (calls, downloaded = false) => {
+      loadWith(
+        { CSQC_DrawHud: [], CSQC_Parse_CenterPrint: calls },
+        downloaded,
+      );
+      try {
+        return captured(() => clState.csqcParseCenterPrint("x"));
+      } finally {
+        clShutdownCSProgs();
+      }
+    };
+    change([set("NAME", "Zed"), set("topcolor", "9"), set("bottomcolor", "2")]);
+    assertEqual(cvarVariableString("_cl_name"), "Zed", "case folded");
+    assertEqual(cvarVariableString("_cl_color"), "146", "colours");
+
+    // a value that would carry a second command stays one name
+    change([set("name", 'a"; quit; "b')]);
+    const name = cvarVariableString("_cl_name");
+    assert(!name.includes(";") && !name.includes('"'), name);
+
+    // keys it must not set
+    const refused = change([
+      set("*ip", "1.2.3.4"),
+      set("*client", "x"),
+      set("team", "red"),
+      set("password", "hunter2"),
+      set("spectator", "1"),
+      set('name"', "evil"),
+      set("name\\x", "evil"),
+    ]);
+    assert(refused.includes("can't be set"), refused);
+    assert(!cvarVariableString("_cl_name").includes("evil"), "name kept");
+    assertEqual(cvarVariableString("_cl_color"), "146", "colours kept");
+
+    // a downloaded program may set nothing
+    const before = [
+      cvarVariableString("_cl_name"),
+      cvarVariableString("_cl_color"),
+    ];
+    const denied = change(
+      [set("name", "Hacked"), set("topcolor", "1"), set("rate", "1000")],
+      true,
+    );
+    assert(denied.includes("can't be set"), denied);
+    assertJson(
+      [cvarVariableString("_cl_name"), cvarVariableString("_cl_color")],
+      before,
+      "a downloaded program changed the player's info",
+    );
+  } finally {
+    for (const [n, v] of saved) cvarSet(n, v);
+  }
+});
+
+Deno.test("csqc info: clipboard_set works only for a key press, and setwindowcaption is capped and put back", () => {
+  const savedPort = [shellPort.setClipboard, shellPort.setTitle];
+  const copied = [];
+  const titles = [];
+  shellPort.setClipboard = (t) => (copied.push(t), true);
+  shellPort.setTitle = (t) => void titles.push(t);
+  const savedDest = keyState.keyDest;
+  try {
+    keyState.keyDest = key_game;
+    loadWith({
+      CSQC_DrawHud: [],
+      CSQC_InputEvent: {
+        calls: [["clipboard_set", "from a key"]],
+        returns: 1,
+      },
+      CSQC_Parse_CenterPrint: [
+        ["clipboard_set", "no gesture"],
+        ["clipboard_set", "x".repeat(20000)],
+        ["setwindowcaption", "A\u0001B" + "c".repeat(100)],
+      ],
+    });
+    const out = captured(() => clState.csqcParseCenterPrint("x"));
+    assertJson(copied, [], "nothing copied outside a key press");
+    assert(out.includes("only from a key press"), out);
+    assertEqual(titles.length, 1, "caption");
+    assertEqual(titles[0].length, 64, "capped");
+    assert(
+      titles[0].startsWith("AB"),
+      "control character dropped: " + titles[0],
+    );
+
+    keyEvent(113, true);
+    assertJson(copied, ["from a key"], "copied for a key press");
+    keyEvent(113, false);
+    assertJson(copied, ["from a key"], "a release is not a gesture");
+
+    clShutdownCSProgs();
+    assertEqual(titles[titles.length - 1], null, "the title put back");
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
+    [shellPort.setClipboard, shellPort.setTitle] = savedPort;
+  }
+
+  // a program that set no caption leaves the title alone
+  titles.length = 0;
+  shellPort.setTitle = (t) => void titles.push(t);
+  try {
+    loadWith({ CSQC_DrawHud: [] });
+    clShutdownCSProgs();
+    assertJson(titles, [], "untouched");
+  } finally {
+    shellPort.setTitle = savedPort[1];
+  }
+});
+
+Deno.test("csqc info: CSQC_Parse_SetAngles can keep the engine from setting the view, for the server's own program", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const angles = (g) => [g.parm(0), g.parm(1), g.parm(2), g.parm(3)];
+  const savedAngles = Float32Array.from(cl.viewangles);
+  const turn = [svc_setangle, 64, 0, 0]; // 90 degrees of pitch
+  const run = (returns) => {
+    cl.viewangles.set([1, 2, 3]);
+    let result;
+    withFull(
+      {
+        CSQC_Init: [],
+        CSQC_DrawHud: [],
+        CSQC_Parse_SetAngles: { calls: [], returns },
+      },
+      (g) => {
+        parseMessage(turn, PROTOCOL_VERSION);
+        result = [Array.from(cl.viewangles), angles(g), g.f("n_setang")];
+      },
+    );
+    return result;
+  };
+  try {
+    const [kept, seen, n] = run(1);
+    assertJson(kept, [1, 2, 3], "the program set the view");
+    assertJson(seen, [90, 0, 0, 0], "angles and wasdelta");
+    assertEqual(n, 1);
+    const [set] = run(0);
+    assertJson(set, [90, 0, 0], "the engine set the view");
+
+    // a program that is not the server's has no say
+    cl.viewangles.set([1, 2, 3]);
+    const g = loadWith({
+      CSQC_DrawHud: [],
+      CSQC_Parse_SetAngles: { calls: [], returns: 1 },
+    });
+    try {
+      assert(clState.csqcParseSetAngles === null, "no hook");
+      parseMessage(turn, PROTOCOL_VERSION);
+      assertEqual(g.g("n_setang"), 0, "not called");
+      assertJson(Array.from(cl.viewangles), [90, 0, 0]);
+    } finally {
+      clShutdownCSProgs();
+    }
+  } finally {
+    cl.viewangles.set(savedAngles);
+  }
+});
+
+Deno.test("csqc info: a teleport turns the moves once, even for a program that swallows the turn and rotates the moves", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const view = new Float32Array(3);
+  const cmd = () => ({
+    msec: 16,
+    angles: new Float32Array([0, 0, 0]),
+    forwardmove: 0,
+    sidemove: 0,
+    upmove: 0,
+    buttons: 0,
+  });
+  const teleport = (count) => {
+    const m = [svc_icaro_teleport, count];
+    const f = new DataView(new ArrayBuffer(4));
+    for (let i = 0; i < 3; i++) {
+      f.setFloat32(0, i === 1 ? 90 : 0, true);
+      m.push(...new Uint8Array(f.buffer));
+    }
+    m.push(0, 64, 0); // the view's angles as sent
+    return m;
+  };
+  const framesAfter = (functions, count) => {
+    clResetPrediction();
+    for (let i = 0; i < 4; i++) clStoreCommand(cmd(), -1);
+    cl.viewangles.set([5, 6, 7]);
+    let result;
+    if (functions === null) {
+      parseMessage(teleport(count));
+    } else {
+      withFull(functions, (g) => {
+        parseMessage(teleport(count));
+        result = g.f("result");
+      });
+    }
+    const angles = [1, 2].map((s) => Array.from(clGetFrame(s).cmd.angles));
+    return { angles, view: Array.from(cl.viewangles), result };
+  };
+  try {
+    const plain = framesAfter(null, 1);
+    assert(
+      plain.angles.some((a) => a.some((v) => v !== 0)),
+      "the teleport turned the moves",
+    );
+    cl.viewangles.set(view);
+
+    const swallowed = framesAfter({
+      CSQC_Init: [],
+      CSQC_DrawHud: [],
+      CSQC_Parse_SetAngles: {
+        calls: [["CL_RotateMoves", { v: [0, 90, 0] }]],
+        returns: 1,
+      },
+    }, 2);
+    assertJson(swallowed.angles, plain.angles, "turned once, not twice");
+    assertEqual(swallowed.result, 0, "CL_RotateMoves says it did nothing");
+    assertJson(swallowed.view, [5, 6, 7], "the program kept the view");
+  } finally {
+    clResetPrediction();
+  }
+
+  // on a stream that doesn't tell of turns, the program's rotation is made
+  clResetPrediction();
+  for (let i = 0; i < 4; i++) clStoreCommand(cmd(), -1);
+  withFull(
+    {
+      CSQC_Init: [],
+      CSQC_DrawHud: [],
+      CSQC_Parse_SetAngles: {
+        calls: [["CL_RotateMoves", { v: [0, 90, 0] }]],
+        returns: 1,
+      },
+    },
+    (g) => {
+      parseMessage([svc_setangle, 0, 64, 0], PROTOCOL_VERSION);
+      assertEqual(g.f("result"), 1, "CL_RotateMoves turned them");
+    },
+  );
+  assertNear(clGetFrame(2).cmd.angles[1], -90, 1e-2, "turned by the program");
+  clResetPrediction();
+});
 
 Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a sendevent round trip over the real writers and readers", async () => {
   await headlessMap(GD_BASE_MAPS.hub);

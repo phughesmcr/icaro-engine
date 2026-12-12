@@ -868,6 +868,16 @@ A run error in the client program is `hostError`, as now, and `cl_nocsqc 1`
 is the way out. URL parameters stay out of it: `cl_nocsqc` is not `URL_SAFE`
 ([multiplayer-security](../audit/multiplayer-security.md)).
 
+PR 26 (`cl_csqc_info.ts`) keeps the userinfo builtins to what NetQuake has
+(`name`, `topcolor`, `bottomcolor`, `rate` through the player's own commands;
+a downloaded program sets none, and no program a `*` key). `CL_RotateMoves`
+does nothing and returns 0 on an Icaro revision 9 stream, which turns the
+moves for a teleport itself. Left out, with the reason: `CSQC_ConsoleLink` and
+`con_*` (one console, no links), the `*blob` builtins (pointers: PR 27),
+`getlocationname` (no location files), `getplayerstat`,
+`setmousetarget`/`getmousetarget` (`setcursormode` is the mouse's) and
+`CSIE_PASTE` (FTEQW's own code for it is commented out).
+
 ## Testing
 
 Headless (`deno task test`, programs built by `tests/support/synthetic_progs.js`
@@ -1088,7 +1098,7 @@ own layout, present in every program.
 | `CSQC_Parse_Damage` | QSS, FTE | PR 1 |
 | `CSQC_Parse_Event` | QSS, FTE | PR 9 |
 | `CSQC_Parse_Print` | QSS, FTE, DP | PR 1 |
-| `CSQC_Parse_SetAngles` | FTE | PR 10 |
+| `CSQC_Parse_SetAngles` | FTE | PR 26 |
 | `CSQC_Parse_StuffCmd` | QSS, FTE, DP | PR 3 |
 | `CSQC_Parse_TempEntity` | QSS, FTE, DP | PR 9 |
 | `CSQC_PlayerInfoChanged` | FTE | PR 26 |
@@ -1098,7 +1108,7 @@ own layout, present in every program.
 | `CSQC_Shutdown` | QSS, FTE, DP | built |
 | `CSQC_UpdateView` | QSS, FTE, DP | PR 4 |
 | `CSQC_UpdateViewLoading` | QSS, FTE | PR 4 |
-| `CSQC_WorldLoaded` | FTE | PR 6 |
+| `CSQC_WorldLoaded` | FTE | PR 26 |
 | `EndFrame` | QSS, FTE | PR 6 |
 | `GameCommand` | QSS, FTE, DP | PR 26 |
 | `StartFrame` | FTE | PR 6 |
@@ -1797,7 +1807,7 @@ own layout, present in every program.
 | 630 | `setkeybind`, `setkeybind_bindmap` | QSS, FTE, DP | PR 22 |
 | 631 | `getbindmaps` | QSS, FTE, DP | PR 22 |
 | 632 | `setbindmaps` | QSS, FTE, DP | PR 22 |
-| 638 | `CL_RotateMoves` | FTE | PR 10 |
+| 638 | `CL_RotateMoves` | FTE | PR 26 |
 | 639 | `digest_hex` | QSS, FTE, DP | PR 15 |
 | 640 | `V_CalcRefdef` | FTE, DP | PR 4 |
 | 650 | `fcopy` | FTE | PR 23 |

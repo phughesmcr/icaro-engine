@@ -112,7 +112,10 @@ import {
 import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { vectorCopy } from "../common/mathlib.ts";
 import { qAtof } from "../common/parse.ts";
-import { d8to24table } from "../../platform/vid_state.ts";
+import {
+  d8to24table,
+  vidRegisterContextRestoredHook,
+} from "../../platform/vid_state.ts";
 import {
   CSIE_MOUSEABS,
   inputRegisterPort,
@@ -194,6 +197,14 @@ import {
   csqcUriRows,
   csqcUriWaiting,
 } from "./cl_csqc_uri.ts";
+import {
+  csqcInfoClear,
+  csqcInfoKeyPress,
+  csqcInfoLoad,
+  csqcInfoRows,
+  csqcInfoStart,
+  csqcRendererRestarted,
+} from "./cl_csqc_info.ts";
 import { csqcSkelRows } from "./cl_csqc_skel.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
@@ -205,6 +216,9 @@ import { MAX_BUILTINS } from "../progs/pr_builtins.ts";
 /** progs.h CSIE_KEYDOWN and CSIE_KEYUP: CSQC_InputEvent's types for a key */
 const CSIE_KEYDOWN = 0;
 const CSIE_KEYUP = 1;
+
+// a lost graphics context that comes back: the program's render targets are gone
+vidRegisterContextRestoredHook(csqcRendererRestarted);
 
 /** host.c: blocks the loading of any csqc modules */
 export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
@@ -364,6 +378,8 @@ function csqcAddCommandText(text: string, trusted: boolean): void {
  */
 export function clCSQCSignonBegun(): void {
   csqcNetSignonBegun(); // sendevent's, after the begin
+  // serverkey's constate is "active" now
+  if (clState.csqcServerInfoChanged !== null) clState.csqcServerInfoChanged();
   const held = csqc.held;
   if (held.length === 0) return;
   csqc.held = [];
@@ -1304,6 +1320,7 @@ function csqcBuiltins(): Builtin[] {
       csqcInputRows,
       csqcNetRows,
       csqcUriRows,
+      csqcInfoRows,
       csqcSkelRows,
     ]
   ) {
@@ -1506,6 +1523,7 @@ export function clLoadCSProgsFrom(
       csqcExecute,
     );
     csqcInputInit();
+    csqcInfoLoad(csqcFunction, csqc.full, downloaded, csqcExecute, csqcCanHook);
     csqcSetHooks();
 
     const init = csqcFunction("CSQC_Init");
@@ -1515,6 +1533,7 @@ export function clLoadCSProgsFrom(
       prSetGlobalFloat(OFS_PARM2, VERSION); // Icaro has no engine version number
       csqcExecute(init);
     }
+    csqcInfoStart(); // CSQC_RendererRestarted, then CSQC_WorldLoaded
     // the server's entities go to a program that says so, as QSS does after
     // CSQC_Init (host.c CL_LoadCSProgs); a demo has no server to tell
     if (csqc.full && cls.demoplayback === false && cls.state === ca_connected) {
@@ -1612,6 +1631,7 @@ function clClearCSProgs(): void {
   csqcUriClear();
   csqcFxClear();
   csqcInputClear();
+  csqcInfoClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
@@ -1913,7 +1933,7 @@ function csqcKeyEvent(down: boolean, key: number): boolean {
       v[1] = 0;
       v[2] = 0;
     }
-    csqcExecute(csqc.inputevent);
+    csqcInfoKeyPress(down, () => csqcExecute(csqc.inputevent));
     return prGlobalFloat(OFS_RETURN) !== 0;
   } finally {
     prSwitchQCVM(null);
