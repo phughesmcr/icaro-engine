@@ -27,7 +27,7 @@ import { glUpdateTextureFiltering } from "./glquake.ts";
 import { glModelUploader } from "./gl_model_upload.ts";
 import { rWarpScreen } from "./gl_screenwarp.ts";
 import { rGammaCorrect } from "./gl_gamma.ts";
-import { rDraw2D } from "./gl_draw2d.ts";
+import { rDraw2D, rDraw2DFlush } from "./gl_draw2d.ts";
 import { dynresHeld, vidDynResFrame } from "./vid_dynres.ts";
 import { partCapFrame } from "./r_part_cap.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
@@ -43,6 +43,7 @@ import type {
   ParticleSink,
   Renderer,
   RenderFeedback,
+  RenderFrame,
   RenderSession,
 } from "../core/draw/render_port.ts";
 import { rParticleWeather } from "./r_part_script.ts";
@@ -90,6 +91,17 @@ const feedback: RenderFeedback = {
   },
 };
 
+/**
+ * Ironwail r_waterwarp 1 (R_WarpScaleView): warp the 3D view while underwater
+ * (or while the server forces it), then QuakeSpasm GLSLGamma_GammaCorrect:
+ * gamma and contrast on the finished view. Nothing when the view has been
+ * presented.
+ */
+function finishView(frame: RenderFrame): void {
+  rWarpScreen(frame.time, frame.forceunderwater);
+  rGammaCorrect();
+}
+
 const renderer: Renderer = {
   bind: rBindScene,
   init() {
@@ -111,16 +123,20 @@ const renderer: Renderer = {
     partCapFrame(maxfps, hold, now);
   },
   renderView(frame) {
+    // A CSQC program's later views (`renderscene` again): the one before is
+    // finished first, so each is warped and corrected in its own rectangle,
+    // and the 2D drawn since goes under this one. WebXR has one view.
+    const later = frame.viewsdrawn > 0;
+    if (later) {
+      if (isXRActive()) return;
+      finishView(frame);
+    }
+    const under = rDraw2DFlush();
     rPushDlights(frame, rBound.rWorld);
-    rRenderView();
+    rRenderView(later || under);
   },
   endFrame(frame) {
-    // Ironwail r_waterwarp 1 (R_WarpScaleView): warp the 3D view while
-    // underwater (or while the server forces it)
-    rWarpScreen(frame.time, frame.forceunderwater);
-    // QuakeSpasm GLSLGamma_GammaCorrect: gamma and contrast on the finished
-    // view
-    rGammaCorrect();
+    finishView(frame);
     rGPUTimeEndFrame();
   },
   draw2D: rDraw2D,

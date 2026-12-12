@@ -34,6 +34,7 @@ import {
   D2D_B_TEX,
   D2D_BATCH_INTS,
   D2D_MAX_QUADS,
+  d2dFlushList,
   d2dGetTexture,
   d2dList,
   d2dPassSkipped,
@@ -424,6 +425,20 @@ export function rDraw2D(): void {
   r.autoClear = autoClear;
   r.outputColorSpace = colorSpace;
   r.toneMapping = toneMapping;
+}
+
+/**
+ * Draws what the 2D list holds now, over the canvas as it is, and empties the
+ * list: the 2D a CSQC program drew before a `renderscene` goes under the scene
+ * (docs/design/csqc-full-design.md, several scenes a frame). Not in WebXR,
+ * where the HUD is one layer drawn over the view.
+ * @returns whether anything was drawn
+ */
+export function rDraw2DFlush(): boolean {
+  if (isXRActive() || d2dList.quads === 0 || d2dPassSkipped()) return false;
+  rDraw2D();
+  d2dFlushList();
+  return true;
 }
 
 /**

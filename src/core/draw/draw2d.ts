@@ -340,6 +340,18 @@ export function d2dBeginFrame(width: number, height: number): void {
   _curTex = -1;
 }
 
+/**
+ * Empties the list after the renderer drew it mid-frame (a scene is drawn
+ * over what came before it): later draws start a list of their own. The
+ * screen's size, scale, alpha, blend and clip carry on.
+ */
+export function d2dFlushList(): void {
+  d2dList.quads = 0;
+  d2dList.batchCount = 0;
+  _batchSerial = -1;
+  _curTex = -1;
+}
+
 let _passSkipped = false;
 
 /**

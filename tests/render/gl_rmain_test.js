@@ -883,7 +883,26 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
     rPostprocessBeginView(fake, true, 8, 8);
     gl_rmain.rClear();
     assertEqual(calls.pop().join(), "true,true", "target view: colour too");
+    gl_rmain.rClear(true);
+    assertEqual(
+      calls.pop().join(),
+      "true,true",
+      "a later view into a target of its own clears it too",
+    );
     rPostprocessEndView(fake);
+
+    // a CSQC program's later view keeps what the canvas holds, even with
+    // gl_clear on
+    glquake.gl_clear.value = 1;
+    rPostprocessBeginView(fake, false, 0, 0);
+    gl_rmain.rClear();
+    assertEqual(calls.pop().join(), "true,true", "the first view clears");
+    gl_rmain.rClear(true);
+    assertEqual(
+      calls.pop().join(),
+      "false,true",
+      "a view over one: depth only",
+    );
   } finally {
     rPostprocessBeginView(fake, false, 0, 0);
     vidState.renderer = oldRenderer;

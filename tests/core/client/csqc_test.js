@@ -28,8 +28,10 @@ import {
   csqcViewScale,
   VF_DRAWCROSSHAIR,
   VF_DRAWWORLD,
+  VF_MIN,
   VF_MIN_Y,
   VF_SIZE,
+  VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
 } from "../../../src/core/client/cl_csqc_view.ts";
 import { SIGNONS } from "../../../src/core/host/client_host.ts";
@@ -52,6 +54,7 @@ import { clFte } from "../../../src/core/client/cl_fte.ts";
 import { msgBeginReading } from "../../../src/core/common/common.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
+import { clFrame } from "../../../src/core/client/cl_frame.ts";
 import {
   clClearStuffText,
   clIcaro,
@@ -1388,6 +1391,9 @@ function withRenderer(fn) {
         world: frame.drawworld,
         viewmodel: frame.drawviewmodel,
         n: frame.numvisedicts,
+        before: frame.viewsdrawn,
+        spin: Array.from(frame.skyspin).join(),
+        sky: frame.skycameraon ? Array.from(frame.skycamera).join() : "off",
       });
     },
     endFrame: () => log.push("end"),
@@ -1439,7 +1445,7 @@ Deno.test("csqc view: a full program's UpdateView draws the engine's scene", () 
     }));
 });
 
-Deno.test("csqc view: only the masks asked for are added, and a second renderscene is ignored", () => {
+Deno.test("csqc view: only the masks asked for are added", () => {
   withIdentity(NETQUAKE_DEMO, () =>
     withRenderer((log) => {
       const read = load({
@@ -1453,19 +1459,90 @@ Deno.test("csqc view: only the masks asked for are added, and a second rendersce
           ["setproperty", { f: VF_DRAWWORLD }, { f: 0 }],
           ["getproperty", { f: VF_DRAWWORLD }],
           ["renderscene"],
-          ["renderscene"],
         ],
       });
       clState.clNumvisedicts = 5;
-      const out = captured(() => clUpdateCSQCView());
+      clUpdateCSQCView();
       assertEqual(read("result"), 0, "VF_DRAWWORLD reads back");
       const views = log.filter((e) => typeof e === "object");
       assertEqual(views.length, 1, "one view: " + JSON.stringify(log));
       assertEqual(views[0].n, 0, "no MASK_ENGINE, no engine entities");
       assertEqual(views[0].viewmodel, true);
       assertEqual(views[0].world, false, "VF_DRAWWORLD 0");
-      assert(out.includes("only one view a frame"), out);
-      assertEqual(out.split("only one view").length, 2, "said once");
+      assertEqual(views[0].before, 0, "the first view of the frame");
+    }));
+});
+
+Deno.test("csqc view: each renderscene draws a view, told how many came before, up to four a frame", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const view = (x) => [
+        ["clearscene"],
+        ["setproperty", { f: VF_MIN }, { v: [x, 0, 0] }],
+        ["setproperty", { f: VF_SIZE }, { v: [50, 50, 0] }],
+        ["renderscene"],
+      ];
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ...view(0),
+          ...view(60),
+          ...view(120),
+          ...view(180),
+          ...view(240),
+          ...view(300),
+        ],
+      });
+      const out = captured(() => clUpdateCSQCView());
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(
+        views.length,
+        4,
+        "a frame draws four: " + JSON.stringify(log),
+      );
+      assertEqual(views.map((v) => v.before).join(), "0,1,2,3");
+      const s = csqcViewScale();
+      assertEqual(views[2].vrect[0], Math.trunc(120 * s), "its own rectangle");
+      assert(out.includes("only 4 views a frame"), out);
+      assertEqual(out.split("only 4 views").length, 2, "said once");
+      clUpdateCSQCView();
+      assertEqual(
+        log.filter((e) => typeof e === "object").length,
+        8,
+        "the next frame draws four more",
+      );
+      assertEqual(
+        clFrame.viewsdrawn,
+        0,
+        "the frame's count is reset at its end",
+      );
+    }));
+});
+
+Deno.test("csqc view: VF_SKYROOM_CAMERA reaches the frame, and clearscene and the frame's end drop it", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const read = load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          ["setproperty", { f: VF_SKYROOM_CAMERA }, { v: [100, 200, 300] }, {
+            v: [0, 0, 1],
+          }, { f: 45 }],
+          ["getproperty", { f: VF_SKYROOM_CAMERA }],
+          ["renderscene"],
+          ["clearscene"],
+          ["getproperty", { f: VF_SKYROOM_CAMERA }],
+          ["renderscene"],
+        ],
+      });
+      clUpdateCSQCView();
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views[0].sky, "100,200,300", "the first view has the camera");
+      assertEqual(views[0].spin, "0,0,1,45", "and its turn");
+      assertEqual(read("result"), 0, "a cleared scene reads zero");
+      assertEqual(views[1].sky, "off", "clearscene drops it");
+      assertEqual(clFrame.skycameraon, false, "and so does the frame's end");
     }));
 });
 

@@ -56,10 +56,19 @@ export const VF_ACTIVESEAT = 202;
 export const VF_AFOV = 203;
 export const VF_SCREENVSIZE = 204;
 export const VF_SCREENPSIZE = 205;
+export const VF_SKYROOM_CAMERA = 222;
+export const VF_VRBASEORIENTATION = 225;
 
 /** `addentities`' masks: the engine's entities, and the weapon model */
 export const MASK_ENGINE = 1;
 export const MASK_VIEWMODEL = 2;
+
+/**
+ * The views a frame draws. Icaro draws each `renderscene` as it is called, so
+ * this is a cap on the cost of a frame (a render of the world each), not a
+ * pool of slots.
+ */
+export const CSQC_MAX_SCENES = 4;
 
 /** QSS gl_rmain.c NEARCLIP */
 const NEARCLIP = 4;
@@ -87,9 +96,9 @@ export const csqcView = {
   drawcrosshair: false,
   /** `MASK_VIEWMODEL` was added to the scene */
   viewmodel: false,
-  /** `renderscene` has drawn this frame */
-  rendered: false,
-  /** the scene's first view of this frame is drawn: a second is refused */
+  /** the views `renderscene` has drawn this frame */
+  scenes: 0,
+  /** a view past CSQC_MAX_SCENES was refused: said once */
   warned: false,
   /** `clNumvisedicts` as the engine's relink left it, restored after the frame */
   engineCount: 0,
@@ -109,13 +118,14 @@ const engineList: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(null);
 
 /**
  * Start of the frame's scene: keeps the engine's entity list, which
- * `addentities` offers, and allows one `renderscene`.
+ * `addentities` offers, and allows CSQC_MAX_SCENES `renderscene`s.
  */
 export function csqcViewBeginFrame(): void {
   const count = clState.clNumvisedicts;
   csqcView.engineCount = count;
   for (let i = 0; i < count; i++) engineList[i] = clVisedicts[i];
-  csqcView.rendered = false;
+  csqcView.scenes = 0;
+  clFrame.viewsdrawn = 0;
 }
 
 /**
@@ -143,6 +153,8 @@ export function csqcViewEndFrame(): void {
   for (let i = count; i < used; i++) clVisedicts[i] = null;
   clState.clNumvisedicts = count;
   clFrame.drawworld = true;
+  clFrame.viewsdrawn = 0;
+  clFrame.skycameraon = false;
   scenePolyClear();
 }
 
@@ -169,6 +181,7 @@ export function csqcViewClearScene(width: number, height: number): void {
   csqcView.viewmodel = false;
 
   clFrame.drawworld = true;
+  clFrame.skycameraon = false;
   vCalcViewRefdef();
   csqcView.origin.set(rRefdef.vieworg);
   csqcView.angles.set(rRefdef.viewangles);
@@ -235,10 +248,11 @@ export function csqcViewComputeRefdef(): void {
 }
 
 /**
- * renderscene #304: draws the view with the program's properties, then the
- * engine's status bar and crosshair if it asked. Deviation: one view a frame
- * (the renderer has one target until PR 13); a second prints once and is
- * ignored.
+ * renderscene #304: draws the view with the program's properties into its
+ * rectangle, then the engine's status bar and crosshair if it asked. Each call
+ * draws at once, over the views and the 2D drawn before it; the 2D drawn after
+ * it is over the view. Deviation: a frame draws CSQC_MAX_SCENES views, and a
+ * further one prints once and is ignored; QSS has no limit.
  * @param setCanvas puts the program's canvas back after the engine's drawing
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_renderscene
  */
@@ -248,14 +262,17 @@ export function csqcViewRender(setCanvas: () => void): void {
     return; // can't draw nuffin
   }
 
-  if (csqcView.rendered) {
+  if (csqcView.scenes >= CSQC_MAX_SCENES) {
     if (csqcView.warned === false) {
       csqcView.warned = true;
-      conPrintf("renderscene: only one view a frame is drawn\n");
+      conPrintf(
+        "renderscene: only " + CSQC_MAX_SCENES + " views a frame are drawn\n",
+      );
     }
     return;
   }
-  csqcView.rendered = true;
+  // the renderer finishes the views before this one, and draws it over them
+  clFrame.viewsdrawn = csqcView.scenes++;
 
   clFrame.drawviewmodel = false;
   vRenderScene(csqcView.viewmodel && vDrawViewModel());

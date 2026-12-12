@@ -145,7 +145,7 @@ import {
   rRenderDlights as rRenderDlightsImpl,
   rSetDlightLimit,
 } from "./gl_rlight.ts";
-import { skyroom, skySkyRoomView } from "./gl_sky.ts";
+import { skyroom, skySkyRoomView, skyTurnView } from "./gl_sky.ts";
 import { rSetSkyMask, rTakeSkySeen } from "./gl_skychain.ts";
 import { rDrawScenePolys } from "./gl_scenepoly.ts";
 import { _waterMeshesThisFrame } from "./gl_surf_state.ts";
@@ -473,7 +473,18 @@ export function rSetupGL(): void {
   // only yaw (and roll) from the body. cl.viewangles pitch can be non-zero
   // (svc_setangle, vDriftPitch toward idealpitch, the chase camera) and
   // would tilt the world around the player.
-  if (isXRActive()) {
+  // VF_VRBASEORIENTATION: a CSQC program places the headset's room in the
+  // world itself, with all three angles, as FTEQW's eye matrix times its base
+  const base = isXRActive() && rBound.rFrame !== null &&
+    rBound.rFrame.vrbaseknown;
+  if (base) {
+    angleVectors(
+      rBound.rFrame!.vrbaseangles,
+      _setupGLForward,
+      _setupGLRight,
+      _setupGLUp,
+    );
+  } else if (isXRActive()) {
     _setupGLAngles[0] = 0;
     _setupGLAngles[1] = rRefdef.viewangles[1];
     _setupGLAngles[2] = rRefdef.viewangles[2];
@@ -514,11 +525,8 @@ export function rSetupGL(): void {
     const rig = getXRRig();
     if (rig != null) {
       const s = 1 / XR_SCALE;
-      rig.position.set(
-        rRefdef.vieworg[0] * s,
-        rRefdef.vieworg[1] * s,
-        rRefdef.vieworg[2] * s,
-      );
+      const at = base ? rBound.rFrame!.vrbaseorigin : rRefdef.vieworg;
+      rig.position.set(at[0] * s, at[1] * s, at[2] * s);
 
       // Build rotation-only matrix (coord conversion + viewangles)
       m.set(
@@ -624,8 +632,14 @@ function rDrawsWorld(): boolean {
   return rBound.rFrame === null || rBound.rFrame.drawworld;
 }
 
-/** @see WinQuake/gl_rmain.c R_Clear */
-export function rClear(): void {
+/**
+ * @param over the view goes over one drawn this frame (a CSQC program's later
+ * `renderscene`, or one after 2D it drew first): the canvas keeps its colour
+ * and only depth is cleared, as Quakespasm-Spiked's, which clears colour once
+ * a frame
+ * @see WinQuake/gl_rmain.c R_Clear
+ */
+export function rClear(over = false): void {
   if (!vidState.renderer) return;
 
   // In Three.js, clearing is handled by renderer.clear()
@@ -637,7 +651,10 @@ export function rClear(): void {
   // clears colour, whatever gl_clear says: a pixel the world doesn't cover (out
   // of the map, past gl_farclip) would otherwise show an earlier frame. A view
   // without the world (a CSQC view with VF_DRAWWORLD 0) keeps its colour.
-  if ((gl_clear.value || rPostprocessPending()) && rDrawsWorld()) {
+  if (
+    ((gl_clear.value && over === false) || rPostprocessPending()) &&
+    rDrawsWorld()
+  ) {
     // QuakeSpasm R_SetClearColor_f: (int)r_clearcolor & 0xFF indexes the palette
     const rgba = d8to24table[(r_clearcolor.value | 0) & 0xff];
     vidState.renderer.setClearColor(
@@ -1782,8 +1799,15 @@ function rRenderScene(inSkyRoom = false): void {
   rRenderDlights();
 
   // Deviation: Quakespasm-Spiked skips these with drawworld 0; the scene keeps
-  // the last frame's particle meshes, so they are drawn and move on
-  rDrawParticles();
+  // the last frame's particle meshes, so they are drawn and move on. A CSQC
+  // program's later view (viewsdrawn) lays them out for its camera and moves
+  // none: the frame's first view did, once (QSS moves them in each view).
+  if (rBound.rFrame !== null && rBound.rFrame.viewsdrawn > 0) {
+    rShowParticles();
+    if (rState.scene !== null) rShowScriptParticles(rState.scene);
+  } else {
+    rDrawParticles();
+  }
 
   if (rState.scene !== null) rDrawScenePolys(rState.scene);
 }
@@ -1811,8 +1835,10 @@ function rRenderSkyRoom(): THREE.Scene | null {
   const cl = rBound.rFrame;
   const worldmodel = rBound.rWorld?.worldmodel ?? null;
   _skyroomFrame = -1;
+  // a CSQC program's VF_SKYROOM_CAMERA stands in for the map's skyroom
+  const csqcCamera = cl !== null && cl.skycameraon;
   if (
-    !skyroom.enabled || !_skyroomVisible || isXRActive() ||
+    !(skyroom.enabled || csqcCamera) || !_skyroomVisible || isXRActive() ||
     rDrawsWorld() === false ||
     renderer === null || cl === null || worldmodel === null
   ) {
@@ -1825,7 +1851,15 @@ function rRenderSkyRoom(): THREE.Scene | null {
   const viewleaf = rState.rViewLeaf;
   const numvisedicts = cl.numvisedicts;
 
-  skySkyRoomView(rRefdef.vieworg, rRefdef.viewangles, cl.time);
+  if (csqcCamera) {
+    // FTEQW: the camera's own place, with the view's angles turned by the
+    // program's axis and angle
+    vectorCopy(cl.skycamera, rRefdef.vieworg);
+    const spin = cl.skyspin;
+    skyTurnView(rRefdef.viewangles, spin[0], spin[1], spin[2], spin[3]);
+  } else {
+    skySkyRoomView(rRefdef.vieworg, rRefdef.viewangles, cl.time);
+  }
   vectorCopy(rRefdef.vieworg, rOrigin);
   rState.rViewLeaf = modPointInLeaf(rOrigin, worldmodel);
   rState.rOldViewLeaf = null; // mark its leaves
@@ -1860,8 +1894,11 @@ function rRenderSkyRoom(): THREE.Scene | null {
 //
 // rRefdef must be set before the first call
 
-/** @see WinQuake/gl_rmain.c R_RenderView */
-export function rRenderView(): void {
+/**
+ * @param over see rClear
+ * @see WinQuake/gl_rmain.c R_RenderView
+ */
+export function rRenderView(over = false): void {
   let time1, time2;
 
   if (r_norefresh.value) {
@@ -1909,7 +1946,7 @@ export function rRenderView(): void {
     rPostprocessBeginView(vidState.renderer, false, 0, 0);
   }
 
-  rClear();
+  rClear(over);
 
   const skyMask = rRenderSkyRoom();
 

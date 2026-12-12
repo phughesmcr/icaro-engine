@@ -180,7 +180,9 @@ import {
   VF_SIZE,
   VF_SIZE_X,
   VF_SIZE_Y,
+  VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
+  VF_VRBASEORIENTATION,
 } from "./cl_csqc_view.ts";
 import {
   csqcNet,
@@ -1028,6 +1030,23 @@ function pfClSetproperty(): void {
     case VF_AFOV:
       v.afov = f;
       break;
+    case VF_SKYROOM_CAMERA:
+      // FTEQW: the skyroom is drawn from this place, whatever the map says,
+      // turned by an optional axis and angle
+      clFrame.skycamera.set(a);
+      if (qcvm.prArgc >= 4) {
+        clFrame.skyspin.set(prGlobalVector(OFS_PARM2));
+        clFrame.skyspin[3] = prGlobalFloat(OFS_PARM3);
+      } else {
+        clFrame.skyspin.fill(0);
+      }
+      clFrame.skycameraon = true;
+      break;
+    case VF_VRBASEORIENTATION:
+      clFrame.vrbaseangles.set(a);
+      clFrame.vrbaseorigin.set(prGlobalVector(OFS_PARM2));
+      clFrame.vrbaseknown = true;
+      break;
     default:
       conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
       break;
@@ -1121,6 +1140,12 @@ function pfClGetproperty(): void {
       break;
     case VF_MAXDIST:
       ret[0] = cvarVariableValue("gl_farclip");
+      break;
+    case VF_SKYROOM_CAMERA:
+      if (clFrame.skycameraon) ret.set(clFrame.skycamera);
+      break;
+    case VF_VRBASEORIENTATION:
+      if (clFrame.vrbaseknown) ret.set(clFrame.vrbaseangles);
       break;
     case VF_CL_VIEWANGLES:
       ret.set(cl.viewangles);
@@ -1560,6 +1585,7 @@ function clClearCSProgs(): void {
   csqcInputClear();
   csqcPolyClear();
   scenePolyClear();
+  clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";

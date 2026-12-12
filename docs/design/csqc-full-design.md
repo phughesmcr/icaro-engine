@@ -382,14 +382,10 @@ PR 4 runs the client's relink and temp-entity update as today and lets
 Deviations until the renderer work lands, each because of how Icaro draws
 today:
 
-- **One scene a frame until PR 13.** The three.js renderer renders one view
-  into the main canvas per frame (`beginView`, `renderView`, `endFrame`). Until
-  PR 13, a second `renderscene` in one frame (split views, a
-  picture-in-picture) prints once and is ignored.
-- **2D above the scene.** `gl_draw.ts` appends to the 2D command list, which
-  the GPU pass draws after the whole 3D view (PR 11). In QSS, 2D drawn before
-  `renderscene` is covered by the scene; in Icaro it stays on top. AD draws
-  its HUD after `renderscene`, so it is not affected.
+- **One scene a frame, until PR 13**, which draws each `renderscene` as it is
+  called (below).
+- **2D above the scene, until PR 13**, which flushes the 2D list at each
+  `renderscene`: 2D drawn before it goes under it, as in QSS.
 
 PR 4 as built (`cl_csqc_view.ts`; `view.ts`'s `vRenderScene`; `gl_rmain.ts`):
 
@@ -483,6 +479,33 @@ PR 12 as built (`cl_csqc_poly.ts`, `draw2d.ts`, `scene_poly.ts`,
   `drawstring`, `drawrawstring` and `drawcharacter` is read only when the
   call has the argument, and, as FTEQW's `PF_SelectDPDrawFlag`, only additive
   is drawn.
+
+PR 13 as built (`cl_csqc_view.ts`, `three_renderer.ts`, `gl_rmain.ts`,
+`gl_draw2d.ts`):
+
+- Each `renderscene` draws at once, as before; there is no pool of slots to
+  hold a scene, because nothing of a scene outlives its call. `CSQC_MAX_SCENES`
+  (4) caps the cost of a frame, and a fifth is dropped with one warning.
+- `RenderFrame.viewsdrawn` tells the renderer how many views the frame has
+  drawn. A view after the first finishes the one before it (the water warp and
+  gamma pass, in that view's rectangle, as `endFrame` does for the last), keeps
+  the canvas's colour and clears depth only, and lays the particles out for its
+  camera without moving them.
+- The 2D list is drawn and emptied at each `renderscene` (`rDraw2DFlush`), so
+  2D drawn before a scene is under it and 2D drawn after is over it. In WebXR
+  the HUD is one layer over the view, so nothing is flushed and only the
+  first view is drawn.
+- `VF_SKYROOM_CAMERA` (a vector, and optionally a spin axis and degrees) takes
+  the place of the map's skyroom for the views until the next `clearscene`:
+  the skyroom view is drawn from that place with the view's angles, turned by
+  the spin (no parallax, as FTEQW's). It shows only where the main view sees
+  sky, as the map's skyroom does, and the server's PVS does not know the
+  place, so rooms outside it may be empty. It reads back as `'0 0 0'` when off.
+- `VF_VRBASEORIENTATION` (angles, then origin) is where the headset's room is
+  in the world: in WebXR the rig takes that origin and all three angles in
+  place of the view's origin and yaw. It is kept until the program unloads (not
+  reset by `clearscene`, as FTEQW's). FTEQW also takes the aim from the
+  program (`in_vraim` 0); Icaro does not.
 
 ### Golden Rule #4
 
@@ -996,8 +1019,8 @@ case in the data folder, so they need synthetic programs (Testing).
 | `sendevent` before signon is over | sent as called                           | held and sent after `begin`, at most 32 (PR 9)            | as `cmd` (Decision 1)                                      |
 | `ReadPicture` (FTE)           | reads the name and the picture's bytes, and precaches it | reads the name and skips the bytes; nothing is downloaded (PR 9) | the server has no `WritePicture` yet                  |
 | Parent's PVS (`tag_entity`)   | an entity follows its parent's PVS           | an entity's own leafs only (PR 8)                         | the packet entities do the same                            |
-| `renderscene`                 | any number a frame                           | one, until PR 13                                          | the renderer renders one view a frame                      |
-| 2D order                      | GL order, 3D may cover 2D                    | 2D always above, until PR 11                              | the Canvas 2D overlay                                      |
+| `renderscene`                 | any number a frame                           | four a frame, drawn as called (PR 13)                     | each view is a render of the world; the fifth is dropped   |
+| 2D order                      | GL order, 3D may cover 2D                    | 2D before a `renderscene` is under it, after it is over (PR 13); not in WebXR | the 2D pass draws a list; a scene flushes it |
 | `addentity`                   | a temp entity per call                       | a stable `Entity` per edict                                | the renderer keeps state on the object                     |
 | `visedicts`                   | grows                                        | fixed capacity                                            | Golden Rule #4                                             |
 | Client edicts                 | `max_edicts` allocated at load               | grown in chunks                                           | memory on low-end devices                                  |

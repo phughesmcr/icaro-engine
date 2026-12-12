@@ -24,6 +24,7 @@ import {
   d2dDrawLine,
   d2dDrawRotImage,
   d2dFillRect,
+  d2dFlushList,
   d2dGetTexture,
   d2dList,
   d2dReleased,
@@ -334,4 +335,23 @@ Deno.test("a line is a quad of its width centred on it, and a rotated picture tu
   );
   const u = (k) => Math.round(d2dList.uv[k] * image.tex.width - image.x);
   assertEqual([u(0), u(2), u(4), u(6)].join(), [0, 8, 8, 0].join(), "texels");
+});
+
+Deno.test("flushing the list empties it and keeps the screen's state, so what follows is a list of its own", () => {
+  d2dBeginFrame(100, 80);
+  d2dFillRect(0, 0, 10, 10, D2D_WHITE);
+  d2dSetBlend(D2D_BLEND_ADD);
+  d2dFillRect(10, 0, 10, 10, D2D_WHITE);
+  assertEqual(d2dList.batchCount, 2);
+  d2dFlushList();
+  assertEqual(d2dList.quads + d2dList.batchCount, 0, "emptied");
+  assertEqual(d2dList.width, 100, "the screen's size stays");
+  d2dFillRect(0, 0, 10, 10, D2D_WHITE);
+  assertEqual(d2dList.quads, 1);
+  assertEqual(d2dList.batchCount, 1, "a batch opens again");
+  assertEqual(
+    d2dList.batches[D2D_B_BLEND],
+    D2D_BLEND_ADD,
+    "the blend mode stays",
+  );
 });

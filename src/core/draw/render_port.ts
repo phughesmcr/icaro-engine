@@ -64,6 +64,30 @@ export interface RenderFrame {
    * @see Quakespasm-Spiked Quake/render.h refdef_t.drawworld
    */
   drawworld: boolean;
+  /**
+   * How many views this frame has drawn before the one being drawn: a CSQC
+   * program that calls `renderscene` more than once. A view after the first
+   * keeps the colour of those before it and clears depth only; the earlier
+   * view is finished (water warp, gamma) first.
+   */
+  viewsdrawn: number;
+  /**
+   * VF_SKYROOM_CAMERA: the skyroom's camera, in the world, when
+   * `skycameraon`. The view's angles carry over, as FTEQW's.
+   * @see FTEQW engine/client/pr_csqc.c VF_SKYROOM_CAMERA
+   */
+  readonly skycamera: Float32Array; // [3]
+  /** the camera's turn: an axis, then degrees (0 for none) */
+  readonly skyspin: Float32Array; // [4]
+  skycameraon: boolean;
+  /**
+   * VF_VRBASEORIENTATION: where the headset's room is in the world, in WebXR
+   * (angles then origin). Kept until the program unloads.
+   * @see FTEQW engine/client/pr_csqc.c VF_VRBASEORIENTATION
+   */
+  readonly vrbaseangles: Float32Array; // [3]
+  readonly vrbaseorigin: Float32Array; // [3]
+  vrbaseknown: boolean;
   /** @see WinQuake/view.c v_blend */
   readonly vBlend: Float32Array; // [4] RGBA from vCalcBlend
   v_gamma: number; // gamma cvar (view.ts)
