@@ -85,8 +85,6 @@ import {
   edAlloc,
   edFindFieldOffset,
   edFree,
-  edPrintEdicts,
-  edPrintNum,
   prExtfields,
 } from "../progs/pr_edict.ts";
 import {
@@ -252,6 +250,7 @@ import {
   pfVtos,
   prClearQCTokens,
 } from "../progs/pr_builtins.ts";
+import { pfCoredump, pfEprint } from "../progs/pr_common.ts";
 
 // BUILT-IN FUNCTIONS
 
@@ -1063,16 +1062,6 @@ function pfPrecacheModel(): void {
 
     prRunError("PF_precache_model: overflow");
   }
-}
-
-/** @see WinQuake/pr_cmds.c PF_coredump */
-function pfCoredump(): void {
-  edPrintEdicts();
-}
-
-/** @see WinQuake/pr_cmds.c PF_eprint */
-function pfEprint(): void {
-  edPrintNum(prGlobalEdictNum(OFS_PARM0));
 }
 
 /**
