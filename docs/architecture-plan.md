@@ -4,7 +4,7 @@ Built; status and open work: [codebase](wiki/codebase.md). Full text with histor
 
 The current plan: the layers `src/` is in, how
 steps are run, Phase 9 (multiplayer, done), Phase 10 (Icaro apart from
-Quake, done) and Phase 11 (Icaro as a package, decided).
+Quake, done) and Phase 11 (easy to fork, proposed).
 `deno task layers` checks the layer rule and the Quake names in `platform/`,
 `core/` and `render/`; its baseline (`tools/layer_baseline.txt`) is empty.
 
@@ -352,111 +352,87 @@ settings (10.8), and the agent (10.9a, 10.9b). Still there:
 3. Something to depend on: `package.json` is private, with no exports, version
    or built library.
 
-None of these is planned. The first is useful to forks by itself. The second
-needs a real second game: Icaro's module was written beside the interface, so it
-can't show which parts are stable.
+Phase 11 plans the first, for forks. The second and third were dropped on
+2026-12-12 (Phase 11, "Considered and dropped").
 
-## Phase 11, decided 2026-12-12: Icaro as a package
+## Phase 11, proposed 2026-12-12: easy to fork
 
-The maintainer made the decisions below on 2026-12-12. Each step is approved on
-its own row before it starts.
+Not approved yet. The framing is decided; the steps after 11.1 wait for what
+it measures.
 
-**Why.** The maintainer decided on 2026-12-12 to park the fork route (#1118) and
-aim for a package that a game depends on, with a manifest per game.
-quake.anglezarke.games and its servers are the engine's showcase: one app built
-on the packages, not the engine itself.
+**Why.** On 2026-12-12 the maintainer decided that Icaro is a Quake engine
+that's easy to fork with a view to creating your own independent games
+([vision.md](vision.md)). A game is made in a fork ([GAMEDEV.md](../GAMEDEV.md)),
+and what costs a fork is merging upstream: `dev` had 1,578 commits (not counting
+merges) in the two weeks to 2026-12-12, so a file that both a fork and upstream
+edit conflicts sooner or later.
 
-**Goal.** A game is an app that depends on Icaro's packages and has a
-`game.json`. The engine takes the game from the app (its manifest and modules)
-instead of from built-in tables. The hosts are the app's own: the showcase's
-browser, desktop and server hosts are one app's, and another game brings its
-own, starting from a copy of the starter app's (decision 9). Quake, its mods and the
+**Goal.** A fork's game lives in files upstream doesn't edit, and merging
+upstream `dev` into the fork has no conflicts. Quake, its mods and the
 rerelease play as they do now.
 
-**Pre-release.** There are no players yet, so nothing keeps a saved key, URL,
-file path or format of Icaro's own for compatibility. Quake's formats,
-protocols, cvars and QuakeC stay as AGENTS.md has them.
+**What stays.** Phase 10's rules: the layers, the Quake-name check, the
+`games/` split and `icaro-module.txt` choosing the module.
 
-**Target.**
+**The measure comes first.** A file count isn't merge pain: a file a fork edits
+costs as much as upstream changes it. Commits in the two weeks to 2026-12-12 to
+the files a fork edits today (10.11, GAMEDEV.md):
 
-```
-packages/
-  engine/        src/platform, core, render, games/shared; the engine pak
-                 (base/engine/ and its generator), mounted below every game;
-                 the QuakeC contract (defs.qc's system globals and fields)
-  quake-compat/  src/games/quake: menus, HUD, mission packs, registered check, products
-apps/
-  showcase/      quake.anglezarke.games: game.json; Icaro's own game (the
-                 module in src/games/icaro and the rest of base/: its content,
-                 QuakeC and generators); src/app/ (the composition roots and
-                 module table) and the launcher (intro.ts); web/ (build, sw.js,
-                 index.html, icons, the Cloudflare workers); desktop/; server/
-                 (with its Dockerfile and room config); lobby/
-  starter/       the smallest game on the packages: a game.json, a one-room
-                 game with its own module, and a browser host. What a new game
-                 copies instead of the showcase
-tools/, gamedata/, tests/support/   workspace-level dev and test infrastructure
-```
+| File | Commits | What a fork changes |
+| --- | ---: | --- |
+| `src/platform/browser/intro.ts` | 34 | the launcher's wording |
+| `src/platform/browser/userdata.ts` | 30 | the Game data panel |
+| `src/app/games.ts` | 9 | its row in the server's module table |
+| `web/sw.js` | 9 | icons, cache names |
+| `desktop/host.js` | 8 | the window's title |
+| `src/app/client_games.ts` | 6 | its row in the client's module table |
+| `web/index.html` | 5 | title, description, icons |
+| `web/manifest.webmanifest` | 4 | name, icons, colours |
+| `lobby/worker/wrangler.jsonc` | 3 | the domain |
+| `web/worker/wrangler.jsonc`, `web/librequake_worker/wrangler.jsonc` | 1 each | the domain |
 
-A Deno workspace (`server/` is a member already) with npm workspaces alongside
-for Vite and Electron. Workspace imports enforce the package boundaries;
-`deno task layers` still enforces the layers inside `engine`.
+These are branding and tables. The costlier edits are probably behaviour that a
+game which isn't Quake has to change in `platform/` and `games/shared/` (10.11,
+"What 10.7 worked around"): the touch overlay's Quake impulses, `svc_sellscreen`
+running `help`, the box pictures and menu sounds the shared screens need, the
+room menu's episodes, and the temp entities, mission packs and registered check
+in `gameContent` whichever module runs.
 
-**Decisions.**
+| id | step | done when |
+| --- | --- | --- |
+| 11.1 | **Replay a fork.** Branch at a `dev` commit at least a week old. For each of GAMEDEV.md's routes (a content-only game directory over Icaro's base; a game directory with a module of its own; a replaced base), make a fork's edits from `templates/game/` and GAMEDEV.md, including what a game that isn't Quake has to change, then merge `origin/dev`. Docs only: the throwaway branches aren't pushed | a table here gives, for each route, the upstream files edited and the files that conflicted |
 
-1. **Hosts** are part of the showcase app, not packages. A game brings its own.
-2. **Quake's package** is `quake-compat`, in the repository and when published.
-3. **Saved keys** and cache names take the game's id from its manifest. The
-   `quake_` prefix goes, with no migration (pre-release).
-4. **Publishing**: a workspace only until the starter (11.10) runs; JSR after.
-5. **`games/shared/`** stays in `engine` while every game uses Quake's formats.
-6. **No `icaro` package**: Icaro's game is the showcase's, as another game's
-   module and content are its own app's. If games ever build on Icaro's base as
-   mods build on `id1`, it can become one then.
-7. **`quake-compat` is a package**, not the showcase's, because more than the
-   showcase depends on it: about 50 of the engine's test files boot the engine
-   with Quake's module (30 under `tests/core/`), which is how Quake is the
-   engine's test suite; and a game built on Quake's or LibreQuake's QuakeC, the
-   commonest kind of Quake-format game, wants Quake's HUD and menus. The
-   showcase is one of its users.
-8. **The QuakeC contract is the engine's**: the system globals and fields of
-   `defs.qc` (up to `end_sys_fields`), which the engine reads by offset and
-   checks by CRC (`PROGHEADER_CRC`), ship with `engine`, for every game's
-   QuakeC to include.
-9. **A starter app**: a new game copies `apps/starter/`, not the showcase. CI
-   builds and runs it, so it is the check that a game needs no edit in
-   `packages/`.
+**Likely next steps,** each a row once 11.1 shows it pays:
 
-**The manifest** holds what the engine needs to know about a game: its id and
-name, its modules and the default module, its bases, the default base and the
-room base, the installer for a base it can download (LibreQuake's pinned
-releases), and where its paks are. The showcase's hosts may read fields of
-their own from the same file (branding, servers); the engine ignores them.
+- **The game's identity in one file the fork owns**: name, short name,
+  description, icons, colours and domain, and the module tables (the tables
+  change too often to be a fork's edit point). A one-line re-export picks the
+  file, which upstream never edits. It has a server half that loads no client
+  module and a client half, as `games.ts` and `client_games.ts` do now.
+  `icaro-module.txt` still chooses the module; the file supplies the table.
+  `index.html`, the web manifest, `sw.js`, the desktop window and the launcher
+  read it.
+- **The entry points take the game** from that file: `engine_start.ts`,
+  `server_worker.ts` and `server/game_server.ts` stop importing the two tables
+  (the games wiki page's project row).
+- **The launcher's wording out of `intro.ts` and `userdata.ts`**, the two
+  files upstream changes most.
+- **Hooks in the game module** for the behaviour above, one at a time, in the
+  order 11.1 finds them.
+- **The Workers' domains** from the identity file, or a deploy file a fork
+  owns.
 
-**Steps.** 11.1 to 11.8 come before the move (11.9), so the move is renames
-only: moved first, each fact still hard-coded becomes an import from `engine`
-into the app or `quake-compat`, a cycle. Each step is one session and one PR and
-keeps `deno task ci`, `deno task layers` and `deno task smoke` green. The facts
-below were checked on 2026-12-12 at `dev` `2bf3027`.
+**Upstream tidying, outside this phase:** LibreQuake's pinned release (also
+written out in `desktop/files.js` and the LibreQuake worker) and the
+mission-pack flags (also listed in `desktop/args.js`, `server/game_server.ts`,
+`room_process_manager.ts` and `lobby/lobby_server.ts`) each in one place.
 
-| id   | step | done when |
-| ---- | ---- | --------- |
-| 11.1 | **Manifest**: a `GameManifest` type, parser and checks in `engine`, with no DOM at import time, and the showcase's `game.json` at the root (moved in 11.9). Nothing reads it yet | a test parses `game.json` and finds today's hard-coded values in it |
-| 11.2 | **Entry points take the game** from their caller, as `headless_host.ts` does: `engine_start.ts`, `server_worker.ts` and `server/game_server.ts` stop importing `src/app/games.ts` and `client_games.ts`, and take the manifest and the module table instead. `gameContent` comes from the module chosen, not `quakeContent` for every module | only the outermost entry files import the table; the dedicated server still loads no client module |
-| 11.3 | **Products for any game**: `products_port.ts` loses its LibreQuake, shareware, registered and rerelease fields for the manifest's list of bases, and Icaro's base joins it (`URLCFG_BASE_DIRS`, `DATA_BASES`, `sw.js`'s `BASE_PAK`) | `url_config.ts` and `data_files.ts` name no base |
-| 11.4 | **One place per fact**: LibreQuake's pinned release is written out again in `desktop/files.js` and the LibreQuake worker beside `librequake_release.ts`, and the mission-pack flags are listed again in `desktop/args.js`, `server/game_server.ts`, `room_process_manager.ts` and `lobby/lobby_server.ts` beside `products.ts`. The build (`game_ship.js`) imports `quakeProducts` directly | the pin is the manifest's installer; the hosts and the build get the flags from `quake-compat` |
-| 11.5 | **Saved keys and cache names** from the manifest's id: `save_names.ts`'s `quake_` prefix and `sw.js`'s `icaro-` cache names. No migration | two games on one origin don't share saves, settings or caches |
-| 11.6 | **The engine's exports**: what a host calls (start the browser client, start a dedicated server, start a headless host) is one entry module in `src/` that takes a manifest and modules, and nothing outside `src/app/` and the hosts imports past it. The launcher (`intro.ts`, imported only by `src/app/main.ts`) is the showcase's | the showcase's hosts import the engine only through that module |
-| 11.7 | **The QuakeC contract**: `defs.qc`'s system globals and fields (up to `end_sys_fields`) become a file of their own beside the engine's progs code, and the base's `defs.qc` and `progs.src` include it. The compiled `progs.dat` doesn't change | the base's `progs.dat` and `progs.sha256` are unchanged, so it still passes the engine's `PROGHEADER_CRC` check |
-| 11.8 | **Engine tests without Icaro's base**: the 10 test files that mount it (`TD_MountBase`; 7 under `tests/core/`) get a small fixture base that the test support builds for itself, holding only what the engine needs to start and load a map. A test that needs Icaro's real content goes to the showcase's tests | no test of `engine` reads `base/` outside the engine pak's sources |
-| 11.9 | **The move** into `packages/` and `apps/showcase/`: import maps, `LAYERS`, each package's tests beside it, CI. Mechanical, in its own PRs, opened only while no other PR touches `src/` | `deno task ci` passes with only renames and import paths in the diff |
-| 11.10 | **The starter app**: `apps/starter/`, the smallest game on the packages: a `game.json`, a one-room map, QuakeC that includes the engine's contract, a game module of its own on `games/shared/`, and a browser host built on 11.6's entry module. CI builds it and a test loads its map on the headless host. Measured as 10.11 was, with which of the issues in "Not in this phase" it hits | it needs no edit in `packages/` |
-
-Not in this phase: the touch overlay's Quake impulses, `svc_sellscreen`'s
-`help`, the shared screens' Quake pictures and sounds, the room menu's episodes
-and the agent's class names ("What is still Quake's", above); 11.10 says which of
-them a second game hits. Nor is a tools package for game makers: the pak and
-wad writers, the text-to-pak generators, the dev server's data-folder plugin,
-the dev MCP tools and the headless host for tests stay in `tools/` and the
-showcase, so a game made outside this repository has none of them yet. That
-is a later phase.
+**Considered and dropped: Icaro as a package.** A monorepo of `packages/engine`
+and `packages/quake-compat`, with the hosts in the showcase's app, was planned
+and reviewed on 2026-12-12. It contradicted itself three times. A starter game
+would have had to copy thousands of lines of host code, which is the fork
+problem again. `src/app/` was to leave the engine, but most of it is what the
+engine's entry module would export. And the engine imports what the layout put
+outside it (`gamedata/`, `tools/formats/`, `web/static/vendor/`). Nothing
+outside the repository depends on Icaro, so a package buys nothing yet. Full
+text: `git show 7018adb:docs/architecture-plan.md`.

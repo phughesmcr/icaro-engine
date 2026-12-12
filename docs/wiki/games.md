@@ -125,8 +125,8 @@ Content not covered:
 
 | Project | Status | Notes |
 | --- | --- | --- |
-| The browser and the dedicated server take the game from their caller | missing | useful to forks by itself; the headless host already does |
-| The engine as a package: a stated interface, exports, a built library | not planned | the interface needs a real second game |
+| The browser and the dedicated server take the game from their caller | missing | useful to forks; Phase 11 (#1119) measures what forks need first; the headless host already does |
+| The engine as a package: a stated interface, exports, a built library | dropped | 2026-12-12: Icaro stays a Quake engine to fork (Phase 11, #1119) |
 | A Hexen II game profile | later | needs its own design ([protocol-design](../design/protocol-design.md)) |
 
 ## LibreQuake

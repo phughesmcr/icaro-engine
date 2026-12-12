@@ -1,21 +1,24 @@
 # Vision
 
-Icaro is a web-native, general-purpose engine for indie games, based on modern
-Quake engines. It runs in V8 with Three.js, because together they run nearly
-everywhere, and it builds to binaries for other platforms: desktop now, mobile
-later. It has to run well on low-end devices as well as high-end ones.
+Icaro is a web-native Quake engine that's easy to fork with a view to creating
+your own independent games, based on modern Quake engines. It runs in V8 with
+Three.js, because together they run nearly everywhere, and it builds to binaries
+for other platforms: desktop now, mobile later. It has to run well on low-end
+devices as well as high-end ones.
 
-It is an engine that runs Quake, rather than a Quake engine. Quake, its mods and
-the rerelease stay fully supported, because their range makes them the best test
-suite an engine could have. Quake is the first game module on the engine, not
-the engine itself (see
+Quake, its mods and the rerelease stay fully supported, because their range
+makes them the best test suite an engine could have. Quake is the first game
+module on the engine, not the engine itself (see
 [architecture-plan.md](architecture-plan.md#target-2026-12)).
 
 Today a game is made in a fork, with its own content and, if it needs one, its
 own game module ([GAMEDEV.md](../GAMEDEV.md)). It uses Quake's formats and
-QuakeC. The engine isn't a package that games can depend on yet: the browser and
-the dedicated server choose only from the modules built in, the launcher still
-speaks of Quake, and no interface is promised to stay the same
+QuakeC. A game doesn't depend on the engine as a package, and that isn't planned
+(decided 2026-12-12). The aim is that a fork's game lives in files upstream
+doesn't edit, so merging upstream stays painless (Phase 11 in
+[architecture-plan.md](architecture-plan.md)). Today the browser and the
+dedicated server choose only from the modules built in, and the launcher still
+speaks of Quake
 ([what is left](architecture-plan.md#measured-again-1011-2026-12-07)).
 
 It began as a JavaScript port of WinQuake (`mrdoob/three-quake`) and aims to be
