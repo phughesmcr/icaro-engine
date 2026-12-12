@@ -633,6 +633,25 @@ or OpenType file from the paks:
 
 A font that fails to load falls back to the character set, as in DarkPlaces.
 
+PR 17 as built (`cl_csqc_font.ts`, `platform/browser/font_canvas.ts`):
+
+- `loadfont(name, face, sizes, slot)` reads `face`, `face.ttf` or `face.otf`
+  from the paks (a loose font is not served: the web servers' allowlist has no
+  font extension, so a font ships in a pak) and gives it to `FontFace`.
+  Calling it again with the same name, face and sizes keeps the loaded font.
+  There are 32 slots of up to 16 sizes; `findfont` returns the slot, never
+  FTE's slot plus one.
+- Each glyph is drawn once, at the loaded size nearest the line's height, on a
+  canvas and kept as a picture in the 2D atlas; `drawstring`'s size scales it.
+  Until the file has loaded, and for a face that fails to, the character set
+  is drawn. The face and its glyphs outlive the program (atlas space is never
+  given back), so a program loaded again reuses them.
+- `drawfont` is read as a float global when the program loads. Slot 0 is the
+  character set.
+- Deviations: the `scale=`, `outline=`, `blur=` and `voffset=` options and
+  DarkPlaces' fontmap and system-font names are ignored; a character above 255
+  draws as `?`; the `\1`/`\2` prefix is skipped, not drawn gold.
+
 ### Skeletal models (PRs 18 and 19)
 
 FTE's `skel_*` builtins work on models with bones. In FTE that is IQM, MD5,
@@ -1541,7 +1560,7 @@ own layout, present in every program.
 | 96 | `bound` | QSS, FTE, DP | built |
 | 97 | `pow` | QSS, FTE, DP | built |
 | 98 | `findentity`, `findfloat` | QSS, FTE, DP | PR 6 |
-| 99 | `checkextension` | QSS, FTE, DP | built |
+| 99 | `checkextension` | QSS, FTE, DP | built; the client answers from `prClientQcextensions` (the server's list and the client-only names) |
 | 100 | `builtin_find` | QSS | PR 15 |
 | 102 | `anglemod` | QSS, FTE | PR 6 |
 | 110 | `fopen` | QSS, FTE, DP | PR 23 |

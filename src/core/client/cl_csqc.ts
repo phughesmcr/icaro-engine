@@ -203,6 +203,12 @@ import {
 } from "./cl_csqc_target.ts";
 import { csqcSkinRows } from "./cl_csqc_skin.ts";
 import {
+  csqcFontClear,
+  csqcFontDraw,
+  csqcFontRows,
+  csqcFontWidth,
+} from "./cl_csqc_font.ts";
+import {
   csqcNet,
   csqcNetClear,
   csqcNetEntRemove,
@@ -272,6 +278,8 @@ const csqc = {
   input_frame: 0,
   inputevent: 0,
   cltime: -1,
+  /** the float global `drawfont` (DarkPlaces): the font slot drawstring uses */
+  drawfont: -1,
   clframetime: -1,
   intermission: -1,
   intermission_time: -1,
@@ -471,6 +479,19 @@ function pfClDrawrawstring(): void {
   if (text === "") return;
   const pos = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM2);
+  if (
+    csqcFontDraw(
+      csqcDrawfont(),
+      pos[0],
+      pos[1],
+      size[0],
+      size[1],
+      text,
+      prGlobalVector(OFS_PARM3),
+      prGlobalFloat(OFS_PARM4),
+      0,
+    )
+  ) return;
   drawRawStringEx(
     pos[0],
     pos[1],
@@ -491,6 +512,20 @@ function pfClDrawstring(): void {
   if (text === "") return;
   const pos = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM2);
+  const first = text.charCodeAt(0);
+  if (
+    csqcFontDraw(
+      csqcDrawfont(),
+      pos[0],
+      pos[1],
+      size[0],
+      size[1],
+      text,
+      prGlobalVector(OFS_PARM3),
+      prGlobalFloat(OFS_PARM4),
+      first === 1 || first === 2 ? 1 : 0,
+    )
+  ) return;
   drawMarkupStringEx(
     pos[0],
     pos[1],
@@ -508,6 +543,20 @@ function pfClDrawstring(): void {
  */
 function pfClStringwidth(): void {
   const charWidth = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[0] : 8;
+  const charHeight = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[1] : 8;
+  const text = prGlobalString(OFS_PARM0);
+  const first = text.charCodeAt(0);
+  const inFont = csqcFontWidth(
+    csqcDrawfont(),
+    charWidth,
+    charHeight,
+    text,
+    prGlobalFloat(OFS_PARM1) !== 0 && (first === 1 || first === 2) ? 1 : 0,
+  );
+  if (inFont >= 0) {
+    prSetGlobalFloat(OFS_RETURN, inFont);
+    return;
+  }
   prSetGlobalFloat(
     OFS_RETURN,
     drawGetStringWidth(
@@ -516,6 +565,11 @@ function pfClStringwidth(): void {
       charWidth,
     ),
   );
+}
+
+/** The program's `drawfont`: the font slot drawstring uses (0, the default, if it has none) */
+function csqcDrawfont(): number {
+  return csqc.drawfont >= 0 ? qcvm.prGlobalsFloat[csqc.drawfont] : 0;
 }
 
 function csqcPic(parm: number): GLPic | null {
@@ -1373,6 +1427,7 @@ function csqcBuiltins(): Builtin[] {
       csqcInputRows,
       csqcNetRows,
       csqcPolyRows,
+      csqcFontRows,
       csqcSkinRows,
       csqcDeltaRows,
       csqcUriRows,
@@ -1563,6 +1618,7 @@ export function clLoadCSProgsFrom(
     // runs only for the server's own program: it could hide a server's text
     csqc.parse_stuffcmd = csqc.full ? csqcFunction("CSQC_Parse_StuffCmd") : 0;
     csqc.cltime = csqcFloatGlobal("cltime");
+    csqc.drawfont = csqcFloatGlobal("drawfont");
     csqc.clframetime = csqcFloatGlobal("clframetime");
     csqc.intermission = csqcFloatGlobal("intermission");
     csqc.intermission_time = csqcFloatGlobal("intermission_time");
@@ -1689,6 +1745,7 @@ function clClearCSProgs(): void {
   csqcPolyClear();
   scenePolyClear();
   csqcTargetClear();
+  csqcFontClear();
   clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;

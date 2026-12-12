@@ -56,7 +56,7 @@ import {
   cvarVariableValue,
 } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { prGlobalStruct, qcvm } from "./progs_state.ts";
+import { clQcvm, prGlobalStruct, qcvm } from "./progs_state.ts";
 import {
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
@@ -451,7 +451,7 @@ export const pr_checkextension = new Cvar("pr_checkextension", "1");
  * The extension names Ironwail knows (progs.h QCEXTENSIONS_ALL, in its order;
  * pr_exec.c pr_extnames). Index 0 is the standard instruction set. The
  * builtin table tags each extension builtin with one of these. checkextension
- * answers from `prQcextensions`, not from this list.
+ * answers from `prQcextensions` (the server) or `prClientQcextensions`, not from this list.
  */
 export const prExtnames = [
   "STD_QC",
@@ -570,8 +570,25 @@ export const prQcextensions: readonly QcExtension[] = [
   qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),
 ];
 
+/**
+ * The extensions the client program's checkextension offers: the server's
+ * list and the names only the client has the builtins of. A name is offered
+ * only while every builtin it lists is bound in the asking VM, so the
+ * server's names the client program doesn't bind answer 0 there. As in FTEQW,
+ * whose CSQC answers from its own list.
+ * @see FTEQW engine/common/pr_bgcmd.c QSG_Extensions
+ */
+export const prClientQcextensions: readonly QcExtension[] = [
+  ...prQcextensions,
+  qcExtension("DP_GFX_FONTS", [356, 357]),
+  qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
+];
+
 const prQcextensionIndex = new Map<string, QcExtension>(
   prQcextensions.map((e) => [e.name, e]),
+);
+const prClientQcextensionIndex = new Map<string, QcExtension>(
+  prClientQcextensions.map((e) => [e.name, e]),
 );
 
 function prExtensionGateOpen(gate: QcExtensionGate): boolean {
@@ -593,7 +610,8 @@ function prExtensionGateOpen(gate: QcExtensionGate): boolean {
 /**
  * float(string extname) checkextension = #99
  *
- * As Quakespasm-Spiked, for the names in `prQcextensions`: true when the
+ * As Quakespasm-Spiked, for the names in `prQcextensions` (the client's
+ * program: `prClientQcextensions`): true when the
  * name's gate is open (not the rerelease's progs; entities that carry alpha
  * or scale), every builtin it promises is bound in the asking VM (the
  * client's has fewer), and its `pr_ext_<name>` cvar, made on the first
@@ -627,7 +645,8 @@ export function pfCheckextension(): void {
 }
 
 function prOffersExtension(name: string): boolean {
-  const ext = prQcextensionIndex.get(name);
+  const ext = (qcvm === clQcvm ? prClientQcextensionIndex : prQcextensionIndex)
+    .get(name);
   if (ext === undefined || prExtensionGateOpen(ext.gate) === false) {
     return false;
   }
