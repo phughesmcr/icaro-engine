@@ -124,7 +124,13 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
   rGetPlayerSkin(playernum, paliashdr, entity.skinnum);
 }
 
-function buildPlayerSkin(
+/**
+ * A copy of skin `skinnum` of the header with the top and bottom colours of
+ * `colors` (the top colour in the high nibble, the bottom in the low), for
+ * the caller to keep and dispose.
+ * @see WinQuake/gl_rmisc.c R_TranslatePlayerSkin
+ */
+export function buildPlayerSkin(
   paliashdr: RenderAliasHeader,
   skinnum: number,
   colors: number,

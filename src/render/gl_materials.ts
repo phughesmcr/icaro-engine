@@ -29,6 +29,7 @@ import {
   cameraNear,
   clamp,
   color,
+  convertColorSpace,
   cubeTexture,
   densityFogFactor,
   Discard,
@@ -1966,13 +1967,28 @@ export function glCreatePolyBlendMaterial(): MeshBasicNodeMaterial {
  * the page holds the bytes as they are and the pass draws them to the canvas
  * with no colour conversion (gl_draw2d.ts), so the blend unit works on the
  * encoded values, as GLQuake's did.
+ *
+ * blend is a D2D_BLEND_* mode (core/draw/draw2d.ts): 1 adds, 2 multiplies the
+ * target (FTE's DRAWFLAG_ADD and DRAWFLAG_MODULATE).
  */
 export function glCreateDraw2DMaterial(
   map: THREE.Texture,
   uSize: Vec2Uniform,
+  blend = 0,
+  target = false,
 ): NodeMaterial {
   const material = new NodeMaterial();
   material.transparent = true;
+  if (blend === 1) {
+    material.blending = THREE.AdditiveBlending;
+  } else if (blend === 2) {
+    material.blending = THREE.CustomBlending;
+    material.blendEquation = THREE.AddEquation;
+    material.blendSrc = THREE.DstColorFactor;
+    material.blendDst = THREE.ZeroFactor;
+    material.blendSrcAlpha = THREE.ZeroFactor;
+    material.blendDstAlpha = THREE.OneFactor;
+  }
   material.depthTest = false;
   material.depthWrite = false;
   material.toneMapped = false;
@@ -1988,11 +2004,27 @@ export function glCreateDraw2DMaterial(
   );
 
   const texel: TexNode = texture(map, attribute("uv", "vec2"));
-  const c = texel.mul(attribute("color", "vec4"));
+  const c = (target ? targetBytes(texel) : texel).mul(
+    attribute("color", "vec4"),
+  );
   material.fragmentNode = c;
 
   material.userData = { quakeKind: "draw2d" };
   return material;
+}
+
+/**
+ * A render target's texel as the bytes a page of texels has: the target
+ * holds the scene's colours as the canvas would, and samples as linear, so the
+ * encoding the canvas applies is put back. A 2D page's bytes are drawn as they
+ * are.
+ */
+function targetBytes(texel: TexNode): TexNode {
+  return convertColorSpace(
+    texel,
+    THREE.LinearSRGBColorSpace,
+    THREE.SRGBColorSpace,
+  ) as unknown as TexNode;
 }
 
 /** Alias model ground-plane shadow material (glDrawAliasShadow). */
@@ -2007,5 +2039,45 @@ export function glCreateShadowMaterial(): MeshBasicNodeMaterial {
   });
   material.lights = false;
   material.userData = { quakeKind: "shadow" };
+  return material;
+}
+
+/**
+ * The material of a run of the scene's polygons (gl_scenepoly.ts): a page's
+ * texels (or none: a flat colour) times the vertex colour, in the view, tested
+ * against the depth buffer and not written to it. blend is a D2D_BLEND_*
+ * mode (see glCreateDraw2DMaterial). The bytes are drawn as they are, as the
+ * 2D pass does, so a program's colours look as they do in 2D.
+ */
+export function glCreateScenePolyMaterial(
+  map: THREE.Texture | null,
+  blend: number,
+  twoSided: boolean,
+): NodeMaterial {
+  const material = new NodeMaterial();
+  material.transparent = true;
+  material.depthTest = true;
+  material.depthWrite = false;
+  material.toneMapped = false;
+  material.fog = false;
+  // Quake's faces are clockwise seen from the front, which three's BackSide
+  // draws (GLQuake culls GL_FRONT)
+  material.side = twoSided ? THREE.DoubleSide : THREE.BackSide;
+  if (blend === 1) {
+    material.blending = THREE.AdditiveBlending;
+  } else if (blend === 2) {
+    material.blending = THREE.CustomBlending;
+    material.blendEquation = THREE.AddEquation;
+    material.blendSrc = THREE.DstColorFactor;
+    material.blendDst = THREE.ZeroFactor;
+    material.blendSrcAlpha = THREE.ZeroFactor;
+    material.blendDstAlpha = THREE.OneFactor;
+  }
+
+  const color = attribute("color", "vec4");
+  material.fragmentNode = map === null ?
+    color :
+    (texture(map, attribute("uv", "vec2")) as TexNode).mul(color);
+  material.userData = { quakeKind: "scenepoly" };
   return material;
 }
