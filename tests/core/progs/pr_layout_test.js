@@ -84,6 +84,12 @@ function layoutProgs(crc, { lacks = [], wrongType = false } = {}) {
     return g;
   };
   const customField = fieldGlobal("custom", 3);
+  // a second def of the same global (as a vector's `_x`): relocated once
+  p.globaldefs.push({
+    type: ev_field,
+    ofs: customField,
+    name: p.string(".custom2"),
+  });
   const nextthinkField = fieldGlobal("nextthink", 7);
   const originYField = fieldGlobal("origin_y", 21);
 
@@ -137,6 +143,8 @@ Deno.test("a header kind is known by its CRC", () => {
   assertEqual(prHeaderKind(PROGHEADER_CRC_FTE_CSQC, CRC), "fte", "FTE's");
   assertEqual(prHeaderKind(PROGHEADER_CRC_DP_CSQC, CRC), "dp", "DarkPlaces'");
   assertEqual(prHeaderKind(54730, CRC), null, "QuakeWorld's");
+  assertEqual(prHeaderKind(10020, CRC), null, "MenuQC's");
+  assertEqual(prHeaderKind(60055, CRC), "fte", "a mod's own system defs");
 });
 
 for (

@@ -54,8 +54,26 @@ export const PROGHEADER_CRC_DP_CSQC = 52195;
 export type PrHeaderKind = "profile" | "fte" | "dp";
 
 /**
+ * The header CRCs of server game code and of menu progs, which no client
+ * program is built against: FTE runs them only as "simple CSQC", which
+ * Icaro does not.
+ */
+const SERVER_CRCS = new Set([
+  5927, // NetQuake
+  54730, // QuakeWorld
+  26940, // the pre-release
+  32401, // Tenebrae
+  38488, // Hexen II
+  26905, // Hexen II Mission Pack
+  14046, // Hexen II demo
+  10020, // MenuQC
+]);
+
+/**
  * The kind of a client program's header, or null when the engine doesn't run
- * its CRC. FTE accepts these two besides the simple-CSQC ones.
+ * its CRC: those of server game code. As FTE does, any other is run with its
+ * globals and fields found by name, and its kind is FTE's: a csprogs compiled
+ * against an older or a mod's own copy of the system defs has its own CRC.
  * @see FTEQW engine/client/pr_csqc.c CSQC_CheckHeaderCrc
  */
 export function prHeaderKind(
@@ -63,9 +81,9 @@ export function prHeaderKind(
   profileCrc: number,
 ): PrHeaderKind | null {
   if (crc === profileCrc) return "profile";
-  if (crc === PROGHEADER_CRC_FTE_CSQC) return "fte";
   if (crc === PROGHEADER_CRC_DP_CSQC) return "dp";
-  return null;
+  if (SERVER_CRCS.has(crc)) return null;
+  return "fte";
 }
 
 /** progdefs' [name, offset, type] and [name, offset, slots, type] rows */
@@ -152,9 +170,14 @@ export function prRelocateFields(file: ProgsFile): number {
     def.ofs = relocate(def.ofs);
     slots = Math.max(slots, def.ofs + defSlots(def));
   }
+  // a vector's `_x` def and the def of the whole share a global: once
   const ints = new Int32Array(file.globals);
+  const done = new Set<number>();
   for (const def of globaldefs) {
-    if ((def.type & ~DEF_SAVEGLOBAL) !== ev_field) continue;
+    if ((def.type & ~DEF_SAVEGLOBAL) !== ev_field || done.has(def.ofs)) {
+      continue;
+    }
+    done.add(def.ofs);
     ints[def.ofs] = relocate(ints[def.ofs]);
   }
   // the slots the program reserved past its last def
