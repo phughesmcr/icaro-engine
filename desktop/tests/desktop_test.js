@@ -90,7 +90,7 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
     "-game",
     "-renderer",
     "dx12",
-    "-window",
+    "-nonsense",
     "stray",
   ]);
   assertJson(parsed.argv, ["icaro"], "argv");
@@ -98,9 +98,36 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
   assertJson(parsed.messages, [
     "-game needs a value",
     'Ignoring renderer "dx12" (expected webgpu, webgl)',
-    "Ignoring argument -window",
+    "Ignoring argument -nonsense",
     "Ignoring argument stray",
   ], "messages");
+});
+
+Deno.test("desktop args: window size, console height, and accepted video flags", () => {
+  const a = Desktop_ParseArgs([
+    "-window",
+    "-width",
+    "1024",
+    "-height",
+    "600",
+    "-bpp",
+    "32",
+    "-conwidth",
+    "640",
+    "-conheight",
+    "300",
+  ]);
+  assertJson([a.width, a.height], [1024, 600], "size");
+  assertJson(a.startupCommands, ["scr_conheight 300"], "conheight");
+  assertJson([a.argv, a.messages], [["icaro"], []], "rest");
+  const b = Desktop_ParseArgs(["-width", "800"]);
+  assertJson([b.width, b.height], [800, 600], "height from width");
+  const c = Desktop_ParseArgs(["-height", "600"]);
+  assertJson([c.width, c.height], [800, 600], "width from height");
+  const d = Desktop_ParseArgs(["-width", "10", "-conheight", "100", "-bpp"]);
+  assertJson([d.width, d.height], [null, null], "bad size");
+  assertJson(d.startupCommands, [], "bad conheight");
+  assertJson(d.messages.length, 3, "messages");
 });
 
 Deno.test("desktop args: -basedir defaults base to id1 unless -base overrides", () => {
@@ -878,6 +905,11 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
       createdOpts.webPreferences,
       { ...DESKTOP_WEB_PREFERENCES, preload: DESKTOP_PRELOAD_PATH },
       "hardened webPreferences used",
+    );
+    assertJson(
+      [createdOpts.width, createdOpts.height],
+      [1280, 800],
+      "default window size",
     );
     assert(beforeSendHook !== null, "token injector registered");
     assertJson(windowOpenHandler(), { action: "deny" }, "popups denied");

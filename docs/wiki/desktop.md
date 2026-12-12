@@ -21,6 +21,7 @@ in a sandboxed window. `deno task desktop` builds and opens it.
 | Command-line flags and `+` commands | id | partial | a fixed list of flags; others are ignored with a message |
 | `game <dir>` while running | QS, IW | missing | says to restart with `-game` |
 | `-renderer`, `-certhash` | Icaro | done | |
+| `-width`, `-height` (window size), `-conheight` (`scr_conheight`); `-window`, `-conwidth`, `-bpp` accepted | id, QS | done | the desktop window already starts windowed; the browser has no equivalent, so no URL parameters |
 | Installers or packaged builds | Icaro | missing | no packager is set up |
 
 ## Open issues
