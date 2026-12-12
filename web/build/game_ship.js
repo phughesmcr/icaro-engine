@@ -1,5 +1,5 @@
-// Whether a fork's own game directory may ship with the client build
-// (build.js --game <game>, GAMEDEV.md), and its paks if so: the paks of
+// Whether a game directory may ship with the client build
+// (build.js --game <game>, web/worker/README.md), and its paks if so: the paks of
 // <data>/icaro/<game>/, the one thing ever copied from the data folder, to
 // static/icaro/<game>/pakN.pak (Client_GamePakPath), and the game named in
 // dist/index.html so the page plays it by default (bundle.js Client_GamePage).

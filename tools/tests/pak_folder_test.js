@@ -84,7 +84,7 @@ Deno.test("pak folder: the engine reads it, and packing in place twice gives the
 
 Deno.test("pak folder: never into the repository, a path through a link included", async () => {
   await withFolder(async (dir) => {
-    assert(PakFolder_IsInside(ROOT + "templates/x.pak", ROOT), "below it");
+    assert(PakFolder_IsInside(ROOT + "base/x.pak", ROOT), "below it");
     assert(PakFolder_IsInside(ROOT, ROOT), "the root itself");
     assert(!PakFolder_IsInside(dir + "/x.pak", ROOT), "a temporary folder");
     assert(!PakFolder_IsInside(ROOT + "../x.pak", ROOT), "beside it");

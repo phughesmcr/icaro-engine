@@ -31,7 +31,8 @@ around it. Search paths are on [platform](platform.md), downloads on
 | LibreQuake, the free stand-in for id's data | Icaro | done | #264, #266 |
 | A game chosen by its content's `icaro-module.txt` | Icaro | done | #692, #704 |
 | Icaro's own module and the shared menu screens | Icaro | done | #700, #702 |
-| A fork's game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game`, see GAMEDEV |
+| A game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game` |
+| A guide and starter template for making a game in a fork | Icaro | parked | #1118; `GAMEDEV.md` and `templates/game/`, on the `archive/fork-route` branch until the engine is a package |
 | Adding a game on Icaro's base in Options, Game data | Icaro | missing | the panel handles mods of id's data only |
 | Game directory names with a dot (`-game alk1.2`, `?game=alk1.2`), as QuakeSpasm's `COM_InitFilesystem` takes | QS | done | still refused: a leading or trailing `.`, `..`, `/`, `\`, `:` and names over 32 characters |
 
@@ -47,7 +48,7 @@ What is still Quake's, whichever module runs:
 - The room menu wants episodes, so Icaro's module has one, "All levels".
 - `maps` leaves out maps of 32 KB or less, as QuakeSpasm does, so a game's
   small maps are missed.
-- The launcher's wording and the LibreQuake installer: a fork edits them.
+- The launcher's wording and the LibreQuake installer: a game can't change them.
 
 Content not covered:
 
@@ -125,8 +126,8 @@ Content not covered:
 
 | Project | Status | Notes |
 | --- | --- | --- |
-| The browser and the dedicated server take the game from their caller | missing | useful to forks by itself; the headless host already does |
-| The engine as a package: a stated interface, exports, a built library | not planned | the interface needs a real second game |
+| The browser and the dedicated server take the game from their caller | missing | a step towards the package; the headless host already does |
+| The engine as a package: a stated interface, exports, a built library, and a manifest per game that the hosts read | decided | #1118; the goal since 2026-12-12, in place of forks; not yet planned in steps |
 | A Hexen II game profile | later | needs its own design ([protocol-design](../design/protocol-design.md)) |
 
 ## LibreQuake
@@ -162,7 +163,6 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 
 ## Design notes
 
-[GAMEDEV](../../GAMEDEV.md) (making a game in a fork);
 [engine-interfaces](../design/engine-interfaces.md) §2.7 (`GameModule`);
 [architecture-plan](../architecture-plan.md#measured-again-1011-2026-12-07)
 (how far Icaro is from Quake);

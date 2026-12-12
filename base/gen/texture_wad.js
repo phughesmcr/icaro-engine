@@ -1,6 +1,6 @@
 // deno task wad [out.wad]: writes icaro.wad, a WAD2 of Icaro's own map
 // textures (maptex.js: icaro_floor, icaro_wall, trigger, skip), for a map
-// compiler such as ericw-tools' qbsp (GAMEDEV.md, templates/game/README.md).
+// compiler such as ericw-tools' qbsp.
 // It goes to <data folder>/icaro/icaro.wad (the data folder is
 // gamedata/data_dir.ts's: $ICARO_DATA, else ~/.quake) unless an output path is
 // given; like a pak it is never committed, so it refuses a path in the

@@ -55,15 +55,6 @@ function readWad(wad) {
   return lumps;
 }
 
-/** The texture names on the brush faces of a .map's source */
-function mapTextures(source) {
-  const names = new Set();
-  for (const m of source.matchAll(/^\s*\(.*\)\s*\(.*\)\s*\(.*\)\s+(\S+)/gm)) {
-    names.add(m[1]);
-  }
-  return names;
-}
-
 Deno.test("texture wad: the same bytes on every build", () => {
   const a = TextureWad_Build();
   const b = TextureWad_Build();
@@ -113,20 +104,6 @@ Deno.test("texture wad: each lump is a miptex with its four mips", () => {
   }
 });
 
-Deno.test("texture wad: the starter template's map uses only its textures", () => {
-  const source = readFileSync(ROOT + "templates/game/maps/start.map", "utf8");
-  assert(
-    /^"wad" "icaro\.wad"$/m.test(source),
-    "the worldspawn names icaro.wad",
-  );
-  const inWad = new Set(readWad(TextureWad_Build()).map((l) => l.name));
-  const used = mapTextures(source);
-  assert(used.size > 0, "the map has faces");
-  for (const name of used) {
-    assert(inWad.has(name), name + " is in icaro.wad");
-  }
-});
-
 Deno.test("texture wad: written to a file, never into the repository", () => {
   assertEqual(TEXTURE_WAD_PATH, "icaro/icaro.wad", "under the data folder");
   const dir = Deno.makeTempDirSync({ prefix: "icaro-texture-wad-" });
@@ -137,7 +114,7 @@ Deno.test("texture wad: written to a file, never into the repository", () => {
     assertEqual(wad.length, size, "size");
     assertEqual(wad.length, TextureWad_Build().length, "the built bytes");
 
-    const inRepo = ROOT + "templates/icaro.wad";
+    const inRepo = ROOT + "base/icaro.wad";
     assertThrows(
       () => TextureWad_Write(inRepo),
       /in the repository/,

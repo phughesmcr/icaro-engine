@@ -12,17 +12,13 @@ data is included: the launcher starts Icaro's own small base content, offers
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) (free), and takes
 your own Quake paks, which stay in your browser.
 
-## Quickstart to making your own games with Icaro
+## Making your own game
 
-Fork this repository on GitHub, clone your fork, and open it with your coding
-agent (Claude Code, Codex, Cursor or another). Then paste:
-
-```text
-Read GAMEDEV.md in this repository, then help me make and deploy my own game with Icaro.
-```
-
-[GAMEDEV.md](GAMEDEV.md) tells the agent how a game is made, run, checked and
-shipped on the engine, and what isn't possible yet. You can read it too.
+Not supported yet. Icaro is becoming a package that a game depends on, with a
+manifest that says which game it is ([docs/vision.md](docs/vision.md)); until
+then, quake.anglezarke.games and its servers are the engine's showcase. The
+guide to making a game in a fork, and its starter game directory, are parked on
+the `archive/fork-route` branch (`git show 2bf3027:GAMEDEV.md`).
 
 ## Quick start for engine work
 
@@ -73,7 +69,6 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   (`base/gen/`) and their tests (`base/tests/`).
 - `gamedata/`: where game data is on this machine, and the LibreQuake download
   (`deno task fetch-data`). Code only: the data itself is outside the repository.
-- `templates/game/`: a starter game directory to copy (`GAMEDEV.md`).
 - `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
 - `tests/`: Deno tests for the engine's logic, in folders that mirror `src/`
   (tests of several modules at once at the top), the network tests (`net/`)

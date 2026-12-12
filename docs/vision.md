@@ -11,12 +11,16 @@ suite an engine could have. Quake is the first game module on the engine, not
 the engine itself (see
 [architecture-plan.md](architecture-plan.md#target-2026-12)).
 
-Today a game is made in a fork, with its own content and, if it needs one, its
-own game module ([GAMEDEV.md](../GAMEDEV.md)). It uses Quake's formats and
-QuakeC. The engine isn't a package that games can depend on yet: the browser and
-the dedicated server choose only from the modules built in, the launcher still
-speaks of Quake, and no interface is promised to stay the same
-([what is left](architecture-plan.md#measured-again-1011-2026-12-07)).
+The aim is a package that a game depends on, with a manifest of its own that
+says which game it is: its name and look, its content and modules, its servers.
+It isn't one yet: the browser and the dedicated server choose only from the
+modules built in, the launcher still speaks of Quake, and no interface is
+promised to stay the same
+([what is left](architecture-plan.md#measured-again-1011-2026-12-07)). Until it
+is, making a game in a fork isn't a supported route (decided 2026-12-12; its
+guide is parked on the `archive/fork-route` branch), and quake.anglezarke.games
+and its servers are the engine's showcase. A game uses Quake's formats and
+QuakeC.
 
 It began as a JavaScript port of WinQuake (`mrdoob/three-quake`) and aims to be
 a modern source port: the original C is where it started, not a limit on how the
