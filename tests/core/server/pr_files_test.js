@@ -229,8 +229,7 @@ Deno.test("a path with a control character, a dot segment or an empty one is ref
       "a//b",
       "..",
       "a/..",
-      "%2e%2e/x"
-        .replace("%2e%2e", ".."),
+      "../x",
     ]
   ) {
     assertEqual(prFixFileName(name), null, "refused: " + JSON.stringify(name));
