@@ -15,7 +15,9 @@
  * `maxplayers` are the room's. QSS sorts `gamedir` by `cname`, which is a typo
  * there; it sorts by `gamedir` here. A reply is data from a server the player
  * may not trust: at most 256 rooms, 64 characters a string, no control
- * characters, no quotes or semicolons in a `cname`.
+ * characters, no quotes or semicolons in a `cname`. `getextresponse` (#624)
+ * reads FTEQW's queue of out-of-band replies, which a browser has no UDP to
+ * receive: it is bound, and the queue is always empty (the null string).
  *
  * @module
  */
@@ -493,6 +495,15 @@ function pfAddwantedhostcachekey(): void {
   pfGethostcacheindexforkey();
 }
 
+/**
+ * string() getextresponse #624: the next out-of-band reply, or the null string
+ * when there is none, which is always, as a browser has no UDP.
+ * @see FTEQW engine/client/pr_clcmd.c PF_cl_getextresponse
+ */
+function pfGetextresponse(): void {
+  prSetGlobalInt(OFS_RETURN, 0);
+}
+
 /** The builtins this file adds: name, function and number */
 export const csqcHostcacheRows: [string, Builtin, number][] = [
   ["gethostcachevalue", pfGethostcachevalue, 611],
@@ -506,4 +517,5 @@ export const csqcHostcacheRows: [string, Builtin, number][] = [
   ["gethostcachenumber", pfGethostcachenumber, 621],
   ["gethostcacheindexforkey", pfGethostcacheindexforkey, 622],
   ["addwantedhostcachekey", pfAddwantedhostcachekey, 623],
+  ["getextresponse", pfGetextresponse, 624],
 ];

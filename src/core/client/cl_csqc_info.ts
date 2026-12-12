@@ -27,12 +27,11 @@
  *   (`CSQC_InputEvent`), because the browser asks for a user gesture, and
  *   takes at most 16 KB. `setwindowcaption` is cut to 64 characters, with no
  *   control characters, and the title is put back when the program unloads.
- * - Not built: `CSQC_ConsoleLink` (the console has no links), `con_*`
- *   (there is one console, and it is not drawn by a program), the blob forms
- *   of the userinfo and key builtins (they take pointers: PR 27),
- *   `getlocationname` (there are no location files), `getplayerstat` and
- *   `setmousetarget`/`getmousetarget` (`setcursormode` is the mouse's).
- *   `CSIE_PASTE` is commented out in FTEQW itself, so no program has seen it.
+ * - `con_*` and `CSQC_ConsoleLink` are `cl_csqc_con.ts`, the blob forms of
+ *   the info builtins `cl_csqc_blob.ts`, `getlocationname` `cl_csqc_loc.ts`
+ *   and `getplayerstat` `cl_csqc.ts`. `CSIE_PASTE` is not built: FTEQW's code
+ *   for it in the client program is commented out (its menu program's is
+ *   live), so no client program has seen it.
  *
  * @module
  */
@@ -266,7 +265,7 @@ export function csqcInfoKeyPress<T>(down: boolean, fn: () => T): T {
 // the player's own info
 
 /** The value of a local userinfo key, or "" for one NetQuake doesn't have */
-function localInfo(key: string): string {
+export function csqcLocalInfo(key: string): string {
   switch (key) {
     case "name":
       return cvarVariableString("_cl_name");
@@ -290,7 +289,7 @@ function localInfo(key: string): string {
 function pfGetlocaluserinfo(): void {
   prSetGlobalInt(
     OFS_RETURN,
-    prSetTempString(localInfo(prGlobalString(OFS_PARM1))),
+    prSetTempString(csqcLocalInfo(prGlobalString(OFS_PARM1))),
   );
 }
 
@@ -332,8 +331,15 @@ function mayChange(key: string): boolean {
  * @see FTEQW engine/client/pr_csqc.c PF_cl_setlocaluserinfo
  */
 function pfSetlocaluserinfo(): void {
-  const key = prGlobalString(OFS_PARM1).toLowerCase();
-  const value = prGlobalString(OFS_PARM2);
+  csqcSetLocalInfo(prGlobalString(OFS_PARM1), prGlobalString(OFS_PARM2));
+}
+
+/**
+ * Sets a local userinfo key as `setlocaluserinfo` does, and its blob form
+ * (`setlocaluserinfoblob`) with the bytes as text.
+ */
+export function csqcSetLocalInfo(rawKey: string, value: string): void {
+  const key = rawKey.toLowerCase();
   if (mayChange(key) === false) {
     conPrintf('setlocaluserinfo: "%s" can\'t be set by the program\n', key);
     return;

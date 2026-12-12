@@ -16,6 +16,7 @@
  * @module
  */
 import { inputRegisterPort } from "../../platform/ports/input_port.ts";
+import { conPrintf } from "../common/con_print.ts";
 import { vectorCopy } from "../common/mathlib.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { CONTENTS_EMPTY } from "../model/bspfile.ts";
@@ -404,6 +405,29 @@ function pfGetcursormode(): void {
 }
 
 /**
+ * setmousetarget #603: 1 is the delta mouse the game looks with, 2 the
+ * absolute mouse of a held cursor, which `setcursormode` asks for as well.
+ * Another value is refused with a warning (FTEQW stops the program).
+ * @see FTEQW engine/client/pr_clcmd.c PF_cl_setmousetarget
+ */
+function pfSetmousetarget(): void {
+  const target = prGlobalFloat(OFS_PARM0);
+  if (target === 1 || target === 2) {
+    csqcInput.cursor = target === 2;
+  } else {
+    conPrintf("setmousetarget: not a valid destination\n");
+  }
+}
+
+/**
+ * getmousetarget #604: 2 while the program holds the cursor, else 1.
+ * @see FTEQW engine/client/pr_clcmd.c PF_cl_getmousetarget
+ */
+function pfGetmousetarget(): void {
+  prSetGlobalFloat(OFS_RETURN, csqcInput.cursor ? 2 : 1);
+}
+
+/**
  * setsensitivityscaler #346: (scale) the look's scale until the program
  * changes it or the map ends. The mouse, the sticks and a touch's drag are
  * scaled; the keys are not.
@@ -426,6 +450,8 @@ inputRegisterPort({
 export const csqcInputRows: [string, Builtin, number][] = [
   ["setcursormode", pfSetcursormode, 343],
   ["getcursormode", pfGetcursormode, 0],
+  ["setmousetarget", pfSetmousetarget, 603],
+  ["getmousetarget", pfGetmousetarget, 604],
   ["getinputstate", pfGetinputstate, 345],
   ["setsensitivityscaler", pfSetsensitivityscaler, 346],
   ["setsensitivityscale", pfSetsensitivityscaler, 0],
