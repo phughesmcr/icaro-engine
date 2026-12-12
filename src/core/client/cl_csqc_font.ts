@@ -78,23 +78,49 @@ interface FontSize {
   ascent: number;
 }
 
+/**
+ * A font file the backend has been given, and the glyphs made from it. Faces
+ * outlive the program: a program loaded again finds its glyphs (atlas space is
+ * never given back) and its `FontFace`, whose family name stays taken.
+ */
+interface Face {
+  family: string;
+  /** "loading" until the backend has the file */
+  state: "loading" | "ready" | "failed";
+  sizes: Map<number, FontSize>;
+}
+
 interface CsqcFont {
   name: string;
   /** what loadfont was given, to answer the same call again with the same font */
   request: string;
-  family: string;
-  /** "loading" until the backend has the file */
-  state: "loading" | "ready" | "failed";
+  face: Face;
   sizes: FontSize[];
 }
 
 let backend: FontBackend | null = null;
 const fonts: (CsqcFont | undefined)[] = new Array(CSQC_FONT_SLOTS);
+const faces = new Map<string, Face>();
 let _serial = 0;
 
 /** Sets what loads fonts; null in a build with none (the character set is used) */
 export function csqcFontSetBackend(b: FontBackend | null): void {
+  if (b !== backend) {
+    // the faces were the old backend's
+    faces.clear();
+    fonts.fill(undefined);
+  }
   backend = b;
+}
+
+/** The size of a face, made once */
+function faceSize(face: Face, px: number): FontSize {
+  let size = face.sizes.get(px);
+  if (size === undefined) {
+    size = { px, glyphs: [], ascent: 0 };
+    face.sizes.set(px, size);
+  }
+  return size;
 }
 
 /** The slot of the font named name (not 0's default), or -1 */
@@ -138,48 +164,56 @@ export function csqcFontLoad(
     return slot;
   }
 
-  const list: FontSize[] = [];
-  for (const token of sizes.split(/\s+/)) {
-    const px = Number.parseInt(token, 10);
-    // `scale=`, `outline=` and the like are FTEQW's options: ignored
-    if (token.includes("=") || !(px >= 4 && px <= 256)) continue;
-    if (list.length < CSQC_FONT_SIZES) {
-      list.push({ px, glyphs: [], ascent: 0 });
-    }
-  }
-  if (list.length === 0) list.push({ px: 16, glyphs: [], ascent: 0 });
-  list.sort((a, b) => a.px - b.px);
-
-  const font: CsqcFont = {
-    name,
-    request,
-    family: "icaro-csqc-" + _serial++,
-    state: "loading",
-    sizes: list,
-  };
-  fonts[slot] = font;
-
   // the face name is a file, with the face's options after a "?" left off
   const base = facename.split(/[:?]/)[0];
   let file: ArrayBuffer | null = null;
+  let path = base;
   for (const candidate of [base, base + ".ttf", base + ".otf"]) {
     file = comLoadFile(candidate);
-    if (file !== null) break;
+    if (file !== null) {
+      path = candidate;
+      break;
+    }
   }
+  if (file === null) conPrintf("loadfont: no font file %s\n", base);
+
+  let face: Face | undefined = file !== null && backend !== null ?
+    faces.get(path + "\0" + file.byteLength) :
+    undefined;
   if (file === null || backend === null) {
-    font.state = "failed";
-    if (file === null) conPrintf("loadfont: no font file %s\n", base);
-    return slot;
+    face = { family: "", state: "failed", sizes: new Map() };
+  } else if (face === undefined) {
+    const made: Face = {
+      family: "icaro-csqc-" + _serial++,
+      state: "loading",
+      sizes: new Map(),
+    };
+    face = made;
+    faces.set(path + "\0" + file.byteLength, made);
+    backend.load(new Uint8Array(file), made.family).then((ok) => {
+      made.state = ok ? "ready" : "failed";
+      if (!ok) conPrintf("loadfont: %s can't be used\n", base);
+    }, (e) => {
+      made.state = "failed";
+      conPrintf("loadfont: %s: %s\n", base, String(e));
+    });
   }
-  backend.load(new Uint8Array(file), font.family).then((ok) => {
-    if (fonts[slot] !== font) return;
-    font.state = ok ? "ready" : "failed";
-    if (!ok) conPrintf("loadfont: %s can't be used\n", base);
-  }, (e) => {
-    if (fonts[slot] !== font) return;
-    font.state = "failed";
-    conPrintf("loadfont: %s: %s\n", base, String(e));
-  });
+
+  const list: FontSize[] = [];
+  const seen = new Set<number>();
+  for (const token of sizes.split(/\s+/)) {
+    const px = Number.parseInt(token, 10);
+    // `scale=`, `outline=` and the like are FTEQW's options: ignored
+    if (token.includes("=") || !(px >= 4 && px <= 256) || seen.has(px)) {
+      continue;
+    }
+    seen.add(px);
+    if (list.length < CSQC_FONT_SIZES) list.push(faceSize(face, px));
+  }
+  if (list.length === 0) list.push(faceSize(face, 16));
+  list.sort((a, b) => a.px - b.px);
+
+  fonts[slot] = { name, request, face, sizes: list };
   return slot;
 }
 
@@ -188,7 +222,7 @@ function usable(slot: number): CsqcFont | null {
   slot = Math.trunc(slot);
   if (slot < 1 || slot >= CSQC_FONT_SLOTS || backend === null) return null;
   const font = fonts[slot];
-  return font !== undefined && font.state === "ready" ? font : null;
+  return font !== undefined && font.face.state === "ready" ? font : null;
 }
 
 /** The loaded size nearest the height asked for */
@@ -206,7 +240,7 @@ function glyphOf(font: CsqcFont, size: FontSize, code: number): GlyphEntry {
   if (code < FIRST || code > LAST) code = 63; // ?
   let g = size.glyphs[code];
   if (g === undefined) {
-    const raster = backend!.glyph(font.family, size.px, code);
+    const raster = backend!.glyph(font.face.family, size.px, code);
     if (raster === null) {
       g = { image: null, left: 0, top: 0, advance: size.px * 0.5 };
     } else {
@@ -243,7 +277,9 @@ export function csqcFontDraw(
   const font = usable(slot);
   if (font === null) return false;
   const size = nearest(font, h);
-  if (size.ascent === 0) size.ascent = backend!.ascent(font.family, size.px);
+  if (size.ascent === 0) {
+    size.ascent = backend!.ascent(font.face.family, size.px);
+  }
   const sx = w / size.px;
   const sy = h / size.px;
   const color = drawPackColor(rgb, alpha);
@@ -294,7 +330,6 @@ export function csqcFontWidth(
 /** Drops every font, when the program unloads */
 export function csqcFontClear(): void {
   fonts.fill(undefined);
-  _serial = 0;
 }
 
 /**

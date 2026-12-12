@@ -624,7 +624,8 @@ PR 17 as built (`cl_csqc_font.ts`, `platform/browser/font_canvas.ts`):
 - Each glyph is drawn once, at the loaded size nearest the line's height, on a
   canvas and kept as a picture in the 2D atlas; `drawstring`'s size scales it.
   Until the file has loaded, and for a face that fails to, the character set
-  is drawn.
+  is drawn. The face and its glyphs outlive the program (atlas space is never
+  given back), so a program loaded again reuses them.
 - `drawfont` is read as a float global when the program loads. Slot 0 is the
   character set.
 - Deviations: the `scale=`, `outline=`, `blur=` and `voffset=` options and

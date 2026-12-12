@@ -2459,6 +2459,12 @@ Deno.test("csqc fonts: loadfont makes a slot findfont finds, drawn from the file
       -1,
       "slot 0 is the character set",
     );
+    // a program loaded again finds the face and its glyphs, not a second family
+    csqcFontClear();
+    assertEqual(csqcFontFind("mono"), -1, "cleared");
+    assertEqual(csqcFontLoad("mono", "fonts/test", "16 32", -1), 1);
+    assertEqual(made.length, 1, "the face is loaded once");
+    assertEqual(csqcFontWidth(1, 16, 16, "ab", 0), 16, "ready at once");
   } finally {
     csqcFontClear();
     csqcFontSetBackend(null);
