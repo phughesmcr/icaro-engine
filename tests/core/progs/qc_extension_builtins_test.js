@@ -1503,3 +1503,18 @@ Deno.test("asking for DP_EF_RED stops the translation and EX_EXTENDED_EF", () =>
     restore();
   }
 });
+
+Deno.test("checkextension on the server does not offer the client-only names", () => {
+  const restore = setup();
+  const restoreExt = extState();
+  try {
+    assertEqual(
+      offered(["DP_GFX_FONTS", "FTE_QC_CUSTOMSKINS"]).length,
+      0,
+      "the client's names",
+    );
+  } finally {
+    restoreExt();
+    restore();
+  }
+});
