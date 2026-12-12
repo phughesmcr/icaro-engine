@@ -37,6 +37,32 @@ do; `seta` from Quakespasm-Spiked.
 | `sv_protocol` | IW, QS | not planned | the server speaks only `PROTOCOL_ICARO` (`pr_edict.ts`); protocols 15, 666 and 999 are read for demos only |
 | `imagelist`, `imagedump` | QS, IW | not planned | |
 
+## Commands
+
+Console commands that a reference engine registers and Icaro doesn't. It comes from comparing the
+[quakewiki list](https://quakewiki.org/wiki/List_of_console_commands) and the
+`Cmd_AddCommand` names of Ironwail, QuakeSpasm and FTEQW with Icaro's
+`cmdAddCommand` names (December 2026; names only, not each command's
+behaviour). Sources: id (WinQuake/GLQuake), QS, IW, FTE. `if`, `serverinfo`,
+`sv_protocol` and `vid_fullscreen`/`vid_windowed` are in Features.
+
+| Command | From | Status | Notes / PR |
+| --- | --- | --- | --- |
+| `cd` | id, QS | not planned | #1075; drives a CD drive. `music`, `music_loop`, `music_pause`, `music_resume`, `music_stop` and `music_jump` play the soundtrack, as in Ironwail, which has no `cd` either (`cd_audio.ts`) |
+| `ban` | id | not planned | #1075; id builds `NET_Ban_f` only with `BAN_TEST`. A client's `ban` line passes the server's filter as it did in id (`sv_user.ts`) |
+| `vid_describecurrentmode`, `vid_describemode`, `vid_describemodes`, `vid_forcemode`, `vid_nummodes`, `vid_testmode`, `vid_unlock` | id, IW | not planned | #1075; list or set a video mode. A browser has none |
+| `joyadvancedupdate` | id | not planned | #1075; Windows joystick set-up. `joy_*` cvars and the Gamepad API cover it |
+| `test`, `test2` | id | not planned | #1075; debug stubs |
+| `envmap` | id | missing | #1075; GLQuake's cube-map capture, for skyboxes. Needs a render-to-cube path |
+| `vid_restart` | IW | missing | #1075; low value; not checked how Icaro applies video cvars |
+| `gl_info`, `hunk_print` | QS, IW | missing | #1075; renderer and heap reports. A web version would print the adapter and heap size; low value |
+| `gl_describetexturemodes`, `maps_mod`, `menu_gamepad` | QS, IW | unchecked | #1075; the comparison found no registration; low value |
+| `skies`, `skywind*`, `r_showbboxes_filter*` | IW | missing | #1075; sky and bounding-box tooling; low value |
+| `setinfo`, `fullinfo`, `localinfo` | FTE | missing | #1075; as `serverinfo`: no known content needs them |
+| `cprint` | FTE | missing | #1075; exists only as a CSQC builtin (`cl_csqc.ts`) |
+| `rcon`, `setpass`, `ignore`, `sayone`, `demolist`, `easyrecord` | FTE | not planned | #1075; remote console, chat and demo management for FTE's QuakeWorld-style servers; low value here |
+| QC debugger (`breakpoint*`, `watchpoint*`, `decompile`), QTV and MVD, SQL, VoIP | FTE | not planned | #1075; tooling or features for FTE's own platform |
+
 ## Open issues
 
 - The Maps and Mods menus' rows are small to tap in portrait, about 16-20 CSS
