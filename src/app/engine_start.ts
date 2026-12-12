@@ -112,6 +112,8 @@ import {
 } from "../platform/browser/autosave.ts";
 import { hostHiddenInit } from "../platform/browser/host_hidden.ts";
 import { udInit, udMountPaks } from "../platform/browser/userdata.ts";
+import { fontCanvasBackend } from "../platform/browser/font_canvas.ts";
+import { csqcFontSetBackend } from "../core/client/cl_csqc_font.ts";
 import { webmcp, webMcpSync } from "../platform/browser/webmcp.ts";
 import type { WebMCPApi } from "../platform/browser/webmcp.ts";
 import {
@@ -534,6 +536,7 @@ export async function engineStart(
   }
   perfMeasure("host-init", "host-init-start");
   udInit();
+  csqcFontSetBackend(fontCanvasBackend); // CSQC's loadfont
 
   // Remove loading overlay
   if (loadingOverlay) {
