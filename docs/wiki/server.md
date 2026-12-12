@@ -30,7 +30,7 @@ server runs NetQuake physics.
 | Per-client entity visibility fields | QSS, FTE | partial | #867; a `viewmodelforclient` entity isn't drawn on its view (N25) |
 | A dropped client's body stays visible (`svc_playerinfo` as a dead player) | QS, IW | done | #1044 |
 | More than 16 player slots | QSS | partial | the client reads 255 (#913); the server hosts 16 |
-| `-dedicated [n]` on the room server (`server/game_server.ts`) | id, QS | done | #PR; the count is C's: 8 when missing or below 1, capped at 16; the desktop app drops the flag with a message (it is a client) |
+| `-dedicated [n]` on the room server (`server/game_server.ts`) | id, QS | done | #1080; the count is C's: 8 when missing or below 1, capped at 16; the desktop app drops the flag with a message (it is a client) |
 | Clipping against rotated brush models | QSS, FTE | missing | so `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
 | 2021 rerelease saves (version 6) | IW | done | #1036; `load <name> kex`; a save of another game says how to switch to it, where Ironwail switches (Icaro reloads the page) |
 | `load` clears each edict before parsing it, the world too, clears and unlinks the map's edicts past the save's last one, and stops with a host error on a wrong save version | IW | done | #1050; an autoload only prints the error |
