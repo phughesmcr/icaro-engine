@@ -46,7 +46,7 @@ QuakeSpasm and Ironwail; FTE extensions follow Quakespasm-Spiked.
 
 - Servers send only `PROTOCOL_ICARO`. Protocols 15, 666 and 999 are read, never
   sent. The `sv_protocol` command accepts QuakeSpasm's values and changes
-  nothing (#PRNUM).
+  nothing (#1113).
 - Only Icaro clients and servers talk to each other. Playing on native engines'
   servers is not a goal.
 - `net_messagetimeout` defaults to 65, as in QuakeWorld; id and QuakeSpasm
