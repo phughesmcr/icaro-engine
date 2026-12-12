@@ -140,8 +140,8 @@ export const r_waterwarp: CvarDesc = {
 // Ironwail registers it in SCR_Init, as SCR_Init does here.
 export const cl_gun_fovscale: CvarDesc = {
   name: "cl_gun_fovscale",
-  string: "0",
-  value: 0,
+  string: "1",
+  value: 1,
   archive: true,
   flags: URL_SAFE,
 };
