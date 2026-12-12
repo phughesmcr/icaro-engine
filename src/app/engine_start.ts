@@ -111,6 +111,7 @@ import {
   autosaveWriteMeta,
 } from "../platform/browser/autosave.ts";
 import { hostHiddenInit } from "../platform/browser/host_hidden.ts";
+import "../platform/browser/csprogs_cache.ts"; // registers the downloaded-program cache
 import { udInit, udMountPaks } from "../platform/browser/userdata.ts";
 import { webmcp, webMcpSync } from "../platform/browser/webmcp.ts";
 import type { WebMCPApi } from "../platform/browser/webmcp.ts";

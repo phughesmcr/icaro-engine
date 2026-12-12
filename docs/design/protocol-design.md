@@ -435,6 +435,12 @@ string  sounds[]...   then a 0 byte
   from a spawned client only; a message it cannot read drops the client. A
   client connects only to a server of its own revision, so it never sends it to
   a server that lacks it.
+- **Revision 12 lets a client download the server's program.** A client whose
+  hello names a `csprogs.dat` it doesn't have asks for it with
+  `ICARO_EXT_CSDOWNLOAD` and the server answers in `ICARO_EXT_CSPROGS` chunks
+  (see the escape table). It is a request for the one file the hello
+  identifies, never for a name, and the client drops it unless its size and
+  checksum match the hello (`src/core/client/cl_csdownload.ts`).
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -487,6 +493,8 @@ Allocated engine escape ids:
 | `0x0003` | `ICARO_EXT_LERPFINISH`  | `ICAP_OPT_LERPFINISH` | `[short entnum][byte time]` pairs, before the packet entities  |
 | `0x0004` | `ICARO_EXT_ENTEFFECTS`  | `ICAP_OPT_ENTEFFECTS` | `[short entnum][short trail][short emit]`, before the packet entities |
 | `0x0005` | `ICARO_EXT_STATICEFFECTS` | `ICAP_OPT_ENTEFFECTS` | `[short emit]` for the static entity just before it          |
+| `0x0006` | `ICARO_EXT_CSDOWNLOAD`  | (revision 12)         | client to server: `[long hash][long size]`, the hello's csprogs identity |
+| `0x0006` | `ICARO_EXT_CSPROGS`     | (revision 12)         | server to client: `[long offset]` and the file's bytes from there, 4096 at most; offset `0xffffffff` and no bytes refuses |
 
 `ICAP_OPT_ENTSCALE` carries QuakeSpasm's `U_SCALE` and `B_SCALE` (`ENTSCALE_*`
 bytes, 16 is 1.0) in revision 1. The server sets it only when the progs declares

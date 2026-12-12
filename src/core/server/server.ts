@@ -119,6 +119,11 @@ export const svCustomstats: CustomStat[] = [];
 
 // Server -- local server state
 
+/** client_t.csdownloadPos: no download wanted */
+export const CSDOWNLOAD_NONE = -1;
+/** client_t.csdownloadPos: the request wasn't for the program, so refuse it */
+export const CSDOWNLOAD_REFUSE = -2;
+
 /** @see WinQuake/server.h server_t */
 export class Server {
   declare active: boolean;
@@ -134,6 +139,11 @@ export class Server {
   /** Not in C: the csprogs.dat's `comBlockChecksum` and size, 0 and 0 with none (the hello) */
   declare csprogsHash: number;
   declare csprogsSize: number;
+  /**
+   * Not in C: the csprogs.dat's bytes, kept for ICARO_EXT_CSDOWNLOAD; null with
+   * none, or one past CSPROGS_MAX_BYTES, which is never sent
+   */
+  declare csprogsData: Uint8Array | null;
   declare worldmodel: Model | null;
   /**
    * Not in C (world.c's file statics): the areanodes this server's edicts are
@@ -211,6 +221,7 @@ export class Server {
     this.modelname = ""; // maps/<name>.bsp, for modelPrecache[0]
     this.csprogsHash = 0;
     this.csprogsSize = 0;
+    this.csprogsData = null;
     this.worldmodel = null; // struct model_s *
     this.world = new World(this);
     this.skyroomPos = null;
@@ -321,6 +332,12 @@ export class Client {
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
+  /**
+   * Not in C: where the csprogs.dat download is (ICARO_EXT_CSDOWNLOAD):
+   * CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE for a refusal still to send, else the
+   * next byte offset to send
+   */
+  declare csdownloadPos: number;
   /** @see WinQuake/server.h client_t.last_message */
   declare lastMessage: number;
   declare netconnection: NetSocket | null;
@@ -451,6 +468,7 @@ export class Client {
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
+    this.csdownloadPos = CSDOWNLOAD_NONE;
 
     this.lastMessage = 0; // reliable messages must be sent periodically
 
