@@ -36,7 +36,7 @@ server runs NetQuake physics.
 | `load` clears each edict before parsing it, the world too, clears and unlinks the map's edicts past the save's last one, and stops with a host error on a wrong save version | IW | done | #1050; an autoload only prints the error |
 | `sv_netsort`: nearest entities first past the client's cap | IW | missing | |
 | `map_checks` | IW | missing | |
-| `sv_gameplayfix_elevators` | IW | missing | the lift is blocked instead of nudging its rider up |
+| `sv_gameplayfix_elevators` | IW | done | #1082; no `map_checks` warning |
 | Level titles in the `maps` command's list | IW | missing | the Maps menu takes titles from the game module |
 | `maps <gamedir>` and `maps_mod` | QS | missing | |
 | `sv_nqplayerphysics`, `sv_airaccelerate`, `pm_bunny*`, `pm_slidefix` | QSS, FTE | missing | id's QuakeWorld has `sv_airaccelerate` |

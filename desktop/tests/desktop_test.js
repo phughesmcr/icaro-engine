@@ -42,7 +42,11 @@ import {
   Desktop_ExposeBridge,
   DESKTOP_IPC_CHANNELS,
 } from "../preload.js";
-import { DESKTOP_PRELOAD_PATH, Desktop_StartHost } from "../host.js";
+import {
+  DESKTOP_PRELOAD_PATH,
+  Desktop_RegisterIpc,
+  Desktop_StartHost,
+} from "../host.js";
 
 // desktop/args.js
 
@@ -90,7 +94,7 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
     "-game",
     "-renderer",
     "dx12",
-    "-window",
+    "-nonsense",
     "stray",
   ]);
   assertJson(parsed.argv, ["icaro"], "argv");
@@ -98,9 +102,36 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
   assertJson(parsed.messages, [
     "-game needs a value",
     'Ignoring renderer "dx12" (expected webgpu, webgl)',
-    "Ignoring argument -window",
+    "Ignoring argument -nonsense",
     "Ignoring argument stray",
   ], "messages");
+});
+
+Deno.test("desktop args: window size, console height, and accepted video flags", () => {
+  const a = Desktop_ParseArgs([
+    "-window",
+    "-width",
+    "1024",
+    "-height",
+    "600",
+    "-bpp",
+    "32",
+    "-conwidth",
+    "640",
+    "-conheight",
+    "300",
+  ]);
+  assertJson([a.width, a.height], [1024, 600], "size");
+  assertJson(a.startupCommands, ["scr_conheight 300"], "conheight");
+  assertJson([a.argv, a.messages], [["icaro"], []], "rest");
+  const b = Desktop_ParseArgs(["-width", "800"]);
+  assertJson([b.width, b.height], [800, 600], "height from width");
+  const c = Desktop_ParseArgs(["-height", "600"]);
+  assertJson([c.width, c.height], [800, 600], "width from height");
+  const d = Desktop_ParseArgs(["-width", "10", "-conheight", "100", "-bpp"]);
+  assertJson([d.width, d.height], [null, null], "bad size");
+  assertJson(d.startupCommands, [], "bad conheight");
+  assertJson(d.messages.length, 3, "messages");
 });
 
 Deno.test("desktop args: -dedicated [n] is dropped with a pointer to the server", () => {
@@ -116,6 +147,12 @@ Deno.test("desktop args: -basedir defaults base to id1 unless -base overrides", 
   assertJson([a.basedir, a.base], ["/q", "id1"], "alone");
   const b = Desktop_ParseArgs(["-base", "rerelease", "-basedir", "/q"]);
   assertJson([b.basedir, b.base], ["/q", "rerelease"], "with -base");
+});
+
+Deno.test("desktop args: -condebug reaches the engine's argv", () => {
+  const parsed = Desktop_ParseArgs(["-condebug", "+map", "start"]);
+  assertJson(parsed.argv.includes("-condebug"), true, "argv");
+  assertJson(parsed.messages, [], "no complaint");
 });
 
 // desktop/security.js
@@ -499,6 +536,68 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
 
 // desktop/store.js
 
+Deno.test("desktop store: qconsole.log is emptied by reset and appended in order", async () => {
+  const dataDir = await Deno.makeTempDir();
+  try {
+    const store = Desktop_CreateStore(dataDir);
+    await Deno.writeTextFile(store.logPath, "old run\n");
+    store.resetConsoleLog();
+    store.appendConsoleLog("LOG started\n");
+    store.appendConsoleLog("Console initialized.\n");
+    assertJson(
+      await Deno.readTextFile(dataDir + "/qconsole.log"),
+      "LOG started\nConsole initialized.\n",
+      "log text",
+    );
+    let threw = false;
+    try {
+      store.appendConsoleLog(5);
+    } catch {
+      threw = true;
+    }
+    assertJson(threw, true, "non-text refused");
+  } finally {
+    await Deno.remove(dataDir, { recursive: true });
+  }
+});
+
+Deno.test("desktop ipc: the log channel writes only when -condebug was given", () => {
+  const handlers = new Map();
+  const ipcMain = {
+    handle: (channel, fn) => handlers.set(channel, fn),
+    removeHandler: () => {},
+  };
+  const appended = [];
+  const store = {
+    appendConsoleLog: (text) => appended.push(text),
+    getSettingsSnapshot: () => ({}),
+  };
+  const event = { senderFrame: { url: "http://127.0.0.1:1/index.html" } };
+  const channel = DESKTOP_IPC_CHANNELS.logAppend;
+
+  Desktop_RegisterIpc(ipcMain, {
+    allowedOrigin: "http://127.0.0.1:1",
+    bootConfig: {},
+    store,
+  });
+  let refused = false;
+  try {
+    handlers.get(channel)(event, "x");
+  } catch {
+    refused = true;
+  }
+  assertJson([refused, appended], [true, []], "off by default");
+
+  Desktop_RegisterIpc(ipcMain, {
+    allowedOrigin: "http://127.0.0.1:1",
+    bootConfig: {},
+    store,
+    conDebug: true,
+  });
+  handlers.get(channel)(event, "x");
+  assertJson(appended, ["x"], "on with -condebug");
+});
+
 Deno.test("desktop store: atomic settings.json & userdata persistence and traversal rejection", async () => {
   const dataDir = await Deno.makeTempDir();
   try {
@@ -683,7 +782,7 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
   assertJson(
     Object.keys(exposedApi).sort(),
     [...DESKTOP_BRIDGE_METHODS].sort(),
-    "exact 7 methods",
+    "exact 8 methods",
   );
   assert(Object.isFrozen(bridge), "bridge is frozen");
 
@@ -698,6 +797,7 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
     await api.storePut(9, new Uint8Array([1, 2]));
     await api.storePut("static/b.dat", new Uint8Array([3, 4]).buffer);
     await api.storeRemove(10);
+    await api.logAppend(11);
     await assertRejects(
       () => api.storePut("static/pak0.pak", "not-bytes"),
       /expects Uint8Array/,
@@ -722,6 +822,7 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
       [["string", C.storePut], ["string", "9"], { u8: [1, 2] }],
       [["string", C.storePut], ["string", "static/b.dat"], { u8: [3, 4] }],
       [["string", C.storeRemove], ["string", "10"]],
+      [["string", C.logAppend], ["string", "11"]],
     ],
     "ESM bridge invokes",
   );
@@ -886,6 +987,11 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
       createdOpts.webPreferences,
       { ...DESKTOP_WEB_PREFERENCES, preload: DESKTOP_PRELOAD_PATH },
       "hardened webPreferences used",
+    );
+    assertJson(
+      [createdOpts.width, createdOpts.height],
+      [1280, 800],
+      "default window size",
     );
     assert(beforeSendHook !== null, "token injector registered");
     assertJson(windowOpenHandler(), { action: "deny" }, "popups denied");

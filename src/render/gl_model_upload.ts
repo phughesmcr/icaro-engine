@@ -24,7 +24,7 @@ import {
   glMakeAliasModelDisplayLists as glMakeAliasModelDisplayListsMesh,
 } from "./gl_mesh.ts";
 import { modLoadMD5MeshModel as modLoadMD5MeshModelMd5 } from "./gl_md5.ts";
-import { r_nolerp_list } from "../core/draw/render.ts";
+import { r_nolerp_list, r_noshadow_list } from "../core/draw/render.ts";
 import { conPrintf } from "../core/common/common.ts";
 import {
   imageFindExternal,
@@ -587,6 +587,7 @@ export const glModelUploader: ModelUploader = {
   novis: () => r_novis.value,
   fullbright: () => vid.fullbright,
   nolerpList: () => r_nolerp_list.string,
+  noshadowList: () => r_noshadow_list.string,
 };
 
 /**
