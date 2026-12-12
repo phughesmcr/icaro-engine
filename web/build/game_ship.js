@@ -47,7 +47,7 @@ export function Client_GamePakPath(game, index) {
  */
 export function Client_GameDenyReason(game) {
   if (comGameDirIsValid(game) === false) {
-    return "not a game directory name (1 to 32 letters, digits, _ and -, " +
+    return "not a game directory name (1 to 32 letters, digits, _, - and ., " +
       "not a reserved one)";
   }
   const lower = game.toLowerCase();

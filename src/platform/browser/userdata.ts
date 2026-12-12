@@ -733,7 +733,8 @@ async function udExport(
 
 /** Why udModName refused a name */
 export const UD_MOD_NAME_RULE =
-  "A mod's folder name is up to 32 letters, digits, _ and -, and not a name " +
+  "A mod's folder name is up to 32 letters, digits, _, - and . (not first, " +
+  "last or twice in a row), and not a name " +
   "Icaro uses (such as id1).";
 
 // The panel

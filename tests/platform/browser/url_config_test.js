@@ -77,6 +77,11 @@ Deno.test("URLCfg_Parse: ?game= mission packs and rerelease add-ons", () => {
   const mod = urlCfgParse("?game=My-Mod_2");
   assertJson(mod.games[0], { dir: "My-Mod_2", mission: false }, "any safe mod");
   assertJson(urlCfgArgv(mod), ["quake", "-game", "My-Mod_2"], "mod argv");
+  assertJson(
+    urlCfgArgv(urlCfgParse("?game=alk1.2")),
+    ["quake", "-game", "alk1.2"],
+    "a release's folder name with a dot",
+  );
   const mg1 = urlCfgParse("?game=mg1");
   assertJson(mg1.games[0], { dir: "mg1", mission: false }, "mg1");
   assertJson(urlCfgArgv(mg1), ["quake", "-game", "mg1"], "mg1 argv");
@@ -93,7 +98,9 @@ Deno.test("URLCfg_Parse: an unknown or unsafe ?game= is ignored", () => {
       "librequake",
       "a/b",
       "a\\b",
-      "a.b",
+      "a..b",
+      ".a",
+      "a.",
       ".",
       "..",
       "-x",
