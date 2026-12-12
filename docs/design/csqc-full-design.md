@@ -801,8 +801,12 @@ the program came from.
   - It sends the payload as a client message on the game connection.
   - The server passes it to its progs' `SV_ParseConnectionlessPacket` hook if
     the progs has one, and drops it otherwise.
-  - It is rate-limited to the connection's command rate.
+  - It is rate-limited to the connection's command rate: 10 a second with a
+    burst of 10, on the client and again on the server.
   - Any other destination returns FTE's `NETERR_NOROUTE`.
+  - Revision 13 carries it as `ICARO_EXT_PACKET` (`clc_icaro_ext`), at most
+    1023 bytes, so a QC temp string holds it. The server passes the client's
+    own address as the sender and the client's player as `self`.
 - **Binding writes (PR 22).** `setkeybind`, `setbindmaps` and `getbindmaps`
   write to a bind layer that belongs to the program:
   - Lookups check that layer before the player's binds.

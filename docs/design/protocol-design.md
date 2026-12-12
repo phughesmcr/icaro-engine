@@ -441,6 +441,10 @@ string  sounds[]...   then a 0 byte
   (see the escape table). It is a request for the one file the hello
   identifies, never for a name, and the client drops it unless its size and
   checksum match the hello (`src/core/client/cl_csdownload.ts`).
+- **Revision 13 carries the client program's `sendpacket`.** `ICARO_EXT_PACKET`
+  (client to server, see the escape table) is FTE's out-of-band packet on the
+  game connection: at most 1023 bytes, 10 a second with a burst of 10, for the
+  server progs' `SV_ParseConnectionlessPacket` and dropped when it has none.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -495,6 +499,7 @@ Allocated engine escape ids:
 | `0x0005` | `ICARO_EXT_STATICEFFECTS` | `ICAP_OPT_ENTEFFECTS` | `[short emit]` for the static entity just before it          |
 | `0x0006` | `ICARO_EXT_CSDOWNLOAD`  | (revision 12)         | client to server: `[long hash][long size]`, the hello's csprogs identity |
 | `0x0006` | `ICARO_EXT_CSPROGS`     | (revision 12)         | server to client: `[long offset]` and the file's bytes from there, 4096 at most; offset `0xffffffff` and no bytes refuses |
+| `0x0007` | `ICARO_EXT_PACKET`      | (revision 13)         | client to server: the bytes of a `sendpacket`, 1023 at most |
 
 `ICAP_OPT_ENTSCALE` carries QuakeSpasm's `U_SCALE` and `B_SCALE` (`ENTSCALE_*`
 bytes, 16 is 1.0) in revision 1. The server sets it only when the progs declares
