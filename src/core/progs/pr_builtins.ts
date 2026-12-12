@@ -555,6 +555,8 @@ export const prQcextensions: readonly QcExtension[] = [
     [81, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
     1,
   ),
+  qcExtension("FTE_MEMALLOC", [384, 385, 386, 387, 388, 389, 390]),
+  qcExtension("FTE_MULTITHREADED", [210, 211, 212]),
   qcExtension("FTE_PART_NAMESPACES", []),
   qcExtension("FTE_PART_NAMESPACE_EFFECTINFO", []),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),

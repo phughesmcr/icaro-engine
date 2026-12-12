@@ -13,15 +13,41 @@ import { prGlobalStruct, qcvm } from "../../../src/core/progs/progs_state.ts";
 import {
   ev_function,
   OP_ADD_F,
+  OP_ADD_I,
+  OP_ADD_PIW,
   OP_ADDRESS,
   OP_CALL0,
+  OP_CALL1,
+  OP_CASE,
+  OP_CASERANGE,
+  OP_CONV_ITOF,
+  OP_DIV_I,
   OP_DONE,
   OP_EQ_S,
+  OP_GLOBALADDRESS,
   OP_GOTO,
   OP_IF,
+  OP_IFNOT,
+  OP_LOADP_C,
+  OP_LOADP_F,
+  OP_LOADP_I,
+  OP_LOADP_I64,
+  OP_LOADP_U8,
+  OP_LOADP_V,
   OP_LT,
+  OP_MUL_F,
+  OP_MUL_I,
   OP_MUL_V,
   OP_NE_S,
+  OP_POP,
+  OP_STORE_F,
+  OP_STORE_I,
+  OP_STOREP_C,
+  OP_STOREP_F,
+  OP_STOREP_I,
+  OP_STOREP_V,
+  OP_SUB_I,
+  OP_SWITCH_I,
 } from "../../../src/core/progs/pr_comp.ts";
 import * as pr_comp from "../../../src/core/progs/pr_comp.ts";
 import { ss_active, ss_loading } from "../../../src/core/server/server.ts";
@@ -29,6 +55,26 @@ import * as common from "../../../src/core/common/common.ts";
 import { prLoadProgs } from "../../../src/core/progs/pr_edict.ts";
 import { prProfile } from "../../../src/core/progs/progs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
+import {
+  pfMemalloc,
+  pfMemcpy,
+  pfMemfill8,
+  pfMemfree,
+  pfMemgetval,
+  pfMemptradd,
+  pfMemsetval,
+} from "../../../src/core/progs/pr_mem.ts";
+import {
+  prHeapAlloc,
+  prPtrCheckVector,
+  prPtrGetInt,
+  prPtrGetU8,
+  prPtrSetInt,
+  prPtrSetU8,
+  PTR_GLOBALS,
+  PTR_HEAP,
+} from "../../../src/core/progs/pr_pointer.ts";
+import { prThreadsRun } from "../../../src/core/progs/pr_thread.ts";
 import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 
 function expectHostError(action, expectedMessage) {
@@ -83,19 +129,21 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
   }
 });
 
-// The interpreter switch uses integer literals for its case labels (V8 only
-// builds a jump table for those), each with its OP_ name in a comment. Check
-// every label against pr_comp.ts, so a renumbered opcode can't go unnoticed.
-Deno.test("pr_exec.ts case labels match the OP_ constants in pr_comp.ts", () => {
+// The interpreter switches (pr_exec.ts for id's opcodes and the hot FTE ones,
+// pr_exec_ext.ts for the rest of FTE's) use integer literals for their case
+// labels (V8 only builds a jump table for those), each with its OP_ name in a
+// comment. Check every label against pr_comp.ts, so a renumbered opcode can't
+// go unnoticed.
+function switchCases(file, head) {
   const source = Deno.readTextFileSync(
-    new URL("../../../src/core/progs/pr_exec.ts", import.meta.url),
+    new URL("../../../src/core/progs/" + file, import.meta.url),
   );
 
-  // the body of the interpreter switch, by brace matching. The patterns
-  // allow any spacing, so they hold with or without deno fmt's layout
-  const at = source.search(/switch\s*\(\s*code\[\s*o\s*\]\s*\)/);
+  // the body of the switch, by brace matching. The patterns allow any
+  // spacing, so they hold with or without deno fmt's layout
+  const at = source.search(head);
   if (at < 0) {
-    throw new Error("interpreter switch not found");
+    throw new Error(file + ": interpreter switch not found");
   }
   const open = source.indexOf("{", at);
   let depth = 0, close = open;
@@ -108,9 +156,9 @@ Deno.test("pr_exec.ts case labels match the OP_ constants in pr_comp.ts", () => 
 
   // every case must be an integer literal labelled with its OP_ name
   const cases = (body.match(/^\s*case\b[^\n]*/gm) ?? []).map((l) => l.trim());
-  const seen = new Set();
+  const found = [];
   for (const line of cases) {
-    const m = /^case (\d+):\s*\{?\s*\/\/ (OP_\w+)/.exec(line);
+    const m = /^case (\d+):\s*\{?\s*\/\/ (OPX?_\w+)/.exec(line);
     if (m === null) {
       throw new Error(`case without an OP_ label: ${line}`);
     }
@@ -118,16 +166,45 @@ Deno.test("pr_exec.ts case labels match the OP_ constants in pr_comp.ts", () => 
     if (want !== Number(m[1])) {
       throw new Error(`case ${m[1]} is labelled ${m[2]}, which is ${want}`);
     }
-    if (seen.has(m[2])) {
-      throw new Error(`${m[2]} has two cases`);
+    found.push(m[2]);
+  }
+  return found;
+}
+
+// what a progs with FTE's opcodes may not use: refused when it loads
+// (prExtendStatements)
+const REFUSED = new Set([
+  "OP_CSTATE",
+  "OP_CWSTATE",
+  "OP_GADDRESS",
+  "OP_UNUSED",
+  "OP_PUSH",
+  "OP_POP",
+]);
+
+Deno.test("the interpreter's case labels match the OP_ constants in pr_comp.ts", () => {
+  const seen = new Set();
+  for (
+    const name of [
+      ...switchCases("pr_exec.ts", /switch\s*\(\s*code\[\s*o\s*\]\s*\)/),
+      ...switchCases("pr_exec_ext.ts", /switch\s*\(\s*op\s*\)/),
+    ]
+  ) {
+    if (seen.has(name)) {
+      throw new Error(`${name} has two cases`);
     }
-    seen.add(m[2]);
+    seen.add(name);
   }
 
-  // and every opcode pr_comp.ts defines must have one
+  // and every opcode pr_comp.ts defines must have one, or be refused at load
   for (const name of Object.keys(pr_comp)) {
-    if (name.startsWith("OP_") && !seen.has(name)) {
+    if (name.startsWith("OP_") && !seen.has(name) && !REFUSED.has(name)) {
       throw new Error(`${name} has no case in the interpreter switch`);
+    }
+  }
+  for (const name of REFUSED) {
+    if (seen.has(name)) {
+      throw new Error(`${name} is refused at load but has a case`);
     }
   }
 });
@@ -363,7 +440,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
  * Loads p as the server's progs, runs body with what the console printed, and
  * puts back the VM's functions and statements
  */
-function withProgs(p, body) {
+function withProgs(p, body, options = {}) {
   const CRC = 5927;
   const saved = {
     crc: prProfile.headerCrc,
@@ -379,7 +456,7 @@ function withProgs(p, body) {
   );
   try {
     prProfile.headerCrc = CRC;
-    prLoadProgs(p.build({ crc: CRC }));
+    prLoadProgs(p.build({ crc: CRC, ...options }));
     serverContext.sv = { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
     body(printed);
   } finally {
@@ -511,4 +588,516 @@ Deno.test("OP_MUL_V rounds each product and sum to float32", () => {
     prExecuteProgram(f.number);
     assert(qcvm.prGlobalsFloat[dot] === 16777216, "rounded as it adds");
   });
+});
+
+// FTEQW's version 7: the statements and defs are 16 or 32 bits wide, and the
+// opcodes past id's are FTE's
+Deno.test("a version 7 progs runs FTE's integer opcodes, at both widths", () => {
+  for (const bits of [16, 32]) {
+    const p = new ProgsWriter();
+    const a = p.int(-7);
+    const b = p.int(2);
+    const sum = p.int(0);
+    const diff = p.int(0);
+    const prod = p.int(0);
+    const quot = p.int(0);
+    const copy = p.int(0);
+    const asFloat = p.float(0);
+    const f = p.function("ints", {}, () => [
+      [OP_ADD_I, a, b, sum],
+      [OP_SUB_I, a, b, diff],
+      [OP_MUL_I, a, b, prod],
+      [OP_DIV_I, a, b, quot],
+      [OP_STORE_I, a, copy],
+      [OP_CONV_ITOF, a, 0, asFloat],
+      [OP_DONE],
+    ]);
+
+    withProgs(p, () => {
+      assert(qcvm.progs.version === 7, "version");
+      assert(qcvm.progs.bits === bits, "bits");
+      prExecuteProgram(f.number);
+      const gi = qcvm.prGlobalsInt;
+      assert(gi[sum] === -5, bits + " sum");
+      assert(gi[diff] === -9, bits + " diff");
+      assert(gi[prod] === -14, bits + " product");
+      assert(gi[quot] === -3, bits + " truncating quotient: " + gi[quot]);
+      assert(gi[copy] === -7, bits + " store");
+      assert(qcvm.prGlobalsFloat[asFloat] === -7, bits + " convert");
+    }, { bits });
+  }
+});
+
+Deno.test("a version 7 progs the VM can't run is refused when it loads", () => {
+  const refuse = (p, options, message) => {
+    expectHostError(
+      () => withProgs(p, () => {}, options),
+      message,
+    );
+  };
+  const plain = () => {
+    const p = new ProgsWriter();
+    p.function("f", {}, () => [[OP_DONE]]);
+    return p;
+  };
+
+  refuse(
+    plain(),
+    { bits: 16, secondary: 0x12345678 },
+    "progs.dat is a version 7 progs this engine can't run (not FTE's)",
+  );
+  refuse(
+    plain(),
+    { bits: 16, compressed: 1 },
+    "progs.dat has compressed blocks, which are not supported",
+  );
+  refuse(
+    plain(),
+    { version: 8 },
+    "progs.dat has wrong version number (8 should be 6 or 7)",
+  );
+
+  // an opcode the VM has no meaning for, past the one it runs or refused
+  for (const op of [OP_POP, 282, 5000]) {
+    const p = new ProgsWriter();
+    p.function("f", {}, () => [[op], [OP_DONE]]);
+    refuse(
+      p,
+      { bits: 32 },
+      "progs.dat statement 1: " +
+        (op === OP_POP ?
+          "opcode " + op + " is not supported" :
+          "unknown opcode " + op),
+    );
+  }
+});
+
+// pointers are byte addresses over the globals, an edict's fields and the
+// blocks memalloc made; every other number is an error
+const RET = 1; // OFS_RETURN
+const PARM0 = 4; // OFS_PARM0
+
+Deno.test("pointer opcodes reach the globals and memalloc's blocks", () => {
+  const p = new ProgsWriter();
+  const zero = p.int(0);
+  const one = p.int(1);
+  const target = p.int(0);
+  const value = p.int(1234);
+  const ptr = p.int(0);
+  const ptr2 = p.int(0);
+  const readback = p.int(0);
+  const size = p.int(64);
+  const block = p.int(0);
+  const byteValue = p.float(200);
+  const byteIndex = p.float(1); // LOADP_C's index is a float
+  const byteBack = p.float(0);
+  const byteBack2 = p.int(0);
+  const vec = p.global("vec", 0, 3);
+  p.globals.push({ ofs: vec, float: 1 }, { ofs: vec + 1, float: 2 }, {
+    ofs: vec + 2,
+    float: 3,
+  });
+  const vecBack = p.global("vecback", 0, 3);
+  const vecptr = p.int(0);
+  const memalloc = p.builtin("memalloc", 384);
+  const memfree = p.builtin("memfree", 385);
+  const f = p.function("pointers", {}, () => [
+    // a pointer to a global, written and read through
+    [OP_GLOBALADDRESS, target, zero, ptr],
+    [OP_STOREP_I, value, ptr, zero],
+    [OP_LOADP_I, ptr, zero, readback],
+    // the next word, by index: a pointer and an index in words
+    [OP_ADD_PIW, ptr, one, ptr2],
+    [OP_LOADP_I, ptr2, zero, byteBack2],
+    // a heap block, as bytes and words
+    [OP_STORE_I, size, PARM0],
+    [OP_CALL1, memalloc],
+    [OP_STORE_I, RET, block],
+    [OP_STOREP_C, byteValue, block, one],
+    [OP_LOADP_C, block, byteIndex, byteBack],
+    // a vector through the block
+    [OP_GLOBALADDRESS, vec, zero, vecptr],
+    [OP_LOADP_V, vecptr, zero, vecBack],
+    [OP_STORE_I, block, 4],
+    [OP_CALL1, memfree],
+    [OP_DONE],
+  ]);
+
+  withProgs(p, () => {
+    prInitBuiltins();
+    prExecuteProgram(f.number);
+    const gi = qcvm.prGlobalsInt;
+    assert(gi[target] === 1234, "stored through the pointer");
+    assert(gi[readback] === 1234, "read through the pointer");
+    assert(gi[ptr2] - gi[ptr] === 4, "an index counts words");
+    assert(qcvm.prGlobalsFloat[byteBack] === 200, "a byte of the block");
+    assert(
+      qcvm.prGlobalsFloat[vecBack + 2] === 3 &&
+        qcvm.prGlobalsFloat[vecBack] === 1,
+      "a vector",
+    );
+    assert(gi[block] !== 0, "memalloc's block");
+  }, { bits: 16 });
+});
+
+Deno.test("a pointer outside the memory a program owns is a PR_RunError", () => {
+  const bad = [
+    ["null", 0],
+    ["a negative address", -4],
+    ["the end of the address space", 0x7fffffff],
+    ["past the globals", 0x10000000 + 0x0ffffff0],
+    ["an unknown region", 0x40000000],
+    ["an edict that doesn't exist", 0x80000000 | 0x3fff0000],
+    ["an unallocated heap block", 0x20000000 + 8],
+  ];
+  const kinds = [
+    ["LOADP_I", (ptr, zero, out) => [OP_LOADP_I, ptr, zero, out]],
+    ["LOADP_F", (ptr, zero, out) => [OP_LOADP_F, ptr, zero, out]],
+    ["LOADP_C", (ptr, zero, out) => [OP_LOADP_C, ptr, zero, out]],
+    ["LOADP_U8", (ptr, zero, out) => [OP_LOADP_U8, ptr, zero, out]],
+    ["LOADP_V", (ptr, zero, out) => [OP_LOADP_V, ptr, zero, out]],
+    ["LOADP_I64", (ptr, zero, out) => [OP_LOADP_I64, ptr, zero, out]],
+    ["STOREP_I", (ptr, zero, out) => [OP_STOREP_I, out, ptr, zero]],
+    ["STOREP_F", (ptr, _zero, out) => [OP_STOREP_F, out, ptr]],
+    ["STOREP_C", (ptr, zero, out) => [OP_STOREP_C, out, ptr, zero]],
+    ["STOREP_V", (ptr, zero, out) => [OP_STOREP_V, out, ptr, zero]],
+    ["ADD_PIW", (ptr, zero, out) => [OP_ADD_PIW, ptr, zero, out]],
+  ];
+  for (const [kind, build] of kinds) {
+    for (const [what, address] of bad) {
+      if (kind === "ADD_PIW") continue; // forms an address, reads nothing
+      const p = new ProgsWriter();
+      const zero = p.int(0);
+      const ptr = p.int(address);
+      const out = p.global("out", 0, 3);
+      const f = p.function("bad", {}, () => [build(ptr, zero, out), [OP_DONE]]);
+      withProgs(p, (printed) => {
+        printed.length = 0;
+        expectHostError(
+          () => prExecuteProgram(f.number),
+          "Program error",
+        );
+        assert(
+          /bad pointer (read|write)|edict -?\d+ is out of reach/.test(
+            printed.join("\n"),
+          ),
+          kind + " " + what + ": " + printed.join("\n"),
+        );
+      }, { bits: 16 });
+    }
+  }
+});
+
+Deno.test("fork, sleep and abort run a call later, and end it", () => {
+  const p = new ProgsWriter();
+  const zero = p.float(0);
+  const one = p.float(1);
+  const half = p.float(0.5);
+  const forked = p.float(0);
+  const slept = p.float(0);
+  const after = p.float(0);
+  const nested = p.float(0);
+  const fork = p.builtin("fork", 210);
+  const sleep = p.builtin("sleep", 212);
+  const abort = p.builtin("abort", 211);
+  const ret = 1; // OFS_RETURN
+  const parm0 = 4;
+
+  // fork returns 0 to the caller and 1 to the thread
+  const forker = p.function("forker", {}, () => [
+    [OP_STORE_F, half, parm0],
+    [OP_CALL1, fork],
+    [OP_IF, ret, 3],
+    [OP_STORE_F, one, after], // the caller's side
+    [OP_DONE],
+    [OP_STORE_F, one, forked], // the thread's side
+    [OP_DONE],
+  ]);
+  const sleeper = p.function("sleeper", {}, () => [
+    [OP_STORE_F, half, parm0],
+    [OP_CALL1, sleep],
+    [OP_STORE_F, one, slept],
+    [OP_DONE],
+  ]);
+  const inner = p.function("inner", {}, () => [
+    [OP_CALL1, abort],
+    [OP_STORE_F, one, nested], // not reached
+    [OP_DONE],
+  ]);
+  const outer = p.function("outer", {}, () => [
+    [OP_CALL0, inner.global],
+    [OP_STORE_F, one, nested], // not reached either
+    [OP_DONE],
+  ]);
+  void zero;
+
+  withProgs(p, () => {
+    prInitBuiltins();
+    const gf = qcvm.prGlobalsFloat;
+    const globals = prGlobalStruct();
+    globals.time = 10;
+
+    prExecuteProgram(forker.number);
+    assert(gf[after] === 1 && gf[forked] === 0, "the caller went on");
+    prThreadsRun();
+    assert(gf[forked] === 0, "not before its delay");
+    globals.time = 10.6;
+    prThreadsRun();
+    assert(gf[forked] === 1, "the thread ran after it");
+    assert(qcvm.prThreads.length === 0, "and is gone");
+
+    globals.time = 20;
+    prExecuteProgram(sleeper.number);
+    assert(gf[slept] === 0, "the rest waits");
+    globals.time = 20.4;
+    prThreadsRun();
+    assert(gf[slept] === 0, "still");
+    globals.time = 20.5;
+    prThreadsRun();
+    assert(gf[slept] === 1, "then runs");
+
+    prExecuteProgram(outer.number);
+    assert(gf[nested] === 0, "abort ends the parents' statements too");
+    assert(qcvm.prDepth === 0, "and leaves no frame");
+  }, { bits: 16 });
+});
+
+Deno.test("OP_SWITCH_I jumps to the OP_CASE or OP_CASERANGE that holds its value", () => {
+  const p = new ProgsWriter();
+  const value = p.int(0);
+  const five = p.int(5);
+  const low = p.int(10);
+  const high = p.int(20);
+  const out = p.int(0);
+  const ids = [p.int(1), p.int(2), p.int(3)];
+  const f = p.function("switcher", {}, () => [
+    [OP_SWITCH_I, value, 2],
+    [OP_DONE],
+    [OP_CASE, five, 4], // to statement 6
+    [OP_CASERANGE, low, high, 5], // to statement 8
+    [OP_GOTO, 7], // the default, statement 11
+    [OP_DONE],
+    [OP_STORE_I, ids[0], out],
+    [OP_DONE],
+    [OP_STORE_I, ids[1], out],
+    [OP_DONE],
+    [OP_DONE],
+    [OP_STORE_I, ids[2], out],
+    [OP_DONE],
+  ]);
+
+  for (const bits of [16, 32]) {
+    withProgs(p, () => {
+      const gi = qcvm.prGlobalsInt;
+      for (const [v, want] of [[5, 1], [10, 2], [20, 2], [15, 2], [9, 3]]) {
+        gi[out] = 0;
+        gi[value] = v;
+        prExecuteProgram(f.number);
+        assert(gi[out] === want, bits + ": " + v + " went to " + gi[out]);
+      }
+    }, { bits });
+  }
+});
+
+Deno.test("the memory builtins fill, copy and index a block, and refuse past the heap", () => {
+  const p = new ProgsWriter();
+  p.function("f", {}, () => [[OP_DONE]]);
+  withProgs(p, () => {
+    const gi = qcvm.prGlobalsInt;
+    const gf = qcvm.prGlobalsFloat;
+    const call = (fn, argc) => {
+      qcvm.prArgc = argc;
+      fn();
+    };
+
+    gi[4] = 64; // parm0
+    call(pfMemalloc, 1);
+    const block = gi[1]; // OFS_RETURN
+    assert(block !== 0, "allocated");
+
+    // memfill8(dst, val, size)
+    gi[4] = block;
+    gi[7] = 0xab;
+    gi[10] = 16;
+    call(pfMemfill8, 3);
+    gi[4] = block;
+    gf[7] = 1;
+    call(pfMemgetval, 2);
+    assert(gi[1] === (0xabababab | 0), "filled: " + gi[1].toString(16));
+
+    // memsetval, then memcpy of it to the block's second half
+    gi[4] = block;
+    gf[7] = 0;
+    gi[10] = 77;
+    call(pfMemsetval, 3);
+    gi[4] = block; // dst
+    gi[7] = block; // src
+    gi[10] = 8;
+    gi[13] = 0; // from the start
+    gi[16] = 32; // to byte 32
+    call(pfMemcpy, 5);
+    gi[4] = block;
+    gf[7] = 8;
+    call(pfMemgetval, 2);
+    assert(gi[1] === 77, "copied: " + gi[1]);
+
+    // memptradd by whole words only
+    gi[4] = block;
+    gf[7] = 8;
+    call(pfMemptradd, 2);
+    assert(gi[1] === block + 8, "pointer add");
+    gf[7] = 6;
+    let failed = false;
+    try {
+      call(pfMemptradd, 2);
+    } catch {
+      failed = true;
+    }
+    assert(failed, "an offset that is not a word");
+
+    // past the heap's end (a block's neighbours are the program's, as in FTE)
+    gi[4] = block;
+    gf[7] = 1 << 22; // 16 MiB on
+    let failed2 = false;
+    try {
+      call(pfMemgetval, 2);
+    } catch {
+      failed2 = true;
+    }
+    assert(failed2, "read past the heap");
+
+    gi[4] = block;
+    call(pfMemfree, 1);
+    assert(qcvm.prHeapBlocks.size === 0, "freed");
+  }, { bits: 16 });
+});
+
+Deno.test("a pointer may reach the last word of its region, and no further", () => {
+  const p = new ProgsWriter();
+  p.function("f", {}, () => [[OP_DONE]]);
+  withProgs(p, () => {
+    const refused = (action, what) => {
+      let caught = null;
+      try {
+        action();
+      } catch (e) {
+        caught = e;
+      }
+      assert(caught !== null && /bad pointer/.test(caught.message), what);
+    };
+
+    // the globals
+    const end = PTR_GLOBALS + qcvm.prGlobalsInt.length * 4;
+    prPtrSetInt(end - 4, 7);
+    assert(prPtrGetInt(end - 4) === 7, "the last global");
+    refused(() => prPtrGetInt(end), "one past the globals");
+    refused(() => prPtrSetInt(end, 1), "a write one past the globals");
+    prPtrCheckVector(end - 12, true);
+    refused(() => prPtrCheckVector(end - 8, false), "a vector over the end");
+    refused(() => prPtrGetInt(end - 2), "a word over the end");
+
+    // the heap
+    const block = prHeapAlloc(16);
+    const top = PTR_HEAP + qcvm.prHeap.length;
+    prPtrSetInt(top - 4, 9);
+    assert(prPtrGetInt(top - 4) === 9, "the heap's last word");
+    refused(() => prPtrGetInt(top), "one past the heap");
+    refused(() => prPtrCheckVector(top - 8, true), "a vector over the heap");
+    assert(prPtrGetU8(block) === 0, "a new block is zeroed");
+
+    // a string of the program's is read-only
+    assert(prPtrGetU8(1) === prPtrGetU8(1), "reads a string");
+    refused(() => prPtrSetU8(1, 65), "a write to a program's string");
+    refused(() => prPtrGetU8(qcvm.prStringsSize), "one past the strings");
+  }, { bits: 16 });
+});
+
+Deno.test("a thread keeps the locals of every call it was in, recursion included", () => {
+  const p = new ProgsWriter();
+  const one = p.float(1);
+  const two = p.float(2);
+  const ten = p.float(10);
+  const half = p.float(0.5);
+  const cnt = p.float(0);
+  const acc = p.float(0);
+  const flag = p.float(0);
+  const sleep = p.builtin("sleep", 212);
+  const recg = p.int(0);
+  const rec = p.function("rec", { locals: 1 }, ([r]) => [
+    [OP_STORE_F, cnt, r],
+    [OP_ADD_F, cnt, one, cnt],
+    [OP_LT, cnt, two, flag],
+    [OP_IFNOT, flag, 4],
+    [OP_CALL0, recg],
+    [OP_GOTO, 4],
+    [OP_DONE],
+    [OP_STORE_F, half, 4],
+    [OP_CALL1, sleep],
+    [OP_MUL_F, acc, ten, acc],
+    [OP_ADD_F, acc, r, acc],
+    [OP_DONE],
+  ]);
+  p.globals.push({ ofs: recg, int: rec.number });
+
+  withProgs(p, () => {
+    prInitBuiltins();
+    const gf = qcvm.prGlobalsFloat;
+    prGlobalStruct().time = 5;
+    prExecuteProgram(rec.number);
+    assert(gf[acc] === 0, "the call went to sleep");
+    assert(qcvm.prDepth === 0, "and left no frame");
+
+    // the locals the sleep call's frames held, not what the slot holds now
+    gf[cnt] = 0;
+    prGlobalStruct().time = 5.5;
+    prThreadsRun();
+    assert(gf[acc] === 10, "accumulated " + gf[acc]);
+    assert(qcvm.prDepth === 0 && qcvm.localstackUsed === 0, "frames unwound");
+  }, { bits: 16 });
+});
+
+// Quakespasm-Spiked and Ironwail run id's opcodes only; FTE's are version 7's
+Deno.test("a version 6 progs has no opcode past id's", () => {
+  const p = new ProgsWriter();
+  const a = p.int(5);
+  const b = p.int(0);
+  const f = p.function("f", {}, () => [[OP_STORE_I, a, b], [OP_DONE]]);
+  withProgs(p, (printed) => {
+    expectHostError(() => prExecuteProgram(f.number), "Program error");
+    assert(printed.join("\n").includes("Bad opcode 113"), printed.join("\n"));
+    assert(qcvm.prGlobalsInt[b] === 0, "nothing was stored");
+  });
+
+  // and a version 7 progs does
+  withProgs(p, () => {
+    prExecuteProgram(f.number);
+    assert(qcvm.prGlobalsInt[b] === 5, "stored");
+  }, { bits: 16 });
+});
+
+Deno.test("abort returns its argument to the engine, and sleep returns 0", () => {
+  const p = new ProgsWriter();
+  const seven = p.float(7);
+  const zero = p.float(0);
+  const abort = p.builtin("abort", 211);
+  const sleep = p.builtin("sleep", 212);
+  const quit = p.function("quit", {}, () => [
+    [OP_STORE_F, seven, 4],
+    [OP_CALL1, abort],
+    [OP_DONE],
+  ]);
+  const nap = p.function("nap", {}, () => [
+    [OP_STORE_F, zero, 4],
+    [OP_CALL1, sleep],
+    [OP_DONE],
+  ]);
+  withProgs(p, () => {
+    prInitBuiltins();
+    prExecuteProgram(quit.number);
+    assert(qcvm.prGlobalsFloat[1] === 7, "abort(7)");
+    qcvm.prGlobalsFloat[1] = 3;
+    prExecuteProgram(nap.number);
+    assert(qcvm.prGlobalsFloat[1] === 0, "sleep");
+    qcvm.prThreads.length = 0;
+  }, { bits: 16 });
 });

@@ -722,10 +722,10 @@ Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
 
 ## Programs built for other engines (PRs 27 and 28)
 
-Icaro's VM accepts progs version 6 and id's opcodes 0 to 65 (`pr_comp.ts`;
-`pr_edict.ts` refuses any other version, and `pr_exec.ts` any other opcode).
-That covers the test programs, but not what FTE's compiler emits for its own
-targets:
+Icaro's VM ran only progs version 6 and id's opcodes 0 to 65 (`pr_comp.ts`)
+until PR 27, which adds version 7 and FTE's opcodes (`pr_file.ts` refuses any
+other version). Version 6 covers the test programs, but not what FTE's
+compiler emits for its own targets:
 
 - **PR 27: version 7 and FTE's opcodes, in both VMs.**
   - Version 7 (`PROG_EXTENDEDVERSION`, with 16- or 32-bit statements) is what

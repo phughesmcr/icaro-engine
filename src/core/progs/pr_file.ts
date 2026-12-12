@@ -16,16 +16,53 @@ import {
   DPrograms,
   DStatement,
   MAX_PARMS,
+  OP_ADDRESS,
+  OP_BITOR,
+  OP_CASE,
+  OP_CASERANGE,
+  OP_CONV_FU64,
+  OP_CSTATE,
+  OP_CWSTATE,
+  OP_GADDRESS,
   OP_GOTO,
   OP_IF,
+  OP_IF_F,
+  OP_IF_S,
   OP_IFNOT,
+  OP_IFNOT_F,
+  OP_IFNOT_S,
+  OP_POP,
+  OP_PUSH,
+  OP_STOREP_ENT,
+  OP_STOREP_F,
+  OP_STOREP_FLD,
+  OP_STOREP_FNC,
+  OP_STOREP_I,
+  OP_STOREP_S,
+  OP_STOREP_V,
+  OP_SWITCH_E,
+  OP_SWITCH_F,
+  OP_SWITCH_FNC,
+  OP_SWITCH_I,
+  OP_SWITCH_S,
+  OP_SWITCH_V,
+  OP_UNUSED,
+  OPX_ADDRESS,
+  OPX_STOREP_V,
+  PROG_EXTENDEDVERSION,
+  PROG_SECONDARYVERSION16,
+  PROG_SECONDARYVERSION32,
+  PROG_VERSION,
 } from "./pr_comp.ts";
 import { ENTVARS_COUNT, GLOBALVARS_COUNT } from "../server/progdefs.ts";
 
 /** sizeof(dprograms_t): 15 int32s */
 export const DPROGRAMS_SIZE = 15 * 4;
-const DSTATEMENT_SIZE = 8;
-const DDEF_SIZE = 8;
+/**
+ * Version 7's header: id's 15 int32s and eight of FTE's
+ * @see FTEQW engine/qclib/pr_comp.h dprograms_t
+ */
+const DPROGRAMS7_SIZE = 23 * 4;
 const DFUNCTION_SIZE = 7 * 4 + MAX_PARMS;
 
 /** A progs file's tables */
@@ -73,7 +110,52 @@ export function prParseHeader(fileData: ArrayBuffer): DPrograms {
   header.ofsGlobals = int(12);
   header.numglobals = int(13);
   header.entityfields = int(14);
+
+  // FTE's extension, which only version 7 has, and only if the file is long
+  // enough for it (prHeaderError refuses a version 7 file that isn't)
+  if (
+    header.version === PROG_EXTENDEDVERSION &&
+    fileData.byteLength >= DPROGRAMS7_SIZE
+  ) {
+    header.ofsfiles = int(15);
+    header.ofslinenums = int(16);
+    header.ofsbodylessfuncs = int(17);
+    header.numbodylessfuncs = int(18);
+    header.ofsTypes = int(19);
+    header.numtypes = int(20);
+    header.blockscompressed = int(21);
+    header.secondaryversion = int(22);
+    header.bits = header.secondaryversion === PROG_SECONDARYVERSION32 ? 32 : 16;
+  }
   return header;
+}
+
+/**
+ * Whether a progs file's version is one the VM runs: 6, or FTE's 7 with
+ * either of its own secondary versions. Not in C, which checks only 6. The
+ * other version 7 formats (Hexen II's, KKQWSV's) and FTE's compressed blocks
+ * are refused. Returns the reason, or null.
+ * @see FTEQW engine/qclib/pr_edict.c PR_LoadProgs
+ */
+export function prVersionError(header: DPrograms): string | null {
+  if (header.version === PROG_VERSION) {
+    return null;
+  }
+  if (header.version !== PROG_EXTENDEDVERSION) {
+    return "has wrong version number (" + header.version + " should be " +
+      PROG_VERSION + " or " + PROG_EXTENDEDVERSION + ")";
+  }
+  if (
+    header.secondaryversion !== PROG_SECONDARYVERSION16 &&
+    header.secondaryversion !== PROG_SECONDARYVERSION32
+  ) {
+    return "is a version 7 progs this engine can't run (not FTE's)";
+  }
+  if (header.blockscompressed !== 0) {
+    // Deliberate deviation from FTE, which inflates them (zlib)
+    return "has compressed blocks, which are not supported";
+  }
+  return null;
 }
 
 /**
@@ -90,10 +172,17 @@ export function prHeaderError(
   const fits = (ofs: number, count: number, bytes: number): boolean =>
     ofs >= 0 && count >= 0 && ofs + count * bytes <= size;
 
+  // a 32-bit file's statements and defs are twice, and 12 bytes for a def
+  const wide = header.bits === 32;
+  const statementSize = wide ? 16 : 8;
+  const defSize = wide ? 12 : 8;
+  if (header.version === PROG_EXTENDEDVERSION && size < DPROGRAMS7_SIZE) {
+    return "is truncated or malformed";
+  }
   if (
-    !fits(header.ofsStatements, header.numstatements, DSTATEMENT_SIZE) ||
-    !fits(header.ofsGlobaldefs, header.numglobaldefs, DDEF_SIZE) ||
-    !fits(header.ofsFielddefs, header.numfielddefs, DDEF_SIZE) ||
+    !fits(header.ofsStatements, header.numstatements, statementSize) ||
+    !fits(header.ofsGlobaldefs, header.numglobaldefs, defSize) ||
+    !fits(header.ofsFielddefs, header.numfielddefs, defSize) ||
     !fits(header.ofsFunctions, header.numfunctions, DFUNCTION_SIZE) ||
     !fits(header.ofsStrings, header.numstrings, 1) ||
     !fits(header.ofsGlobals, header.numglobals, 4) ||
@@ -113,30 +202,131 @@ export function prHeaderError(
 }
 
 /**
+ * Which of a statement's operands are signed jump offsets, not unsigned global
+ * offsets: 1 for a, 2 for b and 4 for c, and 0 for the rest.
+ * @see FTEQW engine/qclib/pr_edict.c PR_LoadProgs
+ */
+function prSignedOperands(op: number): number {
+  switch (op) {
+    case OP_GOTO:
+      return 1;
+    case OP_IF:
+    case OP_IFNOT:
+    case OP_IF_S:
+    case OP_IFNOT_S:
+    case OP_IF_F:
+    case OP_IFNOT_F:
+    case OP_SWITCH_F:
+    case OP_SWITCH_V:
+    case OP_SWITCH_S:
+    case OP_SWITCH_E:
+    case OP_SWITCH_FNC:
+    case OP_SWITCH_I:
+    case OP_CASE:
+      return 2;
+    case OP_CASERANGE:
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+/**
  * Deliberate deviation from id, whose operands are all signed: global offsets
  * are unsigned, as in QuakeSpasm and Ironwail (pr_exec.c OPA, OPB, OPC), so a
- * progs can have 65536 globals. Branch offsets stay signed.
+ * progs can have 65536 globals. Branch offsets stay signed. A version 7 file's
+ * statements are 16 or 32 bits wide (FTE's dstatement16_t and dstatement32_t).
  */
 function prParseStatements(
   view: DataView,
   ofs: number,
   count: number,
+  bits: number,
 ): DStatement[] {
   const statements: DStatement[] = [];
-  for (let i = 0; i < count; i++, ofs += DSTATEMENT_SIZE) {
+  const wide = bits === 32;
+  const size = wide ? 16 : 8;
+  for (let i = 0; i < count; i++, ofs += size) {
     const st = new DStatement();
-    st.op = view.getUint16(ofs, true);
-    st.a = st.op === OP_GOTO ?
-      view.getInt16(ofs + 2, true) :
-      view.getUint16(ofs + 2, true);
-    st.b = st.op === OP_IF || st.op === OP_IFNOT ?
-      view.getInt16(ofs + 4, true) :
-      view.getUint16(ofs + 4, true);
-    st.c = view.getUint16(ofs + 6, true);
+    if (wide) {
+      // a 32-bit offset past 2^31 can't be a global of this VM either way
+      st.op = view.getUint32(ofs, true);
+      st.a = view.getInt32(ofs + 4, true);
+      st.b = view.getInt32(ofs + 8, true);
+      st.c = view.getInt32(ofs + 12, true);
+    } else {
+      st.op = view.getUint16(ofs, true);
+      const signed = prSignedOperands(st.op);
+      st.a = (signed & 1) !== 0 ?
+        view.getInt16(ofs + 2, true) :
+        view.getUint16(ofs + 2, true);
+      st.b = (signed & 2) !== 0 ?
+        view.getInt16(ofs + 4, true) :
+        view.getUint16(ofs + 4, true);
+      st.c = (signed & 4) !== 0 ?
+        view.getInt16(ofs + 6, true) :
+        view.getUint16(ofs + 6, true);
+    }
     statements.push(st);
   }
 
   return statements;
+}
+
+/**
+ * Rewrites the statements of a program with FTE's opcodes (version 7) for the
+ * interpreter, and returns the message of the first one it can't run, or null.
+ * Opcodes whose meaning differs from id's get Icaro's own (OPX_*, pr_comp.ts);
+ * the interpreter's version 6 cases stay as they are. Deliberate deviation:
+ * FTE's stack opcodes (OP_PUSH, OP_POP), its Hexen 2 state ops (OP_CSTATE,
+ * OP_CWSTATE), OP_GADDRESS, OP_UNUSED and any number past FTE's last one are
+ * refused at load, not when run.
+ * @see FTEQW engine/qclib/pr_edict.c PR_LoadProgs
+ */
+export function prExtendStatements(statements: DStatement[]): string | null {
+  for (let i = 0; i < statements.length; i++) {
+    const st = statements[i];
+    switch (st.op) {
+      case OP_ADDRESS:
+        st.op = OPX_ADDRESS;
+        break;
+      case OP_STOREP_V:
+        st.op = OPX_STOREP_V;
+        break;
+      case OP_STOREP_F:
+      case OP_STOREP_S:
+      case OP_STOREP_ENT:
+      case OP_STOREP_FLD:
+      case OP_STOREP_FNC:
+        st.op = OP_STOREP_I;
+        break;
+      case OP_CSTATE:
+      case OP_CWSTATE:
+      case OP_GADDRESS:
+      case OP_UNUSED:
+      case OP_PUSH:
+      case OP_POP:
+        return "statement " + i + ": opcode " + st.op + " is not supported";
+      default:
+        if (st.op > OP_CONV_FU64) {
+          return "statement " + i + ": unknown opcode " + st.op;
+        }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * A version 6 program has id's opcodes only, as in every engine but FTE's: one
+ * past OP_BITOR stays "Bad opcode" when it runs (the interpreter's switch,
+ * which runs FTE's for a version 7 file, takes it for a number it has no case
+ * for once 0x10000 is set).
+ */
+function prHideExtendedOps(statements: DStatement[]): void {
+  for (const st of statements) {
+    if (st.op > OP_BITOR) st.op |= 0x10000;
+  }
 }
 
 function prParseFunctions(
@@ -163,13 +353,26 @@ function prParseFunctions(
   return functions;
 }
 
-function prParseDefs(view: DataView, ofs: number, count: number): DDef[] {
+/** FTE's ddef16_t (id's) or ddef32_t */
+function prParseDefs(
+  view: DataView,
+  ofs: number,
+  count: number,
+  bits: number,
+): DDef[] {
   const defs: DDef[] = [];
-  for (let i = 0; i < count; i++, ofs += DDEF_SIZE) {
+  const wide = bits === 32;
+  for (let i = 0; i < count; i++, ofs += wide ? 12 : 8) {
     const def = new DDef();
-    def.type = view.getUint16(ofs, true);
-    def.ofs = view.getUint16(ofs + 2, true);
-    def.sName = view.getInt32(ofs + 4, true);
+    if (wide) {
+      def.type = view.getUint32(ofs, true);
+      def.ofs = view.getUint32(ofs + 4, true);
+      def.sName = view.getInt32(ofs + 8, true);
+    } else {
+      def.type = view.getUint16(ofs, true);
+      def.ofs = view.getUint16(ofs + 2, true);
+      def.sName = view.getInt32(ofs + 4, true);
+    }
     defs.push(def);
   }
 
@@ -190,20 +393,30 @@ export function prParseProgs(
     view,
     header.ofsFielddefs,
     header.numfielddefs,
+    header.bits,
   );
   if (fielddefs.some((def) => (def.type & DEF_SAVEGLOBAL) !== 0)) {
     return "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL";
+  }
+
+  const statements = prParseStatements(
+    view,
+    header.ofsStatements,
+    header.numstatements,
+    header.bits,
+  );
+  if (header.version === PROG_EXTENDEDVERSION) {
+    const error = prExtendStatements(statements);
+    if (error !== null) return "progs.dat " + error;
+  } else {
+    prHideExtendedOps(statements);
   }
 
   return {
     header,
     crc: prFileCRC(fileData),
     strings: new Uint8Array(fileData, header.ofsStrings, header.numstrings),
-    statements: prParseStatements(
-      view,
-      header.ofsStatements,
-      header.numstatements,
-    ),
+    statements,
     functions: prParseFunctions(
       view,
       header.ofsFunctions,
@@ -213,6 +426,7 @@ export function prParseProgs(
       view,
       header.ofsGlobaldefs,
       header.numglobaldefs,
+      header.bits,
     ),
     fielddefs,
     globals: new Uint8Array(

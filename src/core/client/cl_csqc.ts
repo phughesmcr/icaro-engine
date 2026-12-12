@@ -86,6 +86,16 @@ import {
   prLoadClientProgs,
 } from "../progs/pr_edict.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
+import { pfAbort, pfFork, pfSleep, prThreadsRun } from "../progs/pr_thread.ts";
+import {
+  pfMemalloc,
+  pfMemcpy,
+  pfMemfill8,
+  pfMemfree,
+  pfMemgetval,
+  pfMemptradd,
+  pfMemsetval,
+} from "../progs/pr_mem.ts";
 import {
   prAppendString,
   prEdictNum,
@@ -1178,6 +1188,16 @@ function pfClUnproject(): void {
  * is reached by name ("= #0"). Every other number is pfFixme.
  */
 const csqcRows: [string, Builtin, number][] = [
+  ["fork", pfFork, 210], // float(optional float sleeptime)
+  ["abort", pfAbort, 211], // void(optional __variant ret)
+  ["sleep", pfSleep, 212], // void(float sleeptime)
+  ["memalloc", pfMemalloc, 384], // __variant*(int size)
+  ["memfree", pfMemfree, 385], // void(__variant *ptr)
+  ["memcpy", pfMemcpy, 386], // void(__variant *dst, __variant *src, int size)
+  ["memfill8", pfMemfill8, 387], // void(__variant *dst, int val, int size)
+  ["memgetval", pfMemgetval, 388], // __variant(__variant *dst, float ofs)
+  ["memsetval", pfMemsetval, 389], // void(__variant *dst, float ofs, __variant val)
+  ["memptradd", pfMemptradd, 390], // __variant*(__variant *base, int ofs)
   ["break", pfClBreak, 6],
   ["random", pf.pfRandom, 7],
   ["normalize", pf.pfNormalize, 9],
@@ -2026,6 +2046,12 @@ export function clUpdateCSQCView(): void {
     csqcSetFrame();
     csqcSetGlobal(csqc.intermission, cl.intermission);
     csqcSetGlobal(csqc.intermission_time, cl.completedTime);
+    try {
+      prThreadsRun(); // before the parms, which a thread may overwrite
+    } catch (e) {
+      clClearCSProgs();
+      throw e;
+    }
     prSetGlobalFloat(OFS_PARM0, drawGetVirtualWidth());
     prSetGlobalFloat(OFS_PARM1, drawGetVirtualHeight());
     prSetGlobalFloat(OFS_PARM2, 1); // notmenu

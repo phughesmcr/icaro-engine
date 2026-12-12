@@ -37,7 +37,6 @@ import {
   ev_vector,
   ev_void,
   prDefType,
-  PROG_VERSION,
 } from "./pr_comp.ts";
 import type { ProgsProfile } from "../game/game_module.ts";
 import {
@@ -61,6 +60,7 @@ import {
   typeSize,
 } from "./progs.ts";
 import { prExecuteProgram } from "./pr_exec.ts";
+import { prHeapClear } from "./pr_pointer.ts";
 import {
   clQcvm,
   EdictFieldAccessor,
@@ -80,6 +80,7 @@ import {
   type ProgsFile,
   prParseHeader,
   prParseProgs,
+  prVersionError,
 } from "./pr_file.ts";
 import { edPrint, prUglyValueString } from "./pr_print.ts";
 import { GlobalVars } from "../server/progdefs.ts";
@@ -842,6 +843,12 @@ function prInstallProgs(file: ProgsFile): void {
   qcvm.prGlobalsFloat = globals._floatView;
   qcvm.prGlobalsInt = globals._intView;
   qcvm.prGlobalStruct = new GlobalVars(globals);
+
+  // pointers (pr_pointer.ts) name an edict by its number shifted past the
+  // bits of its byte size; threads and memalloc'd blocks belong to a program
+  qcvm.prEdictShift = 32 - Math.clz32(header.entityfields * 4 - 1);
+  qcvm.prThreads = [];
+  prHeapClear();
 }
 
 /**
@@ -863,11 +870,10 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   }
   const header = prParseHeader(fileData);
 
-  if (header.version !== PROG_VERSION) {
-    prHostError(
-      "progs.dat has wrong version number (" + header.version + " should be " +
-        PROG_VERSION + ")",
-    ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+  // Not in C, which takes only version 6: FTE's version 7 as well
+  const versionError = prVersionError(header);
+  if (versionError !== null) {
+    prHostError("progs.dat " + versionError); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
   if (header.crc !== prProfile.headerCrc) {
     prHostError(
@@ -1092,8 +1098,9 @@ export function prLoadClientProgs(
   }
 
   const header = prParseHeader(fileData);
-  if (header.version !== PROG_VERSION) {
-    conPrintf("%s ABI set not supported\n", filename);
+  const versionError = prVersionError(header);
+  if (versionError !== null) {
+    conPrintf("%s ABI set not supported (%s)\n", filename, versionError);
     return false;
   }
   if (header.crc !== prProfile.headerCrc) {

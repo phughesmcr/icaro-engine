@@ -25,8 +25,12 @@ import {
   OP_IFNOT,
   OP_STORE_F,
   OP_STORE_FNC,
+  OPX_COUNT,
 } from "./pr_comp.ts";
 import type { DFunction, DStatement } from "./pr_comp.ts";
+import type { Qcvm } from "./progs_state.ts";
+import { prExecExt } from "./pr_exec_ext.ts";
+import { PRPointerError, prPtrEdict } from "./pr_pointer.ts";
 import {
   LOCALSTACK_SIZE,
   MAX_STACK_DEPTH,
@@ -301,6 +305,64 @@ function prCheckBadEdict(): void {
 }
 
 /**
+ * Whether OP_CASE's value, the global a, equals the switch's, the global ref,
+ * under the comparison kind its SWITCH named: float, vector, string, or an int
+ * (entity, function, OP_SWITCH_I).
+ * @see FTEQW engine/qclib/pr_exec.c casecmp
+ */
+function prCaseMatches(
+  vm: Qcvm,
+  kind: number,
+  ref: number,
+  a: number,
+): boolean {
+  const gi = vm.prGlobalsInt;
+  const gf = vm.prGlobalsFloat;
+  switch (kind) {
+    case 0:
+      return gf[ref] === gf[a];
+    case 1:
+      return gf[ref] === gf[a] && gf[ref + 1] === gf[a + 1] &&
+        gf[ref + 2] === gf[a + 2];
+    case 2:
+      return prStrcmpOfs(gi[ref], gi[a]) === 0;
+    default:
+      return gi[ref] === gi[a];
+  }
+}
+
+/**
+ * Whether the switch's value is in OP_CASERANGE's range, the globals a to b.
+ * A string has no range.
+ * @see FTEQW engine/qclib/pr_exec.c casecmprange
+ */
+function prCaseInRange(
+  vm: Qcvm,
+  kind: number,
+  ref: number,
+  a: number,
+  b: number,
+): boolean {
+  const gi = vm.prGlobalsInt;
+  const gf = vm.prGlobalsFloat;
+  switch (kind) {
+    case 0:
+      return gf[ref] >= gf[a] && gf[ref] <= gf[b];
+    case 1:
+      for (let i = 0; i < 3; i++) {
+        if (!(gf[ref + i] >= gf[a + i] && gf[ref + i] <= gf[b + i])) {
+          return false;
+        }
+      }
+      return true;
+    case 2:
+      throw new PRPointerError("OP_CASERANGE type not supported");
+    default:
+      return gi[ref] >= gi[a] && gi[ref] <= gi[b];
+  }
+}
+
+/**
  * The interpretation main loop: runs the active VM's function fnum.
  *
  * Port addition: in C a bad edict number in OP_LOAD_*, OP_STOREP_*,
@@ -318,8 +380,6 @@ function prCheckBadEdict(): void {
  * @see WinQuake/pr_exec.c PR_ExecuteProgram
  */
 export function prExecuteProgram(fnum: number): void {
-  let s: number;
-  let runaway: number;
   // the active VM: a builtin that switches (prSwitchQCVM) switches back
   // before it returns
   const vm = qcvm;
@@ -341,18 +401,40 @@ export function prExecuteProgram(fnum: number): void {
 
   const f = vm.prFunctions[fnum];
 
-  // Deliberate deviation from id (100000): Quakespasm-Spiked's 0x10000000
-  // statements before "runaway loop error", for mods with big loops
-  // (Ironwail stops at 0x1000000)
-  runaway = 0x10000000;
-  vm.prTrace = false;
-
   // make a stack frame
   const exitdepth = vm.prDepth;
   const exitlocals = vm.localstackUsed;
   const exitfunction = vm.prXfunction;
 
-  s = prEnterFunction(f);
+  prRun(prEnterFunction(f), exitdepth, exitlocals, exitfunction);
+}
+
+/**
+ * The interpretation main loop, from statement s (the one before the first to
+ * run) in the frames above exitdepth, until they have all returned.
+ * prExecuteProgram enters a function and runs it; a thread (pr_thread.ts)
+ * enters its frames and runs from where they stopped.
+ * @see WinQuake/pr_exec.c PR_ExecuteProgram
+ */
+export function prRun(
+  s: number,
+  exitdepth: number,
+  exitlocals: number,
+  exitfunction: DFunction | null,
+): void {
+  // the active VM: a builtin that switches (prSwitchQCVM) switches back
+  // before it returns
+  const vm = qcvm;
+
+  // Deliberate deviation from id (100000): Quakespasm-Spiked's 0x10000000
+  // statements before "runaway loop error", for mods with big loops
+  // (Ironwail stops at 0x1000000)
+  let runaway = 0x10000000;
+  vm.prTrace = false;
+
+  // the call a builtin that ends it (abort, sleep) ends
+  const exitOuter = vm.prExitDepth;
+  vm.prExitDepth = exitdepth;
 
   // The VM state the loop reads, in locals (qcvm's fields, progs_state.ts).
   // None of these change while a program runs: prLoadProgs and
@@ -373,6 +455,10 @@ export function prExecuteProgram(fnum: number): void {
   // prTrace, which only the traceon and traceoff builtins change (and a
   // nested prExecuteProgram, which clears it), so it's re-read after a builtin
   let trace = false;
+  // the switch a program is in: how its CASEs compare, and the global they
+  // compare with (a SWITCH is followed at once by its CASEs)
+  let swKind = 0;
+  let swRef = 0;
 
   // prXstatement is only read by prEnterFunction, prRunError, a builtin
   // and the catch below, so it is stored at those points, not per statement.
@@ -537,6 +623,8 @@ export function prExecuteProgram(fnum: number): void {
           gf[stC] = (gi[stA] !== gi[stB]) ? 1 : 0;
           break;
 
+        case 113: // OP_STORE_I
+        case 152: // OP_STORE_P
         case 31: // OP_STORE_F
         case 34: // OP_STORE_ENT
         case 35: // OP_STORE_FLD integers
@@ -592,6 +680,8 @@ export function prExecuteProgram(fnum: number): void {
           break;
         }
 
+        case 126: // OP_LOAD_I
+        case 153: // OP_LOAD_P
         case 24: // OP_LOAD_F
         case 28: // OP_LOAD_FLD
         case 27: // OP_LOAD_ENT
@@ -638,9 +728,31 @@ export function prExecuteProgram(fnum: number): void {
         case 56: // OP_CALL5
         case 57: // OP_CALL6
         case 58: // OP_CALL7
-        case 59: { // OP_CALL8
+        case 59: // OP_CALL8
+        case 105: // OP_CALL1H
+        case 106: // OP_CALL2H
+        case 107: // OP_CALL3H
+        case 108: // OP_CALL4H
+        case 109: // OP_CALL5H
+        case 110: // OP_CALL6H
+        case 111: // OP_CALL7H
+        case 112: { // OP_CALL8H
           vm.prXstatement = s;
-          vm.prArgc = code[o] - OP_CALL0;
+          const callOp = code[o];
+          if (callOp < 105) {
+            vm.prArgc = callOp - OP_CALL0;
+          } else {
+            // Hexen II's convention: the statement holds the first parms
+            vm.prArgc = callOp - 104;
+            gi[OFS_PARM0] = gi[stB];
+            gi[OFS_PARM0 + 1] = gi[stB + 1];
+            gi[OFS_PARM0 + 2] = gi[stB + 2];
+            if (callOp > 105) {
+              gi[OFS_PARM0 + 3] = gi[stC];
+              gi[OFS_PARM0 + 4] = gi[stC + 1];
+              gi[OFS_PARM0 + 5] = gi[stC + 2];
+            }
+          }
 
           // Not in C, which checks only for 0 and reads past the table:
           // FTEQW's execloop.h also checks the table's end. One unsigned
@@ -662,6 +774,15 @@ export function prExecuteProgram(fnum: number): void {
             }
             prBuiltins[i]();
             trace = vm.prTrace;
+            if (vm.prAbort) {
+              // abort or sleep: the call is over, and its frames unwind as
+              // if they had returned
+              vm.prAbort = false;
+              while (vm.prDepth > exitdepth) {
+                prLeaveFunction();
+              }
+              return;
+            }
             break;
           }
 
@@ -683,6 +804,131 @@ export function prExecuteProgram(fnum: number): void {
           xf = vm.prXfunction!;
           break;
 
+        // FTE's opcodes (pr_comp.ts): the integer ones run here, the rest in
+        // pr_exec_ext.ts
+        case 116: // OP_ADD_I
+          gi[stC] = gi[stA] + gi[stB];
+          break;
+        case 119: // OP_SUB_I
+          gi[stC] = gi[stA] - gi[stB];
+          break;
+        case 132: // OP_MUL_I
+          gi[stC] = Math.imul(gi[stA], gi[stB]);
+          break;
+        case 130: // OP_BITAND_I
+          gi[stC] = gi[stA] & gi[stB];
+          break;
+        case 131: // OP_BITOR_I
+          gi[stC] = gi[stA] | gi[stB];
+          break;
+        case 140: // OP_BITXOR_I
+          gi[stC] = gi[stA] ^ gi[stB];
+          break;
+        case 141: // OP_RSHIFT_I
+          gi[stC] = gi[stA] >> gi[stB];
+          break;
+        case 142: // OP_LSHIFT_I
+          gi[stC] = gi[stA] << gi[stB];
+          break;
+        case 134: // OP_EQ_I
+          gi[stC] = gi[stA] === gi[stB] ? 1 : 0;
+          break;
+        case 135: // OP_NE_I
+          gi[stC] = gi[stA] !== gi[stB] ? 1 : 0;
+          break;
+        case 138: // OP_NOT_I
+          gi[stC] = gi[stA] === 0 ? 1 : 0;
+          break;
+        case 161: // OP_LE_I
+          gi[stC] = gi[stA] <= gi[stB] ? 1 : 0;
+          break;
+        case 162: // OP_GE_I
+          gi[stC] = gi[stA] >= gi[stB] ? 1 : 0;
+          break;
+        case 163: // OP_LT_I
+          gi[stC] = gi[stA] < gi[stB] ? 1 : 0;
+          break;
+        case 164: // OP_GT_I
+          gi[stC] = gi[stA] > gi[stB] ? 1 : 0;
+          break;
+        case 122: // OP_CONV_ITOF
+          gf[stC] = gi[stA];
+          break;
+        case 123: // OP_CONV_FTOI
+          gi[stC] = gf[stA];
+          break;
+
+        // an empty string is true: only a null one isn't (FTE's OP_IF_S)
+        case 137: // OP_IF_S
+          if (gi[stA] !== 0) {
+            s += stB - 1;
+          }
+          break;
+        case 136: // OP_IFNOT_S
+          if (gi[stA] === 0) {
+            s += stB - 1;
+          }
+          break;
+        case 217: // OP_IF_F
+          if ((gi[stA] & 0x7FFFFFFF) !== 0) {
+            s += stB - 1;
+          }
+          break;
+        case 218: // OP_IFNOT_F
+          if ((gi[stA] & 0x7FFFFFFF) === 0) {
+            s += stB - 1;
+          }
+          break;
+
+        // switch: a SWITCH names the value and how a CASE compares to it,
+        // and each CASE reads the value again
+        case 98: // OP_SWITCH_F
+        case 99: // OP_SWITCH_V
+        case 100: // OP_SWITCH_S
+        case 101: // OP_SWITCH_E
+        case 102: // OP_SWITCH_FNC
+          swKind = code[o] - 98;
+          swRef = stA;
+          s += stB - 1;
+          break;
+        case 215: // OP_SWITCH_I
+          swKind = 3;
+          swRef = stA;
+          s += stB - 1;
+          break;
+        case 103: // OP_CASE
+          if (prCaseMatches(vm, swKind, swRef, stA)) {
+            s += stB - 1;
+          }
+          break;
+        case 104: // OP_CASERANGE
+          if (prCaseInRange(vm, swKind, swRef, stA, stB)) {
+            s += stC - 1;
+          }
+          break;
+
+        case 211: // OP_BOUNDCHECK: b is the bound and c the lowest value
+          if (gi[stA] >>> 0 < stC >>> 0 || gi[stA] >>> 0 >= stB >>> 0) {
+            vm.prXstatement = s;
+            prRunError(
+              "Progs boundcheck failed. Value is " + gi[stA] +
+                ". Must be " + (stC >>> 0) + "<=value<" + (stB >>> 0),
+            );
+          }
+          break;
+
+        // a byte pointer to a field, and a store through one with an index
+        // (the program's opcodes 30 and 38 were rewritten when it loaded)
+        case 300: { // OPX_ADDRESS
+          const ed = prProgToEdict(gi[stA]);
+          if (ed === edicts[0] && sv.state === ss_active) {
+            vm.prXstatement = s;
+            prRunError("assignment to world entity");
+          }
+          gi[stC] = prPtrEdict(ed.index, gi[stB] << 2);
+          break;
+        }
+
         case 60: { // OP_STATE
           const ed = prProgToEdict(globalStruct.self);
           ed.v.nextthink = globalStruct.time + 0.1;
@@ -696,7 +942,14 @@ export function prExecuteProgram(fnum: number): void {
 
         default:
           vm.prXstatement = s;
-          prRunError("Bad opcode " + code[o]);
+          if (code[o] > 65 && code[o] < OPX_COUNT) {
+            prExecExt(vm, code[o], stA, stB, stC);
+            break;
+          }
+          // a version 6 program's opcode past id's has 0x10000 set (prHideExtendedOps)
+          prRunError(
+            "Bad opcode " + (code[o] >= 0x10000 ? code[o] & 0xFFFF : code[o]),
+          );
       }
     }
   } catch (e) {
@@ -704,7 +957,7 @@ export function prExecuteProgram(fnum: number): void {
     vm.prXstatement = s;
     if (e instanceof TypeError) {
       prCheckBadEdict();
-    } else if (e instanceof PRBadEdictError) {
+    } else if (e instanceof PRBadEdictError || e instanceof PRPointerError) {
       prRunError(e.message);
     }
     throw e;
@@ -716,5 +969,6 @@ export function prExecuteProgram(fnum: number): void {
     vm.prDepth = exitdepth;
     vm.localstackUsed = exitlocals;
     vm.prXfunction = exitfunction;
+    vm.prExitDepth = exitOuter;
   }
 }

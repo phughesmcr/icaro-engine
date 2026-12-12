@@ -28,6 +28,7 @@ import { sysError } from "../../platform/sys.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import type { DDef, DFunction, DPrograms, DStatement } from "./pr_comp.ts";
 import type { Edict } from "./progs.ts";
+import type { PrThread } from "./pr_thread.ts";
 import type { GlobalVars } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -245,7 +246,7 @@ export class EdictFieldAccessor {
  * A VM. Its program's tables are empty until one loads.
  * @see Ironwail Quake/progs.h qcvm_t
  */
-interface Qcvm {
+export interface Qcvm {
   /** the loaded progs.dat's header; null until one loads */
   progs: DPrograms | null;
   /** @see WinQuake/pr_edict.c pr_functions */
@@ -370,6 +371,26 @@ interface Qcvm {
   prZoneLive: Map<number, number>;
   /** the blocks strunzone freed (progs.ts) */
   prZoneFree: { ofs: number; size: number }[];
+  /**
+   * FTE's memalloc heap, which a pointer into region 2 addresses (pr_pointer.ts).
+   * Never cached across statements: memalloc may replace it.
+   */
+  prHeap: Uint8Array;
+  /** the live blocks of prHeap: offset -> size in bytes */
+  prHeapBlocks: Map<number, number>;
+  /** the freed blocks of prHeap, which memalloc reuses */
+  prHeapFree: { ofs: number; size: number }[];
+  /** log2 of the bytes between one edict's pointers and the next's (pr_pointer.ts) */
+  prEdictShift: number;
+  /**
+   * The depth prExecuteProgram returns at: the frames above it belong to the
+   * running call, and a thread (pr_thread.ts) captures those
+   */
+  prExitDepth: number;
+  /** a builtin (abort, sleep) has ended the running call; the loop unwinds */
+  prAbort: boolean;
+  /** QC threads (pr_thread.ts): the forks and sleeps waiting to resume */
+  prThreads: PrThread[];
   /** prGlobalVector's views, by slot, and the prGlobalsFloat they are on */
   gVectorViews: (Float32Array | null)[];
   gVectorFloats: Float32Array | null;
@@ -438,6 +459,13 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     prStringTempindex: 0,
     prZoneLive: new Map(),
     prZoneFree: [],
+    prHeap: new Uint8Array(0),
+    prHeapBlocks: new Map(),
+    prHeapFree: [],
+    prEdictShift: 0,
+    prExitDepth: 0,
+    prAbort: false,
+    prThreads: [],
     gVectorViews: [],
     gVectorFloats: null,
     htFields: prNewIndex(),
