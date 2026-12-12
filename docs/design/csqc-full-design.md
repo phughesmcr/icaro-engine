@@ -1694,7 +1694,7 @@ own layout, present in every program.
 | 79 | `logfrag` | FTE | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
 | 80 | `infokey` | FTE | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
 | 81 | `stof` | QSS, FTE, DP | built |
-| 82 | `multicast` | FTE | no client meaning; built on the server with `MSG_MULTICAST` (the first of `EXT_CSQC`'s) |
+| 82 | `multicast` | FTE | no client meaning; built on the server with `MSG_MULTICAST` and a private datagram per client for its unreliable forms, as QSS |
 | 90 | `tracebox` | QSS, FTE, DP | PR 6 |
 | 91 | `randomvec` | QSS, FTE, DP | PR 15 |
 | 92 | `getlight`, `getlight2` | QSS, FTE, DP | PR 6 |
@@ -1857,7 +1857,7 @@ own layout, present in every program.
 | 352 | `registercommand` | QSS, FTE, DP | built |
 | 353 | `wasfreed` | QSS, FTE, DP | PR 6 |
 | 354 | `serverkey` | QSS, FTE, DP | PR 1 |
-| 355 | `getentitytoken` | QSS, FTE | PR 6 |
+| 355 | `getentitytoken` | QSS, FTE | PR 6; bound in PR 30 (csqctest's `CSQC_WorldLoaded` calls it) |
 | 356 | `findfont` | FTE | PR 17 |
 | 357 | `loadfont` | FTE | PR 17 |
 | 359 | `sendevent` | QSS, FTE | PR 9 |

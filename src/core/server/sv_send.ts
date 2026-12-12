@@ -79,6 +79,22 @@ function svMarkDatagram() {
 }
 
 /**
+ * Appends the client's private datagram (multicast's unreliable forms) to msg
+ * if it fits and did not overflow, and empties it either way.
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_SendClientDatagram
+ */
+export function svCopyClientDatagram(
+  priv: SizeBufLike & { overflowed: boolean },
+  msg: SizeBufLike,
+): void {
+  if (priv.overflowed === false && msg.cursize + priv.cursize < msg.maxsize) {
+    szWrite(msg, priv.data, priv.cursize);
+  }
+  priv.overflowed = false;
+  priv.cursize = 0;
+}
+
+/**
  * Not in C: sv_main.c:738-739 inline, plus the PROTO-1 partial copy (see
  * svMarkDatagram). If sv.datagram fits in msg it is copied whole, as in id.
  * Otherwise the longest run of whole chunks from its start that fits is

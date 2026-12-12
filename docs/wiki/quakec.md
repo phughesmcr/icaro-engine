@@ -49,7 +49,7 @@ as FTEQW's.
 | `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | missing | also FTE's `findradius_list` |
 | `bitshift`, `whichpack`, `search_begin`, string buffers (`buf_*`) | QSS, FTE | missing | |
 | `te_*` temp entity builtins, other than rain and snow | QSS, FTE | missing | |
-| `multicast`, `globalstat` | QSS, FTE | partial | PR 30: `MSG_MULTICAST`; the unreliable PVS and PHS forms go to every client (Icaro has no per-client datagram) |
+| `multicast`, `globalstat` | QSS, FTE | done | PR 30: `MSG_MULTICAST` as QSS's `SV_Multicast` (a private datagram per client for the unreliable PVS and one-client forms; PHS reaches every client, as in QSS) |
 | `registercvar`, `forceinfokey` | QSS, FTE | missing | |
 | `checkbuiltin`, `builtin_find` | QSS, FTE | missing | |
 | `uri_get` (server program), `digest_hex`, `isbackbuffered` | QSS, FTE | missing | the client program's `uri_get` is done (PR 24) |

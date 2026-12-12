@@ -219,7 +219,11 @@ import {
 import { netState } from "../net/net_state.ts";
 import { serverContext } from "../host/server_context.ts";
 import { ca_dedicated, clientHostState } from "../host/client_host.ts";
-import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
+import {
+  svClearDatagramMarks,
+  svCopyClientDatagram,
+  svCopyServerDatagram,
+} from "./sv_send.ts";
 import { comLoadFile } from "../pak/pak.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
@@ -611,6 +615,9 @@ export function svConnectClient(clientnum: number): void {
   client.message.data = client.msgbuf;
   client.message.maxsize = MAX_MSGLEN;
   client.message.allowoverflow = true; // we can catch it
+  client.datagram.data = client.datagramBuf;
+  client.datagram.maxsize = MAX_DATAGRAM;
+  client.datagram.allowoverflow = true; // simply ignored on overflow
 
   client.privileged = false;
 
@@ -2626,6 +2633,9 @@ function svSendClientDatagram(client: Client): boolean {
 
   // QW-style delta-compressed entity updates
   svWriteEntitiesToClient(client, client.edict!, pvs, _scdMsg);
+
+  // copy the private datagram if there is space
+  svCopyClientDatagram(client.datagram, _scdMsg);
 
   // copy the server datagram if there is space
   svCopyServerDatagram(_scdMsg);

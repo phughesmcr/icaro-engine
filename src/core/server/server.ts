@@ -376,6 +376,14 @@ export class Client {
   declare wishdir: Float32Array;
   declare message: SizeBuf;
   declare msgbuf: Uint8Array;
+  /**
+   * The unreliable messages for this client alone (multicast's `_U` forms),
+   * appended to its datagram before sv.datagram and emptied when sent; a
+   * message that overflows it is dropped.
+   * @see Quakespasm-Spiked Quake/server.h client_t.datagram
+   */
+  declare datagram: SizeBuf;
+  declare datagramBuf: Uint8Array;
   declare edict: Edict | null;
   declare name: string;
   declare colors: number;
@@ -516,6 +524,8 @@ export class Client {
 
     this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame
     this.msgbuf = new Uint8Array(MAX_MSGLEN);
+    this.datagram = new SizeBuf();
+    this.datagramBuf = new Uint8Array(MAX_DATAGRAM);
     this.edict = null; // edict_t * -- EDICT_NUM(clientnum+1)
     this.name = ""; // for printing to other people (max 32)
     this.colors = 0;

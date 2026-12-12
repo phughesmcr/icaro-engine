@@ -229,6 +229,7 @@ const BUILTINS = {
   ftos: 26,
   etos: 65,
   cprint: 338,
+  getentitytoken: 355,
   print: 339,
   keynumtostring: 340,
   stringtokeynum: 341,
@@ -3719,6 +3720,45 @@ Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", a
     at(2000.5);
     sent(() => assertEqual(send("game.example:4455", "x"), 4, "CLOGGED"));
   });
+});
+
+Deno.test("csqc getentitytoken reads the world model's entity lump a token at a time, as ED_NewString does", () => {
+  const saved = cl.worldmodel;
+  cl.worldmodel = { ...saved, entities: '{ "a" "b\\nc" "d\\q" }' };
+  const step = [
+    ["getentitytoken"],
+    ["print", { prev: "s" }],
+    ["print", "|"],
+  ];
+  let out;
+  try {
+    const text = captured(() => {
+      load({
+        CSQC_DrawHud: [],
+        CSQC_Init: [
+          ["print", "^"],
+          ["getentitytoken", "reset"], // any argument starts again
+          ["print", { prev: "s" }],
+          ["print", "|"],
+          ...step,
+          ...step,
+          ...step,
+          ...step,
+          ...step,
+          ...step, // past the end: the null string
+        ],
+      });
+    });
+    out = text.split("^")[1].split("|");
+  } finally {
+    clShutdownCSProgs();
+    cl.worldmodel = saved;
+  }
+  assertEqual(
+    out.slice(0, 7).join("/"),
+    "/{/a/b\nc/d\\/}/",
+    "a \\n is a newline and any other escape leaves its backslash",
+  );
 });
 
 Deno.test("csqc checkextension answers from the client's list, and offers a name only while its builtins are bound", () => {

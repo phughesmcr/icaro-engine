@@ -128,7 +128,7 @@ import {
 } from "../progs/progs_state.ts";
 import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { vectorCopy } from "../common/mathlib.ts";
-import { qAtof } from "../common/parse.ts";
+import { ComParser, qAtof } from "../common/parse.ts";
 import {
   d8to24table,
   vidRegisterContextRestoredHook,
@@ -890,6 +890,38 @@ function pfClGetplayerkeyfloat(): void {
 
 // console, print and key builtins -- Quakespasm-Spiked pr_ext.c
 
+/** the entity lump getentitytoken is reading, from the world model's */
+let entityTokens: ComParser | null = null;
+
+/**
+ * string(optional string resetstring) getentitytoken = #355: the next token
+ * of the world model's entity lump, or the null string at its end. Any
+ * argument starts it again from the lump's start. The token's `\n` is a
+ * newline and a lone backslash stays, as ED_NewString makes them.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_getentitytoken
+ */
+function pfClGetentitytoken(): void {
+  if (qcvm.prArgc > 0) {
+    const entities = cl.worldmodel?.entities;
+    entityTokens = typeof entities === "string" ?
+      new ComParser(entities) :
+      null;
+    prSetGlobalInt(OFS_RETURN, 0);
+    return;
+  }
+  if (entityTokens === null || entityTokens.next() === false) {
+    prSetGlobalInt(OFS_RETURN, 0);
+    return;
+  }
+  const token = entityTokens.token;
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSetTempString(
+      token.replace(/\\(.)/gs, (_m, c) => c === "n" ? "\n" : "\\"),
+    ),
+  );
+}
+
 /**
  * cprint #338: the centre print the engine's svc_centerprint makes
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_cprint
@@ -1500,6 +1532,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["getstatf", pfClGetstatf, 331],
   ["getstats", pfClGetstats, 332],
   ["cprint", pfClCprint, 338],
+  ["getentitytoken", pfClGetentitytoken, 355],
   ["print", pf.pfPrint, 339],
   ["keynumtostring", pfClKeynumtostring, 340],
   ["stringtokeynum", pfClStringtokeynum, 341],

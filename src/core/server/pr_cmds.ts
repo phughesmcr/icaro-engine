@@ -1415,12 +1415,13 @@ const MULTICAST_INIT = 8;
  * WriteByte and the rest wrote to MSG_MULTICAST to the clients `to` names,
  * and empties it.
  *
- * Deviations from Quakespasm-Spiked, whose clients each have an unreliable
- * datagram: Icaro has one for all, so MULTICAST_PHS_U and MULTICAST_PVS_U go
- * to every client, as MULTICAST_ALL_U does (a message about a place a client
- * cannot see is an effect it does not see), and MULTICAST_ONE_U goes in the
- * client's reliable message. The reliable PVS and one-client forms are as
- * Quakespasm-Spiked's, and PHS is the PVS there too.
+ * As Quakespasm-Spiked's `SV_Multicast`: the `_U` PVS form goes to the
+ * private datagram of each client whose leaf the PVS of `where` sees, and the
+ * `_R` one to its reliable message. `ALL` goes to `sv.datagram` and
+ * `sv.reliableDatagram`, and so does PHS, which Quakespasm-Spiked does not
+ * implement (a PHS message reaches every client, which costs bandwidth but
+ * drops nothing a client could hear). `ONE_U` and `ONE_R` go to the client
+ * `msg_entity` names.
  * @see Quakespasm-Spiked Quake/pr_ext.c SV_Multicast
  */
 function pfMulticast(): void {
@@ -1444,20 +1445,22 @@ function pfMulticast(): void {
       break;
     case MULTICAST_ALL_U:
     case MULTICAST_PHS_U:
-    case MULTICAST_PVS_U:
       szWrite(sv.datagram, msg, msg.length);
       break;
     case MULTICAST_ALL_R:
     case MULTICAST_PHS_R:
-    case MULTICAST_PVS_R: {
-      const pvs = to === MULTICAST_ALL_R || sv.worldmodel === null ?
+      szWrite(sv.reliableDatagram, msg, msg.length);
+      break;
+    case MULTICAST_PVS_R:
+    case MULTICAST_PVS_U: {
+      const pvs = sv.worldmodel === null ?
         null :
         modLeafPVS(modPointInLeaf(org, sv.worldmodel), sv.worldmodel);
       for (let i = 0; i < n; i++) {
         const client = clients[i];
         if (client.active === false || client.edict === null) continue;
         if (pvs !== null) {
-          const cluster = modPointInLeaf(client.edict.v.origin, sv.worldmodel)
+          const cluster = modPointInLeaf(client.edict.v.origin, sv.worldmodel!)
             ._leafIndex - 1;
           // the world's own leaf is 0, which sees everything
           if (
@@ -1466,7 +1469,11 @@ function pfMulticast(): void {
             continue;
           }
         }
-        szWrite(client.message, msg, msg.length);
+        szWrite(
+          to === MULTICAST_PVS_R ? client.message : client.datagram,
+          msg,
+          msg.length,
+        );
       }
       break;
     }
@@ -1475,7 +1482,11 @@ function pfMulticast(): void {
       const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
       const i = prNumForEdict(ent) - 1;
       if (i >= 0 && i < n && clients[i].active) {
-        szWrite(clients[i].message, msg, msg.length);
+        szWrite(
+          to === MULTICAST_ONE_R ? clients[i].message : clients[i].datagram,
+          msg,
+          msg.length,
+        );
       }
       break;
     }

@@ -955,11 +955,13 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     active: i !== 1,
     edict: { v: { origin: new Float32Array(3) } },
     message: buf(),
+    datagram: buf(),
   }));
   const sv = {
     state: 1, // ss_active
     worldmodel: null,
     datagram: buf(),
+    reliableDatagram: buf(),
     signon: buf(),
   };
   serverContext.sv = sv;
@@ -982,10 +984,103 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     assertEqual(bytes(clients[2].message), "3", "reliable to client 2");
     assertEqual(bytes(sv.datagram), "1,2", "the buffer was emptied");
 
+    write(5);
+    call(82, [0, 0, 0], 2); // MULTICAST_PVS_U, with no map: everyone
+    assertEqual(bytes(clients[0].datagram), "5", "unreliable to client 0");
+    assertEqual(clients[1].datagram.cursize, 0, "not an inactive client");
+    assertEqual(bytes(clients[2].datagram), "5", "unreliable to client 2");
+    assertEqual(bytes(sv.datagram), "1,2", "not in the server's datagram");
+
+    write(6);
+    call(82, [0, 0, 0], 4); // MULTICAST_PHS_R: every client, as QSS has it
+    assertEqual(bytes(sv.reliableDatagram), "6", "reliable, to all");
+
+    write(7);
+    call(82, [0, 0, 0], 1); // MULTICAST_PHS_U
+    assertEqual(bytes(sv.datagram), "1,2,7", "unreliable, to all");
     sv.state = 0; // ss_loading: the signon
     write(4);
     call(82, [0, 0, 0], 8); // MULTICAST_INIT
     assertEqual(bytes(sv.signon), "4", "the signon");
+  } finally {
+    serverContext.sv = savedSV;
+    server.svs.clients = savedClients;
+    server.svs.maxclients = savedMax;
+    restore();
+  }
+});
+
+Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's PVS sees (#82)", () => {
+  const restore = setup();
+  const savedSV = serverContext.sv;
+  const savedClients = server.svs.clients;
+  const savedMax = server.svs.maxclients;
+  const buf = () => new common.SizeBuf({ size: 64, allowoverflow: true });
+  const bytes = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
+  // x > 0 is leaf 1 (it sees only itself), x < 0 is leaf 2; leaf 0 is solid
+  const leafs = [
+    {
+      contents: -2,
+      _leafIndex: 0,
+      compressedVis: null,
+      compressedVisOffset: 0,
+    },
+    {
+      contents: -1,
+      _leafIndex: 1,
+      compressedVis: new Uint8Array([0b01]),
+      compressedVisOffset: 0,
+    },
+    {
+      contents: -1,
+      _leafIndex: 2,
+      compressedVis: new Uint8Array([0b10]),
+      compressedVisOffset: 0,
+    },
+  ];
+  const worldmodel = {
+    nodes: [{
+      contents: 0,
+      plane: { normal: new Float32Array([1, 0, 0]), dist: 0 },
+      children: [leafs[1], leafs[2]],
+    }],
+    leafs,
+    numleafs: 3,
+  };
+  const at = (x) => ({
+    active: true,
+    edict: { v: { origin: new Float32Array([x, 0, 0]) } },
+    message: buf(),
+    datagram: buf(),
+  });
+  const clients = [at(5), at(-5), at(1)];
+  serverContext.sv = {
+    state: 1,
+    worldmodel,
+    datagram: buf(),
+    reliableDatagram: buf(),
+    signon: buf(),
+  };
+  server.svs.clients = clients;
+  server.svs.maxclients = 3;
+
+  try {
+    call(52, 4, 9); // WriteByte(MSG_MULTICAST, 9)
+    call(82, [5, 0, 0], 2); // MULTICAST_PVS_U from leaf 1
+    assertEqual(bytes(clients[0].datagram), "9", "a client in the leaf");
+    assertEqual(clients[1].datagram.cursize, 0, "a client in the other leaf");
+    assertEqual(bytes(clients[2].datagram), "9", "another in the leaf");
+    assertEqual(serverContext.sv.datagram.cursize, 0, "not for all");
+
+    call(52, 4, 10);
+    call(82, [-5, 0, 0], 5); // MULTICAST_PVS_R from leaf 2
+    assertEqual(clients[0].message.cursize, 0, "reliable, not in leaf 2");
+    assertEqual(bytes(clients[1].message), "10", "reliable, in leaf 2");
+    assertEqual(
+      clients[2].message.cursize,
+      0,
+      "reliable, not in leaf 2 either",
+    );
   } finally {
     serverContext.sv = savedSV;
     server.svs.clients = savedClients;
