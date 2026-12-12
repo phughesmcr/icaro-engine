@@ -108,7 +108,10 @@ export interface Autosave {
 export interface CustomStat {
   idx: number;
   type: number;
+  /** the edict field, for clientstat */
   fld: number;
+  /** the global's offset, for globalstat; undefined for a field */
+  glob?: number;
 }
 
 /**
@@ -273,6 +276,33 @@ export class Server {
  */
 let svCsqcScratch: SizeBuf | null = null;
 
+/**
+ * Where MSG_MULTICAST writes go: a message for `multicast` to send to the
+ * clients that should have it. Cleared by each `multicast`, and with the
+ * datagram, so a program that writes and never sends does not carry it over.
+ * @see Quakespasm-Spiked Quake/server.h server_t.multicast
+ */
+let svMulticastScratch: SizeBuf | null = null;
+
+/** The MSG_MULTICAST buffer, allocated on first use (pr_cmds.ts) */
+export function svMulticastBuffer(): SizeBuf {
+  if (svMulticastScratch === null) {
+    svMulticastScratch = new SizeBuf({
+      size: MAX_DATAGRAM,
+      allowoverflow: true,
+    });
+  }
+  return svMulticastScratch;
+}
+
+/** Empties the MSG_MULTICAST buffer, if it was ever made. */
+export function svMulticastClear(): void {
+  if (svMulticastScratch !== null) {
+    svMulticastScratch.cursize = 0;
+    svMulticastScratch.overflowed = false;
+  }
+}
+
 /** The MSG_ENTITY buffer, allocated on first use (sv_csqc.ts) */
 export function svCsqcEntityBuffer(): SizeBuf {
   if (svCsqcScratch === null) {
@@ -346,6 +376,14 @@ export class Client {
   declare wishdir: Float32Array;
   declare message: SizeBuf;
   declare msgbuf: Uint8Array;
+  /**
+   * The unreliable messages for this client alone (multicast's `_U` forms),
+   * appended to its datagram before sv.datagram and emptied when sent; a
+   * message that overflows it is dropped.
+   * @see Quakespasm-Spiked Quake/server.h client_t.datagram
+   */
+  declare datagram: SizeBuf;
+  declare datagramBuf: Uint8Array;
   declare edict: Edict | null;
   declare name: string;
   declare colors: number;
@@ -486,6 +524,8 @@ export class Client {
 
     this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame
     this.msgbuf = new Uint8Array(MAX_MSGLEN);
+    this.datagram = new SizeBuf();
+    this.datagramBuf = new Uint8Array(MAX_DATAGRAM);
     this.edict = null; // edict_t * -- EDICT_NUM(clientnum+1)
     this.name = ""; // for printing to other people (max 32)
     this.colors = 0;

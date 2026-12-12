@@ -76,6 +76,7 @@ import {
   svWritePlayersToClient,
 } from "../../../src/core/server/sv_main.ts";
 import {
+  svCopyClientDatagram,
   svCopyServerDatagram,
   svStartParticle,
   svStartSound,
@@ -542,6 +543,41 @@ Deno.test("a server datagram that fits is copied whole, as in id", () => {
     svCopyServerDatagram(msg);
     assertPrefix(msg, 40, size, "whole");
   });
+});
+
+Deno.test("a client's private datagram is copied before the server's when it fits, and always emptied", () => {
+  const priv = (bytes, overflowed = false) => ({
+    data: Uint8Array.from(bytes),
+    maxsize: 16,
+    cursize: bytes.length,
+    allowoverflow: true,
+    overflowed,
+  });
+  const out = (size) => ({
+    data: new Uint8Array(size),
+    maxsize: size,
+    cursize: 0,
+    allowoverflow: false,
+    overflowed: false,
+  });
+
+  let p = priv([1, 2, 3]);
+  let m = out(8);
+  svCopyClientDatagram(p, m);
+  assertEqual(Array.from(m.data.subarray(0, m.cursize)).join(), "1,2,3");
+  assertEqual(p.cursize, 0, "emptied");
+
+  p = priv([1, 2, 3]);
+  m = out(3); // id's strict <: exactly full does not fit
+  svCopyClientDatagram(p, m);
+  assertEqual(m.cursize, 0, "too big for the packet: dropped");
+  assertEqual(p.cursize, 0, "and emptied");
+
+  p = priv([1, 2], true);
+  m = out(8);
+  svCopyClientDatagram(p, m);
+  assertEqual(m.cursize, 0, "an overflowed buffer is dropped");
+  assertEqual(p.overflowed, false, "and forgiven");
 });
 
 Deno.test("a server datagram that does not fit keeps its first whole messages", () => {

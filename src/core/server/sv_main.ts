@@ -203,6 +203,7 @@ import {
   sv,
   svClearServer,
   svCustomstats,
+  svMulticastClear,
   svs,
 } from "./server.ts";
 import { hostname } from "../net/net.ts";
@@ -218,7 +219,11 @@ import {
 import { netState } from "../net/net_state.ts";
 import { serverContext } from "../host/server_context.ts";
 import { ca_dedicated, clientHostState } from "../host/client_host.ts";
-import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
+import {
+  svClearDatagramMarks,
+  svCopyClientDatagram,
+  svCopyServerDatagram,
+} from "./sv_send.ts";
 import { comLoadFile } from "../pak/pak.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
@@ -610,6 +615,9 @@ export function svConnectClient(clientnum: number): void {
   client.message.data = client.msgbuf;
   client.message.maxsize = MAX_MSGLEN;
   client.message.allowoverflow = true; // we can catch it
+  client.datagram.data = client.datagramBuf;
+  client.datagram.maxsize = MAX_DATAGRAM;
+  client.datagram.allowoverflow = true; // simply ignored on overflow
 
   client.privileged = false;
 
@@ -661,6 +669,7 @@ export function svCheckForNewClients() {
 export function svClearDatagram() {
   szClear(sv.datagram);
   sv.datagram.overflowed = false;
+  svMulticastClear();
   svClearDatagramMarks(); // PROTO-1
 }
 
@@ -857,12 +866,14 @@ function svCalcStats(client: Client): void {
   svStatsf.fill(0);
   svStatss.fill("");
 
-  const floats = ent._floatView;
-  const ints = ent._intView;
   for (let i = 0; i < svCustomstats.length; i++) {
     const stat = svCustomstats[i];
     const idx = stat.idx;
-    const fld = stat.fld;
+    // globalstat reads a global, the same for every client
+    const global = stat.glob !== undefined;
+    const floats = global ? qcvm.prGlobalsFloat : ent._floatView;
+    const ints = global ? qcvm.prGlobalsInt : ent._intView;
+    const fld = global ? stat.glob! : stat.fld;
     if (fld < 0 || fld + (stat.type === ev_vector ? 3 : 1) > ints.length) {
       continue;
     }
@@ -2622,6 +2633,9 @@ function svSendClientDatagram(client: Client): boolean {
 
   // QW-style delta-compressed entity updates
   svWriteEntitiesToClient(client, client.edict!, pvs, _scdMsg);
+
+  // copy the private datagram if there is space
+  svCopyClientDatagram(client.datagram, _scdMsg);
 
   // copy the server datagram if there is space
   svCopyServerDatagram(_scdMsg);

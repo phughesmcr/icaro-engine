@@ -505,7 +505,7 @@ function qcExtension(
  * The extensions checkextension offers: Quakespasm-Spiked's list, less every
  * name Icaro can't keep the whole promise of (FTEQW's QSG_Extensions gives
  * each name's builtins). Not offered: `DP_QC_TOKENIZE_CONSOLE` (no
- * argv_start_index or argv_end_index), `EXT_CSQC` (no server side),
+ * argv_start_index or argv_end_index),
  * `DP_SV_ROTATINGBMODEL` (see pfCheckextension), and the names whose
  * builtins, fields or engine features aren't ported.
  * @see Quakespasm-Spiked Quake/pr_ext.c qcextensions
@@ -549,6 +549,10 @@ export const prQcextensions: readonly QcExtension[] = [
   // drawn by the scripted particles, once r_particledesc names a config
   qcExtension("DP_TE_PARTICLERAIN", [409]),
   qcExtension("DP_TE_PARTICLESNOW", [410]),
+  // FTEQW lists multicast and clientstat for EXT_CSQC, and Quakespasm-Spiked's
+  // globalstat is the one EXT_CSQC_1 adds
+  qcExtension("EXT_CSQC", [82, 232]),
+  qcExtension("EXT_CSQC_1", [82, 232, 233]),
   qcExtension("EX_EXTENDED_EF", [], 4),
   qcExtension(
     "FRIK_FILE",
@@ -581,7 +585,10 @@ export const prQcextensions: readonly QcExtension[] = [
  * @see FTEQW engine/common/pr_bgcmd.c QSG_Extensions
  */
 export const prClientQcextensions: readonly QcExtension[] = [
-  ...prQcextensions,
+  // the client's EXT_CSQC names promise its own builtins, not the server's
+  ...prQcextensions.filter((e) => !e.name.startsWith("EXT_CSQC")),
+  qcExtension("EXT_CSQC", [300, 301, 302, 303, 304]),
+  qcExtension("EXT_CSQC_1", [300, 301, 302, 303, 304, 371]),
   qcExtension("DP_GFX_FONTS", [356, 357]),
   qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
   // the client's common builtins (cl_csqc_common.ts)

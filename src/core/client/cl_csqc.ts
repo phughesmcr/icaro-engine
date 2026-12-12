@@ -128,7 +128,7 @@ import {
 } from "../progs/progs_state.ts";
 import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { vectorCopy } from "../common/mathlib.ts";
-import { qAtof } from "../common/parse.ts";
+import { ComParser, qAtof } from "../common/parse.ts";
 import {
   d8to24table,
   vidRegisterContextRestoredHook,
@@ -949,6 +949,38 @@ function pfClGetplayerkeyfloat(): void {
 
 // console, print and key builtins -- Quakespasm-Spiked pr_ext.c
 
+/** the entity lump getentitytoken is reading, from the world model's */
+let entityTokens: ComParser | null = null;
+
+/**
+ * string(optional string resetstring) getentitytoken = #355: the next token
+ * of the world model's entity lump, or the null string at its end. Any
+ * argument starts it again from the lump's start. The token's `\n` is a
+ * newline and a lone backslash stays, as ED_NewString makes them.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_getentitytoken
+ */
+function pfClGetentitytoken(): void {
+  if (qcvm.prArgc > 0) {
+    const entities = cl.worldmodel?.entities;
+    entityTokens = typeof entities === "string" ?
+      new ComParser(entities) :
+      null;
+    prSetGlobalInt(OFS_RETURN, 0);
+    return;
+  }
+  if (entityTokens === null || entityTokens.next() === false) {
+    prSetGlobalInt(OFS_RETURN, 0);
+    return;
+  }
+  const token = entityTokens.token;
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSetTempString(
+      token.replace(/\\(.)/gs, (_m, c) => c === "n" ? "\n" : "\\"),
+    ),
+  );
+}
+
 /**
  * cprint #338: the centre print the engine's svc_centerprint makes
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_cprint
@@ -1526,9 +1558,16 @@ const csqcRows: [string, Builtin, number][] = [
   ["stov", pf.pfStov, 117],
   ["strzone", pf.pfStrzone, 118],
   ["strunzone", pf.pfStrunzone, 119],
+  ["strstrofs", pf.pfStrstrofs, 221],
   ["str2chr", pf.pfStr2chr, 222],
   ["chr2str", pf.pfChr2str, 223],
   ["strconv", pf.pfStrconv, 224],
+  ["strpad", pf.pfStrpad, 225],
+  ["infoadd", pf.pfInfoadd, 226],
+  ["infoget", pf.pfInfoget, 227],
+  ["strncmp", pf.pfStrncmp, 228],
+  ["strcasecmp", pf.pfStrncasecmp, 229],
+  ["strncasecmp", pf.pfStrncasecmp, 230],
   ["mod", pf.pfMod, 245],
   ["ftoi", pf.pfFtoi, 0],
   ["itof", pf.pfItof, 0],
@@ -1553,6 +1592,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["getstats", pfClGetstats, 332],
   ["getplayerstat", pfClGetplayerstat, 0],
   ["cprint", pfClCprint, 338],
+  ["getentitytoken", pfClGetentitytoken, 355],
   ["print", pf.pfPrint, 339],
   ["keynumtostring", pfClKeynumtostring, 340],
   ["stringtokeynum", pfClStringtokeynum, 341],

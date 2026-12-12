@@ -242,6 +242,7 @@ const BUILTINS = {
   ftos: 26,
   etos: 65,
   cprint: 338,
+  getentitytoken: 355,
   print: 339,
   keynumtostring: 340,
   stringtokeynum: 341,
@@ -333,7 +334,7 @@ const COUNTERS = [
   "result",
 ];
 // the return value of the nth call of a function, whatever function it is in
-const RESULTS = 8;
+const RESULTS = 10;
 
 /**
  * A program with the given CSQC functions, each a list of builtin calls
@@ -3986,11 +3987,52 @@ Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", a
   });
 });
 
+Deno.test("csqc getentitytoken reads the world model's entity lump a token at a time, as ED_NewString does", () => {
+  const saved = cl.worldmodel;
+  cl.worldmodel = { ...saved, entities: '{ "a" "b\\nc" "d\\q" }' };
+  const step = [
+    ["getentitytoken"],
+    ["print", { prev: "s" }],
+    ["print", "|"],
+  ];
+  let out;
+  try {
+    const text = captured(() => {
+      load({
+        CSQC_DrawHud: [],
+        CSQC_Init: [
+          ["print", "^"],
+          ["getentitytoken", "reset"], // any argument starts again
+          ["print", { prev: "s" }],
+          ["print", "|"],
+          ...step,
+          ...step,
+          ...step,
+          ...step,
+          ...step,
+          ...step, // past the end: the null string
+        ],
+      });
+    });
+    out = text.split("^")[1].split("|");
+  } finally {
+    clShutdownCSProgs();
+    cl.worldmodel = saved;
+  }
+  assertEqual(
+    out.slice(0, 7).join("/"),
+    "/{/a/b\nc/d\\/}/",
+    "a \\n is a newline and any other escape leaves its backslash",
+  );
+});
+
 Deno.test("csqc checkextension answers from the client's list, and offers a name only while its builtins are bound", () => {
   const clientOnly = prClientQcextensions.filter((e) =>
     prQcextensions.includes(e) === false
   );
   const names = [
+    "EXT_CSQC",
+    "EXT_CSQC_1",
     "DP_GFX_FONTS",
     "FTE_QC_CUSTOMSKINS",
     "DP_QC_STRINGBUFFERS",
@@ -4008,12 +4050,14 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
     ...names,
     "DP_QC_ETOS",
     "FRIK_FILE",
+    "FTE_STRINGS",
     "FTE_INFOBLOBS",
     "NO_SUCH_EXTENSION",
   ];
   const want = new Map([
     ["DP_QC_ETOS", 1], // the server's list
     ["FRIK_FILE", 1], // the server's list, with every builtin bound here
+    ["FTE_STRINGS", 1], // every builtin it lists is bound in the client
     ["FTE_INFOBLOBS", 0], // needs a protocol extension Icaro has no counterpart of
     ["NO_SUCH_EXTENSION", 0],
   ]);

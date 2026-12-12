@@ -890,9 +890,103 @@ compiler emits for its own targets:
     `VF_CLEARSCREEN`), `VF_MAINVIEW` and `VF_MINFPS_QUALITY`, and #326
     (`drawcolorcodedstring`, with `^0` to `^9` and `^xRGB` codes). The
     renderer blends two poses, so four-frame blends draw the two heaviest
-    frames. Not built: the dispatch of #8, #305, #309, #504, #513 and the
-    `findchain*_tofield` variants, and DarkPlaces' fog range, alpha and height
-    (kept for `getproperty`, not drawn).
+    frames. Not built: DarkPlaces' fog range, alpha and height (kept for
+    `getproperty`, not drawn). The argument dispatch of #8, #305, #309, #504,
+    #513 and the `findchain*_tofield` variants needed no code beyond
+    `findbox` and the box fields of `getentity` (see Deviations).
+
+### `addprogs` and `extern*`: a design note
+
+Not built; this is what it would take, for whoever does it. `FTE_MULTIPROGS`
+is #201 `externcall`, #202 `addprogs`, #203 `externvalue`, #204 `externset`
+and #205 `externrefcall`, and it is the one VM feature of FTE that PR 27 left
+out. FTEQW lists those five (and `instr`) for the name, and has cvars that
+load extra programs by themselves.
+
+**What FTE does** (`qclib`, `common/pr_bgcmd.c`):
+
+- Each program keeps its own state (`pr_progstate[n]`: functions, statements,
+  globals, strings), and `PR_SwitchProgs` makes one current. A call into
+  another program switches to it and back on return. The programs share the
+  entity fields by name (`QC_RegisterFieldVar`), and the string table and
+  the memory pointers point into. Each has its own globals; the ones fteqcc
+  marks with its `shared` keyword (a flag in the def, "copied over when
+  progs changes") and the parameter slots are copied across the switch
+  (`sharedvar_t`).
+- A function value is `(progs << 24) | index`. `externcall(prnum, name, ...)`
+  finds the function by name (`-1` is the current program, `-2` the first
+  that has it, `0` the main one) and runs it with the arguments moved down
+  two slots; a missing name runs `MissingFunc` of that program instead.
+  `externrefcall(prnum, func, ...)` is the same with a function value.
+  `externvalue(prnum, name)` returns a global by name (or a function number,
+  or the global's address for a name with a `&`), `externset` writes one.
+- `addprogs(name)` loads the file and returns its number. It is allowed only
+  from `init(float prevprogs)`, which each program has called as it loads,
+  while no entity exists; `initents()` runs once every field is known.
+
+**What Icaro would need.** Of the two designs, per-program state (FTE's) is
+the one to build; merging the second program's tables into the first's means
+relocating every statement operand, and a constant without a def cannot be
+relocated.
+
+1. *Units in a VM.* `Qcvm` holds one program's tables. Make a unit the
+   functions, statements, global arrays and string base, and the VM a list of
+   units with a current one; unit 0 is today's. `prExecuteProgram` keeps the
+   statement array, globals and function table in locals, so a call into
+   another unit and the return from it must reload them. That is the hot path
+   of the `qcvm` bench, so the single-unit loop must stay as fast (the
+   checksums and the minimums are the check) and the unit switch can be a
+   slower path taken only on an opcode whose callee is in another unit.
+2. *Function values.* The index is an `int` that the VM looks up in
+   `prFunctions`; give it the unit in the top byte, as FTE does, and decode
+   it where `OP_CALL`, threads (`fork` saves a stack that must record each
+   frame's unit) and `getfunction`-style builtins read it. A program that
+   builds a function value from a global (an `ev_function` default) needs its
+   unit's number added at load.
+3. *Fields.* PR 28's `prRelocateFields` already maps a program's fields to
+   the engine's by name. A second program's fields go through the same map,
+   and a name no earlier program had is appended, which grows `entityfields`
+   and so the edict size: that is only possible before the first edict
+   exists, which is why FTE allows `addprogs` only in `init` and gives
+   `initents`. So the loader has to finish its field table after the last
+   `init`, and not in `prInstallProgs`.
+4. *Globals.* Each unit has its own array. The engine's system globals
+   (`self`, `time`, ...) are found by name in unit 0 (`prNamedGlobals`), and
+   a call across units copies the parameter and return slots, and the
+   globals the second unit shares by name with the first (every system
+   global it declares), both ways, or the ones the defs flag `shared`
+   (the open question below).
+5. *Strings.* One table, with each unit's strings appended and its `string_t`
+   defaults and statement constants shifted by its base. Appending needs the
+   table not to be growing in temp strings at the time (`init` is such a
+   time). Whether every `string_t` constant of a fteqcc program has a global
+   def to relocate by has to be checked first on fteqcc's output: if not,
+   the shift is a pass over the statements.
+6. *The builtins.* `addprogs` reads the file through the engine's own file
+   system, as `progs.dat` is loaded; on the client a second program is loaded
+   by the same version and header checks as the first (PR 28), without the
+   header's CRC being the profile's. `externvalue`, `externset` and `&name`
+   use the pointer scheme (`pr_pointer.ts`), where a global's address is
+   region 1.
+7. *Where.* The client VM first: server progs are saved in games (a unit map
+   would go in the save file, and `pr_save` would need it) and FTE's CSQC
+   programs are what use this. The server VM can follow.
+
+**Staging, each its own PR with a bench gate**: (a) units, `addprogs`,
+`externvalue`, `externset` and the `init` and `initents` calls, with no
+cross-unit calls; (b) `externcall`, `externrefcall`, unit-tagged function
+values, threads and `MissingFunc`.
+
+**Testing.** Tests need two small programs that call each other, which no
+hand-built `progs.dat` in `tests/` is; build them with fteqcc into `$TMPDIR`
+and read the dat from there when it exists, as the csqctest check did, and
+write the `DDef`/`DFunction` arrays by hand for the unit tests of the switch
+(a function in unit 1 that reads a shared global and returns).
+
+**Open questions**: whether the server is wanted at all (FTE's server mods
+use it more than CSQC does); whether fteqcc's output sets `DEF_SHARED` on the
+globals that need it (it decides item 4); whether a unit is freed on a CSQC
+restart or lives with the VM.
 
 ## Files, URIs, packets and bindings
 
@@ -1612,7 +1706,7 @@ own layout, present in every program.
 | 79 | `logfrag` | FTE | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
 | 80 | `infokey` | FTE | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
 | 81 | `stof` | QSS, FTE, DP | built |
-| 82 | `multicast` | FTE | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
+| 82 | `multicast` | FTE | no client meaning; built on the server with `MSG_MULTICAST` and a private datagram per client for its unreliable forms, as QSS |
 | 90 | `tracebox` | QSS, FTE, DP | PR 6 |
 | 91 | `randomvec` | QSS, FTE, DP | PR 15 |
 | 92 | `getlight`, `getlight2` | QSS, FTE, DP | PR 6 |
@@ -1622,7 +1716,7 @@ own layout, present in every program.
 | 96 | `bound` | QSS, FTE, DP | built |
 | 97 | `pow` | QSS, FTE, DP | built |
 | 98 | `findentity`, `findfloat` | QSS, FTE, DP | PR 6 |
-| 99 | `checkextension` | QSS, FTE, DP | built; the client answers from `prClientQcextensions` (the server's list and the client-only names) |
+| 99 | `checkextension` | QSS, FTE, DP | built; the client answers from `prClientQcextensions` (the server's list less `EXT_CSQC`/`EXT_CSQC_1`, and the client-only names, among them `EXT_CSQC` and `EXT_CSQC_1` with the client's own builtins); the server offers `EXT_CSQC` (`multicast`, `clientstat`) and `EXT_CSQC_1` (and `globalstat`) |
 | 100 | `builtin_find` | QSS | PR 15 |
 | 102 | `anglemod` | QSS, FTE | PR 6 |
 | 110 | `fopen` | QSS, FTE, DP | PR 23 |
@@ -1667,8 +1761,8 @@ own layout, present in every program.
 | 229 | `strcasecmp` | QSS, FTE, DP | PR 15 |
 | 230 | `strncasecmp` | QSS, FTE, DP | PR 15 |
 | 231 | `calltimeofday` | FTE | PR 15 |
-| 232 | `clientstat` | FTE | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
-| 233 | `runclientphys` | FTE | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
+| 232 | `clientstat` | FTE | no client meaning; built on the server |
+| 233 | `globalstat` | QSS, FTE | no client meaning; built on the server (FTE's CSQC table lists `runclientphys` here, which the client does not bind) |
 | 234 | `rotatevectorsbytag` | FTE | PR 6 |
 | 235 | `rotatevectorsbyangle` | FTE | PR 15 |
 | 236 | `rotatevectorsbyvectors` | FTE | PR 15 |
@@ -1775,7 +1869,7 @@ own layout, present in every program.
 | 352 | `registercommand` | QSS, FTE, DP | built |
 | 353 | `wasfreed` | QSS, FTE, DP | PR 6 |
 | 354 | `serverkey` | QSS, FTE, DP | PR 1 |
-| 355 | `getentitytoken` | QSS, FTE | PR 6 |
+| 355 | `getentitytoken` | QSS, FTE | PR 6; bound in PR 30 (csqctest's `CSQC_WorldLoaded` calls it) |
 | 356 | `findfont` | FTE | PR 17 |
 | 357 | `loadfont` | FTE | PR 17 |
 | 359 | `sendevent` | QSS, FTE | PR 9 |
