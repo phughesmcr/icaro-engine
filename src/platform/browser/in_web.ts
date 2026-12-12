@@ -78,6 +78,7 @@ import {
   touchAimAssistFrame,
   touchDisable,
   touchEnable,
+  touchExitFullscreen,
   touchFrame,
   touchGetLookDelta,
   touchGetMoveInput,
@@ -517,6 +518,20 @@ function requestFullscreen(): void {
   if (isQuest) return;
 
   touchRequestFullscreen();
+}
+
+// Web-only: vid_fullscreen and vid_windowed. Ironwail and QuakeSpasm take
+// vid_fullscreen as a cvar that switches the SDL window; a browser allows
+// fullscreen only from a user gesture, so these are commands and a call from
+// a config file or the console may be refused without a message.
+function vidFullscreenF(): void {
+  requestFullscreen();
+}
+
+function vidWindowedF(): void {
+  if (isQuest) return;
+
+  touchExitFullscreen();
 }
 
 // BROWSER BACK BUTTON (web-only)
@@ -1992,6 +2007,8 @@ export function inInit(element?: HTMLElement | null): void {
   cvarRegisterVariable(in_rawmouse);
 
   // Register commands
+  cmdAddCommand("vid_fullscreen", vidFullscreenF);
+  cmdAddCommand("vid_windowed", vidWindowedF);
   cmdAddCommand("force_centerview", inForceCenterView);
   cmdAddCommand("+altmodifier", inJoyAltModifierDown);
   cmdAddCommand("-altmodifier", inJoyAltModifierUp);
