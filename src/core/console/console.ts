@@ -12,6 +12,7 @@ import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { hostHiddenRegisterPort } from "../../platform/ports/host_hidden_port.ts";
 import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import type { ConExternals } from "./console_host.ts";
+import { conDebugStart } from "./con_debug.ts";
 import { defaultConsole } from "./console_system.ts";
 
 /** Replaces any provided console external callbacks or state references. */
@@ -73,6 +74,7 @@ export function conCheckResize(): void {
  * @see WinQuake/console.c Con_Init
  */
 export function conInit(externals?: ConExternals): void {
+  conDebugStart();
   defaultConsole.con.init(externals);
 }
 

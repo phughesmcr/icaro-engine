@@ -211,6 +211,12 @@ export const r_drawviewmodel: CvarDesc = {
   flags: URL_SAFE,
 };
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
+/**
+ * r_pos 1 prints the view's position and angles every frame, instead of
+ * r_speeds' line (QuakeSpasm and Ironwail gl_rmain.c).
+ * @see Ironwail Quake/gl_rmain.c r_pos
+ */
+export const r_pos: CvarDesc = { name: "r_pos", string: "0", value: 0 };
 export const r_fullbright: CvarDesc = {
   name: "r_fullbright",
   string: "0",
@@ -382,10 +388,16 @@ export const gl_doubleeyes: CvarDesc = {
   value: 1,
   flags: URL_SAFE,
 };
+/**
+ * gl_max_size defaults to 0 (no cap) as in QuakeSpasm and Ironwail, not id's
+ * 1024, which downsizes larger textures. Deliberate deviation from
+ * WinQuake/gl_draw.c.
+ * @see QuakeSpasm Quake/gl_texmgr.c gl_max_size
+ */
 export const gl_max_size: CvarDesc = {
   name: "gl_max_size",
-  string: "1024",
-  value: 1024,
+  string: "0",
+  value: 0,
   flags: URL_SAFE,
 };
 export const gl_picmip: CvarDesc = {
@@ -487,11 +499,10 @@ export function glScaledTextureSize(
   let scaledWidth = width >> shift;
   let scaledHeight = height >> shift;
 
-  if (scaledWidth > gl_max_size.value) {
-    scaledWidth = gl_max_size.value | 0;
-  }
-  if (scaledHeight > gl_max_size.value) {
-    scaledHeight = gl_max_size.value | 0;
+  // 0 sets no cap (QuakeSpasm and Ironwail gl_texmgr.c)
+  if (gl_max_size.value > 0) {
+    if (scaledWidth > gl_max_size.value) scaledWidth = gl_max_size.value | 0;
+    if (scaledHeight > gl_max_size.value) scaledHeight = gl_max_size.value | 0;
   }
 
   _scaledSize.width = Math.max(1, scaledWidth);

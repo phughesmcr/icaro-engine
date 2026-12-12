@@ -51,6 +51,7 @@ import { vidDynResInit } from "./vid_dynres.ts";
 import { partCapInit } from "./r_part_cap.ts";
 import {
   r_nolerp_list,
+  r_noshadow_list,
   r_waterwarp,
   rOrigin,
   rRefdef,
@@ -99,10 +100,14 @@ import {
   Entity,
   entScaleDecode,
   MAX_DLIGHTS,
+  PITCH,
+  ROLL,
+  YAW,
 } from "../core/common/engine_defs.ts";
 import {
   mod_alias,
   mod_brush,
+  MOD_NOSHADOW,
   mod_sprite,
   SPR_FACING_UPRIGHT,
   SPR_ORIENTED,
@@ -193,6 +198,7 @@ import {
   r_fullbright,
   r_mirroralpha,
   r_norefresh,
+  r_pos,
   r_shadows,
   r_speeds,
 } from "./glquake.ts";
@@ -1303,6 +1309,7 @@ function rDrawAliasModel(e: RenderEntity): void {
   // Draw shadow (Ported from WinQuake/gl_rmain.c:579-591)
   if (
     r_shadows.value !== 0 &&
+    (e.model!.flags & MOD_NOSHADOW) === 0 &&
     (rBound.rFrame === null || e !== rBound.rFrame.viewent) &&
     mesh != null && rState.scene != null
   ) {
@@ -1895,6 +1902,20 @@ function rRenderSkyRoom(): THREE.Scene | null {
 // rRefdef must be set before the first call
 
 /**
+/**
+ * The line r_pos prints: position and angles truncated to integers.
+ * @see Ironwail Quake/gl_rmain.c R_RenderView
+ */
+export function rPosLine(
+  origin: ArrayLike<number>,
+  angles: ArrayLike<number>,
+): string {
+  return "x " + (origin[0] | 0) + " y " + (origin[1] | 0) + " z " +
+    (origin[2] | 0) + " (pitch " + (angles[PITCH] | 0) + " yaw " +
+    (angles[YAW] | 0) + " roll " + (angles[ROLL] | 0) + ")\n";
+}
+
+/**
  * @param over see rClear
  * @see WinQuake/gl_rmain.c R_RenderView
  */
@@ -1998,7 +2019,16 @@ export function rRenderView(over = false): void {
   // Clean up water meshes AFTER rendering (they need to exist during render)
   rCleanupWaterMeshesRsurf();
 
-  if (r_speeds.value) {
+  const world = rBound.rWorld;
+  const frame = rBound.rFrame;
+  if (r_pos.value !== 0 && world !== null && frame !== null) {
+    // Ironwail R_RenderView: the view entity's origin, truncated, and view
+    // angles. Deviation: the refdef's (with the view's kick and roll), not
+    // cl.viewangles, which the renderer doesn't see.
+    conPrintf(
+      rPosLine(world.entities[frame.viewentity].origin, rRefdef.viewangles),
+    );
+  } else if (r_speeds.value) {
     time2 = sysFloatTime();
     conPrintf(
       (((time2 - time1!) * 1000) | 0) + " ms  " + rState.cBrushPolys +
@@ -2107,6 +2137,7 @@ export function rInit(): void {
   // but clInit registers them: the client's relink reads them, and a host
   // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
   cvarRegisterVariable(r_nolerp_list);
+  cvarRegisterVariable(r_noshadow_list);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
   cvarRegisterVariable(gl_farclip);
   cvarRegisterVariable(vid_quality);

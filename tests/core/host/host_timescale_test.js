@@ -115,7 +115,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
       scr.scrSetUpToDrawConsole();
       const full = scrState.scrConCurrent;
 
-      // In game with the console closed it slides up 300 * 0.1 = 30 lines
+      // In game with the console closed it slides up 500 * 0.1 = 50 lines
       // for 0.1 s of real time, whatever the timescale
       cl.worldmodel = {};
       host.host_timescale.value = timescale;
@@ -123,7 +123,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
       scr.scrSetUpToDrawConsole();
       assertEqual(
         Math.round((full - scrState.scrConCurrent) * 1000) / 1000,
-        30,
+        50,
         "slide at host_timescale " + timescale,
       );
     }

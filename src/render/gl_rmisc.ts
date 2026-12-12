@@ -38,6 +38,7 @@ import {
   r_mirroralpha,
   r_norefresh,
   r_novis,
+  r_pos,
   r_shadows,
   r_speeds,
   r_wateralpha,
@@ -186,6 +187,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
   cvarRegisterVariable(r_dlightpvs); // Icaro: DarkPlaces-style dlight PVS
   cvarRegisterVariable(r_novis);
   cvarRegisterVariable(r_speeds);
+  cvarRegisterVariable(r_pos);
 
   cvarRegisterVariable(gl_clear);
   cvarRegisterVariable(r_clearcolor);

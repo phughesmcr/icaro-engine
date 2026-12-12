@@ -88,7 +88,7 @@ import { clState } from "./cl_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { gameClientState, NO_CLIENT_ASSETS } from "../game/game_client.ts";
 import { NO_AGENT_GAME } from "../game/agent_game.ts";
-import { r_nolerp_list } from "../draw/render.ts";
+import { r_nolerp_list, r_noshadow_list } from "../draw/render.ts";
 import type { DrawVid } from "../draw/gl_draw.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_host.ts";
 import type { ClientGame } from "../game/game_module.ts";
@@ -174,6 +174,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   gameClientState.agent = game !== null ? game.agent : NO_AGENT_GAME;
   // Before renderer.init registers the cvar, so this is also its default
   r_nolerp_list.string = gameClientState.assets.noLerpModels.join(",");
+  r_noshadow_list.string = gameClientState.assets.noShadowModels.join(",");
   gameClientState.client = game !== null && game.createClient !== null ?
     game.createClient({
       renderer,

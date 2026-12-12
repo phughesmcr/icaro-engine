@@ -54,6 +54,12 @@ Deno.test("GL_ScaledTextureSize shifts by gl_picmip, clamps to gl_max_size, floo
     assertEqual(s.height, 8, "max_size leaves smaller side");
   });
 
+  withCvars([[gl_picmip, 0], [gl_max_size, 0]], () => {
+    const s = glScaledTextureSize(4096, 2048);
+    assertEqual(s.width, 4096, "gl_max_size 0 sets no cap");
+    assertEqual(s.height, 2048, "gl_max_size 0 sets no cap");
+  });
+
   withCvars([[gl_picmip, 10]], () => {
     const s = glScaledTextureSize(64, 32);
     assertEqual(s.width, 1, "floored width");

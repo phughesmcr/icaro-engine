@@ -36,6 +36,7 @@ export const NO_CLIENT_ASSETS: ClientAssets = {
   doubleSizeModels: [],
   fullLightModels: [],
   noLerpModels: [],
+  noShadowModels: [],
   translatedPic: null,
 };
 

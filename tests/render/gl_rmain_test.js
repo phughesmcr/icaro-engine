@@ -1099,3 +1099,12 @@ Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draw
     clFrame.vBlend.set(oldVBlend);
   }
 });
+
+Deno.test("r_pos prints the origin and angles truncated, as Ironwail", () => {
+  assertEqual(glquake.r_pos.string, "0", "off by default");
+  assertEqual(
+    gl_rmain.rPosLine([480.9, -1.5, 24.2], [10.7, -90.9, 0]),
+    "x 480 y -1 z 24 (pitch 10 yaw -90 roll 0)\n",
+    "(int) casts truncate toward zero",
+  );
+});
