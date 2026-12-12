@@ -193,7 +193,7 @@ Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
 
 ## Goals stated elsewhere
 
-- `../vision.md`: peer-to-peer play where a phone starts a match and a friend
+- `vision.md` (since deleted): peer-to-peer play where a phone starts a match and a friend
   joins by link, and a permanent lobby run by the project; joining native
   servers is not a goal. "Multiplayer that works really well" is priority 4 and
   mobile multiplayer priority 5. No player count or latency target.

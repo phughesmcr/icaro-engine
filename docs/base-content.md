@@ -419,15 +419,14 @@ on the base, but their numbers would change; that is a separate decision.
   LibreQuake's maps. The base could be built into it as a fallback; not
   proposed.
 
-### Vision and the intro page
+### Aim and the intro page
 
-`docs/vision.md` calls Icaro an engine that runs Quake rather than a Quake
+Icaro is an engine that runs Quake rather than a Quake
 engine, with Quake as the first game module. The base is the first content that
 belongs to the engine: it lets the engine start, be tested and be shown without
 a game's data, and it is the seed of "its own standard, later". It is still
 Quake-shaped, because both game modules (`games/quake/` and `games/icaro/`) read
-Quake's formats; one that didn't would bring its own base, built the same way. `vision.md`'s Content section
-would gain a sentence once this is decided.
+Quake's formats; one that didn't would bring its own base, built the same way.
 
 The intro page (`src/platform/browser/intro.ts`) asks before downloading
 LibreQuake. The maintainer decided that the player chooses the content there

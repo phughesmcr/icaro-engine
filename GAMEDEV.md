@@ -214,7 +214,6 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
 
 ## More
 
-- [docs/vision.md](docs/vision.md): where the engine is going.
 - [docs/base-content.md](docs/base-content.md): what Icaro's base holds and how
   it's built.
 - [docs/architecture-plan.md](docs/architecture-plan.md): the engine's layers.
