@@ -58,7 +58,6 @@ import { parse } from "@babel/parser";
  * directory path (deriveSrcLayer):
  *   src/platform/browser/  browser   platform, browser-only
  *   src/platform/deno/     deno      platform, Deno-only
- *   src/platform/desktop/  desktop   platform, desktop-only
  *   src/platform/          platform  platform, target-neutral
  *   src/core/              core      engine core
  *   src/render/            render    three.js renderer (the Renderer port)
@@ -82,6 +81,7 @@ export const LAYERS = {
   "gamedata/data_files.ts": "app",
   "gamedata/fetch_data.js": "app",
   "gamedata/game_data.ts": "app",
+  "gamedata/serve_files.ts": "app",
   "server/game_server.ts": "app",
   "lobby/lobby_protocol.ts": "app",
   "lobby/lobby_rtc.ts": "app",
@@ -97,7 +97,6 @@ export const LAYERS = {
 const SRC_DIR_LAYERS = [
   ["src/platform/browser/", "browser"],
   ["src/platform/deno/", "deno"],
-  ["src/platform/desktop/", "desktop"],
   ["src/platform/", "platform"],
   ["src/core/", "core"],
   ["src/render/", "render"],
@@ -117,7 +116,6 @@ export function deriveSrcLayer(path) {
 const RANK = {
   browser: 0,
   deno: 0,
-  desktop: 0,
   platform: 0,
   core: 1,
   render: 2,
@@ -126,7 +124,7 @@ const RANK = {
 };
 
 /** Layers that core, render and game may not import. */
-const TARGET_SPECIFIC = new Set(["browser", "deno", "desktop"]);
+const TARGET_SPECIFIC = new Set(["browser", "deno"]);
 
 /** Layers whose importers the target rule applies to. */
 const NEUTRAL = new Set(["core", "render", "game"]);
@@ -139,7 +137,6 @@ const NAME_CHECKED = new Set([
   "platform",
   "browser",
   "deno",
-  "desktop",
   "core",
   "render",
 ]);

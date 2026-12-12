@@ -23,7 +23,7 @@ TypeScript names, one area per PR.
 | `core/` server, client, host and net | done | #925, #933, #942, #946 |
 | `render/` | done | #952 |
 | `platform/browser/` | done | #961 |
-| the rest of `platform/` (`net/`, `ports/`, `desktop/`, `sys.ts`, `vid_state.ts`) | done | #975 |
+| the rest of `platform/` (`net/`, `ports/`, `sys.ts`, `vid_state.ts`) | done | #975 |
 | `app/` | done | #978 |
 | `core/pak/` | done | #982 |
 | `core/model/` | done | #986 |

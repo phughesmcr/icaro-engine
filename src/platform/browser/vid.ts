@@ -191,17 +191,6 @@ export function vidParseRenderScale(search: string): number {
   return urlCfgRenderScale(new URLSearchParams(search));
 }
 
-let _rendererOverride: "webgpu" | "webgl" | null = null;
-
-/** Host-supplied renderer override ('webgpu', 'webgl', or null for auto). */
-export function vidSetRendererOverride(backend: string | null): void {
-  if (backend === "webgpu" || backend === "webgl") {
-    _rendererOverride = backend;
-  } else {
-    _rendererOverride = null;
-  }
-}
-
 // The ?renderer= backend override ('webgpu', 'webgl', or null for auto)
 export function vidParseRenderer(search: string): string | null {
   return urlCfgRenderer(new URLSearchParams(search));
@@ -277,9 +266,7 @@ export async function vidInit(
   const search = window.location !== undefined && window.location !== null ?
     window.location.search :
     "";
-  const preferredRenderer = _rendererOverride !== null ?
-    _rendererOverride :
-    vidParseRenderer(search);
+  const preferredRenderer = vidParseRenderer(search);
   const useWebGL = forceWebGL !== null ?
     forceWebGL === true :
     preferredRenderer === "webgl";

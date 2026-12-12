@@ -67,7 +67,7 @@ gamepad handling follows Ironwail's `in_sdl.c`; localization and the built-in
 
 - Data folder: `$ICARO_DATA`, else `~/.quake` (`gamedata/data_dir.ts`; under WSL, point it at Windows' copy). It is laid out as a Quake install (`id1/`, `librequake/id1/`, `rogue/`, `rerelease/...`), with Icaro's paks in `icaro/`. Code takes paths from `gamedata/game_data.ts` (`GD_*`) and needs `--allow-env=ICARO_DATA,HOME,USERPROFILE`.
 - Search order (`src/core/pak/pak_fs.ts`): each game directory's loose files, then its own paks, then the directory below, as in Quakespasm-Spiked. A directory's paks, highest first: any not named `pakN.pak` in reverse name order (none with `-nowildpaks`), then `pakN.pak` from the highest, then the `pak.lst` names. Loose files outside the game directories (`static/`, a server's `<data>/id1/`) come after every pak.
-- In the browser, a game directory must answer a `pak0.pak`, its `icaro-files.json` (the loose-file listing that the dev server, the desktop host and `client-build` serve) or a `progs.dat`.
+- In the browser, a game directory must answer a `pak0.pak`, its `icaro-files.json` (the loose-file listing that the dev server and `client-build` serve) or a `progs.dat`.
 - Browser URLs are `/static/<game>/...`. The Vite servers answer them from the data folder (`icaroGameDataPlugin`); the dev server builds `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak` from `base/` in memory. Tests and servers use LibreQuake (`deno task fetch-data`).
 
 
