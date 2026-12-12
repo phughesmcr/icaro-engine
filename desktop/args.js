@@ -7,12 +7,32 @@ const MISSION_PACKS = new Set(["-hipnotic", "-rogue", "-quoth"]);
 const BOOLEAN_ENGINE_FLAGS = new Set([
   "-nosound",
   "-nomouse",
+  "-nojoy",
+  "-safe",
   "-developer",
 ]);
 const VALUE_ENGINE_FLAGS = new Set([
   "-game",
   "-particles",
   "-max_edicts",
+]);
+// WinQuake flags that size C memory pools or pick a DOS/Windows driver. V8 has
+// no such pools, so they are accepted and dropped, and an old launch script
+// that passes them still runs.
+const IGNORED_FLAGS = new Set([
+  "-minmemory",
+  "-nocdaudio",
+  "-nolan",
+  "-noudp",
+  "-noipx",
+  "-stdvid",
+  "-dibonly",
+]);
+const IGNORED_VALUE_FLAGS = new Set([
+  "-heapsize",
+  "-zone",
+  "-surfcachesize",
+  "-cachedir",
 ]);
 const RENDERER_BACKENDS = new Set(["webgpu", "webgl"]);
 
@@ -50,6 +70,10 @@ export function Desktop_ParseArgs(rawArgs) {
       engineFlags.push(lower);
     } else if (BOOLEAN_ENGINE_FLAGS.has(lower)) {
       engineFlags.push(lower);
+    } else if (IGNORED_FLAGS.has(lower)) {
+      // Accepted, no effect
+    } else if (IGNORED_VALUE_FLAGS.has(lower)) {
+      takeValue();
     } else if (VALUE_ENGINE_FLAGS.has(lower)) {
       const val = takeValue();
       if (val === null) messages.push(arg + " needs a value");

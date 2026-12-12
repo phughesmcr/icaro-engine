@@ -261,6 +261,10 @@ let myAccum = 0;
 const _mouseMove = { mx: 0, my: 0 }; // returned by inMouseMove (no per-frame allocation)
 
 let mouseactive = false;
+// -nomouse and -nojoy (WinQuake/in_win.c IN_Init, IN_StartupJoystick): set
+// by inInit
+let noMouse = false;
+let noJoy = false;
 
 // Mouse buttons we have sent down, one bit per browser button number
 // (MouseEvent.button: 0 K_MOUSE1, 1 K_MOUSE3, 2 K_MOUSE2, 3 K_MOUSE4,
@@ -827,7 +831,7 @@ function gpUpdateRumble(): void {
 
 // QuakeSpasm in_sdl.c: joy_enable 0 ignores the controller
 function gpGetEnabled(): Gamepad | null {
-  return joy_enable.value !== 0 ? gpGetPrimary() : null;
+  return joy_enable.value !== 0 && !noJoy ? gpGetPrimary() : null;
 }
 
 /**
@@ -1904,6 +1908,8 @@ function handleTouchEnd(): void {
 
 /** @see WinQuake/in_win.c IN_Init */
 export function inInit(element?: HTMLElement | null): void {
+  noMouse = inputPort.checkParm("-nomouse") !== 0;
+  noJoy = inputPort.checkParm("-nojoy") !== 0;
   targetElement = element ?? document.body;
   eventWindow = typeof window !== "undefined" ? window : targetElement;
 
@@ -2282,7 +2288,7 @@ function inForceCenterView(): void {
  * @see WinQuake/in_win.c IN_MouseMove
  */
 export function inMouseMove(): { mx: number; my: number } {
-  if (!mouseactive) {
+  if (!mouseactive || noMouse) {
     _mouseMove.mx = 0;
     _mouseMove.my = 0;
     return _mouseMove;

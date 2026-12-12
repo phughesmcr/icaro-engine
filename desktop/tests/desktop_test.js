@@ -961,3 +961,21 @@ Deno.test("desktop paths: the listing's name is the engine's, and names its dire
     "listing directories",
   );
 });
+
+Deno.test("desktop args: -safe and -nojoy reach the engine, memory-pool flags are dropped", () => {
+  const parsed = Desktop_ParseArgs([
+    "-safe",
+    "-nojoy",
+    "-heapsize",
+    "32000",
+    "-zone",
+    "512",
+    "-minmemory",
+    "-nolan",
+    "+map",
+    "e1m1",
+  ]);
+  assertJson(parsed.argv, ["icaro", "-safe", "-nojoy"], "argv");
+  assertJson(parsed.startupCommands, ["map e1m1"], "startupCommands");
+  assertJson(parsed.messages, [], "messages");
+});
