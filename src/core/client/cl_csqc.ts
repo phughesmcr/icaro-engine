@@ -2343,19 +2343,24 @@ function csqcConsoleLink(fnum: number, text: string, info: string): boolean {
 }
 
 /**
- * CSQC_InputEvent(type, key, 0, 0) for a key press or release: true when the
- * program swallowed it
+ * CSQC_InputEvent(type, key, unicode, 0) for a key press or release: true when
+ * the program swallowed it. `unicode` is the character a press types, 0 for a
+ * release or a key that types none; deviation: Quakespasm-Spiked always gives 0,
+ * FTEQW gives the character, which csqctest's light editor reads to type a
+ * value.
  * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
+ * @see FTEQW engine/client/pr_csqc.c CSQC_KeyPress
  */
-function csqcKeyEvent(down: boolean, key: number): boolean {
+function csqcKeyEvent(down: boolean, key: number, unicode: number): boolean {
   if (csqcCanHook(csqc.inputevent) === false) return false;
 
   prSwitchQCVM(clQcvm);
   try {
     prSetGlobalFloat(OFS_PARM0, down ? CSIE_KEYDOWN : CSIE_KEYUP);
+    // x: the key, y: its character
     for (let p = 1; p <= 3; p++) {
       const v = prGlobalVector(OFS_PARM0 + p * 3);
-      v[0] = p === 1 ? keyNativeToQC(key) : 0; // x: the key, y: its character
+      v[0] = p === 1 ? keyNativeToQC(key) : p === 2 ? unicode : 0;
       v[1] = 0;
       v[2] = 0;
     }

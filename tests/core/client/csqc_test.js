@@ -1466,6 +1466,38 @@ Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the 
   }
 });
 
+Deno.test("csqc hooks: a key press gives CSQC_InputEvent the character it types", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 1 },
+  });
+  const savedDest = keyState.keyDest;
+  const savedShift = keyState.shiftDown;
+  // the second parameter's x, as FTEQW's CSQC_KeyPress sets it
+  const unicode = () => clQcvm.prGlobalsFloat[OFS_PARM0 + 6];
+  try {
+    keyState.keyDest = key_game;
+    keyEvent(110, true);
+    assertEqual(g("n_input"), 1);
+    assertEqual(unicode(), 110, "'n'");
+    keyEvent(110, false);
+    assertEqual(unicode(), 0, "a release types nothing");
+    keyState.shiftDown = true;
+    keyEvent(110, true);
+    assertEqual(unicode(), 78, "shift 'n' is 'N'");
+    keyEvent(110, false);
+    keyState.shiftDown = false;
+    keyEvent(K_MOUSE1, true);
+    assertEqual(unicode(), 0, "a mouse button types nothing");
+    keyEvent(K_MOUSE1, false);
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
+    keyState.shiftDown = savedShift;
+    while (!cbufIsEmpty()) cbufExecute();
+  }
+});
+
 Deno.test("csqc builtins: key names, bindings and server keys", () => {
   const saved = keybindings[113];
   keybindings[113] = "+csqctest";

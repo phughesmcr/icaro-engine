@@ -65,11 +65,14 @@ export interface KeyState {
   teamMessage: boolean;
   /**
    * Not in C: the client program's CSQC_InputEvent for a key (down or up, the
-   * key's native number), set while a program with one is loaded. A true
-   * return swallows the key.
+   * key's native number and, for a press of a printable key, the character it
+   * types), set while a program with one is loaded. A true return swallows the
+   * key.
    * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
    */
-  csqcKeyHook: ((down: boolean, key: number) => boolean) | null;
+  csqcKeyHook:
+    | ((down: boolean, key: number, unicode: number) => boolean)
+    | null;
 }
 
 /** Creates a fresh, isolated `KeyState` with fixed V8 field order. */
