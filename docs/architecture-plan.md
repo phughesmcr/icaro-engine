@@ -381,14 +381,16 @@ protocols, cvars and QuakeC stay as AGENTS.md has them.
 
 ```
 packages/
-  engine/        src/platform, core, render, games/shared
+  engine/        src/platform, core, render, games/shared; the engine pak
+                 (base/engine/ and its generator), mounted below every game
   quake-compat/  src/games/quake: menus, HUD, mission packs, registered check, products
-  icaro/         src/games/icaro and base/: the default game and its content
 apps/
-  showcase/      quake.anglezarke.games: game.json; src/app/ (the composition
-                 roots and module table) and the launcher (intro.ts); web/
-                 (build, sw.js, index.html, icons, the Cloudflare workers);
-                 desktop/; server/ (with its Dockerfile and room config); lobby/
+  showcase/      quake.anglezarke.games: game.json; Icaro's own game (the
+                 module in src/games/icaro and the rest of base/: its content,
+                 QuakeC and generators); src/app/ (the composition roots and
+                 module table) and the launcher (intro.ts); web/ (build, sw.js,
+                 index.html, icons, the Cloudflare workers); desktop/; server/
+                 (with its Dockerfile and room config); lobby/
 tools/, gamedata/, tests/support/   workspace-level dev and test infrastructure
 ```
 
@@ -402,8 +404,12 @@ for Vite and Electron. Workspace imports enforce the package boundaries;
 2. **Quake's package** is `quake-compat`, in the repository and when published.
 3. **Saved keys** and cache names take the game's id from its manifest. The
    `quake_` prefix goes, with no migration (pre-release).
-4. **Publishing**: a workspace only until 11.8's trial passes; JSR after.
+4. **Publishing**: a workspace only until 11.9's trial passes; JSR after.
 5. **`games/shared/`** stays in `engine` while every game uses Quake's formats.
+6. **No `icaro` package**: Icaro's game is the showcase's, as another game's
+   module and content are its own app's. `quake-compat` is a package because
+   Quake is the engine's compatibility promise and test suite. If games ever
+   build on Icaro's base as mods build on `id1`, it can become one then.
 
 **The manifest** holds what the engine needs to know about a game: its id and
 name, its modules and the default module, its bases, the default base and the
@@ -411,7 +417,7 @@ room base, the installer for a base it can download (LibreQuake's pinned
 releases), and where its paks are. The showcase's hosts may read fields of
 their own from the same file (branding, servers); the engine ignores them.
 
-**Steps.** 11.1 to 11.6 come before the move (11.7), so the move is renames
+**Steps.** 11.1 to 11.7 come before the move (11.8), so the move is renames
 only: moved first, each fact still hard-coded becomes an import from `engine`
 into the app or `quake-compat`, a cycle. Each step is one session and one PR and
 keeps `deno task ci`, `deno task layers` and `deno task smoke` green. The facts
@@ -419,16 +425,17 @@ below were checked on 2026-12-12 at `dev` `2bf3027`.
 
 | id   | step | done when |
 | ---- | ---- | --------- |
-| 11.1 | **Manifest**: a `GameManifest` type, parser and checks in `engine`, with no DOM at import time, and the showcase's `game.json` at the root (moved in 11.7). Nothing reads it yet | a test parses `game.json` and finds today's hard-coded values in it |
+| 11.1 | **Manifest**: a `GameManifest` type, parser and checks in `engine`, with no DOM at import time, and the showcase's `game.json` at the root (moved in 11.8). Nothing reads it yet | a test parses `game.json` and finds today's hard-coded values in it |
 | 11.2 | **Entry points take the game** from their caller, as `headless_host.ts` does: `engine_start.ts`, `server_worker.ts` and `server/game_server.ts` stop importing `src/app/games.ts` and `client_games.ts`, and take the manifest and the module table instead. `gameContent` comes from the module chosen, not `quakeContent` for every module | only the outermost entry files import the table; the dedicated server still loads no client module |
 | 11.3 | **Products for any game**: `products_port.ts` loses its LibreQuake, shareware, registered and rerelease fields for the manifest's list of bases, and Icaro's base joins it (`URLCFG_BASE_DIRS`, `DATA_BASES`, `sw.js`'s `BASE_PAK`) | `url_config.ts` and `data_files.ts` name no base |
 | 11.4 | **One place per fact**: LibreQuake's pinned release is written out again in `desktop/files.js` and the LibreQuake worker beside `librequake_release.ts`, and the mission-pack flags are listed again in `desktop/args.js`, `server/game_server.ts`, `room_process_manager.ts` and `lobby/lobby_server.ts` beside `products.ts`. The build (`game_ship.js`) imports `quakeProducts` directly | the pin is the manifest's installer; the hosts and the build get the flags from `quake-compat` |
 | 11.5 | **Saved keys and cache names** from the manifest's id: `save_names.ts`'s `quake_` prefix and `sw.js`'s `icaro-` cache names. No migration | two games on one origin don't share saves, settings or caches |
 | 11.6 | **The engine's exports**: what a host calls (start the browser client, start a dedicated server, start a headless host) is one entry module in `src/` that takes a manifest and modules, and nothing outside `src/app/` and the hosts imports past it. The launcher (`intro.ts`, imported only by `src/app/main.ts`) is the showcase's | the showcase's hosts import the engine only through that module |
-| 11.7 | **The move** into `packages/` and `apps/showcase/`: import maps, `LAYERS`, each package's tests beside it, CI. Mechanical, in its own PRs, opened only while no other PR touches `src/` | `deno task ci` passes with only renames and import paths in the diff |
-| 11.8 | **Trial**: a throwaway second app with its own `game.json` and hosts copied from the showcase runs in the browser and on a dedicated server, measured as 10.11 was | the trial needs no edit in `packages/` |
+| 11.7 | **Engine tests without Icaro's base**: the 10 test files that mount it (`TD_MountBase`; 7 under `tests/core/`) get a small fixture base that the test support builds for itself, holding only what the engine needs to start and load a map. A test that needs Icaro's real content goes to the showcase's tests | no test of `engine` reads `base/` outside the engine pak's sources |
+| 11.8 | **The move** into `packages/` and `apps/showcase/`: import maps, `LAYERS`, each package's tests beside it, CI. Mechanical, in its own PRs, opened only while no other PR touches `src/` | `deno task ci` passes with only renames and import paths in the diff |
+| 11.9 | **Trial**: a throwaway second app with its own `game.json` and hosts copied from the showcase runs in the browser and on a dedicated server, measured as 10.11 was | the trial needs no edit in `packages/` |
 
 Not in this phase: the touch overlay's Quake impulses, `svc_sellscreen`'s
 `help`, the shared screens' Quake pictures and sounds, the room menu's episodes
-and the agent's class names ("What is still Quake's", above). 11.8 says which of
+and the agent's class names ("What is still Quake's", above). 11.9 says which of
 them a second game hits.
