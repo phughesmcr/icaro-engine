@@ -99,6 +99,9 @@ import {
   Entity,
   entScaleDecode,
   MAX_DLIGHTS,
+  PITCH,
+  ROLL,
+  YAW,
 } from "../core/common/engine_defs.ts";
 import {
   mod_alias,
@@ -192,6 +195,7 @@ import {
   r_fullbright,
   r_mirroralpha,
   r_norefresh,
+  r_pos,
   r_shadows,
   r_speeds,
 } from "./glquake.ts";
@@ -1857,6 +1861,19 @@ function rRenderSkyRoom(): THREE.Scene | null {
 //
 // rRefdef must be set before the first call
 
+/**
+ * The line r_pos prints: position and angles truncated to integers.
+ * @see Ironwail Quake/gl_rmain.c R_RenderView
+ */
+export function rPosLine(
+  origin: ArrayLike<number>,
+  angles: ArrayLike<number>,
+): string {
+  return "x " + (origin[0] | 0) + " y " + (origin[1] | 0) + " z " +
+    (origin[2] | 0) + " (pitch " + (angles[PITCH] | 0) + " yaw " +
+    (angles[YAW] | 0) + " roll " + (angles[ROLL] | 0) + ")\n";
+}
+
 /** @see WinQuake/gl_rmain.c R_RenderView */
 export function rRenderView(): void {
   let time1, time2;
@@ -1958,7 +1975,16 @@ export function rRenderView(): void {
   // Clean up water meshes AFTER rendering (they need to exist during render)
   rCleanupWaterMeshesRsurf();
 
-  if (r_speeds.value) {
+  const world = rBound.rWorld;
+  const frame = rBound.rFrame;
+  if (r_pos.value !== 0 && world !== null && frame !== null) {
+    // Ironwail R_RenderView: the view entity's origin, truncated, and view
+    // angles. Deviation: the refdef's (with the view's kick and roll), not
+    // cl.viewangles, which the renderer doesn't see.
+    conPrintf(
+      rPosLine(world.entities[frame.viewentity].origin, rRefdef.viewangles),
+    );
+  } else if (r_speeds.value) {
     time2 = sysFloatTime();
     conPrintf(
       (((time2 - time1!) * 1000) | 0) + " ms  " + rState.cBrushPolys +
