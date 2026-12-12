@@ -6,8 +6,9 @@ What has been measured, and the performance work still open. Each report in
 ## In the code
 
 - `tools/bench/`: benchmarks with checksums (`deno task bench-ab`).
-- `tools/spikes/column_fields.js`: a one-off comparison of per-edict field
-  buffers and a column layout. It has no checksum and `bench-ab` does not run it.
+- `tools/spikes/column_fields.js`: a one-off comparison of the per-edict
+  field buffer, a flat row-major buffer, a flat field-major buffer, and
+  per-field columns. It has no checksum and `bench-ab` does not run it.
 - `tools/browser/perf.js`: frame time, memory and load in a browser or on a
   phone (`deno task perf`).
 - `src/render/vid_dynres.ts`, `gl_gputime.ts`, `gl_warmup.ts`,
