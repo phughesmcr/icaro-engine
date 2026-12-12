@@ -46,8 +46,8 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
           own='^(\.github/workflows/runtime\.yml|\.tool-versions|deno\.json|deno\.lock)$'
-          smoke='^(src/|web/|base/|tools/formats/|tools/browser/|vite\.config\.ts$|package(-lock)?\.json$|gamedata/)'
-          image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|gamedata/|package\.json$)'
+          smoke='^(src/|web/|base/|tools/formats/|tools/browser/|tools/vite/|vite\.config\.ts$|gamedata/)'
+          image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|gamedata/)'
           if printf '%s\n' "$files" | grep -q -E "$own|$smoke"; then
             echo "smoke=true" >> "$GITHUB_OUTPUT"
           else
@@ -107,7 +107,7 @@ jobs:
       # Chrome); --with-deps fetched them again from apt, which took 14 s to
       # 5 min depending on the mirror.
       - name: Install Chromium
-        run: deno run -A npm:playwright@1.65.1 install --no-shell chromium
+        run: deno run -A playwright install --no-shell chromium
 
       # Both backends; on SwiftShader WebGPU gets a real (software) adapter,
       # and a fallback to WebGL2 fails the run
