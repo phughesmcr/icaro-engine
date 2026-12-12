@@ -24,7 +24,7 @@
  * - `ReadPicture` reads the picture's name and skips its data; nothing is
  *   downloaded or precached.
  *
- * Origin: Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_tent.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/client/pr_csqc.c
+ * Origin: Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_tent.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/client/pr_clcmd.c; FTEQW engine/client/pr_csqc.c
  *
  * @module
  */
@@ -49,7 +49,16 @@ import {
 } from "../common/common.ts";
 import { MAX_EDICTS } from "../common/engine_defs.ts";
 import { msgState } from "../common/msg_state.ts";
-import { clcfte_qcrequest, QCREQUEST_UINT32 } from "../common/protocol_defs.ts";
+import {
+  clc_icaro_ext,
+  clcfte_qcrequest,
+  ICARO_EXT_PACKET,
+  ICARO_PACKET_BURST,
+  ICARO_PACKET_MAX,
+  ICARO_PACKET_RATE,
+  QCREQUEST_UINT32,
+} from "../common/protocol_defs.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import {
   ev_entity,
@@ -115,6 +124,8 @@ export function csqcNetClear(): void {
   csqcNet.parseEvent = csqcNet.parseTempEntity = 0;
   csqcNet.mayRead = false;
   held.length = 0;
+  packetTokens = ICARO_PACKET_BURST;
+  packetTime = 0;
 }
 
 /**
@@ -479,6 +490,81 @@ function pfSendevent(): void {
   sendEvent();
 }
 
+/** FTE's NETERR_*, sendpacket's return values (net.h) */
+export const NETERR_SENT = 0;
+export const NETERR_NOROUTE = 1;
+export const NETERR_DISCONNECTED = 2;
+export const NETERR_MTU = 3;
+export const NETERR_CLOGGED = 4;
+
+// The sendpacket limit's bucket, as the server's (server.ts ICARO_PACKET_RATE)
+let packetTokens = ICARO_PACKET_BURST;
+let packetTime = 0;
+
+/** A server's address without its scheme, case or closing slash */
+function addressKey(address: string): string {
+  return address.toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "")
+    .replace(/\/+$/, "");
+}
+
+/**
+ * float(string dest, string content, ...) sendpacket = #242: FTE's
+ * out-of-band packet, which here goes only to the server the client is
+ * connected to (a browser has no UDP), as a message on the game connection
+ * for the server program's SV_ParseConnectionlessPacket. The content is the
+ * parms after dest joined, at most ICARO_PACKET_MAX bytes; FTE's four 0xff
+ * bytes in front are not sent. Returns NETERR_SENT, NETERR_NOROUTE for any
+ * other address, NETERR_DISCONNECTED when the signon isn't over (or in a
+ * demo), NETERR_MTU for a long packet and NETERR_CLOGGED past the rate or the
+ * connection's room.
+ * @see FTEQW engine/client/pr_clcmd.c PF_cl_SendPacket
+ */
+function pfSendpacket(): void {
+  const dest = prGlobalString(OFS_PARM0);
+  let content = "";
+  for (let a = 1; a < qcvm.prArgc; a++) {
+    content += prGlobalString(OFS_PARM0 + a * 3);
+  }
+  prSetGlobalFloat(OFS_RETURN, sendPacket(dest, content));
+}
+
+function sendPacket(dest: string, content: string): number {
+  if (cls.state !== ca_connected || cls.demoplayback === true) {
+    return NETERR_DISCONNECTED;
+  }
+  if (
+    cls.netcon === null ||
+    addressKey(dest) !== addressKey(cls.netcon.address)
+  ) {
+    return NETERR_NOROUTE;
+  }
+  if (cls.signon < SIGNONS) return NETERR_DISCONNECTED;
+  if (content.length > ICARO_PACKET_MAX) return NETERR_MTU;
+
+  const now = hostTiming.realtime;
+  const tokens = Math.min(
+    packetTokens + Math.max(0, now - packetTime) * ICARO_PACKET_RATE,
+    ICARO_PACKET_BURST,
+  );
+  if (tokens < 1) {
+    packetTokens = tokens;
+    packetTime = now;
+    return NETERR_CLOGGED;
+  }
+  const buf = cls.message;
+  if (buf.cursize + 5 + content.length > buf.maxsize) return NETERR_CLOGGED;
+  packetTokens = tokens - 1;
+  packetTime = now;
+
+  msgWriteByte(buf, clc_icaro_ext);
+  msgWriteShort(buf, ICARO_EXT_PACKET);
+  msgWriteShort(buf, content.length);
+  for (let i = 0; i < content.length; i++) {
+    msgWriteByte(buf, content.charCodeAt(i) & 0xff);
+  }
+  return NETERR_SENT;
+}
+
 /** The rows for the program's builtin table: name, builtin, number */
 export const csqcNetRows: [string, Builtin, number][] = [
   ["sendevent", pfSendevent, 359],
@@ -500,4 +586,5 @@ export const csqcNetRows: [string, Builtin, number][] = [
   ["ReadFloat", pfReadfloat, 367],
   ["readentitynum", pfReadentitynum, 368],
   ["ReadPicture", pfReadpicture, 501],
+  ["sendpacket", pfSendpacket, 242],
 ];

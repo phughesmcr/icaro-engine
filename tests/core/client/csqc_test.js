@@ -4,17 +4,31 @@
 // built by synthetic_progs.js; the engine runs headless.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
+import {
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+} from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 import { TC_BindClient } from "../../support/client_bind.js";
 import {
+  csdlForget,
+  csdlPhase,
+  csdlStart,
+} from "../../../src/core/client/cl_csdownload.ts";
+import {
+  csprogsCachePort,
+  csprogsCacheRegister,
+} from "../../../src/platform/ports/csprogs_cache_port.ts";
+import {
   cl_nocsqc,
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
   clCanUpdateCSQCView,
+  clCsprogsDownloadFrame,
   clCSQCIsFull,
   clCSQCSignonBegun,
   clDrawCSQCHud,
@@ -23,6 +37,7 @@ import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
   clUpdateCSQCView,
+  csqcIsDownloaded,
 } from "../../../src/core/client/cl_csqc.ts";
 import {
   csqcViewScale,
@@ -37,6 +52,7 @@ import { rRefdef } from "../../../src/core/draw/render.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { comBlockChecksum } from "../../../src/core/common/mdfour.ts";
 import {
+  clc_icaro_ext,
   clc_stringcmd,
   clcfte_qcrequest,
   CSQC_ENT_REMOVE,
@@ -940,6 +956,76 @@ Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with",
   const file = new Uint8Array(comLoadFile("csprogs.dat"));
   assertEqual(sv.csprogsSize, file.length, "size");
   assertEqual(sv.csprogsHash, comBlockChecksum(file), "hash");
+});
+
+Deno.test("csqc download: a client with none of the server's program gets it over the connection and runs it as the server's code", async () => {
+  // the virtual csprogs.dat above is the server's: the hello names it
+  await headlessMap(GD_BASE_MAPS.hub);
+  const file = new Uint8Array(comLoadFile("csprogs.dat"));
+  assertEqual(clIcaro.csprogsSize, file.length, "the hello's size");
+  const saved = {
+    get: csprogsCachePort.get,
+    put: csprogsCachePort.put,
+    renderer: clState.clRenderer,
+  };
+  const puts = [];
+  csprogsCacheRegister({
+    get: () => Promise.resolve(null),
+    put: (hash, size, data) => {
+      puts.push([hash, size, data]);
+      return Promise.resolve();
+    },
+  });
+  try {
+    clShutdownCSProgs();
+    csdlForget();
+    assert(!csqcIsDownloaded(), "nothing loaded yet");
+    csdlStart();
+    // frames of a client with no renderer, which can't load it (as at signon)
+    for (let i = 0; i < 100 && csdlPhase() !== "ready"; i++) {
+      headlessFrame();
+      await Promise.resolve();
+    }
+    assertEqual(csdlPhase(), "ready", "the program never came");
+    assert(!csqcIsDownloaded(), "loaded with no renderer");
+    clState.clRenderer = {};
+    clCsprogsDownloadFrame();
+    assert(csqcIsDownloaded(), "not loaded once it could be");
+    assert(clCSQCIsFull(), "the server's program runs as the server's own");
+    assertEqual(puts.length, 1, "kept in the cache");
+    assertEqual(puts[0][0], sv.csprogsHash >>> 0, "by the hello's hash");
+    assertEqual(puts[0][2].join(), file.join(), "the file the server hashed");
+  } finally {
+    clShutdownCSProgs();
+    csdlForget();
+    csprogsCacheRegister({ get: saved.get, put: saved.put });
+    clState.clRenderer = saved.renderer;
+  }
+});
+
+Deno.test("csqc download: a server refuses an identity that isn't the program it spawned with", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const saved = [clIcaro.csprogsHash, csprogsCachePort.get];
+  csprogsCacheRegister({ get: () => Promise.resolve(null) });
+  try {
+    clShutdownCSProgs();
+    csdlForget();
+    clIcaro.csprogsHash = (clIcaro.csprogsHash ^ 1) >>> 0; // not the server's
+    csdlStart();
+    const phases = [];
+    for (let i = 0; i < 20 && phases.at(-1) !== "idle"; i++) {
+      headlessFrame();
+      await Promise.resolve();
+      phases.push(csdlPhase());
+    }
+    assert(phases.includes("receiving"), "it asked: " + phases.join());
+    assertEqual(phases.at(-1), "idle", "and was refused, not left waiting");
+    assert(!csqcIsDownloaded(), "nothing loaded");
+  } finally {
+    clIcaro.csprogsHash = saved[0];
+    csprogsCacheRegister({ get: saved[1] });
+    csdlForget();
+  }
 });
 
 // the join's clLoadCSProgs must not throw before prespawn is sent
@@ -2233,4 +2319,106 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
   } finally {
     [cls.state, cls.signon, cls.demoplayback] = saved;
   }
+});
+
+// sendpacket (#242, cl_csqc_net.ts): FTE's out-of-band packet, here only to
+// the connected server and on the game connection
+
+async function withPacketConnection(fn) {
+  const { prAppendString } = await import(
+    "../../../src/core/progs/progs.ts"
+  );
+  const { hostTiming } = await import(
+    "../../../src/core/host/host_state.ts"
+  );
+  const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon];
+  const realtime = hostTiming.realtime;
+  cls.state = ca_connected;
+  cls.demoplayback = false;
+  cls.signon = SIGNONS;
+  cls.netcon = { address: "wss://Game.Example:4455/" };
+  const message = [cls.message.data, cls.message.maxsize, cls.message.cursize];
+  cls.message.data = new Uint8Array(2048);
+  cls.message.maxsize = 2048;
+  cls.message.cursize = 0;
+  try {
+    load({ CSQC_Init: [], CSQC_DrawHud: [] });
+    // a call's parms: strings, in order
+    const send = (...parms) => {
+      prSwitchQCVM(clQcvm);
+      try {
+        parms.forEach((p, k) => {
+          clQcvm.prGlobalsInt[OFS_PARM0 + k * 3] = prAppendString(p);
+        });
+        clQcvm.prArgc = parms.length;
+        clQcvm.prBuiltins[242]();
+        return clQcvm.prGlobalsFloat[OFS_RETURN];
+      } finally {
+        prSwitchQCVM(null);
+      }
+    };
+    fn(send, (t) => hostTiming.realtime = t);
+  } finally {
+    [cls.state, cls.signon, cls.demoplayback, cls.netcon] = saved;
+    [cls.message.data, cls.message.maxsize, cls.message.cursize] = message;
+    hostTiming.realtime = realtime;
+    clShutdownCSProgs();
+  }
+}
+
+Deno.test("csqc net: sendpacket writes the joined content as an ICARO_EXT_PACKET to the connected server", async () => {
+  await withPacketConnection((send, at) => {
+    at(1000);
+    const bytes = sent(() => {
+      // the scheme, the case and a closing slash don't tell servers apart
+      assertEqual(send("game.example:4455", "get", "info \xe9"), 0, "sent");
+    });
+    assertEqual(
+      bytes.join(),
+      [clc_icaro_ext, 7, 0, 9, 0, ...text("getinfo \xe9").slice(0, -1)].join(),
+      "the escape, its id and length, and the bytes",
+    );
+  });
+});
+
+Deno.test("csqc net: sendpacket refuses another address, a long packet, no signon and a demo", async () => {
+  await withPacketConnection((send, at) => {
+    at(1000);
+    const none = sent(() => {
+      assertEqual(send("10.0.0.1:4455", "x"), 1, "NETERR_NOROUTE");
+      assertEqual(send("game.example:4456", "x"), 1, "another port");
+      assertEqual(send("game.example:4455", "x".repeat(1024)), 3, "MTU");
+      cls.signon = 0;
+      assertEqual(send("game.example:4455", "x"), 2, "before signon");
+      cls.signon = SIGNONS;
+      cls.demoplayback = true;
+      assertEqual(send("game.example:4455", "x"), 2, "in a demo");
+      cls.demoplayback = false;
+    });
+    assertEqual(none.length, 0, "nothing was written");
+    const max = sent(() => {
+      assertEqual(send("game.example:4455", "x".repeat(1023)), 0, "1023 is");
+    });
+    assertEqual(max.length, 5 + 1023);
+  });
+});
+
+Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", async () => {
+  await withPacketConnection((send, at) => {
+    at(2000);
+    const sentCount = (n) => {
+      let ok = 0;
+      sent(() => {
+        for (let i = 0; i < n; i++) {
+          if (send("game.example:4455", "x") === 0) ok++;
+        }
+      });
+      return ok;
+    };
+    assertEqual(sentCount(25), 10, "the burst");
+    at(2000.5);
+    assertEqual(sentCount(25), 5, "half a second of the rate");
+    at(2000.5);
+    sent(() => assertEqual(send("game.example:4455", "x"), 4, "CLOGGED"));
+  });
 });

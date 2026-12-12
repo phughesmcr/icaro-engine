@@ -82,6 +82,9 @@ import {
   CM_IMPULSE,
   CM_SIDE,
   CM_UP,
+  CSPROGS_CHUNK_BYTES,
+  CSPROGS_MAX_BYTES,
+  CSPROGS_REFUSED,
   DEFAULT_VIEWHEIGHT,
   GAME_COOP,
   GAME_DEATHMATCH,
@@ -89,6 +92,7 @@ import {
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICARO_BASELINE_BITS,
+  ICARO_EXT_CSPROGS,
   ICARO_EXT_ENTEFFECTS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
@@ -175,6 +179,8 @@ import {
 import {
   Client,
   coop,
+  CSDOWNLOAD_NONE,
+  CSDOWNLOAD_REFUSE,
   deathmatch,
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,
@@ -413,6 +419,8 @@ export function svSendServerinfo(client: Client): void {
   // and its budget: the last level's bytes are long gone
   client.cleartime = 0;
   client.chokecount = 0;
+  // and a program it was being sent is for the old level's identity
+  client.csdownloadPos = CSDOWNLOAD_NONE;
 
   msgWriteByte(client.message, svc_serverinfo);
   msgWriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.ts)
@@ -693,6 +701,7 @@ export function svSendClientMessages() {
       if (client.particleidx < MAX_PARTICLETYPES) {
         svSendParticlePrecaches(client);
       }
+      svSendCsprogs(client);
       if (!svSendClientDatagram(client)) {
         continue;
       }
@@ -778,6 +787,51 @@ export function svSendClientMessages() {
 
   // clear muzzle flashes
   svCleanupEnts();
+}
+
+/** Chunks of the program a loopback client is sent per frame: memory has no budget */
+const CSPROGS_LOOPBACK_CHUNKS = 8;
+
+/**
+ * Not in C: sends a client the next chunks of the csprogs.dat it asked for
+ * (ICARO_EXT_CSDOWNLOAD), or the refusal. They go in the reliable message
+ * when it is empty, a chunk a frame to a network client whose budget has no
+ * debt, so the snapshots keep theirs.
+ */
+function svSendCsprogs(client: Client): void {
+  const pos = client.csdownloadPos;
+  if (pos === CSDOWNLOAD_NONE) return;
+  const msg = client.message;
+  if (msg.cursize !== 0 || netCanSendMessage(client.netconnection) === false) {
+    return;
+  }
+  if (pos === CSDOWNLOAD_REFUSE) {
+    msgWriteByte(msg, svc_icaro_ext);
+    msgWriteShort(msg, ICARO_EXT_CSPROGS);
+    msgWriteShort(msg, 4);
+    msgWriteLong(msg, CSPROGS_REFUSED);
+    client.csdownloadPos = CSDOWNLOAD_NONE;
+    return;
+  }
+  const data = sv.csprogsData;
+  if (data === null) {
+    client.csdownloadPos = CSDOWNLOAD_NONE;
+    return;
+  }
+  const loopback = client.netconnection!.driver === 0;
+  if (loopback === false && client.cleartime > netState.netTime) return;
+  let offset = pos;
+  const chunks = loopback ? CSPROGS_LOOPBACK_CHUNKS : 1;
+  for (let i = 0; i < chunks && offset < data.length; i++) {
+    const n = Math.min(CSPROGS_CHUNK_BYTES, data.length - offset);
+    msgWriteByte(msg, svc_icaro_ext);
+    msgWriteShort(msg, ICARO_EXT_CSPROGS);
+    msgWriteShort(msg, 4 + n);
+    msgWriteLong(msg, offset);
+    szWrite(msg, data.subarray(offset, offset + n), n);
+    offset += n;
+  }
+  client.csdownloadPos = offset < data.length ? offset : CSDOWNLOAD_NONE;
 }
 
 /**
@@ -2923,8 +2977,11 @@ export function svSpawnServer(server: string): void {
   // file at the same point and keeps its hash in the serverinfo (*csprogs).
   const csprogs = comLoadFile("csprogs.dat");
   if (csprogs !== null) {
-    sv.csprogsHash = comBlockChecksum(new Uint8Array(csprogs));
+    const bytes = new Uint8Array(csprogs);
+    sv.csprogsHash = comBlockChecksum(bytes);
     sv.csprogsSize = csprogs.byteLength;
+    // kept for ICARO_EXT_CSDOWNLOAD, unless it is more than a client takes
+    sv.csprogsData = bytes.length <= CSPROGS_MAX_BYTES ? bytes : null;
   }
 
   // allocate server memory
