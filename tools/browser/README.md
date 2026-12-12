@@ -15,7 +15,7 @@ deno install
 ```
 
 ```bash
-deno run -A npm:playwright@1.65.1 install chromium
+deno run -A playwright install chromium
 ```
 
 ```bash

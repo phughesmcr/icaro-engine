@@ -845,7 +845,7 @@ Deno.test("client build: Vite consumes the entry, index.html, src/ and static/ve
 Deno.test("client build: Vite output allowlist accepts index.html and hashed assets only", () => {
   const args = Client_ViteArgs();
   assert(args[0] === "run", "deno run: " + args[0]);
-  assert(args.includes("npm:vite@8.4.0"), "vite specifier: " + args.join(" "));
+  assert(args.includes("vite"), "vite specifier: " + args.join(" "));
   assert(args.includes("build"), "missing build subcommand");
   assert(args.includes("vite.config.ts"), "missing vite.config.ts");
 

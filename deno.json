@@ -8,6 +8,7 @@
     "noImplicitReturns": true
   },
   "imports": {
+    "@std/assert": "jsr:@std/assert@1",
     "three": "npm:three@0.187.0",
     "three/webgpu": "npm:three@0.187.0/webgpu",
     "three/tsl": "npm:three@0.187.0/tsl",
@@ -196,11 +197,11 @@
     },
     "dev": {
       "description": "Vite dev server on port 5173. Run deno install first.",
-      "command": "deno run -A npm:vite@8.4.0"
+      "command": "deno run -A vite"
     },
     "serve": {
       "description": "Vite on http://127.0.0.1:8137/. Run deno install first.",
-      "command": "deno run -A npm:vite@8.4.0 --host 127.0.0.1 --port 8137 --strictPort"
+      "command": "deno run -A vite --host 127.0.0.1 --port 8137 --strictPort"
     },
     "smoke": {
       "description": "Headless Chromium smoke test of both renderers. Fails on a console, page, request or WebGPU error.",

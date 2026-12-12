@@ -39,8 +39,15 @@ import { gzipSync } from "node:zlib";
 
 import { chromium } from "playwright";
 
-/** `deno run` of the pinned Vite. args passed to spawnVite follow this. */
-const VITE_RUN = ["run", "-A", "npm:vite@8.4.0"];
+/** `deno run` of Vite. The version is deno.json's `vite` import. `--config`
+ * keeps that map when cwd is another checkout (a session's ref). */
+const VITE_RUN = [
+  "run",
+  "-A",
+  "--config",
+  fileURLToPath(new URL("../../deno.json", import.meta.url)),
+  "vite",
+];
 
 import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { BASE_PAK_PATH } from "../../base/gen/build.js";

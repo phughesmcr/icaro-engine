@@ -60,12 +60,13 @@ export function Client_IsViteAsset(path) {
   return path === "index.html" || VITE_ASSET.test(path);
 }
 
-/** Arguments for `deno run` of the Vite 8 production build (`npm:vite`). */
+/** Arguments for `deno run` of the Vite production build. The version is
+ * deno.json's `vite` import. */
 export function Client_ViteArgs() {
   return [
     "run",
     "-A",
-    "npm:vite@8.4.0",
+    "vite",
     "build",
     "--config",
     "vite.config.ts",
