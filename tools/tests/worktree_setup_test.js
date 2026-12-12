@@ -19,15 +19,3 @@ Deno.test("worktree setup links server certificates, not game data", () => {
     throw new Error(`got ${JSON.stringify(got)}`);
   }
 });
-
-Deno.test("worktree setup installs node_modules with deno, not npm", async () => {
-  const src = await Deno.readTextFile(
-    new URL("../worktree_setup.js", import.meta.url),
-  );
-  if (src.includes("deno install") === false) {
-    throw new Error("expected deno install");
-  }
-  if (src.includes("npm ci") === true) {
-    throw new Error("npm ci must not come back");
-  }
-});

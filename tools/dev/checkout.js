@@ -63,7 +63,6 @@ async function modules(dir) {
     join(ROOT, "node_modules", ".package-lock.json"),
   );
   if (modulesMatchLock(lock, installed) !== true) {
-    // no install scripts: Vite needs none, and electron's downloads a binary
     await run(
       "npm",
       ["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
@@ -90,7 +89,7 @@ async function modules(dir) {
  * lists must be there at the same version, except optional ones (platform
  * builds npm skips on this machine).
  */
-function modulesMatchLock(lockText, installedText) {
+export function modulesMatchLock(lockText, installedText) {
   if (lockText === null || installedText === null) return false;
   const want = JSON.parse(lockText).packages ?? {};
   const have = JSON.parse(installedText).packages ?? {};
