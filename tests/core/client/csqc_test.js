@@ -4,17 +4,31 @@
 // built by synthetic_progs.js; the engine runs headless.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
+import {
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+} from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 import { TC_BindClient } from "../../support/client_bind.js";
 import {
+  csdlForget,
+  csdlPhase,
+  csdlStart,
+} from "../../../src/core/client/cl_csdownload.ts";
+import {
+  csprogsCachePort,
+  csprogsCacheRegister,
+} from "../../../src/platform/ports/csprogs_cache_port.ts";
+import {
   cl_nocsqc,
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
   clCanUpdateCSQCView,
+  clCsprogsDownloadFrame,
   clCSQCIsFull,
   clCSQCSignonBegun,
   clDrawCSQCHud,
@@ -23,6 +37,7 @@ import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
   clUpdateCSQCView,
+  csqcIsDownloaded,
 } from "../../../src/core/client/cl_csqc.ts";
 import {
   csqcViewScale,
@@ -940,6 +955,76 @@ Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with",
   const file = new Uint8Array(comLoadFile("csprogs.dat"));
   assertEqual(sv.csprogsSize, file.length, "size");
   assertEqual(sv.csprogsHash, comBlockChecksum(file), "hash");
+});
+
+Deno.test("csqc download: a client with none of the server's program gets it over the connection and runs it as the server's code", async () => {
+  // the virtual csprogs.dat above is the server's: the hello names it
+  await headlessMap(GD_BASE_MAPS.hub);
+  const file = new Uint8Array(comLoadFile("csprogs.dat"));
+  assertEqual(clIcaro.csprogsSize, file.length, "the hello's size");
+  const saved = {
+    get: csprogsCachePort.get,
+    put: csprogsCachePort.put,
+    renderer: clState.clRenderer,
+  };
+  const puts = [];
+  csprogsCacheRegister({
+    get: () => Promise.resolve(null),
+    put: (hash, size, data) => {
+      puts.push([hash, size, data]);
+      return Promise.resolve();
+    },
+  });
+  try {
+    clShutdownCSProgs();
+    csdlForget();
+    assert(!csqcIsDownloaded(), "nothing loaded yet");
+    csdlStart();
+    // frames of a client with no renderer, which can't load it (as at signon)
+    for (let i = 0; i < 100 && csdlPhase() !== "ready"; i++) {
+      headlessFrame();
+      await Promise.resolve();
+    }
+    assertEqual(csdlPhase(), "ready", "the program never came");
+    assert(!csqcIsDownloaded(), "loaded with no renderer");
+    clState.clRenderer = {};
+    clCsprogsDownloadFrame();
+    assert(csqcIsDownloaded(), "not loaded once it could be");
+    assert(clCSQCIsFull(), "the server's program runs as the server's own");
+    assertEqual(puts.length, 1, "kept in the cache");
+    assertEqual(puts[0][0], sv.csprogsHash >>> 0, "by the hello's hash");
+    assertEqual(puts[0][2].join(), file.join(), "the file the server hashed");
+  } finally {
+    clShutdownCSProgs();
+    csdlForget();
+    csprogsCacheRegister({ get: saved.get, put: saved.put });
+    clState.clRenderer = saved.renderer;
+  }
+});
+
+Deno.test("csqc download: a server refuses an identity that isn't the program it spawned with", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const saved = [clIcaro.csprogsHash, csprogsCachePort.get];
+  csprogsCacheRegister({ get: () => Promise.resolve(null) });
+  try {
+    clShutdownCSProgs();
+    csdlForget();
+    clIcaro.csprogsHash = (clIcaro.csprogsHash ^ 1) >>> 0; // not the server's
+    csdlStart();
+    const phases = [];
+    for (let i = 0; i < 20 && phases.at(-1) !== "idle"; i++) {
+      headlessFrame();
+      await Promise.resolve();
+      phases.push(csdlPhase());
+    }
+    assert(phases.includes("receiving"), "it asked: " + phases.join());
+    assertEqual(phases.at(-1), "idle", "and was refused, not left waiting");
+    assert(!csqcIsDownloaded(), "nothing loaded");
+  } finally {
+    clIcaro.csprogsHash = saved[0];
+    csprogsCacheRegister({ get: saved[1] });
+    csdlForget();
+  }
 });
 
 // the join's clLoadCSProgs must not throw before prespawn is sent
