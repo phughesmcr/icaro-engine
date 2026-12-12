@@ -174,6 +174,7 @@ import {
   csqcInputRows,
   csqcInputToGlobals,
   csqcSetCommandFrames,
+  csqcSetViewAngles,
   type InputCmd,
 } from "./cl_csqc_input.ts";
 import {
@@ -2467,6 +2468,7 @@ function csqcSetFrame(): void {
   csqcSetGlobal(csqc.clframetime, hostTiming.hostFrametime);
   csqcSetGlobal(csqc.player_localentnum, cl.viewentity);
   csqcSetCommandFrames();
+  csqcSetViewAngles(cl.viewangles);
   const g = prGlobalStruct();
   g.time = cl.time;
   g.frametime = hostTiming.hostFrametime;

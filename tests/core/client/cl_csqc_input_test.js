@@ -89,6 +89,8 @@ function load() {
   const angles = w.global("input_angles", ev_vector, 3);
   const timelength = w.global("input_timelength", ev_float, 1);
   const seen = w.global("seen_sequence", ev_float, 1);
+  const viewAngles = w.global("view_angles", ev_vector, 3);
+  const seenView = w.global("seen_view", ev_vector, 3);
   w.global("input_sequence", ev_float, 1);
   const seenBy = w.global("input_servertime", ev_float, 1);
   const clientframe = w.global("clientcommandframe", ev_float, 1);
@@ -104,6 +106,7 @@ function load() {
     [OP_STORE_F, five, buttons],
     [OP_STORE_F, seven, impulse],
     [OP_STORE_F, clientframe, seen],
+    [OP_STORE_V, viewAngles, seenView],
     [OP_STORE_F, seenBy, seenBy],
     [OP_DONE],
   ]);
@@ -131,6 +134,8 @@ function load() {
   const g = (ofs) => clQcvm.prGlobalsFloat[ofs];
   return {
     seenFrame: () => g(seen),
+    seenView: () => inVM(() => Array.from(prGlobalVector(seenView))),
+    viewAngles: () => inVM(() => Array.from(prGlobalVector(viewAngles))),
     eventType: () => g(eventType),
     eventPos: () => [g(eventPos), g(eventPos + 1)],
     buttons: () => g(buttons),
@@ -217,6 +222,25 @@ Deno.test("CSQC_Input_Frame changes the move that is sent and kept for predictio
       assertEqual(frame.impulse, 7);
       assertEqual(frame.servertime, cl.time, "when it was made");
       assertEqual(program.seenFrame(), seq, "clientcommandframe is its own");
+    })
+  ));
+
+Deno.test("view_angles is the client's view angles, pitch down positive, whenever the program runs", () =>
+  withProgram((program) =>
+    withSendMove(() => {
+      const saved = Float32Array.from(cl.viewangles);
+      try {
+        cl.viewangles.set([12.5, 80, -3]);
+        clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+        assertEqual(
+          program.seenView().join(" "),
+          "12.5 80 -3",
+          "what CSQC_Input_Frame read",
+        );
+        assertEqual(program.viewAngles().join(" "), "12.5 80 -3");
+      } finally {
+        cl.viewangles.set(saved);
+      }
     })
   ));
 

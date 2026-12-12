@@ -30,6 +30,8 @@ const { smallMap, writeMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
 const common = await import("../../../src/core/common/common.ts");
+const engine_defs = await import("../../../src/core/common/engine_defs.ts");
+const protocol_defs = await import("../../../src/core/common/protocol_defs.ts");
 const { TC_BindClient, TC_InitClMain } = await import(
   "../../support/client_bind.js"
 );
@@ -433,6 +435,67 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
     cl.onground = saved.onground;
     cl.inwater = saved.inwater;
     cl.stats.set(saved.stats);
+    cl.punchangle.set(saved.punch);
+    cl.mvelocity[0].set(saved.mvel0);
+    cl.mvelocity[1].set(saved.mvel1);
+    net_framing.netMessage.data = saved.message.data;
+    net_framing.netMessage.maxsize = saved.message.maxsize;
+    net_framing.netMessage.cursize = saved.message.cursize;
+    msgState.netMessage = saved.commonMessage;
+  }
+});
+
+Deno.test("svc_clientdata sets the view height and ideal pitch stats a client program reads", () => {
+  const saved = {
+    signon: cls.signon,
+    viewheight: cl.viewheight,
+    idealpitch: cl.idealpitch,
+    items: cl.items,
+    stats: Int32Array.from(cl.stats),
+    statsf: Float32Array.from(cl.statsf),
+    punch: Float32Array.from(cl.punchangle),
+    mvel0: Float32Array.from(cl.mvelocity[0]),
+    mvel1: Float32Array.from(cl.mvelocity[1]),
+    message: {
+      data: net_framing.netMessage.data,
+      maxsize: net_framing.netMessage.maxsize,
+      cursize: net_framing.netMessage.cursize,
+    },
+    commonMessage: msgState.netMessage,
+  };
+
+  try {
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(64);
+    net_framing.netMessage.maxsize = 64;
+    cls.signon = client_host.SIGNONS;
+    const parse = (bytes, bits) => {
+      net_framing.netMessage.data.fill(0);
+      net_framing.netMessage.data.set(bytes);
+      net_framing.netMessage.cursize = 32;
+      common.msgBeginReading();
+      clParseClientdata(bits);
+    };
+
+    parse([17, 5], protocol_defs.SU_VIEWHEIGHT | protocol_defs.SU_IDEALPITCH);
+    assertEqual(cl.viewheight, 17, "viewheight");
+    assertEqual(cl.stats[engine_defs.STAT_VIEWHEIGHT], 17, "stat");
+    assertEqual(cl.statsf[engine_defs.STAT_VIEWHEIGHT], 17, "float stat");
+    assertEqual(cl.stats[engine_defs.STAT_IDEALPITCH], 5, "idealpitch stat");
+    assertEqual(cl.statsf[engine_defs.STAT_IDEALPITCH], 5, "float stat");
+
+    parse([], 0);
+    assertEqual(cl.stats[engine_defs.STAT_VIEWHEIGHT], 22, "the default");
+    assertEqual(cl.statsf[engine_defs.STAT_VIEWHEIGHT], 22, "the default f");
+    assertEqual(cl.stats[engine_defs.STAT_IDEALPITCH], 0, "no ideal pitch");
+    assertEqual(cl.statsf[engine_defs.STAT_IDEALPITCH], 0, "no ideal pitch f");
+  } finally {
+    cls.signon = saved.signon;
+    cl.viewheight = saved.viewheight;
+    cl.idealpitch = saved.idealpitch;
+    cl.items = saved.items;
+    cl.stats.set(saved.stats);
+    cl.statsf.set(saved.statsf);
     cl.punchangle.set(saved.punch);
     cl.mvelocity[0].set(saved.mvel0);
     cl.mvelocity[1].set(saved.mvel1);

@@ -99,6 +99,14 @@ seventh of the screen.
   black world, since a view from the player's origin at yaw 0 is still
   inside the room.
 
+**Fixed in #1108.** `view_angles` was the cause: the program set
+`VF_ANGLES` from it, so it drew from the player's origin at angles 0 0 0 (the
+black frame) and its crosshair, projected from that view, sat high. The client now sets `view_angles` to the view's angles before every
+call into the program, and `svc_clientdata` sets `STAT_VIEWHEIGHT` and
+`STAT_IDEALPITCH` as Quakespasm-Spiked's `CL_SetStati` does. csqctest now
+draws the corridor on both renderers (mean luminance 11.38, LibreQuake's is
+11.84), with its view at z 110 (88 and the 22 of view height).
+
 ## Netplay
 
 `deno task netplay` ran two runs, each with two clients on `lqdm7`. Each
