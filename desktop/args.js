@@ -82,6 +82,14 @@ export function Desktop_ParseArgs(rawArgs) {
       const val = takeValue();
       if (val !== null) engineFlags.push("-listen", val);
       else engineFlags.push("-listen");
+    } else if (lower === "-dedicated") {
+      // The desktop host is the game window; a dedicated server is
+      // server/game_server.ts. Take C's optional player count with it.
+      if (/^[0-9]+$/.test(String(rawArgs[i + 1]))) i++;
+      messages.push(
+        "Ignoring -dedicated: the desktop app is a client; " +
+          "run server/game_server.ts for a dedicated server",
+      );
     } else if (lower === "-base") {
       const val = takeValue();
       if (val === null) messages.push(arg + " needs a value");
