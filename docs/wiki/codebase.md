@@ -113,7 +113,7 @@ updates the adapter first. The deeper pass on Three.js is a
 
 | Project | Status | Notes |
 | --- | --- | --- |
-| Phase 11, easy to fork: a fork's game in files upstream doesn't edit | proposed | #1119; 11.1 replays a fork first |
+| Phase 11, easy to fork: a fork's game in files upstream doesn't edit | proposed | #1119; 11.1 (a fork replayed) done: identity files conflict, and the module API drifts |
 | Rename the remaining areas to TypeScript names | done | see the table above; the progs accessors and entity alpha/scale helpers (`G_FLOAT`, `EDICT_NUM`, `ENTALPHA_ENCODE`) are `prGlobalFloat`, `prEdictNum`, `entAlphaEncode`; protocol constants keep their capitals (last area: #993) |
 
 ## Decisions

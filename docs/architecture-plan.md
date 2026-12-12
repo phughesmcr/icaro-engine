@@ -357,8 +357,8 @@ Phase 11 plans the first, for forks. The second and third were dropped on
 
 ## Phase 11, proposed 2026-12-12: easy to fork
 
-Not approved yet. The framing is decided; the steps after 11.1 wait for what
-it measures.
+Not approved yet. The framing is decided, and 11.1 has run (below); the steps
+after it wait for approval. Every assumption here is open, Phase 10's included.
 
 **Why.** On 2026-12-12 the maintainer decided that Icaro is a Quake engine
 that's easy to fork with a view to creating your own independent games
@@ -371,8 +371,10 @@ edit conflicts sooner or later.
 upstream `dev` into the fork has no conflicts. Quake, its mods and the
 rerelease play as they do now.
 
-**What stays.** Phase 10's rules: the layers, the Quake-name check, the
-`games/` split and `icaro-module.txt` choosing the module.
+**Phase 10's rules are open too.** The layers, the Quake-name check, the
+`games/` split and `icaro-module.txt` choosing the module stay unless a step
+shows one costs a fork. 11.1's replay found the split helps: a fork's own folders
+and its rows in the module tables merged cleanly.
 
 **The measure comes first.** A file count isn't merge pain: a file a fork edits
 costs as much as upstream changes it. Commits in the two weeks to 2026-12-12 to
@@ -400,27 +402,56 @@ in `gameContent` whichever module runs.
 
 | id | step | done when |
 | --- | --- | --- |
-| 11.1 | **Replay a fork.** Branch at a `dev` commit at least a week old. For each of GAMEDEV.md's routes (a content-only game directory over Icaro's base; a game directory with a module of its own; a replaced base), make a fork's edits from `templates/game/` and GAMEDEV.md, including what a game that isn't Quake has to change, then merge `origin/dev`. Docs only: the throwaway branches aren't pushed | a table here gives, for each route, the upstream files edited and the files that conflicted |
+| 11.1 | **Replay a fork.** Branch at an old `dev` commit. For each of GAMEDEV.md's routes (a content-only game directory over Icaro's base; a game directory with a module of its own; a replaced base), make a fork's edits from `templates/game/` and GAMEDEV.md, including what a game that isn't Quake has to change, then merge `origin/dev`. Docs only: the throwaway branches aren't pushed | done 2026-12-12: the results below |
 
-**Likely next steps,** each a row once 11.1 shows it pays:
+**11.1's results.** The fork started at `2fc5438` (`dev`, 2026-12-06), six days
+before `dev`'s head and 839 commits (not counting merges) behind it. Older
+commits have neither `games/icaro/` nor `client-build-game`, so a fork couldn't
+have been made there. Every route made the same identity edits: the launcher's
+title and wording (`intro.ts`), `web/index.html`, `web/manifest.webmanifest`,
+`sw.js`'s cache names, the desktop window's title and the Workers' domains.
+
+| Route | Upstream files edited | Conflicted on merging `dev` |
+| --- | ---: | --- |
+| A game directory over Icaro's base | 7 | 4: `intro.ts`, `index.html`, `manifest.webmanifest`, `desktop/host.js` |
+| A game directory with a module of its own, plus the shared-code changes a game that isn't Quake makes (`touch.ts`'s impulses, `svc_sellscreen`'s `help`, `gameContent`) | 11 | 5: the four, and `cl_parse.ts` |
+| A replaced base (`base/maps/`, `base/qc/`, `progs.dat`) | 11 | 4: the four |
+
+- **The identity edits conflict, whatever the route.** Upstream changed lines
+  beside or on them: its own description, and the renames to TypeScript names
+  (`Intro_El` to `introEl`, on the launcher's title line). `sw.js`, the
+  Workers' configs, the module tables, `touch.ts` and the base's files merged
+  cleanly over six days.
+- **The bigger cost doesn't conflict at all.** The fork's module, a copy of
+  `games/icaro/` at `2fc5438`, merged cleanly but no longer type-checks against
+  `dev`: 51 errors. 28 are modules that moved and 14 are exports renamed (12
+  names); the other 9 follow from them. Upstream made 72 commits (not counting
+  merges) to `games/icaro/`, `games/shared/` and `core/game/` in those six
+  days; 23 of their subjects name a rename and 7 a move or split. The renames
+  to TypeScript names ([codebase](wiki/codebase.md)) are done, but nothing
+  stops the next change to what a module imports.
+- **Not replayed:** `userdata.ts` (the Game data panel), because what a fork
+  changes there depends on the game; a dedicated server or browser run of the
+  merged fork.
+
+**Next steps,** in the order 11.1 found them, each a row once approved:
 
 - **The game's identity in one file the fork owns**: name, short name,
-  description, icons, colours and domain, and the module tables (the tables
-  change too often to be a fork's edit point). A one-line re-export picks the
-  file, which upstream never edits. It has a server half that loads no client
-  module and a client half, as `games.ts` and `client_games.ts` do now.
-  `icaro-module.txt` still chooses the module; the file supplies the table.
-  `index.html`, the web manifest, `sw.js`, the desktop window and the launcher
-  read it.
-- **The entry points take the game** from that file: `engine_start.ts`,
-  `server_worker.ts` and `server/game_server.ts` stop importing the two tables
-  (the games wiki page's project row).
-- **The launcher's wording out of `intro.ts` and `userdata.ts`**, the two
-  files upstream changes most.
-- **Hooks in the game module** for the behaviour above, one at a time, in the
-  order 11.1 finds them.
-- **The Workers' domains** from the identity file, or a deploy file a fork
-  owns.
+  description, icons, colours, the launcher's wording and the domain. A
+  one-line re-export picks the file, which upstream never edits. `index.html`
+  and the web manifest are built from it; the launcher, `sw.js` and the desktop
+  window read it. This removes all four conflicts every route hit.
+- **A stated surface for game modules**: what in `games/shared/`, `core/` and
+  `platform/` a module may import, listed and checked by `deno task layers`. A
+  change to it lists the old and new names in one place forks can read before
+  merging. This is what broke the fork's module, and it is the cost no merge
+  shows.
+- **Hooks in the game module** for what a game that isn't Quake changes in
+  shared code (`svc_sellscreen`'s `help` conflicted; the touch overlay's
+  impulses, the box pictures and menu sounds, the room menu's episodes and
+  `gameContent` are next).
+- **The entry points take the game** from the identity file. Lower than
+  planned: the fork's rows in the two module tables merged cleanly.
 
 **Upstream tidying, outside this phase:** LibreQuake's pinned release (also
 written out in `desktop/files.js` and the LibreQuake worker) and the
