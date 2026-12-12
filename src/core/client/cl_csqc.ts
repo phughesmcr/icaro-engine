@@ -127,6 +127,7 @@ import {
   CSIE_MOUSEABS,
   inputRegisterPort,
 } from "../../platform/ports/input_port.ts";
+import type { Entity } from "../common/engine_defs.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { msgWriteByte, msgWriteString } from "../common/common.ts";
 import { hostError } from "../host/host.ts";
@@ -137,6 +138,15 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import {
+  csqcDeltaActive,
+  csqcDeltaClear,
+  csqcDeltaEnd,
+  csqcDeltaLoad,
+  csqcDeltaRows,
+  csqcDeltaStart,
+  csqcDeltaUpdate,
+} from "./cl_csqc_delta.ts";
 import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
 import {
   csqcInputClear,
@@ -197,10 +207,18 @@ import {
   csqcNetRows,
   csqcNetSignonBegun,
 } from "./cl_csqc_net.ts";
+import {
+  csqcUriClear,
+  csqcUriDeliver,
+  csqcUriLoad,
+  csqcUriRows,
+  csqcUriWaiting,
+} from "./cl_csqc_uri.ts";
 import { csqcSkelRows } from "./cl_csqc_skel.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
 import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
+import { csdlFrame, csdlReset, csdlStart } from "./cl_csdownload.ts";
 import { clState } from "./cl_state.ts";
 import { MAX_BUILTINS } from "../progs/pr_builtins.ts";
 
@@ -229,6 +247,11 @@ const csqc = {
   trusted: false,
   /** the program is the server's own (`csqcIsFull`), else the HUD set only */
   full: false,
+  /**
+   * the program came from the server over the connection (cl_csdownload.ts):
+   * the server's code, so it is never trusted, whoever the server is
+   */
+  downloaded: false,
   parse_stuffcmd: 0,
   drawhud: 0,
   drawscores: 0,
@@ -1310,6 +1333,8 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcDeltaRows,
+      csqcUriRows,
       csqcSkelRows,
     ]
   ) {
@@ -1393,6 +1418,40 @@ export function clLoadCSProgs(): void {
   }
 
   clLoadCSProgsFrom(comLoadFile);
+  // a program of the server's own that this client doesn't have is fetched,
+  // and replaces a HUD set it did load (as FTEQW's validate-and-download does)
+  if (csqc.full === false) csdlStart();
+}
+
+/**
+ * Called once a frame (clReadFromServer): loads the server's program once it
+ * has been downloaded and checked, as a program that is the server's code.
+ */
+export function clCsprogsDownloadFrame(): void {
+  csdlFrame((program) => {
+    if (csqcCanCall() === false || clState.clRenderer === null) return false;
+    const data = program.buffer.slice(
+      program.byteOffset,
+      program.byteOffset + program.byteLength,
+    ) as ArrayBuffer;
+    clLoadCSProgsFrom((name) => name === "csprogs.dat" ? data : null, true);
+    return true;
+  });
+}
+
+/**
+ * Called once a frame (clReadFromServer): URI_Get_Callback for the replies
+ * that have come to the program's uri_get and uri_post, when it may be called.
+ */
+export function clCsqcUriFrame(): void {
+  if (csqcUriWaiting() === false) return;
+  if (clQcvm.progs === null || csqcCanCall() === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcUriDeliver();
+  } finally {
+    prSwitchQCVM(null);
+  }
 }
 
 /**
@@ -1401,6 +1460,7 @@ export function clLoadCSProgs(): void {
  */
 export function clLoadCSProgsFrom(
   read: (filename: string) => ArrayBuffer | null,
+  downloaded = false,
 ): boolean {
   clShutdownCSProgs();
   if (csqcCanCall() === false) return false;
@@ -1431,7 +1491,10 @@ export function clLoadCSProgsFrom(
     }
 
     csqc.active = true;
-    csqc.trusted = clStuffTextIsLocal();
+    // a downloaded program is always the server's code, even on the player's
+    // own server: it never runs the player's commands
+    csqc.downloaded = downloaded;
+    csqc.trusted = downloaded === false && clStuffTextIsLocal();
     csqc.full = csqcIsFull(data!);
     drawClearCachePicQC();
     csqcInitBuiltins();
@@ -1467,6 +1530,13 @@ export function clLoadCSProgsFrom(
     csqcSetWorld();
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
+    csqcDeltaLoad(csqc.full);
+    csqcUriLoad(
+      csqcFunction,
+      downloaded,
+      comBlockChecksum(new Uint8Array(data!)),
+      csqcExecute,
+    );
     csqcInputInit();
     csqcSetHooks();
 
@@ -1544,6 +1614,7 @@ function csqcSetWorld(): void {
 export function clShutdownCSProgs(): void {
   const shutdown = csqc.shutdown;
   csqc.shutdown = 0; // never twice, whatever it does
+  csdlReset(); // a program on its way is for the connection being left
 
   try {
     if (shutdown !== 0 && clQcvm.progs !== null && csqcCanCall()) {
@@ -1570,6 +1641,8 @@ function clClearCSProgs(): void {
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
   csqcNetClear();
+  csqcDeltaClear();
+  csqcUriClear();
   csqcFxClear();
   csqcInputClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
@@ -1577,6 +1650,7 @@ function clClearCSProgs(): void {
   csqc.cmdline = "";
   csqc.held.length = 0;
   csqc.trusted = false;
+  csqc.downloaded = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
   csqc.updateview = csqc.updateviewloading = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
@@ -1614,6 +1688,9 @@ function csqcSetHooks(): void {
     null;
   clState.csqcEntUpdate = csqcNet.entUpdate !== 0 ? csqcEntUpdateHook : null;
   clState.csqcEntRemove = csqcNet.entUpdate !== 0 ? csqcEntRemoveHook : null;
+  clState.csqcDeltaStart = csqc.full ? csqcDeltaStartHook : null;
+  clState.csqcDeltaUpdate = csqc.full ? csqcDeltaUpdateHook : null;
+  clState.csqcDeltaEnd = csqc.full ? csqcDeltaEndHook : null;
   clState.csqcParseEvent = csqcNet.parseEvent !== 0 ? csqcParseEventHook : null;
   clState.csqcParseTempEntity = csqcNet.parseTempEntity !== 0 ?
     csqcParseTempEntityHook :
@@ -1639,6 +1716,36 @@ function csqcEntRemoveHook(entnum: number): void {
   prSwitchQCVM(clQcvm);
   try {
     csqcNetEntRemove(entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaStart: a frame's engine entities begin */
+function csqcDeltaStartHook(): void {
+  if (csqcDeltaActive()) csqcDeltaStart();
+}
+
+/**
+ * clState.csqcDeltaUpdate: whether the program's `deltalisten` listener draws
+ * the engine's entity, so the engine does not
+ */
+function csqcDeltaUpdateHook(ent: Entity, entnum: number): boolean {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return false;
+  prSwitchQCVM(clQcvm);
+  try {
+    return csqcDeltaUpdate(ent, entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaEnd: the mirrors of entities that left the frame go */
+function csqcDeltaEndHook(): void {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcDeltaEnd();
   } finally {
     prSwitchQCVM(null);
   }
@@ -2079,4 +2186,13 @@ export function clDrawCSQCIntermission(showscores: boolean): void {
     prSwitchQCVM(null);
     drawResetClipping();
   }
+}
+
+/**
+ * Whether the loaded program came over the connection (cl_csdownload.ts): the
+ * server's code, which builtins that reach outside the VM treat as remote
+ * whoever the server is
+ */
+export function csqcIsDownloaded(): boolean {
+  return csqc.active === true && csqc.downloaded === true;
 }

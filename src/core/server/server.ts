@@ -12,6 +12,7 @@ import {
   MAX_SOUNDS,
 } from "../common/engine_defs.ts";
 import {
+  ICARO_PACKET_BURST,
   PacketEntities,
   PE_UPDATE_BACKUP,
   SV_RATE_DEFAULT,
@@ -119,6 +120,11 @@ export const svCustomstats: CustomStat[] = [];
 
 // Server -- local server state
 
+/** client_t.csdownloadPos: no download wanted */
+export const CSDOWNLOAD_NONE = -1;
+/** client_t.csdownloadPos: the request wasn't for the program, so refuse it */
+export const CSDOWNLOAD_REFUSE = -2;
+
 /** @see WinQuake/server.h server_t */
 export class Server {
   declare active: boolean;
@@ -134,6 +140,11 @@ export class Server {
   /** Not in C: the csprogs.dat's `comBlockChecksum` and size, 0 and 0 with none (the hello) */
   declare csprogsHash: number;
   declare csprogsSize: number;
+  /**
+   * Not in C: the csprogs.dat's bytes, kept for ICARO_EXT_CSDOWNLOAD; null with
+   * none, or one past CSPROGS_MAX_BYTES, which is never sent
+   */
+  declare csprogsData: Uint8Array | null;
   declare worldmodel: Model | null;
   /**
    * Not in C (world.c's file statics): the areanodes this server's edicts are
@@ -211,6 +222,7 @@ export class Server {
     this.modelname = ""; // maps/<name>.bsp, for modelPrecache[0]
     this.csprogsHash = 0;
     this.csprogsSize = 0;
+    this.csprogsData = null;
     this.worldmodel = null; // struct model_s *
     this.world = new World(this);
     this.skyroomPos = null;
@@ -321,6 +333,12 @@ export class Client {
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
+  /**
+   * Not in C: where the csprogs.dat download is (ICARO_EXT_CSDOWNLOAD):
+   * CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE for a refusal still to send, else the
+   * next byte offset to send
+   */
+  declare csdownloadPos: number;
   /** @see WinQuake/server.h client_t.last_message */
   declare lastMessage: number;
   declare netconnection: NetSocket | null;
@@ -410,6 +428,9 @@ export class Client {
   declare moveTime: number;
   /** Moves the flood limit has ignored */
   declare movesLimited: number;
+  /** The sendpacket limit's bucket: packets allowed now, and when it was filled */
+  declare packetTokens: number;
+  declare packetTime: number;
   /** @see QW/client/net.h netchan_t.outgoing_sequence */
   declare outgoingSequence: number;
   declare peCursor: number;
@@ -451,6 +472,7 @@ export class Client {
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
+    this.csdownloadPos = CSDOWNLOAD_NONE;
 
     this.lastMessage = 0; // reliable messages must be sent periodically
 
@@ -514,6 +536,8 @@ export class Client {
     this.moveTokens = SV_MOVE_FLOOD_BURST;
     this.moveTime = 0;
     this.movesLimited = 0;
+    this.packetTokens = ICARO_PACKET_BURST;
+    this.packetTime = 0;
     this.outgoingSequence = 0; // incremented each frame we send to this client
     this.peCursor = 0; // entity number the next packetentities starts at after an overflow
     this.csqcActive = false;
