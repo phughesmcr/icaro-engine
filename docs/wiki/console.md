@@ -32,8 +32,9 @@ do; `seta` from Quakespasm-Spiked.
 | Tab completion of command arguments | QS, IW | partial | none for `game`, `load`, `save` or `sky` |
 | `vid_fullscreen`, `vid_windowed` | IW, QS | done | #1070; commands, not cvars: a browser allows fullscreen only from a user gesture, so from a config file they may be refused; the `vid_describe*`, `vid_nummodes`, `vid_testmode`, `vid_forcemode`, `cd`, `envmap` and `joyadvancedupdate` stay absent (no video modes or CD drive in a browser) |
 | `scr_conwidth` | QS, IW | missing | there is `scr_conscale` |
-| `if` | FTE | missing | LibreQuake's configs use it; prints a harmless message |
-| `serverinfo` | id, QSS, FTE | missing | as `if` |
+| `if` | FTE | not planned | the only use in LibreQuake is its engine check (`if "FTE" isin $qt$version$qt then set generic fte`), which is false here either way; a port needs FTE's expression parser, `$qt` macros, `then`, `else` and `{}` blocks; prints a harmless message |
+| `serverinfo` | id, QSS, FTE | missing | prints a harmless message; no known content needs it |
+| `sv_protocol` | IW, QS | not planned | the server speaks only `PROTOCOL_ICARO` (`pr_edict.ts`); protocols 15, 666 and 999 are read for demos only |
 | `imagelist`, `imagedump` | QS, IW | not planned | |
 
 ## Open issues
