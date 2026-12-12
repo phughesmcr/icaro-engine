@@ -7,7 +7,7 @@
  * player did not install.
  *
  * A program from the player's own files reads the search path and writes
- * under `data/`, as the server's progs do. A downloaded one (PR 21 calls
+ * under `data/`, as the server's progs do. A downloaded one (`clLoadCSProgsFrom` calls
  * `csqcFilesSetDownloaded` with the program's hash) writes only under
  * `data/csqc/<hash>/`, and what it keeps there is capped (`PR_FILES_QUOTA`).
  *

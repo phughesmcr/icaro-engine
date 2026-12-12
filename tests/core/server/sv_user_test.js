@@ -1114,3 +1114,39 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     [pm_bunnyspeedcap.value, movevars.bunnyspeedcap] = oldCap;
   }
 });
+
+Deno.test("svRequestCsprogs: only the program the server spawned with is sent, and once at a time", async () => {
+  const { svRequestCsprogs } = await import(
+    "../../../src/core/server/sv_user.ts"
+  );
+  const { Client, CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE, sv } = await import(
+    "../../../src/core/server/server.ts"
+  );
+  const saved = [sv.csprogsData, sv.csprogsHash, sv.csprogsSize];
+  try {
+    sv.csprogsData = new Uint8Array(10);
+    sv.csprogsHash = 0xdeadbeef | 0; // as the hello holds it
+    sv.csprogsSize = 10;
+    const ask = (hash, size) => {
+      const client = new Client();
+      svRequestCsprogs(client, hash, size);
+      return client.csdownloadPos;
+    };
+    assert(new Client().csdownloadPos === CSDOWNLOAD_NONE, "a new client");
+    assert(ask(0xdeadbeef | 0, 10) === 0, "its identity starts at byte 0");
+    assert(ask(0xdeadbeef, 10) === 0, "unsigned, as a client reads the hello");
+    assert(ask(0xdeadbeee, 10) === CSDOWNLOAD_REFUSE, "another hash");
+    assert(ask(0xdeadbeef, 11) === CSDOWNLOAD_REFUSE, "another size");
+    assert(ask(0, 0) === CSDOWNLOAD_REFUSE, "no identity");
+
+    const busy = new Client();
+    busy.csdownloadPos = 4096;
+    svRequestCsprogs(busy, 0xdeadbeef, 10);
+    assert(busy.csdownloadPos === 4096, "a second request doesn't restart it");
+
+    sv.csprogsData = null; // none, or too big to send
+    assert(ask(0xdeadbeef, 10) === CSDOWNLOAD_REFUSE, "no program to send");
+  } finally {
+    [sv.csprogsData, sv.csprogsHash, sv.csprogsSize] = saved;
+  }
+});

@@ -711,8 +711,8 @@ serverinfo.
 
 Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
 
-- **Protocol.** The revision after 9 adds a client request (`csdownload`) and a
-  reliable chunked reply in the engine's svc range (`svc_icaro_ext`). The reply
+- **Protocol.** Revision 12 adds a client request (`ICARO_EXT_CSDOWNLOAD`) and a
+  reliable chunked reply (`ICARO_EXT_CSPROGS`), both escapes (`svc_icaro_ext`, `clc_icaro_ext`). The reply
   carries the file the server hashed for the hello and nothing else: no path
   argument, no other file. The server already has it from its own search path,
   so a room serves only what it runs, and `server/Dockerfile` does not change.
@@ -778,8 +778,8 @@ the program came from.
   `data/` in the settings store. A downloaded program reads the same paths but
   writes only under `data/csqc/<hash>/`, with a 4 MB quota.
   - The code is `server/pr_files.ts` (files, owned by the VM that opened them,
-    and the folder rule: `csqcFilesSetDownloaded(hash)` in `cl_csqc_files.ts` is
-    what PR 21's download calls) and `server/pr_search.ts` (`search_*`,
+    and the folder rule: `clLoadCSProgsFrom` calls `csqcFilesSetDownloaded` with
+    the program's hash for a downloaded program) and `server/pr_search.ts` (`search_*`,
     `whichpack`, `getgamedirinfo`). The server's VM still has only
     `fopen`, `fclose`, `fgets` and `fputs`.
   - A name is refused if it has `..`, a `.` or empty segment, a control
@@ -803,7 +803,9 @@ the program came from.
     it behind a timer too) and dropped if the map changed.
   - A program from the player's own files may fetch its own origin without
     asking. Any other origin needs the player's approval, given per origin and
-    per program hash and kept for the session.
+    per program hash and kept for the session. The player gives it with the
+    console command `csqc_uri_allow <origin>`, which no server can run; a
+    refused request prints it.
   - A downloaded program needs approval for every origin, including the
     site's own: same-origin would let a server's code reach the site's own
     endpoints.
