@@ -132,7 +132,11 @@ import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import { prProfile, prSetStringsData } from "../../../src/core/progs/progs.ts";
 import { msgReadByte, SizeBuf } from "../../../src/core/common/common.ts";
 import { comAddVirtualFile, comLoadFile } from "../../../src/core/pak/pak.ts";
-import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
+import {
+  pr_checkextension,
+  prClientQcextensions,
+  prQcextensions,
+} from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import { netMessage } from "../../../src/platform/net/net_framing.ts";
@@ -233,6 +237,7 @@ const BUILTINS = {
   releasecustomskin: 379,
   renderscene: 304,
   getproperty: 309,
+  checkextension: 99,
   fixme: 999,
 };
 
@@ -2743,4 +2748,43 @@ Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", a
     at(2000.5);
     sent(() => assertEqual(send("game.example:4455", "x"), 4, "CLOGGED"));
   });
+});
+
+Deno.test("csqc checkextension answers from the client's list, and offers a name only while its builtins are bound", () => {
+  const clientOnly = prClientQcextensions.filter((e) =>
+    prQcextensions.includes(e) === false
+  );
+  assertEqual(
+    clientOnly.map((e) => e.name).join(" "),
+    "DP_GFX_FONTS FTE_QC_CUSTOMSKINS",
+  );
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["checkextension", "DP_GFX_FONTS"],
+      ["checkextension", "FTE_QC_CUSTOMSKINS"],
+      ["checkextension", "DP_QC_ETOS"],
+      ["checkextension", "NO_SUCH_EXTENSION"],
+    ],
+  });
+  assertEqual(g("r0"), 1, "DP_GFX_FONTS");
+  assertEqual(g("r1"), 1, "FTE_QC_CUSTOMSKINS");
+  assertEqual(g("r2"), 1, "a name of the server's list");
+  assertEqual(g("r3"), 0, "an unknown name");
+  // every builtin a client-list name promises is bound in the client's VM
+  prSwitchQCVM(clQcvm);
+  try {
+    for (const ext of clientOnly) {
+      for (const n of ext.builtins) {
+        const b = clQcvm.prBuiltins[n];
+        assertEqual(
+          b !== undefined && b !== clQcvm.prBuiltins[0],
+          true,
+          ext.name + " #" + n + " is bound",
+        );
+      }
+    }
+  } finally {
+    prSwitchQCVM(null);
+  }
 });

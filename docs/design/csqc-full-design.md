@@ -1560,7 +1560,7 @@ own layout, present in every program.
 | 96 | `bound` | QSS, FTE, DP | built |
 | 97 | `pow` | QSS, FTE, DP | built |
 | 98 | `findentity`, `findfloat` | QSS, FTE, DP | PR 6 |
-| 99 | `checkextension` | QSS, FTE, DP | built |
+| 99 | `checkextension` | QSS, FTE, DP | built; the client answers from `prClientQcextensions` (the server's list and the client-only names) |
 | 100 | `builtin_find` | QSS | PR 15 |
 | 102 | `anglemod` | QSS, FTE | PR 6 |
 | 110 | `fopen` | QSS, FTE, DP | PR 23 |
