@@ -3,7 +3,7 @@
  * with a fresh profile, served by a Vite dev server on 127.0.0.1, in lockstep,
  * answering the session protocol on its pipes. Engine modules are imported
  * from that server (/src/...), which gives the running game's own instances.
- * Runs under Node, as Playwright needs it. Web-only: no C counterpart.
+ * Runs under Deno. Web-only: no C counterpart.
  *
  *   browser_backend.js <the session's temporary folder>
  *
@@ -552,6 +552,26 @@ async function shutdown(id) {
   process.exit(0);
 }
 
+// The session test passes --server: start Vite, report that it answers, and
+// exit. A session never does; open() goes on to Chromium.
+async function serveOnly() {
+  const lib = await import("../browser/lib.js");
+  delete process.env.ICARO_URL;
+  const stop = await lib.startServer();
+  let status = 0;
+  let origin = "";
+  try {
+    origin = lib.ORIGIN;
+    const response = await fetch(origin + "/");
+    status = response.status;
+    await response.body?.cancel();
+  } finally {
+    await stop();
+  }
+  await reply(1, { ok: true, result: { origin, status } });
+  process.exit(0);
+}
+
 function main() {
   const dir = process.argv[2];
   // stdout carries only replies: whatever this process prints goes to stderr,
@@ -560,6 +580,13 @@ function main() {
     stdout: process.stderr,
     stderr: process.stderr,
   });
+  if (process.argv[3] === "--server") {
+    serveOnly().catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+    return;
+  }
   process.on("SIGTERM", () => shutdown());
   process.on("SIGINT", () => shutdown());
 
