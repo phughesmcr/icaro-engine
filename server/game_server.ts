@@ -216,6 +216,16 @@ export function parseArgs(
       config.port = parseInt(args[++i], 10);
     } else if (arg === "-maxclients" && args[i + 1]) {
       config.maxClients = clampMaxClients(args[++i]);
+    } else if (arg === "-dedicated") {
+      // The server is always dedicated; the flag only sets the player count,
+      // as host.c Host_Init: atoi of the next token, 8 when there is none or
+      // it is below 1, capped at MAX_SCOREBOARD. The token is only peeked at
+      // (C's COM_CheckParm), so a flag after -dedicated is still parsed.
+      const next = args[i + 1];
+      const n = next === undefined ? 0 : parseInt(next, 10);
+      config.maxClients = n >= 1 ?
+        Math.min(MAX_PLAYERS_LIMIT, n) :
+        Math.min(MAX_PLAYERS_LIMIT, 8);
     } else if (arg === "-map" && args[i + 1]) {
       config.defaultMap = args[++i];
     } else if (arg === "-pak" && args[i + 1]) {

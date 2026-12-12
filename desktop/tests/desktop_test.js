@@ -107,6 +107,14 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
   ], "messages");
 });
 
+Deno.test("desktop args: -dedicated [n] is dropped with a pointer to the server", () => {
+  const parsed = Desktop_ParseArgs(["-dedicated", "6", "-nosound"]);
+  assertJson(parsed.argv, ["icaro", "-nosound"], "argv");
+  assertJson(parsed.messages.length, 1, "one message");
+  const bare = Desktop_ParseArgs(["-dedicated", "+map", "e1m1"]);
+  assertJson(bare.startupCommands, ["map e1m1"], "no count taken");
+});
+
 Deno.test("desktop args: -basedir defaults base to id1 unless -base overrides", () => {
   const a = Desktop_ParseArgs(["-basedir", "/q"]);
   assertJson([a.basedir, a.base], ["/q", "id1"], "alone");
@@ -1034,4 +1042,22 @@ Deno.test("desktop paths: the listing's name is the engine's, and names its dire
     ["", "copper/", "icaro/id1/", null, null],
     "listing directories",
   );
+});
+
+Deno.test("desktop args: -safe and -nojoy reach the engine, memory-pool flags are dropped", () => {
+  const parsed = Desktop_ParseArgs([
+    "-safe",
+    "-nojoy",
+    "-heapsize",
+    "32000",
+    "-zone",
+    "512",
+    "-minmemory",
+    "-nolan",
+    "+map",
+    "e1m1",
+  ]);
+  assertJson(parsed.argv, ["icaro", "-safe", "-nojoy"], "argv");
+  assertJson(parsed.startupCommands, ["map e1m1"], "startupCommands");
+  assertJson(parsed.messages, [], "messages");
 });

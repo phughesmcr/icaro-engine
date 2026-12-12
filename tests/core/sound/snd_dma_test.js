@@ -72,6 +72,19 @@ async function withContext(fn) {
   }
 }
 
+Deno.test("-nosound stops S_Init before it opens an audio context", async () => {
+  const com_args = await import("../../../src/core/common/com_args.ts");
+  FakeContext.last = null;
+  com_args.comInitArgv(["icaro", "-nosound"]);
+  try {
+    await withContext((ctx) => {
+      assertEqual(ctx, null, "no AudioContext");
+    });
+  } finally {
+    com_args.comInitArgv(["icaro"]);
+  }
+});
+
 Deno.test("S_UnlockAudio resumes an interrupted or suspended context", async () => {
   await withContext((ctx) => {
     for (const state of ["interrupted", "suspended"]) {
