@@ -18,12 +18,16 @@ import {
   csqcDeltaLoad,
   csqcDeltaStart,
   csqcDeltaUpdate,
+  GE_ABSMAX,
+  GE_ABSMIN,
   GE_ACTIVE,
   GE_ALPHA,
   GE_EFFECTS,
   GE_FORWARD,
   GE_FRAME,
   GE_MAXENTS,
+  GE_MAXS,
+  GE_MINS,
   GE_MODELINDEX,
   GE_ORIGIN,
   GE_SCALE,
@@ -381,6 +385,13 @@ Deno.test("getentity: an engine entity's lerped state by GE_ number", () =>
     assertEqual(bi(N.getentity, 7, GE_EFFECTS).f, 0x10);
     assertEqual(bi(N.getentity, 7, GE_SCALE).f, 2);
     assertEqual(bi(N.getentity, 7, GE_MODELINDEX).f, 5);
+    // FTE's and DarkPlaces' boxes: the model's, scaled, and at the origin
+    ent.model.mins = new Float32Array([-1, -2, -3]);
+    ent.model.maxs = new Float32Array([4, 5, 6]);
+    assertEqual(bi(N.getentity, 7, GE_MINS).v.join(), "-2,-4,-6");
+    assertEqual(bi(N.getentity, 7, GE_MAXS).v.join(), "8,10,12");
+    assertEqual(bi(N.getentity, 7, GE_ABSMIN).v.join(), "8,16,24");
+    assertEqual(bi(N.getentity, 7, GE_ABSMAX).v.join(), "18,30,42");
     assert(Math.abs(bi(N.getentity, 7, GE_ALPHA).f - 0.5) < 0.01, "alpha");
     // yaw 90: forward is +y (an alias model's pitch is inverted, here 0)
     const fwd = bi(N.getentity, 7, GE_FORWARD).v;

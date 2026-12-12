@@ -10,6 +10,7 @@ import { conPrintf } from "../common/con_print.ts";
 import { angleVectors } from "../common/mathlib.ts";
 import { cvarVariableValue } from "../console/cvar.ts";
 import { drawGetCanvasScale } from "../draw/gl_draw.ts";
+import { fogGetState, fogUpdate } from "../draw/gl_fog.ts";
 import { scrDrawCrosshair } from "../draw/gl_screen.ts";
 import { rRefdef } from "../draw/render.ts";
 import { scenePolyClear } from "../draw/scene_poly.ts";
@@ -63,6 +64,159 @@ export const VF_SCREENVSIZE = 204;
 export const VF_SCREENPSIZE = 205;
 export const VF_SKYROOM_CAMERA = 222;
 export const VF_VRBASEORIENTATION = 225;
+
+/**
+ * DarkPlaces' `VF_*`, for a program built against its header: it numbers
+ * the fog 202 to 211, where FTE's header has `VF_ACTIVESEAT` to `VF_RT_*`
+ * there (the header decides, as FTE does with `csqc_isdarkplaces`).
+ * @see DarkPlaces csprogs.h VF_CLEARSCREEN
+ */
+export const VF_CLEARSCREEN = 201;
+export const VF_FOG_DENSITY = 202;
+export const VF_FOG_COLOR = 203;
+export const VF_FOG_COLOR_R = 204;
+export const VF_FOG_COLOR_G = 205;
+export const VF_FOG_COLOR_B = 206;
+export const VF_FOG_ALPHA = 207;
+export const VF_FOG_START = 208;
+export const VF_FOG_END = 209;
+export const VF_FOG_HEIGHT = 210;
+export const VF_FOG_FADEDEPTH = 211;
+export const VF_MAINVIEW = 400;
+export const VF_MINFPS_QUALITY = 401;
+
+/**
+ * What a DarkPlaces program sets that the engine keeps for it. The density
+ * and colour of its fog are the engine's own (gl_fog.ts); the rest is held
+ * for `getproperty` and drawn with nothing, as the fog is exponential here:
+ * DarkPlaces' alpha, range and height are not.
+ * @see DarkPlaces cl_parse.c CL_ParseServerInfo r_refdef.fog_start
+ */
+export const dpView = {
+  alpha: 1,
+  start: 0,
+  end: 16384,
+  height: 1 << 30,
+  fadedepth: 128,
+  /** `VF_CLEARSCREEN` is DarkPlaces' `!view.isoverlay` */
+  overlay: false,
+};
+
+/** A new program's view properties */
+export function csqcViewResetDarkplaces(): void {
+  dpView.alpha = 1;
+  dpView.start = 0;
+  dpView.end = 16384;
+  dpView.height = 1 << 30;
+  dpView.fadedepth = 128;
+  dpView.overlay = false;
+}
+
+/**
+ * `setproperty` of a number DarkPlaces' header gives a meaning; false for the
+ * others. Deviation: `VF_MAINVIEW` is read-only here, as DarkPlaces' setter
+ * only answers it, and `VF_MINFPS_QUALITY` is 1 (there is no `cl_minfps`).
+ * @see DarkPlaces clvm_cmds.c VM_CL_R_SetView
+ */
+export function csqcViewSetDarkplaces(prop: number, v: Float32Array): boolean {
+  const k = v[0];
+  const fog = fogGetState();
+  switch (prop) {
+    case VF_CLEARSCREEN:
+      dpView.overlay = k === 0;
+      return true;
+    case VF_MAINVIEW:
+    case VF_MINFPS_QUALITY:
+      return true;
+    case VF_FOG_DENSITY:
+      fogUpdate(k, fog.red, fog.green, fog.blue, 0);
+      return true;
+    case VF_FOG_COLOR:
+      fogUpdate(fog.density, v[0], v[1], v[2], 0);
+      return true;
+    case VF_FOG_COLOR_R:
+      fogUpdate(fog.density, k, fog.green, fog.blue, 0);
+      return true;
+    case VF_FOG_COLOR_G:
+      fogUpdate(fog.density, fog.red, k, fog.blue, 0);
+      return true;
+    case VF_FOG_COLOR_B:
+      fogUpdate(fog.density, fog.red, fog.green, k, 0);
+      return true;
+    case VF_FOG_ALPHA:
+      dpView.alpha = k;
+      return true;
+    case VF_FOG_START:
+      dpView.start = k;
+      return true;
+    case VF_FOG_END:
+      dpView.end = k;
+      return true;
+    case VF_FOG_HEIGHT:
+      dpView.height = k;
+      return true;
+    case VF_FOG_FADEDEPTH:
+      dpView.fadedepth = k;
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * `getproperty` of a number DarkPlaces' header gives a meaning, in ret; false
+ * for the others.
+ * @see DarkPlaces clvm_cmds.c VM_CL_R_GetView
+ */
+export function csqcViewGetDarkplaces(
+  prop: number,
+  ret: Float32Array,
+): boolean {
+  const fog = fogGetState();
+  switch (prop) {
+    case VF_CLEARSCREEN:
+      ret[0] = dpView.overlay ? 1 : 0;
+      return true;
+    case VF_MAINVIEW:
+    case VF_MINFPS_QUALITY:
+      ret[0] = 1;
+      return true;
+    case VF_FOG_DENSITY:
+      ret[0] = fog.density;
+      return true;
+    case VF_FOG_COLOR:
+      ret[0] = fog.red;
+      ret[1] = fog.green;
+      ret[2] = fog.blue;
+      return true;
+    case VF_FOG_COLOR_R:
+      ret[0] = fog.red;
+      return true;
+    case VF_FOG_COLOR_G:
+      ret[1] = fog.green;
+      return true;
+    case VF_FOG_COLOR_B:
+      ret[2] = fog.blue;
+      return true;
+    case VF_FOG_ALPHA:
+      ret[0] = dpView.alpha;
+      return true;
+    case VF_FOG_START:
+      ret[0] = dpView.start;
+      return true;
+    case VF_FOG_END:
+      ret[0] = dpView.end;
+      return true;
+    case VF_FOG_HEIGHT:
+      ret[0] = dpView.height;
+      return true;
+    case VF_FOG_FADEDEPTH:
+      ret[0] = dpView.fadedepth;
+      return true;
+    default:
+      return false;
+  }
+}
 
 /** `addentities`' masks: the engine's entities, and the weapon model */
 export const MASK_ENGINE = 1;

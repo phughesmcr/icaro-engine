@@ -601,6 +601,34 @@ function pfFindradius(): void {
   prReturnEdict(chain);
 }
 
+/**
+ * findbox #566 (vector mins, vector maxs, [.entity chain]): the edicts with a
+ * solid whose box touches the box, chained through `.chain` or the field of a
+ * third argument (DarkPlaces' `findbox_tofield`).
+ * @see DarkPlaces clvm_cmds.c VM_CL_findbox
+ */
+function pfFindbox(): void {
+  const mins = prGlobalVector(OFS_PARM0);
+  const maxs = prGlobalVector(OFS_PARM1);
+  const chainField = qcvm.prArgc > 2 ? prGlobalInt(OFS_PARM2) : -1;
+  let chain = csqcWorldEdict();
+  const n = prEdictTable().numEdicts;
+  for (let i = 1; i < n; i++) {
+    const ent = prEdictNum(i);
+    if (ent.free || ent.v.solid === 0) continue;
+    const a = ent.v.absmin;
+    const b = ent.v.absmax;
+    if (
+      a[0] > maxs[0] || a[1] > maxs[1] || a[2] > maxs[2] ||
+      b[0] < mins[0] || b[1] < mins[1] || b[2] < mins[2]
+    ) continue;
+    if (chainField >= 0) ent._intView[chainField] = prEdictToProg(chain);
+    else ent.v.chain = prEdictToProg(chain);
+    chain = ent;
+  }
+  prReturnEdict(chain);
+}
+
 // the world
 
 /**
@@ -856,6 +884,55 @@ function csqcEntityOf(ed: Edict): Entity {
   return e;
 }
 
+const _blendFrame = new Int32Array(4);
+const _blendTime = new Float32Array(4);
+const _blendWeight = new Float32Array(4);
+
+/**
+ * A DarkPlaces or FTE program blends up to four frames: `frame` takes what
+ * `lerpfrac`, `lerpfrac3` and `lerpfrac4` leave of the weight, and each of
+ * `frame2` to `frame4` the weight its own fraction gives. The alias renderer
+ * blends two poses, so the two heaviest are blended, in proportion to their
+ * weights; with no weight on the third and fourth that is the program's own
+ * blend, and nothing here changes it.
+ * @see DarkPlaces prvm_cmds.c VM_GenerateFrameGroupBlend
+ */
+function csqcBlendFrames(ed: Edict, e: Entity): void {
+  const ext = qcvm.extfields;
+  const f = ed._floatView;
+  const frames = _blendFrame;
+  const times = _blendTime;
+  const weights = _blendWeight;
+  frames[0] = e.frame;
+  frames[1] = e.frame2;
+  frames[2] = ext.frame3 >= 0 ? f[ext.frame3] | 0 : 0;
+  frames[3] = ext.frame4 >= 0 ? f[ext.frame4] | 0 : 0;
+  times[0] = e.frame1time;
+  times[1] = e.frame2time;
+  times[2] = ext.frame3time >= 0 ? f[ext.frame3time] : 0;
+  times[3] = ext.frame4time >= 0 ? f[ext.frame4time] : 0;
+  weights[1] = ext.lerpfrac >= 0 ? f[ext.lerpfrac] : 0;
+  weights[2] = ext.lerpfrac3 >= 0 ? f[ext.lerpfrac3] : 0;
+  weights[3] = ext.lerpfrac4 >= 0 ? f[ext.lerpfrac4] : 0;
+  if (weights[2] <= 0 && weights[3] <= 0) return;
+  weights[0] = 1 - weights[1] - weights[2] - weights[3];
+  for (let i = 0; i < 4; i++) if (weights[i] < 0) weights[i] = 0;
+
+  let first = 0;
+  for (let i = 1; i < 4; i++) if (weights[i] > weights[first]) first = i;
+  let second = first === 0 ? 1 : 0;
+  for (let i = 0; i < 4; i++) {
+    if (i !== first && weights[i] > weights[second]) second = i;
+  }
+  const total = weights[first] + weights[second];
+  if (total <= 0) return;
+  e.frame = frames[first];
+  e.frame1time = times[first];
+  e.frame2 = frames[second];
+  e.frame2time = times[second];
+  e.lerpfrac = weights[second] / total;
+}
+
 const scratchFrameState = new SkelFrameState();
 
 /**
@@ -940,6 +1017,7 @@ function csqcAddEdict(ed: Edict): Entity | null {
   e.lerpfrac = fs.reg.lerp;
   e.frame1time = fs.reg.time1;
   e.frame2time = fs.reg.time2;
+  if (ext.lerpfrac3 >= 0 || ext.lerpfrac4 >= 0) csqcBlendFrames(ed, e);
   csqcSkelEntityPose(
     e,
     model,
@@ -1089,6 +1167,7 @@ export const csqcEntRows: [string, Builtin, number][] = [
   ["find", pfFind, 18],
   ["precache_model", pfPrecacheModel, 20],
   ["findradius", pfFindradius, 22],
+  ["findbox", pfFindbox, 566], // DarkPlaces, FTE
   ["pointcontents", pfPointcontents, 41],
   ["nextent", pfNextent, 47],
   ["tracetoss", pfTracetoss, 64],

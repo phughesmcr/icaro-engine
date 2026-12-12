@@ -561,7 +561,7 @@ Deno.test("csqc: which file loads", () => {
   const hud = program({ CSQC_DrawHud: [] }).data;
   const scores = program({ CSQC_DrawScores: [] }).data;
   const neither = program({ CSQC_Init: [] }).data;
-  const badCrc = program({ CSQC_DrawHud: [] }, { crc: 22390 }).data;
+  const badCrc = program({ CSQC_DrawHud: [] }, { crc: 54730 }).data;
   const tried = (files) => {
     const read = [];
     const loaded = clLoadCSProgsFrom((f) => {

@@ -44,6 +44,7 @@ import {
   prExtfuncs,
 } from "../progs/pr_edict.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
+import { prThreadsRun } from "../progs/pr_thread.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
   FL_FLY,
@@ -1624,6 +1625,7 @@ export function svPhysics(): void {
   globals.other = prEdictToProg(sv.edicts![0]);
   globals.time = sv.time;
   prExecuteProgram(globals.StartFrame);
+  prThreadsRun(); // the frame's due threads (FTE's PR_RunThreads)
 
   // treat each object in turn
   //

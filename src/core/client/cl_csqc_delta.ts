@@ -90,6 +90,10 @@ export const GE_COLORMOD = 8;
 export const GE_PANTSCOLOR = 9;
 export const GE_SHIRTCOLOR = 10;
 export const GE_SKIN = 11;
+export const GE_MINS = 12;
+export const GE_MAXS = 13;
+export const GE_ABSMIN = 14;
+export const GE_ABSMAX = 15;
 export const GE_MODELINDEX = 200;
 export const GE_EFFECTS = 202;
 export const GE_FRAME = 203;
@@ -435,6 +439,23 @@ function pfGetentity(): void {
     case GE_SKIN:
       prSetGlobalFloat(OFS_RETURN, ent.skinnum);
       break;
+    // the model's box, scaled, which is what FTE and DarkPlaces guess it as
+    case GE_MINS:
+    case GE_MAXS:
+    case GE_ABSMIN:
+    case GE_ABSMAX: {
+      const box = field === GE_MINS || field === GE_ABSMIN ?
+        ent.model.mins :
+        ent.model.maxs;
+      const scale = ent.scale / ENTSCALE_DEFAULT;
+      const base = field >= GE_ABSMIN ? ent.origin : null;
+      returnVector(
+        box[0] * scale + (base !== null ? base[0] : 0),
+        box[1] * scale + (base !== null ? base[1] : 0),
+        box[2] * scale + (base !== null ? base[2] : 0),
+      );
+      break;
+    }
     case GE_MODELINDEX:
       grow(entnum | 0);
       prSetGlobalFloat(OFS_RETURN, modelIndexOf(entnum | 0, ent.model));

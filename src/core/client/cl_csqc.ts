@@ -41,6 +41,8 @@ import {
   drawCachePicQC,
   drawCharacterEx,
   drawClearCachePicQC,
+  drawColorCodedLength,
+  drawColorCodedStringEx,
   drawFillEx,
   drawGetStringWidth,
   drawGetVirtualHeight,
@@ -86,6 +88,16 @@ import {
   prLoadClientProgs,
 } from "../progs/pr_edict.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
+import { pfAbort, pfFork, pfSleep, prThreadsRun } from "../progs/pr_thread.ts";
+import {
+  pfMemalloc,
+  pfMemcpy,
+  pfMemfill8,
+  pfMemfree,
+  pfMemgetval,
+  pfMemptradd,
+  pfMemsetval,
+} from "../progs/pr_mem.ts";
 import {
   prAppendString,
   prEdictNum,
@@ -160,9 +172,12 @@ import {
   csqcViewBindTarget,
   csqcViewClearScene,
   csqcViewEndFrame,
+  csqcViewGetDarkplaces,
   csqcViewProject,
   csqcViewRender,
+  csqcViewResetDarkplaces,
   csqcViewScale,
+  csqcViewSetDarkplaces,
   csqcViewUnproject,
   VF_ACTIVESEAT,
   VF_AFOV,
@@ -538,20 +553,60 @@ function pfClDrawstring(): void {
 }
 
 /**
- * stringwidth #327 (text, usecolours, fontsize='8 8')
+ * drawcolorcodedstring #326 of a program built for FTE's or DarkPlaces'
+ * header, which both give the number to it, where QSS gives it to
+ * `drawstring`: (pos, text, size, [rgb,] alpha, flag), the colour being white
+ * with five arguments. `^` codes change the colour. Deviation: the flag
+ * (additive, modulate) is checked and not drawn with.
+ * @see DarkPlaces clvm_cmds.c VM_drawcolorcodedstring
+ * @see FTEQW engine/client/pr_csqc.c PF_CL_drawcolouredstring
+ */
+function pfClDrawcolorcodedstring(): void {
+  const six = qcvm.prArgc >= 6;
+  const flag = prGlobalFloat(six ? OFS_PARM5 : OFS_PARM4) | 0;
+  if (flag < 0 || flag > 3) {
+    prSetGlobalFloat(OFS_RETURN, -2);
+    return;
+  }
+  const size = prGlobalVector(OFS_PARM2);
+  if (size[0] === 0 || size[1] === 0) {
+    prSetGlobalFloat(OFS_RETURN, -3);
+    return;
+  }
+  const text = prGlobalString(OFS_PARM1);
+  prSetGlobalFloat(OFS_RETURN, 1);
+  if (text === "") return;
+  const pos = prGlobalVector(OFS_PARM0);
+  drawColorCodedStringEx(
+    pos[0],
+    pos[1],
+    size[0],
+    size[1],
+    text,
+    six ? prGlobalVector(OFS_PARM3) : WHITE,
+    prGlobalFloat(six ? OFS_PARM4 : OFS_PARM3),
+  );
+}
+
+const WHITE = new Float32Array([1, 1, 1]);
+
+/**
+ * stringwidth #327 (text, usecolours, fontsize='8 8'). With FTE's or
+ * DarkPlaces' header, usecolours leaves out the `^` codes.
  * @see Ironwail Quake/pr_cmds.c PF_cl_stringwidth
  */
 function pfClStringwidth(): void {
   const charWidth = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[0] : 8;
   const charHeight = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[1] : 8;
   const text = prGlobalString(OFS_PARM0);
+  const colours = prGlobalFloat(OFS_PARM1) !== 0;
   const first = text.charCodeAt(0);
   const inFont = csqcFontWidth(
     csqcDrawfont(),
     charWidth,
     charHeight,
     text,
-    prGlobalFloat(OFS_PARM1) !== 0 && (first === 1 || first === 2) ? 1 : 0,
+    colours && (first === 1 || first === 2) ? 1 : 0,
   );
   if (inFont >= 0) {
     prSetGlobalFloat(OFS_RETURN, inFont);
@@ -559,11 +614,9 @@ function pfClStringwidth(): void {
   }
   prSetGlobalFloat(
     OFS_RETURN,
-    drawGetStringWidth(
-      prGlobalString(OFS_PARM0),
-      prGlobalFloat(OFS_PARM1) !== 0,
-      charWidth,
-    ),
+    colours && qcvm.prHeaderKind !== "profile" ?
+      charWidth * drawColorCodedLength(text) :
+      drawGetStringWidth(text, colours, charWidth),
   );
 }
 
@@ -1038,6 +1091,9 @@ function pfClSetproperty(): void {
   const a = prGlobalVector(OFS_PARM1);
   const f = a[0];
 
+  // DarkPlaces' header numbers the fog where FTE's has other properties
+  if (qcvm.prHeaderKind === "dp" && csqcViewSetDarkplaces(prop, a)) return;
+
   switch (prop) {
     case VF_MIN:
       v.minX = a[0];
@@ -1184,6 +1240,8 @@ function pfClGetproperty(): void {
     return;
   }
 
+  if (qcvm.prHeaderKind === "dp" && csqcViewGetDarkplaces(prop, ret)) return;
+
   switch (prop) {
     case VF_MIN:
       ret[0] = v.minX;
@@ -1315,6 +1373,16 @@ function pfClUnproject(): void {
  * is reached by name ("= #0"). Every other number is pfFixme.
  */
 const csqcRows: [string, Builtin, number][] = [
+  ["fork", pfFork, 210], // float(optional float sleeptime)
+  ["abort", pfAbort, 211], // void(optional __variant ret)
+  ["sleep", pfSleep, 212], // void(float sleeptime)
+  ["memalloc", pfMemalloc, 384], // __variant*(int size)
+  ["memfree", pfMemfree, 385], // void(__variant *ptr)
+  ["memcpy", pfMemcpy, 386], // void(__variant *dst, __variant *src, int size)
+  ["memfill8", pfMemfill8, 387], // void(__variant *dst, int val, int size)
+  ["memgetval", pfMemgetval, 388], // __variant(__variant *dst, float ofs)
+  ["memsetval", pfMemsetval, 389], // void(__variant *dst, float ofs, __variant val)
+  ["memptradd", pfMemptradd, 390], // __variant*(__variant *base, int ofs)
   ["break", pfClBreak, 6],
   ["random", pf.pfRandom, 7],
   ["normalize", pf.pfNormalize, 9],
@@ -1444,9 +1512,26 @@ function csqcBuiltins(): Builtin[] {
   return table;
 }
 
+let csqcForeignTable: Builtin[] | null = null;
+
+/**
+ * The table for a program built against FTE's or DarkPlaces' header, which
+ * give #326 to `drawcolorcodedstring` where QSS gives it to `drawstring`.
+ * Header-dependent numbers are decided here, once, not in each builtin.
+ */
+function csqcForeignBuiltins(): Builtin[] {
+  if (csqcForeignTable === null) {
+    csqcForeignTable = csqcBuiltins().slice();
+    csqcForeignTable[326] = pfClDrawcolorcodedstring;
+  }
+  return csqcForeignTable;
+}
+
 /** prInitBuiltins for the client's VM, which is active */
 function csqcInitBuiltins(): void {
-  qcvm.prBuiltins = csqcBuiltins();
+  qcvm.prBuiltins = qcvm.prHeaderKind === "profile" ?
+    csqcBuiltins() :
+    csqcForeignBuiltins();
   qcvm.prNumbuiltins = MAX_BUILTINS;
 
   // "= #0": no statements, parms or locals, bound by name
@@ -1624,6 +1709,7 @@ export function clLoadCSProgsFrom(
     csqc.intermission_time = csqcFloatGlobal("intermission_time");
     csqc.player_localentnum = csqcFloatGlobal("player_localentnum");
 
+    csqcViewResetDarkplaces();
     csqcSetWorld();
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
@@ -2257,6 +2343,12 @@ export function clUpdateCSQCView(): void {
     csqcSetFrame();
     csqcSetGlobal(csqc.intermission, cl.intermission);
     csqcSetGlobal(csqc.intermission_time, cl.completedTime);
+    try {
+      prThreadsRun(); // before the parms, which a thread may overwrite
+    } catch (e) {
+      clClearCSProgs();
+      throw e;
+    }
     prSetGlobalFloat(OFS_PARM0, drawGetVirtualWidth());
     prSetGlobalFloat(OFS_PARM1, drawGetVirtualHeight());
     prSetGlobalFloat(OFS_PARM2, 1); // notmenu

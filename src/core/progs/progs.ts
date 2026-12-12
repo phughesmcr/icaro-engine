@@ -371,7 +371,18 @@ export function prGetString(ofs: number): string {
   // spare capacity past prStringsSize.
   const data = qcvm.prStringsData;
   const size = qcvm.prStringsSize;
-  if (ofs < 0 || ofs >= size) return "";
+  if (ofs < 0 || ofs >= size) {
+    // Not in C: a pointer from memalloc is a string too, as in FTE
+    // (pr_pointer.ts PTR_HEAP)
+    const heap = qcvm.prHeap;
+    const at = ofs - 0x20000000;
+    if (at < 0 || at >= heap.length) return "";
+    let h = "";
+    for (let i = at; i < heap.length && heap[i] !== 0; i++) {
+      h += String.fromCharCode(heap[i]);
+    }
+    return h;
+  }
 
   let s = "";
   for (let i = ofs; i < size; i++) {
