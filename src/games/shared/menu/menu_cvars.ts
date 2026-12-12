@@ -87,7 +87,7 @@ export const advancedPages: MenuCvarPage[] = [
 			{ label: 'Center msg time', cvar: 'scr_centertime', min: 1, max: 10, step: 0.5 },
 			{ label: 'Log centerprint', cvar: 'con_logcenterprint', values: [ 0, 1, 2 ], names: [ 'off', 'not dm', 'always' ] },
 			{ label: 'Finale speed', cvar: 'scr_printspeed', min: 4, max: 40, step: 2 },
-			{ label: 'Console speed', cvar: 'scr_conspeed', values: [ 150, 300, 600, 1200, 3000 ] },
+			{ label: 'Console speed', cvar: 'scr_conspeed', values: [ 150, 300, 500, 1200, 3000 ] },
 			{ label: 'Pause icon', cvar: 'showpause' },
 			{ label: 'Turtle icon', cvar: 'showturtle' }
 		]
@@ -123,7 +123,7 @@ export const advancedPages: MenuCvarPage[] = [
 			// These three apply when textures are next uploaded: the next map
 			// for gl_picmip and gl_max_size, the next skin for gl_playermip
 			{ label: 'Texture mip', cvar: 'gl_picmip', values: [ 0, 1, 2, 3 ] },
-			{ label: 'Max texture', cvar: 'gl_max_size', values: [ 256, 512, 1024, 2048, 4096 ] },
+			{ label: 'Max texture', cvar: 'gl_max_size', values: [ 0, 256, 512, 1024, 2048, 4096 ], names: [ 'none', '256', '512', '1024', '2048', '4096' ] },
 			{ label: 'Skin mip', cvar: 'gl_playermip', values: [ 0, 1, 2, 3 ] }
 		]
 	},
