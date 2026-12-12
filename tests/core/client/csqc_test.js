@@ -92,6 +92,13 @@ import { clFte } from "../../../src/core/client/cl_fte.ts";
 import { msgBeginReading } from "../../../src/core/common/common.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
+import {
+  csqcLocNearest,
+  csqcLocParse,
+} from "../../../src/core/client/cl_csqc_loc.ts";
+import { csqcInput } from "../../../src/core/client/cl_csqc_input.ts";
+import { prPtrGetU8 } from "../../../src/core/progs/pr_pointer.ts";
+
 import { csqcHostcacheSetSource } from "../../../src/core/client/cl_csqc_hostcache.ts";
 import { clFrame } from "../../../src/core/client/cl_frame.ts";
 import {
@@ -167,6 +174,7 @@ import {
   K_F10,
   K_F11,
   K_F12,
+  K_MOUSE1,
   key_console,
   key_game,
   key_menu,
@@ -179,6 +187,11 @@ import {
   keyLayers,
 } from "../../../src/core/keys/key_tables.ts";
 import { keyEvent } from "../../../src/core/keys/keys.ts";
+import {
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+} from "../../../src/core/draw/gl_draw.ts";
+import { inputPort } from "../../../src/platform/ports/input_port.ts";
 import { inAttack } from "../../../src/core/client/cl_input.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
@@ -317,6 +330,7 @@ const COUNTERS = [
   "n_render",
   "n_gamecmd",
   "n_setang",
+  "n_link",
   "result",
 ];
 // the return value of the nth call of a function, whatever function it is in
@@ -361,6 +375,7 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_RendererRestarted: "n_render",
     GameCommand: "n_gamecmd",
     CSQC_Parse_SetAngles: "n_setang",
+    CSQC_ConsoleLink: "n_link",
   };
   for (let i = 0; i < RESULTS; i++) ofs["r" + i] = w.global("r" + i, 2, 3);
   // the parms a function is called with, copied before a call overwrites them
@@ -3225,6 +3240,256 @@ Deno.test("csqc hostcache: a hostile reply is cut down, and a program with no lo
   }
 });
 
+/** The bytes the pointer holds, up to a NUL */
+function heapString(ptr) {
+  prSwitchQCVM(clQcvm);
+  try {
+    let out = "";
+    for (let i = 0; i < 64; i++) {
+      const c = prPtrGetU8(ptr + i);
+      if (c === 0) break;
+      out += String.fromCharCode(c);
+    }
+    return out;
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** Loads a program from calls in CSQC_Init; returns its globals as integers */
+function loadInit(calls) {
+  const p = program({ CSQC_DrawHud: [], CSQC_Init: calls });
+  assert(
+    clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
+    "the program didn't load",
+  );
+  return Object.assign((name) => clQcvm.prGlobalsInt[p.ofs[name]], {
+    f: (name, k = 0) => clQcvm.prGlobalsFloat[p.ofs[name] + k],
+  });
+}
+
+Deno.test("csqc blobs: a key's bytes go to a pointer, its size comes without one, and setlocaluserinfoblob takes the same keys as setlocaluserinfo", () => {
+  const saved = cvarVariableString("_cl_name");
+  try {
+    cmdExecuteString('name "Ranger"', srcCommand);
+    let word = loadInit([
+      ["memalloc", 64], // r0
+      ["getlocaluserinfoblob", { f: 0 }, "name", { prev: "s" }, 64], // r1
+      ["getlocaluserinfoblob", { f: 0 }, "name"], // r2
+      ["serverkeyblob", "maxclients"], // r3
+      ["getplayerkeyblob", { f: 99 }, "name"], // r4
+      ["getlocaluserinfoblob", { f: 1 }, "name"], // r5
+    ]);
+    try {
+      assertEqual(word("r1"), 6, "the size, with a pointer");
+      assertEqual(heapString(word("r0")), "Ranger");
+      assertEqual(word("r2"), 6, "the size, without one");
+      assertEqual(word("r3"), 1, "maxclients is one digit");
+      assertEqual(word("r4"), 0, "no such player");
+      assertEqual(word("r5"), 0, "no such seat");
+    } finally {
+      clShutdownCSProgs();
+    }
+
+    // the bytes are cut to the size the program gave
+    word = loadInit([
+      ["memalloc", 64],
+      ["getlocaluserinfoblob", { f: 0 }, "name", { prev: "s" }, 3],
+    ]);
+    try {
+      assertEqual(word("r1"), 3, "cut to three");
+      assertEqual(heapString(word("r0")), "Ran");
+    } finally {
+      clShutdownCSProgs();
+    }
+
+    // setlocaluserinfoblob reads its bytes as the text setlocaluserinfo gets:
+    // "Zed" and a NUL, as one little-endian word
+    word = loadInit([
+      ["memalloc", 8],
+      ["memsetval", { prev: "s" }, { f: 0 }, 0x0064655a],
+      ["setlocaluserinfoblob", { f: 0 }, "name", { prev: "s" }, 3],
+    ]);
+    try {
+      assertEqual(cvarVariableString("_cl_name"), "Zed");
+    } finally {
+      clShutdownCSProgs();
+    }
+
+    // the string form, and a key the player can't set, are as for
+    // setlocaluserinfo
+    loadInit([["setlocaluserinfoblob", { f: 0 }, "name", "Quake"]]);
+    assertEqual(cvarVariableString("_cl_name"), "Quake");
+    clShutdownCSProgs();
+    let said = "";
+    try {
+      said = captured(() => {
+        loadInit([["setlocaluserinfoblob", { f: 0 }, "*ip", "1.2.3.4"]]);
+      });
+    } finally {
+      clShutdownCSProgs();
+    }
+    assert(said.includes("can't be set"), said);
+  } finally {
+    cmdExecuteString('name "' + saved + '"', srcCommand);
+  }
+});
+
+Deno.test("csqc getplayerstat reads the watched player's stat as the type asked, and any other player's as nothing", () => {
+  const saved = [cl.viewentity, cl.stats[7], cl.statsf[7], cl.stats[8]];
+  try {
+    cl.viewentity = 1;
+    cl.stats[7] = 0x0102;
+    cl.statsf[7] = 12.5;
+    cl.statsf[8] = -3;
+    const word = loadInit([
+      ["getplayerstat", { f: 0 }, { f: 7 }, { f: 8 }], // r0: integer
+      ["getplayerstat", { f: 0 }, { f: 7 }, { f: 2 }], // r1: float
+      ["getplayerstat", { f: 0 }, { f: 7 }, { f: 3 }], // r2: vector
+      ["getplayerstat", { f: 1 }, { f: 7 }, { f: 8 }], // r3: another player
+      ["getplayerstat", { f: 0 }, { f: 999 }, { f: 8 }], // r4: no such stat
+    ]);
+    try {
+      assertEqual(word("r0"), 0x0102, "integer");
+      assertEqual(word.f("r1"), 12.5, "float");
+      assertEqual(word.f("r2"), 12.5, "vector x");
+      assertEqual(word.f("r2", 1), -3, "vector y");
+      assertEqual(word("r3"), 0, "another player's stat");
+      assertEqual(word("r4"), 0, "a stat out of range");
+    } finally {
+      clShutdownCSProgs();
+    }
+  } finally {
+    [cl.viewentity, cl.stats[7], cl.statsf[7], cl.stats[8]] = saved;
+    cl.statsf[8] = 0;
+  }
+});
+
+Deno.test("csqc location names: a file's points and boxes give the nearest place, and a map with none says someplace", () => {
+  assertEqual(csqcLocNearest([], 1, 2, 3), "someplace");
+  const places = csqcLocParse(
+    [
+      "8 16 24 red tower", // eighths of a unit: (1, 2, 3)
+      "bad line",
+      '0,0,0,100,50,10,"the pit"',
+      "x 1 2 text",
+      "1600 0 0 far",
+      "",
+    ].join("\r\n"),
+  );
+  assertEqual(
+    places.map((l) => l.name).join("|"),
+    "red tower|the pit|far",
+    "a word that isn't a number, a short line and a blank are skipped",
+  );
+  // inside the box: the first place that holds the point
+  assertEqual(csqcLocNearest(places, 50, 25, 5), "the pit");
+  // outside every box: the nearest
+  assertEqual(csqcLocNearest(places, 1, 2, 3), "red tower", "on the point");
+  assertEqual(csqcLocNearest(places, 95, 0, 5), "the pit", "near the box");
+  assertEqual(csqcLocNearest(places, 190, 0, 0), "far", "near the far point");
+  // a program asking while no map is loaded gets someplace
+  const w = cl.worldmodel;
+  cl.worldmodel = null;
+  try {
+    const word = loadInit([["getlocationname", { v: [1, 2, 3] }]]);
+    try {
+      assertEqual(
+        clQcvm.prStringsData === undefined,
+        false,
+      );
+      assertEqual(word("r0") !== 0, true, "a string came back");
+    } finally {
+      clShutdownCSProgs();
+    }
+  } finally {
+    cl.worldmodel = w;
+  }
+});
+
+Deno.test("csqc mouse target: 2 is the held cursor, 1 the game's, and getextresponse has nothing", () => {
+  const was = csqcInput.cursor;
+  try {
+    const word = loadInit([
+      ["getmousetarget"], // r0
+      ["setmousetarget", { f: 2 }],
+      ["getmousetarget"], // r2
+      ["getcursormode"], // r3
+      ["setmousetarget", { f: 1 }],
+      ["getmousetarget"], // r5
+      ["getextresponse"], // r6
+    ]);
+    try {
+      assertEqual(word.f("r0"), 1);
+      assertEqual(word.f("r2"), 2);
+      assertEqual(word.f("r3"), 1, "setcursormode's");
+      assertEqual(word.f("r5"), 1);
+      assertEqual(word("r6"), 0, "the null string");
+    } finally {
+      clShutdownCSProgs();
+    }
+  } finally {
+    csqcInput.cursor = was;
+  }
+});
+
+Deno.test("csqc consoles: con_printf makes one, con_getset reads it, and a click on a drawn link is handed to CSQC_ConsoleLink", () => {
+  const say = (...calls) =>
+    calls.flatMap((c) => [c, ["print", { prev: "s" }], ["print", "|"]]);
+  const out = captured(() =>
+    withFull({
+      CSQC_DrawHud: [
+        ["con_draw", "t", { v: [0, 0, 0] }, { v: [400, 100, 0] }, { f: 8 }],
+      ],
+      CSQC_Init: [
+        ["con_printf", "t", "a ^[link\\k\\v^] b\n"],
+        ...say(
+          ["con_getset", "t", "linecount"],
+          ["con_getset", "t", "name"],
+          ["con_getset", "none", "name"],
+        ),
+        ["con_printf", "u", "x\n"],
+        ...say(
+          ["con_getset", "t", "next"],
+          ["con_getset", "u", "next"],
+        ),
+      ],
+      CSQC_InputEvent: {
+        calls: [[
+          "con_input",
+          "t",
+          { arg: 0, f: true },
+          { arg: 1, f: true },
+          { arg: 2, f: true },
+        ]],
+        returns: 0,
+      },
+      CSQC_ConsoleLink: {
+        calls: [["print", { arg: 0 }], ["print", "|"], ["print", { arg: 1 }]],
+        returns: 1,
+      },
+    }, (g) => {
+      // draw it so its link has a place, point at the link, and click
+      withHud({ health: 100 }, () => sbarDraw());
+      const w = drawGetVirtualWidth();
+      const h = drawGetVirtualHeight();
+      inputPort.csqcMouse(3, 24, 96, w, h);
+      assertEqual(g.f("r0"), 1, "con_input took the mouse position");
+      keyEvent(K_MOUSE1, true);
+      keyEvent(K_MOUSE1, false);
+      // away from the link, a click is handed over to no one
+      inputPort.csqcMouse(3, 300, 10, w, h);
+      keyEvent(K_MOUSE1, true);
+      keyEvent(K_MOUSE1, false);
+    })
+  );
+  assertEqual(
+    out.replace("Programs occupy 2K.\n", ""),
+    "1|t||u||link|\\k\\v",
+    "lines, name, no such console, next, last; then the one link click",
+  );
+});
+
 Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a sendevent round trip over the real writers and readers", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
   const saved = [cls.state, cls.signon, cls.demoplayback];
@@ -3765,49 +4030,63 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
   const clientOnly = prClientQcextensions.filter((e) =>
     prQcextensions.includes(e) === false
   );
-  assertEqual(
-    clientOnly.map((e) => e.name).join(" "),
-    "EXT_CSQC EXT_CSQC_1 DP_GFX_FONTS FTE_QC_CUSTOMSKINS DP_QC_STRINGBUFFERS DP_QC_CRC16 DP_QC_URI_ESCAPE",
-  );
-  const g = load({
-    CSQC_DrawHud: [],
-    CSQC_Init: [
-      ["checkextension", "DP_GFX_FONTS"],
-      ["checkextension", "FTE_QC_CUSTOMSKINS"],
-      ["checkextension", "DP_QC_ETOS"],
-      ["checkextension", "NO_SUCH_EXTENSION"],
-      ["checkextension", "DP_QC_STRINGBUFFERS"],
-      ["checkextension", "DP_QC_CRC16"],
-      ["checkextension", "DP_QC_URI_ESCAPE"],
-      ["checkextension", "FTE_STRINGS"],
-      ["checkextension", "EXT_CSQC"],
-      ["checkextension", "EXT_CSQC_1"],
-    ],
-  });
-  assertEqual(g("r4"), 1, "DP_QC_STRINGBUFFERS");
-  assertEqual(g("r5"), 1, "DP_QC_CRC16");
-  assertEqual(g("r6"), 1, "DP_QC_URI_ESCAPE");
-  assertEqual(g("r0"), 1, "DP_GFX_FONTS");
-  assertEqual(g("r1"), 1, "FTE_QC_CUSTOMSKINS");
-  assertEqual(g("r2"), 1, "a name of the server's list");
-  assertEqual(g("r3"), 0, "an unknown name");
-  assertEqual(g("r7"), 1, "FTE_STRINGS: all its builtins are bound");
-  assertEqual(g("r8"), 1, "EXT_CSQC");
-  assertEqual(g("r9"), 1, "EXT_CSQC_1");
-  // every builtin a client-list name promises is bound in the client's VM
-  prSwitchQCVM(clQcvm);
-  try {
-    for (const ext of clientOnly) {
-      for (const n of ext.builtins) {
-        const b = clQcvm.prBuiltins[n];
-        assertEqual(
-          b !== undefined && b !== clQcvm.prBuiltins[0],
-          true,
-          ext.name + " #" + n + " is bound",
-        );
+  const names = [
+    "EXT_CSQC",
+    "EXT_CSQC_1",
+    "DP_GFX_FONTS",
+    "FTE_QC_CUSTOMSKINS",
+    "DP_QC_STRINGBUFFERS",
+    "DP_QC_CRC16",
+    "DP_QC_URI_ESCAPE",
+    "DP_QC_FS_SEARCH",
+    "DP_QC_FS_SEARCH_PACKFILE",
+    "DP_QC_WHICHPACK",
+    "FTE_CSQC_SERVERBROWSER",
+    "FTE_CSQC_ALTCONSOLES",
+  ];
+  assertEqual(clientOnly.map((e) => e.name).join(" "), names.join(" "));
+  // the answers, eight at a time (the program keeps the first eight returns)
+  const asked = [
+    ...names,
+    "DP_QC_ETOS",
+    "FRIK_FILE",
+    "FTE_STRINGS",
+    "FTE_INFOBLOBS",
+    "NO_SUCH_EXTENSION",
+  ];
+  const want = new Map([
+    ["DP_QC_ETOS", 1], // the server's list
+    ["FRIK_FILE", 1], // the server's list, with every builtin bound here
+    ["FTE_STRINGS", 1], // every builtin it lists is bound in the client
+    ["FTE_INFOBLOBS", 0], // needs a protocol extension Icaro has no counterpart of
+    ["NO_SUCH_EXTENSION", 0],
+  ]);
+  const everyBuiltinIsBound = () => {
+    prSwitchQCVM(clQcvm);
+    try {
+      for (const ext of clientOnly) {
+        for (const n of ext.builtins) {
+          const b = clQcvm.prBuiltins[n];
+          assertEqual(
+            b !== undefined && b !== clQcvm.prBuiltins[0],
+            true,
+            ext.name + " #" + n + " is bound",
+          );
+        }
       }
+    } finally {
+      prSwitchQCVM(null);
     }
-  } finally {
-    prSwitchQCVM(null);
+  };
+  for (let at = 0; at < asked.length; at += 8) {
+    const chunk = asked.slice(at, at + 8);
+    const g = load({
+      CSQC_DrawHud: [],
+      CSQC_Init: chunk.map((n) => ["checkextension", n]),
+    });
+    chunk.forEach((n, i) => assertEqual(g("r" + i), want.get(n) ?? 1, n));
+    // every builtin a client-list name promises is bound in the client's VM
+    if (at === 0) everyBuiltinIsBound();
+    clShutdownCSProgs();
   }
 });

@@ -152,6 +152,11 @@ interface InputDriver {
   turnstileCancel: () => void;
 }
 
+/** CSQC_InputEvent's types for a key (progs.h) */
+export const CSIE_KEYDOWN = 0;
+/** @see Quakespasm-Spiked Quake/progs.h CSIE_KEYUP */
+export const CSIE_KEYUP = 1;
+
 /**
  * CSQC_InputEvent's types for the mouse (progs.h): its movement, and the
  * cursor's position while the program holds it

@@ -606,6 +606,17 @@ export const prClientQcextensions: readonly QcExtension[] = [
   ]),
   qcExtension("DP_QC_CRC16", [494]),
   qcExtension("DP_QC_URI_ESCAPE", [510, 511]),
+  // the client's file builtins (cl_csqc_files.ts)
+  qcExtension("DP_QC_FS_SEARCH", [444, 445, 446, 447]),
+  qcExtension("DP_QC_FS_SEARCH_PACKFILE", [444, 445, 446, 447]),
+  qcExtension("DP_QC_WHICHPACK", [503]),
+  // the server list (cl_csqc_hostcache.ts)
+  qcExtension(
+    "FTE_CSQC_SERVERBROWSER",
+    [611, 612, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624],
+  ),
+  // the program's own consoles (cl_csqc_con.ts)
+  qcExtension("FTE_CSQC_ALTCONSOLES", [391, 392, 393, 394]),
 ];
 
 const prQcextensionIndex = new Map<string, QcExtension>(

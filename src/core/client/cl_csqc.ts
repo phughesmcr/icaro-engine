@@ -134,6 +134,8 @@ import {
   vidRegisterContextRestoredHook,
 } from "../../platform/vid_state.ts";
 import {
+  CSIE_KEYDOWN,
+  CSIE_KEYUP,
   CSIE_MOUSEABS,
   inputRegisterPort,
 } from "../../platform/ports/input_port.ts";
@@ -233,6 +235,14 @@ import {
   csqcFontRows,
   csqcFontWidth,
 } from "./cl_csqc_font.ts";
+import { csqcBlobLoad, csqcBlobRows } from "./cl_csqc_blob.ts";
+import { csqcLocClear, csqcLocRows } from "./cl_csqc_loc.ts";
+import {
+  csqcConClear,
+  csqcConEvent,
+  csqcConLoad,
+  csqcConRows,
+} from "./cl_csqc_con.ts";
 import {
   csqcNet,
   csqcNetClear,
@@ -273,10 +283,6 @@ import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
 import { csdlFrame, csdlReset, csdlStart } from "./cl_csdownload.ts";
 import { clState } from "./cl_state.ts";
 import { MAX_BUILTINS } from "../progs/pr_builtins.ts";
-
-/** progs.h CSIE_KEYDOWN and CSIE_KEYUP: CSQC_InputEvent's types for a key */
-const CSIE_KEYDOWN = 0;
-const CSIE_KEYUP = 1;
 
 // a lost graphics context that comes back: the program's render targets are gone
 vidRegisterContextRestoredHook(csqcRendererRestarted);
@@ -815,6 +821,59 @@ function pfClGetstats(): void {
   const n = csqcStatNum();
   const s = n < 0 ? "" : cl.statss[n];
   prSetGlobalInt(OFS_RETURN, s === "" ? 0 : prSetTempString(s));
+}
+
+/** Scratch for the two words of a double */
+const statDouble = new Float64Array(1);
+const statDoubleWords = new Int32Array(statDouble.buffer);
+
+/**
+ * getplayerstat(player, stat, type): a stat read as the type the program
+ * names (FTEQW's `ev_*` numbers: 5 to 9 are the integer's bits, 2 a float, 3 a
+ * vector of three stats, 10 and 11 two stats as 64 bits, 12 a double, 4 the
+ * world). Deviation: the stats of one player are known, the one being
+ * watched (`viewentity`); any other player's are 0, as an unknown stat's. The
+ * server's stats arrive for no other (FTEQW knows others only in an MVD).
+ * @see FTEQW engine/client/pr_csqc.c PF_cs_getplayerstat
+ */
+function pfClGetplayerstat(): void {
+  const player = Math.trunc(prGlobalFloat(OFS_PARM0));
+  const stat = Math.trunc(prGlobalFloat(OFS_PARM1));
+  let type = Math.trunc(prGlobalFloat(OFS_PARM2));
+  const n = cl.stats.length;
+  if (player !== cl.viewentity - 1 || stat < 0 || stat >= n) type = 0;
+  const word = (i: number): number => (i < n ? cl.stats[i] : 0);
+  const wordf = (i: number): number => (i < n ? cl.statsf[i] : 0);
+  const ret = prGlobalVector(OFS_RETURN);
+  switch (type) {
+    case 2: // float
+      prSetGlobalFloat(OFS_RETURN, cl.statsf[stat]);
+      break;
+    case 3: // vector
+      ret[0] = wordf(stat);
+      ret[1] = wordf(stat + 1);
+      ret[2] = wordf(stat + 2);
+      break;
+    case 5: // field, function, pointer, integer, unsigned
+    case 6:
+    case 7:
+    case 8:
+    case 9:
+      prSetGlobalInt(OFS_RETURN, cl.stats[stat]);
+      break;
+    case 10: // 64 bits of two consecutive stats, the first the low word
+    case 11:
+      prSetGlobalInt(OFS_RETURN, word(stat));
+      prSetGlobalInt(OFS_RETURN + 1, word(stat + 1));
+      break;
+    case 12: // double
+      statDouble[0] = cl.statsf[stat];
+      prSetGlobalInt(OFS_RETURN, statDoubleWords[0]);
+      prSetGlobalInt(OFS_RETURN + 1, statDoubleWords[1]);
+      break;
+    default: // void, the world and what is out of range
+      ret[0] = ret[1] = ret[2] = 0;
+  }
 }
 
 /** C's "%g" for the values here */
@@ -1531,6 +1590,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["getstati", pfClGetstati, 330],
   ["getstatf", pfClGetstatf, 331],
   ["getstats", pfClGetstats, 332],
+  ["getplayerstat", pfClGetplayerstat, 0],
   ["cprint", pfClCprint, 338],
   ["getentitytoken", pfClGetentitytoken, 355],
   ["print", pf.pfPrint, 339],
@@ -1593,6 +1653,9 @@ function csqcBuiltins(): Builtin[] {
       csqcDeltaRows,
       csqcUriRows,
       csqcInfoRows,
+      csqcConRows,
+      csqcBlobRows,
+      csqcLocRows,
       csqcSkelRows,
       csqcHostcacheRows,
     ]
@@ -1817,6 +1880,14 @@ export function clLoadCSProgsFrom(
     );
     csqcInputInit();
     csqcInfoLoad(csqcFunction, csqc.full, downloaded, csqcExecute, csqcCanHook);
+    csqcBlobLoad(csqcPlayerKey, csqcServerKey);
+    const consoleLink = csqcFunction("CSQC_ConsoleLink");
+    csqcConLoad(
+      consoleLink === 0 ?
+        null :
+        (text, info) => csqcConsoleLink(consoleLink, text, info),
+      csqcDrawfont,
+    );
     csqcSetHooks();
 
     const init = csqcFunction("CSQC_Init");
@@ -1930,6 +2001,8 @@ function clClearCSProgs(): void {
   clCSQCCommonClear();
   csqcFilesClear();
   csqcInfoClear();
+  csqcConClear();
+  csqcLocClear();
   csqcHostcacheClear();
   csqcPolyClear();
   scenePolyClear();
@@ -2254,6 +2327,20 @@ function csqcEventSound(
 }
 
 /**
+ * CSQC_ConsoleLink(text, info): a link of one of the program's consoles was
+ * clicked; true when the program took it. Called from `con_input`, inside the
+ * program, so the VM is already the client's.
+ * @see FTEQW engine/client/pr_csqc.c CSQC_ConsoleLink
+ */
+function csqcConsoleLink(fnum: number, text: string, info: string): boolean {
+  prSetGlobalInt(OFS_PARM0, prSetTempString(text));
+  prSetGlobalInt(OFS_PARM1, prSetTempString(info));
+  prSetGlobalFloat(OFS_RETURN, 0);
+  csqcExecute(fnum);
+  return prGlobalFloat(OFS_RETURN) !== 0;
+}
+
+/**
  * CSQC_InputEvent(type, key, 0, 0) for a key press or release: true when the
  * program swallowed it
  * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
@@ -2270,7 +2357,11 @@ function csqcKeyEvent(down: boolean, key: number): boolean {
       v[1] = 0;
       v[2] = 0;
     }
-    csqcInfoKeyPress(down, () => csqcExecute(csqc.inputevent));
+    csqcConEvent(
+      keyNativeToQC(key),
+      0,
+      () => csqcInfoKeyPress(down, () => csqcExecute(csqc.inputevent)),
+    );
     return prGlobalFloat(OFS_RETURN) !== 0;
   } finally {
     prSwitchQCVM(null);
