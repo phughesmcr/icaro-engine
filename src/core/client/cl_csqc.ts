@@ -187,6 +187,13 @@ import {
   csqcNetRows,
   csqcNetSignonBegun,
 } from "./cl_csqc_net.ts";
+import {
+  csqcUriClear,
+  csqcUriDeliver,
+  csqcUriLoad,
+  csqcUriRows,
+  csqcUriWaiting,
+} from "./cl_csqc_uri.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
 import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
@@ -1295,6 +1302,7 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcUriRows,
     ]
   ) {
     for (const [name, func, number] of rows) {
@@ -1399,6 +1407,21 @@ export function clCsprogsDownloadFrame(): void {
 }
 
 /**
+ * Called once a frame (clReadFromServer): URI_Get_Callback for the replies
+ * that have come to the program's uri_get and uri_post, when it may be called.
+ */
+export function clCsqcUriFrame(): void {
+  if (csqcUriWaiting() === false) return;
+  if (clQcvm.progs === null || csqcCanCall() === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcUriDeliver();
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/**
  * clLoadCSProgs's file choice and setup, reading files with read. Returns
  * whether a program was loaded.
  */
@@ -1474,6 +1497,12 @@ export function clLoadCSProgsFrom(
     csqcSetWorld();
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
+    csqcUriLoad(
+      csqcFunction,
+      downloaded,
+      comBlockChecksum(new Uint8Array(data!)),
+      csqcExecute,
+    );
     csqcInputInit();
     csqcSetHooks();
 
@@ -1578,6 +1607,7 @@ function clClearCSProgs(): void {
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
   csqcNetClear();
+  csqcUriClear();
   csqcFxClear();
   csqcInputClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);

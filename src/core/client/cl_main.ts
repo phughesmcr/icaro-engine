@@ -140,10 +140,12 @@ import {
   clEntityTrailEffect,
 } from "./cl_slots.ts";
 import { cl_download_csprogs } from "./cl_csdownload.ts";
+import { csqcUriAllowF, pr_enable_uriget } from "./cl_csqc_uri.ts";
 import {
   cl_nocsqc,
   clCsprogsDownloadFrame,
   clCSQCSignonBegun,
+  clCsqcUriFrame,
   clLoadCSProgs,
   clShutdownCSProgs,
 } from "./cl_csqc.ts";
@@ -1788,6 +1790,7 @@ export function clReadFromServer(): number {
   // web-only: after the read, so a newer serverinfo replaces the wait first
   if (cls.state === ca_connected && clMapWait() === true) return 0;
   clCsprogsDownloadFrame(); // the server's program, once it has come
+  clCsqcUriFrame(); // the replies to its uri_get
 
   if (cl_shownet.value !== 0) {
     conPrintf("\n");
@@ -1949,6 +1952,8 @@ export function clInit(): void {
   cvarRegisterVariable(cl_rate);
   cvarRegisterVariable(cl_nocsqc); // host.c's
   cvarRegisterVariable(cl_download_csprogs); // FTEQW's
+  cvarRegisterVariable(pr_enable_uriget); // FTEQW's
+  cmdAddCommand("csqc_uri_allow", csqcUriAllowF);
   // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
   // reads them, and the headless host has no renderer to register them.
   cvarRegisterVariable(r_lerpmodels);
