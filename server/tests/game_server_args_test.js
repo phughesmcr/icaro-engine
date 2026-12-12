@@ -127,7 +127,12 @@ Deno.test("-game adds one game directory after the mission packs; the rerelease 
     "mg1",
     "-game parsed",
   );
-  for (const bad of ["../etc", "id1", "librequake", "a.b", ""]) {
+  assertEqual(
+    parseArgs(["-game", "alk1.2"], createConfig()).gameDir,
+    "alk1.2",
+    "a release's folder name with a dot, as QuakeSpasm takes",
+  );
+  for (const bad of ["../etc", "id1", "librequake", "a..b", "a.", ""]) {
     assertEqual(
       parseArgs(["-game", bad], createConfig()).gameDir,
       null,

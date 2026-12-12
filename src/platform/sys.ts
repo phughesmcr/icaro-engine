@@ -118,14 +118,23 @@ export const COM_RESERVED_GAMEDIRS: readonly string[] = Object.freeze([
   "splash",
 ]);
 
+/** A game directory's name, without the reserved names (comGameDirIsValid). */
+export const COM_GAMEDIR_NAME =
+  /^[A-Za-z0-9_](?:[A-Za-z0-9_-]|\.(?=[A-Za-z0-9_-])){0,31}$/;
+
 /**
  * Web-only rule for a game directory's name (-game, the servers' -game and
- * the browser's ?game=): 1 to 32 ASCII letters, digits, _ and -, not starting
- * with -, and not a name in COM_RESERVED_GAMEDIRS.
+ * the browser's ?game=): 1 to 32 ASCII letters, digits, _, - and ., not
+ * starting with - or ., with each . followed by a character other than . (so
+ * no .., and no trailing . that Windows would drop), and not a name in
+ * COM_RESERVED_GAMEDIRS. QuakeSpasm's COM_InitFilesystem refuses only a path
+ * (.., /, \ or :), so releases name their folders `alk1.2`; this allowlist is
+ * narrower on purpose, since the name reaches URLs and storage keys.
+ * @see QuakeSpasm Quake/common.c COM_InitFilesystem
  */
 export function comGameDirIsValid(name: unknown): name is string {
   return typeof name === "string" &&
-    /^[A-Za-z0-9_][A-Za-z0-9_-]{0,31}$/.test(name) &&
+    COM_GAMEDIR_NAME.test(name) &&
     COM_RESERVED_GAMEDIRS.includes(name.toLowerCase()) === false;
 }
 

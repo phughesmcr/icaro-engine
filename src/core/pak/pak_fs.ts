@@ -35,6 +35,7 @@ import {
   validatePack,
 } from "./pak_format.ts";
 import { type PakFileRead } from "../../platform/ports/audio_port.ts";
+import { COM_GAMEDIR_NAME } from "../../platform/sys.ts";
 import {
   COM_LAZY_PAK_SIZE,
   createFileReader,
@@ -219,8 +220,6 @@ const UNSAFE_LOOSE_NAME = /(^|[/\\])\.\.([/\\]|$)|^[/\\]|:/;
 // are item models, not maps.
 const MIN_MAP_SIZE = 32 * 1024;
 
-const DEFAULT_GAMEDIR_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,31}$/;
-
 function noopPrint(_fmt: string, ..._args: unknown[]): void {}
 
 async function defaultReadBody(
@@ -366,7 +365,7 @@ export class PakFileSystem {
       () => false;
     this.#isValidGameDir = options.isValidGameDir !== undefined ?
       options.isValidGameDir :
-      (name: string) => DEFAULT_GAMEDIR_PATTERN.test(name);
+      (name: string) => COM_GAMEDIR_NAME.test(name);
     this.#getModifiedFn = options.getModified;
     this.#setModifiedFn = options.setModified;
     this.#looseFileBasePaths = options.looseFileBasePaths !== undefined ?
