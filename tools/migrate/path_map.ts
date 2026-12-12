@@ -1,13 +1,14 @@
 // Origin: Icaro
 //
-// Writes tools/migrate/path_map.json: one row per file under src/, server/,
-// lobby/, web/, gamedata/ and base/. Nothing is moved. Run:
-//   deno run --allow-read=. --allow-write=tools/migrate/path_map.json tools/migrate/path_map.ts
+// Writes tools/migrate/path_map.json: one row per tracked file under src/,
+// server/, lobby/, web/, gamedata/ and base/. Nothing is moved. Run:
+//   deno run --allow-read=. --allow-run=git --allow-write=tools/migrate/path_map.json tools/migrate/path_map.ts
 
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { resolve } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { analyse } from "../layer_graph.js";
 
-/** A planned move. `to` is null when the desktop archive deletes the file. */
+/** A planned move. `to` is null when a file is deleted rather than moved. */
 export interface PathRow {
   from: string;
   to: string | null;
@@ -23,9 +24,14 @@ interface Rule {
   drop: string[];
 }
 
+interface GraphEdge {
+  from: string;
+  to: string;
+}
+
 /**
  * Longest matching prefix wins. A file keeps its basename, minus `drop`,
- * unless PROVISIONAL or NAME says otherwise.
+ * unless it is provisional, or NAME or DEST says otherwise.
  */
 const RULES: Rule[] = [
   {
@@ -41,16 +47,10 @@ const RULES: Rule[] = [
     drop: ["part_"],
   },
   {
-    prefix: "src/core/server/pr_particles.ts",
-    dir: "src/fx/",
-    reason: "QuakeC particle builtins. They feed the effect simulation.",
-    drop: ["pr_"],
-  },
-  {
-    prefix: "src/render/r_part",
-    dir: "src/fx/",
-    reason: "Particle rendering data that belongs with the effect simulation.",
-    drop: ["r_"],
+    prefix: "src/core/client/cl_csqc_",
+    dir: "src/client/csqc/",
+    reason: "Client-side QuakeC. The folder is the review's client/csqc/.",
+    drop: ["cl_csqc_"],
   },
   {
     prefix: "src/core/client/pmove.ts",
@@ -59,99 +59,15 @@ const RULES: Rule[] = [
     drop: [],
   },
   {
-    prefix: "src/core/common/nq_",
-    dir: "src/sim/",
-    reason: "NetQuake movement kernels shared by the server and prediction.",
-    drop: [],
+    prefix: "src/core/client/",
+    dir: "src/client/",
+    reason: "The client session.",
+    drop: ["cl_"],
   },
   {
-    prefix: "src/core/common/phys_cvars.ts",
-    dir: "src/sim/",
-    reason: "Movement cvars. They belong with the one movement module.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/teleport_turn.ts",
-    dir: "src/sim/",
-    reason: "Teleport view-turn, shared by server physics and prediction.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/v_roll.ts",
-    dir: "src/sim/",
-    reason: "Damage roll. Shared movement state, not a client view effect.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/model/bsp_tree.ts",
-    dir: "src/sim/",
-    reason: "BSP trace. Collision, not model drawing.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/model/bsp_geometry.ts",
-    dir: "src/sim/",
-    reason: "BSP clip hulls. Collision, not model drawing.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/server/world.ts",
+    prefix: "src/core/server/world",
     dir: "src/sim/",
     reason: "The world and its area links. Shared by server and prediction.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/server/world_state.ts",
-    dir: "src/sim/",
-    reason: "World state beside the world.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/mathlib.ts",
-    dir: "src/sim/",
-    reason: "Shared vectors and angles.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/link.ts",
-    dir: "src/sim/",
-    reason: "Area-node links for the world.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/zone.ts",
-    dir: "src/sim/",
-    reason: "The hunk allocator.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/worldspawn.ts",
-    dir: "src/sim/",
-    reason: "worldspawn keys the sim reads.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/anorms.ts",
-    dir: "src/render/model/",
-    reason: "Alias-model normal table. Drawing data, not simulation.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/progs/",
-    dir: "src/vm/",
-    reason: "The QuakeC VM. It imports no server code.",
-    drop: ["pr_"],
-  },
-  {
-    prefix: "src/core/server/progdefs.ts",
-    dir: "src/vm/",
-    reason: "The progs ABI. It belongs to the VM, not the session.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/game/",
-    dir: "src/game-api/",
-    reason: "The game-module seam the TypeScript API grows from.",
     drop: [],
   },
   {
@@ -161,45 +77,21 @@ const RULES: Rule[] = [
     drop: ["sv_", "pr_"],
   },
   {
-    prefix: "src/core/client/",
-    dir: "src/client/",
-    reason: "The client session: parse, demo, prediction, view and CSQC.",
-    drop: ["cl_"],
+    prefix: "src/core/progs/",
+    dir: "src/vm/",
+    reason: "The QuakeC VM. It imports no server code.",
+    drop: ["pr_"],
   },
   {
-    prefix: "src/core/pak/",
-    dir: "src/fs/",
-    reason: "Pak and the virtual file system.",
-    drop: ["pak_"],
-  },
-  {
-    prefix: "src/core/common/path.ts",
-    dir: "src/fs/",
-    reason: "Virtual paths. They belong with the file system.",
+    prefix: "src/core/game/",
+    dir: "src/game-api/",
+    reason: "The game-module seam the TypeScript API grows from.",
     drop: [],
   },
   {
-    prefix: "src/core/model/bspfile.ts",
-    dir: "src/fs/",
-    reason: "BSP file format.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/model/bsp_bspx.ts",
-    dir: "src/fs/",
-    reason: "BSPX lumps. A file format.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/model/bsp_external.ts",
-    dir: "src/fs/",
-    reason: "External BSP lumps. A file format.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/draw/wad.ts",
-    dir: "src/fs/",
-    reason: "WAD image archive. A file format.",
+    prefix: "src/core/host/",
+    dir: "src/server/",
+    reason: "Host code the room server runs.",
     drop: [],
   },
   {
@@ -215,39 +107,15 @@ const RULES: Rule[] = [
     drop: ["con_"],
   },
   {
-    prefix: "src/core/common/com_args",
-    dir: "src/console/",
-    reason: "Command-line arguments. They are console input.",
-    drop: ["com_"],
-  },
-  {
-    prefix: "src/core/common/con_print.ts",
-    dir: "src/console/",
-    reason: "The print path into the console.",
-    drop: ["con_"],
-  },
-  {
-    prefix: "src/games/shared/menu/",
-    dir: "src/ui/menu/",
-    reason: "The menu toolkit. A game draws with it; it does not own it.",
-    drop: ["menu_"],
-  },
-  {
-    prefix: "src/core/draw/con_",
-    dir: "src/ui/",
-    reason: "Console drawing. The UI, not the renderer.",
-    drop: [],
-  },
-  {
     prefix: "src/core/draw/",
     dir: "src/ui/",
-    reason: "2D pictures, the screen and the command list.",
+    reason: "2D drawing. The screen layout lives in ui/.",
     drop: ["gl_", "scr_"],
   },
   {
     prefix: "src/core/sound/",
     dir: "src/audio/",
-    reason: "The mixer. The WebAudio device stays behind the output port.",
+    reason: "The mixer. The WebAudio device stays in platform/browser.",
     drop: ["snd_"],
   },
   {
@@ -257,16 +125,30 @@ const RULES: Rule[] = [
     drop: ["net_"],
   },
   {
-    prefix: "src/platform/net/",
-    dir: "src/net/",
-    reason: "Framing and the channel. Drivers stay under platform/browser.",
-    drop: ["net_"],
+    prefix: "src/core/pak/",
+    dir: "src/fs/",
+    reason: "Pak and the virtual file system.",
+    drop: ["pak_"],
   },
   {
-    prefix: "src/core/common/protocol_defs.ts",
-    dir: "src/net/",
-    reason: "Protocol numbers shared by the client, the room and the lobby.",
-    drop: [],
+    prefix: "src/core/model/",
+    dir: "src/sim/model/",
+    reason:
+      "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/.",
+    drop: ["mod_"],
+  },
+  {
+    prefix: "src/core/agent/",
+    dir: "apps/headless/agent/",
+    reason:
+      "The agent the web app runs. The room server's import graph does not reach src/core/agent/. Core does not import it; the web entry does, and that entry moves to apps/.",
+    drop: ["agent_"],
+  },
+  {
+    prefix: "src/core/common/com_args",
+    dir: "src/console/",
+    reason: "Command-line arguments. They are console input.",
+    drop: ["com_"],
   },
   {
     prefix: "src/core/common/msg",
@@ -275,34 +157,11 @@ const RULES: Rule[] = [
     drop: [],
   },
   {
-    prefix: "src/core/common/sizebuf.ts",
-    dir: "src/net/",
-    reason: "The packet buffer.",
+    prefix: "src/core/common/",
+    dir: "src/sim/",
+    reason:
+      "Shared deterministic code that is not a protocol, a hash or a console.",
     drop: [],
-  },
-  {
-    prefix: "src/core/common/crc.ts",
-    dir: "src/net/",
-    reason: "NetQuake checksums.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/digest.ts",
-    dir: "src/net/",
-    reason: "Content digests on the wire.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/common/mdfour.ts",
-    dir: "src/net/",
-    reason: "MD4, used by the protocol.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/model/",
-    dir: "src/render/model/",
-    reason: "Model loaders the renderer consumes.",
-    drop: ["mod_"],
   },
   {
     prefix: "src/render/",
@@ -314,7 +173,14 @@ const RULES: Rule[] = [
     prefix: "src/platform/browser/",
     dir: "src/platform/browser/",
     reason: "A browser driver.",
-    drop: [],
+    drop: ["net_", "gl_", "vid_", "sys_"],
+  },
+  {
+    prefix: "src/platform/net/",
+    dir: "src/net/",
+    reason:
+      "Framing and the channel. Browser transports stay under platform/browser.",
+    drop: ["net_"],
   },
   {
     prefix: "src/platform/ports/",
@@ -330,61 +196,40 @@ const RULES: Rule[] = [
     drop: [],
   },
   {
+    prefix: "src/games/shared/menu/",
+    dir: "src/ui/menu/",
+    reason: "The menu toolkit. A game draws with it; it does not own it.",
+    drop: ["menu_"],
+  },
+  {
     prefix: "src/games/",
     dir: "src/games/",
     reason: "A game. It registers at runtime and owns its content rules.",
     drop: ["cl_"],
   },
   {
-    prefix: "src/core/agent/",
-    dir: "src/sim/agent/",
-    reason:
-      "Navigation and observation on the world. The target tree has no agent folder.",
-    drop: [],
-  },
-  {
-    prefix: "src/core/host/",
-    dir: "src/server/",
-    reason:
-      "The host frame. It runs the client and the server; the folder is the server side of that.",
-    drop: ["host_"],
-  },
-  {
-    prefix: "src/core/common/",
-    dir: "src/sim/",
-    reason: "Shared deterministic code that is not a protocol or a console.",
-    drop: ["com_"],
-  },
-  {
     prefix: "src/app/dev/",
     dir: "apps/headless/dev/",
     reason:
-      "The agent harness. Engine-side only, and the headless app is what runs it.",
-    drop: [],
-  },
-  {
-    prefix: "src/app/headless_host.ts",
-    dir: "apps/headless/",
-    reason: "The headless composition root.",
+      "The dev harness. The headless app runs it. Nothing the game imports.",
     drop: [],
   },
   {
     prefix: "src/app/",
     dir: "apps/web/",
-    reason:
-      "The page's composition: the entry, the launcher and the page workers.",
-    drop: [],
-  },
-  {
-    prefix: "server/agent_mcp",
-    dir: "apps/headless/",
-    reason: "The MCP server. It is the headless harness, not the room.",
+    reason: "The page: the entry, the launcher and the page workers.",
     drop: [],
   },
   {
     prefix: "server/tests/agent_mcp",
     dir: "apps/headless/tests/",
     reason: "Tests of the MCP server, beside the harness.",
+    drop: [],
+  },
+  {
+    prefix: "server/agent_mcp",
+    dir: "apps/headless/",
+    reason: "The MCP server. It is the headless harness, not the room.",
     drop: [],
   },
   {
@@ -430,10 +275,28 @@ const RULES: Rule[] = [
     drop: [],
   },
   {
+    prefix: "gamedata/tests/fetch_data_test.js",
+    dir: "tools/tests/",
+    reason: "The test of the fetch tool, beside tools/.",
+    drop: [],
+  },
+  {
+    prefix: "gamedata/fetch_data.js",
+    dir: "tools/",
+    reason: "The fetch tool. Not the Deno file API the apps import.",
+    drop: [],
+  },
+  {
+    prefix: "gamedata/tests/",
+    dir: "tests/platform/deno/",
+    reason: "Tests of the Deno file API, beside that API's new folder.",
+    drop: [],
+  },
+  {
     prefix: "gamedata/",
-    dir: "tools/gamedata/",
+    dir: "src/platform/deno/",
     reason:
-      "The data folder and fetch. Tooling, not an app and not the engine.",
+      "The Deno file API. Apps import it. This is the platform/deno/ the tree was missing.",
     drop: [],
   },
   {
@@ -446,11 +309,12 @@ const RULES: Rule[] = [
 
 /**
  * God modules, and files over about 1,500 lines that do more than one job.
- * They keep their basename. Stage 3 splits them and then names the pieces.
+ * Stage 3 splits them. The flag stays; DEST may still put the file in the
+ * folder the review names.
  */
 const PROVISIONAL: Record<string, string> = {
   "src/core/client/cl_parse.ts":
-    "Parses every server message. Stage 3 splits it. The name is provisional.",
+    "Parses every server message. It sits in client/net/ with the demo, reconnect and csprogs download. Stage 3 splits it. The name is provisional.",
   "src/core/server/sv_main.ts":
     "Session, datagrams and connection. Stage 3 splits it. The name is provisional.",
   "src/core/host/host_cmd.ts":
@@ -460,11 +324,11 @@ const PROVISIONAL: Record<string, string> = {
   "src/core/client/cl_main.ts":
     "Connection, the frame and client state. More than one job. The name is provisional.",
   "src/core/client/cl_csqc.ts":
-    "CSQC load plus the client builtin table and the HUD calls. The name is provisional.",
+    "CSQC load plus the client builtin table and the HUD calls. It sits in client/csqc/. The name is provisional.",
   "src/core/client/cl_pred.ts":
-    "Prediction, entity interpolation and a slice of parsing. The name is provisional.",
+    "Prediction, entity interpolation and a slice of parsing. It sits in client/predict/. The name is provisional.",
   "src/core/server/pr_cmds.ts":
-    "The server builtin groups in one file. The name is provisional.",
+    "The server builtin groups in one file. They sit in server/builtins/. The name is provisional.",
   "src/core/server/sv_phys.ts":
     "Push, toss, step and the client physics. The name is provisional.",
   "src/core/progs/pr_builtins.ts":
@@ -474,58 +338,303 @@ const PROVISIONAL: Record<string, string> = {
   "src/platform/browser/in_web.ts":
     "Keyboard, mouse and gamepad in one driver. The name is provisional.",
   "src/core/draw/gl_screen.ts":
-    "Refdef, console, centre print, loading plaque and prompts. The name is provisional.",
+    "Refdef, console, centre print, loading plaque and prompts. The screen layout, so it is ui/. The name is provisional.",
   "src/core/host/host.ts":
-    "The host frame, errors and bringing the local client and server up. The name is provisional.",
+    "The host frame: it brings the local client and server up and runs both. Named host_frame so it is not apps/headless/host.ts or client/client_setup.ts. Stage 3 splits it. The name is provisional.",
 };
 
-/**
- * Whole destination, when the directory rule puts the file in the wrong
- * place. The reason stays the rule's, unless REASON has one.
- */
+/** Whole destination, when the directory rule puts the file in the wrong place. */
 const DEST: Record<string, string> = {
-  "src/core/host/local_client.ts": "src/client/local_client.ts",
-  "src/core/host/client_host.ts": "src/client/client_setup.ts",
+  "src/core/host/host.ts": "src/server/host_frame.ts",
+  "src/core/host/client_host.ts": "src/server/client_port.ts",
+  "src/core/host/local_client.ts": "src/server/local_player.ts",
   "src/core/host/host_error.ts": "src/server/host_error.ts",
   "src/core/host/host_state.ts": "src/server/host_state.ts",
-  "src/core/common/loc.ts": "src/ui/loc.ts",
-  "src/core/common/loc_store.ts": "src/ui/loc_store.ts",
+  "src/core/client/cl_host.ts": "src/client/client_setup.ts",
+  "src/core/client/cl_parse.ts": "src/client/net/cl_parse.ts",
+  "src/core/client/cl_demo.ts": "src/client/net/demo.ts",
+  "src/core/client/cl_reconnect.ts": "src/client/net/reconnect.ts",
+  "src/core/client/cl_csdownload.ts": "src/client/net/csprogs_download.ts",
+  "src/core/client/cl_pred.ts": "src/client/predict/cl_pred.ts",
+  "src/core/client/cl_csqc.ts": "src/client/csqc/cl_csqc.ts",
+  "src/core/client/view.ts": "src/client/view/view.ts",
+  "src/core/client/chase.ts": "src/client/view/chase.ts",
+  "src/core/client/cl_fte.ts": "src/client/net/fte.ts",
+  "src/core/server/pr_cmds.ts": "src/server/builtins/pr_cmds.ts",
+  "src/core/server/pr_particles.ts": "src/server/builtins/particles.ts",
+  "src/core/server/pr_surfaces.ts": "src/server/builtins/surfaces.ts",
+  "src/core/server/pr_files.ts": "src/vm/builtins/files.ts",
+  "src/core/server/pr_search.ts": "src/vm/builtins/search.ts",
+  "src/core/server/progdefs.ts": "src/vm/progdefs.ts",
+  "src/core/model/kex_nav.ts": "apps/headless/agent/kex_nav.ts",
+  "src/core/common/anorms.ts": "src/sim/model/normals.ts",
+  "src/core/common/crc.ts": "src/util/crc.ts",
+  "src/core/common/digest.ts": "src/util/digest.ts",
+  "src/core/common/mdfour.ts": "src/util/mdfour.ts",
+  "src/core/common/parse.ts": "src/util/tokenize.ts",
+  "src/core/common/parse_state.ts": "src/util/tokenize_state.ts",
+  "src/core/common/path.ts": "src/fs/path.ts",
+  "src/core/common/protocol_defs.ts": "src/net/protocol/protocol_defs.ts",
+  "src/core/common/sizebuf.ts": "src/net/sizebuf.ts",
+  "src/core/common/loc.ts": "src/console/loc.ts",
+  "src/core/common/loc_store.ts": "src/console/loc_store.ts",
   "src/core/common/wordwrap.ts": "src/ui/wordwrap.ts",
   "src/core/common/unicode_translit.ts": "src/console/unicode_translit.ts",
-  "src/core/common/parse_state.ts": "src/sim/text_parse_state.ts",
-  "src/core/model/kex_nav.ts": "src/sim/kex_nav.ts",
+  "src/core/common/zone.ts": "src/console/memory_init.ts",
+  "src/core/common/con_print.ts": "src/console/print.ts",
+  "src/core/draw/wad.ts": "src/fs/wad.ts",
+  "src/core/draw/image.ts": "src/sim/model/image.ts",
+  "src/core/draw/r_bind.ts": "src/platform/ports/scene_bind.ts",
+  "src/core/draw/gl_fog.ts": "src/render/frontend/fog.ts",
+  "src/core/draw/gl_refrag.ts": "src/render/frontend/efrags.ts",
+  "src/core/draw/gl_texfilter.ts": "src/render/frontend/texture_filter.ts",
+  "src/core/draw/scene_poly.ts": "src/render/frontend/scene_poly.ts",
+  "src/core/draw/render_port.ts": "src/render/frontend/render_port.ts",
+  "src/core/draw/render.ts": "src/render/frontend/refresh.ts",
+  "src/render/r_part.ts": "src/render/particles/points.ts",
+  "src/render/r_part_script.ts": "src/render/particles/script_draw.ts",
+  "src/render/r_part_cap.ts": "src/fx/particle_cap.ts",
+  "src/platform/browser/intro.ts": "apps/web/intro.ts",
+  "src/platform/browser/turnstile.ts": "apps/web/turnstile.ts",
+  "src/platform/browser/webmcp.ts": "apps/web/webmcp.ts",
+  "src/platform/browser/pwa_launch.ts": "apps/web/pwa_launch.ts",
+  "src/platform/browser/net/lobby_types.ts": "src/net/protocol/lobby.ts",
+  "lobby/lobby_protocol.ts": "src/net/protocol/lobby.ts",
+  "src/app/headless_host.ts": "apps/headless/host.ts",
 };
 
 const REASON: Record<string, string> = {
-  "src/core/host/local_client.ts":
-    "The local client. It is client code that the host starts.",
+  "src/core/draw/gl_draw.ts":
+    "Pictures, fill and the cache pic. 2D drawing, so ui/draw.ts. The GPU pass that draws the same lists is render/draw2d_pass.ts.",
+  "src/core/draw/draw2d.ts":
+    "The 2D command list the games build. ui/draw2d.ts. The pass that uploads it is render/draw2d_pass.ts.",
   "src/core/host/client_host.ts":
-    "Client bring-up. It is client code that the host starts.",
-  "src/core/common/loc.ts": "Localisation strings. UI text, not simulation.",
-  "src/core/common/loc_store.ts":
-    "Localisation storage. UI text, not simulation.",
-  "src/core/common/wordwrap.ts": "Wrapping for console and menu text.",
-  "src/core/common/unicode_translit.ts":
-    "Console transliteration of names the player types.",
-  "src/core/common/parse_state.ts": "State for the shared text parser.",
+    "The host's port to the client (ca_dedicated and the hooks). The room server reads it, so it stays on the server side of the port. cl_host.ts is the client that fills the port, and that file is client/client_setup.ts.",
+  "src/core/host/local_client.ts":
+    "The player at this machine, as the server sees them. The room server imports it, so it stays under server/ rather than client/.",
+  "src/core/host/host_error.ts": "Host errors. error.ts would not say whose.",
+  "src/core/host/host_state.ts": "Host state. state.ts would not say whose.",
+  "src/core/client/cl_host.ts":
+    "Client bring-up. It builds the ClientHost the entry point passes to the host. The port it fills is server/client_port.ts, which the room server reads.",
+  "src/core/client/cl_demo.ts":
+    "Demo record and playback. Client net, beside parse.",
+  "src/core/client/cl_reconnect.ts": "Reconnect. Client net, beside parse.",
+  "src/core/client/cl_csdownload.ts":
+    "Download of the server's csprogs.dat over the game connection. Client net, not the CSQC program.",
+  "src/core/client/view.ts": "The client view. The review's client/view/.",
+  "src/core/client/chase.ts": "The chase camera. It is view, so client/view/.",
+  "src/core/client/cl_fte.ts":
+    "FTE demo deltas. cl_parse reads them and only a demo carries them, so they sit with the client net code.",
+  "src/core/server/pr_particles.ts":
+    "QuakeC particle builtins. sv_main.ts value-imports them, so they stay on the server, in server/builtins/, not in fx/.",
+  "src/core/server/pr_surfaces.ts":
+    "QuakeC queries of a brush entity's faces. A world builtin, so server/builtins/, not the file system.",
+  "src/core/server/pr_files.ts":
+    "QuakeC file builtins (fopen and the rest). They read like file-system code and they are VM builtins, so vm/builtins/ rather than server/files.ts.",
+  "src/core/server/pr_search.ts":
+    "QuakeC search builtins (search_begin, whichpack). They read like file-system code and they are VM builtins, so vm/builtins/ rather than server/search.ts.",
+  "src/core/server/progdefs.ts":
+    "The progs ABI. It belongs to the VM, not the session.",
   "src/core/model/kex_nav.ts":
-    "A KEX nav mesh. The agent walks it; the renderer does not draw it.",
-  "src/core/host/host_error.ts": "Host errors. `error.ts` would not say whose.",
-  "src/core/host/host_state.ts": "Host state. `state.ts` would not say whose.",
+    "The rerelease .nav parser, placed with the agent by the owner's decision. sv_nav.ts and pak_fs.ts import it today (the filename and the parser); the agent's walk grid does not. Applying the map makes those two import apps/headless/agent/kex_nav.ts, so the room server would load this one file. src/core/agent/ is not on that graph.",
+  "src/core/common/anorms.ts":
+    "Alias-model normal table. Particle simulation and the renderer both read it. It lives with the model data so fx does not import render/.",
+  "src/core/common/crc.ts":
+    "CCITT CRC. pak_format.ts and the VM hash progs with it. In util so the file system does not import net.",
+  "src/core/common/digest.ts":
+    "MD5 and the SHA family for the digest_hex builtin. A hash, with crc and MD4 in util, so the VM does not import net for it.",
+  "src/core/common/mdfour.ts":
+    "MD4. The protocol and the progs hash use it. With the other digests in util.",
+  "src/core/common/parse.ts":
+    "The comParse tokenizer and the number parsers. Not simulation, so util rather than sim.",
+  "src/core/common/parse_state.ts":
+    "State for the tokenizer. It sits with tokenize.ts in util.",
+  "src/core/common/path.ts": "Virtual paths. They belong with the file system.",
+  "src/core/common/protocol_defs.ts":
+    "Protocol numbers shared by the client, the room and the lobby. The review's net/protocol/.",
+  "src/core/common/sizebuf.ts":
+    "The packet buffer. It sits with the packet reader.",
+  "src/core/common/loc.ts":
+    "Localisation strings. The review puts loc in ui/, but the room server imports this file and the VM builtins read it, so ui/ would put the UI on the room server's graph. It stays with the console.",
+  "src/core/common/loc_store.ts":
+    "Localisation storage. It follows loc.ts to the console, because the room server reaches loc and loc imports this.",
+  "src/core/common/wordwrap.ts":
+    "Wrapping for console and menu text. The room server does not import it, so it is ui/.",
+  "src/core/common/unicode_translit.ts":
+    "Console transliteration of names the player types. loc_store uses it.",
+  "src/core/common/zone.ts":
+    "Not deleted. The C zone allocator is gone, but host.ts and the room server still call memoryInit, which registers the no-op flush command and prints the memory banner. The name is that job.",
+  "src/core/common/con_print.ts": "The print path into the console.",
+  "src/core/draw/wad.ts":
+    "WAD image archive. A file format, not a picture the UI draws.",
+  "src/core/draw/image.ts":
+    "Decodes external textures for model loading (bsp_external.ts). The room server reaches it, so it cannot live under render/ or ui/. It sits with the model data. It imports no three.",
+  "src/core/draw/r_bind.ts":
+    "The scene the renderer reads after bind, and the debug hooks sv_main sets. It imports no three. The room server imports it, so it cannot live under render/frontend/. It sits with the ports both sides already share.",
+  "src/core/draw/gl_fog.ts":
+    "Fog state. Render front-end: it imports no three, and the room server does not import it, so render/frontend/ rather than ui/.",
+  "src/core/draw/gl_refrag.ts":
+    "Entity fragments. Render front-end, no three, and the room server does not import it.",
+  "src/core/draw/gl_texfilter.ts":
+    "Texture-filter enum the menu sets and the renderer maps. No three, and the room server does not import it, so render/frontend/.",
+  "src/core/draw/scene_poly.ts":
+    "Scene polygons the renderer draws. No three. render/frontend/, not the UI command list.",
+  "src/core/draw/render_port.ts":
+    "The renderer's port (frame, world, textures). No three. render/frontend/, which is what glquake.ts augments.",
+  "src/core/draw/render.ts":
+    "Refresh state (r_refdef and the refresh cvars). No three. render/frontend/, not the UI.",
+  "src/core/draw/scr_state.ts":
+    "Screen globals the screen layout owns (console height, view size, the loading plaque). ui/, beside gl_screen.",
+  "src/core/console/con_draw.ts":
+    "Draws the console. The review names ui/console_draw.ts, but console_host.ts imports this file and the room server runs the host, so ui/ would put the UI on the room server's graph. The folder says console, so the name is draw.",
+  "src/render/r_part.ts":
+    "The classic particle points. It imports three, so it stays in the renderer (render/particles/) rather than fx/.",
+  "src/render/r_part_script.ts":
+    "Draws the scripted particles. It imports three. Not fx/particle_script.ts, which simulates them.",
+  "src/render/r_part_cap.ts":
+    "Lowers the scripted-particle limit when frames are slow. It does not import three, so it stays with the simulation in fx/.",
+  "src/platform/browser/intro.ts":
+    "The launcher, drawn before the engine. Product UI, so apps/web/, not a browser driver.",
+  "src/platform/browser/turnstile.ts":
+    "The page's Turnstile widget. Product UI in apps/web/. The lobby's verifier stays apps/lobby/turnstile.ts.",
+  "src/platform/browser/webmcp.ts":
+    "The page's WebMCP hook. Product UI in apps/web/, not a browser driver.",
+  "src/platform/browser/pwa_launch.ts":
+    "The installed-app launch path. Product UI in apps/web/, not a browser driver.",
+  "src/platform/browser/net/lobby_types.ts":
+    "The browser's copy of the lobby frame types. Merged into src/net/protocol/lobby.ts, which already exports them. Importers are rewritten to that file; this file is not written beside it.",
+  "lobby/lobby_protocol.ts":
+    "The lobby wire protocol and its policy, one module in net/protocol/ as the review asks. lobby_types.ts is merged into this file.",
+  "lobby/turnstile.ts":
+    "The lobby's Turnstile check. The page widget is apps/web/turnstile.ts.",
+  "src/app/headless_host.ts":
+    "The headless composition root: a local server and a client with no browser. Not server/host_frame.ts, which is the engine frame the room server also runs.",
+  "src/core/server/sv_nav.ts":
+    "Loads the rerelease .nav graph onto the running map. Not the agent's generated walk grid.",
+  "src/core/server/sv_csqc.ts":
+    "The server's CSQC entity updates. The client program is client/csqc/.",
+  "src/core/server/sv_move.ts":
+    "Monster stepping (sv_move.c). Not player movement; that is player.ts.",
+  "src/core/server/sv_user.ts":
+    "Player commands and player physics (sv_user.c). Not only the client command string.",
+  "src/core/client/part_script.ts":
+    "The scripted-particle simulator. Not script.ts, and not render/particles/script_draw.ts, which draws this pool.",
+  "src/core/client/part_type.ts":
+    "The particle type the two script parsers share. Not type.ts.",
+  "src/core/client/part_effectinfo.ts":
+    "DarkPlaces effectinfo keys. effectinfo.ts would glue the two words.",
+  "src/core/pak/pak.ts":
+    "The COM_ load API (comLoadFile and the default file system). pak_format.ts is the bytes; virtual_fs.ts is the search path.",
+  "src/core/pak/pak_fs.ts":
+    "The search path and pak indexes. Not fs.ts: the folder is already the file system.",
+  "src/core/pak/pak_format.ts":
+    "The .pak bytes and the pak CRC. Not format.ts, which could be any format.",
+  "src/core/common/common.ts":
+    "comInit, the registered-version check, and the barrel of print, messages and the tokenizer. The C name common said none of that.",
+  "src/core/common/v_roll.ts":
+    "View roll from damage, shared by server player physics and the client view. The v_ prefix goes. It is not view-only, so it stays in sim.",
+  "src/core/model/mod_shared.ts":
+    "The known-model table, leaf PVS and the uploader hook. The loaders call it so they don't cycle through load.ts.",
+  "src/render/gl_rmisc.ts":
+    "Renderer startup: the cvars, the particle dot texture and the calls into the other refresh modules. gl_rmisc.c, without the r prefix.",
+  "src/render/gl_brush.ts":
+    "Draws brush entities. Not sim/model/brush.ts, which loads them.",
+  "src/render/gl_skel.ts":
+    "GPU skinning for skeletal models. Not sim/model/skeleton.ts, which is the mesh data and imports no three.",
+  "server/net_server_accept.ts": "Accepts an incoming room connection.",
 };
 
 /** Basename replacements where dropping a prefix is the wrong job name. */
 const NAME: Record<string, string> = {
   "src/core/client/pmove.ts": "pmove.ts",
+  "src/core/client/client.ts": "session.ts",
+  "src/core/client/cl_state.ts": "shared_state.ts",
+  "src/core/client/cl_shared.ts": "cvars.ts",
+  "src/core/client/cl_slots.ts": "slots.ts",
+  "src/core/client/cl_csqc_common.ts": "shared.ts",
+  "src/core/client/cl_csqc_con.ts": "console.ts",
+  "src/core/client/cl_csqc_ents.ts": "entities.ts",
+  "src/core/client/cl_csqc_fx.ts": "effects.ts",
+  "src/core/client/cl_csqc_hostcache.ts": "host_cache.ts",
+  "src/core/client/cl_csqc_loc.ts": "location.ts",
+  "src/core/client/cl_csqc_poly.ts": "polygon.ts",
+  "src/core/client/cl_csqc_skel.ts": "skeleton.ts",
+  "src/core/client/cl_csqc_skelobj.ts": "skeleton_object.ts",
+  "src/core/client/part_effectinfo.ts": "effect_info.ts",
+  "src/core/client/part_script.ts": "particle_script.ts",
+  "src/core/client/part_type.ts": "particle_type.ts",
   "src/core/sound/snd_dma.ts": "output.ts",
-  "src/core/server/sv_user.ts": "client_command.ts",
-  "src/core/server/sv_move.ts": "walk_move.ts",
-  "src/core/common/parse.ts": "text_parse.ts",
-  "src/core/common/common.ts": "common.ts",
-  "src/core/draw/render.ts": "refresh.ts",
-  "src/core/draw/render_port.ts": "render_port.ts",
-  "src/core/draw/r_bind.ts": "bind.ts",
-  "src/render/glquake.ts": "backend.ts",
+  "src/core/sound/snd_mem.ts": "memory.ts",
+  "src/core/sound/sound.ts": "channels.ts",
+  "src/core/server/sv_user.ts": "player.ts",
+  "src/core/server/sv_move.ts": "monster_move.ts",
+  "src/core/server/sv_nav.ts": "nav_graph.ts",
+  "src/core/server/sv_send.ts": "messages.ts",
+  "src/core/server/server.ts": "structs.ts",
+  "src/core/common/common.ts": "com_init.ts",
+  "src/core/common/v_roll.ts": "damage_roll.ts",
+  "src/core/draw/scr_state.ts": "screen_state.ts",
+  "src/core/console/con_tab.ts": "tab_complete.ts",
+  "src/core/pak/pak.ts": "load.ts",
+  "src/core/pak/pak_fs.ts": "virtual_fs.ts",
+  "src/core/pak/pak_format.ts": "pak_format.ts",
+  "src/core/model/model.ts": "load.ts",
+  "src/core/model/model_cache.ts": "cache.ts",
+  "src/core/model/mod_shared.ts": "known.ts",
+  "src/core/model/mod_skel.ts": "skeleton.ts",
+  "src/core/progs/pr_common.ts": "shared_builtins.ts",
+  "src/core/progs/pr_comp.ts": "opcodes.ts",
+  "src/core/progs/pr_file.ts": "progs_load.ts",
+  "src/core/progs/pr_mem.ts": "memory.ts",
+  "src/core/progs/pr_strbuf.ts": "string_buffer.ts",
+  "src/core/host/server_context.ts": "host_services.ts",
+  "src/core/net/net.ts": "socket.ts",
+  "src/core/net/net_diag.ts": "diagnostics.ts",
+  "src/core/net/net_loop.ts": "loopback.ts",
+  "src/core/net/net_qsocket.ts": "socket_pool.ts",
+  "src/core/net/net_state.ts": "globals.ts",
+  "src/platform/net/net_msgport.ts": "message_port.ts",
+  "src/platform/browser/net/net_rtclobby.ts": "rtc_lobby.ts",
+  "src/platform/browser/net/net_rtcrelay.ts": "rtc_relay.ts",
+  "src/platform/browser/sys_browser.ts": "sys.ts",
+  "src/platform/browser/vid.ts": "video.ts",
+  "src/platform/browser/gl_contextloss.ts": "context_loss.ts",
+  "src/platform/browser/gl_provoking.ts": "provoking_vertex.ts",
+  "src/render/gl_csqcskin.ts": "csqc_skin.ts",
+  "src/render/gl_entalpha.ts": "entity_alpha.ts",
+  "src/render/gl_gputime.ts": "gpu_time.ts",
+  "src/render/gl_mirrorchain.ts": "mirror_chain.ts",
+  "src/render/gl_playerskin.ts": "player_skin.ts",
+  "src/render/gl_postprocess.ts": "post_process.ts",
+  "src/render/gl_screenwarp.ts": "screen_warp.ts",
+  "src/render/gl_skychain.ts": "sky_chain.ts",
+  "src/render/gl_softemu.ts": "software_emulation.ts",
+  "src/render/gl_surf_anim.ts": "surface_anim.ts",
+  "src/render/gl_surf_polys.ts": "surface_polys.ts",
+  "src/render/gl_surf_state.ts": "surface_state.ts",
+  "src/render/gl_viewbuffers.ts": "view_buffers.ts",
+  "src/render/gl_brush.ts": "brush_draw.ts",
+  "src/render/gl_skel.ts": "skeleton_draw.ts",
+  "src/render/gl_rlight.ts": "dynamic_light.ts",
+  "src/render/gl_rmisc.ts": "startup.ts",
+  "src/render/gl_rsurf.ts": "world_surfaces.ts",
+  "src/render/gl_rmirror.ts": "mirror.ts",
+  "src/render/gl_rdebug.ts": "debug_view.ts",
+  "src/render/gl_draw2d.ts": "draw2d_pass.ts",
+  "src/render/gl_scenepoly.ts": "scene_poly_draw.ts",
+  "src/render/glquake.ts": "definitions.ts",
+  "src/render/r_state.ts": "shared_state.ts",
+  "src/render/anorm_dots.ts": "normal_dots.ts",
+  "src/render/three_renderer.ts": "renderer.ts",
+  "src/render/three_batched_mesh.ts": "batched_mesh.ts",
+  "src/render/vid_dynres.ts": "dynamic_resolution.ts",
+  "src/core/agent/agent.ts": "api.ts",
+  "src/core/agent/agent_core.ts": "types.ts",
+  "src/core/agent/agent_map.ts": "ascii_map.ts",
+  "src/core/agent/agent_nav.ts": "macros.ts",
+  "src/core/agent/agent_nav_graph.ts": "level_graph.ts",
+  "src/core/agent/agent_rl.ts": "reinforcement.ts",
+  "src/core/agent/nav.ts": "walk_grid.ts",
   "src/games/quake/cl_game.ts": "client.ts",
   "src/games/icaro/cl_game.ts": "client.ts",
   "src/games/shared/cl_tent.ts": "temp_entities.ts",
@@ -535,32 +644,40 @@ const NAME: Record<string, string> = {
   "src/games/quake/sbar_common.ts": "status_bar_common.ts",
   "src/games/quake/sbar_state.ts": "status_bar_state.ts",
   "src/games/quake/gl_screen_hud.ts": "status_hud.ts",
-  "src/core/host/local_server.ts": "local_server.ts",
-  "src/core/host/server_context.ts": "context.ts",
-  "src/app/headless_host.ts": "host.ts",
+  "server/net_server_accept.ts": "connection_accept.ts",
+  "server/net_websocket_server.ts": "websocket_server.ts",
+  "server/net_webtransport_server.ts": "webtransport_server.ts",
 };
 
 const ROOTS = ["src", "server", "lobby", "web", "gamedata", "base"];
 
-/** Every file under the mapped roots, repo-relative, `/` separated. */
+/** The two files that become one lobby protocol module. */
+const LOBBY_MODULE = "src/net/protocol/lobby.ts";
+const LOBBY_SOURCES = new Set([
+  "lobby/lobby_protocol.ts",
+  "src/platform/browser/net/lobby_types.ts",
+]);
+
+const reachedCache = new Map<string, Set<string>>();
+
+/** Tracked files under the mapped roots, repo-relative. `git ls-files`, not a disk walk. */
 export function mappedFiles(root = "."): string[] {
-  const out: string[] = [];
-  const walk = (dir: string): void => {
-    for (const name of readdirSync(dir)) {
-      if (name === "node_modules" || name === "dist" || name.startsWith(".")) {
-        continue;
-      }
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) {
-        walk(path);
-        continue;
-      }
-      out.push(path.split("\\").join("/").replace(/^\.\//, ""));
-    }
-  };
-  for (const dir of ROOTS) walk(join(root, dir));
-  out.sort();
-  return out;
+  const cwd = resolve(root);
+  const run = new Deno.Command("git", {
+    args: ["-C", cwd, "ls-files", "-z", "--", ...ROOTS],
+    stdout: "piped",
+    stderr: "piped",
+  });
+  const done = run.outputSync();
+  if (done.success === false) {
+    throw new Error(
+      "git ls-files failed: " + new TextDecoder().decode(done.stderr),
+    );
+  }
+  const out = new TextDecoder().decode(done.stdout);
+  const files = out.split("\0").filter((path) => path.length > 0);
+  files.sort();
+  return files;
 }
 
 function ruleFor(path: string): Rule {
@@ -569,9 +686,7 @@ function ruleFor(path: string): Rule {
     if (path.startsWith(rule.prefix) === false) continue;
     if (best === null || rule.prefix.length > best.prefix.length) best = rule;
   }
-  if (best === null) {
-    throw new Error("no rule for " + path);
-  }
+  if (best === null) throw new Error("no rule for " + path);
   return best;
 }
 
@@ -590,17 +705,54 @@ function jobBasename(path: string, rule: Rule): string {
       break;
     }
   }
-  if (base.length === 0) {
-    throw new Error("empty name for " + path);
-  }
+  if (base.length === 0) throw new Error("empty name for " + path);
   return base;
+}
+
+function roomServerReached(root: string): Set<string> {
+  const hit = reachedCache.get(root);
+  if (hit !== undefined) return hit;
+  const result = analyse(root) as { edges: GraphEdge[] };
+  const adj = new Map<string, string[]>();
+  for (const edge of result.edges) {
+    const list = adj.get(edge.from);
+    if (list === undefined) adj.set(edge.from, [edge.to]);
+    else list.push(edge.to);
+  }
+  const entry = "server/game_server.ts";
+  const seen = new Set<string>();
+  const queue = [entry];
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (file === undefined || seen.has(file)) continue;
+    seen.add(file);
+    const next = adj.get(file);
+    if (next === undefined) continue;
+    for (const to of next) {
+      if (seen.has(to) === false) queue.push(to);
+    }
+  }
+  if (seen.has(entry) === false) {
+    throw new Error("room server entry is not in the import graph");
+  }
+  reachedCache.set(root, seen);
+  return seen;
+}
+
+function placesServerOnRenderOrUi(row: PathRow, reached: Set<string>): boolean {
+  if (row.to === null) return false;
+  if (reached.has(row.from) === false) return false;
+  return row.to.startsWith("src/render/") || row.to.startsWith("src/ui/");
 }
 
 /** One row for every mapped file. Sorted by target, then by source. */
 export function pathRows(root = "."): PathRow[] {
+  const cwd = resolve(root);
   const rows: PathRow[] = [];
-  for (const from of mappedFiles(root)) {
-    if (from.startsWith("src/platform/desktop/")) {
+  for (const from of mappedFiles(cwd)) {
+    if (
+      from.startsWith("src/platform/desktop/") || from.startsWith("desktop/")
+    ) {
       rows.push({
         from,
         to: null,
@@ -651,9 +803,21 @@ export function pathRows(root = "."): PathRow[] {
     if (row.to === null) continue;
     const prev = seen.get(row.to);
     if (prev !== undefined) {
-      throw new Error(`${row.to} is both ${prev} and ${row.from}`);
+      const lobby = row.to === LOBBY_MODULE && LOBBY_SOURCES.has(prev) &&
+        LOBBY_SOURCES.has(row.from);
+      if (lobby === false) {
+        throw new Error(`${row.to} is both ${prev} and ${row.from}`);
+      }
     }
     seen.set(row.to, row.from);
+  }
+  const reached = roomServerReached(cwd);
+  const bad = rows.filter((row) => placesServerOnRenderOrUi(row, reached));
+  if (bad.length > 0) {
+    throw new Error(
+      "room server import graph reaches render/ or ui/:\n" +
+        bad.map((row) => `${row.from} -> ${row.to}`).join("\n"),
+    );
   }
   return rows;
 }
