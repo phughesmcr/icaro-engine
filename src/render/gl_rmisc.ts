@@ -29,6 +29,7 @@ import {
   gl_texsort,
   gl_ztrick,
   mod_lightgrid,
+  r_clearcolor,
   r_drawentities,
   r_drawviewmodel,
   r_dynamic,
@@ -187,6 +188,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
   cvarRegisterVariable(r_speeds);
 
   cvarRegisterVariable(gl_clear);
+  cvarRegisterVariable(r_clearcolor);
   cvarRegisterVariable(gl_texsort);
 
   cvarRegisterVariable(gl_finish);
