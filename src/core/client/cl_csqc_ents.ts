@@ -599,6 +599,34 @@ function pfFindradius(): void {
   prReturnEdict(chain);
 }
 
+/**
+ * findbox #566 (vector mins, vector maxs, [.entity chain]): the edicts with a
+ * solid whose box touches the box, chained through `.chain` or the field of a
+ * third argument (DarkPlaces' `findbox_tofield`).
+ * @see DarkPlaces clvm_cmds.c VM_CL_findbox
+ */
+function pfFindbox(): void {
+  const mins = prGlobalVector(OFS_PARM0);
+  const maxs = prGlobalVector(OFS_PARM1);
+  const chainField = qcvm.prArgc > 2 ? prGlobalInt(OFS_PARM2) : -1;
+  let chain = csqcWorldEdict();
+  const n = prEdictTable().numEdicts;
+  for (let i = 1; i < n; i++) {
+    const ent = prEdictNum(i);
+    if (ent.free || ent.v.solid === 0) continue;
+    const a = ent.v.absmin;
+    const b = ent.v.absmax;
+    if (
+      a[0] > maxs[0] || a[1] > maxs[1] || a[2] > maxs[2] ||
+      b[0] < mins[0] || b[1] < mins[1] || b[2] < mins[2]
+    ) continue;
+    if (chainField >= 0) ent._intView[chainField] = prEdictToProg(chain);
+    else ent.v.chain = prEdictToProg(chain);
+    chain = ent;
+  }
+  prReturnEdict(chain);
+}
+
 // the world
 
 /**
@@ -1115,6 +1143,7 @@ export const csqcEntRows: [string, Builtin, number][] = [
   ["find", pfFind, 18],
   ["precache_model", pfPrecacheModel, 20],
   ["findradius", pfFindradius, 22],
+  ["findbox", pfFindbox, 566], // DarkPlaces, FTE
   ["pointcontents", pfPointcontents, 41],
   ["nextent", pfNextent, 47],
   ["tracetoss", pfTracetoss, 64],

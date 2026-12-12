@@ -75,6 +75,7 @@ const N = {
   traceline: 16,
   find: 18,
   findradius: 22,
+  findbox: 566,
   pointcontents: 41,
   nextent: 47,
   tracebox: 90,
@@ -288,6 +289,31 @@ Deno.test("csqc edicts: spawn, remove, find and copy on the program's own table"
     assertEqual(spawn().index, 1);
     bi(N.remove, ref(edict(0)));
     assertEqual(edict(0).free, false, "the world stays");
+  }));
+
+Deno.test("csqc world: findbox chains the edicts whose boxes touch it, through .chain or a field", () =>
+  withProgram(() => {
+    const a = spawn();
+    const b = spawn();
+    const far = spawn();
+    for (const [e, x] of [[a, 0], [b, 20], [far, 500]]) {
+      bi(N.setsize, ref(e), { v: [-4, -4, -4] }, { v: [4, 4, 4] });
+      bi(N.setorigin, ref(e), { v: [x, 0, 0] });
+      e.v.solid = 2;
+    }
+    bi(N.setorigin, ref(a), { v: [0, 0, 0] });
+    const box = [{ v: [-8, -8, -8] }, { v: [24, 8, 8] }];
+    const head = bi(N.findbox, ...box);
+    // the last found is the head, as findchain's
+    assertEqual(head.i, b.index, "head");
+    assertEqual(b.v.chain, a.index, "next");
+    assertEqual(a.v.chain, 0, "the world ends it");
+    // a third argument is the field the chain goes through
+    const viaField = bi(N.findbox, ...box, { i: F.tag });
+    assertEqual(viaField.i, b.index);
+    assertEqual(b._intView[F.tag], a.index, "through the field");
+    far.v.solid = 0;
+    assertEqual(bi(N.findbox, { v: [490, -8, -8] }, { v: [510, 8, 8] }).i, 0);
   }));
 
 Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the program's edicts", () =>

@@ -174,7 +174,14 @@ Two rules of the merge:
   `adddynamiclight` and `adddynamiclight2` against `dynamiclight_add`), #309
   (`getpropertyvec`), #326 (DP's `drawcolorcodedstring` against QSS's
   `drawstring`), #504 (`getentityvec`), #513 (DP's `crypto_uri_postbuf` against
-  `uri_get`), and the `_tofield` variants of `findchain`.
+  `uri_get`), and the `_tofield` variants of `findchain`. Of these only #326
+  needed a dispatch by header, which is done. The others take the same
+  leading arguments in every engine: #8 and #305 read the arguments they share
+  (the rest are not used), #309 and #504 return a vector in the same global
+  as a float, and #513's DarkPlaces form posts a string buffer, which Icaro
+  has none of, so it is refused as it was. `findchain*` already take the
+  optional chain field, and `findbox_tofield` is the same #566 as `findbox`,
+  which now exists.
 - QSS lists some builtins it does not implement: 24 rows commented out as
   `PF_FullCSQCOnly`, and `uri_get`, whose implementation is a stub ("stub." in
   `pr_ext.c`). Those are ported from FTE (`pr_bgcmd.c PF_uri_get`,
@@ -1781,7 +1788,7 @@ own layout, present in every program.
 | 540 | `physics_enable` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 541 | `physics_addforce` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 542 | `physics_addtorque` | FTE | Decision 5: FTE's ODE rigid-body physics |
-| 566 | `findbox`, `findbox_tofield` | DP | PR 6 |
+| 566 | `findbox`, `findbox_tofield` | DP, FTE | PR 28 follow-up |
 | 567 | `nudgeoutofsolid` | DP | PR 6 |
 | 603 | `setmousetarget` | FTE | PR 26 |
 | 604 | `getmousetarget` | FTE | PR 26 |
