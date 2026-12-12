@@ -1,11 +1,12 @@
 # Full CSQC design (December 2026)
 
-Design only, nothing built; status and open work:
-[quakec](../wiki/quakec.md). The target is all of client-side QuakeC: every
-CSQC entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's
-and DarkPlaces' where QSS lacks them, each ported or given a stated reason
-(the [Coverage](#coverage) appendix). It extends the built HUD set,
-[csqc-design](csqc-design-2026-12.md), whose rules stay: the second VM is
+PRs 1 to 10 and 11 (Draw2D: #1024, #1027, #1029, #1038) have merged and the
+rest are planned; status and open work: [quakec](../wiki/quakec.md). The
+target is all of client-side QuakeC: every CSQC entry point, global, field and
+builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them,
+each ported or given a stated reason (the [Coverage](#coverage) appendix). It
+extends the built HUD set, [csqc-design](csqc-design-2026-12.md), whose rules
+stay: the second VM is
 switched in for each call, and a remote server's influence on the program's
 outputs is gated. One rule changes: from PR 21 a server may send the client its
 `csprogs.dat`, under the rules in [Downloading](#downloading-csprogsdat).
