@@ -17,7 +17,11 @@ import { scenePolyClear } from "../draw/scene_poly.ts";
 import { gameClientState } from "../game/game_client.ts";
 import { vid } from "../../platform/vid_state.ts";
 import { cl, clVisedicts } from "./client.ts";
-import { type Entity, MAX_VISEDICTS } from "../common/engine_defs.ts";
+import {
+  EFLAGS_VIEWMODEL,
+  type Entity,
+  MAX_VISEDICTS,
+} from "../common/engine_defs.ts";
 import { clFrame } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
 import {
@@ -485,7 +489,9 @@ export function csqcViewRender(setCanvas: () => void): void {
   clFrame.viewsdrawn = csqcView.scenes++;
 
   clFrame.drawviewmodel = false;
+  const placed = csqcViewmodelsToWorld();
   vRenderScene(csqcView.viewmodel && vDrawViewModel());
+  csqcViewmodelsRestore(placed);
 
   // the next frame's view is the engine's again
   vid.recalcRefdef = true;
@@ -498,6 +504,63 @@ export function csqcViewRender(setCanvas: () => void): void {
     if (csqcView.drawcrosshair) scrDrawCrosshair();
   }
   setCanvas();
+}
+
+const VIEWMODEL_MAX = 16;
+const vmEntities: (Entity | null)[] = new Array(VIEWMODEL_MAX).fill(null);
+const vmOrigins = new Float32Array(VIEWMODEL_MAX * 3);
+const vmAngles = new Float32Array(VIEWMODEL_MAX * 3);
+const vmForward = new Float32Array(3);
+const vmRight = new Float32Array(3);
+const vmUp = new Float32Array(3);
+
+/**
+ * An RF_VIEWMODEL entity's origin and angles are relative to the view (x
+ * forward, y left, z up; QSS draws it with a modelview matrix that leaves the
+ * view's position out). The renderer draws it as it draws any entity, so for
+ * the one scene the origin goes to the world by the view's axes, and the
+ * angles add to the view's, with the pitch the other way as a weapon model's
+ * (`view->angles[PITCH] = -r_refdef.viewangles[PITCH]`). An entity a program
+ * adds more than once (a power-up's shell) is moved once. Up to VIEWMODEL_MAX
+ * of them; `csqcViewmodelsRestore` puts them back.
+ * @returns how many were moved
+ * @see Quakespasm-Spiked Quake/r_alias.c R_DrawAliasModel_Real
+ * @see WinQuake/view.c V_CalcRefdef
+ */
+export function csqcViewmodelsToWorld(): number {
+  let n = 0;
+  const end = clState.clNumvisedicts;
+  angleVectors(rRefdef.viewangles, vmForward, vmRight, vmUp);
+  next: for (let i = csqcView.engineCount; i < end && n < VIEWMODEL_MAX; i++) {
+    const e = clVisedicts[i];
+    if (e === null || (e.eflags & EFLAGS_VIEWMODEL) === 0) continue;
+    for (let j = 0; j < n; j++) if (vmEntities[j] === e) continue next;
+    const o = e.origin;
+    const a = e.angles;
+    const at = n * 3;
+    vmEntities[n] = e;
+    vmOrigins.set(o, at);
+    vmAngles.set(a, at);
+    for (let k = 0; k < 3; k++) {
+      o[k] = rRefdef.vieworg[k] + vmForward[k] * vmOrigins[at] -
+        vmRight[k] * vmOrigins[at + 1] + vmUp[k] * vmOrigins[at + 2];
+    }
+    a[0] = -rRefdef.viewangles[0] + vmAngles[at];
+    a[1] = rRefdef.viewangles[1] + vmAngles[at + 1];
+    a[2] = rRefdef.viewangles[2] + vmAngles[at + 2];
+    n++;
+  }
+  return n;
+}
+
+/** Puts the entities `csqcViewmodelsToWorld` moved back. */
+export function csqcViewmodelsRestore(n: number): void {
+  for (let k = 0; k < n; k++) {
+    const e = vmEntities[k]!;
+    e.origin.set(vmOrigins.subarray(k * 3, k * 3 + 3));
+    e.angles.set(vmAngles.subarray(k * 3, k * 3 + 3));
+    vmEntities[k] = null;
+  }
 }
 
 /**

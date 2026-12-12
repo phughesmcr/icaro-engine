@@ -25,7 +25,7 @@ as FTEQW's.
 | --- | --- | --- | --- |
 | id's opcodes and builtins | id | done | |
 | Ironwail's extension builtins | IW | done | #255 |
-| `checkextension` answers | QSS | partial | #808; no to `EXT_CSQC`, `DP_QC_TOKENIZE_CONSOLE` and names with unported builtins |
+| `checkextension` answers | QSS | partial | #808; the server offers `EXT_CSQC` and `EXT_CSQC_1`, the client its own list (with `FTE_STRINGS`); no to `DP_QC_TOKENIZE_CONSOLE` and names with unported builtins |
 | String, cvar and maths builtins; `FRIK_FILE` | QSS | done | #857, #861 |
 | Surface queries (`DP_QC_GETSURFACE`) | QSS, FTE | done | #864 |
 | `spawnfunc_<classname>` | QSS, FTE | done | #816 |
@@ -49,10 +49,12 @@ as FTEQW's.
 | `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | missing | also FTE's `findradius_list` |
 | `bitshift`, `whichpack`, `search_begin`, string buffers (`buf_*`) | QSS, FTE | missing | |
 | `te_*` temp entity builtins, other than rain and snow | QSS, FTE | missing | |
-| `multicast`, `registercvar`, `forceinfokey`, `globalstat` | QSS, FTE | missing | id's QuakeWorld has `multicast` |
+| `multicast`, `globalstat` | QSS, FTE | partial | PR 29: `MSG_MULTICAST`; the unreliable PVS and PHS forms go to every client (Icaro has no per-client datagram) |
+| `registercvar`, `forceinfokey` | QSS, FTE | missing | |
 | `checkbuiltin`, `builtin_find` | QSS, FTE | missing | |
 | `uri_get` (server program), `digest_hex`, `isbackbuffered` | QSS, FTE | missing | the client program's `uri_get` is done (PR 24) |
-| `addprogs`, `externcall`, `sleep`, `fork`, `abort` | FTE | missing | |
+| `addprogs`, `externcall` and the other `extern*` | FTE | missing | designed in the design doc |
+| `sleep`, `fork`, `abort` | FTE | done | PR 27 |
 | `skel_*` (create, build, bone queries and matrices, copy, delete), `skeletonindex`, the base-frame fields and the model events | FTE | partial | PR 19 (open); not the ragdoll builtins (Decision 5), `skel_mmap` or the `_ptr` ones |
 | `shaderforname`, RGB `lightstyle` | FTE | missing | |
 | `calltimeofday`, `stuffcmdflags`, `pointcontentsmask` | FTE | missing | |
@@ -80,7 +82,7 @@ as FTEQW's.
 | Render targets: `setviewprop(VF_RT_DESTCOLOUR0, name, format, size)` makes a texture (RGBA8, RGBA16F or RGBA32F, up to 2048 a side, 8 at once); `renderscene` draws into it until it is set to `""`; `drawpic`, `drawsubpic` and polygons draw it by name | FTE | partial | PR 14 (targets) open; not yet: 2D drawn into a target, `VF_RT_DESTCOLOUR1` to 7, `VF_RT_DEPTH`, `VF_RT_SOURCECOLOUR`, `VF_RT_RIPPLE`, `VF_ENVMAP` and `precache_cubemap` (accepted, not drawn), `r_uploadimage`, `r_readimage` and the custom-skin builtins (need pointers, PR 27, and PR 14's skins to follow), targets in WebXR |
 | Fonts: `loadfont` and `findfont` (a TrueType or OpenType file in a pak, through the browser's `FontFace`; up to 32 slots of 16 sizes) and the `drawfont` global, which `drawstring`, `drawrawstring` and `stringwidth` obey; the character set draws until a font has loaded or when it fails | DarkPlaces, FTE | partial | PR 17 (fonts) open; not yet: `loadfont`'s `scale=`, `outline=`, `blur=` and `voffset=`, fontmap and system-font names, `drawfontscale`, a font that is a loose file |
 | The client program's own `checkextension` list: the server's names and the client-only `DP_GFX_FONTS` and `FTE_QC_CUSTOMSKINS`, each offered only while every builtin it lists is bound in the asking VM (the server never offers them) | FTE | partial | extensions list open; not yet: `DP_QC_STRINGBUFFERS`, `DP_QC_CRC16` and `DP_QC_URI_ESCAPE` (their builtins are in the common-builtins PR), and the other client names (`FTE_CSQC_*`, `DP_CSQC_*`, polygons, scenes, targets) which wait for a decision on each one's whole promise |
-| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035), 5 (1053), 6 (1061), 7 (1065), 8 (1062), 9 (1064) and 10 (1067) merged; PR 18 (GPU skinning) and PR 19 (`skel_*`, model events) open; PR 27 (version 7 progs, FTE's opcodes, pointers, `mem*`, threads, #1086) and PR 28 (FTE's and DarkPlaces' headers: fields and globals by name, `VF_*` 201 to 211, #326, four-frame blending) open; `findbox` (#566) and `GE_MINS` to `GE_ABSMAX` open as a follow-up (#1101); `addprogs` and `extern*` not yet; also not yet: ragdoll (`skel_ragupdate`, `skel_set_bone_world`), `skel_mmap` and the `skel_*_ptr` builtins, so `FTE_CSQC_SKELETONOBJECTS` is not advertised | #1010 |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035), 5 (1053), 6 (1061), 7 (1065), 8 (1062), 9 (1064) and 10 (1067) merged; PR 18 (GPU skinning) and PR 19 (`skel_*`, model events) open; PR 27 (version 7 progs, FTE's opcodes, pointers, `mem*`, threads, #1086), PR 28 (FTE's and DarkPlaces' headers: fields and globals by name, `VF_*` 201 to 211, #326, four-frame blending, #1093) and its follow-up (`findbox`, `GE_MINS` to `GE_ABSMAX`, #1101) merged; PR 29 (`EXT_CSQC` and `EXT_CSQC_1` offered by the server with `multicast` and `globalstat`, `FTE_STRINGS` on the client, RF_VIEWMODEL entities placed by the view) open; `addprogs` and `extern*` not yet (design note in the design doc); also not yet: ragdoll (`skel_ragupdate`, `skel_set_bone_world`), `skel_mmap` and the `skel_*_ptr` builtins, so `FTE_CSQC_SKELETONOBJECTS` is not advertised | #1010 |
 
 Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
 gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:

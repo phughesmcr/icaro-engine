@@ -108,7 +108,10 @@ export interface Autosave {
 export interface CustomStat {
   idx: number;
   type: number;
+  /** the edict field, for clientstat */
   fld: number;
+  /** the global's offset, for globalstat; undefined for a field */
+  glob?: number;
 }
 
 /**
@@ -272,6 +275,33 @@ export class Server {
  * @see Quakespasm-Spiked Quake/server.h MSG_EXT_ENTITY
  */
 let svCsqcScratch: SizeBuf | null = null;
+
+/**
+ * Where MSG_MULTICAST writes go: a message for `multicast` to send to the
+ * clients that should have it. Cleared by each `multicast`, and with the
+ * datagram, so a program that writes and never sends does not carry it over.
+ * @see Quakespasm-Spiked Quake/server.h server_t.multicast
+ */
+let svMulticastScratch: SizeBuf | null = null;
+
+/** The MSG_MULTICAST buffer, allocated on first use (pr_cmds.ts) */
+export function svMulticastBuffer(): SizeBuf {
+  if (svMulticastScratch === null) {
+    svMulticastScratch = new SizeBuf({
+      size: MAX_DATAGRAM,
+      allowoverflow: true,
+    });
+  }
+  return svMulticastScratch;
+}
+
+/** Empties the MSG_MULTICAST buffer, if it was ever made. */
+export function svMulticastClear(): void {
+  if (svMulticastScratch !== null) {
+    svMulticastScratch.cursize = 0;
+    svMulticastScratch.overflowed = false;
+  }
+}
 
 /** The MSG_ENTITY buffer, allocated on first use (sv_csqc.ts) */
 export function svCsqcEntityBuffer(): SizeBuf {

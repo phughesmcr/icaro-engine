@@ -56,6 +56,7 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
+import { DDef } from "../../../src/core/progs/pr_comp.ts";
 
 const printed = [];
 const dprinted = [];
@@ -912,6 +913,87 @@ Deno.test("checkcommand: 1 command, 2 alias, 3 cvar, 0 none, ignoring case for c
   }
 });
 
+Deno.test("globalstat registers a stat that reads a global by name (#233)", () => {
+  const restore = setup();
+  const oldDefs = qcvm.prGlobaldefs;
+  qcvm.prFunctions = [];
+  prInitProgsBuiltins();
+  const def = new DDef();
+  def.sName = str("zz_score");
+  def.ofs = 40;
+  qcvm.prGlobaldefs = [def];
+
+  try {
+    call(233, 50, 2, "zz_score");
+    call(233, 51, 2, "zz_missing"); // no such global: nothing
+    call(232, 52, 2, { int: 9 }); // clientstat: a field, no global
+    assertEqual(
+      JSON.stringify(svCustomstats),
+      JSON.stringify([
+        { idx: 50, type: 2, fld: 0, glob: 40 },
+        { idx: 52, type: 2, fld: 9 },
+      ]),
+      "registered stats",
+    );
+    call(232, 50, 2, { int: 7 }); // the same index again is a field
+    assertEqual(svCustomstats[0].glob, undefined, "replaced");
+  } finally {
+    qcvm.prGlobaldefs = oldDefs;
+    svCustomstats.length = 0;
+    restore();
+  }
+});
+
+Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target names and empties it (#82)", () => {
+  const restore = setup();
+  const savedSV = serverContext.sv;
+  const savedClients = server.svs.clients;
+  const savedMax = server.svs.maxclients;
+  const buf = () => new common.SizeBuf({ size: 64, allowoverflow: true });
+  const bytes = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
+  const clients = [0, 1, 2].map((i) => ({
+    active: i !== 1,
+    edict: { v: { origin: new Float32Array(3) } },
+    message: buf(),
+  }));
+  const sv = {
+    state: 1, // ss_active
+    worldmodel: null,
+    datagram: buf(),
+    signon: buf(),
+  };
+  serverContext.sv = sv;
+  server.svs.clients = clients;
+  server.svs.maxclients = 3;
+  const write = (...values) => {
+    for (const v of values) call(52, 4, v); // WriteByte(MSG_MULTICAST, v)
+  };
+
+  try {
+    write(1, 2);
+    call(82, [0, 0, 0], 0); // MULTICAST_ALL_U
+    assertEqual(bytes(sv.datagram), "1,2", "unreliable, to all");
+    assertEqual(clients[0].message.cursize, 0, "none in a message");
+
+    write(3);
+    call(82, [0, 0, 0], 5); // MULTICAST_PVS_R, with no map: everyone
+    assertEqual(bytes(clients[0].message), "3", "reliable to client 0");
+    assertEqual(clients[1].message.cursize, 0, "not an inactive client");
+    assertEqual(bytes(clients[2].message), "3", "reliable to client 2");
+    assertEqual(bytes(sv.datagram), "1,2", "the buffer was emptied");
+
+    sv.state = 0; // ss_loading: the signon
+    write(4);
+    call(82, [0, 0, 0], 8); // MULTICAST_INIT
+    assertEqual(bytes(sv.signon), "4", "the signon");
+  } finally {
+    serverContext.sv = savedSV;
+    server.svs.clients = savedClients;
+    server.svs.maxclients = savedMax;
+    restore();
+  }
+});
+
 Deno.test("clientcommand runs a client's command as that client, and refuses others (#440)", () => {
   const restore = setup();
   const savedSV = serverContext.sv;
@@ -986,7 +1068,6 @@ const PROBED_NAMES = [
   "EX_MOVETYPE_GIB",
   "EX_PROMPT",
   "QUAKE_EX",
-  "EXT_CSQC",
   "",
   "fte_qc_checkcommand",
 ];
@@ -1002,7 +1083,7 @@ const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
   "DP_QC_VECTOANGLES_WITH_ROLL DP_QC_VECTORVECTORS " +
   "DP_SV_CUSTOMIZEENTITYFORCLIENT DP_SV_DRAWONLYTOCLIENT " +
   "DP_SV_NODRAWTOCLIENT DP_SV_SETCOLOR DP_SV_SPAWNFUNC_PREFIX " +
-  "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW FRIK_FILE " +
+  "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW EXT_CSQC EXT_CSQC_1 FRIK_FILE " +
   "FTE_MEMALLOC FTE_MULTITHREADED " +
   "FTE_PART_NAMESPACES FTE_PART_NAMESPACE_EFFECTINFO " +
   "FTE_QC_CHECKCOMMAND FTE_QC_CROSSPRODUCT FTE_QC_INFOKEY " +

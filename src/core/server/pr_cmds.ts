@@ -31,6 +31,7 @@ import {
   msgWriteShort,
   msgWriteString,
   type SizeBuf,
+  szWrite,
 } from "../common/common.ts";
 import { locGetString } from "../common/loc.ts";
 import {
@@ -94,6 +95,7 @@ import { qFloatToInt } from "../progs/pr_sprintf.ts";
 import {
   edAlloc,
   edFindFieldOffset,
+  edFindGlobal,
   edFree,
   edPrintEdicts,
   edPrintNum,
@@ -158,6 +160,7 @@ import {
   ss_loading,
   svCsqcEntityBuffer,
   svCustomstats,
+  svMulticastBuffer,
   svs,
   teamplay,
 } from "./server.ts";
@@ -1364,7 +1367,8 @@ const MSG_BROADCAST = 0; // unreliable to all
 const MSG_ONE = 1; // reliable to one (msg_entity)
 const MSG_ALL = 2; // reliable to all
 const MSG_INIT = 3; // write to the init string
-// MSG_MULTICAST (4) is not here yet
+/** What `multicast` sends (server.ts svMulticastBuffer) */
+const MSG_MULTICAST = 4;
 /** What SendEntity writes: the bytes of one CSQC entity update (sv_csqc.ts) */
 const MSG_ENTITY = 5;
 
@@ -1391,12 +1395,99 @@ function writeDest(): SizeBuf | null {
       return svServer().reliableDatagram;
     case MSG_INIT:
       return pfSignon();
+    case MSG_MULTICAST:
+      return svMulticastBuffer();
     case MSG_ENTITY: // Quakespasm-Spiked reuses its multicast buffer
       return svCsqcEntityBuffer();
     default:
       prRunError("WriteDest: bad destination");
       return null;
   }
+}
+
+// the targets of multicast, as Quakespasm-Spiked's multicast_t
+const MULTICAST_ALL_U = 0;
+const MULTICAST_PHS_U = 1;
+const MULTICAST_PVS_U = 2;
+const MULTICAST_ALL_R = 3;
+const MULTICAST_PHS_R = 4;
+const MULTICAST_PVS_R = 5;
+const MULTICAST_ONE_U = 6;
+const MULTICAST_ONE_R = 7;
+const MULTICAST_INIT = 8;
+
+/**
+ * void(vector where, float to) multicast = #82 (EXT_CSQC): sends what
+ * WriteByte and the rest wrote to MSG_MULTICAST to the clients `to` names,
+ * and empties it.
+ *
+ * Deviations from Quakespasm-Spiked, whose clients each have an unreliable
+ * datagram: Icaro has one for all, so MULTICAST_PHS_U and MULTICAST_PVS_U go
+ * to every client, as MULTICAST_ALL_U does (a message about a place a client
+ * cannot see is an effect it does not see), and MULTICAST_ONE_U goes in the
+ * client's reliable message. The reliable PVS and one-client forms are as
+ * Quakespasm-Spiked's, and PHS is the PVS there too.
+ * @see Quakespasm-Spiked Quake/pr_ext.c SV_Multicast
+ */
+function pfMulticast(): void {
+  const org = prGlobalVector(OFS_PARM0);
+  let to = qFloatToInt(prGlobalFloat(OFS_PARM1));
+  const sv = svServer();
+  const buf = svMulticastBuffer();
+  const msg = buf.data.subarray(0, buf.cursize);
+  const clients = svs.clients;
+  const n = svs.maxclients;
+
+  if (to === MULTICAST_INIT && sv.state !== ss_loading) {
+    // a message for the signon, and for the players already on
+    szWrite(pfSignon(), msg, msg.length);
+    to = MULTICAST_ALL_R;
+  }
+
+  switch (to) {
+    case MULTICAST_INIT:
+      szWrite(pfSignon(), msg, msg.length);
+      break;
+    case MULTICAST_ALL_U:
+    case MULTICAST_PHS_U:
+    case MULTICAST_PVS_U:
+      szWrite(sv.datagram, msg, msg.length);
+      break;
+    case MULTICAST_ALL_R:
+    case MULTICAST_PHS_R:
+    case MULTICAST_PVS_R: {
+      const pvs = to === MULTICAST_ALL_R || sv.worldmodel === null ?
+        null :
+        modLeafPVS(modPointInLeaf(org, sv.worldmodel), sv.worldmodel);
+      for (let i = 0; i < n; i++) {
+        const client = clients[i];
+        if (client.active === false || client.edict === null) continue;
+        if (pvs !== null) {
+          const cluster = modPointInLeaf(client.edict.v.origin, sv.worldmodel)
+            ._leafIndex - 1;
+          // the world's own leaf is 0, which sees everything
+          if (
+            cluster >= 0 && (pvs[cluster >> 3] & (1 << (cluster & 7))) === 0
+          ) {
+            continue;
+          }
+        }
+        szWrite(client.message, msg, msg.length);
+      }
+      break;
+    }
+    case MULTICAST_ONE_U:
+    case MULTICAST_ONE_R: {
+      const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
+      const i = prNumForEdict(ent) - 1;
+      if (i >= 0 && i < n && clients[i].active) {
+        szWrite(clients[i].message, msg, msg.length);
+      }
+      break;
+    }
+  }
+  buf.cursize = 0;
+  buf.overflowed = false;
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteByte */
@@ -1750,6 +1841,7 @@ function prCustomStat(idx: number, type: number): CustomStat | null {
   stat.idx = idx;
   stat.type = type;
   stat.fld = 0;
+  stat.glob = undefined;
   return stat;
 }
 
@@ -1769,6 +1861,26 @@ function pfClientstat(): void {
     return;
   }
   stat.fld = fldofs;
+}
+
+/**
+ * void(float num, float type, string name) globalstat = #233 (EXT_CSQC_1):
+ * a stat that reads the global `name`, the same for every client. A name the
+ * progs has no global of registers nothing, as Quakespasm-Spiked's.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_globalstat
+ */
+function pfGlobalstat(): void {
+  const idx = qFloatToInt(prGlobalFloat(OFS_PARM0));
+  const type = qFloatToInt(prGlobalFloat(OFS_PARM1));
+  const def = edFindGlobal(prGlobalString(OFS_PARM2));
+  if (def === null) {
+    return;
+  }
+  const stat = prCustomStat(idx, type);
+  if (stat === null) {
+    return;
+  }
+  stat.glob = def.ofs;
 }
 
 // server/client stuff
@@ -2051,6 +2163,8 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["chr2str", pfChr2str, 223, "FTE_STRINGS"], // string(float chr, ...)
   ["strconv", pfStrconv, 224, "FTE_STRINGS"], // string(float ccase, float redalpha, float redchars, string str, ...)
   ["clientstat", pfClientstat, 232, null], // void(float num, float type, .__variant fld)
+  ["globalstat", pfGlobalstat, 233, null], // void(float num, float type, string name)
+  ["multicast", pfMulticast, 82, null], // void(vector where, float to)
   ["mod", pfMod, 245, null], // float(float a, float n)
   ["ftoi", pfFtoi, 0, null], // int(float)
   ["itof", pfItof, 0, null], // float(int)

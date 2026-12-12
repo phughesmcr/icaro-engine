@@ -203,6 +203,7 @@ import {
   sv,
   svClearServer,
   svCustomstats,
+  svMulticastClear,
   svs,
 } from "./server.ts";
 import { hostname } from "../net/net.ts";
@@ -661,6 +662,7 @@ export function svCheckForNewClients() {
 export function svClearDatagram() {
   szClear(sv.datagram);
   sv.datagram.overflowed = false;
+  svMulticastClear();
   svClearDatagramMarks(); // PROTO-1
 }
 
@@ -857,12 +859,14 @@ function svCalcStats(client: Client): void {
   svStatsf.fill(0);
   svStatss.fill("");
 
-  const floats = ent._floatView;
-  const ints = ent._intView;
   for (let i = 0; i < svCustomstats.length; i++) {
     const stat = svCustomstats[i];
     const idx = stat.idx;
-    const fld = stat.fld;
+    // globalstat reads a global, the same for every client
+    const global = stat.glob !== undefined;
+    const floats = global ? qcvm.prGlobalsFloat : ent._floatView;
+    const ints = global ? qcvm.prGlobalsInt : ent._intView;
+    const fld = global ? stat.glob! : stat.fld;
     if (fld < 0 || fld + (stat.type === ev_vector ? 3 : 1) > ints.length) {
       continue;
     }

@@ -2756,7 +2756,7 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
   );
   assertEqual(
     clientOnly.map((e) => e.name).join(" "),
-    "DP_GFX_FONTS FTE_QC_CUSTOMSKINS",
+    "EXT_CSQC EXT_CSQC_1 DP_GFX_FONTS FTE_QC_CUSTOMSKINS",
   );
   const g = load({
     CSQC_DrawHud: [],
@@ -2765,12 +2765,18 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
       ["checkextension", "FTE_QC_CUSTOMSKINS"],
       ["checkextension", "DP_QC_ETOS"],
       ["checkextension", "NO_SUCH_EXTENSION"],
+      ["checkextension", "FTE_STRINGS"],
+      ["checkextension", "EXT_CSQC"],
+      ["checkextension", "EXT_CSQC_1"],
     ],
   });
   assertEqual(g("r0"), 1, "DP_GFX_FONTS");
   assertEqual(g("r1"), 1, "FTE_QC_CUSTOMSKINS");
   assertEqual(g("r2"), 1, "a name of the server's list");
   assertEqual(g("r3"), 0, "an unknown name");
+  assertEqual(g("r4"), 1, "FTE_STRINGS: all its builtins are bound");
+  assertEqual(g("r5"), 1, "EXT_CSQC");
+  assertEqual(g("r6"), 1, "EXT_CSQC_1");
   // every builtin a client-list name promises is bound in the client's VM
   prSwitchQCVM(clQcvm);
   try {

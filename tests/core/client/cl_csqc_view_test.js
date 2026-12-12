@@ -7,6 +7,8 @@ import {
   csqcView,
   csqcViewComputeRefdef,
   csqcViewGetDarkplaces,
+  csqcViewmodelsRestore,
+  csqcViewmodelsToWorld,
   csqcViewProject,
   csqcViewResetDarkplaces,
   csqcViewScale,
@@ -15,6 +17,12 @@ import {
 } from "../../../src/core/client/cl_csqc_view.ts";
 import { fogGetState, fogUpdate } from "../../../src/core/draw/gl_fog.ts";
 import { rRefdef } from "../../../src/core/draw/render.ts";
+import { clVisedicts } from "../../../src/core/client/client.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
+import {
+  EFLAGS_VIEWMODEL,
+  Entity,
+} from "../../../src/core/common/engine_defs.ts";
 
 /** fn with the program's view set; the rest as clearscene leaves it */
 function withView({ origin = [0, 0, 0], angles = [0, 0, 0], ...props }, fn) {
@@ -148,5 +156,47 @@ Deno.test("DarkPlaces' VF_* 201 to 211 set the fog and are read back", () => {
   } finally {
     fogUpdate(saved[0], saved[1], saved[2], saved[3], 0);
     csqcViewResetDarkplaces();
+  }
+});
+
+Deno.test("csqc view: a view model entity's origin and angles are relative to the view, for one scene", () => {
+  const view = new Entity();
+  view.eflags = EFLAGS_VIEWMODEL;
+  view.origin.set([8, 2, -3]); // forward, left, up
+  view.angles.set([10, 0, 0]);
+  const world = new Entity();
+  world.origin.set([1, 2, 3]);
+  const saved = {
+    n: clState.clNumvisedicts,
+    list: clVisedicts.slice(0, 4),
+    engine: csqcView.engineCount,
+    org: new Float32Array(rRefdef.vieworg),
+    ang: new Float32Array(rRefdef.viewangles),
+  };
+  try {
+    csqcView.engineCount = 0;
+    clVisedicts[0] = world;
+    clVisedicts[1] = view;
+    clVisedicts[2] = view; // added twice, as a power-up's shell is
+    clState.clNumvisedicts = 3;
+    rRefdef.vieworg.set([100, 200, 300]);
+    rRefdef.viewangles.set([0, 90, 0]); // looking along +y: left is -x
+    const moved = csqcViewmodelsToWorld();
+    assertEqual(moved, 1, "once");
+    near(view.origin[0], 100 - 2, 1e-4, "left of the view");
+    near(view.origin[1], 200 + 8, 1e-4, "ahead");
+    near(view.origin[2], 300 - 3, 1e-4, "below");
+    near(view.angles[0], 10, 1e-4, "pitch");
+    near(view.angles[1], 90, 1e-4, "yaw");
+    assertEqual(world.origin.join(), "1,2,3", "a world entity stays");
+    csqcViewmodelsRestore(moved);
+    assertEqual(view.origin.join(), "8,2,-3");
+    assertEqual(view.angles.join(), "10,0,0");
+  } finally {
+    clState.clNumvisedicts = saved.n;
+    for (let i = 0; i < saved.list.length; i++) clVisedicts[i] = saved.list[i];
+    csqcView.engineCount = saved.engine;
+    rRefdef.vieworg.set(saved.org);
+    rRefdef.viewangles.set(saved.ang);
   }
 });
