@@ -626,3 +626,47 @@ Deno.test("whichpack names where a file is, and getgamedirinfo lists game direct
     restore();
   }
 });
+
+Deno.test("files open together share a program's quota, however many there are", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/shared");
+
+  try {
+    const handles = ["a.bin", "b.bin", "c.bin"].map((name) =>
+      open(name, WRITE)
+    );
+    const chunk = "x".repeat(1024 * 1024);
+    for (let round = 0; round < 3; round++) {
+      for (const handle of handles) puts(handle, chunk);
+    }
+    for (const handle of handles) close(handle);
+    let total = 0;
+    for (const key of storedKeys()) {
+      if (key.includes("data/csqc/shared/")) {
+        total += localStorage.getItem(key).length;
+      }
+    }
+    assertEqual(total <= PR_FILES_QUOTA, true, "stored " + total);
+    assertEqual(total > PR_FILES_QUOTA - 1024 * 1024, true, "and it filled");
+
+    // one file opened twice counts once, not twice
+    const first = open("d.bin", WRITE);
+    const second = open("d.bin", WRITE);
+    for (let i = 0; i < 6; i++) {
+      puts(first, chunk);
+      puts(second, chunk);
+    }
+    close(first);
+    close(second);
+    total = 0;
+    for (const key of storedKeys()) {
+      if (key.includes("data/csqc/shared/")) {
+        total += localStorage.getItem(key).length;
+      }
+    }
+    assertEqual(total <= PR_FILES_QUOTA, true, "still within: " + total);
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});

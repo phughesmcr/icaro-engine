@@ -78,8 +78,6 @@ interface QcFile {
   readonly owner: object;
   /** Settings key a written file is saved under; null when open for reading */
   readonly key: string | null;
-  /** Bytes the owner's folder holds besides this file, for the quota; 0 if none */
-  readonly used: number;
   /** Whether the owner has a folder, and so a quota */
   readonly capped: boolean;
   /** FTEQW's `FRIK_FILE_READNL`: fgets keeps the end of the line */
@@ -213,19 +211,36 @@ export function prLoadFile(name: string): string | null {
   return prLoad(qcvm, name);
 }
 
-// Bytes a VM's folder holds, but for the file under `except`
-function prFolderUsed(vm: object, except: string | null): number {
+// The bytes a VM's folder would hold if the file under `key` were `length`
+// long (and the one under `without` gone). A written file is stored only when
+// closed, so the files the VM has open count at their length now, not at what
+// is stored: many open files can't each take the whole quota.
+function prFolderUsage(
+  vm: object,
+  key: string | null,
+  length: number,
+  without: string | null = null,
+): number {
   const folder = folders.get(vm);
   if (folder === undefined) return 0;
-  const part = "data/" + folder.toLowerCase() + "/";
-  let used = 0;
-  for (const key of storageListSettingKeys()) {
-    if (
-      key !== except && key.startsWith(USER_FILE_PREFIX) && key.includes(part)
-    ) {
-      used += storageGetSetting(key)?.length ?? 0;
+  const open = new Map<string, number>();
+  for (const file of files) {
+    if (file !== null && file.owner === vm && file.key !== null) {
+      open.set(file.key, Math.max(open.get(file.key) ?? 0, file.data.length));
     }
   }
+  if (key !== null) open.set(key, Math.max(open.get(key) ?? 0, length));
+  const part = "data/" + folder.toLowerCase() + "/";
+  let used = 0;
+  for (const stored of storageListSettingKeys()) {
+    if (
+      stored !== key && stored !== without && !open.has(stored) &&
+      stored.startsWith(USER_FILE_PREFIX) && stored.includes(part)
+    ) {
+      used += storageGetSetting(stored)?.length ?? 0;
+    }
+  }
+  for (const bytes of open.values()) used += bytes;
   return used;
 }
 
@@ -278,7 +293,6 @@ export function prOpenText(data: string): number {
   return prNewFile({
     owner: qcvm,
     key: null,
-    used: 0,
     capped: false,
     keepEnd: false,
     data,
@@ -293,7 +307,10 @@ function prPut(file: QcFile, text: string, builtin: string): number {
   if (text.length === 0) return 0;
   const end = file.offset + text.length;
   const length = Math.max(file.data.length, end);
-  if (file.capped && file.used + length > PR_FILES_QUOTA) {
+  if (
+    file.capped &&
+    prFolderUsage(file.owner, file.key, length) > PR_FILES_QUOTA
+  ) {
     if (file.refused === false) {
       file.refused = true;
       conWarning(
@@ -338,7 +355,6 @@ export function pfFopen(): void {
     file = {
       owner: qcvm,
       key: null,
-      used: 0,
       capped: false,
       keepEnd: mode === FRIK_FILE_READNL,
       data,
@@ -351,14 +367,13 @@ export function pfFopen(): void {
     file = {
       owner: qcvm,
       key,
-      used: prFolderUsed(qcvm, key),
       capped: folders.has(qcvm),
       keepEnd: false,
       data,
       offset: data.length,
       refused: false,
     };
-    if (file.capped && file.used + data.length > PR_FILES_QUOTA) {
+    if (file.capped && prFolderUsage(qcvm, key, data.length) > PR_FILES_QUOTA) {
       conWarning("PF_fopen: the program's folder is full\n");
       return;
     }
@@ -483,7 +498,10 @@ function prSize(file: QcFile, to: number | null): number {
     conWarning("PF_fsize: a file open for reading can't change size\n");
     return was;
   }
-  if (file.capped && file.used + to > PR_FILES_QUOTA) {
+  if (
+    file.capped && file.key !== null &&
+    prFolderUsage(file.owner, file.key, to) > PR_FILES_QUOTA
+  ) {
     conWarning("PF_fsize: the program's folder is full\n");
     return was;
   }
@@ -694,8 +712,7 @@ export function pfFrename(): void {
   if (from !== to) {
     if (
       folders.has(qcvm) &&
-      prFolderUsed(qcvm, from) - (storageGetSetting(to)?.length ?? 0) +
-            text.length > PR_FILES_QUOTA
+      prFolderUsage(qcvm, to, text.length, from) > PR_FILES_QUOTA
     ) {
       prSetGlobalFloat(OFS_RETURN, -5);
       return;
@@ -725,7 +742,7 @@ export function pfFcopy(): void {
   const to = prWriteKey(qcvm, pair[1]);
   if (
     (folders.has(qcvm) &&
-      prFolderUsed(qcvm, to) + text.length > PR_FILES_QUOTA) ||
+      prFolderUsage(qcvm, to, text.length) > PR_FILES_QUOTA) ||
     storageSetSetting(to, text) === false
   ) {
     prSetGlobalFloat(OFS_RETURN, -2);
