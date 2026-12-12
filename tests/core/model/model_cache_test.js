@@ -36,3 +36,29 @@ Deno.test("a model in a format the engine knows but can't load only warns", () =
     "fatal where the model is needed",
   );
 });
+
+Deno.test("an IQM goes to the IQM loader once there is one, and a loader's file is loaded once", () => {
+  const loaded = [];
+  const cache = new ModelCache({
+    loaders: {
+      loadFile: () => bytes("INTE"),
+      loadBrush: () => {
+        throw new Error("taken for a bsp");
+      },
+      loadIQM: (mod) => {
+        loaded.push(mod.name);
+      },
+    },
+    printf: () => {
+      throw new Error("warned");
+    },
+    hostError: (message) => {
+      throw new Error(message);
+    },
+  });
+  const mod = cache.forName("progs/ogre.iqm", true);
+  assertEqual(loaded.join(), "progs/ogre.iqm", "loader called");
+  assertEqual(mod.needload, false, "marked loaded");
+  cache.forName("progs/ogre.iqm", true);
+  assertEqual(loaded.length, 1, "cached");
+});
