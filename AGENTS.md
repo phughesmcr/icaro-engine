@@ -2,8 +2,6 @@
 
 Icaro Engine is a web-native, general-purpose indie game engine based on modern Quake engines; Quake, its mods and the rerelease are its first game and its test suite (`docs/vision.md`). It began as a JS ES module port of id Software's WinQuake/GLQuake (forked from mrdoob's `three-quake`) and is becoming a modern source port. It targets V8 and Three.js 0.187 (npm; `WebGPURenderer` with a WebGL2 fallback) and must run well on low-end devices as well as high-end ones. Multiplayer uses WebTransport, WebSocket, or WebRTC (browser-hosted rooms) with QuakeWorld-style client prediction.
 
-These rules are for work on the engine. Helping someone make their own game in a fork? Read `GAMEDEV.md` first: it says which of them still apply.
-
 ## Compatibility and fidelity
 
 - Follow the reference for the layer you touch:
@@ -46,7 +44,7 @@ These rules are for work on the engine. Helping someone make their own game in a
 - The launcher's backdrops, the PNG icons and the iOS launch images are drawn by `base/gen/launcher_art.js` and never committed: the dev server builds them in memory (restart it after changing their sources) and `client-build` writes them into `dist/`.
 - Tests and servers use LibreQuake (`deno task fetch-data`); a first browser visit plays Icaro's base. Tests mount the base with `TD_MountBase`.
 - The first line of `icaro-module.txt`, in a pak, names the game module its content plays with (`chooseGame`, `src/app/games.ts`): the first one in the search path wins, Icaro's base says `icaro`, and content without one gets `quake`. Every entry point mounts its paks before it chooses. In the base's own `pak0.pak` the file also lifts the registered check for that base and the game directories on it (`comBaseIsOwnData`, `src/core/pak/pak.ts`), a deliberate deviation from id's `common.c`; never put it in `icaro/engine.pak`. `icaro` is a reserved game directory.
-- Never commit a `.pak` (CI fails); deploy only Icaro's two built paks and, in a fork, its own game directory's (`deno task client-build-game`). Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `web/static/music/`; the exception is Quake's public-domain palette (`base/gfx/palette.lmp`, `THIRD_PARTY.md`), and never widen the `server/Dockerfile` allowlist to them. Pin the same Deno version in `.tool-versions` and `server/Dockerfile`.
+- Never commit a `.pak` (CI fails); deploy only Icaro's two built paks and a game directory's own (`deno task client-build-game`). Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `web/static/music/`; the exception is Quake's public-domain palette (`base/gfx/palette.lmp`, `THIRD_PARTY.md`), and never widen the `server/Dockerfile` allowlist to them. Pin the same Deno version in `.tool-versions` and `server/Dockerfile`.
 - Never commit `base-render` previews. After a QuakeC change, commit `progs.dat` and `progs.sha256` together.
 - Flags: client `?base=librequake|id1|rerelease|icaro`, `?game=<dir>` (repeat it to stack directories, mount order); desktop `-base`; server `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`.
 

@@ -57,10 +57,9 @@ base-build`'s code (no compiler: `progs.dat` is committed), and the
 check on `dist/` allows those exact paths and no other pak, except a game
 directory's below.
 
-### A fork's game directory
+### A game directory
 
-A fork that makes its own game as a game directory over Icaro's base
-([GAMEDEV.md](../../GAMEDEV.md)) ships it with:
+A game made as a game directory over Icaro's base ships with:
 
 ```bash
 deno task client-build-game <game>
