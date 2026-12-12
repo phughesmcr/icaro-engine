@@ -26,15 +26,20 @@ import {
 } from "./gl_texfilter.ts";
 import { conState } from "../console/con_state.ts";
 import {
+  D2D_BLEND_ALPHA,
   D2D_WHITE,
   d2dBeginFrame,
   d2dCreateImage,
+  d2dDrawFan,
   d2dDrawImage,
+  d2dDrawLine,
+  d2dDrawRotImage,
   d2dFillRect,
   type D2DImage,
   d2dResetClip,
   d2dRGBA,
   d2dSetAlpha,
+  d2dSetBlend,
   d2dSetClip,
   d2dSetScale,
   d2dWriteImage,
@@ -1142,6 +1147,106 @@ export function drawFillEx(
   d2dSetAlpha(_curAlpha);
 }
 
+/** The vertex colour of a CSQC colour (0..1 floats) and alpha, as drawfill's */
+export function drawPackColor(rgb: ArrayLike<number>, alpha: number): number {
+  return _exColor(rgb, alpha);
+}
+
+/**
+ * Blends what the next drawing builtins append (D2D_BLEND_*) until
+ * drawSetBlend(D2D_BLEND_ALPHA): FTE's drawflag argument.
+ */
+export function drawSetBlend(mode: number): void {
+  d2dSetBlend(mode);
+}
+
+/**
+ * R_BeginPolygon with is2d (FTE): a polygon of n vertices, each x, y, s, t in
+ * verts and a colour from drawPackColor in colors, as a triangle fan. A null
+ * pic is a flat colour. The colours' alpha replaces the list's.
+ * @see FTEQW engine/client/pr_csqc.c PF_R_PolygonEnd
+ */
+export function drawPolygonEx(
+  pic: GLPic | null,
+  verts: Float32Array,
+  colors: Uint32Array,
+  n: number,
+  blend: number,
+): void {
+  d2dSetAlpha(1);
+  d2dSetBlend(blend);
+  d2dDrawFan(pic === null ? null : pic.image ?? null, verts, colors, n);
+  d2dSetBlend(D2D_BLEND_ALPHA);
+  d2dSetAlpha(_curAlpha);
+}
+
+/**
+ * drawline: a line of a width between two points, in virtual pixels
+ * @see FTEQW engine/client/pr_csqc.c PF_cl_drawline
+ */
+export function drawLineEx(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  width: number,
+  rgb: ArrayLike<number>,
+  alpha: number,
+  blend: number,
+): void {
+  if (!(alpha > 0)) return;
+  d2dSetAlpha(1);
+  d2dSetBlend(blend);
+  d2dDrawLine(x0, y0, x1, y1, width, _exColor(rgb, alpha));
+  d2dSetBlend(D2D_BLEND_ALPHA);
+  d2dSetAlpha(_curAlpha);
+}
+
+/**
+ * drawrotpic and drawrotsubpic: the part of the pic at (s1, t1) of size
+ * (sw, th), in fractions of the pic, in the rectangle (minX, minY) to (maxX,
+ * maxY) from the pivot, turned about it by an angle in degrees.
+ * @see FTEQW engine/client/pr_csqc.c PF_CL_drawrotpic
+ */
+export function drawRotPicEx(
+  pic: GLPic | null,
+  s1: number,
+  t1: number,
+  sw: number,
+  th: number,
+  pivotX: number,
+  pivotY: number,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  degrees: number,
+  rgb: ArrayLike<number>,
+  alpha: number,
+  blend: number,
+): void {
+  if (pic === null || pic.image === undefined || !(alpha > 0)) return;
+  d2dSetAlpha(1);
+  d2dSetBlend(blend);
+  d2dDrawRotImage(
+    pic.image,
+    s1 * pic.width,
+    t1 * pic.height,
+    sw * pic.width,
+    th * pic.height,
+    pivotX,
+    pivotY,
+    minX,
+    minY,
+    maxX,
+    maxY,
+    degrees,
+    _exColor(rgb, alpha),
+  );
+  d2dSetBlend(D2D_BLEND_ALPHA);
+  d2dSetAlpha(_curAlpha);
+}
+
 // pr_cmds.c PICFLAG_*
 export const PICFLAG_AUTO = 0;
 export const PICFLAG_WAD = 1; // name matches that of a wad lump
@@ -1325,6 +1430,8 @@ export function drawCachePicQC(
   name: string,
   flags: number = PICFLAG_AUTO,
 ): GLPic | null {
+  const target = _targetPics.get(name);
+  if (target !== undefined) return target;
   const wad = (flags & PICFLAG_WAD) !== 0;
   const cached = _qcpics.get(name);
   if (cached !== undefined) {
@@ -1341,6 +1448,16 @@ export function drawCachePicQC(
   _qcpics.set(name, entry);
   entry.pic = _loadQCPic(name, wad, entry) ?? null;
   return entry.pic;
+}
+
+// The CSQC program's render targets by name (VF_RT_DESTCOLOUR0): drawn as any
+// pic, and found before the files
+const _targetPics = new Map<string, GLPic>();
+
+/** Makes a render target's pic findable by name (null removes it) */
+export function drawSetTargetPic(name: string, pic: GLPic | null): void {
+  if (pic === null) _targetPics.delete(name);
+  else _targetPics.set(name, pic);
 }
 
 /**

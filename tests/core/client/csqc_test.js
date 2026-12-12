@@ -43,10 +43,25 @@ import {
   csqcViewScale,
   VF_DRAWCROSSHAIR,
   VF_DRAWWORLD,
+  VF_MIN,
   VF_MIN_Y,
   VF_SIZE,
+  VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
 } from "../../../src/core/client/cl_csqc_view.ts";
+import {
+  csqcTargetClear,
+  VF_RT_DESTCOLOUR0,
+} from "../../../src/core/client/cl_csqc_target.ts";
+import {
+  drawCachePicQC,
+  PICFLAG_NOLOAD,
+} from "../../../src/core/draw/gl_draw.ts";
+import {
+  csqcSkinCount,
+  csqcSkinOf,
+  SKIN_RGB,
+} from "../../../src/core/client/cl_csqc_skin.ts";
 import { SIGNONS } from "../../../src/core/host/client_host.ts";
 import { rRefdef } from "../../../src/core/draw/render.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
@@ -68,6 +83,7 @@ import { clFte } from "../../../src/core/client/cl_fte.ts";
 import { msgBeginReading } from "../../../src/core/common/common.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
+import { clFrame } from "../../../src/core/client/cl_frame.ts";
 import {
   clClearStuffText,
   clIcaro,
@@ -202,6 +218,10 @@ const BUILTINS = {
   clearscene: 300,
   addentities: 301,
   setproperty: 303,
+  setcustomskin: 376,
+  loadcustomskin: 377,
+  applycustomskin: 378,
+  releasecustomskin: 379,
   renderscene: 304,
   getproperty: 309,
   fixme: 999,
@@ -1474,6 +1494,12 @@ function withRenderer(fn) {
         world: frame.drawworld,
         viewmodel: frame.drawviewmodel,
         n: frame.numvisedicts,
+        before: frame.viewsdrawn,
+        spin: Array.from(frame.skyspin).join(),
+        target: frame.viewtarget === null ?
+          null :
+          frame.viewtarget.width + "x" + frame.viewtarget.height,
+        sky: frame.skycameraon ? Array.from(frame.skycamera).join() : "off",
       });
     },
     endFrame: () => log.push("end"),
@@ -1525,7 +1551,7 @@ Deno.test("csqc view: a full program's UpdateView draws the engine's scene", () 
     }));
 });
 
-Deno.test("csqc view: only the masks asked for are added, and a second renderscene is ignored", () => {
+Deno.test("csqc view: only the masks asked for are added", () => {
   withIdentity(NETQUAKE_DEMO, () =>
     withRenderer((log) => {
       const read = load({
@@ -1539,19 +1565,154 @@ Deno.test("csqc view: only the masks asked for are added, and a second rendersce
           ["setproperty", { f: VF_DRAWWORLD }, { f: 0 }],
           ["getproperty", { f: VF_DRAWWORLD }],
           ["renderscene"],
-          ["renderscene"],
         ],
       });
       clState.clNumvisedicts = 5;
-      const out = captured(() => clUpdateCSQCView());
+      clUpdateCSQCView();
       assertEqual(read("result"), 0, "VF_DRAWWORLD reads back");
       const views = log.filter((e) => typeof e === "object");
       assertEqual(views.length, 1, "one view: " + JSON.stringify(log));
       assertEqual(views[0].n, 0, "no MASK_ENGINE, no engine entities");
       assertEqual(views[0].viewmodel, true);
       assertEqual(views[0].world, false, "VF_DRAWWORLD 0");
-      assert(out.includes("only one view a frame"), out);
-      assertEqual(out.split("only one view").length, 2, "said once");
+      assertEqual(views[0].before, 0, "the first view of the frame");
+    }));
+});
+
+Deno.test("csqc view: each renderscene draws a view, told how many came before, up to four a frame", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const view = (x) => [
+        ["clearscene"],
+        ["setproperty", { f: VF_MIN }, { v: [x, 0, 0] }],
+        ["setproperty", { f: VF_SIZE }, { v: [50, 50, 0] }],
+        ["renderscene"],
+      ];
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ...view(0),
+          ...view(60),
+          ...view(120),
+          ...view(180),
+          ...view(240),
+          ...view(300),
+        ],
+      });
+      const out = captured(() => clUpdateCSQCView());
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(
+        views.length,
+        4,
+        "a frame draws four: " + JSON.stringify(log),
+      );
+      assertEqual(views.map((v) => v.before).join(), "0,1,2,3");
+      const s = csqcViewScale();
+      assertEqual(views[2].vrect[0], Math.trunc(120 * s), "its own rectangle");
+      assert(out.includes("only 4 views a frame"), out);
+      assertEqual(out.split("only 4 views").length, 2, "said once");
+      clUpdateCSQCView();
+      assertEqual(
+        log.filter((e) => typeof e === "object").length,
+        8,
+        "the next frame draws four more",
+      );
+      assertEqual(
+        clFrame.viewsdrawn,
+        0,
+        "the frame's count is reset at its end",
+      );
+    }));
+});
+
+Deno.test("csqc view: VF_SKYROOM_CAMERA reaches the frame, and clearscene and the frame's end drop it", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const read = load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          ["setproperty", { f: VF_SKYROOM_CAMERA }, { v: [100, 200, 300] }, {
+            v: [0, 0, 1],
+          }, { f: 45 }],
+          ["getproperty", { f: VF_SKYROOM_CAMERA }],
+          ["renderscene"],
+          ["clearscene"],
+          ["getproperty", { f: VF_SKYROOM_CAMERA }],
+          ["renderscene"],
+        ],
+      });
+      clUpdateCSQCView();
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views[0].sky, "100,200,300", "the first view has the camera");
+      assertEqual(views[0].spin, "0,0,1,45", "and its turn");
+      assertEqual(read("result"), 0, "a cleared scene reads zero");
+      assertEqual(views[1].sky, "off", "clearscene drops it");
+      assertEqual(clFrame.skycameraon, false, "and so does the frame's end");
+    }));
+});
+
+Deno.test("csqc view: VF_RT_DESTCOLOUR0 draws views into a named target that is a pic, until it is unbound", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          // the 4-argument form makes the target
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "cam", { f: 1 }, {
+            v: [128, 64, 0],
+          }],
+          ["renderscene"],
+          // a name that was never made binds nothing: no view
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "nope"],
+          ["renderscene"],
+          // the name alone finds it again
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "cam"],
+          ["renderscene"],
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, ""],
+          ["renderscene"],
+        ],
+      });
+      clUpdateCSQCView();
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 3, "the unbound name drew nothing");
+      assertEqual(views[0].target, "128x64", "into the target");
+      assertEqual(views[0].before, 0, "a target's view is not a screen view");
+      assertEqual(views[1].target, "128x64", "found by name");
+      assertEqual(views[2].target, null, "back on the screen");
+      assertEqual(views[2].before, 0, "the first screen view");
+      assertEqual(views[0].vrect.join(), "0,0,128,64", "its whole area");
+
+      const pic = drawCachePicQC("cam");
+      assert(pic !== null, "the target is a pic by name");
+      assertEqual(pic.width + "x" + pic.height, "128x64");
+      assert(pic.image.tex.target !== null, "on a page of its own");
+      assertEqual(clFrame.viewtarget, null, "the frame's end drops it");
+
+      csqcTargetClear();
+      assertEqual(drawCachePicQC("cam", PICFLAG_NOLOAD), null, "unloaded");
+    }));
+});
+
+Deno.test("csqc view: only four views a frame are drawn into targets, and a target is at most 2048 a side", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const scene = [
+        ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "big", { f: -1 }, {
+          v: [5000, 10, 0],
+        }],
+        ["renderscene"],
+      ];
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [...scene, ...scene, ...scene, ...scene, ...scene],
+      });
+      clUpdateCSQCView();
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 4, "the fifth is refused");
+      assertEqual(views[0].target, "2048x10");
+      csqcTargetClear();
     }));
 });
 
@@ -2318,6 +2479,82 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
     });
   } finally {
     [cls.state, cls.signon, cls.demoplayback] = saved;
+  }
+});
+
+Deno.test("csqc skins: loadcustomskin ids are held until released, and a name is shared", () => {
+  comAddVirtualFile(
+    "skins/shared.skin",
+    new TextEncoder().encode('replace "" "skins/x.tga"\nq1upper 0xff0000\n'),
+  );
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["loadcustomskin", "", 'replace "" "a.tga"'],
+      ["loadcustomskin", "", "q1upper 3\nq1lower 5"],
+      ["releasecustomskin", { prev: "f" }],
+      ["loadcustomskin", "skins/shared.skin"],
+      ["loadcustomskin", "skins/shared.skin"],
+      ["loadcustomskin", "skins/missing.skin"],
+      ["loadcustomskin", ""],
+    ],
+  });
+  assertEqual(g("r0"), 1, "the first id");
+  assertEqual(g("r1"), 2, "the second");
+  assertEqual(g("r3") > 2, true, "a released id is not handed out again");
+  assertEqual(g("r4"), g("r3"), "a name is one skin");
+  assertEqual(g("r5"), 0, "a missing file");
+  assertEqual(g("r6"), 0, "nothing to load");
+  // skin 1 was released by the program's `releasecustomskin(r1)`; 2 and
+  // the shared one (held twice) are left
+  assertEqual(csqcSkinCount(), 2);
+});
+
+Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin give it, and loses it when freed", () => {
+  comAddVirtualFile(
+    "skins/worn.skin",
+    new TextEncoder().encode(
+      'replace "wing" "w.tga"\nreplace "" "fallback.tga"\n',
+    ),
+  );
+  load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["spawn"],
+      [
+        "setcustomskin",
+        { prev: "s" },
+        "",
+        'replace "" "own.tga"\nq1lower 0xff8000',
+      ],
+      ["spawn"],
+      ["setcustomskin", { prev: "s" }, "skins/worn.skin"],
+      ["spawn"],
+      ["setcustomskin", { prev: "s" }, "skins/nothere.skin"],
+    ],
+  });
+  prSwitchQCVM(clQcvm);
+  try {
+    const table = clQcvm.edictTable;
+    const eds = table.edicts.slice(0, table.numEdicts).filter((e) =>
+      e.index > 0
+    );
+    assertEqual(eds.length, 3);
+    const own = csqcSkinOf(eds[0]);
+    assertEqual(own.image, "own.tga", "text given by the program");
+    assertEqual(own.lower, SKIN_RGB | 0xff8000, "a colour as 0xRRGGBB");
+    assertEqual(own.upper, -1, "no top colour");
+    const named = csqcSkinOf(eds[1]);
+    assertEqual(named.image, "fallback.tga", 'the "" surface is the fallback');
+    assertEqual(csqcSkinOf(eds[2]), null, "a missing file leaves the model's");
+    assertEqual(csqcSkinCount(), 2);
+    edFree(eds[0]);
+    assertEqual(csqcSkinOf(eds[0]), null, "a freed edict wears nothing");
+    assertEqual(csqcSkinCount(), 1, "the skin it owned went with it");
+    edFree(eds[1]);
+    assertEqual(csqcSkinCount(), 1, "a named skin stays loaded");
+  } finally {
+    prSwitchQCVM(null);
   }
 });
 

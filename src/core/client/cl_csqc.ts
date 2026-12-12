@@ -138,6 +138,7 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import { scenePolyClear } from "../draw/scene_poly.ts";
 import {
   csqcDeltaActive,
   csqcDeltaClear,
@@ -148,6 +149,11 @@ import {
   csqcDeltaUpdate,
 } from "./cl_csqc_delta.ts";
 import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
+import {
+  csqcDrawFlagged,
+  csqcPolyClear,
+  csqcPolyRows,
+} from "./cl_csqc_poly.ts";
 import {
   csqcInputClear,
   csqcInputFromGlobals,
@@ -161,6 +167,7 @@ import {
   csqcView,
   csqcViewAddEntities,
   csqcViewBeginFrame,
+  csqcViewBindTarget,
   csqcViewClearScene,
   csqcViewEndFrame,
   csqcViewProject,
@@ -194,8 +201,17 @@ import {
   VF_SIZE,
   VF_SIZE_X,
   VF_SIZE_Y,
+  VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
+  VF_VRBASEORIENTATION,
 } from "./cl_csqc_view.ts";
+import {
+  csqcTargetClear,
+  VF_ENVMAP,
+  VF_RT_DESTCOLOUR0,
+  VF_RT_SOURCECOLOUR,
+} from "./cl_csqc_target.ts";
+import { csqcSkinRows } from "./cl_csqc_skin.ts";
 import {
   csqcNet,
   csqcNetClear,
@@ -953,6 +969,7 @@ function csqcSetCanvas(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_clearscene
  */
 function pfClClearscene(): void {
+  csqcPolyClear();
   csqcViewClearScene(drawGetVirtualWidth(), drawGetVirtualHeight());
 }
 
@@ -1055,7 +1072,43 @@ function pfClSetproperty(): void {
     case VF_AFOV:
       v.afov = f;
       break;
+    case VF_SKYROOM_CAMERA:
+      // FTEQW: the skyroom is drawn from this place, whatever the map says,
+      // turned by an optional axis and angle
+      clFrame.skycamera.set(a);
+      if (qcvm.prArgc >= 4) {
+        clFrame.skyspin.set(prGlobalVector(OFS_PARM2));
+        clFrame.skyspin[3] = prGlobalFloat(OFS_PARM3);
+      } else {
+        clFrame.skyspin.fill(0);
+      }
+      clFrame.skycameraon = true;
+      break;
+    case VF_RT_DESTCOLOUR0:
+      csqcViewBindTarget(
+        prGlobalString(OFS_PARM1),
+        qcvm.prArgc >= 4,
+        qcvm.prArgc >= 3 ? prGlobalFloat(OFS_PARM2) : 1,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[0] : 0,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[1] : 0,
+      );
+      break;
+    case VF_VRBASEORIENTATION:
+      clFrame.vrbaseangles.set(a);
+      clFrame.vrbaseorigin.set(prGlobalVector(OFS_PARM2));
+      clFrame.vrbaseknown = true;
+      break;
     default:
+      if (prop >= VF_RT_SOURCECOLOUR && prop <= VF_ENVMAP) {
+        // nothing here samples them, or draws into more than one target
+        if (v.targetsIgnored === false) {
+          v.targetsIgnored = true;
+          conPrintf(
+            "setviewprop: only VF_RT_DESTCOLOUR0 is drawn into or from\n",
+          );
+        }
+        break;
+      }
       conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
       break;
   }
@@ -1148,6 +1201,12 @@ function pfClGetproperty(): void {
       break;
     case VF_MAXDIST:
       ret[0] = cvarVariableValue("gl_farclip");
+      break;
+    case VF_SKYROOM_CAMERA:
+      if (clFrame.skycameraon) ret.set(clFrame.skycamera);
+      break;
+    case VF_VRBASEORIENTATION:
+      if (clFrame.vrbaseknown) ret.set(clFrame.vrbaseangles);
       break;
     case VF_CL_VIEWANGLES:
       ret.set(cl.viewangles);
@@ -1271,15 +1330,15 @@ const csqcRows: [string, Builtin, number][] = [
   ["precache_pic", pfClPrecachePic, 317],
   ["drawgetimagesize", pfClDrawgetimagesize, 318],
   ["freepic", pfClFreepic, 319],
-  ["drawcharacter", pfClDrawcharacter, 320],
-  ["drawrawstring", pfClDrawrawstring, 321],
-  ["drawpic", pfClDrawpic, 322],
-  ["drawfill", pfClDrawfill, 323],
+  ["drawcharacter", csqcDrawFlagged(pfClDrawcharacter, 6, OFS_PARM5), 320],
+  ["drawrawstring", csqcDrawFlagged(pfClDrawrawstring, 6, OFS_PARM5), 321],
+  ["drawpic", csqcDrawFlagged(pfClDrawpic, 6, OFS_PARM5), 322],
+  ["drawfill", csqcDrawFlagged(pfClDrawfill, 5, OFS_PARM4), 323],
   ["drawsetcliparea", pfClDrawsetcliparea, 324],
   ["drawresetcliparea", drawResetClipping, 325],
-  ["drawstring", pfClDrawstring, 326],
+  ["drawstring", csqcDrawFlagged(pfClDrawstring, 6, OFS_PARM5), 326],
   ["stringwidth", pfClStringwidth, 327],
-  ["drawsubpic", pfClDrawsubpic, 328],
+  ["drawsubpic", csqcDrawFlagged(pfClDrawsubpic, 8, OFS_PARM7), 328],
   ["getstati", pfClGetstati, 330],
   ["getstatf", pfClGetstatf, 331],
   ["getstats", pfClGetstats, 332],
@@ -1333,6 +1392,8 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcPolyRows,
+      csqcSkinRows,
       csqcDeltaRows,
       csqcUriRows,
       csqcSkelRows,
@@ -1645,6 +1706,10 @@ function clClearCSProgs(): void {
   csqcUriClear();
   csqcFxClear();
   csqcInputClear();
+  csqcPolyClear();
+  scenePolyClear();
+  csqcTargetClear();
+  clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
