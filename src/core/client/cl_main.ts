@@ -1248,6 +1248,15 @@ function clLinkPacketEntities(frac: number): void {
     // Mark as updated this frame
     ent.msgtime = cl.mtime[0];
 
+    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    if (
+      clState.csqcDeltaUpdate !== null &&
+      clState.csqcDeltaUpdate(ent, s1.number)
+    ) {
+      ent.forcelink = false;
+      continue;
+    }
+
     // particle trails
     const trailEffect = clEntityTrailEffect(s1.number);
     if (
@@ -1504,6 +1513,14 @@ function clLinkPlayers(frac: number): void {
       continue;
     }
 
+    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    if (
+      clState.csqcDeltaUpdate !== null &&
+      clState.csqcDeltaUpdate(ent, j + 1)
+    ) {
+      continue;
+    }
+
     // object list is full. QW breaks here; continue so a view entity in
     // a later slot is still filled in for rMirror.
     if (clState.clNumvisedicts >= MAX_VISEDICTS) {
@@ -1528,6 +1545,7 @@ export function clRelinkEntities(): void {
   const frac = clLerpPoint();
 
   clState.clNumvisedicts = 0;
+  if (clState.csqcDeltaStart !== null) clState.csqcDeltaStart();
 
   // interpolate player info
   for (let i = 0; i < 3; i++) {
@@ -1651,6 +1669,15 @@ export function clRelinkEntities(): void {
       ent.angles[1] = bobjrotate;
     }
 
+    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    if (
+      clState.csqcDeltaUpdate !== null && i !== cl.viewentity &&
+      clState.csqcDeltaUpdate(ent, i)
+    ) {
+      ent.forcelink = false;
+      continue;
+    }
+
     if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
       clParticles.entityParticles(ent);
     }
@@ -1741,6 +1768,7 @@ export function clRelinkEntities(): void {
   if (usePacketEntities) {
     clLinkPacketEntities(frac);
   }
+  if (clState.csqcDeltaEnd !== null) clState.csqcDeltaEnd();
   clEmitStatics();
 }
 
