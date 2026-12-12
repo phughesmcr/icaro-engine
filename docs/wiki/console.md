@@ -30,6 +30,7 @@ do; `seta` from Quakespasm-Spiked.
 | Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`) | IW | done | #856 |
 | Completion lists in columns, `con_maxcols` | IW | done | #900 |
 | Tab completion of command arguments | QS, IW | partial | none for `game`, `load`, `save` or `sky` |
+| `vid_fullscreen`, `vid_windowed` | IW, QS | done | commands, not cvars: a browser allows fullscreen only from a user gesture, so from a config file they may be refused; the `vid_describe*`, `vid_nummodes`, `vid_testmode`, `vid_forcemode`, `cd`, `envmap` and `joyadvancedupdate` stay absent (no video modes or CD drive in a browser) |
 | `scr_conwidth` | QS, IW | missing | there is `scr_conscale` |
 | `if` | FTE | missing | LibreQuake's configs use it; prints a harmless message |
 | `serverinfo` | id, QSS, FTE | missing | as `if` |
