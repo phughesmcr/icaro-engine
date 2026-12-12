@@ -582,6 +582,21 @@ export const prClientQcextensions: readonly QcExtension[] = [
   ...prQcextensions,
   qcExtension("DP_GFX_FONTS", [356, 357]),
   qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
+  // the client's common builtins (cl_csqc_common.ts)
+  qcExtension("DP_QC_STRINGBUFFERS", [
+    460,
+    461,
+    462,
+    463,
+    464,
+    465,
+    466,
+    467,
+    468,
+    469,
+  ]),
+  qcExtension("DP_QC_CRC16", [494]),
+  qcExtension("DP_QC_URI_ESCAPE", [510, 511]),
 ];
 
 const prQcextensionIndex = new Map<string, QcExtension>(

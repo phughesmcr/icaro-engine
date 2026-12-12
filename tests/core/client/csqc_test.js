@@ -3084,7 +3084,7 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
   );
   assertEqual(
     clientOnly.map((e) => e.name).join(" "),
-    "DP_GFX_FONTS FTE_QC_CUSTOMSKINS",
+    "DP_GFX_FONTS FTE_QC_CUSTOMSKINS DP_QC_STRINGBUFFERS DP_QC_CRC16 DP_QC_URI_ESCAPE",
   );
   const g = load({
     CSQC_DrawHud: [],
@@ -3093,8 +3093,14 @@ Deno.test("csqc checkextension answers from the client's list, and offers a name
       ["checkextension", "FTE_QC_CUSTOMSKINS"],
       ["checkextension", "DP_QC_ETOS"],
       ["checkextension", "NO_SUCH_EXTENSION"],
+      ["checkextension", "DP_QC_STRINGBUFFERS"],
+      ["checkextension", "DP_QC_CRC16"],
+      ["checkextension", "DP_QC_URI_ESCAPE"],
     ],
   });
+  assertEqual(g("r4"), 1, "DP_QC_STRINGBUFFERS");
+  assertEqual(g("r5"), 1, "DP_QC_CRC16");
+  assertEqual(g("r6"), 1, "DP_QC_URI_ESCAPE");
   assertEqual(g("r0"), 1, "DP_GFX_FONTS");
   assertEqual(g("r1"), 1, "FTE_QC_CUSTOMSKINS");
   assertEqual(g("r2"), 1, "a name of the server's list");
