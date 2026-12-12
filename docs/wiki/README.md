@@ -16,6 +16,7 @@ reference engines, what is open and what is planned.
 | [sound](sound.md) | [base-content](base-content.md) |
 | [model](model.md) | [perf](perf.md) |
 | [platform](platform.md) | [codebase](codebase.md) |
+| [cvars](cvars.md) | |
 
 ## Reading a page
 

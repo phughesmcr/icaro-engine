@@ -35,12 +35,12 @@ function assertTrustedSender(event, allowedOrigin) {
 }
 
 /**
- * Registers the 7 narrow IPC handlers on Electron's ipcMain, enforcing sender
+ * Registers the 8 narrow IPC handlers on Electron's ipcMain, enforcing sender
  * origin checks and routing storage/settings operations to desktop/store.js.
  */
 export function Desktop_RegisterIpc(
   ipcMain,
-  { allowedOrigin, bootConfig, store },
+  { allowedOrigin, bootConfig, store, conDebug = false },
 ) {
   const handle = (channel, fn) => {
     ipcMain.handle(channel, (event, ...args) => {
@@ -74,6 +74,13 @@ export function Desktop_RegisterIpc(
 
   handle(DESKTOP_IPC_CHANNELS.storeRemove, async (key) => {
     await store.remove(key);
+  });
+
+  // -condebug only: the log is the one file the page may write, and without
+  // the flag it can write nothing
+  handle(DESKTOP_IPC_CHANNELS.logAppend, (text) => {
+    if (conDebug !== true) throw new Error("-condebug is off");
+    store.appendConsoleLog(text);
   });
 
   return () => {
@@ -149,16 +156,26 @@ export async function Desktop_StartHost({
     trustedCertHashes: parsed.trustedCertHashes,
   };
 
+  const conDebug = parsed.argv.includes("-condebug");
+  if (conDebug) {
+    try {
+      store.resetConsoleLog();
+    } catch {
+      console.warn("Error: Unable to create log file " + store.logPath);
+    }
+  }
+
   const unregisterIpc = Desktop_RegisterIpc(electron.ipcMain, {
     allowedOrigin,
     bootConfig,
     store,
+    conDebug,
   });
 
   let win = new electron.BrowserWindow({
     title: "Icaro Engine",
-    width: 1280,
-    height: 800,
+    width: parsed.width ?? 1280,
+    height: parsed.height ?? 800,
     backgroundColor: "#000000",
     autoHideMenuBar: true,
     webPreferences,

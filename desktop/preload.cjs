@@ -14,6 +14,7 @@ const CHANNELS = Object.freeze({
   storeGet: "icaro:store-get",
   storePut: "icaro:store-put",
   storeRemove: "icaro:store-remove",
+  logAppend: "icaro:log-append",
 });
 
 contextBridge.exposeInMainWorld(
@@ -36,5 +37,6 @@ contextBridge.exposeInMainWorld(
       return ipcRenderer.invoke(CHANNELS.storePut, String(key), bytes);
     },
     storeRemove: (key) => ipcRenderer.invoke(CHANNELS.storeRemove, String(key)),
+    logAppend: (text) => ipcRenderer.invoke(CHANNELS.logAppend, String(text)),
   }),
 );

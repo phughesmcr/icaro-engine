@@ -9,6 +9,7 @@
  * @module
  */
 
+import { conDebugPort } from "../../platform/ports/condebug_port.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
   key_console,
@@ -440,6 +441,10 @@ export class ConsoleHost {
     const msg = args.length === 1 ?
       String(args[0]) :
       sprintf(args[0], ...args.slice(1));
+
+    // log all messages to file (-condebug), before the initialized gate
+    const logSink = conDebugPort.sink;
+    if (logSink !== null) logSink(msg);
 
     if (this.state.conInitialized === false) {
       return;

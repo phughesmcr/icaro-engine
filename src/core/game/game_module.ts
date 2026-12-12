@@ -369,6 +369,8 @@ export interface ClientAssets {
   readonly fullLightModels: readonly string[];
   /** The default of r_nolerp_list: models whose frames aren't blended */
   readonly noLerpModels: readonly string[];
+  /** The default of r_noshadow_list: models that cast no shadow with r_shadows */
+  readonly noShadowModels: readonly string[];
   /** The picture drawTransPicTranslate recolours */
   readonly translatedPic: string | null;
 }

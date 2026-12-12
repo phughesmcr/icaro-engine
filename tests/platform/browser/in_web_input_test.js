@@ -2605,3 +2605,61 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
     if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
   }
 });
+
+Deno.test("vid_fullscreen asks the page for fullscreen and vid_windowed leaves it", async () => {
+  const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
+  Object.defineProperty(globalThis, "screen", {
+    configurable: true,
+    value: { orientation: { lock: () => Promise.resolve() } },
+  });
+
+  await withFakeDom(async (dom) => {
+    touch.touchInit(document.body);
+    dom.document.fullscreenElement = null;
+    dom.document.fire("fullscreenchange", {}); // reset state left by other tests
+
+    assertEqual(cmd.cmdExists("vid_fullscreen"), true, "vid_fullscreen");
+    assertEqual(cmd.cmdExists("vid_windowed"), true, "vid_windowed");
+
+    let entered = 0;
+    let left = 0;
+    const root = {
+      requestFullscreen() {
+        entered++;
+        dom.document.fullscreenElement = root;
+        return Promise.resolve();
+      },
+    };
+    dom.document.documentElement = root;
+    dom.document.exitFullscreen = () => {
+      left++;
+      dom.document.fullscreenElement = null;
+      return Promise.resolve();
+    };
+
+    try {
+      cmd.cbufAddText("vid_fullscreen\n");
+      cmd.cbufExecute();
+      await flush();
+      assertEqual(entered, 1, "vid_fullscreen enters fullscreen");
+
+      cmd.cbufAddText("vid_windowed\n");
+      cmd.cbufExecute();
+      await flush();
+      assertEqual(left, 1, "vid_windowed leaves it");
+
+      // Already windowed: nothing to exit
+      cmd.cbufAddText("vid_windowed\n");
+      cmd.cbufExecute();
+      await flush();
+      assertEqual(left, 1, "vid_windowed in a window does nothing");
+    } finally {
+      dom.document.fullscreenElement = null;
+      dom.document.fire("fullscreenchange", {});
+      delete dom.document.documentElement;
+      delete dom.document.exitFullscreen;
+      if (savedScreen) Object.defineProperty(globalThis, "screen", savedScreen);
+      else delete globalThis.screen;
+    }
+  });
+});
