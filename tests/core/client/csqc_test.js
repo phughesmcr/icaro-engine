@@ -100,6 +100,15 @@ import {
 } from "../../../src/core/client/cl_pred.ts";
 import { shellPort } from "../../../src/platform/ports/shell_port.ts";
 import {
+  csqcFontClear,
+  csqcFontDraw,
+  csqcFontFind,
+  csqcFontLoad,
+  csqcFontSetBackend,
+  csqcFontWidth,
+} from "../../../src/core/client/cl_csqc_font.ts";
+import { d2dBeginFrame } from "../../../src/core/draw/draw2d.ts";
+import {
   clClearStuffText,
   clIcaro,
   clParseStuffText,
@@ -139,7 +148,11 @@ import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import { prProfile, prSetStringsData } from "../../../src/core/progs/progs.ts";
 import { msgReadByte, SizeBuf } from "../../../src/core/common/common.ts";
 import { comAddVirtualFile, comLoadFile } from "../../../src/core/pak/pak.ts";
-import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
+import {
+  pr_checkextension,
+  prClientQcextensions,
+  prQcextensions,
+} from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import { netMessage } from "../../../src/platform/net/net_framing.ts";
@@ -158,8 +171,11 @@ import {
   key_menu,
 } from "../../../src/platform/ports/input_port.ts";
 import {
+  KEY_BINDMAPS,
   keybindings,
   keyKeynumToString,
+  keyLayerMaps,
+  keyLayers,
 } from "../../../src/core/keys/key_tables.ts";
 import { keyEvent } from "../../../src/core/keys/keys.ts";
 import { inAttack } from "../../../src/core/client/cl_input.ts";
@@ -192,6 +208,13 @@ import {
 } from "../../../src/games/quake/gl_screen_hud.ts";
 import { sbarState } from "../../../src/games/quake/sbar_state.ts";
 import { STAT_HEALTH } from "../../../src/games/quake/quakedef.ts";
+import { withWorkletSound } from "../../support/fake_audio.js";
+import { csqcListener } from "../../../src/core/client/cl_csqc_fx.ts";
+import {
+  sReverbPicked,
+  sReverbSelect,
+} from "../../../src/core/sound/snd_reverb.ts";
+import { sStreamQueued } from "../../../src/core/sound/snd_stream.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
@@ -209,10 +232,20 @@ const BUILTINS = {
   keynumtostring: 340,
   stringtokeynum: 341,
   getkeybind: 342,
+  setkeybind: 630,
+  getbindmaps: 631,
+  setbindmaps: 632,
   isdemo: 349,
+  SetListener: 351,
   isserver: 350,
   serverkey: 354,
   findkeysforcommand: 521,
+  fopen: 110,
+  fclose: 111,
+  fgets: 112,
+  fputs: 113,
+  search_begin: 444,
+  search_getsize: 446,
   break: 6,
   cvar: 45,
   localcmd: 46,
@@ -240,7 +273,22 @@ const BUILTINS = {
   releasecustomskin: 379,
   renderscene: 304,
   getproperty: 309,
+  strtrim: 0,
+  digest_hex: 639,
+  callfunction: 605,
+  isfunction: 607,
+  checkbuiltin: 0,
+  builtin_find: 100,
+  registercvar: 93,
+  buf_create: 460,
+  bufstr_add: 468,
+  bufstr_get: 466,
+  checkextension: 99,
   fixme: 999,
+  // by name: no number of their own
+  queueaudio: 0,
+  getqueuedaudiotime: 0,
+  setup_reverb: 0,
 };
 
 const COUNTERS = [
@@ -1453,6 +1501,53 @@ Deno.test("csqc builtins: key names, bindings and server keys", () => {
   assertEqual(results[9], cls.demoplayback ? "1" : "0");
 });
 
+Deno.test("csqc builtins: setkeybind writes the program's own layer, which unloads with it", () => {
+  const savedBind = keybindings[113];
+  keybindings[113] = "+csqcplayer";
+  try {
+    const show = (name, ...args) => [
+      [name, ...args],
+      ["print", { prev: "s" }],
+      ["print", "|"],
+    ];
+    const g = load({
+      CSQC_DrawHud: [],
+      CSQC_Init: [
+        ["setkeybind", { f: 113 }, "+csqcprogram"], // r0
+        ["setkeybind", { f: 100 }, "+csqcmap2", { f: 2 }], // r1
+        ["setkeybind", { f: 27 }, "quit"], // r2: Escape
+        ["setkeybind", { f: 101 }, "x", { f: 0 }, { f: 1 }], // r3: modifier
+        ["setkeybind", { f: 102 }, "y", { f: 99 }], // r4: map 0
+        ["getbindmaps"], // r5
+        ["setbindmaps", { v: [2, 99, 0] }], // r6
+        ...show("getkeybind", { f: 113 }),
+        ...show("getkeybind", { f: 100 }, { f: 2 }),
+      ],
+    });
+    assertEqual(g("r0"), 1);
+    assertEqual(g("r1"), 1);
+    assertEqual(g("r2"), 0, "Escape cannot be bound");
+    assertEqual(g("r3"), 0, "a modifier is not supported");
+    assertEqual(g("r4"), 1, "a map out of range is map 0");
+    assertEqual(g("r5"), 0, "getbindmaps' first map");
+    assertEqual(keyLayers[0][113], "+csqcprogram");
+    assertEqual(keyLayers[2][100], "+csqcmap2");
+    assertEqual(keyLayers[0][102], "y");
+    assertEqual(keyLayers[0][27], null);
+    assertEqual(keyLayers[0][101], null);
+    assertEqual(keybindings[113], "+csqcplayer", "the player's bind is kept");
+    assertEqual(keyLayerMaps.join(), "2,0", "setbindmaps: 99 is map 0");
+    assertEqual(keyLayers.length, KEY_BINDMAPS);
+  } finally {
+    clShutdownCSProgs();
+    keybindings[113] = savedBind;
+  }
+  assertEqual(keyLayers[0][113], null, "the layer unloads with the program");
+  assertEqual(keyLayers[2][100], null);
+  assertEqual(keyLayerMaps.join(), "0,1", "the bind maps are the default");
+  assertEqual(keybindings[113], savedBind);
+});
+
 Deno.test("csqc builtins: objerror prints and the program carries on, error is a program error", () => {
   const g = load({
     CSQC_DrawHud: [],
@@ -1480,6 +1575,109 @@ Deno.test("csqc builtins: objerror prints and the program carries on, error is a
   assert(out.includes("csqctest boom"), out);
   assert(clQcvm.progs === null && clHasCSQCHud() === false, "still loaded");
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
+});
+
+// audio: queueaudio, getqueuedaudiotime and setup_reverb (cl_csqc_audio.ts)
+
+/** A string whose bytes are those of a typed array, as a program holds them */
+function bytesString(array) {
+  return String.fromCharCode(...new Uint8Array(array.buffer));
+}
+
+Deno.test("csqc audio: queueaudio's codes", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["queueaudio", 8000, 1, -16, "abcd", 2],
+      ["queueaudio", 0, 1, -16, "abcd", 2],
+      ["queueaudio", 8000, 3, -16, "abcd", 2],
+      ["queueaudio", 8000, 1, 24, "abcd", 2],
+      ["getqueuedaudiotime"],
+    ],
+  });
+  try {
+    // with no sound running the audio plays to no one, as if it played
+    assertEqual(g("r0"), 1);
+    assertEqual(g("r1"), -1);
+    assertEqual(g("r2"), -1);
+    assertEqual(g("r3"), -2);
+    assertEqual(g("r4"), 0);
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+// each error shuts the server down, so each is a test that maps first
+for (
+  const call of [
+    ["queueaudio", 8000, 1, -16, 0x7fffff, 2],
+    ["queueaudio", 8000, 1, -16, -1, 2],
+    ["setup_reverb", { f: 3 }, 0x7fffff, 108],
+    ["setup_reverb", { f: 3 }, "abcd", 0x7fffff],
+    ["setup_reverb", { f: 3 }, "abcd", -4],
+  ]
+) {
+  Deno.test(`csqc audio: ${call[0]} refuses a pointer outside the program ${JSON.stringify(call.slice(1))}`, async () => {
+    await headlessMap(GD_BASE_MAPS.hub);
+    let thrown = null;
+    const out = captured(() => {
+      try {
+        load({ CSQC_DrawHud: [], CSQC_Init: [call] });
+      } catch (e) {
+        thrown = e;
+      }
+    });
+    assert(/Program error/.test(String(thrown)), `${call[0]}: ${thrown}`);
+    assert(/invalid pointer/.test(out), `${call[0]}: ${out}`);
+    assert(clQcvm.progs === null, "still loaded");
+  });
+}
+
+Deno.test("csqc audio: queued audio reaches the stream and a program's reverb is its own", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const reverb = new Float32Array(27);
+  reverb.set([1, 0, 0.3, 0, 0, 1.5, 1, 0, 0.5, 0.01, 0, 0, 0, 1, 0.01]);
+  await withWorkletSound(async (ctx) => {
+    const g = load({
+      CSQC_DrawHud: [],
+      CSQC_Init: [
+        ["queueaudio", 8000, 1, 8, "\x80\xc0\x40\x80", 4],
+        ["setup_reverb", { f: 3 }, bytesString(reverb), 108],
+        [
+          "SetListener",
+          { v: [1, 2, 3] },
+          { v: [1, 0, 0] },
+          { v: [0, -1, 0] },
+          { v: [0, 0, 1] },
+          { f: 3 },
+        ],
+      ],
+    });
+    try {
+      assertEqual(g("r0"), 1);
+      assertEqual(csqcListener.reverb, 3);
+      assertEqual(csqcListener.defined, true);
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const node = ctx.workletNodes.find((n) => n.name === "icaro-snd-stream");
+      assert(node !== undefined, "no stream");
+      assertEqual(node.messages.length, 1);
+      assertEqual(node.messages[0].chunk.data.length, 8);
+      assertEqual(node.messages[0].chunk.data[2], 0.5);
+      assertEqual(sStreamQueued(), 4 / 8000);
+
+      // the slot the program set up is heard when the listener names it
+      sReverbSelect(csqcListener.reverb);
+      assertEqual(sReverbPicked(), 3);
+    } finally {
+      clShutdownCSProgs();
+    }
+    // and all of it goes with the program
+    assertEqual(csqcListener.reverb, 0);
+    assertEqual(sStreamQueued(), 0);
+    sReverbSelect(3);
+    assertEqual(sReverbPicked(), 0);
+  });
 });
 
 // the scene: CSQC_UpdateView and its builtins (cl_csqc_view.ts)
@@ -2868,6 +3066,234 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
   }
 });
 
+Deno.test("csqc common builtins: bound by number and by name, and print what they return", () => {
+  const out = runInit([
+    ["strtrim", "  trimmed  "],
+    ["print", { prev: true }],
+    ["digest_hex", "MD5", "abc"],
+    ["print", { prev: true }],
+    ["buf_create"],
+    ["bufstr_add", { prev: "f" }, "kept", { f: 1 }],
+    ["bufstr_get", { f: 1 }, { f: 0 }],
+    ["print", { prev: true }],
+  ], false).out;
+  assert(out.includes("trimmed"), out);
+  assert(!out.includes(" trimmed"), "strtrim left the space: " + out);
+  assert(out.includes("900150983cd24fb0d6963f7d28e17f72"), out);
+  assert(out.includes("kept"), out);
+});
+
+Deno.test("csqc common builtins: callfunction, isfunction and builtin_find", () => {
+  const read = load({
+    CSQC_Init: [
+      ["callfunction", "CSQC_DrawHud"],
+      ["callfunction", "no_such_function"],
+      ["isfunction", "CSQC_DrawHud"],
+    ],
+    CSQC_DrawHud: [],
+  });
+  try {
+    assertEqual(read("n_hud"), 1, "callfunction ran the function once");
+    assertEqual(read("result"), 1, "isfunction found it");
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  const number = (name) => {
+    const r = load({
+      CSQC_Init: [["builtin_find", name]],
+      CSQC_DrawHud: [],
+    });
+    try {
+      return r("result");
+    } finally {
+      clShutdownCSProgs();
+    }
+  };
+  assertEqual(number("digest_hex"), 639, "a numbered builtin");
+  assertEqual(number("bufstr_get"), 466, "another");
+  assertEqual(number("sendevent"), 359, "another row's");
+  assertEqual(number("no_such_builtin"), 0, "none");
+});
+
+Deno.test("csqc common builtins: registercvar makes a cvar once, and not past the cap", () => {
+  const names = ["csqctest_cv1", "bind", "a b", ""];
+  load({
+    CSQC_Init: [
+      ["registercvar", "csqctest_cv1", "7"],
+      ["registercvar", "csqctest_cv1", "9"],
+      ...names.slice(1).map((n) => ["registercvar", n, "1"]),
+    ],
+    CSQC_DrawHud: [],
+  });
+  try {
+    assertEqual(cvarVariableString("csqctest_cv1"), "7", "made once, as given");
+    assert(cmdFindCommand("bind") !== null, "bind is still a command");
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc file builtins: a program writes, reads and loses open files at unload, and its path can't leave data/", () => {
+  const stored = () => {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      keys.push(localStorage.key(i));
+    }
+    return keys.filter((key) => key.endsWith("data/csqctest.txt"));
+  };
+  localStorage.clear();
+  let out;
+  try {
+    out = captured(() => {
+      load({
+        CSQC_DrawHud: [],
+        CSQC_Init: [
+          ["print", "^"],
+          ["fopen", "csqctest.txt", { f: 2 }],
+          ["fputs", { f: 1 }, "hello\nworld\n"],
+          ["fclose", { f: 1 }],
+          ["fopen", "csqctest.txt", { f: 0 }],
+          ["fgets", { f: 1 }],
+          ["print", { prev: "s" }],
+          ["print", "|"],
+          ["fclose", { f: 1 }],
+          ["fopen", "../csqctest.txt", { f: 2 }],
+          ["ftos", { prev: "f" }],
+          ["print", { prev: "s" }],
+          ["print", "|"],
+          ["search_begin", "no/such/*", { f: 0 }, { f: 1 }],
+          ["ftos", { prev: "f" }],
+          ["print", { prev: "s" }],
+          // left open: the unload saves it
+          ["fopen", "csqctest.txt", { f: 1 }],
+          ["fputs", { f: 1 }, "late\n"],
+        ],
+      });
+    });
+    assertEqual(
+      out.split("^")[1].split("|").slice(0, 3).join("|"),
+      "hello|qcfopen: Access denied: ../csqctest.txt\n-1|-1",
+    );
+  } finally {
+    clShutdownCSProgs();
+  }
+  assertEqual(stored().length, 1);
+  assertEqual(localStorage.getItem(stored()[0]), "hello\nworld\nlate\n");
+  localStorage.clear();
+});
+
+Deno.test("csqc file builtins: a downloaded program writes only under data/csqc/<hash>/", () => {
+  const p = program({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["fopen", "dl.txt", { f: 2 }],
+      ["fputs", { f: 1 }, "mine\n"],
+      ["fclose", { f: 1 }],
+      ["fopen", "../dl.txt", { f: 2 }],
+    ],
+  });
+  const hex = (comBlockChecksum(new Uint8Array(p.data)) >>> 0).toString(16);
+  localStorage.clear();
+  try {
+    captured(() => {
+      assert(
+        clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null, true),
+        "the program didn't load",
+      );
+    });
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      keys.push(localStorage.key(i));
+    }
+    assertEqual(keys.length, 1);
+    assert(
+      keys[0].endsWith("data/csqc/" + hex + "/dl.txt"),
+      "written under its own folder: " + keys[0],
+    );
+    assertEqual(localStorage.getItem(keys[0]), "mine\n");
+  } finally {
+    clShutdownCSProgs();
+    localStorage.clear();
+  }
+});
+
+Deno.test("csqc fonts: loadfont makes a slot findfont finds, drawn from the file's glyphs once it has loaded", async () => {
+  const made = [];
+  let finish = null;
+  csqcFontSetBackend({
+    load: (_bytes, family) =>
+      new Promise((resolve) => {
+        finish = () => resolve(true);
+        made.push(family);
+      }),
+    glyph: (_family, px, code) => ({
+      width: 4,
+      height: 4,
+      left: 0,
+      top: 4,
+      advance: px / 2 + (code === 105 ? -2 : 0),
+      rgba: new Uint8Array(64),
+    }),
+    ascent: (_family, px) => px,
+  });
+  try {
+    comAddVirtualFile("fonts/test.ttf", new Uint8Array([1, 2, 3]));
+    assertEqual(csqcFontFind("mono"), -1, "none yet");
+    const slot = csqcFontLoad("mono", "fonts/test", "16 32 scale=2", -1);
+    assertEqual(slot, 1, "the first free slot");
+    assertEqual(csqcFontFind("mono"), slot, "found by name");
+    assertEqual(csqcFontWidth(slot, 16, 16, "ab", 0), -1, "not loaded yet");
+    d2dBeginFrame(320, 200);
+    assert(
+      !csqcFontDraw(slot, 0, 0, 16, 16, "ab", [1, 1, 1], 1, 0),
+      "falls back",
+    );
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    assertEqual(csqcFontWidth(slot, 16, 16, "ab", 0), 16, "two 8 px glyphs");
+    assertEqual(csqcFontWidth(slot, 32, 16, "ab", 0), 32, "scaled by width");
+    assertEqual(
+      csqcFontWidth(slot, 16, 16, "\u0001ab", 1),
+      16,
+      "prefix skipped",
+    );
+    assertEqual(csqcFontWidth(slot, 16, 16, "i", 0), 6, "its own advance");
+    assert(csqcFontDraw(slot, 0, 0, 16, 16, "ab", [1, 1, 1], 1, 0), "drawn");
+    assertEqual(
+      csqcFontLoad("mono", "fonts/test", "8", -1),
+      slot,
+      "same name, same slot",
+    );
+    assertEqual(
+      csqcFontLoad("x", "fonts/nofile", "8", 5),
+      5,
+      "a missing file still takes the slot",
+    );
+    assertEqual(
+      csqcFontWidth(5, 8, 8, "a", 0),
+      -1,
+      "and draws the character set",
+    );
+    assertEqual(
+      csqcFontWidth(0, 8, 8, "a", 0),
+      -1,
+      "slot 0 is the character set",
+    );
+    // a program loaded again finds the face and its glyphs, not a second family
+    csqcFontClear();
+    assertEqual(csqcFontFind("mono"), -1, "cleared");
+    assertEqual(csqcFontLoad("mono", "fonts/test", "16 32", -1), 1);
+    assertEqual(made.length, 1, "the face is loaded once");
+    assertEqual(csqcFontWidth(1, 16, 16, "ab", 0), 16, "ready at once");
+  } finally {
+    csqcFontClear();
+    csqcFontSetBackend(null);
+  }
+  assertEqual(csqcFontFind("mono"), -1, "cleared");
+});
+
 Deno.test("csqc skins: loadcustomskin ids are held until released, and a name is shared", () => {
   comAddVirtualFile(
     "skins/shared.skin",
@@ -3044,4 +3470,43 @@ Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", a
     at(2000.5);
     sent(() => assertEqual(send("game.example:4455", "x"), 4, "CLOGGED"));
   });
+});
+
+Deno.test("csqc checkextension answers from the client's list, and offers a name only while its builtins are bound", () => {
+  const clientOnly = prClientQcextensions.filter((e) =>
+    prQcextensions.includes(e) === false
+  );
+  assertEqual(
+    clientOnly.map((e) => e.name).join(" "),
+    "DP_GFX_FONTS FTE_QC_CUSTOMSKINS",
+  );
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["checkextension", "DP_GFX_FONTS"],
+      ["checkextension", "FTE_QC_CUSTOMSKINS"],
+      ["checkextension", "DP_QC_ETOS"],
+      ["checkextension", "NO_SUCH_EXTENSION"],
+    ],
+  });
+  assertEqual(g("r0"), 1, "DP_GFX_FONTS");
+  assertEqual(g("r1"), 1, "FTE_QC_CUSTOMSKINS");
+  assertEqual(g("r2"), 1, "a name of the server's list");
+  assertEqual(g("r3"), 0, "an unknown name");
+  // every builtin a client-list name promises is bound in the client's VM
+  prSwitchQCVM(clQcvm);
+  try {
+    for (const ext of clientOnly) {
+      for (const n of ext.builtins) {
+        const b = clQcvm.prBuiltins[n];
+        assertEqual(
+          b !== undefined && b !== clQcvm.prBuiltins[0],
+          true,
+          ext.name + " #" + n + " is bound",
+        );
+      }
+    }
+  } finally {
+    prSwitchQCVM(null);
+  }
 });

@@ -37,7 +37,12 @@ import {
 } from "../console/console.ts";
 import { gameClientState } from "../game/game_client.ts";
 import { keyState } from "./key_state.ts";
-import { keybindings, keyLines } from "./key_tables.ts";
+import {
+  keybindings,
+  keyLayerMaps,
+  keyLayers,
+  keyLines,
+} from "./key_tables.ts";
 import {
   HISTORY_STORAGE_KEY,
   type KeyHistoryDefaultStore,
@@ -114,7 +119,7 @@ const defaultMenuHooks: KeyMenuHooks = {
 /** Single default `KeySystem` instance backing the C-named `Key_*` facade. */
 export const defaultKeySystem: KeySystem = new KeySystem({
   state: keyState,
-  tables: { keyLines, keybindings },
+  tables: { keyLines, keybindings, layers: keyLayers, layerMaps: keyLayerMaps },
   conState,
   cbufAddText,
   addCommand: cmdAddCommand,

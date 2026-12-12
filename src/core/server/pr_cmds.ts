@@ -85,8 +85,6 @@ import {
   edAlloc,
   edFindFieldOffset,
   edFree,
-  edPrintEdicts,
-  edPrintNum,
   prExtfields,
 } from "../progs/pr_edict.ts";
 import {
@@ -166,7 +164,12 @@ import {
   TEDP_PARTICLERAIN,
   TEDP_PARTICLESNOW,
 } from "../common/protocol_defs.ts";
-import { type Builtin, prGlobalStruct, qcvm } from "../progs/progs_state.ts";
+import {
+  type Builtin,
+  prGlobalStruct,
+  qcvm,
+  svQcvm,
+} from "../progs/progs_state.ts";
 import { prParmKey } from "./progdefs.ts";
 import { serverContext, svServer } from "../host/server_context.ts";
 import {
@@ -252,6 +255,7 @@ import {
   pfVtos,
   prClearQCTokens,
 } from "../progs/pr_builtins.ts";
+import { pfCoredump, pfEprint } from "../progs/pr_common.ts";
 
 // BUILT-IN FUNCTIONS
 
@@ -1063,16 +1067,6 @@ function pfPrecacheModel(): void {
 
     prRunError("PF_precache_model: overflow");
   }
-}
-
-/** @see WinQuake/pr_cmds.c PF_coredump */
-function pfCoredump(): void {
-  edPrintEdicts();
-}
-
-/** @see WinQuake/pr_cmds.c PF_eprint */
-function pfEprint(): void {
-  edPrintNum(prGlobalEdictNum(OFS_PARM0));
 }
 
 /**
@@ -2182,7 +2176,7 @@ export function prInitProgsBuiltins(): void {
 
   prClearQCTokens();
   svCustomstats.length = 0;
-  prCloseFiles();
+  prCloseFiles(svQcvm);
 }
 
 /**

@@ -411,6 +411,10 @@ const AUDIO_WORKLETS = [
     worklet: "src/core/sound/snd_waterfx_worklet.ts",
     loader: "src/core/sound/snd_dma.ts",
   },
+  {
+    worklet: "src/core/sound/snd_stream_worklet.ts",
+    loader: "src/core/sound/snd_stream.ts",
+  },
 ];
 
 /**

@@ -95,6 +95,21 @@ interface SoundOutput {
 /** Null unless sound has started: C's sound_started */
 let output: SoundOutput | null = null;
 
+/** The nodes a client program's audio (snd_stream.ts, snd_reverb.ts) joins */
+export interface SoundNodes {
+  readonly context: AudioContext;
+  /** every channel plays into this; its gain is the volume cvar */
+  readonly masterGain: GainNode;
+}
+
+/**
+ * Web-only: the context and master gain, or null while sound is off. The
+ * object changes when sound restarts, so a holder can tell its nodes are gone.
+ */
+export function sOutputNodes(): SoundNodes | null {
+  return output;
+}
+
 // Quakespasm-Spiked; WinQuake has 512, QuakeSpasm and Ironwail 1024
 const MAX_SFX = MAX_SOUNDS;
 /**

@@ -206,18 +206,24 @@ export const csqcListener = {
   forward: new Float32Array(3),
   right: new Float32Array(3),
   up: new Float32Array(3),
+  /** the reverb slot to hear (setup_reverb), 0 for none */
+  reverb: 0,
 };
 
 /**
- * SetListener #351: (origin, forward, right, up), for this frame only; call
- * it every frame, or the view's is used again
+ * SetListener #351: (origin, forward, right, up, [reverb slot], [velocity]),
+ * for this frame only; call it every frame, or the view's is used again. The
+ * slot is one set up with setup_reverb (0, or none given, is no reverb); the
+ * velocity is not read.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_setlistener
+ * @see FTEQW engine/client/pr_csqc.c PF_cs_setlistener
  */
 function pfSetlistener(): void {
   vectorCopy(prGlobalVector(OFS_PARM0), csqcListener.origin);
   vectorCopy(prGlobalVector(OFS_PARM1), csqcListener.forward);
   vectorCopy(prGlobalVector(OFS_PARM2), csqcListener.right);
   vectorCopy(prGlobalVector(OFS_PARM3), csqcListener.up);
+  csqcListener.reverb = qcvm.prArgc > 4 ? prGlobalFloat(OFS_PARM4) | 0 : 0;
   csqcListener.defined = true;
 }
 
@@ -574,4 +580,5 @@ export const csqcFxRows: [string, Builtin, number][] = [
 export function csqcFxClear(): void {
   localEffects.length = 1;
   csqcListener.defined = false;
+  csqcListener.reverb = 0;
 }

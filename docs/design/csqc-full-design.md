@@ -633,6 +633,25 @@ or OpenType file from the paks:
 
 A font that fails to load falls back to the character set, as in DarkPlaces.
 
+PR 17 as built (`cl_csqc_font.ts`, `platform/browser/font_canvas.ts`):
+
+- `loadfont(name, face, sizes, slot)` reads `face`, `face.ttf` or `face.otf`
+  from the paks (a loose font is not served: the web servers' allowlist has no
+  font extension, so a font ships in a pak) and gives it to `FontFace`.
+  Calling it again with the same name, face and sizes keeps the loaded font.
+  There are 32 slots of up to 16 sizes; `findfont` returns the slot, never
+  FTE's slot plus one.
+- Each glyph is drawn once, at the loaded size nearest the line's height, on a
+  canvas and kept as a picture in the 2D atlas; `drawstring`'s size scales it.
+  Until the file has loaded, and for a face that fails to, the character set
+  is drawn. The face and its glyphs outlive the program (atlas space is never
+  given back), so a program loaded again reuses them.
+- `drawfont` is read as a float global when the program loads. Slot 0 is the
+  character set.
+- Deviations: the `scale=`, `outline=`, `blur=` and `voffset=` options and
+  DarkPlaces' fontmap and system-font names are ignored; a character above 255
+  draws as `?`; the `\1`/`\2` prefix is skipped, not drawn gold.
+
 ### Skeletal models (PRs 18 and 19)
 
 FTE's `skel_*` builtins work on models with bones. In FTE that is IQM, MD5,
@@ -868,6 +887,21 @@ the program came from.
   server's `pr_files.ts`: reads come from the search path, and writes go under
   `data/` in the settings store. A downloaded program reads the same paths but
   writes only under `data/csqc/<hash>/`, with a 4 MB quota.
+  - The code is `server/pr_files.ts` (files, owned by the VM that opened them,
+    and the folder rule: `clLoadCSProgsFrom` calls `csqcFilesSetDownloaded` with
+    the program's hash for a downloaded program) and `server/pr_search.ts` (`search_*`,
+    `whichpack`, `getgamedirinfo`). The server's VM still has only
+    `fopen`, `fclose`, `fgets` and `fputs`.
+  - A name is refused if it has `..`, a `.` or empty segment, a control
+    character, `:`, `\` or a leading `/`; the store never decodes a name, so
+    `%2e%2e` is only a name. `rmtree` removes stored files under a folder of
+    `data/` (FTE's is a stub), and never all of it.
+  - Deviations: files in the store are text, so appending keeps what is
+    there (QSS truncates); `fread` and `fwrite` take a string-table offset as
+    the pointer until PR 27; files have no modification time, so
+    `search_getfilemtime` is the epoch; `whichpack` names the game directory and
+    hides the pak, as QSS does (FTE's `WP_FULLPACKAGEPATH` shows it); a loose
+    file on the Deno disk is not listed.
 - **`uri_get` and `uri_post` (PR 24)** port FTE's `pr_bgcmd.c PF_uri_get`; QSS's
   is a stub.
   - The request is a `fetch` with `credentials: "omit"`,
@@ -904,7 +938,12 @@ the program came from.
   - The layer is cleared when the program unloads.
   - It is never written to `config.cfg`, and `bindlist` shows it apart.
   - Escape, the console key and the menu keys can't be bound, as in
-    `CSQC_InputEvent`.
+    `CSQC_InputEvent`: a key the player has on `toggleconsole`, `togglemenu`
+    or `menu_main` keeps the player's bind, and `setkeybind` returns 0.
+  - There are eight bind maps, as in Quakespasm-Spiked; a key looks up the two
+    that `getbindmaps` names (0 and 1 at first), in order, then the player's.
+    `getkeybind` reads the program's bind first in map 0, and only the
+    program's own in the others. Modifiers are not supported.
 
 ## MenuQC: a follow-on project
 
@@ -1047,8 +1086,8 @@ order within each follows the "Needs" column, not the number.
 | 12  | Polygons: FTE's 2D and 3D `R_BeginPolygon`, `R_EndPolygonRibbon`, `drawline`, rotated pics | M | medium | 4, 11 |
 | 13  | Several `renderscene`s a frame, 3D over 2D, the skyroom camera, `VF_VRBASEORIENTATION` | M | high (render path) | 4, 11 |
 | 14  | Render targets (`VF_RT_*`, `VF_ENVMAP`, `precache_cubemap`), `r_uploadimage`, `r_readimage`, custom skins | M | medium | 13 |
-| 15  | Common builtins: the server's string, math, tokenizer, buffer and info builtins in the client table, plus FTE's hash tables, JSON, base64, digests, `callfunction` and `strtrim` | M | low | |
-| 16  | Audio streams: `queueaudio`, `getqueuedaudiotime` (an `AudioWorklet` queue), `setup_reverb` (a `ConvolverNode`) | S | low | 7 |
+| 15  | Common builtins: the server's string, math, tokenizer, buffer and info builtins in the client table, plus FTE's hash tables, JSON, base64, digests, `callfunction` and `strtrim`. Left to other PRs: `buf_loadfile` and `buf_writefile` (23, files), `base64encode`, `base64decode` and `createbuffer` (27, they take pointers); never built: `gettimed` (a double), `cvars_haveunsaved` (no record of unsaved cvars), `strippedstringlen` and `decolorizedstring` (no engine has them) | M | low | |
+| 16  | Audio streams: `queueaudio`, `getqueuedaudiotime` (an `AudioWorklet` queue), `setup_reverb` (a `ConvolverNode`); the data comes by pointer, which is a string-table offset until PR 27 | S | low | 7 |
 | 17  | Fonts: `findfont`, `loadfont`, `drawfont` through `FontFace` | M | medium | 11 |
 | 18  | GPU skinning (Ironwail's) for MD5, reversing `gl_md5.ts`'s CPU deviation; an IQM loader | L | high (renderer, binary parser) | |
 | 19  | `skel_*`, `skeletonindex`, base-frame fields, model events | M | medium | 6, 18 |
@@ -1551,7 +1590,7 @@ own layout, present in every program.
 | 96 | `bound` | QSS, FTE, DP | built |
 | 97 | `pow` | QSS, FTE, DP | built |
 | 98 | `findentity`, `findfloat` | QSS, FTE, DP | PR 6 |
-| 99 | `checkextension` | QSS, FTE, DP | built |
+| 99 | `checkextension` | QSS, FTE, DP | built; the client answers from `prClientQcextensions` (the server's list and the client-only names) |
 | 100 | `builtin_find` | QSS | PR 15 |
 | 102 | `anglemod` | QSS, FTE | PR 6 |
 | 110 | `fopen` | QSS, FTE, DP | PR 23 |
@@ -1864,8 +1903,8 @@ own layout, present in every program.
 | 532 | `log` | QSS, FTE | PR 15 |
 | 533 | `getsoundtime` | FTE, DP | PR 7 |
 | 534 | `soundlength` | QSS, FTE, DP | PR 7 |
-| 535 | `buf_loadfile` | QSS, FTE | PR 15 |
-| 536 | `buf_writefile` | QSS, FTE | PR 15 |
+| 535 | `buf_loadfile` | QSS, FTE | PR 23 |
+| 536 | `buf_writefile` | QSS, FTE | PR 23 |
 | 537 | `bufstr_find` | FTE | PR 15 |
 | 540 | `physics_enable` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 541 | `physics_addforce` | FTE | Decision 5: FTE's ODE rigid-body physics |
