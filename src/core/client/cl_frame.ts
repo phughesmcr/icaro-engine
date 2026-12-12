@@ -77,6 +77,7 @@ export const clFrame: RenderFrame = {
   drawviewmodel: false,
   drawworld: true,
   viewsdrawn: 0,
+  viewtarget: null,
   skycamera: new Float32Array(3),
   skyspin: new Float32Array(4),
   skycameraon: false,

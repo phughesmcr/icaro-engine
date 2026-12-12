@@ -571,8 +571,27 @@ draw samples by name:
 - `VF_ENVMAP` and `precache_cubemap` are a cubemap target.
 
 Each target is a three.js `RenderTarget` created at its first use, sized by
-`VF_SIZE`, and kept until the map ends. The pool is capped, at 8 targets and
-the canvas size.
+the 4-argument form of `setviewprop(VF_RT_DESTCOLOUR0, name, format, size)`
+(FTEQW's; not by `VF_SIZE`), and kept until the program unloads. The pool is
+capped at 8 targets of up to 2048 a side, and 4 views into targets a frame.
+
+PR 14 as built:
+
+- A target is a picture on a page with no texels (`D2DTexture.target`), found
+  by name by `drawCachePicQC`, so `drawpic`, `drawsubpic` and scene polygons
+  draw it. The renderer makes the GPU target when a view first draws into it
+  or a draw first samples it, and drops it with the page.
+- A view into a target draws the whole target with the view's fov and angles.
+  It is no screen view (`viewsdrawn`, the 2D list, the gamma pass, the screen's
+  tint and particle movement are left alone), clears colour on its first view
+  of a target in a frame and depth on each, and draws no status bar. A
+  polygon sampling the bound target is skipped.
+- Deviations: 2D is not redirected into a target; the binding lasts one frame
+  (FTEQW's stays); only `VF_RT_DESTCOLOUR0` is drawn into, and the other
+  `VF_RT_*` and `VF_ENVMAP` are accepted and ignored (nothing samples a
+  depth, ripple or cube map); a name never made binds nothing and its views
+  are not drawn; WebXR draws no target views; the 2D pass re-encodes the
+  target's colour to the bytes the canvas would have.
 
 The other builtins in this PR:
 

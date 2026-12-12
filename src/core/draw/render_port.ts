@@ -6,6 +6,7 @@
 // importing game code.
 
 import type { DLight, Entity } from "../common/engine_defs.ts";
+import type { D2DTexture } from "./draw2d.ts";
 import type { AliasHdr, Model, MSurface, Texture } from "../model/mod_types.ts";
 
 /** Structural view of `RefDef` (render.ts); `rRefdef` satisfies it. */
@@ -71,6 +72,13 @@ export interface RenderFrame {
    * view is finished (water warp, gamma) first.
    */
   viewsdrawn: number;
+  /**
+   * The render target the view draws into (a CSQC program's
+   * `VF_RT_DESTCOLOUR0`), or null for the screen. A target's view is not one of
+   * `viewsdrawn`: it leaves the screen, its 2D and the views on it alone.
+   * @see FTEQW engine/client/pr_csqc.c VF_RT_DESTCOLOUR0
+   */
+  viewtarget: D2DTexture | null;
   /**
    * VF_SKYROOM_CAMERA: the skyroom's camera, in the world, when
    * `skycameraon`. The view's angles carry over, as FTEQW's.

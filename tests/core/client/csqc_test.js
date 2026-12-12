@@ -34,6 +34,14 @@ import {
   VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
 } from "../../../src/core/client/cl_csqc_view.ts";
+import {
+  csqcTargetClear,
+  VF_RT_DESTCOLOUR0,
+} from "../../../src/core/client/cl_csqc_target.ts";
+import {
+  drawCachePicQC,
+  PICFLAG_NOLOAD,
+} from "../../../src/core/draw/gl_draw.ts";
 import { SIGNONS } from "../../../src/core/host/client_host.ts";
 import { rRefdef } from "../../../src/core/draw/render.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
@@ -1393,6 +1401,9 @@ function withRenderer(fn) {
         n: frame.numvisedicts,
         before: frame.viewsdrawn,
         spin: Array.from(frame.skyspin).join(),
+        target: frame.viewtarget === null ?
+          null :
+          frame.viewtarget.width + "x" + frame.viewtarget.height,
         sky: frame.skycameraon ? Array.from(frame.skycamera).join() : "off",
       });
     },
@@ -1543,6 +1554,70 @@ Deno.test("csqc view: VF_SKYROOM_CAMERA reaches the frame, and clearscene and th
       assertEqual(read("result"), 0, "a cleared scene reads zero");
       assertEqual(views[1].sky, "off", "clearscene drops it");
       assertEqual(clFrame.skycameraon, false, "and so does the frame's end");
+    }));
+});
+
+Deno.test("csqc view: VF_RT_DESTCOLOUR0 draws views into a named target that is a pic, until it is unbound", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          // the 4-argument form makes the target
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "cam", { f: 1 }, {
+            v: [128, 64, 0],
+          }],
+          ["renderscene"],
+          // a name that was never made binds nothing: no view
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "nope"],
+          ["renderscene"],
+          // the name alone finds it again
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "cam"],
+          ["renderscene"],
+          ["setproperty", { f: VF_RT_DESTCOLOUR0 }, ""],
+          ["renderscene"],
+        ],
+      });
+      clUpdateCSQCView();
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 3, "the unbound name drew nothing");
+      assertEqual(views[0].target, "128x64", "into the target");
+      assertEqual(views[0].before, 0, "a target's view is not a screen view");
+      assertEqual(views[1].target, "128x64", "found by name");
+      assertEqual(views[2].target, null, "back on the screen");
+      assertEqual(views[2].before, 0, "the first screen view");
+      assertEqual(views[0].vrect.join(), "0,0,128,64", "its whole area");
+
+      const pic = drawCachePicQC("cam");
+      assert(pic !== null, "the target is a pic by name");
+      assertEqual(pic.width + "x" + pic.height, "128x64");
+      assert(pic.image.tex.target !== null, "on a page of its own");
+      assertEqual(clFrame.viewtarget, null, "the frame's end drops it");
+
+      csqcTargetClear();
+      assertEqual(drawCachePicQC("cam", PICFLAG_NOLOAD), null, "unloaded");
+    }));
+});
+
+Deno.test("csqc view: only four views a frame are drawn into targets, and a target is at most 2048 a side", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const scene = [
+        ["setproperty", { f: VF_RT_DESTCOLOUR0 }, "big", { f: -1 }, {
+          v: [5000, 10, 0],
+        }],
+        ["renderscene"],
+      ];
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [...scene, ...scene, ...scene, ...scene, ...scene],
+      });
+      clUpdateCSQCView();
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 4, "the fifth is refused");
+      assertEqual(views[0].target, "2048x10");
+      csqcTargetClear();
     }));
 });
 

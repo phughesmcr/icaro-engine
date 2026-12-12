@@ -29,6 +29,7 @@ import {
   cameraNear,
   clamp,
   color,
+  convertColorSpace,
   cubeTexture,
   densityFogFactor,
   Discard,
@@ -1839,6 +1840,7 @@ export function glCreateDraw2DMaterial(
   map: THREE.Texture,
   uSize: Vec2Uniform,
   blend = 0,
+  target = false,
 ): NodeMaterial {
   const material = new NodeMaterial();
   material.transparent = true;
@@ -1867,11 +1869,27 @@ export function glCreateDraw2DMaterial(
   );
 
   const texel: TexNode = texture(map, attribute("uv", "vec2"));
-  const c = texel.mul(attribute("color", "vec4"));
+  const c = (target ? targetBytes(texel) : texel).mul(
+    attribute("color", "vec4"),
+  );
   material.fragmentNode = c;
 
   material.userData = { quakeKind: "draw2d" };
   return material;
+}
+
+/**
+ * A render target's texel as the bytes a page of texels has: the target
+ * holds the scene's colours as the canvas would, and samples as linear, so the
+ * encoding the canvas applies is put back. A 2D page's bytes are drawn as they
+ * are.
+ */
+function targetBytes(texel: TexNode): TexNode {
+  return convertColorSpace(
+    texel,
+    THREE.LinearSRGBColorSpace,
+    THREE.SRGBColorSpace,
+  ) as unknown as TexNode;
 }
 
 /** Alias model ground-plane shadow material (glDrawAliasShadow). */

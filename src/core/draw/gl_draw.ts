@@ -1430,6 +1430,8 @@ export function drawCachePicQC(
   name: string,
   flags: number = PICFLAG_AUTO,
 ): GLPic | null {
+  const target = _targetPics.get(name);
+  if (target !== undefined) return target;
   const wad = (flags & PICFLAG_WAD) !== 0;
   const cached = _qcpics.get(name);
   if (cached !== undefined) {
@@ -1446,6 +1448,16 @@ export function drawCachePicQC(
   _qcpics.set(name, entry);
   entry.pic = _loadQCPic(name, wad, entry) ?? null;
   return entry.pic;
+}
+
+// The CSQC program's render targets by name (VF_RT_DESTCOLOUR0): drawn as any
+// pic, and found before the files
+const _targetPics = new Map<string, GLPic>();
+
+/** Makes a render target's pic findable by name (null removes it) */
+export function drawSetTargetPic(name: string, pic: GLPic | null): void {
+  if (pic === null) _targetPics.delete(name);
+  else _targetPics.set(name, pic);
 }
 
 /**

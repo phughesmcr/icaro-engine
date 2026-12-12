@@ -27,7 +27,7 @@ import { glUpdateTextureFiltering } from "./glquake.ts";
 import { glModelUploader } from "./gl_model_upload.ts";
 import { rWarpScreen } from "./gl_screenwarp.ts";
 import { rGammaCorrect } from "./gl_gamma.ts";
-import { rDraw2D, rDraw2DFlush } from "./gl_draw2d.ts";
+import { rDraw2D, rDraw2DFlush, rTargetNextFrame } from "./gl_draw2d.ts";
 import { dynresHeld, vidDynResFrame } from "./vid_dynres.ts";
 import { partCapFrame } from "./r_part_cap.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
@@ -123,6 +123,17 @@ const renderer: Renderer = {
     partCapFrame(maxfps, hold, now);
   },
   renderView(frame) {
+    // A CSQC view into a render target leaves the screen alone: the view
+    // before it is presented (it can't wait in the view target the target's
+    // view reuses), and the 2D waits for the next view on the screen. WebXR
+    // draws no targets.
+    if (frame.viewtarget !== null) {
+      if (isXRActive()) return;
+      finishView(frame);
+      rPushDlights(frame, rBound.rWorld);
+      rRenderView(false);
+      return;
+    }
     // A CSQC program's later views (`renderscene` again): the one before is
     // finished first, so each is warped and corrected in its own rectangle,
     // and the 2D drawn since goes under this one. WebXR has one view.
@@ -136,6 +147,7 @@ const renderer: Renderer = {
     rRenderView(later || under);
   },
   endFrame(frame) {
+    rTargetNextFrame();
     finishView(frame);
     rGPUTimeEndFrame();
   },

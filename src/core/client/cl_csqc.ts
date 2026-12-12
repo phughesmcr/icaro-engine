@@ -147,6 +147,7 @@ import {
   csqcView,
   csqcViewAddEntities,
   csqcViewBeginFrame,
+  csqcViewBindTarget,
   csqcViewClearScene,
   csqcViewEndFrame,
   csqcViewProject,
@@ -184,6 +185,12 @@ import {
   VF_VIEWPORT,
   VF_VRBASEORIENTATION,
 } from "./cl_csqc_view.ts";
+import {
+  csqcTargetClear,
+  VF_ENVMAP,
+  VF_RT_DESTCOLOUR0,
+  VF_RT_SOURCECOLOUR,
+} from "./cl_csqc_target.ts";
 import {
   csqcNet,
   csqcNetClear,
@@ -1042,12 +1049,31 @@ function pfClSetproperty(): void {
       }
       clFrame.skycameraon = true;
       break;
+    case VF_RT_DESTCOLOUR0:
+      csqcViewBindTarget(
+        prGlobalString(OFS_PARM1),
+        qcvm.prArgc >= 4,
+        qcvm.prArgc >= 3 ? prGlobalFloat(OFS_PARM2) : 1,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[0] : 0,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[1] : 0,
+      );
+      break;
     case VF_VRBASEORIENTATION:
       clFrame.vrbaseangles.set(a);
       clFrame.vrbaseorigin.set(prGlobalVector(OFS_PARM2));
       clFrame.vrbaseknown = true;
       break;
     default:
+      if (prop >= VF_RT_SOURCECOLOUR && prop <= VF_ENVMAP) {
+        // nothing here samples them, or draws into more than one target
+        if (v.targetsIgnored === false) {
+          v.targetsIgnored = true;
+          conPrintf(
+            "setviewprop: only VF_RT_DESTCOLOUR0 is drawn into or from\n",
+          );
+        }
+        break;
+      }
       conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
       break;
   }
@@ -1585,6 +1611,7 @@ function clClearCSProgs(): void {
   csqcInputClear();
   csqcPolyClear();
   scenePolyClear();
+  csqcTargetClear();
   clFrame.vrbaseknown = false;
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;

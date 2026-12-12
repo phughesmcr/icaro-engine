@@ -81,6 +81,19 @@ export interface D2DTexture {
   readonly atlas: boolean;
   /** The picture on a page of its own was released: the renderer drops it */
   released: boolean;
+  /**
+   * Not texels but a render target the renderer draws a scene into (a CSQC
+   * program's `VF_RT_DESTCOLOUR0`); `pixels` is empty
+   */
+  readonly target: D2DTarget | null;
+}
+
+/** How the renderer makes the render target of a page */
+export interface D2DTarget {
+  /** `VF_RT_*` format: 1 RGBA8, 2 RGBA16F, 3 RGBA32F */
+  readonly format: number;
+  /** Sampled with Nearest (a negative format) and not Linear */
+  readonly nearest: boolean;
 }
 
 /** A picture: a rectangle of a page */
@@ -161,19 +174,23 @@ interface AtlasPage {
 
 const atlasPages: AtlasPage[] = [];
 
+const NO_PIXELS = new Uint8Array(0);
+
 function makePage(
   width: number,
   height: number,
   atlas: boolean,
+  target: D2DTarget | null = null,
 ): D2DTexture {
   const tex: D2DTexture = {
     id: pages.length,
     width,
     height,
-    pixels: new Uint8Array(width * height * 4),
+    pixels: target === null ? new Uint8Array(width * height * 4) : NO_PIXELS,
     version: 1,
     atlas,
     released: false,
+    target,
   };
   pages.push(tex);
   return tex;
@@ -275,6 +292,25 @@ export function d2dCreateImage(
 
   if (rgba !== null) d2dWriteImage(image, rgba);
   return image;
+}
+
+/**
+ * A picture that is a render target of width x height, on a page of its own.
+ * The renderer draws scenes into it; release it with d2dReleaseImage.
+ */
+export function d2dCreateTargetImage(
+  width: number,
+  height: number,
+  format: number,
+  nearest: boolean,
+): D2DImage {
+  return {
+    tex: makePage(width, height, false, { format, nearest }),
+    x: 0,
+    y: 0,
+    width,
+    height,
+  };
 }
 
 /** Replaces a picture's texels with rgba (its size, 4 bytes a texel) */

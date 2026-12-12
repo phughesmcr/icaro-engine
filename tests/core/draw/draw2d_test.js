@@ -19,6 +19,7 @@ import {
   D2D_WHITE,
   d2dBeginFrame,
   d2dCreateImage,
+  d2dCreateTargetImage,
   d2dDrawFan,
   d2dDrawImage,
   d2dDrawLine,
@@ -354,4 +355,26 @@ Deno.test("flushing the list empties it and keeps the screen's state, so what fo
     D2D_BLEND_ADD,
     "the blend mode stays",
   );
+});
+
+Deno.test("a render target is a picture on a page of its own with no texels, drawn as any picture, and releasing it queues the page", () => {
+  const image = d2dCreateTargetImage(64, 32, 2, true);
+  assertEqual(image.tex.pixels.length, 0, "no texels");
+  assertEqual(image.tex.atlas, false);
+  assertEqual(
+    image.tex.target.format + "," + image.tex.target.nearest,
+    "2,true",
+  );
+
+  d2dBeginFrame(100, 80);
+  d2dDrawImage(image, 0, 0, 64, 32, 0, 0, 64, 32, D2D_WHITE);
+  assertEqual(d2dList.batchCount, 1);
+  assertEqual(d2dList.batches[D2D_B_TEX], image.tex.id, "its own page");
+  assertEqual(d2dList.uv[1], 0, "v runs from the top row, as a page's");
+  assertEqual(d2dList.uv[5], 1);
+
+  d2dReleaseImage(image);
+  assertEqual(image.tex.released, true);
+  assertEqual(d2dReleased.includes(image.tex), true, "the renderer drops it");
+  d2dReleased.length = 0;
 });

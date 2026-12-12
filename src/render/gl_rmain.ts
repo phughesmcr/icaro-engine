@@ -150,6 +150,7 @@ import {
   rRenderDlights as rRenderDlightsImpl,
   rSetDlightLimit,
 } from "./gl_rlight.ts";
+import { rTargetBind, rTargetFirstView, rTargetFor } from "./gl_draw2d.ts";
 import { skyroom, skySkyRoomView, skyTurnView } from "./gl_sky.ts";
 import { rSetSkyMask, rTakeSkySeen } from "./gl_skychain.ts";
 import { rDrawScenePolys } from "./gl_scenepoly.ts";
@@ -643,10 +644,24 @@ function rDrawsWorld(): boolean {
  * `renderscene`, or one after 2D it drew first): the canvas keeps its colour
  * and only depth is cleared, as Quakespasm-Spiked's, which clears colour once
  * a frame
+ * @param toTarget the view is into a CSQC render target (rRenderView)
  * @see WinQuake/gl_rmain.c R_Clear
  */
-export function rClear(over = false): void {
+export function rClear(over = false, toTarget = false): void {
   if (!vidState.renderer) return;
+
+  if (toTarget) {
+    // A CSQC render target: transparent for the first view drawn into it this
+    // frame (a view without the world, like a later one, draws over what is
+    // there), and depth cleared for every one, as FTEQW's R_Clear with a
+    // target bound. A screen's colour clear is set again by its own rClear.
+    vidState.renderer.setClearColor(0x000000, 0);
+    vidState.renderer.clear(rTargetFirstView(), true, false);
+    vidState.renderer.setClearColor(0x000000, 1);
+    rState.gldepthmin = 0;
+    rState.gldepthmax = 1;
+    return;
+  }
 
   // In Three.js, clearing is handled by renderer.clear()
   // We configure the clear behavior based on cvars
@@ -1808,8 +1823,12 @@ function rRenderScene(inSkyRoom = false): void {
   // Deviation: Quakespasm-Spiked skips these with drawworld 0; the scene keeps
   // the last frame's particle meshes, so they are drawn and move on. A CSQC
   // program's later view (viewsdrawn) lays them out for its camera and moves
-  // none: the frame's first view did, once (QSS moves them in each view).
-  if (rBound.rFrame !== null && rBound.rFrame.viewsdrawn > 0) {
+  // none: the frame's first view did, once (QSS moves them in each view). So
+  // does a view into a render target, which may come before the screen's.
+  if (
+    rBound.rFrame !== null &&
+    (rBound.rFrame.viewsdrawn > 0 || rBound.rFrame.viewtarget !== null)
+  ) {
     rShowParticles();
     if (rState.scene !== null) rShowScriptParticles(rState.scene);
   } else {
@@ -1952,9 +1971,16 @@ export function rRenderView(over = false): void {
     }
   }
 
-  // Web-only: with a full-screen pass to run, draw the view off-screen
-  // (gl_postprocess.ts); rGammaCorrect draws it to the canvas
-  if (vidState.renderer !== null && rPostprocessWanted()) {
+  // A CSQC view into a render target (VF_RT_DESTCOLOUR0): drawn as it is, with
+  // no gamma or water warp, which the screen's view has when it is shown.
+  // renderView has presented the view before it.
+  const targetPage = rBound.rFrame !== null ? rBound.rFrame.viewtarget : null;
+  const toTarget = targetPage !== null && vidState.renderer !== null;
+  if (toTarget) {
+    rPostprocessBeginView(vidState.renderer, false, 0, 0);
+    vidState.renderer!.setRenderTarget(rTargetFor(targetPage!));
+    rTargetBind(targetPage);
+  } else if (vidState.renderer !== null && rPostprocessWanted()) {
     rViewBufferSize();
     rPostprocessBeginView(
       vidState.renderer,
@@ -1967,7 +1993,7 @@ export function rRenderView(over = false): void {
     rPostprocessBeginView(vidState.renderer, false, 0, 0);
   }
 
-  rClear(over);
+  rClear(over, toTarget);
 
   const skyMask = rRenderSkyRoom();
 
@@ -1975,8 +2001,10 @@ export function rRenderView(over = false): void {
   rTakeSkySeen();
   rRenderScene();
   rSetSkyMask(false);
-  _skyroomVisible = rTakeSkySeen() &&
+  // a view into a target doesn't say what the screen's view saw
+  const skySeen = rTakeSkySeen() &&
     rState.rViewLeaf?.contents !== CONTENTS_SOLID;
+  if (toTarget === false) _skyroomVisible = skySeen;
   rDrawViewModel();
   if (rDrawsWorld()) rDrawWaterSurfaces();
 
@@ -2007,9 +2035,13 @@ export function rRenderView(over = false): void {
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
   // In XR this only hands vBlend to xrRenderHUD, which draws it.
-  if (rDrawsWorld()) rPolyBlend();
+  if (rDrawsWorld() && toTarget === false) rPolyBlend();
 
   rPostprocessEndView(vidState.renderer);
+  if (toTarget) {
+    vidState.renderer!.setRenderTarget(null);
+    rTargetBind(null);
+  }
 
   if (isXRActive() && rState.camera) {
     // The blend, then the 2D overlay quad, on top of the world and particles
@@ -2021,7 +2053,9 @@ export function rRenderView(over = false): void {
 
   const world = rBound.rWorld;
   const frame = rBound.rFrame;
-  if (r_pos.value !== 0 && world !== null && frame !== null) {
+  if (toTarget) {
+    return;
+  } else if (r_pos.value !== 0 && world !== null && frame !== null) {
     // Ironwail R_RenderView: the view entity's origin, truncated, and view
     // angles. Deviation: the refdef's (with the view's kick and roll), not
     // cl.viewangles, which the renderer doesn't see.
