@@ -32,6 +32,7 @@ import {
   r_clearcolor,
   r_drawentities,
   r_drawviewmodel,
+  r_drawworld,
   r_dynamic,
   r_fullbright,
   r_lightmap,
@@ -176,6 +177,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
   cvarRegisterVariable(gl_overbright_models);
   cvarRegisterVariable(gl_fullbrights);
   cvarRegisterVariable(r_drawentities);
+  cvarRegisterVariable(r_drawworld); // QuakeSpasm gl_rmisc.c R_Init
   cvarRegisterVariable(r_drawviewmodel);
   cvarRegisterVariable(r_shadows);
   cvarRegisterVariable(r_mirroralpha);
