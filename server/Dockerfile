@@ -62,8 +62,10 @@ COPY --from=data /fetch/data/librequake/id1/docs/misc-docs/copying data/librequa
 # The base image's unprivileged user (DENO_DIR=/deno-dir/ is theirs). The
 # cache step compiles the server's TypeScript now rather than at room start,
 # and --frozen-lockfile refuses a resolution that drifts from deno.lock.
+# --node-modules-dir=none: nodeModulesDir is auto, this user cannot create
+# /app/node_modules, and the server does not import Vite or Playwright.
 USER deno
-RUN deno cache --frozen-lockfile server/game_server.ts
+RUN deno cache --node-modules-dir=none --frozen-lockfile server/game_server.ts
 
 # WebTransport (UDP) defaults to 4433; CMD puts -wsport (TCP, off by
 # default) on the same port.
@@ -79,7 +81,7 @@ EXPOSE 4433/udp 4433/tcp
 # Run-time arguments are appended, so a later -pak overrides this one. They
 # replace CMD, the default room: start, WebSocket on 0.0.0.0:4433 (the only
 # way in from outside the container while -wshost defaults to loopback).
-ENTRYPOINT ["/tini", "--", "deno", "run", "--no-prompt", "--frozen-lockfile", "--unstable-net", \
+ENTRYPOINT ["/tini", "--", "deno", "run", "--node-modules-dir=none", "--no-prompt", "--frozen-lockfile", "--unstable-net", \
 	"--allow-net=0.0.0.0,[::],127.0.0.1", \
 	"--allow-read=/app/data,/certs", "--allow-env=ICARO_DATA", \
 	"server/game_server.ts", "-pak", "/app/data/librequake/id1/pak0.pak"]
