@@ -933,7 +933,7 @@ order within each follows the "Needs" column, not the number.
 | 13  | Several `renderscene`s a frame, 3D over 2D, the skyroom camera, `VF_VRBASEORIENTATION` | M | high (render path) | 4, 11 |
 | 14  | Render targets (`VF_RT_*`, `VF_ENVMAP`, `precache_cubemap`), `r_uploadimage`, `r_readimage`, custom skins | M | medium | 13 |
 | 15  | Common builtins: the server's string, math, tokenizer, buffer and info builtins in the client table, plus FTE's hash tables, JSON, base64, digests, `callfunction` and `strtrim` | M | low | |
-| 16  | Audio streams: `queueaudio`, `getqueuedaudiotime` (an `AudioWorklet` queue), `setup_reverb` (a `ConvolverNode`) | S | low | 7 |
+| 16  | Audio streams: `queueaudio`, `getqueuedaudiotime` (an `AudioWorklet` queue), `setup_reverb` (a `ConvolverNode`); the data comes by pointer, which is a string-table offset until PR 27 | S | low | 7 |
 | 17  | Fonts: `findfont`, `loadfont`, `drawfont` through `FontFace` | M | medium | 11 |
 | 18  | GPU skinning (Ironwail's) for MD5, reversing `gl_md5.ts`'s CPU deviation; an IQM loader | L | high (renderer, binary parser) | |
 | 19  | `skel_*`, `skeletonindex`, base-frame fields, model events | M | medium | 6, 18 |

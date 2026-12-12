@@ -127,6 +127,7 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import { csqcAudioClear, csqcAudioRows } from "./cl_csqc_audio.ts";
 import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
 import {
   csqcInputClear,
@@ -1289,6 +1290,7 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcAudioRows,
     ]
   ) {
     for (const [name, func, number] of rows) {
@@ -1549,6 +1551,7 @@ function clClearCSProgs(): void {
   csqcEntsClear();
   csqcNetClear();
   csqcFxClear();
+  csqcAudioClear();
   csqcInputClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;

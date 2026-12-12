@@ -144,6 +144,13 @@ import {
 } from "../../../src/games/quake/gl_screen_hud.ts";
 import { sbarState } from "../../../src/games/quake/sbar_state.ts";
 import { STAT_HEALTH } from "../../../src/games/quake/quakedef.ts";
+import { withWorkletSound } from "../../support/fake_audio.js";
+import { csqcListener } from "../../../src/core/client/cl_csqc_fx.ts";
+import {
+  sReverbPicked,
+  sReverbSelect,
+} from "../../../src/core/sound/snd_reverb.ts";
+import { sStreamQueued } from "../../../src/core/sound/snd_stream.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
@@ -162,6 +169,7 @@ const BUILTINS = {
   stringtokeynum: 341,
   getkeybind: 342,
   isdemo: 349,
+  SetListener: 351,
   isserver: 350,
   serverkey: 354,
   findkeysforcommand: 521,
@@ -189,6 +197,10 @@ const BUILTINS = {
   renderscene: 304,
   getproperty: 309,
   fixme: 999,
+  // by name: no number of their own
+  queueaudio: 0,
+  getqueuedaudiotime: 0,
+  setup_reverb: 0,
 };
 
 const COUNTERS = [
@@ -1346,6 +1358,109 @@ Deno.test("csqc builtins: objerror prints and the program carries on, error is a
   assert(out.includes("csqctest boom"), out);
   assert(clQcvm.progs === null && clHasCSQCHud() === false, "still loaded");
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
+});
+
+// audio: queueaudio, getqueuedaudiotime and setup_reverb (cl_csqc_audio.ts)
+
+/** A string whose bytes are those of a typed array, as a program holds them */
+function bytesString(array) {
+  return String.fromCharCode(...new Uint8Array(array.buffer));
+}
+
+Deno.test("csqc audio: queueaudio's codes", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["queueaudio", 8000, 1, -16, "abcd", 2],
+      ["queueaudio", 0, 1, -16, "abcd", 2],
+      ["queueaudio", 8000, 3, -16, "abcd", 2],
+      ["queueaudio", 8000, 1, 24, "abcd", 2],
+      ["getqueuedaudiotime"],
+    ],
+  });
+  try {
+    // with no sound running the audio plays to no one, as if it played
+    assertEqual(g("r0"), 1);
+    assertEqual(g("r1"), -1);
+    assertEqual(g("r2"), -1);
+    assertEqual(g("r3"), -2);
+    assertEqual(g("r4"), 0);
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+// each error shuts the server down, so each is a test that maps first
+for (
+  const call of [
+    ["queueaudio", 8000, 1, -16, 0x7fffff, 2],
+    ["queueaudio", 8000, 1, -16, -1, 2],
+    ["setup_reverb", { f: 3 }, 0x7fffff, 108],
+    ["setup_reverb", { f: 3 }, "abcd", 0x7fffff],
+    ["setup_reverb", { f: 3 }, "abcd", -4],
+  ]
+) {
+  Deno.test(`csqc audio: ${call[0]} refuses a pointer outside the program ${JSON.stringify(call.slice(1))}`, async () => {
+    await headlessMap(GD_BASE_MAPS.hub);
+    let thrown = null;
+    const out = captured(() => {
+      try {
+        load({ CSQC_DrawHud: [], CSQC_Init: [call] });
+      } catch (e) {
+        thrown = e;
+      }
+    });
+    assert(/Program error/.test(String(thrown)), `${call[0]}: ${thrown}`);
+    assert(/invalid pointer/.test(out), `${call[0]}: ${out}`);
+    assert(clQcvm.progs === null, "still loaded");
+  });
+}
+
+Deno.test("csqc audio: queued audio reaches the stream and a program's reverb is its own", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const reverb = new Float32Array(27);
+  reverb.set([1, 0, 0.3, 0, 0, 1.5, 1, 0, 0.5, 0.01, 0, 0, 0, 1, 0.01]);
+  await withWorkletSound(async (ctx) => {
+    const g = load({
+      CSQC_DrawHud: [],
+      CSQC_Init: [
+        ["queueaudio", 8000, 1, 8, "\x80\xc0\x40\x80", 4],
+        ["setup_reverb", { f: 3 }, bytesString(reverb), 108],
+        [
+          "SetListener",
+          { v: [1, 2, 3] },
+          { v: [1, 0, 0] },
+          { v: [0, -1, 0] },
+          { v: [0, 0, 1] },
+          { f: 3 },
+        ],
+      ],
+    });
+    try {
+      assertEqual(g("r0"), 1);
+      assertEqual(csqcListener.reverb, 3);
+      assertEqual(csqcListener.defined, true);
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const node = ctx.workletNodes.find((n) => n.name === "icaro-snd-stream");
+      assert(node !== undefined, "no stream");
+      assertEqual(node.messages.length, 1);
+      assertEqual(node.messages[0].chunk.data.length, 8);
+      assertEqual(node.messages[0].chunk.data[2], 0.5);
+      assertEqual(sStreamQueued(), 4 / 8000);
+
+      // the slot the program set up is heard when the listener names it
+      sReverbSelect(csqcListener.reverb);
+      assertEqual(sReverbPicked(), 3);
+    } finally {
+      clShutdownCSProgs();
+    }
+    // and all of it goes with the program
+    assertEqual(csqcListener.reverb, 0);
+    assertEqual(sStreamQueued(), 0);
+    sReverbSelect(3);
+    assertEqual(sReverbPicked(), 0);
+  });
 });
 
 // the scene: CSQC_UpdateView and its builtins (cl_csqc_view.ts)

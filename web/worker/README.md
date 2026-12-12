@@ -132,7 +132,7 @@ three. `deno task serve` runs Vite's dev server on the unbundled modules.
   vendored libraries and their integrity hashes; the Vite plugin strips it, and
   the build fails if the built page still has one.
 - **Workers.** The build fails unless Vite emitted `host_tick_worker`,
-  `bgm_tracker_worklet` and `snd_waterfx_worklet` assets
+  `bgm_tracker_worklet`, `snd_waterfx_worklet` and `snd_stream_worklet` assets
   (`CLIENT_WORKER_ASSETS`), and if the page links an asset that isn't in
   `dist/`.
 - **Engine chunk.** `src/app/main.ts` loads the engine (`src/app/engine_start.ts`, with
