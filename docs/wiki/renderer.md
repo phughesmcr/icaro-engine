@@ -39,7 +39,7 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | `r_quadparticles` | QS | missing | |
 | `gl_zfix` | QS, IW | missing | |
 | Entity box filters, links and health colours (`r_showbboxes_*`) | IW | missing | |
-| `r_noshadow_list` | QS, IW | missing | with `r_shadows`, every alias model casts one |
+| `r_noshadow_list` | QS, IW | done | #1077 |
 | `colormod` | QSS, FTE | missing | |
 | `r_pos`, `devstats` | QS, IW | missing | |
 | `r_clearcolor` | QS, IW | done | #1069 |
