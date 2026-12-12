@@ -584,6 +584,21 @@ export const prClientQcextensions: readonly QcExtension[] = [
   ...prQcextensions,
   qcExtension("DP_GFX_FONTS", [356, 357]),
   qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
+  // the client's common builtins (cl_csqc_common.ts)
+  qcExtension("DP_QC_STRINGBUFFERS", [
+    460,
+    461,
+    462,
+    463,
+    464,
+    465,
+    466,
+    467,
+    468,
+    469,
+  ]),
+  qcExtension("DP_QC_CRC16", [494]),
+  qcExtension("DP_QC_URI_ESCAPE", [510, 511]),
 ];
 
 const prQcextensionIndex = new Map<string, QcExtension>(
@@ -1069,6 +1084,8 @@ const MAXQCTOKENS = 64;
 /** Forgets the last tokenize's tokens (prInitProgsBuiltins, on a new progs). */
 export function prClearQCTokens(): void {
   qcvm.qctoken.length = 0;
+  qcvm.qctokenStart.length = 0;
+  qcvm.qctokenEnd.length = 0;
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_ArgC */
@@ -1079,9 +1096,18 @@ export function pfArgC(): void {
 function tokenizeqc(str: string): number {
   const qctoken = qcvm.qctoken;
   qctoken.length = 0;
+  qcvm.qctokenStart.length = 0;
+  qcvm.qctokenEnd.length = 0;
   const parser = new ComParser(str);
-  while (qctoken.length < MAXQCTOKENS && parser.next()) {
+  for (;;) {
+    if (qctoken.length >= MAXQCTOKENS) break;
+    // tokenizeqc skips the characters up to a space before it parses
+    let start = parser.pos;
+    while (start < str.length && str.charCodeAt(start) <= 32) start++;
+    if (!parser.next()) break;
     qctoken.push(parser.token);
+    qcvm.qctokenStart.push(start);
+    qcvm.qctokenEnd.push(parser.pos);
   }
 
   return qctoken.length;
@@ -1491,11 +1517,15 @@ export function pfTokenizebyseparator(): void {
 
   const qctoken = qcvm.qctoken;
   qctoken.length = 0;
+  qcvm.qctokenStart.length = 0;
+  qcvm.qctokenEnd.length = 0;
   let start = 0;
   for (let i = 0; str.length > 0; i++) {
     const separator = separators.find((s) => str.startsWith(s, i));
     if (i < str.length && separator === undefined) continue;
     qctoken.push(str.substring(start, i));
+    qcvm.qctokenStart.push(start);
+    qcvm.qctokenEnd.push(i);
     if (i < str.length) i += separator!.length;
     if (i >= str.length || qctoken.length >= MAXQCTOKENS) break;
     start = i;

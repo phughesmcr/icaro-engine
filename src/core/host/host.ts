@@ -1348,7 +1348,7 @@ export function hostShutdownServer(crash: boolean): void {
 
   sv.active = false;
 
-  prCloseFiles(); // QuakeC's open files, saved
+  prCloseFiles(svQcvm); // the server progs' open files, saved
 
   // stop all client sounds immediately
   const clhost = clientHostState.host;

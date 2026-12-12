@@ -442,6 +442,13 @@ export interface Qcvm {
    * array; per VM here so one program never reads the other's.
    */
   qctoken: string[];
+  /**
+   * Where each of the last tokenize's tokens starts and ends in its string,
+   * for argv_start_index and argv_end_index (pr_builtins.ts).
+   * @see Quakespasm-Spiked Quake/pr_ext.c qctoken
+   */
+  qctokenStart: number[];
+  qctokenEnd: number[];
 }
 
 function prNewIndex(): PrIndex {
@@ -510,6 +517,8 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     htFunctions: prNewIndex(),
     htGlobals: prNewIndex(),
     qctoken: [],
+    qctokenStart: [],
+    qctokenEnd: [],
   };
 }
 

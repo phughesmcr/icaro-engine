@@ -2,7 +2,7 @@
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";
-import { vectorCopy, vectorSubtract } from "../common/mathlib.ts";
+import { angleVectors, vectorCopy, vectorSubtract } from "../common/mathlib.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import { conPrintf, qAtof } from "../common/common.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
@@ -2255,6 +2255,74 @@ export function clTeleportNote(count: number, cum: ArrayLike<number>): boolean {
     }
   }
   return true;
+}
+
+const _rotF = new Float32Array(3);
+const _rotL = new Float32Array(3);
+const _rotU = new Float32Array(3);
+const _rotOf = new Float32Array(3);
+const _rotOu = new Float32Array(3);
+const _rotR = new Float32Array(3);
+const _rotU0 = new Float32Array(3);
+
+/**
+ * CL_RotateMoves (FTEQW's, builtin 638): turns the angles of the commands the
+ * server has not yet answered by `rotation`, as FTEQW does for a program that
+ * has just turned the view itself (CSQC_Parse_SetAngles); the replay of the
+ * prediction then goes the way the server will run them. The commands as
+ * sent are not touched. A turn of the view that Icaro's own revision 9 tells
+ * of (clTeleportNote) turns them already, so the caller leaves those out.
+ * @see FTEQW engine/client/pr_csqc.c PF_cl_RotateMoves
+ */
+export function clRotateMoves(rotation: Vec3Read): void {
+  angleVectors(rotation, _rotF, _rotL, _rotU);
+  // FTEQW's AngleVectorsFLU: forward, left, up
+  for (let i = 0; i < 3; i++) _rotL[i] = -_rotL[i];
+  let first = outgoingSequence - UPDATE_BACKUP + 1;
+  if (first <= incomingSequence) first = incomingSequence + 1;
+  for (let s = Math.max(first, 0); s < outgoingSequence; s++) {
+    const frame = frames[s & UPDATE_MASK];
+    if (frame.sequence !== s) continue;
+    const angles = frame.cmd.angles;
+    angleVectors(angles, _rotOf, _rotR, _rotOu);
+    // each into the turned frame: (v . forward, v . left, v . up)
+    const fx = _rotOf[0] * _rotF[0] + _rotOf[1] * _rotF[1] +
+      _rotOf[2] * _rotF[2];
+    const fy = _rotOf[0] * _rotL[0] + _rotOf[1] * _rotL[1] +
+      _rotOf[2] * _rotL[2];
+    const fz = _rotOf[0] * _rotU[0] + _rotOf[1] * _rotU[1] +
+      _rotOf[2] * _rotU[2];
+    const ux = _rotOu[0] * _rotF[0] + _rotOu[1] * _rotF[1] +
+      _rotOu[2] * _rotF[2];
+    const uy = _rotOu[0] * _rotL[0] + _rotOu[1] * _rotL[1] +
+      _rotOu[2] * _rotL[2];
+    const uz = _rotOu[0] * _rotU[0] + _rotOu[1] * _rotU[1] +
+      _rotOu[2] * _rotU[2];
+    // VectorAngles(forward, up): pitch and yaw from the forward vector, then
+    // the roll that brings the up vector onto the one given
+    const flat = Math.sqrt(fx * fx + fy * fy);
+    let pitch: number;
+    let yaw: number;
+    if (flat === 0) {
+      yaw = 0;
+      pitch = fz > 0 ? -90 : 90;
+    } else {
+      yaw = Math.atan2(fy, fx) * (180 / Math.PI);
+      pitch = Math.atan2(-fz, flat) * (180 / Math.PI);
+    }
+    const sp = Math.sin(pitch * (Math.PI / 180));
+    const cp = Math.cos(pitch * (Math.PI / 180));
+    const sy = Math.sin(yaw * (Math.PI / 180));
+    const cy = Math.cos(yaw * (Math.PI / 180));
+    _rotU0[0] = sp * cy;
+    _rotU0[1] = sp * sy;
+    _rotU0[2] = cp;
+    const along = ux * sy + uy * -cy; // up . the unrolled right
+    const alongUp = ux * _rotU0[0] + uy * _rotU0[1] + uz * _rotU0[2];
+    angles[0] = pitch;
+    angles[1] = yaw;
+    angles[2] = Math.atan2(along, alongUp) * (180 / Math.PI);
+  }
 }
 
 /** Called on level change or disconnect */

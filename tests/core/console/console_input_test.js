@@ -1,5 +1,5 @@
 // Console input, scrolling and the console scale.
-import { assertEqual } from "../../support/assert.js";
+import { assert, assertEqual } from "../../support/assert.js";
 import { createKeyState, keyState } from "../../../src/core/keys/key_state.ts";
 import { conState } from "../../../src/core/console/con_state.ts";
 import { gameClientState } from "../../../src/core/game/game_client.ts";
@@ -1491,6 +1491,62 @@ Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKe
   bindings.unbindAll();
   assertEqual(bindings.writeBindings(), "", "unbindAll clears active bindings");
   assertEqual(bindings.getBinding(65), null, "never-bound slot stays null");
+});
+
+Deno.test("KeyBindings: the program's layer comes first, is kept apart, and cannot cover the console, menu or Escape", () => {
+  const printed = [];
+  const bindings = new KeyBindings({
+    printf: (fmt) => printed.push(fmt),
+  });
+  bindings.setBinding(119, "+forward");
+  bindings.setBinding(59, "toggleconsole");
+  bindings.setBinding(inputPort.K_F1, "  TogglEmenu");
+  bindings.setBinding(inputPort.K_ESCAPE, "togglemenu");
+
+  assertEqual(bindings.setLayerBinding(119, "+back", 0), true);
+  assertEqual(bindings.getBinding(119), "+back", "the layer wins");
+  assertEqual(bindings.getPlayerBinding(119), "+forward", "the player's stays");
+  assertEqual(
+    bindings.writeBindings().includes("+back"),
+    false,
+    "the layer is never written to the config",
+  );
+
+  assertEqual(bindings.setLayerBinding(59, "x", 0), false, "console key");
+  assertEqual(bindings.setLayerBinding(inputPort.K_F1, "x", 0), false, "menu");
+  assertEqual(bindings.setLayerBinding(inputPort.K_ESCAPE, "x", 0), false);
+  assertEqual(bindings.setLayerBinding(-1, "x", 0), false, "no key");
+  assertEqual(bindings.setLayerBinding(300, "x", 0), false, "no such key");
+  assertEqual(bindings.setLayerBinding(65, "x", 8), false, "no such map");
+  assertEqual(bindings.setLayerBinding(65, "x", -1), false, "no such map");
+  assertEqual(bindings.setLayerBinding(65, "x", 0.5), false, "no such map");
+  assertEqual(bindings.getBinding(59), "toggleconsole");
+
+  // a player who binds the console on a key the program already has wins
+  bindings.setLayerBinding(65, "+attack", 0);
+  bindings.setBinding(65, "toggleconsole");
+  assertEqual(bindings.getBinding(65), "toggleconsole");
+  bindings.setBinding(65, "");
+
+  // the maps looked up, in order
+  bindings.setLayerBinding(119, "", 0);
+  bindings.setLayerBinding(119, "+left", 3);
+  assertEqual(bindings.getBinding(119), "+forward", "map 3 is not looked up");
+  bindings.layerMaps[1] = 3;
+  assertEqual(bindings.getBinding(119), "+left");
+  bindings.setLayerBinding(119, "+right", 0);
+  assertEqual(bindings.getBinding(119), "+right", "the first map wins");
+
+  printed.length = 0;
+  bindings.bindListCommand();
+  assert(
+    printed.some((l) => l.includes("(program, map")),
+    "bindlist shows the program's binds apart",
+  );
+
+  bindings.clearLayers();
+  assertEqual(bindings.getBinding(119), "+forward", "cleared at unload");
+  assertEqual(bindings.layerMaps.join(), "0,1");
 });
 
 Deno.test("keyStringToKeynum and keyKeynumToString preserve printable ASCII precedence and SEMICOLON", () => {

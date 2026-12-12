@@ -9,7 +9,9 @@
  * @module
  */
 
+import { keyLayerLookup, keyLayerSet } from "./key_layer.ts";
 import {
+  KEY_BINDMAPS,
   KEY_COUNT,
   keyKeynumToString,
   keyStringToKeynum,
@@ -29,6 +31,10 @@ interface KeyBindingsOptions {
   bindings?: (string | null)[];
   /** Console output sink for command diagnostics (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
+  /** Client program bind maps (defaults to fresh empty ones). */
+  layers?: (string | null)[][];
+  /** The bind maps of `layers` looked up (defaults to `[0, 1]`). */
+  layerMaps?: [number, number];
   /** Default command argument source for `bindCommand` / `unbindCommand`. */
   cmdArgs?: KeyBindingCommandArgs;
 }
@@ -45,6 +51,18 @@ const emptyCmdArgs: KeyBindingCommandArgs = {
 export class KeyBindings {
   /** Backing 256-entry binding array (`null` or `""` when unbound). */
   readonly bindings: (string | null)[];
+  /**
+   * The client program's own binds, one table per bind map: never written to
+   * the config, and cleared when the program unloads (`clearLayers`). A key
+   * with a layer bind runs it in place of the player's. Deviation from
+   * Quakespasm-Spiked, whose program rewrites the player's own maps.
+   */
+  readonly layers: (string | null)[][];
+  /**
+   * The bind maps looked up, in order, before the player's binds
+   * @see Quakespasm-Spiked Quake/keys.c key_bindmap
+   */
+  readonly layerMaps: [number, number];
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
   readonly #cmdArgs: KeyBindingCommandArgs;
 
@@ -52,6 +70,11 @@ export class KeyBindings {
   constructor(options: KeyBindingsOptions = {}) {
     this.bindings = options.bindings ??
       new Array<string | null>(KEY_COUNT).fill(null);
+    this.layers = options.layers ?? Array.from(
+      { length: KEY_BINDMAPS },
+      () => new Array<string | null>(this.bindings.length).fill(null),
+    );
+    this.layerMaps = options.layerMaps ?? [0, 1];
     this.#printf = options.printf ?? (() => {});
     this.#cmdArgs = options.cmdArgs ?? emptyCmdArgs;
   }
@@ -65,13 +88,35 @@ export class KeyBindings {
     this.bindings[keynum] = binding;
   }
 
-  /** Returns the binding string for `keynum`, or `null` if unbound or out of range. */
+  /**
+   * Returns what `keynum` runs: the client program's layer bind if it has one
+   * (`keyLayerLookup`), else the player's, or `null` if unbound or out of range.
+   */
   getBinding(keynum: number): string | null {
     if (keynum < 0 || keynum >= this.bindings.length) {
       return null;
     }
+    return keyLayerLookup(keynum, this.bindings, this.layers, this.layerMaps);
+  }
 
+  /** Returns the player's own binding for `keynum`, whatever a layer says. */
+  getPlayerBinding(keynum: number): string | null {
+    if (keynum < 0 || keynum >= this.bindings.length) {
+      return null;
+    }
     return this.bindings[keynum];
+  }
+
+  /** Sets the client program's bind (`keyLayerSet`); false if refused. */
+  setLayerBinding(keynum: number, binding: string, map: number): boolean {
+    return keyLayerSet(keynum, binding, map, this.bindings, this.layers);
+  }
+
+  /** Drops every layer bind and the maps looked up, as when a program unloads. */
+  clearLayers(): void {
+    for (const layer of this.layers) layer.fill(null);
+    this.layerMaps[0] = 0;
+    this.layerMaps[1] = 1;
   }
 
   /** Unbinds the key named `keyName`, returning `false` when the name is unknown. */
@@ -148,6 +193,24 @@ export class KeyBindings {
       }
     }
     this.#printf("%i bindings\n", count);
+
+    // the client program's, apart from the player's
+    let program = 0;
+    for (let map = 0; map < this.layers.length; map++) {
+      for (let i = 0; i < this.layers[map].length; i++) {
+        const binding = this.layers[map][i];
+        if (binding !== null && binding.length > 0) {
+          this.#printf(
+            '   %s "%s" (program, map %i)\n',
+            keyKeynumToString(i),
+            binding,
+            map,
+          );
+          program++;
+        }
+      }
+    }
+    if (program > 0) this.#printf("%i program bindings\n", program);
   }
 
   /** Console command handler for `bind <key> [command]` (`WinQuake/keys.c` `Key_Bind_f`). */

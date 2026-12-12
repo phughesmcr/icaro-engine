@@ -60,6 +60,22 @@ interface ClState {
    */
   csqcParsePrint: ((msg: string) => boolean) | null;
   /**
+   * Not in C: CSQC_PlayerInfoChanged(slot), after a player's name or colours
+   * changed (cl_csqc_info.ts).
+   * @see FTEQW engine/client/cl_parse.c CL_ProcessUserInfo
+   */
+  csqcPlayerInfoChanged: ((slot: number) => void) | null;
+  /** Not in C: CSQC_ServerInfoChanged, once the signon is done */
+  csqcServerInfoChanged: (() => void) | null;
+  /**
+   * Not in C: CSQC_Parse_SetAngles(angles, wasdelta); true when the program
+   * set the view itself.
+   * @see FTEQW engine/client/cl_parse.c CL_ParseSetAngle
+   */
+  csqcParseSetAngles:
+    | ((angles: ArrayLike<number>, wasdelta: boolean) => boolean)
+    | null;
+  /**
    * Not in C: CSQC_Parse_CenterPrint; true when the program took the text.
    * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseCenterPrint
    */
@@ -158,6 +174,9 @@ export const clState: ClState = {
   clClearState: clNotInitialised,
   clSignonReply: clNotInitialised,
   csqcParsePrint: null,
+  csqcPlayerInfoChanged: null,
+  csqcServerInfoChanged: null,
+  csqcParseSetAngles: null,
   csqcParseCenterPrint: null,
   csqcParseDamage: null,
   csqcInputFrame: null,

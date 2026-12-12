@@ -6,7 +6,9 @@ place of `snd_mix.c`) and music from files.
 ## In the code
 
 - `src/core/sound/`: `snd_dma.ts` (channels, cvars, the mix graph),
-  `snd_mem.ts` (loading), `snd_umx.ts`, `snd_waterfx_worklet.ts`.
+  `snd_mem.ts` (loading), `snd_umx.ts`, `snd_waterfx_worklet.ts`;
+  `snd_stream.ts` and its worklet, and `snd_reverb.ts` (a client program's
+  queued audio and reverbs).
 - `src/platform/browser/audio/`: `cd_audio.ts` (music), `bgm_tracker.ts` and
   its worklet (trackers, through libopenmpt).
 - Tests: `tests/core/sound/`, `tests/platform/browser/audio/`.
@@ -28,6 +30,7 @@ codecs; the underwater filter as Ironwail's.
 | Underwater filter, `snd_waterfx` | IW | done | #466, menu row #518 |
 | Music from loose files and paks (Ogg, Opus, MP3, FLAC, WAV) | QS | done | #300, #485, #537 |
 | Tracker and UMX music | QS | done | #300; libopenmpt |
+| A client program's audio: `queueaudio`, `getqueuedaudiotime` (an AudioWorklet queue), `setup_reverb` (a ConvolverNode per slot) | FTE | open | PR 16 (audio streams) |
 | `snd_filterquality`, `sndspeed`, `snd_mixspeed` | IW | missing | they tune a mixer Icaro doesn't have |
 | FTE sound fields: time offset, pitch, velocity | QSS, FTE | partial | read past in FTE streams, not applied |
 | Voice chat playback | QSS, FTE | missing | `svcfte_voicechat` is read past |
