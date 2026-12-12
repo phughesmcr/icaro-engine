@@ -85,6 +85,15 @@ import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
 import { clFrame } from "../../../src/core/client/cl_frame.ts";
 import {
+  csqcFontClear,
+  csqcFontDraw,
+  csqcFontFind,
+  csqcFontLoad,
+  csqcFontSetBackend,
+  csqcFontWidth,
+} from "../../../src/core/client/cl_csqc_font.ts";
+import { d2dBeginFrame } from "../../../src/core/draw/draw2d.ts";
+import {
   clClearStuffText,
   clIcaro,
   clParseStuffText,
@@ -123,7 +132,11 @@ import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import { prProfile, prSetStringsData } from "../../../src/core/progs/progs.ts";
 import { msgReadByte, SizeBuf } from "../../../src/core/common/common.ts";
 import { comAddVirtualFile, comLoadFile } from "../../../src/core/pak/pak.ts";
-import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
+import {
+  pr_checkextension,
+  prClientQcextensions,
+  prQcextensions,
+} from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import { netMessage } from "../../../src/platform/net/net_framing.ts";
@@ -224,6 +237,7 @@ const BUILTINS = {
   releasecustomskin: 379,
   renderscene: 304,
   getproperty: 309,
+  checkextension: 99,
   fixme: 999,
 };
 
@@ -2482,6 +2496,82 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
   }
 });
 
+Deno.test("csqc fonts: loadfont makes a slot findfont finds, drawn from the file's glyphs once it has loaded", async () => {
+  const made = [];
+  let finish = null;
+  csqcFontSetBackend({
+    load: (_bytes, family) =>
+      new Promise((resolve) => {
+        finish = () => resolve(true);
+        made.push(family);
+      }),
+    glyph: (_family, px, code) => ({
+      width: 4,
+      height: 4,
+      left: 0,
+      top: 4,
+      advance: px / 2 + (code === 105 ? -2 : 0),
+      rgba: new Uint8Array(64),
+    }),
+    ascent: (_family, px) => px,
+  });
+  try {
+    comAddVirtualFile("fonts/test.ttf", new Uint8Array([1, 2, 3]));
+    assertEqual(csqcFontFind("mono"), -1, "none yet");
+    const slot = csqcFontLoad("mono", "fonts/test", "16 32 scale=2", -1);
+    assertEqual(slot, 1, "the first free slot");
+    assertEqual(csqcFontFind("mono"), slot, "found by name");
+    assertEqual(csqcFontWidth(slot, 16, 16, "ab", 0), -1, "not loaded yet");
+    d2dBeginFrame(320, 200);
+    assert(
+      !csqcFontDraw(slot, 0, 0, 16, 16, "ab", [1, 1, 1], 1, 0),
+      "falls back",
+    );
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    assertEqual(csqcFontWidth(slot, 16, 16, "ab", 0), 16, "two 8 px glyphs");
+    assertEqual(csqcFontWidth(slot, 32, 16, "ab", 0), 32, "scaled by width");
+    assertEqual(
+      csqcFontWidth(slot, 16, 16, "\u0001ab", 1),
+      16,
+      "prefix skipped",
+    );
+    assertEqual(csqcFontWidth(slot, 16, 16, "i", 0), 6, "its own advance");
+    assert(csqcFontDraw(slot, 0, 0, 16, 16, "ab", [1, 1, 1], 1, 0), "drawn");
+    assertEqual(
+      csqcFontLoad("mono", "fonts/test", "8", -1),
+      slot,
+      "same name, same slot",
+    );
+    assertEqual(
+      csqcFontLoad("x", "fonts/nofile", "8", 5),
+      5,
+      "a missing file still takes the slot",
+    );
+    assertEqual(
+      csqcFontWidth(5, 8, 8, "a", 0),
+      -1,
+      "and draws the character set",
+    );
+    assertEqual(
+      csqcFontWidth(0, 8, 8, "a", 0),
+      -1,
+      "slot 0 is the character set",
+    );
+    // a program loaded again finds the face and its glyphs, not a second family
+    csqcFontClear();
+    assertEqual(csqcFontFind("mono"), -1, "cleared");
+    assertEqual(csqcFontLoad("mono", "fonts/test", "16 32", -1), 1);
+    assertEqual(made.length, 1, "the face is loaded once");
+    assertEqual(csqcFontWidth(1, 16, 16, "ab", 0), 16, "ready at once");
+  } finally {
+    csqcFontClear();
+    csqcFontSetBackend(null);
+  }
+  assertEqual(csqcFontFind("mono"), -1, "cleared");
+});
+
 Deno.test("csqc skins: loadcustomskin ids are held until released, and a name is shared", () => {
   comAddVirtualFile(
     "skins/shared.skin",
@@ -2658,4 +2748,43 @@ Deno.test("csqc net: sendpacket is limited to 10 a second with a burst of 10", a
     at(2000.5);
     sent(() => assertEqual(send("game.example:4455", "x"), 4, "CLOGGED"));
   });
+});
+
+Deno.test("csqc checkextension answers from the client's list, and offers a name only while its builtins are bound", () => {
+  const clientOnly = prClientQcextensions.filter((e) =>
+    prQcextensions.includes(e) === false
+  );
+  assertEqual(
+    clientOnly.map((e) => e.name).join(" "),
+    "DP_GFX_FONTS FTE_QC_CUSTOMSKINS",
+  );
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [
+      ["checkextension", "DP_GFX_FONTS"],
+      ["checkextension", "FTE_QC_CUSTOMSKINS"],
+      ["checkextension", "DP_QC_ETOS"],
+      ["checkextension", "NO_SUCH_EXTENSION"],
+    ],
+  });
+  assertEqual(g("r0"), 1, "DP_GFX_FONTS");
+  assertEqual(g("r1"), 1, "FTE_QC_CUSTOMSKINS");
+  assertEqual(g("r2"), 1, "a name of the server's list");
+  assertEqual(g("r3"), 0, "an unknown name");
+  // every builtin a client-list name promises is bound in the client's VM
+  prSwitchQCVM(clQcvm);
+  try {
+    for (const ext of clientOnly) {
+      for (const n of ext.builtins) {
+        const b = clQcvm.prBuiltins[n];
+        assertEqual(
+          b !== undefined && b !== clQcvm.prBuiltins[0],
+          true,
+          ext.name + " #" + n + " is bound",
+        );
+      }
+    }
+  } finally {
+    prSwitchQCVM(null);
+  }
 });
