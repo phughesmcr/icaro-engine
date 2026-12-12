@@ -10,6 +10,7 @@ import {
   sv_edgefriction,
   sv_freezenonclients,
   sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_elevators,
   sv_gameplayfix_entityground,
   sv_gameplayfix_maxvelocitylength,
   sv_gameplayfix_spawnbeforethinks,
@@ -935,6 +936,44 @@ Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0",
       }
     } finally {
       pr_checkextension.value = saved;
+      restore();
+    }
+  });
+});
+
+// Ironwail's SV_PushMove: a rider the pusher would block by a hair is nudged up
+Deno.test("sv_gameplayfix_elevators nudges a rider that is blocked by its own pusher", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const saved = sv_gameplayfix_elevators.value;
+    try {
+      assertEqual(sv_gameplayfix_elevators.string, "2", "Ironwail's default");
+      const pusher = edicts[1];
+      const rider = edicts[2];
+      // [cvar, expected rider x]: 1 is clients only, and edict 2 is not one
+      for (const [cvar, x] of [[0, 0], [1, 0], [2, 10]]) {
+        sv_gameplayfix_elevators.value = cvar;
+        setBox(pusher, [0, 0, 0], 8);
+        pusher.v.solid = SOLID_BBOX;
+        pusher.v.movetype = MOVETYPE_NONE;
+        pusher.v.velocity[0] = 100;
+        svLinkEdict(sv.world, pusher, false);
+
+        // 0.001 into the pusher's top, less than DIST_EPSILON
+        setBox(rider, [0, 0, 15.999], 8);
+        rider.v.solid = SOLID_SLIDEBOX;
+        rider.v.movetype = MOVETYPE_WALK;
+        rider.v.flags = FL_ONGROUND;
+        rider.v.groundentity = pusher.index;
+        svLinkEdict(sv.world, rider, false);
+
+        svPushMove(pusher, 0.1);
+
+        assertNear(rider.v.origin[0], x, 0.001, `cvar ${cvar}`);
+      }
+    } finally {
+      sv_gameplayfix_elevators.value = saved;
       restore();
     }
   });

@@ -1,6 +1,8 @@
 // Origin: Icaro; WinQuake/sys.h; WinQuake/sys_win.c; QW/client/sys_win.c
 // system interface (browser)
 
+import { conDebugPort } from "./ports/condebug_port.ts";
+
 /**
  * Fatal engine error thrown by `sysError` in the browser (the server exits
  * instead). Marked with `sysError = true` so `host_guard.ts` can let it unwind.
@@ -63,6 +65,8 @@ export function sysConPrintf(fmt: string, ...args: unknown[]): void {
   if (_conPrintf !== null) {
     _conPrintf(fmt, ...args);
   } else {
+    const logSink = conDebugPort.sink;
+    if (logSink !== null) logSink(_formatPrintf(fmt, args));
     sysPrintf(fmt, ...args);
   }
 }

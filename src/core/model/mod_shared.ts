@@ -155,6 +155,11 @@ export function modGetNoLerpList(): string {
   return defaultModelCache.getNoLerpList();
 }
 
+/** Returns the registered renderer's `r_noshadow_list` string, or `""` without an uploader. */
+export function modGetNoShadowList(): string {
+  return defaultModelCache.getNoShadowList();
+}
+
 /**
  * Grows `defaultModelCache`'s `mod_novis` and `decompressed` PVS buffers to
  * hold one row for `numleafs` leafs (`modAllocVisBuffers`).

@@ -61,8 +61,8 @@ check_context() {
 	[ "$top" = "deno.json deno.lock gamedata package.json server src " ] ||
 		fail "$label: build context top level is '$top', expected 'deno.json deno.lock gamedata package.json server src '"
 	gamedata=$(cd "$ctx/gamedata" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ')
-	[ "$gamedata" = "data_dir.ts data_files.ts fetch_data.js game_data.ts " ] ||
-		fail "$label: build context gamedata/ holds '$gamedata', expected only its four code files"
+	[ "$gamedata" = "console_log.ts data_dir.ts data_files.ts fetch_data.js game_data.ts " ] ||
+		fail "$label: build context gamedata/ holds '$gamedata', expected only its five code files"
 	paks=$(cd "$ctx" && find . -iname '*.pak' | sed 's|^\./||' | sort | tr '\n' ' ')
 	[ -z "$paks" ] ||
 		fail "$label: build context holds paks: $paks"

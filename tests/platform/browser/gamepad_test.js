@@ -705,3 +705,54 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
     input.inClearAllStates();
   }
 });
+
+Deno.test("joy_sensitivity_yaw sets the look speed, joy_swapmovelook swaps the sticks", () => {
+  const sens = cvar.cvarFindVar("joy_sensitivity_yaw");
+  const swap = cvar.cvarFindVar("joy_swapmovelook");
+  if (sens === null || swap === null) throw new Error("cvars not registered");
+  assertEqual(sens.string, "140", "default keeps the old look speed");
+  assertEqual(swap.string, "0", "default sticks");
+
+  const oldSens = sens.string;
+  const oldSwap = swap.string;
+  try {
+    withPad({}, () => {
+      cvar.cvarSet("joy_sensitivity_yaw", "240");
+      assertNear(poll([0, 0, 1, 0]).yaw, -240, 1e-4, "joy_sensitivity_yaw 240");
+
+      cvar.cvarSet("joy_sensitivity_yaw", oldSens);
+      cvar.cvarSet("joy_swapmovelook", "1");
+      assertNear(poll([0, 0, 0, -1]).forward, 200, 1e-4, "right stick moves");
+      assertNear(poll([1, 0, 0, 0]).yaw, -140, 1e-4, "left stick looks");
+    });
+  } finally {
+    cvar.cvarSet("joy_sensitivity_yaw", oldSens);
+    cvar.cvarSet("joy_swapmovelook", oldSwap);
+  }
+});
+
+Deno.test("joy_invert flips the look stick's pitch", async () => {
+  const { PITCH } = await import("../../../src/games/quake/quakedef.ts");
+  const invert = cvar.cvarFindVar("joy_invert");
+  if (invert === null) throw new Error("joy_invert not registered");
+  assertEqual(invert.string, "0", "default");
+
+  const oldInvert = invert.string;
+  const oldPitch = cl.viewangles[PITCH];
+  try {
+    withPad({}, () => {
+      cl.viewangles[PITCH] = 0;
+      poll([0, 0, 0, 1]);
+      const normal = cl.viewangles[PITCH];
+      assert(normal !== 0, "the stick pitched the view");
+
+      cvar.cvarSet("joy_invert", "1");
+      cl.viewangles[PITCH] = 0;
+      poll([0, 0, 0, 1]);
+      assertNear(cl.viewangles[PITCH], -normal, 1e-4, "inverted pitch");
+    });
+  } finally {
+    cvar.cvarSet("joy_invert", oldInvert);
+    cl.viewangles[PITCH] = oldPitch;
+  }
+});

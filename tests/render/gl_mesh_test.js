@@ -249,9 +249,9 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
   const oldFovY = rRefdef.fovY;
 
   try {
-    if (cl_gun_fovscale.string !== "0") {
+    if (cl_gun_fovscale.string !== "1") {
       throw new Error(
-        `default: expected '0' (GLQuake), got '${cl_gun_fovscale.string}'`,
+        `default: expected '1' (QuakeSpasm, Ironwail), got '${cl_gun_fovscale.string}'`,
       );
     }
 

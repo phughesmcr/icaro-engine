@@ -69,6 +69,7 @@ import {
   svs,
 } from "./server.ts";
 import {
+  DIST_EPSILON,
   inLadder,
   MOVE_MISSILE,
   MOVE_NOMONSTERS,
@@ -176,6 +177,17 @@ export const sv_idealpitchscale = new Cvar("sv_idealpitchscale", "0.8");
 // Ironwail: when set, only the world and the clients run physics and sv.time
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
 export const sv_freezenonclients = new Cvar("sv_freezenonclients", "0");
+/**
+ * An entity standing on a pusher that the pusher would otherwise be blocked
+ * by is nudged up instead: 0 off, 1 clients only, 2 all entities. Ironwail's
+ * default of 2, unlike this file's other fixes, which are off by default.
+ * @see Ironwail Quake/sv_phys.c sv_gameplayfix_elevators
+ */
+export const sv_gameplayfix_elevators = new Cvar(
+  "sv_gameplayfix_elevators",
+  "2",
+  true,
+);
 /** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_spawnbeforethinks */
 export const sv_gameplayfix_spawnbeforethinks = new Cvar(
   "sv_gameplayfix_spawnbeforethinks",
@@ -881,10 +893,9 @@ export function svPushMove(pusher: Edict, movetime: number): void {
     }
 
     // if the entity is standing on the pusher, it will definately be moved
-    if (
-      !(((check.v.flags | 0) & FL_ONGROUND) &&
-        prProgToEdict(check.v.groundentity) === pusher)
-    ) {
+    const riding = ((check.v.flags | 0) & FL_ONGROUND) !== 0 &&
+      prProgToEdict(check.v.groundentity) === pusher;
+    if (!riding) {
       if (
         check.v.absmin[0] >= maxs[0] ||
         check.v.absmin[1] >= maxs[1] ||
@@ -958,6 +969,21 @@ export function svPushMove(pusher: Edict, movetime: number): void {
         check.v.mins[0] = check.v.mins[1] = 0;
         vectorCopy(check.v.mins, check.v.maxs);
         continue;
+      }
+
+      // try moving the entity up a bit if it's blocked by the pusher while
+      // also standing on it
+      // @see Ironwail Quake/sv_phys.c SV_PushMove
+      // Deviation: no map_checks warning (neither the cvar nor its check exists)
+      if (
+        riding && block === pusher &&
+        (sv_gameplayfix_elevators.value >= 2 ||
+          (sv_gameplayfix_elevators.value !== 0 && e <= svs.maxclients))
+      ) {
+        check.v.origin[2] += DIST_EPSILON;
+        if (svTestEntityPosition(sv.world, check) === null) {
+          continue; // move on to next entity
+        }
       }
 
       vectorCopy(entorig, check.v.origin);
