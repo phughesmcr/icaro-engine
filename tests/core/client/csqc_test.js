@@ -69,6 +69,7 @@ import {
   cvarFindVar,
   cvarRestoreServerChanges,
   cvarSet,
+  cvarVariableString,
 } from "../../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { Client, sv, svs } from "../../../src/core/server/server.ts";
@@ -188,6 +189,16 @@ const BUILTINS = {
   setproperty: 303,
   renderscene: 304,
   getproperty: 309,
+  strtrim: 0,
+  digest_hex: 639,
+  callfunction: 605,
+  isfunction: 607,
+  checkbuiltin: 0,
+  builtin_find: 100,
+  registercvar: 93,
+  buf_create: 460,
+  bufstr_add: 468,
+  bufstr_get: 466,
   fixme: 999,
 };
 
@@ -2232,5 +2243,73 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
     });
   } finally {
     [cls.state, cls.signon, cls.demoplayback] = saved;
+  }
+});
+
+Deno.test("csqc common builtins: bound by number and by name, and print what they return", () => {
+  const out = runInit([
+    ["strtrim", "  trimmed  "],
+    ["print", { prev: true }],
+    ["digest_hex", "MD5", "abc"],
+    ["print", { prev: true }],
+    ["buf_create"],
+    ["bufstr_add", { prev: "f" }, "kept", { f: 1 }],
+    ["bufstr_get", { f: 1 }, { f: 0 }],
+    ["print", { prev: true }],
+  ], false).out;
+  assert(out.includes("trimmed"), out);
+  assert(!out.includes(" trimmed"), "strtrim left the space: " + out);
+  assert(out.includes("900150983cd24fb0d6963f7d28e17f72"), out);
+  assert(out.includes("kept"), out);
+});
+
+Deno.test("csqc common builtins: callfunction, isfunction and builtin_find", () => {
+  const read = load({
+    CSQC_Init: [
+      ["callfunction", "CSQC_DrawHud"],
+      ["callfunction", "no_such_function"],
+      ["isfunction", "CSQC_DrawHud"],
+    ],
+    CSQC_DrawHud: [],
+  });
+  try {
+    assertEqual(read("n_hud"), 1, "callfunction ran the function once");
+    assertEqual(read("result"), 1, "isfunction found it");
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  const number = (name) => {
+    const r = load({
+      CSQC_Init: [["builtin_find", name]],
+      CSQC_DrawHud: [],
+    });
+    try {
+      return r("result");
+    } finally {
+      clShutdownCSProgs();
+    }
+  };
+  assertEqual(number("digest_hex"), 639, "a numbered builtin");
+  assertEqual(number("bufstr_get"), 466, "another");
+  assertEqual(number("sendevent"), 359, "another row's");
+  assertEqual(number("no_such_builtin"), 0, "none");
+});
+
+Deno.test("csqc common builtins: registercvar makes a cvar once, and not past the cap", () => {
+  const names = ["csqctest_cv1", "bind", "a b", ""];
+  load({
+    CSQC_Init: [
+      ["registercvar", "csqctest_cv1", "7"],
+      ["registercvar", "csqctest_cv1", "9"],
+      ...names.slice(1).map((n) => ["registercvar", n, "1"]),
+    ],
+    CSQC_DrawHud: [],
+  });
+  try {
+    assertEqual(cvarVariableString("csqctest_cv1"), "7", "made once, as given");
+    assert(cmdFindCommand("bind") !== null, "bind is still a command");
+  } finally {
+    clShutdownCSProgs();
   }
 });

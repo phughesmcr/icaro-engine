@@ -187,6 +187,7 @@ import {
   csqcNetRows,
   csqcNetSignonBegun,
 } from "./cl_csqc_net.ts";
+import { clCSQCCommonClear, csqcCommonRows } from "./cl_csqc_common.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
 import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
@@ -1177,6 +1178,19 @@ function pfClUnproject(): void {
  * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
  * is reached by name ("= #0"). Every other number is pfFixme.
  */
+/**
+ * float(string name) builtin_find = #100: the number the program's builtin
+ * of that name has, or 0
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_builtinsupported
+ */
+function pfClBuiltinFind(): void {
+  csqcBuiltins();
+  prSetGlobalFloat(
+    OFS_RETURN,
+    csqcBuiltinNumbers.get(prGlobalString(OFS_PARM0)) ?? 0,
+  );
+}
+
 const csqcRows: [string, Builtin, number][] = [
   ["break", pfClBreak, 6],
   ["random", pf.pfRandom, 7],
@@ -1208,6 +1222,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["bound", pf.pfBound, 96],
   ["pow", pf.pfPow, 97],
   ["checkextension", pf.pfCheckextension, 99],
+  ["builtin_find", pfClBuiltinFind, 100],
   ["strlen", pf.pfStrlen, 114],
   ["strcat", pf.pfStrcat, 115],
   ["substring", pf.pfSubstring, 116],
@@ -1289,6 +1304,7 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcCommonRows,
     ]
   ) {
     for (const [name, func, number] of rows) {
@@ -1550,6 +1566,7 @@ function clClearCSProgs(): void {
   csqcNetClear();
   csqcFxClear();
   csqcInputClear();
+  clCSQCCommonClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";

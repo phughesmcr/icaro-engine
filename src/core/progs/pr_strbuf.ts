@@ -1,0 +1,549 @@
+// Origin: Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/common/pr_bgcmd.c
+
+/**
+ * String buffers (`DP_QC_STRINGBUFFERS`: `buf_create` and the `bufstr_*`
+ * family) and FTE's hash tables (`FTE_QC_HASHTABLES`), for any VM. Both are
+ * the active VM's: a handle names a slot in the table of the VM that made it,
+ * and `prStrbufClear` frees them when the program unloads. The VM is
+ * untrusted, so the counts and sizes are capped where the references' are
+ * not.
+ * @module
+ */
+
+import { conDPrintf } from "../common/con_print.ts";
+import { cvarSortedList } from "../console/cvar.ts";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_PARM3,
+  OFS_PARM4,
+  OFS_RETURN,
+} from "./pr_comp.ts";
+import {
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalString,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+  prSetTempString,
+  STRINGTEMP_LENGTH,
+} from "./progs.ts";
+import { qcvm } from "./progs_state.ts";
+
+/** Buffers a program may hold (QSS: `NUMSTRINGBUFS`) */
+export const MAX_STRBUFS = 64;
+/** Strings in one buffer. Deviation: the references grow without a bound. */
+const MAX_STRBUF_ENTRIES = 65536;
+/** Characters a VM may keep in buffers and hash tables together */
+const MAX_STRBUF_CHARS = 8 * 1024 * 1024;
+/** Hash tables a program may hold */
+export const MAX_HASHTABLES = 64;
+/** Entries in one hash table */
+const MAX_HASH_ENTRIES = 65536;
+
+/** FTE's `typeandflags` bits for `hash_add` */
+const HASH_REPLACE = 256;
+const HASH_ADD = 512;
+
+/** QuakeC's etypes, as hash tables take them */
+const EV_STRING = 1;
+const EV_VECTOR = 3;
+
+interface HashEntry {
+  key: string;
+  type: number;
+  /** a string's text; unused for the other types */
+  text: string;
+  /** the three floats of the other types */
+  vec: [number, number, number];
+}
+
+interface HashTable {
+  defaultType: number;
+  entries: HashEntry[];
+  byKey: Map<string, HashEntry[]>;
+}
+
+interface StrbufState {
+  buffers: (Array<string | null> | null)[];
+  tables: (HashTable | null)[];
+  /** the game-persistent table, #0, made on first use */
+  table0: HashTable | null;
+  chars: number;
+}
+
+const states = new WeakMap<object, StrbufState>();
+
+function state(): StrbufState {
+  let s = states.get(qcvm);
+  if (s === undefined) {
+    s = { buffers: [], tables: [], table0: null, chars: 0 };
+    states.set(qcvm, s);
+  }
+  return s;
+}
+
+/** Frees a VM's buffers and hash tables (the program unloads) */
+export function prStrbufClear(vm: object = qcvm): void {
+  states.delete(vm);
+}
+
+// buffers -- Quakespasm-Spiked pr_ext.c
+
+function bufferOf(parm: number): Array<string | null> | null {
+  const handle = Math.trunc(prGlobalFloat(parm));
+  if (handle < 1) return null;
+  return state().buffers[handle - 1] ?? null;
+}
+
+function charge(delta: number): boolean {
+  const s = state();
+  if (delta > 0 && s.chars + delta > MAX_STRBUF_CHARS) {
+    conDPrintf("QC: string buffers are full\n");
+    return false;
+  }
+  s.chars = Math.max(0, s.chars + delta);
+  return true;
+}
+
+function bufferChars(buf: Array<string | null>): number {
+  let n = 0;
+  for (const s of buf) if (s !== null) n += s.length + 1;
+  return n;
+}
+
+/**
+ * float(optional string type, optional float flags) buf_create = #460. Only
+ * the type "string" exists; -1 for any other or when every slot is taken.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_create
+ */
+export function pfBufCreate(): void {
+  const type = qcvm.prArgc > 0 ? prGlobalString(OFS_PARM0) : "string";
+  if (type.toLowerCase() !== "string") {
+    prSetGlobalFloat(OFS_RETURN, -1);
+    return;
+  }
+
+  const buffers = state().buffers;
+  let i = buffers.findIndex((b) => b === null || b === undefined);
+  if (i < 0) {
+    if (buffers.length >= MAX_STRBUFS) {
+      prSetGlobalFloat(OFS_RETURN, -1);
+      return;
+    }
+    i = buffers.length;
+  }
+  buffers[i] = [];
+  prSetGlobalFloat(OFS_RETURN, i + 1);
+}
+
+/** @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_del */
+export function pfBufDel(): void {
+  const buf = bufferOf(OFS_PARM0);
+  if (buf === null) return;
+  charge(-bufferChars(buf));
+  state().buffers[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] = null;
+}
+
+/** @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_getsize */
+export function pfBufGetsize(): void {
+  const buf = bufferOf(OFS_PARM0);
+  prSetGlobalFloat(OFS_RETURN, buf === null ? 0 : buf.length);
+}
+
+/** @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_copy */
+export function pfBufCopy(): void {
+  const from = bufferOf(OFS_PARM0);
+  const to = bufferOf(OFS_PARM1);
+  if (from === null || to === null || from === to) return;
+  const need = bufferChars(from) - bufferChars(to);
+  if (!charge(need)) return;
+  to.length = 0;
+  for (const s of from) to.push(s);
+}
+
+/**
+ * void(float bufhandle, float sortprefixlen, float backward) buf_sort = #464:
+ * the holes go, then the strings sort by their first sortprefixlen characters
+ * (0 for all of them)
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_sort
+ */
+export function pfBufSort(): void {
+  const buf = bufferOf(OFS_PARM0);
+  if (buf === null) return;
+  const prefix = Math.trunc(prGlobalFloat(OFS_PARM1));
+  const backward = prGlobalFloat(OFS_PARM2) !== 0;
+  const strings = buf.filter((s): s is string => s !== null);
+  const key = (s: string) => prefix > 0 ? s.substring(0, prefix) : s;
+  strings.sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    const c = ka < kb ? -1 : ka > kb ? 1 : 0;
+    return backward ? -c : c;
+  });
+  buf.length = 0;
+  for (const s of strings) buf.push(s);
+}
+
+/**
+ * string(float bufhandle, string glue) buf_implode = #465. Deviation: the
+ * result is cut where a temp string ends, as in Quakespasm-Spiked, without
+ * its message. The glue is put only after something is joined, which leaves
+ * out the glue after a leading empty string, as in both references.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_implode
+ */
+export function pfBufImplode(): void {
+  const buf = bufferOf(OFS_PARM0);
+  if (buf === null) {
+    prSetGlobalInt(OFS_RETURN, 0);
+    return;
+  }
+  const glue = prGlobalString(OFS_PARM1);
+  let out = "";
+  for (const s of buf) {
+    if (s === null) continue;
+    if (out.length > 0) out += glue;
+    out += s;
+    if (out.length >= STRINGTEMP_LENGTH) break;
+  }
+  prSetGlobalInt(OFS_RETURN, prSetTempString(out));
+}
+
+/** @see Quakespasm-Spiked Quake/pr_ext.c PF_bufstr_get */
+export function pfBufstrGet(): void {
+  const buf = bufferOf(OFS_PARM0);
+  const idx = Math.trunc(prGlobalFloat(OFS_PARM1));
+  const s = buf !== null && idx >= 0 && idx < buf.length ? buf[idx] : null;
+  prSetGlobalInt(OFS_RETURN, s === null ? 0 : prSetTempString(s));
+}
+
+function storeString(buf: Array<string | null>, idx: number, s: string) {
+  const old = buf[idx];
+  const delta = s.length + 1 -
+    (old !== null && old !== undefined ? old.length + 1 : 0);
+  if (!charge(delta)) return false;
+  while (buf.length <= idx) buf.push(null);
+  buf[idx] = s;
+  return true;
+}
+
+/**
+ * void(float bufhandle, float string_index, string str) bufstr_set = #467.
+ * Deviation: an index past MAX_STRBUF_ENTRIES is dropped.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_bufstr_set
+ */
+export function pfBufstrSet(): void {
+  const buf = bufferOf(OFS_PARM0);
+  const idx = Math.trunc(prGlobalFloat(OFS_PARM1));
+  if (buf === null || idx < 0 || idx >= MAX_STRBUF_ENTRIES) return;
+  storeString(buf, idx, prGlobalString(OFS_PARM2));
+}
+
+/**
+ * float(float bufhandle, string str, float order) bufstr_add = #468: at the
+ * end for a nonzero order, else in the first hole
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_bufstr_add
+ */
+export function pfBufstrAdd(): void {
+  const buf = bufferOf(OFS_PARM0);
+  if (buf === null) {
+    prSetGlobalFloat(OFS_RETURN, -1);
+    return;
+  }
+  let idx = buf.length;
+  if (prGlobalFloat(OFS_PARM2) === 0) {
+    const hole = buf.indexOf(null);
+    if (hole >= 0) idx = hole;
+  }
+  if (
+    idx >= MAX_STRBUF_ENTRIES ||
+    !storeString(buf, idx, prGlobalString(OFS_PARM1))
+  ) {
+    prSetGlobalFloat(OFS_RETURN, -1);
+    return;
+  }
+  prSetGlobalFloat(OFS_RETURN, idx);
+}
+
+/** @see Quakespasm-Spiked Quake/pr_ext.c PF_bufstr_free */
+export function pfBufstrFree(): void {
+  const buf = bufferOf(OFS_PARM0);
+  const idx = Math.trunc(prGlobalFloat(OFS_PARM1));
+  if (buf === null || idx < 0 || idx >= buf.length) return;
+  const s = buf[idx];
+  if (s !== null) charge(-(s.length + 1));
+  buf[idx] = null;
+}
+
+/** Whether text matches a pattern with `*` and `?` (FTE's `wildcmp`) */
+export function prWildcmp(pattern: string, text: string): boolean {
+  let p = 0;
+  let t = 0;
+  let star = -1;
+  let mark = 0;
+  while (t < text.length) {
+    if (p < pattern.length && pattern[p] === "*") {
+      star = p++;
+      mark = t;
+    } else if (
+      p < pattern.length && (pattern[p] === "?" || pattern[p] === text[t])
+    ) {
+      p++;
+      t++;
+    } else if (star >= 0) {
+      p = star + 1;
+      t = ++mark;
+    } else {
+      return false;
+    }
+  }
+  while (p < pattern.length && pattern[p] === "*") p++;
+  return p === pattern.length;
+}
+
+/**
+ * float(float bufhandle, string match, float matchtype, optional float
+ * firstidx, optional float step) bufstr_find = #537. The match types: 1 the
+ * whole string, 2 its start, 3 its end, 4 anywhere in it, 5 (and 0) a
+ * pattern.
+ * @see FTEQW engine/common/pr_bgcmd.c PF_bufstr_find
+ */
+export function pfBufstrFind(): void {
+  prSetGlobalFloat(OFS_RETURN, -1);
+  const buf = bufferOf(OFS_PARM0);
+  if (buf === null) return;
+  const match = prGlobalString(OFS_PARM1);
+  let type = Math.trunc(prGlobalFloat(OFS_PARM2));
+  if (type === 0) type = 5;
+  let idx = qcvm.prArgc > 3 ? Math.trunc(prGlobalFloat(OFS_PARM3)) : 0;
+  const step = qcvm.prArgc > 4 ? Math.trunc(prGlobalFloat(OFS_PARM4)) : 1;
+  if (idx < 0 || step <= 0) return;
+  for (; idx < buf.length; idx += step) {
+    const s = buf[idx];
+    if (s === null) continue;
+    let hit: boolean;
+    switch (type) {
+      case 1:
+        hit = s === match;
+        break;
+      case 2:
+        hit = s.startsWith(match);
+        break;
+      case 3:
+        hit = s.endsWith(match);
+        break;
+      case 4:
+        hit = s.includes(match);
+        break;
+      default:
+        hit = prWildcmp(match, s);
+    }
+    if (hit) {
+      prSetGlobalFloat(OFS_RETURN, idx);
+      return;
+    }
+  }
+}
+
+function cvarMatches(pattern: string, name: string): boolean {
+  if (pattern === "") return true;
+  if (/[*?]/.test(pattern)) return prWildcmp(pattern, name);
+  return name.startsWith(pattern);
+}
+
+/**
+ * void(float bufhandle, string pattern, string antipattern) buf_cvarlist =
+ * #517: the names of the cvars that match pattern and not antipattern,
+ * sorted. Deviation: Quakespasm-Spiked sorts by a stale prefix length left by
+ * `buf_sort` (none at first), so its list is in no order.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_buf_cvarlist
+ */
+export function pfBufCvarlist(): void {
+  const buf = bufferOf(OFS_PARM0);
+  if (buf === null) return;
+  const pattern = prGlobalString(OFS_PARM1);
+  const anti = prGlobalString(OFS_PARM2);
+  charge(-bufferChars(buf));
+  buf.length = 0;
+  for (const v of cvarSortedList()) {
+    if (!cvarMatches(pattern, v.name)) continue;
+    if (anti !== "" && cvarMatches(anti, v.name)) continue;
+    if (buf.length >= MAX_STRBUF_ENTRIES || !charge(v.name.length + 1)) break;
+    buf.push(v.name);
+  }
+}
+
+// hash tables -- FTEQW pr_bgcmd.c
+
+function tableOf(handle: number): HashTable | null {
+  const s = state();
+  if (handle === 0) {
+    s.table0 ??= { defaultType: EV_STRING, entries: [], byKey: new Map() };
+    return s.table0;
+  }
+  return s.tables[handle - 1] ?? null;
+}
+
+function checkTable(parm: number): HashTable | null {
+  const table = tableOf(Math.trunc(prGlobalFloat(parm)));
+  if (table === null) conDPrintf("QC: invalid hash table\n");
+  return table;
+}
+
+function entryChars(e: HashEntry): number {
+  return e.key.length + e.text.length + 16;
+}
+
+function removeEntry(table: HashTable, entry: HashEntry): void {
+  table.entries.splice(table.entries.indexOf(entry), 1);
+  const list = table.byKey.get(entry.key)!;
+  list.splice(list.indexOf(entry), 1);
+  if (list.length === 0) table.byKey.delete(entry.key);
+  charge(-entryChars(entry));
+}
+
+/**
+ * hashtable(float tabsize, optional float defaulttype) hash_createtab =
+ * #287. The bucket count is of no use here; the type is a QuakeC etype
+ * (default a vector).
+ * @see FTEQW engine/common/pr_bgcmd.c PF_hash_createtab
+ */
+export function pfHashCreatetab(): void {
+  const tables = state().tables;
+  let i = tables.findIndex((t) => t === null || t === undefined);
+  if (i < 0) {
+    if (tables.length >= MAX_HASHTABLES) {
+      prSetGlobalFloat(OFS_RETURN, 0);
+      return;
+    }
+    i = tables.length;
+  }
+  const type = qcvm.prArgc > 1 ? Math.trunc(prGlobalFloat(OFS_PARM1)) : 0;
+  tables[i] = {
+    defaultType: type === 0 ? EV_VECTOR : type,
+    entries: [],
+    byKey: new Map(),
+  };
+  // handle 0 is the game's own table
+  prSetGlobalFloat(OFS_RETURN, i + 1);
+}
+
+/** @see FTEQW engine/common/pr_bgcmd.c PF_hash_destroytab */
+export function pfHashDestroytab(): void {
+  const handle = Math.trunc(prGlobalFloat(OFS_PARM0));
+  const table = handle >= 1 ? state().tables[handle - 1] ?? null : null;
+  if (table === null) return;
+  for (const e of table.entries) charge(-entryChars(e));
+  state().tables[handle - 1] = null;
+}
+
+/**
+ * void(hashtable table, string name, __variant value, optional float
+ * typeandflags) hash_add = #289. A name already in the table is replaced,
+ * unless HASH_ADD (512) is set without HASH_REPLACE (256).
+ * @see FTEQW engine/common/pr_bgcmd.c PF_hash_add
+ */
+export function pfHashAdd(): void {
+  const table = checkTable(OFS_PARM0);
+  const key = prGlobalString(OFS_PARM1);
+  if (table === null || key === "") return;
+  const flags = qcvm.prArgc > 3 ? Math.trunc(prGlobalFloat(OFS_PARM3)) : 0;
+  let type = flags & 0xff;
+  if (type === 0) type = table.defaultType;
+
+  const entry: HashEntry = { key, type, text: "", vec: [0, 0, 0] };
+  if (type === EV_STRING) {
+    entry.text = prGlobalString(OFS_PARM2);
+  } else {
+    const v = prGlobalVector(OFS_PARM2);
+    entry.vec = [v[0], v[1], v[2]];
+  }
+
+  const existing = table.byKey.get(key);
+  if (
+    existing !== undefined &&
+    ((flags & HASH_ADD) === 0 || (flags & HASH_REPLACE) !== 0)
+  ) {
+    removeEntry(table, existing[0]);
+  }
+  if (table.entries.length >= MAX_HASH_ENTRIES || !charge(entryChars(entry))) {
+    return;
+  }
+  table.entries.push(entry);
+  const list = table.byKey.get(key);
+  if (list === undefined) table.byKey.set(key, [entry]);
+  else list.push(entry);
+}
+
+// an entry's value into the return slots
+function returnEntry(e: HashEntry): void {
+  if (e.type === EV_STRING) {
+    prSetGlobalInt(OFS_RETURN, prSetTempString(e.text));
+  } else {
+    const r = prGlobalVector(OFS_RETURN);
+    r[0] = e.vec[0];
+    r[1] = e.vec[1];
+    r[2] = e.vec[2];
+  }
+}
+
+/**
+ * __variant(hashtable table, string name, optional __variant deflt, optional
+ * float requiretype, optional float index) hash_get = #290
+ * @see FTEQW engine/common/pr_bgcmd.c PF_hash_get
+ */
+export function pfHashGet(): void {
+  const table = checkTable(OFS_PARM0);
+  const key = prGlobalString(OFS_PARM1);
+  const argc = qcvm.prArgc;
+  const require = argc > 3 ? Math.trunc(prGlobalFloat(OFS_PARM3)) : 0;
+  let index = argc > 4 ? Math.trunc(prGlobalFloat(OFS_PARM4)) : 0;
+
+  if (table !== null) {
+    for (const e of table.byKey.get(key) ?? []) {
+      if (require !== 0 && e.type !== require) continue;
+      if (index-- > 0) continue;
+      returnEntry(e);
+      return;
+    }
+  }
+
+  // not found: the default as it was passed ('0 0 0' without one)
+  for (let i = 0; i < 3; i++) {
+    prSetGlobalInt(OFS_RETURN + i, argc > 2 ? prGlobalInt(OFS_PARM2 + i) : 0);
+  }
+}
+
+/** @see FTEQW engine/common/pr_bgcmd.c PF_hash_delete */
+export function pfHashDelete(): void {
+  const table = checkTable(OFS_PARM0);
+  const key = prGlobalString(OFS_PARM1);
+  const first = table?.byKey.get(key)?.[0];
+  if (table === null || first === undefined) {
+    const r = prGlobalVector(OFS_RETURN);
+    r[0] = r[1] = r[2] = 0;
+    return;
+  }
+  returnEntry(first);
+  removeEntry(table, first);
+}
+
+/** @see FTEQW engine/common/pr_bgcmd.c PF_hash_getkey */
+export function pfHashGetkey(): void {
+  const table = checkTable(OFS_PARM0);
+  const idx = Math.trunc(prGlobalFloat(OFS_PARM1));
+  const e = table !== null && idx >= 0 ? table.entries[idx] : undefined;
+  prSetGlobalInt(OFS_RETURN, e === undefined ? 0 : prSetTempString(e.key));
+}
+
+/**
+ * void(hashtable table, void(string key, __variant val) callback, optional
+ * string name) hash_getcb = #293. Deviation: nothing, as FTEQW's, whose body
+ * is commented out.
+ * @see FTEQW engine/common/pr_bgcmd.c PF_hash_getcb
+ */
+export function pfHashGetcb(): void {
+  checkTable(OFS_PARM0);
+}

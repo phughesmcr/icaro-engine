@@ -1048,6 +1048,8 @@ const MAXQCTOKENS = 64;
 /** Forgets the last tokenize's tokens (prInitProgsBuiltins, on a new progs). */
 export function prClearQCTokens(): void {
   qcvm.qctoken.length = 0;
+  qcvm.qctokenStart.length = 0;
+  qcvm.qctokenEnd.length = 0;
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_ArgC */
@@ -1058,9 +1060,18 @@ export function pfArgC(): void {
 function tokenizeqc(str: string): number {
   const qctoken = qcvm.qctoken;
   qctoken.length = 0;
+  qcvm.qctokenStart.length = 0;
+  qcvm.qctokenEnd.length = 0;
   const parser = new ComParser(str);
-  while (qctoken.length < MAXQCTOKENS && parser.next()) {
+  for (;;) {
+    if (qctoken.length >= MAXQCTOKENS) break;
+    // tokenizeqc skips the characters up to a space before it parses
+    let start = parser.pos;
+    while (start < str.length && str.charCodeAt(start) <= 32) start++;
+    if (!parser.next()) break;
     qctoken.push(parser.token);
+    qcvm.qctokenStart.push(start);
+    qcvm.qctokenEnd.push(parser.pos);
   }
 
   return qctoken.length;
@@ -1470,11 +1481,15 @@ export function pfTokenizebyseparator(): void {
 
   const qctoken = qcvm.qctoken;
   qctoken.length = 0;
+  qcvm.qctokenStart.length = 0;
+  qcvm.qctokenEnd.length = 0;
   let start = 0;
   for (let i = 0; str.length > 0; i++) {
     const separator = separators.find((s) => str.startsWith(s, i));
     if (i < str.length && separator === undefined) continue;
     qctoken.push(str.substring(start, i));
+    qcvm.qctokenStart.push(start);
+    qcvm.qctokenEnd.push(i);
     if (i < str.length) i += separator!.length;
     if (i >= str.length || qctoken.length >= MAXQCTOKENS) break;
     start = i;
