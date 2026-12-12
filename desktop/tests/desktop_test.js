@@ -90,7 +90,7 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
     "-game",
     "-renderer",
     "dx12",
-    "-window",
+    "-nonsense",
     "stray",
   ]);
   assertJson(parsed.argv, ["icaro"], "argv");
@@ -98,9 +98,44 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
   assertJson(parsed.messages, [
     "-game needs a value",
     'Ignoring renderer "dx12" (expected webgpu, webgl)',
-    "Ignoring argument -window",
+    "Ignoring argument -nonsense",
     "Ignoring argument stray",
   ], "messages");
+});
+
+Deno.test("desktop args: window size, console height, and accepted video flags", () => {
+  const a = Desktop_ParseArgs([
+    "-window",
+    "-width",
+    "1024",
+    "-height",
+    "600",
+    "-bpp",
+    "32",
+    "-conwidth",
+    "640",
+    "-conheight",
+    "300",
+  ]);
+  assertJson([a.width, a.height], [1024, 600], "size");
+  assertJson(a.startupCommands, ["scr_conheight 300"], "conheight");
+  assertJson([a.argv, a.messages], [["icaro"], []], "rest");
+  const b = Desktop_ParseArgs(["-width", "800"]);
+  assertJson([b.width, b.height], [800, 600], "height from width");
+  const c = Desktop_ParseArgs(["-height", "600"]);
+  assertJson([c.width, c.height], [800, 600], "width from height");
+  const d = Desktop_ParseArgs(["-width", "10", "-conheight", "100", "-bpp"]);
+  assertJson([d.width, d.height], [null, null], "bad size");
+  assertJson(d.startupCommands, [], "bad conheight");
+  assertJson(d.messages.length, 3, "messages");
+});
+
+Deno.test("desktop args: -dedicated [n] is dropped with a pointer to the server", () => {
+  const parsed = Desktop_ParseArgs(["-dedicated", "6", "-nosound"]);
+  assertJson(parsed.argv, ["icaro", "-nosound"], "argv");
+  assertJson(parsed.messages.length, 1, "one message");
+  const bare = Desktop_ParseArgs(["-dedicated", "+map", "e1m1"]);
+  assertJson(bare.startupCommands, ["map e1m1"], "no count taken");
 });
 
 Deno.test("desktop args: -basedir defaults base to id1 unless -base overrides", () => {
@@ -879,6 +914,11 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
       { ...DESKTOP_WEB_PREFERENCES, preload: DESKTOP_PRELOAD_PATH },
       "hardened webPreferences used",
     );
+    assertJson(
+      [createdOpts.width, createdOpts.height],
+      [1280, 800],
+      "default window size",
+    );
     assert(beforeSendHook !== null, "token injector registered");
     assertJson(windowOpenHandler(), { action: "deny" }, "popups denied");
 
@@ -960,4 +1000,22 @@ Deno.test("desktop paths: the listing's name is the engine's, and names its dire
     ["", "copper/", "icaro/id1/", null, null],
     "listing directories",
   );
+});
+
+Deno.test("desktop args: -safe and -nojoy reach the engine, memory-pool flags are dropped", () => {
+  const parsed = Desktop_ParseArgs([
+    "-safe",
+    "-nojoy",
+    "-heapsize",
+    "32000",
+    "-zone",
+    "512",
+    "-minmemory",
+    "-nolan",
+    "+map",
+    "e1m1",
+  ]);
+  assertJson(parsed.argv, ["icaro", "-safe", "-nojoy"], "argv");
+  assertJson(parsed.startupCommands, ["map e1m1"], "startupCommands");
+  assertJson(parsed.messages, [], "messages");
 });

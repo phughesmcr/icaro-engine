@@ -297,6 +297,17 @@ export const r_novis: CvarDesc = {
  * @see QuakeSpasm Quake/gl_rmain.c gl_clear
  */
 export const gl_clear: CvarDesc = { name: "gl_clear", string: "1", value: 1 };
+/**
+ * r_clearcolor: the palette index of the colour gl_clear fills the view with,
+ * default 2 and archived as in QuakeSpasm and Ironwail.
+ * @see QuakeSpasm Quake/gl_rmain.c r_clearcolor
+ */
+export const r_clearcolor: CvarDesc = {
+  name: "r_clearcolor",
+  string: "2",
+  value: 2,
+  archive: true,
+};
 export const gl_cull: CvarDesc = { name: "gl_cull", string: "1", value: 1 };
 export const gl_texsort: CvarDesc = {
   name: "gl_texsort",

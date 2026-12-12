@@ -8,6 +8,7 @@ import { sysFloatTime } from "../platform/sys.ts";
 import { conPrintf } from "../core/common/common.ts";
 import { rCheckBatchInternals } from "./three_batched_mesh.ts";
 import {
+  d8to24table,
   getXRRig,
   isXRActive,
   vid,
@@ -186,6 +187,7 @@ import {
   gl_polyblend,
   glRegisterCullMaterial,
   glUpdateCull,
+  r_clearcolor,
   r_drawentities,
   r_drawviewmodel,
   r_fullbright,
@@ -636,7 +638,12 @@ export function rClear(): void {
   // of the map, past gl_farclip) would otherwise show an earlier frame. A view
   // without the world (a CSQC view with VF_DRAWWORLD 0) keeps its colour.
   if ((gl_clear.value || rPostprocessPending()) && rDrawsWorld()) {
-    vidState.renderer.setClearColor(0x000000, 1);
+    // QuakeSpasm R_SetClearColor_f: (int)r_clearcolor & 0xFF indexes the palette
+    const rgba = d8to24table[(r_clearcolor.value | 0) & 0xff];
+    vidState.renderer.setClearColor(
+      ((rgba & 0xff) << 16) | (rgba & 0xff00) | ((rgba >>> 16) & 0xff),
+      1,
+    );
     vidState.renderer.clear(true, true, false);
   } else {
     vidState.renderer.clear(false, true, false); // depth only

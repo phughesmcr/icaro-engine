@@ -157,8 +157,8 @@ export async function Desktop_StartHost({
 
   let win = new electron.BrowserWindow({
     title: "Icaro Engine",
-    width: 1280,
-    height: 800,
+    width: parsed.width ?? 1280,
+    height: parsed.height ?? 800,
     backgroundColor: "#000000",
     autoHideMenuBar: true,
     webPreferences,
