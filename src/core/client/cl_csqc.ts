@@ -117,6 +117,7 @@ import {
   CSIE_MOUSEABS,
   inputRegisterPort,
 } from "../../platform/ports/input_port.ts";
+import type { Entity } from "../common/engine_defs.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { msgWriteByte, msgWriteString } from "../common/common.ts";
 import { hostError } from "../host/host.ts";
@@ -127,6 +128,15 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import {
+  csqcDeltaActive,
+  csqcDeltaClear,
+  csqcDeltaEnd,
+  csqcDeltaLoad,
+  csqcDeltaRows,
+  csqcDeltaStart,
+  csqcDeltaUpdate,
+} from "./cl_csqc_delta.ts";
 import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
 import {
   csqcInputClear,
@@ -1303,6 +1313,7 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcDeltaRows,
       csqcUriRows,
       csqcSkelRows,
     ]
@@ -1499,6 +1510,7 @@ export function clLoadCSProgsFrom(
     csqcSetWorld();
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
+    csqcDeltaLoad(csqc.full);
     csqcUriLoad(
       csqcFunction,
       downloaded,
@@ -1609,6 +1621,7 @@ function clClearCSProgs(): void {
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
   csqcNetClear();
+  csqcDeltaClear();
   csqcUriClear();
   csqcFxClear();
   csqcInputClear();
@@ -1655,6 +1668,9 @@ function csqcSetHooks(): void {
     null;
   clState.csqcEntUpdate = csqcNet.entUpdate !== 0 ? csqcEntUpdateHook : null;
   clState.csqcEntRemove = csqcNet.entUpdate !== 0 ? csqcEntRemoveHook : null;
+  clState.csqcDeltaStart = csqc.full ? csqcDeltaStartHook : null;
+  clState.csqcDeltaUpdate = csqc.full ? csqcDeltaUpdateHook : null;
+  clState.csqcDeltaEnd = csqc.full ? csqcDeltaEndHook : null;
   clState.csqcParseEvent = csqcNet.parseEvent !== 0 ? csqcParseEventHook : null;
   clState.csqcParseTempEntity = csqcNet.parseTempEntity !== 0 ?
     csqcParseTempEntityHook :
@@ -1680,6 +1696,36 @@ function csqcEntRemoveHook(entnum: number): void {
   prSwitchQCVM(clQcvm);
   try {
     csqcNetEntRemove(entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaStart: a frame's engine entities begin */
+function csqcDeltaStartHook(): void {
+  if (csqcDeltaActive()) csqcDeltaStart();
+}
+
+/**
+ * clState.csqcDeltaUpdate: whether the program's `deltalisten` listener draws
+ * the engine's entity, so the engine does not
+ */
+function csqcDeltaUpdateHook(ent: Entity, entnum: number): boolean {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return false;
+  prSwitchQCVM(clQcvm);
+  try {
+    return csqcDeltaUpdate(ent, entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcDeltaEnd: the mirrors of entities that left the frame go */
+function csqcDeltaEndHook(): void {
+  if (csqcDeltaActive() === false || csqcCanCall() === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcDeltaEnd();
   } finally {
     prSwitchQCVM(null);
   }
