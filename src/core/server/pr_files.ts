@@ -4,7 +4,7 @@
  * `fclose`), Quakespasm-Spiked's `fseek`, `buf_loadfile` and `buf_writefile`
  * and FTEQW's `fsize`, `fread`, `fwrite`, `fexists`, `fremove`, `frename`,
  * `fcopy` and `rmtree`. Reads come from the game's search path; writes go to
- * the settings store (the browser's storage or the desktop's data folder), as
+ * the settings store (the browser's storage), as
  * writeconfig's files do, one per game directory. A QuakeC path is always
  * under `data/` and can't leave it.
  *
