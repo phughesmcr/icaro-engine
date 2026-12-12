@@ -124,7 +124,7 @@ while no other PR touches `src/`.
 2. **Game code: QuakeC and TypeScript, both trusted, built into a fork.** No
    sandbox, so no IcaroScript; TypeScript is the scripting language. The TS
    game API sits beside the QuakeC VM over the same entity table.
-3. **Client and server stay separate.** Read as: they never share a JS realm.
+3. **Client and server stay separate.** They never share a JS realm.
    Single player also runs its server in a Worker, the client's direct `sv` /
    `localServer` reads go, and the three server tick paths collapse into one.
    Each realm still holds one instance; no `ServerInstance` refactor.
@@ -141,9 +141,11 @@ while no other PR touches `src/`.
    layout and toolchain moves land in one or two large PRs; the rest follows
    in stages.
 8. **Miski grows to be the single entity store**, with the Quake-specific
-   parts (word-addressed edict blocks, `edAlloc`-style slots) kept apart from
-   its core, ideally as a `quake-compat` addition, so Miski itself stays
-   clean. Miski's current line is its `1.0.0-alpha` branch.
+   generic gaps closed on its `1.0.0-alpha` line. The Quake-specific part (the
+   word-addressed edict block, `edAlloc`-style reuse) ships as a subpath export
+   (`@phughesmcr/miski/quake-compat`) in the same release, so Miski's core
+   stays clean and Icaro pins a single JSR version.
+9. **`docs/vision.md` is deleted** once AGENTS.md carries the new aim.
 
 ### Miski
 

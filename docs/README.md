@@ -56,6 +56,8 @@ Code cites these.
 - [structure-review-2026-12.md](design/structure-review-2026-12.md): what is
   where and why, the root causes of the structure's problems, the decisions of
   2026-12-12 and the target layout.
+- [structure-migration-plan.md](design/structure-migration-plan.md): the
+  staged migration to that layout, with a gate for each PR.
 
 - [multiplayer-security.md](audit/multiplayer-security.md): the threat model of
   netcode, rooms and the lobby, and the URL parameter rules.
