@@ -139,9 +139,13 @@ import {
   clEntityEmitEffect,
   clEntityTrailEffect,
 } from "./cl_slots.ts";
+import { cl_download_csprogs } from "./cl_csdownload.ts";
+import { csqcUriAllowF, pr_enable_uriget } from "./cl_csqc_uri.ts";
 import {
   cl_nocsqc,
+  clCsprogsDownloadFrame,
   clCSQCSignonBegun,
+  clCsqcUriFrame,
   clLoadCSProgs,
   clShutdownCSProgs,
 } from "./cl_csqc.ts";
@@ -1248,6 +1252,15 @@ function clLinkPacketEntities(frac: number): void {
     // Mark as updated this frame
     ent.msgtime = cl.mtime[0];
 
+    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    if (
+      clState.csqcDeltaUpdate !== null &&
+      clState.csqcDeltaUpdate(ent, s1.number)
+    ) {
+      ent.forcelink = false;
+      continue;
+    }
+
     // particle trails
     const trailEffect = clEntityTrailEffect(s1.number);
     if (
@@ -1504,6 +1517,14 @@ function clLinkPlayers(frac: number): void {
       continue;
     }
 
+    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    if (
+      clState.csqcDeltaUpdate !== null &&
+      clState.csqcDeltaUpdate(ent, j + 1)
+    ) {
+      continue;
+    }
+
     // object list is full. QW breaks here; continue so a view entity in
     // a later slot is still filled in for rMirror.
     if (clState.clNumvisedicts >= MAX_VISEDICTS) {
@@ -1528,6 +1549,7 @@ export function clRelinkEntities(): void {
   const frac = clLerpPoint();
 
   clState.clNumvisedicts = 0;
+  if (clState.csqcDeltaStart !== null) clState.csqcDeltaStart();
 
   // interpolate player info
   for (let i = 0; i < 3; i++) {
@@ -1651,6 +1673,15 @@ export function clRelinkEntities(): void {
       ent.angles[1] = bobjrotate;
     }
 
+    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    if (
+      clState.csqcDeltaUpdate !== null && i !== cl.viewentity &&
+      clState.csqcDeltaUpdate(ent, i)
+    ) {
+      ent.forcelink = false;
+      continue;
+    }
+
     if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
       clParticles.entityParticles(ent);
     }
@@ -1741,6 +1772,7 @@ export function clRelinkEntities(): void {
   if (usePacketEntities) {
     clLinkPacketEntities(frac);
   }
+  if (clState.csqcDeltaEnd !== null) clState.csqcDeltaEnd();
   clEmitStatics();
 }
 
@@ -1785,6 +1817,8 @@ export function clReadFromServer(): number {
   } while (ret !== 0 && cls.state === ca_connected);
   // web-only: after the read, so a newer serverinfo replaces the wait first
   if (cls.state === ca_connected && clMapWait() === true) return 0;
+  clCsprogsDownloadFrame(); // the server's program, once it has come
+  clCsqcUriFrame(); // the replies to its uri_get
 
   if (cl_shownet.value !== 0) {
     conPrintf("\n");
@@ -1945,6 +1979,9 @@ export function clInit(): void {
   cvarRegisterVariable(cl_color);
   cvarRegisterVariable(cl_rate);
   cvarRegisterVariable(cl_nocsqc); // host.c's
+  cvarRegisterVariable(cl_download_csprogs); // FTEQW's
+  cvarRegisterVariable(pr_enable_uriget); // FTEQW's
+  cmdAddCommand("csqc_uri_allow", csqcUriAllowF);
   // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
   // reads them, and the headless host has no renderer to register them.
   cvarRegisterVariable(r_lerpmodels);

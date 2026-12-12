@@ -23,6 +23,7 @@ import * as THREE from "three";
 import { type NodeMaterial, RenderTarget } from "three/webgpu";
 import { uniform } from "three/tsl";
 import {
+  D2D_B_BLEND,
   D2D_B_CH,
   D2D_B_CLIP,
   D2D_B_COUNT,
@@ -33,10 +34,12 @@ import {
   D2D_B_TEX,
   D2D_BATCH_INTS,
   D2D_MAX_QUADS,
+  d2dFlushList,
   d2dGetTexture,
   d2dList,
   d2dPassSkipped,
   d2dReleased,
+  type D2DTexture,
 } from "../core/draw/draw2d.ts";
 import {
   isXRActive,
@@ -67,8 +70,12 @@ interface Draw2DPass {
 }
 
 interface GpuPage {
-  texture: THREE.DataTexture;
-  material: NodeMaterial;
+  /** The page's texels, or the texture of its render target */
+  texture: THREE.Texture;
+  /** The texture is a render target's: it has no texels to send */
+  target: boolean;
+  /** By D2D_BLEND_* mode, each made when a batch first uses it */
+  materials: (NodeMaterial | undefined)[];
   /** The page's version that was uploaded */
   version: number;
 }
@@ -139,12 +146,20 @@ function batchMesh(p: Draw2DPass, k: number): THREE.Mesh {
 }
 
 /** The page's GPU texture and material, made on first use */
-function gpuPage(p: Draw2DPass, id: number): GpuPage | null {
+function gpuPage(id: number): GpuPage | null {
   const page = d2dGetTexture(id);
   if (page === null) return null;
 
   let gpu = gpuPages[id];
-  if (gpu === undefined) {
+  if (gpu === undefined && page.target !== null) {
+    gpu = {
+      texture: rTargetFor(page).texture,
+      target: true,
+      materials: [undefined, undefined, undefined],
+      version: page.version,
+    };
+    gpuPages[id] = gpu;
+  } else if (gpu === undefined) {
     const texture = new THREE.DataTexture(
       page.pixels,
       page.width,
@@ -161,15 +176,92 @@ function gpuPage(p: Draw2DPass, id: number): GpuPage | null {
     texture.needsUpdate = true;
     gpu = {
       texture,
-      material: glCreateDraw2DMaterial(texture, p.uSize),
+      target: false,
+      materials: [undefined, undefined, undefined],
       version: page.version,
     };
     gpuPages[id] = gpu;
-  } else if (gpu.version !== page.version) {
+  } else if (page.target === null && gpu.version !== page.version) {
     gpu.version = page.version;
     gpu.texture.needsUpdate = true;
   }
   return gpu;
+}
+
+/**
+ * The GPU texture of a 2D page, for the scene's polygons (gl_scenepoly.ts), or
+ * null once the page is released.
+ */
+export function rDraw2DPageTexture(id: number): THREE.Texture | null {
+  const page = d2dGetTexture(id);
+  // not the target being drawn into: a texture is not read as it is written
+  if (page !== null && page === _boundTarget) return null;
+  const gpu = gpuPage(id);
+  return gpu === null ? null : gpu.texture;
+}
+
+// CSQC render targets: made on first use, by their page; the page's release
+// (dropReleased) disposes them
+const gpuTargets = new WeakMap<D2DTexture, RenderTarget>();
+// The target a scene is being drawn into, null for the canvas
+let _boundTarget: D2DTexture | null = null;
+
+/**
+ * The GPU render target of a target page, made the first time.
+ */
+export function rTargetFor(page: D2DTexture): RenderTarget {
+  let rt = gpuTargets.get(page);
+  if (rt === undefined) {
+    // target is not null: the caller has a target page
+    const info = page.target!;
+    const filter = info.nearest ? THREE.NearestFilter : THREE.LinearFilter;
+    rt = new RenderTarget(page.width, page.height, {
+      type: info.format === 3 ?
+        THREE.FloatType :
+        info.format === 2 ?
+        THREE.HalfFloatType :
+        THREE.UnsignedByteType,
+      format: THREE.RGBAFormat,
+      // as the canvas is: the scene's output is encoded as it is written, and
+      // decoded when sampled, so the 2D pass shows what the canvas would
+      colorSpace: THREE.SRGBColorSpace,
+      depthBuffer: true,
+      stencilBuffer: false,
+      generateMipmaps: false,
+      minFilter: filter,
+      magFilter: filter,
+    });
+    gpuTargets.set(page, rt);
+  }
+  return rt;
+}
+
+// The frame count that each target was last cleared in
+const _targetCleared = new WeakMap<D2DTexture, number>();
+let _targetFrame = 0;
+
+/** Called once a frame, so a target's first view of it clears its colour */
+export function rTargetNextFrame(): void {
+  _targetFrame++;
+}
+
+/**
+ * Whether the view being drawn into the bound target is the first this frame,
+ * which clears the target's colour.
+ */
+export function rTargetFirstView(): boolean {
+  const page = _boundTarget;
+  if (page === null || _targetCleared.get(page) === _targetFrame) return false;
+  _targetCleared.set(page, _targetFrame);
+  return true;
+}
+
+/**
+ * Notes the target a scene is drawn into (rRenderView), or null for the
+ * canvas again, so the scene's own polygons don't sample it.
+ */
+export function rTargetBind(page: D2DTexture | null): void {
+  _boundTarget = page;
 }
 
 /** Frees the GPU side of the pages that were released */
@@ -178,9 +270,15 @@ function dropReleased(): void {
     const id = d2dReleased[i].id;
     const gpu = gpuPages[id];
     if (gpu !== undefined) {
-      gpu.texture.dispose();
-      gpu.material.dispose();
+      // a target's texture goes with its target, below
+      if (d2dReleased[i].target === null) gpu.texture.dispose();
+      for (const m of gpu.materials) m?.dispose();
       gpuPages[id] = undefined;
+    }
+    const rt = gpuTargets.get(d2dReleased[i]);
+    if (rt !== undefined) {
+      rt.dispose();
+      gpuTargets.delete(d2dReleased[i]);
     }
   }
   d2dReleased.length = 0;
@@ -353,7 +451,7 @@ export function rDraw2D(): void {
   // (a render pass on WebGPU) is the pass's main one
   for (let b = 0; b < batchCount; b++) {
     const o = b * D2D_BATCH_INTS;
-    const gpu = gpuPage(p, batches[o + D2D_B_TEX]);
+    const gpu = gpuPage(batches[o + D2D_B_TEX]);
     if (gpu === null) continue; // its page was released
 
     const clip = batches[o + D2D_B_CLIP] !== 0;
@@ -382,8 +480,19 @@ export function rDraw2D(): void {
       _gy1 = y1;
     }
 
+    const blend = batches[o + D2D_B_BLEND];
+    let material = gpu.materials[blend];
+    if (material === undefined) {
+      material = glCreateDraw2DMaterial(
+        gpu.texture,
+        p.uSize,
+        blend,
+        gpu.target,
+      );
+      gpu.materials[blend] = material;
+    }
     const mesh = batchMesh(p, _groupCount++);
-    mesh.material = gpu.material;
+    mesh.material = material;
     mesh.geometry.setDrawRange(
       batches[o + D2D_B_START] * 6,
       batches[o + D2D_B_COUNT] * 6,
@@ -410,12 +519,29 @@ export function rDraw2D(): void {
 }
 
 /**
+ * Draws what the 2D list holds now, over the canvas as it is, and empties the
+ * list: the 2D a CSQC program drew before a `renderscene` goes under the scene
+ * (docs/design/csqc-full-design.md, several scenes a frame). Not in WebXR,
+ * where the HUD is one layer drawn over the view.
+ * @returns whether anything was drawn
+ */
+export function rDraw2DFlush(): boolean {
+  if (isXRActive() || d2dList.quads === 0 || d2dPassSkipped()) return false;
+  rDraw2D();
+  d2dFlushList();
+  return true;
+}
+
+/**
  * Web-only (see gl_contextloss.ts). The pages' pixels are kept in core, so the
  * textures are sent again.
  */
 function rDraw2DContextRestored(): void {
   for (const gpu of gpuPages) {
-    if (gpu !== undefined) gpu.texture.needsUpdate = true;
+    // a target has no texels to send: its scene draws it again
+    if (gpu !== undefined && gpu.target === false) {
+      gpu.texture.needsUpdate = true;
+    }
   }
   if (pass !== null) pass.index.needsUpdate = true;
 }
