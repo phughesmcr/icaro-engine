@@ -239,6 +239,15 @@ export const EFLAGS_EXTERIORMODEL = 8;
 // twice as much, and a client holds thousands of both.
 const VEC3_BYTES = 12;
 
+/** A CSQC custom skin as the renderer reads it (core/client/cl_csqc_skin.ts) */
+export interface EntityCustomSkin {
+  /** An image in the paks that replaces the model's skin, "" for none */
+  readonly image: string;
+  /** The colours of a player's skin: 0x1000000 + 0xRRGGBB, 0 to 13, or -1 for none */
+  readonly upper: number;
+  readonly lower: number;
+}
+
 /**
  * Networked baseline/delta entity state (`quakedef.h`).
  * @see WinQuake/quakedef.h entity_state_t
@@ -450,6 +459,20 @@ export class Entity {
    * @see FTEQW engine/client/pr_csqc.c cs_getframestate skeletonindex
    */
   skelBones: Float32Array | null = null;
+  /**
+   * What a CSQC program's custom skin makes the entity wear (an image of
+   * the paks, and colours of a player's skin), or null for the model's own.
+   * @see FTEQW engine/client/pr_csqc.c setcustomskin
+   */
+  customSkin: EntityCustomSkin | null = null;
+  /**
+   * The light a CSQC program gave the entity (`addentity_lighting`): the
+   * direction, average and range, three floats each. `lightKnown` says they
+   * are used instead of the light at the entity's origin.
+   * @see FTEQW engine/client/pr_csqc.c PF_R_AddEntityLighting
+   */
+  lightKnown = false;
+  readonly lightGiven = new Float32Array(9);
   /** `EFLAGS_VIEWMODEL` and `EFLAGS_EXTERIORMODEL`, of a CSQC entity */
   eflags = 0;
   /** Previous alias pose index for frame interpolation. */

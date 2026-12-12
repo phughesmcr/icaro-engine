@@ -27,6 +27,7 @@ import {
   LERP_RESETANIM2,
   LERP_RESETMOVE,
 } from "../core/common/engine_defs.ts";
+import { rCustomSkinTexture } from "./gl_csqcskin.ts";
 import { rGetPlayerSkin } from "./gl_playerskin.ts";
 import { glDrawMD5Frame } from "./gl_md5.ts";
 import { glSkelDynamicTexture, glSkelTemplate } from "./gl_skel.ts";
@@ -896,7 +897,8 @@ export function rGetAliasMaterial(
       playerMaterial = entity._playerMaterial = glRegisterCullMaterial(
         glCreateAliasMaterial({
           map: playerSkinTexture,
-          fullbrightMap: _skinFullbright(
+          // a custom skin's image brings its own (no) fullbright layer
+          fullbrightMap: playerSkinTexture._fullbright ?? _skinFullbright(
             rGetAliasSkinTexture(paliashdr, entity, 0),
           ),
           hasLighting,
@@ -1210,6 +1212,17 @@ export function rDrawAliasModel(
       paliashdr,
       entity.skinnum,
     );
+  }
+
+  // A CSQC program's custom skin: its image, or the model's skin in its
+  // colours, in place of either of the above (gl_csqcskin.ts)
+  if (entity != null && entity.customSkin != null) {
+    const custom = rCustomSkinTexture(
+      entity.customSkin,
+      paliashdr,
+      entity.skinnum,
+    );
+    if (custom !== null) playerSkinTexture = custom;
   }
 
   // Get cached base skin material, then sync this entity's GPU-uniform material

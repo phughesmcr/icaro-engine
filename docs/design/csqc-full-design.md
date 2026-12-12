@@ -382,14 +382,10 @@ PR 4 runs the client's relink and temp-entity update as today and lets
 Deviations until the renderer work lands, each because of how Icaro draws
 today:
 
-- **One scene a frame until PR 13.** The three.js renderer renders one view
-  into the main canvas per frame (`beginView`, `renderView`, `endFrame`). Until
-  PR 13, a second `renderscene` in one frame (split views, a
-  picture-in-picture) prints once and is ignored.
-- **2D above the scene.** `gl_draw.ts` appends to the 2D command list, which
-  the GPU pass draws after the whole 3D view (PR 11). In QSS, 2D drawn before
-  `renderscene` is covered by the scene; in Icaro it stays on top. AD draws
-  its HUD after `renderscene`, so it is not affected.
+- **One scene a frame, until PR 13**, which draws each `renderscene` as it is
+  called (below).
+- **2D above the scene, until PR 13**, which flushes the 2D list at each
+  `renderscene`: 2D drawn before it goes under it, as in QSS.
 
 PR 4 as built (`cl_csqc_view.ts`; `view.ts`'s `vRenderScene`; `gl_rmain.ts`):
 
@@ -455,6 +451,62 @@ QSS has only the 2D form: `PF_R_PolygonBegin` makes a 3D polygon a run error
   and vertices past it are dropped with one warning.
 - `addtrisoup_simple` takes a pointer to vertex structs, so it waits for PR 27.
 
+PR 12 as built (`cl_csqc_poly.ts`, `draw2d.ts`, `scene_poly.ts`,
+`gl_scenepoly.ts`):
+
+- A 2D polygon is a triangle fan appended to the 2D list: a triangle is a quad
+  whose fourth vertex repeats its third, so the list, its indices and the
+  pass are unchanged. Each batch has a blend mode (`D2D_BLEND_*`, alpha,
+  additive or modulate); the pass has a material a page and mode.
+- A 3D polygon is triangles in `scenePolyList`, in runs of one picture, blend
+  and culling (64 runs, 16384 vertices). `rDrawScenePolys` gives each run a
+  mesh over the list's buffers, depth-tested and not written, after the
+  entities and particles; the list is emptied by `clearscene` and the end of
+  the frame. The pictures are the 2D pass's pages. A polygon is seen from its
+  clockwise side, as Quake's faces are, unless `DRAWFLAG_TWOSIDED`.
+- `R_EndPolygonRibbon` is 3D only (a ribbon begun as 2D draws nothing). Its
+  width is the half width, in world units, as FTEQW's. It is drawn from both
+  sides, since which face looks at the view depends on the line's direction.
+- The 2D-or-3D guess of a DarkPlaces program waits for PR 28, which knows a
+  program's header. Until then the third argument, else `DRAWFLAG_2D`.
+- Texture coordinates are held to 0..1 (a picture is a rectangle of an atlas
+  page); FTE repeats them. Two vertices are not a line, as FTE draws them.
+- `drawline` takes its width in the program's pixels and draws that width
+  across the line (FTEQW ignores it; DarkPlaces thickens along an axis).
+  `drawrotpic_dp` follows DarkPlaces (`-angle`, the corner at `-org`), where
+  FTEQW's #329 adds `org` and turns the other way.
+- The optional `drawflag` of `drawpic`, `drawsubpic`, `drawfill`,
+  `drawstring`, `drawrawstring` and `drawcharacter` is read only when the
+  call has the argument, and, as FTEQW's `PF_SelectDPDrawFlag`, only additive
+  is drawn.
+
+PR 13 as built (`cl_csqc_view.ts`, `three_renderer.ts`, `gl_rmain.ts`,
+`gl_draw2d.ts`):
+
+- Each `renderscene` draws at once, as before; there is no pool of slots to
+  hold a scene, because nothing of a scene outlives its call. `CSQC_MAX_SCENES`
+  (4) caps the cost of a frame, and a fifth is dropped with one warning.
+- `RenderFrame.viewsdrawn` tells the renderer how many views the frame has
+  drawn. A view after the first finishes the one before it (the water warp and
+  gamma pass, in that view's rectangle, as `endFrame` does for the last), keeps
+  the canvas's colour and clears depth only, and lays the particles out for its
+  camera without moving them.
+- The 2D list is drawn and emptied at each `renderscene` (`rDraw2DFlush`), so
+  2D drawn before a scene is under it and 2D drawn after is over it. In WebXR
+  the HUD is one layer over the view, so nothing is flushed and only the
+  first view is drawn.
+- `VF_SKYROOM_CAMERA` (a vector, and optionally a spin axis and degrees) takes
+  the place of the map's skyroom for the views until the next `clearscene`:
+  the skyroom view is drawn from that place with the view's angles, turned by
+  the spin (no parallax, as FTEQW's). It shows only where the main view sees
+  sky, as the map's skyroom does, and the server's PVS does not know the
+  place, so rooms outside it may be empty. It reads back as `'0 0 0'` when off.
+- `VF_VRBASEORIENTATION` (angles, then origin) is where the headset's room is
+  in the world: in WebXR the rig takes that origin and all three angles in
+  place of the view's origin and yaw. It is kept until the program unloads (not
+  reset by `clearscene`, as FTEQW's). FTEQW also takes the aim from the
+  program (`in_vraim` 0); Icaro does not.
+
 ### Golden Rule #4
 
 - Per-frame state is preallocated: `viewprops` is one module object, `visedicts`
@@ -519,8 +571,27 @@ draw samples by name:
 - `VF_ENVMAP` and `precache_cubemap` are a cubemap target.
 
 Each target is a three.js `RenderTarget` created at its first use, sized by
-`VF_SIZE`, and kept until the map ends. The pool is capped, at 8 targets and
-the canvas size.
+the 4-argument form of `setviewprop(VF_RT_DESTCOLOUR0, name, format, size)`
+(FTEQW's; not by `VF_SIZE`), and kept until the program unloads. The pool is
+capped at 8 targets of up to 2048 a side, and 4 views into targets a frame.
+
+PR 14 as built:
+
+- A target is a picture on a page with no texels (`D2DTexture.target`), found
+  by name by `drawCachePicQC`, so `drawpic`, `drawsubpic` and scene polygons
+  draw it. The renderer makes the GPU target when a view first draws into it
+  or a draw first samples it, and drops it with the page.
+- A view into a target draws the whole target with the view's fov and angles.
+  It is no screen view (`viewsdrawn`, the 2D list, the gamma pass, the screen's
+  tint and particle movement are left alone), clears colour on its first view
+  of a target in a frame and depth on each, and draws no status bar. A
+  polygon sampling the bound target is skipped.
+- Deviations: 2D is not redirected into a target; the binding lasts one frame
+  (FTEQW's stays); only `VF_RT_DESTCOLOUR0` is drawn into, and the other
+  `VF_RT_*` and `VF_ENVMAP` are accepted and ignored (nothing samples a
+  depth, ripple or cube map); a name never made binds nothing and its views
+  are not drawn; WebXR draws no target views; the 2D pass re-encodes the
+  target's colour to the bytes the canvas would have.
 
 The other builtins in this PR:
 
@@ -528,7 +599,27 @@ The other builtins in this PR:
 - `r_readimage` reads a texture's pixels back from the paks. It never reads a
   rendered target, which would cost a GPU readback.
 - The custom-skin builtins (`setcustomskin`, `loadcustomskin`,
-  `applycustomskin`, `releasecustomskin`) build per-entity skins.
+  `applycustomskin`, `releasecustomskin`) build per-entity skins, and
+  `addentity_lighting` lights an entity with a light the program gives. They
+  are a PR of their own, split from PR 14 (`cl_csqc_skin.ts`,
+  `gl_csqcskin.ts`):
+  - A skin is a text file or the program's text. `replace "" "image"` (the
+    empty surface is the fallback, and a model here has one surface, so the
+    first `replace` is used when there is none) draws an image of the paks in
+    place of the model's skin, from the model's own skin until it has loaded;
+    `q1upper` and `q1lower` colour the model's skin as a player's is, as
+    `0xRRGGBB` (the nearest of Quake's colour rows) or a colour 0 to 13.
+    `compose`, `geomset`, `meshgroup`, `qwskin`, `h2class` and the legacy
+    `surface,shader` lines are read and ignored with one warning each.
+  - The ids follow FTEQW's source: `loadcustomskin` returns a 1-based id the
+    program owns; `applycustomskin` stores the id without a reference;
+    `setcustomskin` with a file name keeps the skin loaded for good, and with
+    only text the entity owns it until it is given another skin or freed.
+    Ids are not reused while the program runs; at most 256 skins are held.
+  - `addentity_lighting(e, dir, avg, range)` lights the entity with
+    `avg + range / 2` a channel (1 is full light, as the shade of an
+    overbright model is a half) in place of the light at its origin and the
+    dynamic lights. The direction is not used.
 
 ### Fonts (PR 17)
 
@@ -541,6 +632,25 @@ or OpenType file from the paks:
 - The `drawfont` global selects the font for `drawstring` and `stringwidth`.
 
 A font that fails to load falls back to the character set, as in DarkPlaces.
+
+PR 17 as built (`cl_csqc_font.ts`, `platform/browser/font_canvas.ts`):
+
+- `loadfont(name, face, sizes, slot)` reads `face`, `face.ttf` or `face.otf`
+  from the paks (a loose font is not served: the web servers' allowlist has no
+  font extension, so a font ships in a pak) and gives it to `FontFace`.
+  Calling it again with the same name, face and sizes keeps the loaded font.
+  There are 32 slots of up to 16 sizes; `findfont` returns the slot, never
+  FTE's slot plus one.
+- Each glyph is drawn once, at the loaded size nearest the line's height, on a
+  canvas and kept as a picture in the 2D atlas; `drawstring`'s size scales it.
+  Until the file has loaded, and for a face that fails to, the character set
+  is drawn. The face and its glyphs outlive the program (atlas space is never
+  given back), so a program loaded again reuses them.
+- `drawfont` is read as a float global when the program loads. Slot 0 is the
+  character set.
+- Deviations: the `scale=`, `outline=`, `blur=` and `voffset=` options and
+  DarkPlaces' fontmap and system-font names are ignored; a character above 255
+  draws as `?`; the `\1`/`\2` prefix is skipped, not drawn gold.
 
 ### Skeletal models (PRs 18 and 19)
 
@@ -711,8 +821,8 @@ serverinfo.
 
 Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
 
-- **Protocol.** The revision after 9 adds a client request (`csdownload`) and a
-  reliable chunked reply in the engine's svc range (`svc_icaro_ext`). The reply
+- **Protocol.** Revision 12 adds a client request (`ICARO_EXT_CSDOWNLOAD`) and a
+  reliable chunked reply (`ICARO_EXT_CSPROGS`), both escapes (`svc_icaro_ext`, `clc_icaro_ext`). The reply
   carries the file the server hashed for the hello and nothing else: no path
   argument, no other file. The server already has it from its own search path,
   so a room serves only what it runs, and `server/Dockerfile` does not change.
@@ -788,7 +898,9 @@ the program came from.
     it behind a timer too) and dropped if the map changed.
   - A program from the player's own files may fetch its own origin without
     asking. Any other origin needs the player's approval, given per origin and
-    per program hash and kept for the session.
+    per program hash and kept for the session. The player gives it with the
+    console command `csqc_uri_allow <origin>`, which no server can run; a
+    refused request prints it.
   - A downloaded program needs approval for every origin, including the
     site's own: same-origin would let a server's code reach the site's own
     endpoints.
@@ -799,8 +911,12 @@ the program came from.
   - It sends the payload as a client message on the game connection.
   - The server passes it to its progs' `SV_ParseConnectionlessPacket` hook if
     the progs has one, and drops it otherwise.
-  - It is rate-limited to the connection's command rate.
+  - It is rate-limited to the connection's command rate: 10 a second with a
+    burst of 10, on the client and again on the server.
   - Any other destination returns FTE's `NETERR_NOROUTE`.
+  - Revision 13 carries it as `ICARO_EXT_PACKET` (`clc_icaro_ext`), at most
+    1023 bytes, so a QC temp string holds it. The server passes the client's
+    own address as the sender and the client's player as `self`.
 - **Binding writes (PR 22).** `setkeybind`, `setbindmaps` and `getbindmaps`
   write to a bind layer that belongs to the program:
   - Lookups check that layer before the player's binds.
@@ -976,8 +1092,8 @@ case in the data folder, so they need synthetic programs (Testing).
 | `sendevent` before signon is over | sent as called                           | held and sent after `begin`, at most 32 (PR 9)            | as `cmd` (Decision 1)                                      |
 | `ReadPicture` (FTE)           | reads the name and the picture's bytes, and precaches it | reads the name and skips the bytes; nothing is downloaded (PR 9) | the server has no `WritePicture` yet                  |
 | Parent's PVS (`tag_entity`)   | an entity follows its parent's PVS           | an entity's own leafs only (PR 8)                         | the packet entities do the same                            |
-| `renderscene`                 | any number a frame                           | one, until PR 13                                          | the renderer renders one view a frame                      |
-| 2D order                      | GL order, 3D may cover 2D                    | 2D always above, until PR 11                              | the Canvas 2D overlay                                      |
+| `renderscene`                 | any number a frame                           | four a frame, drawn as called (PR 13)                     | each view is a render of the world; the fifth is dropped   |
+| 2D order                      | GL order, 3D may cover 2D                    | 2D before a `renderscene` is under it, after it is over (PR 13); not in WebXR | the 2D pass draws a list; a scene flushes it |
 | `addentity`                   | a temp entity per call                       | a stable `Entity` per edict                                | the renderer keeps state on the object                     |
 | `visedicts`                   | grows                                        | fixed capacity                                            | Golden Rule #4                                             |
 | Client edicts                 | `max_edicts` allocated at load               | grown in chunks                                           | memory on low-end devices                                  |
@@ -1445,7 +1561,7 @@ own layout, present in every program.
 | 96 | `bound` | QSS, FTE, DP | built |
 | 97 | `pow` | QSS, FTE, DP | built |
 | 98 | `findentity`, `findfloat` | QSS, FTE, DP | PR 6 |
-| 99 | `checkextension` | QSS, FTE, DP | built |
+| 99 | `checkextension` | QSS, FTE, DP | built; the client answers from `prClientQcextensions` (the server's list and the client-only names) |
 | 100 | `builtin_find` | QSS | PR 15 |
 | 102 | `anglemod` | QSS, FTE | PR 6 |
 | 110 | `fopen` | QSS, FTE, DP | PR 23 |
@@ -1552,13 +1668,13 @@ own layout, present in every program.
 | 303 | `setproperty` | QSS, FTE, DP | PR 4 |
 | 304 | `renderscene` | QSS, FTE, DP | PR 4 |
 | 305 | `dynamiclight_add`, `adddynamiclight`, `adddynamiclight2` | QSS, FTE, DP | PR 7; DarkPlaces' arguments: PR 28 |
-| 306 | `R_BeginPolygon` | QSS, FTE, DP | PR 12 |
-| 307 | `R_PolygonVertex` | QSS, FTE, DP | PR 12 |
-| 308 | `R_EndPolygon` | QSS, FTE, DP | PR 12 |
+| 306 | `R_BeginPolygon` | QSS, FTE, DP | built |
+| 307 | `R_PolygonVertex` | QSS, FTE, DP | built |
+| 308 | `R_EndPolygon` | QSS, FTE, DP | built |
 | 309 | `getproperty`, `getpropertyvec` | QSS, FTE, DP | PR 4; DarkPlaces' arguments: PR 28 |
 | 310 | `unproject`, `cs_unproject` | QSS, FTE, DP | PR 4 |
 | 311 | `project`, `cs_project` | QSS, FTE, DP | PR 4 |
-| 315 | `drawline` | FTE, DP | PR 12 |
+| 315 | `drawline` | FTE, DP | built |
 | 316 | `iscachedpic` | QSS, FTE, DP | built |
 | 317 | `precache_pic`, `precache_cubemap` | QSS, FTE, DP | `precache_pic`: built; `precache_cubemap`: PR 14 |
 | 318 | `drawgetimagesize`, `draw_getimagesize` | QSS, FTE, DP | built |
@@ -1572,7 +1688,7 @@ own layout, present in every program.
 | 326 | `drawstring`, `drawcolorcodedstring`, `drawcolorcodedstring2` | QSS, FTE, DP | built; DarkPlaces' arguments: PR 28 |
 | 327 | `stringwidth` | QSS, FTE | built |
 | 328 | `drawsubpic` | QSS, FTE | built |
-| 329 | `drawrotpic_dp` | FTE | PR 12 |
+| 329 | `drawrotpic_dp` | FTE | built |
 | 330 | `getstati` | QSS, FTE, DP | built |
 | 331 | `getstatf` | QSS, FTE, DP | built |
 | 332 | `getstats` | QSS, FTE, DP | built |
@@ -1833,8 +1949,8 @@ own layout, present in every program.
 | by name | `crossproduct` | QSS, FTE | built |
 | by name | `cvars_haveunsaved` | FTE | PR 15 |
 | by name | `digest_ptr` | FTE | PR 27 |
-| by name | `drawrotpic` | FTE | PR 12 |
-| by name | `drawrotsubpic` | FTE | PR 12 |
+| by name | `drawrotpic` | FTE | built |
+| by name | `drawrotsubpic` | FTE | built |
 | by name | `dynamiclight_spawnstatic` | FTE | PR 7 |
 | by name | `entityfieldref` | QSS, FTE | PR 6 |
 | by name | `entityprotection` | FTE | PR 6 |
@@ -1901,7 +2017,7 @@ own layout, present in every program.
 | by name | `processmodelevents` | FTE | PR 19 |
 | by name | `pushmove` | FTE | PR 6 |
 | by name | `queueaudio` | FTE | PR 16 |
-| by name | `R_EndPolygonRibbon` | FTE | PR 12 |
+| by name | `R_EndPolygonRibbon` | FTE | built |
 | by name | `r_readimage` | FTE | PR 14 |
 | by name | `r_uploadimage` | FTE | PR 14 |
 | by name | `readdouble` | QSS, FTE | PR 9 |

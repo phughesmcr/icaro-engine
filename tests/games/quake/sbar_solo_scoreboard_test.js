@@ -150,15 +150,22 @@ stateTest(
   "Sbar_DrawScrollString clips to the bar and a reset ends the clip",
   async () => {
     const draw = await import("../../../src/core/draw/gl_draw.ts");
-    const { d2dList, D2D_B_CH, D2D_B_CLIP, D2D_B_CW, D2D_B_CX, D2D_B_CY } =
-      await import("../../../src/core/draw/draw2d.ts");
+    const {
+      d2dList,
+      D2D_B_CH,
+      D2D_B_CLIP,
+      D2D_B_CW,
+      D2D_B_CX,
+      D2D_B_CY,
+      D2D_BATCH_INTS,
+    } = await import("../../../src/core/draw/draw2d.ts");
 
     // The clip rectangle of each batch, in virtual pixels; null if unclipped
     const clips = () => {
       const scale = draw.drawGetUIScale();
       const out = [];
       for (let b = 0; b < d2dList.batchCount; b++) {
-        const o = b * 8;
+        const o = b * D2D_BATCH_INTS;
         const batch = d2dList.batches;
         out.push(
           batch[o + D2D_B_CLIP] === 0 ? null : [

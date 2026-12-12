@@ -64,6 +64,7 @@ const {
   svc_print,
   clc_delta,
   clc_icaro_ext,
+  ICARO_EXT_PACKET,
   clc_nop,
   PRFL_SHORTANGLE,
   PRFL_FLOATANGLE,
@@ -536,6 +537,24 @@ Deno.test("clc_icaro_ext is skipped by its length, and clc_delta is 96", () => {
     });
     assertEqual(ok, true, `ext of ${length} bytes accepted`);
     assertEqual(client.deltaSequence, 37, `clc_delta after ${length} bytes`);
+  }
+});
+
+Deno.test("an ICARO_EXT_PACKET is read to its end, whatever its length, with no progs hook", () => {
+  for (const length of [0, 5, 1023, 1024, 4000]) {
+    const [ok, client] = serverRead((m) => {
+      common.msgWriteByte(m, clc_icaro_ext);
+      common.msgWriteShort(m, ICARO_EXT_PACKET);
+      common.msgWriteShort(m, length);
+      for (let i = 0; i < length; i++) {
+        common.msgWriteByte(m, i % 2 === 0 ? clc_delta : 200);
+      }
+      common.msgWriteByte(m, clc_delta);
+      common.msgWriteByte(m, 41);
+      common.msgWriteByte(m, clc_nop);
+    });
+    assertEqual(ok, true, `a packet of ${length} bytes accepted`);
+    assertEqual(client.deltaSequence, 41, `clc_delta after ${length} bytes`);
   }
 });
 

@@ -347,18 +347,33 @@ export function skySkyRoomView(
   const o = skyroom.origin;
   for (let i = 0; i < 3; i++) vieworg[i] = o[i] + o[3] * vieworg[i];
 
-  const speed = skyroom.orientation[3];
-  if (speed === 0) return;
-  _skyAxis[0] = skyroom.orientation[0];
-  _skyAxis[1] = skyroom.orientation[1];
-  _skyAxis[2] = skyroom.orientation[2];
-  if (_skyAxis[0] === 0 && _skyAxis[1] === 0 && _skyAxis[2] === 0) {
-    _skyAxis[2] = 1;
-  }
+  skyTurnView(
+    viewangles,
+    skyroom.orientation[0],
+    skyroom.orientation[1],
+    skyroom.orientation[2],
+    skyroom.orientation[3] * time,
+  );
+}
+
+/**
+ * Turns a view's angles (in place) by degrees about an axis (a zero axis is
+ * straight up). The C turns the last drawn view's axes; these are this view's.
+ */
+export function skyTurnView(
+  viewangles: Float32Array,
+  x: number,
+  y: number,
+  z: number,
+  degrees: number,
+): void {
+  if (degrees === 0) return;
+  _skyAxis[0] = x;
+  _skyAxis[1] = y;
+  _skyAxis[2] = z;
+  if (x === 0 && y === 0 && z === 0) _skyAxis[2] = 1;
   vectorNormalize(_skyAxis);
-  // the C turns the last drawn view's axes; these are this view's
   angleVectors(viewangles, _skyForward, _skyRight, _skyUp);
-  const degrees = speed * time;
   rotatePointAroundVector(_skyTurnedForward, _skyAxis, _skyForward, degrees);
   rotatePointAroundVector(_skyTurnedUp, _skyAxis, _skyUp, degrees);
   skyVectorAngles(_skyTurnedForward, _skyTurnedUp, viewangles);
