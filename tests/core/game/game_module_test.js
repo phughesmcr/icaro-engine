@@ -60,6 +60,13 @@ Deno.test("quakeGame and quakeClientGame name the files id's C names", () => {
       "progs/v_xfist.mdl,progs/h2stuff/newfire.mdl",
     "noLerpModels",
   );
+  // QuakeSpasm's and Ironwail's r_noshadow_list default
+  assertEqual(
+    assets.noShadowModels.join(","),
+    "progs/flame2.mdl,progs/flame.mdl,progs/bolt1.mdl,progs/bolt2.mdl," +
+      "progs/bolt3.mdl,progs/laser.mdl",
+    "noShadowModels",
+  );
 });
 
 Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", () => {

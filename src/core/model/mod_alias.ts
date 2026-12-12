@@ -35,6 +35,7 @@ import {
   MF_HOLEY,
   mod_alias,
   MOD_NOLERP,
+  MOD_NOSHADOW,
   type Model,
   MSprite,
   MTriangle,
@@ -45,6 +46,7 @@ import {
   glLoadTexture,
   modGetFullbright,
   modGetNoLerpList,
+  modGetNoShadowList,
   modHasUploader,
   modLoadClientAssets,
   modLoadExternalSkinHook,
@@ -914,11 +916,11 @@ export function nameInList(list: string, name: string): boolean {
  * Sets up extra flags that are not stored in the `.mdl` header (QuakeSpasm
  * `gl_model.c` `Mod_SetExtraFlags`, johnfitz).
  *
- * Only `MOD_NOLERP` is ported (`r_noshadow_list` and the fullbright hack are
- * not ported). QuakeSpasm reruns this from a cvar callback when `r_nolerp_list`
- * changes; because cvars here have no callbacks, `gl_mesh.ts`
- * `rSetupAliasFrame` reruns it when the list string differs from
- * `mod.extraFlagsList`. Also sets `mod.doublesize` and `mod.fulllight` from
+ * `MOD_NOLERP` and `MOD_NOSHADOW` are ported (the fullbright hack is
+ * `mod.fulllight`). QuakeSpasm reruns this from a cvar callback when
+ * `r_nolerp_list` or `r_noshadow_list` changes; because cvars here have no
+ * callbacks, `gl_mesh.ts` `rSetupAliasFrame` reruns it when a list string
+ * differs from `mod.extraFlagsList` or `mod.extraNoShadowList`. Also sets `mod.doublesize` and `mod.fulllight` from
  * `gameClientState.assets` so drawing compares no model names.
  * @see QuakeSpasm Quake/gl_model.c Mod_SetExtraFlags
  */
@@ -927,7 +929,8 @@ export function modSetExtraFlags(mod: Model | null | undefined): void {
     return;
   }
 
-  mod.flags &= ~MOD_NOLERP; // QS keeps the mdl's first byte (plus MF_HOLEY)
+  // QS keeps the mdl's first byte (plus MF_HOLEY)
+  mod.flags &= ~(MOD_NOLERP | MOD_NOSHADOW);
 
   // nolerp flag
   const nolerpList = modGetNoLerpList();
@@ -936,6 +939,14 @@ export function modSetExtraFlags(mod: Model | null | undefined): void {
   }
 
   mod.extraFlagsList = nolerpList;
+
+  // noshadow flag
+  const noshadowList = modGetNoShadowList();
+  if (nameInList(noshadowList, mod.name) === true) {
+    mod.flags |= MOD_NOSHADOW;
+  }
+
+  mod.extraNoShadowList = noshadowList;
 
   const assets = gameClientState.assets;
   mod.doublesize = assets.doubleSizeModels.includes(mod.name);

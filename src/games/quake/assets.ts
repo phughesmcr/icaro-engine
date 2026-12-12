@@ -35,5 +35,14 @@ export const quakeClientAssets: ClientAssets = {
     "progs/v_xfist.mdl",
     "progs/h2stuff/newfire.mdl",
   ],
+  // QuakeSpasm's and Ironwail's r_noshadow_list default
+  noShadowModels: [
+    "progs/flame2.mdl",
+    "progs/flame.mdl",
+    "progs/bolt1.mdl",
+    "progs/bolt2.mdl",
+    "progs/bolt3.mdl",
+    "progs/laser.mdl",
+  ],
   translatedPic: MENUPLYR_PIC,
 };

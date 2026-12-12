@@ -310,6 +310,9 @@ export const EF_TRACER3: number = 128;
 /** Extra model flag disabling frame interpolation when animating (`modSetExtraFlags`). */
 export const MOD_NOLERP: number = 256;
 
+/** Extra model flag: the model casts no shadow with r_shadows (`modSetExtraFlags`). */
+export const MOD_NOSHADOW: number = 512;
+
 // Deliberate deviation, from MarkV/QSS via QuakeSpasm and Ironwail
 // (gl_model.h): a model flag that makes palette index 255 transparent in
 // the mdl's skins. Mods set it in the mdl header; id's models don't.
@@ -1076,6 +1079,8 @@ export class Model {
   fulllight = false;
   /** Snapshot of `r_nolerp_list` from which `MOD_NOLERP` was last computed. */
   extraFlagsList: string | null = null;
+  /** Snapshot of `r_noshadow_list` from which `MOD_NOSHADOW` was last computed. */
+  extraNoShadowList: string | null = null;
 
   // alias model: the .md5mesh replacement (modLoadMD5Replacement)
   /** Lifecycle state of the `.md5mesh` replacement lookup (`MD5_*`). */
