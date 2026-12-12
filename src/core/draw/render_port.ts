@@ -6,6 +6,7 @@
 // importing game code.
 
 import type { DLight, Entity } from "../common/engine_defs.ts";
+import type { D2DTexture } from "./draw2d.ts";
 import type { AliasHdr, Model, MSurface, Texture } from "../model/mod_types.ts";
 
 /** Structural view of `RefDef` (render.ts); `rRefdef` satisfies it. */
@@ -64,6 +65,37 @@ export interface RenderFrame {
    * @see Quakespasm-Spiked Quake/render.h refdef_t.drawworld
    */
   drawworld: boolean;
+  /**
+   * How many views this frame has drawn before the one being drawn: a CSQC
+   * program that calls `renderscene` more than once. A view after the first
+   * keeps the colour of those before it and clears depth only; the earlier
+   * view is finished (water warp, gamma) first.
+   */
+  viewsdrawn: number;
+  /**
+   * The render target the view draws into (a CSQC program's
+   * `VF_RT_DESTCOLOUR0`), or null for the screen. A target's view is not one of
+   * `viewsdrawn`: it leaves the screen, its 2D and the views on it alone.
+   * @see FTEQW engine/client/pr_csqc.c VF_RT_DESTCOLOUR0
+   */
+  viewtarget: D2DTexture | null;
+  /**
+   * VF_SKYROOM_CAMERA: the skyroom's camera, in the world, when
+   * `skycameraon`. The view's angles carry over, as FTEQW's.
+   * @see FTEQW engine/client/pr_csqc.c VF_SKYROOM_CAMERA
+   */
+  readonly skycamera: Float32Array; // [3]
+  /** the camera's turn: an axis, then degrees (0 for none) */
+  readonly skyspin: Float32Array; // [4]
+  skycameraon: boolean;
+  /**
+   * VF_VRBASEORIENTATION: where the headset's room is in the world, in WebXR
+   * (angles then origin). Kept until the program unloads.
+   * @see FTEQW engine/client/pr_csqc.c VF_VRBASEORIENTATION
+   */
+  readonly vrbaseangles: Float32Array; // [3]
+  readonly vrbaseorigin: Float32Array; // [3]
+  vrbaseknown: boolean;
   /** @see WinQuake/view.c v_blend */
   readonly vBlend: Float32Array; // [4] RGBA from vCalcBlend
   v_gamma: number; // gamma cvar (view.ts)

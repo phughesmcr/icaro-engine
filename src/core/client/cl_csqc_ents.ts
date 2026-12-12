@@ -99,6 +99,7 @@ import {
 import { World, type WorldSource } from "../server/world_state.ts";
 import { cl } from "./client.ts";
 import { csqcSkelClear, csqcSkelEntityPose } from "./cl_csqc_skelobj.ts";
+import { csqcSkinClear, csqcSkinOf } from "./cl_csqc_skin.ts";
 import { csqcViewAdd } from "./cl_csqc_view.ts";
 
 /**
@@ -216,6 +217,7 @@ export function csqcEntsClear(): void {
   csqcNameStrings.clear();
   csqcEntities.length = 0;
   csqcSkelClear();
+  csqcSkinClear();
 }
 
 /** The world's areanodes, once the program's world edict is set */
@@ -962,9 +964,9 @@ export function csqcReadFrameState(ed: Edict, fs: SkelFrameState): number {
  * flags are not drawn yet. `.effects` is not copied, as in QSS.
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_addentity_internal
  */
-function csqcAddEdict(ed: Edict): void {
+function csqcAddEdict(ed: Edict): Entity | null {
   const model = csqcModel(ed.v.modelindex | 0);
-  if (model === null) return;
+  if (model === null) return null;
 
   const ext = qcvm.extfields;
   const e = csqcEntityOf(ed);
@@ -973,6 +975,8 @@ function csqcAddEdict(ed: Edict): void {
   e.skinnum = ed.v.skin | 0;
   e.effects = 0;
   e.colormap = 0;
+  e.customSkin = csqcSkinOf(ed);
+  e.lightKnown = false;
   const alpha = ext.alpha >= 0 ? ed._floatView[ext.alpha] : 0;
   e.alpha = alpha !== 0 ? entAlphaEncode(alpha) : ENTALPHA_DEFAULT;
   const scale = ext.scale >= 0 ? ed._floatView[ext.scale] : 0;
@@ -996,6 +1000,7 @@ function csqcAddEdict(ed: Edict): void {
   e.eflags = (rf & RF_VIEWMODEL) !== 0 ? EFLAGS_VIEWMODEL : 0;
   if ((rf & RF_EXTERNALMODEL) !== 0) e.eflags |= EFLAGS_EXTERIORMODEL;
   csqcViewAdd(e);
+  return e;
 }
 
 /**
@@ -1004,6 +1009,25 @@ function csqcAddEdict(ed: Edict): void {
  */
 function pfAddentity(): void {
   csqcAddEdict(csqcEdictParm(OFS_PARM0));
+}
+
+/**
+ * addentity_lighting (by name) (entity e, vector light_dir, vector
+ * light_avg, vector light_range): addentity, lit by the light given instead
+ * of the light at its origin.
+ * @see FTEQW engine/client/pr_csqc.c PF_R_AddEntityLighting
+ */
+function pfAddentityLighting(): void {
+  const ed = csqcEdictParm(OFS_PARM0);
+  const e = csqcAddEdict(ed);
+  if (e === null) return;
+  const given = e.lightGiven;
+  for (let i = 0; i < 3; i++) {
+    given[i] = prGlobalVector(OFS_PARM1)[i];
+    given[3 + i] = prGlobalVector(OFS_PARM2)[i];
+    given[6 + i] = prGlobalVector(OFS_PARM3)[i];
+  }
+  e.lightKnown = true;
 }
 
 /**
@@ -1126,6 +1150,7 @@ export const csqcEntRows: [string, Builtin, number][] = [
   ["checkpvs", pfCheckpvs, 240],
   ["touchtriggers", pfTouchtriggers, 279],
   ["addentity", pfAddentity, 302],
+  ["addentity_lighting", pfAddentityLighting, 0],
   ["setmodelindex", pfSetmodelindex, 333],
   ["modelnameforindex", pfModelnameforindex, 334],
   ["wasfreed", pfWasfreed, 353],
