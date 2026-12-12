@@ -22,6 +22,7 @@ import {
   vidNotifyContextRestored,
   vidRegisterContextLoss,
 } from "../vid_state.ts";
+import { glUseFirstVertexConvention } from "./gl_provoking.ts";
 
 let contextLost = false;
 let hookedCanvas: NonNullable<RendererLike["domElement"]> | null = null;
@@ -58,6 +59,8 @@ export function glContextRestored(r: RendererLike | null | undefined): void {
   if (gl !== null && typeof gl.depthRange === "function") {
     gl.depthRange(0, 1);
   }
+  // so is the provoking-vertex convention
+  glUseFirstVertexConvention(r?.backend);
 
   vidNotifyContextRestored();
 }

@@ -33,6 +33,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 | Icaro's own module and the shared menu screens | Icaro | done | #700, #702 |
 | A fork's game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game`, see GAMEDEV |
 | Adding a game on Icaro's base in Options, Game data | Icaro | missing | the panel handles mods of id's data only |
+| Game directory names with a dot (`-game alk1.2`, `?game=alk1.2`), as QuakeSpasm's `COM_InitFilesystem` takes | QS | done | still refused: a leading or trailing `.`, `..`, `/`, `\`, `:` and names over 32 characters |
 
 ## Open issues
 
@@ -52,6 +53,15 @@ Content not covered:
 
 - Third-party Quoth maps and Copper haven't been played, and Arcane Dimensions
   only lightly. (unchecked)
+- Alkaline 1.2 (2026-12-12, `?base=id1&game=alk1.2`): `start`, `alk_central`,
+  `alk_tellus` and `alk_chaos` load on both renderers with no console errors,
+  its client program running as a full program with its own HUD. Nothing
+  played past the first three seconds.
+- Ter Shibboleth (2026-12-12, `?base=id1&game=ter_shibboleth`): its five BSP2
+  maps, `shib1` to `shib5` (`shib1`'s world batch holds 3.15 million
+  vertices), load and run on both renderers; `shib1` draws the same on each.
+  Its readme's `sv_protocol 999` is an unknown command here (QuakeSpasm's
+  `SV_Protocol_f`).
 - The rerelease's own `ctf`, `mg3`, `hipnotic`, `rogue` and `dopa` (2026-12-11,
   `?base=rerelease&game=<dir>`): every map loads headless without an error
   (`deno task dev-tour`), and a few of each load in the browser. Every `$`

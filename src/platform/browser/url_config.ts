@@ -546,7 +546,7 @@ export function urlCfgParse(search: string | URLSearchParams): URLCfgConfig {
     if (urlCfgGame(value) !== null) continue;
     messages.push(
       'Ignoring game "' + value.slice(0, URLCFG_MAX_VALUE_LENGTH) +
-        '" (expected a directory name: up to 32 letters, digits, _ and -,' +
+        '" (expected a directory name: up to 32 letters, digits, _, - and .,' +
         " not id1 or a base)",
     );
   }

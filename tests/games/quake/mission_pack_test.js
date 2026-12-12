@@ -212,7 +212,17 @@ Deno.test("COM_GameDirArgs: the directories to mount, in common.c order", () => 
 
 Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro", () => {
   for (
-    const ok of ["mg1", "quoth", "My-Mod_2", "_x", "a".repeat(32), "icaro2"]
+    const ok of [
+      "mg1",
+      "quoth",
+      "My-Mod_2",
+      "_x",
+      "a".repeat(32),
+      "icaro2",
+      "alk1.2",
+      "a.b.c",
+      "mod.v2-final",
+    ]
   ) {
     assertEqual(sys.comGameDirIsValid(ok), true, ok);
   }
@@ -224,7 +234,10 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro
       "a/b",
       "a\\b",
       "a:b",
-      "a.b",
+      "a..b",
+      ".a",
+      "a.",
+      "a./b",
       "-x",
       "a".repeat(33),
       "id1",
