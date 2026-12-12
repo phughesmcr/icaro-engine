@@ -491,3 +491,15 @@ Deno.test("sys_ticrate defaults to exactly 1/60 s", async () => {
   const { sys_ticrate } = await import("../../src/core/host/host.ts");
   assertEqual(sys_ticrate.value, 1 / 60);
 });
+
+Deno.test("-dedicated [n] sets the player count as Host_Init does", () => {
+  const max = (args) => parseArgs(args, createConfig()).maxClients;
+  assertEqual(max(["-dedicated", "6"]), 6, "count");
+  assertEqual(max(["-dedicated"]), 8, "no count: 8");
+  assertEqual(max(["-dedicated", "0"]), 8, "below 1: 8");
+  assertEqual(max(["-dedicated", "-5"]), 8, "negative: 8");
+  assertEqual(max(["-dedicated", "99"]), 16, "capped at the limit");
+  assertEqual(max(["-dedicated", "-port", "5000"]), 8, "a flag is no count");
+  const config = parseArgs(["-dedicated", "-port", "5000"], createConfig());
+  assertEqual(config.port, 5000, "the next flag is still parsed");
+});

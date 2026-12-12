@@ -21,6 +21,7 @@ import {
 import { cmdAddCommand, cmdArgc, cmdArgv, cmdExists } from "../console/cmd.ts";
 import { conDPrintf, conPrintf } from "../console/console.ts";
 import { qAtof } from "../common/common.ts";
+import { comCheckParm } from "../common/com_args.ts";
 import { comGetLooseFileBasePaths } from "../pak/pak.ts";
 import { umxFindMusic } from "./snd_umx.ts";
 import {
@@ -192,6 +193,12 @@ export function sInit(): void {
   cmdAddCommand("stopsound", sStopAllSounds);
   cmdAddCommand("soundlist", sSoundList);
   cmdAddCommand("soundinfo", sSoundInfoF);
+
+  // WinQuake/snd_dma.c S_Init: -nosound
+  if (comCheckParm("-nosound") !== 0) {
+    conPrintf("Sound disabled by -nosound\n");
+    return;
+  }
 
   if (nosound.value !== 0) {
     conPrintf("Sound disabled via nosound cvar\n");

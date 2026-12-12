@@ -891,6 +891,36 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
   }
 });
 
+Deno.test("rClear fills with the palette colour r_clearcolor names", async () => {
+  assertEqual(glquake.r_clearcolor.value, 2, "QuakeSpasm and Ironwail default");
+
+  const { vidState, d8to24table } = await import(
+    "../../src/platform/vid_state.ts"
+  );
+  const colours = [];
+  const fake = {
+    setClearColor: (c) => colours.push(c),
+    clear: () => {},
+  };
+  const oldRenderer = vidState.renderer;
+  const oldClear = glquake.gl_clear.value;
+  const oldColour = glquake.r_clearcolor.value;
+  const oldEntry = d8to24table[6];
+  try {
+    vidState.renderer = fake;
+    glquake.gl_clear.value = 1;
+    d8to24table[6] = (255 << 24) | (0x33 << 16) | (0x22 << 8) | 0x11; // r g b
+    glquake.r_clearcolor.value = 6 + 256; // (int)value & 0xFF
+    gl_rmain.rClear();
+    assertEqual(colours.pop(), 0x112233, "palette index 6 as 0xRRGGBB");
+  } finally {
+    d8to24table[6] = oldEntry;
+    vidState.renderer = oldRenderer;
+    glquake.gl_clear.value = oldClear;
+    glquake.r_clearcolor.value = oldColour;
+  }
+});
+
 // QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
 Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   gl_rmisc.rInit();

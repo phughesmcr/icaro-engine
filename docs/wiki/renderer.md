@@ -42,6 +42,7 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | `r_noshadow_list` | QS, IW | missing | with `r_shadows`, every alias model casts one |
 | `colormod` | QSS, FTE | missing | |
 | `r_pos`, `devstats` | QS, IW | missing | |
+| `r_clearcolor` | QS, IW | done | #1069 |
 | `r_drawflat` | id, QS | missing | |
 | `r_stereo`, `r_stereodepth` | QS | missing | |
 
