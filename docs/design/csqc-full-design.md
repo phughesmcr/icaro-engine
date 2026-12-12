@@ -623,9 +623,12 @@ only because the poses are fixed.
 
 PR 18 adds the two things a program-built pose needs:
 
-- **GPU skinning**, as Ironwail's `r_alias.c` does: bone matrices uploaded per
-  entity into a fixed `Float32Array` texture. It reverses `gl_md5.ts`'s CPU
-  deviation for every MD5 model, so the rerelease models are its first test.
+- **GPU skinning**, as Ironwail's `r_alias.c` does: each model's poses sit in
+  one static float texture (three texels a bone) and the vertex stage blends
+  the two poses of a frame pair. It reverses `gl_md5.ts`'s CPU deviation for
+  every MD5 model, so the rerelease models are its first test. (PR 19's
+  program-built skeletons upload one pose per entity instead.) Shadows and the
+  culling sphere keep the CPU path.
 - **An IQM loader** (FTE `com_mesh.c Mod_LoadInterQuakeModel`), as that is the
   format CSQC mods ship. It is a binary format, so the reader checks every
   offset against the file size.
@@ -637,10 +640,15 @@ PR 19 adds the builtins:
   preallocated pool of `MAX_SKEL_OBJECTS` (1024) whose bone storage grows only
   when an object is created.
 - An entity's `skeletonindex` makes the renderer take that skeleton's bones
-  instead of the animation's (`cs_getframestate`).
-- `getmodeleventidx` and `processmodelevents` read an IQM's animation events.
-- FTE's ragdoll builtins (`skel_ragupdate`) need its rigid-body physics, so
-  they belong with Decision 5.
+  instead of the animation's (`cs_getframestate`), and `basebone` with the
+  `baseframe` fields plays a second animation on the bones before it. The pose
+  is copied when the program calls `addentity`, as skin matrices, so a
+  skeleton deleted later does not change what was added.
+- `getmodeleventidx`, `getnextmodelevent` and `processmodelevents` read an
+  IQM's `FTE_EVENT` list. An IQM's frames are its animations, as in FTE.
+- FTE's ragdoll builtins (`skel_ragupdate`, `skel_set_bone_world`) need its
+  rigid-body physics, so they belong with Decision 5. `skel_mmap` and the
+  `_ptr` builtins take pointers, so they wait for PR 27.
 
 ## Networking
 
@@ -1593,9 +1601,9 @@ own layout, present in every program.
 | 277 | `frameduration` | QSS, FTE, DP | PR 6 |
 | 278 | `terrain_edit` | FTE | Decision 5: FTE's in-game map editor |
 | 279 | `touchtriggers` | QSS, FTE | PR 6 |
-| 281 | `skel_ragupdate` | FTE | PR 19 |
-| 282 | `skel_mmap` | FTE | PR 19 |
-| 283 | `skel_set_bone_world` | FTE | PR 19 |
+| 281 | `skel_ragupdate` | FTE | Decision 5: needs FTE's rigid-body physics |
+| 282 | `skel_mmap` | FTE | PR 27 |
+| 283 | `skel_set_bone_world` | FTE | Decision 5: needs FTE's rigid-body physics |
 | 284 | `frametoname` | QSS, FTE | PR 6 |
 | 285 | `skintoname` | FTE | PR 6 |
 | 286 | `resourcestatus` | FTE | PR 6 |

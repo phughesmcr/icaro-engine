@@ -50,7 +50,8 @@ as FTEQW's.
 | `checkbuiltin`, `builtin_find` | QSS, FTE | missing | |
 | `uri_get`, `digest_hex`, `isbackbuffered` | QSS, FTE | missing | |
 | `addprogs`, `externcall`, `sleep`, `fork`, `abort` | FTE | missing | |
-| `skel_*`, `shaderforname`, RGB `lightstyle` | FTE | missing | |
+| `skel_*` (create, build, bone queries and matrices, copy, delete), `skeletonindex`, the base-frame fields and the model events | FTE | partial | PR 19 (open); not the ragdoll builtins (Decision 5), `skel_mmap` or the `_ptr` ones |
+| `shaderforname`, RGB `lightstyle` | FTE | missing | |
 | `calltimeofday`, `stuffcmdflags`, `pointcontentsmask` | FTE | missing | |
 | `SV_PausedTic` | FTE | missing | |
 | The `GameCommand` entry point | QSS | missing | |
@@ -71,7 +72,7 @@ as FTEQW's.
 | The program's polygons, lines and turned pictures (FTEQW's): `R_BeginPolygon`/`R_PolygonVertex`/`R_EndPolygon` (2D by the third argument or `DRAWFLAG_2D`, drawn at once as a fan with a colour a vertex; 3D into a fixed 16384-vertex scene list that `clearscene` empties and `renderscene` draws, depth-tested, clockwise faces only unless `DRAWFLAG_TWOSIDED`), `R_EndPolygonRibbon`, `drawline`, `drawrotpic`, `drawrotsubpic`, `drawrotpic_dp`; the optional `drawflag` of `drawpic`, `drawsubpic`, `drawfill`, `drawstring`, `drawrawstring` and `drawcharacter`; additive and modulate blends in the 2D pass | FTE | partial | PR 12 (polygons) open; not yet: a DarkPlaces program's 2D-or-3D guess (PR 28), repeating texture coordinates, `addtrisoup_simple` (PR 27) |
 | Several `renderscene`s a frame (up to four, each drawn as called into its `VF_MIN` and `VF_SIZE` rectangle, over the views before it, with depth cleared and colour kept; the fifth is dropped with one warning), 2D drawn before a `renderscene` going under it and after it over it (the 2D list is drawn and emptied at each scene), the water warp and gamma applied in each view's own rectangle, `VF_SKYROOM_CAMERA` (the skyroom drawn from that place, with an optional axis and angle to turn it), `VF_VRBASEORIENTATION` (where a WebXR headset's room is in the world: angles and origin) | FTE | partial | PR 13 (scenes) open; not yet: the camera's place in the server's PVS (a skyroom outside it shows nothing), more than one view in WebXR (only the first is drawn, and 2D stays over it); `VF_VRBASEORIENTATION` is untested on a headset |
 | Render targets: `setviewprop(VF_RT_DESTCOLOUR0, name, format, size)` makes a texture (RGBA8, RGBA16F or RGBA32F, up to 2048 a side, 8 at once); `renderscene` draws into it until it is set to `""`; `drawpic`, `drawsubpic` and polygons draw it by name | FTE | partial | PR 14 (targets) open; not yet: 2D drawn into a target, `VF_RT_DESTCOLOUR1` to 7, `VF_RT_DEPTH`, `VF_RT_SOURCECOLOUR`, `VF_RT_RIPPLE`, `VF_ENVMAP` and `precache_cubemap` (accepted, not drawn), `r_uploadimage`, `r_readimage` and the custom-skin builtins (need pointers, PR 27, and PR 14's skins to follow), targets in WebXR |
-| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035), 5 (1053), 6 (1061), 7 (1065), 8 (1062), 9 (1064) and 10 (1067) merged | #1010 |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035), 5 (1053), 6 (1061), 7 (1065), 8 (1062), 9 (1064) and 10 (1067) merged; PR 18 (GPU skinning) and PR 19 (`skel_*`, model events) open; not yet: ragdoll (`skel_ragupdate`, `skel_set_bone_world`), `skel_mmap` and the `skel_*_ptr` builtins, so `FTE_CSQC_SKELETONOBJECTS` is not advertised | #1010 |
 
 Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
 gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
@@ -82,8 +83,9 @@ gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
 - **The core (PRs 5 to 10 and 15):** client edicts, effects, CSQC entity
   networking, input and prediction, and the common builtins.
 - **The rest:**
-  - renderer work: render targets, fonts, GPU skinning and IQM;
-  - 2D and FTE's 3D polygons, `skel_*` and `deltalisten`;
+  - renderer work: 2D on the GPU, several scenes a frame, 3D over 2D, render
+    targets, fonts, GPU skinning and IQM;
+  - 2D and FTE's 3D polygons and `deltalisten`;
   - downloading the server's `csprogs.dat`;
   - binding writes, files, `uri_get` and `sendpacket`, with rules for a
     downloaded program;

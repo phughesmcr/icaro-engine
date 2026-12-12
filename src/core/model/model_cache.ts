@@ -40,6 +40,7 @@ const UNSUPPORTED_FORMATS = new Map<number, string>(
     ["IDP2", "md2"],
     ["IDP3", "md3"],
     ["MD5V", "md5mesh"],
+    // loaded by mod_iqm.ts once a loadIQM loader is registered (model.ts)
     ["INTE", "iqm"],
     ["RAPO", "Hexen II mission pack model"],
     ["DARK", "dpm"],
@@ -51,6 +52,9 @@ const UNSUPPORTED_FORMATS = new Map<number, string>(
     name,
   ]),
 );
+
+/** The first four bytes of an Inter-Quake Model ("INTE") as an int32 */
+const IQMHEADER = 0x45544e49;
 
 // Deliberate deviation: 2048 (id: 512; Ironwail's is 4096). mg3/secret2 alone
 // has 525 brush submodels. Only the first 512 are allocated up front; findName
@@ -68,6 +72,8 @@ interface ModelLoaders {
   loadFile: (name: string) => ArrayBuffer | null;
   /** Decodes a Quake `.mdl` alias model buffer into `mod`. */
   loadAlias: (mod: Model, buf: ArrayBuffer) => void;
+  /** Decodes an Inter-Quake Model (`.iqm`) buffer into `mod`. */
+  loadIQM: (mod: Model, buf: ArrayBuffer) => void;
   /** Decodes a Quake `.spr` sprite model buffer into `mod`. */
   loadSprite: (mod: Model, buf: ArrayBuffer) => void;
   /** Decodes a Quake `.bsp` brush model buffer into `mod`. */
@@ -196,6 +202,9 @@ export class ModelCache {
     }
     if (loaders.loadAlias !== undefined) {
       this.#loaders.loadAlias = loaders.loadAlias;
+    }
+    if (loaders.loadIQM !== undefined) {
+      this.#loaders.loadIQM = loaders.loadIQM;
     }
     if (loaders.loadSprite !== undefined) {
       this.#loaders.loadSprite = loaders.loadSprite;
@@ -363,6 +372,12 @@ export class ModelCache {
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void {
     if (this.state.uploader === null) return;
     this.state.uploader.makeAliasModelDisplayLists(mod, hdr);
+  }
+
+  /** Delegates to the bound uploader's `loadSkelModel`. */
+  loadSkelModel(mod: Model, hdr: AliasHdr): void {
+    if (this.state.uploader === null) return;
+    this.state.uploader.loadSkelModel(mod, hdr);
   }
 
   /** Delegates to the bound uploader's `loadMD5MeshModel`, or returns `null` when unbound. */
@@ -726,7 +741,9 @@ export class ModelCache {
 
     // Quakespasm-Spiked: fatal only where the caller needs the model (a
     // server's world); a mod's precache of one warns and goes on
-    const unsupported = UNSUPPORTED_FORMATS.get(magic);
+    const iqm = magic === IQMHEADER &&
+      (loaders?.loadIQM ?? this.#loaders.loadIQM) !== undefined;
+    const unsupported = iqm ? undefined : UNSUPPORTED_FORMATS.get(magic);
     if (unsupported !== undefined) {
       if (crash === true) {
         this.#hostError(
@@ -760,6 +777,9 @@ export class ModelCache {
           this.#sysError("Mod_LoadModel: no alias loader registered");
         }
         loadAlias(mod, buf);
+      } else if (magic === IQMHEADER) {
+        // checked above to have a loader
+        (loaders?.loadIQM ?? this.#loaders.loadIQM)!(mod, buf);
       } else if (magic === IDSPRITEHEADER) {
         const loadSprite =
           loaders !== undefined && loaders.loadSprite !== undefined ?
