@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { WebGPURenderer } from "three/webgpu";
 import { sysPrintf } from "../sys.ts";
+import { glUseFirstVertexConvention } from "./gl_provoking.ts";
 import {
   type RendererLike,
   vid,
@@ -297,6 +298,9 @@ export async function vidInit(
     forceWebGL: useWebGL,
   });
   await vidState.renderer.init();
+  // Web-only: keeps ANGLE on Metal from emulating GL's last-vertex rule for
+  // flat varyings, a draw at a time (gl_provoking.ts)
+  glUseFirstVertexConvention(vidState.renderer.backend);
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
   // vidParseRenderScale), into a smaller target (gl_postprocess.ts). The

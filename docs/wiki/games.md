@@ -57,6 +57,10 @@ Content not covered:
   `alk_tellus` and `alk_chaos` load on both renderers with no console errors,
   its client program running as a full program with its own HUD. Nothing
   played past the first three seconds.
+- Ter Shibboleth (2026-12-12, `?base=id1&game=ter_shibboleth`): `shib1`, a
+  BSP2 map whose world batch holds 3.15 million vertices, loads and draws the
+  same on both renderers. Its readme's `sv_protocol 999` is an unknown
+  command here (QuakeSpasm's `SV_Protocol_f`).
 - The rerelease's own `ctf`, `mg3`, `hipnotic`, `rogue` and `dopa` (2026-12-11,
   `?base=rerelease&game=<dir>`): every map loads headless without an error
   (`deno task dev-tour`), and a few of each load in the browser. Every `$`
