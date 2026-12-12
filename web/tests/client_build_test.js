@@ -899,13 +899,14 @@ Deno.test("client build: source map names repository paths, selected ones only",
       "../../../src/app/main.ts",
       "../../../web/static/vendor/nipplejs-1.0.4/index.mjs",
       "../../../node_modules/three/build/three.module.js",
+      "../../../node_modules/.deno/three@0.187.0/node_modules/three/build/three.core.js",
       "../../../__vite-browser-external",
     ],
   };
   const out = Client_SourceMap(map, mapURL, repo, inputs);
   assert(
     out.sources.join() ===
-      "src/games/quake/host.js,src/platform/sys.ts,src/app/main.ts,web/static/vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,__vite-browser-external",
+      "src/games/quake/host.js,src/platform/sys.ts,src/app/main.ts,web/static/vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,node_modules/three/build/three.core.js,__vite-browser-external",
     out.sources.join(),
   );
   assert(out.version === 3, "fields lost");

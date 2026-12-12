@@ -100,6 +100,17 @@ export function Client_SourceMap(map, mapURL, rootURL, inputs) {
       const rel = "node_modules/three/" + resolved.slice(threePrefix.length);
       if (Client_DenyReason(rel) === null) return rel;
     }
+    // Deno's node_modules/three is a symlink into node_modules/.deno/. Vite
+    // records the real path. Name it as node_modules/three/ so the map matches
+    // the allowlist and doesn't record the store layout.
+    const denoThree = "/node_modules/.deno/";
+    const threeMarker = "/node_modules/three/";
+    const markerAt = resolved.lastIndexOf(threeMarker);
+    if (resolved.includes(denoThree) === true && markerAt !== -1) {
+      const rel = "node_modules/three/" +
+        resolved.slice(markerAt + threeMarker.length);
+      if (Client_DenyReason(rel) === null) return rel;
+    }
     throw new Error(
       "the bundle holds a file the build didn't select: " +
         source,
