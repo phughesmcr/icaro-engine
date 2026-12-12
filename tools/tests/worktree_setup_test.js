@@ -1,4 +1,4 @@
-import { modulesMatchLock, selectLinkEntries } from "../worktree_setup.js";
+import { selectLinkEntries } from "../worktree_setup.js";
 
 Deno.test("worktree setup links server certificates, not game data", () => {
   const got = selectLinkEntries([
@@ -20,46 +20,14 @@ Deno.test("worktree setup links server certificates, not game data", () => {
   }
 });
 
-Deno.test("worktree setup reuses node_modules only when it matches the lock file", () => {
-  const lock = JSON.stringify({
-    packages: {
-      "": { name: "icaro" },
-      "node_modules/vite": { version: "8.4.0" },
-      "node_modules/playwright": { version: "1.65.1" },
-      "node_modules/fsevents": { version: "2.3.3", optional: true },
-    },
-  });
-  const installed = (packages) => JSON.stringify({ packages });
-  const cases = [
-    [
-      "all there, optional one skipped",
-      installed({
-        "node_modules/vite": { version: "8.4.0" },
-        "node_modules/playwright": { version: "1.65.1" },
-      }),
-      true,
-    ],
-    [
-      "a package added to the lock since the install",
-      installed({ "node_modules/vite": { version: "8.4.0" } }),
-      false,
-    ],
-    [
-      "a different version",
-      installed({
-        "node_modules/vite": { version: "8.3.0" },
-        "node_modules/playwright": { version: "1.65.1" },
-      }),
-      false,
-    ],
-    ["never installed", null, false],
-  ];
-  for (const [name, have, want] of cases) {
-    if (modulesMatchLock(lock, have) !== want) {
-      throw new Error(`${name}: expected ${want}`);
-    }
+Deno.test("worktree setup installs node_modules with deno, not npm", async () => {
+  const src = await Deno.readTextFile(
+    new URL("../worktree_setup.js", import.meta.url),
+  );
+  if (src.includes("deno install") === false) {
+    throw new Error("expected deno install");
   }
-  if (modulesMatchLock(null, installed({})) !== false) {
-    throw new Error("no lock file: expected false");
+  if (src.includes("npm ci") === true) {
+    throw new Error("npm ci must not come back");
   }
 });

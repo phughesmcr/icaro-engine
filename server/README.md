@@ -716,11 +716,10 @@ Cloudflare Containers run `linux/amd64`; on an Apple Silicon Mac add
 `--platform linux/amd64`.
 
 The image is the pinned `denoland/deno` Debian image (the Deno version in
-`.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`, `package.json`,
-`server/`, `src/` and `gamedata/` (code only, without its tests). Both stages copy `deno.lock` and
-`package.json` so `--frozen-lockfile` matches the lock (it records the root
-package's npm dependencies, and nothing from `package.json` is installed). A
-first build stage runs `deno task fetch-data`
+`.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`,
+`server/`, `src/` and `gamedata/` (code only, without its tests). Both stages copy `deno.lock`
+so `--frozen-lockfile` matches the lock (npm packages are `npm:` specifiers in
+`deno.json`). A first build stage runs `deno task fetch-data`
 (LibreQuake's pinned `full.zip`, refused if its SHA-256 differs), and the image
 keeps only its `id1/pak0.pak`, `id1/pak1.pak`, loose `id1/maps/` and licence
 texts (`id1/docs/copying`, `id1/docs/misc-docs/copying`,

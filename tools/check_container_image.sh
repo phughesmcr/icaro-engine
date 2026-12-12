@@ -9,11 +9,10 @@
 #   sh tools/check_container_image.sh --no-run # skip starting a room
 #
 # 1. The build context of this working tree, as .dockerignore filters it,
-#    holds only the allowlist (deno.json, deno.lock, package.json, src/, and
+#    holds only the allowlist (deno.json, deno.lock, src/, and
 #    server/ and gamedata/ but their tests), no .pak at all and no TLS or env
-#    files.
-#    package.json is copied into both stages so --frozen-lockfile matches
-#    deno.lock. Read-only: works with registered data present.
+#    files. npm packages are import-map specifiers in deno.lock.
+#    Read-only: works with registered data present.
 # 2. The same for a copy of the tracked and untracked (not ignored) files with
 #    decoy paks and keys planted where real ones would be, so the guard is
 #    tested even on a clean checkout. The working tree is never written to.
@@ -58,8 +57,8 @@ check_context() {
 	label=$1
 	ctx=$2
 	top=$(cd "$ctx" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | sort | tr '\n' ' ')
-	[ "$top" = "deno.json deno.lock gamedata package.json server src " ] ||
-		fail "$label: build context top level is '$top', expected 'deno.json deno.lock gamedata package.json server src '"
+	[ "$top" = "deno.json deno.lock gamedata server src " ] ||
+		fail "$label: build context top level is '$top', expected 'deno.json deno.lock gamedata server src '"
 	gamedata=$(cd "$ctx/gamedata" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ')
 	[ "$gamedata" = "console_log.ts data_dir.ts data_files.ts fetch_data.js game_data.ts serve_files.ts " ] ||
 		fail "$label: build context gamedata/ holds '$gamedata', expected only its six code files"

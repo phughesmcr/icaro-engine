@@ -1,6 +1,6 @@
 // Shared helpers for the browser smoke test (smoke.js) and the local
-// performance harness (perf.js). Runs under Node (Playwright needs it), not
-// Deno: `deno task smoke` and `deno task perf` start Node.
+// performance harness (perf.js). Both run under Deno; Playwright and Vite
+// are npm: packages (`deno task smoke`, `deno task perf`).
 //
 // The smoke test's first part plays Icaro's own base from the built client
 // (startBuiltServer) and needs no game data. For everything else the page is the Vite dev server with LibreQuake from `deno task fetch-data`
@@ -38,6 +38,9 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { chromium } from "playwright";
+
+/** `deno run` of the pinned Vite. args passed to spawnVite follow this. */
+const VITE_RUN = ["run", "-A", "npm:vite@8.4.0"];
 
 import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { BASE_PAK_PATH } from "../../base/gen/build.js";
@@ -171,17 +174,13 @@ export async function startServer(
     return () => {};
   }
   DEV_SRC = devSrcUrl(root);
-  const vite = root + "node_modules/vite/bin/vite.js";
-  if (existsSync(vite) === false) {
-    throw new Error("Vite is missing: run `npm ci` first");
-  }
   let outDir = null;
   if (production) {
     outDir = mkdtempSync(join(tmpdir(), "icaro-perf-dist-"));
     const started = Date.now();
     console.log(`vite build -> ${outDir}`);
     await run(process.execPath, [
-      vite,
+      ...VITE_RUN,
       "build",
       "--outDir",
       outDir,
@@ -207,7 +206,6 @@ export async function startServer(
   ORIGIN = `http://${HOST}:${port}`;
   const args = production ?
     [
-      vite,
       "preview",
       "--outDir",
       outDir,
@@ -217,7 +215,7 @@ export async function startServer(
       String(port),
       "--strictPort",
     ] :
-    [vite, "--host", HOST, "--port", String(port), "--strictPort"];
+    ["--host", HOST, "--port", String(port), "--strictPort"];
   // Vite allows one dev server per checkout. A developer tool's session runs
   // beside others of its script, and beside a `deno task serve`.
   if (data !== null && !production && hasBypassLock(root)) {
@@ -270,7 +268,6 @@ export async function startBuiltServer() {
   const port = await freePort();
   ORIGIN = `http://${HOST}:${port}`;
   const child = spawnVite([
-    ROOT + "node_modules/vite/bin/vite.js",
     "preview",
     "--outDir",
     ROOT + "web/dist",
@@ -314,7 +311,7 @@ function hasBypassLock(root) {
 /** Starts Vite with `dataDir` as its game data folder, keeping its output. */
 function spawnVite(args, dataDir, cwd = ROOT) {
   const child = {
-    process: spawn(process.execPath, args, {
+    process: spawn(process.execPath, [...VITE_RUN, ...args], {
       cwd,
       env: { ...process.env, ICARO_DATA: dataDir },
       stdio: ["ignore", "pipe", "pipe"],

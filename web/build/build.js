@@ -155,7 +155,7 @@ async function checkSize(url, path) {
  * Vite-emitted paths relative to dist/.
  */
 async function bundle(root, dist, inputs) {
-  const out = await new Deno.Command("node", {
+  const out = await new Deno.Command("deno", {
     args: Client_ViteArgs(),
     cwd: root,
     env: { NO_COLOR: "1" },

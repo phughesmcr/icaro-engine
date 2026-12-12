@@ -1,5 +1,5 @@
 {
-  "nodeModulesDir": "none",
+  "nodeModulesDir": "auto",
   "workspace": ["./server"],
   "minimumDependencyAge": "P7D",
   "compilerOptions": {
@@ -17,7 +17,9 @@
     "@babel/parser": "npm:@babel/parser@8.1.3",
     "@zip.js/zip.js": "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js",
     "libopenmpt": "./web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
-    "nipplejs": "./web/static/vendor/nipplejs-1.0.4/index.mjs"
+    "nipplejs": "./web/static/vendor/nipplejs-1.0.4/index.mjs",
+    "playwright": "npm:playwright@1.65.1",
+    "vite": "npm:vite@8.4.0"
   },
   "exclude": [
     "vite.config.ts",
@@ -89,7 +91,6 @@
       "server/tests/fixtures/",
       "web/dist/",
       "node_modules/",
-      "package-lock.json",
       ".claude/",
       ".vscode/",
       "**/*.html",
@@ -166,7 +167,7 @@
       "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js --ignore=tests/net/"
     },
     "test-changed": {
-      "description": "Tests affected since origin/dev. A change to deno.json, the lockfile, or package.json runs the full suite.",
+      "description": "Tests affected since origin/dev. A change to deno.json or the lockfile runs the full suite.",
       "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js --changed=origin/dev --ignore=tests/net/"
     },
     "test-net": {
@@ -194,20 +195,20 @@
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,git,tar,cp,npm tools/dev/bench_ab.ts"
     },
     "dev": {
-      "description": "Vite dev server on port 5173. Run npm ci first.",
-      "command": "node node_modules/vite/bin/vite.js"
+      "description": "Vite dev server on port 5173. Run deno install first.",
+      "command": "deno run -A npm:vite@8.4.0"
     },
     "serve": {
-      "description": "Vite on http://127.0.0.1:8137/. Run npm ci first.",
-      "command": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 8137 --strictPort"
+      "description": "Vite on http://127.0.0.1:8137/. Run deno install first.",
+      "command": "deno run -A npm:vite@8.4.0 --host 127.0.0.1 --port 8137 --strictPort"
     },
     "smoke": {
       "description": "Headless Chromium smoke test of both renderers. Fails on a console, page, request or WebGPU error.",
-      "command": "node tools/browser/smoke.js"
+      "command": "deno run -A tools/browser/smoke.js"
     },
     "perf": {
       "description": "Browser frame times, on LibreQuake by default. --base and --game select other content.",
-      "command": "node tools/browser/perf.js"
+      "command": "deno run -A tools/browser/perf.js"
     },
     "agent-mcp": {
       "description": "MCP server over the headless host (src/app/headless_host.ts): stdio, or --http [--port n] on 127.0.0.1.",
@@ -219,7 +220,7 @@
     },
     "netplay-browser": {
       "description": "A host page and a lagged guest page in headless Chromium play a browser-hosted room through a local lobby, then with the host hidden; prints the guest's metrics (tools/netplay/README.md).",
-      "command": "node tools/netplay/browser.ts"
+      "command": "deno run -A tools/netplay/browser.ts"
     },
     "dev-mcp": {
       "description": "Stdio MCP server over dev-run's sessions, without eval. Named in .mcp.json.",
@@ -227,7 +228,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, tools and typed tests.",
-      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/ports/*.ts src/platform/net/*.ts src/platform/browser/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/browser/audio/*.ts src/core/host/*.ts src/core/sound/*.ts src/core/draw/*.ts src/core/game/*.ts src/core/common/*.ts src/core/console/*.ts src/core/keys/*.ts src/core/pak/*.ts src/core/model/*.ts src/core/net/*.ts src/core/progs/*.ts src/core/client/*.ts src/core/server/*.ts src/render/*.ts src/games/shared/*.ts src/games/shared/menu/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/core/agent/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/platform/net/net_channel_test.ts server/tests/quic_listen_test.ts"
+      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/ports/*.ts src/platform/net/*.ts src/platform/browser/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/browser/audio/*.ts src/core/host/*.ts src/core/sound/*.ts src/core/draw/*.ts src/core/game/*.ts src/core/common/*.ts src/core/console/*.ts src/core/keys/*.ts src/core/pak/*.ts src/core/model/*.ts src/core/net/*.ts src/core/progs/*.ts src/core/client/*.ts src/core/server/*.ts src/render/*.ts src/games/shared/*.ts src/games/shared/menu/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/core/agent/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tools/vite/plugins.ts vite.config.ts tests/platform/net/net_channel_test.ts server/tests/quic_listen_test.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
@@ -239,7 +240,7 @@
     },
     "worktree-setup": {
       "description": "Set up a new git worktree: link the main checkout's server certs and give it its own node_modules. Once per worktree.",
-      "command": "deno run --quiet --allow-read --allow-write=. --allow-run=git,cp,ln,npm tools/worktree_setup.js"
+      "command": "deno run --quiet --allow-read --allow-write=. --allow-run=git,cp,ln,deno tools/worktree_setup.js"
     },
     "base-build": {
       "description": "Build Icaro's base and engine paks into <data>/icaro/.",
@@ -275,11 +276,12 @@
     },
     "client-build": {
       "description": "Build web/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
-      "command": "deno run --quiet --allow-read=. --allow-write=web/dist --allow-run=git,node web/build/build.js",
+      "command": "deno run --quiet --allow-read=. --allow-write=web/dist --allow-run=git,deno web/build/build.js",
       "files": [
         "web/build/*.js",
         "web/dist/index.html",
         "vite.config.ts",
+        "tools/vite/plugins.ts",
         "gamedata/serve_files.ts",
         "gamedata/data_dir.ts",
         "gamedata/data_files.ts",
@@ -290,8 +292,6 @@
         "web/static/**",
         "base/**",
         "tools/formats/**",
-        "package.json",
-        "package-lock.json",
         "deno.json",
         "LICENSE"
       ],
@@ -299,7 +299,7 @@
     },
     "client-build-game": {
       "description": "Build web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
-      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=web/dist --allow-run=git,node web/build/build.js --game"
+      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=web/dist --allow-run=git,deno web/build/build.js --game"
     }
   }
 }

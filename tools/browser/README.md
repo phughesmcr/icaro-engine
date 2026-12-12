@@ -2,8 +2,8 @@
 
 Playwright drives Chromium: the smoke test first against the built client with
 Icaro's own base, then, like the performance harness, against the Vite dev
-server with LibreQuake. Both scripts run under **Node**, not Deno (Playwright
-needs Node); the `deno task` entries just start Node.
+server with LibreQuake. Both scripts run under Deno. Playwright and Vite are
+`npm:` packages.
 
 The developer tools' browser sessions (`tools/dev/browser_backend.js`,
 `tools/dev/README.md`) are built on this folder's `lib.js` too.
@@ -11,11 +11,11 @@ The developer tools' browser sessions (`tools/dev/browser_backend.js`,
 Setup, once:
 
 ```bash
-npm ci
+deno install
 ```
 
 ```bash
-npx playwright install chromium
+deno run -A npm:playwright@1.65.1 install chromium
 ```
 
 ```bash

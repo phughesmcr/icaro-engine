@@ -1,5 +1,29 @@
-// Assertions shared by the tests. Each throws a plain Error whose message
-// starts with the caller's message.
+// Assertions shared by the tests. The names below are the ones call sites use.
+// They stay wrappers because jsr:@std/assert means something else:
+//
+// - assert requires cond === true. std assert() treats any truthy value as
+//   passing, and throws AssertionError.
+// - assertEqual uses !== (identity). std assertEquals walks values; std
+//   assertStrictEquals uses Object.is, so NaN equals NaN. These wrappers
+//   throw a plain Error whose message starts with the caller's text.
+// - assertJson compares JSON.stringify. assertEquals treats a missing key
+//   and a key whose value is undefined as the same, and does not depend on
+//   key order the way JSON.stringify does.
+// - assertNear matches assertAlmostEquals' tolerance (abs(actual-expected)
+//   <= epsilon) but rejects a non-number epsilon and throws a plain Error.
+// - assertThrows and assertRejects take a RegExp of the message. std takes
+//   an error class and a substring, and throws AssertionError.
+//
+// The std functions are re-exported under their own names for new tests.
+
+export {
+  assertAlmostEquals,
+  assertEquals,
+  assertExists,
+  assertFalse,
+  AssertionError,
+  assertStrictEquals,
+} from "jsr:@std/assert@1";
 
 /** Shows a value in a failure message: strings and objects as JSON. */
 function show(value) {

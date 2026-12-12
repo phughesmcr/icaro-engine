@@ -73,10 +73,11 @@ Start on `icaro`. A game can live in one of two places:
 
 ## Set up
 
-Needs [Deno](https://deno.com) (the version in `.tool-versions`) and Node.js.
+Needs [Deno](https://deno.com) (the version in `.tool-versions`). Vite runs
+under Deno.
 
 ```bash
-npm ci
+deno install
 deno task base-build   # Icaro's base paks into <data>/icaro/
 deno task fetch-data   # LibreQuake, for the tests and the developer tools
 deno task serve        # http://127.0.0.1:8137/
