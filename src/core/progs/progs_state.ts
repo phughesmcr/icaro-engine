@@ -29,6 +29,7 @@ import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import type { DDef, DFunction, DPrograms, DStatement } from "./pr_comp.ts";
 import type { Edict } from "./progs.ts";
 import type { PrThread } from "./pr_thread.ts";
+import type { PrHeaderKind } from "./pr_layout.ts";
 import type { GlobalVars } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -107,6 +108,14 @@ export interface ExtFields {
   lerpfrac: number;
   frame1time: number;
   frame2time: number;
+  // DarkPlaces' and FTE's third and fourth frames of a blend (the header
+  // kinds' alias path, cl_csqc_ents.ts csqcBlendFrames)
+  frame3: number;
+  frame4: number;
+  lerpfrac3: number;
+  lerpfrac4: number;
+  frame3time: number;
+  frame4time: number;
   renderflags: number;
   entnum: number;
   drawmask: number;
@@ -145,6 +154,12 @@ function prNewExtfields(): ExtFields {
     lerpfrac: -1,
     frame1time: -1,
     frame2time: -1,
+    frame3: -1,
+    frame4: -1,
+    lerpfrac3: -1,
+    lerpfrac4: -1,
+    frame3time: -1,
+    frame4time: -1,
     renderflags: -1,
     entnum: -1,
     drawmask: -1,
@@ -391,6 +406,13 @@ export interface Qcvm {
   prAbort: boolean;
   /** QC threads (pr_thread.ts): the forks and sleeps waiting to resume */
   prThreads: PrThread[];
+  /**
+   * The header the program was built against: the profile's own (QSS's CSQC
+   * header for the client), or the CRC of FTE's full CSQC or DarkPlaces'
+   * (pr_layout.ts). "profile" programs have the system globals and fields
+   * where the profile's progdefs put them.
+   */
+  prHeaderKind: PrHeaderKind;
   /** prGlobalVector's views, by slot, and the prGlobalsFloat they are on */
   gVectorViews: (Float32Array | null)[];
   gVectorFloats: Float32Array | null;
@@ -466,6 +488,7 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     prExitDepth: 0,
     prAbort: false,
     prThreads: [],
+    prHeaderKind: "profile",
     gVectorViews: [],
     gVectorFloats: null,
     htFields: prNewIndex(),

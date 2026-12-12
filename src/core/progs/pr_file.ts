@@ -164,10 +164,13 @@ export function prVersionError(header: DPrograms): string | null {
  * edict's fields must be addressable (16 bits, pr_exec.ts) and hold the system
  * fields (EntVars), and the globals must hold the parms and the system
  * globals (GlobalVars). The engine reads and writes both without checking.
+ * A program built for another engine's header (pr_layout.ts) is made to fit
+ * those two, so only the profile's own is held to their sizes (fixedLayout).
  */
 export function prHeaderError(
   header: DPrograms,
   size: number,
+  fixedLayout = true,
 ): string | null {
   const fits = (ofs: number, count: number, bytes: number): boolean =>
     ofs >= 0 && count >= 0 && ofs + count * bytes <= size;
@@ -190,6 +193,7 @@ export function prHeaderError(
   ) {
     return "is truncated or malformed";
   }
+  if (!fixedLayout) return null;
   if (header.numglobals < GLOBALVARS_COUNT) {
     return "has " + header.numglobals + " globals, fewer than the " +
       GLOBALVARS_COUNT + " system globals";

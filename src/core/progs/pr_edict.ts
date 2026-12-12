@@ -60,6 +60,13 @@ import {
   typeSize,
 } from "./progs.ts";
 import { prExecuteProgram } from "./pr_exec.ts";
+import {
+  MappedFieldAccessor,
+  type NamedGlobals,
+  prHeaderKind,
+  prNamedGlobals,
+  prRelocateFields,
+} from "./pr_layout.ts";
 import { prHeapClear } from "./pr_pointer.ts";
 import {
   clQcvm,
@@ -83,7 +90,7 @@ import {
   prVersionError,
 } from "./pr_file.ts";
 import { edPrint, prUglyValueString } from "./pr_print.ts";
-import { GlobalVars } from "../server/progdefs.ts";
+import { GlobalVars, GLOBALVARS_COUNT } from "../server/progdefs.ts";
 import {
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,
@@ -820,7 +827,10 @@ export function edLoadFromFile(data: string | null): void {
 }
 
 /** Makes file the active VM's program, in place of any other */
-function prInstallProgs(file: ProgsFile): void {
+function prInstallProgs(
+  file: ProgsFile,
+  named: NamedGlobals | null = null,
+): void {
   const { header, strings } = file;
   const globals = new EdictFieldAccessor(file.globals, 0, header.numglobals);
 
@@ -842,7 +852,15 @@ function prInstallProgs(file: ProgsFile): void {
   qcvm.prGlobals = globals;
   qcvm.prGlobalsFloat = globals._floatView;
   qcvm.prGlobalsInt = globals._intView;
-  qcvm.prGlobalStruct = new GlobalVars(globals);
+  // a program built for another header has GlobalVars' globals elsewhere
+  qcvm.prGlobalStruct = new GlobalVars(
+    named === null ? globals : new MappedFieldAccessor(
+      named.globals,
+      0,
+      header.numglobals + GLOBALVARS_COUNT,
+      named.map,
+    ),
+  );
 
   // pointers (pr_pointer.ts) name an edict by its number shifted past the
   // bits of its byte size; threads and memalloc'd blocks belong to a program
@@ -1103,11 +1121,16 @@ export function prLoadClientProgs(
     conPrintf("%s ABI set not supported (%s)\n", filename, versionError);
     return false;
   }
-  if (header.crc !== prProfile.headerCrc) {
+  const kind = prHeaderKind(header.crc, prProfile.headerCrc);
+  if (kind === null) {
     conPrintf("%s%s\n", filename, prUnsupportedCRC(header.crc));
     return false;
   }
-  const headerError = prHeaderError(header, fileData.byteLength);
+  const headerError = prHeaderError(
+    header,
+    fileData.byteLength,
+    kind === "profile",
+  );
   if (headerError !== null) {
     conPrintf("%s %s\n", filename, headerError);
     return false;
@@ -1118,7 +1141,25 @@ export function prLoadClientProgs(
     conPrintf("%s: %s\n", filename, file);
     return false;
   }
-  prInstallProgs(file);
+  // FTE's and DarkPlaces' headers put the system fields and globals where
+  // their program says; the engine's are found by name (pr_layout.ts)
+  let named: NamedGlobals | null = null;
+  if (kind !== "profile") {
+    file.header.entityfields = prRelocateFields(file);
+    if (file.header.entityfields > 0x10000) {
+      conPrintf("%s: too many entity fields\n", filename);
+      return false;
+    }
+    const found = prNamedGlobals(file);
+    if (typeof found === "string") {
+      conPrintf("%s: %s\n", filename, found);
+      return false;
+    }
+    named = found;
+    file.globals = found.globals;
+  }
+  prInstallProgs(file, named);
+  qcvm.prHeaderKind = kind;
 
   const table = prEdictTable();
   prEdicts().push(new Edict(0, header.entityfields));
@@ -1136,6 +1177,12 @@ export function prLoadClientProgs(
   ext.lerpfrac = edFindFieldOffset("lerpfrac");
   ext.frame1time = edFindFieldOffset("frame1time");
   ext.frame2time = edFindFieldOffset("frame2time");
+  ext.frame3 = edFindFieldOffset("frame3");
+  ext.frame4 = edFindFieldOffset("frame4");
+  ext.lerpfrac3 = edFindFieldOffset("lerpfrac3");
+  ext.lerpfrac4 = edFindFieldOffset("lerpfrac4");
+  ext.frame3time = edFindFieldOffset("frame3time");
+  ext.frame4time = edFindFieldOffset("frame4time");
   ext.renderflags = edFindFieldOffset("renderflags");
   ext.entnum = edFindFieldOffset("entnum");
   ext.drawmask = edFindFieldOffset("drawmask");

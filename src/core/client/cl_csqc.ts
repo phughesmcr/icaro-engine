@@ -41,6 +41,8 @@ import {
   drawCachePicQC,
   drawCharacterEx,
   drawClearCachePicQC,
+  drawColorCodedLength,
+  drawColorCodedStringEx,
   drawFillEx,
   drawGetStringWidth,
   drawGetVirtualHeight,
@@ -153,9 +155,12 @@ import {
   csqcViewBeginFrame,
   csqcViewClearScene,
   csqcViewEndFrame,
+  csqcViewGetDarkplaces,
   csqcViewProject,
   csqcViewRender,
+  csqcViewResetDarkplaces,
   csqcViewScale,
+  csqcViewSetDarkplaces,
   csqcViewUnproject,
   VF_ACTIVESEAT,
   VF_AFOV,
@@ -473,18 +478,57 @@ function pfClDrawstring(): void {
 }
 
 /**
- * stringwidth #327 (text, usecolours, fontsize='8 8')
+ * drawcolorcodedstring #326 of a program built for FTE's or DarkPlaces'
+ * header, which both give the number to it, where QSS gives it to
+ * `drawstring`: (pos, text, size, [rgb,] alpha, flag), the colour being white
+ * with five arguments. `^` codes change the colour. Deviation: the flag
+ * (additive, modulate) is checked and not drawn with.
+ * @see DarkPlaces clvm_cmds.c VM_drawcolorcodedstring
+ * @see FTEQW engine/client/pr_csqc.c PF_CL_drawcolouredstring
+ */
+function pfClDrawcolorcodedstring(): void {
+  const six = qcvm.prArgc >= 6;
+  const flag = prGlobalFloat(six ? OFS_PARM5 : OFS_PARM4) | 0;
+  if (flag < 0 || flag > 3) {
+    prSetGlobalFloat(OFS_RETURN, -2);
+    return;
+  }
+  const size = prGlobalVector(OFS_PARM2);
+  if (size[0] === 0 || size[1] === 0) {
+    prSetGlobalFloat(OFS_RETURN, -3);
+    return;
+  }
+  const text = prGlobalString(OFS_PARM1);
+  prSetGlobalFloat(OFS_RETURN, 1);
+  if (text === "") return;
+  const pos = prGlobalVector(OFS_PARM0);
+  drawColorCodedStringEx(
+    pos[0],
+    pos[1],
+    size[0],
+    size[1],
+    text,
+    six ? prGlobalVector(OFS_PARM3) : WHITE,
+    prGlobalFloat(six ? OFS_PARM4 : OFS_PARM3),
+  );
+}
+
+const WHITE = new Float32Array([1, 1, 1]);
+
+/**
+ * stringwidth #327 (text, usecolours, fontsize='8 8'). With FTE's or
+ * DarkPlaces' header, usecolours leaves out the `^` codes.
  * @see Ironwail Quake/pr_cmds.c PF_cl_stringwidth
  */
 function pfClStringwidth(): void {
   const charWidth = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[0] : 8;
+  const text = prGlobalString(OFS_PARM0);
+  const colours = prGlobalFloat(OFS_PARM1) !== 0;
   prSetGlobalFloat(
     OFS_RETURN,
-    drawGetStringWidth(
-      prGlobalString(OFS_PARM0),
-      prGlobalFloat(OFS_PARM1) !== 0,
-      charWidth,
-    ),
+    colours && qcvm.prHeaderKind !== "profile" ?
+      charWidth * drawColorCodedLength(text) :
+      drawGetStringWidth(text, colours, charWidth),
   );
 }
 
@@ -953,6 +997,9 @@ function pfClSetproperty(): void {
   const a = prGlobalVector(OFS_PARM1);
   const f = a[0];
 
+  // DarkPlaces' header numbers the fog where FTE's has other properties
+  if (qcvm.prHeaderKind === "dp" && csqcViewSetDarkplaces(prop, a)) return;
+
   switch (prop) {
     case VF_MIN:
       v.minX = a[0];
@@ -1062,6 +1109,8 @@ function pfClGetproperty(): void {
     );
     return;
   }
+
+  if (qcvm.prHeaderKind === "dp" && csqcViewGetDarkplaces(prop, ret)) return;
 
   switch (prop) {
     case VF_MIN:
@@ -1462,6 +1511,7 @@ export function clLoadCSProgsFrom(
     csqc.intermission_time = csqcFloatGlobal("intermission_time");
     csqc.player_localentnum = csqcFloatGlobal("player_localentnum");
 
+    csqcViewResetDarkplaces();
     csqcSetWorld();
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);

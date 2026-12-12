@@ -1113,6 +1113,142 @@ export function drawMarkupStringEx(
 }
 
 /**
+ * DarkPlaces' text colours: `^0` to `^9` pick from this table, which `^7`, the
+ * default, replaces with the program's own colour (alpha last).
+ * @see DarkPlaces gl_draw.c string_colors
+ */
+const COLOUR_CODES = new Float32Array([
+  0,
+  0,
+  0,
+  1,
+  1,
+  0,
+  0,
+  1,
+  0,
+  1,
+  0,
+  1,
+  1,
+  1,
+  0,
+  1,
+  0.05,
+  0.15,
+  1,
+  1,
+  0,
+  1,
+  1,
+  1,
+  1,
+  0,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  0.5,
+  0.5,
+  0.5,
+  0.5,
+  1,
+]);
+const _codeRgb = new Float32Array(3);
+
+/** The value of a hexadecimal digit's code, or -1 */
+function _hexDigit(c: number): number {
+  if (c >= 48 && c <= 57) return c - 48;
+  if (c >= 97 && c <= 102) return c - 87;
+  if (c >= 65 && c <= 70) return c - 55;
+  return -1;
+}
+
+/**
+ * The length of the colour code at index i of str: `^0` to `^9`, or `^x`
+ * and three hexadecimal digits; 0 if there is none. `^^` is not one: it is a
+ * single `^` that DarkPlaces draws, and the width counts, once.
+ * @see DarkPlaces gl_draw.c DrawQ_String_Scale
+ */
+function _colourCodeLength(str: string, i: number): number {
+  if (str.charCodeAt(i) !== 94 || i + 1 >= str.length) return 0;
+  const d = str.charCodeAt(i + 1);
+  if (d >= 48 && d <= 57) return 2;
+  if (
+    d === 120 && i + 4 < str.length && _hexDigit(str.charCodeAt(i + 2)) >= 0 &&
+    _hexDigit(str.charCodeAt(i + 3)) >= 0 &&
+    _hexDigit(str.charCodeAt(i + 4)) >= 0
+  ) return 5;
+  return 0;
+}
+
+/**
+ * drawcolorcodedstring (DarkPlaces VM_drawcolorcodedstring, FTE's
+ * PF_CL_drawcolouredstring): rgb and alpha for the text until a `^0` to `^9`
+ * or `^xRGB` code changes the colour; `^^` draws a `^`.
+ * @see DarkPlaces gl_draw.c DrawQ_String_Scale
+ */
+export function drawColorCodedStringEx(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  str: string,
+  rgb: ArrayLike<number>,
+  alpha: number,
+): void {
+  if (charImage === null || !(alpha > 0) || y <= -h) return;
+  let rgba = _exColor(rgb, alpha);
+  for (let i = 0; i < str.length; i++) {
+    const length = _colourCodeLength(str, i);
+    if (length === 2) {
+      const k = str.charCodeAt(i + 1) - 48;
+      if (k === 7) {
+        rgba = _exColor(rgb, alpha);
+      } else {
+        _codeRgb[0] = COLOUR_CODES[k * 4];
+        _codeRgb[1] = COLOUR_CODES[k * 4 + 1];
+        _codeRgb[2] = COLOUR_CODES[k * 4 + 2];
+        rgba = _exColor(_codeRgb, alpha * COLOUR_CODES[k * 4 + 3]);
+      }
+      i += 1;
+      continue;
+    }
+    if (length === 5) {
+      for (let c = 0; c < 3; c++) {
+        _codeRgb[c] = _hexDigit(str.charCodeAt(i + 2 + c)) / 15;
+      }
+      rgba = _exColor(_codeRgb, alpha);
+      i += 4;
+      continue;
+    }
+    if (str.charCodeAt(i) === 94 && str.charCodeAt(i + 1) === 94) i++;
+    _glyph(charImage, x, y, w, h, str.charCodeAt(i), rgba);
+    x += w;
+  }
+}
+
+/** The characters of str that drawColorCodedStringEx draws */
+export function drawColorCodedLength(str: string): number {
+  let count = 0;
+  for (let i = 0; i < str.length; i++) {
+    const length = _colourCodeLength(str, i);
+    if (length !== 0) {
+      i += length - 1;
+      continue;
+    }
+    if (str.charCodeAt(i) === 94 && str.charCodeAt(i + 1) === 94) i++;
+    count++;
+  }
+  return count;
+}
+
+/**
  * stringwidth (pr_cmds.c PF_cl_stringwidth): charWidth for each character;
  * usecolours leaves out drawstring's prefix.
  */

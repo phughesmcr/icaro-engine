@@ -480,7 +480,7 @@ function badProgs() {
 
   return [
     ["version", set(0, 8), "ABI set not supported"],
-    ["CRC", set(4, 22390), "full csqc is not supported"],
+    ["CRC", set(4, 54730), "quakeworld gamecode is not supported"],
     ["other CRC", set(4, 1), "system vars are not supported"],
     ["no header", good().slice(0, 40), "is not a progs file"],
     ["truncated", good().slice(0, 100), "truncated or malformed"],
