@@ -51,8 +51,33 @@ What is still Quake's, whichever module runs:
 
 Content not covered:
 
-- Third-party Quoth maps and Copper haven't been played, and Arcane Dimensions
-  only lightly. (unchecked)
+- Copper's maps aren't in the data folder (its `pak0.pak` holds only `b_*`
+  item models, with `progs.dat` loose), so only its `start` fell back to id1's
+  and no Copper map has been run. Third-party Quoth maps haven't been played.
+  (unchecked)
+- Compatibility sweep (2026-12-12, `deno task dev-run --backend browser
+  --renderer webgpu|webgl`, `?base=id1&game=<dir>`, one fresh session per map:
+  load, 150 tics, a shot, the console log): every map below loads, runs 150
+  tics and draws on **both** renderers with no `console.error`, `Host_Error`,
+  unknown command or cvar, missing builtin or WebGPU validation error, and each
+  map's log and luminance are the same on both renderers. Shots were looked at
+  for `alk_dismal` (dark, lit by its lamps) and `shib5` (sky, houses, monsters,
+  as meant). A browser's memory watchdog (4 GB RSS, 7 GB wired) never fired.
+
+  | Game (flags) | Maps | Notes |
+  | --- | --- | --- |
+  | id1 (`?base=id1`) | `start`, `e4m7`, `e3m5` | |
+  | Arcane Dimensions (`game=ad`) | `start`, `ad_tears` (84 MB), `ad_sepulcher`, `ad_swampy` | 3 "Sky texture skybal… is 128 x 128, expected 256 x 128" warnings, as QuakeSpasm's |
+  | Alkaline 1.2 (`game=alk1.2`) | `start`, `alk_dismal` (73 MB), `alk_pillars` | "Zero sized texture __TB_empty" in `alk_pillars`, as QuakeSpasm's |
+  | Quoth (`game=quoth`) | `start`, `e1m2quoth`, `e1m1quoth` | |
+  | Hipnotic (`game=hipnotic`) | `start`, `hip1m3`, `hip2m3` | |
+  | Rogue (`game=rogue`) | `start`, `r2m7`, `r2m4` | |
+  | Rerelease (`?base=rerelease`) | `start`, `e1m1`, `e4m7` | "Outdated .lit file" for `e4m7`, as Ironwail's |
+  | Ter Shibboleth (`game=ter_shibboleth`) | `shib2`, `shib1`, `shib5` | |
+
+  Only the first three seconds of each map; no play, no netplay, no sound, and
+  the only 404s are optional probes (`pak2.pak`, `music/trackNN.*`). The
+  rerelease's `mg1`, `dopa` and `ctf` weren't repeated here (see below).
 - Alkaline 1.2 (2026-12-12, `?base=id1&game=alk1.2`): `start`, `alk_central`,
   `alk_tellus` and `alk_chaos` load on both renderers with no console errors,
   its client program running as a full program with its own HUD. Nothing
