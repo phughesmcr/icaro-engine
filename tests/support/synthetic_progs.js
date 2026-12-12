@@ -5,6 +5,9 @@
 import {
   MAX_PARMS,
   OFS_PARM0,
+  PROG_EXTENDEDVERSION,
+  PROG_SECONDARYVERSION16,
+  PROG_SECONDARYVERSION32,
   PROG_VERSION,
 } from "../../src/core/progs/pr_comp.ts";
 
@@ -116,18 +119,33 @@ export class ProgsWriter {
     return { global: this.int(number), number };
   }
 
-  /** The progs.dat bytes, as an ArrayBuffer */
-  build({ crc, version = PROG_VERSION, entityfields = 128 }) {
+  /**
+   * The progs.dat bytes, as an ArrayBuffer. `bits` 16 or 32 writes FTE's
+   * version 7 with its 16- or 32-bit statements and defs (the 32-bit ones are
+   * wider on disk, not in what they can say here); a bad `secondary` or
+   * `compressed` writes the header of a file the VM must refuse.
+   */
+  build({
+    crc,
+    version = PROG_VERSION,
+    entityfields = 128,
+    bits = 0,
+    secondary = bits === 32 ? PROG_SECONDARYVERSION32 : PROG_SECONDARYVERSION16,
+    compressed = 0,
+  }) {
+    if (bits !== 0) version = PROG_EXTENDEDVERSION;
     const strings = Uint8Array.from(this.strings, (c) => c.charCodeAt(0));
+    const statementSize = bits === 32 ? 16 : 8;
+    const defSize = bits === 32 ? 12 : 8;
     const lumps = [
-      [this.statements.length, 8],
-      [this.globaldefs.length, 8],
-      [this.fielddefs.length, 8],
+      [this.statements.length, statementSize],
+      [this.globaldefs.length, defSize],
+      [this.fielddefs.length, defSize],
       [this.functions.length, 28 + MAX_PARMS],
       [strings.length, 1],
       [this.numglobals, 4],
     ];
-    const header = 15 * 4;
+    const header = (bits !== 0 ? 23 : 15) * 4;
     const offsets = [];
     let size = header;
     for (const [count, bytes] of lumps) {
@@ -144,9 +162,20 @@ export class ProgsWriter {
       view.setInt32(12 + i * 8, count, true);
     });
     view.setInt32(56, entityfields, true);
+    if (bits !== 0) {
+      view.setInt32(84, compressed, true);
+      view.setInt32(88, secondary, true);
+    }
 
     this.statements.forEach(([op, a, b, c], i) => {
-      const o = offsets[0] + i * 8;
+      const o = offsets[0] + i * statementSize;
+      if (bits === 32) {
+        view.setUint32(o, op, true);
+        view.setInt32(o + 4, a, true);
+        view.setInt32(o + 8, b, true);
+        view.setInt32(o + 12, c, true);
+        return;
+      }
       view.setUint16(o, op, true);
       view.setInt16(o + 2, a, true);
       view.setInt16(o + 4, b, true);
@@ -160,7 +189,13 @@ export class ProgsWriter {
       ]
     ) {
       defs.forEach((def, i) => {
-        const o = start + i * 8;
+        const o = start + i * defSize;
+        if (bits === 32) {
+          view.setUint32(o, def.type, true);
+          view.setUint32(o + 4, def.ofs, true);
+          view.setInt32(o + 8, def.name, true);
+          return;
+        }
         view.setUint16(o, def.type, true);
         view.setUint16(o + 2, def.ofs, true);
         view.setInt32(o + 4, def.name, true);

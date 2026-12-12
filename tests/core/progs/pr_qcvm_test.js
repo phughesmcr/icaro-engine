@@ -17,6 +17,7 @@ import {
   OP_GOTO,
   OP_IF,
   OP_IFNOT,
+  OP_LOADP_I,
   OP_RETURN,
   OP_STORE_ENT,
   OP_STORE_F,
@@ -39,6 +40,11 @@ import {
   prLoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
 import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
+import {
+  prHeapAlloc,
+  prPtrGetInt,
+  prPtrSetInt,
+} from "../../../src/core/progs/pr_pointer.ts";
 import {
   prEdictNum,
   prEdicts,
@@ -84,7 +90,7 @@ const SS_ACTIVE = 1;
  * which holds it in a local across a call to builtin #5 (the test's hook) and
  * returns it.
  */
-function testProgs(name, number, { write = true } = {}) {
+function testProgs(name, number, { write = true, bits = 0 } = {}) {
   const p = new ProgsWriter();
   p.field("mark", ev_float, MARK_FIELD);
 
@@ -137,7 +143,11 @@ function testProgs(name, number, { write = true } = {}) {
   ]);
 
   p.global("main", ev_function);
-  return { data: p.build({ crc: CRC, entityfields: ENTITYFIELDS }), main, out };
+  return {
+    data: p.build({ crc: CRC, entityfields: ENTITYFIELDS, bits }),
+    main,
+    out,
+  };
 }
 
 /** Gives the active VM the builtins testProgs calls */
@@ -178,7 +188,7 @@ function withTwoVMs(body, options = {}) {
   printed.length = 0;
 
   try {
-    const server = testProgs("server", 11);
+    const server = testProgs("server", 11, { bits: options.bits });
     const client = testProgs("client", 22, options);
     prLoadProgs(server.data);
     serverContext.sv = {
@@ -469,8 +479,8 @@ function badProgs() {
   const fewFields = new ProgsWriter();
 
   return [
-    ["version", set(0, 7), "ABI set not supported"],
-    ["CRC", set(4, 22390), "full csqc is not supported"],
+    ["version", set(0, 8), "ABI set not supported"],
+    ["CRC", set(4, 54730), "quakeworld gamecode is not supported"],
     ["other CRC", set(4, 1), "system vars are not supported"],
     ["no header", good().slice(0, 40), "is not a progs file"],
     ["truncated", good().slice(0, 100), "truncated or malformed"],
@@ -496,6 +506,8 @@ Deno.test("a bad second progs is not fatal", () => {
     const fields = { ...svQcvm };
 
     for (const [name, data, message] of badProgs()) {
+      // the client runs a program of any other header, by name (pr_layout.ts)
+      if (name === "other CRC") continue;
       printed.length = 0;
       inClientVM(() => {
         assertEqual(prLoadClientProgs(data, "csprogs.dat"), false, name);
@@ -529,7 +541,7 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
     const malformed = "progs.dat is truncated or malformed";
     for (const [name, data, message] of badProgs()) {
       const expected = {
-        version: "progs.dat has wrong version number (7 should be 6)",
+        version: "progs.dat has wrong version number (8 should be 6 or 7)",
         CRC: crc,
         "other CRC": crc,
         "no header": "progs.dat is not a progs file",
@@ -617,4 +629,84 @@ Deno.test("loading a server progs frees the last one's zoned strings", () => {
     const size = qcvm.prStringsSize;
     assertEqual(prZoneString("new"), size, "not a block of the old table");
   });
+});
+
+Deno.test("each VM runs a version 7 progs over its own heap and threads", () => {
+  withTwoVMs(({ errors }) => {
+    // the server's block is the server's: the client's pointer to the same
+    // address is another block, or none
+    const serverBlock = prHeapAlloc(16);
+    prPtrSetInt(serverBlock, 5);
+    inClientVM(() => {
+      assertThrows(() => prPtrGetInt(serverBlock), /bad pointer read/);
+      const clientBlock = prHeapAlloc(16);
+      prPtrSetInt(clientBlock, 6);
+      assertEqual(prPtrGetInt(clientBlock), 6, "client block");
+    });
+    assertEqual(prPtrGetInt(serverBlock), 5, "server block after");
+
+    // a version 7 csprogs loads and its pointer opcodes check the client's
+    // memory, as the server's check its own
+    const p = new ProgsWriter();
+    const zero = p.int(0);
+    const out = p.int(0);
+    const peek = p.function("peek", {}, () => [
+      [OP_LOADP_I, zero, zero, out],
+      [OP_DONE],
+    ]);
+    inClientVM(() => {
+      assertEqual(
+        prLoadClientProgs(
+          p.build({ crc: CRC, entityfields: ENTITYFIELDS, bits: 16 }),
+          "csprogs.dat",
+        ),
+        true,
+        "version 7 client load",
+      );
+      errors.length = 0;
+      assertThrows(() => prExecuteProgram(peek.number), /Program error/);
+      assertEqual(qcvm.prThreads.length, 0, "no threads");
+    });
+    assertEqual(svQcvm.prHeap !== clQcvm.prHeap, true, "separate heaps");
+  });
+});
+
+// OP_ADDRESS and OP_STOREP_F are rewritten when a version 7 progs loads, and
+// the entity field they write is the same one a version 6 progs writes
+Deno.test("a version 7 progs writes an entity's field in either VM, and not the world's", () => {
+  for (const bits of [16, 32]) {
+    withTwoVMs(({ server, client }) => {
+      setBuiltins(() => {});
+      const sv = serverContext.sv;
+      qcvm.prGlobalStruct.self = 2;
+      prExecuteProgram(server.main.number);
+      assertEqual(
+        results(server),
+        "server zoned|11|entity 2|11|server,two,three",
+        "server",
+      );
+      assertEqual(sv.edicts[2]._floatView[MARK_FIELD], 11, bits + " field");
+
+      // the world's is refused while the server runs
+      qcvm.prGlobalStruct.self = 0;
+      assertThrows(() => prExecuteProgram(server.main.number), /./);
+      assertEqual(sv.edicts[0]._floatView[MARK_FIELD], 0, bits + " world");
+
+      inClientVM(() => {
+        setBuiltins(() => {});
+        qcvm.prGlobalStruct.self = 0;
+        prExecuteProgram(client.main.number);
+        assertEqual(
+          results(client),
+          "client zoned|22|entity 0|22|client,two,three",
+          "client",
+        );
+        assertEqual(
+          prEdictNum(0)._floatView[MARK_FIELD],
+          22,
+          bits + " client field",
+        );
+      });
+    }, { bits });
+  }
 });

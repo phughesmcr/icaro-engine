@@ -75,6 +75,7 @@ const N = {
   traceline: 16,
   find: 18,
   findradius: 22,
+  findbox: 566,
   pointcontents: 41,
   nextent: 47,
   tracebox: 90,
@@ -107,6 +108,8 @@ const F = {
   tag_entity: 116,
   tag: 117,
   num: 118,
+  frame3: 119,
+  lerpfrac3: 120,
 };
 
 /** Loads a program with the fields of F, `touched` and `predraw_skip` */
@@ -114,7 +117,16 @@ function load() {
   const w = new ProgsWriter();
   const touches = w.global("n_touches", 2, 1);
   const one = w.float(1);
-  for (const name of ["drawmask", "alpha", "frame2", "lerpfrac"]) {
+  for (
+    const name of [
+      "drawmask",
+      "alpha",
+      "frame2",
+      "lerpfrac",
+      "frame3",
+      "lerpfrac3",
+    ]
+  ) {
     w.field(name, ev_float, F[name]);
   }
   w.field("renderflags", ev_float, F.renderflags);
@@ -279,6 +291,31 @@ Deno.test("csqc edicts: spawn, remove, find and copy on the program's own table"
     assertEqual(edict(0).free, false, "the world stays");
   }));
 
+Deno.test("csqc world: findbox chains the edicts whose boxes touch it, through .chain or a field", () =>
+  withProgram(() => {
+    const a = spawn();
+    const b = spawn();
+    const far = spawn();
+    for (const [e, x] of [[a, 0], [b, 20], [far, 500]]) {
+      bi(N.setsize, ref(e), { v: [-4, -4, -4] }, { v: [4, 4, 4] });
+      bi(N.setorigin, ref(e), { v: [x, 0, 0] });
+      e.v.solid = 2;
+    }
+    bi(N.setorigin, ref(a), { v: [0, 0, 0] });
+    const box = [{ v: [-8, -8, -8] }, { v: [24, 8, 8] }];
+    const head = bi(N.findbox, ...box);
+    // the last found is the head, as findchain's
+    assertEqual(head.i, b.index, "head");
+    assertEqual(b.v.chain, a.index, "next");
+    assertEqual(a.v.chain, 0, "the world ends it");
+    // a third argument is the field the chain goes through
+    const viaField = bi(N.findbox, ...box, { i: F.tag });
+    assertEqual(viaField.i, b.index);
+    assertEqual(b._intView[F.tag], a.index, "through the field");
+    far.v.solid = 0;
+    assertEqual(bi(N.findbox, { v: [490, -8, -8] }, { v: [510, 8, 8] }).i, 0);
+  }));
+
 Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the program's edicts", () =>
   withProgram(() => {
     const start = Float32Array.from(sv.edicts[1].v.origin);
@@ -415,6 +452,34 @@ Deno.test("csqc scene: addentities offers the engine's entities, then the edicts
       e.free = true;
       inVM(() => csqcAddEntities(1));
       assertEqual(clState.clNumvisedicts, n, "a freed edict is not added");
+    })
+  ));
+
+Deno.test("csqc scene: a third frame's weight is blended with the heaviest of the others", () =>
+  withProgram(() =>
+    withScene(() => {
+      const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
+      const e = spawn();
+      bi(N.setmodelindex, ref(e), i);
+      e._floatView[F.drawmask] = 1;
+      e.v.frame = 1;
+      e._floatView[F.frame2] = 2;
+      e._floatView[F.frame3] = 3;
+      e._floatView[F.lerpfrac] = 0.1;
+      e._floatView[F.lerpfrac3] = 0.6;
+      csqcViewAddEntities(1);
+      inVM(() => csqcAddEntities(1));
+      const ent = clVisedicts[clState.clNumvisedicts - 1];
+      // weights 0.3, 0.1 and 0.6: the third and the first are blended
+      assertEqual(ent.frame, 3);
+      assertEqual(ent.frame2, 1);
+      assert(Math.abs(ent.lerpfrac - 0.3 / 0.9) < 1e-6, "weight of the second");
+      // with no third weight nothing changes
+      e._floatView[F.lerpfrac3] = 0;
+      inVM(() => csqcAddEntities(1));
+      const plain = clVisedicts[clState.clNumvisedicts - 1];
+      assertEqual(plain.frame, 1);
+      assertEqual(plain.frame2, 2);
     })
   ));
 

@@ -28,6 +28,8 @@ import { sysError } from "../../platform/sys.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import type { DDef, DFunction, DPrograms, DStatement } from "./pr_comp.ts";
 import type { Edict } from "./progs.ts";
+import type { PrThread } from "./pr_thread.ts";
+import type { PrHeaderKind } from "./pr_layout.ts";
 import type { GlobalVars } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -106,6 +108,14 @@ export interface ExtFields {
   lerpfrac: number;
   frame1time: number;
   frame2time: number;
+  // DarkPlaces' and FTE's third and fourth frames of a blend (the header
+  // kinds' alias path, cl_csqc_ents.ts csqcBlendFrames)
+  frame3: number;
+  frame4: number;
+  lerpfrac3: number;
+  lerpfrac4: number;
+  frame3time: number;
+  frame4time: number;
   renderflags: number;
   entnum: number;
   drawmask: number;
@@ -152,6 +162,12 @@ function prNewExtfields(): ExtFields {
     lerpfrac: -1,
     frame1time: -1,
     frame2time: -1,
+    frame3: -1,
+    frame4: -1,
+    lerpfrac3: -1,
+    lerpfrac4: -1,
+    frame3time: -1,
+    frame4time: -1,
     renderflags: -1,
     entnum: -1,
     drawmask: -1,
@@ -260,7 +276,7 @@ export class EdictFieldAccessor {
  * A VM. Its program's tables are empty until one loads.
  * @see Ironwail Quake/progs.h qcvm_t
  */
-interface Qcvm {
+export interface Qcvm {
   /** the loaded progs.dat's header; null until one loads */
   progs: DPrograms | null;
   /** @see WinQuake/pr_edict.c pr_functions */
@@ -385,6 +401,33 @@ interface Qcvm {
   prZoneLive: Map<number, number>;
   /** the blocks strunzone freed (progs.ts) */
   prZoneFree: { ofs: number; size: number }[];
+  /**
+   * FTE's memalloc heap, which a pointer into region 2 addresses (pr_pointer.ts).
+   * Never cached across statements: memalloc may replace it.
+   */
+  prHeap: Uint8Array;
+  /** the live blocks of prHeap: offset -> size in bytes */
+  prHeapBlocks: Map<number, number>;
+  /** the freed blocks of prHeap, which memalloc reuses */
+  prHeapFree: { ofs: number; size: number }[];
+  /** log2 of the bytes between one edict's pointers and the next's (pr_pointer.ts) */
+  prEdictShift: number;
+  /**
+   * The depth prExecuteProgram returns at: the frames above it belong to the
+   * running call, and a thread (pr_thread.ts) captures those
+   */
+  prExitDepth: number;
+  /** a builtin (abort, sleep) has ended the running call; the loop unwinds */
+  prAbort: boolean;
+  /** QC threads (pr_thread.ts): the forks and sleeps waiting to resume */
+  prThreads: PrThread[];
+  /**
+   * The header the program was built against: the profile's own (QSS's CSQC
+   * header for the client), or the CRC of FTE's full CSQC or DarkPlaces'
+   * (pr_layout.ts). "profile" programs have the system globals and fields
+   * where the profile's progdefs put them.
+   */
+  prHeaderKind: PrHeaderKind;
   /** prGlobalVector's views, by slot, and the prGlobalsFloat they are on */
   gVectorViews: (Float32Array | null)[];
   gVectorFloats: Float32Array | null;
@@ -460,6 +503,14 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     prStringTempindex: 0,
     prZoneLive: new Map(),
     prZoneFree: [],
+    prHeap: new Uint8Array(0),
+    prHeapBlocks: new Map(),
+    prHeapFree: [],
+    prEdictShift: 0,
+    prExitDepth: 0,
+    prAbort: false,
+    prThreads: [],
+    prHeaderKind: "profile",
     gVectorViews: [],
     gVectorFloats: null,
     htFields: prNewIndex(),

@@ -3,6 +3,16 @@
 // The server VM's builtin table and the builtins that need server state. The
 // ones Ironwail shares with its client VM are in ../pr_builtins.ts.
 
+import { pfAbort, pfFork, pfSleep } from "../progs/pr_thread.ts";
+import {
+  pfMemalloc,
+  pfMemcpy,
+  pfMemfill8,
+  pfMemfree,
+  pfMemgetval,
+  pfMemptradd,
+  pfMemsetval,
+} from "../progs/pr_mem.ts";
 import {
   svBroadcastPrintf,
   svLocalSound,
@@ -2112,6 +2122,16 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["strireplace", pfStrireplace, 485, null], // string(string search, string replace, string s)
   ["cvar_type", pfCvarType, 495, null], // float(string cvarname)
   ["crossproduct", pfCrossproduct, 0, null], // vector(vector v1, vector v2)
+  ["fork", pfFork, 210, null], // float(optional float sleeptime)
+  ["abort", pfAbort, 211, null], // void(optional __variant ret)
+  ["sleep", pfSleep, 212, null], // void(float sleeptime)
+  ["memalloc", pfMemalloc, 384, null], // __variant*(int size)
+  ["memfree", pfMemfree, 385, null], // void(__variant *ptr)
+  ["memcpy", pfMemcpy, 386, null], // void(__variant *dst, __variant *src, int size)
+  ["memfill8", pfMemfill8, 387, null], // void(__variant *dst, int val, int size)
+  ["memgetval", pfMemgetval, 388, null], // __variant(__variant *dst, float ofs)
+  ["memsetval", pfMemsetval, 389, null], // void(__variant *dst, float ofs, __variant val)
+  ["memptradd", pfMemptradd, 390, null], // __variant*(__variant *base, int ofs)
 ];
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is

@@ -174,7 +174,14 @@ Two rules of the merge:
   `adddynamiclight` and `adddynamiclight2` against `dynamiclight_add`), #309
   (`getpropertyvec`), #326 (DP's `drawcolorcodedstring` against QSS's
   `drawstring`), #504 (`getentityvec`), #513 (DP's `crypto_uri_postbuf` against
-  `uri_get`), and the `_tofield` variants of `findchain`.
+  `uri_get`), and the `_tofield` variants of `findchain`. Of these only #326
+  needed a dispatch by header, which is done. The others take the same
+  leading arguments in every engine: #8 and #305 read the arguments they share
+  (the rest are not used), #309 and #504 return a vector in the same global
+  as a float, and #513's DarkPlaces form posts a string buffer, which Icaro
+  has none of, so it is refused as it was. `findchain*` already take the
+  optional chain field, and `findbox_tofield` is the same #566 as `findbox`,
+  which now exists.
 - QSS lists some builtins it does not implement: 24 rows commented out as
   `PF_FullCSQCOnly`, and `uri_get`, whose implementation is a stub ("stub." in
   `pr_ext.c`). Those are ported from FTE (`pr_bgcmd.c PF_uri_get`,
@@ -840,10 +847,10 @@ Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
 
 ## Programs built for other engines (PRs 27 and 28)
 
-Icaro's VM accepts progs version 6 and id's opcodes 0 to 65 (`pr_comp.ts`;
-`pr_edict.ts` refuses any other version, and `pr_exec.ts` any other opcode).
-That covers the test programs, but not what FTE's compiler emits for its own
-targets:
+Icaro's VM ran only progs version 6 and id's opcodes 0 to 65 (`pr_comp.ts`)
+until PR 27, which adds version 7 and FTE's opcodes (`pr_file.ts` refuses any
+other version). Version 6 covers the test programs, but not what FTE's
+compiler emits for its own targets:
 
 - **PR 27: version 7 and FTE's opcodes, in both VMs.**
   - Version 7 (`PROG_EXTENDEDVERSION`, with 16- or 32-bit statements) is what
@@ -874,6 +881,18 @@ targets:
   - So are DarkPlaces' `VF_*` 202 to 211, and its four-frame blending fields
     (`frame3`, `frame4`, `lerpfrac3`, `lerpfrac4`), which the alias path reads
     when present.
+  - As built: only the client loader accepts these headers (the server still
+    refuses them). Fields of the program that share a stock name and type move
+    to the engine's `entvars` offsets and the rest shift up, as FTE's
+    `QC_RegisterFieldVar` does; `self` and `time` are required, every other
+    global the engine reads is optional and reads as a spare slot when
+    missing. The header decides `VF_*` 201 to 211 (DarkPlaces' fog and
+    `VF_CLEARSCREEN`), `VF_MAINVIEW` and `VF_MINFPS_QUALITY`, and #326
+    (`drawcolorcodedstring`, with `^0` to `^9` and `^xRGB` codes). The
+    renderer blends two poses, so four-frame blends draw the two heaviest
+    frames. Not built: the dispatch of #8, #305, #309, #504, #513 and the
+    `findchain*_tofield` variants, and DarkPlaces' fog range, alpha and height
+    (kept for `getproperty`, not drawn).
 
 ## Files, URIs, packets and bindings
 
@@ -1910,7 +1929,7 @@ own layout, present in every program.
 | 540 | `physics_enable` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 541 | `physics_addforce` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 542 | `physics_addtorque` | FTE | Decision 5: FTE's ODE rigid-body physics |
-| 566 | `findbox`, `findbox_tofield` | DP | PR 6 |
+| 566 | `findbox`, `findbox_tofield` | DP, FTE | PR 28 follow-up |
 | 567 | `nudgeoutofsolid` | DP | PR 6 |
 | 603 | `setmousetarget` | FTE | PR 26 |
 | 604 | `getmousetarget` | FTE | PR 26 |

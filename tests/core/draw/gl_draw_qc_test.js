@@ -254,6 +254,19 @@ Deno.test("strings: raw bytes, drawstring's gold prefix, and stringwidth", () =>
   assertJson(draw.drawGetStringWidth("", true, 8), 0, "empty");
 });
 
+Deno.test("drawcolorcodedstring: ^ codes change the colour and are not drawn", () => {
+  const quads = drawn(() =>
+    draw.drawColorCodedStringEx(0, 0, 8, 8, "A^1B^^C^x0f0D", white, 1)
+  );
+  // A B ^ C D, the codes and the second ^ of ^^ leave no glyph
+  assertJson(quads.map((q) => glyphOf(q)[0]), [8, 16, 112, 24, 32]);
+  assertJson(quads.map((q) => q.box[0]), [0, 8, 16, 24, 32]);
+  assertJson(draw.drawColorCodedLength("A^1B^^C^x0f0D"), 5);
+  assertJson(draw.drawColorCodedLength("^7^9"), 0);
+  assertJson(draw.drawColorCodedLength("^"), 1, "a lone ^ is a character");
+  assertJson(draw.drawColorCodedLength("^xzz1"), 5, "not a code: drawn");
+});
+
 Deno.test("Draw_FillEx fills in a colour with alpha", () => {
   const [fill] = drawn(() => draw.drawFillEx(1, 2, 3, 4, [0.5, 2, -1], 0.25));
   assertJson(fill.box, [1, 2, 3, 4], "box");
