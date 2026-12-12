@@ -39,7 +39,7 @@ import type { CommandSystem } from "./cmd_system.ts";
  * from the console, followed by the lowercased file name: condump.txt here and
  * writeconfig's *.cfg (host.ts, which exec reads back, and which puts a game
  * directory other than id1 before the name). They are kept where
- * saves are: browser storage or the desktop host's settings file. The
+ * saves are: browser storage. The
  * headless host's storage is in memory, so they last only for its run.
  */
 export const USER_FILE_PREFIX = "icaro_file_";

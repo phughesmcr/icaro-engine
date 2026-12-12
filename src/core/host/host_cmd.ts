@@ -829,9 +829,9 @@ export function hostGameSwitchRefusal(): string | null {
  *
  * Deliberate deviation: C switches the file system in place. The browser
  * reloads the page with one ?game= per directory instead
- * (hostSetGameSwitcher). With no switcher (a dedicated server, the desktop
- * app) it only says what to do. Over a base that isn't id's data it switches
- * without the registered version (hostGameNeedsRegistered).
+ * (hostSetGameSwitcher). With no switcher (a dedicated server) it only says
+ * what to do. Over a base that isn't id's data it switches without the
+ * registered version (hostGameNeedsRegistered).
  * @see Quakespasm-Spiked Quake/common.c COM_Game_f
  * @see QuakeSpasm Quake/common.c COM_Game_f
  */

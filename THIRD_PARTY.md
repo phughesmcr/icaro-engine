@@ -65,9 +65,9 @@ that two branches adding entries rarely touch the same lines:
   bytes as `gfx/palette.lmp` in id's `id1/pak0.pak`) and written into Icaro's
   own base pak by `deno task base-build`
   ([docs/base-content.md](docs/base-content.md)). Quake content (textures,
-  skins, fullbright and colour ranges) assumes it. The built client and the
-  desktop app ship that pak (`static/icaro/id1/pak0.pak`, built by
-  `deno task client-build`). Licence: public domain, as John Carmack stated
+  skins, fullbright and colour ranges) assumes it. The built client ships
+  that pak (`static/icaro/id1/pak0.pak`, built by `deno task client-build`).
+  Licence: public domain, as John Carmack stated
   ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
 
 ## Images, icons and fonts
@@ -295,22 +295,9 @@ package.
   package its own (`/usr/share/doc/*/copyright` in the image). **Not
   confirmed:** the licences of the components built into the Deno binary.
   Source: [denoland/deno_docker](https://github.com/denoland/deno_docker).
-- **Electron desktop host (optional runtime, `desktop/`).** Loaded only when
-  running `deno task desktop` (pinned in `package.json`, so `npm ci` installs it
-  in `node_modules`; not shipped in this repository or the web client). Replaces
-  the earlier Deno Desktop 2.9.8 / `laufey` 0.7.0 prototype, removing the
-  Apache-2.0 (`laufey`) vs GPL-2.0 compatibility blocker. Runs the built client
-  (`web/dist/`) in a sandboxed `BrowserWindow`
-  (`contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`) with
-  disk-backed settings/userdata IPC. Licences: Electron
-  [MIT](https://github.com/electron/electron/blob/main/LICENSE), Chromium
-  [BSD 3-clause](https://chromium.googlesource.com/chromium/src/+/main/LICENSE)
-  plus Chromium/Node.js third-party notices. Licensing boundary: Electron (MIT)
-  and Chromium (BSD) are GPL-2.0-compatible permissive runtimes, while Icaro
-  Engine itself remains [GPL version 2](LICENSE) — any packaged desktop
-  distribution must include Electron/Chromium licence notices alongside Icaro's
-  GPL-2.0 source offer. Source:
-  [electron/electron](https://github.com/electron/electron).
+- **Electron** left this tree. The branch `archive/desktop-electron` keeps
+  the host, and [docs/archive/desktop.md](docs/archive/desktop.md) is its wiki
+  page. Its MIT and Chromium notices stay on that branch.
 - **Gymnasium and NumPy, versions not pinned.** Python packages that only
   [tools/agent/icaro_env.py](tools/agent/icaro_env.py) imports. Installing them
   brings their own dependencies, which aren't listed here. Licences: Gymnasium

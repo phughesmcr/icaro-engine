@@ -137,9 +137,9 @@ pinned release and its unpacking (split out in #676),
 `src/platform/browser/librequake.ts` downloads, checks and installs it, and the
 hooks are in `src/app/main.ts` (#571), `src/platform/browser/userdata.ts`,
 `src/core/pak/pak.ts`, `src/platform/browser/audio/cd_audio.ts` and `sw.js`.
-`web/librequake_worker/` serves the release zips from R2. The desktop app's
-loopback server (`desktop/files.js`) streams the pinned zip from the GitHub
-release without `-lqmirror` (#499).
+`web/librequake_worker/` serves the release zips from R2. The Electron app
+that streamed the pinned zip is archived
+([desktop](../archive/desktop.md), #499).
 
 The repository ships no pak: id's shareware `static/pak0.pak` was removed, and
 the tests, benchmarks, servers and game-room image run LibreQuake too

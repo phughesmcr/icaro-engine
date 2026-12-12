@@ -5,13 +5,13 @@ import { dirname, extname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import {
-  Desktop_IsAllowedGameFile,
-  Desktop_ListingDir,
-  DESKTOP_LOOSE_LISTING,
-  Desktop_ParseRange,
-  Desktop_SafePath,
-} from "./desktop/paths.js";
-import { Desktop_ListLooseFiles } from "./desktop/files.js";
+  Serve_IsAllowedGameFile,
+  Serve_ListingDir,
+  Serve_ListLooseFiles,
+  SERVE_LOOSE_LISTING,
+  Serve_ParseRange,
+  Serve_SafePath,
+} from "./gamedata/serve_files.ts";
 import { DataDir_Get } from "./gamedata/data_dir.ts";
 import { DataDir_Candidates } from "./gamedata/data_files.ts";
 import { BASE_PAK_PATH } from "./base/gen/build.js";
@@ -178,7 +178,7 @@ function sendRanged(
   contentType: string,
   send: (start: number, end: number) => void,
 ): void {
-  const range = Desktop_ParseRange(
+  const range = Serve_ParseRange(
     req.headers.range === undefined ? null : String(req.headers.range),
     size,
   );
@@ -313,7 +313,7 @@ function icaroArtPlugin(): Plugin {
  * Range as the engine's pak reads need. What the data folder lacks falls
  * through to Vite, which serves the repository's own static/ files (the SVG
  * icon, screenshots, vendor). A game directory's icaro-files.json is the
- * listing of its loose files (desktop/files.js Desktop_ListLooseFiles), so
+ * listing of its loose files (gamedata/serve_files.ts Serve_ListLooseFiles), so
  * the engine knows which come before its paks; Icaro's base, which the dev
  * server builds in memory, has an empty one when the data folder has no
  * such directory.
@@ -336,10 +336,10 @@ function icaroGameDataPlugin(): Plugin {
       }
       const pathname = (req.url ?? "").split("?")[0];
       if (pathname.startsWith("/static/") === false) return next();
-      const path = Desktop_SafePath(pathname);
+      const path = Serve_SafePath(pathname);
       if (path === null) return next();
       const rest = path.slice("static/".length);
-      const listingDir = Desktop_ListingDir(path);
+      const listingDir = Serve_ListingDir(path);
       if (listingDir !== null) {
         let body: string | null = null;
         // A game directory is never id1's subfolder (static/maps/ is id1's
@@ -348,8 +348,8 @@ function icaroGameDataPlugin(): Plugin {
           listingDir === "" || path === data + rest
         );
         for (const candidate of candidates) {
-          body = await Desktop_ListLooseFiles(
-            candidate.slice(0, -DESKTOP_LOOSE_LISTING.length),
+          body = await Serve_ListLooseFiles(
+            candidate.slice(0, -SERVE_LOOSE_LISTING.length),
           );
           if (body !== null) break;
         }
@@ -363,7 +363,7 @@ function icaroGameDataPlugin(): Plugin {
         return;
       }
       if (
-        Desktop_IsAllowedGameFile(rest) === false &&
+        Serve_IsAllowedGameFile(rest) === false &&
         /\.zip$/i.test(rest) === false
       ) return next();
       let file: string | null = null;

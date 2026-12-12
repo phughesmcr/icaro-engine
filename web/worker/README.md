@@ -27,8 +27,7 @@ per file and 20,000 files per version.
   Domain.
 - `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
   policy. It lives outside `dist/`, so it is never served.
-- `../dist/`: build output, gitignored. Never edit it by hand. The desktop app
-  runs it too.
+- `../dist/`: build output, gitignored. Never edit it by hand.
 
 Below, `dist/` is `web/dist/`, and `build.js`, `policy.js`, `game_ship.js` and
 `bundle.js` are in `web/build/`.

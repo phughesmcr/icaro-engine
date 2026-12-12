@@ -10,13 +10,15 @@ reference engines, what is open and what is planned.
 | [console](console.md) | [netplay](netplay.md) |
 | [client](client.md) | [web](web.md) |
 | [server](server.md) | [mobile](mobile.md) |
-| [quakec](quakec.md) | [desktop](desktop.md) |
+| [quakec](quakec.md) | |
 | [net](net.md) | [agent](agent.md) |
 | [renderer](renderer.md) | [games](games.md) |
 | [sound](sound.md) | [base-content](base-content.md) |
 | [model](model.md) | [perf](perf.md) |
 | [platform](platform.md) | [codebase](codebase.md) |
 | [cvars](cvars.md) | |
+
+The Electron app is archived: [desktop](../archive/desktop.md).
 
 ## Reading a page
 
