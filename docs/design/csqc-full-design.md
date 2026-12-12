@@ -801,8 +801,8 @@ serverinfo.
 
 Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
 
-- **Protocol.** The revision after 9 adds a client request (`csdownload`) and a
-  reliable chunked reply in the engine's svc range (`svc_icaro_ext`). The reply
+- **Protocol.** Revision 12 adds a client request (`ICARO_EXT_CSDOWNLOAD`) and a
+  reliable chunked reply (`ICARO_EXT_CSPROGS`), both escapes (`svc_icaro_ext`, `clc_icaro_ext`). The reply
   carries the file the server hashed for the hello and nothing else: no path
   argument, no other file. The server already has it from its own search path,
   so a room serves only what it runs, and `server/Dockerfile` does not change.
@@ -878,7 +878,9 @@ the program came from.
     it behind a timer too) and dropped if the map changed.
   - A program from the player's own files may fetch its own origin without
     asking. Any other origin needs the player's approval, given per origin and
-    per program hash and kept for the session.
+    per program hash and kept for the session. The player gives it with the
+    console command `csqc_uri_allow <origin>`, which no server can run; a
+    refused request prints it.
   - A downloaded program needs approval for every origin, including the
     site's own: same-origin would let a server's code reach the site's own
     endpoints.
@@ -889,8 +891,12 @@ the program came from.
   - It sends the payload as a client message on the game connection.
   - The server passes it to its progs' `SV_ParseConnectionlessPacket` hook if
     the progs has one, and drops it otherwise.
-  - It is rate-limited to the connection's command rate.
+  - It is rate-limited to the connection's command rate: 10 a second with a
+    burst of 10, on the client and again on the server.
   - Any other destination returns FTE's `NETERR_NOROUTE`.
+  - Revision 13 carries it as `ICARO_EXT_PACKET` (`clc_icaro_ext`), at most
+    1023 bytes, so a QC temp string holds it. The server passes the client's
+    own address as the sender and the client's player as `self`.
 - **Binding writes (PR 22).** `setkeybind`, `setbindmaps` and `getbindmaps`
   write to a bind layer that belongs to the program:
   - Lookups check that layer before the player's binds.
