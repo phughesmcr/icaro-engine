@@ -506,6 +506,8 @@ Deno.test("a bad second progs is not fatal", () => {
     const fields = { ...svQcvm };
 
     for (const [name, data, message] of badProgs()) {
+      // the client runs a program of any other header, by name (pr_layout.ts)
+      if (name === "other CRC") continue;
       printed.length = 0;
       inClientVM(() => {
         assertEqual(prLoadClientProgs(data, "csprogs.dat"), false, name);
