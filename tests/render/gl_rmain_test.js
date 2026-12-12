@@ -1108,3 +1108,24 @@ Deno.test("r_pos prints the origin and angles truncated, as Ironwail", () => {
     "(int) casts truncate toward zero",
   );
 });
+
+Deno.test("R_SetupAliasLighting: a CSQC program's light replaces the light of the world and the dlights", () => {
+  const given = [0, 0, 1, 0.5, 0.25, 1, 0.2, 0.2, 0.2];
+  for (const overbright of [0, 1]) {
+    withClient({
+      world: floor([200]),
+      overbright,
+      dlights: [dlightAt(0, 100)],
+    }, () => {
+      const e = aliasEntityAliasTint();
+      e.lightKnown = true;
+      e.lightGiven = Float32Array.from(given);
+      const { dots, c } = shade(e);
+      const k = overbright === 1 ? 0.5 : 1;
+      assertNear(c[0], (0.5 + 0.1) * k, 1e-6, "r is avg plus half the range");
+      assertNear(c[1], (0.25 + 0.1) * k, 1e-6, "g");
+      assertNear(c[2], (1 + 0.1) * k, 1e-6, "b");
+      assertEqual(dots.length > 0, true, "a shadedots row is returned");
+    });
+  }
+});

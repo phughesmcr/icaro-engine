@@ -1158,6 +1158,23 @@ export function rSetupAliasLighting(
   const clDlights = cl.dlights;
   const clEntities = rBound.rWorld.entities;
 
+  // A CSQC program gave the entity its light (addentity_lighting): the
+  // average plus half the range, as FTEQW's software path lights a sprite
+  // (gl_alias.c); full light (1) is what an overbright shade of a half.
+  // Deviation: the direction is not used, and nothing is added to it.
+  if (e.lightKnown) {
+    const g = e.lightGiven;
+    const scale = gl_overbright_models.value !== 0 ? 0.5 : 1;
+    for (let i = 0; i < 3; i++) {
+      const c = g[3 + i] + 0.5 * g[6 + i];
+      shadecolor[i] = (c < 0 ? 0 : c > 2 ? 2 : c) * scale;
+    }
+    const yaw = e.angles ? e.angles[1] : 0;
+    return rAvertexNormalDots[
+      ((yaw * (SHADEDOT_QUANT / 360.0)) | 0) & (SHADEDOT_QUANT - 1)
+    ];
+  }
+
   let ambientlight, shadelight;
   ambientlight = shadelight = rAliasLightPoint(e);
   shadecolor[0] = lightcolor[0];
