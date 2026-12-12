@@ -63,15 +63,8 @@ Code cites these.
   before the intro page and first frame.
 - [perf-world-batches](perf/perf-world-batches-2026-12.md): what the
   world-batching steps 6.6b and 6.7 rest on.
-- [browser-check-2026-12-11](browser-check-2026-12-11.md): `dev` after the
-  renames and the particle work, on both renderers, with AD, the mission
-  packs, a QSS demo and host prediction.
-- [browser-check-2026-12-11-webkit](browser-check-2026-12-11-webkit.md):
-  Playwright's WebKit on both renderers and in rooms with Chromium; Firefox
-  wouldn't start.
-- [browser-check-2026-12-12](browser-check-2026-12-12.md): `dev` once the
-  full CSQC plan had merged, on both renderers, with FTE's csqctest, AD,
-  Copper and netplay through the new `multicast`.
+- [perf-audit](perf/perf-audit-2026-12.md): read-only audit of `src/`
+  (Three.js and the JS heap), 12 December 2026.
 
 ## Step numbers in code comments
 

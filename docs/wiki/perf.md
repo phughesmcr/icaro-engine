@@ -22,6 +22,7 @@ What has been measured, and the performance work still open. Each report in
 | 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; JS heap 66 MB and load 2.4-2.6 s on `lq_e1m1` | [device](../archive/perf/perf-device-2026-12.md) |
 | 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | [device](../archive/perf/perf-device-2026-12.md) |
 | 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | [memory and load](../archive/perf/perf-memory-load-2026-12.md) |
+| 2026-12-12 | Read-only audit of `src/` | brush models and small paks stay resident on both threads; water, underwater faces and lightmap uploads dominate the frame | [audit](../perf/perf-audit-2026-12.md) |
 
 ## Open issues
 
@@ -30,6 +31,13 @@ What has been measured, and the performance work still open. Each report in
   (unchecked)
 - The memory cost of the server Worker's second copy of the engine on a low-end
   phone is unmeasured. (unchecked)
+- From the [12 December audit](../perf/perf-audit-2026-12.md): a map change
+  leaves the previous brush model in `known[]`; the worker keeps texture
+  pixels, a draw BSP and any pak of 64 MiB or less; WebGPU re-uploads a whole
+  lightmap block when a dynamic light moves; each server trace allocates;
+  each client datagram rebuilds the weapon-model string; underwater faces of
+  one texture draw with frustum culling off; startup fetches each pak again
+  on the worker and loads them one after another.
 - `demo3`'s map failed to load in one `timedemo` attempt (#326), cause unknown.
   (unchecked)
 - Water draws weren't cut as the world's were: there is a batch per texture,
@@ -43,8 +51,8 @@ What has been measured, and the performance work still open. Each report in
 | --- | --- | --- |
 | Rendering performance and more | in progress | second in [vision](../vision.md)'s plan order |
 | Load the agent API, transports, touch controls and WebMCP lazily | missing | about 48 KB gzip (2026-12-02); `chase.ts` is also imported both ways |
-| Smaller heap: the world model's typed-array views | missing | about 11 MB (2026-12-03) |
-| Drop textures' CPU copies after upload | missing | 19 MB native; context loss and `gl_picmip` need them re-read |
+| Smaller heap: the world model's typed-array views | missing | about 11 MB (2026-12-03); `clearAll` leaves them in `known[]` |
+| Drop textures' CPU copies after upload | missing | 19 MB native RGBA atlas, plus the 8-bit mip chain; context loss and `gl_picmip` need the atlas re-read |
 | A GPU time readout (`r_gputime`) | done | #434; drawn above `scr_showfps`, and `deno task perf` records it |
 | Record intro-ready and first-frame times in `deno task perf` | missing | it records only the engine's load marks |
 

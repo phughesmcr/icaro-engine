@@ -8,44 +8,12 @@ PR did is on the [server wiki page](../wiki/server.md). This is option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
 
-## Before #898
-
-This is how it was before the Worker became the default (`host_serverworker`
-1, #898).
-
-A browser page runs one host (`src/core/host/host.ts`): `hostInit` with a
-`ClientHost`, then `hostFrame` from the animation loop (`src/app/main.ts`).
-Each frame sends the player's move, runs `hostServerFrame` when `sv.active`,
-then reads the server's reply, all on the main thread. Client and server talk
-through the loopback driver (`src/core/net/net_loop.ts`, `net_drivers[0]`),
-which copies bytes between two in-memory queues, but they also share one
-module graph, so either side reads the other's state directly:
-
-- The client reads `sv.active` to mean "the server is in this tab": no
-  prediction (`cl_pred.ts`), no lerp without isolation (`cl_main.ts`), the
-  skip-packet-entities and lost-connection paths, view and HUD choices, and
-  `loopIsClientSocket` in `cl_parse.ts`. Menus read `sv.active` and
-  `svs.maxclients` (save, end game, quit, game options, room rules).
-- The server reads the client: `hostServerFrame` pauses single player while
-  `key_dest` isn't `key_game`; `hostSavegameComment` takes `cl.levelname` and
-  `cl.stats`; `hostSavegameF` refuses during `cl.intermission`;
-  `hostAutoSave` checks `cls`.
-- Commands act on both: `map` disconnects the client, spawns the server and
-  runs `connect local`; `load` does the same from a save.
-- Saves are `localStorage` keys (`quake_save_*`, `host_cmd.ts`), written
-  synchronously, which is why `hostAutoSave` can run inside `pagehide`.
-- The agent API (`window.icaro`, `src/core/agent/`) and the dev functions
-  (`src/app/dev/`) read edicts and step `hostFrame` synchronously.
-- A hosted room's joiners arrive over WebRTC (`net_webrtc.ts`), whose
-  `RTCPeerConnection`s live on the page; `host_hidden.ts` keeps the frame loop
-  going from a Worker's 20 Hz tick while the tab is hidden.
-
 ## Shape
 
 Two hosts in one tab, the C's client/server split with a thread between them:
 
-- **Page**: the host as today, with its `ClientHost`, but `sv.active` is never
-  true there. Its client connects to `local` as before.
+- **Page**: `host.ts` with its `ClientHost`, but `sv.active` is never true
+  there. Its client connects to `local` as before.
 - **Server Worker** (`src/app/server_worker.ts`, a module Worker): `host.ts`'s
   `hostInit` with no `ClientHost`, and a flag that skips `quake.rc` and the
   saved config (the page sends its cvars instead). Not the dedicated server's
@@ -350,74 +318,6 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
   and holds its own bytes. With its own BSPs and progs that is about the
   60 MB the spike estimated for a second engine copy, plus the fetched paks'
   size [estimate].
-
-## PRs, each on its own
-
-1. **Seams, no behaviour change**: `localServer()` (client side) and
-   `localClient()` (server side); tests.
-2. **Port driver**: `net_msgport.ts`, with Deno tests over a
-   `MessageChannel` (connect before accept, reliable/unreliable order, flow,
-   close, buffer reuse, control order). Not wired in.
-3. **Single player in the Worker**, in two:
-   - **3a, engine hooks, no behaviour change**: `netSetLocalDriver` and the
-     local-socket checks, `hostInit`'s `startupConfigs: false`,
-     `hostWorkerFrame`, the page's `hostSetWorkerTicker` (called after the
-     frame's reads, so the Worker hears what was read before the tick),
-     `hostSetShutdownNoWait`, and `cvarSetChangeListener`.
-   - **3b**: `server_worker.ts`, the forwarders, cvar mirror, storage map,
-     `tick` pacing, `host_serverworker` (default 0 in this PR), the build
-     changes; smoke and browser check with it on.
-4. **Rooms in the Worker**, in two:
-   - **4a, seams, no behaviour change**: the room clock in
-     `src/core/host/room_clock.ts`, `net_webrtc.ts`'s `RTCChannelLike`,
-     `rtcSetHostRelay` and `rtcAdoptPeer`, and `net_rtcrelay.ts`, with
-     Deno tests over a `MessageChannel`. Not wired in.
-   - **4b**: the Worker's own room clock, the relay
-     wired through the server Worker's port, `-listen` and `maxplayers`
-     lifted, the room's teardown on the page, `host_hidden.ts`'s notices
-     and warning; a two-tab check.
-5. **Default on**: `host_serverworker 1`, docs
-   (`browser-hosted-rooms.md`, `architecture-plan.md`).
-6. **Later**: transferred data channels.
-
-## Checked at the default
-
-In desktop Chromium, with LibreQuake and a local lobby (2026-12-10):
-
-- Hosting from Online, Start Game, with a second tab joining: works. So does
-  `?listen=4`.
-- A host tab that is truly hidden for 6 minutes (driven over raw CDP, since
-  Playwright keeps every page visible): the joiner's clock keeps real time,
-  chat arrives, a late joiner gets in, and the host recovers.
-- An error thrown in the Worker with a joiner connected: the host says that
-  the server needs a reload, and the joiner's connection closes.
-- A Worker stuck in a loop: after 5 s the host prints the reload message and
-  the joiner loses the connection. Not counted as stuck: a Worker blocked for
-  3 s, or for 8 s while loading a map (`map`, `changelevel`, `restart`), a
-  page busy for 10 s and a tab hidden for 20 s.
-- The host's own view: single player moves as evenly as with
-  `?serverworker=0`. A room host's did not while it lerped: noclipping on a
-  60 Hz display, 22% of frames barely moved the view (12% on the page). With
-  prediction, 11%. Walking, noclip, fly, death, `changelevel` and hitting a
-  moving joiner behaved.
-- `tools/browser/perf.js`, single player: with the production bundle and the
-  low-end profile (spin path, four runs a side), frame times and load time
-  are no worse than with `?serverworker=0`, and the page's heap is about
-  4 MB smaller. It runs no rooms and doesn't count the Worker's memory.
-- Playwright's WebKit (27.2): single player and a room hosted from Start Game
-  run the server in the Worker, and an error thrown in it prints the reload
-  message. Joining was not checked: two pages of that browser don't connect
-  even with a bare data channel.
-
-Not checked: Safari itself, Firefox (Playwright's build didn't start on the
-test machine), real phones (so `perf.js`'s Android mode has not run), and a
-hidden host outside Chromium.
-
-Decided 2026-12-10: the page watches for a hung Worker and treats it as a
-crash, with no restart (Failure, above).
-
-Decided 2026-12-10: a room's host predicts its own movement as a joiner does
-(Timing, above), for the uneven view that lerping gave.
 
 ## Not decided here
 
