@@ -113,6 +113,7 @@ import {
 import { hostHiddenInit } from "../platform/browser/host_hidden.ts";
 import "../platform/browser/csprogs_cache.ts"; // registers the downloaded-program cache
 import "../platform/browser/uri_fetch.ts"; // registers the client program's HTTP requests
+import "../platform/browser/shell_web.ts"; // registers the client program's clipboard and window title
 import { udInit, udMountPaks } from "../platform/browser/userdata.ts";
 import { fontCanvasBackend } from "../platform/browser/font_canvas.ts";
 import { csqcFontSetBackend } from "../core/client/cl_csqc_font.ts";

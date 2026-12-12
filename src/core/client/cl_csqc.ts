@@ -62,7 +62,12 @@ import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { localServer } from "../host/local_server.ts";
 import { keyState } from "../keys/key_state.ts";
-import { KEY_COUNT, keybindings } from "../keys/key_tables.ts";
+import {
+  KEY_BINDMAPS,
+  KEY_COUNT,
+  keybindings,
+  keyLayers,
+} from "../keys/key_tables.ts";
 import { keyKeynumToString, keyStringToKeynum } from "../keys/key_tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../keys/key_qc.ts";
 import { conLogCenterPrint, scrCenterPrint } from "../draw/gl_screen.ts";
@@ -124,7 +129,10 @@ import {
 import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { vectorCopy } from "../common/mathlib.ts";
 import { qAtof } from "../common/parse.ts";
-import { d8to24table } from "../../platform/vid_state.ts";
+import {
+  d8to24table,
+  vidRegisterContextRestoredHook,
+} from "../../platform/vid_state.ts";
 import {
   CSIE_MOUSEABS,
   inputRegisterPort,
@@ -140,6 +148,7 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import { csqcAudioClear, csqcAudioRows } from "./cl_csqc_audio.ts";
 import { scenePolyClear } from "../draw/scene_poly.ts";
 import {
   csqcDeltaActive,
@@ -210,6 +219,7 @@ import {
   VF_VIEWPORT,
   VF_VRBASEORIENTATION,
 } from "./cl_csqc_view.ts";
+import { csqcBindClear, csqcBindRows } from "./cl_csqc_bind.ts";
 import {
   csqcTargetClear,
   VF_ENVMAP,
@@ -234,6 +244,13 @@ import {
   csqcNetRows,
   csqcNetSignonBegun,
 } from "./cl_csqc_net.ts";
+import { clCSQCCommonClear, csqcCommonRows } from "./cl_csqc_common.ts";
+import {
+  csqcFileRows,
+  csqcFilesClear,
+  csqcFilesSetDownloaded,
+} from "./cl_csqc_files.ts";
+import { csqcHostcacheClear, csqcHostcacheRows } from "./cl_csqc_hostcache.ts";
 import {
   csqcUriClear,
   csqcUriDeliver,
@@ -241,6 +258,14 @@ import {
   csqcUriRows,
   csqcUriWaiting,
 } from "./cl_csqc_uri.ts";
+import {
+  csqcInfoClear,
+  csqcInfoKeyPress,
+  csqcInfoLoad,
+  csqcInfoRows,
+  csqcInfoStart,
+  csqcRendererRestarted,
+} from "./cl_csqc_info.ts";
 import { csqcSkelRows } from "./cl_csqc_skel.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
@@ -252,6 +277,9 @@ import { MAX_BUILTINS } from "../progs/pr_builtins.ts";
 /** progs.h CSIE_KEYDOWN and CSIE_KEYUP: CSQC_InputEvent's types for a key */
 const CSIE_KEYDOWN = 0;
 const CSIE_KEYUP = 1;
+
+// a lost graphics context that comes back: the program's render targets are gone
+vidRegisterContextRestoredHook(csqcRendererRestarted);
 
 /** host.c: blocks the loading of any csqc modules */
 export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
@@ -413,6 +441,8 @@ function csqcAddCommandText(text: string, trusted: boolean): void {
  */
 export function clCSQCSignonBegun(): void {
   csqcNetSignonBegun(); // sendevent's, after the begin
+  // serverkey's constate is "active" now
+  if (clState.csqcServerInfoChanged !== null) clState.csqcServerInfoChanged();
   const held = csqc.held;
   if (held.length === 0) return;
   csqc.held = [];
@@ -890,16 +920,20 @@ function pfClStringtokeynum(): void {
 }
 
 /**
- * getkeybind #342. Deviation: Icaro has one bind map, so another's keys are
- * unbound.
+ * getkeybind #342. Deviation: the player's binds are bind map 0 (what the
+ * program's own layer has there comes first), and the other maps hold only
+ * what the program set with `setkeybind`.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getkeybind
  */
 function pfClGetkeybind(): void {
   const keynum = keyQCToNative(Math.trunc(prGlobalFloat(OFS_PARM0)));
-  const bindmap = qcvm.prArgc <= 1 ? 0 : Math.trunc(prGlobalFloat(OFS_PARM1));
-  const bound = bindmap === 0 && keynum >= 0 && keynum < KEY_COUNT ?
-    keybindings[keynum] :
-    null;
+  let bindmap = qcvm.prArgc <= 1 ? 0 : Math.trunc(prGlobalFloat(OFS_PARM1));
+  if (!(bindmap >= 0 && bindmap < KEY_BINDMAPS)) bindmap = 0;
+  let bound: string | null = null;
+  if (keynum >= 0 && keynum < KEY_COUNT) {
+    bound = keyLayers[bindmap][keynum];
+    if (bound === null && bindmap === 0) bound = keybindings[keynum];
+  }
   prSetGlobalInt(OFS_RETURN, prSetTempString(bound ?? ""));
 }
 
@@ -1372,6 +1406,19 @@ function pfClUnproject(): void {
  * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
  * is reached by name ("= #0"). Every other number is pfFixme.
  */
+/**
+ * float(string name) builtin_find = #100: the number the program's builtin
+ * of that name has, or 0
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_builtinsupported
+ */
+function pfClBuiltinFind(): void {
+  csqcBuiltins();
+  prSetGlobalFloat(
+    OFS_RETURN,
+    csqcBuiltinNumbers.get(prGlobalString(OFS_PARM0)) ?? 0,
+  );
+}
+
 const csqcRows: [string, Builtin, number][] = [
   ["fork", pfFork, 210], // float(optional float sleeptime)
   ["abort", pfAbort, 211], // void(optional __variant ret)
@@ -1413,6 +1460,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["bound", pf.pfBound, 96],
   ["pow", pf.pfPow, 97],
   ["checkextension", pf.pfCheckextension, 99],
+  ["builtin_find", pfClBuiltinFind, 100],
   ["strlen", pf.pfStrlen, 114],
   ["strcat", pf.pfStrcat, 115],
   ["substring", pf.pfSubstring, 116],
@@ -1501,12 +1549,19 @@ function csqcBuiltins(): Builtin[] {
       csqcFxRows,
       csqcInputRows,
       csqcNetRows,
+      csqcBindRows,
+      csqcAudioRows,
+      csqcCommonRows,
+      csqcFileRows,
+      csqcCommonRows,
       csqcPolyRows,
       csqcFontRows,
       csqcSkinRows,
       csqcDeltaRows,
       csqcUriRows,
+      csqcInfoRows,
       csqcSkelRows,
+      csqcHostcacheRows,
     ]
   ) {
     for (const [name, func, number] of rows) {
@@ -1721,13 +1776,14 @@ export function clLoadCSProgsFrom(
     csqcEntsInit();
     csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
     csqcDeltaLoad(csqc.full);
-    csqcUriLoad(
-      csqcFunction,
-      downloaded,
-      comBlockChecksum(new Uint8Array(data!)),
-      csqcExecute,
+    const programHash = comBlockChecksum(new Uint8Array(data!));
+    csqcUriLoad(csqcFunction, downloaded, programHash, csqcExecute);
+    // a downloaded program writes only under data/csqc/<hash>/, with a quota
+    csqcFilesSetDownloaded(
+      downloaded ? (programHash >>> 0).toString(16) : null,
     );
     csqcInputInit();
+    csqcInfoLoad(csqcFunction, csqc.full, downloaded, csqcExecute, csqcCanHook);
     csqcSetHooks();
 
     const init = csqcFunction("CSQC_Init");
@@ -1737,6 +1793,7 @@ export function clLoadCSProgsFrom(
       prSetGlobalFloat(OFS_PARM2, VERSION); // Icaro has no engine version number
       csqcExecute(init);
     }
+    csqcInfoStart(); // CSQC_RendererRestarted, then CSQC_WorldLoaded
     // the server's entities go to a program that says so, as QSS does after
     // CSQC_Init (host.c CL_LoadCSProgs); a demo has no server to tell
     if (csqc.full && cls.demoplayback === false && cls.state === ca_connected) {
@@ -1831,10 +1888,16 @@ function clClearCSProgs(): void {
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
   csqcNetClear();
+  csqcBindClear();
   csqcDeltaClear();
   csqcUriClear();
   csqcFxClear();
+  csqcAudioClear();
   csqcInputClear();
+  clCSQCCommonClear();
+  csqcFilesClear();
+  csqcInfoClear();
+  csqcHostcacheClear();
   csqcPolyClear();
   scenePolyClear();
   csqcTargetClear();
@@ -2174,7 +2237,7 @@ function csqcKeyEvent(down: boolean, key: number): boolean {
       v[1] = 0;
       v[2] = 0;
     }
-    csqcExecute(csqc.inputevent);
+    csqcInfoKeyPress(down, () => csqcExecute(csqc.inputevent));
     return prGlobalFloat(OFS_RETURN) !== 0;
   } finally {
     prSwitchQCVM(null);

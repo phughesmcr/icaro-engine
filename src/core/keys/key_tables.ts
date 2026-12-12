@@ -141,12 +141,28 @@ export const CMDLINES = 32;
 /** Number of key slots in keybinding and key-state lookup tables (`0..255`). */
 export const KEY_COUNT = 256;
 
+/**
+ * Bind maps of the client program's own layer
+ * @see Quakespasm-Spiked Quake/keys.h MAX_BINDMAPS
+ */
+export const KEY_BINDMAPS = 8;
+
 /** Isolated set of console edit lines and keybinding slots. */
 export interface KeyTables {
   /** `CMDLINES` console edit/history rows, each a NUL-terminated `Uint8Array(MAXCMDLINE)`. */
   readonly keyLines: Uint8Array[];
   /** `KEY_COUNT` keybinding command strings (`null` or `""` when unbound). */
   readonly keybindings: (string | null)[];
+  /**
+   * The client program's own binds, `KEY_BINDMAPS` tables of `KEY_COUNT`
+   * slots, looked up before `keybindings`; never saved.
+   */
+  readonly layers: (string | null)[][];
+  /**
+   * The two bind maps of `layers` looked up, in order
+   * @see Quakespasm-Spiked Quake/keys.c key_bindmap
+   */
+  readonly layerMaps: [number, number];
 }
 
 /** Creates a fresh, isolated `KeyTables` pair (`keyLines` and `keybindings`). */
@@ -161,6 +177,11 @@ export function createKeyTables(): KeyTables {
   return {
     keyLines: lines,
     keybindings: bindings,
+    layers: Array.from(
+      { length: KEY_BINDMAPS },
+      () => new Array<string | null>(KEY_COUNT).fill(null),
+    ),
+    layerMaps: [0, 1],
   };
 }
 
@@ -174,6 +195,12 @@ export const keyLines: Uint8Array[] = defaultKeyTables.keyLines;
 
 /** Default 256-slot keybinding table (`WinQuake/keys.c`). */
 export const keybindings: (string | null)[] = defaultKeyTables.keybindings;
+
+/** The default tables' client program binds (see `KeyTables.layers`). */
+export const keyLayers: (string | null)[][] = defaultKeyTables.layers;
+
+/** The default tables' looked-up bind maps (see `KeyTables.layerMaps`). */
+export const keyLayerMaps: [number, number] = defaultKeyTables.layerMaps;
 
 interface KeyNameEntry {
   readonly name: string;

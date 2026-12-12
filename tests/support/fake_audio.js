@@ -89,14 +89,28 @@ export class FakeAudioContext {
   }
   createBuffer(numberOfChannels, length, sampleRate) {
     const data = new Float32Array(length);
+    const channels = [];
     const buffer = {
       numberOfChannels,
       length,
       sampleRate,
       getChannelData: () => data,
+      /** what copyToChannel was given, by channel */
+      channels,
+      copyToChannel: (source, channel) => {
+        channels[channel] = Float32Array.from(source);
+      },
     };
     this.buffers.push(buffer);
     return buffer;
+  }
+  /** A convolver, and the ones made so far in `convolvers` */
+  createConvolver() {
+    const node = new FakeNode();
+    node.buffer = null;
+    node.normalize = true;
+    (this.convolvers ??= []).push(node);
+    return node;
   }
   createBufferSource() {
     const source = new FakeSource();
@@ -115,6 +129,62 @@ export class FakeAudioContext {
   close() {
     this.state = "closed";
     return Promise.resolve();
+  }
+}
+
+/**
+ * Runs fn(ctx) with sound started on a FakeAudioContext that has an
+ * AudioWorklet, whose nodes (the underwater filter, a program's audio stream)
+ * are listed in `ctx.workletNodes`, each with its name and the messages
+ * posted to its port. addModule resolves at once; the nodes are there when fn
+ * runs.
+ */
+export async function withWorkletSound(fn, { worklet = true } = {}) {
+  const names = ["window", "AudioWorkletNode"];
+  const old = names.map((name) => [
+    name,
+    Object.getOwnPropertyDescriptor(globalThis, name),
+  ]);
+  const ctx = new FakeAudioContext();
+  ctx.workletNodes = [];
+  if (worklet) {
+    ctx.audioWorklet = { addModule: () => Promise.resolve() };
+    globalThis.AudioWorkletNode = class extends FakeNode {
+      constructor(context, name, options) {
+        super();
+        this.name = name;
+        this.options = options;
+        this.parameters = new Map([["alpha", { value: 1 }]]);
+        /** what was posted, in order */
+        this.messages = [];
+        this.port = {
+          postMessage: (message) => this.messages.push(message),
+          onmessage: null,
+        };
+        context.workletNodes.push(this);
+      }
+    };
+  } else {
+    delete globalThis.AudioWorkletNode;
+  }
+  globalThis.window = {
+    AudioContext: function () {
+      return ctx;
+    },
+  };
+
+  try {
+    snd_dma.sInit();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fn(ctx);
+  } finally {
+    snd_dma.sStopAllSounds();
+    snd_dma.sShutdown();
+    for (const [name, descriptor] of old) {
+      if (descriptor !== undefined) {
+        Object.defineProperty(globalThis, name, descriptor);
+      } else delete globalThis[name];
+    }
   }
 }
 
