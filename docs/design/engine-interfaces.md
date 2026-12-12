@@ -199,10 +199,10 @@ What the frame deliberately leaves out:
   the frame is filled, so they go through `renderer.particles` (2.3). The
   spawners read the clock from the bound frame.
 - **Entity state** stays on the entities. The renderer reads `Entity` fields
-  and keeps writing its lerp and efrag fields, which are not renamed yet
-  (4.2). Its three.js objects on underscore fields are private to the
-  renderer and stay as they are in Phase 2; Phase 3 moves them to one opaque
-  `rdata` slot (decision 5).
+  and keeps writing its lerp and efrag fields, which are not renamed yet. Its
+  three.js objects on underscore fields are private to the renderer and stay
+  as they are in Phase 2; Phase 3 moves them to one opaque `rdata` slot
+  (decision 5).
 
 ### 2.2 `RenderSession`
 
@@ -245,7 +245,7 @@ export interface DebugEdict {
 export interface DebugServerView {
   active(): boolean; // sv.active
   numEdicts(): number; // sv.numEdicts
-  edict(n: number): DebugEdict; // sv.edicts[n]
+  edict(n: number): DebugEdict; // sv.edicts[n]; the existing edict, not a wrapper
   player(): DebugEdict | null; // svPlayer
   model(index: number): Model | null; // sv.models[index]
   /** sv_main.ts svFatPVS(org): bytes valid until the next call. */
@@ -1187,22 +1187,6 @@ go the same way.
 
 ## 4. Risks
 
-### 4.1 Hot-path allocation
-
-- **The frame and listener are allocated once.** No method in 2.1 to 2.4 returns
-  an object, except the on-demand `readViewBuffers`; `beginView` returns a
-  number, and preallocated feedback carries the rest.
-- **`DebugServerView.edict(n)`** must return the existing edict, not a wrapper.
-  It runs per edict per frame when `r_showbboxes` is set.
-
-### 4.2 C-parity names
-
-Names follow `AGENTS.md` ("Names", under "Compatibility and fidelity"): code,
-state objects' fields included, takes TypeScript names that cite their C
-originals with `@see`; what players or content see, and file-format and protocol
-constants, keep the reference's spelling. The port methods stay thin and cite
-the function they call in a comment, as the blocks above do.
-
 ### 4.3 Warm-up and fog (#346)
 
 #346 found that three rebuilds render pipelines when a scene-level node's
@@ -1225,18 +1209,6 @@ the compiled pipelines match the first frame. The interfaces must keep both:
   last map's fog and #346's rebuild returns on the first frame. 2D's browser
   check should load a map with fog after one without, and compare warm-up and
   first-frame pipeline counts.
-
-### 4.4 What 2D can and can't achieve without moves
-
-- **Can:** no game, app or server file reaches a three-importing module except
-  through the port, and `main.js` through `createThreeRenderer`. Reviewable
-  during 2D (paths as they were then) with
-  `rg -n "core/(gl_|render\.|r_part|glquake)" src/games server main.js`:
-  expected, only imports of `gl_draw.js`, `gl_refrag.js`, `gl_model.js`,
-  `gl_fog.js` and `render.js` remain (3.1 says why each no longer reaches
-  three), plus `src/app/render_browser.ts`. No new CI check.
-- **Can't:** three still lives in `src/core/` until 2F creates `src/render/`.
-  The layer checker sees no change from 2D. (2F has since moved it.)
 
 ### 4.5 Behaviour changes
 

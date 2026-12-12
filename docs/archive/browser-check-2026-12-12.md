@@ -1,7 +1,7 @@
 # Browser check, 2026-12-12
 
 A browser check of `dev` at `98bbc16`, the merge of #1106, once all thirty
-PRs of the full CSQC plan (`design/csqc-full-design.md`) had merged. PRs 1
+PRs of the full CSQC plan (`../design/csqc-full-design.md`) had merged. PRs 1
 to 10 were checked together on 2026-12-10 (#1068). PRs 11 to 30, the
 client's extension list (#1102) and PR 26's leftovers (#1105) had only been
 checked one PR at a time. It covers both renderers, FTE's CSQC test mod,
@@ -147,7 +147,7 @@ wall clock (60.03 s in 60 s).
   The references are FTEQW's `engine/client/pr_csqc.c` and QSS's
   `Quake/pr_ext.c`.
 - **Copper's HUD**, with `viewsize 100`, and its `checkextension` answers:
-  still the open issue on the [quakec](wiki/quakec.md) page.
+  still the open issue on the [quakec](../wiki/quakec.md) page.
 
 ## Not verified
 

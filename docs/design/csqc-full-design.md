@@ -1298,26 +1298,12 @@ The maintainer decided these on 2026-12-11, each as recommended.
 7. **The order of the rest.** PRs 11 to 29 are ordered by dependency only.
    Decided: let a mod that needs one pull it forward.
 
-## Not verified
-
-- AD's custom HUDs refused under QSS: read from QSS's source, not run.
-- The survey's reachability is static; a function reached only through a field
-  the program sets in unreached code is missed.
-- No other CSQC mod was surveyed; the claims about FTE- and DarkPlaces-header
-  programs come from FTE's source.
-- The renderer's cost of `drawworld` false and of explicit lerping was not
-  measured.
-- The coverage rows were classified by name and number. For builtins without a
-  section in this design (most of PR 15's and PR 26's, and FTE's extras), the
-  reference implementations were not read.
-- Header and VM claims for PRs 27 and 28 come from FTE's `qclib` and
-  `pr_csqc.c`; no FTE- or DarkPlaces-header program was loaded.
-- The renderer PRs' costs (11, 13, 18) were not measured.
-
 ## Coverage
 
-Every CSQC symbol of the three engines and its status. The table was made by a
-script, not committed, that read:
+Every CSQC symbol of the three engines and its status. Rows without a section
+in this design were classified by name and number; those reference
+implementations were not read. The table was made by a script, not committed,
+that read:
 
 - QSS's `progs.h` (`QCEXTFUNCS_*`, `QCEXTGLOBALS_*`, `QCEXTFIELDS_*`),
   `pr_cmds.c pr_csqcbuiltins[]` and the client column of `pr_ext.c

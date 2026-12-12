@@ -37,7 +37,7 @@ the installed app (PWA), and static hosting. Phones and headsets are on
 
 - Real Safari and Firefox haven't been run. Playwright's WebKit plays on both
   renderers without errors; its Firefox wouldn't start
-  ([browser-check-2026-12-11-webkit](../browser-check-2026-12-11-webkit.md)).
+  ([browser-check-2026-12-11-webkit](../archive/browser-check-2026-12-11-webkit.md)).
   (unchecked)
 - WebKit logs "Game data: The operation failed for an unknown transient
   reason" when OPFS won't open, though the IndexedDB fallback works
