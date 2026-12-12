@@ -373,8 +373,9 @@ rerelease play as they do now.
 
 **Phase 10's rules are open too.** The layers, the Quake-name check, the
 `games/` split and `icaro-module.txt` choosing the module stay unless a step
-shows one costs a fork. 11.1's replay found the split helps: a fork's own folders
-and its rows in the module tables merged cleanly.
+shows one costs a fork. 11.1's replay doesn't test them: they constrain
+upstream's code, and a fork's module in its own `games/` folder passed them in
+10.11's trial.
 
 **The measure comes first.** A file count isn't merge pain: a file a fork edits
 costs as much as upstream changes it. Commits in the two weeks to 2026-12-12 to
@@ -393,12 +394,16 @@ the files a fork edits today (10.11, GAMEDEV.md):
 | `lobby/worker/wrangler.jsonc` | 3 | the domain |
 | `web/worker/wrangler.jsonc`, `web/librequake_worker/wrangler.jsonc` | 1 each | the domain |
 
-These are branding and tables. The costlier edits are probably behaviour that a
-game which isn't Quake has to change in `platform/` and `games/shared/` (10.11,
-"What 10.7 worked around"): the touch overlay's Quake impulses, `svc_sellscreen`
-running `help`, the box pictures and menu sounds the shared screens need, the
-room menu's episodes, and the temp entities, mission packs and registered check
-in `gameContent` whichever module runs.
+Churn didn't predict conflicts (11.1): the tables and `sw.js` merged cleanly
+and the manifest, with 4 commits, conflicted. A conflict needs upstream to edit
+the same or the next line.
+
+Besides branding, a game that isn't Quake has to change behaviour in
+`platform/` and `games/shared/` (10.11, "What 10.7 worked around"): the touch
+overlay's Quake impulses, `svc_sellscreen` running `help`, the box pictures and
+menu sounds the shared screens need, the room menu's episodes, and the temp
+entities, mission packs and registered check in `gameContent` whichever module
+runs.
 
 | id | step | done when |
 | --- | --- | --- |
@@ -407,29 +412,40 @@ in `gameContent` whichever module runs.
 **11.1's results.** The fork started at `2fc5438` (`dev`, 2026-12-06), six days
 before `dev`'s head and 839 commits (not counting merges) behind it. Older
 commits have neither `games/icaro/` nor `client-build-game`, so a fork couldn't
-have been made there. Every route made the same identity edits: the launcher's
-title and wording (`intro.ts`), `web/index.html`, `web/manifest.webmanifest`,
-`sw.js`'s cache names, the desktop window's title and the Workers' domains.
+have been made there.
 
-| Route | Upstream files edited | Conflicted on merging `dev` |
-| --- | ---: | --- |
-| A game directory over Icaro's base | 7 | 4: `intro.ts`, `index.html`, `manifest.webmanifest`, `desktop/host.js` |
-| A game directory with a module of its own, plus the shared-code changes a game that isn't Quake makes (`touch.ts`'s impulses, `svc_sellscreen`'s `help`, `gameContent`) | 11 | 5: the four, and `cl_parse.ts` |
-| A replaced base (`base/maps/`, `base/qc/`, `progs.dat`) | 11 | 4: the four |
-
-- **The identity edits conflict, whatever the route.** Upstream changed lines
-  beside or on them: its own description, and the renames to TypeScript names
-  (`Intro_El` to `introEl`, on the launcher's title line). `sw.js`, the
-  Workers' configs, the module tables, `touch.ts` and the base's files merged
-  cleanly over six days.
-- **The bigger cost doesn't conflict at all.** The fork's module, a copy of
-  `games/icaro/` at `2fc5438`, merged cleanly but no longer type-checks against
-  `dev`: 51 errors. 28 are modules that moved and 14 are exports renamed (12
-  names); the other 9 follow from them. Upstream made 72 commits (not counting
-  merges) to `games/icaro/`, `games/shared/` and `core/game/` in those six
-  days; 23 of their subjects name a rename and 7 a move or split. The renames
-  to TypeScript names ([codebase](wiki/codebase.md)) are done, but nothing
-  stops the next change to what a module imports.
+- **The identity edits** (in every route): the launcher's title and wording
+  (`intro.ts`), `web/index.html`, `web/manifest.webmanifest`, `sw.js`'s cache
+  names, the desktop window's title and the Workers' domains, 7 files.
+  Merging `dev` conflicted in 4 of them, with 5 hunks: `intro.ts` (2),
+  `index.html`, `manifest.webmanifest` and `desktop/host.js`. Each is a one- or
+  two-line resolve, but not "keep the fork's side": upstream changed the same
+  lines (`Intro_El` became `introEl`, the window took its size from the
+  command line, the description changed), so the fork's string has to go onto
+  upstream's line. `sw.js` and the Workers' configs merged cleanly. Of these,
+  only the domains are needed to deploy (`client-build-game`); the rest is the
+  fork's look.
+- **A game directory over Icaro's base** adds only new files (the template's
+  copy), which merged cleanly.
+- **A module of its own** adds its folder and a row in each module table, which
+  merged cleanly, and the shared-code changes of a game that isn't Quake:
+  `cl_parse.ts` (`svc_sellscreen`'s `help`) conflicted on a renamed function;
+  the touch overlay's impulses merged into the file's new path
+  (`touch/touch.ts`); the `gameContent` line merged cleanly.
+- **A replaced base** changed a line each in `base/maps/start.json` and
+  `base/qc/world.qc` and a recompiled `progs.dat`, and merged cleanly. Upstream
+  changed 26 files in `base/` over those days (+382, -455), so a game that
+  really replaces the base would conflict far more; the replay can't say how
+  much.
+- **The module breaks without a conflict.** The fork's module, a copy of
+  `games/icaro/` at `2fc5438`, merged cleanly but has 51 type errors against
+  `dev`: 28 modules that moved, 14 exports renamed (12 names) and 9 that follow
+  from them. That measures the renames to TypeScript names
+  ([codebase](wiki/codebase.md)), which ended with #994 (2026-12-11). A copy
+  made at #994's merge has 3 errors against `dev` 25 hours and 213 commits
+  later (16 of them in `games/` and `core/game/`): a field a game must now
+  supply, a field removed from the command state and a changed signature.
+  That is the drift to expect from here.
 - **Not replayed:** `userdata.ts` (the Game data panel), because what a fork
   changes there depends on the game; a dedicated server or browser run of the
   merged fork.
@@ -440,18 +456,18 @@ title and wording (`intro.ts`), `web/index.html`, `web/manifest.webmanifest`,
   description, icons, colours, the launcher's wording and the domain. A
   one-line re-export picks the file, which upstream never edits. `index.html`
   and the web manifest are built from it; the launcher, `sw.js` and the desktop
-  window read it. This removes all four conflicts every route hit.
-- **A stated surface for game modules**: what in `games/shared/`, `core/` and
-  `platform/` a module may import, listed and checked by `deno task layers`. A
-  change to it lists the old and new names in one place forks can read before
-  merging. This is what broke the fork's module, and it is the cost no merge
-  shows.
+  window read it. This removes the 4 conflicts every route hit.
+- **Telling forks what broke their module** (3 breaks in the 25 hours after
+  #994). Not decided: the cheap way is a "for forks" list in each PR that
+  changes what a game module imports (old and new names); the costly way is a
+  stated surface for game modules checked by `deno task layers`, which is an
+  interface promise and a new check.
 - **Hooks in the game module** for what a game that isn't Quake changes in
-  shared code (`svc_sellscreen`'s `help` conflicted; the touch overlay's
-  impulses, the box pictures and menu sounds, the room menu's episodes and
-  `gameContent` are next).
+  shared code, starting with `svc_sellscreen`'s `help` (it conflicted), then the
+  touch overlay's impulses, the box pictures and menu sounds, the room menu's
+  episodes and `gameContent`.
 - **The entry points take the game** from the identity file. Lower than
-  planned: the fork's rows in the two module tables merged cleanly.
+  planned: the fork's rows in the module tables merged cleanly.
 
 **Upstream tidying, outside this phase:** LibreQuake's pinned release (also
 written out in `desktop/files.js` and the LibreQuake worker) and the
