@@ -52,6 +52,7 @@ import { clFte } from "../../../src/core/client/cl_fte.ts";
 import { msgBeginReading } from "../../../src/core/common/common.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
+import { csqcHostcacheSetSource } from "../../../src/core/client/cl_csqc_hostcache.ts";
 import {
   clClearStuffText,
   clIcaro,
@@ -2154,6 +2155,254 @@ function withE2eServer(body) {
     prExtfields.pvsflags = -1;
   }
 }
+
+/** Loads `functions` as csprogs.dat; returns the reader of its globals */
+function loadHostProg(functions) {
+  const p = program(functions);
+  assert(
+    clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
+    "the program didn't load",
+  );
+  return { g: (name) => clQcvm.prGlobalsFloat[p.ofs[name]] };
+}
+
+const hostRoom = (id, name, map, playerCount, maxPlayers) => ({
+  id,
+  name,
+  map,
+  playerCount,
+  maxPlayers,
+});
+const HOST_ROOMS = [
+  hostRoom("AAAAAA", "Alpha", "e1m1", 2, 8),
+  hostRoom("BBBBBB", "Bravo", "e1m2", 5, 8),
+  hostRoom("CCCCCC", "Charlie", "dm4", 0, 4),
+];
+const hostTick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Loads a program that refreshes the list and one that queries it */
+async function hostProgram(rooms, query, clock = () => 0) {
+  let asked = 0;
+  csqcHostcacheSetSource(() => {
+    asked++;
+    return Promise.resolve({ reply: rooms, join: (id) => "lobby:" + id });
+  }, clock);
+  const g = loadHostProg({
+    CSQC_DrawHud: [],
+    CSQC_Parse_CenterPrint: [["refreshhostcache"]],
+    CSQC_Parse_Print: query,
+  });
+  clState.csqcParseCenterPrint("go");
+  await hostTick();
+  return {
+    g,
+    asked: () => asked,
+    refresh: async () => {
+      clState.csqcParseCenterPrint("go");
+      await hostTick();
+    },
+    query: () => captured(() => clState.csqcParsePrint("q\n")),
+  };
+}
+
+const hostName = (i) => [
+  ["gethostcachestring", { f: 0 }, { f: i }],
+  ["print", { prev: "s" }],
+];
+
+Deno.test("csqc hostcache: the lobby's rooms are read by field and index", async () => {
+  try {
+    const h = await hostProgram(HOST_ROOMS, [
+      ["gethostcachevalue", { f: 1 }], // r0: total
+      ["gethostcachevalue", { f: 0 }], // r1: in view
+      ["gethostcachenumber", { f: 5 }, { f: 0 }], // r2: maxplayers of 0
+      ["gethostcacheindexforkey", "maxplayers"], // r3
+      ["gethostcacheindexforkey", "nope"], // r4
+      ["gethostcachenumber", { f: 4 }, { f: 9 }], // r5: no such host
+      ...hostName(0),
+      ["print", "|"],
+      ["gethostcachestring", { f: 1 }, { f: 0 }],
+      ["print", { prev: "s" }],
+      ["print", "|"],
+      ["gethostcachestring", { f: 3 }, { f: 1 }],
+      ["print", { prev: "s" }],
+      ["print", "|"],
+      ["gethostcachestring", { f: 4 }, { f: 1 }],
+      ["print", { prev: "s" }],
+      ["print", "|"],
+      ["gethostcachestring", { f: 0 }, { f: -1 }],
+      ["print", { prev: "s" }],
+    ]);
+    const out = h.query();
+    assert(out.includes("Alpha|lobby:AAAAAA|e1m2|5|"), out);
+    assertEqual(h.g.g("r0"), 3, "total");
+    assertEqual(h.g.g("r1"), 3, "view before a sort is the list");
+    assertEqual(h.g.g("r2"), 8, "maxplayers");
+    assertEqual(h.g.g("r3"), 5, "index for maxplayers");
+    assertEqual(h.g.g("r4"), -1, "unknown key");
+    assertEqual(h.g.g("r5"), 0, "no such host");
+  } finally {
+    clShutdownCSProgs();
+    csqcHostcacheSetSource(null);
+  }
+});
+
+Deno.test("csqc hostcache: sort and masks make the view", async () => {
+  try {
+    const sorted = await hostProgram(HOST_ROOMS, [
+      ["sethostcachesort", { f: 4 }, { f: 1 }], // numplayers, descending
+      ["resethostcachemasks"],
+      ["sethostcachemasknumber", { f: 0 }, { f: 5 }, { f: 8 }, { f: 4 }],
+      ["resorthostcache"],
+      ["gethostcachevalue", { f: 0 }], // r4: the view
+      ["gethostcachevalue", { f: 1 }], // r5: still every room
+      ["gethostcachevalue", { f: 6 }], // r6: sort field
+      ["gethostcachevalue", { f: 7 }], // r7: descending
+      ...hostName(0),
+      ["print", "|"],
+      ...hostName(1),
+      ["print", "|"],
+      ...hostName(2),
+    ]);
+    const out = sorted.query();
+    assert(out.includes("Bravo|Alpha|"), "by players, descending: " + out);
+    assertEqual(sorted.g.g("r4"), 2, "two rooms of 8");
+    assertEqual(sorted.g.g("r5"), 3, "total");
+    assertEqual(sorted.g.g("r6"), 4);
+    assertEqual(sorted.g.g("r7"), 1);
+    clShutdownCSProgs();
+
+    // a string mask ignores case; an OR rule adds to what passed
+    const text = await hostProgram(HOST_ROOMS, [
+      ["sethostcachesort", { f: 0 }, { f: 0 }],
+      ["sethostcachemaskstring", { f: 0 }, { f: 0 }, "ALP", { f: 8 }],
+      ["resorthostcache"],
+      ["gethostcachevalue", { f: 0 }], // r3
+      ["sethostcachemaskstring", { f: 512 }, { f: 3 }, "dm", { f: 0 }],
+      ["resorthostcache"],
+      ["gethostcachevalue", { f: 0 }], // r6
+      ...hostName(0),
+      ["print", "|"],
+      ...hostName(1),
+    ]);
+    const both = text.query();
+    assertEqual(text.g.g("r3"), 1, "starts with ALP");
+    assertEqual(text.g.g("r6"), 2, "or a dm map");
+    assert(both.includes("Alpha|Charlie"), both);
+  } finally {
+    clShutdownCSProgs();
+    csqcHostcacheSetSource(null);
+  }
+});
+
+Deno.test("csqc hostcache: a refresh asks at most every three seconds, and unloading forgets the list", async () => {
+  let time = 0;
+  try {
+    const h = await hostProgram(
+      HOST_ROOMS,
+      [["gethostcachevalue", { f: 1 }]],
+      () => time,
+    );
+    assertEqual(h.asked(), 1);
+    time = 2000;
+    await h.refresh();
+    assertEqual(h.asked(), 1, "too soon");
+    time = 3500;
+    await h.refresh();
+    assertEqual(h.asked(), 2, "later");
+    h.query();
+    assertEqual(h.g.g("r0"), 3);
+    clShutdownCSProgs();
+
+    // nothing carries over to the next program
+    const next = loadHostProg({
+      CSQC_DrawHud: [],
+      CSQC_Parse_Print: [["gethostcachevalue", { f: 1 }]],
+    });
+    clState.csqcParsePrint("q\n");
+    assertEqual(next.g("r0"), 0, "an empty list");
+  } finally {
+    clShutdownCSProgs();
+    csqcHostcacheSetSource(null);
+  }
+});
+
+Deno.test("csqc hostcache: a hostile reply is cut down, and a program with no lobby gets an empty list", async () => {
+  try {
+    const hostile = [
+      null,
+      "x",
+      7,
+      { id: 5, map: "m" },
+      { id: "NOPLAY", map: "m" },
+      { id: "BAD", map: "m", playerCount: "9", maxPlayers: 8 },
+      hostRoom("NOJOIN", "x", "m", 1, 2),
+      hostRoom("CTRL", "A\u0001B\nC" + "x".repeat(200), "map\u0000", 1, 2),
+      {
+        id: "RTC",
+        transport: "rtc",
+        hostName: "Host",
+        map: "dm1",
+        players: 3,
+        maxPlayers: 4,
+      },
+    ];
+    for (let i = 0; i < 400; i++) {
+      hostile.push(hostRoom("R" + i, "r", "m", 0, 1));
+    }
+    let asked = 0;
+    csqcHostcacheSetSource(() => {
+      asked++;
+      return Promise.resolve({
+        reply: hostile,
+        join: (id) => id === "NOJOIN" ? null : "lobby:" + id,
+      });
+    }, () => 0);
+    const g = loadHostProg({
+      CSQC_DrawHud: [],
+      CSQC_Parse_CenterPrint: [["refreshhostcache"]],
+      CSQC_Parse_Print: [
+        ["gethostcachevalue", { f: 1 }], // r0
+        ...hostName(0),
+        ["print", "|"],
+        ["gethostcachestring", { f: 3 }, { f: 0 }],
+        ["print", { prev: "s" }],
+        ["print", "|"],
+        ...hostName(1),
+        ["print", "|"],
+        ["gethostcachestring", { f: 1 }, { f: 1 }],
+        ["print", { prev: "s" }],
+      ],
+    });
+    clState.csqcParseCenterPrint("go");
+    await hostTick();
+    const out = captured(() => clState.csqcParsePrint("q\n"));
+    assertEqual(g.g("r0"), 256, "capped");
+    const [first, map, second, address] = out.split("|");
+    assertEqual(first.length, 64, "a string is cut: " + first.length);
+    assert(first.startsWith("ABC"), "control characters dropped: " + first);
+    assertEqual(map, "map");
+    assertEqual(second, "Host", "a browser-hosted room");
+    assertEqual(address, "lobby:RTC");
+    clShutdownCSProgs();
+
+    // no lobby: nothing to ask
+    csqcHostcacheSetSource(() => null, () => 0);
+    const none = loadHostProg({
+      CSQC_DrawHud: [],
+      CSQC_Parse_CenterPrint: [["refreshhostcache"]],
+      CSQC_Parse_Print: [["gethostcachevalue", { f: 1 }]],
+    });
+    clState.csqcParseCenterPrint("go");
+    await hostTick();
+    clState.csqcParsePrint("q\n");
+    assertEqual(none.g("r0"), 0);
+    assert(asked === 1, "the first source was asked once");
+  } finally {
+    clShutdownCSProgs();
+    csqcHostcacheSetSource(null);
+  }
+});
 
 Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a sendevent round trip over the real writers and readers", async () => {
   await headlessMap(GD_BASE_MAPS.hub);

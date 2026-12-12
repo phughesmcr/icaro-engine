@@ -859,6 +859,7 @@ These rows are added:
 | `js_run_script` | refused (Decision 4) | refused |
 | VM version 7, pointers (PR 27) | every pointer an offset into the VM's own memory, bounds-checked | same |
 | Downloading (PR 21) | | only the file the server hashed, at most 8 MB, checked against the hello, cached by hash outside the search path |
+| Server list (PR 29) | `refreshhostcache` asks only the lobby the player already uses (`netLobbyServer`, which the player confirmed for a `?server=` link), at most once every 3 seconds; at most 256 rooms, 64 characters a string, no control characters; the `cname` is built by `netLobbyJoinURL`, never taken from the reply | same |
 | Edicts, zone strings, skeletons, render targets, fonts | capped (above); past the cap is a run error or a dropped call | same |
 | Time | each call is bounded by the runaway-loop limit | same |
 
