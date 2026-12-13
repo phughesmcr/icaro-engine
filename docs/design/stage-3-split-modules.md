@@ -14,11 +14,12 @@ numbers and counts are at `16b1095`; recount them after stage 2 PR 16. The
   `host_frame`, `ui/draw` and `ui/gl_screen`. `host_frame` is not in the
   plan's list, but its host and server halves must part before `server/` can
   stop importing `host/`, and stage 4 needs them apart.
-- **`host_frame` and `host_cmd` move to `host/`.** They are host code. This
+- **`host_frame` and `host_cmd` move to `host/`.** They are host code. The one
+  exception is the server tick, which goes to `server/server_frame.ts`. This
   reverses a layout-freeze placement
-  ([decision 1](#owner-decisions-2026-12-13)).
-- **`host/server_defs.ts` is deleted.** Constants go to `sim/`, state and game
-  rule cvars to `server/`.
+  ([decisions 1 and 5](#owner-decisions-2026-12-13)).
+- **`host/server_defs.ts` is deleted.** Constants and game rule cvars go to
+  `sim/`, state to `server/`.
 - **The three nav implementations are not duplicates.** Nothing is merged in a
   mechanical PR ([navigation](#navigation)).
 - **Every `src/` PR waits for stage 2 PR 16**, except PR 1.
@@ -214,43 +215,57 @@ takes. No file re-exports another to keep an old path working.
 | From | To |
 | --- | --- |
 | `server/sv_main.ts` | `server/`: `signon_buffer`, `precache`, `pvs`, `candidates` (with the customizer), `entity_delta`, `entity_send` (entities and players together, so their accumulators stay private), `client_data`, `stats`, `csprogs_send`, `datagram`, `signon`, `client_drop`, `spawn`, `server_init` |
-| `server/host_cmd.ts` | `host/commands/`: `register`, `local_view`, `permissions`, `chat`, `client` (name, color, rate, ping, kick, pause, status, quit), `cheats`, `maps`, `game_switch`, `level`, `save`, `demo_loop`, `model_viewer`, `signon` |
-| `server/host_frame.ts` | `host/`: `frame_cvars`, `startup` (init, config, shutdown), `frame`, `server_frame` (tick, autosave check), `abort` (error, end game, server shutdown) |
+| `server/host_cmd.ts` | `host/commands/`, one realm per file ([table](#realm-of-each-command-module)) |
+| `server/host_frame.ts` | `server/server_frame` (tick); `host/`: `frame_cvars`, `startup` (init, config, shutdown), `frame`, `autosave` (the autosave check), `abort` (error, end game, server shutdown) |
 | `client/net/cl_parse.ts` | `client/net/parse/`: `message` (dispatch), `state`, `serverinfo` (with keepalive), `entities`, `entity_ext`, `clientdata`, `effects` (sound, static, particles), `stufftext`, `svc`, `fte_dp` |
 | `net/net_main.ts` | `net/`: `transports`, `fake_link`, `commands`, `dial` (`connect.ts` exists), `rooms`, `driver` (I/O, init, poll) |
 | `ui/draw.ts` | `ui/`: `canvas`, `pics`, `text`, `primitives`, `draw_init` |
 | `ui/gl_screen.ts` | `ui/screen/`: `screen` (init, update), `center_print`, `console_height`, `view_size`, `loading`, `modal`, `overlays`, `crosshair` |
-| `host/server_defs.ts` | `sim/edict_constants` (`MOVETYPE_*`, `FL_*`, `DEAD_*`, `DAMAGE_*`, `EF_QEX_*`, `SPAWNFLAG_*`, `ss_*`), `server/state` (`sv`, `svs`, `Server`, `Client`, protocol limits), `server/rules_cvars` (`skill`, `deathmatch`, `coop`, `teamplay`, `fraglimit`, `timelimit`) |
+| `host/server_defs.ts` | `sim/edict_constants` (`MOVETYPE_*`, `FL_*`, `DEAD_*`, `DAMAGE_*`, `EF_QEX_*`, `SPAWNFLAG_*`, `ss_*`), `server/state` (`sv`, `svs`, `Server`, `Client`, protocol limits), `sim/rules_cvars` (`skill`, `deathmatch`, `coop`, `teamplay`, `fraglimit`, `timelimit`) |
 
 ### Realm of each command module
 
-Stage 4 splits the registrars by realm, so each `host/commands/` file says where
-its handlers run. **Server** is wherever the server runs (the page, the Worker or
-a dedicated process), **page** needs the client, and **both** holds handlers or
-halves of each. The tags come from reading each handler's forwarding and `cls`
-or `sv` use; check them again in PR 7.
+Stage 4 adds its own PR that splits `register` into a server-realm and a page
+registrar ([decision 6](#owner-decisions-2026-12-13)). So each file holds
+handlers for one of them, and its tag says which. **Server** is wherever the
+server runs (the page, the Worker or a dedicated process), **page** needs the
+client, and **both** means both registrars take the whole file. The tags come
+from reading each handler's forwarding and `cls` or `sv` use; check them again
+in PR 7.
 
-| File | Realm | Commands and helpers |
+| File | Tag | Commands and helpers |
 | --- | --- | --- |
-| `register` | both | `hostInitCommands` |
-| `local_view` | page | `cls`/`cl` wrappers, the spawn-in-Worker hand-off |
+| `register` | both | `hostInitCommands`; stage 4 splits it |
 | `permissions` | server | cheat rights, guest check |
-| `chat` | both | flood control (server); `say`, `say_team`, `tell` (server, forwarded from a console) |
-| `client` | both | `name`, `color`, `rate` (page half and server half), `ping`, `kick`, `pause`, `status` (server, forwarded), `quit` (this process) |
-| `cheats` | server, with forwarders | `god`, `notarget`, `fly`, `noclip`, `setpos`, `kill`, `enablecsqc`, `disablecsqc` |
-| `maps` | both | `maps`, `mods`, `games`, `randmap`, `path`, `mapname`: typed at a page or a dedicated console |
-| `game_switch` | page | `game`, `gamedir` |
-| `level` | both | `map`, `changelevel`, `restart` (server); `reconnect`, `connect` (page) |
-| `save` | both | `save` and autosave writes (server); `load`, the continue offer (page) |
-| `demo_loop` | both | `startdemos` (has a dedicated branch), `demos`, `stopdemo` (page), `version` |
-| `model_viewer` | both | `viewmodel` and the other `view*` (server edicts and the client's models), `vibrate` (page) |
+| `chat` | server | flood control, `say`, `say_team`, `tell` |
+| `client` | server | `name`, `color`, `rate`, `ping`, `kick`, `pause`, `status` |
+| `cheats` | server | `god`, `notarget`, `fly`, `noclip`, `setpos`, `kill`, `enablecsqc`, `disablecsqc` |
+| `level` | server | `map`, `changelevel`, `restart` |
+| `save` | server | `save`, `load`, the server's autosave write |
 | `signon` | server | `prespawn`, `spawn`, `begin` |
+| `local_view` | page | `cls`/`cl` wrappers, the spawn-in-Worker hand-off (helpers only) |
+| `connect_commands` | page | `reconnect`, `connect` |
+| `save_page` | page | the autosave request and notice, the continue offer |
+| `game_switch` | page | `game`, `gamedir` |
+| `model_viewer` | page | `viewmodel` and the other `view*`, `vibrate` |
+| `console_info` | both | `maps`, `mods`, `games`, `randmap`, `path`, `mapname`, `version`, `quit` |
+| `demo_loop` | both | `startdemos`, `demos`, `stopdemo` (each has a dedicated branch) |
+
+The autosave names and times stay in `save`, which exports a reset for
+`save_page` ([rule 2](#split-rules)).
+
+A file move can't separate the two halves inside one function, so stage 4 still
+edits these: `name`, `color`, `rate` (set the page's cvar, then forward), `map`,
+`changelevel`, `restart`, `load` (hand off to the Worker), the `view*` commands
+(server edicts and the client's models) and every server handler that opens with
+`cmdForwardToServer()`.
 
 ### Split rules
 
 1. **One registrar per module.** `svInit`, `hostInitCommands`, `netInit`,
    `drawInit` and `scrInit` stay whole and list their handlers in today's
-   order. No per-file register functions.
+   order. No per-file register functions. Stage 4 relaxes this for
+   `hostInitCommands`, which it splits by realm.
 2. **State lives with its writers.** An importer can't assign an exported
    `let`. Keep the writers together, or export a function from the owner
    (`svInvalidateCandidates`). Add no calls inside per-entity loops and no
@@ -259,7 +274,8 @@ or `sv` use; check them again in PR 7.
    imports its file. Stage 2 removes the wiring ones; keep it that way.
 4. **No new cycle.** Evaluation order changes with the files, so a cycle can
    now hit a temporal dead zone.
-5. **Move, don't rewrite.** Function bodies don't change, apart from rule 2.
+5. **Move, don't rewrite.** Function bodies don't change, apart from rule 2 and the
+   injected reads in [the table below](#host-imports-from-below).
    Review with `git diff --color-moved=dimmed-zebra`.
 6. **`clStuffTextIsLocal` moves whole**, with its tests.
 
@@ -272,7 +288,8 @@ module owns, so none of them is in `host/`. The rest:
 | Importer | Symbols | Fix | PR |
 | --- | --- | --- | --- |
 | `vm/`, `server/` | `server_defs` constants | `sim/edict_constants` | 3 |
-| `server/` | `server_defs` state and cvars | `server/state`, `server/rules_cvars` | 4 |
+| `server/` | `server_defs` state | `server/state` | 4 |
+| `server/`, `ui/`, `games/` | `server_defs` rule cvars | `sim/rules_cvars` | 4 |
 | `sim/model/alias` | `gameClientState` | a loader record in `sim/model/`, filled by compose | 2 |
 | `vm/edict` | `localServerCommand` (not in stage 2's plan) | a member of stage 2's `edict` deps record | 2 |
 | `server/sv_main` | `ca_dedicated`, `clientHostState` | `dedicated()` in `sv_main`'s record | 2 |
@@ -280,7 +297,8 @@ module owns, so none of them is in `host/`. The rest:
 | `server/{sv_main,sv_phys,player}` | `hostTiming` | `sim/frame_clock.ts`; `client/` reads it too | 5 |
 | `server/{sv_main,player}`, `host_cmd`, both `games/*/game` | `hostState.svPlayer` | its own export in `server/state`, not a field of `sv`, which `svClearServer` resets; the rest of `hostState` stays | 5 |
 | `game-api/game_module` | type `AgentGame` | move the interface to `game-api/` | 5 |
-| `server/host_frame`, `server/host_cmd` | `client_port`, `local_server`, `local_player`, `game_client`, `engine_init`, `error` | the files move to `host/` | 6, 7 |
+| `server/server_frame` | `localClient`, the autosave check | members of `server_frame`'s record, filled in `src/wire/` | 6 |
+| `server/host_frame`, `server/host_cmd` | `client_port`, `local_server`, `local_player`, `game_client`, `engine_init`, `error` | the rest of the two files moves to `host/` | 6, 7 |
 
 **`sv` and the client.** `client/cl_main` (lines 223, 782) and
 `client/predict/cl_pred` (line 1986) read `sv.active`. Once `sv` is in
@@ -324,9 +342,16 @@ row for it in `tools/layer_graph.js` is deleted.
 
 ## Rule cvars
 
-The HUD and menus also read `skill`, `teamplay` and `coop`. With them in
-`server/`, the page's `ui/` and `games/` import `server/`, which the layers
-allow. `sim/` is the alternative if stage 4 wants the page free of it.
+The HUD and menus read `skill`, `teamplay` and `coop`, so the rule cvars go in
+`sim/rules_cvars.ts` and `ui/` never imports `server/`
+([decision 4](#owner-decisions-2026-12-13)). Registration stays where it is.
+
+- Stage 7 reads `max_edicts` on a page that runs no server. The same rule
+  applies: its declaration moves from `server/` to `sim/`, and `svInit` still
+  registers it.
+- `games/` is not fully free of `server/`: the two game modules import
+  `server/builtins/pr_cmds` today, and PR 5 adds `svPlayer` from
+  `server/state` to them. Both are server-side game hooks.
 
 ## Provisional names
 
@@ -336,7 +361,7 @@ The layout freeze marked 14 names provisional. All end here.
 | --- | --- | --- |
 | `server/sv_main` | split | see [target files](#target-files) |
 | `server/host_cmd` | split | `host/commands/` |
-| `server/host_frame` | split | `host/` |
+| `server/host_frame` | split | `host/`, `server/server_frame` |
 | `client/net/cl_parse` | split | `client/net/parse/` |
 | `net/net_main` | split | `net/` |
 | `ui/gl_screen` | split | `ui/screen/` |
@@ -406,9 +431,9 @@ and PR 11 deletes `services.ts`.
 | 1 | One `STEPSIZE`. May run before stage 2 ends, between its PRs | benches |
 | 2 | Inject the five remaining upward reads ([table](#host-imports-from-below)) | snapshot lines added, smoke |
 | 3 | **Move:** `server_defs` constants to `sim/edict_constants` | benches, snapshot |
-| 4 | **Move:** `server_defs` state and cvars to `server/`; delete it | benches, room tools, dev tools tests, smoke |
+| 4 | **Move:** `server_defs` state to `server/`, rule cvars to `sim/`; delete it | benches, room tools, dev tools tests, smoke |
 | 5 | **Move:** `frame_clock`, `svPlayer`, `AgentGame`; `sim`, `vm`, `game-api` rows | benches |
-| 6 | **Split:** `host_frame` into `host/` | snapshot, benches, room tools, registration order, smoke |
+| 6 | **Split:** `host_frame` into `host/` and `server/server_frame`, injecting `localClient` and the autosave check | snapshot lines added, benches, room tools, registration order, smoke |
 | 7 | **Split:** `host_cmd` into `host/commands/`; `server` row | registration order ([gate](#gate)), smoke |
 | 8 | **Split:** `net/rooms` out of `net_main` | `net_main_test`, smoke |
 | 9 | **Split:** the rest of `net_main` | `deno task netplay`, room tools, registration order, smoke |
@@ -437,15 +462,13 @@ reordered if a conflict calls for it.
   `load(...)`, and `deno check` doesn't cover the `.js` ones; 82 files name
   `server_defs`. Grep for every old path.
 - **Hot paths.** Accumulators and parse flags must not gain calls per entity.
-- **Stage 4 overlap.** Stage 4 builds on `host/server_frame`, `host/frame` and
-  `host/commands/`. If it starts before PR 18, the two serialise on the same
+- **Stage 4 overlap.** Stage 4 builds on `server/server_frame`, `host/frame`
+  and `host/commands/`. If it starts before PR 18, the two serialise on the same
   files. Its design
-  ([#1144](https://github.com/phughesmcr/icaro-engine/pull/1144), open) differs
-  in two places. It suggests `localServer().inThread` where PR 2 adds
-  `serverInThread`; PR 2's reads `sv.active` itself, so it needs no claim about
-  the Worker view, and stage 4 deletes either one. It also hopes for server
-  command handlers that register without the page's forwarders; this stage
-  splits by domain only, so that separation stays in stage 4.
+  ([#1144](https://github.com/phughesmcr/icaro-engine/pull/1144), open)
+  suggests `localServer().inThread` where PR 2 adds `serverInThread`. PR 2's
+  reads `sv.active` itself, so it needs no claim about the Worker view, and
+  stage 4 deletes either one.
 - **Stage 5 overlap.** It removes most protocol readers from `client/net/parse/`
   and unifies `pmove`. The split keeps NetQuake and Fitz code in their own
   functions so deletion stays easy.
@@ -467,3 +490,10 @@ Other modules over 900 lines, which the plan doesn't name: `fx/particle_script`,
    bots need a server query.
 3. **The eight unsplit provisional files are renamed now**, with the names under
    [provisional names](#provisional-names).
+4. **The rule cvars go in `sim/`**, so the page's `ui/` and `games/` don't
+   import `server/` for them. Stage 7's page-side `max_edicts` follows.
+5. **The server tick goes straight to `server/server_frame.ts`**, with
+   `localClient` and the autosave check injected, so stage 4 doesn't move it
+   again.
+6. **Stage 4 splits the command registrar by realm** in its own PR. Stage 3
+   keeps one registrar and leaves one realm per file.
