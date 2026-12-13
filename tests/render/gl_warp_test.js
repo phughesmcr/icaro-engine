@@ -1,4 +1,4 @@
-// gl_warp.ts: splitting the sky texture into layers, and polygon bounds.
+// warp.ts: splitting the sky texture into layers, and polygon bounds.
 import { assertEqual } from "../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.

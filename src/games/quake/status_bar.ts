@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 // Origin: WinQuake/sbar.c; WinQuake/sbar.h; QW/client/sbar.c; QuakeSpasm Quake/sbar.c; Ironwail Quake/sbar.c; Ironwail Quake/gl_model.c
 // status bar / HUD code
-// The modern HUD (hudstyle 1 and 2, Ironwail) is sbar2.ts; what the two bars
-// share is sbar_common.ts.
+// The modern HUD (hudstyle 1 and 2, Ironwail) is status_bar_alt.ts; what the two bars
+// share is status_bar_common.ts.
 
 import { cmdAddCommand, cmdArgv } from "../../console/cmd.ts";
 import { skill, teamplay } from "../../host/server_defs.ts";
@@ -138,7 +138,7 @@ export function sbarChanged(): void {
 /** @see WinQuake/sbar.c Sbar_Init */
 export function sbarInit(): void {
   drawSetExternals({ sbarChanged });
-  // not at import: the other games' HUDs are loaded too (client_games.ts)
+  // not at import: the other games' HUDs are loaded too (client_registry.ts)
   inputRegisterPort({ sbarGetFootprint: sbarGetFootprint });
 
   for (let i = 0; i < 10; i++) {

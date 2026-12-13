@@ -1,6 +1,6 @@
 /**
  * Reads a progs.dat or csprogs.dat into tables, without touching a VM. C casts
- * the loaded file to its structs (pr_edict.c PR_LoadProgs); pr_edict.ts
+ * the loaded file to its structs (pr_edict.c PR_LoadProgs); edict.ts
  * installs the tables this returns in the active VM.
  *
  * Origin: WinQuake/pr_edict.c; Ironwail Quake/pr_edict.c
@@ -161,10 +161,10 @@ export function prVersionError(header: DPrograms): string | null {
 /**
  * Not in C, which trusts these: why the header doesn't fit a file of size
  * bytes, or null if it does. Every lump it names must lie in the file, an
- * edict's fields must be addressable (16 bits, pr_exec.ts) and hold the system
+ * edict's fields must be addressable (16 bits, exec.ts) and hold the system
  * fields (EntVars), and the globals must hold the parms and the system
  * globals (GlobalVars). The engine reads and writes both without checking.
- * A program built for another engine's header (pr_layout.ts) is made to fit
+ * A program built for another engine's header (layout.ts) is made to fit
  * those two, so only the profile's own is held to their sizes (fixedLayout).
  */
 export function prHeaderError(
@@ -280,7 +280,7 @@ function prParseStatements(
 /**
  * Rewrites the statements of a program with FTE's opcodes (version 7) for the
  * interpreter, and returns the message of the first one it can't run, or null.
- * Opcodes whose meaning differs from id's get Icaro's own (OPX_*, pr_comp.ts);
+ * Opcodes whose meaning differs from id's get Icaro's own (OPX_*, opcodes.ts);
  * the interpreter's version 6 cases stay as they are. Deliberate deviation:
  * FTE's stack opcodes (OP_PUSH, OP_POP), its Hexen 2 state ops (OP_CSTATE,
  * OP_CWSTATE), OP_GADDRESS, OP_UNUSED and any number past FTE's last one are

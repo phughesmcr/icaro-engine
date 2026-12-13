@@ -127,7 +127,7 @@ function rStandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
   }
 
   const material = standin.material;
-  // entity alpha scales the source's threshold by its opacity (gl_entalpha.ts)
+  // entity alpha scales the source's threshold by its opacity (entity_alpha.ts)
   const alphaTest = cutout === true && source.opacity > 0 ?
     source.alphaTest / source.opacity :
     source.alphaTest;

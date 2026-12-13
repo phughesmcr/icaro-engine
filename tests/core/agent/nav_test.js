@@ -5,7 +5,7 @@
 // sanity. The teleporter is on another map, TELEPORT_MAP. Build time is
 // tools/bench/nav_bench.js's.
 
-// nav.ts first: it must load on its own, as the browser and tools use it
+// walk_grid.ts first: it must load on its own, as the browser and tools use it
 import { assert } from "../../support/assert.js";
 const nav = await import("../../../apps/headless/agent/walk_grid.ts");
 const { comEnsureFile } = await import("../../../src/fs/game_files.ts");

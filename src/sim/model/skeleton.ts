@@ -1,7 +1,7 @@
 /**
  * The data of a skinned (bone-weighted) mesh model, and the small matrix
- * routines the IQM loader (`mod_iqm.ts`) builds it with. An MD5 replacement
- * (`render/gl_md5.ts`) fills in the same `SkelModel`, so one GPU skinning path
+ * routines the IQM loader (`iqm.ts`) builds it with. An MD5 replacement
+ * (`src/render/model/md5_mesh.ts`) fills in the same `SkelModel`, so one GPU skinning path
  * draws both.
  *
  * Matrices are 3x4 row-major in flat `Float32Array`s, 12 floats each

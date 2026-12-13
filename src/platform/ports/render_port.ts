@@ -1,6 +1,6 @@
 // Origin: Icaro
 // The Renderer port (docs/design/engine-interfaces.md, sections 2.1 to 2.4). Types
-// only: core/ defines the port and the client fills it; the three.js
+// only: the core layer defines the port and the client fills it; the three.js
 // implementation (src/render/renderer.ts) reads only these types. The
 // types are structural, so the client's own objects satisfy them without core
 // importing game code.
@@ -66,7 +66,7 @@ export interface GLPic {
   image?: D2DImage;
 }
 
-/** Structural view of `RefDef` (render.ts); `rRefdef` satisfies it. */
+/** Structural view of `RefDef` (refresh.ts); `rRefdef` satisfies it. */
 export interface RefDef {
   readonly vrect: { x: number; y: number; width: number; height: number };
   vrectScale: number;
@@ -233,7 +233,7 @@ declare const gpuTexture: unique symbol;
 /**
  * Brand for GPU objects core stores: the uploader mints it, so a renderer
  * texture only becomes a handle at the upload sites. Core looks inside only
- * in `modClearAll` (`model.ts`), which disposes a model's textures and drops
+ * in `modClearAll` (`load.ts`), which disposes a model's textures and drops
  * a brush texture's fullbright layer. With `src/render/definitions.ts` in the
  * program, the handle is a three.js texture (`GpuTextureSlots`) the renderer
  * reads without a cast.
@@ -290,7 +290,7 @@ export interface ModelUploader {
   /** Builds packed vertex pose streams and triangle-strip/fan command lists for an alias model. */
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
   /**
-   * Gives a skeletal model's header (an IQM's, built by `mod_iqm.ts`) its
+   * Gives a skeletal model's header (an IQM's, built by `iqm.ts`) its
    * skin and its culling sphere.
    */
   loadSkelModel(mod: Model, hdr: AliasHdr): void;
@@ -353,7 +353,7 @@ export interface ParticleSink {
   blobExplosion(org: Float32Array): void;
   lavaSplash(org: Float32Array): void;
   teleportSplash(org: Float32Array): void;
-  /** DarkPlaces rain or snow in a box (part_script.ts) */
+  /** DarkPlaces rain or snow in a box (particle_script.ts) */
   particleWeather(
     mins: Float32Array,
     maxs: Float32Array,
@@ -392,7 +392,7 @@ export interface ViewBuffers {
   labels: Uint16Array;
 }
 
-/** The port the host and client call. core/ defines it; render/ implements it. */
+/** The port the host and client call. the core layer defines it; render/ implements it. */
 export interface Renderer {
   /**
    * clHostRegister: binds the client's frame and world once (2.1, 2.2).
@@ -437,7 +437,7 @@ export interface Renderer {
   shutdown(): void;
 }
 
-/** Filled by the client before sUpdate (cl_host.ts updateAudio). */
+/** Filled by the client before sUpdate (client_setup.ts updateAudio). */
 export interface SoundListener {
   readonly origin: Float32Array; // [3]
   readonly forward: Float32Array; // [3]

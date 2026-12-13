@@ -2,7 +2,7 @@
 // host_cmd.ts and cmd.ts against the engine client without hostInit: the
 // client's cls and cl, with every call a no-op. A test passes the client
 // calls it exercises (clSendCmd, clEstablishConnection, ...) in
-// `overrides`, as cl_main.ts and cl_demo.ts registered them at load before
+// `overrides`, as cl_main.ts and demo.ts registered them at load before
 // the port. This module imports only client.ts, so it changes no test's
 // module order.
 

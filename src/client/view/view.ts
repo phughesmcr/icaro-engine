@@ -439,7 +439,7 @@ const cshiftSlime = { destcolor: [0, 25, 5], percent: 150 };
 const cshiftLava = { destcolor: [255, 80, 0], percent: 150 };
 
 export const v_gamma = new Cvar("gamma", "1", true, false, URL_SAFE);
-/** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.ts applies both. */
+/** QuakeSpasm gl_vidsdl.c vid_contrast; gamma.ts applies both. */
 export const v_contrast = new Cvar("contrast", "1", true, false, URL_SAFE);
 
 const gammatable = new Uint8Array(256);
@@ -608,7 +608,7 @@ export function vSetContentsColor(contents: number): void {
 
 /**
  * view.c V_CalcPowerupCshift. The item bits' tints are the game's
- * (GameClient.powerupCshift; Quake: cl_game.ts).
+ * (GameClient.powerupCshift; Quake: client.ts).
  * @see WinQuake/view.c V_CalcPowerupCshift
  */
 function vCalcPowerupCshift() {

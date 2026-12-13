@@ -249,7 +249,7 @@ Deno.test("a liquid is looked for as #name, with no fullbright layer", async () 
 });
 
 // Runs fn, logging every loose-file request: fetch in the browser,
-// Deno.readFile under Deno (pak.ts comPreloadLooseFile)
+// Deno.readFile under Deno (game_files.ts comPreloadLooseFile)
 async function withRequestLog(fn) {
   const realFetch = globalThis.fetch;
   const realReadFile = Deno.readFile;

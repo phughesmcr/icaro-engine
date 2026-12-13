@@ -1,7 +1,7 @@
 // Client prediction against the NetQuake server's player physics.
 //
 // The differential tests run the server's own svClientThink / svWalkMove
-// (sv_user.ts, sv_phys.ts) and the client's clPredictUsercmd in
+// (player.ts, sv_phys.ts) and the client's clPredictUsercmd in
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 

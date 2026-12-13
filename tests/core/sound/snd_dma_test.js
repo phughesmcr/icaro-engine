@@ -1,4 +1,4 @@
-// snd_dma.ts: interrupted sounds and static sound combining.
+// output.ts: interrupted sounds and static sound combining.
 import { assert, assertEqual } from "../../support/assert.js";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 

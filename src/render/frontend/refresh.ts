@@ -12,7 +12,7 @@ export const TOP_RANGE = 16; // soldier uniform colors
 export const BOTTOM_RANGE = 96;
 
 // Deliberate deviation, from QuakeSpasm/Ironwail (gl_rmain.c): not in id's
-// Quake. Plain objects, as glquake.ts's cvars are, so importers in an import
+// Quake. Plain objects, as definitions.ts's cvars are, so importers in an import
 // cycle never meet a class in its TDZ; gl_rmain.ts rInit registers them.
 // QS and Ironwail default r_lerpmodels and r_lerpmove to 1 (Ironwail
 // archives them); here they default to 0, so the game looks as id's does
@@ -132,7 +132,7 @@ export const rRefdef = new RefDef();
 // Registered by SCR_Init (GLQuake never registered it; QuakeSpasm does in
 // gl_rmisc.c R_Init). QuakeSpasm and Ironwail default to 1; only Ironwail
 // archives it. 0 keeps GLQuake's unwarped view. 1 is Ironwail's screen warp
-// (gl_screenwarp.ts), above 1 its FOV wobble, QuakeSpasm's only mode
+// (screen_warp.ts), above 1 its FOV wobble, QuakeSpasm's only mode
 // (gl_rmain.ts rSetupFrame). Quake Info Pool's bug list #143 asks for the
 // warp by default. Deviation: QuakeSpasm's 1 is the FOV wobble, which is 2
 // here. Registered by the client, not the renderer, so a host with no

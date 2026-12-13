@@ -1,8 +1,8 @@
 // Origin: FTEQW engine/client/pr_clcmd.c; FTEQW engine/client/pr_csqc.c
 /**
  * The client program's audio builtins that FTEQW has and QSS has not:
- * `queueaudio` and `getqueuedaudiotime` (snd_stream.ts) and `setup_reverb`
- * (snd_reverb.ts). All three are bound by name.
+ * `queueaudio` and `getqueuedaudiotime` (stream.ts) and `setup_reverb`
+ * (reverb.ts). All three are bound by name.
  *
  * The data and the reverb's properties are read from the program's memory by
  * a pointer, as FTEQW does. A version 6 program's memory is its string table,
@@ -59,7 +59,7 @@ function csqcReadPointer(
  * frames) plays frames of samples after what is already queued. type is 8
  * (unsigned bytes), -8, -16 (signed, little-endian) or 288 (floats). Returns 1,
  * -1 for a bad rate, channel count or frame count, -2 for a type that is not
- * supported, and 0 when the queue is full (a deviation, see snd_stream.ts).
+ * supported, and 0 when the queue is full (a deviation, see stream.ts).
  * @see FTEQW engine/client/pr_clcmd.c PF_cl_queueaudio
  */
 function pfQueueaudio(): void {
@@ -105,7 +105,7 @@ function pfGetqueuedaudiotime(): void {
 
 /**
  * setup_reverb (by name): (float slot, void *properties, int size) sets what
- * a slot sounds like, from the EAX reverb struct (snd_reverb.ts); a size
+ * a slot sounds like, from the EAX reverb struct (reverb.ts); a size
  * under the struct's leaves the rest zero, and a size over it is cut. A slot
  * past 1023 is ignored. Pick the slot with SetListener's fifth argument.
  * @see FTEQW engine/client/pr_csqc.c PF_cs_setupreverb

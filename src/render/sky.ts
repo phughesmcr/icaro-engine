@@ -4,13 +4,13 @@
 // gl_rmain.ts draws it behind the sky surfaces.
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
-// The skyfog part of skyNewMap is skyParseSkyfog in gl_fog.ts, and the
-// scrolling sky is drawn by rDrawSkyChain in gl_skychain.ts, which also draws
+// The skyfog part of skyNewMap is skyParseSkyfog in fog.ts, and the
+// scrolling sky is drawn by rDrawSkyChain in sky_chain.ts, which also draws
 // the box: Ironwail's cubemap path (R_DrawBrushModels_SkyCubemap) samples the
 // box on the sky surfaces themselves.
 //
 // Deliberate deviations from Ironwail:
-// - The faces are fetched on demand (pak.ts defers image files), so the box
+// - The faces are fetched on demand (game_files.ts defers image files), so the box
 //   appears once they arrive; the scrolling sky shows until then.
 // - Ironwail draws faces that aren't all square and the same size as six
 //   separate box sides. The rerelease add-ons ship only square, same-size
@@ -406,7 +406,7 @@ function skyVectorAngles(
 }
 
 /**
- * The skybox part: r_skyfog is registered by fogInit (gl_fog.ts)
+ * The skybox part: r_skyfog is registered by fogInit (fog.ts)
  * @see Ironwail Quake/gl_sky.c Sky_Init
  */
 export function skyInit(): void {

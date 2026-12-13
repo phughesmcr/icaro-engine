@@ -4,7 +4,7 @@
 // move's prediction was from the server, and how far each other player moved
 // between snapshots. A script in the client's process imports read(); a dev
 // session calls dev("netplay", "read"). Read-only. Nothing the game or the
-// room server loads may import src/app/dev/.
+// room server loads may import apps/headless/dev/.
 
 import {
   clPlayermoves,

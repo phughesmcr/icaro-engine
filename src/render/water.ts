@@ -6,7 +6,7 @@
 // Lit water and brush liquids: QuakeSpasm Quake/r_world.c
 // R_DrawTextureChains_Water, Ironwail Quake/r_brush.c R_DrawBrushModels_Water
 //
-// Split out of gl_rsurf.ts: liquid materials, the world's water batches
+// Split out of world_surfaces.ts: liquid materials, the world's water batches
 // (rBuildWaterBatches, rUpdateWaterBatches, rClearWaterBatches) and brush
 // entities' liquids (rBuildBrushLiquids, rUpdateBrushLiquids).
 
@@ -71,7 +71,7 @@ import {
 } from "./lightmap.ts";
 
 /**
- * r_litwater (QuakeSpasm/Ironwail gl_rmain.c, registered in gl_rmisc.ts): when
+ * r_litwater (QuakeSpasm/Ironwail gl_rmain.c, registered in startup.ts): when
  * the map has lit water (Model haslitwater), its lightmapped liquid faces
  * are drawn with their lightmaps, as Ironwail's WORLDSHADER_WATER does: the
  * texture coordinates warp, the lightmap's don't. With 0, or on a map whose
@@ -148,7 +148,7 @@ const _brushWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 //
 // QS reparses the worldspawn in R_NewMap and its cvar callbacks override the
 // map's values when a cvar is set. This port's cvars have no callbacks and
-// rNewMap is in gl_rmisc.ts, so the values are parsed lazily after
+// rNewMap is in startup.ts, so the values are parsed lazily after
 // glBuildLightmaps (which rNewMap calls) and a cvar is applied once its value
 // changes.
 //
@@ -464,7 +464,7 @@ function _getWaterMesh(
 // emitWaterPolysQuake
 //
 // Builds water geometry with warped UVs in Quake coordinate space.
-// Unlike gl_warp.ts version, keeps coordinates in Quake space to match
+// Unlike warp.ts version, keeps coordinates in Quake space to match
 // the world geometry and camera setup.
 
 function emitWaterPolysQuake(
@@ -515,7 +515,7 @@ function emitWaterPolysQuake(
         uvArr.push(os, ot); // unwarped s/t; the shader adds the turbulence
         if (lmArr !== null) {
           // buildSurfaceDisplayList's lightmap coordinates: os/ot are the
-          // texture's s/t without the vecs[3] offset (gl_warp.ts
+          // texture's s/t without the vecs[3] offset (warp.ts
           // subdividePolygon, as in C)
           // a DECOUPLED_LM face's coordinates come from the position
           const lm = fa.lmvecs;
@@ -850,7 +850,7 @@ export function rWaterSurfaceGeometry(
         uvs[v * 2] = os;
         uvs[v * 2 + 1] = ot;
         if (lmUvs !== null) {
-          // os/ot are the texture's s/t without the vecs[3] offset (gl_warp.ts
+          // os/ot are the texture's s/t without the vecs[3] offset (warp.ts
           // subdividePolygon, as in C)
           const ls = lm == null ?
             os + sOffset :

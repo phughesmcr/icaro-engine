@@ -47,7 +47,7 @@ const OUTLINE = 1;
 
 /**
  * Lighting normals: for each direction (x, y, z in -1..1) the index of the
- * engine's table of 162 normals (rAvertexNormals, anorm_dots.ts) that comes
+ * engine's table of 162 normals (rAvertexNormals, normal_dots.ts) that comes
  * closest to it, found once by comparing the table with each direction.
  */
 const NORMALS = [

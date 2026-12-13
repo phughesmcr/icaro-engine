@@ -314,7 +314,7 @@ const MOD_TITLES: Record<string, string> = {
   rogue: "Dissolution of Eternity",
 };
 
-/** The Levels and Mods menus' titles (menu_maps.ts). */
+/** The Levels and Mods menus' titles (maps.ts). */
 export const quakeMapsMenu: MapsMenuGame = {
   recheck: mLibreQuakeRecheck,
   baseHeading: () =>

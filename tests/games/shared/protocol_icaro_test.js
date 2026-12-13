@@ -476,7 +476,7 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
 
 /**
  * Runs svReadClientMessage over one client message holding what `write`
- * puts in, queued on a loopback socket (net_loop.ts) as a local client's
+ * puts in, queued on a loopback socket (loopback.ts) as a local client's
  * would be. Returns [its result, the client].
  */
 function serverRead(write) {

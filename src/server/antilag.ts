@@ -1,8 +1,8 @@
 // Origin: Icaro
 /**
  * Hitscan lag compensation. A PROTOCOL_ICARO revision 6 move carries the
- * time its frame drew other players at (cl_lerp.ts `clLerpTime`, on the
- * server's clock). While the move runs (sv_user.ts `svRunCmd`), a
+ * time its frame drew other players at (lerp.ts `clLerpTime`, on the
+ * server's clock). While the move runs (player.ts `svRunCmd`), a
  * `traceline` or `aim` that ignores the player who sent it finds the other
  * players where that frame drew them, from a history of where the server
  * sent them each tick, so a shot that was on target on screen hits.
@@ -184,7 +184,7 @@ export function svAntilagActive(ent: Edict | null): boolean {
 
 /**
  * Works out each player's origin at the view time, lerped between the ticks
- * either side as cl_lerp.ts clLerpPlayer does: not over 100 units on an
+ * either side as lerp.ts clLerpPlayer does: not over 100 units on an
  * axis, and where it is now if it wasn't sent at the tick after.
  */
 function svAntilagPrepare(): void {

@@ -53,7 +53,7 @@ import {
 //
 // Web-only addition, no Quake equivalent. Phone and tablet players have no
 // console, so Options > Advanced lists pages of the player-facing cvars
-// (menu_cvars.ts) that they could otherwise only set there. Each row shows the
+// (cvars.ts) that they could otherwise only set there. Each row shows the
 // cvar's value; changes go through cvarSetValue like a console change, so the
 // archived ones are saved with the config. Long pages scroll like the Keys
 // menu, with "more" rows that a tap pages.

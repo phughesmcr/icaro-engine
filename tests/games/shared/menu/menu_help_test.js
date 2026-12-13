@@ -74,7 +74,7 @@ function mainCursor() {
   return (Number(dot.split(",")[1]) - 32) / 20;
 }
 
-// gl_draw.ts sizes the 2D screen from window; the menu is left closed
+// draw.ts sizes the 2D screen from window; the menu is left closed
 function withMenu(fn) {
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

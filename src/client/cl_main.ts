@@ -366,7 +366,7 @@ export function clDisconnect(retry = false): void {
   clShutdownCSProgs();
   cvarRestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
-  // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
+  // Deviation (web-only, no C equivalent; see reconnect.ts): tell a lost
   // connection (the transport died, netGetMessage/netSend* flagged the
   // socket) from a deliberate disconnect. A lost one is retried; anything
   // else (the disconnect command, a kick, a new connect, hostError on a live
@@ -464,7 +464,7 @@ export async function clEstablishConnection(
   clDisconnect(quiet);
 
   // Web-only: a connect the player asked for replaces any reconnect in
-  // progress. quiet is the reconnect's own retry (cl_reconnect.ts): the
+  // progress. quiet is the reconnect's own retry (reconnect.ts): the
   // drivers and this function then skip the menu pages shown on failure.
   if (quiet === false) {
     clrCancel();
@@ -593,7 +593,7 @@ export async function clEstablishConnection(
   cls.state = ca_connected;
   clClearSignons(); // need all the signon messages before playing
 
-  // Web-only: remember the address for cl_reconnect.ts (remote servers only)
+  // Web-only: remember the address for reconnect.ts (remote servers only)
   clrConnected(host);
   return true;
 }
@@ -1033,7 +1033,7 @@ function clLinkPacketEntities(frac: number): void {
     _peCurSeq = seq;
   }
 
-  // at cl_lerp.ts's render time, between the snapshots each side of it
+  // at lerp.ts's render time, between the snapshots each side of it
   const toPack = clLerpPacket(clLerpToSequence());
   const fromPack = toPack === null ? null : clLerpPacket(clLerpFromSequence());
   const lerpFrac = clLerpFrac();
@@ -1127,7 +1127,7 @@ function clLinkPacketEntities(frac: number): void {
 
       // No LERP_RESETANIM here (QS sets it at a model change): the
       // loop in clRelinkEntities clears ent.model whenever a packet
-      // arrives, so this runs for every packet. gl_mesh.ts
+      // arrives, so this runs for every packet. mesh.ts
       // rSetupAliasFrame resets the lerp when the model really changes.
     }
 
@@ -1256,7 +1256,7 @@ function clLinkPacketEntities(frac: number): void {
     // Mark as updated this frame
     ent.msgtime = cl.mtime[0];
 
-    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    // the program's deltalisten listener draws it instead (delta.ts)
     if (
       clState.csqcDeltaUpdate !== null &&
       clState.csqcDeltaUpdate(ent, s1.number)
@@ -1494,7 +1494,7 @@ function clLinkPlayers(frac: number): void {
     // Set origin from predicted/server position. The local player as the
     // view entity keeps the server origin that clSetPlayerInfo gave it
     // (unless it is drawn here, with the chase camera): vCalcIntermissionRefdef
-    // and the beams in cl_tent.ts read it. clSetPlayerInfo writes only the
+    // and the beams in temp_entities.ts read it. clSetPlayerInfo writes only the
     // local player's entity, so any other player, a camera on one included,
     // gets its origin here.
     if (origin !== ent.origin && (isView === false || chase || !isLocal)) {
@@ -1521,7 +1521,7 @@ function clLinkPlayers(frac: number): void {
       continue;
     }
 
-    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    // the program's deltalisten listener draws it instead (delta.ts)
     if (
       clState.csqcDeltaUpdate !== null &&
       clState.csqcDeltaUpdate(ent, j + 1)
@@ -1587,7 +1587,7 @@ export function clRelinkEntities(): void {
   const usePacketEntities = clGetValidSequence() !== 0;
 
   // Not in Ironwail: a remote PROTOCOL_ICARO server's players and packet
-  // entities are drawn at cl_lerp.ts's render time. clLerpPoint's frac
+  // entities are drawn at lerp.ts's render time. clLerpPoint's frac
   // still does for demos (the demo sets the pace), a server in step with us
   // (clServerInStep) and cl_nolerp.
   clLerpUpdate(
@@ -1677,7 +1677,7 @@ export function clRelinkEntities(): void {
       ent.angles[1] = bobjrotate;
     }
 
-    // the program's deltalisten listener draws it instead (cl_csqc_delta.ts)
+    // the program's deltalisten listener draws it instead (delta.ts)
     if (
       clState.csqcDeltaUpdate !== null && i !== cl.viewentity &&
       clState.csqcDeltaUpdate(ent, i)
@@ -1793,7 +1793,7 @@ export function clReadFromServer(): number {
     ret = clGetMessage();
 
     if (ret === -1) {
-      // Deviation (web-only, see cl_reconnect.ts): a connection lost to a
+      // Deviation (web-only, see reconnect.ts): a connection lost to a
       // remote server (iOS froze the page, Wi-Fi to cellular) is retried
       // instead of ending in hostError. clDisconnect starts the retries.
       if (
@@ -1939,12 +1939,12 @@ function clViewposF(): void {
 export function clInit(): void {
   szAlloc(cls.message, 1024);
 
-  // for cl_input.ts, cl_demo.ts and cl_parse.ts, which don't import this one
+  // for input.ts, demo.ts and cl_parse.ts, which don't import this one
   clState.clDisconnect = clDisconnect;
   clState.clClearState = clClearState;
   clState.clSignonReply = clSignonReply;
 
-  // Web-only: reconnect after a lost connection (cl_reconnect.ts)
+  // Web-only: reconnect after a lost connection (reconnect.ts)
   clrInit({
     connect: async (host: string) => {
       const ok = await clEstablishConnection(host, true);
@@ -2024,13 +2024,13 @@ export function clInit(): void {
   cmdAddCommand("timedemo", clTimeDemoF);
 }
 
-// These are imported from cl_input.ts -- declared as stubs for now
-// to avoid circular dependency issues. They will be replaced when cl_input.ts is loaded.
+// These are imported from input.ts -- declared as stubs for now
+// to avoid circular dependency issues. They will be replaced when input.ts is loaded.
 function clInitInput() {
   clInitInputImpl();
 }
 
-// The game's temp entities (protocol.tempEntities; Quake: cl_tent.ts) and
+// The game's temp entities (protocol.tempEntities; Quake: temp_entities.ts) and
 // menus (its GameClient; Quake: menu.ts). None before clHostRegister.
 
 /**
@@ -2051,21 +2051,21 @@ function clUpdateTEnts() {
   if (te !== null) te.update();
 }
 
-/** Web-only menu_join.ts mShouldReturnOnError */
+/** Web-only join.ts mShouldReturnOnError */
 function mShouldReturnOnError() {
   const client = gameClientState.client;
   return client !== null && client.shouldReturnOnError();
 }
 
-/** Web-only menu_join.ts mConnectionError */
+/** Web-only join.ts mConnectionError */
 function mConnectionError(reason: string): void {
   const client = gameClientState.client;
   if (client !== null) client.connectionError(reason);
 }
 
-// clStopPlayback and clStopF: imported from cl_demo.ts
+// clStopPlayback and clStopF: imported from demo.ts
 
-// Forward declarations for cvars and functions defined in cl_input.ts
+// Forward declarations for cvars and functions defined in input.ts
 import {
   cl_alwaysrun,
   cl_anglespeedkey,

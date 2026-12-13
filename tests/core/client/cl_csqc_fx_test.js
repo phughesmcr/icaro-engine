@@ -1,4 +1,4 @@
-// CSQC's effects and sound (cl_csqc_fx.ts): sound and its kin, the listener,
+// CSQC's effects and sound (effects.ts): sound and its kin, the listener,
 // light styles, dynamic lights, particles by effect number and the te_*
 // builtins. The program is built by synthetic_progs.js and the builtins are
 // called through the client VM's table, as the interpreter does; the engine

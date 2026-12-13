@@ -2,16 +2,16 @@
 // R_MirrorChain (gl_rsurf.c) and the mirror texture's name from R_NewMap
 // (gl_rmisc.c).
 //
-// Split out of gl_rsurf.ts: the world's mirror surfaces, collected by
-// rBuildWorldMeshes (gl_world_meshes.ts), disposed by rClearMirrors and
-// drawn by gl_rmirror.ts.
+// Split out of world_surfaces.ts: the world's mirror surfaces, collected by
+// rBuildWorldMeshes (world_meshes.ts), disposed by rClearMirrors and
+// drawn by mirror.ts.
 
 import * as THREE from "three";
 import { rState } from "./render_state.ts";
 import type { MSurface, Texture } from "../sim/model/types.ts";
 import type { QuakeTexture } from "./definitions.ts";
 
-/** A world mirror surface (rBuildWorldMeshes), drawn by gl_rmirror.ts. */
+/** A world mirror surface (rBuildWorldMeshes), drawn by mirror.ts. */
 export interface MirrorItem {
   surf: MSurface;
   geom: THREE.BufferGeometry;

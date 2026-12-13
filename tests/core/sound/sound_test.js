@@ -1,5 +1,5 @@
-// Sound with a fake AudioContext set up for the whole file (snd_dma.ts,
-// snd_mem.ts): the cache rate (pitch), channel limits and ambient silencing.
+// Sound with a fake AudioContext set up for the whole file (output.ts,
+// sample_cache.ts): the cache rate (pitch), channel limits and ambient silencing.
 
 import { assertEqual } from "../../support/assert.js";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
@@ -105,7 +105,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
     ambientSoundLevel: new Uint8Array([255, 0, 0, 0]),
   };
   const v = new Float32Array(3);
-  // the client's SoundListener (cl_frame.ts), with a one-leaf world
+  // the client's SoundListener (frame.ts), with a one-leaf world
   snd_dma.sSetListener({
     origin: v,
     forward: v,

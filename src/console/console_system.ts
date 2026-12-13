@@ -168,7 +168,7 @@ const defaultCvarStorage: CvarStorageAdapter = {
  * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to engine singletons
  * (`cmdState`, `cvarState`, `conState`, `keyState`, `keyLines`,
  * `keybindings`, `storagePort`, `clientHostState`, `gameClientState`,
- * `comArgsState`, and `pak.ts`).
+ * `comArgsState`, and `game_files.ts`).
  */
 export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   cmdState,

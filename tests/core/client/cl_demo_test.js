@@ -1,4 +1,4 @@
-// cl_demo.ts: demo playback, map fetches and pausing.
+// demo.ts: demo playback, map fetches and pausing.
 import { assertEqual, assertNear, assertThrows } from "../../support/assert.js";
 import { msgState } from "../../../src/net/msg_state.ts";
 

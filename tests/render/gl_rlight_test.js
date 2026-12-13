@@ -1,4 +1,4 @@
-// gl_rlight.ts: lightmaps, light styles and dynamic lights.
+// dynamic_light.ts: lightmaps, light styles and dynamic lights.
 import { assertEqual, assertNear } from "../support/assert.js";
 import { rState } from "../../src/render/render_state.ts";
 

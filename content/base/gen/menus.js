@@ -1,5 +1,5 @@
 // The base's menu, screen and intermission pictures (web-only tooling): the
-// loose gfx/*.lmp files menu.ts, gl_screen.ts and sbar.ts draw, other than the
+// loose gfx/*.lmp files menu.ts, gl_screen.ts and status_bar.ts draw, other than the
 // help pages (help.js). All drawn by code in palette indices of Quake's
 // palette (see raster.js); the text in them is the console font set large
 // (bigfont.js). Transparent pixels are index 255, so the pictures draw with

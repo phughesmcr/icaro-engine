@@ -6,7 +6,7 @@ import { conState } from "../../../src/console/console_state.ts"; // QuakeSpasm-
 
 // Bootstrap the client graph in its established safe import order.
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
 
 const THREE = await import("three");
 const common = await import("../../../src/console/print.ts");

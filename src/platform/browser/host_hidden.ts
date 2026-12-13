@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // Origin: Icaro
-// Keeps a room hosted in this browser (net_rtclobby.ts) running while its
+// Keeps a room hosted in this browser (rtc_lobby.ts) running while its
 // tab is hidden, or shown but starved of animation frames. The frame loop is
 // requestAnimationFrame (apps/web/src/main.ts), which stops in a hidden tab, so the
 // listen server stops and every joiner sees a frozen game. Measured in
@@ -34,7 +34,7 @@
 // while hosting (so the screen doesn't lock by itself), warns the host when
 // the room starts, and tells the joiners when the host's tab goes into the
 // background and when it comes back. Joiners also show their own notice when
-// the host goes quiet (cl_reconnect.ts), which covers a host that froze
+// the host goes quiet (reconnect.ts), which covers a host that froze
 // before it could say so.
 //
 // No browser global is touched at import time.
@@ -305,7 +305,7 @@ export function hostHiddenInit(frame: HostHiddenFrame): HostHiddenFrame {
 }
 
 /**
- * net_rtclobby.ts: a room hosted here was listed (true) or has ended
+ * rtc_lobby.ts: a room hosted here was listed (true) or has ended
  * (false).
  */
 export function hostHiddenSetHosting(on: boolean): void {

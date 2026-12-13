@@ -2,7 +2,7 @@
 // pak"; web-only tooling): the assets every game uses and only Icaro has,
 // mounted below every game's paks (src/fs/game_files.ts COM_AddEnginePak). Today
 // that is the main menu's Continue row. One pure function, like build.js: the
-// sources under base/engine/ in, the pak's bytes out. The same bytes on every
+// sources under content/base/engine/ in, the pak's bytes out. The same bytes on every
 // platform, so no CompressionStream (its output is the platform's zlib's).
 
 import { Pak_Write } from "../../../tools/formats/pak.js";
@@ -89,7 +89,7 @@ export function Picture_Parse(text) {
 }
 
 /**
- * sources: base/ as Base_ReadSources returns it; only ENGINE_SOURCE_PREFIX is
+ * sources: content/base/ as Base_ReadSources returns it; only ENGINE_SOURCE_PREFIX is
  * read. Returns the pak's bytes. Throws when a source is missing or
  * unexpected, or the pak is over ENGINE_PAK_BUDGET. It carries no
  * BASE_MODULE_FILE: it is mounted under every base, so the file would choose a

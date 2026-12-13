@@ -2,7 +2,7 @@
  * Inter-Quake Model (`.iqm`) loader: `iqmParseModel` reads the binary file
  * into a `SkelModel`, checking every offset and count against the file's
  * length before reading or allocating by it, and `modLoadIQMModel` makes the
- * model's `AliasHdr` from it, as `mod_alias.ts` does for an `.mdl`.
+ * model's `AliasHdr` from it, as `alias.ts` does for an `.mdl`.
  *
  * Deliberate deviations from FTE, which keeps each IQM mesh as a surface of
  * its own with its own skin:
@@ -369,7 +369,7 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
   }
 
   // The triangles. Every SkelModel winds as a .mdl does, clockwise from the
-  // front, which gl_skel.ts turns for Three.js. IQM files are normally
+  // front, which skeleton_draw.ts turns for Three.js. IQM files are normally
   // counter-clockwise (Blender's and OpenGL's convention); where the file has
   // normals, the side they are on decides, so a file written the other way
   // still faces out. (Deviation: FTE draws the triangles as filed.)

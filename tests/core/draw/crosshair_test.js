@@ -5,7 +5,7 @@
 import { assertEqual } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
 
 const draw = await import("../../../src/ui/draw.ts");
 const scr = await import("../../../src/ui/gl_screen.ts");

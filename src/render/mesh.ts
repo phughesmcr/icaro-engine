@@ -694,7 +694,7 @@ export function rSetupAliasFrame(
     posenum = 0;
   }
 
-  // Not in QS: something that sets e.model directly (view.ts, cl_tent.ts)
+  // Not in QS: something that sets e.model directly (view.ts, temp_entities.ts)
   // doesn't set LERP_RESETANIM, and the stored poses would index the old
   // model. Don't lerp across a model change, as QS's model-change sites do.
   if (e._lerphdr !== paliashdr) {
@@ -905,7 +905,7 @@ export function rGetAliasMaterial(
           skinned: paliashdr.md5 != null,
         }),
       );
-      // MF_HOLEY isn't applied here: rTranslatePlayerSkin (gl_playerskin.ts)
+      // MF_HOLEY isn't applied here: rTranslatePlayerSkin (player_skin.ts)
       // builds the translated skin fully opaque
       entity._playerSkinTexture = playerSkinTexture;
     }
@@ -1015,7 +1015,7 @@ const _aliasShadeVec = new Float32Array(3);
  * tan( fov / 2 ), so the gun keeps its shape instead of being stretched. The
  * cvar sets how much of that correction to apply. Ironwail defaults it to 1;
  * this port defaults to 0, GLQuake's unscaled gun. Ironwail registers it in
- * SCR_Init; here model.ts modInit does.
+ * SCR_Init; here load.ts modInit does.
  */
 
 // Ironwail r_alias.c R_DrawAliasModel_Real: fovscale for the view model.
@@ -1215,7 +1215,7 @@ export function rDrawAliasModel(
   }
 
   // A CSQC program's custom skin: its image, or the model's skin in its
-  // colours, in place of either of the above (gl_csqcskin.ts)
+  // colours, in place of either of the above (csqc_skin.ts)
   if (entity != null && entity.customSkin != null) {
     const custom = rCustomSkinTexture(
       entity.customSkin,

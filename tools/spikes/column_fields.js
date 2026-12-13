@@ -6,7 +6,7 @@
 //
 // Five layouts, same progs and the same planned indices:
 //   per-edict  Edict's ArrayBuffer (src/vm/progs.ts) and the
-//              OP_LOAD_* / OP_STOREP_* / OP_ADDRESS paths in pr_exec.ts
+//              OP_LOAD_* / OP_STOREP_* / OP_ADDRESS paths in exec.ts
 //   row        one Int32Array/Float32Array, index ed * entityfields + ofs,
 //              clear is one fill of that row (C's sv.edicts)
 //   field      one pair, index ofs * edicts + ed; one entity is not contiguous
@@ -305,7 +305,7 @@ function runPerEdict(name, table, ops, out) {
       iv[ofs + 2] = v;
     }
   } else if (name === "address") {
-    // pr_exec.ts OP_ADDRESS. The offset is a progs field, not a packed pointer.
+    // exec.ts OP_ADDRESS. The offset is a progs field, not a packed pointer.
     const field = ops.field;
     for (let i = 0; i < n; i++) {
       const ed = table[edict[i]];

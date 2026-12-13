@@ -1,17 +1,17 @@
-// A pak the Vite dev server serves from base/: the base pak
-// (docs/base-content.md, step 7) or the engine pak; web-only tooling. Built from base/ in memory when first asked for, kept
-// until base/ changes. vite.config.ts does the HTTP and the watching.
+// A pak the Vite dev server serves from content/base/: the base pak
+// (docs/base-content.md, step 7) or the engine pak; web-only tooling. Built from content/base/ in memory when first asked for, kept
+// until content/base/ changes. vite.config.ts does the HTTP and the watching.
 
 import { Base_Build, Base_Progs } from "./build.js";
 import { Base_ReadSources } from "./sources.js";
 
-/** The base pak from base/'s sources, with the committed progs.dat */
+/** The base pak from content/base/'s sources, with the committed progs.dat */
 function buildBase(sources) {
   return Base_Build(sources, Base_Progs(sources));
 }
 
 /**
- * baseDir: the base/ folder; make: builds the pak's bytes from its sources
+ * baseDir: the content/base/ folder; make: builds the pak's bytes from its sources
  * (default: the base pak). Returns { get, invalidate }: get() resolves to the
  * pak's bytes, building once for any number of
  * callers; invalidate() makes the next get() build again. A failed build is not

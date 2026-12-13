@@ -4,13 +4,13 @@
 //
 // Not in WinQuake. The 2021 rerelease ships an .md5mesh and .md5anim beside
 // most .mdl files; Ironwail draws those instead when r_enhancedmodels is on.
-// mod_alias.ts modLoadMD5Replacement decides when and calls in here.
+// alias.ts modLoadMD5Replacement decides when and calls in here.
 //
 // Deliberate deviations from Ironwail, all in how the model is drawn rather
 // than what is drawn:
 // - Ironwail blends the two poses' bone matrices in the vertex shader from a
-//   buffer of every pose; here the poses are a float texture (gl_skel.ts),
-//   which the shader (gl_materials.ts AliasMaterial, skinned) blends the
+//   buffer of every pose; here the poses are a float texture (skeleton_draw.ts),
+//   which the shader (materials.ts AliasMaterial, skinned) blends the
 //   same way, so r_lerpmodels, .lit tint, entity alpha, fog, the colormap
 //   and shadows work as for an .mdl. The shadow (glDrawAliasShadow) and the
 //   culling sphere still skin on the CPU, once per pose (md5SkinPose).
@@ -47,7 +47,7 @@ const MD5_MAXINFLUENCES = 4;
 /**
  * What md5ParseModel returns: the joints, the poses and the one mesh, with
  * every bind-pose vertex's four strongest weights (Ironwail's iqmvert_t). The
- * same shape an IQM loads into (core/model/mod_skel.ts).
+ * same shape an IQM loads into (src/sim/model/skeleton.ts).
  */
 export type MD5Model = SkelModel;
 
@@ -920,7 +920,7 @@ export function md5ParseModel(
   };
 }
 
-// comStripExtension for the names above (common.ts has one; this keeps
+// comStripExtension for the names above (path.ts has one; this keeps
 // the parser free of the console)
 function comStripMD5Extension(name: string): string {
   const dot = name.lastIndexOf(".");
@@ -1028,7 +1028,7 @@ export function md5NearestNormal(x: number, y: number, z: number): number {
 }
 
 /**
- * glAliasCullSphere (gl_mesh.ts) for an MD5: one model-space sphere around
+ * glAliasCullSphere (mesh.ts) for an MD5: one model-space sphere around
  * every vertex of every pose.
  */
 export function md5CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
@@ -1184,7 +1184,7 @@ function md5LoadLMP(
  * bounds from the MD5 (Mod_CalcAliasBounds); the port's alias bounds are
  * WinQuake's fixed 16-unit box, which the server's setmodel uses.
  *
- * The caller (mod_alias.ts modLoadMD5Replacement) sets loadmodel, so the
+ * The caller (alias.ts modLoadMD5Replacement) sets loadmodel, so the
  * skins belong to mod.
  * @see Ironwail Quake/gl_model.c Mod_LoadMD5MeshModel
  */
@@ -1238,7 +1238,7 @@ export function modLoadMD5MeshModel(
 }
 
 /**
- * The renderer's part of loading an IQM (core/model/mod_iqm.ts built the
+ * The renderer's part of loading an IQM (src/sim/model/iqm.ts built the
  * header): its culling sphere, its one skin and the GPU skinning data. The
  * skin is the external image of the first mesh's material name, as an .mdl's
  * external skin is (png, tga and so on, found beside the model), on a 1x1
@@ -1247,7 +1247,7 @@ export function modLoadMD5MeshModel(
  */
 export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
   const rhdr = hdr as RenderAliasHeader;
-  const skel = rhdr.md5!; // mod_iqm.ts sets it
+  const skel = rhdr.md5!; // iqm.ts sets it
   md5CullSphere(rhdr, skel);
 
   const dot = skel.shader.lastIndexOf(".");
@@ -1282,7 +1282,7 @@ export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
 }
 
 /**
- * glDrawAliasFrame (gl_mesh.ts) for an MD5: the template of one pose, made
+ * glDrawAliasFrame (mesh.ts) for an MD5: the template of one pose, made
  * the first time the pose is drawn and cached, so drawing allocates nothing.
  * Every pose shares the uvs and the index.
  */
@@ -1298,7 +1298,7 @@ export function glDrawMD5Frame(
   if (cached !== undefined) return cached;
 
   if (hdr._indexAttr == null) {
-    // gl_mesh.ts turns the .mdl's triangles round for Three's
+    // mesh.ts turns the .mdl's triangles round for Three's
     // counter-clockwise front faces; the MD5's wind as the .mdl's
     const indexes = md5.indexes;
     const turned = md5.numverts > 65535 ?

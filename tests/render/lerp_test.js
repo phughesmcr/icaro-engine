@@ -165,7 +165,7 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
     assertEqual(ld.pose1, 1, "third frame lerps from pose1");
     assertNear(ld.blend, 0, 1e-4, "third frame lerps");
 
-    // a new model under the entity (view.ts, cl_tent.ts set e.model directly)
+    // a new model under the entity (view.ts, temp_entities.ts set e.model directly)
     const hdr2 = makeHdr();
     frame(e, hdr2, 1, 11.0, ld);
     assertEqual(ld.pose1, 1, "new model pose1");

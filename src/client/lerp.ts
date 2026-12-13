@@ -15,7 +15,7 @@
  * Lag compensation rewinds other players to this time, `clLerpTime()`: a
  * time on the server's clock (`svc_time`), the same for every entity drawn
  * in the frame. The server sends other players at each tick's time
- * (`sv_user.ts` `svPlayerTickOrigin`), so it can find them there.
+ * (`player.ts` `svPlayerTickOrigin`), so it can find them there.
  *
  * `cl.time` and `clLerpPoint` are left as they are: dlights, animation,
  * demos, the NetQuake protocols and a client in step with its server still
@@ -184,7 +184,7 @@ export function clLerpUpdate(enabled: boolean): boolean {
     _fromSeq = -1;
     return false;
   }
-  // capped: the server rewinds shots no further back (sv_antilag.ts)
+  // capped: the server rewinds shots no further back (antilag.ts)
   const ratio = cl_interp_ratio.value < CL_INTERP_RATIO_MAX ?
     cl_interp_ratio.value :
     CL_INTERP_RATIO_MAX;

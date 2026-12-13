@@ -1,8 +1,8 @@
 // Origin: Icaro; WinQuake/net_main.c
 // Wire framing constants/helpers and target-neutral network driver port
 // (docs/archive/architecture-plan-2026-11.md step 11, P1).
-// Shared by Deno server drivers (server/net_*_server.ts), browser client
-// drivers (src/platform/browser/net_web*.ts, net_rtclobby.ts), and core
+// Shared by Deno server drivers (apps/room-server/*_server.ts), browser client
+// drivers (src/platform/browser/net_web*.ts, rtc_lobby.ts), and core
 // networking (src/net/socket.ts).
 
 import { sysPrintf } from "../platform/sys.ts";
@@ -23,7 +23,7 @@ export interface SizeBufLike {
 }
 
 /**
- * net.h qsocket_t, as the drivers and the port see it (core/net/net.ts's
+ * net.h qsocket_t, as the drivers and the port see it (src/net/socket.ts's
  * NetSocket implements it).
  */
 export interface QSocket {
@@ -79,8 +79,8 @@ export type WTCertHashInput =
   };
 
 /**
- * The tab's local server as the WebRTC lobby reads it (net_rtclobby.ts):
- * core/host/local_server.ts LocalServer
+ * The tab's local server as the WebRTC lobby reads it (rtc_lobby.ts):
+ * src/host/local_server.ts LocalServer
  */
 interface NetServerLike {
   readonly active: boolean;
@@ -124,7 +124,7 @@ export const NET_MAXMESSAGE = 64000;
 /**
  * Shared incoming network message buffer (sizebuf_t layout, allocated by
  * netInit via szAlloc). Owned here so target-specific drivers write into it
- * without importing core/net/net.ts.
+ * without importing src/net/socket.ts.
  * @see WinQuake/net_main.c net_message
  */
 export const netMessage: SizeBufLike = {
@@ -135,7 +135,7 @@ export const netMessage: SizeBufLike = {
   cursize: 0,
 };
 
-// WebTransport wire protocol (shared by net_webtransport.ts and
+// WebTransport wire protocol (shared by webtransport.ts and
 // apps/room-server/webtransport_server.ts)
 //
 // Reliable stream frames: [length:u16le][payload]
@@ -252,7 +252,7 @@ export function wtParseHandshakeReply(
   };
 }
 
-// WebSocket wire protocol (shared by net_websocket.ts and
+// WebSocket wire protocol (shared by websocket.ts and
 // apps/room-server/websocket_server.ts)
 export const WS_CHANNEL_RELIABLE = 0;
 export const WS_CHANNEL_UNRELIABLE = 1;
@@ -264,7 +264,7 @@ export const WS_MAX_MESSAGE_BYTES = WS_CHANNEL_BYTES + WT_MAX_FRAME_PAYLOAD;
 
 /**
  * Target-neutral runtime bridge for network drivers (P1).
- * Core (net.ts, net_main.ts, keys.ts) and game (menu_join.ts, cl_reconnect.ts)
+ * Core (net.ts, net_main.ts, keys.ts) and game (join.ts, reconnect.ts)
  * register callbacks here so browser/Deno drivers never import core or game
  * modules directly.
  */

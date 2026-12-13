@@ -5,8 +5,8 @@
 //
 // The engine's half of gl_screen.c: the refdef, console, centre print,
 // loading plaque and modal prompts. The game draws the HUD, intermission and
-// menus through its GameClient (Quake: cl_game.ts, with the HUD's half of
-// gl_screen.c in gl_screen_hud.ts).
+// menus through its GameClient (Quake: client.ts, with the HUD's half of
+// gl_screen.c in status_hud.ts).
 
 import { SERVER_OK, URL_SAFE } from "../platform/trust.ts";
 import {
@@ -621,7 +621,7 @@ export function scrCalcRefdef(): void {
     size = scr_viewsize.value;
   }
 
-  // The game's status bar lines (Quake: gl_screen_hud.ts scrHudLines)
+  // The game's status bar lines (Quake: status_hud.ts scrHudLines)
   sbLines = client !== null ? client.hudLines(size, _rRefdef.vrectScale) : 0;
 
   let full = false;
@@ -817,7 +817,7 @@ const netgraphLatencies = new Float32Array(NET_TIMINGS);
  * QW/client/gl_ngraph.c R_NetGraph: the last NET_TIMINGS incoming packets,
  * newest on the right, 1 pixel per 50 ms of round trip, full height in red
  * for one that never arrived and in yellow for one the server held back, and
- * the loss percentage above, then the held back one if any (net_diag.ts says
+ * the loss percentage above, then the held back one if any (diagnostics.ts says
  * how the columns differ from QW's). Deviations: columns are solid, not
  * stippled, drawn as runs of equal ones, on a plain box rather than a menu
  * text box.
@@ -1251,7 +1251,7 @@ function scrDrawFPS() {
 //
 // Not in QS. With r_gputime on, the GPU's time for a frame, averaged over the
 // same 3/4 s window as the fps, on the line above scr_showfps and scr_clock.
-// It is the time inside the render passes (render/gl_gputime.ts).
+// It is the time inside the render passes (src/render/gpu_time.ts).
 let gpuOldtime = 0;
 let gpuOldsamples = 0;
 let gpuOldtotal = 0;
@@ -1448,7 +1448,7 @@ export function scrUpdateScreen(): void {
     return; // not initialized yet
   }
 
-  // Web-only: no drawing while the WebGL context is lost (gl_contextloss.ts)
+  // Web-only: no drawing while the WebGL context is lost (context_loss.ts)
   if (glContextLost()) {
     return;
   }

@@ -464,7 +464,7 @@ export async function engineStart(
   // Register browser remote transports and client host before hostInit
   netRegisterBrowserTransports();
   // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
-  // camera and scene for WebXR. Not `renderer`: that is vid.ts's device.
+  // camera and scene for WebXR. Not `renderer`: that is video.ts's device.
   const browserRenderer = rCreateBrowserRenderer();
   const clhost = clHostRegister({
     vid,

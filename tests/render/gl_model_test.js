@@ -1,4 +1,4 @@
-// model.ts, mod_shared.ts and gl_model_upload.ts: texture loading, filtering,
+// load.ts, known.ts and model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
 import { assertEqual, assertThrows } from "../support/assert.js";
 import { glTexFilter } from "../../src/render/frontend/texture_filter.ts";
@@ -378,7 +378,7 @@ Deno.test("a sky face gets one polygon however small gl_subdivide_size is", () =
   }
 });
 
-// gl_model_upload.ts rInitSky hands the sky texture's size and name to gl_warp.ts
+// model_upload.ts rInitSky hands the sky texture's size and name to warp.ts
 // rInitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
 function buildBsp(lumps) {

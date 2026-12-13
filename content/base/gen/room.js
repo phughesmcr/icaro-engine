@@ -80,7 +80,7 @@ function checkVec(name, what, v, multiple) {
 }
 
 /**
- * Checks a room description (the parsed contents of base/maps/<name>.json) and
+ * Checks a room description (the parsed contents of content/base/maps/<name>.json) and
  * returns it. Throws a message that names the map and the field.
  *
  *   title:  text for worldspawn's message (no quotes)

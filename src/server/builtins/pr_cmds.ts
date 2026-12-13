@@ -633,7 +633,7 @@ function pfTraceline(): void {
     tracelineTrace = new Trace();
   }
   // Not in C: a player's shots find the others where its frame drew them
-  // (sv_antilag.ts)
+  // (antilag.ts)
   const trace = svAntilagMoveInto(
     v1,
     vec3Origin,
@@ -1239,7 +1239,7 @@ function pfAim(): void {
   vectorCopy(globals.v_forward, dir);
   vectorMA(start, 2048, dir, end);
   // Not in C: a player's aim, like its traceline, finds the others where its
-  // frame drew them (sv_antilag.ts)
+  // frame drew them (antilag.ts)
   const tr = svAntilagMoveInto(
     start,
     vec3Origin,
@@ -1358,9 +1358,9 @@ const MSG_BROADCAST = 0; // unreliable to all
 const MSG_ONE = 1; // reliable to one (msg_entity)
 const MSG_ALL = 2; // reliable to all
 const MSG_INIT = 3; // write to the init string
-/** What `multicast` sends (server.ts svMulticastBuffer) */
+/** What `multicast` sends (server_defs.ts svMulticastBuffer) */
 const MSG_MULTICAST = 4;
-/** What SendEntity writes: the bytes of one CSQC entity update (sv_csqc.ts) */
+/** What SendEntity writes: the bytes of one CSQC entity update (csqc.ts) */
 const MSG_ENTITY = 5;
 
 /** @see WinQuake/pr_cmds.c WriteDest */
@@ -1779,7 +1779,7 @@ function infoKey(entnum: number, key: string): string | null {
     case "*VIP":
     case "*spectator":
       return "";
-    case "csqcactive": // it has sent enablecsqc (sv_csqc.ts)
+    case "csqcactive": // it has sent enablecsqc (csqc.ts)
       return client.csqcActive ? "1" : "0";
     default:
       return null;
@@ -1808,7 +1808,7 @@ function pfInfokeyf(): void {
   prSetGlobalFloat(OFS_RETURN, Number.isNaN(f) ? 0 : f);
 }
 
-// The registrations live in server.ts, where svWriteStats reads them.
+// The registrations live in server_defs.ts, where svWriteStats reads them.
 
 /** @see Ironwail Quake/pr_cmds.c PR_CustomStat */
 function prCustomStat(idx: number, type: number): CustomStat | null {
@@ -2330,6 +2330,6 @@ export function prInitBuiltins(): void {
   qcvm.prNumbuiltins = MAX_BUILTINS;
 }
 
-// sv_move.ts svStepDirection calls the changeyaw builtin, as sv_move.c does
+// monster_move.ts svStepDirection calls the changeyaw builtin, as sv_move.c does
 serverContext.pfChangeyaw = pfChangeyaw;
 serverContext.pfSpawnFallback = pfSpawnFallback;

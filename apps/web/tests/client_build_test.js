@@ -1,7 +1,7 @@
-// The client's build (web/build/: build.js, policy.js, game_ship.js,
+// The client's build (tools/client-build/: build.js, policy.js, game_ship.js,
 // bundle.js): what the allowlist takes, what the deny check refuses, and that everything the page loads by
 // name is on the allowlist, and that no pak is deployed but Icaro's own, built
-// from base/, and a fork's game directory's, checked. Vite itself isn't run
+// from content/base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
 
 import { assert, assertThrows } from "../../../tests/support/assert.js";
@@ -182,8 +182,7 @@ Deno.test("client build: sw.js precache list and index.html links are deployable
   assert(linked.length > 0, "no local links in index.html");
 
   // tracked files, or the art that client-build draws. A site path is
-  // web/<path> in the repository, except the entry, which is in src/ (the
-  // page loads it as ../src/app/main.ts)
+  // apps/web/<path> in the repository
   const art = new Set(LauncherArt_Paths());
   for (const path of [...precached, ...linked]) {
     const repo = path.startsWith("../src/") ?
@@ -249,7 +248,7 @@ Deno.test("client build: dist/ may hold the base pak, by its exact path only", (
     Client_CheckDist(["static/engine.pak"], ["static/engine.pak"]).length === 1,
     "an engine.pak elsewhere passed the dist/ check",
   );
-  // a tracked copy (under web/, where it would be served from) is still
+  // a tracked copy (under apps/web/, where it would be served from) is still
   // refused: committing a pak stays banned
   const { denied } = Client_SelectFiles([
     ...CLIENT_FILES,
@@ -689,7 +688,7 @@ Deno.test("client build: the base pak, engine pak and launcher's art are built f
     return Deno.readFile(new URL(path, root));
   };
   const built = await Client_BaseProducts(
-    // dot files and files outside base/ are left out
+    // dot files and files outside content/base/ are left out
     [
       ...tracked,
       "base/.DS_Store",

@@ -5,7 +5,7 @@
 // its frame rate. r_part_maxparticles still sizes the pool and is never
 // exceeded.
 //
-// vid_dynres.ts's controller, on a state of its own, says when to step: the
+// dynamic_resolution.ts's controller, on a state of its own, says when to step: the
 // same estimate of the refresh interval, settle time and doubling delay before
 // it grows again. Not its judgement at the lowest step, which compares with
 // the frames that began the descent: particles can still be building up then.

@@ -1,7 +1,7 @@
 // Origin: FTEQW engine/client/snd_dma.c; FTEQW engine/client/pr_clcmd.c
 /**
  * The audio a client program queues (`queueaudio`), played through an
- * AudioWorklet (snd_stream_worklet.ts) into the master gain, and the time
+ * AudioWorklet (stream_worklet.ts) into the master gain, and the time
  * still queued (`getqueuedaudiotime`).
  *
  * Deviations from FTEQW (S_RawAudio, S_RawAudioQueued): there is one stream,
@@ -17,7 +17,7 @@
 import { conDPrintf } from "../console/print.ts";
 import { type SoundNodes, sOutputNodes } from "./output.ts";
 
-// The name snd_stream_worklet.ts registers. Not imported from there: that
+// The name stream_worklet.ts registers. Not imported from there: that
 // would put the worklet's module in the engine's bundle too.
 const STREAM_PROCESSOR_NAME = "icaro-snd-stream";
 

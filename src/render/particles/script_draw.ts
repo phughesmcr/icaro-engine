@@ -1,6 +1,6 @@
 // Origin: Quakespasm-Spiked Quake/r_part_fte.c
 /**
- * Draws the scripted particles of core/client/part_script.ts: a billboard for
+ * Draws the scripted particles of src/fx/particle_script.ts: a billboard for
  * each, a streak along its velocity, or a quad flat in the world, built on the
  * CPU as QSS builds them. One mesh holds the particles and one the decals, each
  * drawn in a group for every "look": a picture and how it is blended.

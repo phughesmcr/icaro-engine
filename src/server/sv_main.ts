@@ -434,10 +434,10 @@ rSetDebugServerHooks({
   svFatPVS,
 });
 
-// pr_edict.ts edLoadFromFile reserves signon space through serverContext
+// edict.ts edLoadFromFile reserves signon space through serverContext
 serverContext.svReserveSignonSpace = svReserveSignonSpace;
 
-// sv_user.ts svRunClients drops a client through serverContext
+// player.ts svRunClients drops a client through serverContext
 serverContext.svDropClient = svDropClient;
 
 // CLIENT SPAWNING
@@ -714,7 +714,7 @@ export function svClearDatagram() {
 
 /**
  * Not in C: records where other clients are sent each player this tick, for
- * sv_antilag.ts to rewind hitscan to (svWritePlayersToClient's origin)
+ * antilag.ts to rewind hitscan to (svWritePlayersToClient's origin)
  */
 function svRecordPlayers(): void {
   svAntilagRecordTick(sv.time);
@@ -1666,7 +1666,7 @@ export function svWriteEntitiesToClient(
   }
 
   const viewer = prEdictToProg(clent);
-  // a client that takes CSQC entities gets those as updates (sv_csqc.ts)
+  // a client that takes CSQC entities gets those as updates (csqc.ts)
   const csqc = svCsqcActive(client);
   for (let c = 0; c < svEcCount; c++) {
     const e = svEcNums[c];
@@ -1981,7 +1981,7 @@ export function svWriteClientdataToMessage(
 
   // a fixangle might get lost in a dropped packet. Oh well.
   // Not in C: revision 9 numbers the turn and repeats it in svc_icaro_teleport
-  // until the client's moves have seen it (sv_teleport.ts)
+  // until the client's moves have seen it (teleport.ts)
   const client = ent.index >= 1 && ent.index <= svs.maxclients ?
     svs.clients[ent.index - 1] :
     undefined;
@@ -2151,7 +2151,7 @@ interface UsercmdLike {
 }
 
 /**
- * Client plus lastcmd, which sv_user.ts svReadClientMove adds the first
+ * Client plus lastcmd, which player.ts svReadClientMove adds the first
  * time it reads a move (Client does not declare it)
  */
 type ClientLastCmd = Client & {
@@ -2390,7 +2390,7 @@ export function svWritePlayersToClient(
     msgWriteShort(msg, pflags);
 
     // Not in QW: other players at this tick's time, however many of their
-    // moves it holds (sv_user.ts svPlayerTickOrigin)
+    // moves it holds (player.ts svPlayerTickOrigin)
     const origin = ent === clent || gone ?
       ent.v.origin :
       svPlayerTickOrigin(cl);
@@ -2545,7 +2545,7 @@ export function svClientDatagramSize(sock: NetSocket): number {
 const RATE_MAX_BACKUP = 200;
 /**
  * Bytes a message costs beyond its payload: the channel byte and
- * [magic][sequence][ack] header (net_framing.ts), as QW counts its netchan
+ * [magic][sequence][ack] header (framing.ts), as QW counts its netchan
  * header and not UDP's
  */
 const RATE_PACKET_OVERHEAD = 10;
@@ -2803,7 +2803,7 @@ export function svDropClient(client: Client, crash: boolean): void {
     // Deviation (Quake Info Pool bug #17): id's SV_DropClient and QuakeSpasm
     // send svc_updatecolors 0 here, and QW's broadcasts an emptied userinfo.
     // Either turns the leaver's corpses grey, since a corpse wears the
-    // colours of the slot its colormap names (gl_mesh.ts). They stay in
+    // colours of the slot its colormap names (mesh.ts). They stay in
     // client.colors, which the signon of a later client reads. The next
     // player in the slot brings their own colours, and the corpses follow:
     // a colormap names a slot, not a player.
@@ -3059,7 +3059,7 @@ export function svSpawnServer(server: string): void {
   sv.datagram.data = sv.datagramBuf;
   sv.datagram.allowoverflow = true; // unreliable messages can be dropped
 
-  sv.reliableDatagram.maxsize = MAX_DATAGRAM_ID; // id's size, see quakedef.ts
+  sv.reliableDatagram.maxsize = MAX_DATAGRAM_ID; // id's size, see constants.ts
   sv.reliableDatagram.cursize = 0;
   sv.reliableDatagram.data = sv.reliableDatagramBuf;
   sv.reliableDatagram.allowoverflow = true; // will be copied to client reliables

@@ -2,7 +2,7 @@
 // DrawGLPoly and DrawGLWaterPoly (gl_rsurf.c); the lmStyles attributes are
 // Ironwail's GL_FillSurfaceLightmap (r_brush.c).
 //
-// Split out of gl_rsurf.ts: BufferGeometry from GLPoly vertices.
+// Split out of world_surfaces.ts: BufferGeometry from GLPoly vertices.
 
 import * as THREE from "three";
 import { MAXLIGHTMAPS } from "../sim/model/bspfile.ts";
@@ -68,7 +68,7 @@ export function rFillPolyArrays(
   lmUvs: THREE.TypedArray,
 ): void {
   // GLPoly stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
-  // (buildSurfaceDisplayList's; only gl_warp.ts builds per-vertex ones)
+  // (buildSurfaceDisplayList's; only warp.ts builds per-vertex ones)
   const verts = p.verts as Float32Array;
   const numTriangles = p.numverts - 2;
 

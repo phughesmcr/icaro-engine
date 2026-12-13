@@ -170,7 +170,7 @@ Deno.test("base qc: the pak built with progs.dat holds it, within the budget", (
   assert(found, "progs.dat is in the pak");
 });
 
-// templates/game/ (GAMEDEV.md) compiles base/qc/ by relative path, then its own
+// templates/game/ (GAMEDEV.md) compiles content/base/qc/ by relative path, then its own
 Deno.test("base qc: the starter template compiles the base's files, in order, then its own", () => {
   const lines = (text) =>
     text.split("\n").map((l) => l.replace(/\/\/.*/, "").trim())

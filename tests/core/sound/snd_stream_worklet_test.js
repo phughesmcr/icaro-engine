@@ -1,4 +1,4 @@
-// The queue behind queueaudio (snd_stream_worklet.ts): resampling, seams
+// The queue behind queueaudio (stream_worklet.ts): resampling, seams
 // between chunks and gaps.
 
 import { assert, assertEqual, assertJson } from "../../support/assert.js";

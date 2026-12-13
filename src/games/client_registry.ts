@@ -1,7 +1,7 @@
 // Origin: Icaro
 // The client half (ClientGame, src/game-api/game_module.ts) of each game in
-// games.ts. Only entry points with a client import it: the browser's
-// (engine_start.ts) and headless_host.ts's callers.
+// registry.ts. Only entry points with a client import it: the browser's
+// (engine_start.ts) and host.ts's callers.
 
 import type { ClientGame, GameChoice } from "../game-api/game_module.ts";
 import { icaroClientGame } from "./icaro/client.ts";

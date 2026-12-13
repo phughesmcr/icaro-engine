@@ -19,7 +19,7 @@
 // The joiner creates both. One channel message is one packet, with no length
 // prefix since SCTP keeps message boundaries: the hello and reply are the
 // WebTransport handshake payloads without their length prefix (as in
-// net_websocket.ts), and every later message is
+// websocket.ts), and every later message is
 // [magic:u8][sequence:u32le][ack:u32le][quake payload] (see
 // src/net/framing.ts).
 //
@@ -62,7 +62,7 @@
 // peer connection, signalling, ICE restart, hello timeout and closing drain,
 // and hands its channels' messages to the relay. The Worker, with
 // rtcInit(level, false), takes each joiner through rtcAdoptPeer and runs
-// the rest over channel proxies (RTCChannelLike, net_rtcrelay.ts): the hello,
+// the rest over channel proxies (RTCChannelLike, rtc_relay.ts): the hello,
 // its socket and reply, the packet sequence and the sends. The page learns
 // of the accept from the reply it relays, and keeps the in-band restart
 // signals that follow it.
@@ -122,7 +122,7 @@ export interface RTCSignaller {
 
 /**
  * An Error a signaller rejects with. lobby: its message is for the player;
- * roomGone: the room no longer exists. The lobby (net_rtclobby.ts) also sets
+ * roomGone: the room no longer exists. The lobby (rtc_lobby.ts) also sets
  * turnstile and cancelled for its own callers.
  */
 export interface RTCLobbyError extends Error {
@@ -275,7 +275,7 @@ let rtcNextPeer = 1;
 
 /**
  * What a connection uses of an RTCDataChannel: the browser's own, or in a
- * server Worker a proxy of one on the page (net_rtcrelay.ts).
+ * server Worker a proxy of one on the page (rtc_relay.ts).
  */
 export interface RTCChannelLike {
   readonly label: string;
@@ -2022,7 +2022,7 @@ export function rtcQSendMessage(sock: QSocket, data: RTCMessage): NetSent {
 
 // A dropped unreliable message. The client still uses up a sequence number,
 // so commands stored for prediction keep distinct sequences (as
-// net_websocket.ts); the host uses none (as apps/room-server/websocket_server.ts).
+// websocket.ts); the host uses none (as apps/room-server/websocket_server.ts).
 function _rtcDropUnreliable(sock: QSocket, conn: RTCConnection): NetSent {
   if (conn.role === "client") {
     sock.sendSequence = (sock.sendSequence + 1) | 0;

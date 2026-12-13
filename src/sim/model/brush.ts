@@ -7,7 +7,7 @@
  * `.vis`/texture overrides to `bsp_external.ts`, geometry/texture/face lump
  * decoding to `bsp_geometry.ts`, and tree/visibility/hull/submodel lump
  * decoding to `bsp_tree.ts`. Textures, sky layers, and warp polygons are
- * uploaded through `mod_shared.ts` (`gl_model_upload.ts`); this module does
+ * uploaded through `known.ts` (`model_upload.ts`); this module does
  * not import `three`.
  *
  * Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c; Quakespasm-Spiked Quake/gl_model.c
@@ -312,7 +312,7 @@ function parseBspFormat(version: number, modName: string): BspFormat {
  * Parses a Quake `.bsp` (BSP29, RMQ `2PSB`, `BSP2` or Quake 64) into `mod`
  * and its `*1..*N` brush submodels (`WinQuake/gl_model.c` / `Ironwail`
  * `Mod_LoadBrushModel`). Validates the header and every lump's byte range,
- * synchronizes `modelState.loadmodel` for `gl_model_upload.ts` hooks in a
+ * synchronizes `modelState.loadmodel` for `model_upload.ts` hooks in a
  * `try`/`finally` block, and preserves the exact C lump load order.
  * @see WinQuake/gl_model.c Mod_LoadBrushModel
  */
@@ -347,7 +347,7 @@ export function modLoadBrushModel(mod: Model, buffer: ArrayBuffer): void {
   const bspxLumps = parseBspxTable(bytes, view, lumps, mod.name, conDPrintf);
   const ctx: BspLoadContext = { mod, bytes, view, format, lumps, bspxLumps };
 
-  // Keep modelState.loadmodel synchronized for gl_model_upload.ts hooks
+  // Keep modelState.loadmodel synchronized for model_upload.ts hooks
   // (glLoadTexture, modInitSkyHook, modSubdivideSurfaceHook,
   // modPolyForUnlitSurfaceHook, external textures).
   const prevLoadModel = modelState.loadmodel;

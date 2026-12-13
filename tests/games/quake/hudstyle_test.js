@@ -1,10 +1,10 @@
 // Ironwail's hudstyle cvar (LibreQuake's style_ironwail_modern.cfg sets
 // hudstyle 2): its registration and values, the view under the modern HUD,
-// and the modern HUD's canvas scale (sbar2.ts sbar2CanvasScale).
+// and the modern HUD's canvas scale (status_bar_alt.ts sbar2CanvasScale).
 
 import { assertEqual } from "../../support/assert.js";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
 
 const scr = await import("../../../src/ui/gl_screen.ts");
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";

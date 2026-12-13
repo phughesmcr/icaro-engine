@@ -1,6 +1,6 @@
 // Origin: WinQuake/host.c; WinQuake/host_cmd.c
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
-// Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
+// Makes the ClientHost (client_port.ts): the client init, frame, shutdown and
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
 // passes to hostInit, so dedicated servers (apps/room-server/game_server.ts) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
@@ -132,7 +132,7 @@ export interface ClientPlatform {
 
 /**
  * Binds the client to the renderer, sound and the game's client half, and
- * returns the ClientHost (client_host.ts) the entry point passes to hostInit.
+ * returns the ClientHost (client_port.ts) the entry point passes to hostInit.
  * `platform` carries the browser-only modules supplied by apps/web/src/main.ts (or defaults
  * to no-ops when omitted). `platform.renderer` is the Renderer port
  * (docs/design/engine-interfaces.md 2.5), or null for a host that draws nothing
@@ -244,7 +244,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       getRealtime,
       developer,
     }) => {
-      // gl_vidnt.c Check_Gamma reads -gamma itself; vid.ts takes it as an
+      // gl_vidnt.c Check_Gamma reads -gamma itself; video.ts takes it as an
       // argument. A missing or non-positive value would turn the palette white
       // (pow(x, 0) is 1; C has the same flaw), so fall back to the default.
       const gammaparm = comCheckParm("-gamma");

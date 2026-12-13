@@ -1,4 +1,4 @@
-// Compiles base/qc/ into progs.dat (docs/base-content.md; web-only tooling).
+// Compiles content/base/qc/ into progs.dat (docs/base-content.md; web-only tooling).
 // The compiled content/base/qc/progs.dat is committed beside its sources, with their
 // hash in content/base/qc/progs.sha256. Only `deno task base-qc` (qc_main.js) runs a
 // compiler, after a QuakeC change: $FTEQCC, else <data folder>/fteqcc. The
@@ -29,7 +29,7 @@ import { BASE_QC_PREFIX } from "./build.js";
  */
 export const QC_COMPILER_ARGS = ["-Tid", "-O1"];
 
-/** The QuakeC sources: base/qc/ */
+/** The QuakeC sources: content/base/qc/ */
 export const QC_SOURCE_DIR = fileURLToPath(
   new URL("../qc", import.meta.url),
 );
@@ -41,7 +41,7 @@ export const QC_HASH_NAME = "progs.sha256";
 const QC_SOURCE_FILE = /\.(qc|src)$/;
 
 /**
- * sources: the Map Base_ReadSources returns for base/. Returns the SHA-256, in
+ * sources: the Map Base_ReadSources returns for content/base/. Returns the SHA-256, in
  * hex, of every .qc and .src file under qc/, by name and bytes. `base-qc`
  * records it, and content/base/tests/qc_test.js compares it, so that a QuakeC edit
  * without a recompile fails without needing a compiler.
@@ -119,10 +119,10 @@ function Qc_Prepare(compilerPath, src) {
 }
 
 /**
- * Compiles base/qc/ with the compiler at compilerPath and returns
+ * Compiles content/base/qc/ with the compiler at compilerPath and returns
  * { bytes, log }: the new progs.dat, and the compiler's output. FTEQCC writes
  * progs.lno and other files beside the sources, so the sources go to a fresh
- * temporary folder (removed afterwards) and the compile runs there; base/ is
+ * temporary folder (removed afterwards) and the compile runs there; content/base/ is
  * not touched. Throws when the compiler fails.
  */
 export function Qc_Compile(compilerPath) {

@@ -56,10 +56,10 @@ export const PROTOCOL_ICARO = 1015;
 // (short), its length in milliseconds (float), angles, forward/side/up,
 // buttons, impulse and the server time its frame drew other players at (float,
 // -1 for none), which the server rewinds the player's hitscan to
-// (sv_antilag.ts), and (revision 9) the number of the last svc_icaro_teleport
+// (antilag.ts), and (revision 9) the number of the last svc_icaro_teleport
 // its client had read (byte), by which the server turns a move made before a
-// turn of the view (sv_teleport.ts); the server runs each new move on its own,
-// as QW's SV_RunCmd does (sv_user.ts). The wide svc_spawnbaseline, svc_spawnstatic and
+// turn of the view (teleport.ts); the server runs each new move on its own,
+// as QW's SV_RunCmd does (player.ts). The wide svc_spawnbaseline, svc_spawnstatic and
 // svc_spawnstaticsound fields go as FitzQuake's *2 messages (42 to 44,
 // ICARO_BASELINE_BITS), as QuakeSpasm does, and the particle effect messages
 // are svcdp_precache, svcdp_pointparticles, svcdp_pointparticles1 and
@@ -281,7 +281,7 @@ export const svc_achievement = 52;
 export const svc_localsound = 56;
 
 // FTE's protocol extensions, which Quakespasm-Spiked writes into its demos
-// (protocol.h). The client reads them (cl_fte.ts); Icaro never offers them to
+// (protocol.h). The client reads them (fte.ts); Icaro never offers them to
 // a server and never sends them.
 /** svc_serverinfo prefixes, each followed by a long of PEXT* bits */
 export const PEXT1_HLBSP = 0x00000200;
@@ -466,7 +466,7 @@ export const svc_chokecount = 103;
 // so far have turned it: [byte] the turn's number, [float] x 3 the turns added
 // up (degrees, 0 to 360), [angle] x 3 the view angles it set, as svc_setangle
 // writes them. Sent in every
-// datagram until the client's moves carry its number (sv_teleport.ts).
+// datagram until the client's moves carry its number (teleport.ts).
 export const svc_icaro_teleport = 104;
 /**
  * Turns remembered: a move more turns behind than this isn't turned, on
@@ -586,9 +586,9 @@ export const PE_UPDATE_BACKUP = 64; // must be power of 2
 export const PE_UPDATE_MASK = PE_UPDATE_BACKUP - 1;
 /**
  * Not in C: the most snapshot intervals a client draws other players behind
- * the server's clock (cl_lerp.ts caps cl_interp_ratio at it), and so the
+ * the server's clock (lerp.ts caps cl_interp_ratio at it), and so the
  * furthest back the server rewinds its shots past the newest snapshot it has
- * (sv_antilag.ts svAntilagClampViewtime).
+ * (antilag.ts svAntilagClampViewtime).
  */
 export const CL_INTERP_RATIO_MAX = 4;
 

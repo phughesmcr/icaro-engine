@@ -1,4 +1,4 @@
-// r_gputime (render/gl_gputime.ts): GPU timing is switched on for one frame at
+// r_gputime (src/render/gpu_time.ts): GPU timing is switched on for one frame at
 // a time, only when the cvar is on and the device can time passes, and costs
 // nothing otherwise. A stub renderer stands in for three's.
 

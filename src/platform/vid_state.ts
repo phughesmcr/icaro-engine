@@ -2,7 +2,7 @@
 // Origin: Icaro; WinQuake/vid.h; Ironwail Quake/gl_vidsdl.c
 // Target-neutral video, WebXR, and WebGL context-loss state and driver port
 // (docs/archive/architecture-plan-2026-11.md step 11, P4).
-// Browser implementations (vid.ts, vid_vsync.ts, webxr.ts, gl_contextloss.ts)
+// Browser implementations (video.ts, vsync.ts, webxr.ts, context_loss.ts)
 // register into this module so core and game modules never import browser-only
 // files directly.
 
@@ -81,7 +81,7 @@ export interface RendererBackendLike {
   readonly isWebGPUBackend?: boolean;
   readonly isWebGLBackend?: boolean;
   /**
-   * three's switch for GPU timer queries on the next passes (gl_gputime.ts
+   * three's switch for GPU timer queries on the next passes (gpu_time.ts
    * flips it for one frame at a time)
    */
   trackTimestamp?: boolean;
@@ -137,7 +137,7 @@ export interface RendererLike {
   init(): Promise<unknown>;
   /** three's Renderer.hasFeature, after init: "timestamp-query" for timers */
   hasFeature(name: string): boolean;
-  /** the summed GPU ms of the passes timed so far (gl_gputime.ts) */
+  /** the summed GPU ms of the passes timed so far (gpu_time.ts) */
   resolveTimestampsAsync(type?: string): Promise<unknown>;
   render(scene: unknown, camera: unknown): void;
   compileAsync(
@@ -275,15 +275,15 @@ export const vid_vsync: CvarDesc = {
 };
 
 interface VidState {
-  /** the live renderer (vid.ts creates it), or null before vidInit */
+  /** the live renderer (video.ts creates it), or null before vidInit */
   renderer: RendererLike | null;
-  /** the canvas's render scale (vid.ts vidApplyRenderScale) */
+  /** the canvas's render scale (video.ts vidApplyRenderScale) */
   vidRenderScale: number;
-  /** vidIsTouchPrimary's answer (vid.ts vidGetPixelRatio sets it) */
+  /** vidIsTouchPrimary's answer (video.ts vidGetPixelRatio sets it) */
   touchPrimary: boolean;
 }
 
-/** The video driver's live state; vid.ts writes it, the rest read it. */
+/** The video driver's live state; video.ts writes it, the rest read it. */
 export const vidState: VidState = {
   renderer: null,
   vidRenderScale: 1,
@@ -331,7 +331,7 @@ export function vidMaxScale(physicalHeight: number): number {
   return Math.max(4, Math.floor(physicalHeight / 240));
 }
 
-// Video driver callbacks registered by platform/browser/vid.ts
+// Video driver callbacks registered by src/platform/browser/video.ts
 const _vidDriver: VidDriver = {
   getPixelRatio: () => 1,
   checkPixelRatio: () => {},
@@ -376,7 +376,7 @@ export function vidPhysicalHeight(): number {
 
 /**
  * The 2D layer as WebXR shows it: the render target the 2D pass draws into
- * while a session is presenting (gl_draw2d.ts). Its texture holds the layer's
+ * while a session is presenting (draw2d_pass.ts). Its texture holds the layer's
  * sRGB bytes, premultiplied by alpha, and is `width` by `height` pixels.
  */
 export interface XRHudSource {
@@ -386,7 +386,7 @@ export interface XRHudSource {
   height: number;
 }
 
-// Registered by gl_draw2d.ts so webxr.ts does not import src/render/.
+// Registered by draw2d_pass.ts so webxr.ts does not import src/render/.
 let _getXRHud: () => XRHudSource | null = () => null;
 
 export function vidSetXRHudGetter(fn: () => XRHudSource | null): void {
@@ -398,7 +398,7 @@ export function vidGetXRHud(): XRHudSource | null {
   return _getXRHud();
 }
 
-// WebGL/WebGPU context-loss driver registered by gl_contextloss.ts, and restore
+// WebGL/WebGPU context-loss driver registered by context_loss.ts, and restore
 // hooks registered by renderer modules (gl_lightmap, gl_screenwarp, gl_gamma).
 const _contextLossDriver: ContextLossDriver = {
   init: (_r: RendererLike | null) => {},

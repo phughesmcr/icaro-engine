@@ -11,7 +11,7 @@ import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
 import { Base_ReadSources } from "../../content/base/gen/sources.js";
 
 /**
- * Icaro's base pak, built from base/ in memory, so it needs no data folder and
+ * Icaro's base pak, built from content/base/ in memory, so it needs no data folder and
  * no task run first. It holds the committed progs.dat.
  */
 export function TD_BasePakBytes() {

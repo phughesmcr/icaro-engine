@@ -16,7 +16,7 @@
 // instance's id looks the same as the instances drawn one by one.
 //
 // BatchedMesh's private members are read and written only by
-// three_batched_mesh.ts; if a three.js upgrade changed them, batches draw
+// batched_mesh.ts; if a three.js upgrade changed them, batches draw
 // unmerged.
 
 import type * as THREE from "three";

@@ -106,7 +106,7 @@ function vidCurrentMode(): VSyncMode {
     vid_vsync.value,
     document.visibilityState === "hidden",
     // what makes Three.js run the animation loop on the XR session's frames
-    // (webxr.ts isXRActive, without the import cycle back to vid.ts)
+    // (webxr.ts isXRActive, without the import cycle back to video.ts)
     vsyncRenderer!.xr !== undefined &&
       vsyncRenderer!.xr.isPresenting === true,
   );

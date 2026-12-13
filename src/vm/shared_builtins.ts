@@ -3,7 +3,7 @@
 /**
  * Builtins that both of Quakespasm-Spiked's and FTEQW's VMs have and the
  * server's table has not: `coredump` and `eprint` (id's, moved here from
- * `server/pr_cmds.ts` so the client's table can have them), the string and
+ * `src/server/builtins/pr_cmds.ts` so the client's table can have them), the string and
  * math extras, `callfunction`, `digest_hex`, the URI and tokenizer helpers.
  * They act on the active VM only (progs_state.ts) and not on the world.
  * @module

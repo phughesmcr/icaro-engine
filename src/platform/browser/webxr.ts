@@ -37,7 +37,7 @@ const _controllerWorldQuat = new THREE.Quaternion();
 const _aimForward = new THREE.Vector3();
 const _eyeWorld = new Float32Array(16); // xrSetupFrusta: eye → world (meters)
 
-/** What webxr.ts uses of the renderer vid.ts creates. */
+/** What webxr.ts uses of the renderer video.ts creates. */
 type XRRenderer = Pick<RendererLike, "xr" | "render" | "initTexture">;
 
 // The XR slot of the port's RendererLike, in three's types (the port can't
@@ -90,7 +90,7 @@ let _rendererOverride: XRRenderer | null = null;
 let _hudOverride: XRHudSource | null = null;
 let _nowOverride: (() => number) | null = null; // test clock, in seconds
 let T: typeof THREE = THREE; // THREE, or a test stub
-// The renderer, or a test stub. vid.ts puts a WebGPURenderer in
+// The renderer, or a test stub. video.ts puts a WebGPURenderer in
 // vidState.renderer, typed there as the port's RendererLike, whose xr slot
 // the augmentation above gives three's XRManager. It is null only before
 // vidInit (and headless), when xrInit returns at its R() == null check and
@@ -487,7 +487,7 @@ export function xrPollInput(): void {
 // xrUpdateHUD
 //
 // Points the headset quad at the 2D layer (menu, console, HUD). The 2D pass
-// draws it into a render target while a session is presenting (gl_draw2d.ts),
+// draws it into a render target while a session is presenting (draw2d_pass.ts),
 // so there is nothing to upload: the quad only needs the target's texture, and
 // a new one when the target's size changed. Called from inCommands(), before
 // scrUpdateScreen draws this frame's layer, so the quad shows the previous
@@ -556,7 +556,7 @@ function _setHUDMap(material: XRQuadMaterial, map: THREE.Texture): void {
 // that holds only the quad puts it on top.
 //
 // Rendering twice into the XR framebuffer in one frame is safe here because
-// vid.ts creates the renderer with antialias: false. The XR render target
+// video.ts creates the renderer with antialias: false. The XR render target
 // then has no samples, so r183's multisample resolve at the end of render()
 // (which invalidates the colour attachment) does not run. The HUD scene has
 // no background and autoClear is false, so the second render clears nothing.

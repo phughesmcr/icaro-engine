@@ -67,7 +67,7 @@ import {
 // LEVELS AND MODS MENUS
 //
 // Ironwail menu.c M_Menu_Maps_f, M_Menu_Mods_f and their M_List_ boxes
-// (menu_list.ts), over the lists of the maps and mods commands (pak.ts).
+// (list.ts), over the lists of the maps and mods commands (game_files.ts).
 //
 // Deviations: both are laid out inside the 320x200 menu (at most 38 columns
 // and 19 rows), where taps outside it go back; Ironwail uses the whole screen.

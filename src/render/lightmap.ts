@@ -8,7 +8,7 @@
 // Style planes and lightmap arrays: Ironwail Quake/r_brush.c
 // GL_FillSurfaceLightmap.
 //
-// Split out of gl_rsurf.ts. glBuildLightmaps (gl_rsurf.ts) builds and
+// Split out of world_surfaces.ts. glBuildLightmaps (world_surfaces.ts) builds and
 // disposes this atlas through rDisposeLightmapAtlas, rSetLightmapFormat,
 // glCreateSurfaceLightmap and rBuildLightmapPlanes.
 
@@ -68,7 +68,7 @@ export const BLOCK_WIDTH = 256;
 export const BLOCK_HEIGHT = 256;
 // Deliberate deviation, from QuakeSpasm r_brush.c: GLQuake had a fixed 64
 // blocks and Sys_Error'd "AllocBlock: full" past them, which maps with many
-// large surfaces hit now that extents go to 2000 (mod_types.ts). allocBlock
+// large surfaces hit now that extents go to 2000 (types.ts). allocBlock
 // adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is only how
 // many blocks are allocated at start-up, so id-sized maps allocate none.
 export const MAX_LIGHTMAPS = 64;
@@ -78,7 +78,7 @@ const GL_LUMINANCE = 0x1909;
 const GL_RGBA = 0x1908;
 
 // Module-level state (skytexturenum, mirrortexturenum, lightmapCount and
-// glLightmapFormat are in r_state.ts)
+// glLightmapFormat are in render_state.ts)
 
 // 1 (GL_LUMINANCE), or 4 (GL_RGBA) when a model has .lit coloured lighting
 /** @see WinQuake/gl_rsurf.c lightmap_bytes */
@@ -112,7 +112,7 @@ export function rLightmapByte(t: number, overbright: boolean): number {
 
 // Deliberate deviation: GLQuake's 18*18 only fits 256-unit extents (WinQuake's
 // limit), not GLQuake's own 512, and writes past it were dropped. Size it for
-// one whole lightmap block as QuakeSpasm does: 2000-unit extents (mod_types.ts
+// one whole lightmap block as QuakeSpasm does: 2000-unit extents (types.ts
 // MAX_SURFACE_EXTENTS) give at most 126x126 (the block now holds more of them) luxels. Only the dynamic lights
 // are summed here. glBuildLightmaps makes
 // it three times bigger (r, g, b a luxel) the first time a map has a .lit.
@@ -322,7 +322,7 @@ export function rAddDynamicLights(surf: MSurface): void {
 
 // R_BuildLightMap
 //
-// The style half of id's is in the world shader (gl_materials.ts) over the
+// The style half of id's is in the world shader (materials.ts) over the
 // samples rFillSurfaceLightmap lays out; the dynamic light half is here.
 
 /**
@@ -389,7 +389,7 @@ function rStyleCount(surf: MSurface): number {
 
 /**
  * Writes the surface's samples into the style planes of its block, in the
- * layouts gl_materials.ts documents (Ironwail r_brush.c
+ * layouts materials.ts documents (Ironwail r_brush.c
  * GL_FillSurfaceLightmap). A surface without samples stays dark. A map with
  * RGB samples adds a surface's mono samples to all three channels, as
  * QuakeSpasm's R_BuildLightMap does. A stain darkens them (rStain); a map
@@ -618,7 +618,7 @@ export function rUploadLightmapRect(
 }
 
 /**
- * Web-only (see gl_contextloss.ts). After a WebGL context restore every lightmap
+ * Web-only (see context_loss.ts). After a WebGL context restore every lightmap
  * texture must be uploaded again from scratch. Three.js does that from the
  * texture's image data, which is current: mark every block fully modified and
  * bump each texture's version so the whole image is sent as a fresh texture.
@@ -784,7 +784,7 @@ export function glCreateSurfaceLightmap(surf: MSurface): void {
 // Builds the lightmap texture with all the surfaces from all brush models.
 // In Three.js, we create THREE.DataTexture objects for each lightmap atlas.
 
-// A block's planes (gl_materials.ts): the style planes 0 to 2, of which a map
+// A block's planes (materials.ts): the style planes 0 to 2, of which a map
 // has lightmapPlanes, and the dynamic lights'.
 const LM_DLIGHT = 3;
 const BLOCK_BYTES = BLOCK_WIDTH * BLOCK_HEIGHT * 4;

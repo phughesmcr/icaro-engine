@@ -1,4 +1,4 @@
-// com_args.ts: the command line parameters the engine reads.
+// args.ts: the command line parameters the engine reads.
 import { assertEqual } from "../../support/assert.js";
 
 const com_args = await import("../../../src/console/args.ts");

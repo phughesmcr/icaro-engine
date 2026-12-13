@@ -315,7 +315,7 @@ const csqc = {
   /** the program is the server's own (`csqcIsFull`), else the HUD set only */
   full: false,
   /**
-   * the program came from the server over the connection (cl_csdownload.ts):
+   * the program came from the server over the connection (csprogs_download.ts):
    * the server's code, so it is never trusted, whoever the server is
    */
   downloaded: false,
@@ -350,7 +350,7 @@ const csqc = {
 };
 
 // sbar.c fragsort and scoreboardlines, for getplayerkeyvalue: the client VM
-// sorts for itself, since core may not import the game's sbar.ts
+// sorts for itself, since core may not import the game's status_bar.ts
 const fragsort = new Int32Array(MAX_SCOREBOARD);
 let scoreboardlines = 0;
 
@@ -2584,7 +2584,7 @@ export function clDrawCSQCIntermission(showscores: boolean): void {
 }
 
 /**
- * Whether the loaded program came over the connection (cl_csdownload.ts): the
+ * Whether the loaded program came over the connection (csprogs_download.ts): the
  * server's code, which builtins that reach outside the VM treat as remote
  * whoever the server is
  */

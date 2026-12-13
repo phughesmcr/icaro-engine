@@ -1,6 +1,6 @@
 // Origin: Icaro
 /**
- * The one write check of the developer tools (src/app/dev/, tools/dev/). A
+ * The one write check of the developer tools (apps/headless/dev/, tools/dev/). A
  * write goes ahead only while this process runs the server and every client
  * on it is the loopback one, so a hosted room with guests, a remote server and
  * a demo refuse. Every dev function that changes engine state calls

@@ -15,7 +15,7 @@
  */
 
 // Plain data objects, both built by prNewQCVM with every field initialised in
-// a fixed order and none behind an accessor: the interpreter (pr_exec.ts) and
+// a fixed order and none behind an accessor: the interpreter (exec.ts) and
 // the builtins read these fields on every call, so they must stay monomorphic
 // loads. Hot loops read a field into a local once, where the C reads the
 // global.
@@ -54,7 +54,7 @@ interface PrStack {
 
 /**
  * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The
- * server VM's stay in Server (server.ts), which has these fields.
+ * server VM's stay in Server (server_defs.ts), which has these fields.
  */
 export interface EdictTable {
   /** null in Server until a map loads; prEdicts (progs.ts) checks */
@@ -71,7 +71,7 @@ export interface EdictTable {
  * Ironwail's extfields (progs.h): the offsets of the optional fields a program
  * may define, found once per program by name when it loads, -1 where it has
  * none. A VM has its own, as Ironwail's qcvm->extfields. The server's are read
- * through pr_edict.ts prExtfields; the client's are filled by
+ * through edict.ts prExtfields; the client's are filled by
  * prLoadClientProgs.
  * @see Ironwail Quake/progs.h qcvm_t.extfields
  * @see Quakespasm-Spiked Quake/progs.h QCEXTFIELDS_ALL
@@ -83,7 +83,7 @@ export interface ExtFields {
   emiteffectnum: number;
   gravity: number;
   items2: number;
-  // a client's extra buttons and move, for QuakeC (sv_user.ts)
+  // a client's extra buttons and move, for QuakeC (player.ts)
   button3: number;
   button4: number;
   button5: number;
@@ -97,19 +97,19 @@ export interface ExtFields {
   viewmodelforclient: number;
   exteriormodeltoclient: number;
   customizeentityforclient: number;
-  // CSQC entities (sv_csqc.ts): the function .SendEntity(entity to, float
+  // CSQC entities (csqc.ts): the function .SendEntity(entity to, float
   // changedflags) and the floats .SendFlags and .pvsflags
   SendEntity: number;
   SendFlags: number;
   pvsflags: number;
-  // what the client's program draws and is drawn with (cl_csqc_ents.ts)
+  // what the client's program draws and is drawn with (entities.ts)
   colormod: number;
   frame2: number;
   lerpfrac: number;
   frame1time: number;
   frame2time: number;
   // DarkPlaces' and FTE's third and fourth frames of a blend (the header
-  // kinds' alias path, cl_csqc_ents.ts csqcBlendFrames)
+  // kinds' alias path, entities.ts csqcBlendFrames)
   frame3: number;
   frame4: number;
   lerpfrac3: number;
@@ -124,7 +124,7 @@ export interface ExtFields {
   pmove_flags: number;
   tag_entity: number;
   tag_index: number;
-  // skeletons and the base frame (cl_csqc_skelobj.ts)
+  // skeletons and the base frame (skeleton_object.ts)
   skeletonindex: number;
   basebone: number;
   baseframe: number;
@@ -402,7 +402,7 @@ export interface Qcvm {
   /** the blocks strunzone freed (progs.ts) */
   prZoneFree: { ofs: number; size: number }[];
   /**
-   * FTE's memalloc heap, which a pointer into region 2 addresses (pr_pointer.ts).
+   * FTE's memalloc heap, which a pointer into region 2 addresses (pointer.ts).
    * Never cached across statements: memalloc may replace it.
    */
   prHeap: Uint8Array;
@@ -410,21 +410,21 @@ export interface Qcvm {
   prHeapBlocks: Map<number, number>;
   /** the freed blocks of prHeap, which memalloc reuses */
   prHeapFree: { ofs: number; size: number }[];
-  /** log2 of the bytes between one edict's pointers and the next's (pr_pointer.ts) */
+  /** log2 of the bytes between one edict's pointers and the next's (pointer.ts) */
   prEdictShift: number;
   /**
    * The depth prExecuteProgram returns at: the frames above it belong to the
-   * running call, and a thread (pr_thread.ts) captures those
+   * running call, and a thread (thread.ts) captures those
    */
   prExitDepth: number;
   /** a builtin (abort, sleep) has ended the running call; the loop unwinds */
   prAbort: boolean;
-  /** QC threads (pr_thread.ts): the forks and sleeps waiting to resume */
+  /** QC threads (thread.ts): the forks and sleeps waiting to resume */
   prThreads: PrThread[];
   /**
    * The header the program was built against: the profile's own (QSS's CSQC
    * header for the client), or the CRC of FTE's full CSQC or DarkPlaces'
-   * (pr_layout.ts). "profile" programs have the system globals and fields
+   * (layout.ts). "profile" programs have the system globals and fields
    * where the profile's progdefs put them.
    */
   prHeaderKind: PrHeaderKind;

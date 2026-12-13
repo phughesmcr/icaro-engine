@@ -26,7 +26,7 @@ export function cvarSetServerBroadcast(
   defaultConsole.cvars.setServerBroadcast(fn);
 }
 
-/** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`pr_edict.ts`). */
+/** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`edict.ts`). */
 export function cvarSetAutocvarCallback(
   fn: ((variable: Cvar) => void) | null,
 ): void {

@@ -1,4 +1,4 @@
-// The base's sounds (web-only tooling): each base/sound/<name>.json is a
+// The base's sounds (web-only tooling): each content/base/sound/<name>.json is a
 // description for synth.js, built into sound/<name>.wav in the pak. Plain
 // JavaScript with no Deno or Node API.
 
@@ -28,12 +28,12 @@ export const BASE_SOUND_NAMES = [
   "sound/wizard/hit.wav",
 ];
 
-/** The sound sources a name in the pak is built from, by path under base/ */
+/** The sound sources a name in the pak is built from, by path under content/base/ */
 export function Sound_SourceName(wavName) {
   return wavName.replace(/\.wav$/, ".json");
 }
 
-/** True for a path under base/ that is a sound description */
+/** True for a path under content/base/ that is a sound description */
 export function Sound_IsSource(name) {
   return /^sound\/[a-z0-9_]+(\/[a-z0-9_]+)*\.json$/.test(name);
 }

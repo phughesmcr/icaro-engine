@@ -1,8 +1,8 @@
 // Origin: Icaro
 /**
- * The 2D pass: draws the frame's command list (core/draw/draw2d.ts) over the
+ * The 2D pass: draws the frame's command list (src/ui/draw2d.ts) over the
  * finished 3D view, in one orthographic pass into the game canvas. It replaces
- * the Canvas 2D overlay that gl_draw.ts drew the HUD, menus and console on.
+ * the Canvas 2D overlay that draw.ts drew the HUD, menus and console on.
  *
  * Every quad of the frame sits in one geometry whose buffers are the list's own
  * arrays, uploaded in the part the frame filled. A batch (a run of quads that
@@ -189,7 +189,7 @@ function gpuPage(id: number): GpuPage | null {
 }
 
 /**
- * The GPU texture of a 2D page, for the scene's polygons (gl_scenepoly.ts), or
+ * The GPU texture of a 2D page, for the scene's polygons (scene_poly_draw.ts), or
  * null once the page is released.
  */
 export function rDraw2DPageTexture(id: number): THREE.Texture | null {
@@ -533,7 +533,7 @@ export function rDraw2DFlush(): boolean {
 }
 
 /**
- * Web-only (see gl_contextloss.ts). The pages' pixels are kept in core, so the
+ * Web-only (see context_loss.ts). The pages' pixels are kept in core, so the
  * textures are sent again.
  */
 function rDraw2DContextRestored(): void {

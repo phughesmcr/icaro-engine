@@ -2,7 +2,7 @@
 // sbarInit (src/games/quake/status_bar.ts) loads for standard Quake. All of it is
 // drawn by code in palette indices of Quake's palette (see raster.js).
 //
-// Sizes follow sbar.ts: the three bars are 320x24; the digits, faces, ammo and
+// Sizes follow status_bar.ts: the three bars are 320x24; the digits, faces, ammo and
 // armour pictures 24x24 (the digits are drawn 24 apart, right to left); the
 // weapons 24x16, the lightning gun 48x16 (the inventory bar draws them 24
 // apart, the lightning gun over the last two slots); the keys and powerups

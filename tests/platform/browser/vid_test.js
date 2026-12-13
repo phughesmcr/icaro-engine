@@ -1,4 +1,4 @@
-// vid.ts: pixel ratio, render scale and palette resizes.
+// video.ts: pixel ratio, render scale and palette resizes.
 import { assertEqual } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
@@ -139,7 +139,7 @@ Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
 
 // vidParseRenderScale: the web-only ?scale= option for weak GPUs.
 
-// vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ);
+// video.ts alone hits a pre-existing import cycle (refresh.ts VRect TDZ);
 // load the renderer graph in its safe order first.
 Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full resolution", () => {
   assertEqual(vidParseRenderScale(""), 1, "no query");
@@ -177,7 +177,7 @@ Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
 });
 
 // rSetupGL's viewport is the view's rectangle on the canvas, whatever the
-// render scale: a render scale shrinks the view's target (gl_postprocess.ts),
+// render scale: a render scale shrinks the view's target (post_process.ts),
 // and not the canvas.
 Deno.test("R_VrectToViewport scales the view rectangle to the canvas's pixels", () => {
   // 760x473 CSS page at devicePixelRatio 2, UI scale 2, status bar visible
@@ -191,7 +191,7 @@ Deno.test("R_VrectToViewport scales the view rectangle to the canvas's pixels", 
 // does. XR-3: the resize handler leaves the drawing buffer alone while an XR
 // session is presenting.
 
-// vid.ts alone hits a pre-existing import cycle; load the renderer graph first.
+// video.ts alone hits a pre-existing import cycle; load the renderer graph first.
 Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   const palette = new Uint8Array(768);
   for (let i = 0; i < 256; i++) {

@@ -482,7 +482,7 @@ function sbar2DrawPicAlpha(
 
 /**
  * Ironwail Sbar_Draw, modern branch: the HUD itself, for hudstyle 1 and 2.
- * sbarDraw (sbar.ts) calls it, and draws the scoreboard in its place.
+ * sbarDraw (status_bar.ts) calls it, and draws the scoreboard in its place.
  * @see Ironwail Quake/sbar.c Sbar_Draw
  */
 export function sbar2Draw(style: number): void {

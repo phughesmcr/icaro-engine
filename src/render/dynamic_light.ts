@@ -63,7 +63,7 @@ function _getLightMid(depth: number): Float32Array {
 
 /**
  * r_flatlightstyles (Ironwail gl_rmain.c, from johnfitz): 1 holds every
- * animated lightstyle at its average, 2 at its peak. Registered in gl_rmisc.ts.
+ * animated lightstyle at its average, 2 at its peak. Registered in startup.ts.
  */
 export const r_flatlightstyles: CvarDesc = {
   name: "r_flatlightstyles",
@@ -74,7 +74,7 @@ export const r_flatlightstyles: CvarDesc = {
 /**
  * r_lerplightstyles (Ironwail gl_rmain.c): interpolate between the 10 Hz
  * lightstyle steps. 0 = off, 1 = except abrupt changes (a flickering light),
- * 2 = always. Registered in gl_rmisc.ts.
+ * 2 = always. Registered in startup.ts.
  */
 export const r_lerplightstyles: CvarDesc = {
   name: "r_lerplightstyles",
@@ -332,7 +332,7 @@ export function rRemoveDlights(): void {
  * shines through walls"). DarkPlaces limits a light to the leafs its own leaf's
  * PVS reaches; this does the same for world surfaces (rMarkLights) and for
  * entities (rDlightSeesLeaf). 0 is the old behaviour exactly. Registered in
- * gl_rmisc.ts.
+ * startup.ts.
  */
 export const r_dlightpvs: CvarDesc = {
   name: "r_dlightpvs",
@@ -366,7 +366,7 @@ const _waterLeafs = new WeakMap<MLeaf, boolean>();
 
 /**
  * Whether `leaf` holds a liquid surface (a water portal, as the view's
- * gl_rsurf.ts rLeafNearWaterPortal), whatever `contentstransparent` says: on a
+ * world_surfaces.ts rLeafNearWaterPortal), whatever `contentstransparent` says: on a
  * map not vised for transparent water (id1) the PVS doesn't connect the water
  * and the air on either side of the surface, so a light or an entity there
  * can't be judged by it. A light in such a leaf, or an entity in one, is

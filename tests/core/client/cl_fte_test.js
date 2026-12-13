@@ -1,4 +1,4 @@
-// cl_fte.ts: replacement deltas and their stats, from bytes laid out as
+// fte.ts: replacement deltas and their stats, from bytes laid out as
 // Quakespasm-Spiked writes them (sv_main.c SVFTE_WriteEntitiesToClient,
 // MSGFTE_WriteEntityUpdate, SVFTE_WriteStats).
 import { assert, assertEqual } from "../../support/assert.js";

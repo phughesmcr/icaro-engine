@@ -141,8 +141,8 @@ export const SERVER = {
 };
 
 /**
- * What `vite build` leaves out of outDir: web/'s static/, manifest and sw.js
- * as links, and Icaro's two paks built from base/ (tools/client-build/build.js copies
+ * What `vite build` leaves out of outDir: apps/web/'s static/, manifest and sw.js
+ * as links, and Icaro's two paks built from content/base/ (tools/client-build/build.js copies
  * and writes the same). static/ is a folder of links, so that the paks aren't
  * written into the checkout.
  */
@@ -274,8 +274,8 @@ const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
 
 /**
  * Builds the client as it is deployed (`deno task client-build`, into
- * web/dist/: Vite's bundle, sw.js with its precache list, and
- * Icaro's base pak built from base/) and serves it with `vite preview` from an
+ * apps/web/dist/: Vite's bundle, sw.js with its precache list, and
+ * Icaro's base pak built from content/base/) and serves it with `vite preview` from an
  * empty data folder, so only what dist/ holds is served. Uncommitted changes
  * are built too (--allow-dirty), but a new file must be `git add`ed first: the
  * build fails on a bundled file git doesn't track. Sets ORIGIN
@@ -497,7 +497,7 @@ export function gpuErrorProbe() {
 
 /**
  * The URL that `<root>src/` has on the Vite dev server serving that checkout.
- * Vite's root is web/ (vite.config.ts), so the page loads modules outside it
+ * Vite's root is apps/web/ (vite.config.ts), so the page loads modules outside it
  * as /@fs/ URLs, and an import by any other URL would be a second copy of the
  * module. A checkout from before web/ existed serves them at /src/.
  */

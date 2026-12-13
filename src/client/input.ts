@@ -717,7 +717,7 @@ export function clSendMove(cmd: Usercmd): void {
   _sendmovePredCmd.buttons = bits;
   // the time the frame on screen drew the other players at
   // (clSendCmd runs before this frame's clLerpUpdate), which the server
-  // rewinds this move's shots to (sv_antilag.ts); -1 when they weren't
+  // rewinds this move's shots to (antilag.ts); -1 when they weren't
   // drawn at one (a server in step with us, demos, cl_nolerp)
   const viewtime = clLerpFromSequence() >= 0 ? clLerpTime() : -1;
   const cmdSequence = clStoreCommand(
@@ -736,7 +736,7 @@ export function clSendMove(cmd: Usercmd): void {
   // PROTOCOL_ICARO (not in C): this move and the ones before it
   // that were sent, up to CLC_MOVE_BACKUP, oldest first, so a lost packet
   // loses no move (QW's CL_SendCmd sends three). The server runs the ones
-  // it hasn't (sv_user.ts svReadClientMove).
+  // it hasn't (player.ts svReadClientMove).
   let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
   if (first < _sendmoveFirstSent) first = _sendmoveFirstSent;
   if (first > cmdSequence) first = cmdSequence;
@@ -745,7 +745,7 @@ export function clSendMove(cmd: Usercmd): void {
     const frame = clGetFrame(seq);
     msgWriteShort(buf, seq & 0xffff);
     msgWriteFloat(buf, frame.cmd.msec);
-    // as made: the server turns them by any turn since (sv_teleport.ts)
+    // as made: the server turns them by any turn since (teleport.ts)
     for (let i = 0; i < 3; i++) {
       msgWriteAngle16(buf, frame.sentAngles[i]);
     }

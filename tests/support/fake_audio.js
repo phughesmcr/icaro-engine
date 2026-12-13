@@ -1,4 +1,4 @@
-// Web Audio for sound tests: a fake AudioContext that records what snd_dma.ts
+// Web Audio for sound tests: a fake AudioContext that records what output.ts
 // plays, and WAV files in a pak in memory.
 
 import * as snd_dma from "../../src/audio/output.ts";

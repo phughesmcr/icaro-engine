@@ -859,7 +859,7 @@ function prInstallProgs(
     ),
   );
 
-  // pointers (pr_pointer.ts) name an edict by its number shifted past the
+  // pointers (pointer.ts) name an edict by its number shifted past the
   // bits of its byte size; threads and memalloc'd blocks belong to a program
   qcvm.prEdictShift = 32 - Math.clz32(header.entityfields * 4 - 1);
   qcvm.prThreads = [];
@@ -1146,7 +1146,7 @@ export function prLoadClientProgs(
     return false;
   }
   // FTE's and DarkPlaces' headers put the system fields and globals where
-  // their program says; the engine's are found by name (pr_layout.ts)
+  // their program says; the engine's are found by name (layout.ts)
   let named: NamedGlobals | null = null;
   if (kind !== "profile") {
     file.header.entityfields = prRelocateFields(file);

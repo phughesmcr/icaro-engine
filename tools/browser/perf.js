@@ -206,7 +206,7 @@ function census() {
     else if (o.isMesh === true) c.meshes++;
     else if (o.isSprite === true) {
       c.sprites++;
-      // r_part.ts: the particle system is one Sprite, count = live particles
+      // points.ts: the particle system is one Sprite, count = live particles
       if (o.userData.positionAttribute !== undefined) c.particles = o.count;
     } else if (o.isLight === true) c.lights++;
   });

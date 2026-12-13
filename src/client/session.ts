@@ -27,7 +27,7 @@ import {
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
 // MAX_VISEDICTS 256) so larger maps don't drop entities.
 export const MAX_BEAMS = 32;
-export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.ts rGetEfrag)
+export const MAX_EFRAGS = 640; // more are allocated on demand (efrags.ts rGetEfrag)
 export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
 // torches, etc: made at start; clParseStatic adds more as a map needs them
 export const MAX_STATIC_ENTITIES = 4096;
@@ -147,7 +147,7 @@ export class KButton {
 // of server connections
 /** @see WinQuake/client.h client_static_t */
 export class ClientStatic {
-  /** ca_dedicated, ca_disconnected or ca_connected (client_host.ts) */
+  /** ca_dedicated, ca_disconnected or ca_connected (client_port.ts) */
   declare state: number;
   declare mapstring: string;
   declare spawnparms: string;
@@ -196,7 +196,7 @@ export class ClientStatic {
     this.demowaiting = false;
     this.demoplayback = false;
     this.timedemo = false;
-    this.demopaused = false; // Ironwail client.h: demo playback paused (cl_demo.ts, host_cmd.ts)
+    this.demopaused = false; // Ironwail client.h: demo playback paused (demo.ts, host_cmd.ts)
     this.forcetrack = -1; // -1 = use normal cd track
     this.demofile = null; // ArrayBuffer or file handle
     this.demodata = null; // Uint8Array for demo file data

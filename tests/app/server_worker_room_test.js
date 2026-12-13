@@ -1,7 +1,7 @@
 // A room (maxplayers above 1) whose server runs in a real module Worker
 // (apps/web/src/server_worker.ts), with the headless host as its page: the Worker
 // keeps its own clock, and a joiner's WebRTC channels, which the page holds,
-// reach it through the relay (net_rtcrelay.ts). Its own file: the page's
+// reach it through the relay (rtc_relay.ts). Its own file: the page's
 // WebRTC driver runs on the fake peer connections, set up before the host.
 
 import { assert, assertEqual } from "../support/assert.js";

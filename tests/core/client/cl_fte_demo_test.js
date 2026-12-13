@@ -1,4 +1,4 @@
-// cl_fte.ts: a whole demo with FTE protocol extensions, played on a headless
+// fte.ts: a whole demo with FTE protocol extensions, played on a headless
 // client. fixtures/qss_midmap.dem is Quakespasm-Spiked's (4c0c55f) `record` at
 // its default settings, started mid-game on LibreQuake's lq_e1m1: protocol 999
 // with replacement deltas. The expected values are what QSS held when it

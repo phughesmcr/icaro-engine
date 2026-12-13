@@ -710,7 +710,7 @@ Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
 
 Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
   const sock = new NetSocket();
-  sock.address = "LOCAL"; // net_loop.ts's server-side socket
+  sock.address = "LOCAL"; // loopback.ts's server-side socket
   assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM, "local limit");
   if (!(MAX_DATAGRAM > MAX_DATAGRAM_ID)) {
     throw new Error("MAX_DATAGRAM must exceed id's 1024");
@@ -1154,7 +1154,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
       sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
       const pvs = svFatPVS(new Float32Array(3));
       const fatbytes = (numleafs + 31) >> 3;
-      // The bits come from modLeafPVS, whose buffer mod_shared.ts still
+      // The bits come from modLeafPVS, whose buffer known.ts still
       // sizes from MAX_MAP_LEAFS, so only check fatpvs' own size here.
       assert(
         pvs.length >= fatbytes,

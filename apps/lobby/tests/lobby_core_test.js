@@ -1,4 +1,4 @@
-// Tests for the lobby Durable Object's logic (lobby/worker/src/
+// Tests for the lobby Durable Object's logic (apps/lobby/worker/src/
 // lobby_core.js) with a fake ctx: one-request sockets, hosts and joiners
 // that stay, waking from hibernation, the alarm, TURN credentials, the
 // stored limits and the usage alert.

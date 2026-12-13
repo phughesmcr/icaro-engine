@@ -5,7 +5,7 @@
 // Deviation (web-only): there is no software mixer and so no paintbuffer, and
 // no native WebAudio node can follow the filter's ramp (a BiquadFilterNode is
 // second order, an IIRFilterNode's coefficients are fixed). So the C's loop
-// runs here, in an AudioWorklet that snd_dma.ts puts after masterGain. The
+// runs here, in an AudioWorklet that output.ts puts after masterGain. The
 // samples are floats, where the C truncates its fixed point to int.
 //
 // Loaded with audioWorklet.addModule, so it imports nothing.

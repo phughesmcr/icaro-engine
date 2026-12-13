@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rmain.c
 // frustum culling (frustum, R_CullBox,
 // SignbitsForPlane) and modelorg, plus the WebXR per-eye frusta
-// Split out of gl_rmain.ts so gl_rsurf.ts and gl_rdebug.ts can cull without
+// Split out of gl_rmain.ts so world_surfaces.ts and debug_view.ts can cull without
 // importing gl_rmain.ts, which imports them (the renderer import cycle).
 // gl_rmain.ts still builds
 // frustum[] in rSetFrustum.
@@ -14,7 +14,7 @@ import { MPlane } from "../sim/model/types.ts";
 /** gl_rmain.c modelorg: the view origin in the current model's space. */
 export const modelorg = new Float32Array(3);
 
-/** frustum planes (4 planes for view frustum; MPlane owned by mod_types.ts) */
+/** frustum planes (4 planes for view frustum; MPlane owned by types.ts) */
 export const frustum: MPlane[] = [
   new MPlane(),
   new MPlane(),

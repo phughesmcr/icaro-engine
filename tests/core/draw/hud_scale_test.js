@@ -1,10 +1,10 @@
 // Tests for the Ironwail HUD scale cvars (scr_sbarscale, scr_conscale):
-// gl_draw.ts canvas scales and the status bar lines scrCalcRefdef leaves
+// draw.ts canvas scales and the status bar lines scrCalcRefdef leaves
 // for the status bar.
 
 import { assertEqual } from "../../support/assert.js";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
 
 const draw = await import("../../../src/ui/draw.ts");
 const scr = await import("../../../src/ui/gl_screen.ts");

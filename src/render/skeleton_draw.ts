@@ -9,7 +9,7 @@
 // WebGPU and WebGL2 texture here, 3 texels (the rows of a 3x4 matrix) a bone,
 // a pose after pose, wrapped at BONE_TEXTURE_WIDTH texels: the order
 // posedata already has, so the texture's bytes are the poses'. The shader
-// (gl_materials.ts AliasMaterial) blends the two poses an entity is between.
+// (materials.ts AliasMaterial) blends the two poses an entity is between.
 
 import * as THREE from "three";
 import type { SkelModel } from "../sim/model/skeleton.ts";
@@ -71,7 +71,7 @@ export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate {
   if (cached !== undefined && cached !== null) return cached;
 
   const skel = hdr.md5!; // the caller checked
-  // gl_mesh.ts turns the .mdl's triangles round for Three's counter-clockwise
+  // mesh.ts turns the .mdl's triangles round for Three's counter-clockwise
   // front faces; a skeletal model's wind as the .mdl's
   const indexes = skel.indexes;
   const turned = skel.numverts > 65535 ?

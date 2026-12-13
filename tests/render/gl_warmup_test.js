@@ -1,4 +1,4 @@
-// gl_warmup.ts: shader warm-up, with real and fake renderers.
+// warmup.ts: shader warm-up, with real and fake renderers.
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");

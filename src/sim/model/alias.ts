@@ -4,8 +4,8 @@
  * (`modLoadMD5Replacement`, `modEnhancedAliasHeader`, `r_enhancedmodels`),
  * and QuakeSpasm extra-flag assignment (`modSetExtraFlags`, `nameInList`).
  *
- * Skins, display lists, and MD5 meshes are uploaded through `mod_shared.ts`
- * hooks (`gl_model_upload.ts`); this module does not import `three`.
+ * Skins, display lists, and MD5 meshes are uploaded through `known.ts`
+ * hooks (`model_upload.ts`); this module does not import `three`.
  *
  * Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
  *
@@ -361,7 +361,7 @@ export function modFloodFillSkin(
 
 // Deliberate deviation (QuakeSpasm, gl_fullbrights 1): GLQuake has no
 // fullbright pass on alias models, so glowing eyes and lights went dark in
-// shade. Each skin also gets a fullbright mask (gl_mesh.ts AliasMaterial).
+// shade. Each skin also gets a fullbright mask (mesh.ts AliasMaterial).
 /** @see WinQuake/gl_model.c Mod_LoadAllSkins */
 function modLoadAllSkins(
   ctx: AliasLoadContext,
@@ -378,7 +378,7 @@ function modLoadAllSkins(
   // no palette (the Deno server never runs vidInit): no masks to make
   const splitFullbright = modGetFullbright() > 0;
   // MF_HOLEY (QuakeSpasm/Ironwail TEXPREF_ALPHA): index 255 is transparent;
-  // gl_mesh.ts alpha-tests these skins
+  // mesh.ts alpha-tests these skins
   const holey = (mod.flags & MF_HOLEY) !== 0;
 
   let pos = offset;
@@ -627,7 +627,7 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
 
   const hasUploader = modHasUploader();
 
-  // Keep modelState.loadmodel synchronized for gl_model_upload.ts hooks
+  // Keep modelState.loadmodel synchronized for model_upload.ts hooks
   // (glLoadTexture, glLoadExternalSkin, glMakeAliasModelDisplayLists).
   const prevLoadModel = modelState.loadmodel;
   modelState.loadmodel = mod;
@@ -764,7 +764,7 @@ export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
 
 /**
  * Deliberate deviation, from Ironwail (`gl_model.c`): draw the 2021 rerelease's
- * MD5 replacement models (`gl_md5.ts`) where there is one. Ironwail defaults it
+ * MD5 replacement models (`md5_mesh.ts`) where there is one. Ironwail defaults it
  * to `1`, and so does this port: only rerelease data has `.md5mesh` files, so it
  * changes nothing for the original game. Ironwail reloads every alias model
  * when it changes; here the `.mdl` is always loaded and the choice is made when
@@ -790,7 +790,7 @@ const md5decoder = new TextDecoder("latin1");
  * `md5hdr` in its place (`modEnhancedAliasHeader`). A host that loads no client
  * assets (dedicated, headless) never draws, so it does not look.
  *
- * A lazily opened pak (`pak.ts`) defers `.md5mesh` and `.md5anim` entries; they
+ * A lazily opened pak (`game_files.ts`) defers `.md5mesh` and `.md5anim` entries; they
  * are fetched here with `comEnsureFile`, and the `.mdl` is drawn until they
  * arrive. The skins (`.lmp`) are fetched with the pak.
  */
@@ -924,7 +924,7 @@ export function nameInList(list: string, name: string): boolean {
  * `MOD_NOLERP` and `MOD_NOSHADOW` are ported (the fullbright hack is
  * `mod.fulllight`). QuakeSpasm reruns this from a cvar callback when
  * `r_nolerp_list` or `r_noshadow_list` changes; because cvars here have no
- * callbacks, `gl_mesh.ts` `rSetupAliasFrame` reruns it when a list string
+ * callbacks, `mesh.ts` `rSetupAliasFrame` reruns it when a list string
  * differs from `mod.extraFlagsList` or `mod.extraNoShadowList`. Also sets `mod.doublesize` and `mod.fulllight` from
  * `gameClientState.assets` so drawing compares no model names.
  * @see QuakeSpasm Quake/gl_model.c Mod_SetExtraFlags

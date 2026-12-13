@@ -131,7 +131,7 @@ Deno.test("base boot: the HUD and step 2 pictures load through the wad", () => {
 
 Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", () => {
   // tier 1: talk, water1, wind2; tier 2: menu1-3; tier 3: the temporary
-  // entities' sounds (cl_tent.ts). A sound missing from the base fails here by
+  // entities' sounds (temp_entities.ts). A sound missing from the base fails here by
   // name, as the engine would warn "Couldn't load" when first playing it.
   for (const name of BASE_SOUND_NAMES) {
     const file = comFindFile(name);

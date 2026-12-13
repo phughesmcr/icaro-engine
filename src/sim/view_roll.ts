@@ -1,5 +1,5 @@
 // Origin: WinQuake/view.c
-// Shared by the client view and server player movement (sv_user.ts) so the
+// Shared by the client view and server player movement (player.ts) so the
 // dedicated server does not import view.ts or the renderer.
 
 import { URL_SAFE } from "../platform/trust.ts";

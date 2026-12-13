@@ -1,5 +1,5 @@
 // Test helper, not a test. Sets the server state the physics and client-move
-// code read (server.ts sv, svs, svPlayer and hostFrametime;
+// code read (server_defs.ts sv, svs, svPlayer and hostFrametime;
 // progs.ts prGlobalStruct) and the call targets tests stub
 // (svPhysTestHooks, svUserTestHooks), and returns a function that puts
 // everything back, for the test's finally.

@@ -1,7 +1,7 @@
 // Origin: Icaro; WinQuake/net_loop.c
 /**
  * The local connection over a MessagePort: the loopback driver's job
- * (net_loop.ts, netDrivers[0]) when the server runs in a Worker and the
+ * (loopback.ts, netDrivers[0]) when the server runs in a Worker and the
  * client on the page (docs/design/server-worker.md). The page makes a
  * "client" driver, the Worker a "server" driver, one on each end of the same
  * port, and each takes loopback's slot, so `connect local` and every
@@ -58,7 +58,7 @@ export const MSGPORT_CLOSE = 4;
 
 /**
  * Bytes a peer may hold unread, after which unreliable sends wait: loopback's
- * (net_loop.ts LOOP_UNRELIABLE_BYTES), each message counted as loopback
+ * (loopback.ts LOOP_UNRELIABLE_BYTES), each message counted as loopback
  * queues it, with a 4-byte header and aligned to 4.
  */
 export const MSGPORT_UNRELIABLE_BYTES = NET_MAXMESSAGE + 4;
@@ -127,7 +127,7 @@ interface MsgPortDriverOptions {
   searchForHosts?: (xmit: boolean) => void;
 }
 
-/** A NetDriver (core/net/net.ts) over a MessagePort, plus control. */
+/** A NetDriver (src/net/socket.ts) over a MessagePort, plus control. */
 export interface MsgPortDriver {
   name: string;
   /** "client" on the page, "server" in the Worker */

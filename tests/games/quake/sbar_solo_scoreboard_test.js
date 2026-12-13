@@ -1,4 +1,4 @@
-// Tests for the scoreboards and intermission figures in sbar.ts. The solo
+// Tests for the scoreboards and intermission figures in status_bar.ts. The solo
 // scoreboard has the Ironwail layout: kills and secrets either side, the skill
 // between them, and the level title centred above, scrolling when it is wider
 // than the bar.
@@ -6,7 +6,7 @@
 import { assertEqual } from "../../support/assert.js";
 import { hostTiming } from "../../../src/host/host_state.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
 
 const sbar = await import("../../../src/games/quake/status_bar.ts");
 const common = await import("../../../src/games/quake/status_bar_common.ts");

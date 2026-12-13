@@ -3,7 +3,7 @@
 // they are plain globals; here they are fields of one object, under the C
 // names, so the code still reads against the reference.
 //
-// This module imports nothing, so the status bar modules, gl_screen_hud.ts
+// This module imports nothing, so the status bar modules, status_hud.ts
 // (which writes sbLines in scrCalcRefdef) and the tests can all import it
 // without joining the client import cycle. The object is plain data with no
 // accessor.

@@ -1,15 +1,15 @@
-// Builds web/dist/ for the icaro-client Worker (../worker/README.md): the
+// Builds apps/web/dist/ for the icaro-client Worker (../worker/README.md): the
 // browser client's
 // files from an allowlist, never the working tree as a whole. Vite 8
 // (Rolldown) bundles src/ (the entry apps/web/src/main.ts and its Workers) and
-// web/static/vendor/ into content-hashed assets under dist/assets/ and strips
-// the dev-only import map from dist/index.html. The rest of web/ is copied to
+// vendor/ into content-hashed assets under dist/assets/ and strips
+// the dev-only import map from dist/index.html. The rest of apps/web/ is copied to
 // dist/ as it is laid out there (apps/web/sw.js to dist/sw.js).
 //
 //   deno task client-build [--allow-dirty]
 //   deno task client-build-game <game> [--allow-dirty]
 //
-// This file runs the steps in order: select the files (policy.js), read base/
+// This file runs the steps in order: select the files (policy.js), read content/base/
 // once and build Icaro's two paks and the launcher's art from it, read a
 // game directory (game_ship.js), run Vite and check what it emitted
 // (bundle.js), then copy, write and verify dist/. The build refuses to run
@@ -18,7 +18,7 @@
 //
 // Two paks always go in, both Icaro's own: its base (docs/base-content.md) and
 // its engine pak (docs/design/intro-design-2026-12.md), which the build makes
-// from the tracked files of base/ and writes to CLIENT_BASE_PAK and
+// from the tracked files of content/base/ and writes to CLIENT_BASE_PAK and
 // CLIENT_ENGINE_PAK. Neither is ever copied from the repository or the data
 // folder.
 
@@ -57,7 +57,7 @@ import {
   Client_SelectFiles,
 } from "./policy.js";
 
-// The tracked files under base/, as content/base/gen/sources.js Base_ReadSources
+// The tracked files under content/base/, as content/base/gen/sources.js Base_ReadSources
 // returns them (so a stray file in a checkout can't get in)
 async function baseSources(tracked, read) {
   const sources = new Map();
@@ -71,7 +71,7 @@ async function baseSources(tracked, read) {
 }
 
 /**
- * What the build makes from the tracked files under base/, read once:
+ * What the build makes from the tracked files under content/base/, read once:
  * { pak, enginePak, art }. pak is the base pak's bytes, built with the
  * committed progs.dat; enginePak the engine pak's; art the launcher's art,
  * each path in dist/ with its bytes. read(path) resolves to a repository

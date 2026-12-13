@@ -1,5 +1,5 @@
 // CSQC's HUD set (cl_csqc.ts, after Ironwail): load and unload, the gates in
-// sbar.ts and gl_screen_hud.ts, and what a program may do on a server that
+// status_bar.ts and status_hud.ts, and what a program may do on a server that
 // isn't the player's own (docs/design/csqc-design-2026-12.md). The programs are
 // built by synthetic_progs.js; the engine runs headless.
 
@@ -1620,7 +1620,7 @@ Deno.test("csqc builtins: objerror prints and the program carries on, error is a
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 });
 
-// audio: queueaudio, getqueuedaudiotime and setup_reverb (cl_csqc_audio.ts)
+// audio: queueaudio, getqueuedaudiotime and setup_reverb (audio.ts)
 
 /** A string whose bytes are those of a typed array, as a program holds them */
 function bytesString(array) {
@@ -1723,7 +1723,7 @@ Deno.test("csqc audio: queued audio reaches the stream and a program's reverb is
   });
 });
 
-// the scene: CSQC_UpdateView and its builtins (cl_csqc_view.ts)
+// the scene: CSQC_UpdateView and its builtins (view.ts)
 
 const NETQUAKE_DEMO = {
   hash: 0,
@@ -2071,7 +2071,7 @@ Deno.test("csqc view: an error in UpdateView unloads the program and the engine'
     }));
 });
 
-// CSQC's network side (cl_csqc_net.ts): entity updates, events, sendevent
+// CSQC's network side (net.ts): entity updates, events, sendevent
 
 const SVC_NOP = 1;
 
@@ -3911,7 +3911,7 @@ Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin gi
   }
 });
 
-// sendpacket (#242, cl_csqc_net.ts): FTE's out-of-band packet, here only to
+// sendpacket (#242, net.ts): FTE's out-of-band packet, here only to
 // the connected server and on the game connection
 
 async function withPacketConnection(fn) {

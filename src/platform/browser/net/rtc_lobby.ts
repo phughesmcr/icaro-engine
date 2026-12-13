@@ -2,7 +2,7 @@
 // Origin: Icaro
 // Web addition: the client side of the lobby for rooms hosted in browsers
 // (docs/design/browser-hosted-rooms.md). The lobby is apps/lobby/lobby_rtc.ts, served by
-// the Deno lobby's WebSocket listener and by lobby/worker/.
+// the Deno lobby's WebSocket listener and by apps/lobby/worker/.
 //
 // It is the WebRTC driver's signaller (src/platform/browser/net/webrtc.ts):
 //   - joining: `connect rtc:<CODE>` asks join( code ), which opens a lobby
@@ -102,7 +102,7 @@ export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
 // How the lobby's LOBBY_ERROR for a missing room begins (apps/lobby/lobby_rtc.ts
 // _join and _signal): the room's host has left, so a reconnect to it gives up
-// (net_webrtc.ts). tests/platform/browser/net/net_rtclobby_test.js checks it against the lobby.
+// (webrtc.ts). tests/platform/browser/net/net_rtclobby_test.js checks it against the lobby.
 export const RTCLOBBY_ROOM_GONE = "Room not found";
 
 // STUN only, until the lobby sends its list
@@ -115,7 +115,7 @@ let RTCLOBBY_SPAWN_TIMEOUT_MS = 60000; // the host's map loading, map fetch incl
 let RTCLOBBY_POLL_MS = 1000; // host: spawn, then player count
 let RTCLOBBY_HEARTBEAT_MS = 30000; // the lobby drops a host silent for 90 s
 // A joiner's Turnstile widget: the connect gives up after 25 s
-// (net_webrtc.ts RTC_CONNECT_TIMEOUT_MS), so the widget goes before then
+// (webrtc.ts RTC_CONNECT_TIMEOUT_MS), so the widget goes before then
 let RTCLOBBY_JOIN_VERIFY_MS = 20000;
 
 const _encoder = new TextEncoder();

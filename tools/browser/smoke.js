@@ -50,7 +50,7 @@ for (const r of RENDERERS) {
 }
 
 // Waits until the console is open or closed, as the agent API reports it
-// (agent.ts agentUIText: the observation says "ui=console" while it is open)
+// (api.ts agentUIText: the observation says "ui=console" while it is open)
 async function waitForConsole(page, open) {
   await page.waitForFunction(
     (open) =>
@@ -77,7 +77,7 @@ async function consoleCommand(page, text, { closes = false } = {}) {
   await waitForConsole(page, false);
 }
 
-/** The fog density the `fog` command reports (gl_fog.ts Fog_FogCommand). */
+/** The fog density the `fog` command reports (fog.ts Fog_FogCommand). */
 async function fogDensity(page) {
   const text = await page.evaluate(() => globalThis.icaro.cmd("fog"));
   // The last one: the output can also hold an earlier `fog` typed into the

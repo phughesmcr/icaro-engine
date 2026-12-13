@@ -4,7 +4,7 @@
 // (Ironwail Quake/sbar.c Sbar_Draw, as in QuakeSpasm). The rest of
 // gl_screen.c (the console, centre print, loading plaque and modal prompts)
 // is the engine's, in gl_screen.ts. The engine reaches these through Quake's
-// GameClient (cl_game.ts).
+// GameClient (client.ts).
 
 import { cl } from "../../client/session.ts";
 import { clHasCSQCHud } from "../../client/csqc/cl_csqc.ts";
@@ -99,7 +99,7 @@ export function scrHudLines(size: number, vrectScale: number): number {
 
   // QS SCR_CalcRefdef: a translucent status bar takes no lines from the
   // view, which extends under it. The status bar keeps its own lines
-  // (sbar.ts still needs them to choose what to draw); this copy sizes the
+  // (status_bar.ts still needs them to choose what to draw); this copy sizes the
   // view and scrTileClear.
   if (scr_sbaralpha.value < 1) {
     sbLines = 0;

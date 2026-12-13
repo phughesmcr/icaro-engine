@@ -2,9 +2,9 @@
 // Icaro's own game, the server half (GameModule, src/game-api/game_module.ts): the
 // plain game that Icaro's base plays and that a fork copies. It is its row in
 // src/games/registry.ts. The dedicated server loads this file, so it imports no
-// client module; the client half is cl_game.ts.
+// client module; the client half is client.ts.
 //
-// The rules are in the base's QuakeC (base/qc/). It has Quake's program header
+// The rules are in the base's QuakeC (content/base/qc/). It has Quake's program header
 // and messages, so the QuakeC profile and the protocol id are Quake's too.
 
 import {

@@ -412,7 +412,7 @@ export function prExecuteProgram(fnum: number): void {
 /**
  * The interpretation main loop, from statement s (the one before the first to
  * run) in the frames above exitdepth, until they have all returned.
- * prExecuteProgram enters a function and runs it; a thread (pr_thread.ts)
+ * prExecuteProgram enters a function and runs it; a thread (thread.ts)
  * enters its frames and runs from where they stopped.
  * @see WinQuake/pr_exec.c PR_ExecuteProgram
  */
@@ -489,7 +489,7 @@ export function prRun(
       // The case labels are integer literals, not the OP_ constants, so V8
       // compiles the switch to a jump table. An imported constant is not a
       // literal to it and turns the switch into a chain of comparisons.
-      // tests/core/progs/pr_exec_test.js checks each label against pr_comp.ts.
+      // tests/core/progs/pr_exec_test.js checks each label against opcodes.ts.
       switch (code[o]) {
         case 6: // OP_ADD_F
           gf[stC] = gf[stA] + gf[stB];
@@ -804,8 +804,8 @@ export function prRun(
           xf = vm.prXfunction!;
           break;
 
-        // FTE's opcodes (pr_comp.ts): the integer ones run here, the rest in
-        // pr_exec_ext.ts
+        // FTE's opcodes (opcodes.ts): the integer ones run here, the rest in
+        // exec_ext.ts
         case 116: // OP_ADD_I
           gi[stC] = gi[stA] + gi[stB];
           break;

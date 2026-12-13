@@ -202,7 +202,7 @@ export function rObliqueProjection(
   return proj;
 }
 
-// Render pass (TSL NodeMaterial from gl_materials.ts)
+// Render pass (TSL NodeMaterial from materials.ts)
 
 // Everything the pass needs per frame is allocated once here or on first use
 // (Golden Rule #4): rMirrorPass and rMirrorCleanup allocate nothing after
@@ -271,7 +271,7 @@ export function rMirrorPass(
     return false;
   }
 
-  // the caller sets mirror_plane with mirror (gl_mirrorchain.ts), as C reads it
+  // the caller sets mirror_plane with mirror (mirror_chain.ts), as C reads it
   const mplane = plane!;
 
   camera.updateMatrixWorld();
@@ -407,7 +407,7 @@ export function rMirrorPass(
     group.name = "quake_mirror";
   }
 
-  // there is only ever one mirror texture; gl_world_meshes.ts takes it from the
+  // there is only ever one mirror texture; world_meshes.ts takes it from the
   // surface's texture, which the model uploader has set by then
   material.userData.diffuseTexNode.value = items[0].texture!;
   material.userData.reflectionTexNode.value = target.texture;

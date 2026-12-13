@@ -561,7 +561,7 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
 
 // THE HUD
 //
-// The default buttons keep off the HUD: sbar.ts's sbarGetFootprint, read
+// The default buttons keep off the HUD: status_bar.ts's sbarGetFootprint, read
 // through tlHudEdges and tlHudLift by touchLayout.
 
 const edges = (near, far, bottom, top) => ({ near, far, bottom, top });
@@ -617,7 +617,7 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 });
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
-// HUD sweep: sbar.ts and gl_draw.ts size the HUD from vid (sbar.ts reads
+// HUD sweep: status_bar.ts and draw.ts size the HUD from vid (status_bar.ts reads
 // vidState's), 640x480 for the other HUD tests
 const hudVid = vid;
 hudVid.width = 640;

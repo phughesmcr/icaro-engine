@@ -1,4 +1,4 @@
-// cl_lerp.ts: the render time of other players and packet entities.
+// lerp.ts: the render time of other players and packet entities.
 import { assert, assertNear } from "../../support/assert.js";
 import { hostTiming } from "../../../src/host/host_state.ts";
 import {

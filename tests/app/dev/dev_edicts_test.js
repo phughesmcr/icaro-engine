@@ -248,7 +248,7 @@ Deno.test("dev edicts: relinking and functions on LibreQuake", async () => {
 });
 
 // dev_run_test.js checks nothing the game or the servers import reaches
-// src/app/dev/
+// apps/headless/dev/
 Deno.test("dev edicts: loading them registers no command or cvar", async () => {
   const s = await dev_open({ base: "icaro" });
   try {

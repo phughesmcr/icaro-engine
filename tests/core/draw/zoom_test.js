@@ -30,7 +30,7 @@ const console_ = await import("../../../src/console/console.ts");
 
 const { cl, cls } = client;
 
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts reads it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
 cl_main.clInit();

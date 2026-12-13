@@ -5,7 +5,7 @@
 // dev("view", "set", { origin, angles, fov }), dev("view", "freeze",
 // { time: 5 }), dev("view", "draw") and dev("view", "thaw"); a browser
 // session's shot draws through draw. Nothing the game or the room server loads
-// may import src/app/dev/.
+// may import apps/headless/dev/.
 //
 // set, freeze and a frozen draw pass guard.ts's write check. set and a freeze
 // with a time need lockstep, as a dev session is (tools/dev/).

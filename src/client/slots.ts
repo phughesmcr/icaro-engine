@@ -1,6 +1,6 @@
 // Origin: WinQuake/cl_main.c; WinQuake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c; Ironwail Quake/cl_parse.c
 // The client's entity and light slots, below the modules that fill them:
-// cl_parse.ts, cl_fte.ts and part_script.ts need these and are themselves
+// cl_parse.ts, fte.ts and particle_script.ts need these and are themselves
 // imported by cl_main.ts and cl_parse.ts.
 
 import {
@@ -102,7 +102,7 @@ export function clTranslatePlayerSkin(slot: number): void {
 
 // Particle effects: each entity number's trail and emit effect for the latest
 // datagram, kept as entity scale is. cl_parse.ts fills it from PROTOCOL_ICARO
-// (ICARO_EXT_ENTEFFECTS), cl_fte.ts from FTE deltas, and clLinkPacketEntities
+// (ICARO_EXT_ENTEFFECTS), fte.ts from FTE deltas, and clLinkPacketEntities
 // draws them (cl_main.ts).
 const clTrailnum = new Uint16Array(MAX_EDICTS);
 const clEmitnum = new Uint16Array(MAX_EDICTS);
@@ -142,7 +142,7 @@ export function clAddEntityEffects(
 }
 
 /**
- * One entity's particle effects from an FTE delta (cl_fte.ts), which keeps
+ * One entity's particle effects from an FTE delta (fte.ts), which keeps
  * them in netstate. clResetEntEffects forgets them at the next serverinfo.
  */
 export function clSetEntityEffects(

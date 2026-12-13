@@ -1,10 +1,10 @@
 // Origin: Icaro
-// URL-config menu-cvar pages port (menu_cvars.ts -> url_config.ts)
+// URL-config menu-cvar pages port (cvars.ts -> url_config.ts)
 // (docs/archive/architecture-plan-2026-11.md step 11, P5).
 // The page list and its listeners live here, once.
 
 /**
- * A row of the Options menu's Advanced pages (menu_cvars.ts), as url_config.ts
+ * A row of the Options menu's Advanced pages (cvars.ts), as url_config.ts
  * reads it: a slider (min and max), a choice (values) or a toggle (neither).
  */
 export type URLCfgMenuRow =
@@ -25,7 +25,7 @@ export type URLCfgMenuRow =
     readonly values?: undefined;
   };
 
-/** A page of the Options menu's Advanced pages (menu_cvars.ts) */
+/** A page of the Options menu's Advanced pages (cvars.ts) */
 export interface URLCfgMenuPage {
   readonly items: readonly URLCfgMenuRow[];
 }

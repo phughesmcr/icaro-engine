@@ -87,7 +87,7 @@ export const VF_MINFPS_QUALITY = 401;
 
 /**
  * What a DarkPlaces program sets that the engine keeps for it. The density
- * and colour of its fog are the engine's own (gl_fog.ts); the rest is held
+ * and colour of its fog are the engine's own (fog.ts); the rest is held
  * for `getproperty` and drawn with nothing, as the fog is exponential here:
  * DarkPlaces' alpha, range and height are not.
  * @see DarkPlaces cl_parse.c CL_ParseServerInfo r_refdef.fog_start

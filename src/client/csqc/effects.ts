@@ -1,7 +1,7 @@
 /**
  * CSQC's effects and sound: `sound` and its kin, the listener, light styles,
  * dynamic lights, particles by effect number, and the `te_*` temp entities.
- * The sound goes through `snd_dma.ts`, the particles through `part_script.ts`
+ * The sound goes through `output.ts`, the particles through `particle_script.ts`
  * and the temp entities through the game module's `TempEntities`, so a
  * program's effects are the ones the server's messages have.
  *

@@ -1,4 +1,4 @@
-// pr_exec.ts: the QuakeC interpreter's opcodes and addresses.
+// exec.ts: the QuakeC interpreter's opcodes and addresses.
 import { assert } from "../../support/assert.js";
 import { prExecuteProgram, prRunError } from "../../../src/vm/exec.ts";
 import { serverContext } from "../../../src/host/services.ts";
@@ -123,10 +123,10 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
   }
 });
 
-// The interpreter switches (pr_exec.ts for id's opcodes and the hot FTE ones,
-// pr_exec_ext.ts for the rest of FTE's) use integer literals for their case
+// The interpreter switches (exec.ts for id's opcodes and the hot FTE ones,
+// exec_ext.ts for the rest of FTE's) use integer literals for their case
 // labels (V8 only builds a jump table for those), each with its OP_ name in a
-// comment. Check every label against pr_comp.ts, so a renumbered opcode can't
+// comment. Check every label against opcodes.ts, so a renumbered opcode can't
 // go unnoticed.
 function switchCases(file, head) {
   const source = Deno.readTextFileSync(
@@ -190,7 +190,7 @@ Deno.test("the interpreter's case labels match the OP_ constants in pr_comp.ts",
     seen.add(name);
   }
 
-  // and every opcode pr_comp.ts defines must have one, or be refused at load
+  // and every opcode opcodes.ts defines must have one, or be refused at load
   for (const name of Object.keys(pr_comp)) {
     if (name.startsWith("OP_") && !seen.has(name) && !REFUSED.has(name)) {
       throw new Error(`${name} has no case in the interpreter switch`);

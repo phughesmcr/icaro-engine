@@ -1,4 +1,4 @@
-// The client program's uri_get and uri_post (cl_csqc_uri.ts): the origin
+// The client program's uri_get and uri_post (uri.ts): the origin
 // rules, the request the port gets, the reply the program's URI_Get_Callback
 // is called with, and the replies dropped with the program. The port is a
 // fake; the program is built by synthetic_progs.js and the builtin is called

@@ -521,7 +521,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
 });
 
 // QuakeC's precache_model loads a brush model synchronously, so a lazily
-// opened pak must have fetched it at load (pak.ts comPakEntryIsDeferred):
+// opened pak must have fetched it at load (game_files.ts comPakEntryIsDeferred):
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears. The model is a room
 // from the base's builder (content/base/gen/room.js), big enough to pass 32k: the
 // base's own maps are smaller.

@@ -147,7 +147,7 @@ export function pfAbort(): void {
 
 /**
  * Sets up a thread's frames above the VM's current ones, with the locals
- * they had, and returns the statement to run from. prRun (pr_exec.ts) does the
+ * they had, and returns the statement to run from. prRun (exec.ts) does the
  * rest, and leaves the frames as it leaves any call's.
  */
 export function prThreadEnter(vm: Qcvm, thread: PrThread): number {

@@ -1,4 +1,4 @@
-// r_part.ts: particles and their limit.
+// points.ts: particles and their limit.
 import { assertEqual, assertNear } from "../support/assert.js";
 import { rState } from "../../src/render/render_state.ts";
 import { comArgsState } from "../../src/console/args_state.ts";

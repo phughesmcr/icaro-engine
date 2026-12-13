@@ -17,7 +17,7 @@ const net_framing = await import("../../../src/net/framing.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
 const msgIo = await import("../../../src/net/msg_io.ts");
 
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the console from it
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();

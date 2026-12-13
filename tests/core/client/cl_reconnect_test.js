@@ -1,4 +1,4 @@
-// cl_reconnect.ts: reconnecting, rejoining and disconnects.
+// reconnect.ts: reconnecting, rejoining and disconnects.
 import { assertEqual } from "../../support/assert.js";
 import { useSockets } from "../../support/net_sockets.js";
 
@@ -438,7 +438,7 @@ Deno.test("CLR stall: a lost connection clears the notice for the retry", async 
   r.clrCancel();
 });
 
-// A disconnect while a reconnect's connect is in flight (cl_reconnect.ts): the
+// A disconnect while a reconnect's connect is in flight (reconnect.ts): the
 // socket that arrives afterwards is closed, not adopted. Runs the real
 // clEstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
 // settles when the test says.

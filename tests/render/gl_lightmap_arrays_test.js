@@ -1,5 +1,5 @@
 // A world with more lightmap blocks than a texture array has layers on every
-// device (rLightmapArray, gl_lightmap.ts): Arcane Dimensions' ad_tears needs
+// device (rLightmapArray, lightmap.ts): Arcane Dimensions' ad_tears needs
 // 297, and a 297-layer texture fails WebGPU's default limit of 256, which
 // makes every draw that samples it invalid.
 

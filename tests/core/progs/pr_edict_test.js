@@ -1,4 +1,4 @@
-// pr_edict.ts: edicts, their lookup and indices, and edParseGlobals.
+// edict.ts: edicts, their lookup and indices, and edParseGlobals.
 import { assertEqual, assertThrows } from "../../support/assert.js";
 import {
   edAlloc,

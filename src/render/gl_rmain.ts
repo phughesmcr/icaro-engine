@@ -225,12 +225,12 @@ export const gl_farclip: CvarDesc = {
 };
 
 // Globals from gl_rmain.c (the mutable ones, r_worldentity, r_viewleaf and the
-// rest, are fields of rState in r_state.ts). currententity is gone: the
+// rest, are fields of rState in render_state.ts). currententity is gone: the
 // drawing functions take the entity, as in Ironwail
 
 // Cvars
 
-// Most cvars are defined in glquake.ts. They are registered in gl_rmisc.ts rInit().
+// Most cvars are defined in definitions.ts. They are registered in startup.ts rInit().
 
 // rSetFrustum
 
@@ -667,7 +667,7 @@ export function rClear(over = false, toTarget = false): void {
   // We configure the clear behavior based on cvars
 
   // Quakespasm-Spiked: a view without the world keeps what is behind it.
-  // The off-screen target (gl_postprocess.ts) is reused from frame to frame
+  // The off-screen target (post_process.ts) is reused from frame to frame
   // and holds the last frame's pixels, so a view that draws the world into it
   // clears colour, whatever gl_clear says: a pixel the world doesn't cover (out
   // of the map, past gl_farclip) would otherwise show an earlier frame. A view
@@ -886,7 +886,7 @@ function rDrawViewModelEntity(e: RenderEntity): void {
     // touching raw gl.depthRange().
     const baseMaterial = mesh.material;
     if (rEntAlphaIsClone(baseMaterial)) {
-      // SU_WEAPONALPHA: gl_entalpha.ts's clone is already transparent
+      // SU_WEAPONALPHA: entity_alpha.ts's clone is already transparent
     } else if (baseMaterial === e._aliasLerpMaterial) {
       // Per-entity TSL AliasMaterial: mark transparent directly
       baseMaterial.transparent = true;
@@ -916,7 +916,7 @@ function rDrawViewModelEntity(e: RenderEntity): void {
   if (rState.scene !== null) rAddLast(rState.scene, mesh);
 }
 
-// rDrawAliasModel (stub -- full implementation requires gl_mesh.ts)
+// rDrawAliasModel (stub -- full implementation requires mesh.ts)
 
 // Track entity meshes currently in the scene for efficient add/remove
 const _entityMeshesInScene = new Set<THREE.Mesh>();
@@ -1024,7 +1024,7 @@ const _postViewSize = new Int32Array(2);
 
 /**
  * Web-only: the size in drawing-buffer pixels of the viewport rSetupGL will
- * set, into _postViewSize, for gl_postprocess.ts's view target. Three.js
+ * set, into _postViewSize, for post_process.ts's view target. Three.js
  * floors the viewport's width and height times the pixel ratio.
  */
 function rViewBufferSize(): void {
@@ -1055,7 +1055,7 @@ function rViewBufferSize(): void {
  * (x, y, width, height in CSS pixels, top-left origin) for a view rectangle
  * in virtual 2D coordinates. vrectScale maps those to the canvas's pixels,
  * which are the 2D drawing's too: a render scale below 1 shrinks the view's
- * target (gl_postprocess.ts), not the canvas.
+ * target (post_process.ts), not the canvas.
  */
 export function rVrectToViewport(
   out: Float64Array,
@@ -1105,7 +1105,7 @@ export function rAliasLightPoint(e: Entity): number {
 }
 
 // QuakeSpasm r_alias.c lightcolor ("replaces float shadelight for lit
-// support"): the shade rSetupAliasLighting leaves for gl_mesh.ts, r, g and b
+// support"): the shade rSetupAliasLighting leaves for mesh.ts, r, g and b
 // on shadelight's final scale. A double, as id's float shadelight is here.
 export const shadecolor = new Float64Array(3);
 
@@ -1145,7 +1145,7 @@ function rShadeSumFloor(floor: number): void {
  * gl_overbright_models (on by default, as in QuakeSpasm) is QuakeSpasm's order
  * and clamp: the gun's and players' minimums after the dlights (the channels
  * summing to at least 72 and 24), then the channels may sum to 288 (96 each),
- * the flame hack is skipped, and gl_mesh.ts doubles the shade after clamping
+ * the flame hack is skipped, and mesh.ts doubles the shade after clamping
  * it to 1 (QuakeSpasm and Ironwail r_alias.c R_SetupAliasLighting and the
  * alias shader).
  * @see QuakeSpasm Quake/r_alias.c R_SetupAliasLighting
@@ -1196,7 +1196,7 @@ export function rSetupAliasLighting(
   // add dynamic lights to ambient/shade (gl_rmain.c:482-497)
   if (clDlights !== null) {
     const time = cl.time; // a getter: one read, not one per light
-    // r_dlightpvs (gl_rlight.ts): the entity's leaf, found at the first light
+    // r_dlightpvs (dynamic_light.ts): the entity's leaf, found at the first light
     // in reach (-2 until then)
     let leafBit = -2;
     for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
@@ -1234,7 +1234,7 @@ export function rSetupAliasLighting(
     if (gun) rShadeSumFloor(72);
     if (player) rShadeSumFloor(24);
     // QuakeSpasm/Ironwail r_alias.c: clamp lighting so it doesn't overbright
-    // as much (96). It takes the place of id's two clamps; gl_mesh.ts then
+    // as much (96). It takes the place of id's two clamps; mesh.ts then
     // doubles the shade.
     const sum = shadecolor[0] + shadecolor[1] + shadecolor[2];
     if (sum > 288) {
@@ -1368,7 +1368,7 @@ function rDrawAliasModel(e: RenderEntity): void {
   rState.cAliasPolys++;
 }
 
-// rDrawBrushModel (stub -- full implementation in gl_brush.ts)
+// rDrawBrushModel (stub -- full implementation in brush_draw.ts)
 
 function rDrawBrushModel(e: RenderEntity): void {
   rDrawBrushModelRsurf(e);
@@ -1640,7 +1640,7 @@ let polyBlendMesh:
   | null = null;
 let polyBlendScene: THREE.Scene | null = null;
 let polyBlendCamera: THREE.OrthographicCamera | null = null;
-// The same material for gl_warmup.ts to compile (a mesh has one parent)
+// The same material for warmup.ts to compile (a mesh has one parent)
 let polyBlendWarmupMesh: THREE.Mesh | null = null;
 
 /** Creates rPolyBlend's scene, camera and overlay mesh on first use. */
@@ -1653,14 +1653,14 @@ function rPolyBlendCreate(): void {
 
   const geometry = new THREE.PlaneGeometry(2, 2);
   // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
-  // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
+  // GLQuake does. (The gamma cvar is gamma.ts's pass, which runs after.)
   const material = glCreatePolyBlendMaterial();
   polyBlendMesh = new THREE.Mesh(geometry, material);
   polyBlendScene.add(polyBlendMesh);
 }
 
 /**
- * A mesh of rPolyBlend's material for gl_warmup.ts to compile with the
+ * A mesh of rPolyBlend's material for warmup.ts to compile with the
  * level's pipelines, so the first tint (the first dive's liquid tint, the
  * first damage or pickup flash) doesn't.
  */
@@ -1684,7 +1684,7 @@ export function rPolyBlendWarmupMesh(): THREE.Mesh {
  * Ironwail gl_polyblend 0 drops every v_cshift tint (damage, bonus, powerups,
  * liquids), where WinQuake's software renderer shifted the palette. Here
  * gl_polyblend 0 applies the blend as the palette shift did, to display
- * values in the gamma pass (gl_gamma.ts), not as a quad. Tints are turned
+ * values in the gamma pass (gamma.ts), not as a quad. Tints are turned
  * off with gl_cshiftpercent and its per-kind cvars, as in QuakeSpasm. WebXR
  * has no such pass, so there gl_polyblend 0 still drops the tint.
  */
@@ -1693,7 +1693,7 @@ export function rPolyBlend(): void {
     return;
   }
 
-  // r_softemu: gl_gamma.ts blends the palette instead (Ironwail
+  // r_softemu: gamma.ts blends the palette instead (Ironwail
   // R_WarpScaleView's "&& !softemu")
   if (rPostprocessOwnsBlend()) {
     return;
@@ -1734,7 +1734,7 @@ export function rPolyBlend(): void {
 // rSetupFog
 //
 // Ironwail Fog_SetupFrame, step 3: applies the frame's resolved fog
-// (gl_fog.ts fogFillFrame fills it client-side).
+// (fog.ts fogFillFrame fills it client-side).
 //
 // Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
 // Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
@@ -1749,7 +1749,7 @@ export function rPolyBlend(): void {
 // scene.fog holds the colour and density; three draws scene.fogNode instead
 // (GL_GetSceneFogNode), which blends in display space as Ironwail does.
 // Sky materials opt out of the scene fog (fog: false) and blend toward
-// GL_SetSkyFog in display space (gl_materials.ts), matching Ironwail's
+// GL_SetSkyFog in display space (materials.ts), matching Ironwail's
 // r_skyfog.
 let _threeFog: THREE.FogExp2 | null = null;
 
@@ -2099,7 +2099,7 @@ export function rRenderView(over = false): void {
 //
 // Otherwise the scene is rendered again from the reflected viewpoint into a
 // render target and the mirror surface is redrawn mixing that image with its
-// texture at r_mirroralpha (see gl_rmirror.ts). Not done under WebXR.
+// texture at r_mirroralpha (see mirror.ts). Not done under WebXR.
 
 /** @see WinQuake/gl_rmain.c R_Mirror */
 function rMirror() {
@@ -2320,7 +2320,7 @@ function rAnimateLight() {
   }
 }
 
-// modPointInLeaf: imported from model.ts
+// modPointInLeaf: imported from load.ts
 
 function rMarkLeaves() {
   rMarkLeavesImpl();

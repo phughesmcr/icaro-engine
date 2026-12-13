@@ -3,7 +3,7 @@
  * Surface emitters: rain and snow that fall from every surface whose texture
  * has an effect, named `tex_<texture>` or by the worldspawn's
  * `_texpart_<texture>` key. No renderer code: the renderer runs them once a
- * frame (render/r_part_script.ts), after it has marked what it sees.
+ * frame (src/render/particles/script_draw.ts), after it has marked what it sees.
  */
 
 import { Cvar } from "../console/cvar_registry.ts";

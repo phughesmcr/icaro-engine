@@ -1,4 +1,4 @@
-// -condebug (con_debug.ts): the log starts only with the parameter, the host
+// -condebug (debug.ts): the log starts only with the parameter, the host
 // opens the file, and console prints reach it.
 
 import { assertEqual } from "../../support/assert.js";

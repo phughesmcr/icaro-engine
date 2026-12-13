@@ -101,7 +101,7 @@ function quietly(fn) {
   return lines.join("\n");
 }
 
-// cl_input.ts loads the server state, with no client slots until hostInit:
+// input.ts loads the server state, with no client slots until hostInit:
 // netNewQSocket would refuse every connection
 if (serverContext.svs !== null) {
   serverContext.svs.maxclients = 4;

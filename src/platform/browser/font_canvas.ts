@@ -1,6 +1,6 @@
 // Origin: Icaro
 /**
- * The browser's side of CSQC fonts (`core/client/cl_csqc_font.ts`): a font
+ * The browser's side of CSQC fonts (`src/client/csqc/font.ts`): a font
  * file is given to the `FontFace` API, and each glyph is drawn into a canvas
  * and read back as white with alpha. Icaro parses no font file itself.
  * @module

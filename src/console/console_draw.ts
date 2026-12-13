@@ -32,7 +32,7 @@ export function defaultViewportHeightCss(): number {
   return 0;
 }
 
-/** Drawing callbacks read by `con_draw.ts` on each frame. */
+/** Drawing callbacks read by `console_draw.ts` on each frame. */
 export interface ConDrawExternals {
   /** Returns the virtual 2D canvas height in Quake pixels. */
   drawGetVirtualHeight: () => number;

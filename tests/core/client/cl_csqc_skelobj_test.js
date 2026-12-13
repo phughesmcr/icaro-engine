@@ -1,4 +1,4 @@
-// A program's skeleton objects (cl_csqc_skelobj.ts): the pool, building bones
+// A program's skeleton objects (skeleton_object.ts): the pool, building bones
 // from an animation, and the pose an entity is given.
 
 import { assert, assertEqual, assertNear } from "../../support/assert.js";

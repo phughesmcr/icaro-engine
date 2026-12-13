@@ -47,7 +47,7 @@ function qpic(bytes) {
 const lumps = wadLumps(gfx.wad);
 const loose = new Map(gfx.lmps.map((l) => [l.name, l.data]));
 
-/** Every gfx.wad picture sbarInit (sbar.ts) loads for standard Quake: [w, h] */
+/** Every gfx.wad picture sbarInit (status_bar.ts) loads for standard Quake: [w, h] */
 const HUD = new Map();
 for (let i = 0; i < 10; i++) {
   HUD.set("num_" + i, [24, 24]);
@@ -104,7 +104,7 @@ for (const n of ["sbar", "ibar", "scorebar"]) HUD.set(n, [320, 24]);
 HUD.set("anum_colon", [24, 24]);
 HUD.set("anum_slash", [24, 24]);
 
-/** Every loose gfx/*.lmp of tier 2, with the sizes menu.ts and sbar.ts draw */
+/** Every loose gfx/*.lmp of tier 2, with the sizes menu.ts and status_bar.ts draw */
 const LOOSE = new Map([
   ["qplaque", [32, 144]],
   ["ttl_main", [151, 28]],

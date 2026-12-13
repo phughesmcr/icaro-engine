@@ -1,4 +1,4 @@
-// net_diag.ts: the counters behind showpackets, showdrop, r_netgraph and the
+// diagnostics.ts: the counters behind showpackets, showdrop, r_netgraph and the
 // loss figure, alone and through netGetMessage with a fake remote transport
 // (registered before netInit).
 import { assert, assertEqual, assertJson } from "../../support/assert.js";

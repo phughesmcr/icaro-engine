@@ -1,6 +1,6 @@
 // A small synthesiser for the base's sounds (web-only tooling): tones, noise,
 // envelopes and one-pole filters, summed into 11,025 Hz mono 8-bit clips. A
-// clip is a plain object (base/sound/*.json), so the sounds are small text
+// clip is a plain object (content/base/sound/*.json), so the sounds are small text
 // descriptions and every number in them is readable.
 //
 // Like raster.js it uses only + - * / and comparisons (and floor, round, abs,

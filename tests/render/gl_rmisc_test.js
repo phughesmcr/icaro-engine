@@ -1,4 +1,4 @@
-// gl_rmisc.ts: rInit's cvars, player skins and the far clip.
+// startup.ts: rInit's cvars, player skins and the far clip.
 import { assert, assertEqual } from "../support/assert.js";
 import { clState } from "../../src/client/client_state.ts";
 import { rState } from "../../src/render/render_state.ts";

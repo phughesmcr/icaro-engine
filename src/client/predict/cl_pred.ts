@@ -59,7 +59,7 @@ import {
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
 // CL_SendMove. Prediction must use the same
-// angles, and they live here so this module needn't import cl_input.ts,
+// angles, and they live here so this module needn't import input.ts,
 // which imports it.
 
 const _xrAimAngles = new Float32Array(3);
@@ -95,7 +95,7 @@ export const cl_solid_players = new Cvar("cl_solid_players", "1");
 /**
  * QW's name. Deviation from QW, which defaults it to 1: at 0 other players are
  * drawn smoothly, a little in the past, between two snapshots they were sent
- * in (cl_lerp.ts, or Ironwail cl_main.c CL_LerpPoint where that has no render
+ * in (lerp.ts, or Ironwail cl_main.c CL_LerpPoint where that has no render
  * time). At 1 they are extrapolated from the newest, as QW's CL_LinkPlayers
  * does. A snapshot goes out each server tick: 60 a second from a dedicated
  * server (sys_ticrate), 72 from a browser-hosted room at the default
@@ -103,7 +103,7 @@ export const cl_solid_players = new Cvar("cl_solid_players", "1");
  */
 export const cl_predict_players = new Cvar("cl_predict_players", "0");
 // 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
-// server runs (sv_user.ts / sv_phys.ts). 0 = original QuakeWorld pmove.
+// server runs (player.ts / sv_phys.ts). 0 = original QuakeWorld pmove.
 export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
@@ -279,7 +279,7 @@ export class Frame {
   declare servertime: number;
   declare receivedtime: number;
   /**
-   * The server time the frame drew other players at (cl_lerp.ts
+   * The server time the frame drew other players at (lerp.ts
    * clLerpTime), or -1: clc_move sends it with the command
    */
   declare viewtime: number;
@@ -411,7 +411,7 @@ const _predictedSequence = new Int32Array(UPDATE_BACKUP).fill(-1);
 const _ackorigin = new Float32Array(3);
 let _acksequence = -1; // -1 = no comparison pending
 
-// Revision 9 (sv_teleport.ts): the newest turn of the view seen, and the
+// Revision 9 (teleport.ts): the newest turn of the view seen, and the
 // turns added up by number
 let _teleports = 0;
 const _teleportCum = new Float32Array(TELEPORT_RING * 3);
@@ -460,7 +460,7 @@ export function clSetValidSequence(seq: number): void {
   _validTime = cl.mtime[0];
   validsequence = seq;
   // Not in C: the snapshots read since the last move went out, for
-  // clc_delta, so the server can tell one it never got (sv_csqc.ts)
+  // clc_delta, so the server can tell one it never got (csqc.ts)
   if (seq === 0) {
     ackedCount = 0;
   } else if (ackedCount === 0 || acked[ackedCount - 1] !== seq) {
@@ -765,7 +765,7 @@ export function clSetUpPlayerPrediction(
     }
 
     if (cl_predict_players.value === 0) {
-      // at the render time (cl_lerp.ts); not in its snapshot yet, the newest
+      // at the render time (lerp.ts); not in its snapshot yet, the newest
       if (clLerpFromSequence() < 0) {
         clInterpolatePlayer(pplayer, frac);
       } else {
@@ -1403,7 +1403,7 @@ export function clSetPlayerInfo(
 }
 
 // netstats (Icaro, no reference): the rings' figures in a build without
-// src/app/dev/. The rings go on filling behind the console and the menu (the
+// apps/headless/dev/. The rings go on filling behind the console and the menu (the
 // view's holds 17 s at 60 fps), so the figures are also taken just before the
 // first record written there.
 
@@ -1594,7 +1594,7 @@ export function clPredictUsercmd(
   const nq = cl_nqpmove.value !== 0 && spectator !== true;
   const limit = nq ? 100 : 50;
 
-  // Deviation: QW's msec is a byte. This one isn't (cl_input.ts), so bound
+  // Deviation: QW's msec is a byte. This one isn't (input.ts), so bound
   // it as FTEQW (cl_pred.c) does, which predicts no more than a second;
   // Infinity would halve forever
   let msec = cmd.msec > MAX_PRED_MSEC ? MAX_PRED_MSEC : cmd.msec;
@@ -2234,7 +2234,7 @@ export function clTeleportCount(): number {
 /**
  * A turn of the view (svc_icaro_teleport): its number, and the turns added up
  * (3 floats). The commands made before it are turned by the turns since they
- * were made, as the server turns them (sv_teleport.ts svTeleportTurn), so
+ * were made, as the server turns them (teleport.ts svTeleportTurn), so
  * their replay goes the way the server runs them. False if it was seen.
  */
 export function clTeleportNote(count: number, cum: ArrayLike<number>): boolean {

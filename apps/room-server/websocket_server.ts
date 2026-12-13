@@ -17,7 +17,7 @@
 //   (https://github.com/andrei-drexler/ironwail): the driver interface this
 //   fills in (qGetMessage 0/1/2/-1, sendUnreliableMessage, canSendMessage).
 //   Where it differs (sequencing header, send gating) it follows
-//   net_webtransport_server.ts, which already differs from net_dgrm.c.
+//   webtransport_server.ts, which already differs from net_dgrm.c.
 // - Deno.serve and Deno.upgradeWebSocket
 //   (https://docs.deno.com/api/deno/http-server/,
 //   https://docs.deno.com/api/deno/websockets/): the returned response must
@@ -123,7 +123,7 @@ const liveConnections = new Set<ClientConnection>();
 
 let nextConnectionId = 1;
 
-// Session limits, as in net_webtransport_server.ts
+// Session limits, as in webtransport_server.ts
 
 // Timeouts (WS_SetConfig can shorten them; tests do)
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
@@ -159,7 +159,7 @@ let listenAbort: AbortController | null = null;
 let listenServer: Deno.HttpServer | null = null;
 
 // Session limits, the socket allocator and the sockets handed out but not
-// yet accepted (net_server_accept.ts, shared with the WebTransport driver)
+// yet accepted (connection_accept.ts, shared with the WebTransport driver)
 const accept = new ServerAccept<ClientConnection>((conn) =>
   _closeConnection(conn)
 );
@@ -475,7 +475,7 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
 }
 
 /**
- * The socket closed or errored. As in net_webtransport_server.ts: a socket
+ * The socket closed or errored. As in webtransport_server.ts: a socket
  * assigned to a client is left for WS_QGetMessage to report (-1 leads to
  * svDropClient -> netClose); one still pending is freed here.
  */

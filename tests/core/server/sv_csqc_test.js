@@ -1,4 +1,4 @@
-// sv_csqc.ts: CSQC entities (SendEntity, SendFlags, pvsflags), the masks and
+// csqc.ts: CSQC entities (SendEntity, SendFlags, pvsflags), the masks and
 // frames that resend what a lost datagram carried, enablecsqc, and the sized
 // svcdp_csqcentities the client skips. The progs are built by
 // synthetic_progs.js; its SendEntity calls a builtin that this file's `plan`

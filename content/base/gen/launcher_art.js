@@ -14,7 +14,7 @@ import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
 import { inCircle, inPolygon } from "./raster.js";
 import { Room_Light, Room_Parse, Room_TexCoord } from "./room.js";
 
-/** The room the backdrop shows: the base's first, from base/maps/ */
+/** The room the backdrop shows: the base's first, from content/base/maps/ */
 const ROOM = "maps/start.json";
 
 /** The eye: the room's player start, raised by Quake's view height */
@@ -259,7 +259,7 @@ function centred(width, height, mark, size) {
 const splashMarks = new Map();
 
 /**
- * The PNG at path, one of LauncherArt_Paths. sources: base/ as
+ * The PNG at path, one of LauncherArt_Paths. sources: content/base/ as
  * Base_ReadSources reads it (the backdrop's palette and room).
  */
 export function LauncherArt_Build(path, sources) {

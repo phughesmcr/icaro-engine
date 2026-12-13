@@ -1,4 +1,4 @@
-// deno task base-qc: recompiles base/qc/ into content/base/qc/progs.dat and records the
+// deno task base-qc: recompiles content/base/qc/ into content/base/qc/progs.dat and records the
 // sources' hash in content/base/qc/progs.sha256 (web-only tooling). Run it after any
 // change to the QuakeC and commit both files with the change. Needs a QuakeC
 // compiler: $FTEQCC, else <data folder>/fteqcc (content/base/gen/qc.js).

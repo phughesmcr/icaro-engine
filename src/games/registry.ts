@@ -1,8 +1,8 @@
 // Origin: Icaro
 // The games the engine can start, by name: each one's server half
 // (GameModule, src/game-api/game_module.ts). The entry points read the table, so
-// nothing else in src/app/ or server/ names a game. The client halves are in
-// client_games.ts, so the dedicated server (apps/room-server/game_server.ts), which
+// nothing else in src/games/ or apps/ names a game. The client halves are in
+// client_registry.ts, so the dedicated server (apps/room-server/game_server.ts), which
 // imports this file, loads no client module.
 
 import { conPrintf } from "../console/print.ts";

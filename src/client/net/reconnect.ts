@@ -11,7 +11,7 @@
 //
 // Browser-hosted WebRTC rooms ("rtc:<code>") are retried the same way: each
 // attempt joins the room by code through the lobby again and offers the host a
-// new peer connection (net_webrtc.ts). When the lobby says the room is gone
+// new peer connection (webrtc.ts). When the lobby says the room is gone
 // (its host left), the driver calls clrGiveUp, which ends the retries at once
 // with that reason instead of running through the remaining attempts.
 

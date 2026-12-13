@@ -1,4 +1,4 @@
-// deltalisten and getentity (cl_csqc_delta.ts): the engine's entities offered
+// deltalisten and getentity (delta.ts): the engine's entities offered
 // to the program's listener, their mirror edicts, and the lerped state the
 // program reads back. The programs are built by synthetic_progs.js and the
 // builtins are called through the client VM's table, as the interpreter does.

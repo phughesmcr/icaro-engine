@@ -83,7 +83,7 @@ keys.keySetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
 // no scrUpdateScreen on Enter
 globalThis.window = { devicePixelRatio: 1 };
 
-// gl_draw.ts sizes the console from it
+// draw.ts sizes the console from it
 con.conInit();
 
 // Console output, read back by drawing the console

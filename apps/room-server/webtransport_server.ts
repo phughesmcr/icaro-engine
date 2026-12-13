@@ -184,7 +184,7 @@ function _disableOutboundDatagrams(
 
 // Session limits, the socket allocator (netNewQSocket, injected by
 // game_server.ts) and the sockets handed out but not yet accepted
-// (net_server_accept.ts, shared with the WebSocket driver)
+// (connection_accept.ts, shared with the WebSocket driver)
 const accept = new ServerAccept<ClientConnection>(
   (conn) => _closeConnection(conn),
   (conn) => _resumeAfterShift(conn),

@@ -3,7 +3,7 @@
 // walks every static and dynamic (string-literal import()) edge
 // tools/layer_graph.js reads, from apps/room-server/game_server.ts. The host reaches the
 // client only through the ClientHost port (src/host/client_port.ts), which
-// game_server.ts leaves unset. The agent (src/core/agent/) is the same: the
+// game_server.ts leaves unset. The agent (apps/headless/agent/) is the same: the
 // dedicated server doesn't load it. The lobby server and tools/fetch_data.js
 // (the fetch-data graph) import no three module either.
 
@@ -244,7 +244,7 @@ Deno.test("the dedicated server graph check catches an injected client or agent 
       'export const v = () => import("../client/view/view.ts");',
       "src/server/host_frame.ts -> src/client/view/view.ts",
     ],
-    // the agent. agent_limits.ts imports nothing in src/core/client/, so this
+    // the agent. limits.ts imports nothing in src/client/, so this
     // fails on the agent rule and not because the walk then reaches the client
     [
       "apps/room-server/game_server.ts",

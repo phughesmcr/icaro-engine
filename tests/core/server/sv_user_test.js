@@ -1,4 +1,4 @@
-// sv_user.ts: client commands and movement on the server.
+// player.ts: client commands and movement on the server.
 import { assert, assertNear } from "../../support/assert.js";
 import { openSocket } from "../../support/net_sockets.js";
 import {

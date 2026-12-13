@@ -165,7 +165,7 @@ class HostCache {
 }
 
 // Network globals. The mutable ones (netActiveSockets, netTime and the
-// rest) are fields of netState (net_state.ts).
+// rest) are fields of netState (globals.ts).
 
 // net_main.c defines it and net.h extern's it; registered by netInit
 export const hostname = new Cvar("hostname", "UNNAMED");

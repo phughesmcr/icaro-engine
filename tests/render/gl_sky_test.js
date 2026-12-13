@@ -1,4 +1,4 @@
-// gl_sky.ts: sky textures, skyboxes and drawing the sky.
+// sky.ts: sky textures, skyboxes and drawing the sky.
 import { assert, assertEqual } from "../support/assert.js";
 import { imageLoadExternal, imageLoadTGA } from "../../src/sim/model/image.ts";
 import {
@@ -589,7 +589,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
   }
 });
 
-// Which SURF_DRAWSKY surfaces gl_rsurf.ts draws.
+// Which SURF_DRAWSKY surfaces world_surfaces.ts draws.
 /** A sky face on the plane z = 0, as Mod_PolyForUnlitSurface leaves it. */
 function makeSkySurface(texture) {
   return {

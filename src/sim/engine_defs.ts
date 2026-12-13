@@ -148,8 +148,8 @@ export class QuakeParms {
 }
 
 // Deliberate deviation: 64 as in QuakeSpasm/Ironwail (id: 32). msurface_t
-// dlightbits is a word array sized from this (mod_types.ts), so lights 32 and
-// up get their own bits (gl_rlight.ts rMarkLights).
+// dlightbits is a word array sized from this (types.ts), so lights 32 and
+// up get their own bits (dynamic_light.ts rMarkLights).
 export const MAX_DLIGHTS = 64;
 // Deliberate deviation: raised to Ironwail's value (id: 256).
 export const MAX_VISEDICTS = 16384;
@@ -239,7 +239,7 @@ export const EFLAGS_EXTERIORMODEL = 8;
 // twice as much, and a client holds thousands of both.
 const VEC3_BYTES = 12;
 
-/** A CSQC custom skin as the renderer reads it (core/client/cl_csqc_skin.ts) */
+/** A CSQC custom skin as the renderer reads it (src/client/csqc/skin.ts) */
 export interface EntityCustomSkin {
   /** An image in the paks that replaces the model's skin, "" for none */
   readonly image: string;

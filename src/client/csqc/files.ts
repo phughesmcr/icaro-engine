@@ -1,5 +1,5 @@
 /**
- * CSQC's files: the builtins of `server/pr_files.ts` and `server/pr_search.ts`
+ * CSQC's files: the builtins of `src/vm/builtins/files.ts` and `src/vm/builtins/search.ts`
  * in the client program's table (`fopen` and its family, Quakespasm-Spiked's
  * `fseek`, `buf_loadfile`, `buf_writefile`, `search_*`, `whichpack` and
  * `getgamedirinfo`, FTEQW's `fread`, `fwrite`, `fsize`, `fexists`, `fremove`,

@@ -6,7 +6,7 @@
  * argument of the other drawing builtins.
  *
  * A 2D polygon is appended to the 2D command list at once; a 3D one joins the
- * scene's polygons (core/draw/scene_poly.ts), which `clearscene` empties and
+ * scene's polygons (src/render/frontend/scene_poly.ts), which `clearscene` empties and
  * `renderscene` draws. Quakespasm-Spiked has the 2D form only; this is FTEQW's
  * (docs/design/csqc-full-design.md, "2D builtins and polygons").
  *

@@ -31,7 +31,7 @@ import { MAX_PARTICLES, rState } from "../render_state.ts";
 import { comArgsState } from "../../console/args_state.ts";
 
 // MAX_PARTICLES (16384, Ironwail's limit, not id's 2048) is defined in
-// r_state.ts, which sizes rState.rNumParticles from it.
+// render_state.ts, which sizes rState.rNumParticles from it.
 const ABSOLUTE_MIN_PARTICLES = 512; // no fewer than this no matter what's on the command line
 
 // r_part.c r_numparticles, the pool's size, is r_state.r_numparticles.
@@ -146,7 +146,7 @@ export const r_particles = {
  * Each particle is a triangle with 1.5 * scale legs, textured so the 4x4 dot in
  * the 8x8 texture covers half of each leg. A point sprite of world size
  * 1.5 * scale shows the same dot; glCreateParticleMaterial computes the
- * Quake depth-scaled size in TSL (gl_materials.ts).
+ * Quake depth-scaled size in TSL (materials.ts).
  */
 const PARTICLE_SIZE = 1.5;
 
@@ -277,7 +277,7 @@ export function rInitParticles(): void {
 
 /**
  * The three.js scene the particle points mesh lives in (rInit). Gravity and
- * the clock come from the bound frame (r_bind.ts).
+ * the clock come from the bound frame (scene_bind.ts).
  */
 export function rSetParticleScene(scene: THREE.Scene | null): void {
   _scene = scene;
@@ -806,7 +806,7 @@ export function rMarkParticleUpload(
 
 /**
  * Web-only: lazy creation of the instanced Sprite billboard mesh, moved out
- * of rDrawParticles so gl_warmup.ts can reach the material before frame 1.
+ * of rDrawParticles so warmup.ts can reach the material before frame 1.
  */
 function rEnsureParticleMesh(): void {
   if (pointsMesh === null) {
@@ -832,7 +832,7 @@ function rEnsureParticleMesh(): void {
   }
 }
 
-// Web-only (gl_warmup.ts): the material rDrawParticles draws with
+// Web-only (warmup.ts): the material rDrawParticles draws with
 export function rGetParticleMaterial(): ParticleNodeMaterial {
   rEnsureParticleMesh();
   return pointsMaterial!; // rEnsureParticleMesh just built it

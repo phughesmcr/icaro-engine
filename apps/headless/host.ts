@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Headless single-player host for Deno: the whole engine (hostInit, a local
-// server, and a client signed on over the loopback driver, net_loop.ts) with
+// server, and a client signed on over the loopback driver, loopback.ts) with
 // no browser, no WebGL and no audio, stepped as fast as the caller likes.
 // Web-only. A dedicated server (game_server.ts) has no
 // client; this keeps the client and turns only its output off.
@@ -41,7 +41,7 @@
 //   persistent).
 //
 // A remote server: with the websocket option the client also gets the
-// WebSocket driver (net_websocket.ts), and headlessConnect joins a room.
+// WebSocket driver (websocket.ts), and headlessConnect joins a room.
 // A room runs in real time, so such a client is stepped on the wall clock
 // (headlessRun), not as fast as it can go:
 //
@@ -367,7 +367,7 @@ export function headlessSearchPaths(
  *   that directory is named id1 (as game_server.ts resolves it).
  * opts.argv: extra command-line arguments (comArgv), e.g. ['-nomonsters'].
  *   As in common.c COM_InitFilesystem, -rogue, -hipnotic, -quoth and each
- *   -game <dir> mount <basedir>/<name>, in that order, after id1 (common.ts
+ *   -game <dir> mount <basedir>/<name>, in that order, after id1 (args.ts
  *   comGameDirArgs). They also set the mission-pack flags (-quoth and
  *   -game quoth set hipnotic, as in QuakeSpasm).
  * opts.gameDirs: further game directories (paths), mounted after those in

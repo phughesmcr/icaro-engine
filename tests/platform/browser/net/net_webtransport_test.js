@@ -1,4 +1,4 @@
-// net_webtransport.ts and apps/room-server/webtransport_server.ts: receive
+// webtransport.ts and apps/room-server/webtransport_server.ts: receive
 // sequences on both sides, and a load test of client moves over datagrams.
 import { assert, assertEqual } from "../../../support/assert.js";
 

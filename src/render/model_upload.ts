@@ -2,9 +2,9 @@
 // GL_LoadTexture, R_InitTextures, TexMgr_AlphaEdgeFix,
 // gl_texture_anisotropy and Sky_LoadTexture (via R_InitSky).
 // The renderer side of model loading, split out of the model code
-// (model.ts) so the loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) don't import three:
-// Three.js textures, the sky layers, warp polygons (gl_warp.ts), alias
-// display lists (gl_mesh.ts) and MD5 meshes (gl_md5.ts).
+// (load.ts) so the loaders (brush.ts, alias.ts, sprite.ts) don't import three:
+// Three.js textures, the sky layers, warp polygons (warp.ts), alias
+// display lists (mesh.ts) and MD5 meshes (md5_mesh.ts).
 
 import { BSPVERSION_QUAKE64 } from "../sim/model/bspfile.ts";
 import * as THREE from "three";
@@ -66,7 +66,7 @@ import type { QuakeTexture } from "./definitions.ts";
 // drawn with the fullbright texture as an emissive map).
 // fence marks a world cutout ('{') texture, passed with alpha set (Ironwail's
 // TEXPREF_ALPHA): index 255 is transparent, texmgrAlphaEdgeFix recolours
-// those texels, and texture._cutout tells gl_world_meshes.ts to alpha-test it. As in
+// those texels, and texture._cutout tells world_meshes.ts to alpha-test it. As in
 // TexMgr_LoadImage8's "detect false alpha cases", a fence texture with no
 // index 255 texel loads opaque.
 
@@ -153,7 +153,7 @@ export function glLoadTexture(
         (fence === true || keepBase === false) && !(alpha && palIdx === 255)
       ) {
         // A world layer is opaque black elsewhere: its alpha 1 tells the
-        // shader the base was blacked out (gl_materials.ts _worldTexel). A
+        // shader the base was blacked out (materials.ts _worldTexel). A
         // fence's is Ironwail's d_8to24table_fbright_fence, which
         // texmgrAlphaEdgeFix averages in. A skin's alpha is its mask.
         fbRgba[i * 4 + 3] = 255;
@@ -231,7 +231,7 @@ export function glMakeAliasModelDisplayLists(
   glMakeAliasModelDisplayListsMesh(mod, hdr);
 }
 
-// gl_md5.ts parses the rerelease's MD5 replacement and builds its GPU data
+// md5_mesh.ts parses the rerelease's MD5 replacement and builds its GPU data
 export function modLoadMD5MeshModel(
   mod: Model,
   meshText: string,
@@ -244,7 +244,7 @@ export function rInitSky(tx: Texture): void {
   const loadmodel = modelState.loadmodel;
   // QuakeSpasm Sky_LoadTexture: the solid layer is the right half and the
   // alpha layer the left half, at whatever size the texture is (id assumed
-  // 256x128). gl_warp.ts rInitSky warns for other sizes and returns null
+  // 256x128). warp.ts rInitSky warns for other sizes and returns null
   // when the texture is too small to split (width < 2 or height < 1).
   // tx.pixels starts at the mip level 0 data, so the offset is 0.
   const mt = {
@@ -283,7 +283,7 @@ function glUnregisterGpuTexture(texture: GpuTexture): void {
 // for mipmapped textures. The default, 1, is off, as in GLQuake. QS clamps the
 // cvar to [1, the driver's maximum] in a callback (TexMgr_Anisotropy_f) and
 // re-filters every mipmapped texture; this port's cvars have no callbacks,
-// so glCheckAnisotropy does it when the value changes (gl_rsurf.ts
+// so glCheckAnisotropy does it when the value changes (world_surfaces.ts
 // rDrawWorld calls it each frame). Three.js only applies anisotropy to
 // textures whose min filter is *_MIPMAP_LINEAR and mag filter isn't
 // GL_NEAREST, so it shows only with such a gl_texturemode.
@@ -335,8 +335,8 @@ export function glCheckAnisotropy(maxAnisotropy = glMaxAnisotropy()): void {
 
 // External textures: QuakeSpasm gl_model.c Mod_LoadTextures loads the found
 // image with TexMgr_LoadImage in place of the 8-bit one, and its _glow or
-// _luma image as the fullbright layer (tx->fullbright). mod_brush.ts chooses
-// the files for world textures, mod_alias.ts for skins (QSS naming).
+// _luma image as the fullbright layer (tx->fullbright). brush.ts chooses
+// the files for world textures, alias.ts for skins (QSS naming).
 
 // The installs still running (glWaitExternalTextures)
 const pendingExternal = new Set<Promise<void>>();
@@ -352,7 +352,7 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  * skin, whose fullbright layer is a mask (glGlowMask).
  *
  * Deliberate deviations from QuakeSpasm:
- * - The images are fetched and decoded after the load (pak.ts defers image
+ * - The images are fetched and decoded after the load (game_files.ts defers image
  *   files, and the browser decodes png and jpg only asynchronously), so the
  *   8-bit texture shows until they arrive. They are then written into the same
  *   texture objects, so the materials already made with them need no change.
@@ -499,7 +499,7 @@ function glSetTextureImage(
 
 /**
  * An alias skin's fullbright mask from a _glow or _luma image. The alias
- * shader (gl_mesh.ts AliasMaterial) shows the skin unlit by the mask's alpha,
+ * shader (mesh.ts AliasMaterial) shows the skin unlit by the mask's alpha,
  * where QSS adds the glow image's colour to the lit skin, so the alpha is the
  * glow's brightest channel: the skin glows where the glow image is bright.
  * Deliberate deviation: a glow colour unlike the skin's is not shown.
@@ -513,7 +513,7 @@ export function glGlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
   return mask;
 }
 
-// Attach GPU texture to model.ts's fallback rNotextureMip descriptor
+// Attach GPU texture to load.ts's fallback rNotextureMip descriptor
 
 function glCreateFallbackTexture(fallback: Texture): void {
   const rgba = new Uint8Array(16 * 16 * 4);
@@ -593,7 +593,7 @@ export const glModelUploader: ModelUploader = {
 };
 
 /**
- * Registers glModelUploader with model.ts (rInit, through Renderer.init).
+ * Registers glModelUploader with load.ts (rInit, through Renderer.init).
  * Not at import: only a host with a renderer has an uploader, so the
  * dedicated and headless hosts load models CPU-only.
  */

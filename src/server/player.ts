@@ -166,7 +166,7 @@ let onground: boolean | number = false;
 
 let cmd: Client["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
-// The roll a client's view gets (v_roll.ts), a call target tests stub
+// The roll a client's view gets (view_roll.ts), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.
 let vCalcRoll = _vCalcRoll;
 
@@ -600,7 +600,7 @@ export function svClientThink(client: Client): void {
 }
 
 /**
- * The move flood limit (server.ts SV_MOVE_FLOOD_RATE): takes one move from the
+ * The move flood limit (server_defs.ts SV_MOVE_FLOOD_RATE): takes one move from the
  * client's bucket at `now`, or returns false if it is empty. Not in C.
  */
 export function svMoveAllowed(client: Client, now: number): boolean {
@@ -634,7 +634,7 @@ interface SvMove {
   impulse: number;
   /**
    * Revision 6: the server time the move's frame drew other players at, or
-   * ANTILAG_NONE (sv_antilag.ts)
+   * ANTILAG_NONE (antilag.ts)
    */
   viewtime: number;
   /** Revision 9: the newest turn of the view its client had seen */
@@ -676,7 +676,7 @@ export const SV_MOVE_LAG = 0.25;
 // clPredictUsercmd splits them (_hostFilterTime's 0.1 s clamp)
 const SV_MOVE_STEP_MSEC = 100;
 // The longest move read, in ms. No 255 cap: host_timescale can make a tick
-// longer (cl_input.ts clSendMove).
+// longer (input.ts clSendMove).
 const SV_MOVE_MAX_MSEC = 1000;
 
 // The seconds the server has run moves for: svRunClients adds each frame's
@@ -931,7 +931,7 @@ function svFillMoves(client: Client): void {
 // Prevents infinite loops from async message queuing (WebTransport) and
 // protects against malicious clients spamming messages to freeze the server.
 const MAX_RELIABLE_PER_CLIENT = 10;
-// Moves: the transports' MAX_UNRELIABLE_RUN_SERVER (net_channel.ts)
+// Moves: the transports' MAX_UNRELIABLE_RUN_SERVER (channel.ts)
 const MAX_UNRELIABLE_PER_CLIENT = 32;
 
 let _msgLoopCount = 0;
@@ -976,7 +976,7 @@ export function svParsePacket(
 }
 
 /**
- * Not in C: ICARO_EXT_CSDOWNLOAD's request, as sv_user.ts reads it. The
+ * Not in C: ICARO_EXT_CSDOWNLOAD's request, as player.ts reads it. The
  * program goes only to the client that names the identity the server spawned
  * with, and only once at a time; anything else is refused.
  */

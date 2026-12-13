@@ -4,10 +4,10 @@
 // as software WinQuake did (r_misc.c R_SetupFrame, D_WarpScreen), or while
 // cl.forceunderwater is set (Ironwail, "//v_water"). Above 1 the view's FOV
 // wobbles instead (rWaterWarpFovScaleX; QuakeSpasm's only mode). Uses a TSL
-// NodeMaterial (gl_materials.ts) so it runs on both WebGPU and WebGL2.
+// NodeMaterial (materials.ts) so it runs on both WebGPU and WebGL2.
 //
 // The warp is Ironwail's R_WarpScaleView, which also applies gamma, contrast
-// and the palette in the same pass. Here those are gl_gamma.ts's pass, so the
+// and the palette in the same pass. Here those are gamma.ts's pass, so the
 // warp draws straight to the canvas when that pass would only copy the view
 // (rGammaPassOnlyCopies), and into a target of its own for it to read otherwise.
 
@@ -41,7 +41,7 @@ const WARP_AMP = 1 / 256;
 let warpScene: THREE.Scene | null = null;
 let warpCamera: THREE.OrthographicCamera | null = null;
 let warpMaterial: ScreenWarpMaterial | null = null;
-// The same material for gl_warmup.ts to compile (a mesh has one parent)
+// The same material for warmup.ts to compile (a mesh has one parent)
 let warmupMesh: THREE.Mesh | null = null;
 
 /**
@@ -64,7 +64,7 @@ export function rWaterWarpActive(
 
 /**
  * r_waterwarp asks for the screen warp (value in (0, 1]). While the eye is in
- * a liquid, rRenderView draws the view off-screen (gl_postprocess.ts); the
+ * a liquid, rRenderView draws the view off-screen (post_process.ts); the
  * liquid is read from the view leaf rBeginView sets before the view is drawn.
  */
 function rWaterWarpEnabled(value: number): boolean {
@@ -119,7 +119,7 @@ function rWarpCreate(): ScreenWarpMaterial {
 }
 
 /**
- * A mesh of the warp's material for gl_warmup.ts to compile with the level's
+ * A mesh of the warp's material for warmup.ts to compile with the level's
  * pipelines, so the first dive doesn't.
  */
 export function rWarpWarmupMesh(): THREE.Mesh {
@@ -139,7 +139,7 @@ export function rWarpWarmupMesh(): THREE.Mesh {
  * Called by the renderer's endFrame, after the view is drawn. Warps the 3D
  * view rendered this frame when rWaterWarpActive says so. time is cl.time, as
  * in Ironwail R_WarpScaleView, and forceunderwater is cl.forceunderwater. The
- * view is in gl_postprocess.ts's target (none in WebXR, whose stereo view has
+ * view is in post_process.ts's target (none in WebXR, whose stereo view has
  * no single viewport to warp). The warp is drawn to the canvas when it is the
  * last pass (rGammaPassOnlyCopies), else into a second target for rGammaCorrect.
  */

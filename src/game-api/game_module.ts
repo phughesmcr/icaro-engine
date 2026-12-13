@@ -3,7 +3,7 @@
 // as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
 // 2026-12-01". The entry points (apps/web/src/engine_start.ts, apps/room-server/game_server.ts,
 // apps/headless/host.ts's callers) take the game from a table (src/games/registry.ts,
-// client_games.ts) and pass its module to the host, which hands each part to the
+// client_registry.ts) and pass its module to the host, which hands each part to the
 // engine code that uses it. Core never imports a game; src/games/quake/game.ts is
 // Quake's module.
 //
@@ -32,7 +32,7 @@ import type { Renderer } from "../platform/ports/render_port.ts";
  * header CRC, builtins and extensions. The rest is the engine's: the field
  * layout (entvars_t and globalvars_t in progdefs.ts, the QuakeC ABI every
  * Quake mod shares) and the server calls
- * pr_edict.ts and sv_move.ts make through server_context.ts. Differs from the
+ * edict.ts and monster_move.ts make through services.ts. Differs from the
  * 2.7 sketch, as the Phase 4 decisions say.
  */
 export interface ProgsProfile {
@@ -140,12 +140,12 @@ export interface GameModule {
   initCommands(): void;
 }
 
-/** A 2D picture the draw functions take: gl_draw.ts GLPic */
+/** A 2D picture the draw functions take: draw.ts GLPic */
 export type ClientPic = GLPic | null;
 
 /**
  * What the engine gives a game's client half: the renderer, the 2D draw
- * functions (gl_draw.ts), the menu sounds, pointer lock and the lobby
+ * functions (draw.ts), the menu sounds, pointer lock and the lobby
  * (net_main.ts). The client state (cl, cls), the local server's (sv, svs),
  * the screen and the timing are engine modules a game imports.
  */

@@ -9,7 +9,7 @@ const draw = await import("../../../src/ui/draw.ts");
 const scr = await import("../../../src/ui/gl_screen.ts");
 import { TC_StateTest } from "../../support/client_bind.js";
 
-globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it
+globalThis.window ??= { devicePixelRatio: 1 }; // draw.ts sizes the UI from it
 
 const FILE_STATE = {
   cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },

@@ -2,7 +2,7 @@
  * Thin C-API facade for the Quake model cache (`modInit`, `modClearAll`,
  * `modLoadModel`, `modForName`, `modExtradata`, `modPointInLeaf`,
  * `modTouchModel`, `modPrint`, `rInitTextures`, `modRegisterUploader`),
- * delegating to `defaultModelCache` (`mod_shared.ts`) and wiring the brush,
+ * delegating to `defaultModelCache` (`known.ts`) and wiring the brush,
  * alias, and sprite loaders.
  *
  * Origin: WinQuake/gl_model.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_texmgr.c
@@ -25,7 +25,7 @@ import { modLoadIQMModel } from "./iqm.ts";
 import type { ModelUploader } from "../../platform/ports/render_port.ts";
 import { defaultModelCache } from "./known.ts";
 
-// Wire the format loaders onto defaultModelCache once model.ts loads.
+// Wire the format loaders onto defaultModelCache once load.ts loads.
 defaultModelCache.setLoaders({
   loadFile: comLoadFile,
   loadAlias: modLoadAliasModel,

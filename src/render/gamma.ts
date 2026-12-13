@@ -1,15 +1,15 @@
 // Origin: QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h; QuakeSpasm Quake/gl_vidsdl.c
 // Gamma and contrast (QuakeSpasm gl_vidsdl.c vid_gamma and vid_contrast).
 // GLQuake's gamma cvar did nothing: VID_ShiftPalette (gl_vidnt.c) is an empty
-// stub, and the only gamma is checkGamma's, baked into the palette (vid.ts).
+// stub, and the only gamma is checkGamma's, baked into the palette (video.ts).
 // QuakeSpasm 0.92 and Ironwail apply both cvars to the finished frame with a
 // shader: pow( colour * contrast, gamma ), contrast clamped to [1, 2], and
 // nothing done while both are 1. checkGamma's palette curve stays under it,
 // so Icaro at gamma g is GLQuake's look with QuakeSpasm's curve on top.
 //
-// Uses TSL NodeMaterials (gl_materials.ts) so the pass runs natively on both
+// Uses TSL NodeMaterials (materials.ts) so the pass runs natively on both
 // WebGPU (WGSL) and WebGL2 (GLSL) via WebGPURenderer. The view comes from
-// gl_postprocess.ts's target, and this pass is the one that draws it to the
+// post_process.ts's target, and this pass is the one that draws it to the
 // canvas (as is, when only r_waterwarp wanted the target).
 
 import * as THREE from "three";
@@ -97,7 +97,7 @@ function rGammaCreate(): GammaPass {
 }
 
 /**
- * Web-only (see gl_contextloss.ts). The palette table is rebuilt after a GPU
+ * Web-only (see context_loss.ts). The palette table is rebuilt after a GPU
  * context/device restore.
  */
 function rGammaContextRestored(): void {
@@ -119,7 +119,7 @@ function rGammaBlends(): boolean {
 /**
  * Whether this frame's gamma pass would only copy the view to the canvas:
  * gamma and contrast 1, no r_softemu, and no blend for it to apply.
- * gl_screenwarp.ts then draws the warp to the canvas itself.
+ * screen_warp.ts then draws the warp to the canvas itself.
  */
 export function rGammaPassOnlyCopies(): boolean {
   return rBound.rFrame !== null &&
@@ -128,7 +128,7 @@ export function rGammaPassOnlyCopies(): boolean {
 }
 
 /**
- * Whether rRenderView should draw the view off-screen (gl_postprocess.ts)
+ * Whether rRenderView should draw the view off-screen (post_process.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
  * r_softemu), gl_polyblend 0 with a blend to apply, r_waterwarp 1 with the eye
  * in a liquid (the view leaf is the eye's, set by rBeginView before the view is
@@ -163,7 +163,7 @@ export function rPostprocessOwnsBlend(): boolean {
 /**
  * QuakeSpasm GLSLGamma_GammaCorrect. Called by SCR_UpdateScreen once the 3D
  * view is finished (after rWarpScreen): draws the view from
- * gl_postprocess.ts's target to the canvas through the gamma/softemu TSL
+ * post_process.ts's target to the canvas through the gamma/softemu TSL
  * NodeMaterial, in the viewport rSetupGL left set. With gamma and contrast
  * at 1 and no r_softemu the pass draws the view as is.
  */

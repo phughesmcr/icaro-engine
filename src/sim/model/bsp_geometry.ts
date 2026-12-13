@@ -620,7 +620,7 @@ export function calcSurfaceExtents(
     s.extents[i] = (bmaxs - bmins) * scale;
     // Deliberate deviation (QuakeSpasm/Ironwail): was 512 in GLQuake.
     // 2000 gives at most 126 luxels a side, which still fits one
-    // BLOCK_WIDTH x BLOCK_HEIGHT lightmap and blocklights (gl_lightmap.ts).
+    // BLOCK_WIDTH x BLOCK_HEIGHT lightmap and blocklights (lightmap.ts).
     if ((tex.flags & TEX_SPECIAL) !== 0) continue;
     if (s.lmshift === 4) {
       if (s.extents[i] > MAX_SURFACE_EXTENTS) {
@@ -800,7 +800,7 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
       // Deliberate deviation (QuakeSpasm/Ironwail Mod_LoadFaces, lit water):
       // only a TEX_SPECIAL liquid is tiled (unlit, with GLQuake's huge
       // extents). A liquid face a compiler lit (no TEX_SPECIAL) keeps its
-      // real extents and gets a lightmap, which gl_water.ts uses while
+      // real extents and gets a lightmap, which water.ts uses while
       // r_litwater is on; with samples, it marks the map as having lit water.
       s.flags |= SURF_DRAWTURB;
       if (s.texinfo !== null && (s.texinfo.flags & TEX_SPECIAL) !== 0) {

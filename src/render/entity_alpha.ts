@@ -7,15 +7,15 @@
 // on func_illusionary, func_wall and similar brush entities.
 //
 // The port draws a brush entity as a cached THREE.Group whose meshes share
-// materials from gl_brush.ts's material cache. rEntAlphaApply runs after
-// gl_brush.ts rDrawBrushModel and swaps each mesh's material for a
+// materials from brush_draw.ts's material cache. rEntAlphaApply runs after
+// brush_draw.ts rDrawBrushModel and swaps each mesh's material for a
 // transparent clone keyed by (base material, alpha byte), and swaps the base
 // back when the entity turns opaque again. Liquid faces are left alone: there
-// the entity's alpha replaces the water alpha (gl_water.ts).
+// the entity's alpha replaces the water alpha (water.ts).
 //
 // Alias models (Ironwail r_alias.c R_DrawAliasModel, ENTALPHA_DECODE into
 // the instance alpha): rEntAlphaApplyMesh swaps the one mesh's material
-// the same way, after gl_mesh.ts rDrawAliasModel has set it. Ironwail
+// the same way, after mesh.ts rDrawAliasModel has set it. Ironwail
 // draws a translucent alias model without depth writes and without back
 // face culling (GLS_NO_ZWRITE, ~GLS_CULL_BACK), so those clones are double
 // sided. The view model gets the alpha svc_clientdata's SU_WEAPONALPHA
@@ -100,7 +100,7 @@ function _alphaClone(
   return clone;
 }
 
-/** Called once per drawn brush entity, after gl_brush.ts rDrawBrushModel. */
+/** Called once per drawn brush entity, after brush_draw.ts rDrawBrushModel. */
 export function rEntAlphaApply(e: RenderEntity): void {
   const group = e._brushGroup;
   if (group == null) return;
@@ -116,7 +116,7 @@ export function rEntAlphaApply(e: RenderEntity): void {
     const mesh = children[i];
     const current = mesh.material;
     if (current == null) continue;
-    // liquids take the entity's alpha in gl_water.ts rUpdateBrushLiquids
+    // liquids take the entity's alpha in water.ts rUpdateBrushLiquids
     const kind = current.userData.quakeKind;
     if (kind === "turb" || kind === "turb-lit") continue;
     const base = _baseByClone.get(current);
@@ -141,7 +141,7 @@ function _cloneAlphaTest(base: AlphaMaterial, clone: AlphaMaterial): number {
   return base.alphaTest * clone.opacity;
 }
 
-// gl_mesh.ts changes some alias materials in place: an entity's
+// mesh.ts changes some alias materials in place: an entity's
 // r_lerpmodels material (rGetAliasLerpMaterial) takes the map, fullbright
 // mask, alphaTest and vertexColors of whichever cached skin it follows. A
 // clone made earlier would keep the old skin, so copy them across when they
@@ -167,7 +167,7 @@ function _syncClone(clone: AlphaMaterial, base: AlphaMaterial): void {
 
 /**
  * Called once per drawn alias entity (the view model included), after
- * gl_mesh.ts rDrawAliasModel has set the mesh's material for this frame.
+ * mesh.ts rDrawAliasModel has set the mesh's material for this frame.
  */
 export function rEntAlphaApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
   const alpha = e.alpha;

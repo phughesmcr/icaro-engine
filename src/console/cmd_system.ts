@@ -288,7 +288,7 @@ export class CommandSystem {
 
   /**
    * Web-only: the names of the commands registered with `CLIENT_OK` (read-only;
-   * `sv_user.ts` `svClientCommandAllowed` matches them as prefixes).
+   * `player.ts` `svClientCommandAllowed` matches them as prefixes).
    */
   clientNames(): readonly string[] {
     return this.#clientNames;
@@ -610,7 +610,7 @@ export class CommandSystem {
 
   /** Sends the entire command line over to the server (`cmdForwardToServer`). */
   forwardToServer(): void {
-    // The client through the host's port (client_host.ts)
+    // The client through the host's port (client_port.ts)
     const clhost = this.#getClientHost();
     if (clhost === null) {
       this.#printf("Cmd_ForwardToServer: client not initialized\n");

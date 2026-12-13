@@ -5,7 +5,7 @@
 // dev("commands", "find", "cl_*") or dev("commands", "get", "say"), headless
 // or on the Vite dev server, so arguments and results are plain JSON. Nothing
 // here writes engine state, and nothing the game or the room server loads may
-// import src/app/dev/.
+// import apps/headless/dev/.
 //
 // Names match without case, as cmdExecuteString runs them. An alias has no
 // trust flags: neither a remote server nor a remote client can run one
@@ -19,7 +19,7 @@ interface DevCommand {
   name: string;
   /**
    * platform/trust.ts: "SERVER_OK", "CLIENT_OK" (which a client's command
-   * only has to start with; sv_user.ts)
+   * only has to start with; player.ts)
    */
   trust: string[];
 }

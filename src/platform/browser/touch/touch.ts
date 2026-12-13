@@ -271,7 +271,7 @@ interface BarButton extends TapButton {
 // Tap buttons send a console command
 const tapButtons: TapButton[] = [];
 
-// getButton returns the kbutton: cl_input.ts is part of an import cycle with
+// getButton returns the kbutton: input.ts is part of an import cycle with
 // this module, so its exports can't be read while this module loads
 function makeHoldButton(
   id: string,
@@ -778,7 +778,7 @@ function touchLayout() {
   }
 }
 
-// Copies the screen size and the HUD's footprint (sbar.ts
+// Copies the screen size and the HUD's footprint (status_bar.ts
 // sbarGetFootprint, CSS px from the canvas's top left, which is the
 // screen's) into hudSeen; true if any changed since the last call: the
 // screen resized or turned, the HUD style, viewsize or scr_sbarscale
@@ -2095,7 +2095,7 @@ export function touchFrame(): void {
 // The level last written to sv_aim. Level 0, the default, matches sv_aim's
 // default of 1, so nothing is written until the slider or a config says
 // otherwise; a saved level is applied on the first frame.
-// The Local game page's Autoaim row (menu_cvars.ts) writes sv_aim too; the
+// The Local game page's Autoaim row (cvars.ts) writes sv_aim too; the
 // one changed last wins, as with a console sv_aim. The slider shows sv_aim.
 let aimAssistApplied = 0;
 

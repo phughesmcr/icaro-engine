@@ -255,7 +255,7 @@ function botFrame(now) {
     moveBuf[o++] = bot.impulse;
     bot.impulse = 0;
     // drawn a client's 1.5 snapshots behind the last one heard, so its shots
-    // are rewound (sv_antilag.ts)
+    // are rewound (antilag.ts)
     moveView.setFloat32(o, bot.time > 0 ? bot.time - 1.5 / 60 : -1, true);
     o += 4;
     if (bot.seq !== 0) {

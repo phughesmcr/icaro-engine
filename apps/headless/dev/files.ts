@@ -3,9 +3,9 @@
 // 8.6, docs/design/agent-tools-design-2026-12.md). A dev session calls these as
 // dev("files", "searchPath") or dev("files", "find", "progs.dat"), headless or
 // on the Vite dev server, so arguments and results are plain JSON. Nothing the
-// game or the room server loads may import src/app/dev/.
+// game or the room server loads may import apps/headless/dev/.
 //
-// find lists every place that has a file, in the order pak.ts searches
+// find lists every place that has a file, in the order game_files.ts searches
 // (Quakespasm-Spiked comFindFile), and names the one comFindFile takes
 // (comFileSource):
 // - each game directory, the last mounted first: its "stored" or "loose" file

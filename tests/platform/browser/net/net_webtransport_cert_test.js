@@ -1,5 +1,5 @@
-// Tests for trusted WebTransport serverCertificateHashes (net_framing.ts +
-// net_webtransport.ts) and verification that url_config.ts never accepts cert
+// Tests for trusted WebTransport serverCertificateHashes (framing.ts +
+// webtransport.ts) and verification that url_config.ts never accepts cert
 // hashes from untrusted URL parameters.
 
 import { assert, assertJson, assertThrows } from "../../../support/assert.js";

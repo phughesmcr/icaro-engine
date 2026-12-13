@@ -131,7 +131,7 @@ export function vidResetPixelRatio(): void {
 
 // The 3D view's pixels per canvas pixel: ?scale= (set once by vidInit) times
 // the dynamic resolution step (vidSetDynamicScale), divided by r_scale
-// (vidSetScaleDivisor). gl_postprocess.ts sizes the view's target by it. It is
+// (vidSetScaleDivisor). post_process.ts sizes the view's target by it. It is
 // vidState.vidRenderScale.
 let vidBaseScale = 1; // ?scale=
 let vidDynScale = 1; // vid_dynres step
@@ -153,14 +153,14 @@ function vidApplyRenderScale() {
   if (
     vidState.renderer.xr != null && vidState.renderer.xr.isPresenting === true
   ) return;
-  // the canvas stays full size: gl_postprocess.ts draws the 3D view into a
+  // the canvas stays full size: post_process.ts draws the 3D view into a
   // smaller target, so the 2D drawing is sharp at any render scale
   vidState.renderer.setPixelRatio(vidGetPixelRatio());
 }
 
 /**
  * Web-only, no C equivalent: sets the dynamic resolution step (src/
- * vid_dynres.ts), a fraction of ?scale= and r_scale.
+ * dynamic_resolution.ts), a fraction of ?scale= and r_scale.
  */
 export function vidSetDynamicScale(scale: number): void {
   vidDynScale = scale;
@@ -171,7 +171,7 @@ export function vidSetDynamicScale(scale: number): void {
  * Ironwail r_scale (gl_screen.c SCR_UpdateScreen sets r_refdef.scale): the 3D
  * view is drawn at 1/divisor of the screen's pixels and stretched back with
  * nearest filtering. Ironwail renders to a smaller framebuffer and scales it
- * up (R_WarpScaleView); so does gl_postprocess.ts's view target, which
+ * up (R_WarpScaleView); so does post_process.ts's view target, which
  * rGammaCorrect draws to the full-size canvas. The divisor is multiplied with
  * ?scale= and vid_dynres rather than replacing them.
  */
@@ -286,11 +286,11 @@ export async function vidInit(
   });
   await vidState.renderer.init();
   // Web-only: keeps ANGLE on Metal from emulating GL's last-vertex rule for
-  // flat varyings, a draw at a time (gl_provoking.ts)
+  // flat varyings, a draw at a time (provoking_vertex.ts)
   glUseFirstVertexConvention(vidState.renderer.backend);
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
-  // vidParseRenderScale), into a smaller target (gl_postprocess.ts). The
+  // vidParseRenderScale), into a smaller target (post_process.ts). The
   // canvas keeps vidGetPixelRatio, so menus and the HUD stay sharp.
   vidBaseScale = vidParseRenderScale(search);
   vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
@@ -301,7 +301,7 @@ export async function vidInit(
   vidState.renderer.sortObjects = false; // we sort manually via BSP front-to-back
 
   // LinearToneMapping at exposure 1 changes nothing. The gamma and contrast
-  // cvars are QuakeSpasm's post-process (gl_gamma.ts), not an exposure.
+  // cvars are QuakeSpasm's post-process (gamma.ts), not an exposure.
   vidState.renderer.toneMapping = THREE.LinearToneMapping;
   vidState.renderer.toneMappingExposure = 1.0;
 
@@ -385,7 +385,7 @@ export function vidShutdown(): void {
 // GLQuake bakes a gamma curve into the palette once, at VID_Init:
 // pow( ( c + 1 ) / 256, vidGamma ). vidGamma is 1 on 3Dfx cards and 0.7 on
 // everything else, or the -gamma command-line value (read by hostInit and
-// passed in, so vid.ts needn't import common.ts). The port takes the non-3Dfx
+// passed in, so video.ts needn't import the command line). The port takes the non-3Dfx
 // path. Like the C it rewrites the palette in place, so host_basepal
 // (drawFill, 2D pics) sees the corrected colours too.
 

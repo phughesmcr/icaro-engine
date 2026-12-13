@@ -186,7 +186,7 @@ async function rWarmupRun(
  * compiling the pipelines the level's first frames will need via
  * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
  * worldmodel); `fog` is the first frame's fog, which the client has already
- * resolved (gl_fog.ts fogFillFrame), or null to leave the scene's as is.
+ * resolved (fog.ts fogFillFrame), or null to leave the scene's as is.
  */
 export function rWarmupStart(
   cl: RenderWorld | null,
@@ -253,7 +253,7 @@ export function rWarmupStart(
   });
 }
 
-// Tests only: stand in for the renderer and scene (vid.ts and gl_rmain.ts
+// Tests only: stand in for the renderer and scene (video.ts and gl_rmain.ts
 // own the real ones, which need a browser); null restores them.
 export function rWarmupSetTest(hooks: WarmupTestHooks | null): void {
   _test = hooks;

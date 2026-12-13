@@ -29,7 +29,7 @@ const TOOL_NAMES = [
   "screenshot",
 ];
 
-// agent.ts keeps a MessageChannel open for its yields, and the host runs
+// api.ts keeps a MessageChannel open for its yields, and the host runs
 // once per process, so the engine tests share it and skip the sanitizers
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
 

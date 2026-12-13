@@ -36,8 +36,8 @@ import type { Node } from "three/webgpu";
 // optional: a plain Entity or Texture assigns to them.
 declare module "../platform/ports/render_port.ts" {
   /**
-   * The three.js texture behind core's GpuTexture handle (gl_model_upload.ts,
-   * gl_playerskin.ts). _cutout marks a fence texture gl_world_meshes.ts
+   * The three.js texture behind core's GpuTexture handle (model_upload.ts,
+   * player_skin.ts). _cutout marks a fence texture world_meshes.ts
    * alpha-tests.
    * (_fullbright, its fullbright layer, is on GpuTexture itself.)
    */
@@ -47,11 +47,11 @@ declare module "../platform/ports/render_port.ts" {
 
   /**
    * The per-entity meshes, geometry and materials the renderer caches on an
-   * Entity (gl_mesh.ts, gl_rmain.ts, gl_brush.ts, gl_entalpha.ts).
+   * Entity (mesh.ts, gl_rmain.ts, brush_draw.ts, entity_alpha.ts).
    * _clearEntityMeshCache (gl_rmain.ts) resets them.
    */
   interface EntitySlots {
-    // gl_mesh.ts rDrawAliasModel
+    // mesh.ts rDrawAliasModel
     _aliasMesh?:
       | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
       | null;
@@ -63,7 +63,7 @@ declare module "../platform/ports/render_port.ts" {
     _aliasLerpMaterial?: AliasMaterial | null;
     _playerMaterial?: AliasMaterial | null;
     _playerSkinTexture?: GpuTexture | null;
-    // gl_mesh.ts glDrawAliasShadow
+    // mesh.ts glDrawAliasShadow
     _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
     _aliasShadowGeo?: THREE.BufferGeometry | null;
     _aliasShadowPosArray?: Float32Array | null;
@@ -72,13 +72,13 @@ declare module "../platform/ports/render_port.ts" {
     _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
     // gl_rmain.ts rDrawSpriteModel
     _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
-    // gl_brush.ts rDrawBrushModel
+    // brush_draw.ts rDrawBrushModel
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
     _brushGroupFrame?: number;
     _brushAnimSurfaces?: BrushAnimSurface[] | null;
     _brushLiquids?: BrushLiquid[] | null;
     _brushSky?: BrushSky | null;
-    // gl_entalpha.ts
+    // entity_alpha.ts
     _entalphaApplied?: boolean;
   }
 }
@@ -99,8 +99,8 @@ export function asQuakeTexture(texture: THREE.Texture): QuakeTexture {
 
 /**
  * An alias header as the renderer sees it: md5 is the MD5 replacement mesh
- * gl_md5.ts hangs on an .md5mesh header, and the rest are the caches gl_mesh.ts
- * and gl_md5.ts hang on a header (the culling sphere, the pose templates, the
+ * md5_mesh.ts hangs on an .md5mesh header, and the rest are the caches mesh.ts
+ * and md5_mesh.ts hang on a header (the culling sphere, the pose templates, the
  * shared index and uvs, the materials per skin).
  */
 export type RenderAliasHeader = AliasHdr & {
@@ -129,14 +129,14 @@ export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
   _quakeOwner?: RenderEntity | null;
 };
 
-/** gl_brush.ts rDrawBrushModel: a child mesh of a brush group whose texture animates. */
+/** brush_draw.ts rDrawBrushModel: a child mesh of a brush group whose texture animates. */
 export interface BrushAnimSurface {
   childIdx: number;
   baseTex: Texture;
   lmTex: THREE.Texture | null;
 }
 
-/** gl_water.ts rBuildBrushLiquids: a liquid mesh of a brush group. */
+/** water.ts rBuildBrushLiquids: a liquid mesh of a brush group. */
 export interface BrushLiquid {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** The lightmap block of a lit liquid, else -1. */
@@ -144,14 +144,14 @@ export interface BrushLiquid {
   surfaces: MSurface[];
 }
 
-/** A cached sky geometry (gl_skychain.ts emitSkyPolysQuake). */
+/** A cached sky geometry (sky_chain.ts emitSkyPolysQuake). */
 interface SkyGeometryCache {
   geometry: THREE.BufferGeometry;
   vertexCount: number;
 }
 
 /**
- * What gl_skychain.ts rDrawSkyChain reads of a sky surface, and what it caches
+ * What sky_chain.ts rDrawSkyChain reads of a sky surface, and what it caches
  * on it: a world MSurface, or a brush entity's face moved into world space.
  */
 export interface SkySurface {
@@ -163,7 +163,7 @@ export interface SkySurface {
   _skyMesh2?: THREE.Mesh | null;
 }
 
-/** gl_brush.ts rDrawBrushSky: a brush entity's sky faces. */
+/** brush_draw.ts rDrawBrushSky: a brush entity's sky faces. */
 export interface BrushSky {
   /** The model's surfaces and first surface the faces were taken from. */
   surfaces: MSurface[];
@@ -183,8 +183,8 @@ export const BACKFACE_EPSILON = 0.01;
 
 // RENDER STATE VARIABLES
 
-// glquake.h's render state is r_state (r_state.ts), apart from what lives
-// with the code that writes it, mostly gl_rmain.ts and render.ts (rRefdef,
+// glquake.h's render state is r_state (render_state.ts), apart from what lives
+// with the code that writes it, mostly gl_rmain.ts and refresh.ts (rRefdef,
 // rOrigin, vpn, vright, vup).
 
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */
@@ -234,8 +234,8 @@ export const r_lightmap: CvarDesc = {
  * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
  * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
  * above GLQuake's 128-sample clamp survives, and doubles them in the world
- * shader (gl_lightmap.ts). gl_overbright_models doubles alias model light
- * (gl_rmain.ts rSetupAliasLighting, gl_mesh.ts). Both default to 1 and are
+ * shader (lightmap.ts). gl_overbright_models doubles alias model light
+ * (gl_rmain.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
  * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
  * gl_overbright_models and always overbrights the world.
  */
@@ -336,7 +336,7 @@ export const gl_affinemodels: CvarDesc = {
 /**
  * 1 draws the view blend (damage, bonus, powerups, liquids) as a quad over the
  * view, as GLQuake does. Deviation: 0 doesn't drop the tint, it applies it in
- * the gamma pass as WinQuake's palette shift did (rPolyBlend, gl_gamma.ts);
+ * the gamma pass as WinQuake's palette shift did (rPolyBlend, gamma.ts);
  * gl_cshiftpercent turns tints off.
  * @see WinQuake/gl_rmain.c gl_polyblend
  */
@@ -369,7 +369,7 @@ export const mod_lightgrid: CvarDesc = {
 /**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
  * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
- * (gl_rlight.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
+ * (dynamic_light.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
  * default is 1, does. Archived as in QuakeSpasm.
  */
 export const gl_flashblend: CvarDesc = {
@@ -429,7 +429,7 @@ export const gl_subdivide_size: CvarDesc = {
 };
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free
-// gl_texfilter.ts (docs/design/engine-interfaces.md 3.1, 2D).
+// texture_filter.ts (docs/design/engine-interfaces.md 3.1, 2D).
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (drawTextureModeF rejects any other name).

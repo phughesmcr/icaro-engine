@@ -1,6 +1,6 @@
 /**
  * CSQC's skeleton builtins (FTE_CSQC_SKELETONOBJECTS) and the model events:
- * `skel_create` to `skel_delete` on the objects of `cl_csqc_skelobj.ts`, and
+ * `skel_create` to `skel_delete` on the objects of `skeleton_object.ts`, and
  * `getmodeleventidx`, `getnextmodelevent` and `processmodelevents` on an
  * IQM's animation events.
  *
@@ -19,7 +19,7 @@
  * - `processmodelevents` loops an animation for `numframes / framerate`
  *   seconds (FTE's multiplies the rate by the count), starts a negative base
  *   time at 0, and fires at most `MAX_EVENTS_FIRED` events a call.
- * - A skeleton object is freed at `skel_delete` (see `cl_csqc_skelobj.ts`).
+ * - A skeleton object is freed at `skel_delete` (see `skeleton_object.ts`).
  *
  * Origin: FTEQW engine/client/pr_skelobj.c
  *

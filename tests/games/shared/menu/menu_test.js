@@ -405,7 +405,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
   common.comInit();
   const registered = comArgsState.registered.value;
   comArgsState.registered.value = 1;
-  // the virtual maps stay: pak.ts has no way to remove one
+  // the virtual maps stay: game_files.ts has no way to remove one
   try {
     menu.mInit();
     // id1's list first, with id1's sixth episode (the end) selected

@@ -25,7 +25,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 console.debug = () => {}; // "backup past 0" from hull traces
 
-// nav.ts first: it must load on its own
+// walk_grid.ts first: it must load on its own
 const { navBuild } = await import("../../apps/headless/agent/walk_grid.ts");
 const { cls } = await import("../../src/client/session.ts");
 const { ca_dedicated } = await import("../../src/host/client_port.ts");

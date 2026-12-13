@@ -1,4 +1,4 @@
-// pr_common.ts, pr_strbuf.ts and pr_json.ts: the builtins both of
+// shared_builtins.ts, string_buffer.ts and json.ts: the builtins both of
 // Quakespasm-Spiked's and FTEQW's VMs have and the server's table has not. Each
 // call sets the parm slots and prArgc as the VM would, on a VM of its own.
 

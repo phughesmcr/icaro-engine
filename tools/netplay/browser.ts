@@ -103,7 +103,7 @@ function probe() {
     state.up += size(data);
     send.call(this, data as ArrayBufferView<ArrayBuffer>);
   };
-  // the joiner creates both channels (net_webrtc.ts)
+  // the joiner creates both channels (webrtc.ts)
   const create = RTCPeerConnection.prototype.createDataChannel;
   RTCPeerConnection.prototype.createDataChannel = function (
     this: RTCPeerConnection,
@@ -131,7 +131,7 @@ async function unconfirmedLobby() {
   return net.netUnconfirmedLobby() as string | null;
 }
 
-/** As mHostInBrowser (menu_gameoptions.ts) does for Start Game, and walks off the spawn */
+/** As mHostInBrowser (gameoptions.ts) does for Start Game, and walks off the spawn */
 async function hostRoom(map: string) {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;

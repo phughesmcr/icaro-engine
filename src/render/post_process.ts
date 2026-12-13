@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Web-only: the off-screen targets behind the full-screen passes
-// (gl_screenwarp.ts r_waterwarp, gl_gamma.ts gamma/contrast/r_softemu).
+// (screen_warp.ts r_waterwarp, gamma.ts gamma/contrast/r_softemu).
 //
 // QuakeSpasm (GLSLGamma_GammaCorrect) and Ironwail (R_WarpScaleView,
 // R_Postprocess) copy the finished view out of the back buffer with
@@ -61,12 +61,12 @@ function _target(
   });
 }
 
-// A 1x1 target made as the view and warp targets are, for gl_warmup.ts
+// A 1x1 target made as the view and warp targets are, for warmup.ts
 let warmupTarget: RenderTarget | null = null;
 
 /**
  * A 1x1 target of the view target's kind, whose texture stands in for the
- * view in gl_warmup.ts's compile of the warp material: three builds a
+ * view in warmup.ts's compile of the warp material: three builds a
  * material's program for the type and colour space of the texture it samples,
  * and the real view's are half-float and linear.
  */
@@ -155,7 +155,7 @@ export function rPostprocessPresented(): void {
 }
 
 /**
- * Web-only (see gl_contextloss.ts). The targets' contents are gone after a
+ * Web-only (see context_loss.ts). The targets' contents are gone after a
  * GPU context/device restore; the next frame makes new ones.
  */
 export function rPostprocessContextRestored(): void {

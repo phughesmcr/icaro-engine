@@ -719,7 +719,7 @@ export function clParseServerInfo(): void {
   // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
   let i = msgReadLong();
   // from Quakespasm-Spiked: an FTE server, and a demo of one, names its
-  // protocol extensions first (cl_fte.ts). Masks with bits it doesn't read
+  // protocol extensions first (fte.ts). Masks with bits it doesn't read
   // either are refused, since each changes the stream.
   fteReset();
   while (i === PROTOCOL_FTE_PEXT1 || i === PROTOCOL_FTE_PEXT2) {
@@ -1504,7 +1504,7 @@ export function clParseUpdate(bits: number): void {
  * Ironwail's CL_ParseUpdate under PROTOCOL_FITZQUAKE and PROTOCOL_RMQ: the
  * U_EXTEND1 and U_EXTEND2 bytes, and alpha, scale, a second frame and model
  * byte and the lerp finish time after the angles. The model is looked up
- * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (mod_types.ts has
+ * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (types.ts has
  * no such synctype).
  */
 function clParseUpdateFitz(bits: number) {
@@ -2093,7 +2093,7 @@ function clParsePlayerInfo() {
 // r_part.c R_ParseParticleEffect, client-side since the Renderer port: the
 // client reads the message and hands the effect to the renderer. Every read
 // runs with no renderer too, so the message stays in step. Module scratch
-// replaces the two Float32Arrays render.ts allocated per call (Golden Rule #4).
+// replaces the two Float32Arrays refresh.ts allocated per call (Golden Rule #4).
 const _ppeOrg = new Float32Array(3);
 const _ppeDir = new Float32Array(3);
 
@@ -2818,7 +2818,7 @@ function clParseSvcChokecount(_cmd: number) {
 }
 
 // Not in C (revision 9): a turn of the view, repeated until the moves say it
-// was seen (sv_teleport.ts). The first time, the view takes its angles, as
+// was seen (teleport.ts). The first time, the view takes its angles, as
 // svc_setangle sets them (and with its precision), in case that was lost, and
 // the moves made before it
 // are turned for prediction.
@@ -3324,7 +3324,7 @@ function clParseSvcdpCsqcentities(_cmd: number) {
 
 /**
  * svcdp_csqcentities in PROTOCOL_ICARO (revision 11): the list of entries
- * sv_csqc.ts writes (CSQC_ENT_* in protocol_defs.ts), each update with its
+ * csqc.ts writes (CSQC_ENT_* in protocol_defs.ts), each update with its
  * length. A client with no program skips them by it, and one with a program
  * runs CSQC_Ent_Update on each and goes on from the end of the update
  * whatever the program read (FTEQW's "sized" form).
@@ -3555,7 +3555,7 @@ function clFindReader(protocol: number): ClReader | null {
 }
 
 // The reader in use. Icaro's until a server says otherwise, as the server
-// writes it. Like the coordinate modes in common.ts, it outlives
+// writes it. Like the coordinate modes in msg_state.ts, it outlives
 // clClearState (which zeroes cl.protocol) until the next svc_serverinfo or
 // svc_version.
 let clHandlers: SvcHandler[] = clReaderIcaro.handlers;

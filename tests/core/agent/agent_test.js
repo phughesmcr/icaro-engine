@@ -32,7 +32,7 @@ import {
   TC_SetState,
 } from "../../support/client_bind.js";
 
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the console from it
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();

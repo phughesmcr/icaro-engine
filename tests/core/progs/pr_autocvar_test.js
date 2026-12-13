@@ -1,5 +1,5 @@
-// The server's SV_ParseClientCommand hook (sv_user.ts, after Ironwail) and the
-// autocvar_ globals of both VMs (pr_edict.ts). The progs are built by
+// The server's SV_ParseClientCommand hook (player.ts, after Ironwail) and the
+// autocvar_ globals of both VMs (edict.ts). The progs are built by
 // synthetic_progs.js.
 
 import { assertEqual } from "../../support/assert.js";

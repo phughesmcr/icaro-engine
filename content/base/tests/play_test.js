@@ -1,6 +1,6 @@
 // Icaro's base alone (docs/base-content.md, step 6): the whole engine under
 // Deno on the base pak and nothing else, no LibreQuake and no id data. `map
-// start` runs the committed progs.dat (base/qc/): the player spawns at info_player_start,
+// start` runs the committed progs.dat (content/base/qc/): the player spawns at info_player_start,
 // stands on the floor, walks, jumps, and reaches `next` through the
 // trigger_changelevel. hostInit runs once per process, so this is its own
 // file and its tests run in order.

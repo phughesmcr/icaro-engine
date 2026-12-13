@@ -1,4 +1,4 @@
-// cl_csdownload.ts: getting the server's csprogs.dat (PR 21): the request, the
+// csprogs_download.ts: getting the server's csprogs.dat (PR 21): the request, the
 // checks on what comes back, the cache and the cvar that turns it off.
 import { assert, assertEqual } from "../../support/assert.js";
 

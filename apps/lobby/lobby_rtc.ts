@@ -1,6 +1,6 @@
 // Lobby for browser-hosted rooms: the state machine shared by the Deno lobby
 // (apps/lobby/lobby_server.ts) and the Cloudflare lobby Worker
-// (lobby/worker/). The design is docs/design/browser-hosted-rooms.md,
+// (apps/lobby/worker/). The design is docs/design/browser-hosted-rooms.md,
 // "Signalling and the lobby". New module, with no C counterpart.
 //
 // A browser tab hosts a room by sending LOBBY_HOST on a lobby socket it keeps
@@ -259,7 +259,7 @@ export const RTC_LOBBY_LIMITS = {
 // After a failed refresh, a host's next try for fresh ICE servers
 const ICE_RETRY_MS = 60 * 1000;
 
-// A joiner renews halfway through its credentials' life (net_webrtc.ts
+// A joiner renews halfway through its credentials' life (webrtc.ts
 // RTC_ICE_RENEW_FRACTION); a renewal sooner than this fraction of it is
 // refused, which leaves room for timers that fire early
 const TURN_RENEW_MIN_FRACTION = 0.4;
@@ -1181,7 +1181,7 @@ export class RtcLobby {
   // long as the room lasts, so a room open past the TURN credentials' TTL
   // would hand joiners expired ones. Mint fresh ones now and then; they
   // reach connections made after this, and an open one at its next ICE
-  // restart (net_webrtc.ts). A failed
+  // restart (webrtc.ts). A failed
   // mint keeps the old ones (STUN only would replace credentials that still
   // work) and tries again a minute later.
   async _refreshIce(s: RtcSession, now: number): Promise<LobbyFrame[]> {

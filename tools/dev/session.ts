@@ -15,7 +15,7 @@
  * after whose reply the child exits.
  * The child also exits when its stdin ends. Only replies go to its stdout.
  *
- * This module imports nothing from src/ or server/: a backend is a command to
+ * This module imports nothing from src/ or apps/: a backend is a command to
  * spawn (DEV_BACKENDS).
  */
 
@@ -353,7 +353,7 @@ export class DevSession {
     >;
   }
 
-  /** Calls an export of src/app/dev/<module>.ts in the engine */
+  /** Calls an export of apps/headless/dev/<module>.ts in the engine */
   // deno-lint-ignore no-explicit-any -- each dev function's own JSON result
   dev(module: string, fn: string, ...args: unknown[]): Promise<any> {
     return this.request("dev", module, fn, ...args);

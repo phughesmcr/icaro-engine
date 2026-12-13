@@ -43,7 +43,7 @@ const UNSUPPORTED_FORMATS = new Map<number, string>(
     ["IDP2", "md2"],
     ["IDP3", "md3"],
     ["MD5V", "md5mesh"],
-    // loaded by mod_iqm.ts once a loadIQM loader is registered (model.ts)
+    // loaded by iqm.ts once a loadIQM loader is registered (load.ts)
     ["INTE", "iqm"],
     ["RAPO", "Hexen II mission pack model"],
     ["DARK", "dpm"],

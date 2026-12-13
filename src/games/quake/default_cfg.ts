@@ -10,7 +10,7 @@
 // "bind F11 zoom_in" is left out: F11 is the browser's fullscreen key. The
 // zoom_in and zoom_out aliases stay, for a bind of the player's own; the web
 // defaults (host.ts) bind z to +zoom.
-// "contrast 1.2" is left out too: the gamma pass (gl_gamma.ts) covers only
+// "contrast 1.2" is left out too: the gamma pass (gamma.ts) covers only
 // the 3D view, where QuakeSpasm's covers the HUD as well, so it would split
 // the two.
 

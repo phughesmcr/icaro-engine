@@ -41,7 +41,7 @@ const INSTRUCTIONS =
   "Writes (edicts set, view set and freeze) need a loaded map. See tools/dev/README.md.";
 
 /**
- * The functions of each src/app/dev/ module, for dev's description:
+ * The functions of each apps/headless/dev/ module, for dev's description:
  * tools/tests/dev_mcp_test.js checks them against the modules' exports.
  */
 export const DEV_READS: Record<string, string[]> = {

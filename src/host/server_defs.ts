@@ -193,7 +193,7 @@ export class Server {
   declare skyroomPos: Float32Array | null;
   /**
    * The 2021 rerelease's navigation graph for this map, or null
-   * (sv_nav.ts `svLoadNav`). Not in C: KEX loads one, how is unknown.
+   * (nav_graph.ts `svLoadNav`). Not in C: KEX loads one, how is unknown.
    */
   declare nav: ServerNav | null;
   /** set while hostAutoLoad runs; the load's svSpawnServer clears it */
@@ -244,7 +244,7 @@ export class Server {
     this.datagramBuf = new Uint8Array(MAX_DATAGRAM);
 
     this.reliableDatagram = new SizeBuf(); // copied to all clients at end of frame
-    this.reliableDatagramBuf = new Uint8Array(MAX_DATAGRAM_ID); // id's size (quakedef.ts)
+    this.reliableDatagramBuf = new Uint8Array(MAX_DATAGRAM_ID); // id's size (constants.ts)
 
     // johnfitz/Ironwail: the signon is a list of buffers, filled by
     // svReserveSignonSpace and sent one per frame (svSendClientMessages).
@@ -303,7 +303,7 @@ export function svMulticastClear(): void {
   }
 }
 
-/** The MSG_ENTITY buffer, allocated on first use (sv_csqc.ts) */
+/** The MSG_ENTITY buffer, allocated on first use (csqc.ts) */
 export function svCsqcEntityBuffer(): SizeBuf {
   if (svCsqcScratch === null) {
     // an update's length is a short; one past it overflows and is dropped
@@ -322,7 +322,7 @@ class ClientFrame {
   /**
    * The CSQC entities (SendEntity) this frame's datagram carried, and the
    * SendFlags it carried for each, until the client acknowledges it or the
-   * flags go back to the entities (sv_csqc.ts). csqcSequence is the frame's
+   * flags go back to the entities (csqc.ts). csqcSequence is the frame's
    * outgoing sequence, or -1 when it holds nothing.
    * @see Quakespasm-Spiked Quake/server.h deltaframe_s
    */
@@ -418,7 +418,7 @@ export class Client {
   /** The newest clc_move's sequence (16 bits), or -1 before one */
   declare moveSequence: number;
   /**
-   * Not in C (sv_teleport.ts): the number of the newest turn of the view, the
+   * Not in C (teleport.ts): the number of the newest turn of the view, the
    * newest one the client's moves say it has seen, the turns added up by
    * number (TELEPORT_RING x 3) and the angles the newest one set
    */
@@ -429,21 +429,21 @@ export class Client {
   /**
    * Not in C: when the newest snapshot the client acknowledged was sent, or
    * -1 before one, and the mean interval between those before it
-   * (sv_antilag.ts svAntilagNoteAck)
+   * (antilag.ts svAntilagNoteAck)
    */
   declare antilagAckTime: number;
   declare antilagInterval: number;
   /**
    * Revision 5 (not in C): the client's moves run one by one as they arrive
-   * (sv_user.ts svRunCmd), so svPhysics leaves its player alone. False
+   * (player.ts svRunCmd), so svPhysics leaves its player alone. False
    * until its first move, and for a client that never sends any.
    */
   declare runsMoves: boolean;
-  /** The seconds its moves have run, on sv_user.ts's move clock */
+  /** The seconds its moves have run, on player.ts's move clock */
   declare cmdTime: number;
   /**
    * Not in C: how far cmd_time runs ahead of the move clock, averaged over
-   * about SV_MOVE_LEAD_SMOOTH seconds (sv_user.ts svRunClients)
+   * about SV_MOVE_LEAD_SMOOTH seconds (player.ts svRunClients)
    */
   declare moveLead: number;
   /**
@@ -474,21 +474,21 @@ export class Client {
   declare peCursor: number;
   /**
    * The client sent enablecsqc: its program takes CSQC entities, so it gets a
-   * SendEntity edict as an update and not as a packet entity (sv_csqc.ts).
+   * SendEntity edict as an update and not as a packet entity (csqc.ts).
    * @see Quakespasm-Spiked Quake/server.h client_t.csqcactive
    */
   declare csqcActive: boolean;
   /**
    * The SendFlags each entity has pending for this client, with
-   * SV_CSQC_PRESENT and SV_CSQC_REMOVE (sv_csqc.ts); null until enablecsqc.
+   * SV_CSQC_PRESENT and SV_CSQC_REMOVE (csqc.ts); null until enablecsqc.
    * @see Quakespasm-Spiked Quake/server.h client_t.pendingcsqcentities_bits
    */
   declare csqcBits: Uint32Array | null;
-  /** The newest outgoing sequence the client has acknowledged (sv_csqc.ts) */
+  /** The newest outgoing sequence the client has acknowledged (csqc.ts) */
   declare csqcLastAck: number;
   declare frames: ClientFrame[];
   /**
-   * Web-only: the last move read, for svWritePlayersToClient. sv_user.ts
+   * Web-only: the last move read, for svWritePlayersToClient. player.ts
    * svReadClientMove adds it on the client's first clc_move.
    */
   declare lastcmd?: {
@@ -658,7 +658,7 @@ export const FL_PARTIALGROUND = 1024; // not all corners are valid
 export const FL_WATERJUMP = 2048; // player jumping out of water
 export const FL_JUMPRELEASED = 4096; // for jump debouncing
 
-// entity effects (server.h's other four are in mod_types.ts, from gl_model.h)
+// entity effects (server.h's other four are in types.ts, from gl_model.h)
 
 export const EF_QEX_QUADLIGHT = 16; // 2021 rerelease (Ironwail server.h)
 export const EF_QEX_PENTALIGHT = 32; // 2021 rerelease

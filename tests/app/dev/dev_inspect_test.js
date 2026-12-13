@@ -1,4 +1,4 @@
-// src/app/dev/{cvars,commands,files}.ts: the read-only inspection tools, on
+// apps/headless/dev/{cvars,commands,files}.ts: the read-only inspection tools, on
 // Icaro's base and synthetic data. The search path can't be unmounted, so one
 // test mounts the base, and cvars and commands use names of their own.
 

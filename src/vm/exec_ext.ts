@@ -1,9 +1,9 @@
 /**
  * The opcodes of FTE's compiler that don't change the flow of a program:
  * integer, unsigned, 64-bit and double arithmetic, conversions, bit fields,
- * array and pointer loads and stores. The interpreter (pr_exec.ts) runs the
+ * array and pointer loads and stores. The interpreter (exec.ts) runs the
  * hot ones itself and sends the rest here; a program of id's opcodes never
- * reaches this file. A pointer here is pr_pointer.ts's, so each access is
+ * reaches this file. A pointer here is pointer.ts's, so each access is
  * checked against the VM's memory and an access that isn't throws a
  * PRPointerError, which the interpreter turns into a program error.
  *
@@ -171,8 +171,8 @@ export function prExecExt(
   const gi = vm.prGlobalsInt;
   const gf = vm.prGlobalsFloat;
 
-  // The case labels are integer literals, as pr_exec.ts's are, and
-  // tests/core/progs/pr_exec_test.js checks each against pr_comp.ts.
+  // The case labels are integer literals, as exec.ts's are, and
+  // tests/core/progs/pr_exec_test.js checks each against opcodes.ts.
   switch (op) {
     // read-modify-write of a global (the Hexen II operators)
     case 66: // OP_MULSTORE_F

@@ -8,7 +8,7 @@
  * console text and keeps the save slots it writes. A Worker that doesn't
  * start leaves the page to run the server itself.
  *
- * Touches no DOM, so the headless host (headless_host.ts) and its tests run
+ * Touches no DOM, so the headless host (host.ts) and its tests run
  * it too.
  *
  * @module
@@ -95,7 +95,7 @@ interface ServerWorkerMounts {
   readonly argv: readonly string[];
   /**
    * The game module the page chose, by its name (GameModule.name, its key
-   * in games.ts); the Worker chooses as the page does for one it lacks
+   * in registry.ts); the Worker chooses as the page does for one it lacks
    */
   readonly game: string;
   readonly mounts: readonly SWMount[];
@@ -274,7 +274,7 @@ function createServerWorker(
   /**
    * The room hosted here, if any, ends with the server: hostShutdownServer
    * runs in the Worker, so the page's own (host.ts) doesn't get to
-   * onServerShutdown (net_rtclobby.ts rtcLobbyServerShutdown). Before the
+   * onServerShutdown (rtc_lobby.ts rtcLobbyServerShutdown). Before the
    * room's map is up, as for the menu's "disconnect" ahead of it, that does
    * nothing.
    */

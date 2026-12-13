@@ -373,7 +373,7 @@ function mGameOptionValues() {
   };
 }
 
-/** net_rtclobby.ts rejects a host with an Error that may be cancelled */
+/** rtc_lobby.ts rejects a host with an Error that may be cancelled */
 interface HostRoomError extends Error {
   cancelled?: boolean;
 }

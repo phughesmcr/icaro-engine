@@ -16,7 +16,7 @@
  *
  * Arithmetic within a region is linear, as `OP_ADD_PIW` and `OP_GLOBALADDRESS`
  * need. Id's pointers (`OP_ADDRESS` in a version 6 program) are not these:
- * pr_exec.ts keeps them as they were.
+ * exec.ts keeps them as they were.
  *
  * Origin: Icaro; FTEQW engine/qclib/execloop.h; FTEQW engine/qclib/initlib.c; FTEQW engine/common/pr_bgcmd.c
  *

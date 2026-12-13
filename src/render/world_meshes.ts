@@ -2,7 +2,7 @@
 // The world's BatchedMeshes: rBuildWorldMeshes builds them from the world
 // model's surfaces, rUpdateWorldTextureAnimations and
 // rUpdateWorldBatchVisibility update them each frame and rDisposeWorldBatches
-// disposes them. Split out of gl_rsurf.ts.
+// disposes them. Split out of world_surfaces.ts.
 //
 // No C counterpart as a whole: GLQuake (WinQuake/gl_rsurf.c) draws a surface
 // at a time. The underwater and mirror choices are its rRenderBrushPoly's and
@@ -90,7 +90,7 @@ export const FENCE_ALPHATEST = 0.666;
 
 /**
  * The alphaTest for a world or brush material drawn with diffuse:
- * gl_model_upload.ts glLoadTexture sets _cutout on a fence texture that has
+ * model_upload.ts glLoadTexture sets _cutout on a fence texture that has
  * transparent texels.
  */
 export function rSurfaceAlphaTest(diffuse: QuakeTexture | null): number {
@@ -157,13 +157,13 @@ const worldAnimatedMeshes: {
 
 // rBuildWorldMeshes
 //
-// Surfaces whose textures fit a texture array (gl_world_arrays.ts) go into one
+// Surfaces whose textures fit a texture array (world_arrays.ts) go into one
 // BatchedMesh per (texture size, lit, underwater, fence, map region), each
 // surface an instance with its texture layer and lightmap page in vertex
 // attributes; the rest keep one BatchedMesh per (texture, lightmap) combo.
 // Visibility is toggled via setVisibleAt(). A batch's surfaces are in leaf
 // order (WorldSurfaceData.order), so the ones the PVS shows sit side by side
-// and rMergeBatchDraws (gl_world_batch.ts) draws each run as one call.
+// and rMergeBatchDraws (world_batch.ts) draws each run as one call.
 
 export function rBuildWorldMeshes(): void {
   const clRef = rBound.rWorld;

@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c
 // R_TextureAnimation
 //
-// Split out of gl_rsurf.ts: texture animation and the frame clock that the
+// Split out of world_surfaces.ts: texture animation and the frame clock that the
 // world, water, sky and brush entity code share (R_WarpTime is gl_warp.c's
 // realtime; see its comment).
 

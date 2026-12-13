@@ -1,6 +1,6 @@
 // The base's `conchars` lump (web-only tooling): the console's 128x128 font, 16
 // by 16 cells of 8x8, character c at column c & 15, row c >> 4, raw palette
-// indices with no header (gl_draw.ts _loadCharset reads it so). Index 0 is
+// indices with no header (draw.ts _loadCharset reads it so). Index 0 is
 // transparent.
 //
 // The first half (0-127) is Icaro's own printable ASCII, drawn as text bitmaps

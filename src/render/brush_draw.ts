@@ -5,10 +5,10 @@
 // Brush sky: QuakeSpasm Quake/gl_sky.c Sky_ProcessEntities, scaled as Ironwail
 // Quake/r_brush.c R_InitBModelInstance
 //
-// Split out of gl_rsurf.ts: brush entities' cached groups, materials, animated
+// Split out of world_surfaces.ts: brush entities' cached groups, materials, animated
 // surfaces and sky faces. rDrawBrushModel builds and updates them,
 // rRemoveBrushEntityGroups takes them out of the scene each frame and
-// rDisposeBrushEntities disposes them. Their liquids are in gl_water.ts.
+// rDisposeBrushEntities disposes them. Their liquids are in water.ts.
 
 import * as THREE from "three";
 import {
@@ -137,7 +137,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
   ) {
     // a brush model has nodes and surfaces (modLoadBrushModel)
     const root = clmodel.nodes![clmodel.hulls[0].firstclipnode];
-    // r_dlightpvs (gl_rlight.ts): the world leaf the model's box lies in (-1
+    // r_dlightpvs (dynamic_light.ts): the world leaf the model's box lies in (-1
     // when it spans several), found at the first light (-2 until then)
     const world = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
     let leafBit = -2;

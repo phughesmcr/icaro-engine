@@ -14,7 +14,7 @@ import {
 } from "./tools/vite/plugins.ts";
 
 export default defineConfig({
-  // web/ is what the site serves at its root (index.html, sw.js, the manifest
+  // apps/web/ is what the site serves at its root (index.html, sw.js, the manifest
   // and static/); the page's modules are in src/, outside it
   root: fromRoot("./apps/web"),
   cacheDir: fromRoot("./node_modules/.vite"),
@@ -67,7 +67,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // Vite's worker sub-build computes relative sourcemap paths from a
-        // temporary dist/assets/ depth instead of web/dist/assets/.
+        // temporary dist/assets/ depth instead of apps/web/dist/assets/.
         // Rebase real repository files onto distAssetsDir so Client_SourceMap
         // verifies every worker input identically to main chunks.
         sourcemapPathTransform(rel) {
@@ -78,7 +78,7 @@ export default defineConfig({
     },
   },
   build: {
-    // Relative to root (web/): the dev server's dependency scan skips the
+    // Relative to root (apps/web/): the dev server's dependency scan skips the
     // output folder by this name, which an absolute path wouldn't match.
     outDir: "dist",
     emptyOutDir: true,
@@ -113,7 +113,7 @@ export default defineConfig({
     // Setting allow disables the workspace search. deno.json's workspace
     // field would allow this repo from root web/; name it here.
     fs: { allow: [rootDir] },
-    // Relative to root (web/). The intro entry only: engine_start is the
+    // Relative to root (apps/web/). The intro entry only: engine_start is the
     // rest of the graph.
     warmup: {
       clientFiles: ["./src/main.ts"],

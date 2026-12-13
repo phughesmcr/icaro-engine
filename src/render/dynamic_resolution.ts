@@ -209,7 +209,7 @@ export function dynresExpected(maxfps: number, vsync: number): number {
  * One rendered frame at time now (seconds, the frame loop's clock). Returns the
  * new level (an index into DYNRES_STEPS) when it changes, else -1. No refresh interval
  * shorter than minRefresh is expected (0 = no limit). floor is the lowest
- * level, for a controller with steps of its own (r_part_cap.ts).
+ * level, for a controller with steps of its own (cap.ts).
  */
 export function dynresSample(
   st: DynResStateLike,
@@ -318,7 +318,7 @@ export function vidDynResInit(): void {
 /**
  * Whether dynamic resolution holds at full scale: during a timedemo, while a
  * WebXR session presents, or with vid_vsync 0, whose frames come faster than
- * the display shows them (vid_vsync.ts). Sampling those would make it chase
+ * the display shows them (vsync.ts). Sampling those would make it chase
  * host_maxfps at a cost no one sees, and take their short intervals for the
  * refresh interval after vid_vsync goes back to 1.
  */

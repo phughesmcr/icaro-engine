@@ -3,16 +3,16 @@
 // into (docs/design/engine-interfaces.md 3.3, decision 2).
 //
 // In C these are globals of host.c and sv_main.c that every server file
-// reaches by extern. Here the server modules import downward only (server.ts,
-// world.ts, sv_phys.ts, sv_user.ts, sv_move.ts, sv_main.ts, pr_cmds.ts,
+// reaches by extern. Here the server modules import downward only (server_defs.ts,
+// world.ts, sv_phys.ts, player.ts, monster_move.ts, sv_main.ts, pr_cmds.ts,
 // host_cmd.ts, host.ts), so a call that goes the other way, to host.ts or
 // sv_main.ts, goes through this object. Core reads the server state here too
-// (net_main.ts, net_loop.ts, progs.ts), which can't import the game layer.
+// (net_main.ts, loopback.ts, progs.ts), which can't import the game layer.
 //
-// Each owner fills its members when its module loads: server.ts sets sv and
+// Each owner fills its members when its module loads: server_defs.ts sets sv and
 // svs, host.ts the Host_ functions, sv_main.ts svDropClient and
 // svReserveSignonSpace, world.ts svUnlinkEdict, pr_cmds.ts pfChangeyaw.
-// Until then the defaults below raise an error, except the two pr_edict.ts
+// Until then the defaults below raise an error, except the two edict.ts
 // calls, which do nothing until the server loads. Tests swap a member and
 // restore it in finally.
 
@@ -29,13 +29,13 @@ interface ServerContext {
    */
   game: GameModule | null;
   /**
-   * Server, the local server (server.ts), or null until server.ts loads.
+   * Server, the local server (server_defs.ts), or null until server_defs.ts loads.
    * Code that runs only with a server reads it through svServer.
    */
   sv: Server | null;
   /**
-   * ServerStatic, persistent server info (server.ts), or null until
-   * server.ts loads. Code that runs only with a server reads it through
+   * ServerStatic, persistent server info (server_defs.ts), or null until
+   * server_defs.ts loads. Code that runs only with a server reads it through
    * svServerStatic.
    */
   svs: ServerStatic | null;
@@ -62,19 +62,19 @@ interface ServerContext {
   hostShutdownServer(crash: boolean): void;
   /** host.c in C, sv_main.ts here: drops host_client */
   svDropClient(client: Client, crash: boolean): void;
-  /** world.c: unlinks an edict from the areanodes (pr_edict.ts edFree) */
+  /** world.c: unlinks an edict from the areanodes (edict.ts edFree) */
   svUnlinkEdict(ed: Edict): void;
   /**
    * Ironwail sv_main.c: room in the signon buffer for a spawn function's
-   * writes (pr_edict.ts edLoadFromFile)
+   * writes (edict.ts edLoadFromFile)
    */
   svReserveSignonSpace(numbytes: number): void;
   /**
    * Spawns an entity the progs has no spawn function for, if the engine can
-   * (pr_edict.ts edLoadFromFile). False leaves it to be freed.
+   * (edict.ts edLoadFromFile). False leaves it to be freed.
    */
   pfSpawnFallback(ent: Edict, classname: string): boolean;
-  /** a map or savegame key naming a particle effect (pr_particles.ts) */
+  /** a map or savegame key naming a particle effect (particles.ts) */
   svParseEffectKey(ent: Edict, key: string, value: string): boolean;
   /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
   pfChangeyaw(): void;
@@ -107,14 +107,14 @@ export const serverContext: ServerContext = {
   pfChangeyaw: () => _notRegistered("PF_changeyaw"),
 };
 
-/** serverContext.sv, for code that runs only once server.ts has loaded */
+/** serverContext.sv, for code that runs only once server_defs.ts has loaded */
 export function svServer(): Server {
   const sv = serverContext.sv;
   if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
   return sv;
 }
 
-/** serverContext.svs, for code that runs only once server.ts has loaded */
+/** serverContext.svs, for code that runs only once server_defs.ts has loaded */
 export function svServerStatic(): ServerStatic {
   const svs = serverContext.svs;
   if (svs === null) {

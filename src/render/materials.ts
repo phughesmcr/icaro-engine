@@ -261,7 +261,7 @@ export function glSetParticleUnits(value: number): void {
 // shader combines them with the styles' current values, so an animated or
 // interpolated lightstyle rebuilds and uploads nothing (Ironwail gl_shaders.h
 // world shader at 3fa96fe; r_brush.c GL_FillSurfaceLightmap). Dynamic lights
-// are still added on the CPU, into a plane of their own (gl_lightmap.ts).
+// are still added on the CPU, into a plane of their own (lightmap.ts).
 //
 // Planes are RGBA textures (or texture arrays) of the same layout:
 // - mono lighting: one plane, r g b a the samples of the surface's styles[0..3]
@@ -570,7 +570,7 @@ interface WorldArrayMaterialOptions {
  * glCreateWorldMaterial for a batch drawing surfaces of many textures (a
  * texture array) and many lightmap blocks (a lightmap array). Each vertex
  * carries texLayer (the diffuse layer, or -1 - slot for a texture animation:
- * layerMap[slot], see gl_world_arrays.ts) and lmPage (the lightmap block's
+ * layerMap[slot], see world_arrays.ts) and lmPage (the lightmap block's
  * layer of lightmapArray). Both
  * are resolved in the vertex stage and reach the fragment shader as flat
  * integer varyings, so the fragment shader does no uniform array lookup. The
@@ -892,7 +892,7 @@ interface AliasMaterialOptions {
   skinned?: boolean;
 }
 
-/** Texels per row of a bone texture (`gl_skel.ts` builds it that wide). */
+/** Texels per row of a bone texture (`skeleton_draw.ts` builds it that wide). */
 export const BONE_TEXTURE_WIDTH = 1024;
 const BONE_TEXTURE_SHIFT = 10;
 
@@ -1260,7 +1260,7 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     super.copy(source);
     if (source instanceof AliasMaterial) {
       // Share the source's uniform/texture nodes so transparent clones
-      // (gl_entalpha.ts) automatically observe per-frame pose lerp, skin
+      // (entity_alpha.ts) automatically observe per-frame pose lerp, skin
       // animation, and GPU lighting updates made on the entity's material.
       this._diffuseTexNode = source._diffuseTexNode;
       this._fullbrightTexNode = source._fullbrightTexNode;
@@ -1409,7 +1409,7 @@ const SCRIPT_BLEND_FACTORS = {
 
 /**
  * Creates a TSL SpriteNodeMaterial for instanced Quake particle billboards
- * (r_part.ts). Using instanced THREE.Sprite quads with uv() instead of
+ * (points.ts). Using instanced THREE.Sprite quads with uv() instead of
  * PointsNodeMaterial + pointUV avoids WebGPU's 1px point-primitive cap and
  * invalid WGSL gl_PointCoord emission while running identically on WebGPU
  * and WebGL2:
@@ -1589,7 +1589,7 @@ export function glCreateGammaMaterial(
 
   material.vertexNode = vec4(positionLocal.xy, 0.0, 1.0);
 
-  // The view target (gl_postprocess.ts) holds linear colour, and the canvas
+  // The view target (post_process.ts) holds linear colour, and the canvas
   // output encodes to sRGB. QuakeSpasm and Ironwail work on the back buffer's
   // display values, so encode first and decode the result.
   const fragFn = Fn(() => {
@@ -1613,7 +1613,7 @@ export function glCreateGammaMaterial(
     }
 
     if (palettize === 0) {
-      // gl_polyblend 0 (gl_gamma.ts): the view blend is applied here, to
+      // gl_polyblend 0 (gamma.ts): the view blend is applied here, to
       // display values and before gamma, as WinQuake's palette shift was
       rgb.assign(mix(rgb, uniforms.uBlendColor.xyz, uniforms.uBlendColor.w));
     }
@@ -1786,7 +1786,7 @@ export type ScreenWarpMaterial = NodeMaterial & {
 
 /**
  * Creates a TSL NodeMaterial for Ironwail's underwater screen warp
- * (gl_screenwarp.ts).
+ * (screen_warp.ts).
  */
 export function glCreateScreenWarpMaterial(
   warpAmp = 1 / 256,
@@ -1836,7 +1836,7 @@ export type MirrorNodeMaterial = MeshBasicNodeMaterial & {
 
 /**
  * Creates a TSL MeshBasicNodeMaterial for GLQuake's mirror overlay pass
- * (gl_rmirror.ts): mixes projective reflection with the mirror surface texture
+ * (mirror.ts): mixes projective reflection with the mirror surface texture
  * in display space.
  */
 export function glCreateMirrorMaterial(
@@ -1889,7 +1889,7 @@ export type ShowTrisMaterial = NodeMaterial & {
 
 /**
  * Creates a TSL NodeMaterial for Ironwail's r_showtris wireframe overlay
- * (gl_rdebug.ts). Supports both unindexed BatchedMesh (via vertexIndex
+ * (debug_view.ts). Supports both unindexed BatchedMesh (via vertexIndex
  * barycentric edges) and indexed meshes (via wireframe mode).
  */
 export function glCreateShowTrisMaterial(
@@ -1960,15 +1960,15 @@ export function glCreatePolyBlendMaterial(): MeshBasicNodeMaterial {
 }
 
 /**
- * The 2D pass's material (gl_draw2d.ts): a page's texels times the vertex
+ * The 2D pass's material (draw2d_pass.ts): a page's texels times the vertex
  * colour, positions in 2D screen pixels placed by uSize, the screen's size.
  *
  * Canvas 2D drew sRGB bytes and blended them as they were. This does the same:
  * the page holds the bytes as they are and the pass draws them to the canvas
- * with no colour conversion (gl_draw2d.ts), so the blend unit works on the
+ * with no colour conversion (draw2d_pass.ts), so the blend unit works on the
  * encoded values, as GLQuake's did.
  *
- * blend is a D2D_BLEND_* mode (core/draw/draw2d.ts): 1 adds, 2 multiplies the
+ * blend is a D2D_BLEND_* mode (src/ui/draw2d.ts): 1 adds, 2 multiplies the
  * target (FTE's DRAWFLAG_ADD and DRAWFLAG_MODULATE).
  */
 export function glCreateDraw2DMaterial(
@@ -2043,7 +2043,7 @@ export function glCreateShadowMaterial(): MeshBasicNodeMaterial {
 }
 
 /**
- * The material of a run of the scene's polygons (gl_scenepoly.ts): a page's
+ * The material of a run of the scene's polygons (scene_poly_draw.ts): a page's
  * texels (or none: a flat colour) times the vertex colour, in the view, tested
  * against the depth buffer and not written to it. blend is a D2D_BLEND_*
  * mode (see glCreateDraw2DMaterial). The bytes are drawn as they are, as the

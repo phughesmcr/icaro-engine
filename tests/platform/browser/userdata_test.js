@@ -1,6 +1,6 @@
 // Bring your own data (src/platform/browser/userdata.ts): sorting a player's
 // paks by what they
-// hold, and mounting them from a Blob (pak.ts comOpenBlobPak and
+// hold, and mounting them from a Blob (game_files.ts comOpenBlobPak and
 // comSetUserPaks). Paks here are built in memory: never registered data.
 
 import { assertEqual } from "../../support/assert.js";

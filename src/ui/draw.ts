@@ -2,7 +2,7 @@
 // Origin: WinQuake/gl_draw.c; WinQuake/wad.h; QW/client/draw.c; Ironwail Quake/gl_draw.c; Ironwail Quake/pr_cmds.c; Quakespasm-Spiked Quake/gl_draw.c
 // GL 2D drawing functions
 // In the port: records the HUD, menu and console into the 2D command list
-// (draw2d.ts), which the renderer draws in one pass (gl_draw2d.ts)
+// (draw2d.ts), which the renderer draws in one pass (draw2d_pass.ts)
 // The CSQC drawing functions follow Ironwail (3fa96fe) Quake/gl_draw.c and the
 // drawing builtins of Quake/pr_cmds.c
 
@@ -188,7 +188,7 @@ export function drawGetCanvasScale(value: number): number {
 /**
  * Draws with a canvas scale until reset with 0. drawGetVirtualWidth/Height
  * and the list's scale follow it, so code laid out from the virtual size
- * (sbar.ts, console.ts) needs no changes.
+ * (status_bar.ts, console.ts) needs no changes.
  */
 export function drawSetCanvasScale(value: number): void {
   // a clip rectangle ends with its canvas
@@ -555,7 +555,7 @@ export function drawInit(): void {
 
 /**
  * Starts the frame's 2D command list, in virtual coordinates at the UI scale.
- * The renderer draws it after the 3D view (gl_draw2d.ts).
+ * The renderer draws it after the 3D view (draw2d_pass.ts).
  */
 export function drawBeginFrame(): void {
   // a clip rectangle left set (a CSQC program's drawsetcliparea) would clip the

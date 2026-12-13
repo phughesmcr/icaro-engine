@@ -410,7 +410,7 @@ const ROOTS = [
   "apps/headless/agent_mcp.ts",
 ];
 
-// Dev files the roots reach, and files outside src/app/dev/ that name it in a
+// Dev files the roots reach, and files outside apps/headless/dev/ that name it in a
 // string (an import() the graph can't follow)
 function devLeaks(root) {
   const { files, edges } = analyse(root);

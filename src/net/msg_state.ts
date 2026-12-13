@@ -3,7 +3,7 @@
  * and protocol coordinate/angle encoding mode constants (`MSG_COORD_*`,
  * `MSG_ANGLE_*`).
  *
- * Its only runtime import is `net_framing.ts` for the initial `netMessage`
+ * Its only runtime import is `framing.ts` for the initial `netMessage`
  * buffer, keeping this module outside every core import cycle.
  *
  * Origin: WinQuake/common.c; WinQuake/net_main.c; Ironwail Quake/common.c

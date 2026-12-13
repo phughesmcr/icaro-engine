@@ -65,7 +65,7 @@ import { rState } from "./render_state.ts";
 import { rBound } from "../platform/ports/scene_bind.ts";
 import type { Entity } from "../sim/engine_defs.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
-// rTranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
+// rTranslatePlayerSkin lives in player_skin.ts, which mesh.ts imports
 // without importing this module
 
 // rInitParticleTexture
@@ -171,7 +171,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
   cvarRegisterVariable(r_norefresh);
   cvarRegisterVariable(r_lightmap);
   cvarRegisterVariable(r_fullbright);
-  // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_lightmap.ts polls
+  // johnfitz (QuakeSpasm gl_rmisc.c R_Init); lightmap.ts polls
   // gl_overbright for R_RebuildAllLightmaps instead of a cvar callback
   cvarRegisterVariable(gl_overbright);
   cvarRegisterVariable(gl_overbright_models);
@@ -224,7 +224,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
 
   const particleTex = rInitParticleTexture();
 
-  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (cl_host.ts
+  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (client_setup.ts
   // initClient): fog is client state the frame carries, and the headless
   // host, which has no renderer, still parses svc_fog and the fog command.
   skyInit(); // johnfitz
@@ -273,7 +273,7 @@ export function rNewMap(cl: RenderWorld): {
     }
   }
 
-  // Set sky texture number in gl_rsurf.ts for drawTextureChains
+  // Set sky texture number in world_surfaces.ts for drawTextureChains
   rState.skytexturenum = skyTexNum;
   rState.mirrortexturenum = mirrorTexNum;
 

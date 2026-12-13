@@ -13,7 +13,7 @@ import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
 
 /**
- * Web-only sound callbacks (snd_dma.ts sSetCallbacks): the CD/BGM driver
+ * Web-only sound callbacks (output.ts sSetCallbacks): the CD/BGM driver
  * (cd_audio.ts) retries autoplay inside a user gesture and pauses the music
  * element the AudioContext doesn't carry while sound is blocked.
  */
@@ -51,17 +51,17 @@ interface AudioPort {
   cvarRegisterVariable: (v: CvarDesc) => void;
   cvarSetValue: (name: string, val: number) => void;
   getLooseFileBasePaths: () => readonly string[];
-  /** pak.ts comGameDirPakFile: a file in a game directory's paks, or null */
+  /** game_files.ts comGameDirPakFile: a file in a game directory's paks, or null */
   gameDirPakFile: (gamedir: string, name: string) => PakFileRead | null;
   /**
-   * pak.ts comGameDirHasLoose: whether a game directory's loose file is
+   * game_files.ts comGameDirHasLoose: whether a game directory's loose file is
    * known to be there (listed by the web server, stored, or on disk)
    */
   gameDirHasLoose: (gamedir: string, name: string) => boolean;
   bgmvolume: { value: number };
   getAudioContext: () => AudioContext | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
-  /** snd_dma.ts sUpdateLevels and the two levels it filters (gamepad rumble) */
+  /** output.ts sUpdateLevels and the two levels it filters (gamepad rumble) */
   updateLevels: () => void;
   getHiFreqLevel: () => number;
   getLoFreqLevel: () => number;
@@ -70,7 +70,7 @@ interface AudioPort {
 
 /**
  * What the client asks of the music driver. Its start-up, update and shutdown
- * are the host's (ClientPlatform, cl_host.ts).
+ * are the host's (ClientPlatform, client_setup.ts).
  */
 interface AudioDriver {
   readonly play: (track: number, looping: boolean) => void;
@@ -79,9 +79,9 @@ interface AudioDriver {
   readonly stop: () => void;
 }
 
-/** pak.ts's part of the port */
+/** game_files.ts's part of the port */
 type AudioPakHooks = Pick<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
-/** snd_dma.ts's part: all the rest */
+/** output.ts's part: all the rest */
 type AudioSoundHooks = Omit<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
 
 export const audioPort: AudioPort = {

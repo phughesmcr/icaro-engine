@@ -3,7 +3,7 @@
  * table (`modKnown`, `modFindName`), PVS helpers (`modAllocVisBuffers`,
  * `modDecompressVis`, `modLeafPVS`), renderer uploader hooks, client-asset
  * flag, and `readString` to the per-format model loaders without cycling
- * through `model.ts`.
+ * through `load.ts`.
  *
  * Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
  *

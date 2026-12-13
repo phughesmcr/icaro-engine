@@ -1,4 +1,4 @@
-// The skeleton helpers of mod_skel.ts a program's skeletons rest on: which
+// The skeleton helpers of skeleton.ts a program's skeletons rest on: which
 // pose an explicit frame is, the matrices an animation gives each bone, and
 // how bones in a program's hands become the skin matrices the renderer draws.
 

@@ -1,5 +1,5 @@
 // Origin: FTEQW engine/client/snd_dma.c; FTEQW engine/client/pr_clcmd.c
-// Icaro: the queue behind a client program's queueaudio (snd_stream.ts).
+// Icaro: the queue behind a client program's queueaudio (stream.ts).
 // FTEQW's S_RawAudio resamples what a program queues into its mixer's
 // buffer. Here there is no mixer, so this AudioWorklet holds the queued
 // chunks and resamples them to the context's rate as it plays them.

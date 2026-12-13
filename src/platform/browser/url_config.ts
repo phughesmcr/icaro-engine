@@ -11,7 +11,7 @@
 // The parameters:
 //   ?game=<dir>          a mission pack (-rogue, -hipnotic, -quoth) or any
 //                        other game directory (-game <dir>) whose name
-//                        common.ts comGameDirIsValid accepts
+//                        sys.ts comGameDirIsValid accepts
 //   ?base=<name>         data layout (static/, rerelease, librequake, icaro)
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
@@ -22,8 +22,8 @@
 //                        or with ?listen a server for that many players
 //   ?launcher=1          show the launcher (intro.ts) where it would be
 //                        skipped; 1 is its only value and it loads nothing
-//   ?dpr=<n|native>      the renderer's pixel ratio (vid.ts)
-//   ?scale=<n>           the 3D view's render scale (vid.ts)
+//   ?dpr=<n|native>      the renderer's pixel ratio (video.ts)
+//   ?scale=<n>           the 3D view's render scale (video.ts)
 //   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
 //                        check in URLCFG_CVARS, for this page load only:
 //                        apps/web/src/main.ts sets it with cvarSetTransient, so it is
@@ -42,7 +42,7 @@
 // parameters never bind keys) and no ?cfg= shorthand (one form to check).
 //
 // Pure: no cvar, DOM or engine state, so it can be tested on its own. Its
-// imports are pure tables and functions used only after import, so vid.ts can
+// imports are pure tables and functions used only after import, so video.ts can
 // import it without an import-cycle problem.
 
 import { comGameDirIsValid, sysParseLobbyURL } from "../sys.ts";
@@ -157,7 +157,7 @@ const URLCFG_MAX_GAMES = 8;
 
 /**
  * The cvars ?cfg. may set whose range comes from their row on the Options
- * menu's Advanced pages (menu_cvars.ts), so the two stay in step. A slider row
+ * menu's Advanced pages (cvars.ts), so the two stay in step. A slider row
  * gives its min and max; a choice row the lowest and highest of its values
  * (whole numbers if every value is one); a toggle row 0 or 1. Each is
  * client-local, can't affect other players and is safe to set from a link
@@ -322,7 +322,7 @@ function urlCfgPopulateMenuCvars(
 /**
  * The cvars ?cfg.<name>= may set: name to { type: "float" | "int" | "bool",
  * min, max }. Populated with OWN_CVARS at import and extended with MENU_CVARS
- * as soon as menu_cvars.ts registers advancedPages.
+ * as soon as cvars.ts registers advancedPages.
  */
 export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
   null,
@@ -428,14 +428,14 @@ function urlCfgParsePixelRatioValue(
   return Math.min(4, Math.max(0.5, value));
 }
 
-/** The ?dpr= override (vid.ts vidGetPixelRatio): a number, 'native' or null */
+/** The ?dpr= override (video.ts vidGetPixelRatio): a number, 'native' or null */
 export function urlCfgPixelRatio(
   params: URLSearchParams,
 ): number | "native" | null {
   return urlCfgParsePixelRatioValue(params.get("dpr"));
 }
 
-/** The ?scale= render scale (vid.ts vidInit): 0.25 to 1, 1 when absent */
+/** The ?scale= render scale (video.ts vidInit): 0.25 to 1, 1 when absent */
 export function urlCfgRenderScale(params: URLSearchParams): number {
   // parseFloat(null) is NaN, as the absent case is here
   const raw = params.get("scale");
@@ -446,7 +446,7 @@ export function urlCfgRenderScale(params: URLSearchParams): number {
 
 const RENDERER_BACKENDS = ["webgpu", "webgl"];
 
-/** The ?renderer= backend override (vid.ts vidInit): 'webgpu', 'webgl', or null (auto) */
+/** The ?renderer= backend override (video.ts vidInit): 'webgpu', 'webgl', or null (auto) */
 export function urlCfgRenderer(params: URLSearchParams): string | null {
   const raw = params.get("renderer");
   if (raw === null) return null;

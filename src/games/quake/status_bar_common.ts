@@ -1,6 +1,6 @@
 // Origin: WinQuake/sbar.c; Ironwail Quake/sbar.c; Ironwail Quake/gl_screen.c
-// What the classic status bar (sbar.ts, WinQuake sbar.c) and the modern HUD
-// (sbar2.ts, Ironwail Quake/sbar.c) share: the HUD cvars, the loaded pics, the
+// What the classic status bar (status_bar.ts, WinQuake sbar.c) and the modern HUD
+// (status_bar_alt.ts, Ironwail Quake/sbar.c) share: the HUD cvars, the loaded pics, the
 // face, armour and ammo pickers, the frag sort and the big numbers. In C these
 // are all in sbar.c. It imports neither bar, so they can't form a cycle.
 
@@ -48,7 +48,7 @@ export const STAT_MINUS = 10; // num frame for '-' stats digit
 // HUD CVARS
 //
 // gl_screen.c has these in Ironwail; they moved here with the HUD when
-// gl_screen.ts split (phase 4B). gl_screen_hud.ts registers them.
+// gl_screen.ts split (phase 4B). status_hud.ts registers them.
 
 // QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
 // bar is translucent and drawn over a full-height view (scrCalcRefdef). Icaro
@@ -93,7 +93,7 @@ export function scrModernHud(): boolean {
   return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
 }
 
-// PICS, loaded by sbarInit (sbar.ts)
+// PICS, loaded by sbarInit (status_bar.ts)
 
 /** @see WinQuake/sbar.c sb_nums */
 export const sbNums: ClientPic[][] = [
@@ -101,8 +101,8 @@ export const sbNums: ClientPic[][] = [
   new Array(11).fill(null),
 ];
 /**
- * The pics sbarInit (sbar.ts) loads that both bars read and that are single
- * values in sbar.c; each field cites its C global. draw_disc is gl_draw.ts's own
+ * The pics sbarInit (status_bar.ts) loads that both bars read and that are single
+ * values in sbar.c; each field cites its C global. draw_disc is draw.ts's own
  * private pic, so sbDisc is a second load of it.
  */
 export const sbPics = {

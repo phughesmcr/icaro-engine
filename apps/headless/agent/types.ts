@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Icaro Engine: agent interface, types, tables and the event log
-// Web-only: the base of the agent_*.ts modules. agent.ts is
+// Web-only: the base of the agent_*.ts modules. api.ts is
 // their public face; none of them imports it.
 
 import { cl, cls } from "../../../src/client/session.ts";
@@ -236,7 +236,7 @@ interface AgentStore {
   eventSeq: number;
   /** first event not yet returned by agentObserve */
   eventRead: number;
-  /** nav.ts walk graph of the current level, or null */
+  /** walk_grid.ts walk graph of the current level, or null */
   navGraph: NavGraph | null;
   /** navGraph.linkCost as built */
   gotoBaseCost: Float32Array | null;

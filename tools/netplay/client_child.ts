@@ -266,7 +266,7 @@ function face(target: number): void {
 }
 
 /**
- * One message of `count` empty clc_moves (cl_input.ts clSendMove's revision
+ * One message of `count` empty clc_moves (input.ts clSendMove's revision
  * 6 layout: the ping time, a count of 1, then a move of sequence 0 and no
  * length, movement or view time), for a client that floods the server, or
  * null for none

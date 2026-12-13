@@ -1,6 +1,6 @@
 // Origin: Icaro
 /**
- * The one rule the server (sv_teleport.ts) and the client's prediction
+ * The one rule the server (teleport.ts) and the client's prediction
  * (cl_pred.ts) share for turning a move made before a turn of the view
  * (svc_icaro_teleport), so both get the same float32 angles.
  *

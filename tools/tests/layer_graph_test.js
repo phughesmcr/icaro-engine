@@ -1,6 +1,6 @@
 // The layer ratchet from docs/archive/architecture-plan-2026-11.md (step 1):
-// src/ and server/ may not gain an import that breaks the layer rule, nor
-// src/platform/, src/core/ and src/render/ a Quake name
+// src/ and apps/ may not gain an import that breaks the layer rule, nor
+// platform, core or render code a Quake name
 // (docs/architecture-plan.md, 10.2 and 10.10), and the baseline in
 // tools/layer_baseline.txt must drop the ones that have gone.
 

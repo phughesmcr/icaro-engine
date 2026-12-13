@@ -4,7 +4,7 @@
 // calls these as dev("cvars", "find", "r_*") or dev("cvars", "get", "fov"),
 // headless or on the Vite dev server, so arguments and results are plain JSON.
 // Nothing here writes engine state, and nothing the game or the room server
-// loads may import src/app/dev/.
+// loads may import apps/headless/dev/.
 
 import { cvarFindVar } from "../../../src/console/cvar.ts";
 import { type Cvar } from "../../../src/console/cvar_registry.ts";

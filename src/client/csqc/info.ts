@@ -27,8 +27,8 @@
  *   (`CSQC_InputEvent`), because the browser asks for a user gesture, and
  *   takes at most 16 KB. `setwindowcaption` is cut to 64 characters, with no
  *   control characters, and the title is put back when the program unloads.
- * - `con_*` and `CSQC_ConsoleLink` are `cl_csqc_con.ts`, the blob forms of
- *   the info builtins `cl_csqc_blob.ts`, `getlocationname` `cl_csqc_loc.ts`
+ * - `con_*` and `CSQC_ConsoleLink` are `console.ts`, the blob forms of
+ *   the info builtins `blob.ts`, `getlocationname` `location.ts`
  *   and `getplayerstat` `cl_csqc.ts`. `CSIE_PASTE` is not built: FTEQW's code
  *   for it in the client program is commented out (its menu program's is
  *   live), so no client program has seen it.

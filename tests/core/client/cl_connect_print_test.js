@@ -76,7 +76,7 @@ Deno.test("connect: a remote server prints Connecting to once", async () => {
 });
 
 // A lost connection's retries and the rejoin after a map download both call
-// clEstablishConnection quietly (cl_reconnect.ts)
+// clEstablishConnection quietly (reconnect.ts)
 Deno.test("connect: a quiet retry prints Connecting to once", async () => {
   const lines = await connectingLines(() =>
     clEstablishConnection(REMOTE, true)

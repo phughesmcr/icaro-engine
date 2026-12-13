@@ -1,4 +1,4 @@
-// Measures the import graph of src/, server/, lobby/ and gamedata/ against the
+// Measures the import graph of src/ and apps/ against the
 // layer plan in docs/archive/architecture-plan-2026-11.md (step 1, "Checker and ratchet").
 // Web-only tooling, no C source.
 //
@@ -6,7 +6,7 @@
 // and game (games/) side by side, then app (entry points). A module may
 // import its own layer or a lower one, except that render and game may not
 // import each other and no file outside src/ may import render: only
-// app/ wires the renderer in, for the browser client. In games/, a folder may
+// apps/ wire the renderer in, for the browser client. In games/, a folder may
 // import only itself and games/shared/, which imports no other. Core, render and game may
 // import only target-neutral platform modules; the browser-only and Deno-only
 // ones are imported by entry points, which register them. LAYERS below says
@@ -54,15 +54,16 @@ import { parse } from "@babel/parser";
 
 /**
  * Explicit layers for entry points and files outside src/'s layer directories
- * (server/*, lobby/*, gamedata/*). Files under src/ derive their layer from their
- * directory path (deriveSrcLayer):
+ * (apps/, and the src/ files whose layer isn't their folder's). The rest of src/
+ * derive their layer from their directory path (deriveSrcLayer):
  *   src/platform/browser/  browser   platform, browser-only
  *   src/platform/deno/     deno      platform, Deno-only
  *   src/platform/          platform  platform, target-neutral
- *   src/core/              core      engine core
+ *   src/sim/, vm/, game-api/, server/, client/, host/, fx/, fs/, console/,
+ *   ui/, audio/, net/, util/
+ *                          core      engine core
  *   src/render/            render    three.js renderer (the Renderer port)
  *   src/games/             game      game modules (e.g. src/games/quake/)
- *   src/app/               app       app composition helpers
  */
 export const LAYERS = {
   "apps/headless/agent/api.ts": "core",
@@ -263,7 +264,7 @@ const DEFAULT_ROOT = decodeURIComponent(
 
 const SOURCE_EXT = /\.(js|ts)$/;
 
-/** Folders beside src/ and server/ that are analysed when present. */
+/** Folders beside src/ that are analysed when present. */
 const OPTIONAL_DIRS = ["apps", "server", "gamedata", "lobby"];
 
 /** Tests, and the lobby's Cloudflare Worker, which imports no engine code. */
@@ -789,7 +790,7 @@ export function parseBaseline(text) {
 export function formatBaseline(result) {
   return [
     "# Import edges that break the layer rule today, and Quake names in the code",
-    "# of src/core/ and src/render/ (tools/layer_graph.js).",
+    "# of core and render code (tools/layer_graph.js).",
     `# Written by \`${UPDATE_COMMAND}\`; don't edit by hand.`,
     "# tools/tests/layer_graph_test.js fails if one is added to or gone from",
     "# this list; each step of docs/architecture-plan.md lowers it.",

@@ -5,7 +5,7 @@
  * page's client by a MessagePort driver in loopback's place. The page drives
  * single player's clock with `tick`s; a room (maxplayers above 1) keeps its
  * own, and its WebRTC joiners, whose peer connections the page holds, come
- * through the relay (net_rtcrelay.ts). The page runs the server half of `map`,
+ * through the relay (rtc_relay.ts). The page runs the server half of `map`,
  * `load` and the other server commands here (server_worker_link.ts); cvars,
  * console text and save slots cross as control messages
  * (server_worker_protocol.ts).
@@ -128,7 +128,7 @@ let spawnPending: { id: number; spawnCount: number } | null = null;
 let mirroring = false;
 let lastStatus: SWStatus | null = null;
 
-/** The page's player, as the last tick described them (local_client.ts) */
+/** The page's player, as the last tick described them (local_player.ts) */
 const pageClient: { -readonly [K in keyof LocalClient]: LocalClient[K] } = {
   present: true,
   inGame: false,
@@ -264,7 +264,7 @@ const NO_ROOM_CODE = /(?!)/;
 /**
  * The WebRTC driver for a room's joiners, with no peer connections of its
  * own (rtcInit's `peers` false): the page holds those and relays their
- * channels (net_rtcrelay.ts), and rtcRelayWorker adopts each here. No
+ * channels (rtc_relay.ts), and rtcRelayWorker adopts each here. No
  * lobby: the page registers the room.
  */
 function registerRoomDriver(): void {

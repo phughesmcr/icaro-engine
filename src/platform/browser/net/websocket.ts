@@ -16,7 +16,7 @@
 //
 // Sources: the driver interface follows Ironwail's Quake/net_dgrm.c and
 // Quake/net_main.c (https://github.com/andrei-drexler/ironwail) as
-// net_webtransport.ts does; the server side is apps/room-server/websocket_server.ts.
+// webtransport.ts does; the server side is apps/room-server/websocket_server.ts.
 // Cloudflare proxies WebSockets on every plan, closes idle ones and may drop
 // them on restarts (https://developers.cloudflare.com/network/websockets/);
 // a dropped connection ends like any lost connection.
@@ -92,7 +92,7 @@ let wsDriverlevel = -1;
 // WebSocket.readyState values (the constants are not on every stub)
 const WS_OPEN = 1;
 
-// Timeouts, as in net_webtransport.ts. The connect deadline is shorter than
+// Timeouts, as in webtransport.ts. The connect deadline is shorter than
 // clEstablishConnection's 60 s so a connect never completes after its caller gave up.
 let WS_CONNECT_TIMEOUT_MS = 25000;
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
@@ -574,7 +574,7 @@ export async function wsCreateRoom(
 
 /**
  * Not in C: e.message for a caught value, read as plain JavaScript reads it
- * (as comErrorMessage in pak.ts): null or undefined throws a TypeError, a
+ * (as comErrorMessage in game_files.ts): null or undefined throws a TypeError, a
  * value without a message gives undefined.
  */
 /**
@@ -809,7 +809,7 @@ async function _wsConnectDirect(
 
     // Connected: a later failure no longer returns to the Join menu
     // (_Datagram_Connect clears m_return_onerror here), as in
-    // net_webtransport.ts.
+    // webtransport.ts.
     mClearReturnOnError();
     return sock;
   } catch (error) {

@@ -1,5 +1,5 @@
 // Headless benchmark of the QuakeC VM alone: small programs, built here, that
-// each spend their time in one part of the interpreter (pr_exec.ts). In
+// each spend their time in one part of the interpreter (exec.ts). In
 // server_bench.js the interpreter is about a quarter of the physics time, so a
 // small change in it doesn't show there. Needs no game data.
 //

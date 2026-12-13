@@ -2,7 +2,7 @@
 /**
  * Clipped decals: the marks a `type decal` effect leaves, cut from the
  * surfaces of the world or a brush entity. No renderer code: the renderer
- * draws the pool (render/r_part_script.ts).
+ * draws the pool (src/render/particles/script_draw.ts).
  */
 
 import { Cvar } from "../console/cvar_registry.ts";

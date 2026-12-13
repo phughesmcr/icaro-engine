@@ -335,13 +335,13 @@ export function pmGetWaterType(): number {
   return watertype;
 }
 
-/** a clipnode as the box hull's objects and mod_types.ts DClipNode hold it */
+/** a clipnode as the box hull's objects and types.ts DClipNode hold it */
 interface PmClipNodeLike {
   planenum: number;
   children: ArrayLike<number>;
 }
 
-/** a plane as the box hull's objects and mod_types.ts MPlane hold it */
+/** a plane as the box hull's objects and types.ts MPlane hold it */
 interface PmPlaneLike {
   normal: ArrayLike<number>;
   dist: number;
@@ -1797,7 +1797,7 @@ function spectatorMove() {
 
 // NETQUAKE PHYSICS MODE
 //
-// The Icaro server simulates players with NetQuake physics (sv_user.ts /
+// The Icaro server simulates players with NetQuake physics (player.ts /
 // sv_phys.ts, ported from WinQuake sv_user.c / sv_phys.c) plus the id1
 // QuakeC PlayerPreThink, not with QuakeWorld pmove. When pmove.nqphysics is
 // set, PlayerMove runs this client-side copy of one NetQuake server frame

@@ -1,4 +1,4 @@
-// The reverbs a client program sets up (snd_reverb.ts): the properties it
+// The reverbs a client program sets up (reverb.ts): the properties it
 // writes, the impulse responses made from them and the slot that is heard.
 
 import { assert, assertEqual, assertJson } from "../../support/assert.js";

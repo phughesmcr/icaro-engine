@@ -139,7 +139,7 @@ export function Dev_BrowserOptions(options) {
 
 /**
  * What the server must have for a base and game directory: of each list, one
- * file. A game directory needs no pak0.pak (pak_fs.ts gameDirPathExists).
+ * file. A game directory needs no pak0.pak (virtual_fs.ts gameDirPathExists).
  */
 export function Dev_ContentFiles(base, game) {
   // url_config.ts urlCfgBaseDirs: id's data is static/ itself
@@ -436,7 +436,7 @@ async function evaluate([source, ...rest]) {
 
 // Draws the screen as it stands now, without a tic, through view.ts so that a
 // freeze holds. Lockstep's tics run in one task, so a level's pipeline warm-up
-// (gl_warmup.ts), which holds the loading plaque over the view, may not have
+// (warmup.ts), which holds the loading plaque over the view, may not have
 // ended yet. A plaque left up without a warm-up (one that never started)
 // still hides the view, and lockstep's clock never reaches the engine's minute
 // that drops it, so that wait gives up after 5 s and shoots the plaque.

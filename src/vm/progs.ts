@@ -198,7 +198,7 @@ export function prSetStatements(s: DStatement[]): void {
 }
 
 // hostError lives in host.ts, above core; the VM raises it through
-// serverContext (server_context.ts), which host.ts fills. Kept in progs.ts so
+// serverContext (services.ts), which host.ts fills. Kept in progs.ts so
 // prEdictNum and prNumForEdict can use it.
 export function prHostError(error: string): never {
   serverContext.hostError(error);
@@ -373,7 +373,7 @@ export function prGetString(ofs: number): string {
   const size = qcvm.prStringsSize;
   if (ofs < 0 || ofs >= size) {
     // Not in C: a pointer from memalloc is a string too, as in FTE
-    // (pr_pointer.ts PTR_HEAP)
+    // (pointer.ts PTR_HEAP)
     const heap = qcvm.prHeap;
     const at = ofs - 0x20000000;
     if (at < 0 || at >= heap.length) return "";
@@ -427,7 +427,7 @@ export function prStrcmpOfs(a: number, b: number): number {
 
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
- * The server's are server.ts's Server, which core reaches through
+ * The server's are server_defs.ts's Server, which core reaches through
  * serverContext.
  */
 export function prEdictTable(): EdictTable {
@@ -460,7 +460,7 @@ export function prEdictNum(n: number): Edict {
 
 /**
  * Not in C, which allocates all sv.max_edicts edicts at map load. With
- * MAX_EDICTS at 32000 (quakedef.ts) that would cost tens of megabytes per
+ * MAX_EDICTS at 32000 (constants.ts) that would cost tens of megabytes per
  * map, so sv.edicts starts smaller (svSpawnServer) and grows here, up to
  * sv.maxEdicts. edAlloc keeps one edict past sv.numEdicts, so prNextEdict
  * of the last edict is a free one, as with C's fixed array.
@@ -563,7 +563,7 @@ export function prEdictString(e: Edict, o: number): string {
 
 /**
  * A builtin's edict argument or global that names no edict. prExecuteProgram makes it
- * a prRunError, which this module can't call: pr_exec.ts imports it.
+ * a prRunError, which this module can't call: exec.ts imports it.
  */
 export class PRBadEdictError extends Error {
   constructor(readonly num: number) {

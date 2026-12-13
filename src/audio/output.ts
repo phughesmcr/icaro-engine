@@ -95,7 +95,7 @@ interface SoundOutput {
 /** Null unless sound has started: C's sound_started */
 let output: SoundOutput | null = null;
 
-/** The nodes a client program's audio (snd_stream.ts, snd_reverb.ts) joins */
+/** The nodes a client program's audio (stream.ts, reverb.ts) joins */
 export interface SoundNodes {
   readonly context: AudioContext;
   /** every channel plays into this; its gain is the volume cvar */
@@ -171,7 +171,7 @@ const snd_waterfx = {
   archive: true,
 };
 
-// The name snd_waterfx_worklet.ts registers. Not imported from there: that
+// The name waterfx_worklet.ts registers. Not imported from there: that
 // would put the worklet's module in the engine's bundle too.
 const WATERFX_PROCESSOR_NAME = "icaro-snd-waterfx";
 // Ironwail's mix rate (snd_mixspeed's default): its filter coefficient is per
@@ -277,7 +277,7 @@ export function sShutdown(): void {
 
 /**
  * Web-only (no C equivalent): puts Ironwail's underwater filter, an
- * AudioWorklet (snd_waterfx_worklet.ts), between masterGain and the output.
+ * AudioWorklet (waterfx_worklet.ts), between masterGain and the output.
  * Music doesn't go through masterGain, as Ironwail paints it after the filter.
  * Without AudioWorklet (an insecure origin, an old browser), or if the module
  * doesn't load or its processor fails, sound plays unfiltered.

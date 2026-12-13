@@ -1,13 +1,13 @@
 // Origin: Icaro
 // The services the engine gave the game's client half (ClientGame.createClient;
-// Quake's is in games/quake/cl_game.ts): the 2D draw functions, the menu sounds,
+// Quake's is in src/games/quake/client.ts): the 2D draw functions, the menu sounds,
 // pointer lock and the lobby that the menus and status bars call. In C, menu.c
 // and sbar.c call draw.h and sound.h directly.
 //
-// This module imports only a type, so menu.ts, sbar.ts and tests can import
+// This module imports only a type, so menu.ts, status_bar.ts and tests can import
 // it without changing which modules load, or in which order. Until a client
 // is created every draw and sound member is a no-op, as a host with no screen
-// needs, and the lobby is null (menu_join.ts then says multiplayer is unavailable).
+// needs, and the lobby is null (join.ts then says multiplayer is unavailable).
 
 import type { ClientServices } from "../../game-api/game_module.ts";
 

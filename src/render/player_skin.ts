@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rmisc.c
 // R_TranslatePlayerSkin
-// Split out of gl_rmisc.ts so gl_mesh.ts can read and retranslate player
-// skins without importing gl_rmisc.ts, which imports gl_rmain.ts (the
+// Split out of startup.ts so mesh.ts can read and retranslate player
+// skins without importing startup.ts, which imports gl_rmain.ts (the
 // renderer import cycle).
 
 import * as THREE from "three";
@@ -16,7 +16,7 @@ import { rBound } from "../platform/ports/scene_bind.ts";
 // rTranslatePlayerSkin
 //
 // Translates a skin texture by the per-player colour lookup. For Three.js it
-// builds a texture with the translated colours. gl_mesh.ts draws it for any
+// builds a texture with the translated colours. mesh.ts draws it for any
 // alias entity whose colormap names the player (a player's own entity and
 // the corpses the progs copy it to), as Quakespasm-Spiked's r_alias.c does.
 // Textures are shared per player, model header and skin, not made per entity.

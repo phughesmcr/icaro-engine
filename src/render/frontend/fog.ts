@@ -319,7 +319,7 @@ export function fogParseWorldspawn(entities: string | null | undefined): void {
 // Sky_NewMap (gl_sky.c), the skyfog part
 //
 // The worldspawn "skyfog" key overrides r_skyfog for this map. The skybox
-// part ("sky") is skyNewMap in gl_sky.ts.
+// part ("sky") is skyNewMap in sky.ts.
 export function skyParseSkyfog(entities: string | null | undefined): void {
   skyfog = r_skyfog.value;
   _seenSkyFog = r_skyfog.value;

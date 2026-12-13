@@ -1,4 +1,4 @@
-// gl_screenwarp.ts: when r_waterwarp warps the view, the FOV wobble, and the
+// screen_warp.ts: when r_waterwarp warps the view, the FOV wobble, and the
 // pass the warp draws in.
 import { assertEqual, assertNear } from "../support/assert.js";
 

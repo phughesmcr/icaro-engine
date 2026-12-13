@@ -1,4 +1,4 @@
-// CSQC's edicts (cl_csqc_ents.ts): the program's models, id's entity builtins
+// CSQC's edicts (entities.ts): the program's models, id's entity builtins
 // on its own table, its scene entities, attachments and field reflection.
 // The programs are built by synthetic_progs.js and the builtins are called
 // through the client VM's table, as the interpreter does; the engine runs

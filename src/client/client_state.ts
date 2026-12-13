@@ -43,8 +43,8 @@ interface ClState {
    */
   clRenderer: Renderer | null;
   /**
-   * cl_main.c CL_Disconnect (extern'd in client.h), for cl_input.ts,
-   * cl_demo.ts and cl_parse.ts, which don't import cl_main.ts (it imports
+   * cl_main.c CL_Disconnect (extern'd in client.h), for input.ts,
+   * demo.ts and cl_parse.ts, which don't import cl_main.ts (it imports
    * them). clInit sets it; before that it does nothing.
    */
   clDisconnect: () => void;
@@ -61,7 +61,7 @@ interface ClState {
   csqcParsePrint: ((msg: string) => boolean) | null;
   /**
    * Not in C: CSQC_PlayerInfoChanged(slot), after a player's name or colours
-   * changed (cl_csqc_info.ts).
+   * changed (info.ts).
    * @see FTEQW engine/client/cl_parse.c CL_ProcessUserInfo
    */
   csqcPlayerInfoChanged: ((slot: number) => void) | null;
@@ -101,7 +101,7 @@ interface ClState {
    */
   /**
    * Not in C: CSQC_Input_Frame, which sees the move about to be sent and may
-   * change it (cl_input.ts clSendMove).
+   * change it (input.ts clSendMove).
    * @see Quakespasm-Spiked Quake/cl_input.c CL_SendMove
    */
   csqcInputFrame: ((cmd: InputCmd) => void) | null;
@@ -134,7 +134,7 @@ interface ClState {
   csqcEntRemove: ((entnum: number) => void) | null;
   /**
    * Not in C: the frame's engine entities offered to the program's
-   * `deltalisten` listeners (cl_csqc_delta.ts): the start, each entity about
+   * `deltalisten` listeners (delta.ts): the start, each entity about
    * to be added to the scene (true when the program draws it), the end.
    * Set for a full program.
    * @see FTEQW engine/client/pr_csqc.c CSQC_DeltaStart

@@ -1,4 +1,4 @@
-// A program's skeletons and model events (cl_csqc_skel.ts): the skel_*
+// A program's skeletons and model events (skeleton.ts): the skel_*
 // builtins, the three event builtins, and an entity drawn from a skeleton or
 // with a base frame. The program is built by synthetic_progs.js with fields for
 // the entity, and the builtins are called through the client VM's table, as

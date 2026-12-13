@@ -1,4 +1,4 @@
-// gl_mesh.ts: alias model colour, light, index and material helpers, and
+// mesh.ts: alias model colour, light, index and material helpers, and
 // the gun's FOV scale.
 import { assertEqual, assertNear, assertThrows } from "../support/assert.js";
 

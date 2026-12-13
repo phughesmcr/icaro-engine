@@ -214,11 +214,11 @@ function sendRanged(
 
 /**
  * Icaro's own two paks in the dev server: answers /static/icaro/id1/pak0.pak
- * (?base=icaro) and /static/icaro/engine.pak with builds of base/ held in
+ * (?base=icaro) and /static/icaro/engine.pak with builds of content/base/ held in
  * memory (content/base/gen/dev_pak.js), each made on the first request and again
- * after base/ changes, so no task has to run first. progs.dat is the committed
+ * after content/base/ changes, so no task has to run first. progs.dat is the committed
  * content/base/qc/progs.dat: after a QuakeC change, run `deno task base-qc`. A change
- * to the generators in base/gen/ restarts the server, as they are imported
+ * to the generators in content/base/gen/ restarts the server, as they are imported
  * here. The preview server and the built client don't use this: client-build
  * writes the paks into dist/.
  */
@@ -264,7 +264,7 @@ export function icaroBasePakPlugin(): Plugin {
 
 /**
  * Serves the launcher's art (content/base/gen/launcher_art.js: backdrops, icons and
- * launch images) in the dev and preview servers, each file drawn from base/
+ * launch images) in the dev and preview servers, each file drawn from content/base/
  * when first asked for. client-build writes the same files into dist/.
  */
 export function icaroArtPlugin(): Plugin {

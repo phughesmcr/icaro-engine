@@ -1,4 +1,4 @@
-// snd_mem.ts: the formats sLoadSound takes.
+// sample_cache.ts: the formats sLoadSound takes.
 import { assert, assertEqual } from "../../support/assert.js";
 import { addFakePack, makeWav } from "../../support/fake_audio.js";
 

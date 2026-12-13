@@ -4,7 +4,7 @@
  * (docs/design/server-worker.md, What crosses besides game messages). `init`
  * goes to the Worker itself and carries the MessageChannel port; everything
  * after it goes over that port, in order with the game's own messages
- * (net_msgport.ts), so a `spawn` reply is read before the game it started.
+ * (message_port.ts), so a `spawn` reply is read before the game it started.
  * Types, constants and one key test: the page's side (server_worker_link.ts)
  * and the Worker (server_worker.ts) both import this, and nothing else of
  * each other.
@@ -21,7 +21,7 @@ export const SW_READY_TIMEOUT_MS = 10000;
 
 /**
  * The settings the server writes that the page keeps: save slots, and the
- * files QuakeC writes under data/ (pr_files.ts). Sent with `init`, and each
+ * files QuakeC writes under data/ (files.ts). Sent with `init`, and each
  * write comes back as `storage`.
  */
 export function swIsServerKey(key: string): boolean {
@@ -49,7 +49,7 @@ export interface SWInit {
   readonly baseURL: string;
   /** comArgv */
   readonly argv: readonly string[];
-  /** The game module the page chose (games.ts) */
+  /** The game module the page chose (registry.ts) */
   readonly game: string;
   readonly mounts: readonly SWMount[];
   /** comSetUserPaks's map, before the mounts */
@@ -62,7 +62,7 @@ export interface SWInit {
   readonly saves: readonly (readonly [string, string])[];
 }
 
-/** The page's view of the local player, with each tick (local_client.ts). */
+/** The page's view of the local player, with each tick (local_player.ts). */
 export interface SWClientState {
   readonly inGame: boolean;
   readonly signedOn: boolean;
@@ -108,7 +108,7 @@ export type SWPageMessage =
    * (host_hidden.ts hostHiddenTellJoiners)
    */
   | { readonly t: "tell"; readonly text: string }
-  /** A joiner's WebRTC channels, which the page holds (net_rtcrelay.ts) */
+  /** A joiner's WebRTC channels, which the page holds (rtc_relay.ts) */
   | RTCRelayMessage;
 
 /** The local server as the page reads it (local_server.ts's LocalServer). */
@@ -156,5 +156,5 @@ export type SWWorkerMessage =
    * client needs as well: answered by `fetched`
    */
   | { readonly t: "fetch"; readonly id: number; readonly file: string }
-  /** What the server sends a joiner, and its closes (net_rtcrelay.ts) */
+  /** What the server sends a joiner, and its closes (rtc_relay.ts) */
   | RTCRelayMessage;

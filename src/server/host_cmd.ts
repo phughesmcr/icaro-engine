@@ -168,7 +168,7 @@ import {
   SAVEGAME_VERSION_KEX,
 } from "../platform/save_names.ts";
 
-// The engine client is clientHostState.host (client_host.ts), null on a
+// The engine client is clientHostState.host (client_port.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the
 // game client's (gameClientState.client, null on a dedicated server).
 
@@ -286,7 +286,7 @@ function hostCtxClient(ctx: CmdExecutionContext): Client {
 
 /**
  * Whether client joined over a network driver and isn't privileged: anyone
- * but the player on this machine's loopback connection (net_loop.ts).
+ * but the player on this machine's loopback connection (loopback.ts).
  */
 export function hostClientIsGuest(client: Client): boolean {
   return client.privileged === false &&
@@ -528,7 +528,7 @@ export function hostInitCommands(game: GameModule): void {
   cmdAddCommand("rate", hostRateF, CLIENT_OK);
   cmdAddCommand("kill", hostKillF, CLIENT_OK);
   // CLIENT_OK: Quakespasm-Spiked's, sent by a client whose program takes
-  // CSQC entities (sv_csqc.ts)
+  // CSQC entities (csqc.ts)
   cmdAddCommand("enablecsqc", hostEnableCsqcF, CLIENT_OK);
   cmdAddCommand("disablecsqc", hostDisableCsqcF, CLIENT_OK);
   cmdAddCommand("god", hostGodF, CLIENT_OK);
@@ -773,7 +773,7 @@ function comPathF(): void {
 
 /**
  * Web-only: restarts the game with the game directory dir, or with id1 alone
- * when null. The browser's reloads the page with ?game= (app/engine_start.ts).
+ * when null. The browser's reloads the page with ?game= (apps/web/src/engine_start.ts).
  */
 type HostGameSwitch = (dirs: readonly string[]) => void;
 
@@ -800,7 +800,7 @@ export function hostGameName(): string {
 /**
  * COM_Game_f's shareware check: whether `game` needs the registered version
  * here. Deliberate deviation from QuakeSpasm: not over a base that isn't id's
- * data (Icaro's, or a game's own), where comCheckRegistered lets a game directory run (common.ts), nor for content
+ * data (Icaro's, or a game's own), where comCheckRegistered lets a game directory run (engine_init.ts), nor for content
  * with no registered version
  */
 function hostGameNeedsRegistered(): boolean {
@@ -1461,7 +1461,7 @@ function hostTellF(ctx: CmdExecutionContext) {
  * QW's `rate` (QW/server/sv_user.c SV_Rate_f): the bytes a second the server
  * may send this player. NetQuake has no userinfo, so as with `name` and
  * `color` the client keeps it in _cl_rate, forwards it, and sends it again at
- * signon (cl_main.ts clSignonReply). Deviations: the clamp (server.ts), and
+ * signon (cl_main.ts clSignonReply). Deviations: the clamp (server_defs.ts), and
  * setting it prints nothing, as every signon would.
  * @see QW/server/sv_user.c SV_Rate_f
  */

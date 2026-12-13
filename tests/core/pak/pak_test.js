@@ -1,4 +1,4 @@
-// pak.ts: game dirs and loose files, lazy paks, .lit rejection and pak
+// game_files.ts: game dirs and loose files, lazy paks, .lit rejection and pak
 // order.
 import { assert, assertEqual, assertThrows } from "../../support/assert.js";
 import {
@@ -992,7 +992,7 @@ Deno.test("a modified pak is a Sys_Error on shareware (common.c com_modified)", 
 });
 
 // id1's pak0.pak isn't in the repository, so build a directory with its file
-// count and directory CRC (pak.ts PAK0_COUNT 339 and PAK0_CRC 32981, from
+// count and directory CRC (game_files.ts PAK0_COUNT 339 and PAK0_CRC 32981, from
 // common.c). Two name bytes of the last entry are chosen to reach the CRC;
 // the names are otherwise empty. A player's own id1 pak0 must not count as
 // modified, or the registered check refuses it.

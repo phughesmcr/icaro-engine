@@ -274,7 +274,7 @@ Deno.test("a flood is refused, and the allowance comes back", async () => {
   assertEqual(await status(handle, TOOLS_LIST), 400);
 });
 
-// agent.ts keeps a MessageChannel open for its yields, and the host runs
+// api.ts keeps a MessageChannel open for its yields, and the host runs
 // once per process
 Deno.test({
   name:

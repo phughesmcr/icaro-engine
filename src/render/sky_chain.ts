@@ -2,7 +2,7 @@
 // Sky drawing: EmitSkyPolys, EmitBothSkyLayers and
 // R_DrawSkyChain (the skychain R_RecursiveWorldNode in gl_rsurf.c builds)
 //
-// Split out of gl_rsurf.ts: the sky layer and skybox materials, the sky
+// Split out of world_surfaces.ts: the sky layer and skybox materials, the sky
 // geometry and meshes, and their disposal (rDisposeSkyMaterials).
 
 import * as THREE from "three";
@@ -190,7 +190,7 @@ export function rDrawSkyChain(s: SkySurface): void {
 
   rEnsureSkyMaterials();
 
-  // Skybox (gl_sky.ts): drawn on the sky surfaces in place of both layers
+  // Skybox (sky.ts): drawn on the sky surfaces in place of both layers
   const sky = skyGetSkyBox();
   const solidMaterial = sky !== null ?
     rSkyBoxMaterial(sky.cubemap) :

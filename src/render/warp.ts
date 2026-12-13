@@ -256,7 +256,7 @@ function warpFaceVerts(fa: MSurface): Float32Array {
   return arr;
 }
 
-/** What rInitSky reads of the sky miptex (gl_model_upload.ts builds it). */
+/** What rInitSky reads of the sky miptex (model_upload.ts builds it). */
 interface SkyMiptex {
   data: Uint8Array;
   offsets: ArrayLike<number>;

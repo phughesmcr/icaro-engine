@@ -1,4 +1,4 @@
-// sv_antilag.ts: a player's hitscan finds the others where its frame drew
+// antilag.ts: a player's hitscan finds the others where its frame drew
 // them. Its own file: the server runs with four players (-listen 4).
 
 import { assert, assertEqual, assertNear } from "../../support/assert.js";

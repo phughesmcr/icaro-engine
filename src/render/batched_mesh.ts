@@ -9,7 +9,7 @@
  * `WebGLBackend._draw` read.
  *
  * rSetBatchDrawUpdate swaps a batch's `_updateDrawParameters` for one that
- * builds the draw list with a DrawRangesKernel (gl_world_batch.ts merges
+ * builds the draw list with a DrawRangesKernel (world_batch.ts merges
  * neighbouring instances with it). rCheckBatchInternals probes a throwaway
  * batch once, at rInit: if a three.js upgrade renamed or reshaped a member, it
  * warns once and rSetBatchDrawUpdate leaves every batch to three.js's own

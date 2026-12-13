@@ -587,7 +587,7 @@ export const prClientQcextensions: readonly QcExtension[] = [
   qcExtension("EXT_CSQC_1", [300, 301, 302, 303, 304, 371]),
   qcExtension("DP_GFX_FONTS", [356, 357]),
   qcExtension("FTE_QC_CUSTOMSKINS", [376, 377, 378, 379]),
-  // the client's common builtins (cl_csqc_common.ts)
+  // the client's common builtins (shared.ts)
   qcExtension("DP_QC_STRINGBUFFERS", [
     460,
     461,
@@ -602,16 +602,16 @@ export const prClientQcextensions: readonly QcExtension[] = [
   ]),
   qcExtension("DP_QC_CRC16", [494]),
   qcExtension("DP_QC_URI_ESCAPE", [510, 511]),
-  // the client's file builtins (cl_csqc_files.ts)
+  // the client's file builtins (files.ts)
   qcExtension("DP_QC_FS_SEARCH", [444, 445, 446, 447]),
   qcExtension("DP_QC_FS_SEARCH_PACKFILE", [444, 445, 446, 447]),
   qcExtension("DP_QC_WHICHPACK", [503]),
-  // the server list (cl_csqc_hostcache.ts)
+  // the server list (host_cache.ts)
   qcExtension(
     "FTE_CSQC_SERVERBROWSER",
     [611, 612, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624],
   ),
-  // the program's own consoles (cl_csqc_con.ts)
+  // the program's own consoles (console.ts)
   qcExtension("FTE_CSQC_ALTCONSOLES", [391, 392, 393, 394]),
 ];
 

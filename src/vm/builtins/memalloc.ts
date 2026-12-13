@@ -1,6 +1,6 @@
 /**
  * FTE's memory builtins (memalloc and the rest, #384 to #390), over the VM's
- * pointers (pr_pointer.ts). A pointer from memalloc is also a string: a
+ * pointers (pointer.ts). A pointer from memalloc is also a string: a
  * program may pass it to a builtin that takes one.
  *
  * Origin: Icaro; FTEQW engine/common/pr_bgcmd.c; FTEQW engine/qclib/initlib.c

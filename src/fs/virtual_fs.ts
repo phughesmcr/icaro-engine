@@ -207,7 +207,7 @@ interface FetchPakResult {
 const UNLISTED_PROBES: readonly string[] = ["progs.dat", "csprogs.dat"];
 
 // Listed loose files read only through comEnsureFile, beyond what a lazily
-// opened pak defers (isPakEntryDeferred): demos (cl_demo.ts clPlayDemoF).
+// opened pak defers (isPakEntryDeferred): demos (demo.ts clPlayDemoF).
 const LOOSE_DEFERRED_EXTENSIONS: readonly string[] = [".dem"];
 
 // How many listed loose files are fetched at once when a directory mounts

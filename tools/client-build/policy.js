@@ -9,7 +9,7 @@ import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
 
 /**
  * The folder that holds what the site serves at its root: a file at
- * web/<path> lands at dist/<path> (Client_DistPath).
+ * apps/web/<path> lands at dist/<path> (Client_DistPath).
  */
 export const CLIENT_WEB = "apps/web/";
 
@@ -33,7 +33,7 @@ export const CLIENT_DIRS = [
   "vendor/",
 ];
 
-/** The .paks dist/ may hold, built here from base/, never copied. */
+/** The .paks dist/ may hold, built here from content/base/, never copied. */
 export const CLIENT_BASE_PAK = "static/" + BASE_PAK_PATH;
 export const CLIENT_ENGINE_PAK = "static/" + ENGINE_PAK_PATH;
 export const CLIENT_PAKS = [CLIENT_BASE_PAK, CLIENT_ENGINE_PAK];

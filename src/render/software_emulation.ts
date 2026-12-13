@@ -8,7 +8,7 @@
 // looked up in a 128x128x128 table of nearest palette entries (drawn into a
 // 2048x1024 RenderTarget by a TSL NodeMaterial so it runs natively on both
 // WebGPU and WebGL2); the view blend, contrast and gamma are then applied to
-// the palette colour in gl_gamma.ts.
+// the palette colour in gamma.ts.
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";

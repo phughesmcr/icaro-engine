@@ -146,13 +146,13 @@ class MoveClip {
 
 // HULL BOXES
 
-/** a clipnode as the box hull's objects and mod_types.ts DClipNode hold it */
+/** a clipnode as the box hull's objects and types.ts DClipNode hold it */
 interface ClipNodeLike {
   planenum: number;
   children: ArrayLike<number>;
 }
 
-/** a plane as the box hull's objects and mod_types.ts MPlane hold it */
+/** a plane as the box hull's objects and types.ts MPlane hold it */
 interface PlaneLike {
   normal: ArrayLike<number>;
   dist: number;
@@ -286,7 +286,7 @@ export function svHullForEntity(
   mins: Vec3Read,
   maxs: Vec3Read,
   offset: Vec3Write,
-  origin: Vec3Read = ent.v.origin, // not in C: sv_antilag.ts's rewound one
+  origin: Vec3Read = ent.v.origin, // not in C: antilag.ts's rewound one
 ): HullLike {
   let hull: HullLike;
 
@@ -1390,7 +1390,7 @@ export function svClipMoveToEntity(
   maxs: Vec3Read,
   end: Vec3Read,
   trace: Trace,
-  origin: Vec3Read = ent.v.origin, // not in C: sv_antilag.ts's rewound one
+  origin: Vec3Read = ent.v.origin, // not in C: antilag.ts's rewound one
 ): Trace {
   // fill in a default trace (C: memset to 0, then these)
   trace.allsolid = true;
@@ -1449,7 +1449,7 @@ function traceCopy(src: Trace, dst: Trace): void {
 
 /**
  * svClipToLinks' exact clip of one edict, at origin, and its keeping the
- * nearer trace. Not in C as a function: sv_antilag.ts's rewound players are
+ * nearer trace. Not in C as a function: antilag.ts's rewound players are
  * clipped by it too (svClipToLagged).
  */
 function svClipToTouch(
@@ -1538,7 +1538,7 @@ function svClipToLinks(node: AreaNode, clip: MoveClip): void {
       continue;
     }
 
-    // Not in C: sv_antilag.ts clips these players itself, where they were
+    // Not in C: antilag.ts clips these players itself, where they were
     if (touch.index <= clip.skipclients && touch.index > 0) {
       l = next;
       continue;
@@ -1743,7 +1743,7 @@ export function svMoveInto(
 
 /**
  * Not in C: SV_MoveInto with players 1 to count clipped at origins[n - 1]
- * instead of where they are, for sv_antilag.ts. The rest of the world and
+ * instead of where they are, for antilag.ts. The rest of the world and
  * the edicts are clipped as svMoveInto does.
  */
 export function svMoveLaggedInto(
@@ -1837,5 +1837,5 @@ function svClipToLagged(
   }
 }
 
-// pr_edict.ts edFree unlinks through serverContext
+// edict.ts edFree unlinks through serverContext
 serverContext.svUnlinkEdict = svUnlinkEdict;

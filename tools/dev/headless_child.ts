@@ -78,7 +78,7 @@ const ops = () => (globalThis as unknown as { __icaroDev: Ops }).__icaroDev;
 
 let opened = false;
 
-// The base pak, built from this checkout's base/ into the session's folder, so
+// The base pak, built from this checkout's content/base/ into the session's folder, so
 // base: "icaro" needs no task run first and shows the sources as they are
 async function build_base(dir: string): Promise<string> {
   const { Base_Build, Base_Progs } = await import(
@@ -251,6 +251,6 @@ if (import.meta.main) {
       });
     }
   }
-  // agent_clock.ts's MessageChannel would keep the event loop alive
+  // clock.ts's MessageChannel would keep the event loop alive
   Deno.exit(0);
 }

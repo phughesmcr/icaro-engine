@@ -1,4 +1,4 @@
-// CSQC's input and player physics (cl_csqc_input.ts): CSQC_Input_Frame
+// CSQC's input and player physics (input.ts): CSQC_Input_Frame
 // changing the move that is sent, getinputstate, runstandardplayerphysics on
 // the client's prediction, the cursor, the look's scale and the mouse's
 // events. The programs are built by synthetic_progs.js and the builtins are

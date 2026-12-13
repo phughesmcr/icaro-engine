@@ -210,7 +210,7 @@ export function mPercent(r: number): string {
 
 // MENU SCREENS
 //
-// One record per m_state: what the dispatchers in menu_dispatch.ts (menu.c's
+// One record per m_state: what the dispatchers in dispatch.ts (menu.c's
 // M_Keydown and M_Draw switches, and the port's mouse, touch and agent ones) do for it. A
 // state without a member does nothing there.
 

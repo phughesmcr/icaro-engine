@@ -1,4 +1,4 @@
-// CSQC's polygons, lines and turned pictures (cl_csqc_poly.ts): the builtins
+// CSQC's polygons, lines and turned pictures (polygon.ts): the builtins
 // are called through the client VM's table, as the interpreter does, from a
 // synthetic program; the engine runs headless and the 2D list and the scene's
 // polygons are read back.

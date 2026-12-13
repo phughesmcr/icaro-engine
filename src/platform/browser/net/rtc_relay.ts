@@ -4,7 +4,7 @@
  * (docs/design/server-worker.md, WebRTC joiners): a Worker has no
  * RTCPeerConnection, so the page keeps each joiner's peer connection and
  * relays its two data channels' messages over the server Worker's port, and
- * the Worker's WebRTC driver (net_webrtc.ts, rtcAdoptPeer) runs the host's
+ * the Worker's WebRTC driver (webrtc.ts, rtcAdoptPeer) runs the host's
  * side over a proxy of each channel.
  *
  * rtcRelayPage is the page's half: an RTCHostRelay for rtcSetHostRelay.

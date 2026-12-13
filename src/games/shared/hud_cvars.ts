@@ -1,5 +1,5 @@
 // Origin: Ironwail Quake/gl_screen.c
-// The HUD cvar that every game's HUD has. The Advanced menu (menu_cvars.ts) has
+// The HUD cvar that every game's HUD has. The Advanced menu (cvars.ts) has
 // its row. The running game's HUD registers it (GameClient.initScreen).
 
 import { URL_SAFE } from "../../platform/trust.ts";

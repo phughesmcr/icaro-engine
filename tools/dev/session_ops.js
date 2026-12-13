@@ -3,7 +3,7 @@
  * child itself (headless_child.ts), and in the browser child's page
  * (browser_backend.js). Web-only: no C counterpart.
  *
- * It lives here and not in src/app/dev/ because a browser session may serve an
+ * It lives here and not in apps/headless/dev/ because a browser session may serve an
  * older checkout (ref), whose src/ would not have it.
  */
 

@@ -4,7 +4,7 @@
 // The options, keys, setup, save and room screens here are the same for every
 // Quake-format game. Their pictures, the menus they go back to, and the key, level
 // and teamplay names are the game's, in one MenuGame that its mInit sets once.
-// menu_maps.ts has its own (MapsMenuGame).
+// maps.ts has its own (MapsMenuGame).
 //
 // The menus call each other in both directions (Options opens Touch, which goes
 // back to Options). A screen imports the ones it opens and goes back through
@@ -111,7 +111,7 @@ export let menuGame: MenuGame = {
   },
 };
 
-/** mInitMenus (menu_dispatch.ts) calls it. */
+/** mInitMenus (dispatch.ts) calls it. */
 export function setMenuGame(game: MenuGame): void {
   menuGame = game;
 }

@@ -59,7 +59,7 @@ interface DebugServerHooks {
 }
 
 /**
- * Registers the local server for r_showbboxes (gl_rdebug.ts) as a
+ * Registers the local server for r_showbboxes (debug_view.ts) as a
  * DebugServerView (docs/design/engine-interfaces.md 2.2): the renderer sees the
  * server only through it. sv_main.ts calls this once at import. Edicts are
  * the server's own objects, not wrappers, so the view allocates nothing.

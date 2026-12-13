@@ -62,8 +62,8 @@ export type ImageDecoderFn = (
   filename: string,
 ) => Promise<DecodedImage | null>;
 
-// External textures (bsp_geometry.ts loadTextures, mod_alias.ts skins,
-// through gl_model_upload.ts glLoadExternalTexture)
+// External textures (bsp_geometry.ts loadTextures, alias.ts skins,
+// through model_upload.ts glLoadExternalTexture)
 
 /**
  * Ironwail's search order (`.png`, `.tga`, `.jpg`, then `.pcx`; QuakeSpasm has

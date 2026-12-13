@@ -1,5 +1,5 @@
 // Builds Icaro's own base pak (docs/base-content.md; web-only tooling). One
-// pure function: the committed sources of base/ in, the pak's bytes out.
+// pure function: the committed sources of content/base/ in, the pak's bytes out.
 // Plain JavaScript with no Deno or Node API (sources.js and main.js do the
 // I/O), so tests, tools and the Vite plugin can all import it.
 
@@ -35,8 +35,8 @@ export const BASE_PAK_PATH = "icaro/id1/pak0.pak";
 export const BASE_PAK_BUDGET = 2 * 1024 * 1024;
 
 /**
- * The files copied from base/ unchanged, by name in the pak (the same path
- * under base/). Anything else in base/ is a mistake the build refuses, so a
+ * The files copied from content/base/ unchanged, by name in the pak (the same path
+ * under content/base/). Anything else in content/base/ is a mistake the build refuses, so a
  * stray file can't slip into the pak.
  */
 export const BASE_COPIED_FILES = [
@@ -45,14 +45,14 @@ export const BASE_COPIED_FILES = [
 ];
 
 /**
- * base/qc/ holds the QuakeC, its README, the committed progs.dat compiled from
+ * content/base/qc/ holds the QuakeC, its README, the committed progs.dat compiled from
  * it (deno task base-qc) and the sources' hash (content/base/gen/qc.js). Only
  * progs.dat goes in the pak, as Base_Build's second argument (Base_Progs); the
  * repository holds the rest.
  */
 export const BASE_QC_PREFIX = "qc/";
 
-/** The committed, compiled QuakeC, under base/ */
+/** The committed, compiled QuakeC, under content/base/ */
 export const BASE_PROGS_SOURCE = BASE_QC_PREFIX + "progs.dat";
 
 /**
@@ -89,12 +89,12 @@ export const BASE_GENERATOR_SOURCES = [
 ];
 
 /**
- * sources: a Map from path under base/ (forward slashes) to Uint8Array.
+ * sources: a Map from path under content/base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
  * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art
  * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
- * (Sound_Build): one sound/<name>.wav for each base/sound/<name>.json, the
- * maps (Map_Build): one maps/<name>.bsp for each base/maps/<name>.json, and
+ * (Sound_Build): one sound/<name>.wav for each content/base/sound/<name>.json, the
+ * maps (Map_Build): one maps/<name>.bsp for each content/base/maps/<name>.json, and
  * BASE_MODULE_FILE. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
  * packed as progs.dat; null leaves it out, which the art, sound and map tests
  * do. Throws when a source is missing or unexpected, or the pak is

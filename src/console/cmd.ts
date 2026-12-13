@@ -142,7 +142,7 @@ export function cmdExists(cmdName: string): boolean {
 
 /**
  * Web-only: the names of the commands registered with `CLIENT_OK` (read-only;
- * `sv_user.ts` `svClientCommandAllowed` matches them as prefixes).
+ * `player.ts` `svClientCommandAllowed` matches them as prefixes).
  */
 export function cmdClientNames(): readonly string[] {
   return defaultConsole.cmds.clientNames();

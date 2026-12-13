@@ -18,7 +18,7 @@
  *   compared lowercased. A cvar a server sets is never saved and is put back
  *   on disconnect (cvar.ts cvarRestoreServerChanges).
  * - CLIENT_OK: a remote client's clc_stringcmd may start with the command's
- *   name (sv_user.ts svClientCommandAllowed, also used by
+ *   name (player.ts svClientCommandAllowed, also used by
  *   pfClientcommand). id's check matches text prefixes, so "sayfoo" passes
  *   on say's flag. Commands only, never cvars.
  * - URL_SAFE: a shared link's ?cfg.<name>= may set the cvar for this page

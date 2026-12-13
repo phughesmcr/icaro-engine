@@ -1,4 +1,4 @@
-// r_part_script.ts: drawing the scripted particles.
+// script_draw.ts: drawing the scripted particles.
 import { assertEqual } from "../support/assert.js";
 import {
   particles,

@@ -1,6 +1,6 @@
 // Origin: WinQuake/protocol.h
 // communications protocols
-// The game half of protocol.h: the temp-entity table (cl_tent.ts) and the id of
+// The game half of protocol.h: the temp-entity table (temp_entities.ts) and the id of
 // the message set it belongs to. The engine half (protocol versions, svc and clc
 // numbers, update bits) is src/net/protocol/protocol_defs.ts, re-exported here with
 // the entity alpha and scale from src/sim/engine_defs.ts for game code and

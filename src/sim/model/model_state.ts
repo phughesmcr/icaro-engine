@@ -33,7 +33,7 @@ export interface ModelState {
   /** Front alpha-blended sky layer (`rInitSky`). */
   alphaskytexture: GpuTexture | null;
   /**
-   * Number of slots in `modKnown` (`mod_shared.ts`) in use (`modFindName` increments it).
+   * Number of slots in `modKnown` (`known.ts`) in use (`modFindName` increments it).
    * @see WinQuake/gl_model.c mod_numknown
    */
   modNumKnown: number;

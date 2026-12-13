@@ -267,7 +267,7 @@ export function setPhysicsSoundDefaults(game: GameModule | null): void {
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
 // to world.ts, here. They are private, so only
-// svPhysTestHooks can rebind them; sv_phys.ts, sv_move.ts and sv_user.ts call
+// svPhysTestHooks can rebind them; sv_phys.ts, monster_move.ts and player.ts call
 // them through the functions below, which keep the C names and arity.
 let svMoveFn: typeof _svMove = _svMove;
 let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;
@@ -1644,7 +1644,7 @@ export function svPhysics(): void {
 
     if (i > 0 && i <= svs.maxclients) {
       // Revision 5 (not in C): a client whose moves run as they arrive moved
-      // in svRunClients (sv_user.ts svRunCmd), as QW's SV_Physics skips
+      // in svRunClients (player.ts svRunCmd), as QW's SV_Physics skips
       // clients ("clients are run directly from packets")
       if (!svs.clients[i - 1].runsMoves) {
         svPhysicsClient(ent, i);

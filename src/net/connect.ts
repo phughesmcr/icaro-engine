@@ -1,10 +1,10 @@
 // Origin: Icaro
 // Connection lifecycle shared by the browser net drivers
-// (browser/net_websocket.ts, net_webtransport.ts and net_webrtc.ts)
+// (browser/net_websocket.ts, webtransport.ts and webrtc.ts)
 // New module: C's drivers connect synchronously. Each
 // driver opens, reads, writes and closes its own byte pipe; the connect
 // deadline, the return to the menu on failure and the wait for closing
-// connections are here. It sits beside net_framing.ts.
+// connections are here. It sits beside framing.ts.
 
 import { netPort } from "./framing.ts";
 import { sysPageURL } from "../platform/sys.ts";
@@ -59,7 +59,7 @@ export class NetConnectAttempt<Pipe extends { close(): void }> {
   declare _timer: ReturnType<typeof setTimeout> | null;
 
   /**
-   * quiet is web-only: a reconnect's silent retry (cl_reconnect.ts) shows no
+   * quiet is web-only: a reconnect's silent retry (reconnect.ts) shows no
    * menu on failure. The driver reads it once, as the connect starts, so a
    * later connect can't change how this one fails.
    */
@@ -146,7 +146,7 @@ export function netFailConnect(
   quiet: boolean,
   clearRoom: boolean,
 ): null {
-  // Web-only: a silent reconnect attempt (cl_reconnect.ts) reports for itself
+  // Web-only: a silent reconnect attempt (reconnect.ts) reports for itself
   if (quiet === true) return null;
 
   if (clearRoom === true) _netClearRoomFromUrl();

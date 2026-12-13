@@ -1,4 +1,4 @@
-// The CSQC drawing functions (gl_draw.ts, after Ironwail's gl_draw.c and
+// The CSQC drawing functions (draw.ts, after Ironwail's gl_draw.c and
 // pr_cmds.c), against the 2D command list they append to.
 
 import { assertJson } from "../../support/assert.js";
@@ -26,7 +26,7 @@ const { vidSetPalette, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
 
-globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it
+globalThis.window ??= { devicePixelRatio: 1 }; // draw.ts sizes the UI from it
 
 await TD_MountBase();
 wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);

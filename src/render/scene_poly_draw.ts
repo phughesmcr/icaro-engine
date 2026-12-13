@@ -1,11 +1,11 @@
 // Origin: Icaro
 /**
- * Draws the scene's polygons (core/draw/scene_poly.ts), the 3D
+ * Draws the scene's polygons (src/render/frontend/scene_poly.ts), the 3D
  * `R_BeginPolygon` of a client program: a mesh a run, over buffers that are the
  * list's own, in the view's scene. A run is a stretch of triangles with one
  * picture, blend mode and culling.
  *
- * The pictures are the 2D pass's pages (gl_draw2d.ts), so a program's pic is one
+ * The pictures are the 2D pass's pages (draw2d_pass.ts), so a program's pic is one
  * texture for both. Nothing is allocated per frame once a run's material is
  * made.
  */

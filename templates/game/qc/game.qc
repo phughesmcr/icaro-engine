@@ -1,4 +1,4 @@
-// A starter game on Icaro's base: what this game adds to base/qc/
+// A starter game on Icaro's base: what this game adds to content/base/qc/
 // (GPL-2.0-or-later, written for Icaro). progs.src compiles it after the
 // base's files, so it can use their definitions.
 

@@ -2,7 +2,7 @@
  * CSQC's edicts: the client program's world and models, id's entity builtins
  * run on its own edicts, the scene entities (`addentity`, `addentities`),
  * attachments, and the reflection of entity fields. A client edict is an
- * `Edict` of the client VM's table (pr_edict.ts); the renderer draws the
+ * `Edict` of the client VM's table (edict.ts); the renderer draws the
  * stable `Entity` each one has.
  *
  * Every builtin runs with the client's VM active (`prSwitchQCVM`).
@@ -982,7 +982,7 @@ export function csqcReadFrameState(ed: Edict, fs: SkelFrameState): number {
  * `lerpfrac`, `frame1time`, `frame2time`, `alpha` (0 is the default),
  * `scale` (0 is 1), `renderflags` `RF_VIEWMODEL`, `RF_EXTERNALMODEL` and
  * `RF_WEIRDFRAMETIMES`, and on a model with bones `skeletonindex` and the
- * `basebone` and `baseframe` fields (`cl_csqc_skelobj.ts`; the shadow and the
+ * `basebone` and `baseframe` fields (`skeleton_object.ts`; the shadow and the
  * culling sphere are still the animation's). `colormod` and the other `RF_*`
  * flags are not drawn yet. `.effects` is not copied, as in QSS.
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_addentity_internal

@@ -74,7 +74,7 @@ import { msgState } from "./msg_state.ts";
 
 // Module-level state
 
-// net_main.c's static `listening` is netState.listening (net_state.ts).
+// net_main.c's static `listening` is netState.listening (globals.ts).
 
 // Browser remote transports and lobby helpers registered by the browser entry
 // (apps/web/src/net_browser.ts). Dedicated servers and headless runs leave this
@@ -89,7 +89,7 @@ export interface NetRoom {
 /** Settings for a new room; netCreateRoom adds the Turnstile token */
 type NetRoomConfig = Record<string, unknown>;
 
-/** WebTransport's remote driver and lobby calls (net_webtransport.ts) */
+/** WebTransport's remote driver and lobby calls (webtransport.ts) */
 interface NetWtTransport {
   available: () => boolean;
   driver: NetDriver;
@@ -100,7 +100,7 @@ interface NetWtTransport {
   ) => Promise<unknown>;
 }
 
-/** WebSocket's remote driver and lobby calls (net_websocket.ts) */
+/** WebSocket's remote driver and lobby calls (websocket.ts) */
 interface NetWsTransport extends NetWtTransport {
   isWebSocketURL?: (url: string) => boolean;
   toWebSocketURL: (url: string) => string;
@@ -111,7 +111,7 @@ interface NetWsTransport extends NetWtTransport {
   roomURL: (serverUrl: string, roomId: string) => string;
 }
 
-/** WebRTC's driver and browser-hosted rooms (net_webrtc.ts, net_rtclobby.ts) */
+/** WebRTC's driver and browser-hosted rooms (webrtc.ts, rtc_lobby.ts) */
 interface NetRtcTransport {
   available: () => boolean;
   driver: NetDriver;
@@ -221,7 +221,7 @@ let netWsDriverLevel = -1;
 let netRtcDriverLevel = -1;
 
 // Web-only (no C counterpart). Set while the client re-runs a connect behind
-// the player's back (cl_reconnect.ts): the drivers then skip the menu pages
+// the player's back (reconnect.ts): the drivers then skip the menu pages
 // they show on failure, because the caller retries or reports for itself.
 let netConnectIsQuiet = false;
 export function netSetQuietConnect(quiet: boolean): void {
@@ -1297,7 +1297,7 @@ export function netCanHostInBrowser(): boolean {
  * Whether Start Game's Host on starts at "This browser", from its inputs:
  * whether this browser can host, and the page's ?server= (null when absent)
  * and whether the page is local (wsPageIsLocal). Off localhost with no
- * ?server=, the lobby is the Cloudflare one (lobby/worker/), which can't
+ * ?server=, the lobby is the Cloudflare one (apps/lobby/worker/), which can't
  * start rooms on a server, so "Lobby server" would fail there. An empty
  * ?server= counts as absent, as in netLobbyServer.
  */
@@ -1722,7 +1722,7 @@ export function netInit(): void {
   // allocate space for network message buffer
   szAlloc(netMessage, NET_MAXMESSAGE);
 
-  // Share the canonical netMessage with common.ts (msgRead* functions)
+  // Share the canonical netMessage with msg.ts (msgRead* functions)
   msgState.netMessage = netMessage;
 
   cvarRegisterVariable(net_messagetimeout);

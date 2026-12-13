@@ -1,4 +1,4 @@
-// cl_tent.ts: beams and temporary entities.
+// temp_entities.ts: beams and temporary entities.
 import { assertEqual } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
 import { clState } from "../../../src/client/client_state.ts";

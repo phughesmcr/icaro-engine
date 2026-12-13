@@ -34,7 +34,7 @@ export interface SequencedSocket {
 /**
  * Told of each packet parseIncoming discards as stale or duplicated, so that
  * showpackets and showdrop can print it as QW's Netchan_Process does.
- * net_diag.ts is in core, which this layer can't import.
+ * diagnostics.ts is in core, which this layer can't import.
  */
 type StalePacketHandler = (
   sock: SequencedSocket,

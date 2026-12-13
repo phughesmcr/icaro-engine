@@ -1,4 +1,4 @@
-// The base's maps (web-only tooling): each base/maps/<name>.json is a room
+// The base's maps (web-only tooling): each content/base/maps/<name>.json is a room
 // description for room.js, built into maps/<name>.bsp in the pak. Plain
 // JavaScript with no Deno or Node API.
 
@@ -15,12 +15,12 @@ export const BASE_MAP_NAMES = [
   "maps/next.bsp",
 ];
 
-/** The map sources a name in the pak is built from, by path under base/ */
+/** The map sources a name in the pak is built from, by path under content/base/ */
 export function Map_SourceName(bspName) {
   return bspName.replace(/\.bsp$/, ".json");
 }
 
-/** True for a path under base/ that is a map description */
+/** True for a path under content/base/ that is a map description */
 export function Map_IsSource(name) {
   return /^maps\/[a-z0-9_]+\.json$/.test(name);
 }

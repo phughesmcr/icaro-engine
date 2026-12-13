@@ -518,7 +518,7 @@ export async function wtCreateRoom(
 
   try {
     // Create the WebTransport connection. transport.ready has no timeout
-    // of its own, and Start Game waits on this promise (menu_gameoptions.ts).
+    // of its own, and Start Game waits on this promise (gameoptions.ts).
     transport = _wtCreateTransport(url);
     const ready = await netWithTimeout(
       transport.ready.then(() => true),
@@ -750,7 +750,7 @@ async function _readExact(
 
 /**
  * Not in C: e.message for a caught value, read as plain JavaScript reads it
- * (as comErrorMessage in pak.ts): null or undefined throws a TypeError, a
+ * (as comErrorMessage in game_files.ts): null or undefined throws a TypeError, a
  * value without a message gives undefined.
  */
 function _wtOpenTransport(

@@ -64,7 +64,7 @@ export const GD_ID1_DIR = GD_PAK_PATH.slice(
 export const GD_BASE_DIR = GD_DATA_DIR + "librequake/";
 
 /**
- * Icaro's own base (docs/base-content.md), built from base/ by
+ * Icaro's own base (docs/base-content.md), built from content/base/ by
  * `deno task base-build`: its basedir (not GD_BASE_DIR, which is LibreQuake's
  * basedir in common.c's sense). content/base/gen/build.js owns the layout
  * (BASE_PAK_PATH); it is not imported because the room image has no tools/, and

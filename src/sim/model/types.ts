@@ -3,8 +3,8 @@
  * in-memory model structures (`M*`, `AliasHdr`, `MSprite`, `Model`)
  * shared by the model loaders and model cache.
  *
- * Imports nothing from the loaders or model cache so `model.ts` and
- * `mod_alias.ts` can instantiate these structs at module load.
+ * Imports nothing from the loaders or model cache so `load.ts` and
+ * `alias.ts` can instantiate these structs at module load.
  *
  * Origin: WinQuake/bspfile.h; WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h; Quakespasm-Spiked Quake/protocol.h
  *
@@ -178,7 +178,7 @@ export const SURF_DRAWBACKGROUND: number = 0x40;
 export const SURF_UNDERWATER: number = 0x80;
 
 // Deliberate deviation, from QuakeSpasm (gl_model.h): which liquid a
-// SURF_DRAWTURB surface is, so gl_water.ts can give lava, slime and
+// SURF_DRAWTURB surface is, so water.ts can give lava, slime and
 // teleporters their own alpha (r_lavaalpha, r_slimealpha, r_telealpha)
 
 /** Liquid subtype flag for lava surfaces (QuakeSpasm `gl_model.h`). */
@@ -513,8 +513,8 @@ export class GLPoly {
   /** Polygon flags (such as `SURF_UNDERWATER`). */
   flags = 0;
   // VERTEXSIZE floats a vertex (xyz s1t1 s2t2): one flat array from
-  // gl_rsurf.ts buildSurfaceDisplayList, or one array per vertex from
-  // gl_warp.ts subdividePolygon
+  // world_surfaces.ts buildSurfaceDisplayList, or one array per vertex from
+  // warp.ts subdividePolygon
   /** Vertex data (`VERTEXSIZE` floats per vertex, flat or per-vertex array). */
   verts: Float32Array | Float32Array[] = [];
 }
@@ -602,7 +602,7 @@ export class MSurface {
    * @see WinQuake/gl_model.h msurface_t.cached_dlight
    */
   cachedDlight = false;
-  /** An RGB multiplier of the light a luxel (part_stain.ts), from the first stain on. */
+  /** An RGB multiplier of the light a luxel (stain.ts), from the first stain on. */
   stain: Uint8Array | null = null;
   /** Whether `stain` still darkens anything. */
   stained = false;
@@ -990,7 +990,7 @@ export class AliasHdr {
   numposes = 0;
   // the C's pose vertex count; Mod_LoadAliasModel replaces it, for the
   // renderer's display lists, with one view of the model file's TriVertx
-  // bytes (v[3], lightnormalindex) per pose; gl_mesh.ts releases it
+  // bytes (v[3], lightnormalindex) per pose; mesh.ts releases it
   /** Pose vertex count, or per-pose raw `TriVertx` views during display-list build. */
   poseverts: number | Uint8Array[] = 0;
   // One Uint8Array per pose, four bytes per vertex in display-list order
@@ -1002,7 +1002,7 @@ export class AliasHdr {
   posedata: Uint8Array[] | null = null;
   /** GL strip/fan display-list command stream with embedded `s`/`t` coordinates. */
   commands: Int32Array | number[] | null = null;
-  // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (gl_mesh.ts)
+  // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (mesh.ts)
   /**
    * `[MAX_SKINS][4]` table of uploaded GPU skin textures (`0` when unloaded).
    * @see WinQuake/gl_model.h aliashdr_t.gl_texturenum

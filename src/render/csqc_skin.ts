@@ -1,10 +1,10 @@
 // Origin: FTEQW engine/gl/gl_alias.c
 /**
  * The textures a CSQC program's custom skin makes an alias entity wear
- * (core/client/cl_csqc_skin.ts): the image of its `replace` line, loaded from
+ * (src/client/csqc/skin.ts): the image of its `replace` line, loaded from
  * the paks when first asked for, and its `q1upper` and `q1lower` colours
  * applied to the model's own skin as a player's colours are
- * (gl_playerskin.ts). gl_mesh.ts draws what this returns in place of the
+ * (player_skin.ts). mesh.ts draws what this returns in place of the
  * model's skin; null means the model's own, which shows while an image loads
  * and when it can't be loaded.
  *
@@ -122,7 +122,7 @@ function nearestColor(rgb: number): number {
 
 function colorIndex(c: number, unchanged: number): number {
   if (c < 0) return unchanged;
-  // SKIN_RGB (cl_csqc_skin.ts) marks a 0xRRGGBB colour
+  // SKIN_RGB (skin.ts) marks a 0xRRGGBB colour
   return c >= 0x1000000 ? nearestColor(c & 0xffffff) : Math.min(c, 13);
 }
 

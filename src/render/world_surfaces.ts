@@ -4,9 +4,9 @@
 // rRenderBrushPoly, rDrawSequentialPoly, rDrawWaterSurfaces,
 // buildSurfaceDisplayList and glBuildLightmaps
 //
-// Its caches are in gl_lightmap.ts, gl_world_meshes.ts, gl_water.ts,
-// gl_skychain.ts, gl_brush.ts and gl_mirrorchain.ts. rWarmupMeshes is
-// web-only (gl_warmup.ts).
+// Its caches are in lightmap.ts, world_meshes.ts, water.ts,
+// sky_chain.ts, brush_draw.ts and mirror_chain.ts. rWarmupMeshes is
+// web-only (warmup.ts).
 
 import * as THREE from "three";
 import { skyGetSkyBox } from "./sky.ts";
@@ -15,8 +15,8 @@ import { MAX_MODELS, MAX_VISEDICTS } from "../sim/engine_defs.ts";
 import { rStoreEfrags } from "./frontend/efrags.ts";
 import { rOrigin, rRefdef } from "./frontend/refresh.ts";
 // gl_rmain.c globals from their owners, not gl_rmain.ts, which imports this
-// module: the cvars and glquake.h constants from glquake.ts, frustum culling
-// and modelorg from gl_frustum.ts
+// module: the cvars and glquake.h constants from definitions.ts, frustum culling
+// and modelorg from frustum.ts
 import {
   gl_keeptjunctions,
   gl_texsort,
@@ -653,7 +653,7 @@ function rFatPVS(org: Float32Array, worldmodel: Model): void {
 
 /** @see WinQuake/gl_rsurf.c R_MarkLeaves */
 export function rMarkLeaves(): void {
-  // rWorld.worldmodel is a getter (cl_frame.ts clWorld): read it once, not
+  // rWorld.worldmodel is a getter (frame.ts clWorld): read it once, not
   // twice per leaf in the loop below.
   const worldmodel = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
   if (worldmodel === null || worldmodel === undefined) return;
@@ -733,11 +733,11 @@ export function rMarkLeaves(): void {
 
 // rWarmupMeshes
 //
-// Web-only (gl_warmup.ts). Three.js builds a water or sky program the first
+// Web-only (warmup.ts). Three.js builds a water or sky program the first
 // time one is drawn, and the world's sky and water meshes only exist once a
 // frame has drawn them. This returns one throwaway mesh per material the
 // level's textures will use, with the geometry attributes the real meshes
-// have, so gl_warmup.ts can compile their programs behind the loading
+// have, so warmup.ts can compile their programs behind the loading
 // plaque. The meshes are never added to the scene. The water materials are
 // the ones drawGLWaterPoly will use (cached by texture); the sky ones are
 // the ones rDrawSkyChain will use.

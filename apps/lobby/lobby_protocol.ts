@@ -124,7 +124,7 @@ export function createRateLimiter(
 /**
  * A synchronous key-value store for the limits and records that must outlive
  * the lobby's memory: the same calls as a SQLite-backed Durable Object's
- * ctx.storage.kv, which the Cloudflare lobby passes (lobby/worker/). Values
+ * ctx.storage.kv, which the Cloudflare lobby passes (apps/lobby/worker/). Values
  * are plain JSON-able objects; one with a numeric `until` is dropped by
  * Lobby_StoreSweep once `until` has passed.
  */

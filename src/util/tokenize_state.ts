@@ -3,7 +3,7 @@
  *
  * Imports nothing so any module can import it without altering module load
  * order or creating import cycles. New code should prefer `ComParser`
- * (`parse.ts`) or an isolated state from `createParseState` over the ambient
+ * (`tokenize.ts`) or an isolated state from `createParseState` over the ambient
  * `parseState`.
  *
  * Origin: WinQuake/common.c

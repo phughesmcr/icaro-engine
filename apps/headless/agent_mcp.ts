@@ -146,7 +146,7 @@ export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
  * -gamedir <name>: mounts <data>/<name> over those, whatever the base
  *   (headlessInit's gameDirs). It sets no mission-pack flags.
  *
- * A <name> must pass common.ts comGameDirIsValid, so no argument can name a
+ * A <name> must pass sys.ts comGameDirIsValid, so no argument can name a
  * path.
  */
 export async function agent_mcp_parse_args(
@@ -460,7 +460,7 @@ export function agent_mcp_engine(): Promise<Engine> {
   return engine;
 }
 
-// The browser hints in agent.ts's text name window.icaro calls
+// The browser hints in api.ts's text name window.icaro calls
 function mcp_text(text: string): string {
   return text.replaceAll('icaro.new_game("lq_e1m1", 1)', "the start tool")
     .replaceAll("icaro.cmd", "the cmd tool");
@@ -844,7 +844,7 @@ async function serve_process_stdio(): Promise<void> {
   process.stdin.on("end", () => {
     agent_mcp_drain().then(() => input.end());
   });
-  // agent_clock.ts's MessageChannel keeps the event loop alive: exit once the
+  // clock.ts's MessageChannel keeps the event loop alive: exit once the
   // connection is closed and stdout has flushed
   agent_mcp_serve(input, process.stdout, () => {
     process.stdout.write("", () => Deno.exit(0));

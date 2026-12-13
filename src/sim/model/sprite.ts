@@ -3,7 +3,7 @@
  * sprite frames and animated frame groups into an `MSprite` with header and
  * buffer bounds validation.
  *
- * Frame textures are uploaded through `mod_shared.ts` (`gl_model_upload.ts`);
+ * Frame textures are uploaded through `known.ts` (`model_upload.ts`);
  * this module does not import `three`.
  *
  * 32-bit sprites (version 32, RGBA frames) as Quakespasm-Spiked.
@@ -226,7 +226,7 @@ export function modLoadSpriteModel(mod: Model, buffer: ArrayBuffer): void {
     texelBytes: version === SPRITE32_VERSION ? 4 : 1,
   };
 
-  // Keep modelState.loadmodel synchronized for gl_model_upload.ts glLoadTexture.
+  // Keep modelState.loadmodel synchronized for model_upload.ts glLoadTexture.
   const prevLoadModel = modelState.loadmodel;
   modelState.loadmodel = mod;
   try {

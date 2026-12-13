@@ -3,12 +3,12 @@
  * Scripted particles: FTE's `r_part` types and DarkPlaces's effectinfo ones,
  * loaded from the configs named by `r_particledesc`, and the DarkPlaces rain
  * and snow that spawn them. No renderer code: the renderer draws the pool
- * (render/r_part_script.ts).
+ * (src/render/particles/script_draw.ts).
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
- * use, ramps, beams, clipped decals (part_decal.ts), and the
+ * use, ramps, beams, clipped decals (decal.ts), and the
  * `r_effect`/`r_trail` lines that give models effects, and the rain surfaces
- * emit (part_surface.ts), the trails and bursts particles emit, sounds, and
+ * emit (surface.ts), the trails and bursts particles emit, sounds, and
  * `assoc` and `+name` chains, and the `inwater` switch.
  * Unknown keys are ignored.
  */
@@ -1199,7 +1199,7 @@ async function loadConfigs(
   weak: (name: string) => boolean,
 ): Promise<void> {
   for (const name of names) {
-    // "classic" is id's particles, which r_part.ts draws
+    // "classic" is id's particles, which points.ts draws
     if (name === "classic" || /\.\.|:|\\|^\//.test(name)) continue;
     let text = await readFile(`particles/${name}.cfg`) ??
       await readFile(`${name}.cfg`);

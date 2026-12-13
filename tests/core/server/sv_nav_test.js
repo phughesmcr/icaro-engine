@@ -1,4 +1,4 @@
-// sv_nav.ts: loading the 2021 rerelease's navigation graph for the running
+// nav_graph.ts: loading the 2021 rerelease's navigation graph for the running
 // map, tying its edicts to entities, and the nearest-node grid. The graphs
 // are written here from invented values (tests/support/kex_nav_writer.js);
 // the map is Icaro's base's. No id data.

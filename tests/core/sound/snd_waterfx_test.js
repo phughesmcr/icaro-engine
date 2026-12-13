@@ -1,6 +1,6 @@
 // Tests for the underwater sound filter, ported from Ironwail: snd_dma.c
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
-// sUnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.ts).
+// sUnderwaterFilter (run here in an AudioWorklet, waterfx_worklet.ts).
 
 import { assertEqual, assertNear } from "../../support/assert.js";
 const cmd = await import("../../../src/console/cmd.ts");

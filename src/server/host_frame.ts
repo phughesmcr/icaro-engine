@@ -530,7 +530,7 @@ export function hostAddPageListeners(
 /**
  * game is the game module (GameModule, game_module.ts) the entry point
  * passes: Icaro's addition to the C signature, where the game was linked in.
- * clhost is the engine client (ClientHost, client_host.ts, which
+ * clhost is the engine client (ClientHost, client_port.ts, which
  * clHostRegister makes), or null for a host with no client.
  * options.startupConfigs false skips quake.rc and the saved config: a server
  * Worker takes the page's cvars instead (docs/design/server-worker.md).
@@ -608,7 +608,7 @@ export async function hostInit(
   }
 
   // Web-only: exec reads synchronously, and loose files are fetched on
-  // demand, so the game directories' loose *.cfg files load first (pak.ts)
+  // demand, so the game directories' loose *.cfg files load first (game_files.ts)
   if (options.startupConfigs !== false) {
     await comPreloadLooseConfigs();
     hostQueueStartupConfigs();
@@ -1265,12 +1265,12 @@ export function hostError(error: string, ...args: unknown[]): never {
   throw new HostError("Host_Error: " + message);
 }
 
-// common.ts can't import this module, so szGetSpace reaches hostError
+// sizebuf.ts can't import this module, so szGetSpace reaches hostError
 // through this hook. Installed at load so the room server, which doesn't run
 // hostInit, has it too.
 comSetHostError(hostError);
 
-// The host services the server modules call up into (core/server_context.ts)
+// The host services the server modules call up into (server/server_context.ts)
 serverContext.hostError = hostError;
 serverContext.hostClearMemory = hostClearMemory;
 serverContext.hostShutdown = hostShutdown;

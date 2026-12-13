@@ -316,7 +316,7 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
   }
 });
 
-// cl_lerp.ts: against a remote PROTOCOL_ICARO server, packet entities are
+// lerp.ts: against a remote PROTOCOL_ICARO server, packet entities are
 // drawn at the render time, between the snapshots each side of it, even when
 // a frame parses several.
 Deno.test("packet entities are drawn where their snapshots put them at the render time", async () => {

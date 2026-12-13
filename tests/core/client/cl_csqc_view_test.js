@@ -1,4 +1,4 @@
-// The view a client program draws with (cl_csqc_view.ts): the refdef its
+// The view a client program draws with (view.ts): the refdef its
 // properties make, and project and unproject, after Quakespasm-Spiked's
 // PF_cl_computerefdef, PF_cl_project and PF_cl_unproject.
 

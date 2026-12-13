@@ -38,7 +38,7 @@ interface WebMCPOpts {
 }
 
 /**
- * The agent API (window.icaro, agent.ts) as these tools call it. Every method
+ * The agent API (window.icaro, api.ts) as these tools call it. Every method
  * is optional: a tool checks for its method and fails without it.
  */
 export interface WebMCPApi {

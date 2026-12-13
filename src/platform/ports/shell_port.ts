@@ -2,7 +2,7 @@
 /**
  * The page the game runs in, for the client program's `clipboard_set` and
  * `setwindowcaption` (PR 26 of the full CSQC): a core hook for
- * cl_csqc_info.ts, and the driver that fills it (platform/browser/shell_web.ts).
+ * info.ts, and the driver that fills it (platform/browser/shell_web.ts).
  * Nothing here touches window, document or navigator at import time.
  * @module
  */
