@@ -3,6 +3,7 @@
 // roots"): the client with no renderer, and Deno's WebSocket when asked for.
 
 import { wireClient } from "../../src/wire/client.ts";
+import { audioOutputPorts } from "../../src/audio/output.ts";
 import {
   type ClientPorts,
   noClientPorts,
@@ -40,6 +41,7 @@ export function composeHeadless(
     ...noClientPorts,
     ...menuPorts,
     giveUpReconnect: clrGiveUp,
+    audio: audioOutputPorts,
   });
   const clhost = wireClient({
     vid,

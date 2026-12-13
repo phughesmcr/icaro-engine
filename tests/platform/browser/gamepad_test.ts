@@ -19,6 +19,10 @@ const input = await import("../../../src/platform/browser/in_web.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { YAW } = await import("../../../src/games/quake/constants.ts");
 const snd = await import("../../../src/audio/output.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../src/wire/server.ts"
+);
+wireServerPorts({ ...noClientPorts, audio: snd.audioOutputPorts });
 const { keybindings, keyStringToKeynum } = await import(
   "../../../src/console/keys/tables.ts"
 );

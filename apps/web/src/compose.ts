@@ -7,6 +7,7 @@ import { wireServerPorts } from "../../../src/wire/server.ts";
 import { clrGiveUp } from "../../../src/client/net/reconnect.ts";
 import { joinMenuPorts } from "../../../src/ui/menu/join.ts";
 import { userdataDriver } from "../../../src/platform/browser/userdata.ts";
+import { audioOutputPorts } from "../../../src/audio/output.ts";
 import { netRegisterBrowserTransports } from "./net_browser.ts";
 import { rCreateBrowserRenderer } from "./render_browser.ts";
 import { d8to24table, vid } from "../../../src/platform/vid_state.ts";
@@ -19,6 +20,7 @@ import {
   inUpdateTouch,
 } from "../../../src/platform/browser/in_web.ts";
 import {
+  cdAudioDriver,
   cdAudioInit,
   cdAudioShutdown,
   cdAudioUpdate,
@@ -38,6 +40,8 @@ export function composePagePorts(): void {
     ...joinMenuPorts,
     giveUpReconnect: clrGiveUp,
     userdata: userdataDriver,
+    audio: audioOutputPorts,
+    music: cdAudioDriver,
   });
 }
 

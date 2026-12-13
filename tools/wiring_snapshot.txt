@@ -1091,10 +1091,7 @@ audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
 audioPort.getLoFreqLevel: default
 audioPort.umxFindMusic: default
-audioDriver.play: platform/browser/audio/cd_audio#cdAudioPlay
-audioDriver.pause: platform/browser/audio/cd_audio#cdAudioPause
-audioDriver.resume: platform/browser/audio/cd_audio#cdAudioResume
-audioDriver.stop: inline f0885f5f
+audioDriver: default
 vidDriver.getPixelRatio: default
 vidDriver.checkPixelRatio: default
 vidDriver.setDynamicScale: default
@@ -1264,10 +1261,7 @@ audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
 audioPort.getLoFreqLevel: default
 audioPort.umxFindMusic: default
-audioDriver.play: platform/browser/audio/cd_audio#cdAudioPlay
-audioDriver.pause: platform/browser/audio/cd_audio#cdAudioPause
-audioDriver.resume: platform/browser/audio/cd_audio#cdAudioResume
-audioDriver.stop: inline f0885f5f
+audioDriver: default
 vidDriver.getPixelRatio: default
 vidDriver.checkPixelRatio: default
 vidDriver.setDynamicScale: default

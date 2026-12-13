@@ -33,7 +33,10 @@ import {
   navComponents,
 } from "../../apps/headless/agent/walk_grid.ts";
 import { arg, median } from "../bench/args.js";
+import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import { GD_ID1_DIR, GD_PAK_PATH } from "../../src/platform/deno/game_data.ts";
+
+wireServerPorts(noClientPorts);
 
 const args = Deno.args;
 const RUNS = Math.max(1, Number(arg("-runs", "1")));

@@ -1,17 +1,14 @@
 /**
  * Thin C-API facade for the Quake PACK virtual filesystem (`COM_*`), owning
  * `defaultPakFs` (`src/fs/virtual_fs.ts`) wired to `comArgsState`,
- * `pak_prefetch`, `sys`, `audioPort`, and `userdata_port`.
+ * `pak_prefetch`, `sys`, and `userdata_port`.
  *
  * Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/common.c; Ironwail Quake/host_cmd.c; Quakespasm-Spiked Quake/common.c
  *
  * @module
  */
 
-import {
-  audioRegisterPort,
-  type PakFileRead,
-} from "../platform/ports/audio_port.ts";
+import { type PakFileRead } from "../platform/ports/audio_port.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
@@ -352,8 +349,3 @@ export function comAddPakSequence(
 ): Promise<number> {
   return defaultPakFs.addPakSequence(pak0Url, onProgress);
 }
-
-audioRegisterPort({
-  gameDirPakFile: comGameDirPakFile,
-  gameDirHasLoose: comGameDirHasLoose,
-});

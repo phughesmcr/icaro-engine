@@ -25,7 +25,7 @@ import { comCheckParm } from "../console/args.ts";
 import { comGetLooseFileBasePaths } from "../fs/game_files.ts";
 import { umxFindMusic } from "./umx.ts";
 import {
-  audioRegisterPort,
+  type AudioSoundPort,
   type SoundCallbacks,
 } from "../platform/ports/audio_port.ts";
 import { inputRegisterPort } from "../platform/ports/input_port.ts";
@@ -1274,7 +1274,8 @@ function sGetAudioContext(): AudioContext | null {
   return output !== null ? output.context : null;
 }
 
-audioRegisterPort({
+/** audioPort's members from the sound system, for a root with a client. */
+export const audioOutputPorts: AudioSoundPort = {
   conPrintf,
   conDPrintf,
   cmdAddCommand,
@@ -1292,7 +1293,7 @@ audioRegisterPort({
   getHiFreqLevel: sGetHiFreqLevel,
   getLoFreqLevel: sGetLoFreqLevel,
   umxFindMusic,
-});
+};
 
 inputRegisterPort({
   sBlockSound,

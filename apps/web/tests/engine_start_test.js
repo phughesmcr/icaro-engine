@@ -1,0 +1,28 @@
+// engine_start.ts installs the page's ports as the engine chunk loads, ahead
+// of engineStart, which mounts the player's paks through them. The wiring
+// snapshot calls compose.ts itself, so it can't see that call.
+import { assertStrictEquals } from "@std/assert";
+
+await import("../src/engine_start.ts");
+const { storagePort, userdataDriverRecord } = await import(
+  "../../../src/platform/ports/userdata_port.ts"
+);
+const { audioDriverRecord } = await import(
+  "../../../src/platform/ports/audio_port.ts"
+);
+const { comSetUserPaks } = await import("../../../src/fs/game_files.ts");
+const { userdataDriver } = await import(
+  "../../../src/platform/browser/userdata.ts"
+);
+const { cdAudioDriver } = await import(
+  "../../../src/platform/browser/audio/cd_audio.ts"
+);
+
+Deno.test("loading the engine chunk installs the page's ports", () => {
+  assertStrictEquals(storagePort.comSetUserPaks, comSetUserPaks);
+  assertStrictEquals(
+    userdataDriverRecord().openStore,
+    userdataDriver.openStore,
+  );
+  assertStrictEquals(audioDriverRecord(), cdAudioDriver);
+});
