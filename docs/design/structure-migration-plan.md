@@ -131,13 +131,17 @@ one home. Provisional names end here.
 - Gate: the content sweep (mods load and play) and the netplay baseline. Feel
   may change; record how in the PR.
 
-## Stage 6: contracts (behaviour, one PR each)
+## Stage 6: contracts (behaviour)
+
+One PR per step of [the stage 6 contracts](stage-6-contracts.md#prs-and-gates):
+six for the renderer, then one each for games, menus and audio.
 
 - Renderer takes a scene description rather than Quake structs; particle
   simulation moves to `fx/`.
 - Games register at runtime (`registerGame`) and own their content rules and
   products.
-- A UI port, so menus can be DOM as well as Quake 2D.
+- A UI port: the menu state the accessibility mirror reads. In-game menus stay
+  engine-drawn; only the launcher is DOM.
 - An audio output port, with WebAudio in `platform/browser`.
 
 ## Parallel track: Miski (its own repo and sessions)
