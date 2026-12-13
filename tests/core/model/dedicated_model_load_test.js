@@ -7,17 +7,17 @@
 import { assertEqual } from "../../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const types_mod = await import("../../../src/core/model/mod_types.ts");
-const model_mod = await import("../../../src/core/model/model.ts");
+await import("../../../src/render/world_surfaces.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.js"
 );
 TR_BindClient();
 const { comAddPack, comEnsureFile, comFindFile } = await import(
-  "../../../src/core/pak/pak.ts"
+  "../../../src/fs/game_files.ts"
 );
-const { GD_MAPS } = await import("../../../gamedata/game_data.ts");
+const { GD_MAPS } = await import("../../../src/platform/deno/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.js");
 
 // A two-frame, one-triangle MDL with a single 8x8 skin. Scale (2, 1, 0.5)

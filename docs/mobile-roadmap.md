@@ -124,6 +124,6 @@ Android phone in Chrome. On each:
 - switch from Wi-Fi to cellular in multiplayer;
 - in multiplayer, after a minute of moving, record what `netstats` prints on each
   device, `secs` included, reloading the page before another network
-  (`server/README.md`, "Network diagnostics");
+  (`apps/room-server/README.md`, "Network diagnostics");
 - pair a Bluetooth controller;
 - tap each menu item.

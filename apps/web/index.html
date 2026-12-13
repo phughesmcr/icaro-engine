@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+	<title>Icaro Engine</title>
+	<link rel="icon" type="image/svg+xml" href="static/icon.svg">
+	<link rel="apple-touch-icon" href="static/apple-touch-icon.png">
+	<!-- Share card. Crawlers do not run the game, so this is the whole post. Absolute image URL: X will not take a relative one. -->
+	<meta name="description" content="A web-native indie game engine. Play in the browser, or add your own pak files. A link joins a multiplayer room.">
+	<link rel="canonical" href="https://quake.anglezarke.games/">
+	<meta property="og:type" content="website">
+	<meta property="og:url" content="https://quake.anglezarke.games/">
+	<meta property="og:title" content="Icaro">
+	<meta property="og:description" content="A web-native indie game engine. Play in the browser, or add your own pak files. A link joins a multiplayer room.">
+	<meta property="og:image" content="https://quake.anglezarke.games/static/icon.png">
+	<meta property="og:image:type" content="image/png">
+	<meta property="og:image:width" content="512">
+	<meta property="og:image:height" content="512">
+	<meta property="og:image:alt" content="The Icaro mark: a sun above two raised wings.">
+	<meta name="twitter:card" content="summary">
+	<!-- Home Screen install: the only way to get fullscreen on iPhone -->
+	<link rel="manifest" href="manifest.webmanifest">
+	<link rel="alternate" type="text/plain" title="Notes for AI agents (llms.txt)" href="static/llms.txt">
+	<meta name="color-scheme" content="dark">
+	<meta name="theme-color" content="#000000">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="apple-mobile-web-app-title" content="Icaro">
+	<!-- splash: SPLASH_SCREENS in content/base/gen/launcher_art.js -->
+	<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/750x1334.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/1334x750.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1242x2208.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2208x1242.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1125x2436.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2436x1125.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/828x1792.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/1792x828.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1242x2688.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2688x1242.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1170x2532.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2532x1170.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1284x2778.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2778x1284.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1179x2556.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2556x1179.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1290x2796.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2796x1290.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1206x2622.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2622x1206.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1260x2736.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2736x1260.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="static/splash/1320x2868.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="static/splash/2868x1320.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/1488x2266.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2266x1488.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/1536x2048.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2048x1536.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/1620x2160.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2160x1620.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/1640x2360.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2360x1640.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/1668x2224.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2224x1668.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/1668x2388.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2388x1668.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/1668x2420.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2420x1668.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/2048x2732.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2732x2048.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="static/splash/2064x2752.png">
+	<link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="static/splash/2752x2064.png">
+	<!-- /splash -->
+	<style>
+		* {
+			margin: 0;
+			padding: 0;
+			box-sizing: border-box;
+		}
+		html, body {
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			background: #000;
+			color-scheme: dark;
+			overscroll-behavior: none;
+			-webkit-user-select: none;
+			user-select: none;
+			-webkit-tap-highlight-color: transparent;
+			-webkit-touch-callout: none;
+		}
+		canvas {
+			display: block;
+			position: fixed;
+			top: 0;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			width: 100%;
+			height: 100%;
+			touch-action: none;
+		}
+
+		/* The touch game controls are up: ENTER VR would cover the status bar */
+		body.touch-playing #xr-enter {
+			display: none;
+		}
+
+		#loading {
+			position: fixed;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 16px;
+			z-index: 100;
+			background: #000;
+			color: #f3ece0;
+			font-family: ui-sans-serif, system-ui, sans-serif;
+			/* Covers the canvas during the pak fetch, so a pinch lands here. */
+			touch-action: none;
+		}
+		/* Same mark as static/icon.svg, cropped to the sun and wings. */
+		.loading-mark {
+			width: 168px;
+			height: auto;
+		}
+		.loading-name {
+			font-size: 13px;
+			font-weight: 600;
+			line-height: 1;
+			letter-spacing: 0.46em;
+			text-indent: 0.46em;
+		}
+		.loading-line {
+			max-width: 22rem;
+			padding: 0 24px;
+			color: #9a9388;
+			font-size: 13px;
+			line-height: 1.45;
+			text-align: center;
+		}
+		#loading-progress {
+			-webkit-appearance: none;
+			appearance: none;
+			width: 200px;
+			height: 4px;
+			border: none;
+			background: #333;
+			color: #fff;
+		}
+		#loading-progress::-webkit-progress-bar {
+			background: #333;
+		}
+		#loading-progress::-webkit-progress-value {
+			background: #fff;
+		}
+		#loading-progress::-moz-progress-bar {
+			background: #fff;
+		}
+		@media (forced-colors: active) {
+			.loading-name, .loading-line { color: CanvasText; }
+			#loading-progress { background: Canvas; color: CanvasText; }
+			#loading-progress::-webkit-progress-bar { background: Canvas; }
+			#loading-progress::-webkit-progress-value { background: CanvasText; }
+			#loading-progress::-moz-progress-bar { background: CanvasText; }
+		}
+	</style>
+</head>
+<body>
+	<div id="loading">
+		<svg class="loading-mark" viewBox="48 92 416 328" aria-hidden="true">
+			<g transform="translate(0 36)">
+				<circle cx="256" cy="140" r="72" fill="#f2a531"/>
+				<g fill="#f3ece0">
+					<path d="M236 268 L60 176 L84 250 L112 244 L132 300 L162 294 L186 346 L236 372 Z"/>
+					<path d="M276 268 L452 176 L428 250 L400 244 L380 300 L350 294 L326 346 L276 372 Z"/>
+				</g>
+			</g>
+		</svg>
+		<p class="loading-name">ICARO</p>
+		<p class="loading-line">A web-native indie game engine. Play in the browser, or add your own pak files. A link joins a multiplayer room.</p>
+		<progress id="loading-progress" max="1" value="0" aria-label="Loading"></progress>
+	</div>
+	<!-- Vendored non-npm browser libraries (vendor/README.md).
+	Three.js is resolved from npm (three@0.187.0) by Vite (`deno task dev` /
+	`deno task client-build`). A version bump of vendored libraries must update
+	the integrity hashes: openssl dgst -sha384 -binary <file> | base64 -->
+	<script type="importmap">
+	{
+		"imports": {
+			"nipplejs": "../../vendor/nipplejs-1.0.4/index.mjs",
+			"@zip.js/zip.js": "../../vendor/zip.js-2.25.0/zip-core-external.min.js",
+			"libopenmpt": "../../vendor/chiptune3-0.8.10/libopenmpt.worklet.js"
+		},
+		"integrity": {
+			"../../vendor/nipplejs-1.0.4/index.mjs": "sha384-sP4d3WUC5/Oxigc4oCfGQM7mexU2cPqIkKIHEQmtgwScM0pBDsiaD34E2XbTvnC8",
+			"../../vendor/zip.js-2.25.0/zip-core-external.min.js": "sha384-pQylHD9EPBzBoXB+BBsJZm4VFH8tGQFbNeA3iEOGWcDQff7f1m2vJDp4ufJTHQEq",
+			"../../vendor/chiptune3-0.8.10/libopenmpt.worklet.js": "sha384-ABk0/BpnSdoSJxKzSgA4T9tpHPfQNve2gK9tcSwSdLOSZo/2iMav3/Vn+ojzO8tg"
+		}
+	}
+	</script>
+	<script type="module" src="src/main.ts"></script>
+</body>
+</html>

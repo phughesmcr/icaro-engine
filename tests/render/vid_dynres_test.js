@@ -1,9 +1,9 @@
-// Dynamic resolution controller (src/render/vid_dynres.ts), driven with
+// Dynamic resolution controller (src/render/dynamic_resolution.ts), driven with
 // synthetic
 // frame times: no renderer, no browser.
 
-// vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ)
-await import("../../src/render/gl_rsurf.ts");
+// video.ts alone hits a pre-existing import cycle (refresh.ts VRect TDZ)
+await import("../../src/render/world_surfaces.ts");
 const {
   dynresExpected,
   dynresNewState,
@@ -13,7 +13,7 @@ const {
   DYNRES_TOUCH_REFRESH,
   DYNRES_UP_DELAY,
   DYNRES_UP_DELAY_MAX,
-} = await import("../../src/render/vid_dynres.ts");
+} = await import("../../src/render/dynamic_resolution.ts");
 const { vidState } = await import("../../src/platform/vid_state.ts");
 
 /**
@@ -350,10 +350,10 @@ Deno.test("a reset keeps the level, the back-off and the refresh interval", () =
 });
 
 const { vidSetTestRenderer } = await import(
-  "../../src/platform/browser/vid.ts"
+  "../../src/platform/browser/video.ts"
 );
 const { vidDynResFrame, dynresState, vid_dynres } = await import(
-  "../../src/render/vid_dynres.ts"
+  "../../src/render/dynamic_resolution.ts"
 );
 
 /** A renderer stub that records setPixelRatio, with a DPR 2 window. */
@@ -380,7 +380,7 @@ function withRenderer(basescale, fn) {
 }
 
 Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
-  const vid = await import("../../src/platform/browser/vid.ts");
+  const vid = await import("../../src/platform/browser/video.ts");
   withRenderer(0.5, (r, calls) => {
     vid.vidSetDynamicScale(0.7);
     if (!near(vidState.vidRenderScale, 0.35)) throw new Error("product");
@@ -397,7 +397,7 @@ Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
 });
 
 Deno.test("VID_DynResFrame puts the full scale back when off or held", async () => {
-  const vid = await import("../../src/platform/browser/vid.ts");
+  const vid = await import("../../src/platform/browser/video.ts");
   withRenderer(1, (_r, calls) => {
     vid_dynres.value = 0;
     vidDynResFrame(72, false, 1);

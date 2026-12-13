@@ -5,7 +5,7 @@
 // (id1's pak0.pak and pak1.pak), a mission pack or the 2021 rerelease is
 // copied from a file picker into this browser's storage, on this device only,
 // and mounted at the next start in place of the URL the game would fetch (see
-// comSetUserPaks in pak.ts). id's data must never be hosted (the site serves
+// comSetUserPaks in game_files.ts). id's data must never be hosted (the site serves
 // LibreQuake alone), so this is the only way to play it from the public site,
 // and on a phone, which has no static/ folder to copy files into. Saves,
 // configs and demos can be exported and imported too, since a phone has no
@@ -19,8 +19,8 @@
 // write a file there from the page (FileSystemFileHandle.createWritable), else
 // IndexedDB, which keeps a Blob without reading it into memory. Either way a
 // pak is read back through Blob.slice. Nothing here touches window, document
-// or navigator at import time: the server and the tests import pak.ts and
-// cl_demo.ts, which import this.
+// or navigator at import time: the server and the tests import game_files.ts and
+// demo.ts, which import this.
 //
 // LibreQuake, the game's standard content (src/platform/browser/librequake.ts),
 // is kept in the
@@ -69,7 +69,7 @@ const OPFS_DIR = "icaro-userdata";
 const IDB_NAME = "icaro-userdata";
 const IDB_STORE = "files";
 
-// Store keys: a pak's is the URL src/app/main.ts would fetch it from (lower case), a
+// Store keys: a pak's is the URL apps/web/src/main.ts would fetch it from (lower case), a
 // demo's "demos/<name>.dem"
 const DEMO_PREFIX = "demos/";
 
@@ -121,7 +121,7 @@ interface UDPakClass {
 /** A game udPlayOptions offers */
 export interface UDPlayOption {
   label: string;
-  /** the query string src/app/main.ts starts it with */
+  /** the query string apps/web/src/main.ts starts it with */
   query: string;
 }
 
@@ -181,7 +181,7 @@ export function udClassifyPak(names: ReadonlySet<string>): UDPakClass | null {
   return null;
 }
 
-/** The store key, and so the URL src/app/main.ts fetches, of a pak in dir. */
+/** The store key, and so the URL apps/web/src/main.ts fetches, of a pak in dir. */
 export function udPakKey(dir: string): string {
   if (dir === "id1/pak0") return "static/pak0.pak";
   const name = dir === "id1" ? "pak1.pak" : "pak0.pak";
@@ -230,9 +230,9 @@ const UD_PAK_NAME = /^pak(0|[1-9]\d?)\.pak$/;
 
 /**
  * The games a set of stored keys can start, each { label, query } with the
- * query string for src/app/main.ts. A rerelease add-on needs the rerelease's id1.
+ * query string for apps/web/src/main.ts. A rerelease add-on needs the rerelease's id1.
  * id's own data is ?base=id1, since a launch without ?base plays the content
- * the intro last started (src/platform/browser/intro.ts). Quake and the mission
+ * the intro last started (apps/web/src/intro.ts). Quake and the mission
  * packs need
  * id1's pak0.pak (every mission pack loads id1 under its own files), so
  * without it only LibreQuake and the rerelease are offered. A mod is offered
@@ -475,8 +475,8 @@ export function udOpenStore(): Promise<StorageStore | null> {
 }
 
 /**
- * Called by src/app/main.ts before the paks load: hands the stored paks and loose
- * files to pak.ts, the stored CD tracks to cd_audio.ts, and adds the stored
+ * Called by apps/web/src/main.ts before the paks load: hands the stored paks and loose
+ * files to game_files.ts, the stored CD tracks to cd_audio.ts, and adds the stored
  * demos as loose files. Never throws: without storage, or with a store it
  * can't read, the game starts with the server's data. store stands in for
  * the browser's in tests.
@@ -916,7 +916,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   play.className = "ud-row";
   for (const opt of udPlayOptions(keys)) {
     udButton(opt.label, play, () => {
-      // a plain launch plays this from now on (src/platform/browser/intro.ts)
+      // a plain launch plays this from now on (apps/web/src/intro.ts)
       const base = new URLSearchParams(opt.query).get("base");
       if (base === "librequake" || base === "id1") udRememberChoice(base);
       location.href = udLaunchURL(
@@ -1124,7 +1124,7 @@ function udOpenLauncher(): void {
   location.href = udLauncherURL(location.pathname, location.search);
 }
 
-/** Registers menu_gamedata and menu_launcher (src/app/main.ts, after hostInit). */
+/** Registers menu_gamedata and menu_launcher (apps/web/src/main.ts, after hostInit). */
 export function udInit(): void {
   cmdAddCommand("menu_gamedata", udOpenPanel);
   cmdAddCommand("menu_launcher", udOpenLauncher);

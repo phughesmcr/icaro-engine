@@ -1,5 +1,5 @@
 # Import edges that break the layer rule today, and Quake names in the code
-# of src/core/ and src/render/ (tools/layer_graph.js).
+# of core and render code (tools/layer_graph.js).
 # Written by `deno task layers --update`; don't edit by hand.
 # tools/tests/layer_graph_test.js fails if one is added to or gone from
 # this list; each step of docs/architecture-plan.md lowers it.

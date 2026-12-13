@@ -1,5 +1,5 @@
-// src/core/agent/agent_rl.ts rl tier over the headless host (through
-// server/agent_mcp.ts),
+// apps/headless/agent/reinforcement.ts rl tier over the headless host (through
+// apps/headless/agent_mcp.ts),
 // on LibreQuake (lq_e1m1, and lq_e1m2 where a grunt is needed): the layout,
 // the vector's contents, the reward and episode ends, and determinism under a
 // seed.
@@ -23,17 +23,17 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
   RL_REWARD,
-} from "../../../src/core/agent/agent.ts";
-import { cbufAddText } from "../../../src/core/console/cmd.ts";
-import { prEdictNum, prGetString } from "../../../src/core/progs/progs.ts";
-import { sv } from "../../../src/core/server/server.ts";
-import { svLinkEdict } from "../../../src/core/server/world.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
-import { scrState } from "../../../src/core/draw/scr_state.ts";
-import { rRefdef } from "../../../src/core/draw/render.ts";
-import { GD_MAPS } from "../../../gamedata/game_data.ts";
-import { gameClientState } from "../../../src/core/game/game_client.ts";
-import { quakeClientGame } from "../../../src/games/quake/cl_game.ts";
+} from "../../../apps/headless/agent/api.ts";
+import { cbufAddText } from "../../../src/console/cmd.ts";
+import { prEdictNum, prGetString } from "../../../src/vm/progs.ts";
+import { sv } from "../../../src/host/server_defs.ts";
+import { svLinkEdict } from "../../../src/server/world.ts";
+import { clState } from "../../../src/client/client_state.ts";
+import { scrState } from "../../../src/ui/screen_state.ts";
+import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { gameClientState } from "../../../src/host/game_client.ts";
+import { quakeClientGame } from "../../../src/games/quake/client.ts";
 
 // rl_spec used to be a constant. It now reads the bound game, and the first
 // assertion runs before the MCP host has started, so install Quake's here.

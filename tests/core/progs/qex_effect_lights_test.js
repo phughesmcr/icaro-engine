@@ -5,23 +5,19 @@
 // and 128 red.
 
 import { assert } from "../../support/assert.js";
-import {
-  EF_BLUE,
-  EF_DIMLIGHT,
-  EF_RED,
-} from "../../../src/core/model/mod_types.ts";
-import { SizeBuf } from "../../../src/core/common/common.ts";
+import { EF_BLUE, EF_DIMLIGHT, EF_RED } from "../../../src/sim/model/types.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
 import {
   DDef,
   DEF_SAVEGLOBAL,
   ev_float,
   ev_string,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prAllocEdicts,
   prFindSupportedEffects,
-} from "../../../src/core/progs/pr_edict.ts";
-import { prSetStringsData } from "../../../src/core/progs/progs.ts";
+} from "../../../src/vm/edict.ts";
+import { prSetStringsData } from "../../../src/vm/progs.ts";
 import {
   Client,
   EF_QEX_CANDLELIGHT,
@@ -29,35 +25,32 @@ import {
   EF_QEX_QUADLIGHT,
   sv,
   svs,
-} from "../../../src/core/server/server.ts";
+} from "../../../src/host/server_defs.ts";
 import { ENTALPHA_ZERO } from "../../../src/games/shared/protocol.ts";
 import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
-} from "../../../src/core/server/sv_main.ts";
-import {
-  EdictFieldAccessor,
-  qcvm,
-} from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/server/sv_main.ts";
+import { EdictFieldAccessor, qcvm } from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const { clColorEffectLights, clRelinkEntities } = await import(
-  "../../../src/core/client/cl_main.ts"
+  "../../../src/client/cl_main.ts"
 );
 const { clAllocDlight } = await import(
-  "../../../src/core/client/cl_slots.ts"
+  "../../../src/client/slots.ts"
 );
 const { cl, cls, clDlights } = await import(
-  "../../../src/core/client/client.ts"
+  "../../../src/client/session.ts"
 );
 const {
   clResetPrediction,
   clSetValidSequence,
   clSetServerSequence,
   clGetEntityFrame,
-} = await import("../../../src/core/client/cl_pred.ts");
+} = await import("../../../src/client/predict/cl_pred.ts");
 
 const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
 

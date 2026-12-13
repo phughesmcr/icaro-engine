@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The fallback of src/render/three_batched_mesh.ts when three.js's BatchedMesh
+// The fallback of src/render/batched_mesh.ts when three.js's BatchedMesh
 // internals don't match: one warning, and batches keep three.js's own draw
 // list. Its own file because the adapter captures the stock update at import
 // and memoises its verdict, so the prototype is broken before it loads.
@@ -32,7 +32,7 @@ Deno.test("a renamed BatchedMesh update warns once and leaves batches unmerged",
     console.warn = (...args) => warnings.push(args.join(" "));
 
     const { rMergeBatchDraws } = await import(
-      "../../src/render/gl_world_batch.ts"
+      "../../src/render/world_batch.ts"
     );
     const batch = triangleBatch(3);
     assertEqual(rMergeBatchDraws(batch), false, "the merge is not installed");

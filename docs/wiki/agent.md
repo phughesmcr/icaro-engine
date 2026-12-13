@@ -5,14 +5,14 @@ for building the engine itself. All of it is Icaro's own.
 
 ## In the code
 
-- `src/core/agent/`: the API (`agent.ts` re-exports it), macros, the walk
-  graph, the `rl` tier.
-- `src/app/headless_host.ts`: the game under Deno with no rendering.
-- `server/agent_mcp.ts` and `agent_mcp_http.ts`: the MCP server.
-- `src/platform/browser/webmcp.ts`; `tools/agent/` (Gymnasium, nav builder).
-- `src/app/dev/` and `tools/dev/`: the developer tools.
-- Tests: `tests/core/agent/`, `tests/app/dev/`, `server/tests/`,
-  `tools/tests/`.
+- `apps/headless/agent/`: the API (`api.ts`), macros, the walk graph, the `rl`
+  tier.
+- `apps/headless/host.ts`: the game under Deno with no rendering.
+- `apps/headless/agent_mcp.ts` and `agent_mcp_http.ts`: the MCP server.
+- `apps/web/src/webmcp.ts`; `tools/agent/` (Gymnasium, nav builder).
+- `apps/headless/dev/` and `tools/dev/`: the developer tools.
+- Tests: `tests/core/agent/`, `tests/app/dev/`, `apps/headless/tests/`,
+  `apps/room-server/tests/`, `tools/tests/`.
 
 ## Features
 
@@ -30,7 +30,7 @@ for building the engine itself. All of it is Icaro's own.
 | WebMCP tools (`webmcp 1`) | done | off by default; no URL or remote server can set it |
 | `llms.txt` | done | #556 |
 | Fair-play benchmark profile | missing | `attack` aims for the agent |
-| Rerelease `.nav` loader | done | the parser, `src/core/model/kex_nav.ts`; the server loads the map's graph at spawn into `sv.nav`, ties its edicts to entities and builds a nearest-node grid, `src/core/server/sv_nav.ts`; nothing reads it until `ex_walkpathtogoal` ([design](../design/rerelease-bots-nav.md)); #1037, #1052 |
+| Rerelease `.nav` loader | done | the parser, `src/fs/nav/kex_nav.ts`; the server loads the map's graph at spawn into `sv.nav`, ties its edicts to entities and builds a nearest-node grid, `src/server/nav_graph.ts`; nothing reads it until `ex_walkpathtogoal` ([design](../design/rerelease-bots-nav.md)); #1037, #1052 |
 | MCP App view | missing | |
 | Scripted dev sessions, headless or browser | done | `deno task dev-run`, `dev-tour`; #516, #523 |
 | Dev MCP server; inspect cvars, edicts and views | done | `deno task dev-mcp`; #514, #542; `open`'s `checkout` runs a worktree's code (#1009) |

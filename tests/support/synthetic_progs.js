@@ -9,7 +9,7 @@ import {
   PROG_SECONDARYVERSION16,
   PROG_SECONDARYVERSION32,
   PROG_VERSION,
-} from "../../src/core/progs/pr_comp.ts";
+} from "../../src/vm/opcodes.ts";
 
 /** The first global slot past the system globals (progdefs.h globalvars_t) */
 const FIRST_FREE_GLOBAL = 128;

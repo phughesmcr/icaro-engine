@@ -1,32 +1,32 @@
-// gl_rlight.ts: lightmaps, light styles and dynamic lights.
+// dynamic_light.ts: lightmaps, light styles and dynamic lights.
 import { assertEqual, assertNear } from "../support/assert.js";
-import { rState } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/render_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_brush = await import("../../src/render/gl_brush.ts");
-const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
-const glquake = await import("../../src/render/glquake.ts");
+await import("../../src/render/world_surfaces.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_brush = await import("../../src/render/brush_draw.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
+const glquake = await import("../../src/render/definitions.ts");
 await import("../../src/render/gl_rmain.ts");
-const mod_types = await import("../../src/core/model/mod_types.ts");
-const gl_rlight = await import("../../src/render/gl_rlight.ts");
-const engine_defs = await import("../../src/core/common/engine_defs.ts");
-const cl_frame = await import("../../src/core/client/cl_frame.ts");
+const mod_types = await import("../../src/sim/model/types.ts");
+const gl_rlight = await import("../../src/render/dynamic_light.ts");
+const engine_defs = await import("../../src/sim/engine_defs.ts");
+const cl_frame = await import("../../src/client/frame.ts");
 const THREE = await import("three");
-const { cl, clDlights } = await import("../../src/core/client/client.ts");
-const { rOrigin } = await import("../../src/core/draw/render.ts");
+const { cl, clDlights } = await import("../../src/client/session.ts");
+const { rOrigin } = await import("../../src/render/frontend/refresh.ts");
 const { TR_BindClient, clFrame, clWorld } = await import(
   "../support/render_bind.js"
 );
 const { TL_PlaneData } = await import("../support/lightmap_sample.js");
 TR_BindClient();
-const { r_dynamic } = await import("../../src/render/glquake.ts");
+const { r_dynamic } = await import("../../src/render/definitions.ts");
 const { cvarRegisterVariable, cvarWriteVariables } = await import(
-  "../../src/core/console/cvar.ts"
+  "../../src/console/cvar.ts"
 );
-const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
-const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
+const { cmdExecuteString } = await import("../../src/console/cmd.ts");
+const { srcCommand } = await import("../../src/console/cmd_state.ts");
 
 // A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
 // s along y and t along z: the fields rMarkLights reads.

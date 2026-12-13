@@ -4,35 +4,36 @@
 // host.c.
 
 import { assertEqual } from "../../support/assert.js";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-const common = await import("../../../src/core/common/common.ts");
+import { serverContext } from "../../../src/host/services.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+const argsModule = await import("../../../src/console/args.ts");
+const print = await import("../../../src/console/print.ts");
 const { quakeContent } = await import("../../../src/games/quake/content.ts");
-common.comSetContent(quakeContent);
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+argsModule.comSetContent(quakeContent);
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const progs = await import("../../../src/core/progs/progs.ts");
-const server = await import("../../../src/core/server/server.ts");
-const client = await import("../../../src/core/client/client.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-await import("../../../src/core/client/view.ts");
-const sv_phys = await import("../../../src/core/server/sv_phys.ts");
-const phys_cvars = await import("../../../src/core/common/phys_cvars.ts");
-const types_mod = await import("../../../src/core/model/mod_types.ts");
-const shared_mod = await import("../../../src/core/model/mod_shared.ts");
-const host = await import("../../../src/core/host/host.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+const progs = await import("../../../src/vm/progs.ts");
+const server = await import("../../../src/host/server_defs.ts");
+const client = await import("../../../src/client/session.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+await import("../../../src/client/view/view.ts");
+const sv_phys = await import("../../../src/server/sv_phys.ts");
+const phys_cvars = await import("../../../src/sim/phys_cvars.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
+const shared_mod = await import("../../../src/sim/model/known.ts");
+const host = await import("../../../src/server/host_frame.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 
 // Collects conPrintf output, formatted the way console.ts does
 const printed = [];
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -268,9 +269,9 @@ Deno.test("serverprofile prints the average frame time every 1000 frames", () =>
 // and common.c. The game data is synthetic: <dir>/id1, two mod directories and
 // one without a pak0.pak.
 
-const pak = await import("../../../src/core/pak/pak.ts");
+const pak = await import("../../../src/fs/game_files.ts");
 const { comArgsState } = await import(
-  "../../../src/core/common/com_args_state.ts"
+  "../../../src/console/args_state.ts"
 );
 
 // A pak of [name, length] entries, all zeros
@@ -327,7 +328,7 @@ async function withGame(registered, fn) {
   const argv = comArgsState.comArgv;
   const oldRegistered = comArgsState.registered;
   const switches = [];
-  common.comInitArgv(["quake", "-game", "mymod"]);
+  argsModule.comInitArgv(["quake", "-game", "mymod"]);
   comArgsState.registered = new cvar_registry.Cvar("registered", registered);
   comArgsState.registered.value = Number(registered);
   host_cmd.hostSetGameSwitcher((dirs) => switches.push(dirs));
@@ -336,7 +337,7 @@ async function withGame(registered, fn) {
   } finally {
     host_cmd.hostSetGameSwitcher(null);
     comArgsState.registered = oldRegistered;
-    common.comInitArgv(argv ?? []);
+    argsModule.comInitArgv(argv ?? []);
   }
 }
 
@@ -451,7 +452,7 @@ Deno.test("path prints each game directory above its paks, first searched first 
 Deno.test("game with no argument prints the current game (COM_Game_f)", async () => {
   await withGame("1", () => {
     assertEqual(run("game"), '"game" is "mymod"\n', "-game");
-    common.comInitArgv(["quake"]);
+    argsModule.comInitArgv(["quake"]);
     assertEqual(run("game"), '"game" is "id1"\n', "no game directory");
   });
 });
@@ -461,10 +462,10 @@ Deno.test("game needs no registered version when the content has none", async ()
     const shareware = "Mods need the registered version.";
     assertEqual(host_cmd.hostGameSwitchRefusal(), shareware, "Quake's");
     try {
-      common.comSetContent({ ...quakeContent, registeredPic: null });
+      argsModule.comSetContent({ ...quakeContent, registeredPic: null });
       assertEqual(host_cmd.hostGameSwitchRefusal(), null, "no picture");
     } finally {
-      common.comSetContent(quakeContent);
+      argsModule.comSetContent(quakeContent);
     }
   });
 });

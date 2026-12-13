@@ -1,16 +1,16 @@
-// gl_screenwarp.ts: when r_waterwarp warps the view, the FOV wobble, and the
+// screen_warp.ts: when r_waterwarp warps the view, the FOV wobble, and the
 // pass the warp draws in.
 import { assertEqual, assertNear } from "../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
-const screenwarp = await import("../../src/render/gl_screenwarp.ts");
-const postprocess = await import("../../src/render/gl_postprocess.ts");
-const bspfile = await import("../../src/core/model/bspfile.ts");
-const { r_waterwarp } = await import("../../src/core/draw/render.ts");
-const { rBound } = await import("../../src/core/draw/r_bind.ts");
-const { rState } = await import("../../src/render/r_state.ts");
-const { gl_polyblend } = await import("../../src/render/glquake.ts");
+await import("../../src/render/world_surfaces.ts");
+const screenwarp = await import("../../src/render/screen_warp.ts");
+const postprocess = await import("../../src/render/post_process.ts");
+const bspfile = await import("../../src/sim/model/bspfile.ts");
+const { r_waterwarp } = await import("../../src/render/frontend/refresh.ts");
+const { rBound } = await import("../../src/platform/ports/scene_bind.ts");
+const { rState } = await import("../../src/render/render_state.ts");
+const { gl_polyblend } = await import("../../src/render/definitions.ts");
 const { vidState } = await import("../../src/platform/vid_state.ts");
 
 Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {

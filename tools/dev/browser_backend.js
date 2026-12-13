@@ -19,7 +19,7 @@ import process from "node:process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { DataDir_Get } from "../../gamedata/data_dir.ts";
+import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { Dev_Checkout } from "./checkout.js";
 import { Dev_DecodePng } from "./diff.js";
@@ -139,7 +139,7 @@ export function Dev_BrowserOptions(options) {
 
 /**
  * What the server must have for a base and game directory: of each list, one
- * file. A game directory needs no pak0.pak (pak_fs.ts gameDirPathExists).
+ * file. A game directory needs no pak0.pak (virtual_fs.ts gameDirPathExists).
  */
 export function Dev_ContentFiles(base, game) {
   // url_config.ts urlCfgBaseDirs: id's data is static/ itself
@@ -221,7 +221,7 @@ let lib = null; // tools/browser/lib.js
 let browser = null;
 let page = null;
 let stop_server = null;
-// whether the tree being served has src/app/dev/view.ts: a ref from before it
+// whether the tree being served has apps/headless/dev/view.ts: a ref from before it
 // still gets shot, with no freeze
 let has_view = false;
 let closing = false;
@@ -337,7 +337,7 @@ async function open(options, dir) {
   }
 
   const root = await serve(opts, dir, DataDir_Get());
-  has_view = existsSync(join(root, "src/app/dev/view.ts"));
+  has_view = existsSync(join(root, "apps/headless/dev/view.ts"));
 
   await Dev_RequirePaks(lib.ORIGIN, opts.base, opts.game);
 
@@ -391,7 +391,7 @@ async function open(options, dir) {
     );
   }
   const mounted = await page.evaluate(async () => {
-    const pak = await import(globalThis.__icaroDevSrc + "core/pak/pak.ts");
+    const pak = await import(globalThis.__icaroDevSrc + "fs/game_files.ts");
     return pak.comMounts().searchpath.map((p) => p.path ?? p.pack.filename);
   });
   Dev_CheckMounted(mounted, opts.base, opts.game);
@@ -436,14 +436,14 @@ async function evaluate([source, ...rest]) {
 
 // Draws the screen as it stands now, without a tic, through view.ts so that a
 // freeze holds. Lockstep's tics run in one task, so a level's pipeline warm-up
-// (gl_warmup.ts), which holds the loading plaque over the view, may not have
+// (warmup.ts), which holds the loading plaque over the view, may not have
 // ended yet. A plaque left up without a warm-up (one that never started)
 // still hides the view, and lockstep's clock never reaches the engine's minute
 // that drops it, so that wait gives up after 5 s and shoots the plaque.
 async function redraw(has_view) {
   const src = globalThis.__icaroDevSrc;
   const warmup = await import(src + "render/gl_warmup.ts");
-  const { scrState } = await import(src + "core/draw/scr_state.ts");
+  const { scrState } = await import(src + "ui/screen_state.ts");
   const deadline = performance.now() + 5000;
   while (
     warmup.rWarmupPending() === true ||
@@ -454,11 +454,13 @@ async function redraw(has_view) {
   }
   await new Promise((done) => requestAnimationFrame(done));
   if (has_view === true) {
-    const view = await import(globalThis.__icaroDevSrc + "app/dev/view.ts");
+    const view = await import(
+      globalThis.__icaroDevSrc + "../apps/headless/dev/view.ts"
+    );
     view.draw();
   } else {
     const screen = await import(
-      globalThis.__icaroDevSrc + "core/draw/gl_screen.ts"
+      globalThis.__icaroDevSrc + "ui/gl_screen.ts"
     );
     screen.scrUpdateScreen();
   }
@@ -575,7 +577,7 @@ async function serveOnly(dir, ref) {
   let origin = "";
   try {
     origin = lib.ORIGIN;
-    const response = await fetch(origin + "/src/app/main.ts");
+    const response = await fetch(origin + "/src/main.ts");
     status = response.status;
     await response.body?.cancel();
   } finally {

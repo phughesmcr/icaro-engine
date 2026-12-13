@@ -13,7 +13,7 @@ import {
   dev_tour_failed,
   dev_tour_judge,
 } from "../dev/tour.ts";
-import { GD_BASE_MAPS, GD_MAPS } from "../../gamedata/game_data.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../../src/platform/deno/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 

@@ -3,13 +3,13 @@
 // (docs/archive/architecture-plan-2026-11.md step 11, P2).
 // Owns the K_* keycodes and key destination constants (re-exported by keys.ts),
 // the engine hooks called by browser input/touch/editor modules, and the driver
-// functions called by game modules (agent.ts, cl_input.ts, cl_main.ts, menu.ts).
+// functions called by game modules (api.ts, input.ts, cl_main.ts, menu.ts).
 
 import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
-import type { Usercmd } from "../../core/client/client.ts";
-import type { Cvar } from "../../core/console/cvar_registry.ts";
-import type { Model } from "../../core/model/mod_types.ts";
+import type { Usercmd } from "../../client/session.ts";
+import type { Cvar } from "../../console/cvar_registry.ts";
+import type { Model } from "../../sim/model/types.ts";
 import { portRegister } from "./port_register.ts";
 
 interface CvarValueRef {
@@ -37,7 +37,7 @@ interface InputClientStaticLike {
 }
 
 /**
- * The slice of the tab's local server they read (core/host/local_server.ts
+ * The slice of the tab's local server they read (src/host/local_server.ts
  * LocalServer): sv.active and svs.maxclients
  */
 interface InputServerLike {
@@ -99,7 +99,7 @@ interface InputPort {
   ) => void;
   sbarGetFootprint: () => FootprintRect[];
   vStopPitchDrift: () => void;
-  // the client's program (core/client/cl_csqc_input.ts)
+  // the client's program (src/client/csqc/input.ts)
   /**
    * CSQC_InputEvent for the mouse: (CSIE_MOUSEDELTA, dx, dy) or
    * (CSIE_MOUSEABS, x, y, width, height), the latter the cursor's CSS pixels
@@ -590,7 +590,7 @@ export function touchExitFullscreen(): void {
   _driver.touchExitFullscreen();
 }
 
-/** True while the touch menu overlay is up (menu_draw.ts touch-fit scale). */
+/** True while the touch menu overlay is up (draw.ts touch-fit scale). */
 export function touchMenuShown(): boolean {
   return _driver.touchMenuShown();
 }

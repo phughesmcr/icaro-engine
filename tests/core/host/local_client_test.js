@@ -1,20 +1,20 @@
-// localClient() (src/core/host/local_client.ts): what the server and the save
+// localClient() (src/host/local_player.ts): what the server and the save
 // code read of the player at this machine.
 
 import { assertEqual } from "../../support/assert.js";
 
 const { localClient, setLocalClient } = await import(
-  "../../../src/core/host/local_client.ts"
+  "../../../src/host/local_player.ts"
 );
 const { clientHostState } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
-const { keyState } = await import("../../../src/core/keys/key_state.ts");
+const { keyState } = await import("../../../src/console/keys/key_state.ts");
 const { key_game, key_console } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS } = await import(
-  "../../../src/core/common/engine_defs.ts"
+  "../../../src/sim/engine_defs.ts"
 );
 
 function withClient(host, fn) {

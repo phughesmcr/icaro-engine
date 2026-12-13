@@ -1,10 +1,10 @@
-// A starter game on Icaro's base: what this game adds to base/qc/
+// A starter game on Icaro's base: what this game adds to content/base/qc/
 // (GPL-2.0-or-later, written for Icaro). progs.src compiles it after the
 // base's files, so it can use their definitions.
 
 // The base's defs.qc declares only the builtins the base calls; a game
 // declares the others it needs, with the engine's numbers
-// (src/core/server/pr_cmds.ts).
+// (src/server/builtins/pr_cmds.ts).
 void(entity client, string s) centerprint = #73;
 
 /*

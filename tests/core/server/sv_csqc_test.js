@@ -1,21 +1,20 @@
-// sv_csqc.ts: CSQC entities (SendEntity, SendFlags, pvsflags), the masks and
+// csqc.ts: CSQC entities (SendEntity, SendFlags, pvsflags), the masks and
 // frames that resend what a lost datagram carried, enablecsqc, and the sized
 // svcdp_csqcentities the client skips. The progs are built by
 // synthetic_progs.js; its SendEntity calls a builtin that this file's `plan`
 // answers, writing to MSG_ENTITY as QuakeC's WriteByte does.
 
 import { assert, assertEqual } from "../../support/assert.js";
+import { msgBeginReading } from "../../../src/net/msg.ts";
 import {
-  msgBeginReading,
   msgWriteByte,
   msgWriteFloat,
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-  SizeBuf,
-  szClear,
-} from "../../../src/core/common/common.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+} from "../../../src/net/msg_io.ts";
+import { SizeBuf, szClear } from "../../../src/net/sizebuf.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -31,24 +30,24 @@ import {
   OP_CALL2,
   OP_RETURN,
   OP_STORE_F,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   edFindFunctionIndex,
   prAllocEdicts,
   prExtfields,
   prExtfuncs,
   prLoadProgs,
-} from "../../../src/core/progs/pr_edict.ts";
-import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
-import { prProfile } from "../../../src/core/progs/progs.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/vm/edict.ts";
+import { prInitBuiltins } from "../../../src/server/builtins/pr_cmds.ts";
+import { prProfile } from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
 import {
   Client,
   sv,
   svCsqcEntityBuffer,
   svs,
-} from "../../../src/core/server/server.ts";
+} from "../../../src/host/server_defs.ts";
 import {
   PVSF_IGNOREPVS,
   PVSF_NOREMOVE,
@@ -61,25 +60,22 @@ import {
   svCsqcReset,
   svCsqcSnapshot,
   svCsqcWriteEntities,
-} from "../../../src/core/server/sv_csqc.ts";
-import { svWriteEntitiesToClient } from "../../../src/core/server/sv_main.ts";
+} from "../../../src/server/csqc.ts";
+import { svWriteEntitiesToClient } from "../../../src/server/sv_main.ts";
 import {
   CSQC_ENT_LONG,
   CSQC_ENT_REMOVE,
   PE_UPDATE_BACKUP,
   svcdp_csqcentities,
-} from "../../../src/core/common/protocol_defs.ts";
+} from "../../../src/net/protocol/protocol_defs.ts";
 import { svc_nop } from "../../../src/games/shared/protocol.ts";
 import {
   prEdictToProg,
   prGetString,
   prSetStringsData,
-} from "../../../src/core/progs/progs.ts";
-import {
-  svParsePacket,
-  svReadQcRequest,
-} from "../../../src/core/server/sv_user.ts";
-import { QCREQUEST_UINT32 } from "../../../src/core/common/protocol_defs.ts";
+} from "../../../src/vm/progs.ts";
+import { svParsePacket, svReadQcRequest } from "../../../src/server/player.ts";
+import { QCREQUEST_UINT32 } from "../../../src/net/protocol/protocol_defs.ts";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 
 const CRC = 5927;
@@ -563,9 +559,9 @@ Deno.test("a client that takes CSQC entities gets them as updates and not as pac
 
 Deno.test("PROTOCOL_ICARO's client skips the list by its lengths and reads on", async () => {
   const { clParseServerMessage } = await import(
-    "../../../src/core/client/cl_parse.ts"
+    "../../../src/client/net/cl_parse.ts"
   );
-  const net_framing = await import("../../../src/platform/net/net_framing.ts");
+  const net_framing = await import("../../../src/net/framing.ts");
   withCsqcServer(({ client, progs, edicts }) => {
     svCsqcEnable(client, true);
     makeCsqc(progs, edicts[2], 0);
@@ -613,11 +609,11 @@ Deno.test("PROTOCOL_ICARO's client skips the list by its lengths and reads on", 
 
 Deno.test("the client hands the server's updates and removes to CSQC's hooks, each with its own bytes", async () => {
   const { clParseServerMessage } = await import(
-    "../../../src/core/client/cl_parse.ts"
+    "../../../src/client/net/cl_parse.ts"
   );
-  const { clState } = await import("../../../src/core/client/cl_state.ts");
-  const { msgReadByte } = await import("../../../src/core/common/common.ts");
-  const net_framing = await import("../../../src/platform/net/net_framing.ts");
+  const { clState } = await import("../../../src/client/client_state.ts");
+  const { msgReadByte } = await import("../../../src/net/msg.ts");
+  const net_framing = await import("../../../src/net/framing.ts");
   const seen = [];
   const savedHooks = [clState.csqcEntUpdate, clState.csqcEntRemove];
   clState.csqcEntUpdate = (entnum) => {
@@ -673,14 +669,14 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
  * vis, so every entity is in the PVS. body gets the datagrams sent.
  */
 async function withSendingServer(canSend, body) {
-  const net = await import("../../../src/core/net/net.ts");
+  const net = await import("../../../src/net/socket.ts");
   const { svSendClientMessages } = await import(
-    "../../../src/core/server/sv_main.ts"
+    "../../../src/server/sv_main.ts"
   );
   const { svCheckMovevars } = await import(
-    "../../../src/core/server/sv_main.ts"
+    "../../../src/server/sv_main.ts"
   );
-  const { hostState } = await import("../../../src/core/host/host_state.ts");
+  const { hostState } = await import("../../../src/host/host_state.ts");
   const driverIndex = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[driverIndex];
   const savedHostClient = hostState.hostClient;

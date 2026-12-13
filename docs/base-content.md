@@ -21,9 +21,9 @@ have the same QuakeC profile, so it uses Quake's file formats, palette and `prog
 The maintainer's answers to the first draft's questions. The rest of this doc
 follows them.
 
-- **Deploying the pak: yes.** Icaro's own base pak, built from `base/` and may
+- **Deploying the pak: yes.** Icaro's own base pak, built from `content/base/` and may
   be deployed publicly. The step that first deploys it (step 9) amends
-  AGENTS.md's pak rule and `web/build/build.js`. The ban on committing
+  AGENTS.md's pak rule and `tools/client-build/build.js`. The ban on committing
   `.pak` files stays.
 - **The intro page gets a `-basedir` setting**, so a player or developer can
   choose the basedir, for usability and testing (step 11). Which basedir a first
@@ -44,11 +44,11 @@ follows them.
 
 - **`progs.dat`: QuakeC, compiled at build time, no committed binary.**
   (Superseded the same day: Decisions, 2026-12-03, later.) Icaro's own QuakeC is
-  in `base/qc/`. `deno task base-build` and the tests that need the game's progs
+  in `content/base/qc/`. `deno task base-build` and the tests that need the game's progs
   compile it with whatever QuakeC compiler is at hand (`$FTEQCC`, else
   `<data>/fteqcc`) and pack the result; nothing compiled is committed. No
   compiler version is pinned: the pak's bytes depend on the compiler, so the pak
-  has no pinned size or SHA-256 either, and `pak.ts` exempts Icaro's pak from
+  has no pinned size or SHA-256 either, and `game_files.ts` exempts Icaro's pak from
   the modified check by a marker file inside it. The tests that need a compiler
   skip with a message when there is none, and CI has none (how it could get one
   is under `progs.dat` below).
@@ -65,11 +65,11 @@ follows them.
 ## Decisions, 2026-12-03, later
 
 - **The compiled `progs.dat` is committed** beside its sources
-  (`base/qc/progs.dat`), reversing the first `progs.dat` decision above.
+  (`content/base/qc/progs.dat`), reversing the first `progs.dat` decision above.
   Compiling at build time left GitHub CI, the Vite dev server and any deploy
   without a `progs.dat`. Recompiling is the job of whoever changes the QuakeC
   (or forks the repository): `deno task base-qc`. CI needs no compiler and gets
-  none. `base/qc/progs.sha256` records the hash of the sources it was compiled
+  none. `content/base/qc/progs.sha256` records the hash of the sources it was compiled
   from, and a test compares it. No compiler version or compiled bytes are
   pinned, and the pak still has no pinned size or SHA-256.
 
@@ -77,7 +77,7 @@ follows them.
 
 - **The palette: Quake's, public domain.** John Carmack stated that Quake's
   palette is public domain ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
-  `base/gfx/palette.lmp` keeps the same 768 bytes, which were already id's, but
+  `content/base/gfx/palette.lmp` keeps the same 768 bytes, which were already id's, but
   is now credited as id's palette rather than LibreQuake's copy of it. The pak
   no longer ships LibreQuake's licence text (`docs/librequake-copying`), which
   was there only for the palette.
@@ -91,29 +91,29 @@ from running the engine without each file, except where it says so.
 
 | File                                 | Loaded by                                                                  | Fails how                                                                                                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `gfx/pop.lmp`                        | `comCheckRegistered` (`src/core/common/common.ts`), from `comInit` in hostInit | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `comModified` (`loadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`comBaseIsOwnData`). See below. |
+| `gfx/pop.lmp`                        | `comCheckRegistered` (`src/host/engine_init.ts`), from `comInit` in hostInit | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `comModified` (`loadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`comBaseIsOwnData`). See below. |
 | `gfx/palette.lmp` (768 bytes)        | `hostInit` (`host.ts`)                                                    | Warns. In the browser `vidInit` and `drawInit` then have no palette; what that draws was not tried.                                                                                      |
 | `gfx/colormap.lmp`                   | `hostInit`                                                                | Warns. Needed for lit alias models and the player colour translation.                                                                                                                      |
-| `gfx.wad`                            | `loadWad` (`core/client/cl_host.ts`), client hosts only                         | **Fatal** (`wLoadWadFile: couldn't load gfx.wad`, as in C). Hosts with no client never load it.                                                                                           |
-| `conchars` lump (128×128)            | `drawInit` (`gl_draw.ts`)                                                 | **Fatal**, as above.                                                                                                                                                                       |
+| `gfx.wad`                            | `loadWad` (`src/client/client_setup.ts`), client hosts only                         | **Fatal** (`wLoadWadFile: couldn't load gfx.wad`, as in C). Hosts with no client never load it.                                                                                           |
+| `conchars` lump (128×128)            | `drawInit` (`draw.ts`)                                                 | **Fatal**, as above.                                                                                                                                                                       |
 | `gfx/conback.lmp` (320×200)          | `drawInit`                                                                | Warns ("Couldn't load gfx/conback.lmp"); the console has no background.                                                                                                                    |
 | `disc`, `backtile` lumps             | `drawInit`                                                                | Warns; `drawPic` skips a null pic.                                                                                                                                                        |
 | `quake.rc`                           | `hostInit` (`exec quake.rc`)                                              | Not tried. `exec` prints that it can't find it, and then nothing runs `default.cfg`, so no keys are bound but the WASD set `hostInit` adds.                                               |
-| `default.cfg`                        | `exec default.cfg` in `quake.rc`                                           | Optional: `exec` (`src/core/console/cmd_system.ts`) falls back to the game module's embedded copy (`default_cfg.ts` in its folder), as Ironwail does with QuakeSpasm's.                      |
-| `sound/misc/talk.wav`                | `src/core/console/con_buffer.ts` (wired via `console_host.ts`)             | Warns ("Couldn't load", `snd_mem.ts`) when first played.                                                                                                                                   |
-| `sound/ambience/water1.wav`, `wind2` | `sInit` (`snd_dma.ts`)                                                    | Warns. Ambient sounds loop, so a replacement needs a `cue` chunk (`getWavInfo`).                                                                                                           |
+| `default.cfg`                        | `exec default.cfg` in `quake.rc`                                           | Optional: `exec` (`src/console/cmd_system.ts`) falls back to the game module's embedded copy (`default_cfg.ts` in its folder), as Ironwail does with QuakeSpasm's.                      |
+| `sound/misc/talk.wav`                | `src/console/buffer.ts` (wired via `console_host.ts`)             | Warns ("Couldn't load", `sample_cache.ts`) when first played.                                                                                                                                   |
+| `sound/ambience/water1.wav`, `wind2` | `sInit` (`output.ts`)                                                    | Warns. Ambient sounds loop, so a replacement needs a `cue` chunk (`getWavInfo`).                                                                                                           |
 
 `pop.lmp` is the one surprise. id's engine treats any pak it doesn't recognise
 as a modified game that needs the registered version, and this port keeps that.
 LibreQuake carries a `pop.lmp` (GPL-2) in its `pak1.pak` for this reason, and
-`server/Dockerfile` keeps that pak for the same one; the browser's LibreQuake
+`apps/room-server/Dockerfile` keeps that pak for the same one; the browser's LibreQuake
 runs from loose files, which never set `comModified`. The base could have
 generated the file from the `pop[]` table in `src/games/quake/content.ts`, at the
 cost of setting the `registered` cvar to 1. The maintainer chose the other way
 (Decisions): the base ships no `pop.lmp` and `registered` stays 0.
 
 What lifts the check is `icaro-module.txt`, the file that names the game module,
-in the base's own `pak0.pak` (`comBaseIsOwnData`, `pak.ts`): such a base is not
+in the base's own `pak0.pak` (`comBaseIsOwnData`, `game_files.ts`): such a base is not
 id's data. `comCheckRegistered` then passes for the base and for a game
 directory on it, which is no modified copy of id's shareware (decided on
 2026-12-04, for `GAMEDEV.md`'s game directories). For the same reason the `game`
@@ -130,7 +130,7 @@ All of these warn and draw nothing when missing (`drawPicFromWad` and
 null). The base ships all of them so that nothing is missing and a test can say
 so.
 
-- **Menus** (`src/games/quake/menu*.ts`, loose `gfx/*.lmp`): `ttl_main`,
+- **Menus** (`src/ui/menu/`, loose `gfx/*.lmp`): `ttl_main`,
   `mainmenu`, `menudot1`–`6`, `qplaque`, `ttl_sgl`, `sp_menu`, `p_load`,
   `p_save`, `p_multi`, `mp_menu`, `p_option`, `ttl_cstm`, `bigbox`, `menuplyr`
   (translated by the player colour ranges), `box_tl`/`tm`/`tr`/`ml`/`mm`/`mm2`/
@@ -139,9 +139,9 @@ so.
   ([design/intro-design-2026-12.md](design/intro-design-2026-12.md), "The engine
   pak"). Icaro's game module (`src/games/icaro/menu.ts`) also draws `icaro_main`,
   its main menu's rows, and `ttl_rooms`.
-- **Screen** (`core/draw/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
+- **Screen** (`src/ui/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
   the `net` and `turtle` lumps.
-- **HUD** (`src/games/quake/sbar.ts`, `gfx.wad` lumps): `sbar`, `ibar`,
+- **HUD** (`src/games/quake/status_bar.ts`, `gfx.wad` lumps): `sbar`, `ibar`,
   `scorebar`, `num_0`–`9`, `num_minus`, `num_colon`, `num_slash`, `anum_*`,
   `inv_*` and `inv2_*` (seven weapons each), `inva1`–`5_*` (the flashing
   pickups), `sb_shells`, `sb_nails`, `sb_rocket`, `sb_cells`, `sb_armor1`–`3`,
@@ -151,7 +151,7 @@ so.
   `sb_eshld` lumps load only for `-rogue` or `-hipnotic` and are left out.
   Icaro's HUD (`src/games/icaro/hud.ts`) uses `num_0`–`9`, `anum_0`–`9`,
   `face1`–`5` and `face_p1`–`p5`.
-- **Intermission** (`sbar.ts`): `gfx/complete.lmp`, `inter.lmp`, `ranking.lmp`,
+- **Intermission** (`status_bar.ts`): `gfx/complete.lmp`, `inter.lmp`, `ranking.lmp`,
   `finale.lmp`.
 - **Menu sounds** (`menu*.ts`): `misc/menu1.wav`, `menu2.wav`, `menu3.wav`.
 
@@ -159,10 +159,10 @@ so.
 
 | File                                                                                                 | Loaded by                                     | Fails how                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `progs.dat`                                                                                          | `svSpawnServer` (`src/core/server/sv_main.ts`)        | **Fatal** (`prLoadProgs`, `pr_edict.ts`). Its header CRC must be the game module's (`GameModule.progs.headerCrc`, Quake's `PROGHEADER_CRC`) or the map stops with a hostError. `tests/stub_game_test.js` uses its own CRC with a stub module; the base can't. |
+| `progs.dat`                                                                                          | `svSpawnServer` (`src/server/sv_main.ts`)        | **Fatal** (`prLoadProgs`, `edict.ts`). Its header CRC must be the game module's (`GameModule.progs.headerCrc`, Quake's `PROGHEADER_CRC`) or the map stops with a hostError. `tests/stub_game_test.js` uses its own CRC with a stub module; the base can't. |
 | `maps/<name>.bsp`                                                                                    | `svSpawnServer`, `modForName`               | The map doesn't start.                                                                                                                                                                                                                                          |
 | what the progs precaches (`progs/player.mdl` at least: several tests and `svCreateBaseline` use it) | `pfPrecacheModel`, `pfPrecacheSound`      | A missing model stops the map; a missing sound warns.                                                                                                                                                                                                           |
-| `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit`, `hknight/hit` (`.wav`)                          | `clInitTEnts` (`src/games/shared/cl_tent.ts`) | Warns on first use.                                                                                                                                                                                                                                             |
+| `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit`, `hknight/hit` (`.wav`)                          | `clInitTEnts` (`src/games/shared/temp_entities.ts`) | Warns on first use.                                                                                                                                                                                                                                             |
 
 The base brings these 13 sounds: `talk`, `water1` and `wind2` (tier 1), `menu1`
 to `menu3` (tier 2) and the seven above (tier 3). The first draft's "about 17"
@@ -199,20 +199,20 @@ the public domain (Decisions, 2026-12-11).
 
 | Item                                   | Source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Licence                |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `gfx/palette.lmp`                      | Quake's, committed as the 768-byte lump (`base/gfx/palette.lmp`). Quake content's textures and skins are palette indices, and the engine and content assume Quake's fullbright range (224–255) and colour ranges, so a palette of Icaro's own would break mods run on the base.                                                                                                                                                                                                                                                                                                                         | Public domain          |
+| `gfx/palette.lmp`                      | Quake's, committed as the 768-byte lump (`content/base/gfx/palette.lmp`). Quake content's textures and skins are palette indices, and the engine and content assume Quake's fullbright range (224–255) and colour ranges, so a palette of Icaro's own would break mods run on the base.                                                                                                                                                                                                                                                                                                                         | Public domain          |
 | `gfx/colormap.lmp`                     | Generated from the palette: 64 light levels, nearest colour, fullbrights unshaded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Icaro's                |
 | `gfx/pop.lmp`                          | None: `icaro-module.txt` in the pak lifts the registered check.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                      |
 | `conchars`                             | Icaro's own 8×8 glyphs, committed as a text bitmap (one `#`/`.` grid per glyph); the coloured half (128–255) and Quake's special glyphs (console separators, slider, brackets, gold digits) generated by recolouring and drawing.                                                                                                                                                                                                                                                                                                                                                                       | Icaro's                |
-| `gfx/conback.lmp`, `backtile`          | Generated (gradient, noise and the Icaro mark drawn from `web/static/icon.svg`'s shapes).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Icaro's                |
-| Menu titles, rows, `menudot*`, `box_*` | Generated (`base/gen/menus.js`, `bigfont.js`): text set from the console font's glyphs scaled up with a proportional advance, an outline and a colour ramp (the large font is not a lump: the engine draws these as pics, so the text is baked into them), frames and the spinning coin drawn by code. Row pitch and sizes follow what `menu.ts` assumes (20 px rows, 320×200 virtual screen).                                                                                                                                                                                                        | Icaro's                |
-| HUD lumps                              | Generated (`base/gen/hud.js`, `icons.js`): digits from the large font, icons drawn in tones (outline, dark, mid, light, white, accent) that a colour key maps to palette indices, so one drawing gives a weapon's `inv`, `inv2` and `inva1`–`5` pics and the three armour colours; faces are a drawn winged pilot with five damage levels, a pain variant and the four powerup faces.                                                                                                                                                                                                                 | Icaro's                |
-| `help0`–`5`, intermission pics         | Generated (`base/gen/help.js`, `menus.js`): six 320×200 text pages (Icaro, Moving, Fighting, Keys, Multiplayer, Console) stating the default bindings of `games/quake/default_cfg.ts` (only Quake's module shows them), and the `complete`, `inter`, `ranking` and `finale` pics.                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
-| Sounds (13 WAVs)                       | A small synthesiser in the builder (`base/gen/synth.js`: tones, noise, envelopes, one-pole filters; `tools/formats/wav.js` writes the file), 11,025 Hz mono 8-bit, with a `cue` chunk for the two ambient loops. Each clip is a small JSON description in `base/sound/<name>.json` (layers of waves with sweeps, envelopes and filters; no samples), built into `sound/<name>.wav`. The loops are made to join: their tones and tremolo are whole cycles per clip, and their noise and filters run round twice. The clips name roles (a click, a chime, a ricochet, an explosion), not id's or LibreQuake's sounds. |                        |
+| `gfx/conback.lmp`, `backtile`          | Generated (gradient, noise and the Icaro mark drawn from `apps/web/static/icon.svg`'s shapes).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Icaro's                |
+| Menu titles, rows, `menudot*`, `box_*` | Generated (`content/base/gen/menus.js`, `bigfont.js`): text set from the console font's glyphs scaled up with a proportional advance, an outline and a colour ramp (the large font is not a lump: the engine draws these as pics, so the text is baked into them), frames and the spinning coin drawn by code. Row pitch and sizes follow what `menu.ts` assumes (20 px rows, 320×200 virtual screen).                                                                                                                                                                                                        | Icaro's                |
+| HUD lumps                              | Generated (`content/base/gen/hud.js`, `icons.js`): digits from the large font, icons drawn in tones (outline, dark, mid, light, white, accent) that a colour key maps to palette indices, so one drawing gives a weapon's `inv`, `inv2` and `inva1`–`5` pics and the three armour colours; faces are a drawn winged pilot with five damage levels, a pain variant and the four powerup faces.                                                                                                                                                                                                                 | Icaro's                |
+| `help0`–`5`, intermission pics         | Generated (`content/base/gen/help.js`, `menus.js`): six 320×200 text pages (Icaro, Moving, Fighting, Keys, Multiplayer, Console) stating the default bindings of `games/quake/default_cfg.ts` (only Quake's module shows them), and the `complete`, `inter`, `ranking` and `finale` pics.                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
+| Sounds (13 WAVs)                       | A small synthesiser in the builder (`content/base/gen/synth.js`: tones, noise, envelopes, one-pole filters; `tools/formats/wav.js` writes the file), 11,025 Hz mono 8-bit, with a `cue` chunk for the two ambient loops. Each clip is a small JSON description in `content/base/sound/<name>.json` (layers of waves with sweeps, envelopes and filters; no samples), built into `sound/<name>.wav`. The loops are made to join: their tones and tremolo are whole cycles per clip, and their noise and filters run round twice. The clips name roles (a click, a chime, a ricochet, an explosion), not id's or LibreQuake's sounds. |                        |
 | `quake.rc`                             | Written for Icaro: `exec default.cfg`, `exec config.cfg`, `exec autoexec.cfg`, `stuffcmds`; no `startdemos` until the base has a demo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
 | `default.cfg`                          | None: the game module's embedded copy runs. Ship one only if the base needs different binds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Icaro's  |
-| `progs.dat`                            | Icaro's own QuakeC in `base/qc/`, compiled with FTEQCC and committed beside its sources, with Quake's `progdefs.ts` field layout and header CRC (built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
-| `progs/player.mdl`                     | Generated (`base/gen/player_mdl.js`, built): a low-poly winged pilot in the look of the HUD face, one 128×96 skin drawn in the player colour ranges (shirt 16–31, trousers 96–111) so `menuplyr`-style translation works, two frames (`stand` and `air`, the QuakeC's).                                                                                                                                                                                                                                                                                                                               | Icaro's                |
-| Maps                                   | Generated BSP29 from a room description (`base/gen/room.js`, on `tools/formats/synthetic_bsp.js`; built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
+| `progs.dat`                            | Icaro's own QuakeC in `content/base/qc/`, compiled with FTEQCC and committed beside its sources, with Quake's `progdefs.ts` field layout and header CRC (built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
+| `progs/player.mdl`                     | Generated (`content/base/gen/player_mdl.js`, built): a low-poly winged pilot in the look of the HUD face, one 128×96 skin drawn in the player colour ranges (shirt 16–31, trousers 96–111) so `menuplyr`-style translation works, two frames (`stand` and `air`, the QuakeC's).                                                                                                                                                                                                                                                                                                                               | Icaro's                |
+| Maps                                   | Generated BSP29 from a room description (`content/base/gen/room.js`, on `tools/formats/synthetic_bsp.js`; built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
 
 Not used: a font from elsewhere. An 8×8 public-domain set (for example
 `font8x8`) would save drawing time, but its licence would have to be checked;
@@ -226,7 +226,7 @@ Built (step 6; the route was decided on 2026-12-03, and changed later that day:
 Decisions). The base needs a `progs.dat` that the Quake game module accepts and
 that spawns a player who can walk, jump and change map, nothing more.
 
-- **Source**: `base/qc/`, GPL-2.0-or-later and written for Icaro, not copied
+- **Source**: `content/base/qc/`, GPL-2.0-or-later and written for Icaro, not copied
   from id's QuakeC. `defs.qc` declares the system globals and fields in the
   order of id's `defs.qc`, because the engine reads them by offset
   (`progdefs.ts`, header CRC 5927); the rest is `world.qc` (`worldspawn`, which
@@ -235,37 +235,37 @@ that spawns a player who can walk, jump and change map, nothing more.
   `triggers.qc` (`info_player_start`, `trigger_changelevel`). It has no weapons
   and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
-  `<data>/fteqcc`. `deno task base-qc` compiles a copy of `base/qc/` in a
-  temporary folder (`base/gen/qc.js`) and writes `base/qc/progs.dat`, which is
-  committed, and `base/qc/progs.sha256`; without a compiler it fails with a
-  message. Nothing else runs a compiler. `base/qc/README.md` records the version
+  `<data>/fteqcc`. `deno task base-qc` compiles a copy of `content/base/qc/` in a
+  temporary folder (`content/base/gen/qc.js`) and writes `content/base/qc/progs.dat`, which is
+  committed, and `content/base/qc/progs.sha256`; without a compiler it fails with a
+  message. Nothing else runs a compiler. `content/base/qc/README.md` records the version
   the committed file was built with and its licence. FTEQCC is not in the
   repository, and no version is pinned.
 - **Staleness**: `progs.sha256` is the SHA-256 of the `.qc` and `.src` files, by
-  name and bytes. `base/tests/qc_test.js` fails when the sources no longer match
+  name and bytes. `content/base/tests/qc_test.js` fails when the sources no longer match
   it, so a QuakeC edit without a recompile fails in CI. It doesn't check the
   compiled bytes.
-- **Checks**: `base/tests/qc_test.js` also loads the committed `progs.dat`
+- **Checks**: `content/base/tests/qc_test.js` also loads the committed `progs.dat`
   through the engine's loader, compares its header CRC and every system def's
   offset with `progdefs.ts`, and checks the pak built with it against the
-  budget; `base/tests/play_test.js` runs `map start` on the base alone: the
+  budget; `content/base/tests/play_test.js` runs `map start` on the base alone: the
   player spawns, stands, walks, jumps and reaches `next` through the trigger.
   Both run under `deno task test`, so in CI. The map tests
-  (`base/tests/maps_test.js`) use the stub game's progs.
+  (`content/base/tests/maps_test.js`) use the stub game's progs.
 
 ### Maps
 
 `tools/formats/synthetic_bsp.js` (moved from `tests/`) writes BSP29, BSP2 and 2PSB
-from lump descriptions. The room generator (`base/gen/room.js`) builds a
-closed, axis-aligned room from a description (`base/maps/<name>.json`: `title`,
+from lump descriptions. The room generator (`content/base/gen/room.js`) builds a
+closed, axis-aligned room from a description (`content/base/maps/<name>.json`: `title`,
 `size`, a `light` range, the `start` origin and angle, an optional list of
 further `spawns`, and an optional `exit` box naming the map it leads to). The room is a chain of six nodes, one per wall,
 over a solid and an empty leaf, with the faces tiled at 128 units (the loader
 refuses surface extents over 2000), two generated textures
-(`base/gen/maptex.js`: `icaro_floor`, also the ceiling, and `icaro_wall`,
+(`content/base/gen/maptex.js`: `icaro_floor`, also the ceiling, and `icaro_wall`,
 64×64 with four mip levels, in the look of the menu art; `deno task wad`
 writes them, with a `trigger` and a `skip` texture, to `<data>/icaro/icaro.wad`
-for map authors, `base/gen/texture_wad.js`), a simple-falloff
+for map authors, `content/base/gen/texture_wad.js`), a simple-falloff
 lightmap (brightest under a light three quarters of the way up), no vis (the
 world model has one visible leaf), and clip nodes for hulls 1 and 2 by moving
 the planes inward by Quake's hull sizes. The exit is a `trigger_changelevel`
@@ -285,20 +285,20 @@ for hand-made maps, if the base ever has them.
 
 ### Sources and builder
 
-- `base/`, except `gen/` and `tests/` (`Base_IsSource`, `base/gen/sources.js`):
-  the committed sources, laid out like the pak (`base/gfx/`,
-  `base/sound/`, `base/maps/`, `base/quake.rc`), as text: palettes and bitmaps
+- `content/base/`, except `gen/` and `tests/` (`Base_IsSource`, `content/base/gen/sources.js`):
+  the committed sources, laid out like the pak (`content/base/gfx/`,
+  `content/base/sound/`, `content/base/maps/`, `content/base/quake.rc`), as text: palettes and bitmaps
   as text grids, sounds and maps as small JSON-like descriptions, and the
   licence texts of anything third-party.
-- `base/gen/`: the builder, plain JavaScript with no Deno or Node API in its
-  core (like `gamedata/data_dir.ts`), so tests (Deno), the Vite plugin (Node) and
+- `content/base/gen/`: the builder, plain JavaScript with no Deno or Node API in its
+  core (like `src/platform/deno/data_dir.ts`), so tests (Deno), the Vite plugin (Node) and
   the task can all import it. One pure function, sources in and pak bytes out,
   plus thin I/O shims. The pak writer sorts entries and writes no timestamps, so
   the same sources (and the same `progs.dat`) always give the same bytes. The
   pak's own hash is not pinned: `progs.dat` changes with whoever recompiles it.
 - `tools/formats/`: the pak, WAD, WAV, PNG and BSP writers the builder uses,
   which engine tests and other tools use too.
-- `base/tests/`: the base's tests, run by `deno task test`.
+- `content/base/tests/`: the base's tests, run by `deno task test`.
 - A test checks the pak's size against the budget, and another checks that every
   file, lump and sound the engine and the Quake game module name in tiers 1–3 is
   in the pak.
@@ -306,18 +306,18 @@ for hand-made maps, if the base ever has them.
 ### The pak rule
 
 AGENTS.md used to say "Never commit or publicly deploy `.pak` files". CI fails
-on a tracked pak, and `web/build/build.js` refuses every pak but the two
-it builds from `base/` (the base, and the engine pak of
+on a tracked pak, and `tools/client-build/build.js` refuses every pak but the two
+it builds from `content/base/` (the base, and the engine pak of
 [design/intro-design-2026-12.md](design/intro-design-2026-12.md)) and, for
 `client-build-game`, the `pakN.pak` files of one game directory in the data
-folder ([web/worker/README.md](../web/worker/README.md)).
+folder ([apps/edge/client/README.md](../apps/edge/client/README.md)).
 
 - **Committing**: not needed. The pak is a build artefact, gitignored like every
   other.
 - **Deploying**: allowed (Decisions). The rule's purpose is id's and commercial
   data, and the base is Icaro's own content. The rule now reads: _never commit a
   pak; never deploy one, except Icaro's base pak built by `deno task base-build`
-  from `base/`_, with `build.js` allowing exactly that path. The build packs the
+  from `content/base/`_, with `build.js` allowing exactly that path. The build packs the
   committed `progs.dat`, so it needs no compiler.
 
 The draft's fallbacks for a rule that stayed (loose files with a preload
@@ -336,11 +336,11 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   tools find it there, as they find `<data>/librequake/`.
 - **Tests**: build it in memory and mount it with `comOpenBlobPak`
   (`tests/support/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
-  no data folder and no task run first. `gamedata/game_data.ts` gains the base's
+  no data folder and no task run first. `src/platform/deno/game_data.ts` gains the base's
   constants (`GD_BASE_PAK`, its map roles) beside LibreQuake's.
 - **Browser**: `?base=icaro` (a new `URLCFG_BASE_DIRS` entry, `static/icaro`).
   In dev, the Vite plugin answers `/static/icaro/id1/pak0.pak` from an in-memory
-  build, rebuilt when `base/` changes, so it needs no task run either.
+  build, rebuilt when `content/base/` changes, so it needs no task run either.
   `client-build` writes the built pak into `dist/static/icaro/id1/`. `sw.js`
   doesn't precache it: it stores it when the page loads it, in a cache of its
   own that survives new builds, and answers from that copy offline.
@@ -380,7 +380,7 @@ that; it was not measured.
 
 ### Tests
 
-32 test files read game data (`gamedata/game_data.ts`, `TD_Mount` or
+32 test files read game data (`src/platform/deno/game_data.ts`, `TD_Mount` or
 `headlessInit`). Classified by what each names; each is checked again when it
 moves.
 
@@ -415,7 +415,7 @@ on the base, but their numbers would change; that is a separate decision.
   base-only run (`?base=icaro`: boot, console open and closed, a menu, the HUD,
   the room on both backends) needs no fetch and fails fast; the LibreQuake map
   run stays.
-- **Room image** (`server/Dockerfile`): unchanged. Multiplayer players expect
+- **Room image** (`apps/room-server/Dockerfile`): unchanged. Multiplayer players expect
   LibreQuake's maps. The base could be built into it as a fallback; not
   proposed.
 
@@ -428,7 +428,7 @@ a game's data, and it is the seed of "its own standard, later". It is still
 Quake-shaped, because both game modules (`games/quake/` and `games/icaro/`) read
 Quake's formats; one that didn't would bring its own base, built the same way.
 
-The intro page (`src/platform/browser/intro.ts`) asks before downloading
+The intro page (`apps/web/src/intro.ts`) asks before downloading
 LibreQuake. The maintainer decided that the player chooses the content there
 rather than only through `?base=`, which helps players and testing. As with
 `?base=`, a value is checked against the known basedirs, never used as a path as
@@ -443,10 +443,10 @@ Each step is one PR of about 20 files or fewer. File counts are estimates. Steps
 step 7 wires `?base=`.
 
 1. **Builder and the core files** (about 13 files). `tools/base/` (pak writer,
-   build function, task shim), `base/` with LibreQuake's palette and licence
+   build function, task shim), `content/base/` with LibreQuake's palette and licence
    text, `quake.rc`, the generated colormap, the `base-build` task in
    `deno.json`, `.gitignore`, `icaro` in `COM_RESERVED_GAMEDIRS`, and the
-   modified-check exemption for Icaro's pak in `pak.ts` (a deviation from id's
+   modified-check exemption for Icaro's pak in `game_files.ts` (a deviation from id's
    `common.c`, noted in its comment and in the PR body). Tests for the 2 MiB
    size budget, contents and the exemption. `THIRD_PARTY.md` (the palette),
    `AGENTS.md` (Game data, Commands), the lint and check file lists.
@@ -459,7 +459,7 @@ step 7 wires `?base=`.
    HUD lumps, intermission pics, help page; the manifest test extended to every
    name in tier 2.
 4. **Sounds** (about 20 files). The synthesiser, the WAV writer with `cue`
-   chunks, the 13 clips as descriptions in `base/sound/`,
+   chunks, the 13 clips as descriptions in `content/base/sound/`,
    `deno task base-render` writing them as `.wav` files, and a test that reads
    each through the engine's `getWavInfo`.
 5. **Maps** (about 15 files). Move `tools/formats/synthetic_bsp.js` under `tools/base/`
@@ -468,7 +468,7 @@ step 7 wires `?base=`.
    progs. The rooms have 15 `info_player_coop` spawns besides
    `info_player_start`, and 16 `info_player_deathmatch`; `next`'s start moved to
    (144, 48) (#605).
-6. **`progs.dat` and `player.mdl`** (about 10 files). `base/qc/`, compiled by a
+6. **`progs.dat` and `player.mdl`** (about 10 files). `content/base/qc/`, compiled by a
    compiler at hand (at first at build time; since the later 2026-12-03 decision
    the compiled file is committed), packed by `base-build`; the exemption by
    marker file instead of the pinned hash. The model generator; a test that
@@ -477,7 +477,7 @@ step 7 wires `?base=`.
    id's QW `client.qc`) and moves a player who is in an arrival's way to a clear
    one (`spawn_tdeath`) (#605).
 7. **Wiring** (about 12 files). `?base=icaro` (`url_config.ts`), the Vite
-   plugin's in-memory build, `gamedata/game_data.ts` and `TD_MountBase`,
+   plugin's in-memory build, `src/platform/deno/game_data.ts` and `TD_MountBase`,
    `headlessInit`'s `opts.base` path, `docs/librequake-content.md` and
    AGENTS.md. A browser check with `?base=icaro`.
 8. **Tests onto the base** (two or three PRs of up to 20 files). The candidates

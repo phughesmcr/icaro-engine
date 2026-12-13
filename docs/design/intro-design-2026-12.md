@@ -114,7 +114,7 @@ honoured.
 ### What goes in it
 
 Assets that every game uses and that only Icaro has. Today that is one: the main
-menu's Continue row (`base/engine/menu/continue.txt`). Next would be glyphs and button prompts for gamepad and
+menu's Continue row (`content/base/engine/menu/continue.txt`). Next would be glyphs and button prompts for gamepad and
 touch, and any UI sound Icaro adds that games don't supply. Quake's own menu art
 and sounds stay in each game's data. Don't fill it ahead of a use.
 
@@ -129,7 +129,7 @@ Colour art is RGBA PNG, not palette lumps: each game has its own palette.
 
 Every file is under `icaro/` (for example `icaro/menu/continue.png`), and a test
 fails on any other name. The engine pak is searched after every game
-directory (`comAddEnginePak`, `src/core/pak/pak.ts`), but before the loose
+directory (`comAddEnginePak`, `src/fs/game_files.ts`), but before the loose
 files outside them (`static/`, a server's `<data>/id1/`), so a `gfx/...` name
 here would hide those. It never holds `gfx/pop.lmp`.
 
@@ -137,14 +137,14 @@ here would hide those. It never holds `gfx/pop.lmp`.
 
 - Built to `<data folder>/icaro/engine.pak`, served as
   `static/icaro/engine.pak`: outside any `id1/`, so no game directory holds it.
-- `comAddEnginePak(url)` in `pak.ts`, called by `engine_start.ts` before
+- `comAddEnginePak(url)` in `game_files.ts`, called by `engine_start.ts` before
   id1's paks. `comAddPack` puts later paks in front, so the first added is the
   lowest. It is **not** added to `com_gamedirs`, so map lists, game lists and
   the base directory don't see it.
 - A missing or bad engine pak is a console warning, never a `sysError`; each
   asset has a fallback or is simply not drawn.
 - `game` changes reload the page in the browser, so it is mounted again.
-- Client only. `game_server.ts` and `headless_host.ts` have nothing to draw and
+- Client only. `game_server.ts` and `host.ts` have nothing to draw and
   don't mount it.
 
 **The modified check.** `loadPackDirectory` (`pak_format.ts`) sets

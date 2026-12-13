@@ -12,33 +12,26 @@
 // written per client only changes when the wire output does. Not part of the
 // engine or the test suite. Prints median milliseconds per stage.
 
-import { comEnsureFile } from "../../src/core/pak/pak.ts";
-import { cmdInit } from "../../src/core/console/cmd.ts";
-import { hostInitCommands } from "../../src/core/host/host_cmd.ts";
+import { comEnsureFile } from "../../src/fs/game_files.ts";
+import { cmdInit } from "../../src/console/cmd.ts";
+import { hostInitCommands } from "../../src/server/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { serverContext } from "../../src/core/host/server_context.ts";
-import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
-import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
-import { prInit } from "../../src/core/progs/pr_edict.ts";
-import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
-import {
-  prEdictNum,
-  prEdictToProg,
-  prGetString,
-} from "../../src/core/progs/progs.ts";
+import { serverContext } from "../../src/host/services.ts";
+import { campaign, horde, sv_cheats } from "../../src/server/host_frame.ts";
+import { cvarRegisterVariable } from "../../src/console/cvar.ts";
+import { prInit } from "../../src/vm/edict.ts";
+import { prExecuteProgram } from "../../src/vm/exec.ts";
+import { prEdictNum, prEdictToProg, prGetString } from "../../src/vm/progs.ts";
 import {
   svClearDatagram,
   svFatPVS,
   svInit,
   svSendClientMessages,
   svSpawnServer,
-} from "../../src/core/server/sv_main.ts";
-import { svPhysics } from "../../src/core/server/sv_phys.ts";
-import { svRunClients } from "../../src/core/server/sv_user.ts";
-import {
-  svLinkEdict,
-  svTestEntityPosition,
-} from "../../src/core/server/world.ts";
+} from "../../src/server/sv_main.ts";
+import { svPhysics } from "../../src/server/sv_phys.ts";
+import { svRunClients } from "../../src/server/player.ts";
+import { svLinkEdict, svTestEntityPosition } from "../../src/server/world.ts";
 import {
   Client,
   coop,
@@ -46,17 +39,17 @@ import {
   skill,
   sv,
   svs,
-} from "../../src/core/server/server.ts";
-import { MAX_NET_DRIVERS, netDrivers } from "../../src/core/net/net.ts";
+} from "../../src/host/server_defs.ts";
+import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
 import {
   modInit,
   modRegisterUploader,
   rInitTextures,
-} from "../../src/core/model/model.ts";
-import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
-import { hostTiming } from "../../src/core/host/host_state.ts";
-import { qcvm } from "../../src/core/progs/progs_state.ts";
-import { msgState } from "../../src/core/common/msg_state.ts";
+} from "../../src/sim/model/load.ts";
+import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
+import { hostTiming } from "../../src/host/host_state.ts";
+import { qcvm } from "../../src/vm/progs_state.ts";
+import { msgState } from "../../src/net/msg_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -256,15 +249,15 @@ function driveClients(frame) {
 let C = null;
 async function initClient() {
   C = {
-    parse: await import("../../src/core/client/cl_parse.ts"),
-    slots: await import("../../src/core/client/cl_slots.ts"),
-    client: await import("../../src/core/client/client.ts"),
-    host: await import("../../src/core/host/client_host.ts"),
-    pred: await import("../../src/core/client/cl_pred.ts"),
-    common: await import("../../src/core/common/common.ts"),
+    parse: await import("../../src/client/net/cl_parse.ts"),
+    slots: await import("../../src/client/slots.ts"),
+    client: await import("../../src/client/session.ts"),
+    host: await import("../../src/host/client_port.ts"),
+    pred: await import("../../src/client/predict/cl_pred.ts"),
+    sizebuf: await import("../../src/net/sizebuf.ts"),
     protocol: await import("../../src/games/shared/protocol.ts"),
   };
-  const msg = new C.common.SizeBuf();
+  const msg = new C.sizebuf.SizeBuf();
   msg.data = new Uint8Array(65536);
   msg.maxsize = 65536;
   C.msg = msg;

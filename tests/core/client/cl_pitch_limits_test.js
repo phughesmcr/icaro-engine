@@ -3,20 +3,20 @@
 // to them, and the defaults keep id's 80 / -70.
 
 import { assertEqual } from "../../support/assert.js";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { keyState } from "../../../src/core/keys/key_state.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
-await import("../../../src/core/host/host.ts");
-const cl_input = await import("../../../src/core/client/cl_input.ts");
+await import("../../../src/server/host_frame.ts");
+const cl_input = await import("../../../src/client/input.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
-const { PITCH } = await import("../../../src/games/quake/quakedef.ts");
+const { cl } = await import("../../../src/client/session.ts");
+const { PITCH } = await import("../../../src/games/quake/constants.ts");
 
 cmd.cbufInit();
 cmd.cmdInit();

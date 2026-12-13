@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Userdata port: core hooks for userdata.ts and the demo driver for
-// cl_demo.ts (docs/archive/architecture-plan-2026-11.md step 11, P5).
+// demo.ts (docs/archive/architecture-plan-2026-11.md step 11, P5).
 // Registered hooks live on storagePort and _userdataDriver, once.
 // UserdataDriver.openStore names StorageStore. That type stays in
 // storage_port.ts with the opener, so this import is type-only.
@@ -30,7 +30,7 @@ interface UserdataDriver {
   openStore: (() => Promise<StorageStore | null>) | null;
 }
 
-// USERDATA PORT (core hooks for userdata.ts + driver hook for cl_demo.ts)
+// USERDATA PORT (core hooks for userdata.ts + driver hook for demo.ts)
 
 export const storagePort: StoragePort = {
   comAddVirtualFile: (_name: string, _data: Uint8Array) => {},

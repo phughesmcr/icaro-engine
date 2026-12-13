@@ -1,16 +1,16 @@
-// r_part.ts: particles and their limit.
+// points.ts: particles and their limit.
 import { assertEqual, assertNear } from "../support/assert.js";
-import { rState } from "../../src/render/r_state.ts";
-import { comArgsState } from "../../src/core/common/com_args_state.ts";
+import { rState } from "../../src/render/render_state.ts";
+import { comArgsState } from "../../src/console/args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 const THREE = await import("three");
-const { cl } = await import("../../src/core/client/client.ts");
-const glquake = await import("../../src/render/glquake.ts");
-const { sv_gravity } = await import("../../src/core/common/phys_cvars.ts");
+const { cl } = await import("../../src/client/session.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const { sv_gravity } = await import("../../src/sim/phys_cvars.ts");
 const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
-  "../../src/core/console/cvar.ts"
+  "../../src/console/cvar.ts"
 );
 const {
   rInitParticles,
@@ -18,11 +18,11 @@ const {
   rClearParticles,
   rRocketTrail,
   rDrawParticles,
-} = await import("../../src/render/r_part.ts");
+} = await import("../../src/render/particles/points.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
-const common = await import("../../src/core/common/common.ts");
-const r_part = await import("../../src/render/r_part.ts");
+const common = await import("../../src/console/args.ts");
+const r_part = await import("../../src/render/particles/points.ts");
 
 Deno.test("particle physics stays frozen at zero client-time delta", () => {
   const oldTime = cl.time;

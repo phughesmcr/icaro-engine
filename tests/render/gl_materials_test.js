@@ -1,5 +1,5 @@
 // Comprehensive unit tests for the unified Three.js r187 TSL NodeMaterial
-// architecture (src/render/gl_materials.ts), WebGPURenderer configuration,
+// architecture (src/render/materials.ts), WebGPURenderer configuration,
 // WebGPU device-lost handling, and strict architectural invariants (zero
 // onBeforeCompile, GL_PatchShader, ShaderMaterial, renderer.properties, or
 // PointLight bucket hacks anywhere in src/).
@@ -31,18 +31,18 @@ import {
   glSetParticleMaterialTexture,
   glSetSkyBoxCubemap,
   glUpdateWorldMaterialTextures,
-} from "../../src/render/gl_materials.ts";
+} from "../../src/render/materials.ts";
 import {
   glContextLossInit,
   glContextLossReset,
   glContextLost,
   glContextRestored,
-} from "../../src/platform/browser/gl_contextloss.ts";
+} from "../../src/platform/browser/context_loss.ts";
 import {
   urlCfgParse,
   urlCfgRenderer,
 } from "../../src/platform/browser/url_config.ts";
-import { vidParseRenderer } from "../../src/platform/browser/vid.ts";
+import { vidParseRenderer } from "../../src/platform/browser/video.ts";
 
 function makeTex() {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);

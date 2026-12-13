@@ -1,4 +1,4 @@
-// src/core/agent/agent_screen.ts screen tier: agentScreenshot and
+// apps/headless/agent/screen.ts screen tier: agentScreenshot and
 // agentScreenRGBA against
 // stub canvases (the headless host has no renderer), and the MCP screenshot
 // tool, which says it has no pixels headless.
@@ -10,9 +10,9 @@ import {
   agentScreenshot,
   SCREEN_MAX,
   SCREEN_MIN,
-} from "../../../src/core/agent/agent.ts";
-import { d2dPassSkipped } from "../../../src/core/draw/draw2d.ts";
-import { GD_MAPS } from "../../../gamedata/game_data.ts";
+} from "../../../apps/headless/agent/api.ts";
+import { d2dPassSkipped } from "../../../src/ui/draw2d.ts";
+import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

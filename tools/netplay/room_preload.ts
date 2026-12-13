@@ -66,8 +66,8 @@ interface room_events_t {
  * ahead of game_server.ts.
  */
 async function countEvents(counts: room_events_t) {
-  const { sv } = await import("../../src/core/server/server.ts");
-  const { svQcvm } = await import("../../src/core/progs/progs_state.ts");
+  const { sv } = await import("../../src/host/server_defs.ts");
+  const { svQcvm } = await import("../../src/vm/progs_state.ts");
   const table = svQcvm.prBuiltins;
   for (let i = 0; i < table.length; i++) {
     const builtin = table[i];
@@ -96,7 +96,7 @@ async function countEvents(counts: room_events_t) {
 }
 
 /**
- * Puts in the timer that server/game_server.ts runs each tick through
+ * Puts in the timer that apps/room-server/game_server.ts runs each tick through
  * (__ICARO_ROOM_TICK). The signal listeners go in when the server loop starts:
  * at the top level they would keep --preload from ending.
  */
@@ -189,7 +189,7 @@ function seedRandom() {
  * ignores the arguments)
  */
 async function setCvars() {
-  const { cvarSet } = await import("../../src/core/console/cvar.ts");
+  const { cvarSet } = await import("../../src/console/cvar.ts");
   const args = Deno.args;
   for (let i = 0; i + 2 < args.length; i++) {
     if (args[i] === "-netplaycvar") cvarSet(args[i + 1], args[i + 2]);
@@ -197,7 +197,7 @@ async function setCvars() {
 }
 
 // Only as a preload: room.ts imports the types and the prefix
-if (Deno.mainModule.endsWith("/server/game_server.ts")) {
+if (Deno.mainModule.endsWith("/apps/room-server/game_server.ts")) {
   seedRandom();
   install();
 }

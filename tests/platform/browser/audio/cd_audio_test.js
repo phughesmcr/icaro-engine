@@ -2,20 +2,20 @@
 // WinQuake/cd_win.c, and for music tracks inside paks, against QuakeSpasm
 // bgmusic.c BGM_PlayCDtrack and BGM_Play.
 import { assertEqual } from "../../../support/assert.js";
-import { soundState } from "../../../../src/core/sound/snd_dma.ts";
+import { soundState } from "../../../../src/audio/output.ts";
 
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../../src/core/console/cmd_state.ts");
-const cvar = await import("../../../../src/core/console/cvar.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const cmd_state = await import("../../../../src/console/cmd_state.ts");
+const cvar = await import("../../../../src/console/cvar.ts");
 const cd_audio = await import(
   "../../../../src/platform/browser/audio/cd_audio.ts"
 );
-const snd_dma = await import("../../../../src/core/sound/snd_dma.ts");
-const pak = await import("../../../../src/core/pak/pak.ts");
+const snd_dma = await import("../../../../src/audio/output.ts");
+const pak = await import("../../../../src/fs/game_files.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
-  "../../../../src/core/pak/pak_readers.ts"
+  "../../../../src/fs/readers.ts"
 );
-const sound = await import("../../../../src/core/sound/sound.ts");
+const sound = await import("../../../../src/audio/channels.ts");
 cmd.cbufInit();
 cmd.cmdInit();
 

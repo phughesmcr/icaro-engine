@@ -1,28 +1,28 @@
 // webxr.ts: entering XR, rendering and the head origin.
 import { assert, assertEqual } from "../../support/assert.js";
 import { withInputDom } from "../../support/fake_input_dom.js";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { keyState } from "../../../src/core/keys/key_state.ts";
-import { rState } from "../../../src/render/r_state.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
+import { rState } from "../../../src/render/render_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
 const vidState = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/gl_rmain.ts");
-const mod_types = await import("../../../src/core/model/mod_types.ts");
-const bspfile = await import("../../../src/core/model/bspfile.ts");
-const gl_frustum = await import("../../../src/render/gl_frustum.ts");
-const render = await import("../../../src/core/draw/render.ts");
-const { angleVectors } = await import("../../../src/core/common/mathlib.ts");
-const glquake = await import("../../../src/render/glquake.ts");
+const mod_types = await import("../../../src/sim/model/types.ts");
+const bspfile = await import("../../../src/sim/model/bspfile.ts");
+const gl_frustum = await import("../../../src/render/frustum.ts");
+const render = await import("../../../src/render/frontend/refresh.ts");
+const { angleVectors } = await import("../../../src/sim/mathlib.ts");
+const glquake = await import("../../../src/render/definitions.ts");
 const { TR_BindClient, clFrame } = await import(
   "../../support/render_bind.js"
 );
 TR_BindClient();
-const { cl } = await import("../../../src/core/client/client.ts");
-await import("../../../src/core/host/host.ts");
-const cvarModule = await import("../../../src/core/console/cvar.ts");
+const { cl } = await import("../../../src/client/session.ts");
+await import("../../../src/server/host_frame.ts");
+const cvarModule = await import("../../../src/console/cvar.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 

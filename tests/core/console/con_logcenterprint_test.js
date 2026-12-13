@@ -1,22 +1,23 @@
-import { conState } from "../../../src/core/console/con_state.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
+import { conState } from "../../../src/console/console_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
-await import("../../../src/render/gl_rsurf.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const con = await import("../../../src/core/console/console.ts");
-const scr = await import("../../../src/core/draw/gl_screen.ts");
+await import("../../../src/render/world_surfaces.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const con = await import("../../../src/console/console.ts");
+const scr = await import("../../../src/ui/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../../../src/games/shared/protocol.ts");
 const { clParseServerMessage } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
-const { cl: client_cl } = await import("../../../src/core/client/client.ts");
+const { cl: client_cl } = await import("../../../src/client/session.ts");
 import { TC_StateTest } from "../../support/client_bind.js";
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const common = await import("../../../src/core/common/common.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../src/net/msg_io.ts");
 
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the console from it
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();
@@ -246,13 +247,13 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     msgState.netMessage = net_framing.netMessage; // hostInit does this
     net_framing.netMessage.data = new Uint8Array(1024);
     net_framing.netMessage.maxsize = 1024;
-    common.szClear(net_framing.netMessage);
-    common.msgWriteByte(net_framing.netMessage, svc_centerprint);
-    common.msgWriteString(net_framing.netMessage, "Parsed centerprint");
-    common.msgWriteByte(net_framing.netMessage, svc_finale);
-    common.msgWriteString(net_framing.netMessage, "Parsed finale");
-    common.msgWriteByte(net_framing.netMessage, svc_cutscene);
-    common.msgWriteString(net_framing.netMessage, "Parsed cutscene");
+    sizebuf.szClear(net_framing.netMessage);
+    msgIo.msgWriteByte(net_framing.netMessage, svc_centerprint);
+    msgIo.msgWriteString(net_framing.netMessage, "Parsed centerprint");
+    msgIo.msgWriteByte(net_framing.netMessage, svc_finale);
+    msgIo.msgWriteString(net_framing.netMessage, "Parsed finale");
+    msgIo.msgWriteByte(net_framing.netMessage, svc_cutscene);
+    msgIo.msgWriteString(net_framing.netMessage, "Parsed cutscene");
     clParseServerMessage();
 
     const text = consoleText();

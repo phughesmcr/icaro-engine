@@ -1,22 +1,22 @@
 // What clHostRegister does for the game's client half in tests
 // (docs/design/engine-interfaces.md 2.7): make Quake's GameClient with the services
 // a test needs and install it, with Quake's temp entities and profile id,
-// where the engine calls them. Before the GameClient, tests handed menu.ts, sbar.ts and
+// where the engine calls them. Before the GameClient, tests handed menu.ts, status_bar.ts and
 // gl_screen.ts their engine state through M_SetExternals, Sbar_SetExternals
 // and SCR_SetExternals; they now set that state (cl, cls, sv, hostTiming)
 // directly, with TC_Set.
 
-import { gameClientState } from "../../src/core/game/game_client.ts";
+import { gameClientState } from "../../src/host/game_client.ts";
 import {
   createQuakeClient,
   quakeClientGame,
-} from "../../src/games/quake/cl_game.ts";
-import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
+} from "../../src/games/quake/client.ts";
+import { quakeTempEntities } from "../../src/games/shared/temp_entities.ts";
 import { qcServices } from "../../src/games/shared/qc_services.ts";
-import { cl, cls } from "../../src/core/client/client.ts";
-import { sv } from "../../src/core/server/server.ts";
-import { hostTiming } from "../../src/core/host/host_state.ts";
-import { clState } from "../../src/core/client/cl_state.ts";
+import { cl, cls } from "../../src/client/session.ts";
+import { sv } from "../../src/host/server_defs.ts";
+import { hostTiming } from "../../src/host/host_state.ts";
+import { clState } from "../../src/client/client_state.ts";
 
 const defaults = { ...qcServices };
 const engine = { cl, cls, sv, hostTiming };
@@ -52,7 +52,7 @@ export function TC_Set(obj, fields) {
 const saved = [];
 
 /**
- * Sets fields of client.ts's cl and cls, server.ts's sv and hostTiming
+ * Sets fields of client.ts's cl and cls, server_defs.ts's sv and hostTiming
  * (`{ cl: {...}, cls: {...}, sv: {...}, hostTiming: {...} }`), as the
  * removed setters' cl, cls, sv and realtime_get members did, until
  * TC_RestoreState.
@@ -85,7 +85,7 @@ export function TC_RestoreState() {
  * cl_main.c calls CL_Init would, for tests that run no Host_Init.
  */
 export async function TC_InitClMain() {
-  const m = await import("../../src/core/client/cl_main.ts");
+  const m = await import("../../src/client/cl_main.ts");
   clState.clDisconnect = m.clDisconnect;
   clState.clClearState = m.clClearState;
   clState.clSignonReply = m.clSignonReply;

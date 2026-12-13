@@ -10,30 +10,30 @@ import {
   headlessInit,
   headlessMap,
   headlessWaitSignon,
-} from "../src/app/headless_host.ts";
-import { contentGame } from "../src/app/client_games.ts";
-import { cls } from "../src/core/client/client.ts";
-import { SIGNONS } from "../src/core/host/client_host.ts";
-import { sv, svs } from "../src/core/server/server.ts";
-import { svSendServerinfo } from "../src/core/server/sv_main.ts";
-import { cbufAddText, cmdExecuteString } from "../src/core/console/cmd.ts";
-import { srcCommand } from "../src/core/console/cmd_state.ts";
-import { comAddPack } from "../src/core/pak/pak.ts";
-import { conSetAgentHook } from "../src/core/console/console.ts";
-import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
-import { NET_MAXMESSAGE, netMessage } from "../src/platform/net/net_framing.ts";
+} from "../apps/headless/host.ts";
+import { contentGame } from "../src/games/client_registry.ts";
+import { cls } from "../src/client/session.ts";
+import { SIGNONS } from "../src/host/client_port.ts";
+import { sv, svs } from "../src/host/server_defs.ts";
+import { svSendServerinfo } from "../src/server/sv_main.ts";
+import { cbufAddText, cmdExecuteString } from "../src/console/cmd.ts";
+import { srcCommand } from "../src/console/cmd_state.ts";
+import { comAddPack } from "../src/fs/game_files.ts";
+import { conSetAgentHook } from "../src/console/console.ts";
+import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/constants.ts";
+import { NET_MAXMESSAGE, netMessage } from "../src/net/framing.ts";
 import {
   LOOP_QUEUE_BYTES,
   loopGetMessage,
   loopSendMessage,
   loopSendUnreliableMessage,
-} from "../src/core/net/net_loop.ts";
+} from "../src/net/loopback.ts";
 import {
   svc_disconnect,
   svc_nop,
   svc_print,
 } from "../src/games/shared/protocol.ts";
-import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
+import { GD_BASE_MAPS } from "../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 
 // hostInit runs once per process, so the tests share this host and run in

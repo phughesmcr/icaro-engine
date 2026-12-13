@@ -1,15 +1,15 @@
 import { assertEqual, assertNear } from "../support/assert.js";
-import { rState } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/render_state.ts";
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_mirrorchain = await import("../../src/render/gl_mirrorchain.ts");
-const glquake = await import("../../src/render/glquake.ts");
-const gl_rmirror = await import("../../src/render/gl_rmirror.ts");
-const { cl } = await import("../../src/core/client/client.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_mirrorchain = await import("../../src/render/mirror_chain.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const gl_rmirror = await import("../../src/render/mirror.ts");
+const { cl } = await import("../../src/client/session.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 

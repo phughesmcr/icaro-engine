@@ -1,5 +1,5 @@
-// src/core/agent/agent_nav.ts goto over the headless host (through
-// server/agent_mcp.ts):
+// apps/headless/agent/macros.ts goto over the headless host (through
+// apps/headless/agent_mcp.ts):
 // the walk graph built at map load, and goto's outcomes on LibreQuake's
 // lq_e1m1 (a secret door) and lq_e1m2 (grunts).
 // A seeded start makes each run the same game.
@@ -14,11 +14,11 @@ import {
   agentUse,
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
-} from "../../../src/core/agent/agent.ts";
-import { NAV_NODE_EXIT } from "../../../src/core/agent/nav.ts";
-import { sv } from "../../../src/core/server/server.ts";
-import { svLinkEdict } from "../../../src/core/server/world.ts";
-import { GD_MAPS } from "../../../gamedata/game_data.ts";
+} from "../../../apps/headless/agent/api.ts";
+import { NAV_NODE_EXIT } from "../../../apps/headless/agent/walk_grid.ts";
+import { sv } from "../../../src/host/server_defs.ts";
+import { svLinkEdict } from "../../../src/server/world.ts";
+import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

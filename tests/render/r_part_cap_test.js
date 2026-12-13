@@ -6,12 +6,12 @@ import {
   pscriptParseParticleEffectFile,
   pscriptParticleCount,
   pscriptRunEffect,
-} from "../../src/core/client/part_script.ts";
+} from "../../src/fx/particle_script.ts";
 import {
   PARTCAP_MIN,
   partCapFrame,
   r_part_adaptive,
-} from "../../src/render/r_part_cap.ts";
+} from "../../src/render/particles/cap.ts";
 import { vidState } from "../../src/platform/vid_state.ts";
 
 let now = 0;

@@ -1,25 +1,27 @@
 // Ironwail's hudstyle cvar (LibreQuake's style_ironwail_modern.cfg sets
 // hudstyle 2): its registration and values, the view under the modern HUD,
-// and the modern HUD's canvas scale (sbar2.ts sbar2CanvasScale).
+// and the modern HUD's canvas scale (status_bar_alt.ts sbar2CanvasScale).
 
 import { assertEqual } from "../../support/assert.js";
-await import("../../../src/render/gl_rsurf.ts");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
+await import("../../../src/render/world_surfaces.ts");
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
 
-const scr = await import("../../../src/core/draw/gl_screen.ts");
-import { sbarState } from "../../../src/games/quake/sbar_state.ts";
-const sbar = await import("../../../src/games/quake/sbar.ts");
-const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
-const hud_cvars = await import("../../../src/games/shared/hud_cvars.ts");
-const sbar2 = await import("../../../src/games/quake/sbar2.ts");
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const { cvarFindVar, cvarSet } = await import(
-  "../../../src/core/console/cvar.ts"
+const scr = await import("../../../src/ui/gl_screen.ts");
+import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
+const sbar = await import("../../../src/games/quake/status_bar.ts");
+const sbar_common = await import(
+  "../../../src/games/quake/status_bar_common.ts"
 );
-const { cl } = await import("../../../src/core/client/client.ts");
-const { rRefdef } = await import("../../../src/core/draw/render.ts");
+const hud_cvars = await import("../../../src/games/shared/hud_cvars.ts");
+const sbar2 = await import("../../../src/games/quake/status_bar_alt.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const { cvarFindVar, cvarSet } = await import(
+  "../../../src/console/cvar.ts"
+);
+const { cl } = await import("../../../src/client/session.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
 const { vid } = await import("../../../src/platform/vid_state.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
 

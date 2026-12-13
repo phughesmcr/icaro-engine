@@ -1,22 +1,22 @@
 // Tests for the underwater sound filter, ported from Ironwail: snd_dma.c
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
-// sUnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.ts).
+// sUnderwaterFilter (run here in an AudioWorklet, waterfx_worklet.ts).
 
 import { assertEqual, assertNear } from "../../support/assert.js";
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-const bsp = await import("../../../src/core/model/bspfile.ts");
-const snd_dma = await import("../../../src/core/sound/snd_dma.ts");
-const worklet = await import("../../../src/core/sound/snd_waterfx_worklet.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
-const { cls } = await import("../../../src/core/client/client.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const bsp = await import("../../../src/sim/model/bspfile.ts");
+const snd_dma = await import("../../../src/audio/output.ts");
+const worklet = await import("../../../src/audio/waterfx_worklet.ts");
+const { cl } = await import("../../../src/client/session.ts");
+const { cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
-const { clListener } = await import("../../../src/core/client/cl_frame.ts");
-const cl_main = await import("../../../src/core/client/cl_main.ts");
+const { clListener } = await import("../../../src/client/frame.ts");
+const cl_main = await import("../../../src/client/cl_main.ts");
 const { clParseStuffText } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
 
 cmd.cbufInit();
@@ -316,7 +316,7 @@ Deno.test("the filter sits between the sound effects and the output", async () =
   await withSound((ctx) => {
     assertEqual(ctx.modules.length, 1, "module loaded");
     assertEqual(
-      ctx.modules[0].endsWith("/src/core/sound/snd_waterfx_worklet.ts"),
+      ctx.modules[0].endsWith("/src/audio/waterfx_worklet.ts"),
       true,
       "module URL",
     );

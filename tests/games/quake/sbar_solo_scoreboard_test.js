@@ -1,25 +1,25 @@
-// Tests for the scoreboards and intermission figures in sbar.ts. The solo
+// Tests for the scoreboards and intermission figures in status_bar.ts. The solo
 // scoreboard has the Ironwail layout: kills and secrets either side, the skill
 // between them, and the level title centred above, scrolling when it is wider
 // than the bar.
 
 import { assertEqual } from "../../support/assert.js";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-await import("../../../src/render/gl_rsurf.ts");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
+import { hostTiming } from "../../../src/host/host_state.ts";
+await import("../../../src/render/world_surfaces.ts");
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
 
-const sbar = await import("../../../src/games/quake/sbar.ts");
-const common = await import("../../../src/games/quake/sbar_common.ts");
+const sbar = await import("../../../src/games/quake/status_bar.ts");
+const common = await import("../../../src/games/quake/status_bar_common.ts");
 const { sbarSortFrags, fragsort } = common;
-const { cl } = await import("../../../src/core/client/client.ts");
+const { cl } = await import("../../../src/client/session.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.js";
-const host = await import("../../../src/core/host/host.ts");
-const server = await import("../../../src/core/server/server.ts");
+const host = await import("../../../src/server/host_frame.ts");
+const server = await import("../../../src/host/server_defs.ts");
 const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
-  "../../../src/core/draw/gl_draw.ts"
+  "../../../src/ui/draw.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
-  await import("../../../src/games/quake/quakedef.ts");
+  await import("../../../src/games/quake/constants.ts");
 
 // Characters drawn, keyed by screen y then x
 const drawn = [];
@@ -149,7 +149,7 @@ stateTest(
 stateTest(
   "Sbar_DrawScrollString clips to the bar and a reset ends the clip",
   async () => {
-    const draw = await import("../../../src/core/draw/gl_draw.ts");
+    const draw = await import("../../../src/ui/draw.ts");
     const {
       d2dList,
       D2D_B_CH,
@@ -158,7 +158,7 @@ stateTest(
       D2D_B_CX,
       D2D_B_CY,
       D2D_BATCH_INTS,
-    } = await import("../../../src/core/draw/draw2d.ts");
+    } = await import("../../../src/ui/draw2d.ts");
 
     // The clip rectangle of each batch, in virtual pixels; null if unclipped
     const clips = () => {
@@ -245,7 +245,9 @@ stateTest("the deathmatch ranking title sits above its rows", () => {
 });
 
 stateTest("a negative intermission count keeps its minus sign", async () => {
-  const { sbNums } = await import("../../../src/games/quake/sbar_common.ts");
+  const { sbNums } = await import(
+    "../../../src/games/quake/status_bar_common.ts"
+  );
   const saved = sbNums[0].slice();
   const figures = [];
   const bound = {

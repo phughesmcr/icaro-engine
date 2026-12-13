@@ -1,28 +1,28 @@
 import { assertEqual } from "../../support/assert.js";
-import { rState } from "../../../src/render/r_state.ts";
+import { rState } from "../../../src/render/render_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
 
-await import("../../../src/render/gl_rsurf.ts"); // load the renderer graph first (import cycle)
+await import("../../../src/render/world_surfaces.ts"); // load the renderer graph first (import cycle)
 const { vidCheckPixelRatio } = await import(
-  "../../../src/platform/browser/vid.ts"
+  "../../../src/platform/browser/video.ts"
 );
 const { vid_dprcap } = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/gl_rmain.ts");
 const THREE = await import("three");
-const glquake = await import("../../../src/render/glquake.ts");
-const gl_rlight = await import("../../../src/render/gl_rlight.ts");
-const r_part = await import("../../../src/render/r_part.ts");
-const { cl, clDlights } = await import("../../../src/core/client/client.ts");
-const { rOrigin } = await import("../../../src/core/draw/render.ts");
+const glquake = await import("../../../src/render/definitions.ts");
+const gl_rlight = await import("../../../src/render/dynamic_light.ts");
+const r_part = await import("../../../src/render/particles/points.ts");
+const { cl, clDlights } = await import("../../../src/client/session.ts");
+const { rOrigin } = await import("../../../src/render/frontend/refresh.ts");
 const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
-  "../../../src/core/console/cvar.ts"
+  "../../../src/console/cvar.ts"
 );
 const { rSetParticleLimit, rGetParticleLimit } = await import(
-  "../../../src/render/r_part.ts"
+  "../../../src/render/particles/points.ts"
 );
 const { advancedPages } = await import(
-  "../../../src/games/shared/menu/menu_cvars.ts"
+  "../../../src/ui/menu/cvars.ts"
 );
 const { TR_BindClient, clFrame } = await import(
   "../../support/render_bind.js"

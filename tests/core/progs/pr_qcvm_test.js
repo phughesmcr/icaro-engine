@@ -3,7 +3,7 @@
 // built by synthetic_progs.js.
 
 import { assertEqual, assertThrows } from "../../support/assert.js";
-import * as common from "../../../src/core/common/common.ts";
+import * as common from "../../../src/console/print.ts";
 import {
   ev_float,
   ev_function,
@@ -24,27 +24,27 @@ import {
   OP_STORE_S,
   OP_STOREP_F,
   OP_SUB_F,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   pfEtos,
   pfFixme,
   pfFtos,
   pfStrzone,
   pfTokenize,
-} from "../../../src/core/progs/pr_builtins.ts";
+} from "../../../src/vm/pr_builtins.ts";
 import {
   edFindFunction,
   prAllocEdicts,
   prExtfields,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../../src/core/progs/pr_edict.ts";
-import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
+} from "../../../src/vm/edict.ts";
+import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import {
   prHeapAlloc,
   prPtrGetInt,
   prPtrSetInt,
-} from "../../../src/core/progs/pr_pointer.ts";
+} from "../../../src/vm/pointer.ts";
 import {
   prEdictNum,
   prEdicts,
@@ -53,7 +53,7 @@ import {
   prProfile,
   prUnzoneString,
   prZoneString,
-} from "../../../src/core/progs/progs.ts";
+} from "../../../src/vm/progs.ts";
 import {
   clQcvm,
   prClearProgs,
@@ -61,12 +61,12 @@ import {
   prSwitchQCVM,
   qcvm,
   svQcvm,
-} from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs_state.ts";
 import {
   serverContext,
   svServer,
   svServerStatic,
-} from "../../../src/core/host/server_context.ts";
+} from "../../../src/host/services.ts";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 
 const printed = [];
@@ -506,7 +506,7 @@ Deno.test("a bad second progs is not fatal", () => {
     const fields = { ...svQcvm };
 
     for (const [name, data, message] of badProgs()) {
-      // the client runs a program of any other header, by name (pr_layout.ts)
+      // the client runs a program of any other header, by name (layout.ts)
       if (name === "other CRC") continue;
       printed.length = 0;
       inClientVM(() => {

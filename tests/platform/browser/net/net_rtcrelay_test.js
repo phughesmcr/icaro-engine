@@ -1,19 +1,19 @@
-// The WebRTC relay for a server in a Worker (net_rtcrelay.ts): the page keeps
+// The WebRTC relay for a server in a Worker (rtc_relay.ts): the page keeps
 // the joiner's peer connection and relays its channels over a MessageChannel,
-// and the host's side runs on proxies of them (net_webrtc.ts rtcAdoptPeer).
+// and the host's side runs on proxies of them (webrtc.ts rtcAdoptPeer).
 // Here both halves share one module of the driver, as page and Worker would
 // each have their own; the joiner is the same driver's client.
 
 import { assert, assertEqual } from "../../../support/assert.js";
 
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 
-const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
+const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
 const relayModule = await import(
-  "../../../../src/platform/browser/net/net_rtcrelay.ts"
+  "../../../../src/platform/browser/net/rtc_relay.ts"
 );
 const { netRegisterBrowserTransports } = await import(
-  "../../../../src/app/net_browser.ts"
+  "../../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
 const { svc_disconnect } = await import(

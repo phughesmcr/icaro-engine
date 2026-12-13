@@ -1,13 +1,13 @@
 // What the world shader computes for a luxel, in JS, for headless tests: the
-// formula of gl_materials.ts _quakeLightNode over the planes' data and the
+// formula of materials.ts _quakeLightNode over the planes' data and the
 // current uniforms. rBlendLightmaps sets those, as in a frame.
 
-await import("../../src/render/gl_rsurf.ts");
-const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
-const mats = await import("../../src/render/gl_materials.ts");
-const { rState } = await import("../../src/render/r_state.ts");
+await import("../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
+const mats = await import("../../src/render/materials.ts");
+const { rState } = await import("../../src/render/render_state.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
-  "../../src/render/gl_world_arrays.ts"
+  "../../src/render/world_arrays.ts"
 );
 
 const GL_LUMINANCE = 0x1909;

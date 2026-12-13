@@ -8,39 +8,40 @@
 
 import { assert, assertEqual } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-import { hostState } from "../../../src/core/host/host_state.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
 
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-await import("../../../src/core/pak/pak.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+await import("../../../src/render/world_surfaces.ts");
+const print = await import("../../../src/console/print.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+await import("../../../src/fs/game_files.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const zone = await import("../../../src/core/common/zone.ts");
-await import("../../../src/core/host/host.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+await import("../../../src/server/host_frame.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const pr_edict = await import("../../../src/core/progs/pr_edict.ts");
-const progs = await import("../../../src/core/progs/progs.ts");
-const sv_main = await import("../../../src/core/server/sv_main.ts");
-await import("../../../src/core/server/sv_phys.ts");
-const sv_user = await import("../../../src/core/server/sv_user.ts");
-const model_mod = await import("../../../src/core/model/model.ts");
-const server = await import("../../../src/core/server/server.ts");
-const client = await import("../../../src/core/client/client.ts");
-const client_host = await import("../../../src/core/host/client_host.ts");
-const net = await import("../../../src/core/net/net.ts");
-const { netState } = await import("../../../src/core/net/net_state.ts");
-const net_main = await import("../../../src/core/net/net_main.ts");
-const net_loop = await import("../../../src/core/net/net_loop.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const pr_edict = await import("../../../src/vm/edict.ts");
+const progs = await import("../../../src/vm/progs.ts");
+const sv_main = await import("../../../src/server/sv_main.ts");
+await import("../../../src/server/sv_phys.ts");
+const sv_user = await import("../../../src/server/player.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const server = await import("../../../src/host/server_defs.ts");
+const client = await import("../../../src/client/session.ts");
+const client_host = await import("../../../src/host/client_port.ts");
+const net = await import("../../../src/net/socket.ts");
+const { netState } = await import("../../../src/net/globals.ts");
+const net_main = await import("../../../src/net/net_main.ts");
+const net_loop = await import("../../../src/net/loopback.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 
 const printed = [];
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -140,7 +141,7 @@ function reset() {
     c.lastnamecount = 0;
     c.lastcolortime = 0;
     c.lastcolorcount = 0;
-    common.szClear(c.message);
+    sizebuf.szClear(c.message);
   }
   server.sv.paused = false;
 }
@@ -546,7 +547,7 @@ Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check
 
 /** Runs color as client c; returns the bytes it queued for every client. */
 function colorAs(c, args) {
-  common.szClear(server.sv.reliableDatagram);
+  sizebuf.szClear(server.sv.reliableDatagram);
   runAs(c, "color " + args);
   return server.sv.reliableDatagram.cursize;
 }
@@ -599,7 +600,7 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     for (let i = 1; i <= 10; i++) colorAs(guestClient, String(i));
     assertEqual(guestClient.colors, 10 * 17, "privileged unlimited");
   } finally {
-    common.szClear(server.sv.reliableDatagram);
+    sizebuf.szClear(server.sv.reliableDatagram);
     netState.netTime = oldTime;
     server.svs.clients.forEach((c, i) => {
       c.colors = colors[i];

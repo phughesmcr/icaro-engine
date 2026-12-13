@@ -14,7 +14,7 @@ seen. Say in the PR or report what you checked this way and what you didn't.
 ## 1. Set up
 
 - In a worktree, run `deno task worktree-setup` first. It gives the worktree its
-  own `node_modules` and links the main checkout's `server/*.pem`. In the main
+  own `node_modules` and links the main checkout's `apps/room-server/*.pem`. In the main
   checkout: `deno install` once.
 - Game data isn't in the checkout: every checkout reads the data folder
   (`$ICARO_DATA`, else `~/.quake`). Run `deno task fetch-data` if it has no
@@ -29,7 +29,7 @@ deno task smoke
 
 It runs WebGPU then WebGL2, first through Icaro's base from the built client
 (map, console, menu, HUD, offline reload; it overwrites
-`web/dist/`), then, from its own Vite on a free port, through the
+`apps/web/dist/`), then, from its own Vite on a free port, through the
 attract demo, `lqdm2`, fog on and off, and two map changes on LibreQuake
 (skipped, and said so, when LibreQuake isn't fetched). It fails on console
 errors, page errors, unexpected 404s and WebGPU validation errors
@@ -97,7 +97,7 @@ the shots (`tools/dev/out/`) as well as the numbers.
 - Screenshots: take them for the visual claims you make. For a before/after
   comparison, change one cvar and keep the camera still.
 - Multiplayer: two tabs in the pane can host and join a browser-hosted room.
-  The `lobby` launch config (port 4433) needs `server/{cert,key}.pem`.
+  The `lobby` launch config (port 4433) needs `apps/room-server/{cert,key}.pem`.
 - Touch and mobile: `resize_window` with the `mobile` preset emulates a phone's
   touch points and user agent, not its GPU or CPU. Reset to `desktop` when done.
 

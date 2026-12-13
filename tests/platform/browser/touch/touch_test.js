@@ -1,14 +1,14 @@
 // touch.ts: aim assist and the weapon wheel.
 import { assertEqual, assertNear } from "../../../support/assert.js";
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
-import { keyState } from "../../../../src/core/keys/key_state.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
+import { keyState } from "../../../../src/console/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../../src/render/gl_rsurf.ts");
-const cvar = await import("../../../../src/core/console/cvar.ts");
+await import("../../../../src/render/world_surfaces.ts");
+const cvar = await import("../../../../src/console/cvar.ts");
 const touch = await import("../../../../src/platform/browser/touch/touch.ts");
 const aim_assist = await import("../../../../src/platform/ports/aim_assist.ts");
-const q = await import("../../../../src/games/quake/quakedef.ts");
+const q = await import("../../../../src/games/quake/constants.ts");
 
 function registerCvars() {
   if (cvar.cvarFindVar("touch_aimassist") === null) {
@@ -72,17 +72,17 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
 });
 
 Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
-  const cmd = await import("../../../../src/core/console/cmd.ts");
-  const keys = await import("../../../../src/core/keys/keys.ts");
+  const cmd = await import("../../../../src/console/cmd.ts");
+  const keys = await import("../../../../src/console/keys/keys.ts");
   const inputPort = await import(
     "../../../../src/platform/ports/input_port.ts"
   );
   const menu = await import("../../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
-    "../../../../src/games/shared/menu/menu_dispatch.ts"
+    "../../../../src/ui/menu/dispatch.ts"
   );
   const menu_state_ns = await import(
-    "../../../../src/games/shared/menu/menu_state.ts"
+    "../../../../src/ui/menu/menu_state.ts"
   );
 
   const hadWindow = "window" in globalThis;
@@ -289,11 +289,11 @@ Deno.test("buttons: the bar shrinks to fit a narrow screen", () => {
 });
 
 // DOM-level: tap versus hold on WPN▶
-const cmd = await import("../../../../src/core/console/cmd.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
 
-const client = await import("../../../../src/core/client/client.ts");
+const client = await import("../../../../src/client/session.ts");
 
-const cl_input = await import("../../../../src/core/client/cl_input.ts");
+const cl_input = await import("../../../../src/client/input.ts");
 
 function makeEl() {
   const listeners = new Map();

@@ -1,4 +1,4 @@
-// pr_common.ts, pr_strbuf.ts and pr_json.ts: the builtins both of
+// shared_builtins.ts, string_buffer.ts and json.ts: the builtins both of
 // Quakespasm-Spiked's and FTEQW's VMs have and the server's table has not. Each
 // call sets the parm slots and prArgc as the VM would, on a VM of its own.
 
@@ -13,15 +13,15 @@ import {
   OFS_PARM1,
   OFS_PARM2,
   OFS_RETURN,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prGetString,
   prSetStringsData,
   prZoneString,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/core/progs/progs.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
 import {
   pfArgescape,
   pfArgvEndIndex,
@@ -39,7 +39,7 @@ import {
   pfUriUnescape,
   pfUtof,
   prCommonClear,
-} from "../../../src/core/progs/pr_common.ts";
+} from "../../../src/vm/shared_builtins.ts";
 import {
   pfBufCopy,
   pfBufCreate,
@@ -60,7 +60,7 @@ import {
   pfHashGet,
   pfHashGetkey,
   prWildcmp,
-} from "../../../src/core/progs/pr_strbuf.ts";
+} from "../../../src/vm/string_buffer.ts";
 import {
   pfJsonFindObjectChild,
   pfJsonFree,
@@ -72,10 +72,10 @@ import {
   pfJsonGetString,
   pfJsonGetValueType,
   pfJsonParse,
-} from "../../../src/core/progs/pr_json.ts";
-import { pfTokenize } from "../../../src/core/progs/pr_builtins.ts";
-import { Cvar } from "../../../src/core/console/cvar_registry.ts";
-import { cvarRegisterVariable } from "../../../src/core/console/cvar.ts";
+} from "../../../src/vm/json.ts";
+import { pfTokenize } from "../../../src/vm/pr_builtins.ts";
+import { Cvar } from "../../../src/console/cvar_registry.ts";
+import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 
 // Fresh globals, strings and tables for fn; the VM is put back after it
 function withVM(fn) {

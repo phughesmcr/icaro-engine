@@ -1,4 +1,4 @@
-// CSQC's input and player physics (cl_csqc_input.ts): CSQC_Input_Frame
+// CSQC's input and player physics (input.ts): CSQC_Input_Frame
 // changing the move that is sent, getinputstate, runstandardplayerphysics on
 // the client's prediction, the cursor, the look's scale and the mouse's
 // events. The programs are built by synthetic_progs.js and the builtins are
@@ -6,33 +6,33 @@
 // runs headless.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/core/client/cl_csqc.ts";
-import { clSendMove } from "../../../src/core/client/cl_input.ts";
+} from "../../../src/client/csqc/cl_csqc.ts";
+import { clSendMove } from "../../../src/client/input.ts";
 import {
   clGetFrame,
   clGetOutgoingSequence,
-} from "../../../src/core/client/cl_pred.ts";
-import { cl, cls } from "../../../src/core/client/client.ts";
-import { clIcaro } from "../../../src/core/client/cl_parse.ts";
-import { PROTOCOL_VERSION } from "../../../src/core/common/protocol_defs.ts";
-import { drawGetVirtualWidth } from "../../../src/core/draw/gl_draw.ts";
-import { MAX_NET_DRIVERS, netDrivers } from "../../../src/core/net/net.ts";
+} from "../../../src/client/predict/cl_pred.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { clIcaro } from "../../../src/client/net/cl_parse.ts";
+import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
+import { drawGetVirtualWidth } from "../../../src/ui/draw.ts";
+import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";
 import { inputPort } from "../../../src/platform/ports/input_port.ts";
-import { sv } from "../../../src/core/server/server.ts";
-import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
+import { sv } from "../../../src/host/server_defs.ts";
+import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
-} from "../../../src/core/server/server.ts";
+} from "../../../src/host/server_defs.ts";
 import {
   ev_float,
   ev_vector,
@@ -42,7 +42,7 @@ import {
   OP_RETURN,
   OP_STORE_F,
   OP_STORE_V,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prGlobalFloat,
@@ -50,8 +50,8 @@ import {
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-} from "../../../src/core/progs/progs.ts";
-import { clQcvm, prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs.ts";
+import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
 await headlessMap(GD_BASE_MAPS.hub);

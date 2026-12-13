@@ -1,24 +1,24 @@
 // Gamepads: deadzones and rumble.
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.js";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { keyState } from "../../../src/core/keys/key_state.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const { inputPort } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const input_port_ns = await import("../../../src/platform/ports/input_port.ts");
-await import("../../../src/core/host/host.ts");
+await import("../../../src/server/host_frame.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
-const { YAW } = await import("../../../src/games/quake/quakedef.ts");
-const snd = await import("../../../src/core/sound/snd_dma.ts");
+const { cl } = await import("../../../src/client/session.ts");
+const { YAW } = await import("../../../src/games/quake/constants.ts");
+const snd = await import("../../../src/audio/output.ts");
 const { keybindings, keyStringToKeynum } = await import(
-  "../../../src/core/keys/key_tables.ts"
+  "../../../src/console/keys/tables.ts"
 );
 
 cmd.cbufInit();
@@ -732,7 +732,7 @@ Deno.test("joy_sensitivity_yaw sets the look speed, joy_swapmovelook swaps the s
 });
 
 Deno.test("joy_invert flips the look stick's pitch", async () => {
-  const { PITCH } = await import("../../../src/games/quake/quakedef.ts");
+  const { PITCH } = await import("../../../src/games/quake/constants.ts");
   const invert = cvar.cvarFindVar("joy_invert");
   if (invert === null) throw new Error("joy_invert not registered");
   assertEqual(invert.string, "0", "default");

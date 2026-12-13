@@ -1,23 +1,23 @@
 // exec runs loose .cfg files (LibreQuake's style_*.cfg, zoom90.cfg, dev.cfg
 // beside its paks), as Ironwail does from id1/. Cmd_Exec_f reads synchronously,
-// so hostInit loads the loose *.cfg files first (pak.ts
+// so hostInit loads the loose *.cfg files first (game_files.ts
 // comPreloadLooseConfigs), and the file's commands still run before the rest
 // of the command buffer, as in cmd.c.
 
 // Bootstrap the client graph in its established safe import order.
 import { assertEqual } from "../../support/assert.js";
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const {
   comFindFile,
   comPreloadLooseConfigs,
   comSetLooseFileBasePaths,
   comSetUserFiles,
-} = await import("../../../src/core/pak/pak.ts");
-const { GD_ID1_DIR } = await import("../../../gamedata/game_data.ts");
+} = await import("../../../src/fs/game_files.ts");
+const { GD_ID1_DIR } = await import("../../../src/platform/deno/game_data.ts");
 
 const printed = [];
 function capture() {

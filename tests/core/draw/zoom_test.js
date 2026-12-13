@@ -6,31 +6,31 @@ import { assertEqual, assertNear } from "../../support/assert.js";
 import { withInputDom } from "../../support/fake_input_dom.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
 const { hostState, hostTiming } = await import(
-  "../../../src/core/host/host_state.ts"
+  "../../../src/host/host_state.ts"
 );
-const { keyState } = await import("../../../src/core/keys/key_state.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const { keyState } = await import("../../../src/console/keys/key_state.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
-await import("../../../src/core/host/host.ts");
-const cl_main = await import("../../../src/core/client/cl_main.ts");
-const cl_input = await import("../../../src/core/client/cl_input.ts");
-const scr = await import("../../../src/core/draw/gl_screen.ts");
-const view = await import("../../../src/core/client/view.ts");
-const client = await import("../../../src/core/client/client.ts");
-const client_host = await import("../../../src/core/host/client_host.ts");
-const { rRefdef } = await import("../../../src/core/draw/render.ts");
+await import("../../../src/server/host_frame.ts");
+const cl_main = await import("../../../src/client/cl_main.ts");
+const cl_input = await import("../../../src/client/input.ts");
+const scr = await import("../../../src/ui/gl_screen.ts");
+const view = await import("../../../src/client/view/view.ts");
+const client = await import("../../../src/client/session.ts");
+const client_host = await import("../../../src/host/client_port.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
-const { PITCH, YAW } = await import("../../../src/core/common/engine_defs.ts");
-const console_ = await import("../../../src/core/console/console.ts");
+const { PITCH, YAW } = await import("../../../src/sim/engine_defs.ts");
+const console_ = await import("../../../src/console/console.ts");
 
 const { cl, cls } = client;
 
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts reads it
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
 cl_main.clInit();

@@ -5,10 +5,10 @@ import { assertEqual, assertNear } from "../../support/assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
-} from "../../../src/core/model/bspfile.ts";
-import { cl, cls } from "../../../src/core/client/client.ts";
-import { ca_connected, SIGNONS } from "../../../src/core/host/client_host.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
+} from "../../../src/sim/model/bspfile.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
+import { clState } from "../../../src/client/client_state.ts";
 import {
   _hostFilterTime,
   _hostNetFrame,
@@ -19,15 +19,15 @@ import {
   hostNetTickTime,
   hostSetWorkerTicker,
   hostWorkerFrame,
-} from "../../../src/core/host/host.ts";
+} from "../../../src/server/host_frame.ts";
 import {
   cl_yawspeed,
   clAccumulateCmd,
   inMlook,
   inRight,
   inStrafe,
-} from "../../../src/core/client/cl_input.ts";
-import { freelook } from "../../../src/core/client/cl_shared.ts";
+} from "../../../src/client/input.ts";
+import { freelook } from "../../../src/client/cvars.ts";
 import {
   clAcknowledgeCommand,
   clInitPrediction,
@@ -36,11 +36,11 @@ import {
   clSetServerState,
   clSimorg,
   clStoreCommand,
-} from "../../../src/core/client/cl_pred.ts";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
+} from "../../../src/client/predict/cl_pred.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
 // cl_main.ts registers the input port; the client's lower modules no longer
 // import it (clHostRegister does)
-import { clSendCmd } from "../../../src/core/client/cl_main.ts";
+import { clSendCmd } from "../../../src/client/cl_main.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.js";
 
 const I = HOST_NETINTERVAL;

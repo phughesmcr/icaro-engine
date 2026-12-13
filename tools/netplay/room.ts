@@ -1,5 +1,5 @@
 // Web-only developer tool, no Quake equivalent: the netplay harness's room
-// (Phase 9 step 9.4, tools/netplay/README.md): server/game_server.ts in a
+// (Phase 9 step 9.4, tools/netplay/README.md): apps/room-server/game_server.ts in a
 // child process, WebSocket only, bound to 127.0.0.1.
 
 import { fileURLToPath } from "node:url";
@@ -64,7 +64,7 @@ export async function netplay_start_room(
     "--allow-env=ICARO_DATA,HOME,USERPROFILE",
     "--preload",
     "tools/netplay/room_preload.ts",
-    "server/game_server.ts",
+    "apps/room-server/game_server.ts",
     "-nowt",
     "-wsport",
     String(port),

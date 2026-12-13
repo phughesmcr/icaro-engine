@@ -6,14 +6,14 @@
 // launcher prefetches is in tests/platform/browser/intro_test.js.
 
 import { assertJson } from "../support/assert.js";
-import { comArgsState } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/console/args_state.ts";
 import {
   COM_ENGINE_PAK_URL,
   comAddEnginePak,
   comFetchPak,
   comFindFile,
   comIsBasePakURL,
-} from "../../src/core/pak/pak.ts";
+} from "../../src/fs/game_files.ts";
 import { urlCfgBaseDirs } from "../../src/platform/browser/url_config.ts";
 import {
   PAK_BASE_URL,
@@ -23,8 +23,8 @@ import {
   pakPrefetch,
   pakTakePrefetched,
 } from "../../src/platform/pak_prefetch.ts";
-import { BASE_PAK_PATH } from "../../base/gen/build.js";
-import { ENGINE_PAK_PATH } from "../../base/gen/engine_pak.js";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
+import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
 import { Pak_Write } from "../../tools/formats/pak.js";
 import { productsSet } from "../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../src/games/quake/products.ts";

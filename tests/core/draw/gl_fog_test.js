@@ -1,11 +1,11 @@
-// Tests for src/core/draw/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing,
+// Tests for src/render/frontend/fog.ts (Ironwail gl_fog.c): worldspawn parsing,
 // the fog
 // command's argument forms, fades and the per-frame Three.js fog.
 import { assertNear } from "../../support/assert.js";
 
-import * as common from "../../../src/core/common/common.ts";
-import { cmdTokenizeString } from "../../../src/core/console/cmd.ts";
-import { cl } from "../../../src/core/client/client.ts";
+import * as common from "../../../src/console/print.ts";
+import { cmdTokenizeString } from "../../../src/console/cmd.ts";
+import { cl } from "../../../src/client/session.ts";
 import {
   clFog,
   fogFillFrame,
@@ -19,11 +19,11 @@ import {
   fogSetClock,
   r_skyfog,
   skyParseSkyfog,
-} from "../../../src/core/draw/gl_fog.ts";
-import { glGetSkyFog } from "../../../src/render/gl_materials.ts";
+} from "../../../src/render/frontend/fog.ts";
+import { glGetSkyFog } from "../../../src/render/materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const { rSetupFog } = await import("../../../src/render/gl_rmain.ts");
 
 // fogInit binds the client's clock; the fades here run against cl.time.

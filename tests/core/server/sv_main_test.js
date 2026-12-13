@@ -1,28 +1,26 @@
 // sv_main.ts: datagrams, movevars, the server's per-client messages and the
 // server context.
 import { assert, assertEqual } from "../../support/assert.js";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import {
-  conSetPrintFunctions,
   msgBeginReading,
   msgReadAngle16,
   msgReadByte,
   msgReadCoord,
   msgReadShort,
-  msgWriteByte,
-  SizeBuf,
-  szAlloc,
-  szClear,
-} from "../../../src/core/common/common.ts";
-import * as common from "../../../src/core/common/common.ts";
+} from "../../../src/net/msg.ts";
+import { msgWriteByte } from "../../../src/net/msg_io.ts";
+import { SizeBuf, szAlloc, szClear } from "../../../src/net/sizebuf.ts";
+import * as common from "../../../src/console/print.ts";
 import {
   Edict,
   MAX_ENT_LEAFS,
   prEdictToProg,
   prSetStatements,
   prSetStringsData,
-} from "../../../src/core/progs/progs.ts";
-import { OP_DONE } from "../../../src/core/progs/pr_comp.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+} from "../../../src/vm/progs.ts";
+import { OP_DONE } from "../../../src/vm/opcodes.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,
@@ -31,7 +29,7 @@ import {
   CM_FORWARD,
   CM_SIDE,
   CM_UP,
-} from "../../../src/core/common/protocol_defs.ts";
+} from "../../../src/net/protocol/protocol_defs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   PF_COMMAND,
@@ -46,19 +44,16 @@ import {
   svc_sound,
   svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
-import { Client, sv, svs } from "../../../src/core/server/server.ts";
-import { rBound } from "../../../src/core/draw/r_bind.ts";
-import { netState } from "../../../src/core/net/net_state.ts";
-import {
-  prAllocEdicts,
-  prExtfields,
-} from "../../../src/core/progs/pr_edict.ts";
+import { Client, sv, svs } from "../../../src/host/server_defs.ts";
+import { rBound } from "../../../src/platform/ports/scene_bind.ts";
+import { netState } from "../../../src/net/globals.ts";
+import { prAllocEdicts, prExtfields } from "../../../src/vm/edict.ts";
 import {
   sv_edgefriction,
   sv_gameplayfix_entityground,
   sv_maxvelocity,
-} from "../../../src/core/server/sv_phys.ts";
-import { sv_altnoclip } from "../../../src/core/server/sv_user.ts";
+} from "../../../src/server/sv_phys.ts";
+import { sv_altnoclip } from "../../../src/server/player.ts";
 import {
   sv_aim,
   svAddSkyRoomToPVS,
@@ -75,30 +70,30 @@ import {
   svWriteEntitiesToClient,
   svWriteMovevars,
   svWritePlayersToClient,
-} from "../../../src/core/server/sv_main.ts";
+} from "../../../src/server/sv_main.ts";
 import {
   svCopyClientDatagram,
   svCopyServerDatagram,
   svStartParticle,
   svStartSound,
-} from "../../../src/core/server/sv_send.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import { hostState } from "../../../src/core/host/host_state.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/server/messages.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
 import {
   DATAGRAM_MTU,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
-} from "../../../src/games/quake/quakedef.ts";
-import { NetSocket } from "../../../src/core/net/net.ts";
-import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
+} from "../../../src/games/quake/constants.ts";
+import { NetSocket } from "../../../src/net/socket.ts";
+import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
 import {
   hostClearMemory,
   hostError,
   hostShutdown,
   hostShutdownServer,
-} from "../../../src/core/host/host.ts";
-import { svRunClients } from "../../../src/core/server/sv_user.ts";
+} from "../../../src/server/host_frame.ts";
+import { svRunClients } from "../../../src/server/player.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 
 // QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
@@ -715,7 +710,7 @@ Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
 
 Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
   const sock = new NetSocket();
-  sock.address = "LOCAL"; // net_loop.ts's server-side socket
+  sock.address = "LOCAL"; // loopback.ts's server-side socket
   assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM, "local limit");
   if (!(MAX_DATAGRAM > MAX_DATAGRAM_ID)) {
     throw new Error("MAX_DATAGRAM must exceed id's 1024");
@@ -1159,7 +1154,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
       sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
       const pvs = svFatPVS(new Float32Array(3));
       const fatbytes = (numleafs + 31) >> 3;
-      // The bits come from modLeafPVS, whose buffer mod_shared.ts still
+      // The bits come from modLeafPVS, whose buffer known.ts still
       // sizes from MAX_MAP_LEAFS, so only check fatpvs' own size here.
       assert(
         pvs.length >= fatbytes,
@@ -1173,7 +1168,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
   });
 });
 
-// serverContext (src/core/host/server_context.ts) carries the calls that go up
+// serverContext (src/host/services.ts) carries the calls that go up
 // the server's import graph. Its owners fill it when they load; a slot left
 // at its default raises "not registered" the first time the server needs it
 // (a client dropping, a map change).
@@ -1321,7 +1316,7 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
 
 Deno.test("sv_protocol answers as QuakeSpasm's but changes nothing", async () => {
   const { cmdTokenizeString } = await import(
-    "../../../src/core/console/cmd.ts"
+    "../../../src/console/cmd.ts"
   );
   const run = (line) => {
     const printed = [];

@@ -4,7 +4,7 @@
  * send, from a game directory's paks or its loose files, and the music command
  * and its music_* companions. The browser decodes ogg, opus, mp3, flac and wav
  * in a media element; tracker modules (it, s3m, xm, mod, and umx containers)
- * go through libopenmpt (bgm_tracker.ts, snd_umx.ts). There is no CD drive, so
+ * go through libopenmpt (bgm_tracker.ts, umx.ts). There is no CD drive, so
  * track numbers keep cd_win.c's rules for play, pause and resume but
  * nothing of the drive itself.
  *
@@ -251,7 +251,7 @@ function cdAudioStoredOr(url: string): string {
  * Adds the candidates for one file of one game directory: its loose file (or
  * stored one) and its entry in the directory's paks, if there is one. As
  * Quakespasm-Spiked's common.c searches a directory's loose files before its
- * paks, a loose file known to be there (pak.ts comGameDirHasLoose) comes
+ * paks, a loose file known to be there (game_files.ts comGameDirHasLoose) comes
  * first; one that would have to be asked for comes after the pak's.
  */
 function cdAudioAddCandidates(

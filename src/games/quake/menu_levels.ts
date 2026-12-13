@@ -2,15 +2,15 @@
 // the episode and level tables
 // LibreQuake's are Icaro's own.
 
-import { comFileExists } from "../../core/pak/pak.ts";
-import { comArgsState } from "../../core/common/com_args_state.ts";
+import { comFileExists } from "../../fs/game_files.ts";
+import { comArgsState } from "../../console/args_state.ts";
 import { quakeArgsState } from "./content.ts";
 import type {
   MenuEpisode,
   MenuLevel,
   RoomMenuGame,
-} from "../shared/menu/menu_game.ts";
-import type { MapsMenuGame } from "../shared/menu/menu_maps.ts";
+} from "../../ui/menu/game.ts";
+import type { MapsMenuGame } from "../../ui/menu/maps.ts";
 
 // Level data (menu.c levels[]): the shareware Episode 1, then registered
 const levels = [
@@ -314,7 +314,7 @@ const MOD_TITLES: Record<string, string> = {
   rogue: "Dissolution of Eternity",
 };
 
-/** The Levels and Mods menus' titles (menu_maps.ts). */
+/** The Levels and Mods menus' titles (maps.ts). */
 export const quakeMapsMenu: MapsMenuGame = {
   recheck: mLibreQuakeRecheck,
   baseHeading: () =>

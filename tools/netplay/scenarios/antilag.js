@@ -1,5 +1,5 @@
 // Web-only developer tool, no Quake equivalent: hitscan lag compensation
-// (src/core/server/sv_antilag.ts). In a 60 Hz coop room on LibreQuake's start,
+// (src/server/antilag.ts). In a 60 Hz coop room on LibreQuake's start,
 // client 1 strafes left and right while client 0, 100 ms each way from the
 // room, faces it where each frame draws it and holds +attack with the
 // shotgun. The same script runs with the room's sv_antilag at 1, then 0.

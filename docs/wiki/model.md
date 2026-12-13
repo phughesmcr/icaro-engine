@@ -5,11 +5,11 @@ cache that holds them. Drawing them is the renderer's.
 
 ## In the code
 
-- `src/core/model/`: `model_cache.ts` (the cache and format dispatch),
-  `mod_alias.ts`, `mod_sprite.ts`, `mod_brush.ts` and the `bsp_*.ts` files.
-- `src/render/gl_model_upload.ts`, `gl_md5.ts` and `gl_skel.ts`: textures,
-  skins, MD5 and the bone texture of a skeletal model; `core/model/mod_iqm.ts`
-  and `mod_skel.ts` read an IQM.
+- `src/sim/model/`: `cache.ts` (the cache and format dispatch), `alias.ts`,
+  `sprite.ts`, `brush.ts`, the `bsp_*.ts` files, and `iqm.ts` and `skeleton.ts`
+  (which read an IQM).
+- `src/render/model_upload.ts`, `model/md5_mesh.ts` and `skeleton_draw.ts`:
+  textures, skins, MD5 and the bone texture of a skeletal model.
 - Tests: `tests/core/model/`.
 
 ## References

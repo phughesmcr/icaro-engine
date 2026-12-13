@@ -2,7 +2,7 @@
 /**
  * The browser's driver for uriPort (PR 24 of the full CSQC): `fetch` without
  * credentials, redirects or a referrer. Registered when the module is
- * imported (src/app/engine_start.ts).
+ * imported (apps/web/src/engine_start.ts).
  * @module
  */
 

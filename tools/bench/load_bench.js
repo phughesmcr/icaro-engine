@@ -1,18 +1,18 @@
 // Cold model-load benchmark: modForName on brush/alias/sprite models from the
-// repository's data (gamedata/game_data.ts),
+// repository's data (src/platform/deno/game_data.ts),
 // forcing a reload each run.
 //
 //   deno run --allow-read tools/bench/load_bench.js [-runs N]
 
-import { comEnsureFile } from "../../src/core/pak/pak.ts";
-import { cmdInit } from "../../src/core/console/cmd.ts";
-import { modFindName } from "../../src/core/model/mod_shared.ts";
+import { comEnsureFile } from "../../src/fs/game_files.ts";
+import { cmdInit } from "../../src/console/cmd.ts";
+import { modFindName } from "../../src/sim/model/known.ts";
 import {
   modForName,
   modInit,
   rInitTextures,
-} from "../../src/core/model/model.ts";
-import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
+} from "../../src/sim/model/load.ts";
+import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { median } from "./args.js";
 import { bench_mount } from "./mount.js";
 

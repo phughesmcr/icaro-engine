@@ -2,7 +2,7 @@ import { assertEqual, assertNear } from "../../support/assert.js";
 import {
   pscriptImportEffectInfo,
   pscriptParseParticleFont,
-} from "../../../src/core/client/part_effectinfo.ts";
+} from "../../../src/fx/effect_info.ts";
 
 const EFFECTS = `/* a block comment
 effect NOT_ONE */

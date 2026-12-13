@@ -11,7 +11,7 @@ import {
   a11yServerPrint,
   a11yShutdown,
 } from "../../../src/platform/browser/a11y_mirror.ts";
-import { agentCleanText } from "../../../src/core/agent/agent.ts";
+import { agentCleanText } from "../../../apps/headless/agent/api.ts";
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 
 const assertEquals = (a, b) =>

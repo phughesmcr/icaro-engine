@@ -1,15 +1,15 @@
 // The trust flags (cvar.ts SERVER_OK, CLIENT_OK, URL_SAFE) replaced three
 // name lists: cmd.ts cmd_server_allowed (what a remote server's stuffcmd may
-// run), sv_user.ts svClientCommandAllowed's own list (what a client may
+// run), player.ts svClientCommandAllowed's own list (what a client may
 // send) and url_config.ts MENU_CVARS / OWN_CVARS (what a ?cfg. link may set).
 // The old lists are frozen here, as they were before the flags, and a corpus
 // runs through the old predicate and the new path: both must accept and
-// refuse the same. The engine runs headless (src/app/headless_host.ts), so the
+// refuse the same. The engine runs headless (apps/headless/host.ts), so the
 // flags are the ones the real registrations carry.
 
 import { assertJson } from "../../support/assert.js";
-import { headlessFrame, headlessInit } from "../../../src/app/headless_host.ts";
-import { fixedGame } from "../../../src/app/client_games.ts";
+import { headlessFrame, headlessInit } from "../../../apps/headless/host.ts";
+import { fixedGame } from "../../../src/games/client_registry.ts";
 import {
   cbufIsEmpty,
   cmdArgc,
@@ -17,23 +17,23 @@ import {
   cmdClientNames,
   cmdServerMayRun,
   cmdTokenizeString,
-} from "../../../src/core/console/cmd.ts";
+} from "../../../src/console/cmd.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetTransient,
-} from "../../../src/core/console/cvar.ts";
-import { Cvar } from "../../../src/core/console/cvar_registry.ts";
+} from "../../../src/console/cvar.ts";
+import { Cvar } from "../../../src/console/cvar_registry.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
-import { svClientCommandAllowed } from "../../../src/core/server/sv_user.ts";
+import { svClientCommandAllowed } from "../../../src/server/player.ts";
 import {
   URLCFG_CVARS,
   urlCfgParse,
   urlCfgParseCvarValue,
 } from "../../../src/platform/browser/url_config.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
-import { cmdState } from "../../../src/core/console/cmd_state.ts";
-import { cvarState } from "../../../src/core/console/cvar_state.ts";
+import { cmdState } from "../../../src/console/cmd_state.ts";
+import { cvarState } from "../../../src/console/cvar_state.ts";
 
 // cmd.ts cmd_server_allowed, frozen
 const OLD_SERVER_ALLOWED = Object.freeze([
@@ -55,7 +55,7 @@ const OLD_SERVER_ALLOWED = Object.freeze([
   "-strafe",
 ]);
 
-// sv_user.ts svClientCommandAllowed's list (id's), frozen
+// player.ts svClientCommandAllowed's list (id's), frozen
 const OLD_CLIENT_PREFIXES = Object.freeze([
   "status",
   "god",
@@ -147,7 +147,7 @@ await TD_WithBasePak((pak) => headlessInit(fixedGame("quake"), { pak }));
 // The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (rInit) are registered here, as the
 // browser client's Renderer.init does.
-await (await import("../../../src/render/three_renderer.ts"))
+await (await import("../../../src/render/renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
 // the startup configs queued by hostInit run first (they hold a wait)

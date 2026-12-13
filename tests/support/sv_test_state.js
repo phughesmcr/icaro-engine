@@ -1,15 +1,15 @@
 // Test helper, not a test. Sets the server state the physics and client-move
-// code read (server.ts sv, svs, svPlayer and hostFrametime;
+// code read (server_defs.ts sv, svs, svPlayer and hostFrametime;
 // progs.ts prGlobalStruct) and the call targets tests stub
 // (svPhysTestHooks, svUserTestHooks), and returns a function that puts
 // everything back, for the test's finally.
 
-import "../../src/core/progs/progs.ts";
-import { sv, svs } from "../../src/core/server/server.ts";
-import { svPhysTestHooks } from "../../src/core/server/sv_phys.ts";
-import { svUserTestHooks } from "../../src/core/server/sv_user.ts";
-import { hostState, hostTiming } from "../../src/core/host/host_state.ts";
-import { qcvm } from "../../src/core/progs/progs_state.ts";
+import "../../src/vm/progs.ts";
+import { sv, svs } from "../../src/host/server_defs.ts";
+import { svPhysTestHooks } from "../../src/server/sv_phys.ts";
+import { svUserTestHooks } from "../../src/server/player.ts";
+import { hostState, hostTiming } from "../../src/host/host_state.ts";
+import { qcvm } from "../../src/vm/progs_state.ts";
 
 function assignSaved(target, fields) {
   const saved = {};

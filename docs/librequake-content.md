@@ -12,7 +12,7 @@ instead; the site serves no id pak.
 
 ## The launcher and the gate
 
-`src/app/main.ts` waits on `introGate` before it loads any game data. Once the launcher
+`apps/web/src/main.ts` waits on `introGate` before it loads any game data. Once the launcher
 is painted, the page fetches Icaro's own paks: the engine pak
 (`static/icaro/engine.pak`), and the base pak (`static/icaro/id1/pak0.pak`) when
 the base's Play is on the page. It fetches neither when the browser reports
@@ -29,7 +29,7 @@ What a launch starts (`introWant`):
 
 1. `?base=` in the URL: `librequake`, `rerelease`, `id1` for id's data that the
    player has added (see below), or `icaro` for Icaro's own base
-   ([base-content.md](base-content.md): a pak built from `base/`, which the dev
+   ([base-content.md](base-content.md): a pak built from `content/base/`, which the dev
    server and the built client serve). `icaro` downloads nothing but its pak.
 2. Otherwise `?game=` means id's data: mission packs and add-ons need it.
    `?room=` and `?map=` mean LibreQuake: lobby rooms run its maps, and agent
@@ -181,7 +181,7 @@ The download URL is one constant, `LQ_DOWNLOAD_BASE` in
 `src/platform/librequake_release.ts`, relative to the page:
 `static/librequake/v0.09-beta/`, then `full.zip` or `lite.zip`. The game's own
 origin serves that path from an R2 bucket through the Worker in
-`web/librequake_worker/` (its README gives the bucket, upload and deploy steps).
+`apps/edge/librequake/` (its README gives the bucket, upload and deploy steps).
 Its route, `quake.anglezarke.games/static/librequake/*`, runs in front of the
 client Worker's Custom Domain on the same hostname (Cloudflare's
 [Custom Domains page](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/),
@@ -199,7 +199,7 @@ is needed. The host should also send
 Content-Range`; without it, a 206 is trusted as
 starting at the right place and the hash check catches a bad resume.
 
-`web/build/build.js` denies `static/librequake/` (it is gitignored too),
+`tools/client-build/build.js` denies `static/librequake/` (it is gitignored too),
 so the zips and unpacked files never reach the static assets, and `sw.js` passes
 `static/librequake/` through without caching (the store already keeps it).
 
@@ -218,18 +218,18 @@ unpacks it into `~/.quake/librequake/id1/` for the tests and servers
 ## Content Security Policy
 
 Since (checked at `dev` `409254d`, 2026-11-28): zip.js is vendored in
-`web/static/vendor/` (#332; `web/` since #571), with its `zip-module.wasm`, which it fetches when the
+`vendor/` (#332; `apps/web/` since #571), with its `zip-module.wasm`, which it fetches when the
 browser can't inflate natively, and #334 removed jsDelivr from `script-src`.
 Both load from this origin. #332 read CRC-checked entries from a local
 `lite.zip`, natively and through the wasm, in the desktop app's browser pane on
 `deno task serve`, which sends no CSP; it didn't rerun the full download and
 install, and neither load was tried under the built CSP or on the deployed site,
 which needs a client redeploy. The next paragraph is as first written;
-`cloudflare/client/build.js` is now `web/build/build.js` (#668).
+`cloudflare/client/build.js` is now `tools/client-build/build.js` (#668).
 
-No change was needed (`web/build/build.js`, `Client_Headers`).
+No change was needed (`tools/client-build/build.js`, `Client_Headers`).
 `connect-src 'self' https: wss:` covers the download from this origin or any
-`https:` host. zip.js is vendored (`web/static/vendor/`) and loads from this
+`https:` host. zip.js is vendored (`vendor/`) and loads from this
 origin through the import map with an integrity hash, and the import map's own
 hash is computed by the build. `worker-src 'self'` is why zip.js's web workers are
 off. Stored music plays from `blob:` URLs, which `media-src` allows. Checked

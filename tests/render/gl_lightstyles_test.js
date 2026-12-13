@@ -6,20 +6,20 @@
 import { assertEqual } from "../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
-const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
+const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 
 await import("../../src/render/gl_rmain.ts");
-const gl_rlight = await import("../../src/render/gl_rlight.ts");
+const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const { r_stains, stainChangedSurfaces } = await import(
-  "../../src/core/client/part_stain.ts"
+  "../../src/fx/stain.ts"
 );
-const glquake = await import("../../src/render/glquake.ts");
-const mats = await import("../../src/render/gl_materials.ts");
-const { rState } = await import("../../src/render/r_state.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const mats = await import("../../src/render/materials.ts");
+const { rState } = await import("../../src/render/render_state.ts");
 const { cl, clDlights, clLightstyle } = await import(
-  "../../src/core/client/client.ts"
+  "../../src/client/session.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
 const { TL_Light, TL_PlaneData } = await import(

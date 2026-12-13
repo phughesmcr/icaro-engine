@@ -10,27 +10,23 @@ import {
   pfFtos,
   pfVtos,
   pr_brokenfloatconvert,
-} from "../../../src/core/progs/pr_builtins.ts";
+} from "../../../src/vm/pr_builtins.ts";
 import {
   formatFloat32Fixed,
   pfFormat51f,
-} from "../../../src/core/progs/pr_print.ts";
-import {
-  OFS_PARM0,
-  OFS_PARM1,
-  OFS_RETURN,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/value_print.ts";
+import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
 import {
   prGetString,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/core/progs/progs.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { conSetPrintFunctions } from "../../../src/core/common/con_print.ts";
-import { sprintf } from "../../../src/core/console/sprintf.ts";
-import { cvarRegisterVariable } from "../../../src/core/console/cvar.ts";
-import { Cvar } from "../../../src/core/console/cvar_registry.ts";
+} from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { sprintf } from "../../../src/console/sprintf.ts";
+import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
+import { Cvar } from "../../../src/console/cvar_registry.ts";
 
 // Fresh globals and a temp string ring, plus extra strings; returns a
 // restore function and the offset of each extra string

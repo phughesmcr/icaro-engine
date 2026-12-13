@@ -46,7 +46,7 @@ import { cpus, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { DataDir_Get } from "../../gamedata/data_dir.ts";
+import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 import { Dev_ContentOptions, Dev_RequirePaks } from "../dev/browser_backend.js";
 import { androidInfo, androidThermals, connectAndroid } from "./android.js";
 import {
@@ -206,7 +206,7 @@ function census() {
     else if (o.isMesh === true) c.meshes++;
     else if (o.isSprite === true) {
       c.sprites++;
-      // r_part.ts: the particle system is one Sprite, count = live particles
+      // points.ts: the particle system is one Sprite, count = live particles
       if (o.userData.positionAttribute !== undefined) c.particles = o.count;
     } else if (o.isLight === true) c.lights++;
   });
@@ -966,7 +966,8 @@ try {
 const report = {
   startedAt,
   commit: git("rev-parse", "HEAD"),
-  dirty: (git("status", "--porcelain", "--", "src", "web") ?? "") !== "",
+  dirty:
+    (git("status", "--porcelain", "--", "src", "apps", "vendor") ?? "") !== "",
   browser: `${browser.browserType().name()} ${browser.version()}`,
   machine: {
     platform: `${platform()} ${release()}`,

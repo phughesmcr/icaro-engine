@@ -12,21 +12,21 @@ import {
   clDrawCSQCHud,
   clDrawCSQCIntermission,
   clHasCSQCHud,
-} from "../../core/client/cl_csqc.ts";
-import { cl } from "../../core/client/client.ts";
+} from "../../client/csqc/cl_csqc.ts";
+import { cl } from "../../client/session.ts";
 import {
   drawGetCanvasScale,
   drawGetVirtualHeight,
   drawGetVirtualWidth,
   drawSetCanvasScale,
-} from "../../core/draw/gl_draw.ts";
-import { scr_viewsize } from "../../core/draw/scr_state.ts";
-import { cmdAddCommand, cmdArgv } from "../../core/console/cmd.ts";
-import { cvarRegisterVariable } from "../../core/console/cvar.ts";
-import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";
-import type { ClientPic } from "../../core/game/game_module.ts";
-import { keyState } from "../../core/keys/key_state.ts";
-import { comFindFile } from "../../core/pak/pak.ts";
+} from "../../ui/draw.ts";
+import { scr_viewsize } from "../../ui/screen_state.ts";
+import { cmdAddCommand, cmdArgv } from "../../console/cmd.ts";
+import { cvarRegisterVariable } from "../../console/cvar.ts";
+import { MAX_SCOREBOARD, STAT_HEALTH } from "../../sim/engine_defs.ts";
+import type { ClientPic } from "../../game-api/game_module.ts";
+import { keyState } from "../../console/keys/key_state.ts";
+import { comFindFile } from "../../fs/game_files.ts";
 import {
   type FootprintRect,
   inputRegisterPort,

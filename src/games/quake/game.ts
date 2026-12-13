@@ -1,6 +1,6 @@
 // Origin: Icaro; WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
-// Quake's GameModule (src/core/game/game_module.ts): what the engine gets from
-// Quake. It is Quake's row in src/app/games.ts, from which the entry points
+// Quake's GameModule (src/game-api/game_module.ts): what the engine gets from
+// Quake. It is Quake's row in src/games/registry.ts, from which the entry points
 // pass it to the host. In C, these were linked in;
 // docs/design/engine-interfaces.md 2.7.
 //
@@ -14,13 +14,13 @@ import {
   cmdAddCommand,
   cmdArgv,
   cmdForwardToServer,
-} from "../../core/console/cmd.ts";
+} from "../../console/cmd.ts";
 import {
   type CmdExecutionContext,
   srcCommand,
-} from "../../core/console/cmd_state.ts";
+} from "../../console/cmd_state.ts";
 import { quakeArgsState } from "./content.ts";
-import { edFindFieldOffset } from "../../core/progs/pr_edict.ts";
+import { edFindFieldOffset } from "../../vm/edict.ts";
 import {
   HIT_LASER_CANNON,
   HIT_MJOLNIR,
@@ -40,13 +40,13 @@ import {
   RIT_MULTI_GRENADE,
   RIT_MULTI_ROCKET,
   RIT_PLASMA_GUN,
-} from "./quakedef.ts";
-import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
-import { pr_checkextension } from "../../core/progs/pr_builtins.ts";
+} from "./constants.ts";
+import { PROGHEADER_CRC } from "../../vm/progdefs.ts";
+import { pr_checkextension } from "../../vm/pr_builtins.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../core/server/pr_cmds.ts";
+} from "../../server/builtins/pr_cmds.ts";
 import { defaultCfg } from "./default_cfg.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import {
@@ -54,9 +54,9 @@ import {
   roomApplyGameOptions,
   roomExitRuleValues,
 } from "../shared/room_rules.ts";
-import { hostCheatAllowed } from "../../core/host/host_cmd.ts";
-import { hostState } from "../../core/host/host_state.ts";
-import type { GameModule } from "../../core/game/game_module.ts";
+import { hostCheatAllowed } from "../../server/host_cmd.ts";
+import { hostState } from "../../host/host_state.ts";
+import type { GameModule } from "../../game-api/game_module.ts";
 
 export const quakeGame: GameModule = {
   name: "quake",

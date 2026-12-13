@@ -1,13 +1,13 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const { clParseServerMessage } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
-const { cl } = await import("../../../src/core/client/client.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const { msgState } = await import("../../../src/core/common/msg_state.ts");
-const common = await import("../../../src/core/common/common.ts");
+const { cl } = await import("../../../src/client/session.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const { msgState } = await import("../../../src/net/msg_state.ts");
+const common = await import("../../../src/net/sizebuf.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
 const {
@@ -17,18 +17,18 @@ const {
   pscriptParseParticleEffectFile,
   pscriptRunEffect,
   r_particledesc,
-} = await import("../../../src/core/client/part_script.ts");
-const { comAddVirtualFile } = await import("../../../src/core/pak/pak.ts");
-const { qcvm } = await import("../../../src/core/progs/progs_state.ts");
-const { prSetStringsData } = await import("../../../src/core/progs/progs.ts");
+} = await import("../../../src/fx/particle_script.ts");
+const { comAddVirtualFile } = await import("../../../src/fs/game_files.ts");
+const { qcvm } = await import("../../../src/vm/progs_state.ts");
+const { prSetStringsData } = await import("../../../src/vm/progs.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
-  "../../../src/core/progs/pr_comp.ts"
+  "../../../src/vm/opcodes.ts"
 );
 const { Client, ss_active, ss_loading, sv, svs } = await import(
-  "../../../src/core/server/server.ts"
+  "../../../src/host/server_defs.ts"
 );
 const { serverContext } = await import(
-  "../../../src/core/host/server_context.ts"
+  "../../../src/host/services.ts"
 );
 const {
   pfParticleeffectnum,
@@ -40,15 +40,15 @@ const {
   svLoadParticlePrecaches,
   svSaveParticlePrecaches,
   svSendParticlePrecaches,
-} = await import("../../../src/core/server/pr_particles.ts");
+} = await import("../../../src/server/builtins/particles.ts");
 const { prAllocEdicts, prExtfields } = await import(
-  "../../../src/core/progs/pr_edict.ts"
+  "../../../src/vm/edict.ts"
 );
 const { MAX_PARTICLETYPES } = await import(
-  "../../../src/core/common/engine_defs.ts"
+  "../../../src/sim/engine_defs.ts"
 );
 const { svcdp_precache } = await import(
-  "../../../src/core/common/protocol_defs.ts"
+  "../../../src/net/protocol/protocol_defs.ts"
 );
 
 const { SizeBuf, szAlloc, szClear, szWrite } = common;

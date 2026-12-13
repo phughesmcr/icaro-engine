@@ -1,8 +1,8 @@
 // The sockets of a net test: how many may be open, and ones opened without a
 // driver.
 
-import { NetSocket } from "../../src/core/net/net.ts";
-import { netState } from "../../src/core/net/net_state.ts";
+import { NetSocket } from "../../src/net/socket.ts";
+import { netState } from "../../src/net/globals.ts";
 
 /**
  * Allows `count` sockets, none of them open yet. Returns the function that

@@ -24,7 +24,7 @@ jobs:
   # Pushes always run everything. A pull request runs browser-smoke when it
   # changes a file the browser build, the dev server or the smoke test reads,
   # and container-image when it changes a file the image copies or its check
-  # reads (server/Dockerfile's COPY lines, .dockerignore). Both run when this
+  # reads (apps/room-server/Dockerfile's COPY lines, .dockerignore). Both run when this
   # workflow changes.
   scope:
     runs-on: ubuntu-latest
@@ -46,8 +46,8 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
           own='^(\.github/workflows/runtime\.yml|\.tool-versions|deno\.json|deno\.lock)$'
-          smoke='^(src/|web/|base/|tools/formats/|tools/browser/|tools/vite/|vite\.config\.ts$|gamedata/)'
-          image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|gamedata/)'
+          smoke='^(src/|apps/web/|content/base/|tools/client-build/|tools/formats/|tools/browser/|tools/vite/|vendor/|apps/headless/agent/|vite\.config\.ts$)'
+          image='^(src/|apps/room-server/|\.dockerignore$|tools/check_container_image\.sh$|tools/fetch_data\.js$)'
           if printf '%s\n' "$files" | grep -q -E "$own|$smoke"; then
             echo "smoke=true" >> "$GITHUB_OUTPUT"
           else
@@ -91,7 +91,7 @@ jobs:
       - name: LibreQuake pin
         id: librequake
         run: |
-          sha256=$(deno run --no-prompt --frozen-lockfile gamedata/fetch_data.js --print-sha)
+          sha256=$(deno run --no-prompt --frozen-lockfile tools/fetch_data.js --print-sha)
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -124,7 +124,7 @@ jobs:
           path: tools/browser/out/
           if-no-files-found: ignore
 
-  # The game-room image (server/Dockerfile) must hold no .pak but the two of
+  # The game-room image (apps/room-server/Dockerfile) must hold no .pak but the two of
   # LibreQuake that it fetches itself while building (so it needs no cached
   # zip): registered and rerelease data must never reach an image. Docker is
   # preinstalled on the runner. Nothing is pushed.

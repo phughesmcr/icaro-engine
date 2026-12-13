@@ -1,16 +1,16 @@
 import { assert } from "../../support/assert.js";
-import { Client } from "../../../src/core/server/server.ts";
+import { Client } from "../../../src/host/server_defs.ts";
 import {
   svTeleportNote,
   svTeleportReset,
   svTeleportTurn,
   svTeleportWrite,
-} from "../../../src/core/server/sv_teleport.ts";
-import { SizeBuf } from "../../../src/core/common/common.ts";
+} from "../../../src/server/teleport.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
 import {
   svc_icaro_teleport,
   TELEPORT_RING,
-} from "../../../src/core/common/protocol_defs.ts";
+} from "../../../src/net/protocol/protocol_defs.ts";
 import {
   clGetFrame,
   clGetOutgoingSequence,
@@ -19,7 +19,7 @@ import {
   clStoreCommand,
   clTeleportCount,
   clTeleportNote,
-} from "../../../src/core/client/cl_pred.ts";
+} from "../../../src/client/predict/cl_pred.ts";
 
 // svTeleportNote reads only these
 function player(vAngle, angles) {

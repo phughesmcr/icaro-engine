@@ -1,4 +1,4 @@
-const { netPort } = await import("../../src/platform/net/net_framing.ts");
+const { netPort } = await import("../../src/net/framing.ts");
 
 /**
  * Record what a failed connect does to the menus and the page URL, which is

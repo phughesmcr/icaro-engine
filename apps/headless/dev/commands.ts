@@ -1,0 +1,94 @@
+// Origin: Icaro
+// Web-only developer tool: read-only inspection of
+// console commands and aliases (Phase 8 step 8.6,
+// docs/design/agent-tools-design-2026-12.md). A dev session calls these as
+// dev("commands", "find", "cl_*") or dev("commands", "get", "say"), headless
+// or on the Vite dev server, so arguments and results are plain JSON. Nothing
+// here writes engine state, and nothing the game or the room server loads may
+// import apps/headless/dev/.
+//
+// Names match without case, as cmdExecuteString runs them. An alias has no
+// trust flags: neither a remote server nor a remote client can run one
+// (cmd.ts cmdExecuteString).
+
+import { cmdFindCommand, cmdServerMayRun } from "../../../src/console/cmd.ts";
+import { cmdState } from "../../../src/console/cmd_state.ts";
+import { devMatches, devTrustNames } from "./cvars.ts";
+
+interface DevCommand {
+  name: string;
+  /**
+   * platform/trust.ts: "SERVER_OK", "CLIENT_OK" (which a client's command
+   * only has to start with; player.ts)
+   */
+  trust: string[];
+}
+
+interface DevAlias {
+  name: string;
+  /** the command text it inserts */
+  value: string;
+  /** always empty */
+  trust: string[];
+}
+
+interface DevName {
+  name: string;
+  command: DevCommand | null;
+  /** a command of the same name runs instead of the alias */
+  alias: DevAlias | null;
+  /**
+   * cmdServerMayRun: whether a remote server's stuffcmd of this name runs,
+   * as a command or by setting a cvar
+   */
+  serverMayRun: boolean;
+}
+
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name < b.name ? -1 : 1;
+
+/** The command and the alias with this name */
+export function get(name: string): DevName {
+  const lower = name.toLowerCase();
+  const cmd = cmdFindCommand(name);
+  let alias: DevAlias | null = null;
+  for (const a of cmdState.cmdAlias.values()) {
+    if (a.name.toLowerCase() === lower) {
+      alias = { name: a.name, value: a.value, trust: [] };
+    }
+  }
+  return {
+    name,
+    command: cmd === null ?
+      null :
+      { name: cmd.name, trust: devTrustNames(cmd.flags) },
+    alias,
+    serverMayRun: cmdServerMayRun(name),
+  };
+}
+
+/**
+ * The commands and aliases whose names match pattern (* and ?; without them,
+ * the whole name), each sorted by name
+ */
+export function find(
+  pattern = "*",
+): { commands: DevCommand[]; aliases: DevAlias[] } {
+  const lower = pattern.toLowerCase();
+  const commands: DevCommand[] = [];
+  for (const c of cmdState.cmdFunctions.values()) {
+    if (devMatches(lower, c.name.toLowerCase())) {
+      commands.push({ name: c.name, trust: devTrustNames(c.flags) });
+    }
+  }
+  const aliases: DevAlias[] = [];
+  for (const a of cmdState.cmdAlias.values()) {
+    if (devMatches(lower, a.name.toLowerCase())) {
+      aliases.push({ name: a.name, value: a.value, trust: [] });
+    }
+  }
+  return {
+    commands: commands.sort(byName),
+    aliases: aliases.sort(byName),
+  };
+}

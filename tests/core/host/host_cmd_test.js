@@ -1,45 +1,46 @@
 // host_cmd.ts: cheat arguments and vibrate.
 import { assert, assertEqual, assertThrows } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-import { hostState } from "../../../src/core/host/host_state.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+await import("../../../src/render/world_surfaces.ts");
+const print = await import("../../../src/console/print.ts");
+const argsModule = await import("../../../src/console/args.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const pak = await import("../../../src/core/pak/pak.ts");
+const pak = await import("../../../src/fs/game_files.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const cvar_ns = await import("../../../src/core/console/cvar.ts");
-const host = await import("../../../src/core/host/host.ts");
+const cvar_ns = await import("../../../src/console/cvar.ts");
+const host = await import("../../../src/server/host_frame.ts");
 const { gameClientState } = await import(
-  "../../../src/core/game/game_client.ts"
+  "../../../src/host/game_client.ts"
 );
-const pr_edict = await import("../../../src/core/progs/pr_edict.ts");
-const progs = await import("../../../src/core/progs/progs.ts");
-const sv_main = await import("../../../src/core/server/sv_main.ts");
-const model_mod = await import("../../../src/core/model/model.ts");
-const server = await import("../../../src/core/server/server.ts");
+const pr_edict = await import("../../../src/vm/edict.ts");
+const progs = await import("../../../src/vm/progs.ts");
+const sv_main = await import("../../../src/server/sv_main.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const server = await import("../../../src/host/server_defs.ts");
 const { SV_RATE_DEFAULT } = await import(
-  "../../../src/core/common/protocol_defs.ts"
+  "../../../src/net/protocol/protocol_defs.ts"
 );
-const client = await import("../../../src/core/client/client.ts");
-const client_host = await import("../../../src/core/host/client_host.ts");
-const q = await import("../../../src/games/quake/quakedef.ts");
-await import("../../../src/core/server/sv_phys.ts");
-const demo = await import("../../../src/core/client/cl_demo.ts");
+const client = await import("../../../src/client/session.ts");
+const client_host = await import("../../../src/host/client_port.ts");
+const q = await import("../../../src/games/quake/constants.ts");
+await import("../../../src/server/sv_phys.ts");
+const demo = await import("../../../src/client/net/demo.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-const cl_main = await import("../../../src/core/client/cl_main.ts");
+const cl_main = await import("../../../src/client/cl_main.ts");
 TC_BindClientHost({
   clDisconnect: cl_main.clDisconnect,
   clEstablishConnection: cl_main.clEstablishConnection,
@@ -52,7 +53,7 @@ const { svc_setangle } = await import("../../../src/games/shared/protocol.ts");
 // a no-op: run from the command buffer with its argument, it prints nothing.
 const printed = [];
 
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -96,7 +97,7 @@ Deno.test("vibrate with or without arguments prints nothing", () => {
 // Ironwail's (johnfitz's) cheat command changes in host_cmd.c: "god" and
 // "notarget" take an optional 0 or 1, "give a <n>" sets armour, and give
 // updates currentammo so the status bar shows the new count.
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -228,7 +229,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
   }
 });
 
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -676,17 +677,17 @@ Deno.test("load takes a version 6 save of the running game directories, joined b
     return false;
   };
   try {
-    common.comSetContent(quakeContent); // its mission packs
-    common.comInitArgv(["quake", "-game", "mg1"]);
+    argsModule.comSetContent(quakeContent); // its mission packs
+    argsModule.comInitArgv(["quake", "-game", "mg1"]);
     assertEqual(passes("mg1"), true, "mg1 running");
     assertEqual(passes("id1"), false, "id1 under mg1");
-    common.comInitArgv(["quake", "-hipnotic", "-game", "quoth"]);
+    argsModule.comInitArgv(["quake", "-hipnotic", "-game", "quoth"]);
     assertEqual(passes("hipnotic;quoth"), true, "a mission pack and a mod");
     assertEqual(passes("quoth"), false, "the mod alone");
   } finally {
     localStorage.removeItem("quake_save_kex");
-    common.comSetContent(null);
-    common.comInitArgv(argv ?? []);
+    argsModule.comSetContent(null);
+    argsModule.comInitArgv(argv ?? []);
   }
 });
 
@@ -728,8 +729,8 @@ Deno.test("game switches on Icaro's base without the registered version", async 
   const switches = [];
   const { quakeContent } = await import("../../../src/games/quake/content.ts");
   try {
-    common.comSetContent(quakeContent); // it has a registered version
-    common.comInitArgv(["quake", "-game", "mygame"]);
+    argsModule.comSetContent(quakeContent); // it has a registered version
+    argsModule.comInitArgv(["quake", "-game", "mygame"]);
     comArgsState.registered = new cvar_registry.Cvar("registered", "0");
     comArgsState.registered.value = 0;
     host_cmd.hostSetGameSwitcher((dir) => switches.push(dir));
@@ -742,9 +743,9 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     assertEqual(JSON.stringify(switches), "[[]]", "switched");
   } finally {
     host_cmd.hostSetGameSwitcher(null);
-    common.comSetContent(null);
+    argsModule.comSetContent(null);
     comArgsState.registered = oldRegistered;
-    common.comInitArgv(argv ?? []);
+    argsModule.comInitArgv(argv ?? []);
   }
 });
 

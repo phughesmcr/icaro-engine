@@ -3,7 +3,7 @@
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
 
-import { BACKDROPS } from "../../../base/gen/launcher_art.js";
+import { BACKDROPS } from "../../../content/base/gen/launcher_art.js";
 import { assert } from "../../support/assert.js";
 import {
   INTRO_PAD_BACK,
@@ -24,8 +24,8 @@ import {
   introRoomCode,
   introSaveData,
   introWant,
-} from "../../../src/platform/browser/intro.ts";
-import { RTCLOBBY_ROOM_CODE } from "../../../src/platform/browser/net/net_rtclobby.ts";
+} from "../../../apps/web/src/intro.ts";
+import { RTCLOBBY_ROOM_CODE } from "../../../src/platform/browser/net/rtc_lobby.ts";
 import { LQError } from "../../../src/platform/browser/librequake.ts";
 import { LQ_RELEASES } from "../../../src/platform/librequake_release.ts";
 import {
@@ -1303,17 +1303,17 @@ Deno.test("Intro_Gate doesn't ask static/ when the URL names another base", asyn
   assert(asked === false, "not asked");
 });
 
-// The page loads the vendored copy, Deno (tests, gamedata/fetch_data.js) the CDN
+// The page loads the vendored copy, Deno (tests, tools/fetch_data.js) the CDN
 // URL that deno.lock pins: both must be the same bytes
 Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   const html = await Deno.readTextFile(
-    new URL("../../../web/index.html", import.meta.url),
+    new URL("../../../apps/web/index.html", import.meta.url),
   );
   const map = JSON.parse(
     /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1],
   );
   const local = map.imports["@zip.js/zip.js"];
-  const vendored = /^\.\/static\/vendor\/zip\.js-(\d+\.\d+\.\d+)\/([^/]+\.js)$/
+  const vendored = /^\.\.\/\.\.\/vendor\/zip\.js-(\d+\.\d+\.\d+)\/([^/]+\.js)$/
     .exec(
       local,
     );
@@ -1324,7 +1324,7 @@ Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
     "/dist/" + vendored[2];
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    await Deno.readFile(new URL("../../../web/" + local, import.meta.url)),
+    await Deno.readFile(new URL("../../../apps/web/" + local, import.meta.url)),
   );
   const sha256 = Array.from(
     new Uint8Array(digest),
@@ -1341,7 +1341,7 @@ Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   assert(rootMap.imports["@zip.js/zip.js"] === url, "deno.json matches");
   const serverMap = JSON.parse(
     await Deno.readTextFile(
-      new URL("../../../server/deno.json", import.meta.url),
+      new URL("../../../apps/room-server/deno.json", import.meta.url),
     ),
   );
   assert(
@@ -1444,7 +1444,7 @@ Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not
   assert(asked === 0, "asked " + asked + " times");
 });
 
-// ?game= through url_config.ts (urlCfgGame), as src/app/main.ts reads it: a name
+// ?game= through url_config.ts (urlCfgGame), as apps/web/src/main.ts reads it: a name
 // url_config.ts ignores asks the intro page for nothing, so the page neither
 // says the link needs id's data nor names a pack.
 

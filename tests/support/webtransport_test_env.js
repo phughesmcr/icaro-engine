@@ -10,7 +10,9 @@ const {
   delay,
   waitFor,
 } = await import("./net_driver.js");
-export const server = await import("../../server/net_webtransport_server.ts");
+export const server = await import(
+  "../../apps/room-server/webtransport_server.ts"
+);
 const { createFakeWebTransportPair } = await import("./fake_webtransport.js");
 
 // Reads [len:u16le][payload] frames from a raw stream reader.

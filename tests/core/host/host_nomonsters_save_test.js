@@ -3,18 +3,18 @@
 // loaded game keeps its monsters.
 
 import { assertEqual } from "../../support/assert.js";
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+await import("../../../src/render/world_surfaces.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const pr_edict = await import("../../../src/core/progs/pr_edict.ts");
-const server = await import("../../../src/core/server/server.ts");
-const client = await import("../../../src/core/client/client.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const pr_edict = await import("../../../src/vm/edict.ts");
+const server = await import("../../../src/host/server_defs.ts");
+const client = await import("../../../src/client/session.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 
 const printed = [];
 

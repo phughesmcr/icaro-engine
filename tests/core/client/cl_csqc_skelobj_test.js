@@ -1,12 +1,12 @@
-// A program's skeleton objects (cl_csqc_skelobj.ts): the pool, building bones
+// A program's skeleton objects (skeleton_object.ts): the pool, building bones
 // from an animation, and the pose an entity is given.
 
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { writeIqm } from "../../support/iqm_writer.js";
-import { modLoadIQMModel } from "../../../src/core/model/mod_iqm.ts";
-import { Model } from "../../../src/core/model/mod_types.ts";
-import { SkelFrameState } from "../../../src/core/model/mod_skel.ts";
-import { Entity } from "../../../src/core/common/engine_defs.ts";
+import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
+import { Model } from "../../../src/sim/model/types.ts";
+import { SkelFrameState } from "../../../src/sim/model/skeleton.ts";
+import { Entity } from "../../../src/sim/engine_defs.ts";
 import {
   csqcSkelClear,
   csqcSkelEntityPose,
@@ -18,7 +18,7 @@ import {
   skelObjFree,
   skelObjGet,
   skelOfModel,
-} from "../../../src/core/client/cl_csqc_skelobj.ts";
+} from "../../../src/client/csqc/skeleton_object.ts";
 
 function load() {
   const mod = new Model();

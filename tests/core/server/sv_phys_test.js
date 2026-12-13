@@ -4,7 +4,7 @@ import {
   Edict,
   prSetStatements,
   prSetStringsData,
-} from "../../../src/core/progs/progs.ts";
+} from "../../../src/vm/progs.ts";
 import {
   setPhysicsSoundDefaults,
   sv_edgefriction,
@@ -30,34 +30,30 @@ import {
   svPushMove,
   svPushRotate,
   svWalkMove,
-} from "../../../src/core/server/sv_phys.ts";
-import { sv_gravity } from "../../../src/core/common/phys_cvars.ts";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { cmdExecuteString } from "../../../src/core/console/cmd.ts";
-import { srcCommand } from "../../../src/core/console/cmd_state.ts";
+} from "../../../src/server/sv_phys.ts";
+import { sv_gravity } from "../../../src/sim/phys_cvars.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { cmdExecuteString } from "../../../src/console/cmd.ts";
+import { srcCommand } from "../../../src/console/cmd_state.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarSet,
-} from "../../../src/core/console/cvar.ts";
-import {
-  OFS_RETURN,
-  OP_CALL0,
-  OP_DONE,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/console/cvar.ts";
+import { OFS_RETURN, OP_CALL0, OP_DONE } from "../../../src/vm/opcodes.ts";
 import {
   prAllocEdicts,
   prExtfields,
   prExtfuncs,
-} from "../../../src/core/progs/pr_edict.ts";
+} from "../../../src/vm/edict.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../../../src/core/common/engine_defs.ts";
-import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
+} from "../../../src/sim/engine_defs.ts";
+import { pr_checkextension } from "../../../src/vm/pr_builtins.ts";
 import {
   Client,
   FL_ONGROUND,
@@ -75,26 +71,24 @@ import {
   svMoveType,
   svs,
   svs as server_svs,
-} from "../../../src/core/server/server.ts";
+} from "../../../src/host/server_defs.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import {
-  conSetPrintFunctions,
-  SizeBuf,
-} from "../../../src/core/common/common.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
 import {
   svCheckMovevars,
   svUpdateToReliableMessages,
-} from "../../../src/core/server/sv_main.ts";
+} from "../../../src/server/sv_main.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../../src/core/model/bspfile.ts";
+} from "../../../src/sim/model/bspfile.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
-import { svClearWorld, svLinkEdict } from "../../../src/core/server/world.ts";
+import { svClearWorld, svLinkEdict } from "../../../src/server/world.ts";
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;

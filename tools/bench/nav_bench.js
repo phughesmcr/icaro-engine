@@ -8,10 +8,10 @@
 // Not part of the engine or the test suite. Needs the gitignored game data
 // for the rerelease, mission packs and -game dirs (see server_bench.js).
 
-import { comEnsureFile } from "../../src/core/pak/pak.ts";
-import { cmdInit } from "../../src/core/console/cmd.ts";
-import { modForName, modInit } from "../../src/core/model/model.ts";
-import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
+import { comEnsureFile } from "../../src/fs/game_files.ts";
+import { cmdInit } from "../../src/console/cmd.ts";
+import { modForName, modInit } from "../../src/sim/model/load.ts";
+import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -25,10 +25,10 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 console.debug = () => {}; // "backup past 0" from hull traces
 
-// nav.ts first: it must load on its own
-const { navBuild } = await import("../../src/core/agent/nav.ts");
-const { cls } = await import("../../src/core/client/client.ts");
-const { ca_dedicated } = await import("../../src/core/host/client_host.ts");
+// walk_grid.ts first: it must load on its own
+const { navBuild } = await import("../../apps/headless/agent/walk_grid.ts");
+const { cls } = await import("../../src/client/session.ts");
+const { ca_dedicated } = await import("../../src/host/client_port.ts");
 
 await bench_mount(args, () => {
   cmdInit();

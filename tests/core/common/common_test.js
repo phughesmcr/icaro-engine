@@ -2,11 +2,11 @@
 // msgWriteCoord.
 import { assert, assertEqual, assertThrows } from "../../support/assert.js";
 import { FZ_BoundReads } from "../../support/fuzz.js";
-import { netMessage } from "../../../src/platform/net/net_framing.ts";
+import { netMessage } from "../../../src/net/framing.ts";
 import {
   createParseState,
   parseState,
-} from "../../../src/core/common/parse_state.ts";
+} from "../../../src/util/tokenize_state.ts";
 import {
   createMsgState,
   MSG_ANGLE_16,
@@ -18,57 +18,61 @@ import {
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
   msgState,
-} from "../../../src/core/common/msg_state.ts";
+} from "../../../src/net/msg_state.ts";
 import {
   comArgsState,
   createComArgsState,
-} from "../../../src/core/common/com_args_state.ts";
-import { scanComToken } from "../../../src/core/common/parse.ts";
+} from "../../../src/console/args_state.ts";
+import { scanComToken } from "../../../src/util/tokenize.ts";
 import {
   comFileBase,
   comSkipPath,
   comStripExtension,
-} from "../../../src/core/common/path.ts";
+} from "../../../src/fs/path.ts";
 import {
   comAdvanceLineWrapped,
   comWordWrap,
-} from "../../../src/core/common/wordwrap.ts";
-import { SizeBuf } from "../../../src/core/common/sizebuf.ts";
-import { CommandArgs } from "../../../src/core/common/com_args_host.ts";
+} from "../../../src/ui/wordwrap.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
+import { CommandArgs } from "../../../src/console/args_host.ts";
 import {
   crcBlock,
   crcInit,
   crcProcessByte,
   crcValue,
-} from "../../../src/core/common/crc.ts";
+} from "../../../src/util/crc.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-const { defaultComArgs } = await import("../../../src/core/common/com_args.ts");
-await import("../../../src/core/pak/pak.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+await import("../../../src/render/world_surfaces.ts");
+const printModule = await import("../../../src/console/print.ts");
+const tokenize = await import("../../../src/util/tokenize.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../src/net/msg_io.ts");
+const msgModule = await import("../../../src/net/msg.ts");
+const { defaultComArgs } = await import("../../../src/console/args.ts");
+await import("../../../src/fs/game_files.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-await import("../../../src/core/server/sv_phys.ts");
-const client = await import("../../../src/core/client/client.ts");
-const demo = await import("../../../src/core/client/cl_demo.ts");
+await import("../../../src/server/sv_phys.ts");
+const client = await import("../../../src/client/session.ts");
+const demo = await import("../../../src/client/net/demo.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-const cl_main = await import("../../../src/core/client/cl_main.ts");
+const cl_main = await import("../../../src/client/cl_main.ts");
 TC_BindClientHost({
   clDisconnect: cl_main.clDisconnect,
   clEstablishConnection: cl_main.clEstablishConnection,
   clNextDemo: cl_main.clNextDemo,
   clStopPlayback: demo.clStopPlayback,
 });
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 
 const printed = [];
 
-common.conSetPrintFunctions(
+printModule.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -95,7 +99,7 @@ Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is 
   let data =
     'connect wts://host:4433/x : a:b /* skip\nthis */ c // rest\n"d e"';
   while (true) {
-    data = common.comParse(data);
+    data = tokenize.comParse(data);
     if (data === null) break;
     tokens.push(parseState.comToken);
   }
@@ -116,28 +120,28 @@ Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is 
 });
 
 Deno.test("Q_atof and Q_atoi skip leading whitespace (QuakeSpasm/Ironwail)", () => {
-  assertEqual(common.qAtof(" \t1.5"), 1.5, "Q_atof");
-  assertEqual(common.qAtof("  -2"), -2, "Q_atof sign");
-  assertEqual(common.qAtoi(" 0x10"), 16, "Q_atoi");
+  assertEqual(tokenize.qAtof(" \t1.5"), 1.5, "Q_atof");
+  assertEqual(tokenize.qAtof("  -2"), -2, "Q_atof sign");
+  assertEqual(tokenize.qAtoi(" 0x10"), 16, "Q_atoi");
 });
 
 Deno.test("Q_atof and Q_atoi read a lone quote as the NUL after it, 0", () => {
   for (const text of ["'", " '", "-'"]) {
-    assert(Object.is(common.qAtof(text), 0), `Q_atof(${text}) is +0`);
-    assert(Object.is(common.qAtoi(text), 0), `Q_atoi(${text}) is +0`);
+    assert(Object.is(tokenize.qAtof(text), 0), `Q_atof(${text}) is +0`);
+    assert(Object.is(tokenize.qAtoi(text), 0), `Q_atoi(${text}) is +0`);
   }
-  assertEqual(common.qAtof("'A"), 65, "Q_atof character literal");
-  assertEqual(common.qAtoi("-'A"), -65, "Q_atoi character literal");
+  assertEqual(tokenize.qAtof("'A"), 65, "Q_atof character literal");
+  assertEqual(tokenize.qAtoi("-'A"), -65, "Q_atoi character literal");
 });
 
 Deno.test("SZ_GetSpace overflow without allowoverflow is a Host_Error and Host_Error clears cl.intermission (Ironwail)", () => {
-  const buf = new common.SizeBuf();
-  common.szAlloc(buf, 256);
+  const buf = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(buf, 256);
   buf.cursize = 255;
   client.cl.intermission = 1;
   output(() =>
     assertThrows(
-      () => common.szGetSpace(buf, 2),
+      () => sizebuf.szGetSpace(buf, 2),
       /^Host_Error: SZ_GetSpace: overflow/,
       "Host_Error",
     )
@@ -148,7 +152,7 @@ Deno.test("SZ_GetSpace overflow without allowoverflow is a Host_Error and Host_E
   buf.allowoverflow = true;
   buf.cursize = 255;
   assertEqual(
-    output(() => common.szGetSpace(buf, 2)),
+    output(() => sizebuf.szGetSpace(buf, 2)),
     "SZ_GetSpace: overflow\n",
     "message",
   );
@@ -158,9 +162,9 @@ Deno.test("SZ_GetSpace overflow without allowoverflow is a Host_Error and Host_E
 // MSG_WriteCoord rounds to the nearest 1/8 unit (Ironwail's
 // msgWriteCoord16 Q_rint) instead of truncating toward zero.
 function writeCoord(f) {
-  const sb = new common.SizeBuf();
-  common.szAlloc(sb, 256);
-  common.msgWriteCoord16(sb, f); // the NetQuake short form
+  const sb = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(sb, 256);
+  msgIo.msgWriteCoord16(sb, f); // the NetQuake short form
   const v = sb.data[0] | (sb.data[1] << 8);
   return (v > 32767 ? v - 65536 : v) / 8;
 }
@@ -189,7 +193,7 @@ Deno.test("MSG_WriteCoord rounds to the nearest 1/8 (Q_rint)", () => {
 
 Deno.test("ComParser tokenizes quotes, comments, colons, and empty input without mutating parse_state", () => {
   parseState.comToken = "sentinel";
-  const parser = new common.ComParser(
+  const parser = new tokenize.ComParser(
     'connect wts://host:4433/x : a:b /* skip\nthis */ c // rest\n"d e" {foo}\'bar\' "unclosed',
   );
   const tokens = [];
@@ -208,7 +212,7 @@ Deno.test("ComParser tokenizes quotes, comments, colons, and empty input without
     "ambient parse_state untouched",
   );
 
-  const empty = new common.ComParser("  // only comment\n/* block */  ");
+  const empty = new tokenize.ComParser("  // only comment\n/* block */  ");
   assertEqual(empty.next(), false, "empty/comments returns false");
   assertEqual(empty.token, "", "empty token");
 });
@@ -216,11 +220,11 @@ Deno.test("ComParser tokenizes quotes, comments, colons, and empty input without
 Deno.test("COM_Parse with explicit state leaves ambient parse_state untouched", () => {
   parseState.comToken = "untouched";
   const custom = { comToken: "" };
-  let rest = common.comParse("alpha beta", custom);
+  let rest = tokenize.comParse("alpha beta", custom);
   assertEqual(custom.comToken, "alpha", "first token");
-  rest = common.comParse(rest, custom);
+  rest = tokenize.comParse(rest, custom);
   assertEqual(custom.comToken, "beta", "second token");
-  rest = common.comParse(rest, custom);
+  rest = tokenize.comParse(rest, custom);
   assertEqual(rest, null, "eof");
   assertEqual(custom.comToken, "", "eof clears custom token");
   assertEqual(
@@ -241,13 +245,13 @@ Deno.test("COM_Parse with explicit state leaves ambient parse_state untouched", 
 });
 
 Deno.test("SZ_GetSpace rejects negative length and enforces backing byteLength cap", () => {
-  const buf = new common.SizeBuf();
-  common.szAlloc(buf, 256);
+  const buf = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(buf, 256);
   const origError = console.error;
   console.error = () => {};
   try {
     assertThrows(
-      () => common.szGetSpace(buf, -1),
+      () => sizebuf.szGetSpace(buf, -1),
       /SZ_GetSpace: negative length -1/,
       "negative length throws Sys_Error",
     );
@@ -260,7 +264,7 @@ Deno.test("SZ_GetSpace rejects negative length and enforces backing byteLength c
       cursize: 0,
     };
     assertThrows(
-      () => common.szGetSpace(backingCap, 8),
+      () => sizebuf.szGetSpace(backingCap, 8),
       /SZ_GetSpace: 8 is > full buffer size/,
       "enforces backing byteLength",
     );
@@ -274,7 +278,7 @@ Deno.test("SZ_GetSpace rejects negative length and enforces backing byteLength c
     };
     output(() =>
       assertThrows(
-        () => common.szGetSpace(plainNoAllow, 2),
+        () => sizebuf.szGetSpace(plainNoAllow, 2),
         /^Host_Error: SZ_GetSpace: overflow/,
         "plain object omitting allowoverflow throws on SZ_GetSpace overflow",
       )
@@ -282,7 +286,7 @@ Deno.test("SZ_GetSpace rejects negative length and enforces backing byteLength c
     plainNoAllow.cursize = 3;
     output(() =>
       assertThrows(
-        () => common.msgWriteShort(plainNoAllow, 0x1234),
+        () => msgIo.msgWriteShort(plainNoAllow, 0x1234),
         /^Host_Error: SZ_GetSpace: overflow/,
         "plain object omitting allowoverflow throws on MSG_WriteShort overflow",
       )
@@ -297,56 +301,56 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
   const savedCoord = msgState.msgCoordMode;
   const savedAngle = msgState.msgAngleMode;
   try {
-    const sb = new common.SizeBuf();
-    common.szAlloc(sb, 256);
+    const sb = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(sb, 256);
     msgState.netMessage = sb;
 
     // Coords: 16, INT32_8, 24, FLOAT, INT32_16
-    common.msgWriteCoord16(sb, 12.5);
-    common.msgWriteCoord(sb, -100.25);
-    common.msgWriteShort(sb, 7);
-    common.msgWriteByte(sb, 51); // 7 + 51/255 = 7.2
-    common.msgWriteFloat(sb, 3.5);
-    common.msgWriteLong(sb, -32); // -32 / 16 = -2
+    msgIo.msgWriteCoord16(sb, 12.5);
+    msgIo.msgWriteCoord(sb, -100.25);
+    msgIo.msgWriteShort(sb, 7);
+    msgIo.msgWriteByte(sb, 51); // 7 + 51/255 = 7.2
+    msgIo.msgWriteFloat(sb, 3.5);
+    msgIo.msgWriteLong(sb, -32); // -32 / 16 = -2
 
     // Angles: 8, 16, FLOAT
-    common.msgWriteAngle(sb, 90);
-    common.msgWriteAngle16(sb, 45);
-    common.msgWriteFloat(sb, 123.5);
+    msgIo.msgWriteAngle(sb, 90);
+    msgIo.msgWriteAngle16(sb, 45);
+    msgIo.msgWriteFloat(sb, 123.5);
 
     // Strings: null, undefined, "", "hi"
-    common.msgWriteString(sb, null);
-    common.msgWriteString(sb, undefined);
-    common.msgWriteString(sb, "");
-    common.msgWriteString(sb, "hi");
+    msgIo.msgWriteString(sb, null);
+    msgIo.msgWriteString(sb, undefined);
+    msgIo.msgWriteString(sb, "");
+    msgIo.msgWriteString(sb, "hi");
 
-    common.msgBeginReading();
+    msgModule.msgBeginReading();
     msgState.msgCoordMode = MSG_COORD_16;
-    assertEqual(common.msgReadCoord(), 12.5, "MSG_COORD_16");
+    assertEqual(msgModule.msgReadCoord(), 12.5, "MSG_COORD_16");
     msgState.msgCoordMode = MSG_COORD_INT32_8;
-    assertEqual(common.msgReadCoord(), -100.25, "MSG_COORD_INT32_8");
+    assertEqual(msgModule.msgReadCoord(), -100.25, "MSG_COORD_INT32_8");
     msgState.msgCoordMode = MSG_COORD_24;
     assertEqual(
-      Math.abs(common.msgReadCoord() - 7.2) < 1e-6,
+      Math.abs(msgModule.msgReadCoord() - 7.2) < 1e-6,
       true,
       "MSG_COORD_24",
     );
     msgState.msgCoordMode = MSG_COORD_FLOAT;
-    assertEqual(common.msgReadCoord(), 3.5, "MSG_COORD_FLOAT");
+    assertEqual(msgModule.msgReadCoord(), 3.5, "MSG_COORD_FLOAT");
     msgState.msgCoordMode = MSG_COORD_INT32_16;
-    assertEqual(common.msgReadCoord(), -2, "MSG_COORD_INT32_16");
+    assertEqual(msgModule.msgReadCoord(), -2, "MSG_COORD_INT32_16");
 
     msgState.msgAngleMode = MSG_ANGLE_8;
-    assertEqual(common.msgReadAngle(), 90, "MSG_ANGLE_8");
+    assertEqual(msgModule.msgReadAngle(), 90, "MSG_ANGLE_8");
     msgState.msgAngleMode = MSG_ANGLE_16;
-    assertEqual(common.msgReadAngle(), 45, "MSG_ANGLE_16");
+    assertEqual(msgModule.msgReadAngle(), 45, "MSG_ANGLE_16");
     msgState.msgAngleMode = MSG_ANGLE_FLOAT;
-    assertEqual(common.msgReadAngle(), 123.5, "MSG_ANGLE_FLOAT");
+    assertEqual(msgModule.msgReadAngle(), 123.5, "MSG_ANGLE_FLOAT");
 
-    assertEqual(common.msgReadString(), "", "null string");
-    assertEqual(common.msgReadString(), "", "undefined string");
-    assertEqual(common.msgReadString(), "", "empty string");
-    assertEqual(common.msgReadString(), "hi", "non-empty string");
+    assertEqual(msgModule.msgReadString(), "", "null string");
+    assertEqual(msgModule.msgReadString(), "", "undefined string");
+    assertEqual(msgModule.msgReadString(), "", "empty string");
+    assertEqual(msgModule.msgReadString(), "hi", "non-empty string");
     assertEqual(msgState.msgBadRead, false, "no badread");
   } finally {
     msgState.netMessage = savedNet;
@@ -359,25 +363,25 @@ Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes including 
   const savedNet = msgState.netMessage;
   try {
     // ASCII + empty round-trip
-    const sb = new common.SizeBuf();
-    common.szAlloc(sb, 4096);
+    const sb = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(sb, 4096);
     msgState.netMessage = sb;
 
-    common.msgWriteString(sb, "");
-    common.msgWriteString(sb, "hello quake");
-    common.msgBeginReading();
-    assertEqual(common.msgReadString(), "", "empty");
-    assertEqual(common.msgReadString(), "hello quake", "ascii");
+    msgIo.msgWriteString(sb, "");
+    msgIo.msgWriteString(sb, "hello quake");
+    msgModule.msgBeginReading();
+    assertEqual(msgModule.msgReadString(), "", "empty");
+    assertEqual(msgModule.msgReadString(), "hello quake", "ascii");
     assertEqual(msgState.msgBadRead, false, "no badread");
 
     // High-bit bytes 0x80..0xFE sign-extend to -128..-2 -> ToUint16 0xFF80..0xFFFE
-    common.szClear(sb);
-    common.msgWriteByte(sb, 0x41); // 'A'
-    common.msgWriteByte(sb, 0x80);
-    common.msgWriteByte(sb, 0xFE);
-    common.msgWriteByte(sb, 0x00);
-    common.msgBeginReading();
-    const highBit = common.msgReadString();
+    sizebuf.szClear(sb);
+    msgIo.msgWriteByte(sb, 0x41); // 'A'
+    msgIo.msgWriteByte(sb, 0x80);
+    msgIo.msgWriteByte(sb, 0xFE);
+    msgIo.msgWriteByte(sb, 0x00);
+    msgModule.msgBeginReading();
+    const highBit = msgModule.msgReadString();
     assertEqual(highBit.length, 3, "high-bit length");
     assertEqual(highBit.charCodeAt(0), 0x41, "ascii char");
     assertEqual(highBit.charCodeAt(1), 0xFF80, "0x80 -> 0xFF80");
@@ -385,33 +389,33 @@ Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes including 
     assertEqual(msgState.msgBadRead, false, "no badread on NUL");
 
     // 0xFF is a character (QuakeSpasm's MSG_ReadString), not a terminator
-    common.szClear(sb);
-    common.msgWriteByte(sb, 0x61); // 'a'
-    common.msgWriteByte(sb, 0xFF);
-    common.msgWriteByte(sb, 0x62); // 'b'
-    common.msgWriteByte(sb, 0x00);
-    common.msgWriteByte(sb, 0x63); // 'c'
-    common.msgBeginReading();
-    assertEqual(common.msgReadString(), "a\uFFFFb", "0xFF is kept");
+    sizebuf.szClear(sb);
+    msgIo.msgWriteByte(sb, 0x61); // 'a'
+    msgIo.msgWriteByte(sb, 0xFF);
+    msgIo.msgWriteByte(sb, 0x62); // 'b'
+    msgIo.msgWriteByte(sb, 0x00);
+    msgIo.msgWriteByte(sb, 0x63); // 'c'
+    msgModule.msgBeginReading();
+    assertEqual(msgModule.msgReadString(), "a\uFFFFb", "0xFF is kept");
     assertEqual(msgState.msgReadCount, 4, "read up to the NUL");
-    assertEqual(common.msgReadByte(), 0x63, "next byte intact");
+    assertEqual(msgModule.msgReadByte(), 0x63, "next byte intact");
 
     // EOF terminates and sets msgBadRead
-    common.szClear(sb);
-    common.msgWriteByte(sb, 0x78); // 'x'
-    common.msgWriteByte(sb, 0x79); // 'y'
-    common.msgBeginReading();
-    assertEqual(common.msgReadString(), "xy", "EOF returns prefix");
+    sizebuf.szClear(sb);
+    msgIo.msgWriteByte(sb, 0x78); // 'x'
+    msgIo.msgWriteByte(sb, 0x79); // 'y'
+    msgModule.msgBeginReading();
+    assertEqual(msgModule.msgReadString(), "xy", "EOF returns prefix");
     assertEqual(msgState.msgBadRead, true, "EOF sets badread");
 
     // 2047-byte cap (also exercises multi-chunk decoding > 512)
-    common.szClear(sb);
+    sizebuf.szClear(sb);
     for (let i = 0; i < 2050; i++) {
-      common.msgWriteByte(sb, 0x41 + (i % 26));
+      msgIo.msgWriteByte(sb, 0x41 + (i % 26));
     }
-    common.msgWriteByte(sb, 0);
-    common.msgBeginReading();
-    const capped = common.msgReadString();
+    msgIo.msgWriteByte(sb, 0);
+    msgModule.msgBeginReading();
+    const capped = msgModule.msgReadString();
     assertEqual(capped.length, 2047, "capped at 2047");
     assertEqual(capped.charCodeAt(0), 0x41, "first char");
     assertEqual(capped.charCodeAt(2046), 0x41 + (2046 % 26), "last char");
@@ -419,15 +423,15 @@ Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes including 
     assertEqual(msgState.msgBadRead, false, "cap does not set badread");
 
     // Float write/read round-trip using Uint8Array view scratch buffers
-    common.szClear(sb);
-    common.msgWriteFloat(sb, 0);
-    common.msgWriteFloat(sb, -42.5);
-    common.msgWriteFloat(sb, 1234.25);
-    common.msgBeginReading();
-    assertEqual(common.msgReadFloat(), 0, "float 0");
-    assertEqual(common.msgReadFloat(), -42.5, "float -42.5");
-    assertEqual(common.msgReadFloat(), 1234.25, "float 1234.25");
-    assertEqual(common.msgReadFloat(), -1, "float EOF");
+    sizebuf.szClear(sb);
+    msgIo.msgWriteFloat(sb, 0);
+    msgIo.msgWriteFloat(sb, -42.5);
+    msgIo.msgWriteFloat(sb, 1234.25);
+    msgModule.msgBeginReading();
+    assertEqual(msgModule.msgReadFloat(), 0, "float 0");
+    assertEqual(msgModule.msgReadFloat(), -42.5, "float -42.5");
+    assertEqual(msgModule.msgReadFloat(), 1234.25, "float 1234.25");
+    assertEqual(msgModule.msgReadFloat(), -1, "float EOF");
     assertEqual(msgState.msgBadRead, true, "float EOF sets badread");
   } finally {
     msgState.netMessage = savedNet;
@@ -435,38 +439,42 @@ Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes including 
 });
 
 Deno.test("Q_atoi and Q_atof handle negative, hex, char literals, whitespace, and invalid input", () => {
-  assertEqual(common.qAtoi(""), 0, "atoi empty");
-  assertEqual(common.qAtoi("   \t\n"), 0, "atoi whitespace only");
-  assertEqual(common.qAtoi("abc"), 0, "atoi non-numeric");
-  assertEqual(common.qAtoi("-"), 0, "atoi bare minus");
-  assertEqual(common.qAtoi("42"), 42, "atoi decimal");
-  assertEqual(common.qAtoi(" \t-123xyz"), -123, "atoi negative trailing junk");
-  assertEqual(common.qAtoi("0x1aF"), 0x1af, "atoi lowercase 0x");
-  assertEqual(common.qAtoi("-0X10"), -16, "atoi negative 0X");
-  assertEqual(common.qAtoi("0x"), 0, "atoi bare 0x");
-  assertEqual(common.qAtoi("0x1g"), 1, "atoi hex stops on invalid char");
-  assertEqual(common.qAtoi("'A'"), 65, "atoi char literal");
-  assertEqual(common.qAtoi("-'a'"), -97, "atoi negative char literal");
+  assertEqual(tokenize.qAtoi(""), 0, "atoi empty");
+  assertEqual(tokenize.qAtoi("   \t\n"), 0, "atoi whitespace only");
+  assertEqual(tokenize.qAtoi("abc"), 0, "atoi non-numeric");
+  assertEqual(tokenize.qAtoi("-"), 0, "atoi bare minus");
+  assertEqual(tokenize.qAtoi("42"), 42, "atoi decimal");
+  assertEqual(
+    tokenize.qAtoi(" \t-123xyz"),
+    -123,
+    "atoi negative trailing junk",
+  );
+  assertEqual(tokenize.qAtoi("0x1aF"), 0x1af, "atoi lowercase 0x");
+  assertEqual(tokenize.qAtoi("-0X10"), -16, "atoi negative 0X");
+  assertEqual(tokenize.qAtoi("0x"), 0, "atoi bare 0x");
+  assertEqual(tokenize.qAtoi("0x1g"), 1, "atoi hex stops on invalid char");
+  assertEqual(tokenize.qAtoi("'A'"), 65, "atoi char literal");
+  assertEqual(tokenize.qAtoi("-'a'"), -97, "atoi negative char literal");
 
-  assertEqual(common.qAtof(""), 0, "atof empty");
-  assertEqual(common.qAtof("   "), 0, "atof whitespace only");
-  assertEqual(common.qAtof("xyz"), 0, "atof non-numeric");
-  assertEqual(common.qAtof("0.25"), 0.25, "atof decimal");
-  assertEqual(common.qAtof("  -3.5abc"), -3.5, "atof negative trailing junk");
-  assertEqual(common.qAtof(".5"), 0.5, "atof leading dot");
-  assertEqual(common.qAtof("12."), 12, "atof trailing dot");
-  assertEqual(common.qAtof("0x20"), 32, "atof hex");
-  assertEqual(common.qAtof("-0X1F"), -31, "atof negative 0X");
-  assertEqual(common.qAtof("'Z'"), 90, "atof char literal");
-  assertEqual(common.qAtof("-'0'"), -48, "atof negative char literal");
+  assertEqual(tokenize.qAtof(""), 0, "atof empty");
+  assertEqual(tokenize.qAtof("   "), 0, "atof whitespace only");
+  assertEqual(tokenize.qAtof("xyz"), 0, "atof non-numeric");
+  assertEqual(tokenize.qAtof("0.25"), 0.25, "atof decimal");
+  assertEqual(tokenize.qAtof("  -3.5abc"), -3.5, "atof negative trailing junk");
+  assertEqual(tokenize.qAtof(".5"), 0.5, "atof leading dot");
+  assertEqual(tokenize.qAtof("12."), 12, "atof trailing dot");
+  assertEqual(tokenize.qAtof("0x20"), 32, "atof hex");
+  assertEqual(tokenize.qAtof("-0X1F"), -31, "atof negative 0X");
+  assertEqual(tokenize.qAtof("'Z'"), 90, "atof char literal");
+  assertEqual(tokenize.qAtof("-'0'"), -48, "atof negative char literal");
 });
 
 Deno.test("SZ_Write handles Uint8Array full and partial, number arrays, strings, and overflow", () => {
-  const buf = new common.SizeBuf();
-  common.szAlloc(buf, 256);
+  const buf = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(buf, 256);
 
   const full = new Uint8Array([10, 20, 30, 40]);
-  common.szWrite(buf, full, full.byteLength);
+  sizebuf.szWrite(buf, full, full.byteLength);
   assertEqual(buf.cursize, 4, "full Uint8Array cursize");
   assertEqual(
     Array.from(buf.data.subarray(0, 4)).join(","),
@@ -475,7 +483,7 @@ Deno.test("SZ_Write handles Uint8Array full and partial, number arrays, strings,
   );
 
   const partial = new Uint8Array([50, 60, 70, 80]);
-  common.szWrite(buf, partial, 2);
+  sizebuf.szWrite(buf, partial, 2);
   assertEqual(buf.cursize, 6, "partial Uint8Array cursize");
   assertEqual(
     Array.from(buf.data.subarray(4, 6)).join(","),
@@ -483,7 +491,7 @@ Deno.test("SZ_Write handles Uint8Array full and partial, number arrays, strings,
     "partial bytes",
   );
 
-  common.szWrite(buf, [90, 100], 2);
+  sizebuf.szWrite(buf, [90, 100], 2);
   assertEqual(buf.cursize, 8, "number[] cursize");
   assertEqual(
     Array.from(buf.data.subarray(6, 8)).join(","),
@@ -491,7 +499,7 @@ Deno.test("SZ_Write handles Uint8Array full and partial, number arrays, strings,
     "number[] bytes",
   );
 
-  common.szWrite(buf, "AB", 2);
+  sizebuf.szWrite(buf, "AB", 2);
   assertEqual(buf.cursize, 10, "string cursize");
   assertEqual(
     Array.from(buf.data.subarray(8, 10)).join(","),
@@ -507,7 +515,7 @@ Deno.test("SZ_Write handles Uint8Array full and partial, number arrays, strings,
     maxsize: 4,
     cursize: 3,
   };
-  output(() => common.szWrite(small, new Uint8Array([1, 2]), 2));
+  output(() => sizebuf.szWrite(small, new Uint8Array([1, 2]), 2));
   assertEqual(small.overflowed, true, "overflowed");
   assertEqual(small.cursize, 2, "reset + wrote 2");
   assertEqual(
@@ -568,8 +576,8 @@ Deno.test("state factories create fresh isolated state objects", () => {
     "com_args_state static_registered default",
   );
 
-  const customBuf = new common.SizeBuf();
-  common.szAlloc(customBuf, 256);
+  const customBuf = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(customBuf, 256);
   const m1 = createMsgState(customBuf);
   const m2 = createMsgState();
   assertEqual(m1.netMessage, customBuf, "createMsgState binds custom buffer");
@@ -607,11 +615,11 @@ Deno.test("COM_SkipPath handles no slash, single slash, multiple slashes, traili
 });
 
 Deno.test("SZ_Print handles empty buffer, NUL-terminated buffer, and non-NUL-terminated buffer", () => {
-  const buf = new common.SizeBuf();
-  common.szAlloc(buf, 256);
+  const buf = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(buf, 256);
 
   // Empty buffer: writes string + trailing NUL
-  common.szPrint(buf, "hello");
+  sizebuf.szPrint(buf, "hello");
   assertEqual(buf.cursize, 6, "empty buffer cursize");
   assertEqual(
     Array.from(buf.data.subarray(0, 6)).join(","),
@@ -620,7 +628,7 @@ Deno.test("SZ_Print handles empty buffer, NUL-terminated buffer, and non-NUL-ter
   );
 
   // Appending to NUL-terminated buffer overwrites the trailing NUL
-  common.szPrint(buf, " world");
+  sizebuf.szPrint(buf, " world");
   assertEqual(buf.cursize, 12, "appended to NUL-terminated cursize");
   assertEqual(
     Array.from(buf.data.subarray(0, 12)).join(","),
@@ -629,9 +637,9 @@ Deno.test("SZ_Print handles empty buffer, NUL-terminated buffer, and non-NUL-ter
   );
 
   // Appending to non-NUL-terminated buffer preserves existing last byte
-  common.szClear(buf);
-  common.szWrite(buf, "AB", 2);
-  common.szPrint(buf, "CD");
+  sizebuf.szClear(buf);
+  sizebuf.szWrite(buf, "AB", 2);
+  sizebuf.szPrint(buf, "CD");
   assertEqual(buf.cursize, 5, "appended to non-NUL-terminated cursize");
   assertEqual(
     Array.from(buf.data.subarray(0, 5)).join(","),
@@ -658,7 +666,7 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   }
 
   // ComParser
-  const parser = new common.ComParser(input);
+  const parser = new tokenize.ComParser(input);
   const parsed = [];
   while (parser.next()) {
     parsed.push(parser.token);
@@ -670,7 +678,7 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   const comParsed = [];
   let rest = input;
   while (true) {
-    rest = common.comParse(rest, state);
+    rest = tokenize.comParse(rest, state);
     if (rest === null) {
       assertEqual(state.comToken, "", "COM_Parse clears token at EOF");
       break;
@@ -728,8 +736,8 @@ Deno.test("scanComToken writes into caller-owned scratch and interleaved ComPars
   assertEqual(customB.token, "one", "customB still intact");
 
   // Interleaved ComParser stepping does not clobber either parser
-  const p1 = new common.ComParser('a {b} "c d"');
-  const p2 = new common.ComParser("x y z");
+  const p1 = new tokenize.ComParser('a {b} "c d"');
+  const p2 = new tokenize.ComParser("x y z");
   const out1 = [];
   const out2 = [];
   while (true) {
@@ -746,20 +754,20 @@ Deno.test("scanComToken writes into caller-owned scratch and interleaved ComPars
 Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes across chunks", () => {
   const savedNet = msgState.netMessage;
   try {
-    const sb = new common.SizeBuf();
-    common.szAlloc(sb, 4096);
+    const sb = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(sb, 4096);
     msgState.netMessage = sb;
 
     for (const length of [511, 512, 513, 1024, 1025]) {
-      common.szClear(sb);
+      sizebuf.szClear(sb);
       for (let i = 0; i < length; i++) {
         // Mix ASCII and high-bit bytes (0x80..0xFE) across chunk boundaries
         const b = i % 3 === 0 ? 0x80 + (i % 127) : 0x41 + (i % 26);
-        common.msgWriteByte(sb, b);
+        msgIo.msgWriteByte(sb, b);
       }
-      common.msgWriteByte(sb, 0);
-      common.msgBeginReading();
-      const s = common.msgReadString();
+      msgIo.msgWriteByte(sb, 0);
+      msgModule.msgBeginReading();
+      const s = msgModule.msgReadString();
       assertEqual(s.length, length, `length ${length}`);
       assertEqual(msgState.msgBadRead, false, `badread false for ${length}`);
       for (let i = 0; i < length; i++) {
@@ -791,7 +799,7 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
   const bufB = new SizeBuf({ size: 256, allowoverflow: true });
 
   // common re-exports SizeBuf, with identical zero-arg defaults
-  const legacy = new common.SizeBuf();
+  const legacy = new sizebuf.SizeBuf();
   assertEqual(legacy instanceof SizeBuf, true, "common.SizeBuf is SizeBuf");
   assertEqual(legacy.allowoverflow, false, "default allowoverflow");
   assertEqual(legacy.overflowed, false, "default overflowed");
@@ -820,7 +828,7 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
     "bufA.getSpace uses custom onHostError",
   );
   assertThrows(
-    () => common.szGetSpace(bufA, 2),
+    () => sizebuf.szGetSpace(bufA, 2),
     /^isolated: SZ_GetSpace: overflow/,
     "SZ_GetSpace(bufA) also uses custom onHostError",
   );
@@ -848,19 +856,19 @@ Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read*", () => {
   const guard = FZ_BoundReads(msgState, 4);
   try {
     const sb = new SizeBuf({ size: 256 });
-    common.msgWriteByte(sb, 10);
-    common.msgWriteByte(sb, 20);
-    common.msgWriteByte(sb, 30);
+    msgIo.msgWriteByte(sb, 10);
+    msgIo.msgWriteByte(sb, 20);
+    msgIo.msgWriteByte(sb, 30);
     msgState.netMessage = sb;
 
     guard.reset();
     // beginReading does 2 writes (msgReadCount + msgBadRead);
     // 2 reads do 2 more writes (total 4 == limit); 3rd read hits 5 > 4 and throws.
-    common.msgBeginReading();
-    assertEqual(common.msgReadByte(), 10, "first byte");
-    assertEqual(common.msgReadByte(), 20, "second byte");
+    msgModule.msgBeginReading();
+    assertEqual(msgModule.msgReadByte(), 10, "first byte");
+    assertEqual(msgModule.msgReadByte(), 20, "second byte");
     assertThrows(
-      () => common.msgReadByte(),
+      () => msgModule.msgReadByte(),
       /hang: over 4 reads/,
       "FZ_BoundReads observes msgReadCount writes",
     );
@@ -869,7 +877,7 @@ Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read*", () => {
     guard.reset();
     msgState.msgReadCount = sb.cursize;
     msgState.msgBadRead = false;
-    assertEqual(common.msgReadByte(), -1, "EOF returns -1");
+    assertEqual(msgModule.msgReadByte(), -1, "EOF returns -1");
     assertEqual(msgState.msgBadRead, true, "msg_badread set via trap");
   } finally {
     guard.restore();

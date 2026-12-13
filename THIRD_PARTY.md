@@ -11,8 +11,8 @@ marks what couldn't be checked.
 
 - **Shipped** means a file or code in this repository, so also in the deployed
   client or the room image if their file lists include it
-  ([web/build/build.js](web/build/build.js),
-  [server/Dockerfile](server/Dockerfile)).
+  ([tools/client-build/build.js](tools/client-build/build.js),
+  [apps/room-server/Dockerfile](apps/room-server/Dockerfile)).
 - **Loaded** means fetched or installed to run the game, a server or a tool, but
   not kept in this repository.
 - Not listed: developers' own tools (the Deno CLI on their machine, git, Docker,
@@ -43,14 +43,14 @@ that two branches adding entries rarely touch the same lines:
   replacement for id1's. [src/platform/browser/librequake.ts](src/platform/browser/librequake.ts) downloads the
   pinned `full.zip` or `lite.zip` (`LQ_RELEASES` in [src/platform/librequake_release.ts](src/platform/librequake_release.ts)) when a player asks for it and keeps the files,
   its `docs/` licence files included, in that player's browser storage.
-  **Shipped in the game-room image:** `server/Dockerfile` fetches `full.zip`
+  **Shipped in the game-room image:** `apps/room-server/Dockerfile` fetches `full.zip`
   (SHA-256 checked) while building and keeps `id1/pak0.pak`, `id1/pak1.pak` and
   the loose `id1/maps/`, with the zip's licence texts (`id1/docs/copying`,
   `id1/docs/misc-docs/copying` and `id1/docs/readme-important-licence-info`),
   which the BSD 3-clause licence asks a redistribution to reproduce;
   `tools/check_container_image.sh` fails if one is missing. The tests,
   benchmarks and servers use the same files, which `deno task fetch-data`
-  (`gamedata/fetch_data.js`) puts in `librequake/` of the data folder outside the
+  (`tools/fetch_data.js`) puts in `librequake/` of the data folder outside the
   repository (`$ICARO_DATA`, else `~/.quake/`). Nothing of it is in this
   repository or the deployed client
   ([docs/librequake-content.md](docs/librequake-content.md) covers hosting).
@@ -59,7 +59,7 @@ that two branches adding entries rarely touch the same lines:
   GPL-2 (`docs/misc-docs/COPYING`), as the zip's
   `docs/README-IMPORTANT-LICENCE-INFO` says. Source:
   [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake).
-- **Quake's `gfx/palette.lmp`, in `base/gfx/`.** id Software's original
+- **Quake's `gfx/palette.lmp`, in `content/base/gfx/`.** id Software's original
   palette, committed (768 bytes, SHA-256
   `6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe`, the same
   bytes as `gfx/palette.lmp` in id's `id1/pak0.pak`) and written into Icaro's
@@ -75,7 +75,7 @@ that two branches adding entries rarely touch the same lines:
 All shipped in the repository or built into the client. None of them is id
 Software's art.
 
-- **The Icaro mark: `web/static/icon.svg`.** The page icon, a sun above two raised
+- **The Icaro mark: `apps/web/static/icon.svg`.** The page icon, a sun above two raised
   wings. Drawn for Icaro; Icaro's own, under the repository's licence
   ([LICENSE](LICENSE)).
 - **Other icons, launch images and the launcher's backdrops:**
@@ -83,17 +83,17 @@ Software's art.
   `static/apple-touch-icon.png`, `static/splash/*.png` and
   `static/backdrop-{wide,tall}.png` are not in the repository: the build and the
   development server draw them
-  ([base/gen/launcher_art.js](base/gen/launcher_art.js)) and the client
+  ([content/base/gen/launcher_art.js](content/base/gen/launcher_art.js)) and the client
   ships them. The icons and launch images are renderings of `icon.svg`'s shapes
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start room through the base's palette,
-  `base/gfx/palette.lmp`, which is Quake's (above).
-- **Menu label: `base/engine/menu/continue.txt`.** The main menu's Continue row,
+  `content/base/gfx/palette.lmp`, which is Quake's (above).
+- **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
   drawn for Icaro as a text bitmap and built into the engine pak
-  (`base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
+  (`content/base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
   other menu rows and graphics come from the loaded game data.
-- **The base pak's console art: `base/fonts/small.glyphs`, `base/gen/`.**
+- **The base pak's console art: `content/base/fonts/small.glyphs`, `content/base/gen/`.**
   Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
   repository, not traced from or copied from id's, LibreQuake's or any other
   font) and the code that draws `conchars`' other glyphs, `conback`, `backtile`,
@@ -105,7 +105,7 @@ Software's art.
 
 ## Ported and derived code
 
-Shipped as JavaScript and TypeScript in `src/` and `server/`. These
+Shipped as JavaScript and TypeScript in `src/` and `apps/room-server/`. These
 are ports and changes, so the files are not copies of the originals. A file's
 header or a comment names what it follows; to list the files that cite the later
 ports:
@@ -128,34 +128,34 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   (its README says "Code: GPL v2"). Source:
   [mrdoob/three-quake](https://github.com/mrdoob/three-quake).
 - **Ironwail, Andrei Drexler and its other authors.** Fixes, limits and whole
-  features: the headers of `gl_fog.ts`, `gl_sky.ts`, `gl_md5.ts`,
-  `gl_entalpha.ts`, `gl_screenwarp.ts`, `gl_gamma.ts`, `image.ts`,
-  `pr_sprintf.ts`, `default_cfg.ts`, `unicode_translit.js`, `snd_dma.ts` and
-  `snd_waterfx_worklet.ts` cite it, as do comments elsewhere. Licence:
+  features: the headers of `fog.ts`, `sky.ts`, `md5_mesh.ts`,
+  `entity_alpha.ts`, `screen_warp.ts`, `gamma.ts`, `image.ts`,
+  `qc_sprintf.ts`, `default_cfg.ts`, `unicode_translit.js`, `output.ts` and
+  `waterfx_worklet.ts` cite it, as do comments elsewhere. Licence:
   [GPL version 2 or later](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/Quake/gl_fog.c#L1-L23)
   (file headers;
   [LICENSE.txt](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/LICENSE.txt)).
   Source: [andrei-drexler/ironwail](https://github.com/andrei-drexler/ironwail).
 - **QuakeSpasm, and FitzQuake before it.** `image.ts` ports its TGA loader,
-  `gl_gamma.ts` its gamma and contrast shader, `default_cfg.ts` carries its
+  `gamma.ts` its gamma and contrast shader, `default_cfg.ts` carries its
   `default.cfg` (by way of Ironwail), and comments elsewhere cite its changes
   and FitzQuake's (John Fitzgibbons), some of which credit MarkV. Licence:
   [GPL version 2 or later](https://github.com/sezero/quakespasm/blob/13f16f2b28f288ba29a0222c28bcf1e41d60cc5a/Quake/image.c#L1-L21)
   (file headers, which name FitzQuake's authors too). Source:
   [QuakeSpasm](https://sourceforge.net/projects/quakespasm/)
   ([sezero/quakespasm](https://github.com/sezero/quakespasm)).
-- **QuakeSpasm `snd_umx.c`, O. Sezer.** `snd_umx.ts` ports its Unreal UMX
+- **QuakeSpasm `snd_umx.c`, O. Sezer.** `umx.ts` ports its Unreal UMX
   container parser (which its header says is partly based on Andy Ward's Unreal
   Media Ripper), and `cd_audio.ts` follows `bgmusic.c` for the music formats,
   their search order and the `music` commands. Licence:
   [GPL version 2 or later](https://github.com/sezero/quakespasm/blob/13f16f2b28f288ba29a0222c28bcf1e41d60cc5a/Quake/snd_umx.c#L1-L22)
   (file header). Source:
   [sezero/quakespasm](https://github.com/sezero/quakespasm).
-- **Quakespasm-Spiked, Spike.** `mod_alias.ts` and `mod_brush.ts` cite it for two features (holey
+- **Quakespasm-Spiked, Spike.** `alias.ts` and `brush.ts` cite it for two features (holey
   alias skins and the water visibility check), `pr_cmds.ts` for `infokey` and
   the numbers of builtins #79 and #80, `sv_phys.ts` and `pr_builtins.ts` for
   rotating pushers only after `DP_SV_ROTATINGBMODEL` is asked for, and
-  `sv_main.ts` for the `sv_aim` default; `cl_fte.ts` and `cl_parse.ts` for
+  `sv_main.ts` for the `sv_aim` default; `fte.ts` and `cl_parse.ts` for
   reading demos with FTE protocol extensions; `world.ts` credits Spike for a fix
   taken by way of Ironwail. Licence:
   [GPL version 2 or later](https://github.com/Shpoike/Quakespasm/blob/4c0c55f7830715cf8670f586c7be01ebce262d23/Quake/gl_model.c#L1-L22)
@@ -163,15 +163,15 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   [Shpoike/Quakespasm](https://github.com/Shpoike/Quakespasm).
 - **FTEQW, the FTE team.** `pr_builtins.ts` ports its `Q_ftoa` and the
   `ftos` and `vtos` number formats, with the `pr_brokenfloatconvert` cvar.
-  `part_stain.ts` and the particle code port its lightmap stains.
-  `mod_iqm.ts` and `mod_skel.ts` port its IQM model loader (with its
-  `FTE_EVENT` list) and bone matrices; `cl_csqc_skel.ts` and
-  `cl_csqc_skelobj.ts` port its skeleton objects and model events.
+  `stain.ts` and the particle code port its lightmap stains.
+  `iqm.ts` and `skeleton.ts` port its IQM model loader (with its
+  `FTE_EVENT` list) and bone matrices; `skeleton.ts` and
+  `skeleton_object.ts` port its skeleton objects and model events.
   Licence:
   [GPL version 2 or later](https://github.com/fte-team/fteqw/blob/f09ac7cccd2d713ddf881d3f1324703082c2cfe4/engine/common/common.c#L1-L19)
   (file headers). Source:
   [fte-team/fteqw](https://github.com/fte-team/fteqw).
-- **DarkPlaces `sprintf`.** `pr_sprintf.ts` ports Ironwail's
+- **DarkPlaces `sprintf`.** `qc_sprintf.ts` ports Ironwail's
   `PF_sprintf_internal`, which its header traces to DarkPlaces' `VM_sprintf`.
   Licence: DarkPlaces'
   [`prvm_cmds.c`](https://github.com/DarkPlacesEngine/darkplaces/blob/6d754e4372fea51fd97689231ecd2ebcbb4c9ad7/prvm_cmds.c#L1-L6)
@@ -189,9 +189,9 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
 
 ## Libraries the page loads
 
-`web/index.html`'s import map loads these with integrity hashes, and [sw.js](web/sw.js)
+`apps/web/index.html`'s import map loads these with integrity hashes, and [sw.js](apps/web/sw.js)
 caches them in the player's browser. They are published builds copied into
-[web/static/vendor/](web/static/vendor/README.md), each beside its licence texts, so
+[vendor/](vendor/README.md), each beside its licence texts, so
 this repository and the client redistribute them. Under Deno, `three` is the
 same npm package (`npm:three`), and zip.js comes from jsDelivr.
 
@@ -202,14 +202,14 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
 - **nipplejs 1.0.4.** The touch move stick. Licence:
-  [MIT](web/static/vendor/nipplejs-1.0.4/LICENSE). Source:
+  [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
 - **zip.js 2.25.0** (`zip-core-external.min.js`, and `zip-module.wasm` for
   browsers that can't inflate natively). Unpacks LibreQuake's download; imported
   only when a download is unpacked. Licence:
-  [BSD 3-clause](web/static/vendor/zip.js-2.25.0/LICENSE). The wasm is built from
+  [BSD 3-clause](vendor/zip.js-2.25.0/LICENSE). The wasm is built from
   [zlib-streams](https://github.com/gildas-lormeau/zlib-streams):
-  [BSD 3-clause, zlib and Chromium's BSD licence](web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams).
+  [BSD 3-clause, zlib and Chromium's BSD licence](vendor/zip.js-2.25.0/LICENSE-zlib-streams).
   **Not confirmed:** which commit zip.js built it from. Source:
   [gildas-lormeau/zip.js](https://github.com/gildas-lormeau/zip.js).
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an
@@ -218,25 +218,25 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   [src/platform/browser/audio/bgm_tracker.ts](src/platform/browser/audio/bgm_tracker.ts); imported only when such a file is
   found. Icaro loads only this file, not chiptune3's player. Licences:
   libopenmpt is
-  [BSD 3-clause](web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's
+  [BSD 3-clause](vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's
   own code, which includes the polyfills at the top of the file, is
-  [MIT](web/static/vendor/chiptune3-0.8.10/LICENSE) and says the compiled libopenmpt
+  [MIT](vendor/chiptune3-0.8.10/LICENSE) and says the compiled libopenmpt
   keeps the OpenMPT BSD licence. Compiled in with it:
   - from libopenmpt's source: [miniz](https://github.com/richgel999/miniz)
-    ([MIT](web/static/vendor/chiptune3-0.8.10/LICENSE-miniz)), an adaptation of
+    ([MIT](vendor/chiptune3-0.8.10/LICENSE-miniz)), an adaptation of
     [TinyFFT](https://github.com/ryuhei-mori/tinyfft)
-    ([BSD 2-clause](web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft)),
+    ([BSD 2-clause](vendor/chiptune3-0.8.10/LICENSE-tinyfft)),
     [minimp3](https://github.com/lieff/minimp3)
     ([CC0](https://github.com/lieff/minimp3/blob/master/LICENSE)),
     [stb_vorbis](https://github.com/nothings/stb) (public domain, or MIT) and
     the Opal OPL3 emulator (public domain, by Shayde/Reality). The build reports
     no mpg123, libvorbis or zlib, so no LGPL code.
   - from Emscripten: its runtime and JavaScript glue
-    ([MIT or NCSA](web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten)), the
-    [musl](web/static/vendor/chiptune3-0.8.10/LICENSE-musl) C library (MIT), the
+    ([MIT or NCSA](vendor/chiptune3-0.8.10/LICENSE-emscripten)), the
+    [musl](vendor/chiptune3-0.8.10/LICENSE-musl) C library (MIT), the
     dlmalloc allocator (public domain; Emscripten's default) and LLVM's libc++
     and other runtime libraries
-    ([Apache 2.0 with the LLVM exception](web/static/vendor/chiptune3-0.8.10/LICENSE-llvm)).
+    ([Apache 2.0 with the LLVM exception](vendor/chiptune3-0.8.10/LICENSE-llvm)).
     **Not confirmed:** which Emscripten release built the file.
 
   Source: [OpenMPT](https://lib.openmpt.org/libopenmpt/) and
@@ -262,12 +262,12 @@ them.
 ## Servers, packages and tools
 
 npm and JSR package versions are pinned in [deno.lock](deno.lock), the one
-lockfile for the workspace (the root and `server/`). None of these packages is
-in this repository or the client. `server/game_server.ts` imports no npm
+lockfile for the workspace (the root and `apps/room-server/`). None of these packages is
+in this repository or the client. `apps/room-server/game_server.ts` imports no npm
 package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
-  `@modelcontextprotocol/core` 2.4.0.** Loaded by `server/agent_mcp.ts` only.
+  `@modelcontextprotocol/core` 2.4.0.** Loaded by `apps/headless/agent_mcp.ts` only.
   Licence:
   [Apache-2.0](https://registry.npmjs.org/@modelcontextprotocol/server/2.4.0)
   per the packages' metadata; the repository's
@@ -277,17 +277,17 @@ package.
   [doesn't consider Apache-2.0 compatible with GPL version 2](https://www.apache.org/licenses/GPL-compatibility.html),
   only with version 3. Source:
   [modelcontextprotocol/typescript-sdk](https://github.com/modelcontextprotocol/typescript-sdk).
-- **zod 4.6.7.** Loaded by `server/agent_mcp.ts`, and a dependency of the MCP
+- **zod 4.6.7.** Loaded by `apps/headless/agent_mcp.ts`, and a dependency of the MCP
   SDK. Licence: [MIT](https://github.com/colinhacks/zod/blob/v4.6.7/LICENSE).
   Source: [colinhacks/zod](https://github.com/colinhacks/zod).
 - **`@babel/parser` 8.1.3,** with `@babel/types` 8.1.3,
   `@babel/helper-string-parser` 8.1.3 and `@babel/helper-validator-identifier`
   8.0.6. Loaded by `tools/layer_graph.js`, `tests/support/import_graph.js` and
-  `server/tests/dedicated_server_graph_test.js`. Licence:
+  `apps/room-server/tests/dedicated_server_graph_test.js`. Licence:
   [MIT](https://github.com/babel/babel/blob/v8.1.3/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
 - **Deno 2.9.8 and the room image's base.** The image built from
-  [server/Dockerfile](server/Dockerfile) starts from
+  [apps/room-server/Dockerfile](apps/room-server/Dockerfile) starts from
   `denoland/deno:debian-2.9.8`, so whoever publishes that image also ships Deno,
   tini and Debian packages. Licences: Deno
   [MIT](https://github.com/denoland/deno/blob/v2.9.8/LICENSE.md), tini

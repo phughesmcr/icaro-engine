@@ -4,12 +4,12 @@
 import { assertEqual, assertNear, assertThrows } from "../../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const types_mod = await import("../../../src/core/model/mod_types.ts");
-const state_mod = await import("../../../src/core/model/model_state.ts");
-const sprite_mod = await import("../../../src/core/model/mod_sprite.ts");
-const model_mod = await import("../../../src/core/model/model.ts");
-const { comAddPack } = await import("../../../src/core/pak/pak.ts");
+await import("../../../src/render/world_surfaces.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
+const state_mod = await import("../../../src/sim/model/model_state.ts");
+const sprite_mod = await import("../../../src/sim/model/sprite.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.js"
 );

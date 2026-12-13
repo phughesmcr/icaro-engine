@@ -2,16 +2,18 @@
 
 import { assertEqual, assertThrows } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-import { glTexFilter } from "../../../src/core/draw/gl_texfilter.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+import { glTexFilter } from "../../../src/render/frontend/texture_filter.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const gl_draw = await import("../../../src/core/draw/gl_draw.ts");
-const glquake = await import("../../../src/render/glquake.ts");
-const gl_texfilter_ns = await import("../../../src/core/draw/gl_texfilter.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
+const gl_draw = await import("../../../src/ui/draw.ts");
+const glquake = await import("../../../src/render/definitions.ts");
+const gl_texfilter_ns = await import(
+  "../../../src/render/frontend/texture_filter.ts"
+);
+const cmd = await import("../../../src/console/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
@@ -157,9 +159,9 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 // gl_draw.c Draw_TextureMode_f walks every mipmapped texture, alias skins
 // included (modLoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
-  await import("../../../src/core/pak/pak.ts");
-  await import("../../../src/core/common/common.ts");
-  const model_mod = await import("../../../src/core/model/model.ts");
+  await import("../../../src/fs/game_files.ts");
+  await import("../../../src/host/engine_init.ts");
+  const model_mod = await import("../../../src/sim/model/load.ts");
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = glTexFilter.glFilterMin;
   const oldMax = glTexFilter.glFilterMax;

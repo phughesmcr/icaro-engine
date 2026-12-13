@@ -1,15 +1,15 @@
 /// <reference lib="dom" />
 // Origin: Icaro
-// Keeps a room hosted in this browser (net_rtclobby.ts) running while its
+// Keeps a room hosted in this browser (rtc_lobby.ts) running while its
 // tab is hidden, or shown but starved of animation frames. The frame loop is
-// requestAnimationFrame (src/app/main.ts), which stops in a hidden tab, so the
+// requestAnimationFrame (apps/web/src/main.ts), which stops in a hidden tab, so the
 // listen server stops and every joiner sees a frozen game. Measured in
 // desktop Chrome 158 with the tab behind another tab
 // (docs/design/browser-hosted-rooms.md, "Hidden host"): a hidden page's own
 // setInterval( 50 ) runs once a second, while a dedicated Worker's runs
 // every 50 ms and its messages reach the page at once. So while the host is
 // hidden a Worker (host_tick_worker.ts) ticks at 20 Hz, WinQuake's sys_ticrate
-// default, and each tick runs src/app/main.ts's frame function, the
+// default, and each tick runs apps/web/src/main.ts's frame function, the
 // same one the animation loop runs, with one clock between them.
 //
 // A browser can also all but stop requestAnimationFrame while the page still
@@ -34,17 +34,17 @@
 // while hosting (so the screen doesn't lock by itself), warns the host when
 // the room starts, and tells the joiners when the host's tab goes into the
 // background and when it comes back. Joiners also show their own notice when
-// the host goes quiet (cl_reconnect.ts), which covers a host that froze
+// the host goes quiet (reconnect.ts), which covers a host that froze
 // before it could say so.
 //
 // No browser global is touched at import time.
 
-import type { SizeBufLike } from "../net/net_framing.ts";
+import type { SizeBufLike } from "../../net/framing.ts";
 import {
   type DynResStateLike,
   hostHiddenPort,
 } from "../ports/host_hidden_port.ts";
-import { vidSetDynamicScale } from "./vid.ts";
+import { vidSetDynamicScale } from "./video.ts";
 import { wakeLockHold, wakeLockRelease } from "./wake_lock.ts";
 import { isXRActive } from "./webxr.ts";
 
@@ -118,11 +118,11 @@ export const HOSTHIDDEN_AWAY_MESSAGE =
 /** What the joiners are told when it is shown again. */
 export const HOSTHIDDEN_BACK_MESSAGE = "The host's game is back\n";
 
-/** The ticker that backs up src/app/main.ts's animation loop (hostHiddenChooseDriver). */
+/** The ticker that backs up apps/web/src/main.ts's animation loop (hostHiddenChooseDriver). */
 type HostHiddenDriver = "raf" | "worker" | "timer";
 
 /**
- * src/app/main.ts's frame function: timestamp in ms on performance.now()'s clock;
+ * apps/web/src/main.ts's frame function: timestamp in ms on performance.now()'s clock;
  * false when it ran no frame.
  */
 type HostHiddenFrame = (timestamp: number) => boolean;
@@ -147,7 +147,7 @@ export interface HostStall {
 }
 
 /**
- * Which ticker backs up src/app/main.ts's animation loop: "raf" (none: the loop is on
+ * Which ticker backs up apps/web/src/main.ts's animation loop: "raf" (none: the loop is on
  * its own), "worker" (host_tick_worker.ts) or "timer" (the page's own
  * setTimeout, which a hidden page runs at most once a second). Only a page
  * that hosts a room needs one.
@@ -267,7 +267,7 @@ function hostHiddenReturnMessage(
   return line + "\n";
 }
 
-let hostHiddenFrame: HostHiddenFrame | null = null; // src/app/main.ts's frame function
+let hostHiddenFrame: HostHiddenFrame | null = null; // apps/web/src/main.ts's frame function
 let hostHiddenHosting = false;
 let hostHiddenHidden = false;
 let hostHiddenActiveDriver: HostHiddenDriver = "raf";
@@ -288,7 +288,7 @@ function _hostHiddenLoopFrame(timestamp: number): boolean {
 }
 
 /**
- * src/app/main.ts: frame( timestamp ) is the animation loop's body, with timestamps
+ * apps/web/src/main.ts: frame( timestamp ) is the animation loop's body, with timestamps
  * on performance.now()'s clock. Returns the function to give that loop, so
  * its frames can be told from the ticker's. Safe to call more than once.
  */
@@ -305,7 +305,7 @@ export function hostHiddenInit(frame: HostHiddenFrame): HostHiddenFrame {
 }
 
 /**
- * net_rtclobby.ts: a room hosted here was listed (true) or has ended
+ * rtc_lobby.ts: a room hosted here was listed (true) or has ended
  * (false).
  */
 export function hostHiddenSetHosting(on: boolean): void {

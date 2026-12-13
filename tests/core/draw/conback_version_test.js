@@ -4,13 +4,13 @@
 import { assertEqual } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
 
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const draw = await import("../../../src/core/draw/gl_draw.ts");
-const pak = await import("../../../src/core/pak/pak.ts");
-const wad = await import("../../../src/core/draw/wad.ts");
+const draw = await import("../../../src/ui/draw.ts");
+const pak = await import("../../../src/fs/game_files.ts");
+const wad = await import("../../../src/fs/wad.ts");
 const { d2dGetTexture, d2dPageCount } = await import(
-  "../../../src/core/draw/draw2d.ts"
+  "../../../src/ui/draw2d.ts"
 );
 
 // A 128x128 conchars sheet where every glyph is solid colour 1, except

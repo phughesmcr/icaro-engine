@@ -2,16 +2,16 @@
 import { assertEqual, assertThrows } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const THREE = await import("three");
-const types_mod = await import("../../../src/core/model/mod_types.ts");
-const shared_mod = await import("../../../src/core/model/mod_shared.ts");
-const alias_mod = await import("../../../src/core/model/mod_alias.ts");
-const model_mod = await import("../../../src/core/model/model.ts");
-const gl_mesh = await import("../../../src/render/gl_mesh.ts");
-const gl_materials = await import("../../../src/render/gl_materials.ts");
-const { Entity } = await import("../../../src/core/common/engine_defs.ts");
-const { comAddPack } = await import("../../../src/core/pak/pak.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
+const shared_mod = await import("../../../src/sim/model/known.ts");
+const alias_mod = await import("../../../src/sim/model/alias.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const gl_mesh = await import("../../../src/render/mesh.ts");
+const gl_materials = await import("../../../src/render/materials.ts");
+const { Entity } = await import("../../../src/sim/engine_defs.ts");
+const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { d8to24table, vid } = await import(
   "../../../src/platform/vid_state.ts"
 );

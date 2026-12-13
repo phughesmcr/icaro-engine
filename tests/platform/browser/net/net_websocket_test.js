@@ -1,32 +1,32 @@
 import { assert, assertEqual } from "../../../support/assert.js";
 import { freeSocketCount } from "../../../support/net_sockets.js";
-import { keyState } from "../../../../src/core/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net/net_websocket.ts) and
-// the server driver (server/net_websocket_server.ts), connected through
+import { keyState } from "../../../../src/console/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net/websocket.ts) and
+// the server driver (apps/room-server/websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/support/fake_websocket.js).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 
-const server = await import("../../../../server/net_websocket_server.ts");
+const server = await import("../../../../apps/room-server/websocket_server.ts");
 const client = await import(
-  "../../../../src/platform/browser/net/net_websocket.ts"
+  "../../../../src/platform/browser/net/websocket.ts"
 );
-const netMain = await import("../../../../src/core/net/net_main.ts");
-const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
+const netMain = await import("../../../../src/net/net_main.ts");
+const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
 const { netRegisterBrowserTransports } = await import(
-  "../../../../src/app/net_browser.ts"
+  "../../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
-const net = await import("../../../../src/core/net/net.ts");
-const net_framing = await import("../../../../src/platform/net/net_framing.ts");
+const net = await import("../../../../src/net/socket.ts");
+const net_framing = await import("../../../../src/net/framing.ts");
 const { svReadClientMessage } = await import(
-  "../../../../src/core/server/sv_user.ts"
+  "../../../../src/server/player.ts"
 );
-const { hostState } = await import("../../../../src/core/host/host_state.ts");
+const { hostState } = await import("../../../../src/host/host_state.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 // keys.ts registers the input port, which sets the key destination
-await import("../../../../src/core/keys/keys.ts");
+await import("../../../../src/console/keys/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
   "../../../../src/games/shared/protocol.ts"
 );

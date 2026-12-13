@@ -1,61 +1,55 @@
-// sv_user.ts: client commands and movement on the server.
+// player.ts: client commands and movement on the server.
 import { assert, assertNear } from "../../support/assert.js";
 import { openSocket } from "../../support/net_sockets.js";
 import {
   Client,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
-} from "../../../src/core/server/server.ts";
-import { Edict } from "../../../src/core/progs/progs.ts";
-import {
-  sv_maxspeed,
-  svPhysicsNoclip,
-} from "../../../src/core/server/sv_phys.ts";
+} from "../../../src/host/server_defs.ts";
+import { Edict } from "../../../src/vm/progs.ts";
+import { sv_maxspeed, svPhysicsNoclip } from "../../../src/server/sv_phys.ts";
 import {
   sv_altnoclip,
   svClientCommandAllowed,
   svClientThink,
   svExecuteUserCommand,
   svMoveAllowed,
-} from "../../../src/core/server/sv_user.ts";
+} from "../../../src/server/player.ts";
 import {
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
-} from "../../../src/core/server/server.ts";
+} from "../../../src/host/server_defs.ts";
 import { CLIENT_OK } from "../../../src/platform/trust.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
-import { SizeBuf, szClear } from "../../../src/core/common/common.ts";
-import {
-  cmdAddCommand,
-  cmdExecuteString,
-} from "../../../src/core/console/cmd.ts";
-import { srcCommand } from "../../../src/core/console/cmd_state.ts";
+import { SizeBuf, szClear } from "../../../src/net/sizebuf.ts";
+import { cmdAddCommand, cmdExecuteString } from "../../../src/console/cmd.ts";
+import { srcCommand } from "../../../src/console/cmd_state.ts";
 import {
   clc_move,
   clc_nop,
   clc_stringcmd,
   svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
-import { svWriteMovevars } from "../../../src/core/server/sv_main.ts";
+import { svWriteMovevars } from "../../../src/server/sv_main.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
-} from "../../../src/core/common/phys_cvars.ts";
+} from "../../../src/sim/phys_cvars.ts";
 import {
   pm_bunnyspeedcap,
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
   sv_gameplayfix_maxvelocitylength,
-} from "../../../src/core/server/sv_phys.ts";
+} from "../../../src/server/sv_phys.ts";
 import {
   movevars,
   playerMove,
   PM_MOVETYPE_NOCLIP,
   pmove,
-} from "../../../src/core/client/pmove.ts";
-import { clInitPrediction } from "../../../src/core/client/cl_pred.ts";
-import { hostState, hostTiming } from "../../../src/core/host/host_state.ts";
+} from "../../../src/sim/pmove.ts";
+import { clInitPrediction } from "../../../src/client/predict/cl_pred.ts";
+import { hostState, hostTiming } from "../../../src/host/host_state.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
 // svConnectClient's memset, so svClientThink can always read it. A client
@@ -335,8 +329,8 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
 /** The commands a client sends, with arguments that stress their handlers */
 const FUZZ_ARGS = ["", " 1", " -1", " 99999999999", ' "', " a b c", " %s%n"];
 
-function clientCorpus({ FZ_Bytes }, common, protocol, names) {
-  const { msgWriteByte, msgWriteShort, msgWriteFloat, msgWriteString } = common;
+function clientCorpus({ FZ_Bytes }, msgIo, protocol, names) {
+  const { msgWriteByte, msgWriteShort, msgWriteFloat, msgWriteString } = msgIo;
   const stringcmd = (text) =>
     FZ_Bytes((m) => {
       msgWriteByte(m, protocol.clc_stringcmd);
@@ -410,11 +404,11 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
 // Runs svReadClientMessage once over queued messages: moves are unreliable
 // (netGetMessage 2) and anything else here is reliable (1).
 async function reader() {
-  const net = await import("../../../src/core/net/net.ts");
-  const net_framing = await import("../../../src/platform/net/net_framing.ts");
-  const { szWrite } = await import("../../../src/core/common/common.ts");
+  const net = await import("../../../src/net/socket.ts");
+  const net_framing = await import("../../../src/net/framing.ts");
+  const { szWrite } = await import("../../../src/net/sizebuf.ts");
   const { svReadClientMessage } = await import(
-    "../../../src/core/server/sv_user.ts"
+    "../../../src/server/player.ts"
   );
   const queue = [];
   const driver = net.MAX_NET_DRIVERS - 1;
@@ -573,25 +567,27 @@ async function startMapClient(address) {
     _startMap = (async () => {
       const { TD_WithBasePak } = await import("../../support/test_data.js");
       const { headlessInit, headlessMap } = await import(
-        "../../../src/app/headless_host.ts"
+        "../../../apps/headless/host.ts"
       );
-      const { contentGame } = await import("../../../src/app/client_games.ts");
+      const { contentGame } = await import(
+        "../../../src/games/client_registry.ts"
+      );
       await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
       await headlessMap("start");
     })();
   }
   await _startMap;
 
-  const net = await import("../../../src/core/net/net.ts");
+  const net = await import("../../../src/net/socket.ts");
   const net_framing_ns = await import(
-    "../../../src/platform/net/net_framing.ts"
+    "../../../src/net/framing.ts"
   );
-  const common = await import("../../../src/core/common/common.ts");
-  const { svs } = await import("../../../src/core/server/server.ts");
+  const common = await import("../../../src/net/sizebuf.ts");
+  const { svs } = await import("../../../src/host/server_defs.ts");
   const { svConnectClient } = await import(
-    "../../../src/core/server/sv_main.ts"
+    "../../../src/server/sv_main.ts"
   );
-  const { netState } = await import("../../../src/core/net/net_state.ts");
+  const { netState } = await import("../../../src/net/globals.ts");
 
   const queue = [];
   const driver = net.MAX_NET_DRIVERS - 1;
@@ -639,14 +635,14 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const fuzz = await import("../../support/fuzz.js");
   const { queue, client, connect, restore } = await startMapClient("fuzz");
 
-  const common = await import("../../../src/core/common/common.ts");
+  const msgIo = await import("../../../src/net/msg_io.ts");
   const protocol = await import("../../../src/games/shared/protocol.ts");
-  const { cmdClientNames } = await import("../../../src/core/console/cmd.ts");
-  const { sv } = await import("../../../src/core/server/server.ts");
-  const { svRunClients } = await import("../../../src/core/server/sv_user.ts");
-  const { msgState } = await import("../../../src/core/common/msg_state.ts");
+  const { cmdClientNames } = await import("../../../src/console/cmd.ts");
+  const { sv } = await import("../../../src/host/server_defs.ts");
+  const { svRunClients } = await import("../../../src/server/player.ts");
+  const { msgState } = await import("../../../src/net/msg_state.ts");
 
-  const corpus = clientCorpus(fuzz, common, protocol, cmdClientNames());
+  const corpus = clientCorpus(fuzz, msgIo, protocol, cmdClientNames());
 
   const quiet = fuzz.FZ_Quiet();
   const guard = fuzz.FZ_BoundReads(msgState);
@@ -834,9 +830,9 @@ function runMove(msec, forwardmove = 400) {
  */
 async function onStartMap(address, fn) {
   const map = await startMapClient(address);
-  const server = await import("../../../src/core/server/server.ts");
-  const user = await import("../../../src/core/server/sv_user.ts");
-  const phys = await import("../../../src/core/server/sv_phys.ts");
+  const server = await import("../../../src/host/server_defs.ts");
+  const user = await import("../../../src/server/player.ts");
+  const phys = await import("../../../src/server/sv_phys.ts");
   const frametime = hostTiming.hostFrametime;
   try {
     map.connect();
@@ -1021,7 +1017,7 @@ Deno.test("a player standing still is sent where it is", async () => {
 Deno.test("a move sets button3 to button8 and .movement where the progs has them", async () => {
   const { queue, client, read } = await reader();
   const edict = client.edict = new Edict(1, 114);
-  const { prExtfields } = await import("../../../src/core/progs/pr_edict.ts");
+  const { prExtfields } = await import("../../../src/vm/edict.ts");
   const saved = { ...prExtfields };
   const names = [3, 4, 5, 6, 7, 8].map((n) => "button" + n);
   names.forEach((name, i) => prExtfields[name] = 105 + i);
@@ -1117,10 +1113,10 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
 
 Deno.test("svRequestCsprogs: only the program the server spawned with is sent, and once at a time", async () => {
   const { svRequestCsprogs } = await import(
-    "../../../src/core/server/sv_user.ts"
+    "../../../src/server/player.ts"
   );
   const { Client, CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE, sv } = await import(
-    "../../../src/core/server/server.ts"
+    "../../../src/host/server_defs.ts"
   );
   const saved = [sv.csprogsData, sv.csprogsHash, sv.csprogsSize];
   try {

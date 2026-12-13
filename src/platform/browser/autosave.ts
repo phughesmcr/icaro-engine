@@ -40,7 +40,7 @@ interface AutosaveMeta {
   map: string;
 }
 
-/** What autosaveOfferDecision decides from (client_host.ts ClientAutosave) */
+/** What autosaveOfferDecision decides from (client_port.ts ClientAutosave) */
 interface AutosaveOfferState {
   search: string;
   now: number;

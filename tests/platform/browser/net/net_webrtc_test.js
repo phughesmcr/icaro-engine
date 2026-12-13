@@ -1,25 +1,25 @@
 import { assert, assertEqual } from "../../../support/assert.js";
 import { freeSocketCount } from "../../../support/net_sockets.js";
-// WebRTC driver tests (src/platform/browser/net/net_webrtc.ts): a joiner and a
+// WebRTC driver tests (src/platform/browser/net/webrtc.ts): a joiner and a
 // host, both roles of
 // the one driver in this process, connected through in-memory peer
 // connections (tests/support/fake_webrtc.js) and a fake lobby that relays signals.
 // Nothing here runs a real RTCPeerConnection.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
-const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
-const netMain = await import("../../../../src/core/net/net_main.ts");
-const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
+const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
+const netMain = await import("../../../../src/net/net_main.ts");
+const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
-  "../../../../src/app/net_browser.ts"
+  "../../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
-const net_framing = await import("../../../../src/platform/net/net_framing.ts");
-const { netState } = await import("../../../../src/core/net/net_state.ts");
-const { svs } = await import("../../../../src/core/server/server.ts");
+const net_framing = await import("../../../../src/net/framing.ts");
+const { netState } = await import("../../../../src/net/globals.ts");
+const { svs } = await import("../../../../src/host/server_defs.ts");
 const { svc_disconnect, clc_disconnect } = await import(
   "../../../../src/games/shared/protocol.ts"
 );
@@ -782,7 +782,7 @@ Deno.test("RTC: a guest reads every unreliable update in order, the newest past 
   try {
     const { sock, serverSock } = await connect();
     const { MAX_QUEUED_UNRELIABLE_CLIENT } = await import(
-      "../../../../src/platform/net/net_channel.ts"
+      "../../../../src/net/channel.ts"
     );
 
     for (let i = 1; i <= 3; i++) {

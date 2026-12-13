@@ -1,5 +1,5 @@
 // Writes IQM (Inter-Quake Model) files from invented values, for tests of the
-// parser (src/core/model/mod_iqm.ts). No model data.
+// parser (src/sim/model/iqm.ts). No model data.
 
 const HEADER = 124;
 

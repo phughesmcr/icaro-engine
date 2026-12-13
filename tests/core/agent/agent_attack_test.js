@@ -1,6 +1,6 @@
-// src/core/agent/agent_nav.ts turn_to and attack over the headless host
+// apps/headless/agent/macros.ts turn_to and attack over the headless host
 // (through
-// server/agent_mcp.ts), on LibreQuake's lq_e1m2. A seeded start makes each run
+// apps/headless/agent_mcp.ts), on LibreQuake's lq_e1m2. A seeded start makes each run
 // the same game: the first goto toward the health pack is stopped by a grunt.
 
 import { assert } from "../../support/assert.js";
@@ -9,10 +9,10 @@ import {
   agentEntities,
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
-} from "../../../src/core/agent/agent.ts";
-import { cl } from "../../../src/core/client/client.ts";
-import { STAT_SHELLS } from "../../../src/games/quake/quakedef.ts";
-import { GD_MAPS } from "../../../gamedata/game_data.ts";
+} from "../../../apps/headless/agent/api.ts";
+import { cl } from "../../../src/client/session.ts";
+import { STAT_SHELLS } from "../../../src/games/quake/constants.ts";
+import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

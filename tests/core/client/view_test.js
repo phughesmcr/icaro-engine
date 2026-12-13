@@ -2,19 +2,19 @@
 // its kick, colour shifts and their percentages, the chase camera, efrags and
 // the client's entity limits.
 import { assertEqual, assertNear } from "../../support/assert.js";
-import { sbarState } from "../../../src/games/quake/sbar_state.ts";
+import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const view = await import("../../../src/core/client/view.ts");
-const { scr_viewsize } = await import("../../../src/core/draw/scr_state.ts");
+await import("../../../src/render/world_surfaces.ts");
+const view = await import("../../../src/client/view/view.ts");
+const { scr_viewsize } = await import("../../../src/ui/screen_state.ts");
 const { chaseInit, chaseUpdate, chase_right } = await import(
-  "../../../src/core/client/chase.ts"
+  "../../../src/client/view/chase.ts"
 );
-const client = await import("../../../src/core/client/client.ts");
-const engine_defs = await import("../../../src/core/common/engine_defs.ts");
+const client = await import("../../../src/client/session.ts");
+const engine_defs = await import("../../../src/sim/engine_defs.ts");
 const {
   vSetContentsColor,
   vCalcBlend,
@@ -23,47 +23,47 @@ const {
   vUpdatePunchAngles,
   vResetPunchAngles,
   v_gunkick,
-} = await import("../../../src/core/client/view.ts");
-const { vBlend } = await import("../../../src/core/client/cl_frame.ts");
-const sbar = await import("../../../src/games/quake/sbar.ts");
+} = await import("../../../src/client/view/view.ts");
+const { vBlend } = await import("../../../src/client/frame.ts");
+const sbar = await import("../../../src/games/quake/status_bar.ts");
 const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
-  "../../../src/core/draw/gl_draw.ts"
+  "../../../src/ui/draw.ts"
 );
 const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
-  "../../../src/core/client/client.ts"
+  "../../../src/client/session.ts"
 );
 const { cvarSetValue, cvarRegisterVariable } = await import(
-  "../../../src/core/console/cvar.ts"
+  "../../../src/console/cvar.ts"
 );
 const { clParseClientdata } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const common = await import("../../../src/core/common/common.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const common = await import("../../../src/net/msg.ts");
 const { SU_PUNCH1 } = await import("../../../src/games/shared/protocol.ts");
 
 const { cl, cls } = client;
 
-const { sv } = await import("../../../src/core/server/server.ts");
+const { sv } = await import("../../../src/host/server_defs.ts");
 
-const { rRefdef } = await import("../../../src/core/draw/render.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
 
 const { cvarFindVar, cvarSet } = await import(
-  "../../../src/core/console/cvar.ts"
+  "../../../src/console/cvar.ts"
 );
 
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
-  "../../../src/core/model/bspfile.ts"
+  "../../../src/sim/model/bspfile.ts"
 );
 
 const { PF_NOCLIP } = await import("../../../src/games/shared/protocol.ts");
 
 const { clSetPlayerInfo, clGetPredictedPlayer } = await import(
-  "../../../src/core/client/cl_pred.ts"
+  "../../../src/client/predict/cl_pred.ts"
 );
 
 const { rAddEfrags, rEfragInit } = await import(
-  "../../../src/core/draw/gl_refrag.ts"
+  "../../../src/render/frontend/efrags.ts"
 );
 
 Deno.test("cl_bobcycle 0 does not bob", () => {
@@ -349,7 +349,7 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
 const { CSHIFT_CONTENTS } = client;
 
 const { CONTENTS_SKY, CONTENTS_WATER } = await import(
-  "../../../src/core/model/bspfile.ts"
+  "../../../src/sim/model/bspfile.ts"
 );
 
 Deno.test("sky contents give no colour shift", () => {

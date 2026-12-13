@@ -10,13 +10,13 @@ import {
   iqmParseModel,
   modIsIQMData,
   modLoadIQMModel,
-} from "../../../src/core/model/mod_iqm.ts";
+} from "../../../src/sim/model/iqm.ts";
 import {
   MD5_DONE,
   mod_alias,
   mod_ext_invalid,
   Model,
-} from "../../../src/core/model/mod_types.ts";
+} from "../../../src/sim/model/types.ts";
 
 const parse = (bytes) => iqmParseModel("progs/test.iqm", bytes);
 

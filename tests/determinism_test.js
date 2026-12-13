@@ -4,30 +4,30 @@
 // and a different seed must give a different one.
 
 import { assert } from "./support/assert.js";
-import { comSetLooseFileBasePaths } from "../src/core/pak/pak.ts";
-import { comInitArgv } from "../src/core/common/common.ts";
-import { locInit } from "../src/core/common/loc.ts";
-import { cbufInit, cmdInit } from "../src/core/console/cmd.ts";
-import { hostInitCommands } from "../src/core/host/host_cmd.ts";
+import { comSetLooseFileBasePaths } from "../src/fs/game_files.ts";
+import { comInitArgv } from "../src/console/args.ts";
+import { locInit } from "../src/console/loc.ts";
+import { cbufInit, cmdInit } from "../src/console/cmd.ts";
+import { hostInitCommands } from "../src/server/host_cmd.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
-import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
-import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
-import { memoryInit } from "../src/core/common/zone.ts";
-import { edFindFunction, prInit } from "../src/core/progs/pr_edict.ts";
-import { prExecuteProgram } from "../src/core/progs/pr_exec.ts";
+import { campaign, horde, sv_cheats } from "../src/server/host_frame.ts";
+import { cvarRegisterVariable } from "../src/console/cvar.ts";
+import { memoryInit } from "../src/console/memory_init.ts";
+import { edFindFunction, prInit } from "../src/vm/edict.ts";
+import { prExecuteProgram } from "../src/vm/exec.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
-} from "../src/core/progs/pr_comp.ts";
-import { prEdictToProg } from "../src/core/progs/progs.ts";
+} from "../src/vm/opcodes.ts";
+import { prEdictToProg } from "../src/vm/progs.ts";
 import {
   svClearDatagram,
   svInit,
   svSpawnServer,
-} from "../src/core/server/sv_main.ts";
-import { svPhysics } from "../src/core/server/sv_phys.ts";
+} from "../src/server/sv_main.ts";
+import { svPhysics } from "../src/server/sv_phys.ts";
 import {
   coop,
   deathmatch,
@@ -35,8 +35,8 @@ import {
   skill,
   sv,
   svs,
-} from "../src/core/server/server.ts";
-import { modInit, rInitTextures } from "../src/core/model/model.ts";
+} from "../src/host/server_defs.ts";
+import { modInit, rInitTextures } from "../src/sim/model/load.ts";
 import {
   sysDoubleTime,
   sysFloatTime,
@@ -44,10 +44,14 @@ import {
   sysSetClockOverride,
   sysSetRandomSeed,
 } from "../src/platform/sys.ts";
-import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../gamedata/game_data.ts";
+import {
+  GD_DATA_DIR,
+  GD_ID1_DIR,
+  GD_MAPS,
+} from "../src/platform/deno/game_data.ts";
 import { TD_Mount } from "./support/test_data.js";
-import { qcvm } from "../src/core/progs/progs_state.ts";
-import { hostTiming } from "../src/core/host/host_state.ts";
+import { qcvm } from "../src/vm/progs_state.ts";
+import { hostTiming } from "../src/host/host_state.ts";
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 
@@ -170,7 +174,7 @@ async function runSeeded(seed) {
     const spawns = svs.spawncount;
     svSpawnServer(GD_MAPS.level);
     assert(sv.active === true, "could not spawn " + GD_MAPS.level);
-    // net_rtclobby.ts tells a spawn by it
+    // rtc_lobby.ts tells a spawn by it
     assert(svs.spawncount === spawns + 1, "spawncount counts the spawn");
 
     hostTiming.hostFrametime = 0.1;

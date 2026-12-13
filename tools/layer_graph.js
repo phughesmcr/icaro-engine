@@ -1,4 +1,4 @@
-// Measures the import graph of src/, server/, lobby/ and gamedata/ against the
+// Measures the import graph of src/ and apps/ against the
 // layer plan in docs/archive/architecture-plan-2026-11.md (step 1, "Checker and ratchet").
 // Web-only tooling, no C source.
 //
@@ -6,7 +6,7 @@
 // and game (games/) side by side, then app (entry points). A module may
 // import its own layer or a lower one, except that render and game may not
 // import each other and no file outside src/ may import render: only
-// app/ wires the renderer in, for the browser client. In games/, a folder may
+// apps/ wire the renderer in, for the browser client. In games/, a folder may
 // import only itself and games/shared/, which imports no other. Core, render and game may
 // import only target-neutral platform modules; the browser-only and Deno-only
 // ones are imported by entry points, which register them. LAYERS below says
@@ -54,46 +54,75 @@ import { parse } from "@babel/parser";
 
 /**
  * Explicit layers for entry points and files outside src/'s layer directories
- * (server/*, lobby/*, gamedata/*). Files under src/ derive their layer from their
- * directory path (deriveSrcLayer):
+ * (apps/, and the src/ files whose layer isn't their folder's). The rest of src/
+ * derive their layer from their directory path (deriveSrcLayer):
  *   src/platform/browser/  browser   platform, browser-only
  *   src/platform/deno/     deno      platform, Deno-only
  *   src/platform/          platform  platform, target-neutral
- *   src/core/              core      engine core
+ *   src/sim/, vm/, game-api/, server/, client/, host/, fx/, fs/, console/,
+ *   ui/, audio/, net/, util/
+ *                          core      engine core
  *   src/render/            render    three.js renderer (the Renderer port)
  *   src/games/             game      game modules (e.g. src/games/quake/)
- *   src/app/               app       app composition helpers
  */
 export const LAYERS = {
-  // platform/deno/, staying in server/ for now
-  "server/client_address.ts": "deno",
-  "server/net_websocket_server.ts": "deno",
-  "server/net_webtransport_server.ts": "deno",
-  "server/quic_listen.ts": "deno",
-  "server/net_server_accept.ts": "deno",
-  // entry points, and the lobby's helpers that import nothing from src/
-  "server/agent_mcp.ts": "app",
-  "server/agent_mcp_http.ts": "app",
-  // Not in the plan: where game data is, and the LibreQuake download.
-  "gamedata/data_dir.ts": "app",
-  "gamedata/console_log.ts": "app",
-  "gamedata/data_files.ts": "app",
-  "gamedata/fetch_data.js": "app",
-  "gamedata/game_data.ts": "app",
-  "gamedata/serve_files.ts": "app",
-  "server/game_server.ts": "app",
-  "lobby/lobby_protocol.ts": "app",
-  "lobby/lobby_rtc.ts": "app",
-  "lobby/lobby_requests.ts": "app",
-  "lobby/lobby_server.ts": "app",
-  "lobby/lobby_websocket.ts": "app",
-  "server/room_process_manager.ts": "app",
-  // pure, and read by both apps: net/ and platform/ at the freeze
-  "server/room_status.ts": "core",
-  "server/session_slots.ts": "platform",
-  "lobby/turnstile.ts": "app",
-  // names rogue, so a game module
-  "server/room_config.ts": "game",
+  "apps/headless/agent/api.ts": "core",
+  "apps/headless/agent/ascii_map.ts": "core",
+  "apps/headless/agent/clock.ts": "core",
+  "apps/headless/agent/level_graph.ts": "core",
+  "apps/headless/agent/limits.ts": "core",
+  "apps/headless/agent/macros.ts": "core",
+  "apps/headless/agent/observe.ts": "core",
+  "apps/headless/agent/reinforcement.ts": "core",
+  "apps/headless/agent/screen.ts": "core",
+  "apps/headless/agent/text.ts": "core",
+  "apps/headless/agent/types.ts": "core",
+  "apps/headless/agent/walk_grid.ts": "core",
+  "apps/room-server/connection_accept.ts": "deno",
+  "apps/room-server/websocket_server.ts": "deno",
+  "apps/room-server/webtransport_server.ts": "deno",
+  "apps/web/src/intro.ts": "browser",
+  "apps/web/src/pwa_launch.ts": "browser",
+  "apps/web/src/webmcp.ts": "browser",
+  "src/games/client_registry.ts": "app",
+  "src/games/registry.ts": "app",
+  "src/host/server_worker_link.ts": "app",
+  "src/host/server_worker_protocol.ts": "app",
+  "src/net/channel.ts": "platform",
+  "src/net/connect.ts": "platform",
+  "src/net/framing.ts": "platform",
+  "src/net/message_port.ts": "platform",
+  "src/net/protocol/lobby.ts": "browser",
+  "src/platform/deno/console_log.ts": "app",
+  "src/platform/deno/data_dir.ts": "app",
+  "src/platform/deno/data_files.ts": "app",
+  "src/platform/deno/game_data.ts": "app",
+  "src/platform/deno/serve_files.ts": "app",
+  "src/platform/ports/render_port.ts": "core",
+  "src/platform/ports/scene_bind.ts": "core",
+  "src/render/frontend/efrags.ts": "core",
+  "src/render/frontend/fog.ts": "core",
+  "src/render/frontend/refresh.ts": "core",
+  "src/render/frontend/scene_poly.ts": "core",
+  "src/render/frontend/texture_filter.ts": "core",
+  "src/ui/menu/advanced.ts": "game",
+  "src/ui/menu/cvars.ts": "game",
+  "src/ui/menu/dispatch.ts": "game",
+  "src/ui/menu/draw.ts": "game",
+  "src/ui/menu/game.ts": "game",
+  "src/ui/menu/gameoptions.ts": "game",
+  "src/ui/menu/join.ts": "game",
+  "src/ui/menu/keys.ts": "game",
+  "src/ui/menu/list.ts": "game",
+  "src/ui/menu/main.ts": "game",
+  "src/ui/menu/maps.ts": "game",
+  "src/ui/menu/menu_state.ts": "game",
+  "src/ui/menu/multiplayer.ts": "game",
+  "src/ui/menu/options.ts": "game",
+  "src/ui/menu/quit.ts": "game",
+  "src/ui/menu/save.ts": "game",
+  "src/ui/menu/setup.ts": "game",
+  "src/ui/menu/touch.ts": "game",
 };
 
 /** Directory prefixes under src/ that map directly to a layer, longest first. */
@@ -101,10 +130,24 @@ const SRC_DIR_LAYERS = [
   ["src/platform/browser/", "browser"],
   ["src/platform/deno/", "deno"],
   ["src/platform/", "platform"],
-  ["src/core/", "core"],
   ["src/render/", "render"],
   ["src/games/", "game"],
+  ["src/core/", "core"],
   ["src/app/", "app"],
+  ["src/sim/", "core"],
+  ["src/vm/", "core"],
+  ["src/game-api/", "core"],
+  ["src/server/", "core"],
+  ["src/client/", "core"],
+  ["src/host/", "core"],
+  ["src/fx/", "core"],
+  ["src/fs/", "core"],
+  ["src/console/", "core"],
+  ["src/ui/", "core"],
+  ["src/audio/", "core"],
+  ["src/net/", "core"],
+  ["src/util/", "core"],
+  ["apps/", "app"],
 ];
 
 /** Derives a src/ file's layer from its directory path, or null if none. */
@@ -199,7 +242,10 @@ function isAboveSim(from, to) {
 
 /** True when an import breaks the across rule. */
 function isAcross(from, to, fromLayer, toLayer) {
-  if (from.startsWith("src/") === false && toLayer === "render") return true;
+  if (
+    !/^(src|apps\/web\/src|apps\/headless\/dev)\//.test(from) &&
+    toLayer === "render"
+  ) return true;
   const a = gameFolder(from);
   const b = gameFolder(to);
   if (a !== null && b !== null && a !== b && b !== "shared") return true;
@@ -218,15 +264,20 @@ const DEFAULT_ROOT = decodeURIComponent(
 
 const SOURCE_EXT = /\.(js|ts)$/;
 
-/** Folders beside src/ and server/ that are analysed when present. */
-const OPTIONAL_DIRS = ["gamedata", "lobby"];
+/** Folders beside src/ that are analysed when present. */
+const OPTIONAL_DIRS = ["apps", "server", "gamedata", "lobby"];
 
 /** Tests, and the lobby's Cloudflare Worker, which imports no engine code. */
 const UNCHECKED_DIRS = [
-  "gamedata/tests",
-  "lobby/tests",
-  "lobby/worker",
-  "server/tests",
+  "tests/platform/deno",
+  "apps/lobby/tests",
+  "apps/lobby/worker",
+  "apps/room-server/tests",
+  "apps/headless/tests",
+  "apps/edge",
+  "apps/web/static",
+  "apps/web/tests",
+  "apps/web/sw.js",
 ];
 
 /**
@@ -244,7 +295,6 @@ function listFiles(root) {
     }
   };
   walk("src");
-  walk("server");
   for (const e of Deno.readDirSync(root)) {
     if (e.isDirectory && OPTIONAL_DIRS.includes(e.name)) walk(e.name);
   }
@@ -450,57 +500,57 @@ export const DUPLICATE_GLOBALS = [
       "inMlook",
       "inStrafe",
     ],
-    files: ["src/core/client/cl_input.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/client/input.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: IN_WEB,
     names: ["cl_forwardspeed", "freelook", "lookstrafe"],
-    files: ["src/core/client/cl_shared.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/client/cvars.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: IN_WEB,
     names: ["m_forward", "m_pitch", "m_side", "m_yaw", "sensitivity"],
-    files: ["src/core/client/cl_main.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/client/cl_main.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: IN_WEB,
     names: ["movevars"],
-    files: ["src/core/client/pmove.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/sim/pmove.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: IN_WEB,
     names: ["ca_connected"],
-    files: ["src/core/host/client_host.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/host/client_port.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: IN_WEB,
     names: ["PITCH", "YAW"],
-    files: ["src/core/common/engine_defs.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/sim/engine_defs.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: PER_C_FILE,
     names: ["DIST_EPSILON"],
-    files: ["src/core/client/pmove.ts", "src/core/server/world.ts"],
+    files: ["src/sim/pmove.ts", "src/server/world.ts"],
   },
   {
     why: PER_C_FILE,
     names: ["MAX_CLIP_PLANES", "STOP_EPSILON"],
-    files: ["src/core/client/pmove.ts", "src/core/common/nq_phys.ts"],
+    files: ["src/sim/pmove.ts", "src/sim/nq_phys.ts"],
   },
   {
     why: PER_C_FILE,
     names: ["STEPSIZE"],
     files: [
-      "src/core/agent/nav.ts",
-      "src/core/client/pmove.ts",
-      "src/core/common/nq_phys.ts",
-      "src/core/server/sv_move.ts",
+      "apps/headless/agent/walk_grid.ts",
+      "src/sim/pmove.ts",
+      "src/sim/nq_phys.ts",
+      "src/server/monster_move.ts",
     ],
   },
   {
     why: PER_GAME,
     names: ["LIST_ROW"],
-    files: ["src/games/icaro/hud.ts", "src/games/shared/menu/menu_maps.ts"],
+    files: ["src/games/icaro/hud.ts", "src/ui/menu/maps.ts"],
   },
   {
     why: PER_GAME,
@@ -521,67 +571,70 @@ export const DUPLICATE_GLOBALS = [
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["WATERFX_PROCESSOR_NAME"],
     files: [
-      "src/core/sound/snd_dma.ts",
-      "src/core/sound/snd_waterfx_worklet.ts",
+      "src/audio/output.ts",
+      "src/audio/waterfx_worklet.ts",
     ],
   },
   {
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["STREAM_PROCESSOR_NAME"],
     files: [
-      "src/core/sound/snd_stream.ts",
-      "src/core/sound/snd_stream_worklet.ts",
+      "src/audio/stream.ts",
+      "src/audio/stream_worklet.ts",
     ],
   },
   {
     why: "each console registry's own silent default",
     names: ["NOOP_PRINTF"],
     files: [
-      "src/core/console/cmd_system.ts",
-      "src/core/console/con_tab.ts",
-      "src/core/console/cvar_registry.ts",
+      "src/console/cmd_system.ts",
+      "src/console/tab_complete.ts",
+      "src/console/cvar_registry.ts",
     ],
   },
   {
     why:
       "different values: the client's and server's end markers for entity merges",
     names: ["PE_NUM_END"],
-    files: ["src/core/client/cl_parse.ts", "src/core/server/sv_main.ts"],
+    files: ["src/client/net/cl_parse.ts", "src/server/sv_main.ts"],
   },
   {
     why: "each file's own view of the UI canvas's size",
     names: ["_vid"],
     files: [
-      "src/core/draw/gl_draw.ts",
-      "src/core/draw/gl_screen.ts",
-      "src/games/quake/sbar_common.ts",
-      "src/games/shared/menu/menu_draw.ts",
+      "src/ui/draw.ts",
+      "src/ui/gl_screen.ts",
+      "src/games/quake/status_bar_common.ts",
+      "src/ui/menu/draw.ts",
     ],
   },
   {
     why: "gl_draw.ts holds the host's override of vid_state.ts's palette",
     names: ["d8to24table"],
-    files: ["src/core/draw/gl_draw.ts", "src/platform/vid_state.ts"],
+    files: ["src/ui/draw.ts", "src/platform/vid_state.ts"],
   },
   {
     why: "pr_edict.ts reads whichever cvar prSetDeathmatch hands it",
     names: ["deathmatch"],
-    files: ["src/core/progs/pr_edict.ts", "src/core/server/server.ts"],
+    files: ["src/vm/edict.ts", "src/host/server_defs.ts"],
   },
   {
     why: "CSQC sorts its own scoreboard, apart from the Quake game's bar",
     names: ["fragsort", "scoreboardlines"],
-    files: ["src/core/client/cl_csqc.ts", "src/games/quake/sbar_common.ts"],
+    files: [
+      "src/client/csqc/cl_csqc.ts",
+      "src/games/quake/status_bar_common.ts",
+    ],
   },
   {
     why: "nav.ts's own scratch, not the agent's last line of sight",
     names: ["losStart"],
-    files: ["src/core/agent/agent_text.ts", "src/core/agent/nav.ts"],
+    files: ["apps/headless/agent/text.ts", "apps/headless/agent/walk_grid.ts"],
   },
   {
     why: "unrelated: a script particle pool and the renderer's particle sink",
     names: ["particles"],
-    files: ["src/core/client/part_script.ts", "src/render/three_renderer.ts"],
+    files: ["src/fx/particle_script.ts", "src/render/renderer.ts"],
   },
 ];
 
@@ -650,7 +703,10 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
         quakeNames.push({ file: f, name });
       }
     }
-    if (f.startsWith("src/")) {
+    if (
+      f.startsWith("src/") || f.startsWith("apps/web/src/") ||
+      f.startsWith("apps/headless/")
+    ) {
       for (const g of readGlobals(ast)) {
         if (!globals.has(g.name)) globals.set(g.name, []);
         globals.get(g.name).push({ file: f, ...g });
@@ -734,7 +790,7 @@ export function parseBaseline(text) {
 export function formatBaseline(result) {
   return [
     "# Import edges that break the layer rule today, and Quake names in the code",
-    "# of src/core/ and src/render/ (tools/layer_graph.js).",
+    "# of core and render code (tools/layer_graph.js).",
     `# Written by \`${UPDATE_COMMAND}\`; don't edit by hand.`,
     "# tools/tests/layer_graph_test.js fails if one is added to or gone from",
     "# this list; each step of docs/architecture-plan.md lowers it.",
@@ -806,7 +862,7 @@ export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
     problems.push(
       `New Quake name in the engine: ${q.file} names ${q.name}. Keep it in ` +
         "src/games/quake/ and have the game module supply it " +
-        "(src/core/game/game_module.ts); see docs/architecture-plan.md, Phase 10. " +
+        "(src/game-api/game_module.ts); see docs/architecture-plan.md, Phase 10. " +
         "If every game needs it, add it to ENGINE_NAMES in " +
         "tools/layer_graph.js with the reason. If it can't be avoided yet, " +
         `record it with \`${UPDATE_COMMAND}\` and say why in the PR.`,
@@ -947,7 +1003,10 @@ export function readOrigins(root = DEFAULT_ROOT) {
   const entries = [];
   const missing = [];
   for (const f of listFiles(root)) {
-    if (!f.startsWith("src/")) continue;
+    if (
+      !f.startsWith("src/") && !f.startsWith("apps/web/src/") &&
+      !f.startsWith("apps/headless/")
+    ) continue;
     const text = Deno.readTextFileSync(`${root}/${f}`);
     const rows = text.split("\n");
     const lines = text.endsWith("\n") ? rows.length - 1 : rows.length;

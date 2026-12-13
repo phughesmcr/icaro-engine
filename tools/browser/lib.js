@@ -4,7 +4,7 @@
 //
 // The smoke test's first part plays Icaro's own base from the built client
 // (startBuiltServer) and needs no game data. For everything else the page is the Vite dev server with LibreQuake from `deno task fetch-data`
-// in the game data folder (gamedata/data_dir.ts: $ICARO_DATA, else ~/.quake),
+// in the game data folder (src/platform/deno/data_dir.ts: $ICARO_DATA, else ~/.quake),
 // which Vite serves as /static/librequake/. The run's Vite is given a data
 // folder holding only LibreQuake (a temp folder linking <data>/librequake), so
 // the intro page doesn't find a developer's own Quake data and the run is the
@@ -60,10 +60,13 @@ const VITE_RUN_THERE = [
   "node_modules/vite/bin/vite.js",
 ];
 
-import { DataDir_Get } from "../../gamedata/data_dir.ts";
-import { BASE_PAK_PATH } from "../../base/gen/build.js";
-import { Base_DevPak } from "../../base/gen/dev_pak.js";
-import { ENGINE_PAK_PATH, EnginePak_Build } from "../../base/gen/engine_pak.js";
+import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
+import { Base_DevPak } from "../../content/base/gen/dev_pak.js";
+import {
+  ENGINE_PAK_PATH,
+  EnginePak_Build,
+} from "../../content/base/gen/engine_pak.js";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HOST = "127.0.0.1";
@@ -84,11 +87,11 @@ const LQ_PAK = LQ_DIR + "/id1/pak0.pak";
  * logs every 404 as a console error, and any other 404 fails the run.
  */
 export const ALLOWED_404 = new Map([
-  // src/platform/browser/intro.ts introLocalPaks: on a local development
+  // apps/web/src/intro.ts introLocalPaks: on a local development
   // host the intro page HEADs id1's pak0.pak (userdata.ts udPakKey) to offer
   // a developer's own Quake data. LibreQuake tests have none.
   ["/static/pak0.pak", "Intro_LocalPaks: no id1 pak0.pak on this host"],
-  // src/core/pak/pak.ts comAddPakSequence: loads pak0.pak, pak1.pak, ... until
+  // src/fs/game_files.ts comAddPakSequence: loads pak0.pak, pak1.pak, ... until
   // one is missing, then retries that name in upper case. LibreQuake ships
   // pak0 and pak1, so pak2 ends the sequence.
   [
@@ -138,22 +141,22 @@ export const SERVER = {
 };
 
 /**
- * What `vite build` leaves out of outDir: web/'s static/, manifest and sw.js
- * as links, and Icaro's two paks built from base/ (web/build/build.js copies
+ * What `vite build` leaves out of outDir: apps/web/'s static/, manifest and sw.js
+ * as links, and Icaro's two paks built from content/base/ (tools/client-build/build.js copies
  * and writes the same). static/ is a folder of links, so that the paks aren't
  * written into the checkout.
  */
 async function linkPublicFiles(outDir) {
   for (const name of ["manifest.webmanifest", "sw.js"]) {
-    symlinkSync(ROOT + "web/" + name, join(outDir, name));
+    symlinkSync(ROOT + "apps/web/" + name, join(outDir, name));
   }
   mkdirSync(join(outDir, "static"));
-  for (const name of readdirSync(ROOT + "web/static")) {
-    symlinkSync(ROOT + "web/static/" + name, join(outDir, "static", name));
+  for (const name of readdirSync(ROOT + "apps/web/static")) {
+    symlinkSync(ROOT + "apps/web/static/" + name, join(outDir, "static", name));
   }
   const paks = [
-    [BASE_PAK_PATH, Base_DevPak(ROOT + "base")],
-    [ENGINE_PAK_PATH, Base_DevPak(ROOT + "base", EnginePak_Build)],
+    [BASE_PAK_PATH, Base_DevPak(ROOT + "content/base")],
+    [ENGINE_PAK_PATH, Base_DevPak(ROOT + "content/base", EnginePak_Build)],
   ];
   for (const [path, pak] of paks) {
     const file = join(outDir, "static", path);
@@ -266,13 +269,13 @@ export async function startServer(
   return stop;
 }
 
-/** Icaro's base pak under the site's root (base/gen/build.js). */
+/** Icaro's base pak under the site's root (content/base/gen/build.js). */
 const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
 
 /**
  * Builds the client as it is deployed (`deno task client-build`, into
- * web/dist/: Vite's bundle, sw.js with its precache list, and
- * Icaro's base pak built from base/) and serves it with `vite preview` from an
+ * apps/web/dist/: Vite's bundle, sw.js with its precache list, and
+ * Icaro's base pak built from content/base/) and serves it with `vite preview` from an
  * empty data folder, so only what dist/ holds is served. Uncommitted changes
  * are built too (--allow-dirty), but a new file must be `git add`ed first: the
  * build fails on a bundled file git doesn't track. Sets ORIGIN
@@ -288,7 +291,7 @@ export async function startBuiltServer() {
   const child = spawnVite([
     "preview",
     "--outDir",
-    ROOT + "web/dist",
+    ROOT + "apps/web/dist",
     "--host",
     HOST,
     "--port",
@@ -494,12 +497,14 @@ export function gpuErrorProbe() {
 
 /**
  * The URL that `<root>src/` has on the Vite dev server serving that checkout.
- * Vite's root is web/ (vite.config.ts), so the page loads modules outside it
+ * Vite's root is apps/web/ (vite.config.ts), so the page loads modules outside it
  * as /@fs/ URLs, and an import by any other URL would be a second copy of the
  * module. A checkout from before web/ existed serves them at /src/.
  */
 export function devSrcUrl(root = ROOT) {
-  if (existsSync(join(root, "web", "index.html")) === false) return "/src/";
+  if (existsSync(join(root, "apps", "web", "index.html")) === false) {
+    return "/src/";
+  }
   const path = realpathSync(root).split(sep).join("/");
   return "/@fs" + (path.startsWith("/") ? "" : "/") + path + "/src/";
 }
@@ -685,8 +690,8 @@ export async function openGame(page, query, timeout) {
 
 /**
  * Waits until the client is fully signed on to `map` (what the agent API
- * calls ready: src/core/agent/agent_clock.ts agentReady) and the renderer has
- * drawn frames since. src/app/engine_start.ts (the engine half of src/app/main.ts)
+ * calls ready: apps/headless/agent/clock.ts agentReady) and the renderer has
+ * drawn frames since. apps/web/src/engine_start.ts (the engine half of apps/web/src/main.ts)
  * exposes cls, cl, sv, scene and renderer on window for debugging;
  * renderer.info counts the frames three.js has rendered.
  */

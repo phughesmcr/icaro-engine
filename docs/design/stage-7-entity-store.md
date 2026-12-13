@@ -5,9 +5,8 @@ word block, `slot * words + ofs`, as C's `sv.edicts`, from
 `@phughesmcr/miski/quake-compat`. Miski also owns which slots are live. QuakeC
 stays and no opcode changes meaning. This note does not add the code.
 
-`src/` paths are as on `dev`, with function names because stage 1 moves the
-files; the targets come from
-[`path_map.json`](../../tools/migrate/path_map.json). Miski names are from its
+`src/` paths are those since the stage 1 freeze, with function names. Miski
+names are from its
 `1.0.0-alpha` branch at `31cc51b`.
 
 ## Needs
@@ -30,7 +29,7 @@ files; the targets come from
 Each `Edict` owns an `ArrayBuffer` of `entityfields` words (`progs.ts`,
 `Edict`), read through an `Int32Array` and a `Float32Array`
 (`progs_state.ts`, `EdictFieldAccessor`). `edAlloc` and `edFree`
-(`pr_edict.ts`) keep `free` and `freetime` on the object. Edicts are created on
+(`edict.ts`) keep `free` and `freetime` on the object. Edicts are created on
 demand: 1024 at a server map load (`SV_INITIAL_EDICTS`), the world and then 64
 at a time for CSQC.
 
@@ -94,22 +93,22 @@ is row-major and most of these files read it unchanged. Out-of-range offsets
 still read `undefined` and store nothing, as today, except in `getVector`
 (below).
 
-| On `dev` | Target | Migration |
-| --- | --- | --- |
-| `core/progs/progs.ts` (`Edict`) | `src/vm/progs.ts` | PR 1: a window on the block instead of `new ArrayBuffer`, also in `edGrowEdicts`. |
-| `core/progs/progs_state.ts` (`EdictFieldAccessor`) | `src/vm/progs_state.ts` | PR 1a: `getVector` checks its bounds. |
-| `core/progs/pr_edict.ts` (`prInstallProgs`) | `src/vm/edict.ts` | These two uses are the globals: no edit. PR 1 changes `prAllocEdicts` and the CSQC world's creation here. |
-| `core/progs/pr_exec.ts` (`STOREP`, `LOAD`) | `src/vm/exec.ts` | PR 3: index the block. |
-| `core/progs/pr_exec_ext.ts` (`OP_STOREF_*` and kin) | `src/vm/exec_ext.ts` | No edit: these check their bounds (`bad("field", …)`) and are not the hot path. |
-| `core/progs/pr_pointer.ts` | `src/vm/pointer.ts` | Stays on the window. QC pointers encode edict and offset, not a block address. |
-| `core/progs/pr_layout.ts` (`MappedFieldAccessor`) | `src/vm/layout.ts` | No edit: globals only. |
-| `core/server/world.ts` (area walks) | `src/server/world.ts` | Windows stay. PR 4 changes the touch test. |
-| `core/server/sv_main.ts` (stats) | `src/server/sv_main.ts` | No edit: reads one edict or the globals. |
-| `core/server/pr_cmds.ts` (`find`) | `src/server/builtins/pr_cmds.ts` | No edit. |
-| `core/client/cl_csqc_ents.ts` | `src/client/csqc/entities.ts` | No edit. Its `set(src.subarray(…))` copies row to row. |
-| `core/client/cl_csqc_delta.ts` | `src/client/csqc/delta.ts` | No edit. |
-| `core/client/cl_csqc_input.ts` | `src/client/csqc/input.ts` | No edit. |
-| `core/agent/agent_observe.ts` (state hash) | `apps/headless/agent/observe.ts` | No edit: a window is `words` long, so the hash is the same. |
+| File | Migration |
+| --- | --- |
+| `src/vm/progs.ts` (`Edict`) | PR 1: a window on the block instead of `new ArrayBuffer`, also in `edGrowEdicts`. |
+| `src/vm/progs_state.ts` (`EdictFieldAccessor`) | PR 1a: `getVector` checks its bounds. |
+| `src/vm/edict.ts` (`prInstallProgs`) | These two uses are the globals: no edit. PR 1 changes `prAllocEdicts` and the CSQC world's creation here. |
+| `src/vm/exec.ts` (`STOREP`, `LOAD`) | PR 3: index the block. |
+| `src/vm/exec_ext.ts` (`OP_STOREF_*` and kin) | No edit: these check their bounds (`bad("field", …)`) and are not the hot path. |
+| `src/vm/pointer.ts` | Stays on the window. QC pointers encode edict and offset, not a block address. |
+| `src/vm/layout.ts` (`MappedFieldAccessor`) | No edit: globals only. |
+| `src/server/world.ts` (area walks) | Windows stay. PR 4 changes the touch test. |
+| `src/server/sv_main.ts` (stats) | No edit: reads one edict or the globals. |
+| `src/server/builtins/pr_cmds.ts` (`find`) | No edit. |
+| `src/client/csqc/entities.ts` | No edit. Its `set(src.subarray(…))` copies row to row. |
+| `src/client/csqc/delta.ts` | No edit. |
+| `src/client/csqc/input.ts` | No edit. |
+| `apps/headless/agent/observe.ts` (state hash) | No edit: a window is `words` long, so the hash is the same. |
 
 ### `getVector`
 
@@ -128,7 +127,7 @@ own buffer and are unaffected.
 `floats` and `words` on the returned array. `edGrowEdicts` takes later rows of
 the same block, so the server passes `sv.maxEdicts`. The CSQC load calls
 `prAllocEdicts(1, entityfields, MAX_EDICTS)` where it pushes `new Edict(0, …)`
-today (`pr_edict.ts`). The interpreter reads the block from the array
+today (`edict.ts`). The interpreter reads the block from the array
 `prExecuteProgram` already holds, so there is no new global.
 
 A `new Edict(i, entityfields)` on its own keeps a private buffer and stays
@@ -140,7 +139,7 @@ world is 8 slots (`MIN_WORLD_CAPACITY`), so the world and block take
 
 ### The interpreter (PR 3)
 
-PR 3 indexes `ints[n * words + ofs]` in `pr_exec.ts` only, where the
+PR 3 indexes `ints[n * words + ofs]` in `exec.ts` only, where the
 benchmark's gain is. Without the window's bounds a bad edict or offset would
 reach another edict, so it keeps today's behaviour exactly (`W` is `words`):
 
@@ -273,10 +272,10 @@ values when they need them:
   and the rest into an `EntityState` in the client's current frame, and
   `svEmitPacketEntities` sends the difference from the frame the client
   acknowledged.
-- `sv_antilag.ts` copies each player's sent origin into its own ring per tick
+- `antilag.ts` copies each player's sent origin into its own ring per tick
   (`svAntilagRecordPlayer`) and rewinds traces from that copy. It writes no
   field.
-- `sv_csqc.ts` reads each entity's `.SendFlags` and carries them into
+- `csqc.ts` reads each entity's `.SendFlags` and carries them into
   per-client masks (`svCsqcCarryFlags`).
 
 Client prediction reads the wire state, never the server's block. Stage 7 keeps
@@ -383,7 +382,7 @@ it by `targetname`.
 
 ### Spawn
 
-`edLoadFromFile` (`pr_edict.ts`) looks up `spawnfunc_<classname>`, then
+`edLoadFromFile` (`edict.ts`) looks up `spawnfunc_<classname>`, then
 `<classname>`. When neither exists, and the edict is not the world, the TS
 registry is asked next, in that `if (func < 0)` block, before `pfSpawnFallback`
 and the `edFree` of "No spawn function". So QuakeC wins a shared classname.
@@ -455,7 +454,7 @@ client that does not know it skips its length. An engine id from `0x7fff` down
 would need a capability bit too. Receiving one needs a hook stage 6 does not
 have: **PR 5 adds `GameClient.message?(id: number, length: number): void`**,
 which `clParseSvcIcaroExt` calls for that range. The handler reads its payload
-with `msgReadByte` and kin (`core/common/msg.ts`), as the engine's parsers do;
+with `msgReadByte` and kin (`src/net/msg.ts`), as the engine's parsers do;
 `clParseSvcIcaroExt` then skips whatever of `length` it left unread.
 
 ## The first TypeScript slice
@@ -520,7 +519,7 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   two words from its end.
 - **PR 1, one block** (mechanical): pin Miski in `deno.json` and update
   `deno.lock` (Miski and its `@phughesmcr/partitionedbuffer`; the server image
-  builds with `--frozen-lockfile`). `server/` is a workspace member, so it
+  builds with `--frozen-lockfile`). `apps/room-server/` is a workspace member, so it
   needs no pin of its own. Each map builds a world and block, CSQC at 32000
   rows, and edicts view their rows. Allocation is unchanged. Same test
   outcomes, count and checksums. Also: `deno task build` bundles Miski for the
@@ -531,7 +530,7 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   tail, and `create` never passing `numEdicts`. Checksums unchanged.
 - **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test: a `csprogs.dat`
   load takes `max_edicts` rows.
-- **PR 3, the interpreter indexes the block** (mechanical): `pr_exec.ts`. Same
+- **PR 3, the interpreter indexes the block** (mechanical): `exec.ts`. Same
   outcomes, count and checksums. Tests: each row of the interpreter table, at
   offsets -1, `W - 1` and `W` and an edict past the table. Report
   `tools/bench/qcvm_bench.js` before and after: PR 1125's figures had no bounds

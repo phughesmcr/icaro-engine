@@ -1,6 +1,6 @@
 // Writes the 2021 rerelease's bot navigation files (NAV2) from invented
-// values, for tests of the parser (src/core/model/kex_nav.ts) and of loading
-// a map's graph (src/core/server/sv_nav.ts). No id data.
+// values, for tests of the parser (src/fs/nav/kex_nav.ts) and of loading
+// a map's graph (src/server/nav_graph.ts). No id data.
 
 // Writes a .nav file. `nodes` are { flags, radius, origin, links }, a link
 // { to, type, extra, traversal, edict }; an edict is { mins, maxs, keys }.

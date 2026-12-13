@@ -1,10 +1,10 @@
 // Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
-// Quake's GameContent (src/core/game/game_module.ts): id's mission packs and Quoth,
+// Quake's GameContent (src/game-api/game_module.ts): id's mission packs and Quoth,
 // and the picture that only the registered version has. The entry points
 // install it before they read the arguments (comSetContent), whichever game
 // module then runs.
 
-import type { GameContent } from "../../core/game/game_module.ts";
+import type { GameContent } from "../../game-api/game_module.ts";
 
 /** common.c's mission-pack globals */
 interface QuakeArgsState {

@@ -2,8 +2,8 @@
 // Icaro's own two paks over HTTP (web-only, no C source): their URLs, the
 // progress of a pak's download, and the fetch the launcher starts before a
 // person presses Play (docs/design/intro-design-2026-12.md, "Making Play
-// fast"). The launcher (platform/browser/intro.ts, the entry chunk) starts it
-// and the engine's loaders (core/pak/pak.ts) take the bytes, so this module imports
+// fast"). The launcher (apps/web/src/intro.ts, the entry chunk) starts it
+// and the engine's loaders (src/fs/game_files.ts) take the bytes, so this module imports
 // nothing. Which paks may be fetched, and when, is the launcher's to decide.
 
 /** Icaro's base pak as the browser asks for it (?base=icaro's pak0.pak) */
@@ -148,7 +148,7 @@ export function pakTakePrefetched(
 
 /**
  * Calls listener with each URL whose prefetch has arrived, or does later:
- * src/app/main.ts has the service worker store them. One listener.
+ * apps/web/src/main.ts has the service worker store them. One listener.
  */
 export function pakOnPrefetched(listener: (url: string) => void): void {
   onArrived = listener;

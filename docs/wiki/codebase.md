@@ -6,8 +6,11 @@ this page doesn't repeat them.
 
 ## In the code
 
-- `src/`: five layers, `platform/`, `core/`, `render/`, `games/` and `app/`
-  (`tools/layer_graph.js`, `deno task layers`).
+- `apps/`: `web/`, `room-server/`, `lobby/`, `edge/` (the Cloudflare Workers
+  for the client and LibreQuake) and `headless/` (the headless host, the agent
+  and the developer tools).
+- `src/`: one folder per job, each in a layer (`tools/layer_graph.js`,
+  `deno task layers`); `content/base/`, `vendor/`.
 - `tests/`, `tools/`, `tools/dev/`.
 - `.github/workflows/`: `ci.yml` (format, tests, lint, check, client build) and
   `runtime.yml` (browser smoke test of the base, game-room image).
@@ -15,7 +18,7 @@ this page doesn't repeat them.
 ## TypeScript refactor
 
 Every area of `src/` has had its refactor wave, and its C names have moved to
-TypeScript names, one area per PR.
+TypeScript names, one area per PR. Areas are named as before the freeze.
 
 | Area | Status | PR |
 | --- | --- | --- |
@@ -38,10 +41,13 @@ TypeScript names, one area per PR.
 
 ## Freeze
 
-The layout freeze has a path map and does not apply it. One row per file
-under `src/`, `server/`, `lobby/`, `web/`, `gamedata/` and `base/` is in
-[tools/migrate](../../tools/migrate/README.md). `src/platform/desktop/` is
-removed by the desktop archive, not given a new home.
+Stage 1 of the [migration plan](../design/structure-migration-plan.md) is done:
+the tree above replaced `src/core/`, `src/app/`, `server/`, `lobby/`, `web/`,
+`gamedata/` and `base/`. Two items of the plan's layout step remain: the tests
+under `tests/` have not moved (nor become `.ts`), and `LAYERS` is not yet folder
+rules only. After pulling it,
+move untracked files by hand: `server/*.pem` to `apps/room-server/`, game data
+under `web/static/` to `apps/web/static/`, and delete `web/dist/`.
 
 ## Rules for a refactor
 
@@ -89,11 +95,11 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 ## Three.js
 
 `three` 0.187.0 from npm, through the root `deno.json` import map (`npm:three`).
-Vite and Playwright run under Deno the same way. `server/deno.json` sets
+Vite and Playwright run under Deno the same way. `apps/room-server/deno.json` sets
 compiler options only and inherits that map. `src/render/` and the browser's video and WebXR
-drivers import it. `three_batched_mesh.ts` is the only code that touches
+drivers import it. `batched_mesh.ts` is the only code that touches
 `BatchedMesh`'s private members: it replaces `_updateDrawParameters` so
-`gl_world_batch.ts` can merge neighbouring world surfaces into one draw. `rInit`
+`world_batch.ts` can merge neighbouring world surfaces into one draw. `rInit`
 probes those members once; if a version changed them, it prints one console
 warning and the batches draw unmerged (correct, with more draw calls).
 `tests/render/three_batched_mesh_test.js` fails on such a version, so a bump
@@ -111,10 +117,10 @@ updates the adapter first. The deeper pass on Three.js is a
 - The browser, headless host and dedicated server each build their own pak
   mount list.
 - No test fails when a frame allocates, so the rule rests on review.
-- `pr_sprintf.ts` has no direct test, and no test hashes a rendered frame.
+- `qc_sprintf.ts` has no direct test, and no test hashes a rendered frame.
 - There is no coverage task or report, and CI runs no benchmarks, licence scan
   or dependency scan.
-- `deno task check` names only some of the JavaScript in `tools/` and `base/`.
+- `deno task check` names only some of the JavaScript in `tools/` and `content/base/`.
 - Some files are very large (`cl_parse.ts` is about 3,500 lines).
 - The README says GPL version 2 and not whether "or later" applies.
 
@@ -130,7 +136,7 @@ updates the adapter first. The deeper pass on Three.js is a
   `exactOptionalPropertyTypes` waits: structs copy optional properties across.
 - `noUncheckedIndexedAccess` stays off: vectors and typed arrays are indexed
   everywhere, and `!` on each read catches nothing.
-- The re-export surfaces of `agent.ts`, `quakedef.ts`, `common.ts` and
+- The re-export surfaces of `api.ts`, `constants.ts`, `common.ts` and
   `games/shared/protocol.ts` stay.
 - `host_client` and `cmd_source` are the command context's `client` and
   `source` (`cmd_state.ts`), passed to each handler. `sv_player` and `qcvm`
@@ -141,12 +147,12 @@ updates the adapter first. The deeper pass on Three.js is a
 
 ## Design notes
 
-- Module-export globals: write them through their owning `set_*` setter. `deno task layers --check` (and its test) fails on a top-level name declared in two `src/` files when either exports it or it is SCREAMING_CASE; `DUPLICATE_GLOBALS` (`tools/layer_graph.js`) lists the deliberate copies. Import a constant from the file that stands for its C header (`bspfile.ts`, `mod_types.ts`, `protocol_defs.ts`, `server.ts`, `world.ts`; `SOLID_*` are in `engine_defs.ts`, because the client needs them too).
+- Module-export globals: write them through their owning `set_*` setter. `deno task layers --check` (and its test) fails on a top-level name declared in two `src/` files when either exports it or it is SCREAMING_CASE; `DUPLICATE_GLOBALS` (`tools/layer_graph.js`) lists the deliberate copies. Import a constant from the file that stands for its C header (`bspfile.ts`, `types.ts`, `protocol_defs.ts`, `server_defs.ts`, `world.ts`; `SOLID_*` are in `engine_defs.ts`, because the client needs them too).
 - Import cycles: a top-level `new Class()` across a cycle throws a TDZ error. Use hoisted functions or lazy init.
-- Mission packs: `rogue`, `hipnotic` and `standardQuake` are `quakeArgsState` fields (`src/games/quake/content.ts`), written only through `comInitArgv` (`src/core/common/com_args.ts`). The engine reads `comArgsState.missionPack`. The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `comSetContent` before `comInitArgv`.
+- Mission packs: `rogue`, `hipnotic` and `standardQuake` are `quakeArgsState` fields (`src/games/quake/content.ts`), written only through `comInitArgv` (`src/console/args.ts`). The engine reads `comArgsState.missionPack`. The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `comSetContent` before `comInitArgv`.
 - State objects: when module globals move into an owned state object, its fields take TypeScript names, each citing its C global or field with `@see`.
-- Engine-side dev functions are in `src/app/dev/`; nothing the game or the servers run imports them, and their writes go through `src/app/dev/guard.ts`. Nothing they run imports `tools/netplay/` either.
-- `src/` modules reached by `server/` or `tests/` must not touch `window` or `document` at import time.
+- Engine-side dev functions are in `apps/headless/dev/`; nothing the game or the servers run imports them, and their writes go through `apps/headless/dev/guard.ts`. Nothing they run imports `tools/netplay/` either.
+- `src/` modules reached by `apps/room-server/` or `tests/` must not touch `window` or `document` at import time.
 
 
 [architecture-plan](../architecture-plan.md) (the layer target and phase

@@ -1,6 +1,6 @@
-// src/core/agent/agent_nav.ts agentCommand over the headless host: each
+// apps/headless/agent/macros.ts agentCommand over the headless host: each
 // call returns the
-// console output of its own command, in lockstep (through server/agent_mcp.ts)
+// console output of its own command, in lockstep (through apps/headless/agent_mcp.ts)
 // and in realtime, where the host's own frames run the game.
 
 import { assert } from "../../support/assert.js";
@@ -10,13 +10,13 @@ import {
   agentCommand,
   agentNewGame,
   agentTics,
-} from "../../../src/core/agent/agent.ts";
-import { headlessFrame } from "../../../src/app/headless_host.ts";
-import "../../../src/core/host/host.ts";
-import { svs } from "../../../src/core/server/server.ts";
-import { cvarVariableValue } from "../../../src/core/console/cvar.ts";
-import { GD_MAPS } from "../../../gamedata/game_data.ts";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
+} from "../../../apps/headless/agent/api.ts";
+import { headlessFrame } from "../../../apps/headless/host.ts";
+import "../../../src/server/host_frame.ts";
+import { svs } from "../../../src/host/server_defs.ts";
+import { cvarVariableValue } from "../../../src/console/cvar.ts";
+import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

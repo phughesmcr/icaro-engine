@@ -237,13 +237,13 @@ same rule:
 
 | Call site                                       | Reference (QSS)                    | Icaro                                                    |
 | ----------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| `CSQC_UpdateView`                               | `gl_screen.c SCR_UpdateScreen`     | `scrUpdateScreen` (`src/core/draw/gl_screen.ts`)         |
-| `CSQC_ConsoleCommand`                           | `cmd.c Cmd_ExecuteString`, `sbar.c Sbar_CSQCCommand` | `src/core/console/cmd_system.ts`, `+showscores` in `sbar.ts` |
+| `CSQC_UpdateView`                               | `gl_screen.c SCR_UpdateScreen`     | `scrUpdateScreen` (`src/ui/gl_screen.ts`)         |
+| `CSQC_ConsoleCommand`                           | `cmd.c Cmd_ExecuteString`, `sbar.c Sbar_CSQCCommand` | `src/console/cmd_system.ts`, `+showscores` in `status_bar.ts` |
 | `CSQC_Parse_Print`, `_CenterPrint`, `_StuffCmd` | `cl_parse.c`                       | `cl_parse.ts` (`svc_print`, `svc_centerprint`, `clParseStuffText`) |
 | `CSQC_Parse_Damage`                             | `view.c V_ParseDamage`             | `view.ts vParseDamage`                                   |
 | `CSQC_InputEvent`                               | `keys.c CSQC_HandleKeyEvent`, `in_sdl.c` | `keys.ts keyEvent`, `in_web.ts`                    |
-| `CSQC_Input_Frame`                              | `cl_input.c CL_SendMove`           | `cl_input.ts clSendMove`                                 |
-| `CSQC_Ent_Update`, `_Remove`, `_Spawn`          | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `cl_csqc_net.ts`, from `cl_parse.ts`, svc 58     |
+| `CSQC_Input_Frame`                              | `cl_input.c CL_SendMove`           | `input.ts clSendMove`                                 |
+| `CSQC_Ent_Update`, `_Remove`, `_Spawn`          | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `net.ts`, from `cl_parse.ts`, svc 58     |
 
 A refused call does what the engine does without a program: a refused
 `CSQC_UpdateView` (the console redraws the screen from a print inside the
@@ -275,7 +275,7 @@ limit (QSS's) bounds every call.
   `GetEdictFieldValue`.
 - **The world.** QSS links client edicts into their own areanode tree
   (`SV_ClearWorld` on the client VM, with `qcvm->worldmodel = cl.worldmodel`).
-  Icaro's `src/core/server/world.ts` reads `sv` and `serverContext` for its
+  Icaro's `src/server/world.ts` reads `sv` and `serverContext` for its
   areanodes and world model. PR 5 first moves that state into an object per
   VM (the server's in `Server`, the client's beside `clQcvm`) and passes it to
   `svLinkEdict`, `svMove` and the area queries. On the page with a local
@@ -375,7 +375,7 @@ program's properties:
 3. The view blend (`rPolyBlend`) when the world was drawn.
 4. If `VF_DRAWENGINESBAR`, the game client's `drawHud()`; if
    `VF_DRAWCROSSHAIR`, `scrDrawCrosshair()`; neither during intermission. The
-   call goes through `gameClientState.client` (`src/core/game/game_client.ts`),
+   call goes through `gameClientState.client` (`src/host/game_client.ts`),
    so `cl_csqc.ts` imports no game code.
 
 `clearscene` (QSS `PF_cl_clearscene`) empties `visedicts`, clears the
@@ -458,8 +458,8 @@ QSS has only the 2D form: `PF_R_PolygonBegin` makes a 3D polygon a run error
   and vertices past it are dropped with one warning.
 - `addtrisoup_simple` takes a pointer to vertex structs, so it waits for PR 27.
 
-PR 12 as built (`cl_csqc_poly.ts`, `draw2d.ts`, `scene_poly.ts`,
-`gl_scenepoly.ts`):
+PR 12 as built (`polygon.ts`, `draw2d.ts`, `scene_poly.ts`,
+`scene_poly_draw.ts`):
 
 - A 2D polygon is a triangle fan appended to the 2D list: a triangle is a quad
   whose fourth vertex repeats its third, so the list, its indices and the
@@ -487,8 +487,8 @@ PR 12 as built (`cl_csqc_poly.ts`, `draw2d.ts`, `scene_poly.ts`,
   call has the argument, and, as FTEQW's `PF_SelectDPDrawFlag`, only additive
   is drawn.
 
-PR 13 as built (`cl_csqc_view.ts`, `three_renderer.ts`, `gl_rmain.ts`,
-`gl_draw2d.ts`):
+PR 13 as built (`view.ts`, `renderer.ts`, `gl_rmain.ts`,
+`draw2d_pass.ts`):
 
 - Each `renderscene` draws at once, as before; there is no pool of slots to
   hold a scene, because nothing of a scene outlives its call. `CSQC_MAX_SCENES`
@@ -563,7 +563,7 @@ With 2D in an ordered list, `renderscene` becomes a command in it too:
 - Each scene takes a slot from a fixed pool of four per frame, holding its
   refdef and `visedicts`. A fifth call in one frame is dropped with one warning.
 - `VF_SKYROOM_CAMERA` renders the skyroom's view as one more scene, through the
-  existing skyroom path (`gl_skychain.ts`).
+  existing skyroom path (`sky_chain.ts`).
 - `VF_VRBASEORIENTATION` is applied to the WebXR view (`webxr.ts`) when a
   session is active, and is ignored otherwise.
 
@@ -608,8 +608,8 @@ The other builtins in this PR:
 - The custom-skin builtins (`setcustomskin`, `loadcustomskin`,
   `applycustomskin`, `releasecustomskin`) build per-entity skins, and
   `addentity_lighting` lights an entity with a light the program gives. They
-  are a PR of their own, split from PR 14 (`cl_csqc_skin.ts`,
-  `gl_csqcskin.ts`):
+  are a PR of their own, split from PR 14 (`skin.ts`,
+  `csqc_skin.ts`):
   - A skin is a text file or the program's text. `replace "" "image"` (the
     empty surface is the fallback, and a model here has one surface, so the
     first `replace` is used when there is none) draws an image of the paks in
@@ -640,7 +640,7 @@ or OpenType file from the paks:
 
 A font that fails to load falls back to the character set, as in DarkPlaces.
 
-PR 17 as built (`cl_csqc_font.ts`, `platform/browser/font_canvas.ts`):
+PR 17 as built (`font.ts`, `platform/browser/font_canvas.ts`):
 
 - `loadfont(name, face, sizes, slot)` reads `face`, `face.ttf` or `face.otf`
   from the paks (a loose font is not served: the web servers' allowlist has no
@@ -664,14 +664,14 @@ PR 17 as built (`cl_csqc_font.ts`, `platform/browser/font_canvas.ts`):
 FTE's `skel_*` builtins work on models with bones. In FTE that is IQM, MD5,
 ZYM, DPM, PSK and Half-Life models (`com_mesh.c Mod_GetNumBones`). Icaro has
 only MD5, and only as the rerelease's replacement for an `.mdl`
-(`gl_md5.ts`). It skins each pose on the CPU once and caches it, which works
+(`md5_mesh.ts`). It skins each pose on the CPU once and caches it, which works
 only because the poses are fixed.
 
 PR 18 adds the two things a program-built pose needs:
 
 - **GPU skinning**, as Ironwail's `r_alias.c` does: each model's poses sit in
   one static float texture (three texels a bone) and the vertex stage blends
-  the two poses of a frame pair. It reverses `gl_md5.ts`'s CPU deviation for
+  the two poses of a frame pair. It reverses `md5_mesh.ts`'s CPU deviation for
   every MD5 model, so the rerelease models are its first test. (PR 19's
   program-built skeletons upload one pose per entity instead.) Shadows and the
   culling sphere keep the CPU path.
@@ -832,7 +832,7 @@ Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
   reliable chunked reply (`ICARO_EXT_CSPROGS`), both escapes (`svc_icaro_ext`, `clc_icaro_ext`). The reply
   carries the file the server hashed for the hello and nothing else: no path
   argument, no other file. The server already has it from its own search path,
-  so a room serves only what it runs, and `server/Dockerfile` does not change.
+  so a room serves only what it runs, and `apps/room-server/Dockerfile` does not change.
 - **Checks.** The size is at most 8 MB. The client hashes the received bytes
   and drops them unless the size and MD4 match the hello. The program loads
   only after signon completes, like a local one.
@@ -847,8 +847,8 @@ Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
 
 ## Programs built for other engines (PRs 27 and 28)
 
-Icaro's VM ran only progs version 6 and id's opcodes 0 to 65 (`pr_comp.ts`)
-until PR 27, which adds version 7 and FTE's opcodes (`pr_file.ts` refuses any
+Icaro's VM ran only progs version 6 and id's opcodes 0 to 65 (`opcodes.ts`)
+until PR 27, which adds version 7 and FTE's opcodes (`progs_load.ts` refuses any
 other version). Version 6 covers the test programs, but not what FTE's
 compiler emits for its own targets:
 
@@ -966,7 +966,7 @@ relocated.
    system, as `progs.dat` is loaded; on the client a second program is loaded
    by the same version and header checks as the first (PR 28), without the
    header's CRC being the profile's. `externvalue`, `externset` and `&name`
-   use the pointer scheme (`pr_pointer.ts`), where a global's address is
+   use the pointer scheme (`pointer.ts`), where a global's address is
    region 1.
 7. *Where.* The client VM first: server progs are saved in games (a unit map
    would go in the save file, and `pr_save` would need it) and FTE's CSQC
@@ -997,12 +997,12 @@ the program came from.
 - **Files (PR 23).** QSS's file builtins (`fopen` and its family, `search_*`,
   `buf_loadfile`, `buf_writefile`) and FTE's (`fread`, `fwrite`, `fseek`,
   `fsize`, `fexists`, `fremove`, `frename`, `fcopy`, `rmtree`) follow the
-  server's `pr_files.ts`: reads come from the search path, and writes go under
+  server's `files.ts`: reads come from the search path, and writes go under
   `data/` in the settings store. A downloaded program reads the same paths but
   writes only under `data/csqc/<hash>/`, with a 4 MB quota.
-  - The code is `server/pr_files.ts` (files, owned by the VM that opened them,
+  - The code is `src/vm/builtins/files.ts` (files, owned by the VM that opened them,
     and the folder rule: `clLoadCSProgsFrom` calls `csqcFilesSetDownloaded` with
-    the program's hash for a downloaded program) and `server/pr_search.ts` (`search_*`,
+    the program's hash for a downloaded program) and `src/vm/builtins/search.ts` (`search_*`,
     `whichpack`, `getgamedirinfo`). The server's VM still has only
     `fopen`, `fclose`, `fgets` and `fputs`.
   - A name is refused if it has `..`, a `.` or empty segment, a control
@@ -1099,7 +1099,7 @@ These rows are added:
 | `setcursormode` | can release pointer lock, never take it (the browser asks for a gesture) | same |
 | Binding writes (PR 22) | the program's own layer, never saved, cleared at unload; not Escape, console or menu keys | same |
 | File reads (PR 23) | the search path | same |
-| File writes (PR 23) | under `data/` in the settings store, as `pr_files.ts` | only under `data/csqc/<hash>/`, 4 MB |
+| File writes (PR 23) | under `data/` in the settings store, as `files.ts` | only under `data/csqc/<hash>/`, 4 MB |
 | `uri_get`, `uri_post` (PR 24) | own origin freely; other origins with the player's approval, per origin; never credentials, never redirects | every origin, the site's included, with approval |
 | Console links (PR 26) | the program is told of a click and decides; the engine runs nothing from a link, and a console takes no typed line | same |
 | `sendpacket` (PR 25) | only to the connected server, over the game connection, rate-limited | same |
@@ -1117,20 +1117,20 @@ A run error in the client program is `hostError`, as now, and `cl_nocsqc 1`
 is the way out. URL parameters stay out of it: `cl_nocsqc` is not `URL_SAFE`
 ([multiplayer-security](../audit/multiplayer-security.md)).
 
-PR 26 (`cl_csqc_info.ts`) keeps the userinfo builtins to what NetQuake has
+PR 26 (`info.ts`) keeps the userinfo builtins to what NetQuake has
 (`name`, `topcolor`, `bottomcolor`, `rate` through the player's own commands;
 a downloaded program sets none, and no program a `*` key). `CL_RotateMoves`
 does nothing and returns 0 on an Icaro revision 9 stream, which turns the
 moves for a teleport itself.
 
-Its leftovers are three modules. `cl_csqc_con.ts` is `FTE_CSQC_ALTCONSOLES`
+Its leftovers are three modules. `console.ts` is `FTE_CSQC_ALTCONSOLES`
 (`con_*`, `CSQC_ConsoleLink`): up to 16 named consoles of 1024 lines, drawn by
 the program, scrolled by keys, the wheel or `con_input`, with `^[text\key\value^]`
 links. A click on a link calls `CSQC_ConsoleLink(text, info)` in the program,
 which decides; the engine never runs one. They take no typed line (FTEQW's
 QC consoles take none either), and `""` is the main console, which a program
-prints to but can't draw. `cl_csqc_loc.ts` is `getlocationname`: the map's
-`locs/<name>.loc` (points or boxes), `someplace` without one. `cl_csqc_blob.ts`
+prints to but can't draw. `location.ts` is `getlocationname`: the map's
+`locs/<name>.loc` (points or boxes), `someplace` without one. `blob.ts`
 is the four `*blob` builtins over text keys. `getplayerstat` answers for the
 watched player only, and `setmousetarget`/`getmousetarget` are the cursor
 (`setcursormode`). `CSIE_PASTE` is not built: FTEQW's own code for it in a
@@ -1215,12 +1215,12 @@ order within each follows the "Needs" column, not the number.
 | 15  | Common builtins: the server's string, math, tokenizer, buffer and info builtins in the client table, plus FTE's hash tables, JSON, base64, digests, `callfunction` and `strtrim`. Left to other PRs: `buf_loadfile` and `buf_writefile` (23, files), `base64encode`, `base64decode` and `createbuffer` (27, they take pointers); never built: `gettimed` (a double), `cvars_haveunsaved` (no record of unsaved cvars), `strippedstringlen` and `decolorizedstring` (no engine has them) | M | low | |
 | 16  | Audio streams: `queueaudio`, `getqueuedaudiotime` (an `AudioWorklet` queue), `setup_reverb` (a `ConvolverNode`); the data comes by pointer, which is a string-table offset until PR 27 | S | low | 7 |
 | 17  | Fonts: `findfont`, `loadfont`, `drawfont` through `FontFace` | M | medium | 11 |
-| 18  | GPU skinning (Ironwail's) for MD5, reversing `gl_md5.ts`'s CPU deviation; an IQM loader | L | high (renderer, binary parser) | |
+| 18  | GPU skinning (Ironwail's) for MD5, reversing `md5_mesh.ts`'s CPU deviation; an IQM loader | L | high (renderer, binary parser) | |
 | 19  | `skel_*`, `skeletonindex`, base-frame fields, model events | M | medium | 6, 18 |
 | 20  | `deltalisten` and `getentity`: the engine's network entities in the program | M | medium | 6 |
 | 21  | Downloading `csprogs.dat`: the next revision's `csdownload` and chunked reply, the IndexedDB cache, `cl_download_csprogs` | M | high (protocol; code from the server) | 3 |
 | 22  | Binding writes into the program's own bind layer | S | low | 1 |
-| 23  | Files: QSS's and FTE's file and search builtins on `pr_files.ts` rules, with the downloaded program's own folder | M | medium | |
+| 23  | Files: QSS's and FTE's file and search builtins on `files.ts` rules, with the downloaded program's own folder | M | medium | |
 | 24  | `uri_get`, `uri_post` and `URI_Get_Callback` over `fetch`, with the origin rules | M | medium (network from a program) | |
 | 25  | `sendpacket` to the connected server, and the server's `SV_ParseConnectionlessPacket` hook | S | medium (protocol) | 3 |
 | 26  | Player and server info and client extras: `PlayerInfoChanged`, `ServerInfoChanged`, `WorldLoaded`, `RendererRestarted`, `ConsoleLink`, `Parse_SetAngles`, `GameCommand`, userinfo builtins, `clipboard_set`, `setwindowcaption`, `con_*`, location names, `CSIE_PASTE` | M | low | 1 |
@@ -1273,7 +1273,7 @@ The maintainer decided these on 2026-12-11, each as recommended.
    turn) and, with PR 8, sized CSQC entities, rather than a required
    capability bit. Decided: a revision, as revisions 2 to 8 were.
 3. **MD4** as the hash, for QSS's values. The alternative is the CRC-16 Icaro
-   already has (`src/core/common/crc.ts`, id's `crc.c`), simpler but weaker
+   already has (`src/util/crc.ts`, id's `crc.c`), simpler but weaker
    and a different `*csprogs` from QSS's.
    Decided: MD4.
 4. **`js_run_script`** (FTE, web build only: `pr_bgcmd.c PF_js_run_script`

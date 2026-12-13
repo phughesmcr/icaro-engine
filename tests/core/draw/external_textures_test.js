@@ -7,12 +7,12 @@
 import { assertEqual, assertJson } from "../../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const types_mod = await import("../../../src/core/model/mod_types.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
 
-const model_mod = await import("../../../src/core/model/model.ts");
-const upload = await import("../../../src/render/gl_model_upload.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const upload = await import("../../../src/render/model_upload.ts");
 const {
   imageFindExternal,
   imageLoadExternal,
@@ -20,8 +20,8 @@ const {
   imageLoadTGA,
   QSS_IMAGE_EXTENSIONS,
   texmgrAlphaEdgeFix,
-} = await import("../../../src/core/draw/image.ts");
-const { comAddPack } = await import("../../../src/core/pak/pak.ts");
+} = await import("../../../src/sim/model/image.ts");
+const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { vid } = await import("../../../src/platform/vid_state.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
@@ -249,7 +249,7 @@ Deno.test("a liquid is looked for as #name, with no fullbright layer", async () 
 });
 
 // Runs fn, logging every loose-file request: fetch in the browser,
-// Deno.readFile under Deno (pak.ts comPreloadLooseFile)
+// Deno.readFile under Deno (game_files.ts comPreloadLooseFile)
 async function withRequestLog(fn) {
   const realFetch = globalThis.fetch;
   const realReadFile = Deno.readFile;

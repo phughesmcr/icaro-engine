@@ -1,23 +1,23 @@
-// Navigation graph (src/core/agent/nav.ts) on the data's level map
+// Navigation graph (apps/headless/agent/walk_grid.ts) on the data's level map
 // (GD_MAPS.level in
-// gamedata/game_data.ts; the expectations are LibreQuake's lq_e1m1): the built
+// src/platform/deno/game_data.ts; the expectations are LibreQuake's lq_e1m1): the built
 // graph, paths from the player start to the exit and to items, and waypoint
 // sanity. The teleporter is on another map, TELEPORT_MAP. Build time is
 // tools/bench/nav_bench.js's.
 
-// nav.ts first: it must load on its own, as the browser and tools use it
+// walk_grid.ts first: it must load on its own, as the browser and tools use it
 import { assert } from "../../support/assert.js";
-const nav = await import("../../../src/core/agent/nav.ts");
-const { comEnsureFile } = await import("../../../src/core/pak/pak.ts");
-const { GD_MAPS } = await import("../../../gamedata/game_data.ts");
+const nav = await import("../../../apps/headless/agent/walk_grid.ts");
+const { comEnsureFile } = await import("../../../src/fs/game_files.ts");
+const { GD_MAPS } = await import("../../../src/platform/deno/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.js");
-const { comInitArgv } = await import("../../../src/core/common/common.ts");
-const { memoryInit } = await import("../../../src/core/common/zone.ts");
+const { comInitArgv } = await import("../../../src/console/args.ts");
+const { memoryInit } = await import("../../../src/console/memory_init.ts");
 const { modInit, modForName } = await import(
-  "../../../src/core/model/model.ts"
+  "../../../src/sim/model/load.ts"
 );
-const { cls } = await import("../../../src/core/client/client.ts");
-const { ca_dedicated } = await import("../../../src/core/host/client_host.ts");
+const { cls } = await import("../../../src/client/session.ts");
+const { ca_dedicated } = await import("../../../src/host/client_port.ts");
 
 const MAP = GD_MAPS.level;
 

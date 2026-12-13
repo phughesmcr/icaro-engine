@@ -1,18 +1,19 @@
-// cl_demo.ts: demo playback, map fetches and pausing.
+// demo.ts: demo playback, map fetches and pausing.
 import { assertEqual, assertNear, assertThrows } from "../../support/assert.js";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const demo = await import("../../../src/core/client/cl_demo.ts");
-const net = await import("../../../src/core/net/net.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const { cl, cls } = await import("../../../src/core/client/client.ts");
+await import("../../../src/render/world_surfaces.ts");
+const print = await import("../../../src/console/print.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const demo = await import("../../../src/client/net/demo.ts");
+const net = await import("../../../src/net/socket.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const { cl, cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
 const {
   svc_nop,
@@ -26,9 +27,9 @@ const {
   svc_finale,
   svc_cutscene,
 } = await import("../../../src/games/shared/protocol.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const { clParseServerMessage } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
@@ -38,19 +39,19 @@ const {
   comFindFile,
   comSetLazyPakSize,
   comSetLooseFileBasePath,
-} = await import("../../../src/core/pak/pak.ts");
+} = await import("../../../src/fs/game_files.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
-  "../../../src/core/pak/pak_readers.ts"
+  "../../../src/fs/readers.ts"
 );
-const zone = await import("../../../src/core/common/zone.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const client = await import("../../../src/core/client/client.ts");
-const client_host = await import("../../../src/core/host/client_host.ts");
+const client = await import("../../../src/client/session.ts");
+const client_host = await import("../../../src/host/client_port.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 // hostPauseF reads cls through the ClientHost hostInit installs
 TC_BindClientHost({ clStopPlayback: demo.clStopPlayback });
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (
     fmt,
     ...args
@@ -61,9 +62,9 @@ zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
 host_cmd.hostInitCommands(quakeGame);
-await import("../../../src/core/pak/pak.ts");
-await import("../../../src/core/server/sv_phys.ts");
-const cl_main = await import("../../../src/core/client/cl_main.ts");
+await import("../../../src/fs/game_files.ts");
+await import("../../../src/server/sv_phys.ts");
+const cl_main = await import("../../../src/client/cl_main.ts");
 TC_BindClientHost({
   clDisconnect: cl_main.clDisconnect,
   clEstablishConnection: cl_main.clEstablishConnection,
@@ -115,7 +116,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   });
 
   try {
-    common.szAlloc(net_framing.netMessage, 256);
+    sizebuf.szAlloc(net_framing.netMessage, 256);
     msgState.netMessage = net_framing.netMessage;
     cls.state = ca_disconnected;
     cls.demoplayback = false;
@@ -126,7 +127,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     };
     cl.viewangles.set([12.5, -90.25, 3.75]);
     driver.qGetMessage = () => {
-      common.szClear(net_framing.netMessage);
+      sizebuf.szClear(net_framing.netMessage);
       if (messageIndex++ === 0) {
         net_framing.netMessage.data[0] = svc_nop;
         net_framing.netMessage.cursize = 1;
@@ -248,7 +249,7 @@ Deno.test("a demo recorded under a camera starts with the player's svc_setview",
   });
 
   try {
-    common.szAlloc(net_framing.netMessage, 256);
+    sizebuf.szAlloc(net_framing.netMessage, 256);
     msgState.netMessage = net_framing.netMessage;
     cls.state = ca_connected;
     cls.signon = 4;
@@ -296,7 +297,7 @@ Deno.test("a demo recorded under a camera starts with the player's svc_setview",
 
 const printed = [];
 
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) => {
     const s = args.length === 0 ?
       String(fmt) :
@@ -435,7 +436,7 @@ function assertHolding(start, map) {
 
 async function withDemo(fn) {
   const oldMessage = msgState.netMessage;
-  const message = new common.SizeBuf();
+  const message = new sizebuf.SizeBuf();
   message.data = new Uint8Array(1024);
   message.maxsize = 1024;
   msgState.netMessage = message;
@@ -555,7 +556,7 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
 
 Deno.test("intermission, finale and cutscene recalc the refdef", () => {
   const oldMessage = msgState.netMessage;
-  const message = new common.SizeBuf();
+  const message = new sizebuf.SizeBuf();
   message.data = new Uint8Array(64);
   message.maxsize = 64;
   msgState.netMessage = message;
@@ -596,7 +597,7 @@ function demoDataDemoPause() {
 Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   const { cl, cls } = client;
   const oldMessage = msgState.netMessage;
-  const message = new common.SizeBuf();
+  const message = new sizebuf.SizeBuf();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
   msgState.netMessage = message;
@@ -636,7 +637,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   }
 });
 
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -660,7 +661,7 @@ host_cmd.hostInitCommands(quakeGame);
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
   const oldMessage = msgState.netMessage;
-  const message = new common.SizeBuf();
+  const message = new sizebuf.SizeBuf();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
   msgState.netMessage = message;

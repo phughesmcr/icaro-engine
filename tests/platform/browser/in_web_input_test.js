@@ -6,7 +6,7 @@ import {
   makeInputDom,
   withInputDom,
 } from "../../support/fake_input_dom.js";
-import { keyState } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
 import {
   inputPort,
   inputRegisterPort,
@@ -16,23 +16,23 @@ import {
   K_PAUSE,
   K_SPACE,
 } from "../../../src/platform/ports/input_port.ts";
-import { keyLines } from "../../../src/core/keys/key_tables.ts";
+import { keyLines } from "../../../src/console/keys/tables.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const cmd = await import("../../../src/core/console/cmd.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const keys = await import("../../../src/console/keys/keys.ts");
 const input_port_ns = await import("../../../src/platform/ports/input_port.ts");
-const cl_input = await import("../../../src/core/client/cl_input.ts");
-const cl_shared = await import("../../../src/core/client/cl_shared.ts");
+const cl_input = await import("../../../src/client/input.ts");
+const cl_shared = await import("../../../src/client/cvars.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const { keyStringToKeynum } = await import(
-  "../../../src/core/keys/key_tables.ts"
+  "../../../src/console/keys/tables.ts"
 );
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
-const sound = await import("../../../src/core/sound/snd_dma.ts");
+const sound = await import("../../../src/audio/output.ts");
 const { soundState } = sound;
 
 function makeEvent(props) {
@@ -1569,7 +1569,7 @@ Deno.test("every numpad code maps as WinQuake scantokey does", () => {
 
 // Residual coverage: touch menu, fullscreen race, touch run speed
 
-await import("../../../src/core/host/host.ts");
+await import("../../../src/server/host_frame.ts");
 
 function deferred() {
   let resolve, reject;
@@ -2062,7 +2062,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 });
 
 Deno.test("touch joystick run speed in IN_Move", async () => {
-  const { movevars } = await import("../../../src/core/client/pmove.ts");
+  const { movevars } = await import("../../../src/sim/pmove.ts");
   const oldFwd = cl_shared.cl_forwardspeed.value;
 
   withFakeDom(() => {
@@ -2140,9 +2140,9 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
 });
 
 Deno.test("gamepad stick input hides the touch overlay until the next touch", async () => {
-  const { cls } = await import("../../../src/core/client/client.ts");
+  const { cls } = await import("../../../src/client/session.ts");
   const { ca_connected } = await import(
-    "../../../src/core/host/client_host.ts"
+    "../../../src/host/client_port.ts"
   );
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
@@ -2249,11 +2249,11 @@ Deno.test("gamepad stick input hides the touch overlay until the next touch", as
 });
 
 Deno.test("IN: hiding the page opens the menu in single player only", async () => {
-  const { cls } = await import("../../../src/core/client/client.ts");
+  const { cls } = await import("../../../src/client/session.ts");
   const { ca_connected } = await import(
-    "../../../src/core/host/client_host.ts"
+    "../../../src/host/client_port.ts"
   );
-  const { sv, svs } = await import("../../../src/core/server/server.ts");
+  const { sv, svs } = await import("../../../src/host/server_defs.ts");
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;
@@ -2263,7 +2263,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   // keys.ts opens the menu through the GameClient, as clHostRegister
   // installs it, so leaving it in place is the real app state
   const { TC_BindClient } = await import("../../support/client_bind.js");
-  const agent = await import("../../../src/core/agent/agent.ts");
+  const agent = await import("../../../apps/headless/agent/api.ts");
   TC_BindClient().initMenus();
 
   // Hides the page and returns the resulting key_dest
@@ -2440,11 +2440,11 @@ Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5"
 });
 
 Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they are bound", async () => {
-  const { cls } = await import("../../../src/core/client/client.ts");
+  const { cls } = await import("../../../src/client/session.ts");
   const { ca_connected } = await import(
-    "../../../src/core/host/client_host.ts"
+    "../../../src/host/client_port.ts"
   );
-  const { cvarSet } = await import("../../../src/core/console/cvar.ts");
+  const { cvarSet } = await import("../../../src/console/cvar.ts");
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -2514,11 +2514,11 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
 });
 
 Deno.test("pad buttons send keys from IN_Commands before signing on, and once with IN_Move", async () => {
-  const { cls, cl } = await import("../../../src/core/client/client.ts");
+  const { cls, cl } = await import("../../../src/client/session.ts");
   const { ca_connected } = await import(
-    "../../../src/core/host/client_host.ts"
+    "../../../src/host/client_port.ts"
   );
-  const { cvarSet } = await import("../../../src/core/console/cvar.ts");
+  const { cvarSet } = await import("../../../src/console/cvar.ts");
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldSignon = cls.signon;

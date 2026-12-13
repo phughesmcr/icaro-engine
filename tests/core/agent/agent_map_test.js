@@ -1,5 +1,5 @@
-// src/core/agent/agent_map.ts map tier over the headless host (through
-// server/agent_mcp.ts):
+// apps/headless/agent/ascii_map.ts map tier over the headless host (through
+// apps/headless/agent_mcp.ts):
 // the egocentric ASCII grid on LibreQuake maps. A seeded start makes each run
 // the same game.
 
@@ -11,16 +11,16 @@ import {
   agentStateHash,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
-} from "../../../src/core/agent/agent.ts";
-import { cl, clEntities } from "../../../src/core/client/client.ts";
-import { agentNavGraph } from "../../../src/core/agent/agent.ts";
+} from "../../../apps/headless/agent/api.ts";
+import { cl, clEntities } from "../../../src/client/session.ts";
+import { agentNavGraph } from "../../../apps/headless/agent/api.ts";
 import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
   NAV_NODE_TELEPORT,
-} from "../../../src/core/agent/nav.ts";
-import { YAW } from "../../../src/games/quake/quakedef.ts";
-import { GD_MAPS } from "../../../gamedata/game_data.ts";
+} from "../../../apps/headless/agent/walk_grid.ts";
+import { YAW } from "../../../src/games/quake/constants.ts";
+import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

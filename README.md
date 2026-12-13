@@ -54,27 +54,28 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 
 ## Where things are
 
-- `src/`: the engine, in layers: `platform/`, `core/`, `render/`,
-  `games/`, `app/` ([docs/architecture-plan.md](docs/architecture-plan.md)).
-  `src/app/main.ts` is the page's entry.
-- `web/`: the browser client. What the site serves as it is (`index.html`,
-  `sw.js`, `manifest.webmanifest`, and `static/`: icons, vendored libraries),
-  the build (`web/build/`, into `web/dist/`), the Cloudflare Worker that serves
-  it ([web/worker/README.md](web/worker/README.md)), the Worker that serves
+- `src/`: the engine, one folder per job, each in a layer
+  (`tools/layer_graph.js`, `deno task layers`).
+- `vendor/`: vendored libraries.
+- `apps/web/`: the browser client. What the site serves as it is (`index.html`,
+  `sw.js`, `manifest.webmanifest`, and `static/`: icons and other static files),
+  the build (`tools/client-build/`, into `apps/web/dist/`), the Cloudflare Worker that serves
+  it ([apps/edge/client/README.md](apps/edge/client/README.md)), the Worker that serves
   LibreQuake's downloads
-  ([web/librequake_worker/README.md](web/librequake_worker/README.md)) and
-  their tests. It is Vite's root; `vite.config.ts` is at the top of the repository.
-- `server/`: the room server and the MCP server for playing agents
-  ([server/README.md](server/README.md), which covers the lobby too).
-- `lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
-  Cloudflare Worker ([lobby/worker/README.md](lobby/worker/README.md)).
-- `base/`: Icaro's own base content and QuakeC, the generators that build it
-  (`base/gen/`) and their tests (`base/tests/`).
-- `gamedata/`: where game data is on this machine, and the LibreQuake download
+  ([apps/edge/librequake/README.md](apps/edge/librequake/README.md)) and
+  their tests. `src/main.ts` there is the page's entry. It is Vite's root; `vite.config.ts` is at the top of the repository.
+- `apps/room-server/`: the room server and the MCP server for playing agents
+  ([apps/room-server/README.md](apps/room-server/README.md), which covers the lobby too).
+- `apps/lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
+  Cloudflare Worker ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
+- `apps/headless/`: the headless host, the agent and the developer tools.
+- `content/base/`: Icaro's own base content and QuakeC, the generators that build it
+  (`content/base/gen/`) and their tests (`content/base/tests/`).
+- `src/platform/deno/`: where game data is on this machine, and the LibreQuake download
   (`deno task fetch-data`). Code only: the data itself is outside the repository.
 - `templates/game/`: a starter game directory to copy (`GAMEDEV.md`).
 - `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
-- `tests/`: Deno tests for the engine's logic, in folders that mirror `src/`
+- `tests/`: Deno tests for the engine's logic, in folders by area
   (tests of several modules at once at the top), the network tests (`net/`)
   and the helpers all tests share (`support/`). The other folders' tests are in
   their own `tests/`.

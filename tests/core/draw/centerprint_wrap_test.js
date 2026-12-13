@@ -4,12 +4,12 @@
 // Ironwail's C, not taken from the port's output.
 
 import { assertEqual } from "../../support/assert.js";
-import { comWordWrap } from "../../../src/core/common/wordwrap.ts";
-const draw = await import("../../../src/core/draw/gl_draw.ts");
-const scr = await import("../../../src/core/draw/gl_screen.ts");
+import { comWordWrap } from "../../../src/ui/wordwrap.ts";
+const draw = await import("../../../src/ui/draw.ts");
+const scr = await import("../../../src/ui/gl_screen.ts");
 import { TC_StateTest } from "../../support/client_bind.js";
 
-globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it
+globalThis.window ??= { devicePixelRatio: 1 }; // draw.ts sizes the UI from it
 
 const FILE_STATE = {
   cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },

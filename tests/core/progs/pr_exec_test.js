@@ -1,15 +1,9 @@
-// pr_exec.ts: the QuakeC interpreter's opcodes and addresses.
+// exec.ts: the QuakeC interpreter's opcodes and addresses.
 import { assert } from "../../support/assert.js";
-import {
-  prExecuteProgram,
-  prRunError,
-} from "../../../src/core/progs/pr_exec.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import {
-  prSetStatements,
-  prSetStringsData,
-} from "../../../src/core/progs/progs.ts";
-import { prGlobalStruct, qcvm } from "../../../src/core/progs/progs_state.ts";
+import { prExecuteProgram, prRunError } from "../../../src/vm/exec.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { prSetStatements, prSetStringsData } from "../../../src/vm/progs.ts";
+import { prGlobalStruct, qcvm } from "../../../src/vm/progs_state.ts";
 import {
   ev_function,
   OP_ADD_F,
@@ -48,12 +42,12 @@ import {
   OP_STOREP_V,
   OP_SUB_I,
   OP_SWITCH_I,
-} from "../../../src/core/progs/pr_comp.ts";
-import * as pr_comp from "../../../src/core/progs/pr_comp.ts";
-import { ss_active, ss_loading } from "../../../src/core/server/server.ts";
-import * as common from "../../../src/core/common/common.ts";
-import { prLoadProgs } from "../../../src/core/progs/pr_edict.ts";
-import { prProfile } from "../../../src/core/progs/progs.ts";
+} from "../../../src/vm/opcodes.ts";
+import * as pr_comp from "../../../src/vm/opcodes.ts";
+import { ss_active, ss_loading } from "../../../src/host/server_defs.ts";
+import * as common from "../../../src/console/print.ts";
+import { prLoadProgs } from "../../../src/vm/edict.ts";
+import { prProfile } from "../../../src/vm/progs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import {
   pfMemalloc,
@@ -63,7 +57,7 @@ import {
   pfMemgetval,
   pfMemptradd,
   pfMemsetval,
-} from "../../../src/core/progs/pr_mem.ts";
+} from "../../../src/vm/builtins/memalloc.ts";
 import {
   prHeapAlloc,
   prPtrCheckVector,
@@ -73,9 +67,9 @@ import {
   prPtrSetU8,
   PTR_GLOBALS,
   PTR_HEAP,
-} from "../../../src/core/progs/pr_pointer.ts";
-import { prThreadsRun } from "../../../src/core/progs/pr_thread.ts";
-import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
+} from "../../../src/vm/pointer.ts";
+import { prThreadsRun } from "../../../src/vm/thread.ts";
+import { prInitBuiltins } from "../../../src/server/builtins/pr_cmds.ts";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
@@ -129,14 +123,14 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
   }
 });
 
-// The interpreter switches (pr_exec.ts for id's opcodes and the hot FTE ones,
-// pr_exec_ext.ts for the rest of FTE's) use integer literals for their case
+// The interpreter switches (exec.ts for id's opcodes and the hot FTE ones,
+// exec_ext.ts for the rest of FTE's) use integer literals for their case
 // labels (V8 only builds a jump table for those), each with its OP_ name in a
-// comment. Check every label against pr_comp.ts, so a renumbered opcode can't
+// comment. Check every label against opcodes.ts, so a renumbered opcode can't
 // go unnoticed.
 function switchCases(file, head) {
   const source = Deno.readTextFileSync(
-    new URL("../../../src/core/progs/" + file, import.meta.url),
+    new URL("../../../src/vm/" + file, import.meta.url),
   );
 
   // the body of the switch, by brace matching. The patterns allow any
@@ -186,8 +180,8 @@ Deno.test("the interpreter's case labels match the OP_ constants in pr_comp.ts",
   const seen = new Set();
   for (
     const name of [
-      ...switchCases("pr_exec.ts", /switch\s*\(\s*code\[\s*o\s*\]\s*\)/),
-      ...switchCases("pr_exec_ext.ts", /switch\s*\(\s*op\s*\)/),
+      ...switchCases("exec.ts", /switch\s*\(\s*code\[\s*o\s*\]\s*\)/),
+      ...switchCases("exec_ext.ts", /switch\s*\(\s*op\s*\)/),
     ]
   ) {
     if (seen.has(name)) {
@@ -196,7 +190,7 @@ Deno.test("the interpreter's case labels match the OP_ constants in pr_comp.ts",
     seen.add(name);
   }
 
-  // and every opcode pr_comp.ts defines must have one, or be refused at load
+  // and every opcode opcodes.ts defines must have one, or be refused at load
   for (const name of Object.keys(pr_comp)) {
     if (name.startsWith("OP_") && !seen.has(name) && !REFUSED.has(name)) {
       throw new Error(`${name} has no case in the interpreter switch`);

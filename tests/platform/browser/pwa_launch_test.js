@@ -1,9 +1,9 @@
 // What an installed app does when launched again while open
-// (src/platform/browser/pwa_launch.ts).
+// (apps/web/src/pwa_launch.ts).
 
 import { assertEqual } from "../../support/assert.js";
 const { pwaInitLaunchQueue, pwaLaunchURL } = await import(
-  "../../../src/platform/browser/pwa_launch.ts"
+  "../../../apps/web/src/pwa_launch.ts"
 );
 
 const BASE = "https://quake.example/";

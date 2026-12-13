@@ -1,16 +1,16 @@
 // gl_flashblend's default and the player's saved value. Its own file: it
 // registers the cvar, which can happen only once per module instance.
 
-// gl_rsurf.ts first, as in gl_rmain_test.js
+// world_surfaces.ts first, as in gl_rmain_test.js
 import { assertEqual } from "../support/assert.js";
-await import("../../src/render/gl_rsurf.ts");
-const { gl_flashblend } = await import("../../src/render/glquake.ts");
+await import("../../src/render/world_surfaces.ts");
+const { gl_flashblend } = await import("../../src/render/definitions.ts");
 const { rCountRenderedDlights } = await import("../../src/render/gl_rmain.ts");
 const { cvarRegisterVariable, cvarReset, cvarWriteVariables } = await import(
-  "../../src/core/console/cvar.ts"
+  "../../src/console/cvar.ts"
 );
-const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
-const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
+const { cmdExecuteString } = await import("../../src/console/cmd.ts");
+const { srcCommand } = await import("../../src/console/cmd_state.ts");
 
 Deno.test("gl_flashblend defaults to 0, is archived and keeps a saved 1", () => {
   assertEqual(gl_flashblend.string, "0", "default string");

@@ -117,7 +117,7 @@ Deno.test("Icaro's builtin tables are read", () => {
     '  ["stof", pf.pfStof, 81],',
   ].join("\n");
   const find = (name) =>
-    brief(findInTs("src/core/server/pr_cmds.ts", table, name));
+    brief(findInTs("src/server/builtins/pr_cmds.ts", table, name));
   assertJson(find("setorigin"), [["builtin", 1, "2"]]);
   assertJson(find("sin"), [["builtin", 2, "60"]]);
   assertJson(find("stof"), [["builtin", 3, "81"]]);

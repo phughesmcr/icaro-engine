@@ -1,18 +1,20 @@
-// gl_mesh.ts: alias model colour, light, index and material helpers, and
+// mesh.ts: alias model colour, light, index and material helpers, and
 // the gun's FOV scale.
 import { assertEqual, assertNear, assertThrows } from "../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
-const gl_mesh = await import("../../src/render/gl_mesh.ts");
-const gl_materials = await import("../../src/render/gl_materials.ts");
-const glquake = await import("../../src/render/glquake.ts");
+await import("../../src/render/world_surfaces.ts");
+const gl_mesh = await import("../../src/render/mesh.ts");
+const gl_materials = await import("../../src/render/materials.ts");
+const glquake = await import("../../src/render/definitions.ts");
 const { glAliasLight, rGunFovScale } = await import(
-  "../../src/render/gl_mesh.ts"
+  "../../src/render/mesh.ts"
 );
-const { cl_gun_fovscale } = await import("../../src/core/draw/render.ts");
-const { cl } = await import("../../src/core/client/client.ts");
-const { Entity } = await import("../../src/core/common/engine_defs.ts");
+const { cl_gun_fovscale } = await import(
+  "../../src/render/frontend/refresh.ts"
+);
+const { cl } = await import("../../src/client/session.ts");
+const { Entity } = await import("../../src/sim/engine_defs.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 const {
@@ -23,13 +25,13 @@ const {
   vpn,
   vright,
   vup,
-} = await import("../../src/core/draw/render.ts");
-const { scrInit } = await import("../../src/core/draw/gl_screen.ts");
-const { r_waterwarp } = await import("../../src/core/draw/render.ts");
-const { cvarFindVar } = await import("../../src/core/console/cvar.ts");
-const types_mod = await import("../../src/core/model/mod_types.ts");
-const model_mod = await import("../../src/core/model/model.ts");
-const { comAddPack } = await import("../../src/core/pak/pak.ts");
+} = await import("../../src/render/frontend/refresh.ts");
+const { scrInit } = await import("../../src/ui/gl_screen.ts");
+const { r_waterwarp } = await import("../../src/render/frontend/refresh.ts");
+const { cvarFindVar } = await import("../../src/console/cvar.ts");
+const types_mod = await import("../../src/sim/model/types.ts");
+const model_mod = await import("../../src/sim/model/load.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
 
 function floatBits(f) {
   const v = new DataView(new ArrayBuffer(4));

@@ -1,37 +1,37 @@
 // Headless engine benchmark: map load, server physics + QuakeC, and hull
-// traces, on the repository's data (gamedata/game_data.ts).
+// traces, on the repository's data (src/platform/deno/game_data.ts).
 //
 //   deno run --allow-read tools/bench/server_bench.js [-frames N] [-traces N] [-runs N] [-maps a,b] [-json]
 //       [-base rerelease] [-hipnotic | -rogue | -game <dir>] [-dedicated]
 //
 // -base rerelease mounts <data>/rerelease/id1 instead of LibreQuake (as
-// ?base=rerelease does in the client; <data> is gamedata/data_dir.ts's folder); -hipnotic, -rogue and -game mount that
+// ?base=rerelease does in the client; <data> is src/platform/deno/data_dir.ts's folder); -hipnotic, -rogue and -game mount that
 // game directory on top, as game_server.ts does. The gitignored data must be
 // present for these.
 //
 // Not part of the engine or the test suite. Prints median milliseconds per
 // stage so changes can be compared before and after on the same machine.
 
-import { comEnsureFile } from "../../src/core/pak/pak.ts";
-import { cmdInit } from "../../src/core/console/cmd.ts";
-import { hostInitCommands } from "../../src/core/host/host_cmd.ts";
+import { comEnsureFile } from "../../src/fs/game_files.ts";
+import { cmdInit } from "../../src/console/cmd.ts";
+import { hostInitCommands } from "../../src/server/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { serverContext } from "../../src/core/host/server_context.ts";
-import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
-import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
-import { prInit } from "../../src/core/progs/pr_edict.ts";
+import { serverContext } from "../../src/host/services.ts";
+import { campaign, horde, sv_cheats } from "../../src/server/host_frame.ts";
+import { cvarRegisterVariable } from "../../src/console/cvar.ts";
+import { prInit } from "../../src/vm/edict.ts";
 import {
   svClearDatagram,
   svInit,
   svSpawnServer,
-} from "../../src/core/server/sv_main.ts";
-import { svPhysics } from "../../src/core/server/sv_phys.ts";
-import { svMove } from "../../src/core/server/world.ts";
-import { coop, deathmatch, skill, sv } from "../../src/core/server/server.ts";
-import { modSetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
-import { modInit, rInitTextures } from "../../src/core/model/model.ts";
-import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
-import { hostTiming } from "../../src/core/host/host_state.ts";
+} from "../../src/server/sv_main.ts";
+import { svPhysics } from "../../src/server/sv_phys.ts";
+import { svMove } from "../../src/server/world.ts";
+import { coop, deathmatch, skill, sv } from "../../src/host/server_defs.ts";
+import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
+import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
+import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
+import { hostTiming } from "../../src/host/host_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 

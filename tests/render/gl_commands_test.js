@@ -4,12 +4,12 @@
 import { assertEqual } from "../support/assert.js";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 
-const r_part = await import("../../src/render/r_part.ts");
-import { soundState } from "../../src/core/sound/snd_dma.ts";
-const snd_dma = await import("../../src/core/sound/snd_dma.ts");
-const cmd = await import("../../src/core/console/cmd.ts");
+const r_part = await import("../../src/render/particles/points.ts");
+import { soundState } from "../../src/audio/output.ts";
+const snd_dma = await import("../../src/audio/output.ts");
+const cmd = await import("../../src/console/cmd.ts");
 
 Deno.test("R_ParsePointFile reads triples until one fails, like the fscanf loop", () => {
   const coords = r_part.rParsePointFile(

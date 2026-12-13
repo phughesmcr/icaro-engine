@@ -322,8 +322,8 @@ export async function searchIcaro(
     "--",
     "src/*.ts",
     "src/*.js",
-    "server/*.ts",
-    "server/*.js",
+    "apps/*.ts",
+    "apps/*.js",
   ]);
   return await search(lines, name, (path) => read(`${root}/${path}`), findInTs);
 }

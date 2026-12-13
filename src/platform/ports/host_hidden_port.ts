@@ -4,10 +4,10 @@
 // The registered hooks live on hostHiddenPort, once.
 
 import { sysPrintf } from "../sys.ts";
-import type { SizeBufLike } from "../net/net_framing.ts";
+import type { SizeBufLike } from "../../net/framing.ts";
 import { portRegister } from "./port_register.ts";
 
-/** The dynamic resolution controller's state (vid_dynres.ts dynresNewState) */
+/** The dynamic resolution controller's state (dynamic_resolution.ts dynresNewState) */
 export interface DynResStateLike {
   /** index into DYNRES_STEPS */
   level: number;
@@ -41,7 +41,7 @@ export interface DynResStateLike {
   probeAt: number;
 }
 
-/** What hostHiddenTellJoiners reads of a Client (server.ts). */
+/** What hostHiddenTellJoiners reads of a Client (server_defs.ts). */
 interface HostHiddenClientLike {
   active: boolean;
   spawned: boolean;
@@ -49,7 +49,7 @@ interface HostHiddenClientLike {
   message: SizeBufLike;
 }
 
-/** What hostHiddenTellJoiners reads of svs (server.ts ServerStatic). */
+/** What hostHiddenTellJoiners reads of svs (server_defs.ts ServerStatic). */
 interface HostHiddenServerLike {
   maxclients: number;
   clients: HostHiddenClientLike[];

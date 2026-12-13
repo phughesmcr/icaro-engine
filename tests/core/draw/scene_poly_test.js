@@ -1,7 +1,7 @@
 // scene_poly.ts: the scene's polygons that the renderer draws with the view.
 
 import { assertEqual } from "../../support/assert.js";
-import { d2dCreateImage } from "../../../src/core/draw/draw2d.ts";
+import { d2dCreateImage } from "../../../src/ui/draw2d.ts";
 import {
   SCENE_POLY_MAX_RUNS,
   SCENE_POLY_MAX_VERTS,
@@ -14,7 +14,7 @@ import {
   SPR_PAGE,
   SPR_START,
   SPR_TWOSIDED,
-} from "../../../src/core/draw/scene_poly.ts";
+} from "../../../src/render/frontend/scene_poly.ts";
 
 const tri = new Float32Array([0, 0, 0, 0, 0, 10, 0, 0, 1, 0, 0, 10, 0, 0, 1]);
 const white = new Uint32Array([0xffffffff, 0xff0000ff, 0xff00ff00]);

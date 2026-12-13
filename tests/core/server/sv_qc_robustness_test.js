@@ -3,10 +3,10 @@
 // become a prRunError, edFieldAtOfs finds .modelindex, unknown map keys go
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 import { assert, assertEqual } from "../../support/assert.js";
-import * as common from "../../../src/core/common/common.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
-import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
+import * as common from "../../../src/console/print.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
+import { prInitBuiltins } from "../../../src/server/builtins/pr_cmds.ts";
 import {
   ev_entity,
   ev_float,
@@ -19,30 +19,29 @@ import {
   OP_LOAD_V,
   OP_STATE,
   OP_STOREP_F,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   edParseEdict,
   edParseEpair,
   prAllocEdicts,
-} from "../../../src/core/progs/pr_edict.ts";
-import { edFieldAtOfs } from "../../../src/core/progs/pr_print.ts";
-import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
-import {
-  prSetStatements,
-  prSetStringsData,
-} from "../../../src/core/progs/progs.ts";
-import { SOLID_BBOX } from "../../../src/core/common/engine_defs.ts";
-import { ss_active, sv, svs } from "../../../src/core/server/server.ts";
+} from "../../../src/vm/edict.ts";
+import { edFieldAtOfs } from "../../../src/vm/value_print.ts";
+import { prExecuteProgram } from "../../../src/vm/exec.ts";
+import { prSetStatements, prSetStringsData } from "../../../src/vm/progs.ts";
+import { SOLID_BBOX } from "../../../src/sim/engine_defs.ts";
+import { ss_active, sv, svs } from "../../../src/host/server_defs.ts";
 import {
   MOVE_NORMAL,
   svClearWorld,
   svLinkEdict,
   svMove,
-} from "../../../src/core/server/world.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { svStartSound } from "../../../src/core/server/sv_send.ts";
+} from "../../../src/server/world.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { svStartSound } from "../../../src/server/messages.ts";
 
-const { Room_RunFrame } = await import("../../../server/game_server.ts");
+const { Room_RunFrame } = await import(
+  "../../../apps/room-server/game_server.ts"
+);
 
 const PF_OBJERROR = 11;
 

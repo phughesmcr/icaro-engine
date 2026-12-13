@@ -2,7 +2,7 @@
 
 The file layout and the one-file command are in [AGENTS.md](../AGENTS.md). This page holds the exceptions and the support rules.
 
-- Asserts come from `@std/assert` and structure from `@std/testing`. Until the freeze, `tests/support/assert.js` keeps its plain `Error` asserts; at the freeze it re-exports `@std/assert`.
+- Asserts come from `@std/assert` and structure from `@std/testing`. `tests/support/assert.js` keeps wrappers that are stricter than `@std/assert` for the older call sites (its header says how).
 - Shared helpers and fakes go in `tests/support/`; data goes in a `fixtures/` folder beside its test. Restore cvars in `finally`.
 - The preload gives each file an empty in-memory `localStorage`. Deno's own `localStorage` persists to disk and is shared by all test files.
 - Some tests need more than the default grants. `tests/app/dev/dev_edicts_test.js` and `dev_view_test.js` also need `--allow-run=deno`. In `tools/tests/`, `dev_browser_test.js`, `dev_run_test.js`, `dev_tour_test.js`, `dev_mcp_test.js` and `pak_folder_test.js` also need `--allow-run=deno`.

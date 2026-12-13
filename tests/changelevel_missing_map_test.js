@@ -6,16 +6,16 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
-} from "../src/app/headless_host.ts";
-import { contentGame } from "../src/app/client_games.ts";
-import { cls } from "../src/core/client/client.ts";
-import { ca_disconnected } from "../src/core/host/client_host.ts";
-import { conSetPrintFunctions } from "../src/core/common/common.ts";
-import { cbufAddText } from "../src/core/console/cmd.ts";
-import { sv } from "../src/core/server/server.ts";
-import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
+} from "../apps/headless/host.ts";
+import { contentGame } from "../src/games/client_registry.ts";
+import { cls } from "../src/client/session.ts";
+import { ca_disconnected } from "../src/host/client_port.ts";
+import { conSetPrintFunctions } from "../src/console/print.ts";
+import { cbufAddText } from "../src/console/cmd.ts";
+import { sv } from "../src/host/server_defs.ts";
+import { GD_BASE_MAPS } from "../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
-import { sprintf } from "../src/core/console/sprintf.ts";
+import { sprintf } from "../src/console/sprintf.ts";
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
   await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));

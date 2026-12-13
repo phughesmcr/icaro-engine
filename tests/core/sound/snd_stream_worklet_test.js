@@ -1,11 +1,11 @@
-// The queue behind queueaudio (snd_stream_worklet.ts): resampling, seams
+// The queue behind queueaudio (stream_worklet.ts): resampling, seams
 // between chunks and gaps.
 
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 import {
   sMixStream,
   sNewStreamState,
-} from "../../../src/core/sound/snd_stream_worklet.ts";
+} from "../../../src/audio/stream_worklet.ts";
 
 /** A chunk of stereo frames, the left side the given values, the right negated */
 function chunk(values, hz) {

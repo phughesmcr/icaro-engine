@@ -1,9 +1,9 @@
-// The connect lifecycle the browser net drivers share (net_connect.ts)
+// The connect lifecycle the browser net drivers share (connect.ts)
 
 import { assert, assertEqual } from "../../support/assert.js";
 
 const { ConnectTimeoutError, NetConnectAttempt } = await import(
-  "../../../src/platform/net/net_connect.ts"
+  "../../../src/net/connect.ts"
 );
 
 function fakePipe() {

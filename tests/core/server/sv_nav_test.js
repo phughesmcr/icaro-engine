@@ -1,12 +1,12 @@
-// sv_nav.ts: loading the 2021 rerelease's navigation graph for the running
+// nav_graph.ts: loading the 2021 rerelease's navigation graph for the running
 // map, tying its edicts to entities, and the nearest-node grid. The graphs
 // are written here from invented values (tests/support/kex_nav_writer.js);
 // the map is Icaro's base's. No id data.
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 import { writeNav } from "../../support/kex_nav_writer.js";
 import { TD_Mount, TD_MountBase } from "../../support/test_data.js";
-import { GD_BASE_MAPS, GD_MAPS } from "../../../gamedata/game_data.ts";
-import { parseKexNav } from "../../../src/core/model/kex_nav.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { parseKexNav } from "../../../src/fs/nav/kex_nav.ts";
 import {
   buildNavGrid,
   NAV_MATCH_EXACT,
@@ -15,7 +15,7 @@ import {
   NAV_MATCH_NONE,
   navNearestNode,
   resolveNavEdicts,
-} from "../../../src/core/server/sv_nav.ts";
+} from "../../../src/server/nav_graph.ts";
 
 // A graph of one node per edict, each with one link that waits on it
 function edictGraph(boxes) {
@@ -161,43 +161,44 @@ Deno.test({
   name:
     "a map's graph loads at spawn, finds its entities and goes with the next map",
   async fn() {
-    const { comInitArgv, conSetPrintFunctions } = await import(
-      "../../../src/core/common/common.ts"
+    const { comInitArgv } = await import("../../../src/console/args.ts");
+    const { conSetPrintFunctions } = await import(
+      "../../../src/console/print.ts"
     );
-    const { sprintf } = await import("../../../src/core/console/sprintf.ts");
-    const { locInit } = await import("../../../src/core/common/loc.ts");
+    const { sprintf } = await import("../../../src/console/sprintf.ts");
+    const { locInit } = await import("../../../src/console/loc.ts");
     const { cbufInit, cmdInit } = await import(
-      "../../../src/core/console/cmd.ts"
+      "../../../src/console/cmd.ts"
     );
     const { hostInitCommands } = await import(
-      "../../../src/core/host/host_cmd.ts"
+      "../../../src/server/host_cmd.ts"
     );
     const { campaign, horde, sv_cheats } = await import(
-      "../../../src/core/host/host.ts"
+      "../../../src/server/host_frame.ts"
     );
     const { cvarRegisterVariable } = await import(
-      "../../../src/core/console/cvar.ts"
+      "../../../src/console/cvar.ts"
     );
     const { serverContext } = await import(
-      "../../../src/core/host/server_context.ts"
+      "../../../src/host/services.ts"
     );
-    const { memoryInit } = await import("../../../src/core/common/zone.ts");
-    const { prInit } = await import("../../../src/core/progs/pr_edict.ts");
-    const { prEdictNum } = await import("../../../src/core/progs/progs.ts");
+    const { memoryInit } = await import("../../../src/console/memory_init.ts");
+    const { prInit } = await import("../../../src/vm/edict.ts");
+    const { prEdictNum } = await import("../../../src/vm/progs.ts");
     const { svInit, svSpawnServer } = await import(
-      "../../../src/core/server/sv_main.ts"
+      "../../../src/server/sv_main.ts"
     );
     const { Client, sv, svs } = await import(
-      "../../../src/core/server/server.ts"
+      "../../../src/host/server_defs.ts"
     );
     const { modInit, rInitTextures } = await import(
-      "../../../src/core/model/model.ts"
+      "../../../src/sim/model/load.ts"
     );
     const { modSetLoadClientAssets } = await import(
-      "../../../src/core/model/mod_shared.ts"
+      "../../../src/sim/model/known.ts"
     );
     const { comAddPack, comFindFile } = await import(
-      "../../../src/core/pak/pak.ts"
+      "../../../src/fs/game_files.ts"
     );
     const { quakeGame } = await import("../../../src/games/quake/game.ts");
 

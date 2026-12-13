@@ -1,4 +1,4 @@
-// The audio a client program queues (snd_stream.ts): the sample types, the
+// The audio a client program queues (stream.ts): the sample types, the
 // codes queueaudio returns, the queue's limit and the time left in it.
 
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
@@ -17,7 +17,7 @@ import {
   STREAM_S16,
   STREAM_S8,
   STREAM_U8,
-} from "../../../src/core/sound/snd_stream.ts";
+} from "../../../src/audio/stream.ts";
 
 const NAME = "icaro-snd-stream";
 

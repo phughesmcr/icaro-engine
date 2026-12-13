@@ -1,8 +1,8 @@
 // menu.ts: menus, saving and scaling.
 import { assertEqual } from "../../../support/assert.js";
-import { keyState } from "../../../../src/core/keys/key_state.ts";
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
-import { comArgsState } from "../../../../src/core/common/com_args_state.ts";
+import { keyState } from "../../../../src/console/keys/key_state.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
+import { comArgsState } from "../../../../src/console/args_state.ts";
 import {
   TC_BindClient,
   TC_RestoreState,
@@ -10,32 +10,32 @@ import {
 } from "../../../support/client_bind.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../../src/render/gl_rsurf.ts");
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const keys = await import("../../../../src/core/keys/keys.ts");
+await import("../../../../src/render/world_surfaces.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const keys = await import("../../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
-const { keybindings } = await import("../../../../src/core/keys/key_tables.ts");
+const { keybindings } = await import("../../../../src/console/keys/tables.ts");
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../../src/ui/menu/dispatch.ts"
 );
 const menu_levels = await import("../../../../src/games/quake/menu_levels.ts");
 const menu_state_ns = await import(
-  "../../../../src/games/shared/menu/menu_state.ts"
+  "../../../../src/ui/menu/menu_state.ts"
 );
 const menu_touch = await import(
-  "../../../../src/games/shared/menu/menu_touch.ts"
+  "../../../../src/ui/menu/touch.ts"
 );
 const menu_gameoptions = await import(
-  "../../../../src/games/shared/menu/menu_gameoptions.ts"
+  "../../../../src/ui/menu/gameoptions.ts"
 );
 const menu_draw = await import(
-  "../../../../src/games/shared/menu/menu_draw.ts"
+  "../../../../src/ui/menu/draw.ts"
 );
 globalThis.window = { devicePixelRatio: 1 };
-const cvar = await import("../../../../src/core/console/cvar.ts");
-const draw = await import("../../../../src/core/draw/gl_draw.ts");
-const screen = await import("../../../../src/core/draw/gl_screen.ts");
+const cvar = await import("../../../../src/console/cvar.ts");
+const draw = await import("../../../../src/ui/draw.ts");
+const screen = await import("../../../../src/ui/gl_screen.ts");
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();
@@ -105,7 +105,7 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
 });
 
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
-  const common = await import("../../../../src/core/common/common.ts");
+  const common = await import("../../../../src/host/engine_init.ts");
   common.comInit(); // creates the registered cvar
   const old = comArgsState.registered.value;
   try {
@@ -127,10 +127,10 @@ Deno.test("the game options menu offers the registered episodes only when regist
 });
 
 Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async () => {
-  const cvar = await import("../../../../src/core/console/cvar.ts");
+  const cvar = await import("../../../../src/console/cvar.ts");
   const touch = await import("../../../../src/platform/browser/touch/touch.ts");
-  const sound = await import("../../../../src/core/sound/sound.ts");
-  const draw = await import("../../../../src/core/draw/gl_draw.ts");
+  const sound = await import("../../../../src/audio/channels.ts");
+  const draw = await import("../../../../src/ui/draw.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -278,10 +278,10 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 });
 
 Deno.test("touch taps on dense menus select first, then act; taps just outside a list snap to it", async () => {
-  const cvar = await import("../../../../src/core/console/cvar.ts");
+  const cvar = await import("../../../../src/console/cvar.ts");
   const touch = await import("../../../../src/platform/browser/touch/touch.ts");
-  const sound = await import("../../../../src/core/sound/sound.ts");
-  const draw = await import("../../../../src/core/draw/gl_draw.ts");
+  const sound = await import("../../../../src/audio/channels.ts");
+  const draw = await import("../../../../src/ui/draw.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -400,12 +400,12 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
 });
 
 Deno.test("the game options menu offers LibreQuake's levels once it is mounted, only those that exist", async () => {
-  const pak = await import("../../../../src/core/pak/pak.ts");
-  const common = await import("../../../../src/core/common/common.ts");
+  const pak = await import("../../../../src/fs/game_files.ts");
+  const common = await import("../../../../src/host/engine_init.ts");
   common.comInit();
   const registered = comArgsState.registered.value;
   comArgsState.registered.value = 1;
-  // the virtual maps stay: pak.ts has no way to remove one
+  // the virtual maps stay: game_files.ts has no way to remove one
   try {
     menu.mInit();
     // id1's list first, with id1's sixth episode (the end) selected
@@ -711,7 +711,7 @@ function cursorTo(id) {
 
 // The rows the open menu draws in its label column, top to bottom
 async function drawnLabels() {
-  const gl_draw = await import("../../../../src/core/draw/gl_draw.ts");
+  const gl_draw = await import("../../../../src/ui/draw.ts");
   const lines = new Map();
   TC_BindClient({
     drawCachePic: () => ({ width: 0, height: 0 }),
@@ -808,7 +808,7 @@ Deno.test("every menu with rows gives them unique ids and labels", () => {
 
 Deno.test("New Game queues single-player cvars before the map", async () => {
   const { mNewGame } = await import(
-    "../../../../src/games/shared/menu/menu_main.ts"
+    "../../../../src/ui/menu/main.ts"
   );
   cmd.cbufInit();
   try {

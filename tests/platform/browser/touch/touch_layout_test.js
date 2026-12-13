@@ -3,18 +3,18 @@ import {
   makeInputDom,
   withFakeGlobals,
 } from "../../../support/fake_input_dom.js";
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
-import { cmdState } from "../../../../src/core/console/cmd_state.ts";
-import { cvarState } from "../../../../src/core/console/cvar_state.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
+import { cmdState } from "../../../../src/console/cmd_state.ts";
+import { cvarState } from "../../../../src/console/cvar_state.ts";
 import { tlState } from "../../../../src/platform/browser/touch/touch_layout.ts";
-import { keyState } from "../../../../src/core/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
+import { keyState } from "../../../../src/console/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
 
 // Bootstrap the renderer's circular module graph in its safe order
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const cvar = await import("../../../../src/core/console/cvar.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const cvar = await import("../../../../src/console/cvar.ts");
 const tl = await import(
   "../../../../src/platform/browser/touch/touch_layout.ts"
 );
@@ -22,19 +22,21 @@ const touch = await import("../../../../src/platform/browser/touch/touch.ts");
 const editor = await import(
   "../../../../src/platform/browser/touch/touch_editor.ts"
 );
-import { sbarState } from "../../../../src/games/quake/sbar_state.ts";
-const sbar = await import("../../../../src/games/quake/sbar.ts");
+import { sbarState } from "../../../../src/games/quake/status_bar_state.ts";
+const sbar = await import("../../../../src/games/quake/status_bar.ts");
 const { inputRegisterPort } = await import(
   "../../../../src/platform/ports/input_port.ts"
 );
 // as sbarInit does
 inputRegisterPort({ sbarGetFootprint: sbar.sbarGetFootprint });
-const sbar_common = await import("../../../../src/games/quake/sbar_common.ts");
+const sbar_common = await import(
+  "../../../../src/games/quake/status_bar_common.ts"
+);
 const hud_cvars = await import("../../../../src/games/shared/hud_cvars.ts");
-const { cl } = await import("../../../../src/core/client/client.ts");
+const { cl } = await import("../../../../src/client/session.ts");
 const { vid } = await import("../../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../../support/client_bind.js";
-const draw = await import("../../../../src/core/draw/gl_draw.ts");
+const draw = await import("../../../../src/ui/draw.ts");
 
 // Keep the tests off Deno's own localStorage, which persists on disk
 const memoryStorage = new Map();
@@ -414,16 +416,16 @@ Deno.test("touch_layout switches profiles", () => {
 });
 
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrows don't", async () => {
-  const keys = await import("../../../../src/core/keys/keys.ts");
+  const keys = await import("../../../../src/console/keys/keys.ts");
   const inputPort = await import(
     "../../../../src/platform/ports/input_port.ts"
   );
   const menu = await import("../../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
-    "../../../../src/games/shared/menu/menu_dispatch.ts"
+    "../../../../src/ui/menu/dispatch.ts"
   );
   const menu_state_ns = await import(
-    "../../../../src/games/shared/menu/menu_state.ts"
+    "../../../../src/ui/menu/menu_state.ts"
   );
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -491,7 +493,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
 });
 
 Deno.test("held buttons let go when hidden or when the editor opens", async () => {
-  const ci = await import("../../../../src/core/client/cl_input.ts");
+  const ci = await import("../../../../src/client/input.ts");
   withFakeDom(() => {
     setup();
     tl.tlSetStore(tl.tlParse(null));
@@ -559,7 +561,7 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
 
 // THE HUD
 //
-// The default buttons keep off the HUD: sbar.ts's sbarGetFootprint, read
+// The default buttons keep off the HUD: status_bar.ts's sbarGetFootprint, read
 // through tlHudEdges and tlHudLift by touchLayout.
 
 const edges = (near, far, bottom, top) => ({ near, far, bottom, top });
@@ -615,7 +617,7 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 });
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
-// HUD sweep: sbar.ts and gl_draw.ts size the HUD from vid (sbar.ts reads
+// HUD sweep: status_bar.ts and draw.ts size the HUD from vid (status_bar.ts reads
 // vidState's), 640x480 for the other HUD tests
 const hudVid = vid;
 hudVid.width = 640;

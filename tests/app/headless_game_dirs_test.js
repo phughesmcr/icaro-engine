@@ -1,4 +1,4 @@
-// src/app/headless_host.ts with game directories: opts.base, -game in
+// apps/headless/host.ts with game directories: opts.base, -game in
 // opts.argv and opts.gameDirs mount before Host_Init, in common.c's order,
 // over Icaro's base (docs/base-content.md). The fixture game directories are
 // built in a temp directory at run time: no pak may be tracked.
@@ -8,29 +8,25 @@ import {
   headlessInit,
   headlessMap,
   headlessSearchPaths,
-} from "../../src/app/headless_host.ts";
-import { contentGame } from "../../src/app/client_games.ts";
+} from "../../apps/headless/host.ts";
+import { contentGame } from "../../src/games/client_registry.ts";
 import {
   comEnsureFile,
   comLoadFile,
   comLoadFileAsString,
-} from "../../src/core/pak/pak.ts";
-import "../../src/core/host/host.ts";
-import { sv } from "../../src/core/server/server.ts";
+} from "../../src/fs/game_files.ts";
+import "../../src/server/host_frame.ts";
+import { sv } from "../../src/host/server_defs.ts";
 import {
   GD_BASE_MAPS,
   GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
-} from "../../gamedata/game_data.ts";
-import { hostState } from "../../src/core/host/host_state.ts";
-import { qcvm } from "../../src/core/progs/progs_state.ts";
-import {
-  crcInit,
-  crcProcessByte,
-  crcValue,
-} from "../../src/core/common/crc.ts";
+} from "../../src/platform/deno/game_data.ts";
+import { hostState } from "../../src/host/host_state.ts";
+import { qcvm } from "../../src/vm/progs_state.ts";
+import { crcInit, crcProcessByte, crcValue } from "../../src/util/crc.ts";
 import { TD_BasePakBytes } from "../support/test_data.js";
 
 function same(actual, expected, what) {

@@ -5,22 +5,22 @@ import {
   comAddPakSequence,
   comGameDirPathExists,
   comSetLooseFileBasePaths,
-} from "../../src/core/pak/pak.ts";
-import { comInitArgv, comSetContent } from "../../src/core/common/common.ts";
-import { locInit } from "../../src/core/common/loc.ts";
-import { gameContent } from "../../src/app/games.ts";
-import { cbufInit } from "../../src/core/console/cmd.ts";
-import { memoryInit } from "../../src/core/common/zone.ts";
+} from "../../src/fs/game_files.ts";
+import { comInitArgv, comSetContent } from "../../src/console/args.ts";
+import { locInit } from "../../src/console/loc.ts";
+import { gameContent } from "../../src/games/registry.ts";
+import { cbufInit } from "../../src/console/cmd.ts";
+import { memoryInit } from "../../src/console/memory_init.ts";
 import {
   GD_BASE_DIR,
   GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
-} from "../../gamedata/game_data.ts";
+} from "../../src/platform/deno/game_data.ts";
 
 /**
  * Starts the engine and mounts the content args ask for. -base names a folder
- * of the data folder (gamedata/data_dir.ts), else the repository's data is used;
+ * of the data folder (src/platform/deno/data_dir.ts), else the repository's data is used;
  * -rogue, -hipnotic and -game <dir> mount game directories on top. setup runs
  * after cbufInit, before any pak is added: cmdInit, modInit and whatever
  * else the benchmark needs. Returns id1's pak0.pak.

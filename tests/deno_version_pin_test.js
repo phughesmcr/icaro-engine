@@ -1,32 +1,36 @@
 // The Deno version is pinned twice: .tool-versions (CI and local tools) and
-// the game-room image's base in server/Dockerfile. Dependabot bumps neither,
+// the game-room image's base in apps/room-server/Dockerfile. Dependabot bumps neither,
 // so a bump that misses one copy would test on one Deno and ship another.
-// The same file checks the workspace: server files take server/deno.json's
+// The same file checks the workspace: server files take apps/room-server/deno.json's
 // lib, and the suite, lobby and game tasks take named permission sets.
 
 import { assert, assertJson } from "./support/assert.js";
 
 const root = new URL("../", import.meta.url);
 
-Deno.test("server/Dockerfile uses the Deno version in .tool-versions", () => {
+Deno.test("apps/room-server/Dockerfile uses the Deno version in .tool-versions", () => {
   const tool_versions = Deno.readTextFileSync(new URL(".tool-versions", root));
   const pin = tool_versions.match(/^deno\s+(\S+)\s*$/m);
   if (pin === null) throw new Error(".tool-versions has no deno line");
 
-  const dockerfile = Deno.readTextFileSync(new URL("server/Dockerfile", root));
+  const dockerfile = Deno.readTextFileSync(
+    new URL("apps/room-server/Dockerfile", root),
+  );
   const from = [
     ...dockerfile.matchAll(
       /^FROM\s+denoland\/deno:(?:[a-z0-9]+-)?([0-9][^@\s]*)/gm,
     ),
   ];
   if (from.length === 0) {
-    throw new Error("server/Dockerfile has no denoland/deno FROM line");
+    throw new Error(
+      "apps/room-server/Dockerfile has no denoland/deno FROM line",
+    );
   }
 
   for (const m of from) {
     if (m[1] !== pin[1]) {
       throw new Error(
-        `server/Dockerfile uses Deno ${m[1]}, .tool-versions pins ${
+        `apps/room-server/Dockerfile uses Deno ${m[1]}, .tool-versions pins ${
           pin[1]
         }: bump both together`,
       );
@@ -39,9 +43,13 @@ Deno.test("server is a workspace member and the suite skips a second type-check"
     Deno.readTextFileSync(new URL("deno.json", root)),
   );
   const serverJson = JSON.parse(
-    Deno.readTextFileSync(new URL("server/deno.json", root)),
+    Deno.readTextFileSync(new URL("apps/room-server/deno.json", root)),
   );
-  assertJson(denoJson.workspace, ["./server"], "server is a workspace member");
+  assertJson(
+    denoJson.workspace,
+    ["./apps/room-server"],
+    "server is a workspace member",
+  );
   assertJson(
     serverJson.compilerOptions.lib,
     ["deno.window"],
@@ -84,7 +92,7 @@ Deno.test("server is a workspace member and the suite skips a second type-check"
   );
   assert(denoJson.minimumDependencyAge === "P7D", "npm installs wait 7 days");
   assert(
-    denoJson.tasks["client-build"].output[0] === "web/dist",
+    denoJson.tasks["client-build"].output[0] === "apps/web/dist",
     "client-build restores its dist on a cache hit",
   );
   let lockGone = false;

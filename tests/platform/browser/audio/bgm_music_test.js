@@ -3,7 +3,7 @@
 // parsing, and the tracker player (with a stand-in for libopenmpt).
 
 import { assertEqual } from "../../../support/assert.js";
-const cmd = await import("../../../../src/core/console/cmd.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
 const { audioPort } = await import(
   "../../../../src/platform/ports/audio_port.ts"
 );
@@ -13,11 +13,11 @@ const cd_audio = await import(
 const bgm_tracker = await import(
   "../../../../src/platform/browser/audio/bgm_tracker.ts"
 );
-const snd_dma = await import("../../../../src/core/sound/snd_dma.ts");
-import { soundState } from "../../../../src/core/sound/snd_dma.ts";
-const pak = await import("../../../../src/core/pak/pak.ts");
+const snd_dma = await import("../../../../src/audio/output.ts");
+import { soundState } from "../../../../src/audio/output.ts";
+const pak = await import("../../../../src/fs/game_files.ts");
 const { umxFindMusic, umxGetFCI } = await import(
-  "../../../../src/core/sound/snd_umx.ts"
+  "../../../../src/audio/umx.ts"
 );
 const { fci, makeMOD, makeUMX, makeWAV } = await import(
   "../../../support/music_fixtures.js"

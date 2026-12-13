@@ -1,19 +1,20 @@
-// net_diag.ts: the counters behind showpackets, showdrop, r_netgraph and the
+// diagnostics.ts: the counters behind showpackets, showdrop, r_netgraph and the
 // loss figure, alone and through netGetMessage with a fake remote transport
 // (registered before netInit).
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const net_channel = await import("../../../src/platform/net/net_channel.ts");
-const netMain = await import("../../../src/core/net/net_main.ts");
-const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
-const diag = await import("../../../src/core/net/net_diag.ts");
-const common = await import("../../../src/core/common/common.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+await import("../../../src/render/world_surfaces.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const net_channel = await import("../../../src/net/channel.ts");
+const netMain = await import("../../../src/net/net_main.ts");
+const net_qsocket = await import("../../../src/net/socket_pool.ts");
+const diag = await import("../../../src/net/diagnostics.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const print = await import("../../../src/console/print.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 
 /** What the fake transport has waiting: { reliable, sequence, ack } */
 const inbox = [];
@@ -32,8 +33,8 @@ const driver = {
     if (message === undefined) return 0;
     if (message.reliable) sock.receiveSequence = message.sequence;
     else sock.unreliableReceiveSequence = message.sequence;
-    common.szClear(net_framing.netMessage);
-    common.szWrite(net_framing.netMessage, new Uint8Array(8), 8);
+    sizebuf.szClear(net_framing.netMessage);
+    sizebuf.szWrite(net_framing.netMessage, new Uint8Array(8), 8);
     return message.reliable ? 1 : 2;
   },
   qSendMessage: (sock) => number(sock),
@@ -50,7 +51,7 @@ function number(sock) {
 }
 
 const printed = [];
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),

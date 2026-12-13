@@ -1,28 +1,24 @@
-// CSQC's polygons, lines and turned pictures (cl_csqc_poly.ts): the builtins
+// CSQC's polygons, lines and turned pictures (polygon.ts): the builtins
 // are called through the client VM's table, as the interpreter does, from a
 // synthetic program; the engine runs headless and the 2D list and the scene's
 // polygons are read back.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/core/client/cl_csqc.ts";
-import { csqcView } from "../../../src/core/client/cl_csqc_view.ts";
-import { cl, cls } from "../../../src/core/client/client.ts";
-import { clIcaro } from "../../../src/core/client/cl_parse.ts";
-import { PROTOCOL_VERSION } from "../../../src/core/common/protocol_defs.ts";
-import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
-import {
-  OFS_PARM0,
-  OFS_RETURN,
-  OP_DONE,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/client/csqc/cl_csqc.ts";
+import { csqcView } from "../../../src/client/csqc/view.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { clIcaro } from "../../../src/client/net/cl_parse.ts";
+import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
+import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
+import { OFS_PARM0, OFS_RETURN, OP_DONE } from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prGetString,
@@ -30,25 +26,25 @@ import {
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-} from "../../../src/core/progs/progs.ts";
-import { clQcvm, prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs.ts";
+import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 import {
   D2D_B_BLEND,
   D2D_BATCH_INTS,
   D2D_BLEND_ADD,
   D2D_BLEND_ALPHA,
   d2dList,
-} from "../../../src/core/draw/draw2d.ts";
+} from "../../../src/ui/draw2d.ts";
 import {
   scenePolyClear,
   scenePolyList,
   SPR_BLEND,
   SPR_TWOSIDED,
-} from "../../../src/core/draw/scene_poly.ts";
+} from "../../../src/render/frontend/scene_poly.ts";
 
-await import("../../../src/render/gl_rsurf.ts");
-const draw = await import("../../../src/core/draw/gl_draw.ts");
-const pak = await import("../../../src/core/pak/pak.ts");
+await import("../../../src/render/world_surfaces.ts");
+const draw = await import("../../../src/ui/draw.ts");
+const pak = await import("../../../src/fs/game_files.ts");
 
 await TD_WithBasePak((pak0) => headlessInit(contentGame, { pak: pak0 }));
 await headlessMap(GD_BASE_MAPS.hub);

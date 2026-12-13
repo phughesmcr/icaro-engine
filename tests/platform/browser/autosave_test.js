@@ -6,17 +6,17 @@
 // hostAutoLoad, sv_autoload): when it saves and what death loads.
 
 import { assert } from "../../support/assert.js";
-import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
-import { conDPrintf, conPrintf } from "../../../src/core/console/console.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { conDPrintf, conPrintf } from "../../../src/console/console.ts";
 import {
   headlessFrame,
   headlessInit,
   headlessMap,
   headlessWaitSignon,
-} from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { cl, cls } from "../../../src/core/client/client.ts";
-import { ca_connected } from "../../../src/core/host/client_host.ts";
+} from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { ca_connected } from "../../../src/host/client_port.ts";
 import {
   FL_GODMODE,
   FL_NOTARGET,
@@ -25,18 +25,18 @@ import {
   MOVETYPE_WALK,
   sv,
   svs,
-} from "../../../src/core/server/server.ts";
-import { cbufAddText, cbufExecute } from "../../../src/core/console/cmd.ts";
-import { cvarFindVar, cvarSetValue } from "../../../src/core/console/cvar.ts";
+} from "../../../src/host/server_defs.ts";
+import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
+import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
 import {
   hostAutoSave,
   hostAutosaveVisible,
   hostMaybeOfferContinue,
-} from "../../../src/core/host/host_cmd.ts";
-import { hostCheckAutosave } from "../../../src/core/host/host.ts";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { keyEvent, keyModalActive } from "../../../src/core/keys/keys.ts";
+} from "../../../src/server/host_cmd.ts";
+import { hostCheckAutosave } from "../../../src/server/host_frame.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { keyEvent, keyModalActive } from "../../../src/console/keys/keys.ts";
 import {
   AUTOSAVE_MAX_AGE_MS,
   AUTOSAVE_META_KEY,
@@ -46,7 +46,7 @@ import {
   autosaveUrlBlocksOffer,
 } from "../../../src/platform/browser/autosave.ts";
 import { storageListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 
 // --- pure rules ---

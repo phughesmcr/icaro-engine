@@ -1,9 +1,9 @@
-// cl_csdownload.ts: getting the server's csprogs.dat (PR 21): the request, the
+// csprogs_download.ts: getting the server's csprogs.dat (PR 21): the request, the
 // checks on what comes back, the cache and the cvar that turns it off.
 import { assert, assertEqual } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const {
   cl_download_csprogs,
   csdlChunk,
@@ -11,22 +11,20 @@ const {
   csdlFrame,
   csdlPhase,
   csdlStart,
-} = await import("../../../src/core/client/cl_csdownload.ts");
-const { clIcaro } = await import("../../../src/core/client/cl_parse.ts");
-const { cls } = await import("../../../src/core/client/client.ts");
+} = await import("../../../src/client/net/csprogs_download.ts");
+const { clIcaro } = await import("../../../src/client/net/cl_parse.ts");
+const { cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected, SIGNONS } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
-const { hostTiming } = await import("../../../src/core/host/host_state.ts");
-const { msgState } = await import("../../../src/core/common/msg_state.ts");
+const { hostTiming } = await import("../../../src/host/host_state.ts");
+const { msgState } = await import("../../../src/net/msg_state.ts");
 const { comBlockChecksum } = await import(
-  "../../../src/core/common/mdfour.ts"
+  "../../../src/util/mdfour.ts"
 );
-const { szAlloc } = await import(
-  "../../../src/core/common/common.ts"
-);
+const { szAlloc } = await import("../../../src/net/sizebuf.ts");
 const { cvarRegisterVariable, cvarSet } = await import(
-  "../../../src/core/console/cvar.ts"
+  "../../../src/console/cvar.ts"
 );
 cvarRegisterVariable(cl_download_csprogs); // clInit does it
 const { csprogsCachePort, csprogsCacheRegister } = await import(
@@ -37,7 +35,7 @@ const {
   CSPROGS_REFUSED,
   clc_icaro_ext,
   ICARO_EXT_CSDOWNLOAD,
-} = await import("../../../src/core/common/protocol_defs.ts");
+} = await import("../../../src/net/protocol/protocol_defs.ts");
 
 /** A program of n bytes that is not all one value */
 function program(n) {
@@ -371,7 +369,7 @@ Deno.test("csdownload: a disconnect between the request and the answer leaves no
   const bytes = program(100);
   await withServer(bytes, async () => {
     const { csdlReset } = await import(
-      "../../../src/core/client/cl_csdownload.ts"
+      "../../../src/client/net/csprogs_download.ts"
     );
     csdlStart();
     await settle();
@@ -387,7 +385,7 @@ Deno.test("csdownload: a cache read that finishes after a reset is dropped", asy
   const bytes = program(100);
   await withServer(bytes, async () => {
     const { csdlReset } = await import(
-      "../../../src/core/client/cl_csdownload.ts"
+      "../../../src/client/net/csprogs_download.ts"
     );
     csdlStart();
     csdlReset(); // before the read answers

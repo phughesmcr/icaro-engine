@@ -26,12 +26,12 @@ import {
   hostStallTickDue,
   hostStallTickFrame,
 } from "../../../src/platform/browser/host_hidden.ts";
-import { dynresState } from "../../../src/render/vid_dynres.ts";
-import { SizeBuf, szAlloc } from "../../../src/core/common/common.ts";
+import { dynresState } from "../../../src/render/dynamic_resolution.ts";
+import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 // registers hostHiddenPort's message writers
-import "../../../src/core/common/msg.ts";
+import "../../../src/net/msg.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
-import { svs } from "../../../src/core/server/server.ts";
+import { svs } from "../../../src/host/server_defs.ts";
 import {
   wakeLockIsHeldFor,
   wakeLockSetPlatform,

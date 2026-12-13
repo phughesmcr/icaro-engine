@@ -1,35 +1,37 @@
-// model.ts, mod_shared.ts and gl_model_upload.ts: texture loading, filtering,
+// load.ts, known.ts and model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
 import { assertEqual, assertThrows } from "../support/assert.js";
-import { glTexFilter } from "../../src/core/draw/gl_texfilter.ts";
+import { glTexFilter } from "../../src/render/frontend/texture_filter.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
-const types_mod = await import("../../src/core/model/mod_types.ts");
-const shared_mod = await import("../../src/core/model/mod_shared.ts");
-const model_mod = await import("../../src/core/model/model.ts");
-const glquake = await import("../../src/render/glquake.ts");
-const gl_texfilter_ns = await import("../../src/core/draw/gl_texfilter.ts");
-await import("../../src/render/gl_rsurf.ts");
-const gl_surf_anim = await import("../../src/render/gl_surf_anim.ts");
+await import("../../src/render/world_surfaces.ts");
+const types_mod = await import("../../src/sim/model/types.ts");
+const shared_mod = await import("../../src/sim/model/known.ts");
+const model_mod = await import("../../src/sim/model/load.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const gl_texfilter_ns = await import(
+  "../../src/render/frontend/texture_filter.ts"
+);
+await import("../../src/render/world_surfaces.ts");
+const gl_surf_anim = await import("../../src/render/surface_anim.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 const { cvarFindVar, cvarRegisterVariable, cvarSet, cvarWriteVariables } =
-  await import("../../src/core/console/cvar.ts");
+  await import("../../src/console/cvar.ts");
 const { vidSetPalette } = await import("../../src/platform/vid_state.ts");
-const gl_warp = await import("../../src/render/gl_warp.ts");
-const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
-const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
+const gl_warp = await import("../../src/render/warp.ts");
+const { cmdExecuteString } = await import("../../src/console/cmd.ts");
+const { srcCommand } = await import("../../src/console/cmd_state.ts");
 const { createModelState, modelState } = await import(
-  "../../src/core/model/model_state.ts"
+  "../../src/sim/model/model_state.ts"
 );
 const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
-  "../../src/core/model/model_cache.ts"
+  "../../src/sim/model/cache.ts"
 );
-const bspfile = await import("../../src/core/model/bspfile.ts");
-const { comAddPack } = await import("../../src/core/pak/pak.ts");
-const { glLoadTexture } = await import("../../src/render/gl_model_upload.ts");
+const bspfile = await import("../../src/sim/model/bspfile.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
+const { glLoadTexture } = await import("../../src/render/model_upload.ts");
 
 function makeTexture(name) {
   return {
@@ -376,7 +378,7 @@ Deno.test("a sky face gets one polygon however small gl_subdivide_size is", () =
   }
 });
 
-// gl_model_upload.ts rInitSky hands the sky texture's size and name to gl_warp.ts
+// model_upload.ts rInitSky hands the sky texture's size and name to warp.ts
 // rInitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
 function buildBsp(lumps) {

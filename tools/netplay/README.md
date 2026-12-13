@@ -1,8 +1,8 @@
 # netplay
 
 The multiplayer harness (`docs/architecture-plan.md`, Phase 9): one room
-(`server/game_server.ts`) and 1 to 16 headless clients
-(`src/app/headless_host.ts`), each in a process of its own with its own latency
+(`apps/room-server/game_server.ts`) and 1 to 16 headless clients
+(`apps/headless/host.ts`), each in a process of its own with its own latency
 and loss, run a script and report what each measured. They talk over a real
 WebSocket on `127.0.0.1`; nothing listens on another address, and there is no
 WebTransport. The room and the clients exit when the run ends, however it ends.
@@ -84,7 +84,7 @@ acknowledgements to newer moves than the host had, which raises the error
 not rerun since the fix).
 
 **Addresses.** Vite and the lobby listen on `127.0.0.1` only, the lobby is
-`lobby/lobby_server.ts`'s request handler without its WebTransport listener,
+`apps/lobby/lobby_server.ts`'s request handler without its WebTransport listener,
 and it gives no outside STUN server; neither Chromium can resolve an outside
 name. WebRTC itself is Chromium's: while a run
 lasts, it binds UDP sockets on every interface and announces `.local` names by
@@ -123,7 +123,7 @@ export default {
 ```
 
 - `profile` sets the client's `net_fakelag`, `net_fakejitter` and
-  `net_fakeloss` (`server/README.md`, "Testing a bad network") before it
+  `net_fakeloss` (`apps/room-server/README.md`, "Testing a bad network") before it
   connects. `lag` is added each way: `100` adds 200 ms to the round trip. Loss
   takes only unreliable messages, and delays round up to the client's 72 Hz
   frame.
@@ -142,7 +142,7 @@ export default {
   players on one point, or a player where it died (health 0 or -10 at the
   end), and its mean prediction error was several times a quiet run's.
   `coop: true` makes it coop instead; on Icaro's base maps it gives clients that
-  have not moved the same points whatever the seed (`base/qc/README.md`, "More
+  have not moved the same points whatever the seed (`content/base/qc/README.md`, "More
   than one player"). Change `seed` to try other points. On a map with fewer spawn
   points than players (LibreQuake's `start` in deathmatch, say), they telefrag
   each other: give a client a `join` that takes it away, and check `health` and
@@ -176,7 +176,7 @@ room's flood limit has refused). Each client has:
 The counts cover the window only. `bytes` are counted at the socket, so
 `down` includes what fake loss then threw away and `up` doesn't include what it
 threw away before sending; in a lagged client they are also shifted by the lag.
-The metrics themselves are `src/app/dev/netplay.ts`'s.
+The metrics themselves are `apps/headless/dev/netplay.ts`'s.
 
 ## Comparing two builds
 

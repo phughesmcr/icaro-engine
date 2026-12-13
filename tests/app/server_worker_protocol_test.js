@@ -1,8 +1,8 @@
-// swIsServerKey (src/app/server_worker_protocol.ts): the settings a server
+// swIsServerKey (src/host/server_worker_protocol.ts): the settings a server
 // in a Worker writes that the page keeps.
 
 import { assertEqual } from "../support/assert.js";
-import { swIsServerKey } from "../../src/app/server_worker_protocol.ts";
+import { swIsServerKey } from "../../src/host/server_worker_protocol.ts";
 
 Deno.test("save slots and QuakeC's data files are the server's to write", () => {
   assertEqual(swIsServerKey("quake_save_s0"), true, "a save");

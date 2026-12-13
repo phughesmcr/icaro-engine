@@ -1,9 +1,9 @@
-// Test helper: a connection to server/agent_mcp.ts over in-memory stdio
+// Test helper: a connection to apps/headless/agent_mcp.ts over in-memory stdio
 // streams, speaking raw JSON-RPC lines, so the tests see the SDK's real
 // framing and replies.
 
 import { PassThrough } from "node:stream";
-import { agent_mcp_serve } from "../../server/agent_mcp.ts";
+import { agent_mcp_serve } from "../../apps/headless/agent_mcp.ts";
 
 export const MODERN_VERSION = "2026-07-28";
 

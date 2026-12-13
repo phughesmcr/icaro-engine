@@ -1,5 +1,5 @@
 // vid_vsync: which scheduler drives frames, the uncapped loop's pacing, and
-// the loop itself with a stand-in renderer and document (vid_vsync.ts)
+// the loop itself with a stand-in renderer and document (vsync.ts)
 
 import { assertEqual, assertNear } from "../../support/assert.js";
 import {
@@ -10,12 +10,14 @@ import {
   vidUncappedNext,
   VSYNC_RAF,
   VSYNC_UNCAPPED,
-} from "../../../src/platform/browser/vid_vsync.ts";
+} from "../../../src/platform/browser/vsync.ts";
 import { vid_vsync } from "../../../src/platform/vid_state.ts";
-// vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ), as in
+// video.ts alone hits a pre-existing import cycle (refresh.ts VRect TDZ), as in
 // vid_dynres_test.js
-await import("../../../src/render/gl_rsurf.ts");
-const { dynresHeld } = await import("../../../src/render/vid_dynres.ts");
+await import("../../../src/render/world_surfaces.ts");
+const { dynresHeld } = await import(
+  "../../../src/render/dynamic_resolution.ts"
+);
 
 Deno.test("vid_vsync: the uncapped loop only with 0, visible and outside XR", () => {
   assertEqual(vidFrameMode(0, false, false), VSYNC_UNCAPPED, "0, visible");

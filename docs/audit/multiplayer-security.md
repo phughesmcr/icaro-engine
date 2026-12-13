@@ -46,7 +46,7 @@ allowlisting lobby refuses an upgrade with no `Origin`, which can still be
 forged, but a join also needs a Turnstile token when it is on. Credentials go
 to a session: a joiner's renewal needs the ticket its join was given and ends
 12 hours after the join, and the `ALERT_WEBHOOK_URL` secret gets a daily usage
-alert (#1005; `lobby/worker/README.md`).
+alert (#1005; `apps/lobby/worker/README.md`).
 
 ### S6 (Medium) Room creation abuse
 
@@ -56,7 +56,7 @@ idle sockets at 4. There is no sharding or report button; the per-IP host, join
 and TURN-minting limits are kept in the Durable Object's storage (#1005). A WAF rule is a dashboard step. Hosting takes a Turnstile token when it
 is on (the check fails closed), room codes are 8 characters, and the lobby holds
 at most 500 rooms and 1000 open sockets (`RTC_LOBBY_LIMITS`; the per-IP limits
-are in `lobby/worker/README.md`, "Abuse limits").
+are in `apps/lobby/worker/README.md`, "Abuse limits").
 
 ### S7 (Medium) Join links trust `?server=` and the host-supplied map name
 
@@ -77,7 +77,7 @@ are in `lobby/worker/README.md`, "Abuse limits").
 Both message parsers are fuzzed (`tests/core/server/sv_user_test.js`,
 `tests/core/client/cl_parse_test.js`). Lobby requests are capped at 4 KB (an
 offer's SDP at 16 KB); on the client, SDP is capped at 64 KB, candidates at 64
-per connection and handshakes at 8 (`src/platform/browser/net/net_webrtc.ts`).
+per connection and handshakes at 8 (`src/platform/browser/net/webrtc.ts`).
 Unreliable datagrams are capped at 1200 bytes, with send buffer caps of 16 KB
 (unreliable) and 256 KB (reliable). The lobby and RTC framing limits are not
 fuzzed.

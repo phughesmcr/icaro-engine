@@ -1,9 +1,9 @@
-// The reverbs a client program sets up (snd_reverb.ts): the properties it
+// The reverbs a client program sets up (reverb.ts): the properties it
 // writes, the impulse responses made from them and the slot that is heard.
 
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 import { withSound } from "../../support/fake_audio.js";
-import { sOutputNodes } from "../../../src/core/sound/snd_dma.ts";
+import { sOutputNodes } from "../../../src/audio/output.ts";
 import {
   REVERB_FLOATS,
   REVERB_MAX_SECONDS,
@@ -15,7 +15,7 @@ import {
   sReverbPicked,
   sReverbSelect,
   sReverbSetup,
-} from "../../../src/core/sound/snd_reverb.ts";
+} from "../../../src/audio/reverb.ts";
 
 /** The struct's bytes with some fields set: decay time, gain, late gain */
 function props({ decay = 1.5, gain = 0.3, late = 1, refl = 0.5 } = {}) {

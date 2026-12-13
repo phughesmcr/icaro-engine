@@ -13,37 +13,33 @@ import {
   headlessInit,
   headlessMap,
   headlessWaitSignon,
-} from "../src/app/headless_host.ts";
-import { contentGame } from "../src/app/client_games.ts";
-import { cbufAddText, cmdAddCommand } from "../src/core/console/cmd.ts";
-import { cl, cls } from "../src/core/client/client.ts";
-import { clParseStuffText } from "../src/core/client/cl_parse.ts";
-import * as net from "../src/core/net/net.ts";
-import { prAppendString, prEdictToProg } from "../src/core/progs/progs.ts";
-import { edFindField } from "../src/core/progs/pr_edict.ts";
+} from "../apps/headless/host.ts";
+import { contentGame } from "../src/games/client_registry.ts";
+import { cbufAddText, cmdAddCommand } from "../src/console/cmd.ts";
+import { cl, cls } from "../src/client/session.ts";
+import { clParseStuffText } from "../src/client/net/cl_parse.ts";
+import * as net from "../src/net/socket.ts";
+import { prAppendString, prEdictToProg } from "../src/vm/progs.ts";
+import { edFindField } from "../src/vm/edict.ts";
 import {
   ev_entity,
   ev_float,
   ev_string,
   ev_vector,
-} from "../src/core/progs/pr_comp.ts";
-import { sv, svCustomstats, svs } from "../src/core/server/server.ts";
-import { serverContext } from "../src/core/host/server_context.ts";
-import {
-  MAX_CL_STATS,
-  STAT_ITEMS,
-  STAT_PING,
-} from "../src/core/common/engine_defs.ts";
+} from "../src/vm/opcodes.ts";
+import { sv, svCustomstats, svs } from "../src/host/server_defs.ts";
+import { serverContext } from "../src/host/services.ts";
+import { MAX_CL_STATS, STAT_ITEMS, STAT_PING } from "../src/sim/engine_defs.ts";
 import { svc_stufftext, svc_updatestat } from "../src/games/shared/protocol.ts";
 import {
   msgWriteByte,
   msgWriteLong,
   msgWriteString,
-} from "../src/core/common/common.ts";
-import { Base_Build, Base_Progs } from "../base/gen/build.js";
-import { Base_ReadSources } from "../base/gen/sources.js";
+} from "../src/net/msg_io.ts";
+import { Base_Build, Base_Progs } from "../content/base/gen/build.js";
+import { Base_ReadSources } from "../content/base/gen/sources.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../content/base", import.meta.url));
 const ev_ext_integer = 8;
 
 const sources = Base_ReadSources(BASE_DIR);

@@ -1,6 +1,6 @@
 // The layer ratchet from docs/archive/architecture-plan-2026-11.md (step 1):
-// src/ and server/ may not gain an import that breaks the layer rule, nor
-// src/platform/, src/core/ and src/render/ a Quake name
+// src/ and apps/ may not gain an import that breaks the layer rule, nor
+// platform, core or render code a Quake name
 // (docs/architecture-plan.md, 10.2 and 10.10), and the baseline in
 // tools/layer_baseline.txt must drop the ones that have gone.
 
@@ -155,13 +155,13 @@ Deno.test("layer check fails on new, gone, unassigned and stale", () => {
 Deno.test("layer graph derives src/ layers from directory paths for .js and .ts", () => {
   const cases = [
     ["src/platform/sys.ts", "platform"],
-    ["src/platform/browser/vid.ts", "browser"],
+    ["src/platform/browser/video.ts", "browser"],
     ["src/platform/deno/sys_server.ts", "deno"],
     ["src/core/mathlib.ts", "core"],
     ["src/core/client/gl_fog.ts", "core"],
     ["src/render/gl_rmain.ts", "render"],
     ["src/games/quake/host.js", "game"],
-    ["src/app/host_guard.ts", "app"],
+    ["apps/web/src/host_guard.ts", "app"],
     ["src/stray.js", null],
   ];
   for (const [path, want] of cases) {
@@ -497,8 +497,8 @@ Deno.test("main.ts static imports reach only src/games/quake/products.ts in src/
     }
     list.push(e.to);
   }
-  const seen = new Set(["src/app/main.ts"]);
-  const queue = ["src/app/main.ts"];
+  const seen = new Set(["apps/web/src/main.ts"]);
+  const queue = ["apps/web/src/main.ts"];
   while (queue.length > 0) {
     const cur = queue.pop();
     for (const next of adj.get(cur) ?? []) {

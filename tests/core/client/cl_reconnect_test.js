@@ -1,39 +1,40 @@
-// cl_reconnect.ts: reconnecting, rejoining and disconnects.
+// reconnect.ts: reconnecting, rejoining and disconnects.
 import { assertEqual } from "../../support/assert.js";
 import { useSockets } from "../../support/net_sockets.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const r = await import("../../../src/core/client/cl_reconnect.ts");
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+await import("../../../src/render/world_surfaces.ts");
+const r = await import("../../../src/client/net/reconnect.ts");
+const printModule = await import("../../../src/console/print.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const net = await import("../../../src/core/net/net.ts");
-const netMain = await import("../../../src/core/net/net_main.ts");
-const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
+const net = await import("../../../src/net/socket.ts");
+const netMain = await import("../../../src/net/net_main.ts");
+const net_qsocket = await import("../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
-  "../../../src/app/net_browser.ts"
+  "../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
 const { wsConnect } = await import(
-  "../../../src/platform/browser/net/net_websocket.ts"
+  "../../../src/platform/browser/net/websocket.ts"
 );
-const { svs } = await import("../../../src/core/server/server.ts");
-const { cls } = await import("../../../src/core/client/client.ts");
+const { svs } = await import("../../../src/host/server_defs.ts");
+const { cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
 const { clDisconnect, clDisconnectF, clEstablishConnection } = await import(
-  "../../../src/core/client/cl_main.ts"
+  "../../../src/client/cl_main.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 // hostConnectF reaches the client through the ClientHost hostInit installs
 TC_BindClientHost({ clDisconnect, clEstablishConnection });
 
-// Tests for the reconnect controller (src/core/client/cl_reconnect.ts):
+// Tests for the reconnect controller (src/client/net/reconnect.ts):
 // backoff, address
 // filtering, retry bounds, and the cases that must not reconnect.
 // Fake dependencies with a manual clock and timer list
@@ -437,13 +438,13 @@ Deno.test("CLR stall: a lost connection clears the notice for the retry", async 
   r.clrCancel();
 });
 
-// A disconnect while a reconnect's connect is in flight (cl_reconnect.ts): the
+// A disconnect while a reconnect's connect is in flight (reconnect.ts): the
 // socket that arrives afterwards is closed, not adopted. Runs the real
 // clEstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
 // settles when the test says.
 const printed = [];
 
-common.conSetPrintFunctions((str) => printed.push(str), () => {});
+printModule.conSetPrintFunctions((str) => printed.push(str), () => {});
 
 zone.memoryInit();
 
@@ -462,7 +463,7 @@ useSockets(10);
 
 cls.state = ca_disconnected;
 
-common.szAlloc(cls.message, 1024);
+sizebuf.szAlloc(cls.message, 1024);
 
 // clInit
 

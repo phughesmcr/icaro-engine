@@ -1,32 +1,28 @@
 import { assertEqual, assertNear, assertThrows } from "../support/assert.js";
-import { comArgsState } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/console/args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
 // when the .mdl is drawn instead. Every model here is synthetic: commercial
 // data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 
-const types_mod = await import("../../src/core/model/mod_types.ts");
+const types_mod = await import("../../src/sim/model/types.ts");
 
-const model_mod = await import("../../src/core/model/model.ts");
+const model_mod = await import("../../src/sim/model/load.ts");
 
-const alias_mod = await import("../../src/core/model/mod_alias.ts");
-const gl_mesh = await import("../../src/render/gl_mesh.ts");
-const gl_md5 = await import("../../src/render/gl_md5.ts");
-const gl_skel = await import("../../src/render/gl_skel.ts");
-const { LERP_EXPLICIT } = await import("../../src/core/common/engine_defs.ts");
+const alias_mod = await import("../../src/sim/model/alias.ts");
+const gl_mesh = await import("../../src/render/mesh.ts");
+const gl_md5 = await import("../../src/render/model/md5_mesh.ts");
+const gl_skel = await import("../../src/render/skeleton_draw.ts");
+const { LERP_EXPLICIT } = await import("../../src/sim/engine_defs.ts");
 const { cl, clEntities } = await import(
-  "../../src/core/client/client.ts"
+  "../../src/client/session.ts"
 );
-const gl_playerskin = await import("../../src/render/gl_playerskin.ts");
-const { rAvertexNormals } = await import("../../src/render/anorm_dots.ts");
-const {
-  conSetPrintFunctions,
-} = await import(
-  "../../src/core/common/common.ts"
-);
+const gl_playerskin = await import("../../src/render/player_skin.ts");
+const { rAvertexNormals } = await import("../../src/render/normal_dots.ts");
+const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 const {
   comAddPack,
   comAddPakSequence,
@@ -34,8 +30,8 @@ const {
   comFindFile,
   comSetLazyPakSize,
   comSetLooseFileBasePaths,
-} = await import("../../src/core/pak/pak.ts");
-const { COM_LAZY_PAK_SIZE } = await import("../../src/core/pak/pak_readers.ts");
+} = await import("../../src/fs/game_files.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../../src/fs/readers.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../support/render_bind.js"
 );

@@ -1,15 +1,15 @@
-// net_webtransport.ts and server/net_webtransport_server.ts: receive
+// webtransport.ts and apps/room-server/webtransport_server.ts: receive
 // sequences on both sides, and a load test of client moves over datagrams.
 import { assert, assertEqual } from "../../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 const clientTransport = await import(
-  "../../../../src/platform/browser/net/net_webtransport.ts"
+  "../../../../src/platform/browser/net/webtransport.ts"
 );
-const { NetSocket } = await import("../../../../src/core/net/net.ts");
+const { NetSocket } = await import("../../../../src/net/socket.ts");
 const { netMessage } = await import(
-  "../../../../src/platform/net/net_framing.ts"
+  "../../../../src/net/framing.ts"
 );
 const { server, openSession, setupServer, drainMessages } = await import(
   "../../../support/webtransport_test_env.js"

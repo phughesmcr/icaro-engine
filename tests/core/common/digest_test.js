@@ -2,7 +2,7 @@
 // them and the published vectors where it has not.
 
 import { assertEqual } from "../../support/assert.js";
-import { bytesToHex, digestBytes } from "../../../src/core/common/digest.ts";
+import { bytesToHex, digestBytes } from "../../../src/util/digest.ts";
 
 const encode = (s) => new TextEncoder().encode(s);
 

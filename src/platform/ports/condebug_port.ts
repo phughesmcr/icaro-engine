@@ -2,7 +2,7 @@
 /**
  * The `-condebug` console log port: a host that can write files hands `open`
  * a function that starts the log (truncating it) and returns the writer; the
- * core (`src/core/console/con_debug.ts`) calls it when `-condebug` is given
+ * core (`src/console/debug.ts`) calls it when `-condebug` is given
  * and installs the writer as `sink`, which every console print then feeds.
  * The browser registers nothing.
  * @module

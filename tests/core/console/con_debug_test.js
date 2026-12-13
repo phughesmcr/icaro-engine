@@ -1,9 +1,9 @@
-// -condebug (con_debug.ts): the log starts only with the parameter, the host
+// -condebug (debug.ts): the log starts only with the parameter, the host
 // opens the file, and console prints reach it.
 
 import { assertEqual } from "../../support/assert.js";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
-import { conDebugStart } from "../../../src/core/console/con_debug.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
+import { conDebugStart } from "../../../src/console/debug.ts";
 import { conDebugPort } from "../../../src/platform/ports/condebug_port.ts";
 import { sysConPrintf } from "../../../src/platform/sys.ts";
 

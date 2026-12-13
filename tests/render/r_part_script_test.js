@@ -1,21 +1,21 @@
-// r_part_script.ts: drawing the scripted particles.
+// script_draw.ts: drawing the scripted particles.
 import { assertEqual } from "../support/assert.js";
 import {
   particles,
   pscriptClearParticles,
   pscriptParseParticleEffectFile,
   pscriptRunEffect,
-} from "../../src/core/client/part_script.ts";
+} from "../../src/fx/particle_script.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 const THREE = await import("three");
-const { cl } = await import("../../src/core/client/client.ts");
+const { cl } = await import("../../src/client/session.ts");
 const { rDrawScriptParticles } = await import(
-  "../../src/render/r_part_script.ts"
+  "../../src/render/particles/script_draw.ts"
 );
 const { glCreateScriptParticleMaterial } = await import(
-  "../../src/render/gl_materials.ts"
+  "../../src/render/materials.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();

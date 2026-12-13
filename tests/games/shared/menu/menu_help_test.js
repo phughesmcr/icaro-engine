@@ -1,26 +1,26 @@
 // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
 import { assertEqual } from "../../../support/assert.js";
-import { keyState } from "../../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../../src/console/keys/key_state.ts";
 
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const cvar = await import("../../../../src/core/console/cvar.ts");
-const keys = await import("../../../../src/core/keys/keys.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const cvar = await import("../../../../src/console/cvar.ts");
+const keys = await import("../../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../../src/ui/menu/dispatch.ts"
 );
 const menu_state_ns = await import(
-  "../../../../src/games/shared/menu/menu_state.ts"
+  "../../../../src/ui/menu/menu_state.ts"
 );
 import {
   TC_BindClient,
   TC_SetState,
   TC_StateTest,
 } from "../../../support/client_bind.js";
-const server = await import("../../../../src/core/server/server.ts");
+const server = await import("../../../../src/host/server_defs.ts");
 
 cmd.cbufInit();
 cmd.cmdInit();
@@ -35,7 +35,7 @@ const drawn = [];
 let characters = ""; // what the menu printed in text
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
-const gl_draw = await import("../../../../src/core/draw/gl_draw.ts");
+const gl_draw = await import("../../../../src/ui/draw.ts");
 const mx = (x) => x - ((gl_draw.drawGetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.drawGetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
@@ -74,7 +74,7 @@ function mainCursor() {
   return (Number(dot.split(",")[1]) - 32) / 20;
 }
 
-// gl_draw.ts sizes the 2D screen from window; the menu is left closed
+// draw.ts sizes the 2D screen from window; the menu is left closed
 function withMenu(fn) {
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

@@ -1,7 +1,7 @@
 // MP-1: packet entities and player info stop gracefully on a full datagram,
 // and the server's stored frame matches what the client rebuilds.
 import { assert } from "../../support/assert.js";
-import { SizeBuf } from "../../../src/core/common/common.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
 import {
   DATAGRAM_MTU,
   EntityState,
@@ -10,8 +10,8 @@ import {
   MAX_EDICTS,
   MAX_MSGLEN,
   PacketEntities,
-} from "../../../src/games/quake/quakedef.ts";
-import { NetSocket } from "../../../src/core/net/net.ts";
+} from "../../../src/games/quake/constants.ts";
+import { NetSocket } from "../../../src/net/socket.ts";
 import {
   MAX_PACKET_ENTITIES,
   PE_ALPHA,
@@ -39,27 +39,27 @@ import {
   svc_packetentities,
   svc_playerinfo,
 } from "../../../src/games/shared/protocol.ts";
-import "../../../src/core/progs/progs.ts";
-import { prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
+import "../../../src/vm/progs.ts";
+import { prAllocEdicts } from "../../../src/vm/edict.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
   SOLID_NOT,
   SOLID_SLIDEBOX,
-} from "../../../src/core/common/engine_defs.ts";
-import { MOVETYPE_STEP, sv, svs } from "../../../src/core/server/server.ts";
+} from "../../../src/sim/engine_defs.ts";
+import { MOVETYPE_STEP, sv, svs } from "../../../src/host/server_defs.ts";
 import {
   svClientDatagramSize,
   svEmitPacketEntities,
   svSetStateSolid,
   svWritePlayersToClient,
-} from "../../../src/core/server/sv_main.ts";
+} from "../../../src/server/sv_main.ts";
 import {
   LOOP_QUEUE_BYTES,
   loopSendMessage,
   loopSendUnreliableMessage,
-} from "../../../src/core/net/net_loop.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/net/loopback.ts";
+import { serverContext } from "../../../src/host/services.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
 
 serverContext.game = quakeGame; // names the player model

@@ -536,7 +536,7 @@ function vidWindowedF(): void {
 // on the marked entry: we press Escape (menu in game, back a level in menus,
 // as the gamepad's B/Back buttons do) and go forward to the guard again.
 // history.forward() restores the guard entry as it was, including any room
-// URL that replaceState wrote into it (cl_main.ts, menu_join.ts). Its own popstate
+// URL that replaceState wrote into it (cl_main.ts, join.ts). Its own popstate
 // carries no marker and is ignored.
 //
 // Two marked entries sit under the guard, so a second Back that arrives before
@@ -772,7 +772,7 @@ function inJoyAltModifierUp(): void {
 }
 
 // Gamepad rumble: Ironwail in_sdl.c, the end of IN_Commands. The strength
-// follows how loud the sound is (snd_dma.ts sUpdateLevels). Web-only
+// follows how loud the sound is (output.ts sUpdateLevels). Web-only
 // differences: it goes through the Gamepad API's vibrationActuator (absent in
 // some browsers, where nothing happens), and is sent at most every
 // RUMBLE_INTERVAL_MS rather than every frame. Ironwail's joy_always_active
@@ -1590,7 +1590,7 @@ function mouseButtonToKey(button: number): number {
 }
 
 // Element whose box the 2D menu is drawn into: the game canvas, which the 2D
-// pass draws over (gl_draw2d.ts)
+// pass draws over (draw2d_pass.ts)
 function inGetMenuSurface(): HTMLElement {
   const canvas = vidState.renderer?.domElement;
   if (canvas != null && "getBoundingClientRect" in canvas) {
@@ -1817,7 +1817,7 @@ function inSoundActivate(active: boolean): void {
   }
 }
 
-// Set by src/core/agent/agent_clock.ts while an agent drives the game
+// Set by apps/headless/agent/clock.ts while an agent drives the game
 let inAgentDriven = false;
 export function inSetAgentDriven(driven: boolean): void {
   inAgentDriven = driven;

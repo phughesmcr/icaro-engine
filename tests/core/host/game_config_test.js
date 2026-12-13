@@ -5,41 +5,42 @@
 
 // Bootstrap the client graph in its established safe import order.
 import { assertJson } from "../../support/assert.js";
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const common = await import("../../../src/core/common/common.ts");
-common.comSetContent(
+const args = await import("../../../src/console/args.ts");
+const print = await import("../../../src/console/print.ts");
+args.comSetContent(
   (await import("../../../src/games/quake/content.ts")).quakeContent,
 );
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const keys = await import("../../../src/core/keys/keys.ts");
+const keys = await import("../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const { keyStringToKeynum, keybindings } = await import(
-  "../../../src/core/keys/key_tables.ts"
+  "../../../src/console/keys/tables.ts"
 );
-const { clInitInput } = await import("../../../src/core/client/cl_input.ts");
-const { comAddGameDirectory } = await import("../../../src/core/pak/pak.ts");
+const { clInitInput } = await import("../../../src/client/input.ts");
+const { comAddGameDirectory } = await import("../../../src/fs/game_files.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const {
   hostAddPageListeners,
   hostQueueStartupConfigs,
   hostWriteConfiguration,
-} = await import("../../../src/core/host/host.ts");
-const { hostState } = await import("../../../src/core/host/host_state.ts");
+} = await import("../../../src/server/host_frame.ts");
+const { hostState } = await import("../../../src/host/host_state.ts");
 const { storagePort } = await import(
   "../../../src/platform/ports/userdata_port.ts"
 );
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../src/ui/menu/dispatch.ts"
 );
 const { TC_BindClient } = await import("../../support/client_bind.js");
 
-common.conSetPrintFunctions(() => {}, () => {});
+print.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();
 cmd.cmdInit(quakeGame.defaultCfg);
 keys.keyInit();

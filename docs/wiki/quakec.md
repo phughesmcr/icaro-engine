@@ -5,11 +5,10 @@ extensions, and the client's second VM for CSQC.
 
 ## In the code
 
-- `src/core/progs/`: `pr_exec.ts`, `pr_edict.ts`, `pr_builtins.ts` (builtins
-  both VMs use, and `checkextension`).
-- `src/core/server/`: `pr_cmds.ts`, `pr_files.ts`, `pr_particles.ts`,
-  `pr_surfaces.ts`, `progdefs.ts`.
-- `src/core/client/cl_csqc.ts`: the CSQC HUD.
+- `src/vm/`: `exec.ts`, `edict.ts`, `pr_builtins.ts` (builtins both VMs use,
+  and `checkextension`), `progdefs.ts`.
+- `src/server/builtins/`: `pr_cmds.ts`, `particles.ts`, `surfaces.ts`.
+- `src/client/csqc/cl_csqc.ts`: the CSQC HUD.
 - Tests: `tests/core/progs/`, `tests/core/server/pr_*`,
   `tests/core/client/csqc_test.js`.
 
@@ -37,7 +36,7 @@ as FTEQW's.
 | A program's `cmd` lines held until `begin` is sent, so Arcane Dimensions' `cmd csqcping` survives `spawn` | Icaro (QSS runs them at once) | done | PR 2 of the full CSQC (1025) |
 | The client program's identity: MD4 `Com_BlockChecksum` of `csprogs.dat`, sent in the hello (`ICARO_REVISION` 10), full or HUD-only at load, `CSQC_Init`'s first argument, `serverkey` `*csprogs` and `*csprogssize`, `CSQC_Parse_StuffCmd` (full only) | QSS | done | PR 3 of the full CSQC (1028); the server's program is the one in its search path when the map spawns |
 | `CSQC_UpdateView` and `CSQC_UpdateViewLoading` (full programs only) with the engine's scene: `clearscene`, `addentities` (engine masks), `setproperty`/`getproperty` for QSS's `VF_*`, `renderscene`, `project`, `unproject`, `drawworld` in `RenderFrame`; Arcane Dimensions draws its own view | QSS | done | PR 4 of the full CSQC (1035); particles still drawn with `VF_DRAWWORLD` 0; several views a frame since PR 13 |
-| The world's state per VM: `World` (`src/core/server/world_state.ts`: the areanodes and the owner's world model, edicts, models and time) passed to `svLinkEdict`, `svMove` and the area queries; the server's is `sv.world`, so the client's program can have one of its own | Icaro (C's `world.c` statics) | done | PR 5 of the full CSQC (1053); no behaviour change, bench checksums unchanged |
+| The world's state per VM: `World` (`src/sim/world_state.ts`: the areanodes and the owner's world model, edicts, models and time) passed to `svLinkEdict`, `svMove` and the area queries; the server's is `sv.world`, so the client's program can have one of its own | Icaro (C's `world.c` statics) | done | PR 5 of the full CSQC (1053); no behaviour change, bench checksums unchanged |
 | CSQC entities, server side: `SendEntity`, `SendFlags` and `pvsflags` fields, `MSG_ENTITY`, `enablecsqc` and `disablecsqc`, a per-client mask of pending flags that a dropped datagram's frame returns, `svcdp_csqcentities` sized as `ICARO_REVISION` 11 (the client skips it until PR 9) | QSS | done | PR 8 of the full CSQC (1062); no client sends `enablecsqc` yet, so no live run exercises the loss path |
 | CSQC entities, client side: `CSQC_Ent_Update`, `_Remove` and `_Spawn` (sized, and QSS's unsized form of a 999 demo), the `Read*` builtins and `ReadPicture`, `CSQC_Parse_Event` on `svcfte_cgamepacket`, `CSQC_Parse_TempEntity` (true takes the message, false rewinds to the type byte), `sendevent` as `clcfte_qcrequest` (81) with the server's `CSEv_<name>_<types>`, `enablecsqc` sent after `CSQC_Init` of a full program | QSS | done | PR 9 of the full CSQC (1064); not yet: `CSQC_Event` (DP), `WritePicture` on the server, `F`, `I` and `U` in `sendevent`; browser: Arcane Dimensions' program loads full and sends `enablecsqc`, but it has no `CSQC_Ent_Update`, so no live entity update was run |
 | Downloading the server's `csprogs.dat`: `ICARO_REVISION` 12's `ICARO_EXT_CSDOWNLOAD` request and `ICARO_EXT_CSPROGS` chunks (the one file the hello names, 4 KB a chunk, at most 8 MB, paced by the client's rate), size and `Com_BlockChecksum` checked before it runs, an IndexedDB cache of the last 8 programs, `cl_download_csprogs` (default 1, a user setting a server can't change); the program counts as the server's code and is never trusted | FTE (QSS never downloads) | done | PR 21 (#1088); the hash proves the file is the one the server named, not that the server is honest |

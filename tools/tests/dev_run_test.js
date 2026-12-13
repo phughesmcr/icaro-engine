@@ -1,5 +1,5 @@
 // The developer tools' session and scenario runner (tools/dev/, deno task
-// dev-run) and their write check (src/app/dev/guard.ts): sessions on Icaro's
+// dev-run) and their write check (apps/headless/dev/guard.ts): sessions on Icaro's
 // base and on LibreQuake, each in a child process, and the import graph that
 // keeps the dev tools out of the game and the servers.
 
@@ -13,7 +13,7 @@ import { dev_run, dev_script_path } from "../dev/run.ts";
 import { dev_open } from "../dev/session.ts";
 import { analyse } from "../layer_graph.js";
 import { Pak_Write } from "../formats/pak.js";
-import { GD_BASE_MAPS, GD_MAPS } from "../../gamedata/game_data.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../../src/platform/deno/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -29,8 +29,8 @@ async function withScript(source, fn) {
 
 // What the server and the client say of the level
 const READ_STATE = `async (load) => {
-  const { sv } = await load("src/core/server/server.ts");
-  const { cls, cl } = await load("src/core/client/client.ts");
+  const { sv } = await load("src/host/server_defs.ts");
+  const { cls, cl } = await load("src/client/session.ts");
   return {
     active: sv.active,
     map: sv.name,
@@ -111,7 +111,7 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
     // lockstep runs no frames to slide the console away, so map puts it up
     const con = (lines) =>
       base.eval(async (load, n) => {
-        const { scrState } = await load("src/core/draw/scr_state.ts");
+        const { scrState } = await load("src/ui/screen_state.ts");
         if (n !== undefined) scrState.scrConCurrent = n;
         return scrState.scrConCurrent;
       }, lines);
@@ -137,7 +137,7 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
 
 // sent as source, like any eval
 async function eval_read_state(load) {
-  const { sv } = await load("src/core/server/server.ts");
+  const { sv } = await load("src/host/server_defs.ts");
   return { map: sv.name };
 }
 
@@ -283,7 +283,7 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
     await s.dev("guard", "devCheckWrite", "edit");
     // a guest, as a hosted room has: active, and not on the loopback socket
     await s.eval(async (load) => {
-      const { svs } = await load("src/core/server/server.ts");
+      const { svs } = await load("src/host/server_defs.ts");
       svs.clients[1].active = true;
       svs.clients[1].netconnection = null;
     });
@@ -405,12 +405,12 @@ Deno.test("dev-run: a game directory beside Icaro's base", async () => {
 // What may never reach a dev tool: the page, the room server, and the MCP
 // server a playing agent talks to
 const ROOTS = [
-  "src/app/main.ts",
-  "server/game_server.ts",
-  "server/agent_mcp.ts",
+  "apps/web/src/main.ts",
+  "apps/room-server/game_server.ts",
+  "apps/headless/agent_mcp.ts",
 ];
 
-// Dev files the roots reach, and files outside src/app/dev/ that name it in a
+// Dev files the roots reach, and files outside apps/headless/dev/ that name it in a
 // string (an import() the graph can't follow)
 function devLeaks(root) {
   const { files, edges } = analyse(root);
@@ -420,13 +420,13 @@ function devLeaks(root) {
     for (const e of edges) if (e.from === from) reached.add(e.to);
   }
 
-  const leaks = [...reached].filter((f) => f.startsWith("src/app/dev/"));
+  const leaks = [...reached].filter((f) => f.startsWith("apps/headless/dev/"));
   for (const file of files) {
-    if (file.startsWith("src/app/dev/")) continue;
+    if (file.startsWith("apps/headless/dev/")) continue;
     const text = Deno.readTextFileSync(root + "/" + file);
     if (
-      /["'`][^"'`\n]*app\/dev\/[^"'`\n]*["'`]/.test(text) ||
-      (file.startsWith("src/app/") && /["'`]\.\/dev\//.test(text))
+      /["'`][^"'`\n]*headless\/dev\/[^"'`\n]*["'`]/.test(text) ||
+      (file.startsWith("apps/headless/") && /["'`]\.\/dev\//.test(text))
     ) {
       leaks.push("names it: " + file);
     }
@@ -436,12 +436,12 @@ function devLeaks(root) {
 
 Deno.test("dev tools: the game and the servers don't import src/app/dev/", () => {
   const { reached, leaks } = devLeaks(ROOT);
-  // the walk goes through: from src/app/main.ts's import() to the server code
+  // the walk goes through: from apps/web/src/main.ts's import() to the server code
   for (
     const file of [
-      "src/app/engine_start.ts",
-      "src/core/host/host.ts",
-      "src/core/server/sv_main.ts",
+      "apps/web/src/engine_start.ts",
+      "src/server/host_frame.ts",
+      "src/server/sv_main.ts",
     ]
   ) {
     assert(reached.has(file), "the walk misses " + file);
@@ -459,20 +459,30 @@ Deno.test("dev tools: the import-graph check sees a leak", async () => {
       });
       await Deno.writeTextFile(full, text);
     };
-    await write("src/app/dev/guard.ts", "export const a = 1;\n");
-    await write("src/app/dev/edit.ts", "export const b = 1;\n");
-    await write("src/app/a.js", 'import "./dev/guard.ts";\n');
-    await write("src/app/b.js", 'export * from "./dev/edit.ts";\n');
-    await write("src/app/main.ts", 'await import("./a.js");\n');
-    await write("server/game_server.ts", 'import "../src/app/b.js";\n');
-    await write("server/other.js", "const m = `../src/app/dev/${1}.ts`;\n");
+    await write("apps/headless/dev/guard.ts", "export const a = 1;\n");
+    await write("src/empty.ts", "export {};\n");
+    await write("apps/headless/dev/edit.ts", "export const b = 1;\n");
+    await write("apps/headless/a.js", 'import "./dev/guard.ts";\n');
+    await write("apps/headless/b.js", 'export * from "./dev/edit.ts";\n');
+    await write(
+      "apps/web/src/main.ts",
+      'await import("../../headless/a.js");\n',
+    );
+    await write(
+      "apps/room-server/game_server.ts",
+      'import "../headless/b.js";\n',
+    );
+    await write(
+      "apps/room-server/other.js",
+      "const m = `../headless/dev/${1}.ts`;\n",
+    );
 
     assertJson(devLeaks(dir).leaks, [
-      "names it: server/other.js",
-      "names it: src/app/a.js",
-      "names it: src/app/b.js",
-      "src/app/dev/edit.ts",
-      "src/app/dev/guard.ts",
+      "apps/headless/dev/edit.ts",
+      "apps/headless/dev/guard.ts",
+      "names it: apps/headless/a.js",
+      "names it: apps/headless/b.js",
+      "names it: apps/room-server/other.js",
     ], "leaks");
   } finally {
     await Deno.remove(dir, { recursive: true });

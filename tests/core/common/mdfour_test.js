@@ -1,11 +1,11 @@
-// MD4 and QSS's 32-bit fold of it (src/core/common/mdfour.ts), checked against
+// MD4 and QSS's 32-bit fold of it (src/util/mdfour.ts), checked against
 // RFC 1320's test suite.
 
 import { assertEqual } from "../../support/assert.js";
 import {
   comBlockChecksum,
   comBlockFullChecksum,
-} from "../../../src/core/common/mdfour.ts";
+} from "../../../src/util/mdfour.ts";
 
 const text = (s) => new TextEncoder().encode(s);
 const hex = (bytes) =>

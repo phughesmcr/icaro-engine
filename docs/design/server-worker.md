@@ -14,17 +14,17 @@ Two hosts in one tab, the C's client/server split with a thread between them:
 
 - **Page**: `host.ts` with its `ClientHost`, but `sv.active` is never true
   there. Its client connects to `local` as before.
-- **Server Worker** (`src/app/server_worker.ts`, a module Worker): `host.ts`'s
+- **Server Worker** (`apps/web/src/server_worker.ts`, a module Worker): `host.ts`'s
   `hostInit` with no `ClientHost`, and a flag that skips `quake.rc` and the
   saved config (the page sends its cvars instead). Not the dedicated server's
   `Host_Init_Server`: single player needs `host.ts`'s listen-server frame (the
   menu pause, the periodic autosave, the isolation tick). It mounts the same
   paks and runs the game module's server half. It loads no client, renderer,
-  sound or `three`: `host.ts` imports only `client_host.ts`'s types, and
-  `server/tests/dedicated_server_graph_test.js` walks the entry's import
+  sound or `three`: `host.ts` imports only `client_port.ts`'s types, and
+  `apps/room-server/tests/dedicated_server_graph_test.js` walks the entry's import
   graph as it does the dedicated server's.
 
-The in-thread server stays, selected at start: `headless_host.ts`, the tests,
+The in-thread server stays, selected at start: `host.ts`, the tests,
 the agent API's lockstep mode and the dev functions need synchronous access to
 `sv` and the edicts, and a page whose Worker fails to start (CSP, an old
 browser) falls back to it (`ready` within 10 s, or the page runs the server
@@ -45,10 +45,10 @@ play. Restarting it in place is left for later.
 
 ## Transport: a MessagePort driver in place of loopback
 
-`net_drivers[0]` stays "the local connection", with `net_loop.ts`'s semantics,
+`net_drivers[0]` stays "the local connection", with `loopback.ts`'s semantics,
 so `connect local`, `loopSearchForHosts` and every `sock.driver === 0` check
 keep working. In Worker mode the page and the Worker each put one end of a
-MessagePort driver (`src/platform/net/net_msgport.ts`) in
+MessagePort driver (`src/net/message_port.ts`) in
 its place with `netSetLocalDriver` (`net_main.ts`), before `netInit`;
 `netIsLocalClientSocket` and `netIsLocalServerSocket` then ask it instead
 of `loopIsClientSocket` and `loopIsServerSocket`:
@@ -102,7 +102,7 @@ one bundle.
   `spawn`; the page connects to `local` once `spawned` says the map started,
   and drops a `status` or `spawned` for an older request.
 - **Server state the client reads** goes through `localServer()`
-  (`src/core/host/local_server.ts`): `active`, `name`, `maxClients`,
+  (`src/host/local_server.ts`): `active`, `name`, `maxClients`,
   `maxClientsLimit`, `spawnCount`, `activeClients`. By default it reads this
   thread's `sv`/`svs`; in Worker mode `setLocalServer` installs a view the
   `status` message fills. The client's `sv.active` reads become
@@ -111,7 +111,7 @@ one bundle.
   page in Worker mode. `loopIsClientSocket` keeps meaning the local
   connection. This is PR 1, with no change in behaviour.
 - **Client state the server reads** goes through `localClient()`
-  (`src/core/host/local_client.ts`): `present`, `inGame` (`key_dest` is
+  (`src/host/local_player.ts`): `present`, `inGame` (`key_dest` is
   `key_game`), `signedOn`, `intermission`, and for the save comment
   `levelName`, `killedMonsters` and `totalMonsters`. By default it reads this
   thread's client; the Worker installs one the page keeps current, so the
@@ -141,9 +141,9 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   frame don't judder.
 - **"Server in this tab" reads** read `localServer()`: no reconnect, no
   keepalive (`cl_parse.ts`), the menus' save gating, Continue, quit and new
-  game confirms, `menu_gameoptions.ts`, `menu_advanced.ts`, `in_web.ts`'s
+  game confirms, `gameoptions.ts`, `advanced.ts`, `in_web.ts`'s
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
-  `net_rtclobby.ts`'s room polling (`net_port.getServer()`).
+  `rtc_lobby.ts`'s room polling (`net_port.getServer()`).
 - **"Server in step with the client" reads** read `clServerInStep()`
   (`cl_pred.ts`): a server in this thread, or single player's. Then there is
   no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
@@ -199,7 +199,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 ## Save and load
 
 The Worker has no `localStorage`. Its storage port is a `Map` of the
-`quake_save_*` keys and the files QuakeC writes under `data/` (`pr_files.ts`,
+`quake_save_*` keys and the files QuakeC writes under `data/` (`files.ts`,
 `SW_IsServerKey`), sent with `init`; a write updates the map and posts
 `storage`, and the page writes `localStorage` (the format, keys, import and
 export don't change), printing an error if the browser's quota refuses it.
@@ -246,7 +246,7 @@ Demos, `timedemo` and demo recording are client-side and don't change.
 
 **Rooms** (`maxplayers` above 1) run on the Worker's own clock at the rate
 they tick at now (`host_netinterval`, 72 Hz by default), with the dedicated
-room's fixed-tick clock (`Room_TicksDue`, in `src/core/host/room_clock.ts` so
+room's fixed-tick clock (`Room_TicksDue`, in `src/server/room_clock.ts` so
 both use it; at `host_maxfps` 72 or below, which turns the interval off, a
 tick is `1/host_maxfps`, as the page's server frames are), so a hidden or stalled host tab no longer stops the room. The Worker
 starts the clock when a frame leaves `maxplayers` above 1 and stops it when
@@ -268,16 +268,16 @@ Worker and all.
 ## WebRTC joiners (`-listen`, "Host on this browser")
 
 `RTCPeerConnection` isn't exposed to Workers, so signalling and the peer
-connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
+connections stay on the page (`rtc_lobby.ts`, `webrtc.ts`). Two steps:
 
-1. **Relay** (ships first, works everywhere): the host side of `net_webrtc.ts`
+1. **Relay** (ships first, works everywhere): the host side of `webrtc.ts`
    splits at the data channel. The page (`rtcSetHostRelay`) keeps each
    joiner's peer connection, signalling, ICE restart, hello timeout and the
    drain before a close; the Worker's driver (`rtcInit(level, false)`,
    `rtcAdoptPeer`) runs the hello, its socket and reply, the packet
    sequence and the sends over a proxy of each channel (`RTCChannelLike`:
    `label`, `readyState`, `bufferedAmount`, `binaryType`, `send`, `close`,
-   `onmessage`, `onopen`, `onclose`, `onerror`; `net_rtcrelay.ts`). The page
+   `onmessage`, `onopen`, `onclose`, `onerror`; `rtc_relay.ts`). The page
    learns of the accept from the reply it relays, and keeps the in-band
    restart signals that follow. Each channel event on the page is posted at
    once; nothing waits for a timer, so a hidden tab's throttling doesn't
@@ -307,7 +307,7 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
   "module" })`. Vite bundles the Worker with its imports resolved, so the
   import map problem the spike found doesn't arise; the graph imports no
   `three` anyway. Vite's `worker.format` is already `"es"`.
-- `CLIENT_WORKER_ASSETS` (`web/build/bundle.js`) gains `server_worker`, so the
+- `CLIENT_WORKER_ASSETS` (`tools/client-build/bundle.js`) gains `server_worker`, so the
   service worker precaches it and the build fails if it's missing.
 - The dev server serves it as modules, as it does `host_tick_worker.ts`.
 - Paks: the page sends the Worker its mount list. Paks stored in OPFS or

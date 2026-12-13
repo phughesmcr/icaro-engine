@@ -2,13 +2,13 @@
 
 The sources of a minimal game directory on Icaro's base (`GAMEDEV.md`): one
 room, a player who can walk and jump, and a trigger that greets them. Copy it,
-rename it, and make it yours. Its QuakeC is GPL-2.0-or-later, as `base/qc/`
+rename it, and make it yours. Its QuakeC is GPL-2.0-or-later, as `content/base/qc/`
 is, and so is QuakeC you build on it; your own maps and art may keep the
 licence you choose (`GAMEDEV.md`, "Licence").
 
 | File             | What it holds                                                                                      |
 | ---------------- | -------------------------------------------------------------------------------------------------- |
-| `qc/progs.src`   | The QuakeC compile order: the base's `base/qc/` files by relative path, then `game.qc`             |
+| `qc/progs.src`   | The QuakeC compile order: the base's `content/base/qc/` files by relative path, then `game.qc`             |
 | `qc/game.qc`     | What the game adds: `light` (the map compiler's, removed once the map is lit) and `trigger_message` |
 | `maps/start.map` | The map source (TrenchBroom's Quake format): a 512 × 512 room, four lights, a `trigger_message`    |
 | `.gitignore`     | Keeps the built files out of git: `build/` and the map compiler's output beside the `.map`         |
@@ -30,10 +30,10 @@ cp -R templates/game games/mygame
 ```
 
 Keep it two folders below the root, as `templates/game` is: `progs.src` finds
-`base/qc/` at `../../../base/qc/`. To change one of the base's files (say
+`content/base/qc/` at `../../../content/base/qc/`. To change one of the base's files (say
 `client.qc`), copy it into your `qc/` folder and point its line in `progs.src`
 at the copy. Keep `defs.qc`'s system globals and fields as they are: the engine
-reads them by offset and checks their CRC (`base/qc/README.md`).
+reads them by offset and checks their CRC (`content/base/qc/README.md`).
 
 ## Build it
 

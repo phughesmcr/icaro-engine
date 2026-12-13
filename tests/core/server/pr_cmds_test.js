@@ -6,18 +6,18 @@ import {
   assertNear,
   assertThrows,
 } from "../../support/assert.js";
-import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
-import { mod_alias, mod_brush } from "../../../src/core/model/mod_types.ts";
+import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
+import { mod_alias, mod_brush } from "../../../src/sim/model/types.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarSet,
-} from "../../../src/core/console/cvar.ts";
+} from "../../../src/console/cvar.ts";
 import {
   pfLeafIndexForPoint,
   prExtbuiltins,
   prInitBuiltins,
-} from "../../../src/core/server/pr_cmds.ts";
+} from "../../../src/server/builtins/pr_cmds.ts";
 import {
   ev_string,
   OFS_PARM0,
@@ -27,77 +27,79 @@ import {
   OFS_RETURN,
   OP_ADD_F,
   OP_DONE,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   edLoadFromFile,
   prAllocEdicts,
   prLoadProgs,
-} from "../../../src/core/progs/pr_edict.ts";
-import { prEdictToProg } from "../../../src/core/progs/progs.ts";
+} from "../../../src/vm/edict.ts";
+import { prEdictToProg } from "../../../src/vm/progs.ts";
 import {
   prGetString,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/core/progs/progs.ts";
-import { SOLID_BBOX, SOLID_BSP } from "../../../src/core/common/engine_defs.ts";
+} from "../../../src/vm/progs.ts";
+import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/engine_defs.ts";
 import {
   MOVETYPE_PUSH,
   ss_active,
   sv,
   svs,
   teamplay,
-} from "../../../src/core/server/server.ts";
-import { sv_aim } from "../../../src/core/server/sv_main.ts";
+} from "../../../src/host/server_defs.ts";
+import { sv_aim } from "../../../src/server/sv_main.ts";
 import {
   svClearWorld,
   svFindTouchedLeafs,
   svFindTouchedLeafsFlat,
   svLeafTree,
   svLinkEdict,
-} from "../../../src/core/server/world.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import { modForName, modPointInLeaf } from "../../../src/core/model/model.ts";
+} from "../../../src/server/world.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { modForName, modPointInLeaf } from "../../../src/sim/model/load.ts";
 import {
   ICARO_BASELINE_BITS,
   PROTOCOL_ICARO,
   svc_spawnstatic2,
-} from "../../../src/core/common/protocol_defs.ts";
+} from "../../../src/net/protocol/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
-import { msgState } from "../../../src/core/common/msg_state.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
-import { Room_Build, Room_Parse } from "../../../base/gen/room.js";
-import { SizeBuf, szAlloc } from "../../../src/core/common/common.ts";
-import { MAX_LIGHTSTYLES } from "../../../src/games/quake/quakedef.ts";
-import { pfFormat51f } from "../../../src/core/progs/pr_print.ts";
-import "../../../src/core/server/sv_phys.ts";
-import "../../../src/core/host/host.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
+import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
+import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
+import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
+import { pfFormat51f } from "../../../src/vm/value_print.ts";
+import "../../../src/server/sv_phys.ts";
+import "../../../src/server/host_frame.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const { OFS_PARM1 } = await import("../../../src/core/progs/pr_comp.ts");
-const progs = await import("../../../src/core/progs/progs.ts");
-const server = await import("../../../src/core/server/server.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
+await import("../../../src/render/world_surfaces.ts");
+const print = await import("../../../src/console/print.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../src/net/msg_io.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const { OFS_PARM1 } = await import("../../../src/vm/opcodes.ts");
+const progs = await import("../../../src/vm/progs.ts");
+const server = await import("../../../src/host/server_defs.ts");
+const { cl } = await import("../../../src/client/session.ts");
 const { svc_localsound } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 const { clParseServerMessage } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const {
   comAddPakSequence,
   comFindFile,
   comSetLazyPakSize,
-} = await import("../../../src/core/pak/pak.ts");
+} = await import("../../../src/fs/game_files.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
-  "../../../src/core/pak/pak_readers.ts"
+  "../../../src/fs/readers.ts"
 );
-const { ss_loading } = await import("../../../src/core/server/server.ts");
+const { ss_loading } = await import("../../../src/host/server_defs.ts");
 
 function configureTarget(ent, origin, team) {
   ent.v.origin.set(origin);
@@ -356,7 +358,7 @@ Deno.test("SV_FindTouchedLeafs_flat matches the object-tree walk", () => {
 // server sends svc_localsound to one client, which plays the sound locally.
 const printed = [];
 
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -401,7 +403,7 @@ function localsound(entnum, sample, left = null) {
     svs.maxclients = 2;
     svs.clients = [new server.Client(), new server.Client()];
     for (const client of svs.clients) {
-      common.szAlloc(client.message, 16);
+      sizebuf.szAlloc(client.message, 16);
       if (left !== null) {
         client.message.cursize = client.message.maxsize - left;
       }
@@ -498,13 +500,13 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
 
     // a precached sound: sLocalSound returns at once, as sound isn't started
     cl.soundPrecache[2] = { name: "items/r_item1.wav" };
-    common.szClear(net_framing.netMessage);
-    common.msgWriteByte(net_framing.netMessage, svc_localsound);
-    common.msgWriteByte(net_framing.netMessage, 0);
-    common.msgWriteByte(net_framing.netMessage, 2);
-    common.msgWriteByte(net_framing.netMessage, svc_localsound);
-    common.msgWriteByte(net_framing.netMessage, 0);
-    common.msgWriteByte(net_framing.netMessage, 3);
+    sizebuf.szClear(net_framing.netMessage);
+    msgIo.msgWriteByte(net_framing.netMessage, svc_localsound);
+    msgIo.msgWriteByte(net_framing.netMessage, 0);
+    msgIo.msgWriteByte(net_framing.netMessage, 2);
+    msgIo.msgWriteByte(net_framing.netMessage, svc_localsound);
+    msgIo.msgWriteByte(net_framing.netMessage, 0);
+    msgIo.msgWriteByte(net_framing.netMessage, 3);
     printed.length = 0;
     clParseServerMessage();
     assertEqual(msgState.msgReadCount, 6, "read both messages");
@@ -519,9 +521,9 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
 });
 
 // QuakeC's precache_model loads a brush model synchronously, so a lazily
-// opened pak must have fetched it at load (pak.ts comPakEntryIsDeferred):
+// opened pak must have fetched it at load (game_files.ts comPakEntryIsDeferred):
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears. The model is a room
-// from the base's builder (base/gen/room.js), big enough to pass 32k: the
+// from the base's builder (content/base/gen/room.js), big enough to pass 32k: the
 // base's own maps are smaller.
 const PF_PRECACHE_MODEL = 20;
 
@@ -698,8 +700,8 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     sv.worldmodel = modForName(ROOM, true);
     sv.modelPrecache = [""];
     sv.models = [null];
-    const signon = new common.SizeBuf();
-    common.szAlloc(signon, 4000);
+    const signon = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(signon, 4000);
     sv.signon = signon;
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;
@@ -1407,8 +1409,8 @@ Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
   try {
     const globals = new Float32Array(64);
     qcvm.prGlobalsFloat = globals;
-    const datagram = new common.SizeBuf();
-    common.szAlloc(datagram, 256);
+    const datagram = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(datagram, 256);
     serverContext.sv = { datagram };
 
     // parms are three globals apart, from 4
@@ -1419,22 +1421,22 @@ Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
     globals[16] = 15;
     rain();
 
-    const expected = new common.SizeBuf();
-    common.szAlloc(expected, 256);
-    common.msgWriteByte(expected, 23); // svc_temp_entity
-    common.msgWriteByte(expected, 55); // TEDP_PARTICLERAIN
+    const expected = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(expected, 256);
+    msgIo.msgWriteByte(expected, 23); // svc_temp_entity
+    msgIo.msgWriteByte(expected, 55); // TEDP_PARTICLERAIN
     for (const c of [-64, -32, 100, 64, 32, 200, 0, 0, -600]) {
-      common.msgWriteCoord(expected, c);
+      msgIo.msgWriteCoord(expected, c);
     }
-    common.msgWriteShort(expected, 65535);
-    common.msgWriteByte(expected, 15);
+    msgIo.msgWriteShort(expected, 65535);
+    msgIo.msgWriteByte(expected, 15);
     assertEqual(
       datagram.data.subarray(0, datagram.cursize).join(","),
       expected.data.subarray(0, expected.cursize).join(","),
       "message",
     );
 
-    common.szClear(datagram);
+    sizebuf.szClear(datagram);
     globals[13] = 0;
     rain();
     assertEqual(datagram.cursize, 0, "a count below 1 sends nothing");

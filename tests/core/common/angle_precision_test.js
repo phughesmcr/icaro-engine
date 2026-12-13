@@ -13,18 +13,17 @@ import {
   msgReadAngle,
   msgReadAngle16,
   msgReadByte,
-  msgWriteAngle,
-  msgWriteAngle16,
-  szClear,
-} from "../../../src/core/common/common.ts";
-import { clSendMove } from "../../../src/core/client/cl_input.ts";
-import { clQuantizeAngle } from "../../../src/core/client/cl_pred.ts";
-import { cl, cls } from "../../../src/core/client/client.ts";
-import { MAX_NET_DRIVERS, netDrivers } from "../../../src/core/net/net.ts";
+} from "../../../src/net/msg.ts";
+import { msgWriteAngle, msgWriteAngle16 } from "../../../src/net/msg_io.ts";
+import { szClear } from "../../../src/net/sizebuf.ts";
+import { clSendMove } from "../../../src/client/input.ts";
+import { clQuantizeAngle } from "../../../src/client/predict/cl_pred.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";
 import { clc_move } from "../../../src/games/shared/protocol.ts";
-import { svReadClientMove } from "../../../src/core/server/sv_user.ts";
+import { svReadClientMove } from "../../../src/server/player.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 
 // Difference between two angles, wrapped into [-180, 180)
 function angleDiff(a, b) {

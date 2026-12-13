@@ -7,9 +7,11 @@ Three.js's `WebGPURenderer` with a WebGL2 fallback. Loading models is on
 
 ## In the code
 
-- `src/render/`: `gl_*.ts`, `r_part*.ts`; `src/app/render_browser.ts`.
-- `src/core/draw/`: 2D drawing, images, fog and WAD files.
-- `src/core/client/part_*.ts`: scripted particles.
+- `src/render/`: the three.js renderer; `frontend/` is what core fills it with;
+  `apps/web/src/render_browser.ts`.
+- `src/ui/`: 2D drawing (`draw.ts`, `draw2d.ts`); `src/fs/wad.ts` and
+  `src/sim/model/image.ts`.
+- `src/fx/`: scripted particles.
 - Tests: `tests/render/`, `tests/core/draw/`, `tests/core/client/part_*`.
 
 ## References
@@ -90,7 +92,7 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 | --- | --- | --- |
 | Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969, #972, #976, #979, #980, #983 |
 | FTE's stains on world surfaces (`r_stains`) | done | #970 |
-| `BatchedMesh`'s private members in one adapter, checked at `rInit` (`three_batched_mesh.ts`) | done | #1003 |
+| `BatchedMesh`'s private members in one adapter, checked at `rInit` (`batched_mesh.ts`) | done | #1003 |
 | 2D on the GPU (`Draw2D`): the HUD, menus, console and CSQC 2D builtins as one command list, drawn in an orthographic pass into the game canvas, or in WebXR into a target the HUD quad shows. Step 1, the list, atlas and pass behind `r_draw2d`: done (#1024). Step 2, `r_draw2d` defaults to 1: done (#1027). Step 3, `?scale=`, `r_scale` and `vid_dynres` render the 3D view into a smaller target (Ironwail `r_scale`) and the canvas keeps its size: done (#1029). Step 4, the XR HUD from a render target, the menu pointer surface on the game canvas, and the Canvas 2D overlay, `draw_tint.ts`, `canvas2d.ts` and `r_draw2d` removed: done (#1038). Not checked on a real headset or a real low-end device | done | #1024 |
 | A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
 

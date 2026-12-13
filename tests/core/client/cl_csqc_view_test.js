@@ -1,4 +1,4 @@
-// The view a client program draws with (cl_csqc_view.ts): the refdef its
+// The view a client program draws with (view.ts): the refdef its
 // properties make, and project and unproject, after Quakespasm-Spiked's
 // PF_cl_computerefdef, PF_cl_project and PF_cl_unproject.
 
@@ -14,15 +14,12 @@ import {
   csqcViewScale,
   csqcViewSetDarkplaces,
   csqcViewUnproject,
-} from "../../../src/core/client/cl_csqc_view.ts";
-import { fogGetState, fogUpdate } from "../../../src/core/draw/gl_fog.ts";
-import { rRefdef } from "../../../src/core/draw/render.ts";
-import { clVisedicts } from "../../../src/core/client/client.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
-import {
-  EFLAGS_VIEWMODEL,
-  Entity,
-} from "../../../src/core/common/engine_defs.ts";
+} from "../../../src/client/csqc/view.ts";
+import { fogGetState, fogUpdate } from "../../../src/render/frontend/fog.ts";
+import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { clVisedicts } from "../../../src/client/session.ts";
+import { clState } from "../../../src/client/client_state.ts";
+import { EFLAGS_VIEWMODEL, Entity } from "../../../src/sim/engine_defs.ts";
 
 /** fn with the program's view set; the rest as clearscene leaves it */
 function withView({ origin = [0, 0, 0], angles = [0, 0, 0], ...props }, fn) {

@@ -1,9 +1,9 @@
 // A client program built against FTE's or DarkPlaces' CSQC header
-// (src/core/progs/pr_layout.ts): its system globals and fields are where its
+// (src/vm/layout.ts): its system globals and fields are where its
 // compiler put them, and the engine finds them by name.
 
 import { assert, assertEqual, assertThrows } from "../../support/assert.js";
-import * as common from "../../../src/core/common/common.ts";
+import * as common from "../../../src/console/print.ts";
 import {
   ev_entity,
   ev_field,
@@ -17,30 +17,30 @@ import {
   OP_STORE_ENT,
   OP_STORE_F,
   OP_STOREP_F,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   edAlloc,
   edFindFieldOffset,
   edFindFunction,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../../src/core/progs/pr_edict.ts";
-import { pfFixme } from "../../../src/core/progs/pr_builtins.ts";
-import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
-import { pfSleep, prThreadsRun } from "../../../src/core/progs/pr_thread.ts";
+} from "../../../src/vm/edict.ts";
+import { pfFixme } from "../../../src/vm/pr_builtins.ts";
+import { prExecuteProgram } from "../../../src/vm/exec.ts";
+import { pfSleep, prThreadsRun } from "../../../src/vm/thread.ts";
 import {
   prHeaderKind,
   PROGHEADER_CRC_DP_CSQC,
   PROGHEADER_CRC_FTE_CSQC,
-} from "../../../src/core/progs/pr_layout.ts";
-import { prEdictToProg, prProfile } from "../../../src/core/progs/progs.ts";
+} from "../../../src/vm/layout.ts";
+import { prEdictToProg, prProfile } from "../../../src/vm/progs.ts";
 import {
   clQcvm,
   prClearProgs,
   prSwitchQCVM,
   qcvm,
-} from "../../../src/core/progs/progs_state.ts";
-import { ENTVARS_COUNT } from "../../../src/core/server/progdefs.ts";
+} from "../../../src/vm/progs_state.ts";
+import { ENTVARS_COUNT } from "../../../src/vm/progdefs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 
 const printed = [];

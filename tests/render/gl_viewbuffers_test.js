@@ -1,8 +1,8 @@
-// src/render/gl_viewbuffers.ts: unpacking the read-back target. The pass itself
+// src/render/view_buffers.ts: unpacking the read-back target. The pass itself
 // needs a GPU (the browser check covers it).
 
 import { assert } from "../support/assert.js";
-import { rUnpackViewBuffers } from "../../src/render/gl_viewbuffers.ts";
+import { rUnpackViewBuffers } from "../../src/render/view_buffers.ts";
 
 // 2x2 RGBA floats: R depth, G label, rows in reading order
 const PIXELS = new Float32Array([
