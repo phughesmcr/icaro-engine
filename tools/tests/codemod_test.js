@@ -5,7 +5,8 @@ import { assertEqual } from "../../tests/support/assert.js";
 const CHECK = `
 import { assertEqual } from "./tests/support/assert.js";
 const assertEquals = (a, b) => assertEqual(JSON.stringify(a), JSON.stringify(b), JSON.stringify(a));
-import { createMover, rewrite } from "./tools/migrate/rewrite.ts";
+import { barrelHomes, splitBarrel } from "./tools/migrate/barrel.ts";
+import { createMover, rewrite, rewriteDoc } from "./tools/migrate/rewrite.ts";
 
 const files = [
   "base/gen/gfx.js",
@@ -76,6 +77,53 @@ assertEquals(
   ).text,
   "apps/web/dist/\\napps/room-server/cert.pem\\ncontent/base/** -text\\n",
 );
+// the barrel's importers take each name from its module
+const barrel = "src/host/engine_init.ts";
+const homes = barrelHomes(
+  barrel,
+  'export { SizeBuf } from "../net/sizebuf.ts";\\nexport { msgReadByte } from "../net/msg.ts";\\n',
+);
+const split = (...lines) =>
+  splitBarrel(
+    "tests/a_test.js",
+    lines.join("\\n"),
+    barrel,
+    homes,
+    new Set(["comInit"]),
+  ).split("\\n");
+const from = '"../src/host/engine_init.ts"';
+assertEquals(
+  split(
+    "import { comInit, SizeBuf } from " + from + ";",
+    "const common = await import(" + from + ");",
+    "common.msgReadByte(new common.SizeBuf());",
+  ),
+  [
+    'import { comInit } from "../src/host/engine_init.ts";',
+    'import { SizeBuf } from "../src/net/sizebuf.ts";',
+    'const msg = await import("../src/net/msg.ts");',
+    'const sizebuf = await import("../src/net/sizebuf.ts");',
+    "msg.msgReadByte(new sizebuf.SizeBuf());",
+  ],
+);
+let refused = "";
+try {
+  split("import * as c from " + from + ";", "use(c);");
+} catch (error) {
+  refused = error.message;
+}
+assertEquals(refused, "barrel: tests/a_test.js: c is used as a value");
+// documents: only the file paths in code spans
+const doc = rewriteDoc(
+  "\`server/a.ts:7\` and \`server/*.ts\`, not server/a.ts",
+  { file: (path) => path.replace("server/", "apps/room-server/") },
+  new Set(["server/a.ts"]),
+  new Set(),
+);
+assertEquals(doc, {
+  text: "\`apps/room-server/a.ts:7\` and \`server/*.ts\`, not server/a.ts",
+  left: ["server/"],
+});
 `;
 
 Deno.test("codemod rewrites specifiers, path strings and config", async () => {

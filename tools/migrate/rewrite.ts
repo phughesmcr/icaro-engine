@@ -373,3 +373,34 @@ export function rewrite(
 
   return apply(text, edits, []);
 }
+
+/** A path in prose, up to a suffix such as `:12`, a glob or a brace. */
+const DOC_PATH =
+  /(?<![\w.\/@-])(?:src|server|lobby|web|gamedata|base)\/(?:[\w.\/-]*[\w\/])?/g;
+
+/**
+ * Markdown with each inline code span's file paths moved. A path that is not a
+ * file's (a folder, a glob, a gone file) or whose file is split stays, and is
+ * reported.
+ */
+export function rewriteDoc(
+  text: string,
+  mover: Mover,
+  files: ReadonlySet<string>,
+  split: ReadonlySet<string>,
+): { text: string; left: string[] } {
+  const left: string[] = [];
+  const out = text.replace(
+    /`[^`\n]+`/g,
+    (span) =>
+      span.replace(DOC_PATH, (path, at: number) => {
+        const glob = /^[*{<]/.test(span.slice(at + path.length));
+        if (!glob && files.has(path) && !split.has(path)) {
+          return mover.file(path);
+        }
+        left.push(path);
+        return path;
+      }),
+  );
+  return { text: out, left };
+}

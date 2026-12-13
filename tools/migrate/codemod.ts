@@ -9,13 +9,22 @@
 //
 //   deno run -A tools/migrate/codemod.ts --dry-run [--keep]
 //
-// The SPLITS in graph.ts are not applied: the map moves whole files.
+// Of the SPLITS in graph.ts it applies the two of common.ts (barrel.ts); the
+// map moves every other file whole.
 
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { barrelHomes, emptyBarrel, splitBarrel } from "./barrel.ts";
+import { SPLITS } from "./graph.ts";
 import type { PathRow } from "./path_map.ts";
 import { PATCHES } from "./patches.ts";
-import { createMover, type Mover, rewrite, type TextKind } from "./rewrite.ts";
+import {
+  createMover,
+  type Mover,
+  rewrite,
+  rewriteDoc,
+  type TextKind,
+} from "./rewrite.ts";
 
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|jsx)$/;
 const CONFIG =
@@ -41,6 +50,10 @@ const ONE_SHOT = [
   /^tools\/migrate\//,
   /^tools\/tests\/(path_map|codemod)_test\.js$/,
 ];
+/** Documents whose paths move too. The others record the move, or are old. */
+const DOCS = /^docs\/.*\.md$/;
+const DOCS_AS_WRITTEN =
+  /^docs\/(archive\/|design\/structure-(review-2026-12|migration-plan)\.md$)/;
 /** What `deno check` covers, before and after. */
 export const CHECK_BEFORE = [
   "src",
@@ -210,7 +223,12 @@ function denoJson(text: string, files: string[], mover: Mover): string {
     return not + (path.startsWith("./") ? "./" : "") + mover.path(bare) +
       (path.endsWith("/") ? "/" : "");
   };
-  const list = (values: string[]) => [...new Set(values.map(entry))];
+  // this tool's own entries go with it
+  const list = (values: string[]) => [
+    ...new Set(
+      values.filter((v) => !ONE_SHOT.some((re) => re.test(v))).map(entry),
+    ),
+  ];
   const command = (value: string) =>
     rewrite("deno.json", value, "config", mover).text;
 
@@ -231,6 +249,7 @@ function denoJson(text: string, files: string[], mover: Mover): string {
   const vendor = "web/static/vendor/";
   config.lint.exclude = list([...config.lint.exclude, vendor]);
   config.fmt.exclude = list([...config.fmt.exclude, vendor]);
+  delete config.imports["ts-morph"];
   for (const [name, value] of Object.entries(config.imports)) {
     config.imports[name] = command(value as string);
   }
@@ -268,7 +287,9 @@ function denoJson(text: string, files: string[], mover: Mover): string {
     const sets = permission as Record<string, unknown>;
     for (const [name, value] of Object.entries(sets)) {
       if ((name === "read" || name === "run") && Array.isArray(value)) {
-        sets[name] = value.map(command);
+        // only the map's own tests ran git
+        const kept = name === "run" ? value.filter((v) => v !== "git") : value;
+        sets[name] = kept.map(command);
       }
     }
   }
@@ -283,6 +304,10 @@ export interface ApplyResult {
   specifiers: number;
   /** Changed strings and path tokens, `file: before -> after`. */
   others: string[];
+  /** Files that took names from common.ts's barrel. */
+  barrel: number;
+  /** Paths in the documents left as written, `file: path`. */
+  docsLeft: string[];
 }
 
 function patch(path: string, text: string): string {
@@ -326,18 +351,27 @@ export async function applyMap(
     moved: 0,
     specifiers: 0,
     others: [],
+    barrel: 0,
+    docsLeft: [],
   };
+  const tracked = new Set(files);
+  const split = new Set(SPLITS.map((s) => s.from));
 
   const writes = new Map<string, string>();
   for (const path of files) {
     // an untouched file takes its patches and nothing else
     const untouched = UNTOUCHED.some((re) => re.test(path));
-    if (untouched && PATCHES.every((p) => p.file !== path)) continue;
+    const doc = DOCS.test(path) && !DOCS_AS_WRITTEN.test(path);
+    if (untouched && !doc && PATCHES.every((p) => p.file !== path)) continue;
     const bytes = await Deno.readFile(join(root, path));
     if (bytes.includes(0)) continue;
     const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
     let out: string;
-    if (untouched) {
+    if (doc) {
+      const done = rewriteDoc(text, mover, tracked, split);
+      result.docsLeft.push(...done.left.map((left) => `${path}: ${left}`));
+      out = done.text;
+    } else if (untouched) {
       out = text;
     } else if (path === "deno.json") {
       out = denoJson(text, files, mover);
@@ -404,6 +438,12 @@ export async function applyMap(
     }
   }
 
+  result.barrel = await removeBarrel(root, files, mover);
+  // prunes what only this tool imported from the lockfile
+  if (files.includes("deno.lock")) {
+    run(root, "deno", ["install", "--quiet"]);
+  }
+
   run(root, "git", ["add", "-A"]);
   const format = run(root, "git", [
     "diff",
@@ -411,10 +451,45 @@ export async function applyMap(
     "--name-only",
     "--diff-filter=AMR",
     "-z",
-  ]).split("\0").filter((f) => /\.(ts|js|json|jsonc)$/.test(f));
+  ]).split("\0").filter((f) => /\.(ts|js|json|jsonc|md)$/.test(f));
   run(root, "deno", ["fmt", "--quiet", "--permit-no-files", ...format]);
   run(root, "git", ["add", "-A"]);
   return result;
+}
+
+/**
+ * Points the barrel's importers at the declaring modules and empties it.
+ * Returns how many files changed.
+ */
+async function removeBarrel(
+  root: string,
+  files: string[],
+  mover: Mover,
+): Promise<number> {
+  const old = "src/core/common/common.ts";
+  if (!files.includes(old)) return 0;
+  const barrel = mover.file(old);
+  const source = await Deno.readTextFile(join(root, barrel));
+  const homes = barrelHomes(barrel, source);
+  homes.set("comParse", mover.file("src/core/common/parse.ts"));
+  const own = new Set(["comInit", "comCheckRegistered"]);
+  const name = barrel.slice(barrel.lastIndexOf("/") + 1);
+  let changed = 0;
+  for (const from of files) {
+    const path = mover.file(from);
+    if (
+      path === barrel || !SOURCE.test(path) ||
+      ONE_SHOT.some((re) => re.test(path))
+    ) continue;
+    const text = await Deno.readTextFile(join(root, path));
+    if (!text.includes(name)) continue;
+    const out = splitBarrel(path, text, barrel, homes, own);
+    if (out === text) continue;
+    await Deno.writeTextFile(join(root, path), out);
+    changed++;
+  }
+  await Deno.writeTextFile(join(root, barrel), emptyBarrel(barrel, source));
+  return changed;
 }
 
 // --- dry run ---------------------------------------------------------------
@@ -472,6 +547,14 @@ async function dryRun(repo: string, keep: boolean): Promise<boolean> {
         `${result.specifiers} specifiers, ${result.others.length} other ` +
         `paths (${join(tmp, "rewrites.txt")})`,
     );
+    await Deno.writeTextFile(
+      join(tmp, "docs-left.txt"),
+      result.docsLeft.join("\n") + "\n",
+    );
+    console.log(
+      `barrel: ${result.barrel} importers; docs: ${result.docsLeft.length} ` +
+        `paths left (${join(tmp, "docs-left.txt")})`,
+    );
     run(tree, "git", [
       "commit",
       "--quiet",
@@ -508,5 +591,6 @@ if (import.meta.main) {
     console.log("usage: codemod.ts --dry-run [--keep]");
     Deno.exit(2);
   }
-  await dryRun(Deno.cwd(), Deno.args.includes("--keep"));
+  const ok = await dryRun(Deno.cwd(), Deno.args.includes("--keep"));
+  if (ok === false) Deno.exit(1);
 }

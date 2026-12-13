@@ -562,4 +562,41 @@ export const PATCHES: Patch[] = [
     find: '" MiB in web/dist/ (build "',
     replace: '" MiB in apps/web/dist/ (build "',
   },
+  // the barrel goes (barrel.ts) and comParse takes its default with it
+  {
+    file: "src/core/common/common.ts",
+    find:
+      ` * Core common utilities facade re-exporting high-fan-in \`sizebuf.ts\`,
+ * \`parse.ts\`, \`con_print.ts\`, \`msg.ts\`/\`msg_io.ts\`, and \`com_args.ts\`
+ * primitives, plus \`comParse\`, \`comInit\`, and \`comCheckRegistered\`.`,
+    replace:
+      ` * Engine start-up: \`comInit\`'s cvars and the registered-version check.`,
+  },
+  {
+    file: "src/core/common/parse.ts",
+    find: `import type { ParseState } from "./tokenize_state.ts";`,
+    replace:
+      `import { type ParseState, parseState } from "./tokenize_state.ts";`,
+  },
+  {
+    file: "src/core/common/parse.ts",
+    find: ` * remaining unparsed tail, or \`null\` at EOF.
+ */
+export function comParse(
+  data: string | null | undefined,
+  state: ParseState,`,
+    replace:
+      ` * remaining unparsed tail, or \`null\` at EOF. \`state\` defaults to the ambient
+ * \`parseState\`.
+ * @see WinQuake/common.c COM_Parse
+ */
+export function comParse(
+  data: string | null | undefined,
+  state: ParseState = parseState,`,
+  },
+  {
+    file: "src/core/common/parse_state.ts",
+    find: `shared by \`comParse\` (\`common.ts\`).`,
+    replace: `shared by \`comParse\` (\`tokenize.ts\`).`,
+  },
 ];

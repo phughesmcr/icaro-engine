@@ -28,6 +28,8 @@ import {
 } from "../../../src/platform/browser/host_hidden.ts";
 import { dynresState } from "../../../src/render/vid_dynres.ts";
 import { SizeBuf, szAlloc } from "../../../src/core/common/common.ts";
+// registers hostHiddenPort's message writers
+import "../../../src/core/common/msg.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
 import { svs } from "../../../src/core/server/server.ts";
 import {
