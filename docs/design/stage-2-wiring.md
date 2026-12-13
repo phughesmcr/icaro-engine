@@ -433,13 +433,20 @@ Tests and `tools/bench` still have to match, but they miss most of this:
    root passing `xDefaults.member` where a provider exists.
 2. **Wiring snapshot**, `tools/wiring_snapshot.ts`, committed in PR 1, for
    every PR and reviewer.
-   - It imports the record modules alone and copies each record: the
+   - It runs each root in its own Deno process, with DOM stubs: module state
+     is per process.
+   - It first imports the record modules alone and copies each record: the
      defaults. None of them pulls in a provider today.
-   - It then imports what a root imports today, or calls its wiring.
+   - It then imports what a root imports today, or calls its wiring, and reads
+     the records. Only after that does it import the rest of `src/` to name
+     the values, so naming adds no wiring the root lacks.
    - Each member is compared by identity (`===`), not by `fn.name`, which an
      inline default shares with its key. It prints `default`, `module#export`
      for the export that is `===` the value, or `inline`. That covers data
      members (`cl`, `cls`, `movevars`, cvars, `svs`).
+   - One provided value equals its default and prints `default` either way:
+     `input_port`'s `ca_connected` (2). The type still forces it into the
+     install call, and a missed install leaves the right value.
    - Hook lists (context-restored, menu pages) are printed in order.
    - Records that are private today (the drivers, the hook lists, the model
      loaders) get a read-only export in PR 1. Each new record is added to the

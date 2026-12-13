@@ -98,8 +98,14 @@ AGENTS.md's layout rules are updated in the same PR.
 
 ## Stage 2: explicit wiring (mechanical)
 
-Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md). The bullets
-below are the aim; where stage 2 deviates:
+Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md). The aim:
+
+- Each app gets one `compose.ts` that builds its systems and passes them in.
+- Remove `serverContext`, the `input_port` bag, `r_bind`, the 35
+  register-on-import calls, and DOM use at import time in `src/`.
+- After that, the layer check rejects back-edges inside the engine.
+
+Stage 2 deviates from the aim in these ways:
 
 - Shared wiring lives in `src/wire/`. `apps/web` has two compose files (page
   and Worker); `apps/lobby` and `apps/edge` have none.
@@ -110,11 +116,6 @@ below are the aim; where stage 2 deviates:
   `fx/`. `ui/` and `fx/` may import `client/`. `sim/`, `vm/` and `server/`
   importing `host/`, and the cycles among `console/`, `net/`, `fs/` and
   `host/`, are not rejected yet.
-
-- Each app gets one `compose.ts` that builds its systems and passes them in.
-- Remove `serverContext`, the `input_port` bag, `r_bind`, the 35
-  register-on-import calls, and DOM use at import time in `src/`.
-- After that, the layer check rejects back-edges inside the engine.
 
 ## Stage 3: split god modules (mechanical)
 
