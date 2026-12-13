@@ -40,6 +40,13 @@ import {
   type AudioSoundPort,
 } from "../platform/ports/audio_port.ts";
 import {
+  hostHiddenDefaults,
+  type HostHiddenDynres,
+  hostHiddenInstall,
+} from "../platform/ports/host_hidden_port.ts";
+import { msgWriteByte, msgWriteString } from "../net/msg_io.ts";
+import { svs } from "../host/server_defs.ts";
+import {
   storageInstall,
   userdataDefaults,
   type UserdataDriver,
@@ -58,6 +65,7 @@ export type ClientPorts =
   >
   & {
     userdata: UserdataDriver;
+    hostHidden: HostHiddenDynres;
     audio: AudioSoundPort;
     /** null without a music driver */
     music: AudioDriver | null;
@@ -70,6 +78,7 @@ export const noClientPorts: ClientPorts = {
   openMainMenu: netDefaults.openMainMenu,
   giveUpReconnect: netDefaults.giveUpReconnect,
   userdata: userdataDefaults,
+  hostHidden: hostHiddenDefaults,
   audio: audioDefaults,
   music: null,
 };
@@ -113,6 +122,16 @@ export function wireServerPorts(client: ClientPorts): void {
     gameDirs: hostGameDirs,
   });
   userdataInstall(client.userdata);
+  hostHiddenInstall({
+    conPrintf: consolePrintf,
+    msgWriteByte,
+    msgWriteString,
+    svs,
+    svcPrint: hostHiddenDefaults.svcPrint,
+    dynresResetTiming: client.hostHidden.dynresResetTiming,
+    dynresState: client.hostHidden.dynresState,
+    dynresSteps: client.hostHidden.dynresSteps,
+  });
   audioInstall({
     ...client.audio,
     gameDirPakFile: comGameDirPakFile,

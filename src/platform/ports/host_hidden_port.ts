@@ -1,11 +1,10 @@
 // Origin: Icaro
 // Host-hidden port: core and game hooks for browser host_hidden.ts
 // (docs/archive/architecture-plan-2026-11.md step 11, P5).
-// The registered hooks live on hostHiddenPort, once.
+// The realm's wiring (src/wire/) installs them on hostHiddenPort, once.
 
 import { sysPrintf } from "../sys.ts";
 import type { SizeBufLike } from "../../net/framing.ts";
-import { portRegister } from "./port_register.ts";
 
 /** The dynamic resolution controller's state (dynamic_resolution.ts dynresNewState) */
 export interface DynResStateLike {
@@ -55,7 +54,7 @@ interface HostHiddenServerLike {
   clients: HostHiddenClientLike[];
 }
 
-interface HostHiddenPort {
+export interface HostHiddenPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   msgWriteByte: (sb: SizeBufLike, c: number) => void;
   msgWriteString: (sb: SizeBufLike, s: string | null | undefined) => void;
@@ -73,7 +72,13 @@ interface HostHiddenPort {
 
 // HOST_HIDDEN PORT (core/game hooks for browser host_hidden.ts)
 
-export const hostHiddenPort: HostHiddenPort = {
+/** The dynamic resolution members, which only a page's wiring provides */
+export type HostHiddenDynres = Pick<
+  HostHiddenPort,
+  "dynresResetTiming" | "dynresState" | "dynresSteps"
+>;
+
+export const hostHiddenDefaults: Readonly<HostHiddenPort> = Object.freeze({
   conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   msgWriteByte: (_sb: SizeBufLike, _c: number) => {},
   msgWriteString: (_sb: SizeBufLike, _s: string | null | undefined) => {},
@@ -101,8 +106,16 @@ export const hostHiddenPort: HostHiddenPort = {
     probeAt: 0,
   },
   dynresSteps: [1],
-};
+});
 
-export function hostHiddenRegisterPort(hooks: Partial<HostHiddenPort>): void {
-  portRegister(hostHiddenPort, hooks);
+export const hostHiddenPort: HostHiddenPort = { ...hostHiddenDefaults };
+
+/**
+ * Installs the port, all but `tellJoiners`, which server_worker_link.ts sets
+ * while a room is shared.
+ */
+export function hostHiddenInstall(
+  port: Omit<HostHiddenPort, "tellJoiners">,
+): void {
+  Object.assign(hostHiddenPort, port);
 }

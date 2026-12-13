@@ -52,8 +52,9 @@ const ROOTS: Readonly<Record<string, Root>> = {
     path: "apps/room-server/game_server.ts",
     compose: async () => {
       const { quakeGame } = await import("../src/games/quake/game.ts");
-      (await import("../apps/room-server/compose.ts"))
-        .composeRoomServer(quakeGame);
+      const room = await import("../apps/room-server/compose.ts");
+      room.composeRoomConsoleLog(".");
+      room.composeRoomServer(quakeGame);
     },
   },
   headless: {
