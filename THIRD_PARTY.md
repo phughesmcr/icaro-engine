@@ -286,11 +286,11 @@ package.
   `apps/room-server/tests/dedicated_server_graph_test.js`. Licence:
   [MIT](https://github.com/babel/babel/blob/v8.1.3/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
-- **Deno 2.9.8 and the room image's base.** The image built from
+- **Deno 2.9.9 and the room image's base.** The image built from
   [apps/room-server/Dockerfile](apps/room-server/Dockerfile) starts from
-  `denoland/deno:debian-2.9.8`, so whoever publishes that image also ships Deno,
+  `denoland/deno:debian-2.9.9`, so whoever publishes that image also ships Deno,
   tini and Debian packages. Licences: Deno
-  [MIT](https://github.com/denoland/deno/blob/v2.9.8/LICENSE.md), tini
+  [MIT](https://github.com/denoland/deno/blob/v2.9.9/LICENSE.md), tini
   [MIT](https://github.com/krallin/tini/blob/master/LICENSE), and each Debian
   package its own (`/usr/share/doc/*/copyright` in the image). **Not
   confirmed:** the licences of the components built into the Deno binary.
