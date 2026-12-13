@@ -199,7 +199,8 @@ Deno.test("dev browser: the page must mount the base's pak and the game", () => 
   );
 });
 
-Deno.test("dev browser: a session starts its server", async () => {
+/** Runs the backend's --server mode, which starts a session's Vite, on ref */
+async function startsServer(ref, timeout) {
   const root = new URL("../../", import.meta.url);
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-browser-" });
   try {
@@ -211,11 +212,11 @@ Deno.test("dev browser: a session starts its server", async () => {
       args[2],
     );
     const out = await new Deno.Command(command, {
-      args: [...args, "--server"],
+      args: [...args, "--server", ...(ref === null ? [] : [ref])],
       cwd: fileURLToPath(root),
       stdout: "piped",
       stderr: "piped",
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(timeout),
     }).output();
     const stdout = new TextDecoder().decode(out.stdout);
     const stderr = new TextDecoder().decode(out.stderr);
@@ -231,4 +232,13 @@ Deno.test("dev browser: a session starts its server", async () => {
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
+}
+
+Deno.test("dev browser: a session starts its server", async () => {
+  await startsServer(null, 90_000);
+});
+
+// HEAD, which a shallow CI checkout has; the export installs its own modules
+Deno.test("dev browser: a session with a ref starts its server", async () => {
+  await startsServer("HEAD", 300_000);
 });

@@ -155,7 +155,7 @@ deno task client-build
 ```
 
 ```bash
-cd web/worker && npx wrangler deploy
+cd web/worker && deno task wrangler deploy
 ```
 
 Each deploy uploads only files that changed. Players get the new version on

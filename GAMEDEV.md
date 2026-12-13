@@ -171,7 +171,7 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
 
 ## Ship it
 
-- **Web**: `deno task client-build-game <game>`, then `npx wrangler deploy`
+- **Web**: `deno task client-build-game <game>`, then `deno task wrangler deploy`
   from `web/worker/`, to the user's own Cloudflare account
   ([web/worker/README.md](web/worker/README.md), "A fork's game
   directory"). The build ships Icaro's two paks, built from `base/`, and the

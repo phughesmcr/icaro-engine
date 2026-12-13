@@ -181,15 +181,15 @@
     },
     "dev-run": {
       "description": "Drive the engine from a short script. The default export gets open; a session (map, cmd, step, eval, dev, log) is an engine in its own process, headless or in Playwright (--backend browser, with shot and stats).",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno,node tools/dev/run.ts"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno tools/dev/run.ts"
     },
     "dev-tour": {
       "description": "Load each named map, or every map, of --base and --game, headless or --browser, and fail on errors.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node tools/dev/tour.ts"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno tools/dev/tour.ts"
     },
     "dev-compare": {
       "description": "A capture script's shots on a commit (--ref) and the working tree, on both renderers.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,node,git,tar,cp,npm tools/dev/compare.ts"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,git,tar,cp,npm tools/dev/compare.ts"
     },
     "bench-ab": {
       "description": "Run a tools/bench benchmark alternately on a commit (--ref) and the working tree. Fails on a checksum mismatch. Checksums change only when behaviour does.",
@@ -225,7 +225,7 @@
     },
     "dev-mcp": {
       "description": "Stdio MCP server over dev-run's sessions, without eval. Named in .mcp.json.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node tools/dev/dev_mcp.ts"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno tools/dev/dev_mcp.ts"
     },
     "check": {
       "description": "Type-check the engine, servers, tools and typed tests.",
@@ -238,6 +238,10 @@
     "ci": {
       "description": "Format check, test, lint and type-check, in parallel. Must pass before work is done.",
       "dependencies": ["fmt-check", "test", "lint", "check"]
+    },
+    "wrangler": {
+      "description": "Cloudflare's wrangler, run in the folder you are in. Only from a Worker's folder.",
+      "command": "cd \"$INIT_CWD\" && deno run -A --no-config npm:wrangler@4.171.0"
     },
     "worktree-setup": {
       "description": "Set up a new git worktree: link the main checkout's server certs and give it its own node_modules. Once per worktree.",

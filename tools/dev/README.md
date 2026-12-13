@@ -29,7 +29,7 @@ What the script returns is printed (a string as it is, anything else as JSON),
 every session is closed, and a throw exits with status 1. The path is relative
 to where the task was typed; a URL or a network share is refused. The script
 runs with the runner's permissions: read, write, the data folder's variables and
-`--allow-run=deno,node`, no network.
+`--allow-run=deno`, no network.
 
 The same script runs in a browser, on either renderer. Its pages open with
 `?serverworker=0`, so the server runs on the page, where the dev functions and
@@ -178,6 +178,9 @@ under the base (for `librequake`, `<data>/librequake/<game>`; for `icaro`,
 pak or the game directory is missing, so the launcher never downloads one. A
 `ref` with no `package-lock.json` runs `deno install`. An older commit whose
 `package-lock.json` differs from the installed modules runs `npm ci`.
+
+Either is served by the Vite installed in it, under its own `deno.json`, never
+this tree's.
 
 A `ref` must be merge `cf530da` (PR #989, the `core/agent` rename to TypeScript
 names) or later, for `dev-compare` too: the session calls engine functions by

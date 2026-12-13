@@ -39,14 +39,25 @@ import { gzipSync } from "node:zlib";
 
 import { chromium } from "playwright";
 
-/** `deno run` of Vite. The version is deno.json's `vite` import. `--config`
- * keeps that map when cwd is another checkout (a session's ref). */
+/** `deno run` of this checkout's Vite. The version is deno.json's `vite`
+ * import. */
 const VITE_RUN = [
   "run",
   "-A",
   "--config",
   fileURLToPath(new URL("../../deno.json", import.meta.url)),
   "vite",
+];
+
+/** `deno run` of the Vite installed in the cwd, another checkout (a session's
+ * ref or checkout). It takes that checkout's own deno.json: under another,
+ * Vite's package imports don't resolve. `manual` because a commit from before
+ * the Deno toolchain says "nodeModulesDir": "none". */
+const VITE_RUN_THERE = [
+  "run",
+  "-A",
+  "--node-modules-dir=manual",
+  "node_modules/vite/bin/vite.js",
 ];
 
 import { DataDir_Get } from "../../gamedata/data_dir.ts";
@@ -317,8 +328,9 @@ function hasBypassLock(root) {
 
 /** Starts Vite with `dataDir` as its game data folder, keeping its output. */
 function spawnVite(args, dataDir, cwd = ROOT) {
+  const vite = cwd === ROOT ? VITE_RUN : VITE_RUN_THERE;
   const child = {
-    process: spawn(process.execPath, [...VITE_RUN, ...args], {
+    process: spawn(process.execPath, [...vite, ...args], {
       cwd,
       env: { ...process.env, ICARO_DATA: dataDir },
       stdio: ["ignore", "pipe", "pipe"],

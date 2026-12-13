@@ -35,7 +35,7 @@ takes the whole repository for a static site and offers to upload it, any game
 data in `static/` included.
 
 ```bash
-cd lobby/worker && npx wrangler deploy
+cd lobby/worker && deno task wrangler deploy
 ```
 
 The Worker is then at `https://quake.anglezarke.games/mp/lobby`, the lobby the
@@ -53,11 +53,11 @@ credentials, create a TURN key in the Cloudflare dashboard (Realtime, TURN),
 then store its id and API token as secrets:
 
 ```bash
-cd lobby/worker && npx wrangler secret put TURN_KEY_ID
+cd lobby/worker && deno task wrangler secret put TURN_KEY_ID
 ```
 
 ```bash
-cd lobby/worker && npx wrangler secret put TURN_KEY_API_TOKEN
+cd lobby/worker && deno task wrangler secret put TURN_KEY_API_TOKEN
 ```
 
 Credentials go to a session, not a request. The lobby mints them for a client
@@ -90,15 +90,15 @@ memory. It needs the account id and an API token with only **Account
 Analytics: Read**:
 
 ```bash
-cd lobby/worker && wrangler secret put TURN_ANALYTICS_ACCOUNT_ID
+cd lobby/worker && deno task wrangler secret put TURN_ANALYTICS_ACCOUNT_ID
 ```
 
 ```bash
-cd lobby/worker && wrangler secret put TURN_ANALYTICS_API_TOKEN
+cd lobby/worker && deno task wrangler secret put TURN_ANALYTICS_API_TOKEN
 ```
 
 Without both, or when a check fails, there is no TURN: clients get STUN only.
-`wrangler tail` shows each check (`TURN usage: …` or `TURN off: …`).
+`deno task wrangler tail` shows each check (`TURN usage: …` or `TURN off: …`).
 
 ### Usage alert
 
@@ -112,7 +112,7 @@ and, with the `ALERT_WEBHOOK_URL` secret set to an `https` URL, a POST of
 reads:
 
 ```bash
-cd lobby/worker && wrangler secret put ALERT_WEBHOOK_URL
+cd lobby/worker && deno task wrangler secret put ALERT_WEBHOOK_URL
 ```
 
 The check runs only when the lobby is about to mint, so a lobby nobody uses
@@ -216,7 +216,7 @@ blocked address can still list and join. Set it as a secret, which keeps the
 addresses out of the repository:
 
 ```bash
-cd lobby/worker && wrangler secret put BLOCKED_HOSTS
+cd lobby/worker && deno task wrangler secret put BLOCKED_HOSTS
 ```
 
 Setting it deploys the Worker again, which should drop the lobby's sockets
@@ -246,26 +246,26 @@ Players already in a room when the lobby is deployed hold no ticket either: a
 joiner relayed through TURN loses its relay within one TTL (10 minutes) and
 reconnects through the widget.
 Store both from the Cloudflare dashboard's
-widget settings, with an installed Wrangler rather than `npx`, since the
+widget settings, with the pinned Wrangler (`deno task wrangler`), since the
 commands handle secrets:
 
 ```bash
-cd lobby/worker && wrangler secret put TURNSTILE_SITEKEY
+cd lobby/worker && deno task wrangler secret put TURNSTILE_SITEKEY
 ```
 
 ```bash
-cd lobby/worker && wrangler secret put TURNSTILE_SECRET
+cd lobby/worker && deno task wrangler secret put TURNSTILE_SECRET
 ```
 
 The sitekey isn't secret (every visitor's browser gets it); it is stored as one
 only to keep it out of the repository. To turn the check off, delete it:
 
 ```bash
-cd lobby/worker && wrangler secret delete TURNSTILE_SITEKEY
+cd lobby/worker && deno task wrangler secret delete TURNSTILE_SITEKEY
 ```
 
 ## Check the bundle without deploying
 
 ```bash
-cd lobby/worker && npx wrangler deploy --dry-run --outdir /tmp/icaro-lobby-bundle
+cd lobby/worker && deno task wrangler deploy --dry-run --outdir /tmp/icaro-lobby-bundle
 ```
