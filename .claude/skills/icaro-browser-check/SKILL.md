@@ -15,7 +15,7 @@ seen. Say in the PR or report what you checked this way and what you didn't.
 
 - In a worktree, run `deno task worktree-setup` first. It gives the worktree its
   own `node_modules` and links the main checkout's `server/*.pem`. In the main
-  checkout: `npm ci` once.
+  checkout: `deno install` once.
 - Game data isn't in the checkout: every checkout reads the data folder
   (`$ICARO_DATA`, else `~/.quake`). Run `deno task fetch-data` if it has no
   `librequake/`. It is shared and the user's own: don't add fixtures to it or

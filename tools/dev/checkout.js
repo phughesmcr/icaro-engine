@@ -12,8 +12,6 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { modulesMatchLock } from "../worktree_setup.js";
-
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const exec = promisify(execFile);
 
@@ -52,15 +50,19 @@ export async function Dev_ResolveRef(ref) {
 }
 
 // A real node_modules: Vite resolves a linked one to its target, outside the
-// export's root. This checkout's installed packages are cloned when they match
-// the commit's lock file, else npm installs the commit's own.
+// export's root. A commit with no package-lock.json installs through Deno.
+// An older commit's installed packages are cloned when they match its
+// package-lock.json, else npm installs that commit's own.
 async function modules(dir) {
   const lock = await textOrNull(join(dir, "package-lock.json"));
+  if (lock === null) {
+    await run("deno", ["install"], dir);
+    return;
+  }
   const installed = await textOrNull(
     join(ROOT, "node_modules", ".package-lock.json"),
   );
   if (modulesMatchLock(lock, installed) !== true) {
-    // no install scripts: Vite needs none, and electron's downloads a binary
     await run(
       "npm",
       ["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
@@ -79,6 +81,28 @@ async function modules(dir) {
     }
   }
   await cp(from, to, { recursive: true, verbatimSymlinks: true });
+}
+
+/**
+ * Whether an installed node_modules matches a package-lock.json. npm records
+ * what it installed in node_modules/.package-lock.json; every package the lock
+ * lists must be there at the same version, except optional ones (platform
+ * builds npm skips on this machine).
+ */
+export function modulesMatchLock(lockText, installedText) {
+  if (lockText === null || installedText === null) return false;
+  const want = JSON.parse(lockText).packages ?? {};
+  const have = JSON.parse(installedText).packages ?? {};
+  for (const [path, pkg] of Object.entries(want)) {
+    if (path.startsWith("node_modules/") === false) continue;
+    const got = have[path];
+    if (got === undefined) {
+      if (pkg.optional === true) continue;
+      return false;
+    }
+    if (got.version !== pkg.version) return false;
+  }
+  return true;
 }
 
 /**
