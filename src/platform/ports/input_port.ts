@@ -5,7 +5,6 @@
 // menu.ts). What the drivers read of the core is in in_web_port.ts and
 // touch_port.ts, and the key codes in platform/key_codes.ts.
 
-import type { CvarDesc } from "../vid_state.ts";
 import type { Usercmd } from "../../client/session.ts";
 
 interface InputDriver {
@@ -14,20 +13,6 @@ interface InputDriver {
   touchExitFullscreen: () => void;
   touchMenuShown: () => boolean;
   turnstileCancel: () => void;
-}
-
-/** Helper to create a plain cvar descriptor compatible with cvarRegisterVariable. */
-export function makeCvarDesc(
-  name: string,
-  string: string,
-  archive = false,
-): CvarDesc {
-  return {
-    name,
-    string,
-    value: parseFloat(string) || 0,
-    archive,
-  };
 }
 
 const _driver: InputDriver = {

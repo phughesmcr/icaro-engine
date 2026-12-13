@@ -12,7 +12,8 @@
 
 // @ts-types="./nipplejs.d.ts"
 import type { JoystickManager, NippleJS } from "nipplejs";
-import { inputRegisterDriver, makeCvarDesc } from "../../ports/input_port.ts";
+import type { CvarDesc } from "../../vid_state.ts";
+import { inputRegisterDriver } from "../../ports/input_port.ts";
 import { type KButtonLike, touchPort } from "../../ports/touch_port.ts";
 import {
   ca_connected,
@@ -44,6 +45,20 @@ import {
   touchAimAssistCone,
   touchAimAssistLevel,
 } from "../../ports/aim_assist.ts";
+
+/** Helper to create a plain cvar descriptor compatible with cvarRegisterVariable. */
+function makeCvarDesc(
+  name: string,
+  string: string,
+  archive = false,
+): CvarDesc {
+  return {
+    name,
+    string,
+    value: parseFloat(string) || 0,
+    archive,
+  };
+}
 
 // CVARS (archived, set from the Touch Controls menu)
 
