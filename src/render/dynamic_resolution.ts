@@ -55,7 +55,7 @@ import {
 } from "../platform/vid_state.ts";
 import {
   type DynResStateLike,
-  hostHiddenRegisterPort,
+  type HostHiddenDynres,
 } from "../platform/ports/host_hidden_port.ts";
 
 /** vid_dynres: 0 off (the default), 1 on. Archived. */
@@ -301,11 +301,12 @@ export function dynresSample(
 
 /** The page's controller state (exported for tests). */
 export const dynresState = dynresNewState();
-hostHiddenRegisterPort({
+/** hostHiddenPort's members from here, for a page's wiring. */
+export const dynresHiddenPorts: HostHiddenDynres = {
   dynresResetTiming,
   dynresState,
   dynresSteps: DYNRES_STEPS,
-});
+};
 let dynresWidth = 0;
 let dynresHeight = 0;
 
