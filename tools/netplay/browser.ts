@@ -184,7 +184,7 @@ async function joinRoom(
 /** The net_fake* cvars as the guest's engine holds them */
 async function fakeCvars() {
   const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
-  const { get } = await import(src + "app/dev/cvars.ts");
+  const { get } = await import(src + "../apps/headless/dev/cvars.ts");
   return {
     lag: get("net_fakelag").number as number,
     jitter: get("net_fakejitter").number as number,
@@ -220,7 +220,7 @@ async function measure(
 ) {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
-  const { read } = await import(src + "app/dev/netplay.ts");
+  const { read } = await import(src + "../apps/headless/dev/netplay.ts");
   const { cl, cls } = await import(src + "client/session.ts");
   const { netCounts } = await import(src + "net/socket.ts");
   const { ca_connected, SIGNONS } = await import(

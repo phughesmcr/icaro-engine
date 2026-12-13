@@ -204,7 +204,7 @@ Deno.test("dev session: what open, load, dev and eval refuse", async () => {
     await assertRejects(
       () => s.dev("../../core/host", "Host_Frame"),
       /bad module name/,
-      "dev outside src/app/dev",
+      "dev outside apps/headless/dev",
     );
     await assertRejects(
       () => s.dev("guard", "toString"),
@@ -434,7 +434,7 @@ function devLeaks(root) {
   return { reached, leaks: leaks.sort() };
 }
 
-Deno.test("dev tools: the game and the servers don't import src/app/dev/", () => {
+Deno.test("dev tools: the game and the servers don't import apps/headless/dev/", () => {
   const { reached, leaks } = devLeaks(ROOT);
   // the walk goes through: from apps/web/src/main.ts's import() to the server code
   for (
@@ -446,7 +446,7 @@ Deno.test("dev tools: the game and the servers don't import src/app/dev/", () =>
   ) {
     assert(reached.has(file), "the walk misses " + file);
   }
-  assertJson(leaks, [], "src/app/dev/ is reachable");
+  assertJson(leaks, [], "apps/headless/dev/ is reachable");
 });
 
 Deno.test("dev tools: the import-graph check sees a leak", async () => {
