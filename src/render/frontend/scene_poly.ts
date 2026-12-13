@@ -10,7 +10,7 @@
  * vertices; the rest of a frame's are dropped with one warning.
  * @module
  */
-import { type D2DImage } from "../../ui/draw2d.ts";
+import type { D2DImage } from "../../platform/ports/render_port.ts";
 
 /** The most vertices a frame holds (a triangle takes three) */
 export const SCENE_POLY_MAX_VERTS = 16384;

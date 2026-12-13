@@ -6,6 +6,7 @@
 // The CSQC drawing functions follow Ironwail (3fa96fe) Quake/gl_draw.c and the
 // drawing builtins of Quake/pr_cmds.c
 
+import type { D2DImage, GLPic } from "../platform/ports/render_port.ts";
 import { conPrintf } from "../console/console.ts";
 import { TYP_QPIC, wFindLumpinfo, wGetLumpName } from "../fs/wad.ts";
 import {
@@ -35,7 +36,6 @@ import {
   d2dDrawLine,
   d2dDrawRotImage,
   d2dFillRect,
-  type D2DImage,
   d2dResetClip,
   d2dRGBA,
   d2dSetAlpha,
@@ -47,17 +47,6 @@ import {
 import { gameClientState } from "../host/game_client.ts";
 import { imageFindExternal, imageLoadExternal } from "../sim/model/image.ts";
 import { type DecodedImage, imageLoadTGA } from "../sim/model/image.ts";
-
-/**
- * gl_draw.c qpic_t as the port keeps it: the pic's size and its texels in the
- * 2D command list's pages (draw2d.ts).
- * @see WinQuake/wad.h qpic_t
- */
-export interface GLPic {
-  width: number;
-  height: number;
-  image?: D2DImage;
-}
 
 // Cached pics, by name. A Map: CSQC names the pics, and "constructor" must not
 // find Object's

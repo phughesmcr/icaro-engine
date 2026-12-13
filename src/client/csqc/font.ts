@@ -19,11 +19,8 @@
  * @module
  */
 import { conPrintf } from "../../console/print.ts";
-import {
-  d2dCreateImage,
-  d2dDrawImage,
-  type D2DImage,
-} from "../../ui/draw2d.ts";
+import { d2dCreateImage, d2dDrawImage } from "../../ui/draw2d.ts";
+import type { D2DImage } from "../../platform/ports/render_port.ts";
 import { drawPackColor } from "../../ui/draw.ts";
 import { comLoadFile } from "../../fs/game_files.ts";
 import {

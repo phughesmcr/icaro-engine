@@ -14,26 +14,28 @@ import {
   RtcLobby,
 } from "../lobby_rtc.ts";
 import {
-  createCachedStore,
-  createMemoryStore,
-  createStoredRateLimiter,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
   LOBBY_HEARTBEAT,
   LOBBY_HOST,
   LOBBY_ICE,
-  Lobby_IpKey,
   LOBBY_JOIN,
   LOBBY_LIST,
-  Lobby_ParseBlockedHosts,
   LOBBY_RENEW,
-  Lobby_RoomNameAllowed,
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
-  Lobby_StoreSweep,
   LOBBY_VERIFY,
+} from "../../../src/net/protocol/lobby.ts";
+import {
+  createCachedStore,
+  createMemoryStore,
+  createStoredRateLimiter,
+  Lobby_IpKey,
+  Lobby_ParseBlockedHosts,
+  Lobby_RoomNameAllowed,
+  Lobby_StoreSweep,
 } from "../lobby_protocol.ts";
 
 const encoder = new TextEncoder();

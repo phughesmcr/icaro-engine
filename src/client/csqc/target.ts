@@ -8,12 +8,10 @@
  * @module
  */
 import { conPrintf } from "../../console/print.ts";
-import {
-  d2dCreateTargetImage,
-  type D2DImage,
-  d2dReleaseImage,
-} from "../../ui/draw2d.ts";
-import { drawSetTargetPic, type GLPic } from "../../ui/draw.ts";
+import { d2dCreateTargetImage, d2dReleaseImage } from "../../ui/draw2d.ts";
+import type { D2DImage } from "../../platform/ports/render_port.ts";
+import { drawSetTargetPic } from "../../ui/draw.ts";
+import type { GLPic } from "../../platform/ports/render_port.ts";
 
 /** Targets a program may have at once */
 export const CSQC_MAX_TARGETS = 8;

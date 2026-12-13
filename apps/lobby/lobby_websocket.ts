@@ -20,7 +20,7 @@ import {
   LOBBY_JOIN,
   LOBBY_RENEW,
   LOBBY_SIGNAL,
-} from "./lobby_protocol.ts";
+} from "../../src/net/protocol/lobby.ts";
 import type { LobbyFrame } from "./lobby_rtc.ts";
 import { RoomManager_GetRoom } from "./room_process_manager.ts";
 import { createSessionSlots } from "../../src/platform/session_slots.ts";

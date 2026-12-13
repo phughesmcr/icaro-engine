@@ -34,9 +34,9 @@ import {
   drawPolygonEx,
   drawRotPicEx,
   drawSetBlend,
-  type GLPic,
   PICFLAG_AUTO,
 } from "../../ui/draw.ts";
+import type { GLPic } from "../../platform/ports/render_port.ts";
 import { scenePolyAddFan } from "../../render/frontend/scene_poly.ts";
 import {
   OFS_PARM0,

@@ -33,7 +33,7 @@ const {
 } = await import("../../../../src/platform/browser/net/rtc_lobby.ts");
 const { RtcLobby } = await import("../../../../apps/lobby/lobby_rtc.ts");
 const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
-  "../../../../apps/lobby/lobby_protocol.ts"
+  "../../../../src/net/protocol/lobby.ts"
 );
 const clr = await import("../../../../src/client/net/reconnect.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");

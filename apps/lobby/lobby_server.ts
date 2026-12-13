@@ -10,10 +10,8 @@ import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,
 } from "../../src/platform/deno/quic_listen.ts";
-import {
-  Lobby_EncodeFrame as encodeFrame,
-  Lobby_ParseBlockedHosts,
-} from "./lobby_protocol.ts";
+import { Lobby_EncodeFrame as encodeFrame } from "../../src/net/protocol/lobby.ts";
+import { Lobby_ParseBlockedHosts } from "./lobby_protocol.ts";
 import { Turnstile_ConfigFrom, type TurnstileConfig } from "./turnstile.ts";
 import {
   BASE_PORT,

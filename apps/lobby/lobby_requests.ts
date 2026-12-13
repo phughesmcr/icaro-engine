@@ -14,15 +14,17 @@ import {
   RtcLobby,
 } from "./lobby_rtc.ts";
 import {
-  createRateLimiter,
-  Lobby_AdmitCreate,
   LOBBY_CREATE,
   LOBBY_ERROR,
   LOBBY_JOIN,
   LOBBY_LIST,
   LOBBY_ROOMS,
-  LOBBY_TOO_MANY_CREATES,
   LOBBY_VERIFY,
+} from "../../src/net/protocol/lobby.ts";
+import {
+  createRateLimiter,
+  Lobby_AdmitCreate,
+  LOBBY_TOO_MANY_CREATES,
 } from "./lobby_protocol.ts";
 import {
   Turnstile_Check,

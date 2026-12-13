@@ -39,8 +39,8 @@ import {
   d2dList,
   d2dPassSkipped,
   d2dReleased,
-  type D2DTexture,
 } from "../ui/draw2d.ts";
+import type { D2DTexture } from "../platform/ports/render_port.ts";
 import {
   isXRActive,
   type RendererLike,

@@ -30,7 +30,7 @@
 // interval like LOBBY_RENEW (sooner, Turnstile again). Every mint also
 // spends the IP's hourly budget; past it, the client gets STUN only.
 //
-// Frames and their type bytes are in lobby_protocol.ts. JSON payloads:
+// Frames and their type bytes are in src/net/protocol/lobby.ts. JSON payloads:
 //   LOBBY_HOST       { map, maxPlayers, hostName, options, public, turnstile }
 //   LOBBY_HEARTBEAT  { players }                 host only, every 30 s
 //   LOBBY_SIGNAL     { to, kind, data }          kind: offer | answer | candidate
@@ -57,24 +57,26 @@
 // host sees each joiner under a peer id the lobby made up.
 
 import {
-  createMemoryStore,
-  createRateLimiter,
-  createStoredRateLimiter,
-  Lobby_AdmitCreate,
   LOBBY_ERROR,
   LOBBY_HEARTBEAT,
   LOBBY_HOST,
   LOBBY_ICE,
-  Lobby_IpKey,
   LOBBY_JOIN,
-  Lobby_ParseBlockedHosts,
   LOBBY_RENEW,
-  Lobby_RoomNameAllowed,
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
-  Lobby_StoreSweep,
   LOBBY_VERIFY,
+} from "../../src/net/protocol/lobby.ts";
+import {
+  createMemoryStore,
+  createRateLimiter,
+  createStoredRateLimiter,
+  Lobby_AdmitCreate,
+  Lobby_IpKey,
+  Lobby_ParseBlockedHosts,
+  Lobby_RoomNameAllowed,
+  Lobby_StoreSweep,
 } from "./lobby_protocol.ts";
 import type { LobbyStore, RateLimiter } from "./lobby_protocol.ts";
 import {

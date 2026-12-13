@@ -53,11 +53,11 @@ import {
   drawSetCanvasScale,
   drawSetClipRect,
   drawSubPicScaled,
-  type GLPic,
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
 } from "../../ui/draw.ts";
+import type { GLPic } from "../../platform/ports/render_port.ts";
 import { ca_connected, SIGNONS } from "../../host/client_port.ts";
 import { hostTiming } from "../../host/host_state.ts";
 import { localServer } from "../../host/local_server.ts";

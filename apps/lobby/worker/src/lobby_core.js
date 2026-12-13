@@ -24,17 +24,19 @@ import {
   RtcLobby,
 } from "../../lobby_rtc.ts";
 import {
-  createCachedStore,
-  createMemoryStore,
   LOBBY_CREATE,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
   LOBBY_HOST,
-  Lobby_IpKey,
   LOBBY_JOIN,
   LOBBY_LIST,
   LOBBY_ROOMS,
+} from "../../../../src/net/protocol/lobby.ts";
+import {
+  createCachedStore,
+  createMemoryStore,
+  Lobby_IpKey,
 } from "../../lobby_protocol.ts";
 import { Lobby_RateLimitOk } from "./gate.js";
 import { TurnBudget } from "./turn_budget.js";

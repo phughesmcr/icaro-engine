@@ -45,10 +45,10 @@ import {
   drawPicFromWad,
   drawSetCanvasScale,
   drawTileClear,
-  type GLPic,
   glSet2D,
   scr_conalpha,
 } from "./draw.ts";
+import type { GLPic } from "../platform/ports/render_port.ts";
 import {
   cvarRegisterVariable,
   cvarSet,

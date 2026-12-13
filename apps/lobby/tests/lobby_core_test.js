@@ -33,7 +33,7 @@ import {
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
-} from "../lobby_protocol.ts";
+} from "../../../src/net/protocol/lobby.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

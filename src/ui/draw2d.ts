@@ -20,6 +20,11 @@
  *
  * @module
  */
+import type {
+  D2DImage,
+  D2DTarget,
+  D2DTexture,
+} from "../platform/ports/render_port.ts";
 
 /** The most quads a frame holds; indices are 16 bits, four vertices each */
 export const D2D_MAX_QUADS = 16383;
@@ -63,48 +68,6 @@ export const D2D_BLEND_ALPHA = 0;
 export const D2D_BLEND_ADD = 1;
 /** src times dst (DRAWFLAG_MODULATE) */
 export const D2D_BLEND_MODULATE = 2;
-
-/**
- * A page of pixels the renderer makes a GPU texture of. The renderer keeps its
- * copy in step through version.
- */
-export interface D2DTexture {
-  /** Index in the pages' list; never reused */
-  readonly id: number;
-  readonly width: number;
-  readonly height: number;
-  /** RGBA, 8 bits a channel, straight alpha, top row first */
-  readonly pixels: Uint8Array;
-  /** Raised when pixels change */
-  version: number;
-  /** An atlas page, with a white texel at its top left */
-  readonly atlas: boolean;
-  /** The picture on a page of its own was released: the renderer drops it */
-  released: boolean;
-  /**
-   * Not texels but a render target the renderer draws a scene into (a CSQC
-   * program's `VF_RT_DESTCOLOUR0`); `pixels` is empty
-   */
-  readonly target: D2DTarget | null;
-}
-
-/** How the renderer makes the render target of a page */
-export interface D2DTarget {
-  /** `VF_RT_*` format: 1 RGBA8, 2 RGBA16F, 3 RGBA32F */
-  readonly format: number;
-  /** Sampled with Nearest (a negative format) and not Linear */
-  readonly nearest: boolean;
-}
-
-/** A picture: a rectangle of a page */
-export interface D2DImage {
-  readonly tex: D2DTexture;
-  /** Texels from the page's top left */
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
 
 /** What the renderer reads; the arrays are filled up to quads and batchCount */
 export interface D2DList {

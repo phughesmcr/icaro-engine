@@ -480,7 +480,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 - **WebTransport over HTTP/3 (QUIC)** via `Deno.QuicEndpoint` and
   `Deno.upgradeWebTransport`.
-- **Lobby protocol (`../lobby/lobby_protocol.ts`, handled in `../lobby/lobby_requests.ts`)**:
+- **Lobby protocol (`../../src/net/protocol/lobby.ts`, handled in `../lobby/lobby_requests.ts`)**:
   Single bidirectional stream per request using `[type:1][length:2][payload:N]`
   frames (`LOBBY_LIST`,
   `LOBBY_JOIN`, `LOBBY_CREATE`, `LOBBY_ROOMS`, `LOBBY_ERROR`, and `LOBBY_VERIFY`
@@ -599,7 +599,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   listing, creation and joining, creation limits, Turnstile and the session cap
 - `../lobby/lobby_websocket.ts` — The WebSocket lobby, browser-room lobby sockets, and
   the proxy from players' WebSockets to room processes
-- `../lobby/lobby_protocol.ts` — Lobby frames and type bytes, the per-IP key and rate
+- `../lobby/lobby_protocol.ts` — The per-IP key and rate
   limiter, the public room-name filter and the room-creation admission order.
   Pure, shared with `../lobby/worker/`
 - `../lobby/lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,

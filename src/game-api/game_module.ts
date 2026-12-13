@@ -13,7 +13,7 @@
 
 import type { AgentGame } from "../host/agent_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
-import type { GLPic } from "../ui/draw.ts";
+import type { GLPic } from "../platform/ports/render_port.ts";
 import type {
   netCanHostInBrowser,
   netCreateRoom,

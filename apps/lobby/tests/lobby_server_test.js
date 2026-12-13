@@ -23,10 +23,10 @@ import {
   serveLobbySocket,
 } from "../lobby_websocket.ts";
 import {
-  createRateLimiter,
   Lobby_EncodeFrame as encodeFrame,
   MAX_FRAME_PAYLOAD,
-} from "../lobby_protocol.ts";
+} from "../../../src/net/protocol/lobby.ts";
+import { createRateLimiter } from "../lobby_protocol.ts";
 import { RTC_LOBBY_LIMITS } from "../lobby_rtc.ts";
 import {
   CLOSED as WS_CLOSED,
