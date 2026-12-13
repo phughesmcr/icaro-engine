@@ -227,7 +227,7 @@ function denoJson(text: string, files: string[], mover: Mover): string {
     "apps/web/",
     mover.file("gamedata/fetch_data.js"),
   ]);
-  // published builds, kept byte for byte, that leave web/static/ for src/
+  // published builds, kept byte for byte, that leave web/static/
   const vendor = "web/static/vendor/";
   config.lint.exclude = list([...config.lint.exclude, vendor]);
   config.fmt.exclude = list([...config.fmt.exclude, vendor]);
@@ -330,12 +330,16 @@ export async function applyMap(
 
   const writes = new Map<string, string>();
   for (const path of files) {
-    if (UNTOUCHED.some((re) => re.test(path))) continue;
+    // an untouched file takes its patches and nothing else
+    const untouched = UNTOUCHED.some((re) => re.test(path));
+    if (untouched && PATCHES.every((p) => p.file !== path)) continue;
     const bytes = await Deno.readFile(join(root, path));
     if (bytes.includes(0)) continue;
     const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
     let out: string;
-    if (path === "deno.json") {
+    if (untouched) {
+      out = text;
+    } else if (path === "deno.json") {
       out = denoJson(text, files, mover);
     } else {
       const kind: TextKind = CONFIG.test(path) || path.endsWith("/deno.json") ?

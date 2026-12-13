@@ -266,9 +266,9 @@ const RULES: Rule[] = [
   },
   {
     prefix: "web/static/vendor/",
-    dir: "src/platform/browser/vendor/",
+    dir: "vendor/",
     reason:
-      "Vendored modules the browser platform imports. Core does not import apps/.",
+      "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/.",
     drop: [],
   },
   {

@@ -99,7 +99,7 @@ export const PATCHES: Patch[] = [
     find:
       "smoke='^(src/|web/|base/|tools/formats/|tools/browser/|tools/vite/|vite\\.config\\.ts$|gamedata/)'",
     replace:
-      "smoke='^(src/|apps/web/|content/base/|tools/client-build/|tools/formats/|tools/browser/|tools/vite/|apps/headless/agent/|vite\\.config\\.ts$)'",
+      "smoke='^(src/|apps/web/|content/base/|tools/client-build/|tools/formats/|tools/browser/|tools/vite/|vendor/|apps/headless/agent/|vite\\.config\\.ts$)'",
   },
   {
     file: RUNTIME,
@@ -123,7 +123,6 @@ export const PATCHES: Patch[] = [
   "apps/web/static",
   "apps/web/tests",
   "apps/web/sw.js",
-  "src/platform/browser/vendor",
 ];`,
   },
   {
@@ -160,43 +159,65 @@ export const PATCHES: Patch[] = [
     file: "web/build/policy.js",
     find: 'export const CLIENT_DIRS = ["src/", "apps/web/static/"];',
     replace:
-      'export const CLIENT_DIRS = [\n  "src/",\n  "apps/web/src/",\n  "apps/web/static/",\n  "apps/headless/agent/",\n];',
+      'export const CLIENT_DIRS = [\n  "src/",\n  "apps/web/src/",\n  "apps/web/static/",\n  "apps/headless/agent/",\n  "vendor/",\n];',
   },
   {
     file: "web/build/bundle.js",
     find:
       'path.startsWith("src/") || path.startsWith(CLIENT_WEB + "static/vendor/");',
     replace:
-      'path.startsWith("src/") || path.startsWith(CLIENT_WEB + "src/") ||\n    path.startsWith("apps/headless/agent/");',
+      'path.startsWith("src/") || path.startsWith(CLIENT_WEB + "src/") ||\n    path.startsWith("apps/headless/agent/") ||\n    path.startsWith("vendor/");',
   },
-  // The vendored libraries moved under src/: published builds, not our code,
+  // The vendored libraries moved to vendor/: published builds, not our code,
   // kept byte for byte.
   {
     file: ".gitattributes",
     find: "static/vendor/** -text",
-    replace: "src/platform/browser/vendor/** -text",
+    replace: "vendor/** -text",
+  },
+  // Their own README's links, and the licence notes that point at them.
+  {
+    file: "web/static/vendor/README.md",
+    find: "](../../../THIRD_PARTY.md)",
+    replace: "](../THIRD_PARTY.md)",
+  },
+  {
+    file: "web/static/vendor/README.md",
+    find: "`web/tests/vendor_test.js`",
+    replace: "`apps/web/tests/vendor_test.js`",
+  },
+  {
+    file: "web/static/vendor/README.md",
+    find: "has no `web/static/vendor/`",
+    replace: "has no `vendor/`",
+  },
+  {
+    file: "THIRD_PARTY.md",
+    find: "web/static/vendor/",
+    replace: "vendor/",
+    count: 12,
   },
   // The vendored libraries are outside web/ now, so the import map's URLs climb
   // out of apps/web/ and no longer start with "./".
   {
     file: "web/index.html",
     find: "(static/vendor/README.md)",
-    replace: "(src/platform/browser/vendor/README.md)",
+    replace: "(vendor/README.md)",
   },
   {
     file: "tools/vite/plugins.ts",
     find: "static\\/vendor\\/README\\.md",
-    replace: "browser\\/vendor\\/README\\.md",
+    replace: "vendor\\/README\\.md",
   },
   {
     file: ".gitattributes",
     find: "(static/vendor/README.md)",
-    replace: "(src/platform/browser/vendor/README.md)",
+    replace: "(vendor/README.md)",
   },
   {
     file: "web/tests/vendor_test.js",
     find: "// static/vendor/ holds",
-    replace: "// src/platform/browser/vendor/ holds",
+    replace: "// vendor/ holds",
   },
   {
     file: "web/tests/vendor_test.js",
@@ -224,13 +245,12 @@ export const PATCHES: Patch[] = [
   {
     file: "tests/platform/browser/intro_test.js",
     find: "/^\\.\\/static\\/vendor\\/zip\\.js-",
-    replace:
-      "/^\\.\\.\\/\\.\\.\\/src\\/platform\\/browser\\/vendor\\/zip\\.js-",
+    replace: "/^\\.\\.\\/\\.\\.\\/vendor\\/zip\\.js-",
   },
   {
     file: "web/tests/client_build_test.js",
     find: '"../../../web/static/vendor/nipplejs-1.0.4/index.mjs",',
-    replace: '"../../../src/platform/browser/vendor/nipplejs-1.0.4/index.mjs",',
+    replace: '"../../../vendor/nipplejs-1.0.4/index.mjs",',
   },
   // the dev server's URL for the page's entry, not its repository path
   {
@@ -467,7 +487,7 @@ export const PATCHES: Patch[] = [
   {
     file: "tools/browser/perf.js",
     find: '"--", "src", "web")',
-    replace: '"--", "src", "apps")',
+    replace: '"--", "src", "apps", "vendor")',
   },
   // sw.js's SHELL holds site URLs, not repository paths: the page is at
   // apps/web/, so its entry is src/main.ts on the site.

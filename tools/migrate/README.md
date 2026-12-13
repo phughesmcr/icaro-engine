@@ -40,8 +40,10 @@ Homes that need saying:
 - **`apps/headless/agent/`**: the agent harness. The page imports it, so the
   client build takes this folder too. `kex_nav` stays in `src/fs/nav/`.
 - **`src/games/`** holds both game registries, which the server imports.
-- **`src/platform/browser/vendor/`**: the vendored libraries, which were under
-  `web/static/vendor/`. `apps/web/static/` keeps only static files.
+- **`vendor/`**: the vendored libraries, which were under `web/static/vendor/`.
+  Third-party builds stay out of `src/`, so the Origin rule does not cover them
+  and the room image does not copy them. Core may import `vendor/`;
+  `apps/web/static/` keeps only static files.
 
 ## Import check
 
@@ -112,7 +114,8 @@ The codemod:
 - formats what it changed
 
 It leaves `docs/`, `*.md`, `web/static/`, `base/qc/`, fixtures and
-`tools/layer_baseline.txt` as they are. In `deno.lock` it renames only the
+`tools/layer_baseline.txt` as they are, apart from the links `patches.ts` fixes
+in `THIRD_PARTY.md` and the vendored libraries' README. In `deno.lock` it renames only the
 workspace member.
 
 `patches.ts` also widens two rules in `tools/layer_graph.js`, so that what
@@ -123,6 +126,9 @@ import `render/`, and the duplicate-global and Origin checks read
 The build's service worker precaches site URLs (`src/main.ts`), not repository
 paths. In a browser dev session, `load()` of a file under `apps/web/src/` gets
 a second copy of the module.
+
+Dev tools from after the apply can't drive a ref from before it: they load the
+new paths, and the older tree has its files at the old ones.
 
 ## Left to do by hand
 

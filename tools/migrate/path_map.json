@@ -1691,81 +1691,6 @@
     "reason": "A browser driver."
   },
   {
-    "from": "web/static/vendor/README.md",
-    "to": "src/platform/browser/vendor/README.md",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-emscripten",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-llvm",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-llvm",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-miniz",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-miniz",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-musl",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-musl",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
-    "to": "src/platform/browser/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/nipplejs-1.0.4/LICENSE",
-    "to": "src/platform/browser/vendor/nipplejs-1.0.4/LICENSE",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/nipplejs-1.0.4/index.mjs",
-    "to": "src/platform/browser/vendor/nipplejs-1.0.4/index.mjs",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/LICENSE",
-    "to": "src/platform/browser/vendor/zip.js-2.25.0/LICENSE",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
-    "to": "src/platform/browser/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
-    "to": "src/platform/browser/vendor/zip.js-2.25.0/zip-core-external.min.js",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/zip-module.wasm",
-    "to": "src/platform/browser/vendor/zip.js-2.25.0/zip-module.wasm",
-    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
-  },
-  {
     "from": "src/platform/browser/vid.ts",
     "to": "src/platform/browser/video.ts",
     "reason": "A browser driver."
@@ -2722,5 +2647,80 @@
     "from": "gamedata/tests/fetch_data_test.js",
     "to": "tools/tests/fetch_data_test.js",
     "reason": "The test of the fetch tool, beside tools/."
+  },
+  {
+    "from": "web/static/vendor/README.md",
+    "to": "vendor/README.md",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE",
+    "to": "vendor/chiptune3-0.8.10/LICENSE",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-emscripten",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-llvm",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-llvm",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-miniz",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-miniz",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-musl",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-musl",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-tinyfft",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "to": "vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/nipplejs-1.0.4/LICENSE",
+    "to": "vendor/nipplejs-1.0.4/LICENSE",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/nipplejs-1.0.4/index.mjs",
+    "to": "vendor/nipplejs-1.0.4/index.mjs",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/LICENSE",
+    "to": "vendor/zip.js-2.25.0/LICENSE",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
+    "to": "vendor/zip.js-2.25.0/LICENSE-zlib-streams",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
+    "to": "vendor/zip.js-2.25.0/zip-core-external.min.js",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/zip-module.wasm",
+    "to": "vendor/zip.js-2.25.0/zip-module.wasm",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
   }
 ]
