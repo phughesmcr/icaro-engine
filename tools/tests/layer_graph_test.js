@@ -161,6 +161,10 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
     ["src/core/client/gl_fog.ts", "core"],
     ["src/render/gl_rmain.ts", "render"],
     ["src/games/quake/host.js", "game"],
+    ["src/render/frontend/fog.ts", "core"],
+    ["src/ui/menu/main.ts", "game"],
+    ["src/ui/draw.ts", "core"],
+    ["apps/headless/agent/api.ts", "core"],
     ["apps/web/src/host_guard.ts", "app"],
     ["src/stray.js", null],
   ];
@@ -569,7 +573,7 @@ Deno.test("every file DUPLICATE_GLOBALS names exists", () => {
   assertEqual(missing.join(" "), "");
 });
 
-Deno.test("layer graph refuses a value import from sim/ to a folder above it", () => {
+Deno.test("layer graph refuses a value import to a sub-layer above", () => {
   const root = makeTree({
     "server/entry.js": 'import "../src/sim/a.ts";\n',
     "src/sim/a.ts": 'import { b } from "../vm/b.ts";\n' +
@@ -577,6 +581,8 @@ Deno.test("layer graph refuses a value import from sim/ to a folder above it", (
     "src/vm/b.ts": 'import "../sim/d.ts";\nexport const b = 1;\n',
     "src/sim/d.ts": "export const d = 1;\n",
     "src/game-api/c.ts": "export type C = number;\n",
+    "src/server/e.ts": 'import "../client/f.ts";\n',
+    "src/client/f.ts": 'import "../server/e.ts";\n',
   });
   try {
     const layers = {
@@ -585,11 +591,14 @@ Deno.test("layer graph refuses a value import from sim/ to a folder above it", (
       "src/sim/d.ts": "core",
       "src/vm/b.ts": "core",
       "src/game-api/c.ts": "core",
+      "src/server/e.ts": "core",
+      "src/client/f.ts": "core",
     };
     assertEqual(
       analyse(root, layers).violations
         .map((v) => `${v.kind} ${v.from} ${v.to}`).join("\n"),
-      "upward src/sim/a.ts src/vm/b.ts",
+      "upward src/server/e.ts src/client/f.ts\n" +
+        "upward src/sim/a.ts src/vm/b.ts",
     );
   } finally {
     Deno.removeSync(root, { recursive: true });

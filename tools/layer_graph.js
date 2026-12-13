@@ -9,9 +9,9 @@
 // apps/ wire the renderer in, for the browser client. In games/, a folder may
 // import only itself and games/shared/, which imports no other. Core, render and game may
 // import only target-neutral platform modules; the browser-only and Deno-only
-// ones are imported by entry points, which register them. LAYERS below says
-// where each file goes once the plan's moves are done, not where it is now. A
-// file the plan splits is listed under the layer most of it goes to.
+// ones are imported by entry points, which register them. DIR_LAYERS below
+// gives each folder its layer, LAYERS the files that differ from their folder,
+// and ABOVE the order of the engine's folders inside core.
 //
 // Three kinds of violation are counted, as unique (importer, imported) file
 // pairs; static imports, re-exports and string-literal import() count,
@@ -36,7 +36,7 @@
 //
 // tools/tests/layer_graph_test.js fails when a violation or a name appears that
 // is not in tools/layer_baseline.txt, when one listed there has gone, when a
-// file is missing from LAYERS, or when a global is duplicated. Each step of the
+// file has no layer, or when a global is duplicated. Each step of the
 // plan lowers the baseline.
 //
 // Usage, from the repository root:
@@ -53,87 +53,26 @@
 import { parse } from "@babel/parser";
 
 /**
- * Explicit layers for entry points and files outside src/'s layer directories
- * (apps/, and the src/ files whose layer isn't their folder's). The rest of src/
- * derive their layer from their directory path (deriveSrcLayer):
- *   src/platform/browser/  browser   platform, browser-only
- *   src/platform/deno/     deno      platform, Deno-only
- *   src/platform/          platform  platform, target-neutral
- *   src/sim/, vm/, game-api/, server/, client/, host/, fx/, fs/, console/,
- *   ui/, audio/, net/, util/
- *                          core      engine core
- *   src/render/            render    three.js renderer (the Renderer port)
- *   src/games/             game      game modules (e.g. src/games/quake/)
+ * Each folder's layer, as [prefix, layer]; the first prefix that matches wins,
+ * so a folder comes before the one that holds it.
+ *   browser   platform, browser-only
+ *   deno      platform, Deno-only
+ *   platform  platform, target-neutral
+ *   core      engine core
+ *   render    three.js renderer (the Renderer port)
+ *   game      game modules (e.g. src/games/quake/)
+ *   app       entry points
  */
-export const LAYERS = {
-  "apps/headless/agent/api.ts": "core",
-  "apps/headless/agent/ascii_map.ts": "core",
-  "apps/headless/agent/clock.ts": "core",
-  "apps/headless/agent/level_graph.ts": "core",
-  "apps/headless/agent/limits.ts": "core",
-  "apps/headless/agent/macros.ts": "core",
-  "apps/headless/agent/observe.ts": "core",
-  "apps/headless/agent/reinforcement.ts": "core",
-  "apps/headless/agent/screen.ts": "core",
-  "apps/headless/agent/text.ts": "core",
-  "apps/headless/agent/types.ts": "core",
-  "apps/headless/agent/walk_grid.ts": "core",
-  "apps/room-server/connection_accept.ts": "deno",
-  "apps/room-server/websocket_server.ts": "deno",
-  "apps/room-server/webtransport_server.ts": "deno",
-  "apps/web/src/intro.ts": "browser",
-  "apps/web/src/pwa_launch.ts": "browser",
-  "apps/web/src/webmcp.ts": "browser",
-  "src/games/client_registry.ts": "app",
-  "src/games/registry.ts": "app",
-  "src/host/server_worker_link.ts": "app",
-  "src/host/server_worker_protocol.ts": "app",
-  "src/net/channel.ts": "platform",
-  "src/net/connect.ts": "platform",
-  "src/net/framing.ts": "platform",
-  "src/net/message_port.ts": "platform",
-  "src/net/protocol/lobby.ts": "browser",
-  "src/platform/deno/console_log.ts": "app",
-  "src/platform/deno/data_dir.ts": "app",
-  "src/platform/deno/data_files.ts": "app",
-  "src/platform/deno/game_data.ts": "app",
-  "src/platform/deno/serve_files.ts": "app",
-  "src/platform/ports/render_port.ts": "core",
-  "src/platform/ports/scene_bind.ts": "core",
-  "src/render/frontend/efrags.ts": "core",
-  "src/render/frontend/fog.ts": "core",
-  "src/render/frontend/refresh.ts": "core",
-  "src/render/frontend/scene_poly.ts": "core",
-  "src/render/frontend/texture_filter.ts": "core",
-  "src/ui/menu/advanced.ts": "game",
-  "src/ui/menu/cvars.ts": "game",
-  "src/ui/menu/dispatch.ts": "game",
-  "src/ui/menu/draw.ts": "game",
-  "src/ui/menu/game.ts": "game",
-  "src/ui/menu/gameoptions.ts": "game",
-  "src/ui/menu/join.ts": "game",
-  "src/ui/menu/keys.ts": "game",
-  "src/ui/menu/list.ts": "game",
-  "src/ui/menu/main.ts": "game",
-  "src/ui/menu/maps.ts": "game",
-  "src/ui/menu/menu_state.ts": "game",
-  "src/ui/menu/multiplayer.ts": "game",
-  "src/ui/menu/options.ts": "game",
-  "src/ui/menu/quit.ts": "game",
-  "src/ui/menu/save.ts": "game",
-  "src/ui/menu/setup.ts": "game",
-  "src/ui/menu/touch.ts": "game",
-};
-
-/** Directory prefixes under src/ that map directly to a layer, longest first. */
-const SRC_DIR_LAYERS = [
+const DIR_LAYERS = [
   ["src/platform/browser/", "browser"],
   ["src/platform/deno/", "deno"],
   ["src/platform/", "platform"],
+  // The half of the renderer that needs no three.js; client/ and ui/ call it.
+  ["src/render/frontend/", "core"],
   ["src/render/", "render"],
   ["src/games/", "game"],
-  ["src/core/", "core"],
-  ["src/app/", "app"],
+  // The menus import the games' content.
+  ["src/ui/menu/", "game"],
   ["src/sim/", "core"],
   ["src/vm/", "core"],
   ["src/game-api/", "core"],
@@ -147,12 +86,43 @@ const SRC_DIR_LAYERS = [
   ["src/audio/", "core"],
   ["src/net/", "core"],
   ["src/util/", "core"],
+  ["src/core/", "core"],
+  ["src/app/", "app"],
+  // The agent harness is engine code, checked like src/.
+  ["apps/headless/agent/", "core"],
   ["apps/", "app"],
 ];
 
-/** Derives a src/ file's layer from its directory path, or null if none. */
+/**
+ * The files whose layer isn't their folder's, each group with its reason. Add a
+ * row only when a rule in DIR_LAYERS can't say it.
+ */
+export const LAYERS = {
+  // The room server's socket drivers, held to platform/deno/'s rules.
+  "apps/room-server/connection_accept.ts": "deno",
+  "apps/room-server/websocket_server.ts": "deno",
+  "apps/room-server/webtransport_server.ts": "deno",
+  // Page scripts that start without the engine, held to platform/browser/'s
+  // rules.
+  "apps/web/src/intro.ts": "browser",
+  "apps/web/src/pwa_launch.ts": "browser",
+  "apps/web/src/webmcp.ts": "browser",
+  // Composes the single player Worker, so it wires browser transports in.
+  "src/host/server_worker_link.ts": "app",
+  // Netchan and transport pieces that the platform drivers build on.
+  "src/net/channel.ts": "platform",
+  "src/net/connect.ts": "platform",
+  "src/net/framing.ts": "platform",
+  "src/net/message_port.ts": "platform",
+  // Only the browser transports import the lobby protocol; the engine stays off.
+  "src/net/protocol/lobby.ts": "browser",
+  // Lists the data packs by name, which only game and app code may.
+  "src/platform/deno/game_data.ts": "app",
+};
+
+/** Derives a file's layer from its folder (DIR_LAYERS), or null if none. */
 export function deriveSrcLayer(path) {
-  for (const [prefix, layer] of SRC_DIR_LAYERS) {
+  for (const [prefix, layer] of DIR_LAYERS) {
     if (path.startsWith(prefix)) return layer;
   }
   return null;
@@ -231,13 +201,34 @@ function gameFolder(path) {
   return match !== null ? match[1] : null;
 }
 
-/** The folders above src/sim/ in the engine's order, which it may not import. */
-const ABOVE_SIM = ["src/vm/", "src/game-api/", "src/server/", "src/client/"];
+/**
+ * The sub-layers inside the engine: the folders of src/ that each folder may
+ * not import (the structure review's sim < vm < server|client < ui|fx). Only
+ * the rules that hold today are listed: client/ still imports server/, ui/ and
+ * fx/, ui/ and fx/ still import client/, and sim/, vm/ and server/ still import
+ * folders outside this order.
+ */
+const ABOVE = {
+  sim: ["vm", "game-api", "server", "client", "ui", "fx"],
+  vm: ["server", "client", "ui", "fx"],
+  "game-api": ["server", "client", "ui", "fx"],
+  server: ["client", "ui", "fx"],
+};
 
-/** True when a src/sim/ file imports a folder above it. */
-function isAboveSim(from, to) {
-  return from.startsWith("src/sim/") &&
-    ABOVE_SIM.some((dir) => to.startsWith(dir));
+/** A file's folder directly under src/, or null outside it. */
+function srcFolder(path) {
+  const match = /^src\/([^/]+)\//.exec(path);
+  return match !== null ? match[1] : null;
+}
+
+/** The sub-layer rule an import breaks, as text, or null. */
+function subLayerBreak(from, to) {
+  const a = srcFolder(from);
+  const b = srcFolder(to);
+  if (a === null || !Object.hasOwn(ABOVE, a) || !ABOVE[a].includes(b)) {
+    return null;
+  }
+  return `src/${a}/ may not import src/${b}/`;
 }
 
 /** True when an import breaks the across rule. */
@@ -746,7 +737,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       dynamic: !e.static,
       names: e.names,
     };
-    if (RANK[b] > RANK[a] || isAboveSim(e.from, e.to)) {
+    if (RANK[b] > RANK[a] || subLayerBreak(e.from, e.to) !== null) {
       violations.push({ kind: "upward", ...base });
     }
     if (NEUTRAL.has(a) && TARGET_SPECIFIC.has(b)) {
@@ -819,8 +810,10 @@ function describe(v) {
   const names = v.names.length > 8 ?
     `${v.names.slice(0, 8).join(", ")}, ... (${v.names.length})` :
     v.names.join(", ");
+  const rule = v.kind === "upward" ? subLayerBreak(v.from, v.to) : null;
   return `${v.kind} ${v.from} (${v.fromLayer}) -> ${v.to} (${v.toLayer})` +
-    `${v.dynamic ? " [import()]" : ""}: ${names}`;
+    `${v.dynamic ? " [import()]" : ""}: ${names}` +
+    `${rule !== null ? ` (${rule})` : ""}`;
 }
 
 /**
@@ -832,10 +825,9 @@ export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
   const problems = checkDuplicates(result, allowed);
   for (const f of result.unassigned) {
     problems.push(
-      `${f} has no layer. Add it to LAYERS in tools/layer_graph.js (see ` +
-        "docs/archive/architecture-plan-2026-11.md, File-by-file " +
-        "assignment), then run " +
-        `\`${UPDATE_COMMAND}\`.`,
+      `${f} has no layer. Add its folder to DIR_LAYERS in ` +
+        "tools/layer_graph.js, or, if the file differs from its folder, a row " +
+        `with its reason to LAYERS, then run \`${UPDATE_COMMAND}\`.`,
     );
   }
   for (const f of result.stale) {
@@ -943,7 +935,7 @@ function report(result) {
   const src = result.files.filter((f) => f.startsWith("src/")).length;
   p(`files: ${result.files.length} (src ${src}), import pairs: ${result.edges.length}`);
   if (result.unassigned.length > 0) {
-    p(`unassigned (add to LAYERS): ${result.unassigned.join(" ")}`);
+    p(`unassigned (add to DIR_LAYERS): ${result.unassigned.join(" ")}`);
   }
   if (result.stale.length > 0) {
     p(`LAYERS rows with no file: ${result.stale.join(" ")}`);
@@ -1174,7 +1166,7 @@ if (import.meta.main) {
         for (const msg of check(result, formatBaseline(result))) {
           console.error(msg);
         }
-        console.error("Baseline not written: fix LAYERS first.");
+        console.error("Baseline not written: fix the layer rules first.");
         Deno.exit(1);
       }
       const before = parseBaseline(readBaseline(root));
