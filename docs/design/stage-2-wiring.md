@@ -122,8 +122,8 @@ rg -n '^(input|net|storage|hostHidden|audio)RegisterPort\(' src
 
 `games/quake/status_bar.ts` and `games/icaro/hud.ts` also register
 `sbarGetFootprint`, but from their init functions, so the last game initialised
-wins. `apps/room-server/game_server.ts` registers `conDebugPort.open` at run
-time.
+wins. `apps/room-server` installs `conDebugPort.open` at run time, through
+`composeRoomConsoleLog`, before the game is chosen.
 
 ### Port members: providers and readers
 
@@ -441,7 +441,7 @@ Tests and `tools/bench` still have to match, but they miss most of this:
    - It then imports what the root imports (not the root, whose own body would
      start it), calls the root's compose (`composePagePorts` and `composePage`,
      `composeWorker`,
-     `composeRoomServer`, `composeHeadless`; `main` and `intro` have none;
+     `composeRoomConsoleLog` and `composeRoomServer`, `composeHeadless`; `main` and `intro` have none;
      `netplay` is `composeHeadless` with the join menu, as an entry that has it
      passes) and
      reads the records. Only after that does it import the rest of `src/` to

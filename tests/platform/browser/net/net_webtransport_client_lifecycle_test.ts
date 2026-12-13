@@ -35,7 +35,7 @@ const {
   delay,
   waitFor,
 } = await import("../../../support/fake_webtransport.ts");
-const { wireServerPorts } = await import(
+const { noClientPorts, wireServerPorts } = await import(
   "../../../../src/wire/server.ts"
 );
 const { clrGiveUp } = await import(
@@ -45,6 +45,7 @@ const { mClearReturnOnError, mConnectionError, mOpenMainMenu } = await import(
   "../../../../src/ui/menu/join.ts"
 );
 wireServerPorts({
+  ...noClientPorts,
   clearReturnOnError: mClearReturnOnError,
   connectionError: mConnectionError,
   openMainMenu: mOpenMainMenu,

@@ -7,7 +7,6 @@
  * @module
  */
 
-import { hostHiddenRegisterPort } from "../platform/ports/host_hidden_port.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -19,7 +18,6 @@ import {
   MSG_COORD_INT32_8,
   msgState,
 } from "./msg_state.ts";
-import { msgWriteByte, msgWriteString } from "./msg_io.ts";
 
 const floatReadBuf = new ArrayBuffer(4);
 const floatReadView = new DataView(floatReadBuf);
@@ -247,8 +245,3 @@ export function msgReadAngle(): number {
 export function msgReadAngle16(): number {
   return msgReadShort() * (360.0 / 65536);
 }
-
-hostHiddenRegisterPort({
-  msgWriteByte,
-  msgWriteString,
-});

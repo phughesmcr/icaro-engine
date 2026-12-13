@@ -27,7 +27,6 @@ import type { ServerNav } from "../server/nav_graph.ts";
 import { serverContext } from "./services.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { SERVER_OK } from "../platform/trust.ts";
-import { hostHiddenRegisterPort } from "../platform/ports/host_hidden_port.ts";
 
 // Server state enum
 
@@ -706,4 +705,3 @@ export function svClearServer(): void {
 
 serverContext.sv = sv;
 serverContext.svs = svs;
-hostHiddenRegisterPort({ svs });

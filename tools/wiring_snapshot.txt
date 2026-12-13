@@ -491,7 +491,7 @@ hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: default
 hostHiddenPort.dynresState: default
 hostHiddenPort.dynresSteps: default
-conDebugPort.open: default
+conDebugPort.open: inline 26bb45bc
 conDebugPort.sink: default
 csprogsCachePort.get: default
 csprogsCachePort.put: default
