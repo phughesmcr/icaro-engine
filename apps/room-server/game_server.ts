@@ -118,8 +118,6 @@ import {
   ROOM_STATUS_INTERVAL_S,
 } from "../../src/net/protocol/room_status.ts";
 import { conDebugStart } from "../../src/console/debug.ts";
-import { conDebugRegisterPort } from "../../src/platform/ports/condebug_port.ts";
-import { consoleLogOpen } from "../../src/platform/deno/console_log.ts";
 import {
   GD_DATA_DIR,
   GD_GameBaseDirectory,
@@ -139,7 +137,7 @@ import type {
 } from "../../src/games/shared/room_config.ts";
 import { hostTiming } from "../../src/host/host_state.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
-import { composeRoomServer } from "./compose.ts";
+import { composeRoomConsoleLog, composeRoomServer } from "./compose.ts";
 
 /** The game flags that load <basedir>/<name> (comGameDirArgs). */
 export type GameFlag = "-rogue" | "-hipnotic" | "-quoth";
@@ -478,7 +476,7 @@ async function Host_Init_Server() {
   const logDir = gameDirs.length > 0 ?
     gameDirs[gameDirs.length - 1] :
     GD_GameBaseDirectory(CONFIG.pakPath) + "/id1";
-  conDebugRegisterPort({ open: () => consoleLogOpen(logDir) });
+  composeRoomConsoleLog(logDir);
   conDebugStart();
 
   // Quakespasm-Spiked comAddGameDirectory: any existing directory, with or

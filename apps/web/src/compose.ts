@@ -8,6 +8,7 @@ import { clrGiveUp } from "../../../src/client/net/reconnect.ts";
 import { joinMenuPorts } from "../../../src/ui/menu/join.ts";
 import { userdataDriver } from "../../../src/platform/browser/userdata.ts";
 import { audioOutputPorts } from "../../../src/audio/output.ts";
+import { dynresHiddenPorts } from "../../../src/render/dynamic_resolution.ts";
 import { netRegisterBrowserTransports } from "./net_browser.ts";
 import { rCreateBrowserRenderer } from "./render_browser.ts";
 import { d8to24table, vid } from "../../../src/platform/vid_state.ts";
@@ -40,6 +41,7 @@ export function composePagePorts(): void {
     ...joinMenuPorts,
     giveUpReconnect: clrGiveUp,
     userdata: userdataDriver,
+    hostHidden: dynresHiddenPorts,
     audio: audioOutputPorts,
     music: cdAudioDriver,
   });

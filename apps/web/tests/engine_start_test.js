@@ -7,8 +7,15 @@ await import("../src/engine_start.ts");
 const { storagePort, userdataDriverRecord } = await import(
   "../../../src/platform/ports/userdata_port.ts"
 );
-const { audioDriverRecord } = await import(
+const { audioPort, audioDriverRecord } = await import(
   "../../../src/platform/ports/audio_port.ts"
+);
+const { audioOutputPorts } = await import("../../../src/audio/output.ts");
+const { hostHiddenPort } = await import(
+  "../../../src/platform/ports/host_hidden_port.ts"
+);
+const { dynresState } = await import(
+  "../../../src/render/dynamic_resolution.ts"
 );
 const { comSetUserPaks } = await import("../../../src/fs/game_files.ts");
 const { userdataDriver } = await import(
@@ -25,4 +32,9 @@ Deno.test("loading the engine chunk installs the page's ports", () => {
     userdataDriver.openStore,
   );
   assertStrictEquals(audioDriverRecord(), cdAudioDriver);
+  assertStrictEquals(
+    audioPort.getAudioContext,
+    audioOutputPorts.getAudioContext,
+  );
+  assertStrictEquals(hostHiddenPort.dynresState, dynresState);
 });

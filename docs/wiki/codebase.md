@@ -21,10 +21,11 @@ Stage 2 of the [migration plan](../design/structure-migration-plan.md) is
 replacing wiring by import with explicit calls, as
 [stage 2 wiring](../design/stage-2-wiring.md) sets out. Each app that runs the
 engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
-shared wiring in `src/wire/`. The net, storage and audio
-ports and the userdata and music drivers are installed there
-(`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`); the
-other ports and the hooks are still registered at import. The page installs
+shared wiring in `src/wire/`. The net, storage, audio
+and host-hidden ports and the userdata and music drivers are installed there
+(`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), and
+the room server's `-condebug` log by `composeRoomConsoleLog`; the other ports
+and the hooks are still registered at import. The page installs
 them as the engine chunk loads (`composePagePorts`, called at the top of
 `engine_start.ts`), before `udMountPaks` reads them. A test or tool that needs
 one of these calls `wireServerPorts`.
