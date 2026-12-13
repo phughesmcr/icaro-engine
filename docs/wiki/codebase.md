@@ -23,11 +23,15 @@ replacing wiring by import with explicit calls, as
 engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
 shared wiring in `src/wire/`. Ports and hooks are still registered at import.
 
-After a change to wiring, this must print the same before and after it:
+After a change to wiring, this must print no difference:
 
 ```sh
-deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts
+deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts | diff tools/wiring_snapshot.txt -
 ```
+
+It loads each root's imports, calls its compose and prints what the port and
+hook records then hold. It doesn't see state outside them, such as the net
+transports or the renderer.
 
 ## TypeScript refactor
 

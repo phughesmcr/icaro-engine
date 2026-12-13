@@ -1,32 +1,66 @@
 // Web-only tooling, no C source.
 //
-// What is wired into the engine's port records once a root's imports have
-// loaded (docs/design/stage-2-wiring.md, "Proving the gate"). Run it before and
-// after a change to wiring; the two outputs must match.
+// What is wired into the engine's port records once a root has loaded its
+// imports and called its compose (docs/design/stage-2-wiring.md, "Proving the
+// gate"). tools/wiring_snapshot.txt is the committed baseline: a change to
+// wiring must leave this output equal to it.
 //
-//   deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts
+//   deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts \
+//     | diff tools/wiring_snapshot.txt -
 //
 // Each root runs in its own process, because module state is per process:
 // copy every record's defaults, import what the root imports (not the root,
-// whose own body would start the program), read the records, and only then
-// import the rest of src/ to name the values.
+// whose own body would start the program), call the root's compose, read the
+// records, and only then import the rest of src/ to name the values.
 //
 // A member prints as `default`, as the `module#export` that is `===` its value,
 // or as `inline` with a hash of the function's source. Values are compared by
 // identity, so a provided primitive that equals its default prints `default`.
+// State outside the records, such as the net transports and the renderer a
+// compose creates, is not printed.
 
 import { parse } from "@babel/parser";
 
 const REPO = new URL("../", import.meta.url);
 
-/** The roots that import engine modules. apps/lobby and apps/edge do not. */
-const ROOTS: Readonly<Record<string, string>> = {
-  page: "apps/web/src/engine_start.ts",
-  worker: "apps/web/src/server_worker.ts",
-  room: "apps/room-server/game_server.ts",
-  headless: "apps/headless/host.ts",
-  main: "apps/web/src/main.ts",
-  intro: "apps/web/src/intro.ts",
+interface Root {
+  /** The root's own file, whose imports are loaded. */
+  path: string;
+  /** Calls the root's compose as the root does; main and intro have none. */
+  compose?: () => Promise<unknown>;
+}
+
+/**
+ * The roots that import engine modules. apps/lobby and apps/edge do not. No
+ * client game is passed: none of it goes into a record.
+ */
+const ROOTS: Readonly<Record<string, Root>> = {
+  page: {
+    path: "apps/web/src/engine_start.ts",
+    compose: async () =>
+      (await import("../apps/web/src/compose.ts")).composePage(null),
+  },
+  worker: {
+    path: "apps/web/src/server_worker.ts",
+    compose: async () =>
+      (await import("../apps/web/src/compose_worker.ts")).composeWorker(),
+  },
+  room: {
+    path: "apps/room-server/game_server.ts",
+    compose: async () => {
+      const { quakeGame } = await import("../src/games/quake/game.ts");
+      (await import("../apps/room-server/compose.ts"))
+        .composeRoomServer(quakeGame);
+    },
+  },
+  headless: {
+    path: "apps/headless/host.ts",
+    compose: async () =>
+      (await import("../apps/headless/compose.ts"))
+        .composeHeadless(null, true),
+  },
+  main: { path: "apps/web/src/main.ts" },
+  intro: { path: "apps/web/src/intro.ts" },
 };
 
 /** Entry modules that only a worklet or a Worker can evaluate. */
@@ -216,7 +250,9 @@ async function snapshot(root: string): Promise<void> {
     defaults.push(copy(read(await load(`src/${module}.ts`))));
   }
 
-  for (const path of importsOf(ROOTS[root])) await load(path);
+  const { path: rootPath, compose } = ROOTS[root];
+  for (const path of importsOf(rootPath)) await load(path);
+  await compose?.();
 
   const values: unknown[] = [];
   for (const [, module, read] of RECORDS) {
@@ -235,7 +271,7 @@ async function snapshot(root: string): Promise<void> {
     }
   }
 
-  console.log(`## ${root} (${ROOTS[root]})`);
+  console.log(`## ${root} (${rootPath})`);
   for (let i = 0; i < RECORDS.length; i++) {
     print(RECORDS[i][0], values[i], defaults[i], names, 0);
   }

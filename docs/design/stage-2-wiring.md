@@ -433,16 +433,20 @@ Tests and `tools/bench` still have to match, but they miss most of this:
 
 1. **Types.** Complete, non-`Partial` install parameters. They don't catch a
    root passing `xDefaults.member` where a provider exists.
-2. **Wiring snapshot**, `tools/wiring_snapshot.ts`, committed in PR 1, for
-   every PR and reviewer.
+2. **Wiring snapshot**, `tools/wiring_snapshot.ts`, and its baseline
+   `tools/wiring_snapshot.txt`, committed in PR 1, for every PR and reviewer.
    - It runs each root in its own Deno process: module state is per process.
    - It first imports the record modules alone and copies each record: the
      defaults. None of them pulls in a provider today.
    - It then imports what the root imports (not the root, whose own body would
-     start it) and reads the records. Only after that does it import the rest
-     of `src/` to name the values, so naming adds no wiring the root lacks.
-   - It shows what imports leave behind, not what a `compose.ts` does when the
-     root calls it.
+     start it), calls the root's compose (`composePage`, `composeWorker`,
+     `composeRoomServer`, `composeHeadless`; `main` and `intro` have none) and
+     reads the records. Only after that does it import the rest of `src/` to
+     name the values, so naming adds no wiring the root lacks.
+   - It sees the records only. State outside them, such as the net transports
+     and the renderer a compose creates, needs the benches, tests and smoke.
+   - A root that gains a compose, or passes it something new that reaches a
+     record, changes the script's `ROOTS` row in the same PR.
    - Each member is compared by identity (`===`), not by `fn.name`, which an
      inline default shares with its key. It prints `default`, `module#export`
      for the export that is `===` the value, or `inline` and a hash of the
@@ -455,8 +459,9 @@ Tests and `tools/bench` still have to match, but they miss most of this:
    - Records that are private today (the drivers, the hook lists, the model
      loaders) get a read-only export in PR 1. Each new record is added to the
      script by the PR that creates it.
-   - Before and after must match for every root. Where an `inline` closure
-     becomes a named export, the PR body lists it.
+   - The output must equal the baseline for every root. Where an `inline`
+     closure becomes a named export, the PR updates those lines and its body
+     lists them. A PR that adds a record adds its lines.
 3. **Order.** Keep it where several modules set a member (`sv`, `svs`,
    `game`, `sbarGetFootprint`) and in the hook lists.
 4. **Module-scope reads.** `rg` for a port read outside a function, as in
