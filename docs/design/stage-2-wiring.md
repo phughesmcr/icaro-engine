@@ -12,7 +12,10 @@ moves with this note.
 - **DOM at import time is already clean.** Nothing to remove.
 - **The tests can't prove this stage.** A missed registration falls back to a
   silent no-op, so each PR needs the checks under [Proving the gate](#proving-the-gate).
-- **Back-edges need three different fixes**: inject, move a symbol, or wait.
+- **Back-edges are fixed by injecting or by moving a symbol.**
+- **This plan counts fewer back-edges than the brief and #1134 do.** It
+  keeps the 22 imports from `ui/` and `fx/` into `client/`
+  (open question 1).
 
 ## Names since the plan
 
@@ -49,7 +52,10 @@ netInstall({ getServer: localServer, szClear, szWrite, /* every member */ });
 - The port object and its defaults stay, so consumers, hot paths and tests
   that swap a member don't change.
 - The parameter is not `Partial`, so `deno check` fails on an unwired member.
-  Where an app has no provider today, it passes a no-op by name.
+- Each port exports its defaults, and a root with no provider for a member
+  passes that default (`netDefaults.openMainMenu`). Several do real work
+  (`conPrintf`, `szClear`, `szWrite`) or return a value, so a new no-op
+  would change behaviour.
 - A dependency record belongs to the module that reads it. `inputPort` becomes
   one for `in_web` and one for `touch`, not one shared bag.
 
@@ -69,6 +75,10 @@ netInstall({ getServer: localServer, szClear, szWrite, /* every member */ });
   `compose.ts` calls those and adds its own drivers (open question 4).
 - `apps/web` needs two: `compose.ts` (page) and `compose_worker.ts`. One file
   would pull `render/` and the menus into the Worker's graph.
+- The room server's `Dockerfile` copies `src/` and `apps/room-server/`, so
+  PR 1 adds `apps/shared/`.
+- `src/host/server_worker_link.ts`, which the layer check already holds to
+  the app layer, stays where it is in this stage.
 - `intro.ts` and `main.ts` must not import the shared wiring, which would load
   the engine with the launcher.
 
@@ -99,7 +109,7 @@ time.
 ### Port members: providers and readers
 
 `browser/` is `src/platform/browser/`. `cl_pitchspeed` and `cl_yawspeed` are
-registered and never read, as is `openStore`.
+registered and never read, as is the userdata driver's `openStore`.
 
 #### `inputPort`
 
@@ -171,7 +181,6 @@ registered and never read, as is `openStore`.
 | `console/keys/keys` | `keyWriteBindings`, `getKeyDest` | `browser/userdata` |
 | `fs/game_files` | `comSetUserFiles`, `comSetUserPaks` | `browser/userdata` |
 | `fs/game_files` | `comAddVirtualFile` | `browser/userdata`, `platform/ports/userdata_port` |
-| `browser/userdata` | `keepDemo`, `openStore` | wrappers, listed below |
 | `server/host_frame` | `gameDirs` | `console/console_system` |
 | `server/host_frame` | `configKey` | `browser/userdata` |
 
@@ -212,6 +221,12 @@ registered and never read, as is `openStore`.
 | Provider | Members | Read by |
 | --- | --- | --- |
 | `browser/csprogs_cache` | `get`, `put` | `client/net/csprogs_download` |
+
+#### `_userdataDriver` (`storageRegisterUserdata`)
+
+| Provider | Members | Read by |
+| --- | --- | --- |
+| `browser/userdata` | `keepDemo`, `openStore` | wrappers, listed below |
 
 #### `uriPort`
 
@@ -283,7 +298,7 @@ Not wiring, and staying: preallocated pools and lookup tables (Golden Rule
 
 | Member | Set by | Read by | Becomes |
 | --- | --- | --- | --- |
-| `sv`, `svs` | `server_defs` at import, `sv_main` (`svSpawnServer`), `tools/bench/qcvm_bench` | `net_main`, `loopback`, `local_server`, `socket_pool`, `builtins/surfaces`, `sim/model/bsp_external`; through `svServer()`: `vm/{edict,exec,progs}`, `builtins/{particles,pr_cmds}` | server files import `server_defs`; `net/`, `vm/`, `sim/` and `local_server` get a getter in their deps |
+| `sv`, `svs` | `server_defs` at import, `sv_main` (`svSpawnServer`), `tools/bench/qcvm_bench` | `net_main`, `loopback`, `local_server`, `socket_pool`, `builtins/surfaces`, `sim/model/bsp_external`; through `svServer()`: `vm/{edict,exec,progs}`, `builtins/{particles,pr_cmds}` | an `sv()` and `svs()` in each reader's installed record, which tests can still assign |
 | `game` | `host_frame` (`hostInit`), `game_server`, `tools/bench/{net,server}_bench`, `tools/room/room_memory_probe` | `sv_main` | passed to the server's init |
 | `currentSkill` | `sv_main` | `sv_main`, `host_cmd`, `vm/edict` | a variable in the VM's state, which the server writes |
 | `hostError` | `host_frame` | `vm/progs`, `sv_main`, `host_cmd`, `messages` | injected |
@@ -292,7 +307,12 @@ Not wiring, and staying: preallocated pools and lookup tables (Golden Rule
 | `svUnlinkEdict`, `svReserveSignonSpace`, `pfSpawnFallback`, `svParseEffectKey` | `world`, `sv_main`, `pr_cmds`, `particles` | `vm/edict` | one `edict` deps record |
 | `pfChangeyaw` | `pr_cmds` | `monster_move` | injected; decision 2 moves it to `GameModule.progs` later |
 
-Use a direct import only where `deno task layers` shows no new cycle.
+Test files that assign a member today, and must keep a way to: `sv` 25,
+`svs` 10, `hostError` 9, `game` 7, `svDropClient` and `pfChangeyaw` 1 each.
+So every replacement is a record the reading module owns, with assignable
+fields, like the ports. A direct import of `server_defs` would make `sv` a
+constant that the `builtins/` tests could no longer stub.
+
 `src/host/services.ts` goes with the last member.
 
 ### `input_port`
@@ -303,9 +323,10 @@ client-event constants (`K_*`, `CSIE_*`, `key_*`). The constants move to
 reads them and may not import `console/`.
 
 `src/platform/browser/in_web.ts` reads one member at module scope,
-`const ca_connected = inputPort.ca_connected`. Once registration moves to
-compose, that copies the default, `0`. The PR that moves it must read the
-member at use. It is the only such read.
+`const ca_connected = inputPort.ca_connected`, the only module-scope read of
+any port, `serverContext` or `rBound`. The default is `2`, which is also the
+value `session.ts` registers, so moving the registration changes nothing. PR 7
+makes it a constant beside the key codes.
 
 ### `scene_bind` (`r_bind`)
 
@@ -338,8 +359,9 @@ The order is `sim < vm < server|client < ui|fx`, as
 [stage 6](stage-6-contracts.md) reads it: the client may not import `ui/` or
 `fx/`, and they may import the client. So `ui/` to `client/` (18 imports) and
 `fx/` to `client/` (4) stay, and are not back-edges (open question 1).
-`deno task layers` does not report any of these today, because `ABOVE` has no
-`client` row; add the row below to list them.
+`deno task layers` reports 0 violations today: it lists import cycles, but
+none of these folder edges, because `ABOVE` has no `client` row. Add the rows
+below to list them.
 
 ```js
 client: ["server", "ui", "fx"], ui: ["fx"], fx: ["ui"],
@@ -351,11 +373,27 @@ client: ["server", "ui", "fx"], ui: ["fx"], fx: ["ui"],
 | --- | --- | --- |
 | `cl_main`, `net/{cl_parse,demo,fte}`, `slots`, `csqc/cl_csqc` | `hostError`, `hostEndGame`, `hostClearMemory`, `hostShutdownServer` from `server/host_frame` | inject: a `ClientHostCalls` record, passed with `ClientPlatform` |
 | `csqc/entities` | `svClearWorld`, `svLinkEdict`, `svMoveInto`, `svPointContents`, `svTouchLinks` (`server/world`), `svCheckVelocity`, `sv_maxvelocity` (`server/sv_phys`) | inject: a `CsqcWorld` record. `MOVE_NORMAL` and `Trace` move to `sim/`. [CSQC design](csqc-full-design.md) PR 5 later makes the world per VM |
-| `client_setup` | `ui/{draw,gl_screen,screen_state}` | move the file to `host/`: it is composition |
+| `client_setup` | `ui/{draw,gl_screen,screen_state}` | move into `apps/shared/`: it is composition (open question 4) |
 | `csqc/{cl_csqc,console,font,polygon,target,view}` | `ui/{draw,draw2d}` | move both to `render/frontend/`, which `client/` may import (open question 3) |
 | `cl_main`, `net/cl_parse`, `csqc/{cl_csqc,view}` | `ui/gl_screen` (`scrCenterPrint`, loading plaque, `scrUpdateZoom`, `scrDrawCrosshair`, `conLogCenterPrint`, `conClearLastCenterString`) | inject: a `ClientScreen` record |
 | `view/view` | `scr_viewsize` from `ui/screen_state` | move the cvar into `client/` |
 | `cl_main`, `net/cl_parse`, `csqc/effects` | `fx/particle_script` | inject: the scripted-effect calls stage 6 declares beside `ParticleSink` |
+
+The imports from `ui/` and `fx/` into `client/` that stay:
+
+| From | Imports from `client/` |
+| --- | --- |
+| `ui/gl_screen` | `session` (`cl`, `cls`), `view/view` (`vRenderView`, `vUpdatePalette`), `frame` (`clFrame`), `client_state` (`clState`) |
+| `ui/menu/{advanced,maps}` | `session` (`cl`, `cls`) |
+| `ui/menu/{dispatch,quit}` | `session` (`cls`) |
+| `ui/menu/save` | `session` (`cl`) |
+| `ui/menu/main` | `session` (`cls`), `cl_main` (`clNextDemo`) |
+| `ui/menu/gameoptions` | `cl_main` (`cl_name`) |
+| `ui/menu/setup` | `cl_main` (`cl_color`, `cl_name`) |
+| `ui/menu/touch` | `cl_main` (`m_pitch`) |
+| `ui/menu/options` | `input` (`cl_alwaysrun`), `cvars` (`cl_forwardspeed`, `lookspring`, `lookstrafe`), `cl_main` (`m_pitch`, `sensitivity`), `view/view` (`v_gamma`) |
+| `fx/particle_script` | `slots` (`clAllocDlight`), `session` (`cl`, `clVisedicts`), `client_state` (`clState`) |
+| `fx/surface` | `session` (`cl`, `clEntities`) |
 
 `sim/`, `vm/` and `server/` also import `host/`, which the order doesn't place
 (open question 2), and `console/`, `net/`, `fs/` and `host/` import each other.
@@ -382,8 +420,9 @@ Tests and `tools/bench` still have to match, but they miss most of this:
 
 Tests get their wiring from imports today: 54 test files import `host_frame`,
 `sv_main` or `host_cmd`. They call `apps/shared/` wiring instead, as
-`tests/support/render_bind.ts` already does for the renderer. That seam lands
-before the first registration is removed.
+`tests/support/render_bind.ts` already does for the renderer. So do the
+scripts under `tools/` that import the engine (`bench/`, `netplay/`, `room/`,
+`dev/`). That seam lands before the first registration is removed.
 
 ## PR sequence
 
@@ -394,34 +433,47 @@ touches `src/`.
 | PR | Change | Extra proof |
 | --- | --- | --- |
 | 1 | `apps/shared/`, each app's `compose.ts`, test support. Only existing run-time wiring moves (`productsSet`, browser transports, `clHostRegister`, `serverContext.game`) | smoke |
-| 2 | net port | snapshot |
-| 3 | storage and userdata ports | snapshot, smoke |
-| 4 | audio port and driver | snapshot, smoke |
-| 5 | host-hidden and condebug ports | snapshot, smoke |
-| 6 | **Move:** key codes out of `input_port` | |
-| 7 | input port and driver, split for `in_web` and `touch`; `ca_connected` | snapshot, smoke with touch |
-| 8 | the other browser drivers and side-effect imports | snapshot, smoke |
-| 9 | renderer hooks, `setLoaders`, menu pages | smoke |
+| 2 | net port | snapshot, benches |
+| 3 | storage and userdata ports | snapshot, benches, smoke |
+| 4 | audio port and driver | snapshot, benches, smoke |
+| 5 | host-hidden and condebug ports | snapshot, benches, smoke |
+| 6 | **Move:** key codes out of `input_port` | benches |
+| 7 | input port split for `in_web` and `touch`; `input_port.ts` keeps only the driver; `ca_connected` | snapshot, benches, smoke with touch |
+| 8 | the other browser drivers and side-effect imports | snapshot, benches, smoke |
+| 9 | renderer hooks, `setLoaders`, menu pages | benches, smoke |
 | 10 | `serverContext` hooks | snapshot, benches |
 | 11 | `serverContext` state (`sv`, `svs`, `game`, `currentSkill`); delete `services.ts` | benches |
 | 12 | `scene_bind` | smoke |
-| 13 | **Move:** `client_setup`, `draw`, `draw2d`, the small symbols | smoke |
+| 13 | **Move:** `client_setup`, `draw`, `draw2d`, the small symbols; an `ABOVE` rule keeping `render/frontend/` below `client/` | smoke |
 | 14 | `ClientHostCalls`, `CsqcWorld` | smoke |
 | 15 | `ClientEffects`, `ClientScreen`; the `ABOVE` rows | smoke |
 | 16 | drop AGENTS.md's "Until stage 2" sentence; `docs/wiki/codebase.md` | |
+
+### What goes and what stays
+
+- **Deleted:** `src/host/services.ts`, every `*RegisterPort` and self
+  registration, the shared `inputPort` bag, and `scene_bind.ts` at its
+  current path.
+- **Kept, filled only by compose:** the net, storage, userdata, audio,
+  host-hidden, condebug and driver records, and `rBound` in `render/`.
 
 ## Open questions
 
 1. **May `ui/` and `fx/` import `client/`?** The #1134 note and its PR list
    those imports with the unenforced ones. *Recommend: yes.* It is what
-   `ui|fx` above `client` means, and what stage 6 assumes.
+   `ui|fx` above `client` means, and what stage 6 assumes. If not, add two PRs
+   before the `ABOVE` rows: a client-state record for `ui/` (the menu cvars
+   found by name or moved down) and one for `fx/`, with `client` added to both
+   rows.
 2. **Where does `host/` go?** `server_defs` (`sv`, `svs`, the `MOVETYPE_*` and
    `FL_*` values) makes `sim/`, `vm/` and `server/` reach up into it. *Recommend:
    leave `host/` unordered in stage 2, and split it in stage 3: server state to
    `server/`, shared constants to `sim/`.*
 3. **Move the 2D list, or inject it?** The review puts it in `ui/`; CSQC calls
    about 35 of its symbols. *Recommend: move it to `render/frontend/`.* An
-   interface that wide would only copy the module.
+   interface that wide would only copy the module. It then needs its own rule:
+   `render/frontend/` may not import `client/`, `ui/` or `fx/`, which holds
+   today.
 4. **`apps/shared/`, or repeat the wiring in each app?** *Recommend: shared.*
    "One `compose.ts` per app" still holds, and tests use the same wiring.
 5. **Two compose files for `apps/web`?** *Recommend: yes*, one per realm.
