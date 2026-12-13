@@ -230,9 +230,9 @@ function botFrame(now) {
     }
     bot.yaw = (bot.yaw + bot.turn + 360) % 360;
 
-    // clc_move (clSendMove, revision 6): time, a count of 1, then the
+    // clc_move (clSendMove, revision 9): time, a count of 1, then the
     // move's sequence, msec (float), 3 x angle16, forward/side/up, buttons,
-    // impulse and view time (float); then clc_delta
+    // impulse, view time (float) and the teleports seen; then clc_delta
     let o = 0;
     moveBuf[o++] = 3;
     moveView.setFloat32(o, bot.time, true);
@@ -261,6 +261,7 @@ function botFrame(now) {
     // are rewound (antilag.ts)
     moveView.setFloat32(o, bot.time > 0 ? bot.time - 1.5 / 60 : -1, true);
     o += 4;
+    moveBuf[o++] = 0; // the bots don't read svc_icaro_teleport
     if (bot.seq !== 0) {
       moveBuf[o++] = clc_delta;
       moveBuf[o++] = bot.seq & 255;
