@@ -16,3 +16,6 @@ a4843f9a8f24bb91cf761b902ff180a6808f9f39
 # The layout freeze: file moves and the specifier and comment rewrites
 667766820c3601539316419fe27d7f083390dae6
 cd4c4c7baf9ba7bfb26fb23e1c53b4aacf9f43de
+
+# The test tree mirrors src: file moves and the specifier rewrites
+21efce6a79406354684329f5258d0fb41353c495
