@@ -1,6 +1,6 @@
 /**
- * Wire-format message reading (`msgRead*`) from `msgState`, and the host-hidden
- * platform port's write hooks. Writing is in `msg_io.ts`.
+ * Wire-format message reading (`msgRead*`) from `msgState`. Writing is in
+ * `msg_io.ts`.
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
  *
