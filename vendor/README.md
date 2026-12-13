@@ -18,7 +18,7 @@ Each npm tarball's sha512 matched the registry's `dist.integrity`.
   `index.mjs` names a source map that isn't vendored; only developer tools ask
   for it.
 - zip.js:
-  [zip.js-2.25.0.tgz](https://registry.npmjs.org/@zip.js/zip.js/-/zip.js-2.25.0.tgz)
+  [zip.js-2.25.1.tgz](https://registry.npmjs.org/@zip.js/zip.js/-/zip.js-2.25.1.tgz)
   (`dist/`, `LICENSE`). zip.js fetches `zip-module.wasm` from beside itself when
   the browser can't inflate natively. Its web worker script isn't vendored:
   `src/platform/librequake_release.ts` turns workers off. Under Deno,
@@ -63,10 +63,10 @@ Each npm tarball's sha512 matched the registry's `dist.integrity`.
 | ---------------------------------------- | ------------------------------------------------------------------ |
 | `nipplejs-1.0.4/index.mjs`               | `6539da3ea8457a15e1b251ddd8b418847f8eadaa62bd3a37f141877ff23c4700` |
 | `nipplejs-1.0.4/LICENSE`                 | `937bcca2f361c5da4d8206e33aafccb61ae8d98926c7bfa12f056de9c30e304c` |
-| `zip.js-2.25.0/zip-core-external.min.js` | `d67a5754897c6f08f60015b7bdb60a837c709c96f2f04e2f750465a348213f8d` |
-| `zip.js-2.25.0/zip-module.wasm`          | `1ebaf6e62f247a005189493097f460bc9050f248755c55ecba34fd54257a6bb2` |
-| `zip.js-2.25.0/LICENSE`                  | `1b7ebc8d7889ed25491484ab2b102370742ca6c0b26650a0c62cc2269b579b84` |
-| `zip.js-2.25.0/LICENSE-zlib-streams`     | `51f93b17de204652f05a0a97cd12fb3b914ed364c2721522c90e2941eec30556` |
+| `zip.js-2.25.1/zip-core-external.min.js` | `9ffd6739809dd4ee1ad1249720ccbd14ced9e6589d278ba973d31535d310ae77` |
+| `zip.js-2.25.1/zip-module.wasm`          | `1ebaf6e62f247a005189493097f460bc9050f248755c55ecba34fd54257a6bb2` |
+| `zip.js-2.25.1/LICENSE`                  | `1b7ebc8d7889ed25491484ab2b102370742ca6c0b26650a0c62cc2269b579b84` |
+| `zip.js-2.25.1/LICENSE-zlib-streams`     | `51f93b17de204652f05a0a97cd12fb3b914ed364c2721522c90e2941eec30556` |
 | `chiptune3-0.8.10/libopenmpt.worklet.js` | `a4dc170ba5f5904d2c22af57b002287bee77c4f0cf29bdeab2846f2f7c7eadf2` |
 | `chiptune3-0.8.10/LICENSE`               | `b2e433ae3e14c3059db428677d53280edd9d85dfb293851ba1fee9f8bc791c83` |
 | `chiptune3-0.8.10/LICENSE-libopenmpt`    | `2c999e99533c10a347916a72e075bacf10fcedeff793bd90d41d812b46161da2` |
