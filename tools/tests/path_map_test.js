@@ -199,9 +199,14 @@ Deno.test("path map puts shared host code outside server/", () => {
     "src/server/host_frame.ts",
   );
   assertEqual(rowTo(rows, "src/app/games.ts"), "src/games/registry.ts");
+  assertEqual(
+    rowTo(rows, "src/core/game/game_client.ts"),
+    "src/host/game_client.ts",
+  );
+  assertEqual(rowTo(rows, "src/core/server/world.ts"), "src/server/world.ts");
 });
 
-Deno.test("path map leaves only the type edges the apply step splits", () => {
+Deno.test("path map leaves only the known type edges", () => {
   const bad = checkEdges(pathRows(), sourceGraph("."));
   assertEqual(
     bad.map((e) => `${e.typeOnly ? "type" : "value"} ${e.from} ${e.to}`)
@@ -209,6 +214,7 @@ Deno.test("path map leaves only the type edges the apply step splits", () => {
     [
       "type src/game-api/game_module.ts src/ui/draw.ts",
       "type src/platform/ports/render_port.ts src/ui/draw2d.ts",
+      "type src/sim/world_state.ts src/vm/progs.ts",
     ].join("\n"),
   );
 });
@@ -221,18 +227,25 @@ Deno.test("path map's graph check flags each rule", () => {
     { from: "src/b.ts", to: "src/server/b.ts" },
     { from: "src/c.ts", to: "apps/web/c.ts" },
     { from: "src/d.ts", to: "src/ui/d.ts" },
+    { from: "src/e.ts", to: "src/sim/e.ts" },
+    { from: "src/f.ts", to: "src/game-api/f.ts" },
   ];
   const bad = checkEdges(rows, [
     edge("server/game_server.ts", "src/a.ts"),
     edge("src/a.ts", "src/b.ts"),
     edge("src/b.ts", "src/c.ts"),
     edge("src/b.ts", "src/d.ts", true),
+    edge("src/e.ts", "src/a.ts"),
+    edge("src/e.ts", "src/f.ts"),
+    edge("src/a.ts", "src/e.ts"),
   ]);
   assertEqual(
     bad.map((e) => `${e.from} ${e.to}`).join("\n"),
     [
       "src/server/b.ts apps/web/c.ts",
       "src/server/b.ts src/ui/d.ts",
+      "src/sim/e.ts src/game-api/f.ts",
+      "src/sim/e.ts src/vm/a.ts",
       "src/vm/a.ts src/server/b.ts",
     ].join("\n"),
   );

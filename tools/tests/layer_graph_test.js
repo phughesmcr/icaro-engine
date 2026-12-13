@@ -568,3 +568,30 @@ Deno.test("every file DUPLICATE_GLOBALS names exists", () => {
     .filter((f) => !files.has(f));
   assertEqual(missing.join(" "), "");
 });
+
+Deno.test("layer graph refuses a value import from sim/ to a folder above it", () => {
+  const root = makeTree({
+    "server/entry.js": 'import "../src/sim/a.ts";\n',
+    "src/sim/a.ts": 'import { b } from "../vm/b.ts";\n' +
+      'import type { C } from "../game-api/c.ts";\nexport const a = b;\n',
+    "src/vm/b.ts": 'import "../sim/d.ts";\nexport const b = 1;\n',
+    "src/sim/d.ts": "export const d = 1;\n",
+    "src/game-api/c.ts": "export type C = number;\n",
+  });
+  try {
+    const layers = {
+      "server/entry.js": "app",
+      "src/sim/a.ts": "core",
+      "src/sim/d.ts": "core",
+      "src/vm/b.ts": "core",
+      "src/game-api/c.ts": "core",
+    };
+    assertEqual(
+      analyse(root, layers).violations
+        .map((v) => `${v.kind} ${v.from} ${v.to}`).join("\n"),
+      "upward src/sim/a.ts src/vm/b.ts",
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});

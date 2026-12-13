@@ -1264,16 +1264,6 @@
     "reason": "Particle and decal simulation. The renderer only draws it."
   },
   {
-    "from": "src/core/game/agent_game.ts",
-    "to": "src/game-api/agent_game.ts",
-    "reason": "The game-module seam the TypeScript API grows from."
-  },
-  {
-    "from": "src/core/game/game_client.ts",
-    "to": "src/game-api/game_client.ts",
-    "reason": "The game-module seam the TypeScript API grows from."
-  },
-  {
     "from": "src/core/game/game_module.ts",
     "to": "src/game-api/game_module.ts",
     "reason": "The game-module seam the TypeScript API grows from."
@@ -1429,6 +1419,11 @@
     "reason": "A game. It registers at runtime and owns its content rules."
   },
   {
+    "from": "src/core/game/agent_game.ts",
+    "to": "src/host/agent_game.ts",
+    "reason": "The installed game's agent description, which game_client.ts holds. It sits with it in host/."
+  },
+  {
     "from": "src/core/host/client_host.ts",
     "to": "src/host/client_port.ts",
     "reason": "The host's port to the client (ca_dedicated and the hooks). The room server and the client both read it, so it is neither's. cl_host.ts is the client that fills it: client/client_setup.ts."
@@ -1442,6 +1437,11 @@
     "from": "src/core/host/host_error.ts",
     "to": "src/host/error.ts",
     "reason": "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/."
+  },
+  {
+    "from": "src/core/game/game_client.ts",
+    "to": "src/host/game_client.ts",
+    "reason": "The installed client half of the game module. Model loading in sim/ reads its asset names, so it is not in game-api/."
   },
   {
     "from": "src/core/host/host_state.ts",
@@ -2222,6 +2222,11 @@
     "reason": "The session, the entity encoder and the physics drivers."
   },
   {
+    "from": "src/core/server/world.ts",
+    "to": "src/server/world.ts",
+    "reason": "The world's links, moves and contents. Links run QuakeC touch and moves read QuakeC owners, so it is not in sim/."
+  },
+  {
     "from": "src/core/common/engine_defs.ts",
     "to": "src/sim/engine_defs.ts",
     "reason": "Shared deterministic code that is not a protocol, a hash or a console."
@@ -2362,14 +2367,9 @@
     "reason": "vCalcRoll: view roll from the view angles and velocity (strafe lean). Server player physics and the client view share it, so it stays in sim."
   },
   {
-    "from": "src/core/server/world.ts",
-    "to": "src/sim/world.ts",
-    "reason": "The world and its area links. Shared by server and prediction."
-  },
-  {
     "from": "src/core/server/world_state.ts",
     "to": "src/sim/world_state.ts",
-    "reason": "The world and its area links. Shared by server and prediction."
+    "reason": "The area links' types and what the world queries read of their owner."
   },
   {
     "from": "src/core/common/worldspawn.ts",
