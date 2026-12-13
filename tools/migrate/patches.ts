@@ -238,6 +238,13 @@ export const PATCHES: Patch[] = [
     find: 'fetch(origin + "/apps/web/src/main.ts")',
     replace: 'fetch(origin + "/src/main.ts")',
   },
+  // the dev server builds the launcher art from the base content
+  {
+    file: "tools/vite/plugins.ts",
+    find: 'fromRoot("./base")',
+    replace: 'fromRoot("./content/base")',
+    count: 2,
+  },
   // Vite names a worklet's asset after its file, and two files are renamed.
   {
     file: "web/build/bundle.js",
