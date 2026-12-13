@@ -6,6 +6,9 @@ What has been measured, and the performance work still open. Each report in
 ## In the code
 
 - `tools/bench/`: benchmarks with checksums (`deno task bench-ab`).
+- `tools/spikes/column_fields.js`: a one-off comparison of five layouts for
+  QuakeC fields ([results](#quakec-field-layout)). It has no checksum and
+  `bench-ab` does not run it.
 - `tools/browser/perf.js`: frame time, memory and load in a browser or on a
   phone (`deno task perf`).
 - `src/render/vid_dynres.ts`, `gl_gputime.ts`, `gl_warmup.ts`,
@@ -23,6 +26,63 @@ What has been measured, and the performance work still open. Each report in
 | 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | [device](../archive/perf/perf-device-2026-12.md) |
 | 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | [memory and load](../archive/perf/perf-memory-load-2026-12.md) |
 | 2026-12-12 | Read-only audit of `src/` | brush models and small paks stay resident on both threads; water, underwater faces and lightmap uploads dominate the frame | [audit](../perf/perf-audit-2026-12.md) |
+| 2026-12-13 | QuakeC field layout spike | a flat row-major buffer beats per-edict buffers on field loads and stores | [below](#quakec-field-layout) |
+
+## QuakeC field layout
+
+`tools/spikes/column_fields.js`, 13 December 2026: Apple M4 Pro, Deno 2.9.9,
+LibreQuake's `progs.dat` (198 field words). Entity storage is to be one flat
+row-major buffer (`edict * entityfields + ofs`); this checks that choice. The
+layouts are today's buffer per edict, row-major, field-major, per-field columns
+found through offset tables, and "direct" columns, one array per word
+(`cols[ofs][edict]`).
+
+Nanoseconds per op, median of 7 sweeps in one of three launches. "Run N" is N
+ops in a row on one edict. The mix is eight field ops in the proportions of the
+statements in `progs.dat`. Clear is nanoseconds per entity.
+
+| edicts | op | per-edict | row | field | columns | direct |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 675 | scalar load, run 8 | 1.93 | 0.87 | 0.88 | 1.62 | 1.09 |
+| 675 | scalar store, run 8 | 1.95 | 0.99 | 1.03 | 1.56 | 1.23 |
+| 675 | vector load, run 8 | 2.54 | 1.44 | 1.44 | 1.81 | 2.46 |
+| 675 | vector store, run 8 | 2.20 | 1.55 | 1.48 | 1.66 | 2.60 |
+| 675 | mix, random | 2.80 | 1.80 | 1.59 | 2.07 | 1.77 |
+| 675 | mix, run 8 | 4.22 | 1.88 | 1.63 | 2.12 | 1.79 |
+| 675 | mix, run 16 | 4.27 | 0.98 | 1.72 | 2.08 | 1.78 |
+| 675 | clear one entity | 28 | 24 | 125 | 396 | 417 |
+| 8000 | scalar load, run 8 | 2.67 | 0.94 | 1.01 | 1.88 | 1.28 |
+| 8000 | scalar store, run 8 | 2.47 | 0.97 | 1.07 | 1.71 | 1.36 |
+| 8000 | vector load, run 8 | 3.67 | 1.54 | 1.72 | 1.92 | 3.00 |
+| 8000 | vector store, run 8 | 2.87 | 1.53 | 1.86 | 1.85 | 8.65 |
+| 8000 | mix, random | 4.43 | 1.95 | 1.98 | 2.11 | 1.95 |
+| 8000 | mix, run 8 | 5.06 | 1.95 | 2.00 | 2.06 | 2.01 |
+| 8000 | mix, run 16 | 5.13 | 1.57 | 1.95 | 2.02 | 2.66 |
+| 8000 | clear one entity | 36 | 25 | 152 | 660 | 806 |
+
+A gap under 0.3 ns is read as a tie.
+
+**Verdict on flat row-major:** the data supports it over per-edict buffers;
+supports it over columns and field-major on the clear and on 3-word stores at
+8000 edicts; and on the mix in runs of 8 or fewer it is a tie with both, except
+that field-major is lower at 675.
+
+- Against per-edict buffers it is 0.6 ns or more faster on every field load and
+  store in all three launches.
+- Against columns it is also 0.5 to 1 ns faster on scalar ops. The table lookup
+  is most of that gap on loads and about half on stores: direct columns are 0.15
+  to 0.55 ns behind row-major.
+- Against field-major, scalar ops tie.
+- On the mix at 8000 edicts, random and in runs of 4 or 8, the four flat and
+  column layouts tie. At 675, field-major's median is 0.1 to 0.5 ns under
+  row-major's.
+- In long runs row-major's mix falls to about 1 ns and no other flat or column
+  layout's does: by 16 ops per edict at 675, by 24 at 8000, on three random
+  plans. The cause was not identified.
+
+Not measured: how long QuakeC's runs on one edict are, the ops it actually
+executes, the interpreter's dispatch between them (the spike's ops are
+independent, so the CPU can overlap their cache misses), and any other machine.
 
 ## Open issues
 
