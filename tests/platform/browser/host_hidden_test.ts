@@ -27,16 +27,20 @@ import {
   hostStallTickDue,
   hostStallTickFrame,
 } from "../../../src/platform/browser/host_hidden.ts";
-import { dynresState } from "../../../src/render/dynamic_resolution.ts";
+import {
+  dynresHiddenPorts,
+  dynresState,
+} from "../../../src/render/dynamic_resolution.ts";
+import { noClientPorts, wireServerPorts } from "../../../src/wire/server.ts";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
-// registers hostHiddenPort's message writers
-import "../../../src/net/msg.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
 import { svs } from "../../../src/host/server_defs.ts";
 import {
   wakeLockIsHeldFor,
   wakeLockSetPlatform,
 } from "../../../src/platform/browser/wake_lock.ts";
+
+wireServerPorts({ ...noClientPorts, hostHidden: dynresHiddenPorts });
 
 Deno.test("HostHidden_ChooseDriver: only a host needs a ticker", () => {
   assertEqual(hostHiddenChooseDriver(false, true), "raf", "not hosting");

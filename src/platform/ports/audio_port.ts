@@ -99,7 +99,7 @@ export const audioDefaults: Readonly<AudioPort> = Object.freeze({
   getLooseFileBasePaths: () => [],
   gameDirPakFile: (_gamedir: string, _name: string) => null,
   gameDirHasLoose: (_gamedir: string, _name: string) => false,
-  bgmvolume: { value: 1 },
+  bgmvolume: Object.freeze({ value: 1 }),
   getAudioContext: () => null,
   setSoundCallbacks: (_cbs: SoundCallbacks) => {},
   updateLevels: () => {},
