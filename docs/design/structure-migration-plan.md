@@ -128,6 +128,9 @@ folders stop importing `host/`.
 
 ## Stage 4: separate realms (behaviour)
 
+Inventory and PR sequence:
+[stage-4-separate-realms.md](stage-4-separate-realms.md). The aim:
+
 - Single player's server runs in a Worker, like a hosted room.
 - The client stops reading `sv`/`localServer`, and there is one server tick
   path.
@@ -135,6 +138,14 @@ folders stop importing `host/`.
   server together move to the Worker/MessagePort link (or its in-process
   MessageChannel twin for tests).
 - Gate: netplay baseline, smoke, content sweep.
+
+The design proposes to deviate from the aim in these ways, pending the
+[owner's decisions](stage-4-separate-realms.md#owner-decisions):
+
+- There is no in-process twin of the server: its state is module globals. Tests
+  use a server-only realm or the real Worker.
+- `localServer()` stays as the page's status record; only the view that reads
+  this thread's `sv` goes.
 
 ## Stage 5: one protocol, one `pmove` (behaviour)
 
