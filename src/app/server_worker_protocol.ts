@@ -37,8 +37,6 @@ export type SWMount =
   | { readonly kind: "sequence"; readonly url: string }
   /** comFetchPak and comAddPack: one pak alone */
   | { readonly kind: "pak"; readonly url: string }
-  /** comOpenBlobPak and comAddPack: a pak the page holds */
-  | { readonly kind: "blob"; readonly blob: Blob; readonly name: string }
   /** comAddGameDirectory */
   | { readonly kind: "gamedir"; readonly path: string };
 

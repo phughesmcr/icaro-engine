@@ -49,6 +49,6 @@ export function chooseGame(): GameName {
   return DEFAULT_GAME;
 }
 
-function isGameName(name: string): name is GameName {
+export function isGameName(name: string): name is GameName {
   return Object.hasOwn(games, name);
 }
