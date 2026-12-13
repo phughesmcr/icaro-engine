@@ -199,6 +199,13 @@ export function mOpenMainMenu(): void {
   menuGame.mMenuMainF();
 }
 
+/** netPort's members from this menu, for a root that has it to pass in. */
+export const joinMenuPorts = {
+  clearReturnOnError: mClearReturnOnError,
+  connectionError: mConnectionError,
+  openMainMenu: mOpenMainMenu,
+};
+
 /**
  * Check if we should return to menu on connection error.
  */

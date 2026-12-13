@@ -442,10 +442,11 @@ export function agent_mcp_engine(): Promise<Engine> {
   engine = (async () => {
     const headless = await import("./host.ts");
     const { contentGame } = await import("../../src/games/client_registry.ts");
-    await headless.headlessInit(
-      contentGame,
-      agent_mcp_headless_options(chosen),
-    );
+    const { joinMenuPorts } = await import("../../src/ui/menu/join.ts");
+    await headless.headlessInit(contentGame, {
+      ...agent_mcp_headless_options(chosen),
+      menuPorts: joinMenuPorts,
+    });
     const e: Engine = {
       agent: await import("./agent/api.ts"),
       pak: await import("../../src/fs/game_files.ts"),

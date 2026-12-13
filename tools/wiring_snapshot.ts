@@ -57,7 +57,16 @@ const ROOTS: Readonly<Record<string, Root>> = {
     path: "apps/headless/host.ts",
     compose: async () =>
       (await import("../apps/headless/compose.ts"))
-        .composeHeadless(null, true),
+        .composeHeadless(null, true, null),
+  },
+  // headlessInit as an entry with the join menu calls it
+  netplay: {
+    path: "tools/netplay/client_child.ts",
+    compose: async () => {
+      const { joinMenuPorts } = await import("../src/ui/menu/join.ts");
+      (await import("../apps/headless/compose.ts"))
+        .composeHeadless(null, true, joinMenuPorts);
+    },
   },
   main: { path: "apps/web/src/main.ts" },
   intro: { path: "apps/web/src/intro.ts" },

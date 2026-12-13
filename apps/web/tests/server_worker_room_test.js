@@ -22,6 +22,7 @@ const {
   headlessServerWorker,
 } = await import("../../headless/host.ts");
 const { contentGame } = await import("../../../src/games/client_registry.ts");
+const { joinMenuPorts } = await import("../../../src/ui/menu/join.ts");
 const { cl, cls } = await import("../../../src/client/session.ts");
 const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { cbufAddText } = await import("../../../src/console/cmd.ts");
@@ -99,7 +100,11 @@ async function rawHello(joinerId) {
 
 Deno.test("a room's server in a Worker keeps its own time and takes joiners the page relays", async () => {
   await TD_WithBasePak((pak) =>
-    headlessInit(contentGame, { pak, serverWorker: true })
+    headlessInit(contentGame, {
+      pak,
+      serverWorker: true,
+      menuPorts: joinMenuPorts,
+    })
   );
   const worker = headlessServerWorker();
   assert(worker !== null, "no server Worker");

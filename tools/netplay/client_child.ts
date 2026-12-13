@@ -12,6 +12,7 @@ import {
   headlessRun,
 } from "../../apps/headless/host.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
+import { joinMenuPorts } from "../../src/ui/menu/join.ts";
 import { read } from "../../apps/headless/dev/netplay.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
 import { clEventCounts } from "../../src/client/net/cl_parse.ts";
@@ -489,6 +490,7 @@ async function main() {
     pak: config.pak,
     pakSequence: true,
     websocket: true,
+    menuPorts: joinMenuPorts,
   });
 
   // Before connect: the seed restarts per connection, and signon is delayed too

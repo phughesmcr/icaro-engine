@@ -747,6 +747,207 @@ sysErrorDisplay: default
 comHostError: server/host_frame#hostError
 urlMenuPages: default
 urlMenuPageListeners.0: inline ce4b384f
+## netplay (tools/netplay/client_child.ts)
+inputPort.keyEvent: console/keys/keys#keyEvent
+inputPort.keyClearStates: console/keys/keys#keyClearStates
+inputPort.keyModalActive: console/keys/keys#keyModalActive
+inputPort.menuBindGrab: inline 38d5bc25
+inputPort.getKeyDest: inline ce7c3964
+inputPort.getKeybindings: inline 280077de
+inputPort.checkParm: console/args#comCheckParm
+inputPort.cbufAddText: console/cmd#cbufAddText
+inputPort.cmdAddCommand: console/cmd#cmdAddCommand
+inputPort.cmdArgc: console/cmd#cmdArgc
+inputPort.cmdArgv: console/cmd#cmdArgv
+inputPort.cvarFindVar: console/cvar#cvarFindVar
+inputPort.cvarRegisterVariable: console/cvar#cvarRegisterVariable
+inputPort.cvarSetValue: console/cvar#cvarSetValue
+inputPort.conPrintf: console/console#conPrintf
+inputPort.conSetNotifyTop: console/console#conSetNotifyTop
+inputPort.sBlockSound: audio/output#sBlockSound
+inputPort.sUnblockSound: audio/output#sUnblockSound
+inputPort.sUnlockAudio: audio/output#sUnlockAudio
+inputPort.cl: client/session#cl
+inputPort.cls: client/session#cls
+inputPort.ca_connected: default
+inputPort.server.active: false
+inputPort.server.maxClients: 0
+inputPort.getHostFrametime: inline 7d38dc99
+inputPort.hostAutoSave: server/host_cmd#hostAutoSave
+inputPort.hostAutosaveVisible: server/host_cmd#hostAutosaveVisible
+inputPort.mMouseButton: ui/menu/dispatch#mMouseButton
+inputPort.mMousemove: ui/menu/dispatch#mMousemove
+inputPort.mTouchInput: ui/menu/dispatch#mTouchInput
+inputPort.sbarGetFootprint: default
+inputPort.vStopPitchDrift: client/view/view#vStopPitchDrift
+inputPort.csqcMouse: inline 5255e1e4
+inputPort.csqcSensitivity: inline 6704a76c
+inputPort.csqcCursor: inline a948e5ef
+inputPort.scrFovScale: inline 92f8261c
+inputPort.movevars: sim/pmove#movevars
+inputPort.cl_backspeed: client/input#cl_backspeed
+inputPort.cl_forwardspeed: client/cvars#cl_forwardspeed
+inputPort.cl_movespeedkey: client/input#cl_movespeedkey
+inputPort.cl_pitchspeed: client/input#cl_pitchspeed
+inputPort.cl_sidespeed: client/input#cl_sidespeed
+inputPort.cl_yawspeed: client/input#cl_yawspeed
+inputPort.clClampPitch: client/input#clClampPitch
+inputPort.inMlook: client/input#inMlook
+inputPort.inStrafe: client/input#inStrafe
+inputPort.noclipAngleHack: inline b3642c7b
+inputPort.inAttack: client/input#inAttack
+inputPort.inDown: client/input#inDown
+inputPort.inJump: client/input#inJump
+inputPort.freelook: client/cvars#freelook
+inputPort.lookstrafe: client/cvars#lookstrafe
+inputPort.m_forward: client/cl_main#m_forward
+inputPort.m_pitch: client/cl_main#m_pitch
+inputPort.m_side: client/cl_main#m_side
+inputPort.m_yaw: client/cl_main#m_yaw
+inputPort.sensitivity: client/cl_main#sensitivity
+inputDriver.move: platform/browser/in_web#inMove
+inputDriver.setAgentDriven: platform/browser/in_web#inSetAgentDriven
+inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
+inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
+inputDriver.turnstileCancel: default
+netPort.conPrintf: console/print#conPrintf
+netPort.conDPrintf: console/print#conDPrintf
+netPort.szClear: net/sizebuf#szClear
+netPort.szWrite: net/sizebuf#szWrite
+netPort.newQSocket: net/socket_pool#netNewQSocket
+netPort.freeQSocket: net/socket_pool#netFreeQSocket
+netPort.quietConnect: net/net_main#netQuietConnect
+netPort.lobbyVerifyError: net/net_main#netLobbyVerifyError
+netPort.setTransportUnreachable: net/net_main#netSetTransportUnreachable
+netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
+netPort.clcDisconnect: default
+netPort.cvarSet: console/cvar#cvarSet
+netPort.getServer: host/local_server#localServer
+netPort.setKeyDestMenu: console/keys/keys#keyDestMenu
+netPort.clearReturnOnError: ui/menu/join#mClearReturnOnError
+netPort.connectionError: ui/menu/join#mConnectionError
+netPort.openMainMenu: ui/menu/join#mOpenMainMenu
+netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
+serverContext.game: default
+serverContext.sv: host/server_defs#sv
+serverContext.svs: host/server_defs#svs
+serverContext.currentSkill: default
+serverContext.hostError: server/host_frame#hostError
+serverContext.hostClearMemory: server/host_frame#hostClearMemory
+serverContext.hostShutdown: server/host_frame#hostShutdown
+serverContext.hostShutdownServer: server/host_frame#hostShutdownServer
+serverContext.svDropClient: server/sv_main#svDropClient
+serverContext.svUnlinkEdict: server/world#svUnlinkEdict
+serverContext.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
+serverContext.pfSpawnFallback: inline 2b58b6e5
+serverContext.svParseEffectKey: server/builtins/particles#svParseEffectKey
+serverContext.pfChangeyaw: inline 17286d23
+hostHiddenPort.conPrintf: console/console#conPrintf
+hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
+hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
+hostHiddenPort.svcPrint: default
+hostHiddenPort.svs: host/server_defs#svs
+hostHiddenPort.tellJoiners: default
+hostHiddenPort.dynresResetTiming: default
+hostHiddenPort.dynresState: default
+hostHiddenPort.dynresSteps: default
+conDebugPort.open: default
+conDebugPort.sink: default
+csprogsCachePort.get: default
+csprogsCachePort.put: default
+storagePort.comAddVirtualFile: fs/game_files#comAddVirtualFile
+storagePort.comSetUserFiles: fs/game_files#comSetUserFiles
+storagePort.comSetUserPaks: fs/game_files#comSetUserPaks
+storagePort.conPrintf: console/console#conPrintf
+storagePort.cbufAddText: console/cmd#cbufAddText
+storagePort.cmdAddCommand: console/cmd#cmdAddCommand
+storagePort.getKeyDest: inline ce7c3964
+storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
+storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
+storagePort.configKey: inline fecdb814
+storagePort.gameDirs: inline add85123
+userdataDriver.keepDemo: default
+userdataDriver.openStore: default
+uriPort.origin: default
+uriPort.request: default
+shellPort.setClipboard: default
+shellPort.setTitle: default
+audioPort.conPrintf: console/console#conPrintf
+audioPort.conDPrintf: console/console#conDPrintf
+audioPort.cmdAddCommand: console/cmd#cmdAddCommand
+audioPort.cmdArgc: console/cmd#cmdArgc
+audioPort.cmdArgv: console/cmd#cmdArgv
+audioPort.cmdExists: console/cmd#cmdExists
+audioPort.cvarFindVar: console/cvar#cvarFindVar
+audioPort.cvarRegisterVariable: console/cvar#cvarRegisterVariable
+audioPort.cvarSetValue: console/cvar#cvarSetValue
+audioPort.getLooseFileBasePaths: fs/game_files#comGetLooseFileBasePaths
+audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
+audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
+audioPort.bgmvolume: audio/channels#bgmvolume
+audioPort.getAudioContext: inline eb80ccda
+audioPort.setSoundCallbacks: audio/output#sSetCallbacks
+audioPort.updateLevels: audio/output#sUpdateLevels
+audioPort.getHiFreqLevel: audio/output#sGetHiFreqLevel
+audioPort.getLoFreqLevel: audio/output#sGetLoFreqLevel
+audioPort.umxFindMusic: audio/umx#umxFindMusic
+audioDriver: default
+vidDriver.getPixelRatio: platform/browser/video#vidGetPixelRatio
+vidDriver.checkPixelRatio: platform/browser/video#vidCheckPixelRatio
+vidDriver.setDynamicScale: platform/browser/video#vidSetDynamicScale
+vidDriver.setScaleDivisor: platform/browser/video#vidSetScaleDivisor
+vidContextLoss.init: default
+vidContextLoss.isLost: default
+vidContextRestoredHooks.0: client/csqc/info#csqcRendererRestarted
+vidXR.isXRActive: platform/browser/webxr#isXRActive
+vidXR.getXRRig: platform/browser/webxr#getXRRig
+vidXR.xrGetControllerWorldPose: platform/browser/webxr#xrGetControllerWorldPose
+vidXR.xrGetHeadOrigin: platform/browser/webxr#xrGetHeadOrigin
+vidXR.xrGetAimAngles: platform/browser/webxr#xrGetAimAngles
+vidXR.xrPolyBlend: platform/browser/webxr#xrPolyBlend
+vidXR.xrRenderHUD: platform/browser/webxr#xrRenderHUD
+vidXR.xrResetHeadOrigin: platform/browser/webxr#xrResetHeadOrigin
+vidXR.xrSetCamera: platform/browser/webxr#xrSetCamera
+vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
+vidXRHudGetter: default
+rBound.rFrame: default
+rBound.rWorld: default
+rBound.rDebugserver.active: inline c1ea5127
+rBound.rDebugserver.numEdicts: inline fb657d93
+rBound.rDebugserver.edict: inline 0b139d6f
+rBound.rDebugserver.player: inline 99bd4360
+rBound.rDebugserver.model: inline 47b956d2
+rBound.rDebugserver.fatPVS: inline 96a3f817
+modelLoaders.loadFile: fs/game_files#comLoadFile
+modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
+modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
+modelLoaders.loadSprite: sim/model/sprite#modLoadSpriteModel
+modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
+sysErrorDisplay: default
+comHostError: server/host_frame#hostError
+urlMenuPages.0.title: "Display & HUD"
+urlMenuPages.0.items: inline
+urlMenuPages.1.title: "Graphics"
+urlMenuPages.1.items: inline
+urlMenuPages.2.title: "View & Camera"
+urlMenuPages.2.items: inline
+urlMenuPages.3.title: "Movement"
+urlMenuPages.3.items: inline
+urlMenuPages.4.title: "Mouse"
+urlMenuPages.4.items: inline
+urlMenuPages.5.title: "Controller"
+urlMenuPages.5.items: inline
+urlMenuPages.6.title: "Sound"
+urlMenuPages.6.items: inline
+urlMenuPages.7.title: "Local game"
+urlMenuPages.7.note: "Your own games only. Not saved."
+urlMenuPages.7.when: "local"
+urlMenuPages.7.items: inline
+urlMenuPages.8.title: "Developer"
+urlMenuPages.8.note: "Test tools. Some can look like bugs."
+urlMenuPages.8.when: "local"
+urlMenuPages.8.items: inline
+urlMenuPageListeners.0: inline ce4b384f
 ## main (apps/web/src/main.ts)
 inputPort.keyEvent: default
 inputPort.keyClearStates: default

@@ -172,7 +172,12 @@ async function open(options: Record<string, unknown>, dir: string) {
   const headless = await import("../../apps/headless/host.ts");
   const { contentGame } = await import("../../src/games/client_registry.ts");
 
-  await headless.headlessInit(contentGame, opts);
+  const { joinMenuPorts } = await import("../../src/ui/menu/join.ts");
+
+  await headless.headlessInit(contentGame, {
+    ...opts,
+    menuPorts: joinMenuPorts,
+  });
   // quake.rc runs on the first frames
   for (let i = 0; i < 10; i++) {
     headless.headlessFrame();

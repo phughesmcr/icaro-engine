@@ -20,7 +20,9 @@
 //   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'] });
 //
 // The caller passes the game, so this file imports none and a test can pass a
-// stub (tests/game-api/stub_client_game_test.ts).
+// stub (tests/game-api/stub_client_game_test.ts). The join menu is the
+// caller's too: a caller whose game has it passes joinMenuPorts
+// (src/ui/menu/join.ts) as menuPorts, so that a failed connect opens the menu.
 //
 // Client state is then in src/client/session.ts (cl.time, cl.stats,
 // clEntities) and
@@ -100,7 +102,7 @@ import {
   GD_PAK_SEQUENCE,
 } from "../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../src/host/host_state.ts";
-import { composeHeadless } from "./compose.ts";
+import { composeHeadless, type MenuPorts } from "./compose.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -130,6 +132,7 @@ interface HeadlessOptions {
   gameDirs?: string[];
   websocket?: boolean;
   serverWorker?: boolean;
+  menuPorts?: MenuPorts;
 }
 
 /** A directory path without its trailing slash */
@@ -415,7 +418,11 @@ export async function headlessInit(
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   modSetLoadClientAssets(false);
-  const clhost = composeHeadless(clientGame, opts.websocket === true);
+  const clhost = composeHeadless(
+    clientGame,
+    opts.websocket === true,
+    opts.menuPorts ?? null,
+  );
 
   if (opts.serverWorker === true) {
     const mounts: SWMount[] = [{
