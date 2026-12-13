@@ -452,6 +452,10 @@ function createServerWorker(
         return;
       case "ready":
         return;
+      default: {
+        const _exhaustive: never = message;
+        return _exhaustive;
+      }
     }
   };
 
