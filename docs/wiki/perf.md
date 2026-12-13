@@ -62,16 +62,23 @@ statements in `progs.dat`. Clear is nanoseconds per entity.
 
 A gap under 0.3 ns is read as a tie.
 
-- The data supports a flat row-major buffer over today's buffers: it is 0.6 ns
-  or more faster on every field load and store in all three launches.
-- Over columns it is ahead on scalar ops (0.5 to 1 ns) and the clear. Most of
-  the scalar gap is the table lookup: direct columns are 0.15 to 0.55 ns behind.
-- Over field-major it is ahead on the clear and on 3-word stores at 8000
-  edicts. Scalar ops tie.
-- Locality does not make row-major a general winner. On the mix, random and in
-  runs of 4 or 8, the four flat and column layouts tie at 8000 edicts, and at
-  675 field-major's median is 0.1 to 0.5 ns under row-major's. Row-major pulls
-  ahead only in runs of 16.
+**Verdict on flat row-major:** the data supports it over per-edict buffers;
+supports it over columns and field-major on the clear and on 3-word stores at
+8000 edicts; and on the mix in runs of 8 or fewer it is a tie with both, except
+that field-major is lower at 675.
+
+- Against per-edict buffers it is 0.6 ns or more faster on every field load and
+  store in all three launches.
+- Against columns it is also 0.5 to 1 ns faster on scalar ops. The table lookup
+  is most of that gap on loads and about half on stores: direct columns are 0.15
+  to 0.55 ns behind row-major.
+- Against field-major, scalar ops tie.
+- On the mix at 8000 edicts, random and in runs of 4 or 8, the four flat and
+  column layouts tie. At 675, field-major's median is 0.1 to 0.5 ns under
+  row-major's.
+- In long runs row-major's mix falls to about 1 ns and no other flat or column
+  layout's does: by 16 ops per edict at 675, by 24 at 8000, on three random
+  plans. The cause was not identified.
 
 Not measured: how long QuakeC's runs on one edict are, the ops it actually
 executes, the interpreter's dispatch between them (the spike's ops are
