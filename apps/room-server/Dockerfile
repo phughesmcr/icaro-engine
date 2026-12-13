@@ -19,7 +19,7 @@
 # Deno as pinned in .tool-versions; bump both together
 # (tests/deno_version_pin_test.ts checks it). The digest pins the
 # multi-arch index (amd64 and arm64).
-FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS data
+FROM denoland/deno:debian-2.9.9@sha256:e67caa938875cd44bfa65eb1eca61b5a3f8468da63180d0bdbec293523af3458 AS data
 
 # Stage 1: fetch LibreQuake into the game data folder, ICARO_DATA
 # (src/platform/deno/data_dir.ts). The task's network access is limited to GitHub; zip.js
@@ -33,7 +33,7 @@ COPY apps/room-server/deno.json apps/room-server/
 COPY tools/fetch_data.js tools/
 RUN deno task --frozen-lockfile fetch-data
 
-FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
+FROM denoland/deno:debian-2.9.9@sha256:e67caa938875cd44bfa65eb1eca61b5a3f8468da63180d0bdbec293523af3458
 
 WORKDIR /app
 

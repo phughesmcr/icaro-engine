@@ -73,7 +73,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   server's edicts and the client's stats). `start` with a `seed` turns on both
   determinism hooks below, with a virtual clock that advances one tic per frame;
   without one they are off. It is built on the official MCP TypeScript SDK
-  (`@modelcontextprotocol/server` 2.4.0, pinned in `deno.lock`), whose
+  (`@modelcontextprotocol/server` 2.5.0, pinned in `deno.lock`), whose
   `serveStdio` serves both the initialize-based versions (2024-11-05 to
   2025-11-25) and 2026-07-28. It has no `act` yet; HTTP uses
   the SDK's `WebStandardStreamableHTTPServerTransport`, tested in
