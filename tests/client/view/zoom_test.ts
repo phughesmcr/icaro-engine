@@ -28,6 +28,8 @@ const input = await import("../../../src/platform/browser/in_web.ts");
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const { PITCH, YAW } = await import("../../../src/sim/engine_defs.ts");
 const console_ = await import("../../../src/console/console.ts");
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
 
 const { cl, cls } = client;
 

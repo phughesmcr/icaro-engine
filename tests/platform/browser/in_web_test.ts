@@ -8,10 +8,7 @@ import {
   withInputDom,
 } from "../../support/fake_input_dom.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import {
-  inputPort,
-  inputRegisterPort,
-} from "../../../src/platform/ports/input_port.ts";
+import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import {
   K_ABUTTON,
   K_INS,
@@ -40,6 +37,8 @@ const { noClientPorts, wireServerPorts } = await import(
   "../../../src/wire/server.ts"
 );
 wireServerPorts({ ...noClientPorts, audio: sound.audioOutputPorts });
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
 const { soundState } = sound;
 
 function makeEvent(props) {
@@ -470,11 +469,11 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
 Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
   const calls = [];
   const saved = {
-    mMousemove: inputPort.mMousemove,
-    mMouseButton: inputPort.mMouseButton,
-    mTouchInput: inputPort.mTouchInput,
+    mMousemove: inWebPort.mMousemove,
+    mMouseButton: inWebPort.mMouseButton,
+    mTouchInput: inWebPort.mTouchInput,
   };
-  inputRegisterPort({
+  Object.assign(inWebPort, {
     mMousemove: (...args) => calls.push(["move", ...args]),
     mMouseButton: (...args) => calls.push(["button", ...args]),
     mTouchInput: (...args) => calls.push(["tap", ...args]),
@@ -520,7 +519,7 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
       run();
     });
   } finally {
-    inputRegisterPort(saved);
+    Object.assign(inWebPort, saved);
     keyState.keyDest = savedDest;
   }
 });
@@ -530,12 +529,12 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
 Deno.test("a client program holding the cursor gets its position on the surface", () => {
   const calls = [];
   const saved = {
-    csqcMouse: inputPort.csqcMouse,
-    csqcCursor: inputPort.csqcCursor,
+    csqcMouse: inWebPort.csqcMouse,
+    csqcCursor: inWebPort.csqcCursor,
   };
   const savedDest = keyState.keyDest;
   let cursor = true;
-  inputRegisterPort({
+  Object.assign(inWebPort, {
     csqcMouse: (...args) => {
       calls.push(args);
       return false;
@@ -557,7 +556,7 @@ Deno.test("a client program holding the cursor gets its position on the surface"
       assertEqual(calls.length, 0, "nothing once the program lets go");
     });
   } finally {
-    inputRegisterPort(saved);
+    Object.assign(inWebPort, saved);
     keyState.keyDest = savedDest;
   }
 });
@@ -565,10 +564,10 @@ Deno.test("a client program holding the cursor gets its position on the surface"
 // The sv_autoload 1 prompt comes up over a game, where only the menu overlay
 // delivers a tap on YES / NO
 Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
-  const saved = { keyModalActive: inputPort.keyModalActive };
+  const saved = { keyModalActive: inWebPort.keyModalActive };
   const savedDest = keyState.keyDest;
   try {
-    inputRegisterPort({ keyModalActive: () => true });
+    Object.assign(inWebPort, { keyModalActive: () => true });
     withFakeDom((dom) => {
       keyState.keyDest = keyCodes.key_game;
       dom.document.fire("pointerdown", { pointerType: "touch" });
@@ -587,7 +586,7 @@ Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
       run();
     });
   } finally {
-    inputRegisterPort(saved);
+    Object.assign(inWebPort, saved);
     keyState.keyDest = savedDest;
   }
 });

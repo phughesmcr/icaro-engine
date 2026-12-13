@@ -11,7 +11,6 @@
 import { comArgsState } from "./args_state.ts";
 import { CommandArgs } from "./args_host.ts";
 import type { GameContent, MissionPack } from "../game-api/game_module.ts";
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 
 /**
  * Single default `CommandArgs` instance backing the C-named `COM_*` argument
@@ -62,5 +61,3 @@ export function comInitArgv(argv: readonly string[]): void {
 export function comCheckParm(parm: string): number {
   return defaultComArgs.checkParm(parm);
 }
-
-inputRegisterPort({ checkParm: comCheckParm });

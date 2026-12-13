@@ -87,7 +87,6 @@ import { scr_viewsize, scrState } from "./screen_state.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { conState } from "../console/console_state.ts";
 import { keyState } from "../console/keys/key_state.ts";
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import { key_console, key_game, key_message } from "../platform/key_codes.ts";
 import { SIGNONS } from "../host/client_port.ts";
 
@@ -566,13 +565,11 @@ function scrBaseFov(): number {
 }
 
 /** Ironwail in_sdl.c IN_FovScale: look speed while zoomed, 1 unzoomed */
-function scrFovScale(): number {
+export function scrFovScale(): number {
   if (cl.zoom === 0) return 1;
   return Math.tan(scrBaseFov() * Math.PI / 360) /
     Math.tan(scr_fov.value * Math.PI / 360);
 }
-
-inputRegisterPort({ scrFovScale: scrFovScale });
 
 /**
  * Must be called whenever vid changes

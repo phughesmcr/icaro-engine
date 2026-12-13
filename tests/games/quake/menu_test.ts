@@ -38,6 +38,8 @@ globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../../../src/console/cvar.ts");
 const draw = await import("../../../src/ui/draw.ts");
 const screen = await import("../../../src/ui/gl_screen.ts");
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();

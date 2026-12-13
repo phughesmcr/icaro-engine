@@ -28,7 +28,7 @@ import { vStartPitchDrift, vStopPitchDrift } from "./view/view.ts";
 import { cl_forwardspeed, freelook, lookspring, lookstrafe } from "./cvars.ts";
 import { clState } from "./client_state.ts";
 import type { InputCmd } from "./csqc/input.ts";
-import { inMove, inputRegisterPort } from "../platform/ports/input_port.ts";
+import { inMove } from "../platform/ports/input_port.ts";
 import { netSendUnreliableMessage } from "../net/net_main.ts";
 import {
   clAckedSequences,
@@ -874,18 +874,3 @@ export function clInitInput(): void {
   addInput("+mlook", inMLookDown);
   addInput("-mlook", inMLookUp);
 }
-
-inputRegisterPort({
-  cl_backspeed,
-  cl_forwardspeed,
-  cl_movespeedkey,
-  cl_pitchspeed,
-  cl_sidespeed,
-  cl_yawspeed,
-  clClampPitch,
-  inMlook,
-  inStrafe,
-  inAttack,
-  inDown,
-  inJump,
-});

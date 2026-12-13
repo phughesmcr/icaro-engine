@@ -9,7 +9,6 @@
  */
 
 import type { TrustFlags } from "../platform/trust.ts";
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import {
   type CmdExecutionContext,
   type CmdFunction,
@@ -251,10 +250,3 @@ export function cmdSetExecFilter(filter: CmdExecFilter | null): void {
 export function cmdForwardToServer(): void {
   defaultConsole.cmds.forwardToServer();
 }
-
-inputRegisterPort({
-  cbufAddText,
-  cmdAddCommand,
-  cmdArgc,
-  cmdArgv,
-});

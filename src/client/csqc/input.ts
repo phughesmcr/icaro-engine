@@ -15,7 +15,6 @@
  *
  * @module
  */
-import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { conPrintf } from "../../console/print.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { hostTiming } from "../../host/host_state.ts";
@@ -453,10 +452,6 @@ function pfSetsensitivityscaler(): void {
 }
 
 // the platform's view of the above
-inputRegisterPort({
-  csqcSensitivity: () => csqcInput.sensitivity,
-  csqcCursor: () => csqcInput.cursor,
-});
 
 /** @see csqcRows in cl_csqc.ts: number 0 binds by name */
 export const csqcInputRows: [string, Builtin, number][] = [

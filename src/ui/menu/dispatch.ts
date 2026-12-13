@@ -15,7 +15,6 @@ import {
   keySetModalYes,
 } from "../../console/keys/keys.ts";
 import { localServer } from "../../host/local_server.ts";
-import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import {
   K_DOWNARROW,
   K_ESCAPE,
@@ -76,13 +75,6 @@ function mCurrentScreen(): MenuScreen {
 
 /** @see WinQuake/menu.c m_recursiveDraw */
 let mRecursiveDraw = false;
-
-inputRegisterPort({
-  mMouseButton,
-  mMousemove,
-  mTouchInput,
-  menuBindGrab: () => menuState.mState === m_keys && menuState.bindGrab,
-});
 
 /** @see WinQuake/menu.c M_ToggleMenu_f */
 export function mToggleMenuF(): void {

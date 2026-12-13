@@ -12,13 +12,10 @@
 
 // @ts-types="./nipplejs.d.ts"
 import type { JoystickManager, NippleJS } from "nipplejs";
+import { inputRegisterDriver, makeCvarDesc } from "../../ports/input_port.ts";
+import { type KButtonLike, touchPort } from "../../ports/touch_port.ts";
 import {
-  inputPort,
-  inputRegisterDriver,
-  type KButtonLike,
-  makeCvarDesc,
-} from "../../ports/input_port.ts";
-import {
+  ca_connected,
   K_BACKSPACE,
   K_DOWNARROW,
   K_ENTER,
@@ -82,18 +79,18 @@ export const touch_look_screen = makeCvarDesc("touch_look_screen", "1", true);
 export const touch_look_accel = makeCvarDesc("touch_look_accel", "0", true);
 
 export function touchRegisterCvars(): void {
-  inputPort.cvarRegisterVariable(touch_aimassist);
-  inputPort.cvarRegisterVariable(touch_sensitivity);
-  inputPort.cvarRegisterVariable(touch_gyro);
-  inputPort.cvarRegisterVariable(touch_gyro_sensitivity);
-  inputPort.cvarRegisterVariable(touch_gyro_deadzone);
-  inputPort.cvarRegisterVariable(touch_gyro_smooth);
-  inputPort.cvarRegisterVariable(touch_size);
-  inputPort.cvarRegisterVariable(touch_opacity);
-  inputPort.cvarRegisterVariable(touch_lefthanded);
-  inputPort.cvarRegisterVariable(touch_haptics);
-  inputPort.cvarRegisterVariable(touch_look_screen);
-  inputPort.cvarRegisterVariable(touch_look_accel);
+  touchPort.cvarRegisterVariable(touch_aimassist);
+  touchPort.cvarRegisterVariable(touch_sensitivity);
+  touchPort.cvarRegisterVariable(touch_gyro);
+  touchPort.cvarRegisterVariable(touch_gyro_sensitivity);
+  touchPort.cvarRegisterVariable(touch_gyro_deadzone);
+  touchPort.cvarRegisterVariable(touch_gyro_smooth);
+  touchPort.cvarRegisterVariable(touch_size);
+  touchPort.cvarRegisterVariable(touch_opacity);
+  touchPort.cvarRegisterVariable(touch_lefthanded);
+  touchPort.cvarRegisterVariable(touch_haptics);
+  touchPort.cvarRegisterVariable(touch_look_screen);
+  touchPort.cvarRegisterVariable(touch_look_accel);
 }
 
 // Degrees of view rotation per CSS pixel of drag at touch_sensitivity 1
@@ -297,13 +294,13 @@ function makeHoldButton(
 const fireButton = makeHoldButton(
   "touch-fire",
   "FIRE",
-  () => inputPort.inAttack,
+  () => touchPort.inAttack,
   "255, 90, 90",
 );
 const jumpButton = makeHoldButton(
   "touch-jump",
   "JUMP",
-  () => inputPort.inJump,
+  () => touchPort.inJump,
   "110, 160, 255",
 );
 const weaponNextButton: TapButton = {
@@ -324,7 +321,7 @@ tapButtons.push(weaponNextButton, weaponPrevButton);
 const downButton = makeHoldButton(
   "touch-movedown",
   "DOWN",
-  () => inputPort.inDown,
+  () => touchPort.inDown,
   "110, 220, 200",
 );
 
@@ -792,7 +789,7 @@ function touchMeasureHud(): boolean {
   const vh = window.innerHeight > 0 ? window.innerHeight : 0;
   let changed = touchSeenSet(0, vw);
   changed = touchSeenSet(1, vh) || changed;
-  const rects = inputPort.sbarGetFootprint();
+  const rects = touchPort.sbarGetFootprint();
   for (let i = 0; i < HUD_RECTS; i++) {
     const k = 2 + i * 4;
     const r = i < rects.length ? rects[i] : null;
@@ -896,7 +893,7 @@ function touchUpdateNotifyTop() {
     enabled === false || pauseButton === null ||
     typeof pauseButton.getBoundingClientRect !== "function"
   ) {
-    inputPort.conSetNotifyTop(0);
+    touchPort.conSetNotifyTop(0);
     return;
   }
   let bottom = pauseButton.getBoundingClientRect().bottom;
@@ -904,7 +901,7 @@ function touchUpdateNotifyTop() {
     if (b.el.style.display === "none") continue;
     bottom = Math.max(bottom, b.el.getBoundingClientRect().bottom);
   }
-  inputPort.conSetNotifyTop(bottom > 0 ? bottom + 4 : 0);
+  touchPort.conSetNotifyTop(bottom > 0 ? bottom + 4 : 0);
 }
 
 function touchSetButtonPressed(b: HoldButton, pressed: boolean): void {
@@ -1055,7 +1052,7 @@ function touchCreateSysBar(container: HTMLElement): void {
   // No preventDefault: the tap must stay a click, which is what lets
   // focus() open the soft keyboard on iOS
   backButton.addEventListener("click", () => {
-    inputPort.sUnlockAudio();
+    touchPort.sUnlockAudio();
     touchHideKeyboard();
     pressKey(K_ESCAPE);
   });
@@ -1153,7 +1150,7 @@ function onKeyboardKeyDown(e: KeyboardEvent): void {
 
 function touchToggleKeyboard() {
   if (keyboardInput === null) return;
-  inputPort.sUnlockAudio();
+  touchPort.sUnlockAudio();
 
   if (
     typeof document !== "undefined" && document.activeElement === keyboardInput
@@ -1188,15 +1185,15 @@ function findTouch(list: TouchList, id: number): Touch | null {
 }
 
 function pressKey(key: number): void {
-  inputPort.keyEvent(key, true);
-  inputPort.keyEvent(key, false);
+  touchPort.keyEvent(key, true);
+  touchPort.keyEvent(key, false);
 }
 
 function onMenuTouchStart(e: TouchEvent): void {
   e.preventDefault();
 
   // Unlock audio on first user gesture
-  inputPort.sUnlockAudio();
+  touchPort.sUnlockAudio();
 
   if (menuTouch !== null || e.changedTouches.length === 0) return;
 
@@ -1355,7 +1352,7 @@ function addLook(dx: number, dy: number, dt: number): void {
 
 function onLookTouchStart(e: TouchEvent): void {
   e.preventDefault();
-  inputPort.sUnlockAudio();
+  touchPort.sUnlockAudio();
 
   for (const touch of e.changedTouches) {
     if (lookTouch !== null) break;
@@ -1404,7 +1401,7 @@ function onGameTouchEnd(e: TouchEvent): void {
 
 function onHoldTouchStart(b: HoldButton, e: TouchEvent): void {
   e.preventDefault();
-  inputPort.sUnlockAudio();
+  touchPort.sUnlockAudio();
 
   for (const touch of e.changedTouches) {
     if (b.touches.size === 0) {
@@ -1466,8 +1463,8 @@ function touchReleaseHold(b: HoldButton): void {
 
 function onTapTouchStart(b: TapButton, e: TouchEvent): void {
   e.preventDefault();
-  inputPort.sUnlockAudio();
-  inputPort.cbufAddText(b.command);
+  touchPort.sUnlockAudio();
+  touchPort.cbufAddText(b.command);
   haptic(8);
   b.el.style.background = "rgba(255, 255, 255, 0.3)";
 }
@@ -1548,7 +1545,7 @@ function touchWheelOpen() {
   if (wheelEl === null || weaponNextButton.el === null) return;
 
   const scale = touchWheelScale();
-  const cl = inputPort.cl;
+  const cl = touchPort.cl;
   if (cl !== null) touchWheelWeapons(cl.items, cl.stats, wheelWeapons);
 
   // Centre on the button, pushed inwards so the whole ring is on screen
@@ -1614,7 +1611,7 @@ function touchWheelClose() {
 
 function onWheelTouchStart(e: TouchEvent): void {
   e.preventDefault();
-  inputPort.sUnlockAudio();
+  touchPort.sUnlockAudio();
   if (wheelTouch !== -1) return; // one finger at a time
 
   wheelTouch = e.changedTouches[0].identifier;
@@ -1655,10 +1652,10 @@ function onWheelTouchEnd(e: TouchEvent): void {
 
   if (wheelOpen) {
     if (wheelSelected !== null) {
-      inputPort.cbufAddText("impulse " + wheelSelected + "\n");
+      touchPort.cbufAddText("impulse " + wheelSelected + "\n");
     }
   } else {
-    inputPort.cbufAddText(weaponNextButton.command); // a quick tap cycles, as before
+    touchPort.cbufAddText(weaponNextButton.command); // a quick tap cycles, as before
   }
 
   touchWheelClose();
@@ -1702,7 +1699,7 @@ function touchBuildListeners(): void {
   const cancel = (e: TouchEvent) => e.preventDefault();
   add(moveZone, "touchstart", (e) => {
     cancel(e);
-    inputPort.sUnlockAudio();
+    touchPort.sUnlockAudio();
   });
   add(moveZone, "touchmove", cancel);
   add(moveZone, "touchend", (e) => {
@@ -1777,7 +1774,7 @@ function stickCreate(): void {
 
   // nipplejs 1.x passes one event object; 0.x passed ( event, data )
   stickManager.on("start", () => {
-    inputPort.sUnlockAudio();
+    touchPort.sUnlockAudio();
   });
   stickManager.on("move", (evt, data) => {
     const d = data ?? evt?.data;
@@ -2109,9 +2106,9 @@ let aimAssistApplied = 0;
 export function touchAimAssistFrame(): void {
   const level = touchAimAssistLevel(touch_aimassist.value);
   if (level === aimAssistApplied) return;
-  if (inputPort.cvarFindVar("sv_aim") === null) return;
+  if (touchPort.cvarFindVar("sv_aim") === null) return;
   aimAssistApplied = level;
-  inputPort.cvarSetValue("sv_aim", touchAimAssistCone(level));
+  touchPort.cvarSetValue("sv_aim", touchAimAssistCone(level));
 }
 
 /**
@@ -2142,10 +2139,9 @@ function touchCheckQuickSave(): void {
 }
 
 function touchUpdateBar(): void {
-  const cl = inputPort.cl;
-  const cls = inputPort.cls;
-  const server = inputPort.server;
-  const ca_connected = inputPort.ca_connected;
+  const cl = touchPort.cl;
+  const cls = touchPort.cls;
+  const server = touchPort.server;
   if (
     overlay === null || cls === null || cl === null ||
     cls.state !== ca_connected || cl.worldmodel === null
@@ -2338,7 +2334,7 @@ export function touchDisable(): void {
   enabled = false;
   overlay.style.display = editing ? "block" : "none";
   touchSetPlayingClass(false);
-  inputPort.conSetNotifyTop(0);
+  touchPort.conSetNotifyTop(0);
   touchUpdatePortraitPrompt();
 
   for (const l of gameListeners) l.el.removeEventListener(l.type, l.fn);
@@ -2473,12 +2469,12 @@ function touchButtonById(id: string): HoldButton | TapButton | null {
 function onCustomTouchStart(b: CustomButton, e: TouchEvent): void {
   e.preventDefault();
   if (!enabled || editing) return;
-  inputPort.sUnlockAudio();
+  touchPort.sUnlockAudio();
 
   for (const touch of e.changedTouches) {
     if (b.touches.size === 0) {
       b.held = true;
-      if (b.down !== "") inputPort.cbufAddText(b.down);
+      if (b.down !== "") touchPort.cbufAddText(b.down);
       b.el.style.background = "rgba(255, 210, 110, 0.35)";
       haptic(8);
     }
@@ -2499,7 +2495,7 @@ function touchReleaseCustom(b: CustomButton): void {
   if (b.el !== null) b.el.style.background = "rgba(0, 0, 0, 0.25)";
   if (!b.held) return;
   b.held = false;
-  if (b.up !== "") inputPort.cbufAddText(b.up);
+  if (b.up !== "") touchPort.cbufAddText(b.up);
 }
 
 /**

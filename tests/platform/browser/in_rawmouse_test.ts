@@ -13,6 +13,8 @@ const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const { sensitivity } = await import("../../../src/client/cl_main.ts");
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
 
 function makeEvent(props) {
   return Object.assign({

@@ -81,7 +81,8 @@ type Module = Record<string, unknown>;
 /** [name, module, read]: one record, list or slot that wiring writes. */
 // deno-lint-ignore no-explicit-any -- each reads its own module's exports
 const RECORDS: readonly [string, string, (m: any) => unknown][] = [
-  ["inputPort", "platform/ports/input_port", (m) => m.inputPort],
+  ["inWebPort", "platform/ports/in_web_port", (m) => m.inWebPort],
+  ["touchPort", "platform/ports/touch_port", (m) => m.touchPort],
   ["inputDriver", "platform/ports/input_port", (m) => m.inputDriverRecord()],
   ["netPort", "net/framing", (m) => m.netPort],
   ["serverContext", "host/services", (m) => m.serverContext],

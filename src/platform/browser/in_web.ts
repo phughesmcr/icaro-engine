@@ -4,8 +4,10 @@
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 
 import { URL_SAFE } from "../trust.ts";
-import { inputPort, inputRegisterDriver } from "../ports/input_port.ts";
+import { inputRegisterDriver } from "../ports/input_port.ts";
+import { inWebPort } from "../ports/in_web_port.ts";
 import {
+  ca_connected,
   CSIE_MOUSEABS,
   CSIE_MOUSEDELTA,
   gamepadAltKey,
@@ -105,113 +107,112 @@ import {
 
 const PITCH = 0;
 const YAW = 1;
-const ca_connected = inputPort.ca_connected;
-const _keyDest = () => inputPort.getKeyDest();
-const _hostFrametime = () => inputPort.getHostFrametime();
+const _keyDest = () => inWebPort.getKeyDest();
+const _hostFrametime = () => inWebPort.getHostFrametime();
 const keyEvent = (key: number, down: boolean): void =>
-  inputPort.keyEvent(key, down);
-const keyClearStates = () => inputPort.keyClearStates();
-const keyModalActive = () => inputPort.keyModalActive();
+  inWebPort.keyEvent(key, down);
+const keyClearStates = () => inWebPort.keyClearStates();
+const keyModalActive = () => inWebPort.keyModalActive();
 const cvarRegisterVariable = (v: CvarDesc): void =>
-  inputPort.cvarRegisterVariable(v);
-const cbufAddText = (t: string): void => inputPort.cbufAddText(t);
+  inWebPort.cvarRegisterVariable(v);
+const cbufAddText = (t: string): void => inWebPort.cbufAddText(t);
 const cmdAddCommand = (n: string, fn: () => void): void =>
-  inputPort.cmdAddCommand(n, fn);
-const conPrintf = (...args: Parameters<typeof inputPort.conPrintf>): void =>
-  inputPort.conPrintf(...args);
-const clClampPitch = () => inputPort.clClampPitch();
-const vStopPitchDrift = () => inputPort.vStopPitchDrift();
-const scrFovScale = () => inputPort.scrFovScale();
-const hostAutoSave = () => inputPort.hostAutoSave();
-const hostAutosaveVisible = () => inputPort.hostAutosaveVisible();
+  inWebPort.cmdAddCommand(n, fn);
+const conPrintf = (...args: Parameters<typeof inWebPort.conPrintf>): void =>
+  inWebPort.conPrintf(...args);
+const clClampPitch = () => inWebPort.clClampPitch();
+const vStopPitchDrift = () => inWebPort.vStopPitchDrift();
+const scrFovScale = () => inWebPort.scrFovScale();
+const hostAutoSave = () => inWebPort.hostAutoSave();
+const hostAutosaveVisible = () => inWebPort.hostAutosaveVisible();
 // The menu maps x, y on a w x h surface to its 320x200 space, so the size
 // must reach it: without it the menu cursor became NaN.
 const mMouseButton = (x: number, y: number, w: number, h: number): void =>
-  inputPort.mMouseButton(x, y, w, h);
+  inWebPort.mMouseButton(x, y, w, h);
 const mMousemove = (x: number, y: number, w: number, h: number): void =>
-  inputPort.mMousemove(x, y, w, h);
+  inWebPort.mMousemove(x, y, w, h);
 const mTouchInput = (
   x: number,
   y: number,
   w: number,
   h: number,
   fromTouch?: boolean,
-): void => inputPort.mTouchInput(x, y, w, h, fromTouch);
-const sBlockSound = () => inputPort.sBlockSound();
+): void => inWebPort.mTouchInput(x, y, w, h, fromTouch);
+const sBlockSound = () => inWebPort.sBlockSound();
 const sGetHiFreqLevel = () => audioPort.getHiFreqLevel();
 const sGetLoFreqLevel = () => audioPort.getLoFreqLevel();
-const sUnblockSound = () => inputPort.sUnblockSound();
-const sUnlockAudio = () => inputPort.sUnlockAudio();
+const sUnblockSound = () => inWebPort.sUnblockSound();
+const sUnlockAudio = () => inWebPort.sUnlockAudio();
 const sUpdateLevels = () => audioPort.updateLevels();
 
 const cl_backspeed = {
   get value() {
-    return inputPort.cl_backspeed.value;
+    return inWebPort.cl_backspeed.value;
   },
 };
 const cl_forwardspeed = {
   get value() {
-    return inputPort.cl_forwardspeed.value;
+    return inWebPort.cl_forwardspeed.value;
   },
 };
 const cl_movespeedkey = {
   get value() {
-    return inputPort.cl_movespeedkey.value;
+    return inWebPort.cl_movespeedkey.value;
   },
 };
 const cl_sidespeed = {
   get value() {
-    return inputPort.cl_sidespeed.value;
+    return inWebPort.cl_sidespeed.value;
   },
 };
 const inMlook = {
   get state() {
-    return inputPort.inMlook.state;
+    return inWebPort.inMlook.state;
   },
 };
 const freelook = {
   get value() {
-    return inputPort.freelook.value;
+    return inWebPort.freelook.value;
   },
 };
 const inStrafe = {
   get state() {
-    return inputPort.inStrafe.state;
+    return inWebPort.inStrafe.state;
   },
 };
 const lookstrafe = {
   get value() {
-    return inputPort.lookstrafe.value;
+    return inWebPort.lookstrafe.value;
   },
 };
 const m_forward = {
   get value() {
-    return inputPort.m_forward.value;
+    return inWebPort.m_forward.value;
   },
 };
 const m_pitch = {
   get value() {
-    return inputPort.m_pitch.value;
+    return inWebPort.m_pitch.value;
   },
 };
 const m_side = {
   get value() {
-    return inputPort.m_side.value;
+    return inWebPort.m_side.value;
   },
 };
 const m_yaw = {
   get value() {
-    return inputPort.m_yaw.value;
+    return inWebPort.m_yaw.value;
   },
 };
 const sensitivity = {
   get value() {
-    return inputPort.sensitivity.value;
+    return inWebPort.sensitivity.value;
   },
 };
 const movevars = {
   get maxspeed() {
-    return inputPort.movevars.maxspeed;
+    return inWebPort.movevars.maxspeed;
   },
 };
 
@@ -436,7 +437,7 @@ function requestPointerLock(): void {
   if (pointerLocked || isQuest || touchMode || targetElement == null) return;
   // the program asked for the cursor (setcursormode); it asks again by
   // setting the mode back, and the next click locks
-  if (inputPort.csqcCursor()) return;
+  if (inWebPort.csqcCursor()) return;
 
   if (pointerLockUnavailable) {
     // Only reached from a user gesture, which fullscreen also needs
@@ -735,7 +736,7 @@ function gpKeyEdge(
  * key, unless only the plain key is bound (Ironwail keys.c Key_EventWithKeycode).
  */
 function gpGameKey(padKey: number, fallback: number): number {
-  const bindings = inputPort.getKeybindings();
+  const bindings = inWebPort.getKeybindings();
   const binding = bindings[padKey];
   const bound = binding !== null && binding.length > 0;
   if (joyAltModifierPressed && binding !== "+altmodifier") {
@@ -868,7 +869,7 @@ function gpPollButtons(): void {
   // (gpGameKey). Menus, the console and scrModalMessage keep the keyboard
   // keys they navigate with, except while the keys menu waits for a key.
   gpInGame = _keyDest() === key_game && !keyModalActive();
-  gpBindGrab = inMenu && inputPort.menuBindGrab();
+  gpBindGrab = inMenu && inWebPort.menuBindGrab();
 
   // A: Enter in menu, Jump in game
   gpKeyEdge(
@@ -992,7 +993,7 @@ function gpPollButtons(): void {
  * Not in menus or demos, nor without a cmd.
  */
 function gpPollSticks(cmd: MoveCmd | null | undefined): void {
-  const cls = inputPort.cls;
+  const cls = inWebPort.cls;
   if (
     cmd == null || _keyDest() !== key_game || (cls !== null && cls.demoplayback)
   ) {
@@ -1044,17 +1045,17 @@ function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   cmd.sidemove += cl_sidespeed.value * lx;
 
   // Right stick → look (yaw + pitch), always active (no pointer lock required)
-  const cl = inputPort.cl;
+  const cl = inWebPort.cl;
   if (rx !== 0 && cl !== null) {
     cl.viewangles[YAW] -= rx * joy_sensitivity_yaw.value * _hostFrametime() *
-      gp_look_yaw.value * inputPort.csqcSensitivity();
+      gp_look_yaw.value * inWebPort.csqcSensitivity();
   }
 
   if (ry !== 0 && cl !== null) {
     vStopPitchDrift();
     cl.viewangles[PITCH] += ry * joy_sensitivity_pitch.value *
       (joy_invert.value !== 0 ? -1 : 1) * _hostFrametime() *
-      gp_look_pitch.value * inputPort.csqcSensitivity();
+      gp_look_pitch.value * inWebPort.csqcSensitivity();
     clClampPitch();
   }
 }
@@ -1358,7 +1359,7 @@ function gameOwnsKeyboard(): boolean {
  * it are game keys, not browser shortcuts.
  */
 function inCommandPlays(): boolean {
-  const binding = inputPort.getKeybindings()[K_COMMAND];
+  const binding = inWebPort.getKeybindings()[K_COMMAND];
   return binding !== null && binding.length > 0 && pointerLocked &&
     _keyDest() === key_game;
 }
@@ -1469,7 +1470,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   // Request pointer lock when transitioning into game (e.g. selecting "New Game")
   // This works because we're inside a user gesture (keydown event)
   // Only do this when actually playing, not during demo playback
-  const cls = inputPort.cls;
+  const cls = inWebPort.cls;
   if (
     _keyDest() === key_game && prevKeyDest !== key_game &&
     (cls === null || !cls.demoplayback)
@@ -1537,11 +1538,11 @@ function handleMouseMove(event: MouseEvent): void {
   // where it is (CSQC_InputEvent's CSIE_MOUSEABS)
   if (
     _keyDest() === key_game && !pointerLocked && !touchMode &&
-    inputPort.csqcCursor()
+    inWebPort.csqcCursor()
   ) {
     const rect = inGetMenuSurface().getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      inputPort.csqcMouse(
+      inWebPort.csqcMouse(
         CSIE_MOUSEABS,
         event.clientX - rect.left,
         event.clientY - rect.top,
@@ -1561,7 +1562,7 @@ function handleMouseMove(event: MouseEvent): void {
   // from turning the view. A move of nothing isn't sent (QSS sends it).
   if (
     (dx !== 0 || dy !== 0) && _keyDest() === key_game &&
-    inputPort.csqcMouse(CSIE_MOUSEDELTA, dx, dy)
+    inWebPort.csqcMouse(CSIE_MOUSEDELTA, dx, dy)
   ) {
     return;
   }
@@ -1648,7 +1649,7 @@ function handleMouseDown(event: MouseEvent): void {
   }
 
   // Handle mouse clicks in the menu
-  const cls = inputPort.cls;
+  const cls = inWebPort.cls;
   if (_keyDest() === key_menu && event.button === 0) {
     // Get click position relative to the menu surface
     const rect = inGetMenuSurface().getBoundingClientRect();
@@ -1847,8 +1848,8 @@ function handleVisibilityChange(): void {
     // desktop; whichever runs first leaves keyDest at key_menu, so the
     // other does nothing. Never in multiplayer or demos, or while an
     // agent drives the game (agents often run in a background tab).
-    const server = inputPort.server;
-    const cls = inputPort.cls;
+    const server = inWebPort.server;
+    const cls = inWebPort.cls;
     if (
       _keyDest() === key_game && server !== null &&
       server.active === true && server.maxClients === 1 &&
@@ -1927,7 +1928,7 @@ function handleTouchStart(event: TouchEvent): void {
   sUnlockAudio();
 
   // During demo playback, tap to show menu
-  const cls = inputPort.cls;
+  const cls = inWebPort.cls;
   if (_keyDest() === key_game && cls !== null && cls.demoplayback) {
     event.preventDefault();
     mTouchInput(0, 0, 1, 1); // Coordinates don't matter, just triggers menu toggle
@@ -1939,7 +1940,7 @@ function handleTouchStart(event: TouchEvent): void {
 function handleTouchEnd(): void {
   if (!inInitialized) return;
 
-  const cls = inputPort.cls;
+  const cls = inWebPort.cls;
   if (
     touchMode && _keyDest() === key_game && cls !== null &&
     cls.state === ca_connected &&
@@ -1953,8 +1954,8 @@ function handleTouchEnd(): void {
 
 /** @see WinQuake/in_win.c IN_Init */
 export function inInit(element?: HTMLElement | null): void {
-  noMouse = inputPort.checkParm("-nomouse") !== 0;
-  noJoy = inputPort.checkParm("-nojoy") !== 0;
+  noMouse = inWebPort.checkParm("-nomouse") !== 0;
+  noJoy = inWebPort.checkParm("-nojoy") !== 0;
   targetElement = element ?? document.body;
   eventWindow = typeof window !== "undefined" ? window : targetElement;
 
@@ -2203,7 +2204,7 @@ export function inCommands(): void {
 
   // the same for a program that wants the cursor (setcursormode)
   if (
-    _keyDest() === key_game && pointerLocked && inputPort.csqcCursor() &&
+    _keyDest() === key_game && pointerLocked && inWebPort.csqcCursor() &&
     !isXRActive() && typeof document.exitPointerLock === "function"
   ) {
     document.exitPointerLock();
@@ -2260,7 +2261,7 @@ function inXRStickDown(slot: string, value: number): boolean {
  * Exported for tests; inCommands calls it while XR is active.
  */
 export function inXRButtons(): void {
-  const cls = inputPort.cls;
+  const cls = inWebPort.cls;
   const inGame = _keyDest() === key_game && (cls === null || !cls.demoplayback);
   const inMenu = _keyDest() === key_menu;
   const inDemo = _keyDest() === key_game && cls !== null && cls.demoplayback;
@@ -2390,15 +2391,15 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   // controls view angles (bypasses mlook checks). Its speed is
   // touch_sensitivity / touch_gyro_sensitivity; a negative m_pitch
   // ("Invert Mouse") inverts it too.
-  const cl = inputPort.cl;
-  const cls = inputPort.cls;
+  const cl = inWebPort.cl;
+  const cls = inWebPort.cls;
   if (touchIsEnabled()) {
     const touchLook = touchGetLookDelta();
 
     if ((touchLook.yaw !== 0 || touchLook.pitch !== 0) && cl !== null) {
       // Slower while zoomed, as Ironwail scales mouse and gyro look
       // (IN_FovScale); sticks aren't scaled there either
-      const fovscale = scrFovScale() * inputPort.csqcSensitivity();
+      const fovscale = scrFovScale() * inWebPort.csqcSensitivity();
       cl.viewangles[YAW] += touchLook.yaw * fovscale;
 
       cl.viewangles[PITCH] +=
@@ -2432,7 +2433,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   if ((inStrafe.state & 1) || (lookstrafe.value !== 0 && mlook)) {
     cmd.sidemove += m_side.value * mx;
   } else if (cl !== null) {
-    cl.viewangles[YAW] -= m_yaw.value * mx * inputPort.csqcSensitivity();
+    cl.viewangles[YAW] -= m_yaw.value * mx * inWebPort.csqcSensitivity();
   }
 
   // Ironwail: only motion stops the drift (id: every frame with +mlook)
@@ -2442,10 +2443,10 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
 
   if (mlook && (inStrafe.state & 1) === 0) {
     if (cl !== null) {
-      cl.viewangles[PITCH] += m_pitch.value * my * inputPort.csqcSensitivity();
+      cl.viewangles[PITCH] += m_pitch.value * my * inWebPort.csqcSensitivity();
     }
     clClampPitch();
-  } else if ((inStrafe.state & 1) !== 0 && inputPort.noclipAngleHack()) {
+  } else if ((inStrafe.state & 1) !== 0 && inWebPort.noclipAngleHack()) {
     // WinQuake in_win.c IN_MouseMove: +strafe in noclip climbs and dives
     cmd.upmove -= m_forward.value * my;
   } else {
@@ -2465,7 +2466,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
 }
 
 function inXRMove(cmd: MoveCmd): void {
-  const cl = inputPort.cl;
+  const cl = inWebPort.cl;
   // Left thumbstick → movement
   // Apply deadzone to avoid drift
   const deadzone = 0.15;
@@ -2521,7 +2522,7 @@ export function inUpdateTouch(): void {
   touchFrame();
 
   // A new game starts with the touch overlay, even if a pad hid it last time
-  const cls = inputPort.cls;
+  const cls = inWebPort.cls;
   if (cls === null || cls.state !== ca_connected) gamepadHidTouch = false;
 
   if (_keyDest() === key_menu || keyModalActive()) {

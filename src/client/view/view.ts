@@ -58,7 +58,6 @@ import {
 } from "../predict/cl_pred.ts";
 import { PF_NOCLIP } from "../../net/protocol/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
-import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { clFrame, vBlend } from "../frame.ts";
 import { clState } from "../client_state.ts";
 
@@ -1176,8 +1175,3 @@ export function vInit(): void {
     _chaseUpdate = mod.chaseUpdate;
   });
 }
-
-inputRegisterPort({
-  vStopPitchDrift,
-  noclipAngleHack: () => hostState.noclipAnglehack,
-});

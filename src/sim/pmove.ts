@@ -2,8 +2,6 @@
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
 
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
-
 import {
   angleVectors,
   crossProduct,
@@ -2511,5 +2509,3 @@ export function playerMove(): void {
 export function pmoveInit(): void {
   pmInitBoxHull();
 }
-
-inputRegisterPort({ movevars });

@@ -10,7 +10,6 @@
  * @module
  */
 
-import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { key_menu } from "../../platform/key_codes.ts";
 import {
   storageGetSetting,
@@ -229,14 +228,6 @@ export function keyClearStates(): void {
 export function keyDestMenu(): void {
   keyState.keyDest = key_menu;
 }
-
-inputRegisterPort({
-  keyEvent,
-  keyClearStates,
-  keyModalActive,
-  getKeyDest: () => keyState.keyDest,
-  getKeybindings: () => keybindings,
-});
 
 /** storagePort.getKeyDest: where key events go now. */
 export function keyGetDest(): number {

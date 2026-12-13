@@ -26,11 +26,11 @@ const editor = await import(
 );
 import { sbarState } from "../../../../src/games/quake/status_bar_state.ts";
 const sbar = await import("../../../../src/games/quake/status_bar.ts");
-const { inputRegisterPort } = await import(
-  "../../../../src/platform/ports/input_port.ts"
+const { touchSetFootprint } = await import(
+  "../../../../src/platform/ports/touch_port.ts"
 );
 // as sbarInit does
-inputRegisterPort({ sbarGetFootprint: sbar.sbarGetFootprint });
+touchSetFootprint(sbar.sbarGetFootprint);
 const sbar_common = await import(
   "../../../../src/games/quake/status_bar_common.ts"
 );
@@ -39,6 +39,8 @@ const { cl } = await import("../../../../src/client/session.ts");
 const { vid } = await import("../../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../../support/client_bind.ts";
 const draw = await import("../../../../src/ui/draw.ts");
+const { wireInput } = await import("../../../../src/wire/client.ts");
+wireInput(null);
 
 // Keep the tests off Deno's own localStorage, which persists on disk
 const memoryStorage = new Map();

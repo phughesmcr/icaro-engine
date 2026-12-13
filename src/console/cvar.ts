@@ -8,7 +8,6 @@
  * @module
  */
 
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
 import {
   Cvar,
@@ -199,9 +198,3 @@ export function cvarSortedList(): Cvar[] {
 export function cvarInit(addCommand: CmdAddCommand): void {
   defaultConsole.cvars.registerCommands(addCommand);
 }
-
-inputRegisterPort({
-  cvarFindVar,
-  cvarRegisterVariable,
-  cvarSetValue,
-});

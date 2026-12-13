@@ -29,8 +29,8 @@ import { keyState } from "../../console/keys/key_state.ts";
 import { comFindFile } from "../../fs/game_files.ts";
 import {
   type FootprintRect,
-  inputRegisterPort,
-} from "../../platform/ports/input_port.ts";
+  touchSetFootprint,
+} from "../../platform/ports/touch_port.ts";
 import { key_menu } from "../../platform/key_codes.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
@@ -93,7 +93,7 @@ export function hudInit(): void {
     clCSQCConsoleCommand(cmdArgv(0));
     showscores = false;
   });
-  inputRegisterPort({ sbarGetFootprint: hudFootprint });
+  touchSetFootprint(hudFootprint);
 }
 
 /** GameClient.hudLines: the HUD is drawn over the view. */

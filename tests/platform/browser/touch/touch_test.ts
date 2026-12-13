@@ -294,6 +294,8 @@ const cmd = await import("../../../../src/console/cmd.ts");
 const client = await import("../../../../src/client/session.ts");
 
 const cl_input = await import("../../../../src/client/input.ts");
+const { wireInput } = await import("../../../../src/wire/client.ts");
+wireInput(null);
 
 function makeEl() {
   const listeners = new Map();

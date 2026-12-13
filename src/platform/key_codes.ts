@@ -1,7 +1,8 @@
 // Origin: Icaro; WinQuake/keys.h; QuakeSpasm Quake/keys.h; Ironwail Quake/keys.h
 // The key codes (K_*), key destinations (key_*) and CSQC input event types
 // (CSIE_*) that console/, ui/, client/ and the browser drivers share.
-// gamepadAltKey traces to Ironwail Quake/keys.c.
+// gamepadAltKey traces to Ironwail Quake/keys.c. ca_connected is here for the
+// browser drivers, which may not import host/.
 
 /** CSQC_InputEvent's types for a key (progs.h) */
 export const CSIE_KEYDOWN = 0;
@@ -307,3 +308,6 @@ export type KeyDest =
   | typeof key_console
   | typeof key_message
   | typeof key_menu;
+
+/** `cls.state` with a valid netcon, talking to a server (host/client_port.ts) */
+export const ca_connected = 2;
