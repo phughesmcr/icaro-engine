@@ -48,6 +48,8 @@ Code cites these.
   there.
 - [intro-design](design/intro-design-2026-12.md): the HTML launcher and first
   run.
+- [stage-5-pmove-protocol](design/stage-5-pmove-protocol.md): QuakeWorld
+  movement for players, and playback-only readers for old demos.
 - [stage-6-contracts](design/stage-6-contracts.md): the scene, game
   registration, UI and audio ports.
 
