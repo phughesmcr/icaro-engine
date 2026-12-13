@@ -103,7 +103,7 @@ still read `undefined` and store nothing, as today, except in `getVector`
 | `core/progs/pr_exec_ext.ts` (`OP_STOREF_*` and kin) | `src/vm/exec_ext.ts` | No edit: these check their bounds (`bad("field", …)`) and are not the hot path. |
 | `core/progs/pr_pointer.ts` | `src/vm/pointer.ts` | Stays on the window. QC pointers encode edict and offset, not a block address. |
 | `core/progs/pr_layout.ts` (`MappedFieldAccessor`) | `src/vm/layout.ts` | No edit: globals only. |
-| `core/server/world.ts` (area walks) | `src/sim/world.ts` | Windows stay. PR 4 changes the touch test. |
+| `core/server/world.ts` (area walks) | `src/server/world.ts` | Windows stay. PR 4 changes the touch test. |
 | `core/server/sv_main.ts` (stats) | `src/server/sv_main.ts` | No edit: reads one edict or the globals. |
 | `core/server/pr_cmds.ts` (`find`) | `src/server/builtins/pr_cmds.ts` | No edit. |
 | `core/client/cl_csqc_ents.ts` | `src/client/csqc/entities.ts` | No edit. Its `set(src.subarray(…))` copies row to row. |
@@ -391,19 +391,18 @@ and the `edFree` of "No spawn function". So QuakeC wins a shared classname.
 ### Think and touch
 
 A handler is an id on the `Edict` record (`tsThink`, `tsTouch`, and PR 5's
-`tsPhysics`; `0` for none), since the record holds what is not a field, so every
-table has its own. `src/vm/handlers.ts` holds the registry. `sim/world.ts` will
-import it as it imports `prExecuteProgram` today. The review orders `sim < vm`,
-so that import is already upward, and the path map's import check does not test
-it; stage 7 adds no new direction. The rule: **a non-zero QuakeC `think` or
-`touch` word wins; a zero word runs the TS id.** `setThink` and `setTouch` store
-the id and zero the word, so later QuakeC that assigns `self.think` takes over.
-QuakeC cannot remove a TS handler by assigning zero; `SUB_Null` does.
+`tsPhysics`; `0` for none), since the record holds what is not a field, so
+every table has its own. `src/vm/handlers.ts` holds the registry.
+`server/world.ts` will import it as it imports `prExecuteProgram` today, and a
+server module may import the VM. The rule: **a non-zero QuakeC `think` or
+`touch` word wins; a zero word runs the TS id.** `setThink` and `setTouch`
+store the id and zero the word, so later QuakeC that assigns `self.think` takes
+over. QuakeC cannot remove a TS handler by assigning zero; `SUB_Null` does.
 
 Four places gate or call on those words and go through `edHasTouch`,
 `edCallTouch` and `edCallThink`:
 
-- `svTouchLinks` (`world.ts`, `src/sim/world.ts`): the test in the area walk and
+- `svTouchLinks` (`world.ts`, `src/server/world.ts`): the test in the area walk and
   again before the call;
 - `svImpact` (`sv_phys.ts`);
 - `svRunThink` (`sv_phys.ts`);
