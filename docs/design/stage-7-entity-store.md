@@ -21,7 +21,7 @@ files; the targets come from
   synchronous, but `world.entities.create` needs `world.init()`, which is
   `async`. It happens to set the state before its first `await`; Miski's README
   says that state is not readiness. Miski should offer, or promise, a
-  synchronous ready for a world with no systems.
+  synchronous ready for a world with no systems (question 4).
 
 ## Today
 
@@ -43,7 +43,7 @@ runs of one edict. So there are no per-field columns.
 
 | Name | What Icaro uses it for |
 | --- | --- |
-| `new World({ capacity, components, slotPolicy: "lowest-free" })` | Slot liveness and generations. `components` may not be empty, so Icaro passes one tag, `new Component({ name: "edict" })`. |
+| `new World({ capacity, components, reservedSlots, slotPolicy: "lowest-free" })` | Slot liveness and generations. `components` may not be empty, so Icaro passes one tag, `new Component({ name: "edict" })`. |
 | `createWordBlock(world, { words })` → `WordBlock` | The fields. `capacity` rows of `words` words; `ints` and `floats`; `index(slot, ofs)`. |
 | `world.entities.onCreate(slot => …)` | The block registers it: a row is zeroed when an entity is created in it. |
 | `WordBlock.clearSlot(slot)`, `detach()` | Clearing a live edict; dropping a block. |
@@ -51,13 +51,25 @@ runs of one edict. So there are no per-field columns.
 | `world.entities.setReuseVeto(slot => boolean)` | The 0.5 s delay. Miski has no clock. |
 | `entityIndex(e)` | The slot of a handle. |
 | `WordBlock.diffInto(shadow, out)`, `collectDirtyCells(current, shadow, stride, slotCount, out)` | Changed slots (below). |
-| `WordBlock.save()`, `load(bytes)` | A binary image of the rows below `highWater`. `saveWorld` does not carry the block. |
-| `new SnapshotRing([], depth, [block.rows])` | A ring copy of the words (below). `rows` is a `SlotBuffer`: `{ data, stride, entities }`. |
 
 `createWordBlock` takes `vec3Fields?` and `shared?` too. Icaro passes neither.
 `vec3Fields` is only checked and stored, and it throws on the duplicate offsets
 a program may have. `shared` follows the world's `sharedStorage`, which stays
 off.
+
+### Not used
+
+The structure review listed Miski gaps to close. Stage 7 has no consumer for
+these:
+
+| Piece | Intended for | Why not here |
+| --- | --- | --- |
+| `entities.inSlotOrder()` | physics, `find`, `nextent`, entity send | Those loop over slots to `numEdicts` already, and keep a fixed cap (below). |
+| Runtime components | progs `entityfields` | The block takes the width as `words`. |
+| Dirty bits, `collectDirty`, `field.object({ equals })` | wire deltas | They do not see raw stores and the store has no component columns; the wire compares entity states (below). |
+| `new SnapshotRing([], depth, [block.rows])`; `rows` is a `SlotBuffer`, `{ data, stride, entities }` | rollback | The server does not roll back, and prediction replays only the player, from wire state. |
+| `sharedStorage` | workers reading entities | Client and server share nothing. |
+| `WordBlock.save()`, `load(bytes)`: a binary image of the rows below `highWater` | saving beside `saveWorld`, which does not carry the block | `.sav` is text and keeps its keys. |
 
 ## Aliasing
 
@@ -97,8 +109,9 @@ still read `undefined` and store nothing, as today.
 | `core/agent/agent_observe.ts` (state hash) | `apps/headless/agent/observe.ts` | No edit: a window is `words` long, so the hash is the same. |
 
 PR 3 indexes `ints[slot * words + ofs]` in the interpreter only, where the
-benchmark's gain is. It **must keep the `ofs >>> 0 < words` check**: without the
-window, a bad offset would write the next edict's row.
+benchmark's gain is. It **must add an `ofs >>> 0 < words` check** where the
+window bounds the access today: without it, a bad offset would write the next
+edict's row.
 
 ## Alloc, free, clear
 
@@ -112,19 +125,17 @@ One rule keeps both in step: **a slot is live in Miski exactly when it is below
 
 | Today | With Miski |
 | --- | --- |
-| Map load, client program load | A new world (capacity `maxEdicts`) and block (`words: entityfields`). The old pair is dropped. |
-| World and client edicts | `createAt` for slot 0, and on the server `1..maxclients`. |
-| `edAlloc` | `create()`; `undefined` is the "no free edicts" error. A slot at or above `numEdicts` raises it and gets `reset()`; a reused slot only clears `free`. `onCreate` has zeroed the row. |
+| Map load, client program load | A new world (capacity `maxEdicts`; `reservedSlots` `maxclients + 1`, or 1 in CSQC) and block (`words: entityfields`). The old pair is dropped. |
+| World and client edicts | `createAt` for slot 0, and on the server `1..maxclients`. `create` never issues them. |
+| `edAlloc` | `create()`; `undefined` is the "no free edicts" error. A slot at or above `numEdicts` raises `numEdicts` and gets `reset()`; a reused slot only clears `free`. `onCreate` has zeroed the row. |
 | `edFree` | Its field writes and `freetime` as now, then `destroy` if the handle is active. The row is kept, so a freed edict reads as in C. |
-| `edClearEdict` (a load over an edict) | `clearSlot` if live, else `createAt`. |
+| A load over an edict: `edClearEdict`, or `reset()` at or past `numEdicts` | `clearSlot` if live, else `createAt`. |
 | A load's `{ }` block, and its truncated tail | Mark free and `destroy`, without `edFree`'s field writes. |
 
-The veto is `edAlloc`'s rule. It returns `true` for the reserved slots
-(`<= maxclients` on the server, `0` on the client) and for a free edict where
+The veto is `edAlloc`'s delay. It returns `true` for a free edict where
 `!(freetime < 2 || time - freetime > 0.5)`, with `sv.time` on the server and
-the program's `time` in CSQC. `lowest-free` then gives the slot C's scan would.
-Icaro does not pass `reservedSlots`; the veto reserves, and `maxclients` can
-change without a new world.
+the program's `time` in CSQC. With `reservedSlots`, `lowest-free` then gives
+the slot C's scan would.
 
 id's `ED_ClearEdict` zeroes all `entityfields` words
 (`WinQuake/pr_edict.c:72`), so a row fill is the whole clear.
@@ -170,7 +181,8 @@ Golden Rule #4 on the paths above:
   getting a handle allocates nothing.
 - `api.isAlive(e)` is `entities.isActive(e)`, which checks the generation. A
   game must check a handle it kept across frames. `lowest-free` reuses one slot
-  under churn, so a generation can eventually wrap.
+  under churn, and a generation has 15 bits: it wraps after 32768 reuses of one
+  slot in one map, over 4 hours at the delay's two a second.
 - A new map is a new world whose generations start again. Handles do not live
   past a map; a game drops them in `onMapStart`.
 
@@ -181,10 +193,19 @@ Whether `create` itself allocates is checked in PR 2.
 Raw stores (the interpreter, an in-place `origin` write) mark nothing. Miski's
 sticky dirty bits only see its storage API, and the block is not a component.
 
-**Nothing needs detection today.** `svWriteEntitiesToClient` builds each
-entity's wire state from its fields and compares that with what the client
-acknowledged. Client prediction reads that wire state; it never reads the
-server's block. Stage 7 keeps both.
+**Nothing needs detection today.** Both readers of server entities copy the
+values when they need them:
+
+- `svWriteEntitiesToClient` (`sv_main.ts`) copies origin, angles, model, frame
+  and the rest into an `EntityState` in the client's current frame, and
+  `svEmitPacketEntities` sends the difference from the frame the client
+  acknowledged.
+- `sv_antilag.ts` copies each player's sent origin into its own ring per tick
+  (`svAntilagRecordPlayer`) and rewinds traces from that copy. It writes no
+  field.
+
+Client prediction reads the wire state, never the server's block. Stage 7 keeps
+all three.
 
 A later consumer that needs changed edicts uses
 `block.diffInto(shadow, out)`, or `collectDirtyCells(block.ints, shadow, words,
@@ -227,9 +248,11 @@ server entities from the wire.
 `src/game-api/entity_game.ts` declares `EntityGame`; the server implements it,
 so a game imports the interface only. It plugs into stage 6 as written:
 `RegisteredGame.install?(api: EntityGame)`, called once by compose in the
-server's realm (step 7). The `api` object lasts as long as the realm and serves
-each map's table, so registrations are made once and per-map state is reset in
-`onMapStart`. **Stage 6 needs no change.**
+server's realm. The `api` object lasts as long as the realm and serves each
+map's table, so registrations are made once and per-map state is reset in
+`onMapStart`. The signature stands. **One sentence of stage 6 changes:** step 7
+calls `install` "once the entity table exists", but a table is per map; it
+should read "once the realm's game API exists, before the first map".
 
 ```ts
 export interface EntityGame {
@@ -251,6 +274,9 @@ export interface EntityGame {
   setFloat(ent: Entity, ofs: number, value: number): void;
   getString(ent: Entity, ofs: number): string;
   setString(ent: Entity, ofs: number, value: string): void;
+  /** An entity field such as .owner or .enemy, stored as the edict number. */
+  getEntity(ent: Entity, ofs: number): Entity;
+  setEntity(ent: Entity, ofs: number, value: Entity): void;
   getVector(ent: Entity, ofs: number, out: Float32Array): void;
   setVector(ent: Entity, ofs: number, value: Vec3Read): void;
 
@@ -258,7 +284,7 @@ export interface EntityGame {
   precacheSound(name: string): void;
   setModel(ent: Entity, name: string): void; // PF_setmodel
   setSize(ent: Entity, mins: Vec3Read, maxs: Vec3Read): void; // PF_setsize
-  setSolid(ent: Entity, solid: number): void; // writes the field, then links
+  setSolid(ent: Entity, solid: number): void; // the field only: link after
   link(ent: Entity, touchTriggers: boolean): void; // svLinkEdict
   sound(ent: Entity, channel: number, sample: string, volume: number, attenuation: number): void;
 
@@ -273,7 +299,8 @@ export interface EntityGame {
 
 `setModel`, `setSize`, `sound` and `link` call the functions behind the
 builtins (`pfSetmodel` and `pfSetsize` are split so neither reads parms from
-QC globals; `svStartSound`; `svLinkEdict`).
+QC globals; `svStartSound`; `svLinkEdict`). `getEntity` returns `handles[n]`,
+and a dead handle for a slot never claimed.
 
 ### Spawn
 
@@ -286,7 +313,10 @@ shared classname.
 ### Think and touch
 
 The handlers are ids in two `Int32Array(capacity)`s, `0` for none, beside the
-block in `src/vm/handlers.ts`, below both `sim` and `server`. The rule: **a
+block in `src/vm/handlers.ts`. `sim/world.ts` will import it as it imports
+`prExecuteProgram` today. The review orders `sim < vm`, so that import is
+already upward, and the path map's import check does not test it; stage 7 adds
+no new direction. The rule: **a
 non-zero QuakeC `think` or `touch` word wins; a zero word runs the TS id.**
 `setThink` and `setTouch` store the id and zero the word, so later QuakeC that
 assigns `self.think` takes over. QuakeC cannot remove a TS handler by assigning
@@ -328,11 +358,18 @@ for entities and clients alike. Stage 5 sends `PF_NOPREDICT` for a player with
 
 ### Messages
 
-`print` and `centerPrint` are all the first slice has. `GameMessages` (PR 5) is
-a typed writer in `src/server/messages.ts` over the server's datagram, reliable,
-per-client and multicast buffers, in stage 5's `PROTOCOL_ICARO` only. It reads
-no QC parm or `msg_entity` global. Existing messages need no wire change; a new
-kind is a new `svc_icaro_ext` id, which a client that lacks it skips.
+`print` and `centerPrint` are all the first slice has; the client parses
+`svc_print` and `svc_centerprint` today. `GameMessages` (PR 5) is a typed writer
+in `src/server/messages.ts` over the server's datagram, reliable, per-client and
+multicast buffers, in stage 5's `PROTOCOL_ICARO` only. It reads no QC parm or
+`msg_entity` global.
+
+A game's own message is an `svc_icaro_ext` with an id from `0x8000`, the range
+the [protocol](protocol-design.md) gives to the game profile in the hello; a
+client that does not know it skips its length. An engine id from `0x7fff` down
+would need a capability bit too. Receiving one needs a hook stage 6 does not
+have: **PR 5 adds `GameClient.message?(id: number, length: number): void`**,
+which `clParseSvcIcaroExt` calls for that range.
 
 ## The first TypeScript slice
 
@@ -341,6 +378,8 @@ kind is a new `svc_icaro_ext` id, which a client that lacks it skips.
 ```ts
 install(api) {
   let message = -1, movetype = -1, modelindex = -1, model = -1;
+  const mins = new Float32Array([-16, -16, -16]);
+  const maxs = new Float32Array([16, 16, 16]);
   api.onMapStart(() => {
     message = api.field("message");
     movetype = api.field("movetype");
@@ -350,22 +389,30 @@ install(api) {
   });
   const rearm = api.registerThink("ts_print_rearm", (self) => {
     api.setSolid(self, SOLID_TRIGGER);
+    api.link(self, false);
   });
   const touch = api.registerTouch("ts_print_touch", (self, other) => {
     if (!api.isClient(other)) return;
     api.centerPrint(other, api.getString(self, message));
     api.sound(other, CHAN_VOICE, "misc/talk.wav", 1, ATTN_NORM);
     api.setSolid(self, SOLID_NOT);
+    api.link(self, false);
     api.setThink(self, rearm);
     api.setNextThink(self, api.time() + 2);
   });
   api.registerSpawn("trigger_ts_print", (self) => {
-    // as QuakeC's InitTrigger
-    api.setModel(self, api.getString(self, model));
+    const name = api.getString(self, model);
+    if (name === "") {
+      api.setSize(self, mins, maxs); // a point entity: a box at its origin
+    } else {
+      // a brush, as QuakeC's InitTrigger
+      api.setModel(self, name);
+      api.setFloat(self, modelindex, 0);
+      api.setString(self, model, "");
+    }
     api.setFloat(self, movetype, MOVETYPE_NONE);
-    api.setFloat(self, modelindex, 0);
-    api.setString(self, model, "");
     api.setSolid(self, SOLID_TRIGGER);
+    api.link(self, false);
     api.setTouch(self, touch);
   });
 }
@@ -390,7 +437,8 @@ baseline, the browser smoke test and the named tests. No PR here changes a
    Checksums unchanged.
 3. **Interpreter indexes the block** (mechanical): `exec`, `exec_ext`. Same
    outcomes, count and checksums. Test: an out-of-range field offset leaves the
-   next edict alone. Report `tools/bench/qcvm_bench.js` before and after.
+   next edict alone (`pr_exec` gains that check; its window does it today).
+   Report `tools/bench/qcvm_bench.js` before and after.
 4. **Game API and `trigger_ts_print`** (behaviour): handlers, spawn hook,
    dispatch, `.sav` keys, `games/icaro`. Tests in
    `tests/games/icaro/icaro_game_test.js`: spawn, touch by a client's move,
@@ -411,3 +459,7 @@ baseline, the browser smoke test and the named tests. No PR here changes a
    (`max_edicts` rows), and `max_edicts` rows for CSQC too, which lowers its
    limit from 32000 to 16384 by default. If PR 1's low-end measurement says no,
    ask Miski for a block with fewer rows than the world has slots.
+4. **Will Miski release `quake-compat` with a synchronous ready?** PR 1 needs
+   both. Recommend yes, in one release: a documented way to create in a
+   system-less world at once after construction. The alternative is making map
+   spawn and client program load `async`, which is a far larger change here.
