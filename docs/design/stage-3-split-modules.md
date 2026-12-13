@@ -60,10 +60,10 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 | --- | --- | --- | --- |
 | init, cvars | 318-429 | `svInit`, `sv_aim`, `max_edicts`, `svProtocolF` | `host_frame`, room server, `pr_cmds` |
 | PVS | 326-344, 1067-1157 | `svFatPVS`, `svParseSkyRoom`, `svAddSkyRoomToPVS` | |
-| signon | 430-707 | `svSendServerinfo`, `svConnectClient`, `svCheckForNewClients`, `svCheckMovevars` | `host_frame`, room server |
-| datagrams, rate | 708-838, 1016-1065, 2486-2719 | `svSendClientMessages`, `svClearDatagram`, `svRateCanPacket` | `host_frame`, room server |
+| signon | 430-707 | `svSendServerinfo`, `svConnectClient`, `svCheckForNewClients`, `svCheckMovevars`, `svWriteMovevars` | `host_frame`, room server |
+| datagrams, rate | 708-838, 1016-1065, 2486-2719 | `svSendClientMessages`, `svClearDatagram`, `svRateCanPacket`, `svRateCharge`, `svClientDatagramSize`, `svUpdateToReliableMessages` | `host_frame`, room server |
 | CSQC download, stats | 839-1015 | none | |
-| entities | 1158-1950 | `svEmitPacketEntities`, `svCustomizeEntity`, `svEntScale`, `svWriteStaticScale` | `csqc`, `pr_cmds` |
+| entities | 1158-1950 | `svEmitPacketEntities`, `svCustomizeEntity`, `svCustomizer`, `svEntScale`, `svWriteStaticScale`, `svSetStateSolid`, `svWriteEntitiesToClient`, `svWriteStaticEffects` | `csqc`, `pr_cmds` |
 | client data, players | 1951-2485 | `svWriteClientdataToMessage`, `svWritePlayersToClient` | `host_cmd` |
 | drop, reconnect, precache | 2720-2885 | `svDropClient`, `svModelIndex`, `svSaveSpawnparms` | `host_cmd`, `host_frame`, `pr_cmds` |
 | signon buffers, baselines | 2886-2965 | `SIGNON_SIZE`, `svReserveSignonSpace` | `pr_cmds` |
@@ -78,22 +78,22 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 
 ### `host_cmd`
 
-| Job | Lines | Exports |
-| --- | --- | --- |
-| local view wrappers | 176-255 | none |
-| cheat permissions | 256-318 | `hostCheatAllowed`, `hostClientIsGuest`, `sv_autoload` |
-| chat flood | 319-494 | `hostChatFlooded`, `hostNameFlooded`, `hostColorFlooded` |
-| registration | 495-575 | `hostInitCommands` |
-| status, quit | 576-655 | none |
-| maps and mods | 656-775 | `hostClientMapName` |
-| game switch | 776-905 | `hostSetGameSwitcher`, `hostGameName`, `hostGameSwitchRefusal` |
-| level change | 906-1214 | `hostSetChangelevelFetch` |
-| client commands | 1215-1557, 1798-1933 | `hostChatLine` |
-| cheats, kill | 1558-1797 | none |
-| save, autosave | 1934-2513 | `hostAutoSave`, `hostAutosaveVisible`, `hostMaybeOfferContinue` |
-| demo loop, version | 2514-2581 | none |
-| viewthing, vibrate | 2582-2705 | none |
-| prespawn, spawn, begin | 2706-2885 | none |
+| Job | Lines | Exports | Used by |
+| --- | --- | --- | --- |
+| local view wrappers | 176-255 | none | |
+| cheat permissions | 256-318 | `hostCheatAllowed`, `hostClientIsGuest`, `sv_autoload` | both games |
+| chat flood | 319-494 | `hostChatFlooded`, `hostNameFlooded`, `hostColorFlooded` | |
+| registration | 495-575 | `hostInitCommands` | `host_frame`, room server |
+| status, quit | 576-655 | none | |
+| maps and mods | 656-775 | `hostClientMapName` | `ui/menu/maps` |
+| game switch | 776-905 | `hostSetGameSwitcher`, `hostGameSettled`, `hostGameName`, `hostGameSwitchRefusal` | `engine_start`, `ui/menu/maps` |
+| level change | 906-1214 | `hostSetChangelevelFetch` | Worker |
+| client commands | 1215-1557, 1798-1933 | `hostChatLine` | |
+| cheats, kill | 1558-1797 | none | |
+| save, autosave | 1934-2513 | `hostAutoSave`, `hostAutoSaveServer`, `hostAutosaveVisible`, `hostMaybeOfferContinue` | `host_frame`, Worker |
+| demo loop, version | 2514-2581 | none | |
+| viewthing, vibrate | 2582-2705 | none | |
+| prespawn, spawn, begin | 2706-2885 | none | |
 
 - 51 commands and 3 cvars, all registered by `hostInitCommands`. Domains
   interleave, and `game.initCommands()` (Quake's `give`) runs between `version`
@@ -102,19 +102,19 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 
 ### `cl_parse`
 
-| Job | Lines | Exports |
-| --- | --- | --- |
-| sound | 384-520 | `svcStrings`, `clParseStartSoundPacket` |
-| keepalive | 521-651 | `clKeepaliveMessage` |
-| serverinfo, map wait | 652-939 | `clParseServerInfo`, `clMapWait`, `clMapPending` |
-| entity updates | 940-1769 and four short ranges | `clParseUpdate` |
-| client data | 1776-2095 | `clParseClientdata` |
-| static effects | 2097-2199 | `clParseStatic`, `clParseStaticSound` |
-| stufftext, stat lines | 2200-2430, 2694-2721 | `clParseStuffText`, `clStuffTextIsLocal` |
-| svc handlers | 2445-2693, 2726-3128 | `clSetPrintHook`, `clEventCounts` |
-| scale, lerp, effects | 2911-3018 | `clEntityScale`, `clEntityLerpFinish` |
-| FTE and DP handlers | 3218-3388 | none |
-| protocols, dispatch | 3129-3217, 3389-3700 | `clParseServerMessage`, `clSetProtocol`, `clIcaro` |
+| Job | Lines | Exports | Used by |
+| --- | --- | --- | --- |
+| sound | 384-520 | `svcStrings`, `clParseStartSoundPacket` | |
+| keepalive | 521-651 | `clKeepaliveMessage` | |
+| serverinfo, map wait | 652-939 | `clParseServerInfo`, `clMapWait`, `clMapPending`, `clCancelMapWait` | `cl_main` |
+| entity updates | 940-1769 and four short ranges | `clParseUpdate` | |
+| client data | 1776-2095 | `clParseClientdata` | |
+| static effects | 2097-2199 | `clParseStatic`, `clParseStaticSound` | |
+| stufftext, stat lines | 2200-2430, 2694-2721 | `clParseStuffText`, `clClearStuffText`, `clStuffTextIsLocal` | `cl_main`, `cl_csqc` |
+| svc handlers | 2445-2693, 2726-3128 | `clSetPrintHook`, `clEventCounts` | `engine_start` |
+| scale, lerp, effects | 2911-3018 | `clEntityScale`, `clEntityLerpFinish` | `cl_main` |
+| FTE and DP handlers | 3218-3388 | none | |
+| protocols, dispatch | 3129-3217, 3389-3700 | `clParseServerMessage`, `clSetProtocol`, `clIcaro` | `cl_main`, `cl_csqc`, `csprogs_download` |
 
 - One cycle, with `csprogs_download`, which imports only `clIcaro`.
 - No registrations and no import-time statements.
@@ -124,32 +124,67 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 
 ### `net_main`
 
-| Job | Lines | Exports |
-| --- | --- | --- |
-| transports, local driver | 84-215 | `netSetBrowserTransports`, `netSetLocalDriver`, `NetRoom` |
-| connect state | 216-258 | `netSetQuietConnect`, `netAbortConnect` |
-| cvars, fake link | 259-578 | none |
-| console commands, slist | 579-791 | `netSlistF`, `setNetTime` |
-| connect, WebSocket fallback | 792-995, 1096-1108 | `netConnect` |
-| lobby, rooms, Turnstile | 996-1095, 1110-1359 | `netHostRoom`, `netCreateRoom`, `netQueryRooms`, `netSetTurnstileTokenSource` and 11 more |
-| send, receive, close | 1360-1678 | `netGetMessage`, `netSendMessage`, `netClose` |
-| init, shutdown, poll | 1679-1834 | `netInit`, `netShutdown`, `netPoll` |
+| Job | Lines | Exports | Used by |
+| --- | --- | --- | --- |
+| transports, local driver | 84-215 | `netSetBrowserTransports`, `netSetLocalDriver`, `netIsLocalClientSocket`, `netIsLocalServerSocket`, `NetRoom` | composes, Worker, `server_worker_link`, `cl_parse`, `host_cmd`, `ui/menu` |
+| connect state | 216-258 | `netSetQuietConnect`, `netQuietConnect`, `netAbortConnect`, `netSetTransportUnreachable` | `cl_main`, `wire/server` |
+| cvars, fake link | 259-578 | none | |
+| console commands, slist | 579-791 | `netSlistF`, `setNetTime` | |
+| connect, WebSocket fallback | 792-995, 1096-1108 | `netConnect`, `netWebSocketFallbackAvailable` | `cl_main`, `wire/server` |
+| lobby, rooms, Turnstile | 996-1095, 1110-1359 | 17, among them `netHostRoom`, `netCreateRoom`, `netQueryRooms`, `netSetTurnstileTokenSource` | `engine_start`, `client_setup`, `csqc/host_cache`, `game-api`, `wire/server` |
+| send, receive, close | 1360-1678 | `netGetMessage`, `netSendMessage`, `netSendUnreliableMessage`, `netCanSendMessage`, `netCanSendUnreliableMessage`, `netSendToAll`, `netCheckNewConnections`, `netClose` | client, server, agent |
+| init, shutdown, poll | 1679-1834 | `netInit`, `netShutdown`, `netPoll` | `host_frame`, room server |
 
 - No cycle. `netInit` registers 8 cvars, then `slist listen maxplayers port
   net_stats`.
 - The lobby block is a clean cut: it reads only the browser transports, the
   driver levels and four URL helpers.
 
-### `host_frame`, `ui/draw`, `ui/gl_screen`
+### `host_frame`
 
-Their state clusters have not been mapped. Each split PR starts with that pass
-and puts it in the PR body.
+| Job | Lines | Exports used outside | Used by |
+| --- | --- | --- | --- |
+| host cvars | 139-195 | `host_timescale`, `host_maxfps`, `sys_ticrate`, `samelevel`, `noexit`, `campaign`, `horde`, `sv_cheats`, `HOST_NETINTERVAL` | `gl_screen`, `room_rules`, room server, `engine_start`, Worker |
+| init, config, memory | 207-631 | `hostInit`, `hostClearMemory`, `hostConfigKey`, `hostGameDirs` | apps, headless, `cl_main`, `wire/server` |
+| server tick, autosave check | 633-766 | none | |
+| frame, Worker frame | 768-1218 | `hostFrame`, `hostWorkerFrame`, `hostSetWorkerTicker`, `hostSetConfigDoneCallback` | apps, headless, `server_worker_link` |
+| error, end game, server shutdown | 1219-1417 | `hostError`, `hostEndGame`, `hostShutdownServer`, `hostSetShutdownNoWait` | client (6 files), `temp_entities`, `host_guard`, Worker, room server |
+| page hide, config write, shutdown | 1419-1512 | none | |
 
-| Module | Jobs | State and registrations |
-| --- | --- | --- |
-| `host_frame` | host cvars; init, config, shutdown; page and Worker frame; server tick and autosave check; error, end game, server shutdown | 19 `let`s; cvar registration near line 226 |
-| `ui/draw` | canvas scale, pic cache and CSQC pics, text, 2D primitives, console background, texture mode | 23 `let`s; 4 commands from line 348 |
-| `ui/gl_screen` | centre print, console height, refdef and zoom, loading plaque, modal prompt, fps/GPU/clock/net overlays, crosshair, screen update | 41 `let`s; one `cvarRegisterVariable` block from line 712 |
+19 `let`s. Cvar registration starts near line 226. Stage 2 PR 14 removes the
+client's imports.
+
+### `ui/draw`
+
+| Job | Lines | Exports used outside | Used by |
+| --- | --- | --- | --- |
+| canvas and UI scale | 147-305 | `drawGetUIScale`, `drawGetCanvasScale`, `drawSetCanvasScale`, `drawGetVirtualWidth`, `drawGetVirtualHeight` | games' HUDs, `gl_screen`, `ui/menu`, `client_setup`, `csqc` |
+| texture mode, externals, init | 307-560 | `DrawVid`, `drawSetExternals`, `drawInit`, `drawBeginFrame` | `client_setup`, `status_bar`, `gl_screen` |
+| text | 578-624 | `drawCharacter`, `drawString` | `client_setup`, `gl_screen` |
+| pics, fills, clip, console background | 625-1016 | `drawPic`, `drawTransPic`, `drawSubPic`, `drawFill`, `drawFadeScreen`, `drawTileClear`, `drawSetAlpha`, `drawSetClipRect` and 6 more | `client_setup`, `gl_screen`, games' HUDs, `csqc` |
+| extended text and shapes | 1018-1375 | `drawGetStringWidth`, `drawPolygonEx`, `drawLineEx`, `drawRotPicEx` and 8 more | `csqc` only |
+| pic cache | 1376-1772 | `drawCachePic`, `drawCachePicQC`, `drawPicFromWad`, `drawSetTargetPic`, `glSet2D` and 2 more | `csqc`, `client_setup`, `gl_screen`, `engine_start` |
+
+23 `let`s. 4 commands from line 348. Which `let`s cross jobs isn't mapped; PR 15
+starts with that pass. Stage 2 PRs 13 and 14 move `PICFLAG_*` out and cut
+`client/`'s imports.
+
+### `ui/gl_screen`
+
+| Job | Lines | Exports used outside | Used by |
+| --- | --- | --- | --- |
+| cvars, agent and a11y hooks | 101-312 | `scr_conscale`, `scrSetAgentHook`, `scrSetA11yHook` | `client_setup`, agent clock, `engine_start` |
+| centre print, console log | 314-550 | `scrCenterPrint`, `conLogCenterPrint`, `conClearLastCenterString` | client, `ui/menu` |
+| refdef and zoom | 551-700 | `scrUpdateZoom` | `cl_main` |
+| init | 702-798 | `scrInit` | `client_setup` |
+| net graph, crosshair, console height | 800-1038 | `scrDrawCrosshair` | `csqc/view` |
+| modal prompt | 1039-1176 | `scrModalMessage`, `scrModalYesNoAt`, `scrDrawYesNo`, `scrYesNoHit` | `engine_start`, games, `ui/menu` |
+| fps, GPU, clock overlays | 1177-1390 | none | |
+| loading plaque | 1391-1429 | `scrBeginLoadingPlaque`, `scrEndLoadingPlaque` | client, games, `ui/menu` |
+| screen update | 1430-1579 | `scrUpdateScreen` | games, `client_setup`, agent, dev view |
+
+41 `let`s; one `cvarRegisterVariable` block from line 712. Which `let`s cross
+jobs isn't mapped; PR 16 starts with that pass.
 
 ### What the old `common/` and `draw/` left behind
 
@@ -203,18 +238,19 @@ takes. No file re-exports another to keep an old path working.
 ## `host/` imports from below
 
 `sim/`, `vm/`, `game-api/` and `server/` stop importing `host/`. Stage 2 removes
-every `serverContext` import (its PRs 10 and 11). The rest:
+every `serverContext` import (its PRs 10 and 11) with records that the reading
+module owns, so none of them is in `host/`. The rest:
 
 | Importer | Symbols | Fix | PR |
 | --- | --- | --- | --- |
 | `vm/`, `server/` | `server_defs` constants | `sim/edict_constants` | 3 |
 | `server/` | `server_defs` state and cvars | `server/state`, `server/rules_cvars` | 4 |
 | `sim/model/alias` | `gameClientState` | a loader record in `sim/model/`, filled by compose | 2 |
-| `vm/edict` | `localServerCommand` (not in stage 2's plan) | a member of a record `vm/` declares | 2 |
-| `server/sv_main` | `ca_dedicated`, `clientHostState` | an injected `dedicated()` | 2 |
-| `server/player` | `localClient` | injected | 2 |
+| `vm/edict` | `localServerCommand` (not in stage 2's plan) | a member of stage 2's `edict` deps record | 2 |
+| `server/sv_main` | `ca_dedicated`, `clientHostState` | `dedicated()` in `sv_main`'s record | 2 |
+| `server/player` | `localClient` | a member of `player`'s record | 2 |
 | `server/{sv_main,sv_phys,player}` | `hostTiming` | `sim/frame_clock.ts`; `client/` reads it too | 5 |
-| `server/{sv_main,player}`, `host_cmd`, both `games/*/game` | `hostState.svPlayer` | a field of `server/state`; the rest of `hostState` stays | 5 |
+| `server/{sv_main,player}`, `host_cmd`, both `games/*/game` | `hostState.svPlayer` | its own export in `server/state`, not a field of `sv`, which `svClearServer` resets; the rest of `hostState` stays | 5 |
 | `game-api/game_module` | type `AgentGame` | move the interface to `game-api/` | 5 |
 | `server/host_frame`, `server/host_cmd` | `client_port`, `local_server`, `local_player`, `game_client`, `engine_init`, `error` | the files move to `host/` | 6, 7 |
 
@@ -255,6 +291,12 @@ Four definitions, all 18: `sim/pmove.ts`, `sim/nq_phys.ts`,
 `agent/ascii_map.ts` has `MAP_STEP`, the same value. One export goes in
 `sim/engine_defs.ts` (`sim/limits.ts` after PR 17), and the `DUPLICATE_GLOBALS`
 row for it in `tools/layer_graph.js` is deleted.
+
+## Rule cvars
+
+The HUD and menus also read `skill`, `teamplay` and `coop`. With them in
+`server/`, the page's `ui/` and `games/` import `server/`, which the layers
+allow. `sim/` is the alternative if stage 4 wants the page free of it.
 
 ## Provisional names
 
@@ -321,13 +363,14 @@ Type-only imports are not checked, so `console/` and `vm/` may keep
 
 ## PR sequence
 
-Serial. **PRs 2 onward wait for stage 2 PR 16.** Stage 2's remaining PRs edit
+Serial. **PRs 2 onward wait for stage 2 PR 16.** PR 1 may run
+earlier, but never beside one of stage 2's Move PRs (6 and 13). Stage 2's remaining PRs edit
 `sv_main`, `host_cmd`, `host_frame`, `net_main`, `cl_parse` and `server_defs`,
 and PR 11 deletes `services.ts`.
 
 | PR | Change | Extra proof |
 | --- | --- | --- |
-| 1 | One `STEPSIZE`. May open before stage 2 ends | benches |
+| 1 | One `STEPSIZE`. May run before stage 2 ends, between its PRs | benches |
 | 2 | Inject the five remaining upward reads ([table](#host-imports-from-below)) | snapshot lines added, smoke |
 | 3 | **Move:** `server_defs` constants to `sim/edict_constants` | benches, snapshot |
 | 4 | **Move:** `server_defs` state and cvars to `server/`; delete it | benches, room tools, dev tools tests, smoke |
