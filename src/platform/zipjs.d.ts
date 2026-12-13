@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Types for the parts of zip.js (@zip.js/zip.js 2.25.0, zip-core-external)
+// Types for the parts of zip.js (@zip.js/zip.js 2.25.1, zip-core-external)
 // that librequake_release.ts calls. The module comes from a CDN build with no
 // declarations; zip.js's own index.d.ts has the full API.
 

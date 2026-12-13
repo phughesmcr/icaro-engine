@@ -204,12 +204,12 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
 - **nipplejs 1.0.4.** The touch move stick. Licence:
   [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
-- **zip.js 2.25.0** (`zip-core-external.min.js`, and `zip-module.wasm` for
+- **zip.js 2.25.1** (`zip-core-external.min.js`, and `zip-module.wasm` for
   browsers that can't inflate natively). Unpacks LibreQuake's download; imported
   only when a download is unpacked. Licence:
-  [BSD 3-clause](vendor/zip.js-2.25.0/LICENSE). The wasm is built from
+  [BSD 3-clause](vendor/zip.js-2.25.1/LICENSE). The wasm is built from
   [zlib-streams](https://github.com/gildas-lormeau/zlib-streams):
-  [BSD 3-clause, zlib and Chromium's BSD licence](vendor/zip.js-2.25.0/LICENSE-zlib-streams).
+  [BSD 3-clause, zlib and Chromium's BSD licence](vendor/zip.js-2.25.1/LICENSE-zlib-streams).
   **Not confirmed:** which commit zip.js built it from. Source:
   [gildas-lormeau/zip.js](https://github.com/gildas-lormeau/zip.js).
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an
@@ -267,9 +267,9 @@ in this repository or the client. `apps/room-server/game_server.ts` imports no n
 package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
-  `@modelcontextprotocol/core` 2.4.0.** Loaded by `apps/headless/agent_mcp.ts` only.
+  `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts` only.
   Licence:
-  [Apache-2.0](https://registry.npmjs.org/@modelcontextprotocol/server/2.4.0)
+  [Apache-2.0](https://registry.npmjs.org/@modelcontextprotocol/server/2.5.0)
   per the packages' metadata; the repository's
   [LICENSE](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/LICENSE)
   says it is moving from MIT, and some contributions remain MIT. The Apache
@@ -280,17 +280,22 @@ package.
 - **zod 4.6.7.** Loaded by `apps/headless/agent_mcp.ts`, and a dependency of the MCP
   SDK. Licence: [MIT](https://github.com/colinhacks/zod/blob/v4.6.7/LICENSE).
   Source: [colinhacks/zod](https://github.com/colinhacks/zod).
-- **`@babel/parser` 8.1.3,** with `@babel/types` 8.1.3,
-  `@babel/helper-string-parser` 8.1.3 and `@babel/helper-validator-identifier`
-  8.0.6. Loaded by `tools/layer_graph.js`, `tests/support/import_graph.ts` and
+- **`@opentelemetry/api` 1.9.1.** A dependency of the MCP SDK; Icaro leaves the
+  SDK's telemetry off. Licence:
+  [Apache-2.0](https://registry.npmjs.org/@opentelemetry/api/1.9.1) per the
+  package's metadata. Source:
+  [open-telemetry/opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js).
+- **`@babel/parser` 8.1.7,** with `@babel/types` 8.1.6,
+  `@babel/helper-string-parser` 8.1.5 and `@babel/helper-validator-identifier`
+  8.1.5. Loaded by `tools/layer_graph.js`, `tests/support/import_graph.ts` and
   `apps/room-server/tests/dedicated_server_graph_test.js`. Licence:
-  [MIT](https://github.com/babel/babel/blob/v8.1.3/LICENSE). Source:
+  [MIT](https://github.com/babel/babel/blob/v8.1.7/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
-- **Deno 2.9.8 and the room image's base.** The image built from
+- **Deno 2.9.9 and the room image's base.** The image built from
   [apps/room-server/Dockerfile](apps/room-server/Dockerfile) starts from
-  `denoland/deno:debian-2.9.8`, so whoever publishes that image also ships Deno,
+  `denoland/deno:debian-2.9.9`, so whoever publishes that image also ships Deno,
   tini and Debian packages. Licences: Deno
-  [MIT](https://github.com/denoland/deno/blob/v2.9.8/LICENSE.md), tini
+  [MIT](https://github.com/denoland/deno/blob/v2.9.9/LICENSE.md), tini
   [MIT](https://github.com/krallin/tini/blob/master/LICENSE), and each Debian
   package its own (`/usr/share/doc/*/copyright` in the image). **Not
   confirmed:** the licences of the components built into the Deno binary.
