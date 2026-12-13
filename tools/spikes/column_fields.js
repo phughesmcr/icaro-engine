@@ -4,16 +4,25 @@
 // tools/bench benches carry checksums (docs/wiki/perf.md); this file must
 // not, so bench-ab does not run it.
 //
-// Four layouts, same progs and the same planned indices:
+// Five layouts, same progs and the same planned indices:
 //   per-edict  Edict's ArrayBuffer (src/core/progs/progs.ts) and the
 //              OP_LOAD_* / OP_STOREP_* / OP_ADDRESS paths in pr_exec.ts
 //   row        one Int32Array/Float32Array, index ed * entityfields + ofs,
 //              clear is one fill of that row (C's sv.edicts)
 //   field      one pair, index ofs * edicts + ed; one entity is not contiguous
-//   columns    one typed array per field; a vector is three contiguous words
+//   columns    one typed array per field, a vector three contiguous words,
+//              found through three offset tables (colOf, strideOf, compOf)
+//   direct     one typed array per field word, cols[ofs][ed], no tables
 //
 // Per-edict versus columns mixes layout with "one object and two views per
 // edict". Row versus field drops that, so the table can tell them apart.
+// Columns versus direct on the scalar rows is what the offset tables cost. A
+// vector in direct is three arrays, so its vector rows are a different layout.
+//
+// Two edict patterns: random (every op picks an edict) and run N (N ops in a
+// row on one edict, as QuakeC does with self.*). Single-op rows draw fields
+// uniformly. The mix rows run MIX below and draw fields by how often this
+// progs.dat names them in a statement, which is not a count of what runs.
 //
 //   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE \
 //       tools/spikes/column_fields.js
@@ -22,10 +31,14 @@ import { DataDir_Get } from "../../gamedata/data_dir.ts";
 
 const EV_VECTOR = 3;
 const DEF_SAVEGLOBAL = 1 << 15;
-const RUNS = 15;
+const SWEEPS = 7;
+const RUNS = 5;
 const ITERS = 1_000_000;
+const CLEAR_ITERS = 100_000;
+const RUN_LENGTHS = [1, 8];
+const MIX_RUN_LENGTHS = [1, 4, 8, 16];
 const EXTRA_EDICTS = 8000;
-const KINDS = ["per-edict", "row", "columns", "field"];
+const KINDS = ["per-edict", "row", "field", "columns", "direct"];
 const OP_NAMES = [
   "scalar load",
   "scalar store",
@@ -34,8 +47,12 @@ const OP_NAMES = [
   "address",
   "storep scalar",
   "storep vector",
-  "clear one entity",
 ];
+// One block of eight field ops. l = load, s = OP_ADDRESS then OP_STOREP,
+// F = one word, V = vector. In proportion to the statement counts in
+// LibreQuake's progs.dat, which the spike prints; an s counts as one op.
+const MIX = "lF sF lF lV sF lF sV sF";
+const MIX_CLASSES = ["lF", "lV", "sF", "sV"];
 
 const dir = DataDir_Get();
 const pakPath = dir + "librequake/id1/pak0.pak";
@@ -63,6 +80,8 @@ if (scalarPool.length === 0 || fields.vectorOfs.length === 0) {
 }
 
 const scratch = new Float32Array(3);
+/** The global OP_ADDRESS writes and OP_STOREP reads */
+const pointer = new Int32Array(1);
 let kept = 0;
 const counts = mapEdicts === EXTRA_EDICTS ?
   [mapEdicts] :
@@ -97,76 +116,102 @@ if (fields.scalarYz.length > 0) {
     "scalars named _y/_z: " + fields.scalarYz.join(", "),
   );
 }
+const refs = readFieldRefs(progsBytes, header, fields.vectorOfs);
 console.log(
-  "ops=" + ITERS + " runs=" + RUNS +
-    " median ms per 1e6 ops, which is ns per op",
+  "field statements: " +
+    MIX_CLASSES.map((c) => c + " " + refs[c].length).join(", ") +
+    "; mix block: " + MIX,
 );
 console.log(
-  "address forms the pointer from a progs field offset inside the loop.",
-);
-console.log(
-  "storep writes that pointer, formed before the timed loop, as a global would hold it.",
+  "ns per op, median (min-max) of " + SWEEPS + " sweeps, each the median of " +
+    RUNS + " runs of " + ITERS + " ops (clear: " + CLEAR_ITERS + ")",
 );
 
+const cases = [];
 for (const edictCount of counts) {
-  const label = edictCount === mapEdicts ?
-    edictCount + " from " + mapName :
-    edictCount + " (same progs, not the map lump)";
   const tables = buildAll(edictCount, header.entityfields, parsed);
   check(tables, scalarPool, fields.vectorOfs, header.entityfields);
-  const plan = planOps(
-    edictCount,
-    scalarPool,
-    fields.vectorOfs,
-    addressOfs,
-    ITERS,
+  const rows = [];
+  for (const runLength of MIX_RUN_LENGTHS) {
+    const plan = planOps(
+      edictCount,
+      runLength,
+      scalarPool,
+      fields.vectorOfs,
+      addressOfs,
+      refs,
+    );
+    const pointers = formPointers(plan, header.entityfields, edictCount);
+    const pattern = runLength === 1 ? "random" : "run " + runLength;
+    if (RUN_LENGTHS.includes(runLength)) {
+      for (const name of OP_NAMES) {
+        rows.push({ pattern, name, plan, pointers, iters: ITERS });
+      }
+    }
+    rows.push({ pattern, name: "mix", plan, pointers, iters: ITERS });
+    if (runLength === 1) {
+      rows.push({
+        pattern,
+        name: "clear one entity",
+        plan,
+        pointers,
+        iters: CLEAR_ITERS,
+      });
+    }
+  }
+  for (const row of rows) {
+    row.samples = Object.fromEntries(KINDS.map((kind) => [kind, []]));
+  }
+  cases.push({ edictCount, tables, rows });
+}
+
+// Sweep -1 is warmup: every layout and op has run before any is timed. The
+// sweeps are the outer loop so that drift lands on every layout alike, and the
+// layout order rotates so that none always follows the same neighbour.
+for (let sweep = -1; sweep < SWEEPS; sweep++) {
+  for (const { tables, rows } of cases) {
+    for (const row of rows) {
+      for (let k = 0; k < KINDS.length; k++) {
+        const kind = KINDS[(k + sweep + KINDS.length) % KINDS.length];
+        const ns = timeCell(kind, row, tables[kind]);
+        if (sweep >= 0) row.samples[kind].push(ns);
+      }
+    }
+  }
+}
+
+for (const { edictCount, rows } of cases) {
+  report(
+    edictCount === mapEdicts ?
+      edictCount + " from " + mapName :
+      edictCount + " (same progs, not the map lump)",
+    rows,
   );
-  const results = timeAll(tables, plan, header.entityfields, edictCount);
-  report(label, results);
 }
 
 if (Number.isFinite(kept) === false) throw new Error("sink");
 
-function report(label, results) {
+function report(label, rows) {
   console.log("");
-  console.log("edicts=" + label);
-  console.log(
-    "op\tper-edict\trow\tcolumns\tfield",
-  );
-  for (const name of OP_NAMES) {
-    const row = results[name];
+  console.log("### " + label + " edicts");
+  console.log("");
+  console.log("| pattern | op | " + KINDS.join(" | ") + " |");
+  console.log("| --- | --- |" + " ---: |".repeat(KINDS.length));
+  for (const row of rows) {
+    const cells = KINDS.map((kind) => {
+      const sorted = row.samples[kind].toSorted((a, b) => a - b);
+      const digits = row.name === "clear one entity" ? 0 : 2;
+      return sorted[sorted.length >> 1].toFixed(digits) + " (" +
+        sorted[0].toFixed(digits) + "-" +
+        sorted[sorted.length - 1].toFixed(digits) + ")";
+    });
     console.log(
-      name + "\t" + KINDS.map((kind) => row[kind].toFixed(3)).join("\t"),
+      "| " + row.pattern + " | " + row.name + " | " + cells.join(" | ") + " |",
     );
   }
-  const clear = results["clear one entity"];
-  console.log(
-    "clear µs/entity\t" +
-      KINDS.map((kind) => (clear[kind] / 1000).toFixed(4)).join("\t"),
-  );
-  for (
-    const name of ["scalar load", "scalar store", "vector load", "address"]
-  ) {
-    const row = results[name];
-    console.log(
-      name + " ns, other - row\t" +
-        "per-edict " + (row["per-edict"] - row.row).toFixed(3) +
-        "\tcolumns " + (row.columns - row.row).toFixed(3) +
-        "\tfield " + (row.field - row.row).toFixed(3),
-    );
-  }
-  const address = results.address;
-  const storep = results["storep scalar"];
-  console.log(
-    "address+storep scalar (sum of medians, ns)\t" +
-      KINDS.map((kind) => (address[kind] + storep[kind]).toFixed(3)).join(
-        "\t",
-      ),
-  );
 }
 
-function timeAll(tables, plan, slots, edictCount) {
-  const results = {};
+function formPointers(plan, slots, edictCount) {
   const pointers = {};
   for (const kind of KINDS) {
     const addr = new Int32Array(plan.edict.length);
@@ -189,22 +234,21 @@ function timeAll(tables, plan, slots, edictCount) {
     }
     pointers[kind] = { addr, vaddr };
   }
-  for (const name of OP_NAMES) {
-    results[name] = {};
-    for (const kind of KINDS) {
-      plan.addr = pointers[kind].addr;
-      plan.vaddr = pointers[kind].vaddr;
-      const table = tables[kind];
-      results[name][kind] = timeIt(() => {
-        kept += run(kind, name, table, plan, scratch);
-      });
-    }
-  }
-  return results;
+  return pointers;
+}
+
+/** Median ns per op of RUNS runs of one layout on one row */
+function timeCell(kind, row, table) {
+  const { plan, name, iters } = row;
+  plan.addr = row.pointers[kind].addr;
+  plan.vaddr = row.pointers[kind].vaddr;
+  plan.n = iters;
+  return timeIt(() => {
+    kept += run(kind, name, table, plan, scratch);
+  }) * 1e6 / iters;
 }
 
 function timeIt(fn) {
-  fn();
   const samples = [];
   for (let run = 0; run < RUNS; run++) {
     const t0 = performance.now();
@@ -220,11 +264,12 @@ function run(kind, name, table, ops, out) {
   if (kind === "row") return runRow(name, table, ops, out);
   if (kind === "columns") return runColumns(name, table, ops, out);
   if (kind === "field") return runField(name, table, ops, out);
+  if (kind === "direct") return runDirect(name, table, ops, out);
   throw new Error(kind);
 }
 
 function runPerEdict(name, table, ops, out) {
-  const n = ops.edict.length;
+  const n = ops.n;
   const edict = ops.edict;
   let sink = 0;
   if (name === "scalar load") {
@@ -285,6 +330,48 @@ function runPerEdict(name, table, ops, out) {
       iv[ofs + 1] = v;
       iv[ofs + 2] = v;
     }
+  } else if (name === "mix") {
+    const scalar = ops.mixScalar;
+    const vector = ops.mixVector;
+    const value = ops.value;
+    for (let i = 0; i < n; i += 8) {
+      sink += table[edict[i + 0]].ints[scalar[i + 0]];
+      {
+        pointer[0] = (table[edict[i + 1]].index << 16) | scalar[i + 1];
+        const p = pointer[0];
+        table[(p >> 16) & 0xFFFF].ints[p & 0xFFFF] = value[i + 1];
+      }
+      sink += table[edict[i + 2]].ints[scalar[i + 2]];
+      {
+        const fv = table[edict[i + 3]].floats;
+        const ofs = vector[i + 3];
+        out[0] = fv[ofs];
+        out[1] = fv[ofs + 1];
+        out[2] = fv[ofs + 2];
+        sink += out[0];
+      }
+      {
+        pointer[0] = (table[edict[i + 4]].index << 16) | scalar[i + 4];
+        const p = pointer[0];
+        table[(p >> 16) & 0xFFFF].ints[p & 0xFFFF] = value[i + 4];
+      }
+      sink += table[edict[i + 5]].ints[scalar[i + 5]];
+      {
+        pointer[0] = (table[edict[i + 6]].index << 16) | vector[i + 6];
+        const p = pointer[0];
+        const iv = table[(p >> 16) & 0xFFFF].ints;
+        const ofs = p & 0xFFFF;
+        const v = value[i + 6];
+        iv[ofs] = v;
+        iv[ofs + 1] = v;
+        iv[ofs + 2] = v;
+      }
+      {
+        pointer[0] = (table[edict[i + 7]].index << 16) | scalar[i + 7];
+        const p = pointer[0];
+        table[(p >> 16) & 0xFFFF].ints[p & 0xFFFF] = value[i + 7];
+      }
+    }
   } else if (name === "clear one entity") {
     for (let i = 0; i < n; i++) table[edict[i]].ints.fill(0);
   } else {
@@ -294,7 +381,7 @@ function runPerEdict(name, table, ops, out) {
 }
 
 function runRow(name, table, ops, out) {
-  const n = ops.edict.length;
+  const n = ops.n;
   const ints = table.ints;
   const floats = table.floats;
   const slots = table.slots;
@@ -349,6 +436,42 @@ function runRow(name, table, ops, out) {
       ints[base + 1] = v;
       ints[base + 2] = v;
     }
+  } else if (name === "mix") {
+    const scalar = ops.mixScalar;
+    const vector = ops.mixVector;
+    const value = ops.value;
+    for (let i = 0; i < n; i += 8) {
+      sink += ints[edict[i + 0] * slots + scalar[i + 0]];
+      {
+        pointer[0] = edict[i + 1] * slots + scalar[i + 1];
+        ints[pointer[0]] = value[i + 1];
+      }
+      sink += ints[edict[i + 2] * slots + scalar[i + 2]];
+      {
+        const base = edict[i + 3] * slots + vector[i + 3];
+        out[0] = floats[base];
+        out[1] = floats[base + 1];
+        out[2] = floats[base + 2];
+        sink += out[0];
+      }
+      {
+        pointer[0] = edict[i + 4] * slots + scalar[i + 4];
+        ints[pointer[0]] = value[i + 4];
+      }
+      sink += ints[edict[i + 5] * slots + scalar[i + 5]];
+      {
+        pointer[0] = edict[i + 6] * slots + vector[i + 6];
+        const base = pointer[0];
+        const v = value[i + 6];
+        ints[base] = v;
+        ints[base + 1] = v;
+        ints[base + 2] = v;
+      }
+      {
+        pointer[0] = edict[i + 7] * slots + scalar[i + 7];
+        ints[pointer[0]] = value[i + 7];
+      }
+    }
   } else if (name === "clear one entity") {
     for (let i = 0; i < n; i++) {
       const base = edict[i] * slots;
@@ -361,7 +484,7 @@ function runRow(name, table, ops, out) {
 }
 
 function runField(name, table, ops, out) {
-  const n = ops.edict.length;
+  const n = ops.n;
   const ints = table.ints;
   const floats = table.floats;
   const count = table.edicts;
@@ -416,6 +539,42 @@ function runField(name, table, ops, out) {
       ints[base + count] = v;
       ints[base + count * 2] = v;
     }
+  } else if (name === "mix") {
+    const scalar = ops.mixScalar;
+    const vector = ops.mixVector;
+    const value = ops.value;
+    for (let i = 0; i < n; i += 8) {
+      sink += ints[scalar[i + 0] * count + edict[i + 0]];
+      {
+        pointer[0] = scalar[i + 1] * count + edict[i + 1];
+        ints[pointer[0]] = value[i + 1];
+      }
+      sink += ints[scalar[i + 2] * count + edict[i + 2]];
+      {
+        const base = vector[i + 3] * count + edict[i + 3];
+        out[0] = floats[base];
+        out[1] = floats[base + count];
+        out[2] = floats[base + count * 2];
+        sink += out[0];
+      }
+      {
+        pointer[0] = scalar[i + 4] * count + edict[i + 4];
+        ints[pointer[0]] = value[i + 4];
+      }
+      sink += ints[scalar[i + 5] * count + edict[i + 5]];
+      {
+        pointer[0] = vector[i + 6] * count + edict[i + 6];
+        const base = pointer[0];
+        const v = value[i + 6];
+        ints[base] = v;
+        ints[base + count] = v;
+        ints[base + count * 2] = v;
+      }
+      {
+        pointer[0] = scalar[i + 7] * count + edict[i + 7];
+        ints[pointer[0]] = value[i + 7];
+      }
+    }
   } else if (name === "clear one entity") {
     const slots = table.slots;
     for (let i = 0; i < n; i++) {
@@ -429,7 +588,7 @@ function runField(name, table, ops, out) {
 }
 
 function runColumns(name, table, ops, out) {
-  const n = ops.edict.length;
+  const n = ops.n;
   const colOf = table.colOf;
   const compOf = table.compOf;
   const strideOf = table.strideOf;
@@ -500,6 +659,64 @@ function runColumns(name, table, ops, out) {
       iv[base + 1] = v;
       iv[base + 2] = v;
     }
+  } else if (name === "mix") {
+    const scalar = ops.mixScalar;
+    const vector = ops.mixVector;
+    const value = ops.value;
+    for (let i = 0; i < n; i += 8) {
+      {
+        const ofs = scalar[i + 0];
+        sink += cols[colOf[ofs]][edict[i + 0] * strideOf[ofs] + compOf[ofs]];
+      }
+      {
+        pointer[0] = (edict[i + 1] << 16) | scalar[i + 1];
+        const p = pointer[0];
+        const ofs = p & 0xFFFF;
+        const ed = (p >> 16) & 0xFFFF;
+        cols[colOf[ofs]][ed * strideOf[ofs] + compOf[ofs]] = value[i + 1];
+      }
+      {
+        const ofs = scalar[i + 2];
+        sink += cols[colOf[ofs]][edict[i + 2] * strideOf[ofs] + compOf[ofs]];
+      }
+      {
+        const base = edict[i + 3] * 3;
+        const fv = table.floats[colOf[vector[i + 3]]];
+        out[0] = fv[base];
+        out[1] = fv[base + 1];
+        out[2] = fv[base + 2];
+        sink += out[0];
+      }
+      {
+        pointer[0] = (edict[i + 4] << 16) | scalar[i + 4];
+        const p = pointer[0];
+        const ofs = p & 0xFFFF;
+        const ed = (p >> 16) & 0xFFFF;
+        cols[colOf[ofs]][ed * strideOf[ofs] + compOf[ofs]] = value[i + 4];
+      }
+      {
+        const ofs = scalar[i + 5];
+        sink += cols[colOf[ofs]][edict[i + 5] * strideOf[ofs] + compOf[ofs]];
+      }
+      {
+        pointer[0] = (edict[i + 6] << 16) | vector[i + 6];
+        const p = pointer[0];
+        const ofs = p & 0xFFFF;
+        const base = ((p >> 16) & 0xFFFF) * 3 + compOf[ofs];
+        const iv = cols[colOf[ofs]];
+        const v = value[i + 6];
+        iv[base] = v;
+        iv[base + 1] = v;
+        iv[base + 2] = v;
+      }
+      {
+        pointer[0] = (edict[i + 7] << 16) | scalar[i + 7];
+        const p = pointer[0];
+        const ofs = p & 0xFFFF;
+        const ed = (p >> 16) & 0xFFFF;
+        cols[colOf[ofs]][ed * strideOf[ofs] + compOf[ofs]] = value[i + 7];
+      }
+    }
   } else if (name === "clear one entity") {
     const nCols = cols.length;
     const vec = table.vectorCol;
@@ -522,8 +739,120 @@ function runColumns(name, table, ops, out) {
   return sink;
 }
 
+function runDirect(name, table, ops, out) {
+  const n = ops.n;
+  const cols = table.ints;
+  const floats = table.floats;
+  const edict = ops.edict;
+  let sink = 0;
+  if (name === "scalar load") {
+    const scalar = ops.scalar;
+    for (let i = 0; i < n; i++) sink += cols[scalar[i]][edict[i]];
+  } else if (name === "scalar store") {
+    const scalar = ops.scalar;
+    const value = ops.value;
+    for (let i = 0; i < n; i++) cols[scalar[i]][edict[i]] = value[i];
+  } else if (name === "vector load") {
+    const vector = ops.vector;
+    for (let i = 0; i < n; i++) {
+      const ofs = vector[i];
+      const ed = edict[i];
+      out[0] = floats[ofs][ed];
+      out[1] = floats[ofs + 1][ed];
+      out[2] = floats[ofs + 2][ed];
+      sink += out[0];
+    }
+  } else if (name === "vector store") {
+    const vector = ops.vector;
+    const value = ops.value;
+    for (let i = 0; i < n; i++) {
+      const ofs = vector[i];
+      const ed = edict[i];
+      const v = value[i];
+      cols[ofs][ed] = v;
+      cols[ofs + 1][ed] = v;
+      cols[ofs + 2][ed] = v;
+    }
+  } else if (name === "address") {
+    const field = ops.field;
+    for (let i = 0; i < n; i++) {
+      sink += (edict[i] << 16) | (field[i] & 0xFFFF);
+    }
+  } else if (name === "storep scalar") {
+    const addr = ops.addr;
+    const value = ops.value;
+    for (let i = 0; i < n; i++) {
+      const packed = addr[i];
+      cols[packed & 0xFFFF][(packed >> 16) & 0xFFFF] = value[i];
+    }
+  } else if (name === "storep vector") {
+    const addr = ops.vaddr;
+    const value = ops.value;
+    for (let i = 0; i < n; i++) {
+      const packed = addr[i];
+      const ofs = packed & 0xFFFF;
+      const ed = (packed >> 16) & 0xFFFF;
+      const v = value[i];
+      cols[ofs][ed] = v;
+      cols[ofs + 1][ed] = v;
+      cols[ofs + 2][ed] = v;
+    }
+  } else if (name === "mix") {
+    const scalar = ops.mixScalar;
+    const vector = ops.mixVector;
+    const value = ops.value;
+    for (let i = 0; i < n; i += 8) {
+      sink += cols[scalar[i + 0]][edict[i + 0]];
+      {
+        pointer[0] = (edict[i + 1] << 16) | scalar[i + 1];
+        const p = pointer[0];
+        cols[p & 0xFFFF][(p >> 16) & 0xFFFF] = value[i + 1];
+      }
+      sink += cols[scalar[i + 2]][edict[i + 2]];
+      {
+        const ofs = vector[i + 3];
+        const ed = edict[i + 3];
+        out[0] = floats[ofs][ed];
+        out[1] = floats[ofs + 1][ed];
+        out[2] = floats[ofs + 2][ed];
+        sink += out[0];
+      }
+      {
+        pointer[0] = (edict[i + 4] << 16) | scalar[i + 4];
+        const p = pointer[0];
+        cols[p & 0xFFFF][(p >> 16) & 0xFFFF] = value[i + 4];
+      }
+      sink += cols[scalar[i + 5]][edict[i + 5]];
+      {
+        pointer[0] = (edict[i + 6] << 16) | vector[i + 6];
+        const p = pointer[0];
+        const ofs = p & 0xFFFF;
+        const ed = (p >> 16) & 0xFFFF;
+        const v = value[i + 6];
+        cols[ofs][ed] = v;
+        cols[ofs + 1][ed] = v;
+        cols[ofs + 2][ed] = v;
+      }
+      {
+        pointer[0] = (edict[i + 7] << 16) | scalar[i + 7];
+        const p = pointer[0];
+        cols[p & 0xFFFF][(p >> 16) & 0xFFFF] = value[i + 7];
+      }
+    }
+  } else if (name === "clear one entity") {
+    const nCols = cols.length;
+    for (let i = 0; i < n; i++) {
+      const ed = edict[i];
+      for (let c = 0; c < nCols; c++) cols[c][ed] = 0;
+    }
+  } else {
+    throw new Error(name);
+  }
+  return sink;
+}
+
 function wordIndex(kind, ed, ofs, slots, edictCount) {
-  if (kind === "per-edict" || kind === "columns") {
+  if (kind === "per-edict" || kind === "columns" || kind === "direct") {
     return (ed << 16) | (ofs & 0xFFFF);
   }
   if (kind === "row") return ed * slots + ofs;
@@ -537,6 +866,7 @@ function buildAll(edictCount, slots, fieldList) {
     row: buildFlat(edictCount, slots, "row"),
     field: buildFlat(edictCount, slots, "field"),
     columns: buildColumns(edictCount, slots, fieldList),
+    direct: buildDirect(edictCount, slots),
   };
 }
 
@@ -551,6 +881,17 @@ function buildPerEdict(edictCount, slots) {
     };
   }
   return table;
+}
+
+function buildDirect(edictCount, slots) {
+  const ints = [];
+  const floats = [];
+  for (let ofs = 0; ofs < slots; ofs++) {
+    const buffer = new ArrayBuffer(edictCount * 4);
+    ints.push(new Int32Array(buffer));
+    floats.push(new Float32Array(buffer));
+  }
+  return { ints, floats };
 }
 
 function buildFlat(edictCount, slots, kind) {
@@ -659,7 +1000,12 @@ function check(tables, scalars, vectors, slots) {
   }
   field.ints[s * field.edicts + (ed + 1)] = 0;
 
+  const direct = tables.direct;
+  direct.floats[s][ed] = 1.25;
+  if (direct.ints[s][ed] === 0) throw new Error("direct views do not alias");
+
   const formed = {
+    n: 1,
     edict: Int32Array.of(ed),
     field: Int32Array.of(s),
     scalar: Int32Array.of(s),
@@ -683,7 +1029,7 @@ function check(tables, scalars, vectors, slots) {
       throw new Error(kind + " storep scalar");
     }
     run(kind, "storep vector", tables[kind], formed, scratch);
-    if (readX(kind, tables, ed, v, slots) !== 123) {
+    if (readWord(kind, tables, ed, v, slots) !== 123) {
       throw new Error(kind + " storep vector");
     }
   }
@@ -693,28 +1039,74 @@ function check(tables, scalars, vectors, slots) {
   if (field.ints[(v + 1) * field.edicts + ed] !== 123) {
     throw new Error("field vector strided");
   }
-  per[ed].ints.fill(0);
-  row.ints.fill(0);
-  field.ints.fill(0);
-  for (const col of columns.ints) col.fill(0);
-}
-
-function readX(kind, tables, ed, v, slots) {
-  if (kind === "per-edict") return tables["per-edict"][ed].ints[v];
-  if (kind === "row") return tables.row.ints[ed * slots + v];
-  if (kind === "field") {
-    return tables.field.ints[v * tables.field.edicts + ed];
+  // One mix block, distinct fields per op: every layout must load the same
+  // sum and leave the stored words where its own index formula puts them.
+  const block = {
+    n: 8,
+    edict: new Int32Array(8).fill(ed),
+    mixScalar: new Int32Array(8),
+    mixVector: new Int32Array(8),
+    value: Int32Array.from({ length: 8 }, (_, k) => 100 + k),
+  };
+  for (let k = 0; k < 8; k++) {
+    block.mixScalar[k] = scalars[k];
+    block.mixVector[k] = vectors[k];
   }
-  const columns = tables.columns;
-  return columns.ints[columns.colOf[v]][ed * 3 + columns.compOf[v]];
+  let first;
+  for (const kind of KINDS) {
+    clearTable(tables[kind], kind);
+    const sum = run(kind, "mix", tables[kind], block, scratch);
+    first ??= sum;
+    if (sum !== first) throw new Error(kind + " mix loads " + sum);
+    if (readWord(kind, tables, ed, scalars[1], slots) !== 101) {
+      throw new Error(kind + " mix scalar store");
+    }
+    if (readWord(kind, tables, ed, vectors[6] + 2, slots) !== 106) {
+      throw new Error(kind + " mix vector store");
+    }
+    clearTable(tables[kind], kind);
+  }
 }
 
-function planOps(edictCount, scalars, vectors, fieldsOfs, n) {
-  const edict = new Int32Array(n);
-  const scalar = new Int32Array(n);
-  const vector = new Int32Array(n);
-  const field = new Int32Array(n);
-  const value = new Int32Array(n);
+function clearTable(table, kind) {
+  if (kind === "per-edict") {
+    for (const edict of table) edict.ints.fill(0);
+  } else if (kind === "row" || kind === "field") {
+    table.ints.fill(0);
+  } else {
+    for (const col of table.ints) col.fill(0);
+  }
+}
+
+function readWord(kind, tables, ed, ofs, slots) {
+  if (kind === "per-edict") return tables["per-edict"][ed].ints[ofs];
+  if (kind === "row") return tables.row.ints[ed * slots + ofs];
+  if (kind === "field") {
+    return tables.field.ints[ofs * tables.field.edicts + ed];
+  }
+  if (kind === "direct") return tables.direct.ints[ofs][ed];
+  if (kind !== "columns") throw new Error(kind);
+  const columns = tables.columns;
+  const stride = columns.strideOf[ofs];
+  return columns.ints[columns.colOf[ofs]][ed * stride + columns.compOf[ofs]];
+}
+
+function planOps(
+  edictCount,
+  runLength,
+  scalars,
+  vectors,
+  fieldsOfs,
+  refs,
+) {
+  const edict = new Int32Array(ITERS);
+  const scalar = new Int32Array(ITERS);
+  const vector = new Int32Array(ITERS);
+  const field = new Int32Array(ITERS);
+  const value = new Int32Array(ITERS);
+  const mixScalar = new Int32Array(ITERS);
+  const mixVector = new Int32Array(ITERS);
+  const mix = MIX.split(" ");
   let seed = 0xC0FFEE;
   const next = () => {
     seed = seed + 0x6D2B79F5 | 0;
@@ -722,17 +1114,77 @@ function planOps(edictCount, scalars, vectors, fieldsOfs, n) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
     return (t ^ t >>> 14) >>> 0;
   };
-  const nScalar = scalars.length;
-  const nVector = vectors.length;
-  const nField = fieldsOfs.length;
-  for (let i = 0; i < n; i++) {
-    edict[i] = next() % edictCount;
-    scalar[i] = scalars[next() % nScalar];
-    vector[i] = vectors[next() % nVector];
-    field[i] = fieldsOfs[next() % nField];
+  const pick = (pool) => pool[next() % pool.length];
+  let held = 0;
+  for (let i = 0; i < ITERS; i++) {
+    if (i % runLength === 0) held = next() % edictCount;
+    edict[i] = held;
+    scalar[i] = pick(scalars);
+    vector[i] = pick(vectors);
+    field[i] = pick(fieldsOfs);
     value[i] = next() & 0xFFFF;
+    // Each mix slot reads only the array for its own class.
+    const op = mix[i % mix.length];
+    if (op.endsWith("F")) mixScalar[i] = pick(refs[op]);
+    else mixVector[i] = pick(refs[op]);
   }
-  return { edict, scalar, vector, field, value, addr: null, vaddr: null };
+  return {
+    n: ITERS,
+    edict,
+    scalar,
+    vector,
+    field,
+    value,
+    mixScalar,
+    mixVector,
+    addr: null,
+    vaddr: null,
+  };
+}
+
+/**
+ * The field offset of every load and every OP_ADDRESS/OP_STOREP pair in the
+ * statements, one entry per statement, by mix class. An offset is the value the
+ * progs file gives the statement's field global; zero is skipped, because a
+ * field held in a parameter or local is zero there.
+ */
+function readFieldRefs(progs, head, vectorOfs) {
+  const view = new DataView(progs.buffer, progs.byteOffset, progs.byteLength);
+  const statement = (i) => {
+    const at = head.ofsStatements + i * 8;
+    return {
+      op: view.getUint16(at, true),
+      b: view.getUint16(at + 4, true),
+      c: view.getUint16(at + 6, true),
+    };
+  };
+  const refs = { lF: [], lV: [], sF: [], sV: [] };
+  const vectorSet = new Set(vectorOfs);
+  for (let i = 0; i < head.numStatements; i++) {
+    const { op, b, c } = statement(i);
+    const load = op >= 24 && op <= 29;
+    if (load === false && op !== 30) continue;
+    const ofs = view.getInt32(head.ofsGlobals + b * 4, true);
+    if (ofs <= 0 || ofs >= head.entityfields) continue;
+    let vector = op === 25;
+    if (load === false) {
+      // The OP_STOREP_* that takes this pointer says how wide the store is.
+      let j = i + 1;
+      while (j < head.numStatements) {
+        const later = statement(j++);
+        if (later.op >= 37 && later.op <= 42 && later.b === c) {
+          vector = later.op === 38;
+          break;
+        }
+      }
+    }
+    if (vector && vectorSet.has(ofs) === false) continue;
+    refs[(load ? "l" : "s") + (vector ? "V" : "F")].push(ofs);
+  }
+  for (const name of MIX_CLASSES) {
+    if (refs[name].length === 0) throw new Error("no " + name + " statements");
+  }
+  return refs;
 }
 
 function pakEntries(bytes) {
@@ -763,6 +1215,9 @@ function readHeader(progs) {
     ofsFielddefs: view.getInt32(6 * 4, true),
     numfielddefs: view.getInt32(7 * 4, true),
     ofsStrings: view.getInt32(10 * 4, true),
+    ofsStatements: view.getInt32(2 * 4, true),
+    numStatements: view.getInt32(3 * 4, true),
+    ofsGlobals: view.getInt32(12 * 4, true),
   };
 }
 
