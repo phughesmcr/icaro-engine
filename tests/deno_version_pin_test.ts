@@ -98,7 +98,7 @@ Deno.test("server is a workspace member and the suite skips a second type-check"
   );
   let lockGone = false;
   try {
-    Deno.statSync(new URL("server/deno.lock", root));
+    Deno.statSync(new URL("apps/room-server/deno.lock", root));
   } catch (e) {
     if (e instanceof Deno.errors.NotFound) lockGone = true;
     else throw e;
