@@ -40,6 +40,7 @@ const ENTRY_ONLY = new Set([
 type Module = Record<string, unknown>;
 
 /** [name, module, read]: one record, list or slot that wiring writes. */
+// deno-lint-ignore no-explicit-any -- each reads its own module's exports
 const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["inputPort", "platform/ports/input_port", (m) => m.inputPort],
   ["inputDriver", "platform/ports/input_port", (m) => m.inputDriverRecord()],
