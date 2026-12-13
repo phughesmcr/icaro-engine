@@ -3,7 +3,7 @@
  * with a fresh profile, served by a Vite dev server on 127.0.0.1, in lockstep,
  * answering the session protocol on its pipes. Engine modules are imported
  * from that server (/src/...), which gives the running game's own instances.
- * Runs under Node, as Playwright needs it. Web-only: no C counterpart.
+ * Runs under Deno. Web-only: no C counterpart.
  *
  *   browser_backend.js <the session's temporary folder>
  *
@@ -12,7 +12,7 @@
  */
 
 import { Console } from "node:console";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import process from "node:process";
@@ -302,6 +302,29 @@ async function setup() {
   );
 }
 
+/** Starts Vite on ref (exported into dir), checkout or else this tree, with
+ * data as its game data folder (null: LibreQuake alone). Returns the served
+ * tree's path. */
+async function serve({ ref, checkout }, dir, data) {
+  let root = ROOT;
+  if (ref !== null) {
+    root = join(dir, "checkout");
+    await Dev_Checkout(ref, root);
+  } else if (checkout !== null) {
+    root = checkout;
+  }
+  // Vite compares real paths (macOS's temporary folder is behind a link)
+  root = realpathSync(root) + sep;
+
+  lib = await import("../browser/lib.js");
+  await lib.startServer({
+    root,
+    data,
+    started: (stop) => stop_server = stop,
+  });
+  return root;
+}
+
 async function open(options, dir) {
   if (browser !== null) throw new Error("open: the engine is already running");
   const opts = Dev_BrowserOptions(options);
@@ -313,23 +336,8 @@ async function open(options, dir) {
     }
   }
 
-  let root = ROOT;
-  if (opts.ref !== null) {
-    root = join(dir, "checkout");
-    await Dev_Checkout(opts.ref, root);
-  } else if (opts.checkout !== null) {
-    root = opts.checkout;
-  }
-  // Vite compares real paths (macOS's temporary folder is behind a link)
-  root = realpathSync(root) + sep;
+  const root = await serve(opts, dir, DataDir_Get());
   has_view = existsSync(join(root, "src/app/dev/view.ts"));
-
-  lib = await import("../browser/lib.js");
-  await lib.startServer({
-    root,
-    data: DataDir_Get(),
-    started: (stop) => stop_server = stop,
-  });
 
   await Dev_RequirePaks(lib.ORIGIN, opts.base, opts.game);
 
@@ -552,6 +560,31 @@ async function shutdown(id) {
   process.exit(0);
 }
 
+// The session tests pass --server [ref]: start Vite, report that it answers,
+// and exit. A session never does; open() goes on to Chromium. A ref is served
+// as open() serves it, with a game data folder under dir.
+async function serveOnly(dir, ref) {
+  delete process.env.ICARO_URL;
+  let data = null;
+  if (ref !== null) {
+    data = join(dir, "data");
+    mkdirSync(data);
+  }
+  await serve({ ref, checkout: null }, dir, data);
+  let status = 0;
+  let origin = "";
+  try {
+    origin = lib.ORIGIN;
+    const response = await fetch(origin + "/src/app/main.ts");
+    status = response.status;
+    await response.body?.cancel();
+  } finally {
+    await stop_server();
+  }
+  await reply(1, { ok: true, result: { origin, status } });
+  process.exit(0);
+}
+
 function main() {
   const dir = process.argv[2];
   // stdout carries only replies: whatever this process prints goes to stderr,
@@ -560,6 +593,13 @@ function main() {
     stdout: process.stderr,
     stderr: process.stderr,
   });
+  if (process.argv[3] === "--server") {
+    serveOnly(dir, process.argv[4] ?? null).catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+    return;
+  }
   process.on("SIGTERM", () => shutdown());
   process.on("SIGINT", () => shutdown());
 

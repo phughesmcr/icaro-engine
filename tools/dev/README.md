@@ -29,7 +29,7 @@ What the script returns is printed (a string as it is, anything else as JSON),
 every session is closed, and a throw exits with status 1. The path is relative
 to where the task was typed; a URL or a network share is refused. The script
 runs with the runner's permissions: read, write, the data folder's variables and
-`--allow-run=deno,node`, no network.
+`--allow-run=deno`, no network.
 
 The same script runs in a browser, on either renderer. Its pages open with
 `?serverworker=0`, so the server runs on the page, where the dev functions and
@@ -157,10 +157,10 @@ advances only inside `map`, `cmd` and `step`.
 
 ## The browser backend
 
-`browser_backend.js` runs under Node. It starts a Vite dev server of its own on
+`browser_backend.js` runs under Deno. It starts a Vite dev server of its own on
 a free `127.0.0.1` port, serving the data folder, and opens the game in a
 Playwright Chromium with a fresh profile and the sound muted. It needs what
-`tools/browser/` needs (`npm ci`, `npx playwright install chromium`). More
+`tools/browser/` needs (`deno install`, then Playwright's Chromium). More
 options:
 
 | Option     | Meaning                                                           |
@@ -176,8 +176,11 @@ is one directory, with a `pak0.pak`, loose files or a `progs.dat`, looked for
 under the base (for `librequake`, `<data>/librequake/<game>`; for `icaro`,
 `<data>/icaro/<game>`). `open` throws, naming the data folder, when the base's
 pak or the game directory is missing, so the launcher never downloads one. A
-`ref` whose `package-lock.json` differs from the installed modules runs
-`npm ci`.
+`ref` with no `package-lock.json` runs `deno install`. An older commit whose
+`package-lock.json` differs from the installed modules runs `npm ci`.
+
+Either is served by the Vite installed in it, under its own `deno.json`, never
+this tree's.
 
 A `ref` must be merge `cf530da` (PR #989, the `core/agent` rename to TypeScript
 names) or later, for `dev-compare` too: the session calls engine functions by
