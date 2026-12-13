@@ -400,81 +400,6 @@
     "reason": "The page: index, service worker, manifest and static files."
   },
   {
-    "from": "web/static/vendor/README.md",
-    "to": "apps/web/static/vendor/README.md",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/LICENSE",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-llvm",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/LICENSE-llvm",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-miniz",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/LICENSE-miniz",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-musl",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/LICENSE-musl",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
-    "to": "apps/web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/nipplejs-1.0.4/LICENSE",
-    "to": "apps/web/static/vendor/nipplejs-1.0.4/LICENSE",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/nipplejs-1.0.4/index.mjs",
-    "to": "apps/web/static/vendor/nipplejs-1.0.4/index.mjs",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/LICENSE",
-    "to": "apps/web/static/vendor/zip.js-2.25.0/LICENSE",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
-    "to": "apps/web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
-    "to": "apps/web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
-    "from": "web/static/vendor/zip.js-2.25.0/zip-module.wasm",
-    "to": "apps/web/static/vendor/zip.js-2.25.0/zip-module.wasm",
-    "reason": "The page: index, service worker, manifest and static files."
-  },
-  {
     "from": "web/sw.js",
     "to": "apps/web/sw.js",
     "reason": "The page: index, service worker, manifest and static files."
@@ -1521,7 +1446,7 @@
   {
     "from": "src/app/server_worker_link.ts",
     "to": "src/host/server_worker_link.ts",
-    "reason": "Starts the local server in a worker and talks to it. The page and the headless host both use it."
+    "reason": "Starts the local server in a worker and talks to it. The page and the headless host both use it. It starts apps/web/src/server_worker.ts from a new URL() string, not an import: a worker is loaded by URL."
   },
   {
     "from": "src/app/server_worker_protocol.ts",
@@ -1766,6 +1691,81 @@
     "reason": "A browser driver."
   },
   {
+    "from": "web/static/vendor/README.md",
+    "to": "src/platform/browser/vendor/README.md",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-emscripten",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-llvm",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-llvm",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-miniz",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-miniz",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-musl",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-musl",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "to": "src/platform/browser/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/nipplejs-1.0.4/LICENSE",
+    "to": "src/platform/browser/vendor/nipplejs-1.0.4/LICENSE",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/nipplejs-1.0.4/index.mjs",
+    "to": "src/platform/browser/vendor/nipplejs-1.0.4/index.mjs",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/LICENSE",
+    "to": "src/platform/browser/vendor/zip.js-2.25.0/LICENSE",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
+    "to": "src/platform/browser/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
+    "to": "src/platform/browser/vendor/zip.js-2.25.0/zip-core-external.min.js",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/zip-module.wasm",
+    "to": "src/platform/browser/vendor/zip.js-2.25.0/zip-module.wasm",
+    "reason": "Vendored modules the browser platform imports. Core does not import apps/."
+  },
+  {
     "from": "src/platform/browser/vid.ts",
     "to": "src/platform/browser/video.ts",
     "reason": "A browser driver."
@@ -1823,7 +1823,7 @@
   {
     "from": "server/room_process_manager.ts",
     "to": "src/platform/deno/room_process_manager.ts",
-    "reason": "Spawns room processes and formats their status lines. The lobby and the room server both use it."
+    "reason": "Spawns room processes and formats their status lines. The lobby and the room server both use it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path."
   },
   {
     "from": "gamedata/serve_files.ts",

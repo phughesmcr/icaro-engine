@@ -265,6 +265,13 @@ const RULES: Rule[] = [
     drop: [],
   },
   {
+    prefix: "web/static/vendor/",
+    dir: "src/platform/browser/vendor/",
+    reason:
+      "Vendored modules the browser platform imports. Core does not import apps/.",
+    drop: [],
+  },
+  {
     prefix: "web/",
     dir: "apps/web/",
     reason: "The page: index, service worker, manifest and static files.",
@@ -435,7 +442,7 @@ const REASON: Record<string, string> = {
   "src/app/client_games.ts":
     "The registry's client halves. The page and the headless MCP server both read it.",
   "src/app/server_worker_link.ts":
-    "Starts the local server in a worker and talks to it. The page and the headless host both use it.",
+    "Starts the local server in a worker and talks to it. The page and the headless host both use it. It starts apps/web/src/server_worker.ts from a new URL() string, not an import: a worker is loaded by URL.",
   "src/app/server_worker_protocol.ts":
     "The messages between the page and the server worker. It goes with the link.",
   "server/client_address.ts":
@@ -445,7 +452,7 @@ const REASON: Record<string, string> = {
   "server/room_config.ts":
     "Room limits, validation and join codes, shared by the room server and both lobbies.",
   "server/room_process_manager.ts":
-    "Spawns room processes and formats their status lines. The lobby and the room server both use it.",
+    "Spawns room processes and formats their status lines. The lobby and the room server both use it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path.",
   "server/session_slots.ts":
     "Per-address session limits, shared by the room server and the lobby.",
   "src/core/client/cl_host.ts":

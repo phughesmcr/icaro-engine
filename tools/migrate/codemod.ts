@@ -54,6 +54,17 @@ export const CHECK_BEFORE = [
 ];
 export const CHECK_AFTER = ["src", "apps", "content", "tests", "tools"];
 
+/** The archived spike imports "spike-dep", which nothing declares. */
+const CHECK_SKIP = "tools/archive/webrtc_spike/";
+
+/** CHECK_AFTER with tools/ listed by file, to leave CHECK_SKIP out. */
+function checkTargets(root: string): string[] {
+  const tools = run(root, "git", ["ls-files", "tools"]).split("\n").filter(
+    (f) => /\.(ts|js|mjs)$/.test(f) && f.startsWith(CHECK_SKIP) === false,
+  );
+  return [...CHECK_AFTER.filter((dir) => dir !== "tools"), ...tools];
+}
+
 function run(cwd: string, cmd: string, args: string[]): string {
   const done = new Deno.Command(cmd, {
     args,
@@ -216,8 +227,10 @@ function denoJson(text: string, files: string[], mover: Mover): string {
     "apps/web/",
     mover.file("gamedata/fetch_data.js"),
   ]);
-  config.lint.exclude = list(config.lint.exclude);
-  config.fmt.exclude = list(config.fmt.exclude);
+  // published builds, kept byte for byte, that leave web/static/ for src/
+  const vendor = "web/static/vendor/";
+  config.lint.exclude = list([...config.lint.exclude, vendor]);
+  config.fmt.exclude = list([...config.fmt.exclude, vendor]);
   for (const [name, value] of Object.entries(config.imports)) {
     config.imports[name] = command(value as string);
   }
@@ -462,7 +475,7 @@ async function dryRun(repo: string, keep: boolean): Promise<boolean> {
       "Apply the path map",
     ]);
     const steps: [string, string[]][] = [
-      ["check", ["check", "--no-lock", ...CHECK_AFTER]],
+      ["check", ["check", "--no-lock", ...checkTargets(tree)]],
       ["ci", ["task", "ci"]],
     ];
     for (const [name, args] of steps) {

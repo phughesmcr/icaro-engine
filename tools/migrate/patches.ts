@@ -56,15 +56,13 @@ export const PATCHES: Patch[] = [
   },
   {
     file: CHECK_IMAGE,
-    find:
-      `[ "$top" = "deno.json deno.lock gamedata package.json server src " ] ||`,
-    replace:
-      `[ "$top" = "apps deno.json deno.lock package.json src tools " ] ||`,
+    find: `[ "$top" = "deno.json deno.lock gamedata server src " ] ||`,
+    replace: `[ "$top" = "apps deno.json deno.lock src tools " ] ||`,
   },
   {
     file: CHECK_IMAGE,
-    find: "expected 'deno.json deno.lock gamedata package.json server src '",
-    replace: "expected 'apps deno.json deno.lock package.json src tools '",
+    find: "expected 'deno.json deno.lock gamedata server src '",
+    replace: "expected 'apps deno.json deno.lock src tools '",
   },
   {
     file: CHECK_IMAGE,
@@ -99,16 +97,16 @@ export const PATCHES: Patch[] = [
   {
     file: RUNTIME,
     find:
-      "smoke='^(src/|web/|base/|tools/formats/|tools/browser/|vite\\.config\\.ts$|package(-lock)?\\.json$|gamedata/)'",
+      "smoke='^(src/|web/|base/|tools/formats/|tools/browser/|tools/vite/|vite\\.config\\.ts$|gamedata/)'",
     replace:
-      "smoke='^(src/|apps/web/|content/base/|tools/client-build/|tools/formats/|tools/browser/|apps/headless/agent/|vite\\.config\\.ts$|package(-lock)?\\.json$)'",
+      "smoke='^(src/|apps/web/|content/base/|tools/client-build/|tools/formats/|tools/browser/|tools/vite/|apps/headless/agent/|vite\\.config\\.ts$)'",
   },
   {
     file: RUNTIME,
     find:
-      "image='^(src/|server/|\\.dockerignore$|tools/check_container_image\\.sh$|gamedata/|package\\.json$)'",
+      "image='^(src/|server/|\\.dockerignore$|tools/check_container_image\\.sh$|gamedata/)'",
     replace:
-      "image='^(src/|apps/room-server/|\\.dockerignore$|tools/check_container_image\\.sh$|tools/fetch_data\\.js$|package\\.json$)'",
+      "image='^(src/|apps/room-server/|\\.dockerignore$|tools/check_container_image\\.sh$|tools/fetch_data\\.js$)'",
   },
   // The layer tool walks src/ and the apps.
   {
@@ -125,6 +123,7 @@ export const PATCHES: Patch[] = [
   "apps/web/static",
   "apps/web/tests",
   "apps/web/sw.js",
+  "src/platform/browser/vendor",
 ];`,
   },
   {
@@ -168,7 +167,76 @@ export const PATCHES: Patch[] = [
     find:
       'path.startsWith("src/") || path.startsWith(CLIENT_WEB + "static/vendor/");',
     replace:
-      'path.startsWith("src/") || path.startsWith(CLIENT_WEB + "src/") ||\n    path.startsWith("apps/headless/agent/") ||\n    path.startsWith(CLIENT_WEB + "static/vendor/");',
+      'path.startsWith("src/") || path.startsWith(CLIENT_WEB + "src/") ||\n    path.startsWith("apps/headless/agent/");',
+  },
+  // The vendored libraries moved under src/: published builds, not our code,
+  // kept byte for byte.
+  {
+    file: ".gitattributes",
+    find: "static/vendor/** -text",
+    replace: "src/platform/browser/vendor/** -text",
+  },
+  // The vendored libraries are outside web/ now, so the import map's URLs climb
+  // out of apps/web/ and no longer start with "./".
+  {
+    file: "web/index.html",
+    find: "(static/vendor/README.md)",
+    replace: "(src/platform/browser/vendor/README.md)",
+  },
+  {
+    file: "tools/vite/plugins.ts",
+    find: "static\\/vendor\\/README\\.md",
+    replace: "browser\\/vendor\\/README\\.md",
+  },
+  {
+    file: ".gitattributes",
+    find: "(static/vendor/README.md)",
+    replace: "(src/platform/browser/vendor/README.md)",
+  },
+  {
+    file: "web/tests/vendor_test.js",
+    find: "// static/vendor/ holds",
+    replace: "// src/platform/browser/vendor/ holds",
+  },
+  {
+    file: "web/tests/vendor_test.js",
+    find: 'url.startsWith("./")',
+    replace: 'url.startsWith("../")',
+    count: 2,
+  },
+  {
+    file: "web/tests/vendor_test.js",
+    find:
+      '"./" + new URL(m[1], new URL(url, web)).href.slice(web.href.length),',
+    replace:
+      '"../../" + new URL(m[1], new URL(url, web)).href.slice(root.href.length),',
+  },
+  {
+    file: "web/tests/vendor_test.js",
+    find: 'await digest("SHA-384", "apps/web/" + url.slice(2))',
+    replace: 'await digest("SHA-384", new URL(url, web).href)',
+  },
+  {
+    file: "web/tests/vendor_test.js",
+    find: 'const path = "apps/web/" + url.slice(2);',
+    replace: "const path = new URL(url, web).href.slice(root.href.length);",
+  },
+  {
+    file: "tests/platform/browser/intro_test.js",
+    find: "/^\\.\\/static\\/vendor\\/zip\\.js-",
+    replace:
+      "/^\\.\\.\\/\\.\\.\\/src\\/platform\\/browser\\/vendor\\/zip\\.js-",
+  },
+  {
+    file: "web/tests/client_build_test.js",
+    find: '"../../../web/static/vendor/nipplejs-1.0.4/index.mjs",',
+    replace: '"../../../src/platform/browser/vendor/nipplejs-1.0.4/index.mjs",',
+  },
+  // the dev server's URL for the page's entry, not its repository path
+  {
+    file: "tools/dev/browser_backend.js",
+    find: 'fetch(origin + "/apps/web/src/main.ts")',
+    replace: 'fetch(origin + "/src/main.ts")',
   },
   // Vite names a worklet's asset after its file, and two files are renamed.
   {
@@ -349,11 +417,6 @@ export const PATCHES: Patch[] = [
     file: "web/tests/client_build_test.js",
     find: '"../../../src/app/main.ts",',
     replace: '"../../../apps/web/src/main.ts",',
-  },
-  {
-    file: "web/tests/client_build_test.js",
-    find: '"../../../web/static/vendor/nipplejs-1.0.4/index.mjs",',
-    replace: '"../../../apps/web/static/vendor/nipplejs-1.0.4/index.mjs",',
   },
   {
     file: "base/tests/qc_test.js",

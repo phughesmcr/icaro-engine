@@ -84,11 +84,6 @@ const ALLOWED: { from: RegExp; to: RegExp; reason: string }[] = [
     to: /^apps\/headless\/agent\//,
     reason: "The agent harness is apps/headless/agent/ and the page runs it.",
   },
-  {
-    from: /^src\/platform\/browser\//,
-    to: /^apps\/web\/static\/vendor\//,
-    reason: "Vendored third-party modules that the page serves.",
-  },
 ];
 
 const SOURCE = /\.(ts|js|mjs)$/;

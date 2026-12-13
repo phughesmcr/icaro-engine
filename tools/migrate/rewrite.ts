@@ -16,6 +16,8 @@ export const DIR_HOMES: Readonly<Record<string, string>> = {
   server: "apps/room-server",
   lobby: "apps/lobby",
   web: "apps/web",
+  // the vendored libraries leave it for src/
+  "web/static": "apps/web/static",
   /** Build output, never tracked. */
   "web/dist": "apps/web/dist",
   gamedata: "src/platform/deno",

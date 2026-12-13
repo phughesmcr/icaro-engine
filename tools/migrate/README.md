@@ -32,14 +32,16 @@ stay, and their references are rewritten.
 
 Homes that need saying:
 
-- **`src/host/`** (a proposal the owner can veto): the engine-wide ports and
-  wiring from `core/host/`, which the client, the server and the room server
-  all use. Only server-realm code is in `src/server/`.
+- **`src/host/`**: the engine-wide ports and wiring from `core/host/`, which the
+  client, the server and the room server all use. Only server-realm code is in
+  `src/server/`.
 - **`apps/web/src/`**: the page's own TypeScript, apart from its tests, static
   files and service worker, so the client build's allowlist can take the folder.
 - **`apps/headless/agent/`**: the agent harness. The page imports it, so the
   client build takes this folder too. `kex_nav` stays in `src/fs/nav/`.
 - **`src/games/`** holds both game registries, which the server imports.
+- **`src/platform/browser/vendor/`**: the vendored libraries, which were under
+  `web/static/vendor/`. `apps/web/static/` keeps only static files.
 
 ## Import check
 
@@ -51,13 +53,13 @@ paths, a runtime import:
 - goes from `vm/`, `sim/` or `fs/` into `server/` or `client/`
 - goes from `server/` into `render/` or `ui/`
 
-Two edges are allowed: the web app imports the agent, and the browser platform
-imports the vendored libraries in `apps/web/static/`.
+One edge is allowed: the web app imports the agent.
 
 The check reads imports, not URLs. Two `src/` files still start an app's entry
 point with `new URL()`: `host/server_worker_link.ts`
 (`apps/web/src/server_worker.ts`) and `platform/deno/room_process_manager.ts`
-(`apps/room-server/game_server.ts`). Passing the URL in is a later change.
+(`apps/room-server/game_server.ts`). These stay URL strings, since a worker and
+a child process are started by URL or path; each row says so.
 
 Type-only imports are printed, not refused. Two remain, and both go away with
 the first two splits below:
@@ -92,6 +94,9 @@ deno run -A tools/migrate/codemod.ts --dry-run
 The dry run adds a temporary git worktree at `HEAD`, applies the map, commits
 there (signed, like any commit), runs `deno check` over `src`, `apps`,
 `content`, `tests` and `tools`, then `deno task ci`, and removes the worktree.
+The check leaves out the archived `tools/archive/webrtc_spike/`, which imports a
+dependency nothing declares, so a clean run reads clean.
+
 `--keep` leaves it; `deno install` there, then `deno task client-build` and
 `deno task smoke` check the built site.
 
