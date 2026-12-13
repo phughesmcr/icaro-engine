@@ -58,6 +58,7 @@ Read at these commits; line numbers are theirs.
 | id-Software/Quake (`QW/server/`, `QW/client/pmove.c`, `qw-qc/`, `WinQuake/sv_user.c`) | `bf4ac42` |
 | Shpoike/Quakespasm `qsrebase` (`Quake/sv_user.c`, `pr_ext.c`, `pmove.c`, `sv_main.c`) | `4c0c55f` |
 | fte-team/fteqw (`engine/server/sv_user.c`, `pr_cmds.c`)                                | `f09ac7c` |
+| id-Software/quake-rerelease-qc (`quakec/client.qc`, NetQuake's water drag)            | `634eefa` |
 
 What each does:
 
@@ -124,7 +125,7 @@ The progs decides once per level; the entity's state decides per step.
 | `SV_RunClientCommand` (with or without the other)                                 | the override path below                                                    | predicts with `playerMove`, as FTE and QSS |
 | `SV_PlayerPhysics` only, and `pr_no_playerphysics` 0                              | today's path, with the function in place of `svClientThink`                | lerps |
 | neither, step is **pmove**: `WALK`, standard hull, no `.customphysics` or pause   | the pmove step below                                                       | predicts with `playerMove` |
-| neither, any other step                                                           | today's `svClientThink` and `svPhysicsClient`, unchanged                   | `NOCLIP` and `FLY`: the NQ arms, as today. Otherwise the server's position |
+| neither, any other step                                                           | today's `svClientThink` and `svPhysicsClient`; PostThink moves (below)     | `NOCLIP` and `FLY`: the NQ arms, as today. Otherwise the server's position |
 
 The last row covers dead (`TOSS`), intermission (`NONE`), noclip, fly,
 bounce and custom physics. QW `playerMove` has no fly, noclip, toss or "don't
@@ -141,7 +142,8 @@ by `mins` (`sv_user.c`, `SV_RunCmd`); a mod that resizes a live player
 The driver is `svPhysicsClient` with a pmove branch added to its
 `MOVETYPE_WALK` arm, not a second copy of it. The arm keeps `svWalkMove` for
 the `WALK` steps that are not pmove: `runsMoves` false, `SV_PlayerPhysics`, a
-non-standard hull, and a step that became `WALK` inside `PreThink`. For each
+non-standard hull, a paused step, and a step that became `WALK` inside
+`PreThink`. For each
 step `svRunCmd` runs:
 
 1. **Command** (`svApplyMove`, as today): `v_angle`, `button0`, `button2`,
@@ -244,7 +246,8 @@ hooks and other mods that set velocity there keep working.
   `playerMove` does its own water jump and jump.
 - A mod with another jump speed keeps the difference, as on FTE.
 - NetQuake id1-derived progs also damp velocity in water by
-  `0.8 * waterlevel * frametime` (modelled today at `pmove.ts:2341-2350`). That
+  `0.8 * waterlevel * frametime` (`quakec/client.qc:1147-1148`; modelled today
+  at `pmove.ts:2341-2350`). QuakeWorld's progs and `base/qc` do not. That write
   stays on the server, on top of `playerMove`'s water friction.
 
 ### id1's pause freeze
