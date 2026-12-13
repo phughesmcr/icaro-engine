@@ -4,9 +4,20 @@
 // calls it and adds its own drivers; tools/bench and tools/room call it
 // directly.
 
-import { cvarSet } from "../console/cvar.ts";
-import { keyDestMenu } from "../console/keys/keys.ts";
+import { cbufAddText, cmdAddCommand } from "../console/cmd.ts";
+import { conPrintf as consolePrintf } from "../console/console.ts";
+import { cvarSet, cvarWriteVariables } from "../console/cvar.ts";
+import {
+  keyDestMenu,
+  keyGetDest,
+  keyWriteBindings,
+} from "../console/keys/keys.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
+import {
+  comAddVirtualFile,
+  comSetUserFiles,
+  comSetUserPaks,
+} from "../fs/game_files.ts";
 import type { GameModule } from "../game-api/game_module.ts";
 import { localServer } from "../host/local_server.ts";
 import { serverContext } from "../host/services.ts";
@@ -19,15 +30,24 @@ import {
 } from "../net/net_main.ts";
 import { szClear, szWrite } from "../net/sizebuf.ts";
 import { netFreeQSocket, netNewQSocket } from "../net/socket_pool.ts";
+import {
+  storageInstall,
+  userdataDefaults,
+  type UserdataDriver,
+  userdataInstall,
+} from "../platform/ports/userdata_port.ts";
+import { hostConfigKey, hostGameDirs } from "../server/host_frame.ts";
 
-/** The port members only a realm with a client provides. */
-export type ClientPorts = Pick<
-  NetPort,
-  | "clearReturnOnError"
-  | "connectionError"
-  | "openMainMenu"
-  | "giveUpReconnect"
->;
+/** The port members and drivers only a realm with a client provides. */
+export type ClientPorts =
+  & Pick<
+    NetPort,
+    | "clearReturnOnError"
+    | "connectionError"
+    | "openMainMenu"
+    | "giveUpReconnect"
+  >
+  & { userdata: UserdataDriver };
 
 /** For a realm with no client: every client member keeps its default. */
 export const noClientPorts: ClientPorts = {
@@ -35,6 +55,7 @@ export const noClientPorts: ClientPorts = {
   connectionError: netDefaults.connectionError,
   openMainMenu: netDefaults.openMainMenu,
   giveUpReconnect: netDefaults.giveUpReconnect,
+  userdata: userdataDefaults,
 };
 
 /**
@@ -62,6 +83,20 @@ export function wireServerPorts(client: ClientPorts): void {
     openMainMenu: client.openMainMenu,
     giveUpReconnect: client.giveUpReconnect,
   });
+  storageInstall({
+    comAddVirtualFile,
+    comSetUserFiles,
+    comSetUserPaks,
+    conPrintf: consolePrintf,
+    cbufAddText,
+    cmdAddCommand,
+    getKeyDest: keyGetDest,
+    keyWriteBindings,
+    cvarWriteVariables,
+    configKey: hostConfigKey,
+    gameDirs: hostGameDirs,
+  });
+  userdataInstall(client.userdata);
 }
 
 /**

@@ -9,7 +9,6 @@ import {
   storageGetSetting,
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
-import { storageRegisterPort } from "../platform/ports/userdata_port.ts";
 import { comInit } from "../host/engine_init.ts";
 import { comSetHostError, szClear } from "../net/sizebuf.ts";
 import {
@@ -351,14 +350,14 @@ function hostUserFileKeyFor(dir: string | null, name: string): string {
 }
 
 /** The settings key the running game's config is saved under */
-function hostConfigKey(): string {
+export function hostConfigKey(): string {
   return hostConfigKeyFor(comModDirs()[0]?.name ?? null);
 }
 
-storageRegisterPort({
-  configKey: hostConfigKey,
-  gameDirs: () => comModDirs().map((dir) => dir.name),
-});
+/** storagePort.gameDirs: the game directories' names, first searched first. */
+export function hostGameDirs(): string[] {
+  return comModDirs().map((dir) => dir.name);
+}
 
 /**
  * A saved config without the lines for cvars that don't exist here, which would

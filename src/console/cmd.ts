@@ -10,7 +10,6 @@
 
 import type { TrustFlags } from "../platform/trust.ts";
 import { inputRegisterPort } from "../platform/ports/input_port.ts";
-import { storageRegisterPort } from "../platform/ports/userdata_port.ts";
 import {
   type CmdExecutionContext,
   type CmdFunction,
@@ -258,9 +257,4 @@ inputRegisterPort({
   cmdAddCommand,
   cmdArgc,
   cmdArgv,
-});
-
-storageRegisterPort({
-  cbufAddText,
-  cmdAddCommand,
 });

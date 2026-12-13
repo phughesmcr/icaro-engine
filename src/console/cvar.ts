@@ -9,7 +9,6 @@
  */
 
 import { inputRegisterPort } from "../platform/ports/input_port.ts";
-import { storageRegisterPort } from "../platform/ports/userdata_port.ts";
 import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
 import {
   Cvar,
@@ -205,8 +204,4 @@ inputRegisterPort({
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetValue,
-});
-
-storageRegisterPort({
-  cvarWriteVariables,
 });

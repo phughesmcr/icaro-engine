@@ -20,7 +20,6 @@ import {
   storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
 import { sysError } from "../../platform/sys.ts";
-import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import { cbufAddText, cmdAddCommand, cmdArgc, cmdArgv } from "../cmd.ts";
 import { conState } from "../console_state.ts";
 import {
@@ -241,7 +240,7 @@ inputRegisterPort({
   getKeybindings: () => keybindings,
 });
 
-storageRegisterPort({
-  getKeyDest: () => keyState.keyDest,
-  keyWriteBindings,
-});
+/** storagePort.getKeyDest: where key events go now. */
+export function keyGetDest(): number {
+  return keyState.keyDest;
+}

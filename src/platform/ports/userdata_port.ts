@@ -1,15 +1,14 @@
 // Origin: Icaro
 // Userdata port: core hooks for userdata.ts and the demo driver for
 // demo.ts (docs/archive/architecture-plan-2026-11.md step 11, P5).
-// Registered hooks live on storagePort and _userdataDriver, once.
+// The realm's wiring (src/wire/) installs storagePort and _userdataDriver.
 // UserdataDriver.openStore names StorageStore. That type stays in
 // storage_port.ts with the opener, so this import is type-only.
 
 import { sysPrintf } from "../sys.ts";
 import type { StorageStore } from "./storage_port.ts";
-import { portRegister } from "./port_register.ts";
 
-interface StoragePort {
+export interface StoragePort {
   comAddVirtualFile: (name: string, data: Uint8Array) => void;
   comSetUserFiles: (files: Map<string, Blob>) => void;
   comSetUserPaks: (paks: Map<string, Blob>) => void;
@@ -25,14 +24,14 @@ interface StoragePort {
   gameDirs: () => string[];
 }
 
-interface UserdataDriver {
+export interface UserdataDriver {
   keepDemo: (name: string, data: Uint8Array<ArrayBuffer>) => void;
   openStore: (() => Promise<StorageStore | null>) | null;
 }
 
 // USERDATA PORT (core hooks for userdata.ts + driver hook for demo.ts)
 
-export const storagePort: StoragePort = {
+export const storageDefaults: Readonly<StoragePort> = Object.freeze({
   comAddVirtualFile: (_name: string, _data: Uint8Array) => {},
   comSetUserFiles: (_files: Map<string, Blob>) => {},
   comSetUserPaks: (_paks: Map<string, Blob>) => {},
@@ -44,33 +43,34 @@ export const storagePort: StoragePort = {
   cvarWriteVariables: () => "",
   configKey: () => "quake_config",
   gameDirs: () => [],
-};
+});
 
-export function storageRegisterPort(hooks: Partial<StoragePort>): void {
-  portRegister(storagePort, hooks);
+export const storagePort: StoragePort = { ...storageDefaults };
+
+/** Installs the whole port. */
+export function storageInstall(port: StoragePort): void {
+  Object.assign(storagePort, port);
 }
 
-const _userdataDriver: UserdataDriver = {
+export const userdataDefaults: Readonly<UserdataDriver> = Object.freeze({
   keepDemo: (name: string, data: Uint8Array<ArrayBuffer>) => {
     const demo = name.endsWith(".dem") ? name : name + ".dem";
     storagePort.comAddVirtualFile(name, data);
     storagePort.comAddVirtualFile(demo, data);
   },
   openStore: null,
-};
+});
+
+const _userdataDriver: UserdataDriver = { ...userdataDefaults };
 
 /** The userdata callbacks, for tools/wiring_snapshot.ts. */
 export function userdataDriverRecord(): Readonly<UserdataDriver> {
   return _userdataDriver;
 }
 
-export function storageRegisterUserdata(
-  driver: Partial<UserdataDriver>,
-): void {
-  if (driver.keepDemo !== undefined) _userdataDriver.keepDemo = driver.keepDemo;
-  if (driver.openStore !== undefined) {
-    _userdataDriver.openStore = driver.openStore;
-  }
+/** Installs the whole driver. */
+export function userdataInstall(driver: UserdataDriver): void {
+  Object.assign(_userdataDriver, driver);
 }
 
 /** Keeps a recorded demo via the registered userdata store (if any). */

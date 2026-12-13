@@ -129,7 +129,10 @@ import {
 import { vidState } from "../../../src/platform/vid_state.ts";
 import type { RendererLike } from "../../../src/platform/vid_state.ts";
 import type { URLCfgConfig } from "../../../src/platform/browser/url_config.ts";
-import { composePage } from "./compose.ts";
+import { composePage, composePagePorts } from "./compose.ts";
+
+// As the chunk loads, ahead of engineStart: see composePagePorts
+composePagePorts();
 
 declare global {
   interface Window {

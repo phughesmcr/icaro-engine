@@ -36,10 +36,7 @@ import {
   type StorageStore,
   type StorageStoreItem,
 } from "../ports/storage_port.ts";
-import {
-  storagePort,
-  storageRegisterUserdata,
-} from "../ports/userdata_port.ts";
+import { storagePort } from "../ports/userdata_port.ts";
 import { key_menu } from "../ports/input_port.ts";
 import { productsGet } from "../ports/products_port.ts";
 import { comGameDirIsValid } from "../sys.ts";
@@ -1131,7 +1128,8 @@ export function udInit(): void {
   udOpenStore();
 }
 
-storageRegisterUserdata({
+/** The userdata driver, for the page's compose.ts. */
+export const userdataDriver = {
   keepDemo: udKeepDemo,
   openStore: udOpenStore,
-});
+};
