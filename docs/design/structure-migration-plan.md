@@ -98,6 +98,8 @@ AGENTS.md's layout rules are updated in the same PR.
 
 ## Stage 2: explicit wiring (mechanical)
 
+Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md).
+
 - Each app gets one `compose.ts` that builds its systems and passes them in.
 - Remove `serverContext`, the `input_port` bag, `r_bind`, the 35
   register-on-import calls, and DOM use at import time in `src/`.
