@@ -1,17 +1,20 @@
 # Stage 4: separate realms
 
 Draft, 2026-12-13, against `dev` at `16b1095`. The inventory and PR plan for
-stage 4 of the [migration plan](structure-migration-plan.md), which carries out
-decision 3 of the [structure review](structure-review-2026-12.md): client and
-server never share a JS realm. No code moves with this note.
+stage 4 of the [migration plan](structure-migration-plan.md), with the [owner's
+decisions](#owner-decisions), which carries out decision 3 of the [structure
+review](structure-review-2026-12.md): client and server never share a JS realm.
+No code moves with this note.
 
 It starts from stage 2's end state ([stage-2-wiring](stage-2-wiring.md):
 `services.ts` gone, records filled by compose, `client/` not importing
-`server/`) and runs after [stage 3](structure-migration-plan.md#stage-3-split-god-modules-mechanical)'s
-splits, as its design ([#1146](https://github.com/phughesmcr/icaro-engine/pull/1146))
-draws them: `host_frame` and `host_cmd` in `host/`, `sv_main` and the rest of
-the server in `server/`. Modules are named by job where stage 3 may move them. Line numbers are
-at `16b1095`.
+`server/`) and runs after [stage
+3](structure-migration-plan.md#stage-3-split-god-modules-mechanical)'s splits,
+as its design ([#1146](https://github.com/phughesmcr/icaro-engine/pull/1146))
+draws them and the [owner settled them](#owner-decisions): the server tick in
+`server/server_frame.ts`, `sv_main` and the rest of the server in `server/`,
+rule cvars in `sim/`, and `host/` for the page's realm only. Modules are named
+by job where stage 3 may move them. Line numbers are at `16b1095`.
 
 ## In short
 
@@ -94,8 +97,8 @@ PR 11 deletes it with the in-thread server.
 
 The reverse direction needs no new messages: the server asks `localClient()`,
 which the Worker fills from each `tick`. `ClientHost` calls in the server's
-frame go with stage 3's frame split, and those in the commands when PR 4 parts
-the server handlers from the page's forwarders.
+frame go with stage 3's frame split, and those in the commands when PR 4b parts
+the server registrars from the page's.
 
 ## Tick paths
 
@@ -294,21 +297,34 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 1 | Measure in-thread against Worker: frame time, tick round trip, memory, autosave on hide, on a desktop and a phone; record in [perf](../wiki/perf.md) | docs |
 | 2 | Worker gaps: `noclip_anglehack` in `status`, external `.vis`, the `viewmodel` family, `startdemos`; smoke stops reading `window.sv`; Worker tests for pause, intermission, periodic autosave, level changes and CSQC | behaviour: smoke, sweep, Worker tests |
 | 3 | `r_showbboxes` over the link | behaviour: smoke, a browser check of the boxes |
-| 4 | **Split:** in `host/commands/`, the server handlers apart from the page's forwarders (stage 3 splits the frame, and the commands by domain only) | mechanical: counts, command inventory test, bench, smoke |
-| 5 | A netplay pause scenario; then one `serverFrame` for both Worker clocks and the dedicated room, and a new baseline | behaviour: netplay (re-baselined), netplay-browser, room tests, smoke, sweep |
+| 4 | **Split:** the page's frame into the halves before and after the server, for `step` (skip what stage 3 did) | mechanical: counts, bench, smoke |
+| 4b | **Split:** `host/commands/` into server-realm registrars, which move to `server/commands/`, and page registrars | mechanical: a dump of command order identical before and after, netplay, counts, bench, smoke |
+| 5 | A netplay pause scenario; then one `serverFrame` in `server/server_frame.ts`, where stage 3 puts the tick, for both Worker clocks and the dedicated room, and a new baseline | behaviour: netplay (re-baselined), netplay-browser, room tests, smoke, sweep |
 | 6 | `step`, `probe` and the two extra Worker entries | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
 | 8 | Dev sessions and the content sweep on the Worker, with a level change per game | behaviour: the sweep run both ways and compared, the last A/B; mission-pack sweep; CSQC Worker test |
 | 9 | Server tests into the server-only realm (7 files) | mechanical: test count |
 | 10 | The other client tests ask for the Worker (15 files) | mechanical: test count, CI time noted, CSQC Worker test |
-| 11 | Delete the in-thread server: the cvar, the URL parameter, the fallback, the default `localServer` view, `serverInThread` and the `sv.active` reads | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
-| 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld`, and the `skill`, `teamplay` and `coop` cvars | mechanical: counts, bench, CSQC Worker test |
-| 13 | The layer check rejects `client/`, `ui/`, `fx/` and `render/` importing `server/` (`host/` still may: stage 3 puts the server's frame and commands there); a graph test for the page entry, like `dedicated_server_graph_test.js` | mechanical: CI, smoke |
+| 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
+| 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld` | mechanical: counts, bench, CSQC Worker test |
+| 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/`; a graph test for the page entry, like `dedicated_server_graph_test.js` | mechanical: CI, smoke |
 
-**What stage 3 leaves to this stage:** `host/frame` and `host/server_frame`
-are apart, which PRs 5 and 11 build on. Its command modules are split by domain
-only, hence PR 4. If stage 4 starts before stage 3 ends, the two serialise on
+**What stage 3 leaves to this stage:** `server/server_frame.ts` (the server
+tick) apart from the page's frame, which PRs 5 and 11 build on, and
+`host/commands/` split by domain, with each file tagged server or page, which
+PR 4b splits. As of `f08a90c`, the head of
+[#1146](https://github.com/phughesmcr/icaro-engine/pull/1146), its text still
+puts `server_frame` in `host/` and the rule cvars in `server/`; the decisions
+below replace that. If stage 4 starts before stage 3 ends, the two serialise on
 the same files.
+
+### `host_serverworker`
+
+PR 11 removes `?serverworker`. The cvar stays for one release, registered and
+archived but read by nothing, so a saved `host_serverworker "0"` loads without
+a message and that browser runs the Worker. Icaro has no releases or version
+numbers yet: it goes in the first release that carries PR 11, and is removed in
+the one after.
 
 ## Risks and rollbacks
 
@@ -325,14 +341,19 @@ the same files.
 
 ## Owner decisions
 
-| # | Decision | Recommendation |
+All settled on 2026-12-13.
+
+| # | Question | Decision |
 | --- | --- | --- |
-| 1 | Drop the fallback that runs the server on the page when the Worker fails to start? | Yes. Show an error that says so. Keeping it keeps both paths. |
-| 2 | Remove `host_serverworker` and `?serverworker`? A saved config may list `host_serverworker "0"`. | Remove both. Those browsers move to the Worker; the next config write drops the line, after at most one unknown-command message. |
-| 3 | Keep `localServer()` as the page's status seam, against the plan's wording? | Yes. Delete only the view that reads `sv`. |
-| 4 | Accept probes and `step`, or keep a tools-only in-thread mode? | Probes. A tools-only mode shares a realm and leaves the tools testing a path players don't run. |
-| 5 | Accept no in-process twin: a server-only realm, or a real Worker? | Yes. |
-| 6 | May rooms honour `pause` like the C, through the one frame? Players will see it: today a paused room's monsters and movers carry on, and they would stop. Netplay gets a new baseline. | Yes; `pausable 0` still refuses it. |
-| 7 | `r_showbboxes`: server boxes over the link, the client's boxes, or drop it? | Server boxes, so it keeps meaning what it says. |
-| 8 | Does playback only cover every demo, or only protocols 15/666/999? | **Decided (2026-12-13):** only 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
-| 9 | Must each PR run the netplay matrix, as behaviour PRs do, when the dedicated room can't reach the change? | No: PRs 5 and 11 only, plus any that touches `net/` or the server frame. |
+| 1 | The fallback that runs the server on the page when the Worker fails to start | Dropped; an error says so. |
+| 2 | `host_serverworker` and `?serverworker` | The URL parameter goes. The cvar stays [inert for one release](#host_serverworker). |
+| 3 | `localServer()` | Stays as the page's status seam; only the view that reads `sv` goes. |
+| 4 | How tools reach server state | `step` and probes; no tools-only in-thread mode. |
+| 5 | An in-process twin of the server | None: a server-only realm, or a real Worker. |
+| 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. Players will see it: a paused room's monsters and movers stop, where today they carry on. Netplay is re-baselined. |
+| 7 | `r_showbboxes` | Draws the server's boxes, sent over the link. |
+| 8 | Demos: does playback only cover every demo? | No, only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
+| 9 | Which PRs run the netplay matrix | PRs 4b, 5 and 11, and any that touches `net/` or the server frame. |
+| 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
+| 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
+| 12 | Splitting the commands by realm | PR 4b, after PR 4, gated on the command order. Stage 3 tags each `host/commands/` file server or page. |

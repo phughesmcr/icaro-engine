@@ -139,8 +139,8 @@ Inventory and PR sequence:
   MessageChannel twin for tests).
 - Gate: netplay baseline, smoke, content sweep.
 
-The design proposes to deviate from the aim in these ways, pending the
-[owner's decisions](stage-4-separate-realms.md#owner-decisions):
+Stage 4 deviates from the aim in these ways
+([owner's decisions](stage-4-separate-realms.md#owner-decisions)):
 
 - There is no in-process twin of the server: its state is module globals. Tests
   use a server-only realm or the real Worker.
