@@ -18,7 +18,6 @@ import {
   hostInit,
   hostSetConfigDoneCallback,
 } from "../../../src/server/host_frame.ts";
-import { clHostRegister } from "../../../src/client/client_setup.ts";
 import { hostSetGameSwitcher } from "../../../src/server/host_cmd.ts";
 import {
   urlCfgGameSwitchSearch,
@@ -79,27 +78,15 @@ import {
   netLobbyServer,
   netUnconfirmedLobby,
 } from "../../../src/net/net_main.ts";
-import { netRegisterBrowserTransports } from "./net_browser.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { sv } from "../../../src/host/server_defs.ts";
-import { rCreateBrowserRenderer } from "./render_browser.ts";
-import { vidInit, vidShutdown } from "../../../src/platform/browser/video.ts";
 import {
   vidStartFrameLoop,
   vidUncappedInterval,
 } from "../../../src/platform/browser/vsync.ts";
 import { drawCachePicFromPNG } from "../../../src/ui/draw.ts";
 import "../../../src/platform/browser/context_loss.ts";
-import { isXRActive, xrInit } from "../../../src/platform/browser/webxr.ts";
-import {
-  inCommands,
-  inInit,
-  inRequestPointerLock,
-  inShutdown,
-  inUpdateTouch,
-} from "../../../src/platform/browser/in_web.ts";
-import { rtcLobbyServerShutdown } from "../../../src/platform/browser/net/rtc_lobby.ts";
-import { clientAutosave } from "../../../src/platform/browser/autosave.ts";
+import { xrInit } from "../../../src/platform/browser/webxr.ts";
 import { hostHiddenInit } from "../../../src/platform/browser/host_hidden.ts";
 import "../../../src/platform/browser/csprogs_cache.ts"; // registers the downloaded-program cache
 import "../../../src/platform/browser/uri_fetch.ts"; // registers the client program's HTTP requests
@@ -110,11 +97,8 @@ import { csqcFontSetBackend } from "../../../src/client/csqc/font.ts";
 import { webmcp, webMcpSync } from "./webmcp.ts";
 import type { WebMCPApi } from "./webmcp.ts";
 import {
-  cdAudioInit,
   cdAudioSetTrackURLProvider,
-  cdAudioShutdown,
   cdAudioTrackURLs,
-  cdAudioUpdate,
 } from "../../../src/platform/browser/audio/cd_audio.ts";
 import {
   agentAttach,
@@ -142,9 +126,10 @@ import {
   agentUse,
   agentViewBuffers,
 } from "../../headless/agent/api.ts";
-import { d8to24table, vid, vidState } from "../../../src/platform/vid_state.ts";
+import { vidState } from "../../../src/platform/vid_state.ts";
 import type { RendererLike } from "../../../src/platform/vid_state.ts";
 import type { URLCfgConfig } from "../../../src/platform/browser/url_config.ts";
+import { composePage } from "./compose.ts";
 
 declare global {
   interface Window {
@@ -461,31 +446,7 @@ export async function engineStart(
     }
   }
 
-  // Register browser remote transports and client host before hostInit
-  netRegisterBrowserTransports();
-  // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
-  // camera and scene for WebXR. Not `renderer`: that is video.ts's device.
-  const browserRenderer = rCreateBrowserRenderer();
-  const clhost = clHostRegister({
-    vid,
-    renderer: browserRenderer.renderer,
-    // The game's client half: its menus, HUD and temp entities
-    game: clientGame,
-    getPaletteTable: () => d8to24table,
-    vidInit,
-    vidShutdown,
-    inInit,
-    inCommands,
-    inUpdateTouch,
-    inRequestPointerLock,
-    inShutdown,
-    cdAudioInit,
-    cdAudioUpdate,
-    cdAudioShutdown,
-    isXRActive,
-    rtcLobbyServerShutdown,
-    autosave: clientAutosave,
-  });
+  const { browserRenderer, clhost } = composePage(clientGame);
 
   // `game <dir>` reloads the page (host_cmd.ts hostGameF).
   hostSetGameSwitcher((dirs) => {

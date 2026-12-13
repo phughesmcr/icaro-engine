@@ -47,9 +47,7 @@ const { comAddPakSequence, comEnsureFile, comSetLazyPakSize } = await import(
 const { cbufInit, cmdInit } = await import("../../src/console/cmd.ts");
 const { hostInitCommands } = await import("../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const { serverContext } = await import(
-  "../../src/host/services.ts"
-);
+const { wireServer } = await import("../../src/wire/server.ts");
 const { campaign, horde, sv_cheats } = await import(
   "../../src/server/host_frame.ts"
 );
@@ -75,7 +73,7 @@ sample("engine modules imported");
 const quiet = console.log;
 console.log = () => {};
 comInitArgv(["game_server"]);
-serverContext.game = quakeGame;
+wireServer(quakeGame);
 memoryInit();
 cbufInit();
 cmdInit(quakeGame.defaultCfg);

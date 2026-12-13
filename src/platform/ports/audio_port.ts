@@ -116,6 +116,11 @@ export function audioRegisterPort(
 /** null without a music driver (a headless client) */
 let driver: AudioDriver | null = null;
 
+/** The music driver, for tools/wiring_snapshot.ts. */
+export function audioDriverRecord(): Readonly<AudioDriver> | null {
+  return driver;
+}
+
 export function audioRegisterDriver(music: AudioDriver): void {
   driver = music;
 }

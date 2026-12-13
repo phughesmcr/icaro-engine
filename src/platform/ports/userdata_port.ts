@@ -59,6 +59,11 @@ const _userdataDriver: UserdataDriver = {
   openStore: null,
 };
 
+/** The userdata callbacks, for tools/wiring_snapshot.ts. */
+export function userdataDriverRecord(): Readonly<UserdataDriver> {
+  return _userdataDriver;
+}
+
 export function storageRegisterUserdata(
   driver: Partial<UserdataDriver>,
 ): void {
