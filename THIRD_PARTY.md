@@ -267,9 +267,9 @@ in this repository or the client. `apps/room-server/game_server.ts` imports no n
 package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
-  `@modelcontextprotocol/core` 2.4.0.** Loaded by `apps/headless/agent_mcp.ts` only.
+  `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts` only.
   Licence:
-  [Apache-2.0](https://registry.npmjs.org/@modelcontextprotocol/server/2.4.0)
+  [Apache-2.0](https://registry.npmjs.org/@modelcontextprotocol/server/2.5.0)
   per the packages' metadata; the repository's
   [LICENSE](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/LICENSE)
   says it is moving from MIT, and some contributions remain MIT. The Apache
@@ -280,6 +280,11 @@ package.
 - **zod 4.6.7.** Loaded by `apps/headless/agent_mcp.ts`, and a dependency of the MCP
   SDK. Licence: [MIT](https://github.com/colinhacks/zod/blob/v4.6.7/LICENSE).
   Source: [colinhacks/zod](https://github.com/colinhacks/zod).
+- **`@opentelemetry/api` 1.9.1.** A dependency of the MCP SDK; Icaro leaves the
+  SDK's telemetry off. Licence:
+  [Apache-2.0](https://registry.npmjs.org/@opentelemetry/api/1.9.1) per the
+  package's metadata. Source:
+  [open-telemetry/opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js).
 - **`@babel/parser` 8.1.7,** with `@babel/types` 8.1.6,
   `@babel/helper-string-parser` 8.1.5 and `@babel/helper-validator-identifier`
   8.1.5. Loaded by `tools/layer_graph.js`, `tests/support/import_graph.ts` and

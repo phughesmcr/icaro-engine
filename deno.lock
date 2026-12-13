@@ -4,7 +4,7 @@
     "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "npm:@babel/parser@8.1.7": "8.1.7",
-    "npm:@modelcontextprotocol/server@2.4.0": "2.4.0",
+    "npm:@modelcontextprotocol/server@2.5.0": "2.5.0",
     "npm:@types/three@0.187.0": "0.187.0",
     "npm:playwright@1.66.0": "1.66.0",
     "npm:three@0.187.0": "0.187.0",
@@ -46,18 +46,22 @@
     "@dimforge/rapier3d-compat@0.12.0": {
       "integrity": "sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow=="
     },
-    "@modelcontextprotocol/core@2.4.0": {
-      "integrity": "sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q==",
+    "@modelcontextprotocol/core@2.5.0": {
+      "integrity": "sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==",
       "dependencies": [
         "zod"
       ]
     },
-    "@modelcontextprotocol/server@2.4.0": {
-      "integrity": "sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q==",
+    "@modelcontextprotocol/server@2.5.0": {
+      "integrity": "sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==",
       "dependencies": [
         "@modelcontextprotocol/core",
+        "@opentelemetry/api",
         "zod"
       ]
+    },
+    "@opentelemetry/api@1.9.1": {
+      "integrity": "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="
     },
     "@oxc-project/types@0.161.0": {
       "integrity": "sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg=="
@@ -364,7 +368,7 @@
     "dependencies": [
       "jsr:@std/assert@1",
       "npm:@babel/parser@8.1.7",
-      "npm:@modelcontextprotocol/server@2.4.0",
+      "npm:@modelcontextprotocol/server@2.5.0",
       "npm:playwright@1.66.0",
       "npm:three@0.187.0",
       "npm:vite@8.4.2",
