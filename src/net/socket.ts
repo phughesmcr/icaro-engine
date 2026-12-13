@@ -2,12 +2,9 @@
 // quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "../sim/engine_defs.ts";
-import { szClear, szWrite } from "./sizebuf.ts";
-import { localServer } from "../host/local_server.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
   type NetReceived,
-  netRegisterPort,
   type NetSent,
   type QSocket,
   type SizeBufLike,
@@ -194,9 +191,3 @@ export const hostcache: HostCache[] = new Array(HOSTCACHESIZE);
 for (let i = 0; i < HOSTCACHESIZE; i++) {
   hostcache[i] = new HostCache();
 }
-
-netRegisterPort({
-  getServer: localServer,
-  szClear,
-  szWrite,
-});

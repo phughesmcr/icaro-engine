@@ -3,6 +3,7 @@
 // roots"). A file of its own: compose.ts would put render/ and the menus in the
 // Worker's graph.
 
+import { noClientPorts, wireServerPorts } from "../../../src/wire/server.ts";
 import { netSetBrowserTransports } from "../../../src/net/net_main.ts";
 import {
   rtcCanSendMessage,
@@ -27,6 +28,7 @@ const NO_ROOM_CODE = /(?!)/;
  * lobby: the page registers the room.
  */
 export function composeWorker(): void {
+  wireServerPorts(noClientPorts);
   netSetBrowserTransports({
     rtc: {
       available: () => true,

@@ -32,6 +32,10 @@ const {
   svCheckForNewClients,
   waitFor,
 } = await import("../../../support/net_driver.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 
 const { rtcRelayIsMessage, rtcRelayPage, rtcRelayWorker } = relayModule;
 

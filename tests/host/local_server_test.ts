@@ -24,6 +24,10 @@ const { inputPort } = await import(
 );
 await import("../../src/net/socket.ts");
 const { netPort } = await import("../../src/net/framing.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 
 function withServer(fn) {
   const saved = {

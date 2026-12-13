@@ -51,6 +51,10 @@ const {
   svCheckForNewClients,
   waitFor,
 } = await import("../../../support/net_driver.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 
 // The client driver registers its page-hide handler on window; capture it.
 const pageHandlers = {};

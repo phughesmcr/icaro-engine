@@ -74,10 +74,10 @@ netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
 netPort.cvarSet: console/cvar#cvarSet
 netPort.getServer: host/local_server#localServer
-netPort.setKeyDestMenu: inline 4db5b36f
+netPort.setKeyDestMenu: console/keys/keys#keyDestMenu
 netPort.clearReturnOnError: ui/menu/join#mClearReturnOnError
 netPort.connectionError: ui/menu/join#mConnectionError
-netPort.openMainMenu: inline fce0e4a0
+netPort.openMainMenu: ui/menu/join#mOpenMainMenu
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 serverContext.game: default
 serverContext.sv: host/server_defs#sv
@@ -283,7 +283,7 @@ netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
 netPort.cvarSet: console/cvar#cvarSet
 netPort.getServer: host/local_server#localServer
-netPort.setKeyDestMenu: inline 4db5b36f
+netPort.setKeyDestMenu: console/keys/keys#keyDestMenu
 netPort.clearReturnOnError: default
 netPort.connectionError: default
 netPort.openMainMenu: default
@@ -463,7 +463,7 @@ netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
 netPort.cvarSet: console/cvar#cvarSet
 netPort.getServer: host/local_server#localServer
-netPort.setKeyDestMenu: inline 4db5b36f
+netPort.setKeyDestMenu: console/keys/keys#keyDestMenu
 netPort.clearReturnOnError: default
 netPort.connectionError: default
 netPort.openMainMenu: default
@@ -643,7 +643,7 @@ netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
 netPort.cvarSet: console/cvar#cvarSet
 netPort.getServer: host/local_server#localServer
-netPort.setKeyDestMenu: inline 4db5b36f
+netPort.setKeyDestMenu: console/keys/keys#keyDestMenu
 netPort.clearReturnOnError: default
 netPort.connectionError: default
 netPort.openMainMenu: default

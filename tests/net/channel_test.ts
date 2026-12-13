@@ -15,14 +15,16 @@ import {
   type SequencedSocket,
 } from "../../src/net/channel.ts";
 import {
-  netRegisterPort,
+  netDefaults,
+  netInstall,
+  netPort,
   WT_HANDSHAKE_ACCEPT,
   WT_HANDSHAKE_REJECT,
   WT_PACKET_HEADER_BYTES,
   WT_PACKET_MAGIC,
   WT_PROTOCOL_VERSION,
 } from "../../src/net/framing.ts";
-import { assert, assertEqual, assertThrows } from "../support/assert.ts";
+import { assert, assertEqual } from "../support/assert.ts";
 
 function makeSocket(): SequencedSocket {
   const sock: SequencedSocket = {
@@ -322,17 +324,13 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
   assertEqual(framed[1], 0, "frame len high");
 });
 
-Deno.test("NET_RegisterPort rejects a hook net_port doesn't have", () => {
-  assertThrows(
-    () =>
-      netRegisterPort(
-        { noSuchHook: () => {} } as unknown as Parameters<
-          typeof netRegisterPort
-        >[0],
-      ),
-    /unknown hook noSuchHook/,
-    "unknown hook throws",
-  );
+Deno.test("netInstall puts every member on netPort", () => {
+  const saved = { ...netPort };
+  const port = { ...netDefaults, openMainMenu: () => {} };
+  netInstall(port);
+  assertEqual(netPort.openMainMenu, port.openMainMenu, "a given member");
+  assertEqual(netPort.szWrite, netDefaults.szWrite, "a default member");
+  netInstall(saved);
 });
 
 Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {

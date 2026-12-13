@@ -14,7 +14,6 @@ import {
   key_game,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { netRegisterPort } from "../../net/framing.ts";
 import { sysPageURL } from "../../platform/sys.ts";
 import {
   mDrawCharacter,
@@ -195,11 +194,10 @@ export function mClearReturnOnError(): void {
   menuState.mReturnOnerror = false;
 }
 
-netRegisterPort({
-  clearReturnOnError: mClearReturnOnError,
-  connectionError: mConnectionError,
-  openMainMenu: () => menuGame.mMenuMainF(),
-});
+/** netPort.openMainMenu: the running game's main menu. */
+export function mOpenMainMenu(): void {
+  menuGame.mMenuMainF();
+}
 
 /**
  * Check if we should return to menu on connection error.

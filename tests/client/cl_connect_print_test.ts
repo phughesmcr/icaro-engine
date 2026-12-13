@@ -25,6 +25,13 @@ const { clDisconnect, clEstablishConnection } = await import(
   "../../src/client/cl_main.ts"
 );
 const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../src/wire/server.ts"
+);
+const { clrGiveUp } = await import(
+  "../../src/client/net/reconnect.ts"
+);
+wireServerPorts({ ...noClientPorts, giveUpReconnect: clrGiveUp });
 
 const printed = [];
 const capture = (fmt, ...args) =>

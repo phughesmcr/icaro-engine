@@ -6,7 +6,6 @@
 // networking (src/net/socket.ts).
 
 import { sysPrintf } from "../platform/sys.ts";
-import { portRegister } from "../platform/ports/port_register.ts";
 
 /** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
@@ -263,12 +262,10 @@ export const WS_CHANNEL_BYTES = 1;
 export const WS_MAX_MESSAGE_BYTES = WS_CHANNEL_BYTES + WT_MAX_FRAME_PAYLOAD;
 
 /**
- * Target-neutral runtime bridge for network drivers (P1).
- * Core (net.ts, net_main.ts, keys.ts) and game (join.ts, reconnect.ts)
- * register callbacks here so browser/Deno drivers never import core or game
- * modules directly.
+ * What each member of netPort does until netInstall gives it a provider. A
+ * realm with no provider for a member passes the one here.
  */
-export const netPort: NetPort = {
+export const netDefaults: Readonly<NetPort> = Object.freeze({
   conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   conDPrintf: (_fmt: string, ..._args: unknown[]) => {},
   szClear: (buf: SizeBufLike | null | undefined) => {
@@ -303,7 +300,14 @@ export const netPort: NetPort = {
   connectionError: (_msg: string, _opts?: unknown) => {},
   openMainMenu: () => {},
   giveUpReconnect: (_reason: string) => {},
-};
+});
+
+/**
+ * Target-neutral runtime bridge for network drivers (P1). src/wire/server.ts
+ * fills it (netInstall), so browser and Deno drivers never import core or
+ * game modules directly.
+ */
+export const netPort: NetPort = { ...netDefaults };
 
 const WT_CERT_HASH_BYTES = 32;
 const WT_MAX_TRUSTED_CERT_HASHES = 16;
@@ -440,11 +444,7 @@ export function wtGetTrustedCertHashes(): WTCertHash[] {
   }));
 }
 
-/**
- * Registers core/game callbacks for platform network drivers. Throws on a key
- * netPort doesn't have, so a misspelt hook fails at import instead of never
- * being called.
- */
-export function netRegisterPort(hooks: Partial<NetPort>): void {
-  portRegister(netPort, hooks, "NET_RegisterPort");
+/** Fills netPort: the whole port, so a missing member fails the type check. */
+export function netInstall(port: NetPort): void {
+  Object.assign(netPort, port);
 }

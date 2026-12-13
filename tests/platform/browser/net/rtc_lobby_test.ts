@@ -55,6 +55,13 @@ const {
   svCheckForNewClients,
   waitFor,
 } = await import("../../../support/net_driver.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../../src/wire/server.ts"
+);
+const { clrGiveUp } = await import(
+  "../../../../src/client/net/reconnect.ts"
+);
+wireServerPorts({ ...noClientPorts, giveUpReconnect: clrGiveUp });
 
 globalThis.RTCPeerConnection = FakeRTCPeerConnection;
 assertEqual(rtc.rtcInit(1), true, "RTC_Init");

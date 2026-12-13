@@ -3,6 +3,8 @@
 // roots"): the client with no renderer, and Deno's WebSocket when asked for.
 
 import { wireClient } from "../../src/wire/client.ts";
+import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
+import { clrGiveUp } from "../../src/client/net/reconnect.ts";
 import { netSetBrowserTransports } from "../../src/net/net_main.ts";
 import { wsTransport } from "../../src/platform/browser/net/websocket.ts";
 import { vidInit, vidShutdown } from "../../src/platform/browser/video.ts";
@@ -22,6 +24,8 @@ export function composeHeadless(
   clientGame: ClientGame | null,
   websocket: boolean,
 ): ClientHost {
+  // no join menu here: those members keep their defaults
+  wireServerPorts({ ...noClientPorts, giveUpReconnect: clrGiveUp });
   const clhost = wireClient({
     vid,
     renderer: null,
