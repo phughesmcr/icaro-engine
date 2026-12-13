@@ -14,7 +14,6 @@ import {
   inputRegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { netRegisterPort } from "../../net/framing.ts";
 import {
   storageGetSetting,
   storageHasCustomSettings,
@@ -229,11 +228,10 @@ export function keyClearStates(): void {
   defaultKeySystem.clearStates();
 }
 
-netRegisterPort({
-  setKeyDestMenu: () => {
-    keyState.keyDest = key_menu;
-  },
-});
+/** netPort.setKeyDestMenu: a failed connect leaves the keys on the menu. */
+export function keyDestMenu(): void {
+  keyState.keyDest = key_menu;
+}
 
 inputRegisterPort({
   keyEvent,

@@ -23,6 +23,21 @@ const { TC_InitClMain } = await import("../../support/client_bind.ts");
 await TC_InitClMain();
 const defs = await import("../../../src/net/protocol/protocol_defs.ts");
 const engine = await import("../../../src/sim/engine_defs.ts");
+const { wireServerPorts } = await import(
+  "../../../src/wire/server.ts"
+);
+const { clrGiveUp } = await import(
+  "../../../src/client/net/reconnect.ts"
+);
+const { mClearReturnOnError, mConnectionError, mOpenMainMenu } = await import(
+  "../../../src/ui/menu/join.ts"
+);
+wireServerPorts({
+  clearReturnOnError: mClearReturnOnError,
+  connectionError: mConnectionError,
+  openMainMenu: mOpenMainMenu,
+  giveUpReconnect: clrGiveUp,
+});
 
 const { cl, cls, clEntities } = client;
 const {

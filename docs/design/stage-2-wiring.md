@@ -440,7 +440,9 @@ Tests and `tools/bench` still have to match, but they miss most of this:
      defaults. None of them pulls in a provider today.
    - It then imports what the root imports (not the root, whose own body would
      start it), calls the root's compose (`composePage`, `composeWorker`,
-     `composeRoomServer`, `composeHeadless`; `main` and `intro` have none) and
+     `composeRoomServer`, `composeHeadless`; `main` and `intro` have none;
+     `netplay` is `composeHeadless` with the join menu, as an entry that has it
+     passes) and
      reads the records. Only after that does it import the rest of `src/` to
      name the values, so naming adds no wiring the root lacks.
    - It sees the records only. State outside them, such as the net transports

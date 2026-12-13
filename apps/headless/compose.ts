@@ -3,6 +3,12 @@
 // roots"): the client with no renderer, and Deno's WebSocket when asked for.
 
 import { wireClient } from "../../src/wire/client.ts";
+import {
+  type ClientPorts,
+  noClientPorts,
+  wireServerPorts,
+} from "../../src/wire/server.ts";
+import { clrGiveUp } from "../../src/client/net/reconnect.ts";
 import { netSetBrowserTransports } from "../../src/net/net_main.ts";
 import { wsTransport } from "../../src/platform/browser/net/websocket.ts";
 import { vidInit, vidShutdown } from "../../src/platform/browser/video.ts";
@@ -18,10 +24,23 @@ import { clientAutosave } from "../../src/platform/browser/autosave.ts";
 import type { ClientGame } from "../../src/game-api/game_module.ts";
 import type { ClientHost } from "../../src/host/client_port.ts";
 
+/** netPort's members from the join menu (ui/menu/join.ts joinMenuPorts). */
+export type MenuPorts = Pick<
+  ClientPorts,
+  "clearReturnOnError" | "connectionError" | "openMainMenu"
+>;
+
 export function composeHeadless(
   clientGame: ClientGame | null,
   websocket: boolean,
+  menuPorts: MenuPorts | null,
 ): ClientHost {
+  // The menu is the caller's, as the game is: without it, the defaults
+  wireServerPorts({
+    ...noClientPorts,
+    ...menuPorts,
+    giveUpReconnect: clrGiveUp,
+  });
   const clhost = wireClient({
     vid,
     renderer: null,

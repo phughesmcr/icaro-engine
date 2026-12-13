@@ -57,19 +57,20 @@ const ROOTS: Readonly<Record<string, Root>> = {
     path: "apps/headless/host.ts",
     compose: async () =>
       (await import("../apps/headless/compose.ts"))
-        .composeHeadless(null, true),
+        .composeHeadless(null, true, null),
+  },
+  // headlessInit as an entry with the join menu calls it
+  netplay: {
+    path: "tools/netplay/client_child.ts",
+    compose: async () => {
+      const { joinMenuPorts } = await import("../src/ui/menu/join.ts");
+      (await import("../apps/headless/compose.ts"))
+        .composeHeadless(null, true, joinMenuPorts);
+    },
   },
   main: { path: "apps/web/src/main.ts" },
   intro: { path: "apps/web/src/intro.ts" },
 };
-
-/** Entry modules that only a worklet or a Worker can evaluate. */
-const ENTRY_ONLY = new Set([
-  "src/platform/browser/audio/mixer_worklet.ts",
-  "src/platform/browser/audio/reverb_worklet.ts",
-  "src/platform/browser/clock_worker.ts",
-  "src/platform/browser/loose_opfs_worker.ts",
-]);
 
 type Module = Record<string, unknown>;
 
@@ -185,7 +186,7 @@ function sourceFiles(dir = "src/"): string[] {
     const path = dir + entry.name;
     if (entry.isDirectory) out.push(...sourceFiles(path + "/"));
     else if (
-      path.endsWith(".ts") && !path.endsWith(".d.ts") && !ENTRY_ONLY.has(path)
+      path.endsWith(".ts") && !path.endsWith(".d.ts")
     ) out.push(path);
   }
   return out.sort();

@@ -4,11 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import {
-  NET_MAXMESSAGE,
-  netMessage,
-  netRegisterPort,
-} from "../../src/net/framing.ts";
+import { NET_MAXMESSAGE, netMessage, netPort } from "../../src/net/framing.ts";
 import {
   createMsgPortDriver,
   MSGPORT_UNREAD_MESSAGES,
@@ -19,24 +15,22 @@ import {
 netMessage.data = new Uint8Array(NET_MAXMESSAGE);
 netMessage.maxsize = NET_MAXMESSAGE;
 
-netRegisterPort({
-  newQSocket: (driver) => ({
-    connecttime: 0,
-    lastMessageTime: 0,
-    disconnected: false,
-    lost: false,
-    canSend: true,
-    driver,
-    driverdata: null,
-    ackSequence: 0,
-    sendSequence: 0,
-    receiveSequence: 0,
-    unreliableReceiveSequence: 0,
-    receiveMessageLength: 0,
-    receiveMessage: new Uint8Array(0),
-    address: "",
-    maxdatagram: 0,
-  }),
+netPort.newQSocket = (driver) => ({
+  connecttime: 0,
+  lastMessageTime: 0,
+  disconnected: false,
+  lost: false,
+  canSend: true,
+  driver,
+  driverdata: null,
+  ackSequence: 0,
+  sendSequence: 0,
+  receiveSequence: 0,
+  unreliableReceiveSequence: 0,
+  receiveMessageLength: 0,
+  receiveMessage: new Uint8Array(0),
+  address: "",
+  maxdatagram: 0,
 });
 
 /** A control message the pair's own onControl takes for a flush's marker. */

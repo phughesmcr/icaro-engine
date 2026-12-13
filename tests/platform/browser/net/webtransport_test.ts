@@ -25,6 +25,10 @@ const { clc_nop, clc_move } = await import(
 const { delay, waitFor } = await import(
   "../../../support/fake_webtransport.ts"
 );
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 globalThis.window = { addEventListener() {} };
 
 function sequencedPacket(sequence, acknowledged, payload) {

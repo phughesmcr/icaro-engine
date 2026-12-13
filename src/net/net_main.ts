@@ -10,10 +10,10 @@ import {
   sysParseLobbyURL,
 } from "../platform/sys.ts";
 import { comCheckParm } from "../console/args.ts";
-import { conDPrintf, conPrintf } from "../console/print.ts";
+import { conPrintf } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { szAlloc } from "./sizebuf.ts";
-import { NET_MAXMESSAGE, netMessage, netRegisterPort } from "./framing.ts";
+import { NET_MAXMESSAGE, netMessage } from "./framing.ts";
 import {
   netChannelIsNewerSequence,
   netChannelSetStaleHandler,
@@ -35,7 +35,7 @@ import {
   NetSocket,
 } from "./socket.ts";
 import type { NetReceived, NetSent, SizeBufLike } from "./framing.ts";
-import { netFreeQSocket, netNewQSocket } from "./socket_pool.ts";
+import { netFreeQSocket } from "./socket_pool.ts";
 import { netState } from "./globals.ts";
 import {
   netDiagIncoming,
@@ -1832,15 +1832,3 @@ export function netPoll(): void {
   if (slistSendTime <= netState.netTime) slistSend();
   if (slistPollTime <= netState.netTime) slistPoll();
 }
-
-netRegisterPort({
-  conPrintf,
-  conDPrintf,
-  newQSocket: netNewQSocket,
-  freeQSocket: netFreeQSocket,
-  quietConnect: netQuietConnect,
-  lobbyVerifyError: netLobbyVerifyError,
-  setTransportUnreachable: netSetTransportUnreachable,
-  webSocketFallbackAvailable: netWebSocketFallbackAvailable,
-  cvarSet,
-});

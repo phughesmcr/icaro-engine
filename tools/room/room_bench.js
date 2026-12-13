@@ -10,8 +10,11 @@
 // one): -cert/-key, default apps/room-server/cert.pem and apps/room-server/key.pem.
 
 const client = await import("../../src/platform/browser/net/websocket.ts");
-// registers the net port's hooks, newQSocket among them
-await import("../../src/net/net_main.ts");
+// the net port's providers, newQSocket among them
+const { noClientPorts, wireServerPorts } = await import(
+  "../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const { netState } = await import("../../src/net/globals.ts");

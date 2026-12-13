@@ -24,8 +24,6 @@
 // The module touches no browser global at import time: clInit calls
 // clrInit, which registers the page listeners if the page has them.
 
-import { netRegisterPort } from "../../net/framing.ts";
-
 export const CLR_MAX_ATTEMPTS = 6;
 export const CLR_BACKOFF_BASE_MS = 1000;
 export const CLR_BACKOFF_MAX_MS = 8000;
@@ -364,5 +362,3 @@ export function clrOnWake(): void {
   _clearTimer();
   _attempt();
 }
-
-netRegisterPort({ giveUpReconnect: clrGiveUp });

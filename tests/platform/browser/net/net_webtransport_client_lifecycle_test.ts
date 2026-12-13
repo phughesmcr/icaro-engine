@@ -35,6 +35,21 @@ const {
   delay,
   waitFor,
 } = await import("../../../support/fake_webtransport.ts");
+const { wireServerPorts } = await import(
+  "../../../../src/wire/server.ts"
+);
+const { clrGiveUp } = await import(
+  "../../../../src/client/net/reconnect.ts"
+);
+const { mClearReturnOnError, mConnectionError, mOpenMainMenu } = await import(
+  "../../../../src/ui/menu/join.ts"
+);
+wireServerPorts({
+  clearReturnOnError: mClearReturnOnError,
+  connectionError: mConnectionError,
+  openMainMenu: mOpenMainMenu,
+  giveUpReconnect: clrGiveUp,
+});
 
 // The driver registers its page-hide handler on window; capture it.
 const pageHandlers = {};
