@@ -1,7 +1,7 @@
 # Stage 6: contracts
 
 Four boundaries: a scene a three.js backend can draw without Quake structs, a
-game that registers itself, a UI that can be DOM or Quake 2D, and an audio
+game that registers itself, a UI port for the engine-drawn menus, and an audio
 output port with WebAudio in `platform/browser`. This note is the interfaces. It
 does not add them.
 
@@ -646,28 +646,28 @@ verbs in the web app that need it.
 
 ## UI
 
+In-game menus stay engine-drawn, on the 2D draw path. Only the launcher
+(`src/platform/browser/intro.ts`) is DOM, and it is not behind this port.
+`a11y_mirror.ts` keeps mirroring the open menu into the DOM for accessibility.
+
 The menu is already retained: `ClientMenuState` (`game_module.ts:223`) holds a
 cursor, a grab flag, a name and rows of `ClientMenuRow` (`game_module.ts:212`:
 `id`, `label`, `kind`, `value`). `a11y_mirror.ts` renders it as a DOM listbox
 that follows the cursor (`a11y_mirror.ts:8-10`), reading it every
 `A11Y_MENU_POLL_MS` (`a11y_mirror.ts:21`) because building it allocates.
 
-The port is that state plus input:
+The port is that state, which the mirror and the agent read. Input still goes to
+the game as keys (`GameClient.keydown`); there is no second input path.
 
 - `kind` gains documented values: `slider` (`value` is the position, with new
-  `min` and `max`), `pic` (`value` is the pak path; the DOM side gets the decoded
-  picture from a loader it is given, not from a URL) and `text` (`value` is the
+  `min` and `max`), `pic` (`value` is the pak path) and `text` (`value` is the
   string; new `caret`). The row under `cursor` has focus, so there is no second
   focus flag.
-- A DOM menu answers with `keydown` (`GameClient.keydown`) and one new call,
-  `menuSelect(row)`, for a pointer. It never calls `text(x, y)`.
-- A DOM menu that replaces the canvas one also needs a change counter on the
-  state, so it can skip building rows when nothing changed.
 
-The Quake 2D implementation is `GameClient.drawMenu` (`game_module.ts:285`) over
-the 2D command list; it does not change. Console text stays on that list and is
-not a menu row. The DOM implementation stays in `platform/browser/`, and nothing
-under `ui/` touches the DOM at import time.
+The menus are drawn by `GameClient.drawMenu` (`game_module.ts:285`) over the 2D
+command list; it does not change. Console text stays on that list and is not a
+menu row. The mirror stays in `platform/browser/`, and nothing under `ui/`
+touches the DOM at import time.
 
 ## Audio
 
@@ -772,16 +772,10 @@ Then:
 7. `registerGame`, from compose, with the agent field. Tests: the registry, the
    unknown-name warning; the dedicated server starts Quake and Icaro; `id1` and
    `hipnotic` choose `quake`.
-8. The menu state's new row fields and `menuSelect`, canvas and mirror. Tests:
+8. The menu state's new row fields, in the menus and the mirror. Tests:
    each menu's rows; browser check of the main menu with the keyboard and touch.
 9. `AudioDevice`. Browser check: a gunshot, a looping ambient, the underwater
    filter, a music track, a CSQC reverb. A test that a headless start makes no
    `AudioContext`.
 
 None of these change movement or the protocol.
-
-## Open questions
-
-1. Are in-game menus DOM, or only the launcher
-   (`src/platform/browser/intro.ts`), leaving the in-game menu on Quake 2D? The
-   accessibility mirror renders the in-game menu as DOM either way.

@@ -140,7 +140,8 @@ six for the renderer, then one each for games, menus and audio.
   simulation moves to `fx/`.
 - Games register at runtime (`registerGame`) and own their content rules and
   products.
-- A UI port, so menus can be DOM as well as Quake 2D.
+- A UI port: the menu state the accessibility mirror reads. In-game menus stay
+  engine-drawn; only the launcher is DOM.
 - An audio output port, with WebAudio in `platform/browser`.
 
 ## Parallel track: Miski (its own repo and sessions)
