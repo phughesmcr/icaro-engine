@@ -10,7 +10,7 @@ cache that holds them. Drawing them is the renderer's.
   (which read an IQM).
 - `src/render/model_upload.ts`, `model/md5_mesh.ts` and `skeleton_draw.ts`:
   textures, skins, MD5 and the bone texture of a skeletal model.
-- Tests: `tests/core/model/`.
+- Tests: `tests/sim/model/`.
 
 ## References
 

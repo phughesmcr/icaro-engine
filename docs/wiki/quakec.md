@@ -9,8 +9,8 @@ extensions, and the client's second VM for CSQC.
   and `checkextension`), `progdefs.ts`.
 - `src/server/builtins/`: `pr_cmds.ts`, `particles.ts`, `surfaces.ts`.
 - `src/client/csqc/cl_csqc.ts`: the CSQC HUD.
-- Tests: `tests/core/progs/`, `tests/core/server/pr_*`,
-  `tests/core/client/csqc_test.js`.
+- Tests: `tests/vm/`, `tests/server/builtins/`,
+  `tests/client/csqc/cl_csqc_test.js`.
 
 ## References
 

@@ -46,7 +46,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   item, ...). With a local server and `truth`, brush entities get their kind
   (`D`, `L`, `B`; a secret door stays `#`) and exits and teleporters are drawn;
   without it every brush entity is `#`. The text form cuts blank rows and
-  columns. `tests/core/agent/agent_map_test.js` covers it on LibreQuake's
+  columns. `apps/headless/tests/agent/ascii_map_test.js` covers it on LibreQuake's
   lq_e1m1 and lq_e1m2, and doors and lifts on lq_e3m1 and lq_e4m1.
 - The `screen` tier, in the browser only: `icaro.screenshot( width )` (a
   JPEG data URL) and
@@ -108,7 +108,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   ```
 - Determinism: `sysSetRandomSeed` and `sysSetClockOverride` in
   `src/platform/sys.ts` seed the gameplay randomness and override the clock,
-  both opt-in. `tests/determinism_test.js` checks them.
+  both opt-in. `tests/server/determinism_test.js` checks them.
 - `turn_to( id | { yaw }, { ents, map } )` and
   `attack( id, { max_tics, stop_on_enemy, ents, map } )`: in
   `apps/headless/agent/macros.ts` (`agentTurnTo`, `agentAttack`, and the MCP
@@ -124,7 +124,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   `level done (intermission)` or `timeout` (default 10 s). The kill check runs
   first, so a killing shot reads `killed`. It aims for the agent, so it is aim
   assistance.
-  `tests/core/agent/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
+  `apps/headless/tests/agent/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
 - Navigation: `apps/headless/agent/walk_grid.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline.
   `level_graph.ts` marks the graph stale on each level event while an agent
@@ -154,7 +154,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   the macro starts count as known, the macro's own target is never reported, and
   `(+N more)` counts others that appeared on the same tic.
   `stop_on_enemy: false` turns it off (on `attack` too).
-  `tests/core/agent/agent_goto_test.js` covers it on LibreQuake's lq_e1m1 and
+  `apps/headless/tests/agent/agent_goto_test.js` covers it on LibreQuake's lq_e1m1 and
   lq_e1m2.
 - The `rl` tier, the "RL TIER" section of
   `apps/headless/agent/reinforcement.ts`:
@@ -184,7 +184,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
     tic, each overridable with `opts.reward`. It doesn't consume the event log.
     `why` is `died`, `level done`, `level changed` or `level restarted` when the
     episode ends.
-  - `tests/core/agent/agent_rl_test.js` covers it; the `secret` weight,
+  - `apps/headless/tests/agent/reinforcement_test.js` covers it; the `secret` weight,
     weapon impulses, the strafe and look signs and held buttons have no test.
 - Gymnasium env: `tools/agent/icaro_env.py` (Python: gymnasium, numpy and
   Deno; not linted or run in CI). Each env starts its own `apps/headless/agent_mcp.ts`

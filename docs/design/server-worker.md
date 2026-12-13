@@ -37,7 +37,7 @@ and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
 the load and survives a `game` switch. `?agent=` keeps the server on the
 page, saying so on the console. `tools/dev`'s browser backend opens its pages with
 `?serverworker=0`, and a dev write in Worker mode is refused with that hint. `headless_init`'s `server_worker` option starts the same Worker
-from Deno, for `tests/app/server_worker_test.js`.
+from Deno, for `apps/web/tests/server_worker_test.js`.
 
 A Worker that stops after it started (an uncaught error) prints that the
 server stopped, disconnects, and makes the server commands fail; reload to

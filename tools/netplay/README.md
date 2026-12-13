@@ -237,7 +237,7 @@ varied the spawns, and while the room ticked at 20 Hz (now `ticrate: 0.05`); a
 60 Hz room sends three times the snapshots, so its bytes down are higher.
 
 Measured 2026-12-04 on a 12-core Apple Silicon Mac, with the test's script
-(`tests/net/netplay_run_test.js`: Icaro's base, `start`, 3 s, seed 3, two
+(`tests/sockets/netplay_run_test.js`: Icaro's base, `start`, 3 s, seed 3, two
 clients on a clean connection and one at `lag: 100, loss: 5`): 20 runs on an
 idle machine and 12 with `deno task test` looping beside them. Ranges over all
 32 runs:

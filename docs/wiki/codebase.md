@@ -102,7 +102,7 @@ drivers import it. `batched_mesh.ts` is the only code that touches
 `world_batch.ts` can merge neighbouring world surfaces into one draw. `rInit`
 probes those members once; if a version changed them, it prints one console
 warning and the batches draw unmerged (correct, with more draw calls).
-`tests/render/three_batched_mesh_test.js` fails on such a version, so a bump
+`tests/render/batched_mesh_test.js` fails on such a version, so a bump
 updates the adapter first. The deeper pass on Three.js is a
 [renderer](renderer.md) project.
 

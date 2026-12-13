@@ -11,7 +11,7 @@ transports, rooms and prediction are on [netplay](netplay.md).
   re-exports for games.
 - `src/client/net/`: `cl_parse.ts` (one reader per protocol), `fte.ts`
   (FTE extensions) and `demo.ts`.
-- Tests: `tests/core/net/`, `tests/core/client/`.
+- Tests: `tests/net/`, `tests/client/net/`.
 
 ## References
 

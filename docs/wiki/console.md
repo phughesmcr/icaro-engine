@@ -8,7 +8,7 @@ itself: its scrollback, notify lines and Tab completion.
 - `src/console/`: `cmd*.ts` and `cbuf.ts` (commands), `cvar*.ts`,
   `console*.ts` (the console and its drawing).
 - `src/console/keys/`: the input line and key bindings.
-- Tests: `tests/core/console/`.
+- Tests: `tests/console/`.
 
 ## References
 

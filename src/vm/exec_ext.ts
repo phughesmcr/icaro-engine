@@ -172,7 +172,7 @@ export function prExecExt(
   const gf = vm.prGlobalsFloat;
 
   // The case labels are integer literals, as exec.ts's are, and
-  // tests/core/progs/pr_exec_test.js checks each against opcodes.ts.
+  // tests/vm/exec_test.js checks each against opcodes.ts.
   switch (op) {
     // read-modify-write of a global (the Hexen II operators)
     case 66: // OP_MULSTORE_F

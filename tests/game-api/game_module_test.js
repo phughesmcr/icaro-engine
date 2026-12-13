@@ -1,0 +1,113 @@
+// Phase 4A: the host takes Quake's parts from its GameModule (game.ts)
+// instead of importing them, and gives each to the engine code that uses it.
+
+import { assertEqual } from "../support/assert.js";
+const common = await import("../../src/console/print.ts");
+const cmd = await import("../../src/console/cmd.ts");
+const { cmdState } = await import("../../src/console/cmd_state.ts");
+const { cvarFindVar } = await import("../../src/console/cvar.ts");
+const { Cvar } = await import("../../src/console/cvar_registry.ts");
+const zone = await import("../../src/console/memory_init.ts");
+const { prProfile } = await import("../../src/vm/progs.ts");
+const pr_edict = await import("../../src/vm/edict.ts");
+const host_cmd = await import("../../src/server/host_cmd.ts");
+const { quakeGame } = await import("../../src/games/quake/game.ts");
+const { quakeClientGame } = await import("../../src/games/quake/client.ts");
+const { PROGHEADER_CRC } = await import("../../src/vm/progdefs.ts");
+const { defaultCfg } = await import("../../src/games/quake/default_cfg.ts");
+const room_rules = await import("../../src/games/shared/room_rules.ts");
+
+common.conSetPrintFunctions(() => {}, () => {});
+cmd.cbufInit();
+cmd.cmdInit(quakeGame.defaultCfg);
+zone.memoryInit();
+
+Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () => {
+  assertEqual(quakeGame.name, "quake", "name");
+  assertEqual(quakeGame.defaultCfg, defaultCfg, "defaultCfg");
+  assertEqual(quakeGame.progs.headerCrc, PROGHEADER_CRC, "headerCrc");
+  const rules = quakeGame.roomRules;
+  if (rules === null) throw new Error("roomRules is null");
+  assertEqual(
+    rules.applyGameOptions,
+    room_rules.roomApplyGameOptions,
+    "applyGameOptions",
+  );
+  assertEqual(
+    rules.exitRuleValues,
+    room_rules.roomExitRuleValues,
+    "exitRuleValues",
+  );
+  assertEqual(
+    rules.applyExitRules,
+    room_rules.roomApplyExitRules,
+    "applyExitRules",
+  );
+});
+
+Deno.test("quakeGame and quakeClientGame name the files id's C names", () => {
+  assertEqual(quakeGame.assets.playerModel, "progs/player.mdl", "player");
+  assertEqual(quakeGame.assets.landSound, "demon/dland2.wav", "land");
+  assertEqual(quakeGame.assets.splashSound, "misc/h2ohit1.wav", "splash");
+  const assets = quakeClientGame.assets;
+  assertEqual(assets.playerModel, quakeGame.assets.playerModel, "both halves");
+  assertEqual(assets.translatedPic, "gfx/menuplyr.lmp", "recoloured picture");
+  // QuakeSpasm's r_nolerp_list default
+  assertEqual(
+    assets.noLerpModels.join(","),
+    "progs/flame.mdl,progs/flame2.mdl,progs/braztall.mdl,progs/brazshrt.mdl," +
+      "progs/longtrch.mdl,progs/flame_pyre.mdl,progs/v_saw.mdl," +
+      "progs/v_xfist.mdl,progs/h2stuff/newfire.mdl",
+    "noLerpModels",
+  );
+  // QuakeSpasm's and Ironwail's r_noshadow_list default
+  assertEqual(
+    assets.noShadowModels.join(","),
+    "progs/flame2.mdl,progs/flame.mdl,progs/bolt1.mdl,progs/bolt2.mdl," +
+      "progs/bolt3.mdl,progs/laser.mdl",
+    "noShadowModels",
+  );
+});
+
+Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", () => {
+  let calls = 0;
+  const game = {
+    ...quakeGame,
+    initCommands() {
+      calls++;
+      quakeGame.initCommands();
+    },
+  };
+  host_cmd.hostInitCommands(game);
+  assertEqual(calls, 1, "initCommands calls");
+
+  // cmdFunctions is in registration order: give sits between version and ping
+  const names = [...cmdState.cmdFunctions.keys()];
+  const at = names.indexOf("give");
+  assertEqual(names[at - 1], "version", "registered after version");
+  assertEqual(names[at + 1], "ping", "registered before ping");
+  assertEqual(cmd.cmdClientNames().includes("give"), true, "CLIENT_OK");
+});
+
+Deno.test("PR_Init installs the game's progs profile", () => {
+  const saved = { ...prProfile };
+  const extensions = new Cvar("test_checkextension", "1");
+  let builtins = 0;
+  try {
+    pr_edict.prInit({
+      headerCrc: 1234,
+      initBuiltins: () => builtins++,
+      initProgsBuiltins: () => {},
+      checkextensionCvar: extensions,
+    });
+    assertEqual(prProfile.headerCrc, 1234, "headerCrc");
+    assertEqual(builtins, 1, "initBuiltins ran");
+    assertEqual(
+      cvarFindVar("test_checkextension"),
+      extensions,
+      "checkextensionCvar registered",
+    );
+  } finally {
+    Object.assign(prProfile, saved);
+  }
+});

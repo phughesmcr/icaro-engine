@@ -1141,7 +1141,7 @@ answers the null string, as there are no out-of-band packets.
 ## Testing
 
 Headless (`deno task test`, programs built by `tests/support/synthetic_progs.js`
-as `tests/core/client/csqc_test.js` does; CI has no QuakeC compiler and no
+as `tests/client/csqc/cl_csqc_test.js` does; CI has no QuakeC compiler and no
 `.dat` is committed):
 
 - Each builtin's arguments and results, and each entry point's arguments,

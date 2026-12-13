@@ -11,7 +11,7 @@ client QuakeC is on [quakec](quakec.md).
 - `src/console/keys/`, `src/host/client_port.ts`, `src/ui/gl_screen.ts`.
 - `src/games/quake/` (status bars, HUD), `src/games/shared/`
   (`temp_entities.ts`), `src/ui/menu/`.
-- Tests: `tests/core/client/`, `tests/core/host/`, `tests/games/`.
+- Tests: `tests/client/`, `tests/host/`, `tests/games/`.
 
 ## References
 

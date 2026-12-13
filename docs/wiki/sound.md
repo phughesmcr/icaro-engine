@@ -11,7 +11,7 @@ place of `snd_mix.c`) and music from files.
   queued audio and reverbs).
 - `src/platform/browser/audio/`: `cd_audio.ts` (music), `bgm_tracker.ts` and
   its worklet (trackers, through libopenmpt).
-- Tests: `tests/core/sound/`, `tests/platform/browser/audio/`.
+- Tests: `tests/audio/`, `tests/platform/browser/audio/`.
 
 ## References
 

@@ -14,7 +14,7 @@ rules on [server](server.md).
 - `src/client/predict/cl_pred.ts` and `lerp.ts`;
   `src/server/antilag.ts`.
 - `tools/netplay/` (the harness); tests in `apps/lobby/tests/`, `apps/room-server/tests/` and
-  `tests/net/`.
+  `tests/sockets/`.
 
 ## References
 

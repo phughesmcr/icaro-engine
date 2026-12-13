@@ -1,0 +1,164 @@
+// Port-inventory gap G5: GLQuake's crosshair (gl_screen.c SCR_UpdateScreen)
+// is drawn at the centre of scrVrect, ignores cl_crossx/cl_crossy and shows
+// during demo playback.
+
+import { assertEqual } from "../support/assert.js";
+import { TD_MountBase } from "../support/test_data.js";
+await import("../../src/render/world_surfaces.ts");
+globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
+
+const draw = await import("../../src/ui/draw.ts");
+const scr = await import("../../src/ui/gl_screen.ts");
+const scrState = await import("../../src/ui/screen_state.ts");
+const view = await import("../../src/client/view/view.ts");
+const cvar = await import("../../src/console/cvar.ts");
+const sbar_common = await import(
+  "../../src/games/quake/status_bar_common.ts"
+);
+const client = await import("../../src/client/session.ts");
+const pak = await import("../../src/fs/game_files.ts");
+const wad = await import("../../src/fs/wad.ts");
+const { d2dList } = await import("../../src/ui/draw2d.ts");
+const { rRefdef } = await import("../../src/render/frontend/refresh.ts");
+import { TC_BindClient, TC_Set } from "../support/client_bind.js";
+
+// scrCalcRefdef asks the GameClient for the status bar lines
+TC_BindClient();
+
+await TD_MountBase();
+wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
+draw.drawInit();
+
+for (const v of [view.crosshair, view.cl_crossx, view.cl_crossy]) {
+  if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
+}
+
+// Draws the crosshair with these fields of client.ts's cl and cls
+function crosshairAt(cl, cls) {
+  const restoreCl = TC_Set(client.cl, cl);
+  const restoreCls = TC_Set(client.cls, cls);
+  try {
+    draw.drawBeginFrame();
+    scr.scrDrawCrosshair();
+  } finally {
+    restoreCls();
+    restoreCl();
+  }
+  // each glyph's top left, in physical pixels
+  const round = (v) => Math.round(v * 100) / 100;
+  const out = [];
+  for (let q = 0; q < d2dList.quads; q++) {
+    out.push(
+      "+@" + round(d2dList.pos[q * 8]) + "," + round(d2dList.pos[q * 8 + 1]),
+    );
+  }
+  return out.join(" ");
+}
+
+Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows in demos", () => {
+  const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
+  const cls = { state: 2, signon: 4, demoplayback: false };
+  const restoreCl = TC_Set(client.cl, cl);
+  const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });
+
+  const old = [view.crosshair, view.cl_crossx, view.cl_crossy].map((v) =>
+    v.string
+  );
+  const oldAlpha = sbar_common.scr_sbaralpha.value;
+  sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  try {
+    cvar.cvarSet("crosshair", "0");
+    assertEqual(crosshairAt(cl, cls), "", "crosshair 0 draws nothing");
+
+    // The default viewsize 100 on the 320x240 virtual screen: the 48-line status bar
+    // leaves a 320x192 view, centred at ( 160, 96 )
+    cvar.cvarSet("crosshair", "1");
+    scr.scrCalcRefdef();
+    assertEqual(rRefdef.vrect.height, 192, "test setup: view height");
+    assertEqual(crosshairAt(cl, cls), "+@312,184", "centre of scr_vrect");
+
+    cvar.cvarSet("cl_crossx", "20");
+    cvar.cvarSet("cl_crossy", "-10");
+    assertEqual(
+      crosshairAt(cl, cls),
+      "+@312,184",
+      "cl_crossx/y are software-only",
+    );
+
+    assertEqual(
+      crosshairAt(cl, { ...cls, demoplayback: true }),
+      "+@312,184",
+      "drawn during demo playback",
+    );
+
+    // viewsize 60: a 192x144 view at ( 64, 24 ), still centred on ( 160, 96 )
+    const oldViewsize = scrState.scr_viewsize.value;
+    try {
+      scrState.scr_viewsize.value = 60;
+      scr.scrCalcRefdef();
+      assertEqual(
+        rRefdef.vrect.x + "," + rRefdef.vrect.y + " " + rRefdef.vrect.width +
+          "x" + rRefdef.vrect.height,
+        "64,24 192x144",
+        "test setup: viewsize 60 view",
+      );
+      assertEqual(
+        crosshairAt(cl, cls),
+        "+@312,184",
+        "offset by scr_vrect.x and .y",
+      );
+    } finally {
+      scrState.scr_viewsize.value = oldViewsize;
+      scr.scrCalcRefdef();
+    }
+
+    assertEqual(
+      crosshairAt({ ...cl, intermission: 3 }, cls),
+      "",
+      "hidden during intermission (FitzQuake)",
+    );
+  } finally {
+    sbar_common.scr_sbaralpha.value = oldAlpha;
+    cvar.cvarSet("crosshair", old[0]);
+    cvar.cvarSet("cl_crossx", old[1]);
+    cvar.cvarSet("cl_crossy", old[2]);
+    restoreRefdef();
+    restoreCl();
+  }
+});
+
+Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as before", () => {
+  const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
+  const cls = { state: 2, signon: 4, demoplayback: false };
+  const restoreCl = TC_Set(client.cl, cl);
+  const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });
+  if (cvar.cvarFindVar("scr_crosshairscale") === null) {
+    cvar.cvarRegisterVariable(scr.scr_crosshairscale);
+  }
+
+  const oldCrosshair = view.crosshair.string;
+  const oldAlpha = sbar_common.scr_sbaralpha.value;
+  sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  try {
+    cvar.cvarSet("crosshair", "1");
+    scr.scrCalcRefdef();
+    assertEqual(scr.scr_crosshairscale.string, "0", "default: the UI scale");
+    assertEqual(crosshairAt(cl, cls), "+@312,184", "UI scale (2)");
+
+    // The centre ( 160, 96 ) is ( 320, 192 ) physical pixels on 640x480
+    cvar.cvarSet("scr_crosshairscale", "1");
+    assertEqual(crosshairAt(cl, cls), "+@316,188", "scale 1");
+    cvar.cvarSet("scr_crosshairscale", "1.6");
+    assertEqual(crosshairAt(cl, cls), "+@313.6,185.6", "scale 1.6");
+    // Clamped to width / 320, as the other canvas scales are
+    cvar.cvarSet("scr_crosshairscale", "3");
+    assertEqual(crosshairAt(cl, cls), "+@312,184", "scale 3 clamps to 2");
+    assertEqual(draw.drawGetVirtualWidth(), 320, "canvas scale reset");
+  } finally {
+    sbar_common.scr_sbaralpha.value = oldAlpha;
+    cvar.cvarSet("scr_crosshairscale", "0");
+    cvar.cvarSet("crosshair", oldCrosshair);
+    restoreRefdef();
+    restoreCl();
+  }
+});

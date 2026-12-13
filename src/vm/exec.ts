@@ -489,7 +489,7 @@ export function prRun(
       // The case labels are integer literals, not the OP_ constants, so V8
       // compiles the switch to a jump table. An imported constant is not a
       // literal to it and turns the switch into a chain of comparisons.
-      // tests/core/progs/pr_exec_test.js checks each label against opcodes.ts.
+      // tests/vm/exec_test.js checks each label against opcodes.ts.
       switch (code[o]) {
         case 6: // OP_ADD_F
           gf[stC] = gf[stA] + gf[stB];
