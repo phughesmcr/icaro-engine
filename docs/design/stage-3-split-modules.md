@@ -5,7 +5,8 @@ inventory and PR plan for stage 3 of the
 [migration plan](structure-migration-plan.md), for root cause 4 of the
 [structure review](structure-review-2026-12.md). No code moves with this note.
 It builds on the end state in [stage-2-wiring.md](stage-2-wiring.md). Line
-numbers and counts are at `16b1095`; recount them after stage 2 PR 16.
+numbers and counts are at `16b1095`; recount them after stage 2 PR 16. The
+[owner's decisions](#owner-decisions-2026-12-13) are included.
 
 ## In short
 
@@ -15,7 +16,7 @@ numbers and counts are at `16b1095`; recount them after stage 2 PR 16.
   stop importing `host/`, and stage 4 needs them apart.
 - **`host_frame` and `host_cmd` move to `host/`.** They are host code. This
   reverses a layout-freeze placement
-  ([owner question 1](#owner-decisions-needed)).
+  ([decision 1](#owner-decisions-2026-12-13)).
 - **`host/server_defs.ts` is deleted.** Constants go to `sim/`, state and game
   rule cvars to `server/`.
 - **The three nav implementations are not duplicates.** Nothing is merged in a
@@ -281,8 +282,8 @@ behaviour PR outside this sequence: one nearest-node rule over a common graph
 interface. Its gate is the content sweep, netplay baseline, smoke,
 `tests/server/nav_graph_test.ts`, `tests/fs/nav/kex_nav_test.ts` and the agent's
 `walk_grid`, `agent_goto` and `ascii_map` tests. `tools/bench/nav_bench.js`
-checks the built graph only, not query results. Open B1 only if the owner asks
-([question 2](#owner-decisions-needed)).
+checks the built graph only, not query results. Open B1 only when bots need a
+server query ([decision 2](#owner-decisions-2026-12-13)).
 
 ## `STEPSIZE`
 
@@ -405,8 +406,14 @@ reordered if a conflict calls for it.
   `server_defs`. Grep for every old path.
 - **Hot paths.** Accumulators and parse flags must not gain calls per entity.
 - **Stage 4 overlap.** Stage 4 builds on `host/server_frame`, `host/frame` and
-  `host/commands/`, and deletes `serverInThread`. If it starts before PR 18,
-  the two serialise on the same files.
+  `host/commands/`. If it starts before PR 18, the two serialise on the same
+  files. Its design
+  ([#1144](https://github.com/phughesmcr/icaro-engine/pull/1144), open) differs
+  in two places. It suggests `localServer().inThread` where PR 2 adds
+  `serverInThread`; PR 2's reads `sv.active` itself, so it needs no claim about
+  the Worker view, and stage 4 deletes either one. It also hopes for server
+  command handlers that register without the page's forwarders; this stage
+  splits by domain only, so that separation stays in stage 4.
 - **Stage 5 overlap.** It removes most protocol readers from `client/net/parse/`
   and unifies `pmove`. The split keeps NetQuake and Fitz code in their own
   functions so deletion stays easy.
@@ -420,15 +427,11 @@ Other modules over 900 lines, which the plan doesn't name: `fx/particle_script`,
 `render/{materials,mesh}`, `server/world`, `fs/virtual_fs`,
 `vm/edict`, `games/quake/status_bar`, `audio/output` and the headless agent.
 
-## Owner decisions needed
+## Owner decisions (2026-12-13)
 
-Each has a default that applies unless the owner says otherwise.
-
-1. **Move `host_frame` and `host_cmd` to `host/`?** Default: yes. The
-   alternative keeps them in `server/` and injects everything they read from
-   six `host/` modules.
-2. **What did "merge the three nav implementations" mean?** No document says
-   which three. Default: no merge; rename one function, and open B1 only when
+1. **`host_frame` and `host_cmd` move to `host/`**, rather than staying in
+   `server/` with everything they read from six `host/` modules injected.
+2. **The nav files are not merged.** One function is renamed, and B1 waits until
    bots need a server query.
-3. **Rename the eight unsplit provisional files now?** Default: yes, with the
-   names above.
+3. **The eight unsplit provisional files are renamed now**, with the names under
+   [provisional names](#provisional-names).
