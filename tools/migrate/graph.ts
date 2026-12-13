@@ -210,6 +210,9 @@ function ruleBroken(from: string, to: string, loaded: boolean): string | null {
   ) {
     return "vm/, sim/ or fs/ imports server/ or client/";
   }
+  if (under(from, "src/sim") && under(to, "src/vm", "src/game-api")) {
+    return "sim/ imports vm/ or game-api/";
+  }
   if (
     under(from, "src/server", "apps/room-server") &&
     under(to, "src/render", "src/ui")

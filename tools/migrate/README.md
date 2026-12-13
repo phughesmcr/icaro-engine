@@ -35,7 +35,11 @@ Homes that need saying:
 
 - **`src/host/`**: the engine-wide ports and wiring from `core/host/`, which the
   client, the server and the room server all use. Only server-realm code is in
-  `src/server/`.
+  `src/server/`. It also holds the installed client half of the game module
+  (`game_client.ts`, `agent_game.ts`), which model loading in `sim/` reads.
+- **`src/server/world.ts`** is the whole of today's `world.ts`: it runs QuakeC
+  `touch` and reads QuakeC owners, and `sim/` is below `vm/`. `world_state.ts`
+  stays in `sim/`.
 - **`apps/web/src/`**: the page's own TypeScript, apart from its tests, static
   files and service worker, so the client build's allowlist can take the folder.
 - **`apps/headless/agent/`**: the agent harness. The page imports it, so the
@@ -66,6 +70,8 @@ paths, a runtime import:
 - makes the room server load `render/`, `ui/` or another app
 - goes from `src/` into `apps/`, or from one app into another
 - goes from `vm/`, `sim/` or `fs/` into `server/` or `client/`
+- goes from `sim/` into `vm/` or `game-api/` (`tools/layer_graph.js` keeps this
+  rule after the apply step)
 - goes from `server/` into `render/` or `ui/`
 
 One edge is allowed: the web app imports the agent.
@@ -77,13 +83,14 @@ point with `new URL()`: `src/host/server_worker_link.ts`
 strings, since a worker and a child process are started by URL or path; each row
 says so.
 
-Type-only imports are printed, not refused. Two remain, and both go away with
-the first two splits below:
+Type-only imports are printed, not refused. Three remain. The first two go away
+with the first two splits below:
 
 | Edge                                                 | Why it is there            |
 | ---------------------------------------------------- | -------------------------- |
 | `game-api/game_module.ts` → `ui/draw.ts`             | `ClientPic` names `GLPic`  |
 | `platform/ports/render_port.ts` → `ui/draw2d.ts`     | The port takes `D2DTexture` |
+| `sim/world_state.ts` → `vm/progs.ts`                 | `WorldSource` names `Edict` |
 
 ## Splits
 

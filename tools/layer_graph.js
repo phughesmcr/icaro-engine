@@ -188,6 +188,15 @@ function gameFolder(path) {
   return match !== null ? match[1] : null;
 }
 
+/** The folders above src/sim/ in the engine's order, which it may not import. */
+const ABOVE_SIM = ["src/vm/", "src/game-api/", "src/server/", "src/client/"];
+
+/** True when a src/sim/ file imports a folder above it. */
+function isAboveSim(from, to) {
+  return from.startsWith("src/sim/") &&
+    ABOVE_SIM.some((dir) => to.startsWith(dir));
+}
+
 /** True when an import breaks the across rule. */
 function isAcross(from, to, fromLayer, toLayer) {
   if (from.startsWith("src/") === false && toLayer === "render") return true;
@@ -681,7 +690,9 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       dynamic: !e.static,
       names: e.names,
     };
-    if (RANK[b] > RANK[a]) violations.push({ kind: "upward", ...base });
+    if (RANK[b] > RANK[a] || isAboveSim(e.from, e.to)) {
+      violations.push({ kind: "upward", ...base });
+    }
     if (NEUTRAL.has(a) && TARGET_SPECIFIC.has(b)) {
       violations.push({ kind: "target", ...base });
     }

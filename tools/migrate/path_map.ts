@@ -60,9 +60,10 @@ const RULES: Rule[] = [
     drop: ["cl_"],
   },
   {
-    prefix: "src/core/server/world",
+    prefix: "src/core/server/world_state.ts",
     dir: "src/sim/",
-    reason: "The world and its area links. Shared by server and prediction.",
+    reason:
+      "The area links' types and what the world queries read of their owner.",
     drop: [],
   },
   {
@@ -348,6 +349,8 @@ const PROVISIONAL: Record<string, string> = {
 
 /** Whole destination, when the directory rule puts the file in the wrong place. */
 const DEST: Record<string, string> = {
+  "src/core/game/agent_game.ts": "src/host/agent_game.ts",
+  "src/core/game/game_client.ts": "src/host/game_client.ts",
   "src/core/host/host.ts": "src/server/host_frame.ts",
   "src/core/host/host_cmd.ts": "src/server/host_cmd.ts",
   "src/core/host/room_clock.ts": "src/server/room_clock.ts",
@@ -421,6 +424,12 @@ const DEST: Record<string, string> = {
 };
 
 const REASON: Record<string, string> = {
+  "src/core/game/agent_game.ts":
+    "The installed game's agent description, which game_client.ts holds. It sits with it in host/.",
+  "src/core/game/game_client.ts":
+    "The installed client half of the game module. Model loading in sim/ reads its asset names, so it is not in game-api/.",
+  "src/core/server/world.ts":
+    "The world's links, moves and contents. Links run QuakeC touch and moves read QuakeC owners, so it is not in sim/.",
   "src/core/draw/gl_draw.ts":
     "Pictures, fill and the cache pic. 2D drawing, so ui/draw.ts. The GPU pass that draws the same lists is render/draw2d_pass.ts.",
   "src/core/draw/draw2d.ts":
