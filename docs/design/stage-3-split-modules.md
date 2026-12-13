@@ -39,6 +39,9 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   unless the body explains it.
 - A PR touching `apps/web`, `platform/browser`, `render/` or `ui/` also runs
   the browser smoke (`icaro-browser-check`).
+- PRs 6, 7, 9, 12, 15 and 16 move or split code that registers commands or
+  cvars. Each compares, before and after, the command registration order, the
+  cvar registration order and the order of lines in the written `config.cfg`.
 
 ## Inventory
 
@@ -115,7 +118,7 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 | svc handlers | 2445-2693, 2726-3128 | `clSetPrintHook`, `clEventCounts` | `engine_start` |
 | scale, lerp, effects | 2911-3018 | `clEntityScale`, `clEntityLerpFinish` | `cl_main` |
 | FTE and DP handlers | 3218-3388 | none | |
-| protocols, dispatch | 3129-3217, 3389-3700 | `clParseServerMessage`, `clSetProtocol`, `clIcaro` | `cl_main`, `cl_csqc`, `csprogs_download` |
+| protocols, dispatch | 3129-3217, 3389-3660 | `clParseServerMessage`, `clSetProtocol`, `clIcaro` | `cl_main`, `cl_csqc`, `csprogs_download` |
 
 - One cycle, with `csprogs_download`, which imports only `clIcaro`.
 - No registrations and no import-time statements.
@@ -219,6 +222,30 @@ takes. No file re-exports another to keep an old path working.
 | `ui/gl_screen.ts` | `ui/screen/`: `screen` (init, update), `center_print`, `console_height`, `view_size`, `loading`, `modal`, `overlays`, `crosshair` |
 | `host/server_defs.ts` | `sim/edict_constants` (`MOVETYPE_*`, `FL_*`, `DEAD_*`, `DAMAGE_*`, `EF_QEX_*`, `SPAWNFLAG_*`, `ss_*`), `server/state` (`sv`, `svs`, `Server`, `Client`, protocol limits), `server/rules_cvars` (`skill`, `deathmatch`, `coop`, `teamplay`, `fraglimit`, `timelimit`) |
 
+### Realm of each command module
+
+Stage 4 splits the registrars by realm, so each `host/commands/` file says where
+its handlers run. **Server** is wherever the server runs (the page, the Worker or
+a dedicated process), **page** needs the client, and **both** holds handlers or
+halves of each. The tags come from reading each handler's forwarding and `cls`
+or `sv` use; check them again in PR 7.
+
+| File | Realm | Commands and helpers |
+| --- | --- | --- |
+| `register` | both | `hostInitCommands` |
+| `local_view` | page | `cls`/`cl` wrappers, the spawn-in-Worker hand-off |
+| `permissions` | server | cheat rights, guest check |
+| `chat` | both | flood control (server); `say`, `say_team`, `tell` (server, forwarded from a console) |
+| `client` | both | `name`, `color`, `rate` (page half and server half), `ping`, `kick`, `pause`, `status` (server, forwarded), `quit` (this process) |
+| `cheats` | server, with forwarders | `god`, `notarget`, `fly`, `noclip`, `setpos`, `kill`, `enablecsqc`, `disablecsqc` |
+| `maps` | both | `maps`, `mods`, `games`, `randmap`, `path`, `mapname`: typed at a page or a dedicated console |
+| `game_switch` | page | `game`, `gamedir` |
+| `level` | both | `map`, `changelevel`, `restart` (server); `reconnect`, `connect` (page) |
+| `save` | both | `save` and autosave writes (server); `load`, the continue offer (page) |
+| `demo_loop` | both | `startdemos` (has a dedicated branch), `demos`, `stopdemo` (page), `version` |
+| `model_viewer` | both | `viewmodel` and the other `view*` (server edicts and the client's models), `vibrate` (page) |
+| `signon` | server | `prespawn`, `spawn`, `begin` |
+
 ### Split rules
 
 1. **One registrar per module.** `svInit`, `hostInitCommands`, `netInit`,
@@ -260,7 +287,9 @@ module owns, so none of them is in `host/`. The rest:
 `server/`, that breaks stage 2's `client: ["server", ...]` row. It is not
 `localServer().active`, which is also true for a server in a Worker. PR 2 adds
 `serverInThread: () => sv.active` to stage 2's `ClientHostCalls` record, which
-keeps the value identical. Stage 4 deletes it with the in-thread server.
+keeps the value identical. Stage 2 passes that record to `cl_main`, `net/*`,
+`slots` and `cl_csqc` only, so PR 2 passes it to `cl_pred` too. Stage 4 deletes
+the member with the in-thread server.
 
 ## Navigation
 
@@ -338,6 +367,9 @@ stages 4 and 5 reshape several. Function prefixes (`cl`, `sv`, `scr`) stay.
   The count stays the same. It touches no `src/`.
 - Update `docs/wiki/codebase.md`, `tools/dev/README.md` and the `@see` lookup
   examples where they name a moved file.
+- Repoint `docs/design/` too. The stage 4 to 7 designs and others cite these
+  files by path and line, among them `sv_phys`, `cl_pred` and `pr_cmds`
+  (renamed by PR 18) and `host_cmd` (split by PR 7).
 
 ## Keeping blame
 
@@ -376,17 +408,17 @@ and PR 11 deletes `services.ts`.
 | 3 | **Move:** `server_defs` constants to `sim/edict_constants` | benches, snapshot |
 | 4 | **Move:** `server_defs` state and cvars to `server/`; delete it | benches, room tools, dev tools tests, smoke |
 | 5 | **Move:** `frame_clock`, `svPlayer`, `AgentGame`; `sim`, `vm`, `game-api` rows | benches |
-| 6 | **Split:** `host_frame` into `host/` | snapshot, benches, room tools, smoke |
-| 7 | **Split:** `host_cmd` into `host/commands/`; `server` row | command registration order compared before and after, smoke |
+| 6 | **Split:** `host_frame` into `host/` | snapshot, benches, room tools, registration order, smoke |
+| 7 | **Split:** `host_cmd` into `host/commands/`; `server` row | registration order ([gate](#gate)), smoke |
 | 8 | **Split:** `net/rooms` out of `net_main` | `net_main_test`, smoke |
-| 9 | **Split:** the rest of `net_main` | `deno task netplay`, room tools, smoke |
+| 9 | **Split:** the rest of `net_main` | `deno task netplay`, room tools, registration order, smoke |
 | 10 | **Split:** `sv_main` leaves (`signon_buffer`, `precache`, `pvs`, `candidates`); breaks the `csqc` cycle | benches |
 | 11 | **Split:** `sv_main` send side | benches, `deno task netplay` |
-| 12 | **Split:** the rest of `sv_main` | benches, room tools |
+| 12 | **Split:** the rest of `sv_main` | benches, room tools, registration order |
 | 13 | **Split:** `cl_parse` leaves (`state`, `entity_ext`, `stufftext`); breaks its cycle | stufftext trust tests |
 | 14 | **Split:** the rest of `cl_parse` | net bench, smoke |
-| 15 | **Split:** `ui/draw` | smoke, a CSQC program |
-| 16 | **Split:** `ui/gl_screen` | smoke |
+| 15 | **Split:** `ui/draw` | smoke, a CSQC program, registration order |
+| 16 | **Split:** `ui/gl_screen` | smoke, registration order |
 | 17 | **Move:** the old `common/` and `draw/` leftovers | benches, smoke |
 | 18 | **Move:** the eight provisional renames and `navNearestEdictNode` | benches, snapshot, smoke |
 | 19 | Docs: wiki pages and this note's status | |
