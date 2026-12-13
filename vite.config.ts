@@ -51,7 +51,7 @@ export default defineConfig({
       {
         find: "@zip.js/zip.js",
         replacement: fromRoot(
-          "./vendor/zip.js-2.25.0/zip-core-external.min.js",
+          "./vendor/zip.js-2.25.1/zip-core-external.min.js",
         ),
       },
       {
