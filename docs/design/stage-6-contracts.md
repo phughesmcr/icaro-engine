@@ -639,7 +639,7 @@ registry, so `headlessInit` and `fixedGame` do not change.
 **The agent harness.** The target layout puts it in `apps/headless/`
 ([structure review](structure-review-2026-12.md)), and `src/` may not import
 `apps/`. `ClientGame.agent` (`game_module.ts:388`) therefore moves to
-`RegisteredGame.agent`. The `AgentGame` type stays in `src/core/game/`
+`RegisteredGame.agent`. The `AgentGame` type stays in `src/host/agent_game.ts`
 (`agent_game.ts`) as a contract, the game's data stays in `src/games/`, and
 whatever composes a harness passes it in, using `NO_AGENT_GAME` for a game
 with none. The harness folder moves at the freeze, with the `window.icaro` agent

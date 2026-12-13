@@ -265,7 +265,7 @@ running, else `z`.
 - **Jump.** Otherwise, if `jumpable` and `FL_JUMPRELEASED` is now clear:
   - `velocity_z` exactly `f32(b + 270)` or `f32(z + 270)`: it goes back to `b`
     or `z`, and `playerMove` jumps. id1 adds 270 (`client.qc:1052`), as
-    `base/qc`'s `JUMP_SPEED` does.
+    `content/base/qc`'s `JUMP_SPEED` does.
   - any other rise above `b`: the mod jumped with its own speed, which it
     keeps, as on FTE. Above 180 the value stays, and this step's `oldbuttons`
     gets the jump bit, so a held button does not jump again on landing. At 180
@@ -278,7 +278,7 @@ running, else `z`.
   its own water jump.
 - NetQuake id1-derived progs damp velocity in water by
   `0.8 * waterlevel * frametime` (`client.qc:1147-1148`; modelled today at
-  `pmove.ts:2341-2350`, `pmNQPlayerMove`). QuakeWorld's progs and `base/qc` do
+  `pmove.ts:2341-2350`, `pmNQPlayerMove`). QuakeWorld's progs and `content/base/qc` do
   not. That write stays on the server, on top of `playerMove`'s water friction;
   the client predicts it (below).
 
@@ -661,12 +661,12 @@ In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
    `cl_pred_test.js`:
    - from the same float state, client and server origins match exactly over a
      scripted walk, jump, held jump, water jump, ladder, low gravity, teleport
-     and lift ride, at 14, 60 and 120 ms commands, with id1-style and `base/qc`
+     and lift ride, at 14, 60 and 120 ms commands, with id1-style and `content/base/qc`
      pre-thinks (the water cases with and without QuakeC drag);
    - a trigger, an item and a solid button fire once per step; a freed
      toucher stops the list;
    - dead, intermission, noclip and fly steps behave as before;
-   - an id1-style pre-think turns drag detection on, `base/qc` leaves it off, a
+   - an id1-style pre-think turns drag detection on, `content/base/qc` leaves it off, a
      hook's velocity write does not turn it off, and `sv_predict_waterdrag`
      forces it either way;
    - a velocity set in `PreThink` survives; a progs that adds 270 and a

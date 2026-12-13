@@ -30,7 +30,7 @@ cp -R templates/game games/mygame
 ```
 
 Keep it two folders below the root, as `templates/game` is: `progs.src` finds
-`content/base/qc/` at `../../../base/qc/`. To change one of the base's files (say
+`content/base/qc/` at `../../../content/base/qc/`. To change one of the base's files (say
 `client.qc`), copy it into your `qc/` folder and point its line in `progs.src`
 at the copy. Keep `defs.qc`'s system globals and fields as they are: the engine
 reads them by offset and checks their CRC (`content/base/qc/README.md`).

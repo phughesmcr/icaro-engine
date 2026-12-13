@@ -519,7 +519,7 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   two words from its end.
 - **PR 1, one block** (mechanical): pin Miski in `deno.json` and update
   `deno.lock` (Miski and its `@phughesmcr/partitionedbuffer`; the server image
-  builds with `--frozen-lockfile`). `server/` is a workspace member, so it
+  builds with `--frozen-lockfile`). `apps/room-server/` is a workspace member, so it
   needs no pin of its own. Each map builds a world and block, CSQC at 32000
   rows, and edicts view their rows. Allocation is unchanged. Same test
   outcomes, count and checksums. Also: `deno task build` bundles Miski for the

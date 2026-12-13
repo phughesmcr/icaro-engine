@@ -10,8 +10,10 @@ the installed app (PWA), and static hosting. Phones and headsets are on
   (download and install), `userdata.ts` (the player's own data),
   `url_config.ts`, `pwa_launch.ts`, `a11y_mirror.ts`.
 - `src/platform/librequake_release.ts` and `pak_prefetch.ts`.
-- `apps/web/`: `index.html`, `sw.js`, `manifest.webmanifest`, `build/` (the client
-  build), `worker/` (the site's Worker), `librequake_worker/` (the zips).
+- `apps/web/`: `index.html`, `sw.js`, `manifest.webmanifest`, `src/` (the
+  page's own TypeScript).
+- `tools/client-build/` (the client build), `apps/edge/client/` (the site's
+  Worker), `apps/edge/librequake/` (the zips).
 - Tests: `tests/platform/browser/`, `apps/web/tests/`.
 
 ## Features
@@ -73,7 +75,7 @@ live room behind the launcher, in place of the still, was left for later.
 ## Design notes
 
 - Client flags: `?base=librequake|id1|rerelease|icaro`, and `?game=<dir>` (repeat it to stack directories, in mount order). Desktop: `-base`. URL parameters use an explicit allowlist.
-- Dev servers in `.claude/launch.json`: `static`, `client-worker` (`8788`), and `lobby` (`4433`, needs `server/{cert,key}.pem`).
+- Dev servers in `.claude/launch.json`: `static`, `client-worker` (`8788`), and `lobby` (`4433`, needs `apps/room-server/{cert,key}.pem`).
 - Launcher art (backdrops, PNG icons, iOS launch images) is drawn by `content/base/gen/launcher_art.js` and never committed. The dev server builds it in memory, so restart it after changing its sources; `client-build` writes it into `dist/`.
 
 

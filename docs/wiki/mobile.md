@@ -9,7 +9,7 @@ app and offline play are on [web](web.md).
   `touch_layout.ts`.
 - `src/platform/browser/`: `webxr.ts`, `autosave.ts`, `context_loss.ts`,
   `wake_lock.ts`.
-- `src/games/shared/menu/`: `draw.ts` and `dispatch.ts` (finger-sized
+- `src/ui/menu/`: `draw.ts` and `dispatch.ts` (finger-sized
   taps), `touch.ts` (the Touch Controls page).
 - Tests: `tests/platform/browser/`, `tests/platform/browser/touch/`.
 
