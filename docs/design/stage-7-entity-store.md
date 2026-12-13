@@ -131,11 +131,11 @@ the same block, so the server passes `sv.maxEdicts`. The CSQC load calls
 today (`pr_edict.ts`). The interpreter reads the block from the array
 `prExecuteProgram` already holds, so there is no new global.
 
-A `new Edict(i, entityfields)` on its own keeps a private buffer. The 13 such
-calls in 6 test files stay as they are; none puts the edict into a table.
+A `new Edict(i, entityfields)` on its own keeps a private buffer and stays
+outside any table: a test that builds a table uses `prAllocEdicts`.
 `tools/bench/qcvm_bench.js` needs no edit, nor does a test whose table stays
-within its `count` (59 `prAllocEdicts` calls in 20 test files); one that grows
-past it passes a capacity. An edict in a block-backed table must be a window.
+within its `count` (58 `prAllocEdicts` calls in 19 test files); one that grows
+past it passes a capacity.
 
 ### The interpreter (PR 3)
 
@@ -182,6 +182,15 @@ the program's `time` in CSQC. So a slot in a dropped tail is taken only by an
 append, which clears it, as C's `ED_Alloc` does. With `reservedSlots`,
 `lowest-free` then gives the slot C's scan would, never one above `numEdicts`.
 
+A table filled by hand has edicts Miski never created, and `create` would hand
+one of them out and zero it. So `prAllocEdicts` puts the world on the array
+beside the block, and `edSyncSlots` calls `createAt` for every slot below
+`numEdicts` that is neither free nor live. Map spawn and the CSQC load use it for
+the world and client slots, and so does a test that sets `numEdicts` itself.
+`onCreate` zeroes the row, so it runs before any field is written. Of the test
+files that call `prAllocEdicts`, two also allocate or spawn
+(`protocol_icaro_test.js`, `pr_edict_test.js`).
+
 id's `ED_ClearEdict` zeroes all `entityfields` words
 (`WinQuake/pr_edict.c:72`), so a row fill is the whole clear.
 
@@ -209,10 +218,11 @@ reused across maps (both Miski changes).
 
 CSQC's limit is `MAX_EDICTS` (32000), which PR 1 keeps. **PR 2a** lowers it to
 `max_edicts`, as QSS, whose `CL_LoadCSProgs` sets `qcvm->max_edicts` from that
-cvar (`Quake/host.c:790` at `4c0c55f`; QSS's default is 15000). Icaro's cvar is
-the server's (`sv_main.ts`), and the migration plan does not say how a cvar
-would cross to the page after stage 4, so the client realm registers its own
-`max_edicts`, default 16384, and reads it when it loads `csprogs.dat`.
+cvar (`Quake/host.c:790` at `4c0c55f`; QSS's default is 15000). CSQC reads the
+same cvar, when it loads `csprogs.dat`. After stage 4 the page reads its own
+copy: the [server Worker](server-worker.md) mirrors cvars both ways. A second
+cvar of the same name would be overwritten by that mirror. PR 2a registers
+`max_edicts` on a page that runs no server too.
 
 ## Iteration and spawning mid-loop
 
@@ -240,8 +250,8 @@ Golden Rule #4 on the paths above:
 - A TS game holds an `Entity` number. The engine keeps
   `handles: Uint32Array(capacity)`, written from `create` and `createAt`, so
   getting a handle allocates nothing. It is filled with `0xFFFFFFFF` first: zero
-  is `packEntity(0, 0)`, the live world, while the sentinel's slot is above any
-  capacity, so `isActive` is false for it.
+  is `packEntity(0, 0)`, the live world. The sentinel is above `0x7fffffff`,
+  which Miski's range check rejects, so `isActive` is false for it.
 - `api.isAlive(e)` is `entities.isActive(e)`, which checks the generation. A
   game must check a handle it kept across frames. `lowest-free` reuses one slot
   under churn, and a generation has 15 bits: it wraps after 32768 reuses of one
@@ -504,42 +514,36 @@ The behaviour gate is AGENTS.md's: the content sweep, netplay against the
 baseline, the browser smoke test and the named tests. No PR here changes a
 `tools/bench` checksum.
 
-- **PR 0.** **Miski** (its repository; gate: its own tests): release `quake-compat`
-  (PR 1), with a synchronous ready (PR 2).
-
-- **PR 1a.** **`getVector` checks its bounds** (mechanical). Test in the `progs_state`
-  test file: an offset two words from the end throws.
-
-- **PR 1.** **One block** (mechanical): pin Miski in `deno.json` and update `deno.lock`
-  (Miski and its `@phughesmcr/partitionedbuffer`; the server image builds with
-  `--frozen-lockfile`). `server/` is a workspace member, so it needs no pin of
-  its own. Each map builds a world and block, CSQC at 32000 rows, and edicts
-  view their rows. Allocation is unchanged. Same test outcomes, count and
-  checksums. Also: `deno task build` bundles Miski for the browser (its first
-  runtime JSR import), and memory is measured.
-
-- **PR 2.** **Miski allocates** (behaviour): the alloc table above. Tests in the edict
-  test file: the veto's two times, reserved slots, reuse keeps non-field state,
-  free twice, a stale handle, a load with free blocks and a shorter tail, and
-  `create` never passing `numEdicts`. Checksums unchanged.
-
-- **PR 2a.** **CSQC's limit** (behaviour): `max_edicts` rows. Test: a `csprogs.dat` load
-  takes the client's `max_edicts`.
-
-- **PR 3.** **Interpreter indexes the block** (mechanical): `pr_exec.ts`. Same outcomes,
-  count and checksums. Tests: each row of the interpreter table, at offsets -1,
-  `W - 1` and `W` and an edict past the table. Report
+- **PR 0, Miski** (its repository; gate: its own tests): release `quake-compat`
+  for PR 1, with a synchronous ready for PR 2.
+- **PR 1a, `getVector` bounds** (mechanical). Test in the `progs_state` test
+  file: an accessor over a larger buffer, at a non-zero `byteOffset`, throws
+  two words from its end.
+- **PR 1, one block** (mechanical): pin Miski in `deno.json` and update
+  `deno.lock` (Miski and its `@phughesmcr/partitionedbuffer`; the server image
+  builds with `--frozen-lockfile`). `server/` is a workspace member, so it
+  needs no pin of its own. Each map builds a world and block, CSQC at 32000
+  rows, and edicts view their rows. Allocation is unchanged. Same test
+  outcomes, count and checksums. Also: `deno task build` bundles Miski for the
+  browser (its first runtime JSR import), and memory is measured.
+- **PR 2, Miski allocates** (behaviour): the alloc table above. Tests in the
+  edict test file: the veto's two times, reserved slots, reuse keeps non-field
+  state, free twice, a stale handle, a load with free blocks and a shorter
+  tail, and `create` never passing `numEdicts`. Checksums unchanged.
+- **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test: a `csprogs.dat`
+  load takes `max_edicts` rows.
+- **PR 3, the interpreter indexes the block** (mechanical): `pr_exec.ts`. Same
+  outcomes, count and checksums. Tests: each row of the interpreter table, at
+  offsets -1, `W - 1` and `W` and an edict past the table. Report
   `tools/bench/qcvm_bench.js` before and after: PR 1125's figures had no bounds
   checks.
-
-- **PR 4.** **Game API and `trigger_ts_print`** (behaviour): handlers, spawn hook,
+- **PR 4, game API and `trigger_ts_print`** (behaviour): handlers, spawn hook,
   dispatch, `.sav` keys, `games/icaro`. Tests in
   `tests/games/icaro/icaro_game_test.js`: spawn, touch by a client's move,
   rearm, free clears handlers, save and load; a QuakeC classname still wins.
   Checksums unchanged, since QuakeC content has no TS handlers.
-
-- **PR 5.** **Physics hooks and `GameMessages`** (behaviour): tests for the hook order,
-  pmove eligibility, `PF_NOPREDICT`, and the bytes of each message.
+- **PR 5, physics hooks and `GameMessages`** (behaviour): tests for the hook
+  order, pmove eligibility, `PF_NOPREDICT`, and the bytes of each message.
 
 ## Open questions for the owner
 
