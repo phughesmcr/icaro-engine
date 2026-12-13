@@ -1,85 +1,337 @@
 # Stage 6: contracts
 
-Four boundaries: a scene the renderer can draw without knowing Quake structs,
-a game that registers itself, a UI that can be DOM or Quake 2D, and an audio
-device that is not WebAudio buried in the mixer. This note is the interfaces.
-It does not add them.
+Four boundaries: a scene a three.js backend can draw without Quake structs, a
+game that registers itself, a UI that can be DOM or Quake 2D, and an audio
+output port with WebAudio in `platform/browser`. This note is the interfaces. It
+does not add them.
 
-Think and touch are not installed here. Stage 7 owns that API and adds the
-hook compose calls. This note and the stage 7 note agree on that.
+Think and touch are not installed here. Stage 7 owns that API and adds the hook
+compose calls.
 
 ## The problem
 
 `src/core/draw/render_port.ts` is the renderer's view of a frame, and it is
-shaped like Quake. `RefDef` (`render_port.ts:13-20`) is a view rectangle, an
-origin and a fov. The file imports `MSurface`, `AliasHdr` and `Model` from
-`src/core/model/mod_types.ts` (`render_port.ts:10`). A renderer that is not
-drawing Quake brush models still has to speak those types.
-`src/render/three_renderer.ts` is the only implementation. The port's header
-says it reads only these types (`render_port.ts:2-6`). The same file also
-holds `SoundListener` (`render_port.ts:384-393`), which is the mixer's
-listener, not a draw.
+shaped like Quake. It imports `MSurface`, `AliasHdr` and `Model`
+(`render_port.ts:10`) and hands the renderer the client's entity list
+(`render_port.ts:104-109`). The only implementation,
+`src/render/three_renderer.ts`, walks the BSP itself
+(`rRecursiveWorldNode`, `gl_rsurf.ts:218`) and caches meshes on core's `Entity`
+(`render_port.ts:168-171`). The same file holds the mixer's `SoundListener`
+(`render_port.ts:384-393`). `src/core/draw/r_bind.ts` holds what `Renderer.bind`
+stored, plus a live view of the local server (`r_bind.ts:67-85`).
 
-`src/core/draw/r_bind.ts` holds what `Renderer.bind` last stored, plus the
-debug view of the local server. It is not import-time registration of the
-renderer. See below.
+Games are a fixed table (`src/app/games.ts:17-20`), with the client halves in
+`client_games.ts`. Sound is WebAudio inside `src/core/sound/snd_dma.ts`
+(`snd_dma.ts:3-4`). Menus are Quake 2D, mirrored into DOM for screen readers
+(`src/platform/browser/a11y_mirror.ts:1-10`).
 
-Games are a fixed table. `src/app/games.ts:17-20` maps `quake` and `icaro`
-to their `GameModule`s. The client halves are `client_games.ts`. The
-dedicated server imports `games.ts` and loads no client module
-(`games.ts:5-6`). There is no call a loaded module makes to register itself.
+## Rendering
 
-Menus are Quake 2D. The accessibility mirror already turns the open menu
-into DOM (`src/platform/browser/a11y_mirror.ts:1-10`).
+### Two layers
 
-Sound is WebAudio inside `src/core/sound/snd_dma.ts`. Each playing channel
-has an `AudioBufferSourceNode` (`snd_dma.ts:3-5`). The mixer and the device
-are one file.
+| Layer       | Where                                                | Imports three | Reads Quake structs                                      |
+| ----------- | ---------------------------------------------------- | ------------- | -------------------------------------------------------- |
+| Front-end   | `src/render/frontend/`                               | no            | yes: `MSurface`, `mnode`, `Entity`, `AliasHdr`, `refdef` |
+| Backend     | `src/render/` (the rest)                             | yes           | no                                                       |
+| Port        | `src/core/draw/scene_port.ts`                        | no            | no: numbers, typed arrays, records                       |
+| Client port | `src/core/draw/view_port.ts` (from `render_port.ts`) | no            | yes: it is what the client fills                         |
 
-Client-side QuakeC draws through `scene_poly.ts` and `cl_csqc_view.ts`.
-Particles are simulated in `part_script.ts` and drawn by files that import
-three.js. Neither is on the port except `ParticleSink`, which is a spawn
-list, not the simulation and not the draw.
+The client keeps calling a port in core with today's methods (`beginView`,
+`renderView`, `endFrame`, `draw2D`). The front-end implements it. It turns a
+`RenderFrame` into tables and calls `Scene`, which the backend implements. By
+then the freeze has replaced the per-file layer table with folder rules; this
+stage adds two: the front-end may not import `three` or the backend, and the
+backend may not import `core/model/` or the front-end.
 
-## Scene
+### Visibility runs in the front-end
 
-The renderer accepts preallocated tables and a view record. It does not
-accept an `MSurface`, and it does not accept a fresh `SceneMesh` object
-each frame. Allocating one object per drawable per frame breaks Golden
-Rule #4. Producers write counts and fields into buffers the session
-allocated at map load. A drawable is a handle (a number) plus the fields
-in its slot.
+The backend never sees a leaf or a node. The front-end does everything today's
+world walk does:
 
-Ironwail's `R_RenderView` (`Quake/gl_rmain.c:2037`, read from
-`https://raw.githubusercontent.com/andrei-drexler/ironwail/master/Quake/gl_rmain.c`)
-draws one view: `R_SetupView` (`gl_rmain.c:965`) then the scene. The file
-keeps `r_matview` and `r_matproj` (`gl_rmain.c:36-37`). QuakeSpasm-Spiked's
-`PF_cl_renderscene` (`Quake/pr_ext.c:7200`, read from
-`https://raw.githubusercontent.com/Shpoike/Quakespasm/qsrebase/Quake/pr_ext.c`)
-computes the refdef and calls `R_RenderView`. There is no `pr_csqc.c` on
-that branch (the fetch returned 404). Icaro already draws more than one
-view a frame. The cap is `CSQC_MAX_SCENES` (`cl_csqc_view.ts:234`), and
-`csqcViewRender` (`cl_csqc_view.ts:467`) draws each `renderscene` as it is
-called.
+- finds the view leaf (`beginView`, `gl_rmain.ts:312`) and marks the PVS
+  (`rMarkLeaves`, `gl_rsurf.ts:656`);
+- walks the BSP with frustum culling (`gl_rsurf.ts:218-357`) and collects water
+  and sky surfaces;
+- appends each visible leaf's static entities to the visedicts
+  (`gl_rsurf.ts:250-258`), before it fills the instance table;
+- marks dynamic lights on surfaces, computes alias light, and builds the changed
+  lightmap texels;
+- notes that sky was seen, for the next frame's skyroom;
+- culls brush and alias entities.
+
+The backend receives `surfaceVisible`, one byte per surface, set from the PVS as
+`rSetWorldBatchVisibility` does today (`gl_world_meshes.ts:770`), plus the water
+and sky surface index lists. In WebXR the walk needs the headset: the backend
+reports last frame's head origin and eye frusta (`Scene.readHeadPose`), and the
+front-end uses them for the leaf and for culling, as `rBeginView`
+(`gl_rmain.ts:312`) and `rSetupXRFrustum` (`gl_frustum.ts:96`) do now.
+
+### Handles and lifetimes
+
+A handle is a non-negative integer; `-1` is none. Creating and disposing may
+allocate. Drawing does not, except on first use: a new entity `key`, or a new or
+resized render target.
 
 ```ts
-/** One view. The session owns a fixed array of these. */
+export interface TextureDesc {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+  readonly pixels: Uint8Array; // RGBA, width * height * 4
+  readonly mipmap: boolean;
+}
+
+export interface PalettedDesc {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+  readonly pixels: Uint8Array; // palette indexes, width * height
+  readonly mipmap: boolean;
+  readonly alpha: boolean;
+  readonly splitFullbright: boolean;
+  readonly keepBase: boolean;
+  readonly fence: boolean;
+}
+
+/** One model's streams, decoded by the front-end. */
+export interface AliasMeshDesc {
+  readonly kind: "mdl" | "skeletal";
+  readonly numVerts: number;
+  readonly numPoses: number;
+  readonly numJoints: number; // 0 for an .mdl
+  readonly indices: Uint32Array; // triangle list
+  readonly uv: Float32Array; // 2 per vertex
+  /** 3 per vertex: every pose of an .mdl, or a skeletal bind pose. */
+  readonly position: Float32Array;
+  readonly normal: Float32Array; // as position
+  readonly joints: Uint16Array | null; // 4 per vertex
+  readonly weights: Float32Array | null; // 4 per vertex
+  /** Skin matrices, numPoses * numJoints * 12 floats. */
+  readonly poses: Float32Array | null;
+  readonly cullCenter: Float32Array; // 3
+  readonly cullRadius: number;
+}
+
+export interface SceneResources {
+  /** RGBA pixels. */
+  createTexture(desc: TextureDesc): number;
+  /**
+   * 8-bit paletted pixels plus today's upload flags (mipmap, alpha,
+   * splitFullbright, keepBase, fence). One handle names the base texture and
+   * its fullbright layer, if it has one.
+   */
+  createPalettedTexture(desc: PalettedDesc): number;
+  /** Replaces the contents, and maybe the size. The handle stays valid. */
+  replaceTexture(handle: number, desc: TextureDesc | PalettedDesc): void;
+  /** External replacement images, fetched and applied later. */
+  loadExternalTexture(
+    handle: number,
+    base: string,
+    glow: string | null,
+    mask: boolean,
+  ): void;
+  loadExternalSkin(handle: number, name: string): void;
+  /** Six faces in cube order; a null face is black. */
+  createCubeTexture(size: number, faces: (Uint8Array | null)[]): number;
+  disposeTexture(handle: number): void;
+
+  createAliasMesh(desc: AliasMeshDesc): number;
+  disposeMesh(handle: number): void;
+
+  /** Every brush surface of the map, once. Replaces the previous world. */
+  loadWorld(world: WorldDesc): void;
+  clearWorld(): void;
+  setSkyLayers(solid: number, alpha: number): void;
+  setSkyBox(cube: number): void;
+  textureModeChanged(): void;
+}
+```
+
+- **Fullbright** pairing is inside the handle, so an external image that adds a
+  glow layer later needs no table rewrite, and core disposes one thing. This
+  replaces `GpuTexture._fullbright` and `dispose()` (`render_port.ts:184-188`):
+  `Texture` and the model headers store numbers, and `modClearAll` calls
+  `disposeTexture`.
+- **2D pages** keep their own ids (`D2DTexture.id`, `draw2d.ts`). They are core
+  data with pixels and a version, which the backend uploads when it draws them.
+  The 2D batches and the client program's polygon runs name pages, not scene
+  handles.
+- **Render targets** are 2D pages with `target` set, made by
+  `d2dCreateTargetImage(width, height, format, nearest)` (`draw2d.ts:301`).
+  `ViewRecord.viewtarget` is that page id, or `-1`. The backend creates the GPU
+  target on first use (`rTargetFor`, `gl_draw2d.ts:212`) and disposes it when the
+  page is released. There is no second create call.
+- **Skybox**: the front-end resolves the name, fetches and checks the six images
+  (`skyLoadSkyBoxFaces`, `gl_sky.ts:80`), orders them by `cubemapOrder`, and
+  calls `createCubeTexture` then `setSkyBox`. A stale load is dropped as
+  today.
+- **Disposal**: `disposeTexture` and `disposeMesh` at model clear; `clearWorld`
+  on leaving a map, which also empties the backend's per-instance cache;
+  `Scene.dispose` frees everything left. `Renderer.shutdown` is a no-op today
+  (`three_renderer.ts:157-160`), so this adds a call and no pixels.
+
+### The world, written at map load
+
+`WorldDesc` covers the world model and every precached brush model (ammo boxes
+are their own `.bsp`), as `glBuildLightmaps` does:
+
+| Field                                                           | Size                      |
+| --------------------------------------------------------------- | ------------------------- |
+| `position`, `normal` (xyz), `uv`, `lmUv` (st), `lmStyles` (4)   | per vertex, triangle list |
+| `firstVertex`, `vertexCount`, `material`, `lmPage`, `flags`     | per surface               |
+| `order` (first leaf, then index: today's batch sort)            | per surface               |
+| `model.firstSurface`, `model.surfaceCount`                      | per brush model           |
+| lightmap pages: one CPU buffer per page and plane, 256×256 RGBA | per page                  |
+
+`flags` carries sky, water, underwater and fence. Warp polygons from
+`subdivideSurface` and the sky polygons are vertices in the same stream. The
+surface slot holds no batch: `material`, `lmPage`, `flags` and `order` are the
+keys a backend batches by (open question 1).
+
+### Tables written each view
+
+The session allocates these once. The front-end writes them; the backend only
+reads them, during `draw`, and clears the dirty marks it has uploaded. They stay
+valid until the next fill, which `readViewBuffers` relies on.
+
+| Table        | Fields                                                                                      | Capacity                                   | Written                          |
+| ------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------- |
+| `view`       | the `ViewRecord` below                                                                      | 1, reused                                  | every pass                       |
+| `visibility` | `surfaceVisible` bytes; `water`, `sky`, `mirror` index lists and counts                     | surface count, sized at `loadWorld`        | every pass                       |
+| `materials`  | current and alternate texture handle                                                        | material count, sized at `loadWorld`       | once a view, for animation       |
+| `lightmaps`  | dirty rectangle (4 ints) and dirty plane bits per page                                      | page count, sized at `loadWorld`           | when a dlight or a stain changes |
+| `styles`     | light style values, `Int32Array`                                                            | 256 (`dLightStyleValue`, `glquake.ts:191`) | once a view                      |
+| `instances`  | see below; `count`                                                                          | `MAX_VISEDICTS` + 2 (weapon, mirror body)  | every pass                       |
+| `bones`      | 12 floats per joint, for poses a client program built                                       | 8192 joints                                | every pass                       |
+| `coronas`    | origin, radius, colour; `count`                                                             | `MAX_DLIGHTS`                              | every pass                       |
+| `polys`      | today's `ScenePolyList`: `pos`, `uv`, `color`, runs of page, blend, two-sided, start, count | 16384 verts, 64 runs                       | by the client program's builtins |
+| `particles`  | `ParticlePools`: legacy position and colour                                                 | the particle limit                         | by `fx.step` (see Particles)     |
+| `lines`      | debug box segments and colours; `count`                                                     | grows only when a debug view needs it      | while `r_showbboxes` is on       |
+
+The `bones` pool is new: today each entity owns its matrices
+(`Entity.skelBones`). It holds 8192 joints (98304 floats, 384 KiB): 8 poses of
+`SKEL_MAX_JOINTS` (1024), or 64 of 128 joints. Each fill hands out
+`boneOffset`, a float offset, from the start of the pool; a pose that does not
+fit warns once and draws from the mesh's poses (`boneOffset` -1).
+
+```ts
+/** Arrays without readonly are reallocated at loadWorld (lines: on growth). */
+export interface SceneTables {
+  readonly view: ViewRecord;
+  surfaceVisible: Uint8Array;
+  readonly water: SurfaceList;
+  readonly sky: SurfaceList;
+  readonly mirror: SurfaceList; // world surfaces on view.mirrorPlane
+  materialTexture: Int32Array; // current handle per material
+  materialAlternate: Int32Array;
+  lightmapRects: Int32Array; // 4 per page
+  lightmapDirty: Uint8Array; // plane bits per page
+  readonly styles: Int32Array; // 256
+  readonly instances: InstanceTable;
+  readonly bones: Float32Array;
+  readonly coronas: CoronaList;
+  readonly polys: ScenePolyList; // core/draw/scene_poly.ts
+  readonly particles: ParticlePools;
+  readonly lines: LineList;
+}
+
+export interface SurfaceList {
+  index: Int32Array; // surface count long
+  count: number;
+}
+
+export interface CoronaList {
+  readonly origin: Float32Array; // 3 per entry
+  readonly radius: Float32Array;
+  readonly color: Float32Array; // 3 per entry
+  count: number;
+}
+
+export interface LineList {
+  position: Float32Array; // 6 per segment
+  color: Float32Array; // 3 per segment
+  count: number;
+}
+
+/** Parallel columns, MAX_VISEDICTS + 2 rows. */
+export interface InstanceTable {
+  count: number;
+  readonly kind: Uint8Array; // alias, skeletal, sprite, brush
+  /** viewmodel, shadow, fullbright, mirror only, alternate animation */
+  readonly flags: Uint8Array;
+  readonly key: Int32Array; // stable cache id, from 1
+  readonly label: Int32Array; // cl.entities index for readViewBuffers, 0 none
+  readonly mesh: Int32Array;
+  readonly skin: Int32Array;
+  readonly firstSurface: Int32Array; // brush
+  readonly surfaceCount: Int32Array; // brush
+  readonly origin: Float32Array; // 3 per row
+  readonly angles: Float32Array; // 3 per row
+  readonly scale: Float32Array;
+  readonly alpha: Float32Array;
+  readonly pose1: Int32Array;
+  readonly pose2: Int32Array;
+  readonly blend: Float32Array;
+  readonly boneOffset: Int32Array; // into bones, -1 to use the mesh's poses
+  readonly light: Float32Array; // rgb per row
+  readonly shadeVector: Float32Array; // 3 per row
+  readonly shadowSpot: Float32Array; // 3 per row
+  readonly right: Float32Array; // sprite, 3 per row
+  readonly up: Float32Array; // sprite, 3 per row
+  readonly extents: Float32Array; // sprite, 4 per row
+}
+```
+
+```ts
+/** Legacy particles. Sized once, to the particle limit; fx.step fills it. */
+export interface ParticlePools {
+  readonly position: Float32Array; // 3 per particle
+  readonly color: Uint8Array; // rgba per particle
+  count: number;
+}
+```
+
+Scripted particles and decals are not in the port: `render/particles/` reads
+their pools from `fx/`, which `render/` may import.
+
+**Alias lerp** is `pose1`, `pose2`, `blend`. `rSetupAliasFrame`
+(`gl_mesh.ts:649`) and `rSetupEntityTransform` (`gl_mesh.ts:771`) move to the
+front-end and write the columns; `r_lerpmodels 0` still writes `blend` 1
+(`gl_mesh.ts:1235`). **Player and custom skins** are built in the front-end from
+paletted pixels and written with `replaceTexture` to a handle per player.
+
+**The entity cache.** The backend keeps its meshes and materials in an array
+indexed by `key`, instead of on `Entity`. The front-end assigns
+`entity.renderKey` the first time it draws an entity and keeps the list of
+owners. Keys are dense from 1 and not reused within a map, so the cache grows
+only when an entity is first drawn. At a new map the front-end zeroes the keys
+and the backend drops the cache, which is what `_entityMeshCacheOwners` does now
+(`gl_rmain.ts:924`, `2265`). The label is looked up once, when the key is
+assigned. `EntitySlots` goes.
+
+**The viewmodel.** An entity with `EFLAGS_VIEWMODEL` gets the flag whether or
+not `drawviewmodel` is set; `cl.viewent` gets it only when it is
+(`gl_rmain.ts:795-833`). `r_drawviewmodel` and `r_drawentities` gate both in
+the front-end. In WebXR the backend pins flagged instances to the controller.
+
+### Passes and multiple views
+
+```ts
 export interface ViewRecord {
-  readonly vrect: { x: number; y: number; width: number; height: number };
+  readonly vrect: Int32Array; // x, y, width, height
   vrectScale: number;
   readonly origin: Float32Array; // 3
   readonly angles: Float32Array; // 3
-  fovX: number;
+  fovX: number; // with the r_waterwarp 2 wobble already applied
   fovY: number;
   drawworld: boolean;
-  drawviewmodel: boolean;
-  /** Views already finished this frame. 0 clears colour. */
+  /** Screen views already drawn this frame. 0 clears colour. */
   viewsdrawn: number;
-  /** Render-target handle, or -1 for the screen. */
+  /** A 2D target page id, or -1 for the screen. */
   viewtarget: number;
-  readonly skycamera: Float32Array; // 3
-  readonly skyspin: Float32Array; // 4
-  skycameraon: boolean;
+  skyMask: boolean; // a skyroom pass is under this one
+  signon: number;
+  readonly mirrorPlane: Float32Array; // 4
   readonly vrbaseangles: Float32Array; // 3
   readonly vrbaseorigin: Float32Array; // 3
   vrbaseknown: boolean;
@@ -87,452 +339,385 @@ export interface ViewRecord {
   gamma: number;
   contrast: number;
   forceunderwater: boolean;
-  realtime: number;
+  time: number; // cl.time: screen warp
+  waterTime: number; // host realtime: water surface warp
+  fogDensity: number; // 0 = off
+  readonly fogColor: Float32Array; // 4
+  skyfog: number;
 }
 
+export type ScenePass = "skyroom" | "view";
+
 export interface Scene {
-  /** Map load. Returns a texture handle. */
-  createTexture(width: number, height: number, rgba: Uint8Array): number;
-  disposeTexture(handle: number): void;
-  /**
-   * Draw `viewCount` views from the session's view table, then the 2D
-   * command list. No allocation.
-   */
-  draw(viewCount: number): void;
+  readonly resources: SceneResources;
+  /** Allocated by the backend with the session; see the table above. */
+  readonly tables: SceneTables;
+  beginFrame(maxfps: number, timedemo: boolean, now: number): void;
+  /** Draws the tables now, as one pass: "skyroom" or "view". */
+  draw(pass: ScenePass): void;
+  /** Warp, then gamma, on the last view if it has not been presented. */
+  present(): void;
+  draw2D(): void;
+  warmup(): void;
+  whenWarm(callback: () => void): void;
+  cancelWarmup(): void;
+  readViewBuffers(width: number, height: number): Promise<ViewBuffers> | null;
+  /** Last frame's XR head origin and eye frusta. Returns the eye count. */
+  readHeadPose(origin: Float32Array, frusta: Float32Array): number;
+  dispose(): void;
 }
 ```
 
-`RefDef` (`render_port.ts:13-20`) becomes one `ViewRecord`. Fog stays the
-`RenderFog` idea (`render_port.ts:29-32`): density 0 is off, plus `skyfog`.
-The backend builds the view and projection matrices. It may batch any
-slots that share a texture. The interface does not force a draw call per
-slot. Whether this backend batches is an open question; `three_batched_mesh.ts`
-exists because batching is the win.
+**Each `renderscene` draws at once; there is no view queue.** `csqcViewRender`
+calls the renderer as it is called (`cl_csqc_view.ts:467-505`), and QSS's
+`PF_cl_renderscene` calls `R_RenderView` in place
+(`Quake/pr_ext.c:7200-7222`, Quakespasm-Spiked `4c0c55f`). Deferring would need
+a copy of every table per view, for up to `CSQC_MAX_SCENES` (4,
+`cl_csqc_view.ts:234`) plus `CSQC_MAX_TARGET_SCENES` (4, `cl_csqc_view.ts:236`):
 
-### What replaces each member of render_port.ts
+- `clearscene` resets the entity list and the polygons between views
+  (`cl_csqc_view.ts:351-353`);
+- viewmodel entities are moved into the world and put back around the one draw
+  (`cl_csqc_view.ts:492-494`);
+- 2D drawn before a later view is flushed under it, and the earlier view is
+  warped and corrected first (`three_renderer.ts:140-147`);
+- a view into a target can be sampled by what is drawn next.
 
-`RefDef` → `ViewRecord` (rectangle, origin, angles, fov).
+So one frame is: fill, `draw`, fill, `draw`, …, `present`. A skyroom view is its
+own fill and pass before the main one (`rRenderSkyRoom`, `gl_rmain.ts:1876`),
+because it needs its own visibility. The mirror reuses the main pass's scene
+(`rMirror`, `gl_rmain.ts:2105`), so it needs only `tables.mirror` and `view.mirrorPlane`.
 
-`LightStyle` (`render_port.ts:23-26`) → a preallocated array on the world
-upload: length and map string. Producers read it when they rebuild a
-lightmap. It is not a per-frame object.
+The reference for one view is Ironwail `R_RenderView` (`Quake/gl_rmain.c:2037`,
+`d5979e2`), which calls `R_SetupView` (`gl_rmain.c:965`) and then the scene.
 
-`RenderFog` → one fog record on the session (density, color, skyfog).
+### Where each effect lives
 
-`RenderFrame` (`render_port.ts:42-110`), field by field:
+| Effect                 | Front-end writes                                   | Backend does                                         |
+| ---------------------- | -------------------------------------------------- | ---------------------------------------------------- |
+| Lightstyles            | `styles`                                           | shader uniforms and per-vertex `lmStyles`; no upload |
+| Dynamic lights, stains | CPU lightmap texels and dirty rects                | uploads the rects (`rUploadLightmapRect`)            |
+| Water warp             | `view.waterTime`, water list                       | vertex warp                                          |
+| Screen warp, gamma     | `forceunderwater`, `time`, `gamma`, `contrast`     | `present`, or before the next view (`finishView`)    |
+| `vBlend`               | `view.vBlend`                                      | at the end of a screen pass that draws the world     |
+| Sky                    | sky list, `materials`, skycamera as a skyroom pass | layers, skybox, skyroom mask                         |
+| VR                     | `vrbase*`; leaf and culling from the head pose     | camera, eye views, HUD quad                          |
+| `r_showtris`           |                                                    | reads the cvar, redraws its scene                    |
+| `r_showbboxes`         | `lines`, from `DebugServerView`                    | draws the lines                                      |
 
-- `time`, `oldtime`, `realtime`, `frametime` → the session clock, written
-  once a frame. `realtime` is the warp clock. `frametime` is the mixer's,
-  and moves with `SoundListener`.
-- `refdef` → the `ViewRecord` being drawn.
-- `viewentity`, `maxclients` → integers on the session.
-- `forceunderwater` → `ViewRecord.forceunderwater` (warp).
-- `viewent` → the viewmodel entity the alias producer reads. The draw is
-  gated by `drawviewmodel`.
-- `signon` → the session refuses `draw` until signon, which is today's
-  early return in `renderView`.
-- `sv_gravity` → a number the particle sim reads. It leaves the renderer
-  with the sim, for `fx/`.
-- `drawviewmodel` → `ViewRecord.drawviewmodel`. `gl_rmain.ts:823` already
-  skips the weapon when this is false.
-- `drawworld` → `ViewRecord.drawworld`.
-- `viewsdrawn` → `ViewRecord.viewsdrawn`. A later view keeps colour and
-  clears depth (`render_port.ts:69-73`).
-- `viewtarget` → `ViewRecord.viewtarget`, a handle. `null` today
-  (`render_port.ts:81`) is handle `-1`. `cl_csqc_view.ts:590` sets it for
-  a render target, and that view is not one of `viewsdrawn`
-  (`render_port.ts:78`). The cap is `CSQC_MAX_TARGET_SCENES`
-  (`cl_csqc_view.ts:236`).
-- `skycamera`, `skyspin`, `skycameraon` → the same fields on `ViewRecord`.
-- `vrbaseangles`, `vrbaseorigin`, `vrbaseknown` → the same fields. The
-  headset pose the backend used is `RenderFeedback.rOrigin`
-  (`render_port.ts:313`), still a preallocated `Float32Array`.
-- `vBlend` → `ViewRecord.vBlend`. `rPolyBlend` reads it
-  (`gl_rmain.ts:1705`).
-- `v_gamma`, `v_contrast` → `ViewRecord.gamma` and `contrast`.
-  `Renderer.endFrame` (`render_port.ts:363-365`) is the gamma pass after
-  the warp.
-- `visedicts`, `numvisedicts` → the alias producer's input. The scene
-  stores the instance slots that producer filled, not the `Entity` array.
-- `dlights` → a preallocated light table (position, colour, radius),
-  count set each frame.
-- `lightstyles` → the world array above.
-- `fog` → the fog record.
+Render cvars are not Quake structs: each side reads the ones it uses.
 
-`RenderWorld` (`render_port.ts:113-119`) → the map-load upload:
-`worldmodel`, `modelPrecache`, `entities`, `staticEntities`, `tempEntities`
-stay producer inputs. `RenderSession.newMap` still receives them once.
-The scene keeps the handles that upload created.
-
-`DebugEdict` and `DebugServerView` (`render_port.ts:122-148`) → not scene
-data. See `r_bind` below. After stage 4 the renderer does not read `sv`.
-BBox debug is a message, or it is absent when there is no local server.
-
-`GpuTextureSlots` and `EntitySlots` (`render_port.ts:157-171`) → stay on
-the three.js side of the backend, so core never names three.js types.
-Core's handle is `GpuTexture`.
-
-`GpuTexture` (`render_port.ts:184-188`) → a texture handle plus
-`disposeTexture`. The fullbright layer is a second handle. `unregisterTexture`
-(`ModelUploader`, `render_port.ts:217`) drops it from the backend's
-registry. `RenderSession.clearMemory` (`render_port.ts:266`) and
-`Renderer.shutdown` (`render_port.ts:380`) are the other disposal points.
-`ModelUploader.loadTexture`, `loadSpriteRGBA`, `createFallbackTexture`,
-`loadExternalTexture` and `loadExternalSkin` (`render_port.ts:198-227`)
-are the uploads that mint handles.
-
-`ModelUploader` (`render_port.ts:194-258`), the rest:
-
-- `initCvars` → backend init.
-- `subdivideSurface` → the producer builds warp meshes at load. The scene
-  stores a mesh handle per turbulent surface.
-- `polyForUnlitSurface` and `initSky` → sky mesh and sky texture handles.
-- `makeAliasModelDisplayLists`, `loadSkelModel`, `loadMD5MeshModel` →
-  pose buffers. The per-frame record is below (alias lerp).
-- `checkAnisotropy`, `novis`, `fullbright`, `nolerpList`, `noshadowList`
-  → session queries the producer already makes. They are not drawables.
-
-`RenderSession` (`render_port.ts:261-278`):
-
-- `newMap`, `clearMemory`, `warmup`, `whenWarm`, `cancelWarmup` → session
-  lifetime. Warmup still takes the first view, fog included.
-- `translatePlayerSkin` → replaces one skin handle.
-- `loadSkyBox` → skybox textures. The command and worldspawn key stay.
-- `setDebugServer` → the debug message, not a live `sv`.
-
-`ParticleSink` (`render_port.ts:281-309`) → the spawn API the sim in
-`fx/` implements. The renderer does not. See Particles.
-
-`RenderFeedback` (`render_port.ts:312-323`) → one preallocated struct the
-backend writes and the client reads: `rOrigin`, `vpn`, `vright`, `vup`,
-`rFrameCount`, `gpuStatus`, `gpuSamples`, `gpuTotalMs`.
-
-`ViewBuffers` and `Renderer.readViewBuffers` (`render_port.ts:329-336`,
-`377`) → the same offscreen depth and label read. The caller passes
-width and height; the session reuses the buffers. Null while the view
-cannot be drawn, as today.
-
-`Renderer` (`render_port.ts:339-381`):
-
-- `bind` → once a session, the client's world and the view table.
-- `init` → backend init, including `ModelUploader.initCvars`.
-- `models`, `session`, `particles`, `feedback` → the pieces above.
-  `particles` is the sim, not the backend.
-- `beginView` → picks the leaf and returns contents. Still no draw.
-- `beginFrame` → quality and dynamic resolution.
-- `renderView` → `Scene.draw` for the views queued this frame.
-- `endFrame` → warp, then gamma, using the view's `forceunderwater`,
-  `vBlend`, `gamma` and `contrast`.
-- `draw2D` → the command list in `draw2d.ts`, which is already
-  preallocated (`D2D_MAX_QUADS` at `draw2d.ts:25`). The backend uploads
-  that buffer. It does not walk Quake 2D calls.
-- `textureModeChanged` → the backend refilters its texture handles.
-- `shutdown` → dispose the handles and the device.
-
-`SoundListener` → the audio port. It does not stay on the scene.
-
-### Textures, lightmaps, UVs, lerp, sky, warp, viewmodel
-
-Textures are the handles above. A world surface slot holds a texture
-handle, a lightmap handle, and the UV ranges. Today the lightmap chain is
-`gl_rsurf.ts:208-209`, and the lightmap UVs are written at
-`gl_rsurf.ts:929`. Those numbers move into the surface slot at load, and
-the frame only dirties a lightmap handle when a style or a stain changes.
-
-Alias lerp is three numbers on an instance slot: `pose1`, `pose2`,
-`blend`. `rDrawAliasModel` (`gl_mesh.ts:1081`) already computes them into
-`lerpdata` (`gl_mesh.ts:1092-1094`). The slot is that record. No new
-object. `r_lerpmodels` still forces `blend` to 1 (`gl_mesh.ts:1235`).
-
-Sky is `initSky` plus `loadSkyBox`, and the skycamera fields on the view.
-Sky surfaces are the skychain `gl_rsurf.ts` already builds (`gl_rsurf.ts:343-344`).
-
-Warp is the underwater flag and `realtime` on the view, the subdivided
-water meshes (`gl_rsurf.ts:145` and `171`), and `endFrame`.
-
-The viewmodel is an alias instance with `drawviewmodel` clear meaning
-"skip it". `gl_rmain.ts:823` is that test today.
-
-The VR pose is the view's `vrbase*` fields. The pose the backend actually
-used comes back in `rOrigin`.
-
-### r_bind
-
-`rBound` (`r_bind.ts:29-33`) is the bound frame, the bound world, and
-`rDebugserver`. `rBindScene` (`r_bind.ts:36`) is what `Renderer.bind`
-calls. `rSetDebugServer` (`r_bind.ts:45`) stores the debug view.
-`rSetDebugServerHooks` (`r_bind.ts:67-85`) is the part that reads `sv`:
-`sv_main.ts` passes `getSv`, `getSvPlayer` and `svFatPVS`, and the view
-calls them. The file header says `sv_main.ts` calls this once at import
-(`r_bind.ts:62-64`). That is bound state plus a live server read. It is
-not how a game registers a renderer.
-
-Compose passes the `Scene`. The debug view is a stage 4 realm problem:
-the client worker must not call into `sv`. This stage does not pretend
-the read is gone. The scene PR stops the backend importing `sv`; the
-debug path stays a port the server side fills, and stage 4 is what
-makes that fill a message.
-
-### CSQC
-
-`scene_poly.ts` is the client program's 3D polygons. The header cites
-FTE `engine/client/pr_csqc.c`. The list is allocated once
-(`scene_poly.ts:49-57`): positions, UVs, colours, and runs that share a
-picture, a blend and a cull flag. `scenePolyClear` resets counts
-(`scene_poly.ts:62`). The scene consumes that list as one mesh handle
-whose vertex count is `scenePolyList.verts`. Nothing in the draw allocates.
-
-`cl_csqc_view.ts` is the view. `csqcViewRender` writes `viewsdrawn` and,
-for a target, `viewtarget` (`cl_csqc_view.ts:590`). The scene's view
-table is those records, length `CSQC_MAX_SCENES` plus
-`CSQC_MAX_TARGET_SCENES`, allocated once. QSS's `PF_cl_renderscene`
-(`pr_ext.c:7200-7212`) draws one `R_RenderView`, then the blend and the
-2D canvas. Icaro's several views are the `viewsdrawn` rule already on
-`RenderFrame`.
+**`r_showbboxes`** works after every renderer PR. Stages run in order, so stage 4
+has already stopped the client reading `sv`, and keeping the boxes fed (a
+message, or a debug view over the Worker link) is its job. The renderer PR that
+moves the box building out of `gl_rdebug.ts` puts it in the front-end, reading
+whatever stage 4 left; the backend only gets `tables.lines`.
 
 ### Particles
 
-`part_script.ts` simulates. Its header says it has no renderer code and
-that `render/r_part_script.ts` draws the pool. `r_part.ts` draws the
-legacy pool and imports three (`r_part.ts:5`). Both stay the wrong side
-of the port until the split below.
+Today the legacy pool, its spawners and its physics are in
+`src/render/r_part.ts`, which imports three, and the physics runs inside the draw
+(`rDrawParticles`, `r_part.ts:840`). The scripted pool is in
+`core/client/part_script.ts` and is also stepped from the draw
+(`rDrawScriptParticles`, `r_part_script.ts:870`).
 
-Simulation moves to `fx/`, as the migration plan says. `ParticleSink` is
-the spawn API that sim implements (`runParticleEffect`, trails,
-explosions, weather, `clear`). `sv_gravity` moves with it.
+| Moves to `fx/` (no three)                                                | Stays in `render/particles/`                 |
+| ------------------------------------------------------------------------ | -------------------------------------------- |
+| the legacy pool, `allocParticle`, the limit, `MAX_PARTICLES`             | the instanced sprite, textures and material  |
+| spawners (`r_part.ts:409-792`), pointfile (`r_part.ts:328-408`), `clear` | upload of the live range                     |
+| the physics loop, and `anorm_dots.ts`                                    | scripted particle and decal quads (`layOut`) |
+| `part_script.ts`, `part_surface.ts`, `part_decal.ts`, weather            | pictures and blend modes                     |
 
-The path-map PR, which is separate, puts the server's particle builtins
-in `src/server/builtins/particles.ts` and the three.js particle drawing
-in `src/render/particles/`. The drawing does not move to `fx/`. `fx/`
-owns the sim and the sink. `src/render/particles/` reads the pool and
-fills scene instance slots.
+The client may not import `fx/` (`server|client < ui|fx < render`), so the
+interfaces stay on the consumer's side, in `core/client/`: `ParticleSink`, plus
+the scripted-effect calls that `cl_main.ts`, `cl_parse.ts`, `cl_csqc_fx.ts` and
+`games/shared/cl_tent.ts` make into `part_script.ts` today. `fx/` implements
+them and compose passes them in; `cl_frame.ts` calls that instead of
+`renderer.particles`. The front-end calls `fx.step(time, oldtime, gravity)` once,
+at the frame's first screen view, as now: not for a later view, a target view or
+a skyroom. The legacy step writes each live particle's position and colour into
+preallocated arrays before it advances it, which keeps the drawn positions the
+pre-step ones. The scripted step runs its surface emitters with the frame count
+and view origin passed in, and is drawn after stepping, as now. The backend reads
+both pools through `tables.particles`.
 
-### Several renderer PRs
+The server's particle builtins are not part of this: the path-map PR puts them in
+`src/server/builtins/particles.ts`.
 
-These producers import three, so one PR that hides all of them behind
-`Scene` is not a reviewable change:
+### Replacing render_port.ts and r_bind.ts
 
-- `src/render/gl_rmain.ts:6`
-- `src/render/gl_rsurf.ts:11`
-- `src/render/gl_mesh.ts:5`
-- `src/render/r_part.ts:5`
-- `src/render/gl_model_upload.ts:10`
+Stage 2 removes `r_bind`, so by stage 6 its contents are whatever that left:
+arguments compose passes to the renderer. They end up on the front-end.
 
-Each PR below keeps the pixels. A PR that does not change a draw does
-not change a bench checksum. A PR that does change a draw says so.
+The last renderer PR deletes `render_port.ts`. What the client still calls or
+fills moves to `src/core/draw/view_port.ts`, which the front-end implements and
+the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
+`RenderFrame`, `RenderWorld`, `RefDef`, `LightStyle`, `RenderFog`,
+`ModelUploader` (returning handles), and whatever stage 4 leaves of
+`DebugServerView` and `DebugEdict`.
+`ViewBuffers` moves to `scene_port.ts`.
 
-1. Scene tables, `ViewRecord`, and `three_renderer.ts` drawing the world
-   from surface slots (lightmaps, UVs, sky, skybox, warp). Gate:
-   `deno task ci`, and `icaro-browser-check` on a map with water and a
-   skybox.
-2. Alias slots, skins, lerp and the viewmodel (`gl_mesh.ts`,
-   `gl_model_upload.ts`). Gate: `deno task ci`, and a browser check of a
-   player and a monster, including the weapon model.
-3. CSQC: scene polygons and the view table (`scene_poly.ts`,
-   `cl_csqc_view.ts`, `gl_scenepoly.ts`), including a second view and a
-   `viewtarget`. Gate: `deno task ci`, and a browser check of a CSQC
-   program that calls `renderscene` twice.
-4. Particle drawing in `src/render/particles/`, with the sink pointed at
-   the sim. The move of `part_script.ts` into `fx/` is this PR only if
-   the sink is the boundary it crosses. The server builtins wait for the
-   path-map PR. Gate: `deno task ci`, and a browser check of a rocket
-   trail and of rain or snow.
-5. `draw2D` consuming the existing `draw2d.ts` buffer, if PR 1 did not
-   already. Gate: `deno task ci`, and a browser check of the console and
-   the status bar.
-
-`r_bind.ts`'s debug server read is removed from the backend in PR 1.
-The hook that fills it stays until stage 4.
+| Today                                                                                                                                                                                          | Replacement                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `RefDef`                                                                                                                                                                                       | `view.vrect`, `vrectScale`, `origin`, `angles`, `fovX`, `fovY`                                |
+| `LightStyle`                                                                                                                                                                                   | front-end input; `tables.styles` carries the values                                           |
+| `RenderFog`                                                                                                                                                                                    | `view.fogDensity`, `fogColor`, `skyfog`                                                       |
+| `RenderFrame.time`, `oldtime`                                                                                                                                                                  | `view.time`; both are passed to `fx.step`                                                     |
+| `RenderFrame.realtime`                                                                                                                                                                         | `view.waterTime` (`gl_surf_anim.ts:40`)                                                       |
+| `RenderFrame.frametime`                                                                                                                                                                        | the mixer's listener (Audio), and dlight decay in the client                                  |
+| `refdef`, `drawworld`, `viewsdrawn`, `viewtarget`                                                                                                                                              | `ViewRecord`                                                                                  |
+| `viewentity`, `maxclients`                                                                                                                                                                     | front-end only (skins, cheat locks, mirror body)                                              |
+| `forceunderwater`                                                                                                                                                                              | `view.forceunderwater`                                                                        |
+| `viewent`, `drawviewmodel`                                                                                                                                                                     | the viewmodel instance                                                                        |
+| `signon`                                                                                                                                                                                       | `view.signon`; software emulation reads it in `endFrame`                                      |
+| `sv_gravity`                                                                                                                                                                                   | argument of `fx.step`                                                                         |
+| `skycamera`, `skyspin`, `skycameraon`                                                                                                                                                          | the skyroom pass the front-end builds                                                         |
+| `vrbaseangles`, `vrbaseorigin`, `vrbaseknown`, `vBlend`                                                                                                                                        | `ViewRecord`                                                                                  |
+| `v_gamma`, `v_contrast`                                                                                                                                                                        | `view.gamma`, `view.contrast`                                                                 |
+| `visedicts`, `numvisedicts`                                                                                                                                                                    | `tables.instances`                                                                            |
+| `dlights`                                                                                                                                                                                      | lightmap texels, instance `light`, `tables.coronas`                                           |
+| `lightstyles`, `fog`                                                                                                                                                                           | `tables.styles`, fog fields                                                                   |
+| `RenderWorld.worldmodel`, `modelPrecache`                                                                                                                                                      | `loadWorld`, `createAliasMesh`                                                                |
+| `RenderWorld.entities`, `staticEntities`, `tempEntities`                                                                                                                                       | front-end input; labels and render keys                                                       |
+| `DebugEdict`, `DebugServerView` (`active`, `numEdicts`, `edict`, `player`, `model`, `fatPVS`)                                                                                                  | what stage 4 leaves of them; read by the front-end only, fills `tables.lines`                 |
+| `GpuTextureSlots`, `GpuTexture`                                                                                                                                                                | texture handles                                                                               |
+| `EntitySlots`                                                                                                                                                                                  | `renderKey` and the backend's cache                                                           |
+| `ModelUploader.initCvars`                                                                                                                                                                      | front-end init; upload cvars in the backend's                                                 |
+| `loadTexture`, `loadSpriteRGBA`                                                                                                                                                                | `createPalettedTexture`, `createTexture`                                                      |
+| `unregisterTexture`                                                                                                                                                                            | `disposeTexture`                                                                              |
+| `createFallbackTexture`                                                                                                                                                                        | front-end: `createTexture` of the checkerboard                                                |
+| `loadExternalTexture`, `loadExternalSkin`                                                                                                                                                      | the same names on `SceneResources`, taking handles                                            |
+| `subdivideSurface`, `polyForUnlitSurface`                                                                                                                                                      | front-end, vertices in `WorldDesc`                                                            |
+| `makeAliasModelDisplayLists`, `loadSkelModel`                                                                                                                                                  | front-end builds the streams, `createAliasMesh`                                               |
+| `loadMD5MeshModel`                                                                                                                                                                             | front-end parses (returns `AliasHdr`), then `createAliasMesh`                                 |
+| `initSky`                                                                                                                                                                                      | front-end splits the layers, `setSkyLayers`                                                   |
+| `checkAnisotropy`                                                                                                                                                                              | backend, at `textureModeChanged`                                                              |
+| `novis`, `fullbright`, `nolerpList`, `noshadowList`                                                                                                                                            | front-end, which still implements `ModelUploader` for the model loader                        |
+| `RenderSession.newMap`                                                                                                                                                                         | front-end: `loadWorld`, new render keys                                                       |
+| `clearMemory`                                                                                                                                                                                  | `clearWorld`                                                                                  |
+| `warmup(frame)`                                                                                                                                                                                | front-end fills the first view, fog included, then `Scene.warmup`                             |
+| `whenWarm`, `cancelWarmup`                                                                                                                                                                     | `Scene.whenWarm`, `Scene.cancelWarmup`                                                        |
+| `translatePlayerSkin`                                                                                                                                                                          | front-end rebuilds the pixels, `replaceTexture`                                               |
+| `loadSkyBox`                                                                                                                                                                                   | front-end, `createCubeTexture`, `setSkyBox`                                                   |
+| `setDebugServer`                                                                                                                                                                               | front-end                                                                                     |
+| `ParticleSink` (`runParticleEffect`, `rocketTrail`, `entityParticles`, `particleExplosion`, `particleExplosion2`, `blobExplosion`, `lavaSplash`, `teleportSplash`, `particleWeather`, `clear`) | the same methods, interface in `core/client/`, implemented by `fx/`                           |
+| `RenderFeedback.rOrigin`, `vpn`, `vright`, `vup`, `rFrameCount`                                                                                                                                | front-end (`rOrigin` from `readHeadPose` in XR)                                               |
+| `gpuStatus`, `gpuSamples`, `gpuTotalMs`                                                                                                                                                        | front-end getters over `Scene` getters                                                        |
+| `ViewBuffers`, `Renderer.readViewBuffers`                                                                                                                                                      | `Scene.readViewBuffers`, labels from the instance table                                       |
+| `Renderer.bind`                                                                                                                                                                                | the front-end's constructor arguments                                                         |
+| `Renderer.init`                                                                                                                                                                                | backend init, then front-end init                                                             |
+| `Renderer.models`, `session`, `particles`, `feedback`                                                                                                                                          | front-end, front-end, `fx/`, front-end                                                        |
+| `beginView`                                                                                                                                                                                    | front-end; draws nothing                                                                      |
+| `beginFrame`                                                                                                                                                                                   | front-end quality and particle limit, then `Scene.beginFrame` (dynamic resolution, GPU timer) |
+| `renderView`                                                                                                                                                                                   | front-end fill and `Scene.draw`                                                               |
+| `endFrame`                                                                                                                                                                                     | `Scene.present`                                                                               |
+| `draw2D`                                                                                                                                                                                       | `Scene.draw2D`, reading the `draw2d.ts` list (16383 quads, 512 batches, `draw2d.ts:25-28`)    |
+| `textureModeChanged`, `shutdown`                                                                                                                                                               | `resources.textureModeChanged`, `Scene.dispose`                                               |
+| `SoundListener`                                                                                                                                                                                | `core/sound/` (Audio); not a renderer type                                                    |
+| `rBound.rFrame`, `rBound.rWorld`, `rBindScene`                                                                                                                                                 | front-end constructor arguments                                                               |
+| `rBound.rDebugserver`, `rSetDebugServer`                                                                                                                                                       | front-end field and `setDebugServer`                                                          |
+| `DebugServerHooks` (`getSv`, `getSvPlayer`, `svFatPVS`), `rSetDebugServerHooks`                                                                                                                | gone by stage 4: the client no longer reads `sv`                                              |
+| `createThreeRenderer().camera`, `scene`                                                                                                                                                        | unchanged: compose hands them to WebXR                                                        |
 
 ## Games
 
-A game registers from compose, not from a module body. The table in
-`games.ts` becomes the result of those calls.
+`GameModule` (`src/core/game/game_module.ts:119`) is the server half.
+`ClientGame` (`game_module.ts:384`) is the client half. A game registers both,
+from compose, never from a module body.
 
 ```ts
 export interface RegisteredGame {
-  readonly module: GameModule; // src/core/game/game_module.ts
-  /** Null on a dedicated server, which loads no client module. */
+  readonly module: GameModule;
+  /** Null on a dedicated server, which imports no client module. */
   readonly client: ClientGame | null;
-  /**
-   * Stage 7 adds this. Compose calls it once the entity table exists.
-   * This stage does not define it and does not install think or touch.
-   */
-  // install?(api: EntityGame): void
+  /** What the agent harness knows about this game, if anything. */
+  readonly agent?: AgentGame;
+  // Stage 7 adds: install?(api: EntityGame): void
 }
 
-export function registerGame(game: RegisteredGame): void;
+export interface GameRegistry {
+  /** Throws on a second game with the same module.name. */
+  registerGame(game: RegisteredGame): void;
+  /**
+   * The game called name, or DEFAULT_GAME when name is null; warns and gives
+   * the default for a name nobody registered.
+   */
+  chooseGame(name: string | null): RegisteredGame;
+}
 ```
 
-`ClientGame` already exists (`game_module.ts:384-397`): `createClient`,
-`assets`, `agent`, and the protocol id the client accepts. Separate
-realms need that half. The dedicated server registers `client: null`.
-A host with a client registers both, which is what `GameChoice.choose`
-returns today (`game_module.ts:406-410`, `client_games.ts:18-20`).
+The order, and who calls what:
 
-Content is `GameContent` (`game_module.ts:100-116`): mission packs, the
-registered picture, and `setGameDirs`. The entry point installs it with
-`comSetContent` before `comInitArgv`. `engineStart` does that at
-`engine_start.ts:336-337`, and calls `contentGame.choose()` only after
-the paks are mounted (`engine_start.ts:418`). The game is chosen then
-because `chooseGame` reads `icaro-module.txt` (`games.ts:39-41`).
-`registerGame` does not change that order. Compose installs the content,
-mounts, then chooses and registers the module.
+1. `productsSet` (`src/app/main.ts:24`), before any URL or pak code.
+2. Compose creates the registry and calls `registerGame` for **every** game the
+   build ships. Nothing is chosen yet.
+3. Compose calls `comSetContent` with the content's rules
+   (`engine_start.ts:330`), then `comInitArgv` (`engine_start.ts:331`).
+4. The entry point mounts the paks and game directories.
+5. It calls `chooseGame(comGameModuleName())`, which is today's
+   `contentGame.choose()` (`engine_start.ts:412`). The name is in
+   `icaro-module.txt`, so this cannot happen earlier.
+6. The chosen module goes to `clHostRegister` and `hostInit`.
+7. From stage 7, compose calls `install?.(api)` on the chosen game once the
+   entity table exists. A game with no TypeScript entities has no `install`.
 
-`id1` and `hipnotic` both map to the `quake` module. `DEFAULT_GAME` is
-`"quake"` (`games.ts:32`). `hipnotic` is a flag on Quake's content
-(`src/games/quake/content.ts:18-19`), set when the mounted directories
-include `hipnotic` or `quoth` (`content.ts:70-72`). It is not a second
-`GameModule`. The product list already treats it as a mission pack
-(`src/games/quake/products.ts`).
+The dedicated server does the same with `client: null` (`game_server.ts:460-494`
+today). The server worker takes the page's game name if it is registered and
+otherwise chooses from the paks, as now (`server_worker.ts:225`).
 
-`PakRule` is not exported. It is a private interface in
-`products_port.ts:11`. The exported bundle is `PlatformProducts`
-(`products_port.ts:55`), which holds `pakRules`, and `productsSet`
-(`products_port.ts:74`) is what the entry point calls. `registerGame`
-does not take pak rules. The game's `products.ts` still fills
-`PlatformProducts`, and compose still calls `productsSet` before URL and
-pak code runs.
+**Content is not part of a game's registration.** The plan has games own their
+content rules and products: each game's folder defines its `GameContent` and
+`products.ts`, and compose reads the build's default game's before anything is
+chosen. Games in one build that need different content rules are not supported
+here. `GameContent`
+(`game_module.ts:100`) describes the data (mission packs, the registered
+picture) and is needed at step 3, before any game is chosen; `games.ts` gives
+every game Quake's (`games.ts:26`). `GameChoice` (`game_module.ts:406`) keeps its
+shape, `{ content, choose() }`, built by compose from the content and the
+registry, so `headlessInit` and `fixedGame` do not change.
 
-Calling `registerGame` twice with the same `GameModule.name` is an error.
-`productsSet` stays the read side for launcher facts. It is not a second
-place the module is named.
+`id1` and `hipnotic` both run `quake`: neither names a module, so both get
+`DEFAULT_GAME` (`games.ts:32`). Hipnotic is a flag on Quake's content
+(`src/games/quake/content.ts:68-73`), not a second module.
 
-Think and touch are the stage 7 game API. This interface does not
-install them. Stage 7 adds `install` on `RegisteredGame` and says compose
-calls it after the entity table exists. A game with no TypeScript
-entities omits it.
+`registerGame` takes no pak rules. `PakRule` stays a private type
+(`products_port.ts:11`); the game's `products.ts` fills `PlatformProducts`
+(`products_port.ts:55`) for `productsSet`.
 
-What moves behind the registration:
-
-- `src/app/games.ts` and `src/app/client_games.ts` — the table, filled by
-  compose instead of by a source file that imports every game.
-- `src/games/quake/` and `src/games/icaro/` — the modules compose
-  registers. Quake's content and Icaro's content stay `GameContent`.
-- `src/platform/ports/products_port.ts` — unchanged in shape. `PakRule`
-  stays unexported.
-
-The dedicated server imports `registerGame` and the games it was asked
-to host, not a table of all of them.
+**The agent harness.** The target layout puts it in `apps/headless/`
+([structure review](structure-review-2026-12.md)), and `src/` may not import
+`apps/`. `ClientGame.agent` (`game_module.ts:388`) therefore moves to
+`RegisteredGame.agent`. The `AgentGame` type stays in `src/core/game/`
+(`agent_game.ts`) as a contract, the game's data stays in `src/games/`, and
+whatever composes a harness passes it in, with `NO_AGENT_GAME` as the default.
+The `window.icaro` agent verbs in the web app need the same harness, so moving
+the folder is the freeze's job, not this stage's.
 
 ## UI
 
-The menu is the retained `ClientMenuState` (`game_module.ts:223-232`):
-a cursor, a grab flag, a name, and rows. A row is `ClientMenuRow`
-(`game_module.ts:212-217`): `id`, `label`, `kind`, `value`.
-`a11y_mirror.ts` already renders that as a DOM listbox and moves focus
-with the cursor (`a11y_mirror.ts:8-10`).
+The menu is already retained: `ClientMenuState` (`game_module.ts:223`) holds a
+cursor, a grab flag, a name and rows of `ClientMenuRow` (`game_module.ts:212`:
+`id`, `label`, `kind`, `value`). `a11y_mirror.ts` renders it as a DOM listbox
+that follows the cursor (`a11y_mirror.ts:8-10`), reading it every
+`A11Y_MENU_POLL_MS` (`a11y_mirror.ts:21`) because building it allocates.
 
-`kind` grows `slider`, `pic` and `text`. A slider's `value` is the
-position. A pic's `value` is the picture path. A text row's `value` is
-the string being edited, and the row carries `focus: boolean`. The DOM
-implementation binds those. It does not take `text(x, y)`. That call is
-the Quake 2D command list (`draw2d.ts`), which is the canvas
-implementation of the same state: `GameClient.drawMenu`
-(`game_module.ts:285`) keeps writing quads.
+The port is that state plus input:
 
-Nothing under the future `src/ui/` touches the DOM at import time. The
-mirror stays in `platform/browser`, which is the DOM implementation.
-The Quake 2D implementation is `src/games/shared/menu/` plus
-`draw2d.ts`. Console text stays on the 2D command list. It is not a
-menu row.
+- `kind` gains documented values: `slider` (`value` is the position, with new
+  `min` and `max`), `pic` (`value` is the pak path; the DOM side gets the decoded
+  picture from a loader it is given, not from a URL) and `text` (`value` is the
+  string; new `caret`). The row under `cursor` has focus, so there is no second
+  focus flag.
+- A DOM menu answers with `keydown` (`GameClient.keydown`) and one new call,
+  `menuSelect(row)`, for a pointer. It never calls `text(x, y)`.
+- A DOM menu that replaces the canvas one also needs a change counter on the
+  state, so it can skip building rows when nothing changed.
 
-What moves behind the retained state:
-
-- `src/games/shared/menu/` — fills `ClientMenuState`, including the new
-  kinds.
-- `src/core/draw/gl_screen.ts`, `gl_draw.ts`, `draw2d.ts` — the canvas
-  implementation.
-- `src/platform/browser/a11y_mirror.ts` — the DOM implementation that
-  already exists, extended for slider, pic, text and focus.
+The Quake 2D implementation is `GameClient.drawMenu` (`game_module.ts:285`) over
+the 2D command list; it does not change. Console text stays on that list and is
+not a menu row. The DOM implementation stays in `platform/browser/`, and nothing
+under `ui/` touches the DOM at import time.
 
 ## Audio
 
-The mixer decides what is audible. A device plays clips. WebAudio is one
-device. The clip type is not named `AudioBuffer`: that is the DOM name
-`snd_dma.ts` already uses for `AudioBufferSourceNode`.
+The mixer (`core/sound/`, later `audio/`) picks channels and computes left and
+right gains from the `SoundListener`. The device plays what it is told. It never
+sees the listener. The clip type is not named `AudioBuffer`, which is the DOM
+type.
 
 ```ts
 export interface PcmClip {
-  readonly samples: Float32Array;
+  readonly samples: Float32Array; // mono
   readonly rate: number;
-  /** Sample index to loop from, or -1. Today's Sfx.loopstart. */
+  /** Sample to loop from, or -1 (Sfx loopstart). */
   readonly loopStart: number;
 }
 
 export interface AudioVoice {
-  play(clip: PcmClip, when: number): void;
+  /** Starts clip offset samples in, at the voice's current gains. */
+  play(clip: PcmClip, offset: number): void;
   stop(): void;
   setGain(left: number, right: number): void;
-  /** snd_dma.ts sStartVoice sets source.loop from loopstart (1189-1192). */
-  loop(on: boolean): void;
-  /**
-   * Not set anywhere in src/ today. Builtin #63 changepitch is pfFixme
-   * (pr_cmds.ts:2009). The device exposes it so pitch is not a mixer
-   * change later.
-   */
-  playbackRate(rate: number): void;
+  readonly ended: boolean;
 }
 
 export interface AudioDevice {
-  readonly rate: number;
-  /** snd_dma.ts creates masterGain and sets it from the volume cvar (233-235). */
+  /** False until a user gesture has the device running. */
+  readonly running: boolean;
+  /** One per channel, made with the device. */
+  readonly voices: readonly AudioVoice[];
   setMasterGain(gain: number): void;
-  /**
-   * The underwater bus. snd_dma.ts puts the worklet between masterGain
-   * and the output (279-281). Music does not go through masterGain
-   * (snd_dma.ts:281).
-   */
+  /** 0 (off) to 2, Ironwail's underwater filter. Music bypasses it. */
   setUnderwater(intensity: number): void;
-  /** SoundCallbacks.onUnlockAudio (audio_port.ts:21), inside a user gesture. */
   unlock(): void;
-  /** cd_audio.ts. Looping is the track's looping flag, separate from a voice. */
-  playMusic(url: string, loop: boolean): void;
-  stopMusic(): void;
-  voice(): AudioVoice;
-  /** SoundListener, which today lives in render_port.ts:384-393. */
-  setListener(listener: SoundListener): void;
+  block(): void;
+  unblock(): void;
+  /** Releases what was cached for a clip the sound cache dropped. */
+  release(clip: PcmClip): void;
+  /** Low and high band levels, for gamepad rumble. */
+  readLevels(out: Float32Array): void;
+  dispose(): void;
 }
 ```
 
-`snd_dma.ts` splits. Channel choice and gain stay in `src/core/sound/`.
-Node construction moves to `src/platform/browser/audio/`. A headless host
-uses a device whose `play` discards samples. `headless_host.ts:37` already
-says `sInit` finds no `AudioContext`, so sound stays off. The device must
-not open one.
-
-What moves behind `AudioDevice`:
-
-- The WebAudio half of `snd_dma.ts` (the nodes at `snd_dma.ts:3-5`, the
-  master gain, the underwater worklet).
-- `src/platform/browser/audio/cd_audio.ts` and the worklets — music and
-  the underwater filter.
-- `src/platform/ports/audio_port.ts` — the thin getter. `SoundCallbacks`
-  stay the unlock and block hooks.
+- There is no playback rate. Nothing in `src/` sets one; builtin #63
+  (`changepitch`) is `pfFixme` (`pr_cmds.ts:2009`) and turns an entity, not a
+  sound.
+- Looping comes from the clip (`snd_dma.ts:1189-1192`). The master gain is the
+  `volume` cvar (`snd_dma.ts:233-235`). The underwater worklet sits between it
+  and the output (`snd_dma.ts:279-281`).
+- WebAudio needs a new source node per start. That is per sound, as now, not per
+  frame.
+- The client program's streams and reverbs (`snd_stream.ts`, `snd_reverb.ts`)
+  join the graph through `sOutputNodes` (`snd_dma.ts:109`). Both are WebAudio
+  through and through, so they move to `platform/browser/audio/` with the device
+  and reach the mixer through a small port of their own, shaped in that PR.
+- Music stays behind the existing `AudioDriver` in `audio_port.ts`, implemented
+  by `cd_audio.ts`. The port's `getAudioContext` goes; the browser code shares
+  the context directly.
+- A headless host passes no device, and sound stays off, as now
+  (`headless_host.ts:37`).
 
 ## PRs and gates
 
-The renderer PRs are the five above. Then:
+The [migration plan](structure-migration-plan.md) makes stage 6 a behaviour
+gate, one PR each. So every PR below runs the content sweep
+(`docs/wiki/games.md`), the netplay baseline (`deno task netplay` against
+`docs/netplay-baseline-2026-12.md`) and the browser smoke test, plus what it
+names. All of them aim to keep the pixels; a `tools/bench` checksum that moves is
+explained in the PR.
 
-6. `registerGame`, from compose, with `ClientGame` and the existing
-   content order. No think or touch. Gate: `deno task ci`, and the
-   dedicated server still starts Quake and Icaro. `id1` and `hipnotic`
-   still choose `quake`. No visual change. No bench-checksum change.
-7. Retained menu state grows slider, pic, text and focus. The canvas
-   implementation only. The DOM mirror learns the new kinds in a later
-   PR if the open question below says the in-game menu is DOM. Gate:
-   `deno task ci`, and a browser check of the main menu.
-8. `AudioDevice`. Gate: `deno task ci`, and a browser check that a
-   gunshot, the underwater filter and a music track still play. Headless
-   starts without an `AudioContext`.
+The producers import three (`gl_rmain.ts`, `gl_rsurf.ts`, `gl_mesh.ts`,
+`r_part.ts`, `gl_model_upload.ts`), so the renderer is six PRs. Until the last,
+the backend may still read old state for what has not moved.
+
+| PR | Moves                                                                                             | Also run                                                                       |
+| -- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1  | Particles: `r_part.ts` split, `part_*` to `fx/`, `ParticleSink` off the renderer                  | `deno task ci`; `icaro-browser-check`: rocket trail, rain, a two-view frame    |
+| 2  | Texture and mesh handles: `gl_model_upload.ts` split, `GpuTexture` gone                           | tests for handle disposal; browser check: external textures, a level change    |
+| 3  | World: visibility and lightmap building to the front-end, `WorldDesc` (`gl_rsurf.ts`)             | tests that visibility matches today's on E1M1; browser: water, skybox, stains  |
+| 4  | Instances: alias, sprite and brush (`gl_mesh.ts`), skins, lerp, viewmodel, render keys            | tests of the instance columns; browser: player, monster, weapon, team colours  |
+| 5  | Passes: `gl_rmain.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers      | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1` |
+| 6  | Move the client-facing types to `view_port.ts`, delete `render_port.ts`; add the two folder rules | `deno task layers`; browser check in WebXR if a headset is available           |
+
+Then:
+
+7. `registerGame`, from compose, with the agent field. Tests: the registry, the
+   unknown-name warning; the dedicated server starts Quake and Icaro; `id1` and
+   `hipnotic` choose `quake`.
+8. The menu state's new row fields and `menuSelect`, canvas and mirror. Tests:
+   each menu's rows; browser check of the main menu with the keyboard and touch.
+9. `AudioDevice`. Browser check: a gunshot, a looping ambient, the underwater
+   filter, a music track, a CSQC reverb. A test that a headless start makes no
+   `AudioContext`.
 
 None of these change movement or the protocol.
 
 ## Open questions
 
-- Does the backend batch slots that share a texture, or does the producer
-  hand it batches? `three_batched_mesh.ts` exists because batching is the
-  win. The interface should not force a draw call per slot.
-- Are in-game menus DOM, or only the launcher (`src/platform/browser/intro.ts`),
-  leaving the in-game menu on Quake 2D? The accessibility mirror already
-  renders the in-game menu as DOM either way.
+1. Does the backend batch surfaces from the slot keys, or does the front-end
+   hand it batches? `three_batched_mesh.ts` exists because batching is the win.
+   The interface must not force a draw call per surface.
+2. Are in-game menus DOM, or only the launcher
+   (`src/platform/browser/intro.ts`), leaving the in-game menu on Quake 2D? The
+   accessibility mirror renders the in-game menu as DOM either way.
