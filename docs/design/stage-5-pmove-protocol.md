@@ -19,7 +19,8 @@ Decided 2026-12-12:
 Decided 2026-12-13:
 
 - After `PlayerPreThink`, only id1's two jump writes are undone, as FTEQW
-  does. Its other velocity writes stay.
+  does, and each only when the values show it happened. Its other velocity
+  writes stay.
 - A teleporter's "no backing up" lock works on a pmove step.
 - `PlayerPostThink` runs once per packet, as in QuakeWorld.
 - The movement mode is a per-frame flag, not a hello byte.
@@ -35,8 +36,8 @@ Decided 2026-12-13:
 `playerMove` (`src/core/client/pmove.ts:2453`) is client-only. With
 `pmove.nqphysics` set it runs `pmNQPlayerMove` (`pmove.ts:2298`), a
 client-side copy of one NetQuake player frame that models id1's
-`PlayerPreThink` in TypeScript (`pmove.ts:2341-2360`). `cl_nqpmove`
-(`src/core/client/cl_pred.ts:106`, default `"1"`) picks it.
+`PlayerPreThink` in TypeScript (`pmove.ts:2341-2360`, `pmNQPlayerMove`). The
+cvar `cl_nqpmove` (`src/core/client/cl_pred.ts:106`, default `"1"`) picks it.
 
 The server runs each command through `svRunCmd`
 (`src/core/server/sv_user.ts:768`): `svApplyMove`, then per step
@@ -60,7 +61,7 @@ Read at these commits; line numbers are theirs.
 | id-Software/Quake (`QW/server/`, `QW/client/pmove.c`, `qw-qc/`, `WinQuake/sv_user.c`) | `bf4ac42` |
 | Shpoike/Quakespasm `qsrebase` (`Quake/sv_user.c`, `pr_ext.c`, `pmove.c`, `sv_main.c`) | `4c0c55f` |
 | fte-team/fteqw (`engine/server/sv_user.c`, `pr_cmds.c`)                                | `f09ac7c` |
-| id-Software/quake-rerelease-qc (`quakec/client.qc`, NetQuake's water drag)            | `634eefa` |
+| id-Software/quake-rerelease-qc (`quakec/client.qc`, id1's NetQuake QuakeC)            | `634eefa` |
 
 What each does:
 
@@ -95,9 +96,12 @@ What each does:
   - `pr_no_playerphysics` can switch `SV_PlayerPhysics` off; it defaults to
     `"1"` in builds without legacy support (`pr_cmds.c:78-82`, `1101-1104`).
     We add the same switch, off by default.
-  - Around `PlayerPreThink` FTE restores `teleport_time` and clears
-    `FL_WATERJUMP` (`sv_user.c:7685-7708`), and undoes id1's two velocity
-    writes by their constants, 225 and 270 (`7702-7710`).
+  - Around `PlayerPreThink`, for progs other than QW's (`sv_user.c:7681`,
+    `7700`), FTE restores `teleport_time`, clears `FL_WATERJUMP`
+    (`7685-7708`) and undoes id1's two velocity writes by their constants, 225
+    and 270 (`7702-7710`). We restore `FL_WATERJUMP` to its snapshot instead of
+    clearing it. After the move the two are the same, since the write-back sets
+    the flag from the water jump time; the think in between sees the true state.
 
 ## Where `playerMove` lives
 
@@ -111,7 +115,7 @@ target), so it moves to `src/sim/pmove/`. If stage 1 has not created
 - **Moves:** the QW traces and `playerMove`, the NQ arms (`pmNQ*`) that
   prediction still needs, and the physent types.
 - **Stays client-side:** building physents from packets, mover prediction,
-  and `inputRegisterPort({ movevars })` (`pmove.ts:2515`).
+  and `inputRegisterPort({ movevars })` (`pmove.ts:2515`, `pmoveInit`).
 - **State:** `pmove`, `movevars` and the file's `onground` / `waterlevel`
   variables are module singletons. A listen server, and tests that run both
   ends in one realm, would overwrite each other. The module takes an explicit
@@ -164,7 +168,7 @@ step `svRunCmd` runs:
    `FL_WATERJUMP` bit, and `jumpable` (`FL_JUMPRELEASED` and `FL_ONGROUND`
    both set). Every step also keeps `velocity_x` and `velocity_y` for the
    water drag detection.
-6. `PlayerPreThink`, once.
+6. `PlayerPreThink`, once. Then detect water drag (every step, below).
 7. Test a pmove step again. If `PreThink` left the player ineligible
    (movetype, size, `.customphysics`, a pause), it becomes a non-pmove step
    without acceleration: skip steps 8 and 9 and let `svPhysicsClient`'s switch
@@ -181,6 +185,11 @@ step `svRunCmd` runs:
 
 Every QuakeC call is followed by the checks that exist today
 (`client.active`, `ent.free`).
+
+`svRunCmd`'s antilag window (`svAntilagBegin` / `svAntilagEnd`,
+`sv_user.ts:797`) still wraps all of a move's steps, so a weapon fired from a
+think frame in step 9 is rewound as today. It rewinds QuakeC's traces only, not
+the physents.
 
 ### State mapping
 
@@ -212,12 +221,13 @@ through the move as `pmove.safeorigin` (`pr_ext.c:1903`, `1939`; FTE
 
 The server's origin is not quantised: `nudgePosition` (`pmove.ts:1662`) tries
 the unrounded origin first. The client keeps `pmUnroundOrigin` for wire
-origins (`cl_pred.ts:2053-2057`); the server does not call it.
+origins (`cl_pred.ts:2053-2057`, `clPredictMove`); the server does not call it.
 
 Why it is mapped this way:
 
 - id1's `PlayerJump` sets `button2 = 0` and clears `FL_JUMPRELEASED` when it
-  jumps (`qw-qc/client.qc`; Icaro's `base/qc/client.qc` does the same). A
+  jumps (rerelease `quakec/client.qc:1045-1052`; Icaro's `base/qc/client.qc`
+  does the same). A
   `playerMove` fed from `.button2`, or one that took "held" from
   `FL_JUMPRELEASED` after `PreThink`, would never jump. So the engine owns the
   held state, as QW and FTE do (`client->oldbuttons`, `jump_held`). It reads
@@ -234,30 +244,46 @@ Why it is mapped this way:
 
 ### `PlayerPreThink`'s velocity writes
 
-Only id1's two jump writes are undone, by their constants, as FTEQW does
-(`sv_user.c:7680-7710`). Everything else `PreThink` writes stays, so grappling
-hooks and other mods that set velocity there keep working.
+Only id1's two jump writes are undone. FTEQW does this by their constants
+(`sv_user.c:7680-7710`); we also check that the value shows the write.
+Everything else `PreThink` writes stays, so grappling hooks and other mods that
+set velocity there keep working.
+
+id1's `WaterMove` runs before both jumps (rerelease `client.qc:1206-1222`), so
+they act on a dragged velocity. Call the snapshot `z`, and `b` the value
+`WaterMove` leaves: `f32(z - 0.8 * waterlevel * frametime * z)` when the
+level's drag flag is on (below), `waterlevel` is above 0 and no water jump was
+running, else `z`.
 
 - **Water jump.** `CheckWaterJump` sets `velocity_z` 225 and
-  `teleport_time = time + 2`. If both show after `PreThink`, `velocity_z` goes
-  back to the snapshot (`7702-7704`).
-- **Jump.** Otherwise, if `jumpable` and `FL_JUMPRELEASED` is now clear,
-  `velocity_z -= 270` (`7709-7710`). Icaro's `base/qc` `JUMP_SPEED` is 270 too.
-  FTE tests the two independently; we make them exclusive, because
-  `CheckWaterJump` also clears `FL_JUMPRELEASED` (`qw-qc/client.qc`).
-- `teleport_time` and `FL_WATERJUMP` go back to the snapshot (`7685-7708`).
-  `playerMove` does its own water jump and jump.
-- A mod with another jump speed keeps the difference, as on FTE.
-- NetQuake id1-derived progs also damp velocity in water by
-  `0.8 * waterlevel * frametime` (`quakec/client.qc:1147-1148`; modelled today
-  at `pmove.ts:2341-2350`). QuakeWorld's progs and `base/qc` do not. That write
-  stays on the server, on top of `playerMove`'s water friction; the client
-  predicts it (below).
+  `teleport_time = time + 2` (`client.qc:1174-1176`). If `velocity_z` is 225 and
+  `teleport_time` differs from the snapshot, `velocity_z` goes back to `b`. All
+  three components are then dragged, as on the client. FTE tests
+  `teleport_time > sv.time` (`7702`), which any 225 passes during a
+  teleporter's lock.
+- **Jump.** Otherwise, if `jumpable` and `FL_JUMPRELEASED` is now clear:
+  - `velocity_z` exactly `f32(b + 270)` or `f32(z + 270)`: it goes back to `b`
+    or `z`, and `playerMove` jumps. id1 adds 270 (`client.qc:1052`), as
+    `base/qc`'s `JUMP_SPEED` does.
+  - any other value above 180: the mod jumped with its own speed. It stays, and
+    this step's `oldbuttons` gets the jump bit, so a held button does not jump
+    again on landing.
+  - otherwise nothing is undone, and `playerMove` jumps. QW's `PlayerJump`
+    only clears the flag (`qw-qc/client.qc:758-790`).
+- The two cases are exclusive, unlike FTE's, because `CheckWaterJump` also
+  clears `FL_JUMPRELEASED` (`client.qc:1175`).
+- `teleport_time` and `FL_WATERJUMP` go back to the snapshot. `playerMove` does
+  its own water jump.
+- NetQuake id1-derived progs damp velocity in water by
+  `0.8 * waterlevel * frametime` (`client.qc:1147-1148`; modelled today at
+  `pmove.ts:2341-2350`, `pmNQPlayerMove`). QuakeWorld's progs and `base/qc` do
+  not. That write stays on the server, on top of `playerMove`'s water friction;
+  the client predicts it (below).
 
 ### id1's pause freeze
 
 While `time < pausetime`, `PlayerPreThink` zeroes velocity
-(`qw-qc/client.qc:958-959`). NetQuake accelerates before `PreThink`, so the
+(rerelease `quakec/client.qc:1228-1229`). NetQuake accelerates before `PreThink`, so the
 player stands still. `playerMove` accelerates after it, so keeping the zero is
 not enough: the player would creep at about 45 units a second (14 ms
 commands), as in QW and FTE. So a step with `time < .pausetime` is not a pmove
@@ -274,13 +300,13 @@ commands of a message (`1641-1657`).
 - `svReadClientMove` runs it once after the new moves of a `clc_move`, if any
   of them ran; `svFillMoves` once after its fill. Not for a dropped client or a
   freed edict. The `forcewater` check moves with it
-  (`sv_phys.ts:1320-1332`).
+  (`sv_phys.ts:1320-1332`, `svPhysicsClient`).
 - So `svPhysicsClient` splits: the per-step part ends at the touches.
 - It applies to every path `svRunCmd` runs: pmove, non-pmove and both
   overrides.
 - It sees the last step's `frametime` and buttons. Weapons fire there, so it
   runs inside `svAntilagBegin` / `svAntilagEnd` with the last move's view time
-  (today opened per move, `sv_user.ts:797`).
+  (today opened per move, `sv_user.ts:797`, `svRunCmd`).
 - As in QW: of two impulses in one packet the last wins, an attack pressed and
   released in an earlier move of the packet is missed, and a landing and jump
   inside one packet skips id1's landing check.
@@ -295,20 +321,21 @@ commands of a message (`1641-1657`).
   `angles[1]` today and the client's `ladderAheadOfPlayer` (`pmove.ts:2127`)
   takes a yaw, so the pmove step passes both the same one.
 - **Split length.** The server halves above 100 ms in float
-  (`sv_user.ts:785-788`); the client's QW path halves above 50 ms with
-  `Math.floor` (`cl_pred.ts:1593-1603`). Both use the server's rule, from one
+  (`sv_user.ts:785-788`, `svRunCmd`); the client's QW path halves above 50 ms
+  with `Math.floor` (`cl_pred.ts:1593-1603`, `clPredictUsercmd`). Both use the server's rule, from one
   function.
 - **Jump held on the client.** The QW path stores `cmd.buttons`
-  (`cl_pred.ts:1716`); it must store `pmove.oldbuttons`, as the server does.
+  (`cl_pred.ts:1716`, `clPredictUsercmdStep`); it must store `pmove.oldbuttons`, as the server does.
 - **`maxvelocity`.** The same clamp and NaN check as `svCheckVelocity`,
   including after jump and water jump.
 - **Teleporter lock.** NetQuake ignores backward movement while
   `sv.time < teleport_time` (`WinQuake/sv_user.c` `SV_AirMove`,
-  `sv_user.ts:489`). `playerMove` does the same outside water and ladders while
+  `sv_user.ts:489`, `svAirMove`). `playerMove` does the same outside water and ladders while
   `teleporttime > 0`. The wire already carries it: `PF_TELEPORT`, a byte in
-  10 ms units (`sv_main.ts:2390`, `cl_parse.ts:2061-2063`), read into
+  10 ms units (`sv_main.ts:2390`, `svWritePlayersToClient`;
+  `cl_parse.ts:2061-2063`, `clParsePlayerInfo`), read into
   `pmove.teleporttime`. The client counts it down by each command's `msec`
-  (today on the NQ arm only, `pmove.ts:2459-2464`), so the two sides can end
+  (today on the NQ arm only, `pmove.ts:2459-2464`, `playerMove`), so the two sides can end
   the lock a tick apart, as today.
 - **Movevars.** `svWriteMovevars` (`sv_main.ts:562`) already sends the QW set,
   with `airaccelerate` 0.7, `wateraccelerate` 10, `waterfriction` 1 and
@@ -343,7 +370,7 @@ A total above `wateraccelerate` (10) stops the player reaching wish speed: QW's
 friction fully under water. With id1's drag both lose 6.4 times speed per second
 at level 3. At waist depth it is slicker: 4.27 against NetQuake's 5.6.
 `svCheckMovevars` re-sends it like the other movevars. Mark the waist-depth
-difference for PR 3's play test: swimming and coasting at levels 2 and 3,
+difference for the driver PR's play test: swimming and coasting at levels 2 and 3,
 against today.
 
 ## Physents
@@ -379,8 +406,8 @@ QW. Other players and monsters can still cause prediction error.
 `playerMove`'s `numtouch` covers physents, which are solid. Teleporters,
 items and `trigger_*` are `SOLID_TRIGGER` and never physents. They keep
 today's path: `svLinkEdict(..., true)` calls `svTouchLinks`
-(`src/core/server/world.ts:506`, from `870`), which skips an entity whose
-`touch` is 0 (`world.ts:525`). The predicting client runs no touches.
+(`src/core/server/world.ts:506`, from `svLinkEdict`, `870`), which skips an entity whose
+`touch` is 0 (`world.ts:525`, `svTouchLinks`). The predicting client runs no touches.
 
 Order, after write-back:
 
@@ -401,7 +428,9 @@ Per step, after steps 1, 2 and 4 above (no acceleration):
 
 1. Set the `input_*` globals, then `svCheckVelocity`.
 2. `PlayerPreThink`, **then the player's `svRunThink`** (QSS `sv_user.c:613`,
-   FTE `SV_RunFullQCMovement`).
+   FTE `SV_RunFullQCMovement`). `teleport_time` and `FL_WATERJUMP` are
+   snapshotted and restored around `PreThink`, as on a pmove step. Without this
+   id1's `CheckWaterJump` would leave a 2 s back-move lock.
 3. `SV_RunClientCommand`. Velocity is not restored. No movetype switch.
 4. If the function did not call `runstandardplayerphysics` this step, link
    with triggers. QSS and FTE leave it to the builtin; without this a mod's
@@ -418,13 +447,21 @@ The server has none of this today. It must add:
   `sv_user.c:573-598`). Only CSQC has them (`cl_csqc_input.ts`);
 - the SSQC `runstandardplayerphysics` builtin (#347), for any edict, bots
   included. It runs the same physent build, `playerMove` and write-back, then
-  links and impacts, as QSS's `PF_both_pmove`. Its jump-held, ladder and water
-  jump state are `.pmove_flags` and `teleport_time` as in QSS
-  (`pr_ext.c:1909-1975`), since a mod calls it on entities with no client.
-  Today the server loader does not look up `.pmove_flags`; for a player of a
-  progs without the field, use `client.jumpHeld`. The client builtin
-  (`cl_csqc_input.ts:315`, registered at `470`) follows the same rules,
-  including the ladder test it lacks.
+  links and impacts, as QSS's `PF_both_pmove`. Where it keeps state depends on
+  the edict:
+  - **A client's edict:** as a pmove step. The water jump is
+    `client.waterJumpTime`; `teleport_time` is only the back-move lock and is
+    not written; jump held is `.pmove_flags`, or `client.jumpHeld` for a progs
+    without the field (the server loader does not look it up today).
+  - **Any other edict** (a bot with no client slot): QSS's mapping,
+    `.pmove_flags` and `teleport_time` as `waterjumptime`
+    (`pr_ext.c:1909-1975`), with no teleporter lock.
+
+  The client builtin (`src/core/client/cl_csqc_input.ts:315`,
+  `pfRunstandardplayerphysics`) uses the second mapping for every CSQC entity,
+  as it does today, and gains the ladder test it lacks. CSQC prediction resets
+  an entity to the server's state and reruns commands, so this state must live
+  in fields QuakeC can set; hidden engine state would break the replay.
 
 The client predicts these mods with standard `playerMove`, as FTE and QSS do.
 A mod whose function changes physics mispredicts unless its CSQC matches it,
@@ -450,9 +487,9 @@ player is dead or in noclip.
   `WALK`, `NOCLIP` and `FLY`.
   `PF_NOCLIP` and `PF_FLY` already exist. It is a wire change, so
   `ICARO_REVISION` (`protocol_defs.ts:78`) goes up, and an old client fails the
-  revision check (`cl_parse.ts:599-603`).
+  revision check (`cl_parse.ts:599-603`, `clParseIcaroHello`).
 - The client: `PF_NOPREDICT` or `health <= 0` gives the server's position (the
-  guard at `cl_pred.ts:2035-2037` loses its `nq &&`); `NOCLIP` or `FLY` the NQ
+  guard at `cl_pred.ts:2035-2037`, `clPredictMove`, loses its `nq &&`); `NOCLIP` or `FLY` the NQ
   arms; otherwise `playerMove`.
 - Other players (`clSetUpPlayerPrediction`, `cl_pred.ts:712`) extrapolate
   with `playerMove`, which finds the ground itself; the `pmNQCheckGround` call
@@ -469,7 +506,7 @@ wrong.
 - It stays registered and does nothing, because cvar names are kept
   (AGENTS.md) and it would otherwise print "Unknown command" for a config that
   sets it. It is not archived, so the engine never wrote it to `config.cfg`.
-- Remove its menu row (`src/games/shared/menu/menu_cvars.ts:289`).
+- Remove its menu row (`src/games/shared/menu/menu_cvars.ts:289`, `advancedPages`).
 - CSQC's `runstandardplayerphysics` then runs `playerMove` for `WALK`, which
   matches the server builtin. Update `docs/wiki/quakec.md` and
   `docs/design/csqc-full-design.md`, which name the cvar.
@@ -493,17 +530,21 @@ seen it stays on for the level, so a later hook or push does not switch it off.
 **Override.** `sv_predict_waterdrag`: `-1` (default) detects, `0` never
 predicts the drag, `1` always does. It changes prediction only, never the
 server's movement. A mod the detection misreads sets it from its config or with
-`cvar_set`. PR 3 documents it in `docs/wiki/quakec.md`.
+`cvar_set`. The driver PR documents it in
+`docs/wiki/quakec.md`.
 
 **Send.** `svWriteMovevars` gains `waterdrag`, `0.8` or `0`, and
 `svCheckMovevars` re-sends it when detection or the cvar changes it. It goes in
-PR 3, under that PR's `ICARO_REVISION` bump.
+the driver PR, under that PR's `ICARO_REVISION` bump.
 
 **Apply, on the client only.** The server's movevars keep it `0`, as QuakeC has
-already dragged the velocity. The client's `playerMove` (and CSQC's
-`runstandardplayerphysics`) scales all three velocity components by the same
-formula when `waterlevel` is above 0 and no water jump is running, after the
-first categorize and before the jump, as `PreThink` precedes the move.
+already dragged the velocity. The server drags in `PreThink`, before the move
+reads anything, so the client's `playerMove` (and CSQC's
+`runstandardplayerphysics`) drags before its first categorize, which tests
+`velocity_z > 180`. The water level it needs is the start origin's, so it takes
+it first, from the point-contents half of `pmCatagorizePosition` (a snapshot
+leaves it unknown, `cl_pred.ts:2205`). If that level is above 0 and no water
+jump is running, all three components are scaled by the same formula.
 
 ## Known limits
 
@@ -514,14 +555,20 @@ first categorize and before the jump, as `PreThink` precedes the move.
   only some of the time, mispredicts the rest.
 - Other `PreThink` velocity writes (hooks, pushes) are predicted only if the
   mod's CSQC does it.
+- A mod that jumps at another speed is mispredicted once per jump. At 180 or
+  less, `playerMove` still sees the player on the ground and adds its 270 on
+  top.
+- CSQC's `runstandardplayerphysics` has no teleporter lock, as in QSS. The
+  engine's own prediction has it.
 
 ## Cases that do not run this driver
 
 - A client with `runsMoves` false still goes through `svPhysicsClient` from
   `svPhysics` (`sv_phys.ts:1653-1655`): before its first move of a level
-  (`sv_main.ts:469`), and while single player is paused.
+  (`sv_main.ts:469`, `svSendServerinfo`), and while single player is paused.
 - A `MOVETYPE_WALK` entity that is not a client (a QuakeC walker bot) stays on
-  `svWalkMove` with its own think, ladderless (`sv_phys.ts:1676-1688`). A bot
+  `svWalkMove` with its own think, ladderless (`sv_phys.ts:1676-1688`,
+  `svPhysics`). A bot
   that wants `playerMove` calls the builtin.
 - Filled moves (`svFillMoves`, a lagging client) run the same driver with no
   buttons, as today. The client cannot predict them, as today.
@@ -534,86 +581,119 @@ These still run `PlayerPostThink` once per server frame. `FL_ONGROUND` and
 ## Old demos, playback only
 
 `PROTOCOL_VERSION` is 15, `PROTOCOL_FITZQUAKE` 666, `PROTOCOL_RMQ` 999
-(`protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015 (`:49`). The
-server writes only 1015 (`sv_main.ts:477`). The client's `clParseServerInfo`
+(`src/core/common/protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015
+(`:49`). The server writes only 1015 (`sv_main.ts:477`, `svSendServerinfo`).
+The client's `clParseServerInfo`
 (`cl_parse.ts:702`) accepts all four.
 
 The 15, 666 and 999 readers move to `client/demo/` (not `client/net/`, so a
 demo parser is not a transport). `clFindReader` (`cl_parse.ts:3540-3552`) on a
 socket returns only the Icaro reader; an old hello there is the error an unknown
-version already gets (`cl_parse.ts:739-742`). The demo reader keeps the three
-readers (`cl_parse.ts:3454` on) and the FTE extension words a demo may start
-with (`723-736`).
+version already gets (`cl_parse.ts:739-742`, `clParseServerInfo`). The demo
+reader keeps the three readers (`cl_parse.ts:3454` on, `clReaderNetquake`
+first) and the FTE extension words a demo may start with (`723-736`).
 
 The server has no 15/666/999 send path; the FitzQuake comments in `sv_send.ts`
-describe fields Icaro always writes. `prExtensionGateOpen`
-(`pr_builtins.ts:636-639`) stays, since a demo can set the client VM's
-protocol to an old number. `svProtocolF` (`sv_main.ts:375`) keeps the command,
-reports 1015, and stops offering the old numbers.
+describe fields Icaro always writes.
 
-Recording writes 1015 only. `Client.protocol` (`client.ts:379`) is the demo's
+The old constants stay in `common/protocol_defs.ts`: `prExtensionGateOpen`
+(`src/core/progs/pr_builtins.ts:636-639`) needs them, since a demo can set the
+client VM's protocol to an old number, `svProtocolF`
+(`src/core/server/sv_main.ts:375`) names them, and the demo readers import
+them. `svProtocolF` stays as it is: it reports 1015 and says an old number
+changes nothing.
+
+Recording writes 1015 only. `Client.protocol` (`client.ts:379`, set in the
+constructor) is the demo's
 number during playback and 1015 otherwise.
 
 Eleven test files import the old constants: `protocol_icaro_test.js`,
 `qc_extension_builtins_test.js`, `csqc_test.js`, `cl_parse_test.js`,
 `cl_demo_test.js` and the `cl_csqc_{skel,poly,input,fx,ents,delta}_test.js`
 six. Their socket cases reject the old numbers; their demo cases parse them
-through the playback reader. `sv_main_test.js:1322` checks the `sv_protocol`
-text.
+through the playback reader. `cl_fte_demo_test.js` plays a committed 999 demo
+(`fixtures/qss_midmap.dem`) end to end.
 
 ## PRs and gates
 
-Each behaviour gate is: the content sweep (`docs/wiki/games.md`),
-`deno task netplay` against `docs/netplay-baseline-2026-12.md`, the browser
-smoke test (`deno task smoke`), and the tests named. Each PR records feel
-changes and how `tools/bench` checksums moved.
+Each behaviour gate is: the content sweep (`docs/wiki/games.md`), netplay, the
+browser smoke test (`deno task smoke`), and the tests named. Each PR records
+feel changes and how `tools/bench` checksums moved.
+
+**Netplay passes** when the same cells, run on the parent and on the PR on one
+machine (`docs/netplay-baseline-2026-12.md`, Thresholds), show no cell mean
+worse than the parent's worst run:
+
+- `scenarios/baseline.js`, the `move` cells on `lqdm7` at lag 0 and 100, clean,
+  jitter and bad, at whichever of 20, 60 and 72 Hz it runs them: error p95 and
+  share of acks over 4 units. Today, at lag 100 with jitter or the bad profile,
+  p95 is 0.13 to 0.14 and at most 0.4 % are over 4 units
+  ([netplay](../wiki/netplay.md#open-issues)).
+- `scenarios/movers.js`: mean and p95 per cell.
+- `scenarios/teleport.js`: distance along and across the new facing.
+
+In order:
 
 1. **Explicit state** (mechanical): split the file in place, so the part that
    moves holds no module state and nothing client-only. Gate: same test
    outcomes, count and bench checksums. Tests: `pmove_test.js`,
-   `cl_pred_test.js`, `cl_pred_nq_test.js`.
+   `cl_pred_test.js`, `cl_pred_nq_test.js`, `sv_user_test.js`.
 2. **Move it to `src/sim/pmove/`** (mechanical: a move only, after stage 1,
    while no other PR touches `src/`). Same gate and tests, with `pmove_test.js`
    moved to `tests/sim/`.
-3. **The pmove driver** (behaviour): server physents, state mapping, touches,
-   the `playerMove` changes, `PF_NOPREDICT`, the revision, client obedience
-   and `cl_nqpmove`. One PR, or the client mispredicts. It skips progs that
-   define either override function, which stay on today's path and get
-   `PF_NOPREDICT` until PR 4. Tests, in `sv_user_test.js`, `sv_phys_test.js`,
-   `pmove_test.js` and `cl_pred_test.js`:
-   - from the same float state, client and server origins match exactly over a scripted walk, jump, held jump,
-     water jump, ladder, low gravity, teleport and lift ride, at 14, 60 and
-     120 ms commands, with id1-style and `base/qc` pre-thinks (the water cases
-     with and without QuakeC drag);
+3. **`PlayerPostThink` once per packet** (behaviour). Test, in
+   `sv_user_test.js`: once for a packet of several moves, with the last move's
+   antilag view time.
+4. **One split rule** (behaviour): the server's, from one function. Tests, in
+   `sv_user_test.js` and `cl_pred_test.js`: both sides cut a 60 ms and a 120 ms
+   command into the same steps.
+5. **`sv_waterfriction`, default `1.333`** (behaviour). Test, in
+   `sv_main_test.js`: a change re-sends the movevars. Until the next PR only a
+   `cl_nqpmove 0` client uses it.
+6. **The pmove driver** (behaviour): server physents, state mapping, touches,
+   the `playerMove` changes, water drag prediction, `PF_NOPREDICT`, the
+   revision, client obedience and `cl_nqpmove`. One PR, or the client
+   mispredicts. It looks up `SV_PlayerPhysics` and `SV_RunClientCommand` and
+   leaves a progs that has either on today's path, with `PF_NOPREDICT`, until
+   PR 7. Tests, in `sv_user_test.js`, `sv_phys_test.js`, `pmove_test.js` and
+   `cl_pred_test.js`:
+   - from the same float state, client and server origins match exactly over a
+     scripted walk, jump, held jump, water jump, ladder, low gravity, teleport
+     and lift ride, at 14, 60 and 120 ms commands, with id1-style and `base/qc`
+     pre-thinks (the water cases with and without QuakeC drag);
    - a trigger, an item and a solid button fire once per step; a freed
      toucher stops the list;
    - dead, intermission, noclip and fly steps behave as before;
    - an id1-style pre-think turns drag detection on, `base/qc` leaves it off, a
      hook's velocity write does not turn it off, and `sv_predict_waterdrag`
      forces it either way;
-   - a velocity set in `PreThink` survives; id1's jump and water jump are not
-     applied twice;
+   - a velocity set in `PreThink` survives; a progs that adds 270 and a
+     `qw-qc` style one that adds nothing each jump exactly once, the former
+     also at `waterlevel` 1 with drag; a 225 written during a teleporter lock
+     is not undone;
    - `.pausetime` holds the player still; the teleporter lock stops backward
      movement on both sides;
-   - `PlayerPostThink` runs once for a packet of several moves, with the last
-     move's antilag view time;
    - a walker bot and a `runsMoves` false client are unchanged.
 
-   The play test compares swimming against today and settles
-   `sv_waterfriction`.
-
+   `sv_user_test.js:180` (a noclip frame) and `cl_pred_test.js:1630` (a ladder
+   walk) set `pmove.nqphysics`; the second moves to the new ladder branch. The
+   play test compares swimming against today and settles `sv_waterfriction`.
    The content sweep must include each mod's grapple and ladders.
-4. **Overrides** (behaviour): the lookups, SSQC `input_*`, builtin #347,
-   `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start predicting. Tests, in
-   `sv_user_test.js` and `qc_extension_builtins_test.js`: call order including
-   the think; triggers once with and without the builtin; write-back of
-   `groundentity` and `watertype`; `SV_PlayerPhysics` replaces acceleration
-   and the player still moves; `pr_no_playerphysics 1` gives the pmove step.
-5. **Demo readers** (behaviour): move them to `client/demo/`, refuse the old
-   numbers on a socket. Independent of 1-4. Gate: netplay, smoke, content
-   sweep, the eleven test files, and playback of LibreQuake's `demo1.dem`
-   (protocol 15) and `demo3.dem` (999) from `deno task fetch-data`, plus id1's
-   attract demos with registered data kept outside git. No demo file is added.
-   No 666 demo is in the gate; its reader is covered by `cl_parse_test.js`
-   cases only.
-   Server checksums do not move.
+7. **Overrides** (behaviour): SSQC `input_*`, builtin #347,
+   `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start
+   predicting. Tests, in `sv_user_test.js` and
+   `qc_extension_builtins_test.js`: call order including the think; triggers
+   once with and without the builtin; write-back of `groundentity` and
+   `watertype`; an override mod through a teleporter keeps the lock and starts
+   no water jump; `SV_PlayerPhysics` replaces acceleration and the player
+   still moves; `pr_no_playerphysics 1` gives the pmove step.
+8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
+   no other PR touches `src/`). Same test outcomes, count and bench checksums.
+9. **Refuse the old numbers on a socket** (behaviour). Gate: netplay, smoke,
+   content sweep, the eleven test files, `cl_fte_demo_test.js`, and playback of
+   LibreQuake's `demo1.dem` (protocol 15) and `demo3.dem` (999) from
+   `deno task fetch-data`, plus id1's attract demos with registered data kept
+   outside git. No demo file is added. No 666 demo is in the gate; its reader
+   is covered by `cl_parse_test.js` cases only. Server checksums do not move.
+
+PRs 8 and 9 do not depend on 1 to 7.
