@@ -1,3 +1,5 @@
+// Origin: Icaro
+//
 // MCP over HTTP for the play server (agent_mcp.ts, `--http`): the MCP
 // specification's Streamable HTTP transport, 2025 revisions. Web-only
 // addition: no C counterpart.

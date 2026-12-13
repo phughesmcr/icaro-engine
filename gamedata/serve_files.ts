@@ -1,3 +1,5 @@
+// Origin: Icaro
+//
 // Request paths and loose-file listings for the Vite dev and preview servers
 // (vite.config.ts). The Electron host used to share this policy; it is archived
 // on archive/desktop-electron. No network access.

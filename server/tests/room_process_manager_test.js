@@ -1,12 +1,10 @@
-// server/room_process_manager.ts: room status lines and the room processes.
+// server/room_process_manager.ts: the room processes.
 
 import { assert, assertEqual, assertJson } from "../../tests/support/assert.js";
 import { parseCreateConfig } from "../../lobby/lobby_requests.ts";
 import { GD_PAK } from "../../gamedata/game_data.ts";
 import {
   createLineSplitter,
-  formatRoomStatusLine,
-  parseRoomStatusLine,
   RoomManager_CleanupIdleRooms,
   RoomManager_CreateRoom,
   RoomManager_GetRoom,
@@ -28,51 +26,6 @@ Deno.test("line splitter handles split lines and split UTF-8", () => {
   assertJson(lines, ["first line", "second é\u{1F600} line"], "lines");
   splitter.flush();
   assertJson(lines, ["first line", "second é\u{1F600} line", "third"], "lines");
-});
-
-Deno.test("status lines need the prefix at line start and the right nonce", () => {
-  const nonce = "abc123";
-  const line = formatRoomStatusLine(nonce, { players: 3, active: true });
-  assertJson(parseRoomStatusLine(line, nonce), {
-    players: 3,
-    active: true,
-  }, "parseRoomStatusLine(line, nonce)");
-  assertEqual(
-    parseRoomStatusLine(line, "other"),
-    null,
-    'parseRoomStatusLine(line, "other")',
-  );
-  assertEqual(
-    parseRoomStatusLine("Client x " + line, nonce),
-    null,
-    'parseRoomStatusLine("Client x " + line, nonce)',
-  );
-  assertEqual(
-    parseRoomStatusLine(
-      '@@ICARO_STATUS abc123 {"players":-1,"active":true}',
-      nonce,
-    ),
-    null,
-    'parseRoomStatusLine(\'@@ICARO_STATUS abc123 {"players":-1,"active":true}\', nonce)',
-  );
-  assertEqual(
-    parseRoomStatusLine(
-      '@@ICARO_STATUS abc123 {"players":1.5,"active":true}',
-      nonce,
-    ),
-    null,
-    'parseRoomStatusLine(\'@@ICARO_STATUS abc123 {"players":1.5,"active":true}\', nonce)',
-  );
-  assertEqual(
-    parseRoomStatusLine('@@ICARO_STATUS abc123 {"players":1}', nonce),
-    null,
-    "parseRoomStatusLine('@@ICARO_STATUS abc123 {\"players\":1}', nonce)",
-  );
-  assertEqual(
-    parseRoomStatusLine("@@ICARO_STATUS abc123 not json", nonce),
-    null,
-    'parseRoomStatusLine("@@ICARO_STATUS abc123 not json", nonce)',
-  );
 });
 
 // Spawns a fake room server and drives it through a temp file, so it needs

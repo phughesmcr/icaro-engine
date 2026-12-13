@@ -114,10 +114,7 @@ import {
   WS_Shutdown,
 } from "./net_websocket_server.ts";
 import { netFreeQSocket, netNewQSocket } from "../src/core/net/net_qsocket.ts";
-import {
-  formatRoomStatusLine,
-  ROOM_STATUS_INTERVAL_S,
-} from "./room_process_manager.ts";
+import { formatRoomStatusLine, ROOM_STATUS_INTERVAL_S } from "./room_status.ts";
 import { conDebugStart } from "../src/core/console/con_debug.ts";
 import { conDebugRegisterPort } from "../src/platform/ports/condebug_port.ts";
 import { consoleLogOpen } from "../gamedata/console_log.ts";

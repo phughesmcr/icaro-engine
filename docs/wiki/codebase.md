@@ -36,6 +36,13 @@ TypeScript names, one area per PR.
 
 `cd_audio.ts` keeps its file name.
 
+## Freeze
+
+The layout freeze has a path map and does not apply it. One row per file
+under `src/`, `server/`, `lobby/`, `web/`, `gamedata/` and `base/` is in
+[tools/migrate](../../tools/migrate/README.md). `src/platform/desktop/` is
+removed by the desktop archive, not given a new home.
+
 ## Rules for a refactor
 
 - A new check is a behaviour change. One that rejects content `dev` accepts

@@ -611,6 +611,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   options), shared by the room manager and `../lobby/lobby_rtc.ts`
 - `room_process_manager.ts` — Spawns, monitors, and cleans up isolated
   `game_server.ts` room processes (ports `4434`–`4443`)
+- `room_status.ts` — The status line a room writes and the room manager reads
 - `game_server.ts` — Dedicated game server running the full Quake VM, physics,
   and protocol from `../src/`
 - `net_webtransport_server.ts` — Deno WebTransport server network driver
@@ -697,6 +698,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../lobby/tests/lobby_server_test.js` — Lobby tests
 - `tests/room_config_test.js` — Room settings sanitiser tests
 - `tests/room_process_manager_test.js` — Room-manager tests
+- `tests/room_status_test.js` — Status-line tests
   (`deno task test` from the repository root). The room-process tests need run
   access to `server/tests/fixtures/fake_room_server.sh`, write access and the
   `FAKE_ROOM_*` env vars (the task grants them), and are skipped without them.

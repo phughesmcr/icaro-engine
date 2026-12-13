@@ -1,3 +1,5 @@
+// Origin: Icaro
+//
 // The game data the repository's own code runs on when nobody names other
 // data (web-only, no C counterpart): the tests, the benchmarks in
 // tools/bench/, the headless host (src/app/headless_host.ts) and the agent MCP

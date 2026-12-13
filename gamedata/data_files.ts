@@ -1,3 +1,5 @@
+// Origin: Icaro
+//
 // Which file of the game data folder (data_dir.ts) answers a URL the browser
 // asks for under /static/ (web-only, no C counterpart). The Vite dev and
 // preview servers use it (vite.config.ts).
