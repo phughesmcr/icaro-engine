@@ -258,7 +258,7 @@ Deno.test("sw: routes each kind of request", () => {
       "network",
     ],
     [
-      SCOPE + "static/vendor/zip.js-2.25.0/zip-module.wasm",
+      SCOPE + "static/vendor/zip.js-2.25.1/zip-module.wasm",
       undefined,
       "network",
     ],

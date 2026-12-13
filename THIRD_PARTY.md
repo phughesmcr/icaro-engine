@@ -204,12 +204,12 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
 - **nipplejs 1.0.4.** The touch move stick. Licence:
   [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
-- **zip.js 2.25.0** (`zip-core-external.min.js`, and `zip-module.wasm` for
+- **zip.js 2.25.1** (`zip-core-external.min.js`, and `zip-module.wasm` for
   browsers that can't inflate natively). Unpacks LibreQuake's download; imported
   only when a download is unpacked. Licence:
-  [BSD 3-clause](vendor/zip.js-2.25.0/LICENSE). The wasm is built from
+  [BSD 3-clause](vendor/zip.js-2.25.1/LICENSE). The wasm is built from
   [zlib-streams](https://github.com/gildas-lormeau/zlib-streams):
-  [BSD 3-clause, zlib and Chromium's BSD licence](vendor/zip.js-2.25.0/LICENSE-zlib-streams).
+  [BSD 3-clause, zlib and Chromium's BSD licence](vendor/zip.js-2.25.1/LICENSE-zlib-streams).
   **Not confirmed:** which commit zip.js built it from. Source:
   [gildas-lormeau/zip.js](https://github.com/gildas-lormeau/zip.js).
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an

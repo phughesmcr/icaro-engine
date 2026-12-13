@@ -357,8 +357,8 @@
     }
   },
   "remote": {
-    "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js": "d67a5754897c6f08f60015b7bdb60a837c709c96f2f04e2f750465a348213f8d",
-    "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-web-worker.js": "176f5edcda68347df4d7c9208bfd111083224d7508e35660b55f87f7b9e23046"
+    "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.1/dist/zip-core-external.min.js": "9ffd6739809dd4ee1ad1249720ccbd14ced9e6589d278ba973d31535d310ae77",
+    "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.1/dist/zip-web-worker.js": "176f5edcda68347df4d7c9208bfd111083224d7508e35660b55f87f7b9e23046"
   },
   "workspace": {
     "dependencies": [
