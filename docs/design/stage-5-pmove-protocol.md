@@ -232,10 +232,11 @@ Why it is mapped this way:
   `FL_JUMPRELEASED` after `PreThink`, would never jump. So the engine owns the
   held state, as QW and FTE do (`client->oldbuttons`, `jump_held`). It reads
   `FL_JUMPRELEASED` only to see that QuakeC jumped, and never writes it.
-- **Deliberate deviation from QSS and FTE:** `teleport_time` is never read as
-  `waterjumptime`. They derive one from the other against server time, which
-  advances per frame while commands advance by their own `msec`. It is read
-  only for the teleporter lock.
+- **Deliberate deviation from QSS and FTE:** a client's `teleport_time` is
+  never read as `waterjumptime`. They derive one from the other against server
+  time, which advances per frame while commands advance by their own `msec`. It
+  is read only for the teleporter lock. Edicts with no client keep QSS's
+  mapping in builtin #347 (below).
 - A step that does not run `playerMove` sets `jumpHeld` to the command's jump
   bit and `waterJumpTime` to 0, on both sides, so a button held through death
   does not jump on respawn. Both reset on spawn and level change. Neither
@@ -265,10 +266,11 @@ running, else `z`.
   - `velocity_z` exactly `f32(b + 270)` or `f32(z + 270)`: it goes back to `b`
     or `z`, and `playerMove` jumps. id1 adds 270 (`client.qc:1052`), as
     `base/qc`'s `JUMP_SPEED` does.
-  - any other value above 180: the mod jumped with its own speed. It stays, and
-    this step's `oldbuttons` gets the jump bit, so a held button does not jump
-    again on landing.
-  - otherwise nothing is undone, and `playerMove` jumps. QW's `PlayerJump`
+  - any other rise above `b`: the mod jumped with its own speed, which it
+    keeps, as on FTE. Above 180 the value stays, and this step's `oldbuttons`
+    gets the jump bit, so a held button does not jump again on landing. At 180
+    or less 270 is subtracted, and `playerMove`'s jump adds it back.
+  - no rise: nothing is undone, and `playerMove` jumps. QW's `PlayerJump`
     only clears the flag (`qw-qc/client.qc:758-790`).
 - The two cases are exclusive, unlike FTE's, because `CheckWaterJump` also
   clears `FL_JUMPRELEASED` (`client.qc:1175`).
@@ -459,7 +461,8 @@ The server has none of this today. It must add:
 
   The client builtin (`src/core/client/cl_csqc_input.ts:315`,
   `pfRunstandardplayerphysics`) uses the second mapping for every CSQC entity,
-  as it does today, and gains the ladder test it lacks. CSQC prediction resets
+  as today's read of `teleport_time` does, and gains the write-back and the
+  ladder test it lacks. CSQC prediction resets
   an entity to the server's state and reruns commands, so this state must live
   in fields QuakeC can set; hidden engine state would break the replay.
 
@@ -523,7 +526,7 @@ it always.
 a water jump, compare `velocity_x` and `velocity_y` with the values kept before
 it. The drag is on if both equal, bit for bit, what
 `v - 0.8 * waterlevel * frametime * v` gives in float32 (the arithmetic at
-`pmove.ts:2343-2349`), and they were not both zero. `velocity_z` is not
+`pmove.ts:2343-2349`, `pmNQPlayerMove`), and they were not both zero. `velocity_z` is not
 compared: swimming up overwrites it (`quakec/client.qc` `PlayerJump`). Once
 seen it stays on for the level, so a later hook or push does not switch it off.
 
@@ -543,7 +546,7 @@ reads anything, so the client's `playerMove` (and CSQC's
 `runstandardplayerphysics`) drags before its first categorize, which tests
 `velocity_z > 180`. The water level it needs is the start origin's, so it takes
 it first, from the point-contents half of `pmCatagorizePosition` (a snapshot
-leaves it unknown, `cl_pred.ts:2205`). If that level is above 0 and no water
+leaves it unknown, `cl_pred.ts:2205`, `clSetServerState`). If that level is above 0 and no water
 jump is running, all three components are scaled by the same formula.
 
 ## Known limits
@@ -555,9 +558,7 @@ jump is running, all three components are scaled by the same formula.
   only some of the time, mispredicts the rest.
 - Other `PreThink` velocity writes (hooks, pushes) are predicted only if the
   mod's CSQC does it.
-- A mod that jumps at another speed is mispredicted once per jump. At 180 or
-  less, `playerMove` still sees the player on the ground and adds its 270 on
-  top.
+- A mod that jumps at another speed is mispredicted once per jump.
 - CSQC's `runstandardplayerphysics` has no teleporter lock, as in QSS. The
   engine's own prediction has it.
 
@@ -630,9 +631,10 @@ worse than the parent's worst run:
   p95 is 0.13 to 0.14 and at most 0.4 % are over 4 units
   ([netplay](../wiki/netplay.md#open-issues)).
 - `scenarios/movers.js`: mean and p95 per cell.
-- `scenarios/teleport.js`: distance along and across the new facing.
+- `scenarios/teleport.js`: distance along the new facing (shorter is worse) and
+  across it (longer is worse).
 
-In order:
+In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
 
 1. **Explicit state** (mechanical): split the file in place, so the part that
    moves holds no module state and nothing client-only. Gate: same test
