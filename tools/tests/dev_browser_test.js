@@ -1,13 +1,16 @@
 // The developer tools' browser backend (tools/dev/browser_backend.js), the
 // parts that need no browser: what ICARO_URL and open() it refuses, where
-// shot writes, and the runner's flags. Sessions in a browser are checked by
-// hand (tools/dev/README.md).
+// shot writes, and the runner's flags. One test starts the session's Vite
+// server. A Chromium session is checked by hand (tools/dev/README.md).
+
+import { fileURLToPath } from "node:url";
 
 import {
   assert,
   assertJson,
   assertThrows,
 } from "../../tests/support/assert.js";
+import { dev_backend } from "../dev/session.ts";
 import {
   Dev_BrowserOptions,
   Dev_CheckMounted,
@@ -194,4 +197,48 @@ Deno.test("dev browser: the page must mount the base's pak and the game", () => 
     () => Dev_CheckMounted(["static/icaro/id1"], "icaro", null),
     /did not mount static\/icaro\/id1\/pak0\.pak/,
   );
+});
+
+/** Runs the backend's --server mode, which starts a session's Vite, on ref */
+async function startsServer(ref, timeout) {
+  const root = new URL("../../", import.meta.url);
+  const dir = await Deno.makeTempDir({ prefix: "icaro-dev-browser-" });
+  try {
+    const { command, args } = dev_backend("browser", dir, root);
+    assert(command === Deno.execPath(), command);
+    assert(args[0] === "run" && args[1] === "-A", args.join(" "));
+    assert(
+      args[2].replaceAll("\\", "/").endsWith("/tools/dev/browser_backend.js"),
+      args[2],
+    );
+    const out = await new Deno.Command(command, {
+      args: [...args, "--server", ...(ref === null ? [] : [ref])],
+      cwd: fileURLToPath(root),
+      stdout: "piped",
+      stderr: "piped",
+      signal: AbortSignal.timeout(timeout),
+    }).output();
+    const stdout = new TextDecoder().decode(out.stdout);
+    const stderr = new TextDecoder().decode(out.stderr);
+    assert(out.success === true, stderr + stdout);
+    const line = stdout.trim().split("\n").at(-1) ?? "";
+    const reply = JSON.parse(line);
+    assert(reply.ok === true, line);
+    assert(reply.result.status === 200, line);
+    assert(
+      reply.result.origin.startsWith("http://127.0.0.1:"),
+      reply.result.origin,
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
+
+Deno.test("dev browser: a session starts its server", async () => {
+  await startsServer(null, 90_000);
+});
+
+// HEAD, which a shallow CI checkout has; the export installs its own modules
+Deno.test("dev browser: a session with a ref starts its server", async () => {
+  await startsServer("HEAD", 300_000);
 });

@@ -6,9 +6,6 @@
 *
 !deno.json
 !deno.lock
-# Both stages copy it so --frozen-lockfile matches deno.lock. The lock records
-# this package's npm dependencies, and nothing from it is installed.
-!package.json
 !server/
 !src/
 !gamedata/

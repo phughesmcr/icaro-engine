@@ -124,7 +124,7 @@ repository root.
 Vite 8 (Rolldown, `vite.config.ts`) bundles `src/app/main.ts`, what it imports from
 `src/` (Workers and AudioWorklets included) and the libraries in
 `web/static/vendor/` and `node_modules/three` into content-hashed files in
-`dist/assets/`. Run `npm ci` once first; `package-lock.json` pins Vite and
+`dist/assets/`. Run `deno install` once first; `deno.json` pins Vite and
 three. `deno task serve` runs Vite's dev server on the unbundled modules.
 
 - **No import map.** The source `web/index.html` keeps its import map as the list of
@@ -155,7 +155,7 @@ deno task client-build
 ```
 
 ```bash
-cd web/worker && npx wrangler deploy
+cd web/worker && deno task wrangler deploy
 ```
 
 Each deploy uploads only files that changed. Players get the new version on
