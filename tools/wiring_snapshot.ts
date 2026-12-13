@@ -63,14 +63,6 @@ const ROOTS: Readonly<Record<string, Root>> = {
   intro: { path: "apps/web/src/intro.ts" },
 };
 
-/** Entry modules that only a worklet or a Worker can evaluate. */
-const ENTRY_ONLY = new Set([
-  "src/platform/browser/audio/mixer_worklet.ts",
-  "src/platform/browser/audio/reverb_worklet.ts",
-  "src/platform/browser/clock_worker.ts",
-  "src/platform/browser/loose_opfs_worker.ts",
-]);
-
 type Module = Record<string, unknown>;
 
 /** [name, module, read]: one record, list or slot that wiring writes. */
@@ -185,7 +177,7 @@ function sourceFiles(dir = "src/"): string[] {
     const path = dir + entry.name;
     if (entry.isDirectory) out.push(...sourceFiles(path + "/"));
     else if (
-      path.endsWith(".ts") && !path.endsWith(".d.ts") && !ENTRY_ONLY.has(path)
+      path.endsWith(".ts") && !path.endsWith(".d.ts")
     ) out.push(path);
   }
   return out.sort();
