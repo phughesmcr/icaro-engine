@@ -25,8 +25,10 @@ Decided 2026-12-13:
 - The movement mode is a per-frame flag, not a hello byte.
 - `pr_no_playerphysics` can switch `SV_PlayerPhysics` off.
 - A resized (crouching) player is not predicted, for now.
-
-Water friction's default is still open (below).
+- The client predicts id1's QuakeC water drag. The server detects it, and a
+  cvar can force it on or off.
+- `sv_waterfriction` defaults to `1.333`; a play test judges the difference at
+  waist depth.
 
 ## Today
 
@@ -160,7 +162,8 @@ step `svRunCmd` runs:
    `spawnbeforethinks` with `knowntoqc` false.
 5. **Snapshot**, pmove steps only: `velocity_z`, `teleport_time`, the
    `FL_WATERJUMP` bit, and `jumpable` (`FL_JUMPRELEASED` and `FL_ONGROUND`
-   both set).
+   both set). Every step also keeps `velocity_x` and `velocity_y` for the
+   water drag detection.
 6. `PlayerPreThink`, once.
 7. Test a pmove step again. If `PreThink` left the player ineligible
    (movetype, size, `.customphysics`, a pause), it becomes a non-pmove step
@@ -248,7 +251,8 @@ hooks and other mods that set velocity there keep working.
 - NetQuake id1-derived progs also damp velocity in water by
   `0.8 * waterlevel * frametime` (`quakec/client.qc:1147-1148`; modelled today
   at `pmove.ts:2341-2350`). QuakeWorld's progs and `base/qc` do not. That write
-  stays on the server, on top of `playerMove`'s water friction.
+  stays on the server, on top of `playerMove`'s water friction; the client
+  predicts it (below).
 
 ### id1's pause freeze
 
@@ -335,10 +339,12 @@ NetQuake id1-derived progs add 0.8 per level in `PreThink` under every column.
 A total above `wateraccelerate` (10) stops the player reaching wish speed: QW's
 4 with that drag is 14.4 at level 3, about 70% of it.
 
-**Proposed: `sv_waterfriction`, QW's name, default `1.333`,** which gives
-NetQuake's friction fully under water and less than NetQuake's at waist depth.
-`svCheckMovevars` re-sends it like the other movevars. Mark for a play test:
-swimming and coasting at levels 2 and 3, against today.
+**`sv_waterfriction`, QW's name, defaults to `1.333`,** which gives NetQuake's
+friction fully under water. With id1's drag both lose 6.4 times speed per second
+at level 3. At waist depth it is slicker: 4.27 against NetQuake's 5.6.
+`svCheckMovevars` re-sends it like the other movevars. Mark the waist-depth
+difference for PR 3's play test: swimming and coasting at levels 2 and 3,
+against today.
 
 ## Physents
 
@@ -470,14 +476,42 @@ wrong.
 - `tests/core/client/cl_pred_nq_test.js` keeps its `FLY` / `NOCLIP` cases;
   its walk cases move to `playerMove`.
 
+### Predicting QuakeC water drag
+
+id1's `WaterMove` runs inside `PlayerPreThink`, which the client never runs, so
+the server tells the client whether to apply it. Today's default client applies
+it always.
+
+**Detect.** After any step's `PlayerPreThink` with `waterlevel` above 0, outside
+a water jump, compare `velocity_x` and `velocity_y` with the values kept before
+it. The drag is on if both equal, bit for bit, what
+`v - 0.8 * waterlevel * frametime * v` gives in float32 (the arithmetic at
+`pmove.ts:2343-2349`), and they were not both zero. `velocity_z` is not
+compared: swimming up overwrites it (`quakec/client.qc` `PlayerJump`). Once
+seen it stays on for the level, so a later hook or push does not switch it off.
+
+**Override.** `sv_predict_waterdrag`: `-1` (default) detects, `0` never
+predicts the drag, `1` always does. It changes prediction only, never the
+server's movement. A mod the detection misreads sets it from its config or with
+`cvar_set`. PR 3 documents it in `docs/wiki/quakec.md`.
+
+**Send.** `svWriteMovevars` gains `waterdrag`, `0.8` or `0`, and
+`svCheckMovevars` re-sends it when detection or the cvar changes it. It goes in
+PR 3, under that PR's `ICARO_REVISION` bump.
+
+**Apply, on the client only.** The server's movevars keep it `0`, as QuakeC has
+already dragged the velocity. The client's `playerMove` (and CSQC's
+`runstandardplayerphysics`) scales all three velocity components by the same
+formula when `waterlevel` is above 0 and no water jump is running, after the
+first categorize and before the jump, as `PreThink` precedes the move.
+
 ## Known limits
 
 - A player a mod resizes (crouching) keeps NetQuake's traces and is not
   predicted, for now.
-- QuakeC water drag is not predicted. Today's default client models it, so
-  coasting in water gets more correction for NetQuake id1-derived progs (2.4
-  times speed per second unmodelled at level 3). The client cannot know whether
-  the server's progs has it.
+- Water drag prediction knows id1's formula only. It is not predicted until the
+  server has seen it once in a level. A progs that drags only some players, or
+  only some of the time, mispredicts the rest.
 - Other `PreThink` velocity writes (hooks, pushes) are predicted only if the
   mod's CSQC does it.
 
@@ -550,10 +584,13 @@ changes and how `tools/bench` checksums moved.
    - from the same float state, client and server origins match exactly over a scripted walk, jump, held jump,
      water jump, ladder, low gravity, teleport and lift ride, at 14, 60 and
      120 ms commands, with id1-style and `base/qc` pre-thinks (the water cases
-     without QuakeC drag);
+     with and without QuakeC drag);
    - a trigger, an item and a solid button fire once per step; a freed
      toucher stops the list;
    - dead, intermission, noclip and fly steps behave as before;
+   - an id1-style pre-think turns drag detection on, `base/qc` leaves it off, a
+     hook's velocity write does not turn it off, and `sv_predict_waterdrag`
+     forces it either way;
    - a velocity set in `PreThink` survives; id1's jump and water jump are not
      applied twice;
    - `.pausetime` holds the player still; the teleporter lock stops backward
@@ -580,10 +617,3 @@ changes and how `tools/bench` checksums moved.
    No 666 demo is in the gate; its reader is covered by `cl_parse_test.js`
    cases only.
    Server checksums do not move.
-
-## Open questions for the owner
-
-1. `sv_waterfriction`'s default: `1.333` is proposed from the numbers above, to
-   be confirmed in PR 3's play test.
-2. If that play test shows corrections when coasting in water, should the
-   client model id1's water drag again?
