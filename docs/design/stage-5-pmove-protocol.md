@@ -609,7 +609,7 @@ constructor) is the demo's
 number during playback and 1015 otherwise.
 
 Eleven test files import the old constants: `protocol_icaro_test.js`,
-`qc_extension_builtins_test.js`, `csqc_test.js`, `cl_parse_test.js`,
+`qc_extension_builtins_test.js`, `cl_csqc_test.js`, `cl_parse_test.js`,
 `demo_test.js` and the `cl_csqc_{skel,poly,input,fx,ents,delta}_test.js`
 six. Their socket cases reject the old numbers; their demo cases parse them
 through the playback reader. `cl_fte_demo_test.js` plays a committed 999 demo
