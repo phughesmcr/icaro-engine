@@ -92,8 +92,8 @@ export const LAYERS = {
   "server/room_status.ts": "core",
   "server/session_slots.ts": "platform",
   "lobby/turnstile.ts": "app",
-  // names rogue, so not core
-  "server/room_config.ts": "app",
+  // names rogue, so a game module
+  "server/room_config.ts": "game",
 };
 
 /** Directory prefixes under src/ that map directly to a layer, longest first. */

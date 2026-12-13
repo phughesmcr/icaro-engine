@@ -1,3 +1,5 @@
+// Origin: Icaro
+//
 // MCP server for agents: plays Quake headless (src/app/headless_host.ts) and
 // exposes the agent API of src/core/agent/agent.ts (window.icaro in the
 // browser) as MCP

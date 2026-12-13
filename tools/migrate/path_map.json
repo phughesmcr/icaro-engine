@@ -1414,6 +1414,11 @@
     "reason": "A game. It registers at runtime and owns its content rules."
   },
   {
+    "from": "server/room_config.ts",
+    "to": "src/games/shared/room_config.ts",
+    "reason": "Room limits, validation and join codes: what a room request may say. The room server and both lobbies read it, and it uses no Deno API. Its game options name a mission pack, so it sits with the other room rules in games/shared/."
+  },
+  {
     "from": "src/games/shared/room_rules.ts",
     "to": "src/games/shared/room_rules.ts",
     "reason": "A game. It registers at runtime and owns its content rules."
@@ -1538,11 +1543,6 @@
     "from": "src/core/common/protocol_defs.ts",
     "to": "src/net/protocol/protocol_defs.ts",
     "reason": "Protocol numbers shared by the client, the room and the lobby. The review's net/protocol/."
-  },
-  {
-    "from": "server/room_config.ts",
-    "to": "src/net/protocol/room_config.ts",
-    "reason": "Room limits, validation and join codes: what a room request may say. The room server and both lobbies read it, and it uses no Deno API, so it sits with the lobby's wire types. It keeps the app layer, since Room_IsRogue names a mission pack."
   },
   {
     "from": "server/room_status.ts",
@@ -2524,7 +2524,7 @@
   },
   {
     "from": "src/core/progs/pr_mem.ts",
-    "to": "src/vm/builtins/memory.ts",
+    "to": "src/vm/builtins/memalloc.ts",
     "reason": "FTE's memory builtins (memalloc and the rest)."
   },
   {

@@ -409,7 +409,7 @@ const DEST: Record<string, string> = {
   "src/app/server_worker_protocol.ts": "src/host/server_worker_protocol.ts",
   "server/client_address.ts": "src/platform/deno/client_address.ts",
   "server/quic_listen.ts": "src/platform/deno/quic_listen.ts",
-  "server/room_config.ts": "src/net/protocol/room_config.ts",
+  "server/room_config.ts": "src/games/shared/room_config.ts",
   "server/room_process_manager.ts": "apps/lobby/room_process_manager.ts",
   "server/session_slots.ts": "src/platform/session_slots.ts",
   "server/room_status.ts": "src/net/protocol/room_status.ts",
@@ -417,7 +417,7 @@ const DEST: Record<string, string> = {
     "apps/lobby/tests/room_process_manager_test.js",
   "server/tests/fixtures/fake_room_server.sh":
     "apps/lobby/tests/fixtures/fake_room_server.sh",
-  "src/core/progs/pr_mem.ts": "src/vm/builtins/memory.ts",
+  "src/core/progs/pr_mem.ts": "src/vm/builtins/memalloc.ts",
 };
 
 const REASON: Record<string, string> = {
@@ -456,7 +456,7 @@ const REASON: Record<string, string> = {
   "server/quic_listen.ts":
     "QUIC listening. The room server and the lobby both use it.",
   "server/room_config.ts":
-    "Room limits, validation and join codes: what a room request may say. The room server and both lobbies read it, and it uses no Deno API, so it sits with the lobby's wire types. It keeps the app layer, since Room_IsRogue names a mission pack.",
+    "Room limits, validation and join codes: what a room request may say. The room server and both lobbies read it, and it uses no Deno API. Its game options name a mission pack, so it sits with the other room rules in games/shared/.",
   "server/room_process_manager.ts":
     "Spawns and watches room processes. Only the lobby imports it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path.",
   "server/session_slots.ts":

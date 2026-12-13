@@ -48,7 +48,7 @@ Homes that need saying:
 - **`src/util/`**: the shared-utility layer: CRC, digests, MD4 and the
   tokenizer. They import nothing outside it. In `LAYERS` it is a `core` row.
 - **`src/platform/deno/`** holds Deno drivers. What both the lobby and the room
-  server read but is no driver sits lower: `net/protocol/room_config.ts`,
+  server read but is no driver sits lower: `games/shared/room_config.ts`,
   `net/protocol/room_status.ts` (the status line, split out of the room process
   manager) and `platform/session_slots.ts`. The manager itself is only the lobby's, in
   `apps/lobby/`.
@@ -115,7 +115,10 @@ change.
 `barrel.ts` reads which module each `export … from` line of `common.ts` names,
 and points every importer there: static imports and re-exports, namespace
 imports and `await import()`. A namespace read from two modules becomes one
-local per module. It stops on a use it cannot follow. `comInit` and
+local per module. Where a test or bench passes an `await import()` result on
+whole, it gets every module the barrel offered, merged into one object: tidy
+`sv_user_test.js` and `net_bench.js` by hand. It stops on any other use it
+cannot follow. `comInit` and
 `comCheckRegistered` stay in `host/engine_init.ts`. The dry run prints how many
 files it changed. The barrel also loaded
 `msg.ts` and `com_args.ts`, which register ports as they load. The engine's own
