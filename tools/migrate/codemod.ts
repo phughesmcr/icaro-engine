@@ -287,6 +287,20 @@ function patch(path: string, text: string): string {
   return out;
 }
 
+/**
+ * The lockfile names each workspace member by its folder, and the room image
+ * installs with --frozen-lockfile. Only those keys change.
+ */
+function lockMembers(text: string, mover: Mover): string {
+  const members = Object.keys(JSON.parse(text).workspace?.members ?? {});
+  const at = text.indexOf('"members": {');
+  let tail = text.slice(at);
+  for (const name of members) {
+    tail = tail.replace(`"${name}": {`, () => `"${mover.path(name)}": {`);
+  }
+  return at === -1 ? text : text.slice(0, at) + tail;
+}
+
 /** Applies `rows` to the git checkout at `root`. */
 export async function applyMap(
   root: string,
@@ -326,6 +340,11 @@ export async function applyMap(
     }
     out = patch(path, out);
     if (out !== text) writes.set(path, out);
+  }
+  if (files.includes("deno.lock")) {
+    const lock = await Deno.readTextFile(join(root, "deno.lock"));
+    const out = lockMembers(lock, mover);
+    if (out !== lock) writes.set("deno.lock", out);
   }
   for (const [path, text] of writes) {
     await Deno.writeTextFile(join(root, path), text);

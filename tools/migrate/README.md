@@ -106,8 +106,9 @@ The codemod:
 - makes the edits in `patches.ts`, failing if one no longer matches
 - formats what it changed
 
-It leaves `docs/`, `*.md`, `web/static/`, `base/qc/`, fixtures, `deno.lock` and
-`tools/layer_baseline.txt` as they are.
+It leaves `docs/`, `*.md`, `web/static/`, `base/qc/`, fixtures and
+`tools/layer_baseline.txt` as they are. In `deno.lock` it renames only the
+workspace member.
 
 `patches.ts` also widens two rules in `tools/layer_graph.js`, so that what
 moved from `src/` keeps them: `apps/web/src/` and `apps/headless/dev/` may
