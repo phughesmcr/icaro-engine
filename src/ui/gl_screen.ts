@@ -87,12 +87,8 @@ import { scr_viewsize, scrState } from "./screen_state.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { conState } from "../console/console_state.ts";
 import { keyState } from "../console/keys/key_state.ts";
-import {
-  inputRegisterPort,
-  key_console,
-  key_game,
-  key_message,
-} from "../platform/ports/input_port.ts";
+import { inputRegisterPort } from "../platform/ports/input_port.ts";
+import { key_console, key_game, key_message } from "../platform/key_codes.ts";
 import { SIGNONS } from "../host/client_port.ts";
 
 // GL SCREEN STATE

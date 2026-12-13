@@ -15,7 +15,7 @@ import {
   K_RIGHTARROW,
   K_TAB,
   K_UPARROW,
-} from "../../../src/platform/ports/input_port.ts";
+} from "../../../src/platform/key_codes.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import type { Model } from "../../../src/sim/model/types.ts";

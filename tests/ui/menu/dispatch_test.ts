@@ -6,7 +6,7 @@ import { assert, assertEqual } from "../../support/assert.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
 
 const keys = await import("../../../src/console/keys/keys.ts");
-const inputPort = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 const { keybindings, keyStringToKeynum } = await import(
   "../../../src/console/keys/tables.ts"
 );
@@ -89,7 +89,7 @@ function setUp() {
 
 function tearDown() {
   state.menuState.mState = state.m_none;
-  state.setKeyDest(inputPort.key_game);
+  state.setKeyDest(keyCodes.key_game);
 }
 
 Deno.test("shared menus draw the game's pictures and go back to its menus", () => {
@@ -97,12 +97,12 @@ Deno.test("shared menus draw the game's pictures and go back to its menus", () =
   try {
     options.mMenuOptionsF();
     assertEqual(drawn(), "my/plaque,my/options", "options");
-    dispatch.mKeydown(inputPort.K_ESCAPE);
+    dispatch.mKeydown(keyCodes.K_ESCAPE);
     assertEqual(opened.join(), "main", "options' parent");
 
     save.mMenuLoadF();
     assertEqual(drawn(), "my/load", "load");
-    dispatch.mKeydown(inputPort.K_ESCAPE);
+    dispatch.mKeydown(keyCodes.K_ESCAPE);
     assertEqual(opened.join(), "main,load's parent", "load's parent");
 
     multiplayer.mMenuMultiPlayerF();
@@ -122,7 +122,7 @@ Deno.test("the keys menu lists the game's commands, however few", () => {
       "rows",
     );
     // a list shorter than the screen doesn't scroll
-    dispatch.mKeydown(inputPort.K_MWHEELDOWN);
+    dispatch.mKeydown(keyCodes.K_MWHEELDOWN);
     assertEqual(dispatch.mMenuRowAt(20, 48), 0, "first row");
     assertEqual(dispatch.mMenuRowAt(20, 56), 1, "second row");
     assertEqual(dispatch.mMenuRowAt(20, 64), -1, "below the list");
@@ -139,10 +139,10 @@ Deno.test("the game options menu offers the game's levels", () => {
     gameoptions.mMenuGameOptionsF();
     dispatch.mDraw();
     assertEqual(gameoptions.mStartLevel().name, "m1", "first level");
-    for (let i = 0; i < 8; i++) dispatch.mKeydown(inputPort.K_DOWNARROW);
-    dispatch.mKeydown(inputPort.K_RIGHTARROW);
+    for (let i = 0; i < 8; i++) dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    dispatch.mKeydown(keyCodes.K_RIGHTARROW);
     assertEqual(gameoptions.mStartLevel().name, "m2", "next level");
-    dispatch.mKeydown(inputPort.K_RIGHTARROW);
+    dispatch.mKeydown(keyCodes.K_RIGHTARROW);
     assertEqual(gameoptions.mStartLevel().name, "m1", "wraps");
   } finally {
     tearDown();
@@ -152,10 +152,10 @@ Deno.test("the game options menu offers the game's levels", () => {
 Deno.test("a menu the game has no screen for does nothing", () => {
   setUp();
   try {
-    state.setKeyDest(inputPort.key_menu);
+    state.setKeyDest(keyCodes.key_menu);
     state.menuState.mState = state.m_help;
     dispatch.mDraw();
-    dispatch.mKeydown(inputPort.K_ENTER);
+    dispatch.mKeydown(keyCodes.K_ENTER);
     assertEqual(dispatch.mMenuRowAt(20, 48), -1, "no row");
     assert(dispatch.mMenuRows() === null, "no rows as text");
     assertEqual(dispatch.mAgentState().cursor, -1, "no cursor");
@@ -172,7 +172,7 @@ Deno.test("binding a pad button takes _ALT with the modifier held, and the modif
   const names = ["LSHOULDER", "ABUTTON", "ABUTTON_ALT", "q"];
   const saved = names.map((name) => keybindings[key(name)]);
   const grab = (...pressed) => {
-    dispatch.mKeydown(inputPort.K_ENTER);
+    dispatch.mKeydown(keyCodes.K_ENTER);
     for (const name of pressed) keys.keyEvent(key(name), true);
     cmd.cbufExecute();
     for (const name of pressed) keys.keyEvent(key(name), false);
@@ -183,14 +183,14 @@ Deno.test("binding a pad button takes _ALT with the modifier held, and the modif
   try {
     for (const name of names) keys.keySetBinding(key(name), "");
     menuKeys.mMenuKeysF();
-    dispatch.mKeydown(inputPort.K_DOWNARROW); // the modifier row
+    dispatch.mKeydown(keyCodes.K_DOWNARROW); // the modifier row
     grab("q");
     assert(state.menuState.bindGrab, "a keyboard key is not taken");
-    dispatch.mKeydown(inputPort.K_ESCAPE);
+    dispatch.mKeydown(keyCodes.K_ESCAPE);
     grab("LSHOULDER");
     assertEqual(bound("LSHOULDER"), "+altmodifier");
 
-    dispatch.mKeydown(inputPort.K_UPARROW); // fire
+    dispatch.mKeydown(keyCodes.K_UPARROW); // fire
     grab("LSHOULDER", "ABUTTON");
     assertEqual(bound("LSHOULDER"), "+altmodifier", "the modifier stays");
     assertEqual(bound("ABUTTON_ALT"), "+attack", "with the modifier held");

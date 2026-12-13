@@ -39,7 +39,7 @@ import {
   key_game,
   key_menu,
   key_message,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { createKeyState, type KeyState } from "./key_state.ts";
 import {
   createKeyTables,

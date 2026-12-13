@@ -12,7 +12,8 @@ import {
   sysPrintf,
   urlCfgMapPathIsSafe,
 } from "../platform/sys.ts";
-import { inputRegisterPort, key_game } from "../platform/ports/input_port.ts";
+import { inputRegisterPort } from "../platform/ports/input_port.ts";
+import { key_game } from "../platform/key_codes.ts";
 import {
   storageGetSetting,
   storageListSettingKeys,

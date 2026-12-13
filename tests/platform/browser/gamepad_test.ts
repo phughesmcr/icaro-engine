@@ -13,7 +13,7 @@ const { inputPort } = await import(
 );
 const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
-const input_port_ns = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/server/host_frame.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const { cl } = await import("../../../src/client/session.ts");
@@ -76,7 +76,7 @@ function withPad(settings, fn) {
   const saved = {};
 
   try {
-    keyState.keyDest = input_port_ns.key_game;
+    keyState.keyDest = keyCodes.key_game;
     hostTiming.hostFrametime = 1;
     for (const name of Object.keys(JOY_CVARS)) {
       saved[name] = cvar.cvarFindVar(name).string;
@@ -319,7 +319,7 @@ function withPadAndSound(fn) {
     const volume = cvar.cvarFindVar("volume");
     savedVolume = volume.string;
     cvar.cvarSet("volume", "0.7");
-    keyState.keyDest = input_port_ns.key_game;
+    keyState.keyDest = keyCodes.key_game;
     const ctx = FakeContext.last;
     // one frame: 60 ms of audio and wall clock
     const frame = () => {
@@ -698,7 +698,7 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
   try {
     withPad({}, () => {
       inputPort.keyEvent = (key, down) => down && sent.push(key);
-      keyState.keyDest = input_port_ns.key_menu;
+      keyState.keyDest = keyCodes.key_menu;
       assertEqual(tap(0), name("ENTER"), "A moves the menu");
       inputPort.menuBindGrab = () => true;
       assertEqual(tap(0), name("ABUTTON"), "A");

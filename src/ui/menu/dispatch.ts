@@ -15,8 +15,8 @@ import {
   keySetModalYes,
 } from "../../console/keys/keys.ts";
 import { localServer } from "../../host/local_server.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import {
-  inputRegisterPort,
   K_DOWNARROW,
   K_ESCAPE,
   K_LEFTARROW,
@@ -32,7 +32,7 @@ import {
   key_console,
   key_game,
   key_menu,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { _vid, mMenuCanvasScale, scr_menuscale } from "./draw.ts";
 import { type MenuGame, menuGame, setMenuGame } from "./game.ts";
 import {

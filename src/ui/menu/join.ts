@@ -13,7 +13,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { sysPageURL } from "../../platform/sys.ts";
 import {
   mDrawCharacter,

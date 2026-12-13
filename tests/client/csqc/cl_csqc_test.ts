@@ -176,7 +176,7 @@ import {
   key_console,
   key_game,
   key_menu,
-} from "../../../src/platform/ports/input_port.ts";
+} from "../../../src/platform/key_codes.ts";
 import {
   KEY_BINDMAPS,
   keybindings,

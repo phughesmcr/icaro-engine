@@ -28,10 +28,7 @@ import {
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { netCanSendMessage } from "../../../src/net/net_main.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
-import {
-  K_DOWNARROW,
-  K_ENTER,
-} from "../../../src/platform/ports/input_port.ts";
+import { K_DOWNARROW, K_ENTER } from "../../../src/platform/key_codes.ts";
 import { FL_MONSTER, sv } from "../../../src/host/server_defs.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
 import { MOVE_NORMAL, svMoveInto, Trace } from "../../../src/server/world.ts";

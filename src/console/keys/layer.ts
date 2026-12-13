@@ -10,7 +10,7 @@
  * @module
  */
 
-import { K_ESCAPE } from "../../platform/ports/input_port.ts";
+import { K_ESCAPE } from "../../platform/key_codes.ts";
 
 /**
  * True for a bind the program's layer must never cover: the commands that open

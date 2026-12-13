@@ -40,7 +40,7 @@ import {
   K_MWHEELUP,
   K_PGDN,
   K_PGUP,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { keyQCToNative } from "../../console/keys/qc.ts";
 import {
   OFS_PARM0,

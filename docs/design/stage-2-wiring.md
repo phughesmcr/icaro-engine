@@ -22,7 +22,7 @@ are included.
 | The plan says | Today |
 | --- | --- |
 | `serverContext` | `src/host/services.ts`, filled by seven other modules |
-| `input_port` | `src/platform/ports/input_port.ts` |
+| `input_port` | `src/platform/ports/input_port.ts`; its key and client-event constants are in `src/platform/key_codes.ts` |
 | `r_bind` | `src/platform/ports/scene_bind.ts` (`rBound`) |
 | register-on-import | the `*RegisterPort` calls, plus [other forms](#other-import-time-wiring) |
 

@@ -139,12 +139,12 @@ import {
   d8to24table,
   vidRegisterContextRestoredHook,
 } from "../../platform/vid_state.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import {
   CSIE_KEYDOWN,
   CSIE_KEYUP,
   CSIE_MOUSEABS,
-  inputRegisterPort,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import type { Entity } from "../../sim/engine_defs.ts";
 import { comBlockChecksum } from "../../util/mdfour.ts";
 import { msgWriteByte, msgWriteString } from "../../net/msg_io.ts";

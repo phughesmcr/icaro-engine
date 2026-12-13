@@ -4,12 +4,11 @@
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 
 import { URL_SAFE } from "../trust.ts";
+import { inputPort, inputRegisterDriver } from "../ports/input_port.ts";
 import {
   CSIE_MOUSEABS,
   CSIE_MOUSEDELTA,
   gamepadAltKey,
-  inputPort,
-  inputRegisterDriver,
   K_ABUTTON,
   K_ALT,
   K_BACKSPACE,
@@ -71,7 +70,7 @@ import {
   K_YBUTTON,
   key_game,
   key_menu,
-} from "../ports/input_port.ts";
+} from "../key_codes.ts";
 import { audioPort } from "../ports/audio_port.ts";
 import { type CvarDesc, vidState } from "../vid_state.ts";
 import {

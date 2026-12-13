@@ -130,7 +130,7 @@ import {
   K_XBUTTON_ALT,
   K_YBUTTON,
   K_YBUTTON_ALT,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 
 /** Maximum length (in bytes, including prompt and NUL terminator) of a console line. */
 export const MAXCMDLINE = 256;

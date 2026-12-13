@@ -419,9 +419,7 @@ Deno.test("touch_layout switches profiles", () => {
 
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrows don't", async () => {
   const keys = await import("../../../../src/console/keys/keys.ts");
-  const inputPort = await import(
-    "../../../../src/platform/ports/input_port.ts"
-  );
+  const keyCodes = await import("../../../../src/platform/key_codes.ts");
   const menu = await import("../../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
     "../../../../src/ui/menu/dispatch.ts"
@@ -446,9 +444,9 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     // Options row 14 opens Touch Controls
     cmd.cmdExecuteString("menu_options");
     for (let i = 0; i < 64 && menu_dispatch.mAgentState().cursor !== 14; i++) {
-      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     assertEqual(
       menuState.mState,
       menu_state_ns.m_touch,
@@ -462,10 +460,10 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     }
     let row = -1;
     for (let i = 0; i < 64 && row < 0; i++) {
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       cmd.cbufExecute();
       if (opened > 0) row = menu_dispatch.mAgentState().cursor;
-      else menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      else menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
     assertEqual(opened, 1, "a row opens the editor");
     assertEqual(
@@ -473,8 +471,8 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
       menu_state_ns.m_touch,
       "still in Touch Controls",
     );
-    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
-    menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
+    menu_dispatch.mKeydown(keyCodes.K_LEFTARROW);
+    menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
     cmd.cbufExecute();
     assertEqual(opened, 1, "arrows don't open it");
     assertEqual(
@@ -482,14 +480,14 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
       row,
       "arrows don't move the row",
     );
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     cmd.cbufExecute();
     assertEqual(opened, 2, "Enter opens it again");
   } finally {
     for (const [name, value] of savedCvars) {
       if (cvar.cvarVariableString(name) !== value) cvar.cvarSet(name, value);
     }
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });

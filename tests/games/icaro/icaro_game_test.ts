@@ -36,14 +36,14 @@ import { OP_ADD_F, OP_DONE } from "../../../src/vm/opcodes.ts";
 import { clQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { sv, svs } from "../../../src/host/server_defs.ts";
+import { inputPort } from "../../../src/platform/ports/input_port.ts";
 import {
-  inputPort,
   K_DOWNARROW,
   K_ENTER,
   K_ESCAPE,
   key_game,
   key_menu,
-} from "../../../src/platform/ports/input_port.ts";
+} from "../../../src/platform/key_codes.ts";
 import {
   agentAttach,
   agentDetach,

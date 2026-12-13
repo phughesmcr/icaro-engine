@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { KeyDest } from "../../platform/ports/input_port.ts";
+import type { KeyDest } from "../../platform/key_codes.ts";
 
 /** Key and line-edit state owned by `keys.ts` (`WinQuake/keys.h` globals). */
 export interface KeyState {

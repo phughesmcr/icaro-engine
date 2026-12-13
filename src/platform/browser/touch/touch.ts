@@ -15,6 +15,10 @@ import type { JoystickManager, NippleJS } from "nipplejs";
 import {
   inputPort,
   inputRegisterDriver,
+  type KButtonLike,
+  makeCvarDesc,
+} from "../../ports/input_port.ts";
+import {
   K_BACKSPACE,
   K_DOWNARROW,
   K_ENTER,
@@ -22,9 +26,7 @@ import {
   K_LEFTARROW,
   K_RIGHTARROW,
   K_UPARROW,
-  type KButtonLike,
-  makeCvarDesc,
-} from "../../ports/input_port.ts";
+} from "../../key_codes.ts";
 import { storageHasSetting } from "../../ports/storage_port.ts";
 import { vidIsTouchPrimary } from "../video.ts";
 import {
