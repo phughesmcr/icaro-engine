@@ -134,8 +134,9 @@ today (`pr_edict.ts`). The interpreter reads the block from the array
 A `new Edict(i, entityfields)` on its own keeps a private buffer and stays
 outside any table: a test that builds a table uses `prAllocEdicts`.
 `tools/bench/qcvm_bench.js` needs no edit, nor does a test whose table stays
-within its `count` (58 `prAllocEdicts` calls in 19 test files); one that grows
-past it passes a capacity.
+within its `count`; one that grows past it passes a capacity. Miski's smallest
+world is 8 slots (`MIN_WORLD_CAPACITY`), so the world and block take
+`max(capacity, 8)` for the smaller test tables.
 
 ### The interpreter (PR 3)
 
@@ -187,9 +188,8 @@ one of them out and zero it. So `prAllocEdicts` puts the world on the array
 beside the block, and `edSyncSlots` calls `createAt` for every slot below
 `numEdicts` that is neither free nor live. Map spawn and the CSQC load use it for
 the world and client slots, and so does a test that sets `numEdicts` itself.
-`onCreate` zeroes the row, so it runs before any field is written. Of the test
-files that call `prAllocEdicts`, two also allocate or spawn
-(`protocol_icaro_test.js`, `pr_edict_test.js`).
+`onCreate` zeroes the row, so it runs before any field is written. PR 2 finds
+the tests that need it by running them.
 
 id's `ED_ClearEdict` zeroes all `entityfields` words
 (`WinQuake/pr_edict.c:72`), so a row fill is the whole clear.
