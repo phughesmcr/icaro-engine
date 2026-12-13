@@ -112,11 +112,11 @@ storagePort.comSetUserPaks: fs/game_files#comSetUserPaks
 storagePort.conPrintf: console/console#conPrintf
 storagePort.cbufAddText: console/cmd#cbufAddText
 storagePort.cmdAddCommand: console/cmd#cmdAddCommand
-storagePort.getKeyDest: inline ce7c3964
+storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: inline fecdb814
-storagePort.gameDirs: inline add85123
+storagePort.configKey: server/host_frame#hostConfigKey
+storagePort.gameDirs: server/host_frame#hostGameDirs
 userdataDriver.keepDemo: platform/browser/userdata#udKeepDemo
 userdataDriver.openStore: platform/browser/userdata#udOpenStore
 uriPort.origin: inline 37e69885
@@ -321,11 +321,11 @@ storagePort.comSetUserPaks: fs/game_files#comSetUserPaks
 storagePort.conPrintf: console/console#conPrintf
 storagePort.cbufAddText: console/cmd#cbufAddText
 storagePort.cmdAddCommand: console/cmd#cmdAddCommand
-storagePort.getKeyDest: inline ce7c3964
+storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: inline fecdb814
-storagePort.gameDirs: inline add85123
+storagePort.configKey: server/host_frame#hostConfigKey
+storagePort.gameDirs: server/host_frame#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -501,11 +501,11 @@ storagePort.comSetUserPaks: fs/game_files#comSetUserPaks
 storagePort.conPrintf: console/console#conPrintf
 storagePort.cbufAddText: console/cmd#cbufAddText
 storagePort.cmdAddCommand: console/cmd#cmdAddCommand
-storagePort.getKeyDest: inline ce7c3964
+storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: inline fecdb814
-storagePort.gameDirs: inline add85123
+storagePort.configKey: server/host_frame#hostConfigKey
+storagePort.gameDirs: server/host_frame#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -681,11 +681,11 @@ storagePort.comSetUserPaks: fs/game_files#comSetUserPaks
 storagePort.conPrintf: console/console#conPrintf
 storagePort.cbufAddText: console/cmd#cbufAddText
 storagePort.cmdAddCommand: console/cmd#cmdAddCommand
-storagePort.getKeyDest: inline ce7c3964
+storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: inline fecdb814
-storagePort.gameDirs: inline add85123
+storagePort.configKey: server/host_frame#hostConfigKey
+storagePort.gameDirs: server/host_frame#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -861,11 +861,11 @@ storagePort.comSetUserPaks: fs/game_files#comSetUserPaks
 storagePort.conPrintf: console/console#conPrintf
 storagePort.cbufAddText: console/cmd#cbufAddText
 storagePort.cmdAddCommand: console/cmd#cmdAddCommand
-storagePort.getKeyDest: inline ce7c3964
+storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: inline fecdb814
-storagePort.gameDirs: inline add85123
+storagePort.configKey: server/host_frame#hostConfigKey
+storagePort.gameDirs: server/host_frame#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -1066,8 +1066,8 @@ storagePort.keyWriteBindings: default
 storagePort.cvarWriteVariables: default
 storagePort.configKey: default
 storagePort.gameDirs: default
-userdataDriver.keepDemo: platform/browser/userdata#udKeepDemo
-userdataDriver.openStore: platform/browser/userdata#udOpenStore
+userdataDriver.keepDemo: default
+userdataDriver.openStore: default
 uriPort.origin: default
 uriPort.request: default
 shellPort.setClipboard: default
@@ -1239,8 +1239,8 @@ storagePort.keyWriteBindings: default
 storagePort.cvarWriteVariables: default
 storagePort.configKey: default
 storagePort.gameDirs: default
-userdataDriver.keepDemo: platform/browser/userdata#udKeepDemo
-userdataDriver.openStore: platform/browser/userdata#udOpenStore
+userdataDriver.keepDemo: default
+userdataDriver.openStore: default
 uriPort.origin: default
 uriPort.request: default
 shellPort.setClipboard: default

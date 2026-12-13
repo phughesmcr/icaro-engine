@@ -10,7 +10,6 @@
 
 import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import { hostHiddenRegisterPort } from "../platform/ports/host_hidden_port.ts";
-import { storageRegisterPort } from "../platform/ports/userdata_port.ts";
 import type { ConExternals } from "./console_host.ts";
 import { conDebugStart } from "./debug.ts";
 import { defaultConsole } from "./console_system.ts";
@@ -182,10 +181,6 @@ export function conNotifyBox(text: string): void {
 inputRegisterPort({
   conPrintf,
   conSetNotifyTop,
-});
-
-storageRegisterPort({
-  conPrintf,
 });
 
 hostHiddenRegisterPort({

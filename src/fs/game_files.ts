@@ -19,7 +19,6 @@ import {
   pakTakePrefetched,
 } from "../platform/pak_prefetch.ts";
 import { comGameDirIsValid, sysError, sysPrintf } from "../platform/sys.ts";
-import { storageRegisterPort } from "../platform/ports/userdata_port.ts";
 import { comCheckParm } from "../console/args.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { conPrintf } from "../console/print.ts";
@@ -357,10 +356,4 @@ export function comAddPakSequence(
 audioRegisterPort({
   gameDirPakFile: comGameDirPakFile,
   gameDirHasLoose: comGameDirHasLoose,
-});
-
-storageRegisterPort({
-  comAddVirtualFile,
-  comSetUserFiles,
-  comSetUserPaks,
 });

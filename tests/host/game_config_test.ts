@@ -40,6 +40,10 @@ const menu_dispatch = await import(
   "../../src/ui/menu/dispatch.ts"
 );
 const { TC_BindClient } = await import("../support/client_bind.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 
 print.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();

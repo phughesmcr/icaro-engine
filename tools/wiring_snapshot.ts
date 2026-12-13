@@ -37,8 +37,11 @@ interface Root {
 const ROOTS: Readonly<Record<string, Root>> = {
   page: {
     path: "apps/web/src/engine_start.ts",
-    compose: async () =>
-      (await import("../apps/web/src/compose.ts")).composePage(null),
+    compose: async () => {
+      const page = await import("../apps/web/src/compose.ts");
+      page.composePagePorts();
+      page.composePage(null);
+    },
   },
   worker: {
     path: "apps/web/src/server_worker.ts",

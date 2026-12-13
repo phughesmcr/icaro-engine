@@ -51,6 +51,10 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 // hostPauseF reads cls through the ClientHost hostInit installs
 TC_BindClientHost({ clStopPlayback: demo.clStopPlayback });
 print.conSetPrintFunctions(

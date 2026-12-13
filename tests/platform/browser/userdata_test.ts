@@ -35,6 +35,7 @@ import {
   udPlayOptions,
   udReadPakNames,
   udSaveSlot,
+  userdataDriver,
 } from "../../../src/platform/browser/userdata.ts";
 import {
   storageGetStoreOpener,
@@ -43,8 +44,10 @@ import {
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
+import { noClientPorts, wireServerPorts } from "../../../src/wire/server.ts";
 
 productsSet(quakeProducts);
+wireServerPorts({ ...noClientPorts, userdata: userdataDriver });
 
 // A pack of entries [ name, string or Uint8Array ]: header, bodies, directory
 function makePak(entries) {
