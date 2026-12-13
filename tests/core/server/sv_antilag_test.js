@@ -11,18 +11,20 @@ async function setup() {
     _setup = (async () => {
       const { TD_WithBasePak } = await import("../../support/test_data.js");
       const { headlessInit, headlessMap } = await import(
-        "../../../src/app/headless_host.ts"
+        "../../../apps/headless/host.ts"
       );
-      const { contentGame } = await import("../../../src/app/client_games.ts");
+      const { contentGame } = await import(
+        "../../../src/games/client_registry.ts"
+      );
       await TD_WithBasePak((pak) =>
         headlessInit(contentGame, { pak, argv: ["-listen", "4"] })
       );
       await headlessMap("start");
       return {
-        ...await import("../../../src/core/server/sv_antilag.ts"),
-        ...await import("../../../src/core/server/world.ts"),
-        ...await import("../../../src/core/server/server.ts"),
-        ...await import("../../../src/core/common/engine_defs.ts"),
+        ...await import("../../../src/server/antilag.ts"),
+        ...await import("../../../src/server/world.ts"),
+        ...await import("../../../src/host/server_defs.ts"),
+        ...await import("../../../src/sim/engine_defs.ts"),
       };
     })();
   }
@@ -41,7 +43,7 @@ async function withPlayers(fn) {
   const s = await setup();
   const { sv, svs } = s;
   assert(svs.maxclients >= 2, "players " + svs.maxclients);
-  const { prGetString } = await import("../../../src/core/progs/progs.ts");
+  const { prGetString } = await import("../../../src/vm/progs.ts");
   let start = null;
   for (let i = 1; i < sv.numEdicts; i++) {
     const e = sv.edicts[i];
@@ -226,11 +228,11 @@ Deno.test("a player that isn't solid now isn't hit where it was", async () => {
 
 Deno.test("a view time older than the acknowledged snapshot allows is held to the window", async () => {
   const { svAntilagClampViewtime, ANTILAG_NONE } = await import(
-    "../../../src/core/server/sv_antilag.ts"
+    "../../../src/server/antilag.ts"
   );
-  const { Client } = await import("../../../src/core/server/server.ts");
+  const { Client } = await import("../../../src/host/server_defs.ts");
   const { CL_INTERP_RATIO_MAX } = await import(
-    "../../../src/core/common/protocol_defs.ts"
+    "../../../src/net/protocol/protocol_defs.ts"
   );
   const client = new Client();
   assertEqual(svAntilagClampViewtime(client, 3), 3, "no acknowledgement yet");
@@ -248,11 +250,11 @@ Deno.test("a view time older than the acknowledged snapshot allows is held to th
 
 Deno.test("an acknowledgement records its snapshot's send time and the interval before it", async () => {
   const { svAntilagNoteAck } = await import(
-    "../../../src/core/server/sv_antilag.ts"
+    "../../../src/server/antilag.ts"
   );
-  const { Client } = await import("../../../src/core/server/server.ts");
+  const { Client } = await import("../../../src/host/server_defs.ts");
   const { PE_UPDATE_MASK } = await import(
-    "../../../src/core/common/protocol_defs.ts"
+    "../../../src/net/protocol/protocol_defs.ts"
   );
   const client = new Client();
   for (let seq = 0; seq < 300; seq++) {

@@ -1,14 +1,11 @@
 // cl_parse.ts: server messages (achievements, lazily loaded maps).
 import { assert, assertEqual } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
-import {
-  MSG_COORD_INT32_8,
-  msgState,
-} from "../../../src/core/common/msg_state.ts";
+import { MSG_COORD_INT32_8, msgState } from "../../../src/net/msg_state.ts";
 import { withSound } from "../../support/fake_audio.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const {
   clCancelMapWait,
   clClearStuffText,
@@ -18,37 +15,42 @@ const {
   clParseStaticSound,
   clIcaro,
   clSetProtocol,
-} = await import("../../../src/core/client/cl_parse.ts");
-const { clEntityNum } = await import("../../../src/core/client/cl_slots.ts");
-const { cl, cls } = await import("../../../src/core/client/client.ts");
+} = await import("../../../src/client/net/cl_parse.ts");
+const { clEntityNum } = await import("../../../src/client/slots.ts");
+const { cl, cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
-const net = await import("../../../src/core/net/net.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
+const net = await import("../../../src/net/socket.ts");
+const net_framing = await import("../../../src/net/framing.ts");
 const { smallMap, writeMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const common = await import("../../../src/core/common/common.ts");
-const engine_defs = await import("../../../src/core/common/engine_defs.ts");
-const protocol_defs = await import("../../../src/core/common/protocol_defs.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msg = await import("../../../src/net/msg.ts");
+const msgIo = await import("../../../src/net/msg_io.ts");
+const print = await import("../../../src/console/print.ts");
+const engine_defs = await import("../../../src/sim/engine_defs.ts");
+const protocol_defs = await import(
+  "../../../src/net/protocol/protocol_defs.ts"
+);
 const { TC_BindClient, TC_InitClMain } = await import(
   "../../support/client_bind.js"
 );
 await TC_InitClMain();
 const { svSendServerinfo } = await import(
-  "../../../src/core/server/sv_main.ts"
+  "../../../src/server/sv_main.ts"
 );
 const { Client, sv, svs } = await import(
-  "../../../src/core/server/server.ts"
+  "../../../src/host/server_defs.ts"
 );
 const { serverContext } = await import(
-  "../../../src/core/host/server_context.ts"
+  "../../../src/host/services.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const { szAlloc } = await import("../../../src/core/common/common.ts");
+const { szAlloc } = await import("../../../src/net/sizebuf.ts");
 const { comSetLooseFileBasePath } = await import(
-  "../../../src/core/pak/pak.ts"
+  "../../../src/fs/game_files.ts"
 );
 const {
   PROTOCOL_ICARO,
@@ -61,11 +63,12 @@ const {
   ICAP_OPT_LERPFINISH,
   ICARO_REVISION,
 } = await import("../../../src/games/shared/protocol.ts");
-const client = await import("../../../src/core/client/client.ts");
-const client_host = await import("../../../src/core/host/client_host.ts");
+const client = await import("../../../src/client/session.ts");
+const client_host = await import("../../../src/host/client_port.ts");
 const { sysSetClockOverride } = await import("../../../src/platform/sys.ts");
 
-const { msgWriteByte, msgWriteLong, msgWriteString, szClear } = common;
+const { szClear } = sizebuf;
+const { msgWriteByte, msgWriteLong, msgWriteString } = msgIo;
 
 const { svc_achievement, svc_updatestat } = await import(
   "../../../src/games/shared/protocol.ts"
@@ -74,7 +77,7 @@ const { svc_achievement, svc_updatestat } = await import(
 const defs = await import("../../../src/games/shared/protocol.ts");
 
 const { STAT_TOTALSECRETS } = await import(
-  "../../../src/games/quake/quakedef.ts"
+  "../../../src/games/quake/constants.ts"
 );
 
 Deno.test("svc_achievement is read and ignored, and the next message still parses", () => {
@@ -340,7 +343,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     svSendServerinfo(client);
 
     await lazyMapCase((m) => {
-      common.szWrite(
+      sizebuf.szWrite(
         m,
         client.message.data.subarray(0, client.message.cursize),
         client.message.cursize,
@@ -369,7 +372,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
 });
 
 const { clParseClientdata } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
 
 Deno.test("svc_clientdata stops pitch drift during signon", () => {
@@ -412,7 +415,7 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
       // bits 0: items, health, ammo, four ammo counts and the weapon
       net_framing.netMessage.cursize = 16;
       net_framing.netMessage.data.fill(0);
-      common.msgBeginReading();
+      msg.msgBeginReading();
 
       clParseClientdata(0);
 
@@ -473,7 +476,7 @@ Deno.test("svc_clientdata sets the view height and ideal pitch stats a client pr
       net_framing.netMessage.data.fill(0);
       net_framing.netMessage.data.set(bytes);
       net_framing.netMessage.cursize = 32;
-      common.msgBeginReading();
+      msg.msgBeginReading();
       clParseClientdata(bits);
     };
 
@@ -510,9 +513,9 @@ const { svc_lightstyle } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 
-const { msgWriteShort } = common;
+const { msgWriteShort } = msgIo;
 const { entAlphaEncode } = await import(
-  "../../../src/core/common/engine_defs.ts"
+  "../../../src/sim/engine_defs.ts"
 );
 
 function expectHostError(fn, prefix) {
@@ -609,7 +612,7 @@ function withServerBytes(protocol, bytes, fn) {
   try {
     assert(clSetProtocol(protocol, 0), "unknown protocol");
     withServerMessage(
-      (m) => common.szWrite(m, new Uint8Array(bytes), bytes.length),
+      (m) => sizebuf.szWrite(m, new Uint8Array(bytes), bytes.length),
       fn,
     );
   } finally {
@@ -962,7 +965,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   const short = (v) => (m) => msgWriteShort(m, v);
   const long = (v) => (m) => msgWriteLong(m, v);
   const text = (v) => (m) => msgWriteString(m, v);
-  const float = (v) => (m) => common.msgWriteFloat(m, v);
+  const float = (v) => (m) => msgIo.msgWriteFloat(m, v);
   const coord = icaro ? long(64 * 8) : int32 ? long(64 * 16) : short(64 * 8);
   const coord3 = [coord, coord, coord];
   const angle = shortAngle ? short(8192) : byte(32);
@@ -1094,10 +1097,12 @@ function fuzzClient() {
   fuzzSession ??= (async () => {
     const { TD_WithBasePak } = await import("../../support/test_data.js");
     const { headlessFrame, headlessInit, headlessMap } = await import(
-      "../../../src/app/headless_host.ts"
+      "../../../apps/headless/host.ts"
     );
-    const { contentGame } = await import("../../../src/app/client_games.ts");
-    const { cbufAddText } = await import("../../../src/core/console/cmd.ts");
+    const { contentGame } = await import(
+      "../../../src/games/client_registry.ts"
+    );
+    const { cbufAddText } = await import("../../../src/console/cmd.ts");
     const quiet = (await import("../../support/fuzz.js")).FZ_Quiet();
     const captured = [];
     await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
@@ -1169,8 +1174,8 @@ async function fuzzServerMessages(protocol, flagList, count) {
   const fuzz = await import("../../support/fuzz.js");
   const { captured, level } = await fuzzClient();
   const defs = await import("../../../src/games/shared/protocol.ts");
-  const { clClearState } = await import("../../../src/core/client/cl_main.ts");
-  const { SIGNONS } = await import("../../../src/core/host/client_host.ts");
+  const { clClearState } = await import("../../../src/client/cl_main.ts");
+  const { SIGNONS } = await import("../../../src/host/client_port.ts");
 
   const quiet = fuzz.FZ_Quiet();
   const guard = fuzz.FZ_BoundReads(msgState);
@@ -1224,7 +1229,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
     connect();
     assert(clSetProtocol(protocol, flags), "unknown protocol");
     szClear(net_framing.netMessage);
-    common.szWrite(net_framing.netMessage, bytes, bytes.length);
+    sizebuf.szWrite(net_framing.netMessage, bytes, bytes.length);
     try {
       clParseServerMessage();
     } catch (e) {
@@ -1329,15 +1334,15 @@ Deno.test("a sound with no precached sfx is skipped without a print", () => {
     szClear(net_framing.netMessage);
     msgWriteByte(net_framing.netMessage, svc_sound);
     msgWriteByte(net_framing.netMessage, 0); // default volume and attenuation
-    common.msgWriteShort(net_framing.netMessage, 8); // entity 1, channel 0
+    msgIo.msgWriteShort(net_framing.netMessage, 8); // entity 1, channel 0
     msgWriteByte(net_framing.netMessage, 3);
-    for (let i = 0; i < 3; i++) common.msgWriteCoord(net_framing.netMessage, 0);
+    for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(net_framing.netMessage, 0);
     msgWriteByte(net_framing.netMessage, svc_localsound);
     msgWriteByte(net_framing.netMessage, 0);
     msgWriteByte(net_framing.netMessage, 3);
     withSound(() => {
       // after the sound system's own start-up lines
-      common.conSetPrintFunctions((text) => printed.push(text), () => {});
+      print.conSetPrintFunctions((text) => printed.push(text), () => {});
       clParseServerMessage();
     });
     assertEqual(
@@ -1347,7 +1352,7 @@ Deno.test("a sound with no precached sfx is skipped without a print", () => {
     );
     assertEqual(printed.join(""), "", "printed");
   } finally {
-    common.conSetPrintFunctions(null, null);
+    print.conSetPrintFunctions(null, null);
     cl.soundPrecache[3] = savedPrecache;
     net_framing.netMessage.data = savedMessage.data;
     net_framing.netMessage.maxsize = savedMessage.maxsize;
@@ -1376,11 +1381,11 @@ Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => 
       msgWriteByte(net_framing.netMessage, 255);
       msgWriteByte(net_framing.netMessage, 64);
       msgWriteByte(net_framing.netMessage, 0x42);
-      common.msgBeginReading();
+      msg.msgBeginReading();
       withSound(() => {
         clParseStaticSound(2); // VERSION_FITZ: svc_spawnstaticsound2
       });
-      assertEqual(common.msgReadByte(), 0x42, `after sound ${sound_num}`);
+      assertEqual(msg.msgReadByte(), 0x42, `after sound ${sound_num}`);
     }
   } finally {
     net_framing.netMessage.data = savedMessage.data;
@@ -1441,14 +1446,14 @@ const {
   clGetEntityFrame,
   clGetValidSequence,
   clResetPrediction,
-} = await import("../../../src/core/client/cl_pred.ts");
+} = await import("../../../src/client/predict/cl_pred.ts");
 const {
   PE_REMOVE,
   svc_deltapacketentities,
   svc_packetentities,
   svc_serversequence,
   svc_updatename,
-} = await import("../../../src/core/common/protocol_defs.ts");
+} = await import("../../../src/net/protocol/protocol_defs.ts");
 
 /**
  * Parses one datagram of packet entities, empty or with only the removal of

@@ -9,7 +9,7 @@
 //   cursor. It takes the keyboard focus so that a screen reader reads the row;
 //   keys still reach the game, which listens on the document.
 //
-// The engine is not imported: src/app/engine_start.ts passes what is read
+// The engine is not imported: apps/web/src/engine_start.ts passes what is read
 // (A11ySources) and calls a11yFrame once per browser frame. That call
 // allocates nothing and touches no element while nothing changes; the menu,
 // whose reading allocates, is read every A11Y_MENU_POLL_MS while it is open.

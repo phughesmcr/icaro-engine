@@ -10,18 +10,18 @@ compose calls.
 
 ## The problem
 
-`src/core/draw/render_port.ts` is the renderer's view of a frame, and it is
+`src/platform/ports/render_port.ts` is the renderer's view of a frame, and it is
 shaped like Quake. It imports `MSurface`, `AliasHdr` and `Model`
 (`render_port.ts:10`) and hands the renderer the client's entity list
 (`render_port.ts:104-109`). The only implementation,
-`src/render/three_renderer.ts`, walks the BSP itself
+`src/render/renderer.ts`, walks the BSP itself
 (`rRecursiveWorldNode`, `gl_rsurf.ts:218`) and caches meshes on core's `Entity`
 (`render_port.ts:168-171`). The same file holds the mixer's `SoundListener`
-(`render_port.ts:384-393`). `src/core/draw/r_bind.ts` holds what `Renderer.bind`
+(`render_port.ts:384-393`). `src/platform/ports/scene_bind.ts` holds what `Renderer.bind`
 stored, plus a live view of the local server (`r_bind.ts:67-85`).
 
-Games are a fixed table (`src/app/games.ts:17-20`), with the client halves in
-`client_games.ts`. Sound is WebAudio inside `src/core/sound/snd_dma.ts`
+Games are a fixed table (`src/games/registry.ts:17-20`), with the client halves in
+`client_games.ts`. Sound is WebAudio inside `src/audio/output.ts`
 (`snd_dma.ts:3-4`). Menus are Quake 2D, mirrored into DOM for screen readers
 (`src/platform/browser/a11y_mirror.ts:1-10`).
 
@@ -462,7 +462,7 @@ whatever stage 4 left; the backend only gets `tables.lines`.
 ### Particles
 
 Today the legacy pool, its spawners and its physics are in
-`src/render/r_part.ts`, which imports three, and the physics runs inside the draw
+`src/render/particles/points.ts`, which imports three, and the physics runs inside the draw
 (`rDrawParticles`, `r_part.ts:840`). The scripted pool is in
 `core/client/part_script.ts` and is also stepped from the draw
 (`rDrawScriptParticles`, `r_part_script.ts:870`).
@@ -572,7 +572,7 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 
 ## Games
 
-`GameModule` (`src/core/game/game_module.ts:119`) is the server half.
+`GameModule` (`src/game-api/game_module.ts:119`) is the server half.
 `ClientGame` (`game_module.ts:384`) is the client half. A game registers both,
 from compose, never from a module body.
 
@@ -599,7 +599,7 @@ export interface GameRegistry {
 
 The order, and who calls what:
 
-1. `productsSet` (`src/app/main.ts:24`), before any URL or pak code.
+1. `productsSet` (`apps/web/src/main.ts:24`), before any URL or pak code.
 2. Compose creates the registry and calls `registerGame` for **every** game the
    build ships. Nothing is chosen yet.
 3. Compose calls `comSetContent` with the content's rules
@@ -613,7 +613,7 @@ The order, and who calls what:
    realm's game API exists, before the first map. A game with no TypeScript
    entities has no `install`.
 
-The dedicated server does the same with `client: null` (`server/game_server.ts:460-494`
+The dedicated server does the same with `client: null` (`apps/room-server/game_server.ts:460-494`
 today). The server worker takes the page's game name if it is registered and
 otherwise chooses from the paks, as now (`server_worker.ts:225`).
 
@@ -648,7 +648,7 @@ verbs in the web app that need it.
 ## UI
 
 In-game menus stay engine-drawn, on the 2D draw path. Only the launcher
-(`src/platform/browser/intro.ts`) is DOM, and it is not behind this port.
+(`apps/web/src/intro.ts`) is DOM, and it is not behind this port.
 `a11y_mirror.ts` keeps mirroring the open menu into the DOM for accessibility.
 
 The menu is already retained: `ClientMenuState` (`game_module.ts:223`) holds a

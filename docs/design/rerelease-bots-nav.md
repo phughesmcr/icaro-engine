@@ -131,12 +131,12 @@ with no edict table; the loader refuses them.
 
 ## The loader
 
-`src/core/model/kex_nav.ts` (PR 1) is a pure parser: `parseKexNav(bytes)`
+`src/fs/nav/kex_nav.ts` (PR 1) is a pure parser: `parseKexNav(bytes)`
 returns typed arrays (per node, per link, per traversal, per edict, plus a
 link-to-edict index) or throws `KexNavError` with a code. It imports
 nothing; `kexNavFileName` gives a map's `.nav` path.
 
-Loading for a map (PR 2, `src/core/server/sv_nav.ts`):
+Loading for a map (PR 2, `src/server/nav_graph.ts`):
 
 - The file is `bots/navigation/<map>.nav`, as KEX and the Quake II
   rerelease name it, and only from a search path at least as high as the one
@@ -181,7 +181,7 @@ Loading for a map (PR 2, `src/core/server/sv_nav.ts`):
 - `src/core/` can't name Quake content, so the path lives in the engine
   layer as KEX's convention, not a game's; `deno task layers` must pass.
 
-The agent's generated walk graph (`src/core/agent/nav.ts`) stays separate:
+The agent's generated walk graph (`apps/headless/agent/walk_grid.ts`) stays separate:
 it is built client-side for the agent's own `goto` and is never used for
 monsters or bots, so a map without a `.nav` behaves as it does today.
 
@@ -253,13 +253,13 @@ each of these:
 
 Slot counts (`netHasFreeClientSlot`, "server full") include bots: a bot
 holds a real slot. Room and lobby counts should report humans and bots
-apart: `countActivePlayers` (`server/game_server.ts`, which also decides the
+apart: `countActivePlayers` (`apps/room-server/game_server.ts`, which also decides the
 idle exit), `room_process_manager.ts`'s player count, the Worker's
 `activeClients` and the RTC heartbeat. A room with only bots left is idle and
 exits, and the lobby lists bots apart from players. (**proposal**)
 
 The wiki's "Bots don't join public lobby rooms" is about agent programs
-joining over the network (`server/agent_mcp.ts` listens on loopback only).
+joining over the network (`apps/headless/agent_mcp.ts` listens on loopback only).
 Server-side bots are different, but adding one should still need the
 server's own console (listen server, local host, or a room's admin), never a
 remote client's command or a `stuffcmd`. (**proposal**)

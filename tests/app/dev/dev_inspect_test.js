@@ -4,9 +4,9 @@
 
 import { assert, assertJson } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-import * as commands from "../../../src/app/dev/commands.ts";
-import * as cvars from "../../../src/app/dev/cvars.ts";
-import * as files from "../../../src/app/dev/files.ts";
+import * as commands from "../../../apps/headless/dev/commands.ts";
+import * as cvars from "../../../apps/headless/dev/cvars.ts";
+import * as files from "../../../apps/headless/dev/files.ts";
 import {
   cbufAddServerText,
   cbufAddText,
@@ -16,16 +16,16 @@ import {
   cmdAddCommand,
   cmdExecuteString,
   cmdInit,
-} from "../../../src/core/console/cmd.ts";
-import { srcCommand } from "../../../src/core/console/cmd_state.ts";
+} from "../../../src/console/cmd.ts";
+import { srcCommand } from "../../../src/console/cmd_state.ts";
 import {
   cvarCreate,
   cvarRegisterVariable,
   cvarRestoreServerChanges,
   cvarSet,
   cvarSetTransient,
-} from "../../../src/core/console/cvar.ts";
-import { cvarStorageKey } from "../../../src/core/console/cvar_registry.ts";
+} from "../../../src/console/cvar.ts";
+import { cvarStorageKey } from "../../../src/console/cvar_registry.ts";
 import {
   comAddGameDirectory,
   comAddPack,
@@ -36,8 +36,8 @@ import {
   comLoadPackFile,
   comMounts,
   comSetLooseFileBasePaths,
-} from "../../../src/core/pak/pak.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+} from "../../../src/fs/game_files.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
 
 /** A dev result must reach a session unchanged (it crosses as JSON) */

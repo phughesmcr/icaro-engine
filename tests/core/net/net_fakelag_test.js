@@ -4,23 +4,23 @@
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const net = await import("../../../src/core/net/net.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const netMain = await import("../../../src/core/net/net_main.ts");
-const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
-const { netState } = await import("../../../src/core/net/net_state.ts");
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+await import("../../../src/render/world_surfaces.ts");
+const net = await import("../../../src/net/socket.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const netMain = await import("../../../src/net/net_main.ts");
+const net_qsocket = await import("../../../src/net/socket_pool.ts");
+const { netState } = await import("../../../src/net/globals.ts");
+const common = await import("../../../src/net/sizebuf.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const sys = await import("../../../src/platform/sys.ts");
 const { SERVER_OK, URL_SAFE } = await import("../../../src/platform/trust.ts");
 const { urlCfgParse } = await import(
   "../../../src/platform/browser/url_config.ts"
 );
 const { serverContext } = await import(
-  "../../../src/core/host/server_context.ts"
+  "../../../src/host/services.ts"
 );
 
 const FAKE_CVARS = [

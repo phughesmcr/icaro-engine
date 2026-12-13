@@ -5,7 +5,7 @@
  * and read back as white with alpha. Icaro parses no font file itself.
  * @module
  */
-import type { FontBackend, FontGlyph } from "../../core/client/cl_csqc_font.ts";
+import type { FontBackend, FontGlyph } from "../../client/csqc/font.ts";
 
 interface Canvas2D {
   canvas: { width: number; height: number };

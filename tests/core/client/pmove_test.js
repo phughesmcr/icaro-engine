@@ -10,7 +10,7 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../../src/core/model/bspfile.ts";
+} from "../../../src/sim/model/bspfile.ts";
 import {
   pmHullForBox,
   pmHullPointContents,
@@ -20,10 +20,10 @@ import {
   pmRecursiveHullCheck,
   PmTrace,
   pmUnroundOrigin,
-} from "../../../src/core/client/pmove.ts";
+} from "../../../src/sim/pmove.ts";
 
 const { svRecursiveHullCheck, Trace } = await import(
-  "../../../src/core/server/world.ts"
+  "../../../src/server/world.ts"
 );
 
 Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {

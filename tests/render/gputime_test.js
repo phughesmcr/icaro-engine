@@ -12,9 +12,9 @@ import {
   r_gputime,
   rGPUTimeBeginFrame,
   rGPUTimeEndFrame,
-} from "../../src/render/gl_gputime.ts";
-import { rState } from "../../src/render/r_state.ts";
-import { scrFormatGPU } from "../../src/core/draw/gl_screen.ts";
+} from "../../src/render/gpu_time.ts";
+import { rState } from "../../src/render/render_state.ts";
+import { scrFormatGPU } from "../../src/ui/gl_screen.ts";
 
 function stub({ supported }) {
   const log = { resolves: 0, trackAtResolve: null };

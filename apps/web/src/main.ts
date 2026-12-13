@@ -1,0 +1,149 @@
+// Origin: Icaro; WinQuake/sys_win.c
+// Icaro Engine entry point
+// Equivalent to WinQuake/sys_win.c WinMain() + main()
+//
+// This file holds only what the intro page needs: the engine, three.js and
+// the game modules are in apps/web/src/engine_start.ts, which the page starts
+// loading at once but runs only after introGate, so the intro is drawn
+// without waiting for them (docs/perf/perf-bundle-2026-12.md).
+
+import { sysError, sysInit, sysPrintf } from "../../../src/platform/sys.ts";
+import "../../../src/platform/browser/error_display.ts";
+import {
+  urlCfgArgv,
+  urlCfgBaseDirs,
+  urlCfgDefaultGameSearch,
+  urlCfgParse,
+} from "../../../src/platform/browser/url_config.ts";
+import { introGate } from "./intro.ts";
+import { pwaInitLaunchQueue } from "./pwa_launch.ts";
+import { pakOnPrefetched } from "../../../src/platform/pak_prefetch.ts";
+import { productsSet } from "../../../src/platform/ports/products_port.ts";
+import { quakeProducts } from "../../../src/games/quake/products.ts";
+
+productsSet(quakeProducts);
+
+// Web-only: a page built for a fork's game directory (tools/client-build/build.js
+// client-build-game) names it in a <meta>; a URL that names no
+// content gets ?base=icaro&game=<game> before anything reads it
+// (urlCfgDefaultGameSearch), so the launcher, a reload and a shared link all
+// see the game
+function defaultGameApply() {
+  const meta = document.querySelector('meta[name="icaro-game"]');
+  const search = urlCfgDefaultGameSearch(
+    location.search,
+    meta !== null ? meta.getAttribute("content") : null,
+  );
+  if (search === null) return;
+  history.replaceState(
+    history.state,
+    "",
+    location.pathname + search + location.hash,
+  );
+}
+defaultGameApply();
+
+// The engine starts downloading now, in parallel with the intro page. A
+// failure is reported where main() awaits it, not as an unhandled rejection
+// here.
+const enginePromise = import("./engine_start.ts");
+enginePromise.catch(() => {});
+let engine: typeof import("./engine_start.ts") | null = null;
+enginePromise.then((module) => {
+  engine = module;
+}, () => {});
+
+// web-only: set up before the game can rewrite the page's URL. No game runs
+// until the engine has loaded.
+pwaInitLaunchQueue(
+  window,
+  () => engine !== null && engine.engineIsPlaying(),
+);
+
+// Web-only: sw.js caches the game for offline play and instant repeat
+// launches. Once the page has loaded, it is told which files the page
+// fetched before the worker was in control, and which of Icaro's paks the
+// launcher has fetched: those may arrive before the worker is in control, and
+// the engine then doesn't ask for them again. ?sw=off unregisters it.
+function swRegister() {
+  if (
+    typeof navigator === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    !window.isSecureContext
+  ) {
+    return;
+  }
+  if (new URLSearchParams(window.location.search).get("sw") === "off") {
+    navigator.serviceWorker.getRegistrations().then((regs) =>
+      regs.forEach((r) => r.unregister())
+    );
+    return;
+  }
+  const register = () => {
+    navigator.serviceWorker.register("sw.js")
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        const urls = performance.getEntriesByType("resource").map((e) =>
+          e.name
+        );
+        if (reg.active !== null) {
+          reg.active.postMessage({ type: "cache-urls", urls });
+        }
+        pakOnPrefetched((url) => {
+          reg.active?.postMessage({
+            type: "cache-urls",
+            urls: [new URL(url, location.href).href],
+          });
+        });
+      })
+      .catch((e) => console.warn("Service worker not registered:", e));
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register);
+}
+swRegister();
+
+async function main() {
+  try {
+    sysInit();
+
+    // Every URL parameter is checked in url_config.ts; the messages say
+    // what it ignored
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlCfg = urlCfgParse(urlParams);
+    for (const message of urlCfg.messages) sysPrintf("%s\n", message);
+
+    // No game starts, and neither LibreQuake nor a player's data is fetched,
+    // before a person presses Play on the intro page
+    const base = await introGate(urlParams);
+    let withGame = true;
+    if (
+      base === "librequake" && urlCfg.games.length > 0 && urlCfg.base === null
+    ) {
+      // the link asked for a pack of id's data, which isn't in this browser
+      // (the intro page said so): play LibreQuake without the pack
+      withGame = false;
+    }
+    const { basedir, id1dir, message: baseMessage } = urlCfgBaseDirs(base);
+    if (baseMessage !== null) sysPrintf("%s\n", baseMessage);
+
+    // The page's ?game= picks the game, as the launcher's and the Game data
+    // panel's Play buttons set it
+    const argv = urlCfgArgv(urlCfg, withGame);
+
+    const { engineStart } = await enginePromise;
+    await engineStart({
+      urlCfg,
+      urlParams,
+      base,
+      basedir,
+      id1dir,
+      argv,
+    });
+  } catch (e) {
+    console.error("Icaro Engine Fatal Error:", e);
+    sysError((e as Error).message);
+  }
+}
+
+main();

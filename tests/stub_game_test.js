@@ -1,8 +1,8 @@
 // Phase 4E (docs/archive/architecture-phases-2026-12.md): the engine boots and
-// runs a map with a stub GameModule (src/core/game/game_module.ts) and no src/games/
-// code. The test brings the server up as server/game_server.ts's
+// runs a map with a stub GameModule (src/game-api/game_module.ts) and no src/games/
+// code. The test brings the server up as apps/room-server/game_server.ts's
 // Host_Init_Server does, minus the network, with no ClientHost
-// (src/core/host/client_host.ts), so it is a dedicated server. The map is Icaro's
+// (src/host/client_port.ts), so it is a dedicated server. The map is Icaro's
 // base's (docs/base-content.md), so no data folder is needed. The stub's
 // progs.dat is built here in memory: the engine's field layout (EntVars and
 // GlobalVars from progdefs.ts), empty functions for every entry point the
@@ -12,41 +12,41 @@
 import { assert } from "./support/assert.js";
 import { analyse } from "../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "./support/import_graph.js";
-import { comAddPack, comEnsureFile } from "../src/core/pak/pak.ts";
-import { comInitArgv } from "../src/core/common/common.ts";
-import { locInit } from "../src/core/common/loc.ts";
+import { comAddPack, comEnsureFile } from "../src/fs/game_files.ts";
+import { comInitArgv } from "../src/console/args.ts";
+import { locInit } from "../src/console/loc.ts";
 import {
   cbufExecute,
   cbufInit,
   cmdAddCommand,
   cmdFindCommand,
   cmdInit,
-} from "../src/core/console/cmd.ts";
-import { hostInitCommands } from "../src/core/host/host_cmd.ts";
-import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
-import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
-import { serverContext } from "../src/core/host/server_context.ts";
-import { clientHostState } from "../src/core/host/client_host.ts";
-import { memoryInit } from "../src/core/common/zone.ts";
-import { prInit } from "../src/core/progs/pr_edict.ts";
+} from "../src/console/cmd.ts";
+import { hostInitCommands } from "../src/server/host_cmd.ts";
+import { campaign, horde, sv_cheats } from "../src/server/host_frame.ts";
+import { cvarRegisterVariable } from "../src/console/cvar.ts";
+import { serverContext } from "../src/host/services.ts";
+import { clientHostState } from "../src/host/client_port.ts";
+import { memoryInit } from "../src/console/memory_init.ts";
+import { prInit } from "../src/vm/edict.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../src/core/server/pr_cmds.ts";
+} from "../src/server/builtins/pr_cmds.ts";
 import {
   svClearDatagram,
   svInit,
   svSendClientMessages,
   svSpawnServer,
-} from "../src/core/server/sv_main.ts";
-import { svPhysics } from "../src/core/server/sv_phys.ts";
-import { svRunClients } from "../src/core/server/sv_user.ts";
-import { Client, sv, svs } from "../src/core/server/server.ts";
+} from "../src/server/sv_main.ts";
+import { svPhysics } from "../src/server/sv_phys.ts";
+import { svRunClients } from "../src/server/player.ts";
+import { Client, sv, svs } from "../src/host/server_defs.ts";
 import {
   ENTVARS_COUNT,
   entVarsFields,
   globalVarsFields,
-} from "../src/core/server/progdefs.ts";
+} from "../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,
@@ -61,12 +61,12 @@ import {
   OP_DONE,
   OP_STORE_S,
   PROG_VERSION,
-} from "../src/core/progs/pr_comp.ts";
-import { modInit, rInitTextures } from "../src/core/model/model.ts";
-import { modSetLoadClientAssets } from "../src/core/model/mod_shared.ts";
-import { qcvm } from "../src/core/progs/progs_state.ts";
-import { hostTiming } from "../src/core/host/host_state.ts";
-import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
+} from "../src/vm/opcodes.ts";
+import { modInit, rInitTextures } from "../src/sim/model/load.ts";
+import { modSetLoadClientAssets } from "../src/sim/model/known.ts";
+import { qcvm } from "../src/vm/progs_state.ts";
+import { hostTiming } from "../src/host/host_state.ts";
+import { GD_BASE_MAPS } from "../src/platform/deno/game_data.ts";
 import { TD_MountBase } from "./support/test_data.js";
 
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
@@ -270,7 +270,7 @@ Deno.test({
     globalThis.__ICARO_QUIET_LOGS = true;
     console.log = () => {};
     try {
-      // server/game_server.ts Host_Init_Server, with the stub game and no
+      // apps/room-server/game_server.ts Host_Init_Server, with the stub game and no
       // network
       comInitArgv(["stub_game_test"]);
       serverContext.game = stubGame;
@@ -377,11 +377,11 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
   // helper's own imports
   for (
     const f of [
-      "src/core/host/host.ts",
-      "src/core/server/sv_main.ts",
+      "src/server/host_frame.ts",
+      "src/server/sv_main.ts",
       "tests/support/test_data.js",
-      "src/core/pak/pak.ts",
-      "gamedata/game_data.ts",
+      "src/fs/game_files.ts",
+      "src/platform/deno/game_data.ts",
     ]
   ) {
     assert(seen.has(f), "the walk from " + SELF + " misses " + f);

@@ -6,9 +6,9 @@ import {
   pscriptUpdateDecals,
   r_decal_noperpendicular,
   r_part_maxdecals,
-} from "../../../src/core/client/part_decal.ts";
-import { ParticleType } from "../../../src/core/client/part_type.ts";
-import { SURF_DRAWTURB } from "../../../src/core/model/mod_types.ts";
+} from "../../../src/fx/decal.ts";
+import { ParticleType } from "../../../src/fx/particle_type.ts";
+import { SURF_DRAWTURB } from "../../../src/sim/model/types.ts";
 
 /** A floor 128 units square at height 0, facing up */
 function floor(flags = 0) {

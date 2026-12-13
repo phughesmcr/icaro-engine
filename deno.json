@@ -1,6 +1,8 @@
 {
   "nodeModulesDir": "auto",
-  "workspace": ["./server"],
+  "workspace": [
+    "./apps/room-server"
+  ],
   "minimumDependencyAge": "P7D",
   "compilerOptions": {
     "strict": true,
@@ -16,60 +18,66 @@
     "@modelcontextprotocol/server/stdio": "npm:@modelcontextprotocol/server@2.4.0/stdio",
     "zod": "npm:zod@4.6.7",
     "@babel/parser": "npm:@babel/parser@8.1.3",
-    "ts-morph": "npm:ts-morph@28.0.0",
     "@zip.js/zip.js": "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js",
-    "libopenmpt": "./web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
-    "nipplejs": "./web/static/vendor/nipplejs-1.0.4/index.mjs",
+    "libopenmpt": "./vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "nipplejs": "./vendor/nipplejs-1.0.4/index.mjs",
     "playwright": "npm:playwright@1.65.1",
     "vite": "npm:vite@8.4.0"
   },
   "exclude": [
     "vite.config.ts",
-    "lobby/worker/src/worker.js"
+    "apps/lobby/worker/src/worker.js"
   ],
   "test": {
     "include": [
       "tests/",
-      "base/tests/",
-      "web/librequake_worker/tests/",
-      "gamedata/tests/",
-      "lobby/tests/",
-      "server/tests/",
+      "content/base/tests/",
+      "apps/edge/librequake/tests/",
+      "tests/platform/deno/",
+      "apps/lobby/tests/",
+      "apps/room-server/tests/",
       "tools/tests/",
-      "web/tests/"
+      "apps/web/tests/",
+      "apps/headless/tests/"
     ]
   },
   "lint": {
     "include": [
-      "web/sw.js",
-      "web/build/",
-      "web/worker/",
-      "web/tests/",
+      "apps/web/sw.js",
+      "tools/client-build/",
+      "apps/edge/client/",
+      "apps/web/tests/",
       "src/",
-      "server/",
+      "apps/room-server/",
       "tests/",
-      "web/librequake_worker/",
-      "base/",
-      "gamedata/",
-      "lobby/",
+      "apps/edge/librequake/",
+      "content/base/",
+      "src/platform/deno/",
+      "apps/lobby/",
       "tools/formats/",
       "tools/dev/",
       "tools/netplay/",
       "tools/tests/",
-      "tools/migrate/",
       "tools/layer_graph.js",
-      "tools/worktree_setup.js"
+      "tools/worktree_setup.js",
+      "apps/headless/",
+      "apps/web/",
+      "tools/fetch_data.js"
     ],
     "exclude": [
-      "web/static/",
+      "apps/web/static/",
       "docs/",
-      "server/tests/fixtures/",
-      "web/dist/",
+      "apps/lobby/tests/fixtures/",
+      "apps/web/dist/",
       "node_modules/",
-      "!lobby/worker/src/worker.js"
+      "!apps/lobby/worker/src/worker.js",
+      "vendor/"
     ],
     "rules": {
-      "exclude": ["no-window", "no-window-prefix"]
+      "exclude": [
+        "no-window",
+        "no-window-prefix"
+      ]
     }
   },
   "fmt": {
@@ -90,9 +98,9 @@
     "sortNamedExports": "caseInsensitive",
     "newLineKind": "lf",
     "exclude": [
-      "web/static/",
-      "server/tests/fixtures/",
-      "web/dist/",
+      "apps/web/static/",
+      "apps/lobby/tests/fixtures/",
+      "apps/web/dist/",
       "node_modules/",
       ".claude/",
       ".vscode/",
@@ -101,7 +109,8 @@
       "**/*.svg",
       "**/*.md",
       "!vite.config.ts",
-      "!lobby/worker/src/worker.js"
+      "!apps/lobby/worker/src/worker.js",
+      "vendor/"
     ]
   },
   "permissions": {
@@ -122,8 +131,13 @@
         "127.0.0.1:4443",
         "challenges.cloudflare.com:443"
       ],
-      "read": ["server/cert.pem", "server/key.pem"],
-      "run": ["deno"],
+      "read": [
+        "apps/room-server/cert.pem",
+        "apps/room-server/key.pem"
+      ],
+      "run": [
+        "deno"
+      ],
       "env": [
         "TURNSTILE_SITEKEY",
         "TURNSTILE_SECRET",
@@ -135,9 +149,17 @@
       ]
     },
     "game": {
-      "net": ["[::]:4433", "0.0.0.0:4433", "127.0.0.1:4433"],
+      "net": [
+        "[::]:4433",
+        "0.0.0.0:4433",
+        "127.0.0.1:4433"
+      ],
       "read": true,
-      "env": ["ICARO_DATA", "HOME", "USERPROFILE"]
+      "env": [
+        "ICARO_DATA",
+        "HOME",
+        "USERPROFILE"
+      ]
     },
     "suite": {
       "read": true,
@@ -149,7 +171,10 @@
         "HOME",
         "USERPROFILE"
       ],
-      "run": ["./server/tests/fixtures/fake_room_server.sh", "deno", "git"]
+      "run": [
+        "./apps/lobby/tests/fixtures/fake_room_server.sh",
+        "deno"
+      ]
     }
   },
   "tasks": {
@@ -158,12 +183,12 @@
       "command": "deno lint --quiet"
     },
     "lobby": {
-      "description": "Lobby server on port 4433. Needs server/cert.pem and server/key.pem.",
-      "command": "deno run --quiet -P=lobby --unstable-net lobby/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433"
+      "description": "Lobby server on port 4433. Needs apps/room-server/cert.pem and apps/room-server/key.pem.",
+      "command": "deno run --quiet -P=lobby --unstable-net apps/lobby/lobby_server.ts -cert apps/room-server/cert.pem -key apps/room-server/key.pem -wsport 4433"
     },
     "game": {
-      "description": "Game server on the start map, WebSocket port 4433. Needs server/cert.pem and server/key.pem.",
-      "command": "deno run --quiet -P=game --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433"
+      "description": "Game server on the start map, WebSocket port 4433. Needs apps/room-server/cert.pem and apps/room-server/key.pem.",
+      "command": "deno run --quiet -P=game --unstable-net apps/room-server/game_server.ts -cert apps/room-server/cert.pem -key apps/room-server/key.pem -map start -wsport 4433"
     },
     "test": {
       "description": "Full suite but tests/net/ (test-net), files in parallel (about 20s on 12 cores), a dot per test. The preload gives each file an empty in-memory localStorage. Type-checking is deno task check.",
@@ -214,8 +239,8 @@
       "command": "deno run -A tools/browser/perf.js"
     },
     "agent-mcp": {
-      "description": "MCP server over the headless host (src/app/headless_host.ts): stdio, or --http [--port n] on 127.0.0.1.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-net=127.0.0.1 --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts"
+      "description": "MCP server over the headless host (apps/headless/host.ts): stdio, or --http [--port n] on 127.0.0.1.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-net=127.0.0.1 --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/agent_mcp.ts"
     },
     "netplay": {
       "description": "One room on 127.0.0.1 and N headless clients with their own latency and loss, run by a script; prints their metrics (tools/netplay/README.md).",
@@ -231,7 +256,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, tools and typed tests.",
-      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/ports/*.ts src/platform/net/*.ts src/platform/browser/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/browser/audio/*.ts src/core/host/*.ts src/core/sound/*.ts src/core/draw/*.ts src/core/game/*.ts src/core/common/*.ts src/core/console/*.ts src/core/keys/*.ts src/core/pak/*.ts src/core/model/*.ts src/core/net/*.ts src/core/progs/*.ts src/core/client/*.ts src/core/server/*.ts src/render/*.ts src/games/shared/*.ts src/games/shared/menu/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/core/agent/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tools/vite/plugins.ts vite.config.ts tools/migrate/path_map.ts tools/migrate/codemod.ts tests/platform/net/net_channel_test.ts server/tests/quic_listen_test.ts"
+      "command": "deno check --quiet apps/headless/*.ts apps/headless/agent/*.ts apps/headless/dev/*.ts apps/lobby/*.ts apps/room-server/*.ts apps/room-server/tests/quic_listen_test.ts apps/web/src/intro.ts apps/web/src/main.ts apps/web/src/pwa_launch.ts apps/web/src/webmcp.ts content/base/gen/main.js content/base/gen/qc_main.js content/base/gen/render.js content/base/gen/texture_wad.js src/audio/*.ts src/client/*.ts src/client/csqc/*.ts src/client/net/*.ts src/client/predict/cl_pred.ts src/client/view/*.ts src/console/*.ts src/console/keys/*.ts src/fs/*.ts src/fs/nav/kex_nav.ts src/fx/*.ts src/game-api/game_module.ts src/games/icaro/*.ts src/games/quake/*.ts src/games/shared/*.ts src/host/agent_game.ts src/host/client_port.ts src/host/engine_init.ts src/host/error.ts src/host/game_client.ts src/host/host_state.ts src/host/local_player.ts src/host/local_server.ts src/host/server_defs.ts src/host/services.ts src/net/*.ts src/net/protocol/*.ts src/platform/*.ts src/platform/browser/*.ts src/platform/browser/audio/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/deno/*.ts src/platform/ports/*.ts src/render/*.ts src/render/frontend/*.ts src/render/model/md5_mesh.ts src/render/particles/*.ts src/server/*.ts src/server/builtins/*.ts src/sim/*.ts src/sim/model/*.ts src/ui/*.ts src/ui/menu/*.ts src/util/*.ts src/vm/*.ts src/vm/builtins/*.ts tests/platform/net/net_channel_test.ts tools/*.js tools/client-build/build.js tools/dev/*.ts tools/netplay/*.ts tools/vite/plugins.ts vite.config.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
@@ -239,7 +264,12 @@
     },
     "ci": {
       "description": "Format check, test, lint and type-check, in parallel. Must pass before work is done.",
-      "dependencies": ["fmt-check", "test", "lint", "check"]
+      "dependencies": [
+        "fmt-check",
+        "test",
+        "lint",
+        "check"
+      ]
     },
     "wrangler": {
       "description": "Cloudflare's wrangler, run in the folder you are in. Only from a Worker's folder.",
@@ -251,15 +281,15 @@
     },
     "base-build": {
       "description": "Build Icaro's base and engine paks into <data>/icaro/.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE base/gen/main.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/base/gen/main.js"
     },
     "base-qc": {
-      "description": "Recompile base/qc/ ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit progs.dat and progs.sha256 together.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run base/gen/qc_main.js"
+      "description": "Recompile content/base/qc/ ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit progs.dat and progs.sha256 together.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run content/base/gen/qc_main.js"
     },
     "base-render": {
       "description": "PNG and WAV previews of the base, written into the given folder. Never commit them.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write base/gen/render.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write content/base/gen/render.js"
     },
     "pak": {
       "description": "Pack a folder into a pak: deno task pak <folder> <out.pak>. Leaves out dot files and .pak files; refuses to write into the repository.",
@@ -267,46 +297,50 @@
     },
     "wad": {
       "description": "Write icaro.wad, Icaro's map textures for qbsp, to <data>/icaro/icaro.wad (or deno task wad <out.wad>). Refuses to write into the repository.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD,ICARO_DATA,HOME,USERPROFILE base/gen/texture_wad.js"
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD,ICARO_DATA,HOME,USERPROFILE content/base/gen/texture_wad.js"
     },
     "fetch-data": {
       "description": "Fetch the pinned LibreQuake into the data folder.",
-      "command": "deno run --quiet --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE gamedata/fetch_data.js"
+      "command": "deno run --quiet --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/fetch_data.js"
     },
     "layers": {
-      "description": "Report imports that break the layer plan, and Quake names in src/platform/, src/core/ and src/render/, against tools/layer_baseline.txt; --check also fails on module globals duplicated across src/. --update rewrites the baseline; rerun it after merging dev. --origins lists src/ files by their Origin line and does not fail.",
+      "description": "Report imports that break the layer plan, and Quake names in src/platform/, src/ and src/render/, against tools/layer_baseline.txt; --check also fails on module globals duplicated across src/. --update rewrites the baseline; rerun it after merging dev. --origins lists src/ files by their Origin line and does not fail.",
       "command": "deno run --quiet --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js"
     },
     "image-check": {
-      "description": "Check the game-room Docker image for data that must not ship. Pin the same Deno version in .tool-versions and server/Dockerfile.",
+      "description": "Check the game-room Docker image for data that must not ship. Pin the same Deno version in .tool-versions and apps/room-server/Dockerfile.",
       "command": "sh tools/check_container_image.sh"
     },
     "client-build": {
-      "description": "Build web/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
-      "command": "deno run --quiet --allow-read=. --allow-write=web/dist --allow-run=git,deno web/build/build.js",
+      "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
+      "command": "deno run --quiet --allow-read=. --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js",
       "files": [
-        "web/build/*.js",
-        "web/dist/index.html",
+        "tools/client-build/*.js",
+        "apps/web/dist/index.html",
         "vite.config.ts",
         "tools/vite/plugins.ts",
-        "gamedata/serve_files.ts",
-        "gamedata/data_dir.ts",
-        "gamedata/data_files.ts",
+        "src/platform/deno/serve_files.ts",
+        "src/platform/deno/data_dir.ts",
+        "src/platform/deno/data_files.ts",
         "src/**",
-        "web/index.html",
-        "web/sw.js",
-        "web/manifest.webmanifest",
-        "web/static/**",
-        "base/**",
+        "apps/web/src/**",
+        "apps/headless/agent/**",
+        "apps/web/index.html",
+        "apps/web/sw.js",
+        "apps/web/manifest.webmanifest",
+        "apps/web/static/**",
+        "content/base/**",
         "tools/formats/**",
         "deno.json",
         "LICENSE"
       ],
-      "output": ["web/dist"]
+      "output": [
+        "apps/web/dist"
+      ]
     },
     "client-build-game": {
-      "description": "Build web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
-      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=web/dist --allow-run=git,deno web/build/build.js --game"
+      "description": "Build apps/web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
+      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js --game"
     }
   }
 }

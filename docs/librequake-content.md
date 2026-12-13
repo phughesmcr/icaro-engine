@@ -12,7 +12,7 @@ instead; the site serves no id pak.
 
 ## The launcher and the gate
 
-`src/app/main.ts` waits on `introGate` before it loads any game data. Once the launcher
+`apps/web/src/main.ts` waits on `introGate` before it loads any game data. Once the launcher
 is painted, the page fetches Icaro's own paks: the engine pak
 (`static/icaro/engine.pak`), and the base pak (`static/icaro/id1/pak0.pak`) when
 the base's Play is on the page. It fetches neither when the browser reports
@@ -199,7 +199,7 @@ is needed. The host should also send
 Content-Range`; without it, a 206 is trusted as
 starting at the right place and the hash check catches a bad resume.
 
-`web/build/build.js` denies `static/librequake/` (it is gitignored too),
+`tools/client-build/build.js` denies `static/librequake/` (it is gitignored too),
 so the zips and unpacked files never reach the static assets, and `sw.js` passes
 `static/librequake/` through without caching (the store already keeps it).
 
@@ -225,9 +225,9 @@ Both load from this origin. #332 read CRC-checked entries from a local
 `deno task serve`, which sends no CSP; it didn't rerun the full download and
 install, and neither load was tried under the built CSP or on the deployed site,
 which needs a client redeploy. The next paragraph is as first written;
-`cloudflare/client/build.js` is now `web/build/build.js` (#668).
+`cloudflare/client/build.js` is now `tools/client-build/build.js` (#668).
 
-No change was needed (`web/build/build.js`, `Client_Headers`).
+No change was needed (`tools/client-build/build.js`, `Client_Headers`).
 `connect-src 'self' https: wss:` covers the download from this origin or any
 `https:` host. zip.js is vendored (`web/static/vendor/`) and loads from this
 origin through the import map with an integrity hash, and the import map's own

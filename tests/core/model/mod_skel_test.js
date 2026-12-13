@@ -4,15 +4,15 @@
 
 import { assertEqual, assertNear } from "../../support/assert.js";
 import { iqmDefaultModel, writeIqm } from "../../support/iqm_writer.js";
-import { modLoadIQMModel } from "../../../src/core/model/mod_iqm.ts";
-import { Model } from "../../../src/core/model/mod_types.ts";
+import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
+import { Model } from "../../../src/sim/model/types.ts";
 import {
   skelBoneRelations,
   skelBonesToSkin,
   skelExplicitPose,
   SkelFrameState,
   skelInverseBind,
-} from "../../../src/core/model/mod_skel.ts";
+} from "../../../src/sim/model/skeleton.ts";
 
 function load(m = iqmDefaultModel()) {
   const mod = new Model();

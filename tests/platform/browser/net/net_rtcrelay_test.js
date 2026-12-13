@@ -6,14 +6,14 @@
 
 import { assert, assertEqual } from "../../../support/assert.js";
 
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 
-const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
+const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
 const relayModule = await import(
-  "../../../../src/platform/browser/net/net_rtcrelay.ts"
+  "../../../../src/platform/browser/net/rtc_relay.ts"
 );
 const { netRegisterBrowserTransports } = await import(
-  "../../../../src/app/net_browser.ts"
+  "../../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
 const { svc_disconnect } = await import(

@@ -10,7 +10,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 - `src/games/shared/` (what any Quake-format game uses), `src/games/quake/`,
   `src/games/icaro/`.
 - `src/core/game/`: `game_module.ts` (the server half) and `game_client.ts`.
-- `src/app/games.ts`, `client_games.ts`: the table of games.
+- `src/games/registry.ts`, `client_games.ts`: the table of games.
 - Tests: `tests/games/`.
 
 ## Features
@@ -132,19 +132,19 @@ Content not covered:
 ## LibreQuake
 
 Built, as of `dev` `3603119` (2026-11-27): the launcher is
-`src/platform/browser/intro.ts`. `src/platform/librequake_release.ts` holds the
+`apps/web/src/intro.ts`. `src/platform/librequake_release.ts` holds the
 pinned release and its unpacking (split out in #676),
 `src/platform/browser/librequake.ts` downloads, checks and installs it, and the
-hooks are in `src/app/main.ts` (#571), `src/platform/browser/userdata.ts`,
-`src/core/pak/pak.ts`, `src/platform/browser/audio/cd_audio.ts` and `sw.js`.
+hooks are in `apps/web/src/main.ts` (#571), `src/platform/browser/userdata.ts`,
+`src/fs/game_files.ts`, `src/platform/browser/audio/cd_audio.ts` and `sw.js`.
 `web/librequake_worker/` serves the release zips from R2. The Electron app
 that streamed the pinned zip is archived
 ([desktop](../archive/desktop.md), #499).
 
 The repository ships no pak: id's shareware `static/pak0.pak` was removed, and
 the tests, benchmarks, servers and game-room image run LibreQuake too
-(`deno task fetch-data`, `gamedata/game_data.ts`; local data lives in the data
-folder outside the repository, `gamedata/data_dir.ts`; both were in `server/`
+(`deno task fetch-data`, `src/platform/deno/game_data.ts`; local data lives in the data
+folder outside the repository, `src/platform/deno/data_dir.ts`; both were in `server/`
 until #666).
 
 Checked on 2026-11-27: the maintainer reports the live site deployed and
@@ -162,7 +162,7 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 
 ## Design notes
 
-- `icaro-module.txt`: the first line of a pak's `icaro-module.txt` names the game module its content plays with (`chooseGame`, `src/app/games.ts`). The first one in the search path wins; Icaro's base says `icaro`; content without one gets `quake`. Every entry point mounts its paks before it chooses. In the base's own `pak0.pak` the file also lifts the registered check for that base and the game directories on it (`comBaseIsOwnData`, `src/core/pak/pak.ts`), a deliberate deviation from id's `common.c`. Never put it in `icaro/engine.pak`. `icaro` is a reserved game directory.
+- `icaro-module.txt`: the first line of a pak's `icaro-module.txt` names the game module its content plays with (`chooseGame`, `src/games/registry.ts`). The first one in the search path wins; Icaro's base says `icaro`; content without one gets `quake`. Every entry point mounts its paks before it chooses. In the base's own `pak0.pak` the file also lifts the registered check for that base and the game directories on it (`comBaseIsOwnData`, `src/fs/game_files.ts`), a deliberate deviation from id's `common.c`. Never put it in `icaro/engine.pak`. `icaro` is a reserved game directory.
 - Server flags: `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`. Client flags are in [web](web.md).
 
 

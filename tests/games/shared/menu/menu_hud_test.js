@@ -2,20 +2,20 @@
 // formatting
 
 import { assertEqual } from "../../../support/assert.js";
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const keys = await import("../../../../src/core/keys/keys.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const keys = await import("../../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
-const { keybindings } = await import("../../../../src/core/keys/key_tables.ts");
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
+const { keybindings } = await import("../../../../src/console/keys/tables.ts");
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../../src/ui/menu/dispatch.ts"
 );
 const menu_state_ns = await import(
-  "../../../../src/games/shared/menu/menu_state.ts"
+  "../../../../src/ui/menu/menu_state.ts"
 );
-const draw = await import("../../../../src/core/draw/gl_draw.ts");
-const screen = await import("../../../../src/core/draw/gl_screen.ts");
+const draw = await import("../../../../src/ui/draw.ts");
+const screen = await import("../../../../src/ui/gl_screen.ts");
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
 function withMenu(fn) {

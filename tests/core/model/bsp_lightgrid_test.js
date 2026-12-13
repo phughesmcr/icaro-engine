@@ -2,14 +2,14 @@
 // sampling, and entities lit from it.
 import { assertEqual, assertNear } from "../../support/assert.js";
 
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const { parseLightGrid, sampleLightGrid } = await import(
-  "../../../src/core/model/bsp_lightgrid.ts"
+  "../../../src/sim/model/bsp_lightgrid.ts"
 );
-const model_mod = await import("../../../src/core/model/model.ts");
-const gl_rlight = await import("../../../src/render/gl_rlight.ts");
-const glquake = await import("../../../src/render/glquake.ts");
-const { comAddPack } = await import("../../../src/core/pak/pak.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const gl_rlight = await import("../../../src/render/dynamic_light.ts");
+const glquake = await import("../../../src/render/definitions.ts");
+const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );

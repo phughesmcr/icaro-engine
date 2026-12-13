@@ -5,7 +5,7 @@ import { assert, assertEqual, assertJson } from "../../support/assert.js";
 import {
   sMixStream,
   sNewStreamState,
-} from "../../../src/core/sound/snd_stream_worklet.ts";
+} from "../../../src/audio/stream_worklet.ts";
 
 /** A chunk of stereo frames, the left side the given values, the right negated */
 function chunk(values, hz) {

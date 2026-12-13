@@ -27,7 +27,7 @@ This pass confirmed the following, which were already known:
   `chase.ts` is imported statically from `cl_main.ts` and `cl_host.ts` and also
   dynamically from `view.ts`; the dynamic import does not keep it off the
   bundle.
-- `WEBGL_provoking_vertex` (`src/platform/browser/gl_provoking.ts`) fixed ANGLE
+- `WEBGL_provoking_vertex` (`src/platform/browser/provoking_vertex.ts`) fixed ANGLE
   rebuilding index buffers for flat varyings. Three.js does not emulate
   provoking vertex. Its WebGL2 backend prefixes integer and `uint` varyings
   with `flat`
@@ -82,10 +82,10 @@ The first ten follow the summary order. The rest follow.
 
 ### C1. Brush models stay resident after a map change
 
-**Area:** C. **Location:** `src/core/model/model_cache.ts:618` (`clearAll`),
-called from `src/core/host/host.ts:210` via `src/core/server/sv_main.ts:3019` at
+**Area:** C. **Location:** `src/sim/model/cache.ts:618` (`clearAll`),
+called from `src/server/host_frame.ts:210` via `src/server/sv_main.ts:3019` at
 the start of `svSpawnServer`. Submodels share the arrays
-(`src/core/model/mod_brush.ts:457`).
+(`src/sim/model/brush.ts:457`).
 
 **What happens:** `clearAll` disposes GPU textures, clears `_threeTextures`,
 and sets `needload` on non-alias models. It leaves `vertexes`, `edges`,
@@ -101,8 +101,8 @@ this payload and are not freed. One `MVertex`, `MEdge`, `MSurface`, `MPlane`,
 
 **Fix:** After the GPU dispose, null those brush fields on every non-alias
 model. The next `loadModel` already re-reads the pak
-(`src/core/model/model_cache.ts:717`). Leave alias models and their `texels`
-(`src/core/model/mod_alias.ts:410`).
+(`src/sim/model/cache.ts:717`). Leave alias models and their `texels`
+(`src/sim/model/alias.ts:410`).
 
 **Risk:** A holder of a previous map's surface or hull across `hostClearMemory`
 would see null. Alias skins stay.
@@ -113,18 +113,18 @@ worker.
 
 ### C4. Each thread keeps the whole pak at or under 64 MiB
 
-**Area:** C. **Location:** `src/core/pak/pak_readers.ts:35`
+**Area:** C. **Location:** `src/fs/readers.ts:35`
 (`COM_LAZY_PAK_SIZE`). `loadPackFile` sets `pack.data`
-(`src/core/pak/pak_fs.ts:1822`, `src/core/pak/pak_format.ts:412`). The page
-mounts at `src/app/engine_start.ts:389`; the worker mounts the same URLs at
-`src/app/server_worker.ts:230`. `comLoadFile` then copies each file into a new
-`ArrayBuffer` (`src/core/pak/pak_fs.ts:1637`).
+(`src/fs/virtual_fs.ts:1822`, `src/fs/pak_format.ts:412`). The page
+mounts at `apps/web/src/engine_start.ts:389`; the worker mounts the same URLs at
+`apps/web/src/server_worker.ts:230`. `comLoadFile` then copies each file into a new
+`ArrayBuffer` (`src/fs/virtual_fs.ts:1637`).
 
 **What happens:** At or under 64 MiB the browser holds the pak body on that
 heap. Above it, non-deferred entries stay on `file.data` and are never cleared
-(`src/core/pak/pak_readers.ts:254`, `src/core/pak/pak_fs.ts:1419`). Maps over
-32 KiB are deferred (`src/core/pak/pak_readers.ts:78`). Sounds, models, and
-`progs.dat` are not (`src/core/pak/pak_readers.ts:45`).
+(`src/fs/readers.ts:254`, `src/fs/virtual_fs.ts:1419`). Maps over
+32 KiB are deferred (`src/fs/readers.ts:78`). Sounds, models, and
+`progs.dat` are not (`src/fs/readers.ts:45`).
 
 **Frequency:** Once per thread, for the session. The `loadFile` copy is a peak
 per file, then garbage. The archive is not.
@@ -135,40 +135,40 @@ pak is under that line is still open.
 
 **Fix:** Open the worker's paks lazily even under 64 MiB, and defer `sound/`
 and `gfx/` there. The worker does not play sounds
-(`src/app/server_worker.ts:13`). Leave the client archive so picmip and sound
+(`apps/web/src/server_worker.ts:13`). Leave the client archive so picmip and sound
 reloads still have a source.
 
 **Risk:** A server builtin that reads a deferred file has to go through
-`comEnsureFile`. Maps already do (`src/core/client/cl_parse.ts:847`).
+`comEnsureFile`. Maps already do (`src/client/net/cl_parse.ts:847`).
 
 **Verify:** `pack.data.byteLength` on main and worker after the menu and after
 `lq_e1m1`. Worker `file.data` should not include wavs.
 
 ### C2. The worker builds a draw BSP it never uploads
 
-**Area:** C. **Location:** `src/app/server_worker.ts:238` sets
-`modSetLoadClientAssets(false)`. `src/core/model/bsp_geometry.ts:303` still
+**Area:** C. **Location:** `apps/web/src/server_worker.ts:238` sets
+`modSetLoadClientAssets(false)`. `src/sim/model/bsp_geometry.ts:303` still
 allocates `tx.pixels` and calls `glLoadTexture`
-(`src/core/model/bsp_geometry.ts:330`), which returns null with no uploader
-(`src/core/model/mod_shared.ts:53`). `modLoadBrushModel`
-(`src/core/model/mod_brush.ts:318`) still builds vertices, edges, surfaces,
+(`src/sim/model/bsp_geometry.ts:330`), which returns null with no uploader
+(`src/sim/model/known.ts:53`). `modLoadBrushModel`
+(`src/sim/model/brush.ts:318`) still builds vertices, edges, surfaces,
 light, and hulls.
 
 **What happens:** `loadClientAssets` only skips external images, `.lit`, and
-MD5 (`src/core/model/bsp_external.ts:159`, `src/core/model/bsp_geometry.ts:341`).
+MD5 (`src/sim/model/bsp_external.ts:159`, `src/sim/model/bsp_geometry.ts:341`).
 The worker still allocates texture pixels and the draw BSP. The client must
 keep hulls: prediction walks `cl.worldmodel.hulls`
-(`src/core/client/cl_pred.ts:1092`, `src/core/client/pmove.ts:590`).
+(`src/client/predict/cl_pred.ts:1092`, `src/sim/pmove.ts:590`).
 
 **Frequency:** Per map, on the worker, retained until C1 is fixed.
 
 **Cost:** *Needs measurement* of the worker heap after `lq_e1m1`. Texture
 pixels there are `floor((width * height / 64) * 85)` bytes per miptex
-(`src/core/model/bsp_geometry.ts:288`), with no RGBA image beside them.
+(`src/sim/model/bsp_geometry.ts:288`), with no RGBA image beside them.
 
 **Fix:** When `modHasUploader()` is false, skip the `tx.pixels` copy and
 `glLoadTexture`. Keep `name`, `width`, and `height` so `DP_QC_GETSURFACE` can
-still return a texture name (`src/core/server/pr_surfaces.ts:31`). Defer
+still return a texture name (`src/server/builtins/surfaces.ts:31`). Defer
 vertices, edges, and surfaces until the first `getsurface`. Keep nodes, leafs,
 planes, clipnodes, and hulls on both threads.
 
@@ -181,17 +181,17 @@ skip, the worker has hulls and no `Texture.pixels`.
 
 ### B4. WebGPU re-uploads a full lightmap block when a dynamic light moves
 
-**Area:** B. **Location:** `src/render/gl_lightmap.ts:504-617`,
-`src/render/gl_lightmap.ts:652-687`, `src/render/gl_rsurf.ts:1032-1034`.
-`BLOCK_BYTES` is `256 * 256 * 4` (`src/render/gl_lightmap.ts:790`).
+**Area:** B. **Location:** `src/render/lightmap.ts:504-617`,
+`src/render/lightmap.ts:652-687`, `src/render/world_surfaces.ts:1032-1034`.
+`BLOCK_BYTES` is `256 * 256 * 4` (`src/render/lightmap.ts:790`).
 
 **What happens:** Dynamic lights rewrite a plane and grow a dirty rectangle.
 WebGL2's `copyTextureToTexture` sends those rows. WebGPU's `needsUpdate` sends
 the whole 256×256 RGBA block. A block also sampled on its own
 (`lightmapGpuUsed`: brush models, lit water, a world batch that missed the
 array) is sent again as a standalone texture. Mono light is stored as RGBA
-(`src/render/gl_lightmap.ts:358-365`). `r_dynamic` defaults to 1
-(`src/render/glquake.ts:287-293`).
+(`src/render/lightmap.ts:358-365`). `r_dynamic` defaults to 1
+(`src/render/definitions.ts:287-293`).
 
 **Frequency:** Every frame a dynamic light touches a surface.
 
@@ -215,18 +215,18 @@ picture has to match.
 
 ### B1. Water is one map-wide batch per texture, and translucent water is one draw per surface
 
-**Area:** B. **Location:** `src/render/gl_water.ts:685-726`,
-`src/render/gl_water.ts:901-916`, `src/render/gl_water.ts:973-986`,
-`src/render/three_batched_mesh.ts:105-110`. World solids are split by region at
-`src/render/gl_world_meshes.ts:350-368`. Lit water builds a material per
-lightmap block at `src/render/gl_water.ts:339-361`.
+**Area:** B. **Location:** `src/render/water.ts:685-726`,
+`src/render/water.ts:901-916`, `src/render/water.ts:973-986`,
+`src/render/batched_mesh.ts:105-110`. World solids are split by region at
+`src/render/world_meshes.ts:350-368`. Lit water builds a material per
+lightmap block at `src/render/water.ts:339-361`.
 
 **What happens:** Liquids group only by texture and, when lit, by lightmap
 block. Each group is one `BatchedMesh`. `r_wateralpha` defaults to 1
-(`src/render/glquake.ts:280-286`), so opaque water keeps `sortObjects` false
+(`src/render/definitions.ts:280-286`), so opaque water keeps `sortObjects` false
 and adjacent runs merge. Below 1, `sortObjects` is true and the draw update
 uses Three.js's list, which does not merge neighbours. WebGPU has no multi-draw
-(`src/render/gl_world_batch.ts:7-9`). Lit water also sets `lightmapGpuUsed`, so
+(`src/render/world_batch.ts:7-9`). Lit water also sets `lightmapGpuUsed`, so
 that block is uploaded as its own texture as well as an array layer (B4).
 
 Two `MeshBasicNodeMaterial`s share one WebGPU pipeline when they emit the same
@@ -248,7 +248,7 @@ draws every PVS surface of that texture once any of the batch is on screen.
 below 1, on both backends. An unmerged translucent batch is one draw per
 surface on WebGPU and one `multiDrawArrays` slot per surface on WebGL2. The
 comment on a map-wide world batch is +7 to +19% triangles
-(`src/render/gl_world_meshes.ts:350-354`). Water has that shape and is not
+(`src/render/world_meshes.ts:350-354`). Water has that shape and is not
 region-split.
 
 **Fix:** Split water on the same region grid as world solids. Keep `sortObjects`
@@ -257,9 +257,9 @@ lightmap array (`lmPage` on the vertex, as world batches do) so one material
 covers every block.
 
 **Risk:** Translucent water has to stay back-to-front where layers overlap
-(`src/render/gl_water.ts:982-985`). A region split changes which faces share a
+(`src/render/water.ts:982-985`). A region split changes which faces share a
 draw. `FrontSide` on batched water stands in for the BSP walk's side test
-(`src/render/gl_water.ts:690-694`).
+(`src/render/water.ts:690-694`).
 
 **Verify:** `renderer.info.render.calls` and `.triangles` with water on screen,
 A/B frame time, 5% gate, both backends. A heap snapshot should show one turb
@@ -267,21 +267,21 @@ material per texture.
 
 ### A1. Every collision trace allocates a Trace
 
-**Area:** A. **Location:** `src/core/server/world.ts:1690`, constructor
-`src/core/server/world.ts:96-105`. Callers on the tick: ideal pitch
-`src/core/server/sv_user.ts:373`, stuck test `src/core/server/sv_phys.ts:1083`,
-fly/walk `src/core/server/sv_phys.ts:511`, friction
-`src/core/server/sv_user.ts:422`.
+**Area:** A. **Location:** `src/server/world.ts:1690`, constructor
+`src/server/world.ts:96-105`. Callers on the tick: ideal pitch
+`src/server/player.ts:373`, stuck test `src/server/sv_phys.ts:1083`,
+fly/walk `src/server/sv_phys.ts:511`, friction
+`src/server/player.ts:422`.
 
 **What happens:** `svMove` returns a new trace because callers can still hold
 the previous one when QuakeC touch runs another move. Each trace is the object,
 a `Float32Array(3)` for `endpos`, a `Plane`, and another `Float32Array(3)` for
 the normal. The player's on-ground datagram calls `svSetIdealPitch`
-(`src/core/server/sv_main.ts:1987`), which traces up to `MAX_FORWARD` of 6
-(`src/core/server/sv_user.ts:363`). `svCheckStuck` traces once per walking
-player even at zero velocity (`src/core/server/sv_phys.ts:1268`).
+(`src/server/sv_main.ts:1987`), which traces up to `MAX_FORWARD` of 6
+(`src/server/player.ts:363`). `svCheckStuck` traces once per walking
+player even at zero velocity (`src/server/sv_phys.ts:1268`).
 
-**Frequency:** Per server tick, in the worker (`src/core/host/host.ts:852-859`)
+**Frequency:** Per server tick, in the worker (`src/server/host_frame.ts:852-859`)
 or on the page when `sv.active`.
 
 **Cost:** Four objects per trace. *Estimate* for one grounded player: 2–7
@@ -301,7 +301,7 @@ allocate as today.
 **Risk:** Releasing a trace that a touch function is still reading changes the
 hit normal and the entity that was hit. A missed release only allocates, which
 is today's behaviour. Prediction already uses scratch traces
-(`src/core/client/pmove.ts:197-198`); this change is the server. A clobbered
+(`src/sim/pmove.ts:197-198`); this change is the server. A clobbered
 server trace can desync prediction, so the mismatch test is part of the gate.
 
 **Verify:** Allocation sampling on the worker for a still, grounded player on
@@ -310,9 +310,9 @@ prediction-mismatch test.
 
 ### A2. Weapon model string rebuilt every client datagram
 
-**Area:** A. **Location:** `src/core/server/sv_main.ts:2117`, decoder
-`src/core/progs/progs.ts:387-392`, precache scan
-`src/core/server/sv_main.ts:2826-2829`.
+**Area:** A. **Location:** `src/server/sv_main.ts:2117`, decoder
+`src/vm/progs.ts:387-392`, precache scan
+`src/server/sv_main.ts:2826-2829`.
 
 **What happens:** Every spawned client's datagram resolves `weaponmodel` by
 decoding the progs string a character at a time (`s += String.fromCharCode`),
@@ -321,7 +321,7 @@ then comparing that string to each precached name. Opcode compares already use
 
 **Frequency:** Per client per server tick, including while standing still
 (`svSendClientDatagram` always writes clientdata,
-`src/core/server/sv_main.ts:2648`).
+`src/server/sv_main.ts:2648`).
 
 **Cost:** *Estimate* two allocations per character, then one flattened string
 at the compare. A 16-character `progs/v_shot.mdl` is about 30 objects per tick
@@ -342,9 +342,9 @@ model index must match a full string lookup, including a temp-string
 
 ### B2. Underwater faces are one batch and are never frustum-culled
 
-**Area:** B. **Location:** `src/render/gl_world_meshes.ts:367-368`,
-`src/render/gl_world_meshes.ts:426-434`,
-`src/render/gl_world_meshes.ts:688-716`.
+**Area:** B. **Location:** `src/render/world_meshes.ts:367-368`,
+`src/render/world_meshes.ts:426-434`,
+`src/render/world_meshes.ts:688-716`.
 
 **What happens:** `SURF_UNDERWATER` faces go through the texture-array merge,
 then all land in cell 0. `frustumCulled` is false because the warp can move
@@ -357,7 +357,7 @@ is in the PVS.
 
 **Cost:** *Needs measurement* of triangles with `r_novis 0`, looking away from
 most of the underwater PVS. Same class of overdraw as the map-wide prototype in
-`src/render/gl_world_meshes.ts:350-354`. Draw count stays low because runs
+`src/render/world_meshes.ts:350-354`. Draw count stays low because runs
 still merge.
 
 **Fix:** Split underwater batches by region. Pad each batch's bounding sphere
@@ -372,11 +372,11 @@ gate, both backends.
 
 ### C3. World textures keep an 8-bit CPU copy after the RGBA upload
 
-**Area:** C. **Location:** `src/core/model/bsp_geometry.ts:303` copies every mip
-into `Texture.pixels` (`src/core/model/mod_types.ts:449`).
-`src/render/gl_model_upload.ts:102` builds an RGBA `Uint8Array` and a second
-one for fullbrights (`src/render/gl_model_upload.ts:136`).
-`src/render/gl_world_arrays.ts:200-207` copies those into one array buffer and
+**Area:** C. **Location:** `src/sim/model/bsp_geometry.ts:303` copies every mip
+into `Texture.pixels` (`src/sim/model/types.ts:449`).
+`src/render/model_upload.ts:102` builds an RGBA `Uint8Array` and a second
+one for fullbrights (`src/render/model_upload.ts:136`).
+`src/render/world_arrays.ts:200-207` copies those into one array buffer and
 repoints `image.data` at that layer. Three.js keeps that image on
 `source.data`. `Texture.pixels` is never cleared.
 
@@ -391,14 +391,14 @@ chain is a separate JS copy. The same texels also still sit in `pack.data`
 **Cost:** *Needs measurement* of the sum of `floor((width * height / 64) * 85)`
 over the world textures. Relative to an RGBA mip0 of the same dimensions that
 is about 0.33×. *Estimate.* `gl_picmip` shrinks only the RGBA
-(`src/render/glquake.ts:495`).
+(`src/render/definitions.ts:495`).
 
 **Fix:** Null `tx.pixels` after `glLoadTexture` and after `rInitSky` has read
-the sky (`src/render/gl_model_upload.ts:254`). Picmip already reapplies from
+the sky (`src/render/model_upload.ts:254`). Picmip already reapplies from
 the pak on the next load. Context restore marks the RGBA images `needsUpdate`
-(`src/render/gl_lightmap.ts:626`, `src/render/gl_draw2d.ts:536`) and does not
+(`src/render/lightmap.ts:626`, `src/render/draw2d_pass.ts:536`) and does not
 re-read `Texture.pixels`. Keep alias `header.texels`
-(`src/core/model/mod_alias.ts:411`) and 2D page pixels
+(`src/sim/model/alias.ts:411`) and 2D page pixels
 (`src/core/draw/draw2d.ts:322`).
 
 **Risk:** Nulling pixels before sky init breaks the sky. The pak entry is still
@@ -410,14 +410,14 @@ plus a map restart.
 
 ### E1. The page waits while the worker downloads paks the page already has
 
-**Area:** E. **Location:** `src/app/engine_start.ts:389` awaits
-`comAddPakSequence`. `src/app/engine_start.ts:472` then awaits
+**Area:** E. **Location:** `apps/web/src/engine_start.ts:389` awaits
+`comAddPakSequence`. `apps/web/src/engine_start.ts:472` then awaits
 `serverWorkerStart`, which resolves on the worker's `ready`
-(`src/app/server_worker_link.ts:198`). The worker awaits each mount
-(`src/app/server_worker.ts:230`) before `hostInit`
-(`src/app/server_worker.ts:246`). The page's `hostInit` runs after that
-(`src/app/engine_start.ts:535`). `addPakSequence` awaits pak0, pak1, … one at a
-time (`src/core/pak/pak_fs.ts:1908`).
+(`src/host/server_worker_link.ts:198`). The worker awaits each mount
+(`apps/web/src/server_worker.ts:230`) before `hostInit`
+(`apps/web/src/server_worker.ts:246`). The page's `hostInit` runs after that
+(`apps/web/src/engine_start.ts:535`). `addPakSequence` awaits pak0, pak1, … one at a
+time (`src/fs/virtual_fs.ts:1908`).
 
 **What happens:** Pak bytes are fetched twice, and the second fetch blocks the
 page. The numbered paks on one thread do not overlap either.
@@ -425,46 +425,46 @@ page. The numbered paks on one thread do not overlap either.
 **Frequency:** Once per page load.
 
 **Cost:** *Needs measurement* of the waterfall from `paks-start` to `host-init`
-(`src/app/engine_start.ts:433`, `src/app/engine_start.ts:540`).
+(`apps/web/src/engine_start.ts:433`, `apps/web/src/engine_start.ts:540`).
 
 **Fix:** Start the worker with the same URLs before the page finishes reading
 bodies, and let the two fetches overlap. Fetch a thread's pak0, pak1, …
 together. Do not transfer `pack.data`; that detaches the page's copy.
 
 **Risk:** A worker that fails to start still falls back to the in-page server
-(`src/app/engine_start.ts:481`).
+(`apps/web/src/engine_start.ts:481`).
 
 **Verify:** Performance timeline of the two `pak0.pak` responses. They should
 overlap, and `host-init` should not sit behind the worker's copy.
 
 ### A3. HUD numbers become strings every rendered frame
 
-**Area:** A. **Location:** `src/games/quake/sbar_common.ts:302`,
-`src/games/quake/sbar.ts:492`. The bar is rebuilt every frame
-(`src/games/quake/sbar.ts:962-963`). Default `viewsize` 100 and classic
-`hudstyle` set `sbLines` to 48 (`src/games/quake/gl_screen_hud.ts:91-92`).
+**Area:** A. **Location:** `src/games/quake/status_bar_common.ts:302`,
+`src/games/quake/status_bar.ts:492`. The bar is rebuilt every frame
+(`src/games/quake/status_bar.ts:962-963`). Default `viewsize` 100 and classic
+`hudstyle` set `sbLines` to 48 (`src/games/quake/status_hud.ts:91-92`).
 
 **What happens:** Health, armor, and ammo go through `String(Math.trunc(num))`.
 The four inventory counts also `padStart`. The modern HUD uses the same
-`sbarDrawNumWith` (`src/games/quake/sbar2.ts:498-519`). Deathmatch adds frags
-and a ping string (`src/games/quake/sbar.ts:620`,
-`src/games/quake/sbar.ts:1095`).
+`sbarDrawNumWith` (`src/games/quake/status_bar_alt.ts:498-519`). Deathmatch adds frags
+and a ping string (`src/games/quake/status_bar.ts:620`,
+`src/games/quake/status_bar.ts:1095`).
 
 **Frequency:** Per rendered frame, up to `host_maxfps` 250.
 
 **Cost:** *Estimate* 7 strings per frame on the default classic HUD, about
 400–1000 a second at 60–144 Hz. Small next to A1. FPS, clock, and netgraph
 strings are rebuilt only when the value changes
-(`src/core/draw/gl_screen.ts:1236-1239`, `1311-1314`, `827-831`).
+(`src/ui/gl_screen.ts:1236-1239`, `1311-1314`, `827-831`).
 
 **Fix:** Draw digits by integer division into the existing `drawCharacter` /
 `drawPic` calls. Inventory still reads three characters and skips spaces
-(`src/games/quake/sbar.ts:493-500`). Keep the rightmost `digits` and the minus
+(`src/games/quake/status_bar.ts:493-500`). Keep the rightmost `digits` and the minus
 sign.
 
 **Risk:** A value longer than the field, or a negative, has to produce the same
 glyphs. `666` for the invulnerability disc is one of those
-(`src/games/quake/sbar.ts:1030`).
+(`src/games/quake/status_bar.ts:1030`).
 
 **Verify:** Screenshot the HUD at health 100, 5, 0, −1, and 1000, classic and
 modern. The alloc sample should show those `String` / `padStart` sites gone.
@@ -472,9 +472,9 @@ Frame-time A/B is optional.
 
 ### A4. A new Usercmd every tick
 
-**Area:** A. **Location:** `src/core/client/cl_main.ts:1855`, constructor
-`src/core/client/client.ts:54-55`. The fields are copied into the prediction
-ring (`src/core/client/cl_pred.ts:655-656`).
+**Area:** A. **Location:** `src/client/cl_main.ts:1855`, constructor
+`src/client/session.ts:54-55`. The fields are copied into the prediction
+ring (`src/client/predict/cl_pred.ts:655-656`).
 
 **What happens:** Each sent move allocates a command and a 3-float view-angle
 array, stores it on `cl.cmd`, and copies it into the ring. The next tick drops
@@ -486,7 +486,7 @@ isolation sends only on a tick).
 **Cost:** Two objects per tick, about 144 a second. *Estimate.*
 
 **Fix:** One module-level `Usercmd`. `clBaseMove` and `inMove` already write
-into the object they are given. `src/core/client/view.ts:388` only reads
+into the object they are given. `src/client/view/view.ts:388` only reads
 `cl.cmd.forwardmove` later in the same frame.
 
 **Risk:** Low if the object is not replaced until the next `clSendCmd`. The
@@ -497,15 +497,15 @@ pitch drift.
 
 ### B5. Every visible brush model is removed and added each frame
 
-**Area:** B. **Location:** `src/render/gl_rsurf.ts:414`,
-`src/render/gl_brush.ts:556-563`, `src/render/gl_brush.ts:370-372`. Alias
+**Area:** B. **Location:** `src/render/world_surfaces.ts:414`,
+`src/render/brush_draw.ts:556-563`, `src/render/brush_draw.ts:370-372`. Alias
 models stay and are removed only when they were not drawn
 (`src/render/gl_rmain.ts:1824-1829`).
 
 **What happens:** `rDrawWorld` calls `rRemoveBrushEntityGroups`, which `remove`s
 every brush group that was in the scene. Each brush that passes `rCullBox` is
 `add`ed again. Children already have `matrixAutoUpdate` false
-(`src/render/gl_brush.ts:281`). The group is posed every frame, which doors
+(`src/render/brush_draw.ts:281`). The group is posed every frame, which doors
 need.
 
 **Frequency:** Every frame, once per visible brush (doors, buttons, plats,
@@ -529,21 +529,21 @@ the frustum must disappear the same frame.
 
 ### B3. The BSP walk frustum-culls; the batches draw the whole PVS
 
-**Area:** B. **Location:** `src/render/gl_rsurf.ts:225-245`,
-`src/render/gl_rsurf.ts:317-327`, `src/render/gl_rsurf.ts:421-422`,
-`src/render/gl_world_meshes.ts:764-796`.
+**Area:** B. **Location:** `src/render/world_surfaces.ts:225-245`,
+`src/render/world_surfaces.ts:317-327`, `src/render/world_surfaces.ts:421-422`,
+`src/render/world_meshes.ts:764-796`.
 
 **What happens:** `rRecursiveWorldNode` drops nodes outside the frustum, marks
 `surf.visframe`, and skips backfaces. `rUpdateWorldVisibility` never reads
 `surf.visframe`. It shows an instance when any of its leaves has the PVS
 `visframe`, and only when the view leaf changes. Inside one leaf, every PVS
 surface in a batch whose sphere hits the frustum stays drawn. Regions of 512
-units (`src/render/gl_world_meshes.ts:357-358`) limit that to a cell. Textures
+units (`src/render/world_meshes.ts:357-358`) limit that to a cell. Textures
 that miss the texture array stay one batch per texture and lightmap
-(`src/render/gl_world_meshes.ts:256-289`) with no cell split. Per-instance
+(`src/render/world_meshes.ts:256-289`) with no cell split. Per-instance
 frustum and sort are off on purpose: both were on, they re-uploaded the
 indirect texture every frame, and turning them off halved a busy E1M1 view
-(`src/render/gl_world_meshes.ts:675-686`).
+(`src/render/world_meshes.ts:675-686`).
 
 **Frequency:** Every frame. The visibility bits change only when the view leaf
 changes.
@@ -562,7 +562,7 @@ uint32s, not `N` (`BatchedMesh.js:369-377`). WebGPU runs this from
 `node_modules/three/src/nodes/accessors/Batch.js:178-180`. Calling
 `setVisibleAt` on an unchanged bit does not upload. One real flip in a batch
 still rebuilds that batch's draw list and uploads the whole indirect texture.
-Skyrooms start disabled (`src/render/gl_sky.ts:230`), so the twice-a-frame
+Skyrooms start disabled (`src/render/sky.ts:230`), so the twice-a-frame
 visibility pass is off the default path.
 
 **Fix:** After the walk, `setVisibleAt` only where the bit changed, using
@@ -581,16 +581,16 @@ frame-time gate.
 
 ### B7. Merged world vertices are wider than the surface data
 
-**Area:** B. **Location:** `src/render/gl_world_meshes.ts:227-231`,
-`src/render/gl_world_meshes.ts:603-654`, `src/render/gl_surf_polys.ts:271-275`.
+**Area:** B. **Location:** `src/render/world_meshes.ts:227-231`,
+`src/render/world_meshes.ts:603-654`, `src/render/surface_polys.ts:271-275`.
 The 3.15M-vertex batch is this layout
-(`src/platform/browser/gl_provoking.ts:9-12`).
+(`src/platform/browser/provoking_vertex.ts:9-12`).
 
 **What happens:** Merged batches are non-indexed, so a triangle fan is stored
 as three vertices per triangle. Each corner is position, a normal constant for
 the surface, uv, uv1, `lmStyles` as four normalized bytes, and `texLayer` plus
 `lmPage` as float32. That is 52 bytes a corner. `texLayer` and `lmPage` are one
-value for the whole surface (`src/render/gl_world_meshes.ts:651-653`).
+value for the whole surface (`src/render/world_meshes.ts:651-653`).
 
 **Frequency:** Uploaded at map load. Fetched every frame for every visible run.
 
@@ -603,9 +603,9 @@ memory, not the JS heap target.
 
 **Fix:** Store `texLayer` and `lmPage` as unnormalized `Uint8` and convert in
 the vertex stage, which the shader already does
-(`src/render/gl_materials.ts:591-612`). Indexing is a larger change: the merge
+(`src/render/materials.ts:591-612`). Indexing is a larger change: the merge
 kernel treats a missing index as byte stride 1
-(`src/render/three_batched_mesh.ts:114-115`), so indexed batches have to merge
+(`src/render/batched_mesh.ts:114-115`), so indexed batches have to merge
 on index ranges.
 
 **Risk:** `Uint8` layer ids must match the array layer. Integer vertex
@@ -619,7 +619,7 @@ pixels.
 
 ### B8. Static objects skip updateMatrix and still update matrixWorld
 
-**Area:** B. **Location:** `src/render/gl_surf_state.ts:54-64`. Three.js:
+**Area:** B. **Location:** `src/render/surface_state.ts:54-64`. Three.js:
 `node_modules/three/src/core/Object3D.js:1710-1717`
 (`matrixWorldAutoUpdate` defaults true), `Object3D.js:1154-1171` and
 `1190-1220`, called from
@@ -655,19 +655,19 @@ session that scales the scene.
 
 ### B9. Warmup misses the first alias, entity-alpha, and gamma programs
 
-**Area:** B. **Location:** `src/render/gl_warmup.ts:65-130`,
-`src/render/gl_warmup.ts:172-177`. Alias materials are created on first draw
-(`src/render/gl_mesh.ts:968-986`). Entity-alpha clones change `transparent`,
-`depthWrite`, and side (`src/render/gl_entalpha.ts:85-95`). Gamma and the
-softemu LUT shader are built on first use (`src/render/gl_gamma.ts:178`,
-`src/render/gl_softemu.ts:166-192`).
+**Area:** B. **Location:** `src/render/warmup.ts:65-130`,
+`src/render/warmup.ts:172-177`. Alias materials are created on first draw
+(`src/render/mesh.ts:968-986`). Entity-alpha clones change `transparent`,
+`depthWrite`, and side (`src/render/entity_alpha.ts:85-95`). Gamma and the
+softemu LUT shader are built on first use (`src/render/gamma.ts:178`,
+`src/render/software_emulation.ts:166-192`).
 
 **What happens:** `compileAsync` covers the live scene plus stand-ins for one
 water texture, sky, a sprite, particles, the screen warp, and the view blend.
 The alias comment says one pipeline is shared, so that hitch is once per map.
-Defaults keep gamma off (`src/core/client/view.ts:441`) and `r_softemu` at 0.
+Defaults keep gamma off (`src/client/view/view.ts:441`) and `r_softemu` at 0.
 `r_waterwarp` defaults to 1 and is in the warmup. The wait is capped at 1500 ms
-(`src/render/gl_warmup.ts:37`).
+(`src/render/warmup.ts:37`).
 
 **Frequency:** Once per map, on the first frame that needs the missing program.
 
@@ -689,15 +689,15 @@ monster, both backends.
 ### C5. Precached sounds keep PCM and a float32 buffer across maps
 
 **Area:** C. **Location:** `precache` defaults to 1
-(`src/core/sound/snd_dma.ts:141`). `sLoadSound` stores resampled samples
-(`src/core/sound/snd_mem.ts:166`). First play keeps an `AudioBuffer` at 11025 Hz
-(`src/core/sound/snd_dma.ts:1156`, `src/core/sound/sound.ts:34`). `knownSfx` is
-cleared only in `sShutdown` (`src/core/sound/snd_dma.ts:275`). Cap is
-`MAX_SOUNDS` 2048 (`src/core/common/engine_defs.ts:74`).
+(`src/audio/output.ts:141`). `sLoadSound` stores resampled samples
+(`src/audio/sample_cache.ts:166`). First play keeps an `AudioBuffer` at 11025 Hz
+(`src/audio/output.ts:1156`, `src/audio/channels.ts:34`). `knownSfx` is
+cleared only in `sShutdown` (`src/audio/output.ts:275`). Cap is
+`MAX_SOUNDS` 2048 (`src/sim/engine_defs.ts:74`).
 
 **What happens:** `sc.data` is read only to fill that buffer
-(`src/core/sound/snd_dma.ts:1159`). `loadas8bit` defaults to 0
-(`src/core/sound/sound.ts:141`), so an 8-bit wav stays 1 byte per sample in
+(`src/audio/output.ts:1159`). `loadas8bit` defaults to 0
+(`src/audio/channels.ts:141`), so an 8-bit wav stays 1 byte per sample in
 `sc.data` and 4 bytes per sample in the `AudioBuffer`. The wav bytes are also
 inside `pack.data` when C4 applies.
 
@@ -719,17 +719,17 @@ firing a weapon, and after changing maps.
 
 ### C6. Lightmap CPU data is a padded RGBA copy, and the dynamic-light plane is allocated up front
 
-**Area:** C. **Location:** `src/render/gl_lightmap.ts:790`,
-`src/render/gl_lightmap.ts:962`. `lightdata` is a separate slice of the lighting
-lump (`src/core/model/bsp_external.ts:258`) and stays, because dynamic lights
+**Area:** C. **Location:** `src/render/lightmap.ts:790`,
+`src/render/lightmap.ts:962`. `lightdata` is a separate slice of the lighting
+lump (`src/sim/model/bsp_external.ts:258`) and stays, because dynamic lights
 read `surf.samples`.
 
 **What happens:** `rBuildLightmapPlanes` allocates `BLOCK_BYTES` times
 `lightmapCount` for each style plane and for the dynamic-light plane. Mono
 samples are 1 byte in `lightdata` and 4 bytes in the atlas, plus block padding.
 The atlas is disposed on the next `glBuildLightmaps`
-(`src/render/gl_lightmap.ts:900`). This is not a map-change leak. Context
-restore re-uploads it (`src/render/gl_lightmap.ts:621`).
+(`src/render/lightmap.ts:900`). This is not a map-change leak. Context
+restore re-uploads it (`src/render/lightmap.ts:621`).
 
 **Frequency:** Per map, client only, freed on the next map's lightmap build.
 
@@ -749,17 +749,17 @@ against `model.lightdata.byteLength`.
 ### C7. The slabs are one object per element, and hulls are flattened again
 
 **Area:** C. **Location:** vertices `count * 12`
-(`src/core/model/bsp_geometry.ts:379`), edges `(count + 1) * 8`
-(`src/core/model/bsp_geometry.ts:424`), surfaces `count * 28` with
-`MAX_DLIGHTS` 64 (`src/core/model/mod_types.ts:527`,
-`src/core/common/engine_defs.ts:153`), nodes `count * 24`
-(`src/core/model/bsp_tree.ts:376`), clipnodes `count * 8`
-(`src/core/model/bsp_tree.ts:558`). Planes are allocated `count * 2`
-(`src/core/model/bsp_tree.ts:98`) and the upper half is never filled
-(`src/core/model/bsp_tree.ts:123`). The client copies hulls into `PmHullFlat`
-(`src/core/client/pmove.ts:443`). The server does the same in `HullFlat`
-(`src/core/server/world.ts:885`) and adds `LeafTree`
-(`src/core/server/world.ts:598`).
+(`src/sim/model/bsp_geometry.ts:379`), edges `(count + 1) * 8`
+(`src/sim/model/bsp_geometry.ts:424`), surfaces `count * 28` with
+`MAX_DLIGHTS` 64 (`src/sim/model/types.ts:527`,
+`src/sim/engine_defs.ts:153`), nodes `count * 24`
+(`src/sim/model/bsp_tree.ts:376`), clipnodes `count * 8`
+(`src/sim/model/bsp_tree.ts:558`). Planes are allocated `count * 2`
+(`src/sim/model/bsp_tree.ts:98`) and the upper half is never filled
+(`src/sim/model/bsp_tree.ts:123`). The client copies hulls into `PmHullFlat`
+(`src/sim/pmove.ts:443`). The server does the same in `HullFlat`
+(`src/server/world.ts:885`) and adds `LeafTree`
+(`src/server/world.ts:598`).
 
 **What happens:** The known ~11 MB is the slabs. Each element is also an
 object, and `planes` has an unused second half. The flat hulls are the trace
@@ -786,10 +786,10 @@ length against the clipnode slab, on one map.
 
 ### E2. Map precache parses the BSP and converts the palette on the main thread
 
-**Area:** E. **Location:** `src/core/client/cl_parse.ts:883`
+**Area:** E. **Location:** `src/client/net/cl_parse.ts:883`
 (`clLoadPrecache` from `clParseServerInfo`). Palette loop
-`src/render/gl_model_upload.ts:108`. External images are already parallel
-(`src/render/gl_model_upload.ts:425`).
+`src/render/model_upload.ts:108`. External images are already parallel
+(`src/render/model_upload.ts:425`).
 
 **What happens:** Signon runs `comLoadFile` (a full copy, C4) and
 `modLoadBrushModel` synchronously, then a JS loop from palette index to RGBA,
@@ -802,7 +802,7 @@ BSP on its own thread and produces no RGBA (C2).
 
 **Fix:** Parse the BSP and run the palette loop in a short-lived worker, and
 post back the slabs and the RGBA array. Keep the same float32 reads and the
-same `gl_picmip` size (`src/render/glquake.ts:495`).
+same `gl_picmip` size (`src/render/definitions.ts:495`).
 
 **Risk:** High. A worker that rounds differently, or that applies picmip
 differently, shows up as seams and bad lightmaps. The server worker cannot do
@@ -814,25 +814,25 @@ textures against the current path.
 
 ### E3. Modules needed only later sit on the first-frame graph
 
-**Area:** E. **Location:** agent barrel `src/app/engine_start.ts:122`
-(`src/core/agent/agent.ts:38` re-exports navigation, which imports the server
-world at `src/core/agent/agent_nav.ts:30`). Transports
-`src/app/net_browser.ts:10` from `src/app/engine_start.ts:82`. Touch
-`src/platform/browser/in_web.ts:77` from `src/app/engine_start.ts:98`
+**Area:** E. **Location:** agent barrel `apps/web/src/engine_start.ts:122`
+(`apps/headless/agent/api.ts:38` re-exports navigation, which imports the server
+world at `apps/headless/agent/macros.ts:30`). Transports
+`apps/web/src/net_browser.ts:10` from `apps/web/src/engine_start.ts:82`. Touch
+`src/platform/browser/in_web.ts:77` from `apps/web/src/engine_start.ts:98`
 (`nipplejs` itself is dynamic, `src/platform/browser/touch/touch.ts:1743`).
-WebMCP `src/app/engine_start.ts:120`, cvar default 0
-(`src/platform/browser/webmcp.ts:20`). Also on that graph: touch editor
-`src/platform/browser/in_web.ts:98`, WebXR `src/app/engine_start.ts:97` and
+WebMCP `apps/web/src/engine_start.ts:120`, cvar default 0
+(`apps/web/src/webmcp.ts:20`). Also on that graph: touch editor
+`src/platform/browser/in_web.ts:98`, WebXR `apps/web/src/engine_start.ts:97` and
 `src/platform/browser/webxr.ts:6` (imports `three`, `three/webgpu`, and
-`three/tsl`; `xrInit` at `src/app/engine_start.ts:588`), CD audio
-`src/app/engine_start.ts:122`. `chase.ts` is static from
-`src/core/client/cl_main.ts:128` and `src/core/client/cl_host.ts:49`; the
-dynamic import in `src/core/client/view.ts:1175` does not keep it off the
+`three/tsl`; `xrInit` at `apps/web/src/engine_start.ts:588`), CD audio
+`apps/web/src/engine_start.ts:122`. `chase.ts` is static from
+`src/client/cl_main.ts:128` and `src/client/client_setup.ts:49`; the
+dynamic import in `src/client/view/view.ts:1175` does not keep it off the
 bundle.
 
 **What happens:** The known ~48 KB gzip group (agent, transports, touch,
 WebMCP) is on the first-frame graph, and so are the touch editor, WebXR, and
-CD audio. `window.icaro` is installed at `src/app/engine_start.ts:590` and does
+CD audio. `window.icaro` is installed at `apps/web/src/engine_start.ts:590` and does
 nothing until called.
 
 **Frequency:** Once, parsed before the first frame.
@@ -847,7 +847,7 @@ Keep `chase.ts` static and delete the dynamic import in `view.ts`. Call
 
 **Risk:** The VR button and `window.icaro` have to exist before a user or a
 test reaches for them. A dynamic import that races `?map=` has to be awaited on
-that branch (`src/app/engine_start.ts:594`).
+that branch (`apps/web/src/engine_start.ts:594`).
 
 **Verify:** The first-frame graph without those modules, then with them after
 opening touch settings, the VR button, or `icaro.help`. Gzip of the first-frame
@@ -855,12 +855,12 @@ chunk before and after.
 
 ### D1. The QuakeC interpreter loop sits in try / finally
 
-**Area:** D. **Location:** `src/core/progs/pr_exec.ts:465` through
-`src/core/progs/pr_exec.ts:973`.
+**Area:** D. **Location:** `src/vm/exec.ts:465` through
+`src/vm/exec.ts:973`.
 
 **What happens:** Every statement runs inside this `try`. The `finally` always
 restores `prDepth`, `localstackUsed`, `prXfunction`, and `prExitDepth`. The
-opcode `switch` uses integer literals (`src/core/progs/pr_exec.ts:489-493`).
+opcode `switch` uses integer literals (`src/vm/exec.ts:489-493`).
 There is no allocation on the opcode path. TurboFan can compile `try` /
 `finally`. The handler edge and the size of `prRun` are why it might stay on
 Maglev.
@@ -876,7 +876,7 @@ outer `finally` keeps the unwind. The integer case labels stay in the inner
 function.
 
 **Risk:** A `TypeError` from a bad edict must still reach `prCheckBadEdict`
-(`src/core/progs/pr_exec.ts:958-961`). Dropping the `finally` leaves the VM
+(`src/vm/exec.ts:958-961`). Dropping the `finally` leaves the VM
 stack deep after a host error.
 
 **Verify:** `--trace-opt` and `--trace-deopt` on a bot match before any split.
@@ -886,13 +886,13 @@ A/B the server tick only if the function is actually unoptimized.
 
 ### Frame and server tick
 
-Client prediction traces are scratch (`src/core/client/pmove.ts:197-198`).
-Slide buffers in `src/core/common/nq_phys.ts` are module-level. Hull midpoint
-pools are preallocated (server 32, `src/core/server/world.ts:55-56`; client
+Client prediction traces are scratch (`src/sim/pmove.ts:197-198`).
+Slide buffers in `src/sim/nq_phys.ts` are module-level. Hull midpoint
+pools are preallocated (server 32, `src/server/world.ts:55-56`; client
 fills once per depth). `svMoveInto`, touch traces, and push vectors are
 scratch. `pfTraceline` builds its `Trace` once
-(`src/core/server/pr_cmds.ts:729`). Edict and global vector views are cached on
-first read. Classic particles are typed arrays (`src/render/r_part.ts:864-975`).
+(`src/server/builtins/pr_cmds.ts:729`). Edict and global vector views are cached on
+first read. Classic particles are typed arrays (`src/render/particles/points.ts:864-975`).
 2D quads are typed-array command lists (`src/core/draw/draw2d.ts:125-130`).
 `drawCharacter` does not allocate. Center print draws by index. Packet-entity
 states grow once. `clc_move` slots are preallocated. The host frame's `try`
@@ -901,7 +901,7 @@ wraps the tick; it does not put a handler inside the tick body.
 ### Renderer
 
 Post passes are skipped at default gamma, contrast, `r_softemu`, and scale
-(`src/render/gl_gamma.ts:139-150`). Underwater warp with identity gamma draws
+(`src/render/gamma.ts:139-150`). Underwater warp with identity gamma draws
 to the canvas and never allocates `warpTarget`. Particles and 2D quads upload
 with `updateRanges`. Alias poses lerp on the GPU. Map change disposes world
 and water batches, their materials, lightmap textures, brush geometries, and
@@ -914,14 +914,14 @@ twice (the extra copy is the 8-bit chain in C3). `r_shadows`, `gl_finish`, and
 
 ### Heap and startup
 
-Edicts start at 1024, not 32000 (`src/core/server/sv_main.ts:3057`). VM buffers
+Edicts start at 1024, not 32000 (`src/server/sv_main.ts:3057`). VM buffers
 and temp strings are well under a megabyte, and only the worker loads
 `progs.dat` when the server runs there. PVS scratch grows to one row and is
 capped. Under 64 MiB, `file.data` is a view of `pack.data`, not a second cache
-(`src/core/pak/pak_fs.ts:549`). External image decodes already use
+(`src/fs/virtual_fs.ts:549`). External image decodes already use
 `Promise.all`. `zip.js` and the tracker WASM are dynamic imports. No
 multi-megabyte table is built at import time. Import-time objects include 1024
-sound channels (`src/core/sound/sound.ts:136`).
+sound channels (`src/audio/channels.ts:136`).
 
 ### V8 shapes
 
@@ -951,32 +951,32 @@ Files read for this audit.
 
 ### Frame and server
 
-`src/core/host/host.ts`, `src/core/host/client_host.ts`,
-`src/core/client/cl_host.ts`, `src/core/client/cl_main.ts`,
-`src/core/client/cl_input.ts`, `src/core/client/cl_pred.ts`,
-`src/core/client/pmove.ts`, `src/core/client/view.ts`,
-`src/core/client/client.ts`, `src/core/client/part_script.ts`,
-`src/core/client/part_type.ts`, `src/core/client/part_surface.ts`,
-`src/core/draw/gl_screen.ts`, `src/core/draw/scr_state.ts`,
+`src/server/host_frame.ts`, `src/host/client_port.ts`,
+`src/client/client_setup.ts`, `src/client/cl_main.ts`,
+`src/client/input.ts`, `src/client/predict/cl_pred.ts`,
+`src/sim/pmove.ts`, `src/client/view/view.ts`,
+`src/client/session.ts`, `src/fx/particle_script.ts`,
+`src/fx/particle_type.ts`, `src/fx/surface.ts`,
+`src/ui/gl_screen.ts`, `src/ui/screen_state.ts`,
 `src/core/draw/draw2d.ts`, `src/core/draw/gl_draw.ts`,
-`src/core/server/world.ts`, `src/core/server/sv_phys.ts`,
-`src/core/server/sv_user.ts`, `src/core/server/sv_main.ts`,
-`src/core/server/pr_cmds.ts`, `src/core/server/progdefs.ts`,
-`src/core/progs/pr_exec.ts`, `src/core/progs/progs.ts`,
-`src/core/progs/progs_state.ts`, `src/core/progs/pr_edict.ts`,
-`src/core/progs/pr_builtins.ts`, `src/core/progs/pr_common.ts`,
-`src/core/common/nq_phys.ts`, `src/core/common/engine_defs.ts`,
-`src/core/common/protocol_defs.ts`, `src/core/common/msg_io.ts`,
-`src/core/console/cvar.ts`, `src/core/console/cvar_registry.ts`,
-`src/core/sound/snd_dma.ts`, `src/core/model/model.ts`,
-`src/games/quake/sbar.ts`, `src/games/quake/sbar2.ts`,
-`src/games/quake/sbar_common.ts`, `src/games/quake/gl_screen_hud.ts`,
-`src/render/gl_draw2d.ts`, `src/render/r_part.ts`, `src/render/r_part_script.ts`.
+`src/server/world.ts`, `src/server/sv_phys.ts`,
+`src/server/player.ts`, `src/server/sv_main.ts`,
+`src/server/builtins/pr_cmds.ts`, `src/vm/progdefs.ts`,
+`src/vm/exec.ts`, `src/vm/progs.ts`,
+`src/vm/progs_state.ts`, `src/vm/edict.ts`,
+`src/vm/pr_builtins.ts`, `src/vm/shared_builtins.ts`,
+`src/sim/nq_phys.ts`, `src/sim/engine_defs.ts`,
+`src/net/protocol/protocol_defs.ts`, `src/net/msg_io.ts`,
+`src/console/cvar.ts`, `src/console/cvar_registry.ts`,
+`src/audio/output.ts`, `src/sim/model/load.ts`,
+`src/games/quake/status_bar.ts`, `src/games/quake/status_bar_alt.ts`,
+`src/games/quake/status_bar_common.ts`, `src/games/quake/status_hud.ts`,
+`src/render/draw2d_pass.ts`, `src/render/particles/points.ts`, `src/render/particles/script_draw.ts`.
 
 ### Renderer
 
-Under `src/render/` except `src/platform/browser/gl_provoking.ts` and
-`src/platform/browser/vid.ts`: `gl_world_batch.ts`, `three_batched_mesh.ts`,
+Under `src/render/` except `src/platform/browser/provoking_vertex.ts` and
+`src/platform/browser/video.ts`: `gl_world_batch.ts`, `three_batched_mesh.ts`,
 `gl_surf_state.ts`, `gl_world_meshes.ts`, `gl_world_arrays.ts`, `gl_rsurf.ts`,
 `gl_water.ts`, `gl_lightmap.ts`, `gl_materials.ts`, `gl_warmup.ts`,
 `gl_postprocess.ts`, `gl_screenwarp.ts`, `gl_gamma.ts`, `gl_softemu.ts`,
@@ -988,28 +988,28 @@ path), `gl_surf_polys.ts`, `gl_viewbuffers.ts` (header), `gl_contextloss.ts`,
 
 ### Heap and startup
 
-`src/app/engine_start.ts`, `src/app/server_worker.ts`,
-`src/app/server_worker_link.ts`, `src/app/net_browser.ts`, `src/app/main.ts`,
-`src/app/render_browser.ts`, `src/core/model/mod_types.ts`,
-`src/core/model/mod_brush.ts`, `src/core/model/bsp_geometry.ts`,
-`src/core/model/bsp_tree.ts`, `src/core/model/bsp_external.ts`,
-`src/core/model/bspfile.ts`, `src/core/model/model_cache.ts`,
-`src/core/model/mod_shared.ts`, `src/core/model/mod_alias.ts`,
-`src/core/pak/pak_fs.ts`, `src/core/pak/pak_format.ts`,
-`src/core/pak/pak_readers.ts`, `src/core/pak/pak.ts`, `src/core/server/world.ts`,
-`src/core/server/sv_main.ts`, `src/core/server/pr_surfaces.ts`,
-`src/core/progs/progs.ts`, `src/core/progs/pr_edict.ts`,
-`src/core/host/host.ts`, `src/core/client/cl_parse.ts`,
-`src/core/client/cl_main.ts`, `src/core/client/cl_host.ts`,
-`src/core/client/cl_pred.ts`, `src/core/client/pmove.ts`,
-`src/core/client/view.ts`, `src/core/client/chase.ts`,
-`src/core/sound/snd_dma.ts`, `src/core/sound/snd_mem.ts`,
-`src/core/sound/sound.ts`, `src/core/agent/agent.ts`,
-`src/core/agent/agent_nav.ts`, `src/render/gl_model_upload.ts`,
-`src/render/gl_world_arrays.ts`, `src/render/gl_lightmap.ts`,
-`src/render/gl_draw2d.ts`, `src/render/glquake.ts`,
-`src/platform/browser/gl_contextloss.ts`, `src/platform/browser/in_web.ts`,
-`src/platform/browser/webmcp.ts`, `src/platform/browser/webxr.ts`,
+`apps/web/src/engine_start.ts`, `apps/web/src/server_worker.ts`,
+`src/host/server_worker_link.ts`, `apps/web/src/net_browser.ts`, `apps/web/src/main.ts`,
+`apps/web/src/render_browser.ts`, `src/sim/model/types.ts`,
+`src/sim/model/brush.ts`, `src/sim/model/bsp_geometry.ts`,
+`src/sim/model/bsp_tree.ts`, `src/sim/model/bsp_external.ts`,
+`src/sim/model/bspfile.ts`, `src/sim/model/cache.ts`,
+`src/sim/model/known.ts`, `src/sim/model/alias.ts`,
+`src/fs/virtual_fs.ts`, `src/fs/pak_format.ts`,
+`src/fs/readers.ts`, `src/fs/game_files.ts`, `src/server/world.ts`,
+`src/server/sv_main.ts`, `src/server/builtins/surfaces.ts`,
+`src/vm/progs.ts`, `src/vm/edict.ts`,
+`src/server/host_frame.ts`, `src/client/net/cl_parse.ts`,
+`src/client/cl_main.ts`, `src/client/client_setup.ts`,
+`src/client/predict/cl_pred.ts`, `src/sim/pmove.ts`,
+`src/client/view/view.ts`, `src/client/view/chase.ts`,
+`src/audio/output.ts`, `src/audio/sample_cache.ts`,
+`src/audio/channels.ts`, `apps/headless/agent/api.ts`,
+`apps/headless/agent/macros.ts`, `src/render/model_upload.ts`,
+`src/render/world_arrays.ts`, `src/render/lightmap.ts`,
+`src/render/draw2d_pass.ts`, `src/render/definitions.ts`,
+`src/platform/browser/context_loss.ts`, `src/platform/browser/in_web.ts`,
+`apps/web/src/webmcp.ts`, `src/platform/browser/webxr.ts`,
 `src/platform/browser/touch/touch.ts` (imports and the dynamic `nipplejs`
 import), `src/platform/browser/touch/touch_editor.ts` (header),
 `src/platform/browser/audio/cd_audio.ts` (header).

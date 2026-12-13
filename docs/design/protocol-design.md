@@ -16,7 +16,7 @@ Icaro citations are `file:line` on `dev` at `bbcb183` (2026-11-26).
 
 ## Already decided
 
-- Keep `PROTOCOL_ICARO` (1015, `src/core/common/protocol_defs.ts:48`) as the base.
+- Keep `PROTOCOL_ICARO` (1015, `src/net/protocol/protocol_defs.ts:48`) as the base.
 - Add a capability word to the server hello.
 - Move Icaro's private svcs into a reserved range.
 - The client dispatches per protocol, with readers for NetQuake 15, FitzQuake
@@ -133,7 +133,7 @@ string  sounds[]...   then a 0 byte
 ```
 
 - **Old clients.** They read the 0 as `maxclients` and stop with "Bad maxclients
-  (0) from server" (`src/core/client/cl_parse.ts`). That is a clean
+  (0) from server" (`src/client/net/cl_parse.ts`). That is a clean
   failure, not a misparse. Over the network they never get that far, because
   `WT_PROTOCOL_VERSION` is bumped in the same change (see Transports).
 - **Legacy demos.** The client refuses a stream with no
@@ -185,7 +185,7 @@ string  sounds[]...   then a 0 byte
   with a `float`: the server time its frame drew the other players at
   (`clLerpTime`), or -1 for none. The server rewinds the other players to it,
   at most 0.5 s back, for that move's hitscan traces (`sv_antilag`,
-  `src/core/server/sv_antilag.ts`), so a modified client can pick its rewind
+  `src/server/antilag.ts`), so a modified client can pick its rewind
   within that window.
 - **Revision 7 gives three signon messages back id's layout.**
   `svc_spawnbaseline`, `svc_spawnstatic` and `svc_spawnstaticsound` are read as
@@ -209,7 +209,7 @@ string  sounds[]...   then a 0 byte
   made before the newest turn by the turns since (at most 63), so the moves in
   flight while the turn reached the client go the new way; the client turns
   its unacknowledged moves the same way for prediction
-  (`src/core/server/sv_teleport.ts`, `src/core/common/teleport_turn.ts`). Not
+  (`src/server/teleport.ts`, `src/sim/teleport_turn.ts`). Not
   in id's C, whose moves go the old way for a round trip; MVDSV's
   `HIGHLAGTELEPORT` turns their forward and side moves instead.
 - **Revision 10 adds the client program's identity.** The two longs after the
@@ -222,7 +222,7 @@ string  sounds[]...   then a 0 byte
 - **Revision 11 sends the program's own entities.** A client whose program
   takes them says so with `enablecsqc`; the server then sends it each
   `SendEntity` edict as an update instead of a packet entity
-  (`src/core/server/sv_csqc.ts`). They go in `svcdp_csqcentities` (58, a game
+  (`src/server/csqc.ts`). They go in `svcdp_csqcentities` (58, a game
   layer number as in Quakespasm-Spiked): a list of entries, ended by a short 0.
   An entry is a short with the entity number's low 14 bits and `0x8000` for a
   remove and `0x4000` when a byte with the higher bits follows; an update then
@@ -251,7 +251,7 @@ string  sounds[]...   then a 0 byte
   `ICARO_EXT_CSDOWNLOAD` and the server answers in `ICARO_EXT_CSPROGS` chunks
   (see the escape table). It is a request for the one file the hello
   identifies, never for a name, and the client drops it unless its size and
-  checksum match the hello (`src/core/client/cl_csdownload.ts`).
+  checksum match the hello (`src/client/net/csprogs_download.ts`).
 - **Revision 13 carries the client program's `sendpacket`.** `ICARO_EXT_PACKET`
   (client to server, see the escape table) is FTE's out-of-band packet on the
   game connection: at most 1023 bytes, 10 a second with a burst of 10, for the
@@ -262,9 +262,9 @@ string  sounds[]...   then a 0 byte
   The server has no path without them, so a bit for them could only ever be set.
   This design keeps bits for features the server can turn off.
 - **No per-client tailoring.** The hello itself goes to each client's own
-  message buffer (`src/core/server/sv_main.ts`), but the signon buffers
+  message buffer (`src/server/sv_main.ts`), but the signon buffers
   that follow it are built once per map and shared by every client
-  (`src/core/server/sv_main.ts`, sent at `:810-829`). A capability
+  (`src/server/sv_main.ts`, sent at `:810-829`). A capability
   that changes how signon messages are laid out therefore has to be the same for
   every client, so the stream's capabilities are per server, not per client.
 
@@ -351,7 +351,7 @@ gives only its emit effect.
   for a further byte so this word doesn't fill up like RMQ's.
 - **Client data.** Icaro sends only `SU_EXTEND1`, `SU_EXTEND2`,
   `SU_WEAPONFRAME2` and `SU_WEAPONALPHA` of Ironwail's set
-  (`src/core/common/protocol_defs.ts:62-68`). Bit 31 is Ironwail's `SU_EXTEND3`.
+  (`src/net/protocol/protocol_defs.ts:62-68`). Bit 31 is Ironwail's `SU_EXTEND3`.
   `svc_clientdata` is a game-layer message, so a profile that needs a different
   layout defines its own (see Hexen II).
 - **Baselines (a later revision).** `svc_icaro_baseline` (100) and `svc_icaro_static`
@@ -375,7 +375,7 @@ profile defines:
 - its temp-entity table, since TE numbers are game-layer too;
 - the entity and player bits it uses in the profile ranges (`PE` 24 to 30, `PF`
   20 to 22), with the fields they fill;
-- its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/core/common/engine_defs.ts:99-100`) and
+- its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/sim/engine_defs.ts:99-100`) and
   which are strings;
 - its `svc_clientdata` layout;
 - its escape ids from `0x8000` up;
@@ -467,11 +467,11 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 ### Transports, loopback and demos
 
-- **Network clients.** `WT_PROTOCOL_VERSION` (`src/platform/net/net_framing.ts`)
+- **Network clients.** `WT_PROTOCOL_VERSION` (`src/net/framing.ts`)
   gates WebTransport, WebSocket and WebRTC before any game data. Bumping it
   turns a stale client (for example a cached PWA joining a newer
   browser-hosted room) away with "Protocol version N not supported"
-  (`src/platform/browser/net/net_webrtc.ts`) before the hello. After a
+  (`src/platform/browser/net/webrtc.ts`) before the hello. After a
   revision that leaves the transport hello alone, a stale client is refused by
   the `svc_serverinfo` revision instead.
 - **Loopback and demos.** These have no transport hello. The hello is their only
@@ -524,16 +524,16 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Move the Quake-specific tables (game-layer svcs, TEs, stats, clientdata)
      behind a `"quake"` profile object that the reader and the server both look
      up.
-   - Files: a new `src/game_profile.ts`, `src/core/client/cl_parse.ts`,
-     `src/games/shared/cl_tent.ts`, `src/core/server/sv_main.ts`.
+   - Files: a new `src/game_profile.ts`, `src/client/net/cl_parse.ts`,
+     `src/games/shared/temp_entities.ts`, `src/server/sv_main.ts`.
 5. **A later revision: delta baselines and entity extras.** Wire break, and the first
    required capability.
    - Add `svc_icaro_baseline` and `svc_icaro_static`, `PE_EXTEND2` and
      `PF_EXTEND`, and `ICAP_ENTITY_EXTRAS` with scale and colormod.
    
-   - Files: `src/core/common/protocol_defs.ts`, `src/core/server/sv_main.ts`
+   - Files: `src/net/protocol/protocol_defs.ts`, `src/server/sv_main.ts`
      (`svCreateBaseline`, `svWriteEntitiesToClient`, the player writer),
-     `src/core/client/cl_parse.ts`, the renderer (scale),
+     `src/client/net/cl_parse.ts`, the renderer (scale),
      `tests/core/server/sv_packetentities_test.js`, `tests/core/server/sv_signon_test.js`,
      `tools/bench/net_bench.js` (checksum).
 6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a

@@ -7,7 +7,7 @@ Three.js's `WebGPURenderer` with a WebGL2 fallback. Loading models is on
 
 ## In the code
 
-- `src/render/`: `gl_*.ts`, `r_part*.ts`; `src/app/render_browser.ts`.
+- `src/render/`: `gl_*.ts`, `r_part*.ts`; `apps/web/src/render_browser.ts`.
 - `src/core/draw/`: 2D drawing, images, fog and WAD files.
 - `src/core/client/part_*.ts`: scripted particles.
 - Tests: `tests/render/`, `tests/core/draw/`, `tests/core/client/part_*`.

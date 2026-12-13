@@ -14,23 +14,23 @@ import {
   edWrite,
   prAllocEdicts,
   prLoadProgs,
-} from "../../../src/core/progs/pr_edict.ts";
+} from "../../../src/vm/edict.ts";
 import {
   prGlobalString,
   prGlobalStringNoContents,
   prUglyValueString,
   prValueString,
-} from "../../../src/core/progs/pr_print.ts";
+} from "../../../src/vm/value_print.ts";
 import {
   prEdictNum,
   prGetString,
   prNumForEdict,
   prSetStringsData,
-} from "../../../src/core/progs/progs.ts";
-import * as pr from "../../../src/core/progs/progs.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/vm/progs.ts";
+import * as pr from "../../../src/vm/progs.ts";
+import { serverContext } from "../../../src/host/services.ts";
 // registers the effect keys' hook
-import "../../../src/core/server/pr_particles.ts";
+import "../../../src/server/builtins/particles.ts";
 import {
   DDef,
   DEF_SAVEGLOBAL,
@@ -40,16 +40,12 @@ import {
   ev_function,
   ev_pointer,
   ev_vector,
-} from "../../../src/core/progs/pr_comp.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import {
-  clearLink,
-  insertLinkBefore,
-  Link,
-} from "../../../src/core/common/link.ts";
-import * as common from "../../../src/core/common/common.ts";
-import "../../../src/core/server/sv_phys.ts";
-import "../../../src/core/host/host.ts";
+} from "../../../src/vm/opcodes.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { clearLink, insertLinkBefore, Link } from "../../../src/sim/link.ts";
+import * as common from "../../../src/console/print.ts";
+import "../../../src/server/sv_phys.ts";
+import "../../../src/server/host_frame.ts";
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = serverContext.sv;

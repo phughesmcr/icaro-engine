@@ -1,28 +1,28 @@
 import { assertEqual } from "../support/assert.js";
-import { hostTiming } from "../../src/core/host/host_state.ts";
-import { rState } from "../../src/render/r_state.ts";
+import { hostTiming } from "../../src/host/host_state.ts";
+import { rState } from "../../src/render/render_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_brush = await import("../../src/render/gl_brush.ts");
-const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
-const gl_surf_anim = await import("../../src/render/gl_surf_anim.ts");
-const gl_surf_polys = await import("../../src/render/gl_surf_polys.ts");
-const gl_water = await import("../../src/render/gl_water.ts");
-const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_brush = await import("../../src/render/brush_draw.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
+const gl_surf_anim = await import("../../src/render/surface_anim.ts");
+const gl_surf_polys = await import("../../src/render/surface_polys.ts");
+const gl_water = await import("../../src/render/water.ts");
+const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 
-const glquake = await import("../../src/render/glquake.ts");
-const { cl } = await import("../../src/core/client/client.ts");
-const gl_materials = await import("../../src/render/gl_materials.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const { cl } = await import("../../src/client/session.ts");
+const gl_materials = await import("../../src/render/materials.ts");
 const THREE = await import("three");
 const { SURF_DRAWWATER } = await import(
-  "../../src/core/model/mod_types.ts"
+  "../../src/sim/model/types.ts"
 );
-const mod_types = await import("../../src/core/model/mod_types.ts");
+const mod_types = await import("../../src/sim/model/types.ts");
 const { SURF_DRAWTURB } = mod_types;
-const { frustum } = await import("../../src/render/gl_frustum.ts");
+const { frustum } = await import("../../src/render/frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
-  "../../src/core/common/engine_defs.ts"
+  "../../src/sim/engine_defs.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
@@ -389,7 +389,7 @@ function makeBlockSizedSurface() {
 // when gl_texsort is 0 (R_BlendLightmaps returns early then), so dynamic lights
 // still show on the world.
 Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
-  const { gl_texsort } = await import("../../src/render/glquake.ts");
+  const { gl_texsort } = await import("../../src/render/definitions.ts");
   const oldTexsort = gl_texsort.value;
   const oldFrame = rState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
@@ -511,7 +511,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 });
 
 Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", async () => {
-  const { r_fullbright } = await import("../../src/render/glquake.ts");
+  const { r_fullbright } = await import("../../src/render/definitions.ts");
   const oldFrame = rState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
@@ -756,7 +756,7 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
 // to the TSL uniform.
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
-  const host = await import("../../src/core/host/host.ts");
+  const host = await import("../../src/server/host_frame.ts");
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = rState.rWorldEntity;
   const oldValue = gl_materials.glGetWaterWarpTime();
@@ -1287,9 +1287,9 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
 });
 
 Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid surface", async () => {
-  const { rOrigin } = await import("../../src/core/draw/render.ts");
+  const { rOrigin } = await import("../../src/render/frontend/refresh.ts");
   const { MLeaf, MNode, MPlane } = mod_types;
-  const bsp = await import("../../src/core/model/bspfile.ts");
+  const bsp = await import("../../src/sim/model/bspfile.ts");
 
   // a plane at z = 0, water below (leaf 1, its PVS sees itself) and air above
   // (leaf 2, sees itself): neither leaf's PVS sees the other, as in a map not

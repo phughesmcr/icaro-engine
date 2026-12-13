@@ -4,16 +4,16 @@
 import { assertEqual } from "../../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const model_mod = await import("../../../src/core/model/model.ts");
-await import("../../../src/core/client/client.ts");
-const { comAddPack } = await import("../../../src/core/pak/pak.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+await import("../../../src/client/session.ts");
+const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
 const { mod_ignorelmscale, worldspawnKey } = await import(
-  "../../../src/core/model/bsp_lightscale.ts"
+  "../../../src/sim/model/bsp_lightscale.ts"
 );
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();

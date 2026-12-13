@@ -1,27 +1,27 @@
 import { assertEqual } from "../../../support/assert.js";
-import { keyState } from "../../../../src/core/keys/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
+import { keyState } from "../../../../src/console/keys/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const common = await import("../../../../src/core/common/common.ts");
-const keys = await import("../../../../src/core/keys/keys.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const common = await import("../../../../src/host/engine_init.ts");
+const keys = await import("../../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../../src/ui/menu/dispatch.ts"
 );
 const menu_join = await import(
-  "../../../../src/games/shared/menu/menu_join.ts"
+  "../../../../src/ui/menu/join.ts"
 );
 const menu_state_ns = await import(
-  "../../../../src/games/shared/menu/menu_state.ts"
+  "../../../../src/ui/menu/menu_state.ts"
 );
-const { cl_name } = await import("../../../../src/core/client/cl_main.ts");
+const { cl_name } = await import("../../../../src/client/cl_main.ts");
 import { TC_BindClient, TC_StateTest } from "../../../support/client_bind.js";
 const sys = await import("../../../../src/platform/sys.ts");
-const draw = await import("../../../../src/core/draw/gl_draw.ts");
+const draw = await import("../../../../src/ui/draw.ts");
 
 // Replace a global for the length of fn, then put it back.
 async function withGlobals(globals, fn) {

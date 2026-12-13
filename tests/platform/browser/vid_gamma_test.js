@@ -5,13 +5,13 @@
 // vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ);
 // load the renderer graph in its safe order first.
 import { assertEqual } from "../../support/assert.js";
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
 const { checkGamma, checkGammaPalette } = await import(
-  "../../../src/platform/browser/vid.ts"
+  "../../../src/platform/browser/video.ts"
 );
 const { vidSetTestRenderer } = await import(
-  "../../../src/platform/browser/vid.ts"
+  "../../../src/platform/browser/video.ts"
 );
 const {
   rContrastValue,
@@ -19,22 +19,22 @@ const {
   rGammaCorrect,
   rGammaValue,
   rPostprocessWanted,
-} = await import("../../../src/render/gl_gamma.ts");
+} = await import("../../../src/render/gamma.ts");
 const {
   rPostprocessBeginView,
   rPostprocessContextRestored,
   rPostprocessEndView,
   rPostprocessPending,
   rPostprocessSource,
-} = await import("../../../src/render/gl_postprocess.ts");
-const { v_contrast } = await import("../../../src/core/client/view.ts");
-const { r_waterwarp } = await import("../../../src/core/draw/render.ts");
-const { rState } = await import("../../../src/render/r_state.ts");
+} = await import("../../../src/render/post_process.ts");
+const { v_contrast } = await import("../../../src/client/view/view.ts");
+const { r_waterwarp } = await import("../../../src/render/frontend/refresh.ts");
+const { rState } = await import("../../../src/render/render_state.ts");
 const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
-  "../../../src/core/model/bspfile.ts"
+  "../../../src/sim/model/bspfile.ts"
 );
-const { gl_polyblend } = await import("../../../src/render/glquake.ts");
-const { r_softemu } = await import("../../../src/render/gl_softemu.ts");
+const { gl_polyblend } = await import("../../../src/render/definitions.ts");
+const { r_softemu } = await import("../../../src/render/software_emulation.ts");
 // The renderer reads gamma and contrast from the frame, which vRenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, clFrame } = await import(

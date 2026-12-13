@@ -8,27 +8,24 @@ import {
   pfGetsurfacenumpoints,
   pfGetsurfacepoint,
   pfGetsurfacetexture,
-} from "../../../src/core/server/pr_surfaces.ts";
-import {
-  mod_brush,
-  SURF_PLANEBACK,
-} from "../../../src/core/model/mod_types.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import { prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
+} from "../../../src/server/builtins/surfaces.ts";
+import { mod_brush, SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { prAllocEdicts } from "../../../src/vm/edict.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_RETURN,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prEdictToProg,
   prGetString,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/core/progs/progs.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
 
 // A model of two faces: a 64x64 floor at z = 0 facing up (surface 0), and the
 // same square at z = 100 facing down, on a plane that faces up (surface 1).

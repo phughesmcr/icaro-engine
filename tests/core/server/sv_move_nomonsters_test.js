@@ -9,12 +9,9 @@ import { assert } from "../../support/assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
-} from "../../../src/core/model/bspfile.ts";
-import { prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
-import {
-  SOLID_BSP,
-  SOLID_SLIDEBOX,
-} from "../../../src/core/common/engine_defs.ts";
+} from "../../../src/sim/model/bspfile.ts";
+import { prAllocEdicts } from "../../../src/vm/edict.ts";
+import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/engine_defs.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
@@ -22,14 +19,14 @@ import {
   MOVETYPE_STEP,
   MOVETYPE_WALK,
   sv,
-} from "../../../src/core/server/server.ts";
-import { svClearWorld, svLinkEdict } from "../../../src/core/server/world.ts";
+} from "../../../src/host/server_defs.ts";
+import { svClearWorld, svLinkEdict } from "../../../src/server/world.ts";
 import {
   svCheckBottom,
   svNewChaseDir,
-} from "../../../src/core/server/sv_move.ts";
-import { svClientThink } from "../../../src/core/server/sv_user.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/server/monster_move.ts";
+import { svClientThink } from "../../../src/server/player.ts";
+import { serverContext } from "../../../src/host/services.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 
 function axisPlane(type, dist) {

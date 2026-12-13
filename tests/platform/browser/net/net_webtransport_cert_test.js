@@ -7,14 +7,14 @@ import {
   wtGetTrustedCertHashes,
   wtParseCertHash,
   wtSetTrustedCertHashes,
-} from "../../../../src/platform/net/net_framing.ts";
+} from "../../../../src/net/framing.ts";
 import {
   wtConnect,
   wtCreateRoom,
   wtInit,
   wtQueryRooms,
   wtShutdown,
-} from "../../../../src/platform/browser/net/net_webtransport.ts";
+} from "../../../../src/platform/browser/net/webtransport.ts";
 import { urlCfgParse } from "../../../../src/platform/browser/url_config.ts";
 
 const SAMPLE_BYTES = new Uint8Array(32);

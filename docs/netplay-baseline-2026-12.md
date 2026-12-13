@@ -119,7 +119,7 @@ play-tested these.
 ## Other findings
 
 1. **A dedicated room never registered `deathmatch`** (since fixed).
-   `server/game_server.ts` set the cvar's value only, so QuakeC's
+   `apps/room-server/game_server.ts` set the cvar's value only, so QuakeC's
    `cvar("deathmatch")` read 0. On LibreQuake every player spawned on
    `info_player_start` and they killed each other: in the `stock` cell all 12
    clients died.

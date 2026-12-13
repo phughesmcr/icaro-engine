@@ -6,14 +6,14 @@
 import { assertEqual } from "../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
 await import("../../src/render/gl_rmain.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
-  "../../src/render/gl_world_arrays.ts"
+  "../../src/render/world_arrays.ts"
 );
-const { cl } = await import("../../src/core/client/client.ts");
-const { rState } = await import("../../src/render/r_state.ts");
+const { cl } = await import("../../src/client/session.ts");
+const { rState } = await import("../../src/render/render_state.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();

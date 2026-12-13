@@ -2,11 +2,11 @@
 // against an explicit
 // allowlist. ?cfg.<cvar>= sets only allowlisted cvars, parsed into numbers and
 // clamped, and never saved. The engine runs headless for the cvar checks
-// (src/app/headless_host.ts), so the cvars are the real registered ones.
+// (apps/headless/host.ts), so the cvars are the real registered ones.
 
 import { assert, assertJson } from "../../support/assert.js";
-import { headlessFrame, headlessInit } from "../../../src/app/headless_host.ts";
-import { fixedGame } from "../../../src/app/client_games.ts";
+import { headlessFrame, headlessInit } from "../../../apps/headless/host.ts";
+import { fixedGame } from "../../../src/games/client_registry.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import {
   URLCFG_CVARS,
@@ -34,14 +34,14 @@ import {
   cvarSet,
   cvarSetTransient,
   cvarWriteVariables,
-} from "../../../src/core/console/cvar.ts";
+} from "../../../src/console/cvar.ts";
 import {
   cbufAddServerText,
   cbufAddText,
   cbufExecute,
   cbufIsEmpty,
-} from "../../../src/core/console/cmd.ts";
-import { hostSetConfigDoneCallback } from "../../../src/core/host/host.ts";
+} from "../../../src/console/cmd.ts";
+import { hostSetConfigDoneCallback } from "../../../src/server/host_frame.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
@@ -338,7 +338,7 @@ await TD_WithBasePak((pak) => headlessInit(fixedGame("quake"), { pak }));
 // The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (rInit) are registered here, as the
 // browser client's Renderer.init does.
-await (await import("../../../src/render/three_renderer.ts"))
+await (await import("../../../src/render/renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
 // the startup configs queued by hostInit run first (they hold a wait)

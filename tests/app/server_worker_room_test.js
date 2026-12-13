@@ -1,5 +1,5 @@
 // A room (maxplayers above 1) whose server runs in a real module Worker
-// (src/app/server_worker.ts), with the headless host as its page: the Worker
+// (apps/web/src/server_worker.ts), with the headless host as its page: the Worker
 // keeps its own clock, and a joiner's WebRTC channels, which the page holds,
 // reach it through the relay (net_rtcrelay.ts). Its own file: the page's
 // WebRTC driver runs on the fake peer connections, set up before the host.
@@ -16,20 +16,20 @@ const {
   headlessInit,
   headlessMap,
   headlessServerWorker,
-} = await import("../../src/app/headless_host.ts");
-const { contentGame } = await import("../../src/app/client_games.ts");
-const { cl, cls } = await import("../../src/core/client/client.ts");
-const { SIGNONS } = await import("../../src/core/host/client_host.ts");
-const { cbufAddText } = await import("../../src/core/console/cmd.ts");
+} = await import("../../apps/headless/host.ts");
+const { contentGame } = await import("../../src/games/client_registry.ts");
+const { cl, cls } = await import("../../src/client/session.ts");
+const { SIGNONS } = await import("../../src/host/client_port.ts");
+const { cbufAddText } = await import("../../src/console/cmd.ts");
 const { clientHostState } = await import(
-  "../../src/core/host/client_host.ts"
+  "../../src/host/client_port.ts"
 );
-const { localServer } = await import("../../src/core/host/local_server.ts");
-const { netState } = await import("../../src/core/net/net_state.ts");
-const rtc = await import("../../src/platform/browser/net/net_webrtc.ts");
+const { localServer } = await import("../../src/host/local_server.ts");
+const { netState } = await import("../../src/net/globals.ts");
+const rtc = await import("../../src/platform/browser/net/webrtc.ts");
 const { wtBuildHelloFrame, WT_HANDSHAKE_REJECT, wtParseHandshakeReply } =
-  await import("../../src/platform/net/net_framing.ts");
-const { GD_BASE_MAPS } = await import("../../gamedata/game_data.ts");
+  await import("../../src/net/framing.ts");
+const { GD_BASE_MAPS } = await import("../../src/platform/deno/game_data.ts");
 const { TD_WithBasePak } = await import("../support/test_data.js");
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));

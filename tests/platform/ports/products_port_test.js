@@ -14,7 +14,7 @@ import {
   udClassifyPak,
   udPlayOptions,
 } from "../../../src/platform/browser/userdata.ts";
-import { introDescribe } from "../../../src/platform/browser/intro.ts";
+import { introDescribe } from "../../../apps/web/src/intro.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
 Deno.test("Products_Get and platform readers throw before Products_Set", () => {

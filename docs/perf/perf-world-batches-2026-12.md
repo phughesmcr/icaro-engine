@@ -25,7 +25,7 @@ culls it, and every PVS instance is drawn.
 ## 6.6b result (implemented)
 
 The world is drawn from texture arrays
-(`src/render/gl_world_arrays.ts`, `glCreateWorldArrayMaterial`) in
+(`src/render/world_arrays.ts`, `glCreateWorldArrayMaterial`) in
 merged batches, one per (array, lit, underwater, fence, map region)
 (`rMergeWorldBatchGroups`). Surfaces whose texture has no RGBA8 pixels, or
 whose animation mixes sizes, keep the old per-(texture, lightmap) batch.

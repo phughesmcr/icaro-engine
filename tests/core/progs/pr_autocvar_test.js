@@ -3,7 +3,9 @@
 // synthetic_progs.js.
 
 import { assertEqual } from "../../support/assert.js";
-import * as common from "../../../src/core/common/common.ts";
+import * as print from "../../../src/console/print.ts";
+import * as msgIo from "../../../src/net/msg_io.ts";
+import * as sizebuf from "../../../src/net/sizebuf.ts";
 import {
   ev_field,
   ev_float,
@@ -14,43 +16,43 @@ import {
   OP_STORE_ENT,
   OP_STORE_F,
   OP_STORE_S,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prAllocEdicts,
   prEnableAutocvars,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../../src/core/progs/pr_edict.ts";
+} from "../../../src/vm/edict.ts";
 import {
   prEdictNum,
   prEdictToProg,
   prGetString,
   prProfile,
-} from "../../../src/core/progs/progs.ts";
+} from "../../../src/vm/progs.ts";
 import {
   clQcvm,
   prClearProgs,
   prSwitchQCVM,
   qcvm,
   svQcvm,
-} from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarRestoreServerChanges,
   cvarSet,
   cvarSetValue,
-} from "../../../src/core/console/cvar.ts";
-import { Cvar } from "../../../src/core/console/cvar_registry.ts";
-import { cmdState } from "../../../src/core/console/cmd_state.ts";
-import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts";
-import * as net from "../../../src/core/net/net.ts";
-import * as net_framing from "../../../src/platform/net/net_framing.ts";
-import * as net_loop from "../../../src/core/net/net_loop.ts";
-import { clc_stringcmd } from "../../../src/core/common/protocol_defs.ts";
-import { svReadClientMessage } from "../../../src/core/server/sv_user.ts";
+} from "../../../src/console/cvar.ts";
+import { Cvar } from "../../../src/console/cvar_registry.ts";
+import { cmdState } from "../../../src/console/cmd_state.ts";
+import { pr_checkextension } from "../../../src/vm/pr_builtins.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
+import * as net from "../../../src/net/socket.ts";
+import * as net_framing from "../../../src/net/framing.ts";
+import * as net_loop from "../../../src/net/loopback.ts";
+import { clc_stringcmd } from "../../../src/net/protocol/protocol_defs.ts";
+import { svReadClientMessage } from "../../../src/server/player.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 
@@ -59,7 +61,7 @@ const ENTITYFIELDS = 128;
 const SELF = 28; // progdefs.h globalvars_t
 const TIME = 31;
 
-common.conSetPrintFunctions(() => {}, () => {});
+print.conSetPrintFunctions(() => {}, () => {});
 
 /** Loads a server progs for body, with four edicts, and puts back the rest */
 function withServerProgs(data, body) {
@@ -128,8 +130,8 @@ function sendCommand(command) {
     allowoverflow: false,
     overflowed: false,
   };
-  common.msgWriteByte(outgoing, clc_stringcmd);
-  common.msgWriteString(outgoing, command);
+  msgIo.msgWriteByte(outgoing, clc_stringcmd);
+  msgIo.msgWriteString(outgoing, command);
   net_loop.loopSendMessage({ driverdata: sock }, outgoing);
   const client = {
     active: true,
@@ -143,7 +145,7 @@ function sendCommand(command) {
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
     net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
-    common.szClear(net_framing.netMessage);
+    sizebuf.szClear(net_framing.netMessage);
     assertEqual(svReadClientMessage(client), true, `${command}: read`);
   } finally {
     net.netDrivers[0] = saved.driver;

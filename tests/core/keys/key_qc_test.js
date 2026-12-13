@@ -2,7 +2,7 @@
 // Quakespasm-Spiked's Key_NativeToQC and Key_QCToNative.
 
 import { assertEqual } from "../../support/assert.js";
-import { keyNativeToQC, keyQCToNative } from "../../../src/core/keys/key_qc.ts";
+import { keyNativeToQC, keyQCToNative } from "../../../src/console/keys/qc.ts";
 import {
   K_ABUTTON,
   K_AUX1,

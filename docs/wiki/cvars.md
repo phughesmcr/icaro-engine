@@ -8,8 +8,8 @@ defaults differ. How cvars work (registration, `set`/`seta`, `reset`, remote
 
 - `src/core/console/cvar*.ts`: the registry; `cvarRegisterVariable` takes a
   `CvarDesc` (`name`, `string`, `value`, `archive`, `flags`).
-- A cvar is declared next to the code that reads it (`src/render/glquake.ts`,
-  `src/core/draw/gl_screen.ts`, `src/platform/browser/in_web.ts`, ...).
+- A cvar is declared next to the code that reads it (`src/render/definitions.ts`,
+  `src/ui/gl_screen.ts`, `src/platform/browser/in_web.ts`, ...).
 - `cvarlist` and `apropos` list what is registered at run time.
 - Trust flags (`SERVER_OK`, `URL_SAFE`, `src/platform/trust.ts`) decide which
   cvars a server or a URL parameter may set.

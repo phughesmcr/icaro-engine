@@ -2,18 +2,18 @@
 // instead of importing them, and gives each to the engine code that uses it.
 
 import { assertEqual } from "../../support/assert.js";
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const { cmdState } = await import("../../../src/core/console/cmd_state.ts");
-const { cvarFindVar } = await import("../../../src/core/console/cvar.ts");
-const { Cvar } = await import("../../../src/core/console/cvar_registry.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-const { prProfile } = await import("../../../src/core/progs/progs.ts");
-const pr_edict = await import("../../../src/core/progs/pr_edict.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const { cmdState } = await import("../../../src/console/cmd_state.ts");
+const { cvarFindVar } = await import("../../../src/console/cvar.ts");
+const { Cvar } = await import("../../../src/console/cvar_registry.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const { prProfile } = await import("../../../src/vm/progs.ts");
+const pr_edict = await import("../../../src/vm/edict.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const { quakeClientGame } = await import("../../../src/games/quake/cl_game.ts");
-const { PROGHEADER_CRC } = await import("../../../src/core/server/progdefs.ts");
+const { quakeClientGame } = await import("../../../src/games/quake/client.ts");
+const { PROGHEADER_CRC } = await import("../../../src/vm/progdefs.ts");
 const { defaultCfg } = await import("../../../src/games/quake/default_cfg.ts");
 const room_rules = await import("../../../src/games/shared/room_rules.ts");
 

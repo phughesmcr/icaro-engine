@@ -2,7 +2,7 @@
 // the pages driven by keys and taps.
 
 import { assertEqual } from "../../../support/assert.js";
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 import { TC_RestoreState, TC_SetState } from "../../../support/client_bind.js";
 import {
   ADV_WHEN,
@@ -15,7 +15,7 @@ import {
   mCvarItemSnap,
   mCvarItemStep,
   mCvarWhenApplies,
-} from "../../../../src/games/shared/menu/menu_cvars.ts";
+} from "../../../../src/ui/menu/cvars.ts";
 
 const bob = {
   label: "View bob",
@@ -308,20 +308,20 @@ Deno.test("advanced menu: the Developer and Local game pages are hidden online",
 });
 
 Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolling and reset", async () => {
-  const cmd = await import("../../../../src/core/console/cmd.ts");
-  const keys = await import("../../../../src/core/keys/keys.ts");
+  const cmd = await import("../../../../src/console/cmd.ts");
+  const keys = await import("../../../../src/console/keys/keys.ts");
   const inputPort = await import(
     "../../../../src/platform/ports/input_port.ts"
   );
   const menu = await import("../../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
-    "../../../../src/games/shared/menu/menu_dispatch.ts"
+    "../../../../src/ui/menu/dispatch.ts"
   );
   const menu_state_ns = await import(
-    "../../../../src/games/shared/menu/menu_state.ts"
+    "../../../../src/ui/menu/menu_state.ts"
   );
-  const cvar = await import("../../../../src/core/console/cvar.ts");
-  const draw = await import("../../../../src/core/draw/gl_draw.ts");
+  const cvar = await import("../../../../src/console/cvar.ts");
+  const draw = await import("../../../../src/ui/draw.ts");
 
   // A test page of throwaway cvars, long enough to scroll: a slider, a
   // choice, a toggle and 17 more toggles. One row's cvar is never

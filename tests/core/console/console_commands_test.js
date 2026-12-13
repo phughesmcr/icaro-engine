@@ -8,32 +8,32 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
-} from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { GD_MAPS } from "../../../gamedata/game_data.ts";
+} from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 import {
   cbufAddServerText,
   cbufAddText,
   cbufExecute,
   cmdExecuteString,
-} from "../../../src/core/console/cmd.ts";
-import { srcClient, srcCommand } from "../../../src/core/console/cmd_state.ts";
-import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { cl, clEntities, cls } from "../../../src/core/client/client.ts";
-import { clDisconnect } from "../../../src/core/client/cl_main.ts";
+} from "../../../src/console/cmd.ts";
+import { srcClient, srcCommand } from "../../../src/console/cmd_state.ts";
+import { conSetAgentHook } from "../../../src/console/console.ts";
+import { cl, clEntities, cls } from "../../../src/client/session.ts";
+import { clDisconnect } from "../../../src/client/cl_main.ts";
 import {
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
   svs,
-} from "../../../src/core/server/server.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { hostState } from "../../../src/core/host/host_state.ts";
+} from "../../../src/host/server_defs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { hostState } from "../../../src/host/host_state.ts";
 import { K_F11 } from "../../../src/platform/ports/input_port.ts";
-import { keybindings } from "../../../src/core/keys/key_tables.ts";
-import { comAddGameDirectory } from "../../../src/core/pak/pak.ts";
-import { rRefdef, vpn } from "../../../src/core/draw/render.ts";
-import { vectorCopy } from "../../../src/core/common/mathlib.ts";
+import { keybindings } from "../../../src/console/keys/tables.ts";
+import { comAddGameDirectory } from "../../../src/fs/game_files.ts";
+import { rRefdef, vpn } from "../../../src/render/frontend/refresh.ts";
+import { vectorCopy } from "../../../src/sim/mathlib.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
 await headlessInit(contentGame);

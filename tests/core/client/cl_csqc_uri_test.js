@@ -5,38 +5,35 @@
 // through the client VM's table, as the interpreter does.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import {
   clCsqcUriFrame,
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/core/client/cl_csqc.ts";
+} from "../../../src/client/csqc/cl_csqc.ts";
 import {
   csqcUri,
   csqcUriAllowF,
   csqcUriForget,
   pr_enable_uriget,
   URI_MAX_PENDING,
-} from "../../../src/core/client/cl_csqc_uri.ts";
-import {
-  cmdAddCommand,
-  cmdExecuteString,
-} from "../../../src/core/console/cmd.ts";
-import { cmdExists } from "../../../src/core/console/cmd.ts";
-import { srcCommand } from "../../../src/core/console/cmd_state.ts";
-import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
+} from "../../../src/client/csqc/uri.ts";
+import { cmdAddCommand, cmdExecuteString } from "../../../src/console/cmd.ts";
+import { cmdExists } from "../../../src/console/cmd.ts";
+import { srcCommand } from "../../../src/console/cmd_state.ts";
+import { conSetAgentHook } from "../../../src/console/console.ts";
+import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { uriPort } from "../../../src/platform/ports/uri_port.ts";
 import {
   OFS_PARM0,
   OFS_RETURN,
   OP_DONE,
   OP_STORE_F,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prGetString,
@@ -44,8 +41,8 @@ import {
   prGlobalInt,
   prSetGlobalFloat,
   prSetGlobalInt,
-} from "../../../src/core/progs/progs.ts";
-import { clQcvm, prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs.ts";
+import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
 await headlessMap(GD_BASE_MAPS.hub);

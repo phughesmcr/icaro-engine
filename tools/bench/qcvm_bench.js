@@ -37,18 +37,14 @@ import {
   OP_STOREP_F,
   OP_STOREP_V,
   OP_SUB_F,
-} from "../../src/core/progs/pr_comp.ts";
-import { pfNormalize, pfVlen } from "../../src/core/progs/pr_builtins.ts";
-import {
-  prAllocEdicts,
-  prInit,
-  prLoadProgs,
-} from "../../src/core/progs/pr_edict.ts";
-import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
-import { qcvm } from "../../src/core/progs/progs_state.ts";
-import { sv } from "../../src/core/server/server.ts";
-import { serverContext } from "../../src/core/host/server_context.ts";
-import "../../src/core/server/progdefs.ts";
+} from "../../src/vm/opcodes.ts";
+import { pfNormalize, pfVlen } from "../../src/vm/pr_builtins.ts";
+import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/edict.ts";
+import { prExecuteProgram } from "../../src/vm/exec.ts";
+import { qcvm } from "../../src/vm/progs_state.ts";
+import { sv } from "../../src/host/server_defs.ts";
+import { serverContext } from "../../src/host/services.ts";
+import "../../src/vm/progdefs.ts";
 import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.js";
 import { arg, median } from "./args.js";
 

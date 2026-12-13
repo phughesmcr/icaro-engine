@@ -7,7 +7,7 @@ cache that holds them. Drawing them is the renderer's.
 
 - `src/core/model/`: `model_cache.ts` (the cache and format dispatch),
   `mod_alias.ts`, `mod_sprite.ts`, `mod_brush.ts` and the `bsp_*.ts` files.
-- `src/render/gl_model_upload.ts`, `gl_md5.ts` and `gl_skel.ts`: textures,
+- `src/render/model_upload.ts`, `gl_md5.ts` and `gl_skel.ts`: textures,
   skins, MD5 and the bone texture of a skeletal model; `core/model/mod_iqm.ts`
   and `mod_skel.ts` read an IQM.
 - Tests: `tests/core/model/`.

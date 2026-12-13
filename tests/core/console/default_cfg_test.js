@@ -5,28 +5,28 @@
 
 // Bootstrap the client graph in its established safe import order.
 import { assertEqual } from "../../support/assert.js";
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const keys = await import("../../../src/console/keys/keys.ts");
 const { keyStringToKeynum, keybindings } = await import(
-  "../../../src/core/keys/key_tables.ts"
+  "../../../src/console/keys/tables.ts"
 );
 const { clInitInput, inMlook } = await import(
-  "../../../src/core/client/cl_input.ts"
+  "../../../src/client/input.ts"
 );
 const { comAddPack, comFindFile } = await import(
-  "../../../src/core/pak/pak.ts"
+  "../../../src/fs/game_files.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { hostQueueStartupConfigs } = await import(
-  "../../../src/core/host/host.ts"
+  "../../../src/server/host_frame.ts"
 );
 
 const printed = [];

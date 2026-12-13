@@ -34,7 +34,7 @@ So Ironwail's set is enough for both HUDs. AD's `UpdateView`, `InputEvent` and
 
 ## A second progs beside the server's
 
-`src/core/progs/progs_state.ts` holds a VM in one `qcvm_t`, modelled on Ironwail's.
+`src/vm/progs_state.ts` holds a VM in one `qcvm_t`, modelled on Ironwail's.
 Icaro follows Ironwail: two `qcvm_t` objects (`sv_qcvm`, `cl_qcvm`) and a
 switch.
 
@@ -51,7 +51,7 @@ switch.
 - No CSQC call while server QuakeC is running (its stack depth is above 0); that
   frame draws the classic HUD, as Ironwail's `Sbar_Draw` does when a VM is
   already active (`!qcvm`). It happens: during signon `conPrintf` redraws the
-  screen (`src/core/console/console_host.ts`), a server builtin's print
+  screen (`src/console/console_host.ts`), a server builtin's print
   included. `hostError` resets
   both depths.
 
@@ -121,7 +121,7 @@ be searched before the directories below.
 
 Every loose file in a game directory has its directory's place in the search
 path, in Quakespasm-Spiked's order: the directory's loose files, then its paks, then the
-directory below (`src/core/pak/pak_fs.ts`). Over HTTP a browser reads the
+directory below (`src/fs/virtual_fs.ts`). Over HTTP a browser reads the
 directory's `icaro-files.json` listing; without one it asks for the two progs
 files of a directory other than the base.
 
@@ -151,8 +151,8 @@ demos). On the player's own server they behave as in Ironwail.
 | `cvar` #45         | reads any cvar                | the same: a value can leave only through `cmd`, if the player's own program sends it                              |
 
 The `cmd` allowance goes inside the server-text gate in
-`src/core/console/cmd_system.ts` (fed by `src/core/console/cbuf.ts` and
-re-exported via `src/core/console/cmd.ts`), so that a `;` cannot carry an
+`src/console/cmd_system.ts` (fed by `src/console/cbuf.ts` and
+re-exported via `src/console/cmd.ts`), so that a `;` cannot carry an
 unlisted command past it. Tests cover that.
 
 ## Custom stats
@@ -208,7 +208,7 @@ Ironwail's whole client table (`pr_cmds.c`):
   `findkeysforcommandex` (bound by name). `serverkey` also answers `*csprogs`
   and `*csprogssize` from the hello (PR 3).
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
-  Ironwail registers for both VMs. Icaro has them in `src/core/progs/pr_builtins.ts`,
+  Ironwail registers for both VMs. Icaro has them in `src/vm/pr_builtins.ts`,
   for both tables to use.
 - Everything else, the world and entity builtins included, is `pfFixme`.
 

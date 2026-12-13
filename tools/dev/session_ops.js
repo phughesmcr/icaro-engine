@@ -19,8 +19,8 @@ export async function Dev_SessionOps(src, repo, line) {
   // Highest step in one call: agentStep clamps to it, this refuses instead
   const MAX_TICS = 72 * 60;
   const engine = (path) => import(src + path);
-  const con = await engine("core/console/console.ts");
-  const agent = await engine("core/agent/agent.ts");
+  const con = await engine("console/console.ts");
+  const agent = await engine("../apps/headless/agent/api.ts");
 
   // The console has one hook. Every line goes to line() and to a running cmd,
   // and on to the agent's events once it is attached.
@@ -68,19 +68,19 @@ export async function Dev_SessionOps(src, repo, line) {
       if (typeof name !== "string" || /^[^"\s;]+$/.test(name) === false) {
         throw new Error("map: bad map name " + JSON.stringify(name));
       }
-      const pak = await engine("core/pak/pak.ts");
+      const pak = await engine("fs/game_files.ts");
       // checked before the running game ends
       if (await pak.comEnsureFile("maps/" + name + ".bsp") !== true) {
         return "missing";
       }
-      const cmd = await engine("core/console/cmd.ts");
+      const cmd = await engine("console/cmd.ts");
       // so that the level counts as loaded only once the new one is
-      const { srcCommand } = await engine("core/console/cmd_state.ts");
+      const { srcCommand } = await engine("console/cmd_state.ts");
       cmd.cmdExecuteString("disconnect", srcCommand);
       await agent.agentCommand("map " + name);
-      const { sv } = await engine("core/server/server.ts");
-      const client = await engine("core/client/client.ts");
-      const { SIGNONS } = await engine("core/host/client_host.ts");
+      const { sv } = await engine("host/server_defs.ts");
+      const client = await engine("client/session.ts");
+      const { SIGNONS } = await engine("host/client_port.ts");
       if (
         sv.active !== true || sv.name.toLowerCase() !== name.toLowerCase() ||
         client.cls.signon !== SIGNONS
@@ -88,7 +88,7 @@ export async function Dev_SessionOps(src, repo, line) {
       // The disconnect left the console down over the screen, and it slides
       // up only as frames run, which lockstep doesn't: the first shots would
       // be of the console. Up at once, as the end of a loading plaque has it.
-      const { scrState } = await engine("core/draw/scr_state.ts");
+      const { scrState } = await engine("ui/screen_state.ts");
       scrState.scrConCurrent = 0;
       return "ok";
     },
@@ -122,7 +122,7 @@ export async function Dev_SessionOps(src, repo, line) {
       if (typeof module !== "string" || /^[a-z0-9_]+$/.test(module) !== true) {
         throw new Error("dev: bad module name " + JSON.stringify(module));
       }
-      const mod = await engine("app/dev/" + module + ".ts");
+      const mod = await engine("../apps/headless/dev/" + module + ".ts");
       if (
         typeof fn !== "string" || Object.hasOwn(mod, fn) === false ||
         typeof mod[fn] !== "function"
@@ -136,7 +136,7 @@ export async function Dev_SessionOps(src, repo, line) {
       return JSON.stringify(await mod[fn](...rest)) ?? JSON.stringify("ok");
     },
     async eval(source, rest) {
-      const guard = await engine("app/dev/guard.ts");
+      const guard = await engine("../apps/headless/dev/guard.ts");
       guard.devCheckWrite("eval");
       const fn = (0, eval)("(" + source + "\n)");
       if (typeof fn !== "function") throw new Error("eval takes a function");

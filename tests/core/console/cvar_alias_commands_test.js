@@ -1,21 +1,21 @@
 import { assert, assertEqual } from "../../support/assert.js";
-import { cmdState } from "../../../src/core/console/cmd_state.ts"; // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
+import { cmdState } from "../../../src/console/cmd_state.ts"; // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.
 
 import { SERVER_OK } from "../../../src/platform/trust.ts";
 
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
 const { cvarStorageKey } = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 
 // Collects conPrintf output, formatted the way console.ts does
 const printed = [];

@@ -7,13 +7,13 @@
 //
 // Not part of the engine or the test suite.
 
-import { cmdInit } from "../../src/core/console/cmd.ts";
-import { modFindName } from "../../src/core/model/mod_shared.ts";
+import { cmdInit } from "../../src/console/cmd.ts";
+import { modFindName } from "../../src/sim/model/known.ts";
 import {
   modForName,
   modInit,
   rInitTextures,
-} from "../../src/core/model/model.ts";
+} from "../../src/sim/model/load.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -21,18 +21,18 @@ const args = Deno.args;
 const RUNS = Number(arg("-runs", "5"));
 const BASE = arg("-base", null);
 const JSON_OUT = args.includes("-json");
-// without -base, the repository's data (gamedata/game_data.ts)
+// without -base, the repository's data (src/platform/deno/game_data.ts)
 
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
-const { md5SkinPose } = await import("../../src/render/gl_md5.ts");
+const { md5SkinPose } = await import("../../src/render/model/md5_mesh.ts");
 // Renderer.init registers the model uploader (docs/design/engine-interfaces.md 2.2)
 const { glModelUploader } = await import(
-  "../../src/render/gl_model_upload.ts"
+  "../../src/render/model_upload.ts"
 );
-const { modRegisterUploader } = await import("../../src/core/model/model.ts");
+const { modRegisterUploader } = await import("../../src/sim/model/load.ts");
 modRegisterUploader(glModelUploader);
 
 const pakPath = await bench_mount(BASE === null ? [] : ["-base", BASE], () => {

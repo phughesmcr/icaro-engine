@@ -19,7 +19,7 @@ import {
   comSetLooseFileBasePaths,
   comSetUserFiles,
   defaultPakFs,
-} from "../../../src/core/pak/pak.ts";
+} from "../../../src/fs/game_files.ts";
 import {
   BASE_PATH_ID,
   decodeLatin1,
@@ -29,27 +29,24 @@ import {
   PakError,
   pakValidationMessage,
   validatePack,
-} from "../../../src/core/pak/pak_format.ts";
+} from "../../../src/fs/pak_format.ts";
 import {
   COM_LAZY_PAK_SIZE,
   createBlobReader,
   createFileReader,
   createRangeReader,
   openBlobPak,
-} from "../../../src/core/pak/pak_readers.ts";
-import { PakFileSystem } from "../../../src/core/pak/pak_fs.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
-import {
-  comInit,
-  comInitArgv,
-  comSetContent,
-} from "../../../src/core/common/common.ts";
+} from "../../../src/fs/readers.ts";
+import { PakFileSystem } from "../../../src/fs/virtual_fs.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
+import { comInit } from "../../../src/host/engine_init.ts";
+import { comInitArgv, comSetContent } from "../../../src/console/args.ts";
 import { quakeContent } from "../../../src/games/quake/content.ts";
-import { crcInit, crcProcessByte } from "../../../src/core/common/crc.ts";
-import "../../../src/core/server/sv_phys.ts";
-import "../../../src/core/host/host.ts";
-import { GD_PAK_PATH } from "../../../gamedata/game_data.ts";
-import { cvarSet } from "../../../src/core/console/cvar.ts";
+import { crcInit, crcProcessByte } from "../../../src/util/crc.ts";
+import "../../../src/server/sv_phys.ts";
+import "../../../src/server/host_frame.ts";
+import { GD_PAK_PATH } from "../../../src/platform/deno/game_data.ts";
+import { cvarSet } from "../../../src/console/cvar.ts";
 
 comSetContent(quakeContent);
 

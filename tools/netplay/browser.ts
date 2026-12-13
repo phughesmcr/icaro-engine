@@ -54,14 +54,14 @@ const MIN_SERVER_TIME_SHARE = 0.9;
 // THE LOBBY (Deno)
 
 /**
- * The lobby's WebSocket request handler (lobby/lobby_websocket.ts) on
+ * The lobby's WebSocket request handler (apps/lobby/lobby_websocket.ts) on
  * 127.0.0.1 only: lobby_server.ts's main also listens for WebTransport on
  * every address. Exits when stdin closes.
  */
 async function serveLobby(port: number) {
-  const { rtcLobby } = await import("../../lobby/lobby_requests.ts");
+  const { rtcLobby } = await import("../../apps/lobby/lobby_requests.ts");
   const { handleLobbyHttpRequest } = await import(
-    "../../lobby/lobby_websocket.ts"
+    "../../apps/lobby/lobby_websocket.ts"
   );
   // Nothing may leave this machine: not the default public STUN server
   rtcLobby.iceServers = () => [{ urls: ["stun:127.0.0.1:9"] }];
@@ -127,7 +127,7 @@ function probe() {
 /** The ?server= lobby the page still waits for a yes to, or null */
 async function unconfirmedLobby() {
   const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
-  const net = await import(src + "core/net/net_main.ts");
+  const net = await import(src + "net/net_main.ts");
   return net.netUnconfirmedLobby() as string | null;
 }
 
@@ -135,8 +135,8 @@ async function unconfirmedLobby() {
 async function hostRoom(map: string) {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
-  const { svs } = await import(src + "core/server/server.ts");
-  const net = await import(src + "core/net/net_main.ts");
+  const { svs } = await import(src + "host/server_defs.ts");
+  const net = await import(src + "net/net_main.ts");
   if (net.netCanHostInBrowser() !== true) {
     throw new Error("this page can't host a room");
   }
@@ -198,9 +198,9 @@ async function fakeCvars() {
  */
 async function signedOn() {
   const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
-  const { cl, cls } = await import(src + "core/client/client.ts");
+  const { cl, cls } = await import(src + "client/session.ts");
   const { ca_connected, SIGNONS } = await import(
-    src + "core/host/client_host.ts"
+    src + "host/client_port.ts"
   );
   return cls.state === ca_connected && cls.demoplayback === false &&
     cls.signon === SIGNONS && cl.worldmodel !== null;
@@ -221,12 +221,12 @@ async function measure(
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
   const { read } = await import(src + "app/dev/netplay.ts");
-  const { cl, cls } = await import(src + "core/client/client.ts");
-  const { netCounts } = await import(src + "core/net/net.ts");
+  const { cl, cls } = await import(src + "client/session.ts");
+  const { netCounts } = await import(src + "net/socket.ts");
   const { ca_connected, SIGNONS } = await import(
-    src + "core/host/client_host.ts"
+    src + "host/client_port.ts"
   );
-  const { STAT_HEALTH } = await import(src + "core/common/engine_defs.ts");
+  const { STAT_HEALTH } = await import(src + "sim/engine_defs.ts");
 
   const errors: number[] = [];
   const steps: number[] = [];
@@ -383,9 +383,9 @@ async function selectedPair() {
 async function hostSample() {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
-  const { sv } = await import(src + "core/server/server.ts");
-  const { cl } = await import(src + "core/client/client.ts");
-  const { STAT_HEALTH } = await import(src + "core/common/engine_defs.ts");
+  const { sv } = await import(src + "host/server_defs.ts");
+  const { cl } = await import(src + "client/session.ts");
+  const { STAT_HEALTH } = await import(src + "sim/engine_defs.ts");
   return {
     visibility: document.visibilityState,
     frames: page.__netplay.raf,
@@ -573,7 +573,7 @@ async function openPage(
 
 async function run(seconds: number, hidden: number) {
   const lib = await browserLib();
-  const { DataDir_Get } = await import("../../gamedata/data_dir.ts");
+  const { DataDir_Get } = await import("../../src/platform/deno/data_dir.ts");
   lib.requireLibreQuake();
 
   const lobbyPort = await startLobby();

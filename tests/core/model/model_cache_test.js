@@ -1,8 +1,8 @@
 // What ModelCache does with a file that is no model it can load.
 
 import { assertEqual, assertThrows } from "../../support/assert.js";
-import { ModelCache } from "../../../src/core/model/model_cache.ts";
-import { mod_ext_invalid } from "../../../src/core/model/mod_types.ts";
+import { ModelCache } from "../../../src/sim/model/cache.ts";
+import { mod_ext_invalid } from "../../../src/sim/model/types.ts";
 
 const bytes = (tag) => new TextEncoder().encode(tag + "\0\0\0\0").buffer;
 

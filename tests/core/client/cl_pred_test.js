@@ -10,9 +10,9 @@ import {
   CONTENTS_LADDER,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../../src/core/model/bspfile.ts";
-import { cl, clEntities, cls } from "../../../src/core/client/client.ts";
-import { ca_connected, SIGNONS } from "../../../src/core/host/client_host.ts";
+} from "../../../src/sim/model/bspfile.ts";
+import { cl, clEntities, cls } from "../../../src/client/session.ts";
+import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import {
   movevars,
   playerMove,
@@ -20,7 +20,7 @@ import {
   pmove,
   pmPointContents,
   pmTestPlayerPosition,
-} from "../../../src/core/client/pmove.ts";
+} from "../../../src/sim/pmove.ts";
 import {
   PF_FLY,
   PF_NOCLIP,
@@ -61,37 +61,37 @@ import {
   clTakeAckedSequences,
   clViewcorrections,
   PlayerState,
-} from "../../../src/core/client/cl_pred.ts";
-import { vUsePrediction } from "../../../src/core/client/view.ts";
-import { read as readNetplay } from "../../../src/app/dev/netplay.ts";
+} from "../../../src/client/predict/cl_pred.ts";
+import { vUsePrediction } from "../../../src/client/view/view.ts";
+import { read as readNetplay } from "../../../apps/headless/dev/netplay.ts";
 import {
   _hostFilterTime,
   _hostNetFrame,
   host_maxfps,
   host_timescale,
-} from "../../../src/core/host/host.ts";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { keyState } from "../../../src/core/keys/key_state.ts";
+} from "../../../src/server/host_frame.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
 import {
   key_console,
   key_game,
 } from "../../../src/platform/ports/input_port.ts";
-import { cmdExecuteString } from "../../../src/core/console/cmd.ts";
-import { srcCommand } from "../../../src/core/console/cmd_state.ts";
-import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
-import { sprintf } from "../../../src/core/console/sprintf.ts";
-import { netDiagIncoming } from "../../../src/core/net/net_diag.ts";
-import { clSendCmd } from "../../../src/core/client/cl_main.ts";
-import { clSendMove } from "../../../src/core/client/cl_input.ts";
+import { cmdExecuteString } from "../../../src/console/cmd.ts";
+import { srcCommand } from "../../../src/console/cmd_state.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { sprintf } from "../../../src/console/sprintf.ts";
+import { netDiagIncoming } from "../../../src/net/diagnostics.ts";
+import { clSendCmd } from "../../../src/client/cl_main.ts";
+import { clSendMove } from "../../../src/client/input.ts";
 import {
   clLerpAddSnapshot,
   clLerpReset,
   clLerpTime,
   clLerpUpdate,
-} from "../../../src/core/client/cl_lerp.ts";
+} from "../../../src/client/lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.js";
-import { setLocalServer } from "../../../src/core/host/local_server.ts";
-import { sv } from "../../../src/core/server/server.ts";
+import { setLocalServer } from "../../../src/host/local_server.ts";
+import { sv } from "../../../src/host/server_defs.ts";
 
 // clPredictMove / clSetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)

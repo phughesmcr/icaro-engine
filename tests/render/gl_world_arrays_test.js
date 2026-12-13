@@ -1,14 +1,14 @@
-// World texture arrays (src/render/gl_world_arrays.ts) and the merged world
+// World texture arrays (src/render/world_arrays.ts) and the merged world
 // batches built on them (rMergeWorldBatchGroups, step 6.6b).
 
 import { assert, assertEqual } from "../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
-const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
+const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 await import("../../src/render/gl_rmain.ts");
-const arrays = await import("../../src/render/gl_world_arrays.ts");
+const arrays = await import("../../src/render/world_arrays.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
@@ -251,9 +251,9 @@ Deno.test("R_MergeWorldBatchGroups orders a batch's surfaces by leaf, then surfa
   arrays.worldarraysReset();
 });
 
-// rMergeBatchDraws (src/render/gl_world_batch.ts).
+// rMergeBatchDraws (src/render/world_batch.ts).
 const { rMergeBatchDraws } = await import(
-  "../../src/render/gl_world_batch.ts"
+  "../../src/render/world_batch.ts"
 );
 
 /** A batch of n one-triangle instances, ids 0..n-1, in vertex order. */
@@ -347,13 +347,13 @@ Deno.test("R_MergeBatchDraws skips the walk when nothing changed", () => {
 });
 
 // The lightmap array's uploads (rUploadLightmapRect) on a built world.
-const model_mod = await import("../../src/core/model/model.ts");
-const { cl } = await import("../../src/core/client/client.ts");
-const { comAddPack } = await import("../../src/core/pak/pak.ts");
+const model_mod = await import("../../src/sim/model/load.ts");
+const { cl } = await import("../../src/client/session.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );
-const { rState } = await import("../../src/render/r_state.ts");
+const { rState } = await import("../../src/render/render_state.ts");
 
 let mapSerial = 0;
 

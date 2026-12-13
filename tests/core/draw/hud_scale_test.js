@@ -3,16 +3,18 @@
 // for the status bar.
 
 import { assertEqual } from "../../support/assert.js";
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
-const draw = await import("../../../src/core/draw/gl_draw.ts");
-const scr = await import("../../../src/core/draw/gl_screen.ts");
-const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
+const draw = await import("../../../src/ui/draw.ts");
+const scr = await import("../../../src/ui/gl_screen.ts");
+const sbar_common = await import(
+  "../../../src/games/quake/status_bar_common.ts"
+);
 const hud_cvars = await import("../../../src/games/shared/hud_cvars.ts");
-const hud = await import("../../../src/games/quake/gl_screen_hud.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
-const { rRefdef } = await import("../../../src/core/draw/render.ts");
+const hud = await import("../../../src/games/quake/status_hud.ts");
+const { cl } = await import("../../../src/client/session.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
 
 // scrCalcRefdef asks the GameClient for the status bar lines
@@ -31,7 +33,7 @@ Deno.test("Draw_GetCanvasScale clamps like Ironwail and 0 keeps the automatic sc
 });
 
 Deno.test("Draw_SetCanvasScale sizes the virtual screen and the list's scale", async () => {
-  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
+  const { d2dList } = await import("../../../src/ui/draw2d.ts");
   // where a one pixel wide fill at x = 10 starts, in physical pixels
   const fillX = () => {
     const quad = d2dList.quads;

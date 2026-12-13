@@ -114,7 +114,7 @@ honoured.
 ### What goes in it
 
 Assets that every game uses and that only Icaro has. Today that is one: the main
-menu's Continue row (`base/engine/menu/continue.txt`). Next would be glyphs and button prompts for gamepad and
+menu's Continue row (`content/base/engine/menu/continue.txt`). Next would be glyphs and button prompts for gamepad and
 touch, and any UI sound Icaro adds that games don't supply. Quake's own menu art
 and sounds stay in each game's data. Don't fill it ahead of a use.
 
@@ -129,7 +129,7 @@ Colour art is RGBA PNG, not palette lumps: each game has its own palette.
 
 Every file is under `icaro/` (for example `icaro/menu/continue.png`), and a test
 fails on any other name. The engine pak is searched after every game
-directory (`comAddEnginePak`, `src/core/pak/pak.ts`), but before the loose
+directory (`comAddEnginePak`, `src/fs/game_files.ts`), but before the loose
 files outside them (`static/`, a server's `<data>/id1/`), so a `gfx/...` name
 here would hide those. It never holds `gfx/pop.lmp`.
 

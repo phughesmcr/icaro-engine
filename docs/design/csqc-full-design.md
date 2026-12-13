@@ -237,8 +237,8 @@ same rule:
 
 | Call site                                       | Reference (QSS)                    | Icaro                                                    |
 | ----------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| `CSQC_UpdateView`                               | `gl_screen.c SCR_UpdateScreen`     | `scrUpdateScreen` (`src/core/draw/gl_screen.ts`)         |
-| `CSQC_ConsoleCommand`                           | `cmd.c Cmd_ExecuteString`, `sbar.c Sbar_CSQCCommand` | `src/core/console/cmd_system.ts`, `+showscores` in `sbar.ts` |
+| `CSQC_UpdateView`                               | `gl_screen.c SCR_UpdateScreen`     | `scrUpdateScreen` (`src/ui/gl_screen.ts`)         |
+| `CSQC_ConsoleCommand`                           | `cmd.c Cmd_ExecuteString`, `sbar.c Sbar_CSQCCommand` | `src/console/cmd_system.ts`, `+showscores` in `sbar.ts` |
 | `CSQC_Parse_Print`, `_CenterPrint`, `_StuffCmd` | `cl_parse.c`                       | `cl_parse.ts` (`svc_print`, `svc_centerprint`, `clParseStuffText`) |
 | `CSQC_Parse_Damage`                             | `view.c V_ParseDamage`             | `view.ts vParseDamage`                                   |
 | `CSQC_InputEvent`                               | `keys.c CSQC_HandleKeyEvent`, `in_sdl.c` | `keys.ts keyEvent`, `in_web.ts`                    |
@@ -275,7 +275,7 @@ limit (QSS's) bounds every call.
   `GetEdictFieldValue`.
 - **The world.** QSS links client edicts into their own areanode tree
   (`SV_ClearWorld` on the client VM, with `qcvm->worldmodel = cl.worldmodel`).
-  Icaro's `src/core/server/world.ts` reads `sv` and `serverContext` for its
+  Icaro's `src/server/world.ts` reads `sv` and `serverContext` for its
   areanodes and world model. PR 5 first moves that state into an object per
   VM (the server's in `Server`, the client's beside `clQcvm`) and passes it to
   `svLinkEdict`, `svMove` and the area queries. On the page with a local
@@ -375,7 +375,7 @@ program's properties:
 3. The view blend (`rPolyBlend`) when the world was drawn.
 4. If `VF_DRAWENGINESBAR`, the game client's `drawHud()`; if
    `VF_DRAWCROSSHAIR`, `scrDrawCrosshair()`; neither during intermission. The
-   call goes through `gameClientState.client` (`src/core/game/game_client.ts`),
+   call goes through `gameClientState.client` (`src/host/game_client.ts`),
    so `cl_csqc.ts` imports no game code.
 
 `clearscene` (QSS `PF_cl_clearscene`) empties `visedicts`, clears the
@@ -832,7 +832,7 @@ Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
   reliable chunked reply (`ICARO_EXT_CSPROGS`), both escapes (`svc_icaro_ext`, `clc_icaro_ext`). The reply
   carries the file the server hashed for the hello and nothing else: no path
   argument, no other file. The server already has it from its own search path,
-  so a room serves only what it runs, and `server/Dockerfile` does not change.
+  so a room serves only what it runs, and `apps/room-server/Dockerfile` does not change.
 - **Checks.** The size is at most 8 MB. The client hashes the received bytes
   and drops them unless the size and MD4 match the hello. The program loads
   only after signon completes, like a local one.
@@ -1273,7 +1273,7 @@ The maintainer decided these on 2026-12-11, each as recommended.
    turn) and, with PR 8, sized CSQC entities, rather than a required
    capability bit. Decided: a revision, as revisions 2 to 8 were.
 3. **MD4** as the hash, for QSS's values. The alternative is the CRC-16 Icaro
-   already has (`src/core/common/crc.ts`, id's `crc.c`), simpler but weaker
+   already has (`src/util/crc.ts`, id's `crc.c`), simpler but weaker
    and a different `*csprogs` from QSS's.
    Decided: MD4.
 4. **`js_run_script`** (FTE, web build only: `pr_bgcmd.c PF_js_run_script`

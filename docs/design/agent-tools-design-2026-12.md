@@ -18,11 +18,11 @@ machine.
 1. No dev tool is a console command, cvar, QuakeC builtin or protocol message.
    So `stuffcmd`, CSQC `localcmd`, binds, configs and `icaro.cmd` can't reach
    one.
-2. Nothing reachable from `main.js` or `server/game_server.ts` imports
+2. Nothing reachable from `main.js` or `apps/room-server/game_server.ts` imports
    `src/app/dev/`. It is not on `window.icaro` or WebMCP, and not in the client
    build. A test walks the import graph.
 3. No URL parameter loads or enables a dev tool.
-4. A write (checked in one place, `src/app/dev/guard.ts`) refuses unless this
+4. A write (checked in one place, `apps/headless/dev/guard.ts`) refuses unless this
    process runs the server (`sv.active`) and every client is the loopback one,
    so a browser-hosted room with guests refuses.
 5. Transport is the child's pipes (and stdio for MCP). Nothing listens on the

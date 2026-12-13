@@ -1,6 +1,6 @@
 // CPU-side benchmark of the client's per-frame render paths: particles, the
 // rocket trail, and the 2D drawing calls that record the command list. The
-// 2D rows run on the repository's real gfx.wad and palette (gamedata/game_data.ts,
+// 2D rows run on the repository's real gfx.wad and palette (src/platform/deno/game_data.ts,
 // run deno task fetch-data first), so the charset and pics are really built.
 //
 //   deno run --allow-read tools/bench/render_bench.js [-runs N] [-json]
@@ -11,7 +11,7 @@
 globalThis.window = { devicePixelRatio: 1 };
 
 const THREE = await import("three");
-const { cl } = await import("../../src/core/client/client.ts");
+const { cl } = await import("../../src/client/session.ts");
 const {
   rInitParticles,
   rSetParticleScene,
@@ -19,13 +19,13 @@ const {
   rRocketTrail,
   rParticleExplosion,
   rDrawParticles,
-} = await import("../../src/render/r_part.ts");
-const draw = await import("../../src/core/draw/gl_draw.ts");
+} = await import("../../src/render/particles/points.ts");
+const draw = await import("../../src/ui/draw.ts");
 // What clHostRegister does through Renderer.bind: particles read the clock
 // from the client's frame
-const { rBindScene } = await import("../../src/core/draw/r_bind.ts");
+const { rBindScene } = await import("../../src/platform/ports/scene_bind.ts");
 const { clFrame, clWorld } = await import(
-  "../../src/core/client/cl_frame.ts"
+  "../../src/client/frame.ts"
 );
 rBindScene(clFrame, clWorld);
 import { median } from "./args.js";
@@ -119,12 +119,12 @@ bench("alloc/free churn: trail + draw (4 rockets)", 500, (i) => {
 // drawInit puts the charset, conback and WAD pics in the 2D pages
 
 // The charset and pics come from gfx.wad, the palette from gfx/palette.lmp,
-// as hostInit loads them (gamedata/game_data.ts names the data)
-const { GD_PAK_PATH } = await import("../../gamedata/game_data.ts");
+// as hostInit loads them (src/platform/deno/game_data.ts names the data)
+const { GD_PAK_PATH } = await import("../../src/platform/deno/game_data.ts");
 const { comAddPakSequence, comLoadFile } = await import(
-  "../../src/core/pak/pak.ts"
+  "../../src/fs/game_files.ts"
 );
-const { wLoadWadFile } = await import("../../src/core/draw/wad.ts");
+const { wLoadWadFile } = await import("../../src/fs/wad.ts");
 const { vidSetPalette } = await import("../../src/platform/vid_state.ts");
 const realLog = console.log;
 console.log = () => {};
@@ -144,7 +144,7 @@ vidSetPalette(pal);
 draw.drawSetExternals({ hostBasepal: pal });
 draw.drawInit();
 const { d2dList, D2D_MAX_QUADS } = await import(
-  "../../src/core/draw/draw2d.ts"
+  "../../src/ui/draw2d.ts"
 );
 
 // Each 2D row must reach the command list: a bench that draws nothing times a

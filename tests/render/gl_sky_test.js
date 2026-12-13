@@ -1,6 +1,6 @@
 // gl_sky.ts: sky textures, skyboxes and drawing the sky.
 import { assert, assertEqual } from "../support/assert.js";
-import { imageLoadExternal, imageLoadTGA } from "../../src/core/draw/image.ts";
+import { imageLoadExternal, imageLoadTGA } from "../../src/sim/model/image.ts";
 import {
   cubemapOrder,
   skyClearAll,
@@ -13,33 +13,33 @@ import {
   skySkyRoomCommandF,
   skySkyRoomView,
   skyTurnView,
-} from "../../src/render/gl_sky.ts";
+} from "../../src/render/sky.ts";
 import {
   comAddPack,
   comGetLooseFileBasePaths,
   comSetLooseFileBasePaths,
-} from "../../src/core/pak/pak.ts";
-import { conSetPrintFunctions } from "../../src/core/common/common.ts";
-import { cmdTokenizeString } from "../../src/core/console/cmd.ts";
-import { rState } from "../../src/render/r_state.ts";
+} from "../../src/fs/game_files.ts";
+import { conSetPrintFunctions } from "../../src/console/print.ts";
+import { cmdTokenizeString } from "../../src/console/cmd.ts";
+import { rState } from "../../src/render/render_state.ts";
 
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_brush = await import("../../src/render/gl_brush.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_brush = await import("../../src/render/brush_draw.ts");
 await import("../../src/render/gl_rmain.ts");
-const { gl_texsort } = await import("../../src/render/glquake.ts");
-const { cl } = await import("../../src/core/client/client.ts");
+const { gl_texsort } = await import("../../src/render/definitions.ts");
+const { cl } = await import("../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
-  "../../src/core/model/mod_types.ts"
+  "../../src/sim/model/types.ts"
 );
-const { rRefdef } = await import("../../src/core/draw/render.ts");
+const { rRefdef } = await import("../../src/render/frontend/refresh.ts");
 const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
-  "../../src/core/common/engine_defs.ts"
+  "../../src/sim/engine_defs.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
-// Tests for src/core/draw/image.ts (QuakeSpasm Image_LoadTGA) and
-// src/render/gl_sky.ts
+// Tests for src/sim/model/image.ts (QuakeSpasm Image_LoadTGA) and
+// src/render/sky.ts
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be
 // committed.

@@ -5,28 +5,28 @@
 import { assertEqual, assertThrows } from "../../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 // the sky and texture hooks
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
 
-const types_mod = await import("../../../src/core/model/mod_types.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
 
-const model_mod = await import("../../../src/core/model/model.ts");
-const bspfile = await import("../../../src/core/model/bspfile.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const bspfile = await import("../../../src/sim/model/bspfile.ts");
 const { writeMap, smallMap, buildBsp } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const { comAddPack } = await import("../../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { svHullPointContents, svFindTouchedLeafs } = await import(
-  "../../../src/core/server/world.ts"
+  "../../../src/server/world.ts"
 );
 const { pmHullPointContents } = await import(
-  "../../../src/core/client/pmove.ts"
+  "../../../src/sim/pmove.ts"
 );
-const { Edict } = await import("../../../src/core/progs/progs.ts");
+const { Edict } = await import("../../../src/vm/progs.ts");
 const { modelState } = await import(
-  "../../../src/core/model/model_state.ts"
+  "../../../src/sim/model/model_state.ts"
 );
 
 let pakSerial = 0;
@@ -539,9 +539,9 @@ Deno.test("BSP2 faces far out keep their texturemins and extents (Ironwail int t
 });
 
 Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bounds", async () => {
-  const brushMod = await import("../../../src/core/model/mod_brush.ts");
+  const brushMod = await import("../../../src/sim/model/brush.ts");
   const { modelState } = await import(
-    "../../../src/core/model/model_state.ts"
+    "../../../src/sim/model/model_state.ts"
   );
 
   const truncated = new Uint8Array(64);
@@ -651,8 +651,8 @@ Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bo
 });
 
 Deno.test("BspFormat constants and RadiusFromBounds preserve format parity and f32 rounding", async () => {
-  const bspxMod = await import("../../../src/core/model/bsp_bspx.ts");
-  const brushMod = await import("../../../src/core/model/mod_brush.ts");
+  const bspxMod = await import("../../../src/sim/model/bsp_bspx.ts");
+  const brushMod = await import("../../../src/sim/model/brush.ts");
   assertEqual(bspxMod.BSP_FORMAT_29, 0, "BSP_FORMAT_29");
   assertEqual(bspxMod.BSP_FORMAT_2PSB, 1, "BSP_FORMAT_2PSB");
   assertEqual(bspxMod.BSP_FORMAT_BSP2, 2, "BSP_FORMAT_BSP2");

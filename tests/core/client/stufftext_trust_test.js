@@ -2,47 +2,41 @@
 // in cmd.ts run, never a bind, alias, exec, connect or file write, and the
 // cvars it changes are not saved. Text from the player's own local server (a
 // loopback client of an active server) runs as in id's C. The engine runs
-// headless (src/app/headless_host.ts), so the commands are the real ones.
+// headless (apps/headless/host.ts), so the commands are the real ones.
 
 import { assert } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
+import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
 import {
   clClearStuffText,
   clParseServerMessage,
   clParseStuffText,
   clStuffTextIsLocal,
-} from "../../../src/core/client/cl_parse.ts";
-import { clDisconnect } from "../../../src/core/client/cl_main.ts";
-import { cl, cls, CSHIFT_BONUS } from "../../../src/core/client/client.ts";
+} from "../../../src/client/net/cl_parse.ts";
+import { clDisconnect } from "../../../src/client/cl_main.ts";
+import { cl, cls, CSHIFT_BONUS } from "../../../src/client/session.ts";
 import {
   cbufAddText,
   cbufExecute,
   cmdAddCommand,
   cmdArgv,
   cmdExecuteString,
-} from "../../../src/core/console/cmd.ts";
-import {
-  msgWriteByte,
-  msgWriteString,
-  szClear,
-} from "../../../src/core/common/common.ts";
-import { netMessage } from "../../../src/platform/net/net_framing.ts";
+} from "../../../src/console/cmd.ts";
+import { msgWriteByte, msgWriteString } from "../../../src/net/msg_io.ts";
+import { szClear } from "../../../src/net/sizebuf.ts";
+import { netMessage } from "../../../src/net/framing.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
-import {
-  cvarFindVar,
-  cvarWriteVariables,
-} from "../../../src/core/console/cvar.ts";
-import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { hostWriteConfiguration } from "../../../src/core/host/host.ts";
+import { cvarFindVar, cvarWriteVariables } from "../../../src/console/cvar.ts";
+import { conSetAgentHook } from "../../../src/console/console.ts";
+import { hostWriteConfiguration } from "../../../src/server/host_frame.ts";
 import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
-import { keybindings } from "../../../src/core/keys/key_tables.ts";
-import { inAttack } from "../../../src/core/client/cl_input.ts";
-import { fogGetState } from "../../../src/core/draw/gl_fog.ts";
-import { sv } from "../../../src/core/server/server.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { keybindings } from "../../../src/console/keys/tables.ts";
+import { inAttack } from "../../../src/client/input.ts";
+import { fogGetState } from "../../../src/render/frontend/fog.ts";
+import { sv } from "../../../src/host/server_defs.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
-import { cmdState, srcCommand } from "../../../src/core/console/cmd_state.ts";
+import { cmdState, srcCommand } from "../../../src/console/cmd_state.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));

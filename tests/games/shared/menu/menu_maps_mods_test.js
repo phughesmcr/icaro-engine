@@ -4,33 +4,33 @@
 import { assertEqual } from "../../../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const common = await import("../../../../src/core/common/common.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const common = await import("../../../../src/console/args.ts");
 common.comSetContent(
   (await import("../../../../src/games/quake/content.ts")).quakeContent,
 );
 const cvar_registry = await import(
-  "../../../../src/core/console/cvar_registry.ts"
+  "../../../../src/console/cvar_registry.ts"
 );
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
-const pak = await import("../../../../src/core/pak/pak.ts");
-const host_cmd = await import("../../../../src/core/host/host_cmd.ts");
-const draw = await import("../../../../src/core/draw/gl_draw.ts");
+const pak = await import("../../../../src/fs/game_files.ts");
+const host_cmd = await import("../../../../src/server/host_cmd.ts");
+const draw = await import("../../../../src/ui/draw.ts");
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../../src/ui/menu/dispatch.ts"
 );
 const menu_state_ns = await import(
-  "../../../../src/games/shared/menu/menu_state.ts"
+  "../../../../src/ui/menu/menu_state.ts"
 );
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
-import { mMapsSetGame } from "../../../../src/games/shared/menu/menu_maps.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
+import { mMapsSetGame } from "../../../../src/ui/menu/maps.ts";
 import { quakeMapsMenu } from "../../../../src/games/quake/menu_levels.ts";
-import { keyState } from "../../../../src/core/keys/key_state.ts";
-import { comArgsState } from "../../../../src/core/common/com_args_state.ts";
-import { hostTiming } from "../../../../src/core/host/host_state.ts";
+import { keyState } from "../../../../src/console/keys/key_state.ts";
+import { comArgsState } from "../../../../src/console/args_state.ts";
+import { hostTiming } from "../../../../src/host/host_state.ts";
 import { inputRegisterDriver } from "../../../../src/platform/ports/input_port.ts";
 import {
   TC_BindClient,

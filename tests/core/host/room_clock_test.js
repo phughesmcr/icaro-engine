@@ -1,4 +1,4 @@
-// The room's fixed-tick clock (src/core/host/room_clock.ts), which the
+// The room's fixed-tick clock (src/server/room_clock.ts), which the
 // dedicated server's loop runs on.
 
 import { assertEqual } from "../../support/assert.js";
@@ -9,7 +9,7 @@ import {
   roomNextTickIn,
   roomTickLength,
   roomTicksDue,
-} from "../../../src/core/host/room_clock.ts";
+} from "../../../src/server/room_clock.ts";
 
 Deno.test("the room ticks a fixed step as wall time accrues", () => {
   const step = 1 / 60;

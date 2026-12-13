@@ -14,8 +14,8 @@ import {
   comSetLazyPakSize,
   comSetUserFiles,
   comSetUserPaks,
-} from "../../../src/core/pak/pak.ts";
-import { COM_LAZY_PAK_SIZE } from "../../../src/core/pak/pak_readers.ts";
+} from "../../../src/fs/game_files.ts";
+import { COM_LAZY_PAK_SIZE } from "../../../src/fs/readers.ts";
 import {
   cdAudioSetMusicExtensions,
   cdAudioSetStoredTracks,
@@ -39,7 +39,7 @@ import {
   storageGetStoreOpener,
   storageRegisterStoreOpener,
 } from "../../../src/platform/ports/storage_port.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
@@ -98,7 +98,7 @@ Deno.test("UD_ClassifyPak places each pak by its contents, not its name", () => 
   }
 });
 
-Deno.test("UD_PakKey is the URL src/app/main.ts fetches", () => {
+Deno.test("UD_PakKey is the URL apps/web/src/main.ts fetches", () => {
   assertEqual(udPakKey("id1"), "static/pak1.pak", "registered");
   assertEqual(udPakKey("id1/pak0"), "static/pak0.pak", "id1's pak0");
   assertEqual(udPakKey("hipnotic"), "static/hipnotic/pak0.pak", "hipnotic");

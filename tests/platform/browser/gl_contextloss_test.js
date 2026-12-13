@@ -1,18 +1,18 @@
 import { assertEqual } from "../../support/assert.js";
-import { rState } from "../../../src/render/r_state.ts";
+import { rState } from "../../../src/render/render_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../../src/render/gl_rsurf.ts");
-const gl_lightmap = await import("../../../src/render/gl_lightmap.ts");
+const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../../src/render/lightmap.ts");
 await import("../../../src/render/gl_rmain.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
-const loss = await import("../../../src/platform/browser/gl_contextloss.ts");
-const postprocess = await import("../../../src/render/gl_postprocess.ts");
-const gl_screen = await import("../../../src/core/draw/gl_screen.ts");
+const { cl } = await import("../../../src/client/session.ts");
+const loss = await import("../../../src/platform/browser/context_loss.ts");
+const postprocess = await import("../../../src/render/post_process.ts");
+const gl_screen = await import("../../../src/ui/gl_screen.ts");
 const { vidState } = await import("../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../support/client_bind.js";
-const console_ = await import("../../../src/core/console/console.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
+const console_ = await import("../../../src/console/console.ts");
+const cmd = await import("../../../src/console/cmd.ts");
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
 

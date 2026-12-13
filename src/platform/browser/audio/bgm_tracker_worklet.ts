@@ -4,7 +4,7 @@
 // Loaded by bgm_tracker.ts when audioContext.audioWorklet is available;
 // bgm_tracker.ts falls back to main-thread chunk scheduling when unavailable.
 
-import createLibopenmpt from "../../../../web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js";
+import createLibopenmpt from "../../../../vendor/chiptune3-0.8.10/libopenmpt.worklet.js";
 
 /** The libopenmpt exports the processor calls (all numbers: pointers, counts) */
 interface Libopenmpt {

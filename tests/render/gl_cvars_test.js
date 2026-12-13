@@ -6,7 +6,7 @@ import { assertEqual } from "../support/assert.js";
 import * as THREE from "three";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 
 const {
   gl_picmip,
@@ -17,10 +17,10 @@ const {
   glResampleTexture8,
   glRegisterCullMaterial,
   glUpdateCull,
-} = await import("../../src/render/glquake.ts");
-const gl_playerskin = await import("../../src/render/gl_playerskin.ts");
-const { mod_alias } = await import("../../src/core/model/mod_types.ts");
-const { cl, clEntities } = await import("../../src/core/client/client.ts");
+} = await import("../../src/render/definitions.ts");
+const gl_playerskin = await import("../../src/render/player_skin.ts");
+const { mod_alias } = await import("../../src/sim/model/types.ts");
+const { cl, clEntities } = await import("../../src/client/session.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 

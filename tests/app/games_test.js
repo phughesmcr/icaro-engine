@@ -1,22 +1,20 @@
-// Which game module the mounted paks choose (src/app/games.ts), and whether the
+// Which game module the mounted paks choose (src/games/registry.ts), and whether the
 // base counts as id's data, over a base that has no icaro-module.txt. The search
-// path only grows, so the tests run in order; base/tests/wiring_test.js has the
+// path only grows, so the tests run in order; content/base/tests/wiring_test.js has the
 // same over Icaro's base.
 
 import { assertEqual, assertThrows } from "../support/assert.js";
-import { chooseGame, gameContent } from "../../src/app/games.ts";
-import { conSetPrintFunctions } from "../../src/core/common/con_print.ts";
-import { comArgsState } from "../../src/core/common/com_args_state.ts";
-import {
-  comCheckRegistered,
-  comSetContent,
-} from "../../src/core/common/common.ts";
+import { chooseGame, gameContent } from "../../src/games/registry.ts";
+import { conSetPrintFunctions } from "../../src/console/print.ts";
+import { comArgsState } from "../../src/console/args_state.ts";
+import { comCheckRegistered } from "../../src/host/engine_init.ts";
+import { comSetContent } from "../../src/console/args.ts";
 import {
   comAddPack,
   comBaseIsOwnData,
   comLoadPackFile,
-} from "../../src/core/pak/pak.ts";
-import { BASE_PATH_ID } from "../../src/core/pak/pak_format.ts";
+} from "../../src/fs/game_files.ts";
+import { BASE_PATH_ID } from "../../src/fs/pak_format.ts";
 import { Pak_Write } from "../../tools/formats/pak.js";
 
 comSetContent(gameContent);

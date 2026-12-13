@@ -14,9 +14,9 @@
 
 import { assertEqual } from "../../support/assert.js";
 import { TD_Mount } from "../../support/test_data.js";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { hostState } from "../../../src/core/host/host_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { hostState } from "../../../src/host/host_state.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -27,16 +27,19 @@ import {
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
   msgState,
-} from "../../../src/core/common/msg_state.ts";
+} from "../../../src/net/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const common = await import("../../../src/core/common/common.ts");
-const net = await import("../../../src/core/net/net.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const net_loop = await import("../../../src/core/net/net_loop.ts");
-const pak = await import("../../../src/core/pak/pak.ts");
+const print = await import("../../../src/console/print.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../src/net/msg_io.ts");
+const msgModule = await import("../../../src/net/msg.ts");
+const net = await import("../../../src/net/socket.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const net_loop = await import("../../../src/net/loopback.ts");
+const pak = await import("../../../src/fs/game_files.ts");
 const {
   MIN_EDICTS,
   MAX_EDICTS,
@@ -50,7 +53,7 @@ const {
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   PacketEntities,
-} = await import("../../../src/games/quake/quakedef.ts");
+} = await import("../../../src/games/quake/constants.ts");
 const {
   PROTOCOL_VERSION,
   PROTOCOL_ICARO,
@@ -129,55 +132,55 @@ const {
   ENTSCALE_DEFAULT,
 } = await import("../../../src/games/shared/protocol.ts");
 const { cl, cls, clEntities, clStaticEntities, Scoreboard } = await import(
-  "../../../src/core/client/client.ts"
+  "../../../src/client/session.ts"
 );
-const { SIGNONS } = await import("../../../src/core/host/client_host.ts");
+const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
-const { LERP_FINISH } = await import("../../../src/core/common/engine_defs.ts");
+const { LERP_FINISH } = await import("../../../src/sim/engine_defs.ts");
 const { fogGetState, fogUpdate } = await import(
-  "../../../src/core/draw/gl_fog.ts"
+  "../../../src/render/frontend/fog.ts"
 );
 const { skyGetSkyBox, skyLoadSkyBox } = await import(
-  "../../../src/render/gl_sky.ts"
+  "../../../src/render/sky.ts"
 );
-const { vInit } = await import("../../../src/core/client/view.ts");
-const { CSHIFT_BONUS } = await import("../../../src/core/client/client.ts");
-const { cvarFindVar } = await import("../../../src/core/console/cvar.ts");
+const { vInit } = await import("../../../src/client/view/view.ts");
+const { CSHIFT_BONUS } = await import("../../../src/client/session.ts");
+const { cvarFindVar } = await import("../../../src/console/cvar.ts");
 const {
   clGetEntityFrame,
   clGetPredictedPlayer,
   clGetServerSequence,
   clResetPrediction,
-} = await import("../../../src/core/client/cl_pred.ts");
-const { cl_shownet } = await import("../../../src/core/client/cl_shared.ts");
+} = await import("../../../src/client/predict/cl_pred.ts");
+const { cl_shownet } = await import("../../../src/client/cvars.ts");
 const {
   Edict,
   prSetStringsData,
-} = await import("../../../src/core/progs/progs.ts");
+} = await import("../../../src/vm/progs.ts");
 const { prAllocEdicts, edAlloc, edFree } = await import(
-  "../../../src/core/progs/pr_edict.ts"
+  "../../../src/vm/edict.ts"
 );
 const { FL_JUMPRELEASED, sv, svs } = await import(
-  "../../../src/core/server/server.ts"
+  "../../../src/host/server_defs.ts"
 );
 const {
   svEmitPacketEntities,
   svWritePlayersToClient,
   svWriteClientdataToMessage,
   max_edicts,
-} = await import("../../../src/core/server/sv_main.ts");
-const { svStartSound } = await import("../../../src/core/server/sv_send.ts");
-await import("../../../src/core/server/sv_phys.ts");
+} = await import("../../../src/server/sv_main.ts");
+const { svStartSound } = await import("../../../src/server/messages.ts");
+await import("../../../src/server/sv_phys.ts");
 const { svReadClientMessage } = await import(
-  "../../../src/core/server/sv_user.ts"
+  "../../../src/server/player.ts"
 );
 const { SV_TestState } = await import("../../support/sv_test_state.js");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
 
 const printed = [];
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -186,8 +189,8 @@ common.conSetPrintFunctions(
 );
 
 function makeMsg(size) {
-  const msg = new common.SizeBuf();
-  common.szAlloc(msg, size);
+  const msg = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(msg, size);
   return msg;
 }
 
@@ -220,12 +223,12 @@ function clientParse(
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
     net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
-    common.szClear(net_framing.netMessage);
+    sizebuf.szClear(net_framing.netMessage);
     if (clSetProtocol(protocol, flags) === false) {
       clSetProtocol(PROTOCOL_ICARO, flags);
     }
-    common.msgWriteByte(net_framing.netMessage, svc_version);
-    common.msgWriteLong(net_framing.netMessage, protocol);
+    msgIo.msgWriteByte(net_framing.netMessage, svc_version);
+    msgIo.msgWriteLong(net_framing.netMessage, protocol);
     write(net_framing.netMessage);
     clParseServerMessage();
     assertEqual(
@@ -252,7 +255,7 @@ function clientParse(
 }
 
 function copyInto(dst, src) {
-  common.szWrite(dst, src.data.subarray(0, src.cursize), src.cursize);
+  sizebuf.szWrite(dst, src.data.subarray(0, src.cursize), src.cursize);
 }
 
 Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () => {
@@ -268,26 +271,26 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
     100000,
   ];
   const msg = makeMsg(256);
-  for (const f of cases) common.msgWriteCoord(msg, f);
+  for (const f of cases) msgIo.msgWriteCoord(msg, f);
   assertEqual(msg.cursize, cases.length * 4, "four bytes per coord");
 
   const saved = msgState.netMessage;
   try {
     msgState.netMessage = msg;
-    common.msgBeginReading();
+    msgModule.msgBeginReading();
     for (const f of cases) {
-      assertEqual(common.msgReadCoord(), f, `coord ${f}`);
+      assertEqual(msgModule.msgReadCoord(), f, `coord ${f}`);
     }
 
     // NetQuake 15: shorts
-    common.szClear(msg);
-    common.msgWriteCoord16(msg, -4096);
-    common.msgWriteCoord16(msg, 4095.875);
+    sizebuf.szClear(msg);
+    msgIo.msgWriteCoord16(msg, -4096);
+    msgIo.msgWriteCoord16(msg, 4095.875);
     msgState.msgCoordMode = MSG_COORD_16;
     msgState.msgAngleMode = MSG_ANGLE_8;
-    common.msgBeginReading();
-    assertEqual(common.msgReadCoord(), -4096, "short coord");
-    assertEqual(common.msgReadCoord(), 4095.875, "short coord");
+    msgModule.msgBeginReading();
+    assertEqual(msgModule.msgReadCoord(), -4096, "short coord");
+    assertEqual(msgModule.msgReadCoord(), 4095.875, "short coord");
     assertEqual(msgState.msgReadCount, 4, "two bytes per short coord");
   } finally {
     msgState.msgCoordMode = MSG_COORD_INT32_8;
@@ -299,32 +302,32 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
 Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", () => {
   clientParse(PROTOCOL_VERSION, (m) => {
     // an id baseline: byte model, short coords, no alpha
-    common.msgWriteByte(m, svc_spawnbaseline);
-    common.msgWriteShort(m, 7);
-    common.msgWriteByte(m, 200); // model
-    common.msgWriteByte(m, 3); // frame
-    common.msgWriteByte(m, 0); // colormap
-    common.msgWriteByte(m, 1); // skin
+    msgIo.msgWriteByte(m, svc_spawnbaseline);
+    msgIo.msgWriteShort(m, 7);
+    msgIo.msgWriteByte(m, 200); // model
+    msgIo.msgWriteByte(m, 3); // frame
+    msgIo.msgWriteByte(m, 0); // colormap
+    msgIo.msgWriteByte(m, 1); // skin
     for (let i = 0; i < 3; i++) {
-      common.msgWriteCoord16(m, -4000 + i);
-      common.msgWriteAngle(m, 90);
+      msgIo.msgWriteCoord16(m, -4000 + i);
+      msgIo.msgWriteAngle(m, 90);
     }
 
     // and back to PROTOCOL_ICARO in the same message
-    common.msgWriteByte(m, svc_version);
-    common.msgWriteLong(m, PROTOCOL_ICARO);
-    common.msgWriteByte(m, svc_spawnbaseline2);
-    common.msgWriteShort(m, 9999);
-    common.msgWriteByte(m, ICARO_BASELINE_BITS);
-    common.msgWriteShort(m, 3000); // model
-    common.msgWriteShort(m, 300); // frame: a short (B_LARGEFRAME)
-    common.msgWriteByte(m, 0);
-    common.msgWriteByte(m, 2);
+    msgIo.msgWriteByte(m, svc_version);
+    msgIo.msgWriteLong(m, PROTOCOL_ICARO);
+    msgIo.msgWriteByte(m, svc_spawnbaseline2);
+    msgIo.msgWriteShort(m, 9999);
+    msgIo.msgWriteByte(m, ICARO_BASELINE_BITS);
+    msgIo.msgWriteShort(m, 3000); // model
+    msgIo.msgWriteShort(m, 300); // frame: a short (B_LARGEFRAME)
+    msgIo.msgWriteByte(m, 0);
+    msgIo.msgWriteByte(m, 2);
     for (let i = 0; i < 3; i++) {
-      common.msgWriteCoord(m, 5000.5 * (i - 1));
-      common.msgWriteAngle(m, 180);
+      msgIo.msgWriteCoord(m, 5000.5 * (i - 1));
+      msgIo.msgWriteAngle(m, 180);
     }
-    common.msgWriteByte(m, entAlphaEncode(0.5));
+    msgIo.msgWriteByte(m, entAlphaEncode(0.5));
   }, () => {
     assertEqual(
       cl.protocol,
@@ -393,8 +396,8 @@ Deno.test("Icaro's own svcs are illegible under protocol 15", () => {
     expectParseError(
       PROTOCOL_VERSION,
       (m) => {
-        common.msgWriteByte(m, svc);
-        common.msgWriteLong(m, 0);
+        msgIo.msgWriteByte(m, svc);
+        msgIo.msgWriteLong(m, 0);
       },
       "Illegible",
       `svc ${svc} under 15`,
@@ -403,8 +406,8 @@ Deno.test("Icaro's own svcs are illegible under protocol 15", () => {
 
   // and svc_serversequence still parses under PROTOCOL_ICARO
   clientParse(PROTOCOL_ICARO, (m) => {
-    common.msgWriteByte(m, svc_serversequence);
-    common.msgWriteLong(m, 1234);
+    msgIo.msgWriteByte(m, svc_serversequence);
+    msgIo.msgWriteLong(m, 1234);
   }, () => {});
 });
 
@@ -420,8 +423,8 @@ Deno.test("Icaro's svcs are 96 to 99 and 127; 47 to 49 are illegible", () => {
     expectParseError(
       PROTOCOL_ICARO,
       (m) => {
-        common.msgWriteByte(m, svc);
-        common.msgWriteLong(m, 0);
+        msgIo.msgWriteByte(m, svc);
+        msgIo.msgWriteLong(m, 0);
       },
       "Illegible",
       `svc ${svc} under PROTOCOL_ICARO`,
@@ -433,18 +436,18 @@ Deno.test("svc_version under PROTOCOL_ICARO must name 1015", () => {
   expectParseError(
     PROTOCOL_ICARO,
     (m) => {
-      common.msgWriteByte(m, svc_version);
-      common.msgWriteLong(m, PROTOCOL_VERSION);
+      msgIo.msgWriteByte(m, svc_version);
+      msgIo.msgWriteLong(m, PROTOCOL_VERSION);
     },
     "protocol 15 instead of 1015",
     "svc_version 15",
   );
 
   clientParse(PROTOCOL_ICARO, (m) => {
-    common.msgWriteByte(m, svc_version);
-    common.msgWriteLong(m, PROTOCOL_ICARO);
-    common.msgWriteByte(m, svc_serversequence);
-    common.msgWriteLong(m, 77);
+    msgIo.msgWriteByte(m, svc_version);
+    msgIo.msgWriteLong(m, PROTOCOL_ICARO);
+    msgIo.msgWriteByte(m, svc_serversequence);
+    msgIo.msgWriteLong(m, 77);
   }, () => {
     assertEqual(clGetServerSequence(), 77, "sequence");
   });
@@ -456,15 +459,15 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
   ) {
     printed.length = 0;
     clientParse(PROTOCOL_ICARO, (m) => {
-      common.msgWriteByte(m, svc_icaro_ext);
-      common.msgWriteShort(m, id);
-      common.msgWriteShort(m, length);
+      msgIo.msgWriteByte(m, svc_icaro_ext);
+      msgIo.msgWriteShort(m, id);
+      msgIo.msgWriteShort(m, length);
       for (let i = 0; i < length; i++) {
         // bytes that would misparse as svcs if the reader didn't skip them
-        common.msgWriteByte(m, i % 2 === 0 ? svc_print : 255);
+        msgIo.msgWriteByte(m, i % 2 === 0 ? svc_print : 255);
       }
-      common.msgWriteByte(m, svc_print);
-      common.msgWriteString(m, "after\n");
+      msgIo.msgWriteByte(m, svc_print);
+      msgIo.msgWriteString(m, "after\n");
     }, () => {
       assertEqual(printed.join(""), "after\n", `ext ${id}: next svc read`);
     });
@@ -508,7 +511,7 @@ function serverRead(write) {
     msgState.netMessage = net_framing.netMessage;
     net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
     net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
-    common.szClear(net_framing.netMessage);
+    sizebuf.szClear(net_framing.netMessage);
     return [svReadClientMessage(client), client];
   } finally {
     net.netDrivers[0] = saved.driver;
@@ -525,15 +528,15 @@ Deno.test("clc_icaro_ext is skipped by its length, and clc_delta is 96", () => {
   assertEqual(clc_icaro_ext, 127, "clc_icaro_ext");
   for (const length of [0, 9, 40000]) {
     const [ok, client] = serverRead((m) => {
-      common.msgWriteByte(m, clc_icaro_ext);
-      common.msgWriteShort(m, 0x8001);
-      common.msgWriteShort(m, length);
+      msgIo.msgWriteByte(m, clc_icaro_ext);
+      msgIo.msgWriteShort(m, 0x8001);
+      msgIo.msgWriteShort(m, length);
       for (let i = 0; i < length; i++) {
-        common.msgWriteByte(m, i % 2 === 0 ? clc_delta : 200);
+        msgIo.msgWriteByte(m, i % 2 === 0 ? clc_delta : 200);
       }
-      common.msgWriteByte(m, clc_delta);
-      common.msgWriteByte(m, 37);
-      common.msgWriteByte(m, clc_nop);
+      msgIo.msgWriteByte(m, clc_delta);
+      msgIo.msgWriteByte(m, 37);
+      msgIo.msgWriteByte(m, clc_nop);
     });
     assertEqual(ok, true, `ext of ${length} bytes accepted`);
     assertEqual(client.deltaSequence, 37, `clc_delta after ${length} bytes`);
@@ -543,15 +546,15 @@ Deno.test("clc_icaro_ext is skipped by its length, and clc_delta is 96", () => {
 Deno.test("an ICARO_EXT_PACKET is read to its end, whatever its length, with no progs hook", () => {
   for (const length of [0, 5, 1023, 1024, 4000]) {
     const [ok, client] = serverRead((m) => {
-      common.msgWriteByte(m, clc_icaro_ext);
-      common.msgWriteShort(m, ICARO_EXT_PACKET);
-      common.msgWriteShort(m, length);
+      msgIo.msgWriteByte(m, clc_icaro_ext);
+      msgIo.msgWriteShort(m, ICARO_EXT_PACKET);
+      msgIo.msgWriteShort(m, length);
       for (let i = 0; i < length; i++) {
-        common.msgWriteByte(m, i % 2 === 0 ? clc_delta : 200);
+        msgIo.msgWriteByte(m, i % 2 === 0 ? clc_delta : 200);
       }
-      common.msgWriteByte(m, clc_delta);
-      common.msgWriteByte(m, 41);
-      common.msgWriteByte(m, clc_nop);
+      msgIo.msgWriteByte(m, clc_delta);
+      msgIo.msgWriteByte(m, 41);
+      msgIo.msgWriteByte(m, clc_nop);
     });
     assertEqual(ok, true, `a packet of ${length} bytes accepted`);
     assertEqual(client.deltaSequence, 41, `clc_delta after ${length} bytes`);
@@ -560,18 +563,18 @@ Deno.test("an ICARO_EXT_PACKET is read to its end, whatever its length, with no 
 
 Deno.test("a clc_icaro_ext past the end of the message drops the client", () => {
   const [ok] = serverRead((m) => {
-    common.msgWriteByte(m, clc_icaro_ext);
-    common.msgWriteShort(m, 1);
-    common.msgWriteShort(m, 3);
-    common.msgWriteByte(m, 0);
+    msgIo.msgWriteByte(m, clc_icaro_ext);
+    msgIo.msgWriteShort(m, 1);
+    msgIo.msgWriteShort(m, 3);
+    msgIo.msgWriteByte(m, 0);
   });
   assertEqual(ok, false, "overrun refused");
-  const [ok2] = serverRead((m) => common.msgWriteByte(m, clc_icaro_ext));
+  const [ok2] = serverRead((m) => msgIo.msgWriteByte(m, clc_icaro_ext));
   assertEqual(ok2, false, "truncated header refused");
   // QW's clc_delta number is not Icaro's
   const [ok3] = serverRead((m) => {
-    common.msgWriteByte(m, 5);
-    common.msgWriteByte(m, 1);
+    msgIo.msgWriteByte(m, 5);
+    msgIo.msgWriteByte(m, 1);
   });
   assertEqual(ok3, false, "clc 5 refused");
 });
@@ -580,12 +583,12 @@ Deno.test("an svc_icaro_ext past the end of the message is a Host_Error", () => 
   expectParseError(
     PROTOCOL_ICARO,
     (m) => {
-      common.msgWriteByte(m, svc_icaro_ext);
-      common.msgWriteShort(m, 5);
-      common.msgWriteShort(m, 4);
-      common.msgWriteByte(m, 0);
-      common.msgWriteByte(m, 0);
-      common.msgWriteByte(m, 0);
+      msgIo.msgWriteByte(m, svc_icaro_ext);
+      msgIo.msgWriteShort(m, 5);
+      msgIo.msgWriteShort(m, 4);
+      msgIo.msgWriteByte(m, 0);
+      msgIo.msgWriteByte(m, 0);
+      msgIo.msgWriteByte(m, 0);
     },
     "overruns",
     "short payload",
@@ -593,8 +596,8 @@ Deno.test("an svc_icaro_ext past the end of the message is a Host_Error", () => 
   expectParseError(
     PROTOCOL_ICARO,
     (m) => {
-      common.msgWriteByte(m, svc_icaro_ext);
-      common.msgWriteByte(m, 5); // half an id
+      msgIo.msgWriteByte(m, svc_icaro_ext);
+      msgIo.msgWriteByte(m, 5); // half an id
     },
     "overruns",
     "truncated header",
@@ -607,10 +610,10 @@ Deno.test("a fast update reads short coords under 15 and is illegible under PROT
     PROTOCOL_VERSION,
     (m) => {
       cls.signon = SIGNONS; // past the signon clParseUpdate completes
-      common.msgWriteByte(m, 128 | U_ORIGIN1 | U_ORIGIN3);
-      common.msgWriteByte(m, 20); // entity
-      common.msgWriteCoord16(m, -1234.5);
-      common.msgWriteCoord16(m, 2047.875);
+      msgIo.msgWriteByte(m, 128 | U_ORIGIN1 | U_ORIGIN3);
+      msgIo.msgWriteByte(m, 20); // entity
+      msgIo.msgWriteCoord16(m, -1234.5);
+      msgIo.msgWriteCoord16(m, 2047.875);
     },
     () => {
       const org = clEntities[20].msgOrigins[0];
@@ -624,9 +627,9 @@ Deno.test("a fast update reads short coords under 15 and is illegible under PROT
   expectParseError(
     PROTOCOL_ICARO,
     (m) => {
-      common.msgWriteByte(m, 128 | U_ORIGIN1);
-      common.msgWriteByte(m, 20);
-      common.msgWriteCoord(m, 1);
+      msgIo.msgWriteByte(m, 128 | U_ORIGIN1);
+      msgIo.msgWriteByte(m, 20);
+      msgIo.msgWriteCoord(m, 1);
     },
     "Illegible",
     "a fast update under PROTOCOL_ICARO",
@@ -639,18 +642,18 @@ Deno.test("a fast update reads short coords under 15 and is illegible under PROT
 
 /** int32 sixteenths (PRFL_INT32COORD) */
 function writeCoordInt32(m, f) {
-  common.msgWriteLong(m, Math.round(f * 16));
+  msgIo.msgWriteLong(m, Math.round(f * 16));
 }
 
 /** 16.8 fixed point (PRFL_24BITCOORD) */
 function writeCoord24(m, whole, frac255) {
-  common.msgWriteShort(m, whole);
-  common.msgWriteByte(m, frac255);
+  msgIo.msgWriteShort(m, whole);
+  msgIo.msgWriteByte(m, frac255);
 }
 
 /** short angles (PRFL_SHORTANGLE) */
 function writeAngleShort(m, a) {
-  common.msgWriteShort(m, Math.round(a * 65536 / 360));
+  msgIo.msgWriteShort(m, Math.round(a * 65536 / 360));
 }
 
 Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () => {
@@ -701,12 +704,12 @@ Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () 
 Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
   // id's svc_spawnbaseline layout, with the flags' coordinates and angles
   const write = (m, num, coord, angle) => {
-    common.msgWriteByte(m, svc_spawnbaseline);
-    common.msgWriteShort(m, num);
-    common.msgWriteByte(m, 5); // model
-    common.msgWriteByte(m, 6); // frame
-    common.msgWriteByte(m, 0); // colormap
-    common.msgWriteByte(m, 2); // skin
+    msgIo.msgWriteByte(m, svc_spawnbaseline);
+    msgIo.msgWriteShort(m, num);
+    msgIo.msgWriteByte(m, 5); // model
+    msgIo.msgWriteByte(m, 6); // frame
+    msgIo.msgWriteByte(m, 0); // colormap
+    msgIo.msgWriteByte(m, 2); // skin
     for (let i = 0; i < 3; i++) {
       coord(m, i);
       angle(m, i);
@@ -714,7 +717,7 @@ Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
   };
   clientParse(PROTOCOL_RMQ, (m) => {
     write(m, 40, (m, i) => writeCoord24(m, -9000 + i, 51), (m, i) => {
-      common.msgWriteAngle(m, i * 90);
+      msgIo.msgWriteAngle(m, i * 90);
     });
   }, () => {
     const b = clEntities[40].baseline;
@@ -724,8 +727,8 @@ Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
     assertEqual(b.skin, 2, "skin");
   }, PRFL_24BITCOORD);
   clientParse(PROTOCOL_RMQ, (m) => {
-    write(m, 41, (m, i) => common.msgWriteFloat(m, 40000.5 * (i - 1)), (m) => {
-      common.msgWriteFloat(m, 12.25);
+    write(m, 41, (m, i) => msgIo.msgWriteFloat(m, 40000.5 * (i - 1)), (m) => {
+      msgIo.msgWriteFloat(m, 12.25);
     });
   }, () => {
     const b = clEntities[41].baseline;
@@ -737,28 +740,28 @@ Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
 
 Deno.test("svc_spawnbaseline2 reads FitzQuake's B_* fields under PROTOCOL_RMQ", () => {
   clientParse(PROTOCOL_RMQ, (m) => {
-    common.msgWriteByte(m, svc_spawnbaseline2);
-    common.msgWriteShort(m, 300);
-    common.msgWriteByte(m, B_LARGEMODEL | B_LARGEFRAME | B_ALPHA | B_SCALE);
-    common.msgWriteShort(m, 700); // model
-    common.msgWriteShort(m, 400); // frame
-    common.msgWriteByte(m, 0); // colormap
-    common.msgWriteByte(m, 3); // skin
+    msgIo.msgWriteByte(m, svc_spawnbaseline2);
+    msgIo.msgWriteShort(m, 300);
+    msgIo.msgWriteByte(m, B_LARGEMODEL | B_LARGEFRAME | B_ALPHA | B_SCALE);
+    msgIo.msgWriteShort(m, 700); // model
+    msgIo.msgWriteShort(m, 400); // frame
+    msgIo.msgWriteByte(m, 0); // colormap
+    msgIo.msgWriteByte(m, 3); // skin
     for (let i = 0; i < 3; i++) {
       writeCoordInt32(m, -5000.5 + i * 10000);
       writeAngleShort(m, -90 + i * 90);
     }
-    common.msgWriteByte(m, entAlphaEncode(0.5));
-    common.msgWriteByte(m, 32); // scale 2.0
+    msgIo.msgWriteByte(m, entAlphaEncode(0.5));
+    msgIo.msgWriteByte(m, 32); // scale 2.0
 
     // with no B_* bits: id's byte model and frame, no alpha
-    common.msgWriteByte(m, svc_spawnbaseline2);
-    common.msgWriteShort(m, 301);
-    common.msgWriteByte(m, 0);
-    common.msgWriteByte(m, 9); // model
-    common.msgWriteByte(m, 8); // frame
-    common.msgWriteByte(m, 0);
-    common.msgWriteByte(m, 1);
+    msgIo.msgWriteByte(m, svc_spawnbaseline2);
+    msgIo.msgWriteShort(m, 301);
+    msgIo.msgWriteByte(m, 0);
+    msgIo.msgWriteByte(m, 9); // model
+    msgIo.msgWriteByte(m, 8); // frame
+    msgIo.msgWriteByte(m, 0);
+    msgIo.msgWriteByte(m, 1);
     for (let i = 0; i < 3; i++) {
       writeCoordInt32(m, 1.0625);
       writeAngleShort(m, 45);
@@ -786,32 +789,32 @@ Deno.test("svc_spawnbaseline2 reads FitzQuake's B_* fields under PROTOCOL_RMQ", 
 
 Deno.test("svc_spawnstatic2 and svc_spawnstaticsound2 under PROTOCOL_FITZQUAKE", () => {
   clientParse(PROTOCOL_FITZQUAKE, (m) => {
-    common.msgWriteByte(m, svc_spawnstatic2);
-    common.msgWriteByte(m, B_LARGEFRAME | B_ALPHA | B_SCALE);
-    common.msgWriteByte(m, 4); // model: a byte without B_LARGEMODEL
-    common.msgWriteShort(m, 513); // frame
-    common.msgWriteByte(m, 0);
-    common.msgWriteByte(m, 1);
+    msgIo.msgWriteByte(m, svc_spawnstatic2);
+    msgIo.msgWriteByte(m, B_LARGEFRAME | B_ALPHA | B_SCALE);
+    msgIo.msgWriteByte(m, 4); // model: a byte without B_LARGEMODEL
+    msgIo.msgWriteShort(m, 513); // frame
+    msgIo.msgWriteByte(m, 0);
+    msgIo.msgWriteByte(m, 1);
     for (let i = 0; i < 3; i++) {
-      common.msgWriteCoord16(m, -4000.5);
-      common.msgWriteAngle(m, 90);
+      msgIo.msgWriteCoord16(m, -4000.5);
+      msgIo.msgWriteAngle(m, 90);
     }
-    common.msgWriteByte(m, entAlphaEncode(0.25));
-    common.msgWriteByte(m, 8); // scale 0.5
+    msgIo.msgWriteByte(m, entAlphaEncode(0.25));
+    msgIo.msgWriteByte(m, 8); // scale 0.5
 
     // a short sound index, short coords
-    common.msgWriteByte(m, svc_spawnstaticsound2);
-    for (let i = 0; i < 3; i++) common.msgWriteCoord16(m, 100);
-    common.msgWriteShort(m, 300);
-    common.msgWriteByte(m, 255);
-    common.msgWriteByte(m, 64);
+    msgIo.msgWriteByte(m, svc_spawnstaticsound2);
+    for (let i = 0; i < 3; i++) msgIo.msgWriteCoord16(m, 100);
+    msgIo.msgWriteShort(m, 300);
+    msgIo.msgWriteByte(m, 255);
+    msgIo.msgWriteByte(m, 64);
 
     // and id's spawnstaticsound: a byte
-    common.msgWriteByte(m, svc_spawnstaticsound);
-    for (let i = 0; i < 3; i++) common.msgWriteCoord16(m, 100);
-    common.msgWriteByte(m, 3);
-    common.msgWriteByte(m, 255);
-    common.msgWriteByte(m, 64);
+    msgIo.msgWriteByte(m, svc_spawnstaticsound);
+    for (let i = 0; i < 3; i++) msgIo.msgWriteCoord16(m, 100);
+    msgIo.msgWriteByte(m, 3);
+    msgIo.msgWriteByte(m, 255);
+    msgIo.msgWriteByte(m, 64);
   }, () => {
     const ent = clStaticEntities[cl.numStatics - 1];
     assertEqual(ent.baseline.modelindex, 4, "static model");
@@ -837,21 +840,21 @@ Deno.test("Fitz clientdata reads the SU_*2 high bytes after the active weapon", 
   const saved = STATS.map((s) => cl.stats[s]);
   try {
     clientParse(PROTOCOL_FITZQUAKE, (m) => {
-      common.msgWriteByte(m, svc_clientdata);
-      common.msgWriteShort(m, SU_ITEMS | SU_ARMOR | SU_WEAPON | SU_EXTEND1);
-      common.msgWriteByte(
+      msgIo.msgWriteByte(m, svc_clientdata);
+      msgIo.msgWriteShort(m, SU_ITEMS | SU_ARMOR | SU_WEAPON | SU_EXTEND1);
+      msgIo.msgWriteByte(
         m,
         (SU_WEAPON2 | SU_ARMOR2 | SU_AMMO2 | SU_SHELLS2 | SU_NAILS2 |
           SU_ROCKETS2 | SU_CELLS2) >> 16,
       );
-      common.msgWriteLong(m, 1); // items
-      common.msgWriteByte(m, 10); // armor
-      common.msgWriteByte(m, 11); // weapon model
-      common.msgWriteShort(m, 100); // health
-      common.msgWriteByte(m, 12); // ammo
-      for (let i = 0; i < 4; i++) common.msgWriteByte(m, 13 + i);
-      common.msgWriteByte(m, 0); // active weapon
-      for (let i = 0; i < 7; i++) common.msgWriteByte(m, 1 + i); // *2
+      msgIo.msgWriteLong(m, 1); // items
+      msgIo.msgWriteByte(m, 10); // armor
+      msgIo.msgWriteByte(m, 11); // weapon model
+      msgIo.msgWriteShort(m, 100); // health
+      msgIo.msgWriteByte(m, 12); // ammo
+      for (let i = 0; i < 4; i++) msgIo.msgWriteByte(m, 13 + i);
+      msgIo.msgWriteByte(m, 0); // active weapon
+      for (let i = 0; i < 7; i++) msgIo.msgWriteByte(m, 1 + i); // *2
     }, () => {
       const expect = [11, 10, 12, 13, 14, 15, 16];
       for (let i = 0; i < STATS.length; i++) {
@@ -870,23 +873,23 @@ Deno.test("Fitz clientdata reads the SU_*2 high bytes after the active weapon", 
 Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfinish", () => {
   const savedMtime = [cl.mtime[0], cl.mtime[1]];
   const write = (m, model2, lerp) => {
-    common.msgWriteByte(m, 128 | U_MOREBITS | U_ORIGIN1 | U_ANGLE2 | U_FRAME);
-    common.msgWriteByte(m, (U_EXTEND1 | U_LONGENTITY | U_MODEL) >> 8);
-    common.msgWriteByte(
+    msgIo.msgWriteByte(m, 128 | U_MOREBITS | U_ORIGIN1 | U_ANGLE2 | U_FRAME);
+    msgIo.msgWriteByte(m, (U_EXTEND1 | U_LONGENTITY | U_MODEL) >> 8);
+    msgIo.msgWriteByte(
       m,
       (U_ALPHA | U_SCALE | U_FRAME2 | U_MODEL2 | (lerp ? U_LERPFINISH : 0)) >>
         16,
     );
-    common.msgWriteShort(m, 3000); // entity
-    common.msgWriteByte(m, 0x34); // model
-    common.msgWriteByte(m, 0x10); // frame
+    msgIo.msgWriteShort(m, 3000); // entity
+    msgIo.msgWriteByte(m, 0x34); // model
+    msgIo.msgWriteByte(m, 0x10); // frame
     writeCoordInt32(m, 6000.25);
     writeAngleShort(m, 270 - 360);
-    common.msgWriteByte(m, 77); // alpha
-    common.msgWriteByte(m, 40); // scale 2.5
-    common.msgWriteByte(m, 0x01); // frame2
-    common.msgWriteByte(m, model2);
-    if (lerp) common.msgWriteByte(m, 51);
+    msgIo.msgWriteByte(m, 77); // alpha
+    msgIo.msgWriteByte(m, 40); // scale 2.5
+    msgIo.msgWriteByte(m, 0x01); // frame2
+    msgIo.msgWriteByte(m, model2);
+    if (lerp) msgIo.msgWriteByte(m, 51);
   };
   try {
     clientParse(PROTOCOL_RMQ, (m) => {
@@ -946,15 +949,15 @@ Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () =>
   try {
     bonus.percent = 0;
     clientParse(PROTOCOL_FITZQUAKE, (m) => {
-      common.msgWriteByte(m, svc_fog);
-      common.msgWriteByte(m, 51); // density
-      common.msgWriteByte(m, 255);
-      common.msgWriteByte(m, 0);
-      common.msgWriteByte(m, 102);
-      common.msgWriteShort(m, 250); // time, hundredths
-      common.msgWriteByte(m, svc_bf);
-      common.msgWriteByte(m, svc_skybox);
-      common.msgWriteString(m, "");
+      msgIo.msgWriteByte(m, svc_fog);
+      msgIo.msgWriteByte(m, 51); // density
+      msgIo.msgWriteByte(m, 255);
+      msgIo.msgWriteByte(m, 0);
+      msgIo.msgWriteByte(m, 102);
+      msgIo.msgWriteShort(m, 250); // time, hundredths
+      msgIo.msgWriteByte(m, svc_bf);
+      msgIo.msgWriteByte(m, svc_skybox);
+      msgIo.msgWriteString(m, "");
     }, () => {
       const fog = fogGetState();
       assertEqual(fog.density, 51 / 255, "fog density");
@@ -981,7 +984,7 @@ Deno.test("FitzQuake's svcs are illegible under PROTOCOL_ICARO", () => {
     for (const svc of svcs) {
       let error = null;
       try {
-        clientParse(protocol, (m) => common.msgWriteByte(m, svc), () => {});
+        clientParse(protocol, (m) => msgIo.msgWriteByte(m, svc), () => {});
       } catch (e) {
         error = e;
       }
@@ -994,17 +997,17 @@ Deno.test("FitzQuake's svcs are illegible under PROTOCOL_ICARO", () => {
 
 Deno.test("protocol 15 reads FitzQuake's svcs and Nehahra's pictures", () => {
   clientParse(PROTOCOL_VERSION, (m) => {
-    common.msgWriteByte(m, 35); // svcdp_showpic
-    common.msgWriteString(m, "slot");
-    common.msgWriteString(m, "gfx/pic");
-    common.msgWriteByte(m, 1);
-    common.msgWriteByte(m, 2);
-    common.msgWriteByte(m, 36); // svcdp_hidepic
-    common.msgWriteString(m, "slot");
-    common.msgWriteByte(m, svc_fog);
-    for (const v of [20, 80, 80, 80]) common.msgWriteByte(m, v);
-    common.msgWriteShort(m, 100);
-    common.msgWriteByte(m, 1); // svc_nop
+    msgIo.msgWriteByte(m, 35); // svcdp_showpic
+    msgIo.msgWriteString(m, "slot");
+    msgIo.msgWriteString(m, "gfx/pic");
+    msgIo.msgWriteByte(m, 1);
+    msgIo.msgWriteByte(m, 2);
+    msgIo.msgWriteByte(m, 36); // svcdp_hidepic
+    msgIo.msgWriteString(m, "slot");
+    msgIo.msgWriteByte(m, svc_fog);
+    for (const v of [20, 80, 80, 80]) msgIo.msgWriteByte(m, v);
+    msgIo.msgWriteShort(m, 100);
+    msgIo.msgWriteByte(m, 1); // svc_nop
   }, () => {});
 });
 
@@ -1014,23 +1017,23 @@ Deno.test("DP's precache and particle svcs are read under 15, 666 and 999", () =
   ) {
     clientParse(protocol, (m) => {
       const coords = (n) => {
-        for (let i = 0; i < n; i++) common.msgWriteShort(m, 8);
+        for (let i = 0; i < n; i++) msgIo.msgWriteShort(m, 8);
       };
-      common.msgWriteByte(m, 54); // svcdp_precache, a particle
-      common.msgWriteShort(m, 0x4001);
-      common.msgWriteString(m, "effectinfo.TE_SPARK");
-      common.msgWriteByte(m, 60);
-      common.msgWriteShort(m, 1);
+      msgIo.msgWriteByte(m, 54); // svcdp_precache, a particle
+      msgIo.msgWriteShort(m, 0x4001);
+      msgIo.msgWriteString(m, "effectinfo.TE_SPARK");
+      msgIo.msgWriteByte(m, 60);
+      msgIo.msgWriteShort(m, 1);
       coords(6);
-      common.msgWriteShort(m, 10);
-      common.msgWriteByte(m, 61);
-      common.msgWriteShort(m, 1);
+      msgIo.msgWriteShort(m, 10);
+      msgIo.msgWriteByte(m, 61);
+      msgIo.msgWriteShort(m, 1);
       coords(3);
-      common.msgWriteByte(m, 62);
-      common.msgWriteShort(m, 1);
-      common.msgWriteShort(m, 1);
+      msgIo.msgWriteByte(m, 62);
+      msgIo.msgWriteShort(m, 1);
+      msgIo.msgWriteShort(m, 1);
       coords(6);
-      common.msgWriteByte(m, 1); // svc_nop
+      msgIo.msgWriteByte(m, 1); // svc_nop
     }, () => {});
   }
 });
@@ -1040,23 +1043,23 @@ Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
   clientParse(
     PROTOCOL_ICARO,
     (m) => {
-      common.msgWriteByte(m, svc_spawnstatic2);
-      common.msgWriteByte(m, ICARO_BASELINE_BITS);
-      common.msgWriteShort(m, MAX_MODELS - 1);
-      common.msgWriteShort(m, 777); // frame: a short
-      common.msgWriteByte(m, 0);
-      common.msgWriteByte(m, 1);
+      msgIo.msgWriteByte(m, svc_spawnstatic2);
+      msgIo.msgWriteByte(m, ICARO_BASELINE_BITS);
+      msgIo.msgWriteShort(m, MAX_MODELS - 1);
+      msgIo.msgWriteShort(m, 777); // frame: a short
+      msgIo.msgWriteByte(m, 0);
+      msgIo.msgWriteByte(m, 1);
       for (let i = 0; i < 3; i++) {
-        common.msgWriteCoord(m, -6000);
-        common.msgWriteAngle(m, 0);
+        msgIo.msgWriteCoord(m, -6000);
+        msgIo.msgWriteAngle(m, 0);
       }
-      common.msgWriteByte(m, entAlphaEncode(0.25));
+      msgIo.msgWriteByte(m, entAlphaEncode(0.25));
 
-      common.msgWriteByte(m, svc_spawnstaticsound2);
-      for (let i = 0; i < 3; i++) common.msgWriteCoord(m, 7000);
-      common.msgWriteShort(m, 1500);
-      common.msgWriteByte(m, 255);
-      common.msgWriteByte(m, 64);
+      msgIo.msgWriteByte(m, svc_spawnstaticsound2);
+      for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(m, 7000);
+      msgIo.msgWriteShort(m, 1500);
+      msgIo.msgWriteByte(m, 255);
+      msgIo.msgWriteByte(m, 64);
     },
     () => {
       const ent = clStaticEntities[cl.numStatics - 1];
@@ -1073,29 +1076,29 @@ Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
 // the stream's coordinates
 Deno.test("QuakeC's static, sound and baseline in id's layout parse under PROTOCOL_ICARO", () => {
   const entity = (m) => {
-    common.msgWriteByte(m, 9); // model
-    common.msgWriteByte(m, 2); // frame
-    common.msgWriteByte(m, 0); // colormap
-    common.msgWriteByte(m, 1); // skin
+    msgIo.msgWriteByte(m, 9); // model
+    msgIo.msgWriteByte(m, 2); // frame
+    msgIo.msgWriteByte(m, 0); // colormap
+    msgIo.msgWriteByte(m, 1); // skin
     for (let i = 0; i < 3; i++) {
-      common.msgWriteCoord(m, 5000);
-      common.msgWriteAngle(m, 0);
+      msgIo.msgWriteCoord(m, 5000);
+      msgIo.msgWriteAngle(m, 0);
     }
   };
   clientParse(PROTOCOL_ICARO, (m) => {
-    common.msgWriteByte(m, svc_spawnbaseline);
-    common.msgWriteShort(m, 30);
+    msgIo.msgWriteByte(m, svc_spawnbaseline);
+    msgIo.msgWriteShort(m, 30);
     entity(m);
-    common.msgWriteByte(m, svc_spawnstatic);
+    msgIo.msgWriteByte(m, svc_spawnstatic);
     entity(m);
-    common.msgWriteByte(m, svc_spawnstaticsound);
-    for (let i = 0; i < 3; i++) common.msgWriteCoord(m, 5000);
-    common.msgWriteByte(m, 3);
-    common.msgWriteByte(m, 255);
-    common.msgWriteByte(m, 64);
+    msgIo.msgWriteByte(m, svc_spawnstaticsound);
+    for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(m, 5000);
+    msgIo.msgWriteByte(m, 3);
+    msgIo.msgWriteByte(m, 255);
+    msgIo.msgWriteByte(m, 64);
     // read only if the three above took their own bytes and no more
-    common.msgWriteByte(m, svc_serversequence);
-    common.msgWriteLong(m, 777);
+    msgIo.msgWriteByte(m, svc_serversequence);
+    msgIo.msgWriteLong(m, 777);
   }, () => {
     assertEqual(clEntities[30].baseline.modelindex, 9, "baseline model");
     const ent = clStaticEntities[cl.numStatics - 1];
@@ -1168,11 +1171,11 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
 
     clientParse(PROTOCOL_ICARO, (m) => {
       cls.signon = SIGNONS;
-      common.msgWriteByte(m, svc_serversequence);
-      common.msgWriteLong(m, 10);
+      msgIo.msgWriteByte(m, svc_serversequence);
+      msgIo.msgWriteLong(m, 10);
       copyInto(m, full);
-      common.msgWriteByte(m, svc_serversequence);
-      common.msgWriteLong(m, 11);
+      msgIo.msgWriteByte(m, svc_serversequence);
+      msgIo.msgWriteLong(m, 11);
       copyInto(m, delta);
     }, () => {
       const a = clGetEntityFrame(10).packetEntities;
@@ -1240,11 +1243,11 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
 
     clientParse(PROTOCOL_ICARO, (m) => {
       cls.signon = SIGNONS;
-      common.msgWriteByte(m, svc_serversequence);
-      common.msgWriteLong(m, 20);
+      msgIo.msgWriteByte(m, svc_serversequence);
+      msgIo.msgWriteLong(m, 20);
       copyInto(m, full);
-      common.msgWriteByte(m, svc_serversequence);
-      common.msgWriteLong(m, 21);
+      msgIo.msgWriteByte(m, svc_serversequence);
+      msgIo.msgWriteLong(m, 21);
       copyInto(m, delta);
     }, () => {
       const a = clGetEntityFrame(20).packetEntities;
@@ -1391,13 +1394,13 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
 Deno.test("clientdata SU_WEAPON is a short under PROTOCOL_ICARO and a byte under 15", () => {
   const savedWeapon = cl.stats[STAT_WEAPON];
   const write = (m, short, model) => {
-    common.msgWriteByte(m, svc_clientdata);
-    common.msgWriteShort(m, SU_ITEMS | SU_WEAPON);
-    common.msgWriteLong(m, 1); // items
-    if (short) common.msgWriteShort(m, model);
-    else common.msgWriteByte(m, model);
-    common.msgWriteShort(m, 100); // health
-    for (let i = 0; i < 6; i++) common.msgWriteByte(m, 0); // ammo, 4 ammo counts, activeweapon
+    msgIo.msgWriteByte(m, svc_clientdata);
+    msgIo.msgWriteShort(m, SU_ITEMS | SU_WEAPON);
+    msgIo.msgWriteLong(m, 1); // items
+    if (short) msgIo.msgWriteShort(m, model);
+    else msgIo.msgWriteByte(m, model);
+    msgIo.msgWriteShort(m, 100); // health
+    for (let i = 0; i < 6; i++) msgIo.msgWriteByte(m, 0); // ammo, 4 ammo counts, activeweapon
   };
 
   try {
@@ -1740,7 +1743,7 @@ async function demoParses(name, protocol, flags) {
     net_framing.netMessage.maxsize = 65536;
     cls.demoplayback = true;
     cls.demonum = -1;
-    common.szAlloc(cls.message, 8192);
+    sizebuf.szAlloc(cls.message, 8192);
     cls.message.allowoverflow = true;
 
     while (pos + 16 <= data.length) {
@@ -1847,12 +1850,12 @@ Deno.test("PROTOCOL_ICARO reads svc_moveack and svc_chokecount", () => {
   clientParse(
     PROTOCOL_ICARO,
     (m) => {
-      common.msgWriteByte(m, svc_chokecount);
-      common.msgWriteByte(m, 7);
-      common.msgWriteByte(m, svc_serversequence);
-      common.msgWriteLong(m, 4000);
-      common.msgWriteByte(m, svc_moveack);
-      common.msgWriteShort(m, 0xfffe);
+      msgIo.msgWriteByte(m, svc_chokecount);
+      msgIo.msgWriteByte(m, 7);
+      msgIo.msgWriteByte(m, svc_serversequence);
+      msgIo.msgWriteLong(m, 4000);
+      msgIo.msgWriteByte(m, svc_moveack);
+      msgIo.msgWriteShort(m, 0xfffe);
     },
     () => {
       assertEqual(clGetServerSequence(), 4000, "sequence");
@@ -1864,9 +1867,9 @@ Deno.test("PROTOCOL_ICARO reads the particle messages", () => {
   clientParse(
     PROTOCOL_ICARO,
     (m) => {
-      common.msgWriteByte(m, 54); // svcdp_precache
-      common.msgWriteShort(m, 3 | 0x4000);
-      common.msgWriteString(m, "te_puff");
+      msgIo.msgWriteByte(m, 54); // svcdp_precache
+      msgIo.msgWriteShort(m, 3 | 0x4000);
+      msgIo.msgWriteString(m, "te_puff");
     },
     () => assertEqual(cl.particlePrecache[3], "te_puff", "named"),
   );

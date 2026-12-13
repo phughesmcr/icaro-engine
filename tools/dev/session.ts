@@ -363,7 +363,7 @@ export class DevSession {
    * Runs fn(load, arg) in the engine. fn is sent as its source, so it can't
    * close over the script's variables; arg and the result are JSON.
    * load(path) imports an engine module by its path from the repository root.
-   * A write by the guard's rule, whatever fn does (src/app/dev/guard.ts).
+   * A write by the guard's rule, whatever fn does (apps/headless/dev/guard.ts).
    */
   eval(
     // deno-lint-ignore no-explicit-any -- the engine's own modules and values

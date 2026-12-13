@@ -26,7 +26,7 @@ import {
   makeCvarDesc,
 } from "../../ports/input_port.ts";
 import { storageHasSetting } from "../../ports/storage_port.ts";
-import { vidIsTouchPrimary } from "../vid.ts";
+import { vidIsTouchPrimary } from "../video.ts";
 import {
   TL_CUSTOM_KEY_BASE,
   TL_MOVABLE,

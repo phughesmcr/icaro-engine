@@ -1,10 +1,10 @@
-// localServer() (src/core/host/local_server.ts): what the client, the menus,
+// localServer() (src/host/local_server.ts): what the client, the menus,
 // the input modules and the WebRTC lobby read of this tab's server.
 
 import { assertEqual } from "../../support/assert.js";
 
 const { sv, svs, Client } = await import(
-  "../../../src/core/server/server.ts"
+  "../../../src/host/server_defs.ts"
 );
 const {
   localServer,
@@ -14,15 +14,15 @@ const {
   localServerLink,
   setLocalServer,
   setLocalServerLink,
-} = await import("../../../src/core/host/local_server.ts");
+} = await import("../../../src/host/local_server.ts");
 const { cmdTokenizeString } = await import(
-  "../../../src/core/console/cmd.ts"
+  "../../../src/console/cmd.ts"
 );
 const { inputPort } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
-await import("../../../src/core/net/net.ts");
-const { netPort } = await import("../../../src/platform/net/net_framing.ts");
+await import("../../../src/net/socket.ts");
+const { netPort } = await import("../../../src/net/framing.ts");
 
 function withServer(fn) {
   const saved = {

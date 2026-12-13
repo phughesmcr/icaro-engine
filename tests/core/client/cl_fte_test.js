@@ -4,22 +4,23 @@
 import { assert, assertEqual } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
 const { clFte, fteReset } = await import(
-  "../../../src/core/client/cl_fte.ts"
+  "../../../src/client/net/fte.ts"
 );
-const client = await import("../../../src/core/client/client.ts");
-const client_host = await import("../../../src/core/host/client_host.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const common = await import("../../../src/core/common/common.ts");
-const { msgState } = await import("../../../src/core/common/msg_state.ts");
+const client = await import("../../../src/client/session.ts");
+const client_host = await import("../../../src/host/client_port.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../src/net/msg_io.ts");
+const { msgState } = await import("../../../src/net/msg_state.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
-const defs = await import("../../../src/core/common/protocol_defs.ts");
-const engine = await import("../../../src/core/common/engine_defs.ts");
+const defs = await import("../../../src/net/protocol/protocol_defs.ts");
+const engine = await import("../../../src/sim/engine_defs.ts");
 
 const { cl, cls, clEntities } = client;
 const {
@@ -28,7 +29,7 @@ const {
   msgWriteLong,
   msgWriteFloat,
   msgWriteCoord16,
-} = common;
+} = msgIo;
 
 const model = { name: "test", synctype: 0, flags: 0 };
 
@@ -52,7 +53,7 @@ function parse(write) {
   msgState.netMessage = net_framing.netMessage; // hostInit does this
   net_framing.netMessage.data = new Uint8Array(1024);
   net_framing.netMessage.maxsize = 1024;
-  common.szClear(net_framing.netMessage);
+  sizebuf.szClear(net_framing.netMessage);
   write(net_framing.netMessage);
   clParseServerMessage();
 }

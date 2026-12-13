@@ -1,32 +1,32 @@
 // gl_rmisc.ts: rInit's cvars, player skins and the far clip.
 import { assert, assertEqual } from "../support/assert.js";
-import { clState } from "../../src/core/client/cl_state.ts";
-import { rState } from "../../src/render/r_state.ts";
+import { clState } from "../../src/client/client_state.ts";
+import { rState } from "../../src/render/render_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
 const { mod_alias, mod_sprite } = await import(
-  "../../src/core/model/mod_types.ts"
+  "../../src/sim/model/types.ts"
 );
-const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
-const gl_playerskin = await import("../../src/render/gl_playerskin.ts");
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_brush = await import("../../src/render/gl_brush.ts");
+const gl_rmisc = await import("../../src/render/startup.ts");
+const gl_playerskin = await import("../../src/render/player_skin.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_brush = await import("../../src/render/brush_draw.ts");
 const { cl, clStaticEntities, clVisedicts, clEntities } = await import(
-  "../../src/core/client/client.ts"
+  "../../src/client/session.ts"
 );
 const { SPR_SINGLE } = await import(
-  "../../src/core/model/mod_types.ts"
+  "../../src/sim/model/types.ts"
 );
 const { TR_BindClient, clWorld } = await import("../support/render_bind.js");
 TR_BindClient();
-const glquake = await import("../../src/render/glquake.ts");
+const glquake = await import("../../src/render/definitions.ts");
 const { d8to24table } = await import("../../src/platform/vid_state.ts");
-const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
-const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
+const { cmdExecuteString } = await import("../../src/console/cmd.ts");
+const { srcCommand } = await import("../../src/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
-  "../../src/core/console/cvar.ts"
+  "../../src/console/cvar.ts"
 );
 
 function captureRendererState() {

@@ -8,40 +8,37 @@ import { assert } from "./support/assert.js";
 import { gameChains, reachableFrom } from "./support/import_graph.js";
 import { TD_WithBasePak } from "./support/test_data.js";
 import { analyse } from "../tools/layer_graph.js";
-import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
+import { GD_BASE_MAPS } from "../src/platform/deno/game_data.ts";
 import {
   headlessFrame,
   headlessInit,
   headlessMap,
-} from "../src/app/headless_host.ts";
-import { cmdAddCommand, cmdExists } from "../src/core/console/cmd.ts";
-import { cl, cls } from "../src/core/client/client.ts";
-import { ca_connected, SIGNONS } from "../src/core/host/client_host.ts";
+} from "../apps/headless/host.ts";
+import { cmdAddCommand, cmdExists } from "../src/console/cmd.ts";
+import { cl, cls } from "../src/client/session.ts";
+import { ca_connected, SIGNONS } from "../src/host/client_port.ts";
 import {
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
   scrModalMessage,
   scrUpdateScreen,
-} from "../src/core/draw/gl_screen.ts";
-import {
-  gameClientState,
-  NO_CLIENT_ASSETS,
-} from "../src/core/game/game_client.ts";
-import { NO_AGENT_GAME } from "../src/core/game/agent_game.ts";
-import { keyEvent } from "../src/core/keys/keys.ts";
+} from "../src/ui/gl_screen.ts";
+import { gameClientState, NO_CLIENT_ASSETS } from "../src/host/game_client.ts";
+import { NO_AGENT_GAME } from "../src/host/agent_game.ts";
+import { keyEvent } from "../src/console/keys/keys.ts";
 import {
   K_ESCAPE,
   key_game,
   key_menu,
 } from "../src/platform/ports/input_port.ts";
-import { keyState } from "../src/core/keys/key_state.ts";
-import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
+import { keyState } from "../src/console/keys/key_state.ts";
+import { pr_checkextension } from "../src/vm/pr_builtins.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../src/core/server/pr_cmds.ts";
-import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
-import { sv } from "../src/core/server/server.ts";
+} from "../src/server/builtins/pr_cmds.ts";
+import { PROGHEADER_CRC } from "../src/vm/progdefs.ts";
+import { sv } from "../src/host/server_defs.ts";
 
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
 const SELF = "tests/stub_client_game_test.js";
@@ -166,7 +163,7 @@ Deno.test("the stub client test's import graph has no src/games/ module", () => 
   const self = Deno.readTextFileSync(ROOT + SELF);
   const graph = analyse();
   const seen = reachableFrom(graph, SELF, self);
-  for (const f of ["src/app/headless_host.ts", "src/core/client/cl_main.ts"]) {
+  for (const f of ["apps/headless/host.ts", "src/client/cl_main.ts"]) {
     assert(seen.has(f), "the walk from " + SELF + " misses " + f);
   }
   const bad = gameChains(seen);

@@ -9,15 +9,15 @@
 // Not part of the engine or the test suite. Needs the gitignored game data
 // for the rerelease, mission packs and -game dirs (see server_bench.js).
 
-import { comEnsureFile } from "../../src/core/pak/pak.ts";
-import { cmdInit } from "../../src/core/console/cmd.ts";
+import { comEnsureFile } from "../../src/fs/game_files.ts";
+import { cmdInit } from "../../src/console/cmd.ts";
 import {
   modForName,
   modInit,
   rInitTextures,
-} from "../../src/core/model/model.ts";
-import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
-import { rState } from "../../src/render/r_state.ts";
+} from "../../src/sim/model/load.ts";
+import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
+import { rState } from "../../src/render/render_state.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -32,20 +32,20 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
-const { cl } = await import("../../src/core/client/client.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
+const { cl } = await import("../../src/client/session.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
-const { rBindScene } = await import("../../src/core/draw/r_bind.ts");
+const { rBindScene } = await import("../../src/platform/ports/scene_bind.ts");
 const { clFrame, clWorld } = await import(
-  "../../src/core/client/cl_frame.ts"
+  "../../src/client/frame.ts"
 );
 const { glModelUploader } = await import(
-  "../../src/render/gl_model_upload.ts"
+  "../../src/render/model_upload.ts"
 );
-const { modRegisterUploader } = await import("../../src/core/model/model.ts");
+const { modRegisterUploader } = await import("../../src/sim/model/load.ts");
 rBindScene(clFrame, clWorld);
 modRegisterUploader(glModelUploader);
 

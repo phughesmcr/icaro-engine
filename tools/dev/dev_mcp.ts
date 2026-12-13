@@ -13,7 +13,7 @@
  * repository (dev_root, session.ts: no other folder, no ref), and a shot is a
  * file name under tools/dev/out/. Claude Code starts one server of this file
  * per session, in the main checkout's folder even for a session in a worktree
- * (.claude/worktrees/<name>), so a session there passes its own folder. server/agent_mcp.ts, which a playing agent
+ * (.claude/worktrees/<name>), so a session there passes its own folder. apps/headless/agent_mcp.ts, which a playing agent
  * talks to, has none of this.
  *
  * The protocol is as in agent_mcp.ts: the official SDK, its serveStdio, and
@@ -28,7 +28,7 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import { MAP_MAX_SIZE } from "../../src/core/agent/agent_limits.ts";
+import { MAP_MAX_SIZE } from "../../apps/headless/agent/limits.ts";
 import { dev_open, type DevSession } from "./session.ts";
 
 export const SERVER_INFO = { name: "icaro-dev", version: "0.1.0" };
@@ -243,7 +243,7 @@ export function dev_mcp_server(): McpServer {
     action: STEP_ACTION.optional(),
     format: z.enum(["text", "json"]).optional().describe(
       "text (default), or json: the same observation as fields " +
-        "(AgentObservation, src/core/agent/agent_core.ts). " +
+        "(AgentObservation, apps/headless/agent/types.ts). " +
         "state (game, loading, disconnected, demo); " +
         "ui { focus (game, menu, console, chat), menu { menu, cursor, rows } " +
         "or null }; mode; tics; " +

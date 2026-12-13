@@ -1,6 +1,6 @@
 /**
  * The headless backend's child (session.ts): one engine on
- * src/app/headless_host.ts, in lockstep, answering the session protocol on its
+ * apps/headless/host.ts, in lockstep, answering the session protocol on its
  * pipes. Its storage is in memory, so every session starts fresh. Web-only: no
  * C counterpart.
  *
@@ -81,9 +81,15 @@ let opened = false;
 // The base pak, built from this checkout's base/ into the session's folder, so
 // base: "icaro" needs no task run first and shows the sources as they are
 async function build_base(dir: string): Promise<string> {
-  const { Base_Build, Base_Progs } = await import("../../base/gen/build.js");
-  const { Base_ReadSources } = await import("../../base/gen/sources.js");
-  const sources = Base_ReadSources(fileURLToPath(new URL("base", ROOT)));
+  const { Base_Build, Base_Progs } = await import(
+    "../../content/base/gen/build.js"
+  );
+  const { Base_ReadSources } = await import(
+    "../../content/base/gen/sources.js"
+  );
+  const sources = Base_ReadSources(
+    fileURLToPath(new URL("content/base", ROOT)),
+  );
   await Deno.mkdir(dir + "/id1");
   const pak = dir + "/id1/pak0.pak";
   await Deno.writeFile(pak, Base_Build(sources, Base_Progs(sources)));
@@ -100,7 +106,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
     );
   }
 
-  const mcp = await import("../../server/agent_mcp.ts");
+  const mcp = await import("../../apps/headless/agent_mcp.ts");
   const { comGameDirIsValid } = await import("../../src/platform/sys.ts");
 
   const chosen = base === undefined ?
@@ -142,7 +148,9 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   if (chosen === "icaro") {
     const pak = await build_base(dir);
     if (games.length === 0) return { pak, pakSequence: false, argv };
-    const { GD_ICARO_DIR } = await import("../../gamedata/game_data.ts");
+    const { GD_ICARO_DIR } = await import(
+      "../../src/platform/deno/game_data.ts"
+    );
     return { pak, pakSequence: true, base: GD_ICARO_DIR, argv };
   }
   return mcp.agent_mcp_headless_options({
@@ -161,8 +169,8 @@ async function open(options: Record<string, unknown>, dir: string) {
     ROOT.href,
     (line: string) => record("console", line),
   );
-  const headless = await import("../../src/app/headless_host.ts");
-  const { contentGame } = await import("../../src/app/client_games.ts");
+  const headless = await import("../../apps/headless/host.ts");
+  const { contentGame } = await import("../../src/games/client_registry.ts");
 
   await headless.headlessInit(contentGame, opts);
   // quake.rc runs on the first frames

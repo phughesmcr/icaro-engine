@@ -1,4 +1,4 @@
-// A real room (server/game_server.ts) in a child process and the headless
+// A real room (apps/room-server/game_server.ts) in a child process and the headless
 // client here, over WebSocket on 127.0.0.1. Network test: run by
 // `deno task test-net`, not `deno task test` (docs/architecture-plan.md,
 // decision 7). The room is granted only 127.0.0.1:<port>, so a listener on
@@ -10,17 +10,17 @@ import {
   headlessConnect,
   headlessInit,
   headlessRun,
-} from "../../src/app/headless_host.ts";
-import { contentGame } from "../../src/app/client_games.ts";
-import { cbufAddText } from "../../src/core/console/cmd.ts";
-import { cl, cls } from "../../src/core/client/client.ts";
-import { ca_connected } from "../../src/core/host/client_host.ts";
+} from "../../apps/headless/host.ts";
+import { contentGame } from "../../src/games/client_registry.ts";
+import { cbufAddText } from "../../src/console/cmd.ts";
+import { cl, cls } from "../../src/client/session.ts";
+import { ca_connected } from "../../src/host/client_port.ts";
 import {
   clGetFrame,
   clGetIncomingSequence,
   clSimorg,
-} from "../../src/core/client/cl_pred.ts";
-import { sv } from "../../src/core/server/server.ts";
+} from "../../src/client/predict/cl_pred.ts";
+import { sv } from "../../src/host/server_defs.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -45,7 +45,7 @@ async function startRoom(pak, port) {
       "--allow-net=127.0.0.1:" + port,
       "--allow-read",
       "--allow-env=ICARO_DATA,HOME,USERPROFILE",
-      "server/game_server.ts",
+      "apps/room-server/game_server.ts",
       "-nowt",
       "-wsport",
       String(port),

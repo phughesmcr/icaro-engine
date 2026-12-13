@@ -1,20 +1,20 @@
-import { scrState } from "../../../../src/core/draw/scr_state.ts";
+import { scrState } from "../../../../src/ui/screen_state.ts";
 import { assertEqual } from "../../../support/assert.js";
-import { keyState } from "../../../../src/core/keys/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
+import { keyState } from "../../../../src/console/keys/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
 
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const common = await import("../../../../src/core/common/common.ts");
-const keys = await import("../../../../src/core/keys/keys.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const common = await import("../../../../src/host/engine_init.ts");
+const keys = await import("../../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
-import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../../src/ui/menu/dispatch.ts"
 );
 const menu_state_ns = await import(
-  "../../../../src/games/shared/menu/menu_state.ts"
+  "../../../../src/ui/menu/menu_state.ts"
 );
 import { TC_BindClient } from "../../../support/client_bind.js";
 const sys = await import("../../../../src/platform/sys.ts");
@@ -429,8 +429,8 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 });
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
-  const cvar = await import("../../../../src/core/console/cvar.ts");
-  const server = await import("../../../../src/core/server/server.ts");
+  const cvar = await import("../../../../src/console/cvar.ts");
+  const server = await import("../../../../src/host/server_defs.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in hostInitLocal, which this test doesn't run
   for (const n of names) {

@@ -2,27 +2,21 @@
 // spawns, and edLoadFromFile then frees every monster_* entity as inhibited.
 
 import { assertEqual } from "../../support/assert.js";
-import * as common from "../../../src/core/common/common.ts";
-import {
-  ev_string,
-  OFS_RETURN,
-  OP_DONE,
-} from "../../../src/core/progs/pr_comp.ts";
+import * as print from "../../../src/console/print.ts";
+import * as sizebuf from "../../../src/net/sizebuf.ts";
+import { ev_string, OFS_RETURN, OP_DONE } from "../../../src/vm/opcodes.ts";
 import {
   edLoadFromFile,
   nomonsters,
   prAllocEdicts,
-} from "../../../src/core/progs/pr_edict.ts";
-import {
-  prSetStatements,
-  prSetStringsData,
-} from "../../../src/core/progs/progs.ts";
-import { sv, svs } from "../../../src/core/server/server.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/vm/edict.ts";
+import { prSetStatements, prSetStringsData } from "../../../src/vm/progs.ts";
+import { sv, svs } from "../../../src/host/server_defs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
 
 const dprinted = [];
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   () => {},
   (fmt, ...args) => dprinted.push(fmt.replace("%i", String(args[0]))),
 );
@@ -99,8 +93,8 @@ function loadEntities(nomonstersSet) {
     sv.time = 1;
     sv.nomonsters = nomonstersSet;
     // edLoadFromFile reserves signon space before each spawn function
-    const signon = new common.SizeBuf();
-    common.szAlloc(signon, 4000);
+    const signon = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(signon, 4000);
     sv.signon = signon;
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;

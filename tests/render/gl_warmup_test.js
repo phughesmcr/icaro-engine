@@ -1,7 +1,7 @@
 // gl_warmup.ts: shader warm-up, with real and fake renderers.
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 const {
   rWarmupStart,
   rWarmupWhenReady,
@@ -10,13 +10,13 @@ const {
   rWarmupCancel,
   rWarmupSetTest,
   R_WARMUP_MAX_WAIT_MS,
-} = await import("../../src/render/gl_warmup.ts");
+} = await import("../../src/render/warmup.ts");
 const { glDeviceLost, glContextLossReset } = await import(
-  "../../src/platform/browser/gl_contextloss.ts"
+  "../../src/platform/browser/context_loss.ts"
 );
 const THREE = await import("three");
 
-// Tests for src/render/gl_warmup.ts: the logic that needs no GPU.
+// Tests for src/render/warmup.ts: the logic that needs no GPU.
 function check(cond, msg) {
   if (cond !== true) throw new Error(msg);
 }
@@ -44,7 +44,7 @@ Deno.test("R_WarmupCancel is safe when idle", () => {
   check(rWarmupPending() === false, "idle after cancel");
 });
 
-// Tests for src/render/gl_warmup.ts with a fake WebGPURenderer (compileAsync):
+// Tests for src/render/warmup.ts with a fake WebGPURenderer (compileAsync):
 // plaque holding, wait cap, cancelling, superseding, error handling, and
 // context/device loss.
 // A fake WebGPURenderer whose compileAsync() promises settle when the test

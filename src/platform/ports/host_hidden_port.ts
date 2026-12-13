@@ -4,7 +4,7 @@
 // The registered hooks live on hostHiddenPort, once.
 
 import { sysPrintf } from "../sys.ts";
-import type { SizeBufLike } from "../net/net_framing.ts";
+import type { SizeBufLike } from "../../net/framing.ts";
 import { portRegister } from "./port_register.ts";
 
 /** The dynamic resolution controller's state (vid_dynres.ts dynresNewState) */

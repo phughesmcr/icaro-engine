@@ -1,19 +1,19 @@
-// src/app/dev/view.ts: the exact view and the freeze, through the session
+// apps/headless/dev/view.ts: the exact view and the freeze, through the session
 // runner (tools/dev/) on Icaro's base, each session in a child process. What
 // the pictures differ by is measured in a browser (tools/dev/README.md).
 
 import { assert, assertJson, assertRejects } from "../../support/assert.js";
 import { dev_open } from "../../../tools/dev/session.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 const view = (s, fn, ...args) => s.dev("view", fn, ...args);
 
 /** What a freeze changes or a frozen draw substitutes */
 function state(s) {
   return s.eval(async (load) => {
-    const { cl, clEntities } = await load("src/core/client/client.ts");
-    const { hostTiming } = await load("src/core/host/host_state.ts");
-    const { cvarVariableValue } = await load("src/core/console/cvar.ts");
+    const { cl, clEntities } = await load("src/client/session.ts");
+    const { hostTiming } = await load("src/host/host_state.ts");
+    const { cvarVariableValue } = await load("src/console/cvar.ts");
     const kept = (globalThis.__random ??= Math.random);
     return {
       time: cl.time,
@@ -130,7 +130,7 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
 
     // a guest, as a hosted room has: active, and not on the loopback socket
     await b.eval(async (load) => {
-      const { svs } = await load("src/core/server/server.ts");
+      const { svs } = await load("src/host/server_defs.ts");
       svs.clients[1] ??= { ...svs.clients[0] };
       svs.clients[1].active = true;
       svs.clients[1].netconnection = null;

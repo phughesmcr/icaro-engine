@@ -1817,7 +1817,7 @@ function inSoundActivate(active: boolean): void {
   }
 }
 
-// Set by src/core/agent/agent_clock.ts while an agent drives the game
+// Set by apps/headless/agent/clock.ts while an agent drives the game
 let inAgentDriven = false;
 export function inSetAgentDriven(driven: boolean): void {
   inAgentDriven = driven;

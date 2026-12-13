@@ -2,14 +2,14 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 
-const snd_dma = await import("../../../src/core/sound/snd_dma.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-const console_ = await import("../../../src/core/console/console.ts");
-const sound = await import("../../../src/core/sound/sound.ts");
-const { NUM_AMBIENTS } = await import("../../../src/core/model/bspfile.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
+const snd_dma = await import("../../../src/audio/output.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const console_ = await import("../../../src/console/console.ts");
+const sound = await import("../../../src/audio/channels.ts");
+const { NUM_AMBIENTS } = await import("../../../src/sim/model/bspfile.ts");
+const { cl } = await import("../../../src/client/session.ts");
 cmd.cbufInit();
 cmd.cmdInit();
 console_.conInit();
@@ -73,7 +73,7 @@ async function withContext(fn) {
 }
 
 Deno.test("-nosound stops S_Init before it opens an audio context", async () => {
-  const com_args = await import("../../../src/core/common/com_args.ts");
+  const com_args = await import("../../../src/console/args.ts");
   FakeContext.last = null;
   com_args.comInitArgv(["icaro", "-nosound"]);
   try {

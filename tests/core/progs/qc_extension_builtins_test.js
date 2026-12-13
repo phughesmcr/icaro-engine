@@ -4,37 +4,38 @@
 // id's #78.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import * as cmd from "../../../src/core/console/cmd.ts";
-import * as cmd_state from "../../../src/core/console/cmd_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import * as common from "../../../src/core/common/common.ts";
+import * as cmd from "../../../src/console/cmd.ts";
+import * as cmd_state from "../../../src/console/cmd_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import * as print from "../../../src/console/print.ts";
+import * as sizebuf from "../../../src/net/sizebuf.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarSet,
-} from "../../../src/core/console/cvar.ts";
-import { Cvar } from "../../../src/core/console/cvar_registry.ts";
+} from "../../../src/console/cvar.ts";
+import { Cvar } from "../../../src/console/cvar_registry.ts";
 import {
   pfFixme,
   pr_checkextension,
   prExtnames,
   prQcextensions,
   prStrftime,
-} from "../../../src/core/progs/pr_builtins.ts";
+} from "../../../src/vm/pr_builtins.ts";
 import {
   PROTOCOL_FITZQUAKE,
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
   svc_updatecolors,
-} from "../../../src/core/common/protocol_defs.ts";
+} from "../../../src/net/protocol/protocol_defs.ts";
 import {
   prExtbuiltins,
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../../src/core/server/pr_cmds.ts";
-import { svCustomstats } from "../../../src/core/server/server.ts";
-import * as server from "../../../src/core/server/server.ts";
+} from "../../../src/server/builtins/pr_cmds.ts";
+import { svCustomstats } from "../../../src/host/server_defs.ts";
+import * as server from "../../../src/host/server_defs.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -43,8 +44,8 @@ import {
   OP_CALL1,
   OP_CALL3,
   OP_DONE,
-} from "../../../src/core/progs/pr_comp.ts";
-import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
+} from "../../../src/vm/opcodes.ts";
+import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { CLIENT_OK } from "../../../src/platform/trust.ts";
 import {
   prAppendString,
@@ -54,13 +55,13 @@ import {
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/core/progs/progs.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { DDef } from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { DDef } from "../../../src/vm/opcodes.ts";
 
 const printed = [];
 const dprinted = [];
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(args.length > 0 ? String(args[0]) : String(fmt)),
   (fmt, ...args) => dprinted.push([fmt, ...args].join("|")),
@@ -949,7 +950,7 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
   const savedSV = serverContext.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const buf = () => new common.SizeBuf({ size: 64, allowoverflow: true });
+  const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
   const bytes = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
   const clients = [0, 1, 2].map((i) => ({
     active: i !== 1,
@@ -1015,7 +1016,7 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
   const savedSV = serverContext.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const buf = () => new common.SizeBuf({ size: 64, allowoverflow: true });
+  const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
   const bytes = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
   // x > 0 is leaf 1 (it sees only itself), x < 0 is leaf 2; leaf 0 is solid
   const leafs = [
@@ -1631,8 +1632,8 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
   const savedMax = server.svs.maxclients;
   const client = { colors: 0 };
   const ed = { index: 1, v: { team: 0 } };
-  const datagram = new common.SizeBuf();
-  common.szAlloc(datagram, 64);
+  const datagram = new sizebuf.SizeBuf();
+  sizebuf.szAlloc(datagram, 64);
   serverContext.sv = {
     edicts: [{ index: 0, v: {} }, ed],
     numEdicts: 2,

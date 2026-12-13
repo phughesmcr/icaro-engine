@@ -1,5 +1,5 @@
 import { assertEqual } from "../../support/assert.js";
-import { glUseFirstVertexConvention } from "../../../src/platform/browser/gl_provoking.ts";
+import { glUseFirstVertexConvention } from "../../../src/platform/browser/provoking_vertex.ts";
 
 const FIRST = 0x8e4d;
 

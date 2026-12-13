@@ -1,36 +1,38 @@
 import { assertEqual } from "../../support/assert.js";
-import { keyState } from "../../../src/core/keys/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
+import { keyState } from "../../../src/console/keys/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
 
-const common = await import("../../../src/core/common/common.ts");
+const common = await import("../../../src/console/args.ts");
 const sys = await import("../../../src/platform/sys.ts");
 common.comSetContent(quakeContent);
-const pak = await import("../../../src/core/pak/pak.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const pak = await import("../../../src/fs/game_files.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const keys = await import("../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
-import { sbarState } from "../../../src/games/quake/sbar_state.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 import {
   quakeArgsState,
   quakeContent,
 } from "../../../src/games/quake/content.ts";
-const sbar = await import("../../../src/games/quake/sbar.ts");
-const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
-const { cl: client_cl } = await import("../../../src/core/client/client.ts");
+const sbar = await import("../../../src/games/quake/status_bar.ts");
+const sbar_common = await import(
+  "../../../src/games/quake/status_bar_common.ts"
+);
+const { cl: client_cl } = await import("../../../src/client/session.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../src/ui/menu/dispatch.ts"
 );
 const menu_levels = await import("../../../src/games/quake/menu_levels.ts");
-const menu_game = await import("../../../src/games/shared/menu/menu_game.ts");
+const menu_game = await import("../../../src/ui/menu/game.ts");
 const menu_gameoptions = await import(
-  "../../../src/games/shared/menu/menu_gameoptions.ts"
+  "../../../src/ui/menu/gameoptions.ts"
 );
-const server = await import("../../../src/core/server/server.ts");
-const q = await import("../../../src/games/quake/quakedef.ts");
+const server = await import("../../../src/host/server_defs.ts");
+const q = await import("../../../src/games/quake/constants.ts");
 
 Deno.test("the mission packs' arguments and directories are the content's", () => {
   const seen = [];

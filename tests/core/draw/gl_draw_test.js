@@ -1,12 +1,12 @@
 // gl_draw.ts: fills, clips and the console notify lines.
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const draw = await import("../../../src/core/draw/gl_draw.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const con = await import("../../../src/core/console/console.ts");
+await import("../../../src/render/world_surfaces.ts");
+const draw = await import("../../../src/ui/draw.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const con = await import("../../../src/console/console.ts");
 const { drawGetVirtualHeight } = await import(
-  "../../../src/core/draw/gl_draw.ts"
+  "../../../src/ui/draw.ts"
 );
 globalThis.window = { devicePixelRatio: 1, innerWidth: 412, innerHeight: 891 };
 cmd.cbufInit();
@@ -16,7 +16,7 @@ con.conInit();
 // drawFill reads the palette when it draws, and the palette is rewritten in
 // place (gamma shifts), so a fill follows the values it has now.
 Deno.test("Draw_Fill uses the palette colour and follows in-place palette changes", async () => {
-  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
+  const { d2dList } = await import("../../../src/ui/draw2d.ts");
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   pal.set([255, 0, 1], 255 * 3);
@@ -96,7 +96,7 @@ Deno.test("Con_SetNotifyTop moves the notify lines below the buttons", () => {
 
 // The HUD, menus and console draw into the 2D command list
 Deno.test("fills, fades and clips go to the command list", async () => {
-  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
+  const { d2dList } = await import("../../../src/ui/draw2d.ts");
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   draw.drawSetExternals({ hostBasepal: pal });

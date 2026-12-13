@@ -1,4 +1,4 @@
-// src/app/server_worker_link.ts: whether a page load runs its server in a
+// src/host/server_worker_link.ts: whether a page load runs its server in a
 // Worker, and when that Worker counts as hung (against a fake one).
 // tests/app/server_worker_test.js runs a real one.
 
@@ -6,13 +6,13 @@ import { assert, assertEqual } from "../support/assert.js";
 import {
   host_serverworker,
   serverWorkerWanted,
-} from "../../src/app/server_worker_link.ts";
+} from "../../src/host/server_worker_link.ts";
 import {
   headlessFrame,
   headlessInit,
   headlessServerWorker,
-} from "../../src/app/headless_host.ts";
-import { contentGame } from "../../src/app/client_games.ts";
+} from "../../apps/headless/host.ts";
+import { contentGame } from "../../src/games/client_registry.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
 
 function withFlag(value, fn) {

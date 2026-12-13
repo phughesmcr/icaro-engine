@@ -1,10 +1,10 @@
-// src/app/dev/edicts.ts: finding, reading and writing edicts through the
+// apps/headless/dev/edicts.ts: finding, reading and writing edicts through the
 // session runner (tools/dev/), on Icaro's base and on LibreQuake, each in a
 // child process, and what keeps the game from reaching it.
 
 import { assert, assertJson, assertRejects } from "../../support/assert.js";
 import { dev_open } from "../../../tools/dev/session.ts";
-import { GD_BASE_MAPS, GD_MAPS } from "../../../gamedata/game_data.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 /** An edict's origin and the abs box svLinkEdict alone writes */
 const BOX = ["origin", "absmin", "absmax"];
@@ -181,8 +181,8 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
 
     // a free edict has no fields and takes none
     await s.eval(async (load, num) => {
-      const { edFree } = await load("src/core/progs/pr_edict.ts");
-      const { sv } = await load("src/core/server/server.ts");
+      const { edFree } = await load("src/vm/edict.ts");
+      const { sv } = await load("src/host/server_defs.ts");
       edFree(sv.edicts[num]);
     }, trigger.num);
     const freed = await get(trigger.num);
@@ -199,7 +199,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
 
     // a guest, as a hosted room has: active, and not on the loopback socket
     await s.eval(async (load) => {
-      const { svs } = await load("src/core/server/server.ts");
+      const { svs } = await load("src/host/server_defs.ts");
       svs.clients[1].active = true;
       svs.clients[1].netconnection = null;
     });

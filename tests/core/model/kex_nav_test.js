@@ -20,7 +20,7 @@ const {
   KEXNAV_NO_TRAVERSAL,
   KEXNAV_NODE_ELEVATOR_BOTTOM,
   KEXNAV_NODE_ELEVATOR_TOP,
-} = await import("../../../src/core/model/kex_nav.ts");
+} = await import("../../../src/fs/nav/kex_nav.ts");
 
 // Three nodes: a walk from 0 to 1, a ledge drop from 1 to 2, and a lift
 // ride from 2 back to 0 that waits on a plat

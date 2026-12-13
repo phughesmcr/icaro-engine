@@ -46,7 +46,7 @@ import { cpus, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { DataDir_Get } from "../../gamedata/data_dir.ts";
+import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 import { Dev_ContentOptions, Dev_RequirePaks } from "../dev/browser_backend.js";
 import { androidInfo, androidThermals, connectAndroid } from "./android.js";
 import {
@@ -966,7 +966,8 @@ try {
 const report = {
   startedAt,
   commit: git("rev-parse", "HEAD"),
-  dirty: (git("status", "--porcelain", "--", "src", "web") ?? "") !== "",
+  dirty:
+    (git("status", "--porcelain", "--", "src", "apps", "vendor") ?? "") !== "",
   browser: `${browser.browserType().name()} ${browser.version()}`,
   machine: {
     platform: `${platform()} ${release()}`,

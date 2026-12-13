@@ -1,16 +1,19 @@
 // Console input, scrolling and the console scale.
 import { assert, assertEqual } from "../../support/assert.js";
-import { createKeyState, keyState } from "../../../src/core/keys/key_state.ts";
-import { conState } from "../../../src/core/console/con_state.ts";
-import { gameClientState } from "../../../src/core/game/game_client.ts";
-import { defaultViewportHeightCss } from "../../../src/core/console/con_draw.ts";
-import { ConsoleSystem } from "../../../src/core/console/console_system.ts";
+import {
+  createKeyState,
+  keyState,
+} from "../../../src/console/keys/key_state.ts";
+import { conState } from "../../../src/console/console_state.ts";
+import { gameClientState } from "../../../src/host/game_client.ts";
+import { defaultViewportHeightCss } from "../../../src/console/console_draw.ts";
+import { ConsoleSystem } from "../../../src/console/console_system.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+await import("../../../src/render/world_surfaces.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const keys = await import("../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
   "../../../src/platform/ports/input_port.ts"
@@ -23,21 +26,21 @@ const {
   keyStringToKeynum,
   keybindings,
   MAXCMDLINE,
-} = await import("../../../src/core/keys/key_tables.ts");
-const { KeyBindings } = await import("../../../src/core/keys/key_bindings.ts");
-const { KeySystem } = await import("../../../src/core/keys/key_system.ts");
-const con = await import("../../../src/core/console/console.ts");
+} = await import("../../../src/console/keys/tables.ts");
+const { KeyBindings } = await import("../../../src/console/keys/bindings.ts");
+const { KeySystem } = await import("../../../src/console/keys/system.ts");
+const con = await import("../../../src/console/console.ts");
 const { ConsoleBuffer } = await import(
-  "../../../src/core/console/con_buffer.ts"
+  "../../../src/console/buffer.ts"
 );
-const { sprintf } = await import("../../../src/core/console/sprintf.ts");
-const { TabCompleter } = await import("../../../src/core/console/con_tab.ts");
+const { sprintf } = await import("../../../src/console/sprintf.ts");
+const { TabCompleter } = await import("../../../src/console/tab_complete.ts");
 const { comAddPack, comListFiles } = await import(
-  "../../../src/core/pak/pak.ts"
+  "../../../src/fs/game_files.ts"
 );
 globalThis.window = { devicePixelRatio: 1 };
-const scr = await import("../../../src/core/draw/gl_screen.ts");
-const draw = await import("../../../src/core/draw/gl_draw.ts");
+const scr = await import("../../../src/ui/gl_screen.ts");
+const draw = await import("../../../src/ui/draw.ts");
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();

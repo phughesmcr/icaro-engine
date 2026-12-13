@@ -1,22 +1,22 @@
 import { assertEqual } from "../../support/assert.js";
-import { conState } from "../../../src/core/console/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
+import { conState } from "../../../src/console/console_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
 // cvars cl_alwaysrun, scr_conalpha and r_particles.
 
 // Bootstrap the client graph in its established safe import order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const THREE = await import("three");
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const keys = await import("../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const {
   K_ABUTTON,
@@ -32,14 +32,14 @@ const {
   K_YBUTTON,
 } = await import("../../../src/platform/ports/input_port.ts");
 const { keyKeynumToString, keyStringToKeynum, keybindings } = await import(
-  "../../../src/core/keys/key_tables.ts"
+  "../../../src/console/keys/tables.ts"
 );
-const cl_input = await import("../../../src/core/client/cl_input.ts");
-const cl_shared = await import("../../../src/core/client/cl_shared.ts");
-const client = await import("../../../src/core/client/client.ts");
-const draw = await import("../../../src/core/draw/gl_draw.ts");
-const glquake = await import("../../../src/render/glquake.ts");
-const part = await import("../../../src/render/r_part.ts");
+const cl_input = await import("../../../src/client/input.ts");
+const cl_shared = await import("../../../src/client/cvars.ts");
+const client = await import("../../../src/client/session.ts");
+const draw = await import("../../../src/ui/draw.ts");
+const glquake = await import("../../../src/render/definitions.ts");
+const part = await import("../../../src/render/particles/points.ts");
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
 
@@ -248,7 +248,7 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
 });
 
 Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", async () => {
-  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
+  const { d2dList } = await import("../../../src/ui/draw2d.ts");
   if (cvar.cvarFindVar("scr_conalpha") === null) {
     cvar.cvarRegisterVariable(draw.scr_conalpha);
   }

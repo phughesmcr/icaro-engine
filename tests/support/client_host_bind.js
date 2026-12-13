@@ -1,4 +1,4 @@
-// A ClientHost (src/core/host/client_host.ts) for tests that run host.ts,
+// A ClientHost (src/host/client_port.ts) for tests that run host.ts,
 // host_cmd.ts and cmd.ts against the engine client without hostInit: the
 // client's cls and cl, with every call a no-op. A test passes the client
 // calls it exercises (clSendCmd, clEstablishConnection, ...) in
@@ -6,8 +6,8 @@
 // the port. This module imports only client.ts, so it changes no test's
 // module order.
 
-import { clientHostState } from "../../src/core/host/client_host.ts";
-import { cl, cls } from "../../src/core/client/client.ts";
+import { clientHostState } from "../../src/host/client_port.ts";
+import { cl, cls } from "../../src/client/session.ts";
 
 function noop() {}
 

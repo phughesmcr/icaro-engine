@@ -5,7 +5,7 @@
 // not, so bench-ab does not run it.
 //
 // Five layouts, same progs and the same planned indices:
-//   per-edict  Edict's ArrayBuffer (src/core/progs/progs.ts) and the
+//   per-edict  Edict's ArrayBuffer (src/vm/progs.ts) and the
 //              OP_LOAD_* / OP_STOREP_* / OP_ADDRESS paths in pr_exec.ts
 //   row        one Int32Array/Float32Array, index ed * entityfields + ofs,
 //              clear is one fill of that row (C's sv.edicts)
@@ -27,7 +27,7 @@
 //   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE \
 //       tools/spikes/column_fields.js
 
-import { DataDir_Get } from "../../gamedata/data_dir.ts";
+import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 
 const EV_VECTOR = 3;
 const DEF_SAVEGLOBAL = 1 << 15;

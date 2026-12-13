@@ -2,7 +2,7 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import { addFakePack, makeWav } from "../../support/fake_audio.js";
 
-const { sLoadSound } = await import("../../../src/core/sound/snd_mem.ts");
+const { sLoadSound } = await import("../../../src/audio/sample_cache.ts");
 
 // two 8-bit frames: left +10 and right +30, then both -20
 const stereo = makeWav(4);

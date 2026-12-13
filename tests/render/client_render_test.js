@@ -1,17 +1,17 @@
 import { assertEqual, assertNear } from "../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 
-const glquake = await import("../../src/render/glquake.ts");
-const gl_rlight = await import("../../src/render/gl_rlight.ts");
-const view = await import("../../src/core/client/view.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const gl_rlight = await import("../../src/render/dynamic_light.ts");
+const view = await import("../../src/client/view/view.ts");
 const THREE = await import("three");
-const { cl, cls, clDlights } = await import("../../src/core/client/client.ts");
-const { sv } = await import("../../src/core/server/server.ts");
-const { clState } = await import("../../src/core/client/cl_state.ts");
-const { cl_nopred } = await import("../../src/core/client/cl_pred.ts");
-const { rOrigin } = await import("../../src/core/draw/render.ts");
+const { cl, cls, clDlights } = await import("../../src/client/session.ts");
+const { sv } = await import("../../src/host/server_defs.ts");
+const { clState } = await import("../../src/client/client_state.ts");
+const { cl_nopred } = await import("../../src/client/predict/cl_pred.ts");
+const { rOrigin } = await import("../../src/render/frontend/refresh.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.js");
 TR_BindClient();
 

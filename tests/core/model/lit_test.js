@@ -1,18 +1,18 @@
 // .lit coloured lighting, on surfaces and water.
 import { assertEqual } from "../../support/assert.js";
-import { rState } from "../../../src/render/r_state.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+import { rState } from "../../../src/render/render_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 import * as THREE from "three";
 
-const gl_rsurf = await import("../../../src/render/gl_rsurf.ts");
-const gl_lightmap = await import("../../../src/render/gl_lightmap.ts");
-const gl_water = await import("../../../src/render/gl_water.ts");
+const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../../src/render/lightmap.ts");
+const gl_water = await import("../../../src/render/water.ts");
 await import("../../../src/render/gl_rmain.ts");
-const types_mod = await import("../../../src/core/model/mod_types.ts");
-const model_mod = await import("../../../src/core/model/model.ts");
-const gl_rlight = await import("../../../src/render/gl_rlight.ts");
-const glquake = await import("../../../src/render/glquake.ts");
-const { cl, clDlights } = await import("../../../src/core/client/client.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
+const model_mod = await import("../../../src/sim/model/load.ts");
+const gl_rlight = await import("../../../src/render/dynamic_light.ts");
+const glquake = await import("../../../src/render/definitions.ts");
+const { cl, clDlights } = await import("../../../src/client/session.ts");
 const {
   comAddPack,
   comAddPakSequence,
@@ -20,9 +20,9 @@ const {
   comFindFile,
   comSetLazyPakSize,
   comSetLooseFileBasePaths,
-} = await import("../../../src/core/pak/pak.ts");
+} = await import("../../../src/fs/game_files.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
-  "../../../src/core/pak/pak_readers.ts"
+  "../../../src/fs/readers.ts"
 );
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
@@ -34,7 +34,7 @@ const { TL_PlaneData, TL_Texel } = await import(
   "../../support/lightmap_sample.js"
 );
 TR_BindClient();
-const bspfile = await import("../../../src/core/model/bspfile.ts");
+const bspfile = await import("../../../src/sim/model/bspfile.ts");
 
 // Mod_LoadLighting
 

@@ -2,9 +2,9 @@
 // ArrayBuffer (web-only, for memory): each must still be its own storage.
 
 const { EntityState, Entity } = await import(
-  "../src/core/common/engine_defs.ts"
+  "../src/sim/engine_defs.ts"
 );
-const { MTexInfo } = await import("../src/core/model/mod_types.ts");
+const { MTexInfo } = await import("../src/sim/model/types.ts");
 
 function assertSeparate(name, vectors) {
   for (let i = 0; i < vectors.length; i++) {

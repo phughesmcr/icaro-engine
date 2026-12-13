@@ -5,36 +5,36 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import { TD_WithBasePak } from "../../support/test_data.js";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import {
   headlessFrame,
   headlessInit,
   headlessMap,
-} from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
+} from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/core/client/cl_csqc.ts";
-import { cl, cls } from "../../../src/core/client/client.ts";
-import { ca_connected, SIGNONS } from "../../../src/core/host/client_host.ts";
+} from "../../../src/client/csqc/cl_csqc.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import {
   cbufExecute,
   cmdExecuteString,
   cmdExists,
-} from "../../../src/core/console/cmd.ts";
-import { srcCommand } from "../../../src/core/console/cmd_state.ts";
-import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
-import { STAT_HEALTH } from "../../../src/core/common/engine_defs.ts";
-import { gameClientState } from "../../../src/core/game/game_client.ts";
-import { keyEvent } from "../../../src/core/keys/keys.ts";
-import { hostWriteConfiguration } from "../../../src/core/host/host.ts";
-import { keyState } from "../../../src/core/keys/key_state.ts";
-import { OP_ADD_F, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
-import { clQcvm } from "../../../src/core/progs/progs_state.ts";
-import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
-import { sv, svs } from "../../../src/core/server/server.ts";
+} from "../../../src/console/cmd.ts";
+import { srcCommand } from "../../../src/console/cmd_state.ts";
+import { conSetAgentHook } from "../../../src/console/console.ts";
+import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
+import { STAT_HEALTH } from "../../../src/sim/engine_defs.ts";
+import { gameClientState } from "../../../src/host/game_client.ts";
+import { keyEvent } from "../../../src/console/keys/keys.ts";
+import { hostWriteConfiguration } from "../../../src/server/host_frame.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
+import { OP_ADD_F, OP_DONE } from "../../../src/vm/opcodes.ts";
+import { clQcvm } from "../../../src/vm/progs_state.ts";
+import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
+import { sv, svs } from "../../../src/host/server_defs.ts";
 import {
   inputPort,
   K_DOWNARROW,
@@ -53,13 +53,10 @@ import {
   agentRLObserve,
   agentRLSpec,
   agentStep,
-} from "../../../src/core/agent/agent.ts";
+} from "../../../apps/headless/agent/api.ts";
 import { defaultCfg } from "../../../src/games/icaro/default_cfg.ts";
-import {
-  mAgentState,
-  mMenuRows,
-} from "../../../src/games/shared/menu/menu_dispatch.ts";
-import { menuGame } from "../../../src/games/shared/menu/menu_game.ts";
+import { mAgentState, mMenuRows } from "../../../src/ui/menu/dispatch.ts";
+import { menuGame } from "../../../src/ui/menu/game.ts";
 import {
   m_credits,
   m_gameoptions,
@@ -71,7 +68,7 @@ import {
   m_quit,
   m_save,
   menuState,
-} from "../../../src/games/shared/menu/menu_state.ts";
+} from "../../../src/ui/menu/menu_state.ts";
 import { qcServices } from "../../../src/games/shared/qc_services.ts";
 
 const printed = [];

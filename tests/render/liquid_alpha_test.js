@@ -4,20 +4,20 @@
 import { assertEqual } from "../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
-const gl_water = await import("../../src/render/gl_water.ts");
-const types_mod = await import("../../src/core/model/mod_types.ts");
-const model_mod = await import("../../src/core/model/model.ts");
+await import("../../src/render/world_surfaces.ts");
+const gl_water = await import("../../src/render/water.ts");
+const types_mod = await import("../../src/sim/model/types.ts");
+const model_mod = await import("../../src/sim/model/load.ts");
 const { modLiquidFlagFromName } = await import(
-  "../../src/core/model/bsp_geometry.ts"
+  "../../src/sim/model/bsp_geometry.ts"
 );
-const { cl } = await import("../../src/core/client/client.ts");
-const { r_wateralpha, r_novis } = await import("../../src/render/glquake.ts");
-const bspfile = await import("../../src/core/model/bspfile.ts");
-const { comAddPack } = await import("../../src/core/pak/pak.ts");
-const { conSetPrintFunctions } = await import(
-  "../../src/core/common/common.ts"
+const { cl } = await import("../../src/client/session.ts");
+const { r_wateralpha, r_novis } = await import(
+  "../../src/render/definitions.ts"
 );
+const bspfile = await import("../../src/sim/model/bspfile.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
+const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
@@ -395,7 +395,7 @@ Deno.test("Mod_CheckWaterVis with r_novis set counts every liquid as see-through
 });
 
 Deno.test("water opacity, shadows and r_novis are saved, as in QuakeSpasm", async () => {
-  const { r_shadows } = await import("../../src/render/glquake.ts");
+  const { r_shadows } = await import("../../src/render/definitions.ts");
   for (const cvar of [r_wateralpha, r_shadows, r_novis]) {
     assertEqual(cvar.archive, true, cvar.name);
   }

@@ -1,4 +1,4 @@
-// record, stop and playdemo in src/app/headless_host.ts: clStopF (cl_demo.ts)
+// record, stop and playdemo in apps/headless/host.ts: clStopF (cl_demo.ts)
 // hands the demo to the browser as a download, which the host's fake elements
 // accept, and keeps it in memory for playdemo (udKeepDemo). record while
 // connected heads the demo with the signon.
@@ -9,11 +9,11 @@ import {
   headlessInit,
   headlessMap,
   headlessWaitSignon,
-} from "../../src/app/headless_host.ts";
-import { contentGame } from "../../src/app/client_games.ts";
-import { cl, cls } from "../../src/core/client/client.ts";
-import { cbufAddText, cbufExecute } from "../../src/core/console/cmd.ts";
-import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
+} from "../../apps/headless/host.ts";
+import { contentGame } from "../../src/games/client_registry.ts";
+import { cl, cls } from "../../src/client/session.ts";
+import { cbufAddText, cbufExecute } from "../../src/console/cmd.ts";
+import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {

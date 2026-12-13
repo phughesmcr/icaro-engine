@@ -7,13 +7,13 @@ import {
   HOSTGUARD_LOG_REPEAT_MS,
   HOSTGUARD_MAX_FAILURES,
   hostGuardCreate,
-} from "../../src/app/host_guard.ts";
-import { HostError } from "../../src/core/host/host_error.ts";
+} from "../../apps/web/src/host_guard.ts";
+import { HostError } from "../../src/host/error.ts";
 import { sysError, sysIsFatalError } from "../../src/platform/sys.ts";
 import {
   vidStartFrameLoop,
   vidStopFrameLoop,
-} from "../../src/platform/browser/vid_vsync.ts";
+} from "../../src/platform/browser/vsync.ts";
 import { vid_vsync } from "../../src/platform/vid_state.ts";
 
 // A guard over a stand-in hostFrame. next is what the following frames do:

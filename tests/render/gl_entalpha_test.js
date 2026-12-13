@@ -6,7 +6,7 @@
 import { assertEqual } from "../support/assert.js";
 const THREE = await import("three");
 const { rEntAlphaApplyMesh, rEntAlphaIsClone } = await import(
-  "../../src/render/gl_entalpha.ts"
+  "../../src/render/entity_alpha.ts"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, entAlphaEncode, entAlphaDecode } =
   await import("../../src/games/shared/protocol.ts");

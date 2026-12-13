@@ -1,4 +1,4 @@
-// The local server in a real module Worker (src/app/server_worker.ts), with
+// The local server in a real module Worker (apps/web/src/server_worker.ts), with
 // the headless host as its page (server_worker_link.ts): the page's client
 // signs on to a map the Worker runs, plays, changes level, saves and loads,
 // while the page's own sv never runs.
@@ -10,20 +10,20 @@ import {
   headlessMap,
   headlessServerWorker,
   headlessWaitSignon,
-} from "../../src/app/headless_host.ts";
-import { contentGame } from "../../src/app/client_games.ts";
-import { devWriteRefusal } from "../../src/app/dev/guard.ts";
-import { cl, cls } from "../../src/core/client/client.ts";
-import { SIGNONS } from "../../src/core/host/client_host.ts";
-import { cbufAddText } from "../../src/core/console/cmd.ts";
-import { cvarFindVar, cvarSet } from "../../src/core/console/cvar.ts";
-import { localServer } from "../../src/core/host/local_server.ts";
-import { hostAutoSave } from "../../src/core/host/host_cmd.ts";
-import { STAT_HEALTH } from "../../src/core/common/engine_defs.ts";
+} from "../../apps/headless/host.ts";
+import { contentGame } from "../../src/games/client_registry.ts";
+import { devWriteRefusal } from "../../apps/headless/dev/guard.ts";
+import { cl, cls } from "../../src/client/session.ts";
+import { SIGNONS } from "../../src/host/client_port.ts";
+import { cbufAddText } from "../../src/console/cmd.ts";
+import { cvarFindVar, cvarSet } from "../../src/console/cvar.ts";
+import { localServer } from "../../src/host/local_server.ts";
+import { hostAutoSave } from "../../src/server/host_cmd.ts";
+import { STAT_HEALTH } from "../../src/sim/engine_defs.ts";
 import { AUTOSAVE_META_KEY } from "../../src/platform/browser/autosave.ts";
-import { sv } from "../../src/core/server/server.ts";
+import { sv } from "../../src/host/server_defs.ts";
 import { storageGetSetting } from "../../src/platform/ports/storage_port.ts";
-import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
+import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));

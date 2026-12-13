@@ -2,7 +2,7 @@
 import { assertEqual } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const {
   vidParsePixelRatio,
   vidComputePixelRatio,
@@ -10,12 +10,12 @@ const {
   vidResetPixelRatio,
   vidParseRenderScale,
   vidResize,
-} = await import("../../../src/platform/browser/vid.ts");
+} = await import("../../../src/platform/browser/video.ts");
 const { vidSetPalette, vid, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
 const { rVrectToViewport } = await import("../../../src/render/gl_rmain.ts");
-const { rInitSky } = await import("../../../src/render/gl_warp.ts");
+const { rInitSky } = await import("../../../src/render/warp.ts");
 
 // vidGetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
 Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {

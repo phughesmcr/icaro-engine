@@ -1,6 +1,6 @@
 // In-memory WebSocket pair for driver tests
-// (src/platform/browser/net/net_websocket.ts,
-// server/net_websocket_server.ts, lobby/lobby_server.ts).
+// (src/platform/browser/net/websocket.ts,
+// apps/room-server/websocket_server.ts, apps/lobby/lobby_server.ts).
 //
 // Messages are delivered after a small delay, in order. send() copies the
 // bytes at call time, as browsers and Deno do. close() on either end closes

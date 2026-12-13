@@ -4,15 +4,15 @@
 import { assertEqual, assertNear } from "../support/assert.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 
 const { rSetupAliasFrame, rSetupEntityTransform, LerpData } = await import(
-  "../../src/render/gl_mesh.ts"
+  "../../src/render/mesh.ts"
 );
-const { clRelinkEntities } = await import("../../src/core/client/cl_main.ts");
-const { cl, cls, clEntities } = await import("../../src/core/client/client.ts");
-const { Entity } = await import("../../src/core/common/engine_defs.ts");
-const { sv } = await import("../../src/core/server/server.ts");
+const { clRelinkEntities } = await import("../../src/client/cl_main.ts");
+const { cl, cls, clEntities } = await import("../../src/client/session.ts");
+const { Entity } = await import("../../src/sim/engine_defs.ts");
+const { sv } = await import("../../src/host/server_defs.ts");
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
 );
@@ -21,9 +21,9 @@ const {
   clSetValidSequence,
   clSetServerSequence,
   clGetEntityFrame,
-} = await import("../../src/core/client/cl_pred.ts");
+} = await import("../../src/client/predict/cl_pred.ts");
 const { r_lerpmodels, r_lerpmove, r_nolerp_list } = await import(
-  "../../src/core/draw/render.ts"
+  "../../src/render/frontend/refresh.ts"
 );
 const {
   LERP_EXPLICIT,
@@ -32,15 +32,15 @@ const {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-} = await import("../../src/core/common/engine_defs.ts");
+} = await import("../../src/sim/engine_defs.ts");
 const { MOD_NOLERP, mod_alias } = await import(
-  "../../src/core/model/mod_types.ts"
+  "../../src/sim/model/types.ts"
 );
 const { modSetExtraFlags, nameInList } = await import(
-  "../../src/core/model/mod_alias.ts"
+  "../../src/sim/model/alias.ts"
 );
 const { gameClientState, NO_CLIENT_ASSETS } = await import(
-  "../../src/core/game/game_client.ts"
+  "../../src/host/game_client.ts"
 );
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -230,8 +230,10 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
 });
 
 Deno.test("r_noshadow_list models get MOD_NOSHADOW, and a changed list takes effect without a reload", async () => {
-  const { r_noshadow_list } = await import("../../src/core/draw/render.ts");
-  const { MOD_NOSHADOW } = await import("../../src/core/model/mod_types.ts");
+  const { r_noshadow_list } = await import(
+    "../../src/render/frontend/refresh.ts"
+  );
+  const { MOD_NOSHADOW } = await import("../../src/sim/model/types.ts");
   const oldList = r_noshadow_list.string;
   try {
     r_noshadow_list.string = quakeClientAssets.noShadowModels.join(",");
@@ -573,9 +575,9 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
   }));
 
 Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () => {
-  const { clEntityNum } = await import("../../src/core/client/cl_slots.ts");
+  const { clEntityNum } = await import("../../src/client/slots.ts");
   const { clNoLerpMuzzleFlash } = await import(
-    "../../src/core/client/cl_main.ts"
+    "../../src/client/cl_main.ts"
   );
   const old = saveClient();
   const oldView = cl.viewent.lerpflags;
@@ -648,30 +650,31 @@ async function lerpFinishRoundTrip(
   staleFlags = 0,
 ) {
   const { OFS_RETURN, OP_CALL0, OP_DONE } = await import(
-    "../../src/core/progs/pr_comp.ts"
+    "../../src/vm/opcodes.ts"
   );
-  const { prAllocEdicts } = await import("../../src/core/progs/pr_edict.ts");
-  const { prSetStatements } = await import("../../src/core/progs/progs.ts");
-  const { qcvm } = await import("../../src/core/progs/progs_state.ts");
+  const { prAllocEdicts } = await import("../../src/vm/edict.ts");
+  const { prSetStatements } = await import("../../src/vm/progs.ts");
+  const { qcvm } = await import("../../src/vm/progs_state.ts");
   const { serverContext } = await import(
-    "../../src/core/host/server_context.ts"
+    "../../src/host/services.ts"
   );
-  const { svs } = await import("../../src/core/server/server.ts");
-  const { svPhysics } = await import("../../src/core/server/sv_phys.ts");
+  const { svs } = await import("../../src/host/server_defs.ts");
+  const { svPhysics } = await import("../../src/server/sv_phys.ts");
   const { svWriteEntitiesToClient, svWritePlayersToClient } = await import(
-    "../../src/core/server/sv_main.ts"
+    "../../src/server/sv_main.ts"
   );
   const { SV_TestState } = await import("../support/sv_test_state.js");
   const { clParseServerMessage, clSetProtocol, clIcaro } = await import(
-    "../../src/core/client/cl_parse.ts"
+    "../../src/client/net/cl_parse.ts"
   );
-  const { clState } = await import("../../src/core/client/cl_state.ts");
-  const common = await import("../../src/core/common/common.ts");
-  const { msgState } = await import("../../src/core/common/msg_state.ts");
-  const net_framing = await import("../../src/platform/net/net_framing.ts");
+  const { clState } = await import("../../src/client/client_state.ts");
+  const sizebuf = await import("../../src/net/sizebuf.ts");
+  const msgIo = await import("../../src/net/msg_io.ts");
+  const { msgState } = await import("../../src/net/msg_state.ts");
+  const net_framing = await import("../../src/net/framing.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
   const { PacketEntities } = await import(
-    "../../src/games/quake/quakedef.ts"
+    "../../src/games/quake/constants.ts"
   );
 
   const G_THINK = 30; // global holding the think builtin's function number
@@ -786,13 +789,13 @@ async function lerpFinishRoundTrip(
 
     svPhysics();
 
-    const msg = new common.SizeBuf();
+    const msg = new sizebuf.SizeBuf();
     msg.data = new Uint8Array(4096);
     msg.maxsize = 4096;
-    common.msgWriteByte(msg, protocol.svc_time);
-    common.msgWriteFloat(msg, sv.time);
-    common.msgWriteByte(msg, protocol.svc_serversequence);
-    common.msgWriteLong(msg, 1);
+    msgIo.msgWriteByte(msg, protocol.svc_time);
+    msgIo.msgWriteFloat(msg, sv.time);
+    msgIo.msgWriteByte(msg, protocol.svc_serversequence);
+    msgIo.msgWriteLong(msg, 1);
     const client = {
       frames: Array.from(
         { length: 64 },
@@ -836,8 +839,8 @@ async function lerpFinishRoundTrip(
       cl.mtime[0] = sv.time - 0.0125;
       clIcaro.optional.length = 0;
       clIcaro.optional.push(...optional);
-      common.szClear(net_framing.netMessage);
-      common.szWrite(net_framing.netMessage, bytes, bytes.length);
+      sizebuf.szClear(net_framing.netMessage);
+      sizebuf.szWrite(net_framing.netMessage, bytes, bytes.length);
       clParseServerMessage();
       assertEqual(
         msgState.msgReadCount,
@@ -993,10 +996,10 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
   const { ICAP_OPT_LERPFINISH } = await import(
     "../../src/games/shared/protocol.ts"
   );
-  const { vCalcRefdef } = await import("../../src/core/client/view.ts");
-  const { rRefdef } = await import("../../src/core/draw/render.ts");
+  const { vCalcRefdef } = await import("../../src/client/view/view.ts");
+  const { rRefdef } = await import("../../src/render/frontend/refresh.ts");
   const { STAT_WEAPON, STAT_WEAPONFRAME } = await import(
-    "../../src/games/quake/quakedef.ts"
+    "../../src/games/quake/constants.ts"
   );
 
   let runs = 0;

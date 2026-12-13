@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks the game-room image (server/Dockerfile) for data that must never
+# Checks the game-room image (apps/room-server/Dockerfile) for data that must never
 # reach an image or a registry: any .pak but LibreQuake's two (which the image
 # fetches itself at build time, so this needs network access), and TLS or env
 # files. CI runs it (.github/workflows/runtime.yml); it needs Docker with
@@ -9,8 +9,8 @@
 #   sh tools/check_container_image.sh --no-run # skip starting a room
 #
 # 1. The build context of this working tree, as .dockerignore filters it,
-#    holds only the allowlist (deno.json, deno.lock, src/, and
-#    server/ and gamedata/ but their tests), no .pak at all and no TLS or env
+#    holds only the allowlist (deno.json, deno.lock, src/,
+#    apps/room-server/ but its tests, and tools/fetch_data.js), no .pak at all and no TLS or env
 #    files. npm packages are import-map specifiers in deno.lock.
 #    Read-only: works with registered data present.
 # 2. The same for a copy of the tracked and untracked (not ignored) files with
@@ -57,11 +57,11 @@ check_context() {
 	label=$1
 	ctx=$2
 	top=$(cd "$ctx" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | sort | tr '\n' ' ')
-	[ "$top" = "deno.json deno.lock gamedata server src " ] ||
-		fail "$label: build context top level is '$top', expected 'deno.json deno.lock gamedata server src '"
-	gamedata=$(cd "$ctx/gamedata" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ')
-	[ "$gamedata" = "console_log.ts data_dir.ts data_files.ts fetch_data.js game_data.ts " ] ||
-		fail "$label: build context gamedata/ holds '$gamedata', expected only its five code files"
+	[ "$top" = "apps deno.json deno.lock src tools " ] ||
+		fail "$label: build context top level is '$top', expected 'apps deno.json deno.lock src tools '"
+	outside=$(cd "$ctx" && find apps tools -mindepth 1 -maxdepth 1 | sort | tr '\n' ' ')
+	[ "$outside" = "apps/room-server tools/fetch_data.js " ] ||
+		fail "$label: build context holds '$outside' under apps/ and tools/"
 	paks=$(cd "$ctx" && find . -iname '*.pak' | sed 's|^\./||' | sort | tr '\n' ' ')
 	[ -z "$paks" ] ||
 		fail "$label: build context holds paks: $paks"
@@ -91,11 +91,13 @@ for f in \
 	static/mg1/pak0.pak static/mg3/pak0.pak static/dopa/pak0.pak static/ctf/pak0.pak \
 	data/librequake/id1/pak0.pak data/id1/PAK0.PAK data/rerelease/id1/pak0.pak \
 	.quake/id1/PAK0.PAK .quake/hipnotic/pak0.pak \
-	web/static/pak0.pak web/static/id1/pak0.pak web/static/rerelease/id1/pak0.pak \
-	static/maps/decoy.pak server/decoy.pak server/decoy.PAK src/decoy.pak gamedata/decoy.pak \
+	apps/web/static/pak0.pak apps/web/static/id1/pak0.pak \
+	apps/web/static/rerelease/id1/pak0.pak \
+	static/maps/decoy.pak apps/room-server/decoy.pak apps/room-server/decoy.PAK src/decoy.pak tools/decoy.pak \
 	decoy.pak \
-	server/cert.pem server/key.pem server/decoy.key server/decoy.crt \
-	server/.env .env; do
+	apps/room-server/cert.pem apps/room-server/key.pem \
+	apps/room-server/decoy.key apps/room-server/decoy.crt \
+	apps/room-server/.env .env; do
 	mkdir -p "$work/decoy/$(dirname "$f")"
 	echo "decoy: must not reach the image" >"$work/decoy/$f"
 done
@@ -103,7 +105,7 @@ export_context "$work/decoy" "$work/ctx-decoy"
 check_context "decoy copy" "$work/ctx-decoy"
 
 # 3. The image built from the decoy copy, whole file system.
-docker build --quiet -f "$work/decoy/server/Dockerfile" -t "$image" "$work/decoy" >/dev/null
+docker build --quiet -f "$work/decoy/apps/room-server/Dockerfile" -t "$image" "$work/decoy" >/dev/null
 docker create --name "$container" "$image" >/dev/null
 docker export "$container" | tar -tf - >"$work/image-files"
 docker rm "$container" >/dev/null

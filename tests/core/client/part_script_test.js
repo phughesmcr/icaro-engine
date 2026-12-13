@@ -2,15 +2,11 @@ import {
   ParticleType,
   pscriptEnterRunList,
   runList,
-} from "../../../src/core/client/part_type.ts";
-import { cmdExecuteString } from "../../../src/core/console/cmd.ts";
-import { conSetPrintFunctions } from "../../../src/core/common/con_print.ts";
-import {
-  r_bloodstains,
-  r_stains,
-  wipeStains,
-} from "../../../src/core/client/part_stain.ts";
-import { MSurface } from "../../../src/core/model/mod_types.ts";
+} from "../../../src/fx/particle_type.ts";
+import { cmdExecuteString } from "../../../src/console/cmd.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { r_bloodstains, r_stains, wipeStains } from "../../../src/fx/stain.ts";
+import { MSurface } from "../../../src/sim/model/types.ts";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
@@ -38,22 +34,19 @@ import {
   r_part_sparks_trifan,
   r_particle_tracelimit,
   r_particledesc,
-} from "../../../src/core/client/part_script.ts";
-import {
-  decals,
-  r_decal_noperpendicular,
-} from "../../../src/core/client/part_decal.ts";
-import { clVisedicts } from "../../../src/core/client/client.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { mod_brush } from "../../../src/core/model/mod_types.ts";
+} from "../../../src/fx/particle_script.ts";
+import { decals, r_decal_noperpendicular } from "../../../src/fx/decal.ts";
+import { clVisedicts } from "../../../src/client/session.ts";
+import { clState } from "../../../src/client/client_state.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { mod_brush } from "../../../src/sim/model/types.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_LAVA,
   CONTENTS_SKY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../../src/core/model/bspfile.ts";
+} from "../../../src/sim/model/bspfile.ts";
 import { d8to24table } from "../../../src/platform/vid_state.ts";
 
 // Rain and its splash, as Arcane Dimensions' particles/fte_weather.cfg

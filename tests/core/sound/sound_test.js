@@ -3,16 +3,16 @@
 
 import { assertEqual } from "../../support/assert.js";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-import { soundState } from "../../../src/core/sound/snd_dma.ts";
-const sound = await import("../../../src/core/sound/sound.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+import { soundState } from "../../../src/audio/output.ts";
+const sound = await import("../../../src/audio/channels.ts");
 const { AMBIENT_WATER, NUM_AMBIENTS } = await import(
-  "../../../src/core/model/bspfile.ts"
+  "../../../src/sim/model/bspfile.ts"
 );
-const snd_dma = await import("../../../src/core/sound/snd_dma.ts");
-const snd_mem = await import("../../../src/core/sound/snd_mem.ts");
-const { cl } = await import("../../../src/core/client/client.ts");
+const snd_dma = await import("../../../src/audio/output.ts");
+const snd_mem = await import("../../../src/audio/sample_cache.ts");
+const { cl } = await import("../../../src/client/session.ts");
 
 cmd.cbufInit();
 cmd.cmdInit();

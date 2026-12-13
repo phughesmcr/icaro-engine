@@ -1,4 +1,4 @@
-// The MessagePort driver (src/platform/net/net_msgport.ts): the local
+// The MessagePort driver (src/net/message_port.ts): the local
 // connection between the page and a server Worker, here both ends of one
 // MessageChannel in the same thread.
 
@@ -7,12 +7,12 @@ import {
   NET_MAXMESSAGE,
   netMessage,
   netRegisterPort,
-} from "../../../src/platform/net/net_framing.ts";
+} from "../../../src/net/framing.ts";
 import {
   createMsgPortDriver,
   MSGPORT_UNREAD_MESSAGES,
   MSGPORT_UNRELIABLE_BYTES,
-} from "../../../src/platform/net/net_msgport.ts";
+} from "../../../src/net/message_port.ts";
 
 // netInit allocates it
 netMessage.data = new Uint8Array(NET_MAXMESSAGE);

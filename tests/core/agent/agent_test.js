@@ -1,28 +1,28 @@
 import { assert, assertRejects, assertThrows } from "../../support/assert.js";
-import { keyState } from "../../../src/core/keys/key_state.ts"; // Tests for src/core/agent/agent.ts, the web-only agent API (docs/design/agent-interface.md):
+import { keyState } from "../../../src/console/keys/key_state.ts"; // Tests for apps/headless/agent/api.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
-await import("../../../src/render/gl_rsurf.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+await import("../../../src/render/world_surfaces.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const con = await import("../../../src/core/console/console.ts");
-const scr = await import("../../../src/core/draw/gl_screen.ts");
+const con = await import("../../../src/console/console.ts");
+const scr = await import("../../../src/ui/gl_screen.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
-  "../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../src/ui/menu/dispatch.ts"
 );
-const input = await import("../../../src/core/client/cl_input.ts");
-const client = await import("../../../src/core/client/client.ts");
-const engine_defs = await import("../../../src/core/common/engine_defs.ts");
-const client_host = await import("../../../src/core/host/client_host.ts");
-const agent = await import("../../../src/core/agent/agent.ts");
-import { gameClientState } from "../../../src/core/game/game_client.ts";
-import { quakeClientGame } from "../../../src/games/quake/cl_game.ts";
+const input = await import("../../../src/client/input.ts");
+const client = await import("../../../src/client/session.ts");
+const engine_defs = await import("../../../src/sim/engine_defs.ts");
+const client_host = await import("../../../src/host/client_port.ts");
+const agent = await import("../../../apps/headless/agent/api.ts");
+import { gameClientState } from "../../../src/host/game_client.ts";
+import { quakeClientGame } from "../../../src/games/quake/client.ts";
 // The entity kinds are the game's. This file binds no host, so install
 // Quake's description the way CL_Host_Register would.
 gameClientState.agent = quakeClientGame.agent;

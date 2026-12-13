@@ -4,37 +4,38 @@
 // fixture is hand-written, not the commercial file.
 
 import { assertEqual } from "../../support/assert.js";
-import * as common from "../../../src/core/common/common.ts";
-import * as loc from "../../../src/core/common/loc.ts";
+import * as print from "../../../src/console/print.ts";
+import * as sizebuf from "../../../src/net/sizebuf.ts";
+import * as loc from "../../../src/console/loc.ts";
 import {
   LocalizationStore,
   utf8ToQuake,
-} from "../../../src/core/common/loc_store.ts";
-import { cvarSet, cvarVariableString } from "../../../src/core/console/cvar.ts";
-import { comAddPack } from "../../../src/core/pak/pak.ts";
-import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
-import { OFS_PARM0 } from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/console/loc_store.ts";
+import { cvarSet, cvarVariableString } from "../../../src/console/cvar.ts";
+import { comAddPack } from "../../../src/fs/game_files.ts";
+import { prInitBuiltins } from "../../../src/server/builtins/pr_cmds.ts";
+import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prClearZoneStrings,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/core/progs/progs.ts";
-import { svs } from "../../../src/core/server/server.ts";
+} from "../../../src/vm/progs.ts";
+import { svs } from "../../../src/host/server_defs.ts";
 import {
   svc_centerprint,
   svc_print,
 } from "../../../src/games/shared/protocol.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
 
 // %s and %d are the only conversions these messages use
 const format = (fmt, args) =>
   String(fmt).replace(/%[sd]/g, () => String(args.shift()));
 const printed = [];
 const dprinted = [];
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) => printed.push(format(fmt, args)),
   (fmt, ...args) => dprinted.push(format(fmt, args)),
 );
@@ -366,10 +367,10 @@ Deno.test("sprint, centerprint and WriteString send the resolved text", () => {
   const savedClients = svs.clients;
 
   try {
-    const message = new common.SizeBuf();
-    common.szAlloc(message, 256);
-    const datagram = new common.SizeBuf();
-    common.szAlloc(datagram, 256);
+    const message = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(message, 256);
+    const datagram = new sizebuf.SizeBuf();
+    sizebuf.szAlloc(datagram, 256);
     svs.maxclients = 1;
     svs.clients = [{ message }];
     serverContext.sv = {

@@ -2,12 +2,12 @@
 // pr_cmds.c), against the 2D command list they append to.
 
 import { assertJson } from "../../support/assert.js";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 import { TD_MountBase } from "../../support/test_data.js";
 
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const draw = await import("../../../src/core/draw/gl_draw.ts");
+const draw = await import("../../../src/ui/draw.ts");
 const {
   D2D_B_CLIP,
   D2D_B_COUNT,
@@ -16,12 +16,12 @@ const {
   D2D_BATCH_INTS,
   d2dGetTexture,
   d2dList,
-} = await import("../../../src/core/draw/draw2d.ts");
-const pak = await import("../../../src/core/pak/pak.ts");
+} = await import("../../../src/ui/draw2d.ts");
+const pak = await import("../../../src/fs/game_files.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
-  "../../../src/core/pak/pak_readers.ts"
+  "../../../src/fs/readers.ts"
 );
-const wad = await import("../../../src/core/draw/wad.ts");
+const wad = await import("../../../src/fs/wad.ts");
 const { vidSetPalette, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );

@@ -7,8 +7,8 @@ import {
   r_stains,
   stainChangedSurfaces,
   wipeStains,
-} from "../../../src/core/client/part_stain.ts";
-import { MSurface, SURF_DRAWTURB } from "../../../src/core/model/mod_types.ts";
+} from "../../../src/fx/stain.ts";
+import { MSurface, SURF_DRAWTURB } from "../../../src/sim/model/types.ts";
 
 /** A 64x64 floor at z=0, 5x5 luxels 16 apart, under one node */
 function floor(flags = 0) {

@@ -4,26 +4,26 @@
 // be committed.
 import { assertEqual } from "../support/assert.js";
 import * as THREE from "three";
-import { rState } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/render_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_brush = await import("../../src/render/gl_brush.ts");
-const gl_water = await import("../../src/render/gl_water.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_brush = await import("../../src/render/brush_draw.ts");
+const gl_water = await import("../../src/render/water.ts");
 await import("../../src/render/gl_rmain.ts");
-const { rEntAlphaApply } = await import("../../src/render/gl_entalpha.ts");
-const { r_wateralpha } = await import("../../src/render/glquake.ts");
-const model_mod = await import("../../src/core/model/model.ts");
-const bspfile = await import("../../src/core/model/bspfile.ts");
-const { cl } = await import("../../src/core/client/client.ts");
-const { comAddPack } = await import("../../src/core/pak/pak.ts");
+const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
+const { r_wateralpha } = await import("../../src/render/definitions.ts");
+const model_mod = await import("../../src/sim/model/load.ts");
+const bspfile = await import("../../src/sim/model/bspfile.ts");
+const { cl } = await import("../../src/client/session.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
 const {
   entAlphaDecode,
   ENTALPHA_DEFAULT,
   entAlphaEncode,
   ENTSCALE_DEFAULT,
-} = await import("../../src/core/common/engine_defs.ts");
-const { SURF_DRAWTURB } = await import("../../src/core/model/mod_types.ts");
+} = await import("../../src/sim/engine_defs.ts");
+const { SURF_DRAWTURB } = await import("../../src/sim/model/types.ts");
 const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );

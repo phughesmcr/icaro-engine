@@ -6,37 +6,37 @@ import { assertEqual } from "../support/assert.js";
 import { vidState } from "../../src/platform/vid_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 
-const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
-const common = await import("../../src/core/common/common.ts");
-const cmd = await import("../../src/core/console/cmd.ts");
-const sprintf_ns = await import("../../src/core/console/sprintf.ts");
+const gl_rmisc = await import("../../src/render/startup.ts");
+const common = await import("../../src/console/print.ts");
+const cmd = await import("../../src/console/cmd.ts");
+const sprintf_ns = await import("../../src/console/sprintf.ts");
 const { cvarFindVar, cvarSet } = await import(
-  "../../src/core/console/cvar.ts"
+  "../../src/console/cvar.ts"
 );
-const vid = await import("../../src/platform/browser/vid.ts");
+const vid = await import("../../src/platform/browser/video.ts");
 const vid_state_ns = await import("../../src/platform/vid_state.ts");
 const { rScaleDivisor, r_scale, vidDynResFrame, vid_dynres } = await import(
-  "../../src/render/vid_dynres.ts"
+  "../../src/render/dynamic_resolution.ts"
 );
-const softemu = await import("../../src/render/gl_softemu.ts");
-const pp = await import("../../src/render/gl_postprocess.ts");
+const softemu = await import("../../src/render/software_emulation.ts");
+const pp = await import("../../src/render/post_process.ts");
 const { rBBoxColor, rShowTrisMode } = await import(
-  "../../src/render/gl_rdebug.ts"
+  "../../src/render/debug_view.ts"
 );
 const { rGammaCorrect, rPostprocessOwnsBlend, rPostprocessWanted } =
   await import(
-    "../../src/render/gl_gamma.ts"
+    "../../src/render/gamma.ts"
   );
-await import("../../src/core/client/view.ts");
-const { gl_polyblend } = await import("../../src/render/glquake.ts");
+await import("../../src/client/view/view.ts");
+const { gl_polyblend } = await import("../../src/render/definitions.ts");
 const { mod_alias, mod_brush, mod_sprite } = await import(
-  "../../src/core/model/mod_types.ts"
+  "../../src/sim/model/types.ts"
 );
-await import("../../src/core/server/sv_main.ts");
+await import("../../src/server/sv_main.ts");
 await import(
-  "../../src/core/server/sv_phys.ts"
+  "../../src/server/sv_phys.ts"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
 const { TR_BindClient, clFrame } = await import("../support/render_bind.js");

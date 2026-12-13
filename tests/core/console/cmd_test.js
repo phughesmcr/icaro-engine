@@ -2,44 +2,45 @@
 import { assertEqual } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-await import("../../../src/core/pak/pak.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+await import("../../../src/render/world_surfaces.ts");
+const print = await import("../../../src/console/print.ts");
+const tokenizeModule = await import("../../../src/util/tokenize.ts");
+await import("../../../src/fs/game_files.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-await import("../../../src/core/server/sv_phys.ts");
-const demo = await import("../../../src/core/client/cl_demo.ts");
+await import("../../../src/server/sv_phys.ts");
+const demo = await import("../../../src/client/net/demo.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-const cl_main = await import("../../../src/core/client/cl_main.ts");
+const cl_main = await import("../../../src/client/cl_main.ts");
 TC_BindClientHost({
   clDisconnect: cl_main.clDisconnect,
   clEstablishConnection: cl_main.clEstablishConnection,
   clNextDemo: cl_main.clNextDemo,
   clStopPlayback: demo.clStopPlayback,
 });
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const cbuf = await import("../../../src/core/console/cbuf.ts");
-const cmdArgs = await import("../../../src/core/console/cmd_args.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const cbuf = await import("../../../src/console/cbuf.ts");
+const cmdArgs = await import("../../../src/console/cmd_args.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import(
-  "../../../src/core/console/cvar_registry.ts"
+  "../../../src/console/cvar_registry.ts"
 );
-const { cmdState } = await import("../../../src/core/console/cmd_state.ts");
-const { cvarState } = await import("../../../src/core/console/cvar_state.ts");
-const { conState } = await import("../../../src/core/console/con_state.ts");
+const { cmdState } = await import("../../../src/console/cmd_state.ts");
+const { cvarState } = await import("../../../src/console/cvar_state.ts");
+const { conState } = await import("../../../src/console/console_state.ts");
 const { ConsoleSystem, defaultConsole } = await import(
-  "../../../src/core/console/console_system.ts"
+  "../../../src/console/console_system.ts"
 );
 const { SERVER_OK } = await import("../../../src/platform/trust.ts");
 
 const printed = [];
 
-common.conSetPrintFunctions(
+print.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
@@ -281,7 +282,7 @@ Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctu
       }
       if (pos >= text.length || text.charAt(pos) === "\n") break;
       if (tokens.length === 1) args = text.substring(pos);
-      const rem = common.comParse(text.substring(pos), state);
+      const rem = tokenizeModule.comParse(text.substring(pos), state);
       if (rem === null) break;
       pos = text.length - rem.length;
       if (tokens.length < 80) tokens.push(state.comToken);
@@ -596,7 +597,7 @@ Deno.test("CommandSystem re-entrant cbufExecute preserves scratch buffer and exe
 });
 
 const { CMD_MAX_ALIAS_EXPANSIONS, CMD_MAX_EXECS } = await import(
-  "../../../src/core/console/cmd_system.ts"
+  "../../../src/console/cmd_system.ts"
 );
 
 // A console whose `tick` command counts, and throws well past the limits so a

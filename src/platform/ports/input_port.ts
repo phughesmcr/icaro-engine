@@ -7,9 +7,9 @@
 
 import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
-import type { Usercmd } from "../../core/client/client.ts";
-import type { Cvar } from "../../core/console/cvar_registry.ts";
-import type { Model } from "../../core/model/mod_types.ts";
+import type { Usercmd } from "../../client/session.ts";
+import type { Cvar } from "../../console/cvar_registry.ts";
+import type { Model } from "../../sim/model/types.ts";
 import { portRegister } from "./port_register.ts";
 
 interface CvarValueRef {

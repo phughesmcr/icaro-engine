@@ -14,31 +14,34 @@ import {
   SERVE_LOOSE_LISTING,
   Serve_ParseRange,
   Serve_SafePath,
-} from "../../gamedata/serve_files.ts";
-import { DataDir_Get } from "../../gamedata/data_dir.ts";
-import { DataDir_Candidates } from "../../gamedata/data_files.ts";
-import { BASE_PAK_PATH } from "../../base/gen/build.js";
-import { Base_DevPak } from "../../base/gen/dev_pak.js";
-import { ENGINE_PAK_PATH, EnginePak_Build } from "../../base/gen/engine_pak.js";
+} from "../../src/platform/deno/serve_files.ts";
+import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
+import { DataDir_Candidates } from "../../src/platform/deno/data_files.ts";
+import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
+import { Base_DevPak } from "../../content/base/gen/dev_pak.js";
+import {
+  ENGINE_PAK_PATH,
+  EnginePak_Build,
+} from "../../content/base/gen/engine_pak.js";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../../base/gen/launcher_art.js";
-import { Base_ReadSources } from "../../base/gen/sources.js";
+} from "../../content/base/gen/launcher_art.js";
+import { Base_ReadSources } from "../../content/base/gen/sources.js";
 
 export const rootDir = fileURLToPath(new URL("../../", import.meta.url));
-export const distAssetsDir = resolve(rootDir, "web/dist/assets");
+export const distAssetsDir = resolve(rootDir, "apps/web/dist/assets");
 export const fromRoot = (rel: string) =>
   fileURLToPath(new URL(rel, new URL("../../", import.meta.url)));
 
 /**
- * Adapts `web/index.html` for Vite:
+ * Adapts `apps/web/index.html` for Vite:
  * - Strips the dev-only `<script type="importmap">` (and its comment) so Vite
  *   resolves bare specifiers directly and the production page has zero inline
- *   `<script>` tags. Source `web/index.html` keeps it as the list of vendored
+ *   `<script>` tags. Source `apps/web/index.html` keeps it as the list of vendored
  *   libraries and their integrity hashes.
  * - During builds, preserves `static/*` and `manifest.webmanifest` `<link>`
- *   hrefs at their canonical paths; `web/build/build.js` copies those
+ *   hrefs at their canonical paths; `tools/client-build/build.js` copies those
  *   git-tracked allowlisted files directly into `dist/`.
  */
 export function icaroHtmlPlugin(): Plugin {
@@ -52,7 +55,7 @@ export function icaroHtmlPlugin(): Plugin {
       order: "pre",
       handler(html) {
         let out = html.replace(
-          /\s*<!--(?:(?!-->)[\s\S])*?static\/vendor\/README\.md(?:(?!-->)[\s\S])*?-->\s*<script type="importmap">[\s\S]*?<\/script>/i,
+          /\s*<!--(?:(?!-->)[\s\S])*?vendor\/README\.md(?:(?!-->)[\s\S])*?-->\s*<script type="importmap">[\s\S]*?<\/script>/i,
           "",
         ).replace(
           /\s*<script type="importmap">[\s\S]*?<\/script>/i,
@@ -91,13 +94,13 @@ export function icaroHtmlRestorePlugin(): Plugin {
 }
 
 /**
- * src/app/main.ts loads the engine (src/app/engine_start.ts and everything it pulls in,
+ * apps/web/src/main.ts loads the engine (apps/web/src/engine_start.ts and everything it pulls in,
  * three.js included) with a dynamic import() so the intro page doesn't wait
  * for it. Vite adds modulepreload links only for static imports, so this adds
  * links for the engine chunk and its static imports to the built index.html:
  * - the browser fetches them while it fetches the entry chunk, not after
  *   running it;
- * - web/build/bundle.js reads modulepreload links to fill sw.js's SHELL,
+ * - tools/client-build/bundle.js reads modulepreload links to fill sw.js's SHELL,
  *   so the install step precaches the engine and offline play still works.
  */
 export function icaroEnginePreloadPlugin(): Plugin {
@@ -112,7 +115,7 @@ export function icaroEnginePreloadPlugin(): Plugin {
           item.type === "chunk" && item.isDynamicEntry &&
           item.facadeModuleId !== null &&
           item.facadeModuleId.replaceAll("\\", "/").endsWith(
-            "src/app/engine_start.ts",
+            "apps/web/src/engine_start.ts",
           )
         );
         if (engine === undefined || engine.type !== "chunk") {
@@ -212,15 +215,15 @@ function sendRanged(
 /**
  * Icaro's own two paks in the dev server: answers /static/icaro/id1/pak0.pak
  * (?base=icaro) and /static/icaro/engine.pak with builds of base/ held in
- * memory (base/gen/dev_pak.js), each made on the first request and again
+ * memory (content/base/gen/dev_pak.js), each made on the first request and again
  * after base/ changes, so no task has to run first. progs.dat is the committed
- * base/qc/progs.dat: after a QuakeC change, run `deno task base-qc`. A change
+ * content/base/qc/progs.dat: after a QuakeC change, run `deno task base-qc`. A change
  * to the generators in base/gen/ restarts the server, as they are imported
  * here. The preview server and the built client don't use this: client-build
  * writes the paks into dist/.
  */
 export function icaroBasePakPlugin(): Plugin {
-  const baseDir = fromRoot("./base");
+  const baseDir = fromRoot("./content/base");
   return {
     name: "icaro-base-pak",
     apply: "serve",
@@ -260,7 +263,7 @@ export function icaroBasePakPlugin(): Plugin {
 }
 
 /**
- * Serves the launcher's art (base/gen/launcher_art.js: backdrops, icons and
+ * Serves the launcher's art (content/base/gen/launcher_art.js: backdrops, icons and
  * launch images) in the dev and preview servers, each file drawn from base/
  * when first asked for. client-build writes the same files into dist/.
  */
@@ -278,7 +281,7 @@ export function icaroArtPlugin(): Plugin {
     try {
       let bytes = built.get(url);
       if (bytes === undefined) {
-        const sources = Base_ReadSources(fromRoot("./base"));
+        const sources = Base_ReadSources(fromRoot("./content/base"));
         bytes = LauncherArt_Build(url.slice(1), sources) as Uint8Array;
         built.set(url, bytes);
       }
@@ -309,15 +312,15 @@ export function icaroArtPlugin(): Plugin {
 
 /**
  * Serves the browser's /static/<game>/... URLs from the game data folder
- * outside the repository (gamedata/data_dir.ts: $ICARO_DATA, else ~/.quake) in
- * the dev and preview servers, so the page, src/core/pak/pak.ts and sw.js keep
+ * outside the repository (src/platform/deno/data_dir.ts: $ICARO_DATA, else ~/.quake) in
+ * the dev and preview servers, so the page, src/fs/game_files.ts and sw.js keep
  * their URLs. DataDir_Candidates maps them (id1's paks and loose files to
  * <data>/id1/, game directories and ?base= folders to <data>/<name>/). Only
  * game file extensions (and .zip) are served, GET and HEAD only, with HTTP
  * Range as the engine's pak reads need. What the data folder lacks falls
  * through to Vite, which serves the repository's own static/ files (the SVG
  * icon, screenshots, vendor). A game directory's icaro-files.json is the
- * listing of its loose files (gamedata/serve_files.ts Serve_ListLooseFiles), so
+ * listing of its loose files (src/platform/deno/serve_files.ts Serve_ListLooseFiles), so
  * the engine knows which come before its paks; Icaro's base, which the dev
  * server builds in memory, has an empty one when the data folder has no
  * such directory.
@@ -412,12 +415,12 @@ const AUDIO_WORKLETS = [
     loader: "src/platform/browser/audio/bgm_tracker.ts",
   },
   {
-    worklet: "src/core/sound/snd_waterfx_worklet.ts",
-    loader: "src/core/sound/snd_dma.ts",
+    worklet: "src/audio/waterfx_worklet.ts",
+    loader: "src/audio/output.ts",
   },
   {
-    worklet: "src/core/sound/snd_stream_worklet.ts",
-    loader: "src/core/sound/snd_stream.ts",
+    worklet: "src/audio/stream_worklet.ts",
+    loader: "src/audio/stream.ts",
   },
 ];
 

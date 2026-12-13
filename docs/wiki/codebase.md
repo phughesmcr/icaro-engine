@@ -89,7 +89,7 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 ## Three.js
 
 `three` 0.187.0 from npm, through the root `deno.json` import map (`npm:three`).
-Vite and Playwright run under Deno the same way. `server/deno.json` sets
+Vite and Playwright run under Deno the same way. `apps/room-server/deno.json` sets
 compiler options only and inherits that map. `src/render/` and the browser's video and WebXR
 drivers import it. `three_batched_mesh.ts` is the only code that touches
 `BatchedMesh`'s private members: it replaces `_updateDrawParameters` so
@@ -143,9 +143,9 @@ updates the adapter first. The deeper pass on Three.js is a
 
 - Module-export globals: write them through their owning `set_*` setter. `deno task layers --check` (and its test) fails on a top-level name declared in two `src/` files when either exports it or it is SCREAMING_CASE; `DUPLICATE_GLOBALS` (`tools/layer_graph.js`) lists the deliberate copies. Import a constant from the file that stands for its C header (`bspfile.ts`, `mod_types.ts`, `protocol_defs.ts`, `server.ts`, `world.ts`; `SOLID_*` are in `engine_defs.ts`, because the client needs them too).
 - Import cycles: a top-level `new Class()` across a cycle throws a TDZ error. Use hoisted functions or lazy init.
-- Mission packs: `rogue`, `hipnotic` and `standardQuake` are `quakeArgsState` fields (`src/games/quake/content.ts`), written only through `comInitArgv` (`src/core/common/com_args.ts`). The engine reads `comArgsState.missionPack`. The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `comSetContent` before `comInitArgv`.
+- Mission packs: `rogue`, `hipnotic` and `standardQuake` are `quakeArgsState` fields (`src/games/quake/content.ts`), written only through `comInitArgv` (`src/console/args.ts`). The engine reads `comArgsState.missionPack`. The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `comSetContent` before `comInitArgv`.
 - State objects: when module globals move into an owned state object, its fields take TypeScript names, each citing its C global or field with `@see`.
-- Engine-side dev functions are in `src/app/dev/`; nothing the game or the servers run imports them, and their writes go through `src/app/dev/guard.ts`. Nothing they run imports `tools/netplay/` either.
+- Engine-side dev functions are in `src/app/dev/`; nothing the game or the servers run imports them, and their writes go through `apps/headless/dev/guard.ts`. Nothing they run imports `tools/netplay/` either.
 - `src/` modules reached by `server/` or `tests/` must not touch `window` or `document` at import time.
 
 

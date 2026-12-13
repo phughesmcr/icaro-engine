@@ -1,33 +1,35 @@
 // Room load bench: starts one game_server.ts room and drives it with headless
 // WebSocket bots that run, turn, jump, switch weapons and fire, through the
-// real client driver (src/platform/browser/net/net_websocket.ts). Reports the room's memory, CPU
+// real client driver (src/platform/browser/net/websocket.ts). Reports the room's memory, CPU
 // per tick (tools/netplay/room_preload.ts) and the bytes and messages on the
 // wire. Used for docs/archive/always-on-hosting.md; not part of the game or CI.
 //
 //   deno run -A --unstable-net tools/room/room_bench.js -map <map> -bots 4 -seconds 60
 //
 // Needs a certificate for the room's WebTransport listener (any self-signed
-// one): -cert/-key, default server/cert.pem and server/key.pem.
+// one): -cert/-key, default apps/room-server/cert.pem and apps/room-server/key.pem.
 
-const client = await import("../../src/platform/browser/net/net_websocket.ts");
+const client = await import("../../src/platform/browser/net/websocket.ts");
 // registers the net port's hooks, newQSocket among them
-await import("../../src/core/net/net_main.ts");
+await import("../../src/net/net_main.ts");
 const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");
-const net_framing = await import("../../src/platform/net/net_framing.ts");
-const { netState } = await import("../../src/core/net/net_state.ts");
+const net_framing = await import("../../src/net/framing.ts");
+const { netState } = await import("../../src/net/globals.ts");
 const { clc_delta, svc_serversequence } = await import(
   "../../src/games/shared/protocol.ts"
 );
-const { svs } = await import("../../src/core/server/server.ts");
-const { GD_MAPS, GD_PAK } = await import("../../gamedata/game_data.ts");
+const { svs } = await import("../../src/host/server_defs.ts");
+const { GD_MAPS, GD_PAK } = await import(
+  "../../src/platform/deno/game_data.ts"
+);
 
 const opts = {
   map: GD_MAPS.hub,
   bots: 4,
   seconds: 60,
   warmup: 10,
-  cert: "server/cert.pem",
-  key: "server/key.pem",
+  cert: "apps/room-server/cert.pem",
+  key: "apps/room-server/key.pem",
   wsport: 27500,
   port: 27501,
   maxclients: 0,
@@ -81,7 +83,7 @@ const room = new Deno.Command(Deno.execPath(), {
     "--unstable-net",
     "--preload",
     preload,
-    "server/game_server.ts",
+    "apps/room-server/game_server.ts",
     "-room",
     "BENCH",
     "-idletimeout",

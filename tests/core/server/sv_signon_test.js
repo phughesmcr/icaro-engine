@@ -3,9 +3,9 @@
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { SizeBuf, szWrite } from "../../../src/core/common/common.ts";
-import { MAX_MSGLEN } from "../../../src/games/quake/quakedef.ts";
-import * as net from "../../../src/core/net/net.ts";
+import { SizeBuf, szWrite } from "../../../src/net/sizebuf.ts";
+import { MAX_MSGLEN } from "../../../src/games/quake/constants.ts";
+import * as net from "../../../src/net/socket.ts";
 import {
   ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_LERPFINISH,
@@ -23,25 +23,25 @@ import {
   PRESPAWN_SIGNONMSG,
   sv,
   svs,
-} from "../../../src/core/server/server.ts";
+} from "../../../src/host/server_defs.ts";
 import {
   SIGNON_SIZE,
   svCheckMovevars,
   svReserveSignonSpace,
   svSendClientMessages,
   svSendServerinfo,
-} from "../../../src/core/server/sv_main.ts";
-import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
+} from "../../../src/server/sv_main.ts";
+import { prInitBuiltins } from "../../../src/server/builtins/pr_cmds.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
-} from "../../../src/core/progs/pr_comp.ts";
-import { prSetStringsData } from "../../../src/core/progs/progs.ts";
-import { hostState } from "../../../src/core/host/host_state.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/vm/opcodes.ts";
+import { prSetStringsData } from "../../../src/vm/progs.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { serverContext } from "../../../src/host/services.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
 
 function makeBuffer(size) {

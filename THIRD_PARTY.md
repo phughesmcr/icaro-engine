@@ -191,7 +191,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
 
 `web/index.html`'s import map loads these with integrity hashes, and [sw.js](web/sw.js)
 caches them in the player's browser. They are published builds copied into
-[web/static/vendor/](web/static/vendor/README.md), each beside its licence texts, so
+[vendor/](vendor/README.md), each beside its licence texts, so
 this repository and the client redistribute them. Under Deno, `three` is the
 same npm package (`npm:three`), and zip.js comes from jsDelivr.
 
@@ -202,14 +202,14 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
 - **nipplejs 1.0.4.** The touch move stick. Licence:
-  [MIT](web/static/vendor/nipplejs-1.0.4/LICENSE). Source:
+  [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
 - **zip.js 2.25.0** (`zip-core-external.min.js`, and `zip-module.wasm` for
   browsers that can't inflate natively). Unpacks LibreQuake's download; imported
   only when a download is unpacked. Licence:
-  [BSD 3-clause](web/static/vendor/zip.js-2.25.0/LICENSE). The wasm is built from
+  [BSD 3-clause](vendor/zip.js-2.25.0/LICENSE). The wasm is built from
   [zlib-streams](https://github.com/gildas-lormeau/zlib-streams):
-  [BSD 3-clause, zlib and Chromium's BSD licence](web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams).
+  [BSD 3-clause, zlib and Chromium's BSD licence](vendor/zip.js-2.25.0/LICENSE-zlib-streams).
   **Not confirmed:** which commit zip.js built it from. Source:
   [gildas-lormeau/zip.js](https://github.com/gildas-lormeau/zip.js).
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an
@@ -218,25 +218,25 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   [src/platform/browser/audio/bgm_tracker.ts](src/platform/browser/audio/bgm_tracker.ts); imported only when such a file is
   found. Icaro loads only this file, not chiptune3's player. Licences:
   libopenmpt is
-  [BSD 3-clause](web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's
+  [BSD 3-clause](vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's
   own code, which includes the polyfills at the top of the file, is
-  [MIT](web/static/vendor/chiptune3-0.8.10/LICENSE) and says the compiled libopenmpt
+  [MIT](vendor/chiptune3-0.8.10/LICENSE) and says the compiled libopenmpt
   keeps the OpenMPT BSD licence. Compiled in with it:
   - from libopenmpt's source: [miniz](https://github.com/richgel999/miniz)
-    ([MIT](web/static/vendor/chiptune3-0.8.10/LICENSE-miniz)), an adaptation of
+    ([MIT](vendor/chiptune3-0.8.10/LICENSE-miniz)), an adaptation of
     [TinyFFT](https://github.com/ryuhei-mori/tinyfft)
-    ([BSD 2-clause](web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft)),
+    ([BSD 2-clause](vendor/chiptune3-0.8.10/LICENSE-tinyfft)),
     [minimp3](https://github.com/lieff/minimp3)
     ([CC0](https://github.com/lieff/minimp3/blob/master/LICENSE)),
     [stb_vorbis](https://github.com/nothings/stb) (public domain, or MIT) and
     the Opal OPL3 emulator (public domain, by Shayde/Reality). The build reports
     no mpg123, libvorbis or zlib, so no LGPL code.
   - from Emscripten: its runtime and JavaScript glue
-    ([MIT or NCSA](web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten)), the
-    [musl](web/static/vendor/chiptune3-0.8.10/LICENSE-musl) C library (MIT), the
+    ([MIT or NCSA](vendor/chiptune3-0.8.10/LICENSE-emscripten)), the
+    [musl](vendor/chiptune3-0.8.10/LICENSE-musl) C library (MIT), the
     dlmalloc allocator (public domain; Emscripten's default) and LLVM's libc++
     and other runtime libraries
-    ([Apache 2.0 with the LLVM exception](web/static/vendor/chiptune3-0.8.10/LICENSE-llvm)).
+    ([Apache 2.0 with the LLVM exception](vendor/chiptune3-0.8.10/LICENSE-llvm)).
     **Not confirmed:** which Emscripten release built the file.
 
   Source: [OpenMPT](https://lib.openmpt.org/libopenmpt/) and

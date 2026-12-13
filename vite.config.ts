@@ -16,7 +16,7 @@ import {
 export default defineConfig({
   // web/ is what the site serves at its root (index.html, sw.js, the manifest
   // and static/); the page's modules are in src/, outside it
-  root: fromRoot("./web"),
+  root: fromRoot("./apps/web"),
   cacheDir: fromRoot("./node_modules/.vite"),
   base: "./",
   // No SPA fallback: a missing file must be a 404, as from the client Worker
@@ -38,15 +38,6 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
-      // web/index.html loads ../src/app/main.ts, which the browser asks for as
-      // /src/app/main.ts. Everything it imports is outside Vite's root (web/),
-      // so it loads as /@fs/<checkout>/src/...; this alias is for the entry
-      // alone, so that a script importing another /src/ URL gets a 404 rather
-      // than a second copy of the module (tools/browser/lib.js devSrcUrl).
-      {
-        find: /^\/src\/app\/main\.ts(?=$|\?)/,
-        replacement: fromRoot("./src/app/main.ts"),
-      },
       // Route bare "three" to three/webgpu so Vite never bundles the unused
       // legacy WebGLRenderer + GLSL ShaderLib alongside WebGPURenderer + TSL.
       {
@@ -55,18 +46,18 @@ export default defineConfig({
       },
       {
         find: "nipplejs",
-        replacement: fromRoot("./web/static/vendor/nipplejs-1.0.4/index.mjs"),
+        replacement: fromRoot("./vendor/nipplejs-1.0.4/index.mjs"),
       },
       {
         find: "@zip.js/zip.js",
         replacement: fromRoot(
-          "./web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
+          "./vendor/zip.js-2.25.0/zip-core-external.min.js",
         ),
       },
       {
         find: "libopenmpt",
         replacement: fromRoot(
-          "./web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+          "./vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
         ),
       },
     ],
@@ -125,7 +116,7 @@ export default defineConfig({
     // Relative to root (web/). The intro entry only: engine_start is the
     // rest of the graph.
     warmup: {
-      clientFiles: ["../src/app/main.ts"],
+      clientFiles: ["./src/main.ts"],
     },
   },
 });

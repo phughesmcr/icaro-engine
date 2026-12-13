@@ -41,7 +41,7 @@ Where this design departs from the brief it answers:
 ## 2. Interfaces
 
 These are written as TypeScript in `src/core/`
-(`src/core/draw/render_port.ts`, plus `src/core/game/game_module.ts`). Every block below
+(`src/platform/ports/render_port.ts`, plus `src/game-api/game_module.ts`). Every block below
 type-checked with `deno check` against the current `mod_types.ts`,
 `engine_defs.ts` and `progs.ts` while this doc was written. The types are
 structural: core `.ts` files can't import `client.ts` or `render.ts` without
@@ -597,7 +597,7 @@ nothing has to write them. `worldmodel` is null unless connected, as C's
 guard `engine_start.ts` runs `hostFrame` through) and `net_browser.ts`
 (`netRegisterBrowserTransports`, which registers the browser network drivers
 and which dedicated and headless hosts don't import). The renderer follows the
-same pattern: a new `src/app/render_browser.ts` builds the three.js renderer and
+same pattern: a new `apps/web/src/render_browser.ts` builds the three.js renderer and
 is imported only by `engine_start.ts`. Today's three hosts become:
 
 ```js
@@ -634,7 +634,7 @@ const clhost = clHostRegister({
 await hostInit(parms, game, clhost);
 ```
 
-- **Only `src/app/render_browser.ts` imports the three.js implementation**, and
+- **Only `apps/web/src/render_browser.ts` imports the three.js implementation**, and
   only `engine_start.ts` imports it. `core/` defines the port and never imports
   three; the implementation lives in `src/render/` (moved there by 2F); `games/`
   reaches the renderer only through the port it is handed.
@@ -706,12 +706,12 @@ why. A game hands the engine two objects, and the engine hands the host a third:
   `clHostRegister`. It is engine code, not game code, and no `ClientHost`
   means a dedicated server.
 
-`src/core/game/game_module.ts` holds the game types (`GameModule`, `ProgsProfile`,
+`src/game-api/game_module.ts` holds the game types (`GameModule`, `ProgsProfile`,
 `RoomRules`, `ClientGame`, `ClientServices`, `GameClient`, `TempEntities`) and
 `GameContent`, what the engine must know of the content before a pak is mounted.
-`src/core/game/game_client.ts` declares no game type: it holds `gameClientState`,
+`src/host/game_client.ts` declares no game type: it holds `gameClientState`,
 where `clHostRegister` installs the game's client half.
-`src/core/host/client_host.ts` holds the `ClientHost` port and `clientHostState`.
+`src/host/client_port.ts` holds the `ClientHost` port and `clientHostState`.
 All three import only types, so any module can import them without joining a
 cycle.
 
@@ -864,7 +864,7 @@ What changed from the first sketch:
 - **`ProgsProfile` has four members and no type parameters.** The QuakeC field
   layout (`EntVars`, `GlobalVars`) is the engine's ABI, which every Quake
   mod shares, so it isn't the game's: the VM builds them itself, from
-  `src/core/server/progdefs.ts`. `unlinkEdict` and `reserveSignonSpace` became the
+  `src/vm/progdefs.ts`. `unlinkEdict` and `reserveSignonSpace` became the
   `svUnlinkEdict` and `svReserveSignonSpace` members of `server_context.ts`.
 - **`GameConstants` is gone.** The stats layout (`MAX_CL_STATS`, `STAT_*`) is
   core protocol (`engine_defs.ts`). The item bits stay in the game, behind
@@ -877,8 +877,8 @@ What changed from the first sketch:
 - **`createClient` moved off `GameModule` onto `ClientGame`**, so the dedicated
   server, which imports the `GameModule`, loads no client module.
 
-Both halves come from a table of games: `src/app/games.ts` has the server halves
-and `src/app/client_games.ts` the client halves, so the dedicated server loads
+Both halves come from a table of games: `src/games/registry.ts` has the server halves
+and `src/games/client_registry.ts` the client halves, so the dedicated server loads
 no client module. The entry points read the tables and name no game: once the
 paks are mounted, `chooseGame` (`games.ts`) reads the module's name from
 `icaro-module.txt`, and content without one gets `quake`. `headlessInit` takes a
@@ -897,7 +897,7 @@ Where each half goes at run time:
   `hostInit(parms, game, clhost)`, which sets `serverContext.game`, calls
   `cmdInit(game.defaultCfg)` and `prInit(game.progs)`, and passes it to
   `hostInitCommands`, which calls `game.initCommands()`.
-  `server/game_server.ts` never calls `hostInit`: its `Host_Init_Server` makes
+  `apps/room-server/game_server.ts` never calls `hostInit`: its `Host_Init_Server` makes
   the same calls with the game from `games.ts`.
 - **`ClientGame`**: the entry point passes it to `clHostRegister` as
   `platform.game`. `clHostRegister` calls `createClient(services)` once and
@@ -920,10 +920,10 @@ How the seams map:
 | G6: `clc_stringcmd` for `cmdForwardToServer`     | not `GameModule`: `cmdForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`                        |
 | G6: `net_main`, `net_loop` read `sv`, `svs`      | not `GameModule`: `server_context.ts` (2E)                                                                                                  |
 | protocol (`protocol-design.md` "Game profiles")  | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                             |
-| room rules                                       | `roomRules`, which `server/game_server.ts` reads; `menu_gameoptions.ts`, a game module itself, still imports `roomExitRuleValues` directly |
+| room rules                                       | `roomRules`, which `apps/room-server/game_server.ts` reads; `menu_gameoptions.ts`, a game module itself, still imports `roomExitRuleValues` directly |
 
 The Quake implementation, abridged (`src/games/quake/game.ts` and
-`src/games/quake/cl_game.ts`):
+`src/games/quake/client.ts`):
 
 ```js
 // src/games/quake/game.ts: loaded by every entry point
@@ -957,7 +957,7 @@ export const quakeClientGame = {
 };
 ```
 
-**The `ClientHost` port** (`src/core/host/client_host.ts`) is what the host,
+**The `ClientHost` port** (`src/host/client_port.ts`) is what the host,
 `host_cmd.ts` and `cmd.ts` call or read of the engine client:
 
 ```ts
@@ -994,12 +994,12 @@ export interface ClientHost {
 }
 ```
 
-- **`clHostRegister`** (`src/core/client/cl_host.ts`) makes it, after binding
+- **`clHostRegister`** (`src/client/client_setup.ts`) makes it, after binding
   the client to the renderer, the sound listener and the game's client half.
-- **`engine_start.ts` and `src/app/headless_host.ts` pass it** as `hostInit`'s
+- **`engine_start.ts` and `apps/headless/host.ts` pass it** as `hostInit`'s
   third argument, which `hostInit` stores in `clientHostState.host`. The host
   reads it from there and checks it for `null`.
-- **No `ClientHost` means a dedicated server.** `server/game_server.ts` calls
+- **No `ClientHost` means a dedicated server.** `apps/room-server/game_server.ts` calls
   neither `hostInit` nor `clHostRegister`, so `clientHostState.host` stays
   `null` and the dedicated server's import graph has no client module. In C a
   dedicated server has a `cls` whose state is `ca_dedicated`; here there is no
@@ -1010,7 +1010,7 @@ export interface ClientHost {
 **Sound stays injected, with types** (the plan's "Still injected, with a type"
 row):
 
-- **`SoundListener`** (`src/core/draw/render_port.ts`, 2.4), bound with
+- **`SoundListener`** (`src/platform/ports/render_port.ts`, 2.4), bound with
   `sSetListener` (`snd_dma.ts`). `clHostRegister` binds the client's
   `clListener` (`cl_frame.ts`); a host with no client leaves it `null`.
 - **`SoundCallbacks`** (`src/platform/ports/audio_port.ts`): `sSetCallbacks`
@@ -1020,7 +1020,7 @@ row):
   `getHostFrametime` is gone: the listener's `frametime` replaced it (2.8).
 
 **The stub game** (`tests/stub_game_test.js`) is Phase 4's acceptance test. It
-boots a dedicated server the way `server/game_server.ts`'s `Host_Init_Server`
+boots a dedicated server the way `apps/room-server/game_server.ts`'s `Host_Init_Server`
 does, minus the network and with no `ClientHost`, from a stub `GameModule` and
 no `src/games/` code. It loads the `start` map of Icaro's base
 (`docs/base-content.md`) with a `progs.dat` it builds in memory (core's field
@@ -1109,8 +1109,8 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 
 **2D: renderer behind the port.**
 
-- Add `src/core/draw/render_port.ts` with 2.1 to 2.4, and `createThreeRenderer` in an
-  existing renderer module (proposed: a new `src/render/three_renderer.ts` that 2F
+- Add `src/platform/ports/render_port.ts` with 2.1 to 2.4, and `createThreeRenderer` in an
+  existing renderer module (proposed: a new `src/render/renderer.ts` that 2F
   moves).
 - The client fills the frame and the sound listener; the renderer and sound read
   only the port types.
@@ -1160,7 +1160,7 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   gives `src/render/` its own layer: it may import `core/` and target-neutral
   `platform/`; `core/`, `platform/` and `games/` may not import it, it may not
   import `games/`, and no `server/` file may import it. Only
-  `src/app/render_browser.ts` does.
+  `apps/web/src/render_browser.ts` does.
 - Renames `server`, `sv_move` and `sv_send` (now in `src/core/server/`) to
   `.ts`. The other server files 2E touched stay `.js` until Phase 3 types them.
 

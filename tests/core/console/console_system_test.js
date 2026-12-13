@@ -6,19 +6,22 @@ import {
   key_message,
 } from "../../../src/platform/ports/input_port.ts";
 import { storageRegisterSettings } from "../../../src/platform/ports/storage_port.ts";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
-import { SizeBuf } from "../../../src/core/common/sizebuf.ts";
-import { ca_connected } from "../../../src/core/host/client_host.ts";
-import { gameClientState } from "../../../src/core/game/game_client.ts";
-import { createKeyState, keyState } from "../../../src/core/keys/key_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
+import { ca_connected } from "../../../src/host/client_port.ts";
+import { gameClientState } from "../../../src/host/game_client.ts";
+import {
+  createKeyState,
+  keyState,
+} from "../../../src/console/keys/key_state.ts";
 import {
   createKeyTables,
   keyLines,
   keyLineString,
-} from "../../../src/core/keys/key_tables.ts";
-import { ConsoleSystem } from "../../../src/core/console/console_system.ts";
-import { Cvar } from "../../../src/core/console/cvar_registry.ts";
-import { USER_FILE_PREFIX } from "../../../src/core/console/console_host.ts";
+} from "../../../src/console/keys/tables.ts";
+import { ConsoleSystem } from "../../../src/console/console_system.ts";
+import { Cvar } from "../../../src/console/cvar_registry.ts";
+import { USER_FILE_PREFIX } from "../../../src/console/console_host.ts";
 
 function writeEditLine(lines, state, text) {
   const row = lines[state.editLine];

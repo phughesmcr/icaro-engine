@@ -6,18 +6,18 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 
 const { headlessInit, headlessFrame } = await import(
-  "../../../src/app/headless_host.ts"
+  "../../../apps/headless/host.ts"
 );
-const { contentGame } = await import("../../../src/app/client_games.ts");
+const { contentGame } = await import("../../../src/games/client_registry.ts");
 const { clPlayDemoFromData } = await import(
-  "../../../src/core/client/cl_demo.ts"
+  "../../../src/client/net/demo.ts"
 );
 const { cl, cls, clEntities } = await import(
-  "../../../src/core/client/client.ts"
+  "../../../src/client/session.ts"
 );
-const { SIGNONS } = await import("../../../src/core/host/client_host.ts");
+const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { STAT_AMMO, STAT_HEALTH } = await import(
-  "../../../src/core/common/engine_defs.ts"
+  "../../../src/sim/engine_defs.ts"
 );
 
 await headlessInit(contentGame);

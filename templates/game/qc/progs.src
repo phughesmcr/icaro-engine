@@ -1,7 +1,7 @@
 ../build/progs.dat
 
-../../../base/qc/defs.qc
-../../../base/qc/world.qc
-../../../base/qc/client.qc
-../../../base/qc/triggers.qc
+../../../content/base/qc/defs.qc
+../../../content/base/qc/world.qc
+../../../content/base/qc/client.qc
+../../../content/base/qc/triggers.qc
 game.qc

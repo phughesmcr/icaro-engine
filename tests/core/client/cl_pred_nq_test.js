@@ -9,25 +9,22 @@ import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
-} from "../../../src/core/model/bspfile.ts";
-import {
-  msgBeginReading,
-  msgReadAngle16,
-  msgWriteAngle16,
-  szClear,
-} from "../../../src/core/common/common.ts";
+} from "../../../src/sim/model/bspfile.ts";
+import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg.ts";
+import { msgWriteAngle16 } from "../../../src/net/msg_io.ts";
+import { szClear } from "../../../src/net/sizebuf.ts";
 import {
   angleVectors,
   dotProduct,
   vec3Origin,
-} from "../../../src/core/common/mathlib.ts";
-import { Edict } from "../../../src/core/progs/progs.ts";
-import { svRecursiveHullCheck, Trace } from "../../../src/core/server/world.ts";
+} from "../../../src/sim/mathlib.ts";
+import { Edict } from "../../../src/vm/progs.ts";
+import { svRecursiveHullCheck, Trace } from "../../../src/server/world.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
-} from "../../../src/core/common/phys_cvars.ts";
+} from "../../../src/sim/phys_cvars.ts";
 import {
   pm_bunnyspeedcap,
   sv_edgefriction,
@@ -39,33 +36,26 @@ import {
   svCheckVelocity,
   svCheckWater,
   svWalkMove,
-} from "../../../src/core/server/sv_phys.ts";
-import { svClientThink } from "../../../src/core/server/sv_user.ts";
-import {
-  SOLID_BSP,
-  SOLID_SLIDEBOX,
-} from "../../../src/core/common/engine_defs.ts";
+} from "../../../src/server/sv_phys.ts";
+import { svClientThink } from "../../../src/server/player.ts";
+import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/engine_defs.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
   FL_WATERJUMP,
   MOVETYPE_WALK,
   sv,
-} from "../../../src/core/server/server.ts";
+} from "../../../src/host/server_defs.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
-import {
-  movevars,
-  pmInitBoxHull,
-  pmove,
-} from "../../../src/core/client/pmove.ts";
+import { movevars, pmInitBoxHull, pmove } from "../../../src/sim/pmove.ts";
 import {
   cl_nqpmove,
   clPredictUsercmd,
   clQuantizeAngle,
   PlayerState,
-} from "../../../src/core/client/cl_pred.ts";
-import { hostState, hostTiming } from "../../../src/core/host/host_state.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+} from "../../../src/client/predict/cl_pred.ts";
+import { hostState, hostTiming } from "../../../src/host/host_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 
 // Synthetic map, in world units:
 //   - floor top at z = 0 for x < 64, lower floor at z = -200 beyond (a ledge)

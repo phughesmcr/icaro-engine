@@ -4,26 +4,26 @@
 import { assert, assertEqual } from "../../../support/assert.js";
 import { TC_BindClient } from "../../../support/client_bind.js";
 
-const keys = await import("../../../../src/core/keys/keys.ts");
+const keys = await import("../../../../src/console/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 const { keybindings, keyStringToKeynum } = await import(
-  "../../../../src/core/keys/key_tables.ts"
+  "../../../../src/console/keys/tables.ts"
 );
-const cmd = await import("../../../../src/core/console/cmd.ts");
-const state = await import("../../../../src/games/shared/menu/menu_state.ts");
+const cmd = await import("../../../../src/console/cmd.ts");
+const state = await import("../../../../src/ui/menu/menu_state.ts");
 const dispatch = await import(
-  "../../../../src/games/shared/menu/menu_dispatch.ts"
+  "../../../../src/ui/menu/dispatch.ts"
 );
 const options = await import(
-  "../../../../src/games/shared/menu/menu_options.ts"
+  "../../../../src/ui/menu/options.ts"
 );
-const menuKeys = await import("../../../../src/games/shared/menu/menu_keys.ts");
-const save = await import("../../../../src/games/shared/menu/menu_save.ts");
+const menuKeys = await import("../../../../src/ui/menu/keys.ts");
+const save = await import("../../../../src/ui/menu/save.ts");
 const multiplayer = await import(
-  "../../../../src/games/shared/menu/menu_multiplayer.ts"
+  "../../../../src/ui/menu/multiplayer.ts"
 );
 const gameoptions = await import(
-  "../../../../src/games/shared/menu/menu_gameoptions.ts"
+  "../../../../src/ui/menu/gameoptions.ts"
 );
 
 cmd.cbufInit();

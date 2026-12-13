@@ -1,22 +1,22 @@
 import { assertEqual, assertNear, assertThrows } from "../support/assert.js";
-import { rState } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/render_state.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
 // rLightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
 // raised retry start), and water turbulence that stops with cl.time.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
-const gl_surf_anim = await import("../../src/render/gl_surf_anim.ts");
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_surf_anim = await import("../../src/render/surface_anim.ts");
 
 await import("../../src/render/gl_rmain.ts");
-const mod_types = await import("../../src/core/model/mod_types.ts");
-const model_mod = await import("../../src/core/model/model.ts");
-const gl_rlight = await import("../../src/render/gl_rlight.ts");
-const glquake = await import("../../src/render/glquake.ts");
-const bspfile = await import("../../src/core/model/bspfile.ts");
-const { cl } = await import("../../src/core/client/client.ts");
-const { comAddPack } = await import("../../src/core/pak/pak.ts");
+const mod_types = await import("../../src/sim/model/types.ts");
+const model_mod = await import("../../src/sim/model/load.ts");
+const gl_rlight = await import("../../src/render/dynamic_light.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const bspfile = await import("../../src/sim/model/bspfile.ts");
+const { cl } = await import("../../src/client/session.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
@@ -119,9 +119,7 @@ function buildBspWithTexture(width, height) {
 }
 
 Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
-  const { conSetPrintFunctions } = await import(
-    "../../src/core/common/common.ts"
-  );
+  const { conSetPrintFunctions } = await import("../../src/console/print.ts");
   // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: Con_Warning, after
   // the zero size check, so a zero sized texture gets only that message.
   const printed = [];
@@ -310,7 +308,7 @@ Deno.test("R_LightPoint ofs starts the trace above the point", () => {
 // Water turbulence clock
 
 Deno.test("water turbulence follows cl.time, so it stops while paused", async () => {
-  const { glGetTurbTime } = await import("../../src/render/gl_materials.ts");
+  const { glGetTurbTime } = await import("../../src/render/materials.ts");
   const THREE = await import("three");
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();

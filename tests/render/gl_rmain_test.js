@@ -3,40 +3,38 @@
 import { assertEqual, assertNear } from "../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
-const glquake = await import("../../src/render/glquake.ts");
-const chase = await import("../../src/core/client/chase.ts");
-const cvar = await import("../../src/core/console/cvar.ts");
-const { cl, clDlights } = await import("../../src/core/client/client.ts");
-const { MAX_DLIGHTS } = await import("../../src/core/common/engine_defs.ts");
-const view = await import("../../src/core/client/view.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const chase = await import("../../src/client/view/chase.ts");
+const cvar = await import("../../src/console/cvar.ts");
+const { cl, clDlights } = await import("../../src/client/session.ts");
+const { MAX_DLIGHTS } = await import("../../src/sim/engine_defs.ts");
+const view = await import("../../src/client/view/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.js");
 const { gameClientState } = await import(
-  "../../src/core/game/game_client.ts"
+  "../../src/host/game_client.ts"
 );
-const { createQuakeClient } = await import("../../src/games/quake/cl_game.ts");
+const { createQuakeClient } = await import("../../src/games/quake/client.ts");
 TR_BindClient();
-const { rAvertexNormalDots } = await import("../../src/render/anorm_dots.ts");
+const { rAvertexNormalDots } = await import("../../src/render/normal_dots.ts");
 const { vectorSubtract, vectorLength } = await import(
-  "../../src/core/common/mathlib.ts"
+  "../../src/sim/mathlib.ts"
 );
-const gl_rlight = await import("../../src/render/gl_rlight.ts");
+const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const THREE = await import("three");
-const types_mod = await import("../../src/core/model/mod_types.ts");
+const types_mod = await import("../../src/sim/model/types.ts");
 const { rOrigin, rRefdef, r_waterwarp, vpn, vright, vup } = await import(
-  "../../src/core/draw/render.ts"
+  "../../src/render/frontend/refresh.ts"
 );
-const { rBound } = await import("../../src/core/draw/r_bind.ts");
-const { rState } = await import("../../src/render/r_state.ts");
-const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
+const { rBound } = await import("../../src/platform/ports/scene_bind.ts");
+const { rState } = await import("../../src/render/render_state.ts");
+const gl_rmisc = await import("../../src/render/startup.ts");
 const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
-  "../../src/core/model/bspfile.ts"
+  "../../src/sim/model/bspfile.ts"
 );
-const { conSetPrintFunctions } = await import(
-  "../../src/core/common/common.ts"
-);
+const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
   let registered = cvar.cvarFindVar("chase_active");
@@ -861,7 +859,7 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
 
   const { vidState } = await import("../../src/platform/vid_state.ts");
   const { rPostprocessBeginView, rPostprocessEndView } = await import(
-    "../../src/render/gl_postprocess.ts"
+    "../../src/render/post_process.ts"
   );
   const calls = [];
   const fake = {

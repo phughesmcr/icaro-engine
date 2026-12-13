@@ -26,7 +26,7 @@
 //   ?scale=<n>           the 3D view's render scale (vid.ts)
 //   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
 //                        check in URLCFG_CVARS, for this page load only:
-//                        src/app/main.ts sets it with cvarSetTransient, so it is
+//                        apps/web/src/main.ts sets it with cvarSetTransient, so it is
 //                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
@@ -102,7 +102,7 @@ interface URLCfgDirs {
  * base (docs/base-content.md), static/icaro/id1/pak0.pak. Game-specific bases
  * (rerelease, librequake) come from productsGet().baseDirs. Without any of
  * them (?base=id1), id1's paks are static/pak*.pak and game directories are
- * static/<game>. The intro page (src/platform/browser/intro.ts) picks the base
+ * static/<game>. The intro page (apps/web/src/intro.ts) picks the base
  * when the URL doesn't.
  */
 export const URLCFG_BASE_DIRS: Readonly<Record<string, string>> = Object.freeze(
@@ -457,7 +457,7 @@ export function urlCfgRenderer(params: URLSearchParams): string | null {
 /**
  * What a ?game= value (null when absent) asks for: { dir, mission } as
  * urlCfgParse's game, or null when it is absent or not a name a link may
- * use. The intro page (src/platform/browser/intro.ts) reads ?game= through this
+ * use. The intro page (apps/web/src/intro.ts) reads ?game= through this
  * too.
  */
 export function urlCfgGame(gameArg: string | null): URLCfgGameArg | null {
@@ -492,7 +492,7 @@ export function urlCfgGames(params: URLSearchParams): URLCfgGameArg[] {
 
 /**
  * Not in Quake. The search string a page built for a fork's game directory
- * starts with (game: the name web/build/bundle.js Client_GamePage
+ * starts with (game: the name tools/client-build/bundle.js Client_GamePage
  * writes into its <meta name="icaro-game">, null for none): search with
  * ?base=icaro&game=<game> added when it names neither a base nor a game, so a
  * bare visit, a ?map= or a ?room= link plays that game; null when search
@@ -653,7 +653,7 @@ export function urlCfgParse(search: string | URLSearchParams): URLCfgConfig {
 /**
  * The command line urlCfgParse's result stands for, as comInitArgv takes
  * it: [] when there is nothing to pass, otherwise "quake" and the flags.
- * withGame false leaves ?game= out (src/app/main.ts: the link asked for a pack of
+ * withGame false leaves ?game= out (apps/web/src/main.ts: the link asked for a pack of
  * id's data that this browser doesn't have, so LibreQuake plays without it).
  */
 export function urlCfgArgv(
@@ -742,7 +742,7 @@ export function urlCfgGameSwitchSearch(
   }
   const renderer = urlCfgRenderer(old);
   if (renderer !== null) out.set("renderer", renderer);
-  if (old.get("sw") === "off") out.set("sw", "off"); // src/app/main.ts swRegister
+  if (old.get("sw") === "off") out.set("sw", "off"); // apps/web/src/main.ts swRegister
   for (const [name, value] of cfg.cvars) out.set("cfg." + name, value);
 
   return "?" + out.toString();

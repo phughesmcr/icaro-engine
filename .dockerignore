@@ -1,4 +1,4 @@
-# Build context for server/Dockerfile (the game-room image). A second guard
+# Build context for apps/room-server/Dockerfile (the game-room image). A second guard
 # behind the Dockerfile's COPY allowlist: exclude everything, re-include only
 # the allowlist, then drop secrets and every .pak. The context holds no game
 # data: the Dockerfile fetches LibreQuake itself. Registered and rerelease data
@@ -6,16 +6,15 @@
 *
 !deno.json
 !deno.lock
-!server/
+!apps/room-server/
 !src/
-!gamedata/
-gamedata/tests/
+!tools/fetch_data.js
 # The Vite dev and preview servers' file policy; the room server never loads it.
-gamedata/serve_files.ts
-server/tests/
+src/platform/deno/serve_files.ts
+apps/room-server/tests/
 
 # TLS files and env files, even inside the allowlisted directories
-# (server/README.md generates server/cert.pem and server/key.pem).
+# (apps/room-server/README.md generates server/cert.pem and server/key.pem).
 **/*.pem
 **/*.key
 **/*.crt

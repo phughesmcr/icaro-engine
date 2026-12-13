@@ -23,7 +23,7 @@ import {
   prCloseFiles,
   prFilesSetFolder,
   prFixFileName,
-} from "../../../src/core/server/pr_files.ts";
+} from "../../../src/vm/builtins/files.ts";
 import {
   pfGetgamedirinfo,
   pfSearchBegin,
@@ -34,26 +34,19 @@ import {
   pfSearchGetfilesize,
   pfSearchGetsize,
   pfWhichpack,
-} from "../../../src/core/server/pr_search.ts";
-import { comAddVirtualFile } from "../../../src/core/pak/pak.ts";
-import {
-  pfBufCreate,
-  pfBufGetsize,
-} from "../../../src/core/progs/pr_strbuf.ts";
-import {
-  OFS_PARM0,
-  OFS_PARM1,
-  OFS_RETURN,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/builtins/search.ts";
+import { comAddVirtualFile } from "../../../src/fs/game_files.ts";
+import { pfBufCreate, pfBufGetsize } from "../../../src/vm/string_buffer.ts";
+import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prGetString,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/core/progs/progs.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { USER_FILE_PREFIX } from "../../../src/core/console/console_host.ts";
+} from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { USER_FILE_PREFIX } from "../../../src/console/console_host.ts";
 
 const READ = 0, APPEND = 1, WRITE = 2;
 

@@ -1,11 +1,11 @@
 // Sets up a git worktree of this repository to run, test and browser-check it:
 // `deno task worktree-setup`, from the worktree's root. Idempotent.
 //
-// - Links the main checkout's gitignored `server/*.pem` into the worktree.
+// - Links the main checkout's gitignored `apps/room-server/*.pem` into the worktree.
 //   Every link is checked against this worktree's .gitignore and removed if git
 //   would track it. Game data is not linked: it lives outside the repository,
 //   in the data folder every checkout reads ($ICARO_DATA, else ~/.quake;
-//   gamedata/data_dir.ts), so a worktree needs nothing copied for it.
+//   src/platform/deno/data_dir.ts), so a worktree needs nothing copied for it.
 // - Runs `deno install` so Vite and Playwright land in this worktree's
 //   node_modules. Not a link and not a copy of the main checkout: Deno
 //   resolves a linked node_modules to the main checkout's path, outside this
@@ -52,15 +52,15 @@ async function exists(path) {
 
 /**
  * Picks the entries to link from `git ls-files --others --ignored
- * --exclude-standard --directory -- server` run in the main checkout: each
- * `server/*.pem`.
+ * --exclude-standard --directory -- apps/room-server` run in the main checkout: each
+ * `apps/room-server/*.pem`.
  */
 export function selectLinkEntries(lines) {
   const out = [];
   for (const raw of lines) {
     const line = raw.trim().replace(/\/$/, "");
     if (line === "") continue;
-    if (/^server\/[^/]+\.pem$/.test(line)) out.push(line);
+    if (/^apps\/room-server\/[^/]+\.pem$/.test(line)) out.push(line);
   }
   return out;
 }
@@ -86,7 +86,7 @@ async function main() {
     "--exclude-standard",
     "--directory",
     "--",
-    "server",
+    "apps/room-server",
   ], mainRoot);
   let linked = 0;
   for (const entry of selectLinkEntries(listed.split("\n"))) {

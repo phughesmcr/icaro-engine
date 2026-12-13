@@ -37,7 +37,7 @@ import {
   d2dSetClip,
   d2dSetScale,
   d2dWriteImage,
-} from "../../../src/core/draw/draw2d.ts";
+} from "../../../src/ui/draw2d.ts";
 
 function batch(n) {
   const o = n * D2D_BATCH_INTS;

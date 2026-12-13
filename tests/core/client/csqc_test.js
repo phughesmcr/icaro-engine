@@ -13,9 +13,9 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
-} from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+} from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 import { TC_BindClient } from "../../support/client_bind.js";
@@ -23,7 +23,7 @@ import {
   csdlForget,
   csdlPhase,
   csdlStart,
-} from "../../../src/core/client/cl_csdownload.ts";
+} from "../../../src/client/net/csprogs_download.ts";
 import {
   csprogsCachePort,
   csprogsCacheRegister,
@@ -43,7 +43,7 @@ import {
   clShutdownCSProgs,
   clUpdateCSQCView,
   csqcIsDownloaded,
-} from "../../../src/core/client/cl_csqc.ts";
+} from "../../../src/client/csqc/cl_csqc.ts";
 import {
   csqcViewScale,
   VF_DRAWCROSSHAIR,
@@ -53,24 +53,21 @@ import {
   VF_SIZE,
   VF_SKYROOM_CAMERA,
   VF_VIEWPORT,
-} from "../../../src/core/client/cl_csqc_view.ts";
+} from "../../../src/client/csqc/view.ts";
 import {
   csqcTargetClear,
   VF_RT_DESTCOLOUR0,
-} from "../../../src/core/client/cl_csqc_target.ts";
-import {
-  drawCachePicQC,
-  PICFLAG_NOLOAD,
-} from "../../../src/core/draw/gl_draw.ts";
+} from "../../../src/client/csqc/target.ts";
+import { drawCachePicQC, PICFLAG_NOLOAD } from "../../../src/ui/draw.ts";
 import {
   csqcSkinCount,
   csqcSkinOf,
   SKIN_RGB,
-} from "../../../src/core/client/cl_csqc_skin.ts";
-import { SIGNONS } from "../../../src/core/host/client_host.ts";
-import { rRefdef } from "../../../src/core/draw/render.ts";
-import { cl, cls } from "../../../src/core/client/client.ts";
-import { comBlockChecksum } from "../../../src/core/common/mdfour.ts";
+} from "../../../src/client/csqc/skin.ts";
+import { SIGNONS } from "../../../src/host/client_port.ts";
+import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { comBlockChecksum } from "../../../src/util/mdfour.ts";
 import {
   clc_icaro_ext,
   clc_stringcmd,
@@ -87,25 +84,26 @@ import {
   svc_updatename,
   svcdp_csqcentities,
   svcfte_cgamepacket,
-} from "../../../src/core/common/protocol_defs.ts";
-import { clFte } from "../../../src/core/client/cl_fte.ts";
-import { msgBeginReading } from "../../../src/core/common/common.ts";
-import { ca_connected } from "../../../src/core/host/client_host.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
+} from "../../../src/net/protocol/protocol_defs.ts";
+import { clFte } from "../../../src/client/net/fte.ts";
+import { msgBeginReading, msgReadByte } from "../../../src/net/msg.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
+import { ca_connected } from "../../../src/host/client_port.ts";
+import { clState } from "../../../src/client/client_state.ts";
 import {
   csqcLocNearest,
   csqcLocParse,
-} from "../../../src/core/client/cl_csqc_loc.ts";
-import { csqcInput } from "../../../src/core/client/cl_csqc_input.ts";
-import { prPtrGetU8 } from "../../../src/core/progs/pr_pointer.ts";
+} from "../../../src/client/csqc/location.ts";
+import { csqcInput } from "../../../src/client/csqc/input.ts";
+import { prPtrGetU8 } from "../../../src/vm/pointer.ts";
 
-import { csqcHostcacheSetSource } from "../../../src/core/client/cl_csqc_hostcache.ts";
-import { clFrame } from "../../../src/core/client/cl_frame.ts";
+import { csqcHostcacheSetSource } from "../../../src/client/csqc/host_cache.ts";
+import { clFrame } from "../../../src/client/frame.ts";
 import {
   clGetFrame,
   clResetPrediction,
   clStoreCommand,
-} from "../../../src/core/client/cl_pred.ts";
+} from "../../../src/client/predict/cl_pred.ts";
 import { shellPort } from "../../../src/platform/ports/shell_port.ts";
 import {
   csqcFontClear,
@@ -114,60 +112,59 @@ import {
   csqcFontLoad,
   csqcFontSetBackend,
   csqcFontWidth,
-} from "../../../src/core/client/cl_csqc_font.ts";
-import { d2dBeginFrame } from "../../../src/core/draw/draw2d.ts";
+} from "../../../src/client/csqc/font.ts";
+import { d2dBeginFrame } from "../../../src/ui/draw2d.ts";
 import {
   clClearStuffText,
   clIcaro,
   clParseStuffText,
   clSetProtocol,
-} from "../../../src/core/client/cl_parse.ts";
+} from "../../../src/client/net/cl_parse.ts";
 import {
   cbufExecute,
   cbufIsEmpty,
   cmdExecuteString,
   cmdFindCommand,
-} from "../../../src/core/console/cmd.ts";
-import { cmdState, srcCommand } from "../../../src/core/console/cmd_state.ts";
+} from "../../../src/console/cmd.ts";
+import { cmdState, srcCommand } from "../../../src/console/cmd_state.ts";
 import {
   cvarFindVar,
   cvarRestoreServerChanges,
   cvarSet,
   cvarVariableString,
-} from "../../../src/core/console/cvar.ts";
-import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { Client, sv, svs } from "../../../src/core/server/server.ts";
+} from "../../../src/console/cvar.ts";
+import { conSetAgentHook } from "../../../src/console/console.ts";
+import { Client, sv, svs } from "../../../src/host/server_defs.ts";
 import {
   svCsqcActive,
   svCsqcSnapshot,
   svCsqcWriteEntities,
-} from "../../../src/core/server/sv_csqc.ts";
+} from "../../../src/server/csqc.ts";
 import {
   svExecuteUserCommand,
   svReadQcRequest,
-} from "../../../src/core/server/sv_user.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/server/player.ts";
+import { serverContext } from "../../../src/host/services.ts";
 import {
   prAllocEdicts,
   prExtfields,
   prLoadProgs,
-} from "../../../src/core/progs/pr_edict.ts";
-import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
-import { prProfile, prSetStringsData } from "../../../src/core/progs/progs.ts";
-import { msgReadByte, SizeBuf } from "../../../src/core/common/common.ts";
-import { comAddVirtualFile, comLoadFile } from "../../../src/core/pak/pak.ts";
+} from "../../../src/vm/edict.ts";
+import { prInitBuiltins } from "../../../src/server/builtins/pr_cmds.ts";
+import { prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
+import { comAddVirtualFile, comLoadFile } from "../../../src/fs/game_files.ts";
 import {
   pr_checkextension,
   prClientQcextensions,
   prQcextensions,
-} from "../../../src/core/progs/pr_builtins.ts";
-import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
-import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
-import { netMessage } from "../../../src/platform/net/net_framing.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts";
-import { clParseServerMessage } from "../../../src/core/client/cl_parse.ts";
-import { edFree } from "../../../src/core/progs/pr_edict.ts";
-import { prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/pr_builtins.ts";
+import { clQcvm, qcvm, svQcvm } from "../../../src/vm/progs_state.ts";
+import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
+import { netMessage } from "../../../src/net/framing.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
+import { clParseServerMessage } from "../../../src/client/net/cl_parse.ts";
+import { edFree } from "../../../src/vm/edict.ts";
+import { prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 import {
   K_ALT,
   K_ESCAPE,
@@ -185,15 +182,15 @@ import {
   keyKeynumToString,
   keyLayerMaps,
   keyLayers,
-} from "../../../src/core/keys/key_tables.ts";
-import { keyEvent } from "../../../src/core/keys/keys.ts";
+} from "../../../src/console/keys/tables.ts";
+import { keyEvent } from "../../../src/console/keys/keys.ts";
 import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
-} from "../../../src/core/draw/gl_draw.ts";
+} from "../../../src/ui/draw.ts";
 import { inputPort } from "../../../src/platform/ports/input_port.ts";
-import { inAttack } from "../../../src/core/client/cl_input.ts";
-import { keyState } from "../../../src/core/keys/key_state.ts";
+import { inAttack } from "../../../src/client/input.ts";
+import { keyState } from "../../../src/console/keys/key_state.ts";
 import {
   ev_float,
   ev_function,
@@ -210,25 +207,22 @@ import {
   OP_STORE_F,
   OP_STORE_S,
   OP_STORE_V,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   sbarDraw,
   sbarGetFootprint,
   sbarIntermissionOverlay,
-} from "../../../src/games/quake/sbar.ts";
+} from "../../../src/games/quake/status_bar.ts";
 import {
   scrHudLayoutChanged,
   scrHudLines,
-} from "../../../src/games/quake/gl_screen_hud.ts";
-import { sbarState } from "../../../src/games/quake/sbar_state.ts";
-import { STAT_HEALTH } from "../../../src/games/quake/quakedef.ts";
+} from "../../../src/games/quake/status_hud.ts";
+import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
+import { STAT_HEALTH } from "../../../src/games/quake/constants.ts";
 import { withWorkletSound } from "../../support/fake_audio.js";
-import { csqcListener } from "../../../src/core/client/cl_csqc_fx.ts";
-import {
-  sReverbPicked,
-  sReverbSelect,
-} from "../../../src/core/sound/snd_reverb.ts";
-import { sStreamQueued } from "../../../src/core/sound/snd_stream.ts";
+import { csqcListener } from "../../../src/client/csqc/effects.ts";
+import { sReverbPicked, sReverbSelect } from "../../../src/audio/reverb.ts";
+import { sStreamQueued } from "../../../src/audio/stream.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
@@ -3922,10 +3916,10 @@ Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin gi
 
 async function withPacketConnection(fn) {
   const { prAppendString } = await import(
-    "../../../src/core/progs/progs.ts"
+    "../../../src/vm/progs.ts"
   );
   const { hostTiming } = await import(
-    "../../../src/core/host/host_state.ts"
+    "../../../src/host/host_state.ts"
   );
   const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon];
   const realtime = hostTiming.realtime;

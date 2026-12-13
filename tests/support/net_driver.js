@@ -3,22 +3,22 @@
 // and teardown stay with its tests.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/world_surfaces.ts");
 
-export const netMain = await import("../../src/core/net/net_main.ts");
-export const net = await import("../../src/core/net/net.ts");
-const net_framing = await import("../../src/platform/net/net_framing.ts");
+export const netMain = await import("../../src/net/net_main.ts");
+export const net = await import("../../src/net/socket.ts");
+const net_framing = await import("../../src/net/framing.ts");
 export const netFraming = await import(
-  "../../src/platform/net/net_framing.ts"
+  "../../src/net/framing.ts"
 );
-export const netQsocket = await import("../../src/core/net/net_qsocket.ts");
-export const { netState } = await import("../../src/core/net/net_state.ts");
-export const { svs } = await import("../../src/core/server/server.ts");
+export const netQsocket = await import("../../src/net/socket_pool.ts");
+export const { netState } = await import("../../src/net/globals.ts");
+export const { svs } = await import("../../src/host/server_defs.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.js");
 const { useSockets } = await import("./net_sockets.js");
 
 export const { netMessage } = await import(
-  "../../src/platform/net/net_framing.ts"
+  "../../src/net/framing.ts"
 );
 
 export function message(bytes) {

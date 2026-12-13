@@ -4,7 +4,7 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../../src/core/model/bspfile.ts";
+} from "../../../src/sim/model/bspfile.ts";
 import {
   inLadder,
   svClearWorld,
@@ -16,11 +16,11 @@ import {
   svMove,
   svRecursiveHullCheck,
   Trace,
-} from "../../../src/core/server/world.ts";
-import { World } from "../../../src/core/server/world_state.ts";
-import { OP_CALL0, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
-import { edFree, prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
-import { prSetStatements } from "../../../src/core/progs/progs.ts";
+} from "../../../src/server/world.ts";
+import { World } from "../../../src/sim/world_state.ts";
+import { OP_CALL0, OP_DONE } from "../../../src/vm/opcodes.ts";
+import { edFree, prAllocEdicts } from "../../../src/vm/edict.ts";
+import { prSetStatements } from "../../../src/vm/progs.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -29,15 +29,15 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../../../src/core/common/engine_defs.ts";
+} from "../../../src/sim/engine_defs.ts";
 import {
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
   sv,
   svs,
-} from "../../../src/core/server/server.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
-import { qcvm } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/host/server_defs.ts";
+import { serverContext } from "../../../src/host/services.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
   const nodeCount = 64;

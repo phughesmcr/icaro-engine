@@ -1,23 +1,20 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
-import { cl, clEntities } from "../../../src/core/client/client.ts";
+import { cl, clEntities } from "../../../src/client/session.ts";
 import {
   particles,
   pscriptClearParticles,
   pscriptParseParticleEffectFile,
   pscriptRunEffect,
   r_particledesc,
-} from "../../../src/core/client/part_script.ts";
+} from "../../../src/fx/particle_script.ts";
 import {
   r_part_rain,
   r_part_rain_quantity,
   runSurfaceEmitters,
-} from "../../../src/core/client/part_surface.ts";
-import { Entity } from "../../../src/core/common/engine_defs.ts";
-import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
-import {
-  mod_brush,
-  SURF_PLANEBACK,
-} from "../../../src/core/model/mod_types.ts";
+} from "../../../src/fx/surface.ts";
+import { Entity } from "../../../src/sim/engine_defs.ts";
+import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
+import { mod_brush, SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
 
 const CONFIG = `
 r_part tex_sky1

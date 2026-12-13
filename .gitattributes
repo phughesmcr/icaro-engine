@@ -1,11 +1,11 @@
 * text=auto eol=lf
-# Published library builds, hash-checked (static/vendor/README.md)
-static/vendor/** -text
+# Published library builds, hash-checked (vendor/README.md)
+vendor/** -text
 *.pak binary
 *.bsp binary
 *.png binary
 # Icaro's base content: bytes go into a pak with a pinned SHA-256
-base/** -text
-# Compiled from base/qc/ by deno task base-qc
-base/qc/progs.dat binary
+content/base/** -text
+# Compiled from content/base/qc/ by deno task base-qc
+content/base/qc/progs.dat binary
 *.dem binary

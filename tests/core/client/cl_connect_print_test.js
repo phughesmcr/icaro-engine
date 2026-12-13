@@ -2,26 +2,26 @@
 // clEstablishConnection (cl_main.ts) is its only source here.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
-const common = await import("../../../src/core/common/common.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const zone = await import("../../../src/core/common/zone.ts");
-const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+const common = await import("../../../src/console/print.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const zone = await import("../../../src/console/memory_init.ts");
+const host_cmd = await import("../../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const netMain = await import("../../../src/core/net/net_main.ts");
+const netMain = await import("../../../src/net/net_main.ts");
 const { netRegisterBrowserTransports } = await import(
-  "../../../src/app/net_browser.ts"
+  "../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const { cls } = await import("../../../src/core/client/client.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const { cls } = await import("../../../src/client/session.ts");
 const { ca_disconnected } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
 const { clDisconnect, clEstablishConnection } = await import(
-  "../../../src/core/client/cl_main.ts"
+  "../../../src/client/cl_main.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 

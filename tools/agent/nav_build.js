@@ -1,6 +1,6 @@
-// Builds navigation graphs (src/core/agent/nav.ts) for maps in the
+// Builds navigation graphs (apps/headless/agent/walk_grid.ts) for maps in the
 // repository's data
-// (gamedata/game_data.ts) and prints node and link counts and build times.
+// (src/platform/deno/game_data.ts) and prints node and link counts and build times.
 //
 //   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE tools/agent/nav_build.js [-maps a,b] [-grid 32] [-runs N]
 //       [-json out_dir] [-skill 1] [-deathmatch]
@@ -18,11 +18,11 @@ import {
   comEnsureFile,
   comListFiles,
   comSetLooseFileBasePaths,
-} from "../../src/core/pak/pak.ts";
-import { comInitArgv } from "../../src/core/common/common.ts";
-import { memoryInit } from "../../src/core/common/zone.ts";
-import { modSetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
-import { modForName, modInit } from "../../src/core/model/model.ts";
+} from "../../src/fs/game_files.ts";
+import { comInitArgv } from "../../src/console/args.ts";
+import { memoryInit } from "../../src/console/memory_init.ts";
+import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
+import { modForName, modInit } from "../../src/sim/model/load.ts";
 import {
   NAV_LINK_DOOR,
   NAV_LINK_DROP,
@@ -31,9 +31,9 @@ import {
   NAV_NODE_EXIT,
   navBuild,
   navComponents,
-} from "../../src/core/agent/nav.ts";
+} from "../../apps/headless/agent/walk_grid.ts";
 import { arg, median } from "../bench/args.js";
-import { GD_ID1_DIR, GD_PAK_PATH } from "../../gamedata/game_data.ts";
+import { GD_ID1_DIR, GD_PAK_PATH } from "../../src/platform/deno/game_data.ts";
 
 const args = Deno.args;
 const RUNS = Math.max(1, Number(arg("-runs", "1")));

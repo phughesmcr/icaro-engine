@@ -5,38 +5,40 @@
 // runs headless, with a fake audio context where a sound is heard.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/core/client/cl_csqc.ts";
+} from "../../../src/client/csqc/cl_csqc.ts";
 import {
   csqcLightsUpdate,
   csqcListener,
-} from "../../../src/core/client/cl_csqc_fx.ts";
+} from "../../../src/client/csqc/effects.ts";
 import {
   cl,
   clDlights,
   clLightstyle,
   cls,
-} from "../../../src/core/client/client.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
-import { clParticles } from "../../../src/core/client/cl_frame.ts";
+} from "../../../src/client/session.ts";
+import { clState } from "../../../src/client/client_state.ts";
+import { clParticles } from "../../../src/client/frame.ts";
 import {
   clIcaro,
   clParseStartSoundPacket,
-} from "../../../src/core/client/cl_parse.ts";
-import { PROTOCOL_VERSION } from "../../../src/core/common/protocol_defs.ts";
-import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
-import { channels, SND_SPEED } from "../../../src/core/sound/sound.ts";
-import { sPrecacheSound } from "../../../src/core/sound/snd_dma.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts";
-import * as common from "../../../src/core/common/common.ts";
+} from "../../../src/client/net/cl_parse.ts";
+import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
+import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
+import { channels, SND_SPEED } from "../../../src/audio/channels.ts";
+import { sPrecacheSound } from "../../../src/audio/output.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
+import * as sizebuf from "../../../src/net/sizebuf.ts";
+import * as msgIo from "../../../src/net/msg_io.ts";
+import * as msg from "../../../src/net/msg.ts";
 import {
   OFS_PARM0,
   OFS_PARM3,
@@ -44,7 +46,7 @@ import {
   OP_DONE,
   OP_RETURN,
   OP_STORE_F,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prGetString,
@@ -53,8 +55,8 @@ import {
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-} from "../../../src/core/progs/progs.ts";
-import { clQcvm, prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs.ts";
+import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
 await headlessMap(GD_BASE_MAPS.hub);
@@ -486,16 +488,16 @@ Deno.test("CSQC_Event_Sound gets a server's sound with its volume 0 to 255, and 
       const sfx = sPrecacheSound("fx/shot.wav");
       const saved = [cl.soundPrecache[200], msgState.netMessage];
       cl.soundPrecache[200] = sfx;
-      const sb = new common.SizeBuf();
-      common.szAlloc(sb, 64);
+      const sb = new sizebuf.SizeBuf();
+      sizebuf.szAlloc(sb, 64);
       try {
         msgState.netMessage = sb;
-        common.msgWriteByte(sb, 1); // SND_VOLUME
-        common.msgWriteByte(sb, 180);
-        common.msgWriteShort(sb, (5 << 3) | 2); // entity 5, channel 2
-        common.msgWriteByte(sb, 200);
-        for (const v of [1, 2, 3]) common.msgWriteCoord(sb, v);
-        common.msgBeginReading();
+        msgIo.msgWriteByte(sb, 1); // SND_VOLUME
+        msgIo.msgWriteByte(sb, 180);
+        msgIo.msgWriteShort(sb, (5 << 3) | 2); // entity 5, channel 2
+        msgIo.msgWriteByte(sb, 200);
+        for (const v of [1, 2, 3]) msgIo.msgWriteCoord(sb, v);
+        msg.msgBeginReading();
         assert(clState.csqcEventSound !== null, "the hook is installed");
         clParseStartSoundPacket();
         assertEqual(program.gotVolume(), 180, "the wire's byte");

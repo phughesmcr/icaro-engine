@@ -8,7 +8,7 @@ import {
   webMcpRegistered,
   webMcpShutdown,
   webMcpSync,
-} from "../../../src/platform/browser/webmcp.ts";
+} from "../../../apps/web/src/webmcp.ts";
 import {
   urlCfgParse,
   urlCfgParseCvarValue,
@@ -17,8 +17,8 @@ import {
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetTransient,
-} from "../../../src/core/console/cvar.ts";
-import { cmdServerMayRun } from "../../../src/core/console/cmd.ts";
+} from "../../../src/console/cvar.ts";
+import { cmdServerMayRun } from "../../../src/console/cmd.ts";
 
 Deno.test("WebMCP_Init gracefully no-ops when document.modelContext is unavailable", () => {
   const api = { observe: () => ({}) };

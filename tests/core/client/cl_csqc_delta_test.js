@@ -4,15 +4,15 @@
 // builtins are called through the client VM's table, as the interpreter does.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
-import { contentGame } from "../../../src/app/client_games.ts";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import { contentGame } from "../../../src/games/client_registry.ts";
+import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/core/client/cl_csqc.ts";
+} from "../../../src/client/csqc/cl_csqc.ts";
 import {
   csqcDeltaEnd,
   csqcDeltaLoad,
@@ -34,23 +34,23 @@ import {
   GE_SKIN,
   MASK_DELTA,
   RSES_NOLERP,
-} from "../../../src/core/client/cl_csqc_delta.ts";
-import { clRelinkEntities } from "../../../src/core/client/cl_main.ts";
+} from "../../../src/client/csqc/delta.ts";
+import { clRelinkEntities } from "../../../src/client/cl_main.ts";
 import {
   cl,
   clEntities,
   cls,
   clVisedicts,
-} from "../../../src/core/client/client.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
-import { clIcaro } from "../../../src/core/client/cl_parse.ts";
-import { PROTOCOL_VERSION } from "../../../src/core/common/protocol_defs.ts";
+} from "../../../src/client/session.ts";
+import { clState } from "../../../src/client/client_state.ts";
+import { clIcaro } from "../../../src/client/net/cl_parse.ts";
+import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import {
   entAlphaEncode,
   ENTSCALE_DEFAULT,
-} from "../../../src/core/common/engine_defs.ts";
-import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
-import { mod_alias } from "../../../src/core/model/mod_types.ts";
+} from "../../../src/sim/engine_defs.ts";
+import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
+import { mod_alias } from "../../../src/sim/model/types.ts";
 import {
   ev_float,
   OFS_PARM0,
@@ -58,14 +58,14 @@ import {
   OP_ADD_F,
   OP_DONE,
   OP_RETURN,
-} from "../../../src/core/progs/pr_comp.ts";
+} from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prGlobalFloat,
   prSetGlobalFloat,
   prSetGlobalInt,
-} from "../../../src/core/progs/progs.ts";
-import { clQcvm, prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
+} from "../../../src/vm/progs.ts";
+import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
 await headlessMap(GD_BASE_MAPS.hub);

@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The BatchedMesh private members src/render/three_batched_mesh.ts relies on,
+// The BatchedMesh private members src/render/batched_mesh.ts relies on,
 // checked against the pinned three.js (deno.json). When a three.js upgrade
 // fails here, update the adapter to the new members (or drop the draw merge)
 // before bumping the version.
@@ -9,14 +9,14 @@ import { assert, assertEqual } from "../support/assert.js";
 import {
   rBatchInternalsProblem,
   rCheckBatchInternals,
-} from "../../src/render/three_batched_mesh.ts";
+} from "../../src/render/batched_mesh.ts";
 
 Deno.test("three/webgpu's BatchedMesh has the private members the adapter uses", () => {
   const problem = rBatchInternalsProblem(THREE_WEBGPU.BatchedMesh);
   if (problem !== null) {
     throw new Error(
       `three.js r${THREE_WEBGPU.REVISION} BatchedMesh no longer matches ` +
-        `src/render/three_batched_mesh.ts (written against r187): ${problem}`,
+        `src/render/batched_mesh.ts (written against r187): ${problem}`,
     );
   }
 });

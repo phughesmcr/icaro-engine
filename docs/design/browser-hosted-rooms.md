@@ -51,7 +51,7 @@ Tags, as in [always-on-hosting.md](../archive/always-on-hosting.md):
 3. **Connection:** once the data channels open, the joiner's engine runs the
    usual `ICARO` hello. The host's WebRTC driver hands the new socket to
    `netCheckNewConnections`, and `svCheckForNewClients` connects the client as
-   for any network player [code: `src/core/server/sv_main.ts`].
+   for any network player [code: `src/server/sv_main.ts`].
 4. **During play:** game traffic goes peer to peer, or through TURN when NAT
    blocks a direct path. The lobby only sees the host's heartbeat.
 
@@ -63,7 +63,7 @@ Three candidates.
 (`host_serverworker 0`).** The engine already
 runs a full server in the tab for single player. The host's own client connects
 through loopback, and it skips prediction and lerp under `sv.active` [code:
-`src/core/client/cl_pred.ts`, `src/core/client/cl_main.ts`].
+`src/client/predict/cl_pred.ts`, `src/client/cl_main.ts`].
 
 - The frame loop is `renderer.setAnimationLoop` (rAF) [code: `main.js`]. A
   hidden tab stops it, so the server stops, and every joiner times out.
@@ -96,7 +96,7 @@ built. The Electron app that stood in for it is archived
 
 - A C listen server ticks once per host frame. Here that is up to 72 Hz
   (`host_maxfps`), and isolation runs the network at `HOST_NETINTERVAL`, also
-  1/72 s [code: `src/core/host/host.ts`, `hostUpdateNetInterval`].
+  1/72 s [code: `src/server/host_frame.ts`, `hostUpdateNetInterval`].
 - Forcing the server to 20 Hz on the main thread would make the host's own view
   step at 20 Hz, since the host doesn't lerp under `sv.active`. So v1 keeps the
   C's per-frame server tick.
@@ -110,10 +110,10 @@ built. The Electron app that stood in for it is archived
 
 ## Transport
 
-A new `src/platform/browser/net/net_webrtc.ts` implements both roles: joining as a
+A new `src/platform/browser/net/webrtc.ts` implements both roles: joining as a
 client, and listening as a host. It is registered in `netInit` after the
 WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
-`src/core/net/net_main.ts` `netInit`].
+`src/net/net_main.ts` `netInit`].
 
 - **Channels:** each peer connection gets two data channels.
   - `reliable` (ordered, reliable) carries `qSendMessage`.
@@ -124,7 +124,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 - **Framing:** one data-channel message is one game packet, with no length
   prefix, since SCTP keeps message boundaries.
   - The packet is the existing `[0x71][seq u32][ack u32][payload]`, with the
-    sequence and ack rules of the WebSocket driver [code: `src/core/net/net.ts`].
+    sequence and ack rules of the WebSocket driver [code: `src/net/socket.ts`].
   - The `ICARO` hello and the handshake reply go first, on the reliable channel,
     as `net_websocket.js` sends them.
 - **Datagram size:** set `sock.maxdatagram` to 1,191 bytes (1,200 less the
@@ -139,11 +139,11 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   room code. It must never be `LOCAL`, which `svClientDatagramSize` treats as
   loopback [code].
 - **Selection:** `netConnect` takes a new `rtc:<ROOMCODE>` host form, next to
-  its WebTransport and WebSocket branches [code: `src/core/net/net_main.ts`
+  its WebTransport and WebSocket branches [code: `src/net/net_main.ts`
   `netConnect`].
 - **Server-side slots:** the host driver allocates through
   `netNewQSocket(driver, pending)`, counting its own pending peers as the server
-  drivers do, so slots aren't oversubscribed [code: `server/game_server.ts`
+  drivers do, so slots aren't oversubscribed [code: `apps/room-server/game_server.ts`
   socket allocators].
 - **Untrusted peers:**
   - Cap each message at `NET_MAXMESSAGE` (64,000 bytes).
@@ -159,8 +159,8 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - The server drivers do the same at the byte level; the engine has no per-peer
     limits of its own [code].
 - **Shared code:** the hello, handshake and sequence helpers in
-  `src/core/net/net.ts` are already shared. The host-side accept logic (`_onHello`'s
-  checks and replies) is ported from `server/net_websocket_server.ts`. That
+  `src/net/socket.ts` are already shared. The host-side accept logic (`_onHello`'s
+  checks and replies) is ported from `apps/room-server/websocket_server.ts`. That
   driver is TypeScript and Deno-only, so the browser can't import it.
 
 ## Signalling and the lobby
@@ -171,12 +171,12 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   ([DO WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)).
   Hibernation works on the Free plan with SQLite-backed classes [docs].
 - **Shared state machine:** the lobby's logic goes in a plain module that both
-  the DO and `lobby/lobby_server.ts` import. The module handles room records,
+  the DO and `apps/lobby/lobby_server.ts` import. The module handles room records,
   the room-code rules, `parseCreateConfig`, rate limits and the signal relay.
-  (As built, that module is `lobby/lobby_rtc.ts`, with the frames, rate
+  (As built, that module is `apps/lobby/lobby_rtc.ts`, with the frames, rate
   limiter, name filter and creation admission in `lobby/lobby_protocol.ts`;
-  `parseCreateConfig`, for Deno rooms, is in `lobby/lobby_requests.ts`, and
-  the room checks both lobbies use are in `server/room_config.ts`.) `deno task test` has no network, so pure
+  `parseCreateConfig`, for Deno rooms, is in `apps/lobby/lobby_requests.ts`, and
+  the room checks both lobbies use are in `src/games/shared/room_config.ts`.) `deno task test` has no network, so pure
   functions are the only way this gets tested in CI. The self-hosted lobby gains
   the same signalling for local development.
 - **Protocol:** it keeps the existing `[type u8][len u16le][payload]` frames and
@@ -201,7 +201,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `LOBBY_ROOMS`, and relays signals as `LOBBY_SIGNAL_RELAY` (0x85,
   `{ from, kind, data }`). With Turnstile on, a `LOBBY_HOST` must carry a
   `turnstile` token, and one without gets `LOBBY_VERIFY` (0x86,
-  `{ sitekey, action }`) instead (see "Turnstile" in `server/README.md`); the
+  `{ sitekey, action }`) instead (see "Turnstile" in `apps/room-server/README.md`); the
   hosting tab then shows the widget over its running game and sends `LOBBY_HOST`
   again, with the token, on a new socket. A `LOBBY_JOIN` needs one too (action
   `join_room`); its payload is the room code, or `{ room, turnstile, renew }`.
@@ -217,7 +217,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   joiner that asks (see "TURN credentials and ICE restart").
   The Cloudflare lobby also refuses other sites' pages and upgrades with no
   `Origin`, and caps connections and TURN credentials per IP
-  (`lobby/worker/README.md`, "Abuse limits"). `Origin` only filters browsers:
+  (`apps/lobby/worker/README.md`, "Abuse limits"). `Origin` only filters browsers:
   a script sends any value it likes, so Turnstile on host and join, and the
   per-IP budgets, are what hold one back. The Durable Object keeps the limits
   that matter (rooms, joins, failed joins, TURN credentials per IP) in its
@@ -230,8 +230,8 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 
   Lobby sockets become long-lived for hosts and for joiners until they connect.
   List and create requests still open one socket each [code:
-  `src/platform/browser/net/net_websocket.ts` lobby helpers];
-  `src/platform/browser/net/net_rtclobby.ts` holds the long-lived ones.
+  `src/platform/browser/net/websocket.ts` lobby helpers];
+  `src/platform/browser/net/rtc_lobby.ts` holds the long-lived ones.
 - **Room record:**
   `{ id, transport: 'rtc', map, maxPlayers, players,
   hostName, options }`. A
@@ -270,7 +270,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - Credentials last 1 hour at most; `TURN_TTL_SECONDS` can shorten that, not
     lengthen it (the deployed Worker sets 10 minutes). Cloudflare drops a relay soon after its credentials expire [docs].
   - The Cloudflare lobby stops minting them once the account's relayed bytes
-    reach a cap, or can't be read (`lobby/worker/README.md`, "Spending
+    reach a cap, or can't be read (`apps/lobby/worker/README.md`, "Spending
     cutoff").
   - A joiner's `LOBBY_ROOMS` carries `iceTtl` (seconds) and a renewal ticket
     (`renew`) when the lobby has TURN. Credentials belong to that session, not
@@ -288,7 +288,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     approximate `LOBBY_TURN_LIMIT` binding.
   - With `ALERT_WEBHOOK_URL` set, the Cloudflare lobby posts to it once a day
     when relayed bytes pass `TURN_ALERT_GB` (half the cap by default), when it
-    cuts TURN off, or when it can't read usage (`lobby/worker/README.md`,
+    cuts TURN off, or when it can't read usage (`apps/lobby/worker/README.md`,
     "Usage alert"); Cloudflare has no TURN usage notification.
   - The joiner passes the fresh servers to `setConfiguration`, calls
     `restartIce` and sends a new offer. The host applies its own newest
@@ -327,14 +327,14 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `hostFindMaxClients`. In the C, `-listen [n]` sets `maxclients` and the slot
   count to `n` (8 if omitted, capped at `MAX_SCOREBOARD`) and sets
   `deathmatch 1` [C: `WinQuake/host.c`]. The port restores that, and `main.js`
-  passes `?listen=N` as `-listen N` [code: `src/core/host/host.ts`,
+  passes `?listen=N` as `-listen N` [code: `src/server/host_frame.ts`,
   `main.js:133`]; without it a tab has one slot.
   - The listen flag changes start-up defaults (`maxclients` N, `deathmatch 1`).
     Single player still works, because the menu's new game runs `maxplayers 1`,
     which drops `listen` and sets `deathmatch 0` [code:
-    `src/games/quake/menu.ts`, `maxPlayersF` in `src/core/net/net_main.ts`].
+    `src/games/quake/menu.ts`, `maxPlayersF` in `src/net/net_main.ts`].
   - Slots can't grow after start-up, so Start Game's _Max players_ is capped at
-    `svs.maxclientslimit` [code: `src/games/shared/menu/menu_gameoptions.ts`]. To host more
+    `svs.maxclientslimit` [code: `src/ui/menu/gameoptions.ts`]. To host more
     players, open the page with `?listen=N`. Loading every page with
     `-listen 16` would avoid that but start every player in deathmatch mode,
     which the C never does without the flag.
@@ -347,14 +347,14 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     exit rules (`roomExitRuleValues`) before `map` [code], only for a
     browser-hosted room, and resets them when it ends.
 - **Menu:** Start Game has _Host on_ and _Listed_ rows (`mHostInBrowser` in
-  `src/games/shared/menu/menu_gameoptions.ts`) and Join Game a _Room code_
+  `src/ui/menu/gameoptions.ts`) and Join Game a _Room code_
   field. A lobby that can't start rooms refuses a _Lobby server_ game, and the
   menu then switches to _This browser_, listed. Hosting in the browser needs a
   WebSocket lobby, which a page that isn't local uses by default (a local page
   with both drivers needs `?server=ws://…` or `wss://…`, or `?transport=ws`).
   `netMultiplayerAvailable` counts the WebRTC driver too
   (`tests/core/net/net_main_test.js`).
-- **Reconnect:** `src/core/client/cl_reconnect.ts` retries `rtc:<code>`
+- **Reconnect:** `src/client/net/reconnect.ts` retries `rtc:<code>`
   addresses as it does lobby rooms. Each retry joins the room by code through
   the lobby again and offers the host a new peer connection, with no menu page
   on a quiet retry's failure. When the lobby answers "Room not found" (the host
@@ -373,7 +373,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     back-forward cache, not only on close.
   - Data sent then may not flush.
   - So joiners rely on the data channel's `close` event. The fallback,
-    `net_messagetimeout`, defaults to 65 s [code: `src/core/net/net_main.ts`],
+    `net_messagetimeout`, defaults to 65 s [code: `src/net/net_main.ts`],
     which is too long to wait. Neither the lobby nor the closed lobby socket
     tells joiners anything, since game traffic is peer to peer.
 
@@ -433,7 +433,7 @@ covered and its frames stopped. Not measured: Firefox, Safari, and any phone.
 Phones are expected to freeze the page and its Workers when the screen locks or
 the browser goes to the background [unverified]; the wake lock keeps the screen
 from locking by itself, and joiners say "Waiting for the host" after 3 s without
-a message (`src/core/client/cl_reconnect.ts`).
+a message (`src/client/net/reconnect.ts`).
 
 **A shown host short of animation frames.** A frame adds at most 0.1 s of game
 time, as in C (`_Host_FilterTime`), so a page that says `visible` but gets few

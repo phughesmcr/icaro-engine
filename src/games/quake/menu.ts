@@ -4,9 +4,9 @@
 // (src/games/shared/menu_*.ts) take from Quake (quakeMenus). Its levels are in
 // menu_levels.ts.
 
-import { cmdAddCommand, cmdExists } from "../../core/console/cmd.ts";
-import { type ClientPic } from "../../core/game/game_module.ts";
-import { hostTiming } from "../../core/host/host_state.ts";
+import { cmdAddCommand, cmdExists } from "../../console/cmd.ts";
+import { type ClientPic } from "../../game-api/game_module.ts";
+import { hostTiming } from "../../host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -16,13 +16,9 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { comFindFile } from "../../core/pak/pak.ts";
-import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
-import {
-  mInGame,
-  mInitMenus,
-  mToggleMenuF,
-} from "../shared/menu/menu_dispatch.ts";
+import { comFindFile } from "../../fs/game_files.ts";
+import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
+import { mInGame, mInitMenus, mToggleMenuF } from "../../ui/menu/dispatch.ts";
 import {
   mDrawPic,
   mDrawSubPic,
@@ -31,23 +27,19 @@ import {
   mPrint,
   mPrintWhite,
   mRowAt,
-} from "../shared/menu/menu_draw.ts";
-import { type MenuBind, type MenuGame } from "../shared/menu/menu_game.ts";
+} from "../../ui/menu/draw.ts";
+import { type MenuBind, type MenuGame } from "../../ui/menu/game.ts";
 import {
   gameOptionsScreen,
   mGameOptionsResetLevel,
   mMenuGameOptionsF,
-} from "../shared/menu/menu_gameoptions.ts";
+} from "../../ui/menu/gameoptions.ts";
 import {
   lanConfigScreen,
   mMenuLanConfigF,
   slistScreen,
-} from "../shared/menu/menu_join.ts";
-import {
-  keysScreen,
-  mMenuKeysF,
-  moveBindnames,
-} from "../shared/menu/menu_keys.ts";
+} from "../../ui/menu/join.ts";
+import { keysScreen, mMenuKeysF, moveBindnames } from "../../ui/menu/keys.ts";
 import {
   mMainClose,
   mMainContinue,
@@ -55,7 +47,7 @@ import {
   mMainOpen,
   mMainQuit,
   mNewGame,
-} from "../shared/menu/menu_main.ts";
+} from "../../ui/menu/main.ts";
 import {
   mapsScreen,
   mMapsSetGame,
@@ -63,29 +55,29 @@ import {
   mMenuMapsF,
   mMenuModsF,
   modsScreen,
-} from "../shared/menu/menu_maps.ts";
+} from "../../ui/menu/maps.ts";
 import {
   mMenuMultiPlayerF,
   multiplayerScreen,
-} from "../shared/menu/menu_multiplayer.ts";
+} from "../../ui/menu/multiplayer.ts";
 import {
   mMenuOptionsF,
   mMenuVideoF,
   optionsScreen,
   videoScreen,
-} from "../shared/menu/menu_options.ts";
+} from "../../ui/menu/options.ts";
 import {
   LAUNCHER_COMMAND,
   mMenuQuitF,
   quitScreen,
-} from "../shared/menu/menu_quit.ts";
+} from "../../ui/menu/quit.ts";
 import {
   loadScreen,
   mMenuLoadF,
   mMenuSaveF,
   saveScreen,
-} from "../shared/menu/menu_save.ts";
-import { mMenuSetupF, setupScreen } from "../shared/menu/menu_setup.ts";
+} from "../../ui/menu/save.ts";
+import { mMenuSetupF, setupScreen } from "../../ui/menu/setup.ts";
 import {
   m_advanced,
   m_advpage,
@@ -118,8 +110,8 @@ import {
   mScreen,
   type MState,
   setKeyDest,
-} from "../shared/menu/menu_state.ts";
-import { touchScreen } from "../shared/menu/menu_touch.ts";
+} from "../../ui/menu/menu_state.ts";
+import { touchScreen } from "../../ui/menu/touch.ts";
 import { qcServices } from "../shared/qc_services.ts";
 import { MENUPLYR_PIC } from "./assets.ts";
 import { quakeArgsState } from "./content.ts";

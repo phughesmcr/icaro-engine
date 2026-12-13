@@ -5,8 +5,8 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { sysFloatTime } from "../platform/sys.ts";
-import { conPrintf } from "../core/common/common.ts";
-import { rCheckBatchInternals } from "./three_batched_mesh.ts";
+import { conPrintf } from "../console/print.ts";
+import { rCheckBatchInternals } from "./batched_mesh.ts";
 import {
   d8to24table,
   getXRRig,
@@ -28,27 +28,27 @@ import {
   glGetSceneFogNode,
   glSetSceneFog,
   glSetSkyFog,
-} from "./gl_materials.ts";
-import { rPostprocessOwnsBlend, rPostprocessWanted } from "./gl_gamma.ts";
+} from "./materials.ts";
+import { rPostprocessOwnsBlend, rPostprocessWanted } from "./gamma.ts";
 import {
   rPostprocessBeginView,
   rPostprocessEndView,
   rPostprocessPending,
-} from "./gl_postprocess.ts";
-import { r_softemu, r_softemu_metric } from "./gl_softemu.ts";
+} from "./post_process.ts";
+import { r_softemu, r_softemu_metric } from "./software_emulation.ts";
 import {
   r_showbboxes,
   r_showtris,
   rShowBoundingBoxes,
   rShowTris,
-} from "./gl_rdebug.ts";
+} from "./debug_view.ts";
 import {
   rWaterWarpFovActive,
   rWaterWarpFovScaleX,
   rWaterWarpFovScaleY,
-} from "./gl_screenwarp.ts";
-import { vidDynResInit } from "./vid_dynres.ts";
-import { partCapInit } from "./r_part_cap.ts";
+} from "./screen_warp.ts";
+import { vidDynResInit } from "./dynamic_resolution.ts";
+import { partCapInit } from "./particles/cap.ts";
 import {
   r_nolerp_list,
   r_noshadow_list,
@@ -58,8 +58,8 @@ import {
   vpn,
   vright,
   vup,
-} from "../core/draw/render.ts";
-import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
+} from "./frontend/refresh.ts";
+import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
 import {
   angleVectors,
   dotProduct,
@@ -71,7 +71,7 @@ import {
   vectorLength,
   vectorNormalize,
   vectorSubtract,
-} from "../core/common/mathlib.ts";
+} from "../sim/mathlib.ts";
 import {
   glBuildLightmaps as glBuildLightmapsRsurf,
   rCleanupWaterMeshes as rCleanupWaterMeshesRsurf,
@@ -79,20 +79,20 @@ import {
   rDrawWorld as rDrawWorldImpl,
   rHideWorld,
   rMarkLeaves as rMarkLeavesImpl,
-} from "./gl_rsurf.ts";
-import { rDrawBrushModel as rDrawBrushModelRsurf } from "./gl_brush.ts";
-import { rGetMirrorItems } from "./gl_mirrorchain.ts";
-import { rMirrorCleanup, rMirrorGate, rMirrorPass } from "./gl_rmirror.ts";
+} from "./world_surfaces.ts";
+import { rDrawBrushModel as rDrawBrushModelRsurf } from "./brush_draw.ts";
+import { rGetMirrorItems } from "./mirror_chain.ts";
+import { rMirrorCleanup, rMirrorGate, rMirrorPass } from "./mirror.ts";
 import {
   rEntAlphaApply,
   rEntAlphaApplyMesh,
   rEntAlphaIsClone,
-} from "./gl_entalpha.ts";
+} from "./entity_alpha.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   PLANE_ANYZ,
-} from "../core/model/bspfile.ts";
+} from "../sim/model/bspfile.ts";
 import {
   EFLAGS_EXTERIORMODEL,
   EFLAGS_VIEWMODEL,
@@ -103,7 +103,7 @@ import {
   PITCH,
   ROLL,
   YAW,
-} from "../core/common/engine_defs.ts";
+} from "../sim/engine_defs.ts";
 import {
   mod_alias,
   mod_brush,
@@ -115,13 +115,13 @@ import {
   SPR_VP_PARALLEL,
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
-} from "../core/model/mod_types.ts";
+} from "../sim/model/types.ts";
 import type {
   MSprite,
   MSpriteFrame,
   MSpriteGroup,
-} from "../core/model/mod_types.ts";
-import type { RenderFog } from "../core/draw/render_port.ts";
+} from "../sim/model/types.ts";
+import type { RenderFog } from "../platform/ports/render_port.ts";
 import type {
   CvarDesc,
   RendererContextLike,
@@ -134,10 +134,10 @@ import type {
   QuakeTexture,
   RenderAliasHeader,
   RenderEntity,
-} from "./glquake.ts";
-import { frustum, rSetupXRFrustum, signbitsForPlane } from "./gl_frustum.ts";
-import { modPointInLeaf } from "../core/model/model.ts";
-import { modEnhancedAliasHeader } from "../core/model/mod_alias.ts";
+} from "./definitions.ts";
+import { frustum, rSetupXRFrustum, signbitsForPlane } from "./frustum.ts";
+import { modPointInLeaf } from "../sim/model/load.ts";
+import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
 import {
   lightcolor,
   lightspot,
@@ -149,18 +149,18 @@ import {
   rPushDlights,
   rRenderDlights as rRenderDlightsImpl,
   rSetDlightLimit,
-} from "./gl_rlight.ts";
-import { rTargetBind, rTargetFirstView, rTargetFor } from "./gl_draw2d.ts";
-import { skyroom, skySkyRoomView, skyTurnView } from "./gl_sky.ts";
-import { rSetSkyMask, rTakeSkySeen } from "./gl_skychain.ts";
-import { rDrawScenePolys } from "./gl_scenepoly.ts";
-import { _waterMeshesThisFrame } from "./gl_surf_state.ts";
+} from "./dynamic_light.ts";
+import { rTargetBind, rTargetFirstView, rTargetFor } from "./draw2d_pass.ts";
+import { skyroom, skySkyRoomView, skyTurnView } from "./sky.ts";
+import { rSetSkyMask, rTakeSkySeen } from "./sky_chain.ts";
+import { rDrawScenePolys } from "./scene_poly_draw.ts";
+import { _waterMeshesThisFrame } from "./surface_state.ts";
 import {
   aliasLerpData,
   glDrawAliasShadow,
   rDrawAliasModel as rDrawAliasModelMesh,
-} from "./gl_mesh.ts";
-import { rAvertexNormalDots } from "./anorm_dots.ts";
+} from "./mesh.ts";
+import { rAvertexNormalDots } from "./normal_dots.ts";
 import {
   r_particles,
   rAddLast,
@@ -170,19 +170,19 @@ import {
   rSetParticleLimit,
   rSetParticleScene,
   rShowParticles,
-} from "./r_part.ts";
-import { rDrawScriptParticles, rShowScriptParticles } from "./r_part_script.ts";
+} from "./particles/points.ts";
+import {
+  rDrawScriptParticles,
+  rShowScriptParticles,
+} from "./particles/script_draw.ts";
 import {
   r_part_beams,
   r_part_contentswitch,
   r_part_maxparticles,
   r_particledesc,
-} from "../core/client/part_script.ts";
-import { r_decal_noperpendicular } from "../core/client/part_decal.ts";
-import {
-  r_part_rain,
-  r_part_rain_quantity,
-} from "../core/client/part_surface.ts";
+} from "../fx/particle_script.ts";
+import { r_decal_noperpendicular } from "../fx/decal.ts";
+import { r_part_rain, r_part_rain_quantity } from "../fx/surface.ts";
 import {
   dLightStyleValue,
   gl_clear,
@@ -202,9 +202,9 @@ import {
   r_pos,
   r_shadows,
   r_speeds,
-} from "./glquake.ts";
-import { rBound } from "../core/draw/r_bind.ts";
-import { rState } from "./r_state.ts";
+} from "./definitions.ts";
+import { rBound } from "../platform/ports/scene_bind.ts";
+import { rState } from "./render_state.ts";
 
 // glquake.h constants
 

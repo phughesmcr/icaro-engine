@@ -1,4 +1,4 @@
-// src/core/net/net_main.ts and src/core/net/net.ts: the lost flag, multiplayer
+// src/net/net_main.ts and src/net/socket.ts: the lost flag, multiplayer
 // availability and the
 // server list.
 import { assertEqual, assertNear } from "../../support/assert.js";
@@ -9,25 +9,25 @@ import {
 } from "../../support/net_sockets.js";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
-const net = await import("../../../src/core/net/net.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
+await import("../../../src/render/world_surfaces.ts");
+const net = await import("../../../src/net/socket.ts");
+const net_framing = await import("../../../src/net/framing.ts");
 const { netGetMessage, netSendUnreliableMessage, netSendMessage } =
-  await import("../../../src/core/net/net_main.ts");
-const netMain = await import("../../../src/core/net/net_main.ts");
-const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
+  await import("../../../src/net/net_main.ts");
+const netMain = await import("../../../src/net/net_main.ts");
+const net_qsocket = await import("../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
-  "../../../src/app/net_browser.ts"
+  "../../../apps/web/src/net_browser.ts"
 );
 const { FakeRTCPeerConnection } = await import("../../support/fake_webrtc.js");
 netRegisterBrowserTransports();
-const common = await import("../../../src/core/common/common.ts");
-const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
+const common = await import("../../../src/console/print.ts");
+const sprintf_ns = await import("../../../src/console/sprintf.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
 const sys = await import("../../../src/platform/sys.ts");
-const { netState } = await import("../../../src/core/net/net_state.ts");
-const { svs } = await import("../../../src/core/server/server.ts");
+const { netState } = await import("../../../src/net/globals.ts");
+const { svs } = await import("../../../src/host/server_defs.ts");
 
 Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
@@ -56,7 +56,7 @@ Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", ()
 
 // netGetMessage and NET_Send* flag a socket whose connection died with
 // sock.lost, which clDisconnect uses to tell a lost connection (reconnect)
-// from a deliberate disconnect (src/core/client/cl_reconnect.ts).
+// from a deliberate disconnect (src/client/net/reconnect.ts).
 Deno.test("a dead connection flags the socket lost", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[FAKE_DRIVER];
@@ -119,7 +119,7 @@ Deno.test("a dead connection flags the socket lost", () => {
   }
 });
 
-// netMultiplayerAvailable (src/core/net/net_main.ts) after a real netInit:
+// netMultiplayerAvailable (src/net/net_main.ts) after a real netInit:
 // the menus
 // ask it before the room list and Start Game, so a browser whose only remote
 // transport is WebRTC (rooms hosted in browsers) must count. Its own file
@@ -188,7 +188,7 @@ Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
 
 // The listen, port and slist commands (WinQuake/net_main.c NET_Listen_f,
 // netPortF, netSlistF, slistSend, slistPoll, printSlist) against
-// netState (src/core/net/net_state.ts), with stub drivers and a fake clock: no
+// netState (src/net/globals.ts), with stub drivers and a fake clock: no
 // network. Its own file because netInit registers the commands once per
 // process, and the transport tests rely on it not having run.
 const printed = [];

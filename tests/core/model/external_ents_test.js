@@ -3,19 +3,19 @@
 // synthetic.
 
 import { assertEqual } from "../../support/assert.js";
-import * as bspfile from "../../../src/core/model/bspfile.ts";
-import { modForName, modInit } from "../../../src/core/model/model.ts";
-import { modSetLoadClientAssets } from "../../../src/core/model/mod_shared.ts";
+import * as bspfile from "../../../src/sim/model/bspfile.ts";
+import { modForName, modInit } from "../../../src/sim/model/load.ts";
+import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import {
   comAddPack,
   comEnsureFile,
   comFindFile,
   comSetLooseFileBasePaths,
   comSetUserFiles,
-} from "../../../src/core/pak/pak.ts";
-import { comEntFileCRCName } from "../../../src/core/pak/pak_format.ts";
-import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
-import { serverContext } from "../../../src/core/host/server_context.ts";
+} from "../../../src/fs/game_files.ts";
+import { comEntFileCRCName } from "../../../src/fs/pak_format.ts";
+import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
+import { serverContext } from "../../../src/host/services.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
 
 modSetLoadClientAssets(false);

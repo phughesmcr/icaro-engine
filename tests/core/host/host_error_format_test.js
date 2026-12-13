@@ -1,30 +1,31 @@
 import { assertEqual } from "../../support/assert.js";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 // hostError, hostEndGame and sysError take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 
 const { clParseServerMessage } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
 const { hostEndGame, hostError, hostFrame, host_maxfps } = await import(
-  "../../../src/core/host/host.ts"
+  "../../../src/server/host_frame.ts"
 );
 const { HostEndGame, HostError } = await import(
-  "../../../src/core/host/host_error.ts"
+  "../../../src/host/error.ts"
 );
 const { cbufAddText, cbufInit, cmdAddCommand, cmdRemoveCommand } = await import(
-  "../../../src/core/console/cmd.ts"
+  "../../../src/console/cmd.ts"
 );
 const { sysError, sysIsFatalError, SysError } = await import(
   "../../../src/platform/sys.ts"
 );
-await import("../../../src/platform/browser/sys_browser.ts");
-const { cls } = await import("../../../src/core/client/client.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
-const common = await import("../../../src/core/common/common.ts");
+await import("../../../src/platform/browser/error_display.ts");
+const { cls } = await import("../../../src/client/session.ts");
+const net_framing = await import("../../../src/net/framing.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../src/net/msg_io.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../../../src/games/shared/protocol.ts"
 );
@@ -66,7 +67,7 @@ function parseServerMessage(write) {
     msgState.netMessage = net_framing.netMessage; // hostInit does this
     net_framing.netMessage.data = new Uint8Array(64);
     net_framing.netMessage.maxsize = 64;
-    common.szClear(net_framing.netMessage);
+    sizebuf.szClear(net_framing.netMessage);
     write(net_framing.netMessage);
     cls.signon = 4;
     return capture(() => clParseServerMessage());
@@ -92,19 +93,19 @@ function assertHostError(result, text) {
 
 Deno.test("a repeated svc_signonnum names both signon numbers", () => {
   const result = parseServerMessage((m) => {
-    common.msgWriteByte(m, svc_signonnum);
-    common.msgWriteByte(m, 1);
+    msgIo.msgWriteByte(m, svc_signonnum);
+    msgIo.msgWriteByte(m, 1);
   });
   assertHostError(result, "Received signon 1 when at 4");
 });
 
 Deno.test("a sound from an entity past MAX_EDICTS names the entity", () => {
   const result = parseServerMessage((m) => {
-    common.msgWriteByte(m, svc_sound);
-    common.msgWriteByte(m, SND_LARGEENTITY);
-    common.msgWriteShort(m, 0xFFFF); // entity
-    common.msgWriteByte(m, 0); // channel
-    common.msgWriteByte(m, 0); // sound
+    msgIo.msgWriteByte(m, svc_sound);
+    msgIo.msgWriteByte(m, SND_LARGEENTITY);
+    msgIo.msgWriteShort(m, 0xFFFF); // entity
+    msgIo.msgWriteByte(m, 0); // channel
+    msgIo.msgWriteByte(m, 0); // sound
   });
   assertHostError(result, "CL_ParseStartSoundPacket: ent = 65535");
 });

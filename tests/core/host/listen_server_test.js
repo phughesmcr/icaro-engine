@@ -1,18 +1,18 @@
 import { assertEqual } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
-import { comArgsState } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/console/args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (hostPageHide, a web addition).
 
-await import("../../../src/render/gl_rsurf.ts");
-const common = await import("../../../src/core/common/common.ts");
-const host = await import("../../../src/core/host/host.ts");
-const server = await import("../../../src/core/server/server.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-const net = await import("../../../src/core/net/net.ts");
-const { netState } = await import("../../../src/core/net/net_state.ts");
+await import("../../../src/render/world_surfaces.ts");
+const common = await import("../../../src/console/args.ts");
+const host = await import("../../../src/server/host_frame.ts");
+const server = await import("../../../src/host/server_defs.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const net = await import("../../../src/net/socket.ts");
+const { netState } = await import("../../../src/net/globals.ts");
 const { svs, sv, Client } = await import(
-  "../../../src/core/server/server.ts"
+  "../../../src/host/server_defs.ts"
 );
 const { svc_disconnect } = await import(
   "../../../src/games/shared/protocol.ts"

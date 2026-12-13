@@ -1,4 +1,4 @@
-// src/app/headless_host.ts: the whole engine (hostInit, a local server and a
+// apps/headless/host.ts: the whole engine (hostInit, a local server and a
 // client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
@@ -8,28 +8,28 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
-} from "../../src/app/headless_host.ts";
-import { fixedGame } from "../../src/app/client_games.ts";
-import { cl, clEntities, cls } from "../../src/core/client/client.ts";
-import { ca_connected, SIGNONS } from "../../src/core/host/client_host.ts";
-import { sv, svs } from "../../src/core/server/server.ts";
-import { cbufAddText, cmdExists } from "../../src/core/console/cmd.ts";
+} from "../../apps/headless/host.ts";
+import { fixedGame } from "../../src/games/client_registry.ts";
+import { cl, clEntities, cls } from "../../src/client/session.ts";
+import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
+import { sv, svs } from "../../src/host/server_defs.ts";
+import { cbufAddText, cmdExists } from "../../src/console/cmd.ts";
 import { key_game } from "../../src/platform/ports/input_port.ts";
-import { IT_QUAD, STAT_HEALTH } from "../../src/games/quake/quakedef.ts";
-import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
+import { IT_QUAD, STAT_HEALTH } from "../../src/games/quake/constants.ts";
+import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
-import { keyState } from "../../src/core/keys/key_state.ts";
-import { cvarFindVar } from "../../src/core/console/cvar.ts";
-import { r_nolerp_list } from "../../src/core/draw/render.ts";
-import { gameClientState } from "../../src/core/game/game_client.ts";
-import { createQuakeClient } from "../../src/games/quake/cl_game.ts";
-import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
-import { clState } from "../../src/core/client/cl_state.ts";
+import { keyState } from "../../src/console/keys/key_state.ts";
+import { cvarFindVar } from "../../src/console/cvar.ts";
+import { r_nolerp_list } from "../../src/render/frontend/refresh.ts";
+import { gameClientState } from "../../src/host/game_client.ts";
+import { createQuakeClient } from "../../src/games/quake/client.ts";
+import { quakeTempEntities } from "../../src/games/shared/temp_entities.ts";
+import { clState } from "../../src/client/client_state.ts";
 import {
   clClearState,
   clDisconnect,
   clSignonReply,
-} from "../../src/core/client/cl_main.ts";
+} from "../../src/client/cl_main.ts";
 
 // hostInit runs once per process, so every test shares this host and they
 // run in order

@@ -1,53 +1,53 @@
 // cl_main.ts: demo commands, entity lerp and nolerp.
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
-import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { clState } from "../../../src/core/client/cl_state.ts";
-import { msgState } from "../../../src/core/common/msg_state.ts";
+import { hostTiming } from "../../../src/host/host_state.ts";
+import { clState } from "../../../src/client/client_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 const {
   clClearState,
   clInit,
   clLerpPoint,
   clRelinkEntities,
   clDisconnect,
-} = await import("../../../src/core/client/cl_main.ts");
+} = await import("../../../src/client/cl_main.ts");
 const { mod_brush, mod_alias } = await import(
-  "../../../src/core/model/mod_types.ts"
+  "../../../src/sim/model/types.ts"
 );
 const { modFindName } = await import(
-  "../../../src/core/model/mod_shared.ts"
+  "../../../src/sim/model/known.ts"
 );
-const { sv } = await import("../../../src/core/server/server.ts");
+const { sv } = await import("../../../src/host/server_defs.ts");
 const { audioRegisterDriver } = await import(
   "../../../src/platform/ports/audio_port.ts"
 );
 const { cls, cl, clEntities } = await import(
-  "../../../src/core/client/client.ts"
+  "../../../src/client/session.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-const cmd = await import("../../../src/core/console/cmd.ts");
-const cmd_state = await import("../../../src/core/console/cmd_state.ts");
-const { HOST_NETINTERVAL } = await import("../../../src/core/host/host.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const cmd_state = await import("../../../src/console/cmd_state.ts");
+const { HOST_NETINTERVAL } = await import("../../../src/server/host_frame.ts");
 const {
   clGetEntityFrame,
   clResetPrediction,
   clSetPlayerInfo,
   clSetServerSequence,
   clSetValidSequence,
-} = await import("../../../src/core/client/cl_pred.ts");
+} = await import("../../../src/client/predict/cl_pred.ts");
 const { cvarFindVar, cvarRegisterVariable } = await import(
-  "../../../src/core/console/cvar.ts"
+  "../../../src/console/cvar.ts"
 );
 const { PS_NOLERP, PS_BOX } = await import(
   "../../../src/games/shared/protocol.ts"
 );
-const view = await import("../../../src/core/client/view.ts");
-const cl_frame = await import("../../../src/core/client/cl_frame.ts");
+const view = await import("../../../src/client/view/view.ts");
+const cl_frame = await import("../../../src/client/frame.ts");
 const { clKeepaliveMessage } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/client/net/cl_parse.ts"
 );
 
 Deno.test("remote client state changes invalidate map-owned models", () => {
@@ -320,7 +320,7 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
 // drawn at the render time, between the snapshots each side of it, even when
 // a frame parses several.
 Deno.test("packet entities are drawn where their snapshots put them at the render time", async () => {
-  const lerp = await import("../../../src/core/client/cl_lerp.ts");
+  const lerp = await import("../../../src/client/lerp.ts");
   const old = {
     active: sv.active,
     maxclients: cl.maxclients,
@@ -396,7 +396,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
 // gives the camera its origin.
 Deno.test("CL_LinkPlayers gives a camera on another player its origin", async () => {
   const { clSetPlayerInfo } = await import(
-    "../../../src/core/client/cl_pred.ts"
+    "../../../src/client/predict/cl_pred.ts"
   );
   const old = {
     active: sv.active,
@@ -452,11 +452,11 @@ Deno.test("CL_LinkPlayers gives a camera on another player its origin", async ()
 // fills it in from svc_playerinfo even though it doesn't add it to the
 // visedicts list (cl_main.c CL_RelinkEntities does the same).
 Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async () => {
-  const client = await import("../../../src/core/client/client.ts");
+  const client = await import("../../../src/client/session.ts");
   const { clSetPlayerInfo, clSetServerState, clPredictMove, clSimorg } =
-    await import("../../../src/core/client/cl_pred.ts");
+    await import("../../../src/client/predict/cl_pred.ts");
   const { cvarRegisterVariable, cvarSet, cvarFindVar } = await import(
-    "../../../src/core/console/cvar.ts"
+    "../../../src/console/cvar.ts"
   );
   if (cvarFindVar("chase_active") === null) {
     cvarRegisterVariable({ name: "chase_active", string: "0", value: 0 });
@@ -585,14 +585,14 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
 });
 
 const { ca_connected, ca_disconnected } = await import(
-  "../../../src/core/host/client_host.ts"
+  "../../../src/host/client_port.ts"
 );
 
-const net = await import("../../../src/core/net/net.ts");
-const net_framing = await import("../../../src/platform/net/net_framing.ts");
+const net = await import("../../../src/net/socket.ts");
+const net_framing = await import("../../../src/net/framing.ts");
 
 const { szAlloc, szClear, szWrite } = await import(
-  "../../../src/core/common/common.ts"
+  "../../../src/net/sizebuf.ts"
 );
 
 const { svc_nop, svc_time, svc_print, clc_nop } = await import(

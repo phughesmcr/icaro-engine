@@ -7,14 +7,14 @@ Deno.test("worktree setup links server certificates, not game data", () => {
     "static/PAK1.PAK",
     "static/quoth.zip",
     "static/id1/maps/",
-    "server/cert.pem",
-    "server/key.pem",
-    "server/room.log",
-    "server/data/",
+    "apps/room-server/cert.pem",
+    "apps/room-server/key.pem",
+    "apps/room-server/room.log",
+    "apps/room-server/data/",
     "tools/browser/out/",
     "",
   ]);
-  const want = ["server/cert.pem", "server/key.pem"];
+  const want = ["apps/room-server/cert.pem", "apps/room-server/key.pem"];
   if (JSON.stringify(got) !== JSON.stringify(want)) {
     throw new Error(`got ${JSON.stringify(got)}`);
   }

@@ -1,26 +1,26 @@
 import { assert, assertEqual } from "../../../support/assert.js";
-import { keyState } from "../../../../src/core/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net/net_rtclobby.ts): this tab hosts a room and joins
-// it, through the real lobby (lobby/lobby_rtc.ts) behind in-memory
+import { keyState } from "../../../../src/console/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net/rtc_lobby.ts): this tab hosts a room and joins
+// it, through the real lobby (apps/lobby/lobby_rtc.ts) behind in-memory
 // WebSockets (tests/support/fake_websocket.js) and the WebRTC driver over in-memory
 // peer connections (tests/support/fake_webrtc.js).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../../../src/render/gl_rsurf.ts");
+await import("../../../../src/render/world_surfaces.ts");
 
-const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
-const netMain = await import("../../../../src/core/net/net_main.ts");
-const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
+const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
+const netMain = await import("../../../../src/net/net_main.ts");
+const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
-  "../../../../src/app/net_browser.ts"
+  "../../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
-const net = await import("../../../../src/core/net/net.ts");
-const { netState } = await import("../../../../src/core/net/net_state.ts");
-const { sv, svs } = await import("../../../../src/core/server/server.ts");
+const net = await import("../../../../src/net/socket.ts");
+const { netState } = await import("../../../../src/net/globals.ts");
+const { sv, svs } = await import("../../../../src/host/server_defs.ts");
 const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
-  "../../../../src/core/console/cvar.ts"
+  "../../../../src/console/cvar.ts"
 );
-const { Cvar } = await import("../../../../src/core/console/cvar_registry.ts");
+const { Cvar } = await import("../../../../src/console/cvar_registry.ts");
 const {
   rtcLobbyInit,
   rtcLobbyCanHost,
@@ -30,15 +30,15 @@ const {
   rtcLobbyGetStateForTest,
   rtcLobbySetTurnstileTokenSource,
   RTCLOBBY_ROOM_CODE,
-} = await import("../../../../src/platform/browser/net/net_rtclobby.ts");
-const { RtcLobby } = await import("../../../../lobby/lobby_rtc.ts");
+} = await import("../../../../src/platform/browser/net/rtc_lobby.ts");
+const { RtcLobby } = await import("../../../../apps/lobby/lobby_rtc.ts");
 const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
-  "../../../../lobby/lobby_protocol.ts"
+  "../../../../apps/lobby/lobby_protocol.ts"
 );
-const clr = await import("../../../../src/core/client/cl_reconnect.ts");
+const clr = await import("../../../../src/client/net/reconnect.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 // keys.ts registers the input port, which sets the key destination
-await import("../../../../src/core/keys/keys.ts");
+await import("../../../../src/console/keys/keys.ts");
 const { FakeRTCPeerConnection } = await import(
   "../../../support/fake_webrtc.js"
 );
@@ -186,7 +186,7 @@ async function hostAndJoin() {
   return { room, address, sock, serverSock };
 }
 
-// The reconnect controller (src/core/client/cl_reconnect.ts) with a connect
+// The reconnect controller (src/client/net/reconnect.ts) with a connect
 // that runs the
 // driver quietly, as clEstablishConnection( host, true ) does, and timers the
 // test fires by hand
@@ -828,7 +828,7 @@ Deno.test("RTC lobby: a registration the lobby never answers leaves the shutdown
   }
 });
 
-// The lobby's Turnstile hook (lobby/turnstile.ts's Turnstile_Check): a
+// The lobby's Turnstile hook (apps/lobby/turnstile.ts's Turnstile_Check): a
 // request without a token gets the challenge, 'good' passes
 const CHALLENGE = { sitekey: "sitekey", action: "create_room" };
 function fakeTurnstile(calls) {

@@ -1,6 +1,6 @@
 import { assert, assertEqual } from "../../../support/assert.js";
 import { freeSocketCount } from "../../../support/net_sockets.js";
-import { keyState } from "../../../../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net/net_webtransport.ts), connected
+import { keyState } from "../../../../src/console/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net/webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
 const { server, FrameReader, openSession, setupServer, drainMessages } =
@@ -17,7 +17,7 @@ const {
   captureOutput,
 } = await import("../../../support/net_driver.js");
 const client = await import(
-  "../../../../src/platform/browser/net/net_webtransport.ts"
+  "../../../../src/platform/browser/net/webtransport.ts"
 );
 const { NetSocket } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
@@ -152,13 +152,13 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
 
 Deno.test("an accepted connection clears the Join menu error return", async () => {
   // Set mReturnOnerror the way the player does: Join on a room list.
-  const cmd = await import("../../../../src/core/console/cmd.ts");
+  const cmd = await import("../../../../src/console/cmd.ts");
   const menu = await import("../../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
-    "../../../../src/games/shared/menu/menu_dispatch.ts"
+    "../../../../src/ui/menu/dispatch.ts"
   );
   const menu_join = await import(
-    "../../../../src/games/shared/menu/menu_join.ts"
+    "../../../../src/ui/menu/join.ts"
   );
   const sys = await import("../../../../src/platform/sys.ts");
   const { TC_BindClient } = await import("../../../support/client_bind.js");

@@ -1,22 +1,22 @@
 import { assertEqual } from "./support/assert.js";
 import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
-import { keyState } from "../src/core/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
+import { keyState } from "../src/console/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
 // stray key-ups, menu key repeat, getWavInfo checks and the offset for an
 // identical sound started twice in one frame.
 
-const cmd = await import("../src/core/console/cmd.ts");
-const keys = await import("../src/core/keys/keys.ts");
+const cmd = await import("../src/console/cmd.ts");
+const keys = await import("../src/console/keys/keys.ts");
 const inputPort = await import("../src/platform/ports/input_port.ts");
-const { keybindings } = await import("../src/core/keys/key_tables.ts");
-import { menuState } from "../src/games/shared/menu/menu_state.ts";
+const { keybindings } = await import("../src/console/keys/tables.ts");
+import { menuState } from "../src/ui/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
-const menu_state_ns = await import("../src/games/shared/menu/menu_state.ts");
-const { cls } = await import("../src/core/client/client.ts");
+const menu_state_ns = await import("../src/ui/menu/menu_state.ts");
+const { cls } = await import("../src/client/session.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
-import { soundState } from "../src/core/sound/snd_dma.ts";
-const sound = await import("../src/core/sound/sound.ts");
-const snd_dma = await import("../src/core/sound/snd_dma.ts");
-const snd_mem = await import("../src/core/sound/snd_mem.ts");
+import { soundState } from "../src/audio/output.ts";
+const sound = await import("../src/audio/channels.ts");
+const snd_dma = await import("../src/audio/output.ts");
+const snd_mem = await import("../src/audio/sample_cache.ts");
 
 const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = await import(
   "../src/platform/ports/input_port.ts"

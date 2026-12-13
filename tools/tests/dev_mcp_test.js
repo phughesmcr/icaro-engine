@@ -1,6 +1,6 @@
 // The developer MCP server (tools/dev/dev_mcp.ts): its tools over the real
 // protocol, headless sessions on Icaro's base, and the deno.json task. Also
-// that server/agent_mcp.ts, which a playing agent talks to, has no write tool.
+// that apps/headless/agent_mcp.ts, which a playing agent talks to, has no write tool.
 
 import { PassThrough } from "node:stream";
 import {
@@ -10,7 +10,7 @@ import {
   DEV_WRITES,
 } from "../dev/dev_mcp.ts";
 import { dev_root } from "../dev/session.ts";
-import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
+import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { mcp_session } from "../../tests/support/agent_mcp_client.js";
 import { assert, assertJson } from "../../tests/support/assert.js";
 
@@ -278,11 +278,11 @@ Deno.test("dev-mcp: dev_root accepts only a worktree of the same repository", as
 Deno.test("dev-mcp: dev's description lists every dev function", async () => {
   const listed = (table, module) =>
     (table[module] ?? []).map((fn) => fn.slice(0, fn.indexOf("(")));
-  for await (const entry of Deno.readDir(ROOT + "src/app/dev")) {
+  for await (const entry of Deno.readDir(ROOT + "apps/headless/dev")) {
     const module = entry.name.replace(/\.ts$/, "");
     if (module === "guard" || module === entry.name) continue;
     const source = await Deno.readTextFile(
-      ROOT + "src/app/dev/" + entry.name,
+      ROOT + "apps/headless/dev/" + entry.name,
     );
     // dev* exports (devMatches) are helpers for the engine's own callers
     const exported = [

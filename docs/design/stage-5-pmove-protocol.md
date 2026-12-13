@@ -33,20 +33,20 @@ Decided 2026-12-13:
 
 ## Today
 
-`playerMove` (`src/core/client/pmove.ts:2453`) is client-only. With
+`playerMove` (`src/sim/pmove.ts:2453`) is client-only. With
 `pmove.nqphysics` set it runs `pmNQPlayerMove` (`pmove.ts:2298`), a
 client-side copy of one NetQuake player frame that models id1's
 `PlayerPreThink` in TypeScript (`pmove.ts:2341-2360`, `pmNQPlayerMove`). The
-cvar `cl_nqpmove` (`src/core/client/cl_pred.ts:106`, default `"1"`) picks it.
+cvar `cl_nqpmove` (`src/client/predict/cl_pred.ts:106`, default `"1"`) picks it.
 
 The server runs each command through `svRunCmd`
-(`src/core/server/sv_user.ts:768`): `svApplyMove`, then per step
+(`src/server/player.ts:768`): `svApplyMove`, then per step
 `svClientThink` (`sv_user.ts:526`) and `svPhysicsClient`
-(`src/core/server/sv_phys.ts:1222`). Neither calls `playerMove`, and the
+(`src/server/sv_phys.ts:1222`). Neither calls `playerMove`, and the
 server looks up neither override function.
 
 Both sides already share `nqWalkMove` behind `NqMover`
-(`src/core/common/nq_phys.ts:46`).
+(`src/sim/nq_phys.ts:46`).
 
 So moving the server to `playerMove` and leaving the client alone would make
 the default client (`cl_nqpmove 1`) mispredict every move. Server and client
@@ -105,7 +105,7 @@ What each does:
 
 ## Where `playerMove` lives
 
-`src/core/client/pmove.ts` is client code. The server should not import it,
+`src/sim/pmove.ts` is client code. The server should not import it,
 although `tools/layer_graph.js` would not stop it today: `core/client` and
 `core/server` are one `core` layer. The review's target is one movement module
 in `src/sim/` ([structure review](structure-review-2026-12.md), Recommended
@@ -226,7 +226,7 @@ origins (`cl_pred.ts:2053-2057`, `clPredictMove`); the server does not call it.
 Why it is mapped this way:
 
 - id1's `PlayerJump` sets `button2 = 0` and clears `FL_JUMPRELEASED` when it
-  jumps (rerelease `quakec/client.qc:1045-1052`; Icaro's `base/qc/client.qc`
+  jumps (rerelease `quakec/client.qc:1045-1052`; Icaro's `content/base/qc/client.qc`
   does the same). A
   `playerMove` fed from `.button2`, or one that took "held" from
   `FL_JUMPRELEASED` after `PreThink`, would never jump. So the engine owns the
@@ -408,7 +408,7 @@ QW. Other players and monsters can still cause prediction error.
 `playerMove`'s `numtouch` covers physents, which are solid. Teleporters,
 items and `trigger_*` are `SOLID_TRIGGER` and never physents. They keep
 today's path: `svLinkEdict(..., true)` calls `svTouchLinks`
-(`src/core/server/world.ts:506`, from `svLinkEdict`, `870`), which skips an entity whose
+(`src/server/world.ts:506`, from `svLinkEdict`, `870`), which skips an entity whose
 `touch` is 0 (`world.ts:525`, `svTouchLinks`). The predicting client runs no touches.
 
 Order, after write-back:
@@ -459,7 +459,7 @@ The server has none of this today. It must add:
     `.pmove_flags` and `teleport_time` as `waterjumptime`
     (`pr_ext.c:1909-1975`), with no teleporter lock.
 
-  The client builtin (`src/core/client/cl_csqc_input.ts:315`,
+  The client builtin (`src/client/csqc/input.ts:315`,
   `pfRunstandardplayerphysics`) uses the second mapping for every CSQC entity,
   as today's read of `teleport_time` does, and gains the write-back and the
   ladder test it lacks. CSQC prediction resets
@@ -509,7 +509,7 @@ wrong.
 - It stays registered and does nothing, because cvar names are kept
   (AGENTS.md) and it would otherwise print "Unknown command" for a config that
   sets it. It is not archived, so the engine never wrote it to `config.cfg`.
-- Remove its menu row (`src/games/shared/menu/menu_cvars.ts:289`, `advancedPages`).
+- Remove its menu row (`src/ui/menu/cvars.ts:289`, `advancedPages`).
 - CSQC's `runstandardplayerphysics` then runs `playerMove` for `WALK`, which
   matches the server builtin. Update `docs/wiki/quakec.md` and
   `docs/design/csqc-full-design.md`, which name the cvar.
@@ -582,7 +582,7 @@ These still run `PlayerPostThink` once per server frame. `FL_ONGROUND` and
 ## Old demos, playback only
 
 `PROTOCOL_VERSION` is 15, `PROTOCOL_FITZQUAKE` 666, `PROTOCOL_RMQ` 999
-(`src/core/common/protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015
+(`src/net/protocol/protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015
 (`:49`). The server writes only 1015 (`sv_main.ts:477`, `svSendServerinfo`).
 The client's `clParseServerInfo`
 (`cl_parse.ts:702`) accepts all four.
@@ -598,9 +598,9 @@ The server has no 15/666/999 send path; the FitzQuake comments in `sv_send.ts`
 describe fields Icaro always writes.
 
 The old constants stay in `common/protocol_defs.ts`: `prExtensionGateOpen`
-(`src/core/progs/pr_builtins.ts:636-639`) needs them, since a demo can set the
+(`src/vm/pr_builtins.ts:636-639`) needs them, since a demo can set the
 client VM's protocol to an old number, `svProtocolF`
-(`src/core/server/sv_main.ts:375`) names them, and the demo readers import
+(`src/server/sv_main.ts:375`) names them, and the demo readers import
 them. `svProtocolF` stays as it is: it reports 1015 and says an old number
 changes nothing.
 

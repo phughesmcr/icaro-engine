@@ -10,36 +10,30 @@ import {
   headlessConnect,
   headlessInit,
   headlessRun,
-} from "../../src/app/headless_host.ts";
-import { contentGame } from "../../src/app/client_games.ts";
-import { read } from "../../src/app/dev/netplay.ts";
-import { cbufAddText } from "../../src/core/console/cmd.ts";
-import { clEventCounts } from "../../src/core/client/cl_parse.ts";
-import {
-  clLerpFromSequence,
-  clLerpTime,
-} from "../../src/core/client/cl_lerp.ts";
-import { cl, cls } from "../../src/core/client/client.ts";
+} from "../../apps/headless/host.ts";
+import { contentGame } from "../../src/games/client_registry.ts";
+import { read } from "../../apps/headless/dev/netplay.ts";
+import { cbufAddText } from "../../src/console/cmd.ts";
+import { clEventCounts } from "../../src/client/net/cl_parse.ts";
+import { clLerpFromSequence, clLerpTime } from "../../src/client/lerp.ts";
+import { cl, cls } from "../../src/client/session.ts";
 import {
   clCalcPing,
   clGetPredictedPlayer,
   clSimorg,
-} from "../../src/core/client/cl_pred.ts";
-import { ca_connected } from "../../src/core/host/client_host.ts";
-import { netCounts } from "../../src/core/net/net.ts";
-import { netSendUnreliableMessage } from "../../src/core/net/net_main.ts";
-import {
-  msgWriteByte,
-  SizeBuf,
-  szAlloc,
-} from "../../src/core/common/common.ts";
-import { clc_move } from "../../src/core/common/protocol_defs.ts";
-import { netDiagGet } from "../../src/core/net/net_diag.ts";
+} from "../../src/client/predict/cl_pred.ts";
+import { ca_connected } from "../../src/host/client_port.ts";
+import { netCounts } from "../../src/net/socket.ts";
+import { netSendUnreliableMessage } from "../../src/net/net_main.ts";
+import { msgWriteByte } from "../../src/net/msg_io.ts";
+import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
+import { clc_move } from "../../src/net/protocol/protocol_defs.ts";
+import { netDiagGet } from "../../src/net/diagnostics.ts";
 import {
   MAX_SCOREBOARD,
   STAT_ACTIVEWEAPON,
   STAT_HEALTH,
-} from "../../src/core/common/engine_defs.ts";
+} from "../../src/sim/engine_defs.ts";
 import {
   drawn_steps,
   type netplay_drawn_t,

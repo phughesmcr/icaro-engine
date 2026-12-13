@@ -4,20 +4,22 @@
 
 import { assertEqual } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-await import("../../../src/render/gl_rsurf.ts");
+await import("../../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
-const draw = await import("../../../src/core/draw/gl_draw.ts");
-const scr = await import("../../../src/core/draw/gl_screen.ts");
-const scrState = await import("../../../src/core/draw/scr_state.ts");
-const view = await import("../../../src/core/client/view.ts");
-const cvar = await import("../../../src/core/console/cvar.ts");
-const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
-const client = await import("../../../src/core/client/client.ts");
-const pak = await import("../../../src/core/pak/pak.ts");
-const wad = await import("../../../src/core/draw/wad.ts");
-const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
-const { rRefdef } = await import("../../../src/core/draw/render.ts");
+const draw = await import("../../../src/ui/draw.ts");
+const scr = await import("../../../src/ui/gl_screen.ts");
+const scrState = await import("../../../src/ui/screen_state.ts");
+const view = await import("../../../src/client/view/view.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const sbar_common = await import(
+  "../../../src/games/quake/status_bar_common.ts"
+);
+const client = await import("../../../src/client/session.ts");
+const pak = await import("../../../src/fs/game_files.ts");
+const wad = await import("../../../src/fs/wad.ts");
+const { d2dList } = await import("../../../src/ui/draw2d.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
 
 // scrCalcRefdef asks the GameClient for the status bar lines

@@ -13,7 +13,7 @@ import {
   wGetLumpName,
   wGetLumpNum,
   wLoadWadFile,
-} from "../../../src/core/draw/wad.ts";
+} from "../../../src/fs/wad.ts";
 
 /** Builds a minimal valid WAD2 buffer from `{ name, type?, payload }` entries. */
 function buildWad(entries) {

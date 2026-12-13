@@ -17,7 +17,7 @@ import {
   STREAM_S16,
   STREAM_S8,
   STREAM_U8,
-} from "../../../src/core/sound/snd_stream.ts";
+} from "../../../src/audio/stream.ts";
 
 const NAME = "icaro-snd-stream";
 
