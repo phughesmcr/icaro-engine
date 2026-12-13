@@ -329,8 +329,8 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
 /** The commands a client sends, with arguments that stress their handlers */
 const FUZZ_ARGS = ["", " 1", " -1", " 99999999999", ' "', " a b c", " %s%n"];
 
-function clientCorpus({ FZ_Bytes }, common, protocol, names) {
-  const { msgWriteByte, msgWriteShort, msgWriteFloat, msgWriteString } = common;
+function clientCorpus({ FZ_Bytes }, msgIo, protocol, names) {
+  const { msgWriteByte, msgWriteShort, msgWriteFloat, msgWriteString } = msgIo;
   const stringcmd = (text) =>
     FZ_Bytes((m) => {
       msgWriteByte(m, protocol.clc_stringcmd);
@@ -635,22 +635,14 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const fuzz = await import("../../support/fuzz.js");
   const { queue, client, connect, restore } = await startMapClient("fuzz");
 
-  const common = {
-    ...(await import("../../../src/host/engine_init.ts")),
-    ...(await import("../../../src/net/sizebuf.ts")),
-    ...(await import("../../../src/util/tokenize.ts")),
-    ...(await import("../../../src/console/print.ts")),
-    ...(await import("../../../src/net/msg.ts")),
-    ...(await import("../../../src/net/msg_io.ts")),
-    ...(await import("../../../src/console/args.ts")),
-  };
+  const msgIo = await import("../../../src/net/msg_io.ts");
   const protocol = await import("../../../src/games/shared/protocol.ts");
   const { cmdClientNames } = await import("../../../src/console/cmd.ts");
   const { sv } = await import("../../../src/host/server_defs.ts");
   const { svRunClients } = await import("../../../src/server/player.ts");
   const { msgState } = await import("../../../src/net/msg_state.ts");
 
-  const corpus = clientCorpus(fuzz, common, protocol, cmdClientNames());
+  const corpus = clientCorpus(fuzz, msgIo, protocol, cmdClientNames());
 
   const quiet = fuzz.FZ_Quiet();
   const guard = fuzz.FZ_BoundReads(msgState);

@@ -254,18 +254,10 @@ async function initClient() {
     client: await import("../../src/client/session.ts"),
     host: await import("../../src/host/client_port.ts"),
     pred: await import("../../src/client/predict/cl_pred.ts"),
-    common: {
-      ...(await import("../../src/host/engine_init.ts")),
-      ...(await import("../../src/net/sizebuf.ts")),
-      ...(await import("../../src/util/tokenize.ts")),
-      ...(await import("../../src/console/print.ts")),
-      ...(await import("../../src/net/msg.ts")),
-      ...(await import("../../src/net/msg_io.ts")),
-      ...(await import("../../src/console/args.ts")),
-    },
+    sizebuf: await import("../../src/net/sizebuf.ts"),
     protocol: await import("../../src/games/shared/protocol.ts"),
   };
-  const msg = new C.common.SizeBuf();
+  const msg = new C.sizebuf.SizeBuf();
   msg.data = new Uint8Array(65536);
   msg.maxsize = 65536;
   C.msg = msg;
