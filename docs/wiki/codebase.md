@@ -43,9 +43,8 @@ TypeScript names, one area per PR. Areas are named as before the freeze.
 
 Stage 1 of the [migration plan](../design/structure-migration-plan.md) is done:
 the tree above replaced `src/core/`, `src/app/`, `server/`, `lobby/`, `web/`,
-`gamedata/` and `base/`. Two items of the plan's layout step remain: the tests
-under `tests/` have not moved (nor become `.ts`), and `LAYERS` is not yet folder
-rules only. After pulling it,
+`gamedata/` and `base/`. One item of the plan's layout step remains: the tests
+under `tests/` have not become `.ts`. After pulling it,
 move untracked files by hand: `server/*.pem` to `apps/room-server/`, game data
 under `web/static/` to `apps/web/static/`, and delete `web/dist/`.
 
