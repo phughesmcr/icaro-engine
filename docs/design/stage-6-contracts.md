@@ -439,7 +439,7 @@ a skyroom. The legacy step writes each live particle's position and colour into
 preallocated arrays before it advances it, which keeps the drawn positions the
 pre-step ones. The scripted step runs its surface emitters with the frame count
 and view origin passed in, and is drawn after stepping, as now. The backend reads
-both pools through `tables.particles`.
+the legacy pool through `tables.particles` and the scripted one from `fx/`.
 
 The server's particle builtins are not part of this: the path-map PR puts them in
 `src/server/builtins/particles.ts`.
@@ -721,3 +721,7 @@ None of these change movement or the protocol.
 2. Are in-game menus DOM, or only the launcher
    (`src/platform/browser/intro.ts`), leaving the in-game menu on Quake 2D? The
    accessibility mirror renders the in-game menu as DOM either way.
+3. The `window.icaro` agent verbs in the web app need the harness that is meant
+   to live in `apps/headless/`. Is leaving that move to the freeze right?
+4. Games in one build cannot have different content rules here, while the plan
+   says games own them. Is that limit acceptable?
