@@ -47,9 +47,22 @@ deleted.
 
 ## Inventory: the client reading server state
 
-About 30 menu, client and platform sites already ask `localServer()` and need
-no change (`ui/menu/*`, `games/icaro/menu.ts`, `cl_main`, `cl_parse`,
-`cl_csqc`, `rtc_lobby`). The rest [code]:
+These already ask `localServer()` and need no change [code]:
+
+| File (under `src/`) | Lines |
+| --- | --- |
+| `client/cl_main.ts` | 402, 435, 778, 1801, 1957 |
+| `client/predict/cl_pred.ts` | 1985 |
+| `client/net/cl_parse.ts` | 529, 2208 |
+| `client/csqc/cl_csqc.ts` | 1101 |
+| `ui/menu/gameoptions.ts` | 126, 129, 235, 260, 261, 398, 400, 645 |
+| `ui/menu/main.ts` | 62, 75 |
+| `ui/menu/save.ts` | 90, 96 |
+| `ui/menu/advanced.ts`, `dispatch.ts`, `maps.ts`, `quit.ts` | 93, 117, 573, 94 |
+| `games/icaro/menu.ts` | 133 |
+| `platform/browser/net/rtc_lobby.ts` (through `netPort.getServer()`) | 511, 548, 584 |
+
+The rest [code]:
 
 | Where | Reads | Becomes |
 | --- | --- | --- |
@@ -66,14 +79,23 @@ no change (`ui/menu/*`, `games/icaro/menu.ts`, `cl_main`, `cl_parse`,
 | `apps/web/src/engine_start.ts:532` `window.sv` | read by `tools/browser/smoke.js` | expose `localServer()` |
 | `apps/headless/agent/*` (bundled into the page) | edicts, `server/world.ts` | [probes](#lockstep-probes-and-the-agent-harness) |
 | `src/client/csqc/entities.ts:84` | world linking and traces from `server/` for CSQC's own `World` | the shared part moves to `sim/` |
+| `src/client/csqc/cl_csqc.ts:1732` `csqcCanCall` | `qcvm === svQcvm`, the VM module both realms load | works as it is; a naming matter |
+| `src/server/sv_main.ts:2850` | `clientHostState.host`, to `reconnect` the local client | goes with the frame split; the Worker has no `ClientHost` |
 
 The other client-to-server imports (`hostError`, `hostEndGame`,
 `hostClearMemory`, command helpers in the menus) are layering, which stage 2's
 PRs 14–15 and stage 3 handle.
 
-The reverse direction needs no new work: the server asks `localClient()`, which
-the Worker fills from each `tick`. `ClientHost` calls in the server's host code
-disappear with the frame split below.
+**Stage 3 overlap.** If stage 3 moves `sv` into `server/`, the `sv.active`
+reads in `cl_main` and `cl_pred` break the `client` row stage 2 adds, long
+before PR 11 removes them. Stage 3's move should then give the `localServer`
+record an `inThread` flag for them (the default view returns `sv.active`, the
+Worker view `false`), which PR 11 deletes.
+
+The reverse direction needs no new messages: the server asks `localClient()`,
+which the Worker fills from each `tick`. `ClientHost` calls in the server's
+frame go with the frame split (PR 4), and those in `host_cmd` with the split
+of its commands into server handlers and page forwarders (stage 3).
 
 ## Tick paths
 
@@ -96,7 +118,7 @@ The two sequences differ, and the listen frame follows the C:
 
 | Difference | Listen and Worker | Dedicated room | One frame does |
 | --- | --- | --- | --- |
-| Pause | no physics while `sv.paused` | `svPhysics()` with no guard | the C's rule; rooms now honour `pause` |
+| Pause | no moves and no physics while `sv.paused` | no moves (`svMovesRun`), but `svPhysics()` still runs the world | the C's rule: a paused room's world stops too |
 | Command buffer | before the server frame | after `svClearDatagram` | before |
 | `netPoll` | the host frame calls it | none | each caller polls before `serverFrame` |
 
@@ -141,7 +163,9 @@ walk-grid and route planning, line-of-sight and movement traces, edict
 queries, view set and freeze. `goto` and `attack` ask for one batch per tic.
 
 Nothing the game or the servers run may import `apps/headless/dev/`, so probes
-are registered by extra Worker entries, not by `server_worker.ts`:
+are registered by extra Worker entries, not by `server_worker.ts`. The agent
+entry ships, so it joins `server_worker` in `CLIENT_WORKER_ASSETS`
+(`tools/client-build/bundle.js`); the dev entry stays out of the build.
 
 | Entry | Adds | Used by |
 | --- | --- | --- |
@@ -156,7 +180,7 @@ local server, as `truth` does today.
 
 | Caller | Today | Moves to |
 | --- | --- | --- |
-| Headless host (`apps/headless/host.ts`) | in thread; `serverWorker: true` starts the real Worker under Deno | the Worker by default |
+| Headless host (`apps/headless/host.ts`) | in thread; `serverWorker: true` starts the real Worker under Deno | the Worker, only for a caller that asks for a local server; a remote-only client (netplay) starts none |
 | Agent API and MCP (`apps/headless/agent/`, `agent_mcp.ts`) | reads `sv` and edicts | `step` and probes |
 | Dev sessions (`apps/headless/dev/`, `tools/dev` headless backend) | in-thread lockstep | the dev entry |
 | `tools/dev` browser backend | adds `?serverworker=0` | the dev entry |
@@ -191,7 +215,7 @@ are. A Worker boot mounts the paks again for each file; its cost in CI time is
 | Autosave | Already asynchronous: `pagehide` may not get the answer, so a closed page keeps the last periodic or `hidden` one. Unchanged. |
 | `map`, `changelevel`, `restart` | Already forwarded; a missing map is fetched through `fetch`/`fetched`. |
 | Pause | `pause` goes as `clc_stringcmd`; the menu pause rides on `tick` as `inGame`, one tick late. |
-| Demos | Playback only, and client only: no server involved. See [decision 8](#owner-decisions). |
+| Demos | Client only. `record <name> <map>` starts the map in the Worker and the page records; `server_worker_test.js` records and plays one back. See [decision 8](#owner-decisions). |
 | Console | Server commands forward (`map`, `load`, `save`, `maxplayers`, `edicts`, ...), the rest go as `clc_stringcmd`, cvars mirror both ways. The `viewmodel` family needs the fix above. |
 | `game`, `-game`, mission packs | The web switcher reloads the page, so both realms start fresh from `argv` and the mount list in `init`; hipnotic and rogue globals need no reset. A headless process still runs one game. |
 | CSQC | The page has only the CSQC VM. `vm/` loads in both realms; its world code moves to `sim/`. |
@@ -225,6 +249,22 @@ the one server frame does.
 No tick round trip, frame time or autosave figure is recorded for the Worker.
 PR 1 records them while both paths still exist to compare.
 
+## Proving the gate
+
+| Gate | Server path it reaches today |
+| --- | --- |
+| `deno task netplay` | dedicated room only |
+| `deno task netplay-browser` | a Worker room (`listen=4`) |
+| Smoke | the Worker: the base map, save and offline reload |
+| Content sweep | in thread only (`serverworker=0`; `dev-tour` is headless), 150 tics a map, no level change |
+| `apps/web/tests/server_worker*_test.js` | the Worker: `map`, `changelevel`, cvar mirroring, `save`, `load`, `restart` with `sv_autoload`, the hide autosave, a missing map, `record` and `playdemo`, a relayed room |
+
+So the netplay baseline proves the one server frame for rooms and says nothing
+about single player, and the sweep proves nothing about the Worker until PR 8.
+No Worker test covers pause, intermission, the periodic autosave or a mission
+pack. PR 2 adds the first three; the mission pack is a sweep run with
+`-hipnotic` and `-rogue` data on the maintainer's machine, since CI has none.
+
 ## PR sequence
 
 After stages 2 and 3, serial. Gates: **CI** `deno task ci`; **smoke**;
@@ -235,7 +275,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | PR | Change | Gate |
 | --- | --- | --- |
 | 1 | Measure in-thread against Worker: frame time, tick round trip, memory, autosave on hide, on a desktop and a phone; record in [perf](../wiki/perf.md) | docs |
-| 2 | Worker gaps: `noclip_anglehack` in `status`, external `.vis`, the `viewmodel` family, `startdemos`; smoke stops reading `window.sv` | behaviour: smoke, sweep, Worker tests |
+| 2 | Worker gaps: `noclip_anglehack` in `status`, external `.vis`, the `viewmodel` family, `startdemos`; smoke stops reading `window.sv`; Worker tests for pause, intermission and periodic autosave | behaviour: smoke, sweep, Worker tests |
 | 3 | `r_showbboxes` over the link | behaviour: smoke, a browser check of the boxes |
 | 4 | **Move:** split the host frame into the page's client frame and the server's (skip what stage 3 did) | mechanical: counts, bench, smoke |
 | 5 | One `serverFrame` for both Worker clocks and the dedicated room | behaviour: netplay, netplay-browser, room tests, smoke, sweep |
@@ -243,10 +283,10 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
 | 8 | Dev sessions and the content sweep on the Worker | behaviour: the sweep run both ways and compared, the last A/B |
 | 9 | Server tests into the server-only realm (7 files) | mechanical: test count |
-| 10 | The other client tests to the Worker (15 files); headless defaults to it | mechanical: test count, CI time noted |
+| 10 | The other client tests ask for the Worker (15 files) | mechanical: test count, CI time noted |
 | 11 | Delete the in-thread server: the cvar, the URL parameter, the fallback, the default `localServer` view, the `sv.active` reads | behaviour: netplay, netplay-browser, smoke, sweep |
 | 12 | **Move:** world code that CSQC shares, from `server/` to `sim/` (if stage 3 didn't) | mechanical: counts, bench |
-| 13 | The layer check rejects `host/` and the client side importing `server/`; a graph test for the page entry, like `dedicated_server_graph_test.js` | mechanical: CI, smoke |
+| 13 | The layer check rejects the client side importing `server/` (and `host/`, unless stage 3 moved the server's host code there); a graph test for the page entry, like `dedicated_server_graph_test.js` | mechanical: CI, smoke |
 
 **What stage 3 should leave behind:** command modules whose server handlers can
 be registered without the page's forwarders, and a server frame separable from
@@ -276,5 +316,5 @@ the client frame. PR 4 does the second if stage 3 doesn't.
 | 5 | Accept no in-process twin: a server-only realm, or a real Worker? | Yes. |
 | 6 | May rooms honour `pause` like the C, through the one frame? | Yes; `pausable 0` still refuses it. |
 | 7 | `r_showbboxes`: server boxes over the link, the client's boxes, or drop it? | Server boxes, so it keeps meaning what it says. |
-| 8 | Demos are decided as playback only. [Stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) reads that as protocols 15/666/999, with recording continuing in 1015. Which? | Stage 5's reading. Stage 4 needs nothing either way. |
+| 8 | Demos are decided as playback only. Does that cover every demo (recording goes), or only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) reads it (recording continues in 1015)? | Confirm one. Recording is the page's work, so stage 4's design holds either way; removing it would drop the `record` case from the Worker test. |
 | 9 | Must each PR run the netplay matrix, as behaviour PRs do, when the dedicated room can't reach the change? | No: PRs 5 and 11 only, plus any that touches `net/` or the server frame. |
