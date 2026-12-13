@@ -11,7 +11,7 @@ for building the engine itself. All of it is Icaro's own.
 - `apps/headless/agent_mcp.ts` and `agent_mcp_http.ts`: the MCP server.
 - `apps/web/src/webmcp.ts`; `tools/agent/` (Gymnasium, nav builder).
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
-- Tests: `tests/core/agent/`, `tests/app/dev/`, `apps/headless/tests/`,
+- Tests: `apps/headless/tests/`,
   `apps/room-server/tests/`, `tools/tests/`.
 
 ## Features

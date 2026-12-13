@@ -9,7 +9,7 @@ and the host commands that load, save and change maps.
   `messages.ts`, `world.ts`, `host_frame.ts` (the frame), `host_cmd.ts`.
 - Hosts: `apps/room-server/` (Deno), `apps/web/src/server_worker.ts` (the browser's local
   server), `apps/headless/host.ts`.
-- Tests: `tests/core/server/`, `tests/core/host/`.
+- Tests: `tests/server/`, `tests/host/`.
 
 ## References
 

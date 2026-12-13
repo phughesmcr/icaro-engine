@@ -3,7 +3,7 @@
 // compressed download, and the launcher's prefetch handed to the loaders
 // (src/platform/pak_prefetch.ts). The browser's fetch is stood in for: it has
 // already decoded a compressed body, and keeps the response's headers. When the
-// launcher prefetches is in tests/platform/browser/intro_test.js.
+// launcher prefetches is in apps/web/tests/intro_test.js.
 
 import { assertJson } from "../support/assert.js";
 import { comArgsState } from "../../src/console/args_state.ts";

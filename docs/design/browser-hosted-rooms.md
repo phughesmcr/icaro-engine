@@ -353,7 +353,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   WebSocket lobby, which a page that isn't local uses by default (a local page
   with both drivers needs `?server=ws://…` or `wss://…`, or `?transport=ws`).
   `netMultiplayerAvailable` counts the WebRTC driver too
-  (`tests/core/net/net_main_test.js`).
+  (`tests/net/net_main_test.js`).
 - **Reconnect:** `src/client/net/reconnect.ts` retries `rtc:<code>`
   addresses as it does lobby rooms. Each retry joins the room by code through
   the lobby again and offers the host a new peer connection, with no menu page

@@ -1,7 +1,7 @@
 // The base's maps (docs/base-content.md, step 5): `start` and `next` are in
 // the pak, load as the engine's BSP29 loader reads them, and play: the player
 // spawns inside the room, stands on the floor under physics, can't leave it
-// through a wall with any of the three hulls, and `next` has no exit. The server is the stub game's (tests/stub_game_test.js: a
+// through a wall with any of the three hulls, and `next` has no exit. The server is the stub game's (tests/game-api/stub_game_test.js: a
 // dedicated server with no src/games/ module), with a progs.dat built here in
 // memory that has the spawn functions the maps use: worldspawn, the
 // info_player_* classes (empty, so their entities stay) and trigger_changelevel

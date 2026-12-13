@@ -65,7 +65,7 @@ apps/web/dist/
 cloudflare/client/
 *.dem
 # A test fixture: recorded on LibreQuake
-!tests/core/client/fixtures/qss_midmap.dem
+!tests/client/net/fixtures/qss_midmap.dem
 *.zip
 *.sav
 .plan

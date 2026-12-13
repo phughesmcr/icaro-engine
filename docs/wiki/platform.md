@@ -10,7 +10,7 @@ mouse and gamepad input.
   `browser/video.ts` and `browser/in_web.ts`.
 - `src/fs/` (the filesystem and paks), `src/util/`.
 - `src/games/quake/default_cfg.ts`.
-- Tests: `tests/core/common/`, `tests/core/pak/`, `tests/platform/`.
+- Tests: `tests/util/`, `tests/fs/`, `tests/platform/`.
 
 ## References
 

@@ -1,5 +1,5 @@
 // The netplay harness's delay line (tools/netplay/impair.ts). The socket it
-// wraps is covered by tests/net/netplay_run_test.js.
+// wraps is covered by tests/sockets/netplay_run_test.js.
 import { netplay_delay_line } from "../netplay/impair.ts";
 import { assert, assertEqual } from "../../tests/support/assert.js";
 

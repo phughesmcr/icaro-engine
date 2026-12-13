@@ -24,7 +24,7 @@ it in your own code:
 
 Needs Deno on PATH (the version in .tool-versions), a Python Gymnasium
 supports, gymnasium and numpy. Standard library otherwise. Not linted or run in CI; the call
-sequence it makes is tested in tests/agent_rl_test.js.
+sequence it makes is tested in apps/headless/tests/agent/reinforcement_test.js.
 
 Observation: a float32 Box of rl_spec's size and bounds. Values come to 3
 decimals over JSON. Action: MultiDiscrete(rl_spec's action.nvec), the 8

@@ -1019,7 +1019,7 @@ row):
   through `audioPort.setSoundCallbacks`.
   `getHostFrametime` is gone: the listener's `frametime` replaced it (2.8).
 
-**The stub game** (`tests/stub_game_test.js`) is Phase 4's acceptance test. It
+**The stub game** (`tests/game-api/stub_game_test.js`) is Phase 4's acceptance test. It
 boots a dedicated server the way `apps/room-server/game_server.ts`'s `Host_Init_Server`
 does, minus the network and with no `ClientHost`, from a stub `GameModule` and
 no `src/games/` code. It loads the `start` map of Icaro's base
@@ -1056,7 +1056,7 @@ game names a `playerModel`, its `worldspawn` must precache it:
 `svCreateBaseline` (`sv_main.ts`, as id's `sv_main.c`) looks it up for every
 client slot and calls `sysError` if it is missing. The stub names none.
 
-`tests/stub_client_game_test.js` does the same for the client half: it boots the
+`tests/game-api/stub_client_game_test.js` does the same for the client half: it boots the
 headless client with a stub `GameModule` and `ClientGame`, runs a map of Icaro's
 base, and checks that its import graph reaches nothing in `src/games/`.
 

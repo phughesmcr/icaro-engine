@@ -15,7 +15,7 @@
  * warns once and rSetBatchDrawUpdate leaves every batch to three.js's own
  * draw list, which draws the same picture in more draw calls. The member names
  * live only here, so an upgrade checks this file and its test
- * (tests/render/three_batched_mesh_test.js).
+ * (tests/render/batched_mesh_test.js).
  *
  * Web-only: no C counterpart.
  * @module

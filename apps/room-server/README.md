@@ -653,29 +653,29 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 **Tests & utilities:**
 
-- `../tests/net_webtransport_test.js` — Unit tests for WebTransport packet
+- `../../tests/platform/browser/net/webtransport_test.js` — Unit tests for WebTransport packet
   sequencing on both sides (`deno task test` from the repository root)
 - `tests/net_webtransport_server_lifecycle_test.js` and
-  `../tests/net_webtransport_client_lifecycle_test.js` — Handshake,
+  `../../tests/platform/browser/net/net_webtransport_client_lifecycle_test.js` — Handshake,
   session-limit, timeout and close-path tests for both drivers, run against
-  in-memory transports (`../tests/support/fake_webtransport.js`,
-  `../tests/support/webtransport_test_env.js`)
-- `../tests/net_websocket_test.js` — WebSocket client and server drivers against
-  each other over in-memory sockets (`../tests/support/fake_websocket.js`): handshake,
+  in-memory transports (`../../tests/support/fake_webtransport.js`,
+  `../../tests/support/webtransport_test_env.js`)
+- `../../tests/platform/browser/net/websocket_test.js` — WebSocket client and server drivers against
+  each other over in-memory sockets (`../../tests/support/fake_websocket.js`): handshake,
   rejects, acks, backpressure and close paths
-- `../tests/headless_client_test.js` — `../src/app/headless_host.ts` loads the maps of
-  Icaro's base (`../docs/base-content.md`), signs the client on and steps frames
-- `tests/agent_mcp_http_test.js` — `agent_mcp_http.ts`'s request handler,
+- `../headless/tests/headless_client_test.js` — `../headless/host.ts` loads the maps of
+  Icaro's base (`../../docs/base-content.md`), signs the client on and steps frames
+- `../headless/tests/agent_mcp_http_test.js` — `agent_mcp_http.ts`'s request handler,
   without a socket
-- `tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
-  over in-memory streams (`../tests/support/agent_mcp_client.js`): both protocol eras,
+- `../headless/tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
+  over in-memory streams (`../../tests/support/agent_mcp_client.js`): both protocol eras,
   tool schemas, stdio framing, calls running one at a time, and a seeded action
   log replayed to the same state hash
-- `../tests/agent_goto_test.js` — the `goto` tool and the walk graph built at
+- `../headless/tests/agent/agent_goto_test.js` — the `goto` tool and the walk graph built at
   map load, on LibreQuake's lq_e1m1 and lq_e1m2: blocked by a secret door
   (saying to shoot it), arriving, picking up an item, timeout, no path, damage,
   a new enemy coming into sight, bad targets
-- `../tests/agent_rl_test.js` — the `rl` tier (`rl_spec`, `rl_observe`,
+- `../headless/tests/agent/reinforcement_test.js` — the `rl` tier (`rl_spec`, `rl_observe`,
   `rl_step`) on lq_e1m1: the spec against the vector, replay by seed, `truth`,
   the rewards and episode ends, and the Gymnasium env's call sequence over MCP
 - `../lobby/tests/lobby_rtc_test.js` — `../lobby/lobby_rtc.ts`: hosting, listing, joining, who
@@ -689,15 +689,15 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   upgrade, Origin, per-IP connection limit) and its TURN minting limit
 - `tests/quic_listen_test.ts` — IPv6/IPv4 bind fallback tests for
   `quic_listen.ts`
-- `../tests/net/headless_remote_test.js` — A room bound to `127.0.0.1` in its
+- `../../tests/sockets/headless_remote_test.js` — A room bound to `127.0.0.1` in its
   own process and a headless client that joins it over WebSocket, moves and
   predicts (`deno task test-net`, not part of `deno task test`)
-- `../tests/net/netplay_run_test.js` — The netplay harness
-  (`../tools/netplay/README.md`): a room and three clients, one lagged and
+- `../../tests/sockets/netplay_run_test.js` — The netplay harness
+  (`../../tools/netplay/README.md`): a room and three clients, one lagged and
   lossy, run twice (`deno task test-net`)
 - `../lobby/tests/lobby_server_test.js` — Lobby tests
 - `tests/room_config_test.js` — Room settings sanitiser tests
-- `tests/room_process_manager_test.js` — Room-manager tests
+- `../lobby/tests/room_process_manager_test.js` — Room-manager tests
 - `tests/room_status_test.js` — Status-line tests
   (`deno task test` from the repository root). The room-process tests need run
   access to `apps/lobby/tests/fixtures/fake_room_server.sh`, write access and the

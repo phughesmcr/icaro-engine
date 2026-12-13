@@ -1141,12 +1141,12 @@ answers the null string, as there are no out-of-band packets.
 ## Testing
 
 Headless (`deno task test`, programs built by `tests/support/synthetic_progs.js`
-as `tests/core/client/csqc_test.js` does; CI has no QuakeC compiler and no
+as `tests/client/csqc/cl_csqc_test.js` does; CI has no QuakeC compiler and no
 `.dat` is committed):
 
 - Each builtin's arguments and results, and each entry point's arguments,
   return value and the engine's fallback when the program is absent or refused.
-- `renderscene` with a stub `Renderer` (new in `tests/support/`; `csqc_test.js`
+- `renderscene` with a stub `Renderer` (new in `tests/support/`; `cl_csqc_test.js`
   sets `clState.clRenderer` to an empty object today): the
   `rRefdef` it computes for given properties, the entities `addentities` puts in
   `visedicts` for each mask, `predraw`'s skip, one `endFrame` per frame, and the
