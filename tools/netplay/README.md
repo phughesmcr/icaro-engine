@@ -29,9 +29,9 @@ the console, then connects by room code.
 deno task netplay-browser
 ```
 
-It needs Node, Playwright's Chromium (`deno task smoke`) and LibreQuake, so it
+It needs Playwright's Chromium (`deno task smoke`) and LibreQuake, so it
 is not in `deno task test-net`; it is a task of its own, not a `netplay`
-script, because Playwright runs under Node. A run takes about two minutes and exits nonzero
+script. Playwright runs under Deno. A run takes about two minutes and exits nonzero
 if a check fails. `--seconds=<s>` is the first window (default 10) and
 `--hidden=<s>` the second (default 60).
 

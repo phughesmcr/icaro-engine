@@ -197,7 +197,7 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
 
 - **Three.js 0.187.0** (`three`, `three/webgpu`, `three/tsl`). The renderer
   (`WebGPURenderer` with WebGL2 fallback and TSL `NodeMaterial`). Installed from
-  npm (`package.json` / `deno.json`) and bundled & tree-shaken by Vite 8
+  npm (`deno.json`) and bundled & tree-shaken by Vite 8
   (Rolldown). Licence:
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).

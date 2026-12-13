@@ -349,8 +349,8 @@ settings (10.8), and the agent (10.9a, 10.9b). Still there:
 2. A stated interface. `games/icaro/` and `games/shared/` import 154 names from 41
    files of `core/` and `platform/`, and nothing says which of them a game may
    rely on.
-3. Something to depend on: `package.json` is private, with no exports, version
-   or built library.
+3. Something to depend on: there is no package, no exports and no built
+   library. `deno.json` is the toolchain file, not a library manifest.
 
 None of these is planned. The first is useful to forks by itself. The second
 needs a real second game: Icaro's module was written beside the interface, so it

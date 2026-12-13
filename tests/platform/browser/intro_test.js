@@ -1335,12 +1335,19 @@ Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   );
   assert(lock.remote[url] === sha256, "deno.lock's bytes for " + url);
 
-  for (const path of ["../../../deno.json", "../../../server/deno.json"]) {
-    const json = JSON.parse(
-      await Deno.readTextFile(new URL(path, import.meta.url)),
-    );
-    assert(json.imports["@zip.js/zip.js"] === url, path + " matches");
-  }
+  const rootMap = JSON.parse(
+    await Deno.readTextFile(new URL("../../../deno.json", import.meta.url)),
+  );
+  assert(rootMap.imports["@zip.js/zip.js"] === url, "deno.json matches");
+  const serverMap = JSON.parse(
+    await Deno.readTextFile(
+      new URL("../../../server/deno.json", import.meta.url),
+    ),
+  );
+  assert(
+    serverMap.imports === undefined,
+    "the server workspace member uses the root import map",
+  );
 });
 
 Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host only", async () => {

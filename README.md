@@ -25,10 +25,11 @@ shipped on the engine, and what isn't possible yet. You can read it too.
 
 ## Quick start for engine work
 
-Needs [Deno](https://deno.com) (the version in `.tool-versions`) and Node.js.
+Needs [Deno](https://deno.com) (the version in `.tool-versions`). Vite and
+Playwright run under Deno.
 
 ```bash
-npm ci
+deno install
 deno task worktree-setup   # once in each new git worktree
 deno task fetch-data       # LibreQuake, for the tests and servers
 deno task serve            # http://127.0.0.1:8137/
