@@ -5,7 +5,7 @@ import {
   assert,
   assertEqual,
   assertThrows,
-} from "../../tests/support/assert.js";
+} from "../../tests/support/assert.ts";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { comArgsState } from "../../src/console/args_state.ts";

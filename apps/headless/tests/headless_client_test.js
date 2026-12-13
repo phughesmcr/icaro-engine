@@ -2,7 +2,7 @@
 // client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
-import { assert } from "../../../tests/support/assert.js";
+import { assert } from "../../../tests/support/assert.ts";
 import {
   HEADLESS_FRAMETIME,
   headlessFrame,
@@ -17,7 +17,7 @@ import { cbufAddText, cmdExists } from "../../../src/console/cmd.ts";
 import { key_game } from "../../../src/platform/ports/input_port.ts";
 import { IT_QUAD, STAT_HEALTH } from "../../../src/games/quake/constants.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
-import { TD_WithBasePak } from "../../../tests/support/test_data.js";
+import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { cvarFindVar } from "../../../src/console/cvar.ts";
 import { r_nolerp_list } from "../../../src/render/frontend/refresh.ts";

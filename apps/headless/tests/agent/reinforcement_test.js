@@ -4,8 +4,8 @@
 // the vector's contents, the reward and episode ends, and determinism under a
 // seed.
 
-import { assert, assertThrows } from "../../../../tests/support/assert.js";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.js";
+import { assert, assertThrows } from "../../../../tests/support/assert.ts";
+import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentAttach,
   agentEntities,

@@ -7,7 +7,7 @@ import {
   assert,
   assertJson,
   assertRejects,
-} from "../../tests/support/assert.js";
+} from "../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../dev/run.ts";
 import { dev_open } from "../dev/session.ts";

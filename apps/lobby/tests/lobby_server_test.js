@@ -7,7 +7,7 @@ import {
   assertEqual,
   assertJson,
   assertThrows,
-} from "../../../tests/support/assert.js";
+} from "../../../tests/support/assert.ts";
 import {
   checkCreateAllowed,
   handleLobbyRequest,
@@ -32,14 +32,14 @@ import {
   CLOSED as WS_CLOSED,
   createFakeWebSocketPair,
   OPEN as WS_OPEN,
-} from "../../../tests/support/fake_websocket.js";
+} from "../../../tests/support/fake_websocket.ts";
 import {
   RoomManager_HasRoom,
   RoomManager_SanitizeGameOptions,
   RoomManager_SetConfig,
 } from "../room_process_manager.ts";
 import { MAX_HOST_NAME_BYTES } from "../../../src/games/shared/room_config.ts";
-import { waitFor } from "../../../tests/support/fake_webtransport.js";
+import { waitFor } from "../../../tests/support/fake_webtransport.ts";
 
 const encoder = new TextEncoder();
 

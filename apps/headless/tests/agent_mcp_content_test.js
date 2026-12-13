@@ -7,7 +7,7 @@ import {
   assert,
   assertRejects,
   assertThrows,
-} from "../../../tests/support/assert.js";
+} from "../../../tests/support/assert.ts";
 import {
   AGENT_MCP_BASES,
   agent_mcp_headless_options,
@@ -28,7 +28,7 @@ import {
 import {
   mcp_connect,
   mcp_session,
-} from "../../../tests/support/agent_mcp_client.js";
+} from "../../../tests/support/agent_mcp_client.ts";
 
 comSetContent(quakeContent);
 

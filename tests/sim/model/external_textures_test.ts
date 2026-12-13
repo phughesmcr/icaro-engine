@@ -1,0 +1,635 @@
+// External textures (QuakeSpasm gl_model.c Mod_LoadTextures; QSS external
+// alias skins): the search order, the _glow and _luma fullbright layers, the
+// in-place install, and no request for a texture without a replacement.
+// Every map, model and image here is synthetic: commercial data must never
+// be committed.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assertEqual, assertJson } from "../../support/assert.ts";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
+await import("../../../src/render/world_surfaces.ts");
+
+const types_mod = await import("../../../src/sim/model/types.ts");
+
+const model_mod = await import("../../../src/sim/model/load.ts");
+const upload = await import("../../../src/render/model_upload.ts");
+const {
+  imageFindExternal,
+  imageLoadExternal,
+  imageLoadPCX,
+  imageLoadTGA,
+  QSS_IMAGE_EXTENSIONS,
+  texmgrAlphaEdgeFix,
+} = await import("../../../src/sim/model/image.ts");
+const { comAddPack } = await import("../../../src/fs/game_files.ts");
+const { vid } = await import("../../../src/platform/vid_state.ts");
+const { writeMap, smallMap } = await import(
+  "../../../tools/formats/synthetic_bsp.js"
+);
+const { TR_BindClient } = await import("../../support/render_bind.ts");
+TR_BindClient();
+
+// A top-down 32-bit targa of width x height, every texel rgba
+function tga(width, height, rgba) {
+  const bytes = new Uint8Array(18 + width * height * 4);
+  bytes[2] = 2; // truecolor
+  bytes[12] = width;
+  bytes[14] = height;
+  bytes[16] = 32;
+  bytes[17] = 0x28; // top-left origin, 8 alpha bits
+  for (let i = 0; i < width * height; i++) {
+    bytes.set([rgba[2], rgba[1], rgba[0], rgba[3]], 18 + i * 4);
+  }
+  return bytes;
+}
+
+// Adds [ name, Uint8Array ] entries as one pack read whole
+function addFiles(entries) {
+  let size = 0;
+  for (const [, body] of entries) size += body.length;
+  const data = new Uint8Array(size);
+  const files = [];
+  let pos = 0;
+  for (const [name, body] of entries) {
+    data.set(body, pos);
+    files.push({ name: name, filepos: pos, filelen: body.length });
+    pos += body.length;
+  }
+  comAddPack({ files: files, data: data.buffer });
+}
+
+// Adds a pack whose entries are read one at a time, as a lazily opened pak
+// in the browser; returns the log of reads
+function addLazyFiles(entries) {
+  const reads = [];
+  const files = [];
+  let pos = 0;
+  for (const [name, body] of entries) {
+    files.push({ name: name, filepos: pos, filelen: body.length, data: null });
+    pos += body.length;
+  }
+  comAddPack({
+    filename: "lazy.pak",
+    files: files,
+    data: null,
+    reader: {
+      read: (filepos) => {
+        const i = files.findIndex((f) => f.filepos === filepos);
+        reads.push(files[i].name);
+        return Promise.resolve(entries[i][1]);
+      },
+      readSync: null,
+    },
+  });
+  return reads;
+}
+
+let serial = 0;
+
+// smallMap with the given texture names, face 0 on the first. Returns the
+// map's base name; the caller adds its images first, then loads it.
+function mapWithTextures(names) {
+  const map = smallMap();
+  map.texinfo = names.length;
+  map.textures = names.map((name) => ({ name: name, flags: 0 }));
+  return { base: "__ext_" + (serial++), map: map };
+}
+
+function loadMap(base, map) {
+  const name = "maps/" + base + ".bsp";
+  const bytes = writeMap(false, map);
+  addFiles([[name, bytes]]);
+  const oldFullbright = vid.fullbright;
+  try {
+    vid.fullbright = 224; // vidSetPalette's value; tests never run it
+    return model_mod.modForName(name, true);
+  } finally {
+    vid.fullbright = oldFullbright;
+  }
+}
+
+function textureNamed(mod, name) {
+  return mod.textures.find((t) => t !== null && t.name === name);
+}
+
+const RED = [255, 0, 0, 255];
+const GREEN = [0, 255, 0, 255];
+const BLUE = [0, 0, 255, 255];
+const GLOW = [200, 100, 50, 255];
+
+Deno.test("Image_FindExternal takes png, tga, jpg, then pcx (Ironwail)", () => {
+  addFiles([
+    ["textures/__order_a.jpg", new Uint8Array(4)],
+    ["textures/__order_a.tga", new Uint8Array(4)],
+    ["textures/__order_a.png", new Uint8Array(4)],
+    ["textures/__order_b.jpg", new Uint8Array(4)],
+    ["textures/__order_b.tga", new Uint8Array(4)],
+    ["textures/__order_c.jpg", new Uint8Array(4)],
+  ]);
+  assertEqual(
+    imageFindExternal("textures/__order_a"),
+    "textures/__order_a.png",
+    "png",
+  );
+  assertEqual(
+    imageFindExternal("textures/__order_b"),
+    "textures/__order_b.tga",
+    "tga",
+  );
+  assertEqual(
+    imageFindExternal("TEXTURES/__Order_C"),
+    "TEXTURES/__Order_C.jpg",
+    "jpg, any case",
+  );
+  assertEqual(imageFindExternal("textures/__order_d"), null, "none");
+});
+
+Deno.test("a world texture is replaced from textures/<map>/ before textures/", async () => {
+  const { base, map } = mapWithTextures(["__wall", "__floor", "__plain"]);
+  addFiles([
+    ["textures/" + base + "/__wall.tga", tga(4, 2, RED)],
+    ["textures/__wall.tga", tga(2, 2, GREEN)],
+    ["textures/__floor.tga", tga(2, 4, BLUE)],
+  ]);
+  const mod = loadMap(base, map);
+  const wall = textureNamed(mod, "__wall");
+  const floor = textureNamed(mod, "__floor");
+  const plain = textureNamed(mod, "__plain");
+  const wallTexture = wall.glTexture;
+  const plainImage = plain.glTexture.image;
+  const wallVersion = wallTexture.version;
+  assertEqual(wallTexture.image.width, 16, "8-bit until the image arrives");
+
+  await upload.glWaitExternalTextures();
+  assertEqual(wall.glTexture, wallTexture, "the same texture object");
+  assertEqual(wallTexture.image.width, 4, "textures/<map>/ width");
+  assertEqual(wallTexture.image.height, 2, "textures/<map>/ height");
+  assertEqual(wallTexture.image.data[0], 255, "textures/<map>/ red");
+  assertEqual(wallTexture.version > wallVersion, true, "uploaded again");
+  assertEqual(floor.glTexture.image.height, 4, "textures/ height");
+  assertEqual(floor.glTexture.image.data[2], 255, "textures/ blue");
+  assertEqual(plain.glTexture.image, plainImage, "no replacement");
+  // texture coordinates are normalised by the miptex size
+  assertEqual(wall.width, 16, "miptex width kept");
+});
+
+Deno.test("the found image's _glow, else _luma, is the fullbright layer", async () => {
+  const { base, map } = mapWithTextures(["__glow", "__luma", "__noglow"]);
+  addFiles([
+    ["textures/__glow.tga", tga(2, 2, RED)],
+    ["textures/__glow_glow.png", new Uint8Array(4)], // png before tga
+    ["textures/__glow_glow.tga", tga(2, 2, BLUE)],
+    ["textures/__glow_luma.tga", tga(2, 2, GREEN)],
+    ["textures/" + base + "/__luma.tga", tga(2, 2, RED)],
+    // beside the found image only: not the textures/ one
+    ["textures/__luma_glow.tga", tga(2, 2, BLUE)],
+    ["textures/" + base + "/__luma_luma.tga", tga(2, 2, GLOW)],
+    ["textures/__noglow.tga", tga(2, 2, RED)],
+  ]);
+  const mod = loadMap(base, map);
+  const glow = textureNamed(mod, "__glow").glTexture;
+  const luma = textureNamed(mod, "__luma").glTexture;
+  const noglow = textureNamed(mod, "__noglow").glTexture;
+  // the 8-bit pixels (all 0) have no fullbrights: a blank layer for the glow
+  if (glow._fullbright === undefined) throw new Error("no fullbright layer");
+  assertEqual(glow._fullbright.image.data[3], 0, "blank layer");
+  assertEqual(noglow._fullbright, undefined, "no glow, no layer");
+
+  await upload.glWaitExternalTextures();
+  // __glow_glow.png doesn't decode under Deno: the image stays, the layer
+  // goes blank
+  assertEqual(glow.image.data[0], 255, "base loaded");
+  assertEqual(glow._fullbright.image.width, 1, "undecodable glow");
+  assertEqual(luma._fullbright.image.data[0], 200, "_luma red");
+  assertEqual(luma._fullbright.image.data[2], 50, "_luma blue");
+  // alpha 0: gl_fullbrights 0 must not add a glow image into the base
+  assertEqual(luma._fullbright.image.data[3], 0, "_luma alpha");
+  assertEqual(luma._fullbright.image.width, 2, "_luma width");
+});
+
+Deno.test("an external image drops the 8-bit fullbrights", async () => {
+  const { base, map } = mapWithTextures(["__bright"]);
+  addFiles([["textures/__bright.tga", tga(2, 2, RED)]]);
+  const oldFullbright = vid.fullbright;
+  let mod;
+  try {
+    // every texel (index 0) counts as fullbright
+    vid.fullbright = 0;
+    const bytes = writeMap(false, map);
+    addFiles([["maps/" + base + ".bsp", bytes]]);
+    mod = model_mod.modForName("maps/" + base + ".bsp", true);
+  } finally {
+    vid.fullbright = oldFullbright;
+  }
+  const texture = textureNamed(mod, "__bright").glTexture;
+  const fullbright = texture._fullbright;
+  if (fullbright === undefined) throw new Error("no 8-bit fullbrights");
+
+  await upload.glWaitExternalTextures();
+  assertEqual(texture._fullbright, fullbright, "the same layer object");
+  assertEqual(fullbright.image.width, 1, "blank");
+  assertEqual(fullbright.image.data[0], 0, "black");
+});
+
+Deno.test("a liquid is looked for as #name, with no fullbright layer", async () => {
+  const { base, map } = mapWithTextures(["*__lava", "!__slime"]);
+  addFiles([
+    ["textures/#__lava.tga", tga(2, 2, RED)],
+    ["textures/#__lava_glow.tga", tga(2, 2, BLUE)],
+    ["textures/" + base + "/#__slime.tga", tga(2, 2, GREEN)],
+  ]);
+  const mod = loadMap(base, map);
+  const lava = textureNamed(mod, "*__lava").glTexture;
+  const slime = textureNamed(mod, "!__slime").glTexture;
+
+  await upload.glWaitExternalTextures();
+  assertEqual(lava.image.data[0], 255, "*name as #name");
+  assertEqual(lava._fullbright, undefined, "no glow for liquids");
+  assertEqual(slime.image.data[1], 255, "!name, map directory");
+});
+
+// Runs fn, logging every loose-file request: fetch in the browser,
+// Deno.readFile under Deno (game_files.ts comPreloadLooseFile)
+async function withRequestLog(fn) {
+  const realFetch = globalThis.fetch;
+  const realReadFile = Deno.readFile;
+  const requests = [];
+  globalThis.fetch = (url) => {
+    requests.push(String(url));
+    return Promise.resolve(new Response("missing", { status: 404 }));
+  };
+  Deno.readFile = (path) => {
+    requests.push(String(path));
+    return Promise.reject(new Deno.errors.NotFound(String(path)));
+  };
+  try {
+    await fn();
+  } finally {
+    globalThis.fetch = realFetch;
+    Deno.readFile = realReadFile;
+  }
+  return requests;
+}
+
+Deno.test("a texture without a replacement costs no request", async () => {
+  const requests = await withRequestLog(async () => {
+    const { base, map } = mapWithTextures(["__none_a", "*__none_b"]);
+    loadMap(base, map);
+    await upload.glWaitExternalTextures();
+  });
+  assertEqual(requests.length, 0, "requests: " + requests.join(", "));
+});
+
+Deno.test("a replacement in a lazily opened pak is read from the pak", async () => {
+  let texture;
+  let reads;
+  const requests = await withRequestLog(async () => {
+    const { base, map } = mapWithTextures(["__lazy"]);
+    reads = addLazyFiles([["textures/__lazy.tga", tga(2, 2, BLUE)]]);
+    texture = textureNamed(loadMap(base, map), "__lazy").glTexture;
+    await upload.glWaitExternalTextures();
+  });
+  assertEqual(texture.image.data[2], 255, "installed");
+  assertEqual(reads.join(), "textures/__lazy.tga", "read from the pak");
+  assertEqual(requests.length, 0, "no loose-file request");
+});
+
+Deno.test("an image arriving after its model was freed is dropped", async () => {
+  const { base, map } = mapWithTextures(["__freed"]);
+  addFiles([["textures/__freed.tga", tga(2, 2, RED)]]);
+  const mod = loadMap(base, map);
+  const texture = textureNamed(mod, "__freed").glTexture;
+  const image = texture.image;
+  mod._threeTextures.delete(texture); // as modClearAll does
+  await upload.glWaitExternalTextures();
+  assertEqual(texture.image, image, "not installed");
+});
+
+// A one-frame, one-triangle MDL with a single 8x8 skin (as in
+// alias_skin_test.ts)
+function buildMdl(skin) {
+  const numverts = 3;
+  const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
+  const bytes = new Uint8Array(size);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, types_mod.IDPOLYHEADER, true);
+  view.setInt32(4, types_mod.ALIAS_VERSION, true);
+  for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true); // scale
+  view.setInt32(48, 1, true); // numskins
+  view.setInt32(52, 8, true); // skinwidth
+  view.setInt32(56, 8, true); // skinheight
+  view.setInt32(60, numverts, true);
+  view.setInt32(64, 1, true); // numtris
+  view.setInt32(68, 1, true); // numframes
+  view.setFloat32(80, 1, true); // size
+
+  let pos = 84 + 4; // ALIAS_SKIN_SINGLE
+  bytes.set(skin, pos);
+  pos += 64;
+  for (let i = 0; i < numverts; i++, pos += 12) {
+    view.setInt32(pos + 4, i * 2, true);
+    view.setInt32(pos + 8, i, true);
+  }
+
+  view.setInt32(pos, 1, true); // facesfront
+  for (let j = 0; j < 3; j++) view.setInt32(pos + 4 + j * 4, j, true);
+  pos += 16;
+  view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
+  pos += 4 + 24;
+  bytes[pos + 4] = 4;
+  bytes[pos + 9] = 4;
+  return bytes;
+}
+
+function loadMdl(name, skin) {
+  addFiles([[name, buildMdl(skin)]]);
+  const oldFullbright = vid.fullbright;
+  try {
+    vid.fullbright = 224;
+    return model_mod.modExtradata(model_mod.modForName(name, true));
+  } finally {
+    vid.fullbright = oldFullbright;
+  }
+}
+
+Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow as a mask", async () => {
+  const name = "progs/__ext_" + (serial++) + ".mdl";
+  const skin = new Uint8Array(64).fill(15);
+  skin[9] = 250; // a fullbright texel
+  addFiles([
+    [name + "_0.tga", tga(4, 4, RED)],
+    [name + "_0_luma.tga", tga(4, 4, [100, 40, 200, 255])],
+  ]);
+  const hdr = loadMdl(name, skin);
+  const texture = hdr.glTextureNum[0][0];
+  const mask = texture._fullbright;
+  if (mask === undefined) throw new Error("no fullbright mask");
+
+  await upload.glWaitExternalTextures();
+  assertEqual(texture.image.width, 4, "skin replaced");
+  assertEqual(hdr.glTextureNum[0][3], texture, "every frame slot");
+  assertEqual(texture._fullbright, mask, "the same mask object");
+  assertEqual(mask.image.width, 4, "the _luma image");
+  assertEqual(mask.image.data[3], 200, "alpha: the brightest channel");
+  assertEqual(mask.image.data[0], 0, "the mask's colour is unused");
+});
+
+Deno.test("an alias skin without a glow image loses its 8-bit fullbrights", async () => {
+  const name = "progs/__ext_" + (serial++) + ".mdl";
+  const skin = new Uint8Array(64).fill(15);
+  skin[9] = 250;
+  addFiles([[name + "_0.tga", tga(4, 4, RED)]]);
+  const texture = loadMdl(name, skin).glTextureNum[0][0];
+
+  await upload.glWaitExternalTextures();
+  assertEqual(texture._fullbright.image.width, 1, "blank mask");
+  assertEqual(texture._fullbright.image.data[3], 0, "transparent");
+});
+
+Deno.test("GL_GlowMask scales the brightest channel by the glow's alpha", () => {
+  const mask = upload.glGlowMask(
+    new Uint8Array([0, 0, 0, 255, 10, 255, 20, 255, 255, 0, 0, 128]),
+  );
+  assertEqual(mask[3], 0, "black");
+  assertEqual(mask[7], 255, "bright");
+  assertEqual(mask[11], 128, "half transparent");
+});
+
+Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensions", () => {
+  // Zero-dimension guards
+  const zeroW = new Uint8Array(18);
+  zeroW[2] = 2;
+  zeroW[14] = 2;
+  zeroW[16] = 24;
+  assertEqual(imageLoadTGA(zeroW, "zero_w.tga"), null, "width === 0 rejected");
+
+  const zeroH = new Uint8Array(18);
+  zeroH[2] = 2;
+  zeroH[12] = 2;
+  zeroH[16] = 24;
+  assertEqual(
+    imageLoadTGA(zeroH, "zero_h.tga"),
+    null,
+    "height === 0 rejected",
+  );
+
+  // Type 1: paletted (requires colormap_type === 1)
+  const badPal = new Uint8Array(18 + 6 + 2);
+  badPal[1] = 0; // wrong colormap_type
+  badPal[2] = 1;
+  badPal[5] = 2;
+  badPal[7] = 24;
+  badPal[12] = 2;
+  badPal[14] = 1;
+  badPal[16] = 8;
+  assertEqual(
+    imageLoadTGA(badPal, "bad_pal.tga"),
+    null,
+    "type 1 requires colormap_type === 1",
+  );
+
+  const pal = new Uint8Array(18 + 2 * 3 + 2);
+  pal[1] = 1; // colormap_type
+  pal[2] = 1; // paletted
+  pal[5] = 2; // colormap_length = 2
+  pal[7] = 24; // colormap_size = 24
+  pal[12] = 2; // width
+  pal[14] = 1; // height
+  pal[16] = 8; // pixel_size
+  pal[17] = 0x20; // top-down
+  // Palette BGR entries: [0] = red (0, 0, 255), [1] = green (0, 255, 0)
+  pal.set([0, 0, 255, 0, 255, 0], 18);
+  // Pixel indices: 0, 1
+  pal.set([0, 1], 18 + 6);
+  const img1 = imageLoadTGA(pal, "pal.tga");
+  assertEqual(img1 !== null, true, "type 1 decoded");
+  assertEqual(img1.width, 2, "type 1 width");
+  assertEqual(img1.height, 1, "type 1 height");
+  assertJson(
+    Array.from(img1.data),
+    [255, 0, 0, 255, 0, 255, 0, 255],
+    "type 1 RGBA",
+  );
+
+  // Type 2: uncompressed 24-bit bottom-up (2 rows x 1 col)
+  const rgb24 = new Uint8Array(18 + 2 * 3);
+  rgb24[2] = 2;
+  rgb24[12] = 1;
+  rgb24[14] = 2;
+  rgb24[16] = 24;
+  rgb24[17] = 0; // bottom-up
+  // Bottom row: blue (255, 0, 0 BGR), Top row: red (0, 0, 255 BGR)
+  rgb24.set([255, 0, 0, 0, 0, 255], 18);
+  const img2 = imageLoadTGA(rgb24, "rgb24.tga");
+  assertEqual(img2 !== null, true, "type 2 decoded");
+  assertJson(
+    Array.from(img2.data),
+    [255, 0, 0, 255, 0, 0, 255, 255],
+    "type 2 flipped to top-down RGBA",
+  );
+
+  // Type 3: uncompressed 8-bit grayscale
+  const gray = new Uint8Array(18 + 2);
+  gray[2] = 3;
+  gray[12] = 2;
+  gray[14] = 1;
+  gray[16] = 8;
+  gray[17] = 0x20;
+  gray.set([42, 200], 18);
+  const img3 = imageLoadTGA(gray, "gray.tga");
+  assertEqual(img3 !== null, true, "type 3 decoded");
+  assertJson(
+    Array.from(img3.data),
+    [42, 42, 42, 255, 200, 200, 200, 255],
+    "type 3 grayscale RGBA",
+  );
+
+  // Type 10: RLE 32-bit top-down (2x2: run of 3 red pixels + 1 raw blue pixel)
+  const rle = new Uint8Array(18 + (1 + 4) + (1 + 4));
+  rle[2] = 10;
+  rle[12] = 2;
+  rle[14] = 2;
+  rle[16] = 32;
+  rle[17] = 0x28;
+  // RLE packet: 0x80 | (3 - 1) = 0x82, BGRA = [10, 20, 30, 128]
+  rle.set([0x82, 10, 20, 30, 128], 18);
+  // Raw packet: 1 - 1 = 0x00, BGRA = [255, 0, 0, 255]
+  rle.set([0x00, 255, 0, 0, 255], 18 + 5);
+  const img10 = imageLoadTGA(rle, "rle.tga");
+  assertEqual(img10 !== null, true, "type 10 decoded");
+  assertJson(
+    Array.from(img10.data),
+    [
+      30,
+      20,
+      10,
+      128,
+      30,
+      20,
+      10,
+      128,
+      30,
+      20,
+      10,
+      128,
+      0,
+      0,
+      255,
+      255,
+    ],
+    "type 10 RLE spanning rows",
+  );
+});
+
+Deno.test("Image_LoadExternal supports an injectable ImageDecoderFn for png and jpg", async () => {
+  const pngPayload = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+  const jpgPayload = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+  addFiles([
+    ["textures/__inj_a.png", pngPayload],
+    ["textures/__inj_b.jpg", jpgPayload],
+  ]);
+
+  const calls = [];
+  const fakeDecoder = (buf, mimeType, filename) => {
+    calls.push({ len: buf.byteLength, mimeType, filename });
+    return Promise.resolve({
+      data: new Uint8Array([1, 2, 3, 255]),
+      width: 1,
+      height: 1,
+    });
+  };
+
+  const png = await imageLoadExternal("textures/__inj_a.png", fakeDecoder);
+  const jpg = await imageLoadExternal("textures/__inj_b.jpg", fakeDecoder);
+
+  assertEqual(png !== null && png.data[0] === 1, true, "png decoded");
+  assertEqual(jpg !== null && jpg.data[2] === 3, true, "jpg decoded");
+  assertEqual(calls.length, 2, "decoder invoked twice");
+  assertEqual(calls[0].mimeType, "image/png", "png mime");
+  assertEqual(calls[0].len, 4, "png length");
+  assertEqual(calls[1].mimeType, "image/jpeg", "jpg mime");
+  assertEqual(calls[1].filename, "textures/__inj_b.jpg", "jpg filename");
+});
+
+Deno.test("TexMgr_AlphaEdgeFix replaces transparent fringe RGB with opaque neighbour", () => {
+  // 2x1: left texel transparent with pink fringe, right texel opaque green
+  const a = new Uint8Array([255, 0, 255, 0, 20, 200, 40, 255]);
+  texmgrAlphaEdgeFix(a, 2, 1);
+
+  assertJson(Array.from(a), [20, 200, 40, 0, 20, 200, 40, 255], "image.ts");
+});
+
+// A 3 x 2 PCX: an odd width, so each line ends in a padding byte
+function pcx() {
+  const lines = [
+    // a run of two of colour 1, colour 2 (itself >= 0xc0 would need a run), pad
+    0xc2,
+    1,
+    2,
+    0,
+    // colour 200 as a run of one, then a run of two, then pad
+    0xc1,
+    200,
+    0xc2,
+    2,
+    0,
+  ];
+  const bytes = new Uint8Array(128 + lines.length + 768);
+  bytes.set([0x0a, 5, 1, 8]);
+  bytes[8] = 2; // xmax
+  bytes[10] = 1; // ymax
+  bytes[65] = 1; // planes
+  bytes[66] = 4; // bytes per line
+  bytes.set(lines, 128);
+  const palette = 128 + lines.length;
+  bytes.set(RED.slice(0, 3), palette + 1 * 3);
+  bytes.set(GREEN.slice(0, 3), palette + 2 * 3);
+  bytes.set(BLUE.slice(0, 3), palette + 200 * 3);
+  return bytes;
+}
+
+Deno.test("Image_LoadPCX reads runs, padded lines and the end palette", () => {
+  const image = imageLoadPCX(pcx(), "a.pcx");
+  assertEqual(image.width, 3, "width");
+  assertEqual(image.height, 2, "height");
+  assertJson(
+    [...image.data],
+    [RED, RED, GREEN, BLUE, GREEN, GREEN].flat(),
+    "texels",
+  );
+});
+
+Deno.test("Image_LoadPCX refuses a bad header or an impossible size", () => {
+  const version = pcx();
+  version[1] = 3;
+  assertEqual(imageLoadPCX(version), null, "version");
+  const huge = pcx();
+  huge.set([0xff, 0xff, 0xff, 0xff], 8);
+  assertEqual(imageLoadPCX(huge), null, "size");
+  const lines = pcx();
+  lines.set([0xff, 0xff], 66);
+  lines.set([0xff, 0xff], 10);
+  assertEqual(imageLoadPCX(lines), null, "line length");
+  assertEqual(imageLoadPCX(new Uint8Array(100)), null, "short");
+});
+
+Deno.test("a .pcx and a .jpeg are found, in each caller's order", async () => {
+  addFiles([
+    ["textures/__more_a.pcx", pcx()],
+    ["textures/__more_b.jpeg", new Uint8Array(4)],
+    ["textures/__more_b.pcx", pcx()],
+    ["textures/__more_c.png", new Uint8Array(4)],
+    ["textures/__more_c.tga", new Uint8Array(4)],
+  ]);
+  const found = (name, order) => imageFindExternal("textures/" + name, order);
+  assertEqual(found("__more_a"), "textures/__more_a.pcx", "pcx");
+  assertEqual(found("__more_b"), "textures/__more_b.jpeg", "jpeg before pcx");
+  assertEqual(
+    found("__more_c", QSS_IMAGE_EXTENSIONS),
+    "textures/__more_c.tga",
+    "Quakespasm-Spiked takes tga before png",
+  );
+  const image = await imageLoadExternal("textures/__more_a.pcx");
+  assertEqual(image.width, 3, "decoded without the browser");
+});

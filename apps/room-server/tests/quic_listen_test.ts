@@ -1,4 +1,4 @@
-import { assertEqual } from "../../../tests/support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.ts";
 import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,

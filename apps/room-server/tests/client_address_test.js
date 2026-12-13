@@ -1,6 +1,6 @@
 // src/platform/deno/client_address.ts: whose forwarded addresses are trusted.
 
-import { assertEqual } from "../../../tests/support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.ts";
 import { WS_ClientAddress } from "../../../src/platform/deno/client_address.ts";
 
 Deno.test("WS_ClientAddress trusts forwarded addresses only from loopback", () => {

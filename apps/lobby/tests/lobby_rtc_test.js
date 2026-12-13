@@ -2,7 +2,7 @@
 // listing, joining, the signal relay and who may use it, limits, pruning,
 // and restoring sessions after a Durable Object hibernates.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import {
   Lobby_FilterIceServers,
   Lobby_ParseRtcJoin,

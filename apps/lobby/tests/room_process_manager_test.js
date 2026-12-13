@@ -4,7 +4,7 @@ import {
   assert,
   assertEqual,
   assertJson,
-} from "../../../tests/support/assert.js";
+} from "../../../tests/support/assert.ts";
 import { parseCreateConfig } from "../lobby_requests.ts";
 import { GD_PAK } from "../../../src/platform/deno/game_data.ts";
 import {
@@ -17,7 +17,7 @@ import {
   RoomManager_ShutdownAll,
   RoomManager_TerminateRoom,
 } from "../room_process_manager.ts";
-import { waitFor } from "../../../tests/support/fake_webtransport.js";
+import { waitFor } from "../../../tests/support/fake_webtransport.ts";
 
 const encoder = new TextEncoder();
 

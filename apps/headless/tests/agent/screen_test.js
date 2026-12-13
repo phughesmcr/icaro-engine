@@ -3,8 +3,8 @@
 // stub canvases (the headless host has no renderer), and the MCP screenshot
 // tool, which says it has no pixels headless.
 
-import { assert } from "../../../../tests/support/assert.js";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.js";
+import { assert } from "../../../../tests/support/assert.ts";
+import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentScreenRGBA,
   agentScreenshot,

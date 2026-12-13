@@ -1,7 +1,7 @@
 // What an installed app does when launched again while open
 // (apps/web/src/pwa_launch.ts).
 
-import { assertEqual } from "../../../tests/support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.ts";
 const { pwaInitLaunchQueue, pwaLaunchURL } = await import(
   "../src/pwa_launch.ts"
 );

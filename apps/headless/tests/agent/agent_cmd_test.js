@@ -3,8 +3,8 @@
 // console output of its own command, in lockstep (through apps/headless/agent_mcp.ts)
 // and in realtime, where the host's own frames run the game.
 
-import { assert } from "../../../../tests/support/assert.js";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.js";
+import { assert } from "../../../../tests/support/assert.ts";
+import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentAttach,
   agentCommand,

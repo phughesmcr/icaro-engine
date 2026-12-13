@@ -1,0 +1,466 @@
+// World texture arrays (src/render/world_arrays.ts) and the merged world
+// batches built on them (rMergeWorldBatchGroups, step 6.6b).
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assert, assertEqual } from "../support/assert.ts";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
+const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_lightmap = await import("../../src/render/lightmap.ts");
+const gl_world_meshes = await import("../../src/render/world_meshes.ts");
+await import("../../src/render/gl_rmain.ts");
+const arrays = await import("../../src/render/world_arrays.ts");
+const THREE = await import("three");
+const { TR_BindClient } = await import("../support/render_bind.ts");
+TR_BindClient();
+
+function makeGlTexture(w, h, fill) {
+  const t = new THREE.DataTexture(
+    new Uint8Array(w * h * 4).fill(fill),
+    w,
+    h,
+    THREE.RGBAFormat,
+  );
+  t.generateMipmaps = true;
+  return t;
+}
+
+function makeTexture(name, w, h, fill) {
+  return {
+    name,
+    animTotal: 0,
+    animMin: 0,
+    animMax: 0,
+    animNext: null,
+    alternateAnims: null,
+    glTexture: makeGlTexture(w, h, fill),
+  };
+}
+
+function makeAnim(prefix, w, h, fills) {
+  const frames = fills.map((f, i) => {
+    const t = makeTexture("+" + i + prefix, w, h, f);
+    t.animTotal = fills.length;
+    t.animMin = i;
+    t.animMax = i + 1;
+    return t;
+  });
+  frames.forEach((t, i) => t.animNext = frames[(i + 1) % frames.length]);
+  return frames;
+}
+
+Deno.test("WorldArrays: textures of one size share an array, one layer each", () => {
+  arrays.worldarraysReset();
+  const a = makeTexture("a", 8, 8, 10);
+  const b = makeTexture("b", 8, 8, 20);
+  const c = makeTexture("c", 16, 8, 30);
+  const ra = arrays.worldarraysAdd(a);
+  const rb = arrays.worldarraysAdd(b);
+  const rc = arrays.worldarraysAdd(c);
+  assertEqual(ra.cls, rb.cls, "same size shares a class");
+  if (rc.cls === ra.cls) throw new Error("another size needs another array");
+  assertEqual(ra.code, 0, "first layer");
+  assertEqual(rb.code, 1, "second layer");
+  assertEqual(arrays.worldarraysAdd(a), ra, "a texture is added once");
+
+  const bare = { ...a, name: "bare", glTexture: { image: null } };
+  assertEqual(arrays.worldarraysAdd(bare), null, "no pixels: no array");
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays_Build holds the pixels once, as views of the array", () => {
+  arrays.worldarraysReset();
+  const a = makeTexture("a", 8, 8, 10);
+  const b = makeTexture("b", 8, 8, 20);
+  const ra = arrays.worldarraysAdd(a);
+  arrays.worldarraysAdd(b);
+  arrays.worldarraysBuild();
+  const arr = ra.cls.diffuseArray;
+  assertEqual(arr.image.depth, 2, "two layers");
+  assertEqual(arr.image.data.length, 8 * 8 * 4 * 2, "array bytes");
+  const src = b.glTexture.image.data;
+  assertEqual(src.buffer, arr.image.data.buffer, "the source is a view");
+  assertEqual(src.byteOffset, 8 * 8 * 4, "of its own layer");
+  assertEqual(src[0], 20, "with its pixels");
+  assertEqual(arr.image.data[8 * 8 * 4], 20, "the array has them too");
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays: an animation takes a slot and WorldArrays_Animate moves it", () => {
+  arrays.worldarraysReset();
+  const frames = makeAnim("water", 8, 8, [1, 2, 3]);
+  const still = makeTexture("still", 8, 8, 9);
+  const rs = arrays.worldarraysAdd(still);
+  const ra = arrays.worldarraysAdd(frames[0]);
+  assertEqual(rs.code, 0, "still texture: its layer");
+  assertEqual(ra.code, -1, "animation: -1 - slot");
+  assertEqual(ra.cls.layers.length, 4, "every frame is a layer");
+  arrays.worldarraysBuild();
+  const map = ra.cls.layerMap;
+  for (let i = 0; i < 3; i++) {
+    arrays.worldarraysAnimate(() => frames[i].glTexture);
+    assertEqual(
+      map.array[0],
+      ra.cls.layerOf.get(frames[i].glTexture),
+      "slot follows the frame " + i,
+    );
+  }
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays: a frame of another size keeps the animation out of the array", () => {
+  arrays.worldarraysReset();
+  const frames = makeAnim("odd", 8, 8, [1, 2]);
+  frames[1].glTexture = makeGlTexture(16, 16, 5);
+  assertEqual(arrays.worldarraysAdd(frames[0]), null, "mixed sizes");
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays: a full array starts another", () => {
+  arrays.worldarraysReset();
+  const n = arrays.WORLD_ARRAY_MAX_LAYERS;
+  let first = null;
+  let last = null;
+  for (let i = 0; i <= n; i++) {
+    const r = arrays.worldarraysAdd(makeTexture("t" + i, 4, 4, i & 255));
+    if (i === 0) first = r;
+    last = r;
+  }
+  if (first.cls === last.cls) throw new Error("layer cap not enforced");
+  assertEqual(first.cls.layers.length, n, "the first array is full");
+  assertEqual(last.code, 0, "the extra one starts a new array");
+  arrays.worldarraysReset();
+});
+
+function makeSurf(texture, x, flags) {
+  return {
+    flags: flags ?? 0,
+    plane: { normal: new Float32Array([0, 0, 1]) },
+    texinfo: { texture },
+    lightmaptexturenum: -1,
+    polys: {
+      numverts: 3,
+      verts: new Float32Array([
+        x,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        x + 8,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        x,
+        8,
+        0,
+        1,
+        1,
+        0,
+        0,
+      ]),
+    },
+  };
+}
+
+/**
+ * The world's batch groups for surfs; leafOf[i] is the number (from 1) of the
+ * leaf that holds surface i (default: leaf 1 for all).
+ */
+function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
+  const numleafs = Math.max(...leafOf);
+  const leafs = [null];
+  for (let i = 1; i <= numleafs; i++) leafs.push({ contents: -1 });
+  const model = {
+    firstmodelsurface: 0,
+    nummodelsurfaces: surfs.length,
+    numsurfaces: surfs.length,
+    numleafs,
+    leafs,
+    surfaces: surfs,
+  };
+  return gl_world_meshes.rCollectWorldBatchGroups(
+    model,
+    new Map(surfs.map((s, i) => [s, [leafs[leafOf[i]]]])),
+  );
+}
+
+Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, and is deterministic", () => {
+  const run = () => {
+    arrays.worldarraysReset();
+    const a = makeTexture("brick", 8, 8, 10);
+    const b = makeTexture("metal", 8, 8, 20);
+    const odd = makeTexture("odd", 8, 8, 30);
+    odd.glTexture = { image: null };
+    const far = gl_world_meshes.WORLD_REGION_MIN_EDGE * 4;
+    const surfs = [
+      makeSurf(a, 0),
+      makeSurf(b, 16),
+      makeSurf(a, far),
+      makeSurf(odd, 0),
+    ];
+    const { merged, rest } = gl_world_meshes.rMergeWorldBatchGroups(
+      groupsOf(surfs),
+    );
+    return {
+      merged: merged.map((m) => [m.ref.cls.id, m.cell, m.items.length]),
+      rest: rest.length,
+    };
+  };
+  const first = run();
+  assertEqual(first.rest, 1, "the texture with no pixels keeps its group");
+  assertEqual(first.merged.length, 2, "one batch per occupied region");
+  assertEqual(
+    first.merged.map((m) => m[2]).sort().join(),
+    "1,2",
+    "the near region holds two textures' surfaces, the far one holds one",
+  );
+  assertEqual(
+    JSON.stringify(run()),
+    JSON.stringify(first),
+    "the same input gives the same batches",
+  );
+  arrays.worldarraysReset();
+});
+
+Deno.test("R_MergeWorldBatchGroups orders a batch's surfaces by leaf, then surface", () => {
+  arrays.worldarraysReset();
+  const a = makeTexture("brick", 8, 8, 10);
+  const b = makeTexture("metal", 8, 8, 20);
+  // surfaces 0..4 sit in leaves 3, 1, 2, 1, 3; surface 1 and 4 use texture b
+  const surfs = [
+    makeSurf(a, 0),
+    makeSurf(b, 8),
+    makeSurf(a, 16),
+    makeSurf(a, 24),
+    makeSurf(b, 32),
+  ];
+  const { merged, rest } = gl_world_meshes.rMergeWorldBatchGroups(
+    groupsOf(surfs, [3, 1, 2, 1, 3]),
+  );
+  assertEqual(rest.length, 0, "every texture fits an array");
+  assertEqual(merged.length, 1, "one region, one array");
+  assertEqual(
+    merged[0].items.map((i) => surfs.indexOf(i.sd.surf)).join(),
+    "1,3,2,0,4",
+    "leaf 1's surfaces (1, 3), then leaf 2's (2), then leaf 3's (0, 4)",
+  );
+  arrays.worldarraysReset();
+});
+
+// rMergeBatchDraws (src/render/world_batch.ts).
+const { rMergeBatchDraws } = await import(
+  "../../src/render/world_batch.ts"
+);
+
+/** A batch of n one-triangle instances, ids 0..n-1, in vertex order. */
+function triangleBatch(n, sortObjects) {
+  const batch = new THREE.BatchedMesh(n, n * 3, 0);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(new Float32Array(9), 3),
+  );
+  for (let i = 0; i < n; i++) {
+    const id = batch.addInstance(batch.addGeometry(geometry));
+    batch.setMatrixAt(id, new THREE.Matrix4());
+  }
+  batch.sortObjects = sortObjects;
+  batch.perObjectFrustumCulled = false;
+  assert(rMergeBatchDraws(batch), "BatchedMesh internals match");
+  return batch;
+}
+
+/** The draws a frame would make, as "start+count@id" strings. */
+function drawsOf(batch, format) {
+  batch._updateDrawParameters(
+    new THREE.PerspectiveCamera(),
+    batch.geometry,
+    new THREE.MeshBasicMaterial(),
+    format,
+  );
+  const merged = format === "merged";
+  const n = merged ? batch._mergedDrawCount : batch._multiDrawCount;
+  const starts = merged ? batch._mergedDrawStarts : batch._multiDrawStarts;
+  const counts = merged ? batch._mergedDrawCounts : batch._multiDrawCounts;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push(
+      starts[i] + "+" + counts[i] + "@" +
+        batch._indirectTexture.image.data[i] +
+        (merged ? "x" + batch._mergedDrawInstanceCounts[i] : ""),
+    );
+  }
+  return out.join(" ");
+}
+
+Deno.test("R_MergeBatchDraws joins neighbouring visible instances into one draw", () => {
+  for (const format of ["merged", "multiDraw"]) {
+    const x = format === "merged" ? "x1" : "";
+    const batch = triangleBatch(8, false);
+    // visible: 0 1 2 . 4 . 6 7
+    for (const hidden of [3, 5]) batch.setVisibleAt(hidden, false);
+    assertEqual(
+      drawsOf(batch, format),
+      `0+9@0${x} 12+3@4${x} 18+6@6${x}`,
+      format + " runs",
+    );
+    assertEqual(
+      format === "merged" ? batch._multiDrawCount : batch._mergedDrawCount,
+      0,
+      "the other format's count is cleared",
+    );
+
+    // all visible: one draw; none: no draw
+    for (let i = 0; i < 8; i++) batch.setVisibleAt(i, true);
+    assertEqual(drawsOf(batch, format), `0+24@0${x}`, format + " all");
+    for (let i = 0; i < 8; i++) batch.setVisibleAt(i, false);
+    assertEqual(drawsOf(batch, format), "", format + " none");
+  }
+});
+
+Deno.test("R_MergeBatchDraws leaves a batch that sorts to Three.js", () => {
+  const batch = triangleBatch(4, true);
+  batch.setVisibleAt(1, false);
+  // one draw a visible instance, whatever the geometry's neighbours
+  assertEqual(
+    drawsOf(batch, "multiDraw").split(" ").length,
+    3,
+    "a sorted batch draws every instance on its own",
+  );
+});
+
+Deno.test("R_MergeBatchDraws skips the walk when nothing changed", () => {
+  const batch = triangleBatch(3, false);
+  assertEqual(drawsOf(batch, "merged"), "0+9@0x1", "first frame");
+  batch._mergedDrawCount = 99;
+  batch._updateDrawParameters(
+    new THREE.PerspectiveCamera(),
+    batch.geometry,
+    new THREE.MeshBasicMaterial(),
+    "merged",
+  );
+  assertEqual(batch._mergedDrawCount, 99, "same visibility, same draws");
+});
+
+// The lightmap array's uploads (rUploadLightmapRect) on a built world.
+const model_mod = await import("../../src/sim/model/load.ts");
+const { cl } = await import("../../src/client/session.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
+const { writeMap, smallMap } = await import(
+  "../../tools/formats/synthetic_bsp.js"
+);
+const { rState } = await import("../../src/render/render_state.ts");
+
+let mapSerial = 0;
+
+function litWorld() {
+  const map = smallMap();
+  map.lighting = new Uint8Array(128).fill(100);
+  map.textures = [{ name: "brick", flags: 0, offset: [0, 0] }];
+  map.faces[0].lightofs = 0;
+  const name = "maps/__world_arrays_" + (mapSerial++) + ".bsp";
+  const bytes = writeMap(false, map);
+  comAddPack({
+    files: [{ name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  return model_mod.modForName(name, true);
+}
+
+function withWorld(fn) {
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  const oldFrame = rState.rFrameCount;
+  const mod = litWorld();
+  try {
+    cl.worldmodel = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
+    gl_rsurf.glBuildLightmaps();
+    fn(mod);
+  } finally {
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.modelPrecache[i] = oldModels[i];
+    }
+    rState.rFrameCount = oldFrame;
+  }
+}
+
+Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows", () => {
+  withWorld(() => {
+    const arr = gl_lightmap.rLightmapArray(0, 3);
+    if (arr === null) throw new Error("a lit world has a lightmap array");
+    const block = gl_lightmap.lightmapDlightTextures[0];
+    assertEqual(
+      block.image.data.buffer,
+      arr.image.data.buffer,
+      "one buffer for the array and the block",
+    );
+    const versionBefore = block.version;
+    const calls = [];
+    const r = {
+      backend: {
+        isWebGLBackend: true,
+        copyTextureToTexture(_src, dst, region, position) {
+          calls.push({
+            dst,
+            minY: region.min.y,
+            maxY: region.max.y,
+            z: position.z,
+          });
+        },
+      },
+      initTexture() {},
+    };
+    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(calls.length, 1, "the array's layer is sent once");
+    assertEqual(calls[0].dst, arr, "to the array");
+    assertEqual(calls[0].z, 0, "layer 0");
+    assertEqual(calls[0].minY, 4, "from row 4");
+    assertEqual(calls[0].maxY, 6, "to row 6");
+    assertEqual(
+      block.version,
+      versionBefore,
+      "the block texture is not re-sent",
+    );
+  });
+});
+
+Deno.test("WebGPU: the first array upload carries no layer update, later ones do", () => {
+  withWorld(() => {
+    const arr = gl_lightmap.rLightmapArray(0, 3);
+    const inits = [];
+    const r = {
+      backend: { isWebGPUBackend: true },
+      initTexture(t) {
+        inits.push(t);
+      },
+    };
+    // as after the renderer has drawn it: only a new version is sent
+    const drawn = arr.version;
+    const block = gl_lightmap.lightmapDlightTextures[0];
+    const blockBefore = block.version;
+    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(arr.version > drawn, true, "a new version to send");
+    assertEqual(block.version, blockBefore, "the array alone shows the block");
+    assertEqual(inits[0], arr, "the first upload initialises the array");
+    assertEqual(arr.layerUpdates.size, 0, "with no layer update");
+    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(arr.layerUpdates.has(0), true, "the next one updates layer 0");
+
+    gl_lightmap.rLightmapsContextRestored();
+    arr.clearLayerUpdates();
+    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(
+      arr.layerUpdates.size,
+      0,
+      "after a context restore the array is sent whole again",
+    );
+  });
+});

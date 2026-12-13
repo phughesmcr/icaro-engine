@@ -5,7 +5,7 @@ import {
   assert,
   assertJson,
   assertThrows,
-} from "../../tests/support/assert.js";
+} from "../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import {
   dev_tour,

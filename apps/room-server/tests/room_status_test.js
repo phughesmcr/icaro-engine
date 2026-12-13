@@ -1,6 +1,6 @@
 // src/net/protocol/room_status.ts: the room status line.
 
-import { assertEqual, assertJson } from "../../../tests/support/assert.js";
+import { assertEqual, assertJson } from "../../../tests/support/assert.ts";
 import {
   formatRoomStatusLine,
   parseRoomStatusLine,

@@ -1,6 +1,6 @@
 // Tests for progressive WebMCP adapter (document.modelContext.registerTool).
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import {
   webmcp,
   WEBMCP_TOOL_NAMES,

@@ -2,7 +2,7 @@ import {
   assert,
   assertRejects,
   assertThrows,
-} from "../../../../tests/support/assert.js";
+} from "../../../../tests/support/assert.ts";
 import { keyState } from "../../../../src/console/keys/key_state.ts"; // Tests for apps/headless/agent/api.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
@@ -34,7 +34,7 @@ import {
   TC_BindClient,
   TC_RestoreState,
   TC_SetState,
-} from "../../../../tests/support/client_bind.js";
+} from "../../../../tests/support/client_bind.ts";
 
 globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the console from it
 cmd.cbufInit();

@@ -1,0 +1,880 @@
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assert, assertEqual, assertNear } from "../support/assert.ts";
+import { FZ_BoundVec } from "../support/fuzz.ts";
+import {
+  CONTENTS_EMPTY,
+  CONTENTS_SOLID,
+  CONTENTS_WATER,
+} from "../../src/sim/model/bspfile.ts";
+import {
+  inLadder,
+  svClearWorld,
+  svEntityContents,
+  svHullForBox,
+  svHullPointContents,
+  svInitBoxHull,
+  svLinkEdict,
+  svMove,
+  svRecursiveHullCheck,
+  Trace,
+} from "../../src/server/world.ts";
+import { World } from "../../src/sim/world_state.ts";
+import { OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
+import { edFree, prAllocEdicts } from "../../src/vm/edict.ts";
+import { prSetStatements } from "../../src/vm/progs.ts";
+import {
+  SOLID_BBOX,
+  SOLID_BSP,
+  SOLID_BSPTRIGGER,
+  SOLID_CORPSE,
+  SOLID_NOT,
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
+} from "../../src/sim/engine_defs.ts";
+import {
+  MOVETYPE_NONE,
+  MOVETYPE_PUSH,
+  sv,
+  svs,
+} from "../../src/host/server_defs.ts";
+import { serverContext } from "../../src/host/services.ts";
+import { qcvm } from "../../src/vm/progs_state.ts";
+
+Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
+  const nodeCount = 64;
+  const planes = [];
+  const clipnodes = [];
+
+  for (let i = 0; i < nodeCount; i++) {
+    planes.push({
+      type: 0,
+      dist: 90 - i,
+      normal: new Float32Array([1, 0, 0]),
+    });
+    clipnodes.push({
+      planenum: i,
+      children: new Int16Array([
+        CONTENTS_EMPTY,
+        i === nodeCount - 1 ? CONTENTS_SOLID : i + 1,
+      ]),
+    });
+  }
+
+  const hull = {
+    firstclipnode: 0,
+    lastclipnode: nodeCount - 1,
+    clipnodes: clipnodes,
+    planes: planes,
+  };
+  const start = new Float32Array([100, 0, 0]);
+  const end = new Float32Array([-100, 0, 0]);
+  const trace = new Trace();
+  trace.fraction = 1;
+  trace.allsolid = true;
+  trace.endpos.set(end);
+
+  const clear = svRecursiveHullCheck(
+    hull,
+    hull.firstclipnode,
+    0,
+    1,
+    start,
+    end,
+    trace,
+  );
+
+  if (clear !== false) {
+    throw new Error("expected the trace to hit the final solid leaf");
+  }
+  if (trace.allsolid !== false) {
+    throw new Error("expected the trace to pass through empty space");
+  }
+  if (trace.inopen !== true || trace.startsolid !== false) {
+    throw new Error("expected an open-to-solid trace");
+  }
+  assertNear(trace.endpos[0], 27.03125, 0.00001, "impact position");
+  assertNear(trace.fraction, 0.36484375, 0.00001, "impact fraction");
+  assertNear(trace.plane.normal[0], 1, 0.00001, "impact plane normal");
+  assertNear(trace.plane.dist, 27, 0.00001, "impact plane distance");
+});
+
+// Reference: the object-tree walk svRecursiveHullCheck and
+// svHullPointContents used before they read flat typed-array copies of the
+// hull. The flat walk must give bit-identical traces.
+const REF_DIST_EPSILON = 0.03125;
+
+function refPointContents(hull, num, p) {
+  while (num >= 0) {
+    const node = hull.clipnodes[num];
+    const plane = hull.planes[node.planenum];
+    let d;
+    if (plane.type < 3) {
+      d = p[plane.type] - plane.dist;
+    } else {
+      d = (plane.normal[0] * p[0] + plane.normal[1] * p[1] +
+        plane.normal[2] * p[2]) - plane.dist;
+    }
+    num = d < 0 ? node.children[1] : node.children[0];
+  }
+
+  return num;
+}
+
+function refHullCheck(hull, num, p1f, p2f, p1, p2, trace) {
+  if (num < 0) {
+    if (num !== CONTENTS_SOLID) {
+      trace.allsolid = false;
+      if (num === CONTENTS_EMPTY) {
+        trace.inopen = true;
+      } else {
+        trace.inwater = true;
+      }
+    } else {
+      trace.startsolid = true;
+    }
+
+    return true;
+  }
+
+  const node = hull.clipnodes[num];
+  const plane = hull.planes[node.planenum];
+  let t1, t2;
+  if (plane.type < 3) {
+    t1 = p1[plane.type] - plane.dist;
+    t2 = p2[plane.type] - plane.dist;
+  } else {
+    const n = plane.normal;
+    t1 = (n[0] * p1[0] + n[1] * p1[1] + n[2] * p1[2]) - plane.dist;
+    t2 = (n[0] * p2[0] + n[1] * p2[1] + n[2] * p2[2]) - plane.dist;
+  }
+
+  if (t1 >= 0 && t2 >= 0) {
+    return refHullCheck(hull, node.children[0], p1f, p2f, p1, p2, trace);
+  }
+  if (t1 < 0 && t2 < 0) {
+    return refHullCheck(hull, node.children[1], p1f, p2f, p1, p2, trace);
+  }
+
+  let frac = t1 < 0 ?
+    (t1 + REF_DIST_EPSILON) / (t1 - t2) :
+    (t1 - REF_DIST_EPSILON) / (t1 - t2);
+  if (frac < 0) frac = 0;
+  if (frac > 1) frac = 1;
+
+  let midf = p1f + (p2f - p1f) * frac;
+  const mid = new Float32Array(3);
+  for (let i = 0; i < 3; i++) {
+    mid[i] = p1[i] + frac * (p2[i] - p1[i]);
+  }
+
+  const side = t1 < 0 ? 1 : 0;
+  if (!refHullCheck(hull, node.children[side], p1f, midf, p1, mid, trace)) {
+    return false;
+  }
+  if (refPointContents(hull, node.children[side ^ 1], mid) !== CONTENTS_SOLID) {
+    return refHullCheck(
+      hull,
+      node.children[side ^ 1],
+      midf,
+      p2f,
+      mid,
+      p2,
+      trace,
+    );
+  }
+  if (trace.allsolid) {
+    return false;
+  }
+
+  if (!side) {
+    trace.plane.normal.set(plane.normal);
+    trace.plane.dist = plane.dist;
+  } else {
+    for (let i = 0; i < 3; i++) {
+      trace.plane.normal[i] = 0 - plane.normal[i];
+    }
+    trace.plane.dist = -plane.dist;
+  }
+
+  while (refPointContents(hull, hull.firstclipnode, mid) === CONTENTS_SOLID) {
+    frac -= 0.1;
+    if (frac < 0) {
+      trace.fraction = midf;
+      trace.endpos.set(mid);
+      return false;
+    }
+
+    midf = p1f + (p2f - p1f) * frac;
+    for (let i = 0; i < 3; i++) {
+      mid[i] = p1[i] + frac * (p2[i] - p1[i]);
+    }
+  }
+
+  trace.fraction = midf;
+  trace.endpos.set(mid);
+  return false;
+}
+
+function makeRandom(seed) {
+  return function () {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// A complete binary clip tree with axial and non-axial planes and random
+// empty, water and solid leaves, shaped like Mod_LoadClipnodes output
+function makeRandomHull(rand, nodeCount) {
+  const leaves = [CONTENTS_EMPTY, CONTENTS_SOLID, CONTENTS_WATER];
+  const planes = [];
+  const clipnodes = [];
+  for (let i = 0; i < nodeCount; i++) {
+    const type = Math.floor(rand() * 4) === 3 ?
+      3 + Math.floor(rand() * 3) :
+      Math.floor(rand() * 3);
+    const normal = new Float32Array(3);
+    if (type < 3) {
+      normal[type] = 1;
+    } else {
+      const x = rand() - 0.5, y = rand() - 0.5, z = rand() - 0.5;
+      const len = Math.sqrt(x * x + y * y + z * z);
+      normal[0] = x / len;
+      normal[1] = y / len;
+      normal[2] = z / len;
+    }
+
+    planes.push({ type, dist: Math.fround((rand() - 0.5) * 200), normal });
+    const children = new Int16Array(2);
+    for (let s = 0; s < 2; s++) {
+      const c = 2 * i + 1 + s;
+      children[s] = c < nodeCount ? c : leaves[Math.floor(rand() * 3)];
+    }
+
+    clipnodes.push({ planenum: i, children });
+  }
+
+  return { firstclipnode: 0, lastclipnode: nodeCount - 1, clipnodes, planes };
+}
+
+function newTrace(end) {
+  const trace = new Trace();
+  trace.fraction = 1;
+  trace.allsolid = true;
+  trace.endpos.set(end);
+  return trace;
+}
+
+function assertSameTrace(a, b, message) {
+  const fields = ["allsolid", "startsolid", "inopen", "inwater", "fraction"];
+  for (const f of fields) {
+    if (!Object.is(a[f], b[f])) {
+      throw new Error(`${message}: ${f} ${a[f]} !== ${b[f]}`);
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    if (!Object.is(a.endpos[i], b.endpos[i])) {
+      throw new Error(
+        `${message}: endpos[${i}] ${a.endpos[i]} !== ${b.endpos[i]}`,
+      );
+    }
+    if (!Object.is(a.plane.normal[i], b.plane.normal[i])) {
+      throw new Error(`${message}: plane.normal[${i}] differs`);
+    }
+  }
+
+  if (!Object.is(a.plane.dist, b.plane.dist)) {
+    throw new Error(
+      `${message}: plane.dist ${a.plane.dist} !== ${b.plane.dist}`,
+    );
+  }
+}
+
+function compareTraces(hull, rand, count, span, label) {
+  const start = new Float32Array(3), end = new Float32Array(3);
+  for (let n = 0; n < count; n++) {
+    for (let i = 0; i < 3; i++) {
+      start[i] = (rand() - 0.5) * span;
+      end[i] = (rand() - 0.5) * span;
+    }
+
+    const got = newTrace(end), want = newTrace(end);
+    const gotClear = svRecursiveHullCheck(
+      hull,
+      hull.firstclipnode,
+      0,
+      1,
+      start,
+      end,
+      got,
+    );
+    const wantClear = refHullCheck(
+      hull,
+      hull.firstclipnode,
+      0,
+      1,
+      start,
+      end,
+      want,
+    );
+    if (gotClear !== wantClear) {
+      throw new Error(
+        `${label} trace ${n}: returned ${gotClear}, reference ${wantClear}`,
+      );
+    }
+    assertSameTrace(got, want, `${label} trace ${n}`);
+    if (
+      svHullPointContents(hull, hull.firstclipnode, start) !==
+        refPointContents(hull, hull.firstclipnode, start)
+    ) {
+      throw new Error(`${label} point ${n}: contents differ`);
+    }
+  }
+}
+
+Deno.test("SV_RecursiveHullCheck matches the object-tree walk on random hulls", () => {
+  const rand = makeRandom(7);
+  for (let h = 0; h < 20; h++) {
+    compareTraces(makeRandomHull(rand, 63), rand, 500, 300, `hull ${h}`);
+  }
+});
+
+Deno.test("SV_RecursiveHullCheck sees new planes for the same clipnodes", () => {
+  const rand = makeRandom(11);
+  const hull = makeRandomHull(rand, 31);
+  compareTraces(hull, rand, 200, 300, "first planes");
+
+  // Same clipnodes array, new planes array: the flat copy must be rebuilt
+  hull.planes = hull.planes.map((p) => ({
+    type: p.type,
+    dist: Math.fround(p.dist + 17),
+    normal: p.normal,
+  }));
+  compareTraces(hull, rand, 200, 300, "replaced planes");
+
+  // Same clipnodes array object, grown: also rebuilt
+  const extra = makeRandomHull(rand, 63);
+  hull.clipnodes.length = 0;
+  hull.clipnodes.push(...extra.clipnodes);
+  hull.planes = extra.planes;
+  hull.lastclipnode = 62;
+  compareTraces(hull, rand, 200, 300, "grown clipnodes");
+});
+
+Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => {
+  svInitBoxHull();
+  const rand = makeRandom(23);
+  const mins = new Float32Array(3), maxs = new Float32Array(3);
+  for (let b = 0; b < 50; b++) {
+    for (let i = 0; i < 3; i++) {
+      mins[i] = -1 - rand() * 40;
+      maxs[i] = 1 + rand() * 40;
+    }
+
+    const hull = svHullForBox(mins, maxs);
+    compareTraces(hull, rand, 100, 160, `box ${b}`);
+  }
+});
+
+// Save and restore every sv field a test may change (hostShutdownServer
+// replaces them all).
+function withSavedServer(fn) {
+  const saved = Object.assign({}, sv);
+  const oldProgsSV = serverContext.sv;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+
+  try {
+    return fn();
+  } finally {
+    Object.assign(sv, saved);
+    serverContext.sv = oldProgsSV;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+  }
+}
+
+// A world with no brushes, big enough to split into area nodes
+function setupWorld(numEdicts) {
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clipMins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  sv.edicts = prAllocEdicts(numEdicts, 105);
+  sv.numEdicts = numEdicts;
+  sv.maxEdicts = numEdicts;
+  sv.models = new Array(256).fill(null);
+  sv.models[1] = worldmodel;
+  sv.worldmodel = worldmodel;
+  sv.time = 1;
+  serverContext.sv = sv;
+  svClearWorld(sv.world);
+  return sv.edicts;
+}
+
+function setBox(ent, origin, size) {
+  for (let i = 0; i < 3; i++) {
+    ent.v.origin[i] = origin[i];
+    ent.v.mins[i] = -size;
+    ent.v.maxs[i] = size;
+  }
+}
+
+// QuakeC functions 1..n that each call JS callback i, through a builtin:
+// function i is "builtin_i(); done", function n + i is builtin #i.
+function withTouchFunctions(callbacks, fn) {
+  const oldFunctions = qcvm.prFunctions;
+  const oldStatements = qcvm.prStatements;
+  const oldGlobalStruct = qcvm.prGlobalStruct;
+  const oldGlobalsFloat = qcvm.prGlobalsFloat;
+  const oldGlobalsInt = qcvm.prGlobalsInt;
+  const oldBuiltins = qcvm.prBuiltins;
+  const oldNumBuiltins = qcvm.prNumbuiltins;
+
+  const n = callbacks.length;
+  const buffer = new ArrayBuffer(128 * 4);
+  const globalsInt = new Int32Array(buffer);
+  const functions = [{
+    firstStatement: 0,
+    parmStart: 0,
+    locals: 0,
+    numparms: 0,
+    parmSize: [],
+  }];
+  const statements = [{ op: OP_DONE, a: 0, b: 0, c: 0 }];
+  const builtins = [null];
+
+  for (let i = 1; i <= n; i++) {
+    const global = 64 + i;
+    globalsInt[global] = n + i;
+    functions[i] = {
+      firstStatement: statements.length,
+      parmStart: 0,
+      locals: 0,
+      numparms: 0,
+      parmSize: [],
+    };
+    statements.push({ op: OP_CALL0, a: global, b: 0, c: 0 });
+    statements.push({ op: OP_DONE, a: 0, b: 0, c: 0 });
+    builtins[i] = callbacks[i - 1];
+  }
+
+  for (let i = 1; i <= n; i++) {
+    functions[n + i] = {
+      firstStatement: -i,
+      parmStart: 0,
+      locals: 0,
+      numparms: 0,
+      parmSize: [],
+    };
+  }
+
+  try {
+    qcvm.prFunctions = functions;
+    prSetStatements(statements);
+    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 };
+    qcvm.prGlobalsFloat = new Float32Array(buffer);
+    qcvm.prGlobalsInt = globalsInt;
+    qcvm.prBuiltins = builtins;
+    qcvm.prNumbuiltins = builtins.length;
+    fn();
+  } finally {
+    qcvm.prFunctions = oldFunctions;
+    prSetStatements(oldStatements);
+    qcvm.prGlobalStruct = oldGlobalStruct;
+    qcvm.prGlobalsFloat = oldGlobalsFloat;
+    qcvm.prGlobalsInt = oldGlobalsInt;
+    qcvm.prBuiltins = oldBuiltins;
+    qcvm.prNumbuiltins = oldNumBuiltins;
+  }
+}
+
+function makeTrigger(ent, origin, size, touchFunction) {
+  setBox(ent, origin, size);
+  ent.v.solid = SOLID_TRIGGER;
+  ent.v.touch = touchFunction;
+  svLinkEdict(sv.world, ent, false);
+}
+
+Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const player = edicts[1];
+    const a = edicts[2];
+    const b = edicts[3];
+    const touched = [];
+
+    withTouchFunctions([
+      () => {
+        touched.push("a");
+        edFree(b);
+      },
+      () => touched.push("b"),
+    ], () => {
+      makeTrigger(a, [0, 0, 0], 32, 1);
+      makeTrigger(b, [0, 0, 0], 32, 2);
+      setBox(player, [0, 0, 0], 16);
+      player.v.solid = SOLID_SLIDEBOX;
+      svLinkEdict(sv.world, player, true);
+    });
+
+    // insertLinkBefore the list head appends, so a, linked first, runs
+    // first and frees b before the walk reaches it
+    assert(touched.join() === "a", `touched ${touched.join()}`);
+  });
+});
+
+Deno.test("SV_TouchLinks survives a touch that moves the next trigger to another area node", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const player = edicts[1];
+    const a = edicts[2];
+    const b = edicts[3];
+    const touched = [];
+
+    // whichever trigger runs first moves the other far away, into a
+    // child area node's list. C's walk would follow it into that list
+    // and never get back to this node's head.
+    const moveAway = (ent) => {
+      setBox(ent, [3000, 3000, 3000], 32);
+      svLinkEdict(sv.world, ent, false);
+    };
+
+    withTouchFunctions([
+      () => {
+        touched.push("a");
+        moveAway(b);
+      },
+      () => {
+        touched.push("b");
+        moveAway(a);
+      },
+    ], () => {
+      makeTrigger(a, [0, 0, 0], 32, 1);
+      makeTrigger(b, [0, 0, 0], 32, 2);
+      setBox(player, [0, 0, 0], 16);
+      player.v.solid = SOLID_SLIDEBOX;
+      svLinkEdict(sv.world, player, true);
+    });
+
+    assert(touched.length === 1, `touched ${touched.join()}`);
+  });
+});
+
+Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const player = edicts[1];
+    const a = edicts[2];
+    const b = edicts[3];
+    const far = edicts[4];
+    const monster = edicts[5];
+    const touched = [];
+
+    withTouchFunctions([
+      // a's or b's touch relinks a monster onto the far trigger, which
+      // runs a nested svTouchLinks with its own list
+      () => {
+        touched.push("near:" + qcvm.prGlobalStruct.self);
+        if (touched.length === 1) {
+          svLinkEdict(sv.world, monster, true);
+        }
+      },
+      () => touched.push("far"),
+    ], () => {
+      makeTrigger(a, [0, 0, 0], 32, 1);
+      makeTrigger(b, [0, 0, 0], 32, 1);
+      makeTrigger(far, [3000, 3000, 3000], 32, 2);
+      setBox(monster, [3000, 3000, 3000], 16);
+      monster.v.solid = SOLID_SLIDEBOX;
+      setBox(player, [0, 0, 0], 16);
+      player.v.solid = SOLID_SLIDEBOX;
+      svLinkEdict(sv.world, player, true);
+    });
+
+    assert(touched.length === 3, `touched ${touched.join()}`);
+    assert(touched[1] === "far", `nested touch missing: ${touched.join()}`);
+    assert(
+      touched[0] !== touched[2],
+      `both near triggers should run once: ${touched.join()}`,
+    );
+  });
+});
+
+/**
+ * One plane at x = 0, solid in front and empty behind. A NaN point goes to the
+ * front child at every node, so a NaN mid point is always solid here.
+ */
+function nanTrapHull() {
+  return {
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+      },
+    ],
+    planes: [{ type: 0, dist: 0, normal: new Float32Array([1, 0, 0]) }],
+  };
+}
+
+Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of hanging", () => {
+  const hull = nanTrapHull();
+  const start = new Float32Array([-10, 0, 0]);
+  const trace = new Trace();
+  trace.allsolid = true;
+  trace.fraction = 1;
+  trace.endpos.fill(NaN);
+  svRecursiveHullCheck(
+    hull,
+    0,
+    0,
+    1,
+    start,
+    FZ_BoundVec([NaN, 0, 0], 10000),
+    trace,
+  );
+  assertEqual(trace.allsolid, false, "the start is in the open");
+  assertEqual(trace.fraction, 0, "fraction");
+  for (let i = 0; i < 3; i++) {
+    assertEqual(trace.endpos[i], start[i], `endpos axis ${i} is the start`);
+  }
+});
+
+// A point trace along +x from the origin
+function traceAlongX(passedict = null) {
+  const zero = new Float32Array(3);
+  return svMove(
+    sv.world,
+    zero,
+    zero,
+    zero,
+    new Float32Array([200, 0, 0]),
+    0, // MOVE_NORMAL
+    passedict,
+  );
+}
+
+// Edict 1 as a SOLID_BSP entity at x = 100, spanning 0..64 on x
+function setupBspEntity(movetype, model) {
+  const edicts = setupWorld(4);
+  const ent = edicts[1];
+  ent.v.origin.set([100, 0, 0]);
+  ent.v.mins.set([0, -64, -64]);
+  ent.v.maxs.set([64, 64, 64]);
+  ent.v.solid = SOLID_BSP;
+  ent.v.movetype = movetype;
+  ent.v.modelindex = 2;
+  sv.models[2] = model;
+  svLinkEdict(sv.world, ent, false);
+  return ent;
+}
+
+// A brush model whose hulls are solid for x >= 0
+function halfSpaceModel() {
+  const hull = { ...nanTrapHull(), clipMins: new Float32Array(3) };
+  return { type: 0, hulls: [hull, hull, hull] };
+}
+
+Deno.test("a SOLID_BSP entity that is not MOVETYPE_PUSH still clips with its brush hulls", () => {
+  withSavedServer(() => {
+    for (const movetype of [MOVETYPE_PUSH, MOVETYPE_NONE]) {
+      const ent = setupBspEntity(movetype, halfSpaceModel());
+      const trace = traceAlongX();
+      assert(trace.ent === ent, `movetype ${movetype}: hits the entity`);
+      assertNear(
+        trace.endpos[0],
+        100,
+        0.1,
+        `movetype ${movetype}: stops at its face`,
+      );
+    }
+  });
+});
+
+Deno.test("a SOLID_BSP entity with no brush model clips as its box", () => {
+  withSavedServer(() => {
+    for (const model of [null, { type: 2 }]) {
+      const ent = setupBspEntity(MOVETYPE_PUSH, model);
+      const trace = traceAlongX();
+      const name = model === null ? "no model" : "an alias model";
+      assert(trace.ent === ent, `${name}: hits the entity`);
+      assertNear(trace.endpos[0], 100, 0.1, `${name}: stops at its box`);
+    }
+  });
+});
+
+// As Quakespasm-Spiked and FTEQW; id's has no SOLID_CORPSE
+Deno.test("slideboxes and corpses pass through a corpse, boxes don't", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const corpse = edicts[1];
+    const mover = edicts[2];
+    setBox(corpse, [108, 0, 0], 8);
+    corpse.v.solid = SOLID_CORPSE;
+    svLinkEdict(sv.world, corpse, false);
+
+    for (
+      const [solid, hit] of [[SOLID_SLIDEBOX, false], [SOLID_CORPSE, false], [
+        SOLID_BBOX,
+        true,
+      ]]
+    ) {
+      mover.v.solid = solid;
+      assertEqual(traceAlongX(mover).ent === corpse, hit, `solid ${solid}`);
+    }
+
+    // and a corpse passes through a slidebox
+    corpse.v.solid = SOLID_SLIDEBOX;
+    mover.v.solid = SOLID_CORPSE;
+    assertEqual(traceAlongX(mover).ent, null, "corpse through slidebox");
+  });
+});
+
+Deno.test("a trace that ignores the world passes entities with no owner", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const ent = edicts[1];
+    setBox(ent, [108, 0, 0], 8);
+    ent.v.solid = SOLID_BBOX;
+    svLinkEdict(sv.world, ent, false);
+
+    assertEqual(traceAlongX(edicts[0]).ent, null, "owner is the world");
+    ent.v.owner = edicts[2].index;
+    assert(traceAlongX(edicts[0]).ent === ent, "an owned entity is hit");
+    assert(traceAlongX().ent === ent, "nothing ignored: hit");
+  });
+});
+
+Deno.test("a solid made a trigger without relinking is skipped by traces", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    setBox(ent, [108, 0, 0], 8);
+    ent.v.solid = SOLID_BBOX;
+    svLinkEdict(sv.world, ent, false);
+    assert(traceAlongX().ent === ent, "linked as a solid: hit");
+
+    // QuakeC sets solid without setorigin: still in the solid list
+    ent.v.solid = SOLID_TRIGGER;
+    const trace = traceAlongX();
+    assertEqual(trace.ent, null, "a trigger now: passed through");
+    assertEqual(trace.fraction, 1, "fraction");
+  });
+});
+
+Deno.test("an entity with a water, ladder or sky skin is moved through; a clip or solid skin blocks", () => {
+  withSavedServer(() => {
+    const ent = setupBspEntity(MOVETYPE_PUSH, halfSpaceModel());
+    for (const skin of [-1, -3, -6, -16]) {
+      ent.v.skin = skin;
+      assertEqual(traceAlongX().ent, null, `skin ${skin}`);
+    }
+    for (const skin of [0, 2, -2, -8]) {
+      ent.v.skin = skin;
+      assert(traceAlongX().ent === ent, `skin ${skin}`);
+    }
+  });
+});
+
+Deno.test("SV_EntityContents gives a skin volume's contents inside its brushes only", () => {
+  withSavedServer(() => {
+    const ent = setupBspEntity(MOVETYPE_PUSH, halfSpaceModel());
+    const inside = new Float32Array([120, 0, 0]);
+    const outside = new Float32Array([50, 0, 0]);
+    assertEqual(svEntityContents(sv.world, inside), null, "a plain brush");
+
+    ent.v.skin = -4;
+    assertEqual(svEntityContents(sv.world, inside), -4, "slime");
+    assertEqual(svEntityContents(sv.world, outside), null, "outside");
+
+    ent.v.skin = -9; // a current is water
+    assertEqual(svEntityContents(sv.world, inside), CONTENTS_WATER, "current");
+
+    ent.v.skin = -16; // a ladder is not a fluid
+    assertEqual(svEntityContents(sv.world, inside), null, "ladder");
+    sv.models[2].hulls[1].clipMins.set([-16, -16, -24]); // a player's hull
+    const player = sv.edicts[2];
+    player.v.origin.set([110, 0, 0]);
+    player.v.mins.set([-16, -16, -24]);
+    player.v.maxs.set([16, 16, 32]);
+    assert(inLadder(sv.world, player), "inside the ladder");
+    player.v.origin.set([20, 0, 0]);
+    assert(!inLadder(sv.world, player), "the box is clear of it");
+  });
+});
+
+Deno.test("a SOLID_BSPTRIGGER is touched only inside its brushes and blocks nothing", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const trigger = edicts[2];
+    const player = edicts[1];
+    // solid for x >= 0 of the model, so the near half of its box is empty
+    sv.models[2] = halfSpaceModel();
+    sv.models[2].hulls[1].clipMins.fill(-16);
+    let touched = 0;
+
+    withTouchFunctions([() => touched++], () => {
+      makeTrigger(trigger, [100, 0, 0], 64, 1);
+      trigger.v.modelindex = 2;
+      trigger.v.solid = SOLID_BSPTRIGGER;
+      svLinkEdict(sv.world, trigger, false);
+      player.v.solid = SOLID_SLIDEBOX;
+
+      setBox(player, [60, 0, 0], 16);
+      svLinkEdict(sv.world, player, true);
+      assertEqual(touched, 0, "in the box, outside the brushes");
+
+      setBox(player, [110, 0, 0], 16);
+      svLinkEdict(sv.world, player, true);
+      assertEqual(touched, 1, "inside the brushes");
+    });
+    player.v.solid = SOLID_NOT; // or the trace stops at the player
+    svLinkEdict(sv.world, player, false);
+    assertEqual(traceAlongX().ent, null, "not clipped against");
+  });
+});
+
+Deno.test("two worlds link their own edicts: a trace in one never meets the other's", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const other = new World({
+      worldmodel: sv.worldmodel,
+      edicts: prAllocEdicts(4, 105),
+      numEdicts: 4,
+      model: (i) => sv.models[i],
+      time: 1,
+    });
+    svClearWorld(other);
+
+    const ent = edicts[1];
+    setBox(ent, [100, 0, 0], 16);
+    ent.v.solid = SOLID_SLIDEBOX;
+    svLinkEdict(sv.world, ent, false);
+
+    const zero = new Float32Array(3);
+    const end = new Float32Array([200, 0, 0]);
+    const here = svMove(sv.world, zero, zero, zero, end, 0, null);
+    assertEqual(here.ent, ent, "the server's world meets it");
+    const there = svMove(other, zero, zero, zero, end, 0, null);
+    assertEqual(there.ent, null, "the other world doesn't");
+    assertEqual(there.fraction, 1, "and the move runs its length");
+    assertEqual(
+      svEntityContents(other, new Float32Array([100, 0, 0])),
+      null,
+      "its area queries find nothing either",
+    );
+  });
+});

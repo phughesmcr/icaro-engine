@@ -534,7 +534,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Files: `src/net/protocol/protocol_defs.ts`, `src/server/sv_main.ts`
      (`svCreateBaseline`, `svWriteEntitiesToClient`, the player writer),
      `src/client/net/cl_parse.ts`, the renderer (scale),
-     `tests/server/sv_packetentities_test.js`, `tests/server/sv_signon_test.js`,
+     `tests/server/sv_packetentities_test.ts`, `tests/server/sv_signon_test.ts`,
      `tools/bench/net_bench.js` (checksum).
 6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a
    `"hexen2"` profile:

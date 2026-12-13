@@ -6,11 +6,11 @@
 // tools/bench/nav_bench.js's.
 
 // walk_grid.ts first: it must load on its own, as the browser and tools use it
-import { assert } from "../../../../tests/support/assert.js";
+import { assert } from "../../../../tests/support/assert.ts";
 const nav = await import("../../agent/walk_grid.ts");
 const { comEnsureFile } = await import("../../../../src/fs/game_files.ts");
 const { GD_MAPS } = await import("../../../../src/platform/deno/game_data.ts");
-const { TD_Mount } = await import("../../../../tests/support/test_data.js");
+const { TD_Mount } = await import("../../../../tests/support/test_data.ts");
 const { comInitArgv } = await import("../../../../src/console/args.ts");
 const { memoryInit } = await import("../../../../src/console/memory_init.ts");
 const { modInit, modForName } = await import(

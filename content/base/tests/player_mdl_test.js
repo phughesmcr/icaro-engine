@@ -3,7 +3,7 @@
 // Quake's are, the skin has the player's colour ranges, and the engine's
 // alias model loader reads it (mesh and skin) as the client does.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -12,7 +12,7 @@ const types_mod = await import("../../../src/sim/model/types.ts");
 
 const model_mod = await import("../../../src/sim/model/load.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
-const { TR_BindClient } = await import("../../../tests/support/render_bind.js");
+const { TR_BindClient } = await import("../../../tests/support/render_bind.ts");
 TR_BindClient();
 const { Mdl_Parse, Mdl_SignedVolume } = await import(
   "../gen/mdlview.js"

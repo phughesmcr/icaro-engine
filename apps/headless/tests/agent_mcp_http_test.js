@@ -6,7 +6,7 @@ import {
   assertEqual,
   assertJson,
   assertThrows,
-} from "../../../tests/support/assert.js";
+} from "../../../tests/support/assert.ts";
 import { agent_mcp_server } from "../agent_mcp.ts";
 import {
   agent_mcp_http_args,
@@ -21,7 +21,7 @@ import {
 import {
   MODERN_META,
   MODERN_VERSION,
-} from "../../../tests/support/agent_mcp_client.js";
+} from "../../../tests/support/agent_mcp_client.ts";
 
 const TOKEN = "t".repeat(64);
 const PORT = HTTP_DEFAULT_PORT;

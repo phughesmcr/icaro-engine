@@ -4,7 +4,7 @@
 // against a minimal stand-in for the DOM.
 
 import { BACKDROPS } from "../../../content/base/gen/launcher_art.js";
-import { assert } from "../../../tests/support/assert.js";
+import { assert } from "../../../tests/support/assert.ts";
 import {
   INTRO_PAD_BACK,
   INTRO_PAD_NEXT,

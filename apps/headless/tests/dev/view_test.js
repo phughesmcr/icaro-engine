@@ -6,7 +6,7 @@ import {
   assert,
   assertJson,
   assertRejects,
-} from "../../../../tests/support/assert.js";
+} from "../../../../tests/support/assert.ts";
 import { dev_open } from "../../../../tools/dev/session.ts";
 import { GD_BASE_MAPS } from "../../../../src/platform/deno/game_data.ts";
 

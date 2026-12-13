@@ -3,7 +3,7 @@
 // that stay, waking from hibernation, the alarm, TURN credentials, the
 // stored limits and the usage alert.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import {
   ALARM_INTERVAL_MS,
   LobbyCore,

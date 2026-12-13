@@ -2,7 +2,7 @@
 // fake R2 bucket: the allowlist, methods, byte ranges and conditional
 // requests the client's resumed download relies on.
 
-import { assertEqual } from "../../../../tests/support/assert.js";
+import { assertEqual } from "../../../../tests/support/assert.ts";
 import {
   LQ_R2_NoneMatch,
   LQ_R2_OBJECTS,

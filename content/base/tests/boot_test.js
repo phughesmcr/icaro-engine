@@ -6,17 +6,17 @@
 // Sys_Error fails. The sounds of tiers 1 to 3 (step 4) are found through the
 // booted engine's own search path and read with its getWavInfo; headless has no
 // Web Audio, so none is played. The pak here is booted with Quake's module,
-// whose files are the most. tests/games/icaro/icaro_game_test.js boots the base with
+// whose files are the most. tests/games/icaro/icaro_game_test.ts boots the base with
 // Icaro's module.
 
-import { assertEqual } from "../../../tests/support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.ts";
 import { headlessFrame, headlessInit } from "../../../apps/headless/host.ts";
 import { fixedGame } from "../../../src/games/client_registry.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { conState } from "../../../src/console/console_state.ts";
 import { comFindFile } from "../../../src/fs/game_files.ts";
 import { getWavInfo } from "../../../src/audio/sample_cache.ts";
-import { TD_BasePakBytes } from "../../../tests/support/test_data.js";
+import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
 import { wGetLumpName } from "../../../src/fs/wad.ts";
 import { drawPicFromWad } from "../../../src/ui/draw.ts";

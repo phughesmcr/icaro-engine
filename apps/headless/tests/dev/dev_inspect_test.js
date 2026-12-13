@@ -2,8 +2,8 @@
 // Icaro's base and synthetic data. The search path can't be unmounted, so one
 // test mounts the base, and cvars and commands use names of their own.
 
-import { assert, assertJson } from "../../../../tests/support/assert.js";
-import { TD_MountBase } from "../../../../tests/support/test_data.js";
+import { assert, assertJson } from "../../../../tests/support/assert.ts";
+import { TD_MountBase } from "../../../../tests/support/test_data.ts";
 import * as commands from "../../dev/commands.ts";
 import * as cvars from "../../dev/cvars.ts";
 import * as files from "../../dev/files.ts";

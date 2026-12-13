@@ -3,7 +3,7 @@
 // mounts it. The search path is module state with no reset, so the tests of
 // this file share one and run in order.
 
-import { assertEqual, assertThrows } from "../../../tests/support/assert.js";
+import { assertEqual, assertThrows } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { comInit } from "../../../src/host/engine_init.ts";

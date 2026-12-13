@@ -1,17 +1,17 @@
 // apps/headless/agent_mcp.ts: the MCP server over the headless host, through the
-// official SDK's stdio entry (tests/support/agent_mcp_client.js). Checks both
+// official SDK's stdio entry (tests/support/agent_mcp_client.ts). Checks both
 // protocol eras, the tool schemas, that calls run one at a time, and that a
 // seeded game replayed from an action log ends in the same state
 // (Agent_StateHash), even against the process's first game.
 
-import { assert } from "../../../tests/support/assert.js";
+import { assert } from "../../../tests/support/assert.ts";
 import { sysFloatTime, sysRandom } from "../../../src/platform/sys.ts";
 import {
   mcp_connect,
   mcp_session,
   MODERN_META,
   MODERN_VERSION,
-} from "../../../tests/support/agent_mcp_client.js";
+} from "../../../tests/support/agent_mcp_client.ts";
 import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 const TOOL_NAMES = [

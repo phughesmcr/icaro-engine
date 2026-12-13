@@ -3,7 +3,7 @@
 // signs on to a map the Worker runs, plays, changes level, saves and loads,
 // while the page's own sv never runs.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -24,7 +24,7 @@ import { AUTOSAVE_META_KEY } from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/host/server_defs.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
-import { TD_WithBasePak } from "../../../tests/support/test_data.js";
+import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
