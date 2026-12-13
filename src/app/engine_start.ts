@@ -99,13 +99,7 @@ import {
   inUpdateTouch,
 } from "../platform/browser/in_web.ts";
 import { rtcLobbyServerShutdown } from "../platform/browser/net/net_rtclobby.ts";
-import {
-  AUTOSAVE_SLOT,
-  autosaveConsume,
-  autosaveOfferDecision,
-  autosaveReadMeta,
-  autosaveWriteMeta,
-} from "../platform/browser/autosave.ts";
+import { clientAutosave } from "../platform/browser/autosave.ts";
 import { hostHiddenInit } from "../platform/browser/host_hidden.ts";
 import "../platform/browser/csprogs_cache.ts"; // registers the downloaded-program cache
 import "../platform/browser/uri_fetch.ts"; // registers the client program's HTTP requests
@@ -490,13 +484,7 @@ export async function engineStart(
     cdAudioShutdown,
     isXRActive,
     rtcLobbyServerShutdown,
-    autosave: {
-      autosaveConsume,
-      autosaveOfferDecision,
-      autosaveReadMeta,
-      AUTOSAVE_SLOT,
-      autosaveWriteMeta,
-    },
+    autosave: clientAutosave,
   });
 
   // `game <dir>` reloads the page (host_cmd.ts hostGameF).

@@ -1112,3 +1112,35 @@ export function wsClose(sock: QSocket): void {
   conn.sock = null;
   sock.driverdata = null;
 }
+
+/** The WebSocket entry both hosts pass to netSetBrowserTransports. */
+export function wsTransport() {
+  return {
+    available: () => typeof WebSocket !== "undefined",
+    driver: {
+      name: "WebSocket",
+      initialized: false,
+      init: wsInit,
+      listen: wsListen,
+      searchForHosts: wsSearchForHosts,
+      connect: wsConnect,
+      checkNewConnections: wsCheckNewConnections,
+      qGetMessage: wsQGetMessage,
+      qSendMessage: wsQSendMessage,
+      sendUnreliableMessage: wsSendUnreliableMessage,
+      canSendMessage: wsCanSendMessage,
+      canSendUnreliableMessage: wsCanSendUnreliableMessage,
+      close: wsClose,
+      shutdown: wsShutdown,
+    },
+    queryRooms: wsQueryRooms,
+    createRoom: wsCreateRoom,
+    isWebSocketURL: wsIsWebSocketURL,
+    toWebSocketURL: wsToWebSocketURL,
+    defaultServer: wsDefaultServer,
+    pageIsLocal: wsPageIsLocal,
+    serverBase: wsServerBase,
+    lobbyURL: wsLobbyURL,
+    roomURL: wsRoomURL,
+  };
+}
