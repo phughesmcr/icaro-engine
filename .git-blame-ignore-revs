@@ -17,5 +17,8 @@ a4843f9a8f24bb91cf761b902ff180a6808f9f39
 667766820c3601539316419fe27d7f083390dae6
 cd4c4c7baf9ba7bfb26fb23e1c53b4aacf9f43de
 
+# The test tree mirrors src: file moves and the specifier rewrites
+21efce6a79406354684329f5258d0fb41353c495
+
 # The tests under tests/ become TypeScript: renames and the specifier rewrites
 b8408e4cacf627306bde3f933ec036e153150103
