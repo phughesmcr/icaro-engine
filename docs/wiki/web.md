@@ -10,9 +10,9 @@ the installed app (PWA), and static hosting. Phones and headsets are on
   (download and install), `userdata.ts` (the player's own data),
   `url_config.ts`, `pwa_launch.ts`, `a11y_mirror.ts`.
 - `src/platform/librequake_release.ts` and `pak_prefetch.ts`.
-- `web/`: `index.html`, `sw.js`, `manifest.webmanifest`, `build/` (the client
+- `apps/web/`: `index.html`, `sw.js`, `manifest.webmanifest`, `build/` (the client
   build), `worker/` (the site's Worker), `librequake_worker/` (the zips).
-- Tests: `tests/platform/browser/`, `web/tests/`.
+- Tests: `tests/platform/browser/`, `apps/web/tests/`.
 
 ## Features
 
@@ -79,4 +79,4 @@ live room behind the launcher, in place of the still, was left for later.
 
 [librequake-content](../librequake-content.md) (the launcher's rules, storage,
 hosting, CSP); [intro-design](../design/intro-design-2026-12.md);
-[`web/worker`](../../web/worker/README.md) (hosting and headers).
+[`apps/edge/client`](../../apps/edge/client/README.md) (hosting and headers).

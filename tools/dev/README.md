@@ -15,7 +15,7 @@ export default async function ({ open }) {
   await s.map("start");
   await s.step(72, { buttons: "forward" });
   return await s.eval(async (load) => {
-    const { sv } = await load("src/core/server/server.ts");
+    const { sv } = await load("src/host/server_defs.ts");
     return { map: sv.name, edicts: sv.numEdicts };
   });
 }
@@ -120,7 +120,7 @@ deno task ref zoom_fov
 
 `ref.ts` takes a function, cvar, command or builtin name (case-sensitive; a
 cvar's C identifier works too) and shows where id's Quake `bf4ac42`, QuakeSpasm
-`13f16f2`, Ironwail `3fa96fe` and this checkout's `src/` and `server/` define
+`13f16f2`, Ironwail `3fa96fe` and this checkout's `src/` and `apps/room-server/` define
 it, as `file:line`, with a cvar's default and a builtin's number. "Not there"
 means no line has the name. Where lines have it but none is a definition it
 knows, it lists the first ones: it reads text, so a name built at run time or by
@@ -146,13 +146,13 @@ config), so one script can hold several.
 | `root`    | Run the session from this worktree of the repository (absolute) |
 | `timeout` | Milliseconds a call may take before the session is killed (2 m) |
 
-`base: "icaro"` is built from the checkout's `base/` when the session opens; the
+`base: "icaro"` is built from the checkout's `content/base/` when the session opens; the
 other bases are read from the data folder. With `base: "icaro"`, `game` is
 looked for in `<data>/icaro/<game>/`, beside the built base, as `-base icaro`
 does; headless needs only the folder, a browser session one of its
 `pak0.pak`, listing or `progs.dat` (`GAMEDEV.md`). Headless has no renderer and
 no sound
-(`src/app/headless_host.ts`). On both backends the game is in lockstep: it
+(`apps/headless/host.ts`). On both backends the game is in lockstep: it
 advances only inside `map`, `cmd` and `step`.
 
 ## The browser backend
@@ -199,7 +199,7 @@ already running, which must be on this machine (`127.0.0.1`, `localhost` or
 | `map(name)`             | Starts the map and waits for signon; throws if it can't       |
 | `cmd(text)`             | Runs console text; returns the console lines it printed       |
 | `step(tics, action?, o?)` | Tics of 1/72 s (0 to 4320) with `agentStep`'s action       |
-| `dev(module, fn, ...a)` | Calls an export of `src/app/dev/<module>.ts` in the engine    |
+| `dev(module, fn, ...a)` | Calls an export of `apps/headless/dev/<module>.ts` in the engine    |
 | `eval(fn, arg?)`        | Runs `fn(load, arg)` in the engine                            |
 | `shot(file)`            | Browser only: writes a PNG of the page; returns its path      |
 | `stats(file)`           | Browser only: its `{ width, height, luminance }`              |
@@ -233,14 +233,14 @@ down, and lockstep runs no frames to slide it away, so the first shots after a
 `map` were of the console. `shot` first draws the screen without a tic, waiting
 out a level's pipeline warm-up and its loading plaque (at most 5 s for a plaque
 with no warm-up), so the picture isn't the plaque. It draws through
-`src/app/dev/view.ts`, so a freeze holds ([Capture](#capture)); a `ref` or
+`apps/headless/dev/view.ts`, so a freeze holds ([Capture](#capture)); a `ref` or
 `checkout` from before that module gets a plain draw. A relative name goes under
 `tools/dev/out/` (gitignored) and may not leave it. `luminance` is the mean of
 the picture, 0 to 255. Never commit or publish a shot of registered content.
 
 ## Capture
 
-`src/app/dev/view.ts` gives the same picture from the same build:
+`apps/headless/dev/view.ts` gives the same picture from the same build:
 
 | Call                                          | Does                                                          |
 | --------------------------------------------- | ------------------------------------------------------------- |
@@ -434,7 +434,7 @@ includes the commit taking different shots in its two runs.
 
 The shots are in `tools/dev/out/compare-*/<renderer>/{ref,again,tree,diff}/`
 (gitignored; never commit or publish registered content). Each side loads its
-own tree's `src/app/dev/` modules: a commit from before one can't use it, so a
+own tree's `apps/headless/dev/` modules: a commit from before one can't use it, so a
 compare against one from before `view.ts` needs a script with only `map`, `cmd`,
 `step` and `shot`, and has no freeze. The task has `--allow-env` and may run
 `git`, `tar`, `cp` and `npm` for the export, and the script runs with those
@@ -489,12 +489,12 @@ functions of each module, `netplay`'s `read` among them. The `shot` tool
 returns `{ path, width, height, luminance }` (the session's `shot` and `stats`
 together), so a black view shows in its reply. Calls run one at a
 time, in arrival order, and every session ends with the server. There is no
-`eval` tool: for that, write a script. `server/agent_mcp.ts`, the server for
+`eval` tool: for that, write a script. `apps/headless/agent_mcp.ts`, the server for
 playing, has none of these tools.
 
 ## Writes
 
-`src/app/dev/guard.ts` holds the one write check: `devCheckWrite(what)` throws
+`apps/headless/dev/guard.ts` holds the one write check: `devCheckWrite(what)` throws
 unless this process runs the server and every client on it is the loopback one.
 Anything that changes engine state calls it. `eval` can change anything, so it
 always does, in the engine or the page: it needs a map loaded, even to read. A
@@ -502,13 +502,13 @@ always does, in the engine or the page: it needs a map loaded, even to read. A
 
 ## Adding a tool
 
-A new tool is a new file, `src/app/dev/<name>.ts` (lowercase letters, digits and
+A new tool is a new file, `apps/headless/dev/<name>.ts` (lowercase letters, digits and
 `_`), with no registry to edit. Its exports take and return JSON, and its writes
 call `devCheckWrite` first.
 
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
-messages; nothing `src/app/main.ts`, `server/game_server.ts` or `server/agent_mcp.ts`
-reaches may import `src/app/dev/` (`tools/tests/dev_run_test.js`); they are not on
+messages; nothing `apps/web/src/main.ts`, `apps/room-server/game_server.ts` or `apps/headless/agent_mcp.ts`
+reaches may import `apps/headless/dev/` (`tools/tests/dev_run_test.js`); they are not on
 `window.icaro` or WebMCP, and no URL parameter loads them.
 
 ## The protocol

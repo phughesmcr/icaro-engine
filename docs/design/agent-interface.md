@@ -9,9 +9,9 @@ the ViZDoom mould. It must stay fast and keep observations cheap in tokens.
 ## Status
 
 The core is `apps/headless/agent/api.ts`, which re-exports the agent modules
-beside it in `agent/`: `agentStep` is in `agent_observe.ts`, menu and movement
-commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
-`agent_screen.ts`. It is exposed as `window.icaro` by `apps/web/src/engine_start.ts`
+beside it in `agent/`: `agentStep` is in `observe.ts`, menu and movement
+commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
+`screen.ts`. It is exposed as `window.icaro` by `apps/web/src/engine_start.ts`
 (`icaro.help()` prints the usage). How it differs from the design below:
 
 - Events come from two hooks, `conSetAgentHook` (`src/console/console.ts`) and
@@ -104,7 +104,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
 
   ```
   deno task agent-mcp -base id1 -hipnotic
-  claude mcp add icaro-mg1 -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts -base rerelease -game mg1
+  claude mcp add icaro-mg1 -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/agent_mcp.ts -base rerelease -game mg1
   ```
 - Determinism: `sysSetRandomSeed` and `sysSetClockOverride` in
   `src/platform/sys.ts` seed the gameplay randomness and override the clock,
@@ -127,7 +127,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   `tests/core/agent/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
 - Navigation: `apps/headless/agent/walk_grid.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline.
-  `agent_nav_graph.ts` marks the graph stale on each level event while an agent
+  `level_graph.ts` marks the graph stale on each level event while an agent
   is attached and builds it the first time a query needs it (`agentNavGraph()`,
   `goto`, `map`), with the server's skill and deathmatch filters as of the level
   event.
@@ -318,7 +318,7 @@ Points about the tiers:
   - **Result:** the server sees an ordinary `usercmd_t`, so NQ physics are
     untouched.
   - **Granularity:** tics are 1/72 s, matching `host_maxfps`.
-- **Macro**, implemented in `agent_nav.ts` as small client-side controllers that
+- **Macro**, implemented in `macros.ts` as small client-side controllers that
   issue low-level actions each tic:
   - `turn_to( id | yaw )`: closed-loop turning toward a target.
   - `goto( id | xyz, { max_tics } )`: a path from the nav graph, followed with
@@ -355,7 +355,7 @@ document it. A useful `goto` needs a graph. Options, in order:
    rerelease data is present. The format must be reverse-engineered, and it only
    covers id1 maps. (Not built.)
 3. **Fallback.** Steer straight toward the target with stuck detection, using
-   the monster logic in `sv_move.ts` (`svStepDirection`) as a model. This is
+   the monster logic in `monster_move.ts` (`svStepDirection`) as a model. This is
    enough for "go to that visible item" with no graph.
 
 ### Adapters
@@ -405,7 +405,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     visible text, `button`, `toggle`, `slider`, `choice` or `binding`, and what
     the row shows or `null`. `menu( x )` takes an id or label text. Covered:
     main, single player, multiplayer, quit, options, Customize controls, Touch
-    controls, Advanced and its pages (`mMenuRows` in `menu_dispatch.ts`).
+    controls, Advanced and its pages (`mMenuRows` in `dispatch.ts`).
   - Typical use: one `javascript_tool` call does `icaro.step(...)` and gets the
     next observation back, so each turn is one round trip.
   - URL flags (as built): `window.icaro` is always present. `?agent=lockstep` or

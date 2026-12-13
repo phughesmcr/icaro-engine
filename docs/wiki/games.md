@@ -9,8 +9,9 @@ around it. Search paths are on [platform](platform.md), downloads on
 
 - `src/games/shared/` (what any Quake-format game uses), `src/games/quake/`,
   `src/games/icaro/`.
-- `src/core/game/`: `game_module.ts` (the server half) and `game_client.ts`.
-- `src/games/registry.ts`, `client_games.ts`: the table of games.
+- `src/game-api/game_module.ts` (the server half) and
+  `src/host/game_client.ts`.
+- `src/games/registry.ts`, `client_registry.ts`: the table of games.
 - Tests: `tests/games/`.
 
 ## Features
@@ -137,14 +138,14 @@ pinned release and its unpacking (split out in #676),
 `src/platform/browser/librequake.ts` downloads, checks and installs it, and the
 hooks are in `apps/web/src/main.ts` (#571), `src/platform/browser/userdata.ts`,
 `src/fs/game_files.ts`, `src/platform/browser/audio/cd_audio.ts` and `sw.js`.
-`web/librequake_worker/` serves the release zips from R2. The Electron app
+`apps/edge/librequake/` serves the release zips from R2. The Electron app
 that streamed the pinned zip is archived
 ([desktop](../archive/desktop.md), #499).
 
 The repository ships no pak: id's shareware `static/pak0.pak` was removed, and
 the tests, benchmarks, servers and game-room image run LibreQuake too
 (`deno task fetch-data`, `src/platform/deno/game_data.ts`; local data lives in the data
-folder outside the repository, `src/platform/deno/data_dir.ts`; both were in `server/`
+folder outside the repository, `src/platform/deno/data_dir.ts`; both were in `apps/room-server/`
 until #666).
 
 Checked on 2026-11-27: the maintainer reports the live site deployed and

@@ -2,8 +2,8 @@
 
 A Cloudflare Worker and one Durable Object that list rooms hosted in players'
 browsers and relay their WebRTC signals. The design is
-[docs/design/browser-hosted-rooms.md](../../docs/design/browser-hosted-rooms.md). The room
-table and relay are `lobby/lobby_rtc.ts`, shared with the Deno lobby
+[docs/design/browser-hosted-rooms.md](../../../docs/design/browser-hosted-rooms.md). The room
+table and relay are `apps/lobby/lobby_rtc.ts`, shared with the Deno lobby
 (`deno task lobby`), which serves the same protocol for local development.
 
 This lobby can't start Deno rooms: it refuses `LOBBY_CREATE`, and a deployment
@@ -18,14 +18,14 @@ that points its `/mp/lobby` here lists only rooms hosted in browsers.
   the WebSocket. Workers-only code.
 - `src/turn_budget.js`: the TURN spending cutoff and usage alert (see TURN).
 - `src/gate.js`: the checks before the Durable Object (path, upgrade, Origin,
-  connection rate; see Abuse limits). `lobby/tests/gate_test.js`
+  connection rate; see Abuse limits). `apps/lobby/tests/gate_test.js`
   covers it.
 - `src/lobby_core.js`: the Durable Object's logic: hibernation-safe session
   state, the per-IP limits and renewal tickets in its storage, the alarm that
   closes silent hosts and other stale sockets, TURN credentials. A request can drop stale sessions too; the next alarm closes
   their sockets, and a `LOBBY_HOST` or `LOBBY_JOIN` from one before then gets an
   error and a close. On waking, a socket whose session can't be restored is
-  closed. `lobby/tests/lobby_core_test.js` runs it under Deno with a fake
+  closed. `apps/lobby/tests/lobby_core_test.js` runs it under Deno with a fake
   `ctx`.
 
 ## Deploy
@@ -35,7 +35,7 @@ takes the whole repository for a static site and offers to upload it, any game
 data in `static/` included.
 
 ```bash
-cd lobby/worker && deno task wrangler deploy
+cd apps/lobby/worker && deno task wrangler deploy
 ```
 
 The Worker is then at `https://quake.anglezarke.games/mp/lobby`, the lobby the
@@ -53,11 +53,11 @@ credentials, create a TURN key in the Cloudflare dashboard (Realtime, TURN),
 then store its id and API token as secrets:
 
 ```bash
-cd lobby/worker && deno task wrangler secret put TURN_KEY_ID
+cd apps/lobby/worker && deno task wrangler secret put TURN_KEY_ID
 ```
 
 ```bash
-cd lobby/worker && deno task wrangler secret put TURN_KEY_API_TOKEN
+cd apps/lobby/worker && deno task wrangler secret put TURN_KEY_API_TOKEN
 ```
 
 Credentials go to a session, not a request. The lobby mints them for a client
@@ -70,7 +70,7 @@ drops a relay soon after they do. So a joiner renews its own halfway through and
 restarts ICE onto them (`docs/design/browser-hosted-rooms.md`, "NAT
 traversal"). A host keeps its credentials for every joiner's connection, so once
 a quarter of the TTL has passed its next heartbeat brings fresh ones
-(`LOBBY_ICE`, `lobby/lobby_rtc.ts`), which it uses for new connections and ICE
+(`LOBBY_ICE`, `apps/lobby/lobby_rtc.ts`), which it uses for new connections and ICE
 restarts; a failed refresh keeps the old ones and tries again a minute later.
 A ticket renews at most once per 40% of the TTL, only while its room lasts, and
 for at most 12 hours after the join (`turnSessionMs`); a reconnect to the same
@@ -90,11 +90,11 @@ memory. It needs the account id and an API token with only **Account
 Analytics: Read**:
 
 ```bash
-cd lobby/worker && deno task wrangler secret put TURN_ANALYTICS_ACCOUNT_ID
+cd apps/lobby/worker && deno task wrangler secret put TURN_ANALYTICS_ACCOUNT_ID
 ```
 
 ```bash
-cd lobby/worker && deno task wrangler secret put TURN_ANALYTICS_API_TOKEN
+cd apps/lobby/worker && deno task wrangler secret put TURN_ANALYTICS_API_TOKEN
 ```
 
 Without both, or when a check fails, there is no TURN: clients get STUN only.
@@ -112,7 +112,7 @@ and, with the `ALERT_WEBHOOK_URL` secret set to an `https` URL, a POST of
 reads:
 
 ```bash
-cd lobby/worker && deno task wrangler secret put ALERT_WEBHOOK_URL
+cd apps/lobby/worker && deno task wrangler secret put ALERT_WEBHOOK_URL
 ```
 
 The check runs only when the lobby is about to mint, so a lobby nobody uses
@@ -164,7 +164,7 @@ filters. Three layers, from the edge in:
    and credentials are minted only after a `LOBBY_HOST` or `LOBBY_JOIN` for a
    live room (both behind Turnstile), a live host's refresh, or a renewal with
    a joiner's ticket.
-3. **The Durable Object** (`lobby/lobby_rtc.ts`, `RTC_LOBBY_LIMITS`): per IP,
+3. **The Durable Object** (`apps/lobby/lobby_rtc.ts`, `RTC_LOBBY_LIMITS`): per IP,
    16 open sockets (`maxSessionsPerIp`), of which 4 may be ones that haven't
    hosted or joined (`maxIdleSessionsPerIp`; past either, 503), 2 rooms
    (`maxHostsPerIp`) and 8 joiners still signalling (`maxJoinersPerIp`), 2 of
@@ -205,7 +205,7 @@ A public room's name is its host's player name, and the public room list sends
 it to anyone who asks. A
 `LOBBY_HOST` for a public room is refused if the name holds a link (a scheme,
 `www.`, or a host name under a common ending) or one of a short list of words
-(`ROOM_NAME_BLOCKED_WORDS` in `lobby/lobby_protocol.ts`, whole words only).
+(`ROOM_NAME_BLOCKED_WORDS` in `apps/lobby/lobby_protocol.ts`, whole words only).
 Private rooms aren't checked. This stops the obvious, not a determined spammer, and
 there is no report button.
 
@@ -216,7 +216,7 @@ blocked address can still list and join. Set it as a secret, which keeps the
 addresses out of the repository:
 
 ```bash
-cd lobby/worker && deno task wrangler secret put BLOCKED_HOSTS
+cd apps/lobby/worker && deno task wrangler secret put BLOCKED_HOSTS
 ```
 
 Setting it deploys the Worker again, which should drop the lobby's sockets
@@ -235,8 +235,8 @@ has no WebRTC to join a room with.
 ## Turnstile
 
 With the `TURNSTILE_SITEKEY` secret stored, a `LOBBY_HOST` and a `LOBBY_JOIN`
-need a Turnstile token (`lobby/turnstile.ts`, and "Turnstile" in
-`server/README.md`), with the actions `create_room` and `join_room`; a
+need a Turnstile token (`apps/lobby/turnstile.ts`, and "Turnstile" in
+`apps/room-server/README.md`), with the actions `create_room` and `join_room`; a
 reconnect that presents its join's ticket needs none. `wrangler.jsonc` sets
 `TURNSTILE_HOSTNAMES`, the game page's hostnames (not the Worker's). Until
 `TURNSTILE_SECRET` is stored too, every token is refused, so no room can be
@@ -250,22 +250,22 @@ widget settings, with the pinned Wrangler (`deno task wrangler`), since the
 commands handle secrets:
 
 ```bash
-cd lobby/worker && deno task wrangler secret put TURNSTILE_SITEKEY
+cd apps/lobby/worker && deno task wrangler secret put TURNSTILE_SITEKEY
 ```
 
 ```bash
-cd lobby/worker && deno task wrangler secret put TURNSTILE_SECRET
+cd apps/lobby/worker && deno task wrangler secret put TURNSTILE_SECRET
 ```
 
 The sitekey isn't secret (every visitor's browser gets it); it is stored as one
 only to keep it out of the repository. To turn the check off, delete it:
 
 ```bash
-cd lobby/worker && deno task wrangler secret delete TURNSTILE_SITEKEY
+cd apps/lobby/worker && deno task wrangler secret delete TURNSTILE_SITEKEY
 ```
 
 ## Check the bundle without deploying
 
 ```bash
-cd lobby/worker && deno task wrangler deploy --dry-run --outdir /tmp/icaro-lobby-bundle
+cd apps/lobby/worker && deno task wrangler deploy --dry-run --outdir /tmp/icaro-lobby-bundle
 ```

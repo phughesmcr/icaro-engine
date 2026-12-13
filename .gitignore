@@ -53,6 +53,8 @@ apps/web/static/icaro
 # The served files moved from static/ to apps/web/static/; a checkout from before
 # that may still hold game data in a root static/ folder
 /static/
+# and one from before the move to apps/web/ may hold it in web/
+/web/
 
 # Wrangler local state and secrets (the Workers in apps/web/ and apps/lobby/)
 .wrangler/

@@ -11,8 +11,8 @@ What has been measured, and the performance work still open. Each report in
   `bench-ab` does not run it.
 - `tools/browser/perf.js`: frame time, memory and load in a browser or on a
   phone (`deno task perf`).
-- `src/render/dynamic_resolution.ts`, `gl_gputime.ts`, `gl_warmup.ts`,
-  `gl_world_batch.ts`;
+- `src/render/dynamic_resolution.ts`, `gpu_time.ts`, `warmup.ts`,
+  `world_batch.ts`;
   `src/platform/perf_marks.ts`.
 
 ## Measurements

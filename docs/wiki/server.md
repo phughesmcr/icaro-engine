@@ -5,10 +5,9 @@ and the host commands that load, save and change maps.
 
 ## In the code
 
-- `src/core/server/`: `sv_main.ts`, `sv_phys.ts`, `sv_move.ts`, `sv_user.ts`,
-  `sv_send.ts`, `world.ts`.
-- `src/core/host/`: `host.ts` (the frame), `host_cmd.ts`.
-- Hosts: `server/` (Deno), `apps/web/src/server_worker.ts` (the browser's local
+- `src/server/`: `sv_main.ts`, `sv_phys.ts`, `monster_move.ts`, `player.ts`,
+  `messages.ts`, `world.ts`, `host_frame.ts` (the frame), `host_cmd.ts`.
+- Hosts: `apps/room-server/` (Deno), `apps/web/src/server_worker.ts` (the browser's local
   server), `apps/headless/host.ts`.
 - Tests: `tests/core/server/`, `tests/core/host/`.
 

@@ -17,7 +17,7 @@ per file and 20,000 files per version.
 - `../build/build.js`: fills `../dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
   fork's game directory). It runs the steps; the rules are in three modules
-  that `web/tests/client_build_test.js` drives:
+  that `apps/web/tests/client_build_test.js` drives:
   - `policy.js`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
   - `game_ship.js`: whether a fork's game directory may ship, and its paks;
@@ -29,28 +29,28 @@ per file and 20,000 files per version.
   policy. It lives outside `dist/`, so it is never served.
 - `../dist/`: build output, gitignored. Never edit it by hand.
 
-Below, `dist/` is `web/dist/`, and `build.js`, `policy.js`, `game_ship.js` and
-`bundle.js` are in `web/build/`.
+Below, `dist/` is `apps/web/dist/`, and `build.js`, `policy.js`, `game_ship.js` and
+`bundle.js` are in `tools/client-build/`.
 
 ## What gets deployed
 
-`build.js` copies only files git tracks, from `web/` (`index.html`, `sw.js`,
+`build.js` copies only files git tracks, from `apps/web/` (`index.html`, `sw.js`,
 `manifest.webmanifest` and `static/`, each to the same path in `dist/`),
 `src/` and `LICENSE`. It fails if any of them
 is a pak (no game data is copied), sits in a registered-data or music folder
 (`hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`, `ctf`,
 `librequake`, `music`), or is a key, certificate, env file or dotfile. It then
 checks what landed in `dist/` against the same rules. It refuses to run while a
-client file, `base/` or `tools/formats/` has uncommitted changes, so a deploy is
+client file, `content/base/` or `tools/formats/` has uncommitted changes, so a deploy is
 what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
-`web/tests/client_build_test.js` covers the rules and checks that every file `sw.js`
-precaches and `index.html` links is on the allowlist. `web/static/llms.txt` (the
+`apps/web/tests/client_build_test.js` covers the rules and checks that every file `sw.js`
+precaches and `index.html` links is on the allowlist. `apps/web/static/llms.txt` (the
 play surface, for agents on the page) is copied as it is, and the build fails
 without it.
 
 Two paks are always deployed, both Icaro's own: its base, at
 `static/icaro/id1/pak0.pak`, and its engine pak, at `static/icaro/engine.pak`.
-The build makes them from the tracked files in `base/` with
+The build makes them from the tracked files in `content/base/` with
 `deno task
 base-build`'s code (no compiler: `progs.dat` is committed), and the
 check on `dist/` allows those exact paths and no other pak, except a game
@@ -59,7 +59,7 @@ directory's below.
 ### A fork's game directory
 
 A fork that makes its own game as a game directory over Icaro's base
-([GAMEDEV.md](../../GAMEDEV.md)) ships it with:
+([GAMEDEV.md](../../../GAMEDEV.md)) ships it with:
 
 ```bash
 deno task client-build-game <game>
@@ -111,7 +111,7 @@ be anywhere, and is never skipped as cached. After it, a plain
 `deno task client-build` runs again rather than reuse that `dist/` (it hashes
 `dist/index.html` with its inputs).
 
-`src/app/main.ts` and `src/` aren't copied. The build bundles them (see "The bundle"
+`apps/web/src/main.ts` and `src/` aren't copied. The build bundles them (see "The bundle"
 below), and the bundle may be made only from files the allowlist selected.
 
 Registered data never reaches the Worker: `.gitignore` keeps it out of git, the
@@ -121,26 +121,26 @@ repository root.
 
 ## The bundle
 
-Vite 8 (Rolldown, `vite.config.ts`) bundles `src/app/main.ts`, what it imports from
+Vite 8 (Rolldown, `vite.config.ts`) bundles `apps/web/src/main.ts`, what it imports from
 `src/` (Workers and AudioWorklets included) and the libraries in
-`web/static/vendor/` and `node_modules/three` into content-hashed files in
+`vendor/` and `node_modules/three` into content-hashed files in
 `dist/assets/`. Run `deno install` once first; `deno.json` pins Vite and
 three. `deno task serve` runs Vite's dev server on the unbundled modules.
 
-- **No import map.** The source `web/index.html` keeps its import map as the list of
+- **No import map.** The source `apps/web/index.html` keeps its import map as the list of
   vendored libraries and their integrity hashes; the Vite plugin strips it, and
   the build fails if the built page still has one.
 - **Workers.** The build fails unless Vite emitted `host_tick_worker`,
   `bgm_tracker_worklet`, `snd_waterfx_worklet` and `snd_stream_worklet` assets
   (`CLIENT_WORKER_ASSETS`), and if the page links an asset that isn't in
   `dist/`.
-- **Engine chunk.** `src/app/main.ts` loads the engine (`src/app/engine_start.ts`, with
+- **Engine chunk.** `apps/web/src/main.ts` loads the engine (`apps/web/src/engine_start.ts`, with
   three.js) by dynamic `import()` after the intro page. Vite adds no preload for
   that, so the `icaro-engine-preload` plugin in `vite.config.ts` adds
   `modulepreload` links for it to `dist/index.html`: the browser fetches it with
   the entry chunk, and the service worker's precache (next item) holds it.
 - **Service worker.** `dist/sw.js` precaches the hashed entry, preload and
-  Worker assets in place of `src/app/main.ts`, and its `CACHE_NAME` gets a 12-character
+  Worker assets in place of `apps/web/src/main.ts`, and its `CACHE_NAME` gets a 12-character
   build id, so each deploy's caches replace the last one's on activate.
 - **Caching.** `_headers` marks `/assets/*` immutable: a changed file gets a new
   name.
@@ -155,7 +155,7 @@ deno task client-build
 ```
 
 ```bash
-cd web/worker && deno task wrangler deploy
+cd apps/edge/client && deno task wrangler deploy
 ```
 
 Each deploy uploads only files that changed. Players get the new version on

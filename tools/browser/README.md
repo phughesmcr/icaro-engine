@@ -43,7 +43,7 @@ screenshots and perf JSON go to `tools/browser/out/` (gitignored).
 
 Runs first, and needs no game data and no network. It builds the client as it is
 deployed (`deno task client-build --allow-dirty`, which overwrites
-`web/dist/`; uncommitted changes are built, but `git add` a new
+`apps/web/dist/`; uncommitted changes are built, but `git add` a new
 file first: the build fails, naming it, if the bundle holds a file git doesn't
 track) and serves `dist/` with `vite preview` from an empty data folder.
 `ICARO_URL` doesn't apply to it. A base that can't be built, or a server that
@@ -105,7 +105,7 @@ LibreQuake or the base doesn't have:
 | Path                              | Who asks                                                                                        |
 | --------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `/static/pak0.pak`                | `intro.ts` `introLocalPaks`: on a local development host, looks for a developer's own id1 data |
-| `/static/librequake/id1/pak2.pak` | `pak.ts` `comAddPakSequence`: LibreQuake ships pak0 and pak1, so pak2 ends the sequence        |
+| `/static/librequake/id1/pak2.pak` | `game_files.ts` `comAddPakSequence`: LibreQuake ships pak0 and pak1, so pak2 ends the sequence        |
 | `/static/librequake/id1/PAK2.PAK` | `comAddPakSequence`: its upper-case retry of the missing name                                  |
 | `/static/icaro/id1/pak1.pak`      | `comAddPakSequence`: the base is one pak (offline, `sw.js` gives this 404)                     |
 | `/static/icaro/id1/PAK1.PAK`      | `comAddPakSequence`: its upper-case retry                                                      |
@@ -186,7 +186,7 @@ median and p95, not its worst frame or its mean.
 
 ### GPU time
 
-The engine's `r_gputime` cvar (`src/render/gl_gputime.ts`; 0 by default) times
+The engine's `r_gputime` cvar (`src/render/gpu_time.ts`; 0 by default) times
 the GPU with three r187's timer queries: WebGPU `timestamp-query` and WebGL2
 `EXT_disjoint_timer_query_webgl2`. With it on, `scr_showfps`'s corner shows
 `N.NN ms gpu`, averaged over the same 3/4 second window as the fps, on the line
@@ -240,9 +240,9 @@ Read the values with these caveats:
 `deno task perf --prod` (or `PERF_MODE=prod`) runs `vite build` into a new
 folder in the system temp directory (`--outDir`, `--sourcemap false`; the build
 options are on the command line, so `vite.config.ts` is read as it is), links
-`web/`'s `static/`, `manifest.webmanifest` and `sw.js` into it and builds Icaro's
+`apps/web/`'s `static/`, `manifest.webmanifest` and `sw.js` into it and builds Icaro's
 two paks into it (the page loads them by URL; the Worker's build copies and
-writes them, `web/build/build.js`), and serves
+writes them, `tools/client-build/build.js`), and serves
 it with `vite preview` on a free port. The folder is removed when the run ends.
 `ICARO_URL` overrides this: the harness then tests that server, whatever it
 serves. The report's `server.mode` says which it was, and for `prod` lists the
@@ -253,7 +253,7 @@ time (`server.buildMs`).
 
 `tools/browser/out/perf-<time>.json`, or `PERF_OUT` (absolute or relative to the
 working directory; the folder is created). A report has `startedAt`, `commit`,
-`dirty` (local changes in `src/` or `src/app/main.ts`), `content` (the base and game),
+`dirty` (local changes in `src/` or `apps/web/src/main.ts`), `content` (the base and game),
 `browser`, `machine`, `server`, `method` (what each field means), `profiles` and
 `results`: one per profile, backend and path. Each result has:
 
@@ -280,7 +280,7 @@ Census fields: `objects` (every object in the scene graph), `visibleObjects`,
 `batchedMeshes` and `visibleBatchedMeshes` (the world's `BatchedMesh`es, and
 those `rSetWorldBatchVisibility` leaves visible), `meshes` and `visibleMeshes`
 (plain `Mesh`es: entities, water, sky), `sprites`, `lights`, `particles` (the
-live count of `r_part.ts`'s one `Sprite`), `entities` (`cl.numEntities`),
+live count of `points.ts`'s one `Sprite`), `entities` (`cl.numEntities`),
 `drawCalls` and `triangles` (the last frame's), `geometries` and `textures`
 (`renderer.info.memory`). "Visible" means the object and all its ancestors are.
 The census doesn't see dynamic lights (`clDlights` isn't exposed to the page).

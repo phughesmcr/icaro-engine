@@ -70,7 +70,7 @@ after another in its vertex buffer (non-indexed; `addGeometry` gives each the
 next range), so surfaces that are neighbours in instance order are neighbours in
 memory, and one draw covers a run of them.
 
-- `rMergeBatchDraws` (`gl_world_batch.ts`, through `three_batched_mesh.ts`)
+- `rMergeBatchDraws` (`world_batch.ts`, through `batched_mesh.ts`)
   replaces the batch's `_updateDrawParameters` with Three.js's loop plus one
   change: a visible instance whose range starts where the previous visible
   instance's ends grows that draw. It writes the same buffers Three.js does, in

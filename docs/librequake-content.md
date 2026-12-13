@@ -29,7 +29,7 @@ What a launch starts (`introWant`):
 
 1. `?base=` in the URL: `librequake`, `rerelease`, `id1` for id's data that the
    player has added (see below), or `icaro` for Icaro's own base
-   ([base-content.md](base-content.md): a pak built from `base/`, which the dev
+   ([base-content.md](base-content.md): a pak built from `content/base/`, which the dev
    server and the built client serve). `icaro` downloads nothing but its pak.
 2. Otherwise `?game=` means id's data: mission packs and add-ons need it.
    `?room=` and `?map=` mean LibreQuake: lobby rooms run its maps, and agent
@@ -181,7 +181,7 @@ The download URL is one constant, `LQ_DOWNLOAD_BASE` in
 `src/platform/librequake_release.ts`, relative to the page:
 `static/librequake/v0.09-beta/`, then `full.zip` or `lite.zip`. The game's own
 origin serves that path from an R2 bucket through the Worker in
-`web/librequake_worker/` (its README gives the bucket, upload and deploy steps).
+`apps/edge/librequake/` (its README gives the bucket, upload and deploy steps).
 Its route, `quake.anglezarke.games/static/librequake/*`, runs in front of the
 client Worker's Custom Domain on the same hostname (Cloudflare's
 [Custom Domains page](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/),
@@ -218,7 +218,7 @@ unpacks it into `~/.quake/librequake/id1/` for the tests and servers
 ## Content Security Policy
 
 Since (checked at `dev` `409254d`, 2026-11-28): zip.js is vendored in
-`web/static/vendor/` (#332; `web/` since #571), with its `zip-module.wasm`, which it fetches when the
+`vendor/` (#332; `apps/web/` since #571), with its `zip-module.wasm`, which it fetches when the
 browser can't inflate natively, and #334 removed jsDelivr from `script-src`.
 Both load from this origin. #332 read CRC-checked entries from a local
 `lite.zip`, natively and through the wasm, in the desktop app's browser pane on
@@ -229,7 +229,7 @@ which needs a client redeploy. The next paragraph is as first written;
 
 No change was needed (`tools/client-build/build.js`, `Client_Headers`).
 `connect-src 'self' https: wss:` covers the download from this origin or any
-`https:` host. zip.js is vendored (`web/static/vendor/`) and loads from this
+`https:` host. zip.js is vendored (`vendor/`) and loads from this
 origin through the import map with an integrity hash, and the import map's own
 hash is computed by the build. `worker-src 'self'` is why zip.js's web workers are
 off. Stored music plays from `blob:` URLs, which `media-src` allows. Checked

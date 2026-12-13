@@ -4,7 +4,7 @@ A Cloudflare Worker that serves LibreQuake's pinned release zips from an R2
 bucket at `https://quake.anglezarke.games/static/librequake/v0.09-beta/full.zip`
 and `lite.zip`, the URLs the intro page downloads from (`LQ_DOWNLOAD_BASE` and
 `LQ_RELEASES` in `src/platform/librequake_release.ts`). The design is
-[docs/librequake-content.md](../../docs/librequake-content.md), Hosting. The
+[docs/librequake-content.md](../../../docs/librequake-content.md), Hosting. The
 zips are too big for the client Worker's static assets (25 MiB a file), and
 GitHub's release downloads send no CORS headers, so the page can't fetch them
 from GitHub.
@@ -15,7 +15,7 @@ from GitHub.
   `icaro-librequake`) and the `quake.anglezarke.games/static/librequake/*`
   route. No assets, no `workers.dev` URL.
 - `src/worker.js`: hands each request to `serve.js` with the bucket.
-- `src/serve.js`: the request handling. `web/librequake_worker/tests/serve_test.js`
+- `src/serve.js`: the request handling. `apps/edge/librequake/tests/serve_test.js`
   runs it under Deno against a fake bucket, and checks that its allowlist is the
   client's URLs.
 
@@ -79,7 +79,7 @@ data in `static/` included.
    the account first.
 
    ```bash
-   cd web/librequake_worker && deno task wrangler r2 bucket create icaro-librequake
+   cd apps/edge/librequake && deno task wrangler r2 bucket create icaro-librequake
    ```
 
 4. Upload both zips under their version folder with their content type.
@@ -87,11 +87,11 @@ data in `static/` included.
    `wrangler dev` uses.
 
    ```bash
-   cd web/librequake_worker && deno task wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --remote --content-type application/zip --file ~/.quake/librequake/v0.09-beta/full.zip
+   cd apps/edge/librequake && deno task wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --remote --content-type application/zip --file ~/.quake/librequake/v0.09-beta/full.zip
    ```
 
    ```bash
-   cd web/librequake_worker && deno task wrangler r2 object put icaro-librequake/v0.09-beta/lite.zip --remote --content-type application/zip --file ~/.quake/librequake/v0.09-beta/lite.zip
+   cd apps/edge/librequake && deno task wrangler r2 object put icaro-librequake/v0.09-beta/lite.zip --remote --content-type application/zip --file ~/.quake/librequake/v0.09-beta/lite.zip
    ```
 
 5. Deploy the Worker and its route. The route needs a proxied DNS record for the
@@ -99,7 +99,7 @@ data in `static/` included.
    first (`../../web/worker/README.md`).
 
    ```bash
-   cd web/librequake_worker && deno task wrangler deploy
+   cd apps/edge/librequake && deno task wrangler deploy
    ```
 
 6. Check a range and the headers (expect 206, `Content-Range: bytes 0-99/…`,
@@ -135,11 +135,11 @@ need this Worker locally. To run the Worker, put a test object in wrangler's
 local simulation and start it (neither touches your account):
 
 ```bash
-cd web/librequake_worker && deno task wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --local --content-type application/zip --file ~/.quake/librequake/v0.09-beta/full.zip
+cd apps/edge/librequake && deno task wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --local --content-type application/zip --file ~/.quake/librequake/v0.09-beta/full.zip
 ```
 
 ```bash
-cd web/librequake_worker && deno task wrangler dev
+cd apps/edge/librequake && deno task wrangler dev
 ```
 
 Then

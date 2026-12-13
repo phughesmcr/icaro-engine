@@ -42,9 +42,9 @@ Where this design departs from the brief it answers:
 
 These are written as TypeScript in `src/core/`
 (`src/platform/ports/render_port.ts`, plus `src/game-api/game_module.ts`). Every block below
-type-checked with `deno check` against the current `mod_types.ts`,
+type-checked with `deno check` against the current `types.ts`,
 `engine_defs.ts` and `progs.ts` while this doc was written. The types are
-structural: core `.ts` files can't import `client.ts` or `render.ts` without
+structural: core `.ts` files can't import `client.ts` or `refresh.ts` without
 creating new upward edges, and the client's objects already have these shapes.
 
 ### 2.1 `RenderFrame`
@@ -52,7 +52,7 @@ creating new upward edges, and the client's objects already have these shapes.
 ```ts
 import type { DLight, Entity } from "../common/engine_defs.ts";
 
-/** Structural view of `RefDef` (render.ts); `rRefdef` satisfies it. */
+/** Structural view of `RefDef` (refresh.ts); `rRefdef` satisfies it. */
 export interface RefDef {
   readonly vrect: { x: number; y: number; width: number; height: number };
   vrectScale: number;
@@ -117,7 +117,7 @@ export interface RenderFrame {
 How it is bound and filled:
 
 - **One object, bound once.** The client allocates it once, at import
-  (`cl_frame.ts`), and hands it to the renderer and sound code at registration.
+  (`frame.ts`), and hands it to the renderer and sound code at registration.
   Particle spawners, sound starts and skin translation read it outside
   `renderView` too, so the renderer keeps the reference rather than receiving
   the frame only as an argument. `renderView(frame)` still takes it, so a test
@@ -127,7 +127,7 @@ How it is bound and filled:
   a plain object with getters over the canonical state:
 
   ```js
-  // src/core/client/cl_frame.ts (sketch; allocated once, no per-frame work)
+  // src/client/frame.ts (sketch; allocated once, no per-frame work)
   export const clFrame = {
     get time() {
       return cl.time;
@@ -160,7 +160,7 @@ How it is bound and filled:
   arrays, `refdef` and `fog` are plain fields now (the import cycle is gone). A
   getter that returns a double allocates a heap number on every read, so the
   clock getters (`time`, `oldtime`, `realtime`, `frametime`, `sv_gravity`) are
-  read once per frame or per call, never per surface or per light (`gl_surf_anim.ts`
+  read once per frame or per call, never per surface or per light (`surface_anim.ts`
   `rReadFrameClock`).
 - **Why accessors.** Copying would need a write next to every writer, and some
   writers replace the object, not its fields:
@@ -168,7 +168,7 @@ How it is bound and filled:
     every connect and map change, so a frame bound once to the old entity would
     draw a stale gun. The getter always returns the current one.
   - `cl.time` is written by `clClearState`, `clLerpPoint`,
-    `clReadFromServer` (`cl_main.ts`) and demo rewind (`cl_demo.ts`). Through
+    `clReadFromServer` (`cl_main.ts`) and demo rewind (`demo.ts`). Through
     the getter every reader sees the value it sees today at the same moment,
     with no copy step to miss. Particles, sounds and `svc_fog` read in the
     middle of parsing, so a copy taken once per frame would change their timing.
@@ -181,7 +181,7 @@ How it is bound and filled:
 - **The scene is references.** `visedicts`, `dlights` and `lightstyles` are the
   client's arrays (`clVisedicts`, `clDlights`, `clLightstyle`). Nothing is
   copied per frame.
-- **One visedict count.** `clState.clNumvisedicts` (`cl_state.ts`) stays the
+- **One visedict count.** `clState.clNumvisedicts` (`client_state.ts`) stays the
   only count; the frame has no storage of its own. The client writes it
   directly, and the renderer's `rStoreEfrags` appends static entities through
   the frame's setter, as C does. This replaces
@@ -255,7 +255,7 @@ export interface DebugServerView {
 /**
  * Brand for GPU objects core stores. Core looks inside only in modClearAll
  * (dispose, _fullbright). GpuTextureSlots and EntitySlots are empty slots the
- * renderer fills by `declare module` (src/render/glquake.ts), so it reads its
+ * renderer fills by `declare module` (src/render/definitions.ts), so it reads its
  * own fields on GpuTexture and Entity without casts.
  */
 export declare const gpuTexture: unique symbol;
@@ -350,8 +350,8 @@ Notes:
   that, and their checksums must not change. If 2D binds the world only in
   `newMap`, or copies its fields, those benches must call `session.newMap` after
   assigning.
-- **The model uploader stays a hook object**, typed. Model loading (`model.ts`,
-  `mod_alias.ts`, `mod_brush.ts`) is core and runs on the server too; it calls
+- **The model uploader stays a hook object**, typed. Model loading (`load.ts`,
+  `alias.ts`, `brush.ts`) is core and runs on the server too; it calls
   the uploader when one is registered and loads CPU-only otherwise, as
   `Mod_SetRendererHooks(null)` does today. Core never sees a three.js texture,
   only the branded `GpuTexture`. It hangs off the `Renderer` as `models` (2.3)
@@ -365,11 +365,11 @@ Notes:
     texture resampling, warp subdivision) ask **`modHasUploader()`**: true once
     `Renderer.init` has registered the uploader. It is the old
     `Mod_HasRendererHooks()`, renamed along with `modRegisterUploader`;
-    `mod_alias.ts` checks it. The registration at import (in
-    `gl_model_upload.ts`) goes, so only a host with a renderer has one;
+    `alias.ts` checks it. The registration at import (in
+    `model_upload.ts`) goes, so only a host with a renderer has one;
   - the 5 client-asset uses (external skins and textures, MD5 replacements,
     `.lit`) ask **`modLoadClientAssets()`**, a flag set with
-    `modSetLoadClientAssets(boolean)` (both in `mod_shared.ts`). It defaults to
+    `modSetLoadClientAssets(boolean)` (both in `known.ts`). It defaults to
     true, which is today's answer whenever `cls.state` isn't `ca_dedicated`, so
     tests that load `.lit` or MD5 files without a host keep working.
 
@@ -384,7 +384,7 @@ Notes:
   host the two agree. Headless sets both false because with no renderer nothing
   reads what they load: `.lit` colour, replacement skins and textures and MD5
   meshes feed only drawing (`rLightPoint` is called only from `gl_rmain.ts` and
-  `gl_rlight.ts`), and collision uses the BSP hulls. That is a behaviour change
+  `dynamic_light.ts`), and collision uses the BSP hulls. That is a behaviour change
   (4.5): faster map loads, nothing agents observe. `isDedicated()` itself is
   read live, but its value is fixed before any model loads, and both
   replacements are set before `hostInit` loads one.
@@ -393,11 +393,11 @@ Notes:
   colours as an argument instead, so the renderer needs no scoreboard. The
   renderer keeps the last colours per player slot (a preallocated
   `Uint8Array(MAX_SCOREBOARD)`), which the frame-time retranslate in
-  `gl_playerskin.ts` uses when a model's header changes.
+  `player_skin.ts` uses when a model's header changes.
 - **`setDebugServer`** is where `rSetDebugServerHooks` ends up. The composition
   root registers a `DebugServerView` when a local server starts, and null when
   it stops. `fatPVS` fixes the two-argument type. The cut is staged so 2D never
-  edits `sv_main.ts`: 2D keeps `rSetDebugServerHooks` (now in `r_bind.ts`)
+  edits `sv_main.ts`: 2D keeps `rSetDebugServerHooks` (now in `scene_bind.ts`)
   as the entry point and adapts what it stores into the `DebugServerView` the
   renderer reads.
 - **Console commands** (`fog`, `pointfile`, `timerefresh`, `sky`) keep
@@ -426,7 +426,7 @@ export interface ParticleSink {
   blobExplosion(org: Float32Array): void;
   lavaSplash(org: Float32Array): void;
   teleportSplash(org: Float32Array): void;
-  // DarkPlaces rain or snow in a box (part_script.ts)
+  // DarkPlaces rain or snow in a box (particle_script.ts)
   particleWeather(
     mins: Float32Array,
     maxs: Float32Array,
@@ -524,7 +524,7 @@ The frame, in order (the calls behind each step in brackets):
      `rOrigin` and `rViewLeaf` `beginView` set, and still computes
      `vpn`/`vright`/`vup`.
    - **`timerefresh` bypasses `vRenderView`.** It calls `rRenderView` 128
-     times with only the yaw changing (`gl_rmisc.ts`). It is inside the
+     times with only the yaw changing (`startup.ts`). It is inside the
      renderer and reuses the last `beginView`'s origin and leaf, which an angle
      change doesn't move. It no longer calls `vSetContentsColor` and
      `vCalcBlend` each pass; their inputs don't change during the loop, so the
@@ -553,7 +553,7 @@ Rules:
 ### 2.4 Sound
 
 ```ts
-/** Filled by the client before sUpdate (cl_host.ts updateAudio). */
+/** Filled by the client before sUpdate (client_setup.ts updateAudio). */
 export interface SoundListener {
   readonly origin: Float32Array; // [3]
   readonly forward: Float32Array; // [3]
@@ -566,7 +566,7 @@ export interface SoundListener {
 }
 ```
 
-What `snd_dma.ts` read before 2D: `cl.viewentity` and `cl.worldmodel` through
+What `output.ts` read before 2D: `cl.viewentity` and `cl.worldmodel` through
 `r_scene` (9 occurrences, 5 lines), the listener vectors as `sUpdate`
 arguments, and `hostFrametime` through `sSetCallbacks`. The listener replaces
 all three:
@@ -578,14 +578,14 @@ all three:
   (headless), they are left as allocated: zeros. That is what headless passed
   before: `rOrigin`, `vpn`, `vright` and `vup` are written only by the
   renderer's view setup, which the headless stub never ran, so `updateAudio`
-  (`cl_host.ts`) handed `sUpdate` zeros;
+  (`client_setup.ts`) handed `sUpdate` zeros;
 - `sSetCallbacks` keeps its audio-unlock members (`onUnlockAudio`,
   `onBlockSound`, `onUnblockSound`), which belong to the platform audio port
   (`src/platform/ports/audio_port.ts`), and loses `getHostFrametime`.
 
 Sound starts from the parser (`sStartSound`) use `viewentity` from the bound
 listener, so the listener must hold the current `cl.viewentity` from signon, not
-just at `sUpdate`. The client's listener (`clListener`, `cl_frame.ts`) does:
+just at `sUpdate`. The client's listener (`clListener`, `frame.ts`) does:
 `viewentity`, `worldmodel`, `frametime` and `forceunderwater` are getters over
 `cl.viewentity`, `cl.worldmodel`, `hostFrametime` and `cl.forceunderwater`, so
 nothing has to write them. `worldmodel` is null unless connected, as C's
@@ -601,13 +601,13 @@ same pattern: a new `apps/web/src/render_browser.ts` builds the three.js rendere
 is imported only by `engine_start.ts`. Today's three hosts become:
 
 ```js
-// src/app/render_browser.ts (new): the only importer of the implementation
+// apps/web/src/render_browser.ts (new): the only importer of the implementation
 import { createThreeRenderer } from "../render/three_renderer.ts";
 export function rCreateBrowserRenderer() {
   return createThreeRenderer(); // { renderer, camera, scene }
 }
 
-// src/app/engine_start.ts (browser)
+// apps/web/src/engine_start.ts (browser)
 const browserRenderer = rCreateBrowserRenderer(); // camera, scene: getters
 const clhost = clHostRegister({
   vid,
@@ -618,10 +618,10 @@ const clhost = clHostRegister({
 await hostInit(parms, game, clhost);
 xrInit(browserRenderer.scene);
 
-// server/game_server.ts (dedicated): in Host_Init_Server, its own hostInit
+// apps/room-server/game_server.ts (dedicated): in Host_Init_Server, its own hostInit
 modSetLoadClientAssets(false); // no clHostRegister, no renderer
 
-// src/app/headless_host.ts
+// apps/headless/host.ts
 modSetLoadClientAssets(false);
 const clhost = clHostRegister({
   vid,
@@ -639,7 +639,7 @@ await hostInit(parms, game, clhost);
   three; the implementation lives in `src/render/` (moved there by 2F); `games/`
   reaches the renderer only through the port it is handed.
 - **The headless host passes `null`**, which replaces its
-  `SCR_SetExternals({ vRenderView: noop })` stub (`headless_host.ts`). It
+  `SCR_SetExternals({ vRenderView: noop })` stub (`host.ts`). It
   still calls `vidInit(…, { headless: true })`, which returns before creating a
   canvas or a three.js renderer.
   - **With no renderer, `scrUpdateScreen` skips `vRenderView` entirely**,
@@ -662,9 +662,9 @@ await hostInit(parms, game, clhost);
 
 ### 2.6 Fog state
 
-Before 2D, `gl_fog.ts` held both the fog state machine and the three.js calls
+Before 2D, `fog.ts` held both the fog state machine and the three.js calls
 that apply it. Only `Fog_SetupFrame(scene)` used three, called from
-`gl_rmain.ts` and `gl_warmup.ts`; it is now `fogFillFrame` (`gl_fog.ts`, steps
+`gl_rmain.ts` and `warmup.ts`; it is now `fogFillFrame` (`fog.ts`, steps
 1 and 2 below) and `rSetupFog` (`gl_rmain.ts`, steps 3 and 4). The rest
 (`fogUpdate`, `fogParseServerMessage`, `fogFogCommandF`,
 `fogParseWorldspawn`, `skyParseSkyfog`, `fogGetColor`, `fogGetDensity`,
@@ -677,7 +677,7 @@ message.
 | ------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------ |
 | 1. `r_skyfog` change detection (`_seenSkyFog`; sets `skyfog` as `R_SetSkyfog_f` does)                  | client   | `frame.fog.skyfog`, together with `skyParseSkyfog` (the worldspawn key)       |
 | 2. `fogGetDensity()` and `fogGetColor()`, both fading against `cl.time`                              | client   | `frame.fog.density`; `frame.fog.color` is `fogGetColor`'s own 4-element array |
-| 3. `glSetSkyFog(c0, c1, c2, density > 0 ? clamp(skyfog, 0, 1) : 0)` (three, `gl_materials.ts`)         | renderer | reads `frame.fog`                                                              |
+| 3. `glSetSkyFog(c0, c1, c2, density > 0 ? clamp(skyfog, 0, 1) : 0)` (three, `materials.ts`)         | renderer | reads `frame.fog`                                                              |
 | 4. create or update the scene's `FogExp2` (`_threeFog`) with `density / 64 / scene.scale.x` and colour | renderer | reads `frame.fog`; changes values, never the node (#346)                       |
 
 - `fogGetColor` returns the same `_fogColor` array every call, 4 elements with
@@ -688,7 +688,7 @@ message.
   warm-up sees the first frame's fog (4.3).
 
 Decided (decision 3): steps 3 and 4 move into the renderer (`gl_rmain.ts`, used
-by the warm-up too), and the fog state stays in `gl_fog.ts`, which becomes
+by the warm-up too), and the fog state stays in `fog.ts`, which becomes
 three-free client-side fog state that fills `frame.fog`. No file is renamed in
 Phase 2; moving the fog state into `view.ts` is a Phase 3 job.
 
@@ -750,13 +750,13 @@ export interface GameModule {
   initCommands(): void; // the game's commands (Quake's give)
 }
 
-/** A 2D picture the draw functions take (gl_draw.ts GLPic). */
+/** A 2D picture the draw functions take (draw.ts GLPic). */
 export type ClientPic = GLPic | null;
 
 /** What the engine gives a game's client half. */
 export interface ClientServices {
   readonly renderer: Renderer | null;
-  // gl_draw.ts
+  // draw.ts
   readonly drawCachePic: (path: string) => ClientPic;
   readonly drawPicFromWad: (name: string) => ClientPic;
   readonly drawPic: (x: number, y: number, pic: ClientPic) => void;
@@ -865,7 +865,7 @@ What changed from the first sketch:
   layout (`EntVars`, `GlobalVars`) is the engine's ABI, which every Quake
   mod shares, so it isn't the game's: the VM builds them itself, from
   `src/vm/progdefs.ts`. `unlinkEdict` and `reserveSignonSpace` became the
-  `svUnlinkEdict` and `svReserveSignonSpace` members of `server_context.ts`.
+  `svUnlinkEdict` and `svReserveSignonSpace` members of `services.ts`.
 - **`GameConstants` is gone.** The stats layout (`MAX_CL_STATS`, `STAT_*`) is
   core protocol (`engine_defs.ts`). The item bits stay in the game, behind
   `GameClient.hidesViewModel` and `powerupCshift`, and behind `give`, which the
@@ -880,12 +880,12 @@ What changed from the first sketch:
 Both halves come from a table of games: `src/games/registry.ts` has the server halves
 and `src/games/client_registry.ts` the client halves, so the dedicated server loads
 no client module. The entry points read the tables and name no game: once the
-paks are mounted, `chooseGame` (`games.ts`) reads the module's name from
+paks are mounted, `chooseGame` (`registry.ts`) reads the module's name from
 `icaro-module.txt`, and content without one gets `quake`. `headlessInit` takes a
 `GameChoice` as its first argument: the content, and a function it calls for both
 halves after mounting.
 
-`games.ts` also has the `GameContent`: the mission packs and the registered
+`registry.ts` also has the `GameContent`: the mission packs and the registered
 version's picture. It isn't in a row of the table, because it belongs to the data
 and not to the module that runs on it. Each entry point installs it with
 `comSetContent` before `comInitArgv`. `comInitArgv` hands it the game
@@ -898,7 +898,7 @@ Where each half goes at run time:
   `cmdInit(game.defaultCfg)` and `prInit(game.progs)`, and passes it to
   `hostInitCommands`, which calls `game.initCommands()`.
   `apps/room-server/game_server.ts` never calls `hostInit`: its `Host_Init_Server` makes
-  the same calls with the game from `games.ts`.
+  the same calls with the game from `registry.ts`.
 - **`ClientGame`**: the entry point passes it to `clHostRegister` as
   `platform.game`. `clHostRegister` calls `createClient(services)` once and
   writes the result, `protocol.tempEntities`, `protocol.id`, `assets` and
@@ -918,9 +918,9 @@ How the seams map:
 | G5 renderer calling the view                     | not `GameModule`: the client fills `vBlend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)                                    |
 | G6 engine services calling the game: default.cfg | `defaultCfg`, given to `cmdInit`                                                                                                            |
 | G6: `clc_stringcmd` for `cmdForwardToServer`     | not `GameModule`: `cmdForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`                        |
-| G6: `net_main`, `net_loop` read `sv`, `svs`      | not `GameModule`: `server_context.ts` (2E)                                                                                                  |
+| G6: `net_main`, `net_loop` read `sv`, `svs`      | not `GameModule`: `services.ts` (2E)                                                                                                  |
 | protocol (`protocol-design.md` "Game profiles")  | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                             |
-| room rules                                       | `roomRules`, which `apps/room-server/game_server.ts` reads; `menu_gameoptions.ts`, a game module itself, still imports `roomExitRuleValues` directly |
+| room rules                                       | `roomRules`, which `apps/room-server/game_server.ts` reads; `gameoptions.ts`, a game module itself, still imports `roomExitRuleValues` directly |
 
 The Quake implementation, abridged (`src/games/quake/game.ts` and
 `src/games/quake/client.ts`):
@@ -948,7 +948,7 @@ export const quakeGame = {
   },
 };
 
-// src/games/quake/cl_game.ts: loaded through src/app/client_games.ts only
+// src/games/quake/client.ts: loaded through src/games/client_registry.ts only
 export const quakeClientGame = {
   createClient: createQuakeClient, // the menus, HUD and screen
   assets: quakeClientAssets,
@@ -1005,14 +1005,14 @@ export interface ClientHost {
   dedicated server has a `cls` whose state is `ca_dedicated`; here there is no
   `cls` at all, and `hostFindMaxClients` sets `ca_disconnected` only when a
   client is installed. The `cactive_t` values, `SIGNONS` and `MAX_DEMOS` live in
-  `client_host.ts`, so the host imports no client module for them.
+  `client_port.ts`, so the host imports no client module for them.
 
 **Sound stays injected, with types** (the plan's "Still injected, with a type"
 row):
 
 - **`SoundListener`** (`src/platform/ports/render_port.ts`, 2.4), bound with
-  `sSetListener` (`snd_dma.ts`). `clHostRegister` binds the client's
-  `clListener` (`cl_frame.ts`); a host with no client leaves it `null`.
+  `sSetListener` (`output.ts`). `clHostRegister` binds the client's
+  `clListener` (`frame.ts`); a host with no client leaves it `null`.
 - **`SoundCallbacks`** (`src/platform/ports/audio_port.ts`): `sSetCallbacks`
   takes `{ onUnlockAudio, onBlockSound, onUnblockSound }`, all required, or
   null to unbind them. The browser CD/BGM driver (`cd_audio.ts`) installs them
@@ -1093,7 +1093,7 @@ Where every measured read goes.
 | `Mod_SetRendererHooks`                            | `renderer.models` (`ModelUploader`)                                                |
 | `sSetCallbacks` `getHostFrametime`                | `SoundListener.frametime`                                                          |
 
-**Efrags stay outside the port.** `gl_refrag.ts` links entities into BSP leaves
+**Efrags stay outside the port.** `efrags.ts` links entities into BSP leaves
 for the client (C's `r_efrag.c`); it doesn't reach three and runs with or
 without a renderer. The client hands it its state with `rEfragInit`,
 typed as `EfragClientState`, a structural view of what it reads:
@@ -1121,24 +1121,24 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   the renderer calls `fatPVS` through that view, not `svFatPVS` through
   `r_scene`.
 - Replaces the game-side renderer imports with calls through the port.
-  `vid_dynres.ts` doesn't reach three, but its call moves into
+  `dynamic_resolution.ts` doesn't reach three, but its call moves into
   `renderer.beginFrame`. What stays as a plain import, because it doesn't reach
   three after 2D:
-  - `gl_refrag.ts` (efrags are client-side world linking) and `model.ts` (model
+  - `efrags.ts` (efrags are client-side world linking) and `load.ts` (model
     loading);
-  - `render.ts` (`rRefdef`, `LERP_*`, `r_lerpmodels`, `r_lerpmove`,
+  - `refresh.ts` (`rRefdef`, `LERP_*`, `r_lerpmodels`, `r_lerpmove`,
     `rAddEfrags`, `rRemoveEfrags`), once 2D cuts its one three edge: it
-    re-exports the `r_part.ts` spawners, which callers reach through
+    re-exports the `points.ts` spawners, which callers reach through
     `renderer.particles` instead. `rOrigin`, `vpn`, `vright` and `vup` are read
     from `renderer.feedback`;
-  - `gl_fog.ts` (`fogParseServerMessage`), once `Fog_SetupFrame` leaves it
+  - `fog.ts` (`fogParseServerMessage`), once `Fog_SetupFrame` leaves it
     (2.6);
-    - `gl_draw.ts`: the `Draw2D` port comes in Phase 3 with the client (decision
+    - `draw.ts`: the `Draw2D` port comes in Phase 3 with the client (decision
       6).
 - Moves the texture filter state (`glFilterMin`, `glFilterMax`, the `GL_*`
-  filter constants) out of `glquake.ts` into a new three-free module, and
+  filter constants) out of `definitions.ts` into a new three-free module, and
   `glUpdateTextureFiltering` behind `Renderer.textureModeChanged()`. That cuts
-  the three edge from `gl_draw.ts` and `menu.ts`.
+  the three edge from `draw.ts` and `menu.ts`.
 - Makes `Mod_SetRendererHooks` the typed `ModelUploader`, registered by
   `Renderer.init`.
 - Replaces `isDedicated` with `modHasUploader()` and `modLoadClientAssets()`
@@ -1155,8 +1155,8 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 
 **2F: the moves.**
 
-- Moves the 20 three-importing renderer modules, `three_renderer.ts` and
-  `anorm_dots.ts` from `src/core/` to `src/render/`. `tools/layer_graph.js`
+- Moves the 20 three-importing renderer modules, `renderer.ts` and
+  `normal_dots.ts` from `src/core/` to `src/render/`. `tools/layer_graph.js`
   gives `src/render/` its own layer: it may import `core/` and target-neutral
   `platform/`; `core/`, `platform/` and `games/` may not import it, it may not
   import `games/`, and no `server/` file may import it. Only
@@ -1176,7 +1176,7 @@ Per member:
 | `svStartSound`                                                                                         | direct import of the server send module                 |
 | `prExecuteProgram`, `prEdictToProg`, `prProgToEdict`, `prNextEdict`, `edFindFieldOffset`                | the progs module (core)                                 |
 | `pfChangeyaw`, `prGlobalFloat`, `prSetGlobalFloat` (`SV_Move_SetCallbacks`)                                       | the progs profile's builtins: game (`GameModule.progs`) |
-| `vCalcRoll` (`SV_User_SetCallbacks`)                                                                   | direct import of `v_roll.ts`, as `sv_user.ts` does      |
+| `vCalcRoll` (`SV_User_SetCallbacks`)                                                                   | direct import of `view_roll.ts`, as `player.ts` does      |
 | `svDropClient`, `netGetMessage`, `cbufInsertText`, `cmdExecuteString`, `hostClient`, `set_host_client` | direct imports, or the `ServerContext` 2E owns          |
 | `get_key_dest`                                                                                         | a host-level "local game paused" flag the client sets   |
 
@@ -1237,14 +1237,14 @@ with each recommendation below. The sections above are written to match.
    profiling shows the main thread is the bottleneck on low-end devices.
 2. **`SV_*` setters: direct imports plus a 2E-owned `ServerContext`** (3.3).
    Only the QuakeC members go to the progs profile (`GameModule.progs`).
-3. **Fog state stays in a three-free `gl_fog.ts`** (2.6). Moving it into
+3. **Fog state stays in a three-free `fog.ts`** (2.6). Moving it into
    `view.ts` is a Phase 3 job.
 4. **The headless host passes `null`** (2.5). `vRenderView` stays skipped, the
    sound listener stays zero, and with no renderer the host loads neither draw
    data nor client assets (2.2), which settles the `isDedicated` split.
 5. **Renderer-private entity fields stay in Phase 2.** Phase 3 moves them to one
    opaque `rdata` slot on `Entity`. No `WeakMap`.
-6. **The `Draw2D` port comes in Phase 3**, with the client. `gl_draw.ts` stays a
+6. **The `Draw2D` port comes in Phase 3**, with the client. `draw.ts` stays a
    plain import in Phase 2 (3.1).
 7. **`drawviewmodel` is computed client-side.** 2D's browser check covers the
    viewmodel under invisibility and death, the underwater tint and chase cam

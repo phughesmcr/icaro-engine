@@ -18,13 +18,13 @@ pak twice, in series, and the page waits on the worker's copy.
 
 This pass confirmed the following, which were already known:
 
-- World solids are merged by texture array and map region (`gl_world_batch.ts`,
-  `three_batched_mesh.ts`). Water was not.
+- World solids are merged by texture array and map region (`world_batch.ts`,
+  `batched_mesh.ts`). Water was not.
 - World model typed-array views are about 11 MB. Textures keep a CPU copy after
   upload, about 19 MB native. That 19 MB is the RGBA atlas (one copy). C3 is an
   additional 8-bit mip chain.
 - Agent API, transports, touch, and WebMCP are eager, about 48 KB gzip.
-  `chase.ts` is imported statically from `cl_main.ts` and `cl_host.ts` and also
+  `chase.ts` is imported statically from `cl_main.ts` and `client_setup.ts` and also
   dynamically from `view.ts`; the dynamic import does not keep it off the
   bundle.
 - `WEBGL_provoking_vertex` (`src/platform/browser/provoking_vertex.ts`) fixed ANGLE
@@ -399,7 +399,7 @@ the pak on the next load. Context restore marks the RGBA images `needsUpdate`
 (`src/render/lightmap.ts:626`, `src/render/draw2d_pass.ts:536`) and does not
 re-read `Texture.pixels`. Keep alias `header.texels`
 (`src/sim/model/alias.ts:411`) and 2D page pixels
-(`src/core/draw/draw2d.ts:322`).
+(`src/ui/draw2d.ts:322`).
 
 **Risk:** Nulling pixels before sky init breaks the sky. The pak entry is still
 held (C4), so a later picmip reload still has a source.
@@ -840,7 +840,7 @@ nothing until called.
 **Cost:** The 48 KB gzip figure stands for the four known groups. The extras
 *need measurement*. The measured first-frame bundle is 597 KB gzip.
 
-**Fix:** Dynamic-import `agent.ts`, `net_browser.ts`, `touch.ts`,
+**Fix:** Dynamic-import `api.ts`, `net_browser.ts`, `touch.ts`,
 `touch_editor.ts`, `webmcp.ts`, `webxr.ts`, and `cd_audio.ts` at first use.
 Keep `chase.ts` static and delete the dynamic import in `view.ts`. Call
 `xrInit` from the XR button path.
@@ -893,7 +893,7 @@ fills once per depth). `svMoveInto`, touch traces, and push vectors are
 scratch. `pfTraceline` builds its `Trace` once
 (`src/server/builtins/pr_cmds.ts:729`). Edict and global vector views are cached on
 first read. Classic particles are typed arrays (`src/render/particles/points.ts:864-975`).
-2D quads are typed-array command lists (`src/core/draw/draw2d.ts:125-130`).
+2D quads are typed-array command lists (`src/ui/draw2d.ts:125-130`).
 `drawCharacter` does not allocate. Center print draws by index. Packet-entity
 states grow once. `clc_move` slots are preallocated. The host frame's `try`
 wraps the tick; it does not put a handler inside the tick body.
@@ -958,7 +958,7 @@ Files read for this audit.
 `src/client/session.ts`, `src/fx/particle_script.ts`,
 `src/fx/particle_type.ts`, `src/fx/surface.ts`,
 `src/ui/gl_screen.ts`, `src/ui/screen_state.ts`,
-`src/core/draw/draw2d.ts`, `src/core/draw/gl_draw.ts`,
+`src/ui/draw2d.ts`, `src/ui/draw.ts`,
 `src/server/world.ts`, `src/server/sv_phys.ts`,
 `src/server/player.ts`, `src/server/sv_main.ts`,
 `src/server/builtins/pr_cmds.ts`, `src/vm/progdefs.ts`,
@@ -976,15 +976,15 @@ Files read for this audit.
 ### Renderer
 
 Under `src/render/` except `src/platform/browser/provoking_vertex.ts` and
-`src/platform/browser/video.ts`: `gl_world_batch.ts`, `three_batched_mesh.ts`,
-`gl_surf_state.ts`, `gl_world_meshes.ts`, `gl_world_arrays.ts`, `gl_rsurf.ts`,
-`gl_water.ts`, `gl_lightmap.ts`, `gl_materials.ts`, `gl_warmup.ts`,
-`gl_postprocess.ts`, `gl_screenwarp.ts`, `gl_gamma.ts`, `gl_softemu.ts`,
-`vid_dynres.ts` (header and the step table), `gl_frustum.ts`, `gl_provoking.ts`,
-`gl_mesh.ts`, `gl_skel.ts`, `gl_brush.ts`, `gl_entalpha.ts`, `gl_rmain.ts`,
-`gl_model_upload.ts`, `glquake.ts`, `r_part.ts`, `r_part_script.ts` (upload
-path), `gl_surf_polys.ts`, `gl_viewbuffers.ts` (header), `gl_contextloss.ts`,
-`vid.ts` (renderer flags), `gl_sky.ts` (skyroom enable and clear).
+`src/platform/browser/video.ts`: `world_batch.ts`, `batched_mesh.ts`,
+`surface_state.ts`, `world_meshes.ts`, `world_arrays.ts`, `world_surfaces.ts`,
+`water.ts`, `lightmap.ts`, `materials.ts`, `warmup.ts`,
+`post_process.ts`, `screen_warp.ts`, `gamma.ts`, `software_emulation.ts`,
+`dynamic_resolution.ts` (header and the step table), `frustum.ts`, `provoking_vertex.ts`,
+`mesh.ts`, `skeleton_draw.ts`, `brush_draw.ts`, `entity_alpha.ts`, `gl_rmain.ts`,
+`model_upload.ts`, `definitions.ts`, `points.ts`, `script_draw.ts` (upload
+path), `surface_polys.ts`, `view_buffers.ts` (header), `context_loss.ts`,
+`video.ts` (renderer flags), `sky.ts` (skyroom enable and clear).
 
 ### Heap and startup
 

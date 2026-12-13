@@ -6,7 +6,7 @@ defaults differ. How cvars work (registration, `set`/`seta`, `reset`, remote
 
 ## In the code
 
-- `src/core/console/cvar*.ts`: the registry; `cvarRegisterVariable` takes a
+- `src/console/cvar*.ts`: the registry; `cvarRegisterVariable` takes a
   `CvarDesc` (`name`, `string`, `value`, `archive`, `flags`).
 - A cvar is declared next to the code that reads it (`src/render/definitions.ts`,
   `src/ui/gl_screen.ts`, `src/platform/browser/in_web.ts`, ...).

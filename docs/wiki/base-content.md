@@ -6,8 +6,8 @@ decisions behind it are in [base-content](../base-content.md).
 
 ## In the code
 
-`base/` (generators in `base/gen/`, QuakeC in `base/qc/`, tests in
-`base/tests/`) and the pak writers in `tools/formats/`.
+`content/base/` (generators in `content/base/gen/`, QuakeC in `content/base/qc/`, tests in
+`content/base/tests/`) and the pak writers in `tools/formats/`.
 
 ## Features
 
@@ -37,16 +37,16 @@ pak are designed in
 [intro-design-2026-12.md](../design/intro-design-2026-12.md) (#482), and the
 engine pak is built (its step 3, **Done (#496)**).
 
-The base is one folder since #665: `tools/base/` is now `base/gen/`, the base's
-tests are in `base/tests/` without their `base_` prefix, and the pak, WAD, WAV,
-PNG and BSP writers are in `tools/formats/`. `game_data.ts` is in `gamedata/`
+The base is one folder since #665: `tools/base/` is now `content/base/gen/`, the base's
+tests are in `content/base/tests/` without their `base_` prefix, and the pak, WAD, WAV,
+PNG and BSP writers are in `tools/formats/`. `game_data.ts` is in `src/platform/deno/`
 (#666). The step entries below name the files where they were when each step was
 built.
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
-  deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
+  deterministic pak from `content/base/` (LibreQuake's palette and licence, `quake.rc`,
   a generated colormap) with `deno task base-build` into
-  `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `pak.ts` pinned its
+  `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `game_files.ts` pinned its
   SHA-256 and exempted it from the modified check (since #450 the exemption is
   by the marker file `icaro-base.txt` and the pin is gone).
 - **Step 2 Done (#439)** (console and 2D): Icaro's own 8x8 glyphs as text
@@ -74,7 +74,7 @@ built.
   `wind2` (each with a `cue` chunk), and the temporary entities'
   `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit` and `hknight/hit`. A small
   synthesiser (`content/base/gen/synth.js`: tones, noise, envelopes, filters) renders
-  each from a JSON description in `base/sound/`, and `tools/formats/wav.js` writes
+  each from a JSON description in `content/base/sound/`, and `tools/formats/wav.js` writes
   the 11,025 Hz mono 8-bit WAV. The sounds the progs precache, among them the
   two `sv_phys.ts` plays for Quake (`misc/h2ohit1`, `demon/dland2`), are step 6's;
   the draft's "about 17" did not list its sounds, so the extra four are unknown.
@@ -88,7 +88,7 @@ built.
   with `info_player_start` and a `trigger_changelevel` brush model to `next`)
   and `maps/next.bsp` (384×384×192, the second room, no exit).
   `content/base/gen/room.js` builds a closed axis-aligned BSP29 room from a JSON
-  description in `base/maps/` (six planes and nodes, a solid and an empty leaf,
+  description in `content/base/maps/` (six planes and nodes, a solid and an empty leaf,
   faces tiled at 128 units, two generated 64×64 textures with four mips from
   `content/base/gen/maptex.js`, a falloff lightmap, no vis, clip nodes for hulls 1 and
   2). `synthetic_bsp.js` moved into `tools/formats/` (and grew
@@ -98,7 +98,7 @@ built.
   `content/base/tests/maps_test.js` loads both maps with a stub game's progs: the player
   spawns inside, stands on the floor, is stopped by every wall, floor and
   ceiling in hulls 0 to 2, and the changelevel trigger touches.
-- **Step 6 Done (#450)** (`progs.dat` and `player.mdl`): `base/qc/` is Icaro's
+- **Step 6 Done (#450)** (`progs.dat` and `player.mdl`): `content/base/qc/` is Icaro's
   own QuakeC (a player who walks, jumps and changes map, no weapons or monsters;
   `defs.qc` follows id's system layout, header CRC 5927), compiled at build time
   by whatever compiler is at hand (`$FTEQCC`, else `<data>/fteqcc`), with no
@@ -109,7 +109,7 @@ built.
   load it and play `map start` on the base alone: spawn, stand, walk, jump and
   `next` through the trigger. They ignore themselves without a compiler or
   `--allow-run`, as under `deno task test`; the map tests keep the stub game's
-  progs. `pak.ts` exempts the pak from the modified check by the marker file
+  progs. `game_files.ts` exempts the pak from the modified check by the marker file
   `icaro-base.txt`, and `src/core/sha256.ts` is gone. `content/base/gen/player_mdl.js`
   generates `progs/player.mdl` (a winged pilot, 216 vertices, 108 triangles,
   `stand` and `air` frames, a 128×96 skin in the shirt and trousers colour
@@ -125,7 +125,7 @@ built.
   smoke run) are below.
 - **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
   server's in-memory build of `/static/icaro/id1/pak0.pak`
-  (`content/base/gen/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
+  (`content/base/gen/dev_pak.js`, rebuilt when `content/base/` changes), `GD_ICARO_DIR`,
   `GD_BASE_PAK` and `GD_BASE_MAPS` in `src/platform/deno/game_data.ts`, `-base icaro` for
   the agent MCP server, and `TD_MountBase` in `tests/support/test_data.js`.
   `client-build` and `sw.js` don't ship the pak yet (step 9),
@@ -170,7 +170,7 @@ built.
 
 ## Design notes
 
-- Generators in `base/gen/` and the writers they use in `tools/formats/` use only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`), so they give the same bytes on every platform.
+- Generators in `content/base/gen/` and the writers they use in `tools/formats/` use only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`), so they give the same bytes on every platform.
 
 
 [base-content](../base-content.md);

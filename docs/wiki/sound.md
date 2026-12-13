@@ -5,9 +5,9 @@ place of `snd_mix.c`) and music from files.
 
 ## In the code
 
-- `src/core/sound/`: `snd_dma.ts` (channels, cvars, the mix graph),
-  `snd_mem.ts` (loading), `snd_umx.ts`, `snd_waterfx_worklet.ts`;
-  `snd_stream.ts` and its worklet, and `snd_reverb.ts` (a client program's
+- `src/audio/`: `output.ts` (channels, cvars, the mix graph),
+  `sample_cache.ts` (loading), `umx.ts`, `waterfx_worklet.ts`;
+  `stream.ts` and its worklet, and `reverb.ts` (a client program's
   queued audio and reverbs).
 - `src/platform/browser/audio/`: `cd_audio.ts` (music), `bgm_tracker.ts` and
   its worklet (trackers, through libopenmpt).

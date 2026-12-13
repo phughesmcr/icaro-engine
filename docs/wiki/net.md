@@ -6,11 +6,11 @@ transports, rooms and prediction are on [netplay](netplay.md).
 
 ## In the code
 
-- `src/core/net/`: `net_main.ts` (drivers, sockets, `slist`), `net_loop.ts`.
-- `src/core/common/`: `protocol_defs.ts` and `msg*.ts`;
-  `src/games/shared/protocol.ts` re-exports the protocol for games.
-- `src/core/client/`: `cl_parse.ts` (one reader per protocol), `cl_fte.ts`
-  (FTE extensions) and `cl_demo.ts`.
+- `src/net/`: `net_main.ts` (drivers, sockets, `slist`), `loopback.ts` and
+  `msg*.ts`; `protocol/protocol_defs.ts`, which `src/games/shared/protocol.ts`
+  re-exports for games.
+- `src/client/net/`: `cl_parse.ts` (one reader per protocol), `fte.ts`
+  (FTE extensions) and `demo.ts`.
 - Tests: `tests/core/net/`, `tests/core/client/`.
 
 ## References
@@ -39,7 +39,7 @@ QuakeSpasm and Ironwail; FTE extensions follow Quakespasm-Spiked.
   been compared.
 - The tests play one recorded demo, a protocol 999 one from Quakespasm-Spiked.
   No recorded 666 demo, nor one that uses entity scale, has been tried.
-- The FTEQW review didn't cover `net_connect.ts`, `net_qsocket.ts` or
+- The FTEQW review didn't cover `connect.ts`, `socket_pool.ts` or
   `games/shared/protocol.ts`.
 
 ## Decisions

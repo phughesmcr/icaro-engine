@@ -60,15 +60,15 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 
 | Where                    | State                                                                            | Why it must be per VM                                              |
 | ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `pr_exec.ts`             | call stack, depth, local stack                                                   | Ironwail keeps them in `qcvm`                                      |
+| `exec.ts`             | call stack, depth, local stack                                                   | Ironwail keeps them in `qcvm`                                      |
 | `progs.ts`               | temp-string index, zone lists                                                    | offsets into one VM's string table                                 |
 | `progs.ts`               | `prGlobalVector` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
-| `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
-| `pr_edict.ts`            | `pr_extfields`                                                                   | server only                                                        |
+| `edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
+| `edict.ts`            | `pr_extfields`                                                                   | server only                                                        |
 | `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
 | `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `pfFixme`     |
 | `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
-| `progs.ts`, `pr_exec.ts` | `server_context.sv.edicts` in `prEdictNum`, `prProgToEdict` and the edict opcodes | each VM has its own edict table                                    |
+| `progs.ts`, `exec.ts` | `server_context.sv.edicts` in `prEdictNum`, `prProgToEdict` and the edict opcodes | each VM has its own edict table                                    |
 
 - Edicts: the HUD set has no `spawn`, so the client VM allocates the world edict
   only (deviation: Ironwail allocates `max_edicts`). The "assignment to world
@@ -79,7 +79,7 @@ outside (the client's builtin table is in `cl_csqc.ts`):
   `player_localentnum`) are found by name once, at load, and the offsets kept.
   `view_angles`, `clientcommandframe` and `servercommandframe` are not looked
   up: the HUD set never writes them, as in Ironwail.
-- The loader has one parse (`pr_file.ts`), whose result replaces the active
+- The loader has one parse (`progs_load.ts`), whose result replaces the active
   VM's program in one step, so a bad file never leaves half a program in it. The server's
   `prLoadProgs` adds the server-only steps (`pr_effects_mask`,
   `sv_customstats`, extension fields). `prLoadClientProgs` loads `csprogs.dat`
@@ -188,7 +188,7 @@ working and `PROTOCOL_ICARO` needs no change.
 - `//st` and `//sts` are data, not commands: `clParseStuffText` parses them
   itself and they never reach the command buffer, from any server. An index out
   of range is a `hostError`. Other `//` lines behave as before (comments).
-- `agent.ts` hashes the first 32 stats and keeps doing so; bench checksums do
+- `api.ts` hashes the first 32 stats and keeps doing so; bench checksums do
   not change.
 
 ## The first builtin set
@@ -213,14 +213,14 @@ Ironwail's whole client table (`pr_cmds.c`):
 - Everything else, the world and entity builtins included, is `pfFixme`.
 
 `getplayerkeyvalue` takes a negative index as a place in frag order; the client
-VM sorts for itself, since core may not import the game's `sbar.ts`.
+VM sorts for itself, since core may not import the game's `status_bar.ts`.
 
 ## Drawing, and the classic HUD
 
 The CSQC canvas is the screen from its top left, scaled by
 `CLAMP(1, scr_sbarscale, width / 320)`, which is what `drawSetCanvasScale`
 already does for the status bar. `drawsetcliparea` has `drawSetClipRect`.
-`gl_draw.ts` has the rest: `drawSubPicScaled` (a pic or part of one at any
+`draw.ts` has the rest: `drawSubPicScaled` (a pic or part of one at any
 size, in a colour with alpha), `drawCharacterEx`, `drawRawStringEx`,
 `drawMarkupStringEx`, `drawGetStringWidth`, `drawFillEx` and
 `drawCachePicQC`. A colour is a vertex colour of the 2D command list, so
@@ -241,7 +241,7 @@ The gates. With no client program loaded, each one does what it does today:
 | `sbarDraw` (`sbar.c Sbar_Draw`)    | before the intermission test: `CSQC_DrawHud(virtsize, showscores)`; then `CSQC_DrawScores` if present and no menu is open, else, in deathmatch with scores shown or the player dead, the engine's overlay; return |
 | `sbarIntermissionOverlay`          | set `intermission`, `intermission_time`; call `CSQC_DrawScores`                                                                                                                                                   |
 | `sbarFinaleOverlay`                | unchanged (not hooked)                                                                                                                                                                                            |
-| `scrHudLines` (`gl_screen_hud.ts`) | 0 lines: the view is full height                                                                                                                                                                                  |
+| `scrHudLines` (`status_hud.ts`) | 0 lines: the view is full height                                                                                                                                                                                  |
 
 All three `drawHud` calls in `gl_screen.ts` (play, loading, quit dialog) reach
 `sbarDraw` through `scrDrawSbar`, so none needs its own test. The modern HUD

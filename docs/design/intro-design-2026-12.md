@@ -137,14 +137,14 @@ here would hide those. It never holds `gfx/pop.lmp`.
 
 - Built to `<data folder>/icaro/engine.pak`, served as
   `static/icaro/engine.pak`: outside any `id1/`, so no game directory holds it.
-- `comAddEnginePak(url)` in `pak.ts`, called by `engine_start.ts` before
+- `comAddEnginePak(url)` in `game_files.ts`, called by `engine_start.ts` before
   id1's paks. `comAddPack` puts later paks in front, so the first added is the
   lowest. It is **not** added to `com_gamedirs`, so map lists, game lists and
   the base directory don't see it.
 - A missing or bad engine pak is a console warning, never a `sysError`; each
   asset has a fallback or is simply not drawn.
 - `game` changes reload the page in the browser, so it is mounted again.
-- Client only. `game_server.ts` and `headless_host.ts` have nothing to draw and
+- Client only. `game_server.ts` and `host.ts` have nothing to draw and
   don't mount it.
 
 **The modified check.** `loadPackDirectory` (`pak_format.ts`) sets

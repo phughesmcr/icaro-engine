@@ -5,7 +5,7 @@ The source of the base game's `progs.dat`, and the compiled file itself
 alone or with others, with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
 not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
-(`src/core/server/progdefs.ts`, header CRC 5927).
+(`src/vm/progdefs.ts`, header CRC 5927).
 
 | File           | What it holds                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------------- |
@@ -36,18 +36,18 @@ server, the tests and CI need no QuakeC compiler. Whoever changes the QuakeC
 `progs.sha256` with the change:
 
 ```bash
-deno task base-qc                            # compiles base/qc/ in place
+deno task base-qc                            # compiles content/base/qc/ in place
 FTEQCC=/path/to/fteqcc deno task base-qc     # with a compiler elsewhere
 ```
 
-`base/tests/qc_test.js` (`deno task test`, so CI too) fails when the `.qc` or
+`content/base/tests/qc_test.js` (`deno task test`, so CI too) fails when the `.qc` or
 `.src` files no longer match `progs.sha256`. It checks the sources only: it
 can't tell which compiler built `progs.dat`, or whether the file was replaced.
 After a merge conflict in `progs.dat` or `progs.sha256`, run the task again.
 
 ## The compiler
 
-`base/gen/qc.js` runs whatever QuakeC compiler is at hand: `$FTEQCC`, else
+`content/base/gen/qc.js` runs whatever QuakeC compiler is at hand: `$FTEQCC`, else
 `<data folder>/fteqcc` (`~/.quake/fteqcc`). Nothing pins its version or checks
 its hash.
 
@@ -70,7 +70,7 @@ its hash.
   `-Tid` writes id's format (version 6, the CRC the Quake module wants); `-O1`
   is the optimisation level.
 - FTEQCC writes `progs.lno` and other files beside the sources, so
-  `base/gen/qc.js` compiles in a temporary copy and never in `base/qc/`.
+  `content/base/gen/qc.js` compiles in a temporary copy and never in `content/base/qc/`.
 - Licence: FTEQCC is GPL-2.0 (the `LICENSE` file of `fte-team/fteqw`). No part
   of it is in the repository, so `THIRD_PARTY.md` has no entry for it. FTEQCC's
   site (fteqcc.org) offers a Linux x86_64 build,

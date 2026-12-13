@@ -20,11 +20,11 @@ Two hosts in one tab, the C's client/server split with a thread between them:
   `Host_Init_Server`: single player needs `host.ts`'s listen-server frame (the
   menu pause, the periodic autosave, the isolation tick). It mounts the same
   paks and runs the game module's server half. It loads no client, renderer,
-  sound or `three`: `host.ts` imports only `client_host.ts`'s types, and
+  sound or `three`: `host.ts` imports only `client_port.ts`'s types, and
   `apps/room-server/tests/dedicated_server_graph_test.js` walks the entry's import
   graph as it does the dedicated server's.
 
-The in-thread server stays, selected at start: `headless_host.ts`, the tests,
+The in-thread server stays, selected at start: `host.ts`, the tests,
 the agent API's lockstep mode and the dev functions need synchronous access to
 `sv` and the edicts, and a page whose Worker fails to start (CSP, an old
 browser) falls back to it (`ready` within 10 s, or the page runs the server
@@ -45,7 +45,7 @@ play. Restarting it in place is left for later.
 
 ## Transport: a MessagePort driver in place of loopback
 
-`net_drivers[0]` stays "the local connection", with `net_loop.ts`'s semantics,
+`net_drivers[0]` stays "the local connection", with `loopback.ts`'s semantics,
 so `connect local`, `loopSearchForHosts` and every `sock.driver === 0` check
 keep working. In Worker mode the page and the Worker each put one end of a
 MessagePort driver (`src/net/message_port.ts`) in
@@ -141,9 +141,9 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   frame don't judder.
 - **"Server in this tab" reads** read `localServer()`: no reconnect, no
   keepalive (`cl_parse.ts`), the menus' save gating, Continue, quit and new
-  game confirms, `menu_gameoptions.ts`, `menu_advanced.ts`, `in_web.ts`'s
+  game confirms, `gameoptions.ts`, `advanced.ts`, `in_web.ts`'s
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
-  `net_rtclobby.ts`'s room polling (`net_port.getServer()`).
+  `rtc_lobby.ts`'s room polling (`net_port.getServer()`).
 - **"Server in step with the client" reads** read `clServerInStep()`
   (`cl_pred.ts`): a server in this thread, or single player's. Then there is
   no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
@@ -199,7 +199,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 ## Save and load
 
 The Worker has no `localStorage`. Its storage port is a `Map` of the
-`quake_save_*` keys and the files QuakeC writes under `data/` (`pr_files.ts`,
+`quake_save_*` keys and the files QuakeC writes under `data/` (`files.ts`,
 `SW_IsServerKey`), sent with `init`; a write updates the map and posts
 `storage`, and the page writes `localStorage` (the format, keys, import and
 export don't change), printing an error if the browser's quota refuses it.
@@ -268,16 +268,16 @@ Worker and all.
 ## WebRTC joiners (`-listen`, "Host on this browser")
 
 `RTCPeerConnection` isn't exposed to Workers, so signalling and the peer
-connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
+connections stay on the page (`rtc_lobby.ts`, `webrtc.ts`). Two steps:
 
-1. **Relay** (ships first, works everywhere): the host side of `net_webrtc.ts`
+1. **Relay** (ships first, works everywhere): the host side of `webrtc.ts`
    splits at the data channel. The page (`rtcSetHostRelay`) keeps each
    joiner's peer connection, signalling, ICE restart, hello timeout and the
    drain before a close; the Worker's driver (`rtcInit(level, false)`,
    `rtcAdoptPeer`) runs the hello, its socket and reply, the packet
    sequence and the sends over a proxy of each channel (`RTCChannelLike`:
    `label`, `readyState`, `bufferedAmount`, `binaryType`, `send`, `close`,
-   `onmessage`, `onopen`, `onclose`, `onerror`; `net_rtcrelay.ts`). The page
+   `onmessage`, `onopen`, `onclose`, `onerror`; `rtc_relay.ts`). The page
    learns of the accept from the reply it relays, and keeps the in-band
    restart signals that follow. Each channel event on the page is posted at
    once; nothing waits for a timer, so a hidden tab's throttling doesn't

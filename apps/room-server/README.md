@@ -20,7 +20,7 @@ The live server uses a two-tier multi-process architecture:
   / `Deno.upgradeWebTransport`)
 - Game data: `deno task fetch-data` (run once, with network) puts LibreQuake in
   `librequake/` of the data folder (`$ICARO_DATA`, else `~/.quake/`;
-  `gamedata/data_dir.ts`), and the servers default to its `id1/pak0.pak`. The
+  `src/platform/deno/data_dir.ts`), and the servers default to its `id1/pak0.pak`. The
   repository holds no pak. `-pak` takes another `pak0.pak`, such as your own
   copy of Quake's (`~/.quake/id1/pak0.pak`); any `pak1.pak`, `pak2.pak`, ...
   next to it is loaded too (see below). Every server needs
@@ -53,7 +53,7 @@ which runs:
 
 ```bash
 deno run --quiet -P=game --unstable-net \
-  server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433
+  apps/room-server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433
 ```
 
 `-P=game` is the `game` permission set in the root `deno.json`: listen on 4433, read the data folder, and `ICARO_DATA`, `HOME`, `USERPROFILE`.
@@ -63,7 +63,7 @@ beside the WebTransport one (UDP) on the same port number.
 
 Running from the repository root picks up the root `deno.json`, which maps
 `"three"` to `npm:three` (the real package; the server graph never imports it,
-and `server/tests/dedicated_server_graph_test.js` checks that). (Pass
+and `apps/room-server/tests/dedicated_server_graph_test.js` checks that). (Pass
 `--config deno.json` if you run it from elsewhere.)
 
 ### 3. Run the Lobby Server (Multi-Room)
@@ -78,7 +78,7 @@ which runs:
 
 ```bash
 deno run --quiet -P=lobby --unstable-net \
-  lobby/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433
+  apps/lobby/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433
 ```
 
 `-P=lobby` is the `lobby` permission set in the root `deno.json`: listen on 4433 and on 127.0.0.1 ports 4434–4443, reach `challenges.cloudflare.com:443`, read the cert and key, run `deno`, and the Turnstile and data-folder environment variables.
@@ -193,14 +193,14 @@ so the per-IP limits are unchanged for them.
   as creating a room (not when [Turnstile](#turnstile) is on).
 - **Rooms hosted in browsers:** the WebSocket lobby also serves the lobby side
   of rooms that a player's tab hosts over WebRTC (`../lobby/lobby_rtc.ts`, shared with
-  `lobby/worker/`): a host registers with `LOBBY_HOST` and keeps its lobby
+  `apps/lobby/worker/`): a host registers with `LOBBY_HOST` and keeps its lobby
   socket open, joiners `LOBBY_JOIN` its 8-character code, and the lobby relays
   their signals. The lobby gives these clients STUN only; TURN credentials come
   from the Cloudflare lobby. Like that lobby, it caps each IP's sockets, rooms
   and joins, refuses a public room whose name holds a link or a blocked word,
   and refuses to host for an IP listed in `BLOCKED_HOSTS` (comma-separated, read
-  at startup; see `lobby/worker/README.md`). The client's WebRTC driver is
-  `src/platform/browser/net/net_webrtc.ts` and its lobby signaller `src/platform/browser/net/net_rtclobby.ts`; Start Game's _Host on: This
+  at startup; see `apps/lobby/worker/README.md`). The client's WebRTC driver is
+  `src/platform/browser/net/webrtc.ts` and its lobby signaller `src/platform/browser/net/rtc_lobby.ts`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
   `docs/design/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
   code only says to join over WebSocket, or that there is no such room; misses
@@ -345,11 +345,11 @@ Notes:
 
 A room can run with only its WebSocket listener, for a host that carries no UDP
 or that has no certificate, such as a Cloudflare Container reached through its
-Durable Object ([always-on-hosting.md](../docs/archive/always-on-hosting.md)). From the
+Durable Object ([always-on-hosting.md](../../docs/archive/always-on-hosting.md)). From the
 repository root:
 
 ```bash
-deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/game_server.ts -nowt -wsport 8080 -wshost 0.0.0.0 -trustproxy -room ABC123 -map start
+deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/room-server/game_server.ts -nowt -wsport 8080 -wshost 0.0.0.0 -trustproxy -room ABC123 -map start
 ```
 
 - `-nowt` skips the WebTransport listener, so the room reads no cert or key
@@ -506,7 +506,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
     `-coop N -teamplay N -skill N -fraglimit N -timelimit N` (only the ones
     given) and sets the cvars before its map spawns. A request without `options`
     starts the room as before.
-- **Game transport (`net_webtransport_server.ts`)**:
+- **Game transport (`webtransport_server.ts`)**:
   - **Bidirectional stream** (length-prefixed frames) for reliable Quake
     messages (signon data, string commands, score/name updates).
   - **WebTransport datagrams** (with serialized outbound writes and
@@ -543,7 +543,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 ### Game Simulation (`game_server.ts`)
 
 - Runs headless as a dedicated server (no `ClientHost`, so no client module
-  loads; `src/core/host/client_host.ts`) using the shared engine code in `src/`:
+  loads; `src/host/client_port.ts`) using the shared engine code in `src/`:
   - Full QuakeC VM (`prInit`, `progs.dat`)
   - Full server physics and collision (`svPhysics`, `modInit`, BSP hulls)
   - Full Quake client/server protocol (`svSpawnServer`, `svRunClients`,
@@ -614,9 +614,9 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `room_status.ts` — The status line a room writes and the room manager reads
 - `game_server.ts` — Dedicated game server running the full Quake VM, physics,
   and protocol from `../src/`
-- `net_webtransport_server.ts` — Deno WebTransport server network driver
-- `net_websocket_server.ts` — Deno WebSocket server network driver (`-wsport`)
-- `net_server_accept.ts` — The accept path both game drivers share: handshake
+- `webtransport_server.ts` — Deno WebTransport server network driver
+- `websocket_server.ts` — Deno WebSocket server network driver (`-wsport`)
+- `connection_accept.ts` — The accept path both game drivers share: handshake
   and per-IP session limits, handing sockets to the engine, checkNewConnections
   and qGetMessage
 - `client_address.ts` — Client address behind a proxy (`CF-Connecting-IP`, the
@@ -645,10 +645,10 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   check, one session, rate limit (`../docs/design/agent-interface.md`, "MCP
   server on Deno")
 - `deno.json` — Workspace member. Maps `"three"` to `npm:three`, and the MCP
-  SDK and zod for `agent_mcp.ts`, when running from `server/`
+  SDK and zod for `agent_mcp.ts`, when running from `apps/room-server/`
   (the root `deno.json` has the same map; keep the two in step). Its
   `compilerOptions.lib` is `deno.window`, which is what `deno check` uses for
-  files under `server/`. The lockfile is the workspace root `deno.lock`
+  files under `apps/room-server/`. The lockfile is the workspace root `deno.lock`
 - `Dockerfile` — The game-room image (see [Container Image](#container-image))
 
 **Tests & utilities:**
@@ -700,18 +700,18 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `tests/room_process_manager_test.js` — Room-manager tests
 - `tests/room_status_test.js` — Status-line tests
   (`deno task test` from the repository root). The room-process tests need run
-  access to `server/tests/fixtures/fake_room_server.sh`, write access and the
+  access to `apps/lobby/tests/fixtures/fake_room_server.sh`, write access and the
   `FAKE_ROOM_*` env vars (the task grants them), and are skipped without them.
 
 ## Container Image
 
-`server/Dockerfile` builds a game-room image: one `game_server.ts` room per
+`apps/room-server/Dockerfile` builds a game-room image: one `game_server.ts` room per
 container, for hosting rooms on Cloudflare Containers or a VM (see
-[always-on-hosting.md](../docs/archive/always-on-hosting.md)). Build it from the
+[always-on-hosting.md](../../docs/archive/always-on-hosting.md)). Build it from the
 repository root, so the root `.dockerignore` applies:
 
 ```bash
-docker build -f server/Dockerfile -t icaro-room .
+docker build -f apps/room-server/Dockerfile -t icaro-room .
 ```
 
 Cloudflare Containers run `linux/amd64`; on an Apple Silicon Mac add
@@ -719,7 +719,7 @@ Cloudflare Containers run `linux/amd64`; on an Apple Silicon Mac add
 
 The image is the pinned `denoland/deno` Debian image (the Deno version in
 `.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`,
-`server/`, `src/` and `gamedata/` (code only, without its tests). Both stages copy `deno.lock`
+`apps/room-server/` and `src/` (code only, without its tests). Both stages copy `deno.lock`
 so `--frozen-lockfile` matches the lock (npm packages are `npm:` specifiers in
 `deno.json`). A first build stage runs `deno task fetch-data`
 (LibreQuake's pinned `full.zip`, refused if its SHA-256 differs), and the image
@@ -735,7 +735,7 @@ either. A room can only start on LibreQuake's maps. Building needs network
 access (the download).
 
 The entry point is `deno run` on
-`server/game_server.ts -pak /app/data/librequake/id1/pak0.pak`, as the
+`apps/room-server/game_server.ts -pak /app/data/librequake/id1/pak0.pak`, as the
 unprivileged `deno` user. Arguments after the image name are passed on to it
 (see [`game_server.ts` options](#game_serverts)) and replace the defaults,
 `-map start -cert /certs/cert.pem -key /certs/key.pem -wsport 4433 -wshost 0.0.0.0`.
@@ -765,7 +765,7 @@ the image; publishing it is a later step of the hosting plan.
 The lobby can require a
 [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) token to
 create a room, or join one hosted in a browser, against spam rooms and
-automated clients (`lobby/turnstile.ts`).
+automated clients (`apps/lobby/turnstile.ts`).
 It is off unless `TURNSTILE_SITEKEY` is set:
 
 | Variable              | Value                                                                                                                                                                                                                                                   |
@@ -783,7 +783,7 @@ prints the state at startup.
 When it is on:
 
 - A `LOBBY_CREATE` without a `turnstile` field gets `LOBBY_VERIFY` (`0x86`),
-  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/core/net/net_main.ts`,
+  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/net/net_main.ts`,
   `src/platform/browser/turnstile.ts`) shows the widget over the game and sends the request again
   with the token in `turnstile`. The lobby redeems it at Siteverify and creates
   the room only if Cloudflare reports success, the action `create_room` and one
@@ -793,14 +793,14 @@ When it is on:
 - `LOBBY_JOIN` for an expired 6-character room code no longer re-creates the
   room, since a join carries no token. The player gets "Room not found".
 - `LOBBY_HOST` (a room hosted in a browser) needs a token the same way. The
-  hosting tab (`src/platform/browser/net/net_rtclobby.ts`) shows the widget over its running game,
+  hosting tab (`src/platform/browser/net/rtc_lobby.ts`) shows the widget over its running game,
   then registers again with the token.
 - `LOBBY_JOIN` for a room hosted in a browser needs a token too (action
   `join_room`), checked again after Siteverify answers. The lobby then gives
   the joiner a renewal ticket with its TURN credentials; a reconnect that sends
   `{ "room": ..., "renew": <ticket> }` skips the widget (once per renewal
   interval, 40% of the credentials' lifetime), and `LOBBY_RENEW`
-  needs the ticket (`lobby/lobby_rtc.ts`).
+  needs the ticket (`apps/lobby/lobby_rtc.ts`).
 
 Listing rooms, and joining rooms hosted on a server, need no token. `Origin` is
 checked only to turn away other sites' pages in a browser; any other client can

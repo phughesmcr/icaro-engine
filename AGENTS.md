@@ -6,12 +6,12 @@ These rules are for work on the engine. Helping someone make their own game in a
 
 ## Migration in progress
 
-The engine is being restructured as decided in the [structure review](docs/design/structure-review-2026-12.md) and staged in the [migration plan](docs/design/structure-migration-plan.md), both on `agent/structure-review` ([phughesmcr/icaro-engine#1120](https://github.com/phughesmcr/icaro-engine/pull/1120)). Every migration PR names its gate:
+The engine is being restructured as decided in the [structure review](docs/design/structure-review-2026-12.md) and staged in the [migration plan](docs/design/structure-migration-plan.md). Every migration PR names its gate:
 
 - **Mechanical** (moves, renames, splits, toolchain, wiring): test outcomes and `tools/bench` checksums don't change, and the test count doesn't drop except for deleted features.
 - **Behaviour** (one `pmove`, the Icaro protocol, the entity store, the game API, separate realms): the content sweep (`docs/wiki/games.md`), the netplay baseline (`deno task netplay` against `docs/netplay-baseline-2026-12.md`), the browser smoke test, and the tests the PR names.
 
-Until the freeze lands, the layout rules below apply: `LAYERS` rows, `set_*` setters, TDZ across cycles, and renames only while `src/` is quiet.
+The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` with one folder per job (`sim`, `vm`, `game-api`, `server`, `client`, `host`, `fx`, `fs`, `console`, `ui`, `audio`, `net`, `render`, `platform`, `games`, `util`), `vendor/`, `content/base/`, `tools/` and `tests/`. `tools/layer_graph.js` assigns each file its layer (by folder; `LAYERS` rows for the exceptions). Until stage 2 wires explicitly, `set_*` setters and TDZ care across cycles still apply.
 
 ## Rules
 
@@ -20,16 +20,16 @@ Until the freeze lands, the layout rules below apply: `LAYERS` rows, `set_*` set
 - **Origin**: every `src/` file has a header line within its first 15 lines, `// Origin: Icaro` or `// Origin:` followed by the sources it ports, separated by `; `, each as engine and repository path (`WinQuake/sv_phys.c`); `deno task layers --origins` reports them.
 - **Layers**: `deno task layers` enforces the import direction, and its errors name the fix; the rows live in `tools/layer_graph.js`.
 - **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks. **#4**: no allocations in per-frame or per-call hot paths; pre-allocate module-level scratch buffers.
-- **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `server/deno.json` only sets compiler options and inherits that map.
-- **Tests**: `Deno.test` with `@std/assert` and `@std/testing`. A test goes in the test file of the module it covers (`src/<folder>/<module>.ts` → `tests/<folder>/<module>_test.js`), not in a new file per fix; start a file only for a module that has none. One file: `deno test --no-check --preload=tests/support/preload.js --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<folder>/<name>_test.js`. Exceptions and support rules: [tests/README.md](tests/README.md). Tests cover logic only; rendering, audio and touch need `icaro-browser-check`. Say if you didn't run one.
-- **Dev tools**: `src/app/dev/` is engine-side only; nothing the game or the servers run imports it. Benchmark checksums in `tools/bench/` change only when behaviour does.
+- **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `apps/room-server/deno.json` only sets compiler options and inherits that map.
+- **Tests**: `Deno.test` with `@std/assert` and `@std/testing`. A test goes in the test file of the module it covers, not in a new file per fix; a new file, for a module that has none, is `tests/<folder>/<module>_test.js` for `src/<folder>/<module>.ts` (older tests under `tests/` keep the pre-freeze folders, so find one with `rg` for the module's path). One file: `deno test --no-check --preload=tests/support/preload.js --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<folder>/<name>_test.js`. Exceptions and support rules: [tests/README.md](tests/README.md). Tests cover logic only; rendering, audio and touch need `icaro-browser-check`. Say if you didn't run one.
+- **Dev tools**: `apps/headless/dev/` is engine-side only; nothing the game or the servers run imports it. Benchmark checksums in `tools/bench/` change only when behaviour does.
 - **Untrusted input**: URL parameters use an explicit allowlist; remote `stuffcmd` is filtered and never saved.
 - Mission packs, state objects, module globals and import cycles: see [codebase](docs/wiki/codebase.md).
 
 ## Game data
 
 - Never commit a `.pak` (CI fails). Deploy only Icaro's two built paks, and in a fork its own game directory's.
-- Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `web/static/music/`. The exception is Quake's public-domain palette (`THIRD_PARTY.md`).
+- Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `apps/web/static/music/`. The exception is Quake's public-domain palette (`THIRD_PARTY.md`).
 - Never commit `base-render` previews. After a QuakeC change, commit `progs.dat` and `progs.sha256` together.
 - Layout, search order, flags and `icaro-module.txt`: [platform](docs/wiki/platform.md), [games](docs/wiki/games.md), [web](docs/wiki/web.md).
 

@@ -5,9 +5,9 @@ itself: its scrollback, notify lines and Tab completion.
 
 ## In the code
 
-- `src/core/console/`: `cmd*.ts` and `cbuf.ts` (commands), `cvar*.ts`,
-  `console*.ts` and `con_*.ts` (the console and its drawing).
-- `src/core/keys/`: the input line and key bindings.
+- `src/console/`: `cmd*.ts` and `cbuf.ts` (commands), `cvar*.ts`,
+  `console*.ts` (the console and its drawing).
+- `src/console/keys/`: the input line and key bindings.
 - Tests: `tests/core/console/`.
 
 ## References
@@ -50,7 +50,7 @@ behaviour). Sources: id (WinQuake/GLQuake), QS, IW, FTE. `if`, `serverinfo`,
 | Command | From | Status | Notes / PR |
 | --- | --- | --- | --- |
 | `cd` | id, QS | not planned | #1075; drives a CD drive. `music`, `music_loop`, `music_pause`, `music_resume`, `music_stop` and `music_jump` play the soundtrack, as in Ironwail, which has no `cd` either (`cd_audio.ts`) |
-| `ban` | id | not planned | #1075; id builds `NET_Ban_f` only with `BAN_TEST`. A client's `ban` line passes the server's filter as it did in id (`sv_user.ts`) |
+| `ban` | id | not planned | #1075; id builds `NET_Ban_f` only with `BAN_TEST`. A client's `ban` line passes the server's filter as it did in id (`player.ts`) |
 | `vid_describecurrentmode`, `vid_describemode`, `vid_describemodes`, `vid_forcemode`, `vid_nummodes`, `vid_testmode`, `vid_unlock` | id, IW | not planned | #1075; list or set a video mode. A browser has none |
 | `joyadvancedupdate` | id | not planned | #1075; Windows joystick set-up. `joy_*` cvars and the Gamepad API cover it |
 | `test`, `test2` | id | not planned | #1075; debug stubs |

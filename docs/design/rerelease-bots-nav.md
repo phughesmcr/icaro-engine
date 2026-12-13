@@ -143,7 +143,7 @@ Loading for a map (PR 2, `src/server/nav_graph.ts`):
   the map's `.bsp` came from, as Quakespasm-Spiked takes a `.lit`
   (`Mod_LoadLighting`). Without that rule, dopa's, mg1's, mg3's and rogue's
   own `start.bsp` would get id1's `start.nav`, which is for another map.
-- `.nav` is already a deferred extension (`pak_readers.ts`): the browser
+- `.nav` is already a deferred extension (`readers.ts`): the browser
   fetches it only on demand. `PakFs.ensureFile` fetches it with
   `maps/<map>.bsp`, as it does `.lit` and `.ent`, so the server finds it
   synchronously at spawn, in the page or a Worker. The dedicated server reads
@@ -230,7 +230,7 @@ are unchanged.
 The engine today assumes an active client has a connection. PR 4 must handle
 each of these:
 
-- `svRunClients` (`sv_user.ts`) reads a packet first, which drops a bot at
+- `svRunClients` (`player.ts`) reads a packet first, which drops a bot at
   once: bots take a branch that builds their usercmd instead.
 - `svSendClientMessages`, `svChokeClient`, `svClientDatagramSize`, the
   unreliable send and `svSendNop` (`sv_main.ts`) dereference or fail on the

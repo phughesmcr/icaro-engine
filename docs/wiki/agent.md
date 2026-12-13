@@ -5,14 +5,14 @@ for building the engine itself. All of it is Icaro's own.
 
 ## In the code
 
-- `src/core/agent/`: the API (`agent.ts` re-exports it), macros, the walk
-  graph, the `rl` tier.
+- `apps/headless/agent/`: the API (`api.ts`), macros, the walk graph, the `rl`
+  tier.
 - `apps/headless/host.ts`: the game under Deno with no rendering.
 - `apps/headless/agent_mcp.ts` and `agent_mcp_http.ts`: the MCP server.
 - `apps/web/src/webmcp.ts`; `tools/agent/` (Gymnasium, nav builder).
-- `src/app/dev/` and `tools/dev/`: the developer tools.
-- Tests: `tests/core/agent/`, `tests/app/dev/`, `server/tests/`,
-  `tools/tests/`.
+- `apps/headless/dev/` and `tools/dev/`: the developer tools.
+- Tests: `tests/core/agent/`, `tests/app/dev/`, `apps/headless/tests/`,
+  `apps/room-server/tests/`, `tools/tests/`.
 
 ## Features
 

@@ -41,7 +41,7 @@ cvar `cl_nqpmove` (`src/client/predict/cl_pred.ts:106`, default `"1"`) picks it.
 
 The server runs each command through `svRunCmd`
 (`src/server/player.ts:768`): `svApplyMove`, then per step
-`svClientThink` (`sv_user.ts:526`) and `svPhysicsClient`
+`svClientThink` (`player.ts:526`) and `svPhysicsClient`
 (`src/server/sv_phys.ts:1222`). Neither calls `playerMove`, and the
 server looks up neither override function.
 
@@ -187,7 +187,7 @@ Every QuakeC call is followed by the checks that exist today
 (`client.active`, `ent.free`).
 
 `svRunCmd`'s antilag window (`svAntilagBegin` / `svAntilagEnd`,
-`sv_user.ts:797`) still wraps all of a move's steps, so a weapon fired from a
+`player.ts:797`) still wraps all of a move's steps, so a weapon fired from a
 think frame in step 9 is rewound as today. It rewinds QuakeC's traces only, not
 the physents.
 
@@ -308,7 +308,7 @@ commands of a message (`1641-1657`).
   overrides.
 - It sees the last step's `frametime` and buttons. Weapons fire there, so it
   runs inside `svAntilagBegin` / `svAntilagEnd` with the last move's view time
-  (today opened per move, `sv_user.ts:797`, `svRunCmd`).
+  (today opened per move, `player.ts:797`, `svRunCmd`).
 - As in QW: of two impulses in one packet the last wins, an attack pressed and
   released in an earlier move of the packet is missed, and a landing and jump
   inside one packet skips id1's landing check.
@@ -323,7 +323,7 @@ commands of a message (`1641-1657`).
   `angles[1]` today and the client's `ladderAheadOfPlayer` (`pmove.ts:2127`)
   takes a yaw, so the pmove step passes both the same one.
 - **Split length.** The server halves above 100 ms in float
-  (`sv_user.ts:785-788`, `svRunCmd`); the client's QW path halves above 50 ms
+  (`player.ts:785-788`, `svRunCmd`); the client's QW path halves above 50 ms
   with `Math.floor` (`cl_pred.ts:1593-1603`, `clPredictUsercmd`). Both use the server's rule, from one
   function.
 - **Jump held on the client.** The QW path stores `cmd.buttons`
@@ -332,7 +332,7 @@ commands of a message (`1641-1657`).
   including after jump and water jump.
 - **Teleporter lock.** NetQuake ignores backward movement while
   `sv.time < teleport_time` (`WinQuake/sv_user.c` `SV_AirMove`,
-  `sv_user.ts:489`, `svAirMove`). `playerMove` does the same outside water and ladders while
+  `player.ts:489`, `svAirMove`). `playerMove` does the same outside water and ladders while
   `teleporttime > 0`. The wire already carries it: `PF_TELEPORT`, a byte in
   10 ms units (`sv_main.ts:2390`, `svWritePlayersToClient`;
   `cl_parse.ts:2061-2063`, `clParsePlayerInfo`), read into
@@ -446,7 +446,7 @@ The server has none of this today. It must add:
 - the SSQC `input_*` globals (`input_timelength`, `input_angles`,
   `input_movevalues`, `input_buttons`, `input_impulse`, `input_sequence`,
   `input_servertime`), looked up at load and set per step (QSS
-  `sv_user.c:573-598`). Only CSQC has them (`cl_csqc_input.ts`);
+  `sv_user.c:573-598`). Only CSQC has them (`input.ts`);
 - the SSQC `runstandardplayerphysics` builtin (#347), for any edict, bots
   included. It runs the same physent build, `playerMove` and write-back, then
   links and impacts, as QSS's `PF_both_pmove`. Where it keeps state depends on
@@ -472,7 +472,7 @@ which is what those engines ask of mods. Lerping them all would be worse.
 
 `SV_PlayerPhysics` needs no builtin: set the `input_*` globals and call it in
 place of `svClientThink`'s whole body (FTE `9993-9998`), including from
-`svRunClients` for a client with no move yet (`sv_user.ts:1205`).
+`svRunClients` for a client with no move yet (`player.ts:1205`).
 
 `pr_no_playerphysics`, FTE's name (`pr_cmds.c:78-82`), default `0`: at `1` the
 engine does not look up `SV_PlayerPhysics`, so the progs gets pmove and
@@ -594,10 +594,10 @@ version already gets (`cl_parse.ts:739-742`, `clParseServerInfo`). The demo
 reader keeps the three readers (`cl_parse.ts:3454` on, `clReaderNetquake`
 first) and the FTE extension words a demo may start with (`723-736`).
 
-The server has no 15/666/999 send path; the FitzQuake comments in `sv_send.ts`
+The server has no 15/666/999 send path; the FitzQuake comments in `messages.ts`
 describe fields Icaro always writes.
 
-The old constants stay in `common/protocol_defs.ts`: `prExtensionGateOpen`
+The old constants stay in `src/net/protocol/protocol_defs.ts`: `prExtensionGateOpen`
 (`src/vm/pr_builtins.ts:636-639`) needs them, since a demo can set the
 client VM's protocol to an old number, `svProtocolF`
 (`src/server/sv_main.ts:375`) names them, and the demo readers import
