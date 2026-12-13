@@ -195,6 +195,16 @@
     "reason": "One lobby core, with the Durable Object adapter beside it."
   },
   {
+    "from": "server/room_process_manager.ts",
+    "to": "apps/lobby/room_process_manager.ts",
+    "reason": "Spawns and watches room processes. Only the lobby imports it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path."
+  },
+  {
+    "from": "server/tests/fixtures/fake_room_server.sh",
+    "to": "apps/lobby/tests/fixtures/fake_room_server.sh",
+    "reason": "The room process manager test's stand-in for a room server."
+  },
+  {
     "from": "lobby/tests/gate_test.js",
     "to": "apps/lobby/tests/gate_test.js",
     "reason": "One lobby core, with the Durable Object adapter beside it."
@@ -213,6 +223,11 @@
     "from": "lobby/tests/lobby_server_test.js",
     "to": "apps/lobby/tests/lobby_server_test.js",
     "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "server/tests/room_process_manager_test.js",
+    "to": "apps/lobby/tests/room_process_manager_test.js",
+    "reason": "The test of the lobby's room process manager."
   },
   {
     "from": "lobby/tests/turnstile_test.js",
@@ -295,11 +310,6 @@
     "reason": "The Deno room host."
   },
   {
-    "from": "server/tests/fixtures/fake_room_server.sh",
-    "to": "apps/room-server/tests/fixtures/fake_room_server.sh",
-    "reason": "The Deno room host."
-  },
-  {
     "from": "server/tests/game_server_args_test.js",
     "to": "apps/room-server/tests/game_server_args_test.js",
     "reason": "The Deno room host."
@@ -320,8 +330,8 @@
     "reason": "The Deno room host."
   },
   {
-    "from": "server/tests/room_process_manager_test.js",
-    "to": "apps/room-server/tests/room_process_manager_test.js",
+    "from": "server/tests/room_status_test.js",
+    "to": "apps/room-server/tests/room_status_test.js",
     "reason": "The Deno room host."
   },
   {
@@ -780,11 +790,6 @@
     "reason": "The mixer. The WebAudio device stays in platform/browser."
   },
   {
-    "from": "src/core/sound/snd_mem.ts",
-    "to": "src/audio/memory.ts",
-    "reason": "The mixer. The WebAudio device stays in platform/browser."
-  },
-  {
     "from": "src/core/sound/snd_dma.ts",
     "to": "src/audio/output.ts",
     "reason": "The mixer. The WebAudio device stays in platform/browser."
@@ -792,6 +797,11 @@
   {
     "from": "src/core/sound/snd_reverb.ts",
     "to": "src/audio/reverb.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_mem.ts",
+    "to": "src/audio/sample_cache.ts",
     "reason": "The mixer. The WebAudio device stays in platform/browser."
   },
   {
@@ -824,6 +834,11 @@
     "from": "src/core/client/cl_host.ts",
     "to": "src/client/client_setup.ts",
     "reason": "Client bring-up. It builds the ClientHost the entry point passes to the host. The port it fills is server/client_port.ts, which the room server reads."
+  },
+  {
+    "from": "src/core/client/cl_state.ts",
+    "to": "src/client/client_state.ts",
+    "reason": "The client session."
   },
   {
     "from": "src/core/client/cl_csqc_audio.ts",
@@ -999,11 +1014,6 @@
     "reason": "The client session."
   },
   {
-    "from": "src/core/client/cl_state.ts",
-    "to": "src/client/shared_state.ts",
-    "reason": "The client session."
-  },
-  {
     "from": "src/core/client/cl_slots.ts",
     "to": "src/client/slots.ts",
     "reason": "The client session."
@@ -1079,6 +1089,11 @@
     "reason": "Commands, cvars and the console buffer."
   },
   {
+    "from": "src/core/console/con_state.ts",
+    "to": "src/console/console_state.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
     "from": "src/core/console/console_system.ts",
     "to": "src/console/console_system.ts",
     "reason": "Commands, cvars and the console buffer."
@@ -1119,6 +1134,11 @@
     "reason": "Key bindings. They sit with the console."
   },
   {
+    "from": "src/core/keys/key_state.ts",
+    "to": "src/console/keys/key_state.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
     "from": "src/core/keys/keys.ts",
     "to": "src/console/keys/keys.ts",
     "reason": "Key bindings. They sit with the console."
@@ -1131,11 +1151,6 @@
   {
     "from": "src/core/keys/key_qc.ts",
     "to": "src/console/keys/qc.ts",
-    "reason": "Key bindings. They sit with the console."
-  },
-  {
-    "from": "src/core/keys/key_state.ts",
-    "to": "src/console/keys/state.ts",
     "reason": "Key bindings. They sit with the console."
   },
   {
@@ -1174,11 +1189,6 @@
     "reason": "Commands, cvars and the console buffer."
   },
   {
-    "from": "src/core/console/con_state.ts",
-    "to": "src/console/state.ts",
-    "reason": "Commands, cvars and the console buffer."
-  },
-  {
     "from": "src/core/console/con_tab.ts",
     "to": "src/console/tab_complete.ts",
     "reason": "Commands, cvars and the console buffer."
@@ -1190,7 +1200,7 @@
   },
   {
     "from": "src/core/pak/pak.ts",
-    "to": "src/fs/load.ts",
+    "to": "src/fs/game_files.ts",
     "reason": "The COM_ load API (comLoadFile and the default file system). pak_format.ts is the bytes; virtual_fs.ts is the search path."
   },
   {
@@ -1429,6 +1439,11 @@
     "reason": "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/."
   },
   {
+    "from": "src/core/host/host_state.ts",
+    "to": "src/host/host_state.ts",
+    "reason": "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/."
+  },
+  {
     "from": "src/core/host/local_client.ts",
     "to": "src/host/local_player.ts",
     "reason": "The player at this machine, as the server sees them. A port both sides use."
@@ -1457,11 +1472,6 @@
     "from": "src/core/host/server_context.ts",
     "to": "src/host/services.ts",
     "reason": "The server state and services the VM, the world and model loading reach for. In host/ so none of them imports server/."
-  },
-  {
-    "from": "src/core/host/host_state.ts",
-    "to": "src/host/state.ts",
-    "reason": "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/."
   },
   {
     "from": "src/platform/net/net_channel.ts",
@@ -1528,6 +1538,16 @@
     "from": "src/core/common/protocol_defs.ts",
     "to": "src/net/protocol/protocol_defs.ts",
     "reason": "Protocol numbers shared by the client, the room and the lobby. The review's net/protocol/."
+  },
+  {
+    "from": "server/room_config.ts",
+    "to": "src/net/protocol/room_config.ts",
+    "reason": "Room limits, validation and join codes: what a room request may say. The room server and both lobbies read it, and it uses no Deno API, so it sits with the lobby's wire types. It keeps the app layer, since Room_IsRogue names a mission pack."
+  },
+  {
+    "from": "server/room_status.ts",
+    "to": "src/net/protocol/room_status.ts",
+    "reason": "The status line between a room process and the lobby that spawned it. Both ends read it, so neither app owns it."
   },
   {
     "from": "src/core/common/sizebuf.ts",
@@ -1713,7 +1733,7 @@
   {
     "from": "server/client_address.ts",
     "to": "src/platform/deno/client_address.ts",
-    "reason": "The client's address behind a proxy. The room server and the lobby both use it, so it is Deno platform code."
+    "reason": "The client's address behind a proxy, for the two Deno WebSocket servers: the lobby and the game driver."
   },
   {
     "from": "gamedata/console_log.ts",
@@ -1741,39 +1761,24 @@
     "reason": "QUIC listening. The room server and the lobby both use it."
   },
   {
-    "from": "server/room_config.ts",
-    "to": "src/platform/deno/room_config.ts",
-    "reason": "Room limits, validation and join codes, shared by the room server and both lobbies."
-  },
-  {
-    "from": "server/room_process_manager.ts",
-    "to": "src/platform/deno/room_process_manager.ts",
-    "reason": "Spawns room processes and formats their status lines. The lobby and the room server both use it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path."
-  },
-  {
     "from": "gamedata/serve_files.ts",
     "to": "src/platform/deno/serve_files.ts",
     "reason": "The Deno file API. Apps import it. This is the platform/deno/ the tree was missing."
   },
   {
-    "from": "server/session_slots.ts",
-    "to": "src/platform/deno/session_slots.ts",
-    "reason": "Per-address session limits, shared by the room server and the lobby."
-  },
-  {
     "from": "src/platform/librequake_release.ts",
     "to": "src/platform/librequake_release.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "The pinned LibreQuake release. The browser installer and tools/fetch_data.js on Deno share it."
   },
   {
     "from": "src/platform/pak_prefetch.ts",
     "to": "src/platform/pak_prefetch.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "Icaro's pak URLs and download progress. fs/, the page and the entry point read it, and fs/ may not import browser/."
   },
   {
     "from": "src/platform/perf_marks.ts",
     "to": "src/platform/perf_marks.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "Load-phase marks. The client, the server, the renderer and the entry point set them."
   },
   {
     "from": "src/platform/ports/aim_assist.ts",
@@ -1853,27 +1858,32 @@
   {
     "from": "src/platform/save_names.ts",
     "to": "src/platform/save_names.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "The names saved games are stored under. The host commands write them and the browser exports and imports them."
+  },
+  {
+    "from": "server/session_slots.ts",
+    "to": "src/platform/session_slots.ts",
+    "reason": "Per-address connection caps. It uses no Deno API, so it is not in deno/. The lobby and the game drivers both count with it, and a driver may import platform/ but not core."
   },
   {
     "from": "src/platform/sys.ts",
     "to": "src/platform/sys.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "The system port (sys.h) that both drivers fill, imported by every layer. It stays at the platform root, above browser/ and deno/."
   },
   {
     "from": "src/platform/trust.ts",
     "to": "src/platform/trust.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "The trust flags of commands and cvars. It imports nothing, so every layer may use it."
   },
   {
     "from": "src/platform/vid_state.ts",
     "to": "src/platform/vid_state.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "Video, WebXR and context-loss state and its driver port. The renderer, the client and the drivers read it, so it is no one driver's."
   },
   {
     "from": "src/platform/zipjs.d.ts",
     "to": "src/platform/zipjs.d.ts",
-    "reason": "Shared by the browser and Deno. The target tree has no third platform folder."
+    "reason": "Types for the zip.js calls in librequake_release.ts. It goes with it."
   },
   {
     "from": "src/render/three_batched_mesh.ts",
@@ -2032,6 +2042,11 @@
     "reason": "The Three.js backend."
   },
   {
+    "from": "src/render/r_state.ts",
+    "to": "src/render/render_state.ts",
+    "reason": "The Three.js backend."
+  },
+  {
     "from": "src/render/three_renderer.ts",
     "to": "src/render/renderer.ts",
     "reason": "The Three.js backend."
@@ -2044,11 +2059,6 @@
   {
     "from": "src/render/gl_screenwarp.ts",
     "to": "src/render/screen_warp.ts",
-    "reason": "The Three.js backend."
-  },
-  {
-    "from": "src/render/r_state.ts",
-    "to": "src/render/shared_state.ts",
     "reason": "The Three.js backend."
   },
   {
@@ -2438,6 +2448,11 @@
     "reason": "The menu toolkit. A game draws with it; it does not own it."
   },
   {
+    "from": "src/games/shared/menu/menu_state.ts",
+    "to": "src/ui/menu/menu_state.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
     "from": "src/games/shared/menu/menu_multiplayer.ts",
     "to": "src/ui/menu/multiplayer.ts",
     "reason": "The menu toolkit. A game draws with it; it does not own it."
@@ -2460,11 +2475,6 @@
   {
     "from": "src/games/shared/menu/menu_setup.ts",
     "to": "src/ui/menu/setup.ts",
-    "reason": "The menu toolkit. A game draws with it; it does not own it."
-  },
-  {
-    "from": "src/games/shared/menu/menu_state.ts",
-    "to": "src/ui/menu/state.ts",
     "reason": "The menu toolkit. A game draws with it; it does not own it."
   },
   {
@@ -2513,6 +2523,11 @@
     "reason": "QuakeC file builtins (fopen and the rest). They read like file-system code and they are VM builtins, so vm/builtins/ rather than server/files.ts."
   },
   {
+    "from": "src/core/progs/pr_mem.ts",
+    "to": "src/vm/builtins/memory.ts",
+    "reason": "FTE's memory builtins (memalloc and the rest)."
+  },
+  {
     "from": "src/core/server/pr_search.ts",
     "to": "src/vm/builtins/search.ts",
     "reason": "QuakeC search builtins (search_begin, whichpack). They read like file-system code and they are VM builtins, so vm/builtins/ rather than server/search.ts."
@@ -2543,11 +2558,6 @@
     "reason": "The QuakeC VM. It imports no server code."
   },
   {
-    "from": "src/core/progs/pr_mem.ts",
-    "to": "src/vm/memory.ts",
-    "reason": "The QuakeC VM. It imports no server code."
-  },
-  {
     "from": "src/core/progs/pr_comp.ts",
     "to": "src/vm/opcodes.ts",
     "reason": "The QuakeC VM. It imports no server code."
@@ -2562,11 +2572,6 @@
     "to": "src/vm/pr_builtins.ts",
     "reason": "VM builtins of several kinds. The name is provisional.",
     "provisional": true
-  },
-  {
-    "from": "src/core/progs/pr_print.ts",
-    "to": "src/vm/print.ts",
-    "reason": "The QuakeC VM. It imports no server code."
   },
   {
     "from": "src/core/server/progdefs.ts",
@@ -2589,13 +2594,13 @@
     "reason": "The QuakeC VM. It imports no server code."
   },
   {
-    "from": "src/core/progs/pr_common.ts",
-    "to": "src/vm/shared_builtins.ts",
+    "from": "src/core/progs/pr_sprintf.ts",
+    "to": "src/vm/qc_sprintf.ts",
     "reason": "The QuakeC VM. It imports no server code."
   },
   {
-    "from": "src/core/progs/pr_sprintf.ts",
-    "to": "src/vm/sprintf.ts",
+    "from": "src/core/progs/pr_common.ts",
+    "to": "src/vm/shared_builtins.ts",
     "reason": "The QuakeC VM. It imports no server code."
   },
   {
@@ -2606,6 +2611,11 @@
   {
     "from": "src/core/progs/pr_thread.ts",
     "to": "src/vm/thread.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_print.ts",
+    "to": "src/vm/value_print.ts",
     "reason": "The QuakeC VM. It imports no server code."
   },
   {

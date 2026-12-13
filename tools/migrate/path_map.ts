@@ -409,9 +409,15 @@ const DEST: Record<string, string> = {
   "src/app/server_worker_protocol.ts": "src/host/server_worker_protocol.ts",
   "server/client_address.ts": "src/platform/deno/client_address.ts",
   "server/quic_listen.ts": "src/platform/deno/quic_listen.ts",
-  "server/room_config.ts": "src/platform/deno/room_config.ts",
-  "server/room_process_manager.ts": "src/platform/deno/room_process_manager.ts",
-  "server/session_slots.ts": "src/platform/deno/session_slots.ts",
+  "server/room_config.ts": "src/net/protocol/room_config.ts",
+  "server/room_process_manager.ts": "apps/lobby/room_process_manager.ts",
+  "server/session_slots.ts": "src/platform/session_slots.ts",
+  "server/room_status.ts": "src/net/protocol/room_status.ts",
+  "server/tests/room_process_manager_test.js":
+    "apps/lobby/tests/room_process_manager_test.js",
+  "server/tests/fixtures/fake_room_server.sh":
+    "apps/lobby/tests/fixtures/fake_room_server.sh",
+  "src/core/progs/pr_mem.ts": "src/vm/builtins/memory.ts",
 };
 
 const REASON: Record<string, string> = {
@@ -446,15 +452,15 @@ const REASON: Record<string, string> = {
   "src/app/server_worker_protocol.ts":
     "The messages between the page and the server worker. It goes with the link.",
   "server/client_address.ts":
-    "The client's address behind a proxy. The room server and the lobby both use it, so it is Deno platform code.",
+    "The client's address behind a proxy, for the two Deno WebSocket servers: the lobby and the game driver.",
   "server/quic_listen.ts":
     "QUIC listening. The room server and the lobby both use it.",
   "server/room_config.ts":
-    "Room limits, validation and join codes, shared by the room server and both lobbies.",
+    "Room limits, validation and join codes: what a room request may say. The room server and both lobbies read it, and it uses no Deno API, so it sits with the lobby's wire types. It keeps the app layer, since Room_IsRogue names a mission pack.",
   "server/room_process_manager.ts":
-    "Spawns room processes and formats their status lines. The lobby and the room server both use it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path.",
+    "Spawns and watches room processes. Only the lobby imports it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path.",
   "server/session_slots.ts":
-    "Per-address session limits, shared by the room server and the lobby.",
+    "Per-address connection caps. It uses no Deno API, so it is not in deno/. The lobby and the game drivers both count with it, and a driver may import platform/ but not core.",
   "src/core/client/cl_host.ts":
     "Client bring-up. It builds the ClientHost the entry point passes to the host. The port it fills is server/client_port.ts, which the room server reads.",
   "src/core/client/cl_demo.ts":
@@ -579,13 +585,36 @@ const REASON: Record<string, string> = {
   "src/render/gl_skel.ts":
     "GPU skinning for skeletal models. Not sim/model/skeleton.ts, which is the mesh data and imports no three.",
   "server/net_server_accept.ts": "Accepts an incoming room connection.",
+  "server/room_status.ts":
+    "The status line between a room process and the lobby that spawned it. Both ends read it, so neither app owns it.",
+  "server/tests/room_process_manager_test.js":
+    "The test of the lobby's room process manager.",
+  "server/tests/fixtures/fake_room_server.sh":
+    "The room process manager test's stand-in for a room server.",
+  "src/core/progs/pr_mem.ts": "FTE's memory builtins (memalloc and the rest).",
+  "src/platform/sys.ts":
+    "The system port (sys.h) that both drivers fill, imported by every layer. It stays at the platform root, above browser/ and deno/.",
+  "src/platform/trust.ts":
+    "The trust flags of commands and cvars. It imports nothing, so every layer may use it.",
+  "src/platform/vid_state.ts":
+    "Video, WebXR and context-loss state and its driver port. The renderer, the client and the drivers read it, so it is no one driver's.",
+  "src/platform/save_names.ts":
+    "The names saved games are stored under. The host commands write them and the browser exports and imports them.",
+  "src/platform/perf_marks.ts":
+    "Load-phase marks. The client, the server, the renderer and the entry point set them.",
+  "src/platform/pak_prefetch.ts":
+    "Icaro's pak URLs and download progress. fs/, the page and the entry point read it, and fs/ may not import browser/.",
+  "src/platform/librequake_release.ts":
+    "The pinned LibreQuake release. The browser installer and tools/fetch_data.js on Deno share it.",
+  "src/platform/zipjs.d.ts":
+    "Types for the zip.js calls in librequake_release.ts. It goes with it.",
 };
 
 /** Basename replacements where dropping a prefix is the wrong job name. */
 const NAME: Record<string, string> = {
   "src/core/client/pmove.ts": "pmove.ts",
   "src/core/client/client.ts": "session.ts",
-  "src/core/client/cl_state.ts": "shared_state.ts",
+  "src/core/client/cl_state.ts": "client_state.ts",
   "src/core/client/cl_shared.ts": "cvars.ts",
   "src/core/client/cl_slots.ts": "slots.ts",
   "src/core/client/cl_csqc_common.ts": "shared.ts",
@@ -601,7 +630,7 @@ const NAME: Record<string, string> = {
   "src/core/client/part_script.ts": "particle_script.ts",
   "src/core/client/part_type.ts": "particle_type.ts",
   "src/core/sound/snd_dma.ts": "output.ts",
-  "src/core/sound/snd_mem.ts": "memory.ts",
+  "src/core/sound/snd_mem.ts": "sample_cache.ts",
   "src/core/sound/sound.ts": "channels.ts",
   "src/core/server/sv_user.ts": "player.ts",
   "src/core/server/sv_move.ts": "monster_move.ts",
@@ -611,7 +640,7 @@ const NAME: Record<string, string> = {
   "src/core/draw/scr_state.ts": "screen_state.ts",
   "src/core/console/con_tab.ts": "tab_complete.ts",
   "src/core/console/con_draw.ts": "console_draw.ts",
-  "src/core/pak/pak.ts": "load.ts",
+  "src/core/pak/pak.ts": "game_files.ts",
   "src/core/pak/pak_fs.ts": "virtual_fs.ts",
   "src/core/pak/pak_format.ts": "pak_format.ts",
   "src/core/model/model.ts": "load.ts",
@@ -621,7 +650,6 @@ const NAME: Record<string, string> = {
   "src/core/progs/pr_common.ts": "shared_builtins.ts",
   "src/core/progs/pr_comp.ts": "opcodes.ts",
   "src/core/progs/pr_file.ts": "progs_load.ts",
-  "src/core/progs/pr_mem.ts": "memory.ts",
   "src/core/progs/pr_strbuf.ts": "string_buffer.ts",
   "src/core/host/server_context.ts": "services.ts",
   "src/core/host/client_host.ts": "client_port.ts",
@@ -661,7 +689,7 @@ const NAME: Record<string, string> = {
   "src/render/gl_draw2d.ts": "draw2d_pass.ts",
   "src/render/gl_scenepoly.ts": "scene_poly_draw.ts",
   "src/render/glquake.ts": "definitions.ts",
-  "src/render/r_state.ts": "shared_state.ts",
+  "src/render/r_state.ts": "render_state.ts",
   "src/render/anorm_dots.ts": "normal_dots.ts",
   "src/render/three_renderer.ts": "renderer.ts",
   "src/render/three_batched_mesh.ts": "batched_mesh.ts",
@@ -685,6 +713,12 @@ const NAME: Record<string, string> = {
   "server/net_server_accept.ts": "connection_accept.ts",
   "server/net_websocket_server.ts": "websocket_server.ts",
   "server/net_webtransport_server.ts": "webtransport_server.ts",
+  "src/core/keys/key_state.ts": "key_state.ts",
+  "src/core/console/con_state.ts": "console_state.ts",
+  "src/core/host/host_state.ts": "host_state.ts",
+  "src/games/shared/menu/menu_state.ts": "menu_state.ts",
+  "src/core/progs/pr_print.ts": "value_print.ts",
+  "src/core/progs/pr_sprintf.ts": "qc_sprintf.ts",
 };
 
 const ROOTS = ["src", "server", "lobby", "web", "gamedata", "base"];
