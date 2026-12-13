@@ -22,7 +22,7 @@
     "libopenmpt": "./vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
     "nipplejs": "./vendor/nipplejs-1.0.4/index.mjs",
     "playwright": "npm:playwright@1.65.1",
-    "vite": "npm:vite@8.4.0"
+    "vite": "npm:vite@8.4.2"
   },
   "exclude": [
     "vite.config.ts",
