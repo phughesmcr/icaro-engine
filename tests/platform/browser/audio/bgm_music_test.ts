@@ -15,6 +15,10 @@ const bgm_tracker = await import(
   "../../../../src/platform/browser/audio/bgm_tracker.ts"
 );
 const snd_dma = await import("../../../../src/audio/output.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../../src/wire/server.ts"
+);
+wireServerPorts({ ...noClientPorts, audio: snd_dma.audioOutputPorts });
 import { soundState } from "../../../../src/audio/output.ts";
 const pak = await import("../../../../src/fs/game_files.ts");
 const { umxFindMusic, umxGetFCI } = await import(

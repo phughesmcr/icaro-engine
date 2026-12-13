@@ -241,7 +241,7 @@ registered and never read, as is the userdata driver's `openStore`.
 | --- | --- | --- |
 | `browser/csprogs_cache` | `get`, `put` | `client/net/csprogs_download` |
 
-#### `_userdataDriver` (`storageRegisterUserdata`)
+#### `_userdataDriver` (`userdataInstall`)
 
 | Provider | Members | Read by |
 | --- | --- | --- |
@@ -439,7 +439,8 @@ Tests and `tools/bench` still have to match, but they miss most of this:
    - It first imports the record modules alone and copies each record: the
      defaults. None of them pulls in a provider today.
    - It then imports what the root imports (not the root, whose own body would
-     start it), calls the root's compose (`composePage`, `composeWorker`,
+     start it), calls the root's compose (`composePagePorts` and `composePage`,
+     `composeWorker`,
      `composeRoomServer`, `composeHeadless`; `main` and `intro` have none;
      `netplay` is `composeHeadless` with the join menu, as an entry that has it
      passes) and

@@ -13,8 +13,8 @@
  */
 
 import {
+  type AudioDriver,
   audioPort,
-  audioRegisterDriver,
   type PakFileRead,
 } from "../../ports/audio_port.ts";
 import type { CvarDesc } from "../../vid_state.ts";
@@ -1016,9 +1016,10 @@ export function cdAudioShutdown(): void {
   initialized = false;
 }
 
-audioRegisterDriver({
+/** The music driver, for a page's wiring. */
+export const cdAudioDriver: AudioDriver = {
   play: cdAudioPlay,
   pause: cdAudioPause,
   resume: cdAudioResume,
   stop: bgmStop,
-});
+};

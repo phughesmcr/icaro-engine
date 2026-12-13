@@ -23,7 +23,7 @@ const { modFindName } = await import(
   "../../src/sim/model/known.ts"
 );
 const { sv } = await import("../../src/host/server_defs.ts");
-const { audioRegisterDriver } = await import(
+const { audioDriverInstall } = await import(
   "../../src/platform/ports/audio_port.ts"
 );
 const { cls, cl, clEntities } = await import(
@@ -785,7 +785,7 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
 Deno.test("CL_Disconnect stops the music (QuakeSpasm CL_Disconnect)", () => {
   let stops = 0;
   const state = cls.state;
-  audioRegisterDriver({
+  audioDriverInstall({
     play() {},
     pause() {},
     resume() {},

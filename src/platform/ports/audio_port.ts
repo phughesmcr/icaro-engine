@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 /**
- * Target-neutral music port. The core's sound, command, cvar and pak functions
- * register into audioPort; the browser's music driver (cd_audio.ts) calls them
- * there and registers itself, so cl_parse.ts never imports browser code.
+ * Target-neutral music port. The realm's wiring (src/wire/) installs the core's
+ * sound, command, cvar and pak functions on audioPort and the browser's music
+ * driver (cd_audio.ts), which calls them there, so cl_parse.ts never imports
+ * browser code.
  * in_web.ts reads the sound levels for gamepad rumble here too.
  *
  * Origin: Icaro
@@ -40,7 +41,7 @@ export interface UMXMusic {
 /** Reads one pak entry into its own buffer */
 export type PakFileRead = () => Promise<Uint8Array<ArrayBuffer>>;
 
-interface AudioPort {
+export interface AudioPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
   cmdAddCommand: (name: string, fn: () => void) => void;
@@ -72,19 +73,20 @@ interface AudioPort {
  * What the client asks of the music driver. Its start-up, update and shutdown
  * are the host's (ClientPlatform, client_setup.ts).
  */
-interface AudioDriver {
+export interface AudioDriver {
   readonly play: (track: number, looping: boolean) => void;
   readonly pause: () => void;
   readonly resume: () => void;
   readonly stop: () => void;
 }
 
-/** game_files.ts's part of the port */
-type AudioPakHooks = Pick<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
-/** output.ts's part: all the rest */
-type AudioSoundHooks = Omit<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
+/** output.ts's part of the port: all but game_files.ts's two */
+export type AudioSoundPort = Omit<
+  AudioPort,
+  "gameDirPakFile" | "gameDirHasLoose"
+>;
 
-export const audioPort: AudioPort = {
+export const audioDefaults: Readonly<AudioPort> = Object.freeze({
   conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   conDPrintf: (_fmt: string, ..._args: unknown[]) => {},
   cmdAddCommand: (_name: string, _fn: () => void) => {},
@@ -104,13 +106,13 @@ export const audioPort: AudioPort = {
   getHiFreqLevel: () => 0,
   getLoFreqLevel: () => 0,
   umxFindMusic: (_bytes: Uint8Array) => null,
-};
+});
 
-/** Fills in one module's part of the port, as that module loads */
-export function audioRegisterPort(
-  hooks: AudioSoundHooks | AudioPakHooks,
-): void {
-  Object.assign(audioPort, hooks);
+export const audioPort: AudioPort = { ...audioDefaults };
+
+/** Installs the whole port. */
+export function audioInstall(port: AudioPort): void {
+  Object.assign(audioPort, port);
 }
 
 /** null without a music driver (a headless client) */
@@ -121,7 +123,8 @@ export function audioDriverRecord(): Readonly<AudioDriver> | null {
   return driver;
 }
 
-export function audioRegisterDriver(music: AudioDriver): void {
+/** Installs the music driver, or null for none. */
+export function audioDriverInstall(music: AudioDriver | null): void {
   driver = music;
 }
 

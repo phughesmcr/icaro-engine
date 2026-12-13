@@ -10,6 +10,7 @@ import { comInitArgv, comSetContent } from "../../src/console/args.ts";
 import { locInit } from "../../src/console/loc.ts";
 import { gameContent } from "../../src/games/registry.ts";
 import { cbufInit } from "../../src/console/cmd.ts";
+import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import { memoryInit } from "../../src/console/memory_init.ts";
 import {
   GD_BASE_DIR,
@@ -52,6 +53,7 @@ export async function bench_mount(args, setup) {
 
   comSetContent(gameContent);
   comInitArgv(["bench", ...flags]);
+  wireServerPorts(noClientPorts);
   memoryInit();
   cbufInit();
   setup();

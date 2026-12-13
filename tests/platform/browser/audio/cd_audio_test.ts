@@ -13,6 +13,10 @@ const cd_audio = await import(
   "../../../../src/platform/browser/audio/cd_audio.ts"
 );
 const snd_dma = await import("../../../../src/audio/output.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../../src/wire/server.ts"
+);
+wireServerPorts({ ...noClientPorts, audio: snd_dma.audioOutputPorts });
 const pak = await import("../../../../src/fs/game_files.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../../src/fs/readers.ts"

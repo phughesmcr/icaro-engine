@@ -34,6 +34,10 @@ const { keyStringToKeynum } = await import(
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
 const sound = await import("../../../src/audio/output.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../../src/wire/server.ts"
+);
+wireServerPorts({ ...noClientPorts, audio: sound.audioOutputPorts });
 const { soundState } = sound;
 
 function makeEvent(props) {

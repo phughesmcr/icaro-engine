@@ -15,6 +15,8 @@ import {
 import { conDPrintf, conPrintf } from "../console/print.ts";
 import {
   comAddVirtualFile,
+  comGameDirHasLoose,
+  comGameDirPakFile,
   comSetUserFiles,
   comSetUserPaks,
 } from "../fs/game_files.ts";
@@ -30,6 +32,13 @@ import {
 } from "../net/net_main.ts";
 import { szClear, szWrite } from "../net/sizebuf.ts";
 import { netFreeQSocket, netNewQSocket } from "../net/socket_pool.ts";
+import {
+  audioDefaults,
+  type AudioDriver,
+  audioDriverInstall,
+  audioInstall,
+  type AudioSoundPort,
+} from "../platform/ports/audio_port.ts";
 import {
   storageInstall,
   userdataDefaults,
@@ -47,7 +56,12 @@ export type ClientPorts =
     | "openMainMenu"
     | "giveUpReconnect"
   >
-  & { userdata: UserdataDriver };
+  & {
+    userdata: UserdataDriver;
+    audio: AudioSoundPort;
+    /** null without a music driver */
+    music: AudioDriver | null;
+  };
 
 /** For a realm with no client: every client member keeps its default. */
 export const noClientPorts: ClientPorts = {
@@ -56,6 +70,8 @@ export const noClientPorts: ClientPorts = {
   openMainMenu: netDefaults.openMainMenu,
   giveUpReconnect: netDefaults.giveUpReconnect,
   userdata: userdataDefaults,
+  audio: audioDefaults,
+  music: null,
 };
 
 /**
@@ -97,6 +113,12 @@ export function wireServerPorts(client: ClientPorts): void {
     gameDirs: hostGameDirs,
   });
   userdataInstall(client.userdata);
+  audioInstall({
+    ...client.audio,
+    gameDirPakFile: comGameDirPakFile,
+    gameDirHasLoose: comGameDirHasLoose,
+  });
+  audioDriverInstall(client.music);
 }
 
 /**

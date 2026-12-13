@@ -8,10 +8,7 @@
  * @module
  */
 
-import {
-  audioRegisterPort,
-  type PakFileRead,
-} from "../platform/ports/audio_port.ts";
+import { type PakFileRead } from "../platform/ports/audio_port.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
@@ -352,8 +349,3 @@ export function comAddPakSequence(
 ): Promise<number> {
   return defaultPakFs.addPakSequence(pak0Url, onProgress);
 }
-
-audioRegisterPort({
-  gameDirPakFile: comGameDirPakFile,
-  gameDirHasLoose: comGameDirHasLoose,
-});
