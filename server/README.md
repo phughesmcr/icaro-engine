@@ -611,6 +611,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   options), shared by the room manager and `../lobby/lobby_rtc.ts`
 - `room_process_manager.ts` — Spawns, monitors, and cleans up isolated
   `game_server.ts` room processes (ports `4434`–`4443`)
+- `room_status.ts` — The status line a room writes and the room manager reads
 - `game_server.ts` — Dedicated game server running the full Quake VM, physics,
   and protocol from `../src/`
 - `net_webtransport_server.ts` — Deno WebTransport server network driver
@@ -697,6 +698,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../lobby/tests/lobby_server_test.js` — Lobby tests
 - `tests/room_config_test.js` — Room settings sanitiser tests
 - `tests/room_process_manager_test.js` — Room-manager tests
+- `tests/room_status_test.js` — Status-line tests
   (`deno task test` from the repository root). The room-process tests need run
   access to `server/tests/fixtures/fake_room_server.sh`, write access and the
   `FAKE_ROOM_*` env vars (the task grants them), and are skipped without them.
@@ -716,11 +718,10 @@ Cloudflare Containers run `linux/amd64`; on an Apple Silicon Mac add
 `--platform linux/amd64`.
 
 The image is the pinned `denoland/deno` Debian image (the Deno version in
-`.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`, `package.json`,
-`server/`, `src/` and `gamedata/` (code only, without its tests). Both stages copy `deno.lock` and
-`package.json` so `--frozen-lockfile` matches the lock (it records the root
-package's npm dependencies, and nothing from `package.json` is installed). A
-first build stage runs `deno task fetch-data`
+`.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`,
+`server/`, `src/` and `gamedata/` (code only, without its tests). Both stages copy `deno.lock`
+so `--frozen-lockfile` matches the lock (npm packages are `npm:` specifiers in
+`deno.json`). A first build stage runs `deno task fetch-data`
 (LibreQuake's pinned `full.zip`, refused if its SHA-256 differs), and the image
 keeps only its `id1/pak0.pak`, `id1/pak1.pak`, loose `id1/maps/` and licence
 texts (`id1/docs/copying`, `id1/docs/misc-docs/copying`,

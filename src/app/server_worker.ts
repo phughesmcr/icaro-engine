@@ -23,7 +23,6 @@ import {
   comAddPakSequence,
   comEnsureFile,
   comFetchPak,
-  comOpenBlobPak,
   comSetLooseFileBasePaths,
   comSetUserFiles,
   comSetUserPaks,
@@ -90,7 +89,7 @@ import {
   type SettingsStore,
   storageRegisterSettings,
 } from "../platform/ports/storage_port.ts";
-import { chooseGame, gameContent, type GameName, games } from "./games.ts";
+import { chooseGame, gameContent, games, isGameName } from "./games.ts";
 import {
   type SWClientState,
   type SWInit,
@@ -194,20 +193,14 @@ async function mount(step: SWMount): Promise<void> {
       comAddPack(pack);
       return;
     }
-    case "blob": {
-      const pack = await comOpenBlobPak(step.blob, step.name);
-      if (pack === null) throw new Error(step.name + " didn't open");
-      comAddPack(pack);
-      return;
-    }
     case "gamedir":
       await comAddGameDirectory(step.path);
       return;
+    default: {
+      const _exhaustive: never = step;
+      return _exhaustive;
+    }
   }
-}
-
-function isGameName(name: string): name is GameName {
-  return Object.hasOwn(games, name);
 }
 
 async function start(init: SWInit): Promise<void> {
@@ -545,6 +538,10 @@ function onControl(data: unknown): void {
           map: saved !== null ? sv.name : null,
         });
         return;
+      }
+      default: {
+        const _exhaustive: never = message;
+        return _exhaustive;
       }
     }
   } catch (e) {

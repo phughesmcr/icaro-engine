@@ -89,16 +89,22 @@ Deno.test("index.html's vendored modules match their integrity and are deployed"
 });
 
 // The image's fetch stage has no static/, which is fine while nothing under Deno
-// imports libopenmpt; zip.js, which it does, stays on a URL (intro_test.js)
-Deno.test("both deno.json files map libopenmpt to the file index.html loads", async () => {
+// imports libopenmpt; zip.js, which it does, stays on a URL (intro_test.js).
+// server/deno.json has no import map: the workspace member uses the root one.
+Deno.test("the root import map sends libopenmpt to the file index.html loads", async () => {
   const page = new URL(
     (await importMap()).imports.libopenmpt,
     new URL("web/", root),
   ).href;
-  for (const path of ["deno.json", "server/deno.json"]) {
-    const url = new URL(path, root);
-    const json = JSON.parse(await Deno.readTextFile(url));
-    const mapped = new URL(json.imports.libopenmpt, url).href;
-    assert(mapped === page, path + " maps libopenmpt to " + mapped);
-  }
+  const url = new URL("deno.json", root);
+  const json = JSON.parse(await Deno.readTextFile(url));
+  const mapped = new URL(json.imports.libopenmpt, url).href;
+  assert(mapped === page, "deno.json maps libopenmpt to " + mapped);
+  const server = JSON.parse(
+    await Deno.readTextFile(new URL("server/deno.json", root)),
+  );
+  assert(
+    server.imports === undefined,
+    "the server workspace member uses the root import map",
+  );
 });

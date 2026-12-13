@@ -36,6 +36,13 @@ TypeScript names, one area per PR.
 
 `cd_audio.ts` keeps its file name.
 
+## Freeze
+
+The layout freeze has a path map and does not apply it. One row per file
+under `src/`, `server/`, `lobby/`, `web/`, `gamedata/` and `base/` is in
+[tools/migrate](../../tools/migrate/README.md). `src/platform/desktop/` is
+removed by the desktop archive, not given a new home.
+
 ## Rules for a refactor
 
 - A new check is a behaviour change. One that rejects content `dev` accepts
@@ -81,7 +88,9 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 
 ## Three.js
 
-`three` 0.187.0 from npm. `src/render/` and the browser's video and WebXR
+`three` 0.187.0 from npm, through the root `deno.json` import map (`npm:three`).
+Vite and Playwright run under Deno the same way. `server/deno.json` sets
+compiler options only and inherits that map. `src/render/` and the browser's video and WebXR
 drivers import it. `three_batched_mesh.ts` is the only code that touches
 `BatchedMesh`'s private members: it replaces `_updateDrawParameters` so
 `gl_world_batch.ts` can merge neighbouring world surfaces into one draw. `rInit`

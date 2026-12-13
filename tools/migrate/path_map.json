@@ -1,0 +1,2736 @@
+[
+  {
+    "from": "web/worker/README.md",
+    "to": "apps/edge/client/README.md",
+    "reason": "The client Worker."
+  },
+  {
+    "from": "web/worker/src/nonce.js",
+    "to": "apps/edge/client/src/nonce.js",
+    "reason": "The client Worker."
+  },
+  {
+    "from": "web/worker/src/worker.js",
+    "to": "apps/edge/client/src/worker.js",
+    "reason": "The client Worker."
+  },
+  {
+    "from": "web/worker/wrangler.jsonc",
+    "to": "apps/edge/client/wrangler.jsonc",
+    "reason": "The client Worker."
+  },
+  {
+    "from": "web/librequake_worker/README.md",
+    "to": "apps/edge/librequake/README.md",
+    "reason": "The LibreQuake Worker."
+  },
+  {
+    "from": "web/librequake_worker/src/serve.js",
+    "to": "apps/edge/librequake/src/serve.js",
+    "reason": "The LibreQuake Worker."
+  },
+  {
+    "from": "web/librequake_worker/src/worker.js",
+    "to": "apps/edge/librequake/src/worker.js",
+    "reason": "The LibreQuake Worker."
+  },
+  {
+    "from": "web/librequake_worker/tests/serve_test.js",
+    "to": "apps/edge/librequake/tests/serve_test.js",
+    "reason": "The LibreQuake Worker."
+  },
+  {
+    "from": "web/librequake_worker/wrangler.jsonc",
+    "to": "apps/edge/librequake/wrangler.jsonc",
+    "reason": "The LibreQuake Worker."
+  },
+  {
+    "from": "src/core/agent/agent.ts",
+    "to": "apps/headless/agent/api.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_map.ts",
+    "to": "apps/headless/agent/ascii_map.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_clock.ts",
+    "to": "apps/headless/agent/clock.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_nav_graph.ts",
+    "to": "apps/headless/agent/level_graph.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_limits.ts",
+    "to": "apps/headless/agent/limits.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_nav.ts",
+    "to": "apps/headless/agent/macros.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_observe.ts",
+    "to": "apps/headless/agent/observe.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_rl.ts",
+    "to": "apps/headless/agent/reinforcement.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_screen.ts",
+    "to": "apps/headless/agent/screen.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_text.ts",
+    "to": "apps/headless/agent/text.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/agent_core.ts",
+    "to": "apps/headless/agent/types.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "src/core/agent/nav.ts",
+    "to": "apps/headless/agent/walk_grid.ts",
+    "reason": "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it."
+  },
+  {
+    "from": "server/agent_mcp.ts",
+    "to": "apps/headless/agent_mcp.ts",
+    "reason": "The MCP server. It is the headless harness, not the room."
+  },
+  {
+    "from": "server/agent_mcp_http.ts",
+    "to": "apps/headless/agent_mcp_http.ts",
+    "reason": "The MCP server. It is the headless harness, not the room."
+  },
+  {
+    "from": "src/app/dev/commands.ts",
+    "to": "apps/headless/dev/commands.ts",
+    "reason": "The dev harness. The headless app runs it. Nothing the game imports."
+  },
+  {
+    "from": "src/app/dev/cvars.ts",
+    "to": "apps/headless/dev/cvars.ts",
+    "reason": "The dev harness. The headless app runs it. Nothing the game imports."
+  },
+  {
+    "from": "src/app/dev/edicts.ts",
+    "to": "apps/headless/dev/edicts.ts",
+    "reason": "The dev harness. The headless app runs it. Nothing the game imports."
+  },
+  {
+    "from": "src/app/dev/files.ts",
+    "to": "apps/headless/dev/files.ts",
+    "reason": "The dev harness. The headless app runs it. Nothing the game imports."
+  },
+  {
+    "from": "src/app/dev/guard.ts",
+    "to": "apps/headless/dev/guard.ts",
+    "reason": "The dev harness. The headless app runs it. Nothing the game imports."
+  },
+  {
+    "from": "src/app/dev/netplay.ts",
+    "to": "apps/headless/dev/netplay.ts",
+    "reason": "The dev harness. The headless app runs it. Nothing the game imports."
+  },
+  {
+    "from": "src/app/dev/view.ts",
+    "to": "apps/headless/dev/view.ts",
+    "reason": "The dev harness. The headless app runs it. Nothing the game imports."
+  },
+  {
+    "from": "src/app/headless_host.ts",
+    "to": "apps/headless/host.ts",
+    "reason": "The headless composition root: a local server and a client with no browser. Not server/host_frame.ts, which is the engine frame the room server also runs."
+  },
+  {
+    "from": "server/tests/agent_mcp_content_test.js",
+    "to": "apps/headless/tests/agent_mcp_content_test.js",
+    "reason": "Tests of the MCP server, beside the harness."
+  },
+  {
+    "from": "server/tests/agent_mcp_http_test.js",
+    "to": "apps/headless/tests/agent_mcp_http_test.js",
+    "reason": "Tests of the MCP server, beside the harness."
+  },
+  {
+    "from": "server/tests/agent_mcp_test.js",
+    "to": "apps/headless/tests/agent_mcp_test.js",
+    "reason": "Tests of the MCP server, beside the harness."
+  },
+  {
+    "from": "lobby/lobby_protocol.ts",
+    "to": "apps/lobby/lobby_protocol.ts",
+    "reason": "The lobby core: rate limiters, stores, room names and admission, with the Turnstile check. Split in the apply step; see the README."
+  },
+  {
+    "from": "lobby/lobby_requests.ts",
+    "to": "apps/lobby/lobby_requests.ts",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/lobby_rtc.ts",
+    "to": "apps/lobby/lobby_rtc.ts",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/lobby_server.ts",
+    "to": "apps/lobby/lobby_server.ts",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/lobby_websocket.ts",
+    "to": "apps/lobby/lobby_websocket.ts",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "server/room_process_manager.ts",
+    "to": "apps/lobby/room_process_manager.ts",
+    "reason": "Spawns and watches room processes. Only the lobby imports it. It starts apps/room-server/game_server.ts from a new URL() string, not an import: a child process is run by path."
+  },
+  {
+    "from": "server/tests/fixtures/fake_room_server.sh",
+    "to": "apps/lobby/tests/fixtures/fake_room_server.sh",
+    "reason": "The room process manager test's stand-in for a room server."
+  },
+  {
+    "from": "lobby/tests/gate_test.js",
+    "to": "apps/lobby/tests/gate_test.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/tests/lobby_core_test.js",
+    "to": "apps/lobby/tests/lobby_core_test.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/tests/lobby_rtc_test.js",
+    "to": "apps/lobby/tests/lobby_rtc_test.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/tests/lobby_server_test.js",
+    "to": "apps/lobby/tests/lobby_server_test.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "server/tests/room_process_manager_test.js",
+    "to": "apps/lobby/tests/room_process_manager_test.js",
+    "reason": "The test of the lobby's room process manager."
+  },
+  {
+    "from": "lobby/tests/turnstile_test.js",
+    "to": "apps/lobby/tests/turnstile_test.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/turnstile.ts",
+    "to": "apps/lobby/turnstile.ts",
+    "reason": "The lobby's Turnstile check. The page widget is platform/browser/turnstile.ts."
+  },
+  {
+    "from": "lobby/worker/.gitignore",
+    "to": "apps/lobby/worker/.gitignore",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/worker/README.md",
+    "to": "apps/lobby/worker/README.md",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/worker/src/gate.js",
+    "to": "apps/lobby/worker/src/gate.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/worker/src/lobby_core.js",
+    "to": "apps/lobby/worker/src/lobby_core.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/worker/src/turn_budget.js",
+    "to": "apps/lobby/worker/src/turn_budget.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/worker/src/worker.js",
+    "to": "apps/lobby/worker/src/worker.js",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "lobby/worker/wrangler.jsonc",
+    "to": "apps/lobby/worker/wrangler.jsonc",
+    "reason": "One lobby core, with the Durable Object adapter beside it."
+  },
+  {
+    "from": "server/Dockerfile",
+    "to": "apps/room-server/Dockerfile",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/README.md",
+    "to": "apps/room-server/README.md",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/net_server_accept.ts",
+    "to": "apps/room-server/connection_accept.ts",
+    "reason": "Accepts an incoming room connection."
+  },
+  {
+    "from": "server/deno.json",
+    "to": "apps/room-server/deno.json",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/game_server.ts",
+    "to": "apps/room-server/game_server.ts",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/tests/client_address_test.js",
+    "to": "apps/room-server/tests/client_address_test.js",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/tests/dedicated_server_graph_test.js",
+    "to": "apps/room-server/tests/dedicated_server_graph_test.js",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/tests/game_server_args_test.js",
+    "to": "apps/room-server/tests/game_server_args_test.js",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/tests/net_webtransport_server_lifecycle_test.js",
+    "to": "apps/room-server/tests/net_webtransport_server_lifecycle_test.js",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/tests/quic_listen_test.ts",
+    "to": "apps/room-server/tests/quic_listen_test.ts",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/tests/room_config_test.js",
+    "to": "apps/room-server/tests/room_config_test.js",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/tests/room_status_test.js",
+    "to": "apps/room-server/tests/room_status_test.js",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/net_websocket_server.ts",
+    "to": "apps/room-server/websocket_server.ts",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "server/net_webtransport_server.ts",
+    "to": "apps/room-server/webtransport_server.ts",
+    "reason": "The Deno room host."
+  },
+  {
+    "from": "web/index.html",
+    "to": "apps/web/index.html",
+    "reason": "The page: index, service worker, manifest and static files."
+  },
+  {
+    "from": "web/manifest.webmanifest",
+    "to": "apps/web/manifest.webmanifest",
+    "reason": "The page: index, service worker, manifest and static files."
+  },
+  {
+    "from": "src/app/engine_start.ts",
+    "to": "apps/web/src/engine_start.ts",
+    "reason": "The page: the entry, the launcher and the page workers."
+  },
+  {
+    "from": "src/app/host_guard.ts",
+    "to": "apps/web/src/host_guard.ts",
+    "reason": "The page: the entry, the launcher and the page workers."
+  },
+  {
+    "from": "src/platform/browser/intro.ts",
+    "to": "apps/web/src/intro.ts",
+    "reason": "The launcher, drawn before the engine. Product UI, so apps/web/, not a browser driver."
+  },
+  {
+    "from": "src/app/main.ts",
+    "to": "apps/web/src/main.ts",
+    "reason": "The page: the entry, the launcher and the page workers."
+  },
+  {
+    "from": "src/app/net_browser.ts",
+    "to": "apps/web/src/net_browser.ts",
+    "reason": "The page: the entry, the launcher and the page workers."
+  },
+  {
+    "from": "src/platform/browser/pwa_launch.ts",
+    "to": "apps/web/src/pwa_launch.ts",
+    "reason": "The installed-app launch path. Product UI in apps/web/, not a browser driver."
+  },
+  {
+    "from": "src/app/render_browser.ts",
+    "to": "apps/web/src/render_browser.ts",
+    "reason": "The page: the entry, the launcher and the page workers."
+  },
+  {
+    "from": "src/app/server_worker.ts",
+    "to": "apps/web/src/server_worker.ts",
+    "reason": "The page: the entry, the launcher and the page workers."
+  },
+  {
+    "from": "src/platform/browser/webmcp.ts",
+    "to": "apps/web/src/webmcp.ts",
+    "reason": "The page's WebMCP hook. Product UI in apps/web/, not a browser driver."
+  },
+  {
+    "from": "web/static/icon.svg",
+    "to": "apps/web/static/icon.svg",
+    "reason": "The page: index, service worker, manifest and static files."
+  },
+  {
+    "from": "web/static/llms.txt",
+    "to": "apps/web/static/llms.txt",
+    "reason": "The page: index, service worker, manifest and static files."
+  },
+  {
+    "from": "web/sw.js",
+    "to": "apps/web/sw.js",
+    "reason": "The page: index, service worker, manifest and static files."
+  },
+  {
+    "from": "web/tests/client_build_test.js",
+    "to": "apps/web/tests/client_build_test.js",
+    "reason": "Tests of the page and the bundle, beside the page."
+  },
+  {
+    "from": "web/tests/manifest_test.js",
+    "to": "apps/web/tests/manifest_test.js",
+    "reason": "Tests of the page and the bundle, beside the page."
+  },
+  {
+    "from": "web/tests/nonce_test.js",
+    "to": "apps/web/tests/nonce_test.js",
+    "reason": "Tests of the page and the bundle, beside the page."
+  },
+  {
+    "from": "web/tests/sw_test.js",
+    "to": "apps/web/tests/sw_test.js",
+    "reason": "Tests of the page and the bundle, beside the page."
+  },
+  {
+    "from": "web/tests/vendor_test.js",
+    "to": "apps/web/tests/vendor_test.js",
+    "reason": "Tests of the page and the bundle, beside the page."
+  },
+  {
+    "from": "base/engine/menu/continue.txt",
+    "to": "content/base/engine/menu/continue.txt",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/fonts/small.glyphs",
+    "to": "content/base/fonts/small.glyphs",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/bigfont.js",
+    "to": "content/base/gen/bigfont.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/build.js",
+    "to": "content/base/gen/build.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/colormap.js",
+    "to": "content/base/gen/colormap.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/conchars.js",
+    "to": "content/base/gen/conchars.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/dev_pak.js",
+    "to": "content/base/gen/dev_pak.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/engine_pak.js",
+    "to": "content/base/gen/engine_pak.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/gfx.js",
+    "to": "content/base/gen/gfx.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/gfx2d.js",
+    "to": "content/base/gen/gfx2d.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/glyphs.js",
+    "to": "content/base/gen/glyphs.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/help.js",
+    "to": "content/base/gen/help.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/hud.js",
+    "to": "content/base/gen/hud.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/icons.js",
+    "to": "content/base/gen/icons.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/launcher_art.js",
+    "to": "content/base/gen/launcher_art.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/main.js",
+    "to": "content/base/gen/main.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/map.js",
+    "to": "content/base/gen/map.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/maptex.js",
+    "to": "content/base/gen/maptex.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/mdlview.js",
+    "to": "content/base/gen/mdlview.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/menus.js",
+    "to": "content/base/gen/menus.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/player_mdl.js",
+    "to": "content/base/gen/player_mdl.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/qc.js",
+    "to": "content/base/gen/qc.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/qc_main.js",
+    "to": "content/base/gen/qc_main.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/raster.js",
+    "to": "content/base/gen/raster.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/render.js",
+    "to": "content/base/gen/render.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/room.js",
+    "to": "content/base/gen/room.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/sound.js",
+    "to": "content/base/gen/sound.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/sources.js",
+    "to": "content/base/gen/sources.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/synth.js",
+    "to": "content/base/gen/synth.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gen/texture_wad.js",
+    "to": "content/base/gen/texture_wad.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/gfx/palette.lmp",
+    "to": "content/base/gfx/palette.lmp",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/maps/next.json",
+    "to": "content/base/maps/next.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/maps/start.json",
+    "to": "content/base/maps/start.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/README.md",
+    "to": "content/base/qc/README.md",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/client.qc",
+    "to": "content/base/qc/client.qc",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/defs.qc",
+    "to": "content/base/qc/defs.qc",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/progs.dat",
+    "to": "content/base/qc/progs.dat",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/progs.sha256",
+    "to": "content/base/qc/progs.sha256",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/progs.src",
+    "to": "content/base/qc/progs.src",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/triggers.qc",
+    "to": "content/base/qc/triggers.qc",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/qc/world.qc",
+    "to": "content/base/qc/world.qc",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/quake.rc",
+    "to": "content/base/quake.rc",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/ambience/water1.json",
+    "to": "content/base/sound/ambience/water1.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/ambience/wind2.json",
+    "to": "content/base/sound/ambience/wind2.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/hknight/hit.json",
+    "to": "content/base/sound/hknight/hit.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/misc/menu1.json",
+    "to": "content/base/sound/misc/menu1.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/misc/menu2.json",
+    "to": "content/base/sound/misc/menu2.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/misc/menu3.json",
+    "to": "content/base/sound/misc/menu3.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/misc/talk.json",
+    "to": "content/base/sound/misc/talk.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/weapons/r_exp3.json",
+    "to": "content/base/sound/weapons/r_exp3.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/weapons/ric1.json",
+    "to": "content/base/sound/weapons/ric1.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/weapons/ric2.json",
+    "to": "content/base/sound/weapons/ric2.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/weapons/ric3.json",
+    "to": "content/base/sound/weapons/ric3.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/weapons/tink1.json",
+    "to": "content/base/sound/weapons/tink1.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/sound/wizard/hit.json",
+    "to": "content/base/sound/wizard/hit.json",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/boot_test.js",
+    "to": "content/base/tests/boot_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/build_test.js",
+    "to": "content/base/tests/build_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/engine_pak_test.js",
+    "to": "content/base/tests/engine_pak_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/gfx_test.js",
+    "to": "content/base/tests/gfx_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/launcher_art_test.js",
+    "to": "content/base/tests/launcher_art_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/maps_test.js",
+    "to": "content/base/tests/maps_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/menus_test.js",
+    "to": "content/base/tests/menus_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/play_test.js",
+    "to": "content/base/tests/play_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/player_mdl_test.js",
+    "to": "content/base/tests/player_mdl_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/qc_test.js",
+    "to": "content/base/tests/qc_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/sounds_test.js",
+    "to": "content/base/tests/sounds_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/spawn_test.js",
+    "to": "content/base/tests/spawn_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/texture_wad_test.js",
+    "to": "content/base/tests/texture_wad_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "base/tests/wiring_test.js",
+    "to": "content/base/tests/wiring_test.js",
+    "reason": "Icaro's own content."
+  },
+  {
+    "from": "src/core/sound/sound.ts",
+    "to": "src/audio/channels.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_dma.ts",
+    "to": "src/audio/output.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_reverb.ts",
+    "to": "src/audio/reverb.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_mem.ts",
+    "to": "src/audio/sample_cache.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_stream.ts",
+    "to": "src/audio/stream.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_stream_worklet.ts",
+    "to": "src/audio/stream_worklet.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_umx.ts",
+    "to": "src/audio/umx.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/sound/snd_waterfx_worklet.ts",
+    "to": "src/audio/waterfx_worklet.ts",
+    "reason": "The mixer. The WebAudio device stays in platform/browser."
+  },
+  {
+    "from": "src/core/client/cl_main.ts",
+    "to": "src/client/cl_main.ts",
+    "reason": "Connection, the frame and client state. More than one job. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/client/cl_host.ts",
+    "to": "src/client/client_setup.ts",
+    "reason": "Client bring-up. It builds the ClientHost the entry point passes to the host. The port it fills is server/client_port.ts, which the room server reads."
+  },
+  {
+    "from": "src/core/client/cl_state.ts",
+    "to": "src/client/client_state.ts",
+    "reason": "The client session."
+  },
+  {
+    "from": "src/core/client/cl_csqc_audio.ts",
+    "to": "src/client/csqc/audio.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_bind.ts",
+    "to": "src/client/csqc/bind.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_blob.ts",
+    "to": "src/client/csqc/blob.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc.ts",
+    "to": "src/client/csqc/cl_csqc.ts",
+    "reason": "CSQC load plus the client builtin table and the HUD calls. It sits in client/csqc/. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/client/cl_csqc_con.ts",
+    "to": "src/client/csqc/console.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_delta.ts",
+    "to": "src/client/csqc/delta.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_fx.ts",
+    "to": "src/client/csqc/effects.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_ents.ts",
+    "to": "src/client/csqc/entities.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_files.ts",
+    "to": "src/client/csqc/files.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_font.ts",
+    "to": "src/client/csqc/font.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_hostcache.ts",
+    "to": "src/client/csqc/host_cache.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_info.ts",
+    "to": "src/client/csqc/info.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_input.ts",
+    "to": "src/client/csqc/input.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_loc.ts",
+    "to": "src/client/csqc/location.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_net.ts",
+    "to": "src/client/csqc/net.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_poly.ts",
+    "to": "src/client/csqc/polygon.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_common.ts",
+    "to": "src/client/csqc/shared.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_skel.ts",
+    "to": "src/client/csqc/skeleton.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_skelobj.ts",
+    "to": "src/client/csqc/skeleton_object.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_skin.ts",
+    "to": "src/client/csqc/skin.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_target.ts",
+    "to": "src/client/csqc/target.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_uri.ts",
+    "to": "src/client/csqc/uri.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_csqc_view.ts",
+    "to": "src/client/csqc/view.ts",
+    "reason": "Client-side QuakeC. The folder is the review's client/csqc/."
+  },
+  {
+    "from": "src/core/client/cl_shared.ts",
+    "to": "src/client/cvars.ts",
+    "reason": "The client session."
+  },
+  {
+    "from": "src/core/client/cl_frame.ts",
+    "to": "src/client/frame.ts",
+    "reason": "The client session."
+  },
+  {
+    "from": "src/core/client/cl_input.ts",
+    "to": "src/client/input.ts",
+    "reason": "The client session."
+  },
+  {
+    "from": "src/core/client/cl_lerp.ts",
+    "to": "src/client/lerp.ts",
+    "reason": "The client session."
+  },
+  {
+    "from": "src/core/client/cl_parse.ts",
+    "to": "src/client/net/cl_parse.ts",
+    "reason": "Parses every server message. It sits in client/net/ with the demo, reconnect and csprogs download. Stage 3 splits it. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/client/cl_csdownload.ts",
+    "to": "src/client/net/csprogs_download.ts",
+    "reason": "Download of the server's csprogs.dat over the game connection. Client net, not the CSQC program."
+  },
+  {
+    "from": "src/core/client/cl_demo.ts",
+    "to": "src/client/net/demo.ts",
+    "reason": "Demo record and playback. Client net, beside parse."
+  },
+  {
+    "from": "src/core/client/cl_fte.ts",
+    "to": "src/client/net/fte.ts",
+    "reason": "FTE demo deltas. cl_parse reads them and only a demo carries them, so they sit with the client net code."
+  },
+  {
+    "from": "src/core/client/cl_reconnect.ts",
+    "to": "src/client/net/reconnect.ts",
+    "reason": "Reconnect. Client net, beside parse."
+  },
+  {
+    "from": "src/core/client/cl_pred.ts",
+    "to": "src/client/predict/cl_pred.ts",
+    "reason": "Prediction, entity interpolation and a slice of parsing. It sits in client/predict/. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/client/client.ts",
+    "to": "src/client/session.ts",
+    "reason": "The client session."
+  },
+  {
+    "from": "src/core/client/cl_slots.ts",
+    "to": "src/client/slots.ts",
+    "reason": "The client session."
+  },
+  {
+    "from": "src/core/client/chase.ts",
+    "to": "src/client/view/chase.ts",
+    "reason": "The chase camera. It is view, so client/view/."
+  },
+  {
+    "from": "src/core/client/view.ts",
+    "to": "src/client/view/view.ts",
+    "reason": "The client view. The review's client/view/."
+  },
+  {
+    "from": "src/core/common/com_args.ts",
+    "to": "src/console/args.ts",
+    "reason": "Command-line arguments. They are console input."
+  },
+  {
+    "from": "src/core/common/com_args_host.ts",
+    "to": "src/console/args_host.ts",
+    "reason": "Command-line arguments. They are console input."
+  },
+  {
+    "from": "src/core/common/com_args_state.ts",
+    "to": "src/console/args_state.ts",
+    "reason": "Command-line arguments. They are console input."
+  },
+  {
+    "from": "src/core/console/con_buffer.ts",
+    "to": "src/console/buffer.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cbuf.ts",
+    "to": "src/console/cbuf.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cmd.ts",
+    "to": "src/console/cmd.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cmd_args.ts",
+    "to": "src/console/cmd_args.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cmd_state.ts",
+    "to": "src/console/cmd_state.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cmd_system.ts",
+    "to": "src/console/cmd_system.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/console.ts",
+    "to": "src/console/console.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/con_draw.ts",
+    "to": "src/console/console_draw.ts",
+    "reason": "Draws the console. The review names ui/console_draw.ts, but console_host.ts imports this file and the room server runs the host, so ui/ would put the UI on the room server's graph. It is named for the console: ui/draw.ts and ui/menu/draw.ts are not it."
+  },
+  {
+    "from": "src/core/console/console_host.ts",
+    "to": "src/console/console_host.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/con_state.ts",
+    "to": "src/console/console_state.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/console_system.ts",
+    "to": "src/console/console_system.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cvar.ts",
+    "to": "src/console/cvar.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cvar_cmds.ts",
+    "to": "src/console/cvar_cmds.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cvar_registry.ts",
+    "to": "src/console/cvar_registry.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/cvar_state.ts",
+    "to": "src/console/cvar_state.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/con_debug.ts",
+    "to": "src/console/debug.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/keys/key_bindings.ts",
+    "to": "src/console/keys/bindings.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/keys/key_editor.ts",
+    "to": "src/console/keys/editor.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/keys/key_state.ts",
+    "to": "src/console/keys/key_state.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/keys/keys.ts",
+    "to": "src/console/keys/keys.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/keys/key_layer.ts",
+    "to": "src/console/keys/layer.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/keys/key_qc.ts",
+    "to": "src/console/keys/qc.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/keys/key_system.ts",
+    "to": "src/console/keys/system.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/keys/key_tables.ts",
+    "to": "src/console/keys/tables.ts",
+    "reason": "Key bindings. They sit with the console."
+  },
+  {
+    "from": "src/core/common/loc.ts",
+    "to": "src/console/loc.ts",
+    "reason": "Localisation strings. The review puts loc in ui/, but the room server imports this file and the VM builtins read it, so ui/ would put the UI on the room server's graph. It stays with the console."
+  },
+  {
+    "from": "src/core/common/loc_store.ts",
+    "to": "src/console/loc_store.ts",
+    "reason": "Localisation storage. It follows loc.ts to the console, because the room server reaches loc and loc imports this."
+  },
+  {
+    "from": "src/core/common/zone.ts",
+    "to": "src/console/memory_init.ts",
+    "reason": "Not deleted. The C zone allocator is gone, but host.ts and the room server still call memoryInit, which registers the no-op flush command and prints the memory banner. The name is that job."
+  },
+  {
+    "from": "src/core/common/con_print.ts",
+    "to": "src/console/print.ts",
+    "reason": "The print path into the console."
+  },
+  {
+    "from": "src/core/console/sprintf.ts",
+    "to": "src/console/sprintf.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/console/con_tab.ts",
+    "to": "src/console/tab_complete.ts",
+    "reason": "Commands, cvars and the console buffer."
+  },
+  {
+    "from": "src/core/common/unicode_translit.ts",
+    "to": "src/console/unicode_translit.ts",
+    "reason": "Console transliteration of names the player types. loc_store uses it."
+  },
+  {
+    "from": "src/core/pak/pak.ts",
+    "to": "src/fs/game_files.ts",
+    "reason": "The COM_ load API (comLoadFile and the default file system). pak_format.ts is the bytes; virtual_fs.ts is the search path."
+  },
+  {
+    "from": "src/core/model/kex_nav.ts",
+    "to": "src/fs/nav/kex_nav.ts",
+    "reason": "The rerelease .nav parser. A file format the pak search and sv_nav read, so fs/, not the agent."
+  },
+  {
+    "from": "src/core/pak/pak_format.ts",
+    "to": "src/fs/pak_format.ts",
+    "reason": "The .pak bytes and the pak CRC. Not format.ts, which could be any format."
+  },
+  {
+    "from": "src/core/common/path.ts",
+    "to": "src/fs/path.ts",
+    "reason": "Virtual paths. They belong with the file system."
+  },
+  {
+    "from": "src/core/pak/pak_readers.ts",
+    "to": "src/fs/readers.ts",
+    "reason": "Pak and the virtual file system."
+  },
+  {
+    "from": "src/core/pak/pak_fs.ts",
+    "to": "src/fs/virtual_fs.ts",
+    "reason": "The search path and pak indexes. Not fs.ts: the folder is already the file system."
+  },
+  {
+    "from": "src/core/draw/wad.ts",
+    "to": "src/fs/wad.ts",
+    "reason": "WAD image archive. A file format, not a picture the UI draws."
+  },
+  {
+    "from": "src/core/client/part_decal.ts",
+    "to": "src/fx/decal.ts",
+    "reason": "Particle and decal simulation. The renderer only draws it."
+  },
+  {
+    "from": "src/core/client/part_effectinfo.ts",
+    "to": "src/fx/effect_info.ts",
+    "reason": "DarkPlaces effectinfo keys. effectinfo.ts would glue the two words."
+  },
+  {
+    "from": "src/core/client/part_script.ts",
+    "to": "src/fx/particle_script.ts",
+    "reason": "The scripted-particle simulator. Not script.ts, and not render/particles/script_draw.ts, which draws this pool."
+  },
+  {
+    "from": "src/core/client/part_type.ts",
+    "to": "src/fx/particle_type.ts",
+    "reason": "The particle type the two script parsers share. Not type.ts."
+  },
+  {
+    "from": "src/core/client/part_stain.ts",
+    "to": "src/fx/stain.ts",
+    "reason": "Particle and decal simulation. The renderer only draws it."
+  },
+  {
+    "from": "src/core/client/part_surface.ts",
+    "to": "src/fx/surface.ts",
+    "reason": "Particle and decal simulation. The renderer only draws it."
+  },
+  {
+    "from": "src/core/game/agent_game.ts",
+    "to": "src/game-api/agent_game.ts",
+    "reason": "The game-module seam the TypeScript API grows from."
+  },
+  {
+    "from": "src/core/game/game_client.ts",
+    "to": "src/game-api/game_client.ts",
+    "reason": "The game-module seam the TypeScript API grows from."
+  },
+  {
+    "from": "src/core/game/game_module.ts",
+    "to": "src/game-api/game_module.ts",
+    "reason": "The game-module seam the TypeScript API grows from."
+  },
+  {
+    "from": "src/app/client_games.ts",
+    "to": "src/games/client_registry.ts",
+    "reason": "The registry's client halves. The page and the headless MCP server both read it."
+  },
+  {
+    "from": "src/games/icaro/agent_game.ts",
+    "to": "src/games/icaro/agent_game.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/icaro/assets.ts",
+    "to": "src/games/icaro/assets.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/icaro/cl_game.ts",
+    "to": "src/games/icaro/client.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/icaro/default_cfg.ts",
+    "to": "src/games/icaro/default_cfg.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/icaro/game.ts",
+    "to": "src/games/icaro/game.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/icaro/hud.ts",
+    "to": "src/games/icaro/hud.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/icaro/menu.ts",
+    "to": "src/games/icaro/menu.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/agent_game.ts",
+    "to": "src/games/quake/agent_game.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/assets.ts",
+    "to": "src/games/quake/assets.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/cl_game.ts",
+    "to": "src/games/quake/client.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/quakedef.ts",
+    "to": "src/games/quake/constants.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/content.ts",
+    "to": "src/games/quake/content.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/default_cfg.ts",
+    "to": "src/games/quake/default_cfg.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/game.ts",
+    "to": "src/games/quake/game.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/menu.ts",
+    "to": "src/games/quake/menu.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/menu_levels.ts",
+    "to": "src/games/quake/menu_levels.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/products.ts",
+    "to": "src/games/quake/products.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/sbar.ts",
+    "to": "src/games/quake/status_bar.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/sbar2.ts",
+    "to": "src/games/quake/status_bar_alt.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/sbar_common.ts",
+    "to": "src/games/quake/status_bar_common.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/sbar_state.ts",
+    "to": "src/games/quake/status_bar_state.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/quake/gl_screen_hud.ts",
+    "to": "src/games/quake/status_hud.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/app/games.ts",
+    "to": "src/games/registry.ts",
+    "reason": "The game registry's server halves. The room server reads it, so it is src/games/, not the page."
+  },
+  {
+    "from": "src/games/shared/hud_cvars.ts",
+    "to": "src/games/shared/hud_cvars.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/shared/protocol.ts",
+    "to": "src/games/shared/protocol.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/shared/qc_services.ts",
+    "to": "src/games/shared/qc_services.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "server/room_config.ts",
+    "to": "src/games/shared/room_config.ts",
+    "reason": "Room limits, validation and join codes: what a room request may say. The room server and both lobbies read it, and it uses no Deno API. Its game options name a mission pack, so it sits with the other room rules in games/shared/."
+  },
+  {
+    "from": "src/games/shared/room_rules.ts",
+    "to": "src/games/shared/room_rules.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/games/shared/cl_tent.ts",
+    "to": "src/games/shared/temp_entities.ts",
+    "reason": "A game. It registers at runtime and owns its content rules."
+  },
+  {
+    "from": "src/core/host/client_host.ts",
+    "to": "src/host/client_port.ts",
+    "reason": "The host's port to the client (ca_dedicated and the hooks). The room server and the client both read it, so it is neither's. cl_host.ts is the client that fills it: client/client_setup.ts."
+  },
+  {
+    "from": "src/core/common/common.ts",
+    "to": "src/host/engine_init.ts",
+    "reason": "comInit, the registered-version check, and a barrel of print, messages and the tokenizer. The barrel goes; what is left is engine start-up. Split in the apply step; see the README."
+  },
+  {
+    "from": "src/core/host/host_error.ts",
+    "to": "src/host/error.ts",
+    "reason": "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/."
+  },
+  {
+    "from": "src/core/host/host_state.ts",
+    "to": "src/host/host_state.ts",
+    "reason": "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/."
+  },
+  {
+    "from": "src/core/host/local_client.ts",
+    "to": "src/host/local_player.ts",
+    "reason": "The player at this machine, as the server sees them. A port both sides use."
+  },
+  {
+    "from": "src/core/host/local_server.ts",
+    "to": "src/host/local_server.ts",
+    "reason": "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/."
+  },
+  {
+    "from": "src/core/server/server.ts",
+    "to": "src/host/server_defs.ts",
+    "reason": "server.h: the server and client structs, flags and constants. The VM, the world, the client and the UI read them, so they are not under server/."
+  },
+  {
+    "from": "src/app/server_worker_link.ts",
+    "to": "src/host/server_worker_link.ts",
+    "reason": "Starts the local server in a worker and talks to it. The page and the headless host both use it. It starts apps/web/src/server_worker.ts from a new URL() string, not an import: a worker is loaded by URL."
+  },
+  {
+    "from": "src/app/server_worker_protocol.ts",
+    "to": "src/host/server_worker_protocol.ts",
+    "reason": "The messages between the page and the server worker. It goes with the link."
+  },
+  {
+    "from": "src/core/host/server_context.ts",
+    "to": "src/host/services.ts",
+    "reason": "The server state and services the VM, the world and model loading reach for. In host/ so none of them imports server/."
+  },
+  {
+    "from": "src/platform/net/net_channel.ts",
+    "to": "src/net/channel.ts",
+    "reason": "Framing and the channel. Browser transports stay under platform/browser."
+  },
+  {
+    "from": "src/platform/net/net_connect.ts",
+    "to": "src/net/connect.ts",
+    "reason": "Framing and the channel. Browser transports stay under platform/browser."
+  },
+  {
+    "from": "src/core/net/net_diag.ts",
+    "to": "src/net/diagnostics.ts",
+    "reason": "The netchan."
+  },
+  {
+    "from": "src/platform/net/net_framing.ts",
+    "to": "src/net/framing.ts",
+    "reason": "Framing and the channel. Browser transports stay under platform/browser."
+  },
+  {
+    "from": "src/core/net/net_state.ts",
+    "to": "src/net/globals.ts",
+    "reason": "The netchan."
+  },
+  {
+    "from": "src/core/net/net_loop.ts",
+    "to": "src/net/loopback.ts",
+    "reason": "The netchan."
+  },
+  {
+    "from": "src/platform/net/net_msgport.ts",
+    "to": "src/net/message_port.ts",
+    "reason": "Framing and the channel. Browser transports stay under platform/browser."
+  },
+  {
+    "from": "src/core/common/msg.ts",
+    "to": "src/net/msg.ts",
+    "reason": "The packet reader and writer."
+  },
+  {
+    "from": "src/core/common/msg_io.ts",
+    "to": "src/net/msg_io.ts",
+    "reason": "The packet reader and writer."
+  },
+  {
+    "from": "src/core/common/msg_state.ts",
+    "to": "src/net/msg_state.ts",
+    "reason": "The packet reader and writer."
+  },
+  {
+    "from": "src/core/net/net_main.ts",
+    "to": "src/net/net_main.ts",
+    "reason": "Drivers, the loopback and the socket in one file. Stage 3 splits it. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/platform/browser/net/lobby_types.ts",
+    "to": "src/net/protocol/lobby.ts",
+    "reason": "The lobby's frame types: the wire constants. They become net/protocol/lobby.ts, which also takes the frame codec from lobby_protocol.ts."
+  },
+  {
+    "from": "src/core/common/protocol_defs.ts",
+    "to": "src/net/protocol/protocol_defs.ts",
+    "reason": "Protocol numbers shared by the client, the room and the lobby. The review's net/protocol/."
+  },
+  {
+    "from": "server/room_status.ts",
+    "to": "src/net/protocol/room_status.ts",
+    "reason": "The status line between a room process and the lobby that spawned it. Both ends read it, so neither app owns it."
+  },
+  {
+    "from": "src/core/common/sizebuf.ts",
+    "to": "src/net/sizebuf.ts",
+    "reason": "The packet buffer. It sits with the packet reader."
+  },
+  {
+    "from": "src/core/net/net.ts",
+    "to": "src/net/socket.ts",
+    "reason": "The netchan."
+  },
+  {
+    "from": "src/core/net/net_qsocket.ts",
+    "to": "src/net/socket_pool.ts",
+    "reason": "The netchan."
+  },
+  {
+    "from": "src/platform/browser/a11y_mirror.ts",
+    "to": "src/platform/browser/a11y_mirror.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/audio/bgm_tracker.ts",
+    "to": "src/platform/browser/audio/bgm_tracker.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/audio/bgm_tracker_worklet.ts",
+    "to": "src/platform/browser/audio/bgm_tracker_worklet.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/audio/cd_audio.ts",
+    "to": "src/platform/browser/audio/cd_audio.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/audio/libopenmpt.d.ts",
+    "to": "src/platform/browser/audio/libopenmpt.d.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/autosave.ts",
+    "to": "src/platform/browser/autosave.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/gl_contextloss.ts",
+    "to": "src/platform/browser/context_loss.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/csprogs_cache.ts",
+    "to": "src/platform/browser/csprogs_cache.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/sys_browser.ts",
+    "to": "src/platform/browser/error_display.ts",
+    "reason": "Puts a fatal sysError on the page. Named for that; sys.ts beside platform/sys.ts would not say it."
+  },
+  {
+    "from": "src/platform/browser/font_canvas.ts",
+    "to": "src/platform/browser/font_canvas.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/host_hidden.ts",
+    "to": "src/platform/browser/host_hidden.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/host_tick_worker.ts",
+    "to": "src/platform/browser/host_tick_worker.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/in_web.ts",
+    "to": "src/platform/browser/in_web.ts",
+    "reason": "Keyboard, mouse and gamepad in one driver. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/platform/browser/librequake.ts",
+    "to": "src/platform/browser/librequake.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/net/net_rtclobby.ts",
+    "to": "src/platform/browser/net/rtc_lobby.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/net/net_rtcrelay.ts",
+    "to": "src/platform/browser/net/rtc_relay.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/net/net_webrtc.ts",
+    "to": "src/platform/browser/net/webrtc.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/net/net_websocket.ts",
+    "to": "src/platform/browser/net/websocket.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/net/net_webtransport.ts",
+    "to": "src/platform/browser/net/webtransport.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/gl_provoking.ts",
+    "to": "src/platform/browser/provoking_vertex.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/shell_web.ts",
+    "to": "src/platform/browser/shell_web.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/touch/nipplejs.d.ts",
+    "to": "src/platform/browser/touch/nipplejs.d.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/touch/touch.ts",
+    "to": "src/platform/browser/touch/touch.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/touch/touch_editor.ts",
+    "to": "src/platform/browser/touch/touch_editor.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/touch/touch_layout.ts",
+    "to": "src/platform/browser/touch/touch_layout.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/turnstile.ts",
+    "to": "src/platform/browser/turnstile.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/uri_fetch.ts",
+    "to": "src/platform/browser/uri_fetch.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/url_config.ts",
+    "to": "src/platform/browser/url_config.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/userdata.ts",
+    "to": "src/platform/browser/userdata.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/vid.ts",
+    "to": "src/platform/browser/video.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/vid_vsync.ts",
+    "to": "src/platform/browser/vsync.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/wake_lock.ts",
+    "to": "src/platform/browser/wake_lock.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "src/platform/browser/webxr.ts",
+    "to": "src/platform/browser/webxr.ts",
+    "reason": "A browser driver."
+  },
+  {
+    "from": "server/client_address.ts",
+    "to": "src/platform/deno/client_address.ts",
+    "reason": "The client's address behind a proxy, for the two Deno WebSocket servers: the lobby and the game driver."
+  },
+  {
+    "from": "gamedata/console_log.ts",
+    "to": "src/platform/deno/console_log.ts",
+    "reason": "The Deno file API. Apps import it. This is the platform/deno/ the tree was missing."
+  },
+  {
+    "from": "gamedata/data_dir.ts",
+    "to": "src/platform/deno/data_dir.ts",
+    "reason": "The Deno file API. Apps import it. This is the platform/deno/ the tree was missing."
+  },
+  {
+    "from": "gamedata/data_files.ts",
+    "to": "src/platform/deno/data_files.ts",
+    "reason": "The Deno file API. Apps import it. This is the platform/deno/ the tree was missing."
+  },
+  {
+    "from": "gamedata/game_data.ts",
+    "to": "src/platform/deno/game_data.ts",
+    "reason": "The Deno file API. Apps import it. This is the platform/deno/ the tree was missing."
+  },
+  {
+    "from": "server/quic_listen.ts",
+    "to": "src/platform/deno/quic_listen.ts",
+    "reason": "QUIC listening. The room server and the lobby both use it."
+  },
+  {
+    "from": "gamedata/serve_files.ts",
+    "to": "src/platform/deno/serve_files.ts",
+    "reason": "The Deno file API. Apps import it. This is the platform/deno/ the tree was missing."
+  },
+  {
+    "from": "src/platform/librequake_release.ts",
+    "to": "src/platform/librequake_release.ts",
+    "reason": "The pinned LibreQuake release. The browser installer and tools/fetch_data.js on Deno share it."
+  },
+  {
+    "from": "src/platform/pak_prefetch.ts",
+    "to": "src/platform/pak_prefetch.ts",
+    "reason": "Icaro's pak URLs and download progress. fs/, the page and the entry point read it, and fs/ may not import browser/."
+  },
+  {
+    "from": "src/platform/perf_marks.ts",
+    "to": "src/platform/perf_marks.ts",
+    "reason": "Load-phase marks. The client, the server, the renderer and the entry point set them."
+  },
+  {
+    "from": "src/platform/ports/aim_assist.ts",
+    "to": "src/platform/ports/aim_assist.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/audio_port.ts",
+    "to": "src/platform/ports/audio_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/condebug_port.ts",
+    "to": "src/platform/ports/condebug_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/csprogs_cache_port.ts",
+    "to": "src/platform/ports/csprogs_cache_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/host_hidden_port.ts",
+    "to": "src/platform/ports/host_hidden_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/input_port.ts",
+    "to": "src/platform/ports/input_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/port_register.ts",
+    "to": "src/platform/ports/port_register.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/products_port.ts",
+    "to": "src/platform/ports/products_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/core/draw/render_port.ts",
+    "to": "src/platform/ports/render_port.ts",
+    "reason": "The renderer's port types (frame, world, textures). Model loading and the game API name them, so they sit with the ports below render/."
+  },
+  {
+    "from": "src/core/draw/r_bind.ts",
+    "to": "src/platform/ports/scene_bind.ts",
+    "reason": "The scene the renderer reads after bind, and the debug hooks sv_main sets. It imports no three. The room server imports it, so it cannot live under render/frontend/. It sits with the ports both sides already share."
+  },
+  {
+    "from": "src/platform/ports/shell_port.ts",
+    "to": "src/platform/ports/shell_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/storage_port.ts",
+    "to": "src/platform/ports/storage_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/uri_port.ts",
+    "to": "src/platform/ports/uri_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/url_config_port.ts",
+    "to": "src/platform/ports/url_config_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/ports/userdata_port.ts",
+    "to": "src/platform/ports/userdata_port.ts",
+    "reason": "Port types. Stage 6 moves each one next to its consumer."
+  },
+  {
+    "from": "src/platform/save_names.ts",
+    "to": "src/platform/save_names.ts",
+    "reason": "The names saved games are stored under. The host commands write them and the browser exports and imports them."
+  },
+  {
+    "from": "server/session_slots.ts",
+    "to": "src/platform/session_slots.ts",
+    "reason": "Per-address connection caps. It uses no Deno API, so it is not in deno/. The lobby and the game drivers both count with it, and a driver may import platform/ but not core."
+  },
+  {
+    "from": "src/platform/sys.ts",
+    "to": "src/platform/sys.ts",
+    "reason": "The system port (sys.h) that both drivers fill, imported by every layer. It stays at the platform root, above browser/ and deno/."
+  },
+  {
+    "from": "src/platform/trust.ts",
+    "to": "src/platform/trust.ts",
+    "reason": "The trust flags of commands and cvars. It imports nothing, so every layer may use it."
+  },
+  {
+    "from": "src/platform/vid_state.ts",
+    "to": "src/platform/vid_state.ts",
+    "reason": "Video, WebXR and context-loss state and its driver port. The renderer, the client and the drivers read it, so it is no one driver's."
+  },
+  {
+    "from": "src/platform/zipjs.d.ts",
+    "to": "src/platform/zipjs.d.ts",
+    "reason": "Types for the zip.js calls in librequake_release.ts. It goes with it."
+  },
+  {
+    "from": "src/render/three_batched_mesh.ts",
+    "to": "src/render/batched_mesh.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_brush.ts",
+    "to": "src/render/brush_draw.ts",
+    "reason": "Draws brush entities. Not sim/model/brush.ts, which loads them."
+  },
+  {
+    "from": "src/render/gl_csqcskin.ts",
+    "to": "src/render/csqc_skin.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_rdebug.ts",
+    "to": "src/render/debug_view.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/glquake.ts",
+    "to": "src/render/definitions.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_draw2d.ts",
+    "to": "src/render/draw2d_pass.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_rlight.ts",
+    "to": "src/render/dynamic_light.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/vid_dynres.ts",
+    "to": "src/render/dynamic_resolution.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_entalpha.ts",
+    "to": "src/render/entity_alpha.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/core/draw/gl_refrag.ts",
+    "to": "src/render/frontend/efrags.ts",
+    "reason": "Entity fragments. Render front-end, no three, and the room server does not import it."
+  },
+  {
+    "from": "src/core/draw/gl_fog.ts",
+    "to": "src/render/frontend/fog.ts",
+    "reason": "Fog state. Render front-end: it imports no three, and the room server does not import it, so render/frontend/ rather than ui/."
+  },
+  {
+    "from": "src/core/draw/render.ts",
+    "to": "src/render/frontend/refresh.ts",
+    "reason": "Refresh state (r_refdef and the refresh cvars). No three. render/frontend/, not the UI."
+  },
+  {
+    "from": "src/core/draw/scene_poly.ts",
+    "to": "src/render/frontend/scene_poly.ts",
+    "reason": "Scene polygons the renderer draws. No three. render/frontend/, not the UI command list."
+  },
+  {
+    "from": "src/core/draw/gl_texfilter.ts",
+    "to": "src/render/frontend/texture_filter.ts",
+    "reason": "Texture-filter enum the menu sets and the renderer maps. No three, and the room server does not import it, so render/frontend/."
+  },
+  {
+    "from": "src/render/gl_frustum.ts",
+    "to": "src/render/frustum.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_gamma.ts",
+    "to": "src/render/gamma.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_rmain.ts",
+    "to": "src/render/gl_rmain.ts",
+    "reason": "Scene setup and several draw passes. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/render/gl_gputime.ts",
+    "to": "src/render/gpu_time.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_lightmap.ts",
+    "to": "src/render/lightmap.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_materials.ts",
+    "to": "src/render/materials.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_mesh.ts",
+    "to": "src/render/mesh.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_rmirror.ts",
+    "to": "src/render/mirror.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_mirrorchain.ts",
+    "to": "src/render/mirror_chain.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_md5.ts",
+    "to": "src/render/model/md5_mesh.ts",
+    "reason": "The rerelease's MD5 models (.md5mesh, .md5anim): loading and drawing. md5.ts would read as the MD5 hash in util/."
+  },
+  {
+    "from": "src/render/gl_model_upload.ts",
+    "to": "src/render/model_upload.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/anorm_dots.ts",
+    "to": "src/render/normal_dots.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/r_part_cap.ts",
+    "to": "src/render/particles/cap.ts",
+    "reason": "Lowers the scripted-particle limit when frames are slow. It runs on the renderer's dynamic-resolution controller, so it stays in render/; fx/ does not import render/."
+  },
+  {
+    "from": "src/render/r_part.ts",
+    "to": "src/render/particles/points.ts",
+    "reason": "The classic particle points. It imports three, so it stays in the renderer (render/particles/) rather than fx/."
+  },
+  {
+    "from": "src/render/r_part_script.ts",
+    "to": "src/render/particles/script_draw.ts",
+    "reason": "Draws the scripted particles. It imports three. Not fx/particle_script.ts, which simulates them."
+  },
+  {
+    "from": "src/render/gl_playerskin.ts",
+    "to": "src/render/player_skin.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_postprocess.ts",
+    "to": "src/render/post_process.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/r_state.ts",
+    "to": "src/render/render_state.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/three_renderer.ts",
+    "to": "src/render/renderer.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_scenepoly.ts",
+    "to": "src/render/scene_poly_draw.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_screenwarp.ts",
+    "to": "src/render/screen_warp.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_skel.ts",
+    "to": "src/render/skeleton_draw.ts",
+    "reason": "GPU skinning for skeletal models. Not sim/model/skeleton.ts, which is the mesh data and imports no three."
+  },
+  {
+    "from": "src/render/gl_sky.ts",
+    "to": "src/render/sky.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_skychain.ts",
+    "to": "src/render/sky_chain.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_softemu.ts",
+    "to": "src/render/software_emulation.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_rmisc.ts",
+    "to": "src/render/startup.ts",
+    "reason": "Renderer startup: the cvars, the particle dot texture and the calls into the other refresh modules. gl_rmisc.c, without the r prefix."
+  },
+  {
+    "from": "src/render/gl_surf_anim.ts",
+    "to": "src/render/surface_anim.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_surf_polys.ts",
+    "to": "src/render/surface_polys.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_surf_state.ts",
+    "to": "src/render/surface_state.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_viewbuffers.ts",
+    "to": "src/render/view_buffers.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_warmup.ts",
+    "to": "src/render/warmup.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_warp.ts",
+    "to": "src/render/warp.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_water.ts",
+    "to": "src/render/water.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_world_arrays.ts",
+    "to": "src/render/world_arrays.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_world_batch.ts",
+    "to": "src/render/world_batch.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_world_meshes.ts",
+    "to": "src/render/world_meshes.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/render/gl_rsurf.ts",
+    "to": "src/render/world_surfaces.ts",
+    "reason": "The Three.js backend."
+  },
+  {
+    "from": "src/core/server/sv_antilag.ts",
+    "to": "src/server/antilag.ts",
+    "reason": "The session, the entity encoder and the physics drivers."
+  },
+  {
+    "from": "src/core/server/pr_particles.ts",
+    "to": "src/server/builtins/particles.ts",
+    "reason": "QuakeC particle builtins. sv_main.ts value-imports them, so they stay on the server, in server/builtins/, not in fx/."
+  },
+  {
+    "from": "src/core/server/pr_cmds.ts",
+    "to": "src/server/builtins/pr_cmds.ts",
+    "reason": "The server builtin groups in one file. They sit in server/builtins/. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/server/pr_surfaces.ts",
+    "to": "src/server/builtins/surfaces.ts",
+    "reason": "QuakeC queries of a brush entity's faces. A world builtin, so server/builtins/, not the file system."
+  },
+  {
+    "from": "src/core/server/sv_csqc.ts",
+    "to": "src/server/csqc.ts",
+    "reason": "The server's CSQC entity updates. The client program is client/csqc/."
+  },
+  {
+    "from": "src/core/host/host_cmd.ts",
+    "to": "src/server/host_cmd.ts",
+    "reason": "The host command list, many commands in one file. Stage 3 splits it. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/host/host.ts",
+    "to": "src/server/host_frame.ts",
+    "reason": "The host frame: it brings the local client and server up and runs both. Named host_frame so it is not apps/headless/host.ts or client/client_setup.ts. Stage 3 splits it. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/server/sv_send.ts",
+    "to": "src/server/messages.ts",
+    "reason": "The session, the entity encoder and the physics drivers."
+  },
+  {
+    "from": "src/core/server/sv_move.ts",
+    "to": "src/server/monster_move.ts",
+    "reason": "Monster stepping (sv_move.c). Not player movement; that is player.ts."
+  },
+  {
+    "from": "src/core/server/sv_nav.ts",
+    "to": "src/server/nav_graph.ts",
+    "reason": "Loads the rerelease .nav graph onto the running map. Not the agent's generated walk grid."
+  },
+  {
+    "from": "src/core/server/sv_user.ts",
+    "to": "src/server/player.ts",
+    "reason": "Player commands and player physics (sv_user.c). Not only the client command string."
+  },
+  {
+    "from": "src/core/host/room_clock.ts",
+    "to": "src/server/room_clock.ts",
+    "reason": "The room's tick clock. Only the room server and the server worker run it."
+  },
+  {
+    "from": "src/core/server/sv_main.ts",
+    "to": "src/server/sv_main.ts",
+    "reason": "Session, datagrams and connection. Stage 3 splits it. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/server/sv_phys.ts",
+    "to": "src/server/sv_phys.ts",
+    "reason": "Push, toss, step and the client physics. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/server/sv_teleport.ts",
+    "to": "src/server/teleport.ts",
+    "reason": "The session, the entity encoder and the physics drivers."
+  },
+  {
+    "from": "src/core/common/engine_defs.ts",
+    "to": "src/sim/engine_defs.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/common/link.ts",
+    "to": "src/sim/link.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/common/mathlib.ts",
+    "to": "src/sim/mathlib.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/model/mod_alias.ts",
+    "to": "src/sim/model/alias.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/mod_brush.ts",
+    "to": "src/sim/model/brush.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/bsp_bspx.ts",
+    "to": "src/sim/model/bsp_bspx.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/bsp_external.ts",
+    "to": "src/sim/model/bsp_external.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/bsp_geometry.ts",
+    "to": "src/sim/model/bsp_geometry.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/bsp_lightgrid.ts",
+    "to": "src/sim/model/bsp_lightgrid.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/bsp_lightscale.ts",
+    "to": "src/sim/model/bsp_lightscale.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/bsp_tree.ts",
+    "to": "src/sim/model/bsp_tree.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/bspfile.ts",
+    "to": "src/sim/model/bspfile.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/model_cache.ts",
+    "to": "src/sim/model/cache.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/draw/image.ts",
+    "to": "src/sim/model/image.ts",
+    "reason": "Decodes external textures for model loading (bsp_external.ts). The room server reaches it, so it cannot live under render/ or ui/. It sits with the model data. It imports no three."
+  },
+  {
+    "from": "src/core/model/mod_iqm.ts",
+    "to": "src/sim/model/iqm.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/mod_shared.ts",
+    "to": "src/sim/model/known.ts",
+    "reason": "The known-model table, leaf PVS and the uploader hook. The loaders call it so they don't cycle through load.ts."
+  },
+  {
+    "from": "src/core/model/model.ts",
+    "to": "src/sim/model/load.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/model_state.ts",
+    "to": "src/sim/model/model_state.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/common/anorms.ts",
+    "to": "src/sim/model/normals.ts",
+    "reason": "Alias-model normal table. Particle simulation and the renderer both read it. It lives with the model data so fx does not import render/."
+  },
+  {
+    "from": "src/core/model/mod_skel.ts",
+    "to": "src/sim/model/skeleton.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/mod_sprite.ts",
+    "to": "src/sim/model/sprite.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/model/mod_types.ts",
+    "to": "src/sim/model/types.ts",
+    "reason": "Model loading and the data the server and the world read. GPU upload stays in render/. The room server imports these, so they are not under render/."
+  },
+  {
+    "from": "src/core/common/nq_move.ts",
+    "to": "src/sim/nq_move.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/common/nq_phys.ts",
+    "to": "src/sim/nq_phys.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/common/phys_cvars.ts",
+    "to": "src/sim/phys_cvars.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/client/pmove.ts",
+    "to": "src/sim/pmove.ts",
+    "reason": "The one movement module. Today it is client-only."
+  },
+  {
+    "from": "src/core/common/teleport_turn.ts",
+    "to": "src/sim/teleport_turn.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/common/v_roll.ts",
+    "to": "src/sim/view_roll.ts",
+    "reason": "vCalcRoll: view roll from the view angles and velocity (strafe lean). Server player physics and the client view share it, so it stays in sim."
+  },
+  {
+    "from": "src/core/server/world.ts",
+    "to": "src/sim/world.ts",
+    "reason": "The world and its area links. Shared by server and prediction."
+  },
+  {
+    "from": "src/core/server/world_state.ts",
+    "to": "src/sim/world_state.ts",
+    "reason": "The world and its area links. Shared by server and prediction."
+  },
+  {
+    "from": "src/core/common/worldspawn.ts",
+    "to": "src/sim/worldspawn.ts",
+    "reason": "Shared deterministic code that is not a protocol, a hash or a console."
+  },
+  {
+    "from": "src/core/draw/gl_draw.ts",
+    "to": "src/ui/draw.ts",
+    "reason": "Pictures, fill and the cache pic. 2D drawing, so ui/draw.ts. The GPU pass that draws the same lists is render/draw2d_pass.ts. Split in the apply step; see the README."
+  },
+  {
+    "from": "src/core/draw/draw2d.ts",
+    "to": "src/ui/draw2d.ts",
+    "reason": "The 2D command list the games build. ui/draw2d.ts. The pass that uploads it is render/draw2d_pass.ts. Split in the apply step; see the README."
+  },
+  {
+    "from": "src/core/draw/gl_screen.ts",
+    "to": "src/ui/gl_screen.ts",
+    "reason": "Refdef, console, centre print, loading plaque and prompts. The screen layout, so it is ui/. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/games/shared/menu/menu_advanced.ts",
+    "to": "src/ui/menu/advanced.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_cvars.ts",
+    "to": "src/ui/menu/cvars.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_dispatch.ts",
+    "to": "src/ui/menu/dispatch.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_draw.ts",
+    "to": "src/ui/menu/draw.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_game.ts",
+    "to": "src/ui/menu/game.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_gameoptions.ts",
+    "to": "src/ui/menu/gameoptions.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_join.ts",
+    "to": "src/ui/menu/join.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_keys.ts",
+    "to": "src/ui/menu/keys.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_list.ts",
+    "to": "src/ui/menu/list.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_main.ts",
+    "to": "src/ui/menu/main.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_maps.ts",
+    "to": "src/ui/menu/maps.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_state.ts",
+    "to": "src/ui/menu/menu_state.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_multiplayer.ts",
+    "to": "src/ui/menu/multiplayer.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_options.ts",
+    "to": "src/ui/menu/options.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_quit.ts",
+    "to": "src/ui/menu/quit.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_save.ts",
+    "to": "src/ui/menu/save.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_setup.ts",
+    "to": "src/ui/menu/setup.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/games/shared/menu/menu_touch.ts",
+    "to": "src/ui/menu/touch.ts",
+    "reason": "The menu toolkit. A game draws with it; it does not own it."
+  },
+  {
+    "from": "src/core/draw/scr_state.ts",
+    "to": "src/ui/screen_state.ts",
+    "reason": "Screen globals the screen layout owns (console height, view size, the loading plaque). ui/, beside gl_screen."
+  },
+  {
+    "from": "src/core/common/wordwrap.ts",
+    "to": "src/ui/wordwrap.ts",
+    "reason": "Wrapping for console and menu text. The room server does not import it, so it is ui/."
+  },
+  {
+    "from": "src/core/common/crc.ts",
+    "to": "src/util/crc.ts",
+    "reason": "CCITT CRC. pak_format.ts and the VM hash progs with it. In util so the file system does not import net."
+  },
+  {
+    "from": "src/core/common/digest.ts",
+    "to": "src/util/digest.ts",
+    "reason": "MD5 and the SHA family for the digest_hex builtin. A hash, with crc and MD4 in util, so the VM does not import net for it."
+  },
+  {
+    "from": "src/core/common/mdfour.ts",
+    "to": "src/util/mdfour.ts",
+    "reason": "MD4. The protocol and the progs hash use it. With the other digests in util."
+  },
+  {
+    "from": "src/core/common/parse.ts",
+    "to": "src/util/tokenize.ts",
+    "reason": "The comParse tokenizer and the number parsers. Not simulation, so util rather than sim."
+  },
+  {
+    "from": "src/core/common/parse_state.ts",
+    "to": "src/util/tokenize_state.ts",
+    "reason": "State for the tokenizer. It sits with tokenize.ts in util."
+  },
+  {
+    "from": "src/core/server/pr_files.ts",
+    "to": "src/vm/builtins/files.ts",
+    "reason": "QuakeC file builtins (fopen and the rest). They read like file-system code and they are VM builtins, so vm/builtins/ rather than server/files.ts."
+  },
+  {
+    "from": "src/core/progs/pr_mem.ts",
+    "to": "src/vm/builtins/memalloc.ts",
+    "reason": "FTE's memory builtins (memalloc and the rest)."
+  },
+  {
+    "from": "src/core/server/pr_search.ts",
+    "to": "src/vm/builtins/search.ts",
+    "reason": "QuakeC search builtins (search_begin, whichpack). They read like file-system code and they are VM builtins, so vm/builtins/ rather than server/search.ts."
+  },
+  {
+    "from": "src/core/progs/pr_edict.ts",
+    "to": "src/vm/edict.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_exec.ts",
+    "to": "src/vm/exec.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_exec_ext.ts",
+    "to": "src/vm/exec_ext.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_json.ts",
+    "to": "src/vm/json.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_layout.ts",
+    "to": "src/vm/layout.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_comp.ts",
+    "to": "src/vm/opcodes.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_pointer.ts",
+    "to": "src/vm/pointer.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_builtins.ts",
+    "to": "src/vm/pr_builtins.ts",
+    "reason": "VM builtins of several kinds. The name is provisional.",
+    "provisional": true
+  },
+  {
+    "from": "src/core/server/progdefs.ts",
+    "to": "src/vm/progdefs.ts",
+    "reason": "The progs ABI. It belongs to the VM, not the session."
+  },
+  {
+    "from": "src/core/progs/progs.ts",
+    "to": "src/vm/progs.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_file.ts",
+    "to": "src/vm/progs_load.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/progs_state.ts",
+    "to": "src/vm/progs_state.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_sprintf.ts",
+    "to": "src/vm/qc_sprintf.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_common.ts",
+    "to": "src/vm/shared_builtins.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_strbuf.ts",
+    "to": "src/vm/string_buffer.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_thread.ts",
+    "to": "src/vm/thread.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "src/core/progs/pr_print.ts",
+    "to": "src/vm/value_print.ts",
+    "reason": "The QuakeC VM. It imports no server code."
+  },
+  {
+    "from": "gamedata/tests/console_log_test.js",
+    "to": "tests/platform/deno/console_log_test.js",
+    "reason": "Tests of the Deno file API, beside that API's new folder."
+  },
+  {
+    "from": "gamedata/tests/serve_files_test.js",
+    "to": "tests/platform/deno/serve_files_test.js",
+    "reason": "Tests of the Deno file API, beside that API's new folder."
+  },
+  {
+    "from": "web/build/build.js",
+    "to": "tools/client-build/build.js",
+    "reason": "The bundler. It is tooling, not the page."
+  },
+  {
+    "from": "web/build/bundle.js",
+    "to": "tools/client-build/bundle.js",
+    "reason": "The bundler. It is tooling, not the page."
+  },
+  {
+    "from": "web/build/game_ship.js",
+    "to": "tools/client-build/game_ship.js",
+    "reason": "The bundler. It is tooling, not the page."
+  },
+  {
+    "from": "web/build/policy.js",
+    "to": "tools/client-build/policy.js",
+    "reason": "The bundler. It is tooling, not the page."
+  },
+  {
+    "from": "gamedata/fetch_data.js",
+    "to": "tools/fetch_data.js",
+    "reason": "The fetch tool. Not the Deno file API the apps import."
+  },
+  {
+    "from": "gamedata/tests/fetch_data_test.js",
+    "to": "tools/tests/fetch_data_test.js",
+    "reason": "The test of the fetch tool, beside tools/."
+  },
+  {
+    "from": "web/static/vendor/README.md",
+    "to": "vendor/README.md",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE",
+    "to": "vendor/chiptune3-0.8.10/LICENSE",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-emscripten",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-emscripten",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-libopenmpt",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-llvm",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-llvm",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-miniz",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-miniz",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-musl",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-musl",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/LICENSE-tinyfft",
+    "to": "vendor/chiptune3-0.8.10/LICENSE-tinyfft",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "to": "vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/nipplejs-1.0.4/LICENSE",
+    "to": "vendor/nipplejs-1.0.4/LICENSE",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/nipplejs-1.0.4/index.mjs",
+    "to": "vendor/nipplejs-1.0.4/index.mjs",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/LICENSE",
+    "to": "vendor/zip.js-2.25.0/LICENSE",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/LICENSE-zlib-streams",
+    "to": "vendor/zip.js-2.25.0/LICENSE-zlib-streams",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
+    "to": "vendor/zip.js-2.25.0/zip-core-external.min.js",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  },
+  {
+    "from": "web/static/vendor/zip.js-2.25.0/zip-module.wasm",
+    "to": "vendor/zip.js-2.25.0/zip-module.wasm",
+    "reason": "Third-party builds, outside src/ and apps/: not under the Origin rule, and not copied into the room image. Core may import vendor/."
+  }
+]

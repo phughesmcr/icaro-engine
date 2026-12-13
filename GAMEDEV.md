@@ -73,10 +73,11 @@ Start on `icaro`. A game can live in one of two places:
 
 ## Set up
 
-Needs [Deno](https://deno.com) (the version in `.tool-versions`) and Node.js.
+Needs [Deno](https://deno.com) (the version in `.tool-versions`). Vite runs
+under Deno.
 
 ```bash
-npm ci
+deno install
 deno task base-build   # Icaro's base paks into <data>/icaro/
 deno task fetch-data   # LibreQuake, for the tests and the developer tools
 deno task serve        # http://127.0.0.1:8137/
@@ -170,7 +171,7 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
 
 ## Ship it
 
-- **Web**: `deno task client-build-game <game>`, then `npx wrangler deploy`
+- **Web**: `deno task client-build-game <game>`, then `deno task wrangler deploy`
   from `web/worker/`, to the user's own Cloudflare account
   ([web/worker/README.md](web/worker/README.md), "A fork's game
   directory"). The build ships Icaro's two paks, built from `base/`, and the

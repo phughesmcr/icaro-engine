@@ -91,12 +91,37 @@ const DEV_BACKENDS: Record<string, Backend> = {
       dir,
     ],
   }),
-  // Node, as Playwright needs it (browser_backend.js)
+  // Deno: startServer spawns process.execPath as `run -A` for Vite.
   browser: (dir, root) => ({
-    command: "node",
-    args: [fileURLToPath(new URL("tools/dev/browser_backend.js", root)), dir],
+    command: Deno.execPath(),
+    args: [
+      "run",
+      "-A",
+      fileURLToPath(new URL("tools/dev/browser_backend.js", root)),
+      dir,
+    ],
   }),
 };
+
+/** The starter for this backend, or an error naming the ones there are. */
+function require_backend(name: string): Backend {
+  if (Object.hasOwn(DEV_BACKENDS, name) === false) {
+    throw new Error(
+      "open: no backend " + JSON.stringify(name) + " (there is " +
+        Object.keys(DEV_BACKENDS).join(", ") + ")",
+    );
+  }
+  return DEV_BACKENDS[name];
+}
+
+/** How a session starts this backend's child. */
+export function dev_backend(
+  name: string,
+  dir: string,
+  root: URL,
+): { command: string; args: string[] } {
+  return require_backend(name)(dir, root);
+}
 
 // The folder a checkout's git data is shared from: its .git folder, or for a
 // worktree the one its .git file's gitdir names through commondir
@@ -405,18 +430,13 @@ export async function dev_open(
 ): Promise<DevSession> {
   const { timeout = DEFAULT_TIMEOUT, root: asked, ...sent } = options;
   const name = sent.backend ?? "headless";
-  if (Object.hasOwn(DEV_BACKENDS, name) === false) {
-    throw new Error(
-      "open: no backend " + JSON.stringify(name) + " (there is " +
-        Object.keys(DEV_BACKENDS).join(", ") + ")",
-    );
-  }
-
+  // Before the folder exists: an unknown backend must not leave one behind.
+  const backend = require_backend(name);
   const root = await dev_root(asked);
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-" });
   let session: DevSession;
   try {
-    const { command, args } = DEV_BACKENDS[name](dir, root);
+    const { command, args } = backend(dir, root);
     const child = new Deno.Command(command, {
       args,
       cwd: fileURLToPath(root),

@@ -60,10 +60,13 @@ export function Client_IsViteAsset(path) {
   return path === "index.html" || VITE_ASSET.test(path);
 }
 
-/** Node arguments to run the local Vite 8 production build. */
+/** Arguments for `deno run` of the Vite production build. The version is
+ * deno.json's `vite` import. */
 export function Client_ViteArgs() {
   return [
-    "node_modules/vite/bin/vite.js",
+    "run",
+    "-A",
+    "vite",
     "build",
     "--config",
     "vite.config.ts",
@@ -96,6 +99,17 @@ export function Client_SourceMap(map, mapURL, rootURL, inputs) {
     }
     if (resolved.startsWith(threePrefix)) {
       const rel = "node_modules/three/" + resolved.slice(threePrefix.length);
+      if (Client_DenyReason(rel) === null) return rel;
+    }
+    // Deno's node_modules/three is a symlink into node_modules/.deno/. Vite
+    // records the real path. Name it as node_modules/three/ so the map matches
+    // the allowlist and doesn't record the store layout.
+    const denoThree = "/node_modules/.deno/";
+    const threeMarker = "/node_modules/three/";
+    const markerAt = resolved.lastIndexOf(threeMarker);
+    if (resolved.includes(denoThree) === true && markerAt !== -1) {
+      const rel = "node_modules/three/" +
+        resolved.slice(markerAt + threeMarker.length);
       if (Client_DenyReason(rel) === null) return rel;
     }
     throw new Error(

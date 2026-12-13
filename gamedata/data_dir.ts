@@ -1,3 +1,5 @@
+// Origin: Icaro
+//
 // Where the game data on this machine lives (web-only, no C counterpart): one
 // folder outside the repository, shared by every checkout and worktree, laid
 // out as a Quake install:

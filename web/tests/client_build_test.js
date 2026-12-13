@@ -844,7 +844,8 @@ Deno.test("client build: Vite consumes the entry, index.html, src/ and static/ve
 
 Deno.test("client build: Vite output allowlist accepts index.html and hashed assets only", () => {
   const args = Client_ViteArgs();
-  assert(args[0].endsWith("vite/bin/vite.js"), "vite bin: " + args[0]);
+  assert(args[0] === "run", "deno run: " + args[0]);
+  assert(args.includes("vite"), "vite specifier: " + args.join(" "));
   assert(args.includes("build"), "missing build subcommand");
   assert(args.includes("vite.config.ts"), "missing vite.config.ts");
 
@@ -898,13 +899,14 @@ Deno.test("client build: source map names repository paths, selected ones only",
       "../../../src/app/main.ts",
       "../../../web/static/vendor/nipplejs-1.0.4/index.mjs",
       "../../../node_modules/three/build/three.module.js",
+      "../../../node_modules/.deno/three@0.187.0/node_modules/three/build/three.core.js",
       "../../../__vite-browser-external",
     ],
   };
   const out = Client_SourceMap(map, mapURL, repo, inputs);
   assert(
     out.sources.join() ===
-      "src/games/quake/host.js,src/platform/sys.ts,src/app/main.ts,web/static/vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,__vite-browser-external",
+      "src/games/quake/host.js,src/platform/sys.ts,src/app/main.ts,web/static/vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,node_modules/three/build/three.core.js,__vite-browser-external",
     out.sources.join(),
   );
   assert(out.version === 3, "fields lost");

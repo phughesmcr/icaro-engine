@@ -71,7 +71,6 @@ export const LAYERS = {
   "server/net_webtransport_server.ts": "deno",
   "server/quic_listen.ts": "deno",
   "server/net_server_accept.ts": "deno",
-  "server/session_slots.ts": "deno",
   // entry points, and the lobby's helpers that import nothing from src/
   "server/agent_mcp.ts": "app",
   "server/agent_mcp_http.ts": "app",
@@ -88,9 +87,13 @@ export const LAYERS = {
   "lobby/lobby_requests.ts": "app",
   "lobby/lobby_server.ts": "app",
   "lobby/lobby_websocket.ts": "app",
-  "server/room_config.ts": "app",
   "server/room_process_manager.ts": "app",
+  // pure, and read by both apps: net/ and platform/ at the freeze
+  "server/room_status.ts": "core",
+  "server/session_slots.ts": "platform",
   "lobby/turnstile.ts": "app",
+  // names rogue, so a game module
+  "server/room_config.ts": "game",
 };
 
 /** Directory prefixes under src/ that map directly to a layer, longest first. */

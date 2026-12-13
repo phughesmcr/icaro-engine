@@ -1,3 +1,5 @@
+// Origin: Icaro
+//
 // Per-IP connection counting for the servers (web-only, no C counterpart):
 // the lobby's sessions and room proxies, and the handshakes and sessions of
 // the WebTransport and WebSocket game drivers all cap how many connections

@@ -45,9 +45,12 @@ task, the desktop tests (6 files) and `docs/wiki/desktop.md` (moved to
 
 0.3 **Spike: Deno-only toolchain.** Run `vite build`, the dev server with its
 plugins, and the Playwright smoke test through `npm:` under Deno, with
-`package.json` deleted. Decision 5 rests on this and it hasn't been tried. If
-Vite fails, the fallback is `deno bundle` plus an `@std/http` dev server with
-the plugins' work moved into Deno tasks.
+`package.json` deleted. Vite 8.4 and Playwright 1.65 run under Deno 2.9.8 when
+`nodeModulesDir` is `auto` (`deno install` materialises `node_modules`, which
+the `three` alias and Vite's resolver need). The `deno bundle` plus `@std/http`
+fallback is not built. zip.js stays two byte-identical copies: the vendored
+file Vite bundles (the page's import map and integrity hash) and the jsDelivr
+URL in the root import map, because the image's fetch stage has no `web/static/`.
 
 0.4 **Spike: QuakeC over Miski columns.** Benchmark the opcode loop (load,
 store, `OP_ADDRESS`/`STOREP`, vectors) on a demo timedemo against today's
@@ -71,7 +74,8 @@ worktrees exist today) and announce the freeze.
 - delete `package.json` and `package-lock.json`; Vite and Playwright go
   through `npm:` in `deno.json`;
 - one import map, so `server/deno.json` loses its copy;
-- one resolution for zip.js;
+- zip.js stays the vendored file for Vite and the jsDelivr URL for Deno
+  (see 0.3); the duplicate map in `server/deno.json` is gone;
 - the Vite plugins move to `tools/vite/` behind a thin `vite.config.ts`;
 - `tests/support/assert.js` re-exports `@std/assert`, so call sites don't
   change.
@@ -127,13 +131,17 @@ one home. Provisional names end here.
 - Gate: the content sweep (mods load and play) and the netplay baseline. Feel
   may change; record how in the PR.
 
-## Stage 6: contracts (behaviour, one PR each)
+## Stage 6: contracts (behaviour)
+
+One PR per step of [the stage 6 contracts](stage-6-contracts.md#prs-and-gates):
+six for the renderer, then one each for games, menus and audio.
 
 - Renderer takes a scene description rather than Quake structs; particle
   simulation moves to `fx/`.
 - Games register at runtime (`registerGame`) and own their content rules and
   products.
-- A UI port, so menus can be DOM as well as Quake 2D.
+- A UI port: the menu state the accessibility mirror reads. In-game menus stay
+  engine-drawn; only the launcher is DOM.
 - An audio output port, with WebAudio in `platform/browser`.
 
 ## Parallel track: Miski (its own repo and sessions)

@@ -120,3 +120,12 @@ export function autosaveWriteMeta(now: number, mapname: string): boolean {
 export function autosaveConsume(): void {
   storageRemoveSetting(AUTOSAVE_META_KEY);
 }
+
+/** What both hosts pass to clHostRegister. */
+export const clientAutosave = {
+  autosaveConsume,
+  autosaveOfferDecision,
+  autosaveReadMeta,
+  AUTOSAVE_SLOT,
+  autosaveWriteMeta,
+};
