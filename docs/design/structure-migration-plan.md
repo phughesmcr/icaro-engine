@@ -98,7 +98,18 @@ AGENTS.md's layout rules are updated in the same PR.
 
 ## Stage 2: explicit wiring (mechanical)
 
-Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md).
+Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md). The bullets
+below are the aim; where stage 2 deviates:
+
+- Shared wiring lives in `src/wire/`. `apps/web` has two compose files (page
+  and Worker); `apps/lobby` and `apps/edge` have none.
+- The bags become records that only compose fills, and `r_bind`'s state moves
+  into `render/` without being threaded through call signatures.
+- The layer check rejects `client/` importing `server/`, `ui/` or `fx/`, `ui/`
+  and `fx/` importing each other, and `host/` importing `client/`, `ui/` or
+  `fx/`. `ui/` and `fx/` may import `client/`. `sim/`, `vm/` and `server/`
+  importing `host/`, and the cycles among `console/`, `net/`, `fs/` and
+  `host/`, are not rejected yet.
 
 - Each app gets one `compose.ts` that builds its systems and passes them in.
 - Remove `serverContext`, the `input_port` bag, `r_bind`, the 35
@@ -110,7 +121,9 @@ Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md).
 Split `sv_main`, `host_cmd` (per-domain command modules), `cl_parse`,
 `net_main` (transport vs lobby/rooms/Turnstile), `common/` and the old `draw/`
 by job. This also merges the three nav implementations and gives `STEPSIZE`
-one home. Provisional names end here.
+one home. Provisional names end here. Server state and the constants `sim/`
+and `vm/` read leave `host/server_defs.ts` (to `server/` and `sim/`), so those
+folders stop importing `host/`.
 
 ## Stage 4: separate realms (behaviour)
 
