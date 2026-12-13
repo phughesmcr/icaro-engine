@@ -610,7 +610,8 @@ The order, and who calls what:
    `icaro-module.txt`, so this cannot happen earlier.
 6. The chosen module goes to `clHostRegister` and `hostInit`.
 7. From stage 7, compose calls `install?.(api)` on the chosen game once the
-   entity table exists. A game with no TypeScript entities has no `install`.
+   realm's game API exists, before the first map. A game with no TypeScript
+   entities has no `install`.
 
 The dedicated server does the same with `client: null` (`server/game_server.ts:460-494`
 today). The server worker takes the page's game name if it is registered and
