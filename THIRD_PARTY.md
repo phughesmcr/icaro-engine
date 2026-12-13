@@ -280,11 +280,11 @@ package.
 - **zod 4.6.7.** Loaded by `apps/headless/agent_mcp.ts`, and a dependency of the MCP
   SDK. Licence: [MIT](https://github.com/colinhacks/zod/blob/v4.6.7/LICENSE).
   Source: [colinhacks/zod](https://github.com/colinhacks/zod).
-- **`@babel/parser` 8.1.3,** with `@babel/types` 8.1.3,
-  `@babel/helper-string-parser` 8.1.3 and `@babel/helper-validator-identifier`
-  8.0.6. Loaded by `tools/layer_graph.js`, `tests/support/import_graph.ts` and
+- **`@babel/parser` 8.1.7,** with `@babel/types` 8.1.6,
+  `@babel/helper-string-parser` 8.1.5 and `@babel/helper-validator-identifier`
+  8.1.5. Loaded by `tools/layer_graph.js`, `tests/support/import_graph.ts` and
   `apps/room-server/tests/dedicated_server_graph_test.js`. Licence:
-  [MIT](https://github.com/babel/babel/blob/v8.1.3/LICENSE). Source:
+  [MIT](https://github.com/babel/babel/blob/v8.1.7/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
 - **Deno 2.9.9 and the room image's base.** The image built from
   [apps/room-server/Dockerfile](apps/room-server/Dockerfile) starts from
