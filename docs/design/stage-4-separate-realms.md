@@ -215,7 +215,7 @@ are. A Worker boot mounts the paks again for each file; its cost in CI time is
 | Autosave | Already asynchronous: `pagehide` may not get the answer, so a closed page keeps the last periodic or `hidden` one. Unchanged. |
 | `map`, `changelevel`, `restart` | Already forwarded; a missing map is fetched through `fetch`/`fetched`. |
 | Pause | `pause` goes as `clc_stringcmd`; the menu pause rides on `tick` as `inGame`, one tick late. |
-| Demos | Client only. `record <name> <map>` starts the map in the Worker and the page records; `server_worker_test.js` records and plays one back. See [decision 8](#owner-decisions). |
+| Demos | Client only. `record <name> <map>` starts the map in the Worker and the page records; `server_worker_test.js` records and plays one back. Old protocols are playback only; recording stays ([decision 8](#owner-decisions)). |
 | Console | Server commands forward (`map`, `load`, `save`, `maxplayers`, `edicts`, ...), the rest go as `clc_stringcmd`, cvars mirror both ways. The `viewmodel` family needs the fix above. |
 | `game`, `-game`, mission packs | The web switcher reloads the page, so both realms start fresh from `argv` and the mount list in `init`; hipnotic and rogue globals need no reset. A headless process still runs one game. |
 | CSQC | The page has only the CSQC VM. `vm/` loads in both realms; its world code moves to `sim/`. |
@@ -316,5 +316,5 @@ the client frame. PR 4 does the second if stage 3 doesn't.
 | 5 | Accept no in-process twin: a server-only realm, or a real Worker? | Yes. |
 | 6 | May rooms honour `pause` like the C, through the one frame? | Yes; `pausable 0` still refuses it. |
 | 7 | `r_showbboxes`: server boxes over the link, the client's boxes, or drop it? | Server boxes, so it keeps meaning what it says. |
-| 8 | Demos are decided as playback only. Does that cover every demo (recording goes), or only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) reads it (recording continues in 1015)? | Confirm one. Recording is the page's work, so stage 4's design holds either way; removing it would drop the `record` case from the Worker test. |
+| 8 | Does playback only cover every demo, or only protocols 15/666/999? | **Decided (2026-12-13):** only 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
 | 9 | Must each PR run the netplay matrix, as behaviour PRs do, when the dedicated room can't reach the change? | No: PRs 5 and 11 only, plus any that touches `net/` or the server frame. |
