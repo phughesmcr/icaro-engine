@@ -2,7 +2,8 @@
 
 The file layout and the one-file command are in [AGENTS.md](../AGENTS.md). This page holds the exceptions and the support rules.
 
-- Asserts come from `@std/assert` and structure from `@std/testing`. `tests/support/assert.js` keeps wrappers that are stricter than `@std/assert` for the older call sites (its header says how).
+- Asserts come from `@std/assert` and structure from `@std/testing`. `tests/support/assert.ts` keeps wrappers that are stricter than `@std/assert` for the older call sites (its header says how).
+- Files under `tests/` are TypeScript. Those converted from JavaScript start with `// @ts-nocheck`; remove it a folder at a time, fixing what `deno task check` then reports.
 - Tests of `apps/<app>/` modules live in `apps/<app>/tests/`, mirroring the app's folders (`src/` dropped).
 - Shared helpers and fakes go in `tests/support/`; data goes in a `fixtures/` folder beside its test. Restore cvars in `finally`.
 - The preload gives each file an empty in-memory `localStorage`. Deno's own `localStorage` persists to disk and is shared by all test files.

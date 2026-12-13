@@ -3,7 +3,7 @@
 // accept, and keeps it in memory for playdemo (udKeepDemo). record while
 // connected heads the demo with the signon.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -14,7 +14,7 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
-import { TD_WithBasePak } from "../../../tests/support/test_data.js";
+import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {
   await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));

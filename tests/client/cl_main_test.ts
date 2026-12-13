@@ -1,0 +1,801 @@
+// cl_main.ts: demo commands, entity lerp and nolerp.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assert, assertEqual, assertNear } from "../support/assert.ts";
+import { openSocket, useSockets } from "../support/net_sockets.ts";
+import { hostTiming } from "../../src/host/host_state.ts";
+import { clState } from "../../src/client/client_state.ts";
+import { msgState } from "../../src/net/msg_state.ts";
+
+// Load the renderer's module cycle in its safe order.
+await import("../../src/render/world_surfaces.ts");
+const {
+  clClearState,
+  clInit,
+  clLerpPoint,
+  clRelinkEntities,
+  clDisconnect,
+} = await import("../../src/client/cl_main.ts");
+const { mod_brush, mod_alias } = await import(
+  "../../src/sim/model/types.ts"
+);
+const { modFindName } = await import(
+  "../../src/sim/model/known.ts"
+);
+const { sv } = await import("../../src/host/server_defs.ts");
+const { audioRegisterDriver } = await import(
+  "../../src/platform/ports/audio_port.ts"
+);
+const { cls, cl, clEntities } = await import(
+  "../../src/client/session.ts"
+);
+const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
+const cmd = await import("../../src/console/cmd.ts");
+const cmd_state = await import("../../src/console/cmd_state.ts");
+const { HOST_NETINTERVAL } = await import("../../src/server/host_frame.ts");
+const {
+  clGetEntityFrame,
+  clResetPrediction,
+  clSetPlayerInfo,
+  clSetServerSequence,
+  clSetValidSequence,
+} = await import("../../src/client/predict/cl_pred.ts");
+const { cvarFindVar, cvarRegisterVariable } = await import(
+  "../../src/console/cvar.ts"
+);
+const { PS_NOLERP, PS_BOX } = await import(
+  "../../src/games/shared/protocol.ts"
+);
+const view = await import("../../src/client/view/view.ts");
+const cl_frame = await import("../../src/client/frame.ts");
+const { clKeepaliveMessage } = await import(
+  "../../src/client/net/cl_parse.ts"
+);
+
+Deno.test("remote client state changes invalidate map-owned models", () => {
+  const brush = modFindName("__test_remote_clear_brush.bsp");
+  const alias = modFindName("__test_remote_clear_alias.mdl");
+  const oldActive = sv.active;
+  const oldSignon = cls.signon;
+  const oldBrushType = brush.type;
+  const oldBrushNeedload = brush.needload;
+  const oldAliasType = alias.type;
+  const oldAliasNeedload = alias.needload;
+  // hostClearMemory clears the signon of the client hostInit installs
+  const unbind = TC_BindClientHost();
+
+  try {
+    brush.type = mod_brush;
+    brush.needload = false;
+    alias.type = mod_alias;
+    alias.needload = false;
+    sv.active = false;
+    cls.signon = 4;
+
+    clClearState();
+    assertEqual(brush.needload, true, "remote brush invalidation");
+    assertEqual(alias.needload, false, "remote alias cache retention");
+    assertEqual(cls.signon, 0, "remote host memory clear");
+
+    brush.needload = false;
+    sv.active = true;
+    cls.signon = 3;
+
+    clClearState();
+    assertEqual(brush.needload, false, "local brush cache retention");
+    assertEqual(cls.signon, 3, "local host memory retention");
+  } finally {
+    unbind();
+    sv.active = oldActive;
+    cls.signon = oldSignon;
+    brush.type = oldBrushType;
+    brush.needload = oldBrushNeedload;
+    alias.type = oldAliasType;
+    alias.needload = oldAliasNeedload;
+  }
+});
+
+Deno.test("client initialization registers all demo commands", () => {
+  cmd.cbufInit();
+  cmd.cmdInit();
+  clInit();
+
+  for (const command of ["record", "stop", "playdemo", "timedemo"]) {
+    assertEqual(
+      cmd.cmdExists(command),
+      true,
+      `${command} command registration`,
+    );
+  }
+});
+
+Deno.test("entities lists an entity with an unknown model index", () => {
+  cmd.cbufInit();
+  cmd.cmdInit();
+  clInit();
+  const saved = { num: cl.numEntities, model: clEntities[0].model };
+  try {
+    cl.numEntities = 1;
+    // what cl.modelPrecache[n] gives for an index past its end: printed as
+    // EMPTY, not read as a model
+    clEntities[0].model = undefined;
+    cmd.cmdExecuteString("entities", cmd_state.srcCommand);
+  } finally {
+    cl.numEntities = saved.num;
+    clEntities[0].model = saved.model;
+  }
+});
+
+// With renderer/network isolation (host_maxfps above 72 or 0) a local
+// server's entities, and the camera, lerp between its 72 Hz ticks, as in
+// Ironwail cl_main.c CL_LerpPoint / CL_RelinkEntities. In WinQuake's single
+// loop they still snap to the newest message.
+
+function withClientState(fn) {
+  const old = {
+    active: sv.active,
+    interval: hostTiming.hostNetinterval,
+    time: cl.time,
+    m0: cl.mtime[0],
+    m1: cl.mtime[1],
+    demo: cls.demoplayback,
+    timedemo: cls.timedemo,
+  };
+  try {
+    cls.demoplayback = false;
+    cls.timedemo = false;
+    fn();
+  } finally {
+    sv.active = old.active;
+    hostTiming.hostNetinterval = old.interval;
+    cl.time = old.time;
+    cl.mtime[0] = old.m0;
+    cl.mtime[1] = old.m1;
+    cls.demoplayback = old.demo;
+    cls.timedemo = old.timedemo;
+  }
+}
+
+Deno.test("CL_LerpPoint lerps a local server only under isolation", () => {
+  withClientState(() => {
+    sv.active = true;
+    cl.mtime[1] = 1.0;
+    cl.mtime[0] = 1.0 + HOST_NETINTERVAL;
+
+    hostTiming.hostNetinterval = 0;
+    cl.time = 1.0 + HOST_NETINTERVAL / 2;
+    assertNear(clLerpPoint(), 1, 1e-4, "single loop frac");
+    assertNear(cl.time, cl.mtime[0], 1e-4, "single loop snaps cl.time");
+
+    hostTiming.hostNetinterval = HOST_NETINTERVAL;
+    cl.time = 1.0 + HOST_NETINTERVAL / 4;
+    assertNear(clLerpPoint(), 0.25, 1e-4, "isolated frac");
+    assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, 1e-4, "cl.time kept");
+  });
+});
+
+Deno.test("the camera lerps between a local server's ticks under isolation", () => {
+  if (cvarFindVar("chase_active") === null) {
+    cvarRegisterVariable({ name: "chase_active", string: "0", value: 0 });
+  }
+  const old = {
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    view: cl.viewentity,
+    player: cl.playerentity,
+    model: cl.modelPrecache[1],
+  };
+  const ent = clEntities[1];
+  const oldEnt = { model: ent.model, origin: Array.from(ent.origin) };
+  const zero = new Float32Array(3);
+  let seq = 0;
+
+  // one server message: the player at x, mtime moved on by one tick
+  function message(x) {
+    seq++;
+    cl.mtime[1] = cl.mtime[0];
+    cl.mtime[0] += HOST_NETINTERVAL;
+    clSetServerSequence(seq);
+    clSetValidSequence(seq);
+    clGetEntityFrame(seq).packetEntities.numEntities = 0;
+    clSetPlayerInfo(0, [x, 0, 0], zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
+  }
+
+  withClientState(() => {
+    try {
+      clResetPrediction();
+      sv.active = true; // no client prediction: the camera is ent.origin
+      cl.maxclients = 1;
+      cl.viewentity = 1;
+      cl.playerentity = 1;
+      cl.numEntities = 2;
+      cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0 };
+      cl.mtime[0] = 1.0;
+
+      hostTiming.hostNetinterval = HOST_NETINTERVAL;
+      message(100);
+      message(110);
+      cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
+      clRelinkEntities();
+      assertNear(ent.origin[0], 105, 1e-4, "isolated: halfway between ticks");
+
+      cl.time = cl.mtime[0];
+      clRelinkEntities();
+      assertNear(ent.origin[0], 110, 1e-4, "isolated: at the newest tick");
+
+      // a teleport doesn't lerp
+      message(400);
+      cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
+      clRelinkEntities();
+      assertNear(ent.origin[0], 400, 1e-4, "teleport");
+
+      // WinQuake's single loop: the newest server origin, as before
+      hostTiming.hostNetinterval = 0;
+      message(410);
+      cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
+      clRelinkEntities();
+      assertNear(ent.origin[0], 410, 1e-4, "single loop");
+    } finally {
+      clResetPrediction();
+      cl.maxclients = old.maxclients;
+      cl.numEntities = old.num;
+      cl.viewentity = old.view;
+      cl.playerentity = old.player;
+      cl.modelPrecache[1] = old.model;
+      ent.model = oldEnt.model;
+      ent.origin.set(oldEnt.origin);
+    }
+  });
+});
+
+// MP-5: MOVETYPE_STEP entities (PS_NOLERP) snap to each packet instead of
+// lerping, like NQ's U_NOLERP.
+function sendPacket(seq, x) {
+  clSetServerSequence(seq);
+  clSetValidSequence(seq);
+  const pak = clGetEntityFrame(seq).packetEntities;
+  pak.numEntities = 2;
+  for (let i = 0; i < 2; i++) {
+    const s = pak.state(i);
+    s.number = 2 + i;
+    s.modelindex = 1;
+    s.origin[0] = x;
+    s.angles[1] = x;
+    // entity 2 is a walking monster, entity 3 isn't
+    s.solid = i === 0 ? PS_BOX | PS_NOLERP : PS_BOX;
+  }
+}
+
+Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
+  const old = {
+    active: sv.active,
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    model: cl.modelPrecache[1],
+    time: cl.time,
+    m0: cl.mtime[0],
+    m1: cl.mtime[1],
+    demo: cls.demoplayback,
+    timedemo: cls.timedemo,
+  };
+
+  try {
+    clResetPrediction();
+    sv.active = false;
+    cls.demoplayback = false;
+    cls.timedemo = false;
+    cl.maxclients = 1;
+    cl.numEntities = 4;
+    cl.modelPrecache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
+
+    cl.mtime[1] = 0.9;
+    cl.mtime[0] = 1.0;
+    cl.time = 0.95;
+    sendPacket(1, 0);
+    clRelinkEntities();
+
+    cl.mtime[1] = 1.0;
+    cl.mtime[0] = 1.1;
+    cl.time = 1.05; // halfway between the two packets
+    sendPacket(2, 10);
+    clRelinkEntities();
+
+    assertNear(clEntities[2].origin[0], 10, 1e-4, "nolerp origin");
+    assertNear(clEntities[2].angles[1], 10, 1e-4, "nolerp angles");
+    assertNear(clEntities[3].origin[0], 5, 1e-4, "lerped origin");
+    assertNear(clEntities[3].angles[1], 5, 1e-4, "lerped angles");
+  } finally {
+    clResetPrediction();
+    sv.active = old.active;
+    cl.maxclients = old.maxclients;
+    cl.numEntities = old.num;
+    cl.modelPrecache[1] = old.model;
+    cl.time = old.time;
+    cl.mtime[0] = old.m0;
+    cl.mtime[1] = old.m1;
+    cls.demoplayback = old.demo;
+    cls.timedemo = old.timedemo;
+  }
+});
+
+// lerp.ts: against a remote PROTOCOL_ICARO server, packet entities are
+// drawn at the render time, between the snapshots each side of it, even when
+// a frame parses several.
+Deno.test("packet entities are drawn where their snapshots put them at the render time", async () => {
+  const lerp = await import("../../src/client/lerp.ts");
+  const old = {
+    active: sv.active,
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    model: cl.modelPrecache[1],
+    demo: cls.demoplayback,
+    timedemo: cls.timedemo,
+    realtime: hostTiming.realtime,
+    frametime: hostTiming.hostFrametime,
+  };
+  try {
+    clResetPrediction();
+    lerp.clLerpReset();
+    sv.active = false;
+    cls.demoplayback = false;
+    cls.timedemo = false;
+    cl.maxclients = 1;
+    cl.numEntities = 4;
+    cl.modelPrecache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
+    hostTiming.hostFrametime = 0.1;
+
+    // snapshot n at server time 1 + n / 10 puts both entities at 10 n. It
+    // arrives at realtime n / 10, except that from the 20th two come in each
+    // frame
+    const frames = [];
+    for (let n = 1; n < 20; n++) frames.push([n / 10, [n]]);
+    for (let n = 20; n < 30; n += 2) frames.push([(n + 1) / 10, [n, n + 1]]);
+    for (const [frame, packets] of frames) {
+      hostTiming.realtime = frame;
+      for (const n of packets) {
+        cl.mtime[1] = cl.mtime[0];
+        cl.mtime[0] = 1 + n / 10;
+        sendPacket(n, 10 * n);
+        clGetEntityFrame(n).serverSequence = n; // as parsed
+        clGetEntityFrame(n).invalid = false;
+        lerp.clLerpAddSnapshot(n, cl.mtime[0]);
+      }
+      clRelinkEntities();
+      // no earlier than the first snapshot
+      const time = Math.max(lerp.clLerpTime(), 1.1);
+      assertNear(
+        clEntities[3].origin[0],
+        100 * (time - 1),
+        1e-3,
+        "at " + time,
+      );
+      const to = lerp.clLerpToSequence();
+      assertEqual(clEntities[2].origin[0], 10 * to, "nolerp");
+    }
+    assertEqual(
+      lerp.clLerpToSequence() - lerp.clLerpFromSequence(),
+      1,
+      "not between two snapshots in a row",
+    );
+    const frac = lerp.clLerpFrac();
+    assert(frac > 0 && frac < 1, "not between them: " + frac);
+  } finally {
+    clResetPrediction();
+    lerp.clLerpReset();
+    sv.active = old.active;
+    cl.maxclients = old.maxclients;
+    cl.numEntities = old.num;
+    cl.modelPrecache[1] = old.model;
+    cls.demoplayback = old.demo;
+    cls.timedemo = old.timedemo;
+    hostTiming.realtime = old.realtime;
+    hostTiming.hostFrametime = old.frametime;
+  }
+});
+
+// svc_setview onto another player's edict (a spectator or chase mod): only
+// the local player's entity is written by clSetPlayerInfo, so clLinkPlayers
+// gives the camera its origin.
+Deno.test("CL_LinkPlayers gives a camera on another player its origin", async () => {
+  const { clSetPlayerInfo } = await import(
+    "../../src/client/predict/cl_pred.ts"
+  );
+  const old = {
+    active: sv.active,
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    view: cl.viewentity,
+    player: cl.playerentity,
+    model: cl.modelPrecache[1],
+    m0: cl.mtime[0],
+    demo: cls.demoplayback,
+  };
+  const other = clEntities[2];
+  const oldEnt = { model: other.model, origin: Array.from(other.origin) };
+  const zero = new Float32Array(3);
+
+  try {
+    clResetPrediction();
+    cls.demoplayback = false;
+    sv.active = false;
+    cl.maxclients = 2;
+    cl.viewentity = 2; // the camera is on the other player
+    cl.playerentity = 1;
+    cl.numEntities = 3;
+    cl.mtime[0] = 1.0;
+    cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0, synctype: 0 };
+    other.origin.fill(0);
+
+    clSetServerSequence(1);
+    clSetValidSequence(1);
+    clGetEntityFrame(1).packetEntities.numEntities = 0;
+    for (const [num, x] of [[0, 100], [1, 300]]) {
+      clSetPlayerInfo(num, [x, 0, 0], zero, 3, 0, 0, 0, 0, 0, null, 1, 0);
+    }
+    clRelinkEntities();
+
+    assertNear(other.origin[0], 300, 1e-3, "the camera's origin");
+  } finally {
+    clResetPrediction();
+    sv.active = old.active;
+    cl.maxclients = old.maxclients;
+    cl.numEntities = old.num;
+    cl.viewentity = old.view;
+    cl.playerentity = old.player;
+    cl.modelPrecache[1] = old.model;
+    cl.mtime[0] = old.m0;
+    cls.demoplayback = old.demo;
+    other.model = oldEnt.model;
+    other.origin.set(oldEnt.origin);
+  }
+});
+
+// rMirror draws clEntities[cl.viewentity] in reflections, so clLinkPlayers
+// fills it in from svc_playerinfo even though it doesn't add it to the
+// visedicts list (cl_main.c CL_RelinkEntities does the same).
+Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async () => {
+  const client = await import("../../src/client/session.ts");
+  const { clSetPlayerInfo, clSetServerState, clPredictMove, clSimorg } =
+    await import("../../src/client/predict/cl_pred.ts");
+  const { cvarRegisterVariable, cvarSet, cvarFindVar } = await import(
+    "../../src/console/cvar.ts"
+  );
+  if (cvarFindVar("chase_active") === null) {
+    cvarRegisterVariable({ name: "chase_active", string: "0", value: 0 });
+  }
+  const old = {
+    active: sv.active,
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    view: cl.viewentity,
+    player: cl.playerentity,
+    model: cl.modelPrecache[1],
+    m0: cl.mtime[0],
+    demo: cls.demoplayback,
+    chase: cvarFindVar("chase_active").string,
+  };
+  const ent = clEntities[1];
+  const oldEnt = {
+    model: ent.model,
+    frame: ent.frame,
+    origin: Array.from(ent.origin),
+  };
+  const zero = new Float32Array(3);
+
+  function serverFrame(seq, modelindex) {
+    clSetServerSequence(seq);
+    clSetValidSequence(seq);
+    clGetEntityFrame(seq).packetEntities.numEntities = 0;
+    clSetPlayerInfo(
+      0,
+      [100, 0, 0],
+      zero,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      modelindex,
+      0,
+    );
+  }
+
+  try {
+    clResetPrediction();
+    cls.demoplayback = false;
+    cl.maxclients = 1;
+    cl.viewentity = 1;
+    cl.playerentity = 1;
+    cl.numEntities = 2;
+    cl.mtime[0] = 1.0;
+    const player = { name: "progs/player.mdl", flags: 0, synctype: 0 };
+    cl.modelPrecache[1] = player;
+
+    // predicted origin (50) differs from the server's (100)
+    clSetServerState([50, 0, 0], zero, true);
+    sv.active = true; // clPredictMove copies the server state, no pmove
+    clPredictMove();
+    sv.active = false;
+    if (clSimorg[0] !== 50) {
+      throw new Error(`cl_simorg: expected 50, got ${clSimorg[0]}`);
+    }
+
+    serverFrame(1, 1);
+    clRelinkEntities();
+
+    if (ent.model !== player) throw new Error("view entity model not set");
+    if (ent.frame !== 3) {
+      throw new Error(`view entity frame: expected 3, got ${ent.frame}`);
+    }
+    if (ent.origin[0] !== 100) {
+      throw new Error(
+        `view entity origin: expected the server's 100, got ${ent.origin[0]}`,
+      );
+    }
+    if (clState.clNumvisedicts !== 0) {
+      throw new Error("view entity added to cl_visedicts");
+    }
+
+    // chase camera: drawn, at the predicted origin
+    cvarSet("chase_active", "1");
+    serverFrame(2, 1);
+    clRelinkEntities();
+    cvarSet("chase_active", "0");
+    if (clState.clNumvisedicts !== 1 || client.clVisedicts[0] !== ent) {
+      throw new Error("chase: view entity not in cl_visedicts");
+    }
+    if (ent.origin[0] !== 50) {
+      throw new Error(
+        `chase: expected the predicted origin 50, got ${ent.origin[0]}`,
+      );
+    }
+
+    // no model, then not in the server frame at all
+    serverFrame(3, 0);
+    ent.model = player;
+    clRelinkEntities();
+    if (ent.model !== null) {
+      throw new Error("view entity model kept after modelindex 0");
+    }
+
+    serverFrame(4, 1);
+    clSetServerSequence(5);
+    clSetValidSequence(5);
+    clGetEntityFrame(5).packetEntities.numEntities = 0;
+    ent.model = player;
+    clRelinkEntities();
+    if (ent.model !== null) {
+      throw new Error("view entity model kept while the player is inactive");
+    }
+  } finally {
+    clResetPrediction();
+    cvarSet("chase_active", old.chase);
+    sv.active = old.active;
+    cl.maxclients = old.maxclients;
+    cl.numEntities = old.num;
+    cl.viewentity = old.view;
+    cl.playerentity = old.player;
+    cl.modelPrecache[1] = old.model;
+    cl.mtime[0] = old.m0;
+    cls.demoplayback = old.demo;
+    ent.model = oldEnt.model;
+    ent.frame = oldEnt.frame;
+    ent.origin.set(oldEnt.origin);
+  }
+});
+
+const { ca_connected, ca_disconnected } = await import(
+  "../../src/host/client_port.ts"
+);
+
+const net = await import("../../src/net/socket.ts");
+const net_framing = await import("../../src/net/framing.ts");
+
+const { szAlloc, szClear, szWrite } = await import(
+  "../../src/net/sizebuf.ts"
+);
+
+const { svc_nop, svc_time, svc_print, clc_nop } = await import(
+  "../../src/games/shared/protocol.ts"
+);
+
+Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
+  const saved = {
+    state: cls.state,
+    demo: cls.demoplayback,
+    timedemo: cls.timedemo,
+    signon: cls.signon,
+    intermission: cl.intermission,
+    cshift: view.cshiftEmpty.percent,
+    blend: Float32Array.from(cl_frame.vBlend),
+  };
+
+  try {
+    cls.state = ca_disconnected;
+    cls.demoplayback = false;
+    cl.intermission = 2;
+    view.cshiftEmpty.percent = 50;
+    cl_frame.vBlend.set([1, 0.5, 0.25, 0.75]);
+
+    clDisconnect();
+
+    assertEqual(cl.intermission, 0, "intermission");
+    assertEqual(view.cshiftEmpty.percent, 0, "v_cshift percent");
+    for (let i = 0; i < 4; i++) {
+      assertEqual(cl_frame.vBlend[i], 0, "v_blend[" + i + "]");
+    }
+  } finally {
+    cls.state = saved.state;
+    cls.demoplayback = saved.demo;
+    cls.timedemo = saved.timedemo;
+    cls.signon = saved.signon;
+    cl.intermission = saved.intermission;
+    view.cshiftEmpty.percent = saved.cshift;
+    cl_frame.vBlend.set(saved.blend);
+  }
+});
+
+// Runs fn connected to a fake net driver whose queue holds the given server
+// messages ({ reliable, bytes }). Returns what the client sent reliably.
+function withFakeServer(queue, fn) {
+  const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.netDrivers[FAKE_DRIVER];
+  const restoreSockets = useSockets(1);
+  const saved = {
+    state: cls.state,
+    netcon: cls.netcon,
+    demoplayback: cls.demoplayback,
+    demonum: cls.demonum,
+    svactive: sv.active,
+  };
+  const savedMessage = {
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+  };
+  const savedCommonMessage = msgState.netMessage;
+  const savedClientMessage = {
+    data: cls.message.data,
+    maxsize: cls.message.maxsize,
+  };
+  const savedNow = performance.now;
+
+  const sent = [];
+  net.netDrivers[FAKE_DRIVER] = {
+    initialized: true,
+    qGetMessage(_sock) {
+      if (queue.length === 0) {
+        return 0;
+      }
+      const msg = queue.shift();
+      szClear(net_framing.netMessage);
+      szWrite(net_framing.netMessage, msg.bytes, msg.bytes.length);
+      return msg.reliable ? 1 : 2;
+    },
+    qSendMessage(_sock, data) {
+      sent.push(Array.from(data.data.subarray(0, data.cursize)));
+      return 1;
+    },
+    sendUnreliableMessage() {
+      return 1;
+    },
+    close() {},
+  };
+
+  try {
+    // more than 5 s after the last keepalive
+    performance.now = () => 1e9;
+
+    const sock = openSocket({ driver: FAKE_DRIVER, lastMessageTime: 1e9 });
+
+    cls.state = ca_connected;
+    cls.netcon = sock;
+    cls.demoplayback = false;
+    cls.demonum = -1;
+    sv.active = false;
+    szAlloc(cls.message, 1024);
+
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(1024);
+    net_framing.netMessage.maxsize = 1024;
+
+    fn();
+    return sent;
+  } finally {
+    performance.now = savedNow;
+    net.netDrivers[FAKE_DRIVER] = savedDriver;
+    restoreSockets();
+    cls.state = saved.state;
+    cls.netcon = saved.netcon;
+    cls.demoplayback = saved.demoplayback;
+    cls.demonum = saved.demonum;
+    sv.active = saved.svactive;
+    cls.message.data = savedClientMessage.data;
+    cls.message.maxsize = savedClientMessage.maxsize;
+    szClear(cls.message);
+    net_framing.netMessage.data = savedMessage.data;
+    net_framing.netMessage.maxsize = savedMessage.maxsize;
+    net_framing.netMessage.cursize = savedMessage.cursize;
+    msgState.netMessage = savedCommonMessage;
+  }
+}
+
+Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
+  const queue = [
+    { reliable: false, bytes: new Uint8Array([svc_nop]) },
+    // a stale entity update from before a level change
+    { reliable: false, bytes: new Uint8Array([svc_time, 1, 2, 3, 4]) },
+  ];
+
+  const sent = withFakeServer(queue, () => {
+    // the message being parsed (clParseServerInfo's)
+    szClear(net_framing.netMessage);
+    szWrite(net_framing.netMessage, new Uint8Array([9, 8, 7]), 3);
+
+    clKeepaliveMessage();
+
+    assertEqual(queue.length, 0, "queued messages read");
+    assertEqual(
+      net_framing.netMessage.cursize,
+      3,
+      "net_message size restored",
+    );
+    assertEqual(
+      Array.from(net_framing.netMessage.data.subarray(0, 3)).join(","),
+      "9,8,7",
+      "net_message data restored",
+    );
+    assertEqual(cls.message.cursize, 0, "cls.message cleared");
+  });
+
+  assertEqual(sent.length, 1, "reliable messages sent");
+  assertEqual(sent[0].join(","), String(clc_nop), "clc_nop sent");
+});
+
+Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
+  const queue = [{ reliable: true, bytes: new Uint8Array([svc_print, 0]) }];
+
+  // hostError disconnects through the ClientHost hostInit installs
+  const unbind = TC_BindClientHost({ clDisconnect });
+  withFakeServer(queue, () => {
+    szClear(net_framing.netMessage);
+    let thrown = null;
+    try {
+      clKeepaliveMessage();
+    } catch (e) {
+      thrown = e;
+    } finally {
+      unbind();
+    }
+
+    assertEqual(
+      thrown !== null &&
+        thrown.message.startsWith(
+          "Host_Error: CL_KeepaliveMessage: received a message",
+        ),
+      true,
+      "Host_Error",
+    );
+    assertEqual(cls.state, ca_disconnected, "disconnected");
+  });
+});
+
+Deno.test("CL_Disconnect stops the music (QuakeSpasm CL_Disconnect)", () => {
+  let stops = 0;
+  const state = cls.state;
+  audioRegisterDriver({
+    play() {},
+    pause() {},
+    resume() {},
+    stop: () => stops++,
+  });
+  try {
+    cls.state = ca_disconnected;
+    clDisconnect();
+    assertEqual(stops, 1, "stopped");
+  } finally {
+    cls.state = state;
+  }
+});

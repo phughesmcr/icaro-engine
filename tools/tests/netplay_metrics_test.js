@@ -7,7 +7,7 @@ import {
   netplay_stable,
   snapshot_gaps,
 } from "../netplay/metrics.ts";
-import { assert, assertEqual } from "../../tests/support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.ts";
 
 Deno.test("the input probe cycles impulse, tap, impulse, hold and counts what took effect", () => {
   const probe = netplay_input_probe({ every: 1 }, 4);

@@ -15,7 +15,7 @@ import {
   assert,
   assertJson,
   assertThrows,
-} from "../../tests/support/assert.js";
+} from "../../tests/support/assert.ts";
 
 const assertRejects = async (fn, text = "") => {
   try {

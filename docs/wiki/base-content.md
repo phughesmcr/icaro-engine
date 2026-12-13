@@ -127,7 +127,7 @@ built.
   server's in-memory build of `/static/icaro/id1/pak0.pak`
   (`content/base/gen/dev_pak.js`, rebuilt when `content/base/` changes), `GD_ICARO_DIR`,
   `GD_BASE_PAK` and `GD_BASE_MAPS` in `src/platform/deno/game_data.ts`, `-base icaro` for
-  the agent MCP server, and `TD_MountBase` in `tests/support/test_data.js`.
+  the agent MCP server, and `TD_MountBase` in `tests/support/test_data.ts`.
   `client-build` and `sw.js` don't ship the pak yet (step 9),
   and the intro page has no setting for it (step 11). **Since #481** the dev
   server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
@@ -136,7 +136,7 @@ built.
   ([desktop](../archive/desktop.md)).
 - **Step 8 Done (#484, #487, #500)** (tests onto the base). The headless-host
   tests that need nothing of LibreQuake's run on the base, written to a
-  temporary folder by `TD_WithBasePak` (`tests/support/test_data.js`):
+  temporary folder by `TD_WithBasePak` (`tests/support/test_data.ts`):
   `headless_client`, `headless_record`, `headless_game_dirs`, `max_msglen`,
   `stufftext_trust` and `url_config`. So do the tests that mount a pak
   themselves and need nothing of LibreQuake's: `conback_version`,

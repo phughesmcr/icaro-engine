@@ -513,7 +513,7 @@ wrong.
 - CSQC's `runstandardplayerphysics` then runs `playerMove` for `WALK`, which
   matches the server builtin. Update `docs/wiki/quakec.md` and
   `docs/design/csqc-full-design.md`, which name the cvar.
-- `tests/client/predict/cl_pred_nq_test.js` keeps its `FLY` / `NOCLIP` cases;
+- `tests/client/predict/cl_pred_nq_test.ts` keeps its `FLY` / `NOCLIP` cases;
   its walk cases move to `playerMove`.
 
 ### Predicting QuakeC water drag
@@ -608,11 +608,11 @@ Recording writes 1015 only. `Client.protocol` (`client.ts:379`, set in the
 constructor) is the demo's
 number during playback and 1015 otherwise.
 
-Eleven test files import the old constants: `protocol_icaro_test.js`,
-`qc_extension_builtins_test.js`, `cl_csqc_test.js`, `cl_parse_test.js`,
-`demo_test.js` and the `cl_csqc_{skel,poly,input,fx,ents,delta}_test.js`
+Eleven test files import the old constants: `protocol_icaro_test.ts`,
+`qc_extension_builtins_test.ts`, `cl_csqc_test.ts`, `cl_parse_test.ts`,
+`demo_test.ts` and the `cl_csqc_{skel,poly,input,fx,ents,delta}_test.ts`
 six. Their socket cases reject the old numbers; their demo cases parse them
-through the playback reader. `cl_fte_demo_test.js` plays a committed 999 demo
+through the playback reader. `cl_fte_demo_test.ts` plays a committed 999 demo
 (`fixtures/qss_midmap.dem`) end to end.
 
 ## PRs and gates
@@ -638,27 +638,27 @@ In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
 
 1. **Explicit state** (mechanical): split the file in place, so the part that
    moves holds no module state and nothing client-only. Gate: same test
-   outcomes, count and bench checksums. Tests: `pmove_test.js`,
-   `cl_pred_test.js`, `cl_pred_nq_test.js`, `player_test.js`.
+   outcomes, count and bench checksums. Tests: `pmove_test.ts`,
+   `cl_pred_test.ts`, `cl_pred_nq_test.ts`, `player_test.ts`.
 2. **Move it to `src/sim/pmove/`** (mechanical: a move only, after stage 1,
-   while no other PR touches `src/`). Same gate and tests, with `pmove_test.js`
+   while no other PR touches `src/`). Same gate and tests, with `pmove_test.ts`
    moved to `tests/sim/`.
 3. **`PlayerPostThink` once per packet** (behaviour). Test, in
-   `player_test.js`: once for a packet of several moves, with the last move's
+   `player_test.ts`: once for a packet of several moves, with the last move's
    antilag view time.
 4. **One split rule** (behaviour): the server's, from one function. Tests, in
-   `player_test.js` and `cl_pred_test.js`: both sides cut a 60 ms and a 120 ms
+   `player_test.ts` and `cl_pred_test.ts`: both sides cut a 60 ms and a 120 ms
    command into the same steps.
 5. **`sv_waterfriction`, default `1.333`** (behaviour). Test, in
-   `sv_main_test.js`: a change re-sends the movevars. Until the next PR only a
+   `sv_main_test.ts`: a change re-sends the movevars. Until the next PR only a
    `cl_nqpmove 0` client uses it.
 6. **The pmove driver** (behaviour): server physents, state mapping, touches,
    the `playerMove` changes, water drag prediction, `PF_NOPREDICT`, the
    revision, client obedience and `cl_nqpmove`. One PR, or the client
    mispredicts. It looks up `SV_PlayerPhysics` and `SV_RunClientCommand` and
    leaves a progs that has either on today's path, with `PF_NOPREDICT`, until
-   PR 7. Tests, in `player_test.js`, `sv_phys_test.js`, `pmove_test.js` and
-   `cl_pred_test.js`:
+   PR 7. Tests, in `player_test.ts`, `sv_phys_test.ts`, `pmove_test.ts` and
+   `cl_pred_test.ts`:
    - from the same float state, client and server origins match exactly over a
      scripted walk, jump, held jump, water jump, ladder, low gravity, teleport
      and lift ride, at 14, 60 and 120 ms commands, with id1-style and `content/base/qc`
@@ -677,14 +677,14 @@ In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
      movement on both sides;
    - a walker bot and a `runsMoves` false client are unchanged.
 
-   `player_test.js:180` (a noclip frame) and `cl_pred_test.js:1630` (a ladder
+   `player_test.ts:180` (a noclip frame) and `cl_pred_test.ts:1630` (a ladder
    walk) set `pmove.nqphysics`; the second moves to the new ladder branch. The
    play test compares swimming against today and settles `sv_waterfriction`.
    The content sweep must include each mod's grapple and ladders.
 7. **Overrides** (behaviour): SSQC `input_*`, builtin #347,
    `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start
-   predicting. Tests, in `player_test.js` and
-   `qc_extension_builtins_test.js`: call order including the think; triggers
+   predicting. Tests, in `player_test.ts` and
+   `qc_extension_builtins_test.ts`: call order including the think; triggers
    once with and without the builtin; write-back of `groundentity` and
    `watertype`; an override mod through a teleporter keeps the lock and starts
    no water jump; `SV_PlayerPhysics` replaces acceleration and the player
@@ -692,10 +692,10 @@ In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
 8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
    no other PR touches `src/`). Same test outcomes, count and bench checksums.
 9. **Refuse the old numbers on a socket** (behaviour). Gate: netplay, smoke,
-   content sweep, the eleven test files, `cl_fte_demo_test.js`, and playback of
+   content sweep, the eleven test files, `cl_fte_demo_test.ts`, and playback of
    LibreQuake's `demo1.dem` (protocol 15) and `demo3.dem` (999) from
    `deno task fetch-data`, plus id1's attract demos with registered data kept
    outside git. No demo file is added. No 666 demo is in the gate; its reader
-   is covered by `cl_parse_test.js` cases only. Server checksums do not move.
+   is covered by `cl_parse_test.ts` cases only. Server checksums do not move.
 
 PRs 8 and 9 do not depend on 1 to 7.

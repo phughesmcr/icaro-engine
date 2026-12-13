@@ -3,7 +3,7 @@
 // built without progs.dat; content/base/tests/qc_test.js builds it with the committed
 // one.
 
-import { assertEqual, assertThrows } from "../../../tests/support/assert.js";
+import { assertEqual, assertThrows } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { comLoadPackFile } from "../../../src/fs/game_files.ts";
 import { GAME_MODULE_FILE } from "../../../src/fs/pak_format.ts";

@@ -2,7 +2,7 @@
 // names src/platform/deno/game_data.ts, url_config.ts and the Vite dev server give it,
 // TD_MountBase, headless_init's opts.base, and the dev server's in-memory pak.
 
-import { assert } from "../../../tests/support/assert.js";
+import { assert } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import {
   agent_mcp_headless_options,
@@ -32,7 +32,7 @@ import { Base_DevPak } from "../gen/dev_pak.js";
 import { BASE_MAP_NAMES } from "../gen/map.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { chooseGame } from "../../../src/games/registry.ts";
-import { TD_MountBase } from "../../../tests/support/test_data.js";
+import { TD_MountBase } from "../../../tests/support/test_data.ts";
 
 comSetContent(quakeContent);
 

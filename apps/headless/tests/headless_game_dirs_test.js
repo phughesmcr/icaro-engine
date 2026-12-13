@@ -3,7 +3,7 @@
 // over Icaro's base (docs/base-content.md). The fixture game directories are
 // built in a temp directory at run time: no pak may be tracked.
 
-import { assert, assertThrows } from "../../../tests/support/assert.js";
+import { assert, assertThrows } from "../../../tests/support/assert.ts";
 import { headlessInit, headlessMap, headlessSearchPaths } from "../host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import {
@@ -23,7 +23,7 @@ import {
 import { hostState } from "../../../src/host/host_state.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { crcInit, crcProcessByte, crcValue } from "../../../src/util/crc.ts";
-import { TD_BasePakBytes } from "../../../tests/support/test_data.js";
+import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 
 function same(actual, expected, what) {
   assert(

@@ -3,7 +3,7 @@
 // engine's own getWavInfo reads each clip (rate, width, loop points), the
 // ambient loops join at their seam, and the synthesiser is deterministic.
 
-import { assertEqual, assertThrows } from "../../../tests/support/assert.js";
+import { assertEqual, assertThrows } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { getWavInfo } from "../../../src/audio/sample_cache.ts";
 import { comLoadPackFile } from "../../../src/fs/game_files.ts";

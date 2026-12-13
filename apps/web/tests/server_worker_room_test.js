@@ -4,13 +4,13 @@
 // reach it through the relay (rtc_relay.ts). Its own file: the page's
 // WebRTC driver runs on the fake peer connections, set up before the host.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
-import { FakeRTCPeerConnection } from "../../../tests/support/fake_webrtc.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { FakeRTCPeerConnection } from "../../../tests/support/fake_webrtc.ts";
 import {
   captureOutput,
   delay,
   waitFor,
-} from "../../../tests/support/net_driver.js";
+} from "../../../tests/support/net_driver.ts";
 
 globalThis.RTCPeerConnection = FakeRTCPeerConnection;
 
@@ -36,7 +36,7 @@ const { wtBuildHelloFrame, WT_HANDSHAKE_REJECT, wtParseHandshakeReply } =
 const { GD_BASE_MAPS } = await import(
   "../../../src/platform/deno/game_data.ts"
 );
-const { TD_WithBasePak } = await import("../../../tests/support/test_data.js");
+const { TD_WithBasePak } = await import("../../../tests/support/test_data.ts");
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 const ROOM = "ROOM1";

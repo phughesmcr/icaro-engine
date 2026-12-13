@@ -1,7 +1,7 @@
 // The client Worker's per-request CSP nonce (apps/edge/client/src/nonce.js):
 // where the nonce goes in the policy, and which responses get one.
 
-import { assertEqual } from "../../../tests/support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.ts";
 import {
   Client_AddScriptNonce,
   Client_NewNonce,

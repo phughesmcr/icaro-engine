@@ -77,7 +77,7 @@ worktrees exist today) and announce the freeze.
 - zip.js stays the vendored file for Vite and the jsDelivr URL for Deno
   (see 0.3); the duplicate map in `server/deno.json` is gone;
 - the Vite plugins move to `tools/vite/` behind a thin `vite.config.ts`;
-- `tests/support/assert.js` re-exports `@std/assert`, so call sites don't
+- `tests/support/assert.ts` re-exports `@std/assert`, so call sites don't
   change.
 
 1.2 **Layout PR.** Apply the path map with `git mv` and an import codemod

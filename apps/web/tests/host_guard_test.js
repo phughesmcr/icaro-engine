@@ -1,7 +1,7 @@
 // host_guard.ts: a throw inside a frame doesn't end the frame loop, repeated
 // ones call Host_Error once, and Quake's own errors are left as they were
 
-import { assertEqual } from "../../../tests/support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.ts";
 import {
   HOSTGUARD_CLEAN_FRAMES,
   HOSTGUARD_LOG_REPEAT_MS,

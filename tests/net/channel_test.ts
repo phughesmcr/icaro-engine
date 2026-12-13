@@ -22,7 +22,7 @@ import {
   WT_PACKET_MAGIC,
   WT_PROTOCOL_VERSION,
 } from "../../src/net/framing.ts";
-import { assert, assertEqual, assertThrows } from "../support/assert.js";
+import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 
 function makeSocket(): SequencedSocket {
   const sock: SequencedSocket = {

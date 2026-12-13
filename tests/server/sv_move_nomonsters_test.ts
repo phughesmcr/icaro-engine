@@ -1,0 +1,209 @@
+// The floor probes that id's C runs with MOVE_NOMONSTERS: SV_CheckBottom
+// (WinQuake/sv_move.c) and the edge-friction probe in SV_UserFriction
+// (WinQuake/sv_user.c). C passes `true` there, which is 1, MOVE_NOMONSTERS,
+// so a monster below a ledge is not floor. The port once passed JS `true`,
+// which never equals MOVE_NOMONSTERS, so these probes clipped against
+// monsters too.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assert } from "../support/assert.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../src/sim/model/bspfile.ts";
+import { prAllocEdicts } from "../../src/vm/edict.ts";
+import { SOLID_BSP, SOLID_SLIDEBOX } from "../../src/sim/engine_defs.ts";
+import {
+  FL_FLY,
+  FL_ONGROUND,
+  MOVETYPE_PUSH,
+  MOVETYPE_STEP,
+  MOVETYPE_WALK,
+  sv,
+} from "../../src/host/server_defs.ts";
+import { svClearWorld, svLinkEdict } from "../../src/server/world.ts";
+import { svCheckBottom, svNewChaseDir } from "../../src/server/monster_move.ts";
+import { svClientThink } from "../../src/server/player.ts";
+import { serverContext } from "../../src/host/services.ts";
+import { SV_TestState } from "../support/sv_test_state.ts";
+
+function axisPlane(type, dist) {
+  const normal = new Float32Array(3);
+  normal[type] = 1;
+  return { type: type, dist: dist, normal: normal, signbits: 0 };
+}
+
+// A ledge: solid floor for x < 0 and z < 0, empty everywhere else, so the
+// floor's top is z = 0 and its edge is the plane x = 0. Every probe here is a
+// point trace, so hull 0 is the only one used; the others are the same tree.
+function ledgeHull() {
+  return {
+    clipnodes: [
+      { planenum: 0, children: [CONTENTS_EMPTY, 1] },
+      { planenum: 1, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
+    ],
+    planes: [axisPlane(2, 0), axisPlane(0, 0)],
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipMins: new Float32Array(3),
+    clipMaxs: new Float32Array(3),
+  };
+}
+
+const MONSTER_MINS = [-16, -16, -24];
+const MONSTER_MAXS = [16, 16, 40];
+
+function placeBox(ent, origin, mins, maxs) {
+  for (let i = 0; i < 3; i++) {
+    ent.v.origin[i] = origin[i];
+    ent.v.mins[i] = mins[i];
+    ent.v.maxs[i] = maxs[i];
+    ent.v.size[i] = maxs[i] - mins[i];
+  }
+}
+
+// Runs fn over the ledge world with edict 1 as the mover and edict 2 as the
+// other monster, a big one (64 wide, x 0 to 64, y -32 to 32). With `below` it
+// stands on nothing past the edge, its top 10 units under the floor (within
+// STEPSIZE, 18) and under the mover's overhanging side; without it, edict 2 is
+// not linked.
+function withLedgeWorld(below, fn) {
+  const hull = ledgeHull();
+  const worldmodel = {
+    type: 0,
+    hulls: [hull, hull, hull],
+    mins: new Float32Array([-1024, -1024, -1024]),
+    maxs: new Float32Array([1024, 1024, 1024]),
+  };
+  const edicts = prAllocEdicts(3, 105);
+  const models = new Array(256).fill(null);
+  models[1] = worldmodel;
+
+  const world = edicts[0];
+  world.v.solid = SOLID_BSP;
+  world.v.movetype = MOVETYPE_PUSH;
+  world.v.modelindex = 1;
+
+  const oldProgsSV = serverContext.sv;
+  const restore = SV_TestState({
+    sv: {
+      edicts: edicts,
+      numEdicts: 3,
+      maxEdicts: 3,
+      models: models,
+      worldmodel: worldmodel,
+      time: 1,
+    },
+    globals: { self: 0, other: 0, time: 1 },
+    frametime: 0.1,
+    user: { vCalcRoll: () => 0 },
+  });
+  try {
+    serverContext.sv = sv;
+    svClearWorld(sv.world);
+
+    const other = edicts[2];
+    placeBox(other, [32, 0, -50], [-32, -32, -24], [32, 32, 40]);
+    other.v.solid = SOLID_SLIDEBOX;
+    other.v.movetype = MOVETYPE_STEP;
+    if (below === true) {
+      svLinkEdict(sv.world, other, false);
+    }
+
+    fn(edicts[1]);
+  } finally {
+    restore();
+    serverContext.sv = oldProgsSV;
+    svClearWorld(sv.world);
+  }
+}
+
+function checkBottomAt(origin, below) {
+  let result = null;
+  withLedgeWorld(below, (monster) => {
+    placeBox(monster, origin, MONSTER_MINS, MONSTER_MAXS);
+    monster.v.solid = SOLID_SLIDEBOX;
+    monster.v.movetype = MOVETYPE_STEP;
+    svLinkEdict(sv.world, monster, false);
+    result = svCheckBottom(monster);
+  });
+  return result;
+}
+
+Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", () => {
+  const oldRandom = Math.random;
+  const oldChangeYaw = serverContext.pfChangeyaw;
+  let yaw = null;
+  withLedgeWorld(false, (monster) => {
+    Math.random = () => 0;
+    serverContext.pfChangeyaw = () => {};
+    try {
+      placeBox(monster, [200, 0, 200], MONSTER_MINS, MONSTER_MAXS);
+      monster.v.solid = SOLID_SLIDEBOX;
+      monster.v.movetype = MOVETYPE_STEP;
+      monster.v.flags = FL_FLY;
+      monster.v.ideal_yaw = 225; // so the direct route, 45, is the turnaround
+      svLinkEdict(sv.world, monster, false);
+
+      const enemy = sv.edicts[2];
+      placeBox(enemy, [300.2, 100.8, 200], MONSTER_MINS, MONSTER_MAXS);
+      svNewChaseDir(monster, enemy, 8);
+      yaw = monster.v.ideal_yaw;
+    } finally {
+      Math.random = oldRandom;
+      serverContext.pfChangeyaw = oldChangeYaw;
+    }
+  });
+  // 100.8 against 100.2 truncates to 100 against 100: x is still tried first
+  assert(yaw === 0, `tried ${yaw} first`);
+});
+
+Deno.test("SV_CheckBottom does not stand a monster at a ledge on the monster below it", () => {
+  // feet on the floor (z = 0), well back from the edge
+  assert(checkBottomAt([-64, 0, 24], false) === true, "on the floor");
+  // x from -24 to 8: the two +x corners hang over the drop
+  assert(
+    checkBottomAt([-8, 0, 24], false) === false,
+    "at the ledge with nothing below",
+  );
+  assert(
+    checkBottomAt([-8, 0, 24], true) === false,
+    "at the ledge with a monster below: the probe stood on the monster",
+  );
+});
+
+// Ground speed after one frame of svClientThink with no input, for a player
+// on the floor at x = -8 moving +x at 200: the probe 16 units ahead (x = 8)
+// is past the edge.
+function frictionSpeedAt(originX, below) {
+  let speed = -1;
+  withLedgeWorld(below, (player) => {
+    placeBox(player, [originX, 0, 24], [-16, -16, -24], [16, 16, 32]);
+    player.v.solid = SOLID_SLIDEBOX;
+    player.v.movetype = MOVETYPE_WALK;
+    player.v.health = 100;
+    player.v.flags = FL_ONGROUND;
+    player.v.velocity[0] = 200;
+    svLinkEdict(sv.world, player, false);
+
+    const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
+    const client = { edict: player, cmd };
+    const restore = SV_TestState({ player: player });
+    try {
+      svClientThink(client);
+    } finally {
+      restore();
+    }
+    speed = player.v.velocity[0];
+  });
+  return speed;
+}
+
+Deno.test("SV_UserFriction applies edge friction with a monster below the edge", () => {
+  const floor = frictionSpeedAt(-64, false);
+  const edge = frictionSpeedAt(-8, false);
+  const edgeAboveMonster = frictionSpeedAt(-8, true);
+
+  assert(edge < floor, `no edge friction at the ledge: ${edge} vs ${floor}`);
+  assert(
+    edgeAboveMonster === edge,
+    `the probe stood on the monster below: ${edgeAboveMonster} vs ${edge}`,
+  );
+});

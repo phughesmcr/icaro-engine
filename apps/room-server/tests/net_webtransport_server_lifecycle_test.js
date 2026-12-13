@@ -1,7 +1,7 @@
-import { assert, assertEqual } from "../../../tests/support/assert.js";
-import { openSockets } from "../../../tests/support/net_sockets.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { openSockets } from "../../../tests/support/net_sockets.ts";
 // Session lifecycle tests for apps/room-server/webtransport_server.ts, driven
-// through in-memory WebTransport pairs (tests/support/fake_webtransport.js).
+// through in-memory WebTransport pairs (tests/support/fake_webtransport.ts).
 
 const {
   server,
@@ -12,7 +12,7 @@ const {
   drainMessages,
   packetAck,
   packetSequence,
-} = await import("../../../tests/support/webtransport_test_env.js");
+} = await import("../../../tests/support/webtransport_test_env.ts");
 const {
   netQsocket,
   netFraming,
@@ -21,12 +21,12 @@ const {
   netMessage,
   svCheckForNewClients,
   message,
-} = await import("../../../tests/support/net_driver.js");
+} = await import("../../../tests/support/net_driver.ts");
 const { svc_disconnect, clc_nop, clc_disconnect } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 const { frame, sequencedPacket, delay, waitFor } = await import(
-  "../../../tests/support/fake_webtransport.js"
+  "../../../tests/support/fake_webtransport.ts"
 );
 
 Deno.test("simultaneous connects beyond maxclients are rejected instead of reaching Sys_Error", async () => {

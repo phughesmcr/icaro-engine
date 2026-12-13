@@ -4,7 +4,7 @@
 // from content/base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
 
-import { assert, assertThrows } from "../../../tests/support/assert.js";
+import { assert, assertThrows } from "../../../tests/support/assert.ts";
 import { Client_BaseProducts } from "../../../tools/client-build/build.js";
 import {
   CLIENT_BUNDLE,

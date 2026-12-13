@@ -1,4 +1,4 @@
-import { assertEqual } from "../../../tests/support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import {
   quakeArgsState,

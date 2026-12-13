@@ -537,7 +537,7 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   checks.
 - **PR 4, game API and `trigger_ts_print`** (behaviour): handlers, spawn hook,
   dispatch, `.sav` keys, `games/icaro`. Tests in
-  `tests/games/icaro/icaro_game_test.js`: spawn, touch by a client's move,
+  `tests/games/icaro/icaro_game_test.ts`: spawn, touch by a client's move,
   rearm, free clears handlers, save and load; a QuakeC classname still wins.
   Checksums unchanged, since QuakeC content has no TS handlers.
 - **PR 5, physics hooks and `GameMessages`** (behaviour): tests for the hook

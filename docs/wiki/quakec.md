@@ -10,7 +10,7 @@ extensions, and the client's second VM for CSQC.
 - `src/server/builtins/`: `pr_cmds.ts`, `particles.ts`, `surfaces.ts`.
 - `src/client/csqc/cl_csqc.ts`: the CSQC HUD.
 - Tests: `tests/vm/`, `tests/server/builtins/`,
-  `tests/client/csqc/cl_csqc_test.js`.
+  `tests/client/csqc/cl_csqc_test.ts`.
 
 ## References
 

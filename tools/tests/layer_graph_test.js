@@ -4,7 +4,7 @@
 // (docs/architecture-plan.md, 10.2 and 10.10), and the baseline in
 // tools/layer_baseline.txt must drop the ones that have gone.
 
-import { assert, assertEqual } from "../../tests/support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.ts";
 import {
   analyse,
   check,

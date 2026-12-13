@@ -653,22 +653,22 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 **Tests & utilities:**
 
-- `../../tests/platform/browser/net/webtransport_test.js` — Unit tests for WebTransport packet
+- `../../tests/platform/browser/net/webtransport_test.ts` — Unit tests for WebTransport packet
   sequencing on both sides (`deno task test` from the repository root)
 - `tests/net_webtransport_server_lifecycle_test.js` and
-  `../../tests/platform/browser/net/net_webtransport_client_lifecycle_test.js` — Handshake,
+  `../../tests/platform/browser/net/net_webtransport_client_lifecycle_test.ts` — Handshake,
   session-limit, timeout and close-path tests for both drivers, run against
-  in-memory transports (`../../tests/support/fake_webtransport.js`,
-  `../../tests/support/webtransport_test_env.js`)
-- `../../tests/platform/browser/net/websocket_test.js` — WebSocket client and server drivers against
-  each other over in-memory sockets (`../../tests/support/fake_websocket.js`): handshake,
+  in-memory transports (`../../tests/support/fake_webtransport.ts`,
+  `../../tests/support/webtransport_test_env.ts`)
+- `../../tests/platform/browser/net/websocket_test.ts` — WebSocket client and server drivers against
+  each other over in-memory sockets (`../../tests/support/fake_websocket.ts`): handshake,
   rejects, acks, backpressure and close paths
 - `../headless/tests/headless_client_test.js` — `../headless/host.ts` loads the maps of
   Icaro's base (`../../docs/base-content.md`), signs the client on and steps frames
 - `../headless/tests/agent_mcp_http_test.js` — `agent_mcp_http.ts`'s request handler,
   without a socket
 - `../headless/tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
-  over in-memory streams (`../../tests/support/agent_mcp_client.js`): both protocol eras,
+  over in-memory streams (`../../tests/support/agent_mcp_client.ts`): both protocol eras,
   tool schemas, stdio framing, calls running one at a time, and a seeded action
   log replayed to the same state hash
 - `../headless/tests/agent/agent_goto_test.js` — the `goto` tool and the walk graph built at
@@ -689,10 +689,10 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   upgrade, Origin, per-IP connection limit) and its TURN minting limit
 - `tests/quic_listen_test.ts` — IPv6/IPv4 bind fallback tests for
   `quic_listen.ts`
-- `../../tests/sockets/headless_remote_test.js` — A room bound to `127.0.0.1` in its
+- `../../tests/sockets/headless_remote_test.ts` — A room bound to `127.0.0.1` in its
   own process and a headless client that joins it over WebSocket, moves and
   predicts (`deno task test-net`, not part of `deno task test`)
-- `../../tests/sockets/netplay_run_test.js` — The netplay harness
+- `../../tests/sockets/netplay_run_test.ts` — The netplay harness
   (`../../tools/netplay/README.md`): a room and three clients, one lagged and
   lossy, run twice (`deno task test-net`)
 - `../lobby/tests/lobby_server_test.js` — Lobby tests

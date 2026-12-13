@@ -43,9 +43,8 @@ TypeScript names, one area per PR. Areas are named as before the freeze.
 
 Stage 1 of the [migration plan](../design/structure-migration-plan.md) is done:
 the tree above replaced `src/core/`, `src/app/`, `server/`, `lobby/`, `web/`,
-`gamedata/` and `base/`. Two items of the plan's layout step remain: the tests
-under `tests/` have not moved (nor become `.ts`), and `LAYERS` is not yet folder
-rules only. After pulling it,
+`gamedata/` and `base/`. One item of the plan's layout step remains: `LAYERS` is
+not yet folder rules only. After pulling it,
 move untracked files by hand: `server/*.pem` to `apps/room-server/`, game data
 under `web/static/` to `apps/web/static/`, and delete `web/dist/`.
 
@@ -102,7 +101,7 @@ drivers import it. `batched_mesh.ts` is the only code that touches
 `world_batch.ts` can merge neighbouring world surfaces into one draw. `rInit`
 probes those members once; if a version changed them, it prints one console
 warning and the batches draw unmerged (correct, with more draw calls).
-`tests/render/batched_mesh_test.js` fails on such a version, so a bump
+`tests/render/batched_mesh_test.ts` fails on such a version, so a bump
 updates the adapter first. The deeper pass on Three.js is a
 [renderer](renderer.md) project.
 

@@ -45,7 +45,7 @@ import { qcvm } from "../../src/vm/progs_state.ts";
 import { sv } from "../../src/host/server_defs.ts";
 import { serverContext } from "../../src/host/services.ts";
 import "../../src/vm/progdefs.ts";
-import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.js";
+import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.ts";
 import { arg, median } from "./args.js";
 
 const ITERS = Number(arg("-iters", "100000"));

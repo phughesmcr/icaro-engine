@@ -4,8 +4,8 @@
 // lq_e1m1 (a secret door) and lq_e1m2 (grunts).
 // A seeded start makes each run the same game.
 
-import { assert } from "../../../../tests/support/assert.js";
-import { mcp_session } from "../../../../tests/support/agent_mcp_client.js";
+import { assert } from "../../../../tests/support/assert.ts";
+import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentEntities,
   agentGoto,

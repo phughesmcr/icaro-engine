@@ -1,6 +1,6 @@
 // src/games/shared/room_config.ts: the room settings sanitisers.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import {
   MAX_HOST_NAME_BYTES,
   MAX_PLAYERS_LIMIT,

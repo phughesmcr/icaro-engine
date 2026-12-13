@@ -108,7 +108,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   ```
 - Determinism: `sysSetRandomSeed` and `sysSetClockOverride` in
   `src/platform/sys.ts` seed the gameplay randomness and override the clock,
-  both opt-in. `tests/server/determinism_test.js` checks them.
+  both opt-in. `tests/server/determinism_test.ts` checks them.
 - `turn_to( id | { yaw }, { ents, map } )` and
   `attack( id, { max_tics, stop_on_enemy, ents, map } )`: in
   `apps/headless/agent/macros.ts` (`agentTurnTo`, `agentAttack`, and the MCP

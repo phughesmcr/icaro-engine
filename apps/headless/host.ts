@@ -20,7 +20,7 @@
 //   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'] });
 //
 // The caller passes the game, so this file imports none and a test can pass a
-// stub (tests/game-api/stub_client_game_test.js).
+// stub (tests/game-api/stub_client_game_test.ts).
 //
 // Client state is then in src/client/session.ts (cl.time, cl.stats,
 // clEntities) and

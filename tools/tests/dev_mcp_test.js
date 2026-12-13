@@ -11,8 +11,8 @@ import {
 } from "../dev/dev_mcp.ts";
 import { dev_root } from "../dev/session.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
-import { mcp_session } from "../../tests/support/agent_mcp_client.js";
-import { assert, assertJson } from "../../tests/support/assert.js";
+import { mcp_session } from "../../tests/support/agent_mcp_client.ts";
+import { assert, assertJson } from "../../tests/support/assert.ts";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 

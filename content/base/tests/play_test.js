@@ -5,7 +5,7 @@
 // trigger_changelevel. hostInit runs once per process, so this is its own
 // file and its tests run in order.
 
-import { assert, assertEqual } from "../../../tests/support/assert.js";
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -9,7 +9,7 @@ import {
   assert,
   assertJson,
   assertThrows,
-} from "../../tests/support/assert.js";
+} from "../../tests/support/assert.ts";
 import { dev_backend } from "../dev/session.ts";
 import {
   Dev_BrowserOptions,
