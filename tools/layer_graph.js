@@ -88,6 +88,8 @@ const DIR_LAYERS = [
   ["src/util/", "core"],
   ["src/core/", "core"],
   ["src/app/", "app"],
+  // The wiring the apps' composition roots share.
+  ["src/wire/", "app"],
   // The agent harness is engine code, checked like src/.
   ["apps/headless/agent/", "core"],
   ["apps/", "app"],
@@ -213,6 +215,7 @@ const ABOVE = {
   vm: ["server", "client", "ui", "fx"],
   "game-api": ["server", "client", "ui", "fx"],
   server: ["client", "ui", "fx"],
+  host: ["client", "ui", "fx"],
 };
 
 /** A file's folder directly under src/, or null outside it. */

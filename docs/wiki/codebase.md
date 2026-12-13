@@ -15,6 +15,20 @@ this page doesn't repeat them.
 - `.github/workflows/`: `ci.yml` (format, tests, lint, check, client build) and
   `runtime.yml` (browser smoke test of the base, game-room image).
 
+## Wiring
+
+Stage 2 of the [migration plan](../design/structure-migration-plan.md) is
+replacing wiring by import with explicit calls, as
+[stage 2 wiring](../design/stage-2-wiring.md) sets out. Each app that runs the
+engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
+shared wiring in `src/wire/`. Ports and hooks are still registered at import.
+
+After a change to wiring, this must print the same before and after it:
+
+```sh
+deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts
+```
+
 ## TypeScript refactor
 
 Every area of `src/` has had its refactor wave, and its C names have moved to

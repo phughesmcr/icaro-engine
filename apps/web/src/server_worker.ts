@@ -65,28 +65,13 @@ import {
 import { msgWriteByte, msgWriteString } from "../../../src/net/msg_io.ts";
 import { svc_print } from "../../../src/net/protocol/protocol_defs.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
-import {
-  netSetBrowserTransports,
-  netSetLocalDriver,
-} from "../../../src/net/net_main.ts";
+import { netSetLocalDriver } from "../../../src/net/net_main.ts";
 import { sv, svs } from "../../../src/host/server_defs.ts";
 import { svSetSpawnNotice } from "../../../src/server/sv_main.ts";
 import {
   createMsgPortDriver,
   type MsgPortDriver,
 } from "../../../src/net/message_port.ts";
-import {
-  rtcCanSendMessage,
-  rtcCanSendUnreliableMessage,
-  rtcCheckNewConnections,
-  rtcClose,
-  rtcInit,
-  rtcListen,
-  rtcQGetMessage,
-  rtcQSendMessage,
-  rtcSendUnreliableMessage,
-  rtcShutdown,
-} from "../../../src/platform/browser/net/webrtc.ts";
 import { rtcRelayWorker } from "../../../src/platform/browser/net/rtc_relay.ts";
 import {
   type SettingsStore,
@@ -107,6 +92,7 @@ import {
   type SWStatus,
   type SWWorkerMessage,
 } from "../../../src/host/server_worker_protocol.ts";
+import { composeWorker } from "./compose_worker.ts";
 
 /** What the Worker's global scope offers here. */
 interface WorkerScope {
@@ -242,7 +228,7 @@ async function start(init: SWInit): Promise<void> {
   hostSetShutdownNoWait(true);
   hostSetChangelevelFetch(changelevelFetch);
   svSetSpawnNotice(() => post(LOADING));
-  registerRoomDriver();
+  composeWorker();
 
   await hostInit(
     { argv, argc: argv.length, basedir: "" },
@@ -256,44 +242,6 @@ async function start(init: SWInit): Promise<void> {
   cvarSetChangeListener(cvarChanged);
   ready = true;
   post({ t: "ready" });
-}
-
-/** Matches no room code: this server never connects out. */
-const NO_ROOM_CODE = /(?!)/;
-
-/**
- * The WebRTC driver for a room's joiners, with no peer connections of its
- * own (rtcInit's `peers` false): the page holds those and relays their
- * channels (rtc_relay.ts), and rtcRelayWorker adopts each here. No
- * lobby: the page registers the room.
- */
-function registerRoomDriver(): void {
-  netSetBrowserTransports({
-    rtc: {
-      available: () => true,
-      driver: {
-        name: "WebRTC",
-        initialized: false,
-        init: (level: number) => rtcInit(level, false),
-        listen: rtcListen,
-        searchForHosts: () => {},
-        connect: () => null,
-        checkNewConnections: rtcCheckNewConnections,
-        qGetMessage: rtcQGetMessage,
-        qSendMessage: rtcQSendMessage,
-        sendUnreliableMessage: rtcSendUnreliableMessage,
-        canSendMessage: rtcCanSendMessage,
-        canSendUnreliableMessage: rtcCanSendUnreliableMessage,
-        close: rtcClose,
-        shutdown: rtcShutdown,
-      },
-      isRoomAddress: () => false,
-      initLobby: () => {},
-      canHost: () => false,
-      hostRoom: () => Promise.reject(new Error("no lobby in a server Worker")),
-      roomCodePattern: NO_ROOM_CODE,
-    },
-  });
 }
 
 /**

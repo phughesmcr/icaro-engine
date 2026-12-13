@@ -47,7 +47,6 @@ import {
   cvarSetValue,
 } from "../../src/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../../src/games/registry.ts";
-import { serverContext } from "../../src/host/services.ts";
 import { memoryInit } from "../../src/console/memory_init.ts";
 import { prInit } from "../../src/vm/edict.ts";
 import {
@@ -140,6 +139,7 @@ import type {
 } from "../../src/games/shared/room_config.ts";
 import { hostTiming } from "../../src/host/host_state.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
+import { composeRoomServer } from "./compose.ts";
 
 /** The game flags that load <basedir>/<name> (comGameDirArgs). */
 export type GameFlag = "-rogue" | "-hipnotic" | "-quoth";
@@ -495,7 +495,7 @@ async function Host_Init_Server() {
   const gameName = chooseGame();
   sysPrintf("Game module: %s\n", gameName);
   const game = games[gameName];
-  serverContext.game = game;
+  composeRoomServer(game);
 
   // Initialize subsystems in order (from host.ts)
   memoryInit();

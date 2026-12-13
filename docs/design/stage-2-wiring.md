@@ -97,7 +97,9 @@ netInstall({ getServer: localServer, szClear, szWrite, /* every member */ });
 
 The launcher installs nothing. `intro.ts` calls `userdata`'s exports
 directly (`udOpenStore`), and nothing before the engine plays CD audio,
-records a demo or has menu pages.
+records a demo or has menu pages. `productsSet` stays at the top of `main.ts`:
+the intro calls `productsGet` before the engine chunk, and so any
+`compose.ts`, has loaded.
 
 ## Inventory
 
@@ -433,16 +435,18 @@ Tests and `tools/bench` still have to match, but they miss most of this:
    root passing `xDefaults.member` where a provider exists.
 2. **Wiring snapshot**, `tools/wiring_snapshot.ts`, committed in PR 1, for
    every PR and reviewer.
-   - It runs each root in its own Deno process, with DOM stubs: module state
-     is per process.
+   - It runs each root in its own Deno process: module state is per process.
    - It first imports the record modules alone and copies each record: the
      defaults. None of them pulls in a provider today.
-   - It then imports what a root imports today, or calls its wiring, and reads
-     the records. Only after that does it import the rest of `src/` to name
-     the values, so naming adds no wiring the root lacks.
+   - It then imports what the root imports (not the root, whose own body would
+     start it) and reads the records. Only after that does it import the rest
+     of `src/` to name the values, so naming adds no wiring the root lacks.
+   - It shows what imports leave behind, not what a `compose.ts` does when the
+     root calls it.
    - Each member is compared by identity (`===`), not by `fn.name`, which an
      inline default shares with its key. It prints `default`, `module#export`
-     for the export that is `===` the value, or `inline`. That covers data
+     for the export that is `===` the value, or `inline` and a hash of the
+     function's source. That covers data
      members (`cl`, `cls`, `movevars`, cvars, `svs`).
    - One provided value equals its default and prints `default` either way:
      `input_port`'s `ca_connected` (2). The type still forces it into the
@@ -470,7 +474,8 @@ Tests get their wiring from imports today: 49 test files import
 `host_frame`, `sv_main` or `host_cmd`. They call `src/wire/` instead, as
 `tests/support/render_bind.ts` already does for the renderer. So do the
 scripts under `tools/` that import the engine (`bench/`, `netplay/`, `room/`,
-`dev/`). That seam lands before the first registration is removed.
+`dev/`). PR 2 adds those calls, before it removes the first registration:
+until then there is nothing for a test to call.
 
 ## PR sequence
 
@@ -483,8 +488,8 @@ Each PR updates the `docs/wiki/` status of what it changes, mainly
 
 | PR | Change | Extra proof |
 | --- | --- | --- |
-| 1 | `src/wire/` and its layer row, each app's `compose.ts`, test support, `tools/wiring_snapshot.ts`, the `host` row. Only existing run-time wiring moves (`productsSet`, browser transports, `clHostRegister`, `serverContext.game`) | snapshot baseline, benches, room-server tests, smoke |
-| 2 | net port | snapshot, benches |
+| 1 | `src/wire/` and its layer row, each app's `compose.ts`, `tools/wiring_snapshot.ts`, the `host` row. Only existing run-time wiring moves (browser transports, `clHostRegister`, `serverContext.game`) | snapshot baseline, benches, room-server tests, smoke |
+| 2 | net port; the tests' and tools' calls into `src/wire/` | snapshot, benches |
 | 3 | storage and userdata ports | snapshot, benches, smoke |
 | 4 | audio port and driver | snapshot, benches, smoke |
 | 5 | host-hidden and condebug ports | snapshot, benches, smoke |

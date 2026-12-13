@@ -86,27 +86,12 @@ import {
 } from "../../src/host/server_worker_link.ts";
 import type { SWMount } from "../../src/host/server_worker_protocol.ts";
 import { hostFrame, hostInit } from "../../src/server/host_frame.ts";
-import { clHostRegister } from "../../src/client/client_setup.ts";
 import type { GameChoice } from "../../src/game-api/game_module.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
-import { netSetBrowserTransports } from "../../src/net/net_main.ts";
-import {
-  wsIsWebSocketURL,
-  wsTransport,
-} from "../../src/platform/browser/net/websocket.ts";
-import { vidInit, vidShutdown } from "../../src/platform/browser/video.ts";
-import { d8to24table, vid } from "../../src/platform/vid_state.ts";
-import {
-  inCommands,
-  inInit,
-  inRequestPointerLock,
-  inShutdown,
-  inUpdateTouch,
-} from "../../src/platform/browser/in_web.ts";
-import { clientAutosave } from "../../src/platform/browser/autosave.ts";
+import { wsIsWebSocketURL } from "../../src/platform/browser/net/websocket.ts";
 import {
   GD_BASE_PAK,
   GD_DATA_DIR,
@@ -115,6 +100,7 @@ import {
   GD_PAK_SEQUENCE,
 } from "../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../src/host/host_state.ts";
+import { composeHeadless } from "./compose.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -429,24 +415,7 @@ export async function headlessInit(
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   modSetLoadClientAssets(false);
-  const clhost = clHostRegister({
-    vid,
-    renderer: null,
-    // The game's client half: its menus, HUD and temp entities
-    game: clientGame,
-    getPaletteTable: () => d8to24table,
-    vidInit: (palette, gammaparm) =>
-      vidInit(palette, gammaparm, { headless: true }),
-    vidShutdown,
-    inInit,
-    inCommands,
-    inUpdateTouch,
-    inRequestPointerLock,
-    inShutdown,
-    autosave: clientAutosave,
-  });
-
-  if (opts.websocket === true) netSetBrowserTransports({ ws: wsTransport() });
+  const clhost = composeHeadless(clientGame, opts.websocket === true);
 
   if (opts.serverWorker === true) {
     const mounts: SWMount[] = [{
