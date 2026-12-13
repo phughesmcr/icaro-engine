@@ -1,0 +1,391 @@
+# Stage 3: split god modules
+
+Draft, 2026-12-13, against `dev` at `16b1095` (stage 2 PRs 1 to 4 merged). The
+inventory and PR plan for stage 3 of the
+[migration plan](structure-migration-plan.md), for root cause 4 of the
+[structure review](structure-review-2026-12.md). No code moves with this note.
+It builds on the end state in [stage-2-wiring.md](stage-2-wiring.md). Line
+numbers and counts are at `16b1095`; recount them after stage 2 PR 16.
+
+## In short
+
+- **Seven modules are split:** `sv_main`, `host_cmd`, `cl_parse`, `net_main`,
+  `host_frame`, `ui/draw` and `ui/gl_screen`. `host_frame` is not in the
+  plan's list, but its host and server halves must part before `server/` can
+  stop importing `host/`, and stage 4 needs them apart.
+- **`host_frame` and `host_cmd` move to `host/`.** They are host code. This
+  reverses a layout-freeze placement
+  ([owner question 1](#owner-decisions-needed)).
+- **`host/server_defs.ts` is deleted.** Constants go to `sim/`, state and game
+  rule cvars to `server/`.
+- **The three nav implementations are not duplicates.** Nothing is merged in a
+  mechanical PR ([navigation](#navigation)).
+- **Every `src/` PR waits for stage 2 PR 16**, except PR 1.
+
+## Gate
+
+Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
+
+- Test outcomes and `tools/bench` checksums don't change, and the test count
+  doesn't drop.
+- `deno task ci` passes, with 0 `deno check` errors. `deno check` doesn't cover
+  `.js`, so a PR that moves what `tools/` imports runs those tools.
+- `deno task layers` reports 0 violations and no new cycle.
+- `tools/wiring_snapshot.ts` matches its baseline. It prints each value as
+  `module#export`, so a move changes lines. The baseline diff may hold only
+  moved module paths, renamed exports and the lines of a record the PR adds,
+  and the PR body lists them. Any `default` or `inline` change is a failure
+  unless the body explains it.
+- A PR touching `apps/web`, `platform/browser`, `render/` or `ui/` also runs
+  the browser smoke (`icaro-browser-check`).
+
+## Inventory
+
+### Targets
+
+| Module | Lines | Non-test importers | Test and tool files naming it |
+| --- | --- | --- | --- |
+| `server/sv_main.ts` | 3201 | room server, Worker, `host_cmd`, `host_frame`, `csqc`, `pr_cmds` | 25 |
+| `server/host_cmd.ts` | 2885 | room server, `host_frame`, both games, `ui/menu/maps`, `engine_start`, Worker | 20 |
+| `client/net/cl_parse.ts` | 3660 | `cl_main`, `cl_csqc`, `csprogs_download`, `engine_start` | 27 |
+| `net/net_main.ts` | 1834 | composes, `wire/server`, client, server, apps, `ui/menu`, `game-api` | 13 |
+| `server/host_frame.ts` | 1512 | 17 files: client, games, `ui/gl_screen`, `wire`, `server_worker_link`, apps | 34 |
+| `ui/draw.ts` | 1772 | 29 files | 24 |
+| `ui/gl_screen.ts` | 1579 | 17 files | 17 |
+| `host/server_defs.ts` | 709 | `vm/`, `server/`, `client/`, `games/`, `ui/`, apps | 82 |
+
+### `sv_main`
+
+| Job | Lines | Exports | Used by |
+| --- | --- | --- | --- |
+| init, cvars | 318-429 | `svInit`, `sv_aim`, `max_edicts`, `svProtocolF` | `host_frame`, room server, `pr_cmds` |
+| PVS | 326-344, 1067-1157 | `svFatPVS`, `svParseSkyRoom`, `svAddSkyRoomToPVS` | |
+| signon | 430-707 | `svSendServerinfo`, `svConnectClient`, `svCheckForNewClients`, `svCheckMovevars` | `host_frame`, room server |
+| datagrams, rate | 708-838, 1016-1065, 2486-2719 | `svSendClientMessages`, `svClearDatagram`, `svRateCanPacket` | `host_frame`, room server |
+| CSQC download, stats | 839-1015 | none | |
+| entities | 1158-1950 | `svEmitPacketEntities`, `svCustomizeEntity`, `svEntScale`, `svWriteStaticScale` | `csqc`, `pr_cmds` |
+| client data, players | 1951-2485 | `svWriteClientdataToMessage`, `svWritePlayersToClient` | `host_cmd` |
+| drop, reconnect, precache | 2720-2885 | `svDropClient`, `svModelIndex`, `svSaveSpawnparms` | `host_cmd`, `host_frame`, `pr_cmds` |
+| signon buffers, baselines | 2886-2965 | `SIGNON_SIZE`, `svReserveSignonSpace` | `pr_cmds` |
+| spawn | 2966-3201 | `svSpawnServer`, `svSetSpawnNotice` | `host_cmd`, room server, Worker |
+
+- One cycle: `csqc` -> `sv_main` -> `player` -> `csqc`. `csqc` needs only the
+  two customizer functions, which use nothing from `csqc` or `player`.
+- `svInit` registers 23 cvars, then `sv_protocol`.
+- Shared state: `svEcValid` is written by the entity, send and drop code. The
+  scale, lerp and effect accumulators are written by the entity and player
+  writers, in per-entity loops.
+
+### `host_cmd`
+
+| Job | Lines | Exports |
+| --- | --- | --- |
+| local view wrappers | 176-255 | none |
+| cheat permissions | 256-318 | `hostCheatAllowed`, `hostClientIsGuest`, `sv_autoload` |
+| chat flood | 319-494 | `hostChatFlooded`, `hostNameFlooded`, `hostColorFlooded` |
+| registration | 495-575 | `hostInitCommands` |
+| status, quit | 576-655 | none |
+| maps and mods | 656-775 | `hostClientMapName` |
+| game switch | 776-905 | `hostSetGameSwitcher`, `hostGameName`, `hostGameSwitchRefusal` |
+| level change | 906-1214 | `hostSetChangelevelFetch` |
+| client commands | 1215-1557, 1798-1933 | `hostChatLine` |
+| cheats, kill | 1558-1797 | none |
+| save, autosave | 1934-2513 | `hostAutoSave`, `hostAutosaveVisible`, `hostMaybeOfferContinue` |
+| demo loop, version | 2514-2581 | none |
+| viewthing, vibrate | 2582-2705 | none |
+| prespawn, spawn, begin | 2706-2885 | none |
+
+- 51 commands and 3 cvars, all registered by `hostInitCommands`. Domains
+  interleave, and `game.initCommands()` (Quake's `give`) runs between `version`
+  and `ping`. Order shows in tab completion and decides which duplicate wins.
+- No cycle. Each `let` is private to one job, so this is the cleanest split.
+
+### `cl_parse`
+
+| Job | Lines | Exports |
+| --- | --- | --- |
+| sound | 384-520 | `svcStrings`, `clParseStartSoundPacket` |
+| keepalive | 521-651 | `clKeepaliveMessage` |
+| serverinfo, map wait | 652-939 | `clParseServerInfo`, `clMapWait`, `clMapPending` |
+| entity updates | 940-1769 and four short ranges | `clParseUpdate` |
+| client data | 1776-2095 | `clParseClientdata` |
+| static effects | 2097-2199 | `clParseStatic`, `clParseStaticSound` |
+| stufftext, stat lines | 2200-2430, 2694-2721 | `clParseStuffText`, `clStuffTextIsLocal` |
+| svc handlers | 2445-2693, 2726-3128 | `clSetPrintHook`, `clEventCounts` |
+| scale, lerp, effects | 2911-3018 | `clEntityScale`, `clEntityLerpFinish` |
+| FTE and DP handlers | 3218-3388 | none |
+| protocols, dispatch | 3129-3217, 3389-3700 | `clParseServerMessage`, `clSetProtocol`, `clIcaro` |
+
+- One cycle, with `csprogs_download`, which imports only `clIcaro`.
+- No registrations and no import-time statements.
+- The `Fresh` and scale flags are written by serverinfo, entity, static and
+  scale/lerp code.
+- `clStuffTextIsLocal` filters remote `stuffcmd` (untrusted input).
+
+### `net_main`
+
+| Job | Lines | Exports |
+| --- | --- | --- |
+| transports, local driver | 84-215 | `netSetBrowserTransports`, `netSetLocalDriver`, `NetRoom` |
+| connect state | 216-258 | `netSetQuietConnect`, `netAbortConnect` |
+| cvars, fake link | 259-578 | none |
+| console commands, slist | 579-791 | `netSlistF`, `setNetTime` |
+| connect, WebSocket fallback | 792-995, 1096-1108 | `netConnect` |
+| lobby, rooms, Turnstile | 996-1095, 1110-1359 | `netHostRoom`, `netCreateRoom`, `netQueryRooms`, `netSetTurnstileTokenSource` and 11 more |
+| send, receive, close | 1360-1678 | `netGetMessage`, `netSendMessage`, `netClose` |
+| init, shutdown, poll | 1679-1834 | `netInit`, `netShutdown`, `netPoll` |
+
+- No cycle. `netInit` registers 8 cvars, then `slist listen maxplayers port
+  net_stats`.
+- The lobby block is a clean cut: it reads only the browser transports, the
+  driver levels and four URL helpers.
+
+### `host_frame`, `ui/draw`, `ui/gl_screen`
+
+Their state clusters have not been mapped. Each split PR starts with that pass
+and puts it in the PR body.
+
+| Module | Jobs | State and registrations |
+| --- | --- | --- |
+| `host_frame` | host cvars; init, config, shutdown; page and Worker frame; server tick and autosave check; error, end game, server shutdown | 19 `let`s; cvar registration near line 226 |
+| `ui/draw` | canvas scale, pic cache and CSQC pics, text, 2D primitives, console background, texture mode | 23 `let`s; 4 commands from line 348 |
+| `ui/gl_screen` | centre print, console height, refdef and zoom, loading plaque, modal prompt, fps/GPU/clock/net overlays, crosshair, screen update | 41 `let`s; one `cvarRegisterVariable` block from line 712 |
+
+### What the old `common/` and `draw/` left behind
+
+The freeze already spread both folders by job. What is still mixed or misnamed:
+
+| File | Problem | Fix |
+| --- | --- | --- |
+| `sim/engine_defs.ts` | limits and encodings mixed with entity classes; 80 importers | `sim/limits.ts`, `sim/entity_types.ts` |
+| `sim/model/image.ts` | image decoding; `ui/` uses it | `fs/image.ts` |
+| `net/msg.ts`, `net/msg_io.ts` | one reads, one writes; the names don't say | `net/msg_read.ts`, `net/msg_write.ts` |
+| `render/frontend/refresh.ts` | named for `render.h`; holds cvars and `RefDef` | `render/frontend/refdef.ts` |
+| `host/engine_init.ts` | `comInit` and the registered-content check | `host/content_check.ts` |
+| `console/memory_init.ts` | registers the no-op `flush` command | `console/flush_command.ts` |
+
+`console/args*` and `console/loc*` stay: their importers span every core
+folder, and `console/` is as good a home as a new one.
+
+## Target files
+
+Every new file gets an `// Origin:` header with the sources of the code it
+takes. No file re-exports another to keep an old path working.
+
+| From | To |
+| --- | --- |
+| `server/sv_main.ts` | `server/`: `signon_buffer`, `precache`, `pvs`, `candidates` (with the customizer), `entity_delta`, `entity_send` (entities and players together, so their accumulators stay private), `client_data`, `stats`, `csprogs_send`, `datagram`, `signon`, `client_drop`, `spawn`, `server_init` |
+| `server/host_cmd.ts` | `host/commands/`: `register`, `local_view`, `permissions`, `chat`, `client` (name, color, rate, ping, kick, pause, status, quit), `cheats`, `maps`, `game_switch`, `level`, `save`, `demo_loop`, `model_viewer`, `signon` |
+| `server/host_frame.ts` | `host/`: `frame_cvars`, `startup` (init, config, shutdown), `frame`, `server_frame` (tick, autosave check), `abort` (error, end game, server shutdown) |
+| `client/net/cl_parse.ts` | `client/net/parse/`: `message` (dispatch), `state`, `serverinfo` (with keepalive), `entities`, `entity_ext`, `clientdata`, `effects` (sound, static, particles), `stufftext`, `svc`, `fte_dp` |
+| `net/net_main.ts` | `net/`: `transports`, `fake_link`, `commands`, `dial` (`connect.ts` exists), `rooms`, `driver` (I/O, init, poll) |
+| `ui/draw.ts` | `ui/`: `canvas`, `pics`, `text`, `primitives`, `draw_init` |
+| `ui/gl_screen.ts` | `ui/screen/`: `screen` (init, update), `center_print`, `console_height`, `view_size`, `loading`, `modal`, `overlays`, `crosshair` |
+| `host/server_defs.ts` | `sim/edict_constants` (`MOVETYPE_*`, `FL_*`, `DEAD_*`, `DAMAGE_*`, `EF_QEX_*`, `SPAWNFLAG_*`, `ss_*`), `server/state` (`sv`, `svs`, `Server`, `Client`, protocol limits), `server/rules_cvars` (`skill`, `deathmatch`, `coop`, `teamplay`, `fraglimit`, `timelimit`) |
+
+### Split rules
+
+1. **One registrar per module.** `svInit`, `hostInitCommands`, `netInit`,
+   `drawInit` and `scrInit` stay whole and list their handlers in today's
+   order. No per-file register functions.
+2. **State lives with its writers.** An importer can't assign an exported
+   `let`. Keep the writers together, or export a function from the owner
+   (`svInvalidateCandidates`). Add no calls inside per-entity loops and no
+   allocations in frame paths.
+3. **No new import-time statements.** A statement runs only if something
+   imports its file. Stage 2 removes the wiring ones; keep it that way.
+4. **No new cycle.** Evaluation order changes with the files, so a cycle can
+   now hit a temporal dead zone.
+5. **Move, don't rewrite.** Function bodies don't change, apart from rule 2.
+   Review with `git diff --color-moved=dimmed-zebra`.
+6. **`clStuffTextIsLocal` moves whole**, with its tests.
+
+## `host/` imports from below
+
+`sim/`, `vm/`, `game-api/` and `server/` stop importing `host/`. Stage 2 removes
+every `serverContext` import (its PRs 10 and 11). The rest:
+
+| Importer | Symbols | Fix | PR |
+| --- | --- | --- | --- |
+| `vm/`, `server/` | `server_defs` constants | `sim/edict_constants` | 3 |
+| `server/` | `server_defs` state and cvars | `server/state`, `server/rules_cvars` | 4 |
+| `sim/model/alias` | `gameClientState` | a loader record in `sim/model/`, filled by compose | 2 |
+| `vm/edict` | `localServerCommand` (not in stage 2's plan) | a member of a record `vm/` declares | 2 |
+| `server/sv_main` | `ca_dedicated`, `clientHostState` | an injected `dedicated()` | 2 |
+| `server/player` | `localClient` | injected | 2 |
+| `server/{sv_main,sv_phys,player}` | `hostTiming` | `sim/frame_clock.ts`; `client/` reads it too | 5 |
+| `server/{sv_main,player}`, `host_cmd`, both `games/*/game` | `hostState.svPlayer` | a field of `server/state`; the rest of `hostState` stays | 5 |
+| `game-api/game_module` | type `AgentGame` | move the interface to `game-api/` | 5 |
+| `server/host_frame`, `server/host_cmd` | `client_port`, `local_server`, `local_player`, `game_client`, `engine_init`, `error` | the files move to `host/` | 6, 7 |
+
+**`sv` and the client.** `client/cl_main` (lines 223, 782) and
+`client/predict/cl_pred` (line 1986) read `sv.active`. Once `sv` is in
+`server/`, that breaks stage 2's `client: ["server", ...]` row. It is not
+`localServer().active`, which is also true for a server in a Worker. PR 2 adds
+`serverInThread: () => sv.active` to stage 2's `ClientHostCalls` record, which
+keeps the value identical. Stage 4 deletes it with the in-thread server.
+
+## Navigation
+
+| File | Job |
+| --- | --- |
+| `fs/nav/kex_nav.ts` | parses the rerelease's binary `.nav` |
+| `server/nav_graph.ts` | loads that per map, matches its edicts, nearest-node query |
+| `apps/headless/agent/walk_grid.ts` | generates its own graph from the BSP, A* |
+
+- The data types, inputs and nearest-node rules differ (cell rounding, scoring,
+  boundary, ties, visibility check). Merging them changes agent paths.
+- [rerelease-bots-nav](rerelease-bots-nav.md) says the agent's graph stays
+  separate.
+- The server's `navNearestNode` has no production caller yet.
+
+So stage 3 keeps three files and renames the server's `navNearestNode` to
+`navNearestEdictNode`, so one name has one meaning. A shared query is **B1**, a
+behaviour PR outside this sequence: one nearest-node rule over a common graph
+interface. Its gate is the content sweep, netplay baseline, smoke,
+`tests/server/nav_graph_test.ts`, `tests/fs/nav/kex_nav_test.ts` and the agent's
+`walk_grid`, `agent_goto` and `ascii_map` tests. `tools/bench/nav_bench.js`
+checks the built graph only, not query results. Open B1 only if the owner asks
+([question 2](#owner-decisions-needed)).
+
+## `STEPSIZE`
+
+Four definitions, all 18: `sim/pmove.ts`, `sim/nq_phys.ts`,
+`server/monster_move.ts` and `apps/headless/agent/walk_grid.ts`.
+`agent/ascii_map.ts` has `MAP_STEP`, the same value. One export goes in
+`sim/engine_defs.ts` (`sim/limits.ts` after PR 17), and the `DUPLICATE_GLOBALS`
+row for it in `tools/layer_graph.js` is deleted.
+
+## Provisional names
+
+The layout freeze marked 14 names provisional. All end here.
+
+| Today | Verdict | Name |
+| --- | --- | --- |
+| `server/sv_main` | split | see [target files](#target-files) |
+| `server/host_cmd` | split | `host/commands/` |
+| `server/host_frame` | split | `host/` |
+| `client/net/cl_parse` | split | `client/net/parse/` |
+| `net/net_main` | split | `net/` |
+| `ui/gl_screen` | split | `ui/screen/` |
+| `client/cl_main` | rename | `client/connection` |
+| `client/csqc/cl_csqc` | rename | `client/csqc/program` |
+| `client/predict/cl_pred` | rename | `client/predict/prediction` |
+| `platform/browser/in_web` | rename | `platform/browser/web_input` |
+| `render/gl_rmain` | rename | `render/scene_passes` |
+| `server/builtins/pr_cmds` | rename | `server/builtins/server_builtins` |
+| `server/sv_phys` | rename | `server/physics` |
+| `vm/pr_builtins` | rename | `vm/builtins/core` |
+
+The eight renamed files are large, but the plan doesn't ask to split them, and
+stages 4 and 5 reshape several. Function prefixes (`cl`, `sv`, `scr`) stay.
+
+## Moves and renames
+
+- A move or split PR opens only while no other PR touches `src/`. So the
+  sequence is serial, and no `src/` PR from another track is open beside one.
+- One PR per source module or group of renames. Importers, tests, `tools/`
+  (including string paths such as `load("src/host/server_defs.ts")`) and docs
+  are repointed in the same PR.
+- Two commits: the move (`git mv`, or the new files), then the specifier and
+  comment rewrites. No reformatting or other edits in either.
+- **Tests.** A split PR only repoints its tests. A test-only PR follows that
+  moves whole `Deno.test` blocks into mirror files
+  (`tests/<folder>/<module>_test.ts`), with shared setup in `tests/support/`.
+  The count stays the same. It touches no `src/`.
+- Update `docs/wiki/codebase.md`, `tools/dev/README.md` and the `@see` lookup
+  examples where they name a moved file.
+
+## Keeping blame
+
+- **Renames:** git follows them. Add the rewrite commit's SHA to
+  `.git-blame-ignore-revs` in a third commit of the same PR. Merge commits keep
+  the SHA.
+- **Splits:** lines cross files, so `.git-blame-ignore-revs` can't help. Keep
+  each split in one commit with no reformatting, and read history with
+  `git blame -C -C <file>`. GitHub's blame view won't follow moved lines.
+
+## How `deno task layers` changes
+
+- PR 1 deletes the `STEPSIZE` row of `DUPLICATE_GLOBALS`.
+- PR 5 adds `host` to the `ABOVE` rows for `sim`, `vm` and `game-api`.
+- PR 7 adds `host` to the `server` row, once `host_frame` and `host_cmd` are
+  gone from it.
+- Every PR updates rows that name a moved file (`LAYERS`, `DUPLICATE_GLOBALS`).
+- New folders (`host/commands/`, `client/net/parse/`, `ui/screen/`) take their
+  parent's layer, so no `DIR_LAYERS` row is needed.
+- Two of the three reported cycles go (PRs 10 and 13).
+
+Type-only imports are not checked, so `console/` and `vm/` may keep
+`import type { Client }` and `Server` from `server/state`.
+
+## PR sequence
+
+Serial. **PRs 2 onward wait for stage 2 PR 16.** Stage 2's remaining PRs edit
+`sv_main`, `host_cmd`, `host_frame`, `net_main`, `cl_parse` and `server_defs`,
+and PR 11 deletes `services.ts`.
+
+| PR | Change | Extra proof |
+| --- | --- | --- |
+| 1 | One `STEPSIZE`. May open before stage 2 ends | benches |
+| 2 | Inject the five remaining upward reads ([table](#host-imports-from-below)) | snapshot lines added, smoke |
+| 3 | **Move:** `server_defs` constants to `sim/edict_constants` | benches, snapshot |
+| 4 | **Move:** `server_defs` state and cvars to `server/`; delete it | benches, room tools, dev tools tests, smoke |
+| 5 | **Move:** `frame_clock`, `svPlayer`, `AgentGame`; `sim`, `vm`, `game-api` rows | benches |
+| 6 | **Split:** `host_frame` into `host/` | snapshot, benches, room tools, smoke |
+| 7 | **Split:** `host_cmd` into `host/commands/`; `server` row | command registration order compared before and after, smoke |
+| 8 | **Split:** `net/rooms` out of `net_main` | `net_main_test`, smoke |
+| 9 | **Split:** the rest of `net_main` | `deno task netplay`, room tools, smoke |
+| 10 | **Split:** `sv_main` leaves (`signon_buffer`, `precache`, `pvs`, `candidates`); breaks the `csqc` cycle | benches |
+| 11 | **Split:** `sv_main` send side | benches, `deno task netplay` |
+| 12 | **Split:** the rest of `sv_main` | benches, room tools |
+| 13 | **Split:** `cl_parse` leaves (`state`, `entity_ext`, `stufftext`); breaks its cycle | stufftext trust tests |
+| 14 | **Split:** the rest of `cl_parse` | net bench, smoke |
+| 15 | **Split:** `ui/draw` | smoke, a CSQC program |
+| 16 | **Split:** `ui/gl_screen` | smoke |
+| 17 | **Move:** the old `common/` and `draw/` leftovers | benches, smoke |
+| 18 | **Move:** the eight provisional renames and `navNearestEdictNode` | benches, snapshot, smoke |
+| 19 | Docs: wiki pages and this note's status | |
+
+Test-only PRs follow 7, 9, 12, 14 and 16. PRs 6 to 16 follow PR 5. Among
+them, only 7 after 6 and the order within a module matter, so the rest can be
+reordered if a conflict calls for it.
+
+## Risks
+
+- **The tests miss wiring.** A dropped injection falls back to a default. PR 2
+  is checked by the wiring snapshot and smoke.
+- **Module evaluation order.** Splitting changes it. Cvar and command order is
+  safe only while the registrars stay whole.
+- **String paths.** Many tests and tools load a target with `await import` or
+  `load(...)`, and `deno check` doesn't cover the `.js` ones; 82 files name
+  `server_defs`. Grep for every old path.
+- **Hot paths.** Accumulators and parse flags must not gain calls per entity.
+- **Stage 4 overlap.** Stage 4 builds on `host/server_frame`, `host/frame` and
+  `host/commands/`, and deletes `serverInThread`. If it starts before PR 18,
+  the two serialise on the same files.
+- **Stage 5 overlap.** It removes most protocol readers from `client/net/parse/`
+  and unifies `pmove`. The split keeps NetQuake and Fitz code in their own
+  functions so deletion stays easy.
+- **Long serial queue.** 19 PRs, each blocking other `src/` work while open.
+  Open one only when it can be reviewed and merged promptly.
+
+## Left out
+
+Other modules over 900 lines, which the plan doesn't name: `fx/particle_script`,
+`platform/browser/{touch/touch,net/webrtc,net/webtransport}`, `sim/pmove`,
+`render/{materials,mesh}`, `server/world`, `fs/virtual_fs`,
+`vm/edict`, `games/quake/status_bar`, `audio/output` and the headless agent.
+
+## Owner decisions needed
+
+Each has a default that applies unless the owner says otherwise.
+
+1. **Move `host_frame` and `host_cmd` to `host/`?** Default: yes. The
+   alternative keeps them in `server/` and injects everything they read from
+   six `host/` modules.
+2. **What did "merge the three nav implementations" mean?** No document says
+   which three. Default: no merge; rename one function, and open B1 only when
+   bots need a server query.
+3. **Rename the eight unsplit provisional files now?** Default: yes, with the
+   names above.
