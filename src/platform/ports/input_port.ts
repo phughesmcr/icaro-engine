@@ -562,6 +562,11 @@ const _driver: InputDriver = {
   turnstileCancel: () => {},
 };
 
+/** The driver callbacks, for tools/wiring_snapshot.ts. */
+export function inputDriverRecord(): Readonly<InputDriver> {
+  return _driver;
+}
+
 export function inputRegisterDriver(driver: Partial<InputDriver>): void {
   if (driver.move !== undefined) _driver.move = driver.move;
   if (driver.setAgentDriven !== undefined) {

@@ -198,6 +198,11 @@ export class ModelCache {
     return this.#initialized;
   }
 
+  /** The callbacks `setLoaders` merged, for tools/wiring_snapshot.ts. */
+  get loaders(): Readonly<Partial<ModelLoaders>> {
+    return this.#loaders;
+  }
+
   /** Merges file-reading and format-decoding callbacks used by `loadModel`. */
   setLoaders(loaders: Partial<ModelLoaders>): void {
     if (loaders.loadFile !== undefined) {

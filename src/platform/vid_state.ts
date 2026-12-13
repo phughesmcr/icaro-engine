@@ -406,6 +406,17 @@ const _contextLossDriver: ContextLossDriver = {
 };
 const _contextRestoredHooks: (() => void)[] = [];
 
+/** The drivers and hooks registered here, for tools/wiring_snapshot.ts. */
+export function vidDriverRecords() {
+  return {
+    video: _vidDriver,
+    contextLoss: _contextLossDriver,
+    contextRestored: _contextRestoredHooks,
+    xr: _xrDriver,
+    xrHud: _getXRHud,
+  };
+}
+
 export function vidRegisterContextLoss(
   driver: Partial<ContextLossDriver>,
 ): void {

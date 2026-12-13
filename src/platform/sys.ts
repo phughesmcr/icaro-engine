@@ -32,6 +32,11 @@ export function sysSetErrorDisplay(fn: ErrorDisplayFn | null): void {
   _errorDisplay = fn;
 }
 
+/** The fatal error hook, for tools/wiring_snapshot.ts. */
+export function sysErrorDisplayHook(): ErrorDisplayFn | null {
+  return _errorDisplay;
+}
+
 /** @see WinQuake/sys_win.c Sys_Error */
 export function sysError(format: string, ...args: unknown[]): never {
   // As C's vsprintf, except that a lone message is left as it is

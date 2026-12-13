@@ -34,6 +34,11 @@ let _urlMenuPages: readonly URLCfgMenuPage[] | null = null;
 const _urlMenuPageListeners: ((pages: readonly URLCfgMenuPage[]) => void)[] =
   [];
 
+/** The menu pages and their listeners, for tools/wiring_snapshot.ts. */
+export function urlCfgMenuPageState() {
+  return { pages: _urlMenuPages, listeners: _urlMenuPageListeners };
+}
+
 export function urlCfgRegisterMenuPages(
   pages: readonly URLCfgMenuPage[],
 ): void {
