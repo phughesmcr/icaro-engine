@@ -169,8 +169,9 @@ The build's service worker precaches site URLs (`src/main.ts`), not repository
 paths. In a browser dev session, `load()` of a file under `apps/web/src/` gets
 a second copy of the module.
 
-Dev tools from after the apply can't drive a ref from before it: they load the
-new paths, and the older tree has its files at the old ones.
+A dev session from after the apply can't drive a ref from before it: it loads
+the new paths, and the older tree has its files at the old ones. `bench-ab`
+still compares across the apply, since each tree runs its own bench script.
 
 ## Left to do by hand
 
