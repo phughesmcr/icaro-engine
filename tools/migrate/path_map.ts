@@ -2,11 +2,11 @@
 //
 // Writes tools/migrate/path_map.json: one row per tracked file under src/,
 // server/, lobby/, web/, gamedata/ and base/. Nothing is moved. Run:
-//   deno run --allow-read=. --allow-run=git --allow-write=tools/migrate/path_map.json tools/migrate/path_map.ts
+//   deno run --allow-read --allow-run=git,deno --allow-write tools/migrate/path_map.ts
 
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
-import { analyse } from "../layer_graph.js";
+import { type BadEdge, checkEdges, sourceGraph, SPLITS } from "./graph.ts";
 
 /** A planned move. `to` is null when a file is deleted rather than moved. */
 export interface PathRow {
@@ -22,11 +22,6 @@ interface Rule {
   reason: string;
   /** Basenames starting with one of these lose that prefix. */
   drop: string[];
-}
-
-interface GraphEdge {
-  from: string;
-  to: string;
 }
 
 /**
@@ -90,9 +85,10 @@ const RULES: Rule[] = [
   },
   {
     prefix: "src/core/host/",
-    dir: "src/server/",
-    reason: "Host code the room server runs.",
-    drop: [],
+    dir: "src/host/",
+    reason:
+      "Engine-wide ports and wiring. The VM, the simulation, the client, the console and the UI import them, so they are not under server/.",
+    drop: ["host_"],
   },
   {
     prefix: "src/core/keys/",
@@ -141,7 +137,7 @@ const RULES: Rule[] = [
     prefix: "src/core/agent/",
     dir: "apps/headless/agent/",
     reason:
-      "The agent the web app runs. The room server's import graph does not reach src/core/agent/. Core does not import it; the web entry does, and that entry moves to apps/.",
+      "The agent harness, by the owner's decision. The room server does not load it; the page's entry imports it.",
     drop: ["agent_"],
   },
   {
@@ -216,7 +212,7 @@ const RULES: Rule[] = [
   },
   {
     prefix: "src/app/",
-    dir: "apps/web/",
+    dir: "apps/web/src/",
     reason: "The page: the entry, the launcher and the page workers.",
     drop: [],
   },
@@ -346,10 +342,10 @@ const PROVISIONAL: Record<string, string> = {
 /** Whole destination, when the directory rule puts the file in the wrong place. */
 const DEST: Record<string, string> = {
   "src/core/host/host.ts": "src/server/host_frame.ts",
-  "src/core/host/client_host.ts": "src/server/client_port.ts",
-  "src/core/host/local_client.ts": "src/server/local_player.ts",
-  "src/core/host/host_error.ts": "src/server/host_error.ts",
-  "src/core/host/host_state.ts": "src/server/host_state.ts",
+  "src/core/host/host_cmd.ts": "src/server/host_cmd.ts",
+  "src/core/host/room_clock.ts": "src/server/room_clock.ts",
+  "src/core/server/server.ts": "src/host/server_defs.ts",
+  "src/core/common/common.ts": "src/host/engine_init.ts",
   "src/core/client/cl_host.ts": "src/client/client_setup.ts",
   "src/core/client/cl_parse.ts": "src/client/net/cl_parse.ts",
   "src/core/client/cl_demo.ts": "src/client/net/demo.ts",
@@ -366,7 +362,7 @@ const DEST: Record<string, string> = {
   "src/core/server/pr_files.ts": "src/vm/builtins/files.ts",
   "src/core/server/pr_search.ts": "src/vm/builtins/search.ts",
   "src/core/server/progdefs.ts": "src/vm/progdefs.ts",
-  "src/core/model/kex_nav.ts": "apps/headless/agent/kex_nav.ts",
+  "src/core/model/kex_nav.ts": "src/fs/nav/kex_nav.ts",
   "src/core/common/anorms.ts": "src/sim/model/normals.ts",
   "src/core/common/crc.ts": "src/util/crc.ts",
   "src/core/common/digest.ts": "src/util/digest.ts",
@@ -389,18 +385,26 @@ const DEST: Record<string, string> = {
   "src/core/draw/gl_refrag.ts": "src/render/frontend/efrags.ts",
   "src/core/draw/gl_texfilter.ts": "src/render/frontend/texture_filter.ts",
   "src/core/draw/scene_poly.ts": "src/render/frontend/scene_poly.ts",
-  "src/core/draw/render_port.ts": "src/render/frontend/render_port.ts",
+  "src/core/draw/render_port.ts": "src/platform/ports/render_port.ts",
   "src/core/draw/render.ts": "src/render/frontend/refresh.ts",
   "src/render/r_part.ts": "src/render/particles/points.ts",
   "src/render/r_part_script.ts": "src/render/particles/script_draw.ts",
-  "src/render/r_part_cap.ts": "src/fx/particle_cap.ts",
-  "src/platform/browser/intro.ts": "apps/web/intro.ts",
-  "src/platform/browser/turnstile.ts": "apps/web/turnstile.ts",
-  "src/platform/browser/webmcp.ts": "apps/web/webmcp.ts",
-  "src/platform/browser/pwa_launch.ts": "apps/web/pwa_launch.ts",
+  "src/render/r_part_cap.ts": "src/render/particles/cap.ts",
+  "src/render/gl_md5.ts": "src/render/model/md5_mesh.ts",
+  "src/platform/browser/intro.ts": "apps/web/src/intro.ts",
+  "src/platform/browser/webmcp.ts": "apps/web/src/webmcp.ts",
+  "src/platform/browser/pwa_launch.ts": "apps/web/src/pwa_launch.ts",
   "src/platform/browser/net/lobby_types.ts": "src/net/protocol/lobby.ts",
-  "lobby/lobby_protocol.ts": "src/net/protocol/lobby.ts",
   "src/app/headless_host.ts": "apps/headless/host.ts",
+  "src/app/games.ts": "src/games/registry.ts",
+  "src/app/client_games.ts": "src/games/client_registry.ts",
+  "src/app/server_worker_link.ts": "src/host/server_worker_link.ts",
+  "src/app/server_worker_protocol.ts": "src/host/server_worker_protocol.ts",
+  "server/client_address.ts": "src/platform/deno/client_address.ts",
+  "server/quic_listen.ts": "src/platform/deno/quic_listen.ts",
+  "server/room_config.ts": "src/platform/deno/room_config.ts",
+  "server/room_process_manager.ts": "src/platform/deno/room_process_manager.ts",
+  "server/session_slots.ts": "src/platform/deno/session_slots.ts",
 };
 
 const REASON: Record<string, string> = {
@@ -409,11 +413,41 @@ const REASON: Record<string, string> = {
   "src/core/draw/draw2d.ts":
     "The 2D command list the games build. ui/draw2d.ts. The pass that uploads it is render/draw2d_pass.ts.",
   "src/core/host/client_host.ts":
-    "The host's port to the client (ca_dedicated and the hooks). The room server reads it, so it stays on the server side of the port. cl_host.ts is the client that fills the port, and that file is client/client_setup.ts.",
+    "The host's port to the client (ca_dedicated and the hooks). The room server and the client both read it, so it is neither's. cl_host.ts is the client that fills it: client/client_setup.ts.",
+  "src/core/host/host_cmd.ts":
+    "The host commands (map, kill, god and the rest). Server-realm code, so server/.",
+  "src/core/host/room_clock.ts":
+    "The room's tick clock. Only the room server and the server worker run it.",
   "src/core/host/local_client.ts":
-    "The player at this machine, as the server sees them. The room server imports it, so it stays under server/ rather than client/.",
-  "src/core/host/host_error.ts": "Host errors. error.ts would not say whose.",
-  "src/core/host/host_state.ts": "Host state. state.ts would not say whose.",
+    "The player at this machine, as the server sees them. A port both sides use.",
+  "src/core/host/server_context.ts":
+    "The server state and services the VM, the world and model loading reach for. In host/ so none of them imports server/.",
+  "src/core/server/server.ts":
+    "server.h: the server and client structs, flags and constants. The VM, the world, the client and the UI read them, so they are not under server/.",
+  "src/core/common/common.ts":
+    "comInit, the registered-version check, and a barrel of print, messages and the tokenizer. The barrel goes; what is left is engine start-up.",
+  "src/render/gl_md5.ts":
+    "The rerelease's MD5 models (.md5mesh, .md5anim): loading and drawing. md5.ts would read as the MD5 hash in util/.",
+  "src/platform/browser/sys_browser.ts":
+    "Puts a fatal sysError on the page. Named for that; sys.ts beside platform/sys.ts would not say it.",
+  "src/app/games.ts":
+    "The game registry's server halves. The room server reads it, so it is src/games/, not the page.",
+  "src/app/client_games.ts":
+    "The registry's client halves. The page and the headless MCP server both read it.",
+  "src/app/server_worker_link.ts":
+    "Starts the local server in a worker and talks to it. The page and the headless host both use it.",
+  "src/app/server_worker_protocol.ts":
+    "The messages between the page and the server worker. It goes with the link.",
+  "server/client_address.ts":
+    "The client's address behind a proxy. The room server and the lobby both use it, so it is Deno platform code.",
+  "server/quic_listen.ts":
+    "QUIC listening. The room server and the lobby both use it.",
+  "server/room_config.ts":
+    "Room limits, validation and join codes, shared by the room server and both lobbies.",
+  "server/room_process_manager.ts":
+    "Spawns room processes and formats their status lines. The lobby and the room server both use it.",
+  "server/session_slots.ts":
+    "Per-address session limits, shared by the room server and the lobby.",
   "src/core/client/cl_host.ts":
     "Client bring-up. It builds the ClientHost the entry point passes to the host. The port it fills is server/client_port.ts, which the room server reads.",
   "src/core/client/cl_demo.ts":
@@ -436,7 +470,7 @@ const REASON: Record<string, string> = {
   "src/core/server/progdefs.ts":
     "The progs ABI. It belongs to the VM, not the session.",
   "src/core/model/kex_nav.ts":
-    "The rerelease .nav parser, placed with the agent by the owner's decision. sv_nav.ts and pak_fs.ts import it today (the filename and the parser); the agent's walk grid does not. Applying the map makes those two import apps/headless/agent/kex_nav.ts, so the room server would load this one file. src/core/agent/ is not on that graph.",
+    "The rerelease .nav parser. A file format the pak search and sv_nav read, so fs/, not the agent.",
   "src/core/common/anorms.ts":
     "Alias-model normal table. Particle simulation and the renderer both read it. It lives with the model data so fx does not import render/.",
   "src/core/common/crc.ts":
@@ -480,33 +514,31 @@ const REASON: Record<string, string> = {
   "src/core/draw/scene_poly.ts":
     "Scene polygons the renderer draws. No three. render/frontend/, not the UI command list.",
   "src/core/draw/render_port.ts":
-    "The renderer's port (frame, world, textures). No three. render/frontend/, which is what glquake.ts augments.",
+    "The renderer's port types (frame, world, textures). Model loading and the game API name them, so they sit with the ports below render/.",
   "src/core/draw/render.ts":
     "Refresh state (r_refdef and the refresh cvars). No three. render/frontend/, not the UI.",
   "src/core/draw/scr_state.ts":
     "Screen globals the screen layout owns (console height, view size, the loading plaque). ui/, beside gl_screen.",
   "src/core/console/con_draw.ts":
-    "Draws the console. The review names ui/console_draw.ts, but console_host.ts imports this file and the room server runs the host, so ui/ would put the UI on the room server's graph. The folder says console, so the name is draw.",
+    "Draws the console. The review names ui/console_draw.ts, but console_host.ts imports this file and the room server runs the host, so ui/ would put the UI on the room server's graph. It is named for the console: ui/draw.ts and ui/menu/draw.ts are not it.",
   "src/render/r_part.ts":
     "The classic particle points. It imports three, so it stays in the renderer (render/particles/) rather than fx/.",
   "src/render/r_part_script.ts":
     "Draws the scripted particles. It imports three. Not fx/particle_script.ts, which simulates them.",
   "src/render/r_part_cap.ts":
-    "Lowers the scripted-particle limit when frames are slow. It does not import three, so it stays with the simulation in fx/.",
+    "Lowers the scripted-particle limit when frames are slow. It runs on the renderer's dynamic-resolution controller, so it stays in render/; fx/ does not import render/.",
   "src/platform/browser/intro.ts":
     "The launcher, drawn before the engine. Product UI, so apps/web/, not a browser driver.",
-  "src/platform/browser/turnstile.ts":
-    "The page's Turnstile widget. Product UI in apps/web/. The lobby's verifier stays apps/lobby/turnstile.ts.",
   "src/platform/browser/webmcp.ts":
     "The page's WebMCP hook. Product UI in apps/web/, not a browser driver.",
   "src/platform/browser/pwa_launch.ts":
     "The installed-app launch path. Product UI in apps/web/, not a browser driver.",
   "src/platform/browser/net/lobby_types.ts":
-    "The browser's copy of the lobby frame types. Merged into src/net/protocol/lobby.ts, which already exports them. Importers are rewritten to that file; this file is not written beside it.",
+    "The lobby's frame types: the wire constants. They become net/protocol/lobby.ts, which also takes the frame codec from lobby_protocol.ts.",
   "lobby/lobby_protocol.ts":
-    "The lobby wire protocol and its policy, one module in net/protocol/ as the review asks. lobby_types.ts is merged into this file.",
+    "The lobby core: rate limiters, stores, room names and admission, with the Turnstile check.",
   "lobby/turnstile.ts":
-    "The lobby's Turnstile check. The page widget is apps/web/turnstile.ts.",
+    "The lobby's Turnstile check. The page widget is platform/browser/turnstile.ts.",
   "src/app/headless_host.ts":
     "The headless composition root: a local server and a client with no browser. Not server/host_frame.ts, which is the engine frame the room server also runs.",
   "src/core/server/sv_nav.ts":
@@ -529,10 +561,8 @@ const REASON: Record<string, string> = {
     "The search path and pak indexes. Not fs.ts: the folder is already the file system.",
   "src/core/pak/pak_format.ts":
     "The .pak bytes and the pak CRC. Not format.ts, which could be any format.",
-  "src/core/common/common.ts":
-    "comInit, the registered-version check, and the barrel of print, messages and the tokenizer. The C name common said none of that.",
   "src/core/common/v_roll.ts":
-    "View roll from damage, shared by server player physics and the client view. The v_ prefix goes. It is not view-only, so it stays in sim.",
+    "vCalcRoll: view roll from the view angles and velocity (strafe lean). Server player physics and the client view share it, so it stays in sim.",
   "src/core/model/mod_shared.ts":
     "The known-model table, leaf PVS and the uploader hook. The loaders call it so they don't cycle through load.ts.",
   "src/render/gl_rmisc.ts":
@@ -570,11 +600,10 @@ const NAME: Record<string, string> = {
   "src/core/server/sv_move.ts": "monster_move.ts",
   "src/core/server/sv_nav.ts": "nav_graph.ts",
   "src/core/server/sv_send.ts": "messages.ts",
-  "src/core/server/server.ts": "structs.ts",
-  "src/core/common/common.ts": "com_init.ts",
-  "src/core/common/v_roll.ts": "damage_roll.ts",
+  "src/core/common/v_roll.ts": "view_roll.ts",
   "src/core/draw/scr_state.ts": "screen_state.ts",
   "src/core/console/con_tab.ts": "tab_complete.ts",
+  "src/core/console/con_draw.ts": "console_draw.ts",
   "src/core/pak/pak.ts": "load.ts",
   "src/core/pak/pak_fs.ts": "virtual_fs.ts",
   "src/core/pak/pak_format.ts": "pak_format.ts",
@@ -587,7 +616,9 @@ const NAME: Record<string, string> = {
   "src/core/progs/pr_file.ts": "progs_load.ts",
   "src/core/progs/pr_mem.ts": "memory.ts",
   "src/core/progs/pr_strbuf.ts": "string_buffer.ts",
-  "src/core/host/server_context.ts": "host_services.ts",
+  "src/core/host/server_context.ts": "services.ts",
+  "src/core/host/client_host.ts": "client_port.ts",
+  "src/core/host/local_client.ts": "local_player.ts",
   "src/core/net/net.ts": "socket.ts",
   "src/core/net/net_diag.ts": "diagnostics.ts",
   "src/core/net/net_loop.ts": "loopback.ts",
@@ -596,7 +627,7 @@ const NAME: Record<string, string> = {
   "src/platform/net/net_msgport.ts": "message_port.ts",
   "src/platform/browser/net/net_rtclobby.ts": "rtc_lobby.ts",
   "src/platform/browser/net/net_rtcrelay.ts": "rtc_relay.ts",
-  "src/platform/browser/sys_browser.ts": "sys.ts",
+  "src/platform/browser/sys_browser.ts": "error_display.ts",
   "src/platform/browser/vid.ts": "video.ts",
   "src/platform/browser/gl_contextloss.ts": "context_loss.ts",
   "src/platform/browser/gl_provoking.ts": "provoking_vertex.ts",
@@ -651,15 +682,6 @@ const NAME: Record<string, string> = {
 
 const ROOTS = ["src", "server", "lobby", "web", "gamedata", "base"];
 
-/** The two files that become one lobby protocol module. */
-const LOBBY_MODULE = "src/net/protocol/lobby.ts";
-const LOBBY_SOURCES = new Set([
-  "lobby/lobby_protocol.ts",
-  "src/platform/browser/net/lobby_types.ts",
-]);
-
-const reachedCache = new Map<string, Set<string>>();
-
 /** Tracked files under the mapped roots, repo-relative. `git ls-files`, not a disk walk. */
 export function mappedFiles(root = "."): string[] {
   const cwd = resolve(root);
@@ -709,42 +731,6 @@ function jobBasename(path: string, rule: Rule): string {
   return base;
 }
 
-function roomServerReached(root: string): Set<string> {
-  const hit = reachedCache.get(root);
-  if (hit !== undefined) return hit;
-  const result = analyse(root) as { edges: GraphEdge[] };
-  const adj = new Map<string, string[]>();
-  for (const edge of result.edges) {
-    const list = adj.get(edge.from);
-    if (list === undefined) adj.set(edge.from, [edge.to]);
-    else list.push(edge.to);
-  }
-  const entry = "server/game_server.ts";
-  const seen = new Set<string>();
-  const queue = [entry];
-  while (queue.length > 0) {
-    const file = queue.pop();
-    if (file === undefined || seen.has(file)) continue;
-    seen.add(file);
-    const next = adj.get(file);
-    if (next === undefined) continue;
-    for (const to of next) {
-      if (seen.has(to) === false) queue.push(to);
-    }
-  }
-  if (seen.has(entry) === false) {
-    throw new Error("room server entry is not in the import graph");
-  }
-  reachedCache.set(root, seen);
-  return seen;
-}
-
-function placesServerOnRenderOrUi(row: PathRow, reached: Set<string>): boolean {
-  if (row.to === null) return false;
-  if (reached.has(row.from) === false) return false;
-  return row.to.startsWith("src/render/") || row.to.startsWith("src/ui/");
-}
-
 /** One row for every mapped file. Sorted by target, then by source. */
 export function pathRows(root = "."): PathRow[] {
   const cwd = resolve(root);
@@ -786,6 +772,9 @@ export function pathRows(root = "."): PathRow[] {
       to,
       reason: why ?? REASON[from] ?? rule.reason,
     };
+    if (SPLITS.some((split) => split.from === from)) {
+      row.reason += " Split in the apply step; see the README.";
+    }
     if (why !== undefined) row.provisional = true;
     rows.push(row);
   }
@@ -803,24 +792,24 @@ export function pathRows(root = "."): PathRow[] {
     if (row.to === null) continue;
     const prev = seen.get(row.to);
     if (prev !== undefined) {
-      const lobby = row.to === LOBBY_MODULE && LOBBY_SOURCES.has(prev) &&
-        LOBBY_SOURCES.has(row.from);
-      if (lobby === false) {
-        throw new Error(`${row.to} is both ${prev} and ${row.from}`);
-      }
+      throw new Error(`${row.to} is both ${prev} and ${row.from}`);
     }
     seen.set(row.to, row.from);
   }
-  const reached = roomServerReached(cwd);
-  const bad = rows.filter((row) => placesServerOnRenderOrUi(row, reached));
+  const edges = checkEdges(rows, sourceGraph(cwd));
+  const bad = edges.filter((edge) => edge.typeOnly === false);
+  typeOnly = edges.filter((edge) => edge.typeOnly);
   if (bad.length > 0) {
     throw new Error(
-      "room server import graph reaches render/ or ui/:\n" +
-        bad.map((row) => `${row.from} -> ${row.to}`).join("\n"),
+      "the map breaks an import rule:\n" +
+        bad.map((e) => `${e.rule}: ${e.from} -> ${e.to}`).join("\n"),
     );
   }
   return rows;
 }
+
+/** The type-only edges of the last pathRows(), which main() reports. */
+let typeOnly: BadEdge[] = [];
 
 function main(): void {
   const rows = pathRows();
@@ -831,6 +820,9 @@ function main(): void {
   console.log(
     `${rows.length} rows, ${provisional} provisional, ${removed} removed`,
   );
+  for (const e of typeOnly) {
+    console.log(`type-only, ${e.rule}: ${e.from} -> ${e.to}`);
+  }
 }
 
 if (import.meta.main) main();

@@ -3,35 +3,82 @@ import { assertEqual } from "../../tests/support/assert.js";
 // ts-morph reads process.env while its module loads. The suite does not grant
 // that, so this test runs the check in a child deno that does.
 const CHECK = `
-import { assert } from "./tests/support/assert.js";
-import { destinationMap, retarget, rewriteSource } from "./tools/migrate/codemod.ts";
-import { committedMap } from "./tools/migrate/path_map.ts";
+import { assertEqual } from "./tests/support/assert.js";
+const assertEquals = (a, b) => assertEqual(JSON.stringify(a), JSON.stringify(b), JSON.stringify(a));
+import { createMover, rewrite } from "./tools/migrate/rewrite.ts";
 
-const rows = committedMap();
-const dest = destinationMap(rows);
-const old = "src/render/glquake.ts";
-const spec = "../core/draw/render_port.ts";
-const next = retarget(old, spec, dest);
-assert(next !== null, "render_port specifier retargets");
-const text = [
-  'declare module "' + spec + '" {',
-  "  interface X {}",
-  "}",
-  'import type { T } from "' + spec + '";',
-  'const p = "src/core/draw/render_port.ts";',
-  "",
-].join("\\n");
-const out = rewriteSource(old, text, rows);
-assert(out.text.includes('declare module "' + next + '"'), out.text);
-assert(out.text.includes('from "' + next + '"'), out.text);
-assert(out.text.includes(spec) === false, out.text);
-assert(out.specifiers >= 2, String(out.specifiers));
-const port = dest.get("src/core/draw/render_port.ts");
-assert(port !== undefined, "render_port row");
-assert(out.text.includes('"' + port + '"'), out.text);
+const files = [
+  "base/gen/gfx.js",
+  "base/qc/progs.dat",
+  "server/game_server.ts",
+  "server/room_config.ts",
+  "src/core/draw/render_port.ts",
+  "src/render/glquake.ts",
+  "tests/a_test.js",
+  "tools/formats/wad.js",
+];
+const move = (from, to) => ({ from, to, reason: "" });
+const mover = createMover(files, [
+  move("base/gen/gfx.js", "content/base/gen/gfx.js"),
+  move("base/qc/progs.dat", "content/base/qc/progs.dat"),
+  move("server/game_server.ts", "apps/room-server/game_server.ts"),
+  move("server/room_config.ts", "src/platform/deno/room_config.ts"),
+  move("src/core/draw/render_port.ts", "src/platform/ports/render_port.ts"),
+]);
+const source = (path, ...lines) =>
+  rewrite(path, lines.join("\\n"), "source", mover).text.split("\\n");
+
+// a moved file's import of a file that stays
+assertEquals(
+  source("base/gen/gfx.js", 'import "../../tools/formats/wad.js";'),
+  ['import "../../../tools/formats/wad.js";'],
+);
+// augmentations, type imports, JSDoc and bare paths
+const port = "../platform/ports/render_port.ts";
+assertEquals(
+  source(
+    "src/render/glquake.ts",
+    'declare module "../core/draw/render_port.ts" {}',
+    'type T = import("../core/draw/render_port.ts").T;',
+    '/** @type {import("../core/draw/render_port.ts").T} */',
+    "// see src/core/draw/render_port.ts.",
+  ),
+  [
+    'declare module "' + port + '" {}',
+    'type T = import("' + port + '").T;',
+    '/** @type {import("' + port + '").T} */',
+    "// see src/platform/ports/render_port.ts.",
+  ],
+);
+// folders, the repository root, and strings that name nothing tracked
+assertEquals(
+  source(
+    "server/game_server.ts",
+    'new URL("../base", import.meta.url);',
+    'new URL("../", import.meta.url);',
+    'new URL("./game_server.ts", import.meta.url);',
+    'check("../escape", "./cert.pem", "..", "maps/start.bsp");',
+  ),
+  [
+    'new URL("../../content/base", import.meta.url);',
+    'new URL("../../", import.meta.url);',
+    'new URL("./game_server.ts", import.meta.url);',
+    'check("../escape", "./cert.pem", "..", "maps/start.bsp");',
+  ],
+);
+// config: untracked files and patterns under a folder that splits
+assertEquals(
+  rewrite(
+    ".gitignore",
+    "web/dist/\\nserver/cert.pem\\nbase/** -text\\n",
+    "config",
+    mover,
+  ).text,
+  "apps/web/dist/\\napps/room-server/cert.pem\\ncontent/base/** -text\\n",
+);
 `;
 
-Deno.test("codemod rewrites declare module augmentations", async () => {
+Deno.test("codemod rewrites specifiers, path strings and config", async () => {
   const cmd = new Deno.Command("deno", {
     args: [
       "eval",

@@ -1,168 +1,137 @@
 # Path map
 
-`path_map.json` is one row per tracked file under `src/`, `server/`, `lobby/`,
-`web/`, `gamedata/` and `base/`. Each row is `{ from, to, reason }`, and
-`"provisional": true` when stage 3 should split the file before anyone treats
-the name as final. `tools/migrate/path_map.ts` writes the JSON. The map is not
-applied: nothing under `src/` is moved.
+The one-time "freeze" restructure into `apps/`, `src/`, `content/`, `tools/`
+and `tests/`
+([structure review](../../docs/design/structure-review-2026-12.md),
+[migration plan](../../docs/design/structure-migration-plan.md)). It is not
+applied yet. The apply step deletes this folder and its two tests.
+
+| File            | What it is                                                  |
+| --------------- | ----------------------------------------------------------- |
+| `path_map.json` | One row per tracked file that moves or could                |
+| `path_map.ts`   | The rules that write it                                     |
+| `graph.ts`      | The import check on the new layout, and the files to split  |
+| `codemod.ts`    | Applies the map; `--dry-run` proves it in a temporary tree  |
+| `rewrite.ts`    | Rewrites specifiers and path strings                        |
+| `patches.ts`    | Exact edits the rewrite cannot infer                        |
+
+Regenerate the map after any change under `src/`, `server/`, `lobby/`, `web/`,
+`gamedata/` or `base/`:
 
 ```bash
-deno run --allow-read=. --allow-run=git --allow-write=tools/migrate/path_map.json tools/migrate/path_map.ts
+deno run --allow-read --allow-run=git,deno --allow-write tools/migrate/path_map.ts
 ```
 
-The file list is `git ls-files`, not a walk of the disk. An untracked
-`server/cert.pem` is not a row, and dotfiles that git tracks are:
-`lobby/worker/.gitignore` has one. `pathRows(root)` asks git in that directory
-and the `from` paths stay repo-relative, so a root other than `.` matches the
-same rules.
+## Map
 
-Rows are sorted by `to`. This tree has no `to: null`. The desktop archive
-already deleted `src/platform/desktop/` and `desktop/`; those files are not
-given new homes, and the test does not pin a src count or require the adapter
-row. The count is however many files `git ls-files` lists.
+Each row is `{ from, to, reason }`; `reason` says why a file goes where it
+does. `"provisional": true` marks a file that does more than one job and keeps
+its name until stage 3 splits it. The list comes from `git ls-files`, so
+untracked files have no row. `tests/` and `tools/` have no rows either: they
+stay, and their references are rewritten.
 
-`tests/` and `tools/` at the repository root are not rows. On this tree, 289
-files there (260 under `tests/`, 29 under `tools/`) import a mapped file by a
-relative path and have no row of their own. A test or a tool stays where it
-is. The apply step rewrites its specifiers. Tests that already live under
-`server/`, `lobby/`, `web/`, `gamedata/` or `base/` have their own rows and
-move with that root.
+Homes that need saying:
 
-## Names
+- **`src/host/`** (a proposal the owner can veto): the engine-wide ports and
+  wiring from `core/host/`, which the client, the server and the room server
+  all use. Only server-realm code is in `src/server/`.
+- **`apps/web/src/`**: the page's own TypeScript, apart from its tests, static
+  files and service worker, so the client build's allowlist can take the folder.
+- **`apps/headless/agent/`**: the agent harness. The page imports it, so the
+  client build takes this folder too. `kex_nav` stays in `src/fs/nav/`.
+- **`src/games/`** holds both game registries, which the server imports.
 
-Files are renamed by job, in the snake_case the tree already uses. The `@see`
-citations stay in the JSDoc. A leading `cl_`, `sv_`, `pr_`, `gl_`, `snd_`,
-`net_`, `con_` or `key_` is dropped when the directory already says that, and
-a glued `r` prefix (`rlight`, `rsurf`) is replaced by the job. The name is
-kept when the file is provisional, except `host.ts`, which becomes
-`server/host_frame.ts` so it is not also `client/client_setup.ts` or
-`apps/headless/host.ts`.
+## Import check
 
-Provisional names: `cl_parse`, `sv_main`, `host_cmd`, `net_main`, and the
-other files over about 1,500 lines that do more than one job (`cl_main`,
-`cl_csqc`, `cl_pred`, `pr_cmds`, `sv_phys`, `pr_builtins`, `gl_rmain`,
-`in_web`, `gl_screen`, `host`). Stage 3 splits those. `cl_parse` is
-`client/net/cl_parse.ts`, `cl_pred` is `client/predict/cl_pred.ts`, `cl_csqc`
-is `client/csqc/cl_csqc.ts`, `pr_cmds` is `server/builtins/pr_cmds.ts` and
-`gl_screen` is `ui/gl_screen.ts`. The flag is what is provisional, not the
-folder.
+The generator reads the import graph with `deno info` and fails if, at the new
+paths, a runtime import:
 
-These are also over about 1,500 lines and are not provisional, because each
-is one job: `particle_script` (the particle script interpreter), `touch`,
-`pmove`, `gl_materials`, `virtual_fs`, `walk_grid`, `world`, `gl_draw`,
-`webrtc`, `webtransport`. Say if one of those is actually several jobs.
+- makes the room server load `render/`, `ui/` or another app
+- goes from `src/` into `apps/`, or from one app into another
+- goes from `vm/`, `sim/` or `fs/` into `server/` or `client/`
+- goes from `server/` into `render/` or `ui/`
 
-## Where the review's tree needed a judgment
+Two edges are allowed: the web app imports the agent, and the browser platform
+imports the vendored libraries in `apps/web/static/`.
 
-The reason on the row is the place to read these. The short form:
+The check reads imports, not URLs. Two `src/` files still start an app's entry
+point with `new URL()`: `host/server_worker_link.ts`
+(`apps/web/src/server_worker.ts`) and `platform/deno/room_process_manager.ts`
+(`apps/room-server/game_server.ts`). Passing the URL in is a later change.
 
-- Model loading and model data go to `src/sim/model/`. The room server
-  value-imports `modForName` and `modLeafPVS`, and the world uses the model
-  types. GPU upload stays in `render/` (`model_upload.ts` and the draw files).
-- `pr_particles.ts` goes to `server/builtins/particles.ts`. `sv_main.ts`
-  value-imports it, so it is not `fx/`.
-- `r_part.ts` and `r_part_script.ts` import `three`, so they are
-  `render/particles/`, not `fx/`. `r_part_cap.ts` does not, so it is
-  `fx/particle_cap.ts`.
-- The generator refuses a row whose file the room server's import graph
-  reaches (the same edges as `server/tests/dedicated_server_graph_test.js`,
-  from `server/game_server.ts`) when `to` is under `src/render/` or `src/ui/`.
-- Because of that check, `loc.ts` and `con_draw.ts` stay under `console/`
-  even though the review lists them with the UI. The room server imports
-  `loc.ts`, and it reaches `con_draw.ts` through `console_host.ts`.
-  `wordwrap.ts`, `gl_screen.ts`, `gl_draw.ts` and `draw2d.ts` are `ui/`: the
-  room server does not import them.
-- `image.ts` is `sim/model/image.ts` for the same reason. External texture
-  decoding is on the model-load path. `r_bind.ts` is
-  `platform/ports/scene_bind.ts` because `sv_main.ts` sets the debug hooks.
-- Fog, efrags, texture filter, scene polygons, `render_port.ts` and the
-  refresh state are `render/frontend/`. None of them import `three`, and the
-  room server does not import them, so they are not the UI and not the
-  Three.js backend.
-- `gamedata/*.ts` is `src/platform/deno/`. `fetch_data.js` is `tools/`.
-- `lobby/lobby_protocol.ts` and `platform/browser/net/lobby_types.ts` are one
-  `src/net/protocol/lobby.ts`. The apply step writes the lobby file and
-  rewrites importers of the browser copy onto it. `protocol_defs.ts` is
-  `src/net/protocol/protocol_defs.ts`.
-- CSQC is `src/client/csqc/`. `cl_parse`, `cl_demo`, `cl_reconnect` and
-  `cl_csdownload` are `client/net/`. `cl_pred` is `client/predict/`. `view`
-  and `chase` are `client/view/`.
-- `intro`, `turnstile`, `webmcp` and `pwa_launch` are product UI in
-  `apps/web/`, not browser drivers. The lobby's own `turnstile.ts` stays
-  `apps/lobby/turnstile.ts`.
-- `src/core/agent/` and `kex_nav.ts` are `apps/headless/agent/`. The web app
-  imports the agent from there. The room server's graph does not reach
-  `src/core/agent/` (`dedicated_server_graph_test.js` asserts that). `kex_nav`
-  is the exception noted on its row: `sv_nav.ts` and `pak_fs.ts` import it
-  today, so applying the map makes the room server load that one file.
-- `zone.ts` is not deleted. `memoryInit` still registers the `flush` command.
-  It becomes `console/memory_init.ts`.
-- CRC, the digest family and MD4 are `src/util/`, so `fs` does not import
-  `net`. The tokenizer (`parse.ts`) is `src/util/tokenize.ts` for the same
-  reason: it is not simulation.
-- QuakeC file and search builtins are `vm/builtins/`. World builtins
-  (`surfaces`, `particles`) are `server/builtins/`.
+Type-only imports are printed, not refused. Two remain, and both go away with
+the first two splits below:
 
-## How it will be applied
+| Edge                                                 | Why it is there            |
+| ---------------------------------------------------- | -------------------------- |
+| `game-api/game_module.ts` → `ui/draw.ts`             | `ClientPic` names `GLPic`  |
+| `platform/ports/render_port.ts` → `ui/draw2d.ts`     | The port takes `D2DTexture` |
 
-Not in this change. After the freeze, and only while no other change is in
-`src/`:
+## Splits
 
-1. `git mv` each row. For the lobby module, move `lobby/lobby_protocol.ts` to
-   `src/net/protocol/lobby.ts` and delete
-   `src/platform/browser/net/lobby_types.ts`. Do not write both onto the same
-   path.
-2. Rewrite module specifiers with
-   [ts-morph](https://github.com/dsherret/ts-morph) 28.0.0, mapped in
-   `deno.json` as `npm:ts-morph@28.0.0` (the lint rule refuses an inline
-   `npm:` specifier). For each specifier, resolve it against the file's old
-   path, look that file up in the map, and write the relative path from the
-   file's new
-   path to the target's new path. Specifiers that are not relative (`npm:`,
-   `jsr:`, `node:`, a package name) stay as they are.
-3. The same walk rewrites `declare module "..."`. A previous run of the
-   rewriter handled import declarations only.
-   `declare module "../core/draw/render_port.ts"` in `src/render/glquake.ts`
-   was left pointing at the old file and the type-check then failed in a
-   cascade. `import()` and `export ... from` are the same walk.
-4. String literals that are a mapped repo path, or a relative path that
-   resolves to one, are rewritten too. That covers the path strings inside
-   tests (`"src/core/host/host.ts"` and `import(".../zone.ts")`).
-5. The 289 `tests/` and `tools/` files with no rows are rewritten in place.
-   They are not moved.
-6. `deno.json` task commands get each mapped path substituted, longest first,
-   and the workspace `"./server"` follows `server/deno.json` to
-   `apps/room-server`. Globs such as `src/core/client/*.ts` are not
-   substituted: that directory is split across `client/`, `client/net/`,
-   `client/csqc/`, `client/predict/`, `client/view/` and `fx/`. Those task
-   lines are retargeted by hand. The dry-run type-check does not use the
-   task. It checks the app entries and `src/` directly.
-7. `server/Dockerfile` moves to `apps/room-server/Dockerfile`. Exact file
-   paths in it are substituted. `COPY src/ src/`, `COPY server/ server/` and
-   `COPY gamedata/ gamedata/` are directory copies, and those directories do
-   not move as a unit (`gamedata/*.ts` is `src/platform/deno/`,
-   `fetch_data.js` is `tools/`, and `server/agent_mcp.ts` is `apps/headless/`).
-   The apply step rewrites those `COPY` lines to the new trees. `deno check`
-   does not build the image.
-8. `LAYERS` in `tools/layer_graph.js` is a table of file paths. The keys are
-   substituted the same way. Stage 1 then replaces the table with folder
-   rules. This map does not edit `LAYERS` itself.
-9. `vite.config.ts` stays. Its import specifiers and path strings are
-   rewritten like any unmoved file. `tools/vite/` does not exist yet: the
-   toolchain stage is what moves the Vite plugins there. This map sends
-   `web/build/` to `tools/client-build/`.
+The map moves whole files and so does the codemod. These cuts are manual, after
+the apply step. Paths on the left are today's.
 
-`tools/migrate/codemod.ts` is that apply step, with a dry-run. It does not
-touch the working tree and it does not keep the copy:
+| From                       | Symbols                                                  | To                                                              |
+| -------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `src/core/draw/gl_draw.ts` | `GLPic`                                                  | `src/platform/ports/render_port.ts`                             |
+| `src/core/draw/draw2d.ts`  | `D2DTexture`                                             | `src/platform/ports/render_port.ts`                             |
+| `lobby/lobby_protocol.ts`  | `MAX_FRAME_PAYLOAD`, `Lobby_EncodeFrame`, `Lobby_DecodeFrame` | `src/net/protocol/lobby.ts`                                |
+| `lobby/lobby_protocol.ts`  | the `LOBBY_*` constants                                  | deleted; `net/protocol/lobby.ts` already declares them          |
+| `src/core/common/common.ts` | `comParse`                                              | `src/util/tokenize.ts`                                          |
+| `src/core/common/common.ts` | its `export … from` lines (the barrel)                  | deleted; importers take each symbol from the declaring module   |
+
+`SPLITS` in `graph.ts` is the same list, and a split file's row says so.
+
+## Apply
 
 ```bash
-deno run --allow-read --allow-write --allow-env --allow-run=git,tar,deno --allow-net \
-  tools/migrate/codemod.ts --dry-run
+deno run -A tools/migrate/codemod.ts --dry-run
 ```
 
-The dry-run extracts `git archive HEAD`, applies the map, and runs
-`deno check` on `apps/web/main.ts`, `apps/headless/host.ts`,
-`apps/room-server/game_server.ts`, `apps/lobby/lobby_server.ts`,
-`apps/web/server_worker.ts` and every source file under `src/`. It prints the
-number of module specifiers it changed and the number of `deno check` errors.
-On this map that was 5176 specifiers and 0 errors.
+The dry run adds a temporary git worktree at `HEAD`, applies the map, commits
+there (signed, like any commit), runs `deno check` over `src`, `apps`,
+`content`, `tests` and `tools`, then `deno task ci`, and removes the worktree.
+`--keep` leaves it; `deno install` there, then `deno task client-build` and
+`deno task smoke` check the built site.
+
+The codemod:
+
+- moves every row and deletes this folder and its tests
+- rewrites import specifiers with ts-morph, and path strings that name a tracked
+  file or folder, including in the Dockerfile, `deno.json`, workflows and Vite
+  config
+- regenerates `deno task check`'s globs and the `LAYERS` rows, keeping each
+  file's layer
+- makes the edits in `patches.ts`, failing if one no longer matches
+- formats what it changed
+
+It leaves `docs/`, `*.md`, `web/static/`, `base/qc/`, fixtures, `deno.lock` and
+`tools/layer_baseline.txt` as they are.
+
+`patches.ts` also widens two rules in `tools/layer_graph.js`, so that what
+moved from `src/` keeps them: `apps/web/src/` and `apps/headless/dev/` may
+import `render/`, and the duplicate-global and Origin checks read
+`apps/web/src/` and `apps/headless/`.
+
+The build's service worker precaches site URLs (`src/main.ts`), not repository
+paths. In a browser dev session, `load()` of a file under `apps/web/src/` gets
+a second copy of the module.
+
+## Left to do by hand
+
+In the apply PR:
+
+1. The splits above.
+2. Paths in Markdown: `AGENTS.md`, `CLAUDE.md`, `GAMEDEV.md`, the READMEs,
+   `docs/wiki/` and `.claude/skills/`.
+3. Old paths in comments.
+4. `tools/check_container_image.sh` needs Docker, which the dry run does not
+   use: check the room image in CI.
+
+On each machine, after merging:
+
+1. Move untracked files: `server/cert.pem` and `server/key.pem` to
+   `apps/room-server/`, and game data under `web/static/` to
+   `apps/web/static/`. Delete `web/dist/`.
+2. Deploy the Workers from `apps/edge/client/` and `apps/edge/librequake/`.

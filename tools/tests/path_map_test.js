@@ -1,4 +1,5 @@
 import { assert, assertEqual } from "../../tests/support/assert.js";
+import { checkEdges, sourceGraph } from "../migrate/graph.ts";
 import { committedMap, mappedFiles, pathRows } from "../migrate/path_map.ts";
 
 function rowTo(rows, from) {
@@ -121,7 +122,7 @@ Deno.test("path map follows the review's tree", () => {
   assertEqual(rowTo(rows, "gamedata/fetch_data.js"), "tools/fetch_data.js");
   assertEqual(
     rowTo(rows, "lobby/lobby_protocol.ts"),
-    "src/net/protocol/lobby.ts",
+    "apps/lobby/lobby_protocol.ts",
   );
   assertEqual(
     rowTo(rows, "src/platform/browser/net/lobby_types.ts"),
@@ -145,7 +146,7 @@ Deno.test("path map follows the review's tree", () => {
   );
   assertEqual(
     rowTo(rows, "src/platform/browser/intro.ts"),
-    "apps/web/intro.ts",
+    "apps/web/src/intro.ts",
   );
   assertEqual(
     rowTo(rows, "src/core/agent/agent.ts"),
@@ -153,7 +154,7 @@ Deno.test("path map follows the review's tree", () => {
   );
   assertEqual(
     rowTo(rows, "src/core/model/kex_nav.ts"),
-    "apps/headless/agent/kex_nav.ts",
+    "src/fs/nav/kex_nav.ts",
   );
   assertEqual(
     rowTo(rows, "src/core/server/sv_move.ts"),
@@ -176,5 +177,63 @@ Deno.test("path map follows the review's tree", () => {
   assertEqual(
     rowTo(rows, "src/core/server/pr_surfaces.ts"),
     "src/server/builtins/surfaces.ts",
+  );
+});
+
+Deno.test("path map puts shared host code outside server/", () => {
+  const rows = pathRows();
+  assertEqual(
+    rowTo(rows, "src/core/host/client_host.ts"),
+    "src/host/client_port.ts",
+  );
+  assertEqual(
+    rowTo(rows, "src/core/host/server_context.ts"),
+    "src/host/services.ts",
+  );
+  assertEqual(
+    rowTo(rows, "src/core/server/server.ts"),
+    "src/host/server_defs.ts",
+  );
+  assertEqual(
+    rowTo(rows, "src/core/host/host.ts"),
+    "src/server/host_frame.ts",
+  );
+  assertEqual(rowTo(rows, "src/app/games.ts"), "src/games/registry.ts");
+});
+
+Deno.test("path map leaves only the type edges the apply step splits", () => {
+  const bad = checkEdges(pathRows(), sourceGraph("."));
+  assertEqual(
+    bad.map((e) => `${e.typeOnly ? "type" : "value"} ${e.from} ${e.to}`)
+      .join("\n"),
+    [
+      "type src/game-api/game_module.ts src/ui/draw.ts",
+      "type src/platform/ports/render_port.ts src/ui/draw2d.ts",
+    ].join("\n"),
+  );
+});
+
+Deno.test("path map's graph check flags each rule", () => {
+  const edge = (from, to, typeOnly = false) => ({ from, to, typeOnly });
+  const rows = [
+    { from: "server/game_server.ts", to: "apps/room-server/game_server.ts" },
+    { from: "src/a.ts", to: "src/vm/a.ts" },
+    { from: "src/b.ts", to: "src/server/b.ts" },
+    { from: "src/c.ts", to: "apps/web/c.ts" },
+    { from: "src/d.ts", to: "src/ui/d.ts" },
+  ];
+  const bad = checkEdges(rows, [
+    edge("server/game_server.ts", "src/a.ts"),
+    edge("src/a.ts", "src/b.ts"),
+    edge("src/b.ts", "src/c.ts"),
+    edge("src/b.ts", "src/d.ts", true),
+  ]);
+  assertEqual(
+    bad.map((e) => `${e.from} ${e.to}`).join("\n"),
+    [
+      "src/server/b.ts apps/web/c.ts",
+      "src/server/b.ts src/ui/d.ts",
+      "src/vm/a.ts src/server/b.ts",
+    ].join("\n"),
   );
 });
