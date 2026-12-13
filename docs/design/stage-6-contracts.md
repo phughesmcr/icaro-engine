@@ -27,12 +27,12 @@ Games are a fixed table (`src/app/games.ts:17-20`), with the client halves in
 
 ## Rendering
 
-### Two layers
+### Layers
 
 | Layer       | Where                                                | Imports three | Reads Quake structs                                      |
 | ----------- | ---------------------------------------------------- | ------------- | -------------------------------------------------------- |
 | Front-end   | `src/render/frontend/`                               | no            | yes: `MSurface`, `mnode`, `Entity`, `AliasHdr`, `refdef` |
-| Backend     | `src/render/` (the rest)                             | yes           | no                                                       |
+| Backend     | `src/render/` (the rest)                             | yes           | no; it draws `fx/` particles (below)                     |
 | Port        | `src/core/draw/scene_port.ts`                        | no            | no: numbers, typed arrays, records                       |
 | Client port | `src/core/draw/view_port.ts` (from `render_port.ts`) | no            | yes: it is what the client fills                         |
 
@@ -41,7 +41,13 @@ The client keeps calling a port in core with today's methods (`beginView`,
 `RenderFrame` into tables and calls `Scene`, which the backend implements. By
 then the freeze has replaced the per-file layer table with folder rules; this
 stage adds two: the front-end may not import `three` or the backend, and the
-backend may not import `core/model/` or the front-end.
+backend may not import `core/model/`, `core/client/` or the front-end. One edge
+into `fx/` is allowed: `render/particles/` imports `part_script.ts`,
+`part_decal.ts` and `part_type.ts` to draw scripted particles and decals. Their
+look is per-effect state (pictures, blend, beams, runs), which a table would
+copy per particle per frame. It may not import `part_surface.ts`, which reads
+models and client state and runs only inside `fx.step`. `gl_materials.ts` takes
+its blend types from `part_type.ts` over the same edge.
 
 ### Visibility runs in the front-end
 
@@ -61,10 +67,10 @@ world walk does:
 
 The backend receives `surfaceVisible`, one byte per surface, set from the PVS as
 `rSetWorldBatchVisibility` does today (`gl_world_meshes.ts:770`), plus the water
-and sky surface index lists. In WebXR the walk needs the headset: the backend
-reports last frame's head origin and eye frusta (`Scene.readHeadPose`), and the
-front-end uses them for the leaf and for culling, as `rBeginView`
-(`gl_rmain.ts:312`) and `rSetupXRFrustum` (`gl_frustum.ts:96`) do now.
+and sky surface index lists. In WebXR the walk needs the headset: the front-end fills
+the view record, then `Scene.readHeadPose` gives this frame's eye frusta for
+culling and the head origin for the next frame's leaf, as `rSetupXRFrustum`
+(`gl_frustum.ts:96`) and `rBeginView` (`gl_rmain.ts:312`) do now.
 
 ### Handles and lifetimes
 
@@ -175,23 +181,52 @@ export interface SceneResources {
 `WorldDesc` covers the world model and every precached brush model (ammo boxes
 are their own `.bsp`), as `glBuildLightmaps` does:
 
-| Field                                                           | Size                      |
-| --------------------------------------------------------------- | ------------------------- |
-| `position`, `normal` (xyz), `uv`, `lmUv` (st), `lmStyles` (4)   | per vertex, triangle list |
-| `firstVertex`, `vertexCount`, `material`, `lmPage`, `flags`     | per surface               |
-| `order` (first leaf, then index: today's batch sort)            | per surface               |
-| `model.firstSurface`, `model.surfaceCount`                      | per brush model           |
-| lightmap pages: one CPU buffer per page and plane, 256×256 RGBA | per page                  |
+```ts
+export interface WorldDesc {
+  readonly numVerts: number; // triangle list
+  readonly numSurfaces: number;
+  readonly numModels: number; // brush models
+  readonly numMaterials: number;
+  readonly numPages: number; // lightmap pages
+  readonly position: Float32Array; // 3 per vertex
+  readonly normal: Float32Array; // 3 per vertex
+  readonly uv: Float32Array; // 2 per vertex
+  readonly lmUv: Float32Array; // 2 per vertex
+  readonly lmStyles: Uint8Array; // 4 per vertex
+  readonly firstVertex: Int32Array; // per surface, as are the next five
+  readonly vertexCount: Int32Array;
+  readonly material: Int32Array;
+  readonly lmPage: Int32Array; // -1 none
+  readonly flags: Uint8Array; // sky, water, underwater, fence
+  readonly order: Int32Array; // first leaf, then index: today's batch sort
+  readonly modelFirstSurface: Int32Array; // per brush model
+  readonly modelSurfaceCount: Int32Array;
+  readonly materialTexture: Int32Array; // handle per material
+  /**
+   * The map's 1 to 3 light style planes: 256 x 256 x 4 bytes per page, page
+   * after page. The front-end owns and keeps writing these and dlightPlane.
+   */
+  readonly stylePlanes: readonly Uint8Array[];
+  readonly dlightPlane: Uint8Array; // laid out as a style plane
+}
+```
 
-`flags` carries sky, water, underwater and fence. Warp polygons from
+Warp polygons from
 `subdivideSurface` and the sky polygons are vertices in the same stream. The
-surface slot holds no batch: `material`, `lmPage`, `flags` and `order` are the
-keys a backend batches by (open question 1).
+backend batches: it builds its batches once, at `loadWorld`, from `material`,
+`lmPage`, `flags` and `order`, and each frame they read only `surfaceVisible`,
+as `three_batched_mesh.ts` and `rSetWorldBatchVisibility` do today. The water,
+sky and mirror passes read their own lists.
 
 ### Tables written each view
 
-The session allocates these once. The front-end writes them; the backend only
-reads them, during `draw`, and clears the dirty marks it has uploaded. They stay
+The backend allocates `Scene.tables`: once when it is created (compose passes it
+the particle limit), and at `loadWorld` for the arrays sized by the map. The one
+exception is `polys`, which is core's list (`scene_poly.ts:49`); `tables.polys`
+refers to it. The front-end writes every other table, except that the client
+program's builtins write `polys` and `fx.step` fills `particles`, which the
+front-end passes to it (`fx/` cannot import `render/`). The backend only reads
+them, during `draw`, and clears the dirty marks it has uploaded. They stay
 valid until the next fill, which `readViewBuffers` relies on.
 
 | Table        | Fields                                                                                      | Capacity                                   | Written                          |
@@ -212,7 +247,8 @@ The `bones` pool is new: today each entity owns its matrices
 (`Entity.skelBones`). It holds 8192 joints (98304 floats, 384 KiB): 8 poses of
 `SKEL_MAX_JOINTS` (1024), or 64 of 128 joints. Each fill hands out
 `boneOffset`, a float offset, from the start of the pool; a pose that does not
-fit warns once and draws from the mesh's poses (`boneOffset` -1).
+fit warns once and draws from the mesh's poses (`boneOffset` -1). That is a new
+limit players can see: past it, a program-posed model draws unposed.
 
 ```ts
 /** Arrays without readonly are reallocated at loadWorld (lines: on growth). */
@@ -251,6 +287,8 @@ export interface LineList {
   position: Float32Array; // 6 per segment
   color: Float32Array; // 3 per segment
   count: number;
+  /** The backend grows both arrays to hold n segments. */
+  reserve(n: number): void;
 }
 
 /** Parallel columns, MAX_VISEDICTS + 2 rows. */
@@ -283,7 +321,7 @@ export interface InstanceTable {
 ```
 
 ```ts
-/** Legacy particles. Sized once, to the particle limit; fx.step fills it. */
+/** Legacy particles. Allocated once, at the particle limit. */
 export interface ParticlePools {
   readonly position: Float32Array; // 3 per particle
   readonly color: Uint8Array; // rgba per particle
@@ -291,8 +329,7 @@ export interface ParticlePools {
 }
 ```
 
-Scripted particles and decals are not in the port: `render/particles/` reads
-their pools from `fx/`, which `render/` may import.
+Scripted particles and decals are not in the port (see Layers).
 
 **Alias lerp** is `pose1`, `pose2`, `blend`. `rSetupAliasFrame`
 (`gl_mesh.ts:649`) and `rSetupEntityTransform` (`gl_mesh.ts:771`) move to the
@@ -330,7 +367,7 @@ export interface ViewRecord {
   /** A 2D target page id, or -1 for the screen. */
   viewtarget: number;
   skyMask: boolean; // a skyroom pass is under this one
-  signon: number;
+  signon: boolean;
   readonly mirrorPlane: Float32Array; // 4
   readonly vrbaseangles: Float32Array; // 3
   readonly vrbaseorigin: Float32Array; // 3
@@ -350,7 +387,7 @@ export type ScenePass = "skyroom" | "view";
 
 export interface Scene {
   readonly resources: SceneResources;
-  /** Allocated by the backend with the session; see the table above. */
+  /** Allocated by the backend; see Tables written each view. */
   readonly tables: SceneTables;
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
   /** Draws the tables now, as one pass: "skyroom" or "view". */
@@ -362,7 +399,12 @@ export interface Scene {
   whenWarm(callback: () => void): void;
   cancelWarmup(): void;
   readViewBuffers(width: number, height: number): Promise<ViewBuffers> | null;
-  /** Last frame's XR head origin and eye frusta. Returns the eye count. */
+    /**
+   * WebXR: poses the rig from tables.view, then writes this frame's eye frusta
+   * and the head origin they give, which the next frame's view leaf uses.
+   * frusta: per eye, 4 planes of normal x, y, z and dist, in world units (32
+   * floats for 2 eyes). origin: 3 floats. Returns the eye count, 0 outside XR.
+   */
   readHeadPose(origin: Float32Array, frusta: Float32Array): number;
   dispose(): void;
 }
@@ -383,6 +425,9 @@ a copy of every table per view, for up to `CSQC_MAX_SCENES` (4,
   warped and corrected first (`three_renderer.ts:140-147`);
 - a view into a target can be sampled by what is drawn next.
 
+WebXR has one view: the front-end returns before filling a later view or a
+target view, as `three_renderer.ts:131` and `142` do today.
+
 So one frame is: fill, `draw`, fill, `draw`, …, `present`. A skyroom view is its
 own fill and pass before the main one (`rRenderSkyRoom`, `gl_rmain.ts:1876`),
 because it needs its own visibility. The mirror reuses the main pass's scene
@@ -401,7 +446,7 @@ The reference for one view is Ironwail `R_RenderView` (`Quake/gl_rmain.c:2037`,
 | Screen warp, gamma     | `forceunderwater`, `time`, `gamma`, `contrast`     | `present`, or before the next view (`finishView`)    |
 | `vBlend`               | `view.vBlend`                                      | at the end of a screen pass that draws the world     |
 | Sky                    | sky list, `materials`, skycamera as a skyroom pass | layers, skybox, skyroom mask                         |
-| VR                     | `vrbase*`; leaf and culling from the head pose     | camera, eye views, HUD quad                          |
+| VR                     | `vrbase*`; leaf and culling from the head pose     | camera and rig, eye views, HUD quad                  |
 | `r_showtris`           |                                                    | reads the cvar, redraws its scene                    |
 | `r_showbboxes`         | `lines`, from `DebugServerView`                    | draws the lines                                      |
 
@@ -424,7 +469,7 @@ Today the legacy pool, its spawners and its physics are in
 | Moves to `fx/` (no three)                                                | Stays in `render/particles/`                 |
 | ------------------------------------------------------------------------ | -------------------------------------------- |
 | the legacy pool, `allocParticle`, the limit, `MAX_PARTICLES`             | the instanced sprite, textures and material  |
-| spawners (`r_part.ts:409-792`), pointfile (`r_part.ts:328-408`), `clear` | upload of the live range                     |
+| spawners (`r_part.ts:409-792`), pointfile (`r_part.ts:328-407`), `clear` | upload of the live range                     |
 | the physics loop, and `anorm_dots.ts`                                    | scripted particle and decal quads (`layOut`) |
 | `part_script.ts`, `part_surface.ts`, `part_decal.ts`, weather            | pictures and blend modes                     |
 
@@ -433,13 +478,18 @@ interfaces stay on the consumer's side, in `core/client/`: `ParticleSink`, plus
 the scripted-effect calls that `cl_main.ts`, `cl_parse.ts`, `cl_csqc_fx.ts` and
 `games/shared/cl_tent.ts` make into `part_script.ts` today. `fx/` implements
 them and compose passes them in; `cl_frame.ts` calls that instead of
-`renderer.particles`. The front-end calls `fx.step(time, oldtime, gravity)` once,
+`renderer.particles`. The front-end calls `fx.step(time, oldtime, gravity, tables.particles)` once,
 at the frame's first screen view, as now: not for a later view, a target view or
 a skyroom. The legacy step writes each live particle's position and colour into
 preallocated arrays before it advances it, which keeps the drawn positions the
 pre-step ones. The scripted step runs its surface emitters with the frame count
 and view origin passed in, and is drawn after stepping, as now. The backend reads
 the legacy pool through `tables.particles` and the scripted one from `fx/`.
+
+The adaptive cap (`r_part_cap.ts`) moves to `fx/` too. It paces itself with
+`vid_dynres.ts`'s controller, so the pure part (`dynresNewState`,
+`dynresSample`, `dynresHeld` and what they use) moves to `core/common/`, and the
+front-end passes the cap `hold` and whether the device is touch-primary.
 
 The server's particle builtins are not part of this: the path-map PR puts them in
 `src/server/builtins/particles.ts`.
@@ -513,7 +563,7 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 | `endFrame`                                                                                                                                                                                     | `Scene.present`                                                                               |
 | `draw2D`                                                                                                                                                                                       | `Scene.draw2D`, reading the `draw2d.ts` list (16383 quads, 512 batches, `draw2d.ts:25-28`)    |
 | `textureModeChanged`, `shutdown`                                                                                                                                                               | `resources.textureModeChanged`, `Scene.dispose`                                               |
-| `SoundListener`                                                                                                                                                                                | `core/sound/` (Audio); not a renderer type                                                    |
+| `SoundListener`                                                                                                                                                                                | `core/sound/sound_listener.ts` (PR 6); not a renderer type                                    |
 | `rBound.rFrame`, `rBound.rWorld`, `rBindScene`                                                                                                                                                 | front-end constructor arguments                                                               |
 | `rBound.rDebugserver`, `rSetDebugServer`                                                                                                                                                       | front-end field and `setDebugServer`                                                          |
 | `DebugServerHooks` (`getSv`, `getSvPlayer`, `svFatPVS`), `rSetDebugServerHooks`                                                                                                                | gone by stage 4: the client no longer reads `sv`                                              |
@@ -530,8 +580,8 @@ export interface RegisteredGame {
   readonly module: GameModule;
   /** Null on a dedicated server, which imports no client module. */
   readonly client: ClientGame | null;
-  /** What the agent harness knows about this game, if anything. */
-  readonly agent?: AgentGame;
+    /** What the agent harness knows about this game, or null. */
+  readonly agent: AgentGame | null;
   // Stage 7 adds: install?(api: EntityGame): void
 }
 
@@ -561,15 +611,15 @@ The order, and who calls what:
 7. From stage 7, compose calls `install?.(api)` on the chosen game once the
    entity table exists. A game with no TypeScript entities has no `install`.
 
-The dedicated server does the same with `client: null` (`game_server.ts:460-494`
+The dedicated server does the same with `client: null` (`server/game_server.ts:460-494`
 today). The server worker takes the page's game name if it is registered and
 otherwise chooses from the paks, as now (`server_worker.ts:225`).
 
 **Content is not part of a game's registration.** The plan has games own their
 content rules and products: each game's folder defines its `GameContent` and
 `products.ts`, and compose reads the build's default game's before anything is
-chosen. Games in one build that need different content rules are not supported
-here. `GameContent`
+chosen. **Known limit:** games in one build cannot have different content rules;
+accepted for now. `GameContent`
 (`game_module.ts:100`) describes the data (mission packs, the registered
 picture) and is needed at step 3, before any game is chosen; `games.ts` gives
 every game Quake's (`games.ts:26`). `GameChoice` (`game_module.ts:406`) keeps its
@@ -589,9 +639,9 @@ registry, so `headlessInit` and `fixedGame` do not change.
 `apps/`. `ClientGame.agent` (`game_module.ts:388`) therefore moves to
 `RegisteredGame.agent`. The `AgentGame` type stays in `src/core/game/`
 (`agent_game.ts`) as a contract, the game's data stays in `src/games/`, and
-whatever composes a harness passes it in, with `NO_AGENT_GAME` as the default.
-The `window.icaro` agent verbs in the web app need the same harness, so moving
-the folder is the freeze's job, not this stage's.
+whatever composes a harness passes it in, using `NO_AGENT_GAME` for a game
+with none. The harness folder moves at the freeze, with the `window.icaro` agent
+verbs in the web app that need it.
 
 ## UI
 
@@ -681,24 +731,40 @@ export interface AudioDevice {
 ## PRs and gates
 
 The [migration plan](structure-migration-plan.md) makes stage 6 a behaviour
-gate, one PR each. So every PR below runs the content sweep
+gate, one PR for each row or item here. So every PR below runs the content sweep
 (`docs/wiki/games.md`), the netplay baseline (`deno task netplay` against
 `docs/netplay-baseline-2026-12.md`) and the browser smoke test, plus what it
 names. All of them aim to keep the pixels; a `tools/bench` checksum that moves is
 explained in the PR.
 
 The producers import three (`gl_rmain.ts`, `gl_rsurf.ts`, `gl_mesh.ts`,
-`r_part.ts`, `gl_model_upload.ts`), so the renderer is six PRs. Until the last,
-the backend may still read old state for what has not moved.
+`r_part.ts`, `gl_model_upload.ts`), so the renderer is six PRs. PR 1 creates
+`scene_port.ts`, `Scene` with its `tables`, and `src/render/frontend/`; each
+later PR adds its own tables and calls. Until the last, the backend may still
+read old state for what has not moved.
 
-| PR | Moves                                                                                             | Also run                                                                       |
-| -- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 1  | Particles: `r_part.ts` split, `part_*` to `fx/`, `ParticleSink` off the renderer                  | `deno task ci`; `icaro-browser-check`: rocket trail, rain, a two-view frame    |
-| 2  | Texture and mesh handles: `gl_model_upload.ts` split, `GpuTexture` gone                           | tests for handle disposal; browser check: external textures, a level change    |
-| 3  | World: visibility and lightmap building to the front-end, `WorldDesc` (`gl_rsurf.ts`)             | tests that visibility matches today's on E1M1; browser: water, skybox, stains  |
-| 4  | Instances: alias, sprite and brush (`gl_mesh.ts`), skins, lerp, viewmodel, render keys            | tests of the instance columns; browser: player, monster, weapon, team colours  |
-| 5  | Passes: `gl_rmain.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers      | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1` |
-| 6  | Move the client-facing types to `view_port.ts`, delete `render_port.ts`; add the two folder rules | `deno task layers`; browser check in WebXR if a headset is available           |
+| PR | Moves                                                                                                                                  | Also run                                                                                                       |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 1  | The port's first piece, with `ParticlePools`; particles split, `part_*` to `fx/`, `ParticleSink` off the renderer                      | `deno task ci`; `icaro-browser-check`: rocket trail, rain, a two-view frame                                    |
+| 2  | Texture and mesh handles: `gl_model_upload.ts` split, `GpuTexture` gone                                                                | tests for handle disposal; browser check: external textures, a level change                                    |
+| 3  | World: visibility and lightmap building to the front-end, `WorldDesc` (`gl_rsurf.ts`), XR culling from `readHeadPose`                  | tests that visibility matches today's on E1M1; browser: water, skybox, stains; WebXR if a headset is available |
+| 4  | Instances: alias, sprite and brush (`gl_mesh.ts`), skins, lerp, viewmodel, render keys                                                 | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
+| 5  | Passes: `gl_rmain.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
+| 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `core/sound/`, delete `render_port.ts`; add the two folder rules | `deno task layers`; browser check                                                                              |
+
+Every file in `src/render/` that imports `core/model/`, `core/client/` or
+`r_bind` today, plus `gl_csqcskin.ts`, is listed once, under the PR that leaves
+it on one side. "Split" files put their Quake half in the front-end (or `fx/`)
+and their three.js half in the backend; an earlier PR may already take a part.
+
+| PR | To the front-end or `fx/`                 | Split                                                                                                                                  | Stays in the backend, reads the port only                                              |
+| -- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 1  | `r_part_cap`                              | `r_part`, `r_part_script`                                                                                                              | `gl_materials`                                                                         |
+| 2  |                                           | `gl_model_upload`, `gl_md5`, `gl_skel`                                                                                                 |                                                                                        |
+| 3  | `gl_rsurf`, `gl_frustum`, `gl_surf_polys` | `gl_lightmap`, `gl_rlight`, `gl_surf_anim`, `gl_surf_state`, `gl_water`, `gl_warp`, `gl_skychain`, `gl_mirrorchain`, `gl_world_meshes` | `gl_world_arrays`                                                                      |
+| 4  | `gl_playerskin`                           | `gl_mesh`, `gl_brush`, `gl_csqcskin`                                                                                                   |                                                                                        |
+| 5  |                                           | `gl_rmain`, `gl_rdebug`, `gl_rmisc`, `r_state`, `three_renderer`                                                                       | `gl_rmirror`, `gl_screenwarp`, `gl_gamma`, `gl_softemu`, `gl_viewbuffers`, `gl_warmup` |
+| 6  |                                           | `glquake`                                                                                                                              |                                                                                        |
 
 Then:
 
@@ -715,13 +781,6 @@ None of these change movement or the protocol.
 
 ## Open questions
 
-1. Does the backend batch surfaces from the slot keys, or does the front-end
-   hand it batches? `three_batched_mesh.ts` exists because batching is the win.
-   The interface must not force a draw call per surface.
-2. Are in-game menus DOM, or only the launcher
+1. Are in-game menus DOM, or only the launcher
    (`src/platform/browser/intro.ts`), leaving the in-game menu on Quake 2D? The
    accessibility mirror renders the in-game menu as DOM either way.
-3. The `window.icaro` agent verbs in the web app need the harness that is meant
-   to live in `apps/headless/`. Is leaving that move to the freeze right?
-4. Games in one build cannot have different content rules here, while the plan
-   says games own them. Is that limit acceptable?
