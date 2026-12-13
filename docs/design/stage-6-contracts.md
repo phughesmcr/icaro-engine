@@ -29,19 +29,19 @@ Games are a fixed table (`src/games/registry.ts:17-20`), with the client halves 
 
 ### Layers
 
-| Layer       | Where                                                | Imports three | Reads Quake structs                                      |
-| ----------- | ---------------------------------------------------- | ------------- | -------------------------------------------------------- |
-| Front-end   | `src/render/frontend/`                               | no            | yes: `MSurface`, `mnode`, `Entity`, `AliasHdr`, `refdef` |
-| Backend     | `src/render/` (the rest)                             | yes           | no; it draws `fx/` particles (below)                     |
-| Port        | `src/core/draw/scene_port.ts`                        | no            | no: numbers, typed arrays, records                       |
-| Client port | `src/core/draw/view_port.ts` (from `render_port.ts`) | no            | yes: it is what the client fills                         |
+| Layer       | Where                                                     | Imports three | Reads Quake structs                                      |
+| ----------- | --------------------------------------------------------- | ------------- | -------------------------------------------------------- |
+| Front-end   | `src/render/frontend/`                                    | no            | yes: `MSurface`, `mnode`, `Entity`, `AliasHdr`, `refdef` |
+| Backend     | `src/render/` (the rest)                                  | yes           | no; it draws `fx/` particles (below)                     |
+| Port        | `src/platform/ports/scene_port.ts`                        | no            | no: numbers, typed arrays, records                       |
+| Client port | `src/platform/ports/view_port.ts` (from `render_port.ts`) | no            | yes: it is what the client fills                         |
 
 The client keeps calling a port in core with today's methods (`beginView`,
 `renderView`, `endFrame`, `draw2D`). The front-end implements it. It turns a
 `RenderFrame` into tables and calls `Scene`, which the backend implements. By
 then the freeze has replaced the per-file layer table with folder rules; this
 stage adds two: the front-end may not import `three` or the backend, and the
-backend may not import `core/model/`, `core/client/` or the front-end. One edge
+backend may not import `sim/model/`, `client/` or the front-end. One edge
 into `fx/` is allowed: `render/particles/` imports `particle_script.ts`,
 `decal.ts` and `particle_type.ts` to draw scripted particles and decals. Their
 look is per-effect state (pictures, blend, beams, runs), which a table would
@@ -475,7 +475,7 @@ Today the legacy pool, its spawners and its physics are in
 | `particle_script.ts`, `surface.ts`, `decal.ts`, weather            | pictures and blend modes                     |
 
 The client may not import `fx/` (`server|client < ui|fx < render`), so the
-interfaces stay on the consumer's side, in `core/client/`: `ParticleSink`, plus
+interfaces stay on the consumer's side, in `client/`: `ParticleSink`, plus
 the scripted-effect calls that `cl_main.ts`, `cl_parse.ts`, `effects.ts` and
 `src/games/shared/temp_entities.ts` make into `particle_script.ts` today. `fx/` implements
 them and compose passes them in; `frame.ts` calls that instead of
@@ -489,7 +489,7 @@ the legacy pool through `tables.particles` and the scripted one from `fx/`.
 
 The adaptive cap (`cap.ts`) moves to `fx/` too. It paces itself with
 `dynamic_resolution.ts`'s controller, so the pure part (`dynresNewState`,
-`dynresSample`, `dynresHeld` and what they use) moves to `core/common/`, and the
+`dynresSample`, `dynresHeld` and what they use) moves to `util/`, and the
 front-end passes the cap `hold` and whether the device is touch-primary.
 
 The server's particle builtins are not part of this: the path-map PR puts them in
@@ -497,11 +497,11 @@ The server's particle builtins are not part of this: the path-map PR puts them i
 
 ### Replacing render_port.ts and scene_bind.ts
 
-Stage 2 removes `r_bind`, so by stage 6 its contents are whatever that left:
-arguments compose passes to the renderer. They end up on the front-end.
+Stage 2 moves `r_bind`'s state (`scene_bind.ts`) to `src/render/bound.ts`, bound
+by compose. By stage 6 it ends up on the front-end.
 
 The last renderer PR deletes `render_port.ts`. What the client still calls or
-fills moves to `src/core/draw/view_port.ts`, which the front-end implements and
+fills moves to `src/platform/ports/view_port.ts`, which the front-end implements and
 the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 `RenderFrame`, `RenderWorld`, `RefDef`, `LightStyle`, `RenderFog`,
 `ModelUploader` (returning handles), and whatever stage 4 leaves of
@@ -551,7 +551,7 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 | `translatePlayerSkin`                                                                                                                                                                          | front-end rebuilds the pixels, `replaceTexture`                                                                           |
 | `loadSkyBox`                                                                                                                                                                                   | front-end, `createCubeTexture`, `setSkyBox`                                                                               |
 | `setDebugServer`                                                                                                                                                                               | front-end                                                                                                                 |
-| `ParticleSink` (`runParticleEffect`, `rocketTrail`, `entityParticles`, `particleExplosion`, `particleExplosion2`, `blobExplosion`, `lavaSplash`, `teleportSplash`, `particleWeather`, `clear`) | the same methods, interface in `core/client/`, implemented by `fx/`                                                       |
+| `ParticleSink` (`runParticleEffect`, `rocketTrail`, `entityParticles`, `particleExplosion`, `particleExplosion2`, `blobExplosion`, `lavaSplash`, `teleportSplash`, `particleWeather`, `clear`) | the same methods, interface in `client/`, implemented by `fx/`                                                            |
 | `RenderFeedback.rOrigin`, `vpn`, `vright`, `vup`, `rFrameCount`                                                                                                                                | front-end (`rOrigin` from `readHeadPose` in XR)                                                                           |
 | `gpuStatus`, `gpuSamples`, `gpuTotalMs`                                                                                                                                                        | front-end getters over `Scene` getters                                                                                    |
 | `ViewBuffers`, `Renderer.readViewBuffers`                                                                                                                                                      | `Scene.readViewBuffers`, labels from the instance table                                                                   |
@@ -564,7 +564,7 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 | `endFrame`                                                                                                                                                                                     | `Scene.present`                                                                                                           |
 | `draw2D`                                                                                                                                                                                       | `Scene.draw2D`, reading the `draw2d.ts` list (16383 quads, 512 batches, `draw2d.ts:25-28`)                                |
 | `textureModeChanged`, `shutdown`                                                                                                                                                               | `resources.textureModeChanged`, `Scene.dispose`                                                                           |
-| `SoundListener`                                                                                                                                                                                | `core/sound/sound_listener.ts` (PR 6); not a renderer type                                                                |
+| `SoundListener`                                                                                                                                                                                | `audio/sound_listener.ts` (PR 6); not a renderer type                                                                     |
 | `rBound.rFrame`, `rBound.rWorld`, `rBindScene`                                                                                                                                                 | front-end constructor arguments                                                                                           |
 | `rBound.rDebugserver`, `rSetDebugServer`                                                                                                                                                       | front-end field and `setDebugServer`                                                                                      |
 | `DebugServerHooks` (`getSv`, `getSvPlayer`, `svFatPVS`), `rSetDebugServerHooks`                                                                                                                | gone by stage 4: the client no longer reads `sv`                                                                          |
@@ -672,7 +672,7 @@ touches the DOM at import time.
 
 ## Audio
 
-The mixer (`core/sound/`, later `audio/`) picks channels and computes left and
+The mixer (`audio/`) picks channels and computes left and
 right gains from the `SoundListener`. The device plays what it is told. It never
 sees the listener. The clip type is not named `AudioBuffer`, which is the DOM
 type.
@@ -752,10 +752,10 @@ read old state for what has not moved.
 | 3  | World: visibility and lightmap building to the front-end, `WorldDesc` (`world_surfaces.ts`), XR culling from `readHeadPose`                  | tests that visibility matches today's on E1M1; browser: water, skybox, stains; WebXR if a headset is available |
 | 4  | Instances: alias, sprite and brush (`mesh.ts`), skins, lerp, viewmodel, render keys                                                 | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
 | 5  | Passes: `gl_rmain.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
-| 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `core/sound/`, delete `render_port.ts`; add the two folder rules | `deno task layers`; browser check                                                                              |
+| 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 
-Every file in `src/render/` that imports `core/model/`, `core/client/` or
-`r_bind` today, plus `csqc_skin.ts`, is listed once, under the PR that leaves
+Every file in `src/render/` that imports `sim/model/`, `client/` or
+`scene_bind` today, plus `csqc_skin.ts`, is listed once, under the PR that leaves
 it on one side. "Split" files put their Quake half in the front-end (or `fx/`)
 and their three.js half in the backend; an earlier PR may already take a part.
 
