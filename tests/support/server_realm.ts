@@ -79,7 +79,7 @@ let booted = null;
 /**
  * Boots the server once for this file, on the base pak with argv (comArgv
  * after "quake", e.g. ["-listen", "4"]), and spawns map if given. Returns
- * the game module and frame(dt), the server Worker's frame.
+ * the game module, frame and step.
  */
 export async function serverRealm({ argv = [], map = null } = {}) {
   if (booted !== null) throw new Error("serverRealm: already booted");
@@ -118,9 +118,24 @@ export async function serverRealm({ argv = [], map = null } = {}) {
   rInitTextures();
   hostState.hostInitialized = true;
 
-  booted = { game, frame: (dt = 0.1) => hostWorkerFrame(dt) };
+  booted = { game, frame, step };
   if (map !== null) spawnMap(map);
   return booted;
+}
+
+/**
+ * One server frame of dt seconds, as the server Worker runs it: false when
+ * hostError or hostEndGame ended it
+ */
+export function frame(dt = 0.1) {
+  return hostWorkerFrame(dt);
+}
+
+/** n frames of dt seconds; throws if one of them ended the game */
+export function step(n, dt = 0.1) {
+  for (let i = 0; i < n; i++) {
+    if (frame(dt) !== true) throw new Error("serverRealm: the game ended");
+  }
 }
 
 /** Spawns map, as `map` does on a dedicated server. */

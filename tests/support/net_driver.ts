@@ -135,20 +135,32 @@ export function svCheckForNewClients() {
 /**
  * A player that joins a running server (support/server_realm.ts) as a peer:
  * a fake driver in the last slot hands client slot the messages queued
- * (clc_move unreliable, the rest reliable) and takes the server's.
- * connect() opens its socket and connects it, spawned, as
- * svCheckForNewClients does; restore() puts back the driver and the slot's
- * connection.
+ * (clc_move unreliable, the rest reliable), and keeps what the server sends
+ * it, reliable and unreliable, as bytes. connect() opens its socket and
+ * connects it as svCheckForNewClients does, then signs it on as a client
+ * does (prespawn, spawn, begin), so QuakeC puts its player in the world;
+ * signon() signs it on again after a level change. restore() puts back the
+ * driver and the slot's connection.
  */
 export async function serverPeer(address, slot = 0) {
   const { szClear, szWrite } = await import("../../src/net/sizebuf.ts");
   const { svConnectClient } = await import("../../src/server/signon.ts");
+  const { svUser } = await import("../../src/server/state.ts");
+  const { svExecuteUserCommand } = await import("../../src/server/player.ts");
   const { clc_move } = await import("../../src/games/shared/protocol.ts");
   const { openSocket } = await import("./net_sockets.ts");
 
   const queue = [];
+  const reliable = [];
+  const unreliable = [];
   const driver = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[driver];
+  const keep = (list) => (sock, data) => {
+    if (sock === client.netconnection) {
+      list.push(data.data.slice(0, data.cursize));
+    }
+    return 1;
+  };
   net.netDrivers[driver] = {
     initialized: true,
     qGetMessage() {
@@ -158,17 +170,32 @@ export async function serverPeer(address, slot = 0) {
       szWrite(netMessage, bytes, bytes.length);
       return bytes[0] === clc_move ? 2 : 1;
     },
-    qSendMessage: () => 1,
-    sendUnreliableMessage: () => 1,
+    qSendMessage: keep(reliable),
+    sendUnreliableMessage: keep(unreliable),
     canSendMessage: () => true,
     close() {},
   };
 
   const client = svs.clients[slot];
   const connection = client.netconnection;
+  function signon() {
+    // as svRunClients reads a client's messages
+    const player = svUser.svPlayer;
+    svUser.svPlayer = client.edict;
+    try {
+      for (const text of ["prespawn", "spawn", "begin"]) {
+        svExecuteUserCommand(client, text, false);
+      }
+    } finally {
+      svUser.svPlayer = player;
+    }
+    if (client.spawned !== true) throw new Error("serverPeer: not spawned");
+  }
   return {
     queue,
     client,
+    reliable,
+    unreliable,
     connect() {
       // svDropClient closes it
       const sock = openSocket({
@@ -179,8 +206,9 @@ export async function serverPeer(address, slot = 0) {
       netState.netActiveConnections++;
       client.netconnection = sock;
       svConnectClient(slot);
-      client.spawned = true;
+      signon();
     },
+    signon,
     restore() {
       net.netDrivers[driver] = savedDriver;
       client.netconnection = connection;
