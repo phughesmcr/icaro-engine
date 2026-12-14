@@ -75,7 +75,7 @@ are in `apps/lobby/worker/README.md`, "Abuse limits").
 ### S10 (Low) Malformed or oversized input
 
 Both message parsers are fuzzed (`tests/server/player_test.ts`,
-`tests/client/net/cl_parse_test.ts`). Lobby requests are capped at 4 KB (an
+`tests/client/net/parse/message_test.ts`). Lobby requests are capped at 4 KB (an
 offer's SDP at 16 KB); on the client, SDP is capped at 64 KB, candidates at 64
 per connection and handshakes at 8 (`src/platform/browser/net/webrtc.ts`).
 Unreliable datagrams are capped at 1200 bytes, with send buffer caps of 16 KB

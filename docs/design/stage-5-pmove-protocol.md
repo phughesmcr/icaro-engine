@@ -609,9 +609,9 @@ constructor) is the demo's
 number during playback and 1015 otherwise.
 
 Eleven test files import the old constants: `protocol_icaro_test.ts`,
-`qc_extension_builtins_test.ts`, `cl_csqc_test.ts`, `cl_parse_test.ts`,
-`demo_test.ts` and the `cl_csqc_{skel,poly,input,fx,ents,delta}_test.ts`
-six. Their socket cases reject the old numbers; their demo cases parse them
+`qc_extension_builtins_test.ts`, `cl_csqc_test.ts`, `cl_parse_test.ts` (now
+the `net/parse/*_test.ts` files), `demo_test.ts` and the
+`cl_csqc_{skel,poly,input,fx,ents,delta}_test.ts` six. Their socket cases reject the old numbers; their demo cases parse them
 through the playback reader. `cl_fte_demo_test.ts` plays a committed 999 demo
 (`fixtures/qss_midmap.dem`) end to end.
 
@@ -696,6 +696,6 @@ In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
    LibreQuake's `demo1.dem` (protocol 15) and `demo3.dem` (999) from
    `deno task fetch-data`, plus id1's attract demos with registered data kept
    outside git. No demo file is added. No 666 demo is in the gate; its reader
-   is covered by `cl_parse_test.ts` cases only. Server checksums do not move.
+   is covered by `parse/message_test.ts` cases only. Server checksums do not move.
 
 PRs 8 and 9 do not depend on 1 to 7.

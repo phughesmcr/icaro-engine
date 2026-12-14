@@ -151,8 +151,8 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   dispatch and the readers in `message.ts`, and `signon.ts` keeps the
   keepalives and the `PROTOCOL_ICARO` hello. `clHandlers` stays beside the
   message loop that reads it per command. `clMoveack` moved with
-  `svc_moveack` to `clientdata.ts`, and serverinfo resets it through
-  `clSetMoveack`.
+  `svc_moveack` to `clientdata.ts`. `clParseServerMessage` resets it at the
+  top of each message through `clSetMoveack(-1)`, one assignment per message.
 
 ### `net_main`
 
