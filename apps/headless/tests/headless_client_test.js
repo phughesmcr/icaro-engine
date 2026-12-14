@@ -8,11 +8,15 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
+  headlessServerWorker,
 } from "../host.ts";
 import { fixedGame } from "../../../src/games/client_registry.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
-import { sv, svs } from "../../../src/server/state.ts";
+import { localServer } from "../../../src/host/local_server.ts";
+import { hostFrameStep } from "../../../src/host/frame.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
+import { nextTask } from "../../../tests/support/worker_frames.ts";
 import { cbufAddText, cmdExists } from "../../../src/console/cmd.ts";
 import { key_game } from "../../../src/platform/key_codes.ts";
 import { IT_QUAD, STAT_HEALTH } from "../../../src/games/quake/constants.ts";
@@ -62,13 +66,24 @@ Object.defineProperty(globalThis, "window", {
 // hostInit runs once per process, so every test shares this host and they
 // run in order
 await TD_WithBasePak((pak) =>
-  headlessInit(fixedGame("quake"), { pak, menuPorts: null })
+  headlessInit(fixedGame("quake"), {
+    pak,
+    serverWorker: true,
+    serverWorkerEntry: new URL(
+      "../agent/server_worker_entry.ts",
+      import.meta.url,
+    ),
+    menuPorts: null,
+  })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 
 Deno.test("headless: a start makes no AudioContext and leaves sound off", async () => {
   // a map's sounds precache and play through the same calls as in a browser
   await headlessMap(GD_BASE_MAPS.hub);
-  stepFrames(10);
+  await stepFrames(10);
   assert(fakeWindow !== undefined, "the host's window has the counters");
   assert(
     audioContextsMade.length === 0,
@@ -77,10 +92,11 @@ Deno.test("headless: a start makes no AudioContext and leaves sound off", async 
   assert(sOutputDevice() === null, "no sound device");
 });
 
-function stepFrames(count) {
+async function stepFrames(count) {
   let ran = 0;
   for (let i = 0; i < count; i++) {
     if (headlessFrame() === true) ran++;
+    await nextTask(); // the Worker's replies
   }
 
   return ran;
@@ -136,11 +152,12 @@ Deno.test("headless: map start signs a loopback client on", async () => {
     cls.netcon !== null && cls.netcon.address === "localhost",
     "not on the loopback driver",
   );
+  const server = localServer();
   assert(
-    sv.active === true && sv.name === GD_BASE_MAPS.hub,
-    "server map " + sv.name,
+    server.active === true && server.name === GD_BASE_MAPS.hub,
+    "server map " + server.name,
   );
-  assert(svs.maxclients === 1, "maxclients " + svs.maxclients);
+  assert(server.maxClients === 1, "maxclients " + server.maxClients);
   assert(
     cl.worldmodel !== null &&
       cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
@@ -152,17 +169,36 @@ Deno.test("headless: map start signs a loopback client on", async () => {
   );
 });
 
-Deno.test("headless: frames advance client time, stats and entities", () => {
-  const cltime = cl.time;
-  const svtime = sv.time;
+/**
+ * Runs count lockstep frames (hostFrameStep): each runs the Worker's tick and
+ * reads its reply, so the server's clock keeps step with the frames. Returns
+ * how many frames ran.
+ */
+async function lockstepFrames(count) {
+  let ran = 0;
+  for (let i = 0; i < count; i++) {
+    const before = hostTiming.hostFramecount;
+    await hostFrameStep(HEADLESS_FRAMETIME, serverWorker.step);
+    if (hostTiming.hostFramecount !== before) ran++;
+    await nextTask();
+  }
+  return ran;
+}
 
-  const ran = stepFrames(720);
+Deno.test("headless: frames advance client time, stats and entities", async () => {
+  // the free-running frames before may leave a tick or its reply in flight
+  await lockstepFrames(1);
+  const cltime = cl.time;
+  const svtime = await serverWorker.probe("time");
+
+  const ran = await lockstepFrames(720);
 
   assert(ran === 720, ran + " of 720 frames ran");
   const expected = 720 * HEADLESS_FRAMETIME;
+  const svadvanced = (await serverWorker.probe("time")) - svtime;
   assert(
-    Math.abs(sv.time - svtime - expected) < 0.01,
-    "sv.time advanced " + (sv.time - svtime),
+    Math.abs(svadvanced - expected) < 0.01,
+    "sv.time advanced " + svadvanced,
   );
   assert(
     Math.abs(cl.time - cltime - expected) < 0.05,
@@ -194,14 +230,14 @@ Deno.test("headless: frames advance client time, stats and entities", () => {
   assert(player.msgtime === cl.mtime[0], "player not in the latest update");
 });
 
-Deno.test("headless: console commands move the player", () => {
+Deno.test("headless: console commands move the player", async () => {
   const start = playerOrigin();
   try {
     cbufAddText("+forward\n");
-    stepFrames(72);
+    await stepFrames(72);
   } finally {
     cbufAddText("-forward\n");
-    stepFrames(2);
+    await stepFrames(2);
   }
 
   const end = playerOrigin();
@@ -216,7 +252,10 @@ Deno.test("headless: a second map waits for the new level", async () => {
   await headlessMap(GD_BASE_MAPS.next);
 
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
-  assert(sv.name === GD_BASE_MAPS.next, "server map " + sv.name);
+  assert(
+    localServer().name === GD_BASE_MAPS.next,
+    "server map " + localServer().name,
+  );
   assert(
     cl.worldmodel !== null &&
       cl.worldmodel.name === "maps/" + GD_BASE_MAPS.next + ".bsp",
@@ -224,7 +263,7 @@ Deno.test("headless: a second map waits for the new level", async () => {
   );
 
   const cltime = cl.time;
-  stepFrames(72);
+  await stepFrames(72);
   assert(cl.time > cltime + 0.9, "cl.time advanced " + (cl.time - cltime));
 });
 
@@ -242,7 +281,7 @@ Deno.test("headless: a missing map rejects instead of hanging", async () => {
   );
   // The old level keeps running
   assert(
-    cls.signon === SIGNONS && sv.name === GD_BASE_MAPS.next,
+    cls.signon === SIGNONS && localServer().name === GD_BASE_MAPS.next,
     "next is no longer running",
   );
 });

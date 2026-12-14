@@ -594,25 +594,29 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 
 ## Games
 
-`GameModule` (`src/game-api/game_module.ts:119`) is the server half.
-`ClientGame` (`game_module.ts:384`) is the client half. A game registers both,
-from compose, never from a module body.
-[Stage 4](stage-4-separate-realms.md)'s PR 12b splits each game into `manifest`
-plus `server` (null on the page), so `module` below becomes those two, and 12b
-decides which side `agent: AgentGame` goes on.
+`GameManifest` (`src/game-api/game_module.ts`, `games/<game>/manifest.ts`) is
+what every realm loads; it imports nothing from `src/server/`. `GameModule`
+(`games/<game>/game.ts`) is the server half and holds its `manifest`.
+`ClientGame` is the client half. A game registers all three, from compose,
+never from a module body. [Stage 4](stage-4-separate-realms.md)'s PR 12b made
+the split; `server` is null on the page once stage 4 PR 11 removes the page's
+server. `agent` is a field of the registration, from `ClientGame.agent`, as
+below, since the harness is in `apps/headless/`. Stage 7's `install` is on the
+server module (`GameModule.install`).
 
 ```ts
 export interface RegisteredGame {
-  readonly module: GameModule;
+  readonly manifest: GameManifest;
+  /** The server half; null on a page with no server (after stage 4 PR 11). */
+  readonly server: GameModule | null;
   /** Null on a dedicated server, which imports no client module. */
   readonly client: ClientGame | null;
-    /** What the agent harness knows about this game, or null. */
+  /** What the agent harness knows about this game, or null. */
   readonly agent: AgentGame | null;
-  // Stage 7 adds: install?(api: EntityGame): void
 }
 
 export interface GameRegistry {
-  /** Throws on a second game with the same module.name. */
+  /** Throws on a second game with the same manifest.name. */
   registerGame(game: RegisteredGame): void;
   /**
    * The game called name, or DEFAULT_GAME when name is null; warns and gives

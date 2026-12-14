@@ -446,7 +446,7 @@ export async function headlessInit(
     const serverWorker = await serverWorkerStart({
       baseURL: "",
       argv,
-      game: game.name,
+      game: game.manifest.name,
       mounts,
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),

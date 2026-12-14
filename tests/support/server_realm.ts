@@ -102,7 +102,7 @@ export async function serverRealm(
   clientHostState.host = null;
   memoryInit();
   cbufInit();
-  cmdInit(game.defaultCfg);
+  cmdInit(game.manifest.defaultCfg);
   comInit();
   svInitCommands();
   svInitClientCommands(game);

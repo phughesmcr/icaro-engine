@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The default.cfg of a game whose paks have none (GameModule.defaultCfg).
+// The default.cfg of a game whose paks have none (GameManifest.defaultCfg).
 // Every command it names is the engine's or this game's
 // (tests/games/icaro/icaro_game_test.ts). F11 is left alone: it is the browser's
 // fullscreen key.
