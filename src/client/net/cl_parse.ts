@@ -339,7 +339,8 @@ import {
 } from "../../render/frontend/efrags.ts";
 import { localServer } from "../../host/local_server.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
-import { netIsLocalClientSocket, netSendMessage } from "../../net/net_main.ts";
+import { netIsLocalClientSocket } from "../../net/transports.ts";
+import { netSendMessage } from "../../net/net_main.ts";
 import {
   netDiagChoked,
   netDiagClearWindow,

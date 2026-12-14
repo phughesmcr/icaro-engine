@@ -4,7 +4,7 @@
 // Worker's graph.
 
 import { noClientPorts, wireServerPorts } from "../../../src/wire/server.ts";
-import { netSetBrowserTransports } from "../../../src/net/net_main.ts";
+import { netSetBrowserTransports } from "../../../src/net/transports.ts";
 import {
   rtcCanSendMessage,
   rtcCanSendUnreliableMessage,

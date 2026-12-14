@@ -10,6 +10,7 @@ await import("../../src/render/world_surfaces.ts");
 const net = await import("../../src/net/socket.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const netMain = await import("../../src/net/net_main.ts");
+const { netSetBrowserTransports } = await import("../../src/net/transports.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
 const { netState } = await import("../../src/net/globals.ts");
 const common = await import("../../src/net/sizebuf.ts");
@@ -108,7 +109,7 @@ if (serverState.svs !== null) {
   serverState.svs.maxclientslimit = 4;
 }
 sys.sysSetClockOverride(() => now);
-netMain.netSetBrowserTransports({
+netSetBrowserTransports({
   ws: {
     driver,
     available: () => true,

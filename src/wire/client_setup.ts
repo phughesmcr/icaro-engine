@@ -29,7 +29,7 @@ import {
   netMultiplayerAvailable,
   netQueryRooms,
   netRoomURL,
-} from "../net/net_main.ts";
+} from "../net/rooms.ts";
 import { cl, cls } from "../client/session.ts";
 import { SIGNONS } from "../host/client_port.ts";
 import {

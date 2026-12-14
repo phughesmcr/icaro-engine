@@ -27,7 +27,7 @@ import {
   netLobbyServer,
   netMultiplayerAvailable,
   netQueryRooms,
-} from "../../net/net_main.ts";
+} from "../../net/rooms.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,

@@ -144,6 +144,11 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   net_stats`.
 - The lobby block is a clean cut: it reads only the browser transports, the
   driver levels and four URL helpers.
+- As built in PR 8: `net/transports` (the first row, the driver levels with a
+  setter each for `netInit`, `_netPageParam`, `_netDriverReady`,
+  `_netIsWebSocketURL`) came out with `net/rooms` (the lobby row and lines
+  1096-1108), because `rooms` can't import `net_main` without a cycle. PR 9
+  splits the rest.
 
 ### `host_frame`
 
@@ -258,8 +263,8 @@ both go to a folder both realms may import, which 4c settles.
 | `demo_loop` | both | `startdemos`, `demos`, `stopdemo` (each has a dedicated branch) |
 
 Checked in PR 7: the tags hold, and these server-tagged handlers also read the
-page, for stage 4's PR 4b: `pause` (the demo pause), `status` (`cls.netcon`),
-`map` (`cl.levelname`), and `load` (calls `hostReconnectF`).
+page, for stage 4's PR 4b: `pause` (the demo pause), `status` and `ping`
+(`cls.netcon`), `map` (`cl.levelname`), and `load` (calls `hostReconnectF`).
 
 The saved autosave's name and time stay in `save`, which exports a reset for
 `save_page` ([rule 2](#split-rules)). The page's record of the map it autosaved

@@ -49,7 +49,7 @@ play. Restarting it in place is left for later.
 so `connect local`, `loopSearchForHosts` and every `sock.driver === 0` check
 keep working. In Worker mode the page and the Worker each put one end of a
 MessagePort driver (`src/net/message_port.ts`) in
-its place with `netSetLocalDriver` (`net_main.ts`), before `netInit`;
+its place with `netSetLocalDriver` (`net/transports.ts`), before `netInit`;
 `netIsLocalClientSocket` and `netIsLocalServerSocket` then ask it instead
 of `loopIsClientSocket` and `loopIsServerSocket`:
 

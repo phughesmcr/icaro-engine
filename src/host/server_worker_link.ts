@@ -30,7 +30,7 @@ import {
   type LocalServerLink,
   setLocalServerLink,
 } from "./local_server.ts";
-import { netSetLocalDriver } from "../net/net_main.ts";
+import { netSetLocalDriver } from "../net/transports.ts";
 import { comEnsureFile } from "../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../platform/sys.ts";
 import {

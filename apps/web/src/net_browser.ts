@@ -1,10 +1,10 @@
 // Origin: Icaro
-// Browser remote transport registration for net_main.ts
+// Browser remote transport registration for net/transports.ts
 // (analogous to WinQuake/net_win.c selecting the platform's driver table).
 // Imported by main.ts and browser-transport tests; dedicated servers and
 // headless hosts do not import this module.
 
-import { netSetBrowserTransports } from "../../../src/net/net_main.ts";
+import { netSetBrowserTransports } from "../../../src/net/transports.ts";
 import { urlCfgLobbyServer } from "../../../src/platform/browser/url_config.ts";
 import { turnstileGetToken } from "../../../src/platform/browser/turnstile.ts";
 import {
@@ -49,7 +49,7 @@ import {
 
 /**
  * Registers the browser's remote transport drivers (WebTransport, WebSocket,
- * WebRTC) and lobby/Turnstile hooks with net_main. Call before netInit().
+ * WebRTC) and lobby/Turnstile hooks with net/transports.ts. Call before netInit().
  */
 export function netRegisterBrowserTransports(): void {
   netSetBrowserTransports({

@@ -30,8 +30,8 @@
 //                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
-// sys.js, net_main.ts and the net drivers). urlCfgLobbyServer below is the
-// check net_main.ts runs on ?server=, and urlCfgLobbyPrompt the question
+// sys.js, net/ and its drivers). urlCfgLobbyServer below is the
+// check net/rooms.ts runs on ?server=, and urlCfgLobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
 // (netUnconfirmedLobby). urlCfgMapPathIsSafe is the check cl_parse.ts runs
 // on the map a server names before fetching it, and urlCfgAssetPathIsSafe

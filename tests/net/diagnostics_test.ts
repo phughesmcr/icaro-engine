@@ -10,6 +10,7 @@ await import("../../src/render/world_surfaces.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const net_channel = await import("../../src/net/channel.ts");
 const netMain = await import("../../src/net/net_main.ts");
+const { netSetBrowserTransports } = await import("../../src/net/transports.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
 const diag = await import("../../src/net/diagnostics.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
@@ -68,7 +69,7 @@ function capture(fn) {
   return printed.join("");
 }
 
-netMain.netSetBrowserTransports({
+netSetBrowserTransports({
   ws: {
     driver,
     available: () => true,

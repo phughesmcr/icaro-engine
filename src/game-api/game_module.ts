@@ -24,7 +24,7 @@ import type {
   netMultiplayerAvailable,
   netQueryRooms,
   netRoomURL,
-} from "../net/net_main.ts";
+} from "../net/rooms.ts";
 import type { Renderer } from "../platform/ports/render_port.ts";
 
 /**
@@ -184,7 +184,7 @@ export interface ClientServices {
   readonly sLocalSound: (name: string) => void;
   /** Web-only: the platform's pointer lock (in_web.ts) */
   readonly inRequestPointerLock: () => void;
-  // Web-only: the lobby and browser-hosted rooms (net_main.ts), or null for a
+  // Web-only: the lobby and browser-hosted rooms (net/rooms.ts), or null for a
   // host with no lobby
   readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;
   readonly netLobbyServer: typeof netLobbyServer | null;

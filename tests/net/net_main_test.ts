@@ -13,6 +13,9 @@ const net_framing = await import("../../src/net/framing.ts");
 const { netGetMessage, netSendUnreliableMessage, netSendMessage } =
   await import("../../src/net/net_main.ts");
 const netMain = await import("../../src/net/net_main.ts");
+const { netMultiplayerAvailable } = await import("../../src/net/rooms.ts");
+const { netSetLocalDriver, netIsLocalClientSocket, netIsLocalServerSocket } =
+  await import("../../src/net/transports.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
   "../../apps/web/src/net_browser.ts"
@@ -172,7 +175,7 @@ async function withTransports(given, fn) {
 Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
   await withTransports({}, async () => {
     await quietly(() => netMain.netInit());
-    if (netMain.netMultiplayerAvailable() !== false) {
+    if (netMultiplayerAvailable() !== false) {
       throw new Error("no remote transport: expected false");
     }
   });
@@ -181,7 +184,7 @@ Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
     { RTCPeerConnection: FakeRTCPeerConnection },
     async () => {
       await quietly(() => netMain.netInit());
-      if (netMain.netMultiplayerAvailable() !== true) {
+      if (netMultiplayerAvailable() !== true) {
         throw new Error("WebRTC only: expected true");
       }
     },
@@ -522,23 +525,23 @@ Deno.test("NET_SetLocalDriver puts a driver in loopback's place for NET_Init and
     isConnection: (sock) => sock === ours,
   };
   try {
-    netMain.netSetLocalDriver(local);
+    netSetLocalDriver(local);
     netMain.netInit();
     assertEqual(net.netDrivers[0] === local, true, "driver 0");
     assertEqual(local.initialized, true, "initialized");
-    assertEqual(netMain.netIsLocalClientSocket(ours), true, "client end");
-    assertEqual(netMain.netIsLocalServerSocket(ours), false, "not a server");
-    assertEqual(netMain.netIsLocalClientSocket({}), false, "another socket");
+    assertEqual(netIsLocalClientSocket(ours), true, "client end");
+    assertEqual(netIsLocalServerSocket(ours), false, "not a server");
+    assertEqual(netIsLocalClientSocket({}), false, "another socket");
     local.side = "server";
-    assertEqual(netMain.netIsLocalServerSocket(ours), true, "server end");
-    assertEqual(netMain.netIsLocalClientSocket(ours), false, "not a client");
+    assertEqual(netIsLocalServerSocket(ours), true, "server end");
+    assertEqual(netIsLocalClientSocket(ours), false, "not a client");
 
-    netMain.netSetLocalDriver(null);
+    netSetLocalDriver(null);
     netMain.netInit();
     assertEqual(net.netDrivers[0].name, "Loopback", "loopback back");
-    assertEqual(netMain.netIsLocalClientSocket(ours), false, "loopback's");
+    assertEqual(netIsLocalClientSocket(ours), false, "loopback's");
   } finally {
-    netMain.netSetLocalDriver(null);
+    netSetLocalDriver(null);
     net.netDrivers[0] = saved;
   }
 });

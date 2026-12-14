@@ -76,7 +76,7 @@ import {
   netLobbyJoinURL,
   netLobbyServer,
   netUnconfirmedLobby,
-} from "../../../src/net/net_main.ts";
+} from "../../../src/net/rooms.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { sv } from "../../../src/server/state.ts";
 import {
