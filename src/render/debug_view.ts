@@ -310,7 +310,7 @@ function rEdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
  */
 export function rShowBoundingBoxes(camera: THREE.Camera | null): void {
   const cl = rBound.rFrame;
-  // the local server, through the DebugServerView sv_main.ts registers
+  // the local server, through the DebugServerView the page's compose passes in
   const sv = rBound.rDebugserver;
   const mode = Math.abs(Math.trunc(r_showbboxes.value));
   if (

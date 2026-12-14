@@ -181,9 +181,8 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   is posted as `cmd` to the page.
 - **CSQC**: `csqcCanCall` compares `qcvm` with the server's VM; on the page
   in Worker mode there is only the CSQC VM, which is simpler.
-- **Server-only debugging on the page** (deviations, printed when used in
-  Worker mode): `r_showbboxes` draws the client's entities' boxes, not the
-  server's; `viewmodel`/`viewframe`/`viewnext`/`viewprev` and the dev
+- **Server-only debugging on the page** (deviations in Worker mode):
+  `r_showbboxes` draws nothing; `viewmodel`/`viewframe`/`viewnext`/`viewprev` and the dev
   functions (`src/app/dev/`) need `host_serverworker 0`.
 - **Agent API**: it already falls back to the client's view when
   `sv.active` is false (its `truth` paths), so `observe`, `cmd`, `goto`,
