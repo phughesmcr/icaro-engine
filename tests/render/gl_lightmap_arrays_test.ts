@@ -17,6 +17,9 @@ const { cl } = await import("../../src/client/session.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.ts");
+const { rTextureAdd } = await import(
+  "../../src/render/texture_handles.ts"
+);
 TR_BindClient();
 
 /** A world of count triangles, each with a lightmap block to itself. */
@@ -29,7 +32,7 @@ function bigWorld(count) {
     animTotal: 0,
     animNext: null,
     alternateAnims: null,
-    glTexture,
+    glTexture: rTextureAdd(glTexture),
   };
   const texinfo = {
     vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],

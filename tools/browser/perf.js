@@ -48,6 +48,10 @@
 //   PERF_ROUNDS=3               rounds of PERF_SERVERS (default 1); the order
 //                               alternates (A B, B A, ...)
 //   PERF_RTT_SAMPLES=30         jumps timed per run (default 30)
+//   PERF_RTT_SETTLE=frames      start each jump 10 still frames after the
+//                               landing, as before (default spread: then a
+//                               further fraction of a tick, so the moves fall
+//                               evenly between ticks; realms.js roundTrip)
 //   PERF_PACED=1                desktop: keep Chromium's vsync and frame-rate
 //                               limit (frames paced at 60 Hz, as a player's)
 
@@ -206,6 +210,8 @@ const SERVERS = process.env.PERF_SERVERS === undefined ?
 if (SERVERS[0] !== null) check("PERF_SERVERS", SERVERS, ["thread", "worker"]);
 const ROUNDS = Number(process.env.PERF_ROUNDS ?? 1);
 const RTT_SAMPLES = Number(process.env.PERF_RTT_SAMPLES ?? 30);
+const RTT_SETTLE = process.env.PERF_RTT_SETTLE ?? "spread";
+check("PERF_RTT_SETTLE", [RTT_SETTLE], ["spread", "frames"]);
 // Desktop: keep Chromium's vsync and frame-rate limit, so frames are paced as
 // a player's are (60 Hz headless) instead of uncapped
 const PACED = DEVICE === null && process.env.PERF_PACED === "1";
@@ -737,6 +743,7 @@ async function runOne(context, profile, renderer, path, server = null) {
             samples: RTT_SAMPLES,
             yaw0,
             rev: FRAMES,
+            settle: RTT_SETTLE,
           })
         );
     }
@@ -1017,7 +1024,7 @@ async function runProfile(browser, name, deviceContext) {
               (server !== null ?
                 `  rtt p95 ${result.rtt?.p95Ms ?? "-"} ms (${
                   result.rtt?.samples ?? 0
-                })` +
+                }, from tick ${result.rtt?.tickToReply?.p95Ms ?? "-"})` +
                 `  worker heap ${result.workerHeap.afterLoadGcMB ?? "-"} MB` +
                 `  autosave hide ${
                   result.autosave.hide.landed ?

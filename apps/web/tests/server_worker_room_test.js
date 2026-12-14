@@ -26,6 +26,10 @@ const { joinMenuPorts } = await import("../../../src/ui/menu/join.ts");
 const { cl, cls } = await import("../../../src/client/session.ts");
 const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { cbufAddText } = await import("../../../src/console/cmd.ts");
+const { conSetAgentHook } = await import("../../../src/console/console.ts");
+const { cvarSet, cvarVariableString } = await import(
+  "../../../src/console/cvar.ts"
+);
 const { clientHostState } = await import(
   "../../../src/host/client_port.ts"
 );
@@ -176,7 +180,11 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "the server dropped the joiner",
     );
 
-    // A level change keeps the room: the page doesn't end it
+    // A level change keeps the room: the page doesn't end it. It starts co-op
+    // for the kick below: a deathmatch server ignores a client's kick, which
+    // is what the host's console sends a server in a Worker
+    const deathmatch = cvarVariableString("deathmatch");
+    cvarSet("deathmatch", "0");
     const spawns = localServer().spawnCount;
     const endsBefore = roomEnds;
     cbufAddText("changelevel " + GD_BASE_MAPS.hub + "\n");
@@ -186,6 +194,32 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "changelevel didn't finish",
     );
     assertEqual(roomEnds, endsBefore, "a changelevel ended the room");
+
+    // The console's status and kick are forwarded to the Worker's server:
+    // the page's own has no map and no players
+    const third = await join("joiner3");
+    assert(third.result !== null, "joiner accepted: " + third.output);
+    await waitFor(
+      () => localServer().activeClients === 2,
+      2000,
+      "the Worker's server took the joiner",
+    );
+    let output = "";
+    conSetAgentHook((text) => output += text);
+    try {
+      cbufAddText("status\nkick # 2\n");
+      await waitFor(
+        () => (headlessFrame(), localServer().activeClients === 1),
+        5000,
+        "kick didn't reach the Worker's server",
+      );
+    } finally {
+      conSetAgentHook(null);
+      cvarSet("deathmatch", deathmatch);
+    }
+    assert(output.includes("map:     " + GD_BASE_MAPS.hub), output);
+    assert(output.includes("2 active"), output);
+    rtc.rtcClose(third.result);
 
     // Back to single player: the page's frames run the server again
     cbufAddText("disconnect\nmaxplayers 1\n");

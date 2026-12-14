@@ -22,7 +22,9 @@ higher, within the A/A spread and the p95's resolution at vsync.
 With the desktop's frame loop uncapped (400 to 1,000 frames a second, not
 the bar), the Worker's p95 on WebGPU spin `lq_e1m1` is 16.9 ms against 7.1 ms in
 thread, a miss outside the noise: some moves wait a whole 72 Hz tick interval
-for the next `tick`. The cause is not established ([below](#uncapped-vsync-and-the-frame-rate-limit-off-not-the-bar)).
+for the next `tick`. That is the probe's doing, not the Worker's: each jump
+started a fixed number of frames after a reply was read, so it fell at nearly
+the same place between ticks every time ([below](#uncapped-vsync-and-the-frame-rate-limit-off-not-the-bar)).
 
 - **Latency:** one page frame more than in thread, as designed: about 17 ms
   against 34 ms (median) at 60 Hz, on the phone and the desktop alike.
@@ -278,8 +280,57 @@ Worker's tail is different there.
   at 3 to 4 ms, the rest at 11 to 19 ms. The split puts the tail in **move to
   tick** (p95 13.5 ms, about one 72 Hz interval): some moves wait a whole tick
   for the next `tick` to be posted, while the Worker's turnaround stays at
-  2.5 ms p95. Why the in-thread server doesn't show the same wait is not
-  established. The other spin rows are within noise.
+  2.5 ms p95. The other spin rows are within noise.
+- **The uncapped round trip is a probe artefact.** Each jump started 10 page
+  frames after the client read a reply (the settle in `tools/browser/realms.js`
+  `roundTrip`), and a reply is read only in a frame that ran a tick (in
+  thread) or a frame or two after it (with the Worker). So t0 fell at nearly
+  the same place between 72 Hz ticks every jump instead of anywhere in the
+  interval: at about 1.2 ms a frame, about 2 ms before the next tick in thread
+  (a short wait every time) and right on it with the Worker (a short wait or
+  a whole tick, by frame jitter). Uncapped, both paths tick every 13.9 ms on
+  frame boundaries, and a move at a random moment waits 0 to 13.9 ms on either.
+  Shown in these runs: on WebGL (2.5 ms frames, a different place between
+  ticks) the in-thread server waits a whole tick too, in 16 to 19 of 30 jumps
+  on `lq_e1m1`; an in-thread median of 3 frames isn't possible with t0 spread
+  over the interval (that gives about 8 ms); and late ticks (0 to 3 a run)
+  are far fewer than long jumps (5 to 9), so the Worker isn't skipping ticks.
+  An untimed rerun with the old settle (`PERF_RTT_SETTLE=frames`, WebGPU spin
+  `lq_e1m1`, one round of 30 jumps each, `rtt.phaseMs` recording t0's offset
+  from the last tick) shows the cause directly. The Worker's 20 long jumps
+  (14 to 18 ms) all started 1 to 5 ms after a tick, and its 6 short ones
+  (3 to 5 ms) about 13 ms after, just before the next. The thread's 8 long
+  jumps started 1 to 7 ms after a tick, and its short ones 12 to 15 ms after.
+  On both, the round trip plus the phase is about one tick plus the
+  turnaround. The move to the reply from the tick that sent it
+  (`rtt.tickToReply`) stayed short: a median of 3.6 ms and a worst of 8.8 ms
+  with the Worker, against 2.6 and 4.5 ms in thread, with no jump waiting a
+  second tick. That run was untimed: it shared the machine with a netplay run.
+  A timed A/B then compared the old settle with jumps spread over the interval
+  (`PERF_RTT_SETTLE=spread`, now the default). It ran the settles interleaved,
+  twice each, every run 3 rounds of 60 jumps on each server. Pooled:
+
+  | Server, settle  | Jumps over 10 ms | Median ms | p95 ms | Tick to reply median / p95 ms |
+  | --------------- | ---------------- | --------- | ------ | ----------------------------- |
+  | Thread, frames  | 26%              | 5.1       | 15.1   | 2.8 / 5.4                     |
+  | Thread, spread  | 38%              | 8.3       | 14.8   | 2.8 / 4.7                     |
+  | Worker, frames* | 67%              | 13.5      | 19.2   | 4.1 / 8.1                     |
+  | Worker, spread* | 54%              | 11.0      | 18.6   | 3.9 / 7.6                     |
+
+  The share of long jumps follows the settle, in opposite directions on the
+  two servers, toward the even figure a move at a random moment gives. Spread,
+  the Worker's excess is 2.7 ms at the median and 3.8 ms at the p95, with the
+  thread's own p95 at about one tick: the 7.1 ms in-thread p95 above was the
+  probe, not the thread. The machine was loaded during the A/B (a 15-minute
+  load average of about 32 from other sessions). The settles were interleaved,
+  so the comparison between them holds, but the absolute figures are a loaded
+  machine's, not a regression: the Worker runs had 9 to 322 late ticks of
+  about 2,800, against 0 to 3 above, with replies up to 70 ms after the tick
+  in the worst. *The Worker rows pool only the 7 of 12 runs with 30 late
+  ticks or fewer. The thread runs weren't affected that way. Not yet run: the
+  A/B on an idle machine, which should give the same split with fewer late
+  ticks. The paced figures above aren't affected: at 60 Hz every frame runs a
+  tick.
 - **Combat:** not meaningful uncapped. Combat sets `host_framerate` to one tic
   a frame, so at about 1,000 frames a second game time runs many times faster
   than real time. The likely result, not checked further: the in-thread server

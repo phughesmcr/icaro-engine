@@ -202,6 +202,7 @@ import {
 } from "./definitions.ts";
 import { rBound } from "./bound.ts";
 import { rState } from "./render_state.ts";
+import { rTexture } from "./texture_handles.ts";
 
 // glquake.h constants
 
@@ -1540,9 +1541,9 @@ function rDrawSpriteModel(e: RenderEntity): void {
   const frame = rGetSpriteFrame(e);
   if (frame == null) return;
 
-  // glTextureNum is 0 until modLoadSpriteFrame loads it; the cast drops the 0
-  const texture = frame.glTextureNum as QuakeTexture | null;
-  if (texture == null) return;
+  // glTextureNum is -1 until modLoadSpriteFrame loads it
+  const texture = rTexture(frame.glTextureNum);
+  if (texture === null) return;
 
   if (rSpriteAxes(psprite.type, e, _spriteVUp, _spriteVRight) === false) {
     return;

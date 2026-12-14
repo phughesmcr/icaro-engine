@@ -9,13 +9,15 @@ import {
   sv_edgefriction,
   sv_gameplayfix_entityground,
   sv_maxvelocity,
+  sv_waterfriction,
 } from "../../src/server/physics.ts";
 import { sv_altnoclip } from "../../src/server/player.ts";
 import { svCheckMovevars, svWriteMovevars } from "../../src/server/signon.ts";
 await import("../support/server_calls.ts");
 
-// _movevars carries edgefriction, sv_maxvelocity and sv_altnoclip as args 11
-// to 13, and svCheckMovevars re-sends it when any of them changes.
+// _movevars carries sv_waterfriction as arg 9 and edgefriction, sv_maxvelocity
+// and sv_altnoclip as args 11 to 13, and svCheckMovevars re-sends it when any
+// of them changes.
 function stufftextOf(msg) {
   assert(
     msg.cursize > 0 && msg.data[0] === svc_stufftext,
@@ -25,12 +27,13 @@ function stufftextOf(msg) {
 }
 
 const MOVEVARS_ARGS = [
+  [sv_waterfriction, 9, 4],
   [sv_edgefriction, 11, 3],
   [sv_maxvelocity, 12, 1500],
   [sv_altnoclip, 13, 1],
 ];
 
-Deno.test("SV_WriteMovevars sends edgefriction, sv_maxvelocity and sv_altnoclip as args 11 to 13", () => {
+Deno.test("SV_WriteMovevars sends sv_waterfriction as arg 9 and edgefriction, sv_maxvelocity and sv_altnoclip as args 11 to 13", () => {
   const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
   try {
     for (const [cvar, , value] of MOVEVARS_ARGS) cvar.value = value;
@@ -84,7 +87,7 @@ Deno.test("SV_CheckMovevars re-sends when a sv_gameplayfix_* movement option cha
   }
 });
 
-Deno.test("SV_CheckMovevars re-sends on an edgefriction, sv_maxvelocity or sv_altnoclip change", () => {
+Deno.test("SV_CheckMovevars re-sends on a sv_waterfriction, edgefriction, sv_maxvelocity or sv_altnoclip change", () => {
   const msg = sv.reliableDatagram;
   const oldData = msg.data, oldMax = msg.maxsize;
   const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);

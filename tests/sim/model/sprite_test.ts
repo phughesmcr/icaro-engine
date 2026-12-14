@@ -14,6 +14,9 @@ const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.ts"
 );
+const { rTexture } = await import(
+  "../../../src/render/texture_handles.ts"
+);
 await import("../../support/model_bind.ts");
 TR_BindClient();
 
@@ -164,22 +167,26 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_SINGLE frames, header fields, bounds,
   assertEqual(frame.right, 4, "frame right");
   assertEqual(frame.up, 3, "frame up");
   assertEqual(frame.down, -1, "frame down");
-  assertEqual(frame.glTextureNum !== null, true, "texture uploaded");
-  assertEqual(frame.glTextureNum.name, mod.name + "_0", "texture name");
+  assertEqual(frame.glTextureNum >= 0, true, "texture uploaded");
   assertEqual(
-    frame.glTextureNum.image.data[3],
+    rTexture(frame.glTextureNum).name,
+    mod.name + "_0",
+    "texture name",
+  );
+  assertEqual(
+    rTexture(frame.glTextureNum).image.data[3],
     0,
     "index 255 pixel is transparent",
   );
   assertEqual(
-    frame.glTextureNum.image.data[7],
+    rTexture(frame.glTextureNum).image.data[7],
     255,
     "non-255 pixel is opaque",
   );
   assertEqual(
-    mod._threeTextures.has(frame.glTextureNum),
+    mod._textures.has(frame.glTextureNum),
     true,
-    "texture registered on mod._threeTextures",
+    "texture registered on mod._textures",
   );
 });
 
@@ -223,12 +230,12 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_GROUP multi-frame intervals and mixed
   assertEqual(group.frames[1].width, 6, "subframe 1 width");
   assertEqual(group.frames[2].width, 4, "subframe 2 width");
   assertEqual(
-    group.frames[0].glTextureNum.name,
+    rTexture(group.frames[0].glTextureNum).name,
     mod.name + "_100",
     "subframe 0 texture name",
   );
   assertEqual(
-    group.frames[2].glTextureNum.name,
+    rTexture(group.frames[2].glTextureNum).name,
     mod.name + "_102",
     "subframe 2 texture name",
   );
@@ -260,9 +267,9 @@ Deno.test("Mod_LoadSpriteModel loads metadata cleanly on dedicated servers witho
   assertEqual(sprite.type, types_mod.SPR_FACING_UPRIGHT, "sprite.type");
   assertEqual(sprite.frames[0].type, types_mod.SPR_GROUP, "group frame");
   const group = sprite.frames[0].frameptr;
-  assertEqual(group.frames[0].glTextureNum, null, "no texture in dedicated");
-  assertEqual(group.frames[1].glTextureNum, null, "no texture in dedicated");
-  assertEqual(mod._threeTextures.size, 0, "no GPU textures tracked");
+  assertEqual(group.frames[0].glTextureNum, -1, "no texture in dedicated");
+  assertEqual(group.frames[1].glTextureNum, -1, "no texture in dedicated");
+  assertEqual(mod._textures.size, 0, "no GPU textures tracked");
 });
 
 Deno.test("Mod_LoadSpriteModel works when called directly and restores model_state.loadmodel", () => {
@@ -291,14 +298,14 @@ Deno.test("Mod_LoadSpriteModel works when called directly and restores model_sta
     assertEqual(mod.type, types_mod.mod_sprite, "mod.type set");
     const frame = mod.cache.data.frames[0].frameptr;
     assertEqual(
-      frame.glTextureNum.name,
+      rTexture(frame.glTextureNum).name,
       "progs/direct_sprite.spr_0",
       "frame name uses passed mod.name",
     );
     assertEqual(
-      mod._threeTextures.has(frame.glTextureNum),
+      mod._textures.has(frame.glTextureNum),
       true,
-      "texture attached to mod._threeTextures",
+      "texture attached to mod._textures",
     );
   } finally {
     state_mod.modelState.loadmodel = prev;
@@ -328,11 +335,11 @@ Deno.test("Mod_LoadSpriteModel loads a 32-bit sprite's RGBA frames, as Quakespas
   });
   const { sprite } = loadSprViaPack(bytes);
 
-  const red = sprite.frames[0].frameptr.glTextureNum.image.data;
+  const red = rTexture(sprite.frames[0].frameptr.glTextureNum).image.data;
   assertEqual([...red.slice(0, 4)].join(), "255,0,0,128", "alpha is kept");
   assertEqual(red[7], 0, "transparent texel");
   assertEqual(red[4], 255, "transparent texel takes its neighbour's colour");
-  const green = sprite.frames[1].frameptr.glTextureNum.image.data;
+  const green = rTexture(sprite.frames[1].frameptr.glTextureNum).image.data;
   assertEqual(green[1], 255, "the second frame starts after 4 bytes a texel");
 });
 

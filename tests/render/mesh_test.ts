@@ -34,6 +34,9 @@ const { cvarFindVar } = await import("../../src/console/cvar.ts");
 const types_mod = await import("../../src/sim/model/types.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
+const { rTextureAdd } = await import(
+  "../../src/render/texture_handles.ts"
+);
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
@@ -191,7 +194,7 @@ Deno.test("GL_AliasLight clamps like glColor3f and stays in display space", () =
 // glTextureNum slots hold one texture (modLoadAllSkins), keeps one material
 // as cl.time advances; an animated skin still cycles.
 function materialsOverTime(skinGroup, hasLighting) {
-  const paliashdr = { glTextureNum: [skinGroup] };
+  const paliashdr = { glTextureNum: [skinGroup.map((t) => rTextureAdd(t))] };
   const entity = new Entity();
   entity.model = { flags: 0 };
   const result = [];
@@ -223,7 +226,7 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
   const oldTime = cl.time;
   try {
     const texs = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
-    const paliashdr = { glTextureNum: [texs] };
+    const paliashdr = { glTextureNum: [texs.map((t) => rTextureAdd(t))] };
     const entity = new Entity();
     entity.model = { flags: 0 };
 

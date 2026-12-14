@@ -63,6 +63,7 @@ import {
 } from "./world_meshes.ts";
 import { rBuildBrushLiquids, rUpdateBrushLiquids } from "./water.ts";
 import { rDrawSkyChain } from "./sky_chain.ts";
+import { rTexture } from "./texture_handles.ts";
 
 /** Surfaces of a brush model that rDrawBrushModel merges into one mesh. */
 interface BrushSurfaceGroup {
@@ -255,7 +256,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
         if (geom == null) continue;
 
         const t = rTextureAnimationFrame(group.baseTex, e.frame);
-        const diffuse = (t != null && t.glTexture != null) ? t.glTexture : null;
+        const diffuse = t != null ? rTexture(t.glTexture) : null;
         const lmTex = group.lmTex;
 
         // Use cached material to avoid shader recompilation
@@ -311,7 +312,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
     for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
       const anim = e._brushAnimSurfaces[a];
       const t = rTextureAnimationFrame(anim.baseTex, e.frame);
-      const diffuse = (t && t.glTexture) ? t.glTexture : null;
+      const diffuse = t != null ? rTexture(t.glTexture) : null;
       // the child mesh rDrawBrushModel built with a world material
       const child = children[anim.childIdx] as
         | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>

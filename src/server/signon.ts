@@ -54,6 +54,7 @@ import {
   sv_maxspeed,
   sv_maxvelocity,
   sv_stopspeed,
+  sv_waterfriction,
   svMovefixMask,
 } from "./physics.ts";
 import { sv_gravity } from "../sim/phys_cvars.ts";
@@ -191,7 +192,7 @@ export function svWriteMovevars(msg: SizeBufLike): void {
       " " + 0.7 + // airaccelerate (no cvar in NQ)
       " " + 10 + // wateraccelerate (no cvar in NQ)
       " " + sv_friction.value +
-      " " + 1 + // waterfriction (no cvar in NQ)
+      " " + sv_waterfriction.value +
       " " + 1.0 + // entgravity
       " " + sv_edgefriction.value +
       " " + sv_maxvelocity.value +
@@ -204,7 +205,7 @@ export function svWriteMovevars(msg: SizeBufLike): void {
 }
 
 // Movevar cvar values last sent to all clients
-const _movevarsSent = new Float64Array(10);
+const _movevarsSent = new Float64Array(11);
 
 export function svSnapshotMovevars() {
   _movevarsSent[0] = sv_gravity.value;
@@ -217,6 +218,7 @@ export function svSnapshotMovevars() {
   _movevarsSent[7] = sv_altnoclip.value;
   _movevarsSent[8] = svMovefixMask();
   _movevarsSent[9] = pm_bunnyspeedcap.value;
+  _movevarsSent[10] = sv_waterfriction.value;
 }
 
 /**
@@ -234,7 +236,8 @@ export function svCheckMovevars() {
     _movevarsSent[6] === sv_maxvelocity.value &&
     _movevarsSent[7] === sv_altnoclip.value &&
     _movevarsSent[8] === svMovefixMask() &&
-    _movevarsSent[9] === pm_bunnyspeedcap.value
+    _movevarsSent[9] === pm_bunnyspeedcap.value &&
+    _movevarsSent[10] === sv_waterfriction.value
   ) {
     return;
   }

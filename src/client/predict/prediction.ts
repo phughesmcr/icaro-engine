@@ -10,8 +10,9 @@ import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import {
+  createMovevars,
+  createPlayerMove,
   MAX_PHYSENTS,
-  movevars,
   playerMaxs,
   playerMins,
   playerMove,
@@ -22,7 +23,6 @@ import {
   pmGetWaterType,
   pmHullPointContents,
   pmNQCheckGround,
-  pmove,
   pmoveInit,
   pmPlayerMove,
   pmUnroundOrigin,
@@ -56,6 +56,11 @@ import {
   clLerpPlayer,
   clLerpRecordPlayer,
 } from "../lerp.ts";
+
+/** The client's player move state, which every prediction call passes */
+export const pmove = createPlayerMove();
+/** The movevars the server sent (clMovevarsF) */
+export const movevars = createMovevars();
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
 // CL_SendMove. Prediction must use the same
@@ -806,6 +811,7 @@ export function clSetUpPlayerPrediction(
     // FL_ONGROUND is not sent for other players; estimate it
     if (nq) {
       _predFrom.onground = pmNQCheckGround(
+        pmove,
         _predFrom.origin,
         _predFrom.velocity,
       );
@@ -1046,7 +1052,7 @@ function clRunMovers(from: number, to: number) {
     if (pmove.velocity[2] <= 180) {
       vectorCopy(pmove.origin, _moverPoint);
       _moverPoint[2] -= 1;
-      const trace = pmPlayerMove(pmove.origin, _moverPoint);
+      const trace = pmPlayerMove(pmove, pmove.origin, _moverPoint);
       carried = trace.ent === index && trace.plane.normal[2] >= 0.7;
     }
 
@@ -1072,7 +1078,7 @@ function clRunMovers(from: number, to: number) {
     const end = --pmove.numphysent;
     pmove.physents[index] = pmove.physents[end];
     pmove.physents[end] = pent;
-    const trace = pmPlayerMove(pmove.origin, _moverPoint);
+    const trace = pmPlayerMove(pmove, pmove.origin, _moverPoint);
     pmove.physents[end] = pmove.physents[index];
     pmove.physents[index] = pent;
     pmove.numphysent++;
@@ -1687,7 +1693,7 @@ function clPredictUsercmdStep(
     clPlaceMovers(start);
   }
 
-  playerMove();
+  playerMove(pmove, movevars);
 
   if (movers) {
     clRunMovers(start, start + msec);
@@ -1715,9 +1721,9 @@ function clPredictUsercmdStep(
     vectorCopy(pmove.punchangle, to.punchangle);
   } else {
     to.oldbuttons = pmove.cmd.buttons;
-    to.onground = pmGetOnGround() !== -1; // Use proper onground from pmove
+    to.onground = pmGetOnGround(pmove) !== -1; // Use proper onground from pmove
     to.waterlevel = -1; // QW levels mean something else; recompute if switched
-    to.watertype = pmGetWaterType();
+    to.watertype = pmGetWaterType(pmove);
     to.onladder = false;
     to.nqvalid = false;
     vectorCopy(from.movedir, to.movedir);
@@ -2054,7 +2060,7 @@ export function clPredictMove(): void {
   // before the other players, whose positions here are stale
   if (_roundedSequence === incomingSequence) {
     if (_clServermovetype !== PM_MOVETYPE_NOCLIP) {
-      pmUnroundOrigin(from.playerstate.origin);
+      pmUnroundOrigin(pmove, from.playerstate.origin);
     }
     _roundedSequence = -1;
   }

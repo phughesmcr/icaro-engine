@@ -65,18 +65,34 @@ export function tickProbeInit() {
  * Runs in the page: `samples` jumps, each timed from the move to the reply.
  *
  * Each sample waits until the player stands on the ground with no vertical
- * velocity for 10 page frames (both as the client last heard from the server),
- * then, in a requestAnimationFrame callback that runs after the engine's
- * (registered later in the same frame), takes t0 = performance.now() and queues
- * `+jump` with Cbuf_AddText. The next host frame runs the command, and the next
- * frame that runs a server tick sends the move with the jump button. t1 is
- * performance.now() in the first such callback after the client's
- * cl.mvelocity[0][2] (the velocity in the server's svc_clientdata) reads over
- * 100 (a jump adds 270): the end of the page frame that read the reply and drew
- * it. `ms` is t1 - t0 and `frames` the page frames from t0 to t1. In thread the
- * listen frame sends the move, runs the server and reads the reply in one host
- * frame; with a Worker the page sends the move and the tick, and reads the
- * reply in a later frame. Both wait for the next 72 Hz tick.
+ * velocity for 10 page frames (both as the client last heard from the server).
+ * With `settle` "spread" (the default) it then keeps drawing frames for a
+ * further fraction of the 72 Hz tick interval, a different one each sample
+ * (the sample's index times the golden ratio, mod 1), so t0 falls evenly over
+ * the interval. With "frames" it doesn't: t0 then comes a fixed number of
+ * frames after the frame that read a tick's reply, so its place between ticks
+ * depends on the frame time and on which frame reads the reply, and its wait
+ * for the next tick is nearly the same every sample (the uncapped figures in
+ * docs/perf/perf-realms-2026-12.md). In a requestAnimationFrame callback that
+ * runs after the engine's (registered later in the same frame), it takes
+ * t0 = performance.now() and queues `+jump` with Cbuf_AddText. The next host
+ * frame runs the command, and the next frame that runs a server tick sends the
+ * move with the jump button. t1 is performance.now() in the first such
+ * callback after the client's cl.mvelocity[0][2] (the velocity in the server's
+ * svc_clientdata) reads over 100 (a jump adds 270): the end of the page frame
+ * that read the reply and drew it. `ms` is t1 - t0 and `frames` the page
+ * frames from t0 to t1. In thread the listen frame sends the move, runs the
+ * server and reads the reply in one host frame; with a Worker the page sends
+ * the move and the tick, and reads the reply in a later frame. Both wait for
+ * the next 72 Hz tick.
+ *
+ * `fromTick` is t1 minus the start (requestAnimationFrame time) of the frame
+ * that sent the move: the round trip without the wait for the tick, which
+ * doesn't depend on where t0 falls between ticks. `phase` is where it falls:
+ * t0 minus the start of the last frame before t0 that sent a tick. In thread
+ * a frame that sent a tick is one that read a new server message
+ * (cl.mtime[0]); with a Worker it is the frame that posted the `tick`
+ * (tickProbeInit's ring, which stays empty in thread).
  *
  * The view turns as on the spin path (one revolution every `rev` frames), so
  * the page draws what it draws there. `spurious` counts the settle frames whose
@@ -90,7 +106,7 @@ export function tickProbeInit() {
  * tick to its tock, and `toRead` from the tock to t1. `tickGaps` are the
  * intervals between ticks posted during the pass.
  */
-export async function roundTrip({ samples, yaw0, rev }) {
+export async function roundTrip({ samples, yaw0, rev, settle = "spread" }) {
   const cl = globalThis.cl;
   const addText = globalThis.Cbuf_AddText;
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -113,30 +129,71 @@ export async function roundTrip({ samples, yaw0, rev }) {
     if (last >= 0) stamps.push(t - last);
     last = t;
   };
+  const tickMs = 1000 / 72;
+  const fromTick = [];
+  const phase = [];
+  // the start times of the last frames drawn, to find the frame that posted
+  // a Worker tick
+  const recent = new Float64Array(256);
+  let nRecent = 0;
+  // in thread: the start of the last frame that read a new server message,
+  // which is a frame that ran a tick
+  let mtime = cl.mtime[0];
+  let tickFrame = -1;
+  const step = async () => {
+    const ts = await frame();
+    stamp(ts);
+    spinView();
+    recent[nRecent++ % recent.length] = ts;
+    if (cl.mtime[0] !== mtime) {
+      mtime = cl.mtime[0];
+      tickFrame = ts;
+    }
+    return ts;
+  };
+  // the start of the frame drawn last at or before time t, or -1
+  const frameAt = (t) => {
+    const oldest = Math.max(0, nRecent - recent.length);
+    for (let i = nRecent - 1; i >= oldest; i--) {
+      const ts = recent[i % recent.length];
+      if (ts <= t) return ts;
+    }
+    return -1;
+  };
   addText("-jump\n");
   while (ms.length < samples && misses < 5) {
     let still = 0;
     let landed = false;
     for (let f = 0; still < 10 && f < 600; f++) {
-      stamp(await frame());
-      spinView();
+      await step();
       const vz = cl.mvelocity[0][2];
       // after the landing, a rise with no jump held
       if (landed && vz > 100) spurious++;
       still = cl.onground === true && vz === 0 ? still + 1 : 0;
       if (still > 0) landed = true;
     }
+    if (settle === "spread") {
+      const u = ((ms.length + misses) * 0.6180339887498949) % 1;
+      const until = performance.now() + u * tickMs;
+      while (performance.now() < until) await step();
+    }
     const t0 = performance.now();
     const k = ticks !== null ? ticks.nTick : 0;
+    // tickProbeInit runs in thread too, but records no tick there
+    const worker = ticks !== null && k > 0;
+    const lastTick = worker ?
+      frameAt(ticks.ticks[(k - 1) % ticks.N]) :
+      tickFrame;
     addText("+jump\n");
     let t1 = -1;
+    let t1Frame = -1;
     let n = 0;
     while (performance.now() - t0 < 2000) {
-      stamp(await frame());
-      spinView();
+      const ts = await step();
       n++;
       if (cl.mvelocity[0][2] > 100) {
         t1 = performance.now();
+        t1Frame = ts;
         break;
       }
     }
@@ -147,6 +204,13 @@ export async function roundTrip({ samples, yaw0, rev }) {
     }
     ms.push(t1 - t0);
     frames.push(n);
+    const moveFrame = !worker ?
+      t1Frame :
+      ticks.nTick > k ?
+      frameAt(ticks.ticks[k % ticks.N]) :
+      -1;
+    fromTick.push(moveFrame >= 0 ? t1 - moveFrame : null);
+    phase.push(lastTick >= 0 ? t0 - lastTick : null);
     if (ticks !== null && ticks.nTock > k) {
       const tick = ticks.ticks[k % ticks.N];
       const tock = ticks.tocks[k % ticks.N];
@@ -169,6 +233,9 @@ export async function roundTrip({ samples, yaw0, rev }) {
     stamps,
     misses,
     spurious,
+    settle,
+    fromTick,
+    phase,
     split: ticks !== null && tickGaps.length > 0 ? split : null,
     tickGaps,
   };
@@ -202,6 +269,15 @@ export function roundTripStats(run) {
     pageFrameMedianMs: page.length > 0 ? round(quantile(page, 0.5)) : null,
     misses: run.misses,
     spurious: run.spurious,
+    settle: run.settle,
+    // the round trip from the start of the frame that sent the move
+    tickToReply: (() => {
+      const s = run.fromTick.filter((x) => x !== null).sort((a, b) => a - b);
+      return s.length === 0 ? null : {
+        medianMs: round(quantile(s, 0.5)),
+        p95Ms: round(quantile(s, 0.95)),
+      };
+    })(),
     // the Worker's share of each sample (medians and p95s), and its ticks
     split: run.split === null ? null : Object.fromEntries(
       Object.entries(run.split).map(([k, xs]) => {
@@ -225,6 +301,9 @@ export function roundTripStats(run) {
     })(),
     // every sample, in order, so rounds can be pooled (perf_compare.js)
     samplesMs: run.ms.map((x) => round(x)),
+    // and each sample's tick to reply, and where its t0 fell after a tick
+    tickToReplyMs: run.fromTick.map((x) => x === null ? null : round(x)),
+    phaseMs: run.phase.map((x) => x === null ? null : round(x)),
   };
 }
 

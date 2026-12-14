@@ -128,10 +128,13 @@ shared part becomes `src/sim/pmove/`.
   and handing `movevars` to the browser input (`src/wire/client.ts:109`,
   `wireInput`).
 - **State:** `pmove`, `movevars` and the file's `onground` / `waterlevel`
-  variables are module singletons. The in-thread server (until stage 4
-  PR 11) and tests that run both ends in one realm would overwrite each
-  other. The module takes an explicit
-  state object and movevars; client and server each own one. No allocation per
+  variables were module singletons, which the in-thread server (until stage
+  4 PR 11) and tests that run both ends in one realm would share. Since PR 1
+  each caller owns a `PlayerMove` and `Movevars` (`createPlayerMove`,
+  `createMovevars`) and passes them to every exported call, which binds them
+  to the module for the call's length and binds back the previous ones on
+  return. Between calls the module holds no caller's state. The client's are
+  in `predict/prediction.ts`; the server's come with PR 6. No allocation per
   move.
 
 ## Which physics runs
@@ -650,8 +653,9 @@ worse than the parent's worst run:
 In order. PRs 3 to 5 do not wait for 1 and 2. What each waits for in stage 4
 is [below](#depends-on-stage-4).
 
-1. **Explicit state** (mechanical): split the file in place, so the part that
-   moves holds no module state and nothing client-only. Gate: same test
+1. **Explicit state** (mechanical): each caller owns its move state and
+   passes it to every call, which binds it for the call (above), and the
+   client's instances move to `predict/prediction.ts`. Gate: same test
    outcomes, count and bench checksums. Tests: `pmove_test.ts`,
    `prediction_test.ts`, `prediction_nq_test.ts`, `player_test.ts`.
 2. **Move it to `src/sim/pmove/`** (mechanical: a move only, while no other

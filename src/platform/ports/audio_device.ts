@@ -101,6 +101,12 @@ export interface AudioOutput {
   /** A device of voices, with its master gain at gain. Throws if it can't. */
   open(voices: number, gain: number): AudioDevice;
   /**
+   * False where the host can't decode compressed sounds at all (a browser
+   * without OfflineAudioContext, Safari before 14.1): they are skipped
+   * without a message, as each would fail.
+   */
+  readonly decodes: boolean;
+  /**
    * Decodes an .ogg, .opus, .mp3 or .flac file to one array per channel at
    * rate. Rejects if the format isn't supported.
    */

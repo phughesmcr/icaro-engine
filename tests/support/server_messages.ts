@@ -29,6 +29,7 @@ const { szAlloc } = await import("../../src/net/sizebuf.ts");
 const { comSetLooseFileBasePath } = await import(
   "../../src/fs/game_files.ts"
 );
+const { sysSetClockOverride } = await import("../../src/platform/sys.ts");
 const {
   PROTOCOL_ICARO,
   svc_serverinfo,
@@ -40,7 +41,11 @@ const { msgWriteShort } = msgIo;
 /**
  * Connects the client over a fake driver, parses the message `write` puts in
  * netMessage and checks that the client stayed connected to wait for the
- * map. Then runs `check({ sent })` and restores the state it touched.
+ * map. Then runs `check({ sent, reliable, clock })` and restores the state
+ * it touched. `reliable` holds what went out reliably (CL_KeepaliveMessage's
+ * nops). The clock stands at 0 unless a case sets `clock.now`. At 0 no
+ * keepalive is due, since one goes out once 5 s pass after the last; by the
+ * wall clock a slow run would get there.
  */
 export async function lazyMapCase(write, check, prepare = null) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
@@ -67,11 +72,17 @@ export async function lazyMapCase(write, check, prepare = null) {
   if (prepare !== null) await prepare(tempDir);
 
   const sent = [];
+  const reliable = [];
+  const clock = { now: 0 };
   let closes = 0;
   net.netDrivers[FAKE_DRIVER] = {
     initialized: true,
     sendUnreliableMessage(_sock, data) {
       sent.push(Array.from(data.data.subarray(0, data.cursize)));
+      return 1;
+    },
+    qSendMessage(_sock, data) {
+      reliable.push(Array.from(data.data.subarray(0, data.cursize)));
       return 1;
     },
     close() {
@@ -83,6 +94,7 @@ export async function lazyMapCase(write, check, prepare = null) {
     },
   };
 
+  sysSetClockOverride(() => clock.now);
   try {
     const sock = openSocket({
       driver: FAKE_DRIVER,
@@ -113,11 +125,12 @@ export async function lazyMapCase(write, check, prepare = null) {
     // The rest of the message (signon 1) is held: no "prespawn" queued yet
     assertEqual(cls.message.cursize, 0, "queued client message bytes");
 
-    await check({ sent });
+    await check({ sent, reliable, clock });
   } finally {
     // a case that still waits for its map: let the fetch settle, then drop it
     await new Promise((resolve) => setTimeout(resolve, 50));
     clCancelMapWait();
+    sysSetClockOverride(null);
     net.netDrivers[FAKE_DRIVER] = savedDriver;
     restoreSockets();
     cls.state = saved.state;

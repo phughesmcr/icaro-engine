@@ -47,13 +47,12 @@ import {
   sv_gameplayfix_entityground,
   sv_gameplayfix_maxvelocitylength,
 } from "../../src/server/physics.ts";
+import { playerMove, PM_MOVETYPE_NOCLIP } from "../../src/sim/pmove.ts";
 import {
+  clInitPrediction,
   movevars,
-  playerMove,
-  PM_MOVETYPE_NOCLIP,
   pmove,
-} from "../../src/sim/pmove.ts";
-import { clInitPrediction } from "../../src/client/predict/prediction.ts";
+} from "../../src/client/predict/prediction.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 
@@ -192,7 +191,7 @@ function clientFrame(origin, velocity, viewangles, move, dt) {
   pmove.cmd.sidemove = move[1];
   pmove.cmd.upmove = move[2];
   pmove.cmd.buttons = 0;
-  playerMove();
+  playerMove(pmove, movevars);
   origin.set(pmove.origin);
   velocity.set(pmove.velocity);
 }

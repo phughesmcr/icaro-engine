@@ -29,6 +29,7 @@ import {
   rSetStatic,
   worldGroup,
 } from "./surface_state.ts";
+import { rTexture } from "./texture_handles.ts";
 
 let skyBoxMaterial: SkyBoxNodeMaterial | null = null;
 
@@ -126,16 +127,18 @@ export let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
  */
 export function rEnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
-  if (modelState.solidskytexture && !solidSkyMaterial) {
+  const solid = rTexture(modelState.solidskytexture);
+  if (solid !== null && !solidSkyMaterial) {
     solidSkyMaterial = glCreateSkyMaterial({
-      map: modelState.solidskytexture,
+      map: solid,
       layer: "solid",
     });
   }
 
-  if (modelState.alphaskytexture && !alphaSkyMaterial) {
+  const alpha = rTexture(modelState.alphaskytexture);
+  if (alpha !== null && !alphaSkyMaterial) {
     alphaSkyMaterial = glCreateSkyMaterial({
-      map: modelState.alphaskytexture,
+      map: alpha,
       layer: "alpha",
     });
   }

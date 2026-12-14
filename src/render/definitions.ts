@@ -20,7 +20,6 @@ import type {
   MSurface,
   Texture,
 } from "../sim/model/types.ts";
-import type { GpuTexture } from "../platform/ports/render_port.ts";
 import type { AliasMaterial } from "./materials.ts";
 import type { AliasPoseTemplate, MD5Model } from "./model/md5_mesh.ts";
 import type { SkelTemplate } from "./skeleton_draw.ts";
@@ -28,23 +27,12 @@ import type { Node } from "three/webgpu";
 
 // RENDERER-SIDE SHAPES
 //
-// Fields the renderer hangs on core and three.js objects. Core declares empty
-// slots for them (render_port.ts GpuTextureSlots and EntitySlots: the port
-// can't name three.js) and this module fills the slots, so GpuTexture and
-// Entity read as the renderer's types wherever this module is in the
-// program, and nothing in core imports three or src/render/. Every field is
-// optional: a plain Entity or Texture assigns to them.
+// Fields the renderer hangs on core objects. Core declares an empty slot for
+// them (render_port.ts EntitySlots: the port can't name three.js) and this
+// module fills it, so Entity reads as the renderer's type wherever this
+// module is in the program, and nothing in core imports three or
+// src/render/. Every field is optional: a plain Entity assigns to them.
 declare module "../platform/ports/render_port.ts" {
-  /**
-   * The three.js texture behind core's GpuTexture handle (model_upload.ts,
-   * player_skin.ts). _cutout marks a fence texture world_meshes.ts
-   * alpha-tests.
-   * (_fullbright, its fullbright layer, is on GpuTexture itself.)
-   */
-  interface GpuTextureSlots extends THREE.Texture {
-    _cutout?: boolean;
-  }
-
   /**
    * The per-entity meshes, geometry and materials the renderer caches on an
    * Entity (mesh.ts, scene_passes.ts, brush_draw.ts, entity_alpha.ts).
@@ -62,7 +50,7 @@ declare module "../platform/ports/render_port.ts" {
     _aliasPose1?: number;
     _aliasLerpMaterial?: AliasMaterial | null;
     _playerMaterial?: AliasMaterial | null;
-    _playerSkinTexture?: GpuTexture | null;
+    _playerSkinTexture?: QuakeTexture | null;
     // mesh.ts glDrawAliasShadow
     _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
     _aliasShadowGeo?: THREE.BufferGeometry | null;
@@ -84,15 +72,16 @@ declare module "../platform/ports/render_port.ts" {
 }
 
 /**
- * A texture the uploader built: core's GpuTexture, which is a three.js texture
- * once this module is in the program (GpuTextureSlots above).
+ * A texture the renderer built, behind a handle of core's (texture_handles.ts
+ * rTexture). _fullbright is its fullbright layer, which the handle names
+ * too; _cutout marks a fence texture world_meshes.ts alpha-tests.
  */
-export type QuakeTexture = GpuTexture;
+export type QuakeTexture = THREE.Texture & {
+  _fullbright?: QuakeTexture | null;
+  _cutout?: boolean;
+};
 
-/**
- * Mints core's GpuTexture handle (a brand with no runtime form) from a
- * texture built here, at an upload site.
- */
+/** A texture built here, as the renderer's QuakeTexture. */
 export function asQuakeTexture(texture: THREE.Texture): QuakeTexture {
   return texture as QuakeTexture;
 }
@@ -114,7 +103,7 @@ export type RenderAliasHeader = AliasHdr & {
   /** The bind-pose mesh and bone texture a skeletal model is skinned from */
   _skelTemplate?: SkelTemplate | null;
   _materialCache?:
-    | Map<GpuTexture | null, (AliasMaterial | null)[]>
+    | Map<QuakeTexture | null, (AliasMaterial | null)[]>
     | null;
 };
 
