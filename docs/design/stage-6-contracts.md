@@ -757,7 +757,7 @@ read old state for what has not moved.
 | 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 
 Every file in `src/render/` that imports `sim/model/`, `client/` or
-`scene_bind` today, plus `csqc_skin.ts`, is listed once, under the PR that leaves
+`render/bound.ts` today, plus `csqc_skin.ts`, is listed once, under the PR that leaves
 it on one side. "Split" files put their Quake half in the front-end (or `fx/`)
 and their three.js half in the backend; an earlier PR may already take a part.
 

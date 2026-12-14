@@ -394,12 +394,8 @@ Notes:
   renderer keeps the last colours per player slot (a preallocated
   `Uint8Array(MAX_SCOREBOARD)`), which the frame-time retranslate in
   `player_skin.ts` uses when a model's header changes.
-- **`setDebugServer`** is where `rSetDebugServerHooks` ends up. The composition
-  root registers a `DebugServerView` when a local server starts, and null when
-  it stops. `fatPVS` fixes the two-argument type. The cut is staged so 2D never
-  edits `sv_main.ts`: 2D keeps `rSetDebugServerHooks` (now in `scene_bind.ts`)
-  as the entry point and adapts what it stores into the `DebugServerView` the
-  renderer reads.
+- **`setDebugServer`** takes a `DebugServerView`: the page's compose passes
+  `sv_main.ts`'s `svDebugServerView`, and `fatPVS` fixes the two-argument type.
 - **Console commands** (`fog`, `pointfile`, `timerefresh`, `sky`) keep
   registering themselves; they need no session method. `pointfile` and
   `timerefresh` read the frame's clock and the session's world.
@@ -1117,9 +1113,8 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   only the port types.
 - Removes every `r_scene` read, `R_SetScene`, `R_SetViewHooks`,
   `R_Misc_SetCallbacks` (dead; deleted, decision 8), `R_SetParticleExternals`,
-  and the `cl` arguments (efrags excepted, 2.8). `rSetDebugServerHooks`
-  stays as the entry point into a `DebugServerView` until the final cut after 2E;
-  the renderer calls `fatPVS` through that view, not `svFatPVS` through
+  and the `cl` arguments (efrags excepted, 2.8). The renderer calls
+  `fatPVS` through the `DebugServerView`, not `svFatPVS` through
   `r_scene`.
 - Replaces the game-side renderer imports with calls through the port.
   `dynamic_resolution.ts` doesn't reach three, but its call moves into
