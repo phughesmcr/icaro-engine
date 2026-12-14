@@ -39,13 +39,20 @@ import {
   ev_void,
   prDefType,
 } from "./opcodes.ts";
-import { Component, World } from "@phughesmcr/miski";
+import {
+  asSlotIndex,
+  Component,
+  type Entity,
+  entityIndex,
+  World,
+} from "@phughesmcr/miski";
 import { createWordBlock } from "@phughesmcr/miski/quake-compat";
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import {
   edGrowEdicts,
   Edict,
   type EdictRows,
+  edRows,
   prAppendString,
   prClearZoneStrings,
   prEdictNum,
@@ -105,7 +112,7 @@ import {
   SPAWNFLAG_NOT_HARD,
   SPAWNFLAG_NOT_MEDIUM,
 } from "../sim/edict_constants.ts";
-import { svServer, svServerStatic } from "./progs.ts";
+import { svServer } from "./progs.ts";
 
 /** What loading and freeing edicts calls up into the server. */
 export interface EdictDeps {
@@ -172,8 +179,86 @@ export function prSetDeathmatch(dm: { value: number }): void {
  */
 export function edClearEdict(e: Edict): void {
   if (e.free === false) edictDeps.svUnlinkEdict(e);
-  e.clearFields();
+  // a slot not live in Miski is created, whose onCreate zeroes the row
+  const rows = edRows(prEdicts());
+  if (rows !== null && edLive(rows, e.index) === false) {
+    edCreateAt(rows, e.index);
+  } else {
+    e.clearFields();
+  }
   e.free = false;
+}
+
+/**
+ * Back to a new edict's state, and live: a load's edict at or past
+ * numEdicts (hostLoadgameF), as Edict.reset
+ */
+export function edResetEdict(e: Edict): void {
+  e.reset();
+  const rows = edRows(prEdicts());
+  if (rows !== null && edLive(rows, e.index) === false) {
+    edCreateAt(rows, e.index);
+  }
+}
+
+/**
+ * Ends an edict's slot in Miski, if live, without edFree's field writes: a
+ * load's empty block, and the slots a shorter save drops
+ */
+export function edDestroySlot(e: Edict): void {
+  const rows = edRows(prEdicts());
+  if (rows !== null && edLive(rows, e.index) === true) {
+    rows.world.entities.destroy(rows.handles[e.index] as Entity);
+  }
+}
+
+/**
+ * Makes live in Miski every slot below numEdicts that is neither free nor
+ * live: a table filled by hand. onCreate zeroes each row it creates, so call
+ * it before writing fields.
+ * @see docs/design/stage-7-entity-store.md
+ */
+export function edSyncSlots(): void {
+  const table = prEdictTable();
+  const rows = edRows(prEdicts());
+  if (rows === null) return;
+  for (let i = 0; i < table.numEdicts; i++) {
+    if (table.edicts![i].free === false && edLive(rows, i) === false) {
+      edCreateAt(rows, i);
+    }
+  }
+}
+
+/** Whether a slot is live in its table's Miski world */
+export function edLive(rows: EdictRows, slot: number): boolean {
+  return slot < rows.handles.length &&
+    rows.world.entities.isActive(rows.handles[slot] as Entity);
+}
+
+function edCreateAt(rows: EdictRows, slot: number): void {
+  rows.handles[slot] = rows.world.entities.createAt(asSlotIndex(slot));
+}
+
+/**
+ * The time edReuseVeto compares freetime with, which edAlloc sets before
+ * each create: one veto serves every table. A typed array, as a module
+ * `let` holding a double is boxed anew on each write (Golden Rule #4).
+ */
+const edVetoTime = new Float64Array(1);
+
+/**
+ * Miski's reuse veto, ED_Alloc's delay: create skips a free edict freed less
+ * than 0.5 s ago, once the first 2 s have passed. At or past numEdicts it
+ * vetoes nothing, so create appends there, as the scan's end does. It reads
+ * the slot's record directly: prEdictNum can grow the table, and a veto must
+ * not change the world.
+ * @see WinQuake/pr_edict.c ED_Alloc
+ */
+function edReuseVeto(slot: number): boolean {
+  const table = prEdictTable();
+  if (slot >= table.numEdicts) return false;
+  const e = table.edicts![slot];
+  return !(e.freetime < 2 || edVetoTime[0] - e.freetime > 0.5);
 }
 
 /**
@@ -201,35 +286,41 @@ export const CLIENT_EDICT_CHUNK = 64;
  * @see WinQuake/pr_edict.c ED_Alloc
  */
 export function edAlloc(): Edict {
-  let i: number;
-
   // The client VM's edicts are its own table, grown in chunks (edGrowEdicts)
-  // and timed by the program's `time`; world is the only one reserved
-  // (Quakespasm-Spiked qcvm_t.reserved_edicts)
+  // and timed by the program's `time`. Miski's world reserves the world and,
+  // on the server, the clients' slots (Quakespasm-Spiked
+  // qcvm_t.reserved_edicts), and takes the lowest free slot the veto passes:
+  // the slot C's scan from there would find, or numEdicts.
   const table = prEdictTable();
   const client = qcvm.edictTable !== null;
-  const reserved = client ? 1 : svServerStatic().maxclients + 1;
-  const time = client ? prGlobalStruct().time : svServer().time;
-
-  // skip clients + world entity
-  for (i = reserved; i < table.numEdicts; i++) {
-    const e = prEdictNum(i);
-    // the first couple seconds of server time can involve a lot of
-    // freeing and allocating, so relax the replacement policy
-    if (e.free && (e.freetime < 2 || time - e.freetime > 0.5)) {
-      edClearEdict(e);
-      return e;
-    }
+  const rows = edRows(prEdicts());
+  if (rows === null) {
+    throw new Error("ED_Alloc: the edict table has no Miski world");
   }
-
-  // id compares with MAX_EDICTS; Ironwail with qcvm->max_edicts
-  if (i === table.maxEdicts) {
+  // the first couple seconds of server time can involve a lot of
+  // freeing and allocating, so relax the replacement policy
+  edVetoTime[0] = client ? prGlobalStruct().time : svServer().time;
+  const handle = rows.world.entities.create();
+  // id compares with MAX_EDICTS; Ironwail with qcvm->max_edicts. Miski's
+  // smallest world can be larger than a test's maxEdicts.
+  const i = handle !== undefined ? entityIndex(handle) : table.maxEdicts;
+  if (i >= table.maxEdicts) {
+    if (handle !== undefined) rows.world.entities.destroy(handle);
     prHostError(
       "ED_Alloc: no free edicts (max_edicts is " + table.maxEdicts + ")",
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
+  rows.handles[i] = handle!;
 
-  table.numEdicts++;
+  if (i < table.numEdicts) {
+    // a free edict, so unlinked; onCreate has zeroed its fields (id:
+    // ED_ClearEdict)
+    const e = prEdictNum(i);
+    e.free = false;
+    return e;
+  }
+
+  table.numEdicts = i + 1;
   if (client) {
     // chunks of CLIENT_EDICT_CHUNK, one past numEdicts as below
     edGrowEdicts(
@@ -278,6 +369,8 @@ export function edFree(ed: Edict): void {
   ed.freetime = qcvm.edictTable !== null ?
     prGlobalStruct().time :
     svServer().time;
+  // the row keeps its fields, so a freed edict reads as in C
+  edDestroySlot(ed);
 }
 
 /**
@@ -733,6 +826,7 @@ export function edParseEdictFromParser(
 
   if (!init) {
     ent.free = true;
+    edDestroySlot(ent); // without edFree's field writes, as in C
   }
 }
 
@@ -1360,30 +1454,43 @@ const MIN_BLOCK_ROWS = 8;
 /**
  * A table's edicts: a Miski world and word block of `capacity` rows, as C's
  * sv.edicts is one allocation of max_edicts, and the first `count` records,
- * whose fields view their rows. edGrowEdicts adds the later records. No
- * entity is created in the world: allocation is still edAlloc's.
+ * whose fields view their rows. edGrowEdicts adds the later records. The
+ * first `reserved` slots, the world and on the server the clients, are live
+ * from the start; create never issues them, and edAlloc takes the rest.
  * @see docs/design/stage-7-entity-store.md
  */
 export function prAllocEdicts(
   count: number,
   entityfields: number,
   capacity: number = count,
+  reserved = 1,
 ): EdictRows {
+  const slots = Math.max(capacity, count, MIN_BLOCK_ROWS);
+  const live = Math.min(reserved, slots);
   const world = new World({
-    capacity: Math.max(capacity, count, MIN_BLOCK_ROWS),
+    capacity: slots,
     components: [new Component({ name: "edict" })],
+    reservedSlots: live,
+    slotPolicy: "lowest-free",
   });
+  world.initSync();
+  world.entities.setReuseVeto(edReuseVeto);
   // a block row is at least one word; an edict's own views are entityfields
   const block = createWordBlock(world, { words: Math.max(entityfields, 1) });
+  const handles = new Uint32Array(slots).fill(0xFFFFFFFF);
   const edicts = Object.assign([] as Edict[], {
     world,
     block,
     ints: block.ints,
     floats: block.floats,
     words: block.words,
+    handles,
   });
   for (let i = 0; i < count; i++) {
     edicts.push(new Edict(i, entityfields, block));
+  }
+  for (let i = 0; i < live; i++) {
+    edicts.handles[i] = world.entities.createAt(asSlotIndex(i));
   }
 
   return edicts;
