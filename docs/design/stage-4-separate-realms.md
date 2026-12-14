@@ -447,6 +447,12 @@ halves inside one function, and `server/` may not import `host/`:
   `parse/stufftext_test`), and the page's halves of autosave and level stay
   with the headless host. The console's `kick` in the server realm names the
   host player, as the page's does (`svKickF` with no name, after #1219).
+- **10, `icaro_game`, as built.** Its 11 tests of the server's TypeScript
+  entity API (`trigger_ts_print`, handlers, physics, game messages) went to
+  `tests/server/entity_game_test.ts`, in the server realm: the centerprints
+  and game messages are checked as the bytes the peer was sent. Its 13 client
+  tests (menus, HUD, CSQC, the agent, config) run on the Worker with the
+  agent's entry.
 - **10, first part, as built.** 10 of PR 10's files run their server in the
   Worker (`headlessInit`'s `serverWorker`), with no probes: 7 of
   `tests/client/csqc/` (`delta`, `effects`, `entities`, `input`, `polygon`,
