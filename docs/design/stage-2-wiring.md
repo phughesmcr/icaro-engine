@@ -183,7 +183,7 @@ registered and never read, as is the userdata driver's `openStore`.
 | `net/net_main` | `newQSocket` | `net/message_port`, `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
 | `net/net_main` | `cvarSet` | `browser/net/rtc_lobby` |
 | `net/net_main` | `freeQSocket` | `browser/net/webrtc` |
-| `net/net_main` | `lobbyVerifyError` | `browser/net/websocket`, `browser/net/webtransport` |
+| `net/rooms`    | `lobbyVerifyError` | `browser/net/websocket`, `browser/net/webtransport` |
 | `net/net_main` | `quietConnect` | `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
 | `net/net_main` | `conDPrintf` | `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc`, `browser/net/rtc_lobby` |
 | `net/net_main` | `setTransportUnreachable`, `webSocketFallbackAvailable` | `browser/net/webtransport` |
