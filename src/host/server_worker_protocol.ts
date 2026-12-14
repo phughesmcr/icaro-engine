@@ -89,6 +89,13 @@ export type SWPageMessage =
     readonly frametime: number;
     readonly client: SWClientState;
   }
+  /** A probe (server_probes.ts): answered by `probed` */
+  | {
+    readonly t: "probe";
+    readonly id: number;
+    readonly name: string;
+    readonly args: unknown;
+  }
   /** Server command text */
   | { readonly t: "cmd"; readonly text: string }
   /** map or load: answered by `spawned` */
@@ -158,6 +165,13 @@ export type SWWorkerMessage =
    * a status sent before a later request is told apart
    */
   | { readonly t: "status"; readonly id: number; readonly status: SWStatus }
+  /** The answer to `probe`: its result, or why it failed */
+  | {
+    readonly t: "probed";
+    readonly id: number;
+    readonly result?: unknown;
+    readonly error?: string;
+  }
   /** A tick has run; the next may come */
   | { readonly t: "tock" }
   /**

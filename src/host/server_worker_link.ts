@@ -123,6 +123,15 @@ export interface ServerWorker {
   install(): void;
   /** After hostInit: sends every cvar, and each change from then on. */
   afterHostInit(): void;
+  /**
+   * Lockstep: posts one tick of `frametime` seconds and resolves once the
+   * Worker has run it, after every message the tick sent
+   * (host/frame.ts hostFrameStep). A room's clock is its own, so there the
+   * tick runs nothing.
+   */
+  step(frametime: number): Promise<void>;
+  /** Runs a server probe (server_probes.ts) and resolves with its result */
+  probe(name: string, args?: unknown): Promise<unknown>;
   /** Ends the Worker and puts the server in this thread back (tests). */
   stop(): void;
 }
@@ -145,15 +154,18 @@ const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
  */
 export async function serverWorkerStart(
   mounted: ServerWorkerMounts,
+  entry?: URL,
 ): Promise<ServerWorker | string> {
   let worker: Worker;
   try {
-    worker = new Worker(
-      new URL("../../apps/web/src/server_worker.ts", import.meta.url),
-      {
-        type: "module",
-      },
-    );
+    // The literal URL is what the builds find; `entry` is a harness's own,
+    // which imports server_worker.ts and adds its probes
+    worker = entry === undefined ?
+      new Worker(
+        new URL("../../apps/web/src/server_worker.ts", import.meta.url),
+        { type: "module" },
+      ) :
+      new Worker(entry, { type: "module" });
   } catch (e) {
     return errorText(e);
   }
@@ -256,6 +268,13 @@ function createServerWorker(
   let tickAwaited = false;
   // seconds of page frames the awaited tock is late by
   let silent = 0;
+  // step() calls waiting for the next tock
+  let tockWaiting: (() => void)[] = [];
+  let probeId = 0;
+  const probeDone = new Map<
+    number,
+    { resolve: (result: unknown) => void; reject: (why: Error) => void }
+  >();
   // a map loads there: its answer takes longer
   let loading = false;
   const tickClient = {
@@ -330,9 +349,59 @@ function createServerWorker(
     }
   };
 
+  const wakeSteps = (): void => {
+    const waiting = tockWaiting;
+    tockWaiting = [];
+    for (const wake of waiting) wake();
+  };
+
+  // No page frames count the Worker hung while a harness steps it, so a
+  // timer does
+  const nextTock = (): Promise<void> =>
+    new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        worker.terminate();
+        serverStopped("no answer for " + SW_LOADING_HUNG_S + " s");
+      }, SW_LOADING_HUNG_S * 1000);
+      tockWaiting.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+
+  const step = async (frametime: number): Promise<void> => {
+    // a tick the frames posted is still out
+    while (stopped === false && tickAwaited === true) await nextTock();
+    if (stopped === true) return;
+    tickTime = frametime;
+    sendTick();
+    await nextTock();
+  };
+
+  const probe = (name: string, args?: unknown): Promise<unknown> => {
+    if (stopped === true) {
+      return Promise.reject(new Error("the server Worker stopped"));
+    }
+    const id = ++probeId;
+    return new Promise((resolve, reject) => {
+      probeDone.set(id, { resolve, reject });
+      post({ t: "probe", id, name, args });
+    });
+  };
+
+  // nothing more will answer
+  const endHarnessCalls = (): void => {
+    wakeSteps();
+    for (const waiting of probeDone.values()) {
+      waiting.reject(new Error("the server Worker stopped"));
+    }
+    probeDone.clear();
+  };
+
   const serverStopped = (why: string): void => {
     if (stopped === true) return;
     stopped = true;
+    endHarnessCalls();
     conPrintf("The server Worker stopped (%s); reload to play\n", why);
     const wasActive = workerServer.active;
     workerServer.active = false;
@@ -409,7 +478,16 @@ function createServerWorker(
       case "tock":
         tickAwaited = false;
         loading = false;
+        wakeSteps();
         return;
+      case "probed": {
+        const waiting = probeDone.get(message.id);
+        if (waiting === undefined) return;
+        probeDone.delete(message.id);
+        if (message.error === undefined) waiting.resolve(message.result);
+        else waiting.reject(new Error(message.error));
+        return;
+      }
       case "boxes":
         boxes.take(message.buffer);
         driver.postControl({ t: "boxesback", buffer: message.buffer }, [
@@ -517,6 +595,8 @@ function createServerWorker(
       };
       listen(onMessage);
     },
+    step,
+    probe,
     afterHostInit() {
       const list: [string, string][] = [];
       for (const variable of cvarSortedList()) {
@@ -527,6 +607,7 @@ function createServerWorker(
     },
     stop() {
       stopped = true;
+      endHarnessCalls();
       cvarSetChangeListener(null);
       hostSetWorkerTicker(null);
       setLocalServerLink(null, null);

@@ -94,6 +94,7 @@ import {
   type SWStatus,
   type SWWorkerMessage,
 } from "../../../src/host/server_worker_protocol.ts";
+import { serverProbeRun } from "../../../src/host/server_probes.ts";
 import { composeWorker } from "./compose_worker.ts";
 
 /** What the Worker's global scope offers here. */
@@ -532,6 +533,15 @@ function onControl(data: unknown): void {
         });
         return;
       }
+      case "probe":
+        try {
+          const result = serverProbeRun(message.name, message.args);
+          post({ t: "probed", id: message.id, result });
+        } catch (e) {
+          const error = e instanceof Error ? e.message : String(e);
+          post({ t: "probed", id: message.id, error });
+        }
+        return;
       case "viewthing": {
         const thing = hostViewthingFrame(
           message.step,
