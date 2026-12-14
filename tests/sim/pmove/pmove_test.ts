@@ -6,13 +6,13 @@
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../support/assert.ts";
-import { FZ_BoundVec } from "../support/fuzz.ts";
+import { assertEqual, assertNear } from "../../support/assert.ts";
+import { FZ_BoundVec } from "../../support/fuzz.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../src/sim/model/bspfile.ts";
+} from "../../../src/sim/model/bspfile.ts";
 import {
   createPlayerMove,
   pmHullForBox,
@@ -22,13 +22,13 @@ import {
   pmRecursiveHullCheck,
   PmTrace,
   pmUnroundOrigin,
-} from "../../src/sim/pmove.ts";
+} from "../../../src/sim/pmove/pmove.ts";
 
 // The move state these tests trace through, as one side would own it
 const pmove = createPlayerMove();
 
-const { svRecursiveHullCheck } = await import("../../src/server/world.ts");
-const { Trace } = await import("../../src/sim/trace.ts");
+const { svRecursiveHullCheck } = await import("../../../src/server/world.ts");
+const { Trace } = await import("../../../src/sim/trace.ts");
 
 Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   // The root divides on X. Each child then collides at a slightly different

@@ -18,6 +18,8 @@ import {
   OP_CALL0,
   OP_DONE,
   OP_LOAD_F,
+  OP_LOAD_I,
+  OP_LOAD_P,
   OP_LOAD_V,
   OP_STATE,
   OP_STOREP_F,
@@ -284,6 +286,9 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     const ENT = 40, FLD = 41, OUT = 42;
     const programs = [
       [OP_LOAD_F, ENT, FLD, OUT],
+      // FTE's, which share the scalar loads' path
+      [OP_LOAD_I, ENT, FLD, OUT],
+      [OP_LOAD_P, ENT, FLD, OUT],
       [OP_LOAD_V, ENT, FLD, OUT],
       [OP_ADDRESS, ENT, FLD, OUT],
       [OP_STOREP_F, OUT, ENT, 0],
