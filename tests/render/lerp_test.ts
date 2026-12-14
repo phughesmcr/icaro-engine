@@ -14,7 +14,7 @@ const { rSetupAliasFrame, rSetupEntityTransform, LerpData } = await import(
 const { clRelinkEntities } = await import("../../src/client/cl_main.ts");
 const { cl, cls, clEntities } = await import("../../src/client/session.ts");
 const { Entity } = await import("../../src/sim/engine_defs.ts");
-const { sv } = await import("../../src/host/server_defs.ts");
+const { sv } = await import("../../src/server/state.ts");
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
 );
@@ -659,7 +659,7 @@ async function lerpFinishRoundTrip(
   const { prSetStatements } = await import("../../src/vm/progs.ts");
   const { qcvm } = await import("../../src/vm/progs_state.ts");
   const { serverState } = await import("../support/server_state.ts");
-  const { svs } = await import("../../src/host/server_defs.ts");
+  const { svs } = await import("../../src/server/state.ts");
   const { svPhysics } = await import("../../src/server/sv_phys.ts");
   const { svWriteEntitiesToClient, svWritePlayersToClient } = await import(
     "../../src/server/sv_main.ts"

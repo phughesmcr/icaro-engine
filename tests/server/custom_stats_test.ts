@@ -28,7 +28,7 @@ import {
   ev_string,
   ev_vector,
 } from "../../src/vm/opcodes.ts";
-import { sv, svCustomstats, svs } from "../../src/host/server_defs.ts";
+import { sv, svCustomstats, svs } from "../../src/server/state.ts";
 import {
   MAX_CL_STATS,
   STAT_ITEMS,

@@ -66,8 +66,8 @@ inputDriver.setAgentDriven: platform/browser/in_web#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: platform/browser/turnstile#turnstileCancel
-netPort.sv: host/server_defs#sv
-netPort.svs: host/server_defs#svs
+netPort.sv: server/state#sv
+netPort.svs: server/state#svs
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -86,8 +86,8 @@ netPort.clearReturnOnError: ui/menu/join#mClearReturnOnError
 netPort.connectionError: ui/menu/join#mConnectionError
 netPort.openMainMenu: ui/menu/join#mOpenMainMenu
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
-progsDeps.sv: host/server_defs#sv
-progsDeps.svs: host/server_defs#svs
+progsDeps.sv: server/state#sv
+progsDeps.svs: server/state#svs
 progsDeps.hostError: server/host_frame#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
@@ -101,9 +101,9 @@ hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
-localServerDeps.sv: host/server_defs#sv
-localServerDeps.svs: host/server_defs#svs
-bspExternalDeps.sv: host/server_defs#sv
+localServerDeps.sv: server/state#sv
+localServerDeps.svs: server/state#svs
+bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: server/host_frame#hostError
@@ -163,7 +163,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: host/server_defs#svs
+hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: render/dynamic_resolution#dynresResetTiming
 hostHiddenPort.dynresState: render/dynamic_resolution#dynresState
@@ -336,8 +336,8 @@ inputDriver.setAgentDriven: default
 inputDriver.touchExitFullscreen: default
 inputDriver.touchMenuShown: default
 inputDriver.turnstileCancel: default
-netPort.sv: host/server_defs#sv
-netPort.svs: host/server_defs#svs
+netPort.sv: server/state#sv
+netPort.svs: server/state#svs
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -356,8 +356,8 @@ netPort.clearReturnOnError: default
 netPort.connectionError: default
 netPort.openMainMenu: default
 netPort.giveUpReconnect: default
-progsDeps.sv: host/server_defs#sv
-progsDeps.svs: host/server_defs#svs
+progsDeps.sv: server/state#sv
+progsDeps.svs: server/state#svs
 progsDeps.hostError: server/host_frame#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
@@ -371,9 +371,9 @@ hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
-localServerDeps.sv: host/server_defs#sv
-localServerDeps.svs: host/server_defs#svs
-bspExternalDeps.sv: host/server_defs#sv
+localServerDeps.sv: server/state#sv
+localServerDeps.svs: server/state#svs
+bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -433,7 +433,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: host/server_defs#svs
+hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: default
 hostHiddenPort.dynresState: default
@@ -577,8 +577,8 @@ inputDriver.setAgentDriven: default
 inputDriver.touchExitFullscreen: default
 inputDriver.touchMenuShown: default
 inputDriver.turnstileCancel: default
-netPort.sv: host/server_defs#sv
-netPort.svs: host/server_defs#svs
+netPort.sv: server/state#sv
+netPort.svs: server/state#svs
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -597,8 +597,8 @@ netPort.clearReturnOnError: default
 netPort.connectionError: default
 netPort.openMainMenu: default
 netPort.giveUpReconnect: default
-progsDeps.sv: host/server_defs#sv
-progsDeps.svs: host/server_defs#svs
+progsDeps.sv: server/state#sv
+progsDeps.svs: server/state#svs
 progsDeps.hostError: server/host_frame#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
@@ -612,9 +612,9 @@ hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
-localServerDeps.sv: host/server_defs#sv
-localServerDeps.svs: host/server_defs#svs
-bspExternalDeps.sv: host/server_defs#sv
+localServerDeps.sv: server/state#sv
+localServerDeps.svs: server/state#svs
+bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -674,7 +674,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: host/server_defs#svs
+hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: default
 hostHiddenPort.dynresState: default
@@ -818,8 +818,8 @@ inputDriver.setAgentDriven: platform/browser/in_web#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: default
-netPort.sv: host/server_defs#sv
-netPort.svs: host/server_defs#svs
+netPort.sv: server/state#sv
+netPort.svs: server/state#svs
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -838,8 +838,8 @@ netPort.clearReturnOnError: default
 netPort.connectionError: default
 netPort.openMainMenu: default
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
-progsDeps.sv: host/server_defs#sv
-progsDeps.svs: host/server_defs#svs
+progsDeps.sv: server/state#sv
+progsDeps.svs: server/state#svs
 progsDeps.hostError: server/host_frame#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
@@ -853,9 +853,9 @@ hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
-localServerDeps.sv: host/server_defs#sv
-localServerDeps.svs: host/server_defs#svs
-bspExternalDeps.sv: host/server_defs#sv
+localServerDeps.sv: server/state#sv
+localServerDeps.svs: server/state#svs
+bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: server/host_frame#hostError
@@ -915,7 +915,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: host/server_defs#svs
+hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: default
 hostHiddenPort.dynresState: default
@@ -1059,8 +1059,8 @@ inputDriver.setAgentDriven: platform/browser/in_web#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: default
-netPort.sv: host/server_defs#sv
-netPort.svs: host/server_defs#svs
+netPort.sv: server/state#sv
+netPort.svs: server/state#svs
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -1079,8 +1079,8 @@ netPort.clearReturnOnError: ui/menu/join#mClearReturnOnError
 netPort.connectionError: ui/menu/join#mConnectionError
 netPort.openMainMenu: ui/menu/join#mOpenMainMenu
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
-progsDeps.sv: host/server_defs#sv
-progsDeps.svs: host/server_defs#svs
+progsDeps.sv: server/state#sv
+progsDeps.svs: server/state#svs
 progsDeps.hostError: server/host_frame#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
@@ -1094,9 +1094,9 @@ hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
-localServerDeps.sv: host/server_defs#sv
-localServerDeps.svs: host/server_defs#svs
-bspExternalDeps.sv: host/server_defs#sv
+localServerDeps.sv: server/state#sv
+localServerDeps.svs: server/state#svs
+bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: server/host_frame#hostError
@@ -1156,7 +1156,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: host/server_defs#svs
+hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: default
 hostHiddenPort.dynresState: default

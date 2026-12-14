@@ -29,7 +29,7 @@ import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { netCanSendMessage } from "../../../src/net/net_main.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { K_DOWNARROW, K_ENTER } from "../../../src/platform/key_codes.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
 import { svMoveInto } from "../../../src/server/world.ts";

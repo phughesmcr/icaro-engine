@@ -42,7 +42,7 @@ import { edFindFieldOffset, prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { qcvm } from "../vm/progs_state.ts";
-import { sv, svs } from "../host/server_defs.ts";
+import { sv, svs } from "./state.ts";
 import {
   FL_FLY,
   FL_ONGROUND,

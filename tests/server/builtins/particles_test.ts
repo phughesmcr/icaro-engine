@@ -27,7 +27,7 @@ const { prSetStringsData } = await import("../../../src/vm/progs.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
   "../../../src/vm/opcodes.ts"
 );
-const { Client, sv, svs } = await import("../../../src/host/server_defs.ts");
+const { Client, sv, svs } = await import("../../../src/server/state.ts");
 const { ss_active, ss_loading } = await import(
   "../../../src/sim/edict_constants.ts"
 );

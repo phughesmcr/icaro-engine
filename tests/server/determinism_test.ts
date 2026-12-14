@@ -29,13 +29,8 @@ import {
   svSpawnServer,
 } from "../../src/server/sv_main.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
-import {
-  coop,
-  deathmatch,
-  skill,
-  sv,
-  svs,
-} from "../../src/host/server_defs.ts";
+import { sv, svs } from "../../src/server/state.ts";
+import { coop, deathmatch, skill } from "../../src/sim/rules_cvars.ts";
 import { FL_MONSTER } from "../../src/sim/edict_constants.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import {

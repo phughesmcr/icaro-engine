@@ -15,7 +15,7 @@
  */
 
 import { cmdArgc, cmdArgv } from "../console/cmd.ts";
-import type { Server, ServerStatic } from "./server_defs.ts";
+import type { Server, ServerStatic } from "../server/state.ts";
 
 /** What the client and the page read of the local server. */
 export interface LocalServer {

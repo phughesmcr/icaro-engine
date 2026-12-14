@@ -27,7 +27,7 @@ import {
   srcCommand,
   type XCommand,
 } from "./cmd_state.ts";
-import type { Client } from "../host/server_defs.ts";
+import type { Client } from "../server/state.ts";
 import { CommandLine } from "./cmd_args.ts";
 import {
   type CbufMark,

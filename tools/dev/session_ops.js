@@ -78,7 +78,7 @@ export async function Dev_SessionOps(src, repo, line) {
       const { srcCommand } = await engine("console/cmd_state.ts");
       cmd.cmdExecuteString("disconnect", srcCommand);
       await agent.agentCommand("map " + name);
-      const { sv } = await engine("host/server_defs.ts");
+      const { sv } = await engine("server/state.ts");
       const client = await engine("client/session.ts");
       const { SIGNONS } = await engine("host/client_port.ts");
       if (

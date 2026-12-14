@@ -35,7 +35,7 @@ import { keyState } from "../../../src/console/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../../../src/vm/opcodes.ts";
 import { clQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
-import { sv, svs } from "../../../src/host/server_defs.ts";
+import { sv, svs } from "../../../src/server/state.ts";
 import { touchPort } from "../../../src/platform/ports/touch_port.ts";
 import {
   K_DOWNARROW,

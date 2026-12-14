@@ -24,7 +24,7 @@ import {
   PRESPAWN_SIGNONMSG,
   sv,
   svs,
-} from "../../src/host/server_defs.ts";
+} from "../../src/server/state.ts";
 import {
   SIGNON_SIZE,
   svCheckMovevars,

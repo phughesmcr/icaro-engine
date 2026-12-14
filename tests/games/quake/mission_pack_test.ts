@@ -33,7 +33,7 @@ const menu_game = await import("../../../src/ui/menu/game.ts");
 const menu_gameoptions = await import(
   "../../../src/ui/menu/gameoptions.ts"
 );
-const server = await import("../../../src/host/server_defs.ts");
+const server = await import("../../../src/sim/rules_cvars.ts");
 const q = await import("../../../src/games/quake/constants.ts");
 
 Deno.test("the mission packs' arguments and directories are the content's", () => {

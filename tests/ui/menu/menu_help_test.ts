@@ -24,7 +24,7 @@ import {
 } from "../../support/client_bind.ts";
 
 await import("../../support/server_calls.ts");
-const server = await import("../../../src/host/server_defs.ts");
+const server = await import("../../../src/sim/rules_cvars.ts");
 
 cmd.cbufInit();
 cmd.cmdInit();

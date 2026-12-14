@@ -42,7 +42,7 @@ import { pfNormalize, pfVlen } from "../../src/vm/pr_builtins.ts";
 import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import "../../src/vm/progdefs.ts";
 import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.ts";

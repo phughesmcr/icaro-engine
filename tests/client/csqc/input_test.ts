@@ -27,7 +27,7 @@ import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { drawGetVirtualWidth } from "../../../src/ui/draw.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   FL_ONGROUND,

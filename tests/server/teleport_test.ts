@@ -1,7 +1,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";
-import { Client } from "../../src/host/server_defs.ts";
+import { Client } from "../../src/server/state.ts";
 import {
   svTeleportNote,
   svTeleportReset,

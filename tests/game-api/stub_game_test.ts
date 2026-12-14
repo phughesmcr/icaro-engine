@@ -42,7 +42,7 @@ import {
 } from "../../src/server/sv_main.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
-import { Client, sv, svs } from "../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../src/server/state.ts";
 import {
   ENTVARS_COUNT,
   entVarsFields,

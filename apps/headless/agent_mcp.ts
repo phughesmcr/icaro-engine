@@ -95,7 +95,7 @@ type Engine = {
   cmd: typeof import("../../src/console/cmd.ts");
   cmdState: typeof import("../../src/console/cmd_state.ts");
   pak: typeof import("../../src/fs/game_files.ts");
-  server: typeof import("../../src/host/server_defs.ts");
+  server: typeof import("../../src/server/state.ts");
 };
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.2.0" };
@@ -453,7 +453,7 @@ export function agent_mcp_engine(): Promise<Engine> {
       sys: await import("../../src/platform/sys.ts"),
       cmd: await import("../../src/console/cmd.ts"),
       cmdState: await import("../../src/console/cmd_state.ts"),
-      server: await import("../../src/host/server_defs.ts"),
+      server: await import("../../src/server/state.ts"),
     };
     e.agent.agentAttach("lockstep");
     return e;

@@ -20,7 +20,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../src/vm/progs.ts";
-import { svs } from "../../src/host/server_defs.ts";
+import { svs } from "../../src/server/state.ts";
 import { svc_centerprint, svc_print } from "../../src/games/shared/protocol.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";

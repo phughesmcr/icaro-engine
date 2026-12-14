@@ -30,7 +30,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import type { Edict } from "../vm/progs.ts";
-import { type Client, sv, svs } from "../host/server_defs.ts";
+import { type Client, sv, svs } from "./state.ts";
 import { svMoveInto, svMoveLaggedInto } from "./world.ts";
 import { MOVE_NOMONSTERS, type Trace } from "../sim/trace.ts";
 

@@ -58,7 +58,7 @@ import {
   sv as server_sv,
   svs,
   svs as server_svs,
-} from "../../src/host/server_defs.ts";
+} from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,

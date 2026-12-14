@@ -38,7 +38,7 @@ import {
   svTestEntityPosition,
 } from "../../../src/server/world.ts";
 import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../../src/sim/engine_defs.ts";
-import { Client, sv, svs } from "../../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../../src/server/state.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_FLY,

@@ -32,14 +32,8 @@ import {
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { svLinkEdict, svTestEntityPosition } from "../../src/server/world.ts";
-import {
-  Client,
-  coop,
-  deathmatch,
-  skill,
-  sv,
-  svs,
-} from "../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../src/server/state.ts";
+import { coop, deathmatch, skill } from "../../src/sim/rules_cvars.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
 import {
   modInit,

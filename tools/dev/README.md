@@ -15,7 +15,7 @@ export default async function ({ open }) {
   await s.map("start");
   await s.step(72, { buttons: "forward" });
   return await s.eval(async (load) => {
-    const { sv } = await load("src/host/server_defs.ts");
+    const { sv } = await load("src/server/state.ts");
     return { map: sv.name, edicts: sv.numEdicts };
   });
 }

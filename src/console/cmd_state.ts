@@ -10,7 +10,7 @@
  */
 
 import type { TrustFlags } from "../platform/trust.ts";
-import type { Client } from "../host/server_defs.ts";
+import type { Client } from "../server/state.ts";
 
 /**
  * Command came in over a net connection as a `clc_stringcmd` (WinQuake `cmd.h`).

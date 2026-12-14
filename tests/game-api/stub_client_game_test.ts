@@ -38,7 +38,7 @@ import {
   prInitProgsBuiltins,
 } from "../../src/server/builtins/pr_cmds.ts";
 import { PROGHEADER_CRC } from "../../src/vm/progdefs.ts";
-import { sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const SELF = "tests/game-api/stub_client_game_test.ts";

@@ -49,7 +49,7 @@ const { SU_PUNCH1 } = await import("../../../src/games/shared/protocol.ts");
 
 const { cl, cls } = client;
 
-const { sv } = await import("../../../src/host/server_defs.ts");
+const { sv } = await import("../../../src/server/state.ts");
 
 const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
 

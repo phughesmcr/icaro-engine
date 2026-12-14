@@ -24,7 +24,7 @@ import {
 } from "../fs/nav/kex_nav.ts";
 import { comFindFile } from "../fs/game_files.ts";
 import { prEdictNum } from "../vm/progs.ts";
-import { sv } from "../host/server_defs.ts";
+import { sv } from "./state.ts";
 
 /** How a graph edict found its entity: `NAV_MATCH_*`. */
 export const NAV_MATCH_NONE = 0;

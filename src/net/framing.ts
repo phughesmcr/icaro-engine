@@ -6,7 +6,7 @@
 // networking (src/net/socket.ts).
 
 import { sysPrintf } from "../platform/sys.ts";
-import type { Server, ServerStatic } from "../host/server_defs.ts";
+import type { Server, ServerStatic } from "../server/state.ts";
 
 /** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
@@ -91,7 +91,7 @@ interface NetServerLike {
 }
 
 export interface NetPort {
-  /** the local server (server_defs.ts), or null without one */
+  /** the local server (server/state.ts), or null without one */
   sv: Server | null;
   svs: ServerStatic | null;
   conPrintf: (fmt: string, ...args: unknown[]) => void;

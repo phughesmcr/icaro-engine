@@ -22,7 +22,7 @@ import { srcClient, srcCommand } from "../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../src/console/console.ts";
 import { cl, clEntities, cls } from "../../src/client/session.ts";
 import { clDisconnect } from "../../src/client/cl_main.ts";
-import { svs } from "../../src/host/server_defs.ts";
+import { svs } from "../../src/server/state.ts";
 import {
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,

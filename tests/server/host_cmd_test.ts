@@ -31,7 +31,8 @@ const pr_edict = await import("../../src/vm/edict.ts");
 const progs = await import("../../src/vm/progs.ts");
 const sv_main = await import("../../src/server/sv_main.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
-const server = await import("../../src/host/server_defs.ts");
+const server = await import("../../src/server/state.ts");
+const rules = await import("../../src/sim/rules_cvars.ts");
 const { SV_RATE_DEFAULT } = await import(
   "../../src/net/protocol/protocol_defs.ts"
 );
@@ -474,8 +475,8 @@ const KEX_SAVE = Deno.readTextFileSync(
 
 Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () => {
   const oldState = client.cls.state;
-  const oldSkill = server.skill.value;
-  cvar_ns.cvarRegisterVariable(server.skill); // hostInit's, so load can set it
+  const oldSkill = rules.skill.value;
+  cvar_ns.cvarRegisterVariable(rules.skill); // hostInit's, so load can set it
   try {
     await TD_MountBase();
     client.cls.state = client_host.ca_dedicated; // no local client connects
@@ -502,7 +503,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
       assertEqual(server.sv.name, "start", label + ": map name");
       assertEqual(server.sv.time, 12.5, label + ": time");
       assertEqual(server.sv.numEdicts, 2, label + ": world and player");
-      assertEqual(server.skill.value, 2, label + ": skill");
+      assertEqual(rules.skill.value, 2, label + ": skill");
       assertEqual(
         server.sv.lightstyles[1],
         "mmnmmommommnonmmonqnmmo",
@@ -598,8 +599,8 @@ Deno.test("an autoload of a save of the wrong version prints an error and forget
 
 Deno.test("load clears the world, and clears and unlinks the map's edicts past the save's last one (Ironwail)", async () => {
   const oldState = client.cls.state;
-  const oldSkill = server.skill.value;
-  cvar_ns.cvarRegisterVariable(server.skill);
+  const oldSkill = rules.skill.value;
+  cvar_ns.cvarRegisterVariable(rules.skill);
   const linked = (e) => e.area.prev !== null && e.area.prev !== e.area;
   try {
     await TD_MountBase();

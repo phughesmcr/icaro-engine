@@ -29,7 +29,7 @@ async function withScript(source, fn) {
 
 // What the server and the client say of the level
 const READ_STATE = `async (load) => {
-  const { sv } = await load("src/host/server_defs.ts");
+  const { sv } = await load("src/server/state.ts");
   const { cls, cl } = await load("src/client/session.ts");
   return {
     active: sv.active,
@@ -137,7 +137,7 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
 
 // sent as source, like any eval
 async function eval_read_state(load) {
-  const { sv } = await load("src/host/server_defs.ts");
+  const { sv } = await load("src/server/state.ts");
   return { map: sv.name };
 }
 
@@ -283,7 +283,7 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
     await s.dev("guard", "devCheckWrite", "edit");
     // a guest, as a hosted room has: active, and not on the loopback socket
     await s.eval(async (load) => {
-      const { svs } = await load("src/host/server_defs.ts");
+      const { svs } = await load("src/server/state.ts");
       svs.clients[1].active = true;
       svs.clients[1].netconnection = null;
     });

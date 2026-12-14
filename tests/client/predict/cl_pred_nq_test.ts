@@ -41,7 +41,7 @@ import {
 } from "../../../src/server/sv_phys.ts";
 import { svClientThink } from "../../../src/server/player.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/engine_defs.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,

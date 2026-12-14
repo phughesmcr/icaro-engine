@@ -21,7 +21,7 @@ const { netState } = await import("../../src/net/globals.ts");
 const { clc_delta, svc_serversequence } = await import(
   "../../src/games/shared/protocol.ts"
 );
-const { svs } = await import("../../src/host/server_defs.ts");
+const { svs } = await import("../../src/server/state.ts");
 const { GD_MAPS, GD_PAK } = await import(
   "../../src/platform/deno/game_data.ts"
 );

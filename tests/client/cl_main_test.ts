@@ -25,7 +25,7 @@ const { mod_brush, mod_alias } = await import(
 const { modFindName } = await import(
   "../../src/sim/model/known.ts"
 );
-const { sv } = await import("../../src/host/server_defs.ts");
+const { sv } = await import("../../src/server/state.ts");
 const { audioDriverInstall } = await import(
   "../../src/platform/ports/audio_port.ts"
 );

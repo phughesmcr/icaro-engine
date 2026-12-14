@@ -51,9 +51,7 @@ const { prAllocEdicts, prExtfields } = await import(
   "../../src/vm/edict.ts"
 );
 const { prSetStringsData } = await import("../../src/vm/progs.ts");
-const { Client, sv, svs } = await import(
-  "../../src/host/server_defs.ts"
-);
+const { Client, sv, svs } = await import("../../src/server/state.ts");
 const {
   svEntScale,
   svSendServerinfo,

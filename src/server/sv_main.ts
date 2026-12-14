@@ -183,10 +183,8 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import {
   Client,
-  coop,
   CSDOWNLOAD_NONE,
   CSDOWNLOAD_REFUSE,
-  deathmatch,
   MAX_SIGNON_BUFFERS,
   NUM_PING_TIMES,
   NUM_SPAWN_PARMS,
@@ -194,13 +192,13 @@ import {
   PRESPAWN_FLUSH,
   PRESPAWN_SIGNONBUFS,
   PRESPAWN_SIGNONMSG,
-  skill,
   sv,
   svClearServer,
   svCustomstats,
   svMulticastClear,
   svs,
-} from "../host/server_defs.ts";
+} from "./state.ts";
+import { coop, deathmatch, skill } from "../sim/rules_cvars.ts";
 import {
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,

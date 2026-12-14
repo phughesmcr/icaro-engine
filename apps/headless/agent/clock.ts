@@ -22,7 +22,7 @@ import { hostFrame } from "../../../src/server/host_frame.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { scrSetAgentHook } from "../../../src/ui/gl_screen.ts";
 import { scrState } from "../../../src/ui/screen_state.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { clClampPitch } from "../../../src/client/input.ts";
 import {
   AGENT_BUTTONS,

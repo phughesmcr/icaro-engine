@@ -136,7 +136,7 @@ import {
   cvarVariableString,
 } from "../../../src/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
-import { Client, sv, svs } from "../../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../../src/server/state.ts";
 import {
   svCsqcActive,
   svCsqcSnapshot,

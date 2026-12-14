@@ -16,7 +16,7 @@ import {
   GOTO_MAX_TICS,
 } from "../../agent/api.ts";
 import { NAV_NODE_EXIT } from "../../agent/walk_grid.ts";
-import { sv } from "../../../../src/host/server_defs.ts";
+import { sv } from "../../../../src/server/state.ts";
 import { svLinkEdict } from "../../../../src/server/world.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 

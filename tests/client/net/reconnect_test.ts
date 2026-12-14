@@ -24,7 +24,7 @@ netRegisterBrowserTransports();
 const { wsConnect } = await import(
   "../../../src/platform/browser/net/websocket.ts"
 );
-const { svs } = await import("../../../src/host/server_defs.ts");
+const { svs } = await import("../../../src/server/state.ts");
 const { cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
   "../../../src/host/client_port.ts"

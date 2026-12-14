@@ -90,7 +90,7 @@ import {
 } from "../../../src/client/lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 
 await import("../../support/client_calls.ts");
 

@@ -4,9 +4,7 @@
 
 import { assertEqual } from "../support/assert.ts";
 
-const { sv, svs, Client } = await import(
-  "../../src/host/server_defs.ts"
-);
+const { sv, svs, Client } = await import("../../src/server/state.ts");
 const {
   localServer,
   localServerCommand,

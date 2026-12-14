@@ -27,7 +27,7 @@
 //
 // Client state is then in src/client/session.ts (cl.time, cl.stats,
 // clEntities) and
-// server state in src/host/server_defs.ts (sv, svs). Commands go in with
+// server state in src/server/state.ts (sv, svs). Commands go in with
 // cbufAddText (src/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:

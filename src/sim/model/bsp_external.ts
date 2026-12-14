@@ -29,7 +29,7 @@ import {
   type BspLoadContext,
   findBspxLump,
 } from "./bsp_bspx.ts";
-import type { Server } from "../../host/server_defs.ts";
+import type { Server } from "../../server/state.ts";
 
 /** The local server, whose world alone gets the external vis, or null */
 export interface BspExternalDeps {

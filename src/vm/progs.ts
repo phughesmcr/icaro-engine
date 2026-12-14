@@ -17,12 +17,12 @@ import type { ProgsProfile } from "../game-api/game_module.ts";
 import { EntVars } from "./progdefs.ts";
 import { comHostError } from "../net/sizebuf.ts";
 import { EdictFieldAccessor, type EdictTable, qcvm } from "./progs_state.ts";
-import type { Server, ServerStatic } from "../host/server_defs.ts";
+import type { Server, ServerStatic } from "../server/state.ts";
 
 /** hostError lives in host_frame.ts, above the VM and the server modules. */
 export interface ProgsDeps {
   /**
-   * The local server (server_defs.ts), or null until the wiring gives it. The
+   * The local server (server/state.ts), or null until the wiring gives it. The
    * VM and the builtins read it through svServer.
    */
   sv: Server | null;
@@ -473,7 +473,7 @@ export function prStrcmpOfs(a: number, b: number): number {
 
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
- * The server's are server_defs.ts's Server, which core reaches through
+ * The server's are server/state.ts's Server, which core reaches through
  * progsDeps.
  */
 export function prEdictTable(): EdictTable {

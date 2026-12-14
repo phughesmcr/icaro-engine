@@ -15,7 +15,7 @@ const { sbarSortFrags, fragsort } = common;
 const { cl } = await import("../../../src/client/session.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 const host = await import("../../../src/server/host_frame.ts");
-const server = await import("../../../src/host/server_defs.ts");
+const server = await import("../../../src/sim/rules_cvars.ts");
 const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
   "../../../src/ui/draw.ts"
 );

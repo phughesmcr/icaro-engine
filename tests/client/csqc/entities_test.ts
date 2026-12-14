@@ -36,7 +36,7 @@ import {
   Entity,
   LERP_EXPLICIT,
 } from "../../../src/sim/engine_defs.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   ev_float,

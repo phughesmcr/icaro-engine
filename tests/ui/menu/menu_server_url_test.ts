@@ -432,7 +432,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
   const cvar = await import("../../../src/console/cvar.ts");
-  const server = await import("../../../src/host/server_defs.ts");
+  const server = await import("../../../src/sim/rules_cvars.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in hostInitLocal, which this test doesn't run
   for (const n of names) {

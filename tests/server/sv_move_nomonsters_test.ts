@@ -10,7 +10,7 @@ import { assert } from "../support/assert.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../src/sim/model/bspfile.ts";
 import { prAllocEdicts } from "../../src/vm/edict.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../src/sim/engine_defs.ts";
-import { sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
 import {
   FL_FLY,
   FL_ONGROUND,

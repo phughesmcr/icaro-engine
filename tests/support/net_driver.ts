@@ -14,7 +14,7 @@ export const netFraming = await import(
 );
 export const netQsocket = await import("../../src/net/socket_pool.ts");
 export const { netState } = await import("../../src/net/globals.ts");
-export const { svs } = await import("../../src/host/server_defs.ts");
+export const { svs } = await import("../../src/server/state.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.ts");
 const { useSockets } = await import("./net_sockets.ts");
 

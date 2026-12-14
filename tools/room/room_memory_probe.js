@@ -53,7 +53,7 @@ const { noClientPorts, wireServerPorts } = await import(
 const { campaign, horde, sv_cheats } = await import(
   "../../src/server/host_frame.ts"
 );
-const { deathmatch } = await import("../../src/host/server_defs.ts");
+const { deathmatch } = await import("../../src/sim/rules_cvars.ts");
 const { cvarRegisterVariable } = await import(
   "../../src/console/cvar.ts"
 );
@@ -62,7 +62,7 @@ const { prInit } = await import("../../src/vm/edict.ts");
 const { svInit, svSpawnServer } = await import(
   "../../src/server/sv_main.ts"
 );
-const { svs, sv, Client } = await import("../../src/host/server_defs.ts");
+const { svs, sv, Client } = await import("../../src/server/state.ts");
 const { modSetLoadClientAssets } = await import(
   "../../src/sim/model/known.ts"
 );
