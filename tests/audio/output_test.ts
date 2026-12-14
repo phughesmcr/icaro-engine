@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
+import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
 import { addFakePack, makeWav, withSound } from "../support/fake_audio.ts";
 
 const snd_dma = await import("../../src/audio/output.ts");
@@ -65,6 +66,7 @@ async function withContext(fn) {
   cmd.cbufInit();
   cmd.cmdInit();
   try {
+    snd_dma.sSetOutput(webAudioOutput);
     snd_dma.sInit();
     await fn(FakeContext.last);
   } finally {
@@ -509,4 +511,128 @@ Deno.test("S_Init registers play2 and _snd_mixahead, as configs and QC use them"
     assert(cmd.cmdExists("play2"), "play2");
     assertEqual(cvar.cvarVariableString("_snd_mixahead"), "0.1", "default");
   });
+});
+
+// The mixer against the port alone (audio_device.ts): a device that records
+// what it is told, with no Web Audio behind it.
+function fakeDevice() {
+  const calls = [];
+  const voices = Array.from({ length: sound.MAX_CHANNELS }, (_, i) => ({
+    ended: true,
+    gains: null,
+    clip: null,
+    offset: -1,
+    play(clip, offset) {
+      this.ended = false;
+      this.clip = clip;
+      this.offset = offset;
+      calls.push(["play", i]);
+    },
+    stop() {
+      this.ended = true;
+      calls.push(["stop", i]);
+    },
+    setGain(left, right) {
+      this.gains = [left, right];
+    },
+  }));
+  const device = {
+    running: true,
+    time: 0,
+    sampleRate: 48000,
+    voices,
+    calls,
+    setMasterGain: (gain) => calls.push(["gain", gain]),
+    setUnderwater: (intensity) => calls.push(["underwater", intensity]),
+    unlock: () => calls.push(["unlock"]),
+    block: () => calls.push(["block"]),
+    unblock: () => calls.push(["unblock"]),
+    release: () => {},
+    readLevels: (out) => out.fill(0),
+    stream: { open: () => false, queued: () => 0, queue() {}, stop() {} },
+    reverb: { select() {}, clear() {} },
+    dispose: () => calls.push(["dispose"]),
+  };
+  return device;
+}
+
+function withDevice(fn) {
+  const device = fakeDevice();
+  cmd.cbufInit();
+  cmd.cmdInit();
+  snd_dma.sSetOutput({
+    open: (count, gain) => {
+      assertEqual(count, sound.MAX_CHANNELS, "a voice per channel");
+      device.calls.push(["open", gain]);
+      return device;
+    },
+    decode: () => Promise.reject(new Error("no codecs")),
+  });
+  try {
+    snd_dma.sInit();
+    fn(device);
+  } finally {
+    snd_dma.sStopAllSounds();
+    snd_dma.sShutdown();
+    snd_dma.sSetOutput(null);
+  }
+}
+
+Deno.test("the mixer plays a channel through its own voice of the device", () => {
+  withDevice((device) => {
+    assertEqual(snd_dma.sOutputDevice(), device, "opened by S_Init");
+    const shot = snd_dma.sPrecacheSound("combine/shot.wav");
+    snd_dma.sStartSound(0, 1, shot, zero, 1, 0);
+    const i = sound.channels.findIndex((ch) => ch.sfx === shot);
+    const voice = device.voices[i];
+    assertEqual(voice.ended, false, "the channel's voice plays");
+    assertEqual(voice.gains.join(), "1,1", "full volume, both ears");
+    assertEqual(voice.offset, 0, "from the start");
+    assertEqual(voice.clip.rate, sound.SND_SPEED, "at the cache rate");
+    assertEqual(voice.clip.loopStart, -1, "no loop");
+    assertEqual(voice.clip.samples.length, 400, "the cached samples");
+
+    // the clip ran out: the next update frees the channel, as the C mixer
+    voice.ended = true;
+    snd_dma.sUpdate(zero, zero, zero, zero);
+    assertEqual(sound.channels[i].sfx, null, "freed");
+    assertEqual(sound.channels[i].voice, null, "no voice");
+  });
+  assert(snd_dma.sOutputDevice() === null, "S_Shutdown disposed it");
+});
+
+Deno.test("a device that isn't running starts nothing, and the volume follows the cvar", () => {
+  withDevice((device) => {
+    device.running = false;
+    const shot = snd_dma.sPrecacheSound("combine/shot.wav");
+    snd_dma.sStartSound(0, 1, shot, zero, 1, 0);
+    assert(!device.calls.some(([c]) => c === "play"), "no play");
+
+    const volume = cvar.cvarFindVar("volume");
+    const saved = volume.string;
+    try {
+      cvar.cvarSet("volume", "0.25");
+      snd_dma.sUpdate(zero, zero, zero, zero);
+      assertEqual(device.calls.at(-1).join(), "gain,0.25", "master gain");
+    } finally {
+      cvar.cvarSet("volume", saved);
+    }
+  });
+});
+
+Deno.test("with no sound output S_Init opens nothing and the sound calls do nothing", () => {
+  snd_dma.sSetOutput(null);
+  cmd.cbufInit();
+  cmd.cmdInit();
+  const lines = printed(() => snd_dma.sInit());
+  try {
+    assert(lines.includes("No sound output"), lines.join("|"));
+    assertEqual(snd_dma.sOutputDevice(), null, "no device");
+    const shot = snd_dma.sPrecacheSound("combine/shot.wav");
+    snd_dma.sStartSound(0, 1, shot, zero, 1, 0);
+    snd_dma.sUpdate(zero, zero, zero, zero);
+    assert(sound.channels.every((ch) => ch.voice === null), "nothing plays");
+  } finally {
+    snd_dma.sShutdown();
+  }
 });

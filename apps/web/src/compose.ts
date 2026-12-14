@@ -64,6 +64,7 @@ import {
   cdAudioShutdown,
   cdAudioUpdate,
 } from "../../../src/platform/browser/audio/cd_audio.ts";
+import { webAudioOutput } from "../../../src/platform/browser/audio/web_audio_device.ts";
 import { isXRActive } from "../../../src/platform/browser/webxr.ts";
 import { rtcLobbyServerShutdown } from "../../../src/platform/browser/net/rtc_lobby.ts";
 import { clientAutosave } from "../../../src/platform/browser/autosave.ts";
@@ -107,6 +108,8 @@ export function composePage(clientGame: ClientGame | null) {
     renderer: browserRenderer.renderer,
     // The client's particle effects (ParticleSink), off the renderer
     particles: fxParticleSink,
+    // The sound device (AudioDevice) and decoder: Web Audio
+    audio: webAudioOutput,
     // The game's client half: its menus, HUD and temp entities
     game: clientGame,
     getPaletteTable: () => d8to24table,

@@ -4,6 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
+import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
 const cmd = await import("../../src/console/cmd.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const bsp = await import("../../src/sim/model/bspfile.ts");
@@ -127,6 +128,7 @@ async function withSound(fn) {
   globalThis.AudioWorkletNode = FakeAudioWorkletNode;
 
   try {
+    snd_dma.sSetOutput(webAudioOutput);
     snd_dma.sInit();
     // the module's promise chain
     await new Promise((resolve) => setTimeout(resolve, 0));
