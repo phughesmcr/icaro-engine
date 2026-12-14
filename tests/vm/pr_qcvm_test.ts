@@ -34,7 +34,10 @@ import {
   pfTokenize,
 } from "../../src/vm/builtins/core.ts";
 import {
+  edAlloc,
   edFindFunction,
+  max_edicts,
+  prAllocClientEdicts,
   prAllocEdicts,
   prExtfields,
   prLoadClientProgs,
@@ -43,8 +46,10 @@ import {
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prHeapAlloc, prPtrGetInt, prPtrSetInt } from "../../src/vm/pointer.ts";
 import {
+  edRows,
   prEdictNum,
   prEdicts,
+  prEdictTable,
   prGetString,
   prGlobalVector,
   prProfile,
@@ -703,5 +708,32 @@ Deno.test("a version 7 progs writes an entity's field in either VM, and not the 
         );
       });
     }, { bits });
+  }
+});
+
+// Quakespasm-Spiked's CL_LoadCSProgs sets qcvm->max_edicts from max_edicts,
+// within johnfitz's bounds (MIN_EDICTS 256, MAX_EDICTS 32000)
+Deno.test("a csprogs.dat load takes max_edicts rows", () => {
+  const saved = max_edicts.value;
+  try {
+    for (const [set, rows] of [[300, 300], [10, 256], [1e6, 32000]]) {
+      max_edicts.value = set;
+      withTwoVMs(() =>
+        inClientVM(() => {
+          assertEqual(prEdictTable().maxEdicts, rows, "limit at " + set);
+          prAllocClientEdicts();
+          assertEqual(
+            edRows(prEdicts()).ints.length,
+            rows * prEdicts()[0]._entityfields,
+            "block rows at " + set,
+          );
+          if (set !== 300) return;
+          for (let i = 1; i < rows; i++) edAlloc();
+          assertThrows(() => edAlloc(), /max_edicts is 300/);
+        })
+      );
+    }
+  } finally {
+    max_edicts.value = saved;
   }
 });
