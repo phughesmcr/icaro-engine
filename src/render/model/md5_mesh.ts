@@ -40,6 +40,7 @@ import type { Model } from "../../sim/model/types.ts";
 import type { SkelModel } from "../../sim/model/skeleton.ts";
 import { glSkelPrepare } from "../skeleton_draw.ts";
 import type { RenderAliasHeader } from "../definitions.ts";
+import { type AliasMeshData, rAliasMeshNew, rMesh } from "../mesh_handles.ts";
 
 // Ironwail iqmvert_t: weight[4], idx[4]
 const MD5_MAXINFLUENCES = 4;
@@ -1031,7 +1032,7 @@ export function md5NearestNormal(x: number, y: number, z: number): number {
  * glAliasCullSphere (mesh.ts) for an MD5: one model-space sphere around
  * every vertex of every pose.
  */
-export function md5CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
+export function md5CullSphere(mesh: AliasMeshData, md5: MD5Model): void {
   const stride = md5.numverts * 3;
   // every pose's skinned positions, so the radius pass does not skin again
   const all = new Float32Array(md5.numposes * stride);
@@ -1052,8 +1053,8 @@ export function md5CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
   }
 
   if (minx > maxx) {
-    hdr._cullCenter = [0, 0, 0];
-    hdr._cullRadius = 0;
+    mesh.cullCenter.fill(0);
+    mesh.cullRadius = 0;
     return;
   }
 
@@ -1067,8 +1068,10 @@ export function md5CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
     if (d > radiusSq) radiusSq = d;
   }
 
-  hdr._cullCenter = [cx, cy, cz];
-  hdr._cullRadius = Math.sqrt(radiusSq);
+  mesh.cullCenter[0] = cx;
+  mesh.cullCenter[1] = cy;
+  mesh.cullCenter[2] = cz;
+  mesh.cullRadius = Math.sqrt(radiusSq);
 }
 
 /**
@@ -1221,7 +1224,7 @@ export function modLoadMD5MeshModel(
     hdr.frames[j] = frame;
   }
 
-  md5CullSphere(hdr, md5);
+  md5CullSphere(rAliasMeshNew(hdr), md5);
   modLoadMD5Skins(mod, hdr, md5.shader);
   glSkelPrepare(hdr);
   if (md5.maxinfluences > MD5_MAXINFLUENCES) {
@@ -1248,7 +1251,7 @@ export function modLoadMD5MeshModel(
 export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
   const rhdr = hdr as RenderAliasHeader;
   const skel = rhdr.md5!; // iqm.ts sets it
-  md5CullSphere(rhdr, skel);
+  md5CullSphere(rAliasMeshNew(rhdr), skel);
 
   const dot = skel.shader.lastIndexOf(".");
   const stem = dot > skel.shader.lastIndexOf("/") && dot > 0 ?
@@ -1293,11 +1296,12 @@ export function glDrawMD5Frame(
   const md5 = hdr.md5!; // glDrawAliasFrame calls this for an MD5 header
   if (posenum < 0 || posenum >= md5.numposes) return null;
 
-  if (hdr._geoCache == null) hdr._geoCache = new Map();
-  let cached = hdr._geoCache.get(posenum);
+  const mesh = rMesh(hdr.mesh); // modLoadMD5MeshModel or glLoadSkelModel gave it
+  if (mesh === null) return null;
+  let cached = mesh.poses.get(posenum);
   if (cached !== undefined) return cached;
 
-  if (hdr._indexAttr == null) {
+  if (mesh.indexAttr === null || mesh.uvAttr === null) {
     // mesh.ts turns the .mdl's triangles round for Three's
     // counter-clockwise front faces; the MD5's wind as the .mdl's
     const indexes = md5.indexes;
@@ -1310,8 +1314,8 @@ export function glDrawMD5Frame(
       turned[t + 2] = indexes[t + 1];
     }
 
-    hdr._indexAttr = new THREE.BufferAttribute(turned, 1);
-    hdr._uvAttr = new THREE.BufferAttribute(md5.st, 2);
+    mesh.indexAttr = new THREE.BufferAttribute(turned, 1);
+    mesh.uvAttr = new THREE.BufferAttribute(md5.st, 2);
   }
 
   const positions = new Float32Array(md5.numverts * 3);
@@ -1322,11 +1326,11 @@ export function glDrawMD5Frame(
   cached = {
     posAttr: new THREE.BufferAttribute(positions, 3),
     normalAttr: new THREE.BufferAttribute(normals, 3),
-    uvAttr: hdr._uvAttr!, // set with _indexAttr
-    indexAttr: hdr._indexAttr,
+    uvAttr: mesh.uvAttr,
+    indexAttr: mesh.indexAttr,
     lightnormalindices: lightnormalindices,
     vertexCount: md5.numverts,
   };
-  hdr._geoCache.set(posenum, cached);
+  mesh.poses.set(posenum, cached);
   return cached;
 }

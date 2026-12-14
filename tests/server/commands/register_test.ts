@@ -1,0 +1,183 @@
+// server/commands/register.ts: a realm with the server's registrar and not the
+// page's (svInitClientCommands) has the page registrar's client commands, and
+// each makes its page half's checks.
+// @ts-nocheck: the commands' state is set up by hand
+
+import { assert, assertEqual } from "../../support/assert.ts";
+
+// Load the renderer's module cycle in its safe order (tests/support/host_commands.ts).
+await import("../../../src/render/world_surfaces.ts");
+const print = await import("../../../src/console/print.ts");
+const { sprintf } = await import("../../../src/console/sprintf.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const { srcClient, srcCommand } = await import(
+  "../../../src/console/cmd_state.ts"
+);
+const { defaultConsole } = await import(
+  "../../../src/console/console_system.ts"
+);
+const { CLIENT_OK } = await import("../../../src/platform/trust.ts");
+const { svInitClientCommands, svInitCommands } = await import(
+  "../../../src/server/commands/register.ts"
+);
+const { quakeGame } = await import("../../../src/games/quake/game.ts");
+const { icaroGame } = await import("../../../src/games/icaro/game.ts");
+const { Client, sv, svs, svUser } = await import(
+  "../../../src/server/state.ts"
+);
+const { qcvm } = await import("../../../src/vm/progs_state.ts");
+const { Edict } = await import("../../../src/vm/progs.ts");
+const { FL_GODMODE } = await import("../../../src/sim/edict_constants.ts");
+
+const printed = [];
+print.conSetPrintFunctions(
+  (fmt, ...args) =>
+    printed.push(args.length === 0 ? String(fmt) : sprintf(fmt, ...args)),
+  () => {},
+);
+
+const FORWARDED = "Cmd_ForwardToServer: client not initialized";
+
+/** Registers a realm's commands on a cleared command system. */
+function realm(register) {
+  defaultConsole.cmds.reset({ clearState: true });
+  cmd.cbufInit();
+  cmd.cmdInit();
+  register();
+}
+
+/** The client commands registered, in order, with their flags. */
+function clientCommands() {
+  const out = [];
+  for (const f of defaultConsole.cmds.state.cmdFunctions.values()) {
+    if ((f.flags & CLIENT_OK) !== 0) out.push(f.name + " " + f.flags);
+  }
+  return out;
+}
+
+function serverRealm(game = quakeGame) {
+  realm(() => {
+    svInitCommands();
+    svInitClientCommands(game);
+  });
+}
+
+/** What running text from source prints. */
+function run(text, source, client = null) {
+  printed.length = 0;
+  cmd.cmdExecuteString(text, source, { client });
+  return printed.join("");
+}
+
+/** A client with a message buffer and a player edict. */
+function player(name) {
+  const client = new Client();
+  client.message.data = client.msgbuf;
+  client.message.maxsize = client.msgbuf.length;
+  client.name = name;
+  client.edict = new Edict(1, 106);
+  return client;
+}
+
+/** Runs fn with sv.active and svs.maxclients set (no clients to list). */
+function withServer(active, fn) {
+  const saved = [sv.active, svs.maxclients];
+  sv.active = active;
+  svs.maxclients = 0;
+  try {
+    fn();
+  } finally {
+    [sv.active, svs.maxclients] = saved;
+  }
+}
+
+Deno.test("the server's registrar has the page registrar's client commands, flags and order", async () => {
+  const { hostInitCommands } = await import(
+    "../../../src/host/commands/register.ts"
+  );
+  for (const game of [quakeGame, icaroGame]) {
+    serverRealm(game);
+    const server = clientCommands();
+    realm(() => hostInitCommands(game));
+    const page = clientCommands();
+    assertEqual(server.join(), page.join(), game.name);
+    assert(server.includes("give " + CLIENT_OK), game.name + ": give");
+    assertEqual(new Set(server).size, server.length, "each once");
+  }
+});
+
+Deno.test("a server-only realm forwards the console's commands, with no client to forward them to", () => {
+  serverRealm();
+  svUser.svPlayer = null;
+  withServer(false, () => {
+    for (
+      const line of [
+        "status",
+        "name someone",
+        "pause",
+        "tell someone hi",
+        "color 1 2",
+        "rate 2500",
+        "kill",
+        "god",
+        "notarget",
+        "fly",
+        "noclip",
+        "setpos 0 0 0",
+        "give h 100",
+        "ping",
+        "kick someone",
+      ]
+    ) {
+      assert(run(line, srcCommand).includes(FORWARDED), line);
+    }
+  });
+});
+
+Deno.test("status and kick run from the console while a server runs, and say is the server's", () => {
+  serverRealm();
+  withServer(true, () => {
+    const status = run("status", srcCommand);
+    assert(status.includes("host:"), "status is printed: " + status);
+    assert(!status.includes(FORWARDED), "status isn't forwarded");
+    assert(!run("kick someone", srcCommand).includes(FORWARDED), "kick");
+  });
+  const log = console.log;
+  const said = [];
+  console.log = (s) => said.push(String(s));
+  try {
+    assert(!run("say hello", srcCommand).includes(FORWARDED), "say");
+  } finally {
+    console.log = log;
+  }
+  assert(said.join().includes("> hello"), "the console says it: " + said);
+});
+
+Deno.test("name and color with no argument leave a client's settings", () => {
+  serverRealm();
+  const client = player("someone");
+  client.colors = 0x2d;
+  svUser.svPlayer = client.edict;
+  run("name", srcClient, client);
+  assertEqual(client.name, "someone", "name");
+  run("color", srcClient, client);
+  assertEqual(client.colors, 0x2d, "color");
+});
+
+Deno.test("a client's command runs its server half", () => {
+  serverRealm();
+  const client = player("someone");
+  client.privileged = true; // not a guest: cheats are allowed
+  svUser.svPlayer = client.edict;
+  const saved = qcvm.prGlobalStruct;
+  qcvm.prGlobalStruct = { deathmatch: 0 };
+  try {
+    run("god", srcClient, client);
+    assert((client.edict.v.flags & FL_GODMODE) !== 0, "god");
+    run("rate 2500", srcClient, client);
+    assertEqual(client.rate, 2500, "rate");
+  } finally {
+    qcvm.prGlobalStruct = saved;
+    svUser.svPlayer = null;
+  }
+});

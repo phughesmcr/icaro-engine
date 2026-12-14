@@ -26,8 +26,8 @@ import {
   pmoveInit,
   pmPlayerMove,
   pmUnroundOrigin,
-} from "../../sim/pmove.ts";
-import type { PmUsercmd } from "../../sim/pmove.ts";
+} from "../../sim/pmove/pmove.ts";
+import type { PmUsercmd } from "../../sim/pmove/pmove.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { cl, clEntities, cls } from "../session.ts";
 import { ca_connected } from "../../host/client_port.ts";

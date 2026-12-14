@@ -75,7 +75,7 @@ import type { Entity } from "../sim/entity_types.ts";
 import { d8to24table } from "../platform/vid_state.ts";
 import { modPointInLeaf } from "../sim/model/load.ts";
 import { mod_brush, type Model } from "../sim/model/types.ts";
-import { pmRecursiveHullCheck, PmTrace } from "../sim/pmove.ts";
+import { pmRecursiveHullCheck, PmTrace } from "../sim/pmove/pmove.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_LAVA,

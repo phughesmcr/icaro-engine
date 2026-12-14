@@ -1,307 +1,37 @@
 // Origin: WinQuake/host_cmd.c; Ironwail Quake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
-// Both realms. save, load and the server's autosave write: the page halves
-// (host*) and the server's (sv*).
+// Page. save and load (the server's part is server/commands/save.ts).
 
-import {
-  svLoadParticlePrecaches,
-  svSaveParticlePrecaches,
-} from "../../server/builtins/particles.ts";
 import { comGameDirIsValid, urlCfgMapPathIsSafe } from "../../platform/sys.ts";
-import {
-  storageGetSetting,
-  storageListSettingKeys,
-  storageRemoveSetting,
-  storageRequestPersistence,
-  storageSetSetting,
-} from "../../platform/ports/storage_port.ts";
-import { ComParser, qAtof } from "../../util/tokenize.ts";
-import { conDPrintf, conPrintf, conWarning } from "../../console/print.ts";
-import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
-import { prEdictNum, progsDeps } from "../../vm/progs.ts";
-import {
-  edClearEdict,
-  edDestroySlot,
-  edParseEdictFromParser,
-  edParseGlobalsFromParser,
-  edResetEdict,
-  edWrite,
-  edWriteGlobals,
-  nomonsters,
-} from "../../vm/edict.ts";
+import { storageGetSetting } from "../../platform/ports/storage_port.ts";
+import { conPrintf, conWarning } from "../../console/print.ts";
+import { progsDeps } from "../../vm/progs.ts";
+import { nomonsters } from "../../vm/edict.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
-import { svSpawnServer } from "../../server/spawn.ts";
-import { NUM_SPAWN_PARMS, sv, svs } from "../../server/state.ts";
+import { NUM_SPAWN_PARMS } from "../../server/state.ts";
 import { clientHostState } from "../client_port.ts";
-import { svLinkEdict } from "../../server/world.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import { comGameDirArgs } from "../../console/args.ts";
 import { comArgsState } from "../../console/args_state.ts";
-import { localClient } from "../local_player.ts";
 import { localServerForward, localServerLink } from "../local_server.ts";
-import { serverSkill } from "../../vm/progs_state.ts";
 import {
   type CmdExecutionContext,
   srcCommand,
 } from "../../console/cmd_state.ts";
 import {
-  AUTOSAVE_SLOT,
   SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
 } from "../../platform/save_names.ts";
 import { hostDedicated, hostSpawnInWorker } from "./local_view.ts";
 import { hostReconnectF } from "./connect_commands.ts";
-import { hostServerCmds, type SaveToLoad } from "./deps.ts";
-
-/** Ironwail host.c Host_CheckAutosave's save folder */
-const AUTOSAVE_DIR = "autosave/";
-
-// Web-only (the C writes files): saves live in localStorage, which Safari may
-// evict for sites that aren't installed. Ask for persistent storage once, after
-// the first user-initiated save, never at boot (some browsers prompt).
-function hostRequestPersistentStorage() {
-  storageRequestPersistence((granted) =>
-    conDPrintf(
-      "Persistent storage %s.\n",
-      granted === true ? "granted" : "denied",
-    )
-  );
-}
-
-/**
- * Writes a SAVEGAME_COMMENT_LENGTH character comment describing the current game
- * @see WinQuake/host_cmd.c Host_SavegameComment
- */
-function hostSavegameComment() {
-  // Build comment: levelname padded to 22 chars, then kills:xxx/xxx.
-  // QuakeSpasm/Ironwail: fall back to the map name when the level has no
-  // message (cl.mapname there; saving needs a local server, so sv.name is
-  // the same map), and turn CRs and LFs into spaces: a level name with a
-  // newline (autumn_sp) would otherwise break the line-based save file.
-  // With no client, cl's zeroed fields. localClient(): the client may run
-  // on another thread than this server (docs/design/server-worker.md).
-  const local = localClient();
-  let text = local.levelName !== "" ? local.levelName : sv.name;
-  text = text.substring(0, 22).replace(/[\r\n]/g, " ");
-  while (text.length < 22) text += " ";
-
-  const monsters = local.killedMonsters;
-  const totalmonsters = local.totalMonsters;
-  const kills = "kills:" + String(monsters).padStart(3, " ") +
-    "/" + String(totalmonsters).padStart(3, " ");
-  text += kills;
-
-  // Pad to SAVEGAME_COMMENT_LENGTH
-  while (text.length < SAVEGAME_COMMENT_LENGTH) text += " ";
-  text = text.substring(0, SAVEGAME_COMMENT_LENGTH);
-
-  // convert spaces to _ (original C format)
-  return text.replace(/ /g, "_");
-}
+import { hostServerCmds } from "./deps.ts";
 
 /** save's page half: a server in a Worker saves, else this thread's does. */
 export function hostSavegameF(ctx: CmdExecutionContext) {
   if (ctx.source !== srcCommand) return;
   if (localServerForward()) return; // web-only: a server in a Worker
   hostServerCmds.savegame(ctx);
-}
-
-/** @see WinQuake/host_cmd.c Host_Savegame_f */
-export function svSavegameF() {
-  const refusal = hostSaveRefusal();
-  if (refusal !== null) {
-    conPrintf(refusal);
-    return;
-  }
-
-  if (cmdArgc() < 2) {
-    conPrintf("save <savename> : save a game\n");
-    return;
-  }
-
-  if (cmdArgv(1).indexOf("..") !== -1) {
-    conPrintf("Relative pathnames are not allowed.\n");
-    return;
-  }
-
-  const dead = hostSaveDeadRefusal();
-  if (dead !== null) {
-    conPrintf(dead);
-    return;
-  }
-
-  // Ironwail: a second argument of 0 (the autosave's) keeps the messages out
-  // of the notify lines. Deviation: the console has no [skipnotify], so they
-  // are developer messages instead.
-  const name = cmdArgv(1);
-  const notify = cmdArgc() < 3 || qAtof(cmdArgv(2)) !== 0;
-  const print = notify ? conPrintf : conDPrintf;
-  const autosave = name.startsWith(AUTOSAVE_DIR);
-
-  print("Saving game to %s...\n", name);
-
-  if (hostStoreSave(name) === false) {
-    conPrintf("ERROR: couldn't save (localStorage full?).\n");
-    return;
-  }
-
-  if (autosave) hostPruneAutosaves(name);
-  sv.lastsave = name;
-  print("done.\n");
-  // an automatic save is not the user's: some browsers prompt
-  if (notify) hostRequestPersistentStorage();
-}
-
-/**
- * hostWriteSave, making room if storage is full: an autosave/ save (but
- * name's own) gives way to any other save
- */
-function hostStoreSave(name: string): boolean {
-  if (hostWriteSave(name)) return true;
-  hostPruneAutosaves(name);
-  return hostWriteSave(name);
-}
-
-// Deviation: browser storage holds a few MB and a save is 100-400 KB, so only
-// one autosave/ save is kept, where Ironwail keeps one per map
-/** Removes every autosave/ save but keep's (not the "autosave" slot) */
-function hostPruneAutosaves(keep: string): void {
-  const prefix = SAVE_STORAGE_PREFIX + AUTOSAVE_DIR;
-  for (const key of storageListSettingKeys()) {
-    if (key.startsWith(prefix) && key !== SAVE_STORAGE_PREFIX + keep) {
-      storageRemoveSetting(key);
-    }
-  }
-}
-
-// The refusals hostSavegameF makes before it looks at its arguments: the
-// message to print, or null if the game can be saved. hostAutoSave shares them.
-function hostSaveRefusal() {
-  if (sv.active === false) return "Not playing a local game.\n";
-
-  // Ironwail: a save made with the monsters removed would carry that into
-  // the loaded game
-  if (sv.nomonsters) return 'Can\'t save when using "nomonsters".\n';
-
-  if (localClient().intermission !== 0) {
-    return "Can't save in intermission.\n";
-  }
-
-  if (svs.maxclients !== 1) return "Can't save multiplayer games.\n";
-
-  return null;
-}
-
-function hostSaveDeadRefusal() {
-  for (let i = 0; i < svs.maxclients; i++) {
-    if (
-      svs.clients[i] != null && svs.clients[i].active &&
-      svs.clients[i].edict!.v.health <= 0
-    ) {
-      return "Can't savegame with a dead player\n";
-    }
-  }
-
-  return null;
-}
-
-// Serializes the game into the slot name. Returns true if it was stored.
-function hostWriteSave(name: string): boolean {
-  const lines: string[] = [];
-
-  lines.push(String(SAVEGAME_VERSION));
-  lines.push(hostSavegameComment());
-
-  for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-    lines.push(String(svs.clients[0].spawnParms[i]));
-  }
-
-  lines.push(String(serverSkill.current));
-  lines.push(sv.name);
-  lines.push(String(sv.time));
-
-  // write the light styles
-  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
-    if (sv.lightstyles[i] != null) {
-      lines.push(sv.lightstyles[i]!); // checked above
-    } else {
-      lines.push("m");
-    }
-  }
-
-  // write globals
-  edWriteGlobals(lines);
-
-  // write all edicts
-  for (let i = 0; i < sv.numEdicts; i++) {
-    edWrite(lines, prEdictNum(i));
-  }
-
-  svSaveParticlePrecaches(lines);
-
-  // Store in persistent settings
-  const saveData = lines.join("\n") + "\n";
-
-  return storageSetSetting(SAVE_STORAGE_PREFIX + name, saveData);
-}
-
-// the server's record of the moment it saved, for the server half
-let autosaveSavedName = "";
-
-let autosaveSavedTime = -1;
-
-/** The game in memory is the live one: the next hostAutoSaveServer writes */
-export function hostAutosaveForget(): void {
-  autosaveSavedName = "";
-  autosaveSavedTime = -1;
-}
-
-/**
- * hostAutoSave's server half, also run by a server in a Worker: "written"
- * when it saved the game into the autosave slot, "same" when the slot
- * already holds this moment (visibilitychange and pagehide both fire), null
- * when the game can't be saved.
- */
-export function hostAutoSaveServer(): "written" | "same" | null {
-  if (sv.active !== true || svs.clients.length === 0) {
-    return null;
-  }
-  if (svs.clients[0].active !== true || svs.clients[0].spawned !== true) {
-    return null;
-  }
-
-  if (hostSaveRefusal() !== null) return null;
-  if (hostSaveDeadRefusal() !== null) return null;
-
-  // visibilitychange and pagehide both fire: don't write the same moment twice
-  if (sv.name === autosaveSavedName && sv.time === autosaveSavedTime) {
-    return "same";
-  }
-
-  if (hostStoreSave(AUTOSAVE_SLOT) !== true) return null;
-  hostRequestPersistentStorage();
-  // if that took the room of the save death would load, load this newer one
-  if (
-    sv.lastsave.startsWith(AUTOSAVE_DIR) &&
-    storageGetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
-  ) sv.lastsave = AUTOSAVE_SLOT;
-
-  autosaveSavedName = sv.name;
-  autosaveSavedTime = sv.time;
-  return "written";
-}
-
-export function svAutoloading(): boolean {
-  return sv.autoloading;
-}
-
-/**
- * Ironwail host_cmd.c Host_InvalidateSave
- * @see Ironwail Quake/host_cmd.c Host_InvalidateSave
- */
-export function svInvalidateSave(name: string): void {
-  if (sv.lastsave === name) sv.lastsave = "";
 }
 
 /**
@@ -479,85 +209,4 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     clhost!.clEstablishConnection("local");
     hostReconnectF();
   }
-}
-
-/** load's server half: spawns the save's map and loads its edicts. */
-export function svLoadSave(save: SaveToLoad): boolean {
-  const { name, mapname, time, spawnParms, lines: allLines } = save;
-  let lineIdx = save.lineIdx;
-
-  svSpawnServer(mapname);
-
-  if (sv.active === false) {
-    conPrintf("Couldn't load map\n");
-    return false;
-  }
-
-  sv.paused = true; // pause until all clients connect
-  sv.loadgame = true;
-
-  // load the light styles
-  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
-    sv.lightstyles[i] = allLines[lineIdx] ?? "";
-    lineIdx++;
-  }
-
-  // load the edicts out of the savegame file. The rest of the file is
-  // parsed as one token stream, as in C, so a } inside a quoted value
-  // doesn't end its block.
-  const parser = new ComParser(allLines.slice(lineIdx).join("\n"));
-  let entnum = -1; // -1 is the globals
-
-  while (parser.next()) {
-    if (parser.token.length === 0) break; // end of file
-    if (parser.token !== "{") {
-      progsDeps.hostError("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
-    }
-
-    if (entnum === -1) {
-      // parse the global vars
-      edParseGlobalsFromParser(parser);
-    } else {
-      // parse an edict. Ironwail clears one the map spawned, the world
-      // too, and unlinks it; id cleared only its fields. One past them is
-      // zeroed whole. Either is live in Miski until an empty block frees it
-      // (edParseEdictFromParser).
-      const ent = prEdictNum(entnum);
-      if (entnum < sv.numEdicts) {
-        edClearEdict(ent);
-      } else {
-        edResetEdict(ent);
-      }
-      edParseEdictFromParser(parser, ent);
-
-      // link it into the bsp tree
-      if (ent.free === false) {
-        svLinkEdict(sv.world, ent, false);
-      }
-    }
-
-    entnum++;
-  }
-
-  svLoadParticlePrecaches(allLines);
-
-  // Ironwail: clear and unlink the edicts the map spawned past the save's
-  // last one, so none is left in the world (id leaves them linked). Past
-  // numEdicts no slot is live in Miski.
-  for (let i = entnum; i < sv.numEdicts; i++) {
-    const ent = prEdictNum(i);
-    edClearEdict(ent);
-    edDestroySlot(ent);
-  }
-
-  sv.numEdicts = entnum;
-  sv.time = time;
-  sv.autosave.time = time;
-  sv.lastsave = name;
-
-  for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-    svs.clients[0].spawnParms[i] = spawnParms[i];
-  }
-
-  return true;
 }

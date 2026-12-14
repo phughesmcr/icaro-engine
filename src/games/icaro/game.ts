@@ -17,7 +17,7 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
-import { hostCheatAllowed } from "../../host/commands/permissions.ts";
+import { hostCheatAllowed } from "../../server/commands/permissions.ts";
 import { pr_checkextension } from "../../vm/builtins/core.ts";
 import {
   prInitBuiltins,

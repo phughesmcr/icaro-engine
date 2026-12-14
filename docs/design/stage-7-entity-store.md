@@ -41,6 +41,11 @@ per-edict buffers on every field load and store, clears an entity in about
 25 ns against 125-800 ns for field-major and columns, and pulls ahead on long
 runs of one edict. So there are no per-field columns.
 
+The spike's gain didn't carry over to the interpreter: indexing the block in
+`exec.ts` was slower than the views, so [PR 3](#the-interpreter-pr-3-shelved) is
+shelved. Row-major is still the block's layout, and each edict's views are
+windows on its row.
+
 ## The Miski pieces
 
 | Name | What Icaro uses it for |
@@ -99,7 +104,7 @@ still read `undefined` and store nothing, as today, except in `getVector`
 | `src/vm/progs.ts` (`Edict`) | PR 1: a window on the block instead of `new ArrayBuffer`, also in `edGrowEdicts`. |
 | `src/vm/progs_state.ts` (`EdictFieldAccessor`) | PR 1a: `getVector` checks its bounds. |
 | `src/vm/edict.ts` (`prInstallProgs`) | These two uses are the globals: no edit. PR 1 changes `prAllocEdicts` and the CSQC world's creation here. |
-| `src/vm/exec.ts` (`STOREP`, `LOAD`) | PR 3: index the block. |
+| `src/vm/exec.ts` (`STOREP`, `LOAD`) | No edit: windows stay. PR 3, which indexed the block, is shelved. |
 | `src/vm/exec_ext.ts` (`OP_STOREF_*` and kin) | No edit: these check their bounds (`bad("field", …)`) and are not the hot path. |
 | `src/vm/pointer.ts` | Stays on the window. QC pointers encode edict and offset, not a block address. |
 | `src/vm/layout.ts` (`MappedFieldAccessor`) | No edit: globals only. |
@@ -128,19 +133,66 @@ own buffer and are unaffected.
 `floats` and `words` on the returned array. `edGrowEdicts` takes later rows of
 the same block, so the server passes `sv.maxEdicts`. The CSQC load calls
 `prAllocEdicts(1, entityfields, MAX_EDICTS)` where it pushes `new Edict(0, …)`
-today (`edict.ts`). The interpreter reads the block from the array
-`prExecuteProgram` already holds, so there is no new global.
+today (`edict.ts`). The interpreter reads each edict's views, which are windows on the block.
 
 A `new Edict(i, entityfields)` on its own keeps a private buffer and stays
 outside any table: a test that builds a table uses `prAllocEdicts`.
 `tools/bench/qcvm_bench.js` needs no edit, nor does a test whose table stays
 within its `count`. In PR 1 a record grown past the block's capacity, which
-only a test's table can be, keeps a buffer of its own; PR 3, which indexes the
-block, needs such a test to pass a capacity. Miski's smallest
+only a test's table can be, keeps a buffer of its own. Miski's smallest
 world is 8 slots (`MIN_WORLD_CAPACITY`), so the world and block take
 `max(capacity, 8)` for the smaller test tables.
 
-### The interpreter (PR 3)
+### The interpreter (PR 3, shelved)
+
+**Shelved on 2026-12-14.** The interpreter keeps each edict's views. Indexing
+the block was slower, not faster, so the bounds table below didn't ship. The
+branch was kept locally for reference (`74bca80`) and was never opened.
+
+`deno task bench-ab qcvm --ref bb47f70` ran on an Apple M4 Pro with Deno 2.9.9,
+the spike's machine and runtime. `bb47f70` was PR 2's head, so only PR 3
+differed. Medians of `run_ms` over 5 rounds, [min..max]:
+
+| Program | PR 2 | PR 3 | Delta |
+| --- | --- | --- | --- |
+| math | 2.681 [2.625..2.717] | 2.849 [2.785..3.019] | +6.3% |
+| fields | 3.62 [3.568..3.686] | 4.047 [3.958..4.17] | +11.8% |
+| calls | 3.575 [3.498..3.852] | 3.668 [3.607..3.715] | +2.6% |
+| strings | 3.151 [3.08..3.395] | 3.305 [3.238..3.456] | +4.9% |
+| builtins | 3.775 [3.639..3.806] | 3.845 [3.763..3.98] | +1.9% |
+
+- **A/A control:** `bb47f70` against itself, 5 rounds, was flat, from -2.5% to
+  0.0%.
+- **Variants,** 3 rounds each, fields / math. None reached PR 2:
+  - `Math.imul(n, W)`: +14.0% / +3.7%.
+  - Scalar loads unchecked: +11.1% / +4.2%.
+  - One holder object in place of three locals: +13.5% / +2.6%.
+  - Every field opcode unchecked, an unsafe upper bound: +2.2% / +2.9%, with
+    calls, strings and builtins still +4-5%.
+- **Deopts:** `--trace-deopt` showed the same deopts in `prRun` as PR 2's.
+
+So the table's checks cost about 9% on fields, and indexing the block was no
+faster than the views even without them. The [spike](../wiki/perf.md#quakec-field-layout)
+measured loads and stores alone, with no bounds checks, outside the
+interpreter's loop. That gain didn't reproduce in `exec.ts` on Deno. Desktop
+Chrome wasn't measured. A loop-wide cost of about 3% in the unchecked variant
+wasn't diagnosed.
+
+**Later PRs.** None of them assumed PR 3:
+- PR 2a, 4 and 5 don't touch the interpreter's field opcodes.
+- What reads the block whole (`diffInto`, `save`, a `SnapshotRing`) sees the
+  interpreter's stores, because a window's store is a store to the block.
+- PR 4's handles and handlers reach fields through the `Edict` record, as
+  QuakeC's builtins do.
+
+What changes is that the block's speed case is gone. Its reasons are now
+whole-table work: one allocation per map, a clear without a per-edict buffer,
+and the diffs and snapshots.
+
+FTE's `OP_LOAD_I` and `OP_LOAD_P` gave an uncaught `TypeError` on a bad edict.
+That is fixed on the views path, apart from PR 3 (#1212).
+
+The design as it was, for reference:
 
 PR 3 indexes `ints[n * words + ofs]` in `exec.ts` only, where the
 benchmark's gain is. Without the window's bounds a bad edict or offset would
@@ -176,7 +228,7 @@ One rule keeps both in step: **a slot is live in Miski exactly when it is below
 | `edFree` | Its field writes and `freetime` as now, then `destroy` if the handle is active. The row is kept, so a freed edict reads as in C. |
 | A load over an edict: `edClearEdict`, or `reset()` at or past `numEdicts` | `clearSlot` if live, else `createAt`. |
 | A load's `{ }` block | Mark free and `destroy`, without `edFree`'s field writes. |
-| A load's tail, when the save has fewer edicts (`host/commands/save.ts`) | As today `edClearEdict` leaves `free` false and `numEdicts` drops; `destroy` the slot if live. |
+| A load's tail, when the save has fewer edicts (`server/commands/save.ts`) | As today `edClearEdict` leaves `free` false and `numEdicts` drops; `destroy` the slot if live. |
 
 The veto is `edAlloc`'s delay. It returns `false` at or above `numEdicts`,
 whatever the edict says, and below it `true` for a free edict where
@@ -244,7 +296,11 @@ cvar (`Quake/host.c:790` at `4c0c55f`; QSS's default is 15000). CSQC reads the
 same cvar, when it loads `csprogs.dat`. After stage 4 the page reads its own
 copy: the [server Worker](server-worker.md) mirrors cvars both ways. A second
 cvar of the same name would be overwritten by that mirror. PR 2a registers
-`max_edicts` on a page that runs no server too.
+`max_edicts` on a page that runs no server too: the cvar moved from
+`server_init.ts` to `edict.ts`, registered in `prInit`, and `edMaxEdicts()`
+clamps it for both tables. The tables CSQC keys by the server's entity number
+(`client/csqc/net.ts`, `delta.ts`) keep `MAX_EDICTS`, since a server may send
+numbers up to its own limit.
 
 ## Iteration and spawning mid-loop
 
@@ -443,8 +499,8 @@ With neither a word nor an id, `edCallThink` still calls `prExecuteProgram(0)`,
 so the "NULL function" `Host_Error` stays.
 
 `Edict.clearFields()` clears the ids, which covers `edClearEdict`, the parser
-and `Host_Spawn`'s direct call (`host/commands/signon.ts`); `edFree` and `Edict.reset` clear
-them too.
+and `Host_Spawn`'s direct call (`server/commands/signon.ts`); `edFree` and
+`Edict.reset` clear them too.
 
 ### Saves
 
@@ -567,13 +623,13 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   dep cache's hash doesn't cover `deno.lock`, so beta.6 stayed prebundled after
   the pin moved, and the server Worker failed with `world.initSync is not a
   function`.
-- **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test: a `csprogs.dat`
-  load takes `max_edicts` rows.
-- **PR 3, the interpreter indexes the block** (mechanical): `exec.ts`. Same
-  outcomes, count and checksums. Tests: each row of the interpreter table, at
-  offsets -1, `W - 1` and `W` and an edict past the table. Report
-  `tools/bench/qcvm_bench.js` before and after: PR 1125's figures had no bounds
-  checks.
+- **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test in the
+  `pr_qcvm` test file: a `csprogs.dat` load takes `max_edicts` rows, clamped to
+  256 and 32000, and `edAlloc` stops at the limit.
+- **PR 3, the interpreter indexes the block: shelved.** `qcvm_bench` was 12%
+  slower on fields and 6% on math, and no variant reached PR 2
+  ([figures](#the-interpreter-pr-3-shelved)). FTE's `OP_LOAD_I` and `OP_LOAD_P`
+  bad-edict error, which PR 3 found, is fixed on its own (#1212).
 - **PR 4, game API and `trigger_ts_print`** (behaviour): handlers, spawn hook,
   dispatch, `.sav` keys, `games/icaro`. Tests in
   `tests/games/icaro/icaro_game_test.ts`: spawn, touch by a client's move,

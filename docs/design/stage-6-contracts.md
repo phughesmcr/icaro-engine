@@ -66,20 +66,26 @@ world walk does:
 - notes that sky was seen, for the next frame's skyroom;
 - culls brush and alias entities.
 
-The backend receives `surfaceVisible`, one byte per surface, set from the PVS as
-`rSetWorldBatchVisibility` does today (`world_meshes.ts:770`), plus the water
-and sky surface index lists. In WebXR the walk needs the headset: the front-end fills
-the view record, then `Scene.readHeadPose` gives this frame's eye frusta for
-culling and the head origin for the next frame's leaf, as `rSetupXRFrustum`
-(`frustum.ts:96`) and `rBeginView` (`scene_passes.ts:312`) do now.
+The backend receives `surfaceVisible`, one byte per surface, set from the PVS:
+a surface is visible when a marked leaf holds it, the rule
+`rSetWorldBatchVisibility` (`world_meshes.ts`) applied to each surface's leaves
+before PR 3. It also receives the water and sky surface index lists. In WebXR
+the walk needs the headset: the front-end fills the view record, then
+`Scene.readHeadPose` gives this frame's eye frusta for culling and the head
+origin for the next frame's leaf. Since PR 3 `frontend/view_frustum.ts`
+`viewSetupXRFrusta` culls with them; `rBeginView` (`scene_passes.ts`) still
+reads the head origin from the driver until PR 5 moves it.
 
 ### Handles and lifetimes
 
 A handle is a non-negative integer; `-1` is none. The backend never reuses a
 handle, so a late load for a freed one (an external image fetched after
 `modClearAll`) finds nothing and is dropped; tables that store handles are
-`Int32Array`s. Creating and disposing may allocate. Drawing does not, except on first use: a new entity `key`, or a new or
-resized render target.
+`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`); until
+`createAliasMesh` takes the front-end's streams (PR 4), a pose's template is
+built the first time it is drawn, as before handles. Creating and disposing
+may allocate. Drawing does not, except on first use: a new entity `key`, or a
+new or resized render target.
 
 ```ts
 export interface TextureDesc {
@@ -174,7 +180,9 @@ export interface SceneResources {
   (`skyLoadSkyBoxFaces`, `sky.ts:80`), orders them by `cubemapOrder`, and
   calls `createCubeTexture` then `setSkyBox`. A stale load is dropped as
   today.
-- **Disposal**: `disposeTexture` and `disposeMesh` at model clear; `clearWorld`
+- **Disposal**: `disposeTexture` at model clear. `disposeMesh` has no caller
+  yet: model clear keeps alias models (their meshes live as long as the
+  page), so it is there for a later unload of a model. `clearWorld`
   on leaving a map, which also empties the backend's per-instance cache;
   `Scene.dispose` frees everything left. `Renderer.shutdown` is a no-op today
   (`renderer.ts:157-160`), so this adds a call and no pixels.
@@ -406,7 +414,9 @@ export interface Scene {
    * WebXR: poses the rig from tables.view, then writes this frame's eye frusta
    * and the head origin they give, which the next frame's view leaf uses.
    * frusta: per eye, 4 planes of normal x, y, z and dist, in world units (32
-   * floats for 2 eyes). origin: 3 floats. Returns the eye count, 0 outside XR.
+   * floats for 2 eyes). origin: 3 floats. Returns the eye count: -1 outside
+   * XR, 0 in XR before the first pose (cull nothing). PR 3 changed this from
+   * "0 outside XR": outside XR the view's own frustum culls.
    */
   readHeadPose(origin: Float32Array, frusta: Float32Array): number;
   dispose(): void;
@@ -777,14 +787,16 @@ read old state for what has not moved.
 | -- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | 1  | The port's first piece, with `ParticlePools`; particles split, `part_*` to `fx/`, `ParticleSink` off the renderer                      | `deno task ci`; `icaro-browser-check`: rocket trail, rain, a two-view frame                                    |
 | 2  | Texture and mesh handles: `model_upload.ts` split, `GpuTexture` gone                                                                | tests for handle disposal; browser check: external textures, a level change                                    |
-| 3  | World: visibility and lightmap building to the front-end, `WorldDesc` (`world_surfaces.ts`), XR culling from `readHeadPose`                  | tests that visibility matches today's on E1M1; browser: water, skybox, stains; WebXR if a headset is available |
+| 3a | World visibility to the front-end: leaf marking, fat PVS, the walk and its chains, `surfaceVisible`; frustum culling; XR culling from `readHeadPose` | tests that visibility matches today's on E1M1, lq_e1m1 and a synthetic map; browser: water, skybox, mirrors |
+| 3b | World lightmap building and dynamic light marking to the front-end (`lightmap.ts`, `dynamic_light.ts` split)                           | tests of the built texels; browser: stains, dynamic lights, `.lit` colour                                      |
+| 3c | `WorldDesc` and `loadWorld` (`world_surfaces.ts` `glBuildLightmaps`, `world_meshes.ts`); sky seen                                    | tests of the descriptor; browser: a level change, water, skybox                                                |
 | 4  | Instances: alias, sprite and brush (`mesh.ts`), skins, lerp, viewmodel, render keys                                                 | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
 | 5  | Passes: `scene_passes.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
 | 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 
 Every file in `src/render/` that imports `sim/model/`, `client/` or
 `render/bound.ts` today, plus `csqc_skin.ts`, is listed once, under the PR that leaves
-it on one side. "Split" files put their Quake half in the front-end (or `fx/`)
+it on one side (PR 3's files across 3a, 3b and 3c). "Split" files put their Quake half in the front-end (or `fx/`)
 and their three.js half in the backend; an earlier PR may already take a part.
 
 | PR | To the front-end or `fx/` | Split                                                                                                                                                               | Stays in the backend, reads the port only                                              |

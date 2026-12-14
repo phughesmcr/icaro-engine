@@ -7,7 +7,7 @@ client QuakeC is on [quakec](quakec.md).
 ## In the code
 
 - `src/client/`: `connection.ts`, `input.ts`, `view/` (the view and chase camera)
-  and `predict/prediction.ts`; QuakeWorld's `src/sim/pmove.ts`.
+  and `predict/prediction.ts`; QuakeWorld's `src/sim/pmove/pmove.ts`.
 - `src/client/net/`: demos, downloads and `parse/` (the server's messages).
 - `src/console/keys/`, `src/host/client_port.ts`, `src/ui/screen/`.
 - `src/games/quake/` (status bars, HUD), `src/games/shared/`
@@ -20,7 +20,7 @@ client QuakeC is on [quakec](quakec.md).
 QuakeSpasm's and Ironwail's additions; the modern HUD and menus are
 Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
 
-`src/sim/pmove.ts` keeps no move state between calls: each caller owns a
+`src/sim/pmove/pmove.ts` keeps no move state between calls: each caller owns a
 `PlayerMove` (`createPlayerMove`) and passes it to each call, which binds it
 for its length. `playerMove` also takes the caller's `Movevars`
 (`createMovevars`); the trace and contents entry points read none and keep

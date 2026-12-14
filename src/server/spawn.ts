@@ -13,9 +13,7 @@ import {
   ENTALPHA_DEFAULT,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
-  MAX_EDICTS,
   MAX_MODELS,
-  MIN_EDICTS,
   SOLID_BSP,
 } from "../sim/limits.ts";
 import {
@@ -39,6 +37,7 @@ import { modForName } from "../sim/model/load.ts";
 import {
   edClearEdict,
   edLoadFromFile,
+  edMaxEdicts,
   edNewString,
   nomonsters,
   prAllocEdicts,
@@ -60,12 +59,7 @@ import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
 import { svModelIndex } from "./precache.ts";
 import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";
 import { svResetPlayerModel } from "./entity_send.ts";
-import {
-  localmodels,
-  max_edicts,
-  svMainDeps,
-  svPlayerModel,
-} from "./server_init.ts";
+import { localmodels, svMainDeps, svPlayerModel } from "./server_init.ts";
 import { svSendServerinfo, svSnapshotMovevars } from "./signon.ts";
 import { svSendReconnect } from "./client_drop.ts";
 
@@ -203,10 +197,7 @@ export function svSpawnServer(server: string): void {
   }
 
   // allocate server memory
-  sv.maxEdicts = Math.min(
-    Math.max(MIN_EDICTS, max_edicts.value | 0),
-    MAX_EDICTS,
-  ); //johnfitz -- max_edicts cvar
+  sv.maxEdicts = edMaxEdicts(); //johnfitz -- max_edicts cvar
 
   // Allocate edicts array using entityfields from loaded progs. As in C the
   // field data is one block of sv.maxEdicts rows, but only the first
