@@ -262,6 +262,8 @@ async function initClient() {
   msg.maxsize = 65536;
   C.msg = msg;
   msgState.netMessage = msg;
+  // a particle or a centerprint in the stream calls up through these
+  (await import("../../src/wire/client_calls.ts")).wireClientCalls();
   C.pred.clInitPrediction(); // cvars and the pmove box hull
 }
 

@@ -98,6 +98,9 @@ AGENTS.md's layout rules are updated in the same PR.
 
 ## Stage 2: explicit wiring (mechanical)
 
+Complete; the status and the merged PRs are in
+[codebase](../wiki/codebase.md#wiring).
+
 Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md). The aim:
 
 - Each app gets one `compose.ts` that builds its systems and passes them in.

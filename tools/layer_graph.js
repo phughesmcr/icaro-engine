@@ -1,5 +1,7 @@
-// Measures the import graph of src/ and apps/ against the
-// layer plan in docs/archive/architecture-plan-2026-11.md (step 1, "Checker and ratchet").
+// Measures the import graph of src/ and apps/ against the layers in
+// docs/architecture-plan.md ("Target") and, inside the engine,
+// docs/design/stage-2-wiring.md ("Back-edges"). The checker began as step 1 of
+// docs/archive/architecture-plan-2026-11.md.
 // Web-only tooling, no C source.
 //
 // Layers, lowest first: platform, core, then render (the three.js renderer)
@@ -831,10 +833,11 @@ export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
   for (const [k, v] of now) {
     if (base.has(k)) continue;
     problems.push(
-      `New import that breaks the layer rule: ${describe(v)}. Reach the ` +
-        "higher layer through a hook (the *_SetExternals functions, or a " +
-        "driver table) or import from a lower layer instead; see " +
-        "docs/architecture-plan.md. If it can't be avoided yet, record it " +
+      `New import that breaks the layer rule: ${describe(v)}. Inject a ` +
+        "record that the importing module declares and src/wire/ fills, or " +
+        "import from a lower layer instead; see docs/architecture-plan.md " +
+        '("Target") and docs/design/stage-2-wiring.md ("Back-edges"). If it ' +
+        "can't be avoided yet, record it " +
         `with \`${UPDATE_COMMAND}\` and say why in the PR.`,
     );
   }

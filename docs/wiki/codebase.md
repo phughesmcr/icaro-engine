@@ -19,8 +19,9 @@ this page doesn't repeat them.
 
 Stage 2 of the [migration plan](../design/structure-migration-plan.md)
 replaced wiring by import with explicit calls, as
-[stage 2 wiring](../design/stage-2-wiring.md) sets out. Each app that runs the
-engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
+[stage 2 wiring](../design/stage-2-wiring.md) sets out. It is complete:
+#1137, #1139 to #1141, #1143, #1147 to #1149, #1152 and #1156 to #1159. Each
+app that runs the engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
 shared wiring in `src/wire/`. The net, storage, audio
 and host-hidden ports and the userdata and music drivers are installed there
 (`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), the
