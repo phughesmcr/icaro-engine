@@ -38,8 +38,10 @@ How a button or door opens depends on the game. `icaro.help()` says, and
 
 - `icaro.key('escape' | 'up' | 'down' | 'left' | 'right' | 'enter' | ...)`
 - `icaro.menu_rows()`: the open menu as
-  `{ menu, cursor, rows: [{ id, label, kind, value }] }`, or `null`. Covers the
-  main, single player, multiplayer and quit menus, Options and its pages.
+  `{ menu, cursor, rows: [{ id, label, kind, value, min, max, caret }] }`, or
+  `null`. Every menu has rows. A slider's `value` is in its cvar's units,
+  between `min` and `max`; a `text` row's `caret` is set while it takes typing;
+  a `pic` row's `value` is its pak path.
 - `icaro.menu(id or label)`: move to that row and press enter.
 
 ## Pixels and RL
