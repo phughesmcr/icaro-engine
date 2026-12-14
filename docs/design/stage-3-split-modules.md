@@ -1,6 +1,10 @@
 # Stage 3: split god modules
 
-Draft, 2026-12-13, against `dev` at `16b1095` (stage 2 PRs 1 to 4 merged). The
+**Done, 2026-12-14:** PRs 1 to 18 of the [sequence](#pr-sequence) are merged. B1, the
+shared nav query, is outside it and stays open. The status and the merged PRs
+are in [codebase](../wiki/codebase.md#split-modules).
+
+Written 2026-12-13 against `dev` at `16b1095` (stage 2 PRs 1 to 4 merged): the
 inventory and PR plan for stage 3 of the
 [migration plan](structure-migration-plan.md), for root cause 4 of the
 [structure review](structure-review-2026-12.md). No code moves with this note.
@@ -229,6 +233,13 @@ starts with that pass. Stage 2 PRs 13 and 14 move `PICFLAG_*` out and cut
 
 41 `let`s; one `cvarRegisterVariable` block from line 712. Which `let`s cross
 jobs isn't mapped; PR 16 starts with that pass.
+
+As built in PR 16: `ui/screen/` has `cvars`, `view_size`, `center_print`,
+`console_height`, `modal`, `crosshair`, `overlays` and `screen`. There is no
+`loading` file:
+`scrBeginLoadingPlaque` calls `scrUpdateScreen` and writes a `let` that it
+reads, so the plaque stays in `screen.ts` rather than make a cycle. `cvars.ts`
+is added to keep the old file's one cvar block whole.
 
 ### What the old `common/` and `draw/` left behind
 
