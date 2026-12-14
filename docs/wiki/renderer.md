@@ -11,7 +11,12 @@ Three.js's `WebGPURenderer` with a WebGL2 fallback. Loading models is on
   `apps/web/src/render_browser.ts`.
 - `src/ui/`: 2D drawing (`canvas.ts`, `text.ts`, `pics.ts`, `primitives.ts`,
   `draw_init.ts`, `draw2d.ts`); `src/fs/wad.ts` and `src/fs/image.ts`.
-- `src/fx/`: scripted particles.
+- `src/fx/`: scripted particles. The legacy particles' pool, spawners and
+  physics are in `src/render/particles/fx_particles.ts`, which has no three.js
+  and moves to `fx/` next; `points.ts` draws them.
+- `src/platform/ports/scene_port.ts`: what the backend draws (stage 6's scene
+  port), so far the particle pools; `src/render/scene_tables.ts` allocates
+  them. The client's particle calls are `src/client/particle_sink.ts`.
 - Tests: `tests/render/`, `tests/ui/`, `tests/fx/`.
 
 ## References
@@ -107,6 +112,7 @@ targets come back blank until the program draws them again, as
 | `BatchedMesh`'s private members in one adapter, checked at `rInit` (`batched_mesh.ts`) | done | #1003 |
 | 2D on the GPU (`Draw2D`): the HUD, menus, console and CSQC 2D builtins as one command list, drawn in an orthographic pass into the game canvas, or in WebXR into a target the HUD quad shows. Step 1, the list, atlas and pass behind `r_draw2d`: done (#1024). Step 2, `r_draw2d` defaults to 1: done (#1027). Step 3, `?scale=`, `r_scale` and `vid_dynres` render the 3D view into a smaller target (Ironwail `r_scale`) and the canvas keeps its size: done (#1029). Step 4, the XR HUD from a render target, the menu pointer surface on the game canvas, and the Canvas 2D overlay, `draw_tint.ts`, `canvas2d.ts` and `r_draw2d` removed: done (#1038). Not checked on a real headset or a real low-end device | done | #1024 |
 | A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
+| The scene port ([stage 6](../design/stage-6-contracts.md#prs-and-gates)). PR 1: the legacy particles stepped once a frame into `ParticlePools` with no three.js, the scripted step out of the draw, `ParticleSink` off the renderer: done. Next: the move of the three-free particle files to `fx/`, then PR 2 (texture and mesh handles), 3 (world), 4 (instances) | in progress | |
 
 Stains follow FTEQW, because Quakespasm-Spiked compiles them out. They are off
 by default (`r_stains 0`); `effectinfo.txt`'s stain keys are ignored, as FTE

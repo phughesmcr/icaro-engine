@@ -96,6 +96,7 @@ import type { DrawVid } from "../ui/canvas.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_port.ts";
 import type { ClientGame } from "../game-api/game_module.ts";
 import type { Renderer } from "../platform/ports/render_port.ts";
+import type { ParticleSink } from "../client/particle_sink.ts";
 
 function noop() {}
 
@@ -108,6 +109,8 @@ export interface ClientPlatform {
   vid?: DrawVid;
   /** The Renderer port, or null for a host that draws nothing */
   renderer?: Renderer | null;
+  /** fx/'s particle effects, or null for a host that spawns none */
+  particles?: ParticleSink | null;
   /** The game's client half */
   game?: ClientGame | null;
   /** vid_state.ts d8to24table, once vidInit has filled it */
@@ -159,11 +162,13 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   const rtcLobbyServerShutdown = platform.rtcLobbyServerShutdown ?? noop;
   const autosave = platform.autosave ?? null;
   const renderer = platform.renderer ?? null;
+  const particles = platform.particles ?? null;
   const game = platform.game ?? null;
 
   // The client's frame and world, bound once; the renderer reads them every
   // frame (2.1, 2.2). Sound reads the listener (2.4).
   clState.clRenderer = renderer;
+  clState.clParticleSink = particles;
   if (renderer !== null) renderer.bind(clFrame, clWorld);
   sSetListener(clListener);
 
