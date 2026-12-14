@@ -1,16 +1,26 @@
 # Sound
 
-Starting and placing sounds, loading samples, the mix (a Web Audio graph in
-place of `snd_mix.c`) and music from files.
+Starting and placing sounds, loading samples, the mix (an output port, with a
+Web Audio graph behind it in place of `snd_mix.c`) and music from files.
 
 ## In the code
 
-- `src/audio/`: `output.ts` (channels, cvars, the mix graph),
-  `sample_cache.ts` (loading), `umx.ts`, `waterfx_worklet.ts`;
-  `stream.ts` and its worklet, and `reverb.ts` (a client program's
-  queued audio and reverbs).
-- `src/platform/browser/audio/`: `cd_audio.ts` (music), `bgm_tracker.ts` and
-  its worklet (trackers, through libopenmpt).
+- `src/platform/ports/audio_device.ts`: the output port. `AudioDevice` has a
+  voice per channel, the master gain, the underwater filter, the rumble levels,
+  a client program's stream and reverbs, and the clock; `AudioOutput` opens one
+  and decodes compressed files. A host that passes none (headless, the
+  dedicated server) has no sound and makes no `AudioContext`.
+- `src/audio/`: the mixer, against the port only: `output.ts` (channels,
+  cvars, spatialising), `sample_cache.ts` (loading), `umx.ts`; `stream.ts` and
+  `reverb.ts` (a client program's queued audio and reverbs: the checks, the
+  conversion and the impulse responses). The two AudioWorklet processors,
+  `waterfx_worklet.ts` and `stream_worklet.ts`, still live here until a
+  mechanical PR moves them to `platform/browser/audio/`.
+- `src/platform/browser/audio/`: `web_audio_device.ts` (the device on Web
+  Audio: voices, master gain, underwater filter, levels, decoding),
+  `web_audio_stream.ts` and `web_audio_reverb.ts` (their graphs),
+  `cd_audio.ts` (music, on the device's context), `bgm_tracker.ts` and its
+  worklet (trackers, through libopenmpt).
 - Tests: `tests/audio/`, `tests/platform/browser/audio/`.
 
 ## References
@@ -47,6 +57,7 @@ codecs; the underwater filter as Ironwail's.
 | --- | --- | --- |
 | Listen to the underwater filter and the music formats on real hardware | later | |
 | Rename `cd_audio.ts` in a mechanical PR | later | |
+| Move `waterfx_worklet.ts` and `stream_worklet.ts` (and their tests) to `platform/browser/audio/` in a mechanical PR | later | |
 
 ## Decisions
 
@@ -56,4 +67,5 @@ codecs; the underwater filter as Ironwail's.
 ## Design notes
 
 `SoundListener`, which the client owns:
-[engine-interfaces](../design/engine-interfaces.md) §2.4.
+[engine-interfaces](../design/engine-interfaces.md) §2.4. The output port:
+[stage 6 contracts](../design/stage-6-contracts.md#audio).

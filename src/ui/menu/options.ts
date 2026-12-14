@@ -46,9 +46,9 @@ import {
   type MenuScreen,
   menuState,
   mOnOff,
-  mPercent,
   mRow,
   mScreen,
+  mSliderRow,
   setKeyDest,
 } from "./menu_state.ts";
 import { mMenuTouchF } from "./touch.ts";
@@ -166,6 +166,11 @@ interface OptionsRow {
   readonly on?: () => boolean;
   /** a slider's position, 0 to 1 (mDrawSlider clamps it) */
   readonly slider?: () => number;
+  /**
+   * a slider's ends, in its cvar's units (mSliderRow): the value at 0 and
+   * at 1
+   */
+  readonly ends?: readonly [number, number];
 }
 
 const optionsRows: readonly OptionsRow[] = [
@@ -181,26 +186,31 @@ const optionsRows: readonly OptionsRow[] = [
     id: "options.screen_size",
     label: "           Screen size",
     slider: () => (scr_viewsize.value - 30) / (120 - 30),
+    ends: [30, 120],
   },
   {
     id: "options.brightness",
     label: "            Brightness",
     slider: () => (1.0 - v_gamma.value) / 0.5,
+    ends: [1, 0.5],
   },
   {
     id: "options.mouse_speed",
     label: "           Mouse Speed",
     slider: () => (sensitivity.value - 1) / 10,
+    ends: [1, 11],
   },
   {
     id: "options.music_volume",
     label: "       CD Music Volume",
     slider: () => bgmvolume.value,
+    ends: [0, 1],
   },
   {
     id: "options.sound_volume",
     label: "          Sound Volume",
     slider: () => volume.value,
+    ends: [0, 1],
   },
   {
     id: "options.always_run",
@@ -372,8 +382,14 @@ function mOptionsSetSlider(item: number, r: number) {
 }
 
 function mOptionsRow(row: OptionsRow) {
-  if (row.slider !== undefined) {
-    return mRow(row.id, row.label, "slider", mPercent(row.slider()));
+  if (row.slider !== undefined && row.ends !== undefined) {
+    return mSliderRow(
+      row.id,
+      row.label,
+      row.slider(),
+      row.ends[0],
+      row.ends[1],
+    );
   }
   if (row.on !== undefined) {
     return mRow(row.id, row.label, "toggle", mOnOff(row.on()));
@@ -413,9 +429,11 @@ export function mMenuVideoF(): void {
   menuState.mEntersound = true;
 }
 
+const VIDEO_NOTE = "Video settings not available in browser";
+
 /** @see WinQuake/menu.c M_Video_Draw */
 function mVideoDraw() {
-  mPrint(16, 32, "Video settings not available in browser");
+  mPrint(16, 32, VIDEO_NOTE);
 }
 
 /** @see WinQuake/menu.c M_Video_Key */
@@ -428,4 +446,5 @@ function mVideoKey(key: number) {
 export const videoScreen: MenuScreen = mScreen({
   draw: mVideoDraw,
   key: mVideoKey,
+  rows: () => [mRow("video.note", VIDEO_NOTE)],
 });

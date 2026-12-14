@@ -19,9 +19,9 @@ import {
   m_touch,
   menuState,
   mOnOff,
-  mPercent,
   mRow,
   mScreen,
+  mSliderRow,
   setKeyDest,
 } from "./menu_state.ts";
 import { menuGame } from "./game.ts";
@@ -340,11 +340,12 @@ function mTouchTouch(vx: number, i: number) {
 function mTouchMenuRow(item: TouchItem) {
   const id = "touch." + (item.id ?? item.cvar.replace(/^touch_/, ""));
   if (mTouchItemIsSlider(item)) {
-    return mRow(
+    return mSliderRow(
       id,
       item.label,
-      "slider",
-      mPercent(mTouchItemFraction(item)),
+      mTouchItemFraction(item),
+      item.min,
+      item.max,
     );
   }
   if (item.names !== undefined) {

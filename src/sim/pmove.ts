@@ -118,8 +118,33 @@ const _unroundPoint = new Float32Array(3);
 const _pmSpectatorWishvel = new Float32Array(3);
 const _pmSpectatorWishdir = new Float32Array(3);
 
-// Movement variables (sent from server, used for physics)
-export const movevars = {
+/**
+ * Movement variables (sent from server, used for physics); each side owns
+ * one, from createMovevars
+ * @see QW/client/pmove.h movevars_t
+ */
+export interface Movevars {
+  gravity: number;
+  stopspeed: number;
+  maxspeed: number;
+  spectatormaxspeed: number;
+  accelerate: number;
+  airaccelerate: number;
+  wateraccelerate: number;
+  friction: number;
+  waterfriction: number;
+  entgravity: number;
+  edgefriction: number;
+  maxvelocity: number;
+  altnoclip: number;
+  gameplayfix: number;
+  bunnyspeedcap: number;
+  rollangle: number;
+  rollspeed: number;
+}
+
+/** Movevars at QW's and WinQuake's defaults, for one side to own */
+export const createMovevars = (): Movevars => ({
   gravity: 800,
   stopspeed: 100,
   maxspeed: 320,
@@ -144,7 +169,7 @@ export const movevars = {
   bunnyspeedcap: 0, // pm_bunnyspeedcap (physics.ts); 0 is off
   rollangle: 2, // cl_rollangle (view.c), read by V_CalcRoll in SV_ClientThink
   rollspeed: 200, // cl_rollspeed (view.c)
-};
+});
 
 // Movetypes understood by the NetQuake-physics mode (server.h values)
 export const PM_MOVETYPE_WALK = 3;
@@ -226,6 +251,30 @@ export interface PmUsercmd {
 }
 
 /**
+ * The categorize results a move keeps from one call to the next: QW
+ * pmove.c's file statics, which each PlayerMove now owns
+ * @see QW/client/pmove.c onground
+ */
+interface PmWork {
+  /**
+   * -1 = in air, >= 0 = entity index we're standing on
+   * @see QW/client/pmove.c onground
+   */
+  onground: number;
+  /**
+   * 0 = not in water, 1 = feet, 2 = waist, 3 = eyes
+   * @see QW/client/pmove.c waterlevel
+   */
+  waterlevel: number;
+  /** @see QW/client/pmove.c watertype */
+  watertype: number;
+  /** A ladder at the player's feet: not in QW; the NetQuake arms' ladder test */
+  onladder: boolean;
+  /** @see QW/client/pmove.c frametime */
+  frametime: number;
+}
+
+/**
  * QW playermove_t, plus the NetQuake-physics edict state
  * @see QW/client/pmove.h playermove_t
  */
@@ -255,81 +304,130 @@ export interface PlayerMove {
   cmd: PmUsercmd;
   numtouch: number;
   touchindex: number[];
+  work: PmWork;
 }
 
-// Main player move state
-export const pmove: PlayerMove = {
-  sequence: 0,
-
-  // Player state
-  origin: new Float32Array(3),
-  angles: new Float32Array(3),
-  velocity: new Float32Array(3),
-  oldbuttons: 0,
-  waterjumptime: 0,
-  dead: false,
-  spectator: false,
-
-  // NetQuake-physics mode (see pmNQPlayerMove). When true, PlayerMove
-  // runs one NetQuake server frame for the player instead of QW pmove.
-  // These fields carry the edict state NQ keeps between frames:
-  nqphysics: false,
-  movetype: PM_MOVETYPE_WALK,
-  onground: false, // FL_ONGROUND, in and out
-  waterlevel: -1, // ent->v.waterlevel from the last svCheckWater; -1 = unknown
-  watertype: CONTENTS_EMPTY,
-  onladder: false, // as waterlevel, of which it is part
-  entangles: new Float32Array(3), // ent->v.angles from the last svClientThink
-  oldorigin: new Float32Array(3), // ent->v.oldorigin from the last svCheckStuck
-  nqvalid: false, // entangles and oldorigin come from a predicted step
-  movedir: new Float32Array(3), // ent->v.movedir, set by QC checkWaterJump
-  teleporttime: 0, // seconds left of ent->v.teleport_time (teleport back-move lock)
-  punchangle: new Float32Array(3), // ent->v.punchangle
-
-  // World state - physics entities to collide with
-  numphysent: 0,
-  physents: [], // Array of PhysEnt, [0] is world
-
-  // Input command
-  cmd: {
-    msec: 0,
-    angles: new Float32Array(3),
-    forwardmove: 0,
-    sidemove: 0,
-    upmove: 0,
-    buttons: 0,
-  },
-
-  // Results
-  numtouch: 0,
-  touchindex: [],
-};
-
-// Initialize physents array. QW has 32; NQ maps put far more solid
-// entities (monsters) in view, and clSetSolidEntities adds them all.
+// QW has 32 physents; NQ maps put far more solid entities (monsters) in
+// view, and clSetSolidEntities adds them all.
 export const MAX_PHYSENTS = 128;
-for (let i = 0; i < MAX_PHYSENTS; i++) {
-  pmove.physents.push(new PhysEnt());
-  pmove.touchindex.push(0);
+
+/**
+ * A player move state, for one side to own: the client's prediction now,
+ * the server's from stage 5's pmove driver
+ * (docs/design/stage-5-pmove-protocol.md)
+ */
+export function createPlayerMove(): PlayerMove {
+  const pm: PlayerMove = {
+    sequence: 0,
+
+    // Player state
+    origin: new Float32Array(3),
+    angles: new Float32Array(3),
+    velocity: new Float32Array(3),
+    oldbuttons: 0,
+    waterjumptime: 0,
+    dead: false,
+    spectator: false,
+
+    // NetQuake-physics mode (see pmNQPlayerMove). When true, PlayerMove
+    // runs one NetQuake server frame for the player instead of QW pmove.
+    // These fields carry the edict state NQ keeps between frames:
+    nqphysics: false,
+    movetype: PM_MOVETYPE_WALK,
+    onground: false, // FL_ONGROUND, in and out
+    waterlevel: -1, // ent->v.waterlevel from the last svCheckWater; -1 = unknown
+    watertype: CONTENTS_EMPTY,
+    onladder: false, // as waterlevel, of which it is part
+    entangles: new Float32Array(3), // ent->v.angles from the last svClientThink
+    oldorigin: new Float32Array(3), // ent->v.oldorigin from the last svCheckStuck
+    nqvalid: false, // entangles and oldorigin come from a predicted step
+    movedir: new Float32Array(3), // ent->v.movedir, set by QC checkWaterJump
+    teleporttime: 0, // seconds left of ent->v.teleport_time (teleport back-move lock)
+    punchangle: new Float32Array(3), // ent->v.punchangle
+
+    // World state - physics entities to collide with
+    numphysent: 0,
+    physents: [], // Array of PhysEnt, [0] is world
+
+    // Input command
+    cmd: {
+      msec: 0,
+      angles: new Float32Array(3),
+      forwardmove: 0,
+      sidemove: 0,
+      upmove: 0,
+      buttons: 0,
+    },
+
+    // Results
+    numtouch: 0,
+    touchindex: [],
+
+    work: {
+      onground: -1,
+      waterlevel: 0,
+      watertype: CONTENTS_EMPTY,
+      onladder: false,
+      frametime: 0,
+    },
+  };
+  for (let i = 0; i < MAX_PHYSENTS; i++) {
+    pm.physents.push(new PhysEnt());
+    pm.touchindex.push(0);
+  }
+  return pm;
 }
 
-// Module-level state
-let onground = -1; // -1 = in air, >= 0 = entity index we're standing on
-let waterlevel = 0; // 0 = not in water, 1 = feet, 2 = waist, 3 = eyes
+// The move in progress. Each exported function that reads or writes the
+// move state binds its caller's PlayerMove and Movevars here with pmBind on
+// entry, and binds back what was there before on return, so client and
+// server each own their state and never see the other's. Between calls they
+// hold an idle state that no caller owns.
+//
+// Reentrancy: while bound, the code runs only this module and nq_phys.ts
+// (through PM_NQ_MOVER), never QuakeC, a callback or another exported
+// function of this module (the internal calls use the unexported
+// functions), so no second binding can start inside one. Binding back on
+// return would keep a nested call correct anyway.
+let pmove: PlayerMove = createPlayerMove();
+let movevars: Movevars = createMovevars();
+
+// pmove.work, held in module variables while bound, as QW's file statics
+let onground = -1;
+let waterlevel = 0;
 let watertype = CONTENTS_EMPTY;
 let onladder = false;
 let frametime = 0;
+
+/** Stores the bound state's work, then binds state and vars and loads it */
+function pmBind(state: PlayerMove, vars: Movevars): void {
+  const work = pmove.work;
+  work.onground = onground;
+  work.waterlevel = waterlevel;
+  work.watertype = watertype;
+  work.onladder = onladder;
+  work.frametime = frametime;
+  pmove = state;
+  movevars = vars;
+  const next = state.work;
+  onground = next.onground;
+  waterlevel = next.waterlevel;
+  watertype = next.watertype;
+  onladder = next.onladder;
+  frametime = next.frametime;
+}
 
 const forward = new Float32Array(3);
 const right = new Float32Array(3);
 const up = new Float32Array(3);
 
-// Export state accessors
-export function pmGetOnGround(): number {
-  return onground;
+/** The entity index the last move stood on, or -1 in the air */
+export function pmGetOnGround(state: PlayerMove): number {
+  return state.work.onground;
 }
-export function pmGetWaterType(): number {
-  return watertype;
+/** The contents at the last move's feet */
+export function pmGetWaterType(state: PlayerMove): number {
+  return state.work.watertype;
 }
 
 /** a clipnode as the box hull's objects and types.ts DClipNode hold it */
@@ -560,7 +658,7 @@ export function pmHullPointContents(
 }
 
 /** @see QW/client/pmovetst.c PM_PointContents */
-export function pmPointContents(p: Vec3Read): number {
+function pointContents(p: Vec3Read): number {
   if (pmove.numphysent === 0 || pmove.physents[0].model == null) {
     return CONTENTS_EMPTY;
   }
@@ -817,7 +915,7 @@ function insidePhysent(
  * Returns false if the given player position is not valid (in solid)
  * @see QW/client/pmovetst.c PM_TestPlayerPosition
  */
-export function pmTestPlayerPosition(pos: Vec3Read): boolean {
+function testPlayerPosition(pos: Vec3Read): boolean {
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
     if (!brushBlocks(pe.contents)) {
@@ -851,7 +949,7 @@ export function pmTestPlayerPosition(pos: Vec3Read): boolean {
  * Trace player from start to end, returns trace result
  * @see QW/client/pmovetst.c PM_PlayerMove
  */
-export function pmPlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
+function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
   const total = _pmMoveTotal;
   total.allsolid = false;
   total.startsolid = false;
@@ -966,7 +1064,7 @@ function pmTraceCopy(src: PmTrace, dst: PmTrace): void {
  * solid goes through and a probe from inside a brush that never leaves it
  * reports fraction 1; and the merge takes any trace that starts in solid.
  */
-export function pmNQMove(
+function nqTraceMove(
   start: Vec3Read,
   end: Vec3Read,
   nomonsters: boolean,
@@ -1122,7 +1220,7 @@ function pmFlyMove() {
       end[i] = pmove.origin[i] + timeLeft * pmove.velocity[i];
     }
 
-    const trace = pmPlayerMove(pmove.origin, end);
+    const trace = tracePlayerMove(pmove.origin, end);
 
     if (trace.startsolid || trace.allsolid) {
       // entity is trapped in another solid
@@ -1240,7 +1338,7 @@ function pmFriction() {
     start[2] = pmove.origin[2] + playerMins[2];
     stop[2] = start[2] - 34;
 
-    const trace = pmPlayerMove(start, stop);
+    const trace = tracePlayerMove(start, stop);
 
     if (trace.fraction === 1) {
       friction *= 2;
@@ -1368,7 +1466,7 @@ function pmWaterMove() {
   vectorCopy(dest, start);
   start[2] += STEPSIZE + 1;
 
-  const trace = pmPlayerMove(start, dest);
+  const trace = tracePlayerMove(start, dest);
   if (!trace.startsolid && !trace.allsolid) {
     // walked up the step
     vectorCopy(trace.endpos, pmove.origin);
@@ -1398,7 +1496,7 @@ function pmGroundMove() {
   dest[2] = pmove.origin[2];
 
   // first try moving directly to the next spot
-  let trace = pmPlayerMove(pmove.origin, dest);
+  let trace = tracePlayerMove(pmove.origin, dest);
   if (trace.fraction === 1) {
     vectorCopy(trace.endpos, pmove.origin);
     return;
@@ -1425,7 +1523,7 @@ function pmGroundMove() {
   // move up a stair height
   vectorCopy(pmove.origin, dest);
   dest[2] += STEPSIZE;
-  trace = pmPlayerMove(pmove.origin, dest);
+  trace = tracePlayerMove(pmove.origin, dest);
   if (!trace.startsolid && !trace.allsolid) {
     vectorCopy(trace.endpos, pmove.origin);
   }
@@ -1436,7 +1534,7 @@ function pmGroundMove() {
   // press down the stepheight
   vectorCopy(pmove.origin, dest);
   dest[2] -= STEPSIZE;
-  trace = pmPlayerMove(pmove.origin, dest);
+  trace = tracePlayerMove(pmove.origin, dest);
   if (trace.plane.normal[2] < 0.7) {
     // use down move
     vectorCopy(down, pmove.origin);
@@ -1522,7 +1620,7 @@ function pmCatagorizePosition() {
   if (pmove.velocity[2] > 180) {
     onground = -1;
   } else {
-    const tr = pmPlayerMove(pmove.origin, point);
+    const tr = tracePlayerMove(pmove.origin, point);
     if (tr.plane.normal[2] < 0.7) {
       onground = -1; // too steep
     } else {
@@ -1550,17 +1648,17 @@ function pmCatagorizePosition() {
   watertype = CONTENTS_EMPTY;
 
   point[2] = pmove.origin[2] + playerMins[2] + 1;
-  let cont = pmPointContents(point);
+  let cont = pointContents(point);
 
   if (cont <= CONTENTS_WATER) {
     watertype = cont;
     waterlevel = 1;
     point[2] = pmove.origin[2] + (playerMins[2] + playerMaxs[2]) * 0.5;
-    cont = pmPointContents(point);
+    cont = pointContents(point);
     if (cont <= CONTENTS_WATER) {
       waterlevel = 2;
       point[2] = pmove.origin[2] + 22;
-      cont = pmPointContents(point);
+      cont = pointContents(point);
       if (cont <= CONTENTS_WATER) {
         waterlevel = 3;
       }
@@ -1632,13 +1730,13 @@ function checkWaterJump() {
   const spot = _pmWaterjumpSpot;
   vectorMA(pmove.origin, 24, flatforward, spot);
   spot[2] += 8;
-  let cont = pmPointContents(spot);
+  let cont = pointContents(spot);
   if (cont !== CONTENTS_SOLID) {
     return;
   }
 
   spot[2] += 24;
-  cont = pmPointContents(spot);
+  cont = pointContents(spot);
   if (cont !== CONTENTS_EMPTY) {
     return;
   }
@@ -1672,7 +1770,7 @@ function nudgePosition() {
         pmove.origin[0] = base[0] + (sign[x] * 1.0 / 8);
         pmove.origin[1] = base[1] + (sign[y] * 1.0 / 8);
         pmove.origin[2] = base[2] + (sign[z] * 1.0 / 8);
-        if (pmTestPlayerPosition(pmove.origin)) {
+        if (testPlayerPosition(pmove.origin)) {
           return;
         }
       }
@@ -1687,16 +1785,16 @@ function nudgePosition() {
  * along each axis, is out of solid. Leaves pos as it was.
  */
 function clearOfSolid(pos: Float32Array): boolean {
-  if (!pmTestPlayerPosition(pos)) {
+  if (!testPlayerPosition(pos)) {
     return false;
   }
 
   for (let i = 0; i < 3; i++) {
     const at = pos[i];
     pos[i] = at - UNROUND_CLEARANCE;
-    const below = pmTestPlayerPosition(pos);
+    const below = testPlayerPosition(pos);
     pos[i] = at + UNROUND_CLEARANCE;
-    const above = pmTestPlayerPosition(pos);
+    const above = testPlayerPosition(pos);
     pos[i] = at;
     if (!below || !above) {
       return false;
@@ -1716,7 +1814,7 @@ function clearOfSolid(pos: Float32Array): boolean {
  * Deviation: QW's server moves players from the rounded origin too
  * (QW/client/pmove.c NudgePosition), NetQuake's does not.
  */
-export function pmUnroundOrigin(origin: Float32Array): void {
+function unroundOrigin(origin: Float32Array): void {
   for (let i = 0; i < _unroundCandidates.length; i++) {
     const step = _unroundCandidates[i];
     for (let j = 0; j < 3; j++) {
@@ -1861,7 +1959,7 @@ function pmNQUserFriction() {
     return;
   }
 
-  const trace = pmNQMove(start, stop, true);
+  const trace = nqTraceMove(start, stop, true);
 
   nqFriction(
     pmove.velocity,
@@ -2030,7 +2128,7 @@ function pmNQCheckWaterJump() {
     end[i] = start[i] + Math.fround(flat[i] * 24);
   }
 
-  let trace = pmNQMove(start, end, true);
+  let trace = nqTraceMove(start, end, true);
   if (Math.fround(trace.fraction) < 1) {
     // solid at waist
     start[2] = Math.fround(start[2] + playerMaxs[2]) - 8;
@@ -2038,7 +2136,7 @@ function pmNQCheckWaterJump() {
       end[i] = start[i] + Math.fround(flat[i] * 24);
     }
     vectorScale(trace.plane.normal, -50, pmove.movedir);
-    trace = pmNQMove(start, end, true);
+    trace = nqTraceMove(start, end, true);
     if (Math.fround(trace.fraction) === 1) {
       // open at eye level
       pmove.waterjumptime = 2; // FL_WATERJUMP
@@ -2136,12 +2234,12 @@ function ladderAheadOfPlayer(yaw: number): boolean {
   vectorCopy(pmove.origin, ahead);
   ahead[0] += 24 * Math.cos((Math.PI / 180) * yaw);
   ahead[1] += 24 * Math.sin((Math.PI / 180) * yaw);
-  return pmNQMove(pmove.origin, ahead, false).fraction < 1;
+  return nqTraceMove(pmove.origin, ahead, false).fraction < 1;
 }
 
 // SV_PointContents (WinQuake world.c): world hull 0, currents become water
 function pmNQPointContents(p: Vec3Read): number {
-  const cont = pmPointContents(p);
+  const cont = pointContents(p);
   if (cont <= CONTENTS_CURRENT_0 && cont >= CONTENTS_CURRENT_DOWN) {
     return CONTENTS_WATER;
   }
@@ -2154,7 +2252,7 @@ function pmNQPointContents(p: Vec3Read): number {
  */
 function pmNQPushEntity(push: Vec3Read): PmTrace {
   vectorAdd(pmove.origin, push, _nqEnd);
-  const trace = pmNQMove(pmove.origin, _nqEnd, false);
+  const trace = nqTraceMove(pmove.origin, _nqEnd, false);
   vectorCopy(trace.endpos, pmove.origin);
   return trace;
 }
@@ -2166,7 +2264,7 @@ function pmNQPushEntity(push: Vec3Read): PmTrace {
  * is pmTestPlayerPosition here.
  */
 function pmNQCheckStuck() {
-  if (pmTestPlayerPosition(pmove.origin)) {
+  if (testPlayerPosition(pmove.origin)) {
     vectorCopy(pmove.origin, pmove.oldorigin);
     return;
   }
@@ -2174,7 +2272,7 @@ function pmNQCheckStuck() {
   const org = _nqStuckOrg;
   vectorCopy(pmove.origin, org);
   vectorCopy(pmove.oldorigin, pmove.origin);
-  if (pmTestPlayerPosition(pmove.origin)) {
+  if (testPlayerPosition(pmove.origin)) {
     return; // Unstuck.
   }
 
@@ -2184,7 +2282,7 @@ function pmNQCheckStuck() {
         pmove.origin[0] = org[0] + i;
         pmove.origin[1] = org[1] + j;
         pmove.origin[2] = org[2] + z;
-        if (pmTestPlayerPosition(pmove.origin)) {
+        if (testPlayerPosition(pmove.origin)) {
           return; // Unstuck.
         }
       }
@@ -2201,7 +2299,7 @@ function pmNQCheckStuck() {
  */
 const PM_NQ_MOVER: NqMover<null, PmTrace> = {
   trace(_self, start, end) {
-    return pmNQMove(start, end, false);
+    return nqTraceMove(start, end, false);
   },
   push(_self, push) {
     return pmNQPushEntity(push);
@@ -2420,7 +2518,7 @@ function pmNQPlayerMove() {
  * (other players): standing on a BSP physent within one unit, and not
  * moving up fast (the pmCatagorizePosition test).
  */
-export function pmNQCheckGround(
+function nqCheckGround(
   origin: Vec3Read,
   velocity: Vec3Read,
 ): boolean {
@@ -2432,7 +2530,7 @@ export function pmNQCheckGround(
   _nqPoint[1] = origin[1];
   _nqPoint[2] = origin[2] - 1;
 
-  const tr = pmPlayerMove(origin, _nqPoint);
+  const tr = tracePlayerMove(origin, _nqPoint);
   if (tr.fraction === 1 || tr.plane.normal[2] < 0.7) {
     return false;
   }
@@ -2447,7 +2545,7 @@ export function pmNQCheckGround(
  * were contacted during the move.
  * @see QW/client/pmove.c PlayerMove
  */
-export function playerMove(): void {
+function runPlayerMove(): void {
   frametime = pmove.cmd.msec * 0.001;
   pmove.numtouch = 0;
 
@@ -2507,4 +2605,111 @@ export function playerMove(): void {
 /** @see QW/client/pmove.c Pmove_Init */
 export function pmoveInit(): void {
   pmInitBoxHull();
+}
+
+// Entry points: each binds its caller's state for the call (pmBind, above)
+// and binds back the previous one on return. Calls inside this module use
+// the unexported functions they wrap.
+
+/** Runs one move of state with vars (runPlayerMove) */
+export function playerMove(state: PlayerMove, vars: Movevars): void {
+  const prevState = pmove;
+  const prevVars = movevars;
+  pmBind(state, vars);
+  try {
+    runPlayerMove();
+  } finally {
+    pmBind(prevState, prevVars);
+  }
+}
+
+/** Traces the player hull through state's physents (tracePlayerMove) */
+export function pmPlayerMove(
+  state: PlayerMove,
+  start: Vec3Read,
+  end: Vec3Read,
+): PmTrace {
+  const prevState = pmove;
+  const prevVars = movevars;
+  pmBind(state, prevVars);
+  try {
+    return tracePlayerMove(start, end);
+  } finally {
+    pmBind(prevState, prevVars);
+  }
+}
+
+/** NetQuake's trace through state's physents (nqTraceMove) */
+export function pmNQMove(
+  state: PlayerMove,
+  start: Vec3Read,
+  end: Vec3Read,
+  nomonsters: boolean,
+): PmTrace {
+  const prevState = pmove;
+  const prevVars = movevars;
+  pmBind(state, prevVars);
+  try {
+    return nqTraceMove(start, end, nomonsters);
+  } finally {
+    pmBind(prevState, prevVars);
+  }
+}
+
+/** The contents at p over state's physents (pointContents) */
+export function pmPointContents(state: PlayerMove, p: Vec3Read): number {
+  const prevState = pmove;
+  const prevVars = movevars;
+  pmBind(state, prevVars);
+  try {
+    return pointContents(p);
+  } finally {
+    pmBind(prevState, prevVars);
+  }
+}
+
+/** Whether the player hull fits at pos among state's physents */
+export function pmTestPlayerPosition(
+  state: PlayerMove,
+  pos: Vec3Read,
+): boolean {
+  const prevState = pmove;
+  const prevVars = movevars;
+  pmBind(state, prevVars);
+  try {
+    return testPlayerPosition(pos);
+  } finally {
+    pmBind(prevState, prevVars);
+  }
+}
+
+/** Unrounds a wire origin against state's physents (unroundOrigin) */
+export function pmUnroundOrigin(
+  state: PlayerMove,
+  origin: Float32Array,
+): void {
+  const prevState = pmove;
+  const prevVars = movevars;
+  pmBind(state, prevVars);
+  try {
+    unroundOrigin(origin);
+  } finally {
+    pmBind(prevState, prevVars);
+  }
+}
+
+/** FL_ONGROUND's guess over state's physents (nqCheckGround) */
+export function pmNQCheckGround(
+  state: PlayerMove,
+  origin: Vec3Read,
+  velocity: Vec3Read,
+): boolean {
+  const prevState = pmove;
+  const prevVars = movevars;
+  pmBind(state, prevVars);
+  try {
+    return nqCheckGround(origin, velocity);
+  } finally {
+    pmBind(prevState, prevVars);
+  }
 }

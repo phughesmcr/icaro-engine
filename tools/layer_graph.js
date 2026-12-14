@@ -483,6 +483,9 @@ const PER_C_FILE =
   "C #defines it in each .c file, and each port keeps its own copy";
 const PER_GAME =
   "each game's own content and layout; a game imports no other game";
+const PMOVE_BOUND =
+  "pmove.ts binds each caller's own move state under pmove.c's names for " +
+  "the call; the client owns its state under the same names";
 
 /**
  * Module globals that stay declared in more than one src/ file, grouped by
@@ -513,7 +516,15 @@ export const DUPLICATE_GLOBALS = [
   {
     why: IN_WEB,
     names: ["movevars"],
-    files: ["src/sim/pmove.ts", "src/platform/browser/web_input.ts"],
+    files: [
+      "src/client/predict/prediction.ts",
+      "src/platform/browser/web_input.ts",
+    ],
+  },
+  {
+    why: PMOVE_BOUND,
+    names: ["movevars", "pmove"],
+    files: ["src/client/predict/prediction.ts", "src/sim/pmove.ts"],
   },
   {
     why: IN_WEB,
@@ -554,16 +565,16 @@ export const DUPLICATE_GLOBALS = [
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["WATERFX_PROCESSOR_NAME"],
     files: [
-      "src/audio/output.ts",
       "src/audio/waterfx_worklet.ts",
+      "src/platform/browser/audio/web_audio_device.ts",
     ],
   },
   {
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["STREAM_PROCESSOR_NAME"],
     files: [
-      "src/audio/stream.ts",
       "src/audio/stream_worklet.ts",
+      "src/platform/browser/audio/web_audio_stream.ts",
     ],
   },
   {

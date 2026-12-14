@@ -28,9 +28,6 @@ const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;
 // The player's own files: quake.rc execs them, and they are not base content
 const PLAYER_FILES = /^couldn't exec (config|autoexec)\.cfg\n$/;
 
-// Headless has no Web Audio: sInit says so, whatever the base holds
-const HEADLESS_ONLY = /^Failed to initialize Web Audio API/;
-
 const lines = [];
 const sysErrors = [];
 conSetAgentHook((text) => lines.push(text));
@@ -78,8 +75,7 @@ Deno.test("base boot: tiers 1 to 3 load with nothing missing", () => {
   const problems = [];
   for (const line of lines) {
     if (
-      PROBLEM.test(line) === false || HEADLESS_ONLY.test(line) ||
-      PLAYER_FILES.test(line)
+      PROBLEM.test(line) === false || PLAYER_FILES.test(line)
     ) continue;
     problems.push(line);
   }

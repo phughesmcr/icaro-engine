@@ -28,7 +28,11 @@ import {
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { netCanSendMessage } from "../../../src/net/driver.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
-import { K_DOWNARROW, K_ENTER } from "../../../src/platform/key_codes.ts";
+import {
+  K_DOWNARROW,
+  K_ENTER,
+  K_UPARROW,
+} from "../../../src/platform/key_codes.ts";
 import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
@@ -1401,7 +1405,9 @@ export function agentKey(name: string, count: number = 1): string {
 /**
  * Moves the menu cursor to a row and presses enter: the row with that id
  * (agentMenu), else that label, else the first whose label contains it. Only
- * menus with rows (mMenuRows).
+ * menus with rows (mMenuRows). Throws without pressing enter on a row the
+ * cursor can't reach (a status line, a heading, a menu with no cursor row),
+ * with the cursor put back where it was.
  */
 export function agentMenuSelect(label: unknown): string {
   const open = agentMenu();
@@ -1427,13 +1433,27 @@ export function agentMenuSelect(label: unknown): string {
     );
   }
 
-  for (
-    let guard = 0;
-    guard < rows.length && agentMenuState().cursor !== target;
-    guard++
-  ) {
+  // Some rows are only read (a status line, a heading, the credits), and
+  // some menus have no cursor row: press enter only on the row asked for
+  const unreachable = () =>
+    new Error(
+      "the cursor can't reach \"" + rows[target].label + '" (' +
+        agentUIText() + ")",
+    );
+  if (agentMenuState().cursor < 0) throw unreachable();
+  let downs = 0;
+  while (downs < rows.length && agentMenuState().cursor !== target) {
     keyEvent(K_DOWNARROW, true);
     keyEvent(K_DOWNARROW, false);
+    downs++;
+  }
+  if (agentMenuState().cursor !== target) {
+    // put the cursor back where it was: the menus' up undoes their down
+    for (let i = 0; i < downs; i++) {
+      keyEvent(K_UPARROW, true);
+      keyEvent(K_UPARROW, false);
+    }
+    throw unreachable();
   }
 
   keyEvent(K_ENTER, true);

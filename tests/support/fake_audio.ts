@@ -3,6 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import * as snd_dma from "../../src/audio/output.ts";
+import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
 import { comAddPack } from "../../src/fs/game_files.ts";
 
 class FakeParam {
@@ -175,6 +176,7 @@ export async function withWorkletSound(fn, { worklet = true } = {}) {
   };
 
   try {
+    snd_dma.sSetOutput(webAudioOutput);
     snd_dma.sInit();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await fn(ctx);
@@ -201,6 +203,7 @@ export function withSound(fn) {
   };
 
   try {
+    snd_dma.sSetOutput(webAudioOutput);
     snd_dma.sInit();
     fn(ctx);
   } finally {

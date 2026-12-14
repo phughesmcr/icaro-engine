@@ -8,6 +8,7 @@
 
 import { conPrintf } from "../console/console.ts";
 import { comLoadFile } from "../fs/game_files.ts";
+import type { AudioOutput } from "../platform/ports/audio_device.ts";
 import {
   loadas8bit,
   type Sfx,
@@ -202,7 +203,7 @@ function resampleSfx(info: WavInfo, wav: Uint8Array): SfxCache {
       -1,
     width,
     data: out,
-    audioBuffer: null,
+    clip: null,
   };
 }
 
@@ -216,15 +217,19 @@ const DECODED_EXTENSIONS: readonly string[] = [
 
 const decoding = new WeakSet<Sfx>();
 
+/** What decodes those, or null for a host with no sound output */
+let decoder: AudioOutput | null = null;
+
+/** Installs the host's AudioOutput as the decoder, or null for none */
+export function sSetDecoder(output: AudioOutput | null): void {
+  decoder = output;
+}
+
 /** The mean of the decoded channels, as the cache holds samples. No loop. */
-function cacheDecoded(buffer: AudioBuffer): SfxCache {
+function cacheDecoded(channels: readonly Float32Array[]): SfxCache {
   const width = loadas8bit.value !== 0 ? 1 : 2;
-  const length = buffer.length;
+  const length = channels.length > 0 ? channels[0].length : 0;
   const data = new Uint8Array(length * width);
-  const channels: Float32Array[] = [];
-  for (let c = 0; c < buffer.numberOfChannels; c++) {
-    channels.push(buffer.getChannelData(c));
-  }
 
   for (let i = 0; i < length; i++) {
     let sum = 0;
@@ -241,25 +246,24 @@ function cacheDecoded(buffer: AudioBuffer): SfxCache {
     }
   }
 
-  return { length, loopstart: -1, width, data, audioBuffer: null };
+  return { length, loopstart: -1, width, data, clip: null };
 }
 
 /**
  * Fills s.cache once the browser has decoded the file.
  *
- * Deliberate deviation: C decodes before S_LoadSound returns. Web Audio
+ * Deliberate deviation: C decodes before S_LoadSound returns. The browser
  * decodes asynchronously, so a sound started before it's done is skipped;
  * precaching (sPrecacheSound) decodes ahead.
  */
-async function decodeSfx(s: Sfx, file: Uint8Array): Promise<void> {
+async function decodeSfx(
+  output: AudioOutput,
+  s: Sfx,
+  file: Uint8Array,
+): Promise<void> {
   decoding.add(s);
   try {
-    // an offline context resamples to its own rate
-    const context = new OfflineAudioContext(1, 1, SND_SPEED);
-    // a copy: decodeAudioData detaches what it is given
-    s.cache = cacheDecoded(
-      await context.decodeAudioData(file.slice().buffer),
-    );
+    s.cache = cacheDecoded(await output.decode(file, SND_SPEED));
   } catch {
     conPrintf("Couldn't load sound/%s\n", s.name);
   } finally {
@@ -290,8 +294,9 @@ export function sLoadSound(s: Sfx): SfxCache | null {
   const wav = new Uint8Array(file);
   const name = s.name.toLowerCase();
   if (DECODED_EXTENSIONS.some((ext) => name.endsWith(ext))) {
-    // none without Web Audio (a dedicated server), which plays nothing
-    if (typeof OfflineAudioContext === "function") void decodeSfx(s, wav);
+    // none without an AudioOutput (headless, a dedicated server), which
+    // plays nothing, or where it has no decoder at all (old Safari)
+    if (decoder !== null && decoder.decodes) void decodeSfx(decoder, s, wav);
     return null;
   }
 

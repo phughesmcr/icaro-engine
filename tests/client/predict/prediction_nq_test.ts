@@ -49,12 +49,14 @@ import {
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
 import { SV_TestState } from "../../support/sv_test_state.ts";
-import { movevars, pmInitBoxHull, pmove } from "../../../src/sim/pmove.ts";
+import { pmInitBoxHull } from "../../../src/sim/pmove.ts";
 import {
   cl_nqpmove,
   clPredictUsercmd,
   clQuantizeAngle,
+  movevars,
   PlayerState,
+  pmove,
 } from "../../../src/client/predict/prediction.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { msgState } from "../../../src/net/msg_state.ts";

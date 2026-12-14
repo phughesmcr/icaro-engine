@@ -27,7 +27,7 @@ inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
-inWebPort.movevars: sim/pmove#movevars
+inWebPort.movevars: client/predict/prediction#movevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
 inWebPort.cl_movespeedkey: client/input#cl_movespeedkey
@@ -205,7 +205,6 @@ audioPort.getLooseFileBasePaths: fs/game_files#comGetLooseFileBasePaths
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: audio/channels#bgmvolume
-audioPort.getAudioContext: inline eb80ccda
 audioPort.setSoundCallbacks: audio/output#sSetCallbacks
 audioPort.updateLevels: audio/output#sUpdateLevels
 audioPort.getHiFreqLevel: audio/output#sGetHiFreqLevel
@@ -478,7 +477,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
@@ -722,7 +720,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
@@ -788,7 +785,7 @@ inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
-inWebPort.movevars: sim/pmove#movevars
+inWebPort.movevars: client/predict/prediction#movevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
 inWebPort.cl_movespeedkey: client/input#cl_movespeedkey
@@ -966,7 +963,6 @@ audioPort.getLooseFileBasePaths: fs/game_files#comGetLooseFileBasePaths
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: audio/channels#bgmvolume
-audioPort.getAudioContext: inline eb80ccda
 audioPort.setSoundCallbacks: audio/output#sSetCallbacks
 audioPort.updateLevels: audio/output#sUpdateLevels
 audioPort.getHiFreqLevel: audio/output#sGetHiFreqLevel
@@ -1032,7 +1028,7 @@ inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
-inWebPort.movevars: sim/pmove#movevars
+inWebPort.movevars: client/predict/prediction#movevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
 inWebPort.cl_movespeedkey: client/input#cl_movespeedkey
@@ -1210,7 +1206,6 @@ audioPort.getLooseFileBasePaths: fs/game_files#comGetLooseFileBasePaths
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: audio/channels#bgmvolume
-audioPort.getAudioContext: inline eb80ccda
 audioPort.setSoundCallbacks: audio/output#sSetCallbacks
 audioPort.updateLevels: audio/output#sUpdateLevels
 audioPort.getHiFreqLevel: audio/output#sGetHiFreqLevel
@@ -1454,7 +1449,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: default
 audioPort.gameDirHasLoose: default
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
@@ -1694,7 +1688,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: default
 audioPort.gameDirHasLoose: default
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default

@@ -261,17 +261,31 @@ function mMenuCreditsF(): void {
   menuState.mEntersound = true;
 }
 
+// The credits as drawn: menu y, whether in white, the text
+const ICARO_CREDITS_LINES: readonly (readonly [number, boolean, string])[] = [
+  [32, true, "Icaro Engine"],
+  [48, false, "Based on three-quake by mrdoob"],
+  [68, true, "With code from"],
+  [80, false, "Quake, by id Software"],
+  [90, false, "QuakeSpasm and Ironwail"],
+  [110, true, "Colours"],
+  [122, false, "Quake's palette (public domain)"],
+  [SOURCE_TOP, true, "Source code"],
+  [SOURCE_TOP + 10, false, "github.com/phughesmcr/icaro-engine"],
+];
+
 function mCreditsDraw() {
   mDrawTextBox(0, 16, 38, 18);
-  mPrintWhite(16, 32, "Icaro Engine");
-  mPrint(16, 48, "Based on three-quake by mrdoob");
-  mPrintWhite(16, 68, "With code from");
-  mPrint(16, 80, "Quake, by id Software");
-  mPrint(16, 90, "QuakeSpasm and Ironwail");
-  mPrintWhite(16, 110, "Colours");
-  mPrint(16, 122, "Quake's palette (public domain)");
-  mPrintWhite(16, SOURCE_TOP, "Source code");
-  mPrint(16, SOURCE_TOP + 10, "github.com/phughesmcr/icaro-engine");
+  for (let i = 0; i < ICARO_CREDITS_LINES.length; i++) {
+    const line = ICARO_CREDITS_LINES[i];
+    if (line[1]) mPrintWhite(16, line[0], line[2]);
+    else mPrint(16, line[0], line[2]);
+  }
+}
+
+// Each line a row of text that does nothing; Enter opens the source code
+function mCreditsRows() {
+  return ICARO_CREDITS_LINES.map(([y, , text]) => mRow("credits.y" + y, text));
 }
 
 function mCreditsKey(key: number) {
@@ -283,6 +297,7 @@ const creditsScreen = mScreen({
   draw: mCreditsDraw,
   key: mCreditsKey,
   clickPage: (_vx, vy) => mCreditsKey(vy >= SOURCE_TOP ? K_ENTER : K_ESCAPE),
+  rows: mCreditsRows,
 });
 
 // ROOMS

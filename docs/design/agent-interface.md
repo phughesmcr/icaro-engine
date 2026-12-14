@@ -401,11 +401,15 @@ document it. A useful `goto` needs a graph. Options, in order:
     button #N)`, `goto`'s endings). It sends no
     `+use`: buttons and doors fire as in Quake. It isn't an MCP tool yet.
   - `menu_rows()`: `{ menu, cursor, rows }` for the open menu, or `null`. Each
-    row is `{ id, label, kind, value }`: a stable id (`options.crosshair`), the
-    visible text, `button`, `toggle`, `slider`, `choice` or `binding`, and what
-    the row shows or `null`. `menu( x )` takes an id or label text. Covered:
-    main, single player, multiplayer, quit, options, Customize controls, Touch
-    controls, Advanced and its pages (`mMenuRows` in `dispatch.ts`).
+    row is `{ id, label, kind, value, min, max, caret }`: a stable id
+    (`options.crosshair`), the visible text, `button`, `toggle`, `slider`,
+    `choice`, `binding`, `pic` or `text`, and what the row shows or `null`. A
+    slider's `value` is in its cvar's units, between `min` and `max`, or, on
+    the Advanced pages, the text the page prints, with no ends; a text row's
+    `caret` is set while it takes typing; a pic row's `value` is its pak path.
+    `menu( x )` takes an id or label text, and throws without pressing enter
+    on a row the cursor can't reach. Every menu a player can reach
+    has rows (`mMenuRows` in `dispatch.ts`).
   - Typical use: one `javascript_tool` call does `icaro.step(...)` and gets the
     next observation back, so each turn is one round trip.
   - URL flags (as built): `window.icaro` is always present. `?agent=lockstep` or

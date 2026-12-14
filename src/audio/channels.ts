@@ -1,4 +1,3 @@
-/// <reference lib="dom" />
 /**
  * Sound types, the channels, and the cvars other modules use.
  * `output.ts` (`soundState`) has the rest of sound.h's globals.
@@ -10,6 +9,7 @@
 
 import { URL_SAFE } from "../platform/trust.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
+import type { AudioVoice, PcmClip } from "../platform/ports/audio_device.ts";
 
 /**
  * QuakeSpasm/Ironwail's 1024 (WinQuake: 128), so maps with more static sounds
@@ -26,7 +26,7 @@ export const MAX_DYNAMIC_CHANNELS = 128;
 /**
  * shm->speed, the rate sounds are cached and played at: WinQuake's snd_win.c
  * sets 11025, and QuakeSpasm/Ironwail cache sounds at sndspeed 11025 too. Each
- * AudioBuffer is created at this rate and Web Audio resamples it to the device
+ * clip (PcmClip) is played at this rate and the device resamples it to its own
  * rate (often 48000), so pitch is exact. Caching at the device rate instead
  * made resampleSfx's 8.8 fixed-point step inexact (11025/48000) and played
  * 11 kHz sounds about 1.4% slow and flat.
@@ -58,15 +58,8 @@ export interface SfxCache {
   /** bytes a sample: 1 (unsigned) or 2 (signed, little-endian) */
   readonly width: number;
   readonly data: Uint8Array;
-  /** web-only: made from data when the sound first plays */
-  audioBuffer: AudioBuffer | null;
-}
-
-/** Web-only: the Web Audio nodes a channel plays through, a gain for each ear */
-export interface ChannelVoice {
-  readonly source: AudioBufferSourceNode;
-  readonly leftGain: GainNode;
-  readonly rightGain: GainNode;
+  /** web-only: what the device plays, made when the sound first plays */
+  clip: PcmClip | null;
 }
 
 /** @see WinQuake/sound.h channel_t */
@@ -99,10 +92,12 @@ export class Channel {
   declare masterVol: number;
   /** web-only: sUpdate count when started, see sStartSound */
   declare startframe: number;
-  /** web-only: null unless the channel is playing */
-  declare voice: ChannelVoice | null;
+  /** web-only: the device's voice for this channel, null unless it plays */
+  declare voice: AudioVoice | null;
+  /** web-only: the channel's place in channels, and its voice's */
+  declare readonly index: number;
 
-  constructor() {
+  constructor(index: number) {
     this.sfx = null;
     this.leftvol = 0;
     this.rightvol = 0;
@@ -115,6 +110,7 @@ export class Channel {
     this.masterVol = 0;
     this.startframe = -1;
     this.voice = null;
+    this.index = index;
   }
 }
 
@@ -135,7 +131,7 @@ export interface WavInfo {
 /** The ambients (NUM_AMBIENTS), MAX_DYNAMIC_CHANNELS dynamics, then statics */
 export const channels: Channel[] = [];
 for (let i = 0; i < MAX_CHANNELS; i++) {
-  channels[i] = new Channel();
+  channels[i] = new Channel(i);
 }
 
 export const loadas8bit: CvarDesc = {

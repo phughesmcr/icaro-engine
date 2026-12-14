@@ -213,7 +213,7 @@ registered and never read, as is the userdata driver's `openStore`.
 
 | Provider | Members | Read by |
 | --- | --- | --- |
-| `audio/output` | `conPrintf`, `conDPrintf`, `cmdArgc`, `cmdArgv`, `getLooseFileBasePaths`, `bgmvolume`, `cvarSetValue`, `getAudioContext`, `umxFindMusic`, `cvarFindVar`, `cvarRegisterVariable`, `cmdExists`, `cmdAddCommand`, `setSoundCallbacks` | `browser/audio/cd_audio` |
+| `audio/output` | `conPrintf`, `conDPrintf`, `cmdArgc`, `cmdArgv`, `getLooseFileBasePaths`, `bgmvolume`, `cvarSetValue`, `umxFindMusic`, `cvarFindVar`, `cvarRegisterVariable`, `cmdExists`, `cmdAddCommand`, `setSoundCallbacks` | `browser/audio/cd_audio` |
 | `audio/output` | `getHiFreqLevel`, `getLoFreqLevel`, `updateLevels` | `browser/in_web` |
 | `fs/game_files` | `gameDirPakFile`, `gameDirHasLoose` | `browser/audio/cd_audio` |
 

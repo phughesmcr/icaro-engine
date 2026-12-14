@@ -47,6 +47,7 @@ const {
   svc_serverinfo,
   svc_signonnum,
   clc_disconnect,
+  clc_nop,
   ICAP_OPT_LERPFINISH,
   ICARO_REVISION,
 } = await import("../../../../src/games/shared/protocol.ts");
@@ -104,12 +105,19 @@ async function untilMapWaitEnds() {
 
 Deno.test("the signon goes on once the map has arrived", async () => {
   const map = "maps/__late.bsp";
-  await lazyMapCase(signonNaming(map), async () => {
+  await lazyMapCase(signonNaming(map), async ({ reliable, clock }) => {
+    // Well past the last keepalive (connection_test's is at 1e6 s), as a
+    // slow load gets, with the server last heard 6 s ago (under
+    // net_messagetimeout): precaching sends a nop, and the signon goes on
+    clock.now = 1e7;
+    cls.netcon.lastMessageTime = clock.now - 6;
     await untilMapWaitEnds();
 
     assertEqual(cls.state, ca_connected, "client state");
     assertEqual(cl.worldmodel?.name, map, "world loaded");
     assertEqual(cls.signon, 1, "the held svc_signonnum was read");
+    assertEqual(reliable.length, 1, "one keepalive in the 5 s");
+    assertEqual(reliable[0].join(), String(clc_nop), "a clc_nop");
   }, async (dir) => {
     await Deno.mkdir(dir + "/maps");
     await Deno.writeFile(dir + "/" + map, writeMap(false, smallMap()));
