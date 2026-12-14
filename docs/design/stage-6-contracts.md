@@ -66,12 +66,15 @@ world walk does:
 - notes that sky was seen, for the next frame's skyroom;
 - culls brush and alias entities.
 
-The backend receives `surfaceVisible`, one byte per surface, set from the PVS as
-`rSetWorldBatchVisibility` does today (`world_meshes.ts:770`), plus the water
-and sky surface index lists. In WebXR the walk needs the headset: the front-end fills
-the view record, then `Scene.readHeadPose` gives this frame's eye frusta for
-culling and the head origin for the next frame's leaf, as `rSetupXRFrustum`
-(`frustum.ts:96`) and `rBeginView` (`scene_passes.ts:312`) do now.
+The backend receives `surfaceVisible`, one byte per surface, set from the PVS:
+a surface is visible when a marked leaf holds it, the rule
+`rSetWorldBatchVisibility` (`world_meshes.ts`) applied to each surface's leaves
+before PR 3. It also receives the water and sky surface index lists. In WebXR
+the walk needs the headset: the front-end fills the view record, then
+`Scene.readHeadPose` gives this frame's eye frusta for culling and the head
+origin for the next frame's leaf. Since PR 3 `frontend/view_frustum.ts`
+`viewSetupXRFrusta` culls with them; `rBeginView` (`scene_passes.ts`) still
+reads the head origin from the driver until PR 5 moves it.
 
 ### Handles and lifetimes
 
@@ -408,7 +411,9 @@ export interface Scene {
    * WebXR: poses the rig from tables.view, then writes this frame's eye frusta
    * and the head origin they give, which the next frame's view leaf uses.
    * frusta: per eye, 4 planes of normal x, y, z and dist, in world units (32
-   * floats for 2 eyes). origin: 3 floats. Returns the eye count, 0 outside XR.
+   * floats for 2 eyes). origin: 3 floats. Returns the eye count: -1 outside
+   * XR, 0 in XR before the first pose (cull nothing). PR 3 changed this from
+   * "0 outside XR": outside XR the view's own frustum culls.
    */
   readHeadPose(origin: Float32Array, frusta: Float32Array): number;
   dispose(): void;
