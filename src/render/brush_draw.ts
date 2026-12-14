@@ -28,7 +28,7 @@ import {
   rDlightBoxLeafBit,
   rDlightSeesLeaf,
   rMarkLights,
-} from "./dynamic_light.ts";
+} from "./frontend/dynamic_light.ts";
 import { rRefdef } from "./frontend/refdef.ts";
 import { rCullBox } from "./frontend/view_frustum.ts";
 import {

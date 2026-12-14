@@ -12,7 +12,9 @@ const gl_water = await import("../../../src/render/water.ts");
 await import("../../../src/render/scene_passes.ts");
 const types_mod = await import("../../../src/sim/model/types.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
-const gl_rlight = await import("../../../src/render/dynamic_light.ts");
+const gl_rlight_fe = await import(
+  "../../../src/render/frontend/dynamic_light.ts"
+);
 const glquake = await import("../../../src/render/definitions.ts");
 const { cl, clDlights } = await import("../../../src/client/session.ts");
 const {
@@ -482,8 +484,8 @@ function lightPoint(world) {
   try {
     cl.worldmodel = world;
     glquake.dLightStyleValue[0] = 256;
-    const r = gl_rlight.rLightPoint(new Float32Array([0, 0, 16]), cl);
-    return r + " " + Array.from(gl_rlight.lightcolor).join(",");
+    const r = gl_rlight_fe.rLightPoint(new Float32Array([0, 0, 16]), cl);
+    return r + " " + Array.from(gl_rlight_fe.lightcolor).join(",");
   } finally {
     cl.worldmodel = oldWorld;
     glquake.dLightStyleValue[0] = oldStyle;

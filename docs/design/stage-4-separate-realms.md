@@ -261,8 +261,8 @@ disposition, confirmed file by file in its PR:
 | Files | Disposition |
 | --- | --- |
 | 8 agent and MCP tests, 2 dev tests (`apps/headless/tests/agent*`, `dev/`) | follow the harness onto probes |
-| `tests/client/csqc` (8), `tests/client/net` (2), `console_commands`, `stub_client_game`, `apps/headless/tests` (3) | headless client and Worker; `sv` asserts and edict setup become probes |
-| `tests/server/{antilag,custom_stats,player,max_msglen}`, `tests/host/commands/level` (the missing map), `tests/platform/browser/autosave`, `tests/games/icaro/icaro_game` | server-only realm: no client, a peer from `tests/support/net_driver.ts` |
+| `tests/client/csqc` (8), `tests/client/net` (2), `console_commands`, `stub_client_game`, `apps/headless/tests` (3), `tests/games/icaro/icaro_game` | headless client and Worker; `sv` asserts and edict setup become probes. 12 of `icaro_game`'s 13 tests are the client's (menus, HUD, CSQC, the agent, config), so it goes with PR 10. |
+| `tests/server/{antilag,custom_stats,player,max_msglen}`, `tests/host/commands/level` (the missing map), `tests/platform/browser/autosave` | server-only realm: no client, a peer from `tests/support/net_driver.ts` |
 
 Server-only tests (`sv_main`, `physics`, `host/commands/` and so on) stay as they
 are. A Worker boot mounts the paks again for each file; its cost in CI time is
@@ -382,8 +382,8 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
 | 8 | Dev sessions and the content sweep on the Worker, with a level change per game | behaviour: the sweep run both ways and compared, the last A/B; mission-pack sweep; CSQC Worker test |
 | 9a | Checked server handlers in the server's registrar for the names with a page half (`name`, `say`, `god`, `kill` and the rest), each making its page half's checks | behaviour: command dumps, the room server's registration order unchanged, Worker tests, smoke with `serverworker` 0 and 1, netplay (the 16 `move` cells) |
-| 9 | Server tests into the server-only realm (7 files) | mechanical: test count |
-| 10 | The other client tests ask for the Worker (15 files) | mechanical: test count, CI time noted, CSQC Worker test |
+| 9 | Server tests into the server-only realm (6 files) | mechanical: test count |
+| 10 | The other client tests ask for the Worker (16 files, `icaro_game` among them) | mechanical: test count, CI time noted, CSQC Worker test |
 | 10a | `fix/`: in a Worker-hosted deathmatch room the host's console `kick` does nothing, since it arrives as a client command, which deathmatch ignores. Send the console's own kick over the link with the host's privilege, not as a client command, so a remote client can't fake it. Opens after 4c | behaviour: `server_worker_room_test.js` with deathmatch on, smoke. It changes no netcode, server frame, load or render path, so no netplay or sweep (2026-12-14) |
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
 | 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld` | mechanical: counts, bench, CSQC Worker test |
@@ -435,6 +435,18 @@ halves inside one function, and `server/` may not import `host/`:
   after `svInitCommands`; none does until PR 9, so every realm's dump is
   unchanged. Not in the server realm: the page's `_cl_name`, `_cl_color` and
   `_cl_rate`, and the demo pause.
+- **9, as built.** `tests/support/server_realm.ts` boots a server as the
+  Worker does, with no client and with `svInitCommands` and
+  `svInitClientCommands` as its registrar; with `levelCommands` it also has
+  the page's `map`, `changelevel`, `restart`, `save` and `load`, as the Worker
+  has them. Players join as peers (`net_driver.ts` `serverPeer`, on a fake
+  driver, and `loopbackPeer`), signed on with `prespawn`, `spawn` and `begin`.
+  The server tests of the 6 files run there: their asserts on `cl` and `cls`
+  became asserts on what the peer was sent. The tests of how the client reads
+  it moved to the client's module tests (`prediction_test`, `demo_test`,
+  `parse/stufftext_test`), and the page's halves of autosave and level stay
+  with the headless host. The console's `kick` in the server realm names the
+  host player, as the page's does (`svKickF` with no name, after #1219).
 
 ### `host_serverworker`
 

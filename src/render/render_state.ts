@@ -88,11 +88,8 @@ interface RState {
    */
   glLightmapFormat: number;
 
-  // gl_rlight.c
-
-  /** @see WinQuake/gl_rlight.c r_dlightframecount */
-  rDlightFrameCount: number;
-  lightplane: MPlane | null;
+  // gl_rlight.c's r_dlightframecount and lightplane are the front-end's
+  // (frontend/dynamic_light.ts dlightState).
 }
 
 /** glquake.h's render state; the renderer modules write it directly. */
@@ -122,6 +119,4 @@ export const rState: RState = {
   mirrortexturenum: -1,
   lightmapCount: 0,
   glLightmapFormat: 0x1909,
-  rDlightFrameCount: 0,
-  lightplane: null,
 };

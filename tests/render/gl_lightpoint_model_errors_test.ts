@@ -14,7 +14,9 @@ const gl_surf_anim = await import("../../src/render/surface_anim.ts");
 await import("../../src/render/scene_passes.ts");
 const mod_types = await import("../../src/sim/model/types.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
-const gl_rlight = await import("../../src/render/dynamic_light.ts");
+const gl_rlight_fe = await import(
+  "../../src/render/frontend/dynamic_light.ts"
+);
 const glquake = await import("../../src/render/definitions.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");
@@ -235,7 +237,7 @@ Deno.test("R_LightPoint traces through more than 32 planes", () => {
   }
   nodes[47].surfaces.push(90);
   withWorld(worldOf(nodes), () => {
-    assertEqual(gl_rlight.rLightPoint(ORIGIN, cl), 90, "light at depth 47");
+    assertEqual(gl_rlight_fe.rLightPoint(ORIGIN, cl), 90, "light at depth 47");
   });
 });
 
@@ -243,7 +245,7 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
   // id returns black here; QuakeSpasm and Ironwail use the lit surface
   withWorld(worldOf([{ dist: -100, surfaces: [null, 100] }]), () => {
     assertEqual(
-      gl_rlight.rLightPoint(ORIGIN, cl),
+      gl_rlight_fe.rLightPoint(ORIGIN, cl),
       100,
       "overlapping lit surface",
     );
@@ -257,7 +259,7 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
     }]),
     () => {
       assertEqual(
-        gl_rlight.rLightPoint(ORIGIN, cl),
+        gl_rlight_fe.rLightPoint(ORIGIN, cl),
         0,
         "lit surface 100 units further",
       );
@@ -271,7 +273,7 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
     }]),
     () => {
       assertEqual(
-        gl_rlight.rLightPoint(ORIGIN, cl),
+        gl_rlight_fe.rLightPoint(ORIGIN, cl),
         100,
         "lit surface 5 units further",
       );
@@ -282,30 +284,34 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
 Deno.test("R_LightPoint traces 8192 units down", () => {
   withWorld(worldOf([{ dist: -3000, surfaces: [70] }]), () => {
     assertEqual(
-      gl_rlight.rLightPoint(ORIGIN, cl),
+      gl_rlight_fe.rLightPoint(ORIGIN, cl),
       70,
       "floor 3000 units down",
     );
   });
 
   withWorld(worldOf([{ dist: -9000, surfaces: [70] }]), () => {
-    assertEqual(gl_rlight.rLightPoint(ORIGIN, cl), 0, "floor 9000 units down");
+    assertEqual(
+      gl_rlight_fe.rLightPoint(ORIGIN, cl),
+      0,
+      "floor 9000 units down",
+    );
   });
 });
 
 Deno.test("R_LightPoint ofs starts the trace above the point", () => {
   withWorld(worldOf([{ dist: 10, surfaces: [60] }]), () => {
     assertEqual(
-      gl_rlight.rLightPoint(ORIGIN, cl),
+      gl_rlight_fe.rLightPoint(ORIGIN, cl),
       0,
       "origin under the floor",
     );
     assertEqual(
-      gl_rlight.rLightPoint(ORIGIN, cl, 20),
+      gl_rlight_fe.rLightPoint(ORIGIN, cl, 20),
       60,
       "retry from 20 units up",
     );
-    assertEqual(gl_rlight.lightspot[2], 10, "lightspot on the floor");
+    assertEqual(gl_rlight_fe.lightspot[2], 10, "lightspot on the floor");
   });
 });
 
