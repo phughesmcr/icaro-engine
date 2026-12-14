@@ -34,8 +34,6 @@ import {
   RIT_MULTI_ROCKET,
   RIT_PLASMA_GUN,
 } from "./constants.ts";
-import { PROGHEADER_CRC } from "../../vm/progdefs.ts";
-import { pr_checkextension } from "../../vm/builtins/core.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
@@ -53,10 +51,9 @@ import { svUser } from "../../server/state.ts";
 export const quakeGame: GameModule = {
   manifest: quakeManifest,
   progs: {
-    headerCrc: PROGHEADER_CRC,
+    ...quakeManifest.progs,
     initBuiltins: prInitBuiltins,
     initProgsBuiltins: prInitProgsBuiltins,
-    checkextensionCvar: pr_checkextension,
   },
   assets: quakeAssets,
   roomRules: {

@@ -122,8 +122,9 @@ export interface GameContent {
 
 /**
  * What every realm loads of a game (games/<game>/manifest.ts): its name, its
- * protocol id, its default.cfg and its commands' names. It imports nothing from
- * src/server/, so a page can choose a game without its server half.
+ * protocol id, its default.cfg, the client's part of its QuakeC profile and its
+ * commands' names. It imports nothing from src/server/, so a page can choose a
+ * game without its server half.
  */
 export interface GameManifest {
   /** "quake" */
@@ -136,6 +137,13 @@ export interface GameManifest {
   readonly protocolId: string;
   /** default.cfg text for a pak that has none (cmd_system.ts #exec) */
   readonly defaultCfg: string | null;
+  /**
+   * The part of the QuakeC profile a realm with a client reads too: CSQC's
+   * loader sorts a csprogs.dat by the header CRC (prLoadClientProgs), and
+   * clLoadCSProgs reads pr_checkextension. The server module's progs holds
+   * the same two.
+   */
+  readonly progs: Pick<ProgsProfile, "headerCrc" | "checkextensionCvar">;
   /**
    * The game's console commands (Quake's give), which run on the server. Each
    * realm's registrar adds them, CLIENT_OK, where Host_InitCommands registered
@@ -152,7 +160,7 @@ export interface GameManifest {
 export interface GameModule {
   /** The game's manifest, which the server reads too (the hello, default.cfg) */
   readonly manifest: GameManifest;
-  /** The game's QuakeC profile, given to prInit */
+  /** The game's QuakeC profile, given to prInit: the manifest's, and builtins */
   readonly progs: ProgsProfile;
   /** The content files the server uses by name */
   readonly assets: GameAssets;

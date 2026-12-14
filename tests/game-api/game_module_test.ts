@@ -3,7 +3,7 @@
 // engine code that uses it.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import { analyse } from "../../tools/layer_graph.js";
 import { reachableFrom } from "../support/import_graph.ts";
 const common = await import("../../src/console/print.ts");
@@ -40,6 +40,15 @@ Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () 
   assertEqual(quakeManifest.name, "quake", "name");
   assertEqual(quakeManifest.defaultCfg, defaultCfg, "defaultCfg");
   assertEqual(quakeGame.progs.headerCrc, PROGHEADER_CRC, "headerCrc");
+  for (const game of [quakeGame, icaroGame]) {
+    const { headerCrc, checkextensionCvar } = game.manifest.progs;
+    assertEqual(game.progs.headerCrc, headerCrc, "the manifest's CRC");
+    assertEqual(
+      game.progs.checkextensionCvar,
+      checkextensionCvar,
+      "the manifest's pr_checkextension",
+    );
+  }
   const rules = quakeGame.roomRules;
   if (rules === null) throw new Error("roomRules is null");
   assertEqual(
@@ -89,9 +98,20 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
   hostInitCommands(game);
   const give = cmdState.cmdFunctions.get("give").fn;
   give({ source: srcCommand }); // the console's is forwarded
-  assertEqual(calls, 0, "the server half runs for the console");
+  assertEqual(calls, 0, "the console's give is forwarded, not run");
   give({ source: srcClient });
   assertEqual(calls, 1, "the server half runs for a client");
+
+  // a command the manifest names needs its server half
+  const halfless = {
+    ...quakeGame,
+    manifest: { ...quakeManifest, commands: ["give", "nohalf"] },
+  };
+  assertThrows(
+    () => hostInitCommands(halfless),
+    /quake: no server half for its command nohalf/,
+    "a command with no server half",
+  );
 
   // cmdFunctions is in registration order: give sits between version and ping
   const names = [...cmdState.cmdFunctions.keys()];

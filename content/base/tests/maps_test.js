@@ -96,6 +96,7 @@ const stubGame = {
     name: "stub",
     protocolId: "stub",
     defaultCfg: null,
+    progs: { headerCrc: CRC, checkextensionCvar: null },
     commands: [],
   },
   progs: {

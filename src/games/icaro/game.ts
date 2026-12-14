@@ -12,12 +12,10 @@ import { cmdArgv } from "../../console/cmd.ts";
 import type { CmdExecutionContext } from "../../console/cmd_state.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
 import { hostCheatAllowed } from "../../server/commands/permissions.ts";
-import { pr_checkextension } from "../../vm/builtins/core.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
 } from "../../server/builtins/server_builtins.ts";
-import { PROGHEADER_CRC } from "../../vm/progdefs.ts";
 import {
   roomApplyExitRules,
   roomApplyGameOptions,
@@ -31,10 +29,9 @@ import { svUser } from "../../server/state.ts";
 export const icaroGame: GameModule = {
   manifest: icaroManifest,
   progs: {
-    headerCrc: PROGHEADER_CRC,
+    ...icaroManifest.progs,
     initBuiltins: prInitBuiltins,
     initProgsBuiltins: prInitProgsBuiltins,
-    checkextensionCvar: pr_checkextension,
   },
   assets: icaroAssets,
   roomRules: {

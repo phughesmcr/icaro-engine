@@ -4,6 +4,8 @@
 // imports nothing from src/server/; the server half is game.ts.
 
 import type { GameManifest } from "../../game-api/game_module.ts";
+import { pr_checkextension } from "../../vm/builtins/core.ts";
+import { PROGHEADER_CRC } from "../../vm/progdefs.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import { defaultCfg } from "./default_cfg.ts";
 
@@ -11,6 +13,7 @@ export const quakeManifest: GameManifest = {
   name: "quake",
   protocolId: ICARO_GAME_QUAKE,
   defaultCfg,
+  progs: { headerCrc: PROGHEADER_CRC, checkextensionCvar: pr_checkextension },
   // give writes Quake's item bits, which stay in the game (game.ts svGiveF)
   commands: ["give"],
 };
