@@ -1,25 +1,15 @@
-// Custom stats (QC #232 clientstat), server to client, over loopback on
-// Icaro's own base: Ironwail's SV_CalcStats/SV_WriteStats and its "//st" and
-// "//sts" stuffed lines (docs/design/csqc-design-2026-12.md, "Custom stats").
-// hostInit runs once per process, so this is its own file and its tests run
-// in order.
+// Custom stats (QC #232 clientstat) as the server sends them, on Icaro's own
+// base: Ironwail's SV_CalcStats/SV_WriteStats and its "//st" and "//sts"
+// stuffed lines (docs/design/csqc-design-2026-12.md, "Custom stats"). A
+// server-only realm (support/server_realm.ts) with player 1 a peer; how the
+// client reads the lines is in tests/client/net/parse/stufftext_test.ts.
+// The realm boots once per process, so this is its own file and its tests
+// run in order.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
-import { rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  headlessFrame,
-  headlessInit,
-  headlessMap,
-  headlessWaitSignon,
-} from "../../apps/headless/host.ts";
-import { contentGame } from "../../src/games/client_registry.ts";
-import { cbufAddText, cmdAddCommand } from "../../src/console/cmd.ts";
-import { cl, cls } from "../../src/client/session.ts";
-import { clParseStuffText } from "../../src/client/net/parse/stufftext.ts";
-import * as net from "../../src/net/socket.ts";
+import { changeLevel, serverRealm, step } from "../support/server_realm.ts";
+import { serverPeer } from "../support/net_driver.ts";
 import { prAppendString, prEdictToProg } from "../../src/vm/progs.ts";
 import { edFindField } from "../../src/vm/edict.ts";
 import {
@@ -28,51 +18,16 @@ import {
   ev_string,
   ev_vector,
 } from "../../src/vm/opcodes.ts";
-import { sv, svCustomstats, svs } from "../../src/server/state.ts";
-import { MAX_CL_STATS, STAT_ITEMS, STAT_PING } from "../../src/sim/limits.ts";
-import {
-  svc_stufftext,
-  svc_updatestat,
-} from "../../src/games/shared/protocol.ts";
-import {
-  msgWriteByte,
-  msgWriteLong,
-  msgWriteString,
-} from "../../src/net/msg_write.ts";
-import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
-import { Base_ReadSources } from "../../content/base/gen/sources.js";
+import { sv, svCustomstats } from "../../src/server/state.ts";
+import { MAX_CL_STATS } from "../../src/sim/limits.ts";
+import { svc_updatestat } from "../../src/games/shared/protocol.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
 
-const BASE_DIR = fileURLToPath(new URL("../../content/base", import.meta.url));
 const ev_ext_integer = 8;
 
-const sources = Base_ReadSources(BASE_DIR);
-const dir = Deno.makeTempDirSync({ prefix: "icaro-custom-stats-" });
-// removed when the file's tests end, whichever of them ran
-globalThis.addEventListener(
-  "unload",
-  () => rmSync(dir, { recursive: true, force: true }),
-);
-const pakPath = join(dir, "pak0.pak");
-writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
-
-const realLog = console.log;
-const quiet = globalThis.__ICARO_QUIET_LOGS;
-globalThis.__ICARO_QUIET_LOGS = true;
-console.log = () => {};
-try {
-  await headlessInit(contentGame, { pak: pakPath, menuPorts: null });
-} finally {
-  console.log = realLog;
-  globalThis.__ICARO_QUIET_LOGS = quiet;
-}
-
-let probed = 0;
-cmdAddCommand("stats_probe", () => probed++);
-
-function step(n) {
-  for (let i = 0; i < n; i++) headlessFrame();
-}
+await serverRealm({ map: "start" });
+const peer = await serverPeer("custom stats");
+peer.connect();
 
 const field = (name) => edFindField(name).ofs;
 
@@ -102,45 +57,36 @@ function registerAll() {
   register(50, ev_string, "noise");
 }
 
-function checkValues(when) {
-  assertEqual(cl.statsf[32], 12.5, when + ": float");
-  assertEqual(cl.stats[32], 12, when + ": float truncated");
-  assertEqual(cl.stats[20], 7, when + ": svc_updatestat");
-  assertEqual(cl.statsf[20], 7, when + ": svc_updatestat float");
-  assertEqual(cl.stats[33], 123456789, when + ": integer");
-  assertEqual(cl.stats[34], 1, when + ": entity number");
-  assertEqual(cl.statsf[35], 1, when + ": vector x");
-  assertEqual(cl.statsf[36], -2.5, when + ": vector y");
-  assertEqual(cl.statsf[37], 3e6, when + ": vector z, %g exponent");
-  assertEqual(cl.stats[37], 3000000, when + ": vector z truncated");
-  assertEqual(cl.statss[50], "say 'hi'; stats_probe", when + ": string");
-  assertEqual(probed, 0, when + ": no stat ran a command");
-}
+// svc_updatestat 20, the long 7
+const UPDATESTAT_20 = String.fromCharCode(svc_updatestat, 20, 7, 0, 0, 0);
 
-/** The reliable messages sent to the client over `frames` frames */
-function reliableMessages(frames) {
-  const sock = svs.clients[0].netconnection;
-  const driver = net.netDrivers[sock.driver];
-  const send = driver.qSendMessage;
-  const sent = [];
-  driver.qSendMessage = (s, data) => {
-    if (s === sock) {
-      sent.push(
-        String.fromCharCode(...data.data.subarray(0, data.cursize)),
-      );
-    }
-    return send.call(driver, s, data);
-  };
-  try {
-    step(frames);
-  } finally {
-    driver.qSendMessage = send;
+/** setValues' stats in one message, as the server sends them */
+function checkValues(message, when) {
+  for (
+    const [line, what] of [
+      ["//st 32 12.5\n", "float, as %g"],
+      [UPDATESTAT_20, "below 32: svc_updatestat"],
+      ["//st 33 123456789\n", "integer"],
+      ["//st 34 1\n", "entity number"],
+      ["//st 35 1\n", "vector x"],
+      ["//st 36 -2.5\n", "vector y"],
+      ["//st 37 3000000\n", "vector z, whole: as an integer"],
+      ["//sts 50 \"say 'hi'; stats_probe\"\n", "string, its quotes turned"],
+    ]
+  ) {
+    assertEqual(message.includes(line), true, when + ": " + what);
   }
-  return sent;
+  assertEqual(message.includes("//st 20 "), false, when + ": 20 as a line");
 }
 
-Deno.test("custom stats: nothing registered, nothing sent", async () => {
-  await headlessMap("start");
+/** The reliable messages sent to the player over `frames` frames */
+function reliableMessages(frames) {
+  peer.reliable.length = 0;
+  step(frames);
+  return peer.reliable.map((bytes) => String.fromCharCode(...bytes));
+}
+
+Deno.test("custom stats: nothing registered, nothing sent", () => {
   step(30);
   assertEqual(svCustomstats.length, 0, "the base registers none");
   setValues();
@@ -151,52 +97,29 @@ Deno.test("custom stats: a round trip of each type, sent only on change", () => 
   registerAll();
   const first = reliableMessages(5);
   assertEqual(first.length, 1, "one message");
-  assertEqual(first[0].includes("//st 32 12.5\n"), true, "float line");
-  assertEqual(first[0].includes("//st 20 "), false, "20 is svc_updatestat");
-  assertEqual(first[0].includes('//sts 50 "'), true, "string line");
-  step(5);
-  checkValues("first map");
+  checkValues(first[0], "first map");
   assertEqual(reliableMessages(10).length, 0, "unchanged values");
 
   sv.edicts[1]._floatView[field("max_health")] = 0;
   sv.edicts[1]._intView[field("noise")] = 0;
-  step(5);
-  assertEqual(cl.statsf[32], 0, "back to zero");
-  assertEqual(cl.statss[50], "", "back to the empty string");
+  const cleared = reliableMessages(5);
+  assertEqual(cleared.length, 1, "one message");
+  assertEqual(cleared[0].includes("//st 32 0\n"), true, "back to zero");
+  assertEqual(cleared[0].includes('//sts 50 ""\n'), true, "the empty string");
+  assertEqual(cleared[0].includes("//st 33 "), false, "the rest unchanged");
 });
 
-Deno.test("custom stats: stat items mirrors the clientdata, ping keeps its field", () => {
-  sv.edicts[1].v.items = 4097;
-  step(5);
-  assertEqual(cl.items, 4097, "cl.items");
-  assertEqual(cl.stats[STAT_ITEMS], 4097, "stats[STAT_ITEMS]");
-
-  assertEqual(STAT_PING, STAT_ITEMS, "the numbers collide");
-  const { message } = svs.clients[0];
-  msgWriteByte(message, svc_updatestat);
-  msgWriteByte(message, STAT_PING);
-  msgWriteLong(message, 250);
-  step(1);
-  assertEqual(cl.serverPing, 250, "server_ping");
-  assertEqual(cl.stats[STAT_ITEMS], 4097, "items kept");
-});
-
-Deno.test("custom stats: a new map gets the same values again", async () => {
+Deno.test("custom stats: a new map gets the same values again", () => {
   setValues();
   step(5);
-  checkValues("before changelevel");
-  cbufAddText("changelevel next\n");
-  step(2);
-  await headlessWaitSignon();
-  step(5);
+  changeLevel("next");
+  peer.signon();
   assertEqual(sv.name, "next", "map");
   assertEqual(svCustomstats.length, 0, "new progs clear the registry");
-  assertEqual(cl.statsf[32], 0, "client floats cleared");
-  assertEqual(cl.statss[50], "", "client strings cleared");
   setValues();
   registerAll();
-  step(5);
-  checkValues("after changelevel");
+  const sent = reliableMessages(5).join("");
+  checkValues(sent, "after changelevel");
 });
 
 Deno.test("custom stats: a field outside the edict is skipped", () => {
@@ -204,55 +127,18 @@ Deno.test("custom stats: a field outside the edict is skipped", () => {
   svCustomstats.push({ idx: 61, type: ev_float, fld: -1 });
   // a vector in the last slot writes nothing past the array
   register(MAX_CL_STATS - 1, ev_vector, "avelocity");
-  step(5);
-  assertEqual(cl.statsf[60], 0, "past the edict");
-  assertEqual(cl.statsf[61], 0, "negative");
-  assertEqual(cl.statsf[MAX_CL_STATS - 1], 1, "the last stat");
+  const sent = reliableMessages(5).join("");
+  assertEqual(sent.includes("//st 60 "), false, "past the edict");
+  assertEqual(sent.includes("//st 61 "), false, "negative");
+  assertEqual(
+    sent.includes("//st " + (MAX_CL_STATS - 1) + " 1\n"),
+    true,
+    "the last stat",
+  );
+  assertEqual(sent.includes("//st " + MAX_CL_STATS + " "), false, "past it");
 });
 
-Deno.test('custom stats: "//st" lines never reach the command buffer', () => {
-  const stuff = (text) => {
-    msgWriteByte(svs.clients[0].message, svc_stufftext);
-    msgWriteString(svs.clients[0].message, text);
-    step(5);
-  };
-  // the server is local, so anything it stuffs would run
-  stuff("stats_probe\n");
-  assertEqual(probed, 1, "control: a stuffed command runs");
-  probed = 0;
-
-  stuff("//st 40 5; stats_probe\n");
-  assertEqual(cl.stats[40], 5, "the number before the ;");
-  stuff('//sts 41 "x\nstats_probe\ny"\n');
-  assertEqual(cl.statss[41], "x\nstats_probe\ny", "a quoted newline");
-  stuff('//sts 42 "stats_probe\n');
-  assertEqual(cl.statss[42], "stats_probe", "no closing quote");
-  stuff("// st 43 6 44 7\n//STS 45 stats_probe\n");
-  assertEqual(cl.stats[43], 6, "first pair");
-  assertEqual(cl.stats[44], 7, "second pair");
-  assertEqual(cl.statss[45], "stats_probe", "any case");
-  // a line split over two svc_stufftexts
-  clParseStuffText("//st 46 ");
-  clParseStuffText("1e+06\n");
-  assertEqual(cl.statsf[46], 1e6, "a split line");
-  assertEqual(probed, 0, "no stat line ran a command");
-
-  stuff("//st 47 1\nstats_probe\n//other\nstats_probe\n");
-  assertEqual(probed, 2, "other lines still run");
-
-  // a remote server's stat lines are data too
-  const netcon = cls.netcon;
-  cls.netcon = null;
-  try {
-    clParseStuffText("//st 48 3; stats_probe\n");
-  } finally {
-    cls.netcon = netcon;
-  }
-  step(2);
-  assertEqual(cl.stats[48], 3, "remote stat");
-  assertEqual(probed, 2, "remote stat ran nothing");
-});
-
+// Last: hostError ends the game
 Deno.test("custom stats: an entity stat that names no edict is a Host_Error", () => {
   const ofs = field("enemy");
   const ints = sv.edicts[1]._intView;
@@ -276,23 +162,4 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
     svCustomstats.length = 0;
   }
   assertEqual(errors[0], "prNumForEdict: bad pointer", "the error");
-});
-
-// Last: hostError ends the game
-Deno.test("custom stats: an out-of-range stat number is a Host_Error", () => {
-  for (
-    const [line, name] of [
-      ["//st 256 1\n", "CL_SetStat_f: stnum(256)"],
-      ["//st -1 1\n", "CL_SetStat_f: stnum(-1)"],
-      ['//sts 999 "x"\n', "CL_SetStatString_f: stnum(999)"],
-    ]
-  ) {
-    let message = "";
-    try {
-      clParseStuffText(line);
-    } catch (e) {
-      message = e.message;
-    }
-    assertEqual(message.includes(name), true, line.trim() + " " + message);
-  }
 });

@@ -19,6 +19,7 @@ const { ca_connected, ca_disconnected } = await import(
 );
 const {
   svc_nop,
+  svc_print,
   svc_setview,
   svc_disconnect,
   PROTOCOL_VERSION,
@@ -697,5 +698,39 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client_host.ca_disconnected;
+  }
+});
+
+// MAX_MSGLEN at QuakeSpasm's 64000 (id: 8000); the server's side is
+// tests/server/max_msglen_test.ts
+Deno.test("a demo message of 64000 bytes (QuakeSpasm's MAX_MSGLEN) plays", () => {
+  const size = 64000;
+  const marker = "maxmsglen demo marker\n";
+  const big = new Uint8Array(size).fill(svc_nop);
+  const tail = size - marker.length - 2;
+  big[tail] = svc_print;
+  for (let i = 0; i < marker.length; i++) {
+    big[tail + 1 + i] = marker.charCodeAt(i);
+  }
+  big[size - 1] = 0;
+  const saved = { demonum: cls.demonum, signon: cls.signon };
+  try {
+    demo.clPlayDemoFromData(demoData([big, new Uint8Array([svc_disconnect])]));
+    cls.signon = 0; // always grab until fully connected
+    printed.length = 0;
+    assertEqual(demo.clGetMessage(), 1, "the message read");
+    assertEqual(msgState.netMessage.cursize, size, "all of it");
+    clParseServerMessage();
+    const text = printed.join("");
+    assertEqual(
+      text.includes("Demo message > MAX_MSGLEN"),
+      false,
+      "demo refused: " + text,
+    );
+    assertEqual(text.includes(marker), true, "message not parsed: " + text);
+  } finally {
+    demo.clStopPlayback();
+    cls.demonum = saved.demonum;
+    cls.signon = saved.signon;
   }
 });
