@@ -7,8 +7,13 @@ import { output } from "../support/host_commands.ts";
 
 const cvar = await import("../../src/console/cvar.ts");
 const { host_speeds } = await import("../../src/host/frame_cvars.ts");
-const { hostFrame } = await import("../../src/host/frame.ts");
-const { serverprofile } = await import("../../src/sim/rules_cvars.ts");
+const { hostFrame, hostFrameBegin, hostFrameEnd, hostSetConfigDoneCallback } =
+  await import("../../src/host/frame.ts");
+const { HostError } = await import("../../src/util/host_error.ts");
+const { hostTiming } = await import("../../src/sim/frame_clock.ts");
+const { host_maxfps, serverprofile } = await import(
+  "../../src/sim/rules_cvars.ts"
+);
 
 Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)", () => {
   if (cvar.cvarFindVar("host_speeds") === null) {
@@ -61,4 +66,38 @@ Deno.test("serverprofile prints the average frame time every 1000 frames", () =>
   } finally {
     cvar.cvarSet("serverprofile", "0");
   }
+});
+
+Deno.test("hostFrameBegin and hostFrameEnd are the halves of a frame", () => {
+  const count = hostTiming.hostFramecount;
+  assertEqual(hostFrameBegin(0.1), true, "a frame to run");
+  assertEqual(hostTiming.hostFramecount, count, "not over after the first");
+  hostFrameEnd();
+  assertEqual(hostTiming.hostFramecount, count + 1, "over after the second");
+});
+
+Deno.test("hostFrame runs no second half when it is too soon for a frame", () => {
+  // at 72 and below a frame waits for its interval
+  if (cvar.cvarFindVar("host_maxfps") === null) {
+    cvar.cvarRegisterVariable(host_maxfps);
+  }
+  const maxfps = host_maxfps.string;
+  const count = hostTiming.hostFramecount;
+  try {
+    cvar.cvarSet("host_maxfps", "72");
+    hostFrame(0);
+    assertEqual(hostTiming.hostFramecount, count, "no second half");
+  } finally {
+    cvar.cvarSet("host_maxfps", maxfps);
+  }
+});
+
+Deno.test("hostFrame runs no second half after a Host_Error in the first", () => {
+  const count = hostTiming.hostFramecount;
+  hostSetConfigDoneCallback(() => {
+    throw new HostError("frame aborted");
+  });
+  const out = output(() => hostFrame(0.1));
+  assertEqual(out.includes("frame aborted\n"), true, "reported");
+  assertEqual(hostTiming.hostFramecount, count, "no second half");
 });

@@ -65,23 +65,52 @@ export function hostFrame(time: number): void {
   conPrintf("serverprofile: %2i clients %2i msec\n", c, m);
 }
 
-// host.c _Host_Frame; the try/catch stands in for its setjmp(host_abortserver)
 /** @see WinQuake/host.c _Host_Frame */
 function _hostFrame(time: number): void {
+  if (hostFrameBegin(time)) hostFrameEnd();
+}
+
+/**
+ * The frame up to the server: input, the command buffer, the move and the
+ * frame of a server on this thread. False ends the frame here (too soon, or
+ * aborted): hostFrameEnd is not to run.
+ *
+ * Web-only split of _Host_Frame, so a lockstep step can wait between the
+ * halves for a server in a Worker (docs/design/stage-4-separate-realms.md).
+ * @see WinQuake/host.c _Host_Frame
+ */
+export function hostFrameBegin(time: number): boolean {
   try {
-    _hostFrameInternal(time);
+    return _hostFrameBeforeServer(time);
   } catch (e) {
-    // Host_Error and Host_EndGame throw to recover (like C's longjmp).
-    // Catch and continue to next frame. A plain Error is not one of them,
-    // whatever its message says.
-    if (e instanceof HostError) {
-      conPrintf("%s\n", e.message);
-    } else if (e instanceof HostEndGame) {
-      // Normal game end (demo finished, disconnect, etc.) - no need to log
-    } else {
-      // Unexpected error - re-throw
-      throw e;
-    }
+    hostFrameAbort(e);
+    return false;
+  }
+}
+
+/**
+ * The frame after the server: its messages, render and audio.
+ * @see WinQuake/host.c _Host_Frame
+ */
+export function hostFrameEnd(): void {
+  try {
+    _hostFrameAfterServer();
+  } catch (e) {
+    hostFrameAbort(e);
+  }
+}
+
+// The catch stands in for _Host_Frame's setjmp(host_abortserver). Host_Error
+// and Host_EndGame throw to recover (like C's longjmp): continue to the next
+// frame. A plain Error is not one of them, whatever its message says.
+function hostFrameAbort(e: unknown): void {
+  if (e instanceof HostError) {
+    conPrintf("%s\n", e.message);
+  } else if (e instanceof HostEndGame) {
+    // Normal game end (demo finished, disconnect, etc.) - no need to log
+  } else {
+    // Unexpected error - re-throw
+    throw e;
   }
 }
 
@@ -123,13 +152,13 @@ export function hostSetConfigDoneCallback(
   hostConfigDone = callback;
 }
 
-function _hostFrameInternal(time: number): void {
+function _hostFrameBeforeServer(time: number): boolean {
   // keep the random time dependent
   // Math.random() is already random in JS
 
   // decide the simulation time
   if (!_hostFilterTime(time)) {
-    return; // don't run too fast, or packets will flood out
+    return false; // don't run too fast, or packets will flood out
   }
 
   // allow mice, external controllers, and touch controls to update
@@ -180,6 +209,11 @@ function _hostFrameInternal(time: number): void {
     _hostNetFrame();
   }
 
+  return true;
+}
+
+function _hostFrameAfterServer(): void {
+  const clhost = clientHostState.host;
   hostTiming.hostTime += hostTiming.hostFrametime;
 
   // fetch results from server
