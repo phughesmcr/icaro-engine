@@ -46,7 +46,11 @@ import {
 } from "../vm/edict.ts";
 import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
 import { svClearWorld } from "./world.ts";
-import { svPhysics } from "./physics.ts";
+import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
+import { svClearEntityCandidates } from "./candidates.ts";
+import { svClearPlayerScratch } from "./player.ts";
+import { svClearMoveScratch } from "./monster_move.ts";
+import { svClearBuiltinScratch } from "./builtins/server_builtins.ts";
 import { svAntilagClear } from "./antilag.ts";
 import { svLoadNav } from "./nav_graph.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
@@ -204,13 +208,15 @@ export function svSpawnServer(server: string): void {
     MAX_EDICTS,
   ); //johnfitz -- max_edicts cvar
 
-  // Allocate edicts array using entityfields from loaded progs. Unlike C,
-  // only the first SV_INITIAL_EDICTS: prEdictNum and edAlloc grow the
-  // array up to sv.maxEdicts (progs.ts edGrowEdicts).
+  // Allocate edicts array using entityfields from loaded progs. As in C the
+  // field data is one block of sv.maxEdicts rows, but only the first
+  // SV_INITIAL_EDICTS records: prEdictNum and edAlloc grow the array up to
+  // sv.maxEdicts (progs.ts edGrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = prAllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.maxEdicts),
     entityfields,
+    sv.maxEdicts,
   );
 
   // set up sizebuf data pointers
@@ -233,6 +239,18 @@ export function svSpawnServer(server: string): void {
     const ent = prEdictNum(i + 1);
     svs.clients[i].edict = ent;
   }
+  // slots past a lowered maxplayers keep no edict, nor so the last map's
+  // word block; a client gets its edict when it connects (signon.ts)
+  for (let i = svs.maxclients; i < svs.clients.length; i++) {
+    svs.clients[i].edict = null;
+  }
+  // nor does the scratch that moves and sends use (not in C, whose scratch
+  // is on the stack); svClearWorld clears world.ts's
+  svClearEntityCandidates();
+  svClearPhysicsScratch();
+  svClearPlayerScratch();
+  svClearMoveScratch();
+  svClearBuiltinScratch();
 
   sv.state = ss_loading;
   sv.paused = false;

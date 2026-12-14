@@ -347,6 +347,15 @@ function svCreateAreaNode(
 export function svClearWorld(world: World): void {
   svInitBoxHull();
 
+  // Not in C, whose traces are on the stack: the module's scratch traces
+  // would keep the last map's edicts, and with them its whole field block.
+  // Each move writes them before it reads them.
+  touchHullTrace.ent = null;
+  contentsTrace.ent = null;
+  clipTouchTrace.ent = null;
+  svMoveClip.trace.ent = null;
+  svMoveClip.passedict = null;
+
   for (let i = 0; i < AREA_NODES; i++) {
     world.areanodes[i] = new AreaNode();
   }

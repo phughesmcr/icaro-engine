@@ -19,11 +19,15 @@ const { cl } = await import("../../src/client/session.ts");
 const {
   rInitParticles,
   rSetParticleScene,
+  rDrawParticles: rDrawParticlePools,
+} = await import("../../src/render/particles/points.ts");
+const {
   rClearParticles,
   rRocketTrail,
   rParticleExplosion,
-  rDrawParticles,
-} = await import("../../src/render/particles/points.ts");
+  rStepParticles,
+} = await import("../../src/fx/particles.ts");
+const { threeScene } = await import("../../src/render/scene_tables.ts");
 const { drawBeginFrame, drawSetExternals } = await import(
   "../../src/ui/canvas.ts"
 );
@@ -62,6 +66,13 @@ function bench(name, iters, fn, setup = null) {
 }
 
 //------------------------------------------------------------------ particles
+
+// What a frame's first screen view does: fx's step, then the draw
+function rDrawParticles() {
+  const pools = threeScene.tables.particles;
+  rStepParticles(cl.time, cl.oldtime, clFrame.sv_gravity, pools);
+  rDrawParticlePools(pools);
+}
 
 const scene = new THREE.Scene();
 rInitParticles();

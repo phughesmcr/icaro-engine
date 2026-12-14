@@ -733,6 +733,16 @@ const aimBestdir = new Float32Array(3);
 // pfAim's traces: each is read before the next and no QuakeC runs between
 const aimTrace = new Trace();
 
+/**
+ * Drops this module's scratch edicts for a new map. Not in C, whose traces are
+ * on the stack: a scratch trace would keep the last map's edicts, and with
+ * them its whole field block. Each use writes it before reading it.
+ */
+export function svClearBuiltinScratch(): void {
+  if (tracelineTrace !== null) tracelineTrace.ent = null;
+  aimTrace.ent = null;
+}
+
 // pfCheckclient's per-call leaf lookup, which modPointInLeaf spends a lot of
 // time on over the node objects ( every monster that is looking for a target
 // calls it each frame ). It walks world.ts's flat copy of the BSP tree, which

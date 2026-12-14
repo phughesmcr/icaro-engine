@@ -483,7 +483,6 @@ Deno.test({
 function counting_renderer(count) {
   const sink = new Proxy({}, { get: () => () => {} });
   return {
-    particles: sink,
     session: sink,
     feedback: {
       rOrigin: new Float32Array(3),

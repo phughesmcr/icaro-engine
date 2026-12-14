@@ -1249,6 +1249,15 @@ const _tickEnd = new Float32Array(3);
 const _tickTrace = new Trace();
 
 /**
+ * Drops this module's scratch edict for a new map. Not in C, whose traces are
+ * on the stack: a scratch trace would keep the last map's edicts, and with
+ * them its whole field block. Each use writes it before reading it.
+ */
+export function svClearPlayerScratch(): void {
+  _tickTrace.ent = null;
+}
+
+/**
  * Not in C: where other clients are sent the client's player this tick, its
  * origin moved on by its velocity for moveAge seconds and stopped by the
  * world, so that every snapshot holds a tick's worth of its movement
