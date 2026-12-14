@@ -38,6 +38,18 @@ export function svSetEcValid(valid: boolean): void {
   svEcValid = valid;
 }
 
+/**
+ * Empties the list for a new map. Not in C: its entries past svEcCount would
+ * keep the last map's edicts, and with them its whole field block. Every send
+ * rebuilds the list before reading it.
+ */
+export function svClearEntityCandidates(): void {
+  svEcEnts.length = 0;
+  svEcNums.length = 0;
+  svEcCount = 0;
+  svEcValid = false;
+}
+
 export function svBuildEntityCandidates() {
   let n = 0;
 

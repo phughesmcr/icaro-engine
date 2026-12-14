@@ -54,6 +54,12 @@ export default defineConfig({
           "./vendor/zip.js-2.25.1/zip-core-external.min.js",
         ),
       },
+      // deno.json maps Miski to JSR's npm build, which deno install puts in
+      // node_modules under that name (.npmrc names the registry)
+      {
+        find: "@phughesmcr/miski",
+        replacement: "@jsr/phughesmcr__miski",
+      },
       {
         find: "libopenmpt",
         replacement: fromRoot(

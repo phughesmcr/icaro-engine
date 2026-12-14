@@ -76,6 +76,7 @@ import {
 import {
   edFindFunction,
   edFindGlobal,
+  prAllocClientEdicts,
   prEnableAutocvars,
   prLoadClientProgs,
 } from "../../vm/edict.ts";
@@ -1819,6 +1820,7 @@ export function clLoadCSProgsFrom(
       prClearProgs(clQcvm);
       return false;
     }
+    prAllocClientEdicts();
 
     csqc.active = true;
     // a downloaded program is always the server's code, even on the player's

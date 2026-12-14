@@ -76,6 +76,19 @@ export function Client_ViteArgs() {
 }
 
 /**
+ * The npm packages the page bundles (deno.json, THIRD_PARTY.md): three, and
+ * Miski with its dependencies, from JSR's npm registry
+ */
+const BUNDLED_PACKAGES = [
+  "three",
+  "@jsr/phughesmcr__miski",
+  "@jsr/phughesmcr__partitionedbuffer",
+  "@jsr/phughesmcr__bitpool",
+  "@jsr/phughesmcr__booleanarray",
+];
+const DENO_STORE = "/node_modules/.deno/";
+
+/**
  * map with each source named by its repository path: the bundler writes paths
  * relative to mapURL, which name the build machine's folders when that is
  * outside the repository. Throws if a source isn't one of inputs (or Vite's
@@ -86,7 +99,6 @@ export function Client_SourceMap(map, mapURL, rootURL, inputs) {
   const paths = new Map(
     inputs.map((path) => [new URL(path, rootURL).href, path]),
   );
-  const threePrefix = new URL("node_modules/three/", rootURL).href;
   const sources = map.sources.map((source) => {
     if (
       source === "__vite-browser-external" ||
@@ -99,20 +111,24 @@ export function Client_SourceMap(map, mapURL, rootURL, inputs) {
     if (path !== undefined) {
       return path;
     }
-    if (resolved.startsWith(threePrefix)) {
-      const rel = "node_modules/three/" + resolved.slice(threePrefix.length);
-      if (Client_DenyReason(rel) === null) return rel;
-    }
-    // Deno's node_modules/three is a symlink into node_modules/.deno/. Vite
-    // records the real path. Name it as node_modules/three/ so the map matches
-    // the allowlist and doesn't record the store layout.
-    const denoThree = "/node_modules/.deno/";
-    const threeMarker = "/node_modules/three/";
-    const markerAt = resolved.lastIndexOf(threeMarker);
-    if (resolved.includes(denoThree) === true && markerAt !== -1) {
-      const rel = "node_modules/three/" +
-        resolved.slice(markerAt + threeMarker.length);
-      if (Client_DenyReason(rel) === null) return rel;
+    for (const name of BUNDLED_PACKAGES) {
+      const prefix = new URL("node_modules/" + name + "/", rootURL).href;
+      if (resolved.startsWith(prefix)) {
+        const rel = "node_modules/" + name + "/" +
+          resolved.slice(prefix.length);
+        if (Client_DenyReason(rel) === null) return rel;
+      }
+      // Deno's node_modules/<name> is a symlink into node_modules/.deno/, and
+      // a package's own dependencies are only there. Vite records the real
+      // path. Name it as node_modules/<name>/ so the map matches the allowlist
+      // and doesn't record the store layout.
+      const marker = "/node_modules/" + name + "/";
+      const markerAt = resolved.lastIndexOf(marker);
+      if (resolved.includes(DENO_STORE) === true && markerAt !== -1) {
+        const rel = "node_modules/" + name + "/" +
+          resolved.slice(markerAt + marker.length);
+        if (Client_DenyReason(rel) === null) return rel;
+      }
     }
     throw new Error(
       "the bundle holds a file the build didn't select: " +

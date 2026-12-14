@@ -62,6 +62,16 @@ const _checkbottomStop = new Float32Array(3);
 let _checkbottomTrace: Trace | null = null;
 let _movestepTrace: Trace | null = null;
 
+/**
+ * Drops this module's scratch edicts for a new map. Not in C, whose traces are
+ * on the stack: a scratch trace would keep the last map's edicts, and with
+ * them its whole field block. Each use writes it before reading it.
+ */
+export function svClearMoveScratch(): void {
+  if (_checkbottomTrace !== null) _checkbottomTrace.ent = null;
+  if (_movestepTrace !== null) _movestepTrace.ent = null;
+}
+
 // Cached buffers for svMovestep (Golden Rule #4)
 const _movestepOldorg = new Float32Array(3);
 const _movestepNeworg = new Float32Array(3);
