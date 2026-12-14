@@ -80,8 +80,9 @@ handle, so a late load for a freed one (an external image fetched after
 `modClearAll`) finds nothing and is dropped; tables that store handles are
 `Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`); until
 `createAliasMesh` takes the front-end's streams (PR 4), a pose's template is
-built the first time it is drawn, as before handles. Creating and disposing may allocate. Drawing does not, except on first use: a new entity `key`, or a new or
-resized render target.
+built the first time it is drawn, as before handles. Creating and disposing
+may allocate. Drawing does not, except on first use: a new entity `key`, or a
+new or resized render target.
 
 ```ts
 export interface TextureDesc {
@@ -176,7 +177,9 @@ export interface SceneResources {
   (`skyLoadSkyBoxFaces`, `sky.ts:80`), orders them by `cubemapOrder`, and
   calls `createCubeTexture` then `setSkyBox`. A stale load is dropped as
   today.
-- **Disposal**: `disposeTexture` and `disposeMesh` at model clear; `clearWorld`
+- **Disposal**: `disposeTexture` at model clear. `disposeMesh` has no caller
+  yet: model clear keeps alias models (their meshes live as long as the
+  page), so it is there for a later unload of a model. `clearWorld`
   on leaving a map, which also empties the backend's per-instance cache;
   `Scene.dispose` frees everything left. `Renderer.shutdown` is a no-op today
   (`renderer.ts:157-160`), so this adds a call and no pixels.
