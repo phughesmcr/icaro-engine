@@ -34,7 +34,6 @@ const { localServer } = await import("../../../src/host/local_server.ts");
 const { netState } = await import("../../../src/net/globals.ts");
 const rtc = await import("../../../src/platform/browser/net/webrtc.ts");
 const { netMessage } = await import("../../../src/net/framing.ts");
-const { cl_name } = await import("../../../src/client/connection.ts");
 const { wtBuildHelloFrame, WT_HANDSHAKE_REJECT, wtParseHandshakeReply } =
   await import("../../../src/net/framing.ts");
 const { GD_BASE_MAPS } = await import(
@@ -223,15 +222,18 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       );
       assertEqual(localServer().activeClients, 2, "the host stays");
       cbufAddText("name Ranger\n");
-      await framesUntil(
-        () => localServer().activeClients === 2 && cl_name.string === "Ranger",
-        5,
-        "no new name",
+      // the name reaches the Worker's server as a client command: wait for
+      // its status to show it
+      let polls = 0;
+      await waitFor(
+        () => {
+          if (polls++ % 10 === 0) cbufAddText("status\n");
+          headlessFrame();
+          return /#1 +Ranger/.test(output);
+        },
+        5000,
+        "the Worker's server didn't take the new name",
       );
-      for (let i = 0; i < 20; i++) {
-        headlessFrame();
-        await delay(20);
-      }
       // the joiner reads why, under the host player's name
       cbufAddText("kick # 2 bye  now\n");
       let heard = "";
