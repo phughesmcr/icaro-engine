@@ -642,7 +642,19 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   further tests cover the pusher think, `svImpact`, word precedence and
   `getEntity`'s sentinel.
 - **PR 5, physics hooks and `GameMessages`** (behaviour): tests for the hook
-  order, pmove eligibility, `PF_NOPREDICT`, and the bytes of each message.
+  order, pmove eligibility, `PF_NOPREDICT`, and the bytes of each message. As
+  built, it is two PRs. **5a, physics hooks**:
+  - `registerPhysics`, `setPhysics` (which zeroes `.customphysics` where the
+    program has it) and the `ts_physics` save key;
+  - `svRunCustomPhysics` runs a TS id where the word is zero, or the program
+    has no such field;
+  - `edHasPhysics` is the predicate stage 5's pmove step will use;
+  - tests: the entity and client paths, word precedence, the save key, and the
+    clears.
+
+  Stage 5's pmove driver and `PF_NOPREDICT` aren't built yet, so the
+  eligibility and `PF_NOPREDICT` tests go to stage 5's PR 6, as its note now
+  says. **5b** is `GameMessages`.
 
 ## Owner decisions
 

@@ -730,3 +730,73 @@ Deno.test("icaro: trigger_ts_print ignores a box that falls through it", async (
     assertEqual(e.v.solid, SOLID_TRIGGER, "still armed");
   }, 56);
 });
+
+Deno.test("icaro: a TS physics handler replaces an entity's movetype, and a client's", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const api = svEntityGame;
+  const origin = api.field("origin");
+  const velocity = api.field("velocity");
+  assertEqual(api.field("customphysics"), -1, "the base's progs has none");
+
+  // a tossed entity would fall; its physics holds it and counts
+  const held = [];
+  const hold = api.registerPhysics("test_hold", (self) => held.push(self));
+  const box = api.spawn();
+  api.setFloat(box, api.field("movetype"), MOVETYPE_TOSS);
+  api.setSolid(box, SOLID_BBOX);
+  api.setSize(box, [-4, -4, -4], [4, 4, 4]);
+  api.setVector(box, origin, sv.edicts[1].v.origin);
+  api.setVector(box, velocity, [0, 0, -800]);
+  api.link(box, false);
+  const z = sv.edicts[entityIndex(box)].v.origin[2];
+  api.setPhysics(box, hold);
+  framesUntil(0.2);
+  assert(held.length > 0 && held.every((e) => e === box), "it ran on the box");
+  assertEqual(sv.edicts[entityIndex(box)].v.origin[2], z, "the toss didn't");
+  api.setPhysics(box, 0);
+  framesUntil(0.2);
+  assert(sv.edicts[entityIndex(box)].v.origin[2] < z, "it falls without");
+  api.remove(box);
+
+  // the player: svPhysicsClient runs it in place of the walk
+  const player = tsHandle(sv.edicts[1]);
+  const moved = [];
+  const still = api.registerPhysics("test_player", (self) => moved.push(self));
+  const start = [...sv.edicts[1].v.origin];
+  api.setPhysics(player, still);
+  try {
+    api.setVector(player, velocity, [300, 0, 300]);
+    framesUntil(0.2);
+    assert(moved.length > 0, "it ran on the player");
+    assertEqual([...sv.edicts[1].v.origin].join(), start.join(), "no walk");
+  } finally {
+    api.setPhysics(player, 0);
+    api.setVector(player, velocity, [0, 0, 0]);
+  }
+});
+
+Deno.test("icaro: a TS physics id is saved by name, and cleared with the edict", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const api = svEntityGame;
+  const id = api.registerPhysics("test_saved", () => {});
+  const ent = api.spawn();
+  const e = sv.edicts[entityIndex(ent)];
+  api.setPhysics(ent, id);
+  const lines = [];
+  edWrite(lines, e);
+  assert(lines.includes('"ts_physics" "test_saved"'), lines.join("\n"));
+  const copy = edAlloc();
+  edParseEdict(lines.slice(1).join("\n"), copy);
+  assertEqual(copy.tsPhysics, id, "physics by name");
+
+  edClearEdict(e); // live: clearFields
+  assertEqual(e.tsPhysics, 0, "a live edict");
+  api.setPhysics(ent, id);
+  edFree(e);
+  assertEqual(e.tsPhysics, 0, "edFree");
+  e.tsPhysics = id; // as if left over
+  edClearEdict(e); // not live: createAt
+  assertEqual(e.tsPhysics, 0, "a freed slot");
+  edFree(e);
+  edFree(copy);
+});

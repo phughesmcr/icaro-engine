@@ -8,10 +8,16 @@
 import { type Entity, entityIndex } from "@phughesmcr/miski";
 import type { EntityGame } from "../game-api/entity_game.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
-import { edAlloc, edFindFieldOffset, edFree } from "../vm/edict.ts";
+import {
+  edAlloc,
+  edFindFieldOffset,
+  edFree,
+  prExtfields,
+} from "../vm/edict.ts";
 import {
   hdHandle,
   hdOnMapStart,
+  hdRegisterPhysics,
   hdRegisterSpawn,
   hdRegisterThink,
   hdRegisterTouch,
@@ -64,6 +70,7 @@ export const svEntityGame: EntityGame = {
   registerSpawn: hdRegisterSpawn,
   registerThink: hdRegisterThink,
   registerTouch: hdRegisterTouch,
+  registerPhysics: hdRegisterPhysics,
   onMapStart: hdOnMapStart,
 
   spawn: () => hdHandle(edAlloc()),
@@ -136,6 +143,12 @@ export const svEntityGame: EntityGame = {
     const e = edictOf(ent);
     e.tsTouch = touch;
     e.v.touch = 0;
+  },
+  setPhysics(ent, physics) {
+    const e = edictOf(ent);
+    e.tsPhysics = physics;
+    const field = prExtfields.customphysics;
+    if (field >= 0) e._fieldAccessor.setInt32(field, 0);
   },
 
   print: (client, text) => svSprint(entityIndex(client), text),
