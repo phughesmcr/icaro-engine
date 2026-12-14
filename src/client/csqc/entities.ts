@@ -82,7 +82,12 @@ import {
   qcvm,
 } from "../../vm/progs_state.ts";
 import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
-import { World, type WorldSource } from "../../sim/world_state.ts";
+import {
+  AREA_NODES,
+  AreaNode,
+  World,
+  type WorldSource,
+} from "../../sim/world_state.ts";
 import { cl } from "../session.ts";
 import { csqcSkelClear, csqcSkelEntityPose } from "./skeleton_object.ts";
 import { csqcSkinClear, csqcSkinOf } from "./skin.ts";
@@ -205,6 +210,16 @@ export function csqcEntsClear(): void {
   csqcEntities.length = 0;
   csqcSkelClear();
   csqcSkinClear();
+  // the builtins' trace would keep an unloaded program's edict, and with it
+  // the program's whole field block; each builtin writes it before reading
+  scratchTrace.ent = null;
+  // nor may the areanodes keep its edicts linked once it unloads: a later
+  // load that is refused, or none, never reaches csqcEntsInit's
+  // svClearWorld, which also needs a world model
+  for (let i = 0; i < AREA_NODES; i++) {
+    csqcWorld.areanodes[i] = new AreaNode();
+  }
+  csqcWorld.numAreanodes = 0;
 }
 
 /** The world's areanodes, once the program's world edict is set */

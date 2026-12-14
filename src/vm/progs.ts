@@ -8,6 +8,8 @@
  * @module
  */
 
+import type { World } from "@phughesmcr/miski";
+import type { WordBlock } from "@phughesmcr/miski/quake-compat";
 import { Link } from "../sim/link.ts";
 import { sysError } from "../platform/sys.ts";
 import { EntityState } from "../sim/entity_types.ts";
@@ -128,7 +130,15 @@ export class Edict {
   /** slots of field data, for clearing and edGrowEdicts */
   declare _entityfields: number;
 
-  constructor(index: number, entityfields: number) {
+  /**
+   * @param block - the table's word block, whose row `index` this edict's
+   * fields view; without one the edict has a buffer of its own
+   */
+  constructor(
+    index: number,
+    entityfields: number,
+    block: WordBlock | null = null,
+  ) {
     this.index = index;
     this.free = false;
 
@@ -152,13 +162,15 @@ export class Edict {
     this.oldframe = 0.0;
     this.oldthinktime = 0.0;
 
-    // Allocate field data backing buffer
-    // entityfields is the number of int/float slots for the v (entvars) fields
-    // Additional fields from progs come immediately after
-    this._fieldBuffer = new ArrayBuffer(entityfields * 4);
+    // The field data: entityfields int/float slots, the v (entvars) fields
+    // and then the progs' own. In a table they are the edict's row of the
+    // block, as C's sv.edicts is one allocation.
+    this._fieldBuffer = block !== null ?
+      block.ints.buffer as ArrayBuffer :
+      new ArrayBuffer(entityfields * 4);
     this._fieldAccessor = new EdictFieldAccessor(
       this._fieldBuffer,
-      0,
+      block !== null ? block.index(index, 0) * 4 : 0,
       entityfields,
     );
     this._intView = this._fieldAccessor._intView;
@@ -505,10 +517,11 @@ export function prEdictNum(n: number): Edict {
 }
 
 /**
- * Not in C, which allocates all sv.max_edicts edicts at map load. With
- * MAX_EDICTS at 32000 (constants.ts) that would cost tens of megabytes per
- * map, so sv.edicts starts smaller (svSpawnServer) and grows here, up to
- * sv.maxEdicts. edAlloc keeps one edict past sv.numEdicts, so prNextEdict
+ * Not in C, which allocates all sv.max_edicts edicts at map load. The field
+ * data is allocated whole, as the table's word block (prAllocEdicts), but
+ * the Edict records, each with its links, leafs and baseline, start smaller
+ * (svSpawnServer) and grow here, up to sv.maxEdicts, each taking its row of
+ * the block. edAlloc keeps one edict past sv.numEdicts, so prNextEdict
  * of the last edict is a free one, as with C's fixed array.
  */
 export function edGrowEdicts(count: number): void {
@@ -518,9 +531,32 @@ export function edGrowEdicts(count: number): void {
     count = maxEdicts;
   }
   const entityfields = edicts[0]._entityfields;
+  const block = edBlock(edicts);
+  // rows past the block (a test's table grown past its capacity) keep a
+  // buffer of their own, as every edict did before the block
+  const rows = block !== null ? block.capacity : 0;
   for (let i = edicts.length; i < count; i++) {
-    edicts.push(new Edict(i, entityfields));
+    edicts.push(new Edict(i, entityfields, i < rows ? block : null));
   }
+}
+
+/**
+ * prAllocEdicts' edicts: the records, with the world and word block their
+ * fields are rows of (docs/design/stage-7-entity-store.md)
+ */
+export interface EdictRows extends Array<Edict> {
+  world: World;
+  block: WordBlock;
+  ints: Int32Array;
+  floats: Float32Array;
+  /** the block's row stride */
+  words: number;
+}
+
+/** The block a table's edicts view, or null for one built by hand */
+export function edBlock(edicts: Edict[]): WordBlock | null {
+  const block = (edicts as Partial<EdictRows>).block;
+  return block !== undefined ? block : null;
 }
 
 /** @see WinQuake/pr_edict.c NUM_FOR_EDICT */

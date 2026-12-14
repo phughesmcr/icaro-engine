@@ -137,6 +137,18 @@ const _checkwaterPoint = new Float32Array(3);
 const _ladderAhead = new Float32Array(3);
 const _inpusherTrace = new Trace();
 
+/**
+ * Drops this module's scratch edicts for a new map. Not in C, whose scratch is
+ * on the stack: it would keep the last map's edicts, and with them its whole
+ * field block. Each use writes the trace before reading it. A push clears its
+ * moved list when it ends, but a host error in QuakeC it calls skips that.
+ */
+export function svClearPhysicsScratch(): void {
+  _inpusherTrace.ent = null;
+  _pushmoveMovedEdict.fill(null);
+  _pushrotateMovedEdict.fill(null);
+}
+
 // Cached buffer for svPhysicsToss (Golden Rule #4)
 const _tossMove = new Float32Array(3);
 const _followAngles = new Float32Array(3);
@@ -832,12 +844,18 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
           movedEdict[i]!.v.angles,
         );
         svLinkEdict(sv.world, movedEdict[i]!, false);
+        movedEdict[i] = null;
       }
       return;
     } else {
       // Entity was successfully moved, add angular movement
       vectorAdd(check.v.angles, amove, check.v.angles);
     }
+  }
+
+  // as svPushMove: drop the edicts, which keep the map's word block
+  for (let i = 0; i < numMoved; i++) {
+    movedEdict[i] = null;
   }
 }
 
@@ -1003,10 +1021,17 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       for (let i = 0; i < numMoved; i++) {
         vectorCopy(movedFrom[i], movedEdict[i]!.v.origin);
         svLinkEdict(sv.world, movedEdict[i]!, false);
+        movedEdict[i] = null;
       }
 
       return;
     }
+  }
+
+  // not in C, whose moved_edict is on the stack: a module array would keep
+  // the edicts, and through them the map's word block, after the map ends
+  for (let i = 0; i < numMoved; i++) {
+    movedEdict[i] = null;
   }
 }
 
