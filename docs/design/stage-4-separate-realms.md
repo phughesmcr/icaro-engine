@@ -464,6 +464,12 @@ halves inside one function, and `server/` may not import `host/`:
   `parse/stufftext_test`), and the page's halves of autosave and level stay
   with the headless host. The console's `kick` in the server realm names the
   host player, as the page's does (`svKickF` with no name, after #1219).
+- **10, `icaro_game`, as built.** Its 11 tests of the server's TypeScript
+  entity API (`trigger_ts_print`, handlers, physics, game messages) went to
+  `tests/server/entity_game_test.ts`, in the server realm: the centerprints
+  and game messages are checked as the bytes the peer was sent. Its 13 client
+  tests (menus, HUD, CSQC, the agent, config) run on the Worker with the
+  agent's entry.
 - **10, first part, as built.** 10 of PR 10's files run their server in the
   Worker (`headlessInit`'s `serverWorker`), with no probes: 7 of
   `tests/client/csqc/` (`delta`, `effects`, `entities`, `input`, `polygon`,
@@ -477,6 +483,13 @@ halves inside one function, and `server/` may not import `host/`:
   synthetic server), `parse/stufftext`, `console_commands`, `headless_client`,
   `headless_game_dirs`, `icaro_game` (and PR 7, for the agent), and
   `stub_client_game`, whose stub server half the Worker can't load.
+- **10, second part.** `headless_game_dirs` and `headless_client` run on the
+  Worker with the agent's entry (`apps/headless/agent/server_worker_entry.ts`):
+  the server's map and player count come from `localServer()`, `sv.time` from
+  the `time` probe, and progs.dat's CRC from a `serverInfo` probe (with the
+  csprogs.dat size and hash `csqc/program` needs). `icaro_game` has grown 11
+  tests of the server's TypeScript entity API, which go to the server realm
+  rather than to probes, in their own PR.
 
 ### `host_serverworker`
 

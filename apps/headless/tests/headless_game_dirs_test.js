@@ -4,7 +4,12 @@
 // built in a temp directory at run time: no pak may be tracked.
 
 import { assert, assertThrows } from "../../../tests/support/assert.ts";
-import { headlessInit, headlessMap, headlessSearchPaths } from "../host.ts";
+import {
+  headlessInit,
+  headlessMap,
+  headlessSearchPaths,
+  headlessServerWorker,
+} from "../host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import {
   comEnsureFile,
@@ -12,7 +17,7 @@ import {
   comLoadFileAsString,
 } from "../../../src/fs/game_files.ts";
 import "../../../src/host/startup.ts";
-import { sv } from "../../../src/server/state.ts";
+import { localServer } from "../../../src/host/local_server.ts";
 import {
   GD_BASE_MAPS,
   GD_DATA_DIR,
@@ -21,7 +26,6 @@ import {
   GD_PAK_SEQUENCE,
 } from "../../../src/platform/deno/game_data.ts";
 import { hostState } from "../../../src/host/host_state.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { crcInit, crcProcessByte, crcValue } from "../../../src/util/crc.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 
@@ -197,8 +201,16 @@ await headlessInit(contentGame, {
   base: tmp,
   argv: ["-game", "fixa"],
   gameDirs: [tmp + "/elsewhere/fixb/"],
+  serverWorker: true,
+  serverWorkerEntry: new URL(
+    "../agent/server_worker_entry.ts",
+    import.meta.url,
+  ),
   menuPorts: null,
 });
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 
 Deno.test("headless game dirs: mounted before Host_Init", () => {
   assert(hostState.hostColormap !== null, "no colormap loaded");
@@ -244,19 +256,20 @@ Deno.test("headless game dirs: loose files, last game directory first", async ()
 
 Deno.test("headless game dirs: an id1 map still loads", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
+  const server = localServer();
   assert(
-    sv.active === true && sv.name === GD_BASE_MAPS.hub,
-    "server map " + sv.name,
+    server.active === true && server.name === GD_BASE_MAPS.hub,
+    "server map " + server.name,
   );
 });
 
-Deno.test("headless game dirs: the server ran the -game directory's loose progs.dat", () => {
+Deno.test("headless game dirs: the server ran the -game directory's loose progs.dat", async () => {
   assert(
     comLoadFile("progs.dat")?.byteLength === FIXTURE_PROGS.length,
     "id1's pak copy won over the loose progs.dat",
   );
   assert(
-    qcvm.prCrc ===
+    (await serverWorker.probe("serverInfo")).progsCrc ===
       crcValue(FIXTURE_PROGS.reduce(crcProcessByte, crcInit())),
     "the server loaded another progs.dat",
   );
