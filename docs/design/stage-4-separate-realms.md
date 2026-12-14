@@ -296,8 +296,8 @@ the one server frame does.
   22 ms, on the desktop and the phone alike
   ([measured](../perf/perf-realms-2026-12.md)). Mouse look stays immediate.
   Single player doesn't predict until
-  [stage 5](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)'s PR 6, so movement and firing carry this in
-  between, as they do now.
+  [stage 5](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)'s PR 6, so
+  movement and firing carry this in between, as they do now.
 - **Slow devices:** one tick is in flight at a time, so a slow Worker runs
   fewer, longer ticks (at most 0.1 s), not a queue.
 - **Cores:** with two or more, the server leaves the page's frame budget. On
