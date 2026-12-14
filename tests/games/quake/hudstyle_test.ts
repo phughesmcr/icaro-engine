@@ -5,7 +5,7 @@
 
 import { assertEqual } from "../../support/assert.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
 const scr = await import("../../../src/ui/gl_screen.ts");
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";

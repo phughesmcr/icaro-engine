@@ -4,7 +4,7 @@
 // face, armour and ammo pickers, the frag sort and the big numbers. In C these
 // are all in sbar.c. It imports neither bar, so they can't form a cycle.
 
-import { drawGetVirtualHeight, drawGetVirtualWidth } from "../../ui/draw.ts";
+import { drawGetVirtualHeight, drawGetVirtualWidth } from "../../ui/canvas.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
   HIT_LASER_CANNON_BIT,
@@ -102,7 +102,7 @@ export const sbNums: ClientPic[][] = [
 ];
 /**
  * The pics sbarInit (status_bar.ts) loads that both bars read and that are single
- * values in sbar.c; each field cites its C global. draw_disc is draw.ts's own
+ * values in sbar.c; each field cites its C global. draw_disc is draw_init.ts's own
  * private pic, so sbDisc is a second load of it.
  */
 export const sbPics = {

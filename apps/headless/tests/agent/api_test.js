@@ -36,7 +36,7 @@ import {
   TC_SetState,
 } from "../../../../tests/support/client_bind.ts";
 
-globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the console from it
+globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the console from it
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();

@@ -19,7 +19,7 @@ import { getWavInfo } from "../../../src/audio/sample_cache.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
 import { wGetLumpName } from "../../../src/fs/wad.ts";
-import { drawPicFromWad } from "../../../src/ui/draw.ts";
+import { drawPicFromWad } from "../../../src/ui/pics.ts";
 import { sysSetErrorDisplay } from "../../../src/platform/sys.ts";
 
 // Lines that name a problem, in the engine's own words

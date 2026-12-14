@@ -15,8 +15,8 @@ import {
   drawGetCanvasScale,
   drawSetAlpha,
   drawSetCanvasScale,
-  drawSubPicScaled,
-} from "../../ui/draw.ts";
+} from "../../ui/canvas.ts";
+import { drawSubPicScaled } from "../../ui/pics.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import {

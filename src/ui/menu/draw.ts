@@ -8,7 +8,7 @@ import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
   drawSetCanvasScale,
-} from "../draw.ts";
+} from "../canvas.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import type { ClientPic } from "../../game-api/game_module.ts";
 import { BOTTOM_RANGE, TOP_RANGE } from "../../render/frontend/refresh.ts";

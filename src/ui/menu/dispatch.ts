@@ -3,7 +3,7 @@
 // open menu's screen (MenuScreen), which the game lists in its MenuGame
 
 import { cls } from "../../client/session.ts";
-import { drawSetCanvasScale } from "../draw.ts";
+import { drawSetCanvasScale } from "../canvas.ts";
 import { scrModalYesNoAt } from "../gl_screen.ts";
 import { scrState } from "../screen_state.ts";
 import { conToggleConsoleF } from "../../console/console.ts";

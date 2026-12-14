@@ -39,9 +39,11 @@ const drawn = [];
 let characters = ""; // what the menu printed in text
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
-const gl_draw = await import("../../../src/ui/draw.ts");
-const mx = (x) => x - ((gl_draw.drawGetVirtualWidth() - 320) >> 1);
-const my = (y) => y - ((gl_draw.drawGetVirtualHeight() - 200) >> 1);
+const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+  "../../../src/ui/canvas.ts"
+);
+const mx = (x) => x - ((drawGetVirtualWidth() - 320) >> 1);
+const my = (y) => y - ((drawGetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
 const FILE_STATE = {
   cls: { state: 0, demoplayback: false, demonum: -1 },
@@ -78,7 +80,7 @@ function mainCursor() {
   return (Number(dot.split(",")[1]) - 32) / 20;
 }
 
-// draw.ts sizes the 2D screen from window; the menu is left closed
+// canvas.ts sizes the 2D screen from window; the menu is left closed
 function withMenu(fn) {
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

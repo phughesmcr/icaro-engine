@@ -6,9 +6,13 @@
 import { assertEqual } from "../support/assert.ts";
 import { TD_MountBase } from "../support/test_data.ts";
 await import("../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
-const draw = await import("../../src/ui/draw.ts");
+const { drawBeginFrame, drawGetVirtualWidth } = await import(
+  "../../src/ui/canvas.ts"
+);
+
+const { drawInit } = await import("../../src/ui/draw_init.ts");
 const scr = await import("../../src/ui/gl_screen.ts");
 const clCvars = await import("../../src/client/cvars.ts");
 const view = await import("../../src/client/view/view.ts");
@@ -28,7 +32,7 @@ TC_BindClient();
 
 await TD_MountBase();
 wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
-draw.drawInit();
+drawInit();
 
 for (const v of [view.crosshair, view.cl_crossx, view.cl_crossy]) {
   if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
@@ -39,7 +43,7 @@ function crosshairAt(cl, cls) {
   const restoreCl = TC_Set(client.cl, cl);
   const restoreCls = TC_Set(client.cls, cls);
   try {
-    draw.drawBeginFrame();
+    drawBeginFrame();
     scr.scrDrawCrosshair();
   } finally {
     restoreCls();
@@ -154,7 +158,7 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
     // Clamped to width / 320, as the other canvas scales are
     cvar.cvarSet("scr_crosshairscale", "3");
     assertEqual(crosshairAt(cl, cls), "+@312,184", "scale 3 clamps to 2");
-    assertEqual(draw.drawGetVirtualWidth(), 320, "canvas scale reset");
+    assertEqual(drawGetVirtualWidth(), 320, "canvas scale reset");
   } finally {
     sbar_common.scr_sbaralpha.value = oldAlpha;
     cvar.cvarSet("scr_crosshairscale", "0");

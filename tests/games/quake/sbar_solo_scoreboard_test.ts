@@ -7,7 +7,7 @@
 import { assertEqual } from "../../support/assert.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 await import("../../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
 const sbar = await import("../../../src/games/quake/status_bar.ts");
 const common = await import("../../../src/games/quake/status_bar_common.ts");
@@ -18,7 +18,7 @@ await import("../../../src/host/startup.ts");
 const { _hostFilterTime } = await import("../../../src/host/frame.ts");
 const server = await import("../../../src/sim/rules_cvars.ts");
 const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
-  "../../../src/ui/draw.ts"
+  "../../../src/ui/canvas.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
   await import("../../../src/games/quake/constants.ts");
@@ -151,7 +151,13 @@ stateTest(
 stateTest(
   "Sbar_DrawScrollString clips to the bar and a reset ends the clip",
   async () => {
-    const draw = await import("../../../src/ui/draw.ts");
+    const {
+      drawBeginFrame,
+      drawGetUIScale,
+      drawResetClipping,
+      drawSetClipRect,
+    } = await import("../../../src/ui/canvas.ts");
+    const { drawFill } = await import("../../../src/ui/primitives.ts");
     const {
       d2dList,
       D2D_B_CH,
@@ -164,7 +170,7 @@ stateTest(
 
     // The clip rectangle of each batch, in virtual pixels; null if unclipped
     const clips = () => {
-      const scale = draw.drawGetUIScale();
+      const scale = drawGetUIScale();
       const out = [];
       for (let b = 0; b < d2dList.batchCount; b++) {
         const o = b * D2D_BATCH_INTS;
@@ -182,14 +188,14 @@ stateTest(
     };
 
     // A second clip replaces the first; a reset with no clip does nothing
-    draw.drawBeginFrame();
-    draw.drawSetClipRect(0, 0, 10, 10);
-    draw.drawFill(0, 0, 1, 1, 0);
-    draw.drawSetClipRect(5, 5, 10, 10);
-    draw.drawFill(0, 0, 1, 1, 0);
-    draw.drawResetClipping();
-    draw.drawResetClipping();
-    draw.drawFill(0, 0, 1, 1, 0);
+    drawBeginFrame();
+    drawSetClipRect(0, 0, 10, 10);
+    drawFill(0, 0, 1, 1, 0);
+    drawSetClipRect(5, 5, 10, 10);
+    drawFill(0, 0, 1, 1, 0);
+    drawResetClipping();
+    drawResetClipping();
+    drawFill(0, 0, 1, 1, 0);
     assertEqual(
       JSON.stringify(clips()),
       "[[0,0,10,10],[5,5,10,10],null]",
@@ -199,11 +205,11 @@ stateTest(
     cl.levelname = "An extremely long level name for scrolling";
     cl.worldmodel = { name: "maps/start.bsp" };
     // a fill where each character goes puts the clip in force into the list
-    onCharacter = () => draw.drawFill(0, 0, 1, 1, 0);
+    onCharacter = () => drawFill(0, 0, 1, 1, 0);
     try {
       for (const gametype of [0, 1]) {
         cl.gametype = gametype;
-        draw.drawBeginFrame();
+        drawBeginFrame();
         sbar.sbarSoloScoreboard();
         const xofs = gametype === 1 ? 0 : (drawGetVirtualWidth() - 320) >> 1;
         const scroll = clips().filter((c) => c !== null);
@@ -212,7 +218,7 @@ stateTest(
           JSON.stringify([[xofs, 0, 320, drawGetVirtualHeight()]]),
           "scroll clip, gametype " + gametype,
         );
-        draw.drawFill(0, 0, 1, 1, 0);
+        drawFill(0, 0, 1, 1, 0);
         assertEqual(clips().at(-1), null, "the clip ended with the string");
       }
     } finally {

@@ -9,7 +9,9 @@ import { comArgsState } from "../../../src/console/args_state.ts";
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 
-const gl_draw = await import("../../../src/ui/draw.ts");
+const { drawSetExternals } = await import("../../../src/ui/canvas.ts");
+
+const { drawTextureModeF } = await import("../../../src/ui/draw_init.ts");
 const glquake = await import("../../../src/render/definitions.ts");
 const gl_texfilter_ns = await import(
   "../../../src/render/frontend/texture_filter.ts"
@@ -20,7 +22,7 @@ const { TR_BindClient } = await import("../../support/render_bind.ts");
 await import("../../support/model_bind.ts");
 TR_BindClient();
 // clHostRegister hands gl_texturemode the renderer's textureModeChanged
-gl_draw.drawSetExternals({
+drawSetExternals({
   textureModeChanged: glquake.glUpdateTextureFiltering,
 });
 
@@ -35,7 +37,7 @@ function makeTexture(mipmap) {
 
 function run(text) {
   cmd.cmdTokenizeString(text);
-  gl_draw.drawTextureModeF();
+  drawTextureModeF();
 }
 
 function withRegistry(fn) {

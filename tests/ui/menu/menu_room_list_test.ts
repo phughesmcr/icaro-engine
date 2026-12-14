@@ -23,7 +23,9 @@ const menu_state_ns = await import(
 const { cl_name } = await import("../../../src/client/cl_main.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 const sys = await import("../../../src/platform/sys.ts");
-const draw = await import("../../../src/ui/draw.ts");
+const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+  "../../../src/ui/canvas.ts"
+);
 
 // Replace a global for the length of fn, then put it back.
 async function withGlobals(globals, fn) {
@@ -222,8 +224,8 @@ stateTest(
 
 // Tap row i of the room list (rows start at menu y 52, 12 apart).
 function tapRoom(i) {
-  const w = draw.drawGetVirtualWidth();
-  const h = draw.drawGetVirtualHeight();
+  const w = drawGetVirtualWidth();
+  const h = drawGetVirtualHeight();
   const x = 160 + (w - 320) / 2;
   const y = 58 + i * 12 + (h - 200) / 2;
   menu_dispatch.mTouchInput(x, y, w, h, true);

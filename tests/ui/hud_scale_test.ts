@@ -1,13 +1,22 @@
 // Tests for the Ironwail HUD scale cvars (scr_sbarscale, scr_conscale):
-// draw.ts canvas scales and the status bar lines scrCalcRefdef leaves
+// canvas.ts canvas scales and the status bar lines scrCalcRefdef leaves
 // for the status bar.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
-const draw = await import("../../src/ui/draw.ts");
+const {
+  drawBeginFrame,
+  drawGetCanvasScale,
+  drawGetUIScale,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawSetCanvasScale,
+} = await import("../../src/ui/canvas.ts");
+
+const { drawFill } = await import("../../src/ui/primitives.ts");
 const scr = await import("../../src/ui/gl_screen.ts");
 const sbar_common = await import(
   "../../src/games/quake/status_bar_common.ts"
@@ -25,12 +34,12 @@ TC_BindClient();
 // floor( 480 / 240 ) = 2, a 320x240 virtual screen.
 
 Deno.test("Draw_GetCanvasScale clamps like Ironwail and 0 keeps the automatic scale", () => {
-  assertEqual(draw.drawGetUIScale(), 2, "automatic UI scale");
-  assertEqual(draw.drawGetCanvasScale(0), 2, "scale 0 is automatic");
-  assertEqual(draw.drawGetCanvasScale(-1), 2, "negative is automatic");
-  assertEqual(draw.drawGetCanvasScale(0.5), 1, "clamped up to 1");
-  assertEqual(draw.drawGetCanvasScale(1.5), 1.5, "fractional scales kept");
-  assertEqual(draw.drawGetCanvasScale(5), 2, "clamped to width / 320");
+  assertEqual(drawGetUIScale(), 2, "automatic UI scale");
+  assertEqual(drawGetCanvasScale(0), 2, "scale 0 is automatic");
+  assertEqual(drawGetCanvasScale(-1), 2, "negative is automatic");
+  assertEqual(drawGetCanvasScale(0.5), 1, "clamped up to 1");
+  assertEqual(drawGetCanvasScale(1.5), 1.5, "fractional scales kept");
+  assertEqual(drawGetCanvasScale(5), 2, "clamped to width / 320");
 });
 
 Deno.test("Draw_SetCanvasScale sizes the virtual screen and the list's scale", async () => {
@@ -38,39 +47,39 @@ Deno.test("Draw_SetCanvasScale sizes the virtual screen and the list's scale", a
   // where a one pixel wide fill at x = 10 starts, in physical pixels
   const fillX = () => {
     const quad = d2dList.quads;
-    draw.drawFill(10, 0, 1, 1, 0);
+    drawFill(10, 0, 1, 1, 0);
     return d2dList.pos[quad * 8];
   };
   try {
-    draw.drawBeginFrame();
-    draw.drawSetCanvasScale(1);
-    assertEqual(draw.drawGetVirtualWidth(), 640, "scale 1 width");
-    assertEqual(draw.drawGetVirtualHeight(), 480, "scale 1 height");
-    assertEqual(draw.drawGetUIScale(), 2, "the UI scale is unchanged");
+    drawBeginFrame();
+    drawSetCanvasScale(1);
+    assertEqual(drawGetVirtualWidth(), 640, "scale 1 width");
+    assertEqual(drawGetVirtualHeight(), 480, "scale 1 height");
+    assertEqual(drawGetUIScale(), 2, "the UI scale is unchanged");
     assertEqual(fillX(), 10, "scale 1 draws x = 10 at 10");
 
-    draw.drawSetCanvasScale(1.5);
+    drawSetCanvasScale(1.5);
     assertEqual(
-      draw.drawGetVirtualWidth(),
+      drawGetVirtualWidth(),
       Math.ceil(640 / 1.5),
       "scale 1.5 width",
     );
     assertEqual(fillX(), 15, "scale 1.5 draws x = 10 at 15");
 
-    draw.drawSetCanvasScale(0);
-    assertEqual(draw.drawGetVirtualWidth(), 320, "reset width");
+    drawSetCanvasScale(0);
+    assertEqual(drawGetVirtualWidth(), 320, "reset width");
     assertEqual(fillX(), 20, "the UI scale draws x = 10 at 20");
 
     // drawBeginFrame drops a canvas scale left set
-    draw.drawSetCanvasScale(1);
-    draw.drawBeginFrame();
+    drawSetCanvasScale(1);
+    drawBeginFrame();
     assertEqual(
-      draw.drawGetVirtualWidth(),
+      drawGetVirtualWidth(),
       320,
       "BeginFrame resets the canvas",
     );
   } finally {
-    draw.drawSetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 });
 

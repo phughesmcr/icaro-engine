@@ -15,7 +15,9 @@ const menu_dispatch = await import(
 const menu_state_ns = await import(
   "../../../src/ui/menu/menu_state.ts"
 );
-const draw = await import("../../../src/ui/draw.ts");
+const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+  "../../../src/ui/canvas.ts"
+);
 const screen = await import("../../../src/ui/gl_screen.ts");
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
@@ -31,8 +33,8 @@ function withMenu(fn) {
     keys.keyInit();
     menu.mInit();
 
-    const w = draw.drawGetVirtualWidth();
-    const h = draw.drawGetVirtualHeight();
+    const w = drawGetVirtualWidth();
+    const h = drawGetVirtualHeight();
     // Move the mouse to a point in the 320x200 menu space
     const move = (vx, vy) =>
       menu_dispatch.mMousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
@@ -287,8 +289,8 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
     // Tapping the "more" row below the list scrolls a page
     keysSelect(move, 0);
-    const w = draw.drawGetVirtualWidth();
-    const h = draw.drawGetVirtualHeight();
+    const w = drawGetVirtualWidth();
+    const h = drawGetVirtualHeight();
     menu_dispatch.mTouchInput(
       100 + (w - 320) / 2,
       48 + 18 * 8 + 4 + (h - 200) / 2,

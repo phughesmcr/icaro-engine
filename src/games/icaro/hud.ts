@@ -19,7 +19,7 @@ import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
   drawSetCanvasScale,
-} from "../../ui/draw.ts";
+} from "../../ui/canvas.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
 import { cmdAddCommand, cmdArgv } from "../../console/cmd.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";

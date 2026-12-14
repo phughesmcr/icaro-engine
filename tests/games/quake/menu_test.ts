@@ -36,7 +36,7 @@ const menu_draw = await import(
 );
 globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../../../src/console/cvar.ts");
-const draw = await import("../../../src/ui/draw.ts");
+const { drawGetVirtualWidth } = await import("../../../src/ui/canvas.ts");
 const screen = await import("../../../src/ui/gl_screen.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
@@ -145,7 +145,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
   const cvar = await import("../../../src/console/cvar.ts");
   const touch = await import("../../../src/platform/browser/touch/touch.ts");
   const sound = await import("../../../src/audio/channels.ts");
-  const draw = await import("../../../src/ui/draw.ts");
+  const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+    "../../../src/ui/canvas.ts"
+  );
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -174,8 +176,8 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     saved = changed.map((name) => [name, cvar.cvarVariableString(name)]);
 
     // Tap at a point in the 320x200 menu space
-    const w = draw.drawGetVirtualWidth();
-    const h = draw.drawGetVirtualHeight();
+    const w = drawGetVirtualWidth();
+    const h = drawGetVirtualHeight();
     const tap = (vx, vy) =>
       menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
     const near = (a, b, m) =>
@@ -296,7 +298,9 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
   const cvar = await import("../../../src/console/cvar.ts");
   const touch = await import("../../../src/platform/browser/touch/touch.ts");
   const sound = await import("../../../src/audio/channels.ts");
-  const draw = await import("../../../src/ui/draw.ts");
+  const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+    "../../../src/ui/canvas.ts"
+  );
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -312,8 +316,8 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
       cvar.cvarRegisterVariable(sound.volume);
     }
 
-    const w = draw.drawGetVirtualWidth();
-    const h = draw.drawGetVirtualHeight();
+    const w = drawGetVirtualWidth();
+    const h = drawGetVirtualHeight();
     const finger = (vx, vy) =>
       menu_dispatch.mTouchInput(
         vx + (w - 320) / 2,
@@ -631,7 +635,7 @@ Deno.test("M_Draw restores the automatic scale", () => {
     cmd.cmdExecuteString("menu_main");
     menu_dispatch.mDraw();
     assertEqual(
-      draw.drawGetVirtualWidth(),
+      drawGetVirtualWidth(),
       320,
       "automatic virtual width after drawing",
     );
@@ -726,14 +730,14 @@ function cursorTo(id) {
 
 // The rows the open menu draws in its label column, top to bottom
 async function drawnLabels() {
-  const gl_draw = await import("../../../src/ui/draw.ts");
+  const { drawGetVirtualWidth } = await import("../../../src/ui/canvas.ts");
   const lines = new Map();
   TC_BindClient({
     drawCachePic: () => ({ width: 0, height: 0 }),
     drawPic: () => {},
     drawTransPic: () => {},
     drawCharacter: (x, y, code) => {
-      const mx = x - ((gl_draw.drawGetVirtualWidth() - 320) >> 1);
+      const mx = x - ((drawGetVirtualWidth() - 320) >> 1);
       if (mx < 16 || mx >= 200 || code < 128) return; // values, cursor
       lines.set(y, (lines.get(y) ?? "") + String.fromCharCode(code - 128));
     },

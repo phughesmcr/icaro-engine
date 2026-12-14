@@ -58,24 +58,24 @@ import {
 } from "../audio/output.ts";
 import { sReverbSelect } from "../audio/reverb.ts";
 import {
-  drawCachePic,
-  drawCharacter,
-  drawConsoleBackground,
-  drawFadeScreen,
-  drawFill,
   drawGetVirtualHeight,
   drawGetVirtualWidth,
-  drawInit,
-  drawPic,
-  drawPicFromWad,
   drawSetAlpha,
   drawSetCanvasScale,
   drawSetExternals,
-  drawString,
+} from "../ui/canvas.ts";
+import { drawCharacter, drawString } from "../ui/text.ts";
+import {
+  drawCachePic,
+  drawConsoleBackground,
+  drawPic,
+  drawPicFromWad,
   drawSubPic,
   drawTransPic,
   drawTransPicTranslate,
-} from "../ui/draw.ts";
+} from "../ui/pics.ts";
+import { drawFadeScreen, drawFill } from "../ui/primitives.ts";
+import { drawInit } from "../ui/draw_init.ts";
 import {
   scr_conscale,
   scrEndLoadingPlaque,
@@ -92,7 +92,7 @@ import { comArgsState } from "../console/args_state.ts";
 import { gameClientState, NO_CLIENT_ASSETS } from "../host/game_client.ts";
 import { NO_AGENT_GAME } from "../game-api/agent_game.ts";
 import { r_nolerp_list, r_noshadow_list } from "../render/frontend/refresh.ts";
-import type { DrawVid } from "../ui/draw.ts";
+import type { DrawVid } from "../ui/canvas.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_port.ts";
 import type { ClientGame } from "../game-api/game_module.ts";
 import type { Renderer } from "../platform/ports/render_port.ts";

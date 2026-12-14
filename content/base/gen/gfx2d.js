@@ -6,7 +6,7 @@
 //
 // Sizes follow what the engine draws: conback is 320x200 (Draw_ConbackVersion
 // stamps the version into that size only), backtile is 64x64 (it is tiled),
-// disc is 24x24 (draw.ts draws it at the top right corner), net and turtle
+// disc is 24x24 (primitives.ts draws it at the top right corner), net and turtle
 // are 32x32 (gl_screen.ts). Transparent pixels of a qpic are index 255.
 
 import { INK } from "./conchars.js";

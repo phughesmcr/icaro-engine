@@ -24,7 +24,12 @@ const {
   rParticleExplosion,
   rDrawParticles,
 } = await import("../../src/render/particles/points.ts");
-const draw = await import("../../src/ui/draw.ts");
+const { drawBeginFrame, drawSetExternals } = await import(
+  "../../src/ui/canvas.ts"
+);
+const { drawString } = await import("../../src/ui/text.ts");
+const { drawFill, drawTileClear } = await import("../../src/ui/primitives.ts");
+const { drawInit } = await import("../../src/ui/draw_init.ts");
 // What clHostRegister does through Renderer.bind: particles read the clock
 // from the client's frame
 const { rBindScene } = await import("../../src/render/bound.ts");
@@ -145,8 +150,8 @@ if (wadData === null || palData === null) {
 wLoadWadFile(wadData);
 const pal = new Uint8Array(palData);
 vidSetPalette(pal);
-draw.drawSetExternals({ hostBasepal: pal });
-draw.drawInit();
+drawSetExternals({ hostBasepal: pal });
+drawInit();
 const { d2dList, D2D_MAX_QUADS } = await import(
   "../../src/ui/draw2d.ts"
 );
@@ -159,7 +164,7 @@ function bench2d(name, iters, fn) {
   bench(name, iters, (i) => {
     if (d2dList.quads > D2D_MAX_QUADS - 64) {
       quads += d2dList.quads;
-      draw.drawBeginFrame();
+      drawBeginFrame();
     }
     fn(i);
   });
@@ -168,22 +173,22 @@ function bench2d(name, iters, fn) {
   }
 }
 
-bench("Draw_BeginFrame", 20000, () => draw.drawBeginFrame());
+bench("Draw_BeginFrame", 20000, () => drawBeginFrame());
 bench2d(
   "Draw_String 40 chars",
   20000,
-  () => draw.drawString(0, 0, "the quick brown fox jumps over the lazy dog!"),
+  () => drawString(0, 0, "the quick brown fox jumps over the lazy dog!"),
 );
 bench2d(
   "Draw_Fill (palette colour)",
   100000,
-  (i) => draw.drawFill(0, 0, 8, 8, i & 255),
+  (i) => drawFill(0, 0, 8, 8, i & 255),
 );
 bench2d("Draw_TileClear x4 (viewsize < 100)", 50000, () => {
-  draw.drawTileClear(0, 0, 320, 20);
-  draw.drawTileClear(0, 220, 320, 20);
-  draw.drawTileClear(0, 20, 20, 200);
-  draw.drawTileClear(300, 20, 20, 200);
+  drawTileClear(0, 0, 320, 20);
+  drawTileClear(0, 220, 320, 20);
+  drawTileClear(0, 20, 20, 200);
+  drawTileClear(300, 20, 20, 200);
 });
 
 if (JSON_OUT) console.log(JSON.stringify(results));

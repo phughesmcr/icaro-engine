@@ -39,19 +39,20 @@ const { comAddPack, comListFiles } = await import(
 );
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../../src/ui/gl_screen.ts");
-const draw = await import("../../src/ui/draw.ts");
+const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetCanvasScale } =
+  await import("../../src/ui/canvas.ts");
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();
 con.conInit();
 keys.keySetExternals({
   scr_conscale: scr.scr_conscale,
-  drawGetVirtualHeight: draw.drawGetVirtualHeight,
-  drawSetCanvasScale: draw.drawSetCanvasScale,
+  drawGetVirtualHeight: drawGetVirtualHeight,
+  drawSetCanvasScale: drawSetCanvasScale,
 });
 con.conSetExternals({
-  drawGetVirtualWidth: draw.drawGetVirtualWidth,
-  drawGetVirtualHeight: draw.drawGetVirtualHeight,
+  drawGetVirtualWidth: drawGetVirtualWidth,
+  drawGetVirtualHeight: drawGetVirtualHeight,
 });
 
 const {
@@ -80,7 +81,7 @@ keys.keySetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
 // no scrUpdateScreen on Enter
 globalThis.window = { devicePixelRatio: 1 };
 
-// draw.ts sizes the console from it
+// canvas.ts sizes the console from it
 con.conInit();
 
 // Console output, read back by drawing the console
@@ -809,7 +810,7 @@ Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () =
       "second line preserved on grow",
     );
   } finally {
-    con.conSetExternals({ drawGetVirtualWidth: draw.drawGetVirtualWidth });
+    con.conSetExternals({ drawGetVirtualWidth: drawGetVirtualWidth });
     con.conCheckResize();
   }
 });
@@ -1222,7 +1223,7 @@ Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching 
         row[(x >> 3) - 1] = c;
         drawn.set(y, row);
       },
-      drawGetVirtualHeight: draw.drawGetVirtualHeight,
+      drawGetVirtualHeight: drawGetVirtualHeight,
       getRealtime: () => 0,
     });
   }
@@ -1279,7 +1280,7 @@ Deno.test("Con_Init accepts optional externals", () => {
     con.conInit({ drawGetVirtualWidth: () => 480 });
     assertEqual(conState.conLineWidth, (480 >> 3) - 2, "width from Con_Init");
   } finally {
-    con.conSetExternals({ drawGetVirtualWidth: draw.drawGetVirtualWidth });
+    con.conSetExternals({ drawGetVirtualWidth: drawGetVirtualWidth });
     con.conCheckResize();
   }
 });

@@ -320,7 +320,9 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     "../../../src/ui/menu/menu_state.ts"
   );
   const cvar = await import("../../../src/console/cvar.ts");
-  const draw = await import("../../../src/ui/draw.ts");
+  const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+    "../../../src/ui/canvas.ts"
+  );
 
   // A test page of throwaway cvars, long enough to scroll: a slider, a
   // choice, a toggle and 17 more toggles. One row's cvar is never
@@ -376,8 +378,8 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     cvar.cvarSet("test_adv_slider", "-70");
     const value = (name) => cvar.cvarFindVar(name).value;
 
-    const w = draw.drawGetVirtualWidth();
-    const h = draw.drawGetVirtualHeight();
+    const w = drawGetVirtualWidth();
+    const h = drawGetVirtualHeight();
     const tap = (vx, vy) =>
       menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
     const row = (r) => 48 + r * 8 + 4;

@@ -14,7 +14,7 @@ import {
   drawSetCanvasScale,
   drawSetClipRect,
   drawSetExternals,
-} from "../../ui/draw.ts";
+} from "../../ui/canvas.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";

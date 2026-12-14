@@ -746,13 +746,13 @@ export interface GameModule {
   initCommands(): void; // the game's commands (Quake's give)
 }
 
-/** A 2D picture the draw functions take (draw.ts GLPic). */
+/** A 2D picture the draw functions take (render_port.ts GLPic). */
 export type ClientPic = GLPic | null;
 
 /** What the engine gives a game's client half. */
 export interface ClientServices {
   readonly renderer: Renderer | null;
-  // draw.ts
+  // ui/pics.ts, text.ts, primitives.ts
   readonly drawCachePic: (path: string) => ClientPic;
   readonly drawPicFromWad: (name: string) => ClientPic;
   readonly drawPic: (x: number, y: number, pic: ClientPic) => void;

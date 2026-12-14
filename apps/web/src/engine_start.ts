@@ -83,7 +83,7 @@ import {
   vidStartFrameLoop,
   vidUncappedInterval,
 } from "../../../src/platform/browser/vsync.ts";
-import { drawCachePicFromPNG } from "../../../src/ui/draw.ts";
+import { drawCachePicFromPNG } from "../../../src/ui/pics.ts";
 import { xrInit } from "../../../src/platform/browser/webxr.ts";
 import { hostHiddenInit } from "../../../src/platform/browser/host_hidden.ts";
 import { udInit, udMountPaks } from "../../../src/platform/browser/userdata.ts";

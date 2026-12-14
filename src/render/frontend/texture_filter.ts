@@ -1,8 +1,8 @@
 // Origin: WinQuake/glquake.h; WinQuake/gl_draw.c; Ironwail Quake/gl_texmgr.c
 // glquake.h's texture filter enum (the GL values gl_texturemode names), and
 // gl_draw.c's gl_filter_min / gl_filter_max (extern in glquake.h): the filter
-// state the gl_texturemode command sets (drawTextureModeF in draw.ts) and
-// the menu reads. Three-free, so draw.ts and options.ts need no
+// state the gl_texturemode command sets (drawTextureModeF in draw_init.ts) and
+// the menu reads. Three-free, so draw_init.ts and options.ts need no
 // renderer import (docs/design/engine-interfaces.md 3.1, 2D); the renderer maps
 // these values to its own filters (definitions.ts glThreeFilter) when
 // Renderer.textureModeChanged runs.

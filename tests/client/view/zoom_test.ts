@@ -48,7 +48,7 @@ vidXRInstall(webxrDriver);
 
 const { cl, cls } = client;
 
-globalThis.window = { devicePixelRatio: 1 }; // draw.ts reads it
+globalThis.window = { devicePixelRatio: 1 }; // canvas.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
 cl_main.clInit();
