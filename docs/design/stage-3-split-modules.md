@@ -14,8 +14,7 @@ numbers and counts are at `16b1095`; recount them after stage 2 PR 16. The
   `host_frame`, `ui/draw` and `ui/gl_screen`. `host_frame` is not in the
   plan's list, but its host and server halves must part before `server/` can
   stop importing `host/`, and stage 4 needs them apart.
-- **`host_frame` and `host_cmd` move to `host/`.** They are host code. The one
-  exceptions are the server tick, the Worker's frame and the autosave check,
+- **`host_frame` and `host_cmd` move to `host/`.** They are host code. The exceptions are the server tick, the Worker's frame and the autosave check,
   which go to `server/`. This
   reverses a layout-freeze placement
   ([decisions 1 and 5](#owner-decisions-2026-12-13)).
@@ -226,15 +225,15 @@ takes. No file re-exports another to keep an old path working.
 
 ### Realm of each command module
 
-Stage 4's PR 4b divides the mixed handlers, and its PR 4c splits `register` into
+Stage 4's PR 4b divides the mixed handlers, and stage 4's PR 4c splits `register` into
 a server-realm and a page registrar
 ([decision 6](#owner-decisions-2026-12-13)). So each file here holds handlers for
 one of them, and its tag says which. **Server** is wherever the server runs (the
 page, the Worker or a dedicated process), **page** needs the client, and **both**
 means both registrars take the whole file. The tags come from reading each
-handler's forwarding and `cls` or `sv` use; check them again in PR 7.
+handler's forwarding and `cls` or `sv` use; check them again in this doc's PR 7.
 
-PR 4c moves the server-tagged files on from `host/commands/` to
+Stage 4's PR 4c moves the server-tagged files on from `host/commands/` to
 `server/commands/`. They move twice, which is deliberate: until 4b divides their
 handlers they reach into `host/`, which `server/` may not import. Files tagged
 both go to a folder both realms may import, which 4c settles.
@@ -260,7 +259,7 @@ both go to a folder both realms may import, which 4c settles.
 The autosave names and times stay in `save`, which exports a reset for
 `save_page` ([rule 2](#split-rules)).
 
-A file move can't separate the two halves inside one function, so PR 4b
+A file move can't separate the two halves inside one function, so stage 4's PR 4b
 edits these: `name`, `color`, `rate` (set the page's cvar, then forward), `map`,
 `changelevel`, `restart`, `load` (hand off to the Worker), the `view*` commands
 (server edicts and the client's models) and every server handler that opens with
@@ -303,8 +302,8 @@ module owns, so none of them is in `host/`. The rest:
 | `server/{sv_main,sv_phys,player}` | `hostTiming` | `sim/frame_clock.ts`; `client/` reads it too | 5 |
 | `server/{sv_main,player}`, `host_cmd`, both `games/*/game` | `hostState.svPlayer` | its own export in `server/state`, not a field of `sv`, which `svClearServer` resets; the rest of `hostState` stays | 5 |
 | `game-api/game_module` | type `AgentGame` | move the interface to `game-api/` | 5 |
-| `server/server_frame`, `server/autosave` | `localClient`, the autosave check | members of their records, filled in `src/wire/` | 6 |
-| `server/server_frame` | `HostError`, `HostEndGame` | `util/host_error.ts` | 6 |
+| `server/server_frame`, `server/autosave` | `localClient`, the autosave check | members of their records, filled in `src/wire/`. The check is injected although it sits in `server/`: it is a caller's extra, which the Worker runs and a dedicated room doesn't | 6 |
+| `server/server_frame` | `HostError`, `HostEndGame` | `util/host_error.ts` | 5 |
 | `server/host_frame`, `server/host_cmd` | `client_port`, `local_server`, `local_player`, `game_client`, `engine_init` | the rest of the two files moves to `host/` | 6, 7 |
 
 **`sv` and the client.** `client/cl_main` (lines 223, 782) and
@@ -401,6 +400,8 @@ stages 4 and 5 reshape several. Function prefixes (`cl`, `sv`, `scr`) stay.
 
 ## Moves and renames
 
+- `host/error.ts` becomes `util/host_error.ts` in PR 5: `server_frame` catches
+  `HostError` and `HostEndGame`, and `server/` loses `host/` at PR 7.
 - A move or split PR opens only while no other PR touches `src/`. So the
   sequence is serial, and no `src/` PR from another track is open beside one.
 - One PR per source module or group of renames. Importers, tests, `tools/`
@@ -454,7 +455,7 @@ and PR 11 deletes `services.ts`.
 | 2 | Inject the five remaining upward reads ([table](#host-imports-from-below)) | snapshot lines added, smoke |
 | 3 | **Move:** `server_defs` constants to `sim/edict_constants` | benches, snapshot |
 | 4 | **Move:** `server_defs` state to `server/`, rule cvars to `sim/`; delete it | benches, room tools, dev tools tests, smoke |
-| 5 | **Move:** `frame_clock`, `svPlayer`, `AgentGame`; `sim`, `vm`, `game-api` rows | benches |
+| 5 | **Move:** `frame_clock`, `svPlayer`, `AgentGame`, `host/error` to `util/host_error`; `sim`, `vm`, `game-api` rows | benches |
 | 6 | **Split:** `host_frame` into `host/`, `server/server_frame` and `server/autosave`, injecting `localClient` and the autosave check; its server cvars to `sim/rules_cvars` | snapshot lines added, benches, room tools, registration order, smoke |
 | 7 | **Split:** `host_cmd` into `host/commands/`; `server` row | registration order ([gate](#gate)), smoke |
 | 8 | **Split:** `net/rooms` out of `net_main` | `net_main_test`, smoke |
