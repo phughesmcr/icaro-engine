@@ -321,7 +321,7 @@ function urlCfgPopulateMenuCvars(
 /**
  * The cvars ?cfg.<name>= may set: name to { type: "float" | "int" | "bool",
  * min, max }. Populated with OWN_CVARS at import and extended with MENU_CVARS
- * as soon as cvars.ts registers advancedPages.
+ * when the page's compose.ts registers the menu's advancedPages.
  */
 export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
   null,

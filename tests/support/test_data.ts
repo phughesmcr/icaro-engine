@@ -25,8 +25,8 @@ export function TD_BasePakBytes() {
 /**
  * Calls fn with the path of the base pak written to a temporary folder, which
  * is removed afterwards: headlessInit mounts a file
- * (`TD_WithBasePak((pak) => headlessInit(contentGame, { pak }))`) and reads one this small
- * whole.
+ * (`TD_WithBasePak((pak) => headlessInit(contentGame, { pak, menuPorts: null }))`)
+ * and reads one this small whole.
  */
 export async function TD_WithBasePak(fn) {
   const dir = await Deno.makeTempDir({ prefix: "icaro-base-test-" });
