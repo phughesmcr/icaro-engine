@@ -14,7 +14,11 @@ import {
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
 import {
+  createMovevars,
   createPlayerMove,
+  playerMove,
+  pmGetOnGround,
+  pmGetWaterType,
   pmHullForBox,
   pmHullPointContents,
   pmInitBoxHull,
@@ -417,4 +421,110 @@ Deno.test("a rounded origin against an angled wall is moved clear of it", () => 
     pe.model = oldModel;
     pe.origin.set(oldOrigin);
   }
+});
+
+/**
+ * A world for playerMove: solid below z 0; above it, water where x > 0 and
+ * air where x < 0 (hull 0), and the player hull's floor at z 24 (hull 1)
+ */
+function waterWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const points = {
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_WATER, CONTENTS_EMPTY]),
+      },
+    ],
+    planes: [plane(2, 0), plane(0, 0)],
+  };
+  const player = {
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [plane(2, 24)],
+  };
+  return { hulls: [points, player] };
+}
+
+/** A QW-physics move state in waterWorld, at origin, with a command */
+function worldMove(world, origin, forwardmove, upmove) {
+  const state = createPlayerMove();
+  state.origin.set(origin);
+  state.numphysent = 1;
+  state.physents[0].model = world;
+  state.cmd.msec = 20;
+  state.cmd.forwardmove = forwardmove;
+  state.cmd.upmove = upmove;
+  return state;
+}
+
+/** What a move leaves in state, for an exact comparison */
+function moveResult(state) {
+  return JSON.stringify([
+    Array.from(state.origin),
+    Array.from(state.velocity),
+    pmGetOnGround(state),
+    pmGetWaterType(state),
+    state.waterjumptime,
+  ]);
+}
+
+Deno.test("two move states run interleaved as each runs alone", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  // one walks in the air side, one swims up on the water side
+  const walker = () => worldMove(world, [-200, 0, 24.5], 400, 0);
+  const swimmer = () => worldMove(world, [200, 0, 100], 200, 200);
+
+  const alone = (state) => {
+    const results = [];
+    for (let i = 0; i < 20; i++) {
+      playerMove(state, vars);
+      results.push(moveResult(state));
+    }
+    return results;
+  };
+  const walked = alone(walker());
+  const swum = alone(swimmer());
+
+  const a = walker();
+  const b = swimmer();
+  for (let i = 0; i < 20; i++) {
+    playerMove(a, vars);
+    assertEqual(moveResult(a), walked[i], `walker, move ${i}`);
+    playerMove(b, vars);
+    assertEqual(moveResult(b), swum[i], `swimmer, move ${i}`);
+  }
+});
+
+Deno.test("pmGetOnGround and pmGetWaterType read the state asked for, not the last moved", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  const walker = worldMove(world, [-200, 0, 24.5], 400, 0);
+  const swimmer = worldMove(world, [200, 0, 100], 200, 0);
+  for (let i = 0; i < 5; i++) {
+    playerMove(walker, vars);
+    playerMove(swimmer, vars);
+  }
+  // the swimmer moved last
+  assertEqual(pmGetOnGround(walker), 0, "the walker stands on the world");
+  assertEqual(pmGetWaterType(walker), CONTENTS_EMPTY, "the walker's feet");
+  assertEqual(pmGetOnGround(swimmer), -1, "the swimmer stands on nothing");
+  assertEqual(pmGetWaterType(swimmer), CONTENTS_WATER, "the swimmer's feet");
+  playerMove(walker, vars);
+  assertEqual(pmGetWaterType(swimmer), CONTENTS_WATER, "after the walker");
+  assertEqual(pmGetOnGround(walker), 0, "after its own move");
 });
