@@ -694,6 +694,13 @@ is [below](#depends-on-stage-4).
    walk) set `pmove.nqphysics`; the second moves to the new ladder branch. The
    play test compares swimming against today and settles `sv_waterfriction`.
    The content sweep must include each mod's grapple and ladders.
+
+   `sv_waterfriction`'s 1.333 (PR 5, #1204) matches NetQuake fully under water
+   only at `sv_friction` 4. NetQuake's water friction followed `sv_friction`,
+   which the Local game menu has a slider for, so once the server runs pmove
+   a changed `sv_friction` would no longer change swimming. This PR decides
+   whether to derive one from the other or keep them apart, and says which in
+   the cvar's JSDoc and `docs/wiki/server.md`.
 7. **Overrides** (behaviour): SSQC `input_*`, builtin #347,
    `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start
    predicting. Tests, in `player_test.ts` and
