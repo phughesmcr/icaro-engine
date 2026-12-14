@@ -28,6 +28,7 @@ async function setup() {
       return {
         ...await import("../../src/server/antilag.ts"),
         ...await import("../../src/server/world.ts"),
+        ...await import("../../src/sim/trace.ts"),
         ...await import("../../src/host/server_defs.ts"),
         ...await import("../../src/sim/engine_defs.ts"),
       };
