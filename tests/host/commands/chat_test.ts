@@ -1,4 +1,4 @@
-// host/commands/chat.ts. Guests' chat and name changes are flood protected as
+// host/ and server/commands/chat.ts. Guests' chat and name changes are flood protected as
 // QuakeWorld's server does (QW/server/sv_user.c SV_Say, sv_main.c
 // SV_ExtractFromUserinfo), and their color changes like their names.
 // @ts-nocheck: converted from JavaScript, not typed yet

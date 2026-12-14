@@ -1,4 +1,4 @@
-// host/commands/save.ts: save, load and autoload, and the nomonsters guards
+// host/ and server/commands/save.ts: save, load and autoload, and the nomonsters guards
 // (Ironwail host_cmd.c): save is refused while the current map was spawned with
 // nomonsters, and load turns the cvar off so the loaded game keeps its
 // monsters.

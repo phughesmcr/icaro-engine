@@ -1,4 +1,4 @@
-// host/commands/client.ts: rate, kick, pause and status. A guest (a client that
+// host/ and server/commands/client.ts: rate, kick, pause and status. A guest (a client that
 // joined over a network driver) can't kick or pause, and its status shows no
 // one else's address.
 // @ts-nocheck: converted from JavaScript, not typed yet

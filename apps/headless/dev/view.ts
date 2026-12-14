@@ -152,7 +152,7 @@ export async function set(view: DevView): Promise<DevViewResult> {
     throw new Error("view set: no player (load a map)");
   }
 
-  // as setpos does (host/commands/cheats.ts), and nothing left to move or shake the view
+  // as setpos does (server/commands/cheats.ts), and nothing left to move or shake the view
   const edict = client.edict;
   const v = edict.v;
   hostState.noclipAnglehack = true;
