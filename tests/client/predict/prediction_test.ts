@@ -24,6 +24,7 @@ import {
 import {
   PF_FLY,
   PF_NOCLIP,
+  PF_NOPREDICT,
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
@@ -550,6 +551,86 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
       throw new Error(
         `noclip player should move inside the floor, x ${noclip[0]}`,
       );
+    }
+  });
+});
+
+Deno.test("PF_NOPREDICT, read as a signed short, gives the view player the server's position and leaves another player unextrapolated", () => {
+  init();
+  // svc_playerinfo's flags as msgReadShort reads bit 15
+  const flag = (PF_NOPREDICT << 16) >> 16;
+  assert(flag < 0, "bit 15 reads back negative");
+  const viewFrom = (flags, health = 100) => {
+    clResetPrediction();
+    cl.worldmodel = worldmodel;
+    cl.stats[0] = health; // STAT_HEALTH
+    clSetPlayerInfo(
+      0,
+      new Float32Array([0, 0, 500]),
+      new Float32Array(3),
+      0,
+      flags,
+      0,
+      0,
+      0,
+      0,
+      null,
+      1,
+    );
+    const cmd = idleCmd();
+    cmd.msec = 50;
+    cmd.forwardmove = 400;
+    for (let i = 0; i < 4; i++) {
+      clStoreCommand(cmd, -1 + i * 0.05);
+    }
+    clPredictMove();
+    return clSimorg.slice();
+  };
+  withClient(() => {
+    const walk = viewFrom(0);
+    assert(walk[0] > 0, "predicted: moved forward, x " + walk[0]);
+    const held = viewFrom(flag);
+    assertJson(held, viewFrom(0, 0), "the server's position, as a dead one");
+    assert(held[0] === 0 && held[2] === 500, "unmoved: " + held);
+    // a dead player gets the server's position on every arm now
+    assert(viewFrom(PF_FLY, 0)[2] === 500, "dead and flying: unpredicted");
+
+    withPredictPlayers(1, () => {
+      const other = (flags) => {
+        const cmd = idleCmd();
+        clSetPlayerInfo(
+          1,
+          new Float32Array([0, 0, 500]),
+          new Float32Array([300, 0, 0]),
+          0,
+          flags,
+          0,
+          0,
+          0,
+          100,
+          cmd,
+          1,
+        );
+        clSetUpPlayerPrediction(true);
+        return clGetPredictedPlayer(1).origin[0];
+      };
+      assert(other(0) > 0, "another player extrapolated");
+      assertEqual(other(flag), 0, "PF_NOPREDICT: where the server put it");
+    });
+  });
+});
+
+Deno.test("prediction runs pmove's own arm for a walking player and NetQuake's for noclip and fly", () => {
+  init();
+  withClient(() => {
+    const from = new PlayerState();
+    from.origin.set([0, 0, 500]);
+    const to = new PlayerState();
+    const cmd = idleCmd();
+    cmd.msec = 20;
+    for (const [movetype, nq] of [[3, false], [5, true], [8, true]]) {
+      clRunPlayerPhysics(from, to, cmd, movetype, false);
+      assertEqual(pmove.nqphysics, nq, "movetype " + movetype);
     }
   });
 });

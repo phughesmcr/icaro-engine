@@ -169,9 +169,12 @@ export function svPmoveEligible(ent: Edict): boolean {
  * Whether the client can't predict ent as the server moves it: PF_NOPREDICT.
  * A WALK player moves by pmove; NOCLIP and FLY by NetQuake's arms, on both
  * sides; anything else, or a guard svPmoveEligible tests, is the server's.
+ * So is any player whose moves don't run as they arrive (client.runsMoves),
+ * which SV_Physics moves by NetQuake's walk with the frame.
  * @see docs/design/stage-5-pmove-protocol.md Client prediction and the wire
  */
-export function svPmoveNoPredict(ent: Edict): boolean {
+export function svPmoveNoPredict(client: Client, ent: Edict): boolean {
+  if (!client.runsMoves) return true;
   const movetype = ent.v.movetype;
   if (
     movetype !== MOVETYPE_WALK && movetype !== MOVETYPE_NOCLIP &&

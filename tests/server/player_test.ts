@@ -1243,3 +1243,25 @@ Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it
     }
   });
 });
+
+Deno.test("a step offered to pmove takes NetQuake's path when the player is no longer eligible after PlayerPreThink", async () => {
+  await onStartMap("ineligible", (client, _queue, m) => {
+    const ent = client.edict;
+    const z = ent.v.origin[2];
+    try {
+      // as if PreThink had made it noclip: NetQuake's noclip goes through
+      // the floor where pmove would stand on it
+      ent.v.movetype = m.MOVETYPE_NOCLIP;
+      ent.v.velocity.set([0, 0, -400]);
+      client.waterJumpTime = 0.5;
+      hostTiming.hostFrametime = 0.05;
+      assert(m.svPhysicsClientStep(ent, 1, 50, 2), "the step ran");
+      assertNear(ent.v.origin[2], z - 20, 1e-3, "noclip moved it 20 down");
+      assertEqual(client.waterJumpTime, 0, "no pmove water jump after it");
+      assertEqual(client.jumpHeld, 2, "the command's jump, held");
+    } finally {
+      ent.v.movetype = m.MOVETYPE_WALK;
+      ent.v.velocity.set([0, 0, 0]);
+    }
+  });
+});

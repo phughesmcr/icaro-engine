@@ -668,7 +668,7 @@ export function svWritePlayersToClient(
     if (ent.alpha !== ENTALPHA_DEFAULT) {
       pflags |= PF_ALPHA;
     }
-    if (svPmoveNoPredict(ent)) {
+    if (svPmoveNoPredict(cl, ent)) {
       pflags |= PF_NOPREDICT;
     }
 
