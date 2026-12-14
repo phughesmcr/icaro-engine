@@ -53,8 +53,8 @@ export interface HostServerCmds {
   rate: ServerCmd;
   color: ServerCmd;
   ping: ServerCmd;
-  /** consoleName is who the console kicks as */
-  kick(ctx: CmdExecutionContext, consoleName: string): void;
+  /** consoleName is who the console kicks as, null with no client here */
+  kick(ctx: CmdExecutionContext, consoleName: string | null): void;
   kill: ServerCmd;
   god: ServerCmd;
   notarget: ServerCmd;

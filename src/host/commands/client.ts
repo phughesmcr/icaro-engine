@@ -4,7 +4,7 @@
 
 import { conPrintf } from "../../console/print.ts";
 import { cvarSet, cvarSetValue } from "../../console/cvar.ts";
-import { cmdArgc, cmdForwardToServer } from "../../console/cmd.ts";
+import { cmdArgc, cmdArgs, cmdForwardToServer } from "../../console/cmd.ts";
 import { clientHostState } from "../client_port.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
 import {
@@ -20,6 +20,7 @@ import {
   hostDemoPlayback,
 } from "./local_view.ts";
 import { hostServerCmds } from "./deps.ts";
+import { localServer, localServerLink } from "../local_server.ts";
 import { colorArg, nameArg, rateArg } from "../../server/commands/client.ts";
 
 /** @see WinQuake/host_cmd.c Host_Status_f */
@@ -133,11 +134,17 @@ export function hostPingF(ctx: CmdExecutionContext) {
 /** @see WinQuake/host_cmd.c Host_Kick_f */
 export function hostKickF(ctx: CmdExecutionContext) {
   if (ctx.source === srcCommand && !hostServerCmds.active()) {
-    cmdForwardToServer();
+    // A server in a Worker takes its host's console kick over the link and
+    // runs it as its console's. As a client command it would lose the host's
+    // privilege, and deathmatch ignores a client's kick. The text goes as
+    // typed: the kick message is cut from it.
+    const link = localServer().active ? localServerLink() : null;
+    if (link === null) cmdForwardToServer();
+    else link.command("kick " + (cmdArgs() ?? ""));
     return;
   }
   hostServerCmds.kick(
     ctx,
-    hostDedicated() ? "Console" : hostClName().string,
+    hostDedicated() ? null : hostClName().string,
   );
 }
