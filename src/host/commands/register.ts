@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
 // Both realms. Registers the host commands.
 
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";

@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c; QW/server/sv_user.c
+// Origin: WinQuake/host_cmd.c; QW/server/sv_user.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; Ironwail Quake/host_cmd.c
 // Server. say, say_team, tell and flood control.
 
 import { sysPrintf } from "../../platform/sys.ts";

@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; QuakeSpasm Quake/common.c
 // Page. game and gamedir.
 
 import { comGameDirIsValid } from "../../platform/sys.ts";

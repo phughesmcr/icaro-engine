@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c; Ironwail Quake/common.c
 // Both realms. Lists and information: maps, mods, path, version and quit.
 
 import { conPrintf } from "../../console/print.ts";

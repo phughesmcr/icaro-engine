@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c
 // Server. A client's name, colours, rate and ping, and status, pause and kick.
 
 import { ComParser, qAtoi } from "../../util/tokenize.ts";

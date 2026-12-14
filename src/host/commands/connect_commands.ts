@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
 // Page. connect and reconnect.
 
 import { conPrintf } from "../../console/print.ts";

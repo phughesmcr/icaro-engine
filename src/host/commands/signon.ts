@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
 // Server. prespawn, spawn and begin.
 
 import { sysFloatTime, sysPrintf } from "../../platform/sys.ts";
