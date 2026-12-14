@@ -44,8 +44,6 @@ import type { D2DTexture } from "../platform/ports/render_port.ts";
 import {
   isXRActive,
   type RendererLike,
-  vidRegisterContextRestoredHook,
-  vidSetXRHudGetter,
   vidState,
   type XRHudSource,
 } from "../platform/vid_state.ts";
@@ -372,8 +370,6 @@ export function rDraw2DXRHud(): XRHudSource | null {
   return hudTarget === null || hudDrawn === false ? null : hudTarget;
 }
 
-vidSetXRHudGetter(rDraw2DXRHud);
-
 /**
  * Draws the frame's 2D command list over the finished 3D view: into the canvas,
  * or in WebXR into the HUD target. Call it once the view is finished (after
@@ -549,5 +545,3 @@ export function rDraw2DContextRestored(): void {
   }
   if (pass !== null) pass.index.needsUpdate = true;
 }
-
-vidRegisterContextRestoredHook(rDraw2DContextRestored);

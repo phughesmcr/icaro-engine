@@ -37,6 +37,7 @@ const { TL_PlaneData, TL_Texel } = await import(
 );
 TR_BindClient();
 const bspfile = await import("../../../src/sim/model/bspfile.ts");
+await import("../../support/model_bind.ts");
 
 // Mod_LoadLighting
 

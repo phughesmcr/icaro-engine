@@ -50,7 +50,6 @@ import { productsGet } from "../ports/products_port.ts";
 import {
   type URLCfgMenuPage,
   type URLCfgMenuRow,
-  urlCfgOnMenuPages,
 } from "../ports/url_config_port.ts";
 
 /** A ?cfg. allowlist entry: a cvar's value type and range */
@@ -334,7 +333,6 @@ for (const name of Object.keys(OWN_CVARS)) {
 export function urlCfgAddMenuCvars(pages: readonly URLCfgMenuPage[]): void {
   urlCfgPopulateMenuCvars(URLCFG_CVARS, pages);
 }
-urlCfgOnMenuPages(urlCfgAddMenuCvars);
 
 /**
  * Parses one ?cfg. value for a cvar. Returns { value } (the string to give

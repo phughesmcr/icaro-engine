@@ -22,7 +22,6 @@ import {
   SPR_START,
   SPR_TWOSIDED,
 } from "./frontend/scene_poly.ts";
-import { vidRegisterContextRestoredHook } from "../platform/vid_state.ts";
 import { rDraw2DPageTexture } from "./draw2d_pass.ts";
 import { glCreateScenePolyMaterial } from "./materials.ts";
 
@@ -165,5 +164,3 @@ export function rScenePolyContextRestored(): void {
   materials.clear();
   materialTextures.clear();
 }
-
-vidRegisterContextRestoredHook(rScenePolyContextRestored);

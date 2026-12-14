@@ -1458,6 +1458,7 @@ const {
   svc_serversequence,
   svc_updatename,
 } = await import("../../../src/net/protocol/protocol_defs.ts");
+await import("../../support/model_bind.ts");
 
 /**
  * Parses one datagram of packet entities, empty or with only the removal of

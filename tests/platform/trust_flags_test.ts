@@ -35,6 +35,12 @@ import {
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { cmdState } from "../../src/console/cmd_state.ts";
 import { cvarState } from "../../src/console/cvar_state.ts";
+// The menu's cvars in the ?cfg. allowlist, as the page's compose.ts puts them
+const { urlCfgAddMenuCvars } = await import(
+  "../../src/platform/browser/url_config.ts"
+);
+const { advancedPages } = await import("../../src/ui/menu/cvars.ts");
+urlCfgAddMenuCvars(advancedPages);
 
 // cmd.ts cmd_server_allowed, frozen
 const OLD_SERVER_ALLOWED = Object.freeze([

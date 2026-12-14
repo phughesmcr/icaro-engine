@@ -355,6 +355,7 @@ const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );
 const { rState } = await import("../../src/render/render_state.ts");
+await import("../support/model_bind.ts");
 
 let mapSerial = 0;
 

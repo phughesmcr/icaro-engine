@@ -46,8 +46,8 @@ export function rSetDebugServer(view: DebugServerView | null): void {
   rBound.rDebugserver = view;
 }
 
-/** What sv_main.ts registers: its live server objects and svFatPVS. */
-interface DebugServerHooks {
+/** What sv_main.ts provides: its live server objects and svFatPVS. */
+export interface DebugServerHooks {
   getSv: () => {
     active: boolean;
     numEdicts: number;
@@ -61,7 +61,7 @@ interface DebugServerHooks {
 /**
  * Registers the local server for r_showbboxes (debug_view.ts) as a
  * DebugServerView (docs/design/engine-interfaces.md 2.2): the renderer sees the
- * server only through it. sv_main.ts calls this once at import. Edicts are
+ * server only through it. The wiring calls this (src/wire/server.ts). Edicts are
  * the server's own objects, not wrappers, so the view allocates nothing.
  */
 export function rSetDebugServerHooks(hooks: DebugServerHooks): void {

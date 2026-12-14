@@ -17,6 +17,7 @@ const gl_texfilter_ns = await import(
 const cmd = await import("../../../src/console/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../../support/render_bind.ts");
+await import("../../support/model_bind.ts");
 TR_BindClient();
 // clHostRegister hands gl_texturemode the renderer's textureModeChanged
 gl_draw.drawSetExternals({

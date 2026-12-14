@@ -45,7 +45,6 @@ import { dotProduct } from "../sim/mathlib.ts";
 import {
   type RendererBackendLike,
   type RendererLike,
-  vidRegisterContextRestoredHook,
   vidState,
 } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
@@ -645,8 +644,6 @@ export function rLightmapsContextRestored(): void {
     arrays.forEach((_, n) => _lightmapArrayFresh[p][n] = true)
   );
 }
-
-vidRegisterContextRestoredHook(rLightmapsContextRestored);
 
 /** @see WinQuake/gl_rsurf.c R_BlendLightmaps */
 export function rBlendLightmaps(): void {

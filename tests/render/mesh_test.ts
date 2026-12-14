@@ -34,6 +34,7 @@ const { cvarFindVar } = await import("../../src/console/cvar.ts");
 const types_mod = await import("../../src/sim/model/types.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
+await import("../support/model_bind.ts");
 
 function floatBits(f) {
   const v = new DataView(new ArrayBuffer(4));

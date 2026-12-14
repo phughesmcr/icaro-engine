@@ -45,6 +45,12 @@ import {
 import { hostSetConfigDoneCallback } from "../../../src/server/host_frame.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
+// The menu's cvars in the ?cfg. allowlist, as the page's compose.ts puts them
+const { urlCfgAddMenuCvars } = await import(
+  "../../../src/platform/browser/url_config.ts"
+);
+const { advancedPages } = await import("../../../src/ui/menu/cvars.ts");
+urlCfgAddMenuCvars(advancedPages);
 
 productsSet(quakeProducts);
 

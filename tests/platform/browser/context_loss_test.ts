@@ -23,6 +23,36 @@ const { vidContextLossInstall } = await import(
 const { contextLossDriver } = await import(
   "../../../src/platform/browser/context_loss.ts"
 );
+// The restore hooks, in the order the page's wiring registers them
+const { vidRegisterContextRestoredHook } = await import(
+  "../../../src/platform/vid_state.ts"
+);
+const { csqcRendererRestarted } = await import(
+  "../../../src/client/csqc/info.ts"
+);
+const { rPostprocessContextRestored } = await import(
+  "../../../src/render/post_process.ts"
+);
+const { rGammaContextRestored } = await import("../../../src/render/gamma.ts");
+const { rLightmapsContextRestored } = await import(
+  "../../../src/render/lightmap.ts"
+);
+const { rDraw2DContextRestored } = await import(
+  "../../../src/render/draw2d_pass.ts"
+);
+const { rScenePolyContextRestored } = await import(
+  "../../../src/render/scene_poly_draw.ts"
+);
+for (
+  const hook of [
+    csqcRendererRestarted,
+    rPostprocessContextRestored,
+    rGammaContextRestored,
+    rLightmapsContextRestored,
+    rDraw2DContextRestored,
+    rScenePolyContextRestored,
+  ]
+) vidRegisterContextRestoredHook(hook);
 vidContextLossInstall(contextLossDriver);
 TR_BindClient();
 

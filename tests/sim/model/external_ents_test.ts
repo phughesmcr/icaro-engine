@@ -18,6 +18,7 @@ import { comEntFileCRCName } from "../../../src/fs/pak_format.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
 import { serverContext } from "../../../src/host/services.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
+await import("../../support/model_bind.ts");
 
 modSetLoadClientAssets(false);
 modInit();

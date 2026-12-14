@@ -10,6 +10,7 @@
  * @module
  */
 
+import type { ModelLoaders } from "./cache.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import { r_lavaalpha, r_slimealpha, r_telealpha } from "./types.ts";
@@ -26,13 +27,14 @@ import type { ModelUploader } from "../../platform/ports/render_port.ts";
 import { defaultModelCache } from "./known.ts";
 
 // Wire the format loaders onto defaultModelCache once load.ts loads.
-defaultModelCache.setLoaders({
+/** The file reader and format decoders the model cache loads through. */
+export const modLoaders: ModelLoaders = {
   loadFile: comLoadFile,
   loadAlias: modLoadAliasModel,
   loadIQM: modLoadIQMModel,
   loadSprite: modLoadSpriteModel,
   loadBrush: modLoadBrushModel,
-});
+};
 
 /** QuakeSpasm `gl_texmgr.c` anisotropic filtering cvar (live check runs via uploader hook). */
 export const gl_texture_anisotropy: CvarDesc = {

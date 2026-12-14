@@ -6,8 +6,6 @@
 // own console names. This module is pure (no cvar or DOM access) so the
 // stepping and clamping can be tested on their own.
 
-import { urlCfgRegisterMenuPages } from "../../platform/ports/url_config_port.ts";
-
 /** Where a page or row applies (mCvarWhenApplies); absent: always */
 type MenuCvarWhen = "local" | "single";
 
@@ -423,5 +421,3 @@ export function mCvarItemFormat(item: MenuCvarItem, v: number): string {
 
   return String(Math.round(v * 1e4) / 1e4);
 }
-
-urlCfgRegisterMenuPages(advancedPages);

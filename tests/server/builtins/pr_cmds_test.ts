@@ -102,6 +102,7 @@ const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/fs/readers.ts"
 );
 const { ss_loading } = await import("../../../src/host/server_defs.ts");
+await import("../../support/model_bind.ts");
 
 function configureTarget(ent, origin, team) {
   ent.v.origin.set(origin);

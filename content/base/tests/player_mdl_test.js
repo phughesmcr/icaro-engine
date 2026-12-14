@@ -24,6 +24,7 @@ const {
   PLAYER_SKIN_WIDTH,
   PlayerMdl_Build,
 } = await import("../gen/player_mdl.js");
+await import("../../../tests/support/model_bind.ts");
 
 Deno.test("base player.mdl: two builds give identical bytes, named as the pak has it", () => {
   const a = PlayerMdl_Build();

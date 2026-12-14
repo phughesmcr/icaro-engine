@@ -97,6 +97,12 @@ import {
 } from "../../src/server/host_frame.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
+// r_showbboxes' view of the server, as the wiring installs it
+const { rSetDebugServerHooks } = await import(
+  "../../src/platform/ports/scene_bind.ts"
+);
+const { svDebugServerHooks } = await import("../../src/server/sv_main.ts");
+rSetDebugServerHooks(svDebugServerHooks);
 
 // QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
 // default. was 0.93"): pfAim finds no target, so shots go where the player

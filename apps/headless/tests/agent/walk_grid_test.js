@@ -18,6 +18,7 @@ const { modInit, modForName } = await import(
 );
 const { cls } = await import("../../../../src/client/session.ts");
 const { ca_dedicated } = await import("../../../../src/host/client_port.ts");
+await import("../../../../tests/support/model_bind.ts");
 
 const MAP = GD_MAPS.level;
 

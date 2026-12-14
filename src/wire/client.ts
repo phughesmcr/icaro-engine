@@ -3,6 +3,8 @@
 // (docs/design/stage-2-wiring.md, "Composition roots"). It imports neither
 // render/'s three.js half nor browser drivers: each root passes its own.
 
+import { vidRegisterContextRestoredHook } from "../platform/vid_state.ts";
+import { csqcRendererRestarted } from "../client/csqc/info.ts";
 import { sBlockSound, sUnblockSound, sUnlockAudio } from "../audio/output.ts";
 import { clHostRegister, type ClientPlatform } from "../client/client_setup.ts";
 import {
@@ -139,5 +141,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
 
 /** The engine client for a root, to pass to hostInit (clHostRegister). */
 export function wireClient(platform: ClientPlatform): ClientHost {
+  // A client program's render targets go with a lost graphics context
+  vidRegisterContextRestoredHook(csqcRendererRestarted);
   return clHostRegister(platform);
 }

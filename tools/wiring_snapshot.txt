@@ -766,7 +766,7 @@ modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
 comHostError: server/host_frame#hostError
 urlMenuPages: default
-urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
+urlMenuPageListeners: empty
 ## netplay (tools/netplay/client_child.ts)
 inWebPort.keyEvent: console/keys/keys#keyEvent
 inWebPort.keyClearStates: console/keys/keys#keyClearStates
@@ -950,29 +950,8 @@ modelLoaders.loadSprite: sim/model/sprite#modLoadSpriteModel
 modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
 comHostError: server/host_frame#hostError
-urlMenuPages.0.title: "Display & HUD"
-urlMenuPages.0.items: inline
-urlMenuPages.1.title: "Graphics"
-urlMenuPages.1.items: inline
-urlMenuPages.2.title: "View & Camera"
-urlMenuPages.2.items: inline
-urlMenuPages.3.title: "Movement"
-urlMenuPages.3.items: inline
-urlMenuPages.4.title: "Mouse"
-urlMenuPages.4.items: inline
-urlMenuPages.5.title: "Controller"
-urlMenuPages.5.items: inline
-urlMenuPages.6.title: "Sound"
-urlMenuPages.6.items: inline
-urlMenuPages.7.title: "Local game"
-urlMenuPages.7.note: "Your own games only. Not saved."
-urlMenuPages.7.when: "local"
-urlMenuPages.7.items: inline
-urlMenuPages.8.title: "Developer"
-urlMenuPages.8.note: "Test tools. Some can look like bugs."
-urlMenuPages.8.when: "local"
-urlMenuPages.8.items: inline
-urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
+urlMenuPages: default
+urlMenuPageListeners: empty
 ## main (apps/web/src/main.ts)
 inWebPort.keyEvent: default
 inWebPort.keyClearStates: default
@@ -1148,7 +1127,7 @@ modelLoaders: empty
 sysErrorDisplay: platform/browser/error_display#sysBrowserErrorDisplay
 comHostError: default
 urlMenuPages: default
-urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
+urlMenuPageListeners: empty
 ## intro (apps/web/src/intro.ts)
 inWebPort.keyEvent: default
 inWebPort.keyClearStates: default
@@ -1324,4 +1303,4 @@ modelLoaders: empty
 sysErrorDisplay: default
 comHostError: default
 urlMenuPages: default
-urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
+urlMenuPageListeners: empty

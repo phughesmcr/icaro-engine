@@ -2,6 +2,24 @@
 // The page's wiring (docs/design/stage-2-wiring.md, "Composition roots"): the
 // browser's transports, its three.js renderer and the client.
 
+import {
+  vidRegisterContextRestoredHook,
+  vidSetXRHudGetter,
+} from "../../../src/platform/vid_state.ts";
+import { rScenePolyContextRestored } from "../../../src/render/scene_poly_draw.ts";
+import { rPostprocessContextRestored } from "../../../src/render/post_process.ts";
+import { rLightmapsContextRestored } from "../../../src/render/lightmap.ts";
+import { rGammaContextRestored } from "../../../src/render/gamma.ts";
+import {
+  rDraw2DContextRestored,
+  rDraw2DXRHud,
+} from "../../../src/render/draw2d_pass.ts";
+import { advancedPages } from "../../../src/ui/menu/cvars.ts";
+import {
+  urlCfgOnMenuPages,
+  urlCfgRegisterMenuPages,
+} from "../../../src/platform/ports/url_config_port.ts";
+import { urlCfgAddMenuCvars } from "../../../src/platform/browser/url_config.ts";
 import { contextLossDriver } from "../../../src/platform/browser/context_loss.ts";
 import { csprogsCacheDriver } from "../../../src/platform/browser/csprogs_cache.ts";
 import { inWebDriver } from "../../../src/platform/browser/in_web.ts";
@@ -71,6 +89,9 @@ export function composePagePorts(): void {
   csprogsCacheInstall(csprogsCacheDriver);
   uriInstall(uriFetchDriver);
   shellInstall(shellWebDriver);
+  // The ?cfg. allowlist takes its menu cvars from the menu's own rows
+  urlCfgOnMenuPages(urlCfgAddMenuCvars);
+  urlCfgRegisterMenuPages(advancedPages);
 }
 
 /** Call before hostInit, which takes the ClientHost. */
@@ -99,5 +120,12 @@ export function composePage(clientGame: ClientGame | null) {
     rtcLobbyServerShutdown,
     autosave: clientAutosave,
   });
+  // After wireClient's, in the order they run when a lost context comes back
+  vidRegisterContextRestoredHook(rPostprocessContextRestored);
+  vidRegisterContextRestoredHook(rGammaContextRestored);
+  vidRegisterContextRestoredHook(rLightmapsContextRestored);
+  vidRegisterContextRestoredHook(rDraw2DContextRestored);
+  vidRegisterContextRestoredHook(rScenePolyContextRestored);
+  vidSetXRHudGetter(rDraw2DXRHud);
   return { browserRenderer, clhost };
 }

@@ -20,6 +20,7 @@ const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
+await import("../support/model_bind.ts");
 TR_BindClient();
 
 const water = { flags: types_mod.SURF_DRAWTURB | types_mod.SURF_DRAWWATER };

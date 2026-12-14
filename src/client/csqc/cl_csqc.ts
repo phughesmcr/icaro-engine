@@ -135,10 +135,7 @@ import {
 } from "../../net/protocol/protocol_defs.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { ComParser, qAtof } from "../../util/tokenize.ts";
-import {
-  d8to24table,
-  vidRegisterContextRestoredHook,
-} from "../../platform/vid_state.ts";
+import { d8to24table } from "../../platform/vid_state.ts";
 import {
   CSIE_KEYDOWN,
   CSIE_KEYUP,
@@ -279,7 +276,6 @@ import {
   csqcInfoLoad,
   csqcInfoRows,
   csqcInfoStart,
-  csqcRendererRestarted,
 } from "./info.ts";
 import { csqcSkelRows } from "./skeleton.ts";
 import { clFrame } from "../frame.ts";
@@ -288,9 +284,6 @@ import { clIcaro, clStuffTextIsLocal } from "../net/cl_parse.ts";
 import { csdlFrame, csdlReset, csdlStart } from "../net/csprogs_download.ts";
 import { clState } from "../client_state.ts";
 import { MAX_BUILTINS } from "../../vm/pr_builtins.ts";
-
-// a lost graphics context that comes back: the program's render targets are gone
-vidRegisterContextRestoredHook(csqcRendererRestarted);
 
 /** host.c: blocks the loading of any csqc modules */
 export const cl_nocsqc = new Cvar("cl_nocsqc", "0");

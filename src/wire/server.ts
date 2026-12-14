@@ -4,6 +4,10 @@
 // calls it and adds its own drivers; tools/bench and tools/room call it
 // directly.
 
+import { modLoaders } from "../sim/model/load.ts";
+import { defaultModelCache } from "../sim/model/known.ts";
+import { svDebugServerHooks } from "../server/sv_main.ts";
+import { rSetDebugServerHooks } from "../platform/ports/scene_bind.ts";
 import { cbufAddText, cmdAddCommand } from "../console/cmd.ts";
 import { conPrintf as consolePrintf } from "../console/console.ts";
 import { cvarSet, cvarWriteVariables } from "../console/cvar.ts";
@@ -88,6 +92,9 @@ export const noClientPorts: ClientPorts = {
  * compose.ts calls it once, with the client's members.
  */
 export function wireServerPorts(client: ClientPorts): void {
+  // Not ports, but every root that runs the engine needs them too
+  defaultModelCache.setLoaders(modLoaders);
+  rSetDebugServerHooks(svDebugServerHooks);
   netInstall({
     conPrintf,
     conDPrintf,

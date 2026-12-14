@@ -22,6 +22,7 @@ const te = await import("../../../src/games/shared/protocol.ts");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../../../src/sim/model/bspfile.ts"
 );
+await import("../../support/model_bind.ts");
 
 Deno.test("beam roll is fixed for a given cl.time", () => {
   clTEntSRand(1234);

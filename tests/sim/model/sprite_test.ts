@@ -14,6 +14,7 @@ const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.ts"
 );
+await import("../../support/model_bind.ts");
 TR_BindClient();
 
 /**

@@ -34,6 +34,7 @@ const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { glLoadTexture } = await import("../../src/render/model_upload.ts");
+await import("../support/model_bind.ts");
 
 function makeTexture(name) {
   return {

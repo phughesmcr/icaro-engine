@@ -20,6 +20,7 @@ const { comAddPack, comEnsureFile, comFindFile } = await import(
 );
 const { GD_MAPS } = await import("../../../src/platform/deno/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.ts");
+await import("../../support/model_bind.ts");
 
 // A two-frame, one-triangle MDL with a single 8x8 skin. Scale (2, 1, 0.5)
 // and scaleOrigin (-10, 4, -24); frame 1's vertices reach further than
