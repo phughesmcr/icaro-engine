@@ -42,8 +42,13 @@ const { SIGNONS } = await import(
   "../../src/host/client_port.ts"
 );
 const engine_defs = await import("../../src/sim/engine_defs.ts");
-const { clEntityScale, clParseServerMessage, clSetProtocol, clIcaro } =
-  await import("../../src/client/net/cl_parse.ts");
+const { clParseServerMessage, clSetProtocol } = await import(
+  "../../src/client/net/cl_parse.ts"
+);
+const { clEntityScale } = await import(
+  "../../src/client/net/parse/entity_ext.ts"
+);
+const { clIcaro } = await import("../../src/client/net/parse/state.ts");
 const { clGetEntityFrame, clResetPrediction } = await import(
   "../../src/client/predict/cl_pred.ts"
 );

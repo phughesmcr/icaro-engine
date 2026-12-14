@@ -135,6 +135,10 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 - The `Fresh` and scale flags are written by serverinfo, entity, static and
   scale/lerp code.
 - `clStuffTextIsLocal` filters remote `stuffcmd` (untrusted input).
+- As built in PR 13: `client/net/parse/{state,entity_ext,stufftext}`. `state`
+  holds `clIcaro`. The five `entity_ext` `let`s that serverinfo, the packet
+  entities and static entities write are set through `clSet*`. The
+  `svc_updatestat` handlers (the stat range 2694-2721) stay for `svc`.
 
 ### `net_main`
 

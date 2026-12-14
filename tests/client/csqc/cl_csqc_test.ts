@@ -116,12 +116,12 @@ import {
   csqcFontWidth,
 } from "../../../src/client/csqc/font.ts";
 import { d2dBeginFrame } from "../../../src/ui/draw2d.ts";
+import { clSetProtocol } from "../../../src/client/net/cl_parse.ts";
+import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import {
   clClearStuffText,
-  clIcaro,
   clParseStuffText,
-  clSetProtocol,
-} from "../../../src/client/net/cl_parse.ts";
+} from "../../../src/client/net/parse/stufftext.ts";
 import {
   cbufExecute,
   cbufIsEmpty,
