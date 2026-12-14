@@ -40,6 +40,7 @@ import type { GameModule } from "../game-api/game_module.ts";
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { edFindFieldOffset, prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
+import { edCallThink, edCallTouch, edHasTouch } from "../vm/handlers.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { qcvm } from "../vm/progs_state.ts";
 import { sv, svs } from "./state.ts";
@@ -469,7 +470,7 @@ function svRunThink(ent: Edict): boolean {
   globals.time = thinktime;
   globals.self = prEdictToProg(ent);
   globals.other = prEdictToProg(sv.edicts![0]);
-  prExecuteProgram(ent.v.think);
+  edCallThink(ent);
   return !ent.free;
 }
 
@@ -504,16 +505,16 @@ export function svImpact(e1: Edict, e2: Edict): void {
   const oldOther = globals.other;
 
   globals.time = sv.time;
-  if (e1.v.touch && e1.v.solid !== SOLID_NOT) {
+  if (edHasTouch(e1) && e1.v.solid !== SOLID_NOT) {
     globals.self = prEdictToProg(e1);
     globals.other = prEdictToProg(e2);
-    prExecuteProgram(e1.v.touch);
+    edCallTouch(e1, e2);
   }
 
-  if (e2.v.touch && e2.v.solid !== SOLID_NOT) {
+  if (edHasTouch(e2) && e2.v.solid !== SOLID_NOT) {
     globals.self = prEdictToProg(e2);
     globals.other = prEdictToProg(e1);
-    prExecuteProgram(e2.v.touch);
+    edCallTouch(e2, e1);
   }
 
   globals.self = oldSelf;
@@ -1095,7 +1096,7 @@ export function svPhysicsPusher(ent: Edict): void {
     globals.time = sv.time;
     globals.self = prEdictToProg(ent);
     globals.other = prEdictToProg(sv.edicts![0]);
-    prExecuteProgram(ent.v.think);
+    edCallThink(ent);
     if (ent.free) {
       return;
     }

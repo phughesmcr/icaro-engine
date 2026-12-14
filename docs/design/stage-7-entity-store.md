@@ -553,7 +553,6 @@ install(api) {
     movetype = api.field("movetype");
     modelindex = api.field("modelindex");
     model = api.field("model");
-    api.precacheSound("misc/talk.wav");
   });
   const rearm = api.registerThink("ts_print_rearm", (self) => {
     api.setSolid(self, SOLID_TRIGGER);
@@ -569,6 +568,8 @@ install(api) {
     api.setNextThink(self, api.time() + 2);
   });
   api.registerSpawn("trigger_ts_print", (self) => {
+    // as QuakeC precaches, so a map without one keeps its sound indices
+    api.precacheSound("misc/talk.wav");
     const name = api.getString(self, model);
     if (name === "") {
       api.setSize(self, mins, maxs); // a point entity: a box at its origin
@@ -634,7 +635,12 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   dispatch, `.sav` keys, `games/icaro`. Tests in
   `tests/games/icaro/icaro_game_test.ts`: spawn, touch by a client's move,
   rearm, free clears handlers, save and load; a QuakeC classname still wins.
-  Checksums unchanged, since QuakeC content has no TS handlers.
+  Checksums unchanged, since QuakeC content has no TS handlers. As built, the
+  sound's precache moved from `onMapStart` into the spawn function, so a map
+  without the trigger keeps its sound indices; the save test is a round trip
+  through `edWrite` and `edParseEdict`, not the `save` and `load` commands; and
+  further tests cover the pusher think, `svImpact`, word precedence and
+  `getEntity`'s sentinel.
 - **PR 5, physics hooks and `GameMessages`** (behaviour): tests for the hook
   order, pmove eligibility, `PF_NOPREDICT`, and the bytes of each message.
 
