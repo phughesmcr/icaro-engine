@@ -13,13 +13,12 @@ import {
 await import("../../../src/render/world_surfaces.ts");
 const THREE = await import("three");
 const { cl } = await import("../../../src/client/session.ts");
-const { rDrawScriptParticles } = await import(
-  "../../../src/render/particles/script_draw.ts"
-);
 const { glCreateScriptParticleMaterial } = await import(
   "../../../src/render/materials.ts"
 );
-const { TR_BindClient } = await import("../../support/render_bind.ts");
+const { TR_BindClient, TR_DrawScriptParticles } = await import(
+  "../../support/render_bind.ts"
+);
 TR_BindClient();
 
 Deno.test("particles move with the client's time, not with each draw", () => {
@@ -35,19 +34,19 @@ Deno.test("particles move with the client's time, not with each draw", () => {
       "r_part drift\n{\ncount 1\ndie 100\ngravity 100\n}\n",
     );
     cl.oldtime = cl.time = 10;
-    rDrawScriptParticles(scene);
+    TR_DrawScriptParticles(scene);
     spawn(1);
 
     // gravity changes the velocity after the position: two frames to fall
     for (const time of [10.1, 10.2]) {
       cl.oldtime = cl.time;
       cl.time = time;
-      rDrawScriptParticles(scene);
+      TR_DrawScriptParticles(scene);
     }
     const fallen = particles.org[2];
     assertEqual(fallen < 0, true, "fell");
     // timerefresh draws on while the client's last frame time stands
-    rDrawScriptParticles(scene);
+    TR_DrawScriptParticles(scene);
     assertEqual(particles.org[2], fallen, "no further");
   } finally {
     pscriptClearParticles();
@@ -70,7 +69,7 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
     cl.oldtime = cl.time = 10;
     spawn(1);
     particles.rgba.set([-0.5, 2, 0.5, 1]);
-    rDrawScriptParticles(scene);
+    TR_DrawScriptParticles(scene);
     let tint = null;
     scene.traverse((o) => {
       tint ??= o.geometry?.getAttribute("tint")?.array ?? null;
@@ -106,13 +105,13 @@ Deno.test("particles draw after what joined the scene since the last frame", () 
     );
     cl.oldtime = cl.time = 10;
     spawn(1);
-    rDrawScriptParticles(scene);
+    TR_DrawScriptParticles(scene);
     const mesh = scene.children[0];
     // a brush entity is taken out and added again every frame
     const door = new THREE.Group();
     const sprite = new THREE.Group();
     scene.add(door, sprite);
-    rDrawScriptParticles(scene);
+    TR_DrawScriptParticles(scene);
     assertEqual(scene.children.length, 3, "none lost");
     assertEqual(scene.children[0], door, "door");
     assertEqual(scene.children[1], sprite, "sprite");

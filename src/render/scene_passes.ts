@@ -48,7 +48,7 @@ import {
   rWaterWarpFovScaleY,
 } from "./screen_warp.ts";
 import { vidDynResInit } from "./dynamic_resolution.ts";
-import { partCapInit } from "./particles/cap.ts";
+import { partCapInit } from "../fx/particle_cap.ts";
 import {
   r_nolerp_list,
   r_noshadow_list,
@@ -164,17 +164,14 @@ import { rAvertexNormalDots } from "./normal_dots.ts";
 import {
   r_particles,
   rAddLast,
-  rClearParticles,
   rDrawParticles as rDrawParticlesImpl,
   rInitParticles,
-  rSetParticleLimit,
   rSetParticleScene,
   rShowParticles,
 } from "./particles/points.ts";
-import {
-  rDrawScriptParticles,
-  rShowScriptParticles,
-} from "./particles/script_draw.ts";
+import { fxStep, rClearParticles, rSetParticleLimit } from "../fx/particles.ts";
+import { threeScene } from "./scene_tables.ts";
+import { rShowScriptParticles } from "./particles/script_draw.ts";
 import {
   r_part_beams,
   r_part_contentswitch,
@@ -1849,7 +1846,7 @@ function rRenderScene(inSkyRoom = false): void {
     rShowParticles();
     if (rState.scene !== null) rShowScriptParticles(rState.scene);
   } else {
-    rDrawParticles();
+    rDrawFirstViewParticles();
   }
 
   if (rState.scene !== null) rDrawScenePolys(rState.scene);
@@ -2439,11 +2436,26 @@ export function rResetQuality(): void {
   _appliedQuality = -1;
 }
 
-function rDrawParticles() {
-  rDrawParticlesImpl();
-  rDrawScriptParticles(
-    rState.scene,
+/**
+ * The frame's first screen view: fx's step (the front-end's call, until the
+ * passes move there), then the legacy and the scripted particles drawn.
+ * Exported for tests (scene_passes_test.ts).
+ */
+export function rDrawFirstViewParticles(): void {
+  const cl = rBound.rFrame;
+  if (cl === null || rState.scene === null) return;
+  const pools = threeScene.tables.particles;
+  fxStep(
+    cl.time,
+    cl.oldtime,
+    cl.sv_gravity,
+    pools,
+    rBound.rWorld?.worldmodel ?? null,
+    rState.rFrameCount,
+    rOrigin,
     _skyroomFrame,
     _skyroomFrame === -1 ? null : _skyroomEye,
   );
+  rDrawParticlesImpl(pools);
+  rShowScriptParticles(rState.scene);
 }

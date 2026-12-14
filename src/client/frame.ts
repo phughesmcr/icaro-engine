@@ -29,8 +29,8 @@ import { rRefdef } from "../render/frontend/refdef.ts";
 import { clFog } from "../render/frontend/fog.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { clState } from "./client_state.ts";
+import type { ParticleSink } from "./particle_sink.ts";
 import type {
-  ParticleSink,
   RenderFrame,
   RenderWorld,
   SoundListener,
@@ -137,57 +137,57 @@ export const clListener: SoundListener = {
 };
 
 /**
- * The client's particle calls (ParticleSink), forwarded to the renderer's
- * sink. With no renderer (headless) they do nothing, as particles with no
+ * The client's particle calls (ParticleSink), forwarded to the sink the host
+ * installed (fx/). With none (headless) they do nothing, as particles with no
  * frame bound did before the port.
  */
 export const clParticles: ParticleSink = {
   runParticleEffect(org, dir, color, count) {
-    const r = clState.clRenderer;
+    const r = clState.clParticleSink;
     if (r !== null) {
-      r.particles.runParticleEffect(org, dir, color, count);
+      r.runParticleEffect(org, dir, color, count);
     }
   },
   rocketTrail(start, end, type) {
-    const r = clState.clRenderer;
+    const r = clState.clParticleSink;
     if (r !== null) {
-      r.particles.rocketTrail(start, end, type);
+      r.rocketTrail(start, end, type);
     }
   },
   entityParticles(ent) {
-    const r = clState.clRenderer;
-    if (r !== null) r.particles.entityParticles(ent);
+    const r = clState.clParticleSink;
+    if (r !== null) r.entityParticles(ent);
   },
   particleExplosion(org) {
-    const r = clState.clRenderer;
-    if (r !== null) r.particles.particleExplosion(org);
+    const r = clState.clParticleSink;
+    if (r !== null) r.particleExplosion(org);
   },
   particleExplosion2(org, colorStart, colorLength) {
-    const r = clState.clRenderer;
+    const r = clState.clParticleSink;
     if (r !== null) {
-      r.particles.particleExplosion2(org, colorStart, colorLength);
+      r.particleExplosion2(org, colorStart, colorLength);
     }
   },
   blobExplosion(org) {
-    const r = clState.clRenderer;
-    if (r !== null) r.particles.blobExplosion(org);
+    const r = clState.clParticleSink;
+    if (r !== null) r.blobExplosion(org);
   },
   lavaSplash(org) {
-    const r = clState.clRenderer;
-    if (r !== null) r.particles.lavaSplash(org);
+    const r = clState.clParticleSink;
+    if (r !== null) r.lavaSplash(org);
   },
   teleportSplash(org) {
-    const r = clState.clRenderer;
-    if (r !== null) r.particles.teleportSplash(org);
+    const r = clState.clParticleSink;
+    if (r !== null) r.teleportSplash(org);
   },
   particleWeather(mins, maxs, dir, count, colour, effect) {
-    const r = clState.clRenderer;
+    const r = clState.clParticleSink;
     if (r !== null) {
-      r.particles.particleWeather(mins, maxs, dir, count, colour, effect);
+      r.particleWeather(mins, maxs, dir, count, colour, effect);
     }
   },
   clear() {
-    const r = clState.clRenderer;
-    if (r !== null) r.particles.clear();
+    const r = clState.clParticleSink;
+    if (r !== null) r.clear();
   },
 };

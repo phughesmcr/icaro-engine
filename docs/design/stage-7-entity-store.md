@@ -14,15 +14,16 @@ names are from its
 - **Stages 1, 4, 5 and 6.** Stage 4 puts the server in its own realm, stage 5
   is the [pmove driver](stage-5-pmove-protocol.md) and stage 6 is
   [`registerGame`](stage-6-contracts.md#games).
-- **A Miski release.** JSR's newest `1.0.0-beta.5` has no `quake-compat`
-  export, and `31cc51b` still has that version number. PR 1 needs no more than
-  the release: `createWordBlock` creates no entity, so it works before
-  `world.init()`.
+- **A Miski release.** `1.0.0-beta.6` exports `quake-compat`, and PR 1 pins
+  it. PR 1 needs no more than the release: `createWordBlock` creates no
+  entity, so it works before `world.init()`.
 - **A synchronous ready in Miski, for PR 2.** `svSpawnServer` and
   `prLoadClientProgs` are synchronous, but `world.entities.create` needs
   `world.init()`, which is `async`. It happens to set the state before its first
-  `await`; Miski's README says that state is not readiness. Miski should offer,
-  or promise, a synchronous ready for a world with no systems (question 4).
+  `await`; Miski's README says that state is not readiness. Miski adds a
+  synchronous ready for a world with no systems
+  ([owner decision 4](#owner-decisions)). `1.0.0-beta.6` does not have it;
+  `1.0.0-beta.7` adds `World.initSync()`, so PR 2 pins that.
 
 ## Today
 
@@ -133,7 +134,9 @@ today (`edict.ts`). The interpreter reads the block from the array
 A `new Edict(i, entityfields)` on its own keeps a private buffer and stays
 outside any table: a test that builds a table uses `prAllocEdicts`.
 `tools/bench/qcvm_bench.js` needs no edit, nor does a test whose table stays
-within its `count`; one that grows past it passes a capacity. Miski's smallest
+within its `count`. In PR 1 a record grown past the block's capacity, which
+only a test's table can be, keeps a buffer of its own; PR 3, which indexes the
+block, needs such a test to pass a capacity. Miski's smallest
 world is 8 slots (`MIN_WORLD_CAPACITY`), so the world and block take
 `max(capacity, 8)` for the smaller test tables.
 
@@ -211,9 +214,25 @@ map. PR 1 departs from that for field data; the `Edict` records stay chunked.
 A Deno probe from this note's review (not rerun here) suggests untouched rows
 cost little: resident memory went from 26.2 to 26.5 MB on allocating 13 MB, to
 27.4 MB after zeroing 1024 rows, and to 39.6 MB with every row touched.
-Browsers and phones are unmeasured; PR 1 measures them. If that is too much,
-the fallbacks are a resizable `ArrayBuffer` in `WordBlock`, or one buffer
-reused across maps (both Miski changes).
+If the block costs too much, the fallbacks are a resizable `ArrayBuffer` in
+`WordBlock`, or one buffer reused across maps (both Miski changes).
+
+PR 1 measured desktop Chrome (headless, the production build, one map per
+page, after a forced GC; medians of 3 rounds). These are the ArrayBuffer storage
+the block adds over the merge base `a4e0417`, in MiB. JS heap didn't change.
+
+| Content | Page, server in thread | Page, server in Worker | Worker |
+| --- | --- | --- | --- |
+| LibreQuake `lq_e1m1` (198 words, 16384 rows) | +12.2 | +0.3 | +12.1 |
+| Arcane Dimensions `ad_tears` (1129 words, 8192 rows; CSQC 128) | +34.9 | +15.9 | +17.9 |
+| `csqctest` `lq_e1m1` (297 words; CSQC 277) | +51.6 | +33.9 | +18.0 |
+
+The server's share is its block less the records the old code already held:
+AD sets `max_edicts 8192`, so its block is 35.3 MiB, against 17.8 MiB for its
+4126 live edicts. CSQC's share is its 32000-row block (15.6 MiB on AD, 33.8 on
+`csqctest`, whose 172 fields sit after the engine's 105), which PR 2a halves.
+An edict left in module-level scratch would keep a whole old block alive, so
+PR 1 clears that scratch at spawn.
 
 CSQC's limit is `MAX_EDICTS` (32000), which PR 1 keeps. **PR 2a** lowers it to
 `max_edicts`, as QSS, whose `CL_LoadCSProgs` sets `qcvm->max_edicts` from that
@@ -518,12 +537,17 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   file: an accessor over a larger buffer, at a non-zero `byteOffset`, throws
   two words from its end.
 - **PR 1, one block** (mechanical): pin Miski in `deno.json` and update
-  `deno.lock` (Miski and its `@phughesmcr/partitionedbuffer`; the server image
+  `deno.lock` (Miski and its `@phughesmcr/partitionedbuffer`, `bitpool` and
+  `booleanarray`; the server image
   builds with `--frozen-lockfile`). `apps/room-server/` is a workspace member, so it
   needs no pin of its own. Each map builds a world and block, CSQC at 32000
   rows, and edicts view their rows. Allocation is unchanged. Same test
-  outcomes, count and checksums. Also: `deno task build` bundles Miski for the
-  browser (its first runtime JSR import), and memory is measured.
+  outcomes, count and checksums. Also: `deno task client-build` bundles Miski
+  for the browser, and memory is measured. Miski comes from JSR's npm registry
+  (`npm:@jsr/phughesmcr__miski`, with `.npmrc`'s
+  `@jsr:registry=https://npm.jsr.io`), so Vite finds it in `node_modules`
+  like `three`; the lock's tarball URLs let the room image build without
+  `.npmrc`.
 - **PR 2, Miski allocates** (behaviour): the alloc table above. Tests in the
   edict test file: the veto's two times, reserved slots, reuse keeps non-field
   state, free twice, a stale handle, a load with free blocks and a shorter
@@ -543,20 +567,13 @@ baseline, the browser smoke test and the named tests. No PR here changes a
 - **PR 5, physics hooks and `GameMessages`** (behaviour): tests for the hook
   order, pmove eligibility, `PF_NOPREDICT`, and the bytes of each message.
 
-## Open questions for the owner
+## Owner decisions
 
-1. **A classname both QuakeC and TypeScript define?** Recommend QuakeC: mods
-   keep working, and the hook's place gives this. A TS game that wants the name
-   leaves it out of its QuakeC.
-2. **`GameMessages` through the builtins?** Recommend no: a typed writer over the
-   same buffers. The builtins' parm globals and `msg_entity` are QuakeC's
-   calling convention.
-3. **Is preallocating the block acceptable?** Recommend yes: `max_edicts` rows
-   on the server, and the same for CSQC, which lowers its limit from 32000 to
-   16384 by default (PR 2a). If PR 1's low-end measurement says no, take one of
-   the fallbacks under Capacity and memory.
-4. **Will Miski release `quake-compat` with a synchronous ready?** PR 1 needs
-   the release and PR 2 the ready. Recommend yes, in one release: a documented
-   way to create in a system-less world at once after construction. The
-   alternative is making map spawn and client program load `async`, which is a
-   far larger change here.
+All settled on 2026-12-14.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | A classname both QuakeC and TypeScript define | QuakeC wins: mods keep working, and the [spawn hook](#spawn)'s place gives this. A TS game that wants the name leaves it out of its QuakeC. |
+| 2 | `GameMessages` through the builtins | No: a [typed writer](#messages) over the same buffers. The builtins' parm globals and `msg_entity` are QuakeC's calling convention. |
+| 3 | Preallocating the block | Accepted: `max_edicts` rows on the server, and the same for CSQC, which lowers its limit from 32000 to 16384 by default (PR 2a). On 2026-12-14 the owner waived the phone and low-end measurement and accepted desktop Chrome's figures, under [Capacity and memory](#capacity-and-memory); the fallbacks there stay unused. |
+| 4 | Miski's `quake-compat` release and a synchronous ready | One release with both: `quake-compat` for PR 1, and a documented way to create in a system-less world at once after construction for PR 2. Map spawn and client program load stay synchronous. `1.0.0-beta.6` has `quake-compat` only; `1.0.0-beta.7` (2026-12-14) adds `World.initSync()` for a world with no systems, which PR 2 needs. |

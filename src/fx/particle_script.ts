@@ -1287,7 +1287,7 @@ export const particles = {
   type: [] as (ParticleType | null)[],
 };
 
-/** r_part_adaptive's limit (src/render/particles/cap.ts), below the pool's size */
+/** r_part_adaptive's limit (particle_cap.ts), below the pool's size */
 let particleLimit = Infinity;
 
 /** Web-only: no particle spawns while this many are live */

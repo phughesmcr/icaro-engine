@@ -7,7 +7,7 @@ import { assertEqual } from "../support/assert.ts";
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
 
-const r_part = await import("../../src/render/particles/points.ts");
+const r_part = await import("../../src/fx/particles.ts");
 import { soundState } from "../../src/audio/output.ts";
 const snd_dma = await import("../../src/audio/output.ts");
 const cmd = await import("../../src/console/cmd.ts");
@@ -29,7 +29,7 @@ Deno.test("R_ParsePointFile reads triples until one fails, like the fscanf loop"
 });
 
 Deno.test("R_LoadPointFile stops at the particle limit and counts like C", () => {
-  r_part.rInitParticles();
+  r_part.partInitParticles();
   try {
     assertEqual(r_part.rLoadPointFile([0, 0, 0, 1, 1, 1]), 2, "two points");
 

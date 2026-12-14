@@ -35,7 +35,9 @@ Where this design departs from the brief it answers:
 - The session has no console-command method: renderer commands keep registering
   themselves.
 - Particles go through a `ParticleSink` on the port, not the frame, because the
-  client spawns them while parsing, before the frame is filled.
+  client spawns them while parsing, before the frame is filled. (Stage 6 PR 1
+  took it off the renderer: `src/client/particle_sink.ts`, installed from the
+  browser's compose; see [stage 6](stage-6-contracts.md#particles).)
 - The headless host passes no renderer (section 6, decision 4).
 
 ## 2. Interfaces

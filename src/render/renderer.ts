@@ -11,25 +11,15 @@ import { rTranslatePlayerSkin } from "./player_skin.ts";
 import { rPushDlights } from "./dynamic_light.ts";
 import { rWarmupCancel, rWarmupStart, rWarmupWhenReady } from "./warmup.ts";
 import { skyLoadSkyBox } from "./sky.ts";
-import {
-  rBlobExplosion,
-  rClearParticles,
-  rEntityParticles,
-  rLavaSplash,
-  rParticleExplosion,
-  rParticleExplosion2,
-  rRocketTrail,
-  rRunParticleEffect,
-  rTeleportSplash,
-} from "./particles/points.ts";
 import { rOrigin, vpn, vright, vup } from "./frontend/refdef.ts";
 import { glUpdateTextureFiltering } from "./definitions.ts";
 import { glModelUploader } from "./model_upload.ts";
 import { rWarpScreen } from "./screen_warp.ts";
 import { rGammaCorrect } from "./gamma.ts";
 import { rDraw2D, rDraw2DFlush, rTargetNextFrame } from "./draw2d_pass.ts";
-import { dynresHeld, vidDynResFrame } from "./dynamic_resolution.ts";
-import { partCapFrame } from "./particles/cap.ts";
+import { vidDynResFrame } from "./dynamic_resolution.ts";
+import { dynresHeld } from "../util/dynres.ts";
+import { partCapFrame } from "../fx/particle_cap.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rReadViewBuffers } from "./view_buffers.ts";
@@ -40,13 +30,11 @@ import {
   rGPUTimeInit,
 } from "./gpu_time.ts";
 import type {
-  ParticleSink,
   Renderer,
   RenderFeedback,
   RenderFrame,
   RenderSession,
 } from "../platform/ports/render_port.ts";
-import { rParticleWeather } from "./particles/script_draw.ts";
 
 const session: RenderSession = {
   newMap: rNewMap,
@@ -57,19 +45,6 @@ const session: RenderSession = {
   translatePlayerSkin: rTranslatePlayerSkin,
   loadSkyBox: skyLoadSkyBox,
   setDebugServer: rSetDebugServer,
-};
-
-const particles: ParticleSink = {
-  runParticleEffect: rRunParticleEffect,
-  rocketTrail: rRocketTrail,
-  entityParticles: rEntityParticles,
-  particleExplosion: rParticleExplosion,
-  particleExplosion2: rParticleExplosion2,
-  blobExplosion: rBlobExplosion,
-  lavaSplash: rLavaSplash,
-  teleportSplash: rTeleportSplash,
-  particleWeather: rParticleWeather,
-  clear: rClearParticles,
 };
 
 const feedback: RenderFeedback = {
@@ -112,7 +87,6 @@ const renderer: Renderer = {
   },
   models: glModelUploader,
   session,
-  particles,
   feedback,
   beginView: rBeginView,
   beginFrame(maxfps, timedemo, now) {

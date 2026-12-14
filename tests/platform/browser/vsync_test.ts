@@ -19,7 +19,7 @@ import { vid_vsync } from "../../../src/platform/vid_state.ts";
 // dynamic_resolution_test.ts
 await import("../../../src/render/world_surfaces.ts");
 const { dynresHeld } = await import(
-  "../../../src/render/dynamic_resolution.ts"
+  "../../../src/util/dynres.ts"
 );
 
 Deno.test("vid_vsync: the uncapped loop only with 0, visible and outside XR", () => {
