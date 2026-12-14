@@ -10,7 +10,6 @@ globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen
 
 const draw = await import("../../src/ui/draw.ts");
 const scr = await import("../../src/ui/gl_screen.ts");
-const scrState = await import("../../src/ui/screen_state.ts");
 const clCvars = await import("../../src/client/cvars.ts");
 const view = await import("../../src/client/view/view.ts");
 const cvar = await import("../../src/console/cvar.ts");

@@ -16,7 +16,6 @@ const console_ = await import("../../src/console/console.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const sbar = await import("../../src/games/quake/status_bar.ts");
 const gl_screen = await import("../../src/ui/gl_screen.ts");
-const scrState = await import("../../src/ui/screen_state.ts");
 const clCvars = await import("../../src/client/cvars.ts");
 import { menuState } from "../../src/ui/menu/menu_state.ts";
 const menu = await import("../../src/games/quake/menu.ts");
