@@ -538,7 +538,8 @@ export function rDraw2DFlush(): boolean {
  */
 export function rDraw2DContextRestored(): void {
   for (const gpu of gpuPages) {
-    // a target has no texels to send: its scene draws it again
+    // a target has no texels to send, and no scene is kept to replay: it is
+    // blank until its program draws it again (CSQC_RendererRestarted)
     if (gpu !== undefined && gpu.target === false) {
       gpu.texture.needsUpdate = true;
     }

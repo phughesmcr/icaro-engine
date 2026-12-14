@@ -59,6 +59,8 @@ class FakeGroup {
   }
 
   add() {}
+
+  remove() {}
 }
 
 function fakeRenderer() {
@@ -1504,4 +1506,52 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
       }
     });
   });
+});
+
+Deno.test("webxr: a live session ends, and the replaced renderer's manager is set up", async () => {
+  const old = fakeRenderer();
+  const session = fakeSession();
+  session.end = () => {
+    session.ended = true;
+    old.xr.endSession();
+    return Promise.resolve();
+  };
+  old.xr.getSession = () => session;
+
+  const next = fakeRenderer();
+  const slots = [];
+  next.xr.getController = (i) => {
+    slots.push(i);
+    return { userData: {}, addEventListener() {} };
+  };
+
+  const oldLog = console.log;
+  console.log = () => {};
+  try {
+    webxr.xrSetTestOverrides({
+      renderer: old,
+      THREE: { Group: FakeGroup },
+    });
+    webxr.xrInit(null);
+    assertEqual(webxr.xrEndSession(), null, "no session to end");
+
+    await old.xr.setSession(session);
+    await webxr.xrEndSession();
+    assert(session.ended, "the session is ended");
+    assert(webxr.isXRActive() === false, "XR state is reset");
+
+    webxr.xrSetTestOverrides({
+      renderer: next,
+      THREE: { Group: FakeGroup },
+    });
+    webxr.xrRendererReplaced();
+    assert(next.xr.enabled === true, "XR enabled on the new renderer");
+    assertEqual(slots.join(), "0,1", "its controllers");
+    await next.xr.setSession(fakeSession());
+    assert(webxr.isXRActive() === true, "its sessions are heard");
+    next.xr.endSession();
+  } finally {
+    console.log = oldLog;
+    webxr.xrSetTestOverrides();
+  }
 });

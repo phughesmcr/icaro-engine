@@ -59,6 +59,23 @@ export const gputime = {
 
 let sampling = false; // tracking is on for this frame
 let pending = false; // a resolve is out
+let timed: unknown = null; // the renderer the state above belongs to
+let onResolved: (ms: unknown) => void;
+let onFailed: () => void;
+
+// A renderer replaced after a lost context or device (context_loss.ts) starts
+// over: a resolve out on the old one may never settle, and counts for nothing
+function gputimeAttach(r: unknown): void {
+  timed = r;
+  sampling = pending = false;
+  gputime.status = GPU_OFF;
+  onResolved = (ms) => {
+    if (r === vidState.renderer) gputimeResolved(ms);
+  };
+  onFailed = () => {
+    if (r === vidState.renderer) gputimeFailed();
+  };
+}
 let frameStart = 0; // rFrameCount when the frame began
 
 export function rGPUTimeInit(): void {
@@ -88,6 +105,7 @@ export function rGPUTimeBeginFrame(): void {
   }
   const r = vidState.renderer;
   if (r === null) return;
+  if (r !== timed) gputimeAttach(r);
 
   if (gputime.status === GPU_OFF) {
     // just turned on: ask the device once per time it is turned on
@@ -139,6 +157,6 @@ export function rGPUTimeEndFrame(): void {
   pending = true;
   // three checks trackTimestamp when resolveTimestampsAsync is called, before
   // its first await, so tracking can go off right after the call
-  r.resolveTimestampsAsync("render").then(gputimeResolved, gputimeFailed);
+  r.resolveTimestampsAsync("render").then(onResolved, onFailed);
   r.backend.trackTimestamp = false;
 }

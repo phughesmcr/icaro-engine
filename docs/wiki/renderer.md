@@ -73,10 +73,13 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 ### A lost GPU context
 
-On WebGL2 the renderer is disposed when the context is lost and a new one is
-made on restore, because Three.js's backend can't restore one
-(`src/platform/browser/context_loss.ts`). A lost WebGPU device is not
-recovered: drawing stops until the page reloads.
+Three.js can't restore a lost WebGL2 context or WebGPU device, so the renderer
+is disposed and a new one is made (`src/platform/browser/context_loss.ts`):
+WebGL2 on `webglcontextrestored`, WebGPU at once. If no new device can be had,
+or three new ones in a row are each lost within 5 s of being restored, the page
+shows an error that asks for a reload. A live WebXR session ends with the old renderer.
+CSQC render targets come back blank until the program draws them again, as
+`CSQC_RendererRestarted` asks it to.
 
 ## Open issues
 
