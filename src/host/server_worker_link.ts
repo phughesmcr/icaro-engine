@@ -273,7 +273,11 @@ function createServerWorker(
   let probeId = 0;
   const probeDone = new Map<
     number,
-    { resolve: (result: unknown) => void; reject: (why: Error) => void }
+    {
+      timer: number;
+      resolve: (result: unknown) => void;
+      reject: (why: Error) => void;
+    }
   >();
   // a map loads there: its answer takes longer
   let loading = false;
@@ -350,19 +354,23 @@ function createServerWorker(
   };
 
   const wakeSteps = (): void => {
+    if (tockWaiting.length === 0) return; // each tock of normal play
     const waiting = tockWaiting;
     tockWaiting = [];
     for (const wake of waiting) wake();
   };
 
-  // No page frames count the Worker hung while a harness steps it, so a
+  // No page frames count the Worker hung while a harness waits on it, so a
   // timer does
+  const hungTimer = (): number =>
+    setTimeout(() => {
+      worker.terminate();
+      serverStopped("no answer for " + SW_LOADING_HUNG_S + " s");
+    }, SW_LOADING_HUNG_S * 1000);
+
   const nextTock = (): Promise<void> =>
     new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        worker.terminate();
-        serverStopped("no answer for " + SW_LOADING_HUNG_S + " s");
-      }, SW_LOADING_HUNG_S * 1000);
+      const timer = hungTimer();
       tockWaiting.push(() => {
         clearTimeout(timer);
         resolve();
@@ -384,8 +392,9 @@ function createServerWorker(
     }
     const id = ++probeId;
     return new Promise((resolve, reject) => {
-      probeDone.set(id, { resolve, reject });
+      // throws, and so rejects, for args that can't be cloned
       post({ t: "probe", id, name, args });
+      probeDone.set(id, { timer: hungTimer(), resolve, reject });
     });
   };
 
@@ -393,6 +402,7 @@ function createServerWorker(
   const endHarnessCalls = (): void => {
     wakeSteps();
     for (const waiting of probeDone.values()) {
+      clearTimeout(waiting.timer);
       waiting.reject(new Error("the server Worker stopped"));
     }
     probeDone.clear();
@@ -484,6 +494,7 @@ function createServerWorker(
         const waiting = probeDone.get(message.id);
         if (waiting === undefined) return;
         probeDone.delete(message.id);
+        clearTimeout(waiting.timer);
         if (message.error === undefined) waiting.resolve(message.result);
         else waiting.reject(new Error(message.error));
         return;

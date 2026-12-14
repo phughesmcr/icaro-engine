@@ -67,6 +67,12 @@ Deno.test("two lockstep runs in the agent Worker reach one state", async () => {
       refused = e.message
     );
     assertEqual(refused, "no server probe nope");
+    // stopping ends what is waiting
+    const probed = worker.probe("time").catch((e) => e.message);
+    const stepped = worker.step(HEADLESS_FRAMETIME);
+    worker.stop();
+    assertEqual(await probed, "the server Worker stopped");
+    await stepped;
   } finally {
     headlessServerWorker().stop();
   }

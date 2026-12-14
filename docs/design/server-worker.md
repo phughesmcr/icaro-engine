@@ -87,6 +87,7 @@ one bundle.
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `svs.maxclients` and its limit, `svs.spawncount`, active players, `noclip_anglehack`, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
+| `probe`: a harness's named read or write, run where the server is | `probed`: its result, or why it failed |
 | `shutdown`, `autosave`                 | `tock` (a tick ran), `loading` (a map is about to load), `autosaved` (the map, or none) |
 | `tell`: a notice for the room's joiners | |
 | `rtc`: a joiner's channel and its events (the relay) | `rtc`: the Worker's sends and closes (the relay) |
@@ -237,6 +238,11 @@ Ticks wait for the Worker: the page posts the next one only once the last
 `tock` is back, adding up the frame time in between (clamped to 0.1 s, as
 `_Host_FilterTime` does), so a slow Worker runs fewer, longer ticks rather
 than a queue of them.
+
+A lockstep harness posts the tick itself instead: `ServerWorker.step` resolves on
+its `tock`, and `hostFrameStep` (`host/frame.ts`) runs it between the frame's
+halves, so that frame reads the tick's reply
+([Stepping](stage-4-separate-realms.md)).
 
 The move and the server's reply now cross a thread, so the reply the client
 reads is one tick old (one frame at up to 72 Hz). Options:
