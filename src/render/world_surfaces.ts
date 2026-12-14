@@ -230,31 +230,6 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
   );
 }
 
-const _taken = {
-  sky: null as MSurface | null,
-  water: null as MSurface | null,
-  sequential: [] as MSurface[],
-  sequentialCount: 0,
-};
-
-/**
- * For tests: gl_texsort 0's chains from the last walk, which it then
- * clears, as the draw does (drawTextureChains, rDrawWaterSurfaces).
- */
-export function rTakeWorldChains(): Readonly<typeof _taken> {
-  _taken.sky = worldChains.sky;
-  _taken.water = worldChains.water;
-  _taken.sequential.length = 0;
-  for (let i = 0; i < worldChains.sequentialCount; i++) {
-    _taken.sequential.push(worldChains.sequential[i]);
-  }
-  _taken.sequentialCount = worldChains.sequentialCount;
-  worldChains.sky = null;
-  worldChains.water = null;
-  worldChains.sequentialCount = 0;
-  return _taken;
-}
-
 /**
  * Whether the world's surfaces, water and sky are drawn: r_drawworld 0 hides
  * them, in single player only. Leaves are still marked and static entities

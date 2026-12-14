@@ -260,12 +260,16 @@ function observedWalk(world: Model, texsort: boolean): Walk {
       t.texturechain = null;
     }
   } else {
-    const lists = gl_rsurf.rTakeWorldChains();
+    // take gl_texsort 0's lists and clear them, as the draw does
+    // (drawTextureChains, rDrawWaterSurfaces)
+    const lists = worldChains;
     for (let s = lists.sky; s !== null; s = s.texturechain) w.sky.push(s);
     for (let s = lists.water; s !== null; s = s.texturechain) w.water.push(s);
     for (let i = 0; i < lists.sequentialCount; i++) {
       w.sequential.push(lists.sequential[i]);
     }
+    lists.sky = null;
+    lists.water = null;
   }
   return w;
 }
@@ -399,6 +403,9 @@ function compareSpecialCases(world: Model): void {
   modelorg.set(rOrigin);
   const oldTexsort = gl_texsort.value;
   const oldMirrorTexture = rState.mirrortexturenum;
+  // past every frame compareOnMap stamped on this map's surfaces, which
+  // glBuildLightmaps above set back to 1
+  rState.rFrameCount += 1 << 20;
   try {
     // gl_texsort 0: each walk starts its sequential list afresh
     gl_texsort.value = 0;

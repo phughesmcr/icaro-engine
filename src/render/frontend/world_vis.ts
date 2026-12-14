@@ -77,7 +77,10 @@ export function worldVisLoad(worldmodel: Model): void {
   const leafs = worldmodel.leafs;
   const numleafs = worldmodel.numleafs;
   _leafSurfFirst = new Int32Array(numleafs + 2);
-  if (surfaces === null || surfaces === undefined || !leafs) {
+  if (
+    surfaces === null || surfaces === undefined || leafs === null ||
+    leafs === undefined
+  ) {
     _leafSurfIndex = new Int32Array(0);
     return;
   }
@@ -87,10 +90,7 @@ export function worldVisLoad(worldmodel: Model): void {
 
   let total = 0;
   for (let i = 1; i <= numleafs; i++) {
-    const leaf = leafs[i];
-    if (leaf && leaf.contents !== CONTENTS_SOLID && leaf.firstmarksurface) {
-      total += leaf.nummarksurfaces;
-    }
+    if (rLeafHoldsSurfaces(leafs[i])) total += leafs[i].nummarksurfaces;
   }
 
   _leafSurfIndex = new Int32Array(total);
@@ -98,15 +98,20 @@ export function worldVisLoad(worldmodel: Model): void {
   for (let i = 1; i <= numleafs; i++) {
     _leafSurfFirst[i] = n;
     const leaf = leafs[i];
-    if (!leaf || leaf.contents === CONTENTS_SOLID || !leaf.firstmarksurface) {
-      continue;
-    }
+    if (!rLeafHoldsSurfaces(leaf)) continue;
+    const marks = leaf.firstmarksurface as MSurface[]; // checked above
     for (let j = 0; j < leaf.nummarksurfaces; j++) {
-      const k = index.get(leaf.firstmarksurface[j]);
+      const k = index.get(marks[j]);
       if (k !== undefined) _leafSurfIndex[n++] = k;
     }
   }
   _leafSurfFirst[numleafs + 1] = n;
+}
+
+/** An open leaf with surfaces (firstmarksurface is 0 for none). */
+function rLeafHoldsSurfaces(leaf: MLeaf | undefined): boolean {
+  return leaf !== undefined && leaf.contents !== CONTENTS_SOLID &&
+    leaf.firstmarksurface !== 0 && leaf.nummarksurfaces > 0;
 }
 
 /**
