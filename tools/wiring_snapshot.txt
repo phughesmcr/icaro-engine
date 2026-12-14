@@ -181,12 +181,7 @@ vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: render/draw2d_pass#rDraw2DXRHud
 rBound.rFrame: client/frame#clFrame
 rBound.rWorld: client/frame#clWorld
-rBound.rDebugserver.active: inline c1ea5127
-rBound.rDebugserver.numEdicts: inline fb657d93
-rBound.rDebugserver.edict: inline 0b139d6f
-rBound.rDebugserver.player: inline 99bd4360
-rBound.rDebugserver.model: inline 47b956d2
-rBound.rDebugserver.fatPVS: inline 96a3f817
+rBound.rDebugserver: server/sv_main#svDebugServerView
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -392,12 +387,7 @@ vidXR.xrSetupFrusta: default
 vidXRHudGetter: default
 rBound.rFrame: default
 rBound.rWorld: default
-rBound.rDebugserver.active: inline c1ea5127
-rBound.rDebugserver.numEdicts: inline fb657d93
-rBound.rDebugserver.edict: inline 0b139d6f
-rBound.rDebugserver.player: inline 99bd4360
-rBound.rDebugserver.model: inline 47b956d2
-rBound.rDebugserver.fatPVS: inline 96a3f817
+rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -582,12 +572,7 @@ vidXR.xrSetupFrusta: default
 vidXRHudGetter: default
 rBound.rFrame: default
 rBound.rWorld: default
-rBound.rDebugserver.active: inline c1ea5127
-rBound.rDebugserver.numEdicts: inline fb657d93
-rBound.rDebugserver.edict: inline 0b139d6f
-rBound.rDebugserver.player: inline 99bd4360
-rBound.rDebugserver.model: inline 47b956d2
-rBound.rDebugserver.fatPVS: inline 96a3f817
+rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -772,12 +757,7 @@ vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: default
 rBound.rFrame: default
 rBound.rWorld: default
-rBound.rDebugserver.active: inline c1ea5127
-rBound.rDebugserver.numEdicts: inline fb657d93
-rBound.rDebugserver.edict: inline 0b139d6f
-rBound.rDebugserver.player: inline 99bd4360
-rBound.rDebugserver.model: inline 47b956d2
-rBound.rDebugserver.fatPVS: inline 96a3f817
+rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -962,12 +942,7 @@ vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: default
 rBound.rFrame: default
 rBound.rWorld: default
-rBound.rDebugserver.active: inline c1ea5127
-rBound.rDebugserver.numEdicts: inline fb657d93
-rBound.rDebugserver.edict: inline 0b139d6f
-rBound.rDebugserver.player: inline 99bd4360
-rBound.rDebugserver.model: inline 47b956d2
-rBound.rDebugserver.fatPVS: inline 96a3f817
+rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel

@@ -71,7 +71,7 @@ export interface AudioPort {
 
 /**
  * What the client asks of the music driver. Its start-up, update and shutdown
- * are the host's (ClientPlatform, client_setup.ts).
+ * are the host's (ClientPlatform, wire/client_setup.ts).
  */
 export interface AudioDriver {
   readonly play: (track: number, looping: boolean) => void;

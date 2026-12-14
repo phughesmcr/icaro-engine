@@ -30,7 +30,7 @@ const types_mod = await import("../../src/sim/model/types.ts");
 const { rOrigin, rRefdef, r_waterwarp, vpn, vright, vup } = await import(
   "../../src/render/frontend/refresh.ts"
 );
-const { rBound } = await import("../../src/platform/ports/scene_bind.ts");
+const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const gl_rmisc = await import("../../src/render/startup.ts");
 const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(

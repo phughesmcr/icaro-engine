@@ -437,7 +437,7 @@ export interface Renderer {
   shutdown(): void;
 }
 
-/** Filled by the client before sUpdate (client_setup.ts updateAudio). */
+/** Filled by the client before sUpdate (wire/client_setup.ts updateAudio). */
 export interface SoundListener {
   readonly origin: Float32Array; // [3]
   readonly forward: Float32Array; // [3]

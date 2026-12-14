@@ -303,7 +303,10 @@ import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { comArgsState } from "../console/args_state.ts";
 import type { Edict } from "../vm/progs.ts";
 import type { EntityState } from "../sim/engine_defs.ts";
-import { type DebugServerHooks } from "../platform/ports/scene_bind.ts";
+import type {
+  DebugEdict,
+  DebugServerView,
+} from "../platform/ports/render_port.ts";
 import type { PacketEntities } from "../net/protocol/protocol_defs.ts";
 import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
 import type { NetSocket } from "../net/socket.ts";
@@ -452,11 +455,23 @@ export function svInit(game: GameModule | null) {
   }
 }
 
-/** The local server for r_showbboxes; src/wire/server.ts installs it. */
-export const svDebugServerHooks: DebugServerHooks = {
-  getSv: () => sv,
-  getSvPlayer: () => hostState.svPlayer,
-  svFatPVS,
+/**
+ * The local server for r_showbboxes (debug_view.ts) as a DebugServerView
+ * (docs/design/engine-interfaces.md 2.2): the renderer sees the server only
+ * through it. The page's compose.ts passes it in. Edicts are the server's own
+ * objects, not wrappers, so the view allocates nothing.
+ */
+export const svDebugServerView: DebugServerView = {
+  active: () => sv.active === true && sv.edicts !== null,
+  numEdicts: () => sv.numEdicts,
+  edict: (n: number) => (sv.edicts as DebugEdict[])[n],
+  player: () => hostState.svPlayer,
+  model: (index: number) => {
+    const models = sv.models;
+    const m = index >= 0 && index < models.length ? models[index] : null;
+    return m !== null && m !== undefined ? m : null;
+  },
+  fatPVS: (org: Float32Array) => svFatPVS(org),
 };
 
 // CLIENT SPAWNING
@@ -3032,8 +3047,6 @@ export function svSpawnServer(server: string): void {
 
   // clear the server struct
   svClearServer();
-
-  // Ensure progs.ts has references to the canonical server objects
 
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";

@@ -203,7 +203,7 @@ import {
   r_shadows,
   r_speeds,
 } from "./definitions.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import { rState } from "./render_state.ts";
 
 // glquake.h constants

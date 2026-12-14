@@ -33,7 +33,7 @@ import type { CvarDesc } from "../platform/vid_state.ts";
 import { glCreateDlightCoronaMaterial } from "./materials.ts";
 import { rOrigin } from "./frontend/refresh.ts";
 import { rState } from "./render_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import type { MLeaf, MNode, Model, MSurface } from "../sim/model/types.ts";
 import type {
   LightStyle,

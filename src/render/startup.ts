@@ -62,7 +62,7 @@ import { skyInit, skyNewMap } from "./sky.ts";
 import { rClearLeafEfrags } from "./frontend/efrags.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import type { Entity } from "../sim/engine_defs.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 // rTranslatePlayerSkin lives in player_skin.ts, which mesh.ts imports
@@ -224,7 +224,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
 
   const particleTex = rInitParticleTexture();
 
-  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (client_setup.ts
+  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (wire/client_setup.ts
   // initClient): fog is client state the frame carries, and the headless
   // host, which has no renderer, still parses svc_fog and the fog command.
   skyInit(); // johnfitz

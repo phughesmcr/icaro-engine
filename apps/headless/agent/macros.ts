@@ -31,7 +31,8 @@ import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { K_DOWNARROW, K_ENTER } from "../../../src/platform/key_codes.ts";
 import { FL_MONSTER, sv } from "../../../src/host/server_defs.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
-import { MOVE_NORMAL, svMoveInto, Trace } from "../../../src/server/world.ts";
+import { svMoveInto } from "../../../src/server/world.ts";
+import { MOVE_NORMAL, Trace } from "../../../src/sim/trace.ts";
 import { clClampPitch } from "../../../src/client/input.ts";
 import { comEnsureFile } from "../../../src/fs/game_files.ts";
 import {

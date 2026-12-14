@@ -30,7 +30,7 @@ import { glCreateShowTrisMaterial } from "./materials.ts";
 import type { ShowTrisMaterial } from "./materials.ts";
 import type { DebugEdict } from "../platform/ports/render_port.ts";
 import { vidState } from "../platform/vid_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 
 /** Ironwail r_showtris (gl_rmain.c): 0 off, 1 through walls, 2 visible only */
 export const r_showtris = { name: "r_showtris", string: "0", value: 0 };
@@ -310,7 +310,7 @@ function rEdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
  */
 export function rShowBoundingBoxes(camera: THREE.Camera | null): void {
   const cl = rBound.rFrame;
-  // the local server, through the DebugServerView sv_main.ts registers
+  // the local server, through the DebugServerView the page's compose passes in
   const sv = rBound.rDebugserver;
   const mode = Math.abs(Math.trunc(r_showbboxes.value));
   if (

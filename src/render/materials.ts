@@ -1968,7 +1968,7 @@ export function glCreatePolyBlendMaterial(): MeshBasicNodeMaterial {
  * with no colour conversion (draw2d_pass.ts), so the blend unit works on the
  * encoded values, as GLQuake's did.
  *
- * blend is a D2D_BLEND_* mode (src/ui/draw2d.ts): 1 adds, 2 multiplies the
+ * blend is a D2D_BLEND_* mode (platform/ports/draw_flags.ts): 1 adds, 2 multiplies the
  * target (FTE's DRAWFLAG_ADD and DRAWFLAG_MODULATE).
  */
 export function glCreateDraw2DMaterial(

@@ -19,7 +19,7 @@ import {
   glCreateSoftEmuLutMaterial,
   type SoftEmuLutMaterial,
 } from "./materials.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 
 /** Ironwail r_softemu (gl_texmgr.c): 0 to 3, see above. Archived. */
 export const r_softemu = {

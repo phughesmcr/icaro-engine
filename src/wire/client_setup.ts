@@ -8,7 +8,7 @@
 // game's client half (platform.game: its GameClient and temp entities), which
 // this module never imports.
 
-import { csqcListener } from "./csqc/effects.ts";
+import { csqcListener } from "../client/csqc/effects.ts";
 import { comCheckParm } from "../console/args.ts";
 import { conPrintf } from "../console/print.ts";
 import { qAtof } from "../util/tokenize.ts";
@@ -30,7 +30,7 @@ import {
   netQueryRooms,
   netRoomURL,
 } from "../net/net_main.ts";
-import { cl, cls } from "./session.ts";
+import { cl, cls } from "../client/session.ts";
 import { SIGNONS } from "../host/client_port.ts";
 import {
   cl_color,
@@ -43,12 +43,12 @@ import {
   clNextDemo,
   clReadFromServer,
   clSendCmd,
-} from "./cl_main.ts";
-import { clShutdownCSProgs } from "./csqc/cl_csqc.ts";
-import { clAccumulateCmd } from "./input.ts";
-import { clClearSignons, clStopPlayback } from "./net/demo.ts";
-import { vInit } from "./view/view.ts";
-import { chaseInit } from "./view/chase.ts";
+} from "../client/cl_main.ts";
+import { clShutdownCSProgs } from "../client/csqc/cl_csqc.ts";
+import { clAccumulateCmd } from "../client/input.ts";
+import { clClearSignons, clStopPlayback } from "../client/net/demo.ts";
+import { vInit } from "../client/view/view.ts";
+import { chaseInit } from "../client/view/chase.ts";
 import {
   sInit,
   sLocalSound,
@@ -86,8 +86,8 @@ import { scrState } from "../ui/screen_state.ts";
 import { rEfragInit } from "../render/frontend/efrags.ts";
 import { fogInit } from "../render/frontend/fog.ts";
 import { vec3Origin, vectorCopy } from "../sim/mathlib.ts";
-import { clFrame, clListener, clWorld } from "./frame.ts";
-import { clState } from "./client_state.ts";
+import { clFrame, clListener, clWorld } from "../client/frame.ts";
+import { clState } from "../client/client_state.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { gameClientState, NO_CLIENT_ASSETS } from "../host/game_client.ts";
 import { NO_AGENT_GAME } from "../host/agent_game.ts";

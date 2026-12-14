@@ -83,14 +83,13 @@ import {
 } from "../../vm/progs_state.ts";
 import { sv_maxvelocity, svCheckVelocity } from "../../server/sv_phys.ts";
 import {
-  MOVE_NORMAL,
   svClearWorld,
   svLinkEdict,
   svMoveInto,
   svPointContents,
   svTouchLinks,
-  Trace,
 } from "../../server/world.ts";
+import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
 import { World, type WorldSource } from "../../sim/world_state.ts";
 import { cl } from "../session.ts";
 import { csqcSkelClear, csqcSkelEntityPose } from "./skeleton_object.ts";

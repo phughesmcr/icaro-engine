@@ -39,7 +39,7 @@ import {
 } from "../sim/model/types.ts";
 import { ComParser } from "../util/tokenize.ts";
 import { rState } from "./render_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
   rClock,

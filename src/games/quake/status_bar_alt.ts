@@ -17,7 +17,7 @@ import {
   drawSetCanvasScale,
   drawSubPicScaled,
 } from "../../ui/draw.ts";
-import { scr_viewsize } from "../../ui/screen_state.ts";
+import { scr_viewsize } from "../../client/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import {
   HIT_PROXIMITY_GUN,

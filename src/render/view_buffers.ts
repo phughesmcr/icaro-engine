@@ -22,7 +22,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rWarmupPending } from "./warmup.ts";

@@ -16,7 +16,7 @@ const console_ = await import("../../src/console/console.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const sbar = await import("../../src/games/quake/status_bar.ts");
 const gl_screen = await import("../../src/ui/gl_screen.ts");
-const scrState = await import("../../src/ui/screen_state.ts");
+const clCvars = await import("../../src/client/cvars.ts");
 import { menuState } from "../../src/ui/menu/menu_state.ts";
 const menu = await import("../../src/games/quake/menu.ts");
 const menu_dispatch = await import("../../src/ui/menu/dispatch.ts");
@@ -204,12 +204,12 @@ Deno.test("sizeup/sizedown go through Cvar_SetValue", () => {
   cvar.cvarSet("viewsize", "100");
 
   cmd.cmdExecuteString("sizeup");
-  assertEqual(scrState.scr_viewsize.value, 110, "sizeup value");
-  assertEqual(Number(scrState.scr_viewsize.string), 110, "sizeup string");
+  assertEqual(clCvars.scr_viewsize.value, 110, "sizeup value");
+  assertEqual(Number(clCvars.scr_viewsize.string), 110, "sizeup string");
 
   cmd.cmdExecuteString("sizedown");
   cmd.cmdExecuteString("sizedown");
-  assertEqual(Number(scrState.scr_viewsize.string), 90, "sizedown string");
+  assertEqual(Number(clCvars.scr_viewsize.string), 90, "sizedown string");
 
   cvar.cvarSet("viewsize", "100");
 });

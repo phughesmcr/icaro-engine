@@ -23,7 +23,8 @@ are included.
 | --- | --- |
 | `serverContext` | gone. `sv` and `svs` are in `progsDeps`, `netPort`, `localServerDeps` and `bspExternalDeps`; `game` is `svInit`'s argument (`svGame` in `sv_main`); `currentSkill` is `serverSkill` (`vm/progs_state.ts`) |
 | `input_port` | the driver port, `src/platform/ports/input_port.ts`; `in_web`'s and `touch`'s dependency records are `in_web_port.ts` and `touch_port.ts` beside it, and the key and client-event constants and `ca_connected` are in `src/platform/key_codes.ts` |
-| `r_bind` | `src/platform/ports/scene_bind.ts` (`rBound`) |
+| `r_bind` | `src/render/bound.ts` (`rBound`) |
+| `rSetDebugServerHooks` | gone: the page's `composePage` passes `sv_main`'s `svDebugServerView` to `renderer.session.setDebugServer` |
 | register-on-import | the `*RegisterPort` calls, plus [other forms](#other-import-time-wiring) |
 
 `serverContext` was created on purpose
@@ -394,7 +395,7 @@ upward, in two lines), so PR 1 adds `host`. All the breaks are in `client/`.
 | From (`client/`) | Imports | Fix |
 | --- | --- | --- |
 | `cl_main`, `net/{cl_parse,demo,fte}`, `slots`, `csqc/cl_csqc` | `hostError`, `hostEndGame`, `hostClearMemory`, `hostShutdownServer` from `server/host_frame` | inject: a `ClientHostCalls` record, passed with `ClientPlatform` |
-| `csqc/entities` | `svClearWorld`, `svLinkEdict`, `svMoveInto`, `svPointContents`, `svTouchLinks` (`server/world`), `svCheckVelocity`, `sv_maxvelocity` (`server/sv_phys`) | inject: a `CsqcWorld` record. `MOVE_NORMAL` and `Trace` move to `sim/`. [CSQC design](csqc-full-design.md) PR 5 later makes the world per VM |
+| `csqc/entities` | `svClearWorld`, `svLinkEdict`, `svMoveInto`, `svPointContents`, `svTouchLinks` (`server/world`), `svCheckVelocity`, `sv_maxvelocity` (`server/sv_phys`) | inject: a `CsqcWorld` record. `MOVE_NORMAL` and `Trace` move to `sim/`, with `Plane` (`Trace` constructs one, and `sim/` may not import `server/`) and `MOVE_NOMONSTERS` and `MOVE_MISSILE` (the move types stay together). [CSQC design](csqc-full-design.md) PR 5 later makes the world per VM |
 | `client_setup` | `ui/{draw,gl_screen,screen_state}` | move into `src/wire/`: it is composition |
 | `csqc/{cl_csqc,console,font,polygon,target,view}` | `ui/{draw,draw2d}`: 26 functions, `PICFLAG_*`, `D2D_BLEND_*` | inject: a `CsqcDraw` record that `client/` declares and compose fills. The constants move beside `render_port` |
 | `cl_main`, `net/cl_parse`, `csqc/{cl_csqc,view}` | `ui/gl_screen` (`scrCenterPrint`, loading plaque, `scrUpdateZoom`, `scrDrawCrosshair`, `conLogCenterPrint`, `conClearLastCenterString`) | inject: a `ClientScreen` record |
@@ -515,7 +516,7 @@ Each PR updates the `docs/wiki/` status of what it changes, mainly
 | 10 | `serverContext` hooks | snapshot, benches |
 | 11 | `serverContext` state (`sv`, `svs`, `game`, `currentSkill`); delete `services.ts` | snapshot, benches, room tools |
 | 12 | `scene_bind` | snapshot, smoke, `r_showbboxes` |
-| 13 | **Move:** `client_setup`, `scr_viewsize`, `MOVE_NORMAL`, `Trace`, `PICFLAG_*`, `D2D_BLEND_*` | snapshot, smoke |
+| 13 | **Move:** `client_setup`, `scr_viewsize`, `MOVE_NORMAL`, `Trace` (with `Plane`, `MOVE_NOMONSTERS` and `MOVE_MISSILE`), `PICFLAG_*`, `D2D_BLEND_*` | snapshot, smoke |
 | 14 | `ClientHostCalls`, `CsqcWorld`, `CsqcDraw` | snapshot, smoke, a CSQC program |
 | 15 | `ClientEffects`, `ClientScreen`; the `client`, `ui` and `fx` rows; correct the `ABOVE` comment from #1134 | snapshot, smoke |
 | 16 | drop AGENTS.md's "Until stage 2" sentence | |

@@ -9,6 +9,9 @@ import { TD_MountBase } from "../support/test_data.ts";
 await import("../../src/render/world_surfaces.ts");
 
 const draw = await import("../../src/ui/draw.ts");
+const { PICFLAG_NOLOAD, PICFLAG_WAD } = await import(
+  "../../src/platform/ports/draw_flags.ts"
+);
 const {
   D2D_B_CLIP,
   D2D_B_COUNT,
@@ -311,30 +314,30 @@ Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
   );
   assertJson(draw.drawCachePicQC("num_0"), null, "no such file");
   assertJson(
-    draw.drawCachePicQC("num_0", draw.PICFLAG_WAD) !== null,
+    draw.drawCachePicQC("num_0", PICFLAG_WAD) !== null,
     true,
     "a missed name is still looked for in the wad",
   );
   assertJson(
-    draw.drawCachePicQC("gfx/net", draw.PICFLAG_WAD) !== null,
+    draw.drawCachePicQC("gfx/net", PICFLAG_WAD) !== null,
     true,
     "the wad flag drops gfx/",
   );
 
   assertJson(
-    draw.drawCachePicQC("gfx/query.lmp", draw.PICFLAG_NOLOAD),
+    draw.drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD),
     null,
     "a query",
   );
   addPic("gfx/query.lmp", 2, 2);
   assertJson(
-    draw.drawCachePicQC("gfx/query.lmp", draw.PICFLAG_NOLOAD),
+    draw.drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD),
     null,
     "a query loads nothing",
   );
   assertJson(draw.drawCachePicQC("gfx/query.lmp").width, 2, "loaded");
   assertJson(
-    draw.drawCachePicQC("gfx/query.lmp", draw.PICFLAG_NOLOAD).width,
+    draw.drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD).width,
     2,
     "now cached",
   );

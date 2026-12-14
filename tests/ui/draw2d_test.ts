@@ -13,9 +13,6 @@ import {
   D2D_B_START,
   D2D_B_TEX,
   D2D_BATCH_INTS,
-  D2D_BLEND_ADD,
-  D2D_BLEND_ALPHA,
-  D2D_BLEND_MODULATE,
   D2D_MAX_QUADS,
   D2D_WHITE,
   d2dBeginFrame,
@@ -39,6 +36,11 @@ import {
   d2dSetScale,
   d2dWriteImage,
 } from "../../src/ui/draw2d.ts";
+import {
+  D2D_BLEND_ADD,
+  D2D_BLEND_ALPHA,
+  D2D_BLEND_MODULATE,
+} from "../../src/platform/ports/draw_flags.ts";
 
 function batch(n) {
   const o = n * D2D_BATCH_INTS;

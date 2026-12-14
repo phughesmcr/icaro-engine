@@ -26,7 +26,7 @@ import {
   D2D_BLEND_ADD,
   D2D_BLEND_ALPHA,
   D2D_BLEND_MODULATE,
-} from "../../ui/draw2d.ts";
+} from "../../platform/ports/draw_flags.ts";
 import {
   drawCachePicQC,
   drawLineEx,
@@ -34,8 +34,8 @@ import {
   drawPolygonEx,
   drawRotPicEx,
   drawSetBlend,
-  PICFLAG_AUTO,
 } from "../../ui/draw.ts";
+import { PICFLAG_AUTO } from "../../platform/ports/draw_flags.ts";
 import type { GLPic } from "../../platform/ports/render_port.ts";
 import { scenePolyAddFan } from "../../render/frontend/scene_poly.ts";
 import {

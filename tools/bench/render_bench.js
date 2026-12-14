@@ -27,7 +27,7 @@ const {
 const draw = await import("../../src/ui/draw.ts");
 // What clHostRegister does through Renderer.bind: particles read the clock
 // from the client's frame
-const { rBindScene } = await import("../../src/platform/ports/scene_bind.ts");
+const { rBindScene } = await import("../../src/render/bound.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );

@@ -46,8 +46,8 @@
 import {
   svHullPointContents,
   svRecursiveHullCheck,
-  Trace,
 } from "../../../src/server/world.ts";
+import { Trace } from "../../../src/sim/trace.ts";
 import type { Hull, Model, MSurface } from "../../../src/sim/model/types.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { playerMaxs, playerMins } from "../../../src/sim/pmove.ts";

@@ -5,7 +5,7 @@
 import { assert } from "../support/assert.ts";
 
 const { clHostRegister } = await import(
-  "../../src/client/client_setup.ts"
+  "../../src/wire/client_setup.ts"
 );
 
 Deno.test("loadWad stops at a missing gfx.wad, naming it, as in C", () => {

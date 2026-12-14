@@ -32,12 +32,8 @@ import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prSetStatements, prSetStringsData } from "../../src/vm/progs.ts";
 import { SOLID_BBOX } from "../../src/sim/engine_defs.ts";
 import { ss_active, sv, svs } from "../../src/host/server_defs.ts";
-import {
-  MOVE_NORMAL,
-  svClearWorld,
-  svLinkEdict,
-  svMove,
-} from "../../src/server/world.ts";
+import { svClearWorld, svLinkEdict, svMove } from "../../src/server/world.ts";
+import { MOVE_NORMAL } from "../../src/sim/trace.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { svStartSound } from "../../src/server/messages.ts";
 import { progsDeps } from "../../src/vm/progs.ts";

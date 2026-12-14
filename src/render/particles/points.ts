@@ -25,7 +25,7 @@ import { conPrintf } from "../../console/print.ts";
 import { qAtoi } from "../../util/tokenize.ts";
 import { comStripExtension } from "../../fs/path.ts";
 import { comEnsureFile, comLoadFileAsString } from "../../fs/game_files.ts";
-import { rBound } from "../../platform/ports/scene_bind.ts";
+import { rBound } from "../bound.ts";
 import { pscriptClearParticles } from "../../fx/particle_script.ts";
 import { MAX_PARTICLES, rState } from "../render_state.ts";
 import { comArgsState } from "../../console/args_state.ts";
@@ -277,7 +277,7 @@ export function rInitParticles(): void {
 
 /**
  * The three.js scene the particle points mesh lives in (rInit). Gravity and
- * the clock come from the bound frame (scene_bind.ts).
+ * the clock come from the bound frame (bound.ts).
  */
 export function rSetParticleScene(scene: THREE.Scene | null): void {
   _scene = scene;

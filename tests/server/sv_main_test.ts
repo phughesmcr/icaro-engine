@@ -47,7 +47,7 @@ import {
   svc_stufftext,
 } from "../../src/games/shared/protocol.ts";
 import { Client, sv, svs } from "../../src/host/server_defs.ts";
-import { rBound } from "../../src/platform/ports/scene_bind.ts";
+import { rBound } from "../../src/render/bound.ts";
 import { netState } from "../../src/net/globals.ts";
 import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
 import {
@@ -103,13 +103,15 @@ import { progsDeps } from "../../src/vm/progs.ts";
 import { playerDeps } from "../../src/server/player.ts";
 import { hostCmdDeps } from "../../src/server/host_cmd.ts";
 import { svMainDeps } from "../../src/server/sv_main.ts";
-// r_showbboxes' view of the server, as the wiring installs it
-const { rSetDebugServerHooks } = await import(
-  "../../src/platform/ports/scene_bind.ts"
+// r_showbboxes' view of the server, as the page's compose passes it in
+const { rSetDebugServer } = await import(
+  "../../src/render/bound.ts"
 );
-const { svDebugServerHooks } = await import("../../src/server/sv_main.ts");
+const { svDebugServerView } = await import("../../src/server/sv_main.ts");
 await import("../support/server_calls.ts");
-rSetDebugServerHooks(svDebugServerHooks);
+rSetDebugServer(svDebugServerView);
+// read now: the tests below write it through serverState
+const wiredBspExternalSv = bspExternalDeps.sv;
 
 // QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
 // default. was 0.93"): pfAim finds no target, so shots go where the player
@@ -1193,7 +1195,7 @@ Deno.test("the wiring gives every call up and sv and svs their owner's", () => {
     ["progsDeps.svs", progsDeps.svs, svs],
     ["localServerDeps.sv", localServerDeps.sv, sv],
     ["localServerDeps.svs", localServerDeps.svs, svs],
-    ["bspExternalDeps.sv", bspExternalDeps.sv, sv],
+    ["bspExternalDeps.sv", wiredBspExternalSv, sv],
     ["progsDeps.hostError", progsDeps.hostError, hostError],
     ["svMainDeps.hostClearMemory", svMainDeps.hostClearMemory, hostClearMemory],
     ["hostCmdDeps.hostShutdown", hostCmdDeps.hostShutdown, hostShutdown],

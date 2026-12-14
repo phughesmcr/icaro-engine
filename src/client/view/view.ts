@@ -44,7 +44,7 @@ import {
 import { cl_forwardspeed, lookspring } from "../cvars.ts";
 import { fogFillFrame } from "../../render/frontend/fog.ts";
 import { conState } from "../../console/console_state.ts";
-import { scr_viewsize } from "../../ui/screen_state.ts";
+import { scr_viewsize } from "../cvars.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import {
   cl_nopred,

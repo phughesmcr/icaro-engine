@@ -49,7 +49,7 @@ import {
 } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { stainChangedSurfaces } from "../fx/stain.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 
 /** three's WebGLBackend, whose copyTextureToTexture rUploadLightmapRect calls. */
 interface WebGLLightmapBackend extends RendererBackendLike {

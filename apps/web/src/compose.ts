@@ -39,6 +39,7 @@ import {
   vidXRInstall,
 } from "../../../src/platform/vid_state.ts";
 import { wireClient, wireInput } from "../../../src/wire/client.ts";
+import { svDebugServerView } from "../../../src/server/sv_main.ts";
 import { wireServerPorts } from "../../../src/wire/server.ts";
 import { clrGiveUp } from "../../../src/client/net/reconnect.ts";
 import { joinMenuPorts } from "../../../src/ui/menu/join.ts";
@@ -120,6 +121,8 @@ export function composePage(clientGame: ClientGame | null) {
     rtcLobbyServerShutdown,
     autosave: clientAutosave,
   });
+  // The local server for r_showbboxes
+  browserRenderer.renderer.session.setDebugServer(svDebugServerView);
   // After wireClient's, in the order they run when a lost context comes back
   vidRegisterContextRestoredHook(rPostprocessContextRestored);
   vidRegisterContextRestoredHook(rGammaContextRestored);

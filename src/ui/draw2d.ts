@@ -25,6 +25,11 @@ import type {
   D2DTarget,
   D2DTexture,
 } from "../platform/ports/render_port.ts";
+import {
+  D2D_BLEND_ADD,
+  D2D_BLEND_ALPHA,
+  D2D_BLEND_MODULATE,
+} from "../platform/ports/draw_flags.ts";
 
 /** The most quads a frame holds; indices are 16 bits, four vertices each */
 export const D2D_MAX_QUADS = 16383;
@@ -60,14 +65,6 @@ export const D2D_B_START = 6;
 export const D2D_B_COUNT = 7;
 /** The blend mode (D2D_BLEND_*) */
 export const D2D_B_BLEND = 8;
-
-/** The blend modes. Src is the pixel drawn, dst the one under it. */
-/** src by its alpha, dst by one minus it */
-export const D2D_BLEND_ALPHA = 0;
-/** src times src alpha, plus dst (FTE's DRAWFLAG_ADDITIVE) */
-export const D2D_BLEND_ADD = 1;
-/** src times dst (DRAWFLAG_MODULATE) */
-export const D2D_BLEND_MODULATE = 2;
 
 /** What the renderer reads; the arrays are filled up to quads and batchCount */
 export interface D2DList {

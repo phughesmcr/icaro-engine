@@ -43,7 +43,7 @@ import {
 } from "../sim/model/types.ts";
 import { type Vec3Read, vectorMA } from "../sim/mathlib.ts";
 import { rState } from "./render_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import {
   rClock,
   rReadFrameClock,

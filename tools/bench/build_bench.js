@@ -38,7 +38,7 @@ const { cl } = await import("../../src/client/session.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
-const { rBindScene } = await import("../../src/platform/ports/scene_bind.ts");
+const { rBindScene } = await import("../../src/render/bound.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );

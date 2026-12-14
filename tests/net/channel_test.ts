@@ -326,7 +326,13 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
 
 Deno.test("netInstall puts every member on netPort", () => {
   const saved = { ...netPort };
-  const port = { ...netDefaults, openMainMenu: () => {} };
+  // sv and svs default to null: keep the ones installed
+  const port = {
+    ...netDefaults,
+    sv: saved.sv,
+    svs: saved.svs,
+    openMainMenu: () => {},
+  };
   netInstall(port);
   assertEqual(netPort.openMainMenu, port.openMainMenu, "a given member");
   assertEqual(netPort.szWrite, netDefaults.szWrite, "a default member");

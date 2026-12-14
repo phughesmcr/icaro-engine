@@ -59,7 +59,8 @@ import {
   csqcTargetClear,
   VF_RT_DESTCOLOUR0,
 } from "../../../src/client/csqc/target.ts";
-import { drawCachePicQC, PICFLAG_NOLOAD } from "../../../src/ui/draw.ts";
+import { drawCachePicQC } from "../../../src/ui/draw.ts";
+import { PICFLAG_NOLOAD } from "../../../src/platform/ports/draw_flags.ts";
 import {
   csqcSkinCount,
   csqcSkinOf,

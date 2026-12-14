@@ -34,7 +34,7 @@ import {
   rPostprocessPresented,
   rPostprocessSource,
 } from "./post_process.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import { rState } from "./render_state.ts";
 import { rWaterWarpActive } from "./screen_warp.ts";
 

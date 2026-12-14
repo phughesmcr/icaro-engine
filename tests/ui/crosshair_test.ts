@@ -10,7 +10,7 @@ globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen
 
 const draw = await import("../../src/ui/draw.ts");
 const scr = await import("../../src/ui/gl_screen.ts");
-const scrState = await import("../../src/ui/screen_state.ts");
+const clCvars = await import("../../src/client/cvars.ts");
 const view = await import("../../src/client/view/view.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const sbar_common = await import(
@@ -93,9 +93,9 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     );
 
     // viewsize 60: a 192x144 view at ( 64, 24 ), still centred on ( 160, 96 )
-    const oldViewsize = scrState.scr_viewsize.value;
+    const oldViewsize = clCvars.scr_viewsize.value;
     try {
-      scrState.scr_viewsize.value = 60;
+      clCvars.scr_viewsize.value = 60;
       scr.scrCalcRefdef();
       assertEqual(
         rRefdef.vrect.x + "," + rRefdef.vrect.y + " " + rRefdef.vrect.width +
@@ -109,7 +109,7 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
         "offset by scr_vrect.x and .y",
       );
     } finally {
-      scrState.scr_viewsize.value = oldViewsize;
+      clCvars.scr_viewsize.value = oldViewsize;
       scr.scrCalcRefdef();
     }
 

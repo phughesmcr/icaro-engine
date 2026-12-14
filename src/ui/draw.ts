@@ -27,7 +27,6 @@ import {
 } from "../render/frontend/texture_filter.ts";
 import { conState } from "../console/console_state.ts";
 import {
-  D2D_BLEND_ALPHA,
   D2D_WHITE,
   d2dBeginFrame,
   d2dCreateImage,
@@ -47,6 +46,12 @@ import {
 import { gameClientState } from "../host/game_client.ts";
 import { imageFindExternal, imageLoadExternal } from "../sim/model/image.ts";
 import { type DecodedImage, imageLoadTGA } from "../sim/model/image.ts";
+import {
+  D2D_BLEND_ALPHA,
+  PICFLAG_AUTO,
+  PICFLAG_NOLOAD,
+  PICFLAG_WAD,
+} from "../platform/ports/draw_flags.ts";
 
 // Cached pics, by name. A Map: CSQC names the pics, and "constructor" must not
 // find Object's
@@ -1371,14 +1376,6 @@ export function drawRotPicEx(
   d2dSetBlend(D2D_BLEND_ALPHA);
   d2dSetAlpha(_curAlpha);
 }
-
-// pr_cmds.c PICFLAG_*
-export const PICFLAG_AUTO = 0;
-export const PICFLAG_WAD = 1; // name matches that of a wad lump
-export const PICFLAG_WRAP = 4; // accepted; the port does not wrap
-export const PICFLAG_MIPMAP = 8; // accepted; the port has no mipmaps
-export const PICFLAG_BLOCK = 512; // loading is synchronous: for the caller
-export const PICFLAG_NOLOAD = 0x80000000;
 
 /** The most names remembered; past it, a new name draws nothing */
 const MAX_QC_PICS = 1024;

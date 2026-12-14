@@ -4,11 +4,7 @@
 // renderer modules, which the client reaches only through the port. Only
 // apps/web/src/render_browser.ts imports this module.
 
-import {
-  rBindScene,
-  rBound,
-  rSetDebugServer,
-} from "../platform/ports/scene_bind.ts";
+import { rBindScene, rBound, rSetDebugServer } from "./bound.ts";
 import { rBeginView, rCheckQuality, rRenderView } from "./gl_rmain.ts";
 import { dFlushCaches, rInit, rNewMap } from "./startup.ts";
 import { rTranslatePlayerSkin } from "./player_skin.ts";

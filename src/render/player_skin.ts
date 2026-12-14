@@ -11,7 +11,7 @@ import { MAX_SCOREBOARD } from "../sim/engine_defs.ts";
 import { mod_alias } from "../sim/model/types.ts";
 import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
 import { d8to24table } from "../platform/vid_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 
 // rTranslatePlayerSkin
 //

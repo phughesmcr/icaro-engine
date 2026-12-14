@@ -67,17 +67,19 @@ import {
 import {
   DIST_EPSILON,
   inLadder,
-  MOVE_MISSILE,
-  MOVE_NOMONSTERS,
-  MOVE_NORMAL,
   svClipMoveToEntity,
   svEntityContents,
   svLinkEdict as _svLinkEdict,
   svMove as _svMove,
   svPointContents as _svPointContents,
   svTestEntityPosition as _svTestEntityPosition,
-  Trace,
 } from "./world.ts";
+import {
+  MOVE_MISSILE,
+  MOVE_NOMONSTERS,
+  MOVE_NORMAL,
+  Trace,
+} from "../sim/trace.ts";
 import { svStartSound } from "./messages.ts";
 import type { World } from "../sim/world_state.ts";
 import { hostTiming } from "../host/host_state.ts";

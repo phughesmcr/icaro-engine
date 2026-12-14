@@ -11,7 +11,6 @@ import { hostCmdInstall } from "../server/host_cmd.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import {
-  svDebugServerHooks,
   svDropClient,
   svMainInstall,
   svReserveSignonSpace,
@@ -20,7 +19,6 @@ import { svUnlinkEdict } from "../server/world.ts";
 import { edictInstall } from "../vm/edict.ts";
 import { progsInstall } from "../vm/progs.ts";
 import { defaultModelCache } from "../sim/model/known.ts";
-import { rSetDebugServerHooks } from "../platform/ports/scene_bind.ts";
 import { cbufAddText, cmdAddCommand } from "../console/cmd.ts";
 import { conPrintf as consolePrintf } from "../console/console.ts";
 import { cvarSet, cvarWriteVariables } from "../console/cvar.ts";
@@ -136,7 +134,6 @@ export function wireServerCalls(): void {
 export function wireServerPorts(client: ClientPorts): void {
   // Not ports, but every root that runs the engine needs them too
   defaultModelCache.setLoaders(modLoaders);
-  rSetDebugServerHooks(svDebugServerHooks);
   wireServerCalls();
   netInstall({
     sv,

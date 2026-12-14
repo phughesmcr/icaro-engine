@@ -37,7 +37,7 @@ import {
   type Texture,
   VERTEXSIZE,
 } from "../sim/model/types.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import {
   rReadFrameClock,
