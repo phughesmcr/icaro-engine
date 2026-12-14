@@ -433,6 +433,17 @@ stateTest(
         assertEqual(code.value, "X7", "code text");
         assertEqual(code.caret, 2, "caret at the end");
         assertEqual(code.min === null && code.max === null, true, "no range");
+
+        // A failed search's message keeps one period before the hint
+        reset();
+        cmd.cmdExecuteString("menu_lanconfig");
+        queryCalls[0].d.reject(new Error("Opening handshake failed."));
+        await settle();
+        assertEqual(
+          menu_dispatch.mAgentState().rows[0].label,
+          "Error: Opening handshake failed. Press SPACE to retry",
+          "error status",
+        );
       } finally {
         keyState.keyDest = keyCodes.key_game;
         menuState.mState = menu_state_ns.m_none;
