@@ -134,6 +134,11 @@ interface HeadlessOptions {
   gameDirs?: string[];
   websocket?: boolean;
   serverWorker?: boolean;
+  /**
+   * With serverWorker: the Worker's entry, one that imports server_worker.ts
+   * and adds probes (agent/server_worker_entry.ts)
+   */
+  serverWorkerEntry?: URL;
 }
 
 /** headlessInit's options (see headlessInit). */
@@ -437,6 +442,7 @@ export async function headlessInit(
       url: pak,
     }];
     for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
+    const entry = opts.serverWorkerEntry;
     const serverWorker = await serverWorkerStart({
       baseURL: "",
       argv,
@@ -445,7 +451,7 @@ export async function headlessInit(
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),
       looseDirs,
-    });
+    }, entry && (() => new Worker(entry, { type: "module" })));
     if (typeof serverWorker === "string") {
       throw new Error(
         "headless_init: the server Worker didn't start: " + serverWorker,

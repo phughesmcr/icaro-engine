@@ -4,8 +4,12 @@
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
-import { sv } from "../../../src/server/state.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import {
+  agentEdict,
+  agentServerActive,
+  agentServerWorker,
+  agentTruthRefresh,
+} from "./server_link.ts";
 import {
   type AgentAction,
   type AgentEntities,
@@ -32,7 +36,6 @@ import {
   agentTic,
 } from "./clock.ts";
 import {
-  agentEdict,
   agentEntities,
   agentEntityLine,
   agentLevel,
@@ -43,6 +46,7 @@ import {
   agentUIText,
 } from "./text.ts";
 import { agentMap, agentMapText } from "./ascii_map.ts";
+import { agentHashState } from "./state_hash.ts";
 import { MAP_DEFAULT_SIZE } from "./limits.ts";
 
 // OBSERVATIONS
@@ -125,7 +129,7 @@ async function agentStepNow(
         cmdExecuteString("impulse " + impulseDue, srcCommand);
         impulseDue = 0;
       }
-      agentTic();
+      await agentTic();
       // A level change mid-step: finish loading before counting on
       if (agentLoading()) await agentSettle();
     }
@@ -149,7 +153,7 @@ async function agentStepNow(
   // QuakeC clears an impulse once it acts on it (ImpulseCommands): one still
   // on the player's edict was queued and not acted on, as for a weapon the
   // player hasn't got, or while a shot is still cooling down
-  if (impulse !== 0 && opts.truth !== false && sv.active === true) {
+  if (impulse !== 0 && opts.truth !== false && agentServerActive()) {
     const ed = agentEdict(cl.playerentity);
     if (ed !== null && ed.v.impulse === impulse) {
       agentPushEvent(
@@ -198,6 +202,11 @@ export function agentObserve(
   opts: AgentObserveOpts = {},
 ): string | AgentObservation {
   agentStatEvents();
+  // No tic is awaited in realtime: with a Worker this reads the records of the
+  // last refresh and asks for the next one's
+  if (agentStore.mode === "realtime" && agentServerWorker() !== null) {
+    agentTruthRefresh().catch(() => {}); // the Worker stopped
+  }
   const max = opts.ents ?? 10;
   const ents: AgentEntities = max > 0 ?
     agentEntities(max, opts.truth !== false) :
@@ -241,35 +250,18 @@ export function agentObserve(
   for (const ev of events) s += "\n" + ev;
   return s;
 }
-const fnv = (h: number, x: number) => Math.imul(h ^ x, 16777619) >>> 0;
-const hashTime = new Float64Array(1);
-const hashTimeBits = new Int32Array(hashTime.buffer);
-
 /**
- * FNV-1a over the local server's gameplay state (sv.time, the QuakeC globals
- * and every field of every edict) and the client's stats, as 8 hex digits.
- * Two runs from the same seed and actions give the same hash. '' without a
- * local server.
+ * The state hash of the server on this thread (state_hash.ts) with this
+ * client's stats. Two runs from the same seed and actions give the same hash.
+ * '' without a local server.
  */
 export function agentStateHash(): string {
-  if (sv.active !== true) return "";
-  hashTime[0] = sv.time;
-  let h = fnv(fnv(0x811c9dc5, hashTimeBits[0]), hashTimeBits[1]);
-  for (let i = 0; i < qcvm.prGlobalsInt.length; i++) { // loaded with the server
-    h = fnv(h, qcvm.prGlobalsInt[i]);
-  }
-  for (let e = 0; e < sv.numEdicts; e++) {
-    const ent = sv.edicts![e]; // sv.active
-    h = fnv(h, ent.free === true ? 1 : 0);
-    if (ent.free === true) continue;
-    const fields = ent._intView;
-    for (let i = 0; i < fields.length; i++) {
-      h = fnv(h, fields[i]);
-    }
-  }
+  return agentHashState(cl.stats);
+}
 
-  for (let i = 0; i < 32; i++) {
-    h = fnv(h, cl.stats[i]);
-  }
-  return h.toString(16).padStart(8, "0");
+/** agentStateHash, wherever the server runs */
+export async function agentStateHashNow(): Promise<string> {
+  const worker = agentServerWorker();
+  if (worker === null) return agentStateHash();
+  return await worker.probe("stateHash", cl.stats.slice()) as string;
 }

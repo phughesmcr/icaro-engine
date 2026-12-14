@@ -152,6 +152,25 @@ export function hostSetConfigDoneCallback(
   hostConfigDone = callback;
 }
 
+/**
+ * Web-only: a lockstep frame on a page whose server runs in a Worker. `step`
+ * runs the server's tick between the two halves, so this frame reads its
+ * reply, as with the server in this thread (docs/design/stage-4-separate-realms.md,
+ * Stepping).
+ */
+export async function hostFrameStep(
+  time: number,
+  step: (frametime: number) => Promise<void>,
+): Promise<void> {
+  if (!hostFrameBegin(time)) return;
+  if (hostWorkerTick >= 0) {
+    const tick = hostWorkerTick;
+    hostWorkerTick = -1;
+    await step(tick);
+  }
+  hostFrameEnd();
+}
+
 function _hostFrameBeforeServer(time: number): boolean {
   // keep the random time dependent
   // Math.random() is already random in JS

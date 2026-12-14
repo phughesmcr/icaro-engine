@@ -40,7 +40,13 @@ import type { GameModule } from "../game-api/game_module.ts";
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { edFindFieldOffset, prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
-import { edCallThink, edCallTouch, edHasTouch } from "../vm/handlers.ts";
+import {
+  edCallPhysics,
+  edCallThink,
+  edCallTouch,
+  edHasPhysics,
+  edHasTouch,
+} from "../vm/handlers.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { qcvm } from "../vm/progs_state.ts";
 import { sv, svs } from "./state.ts";
@@ -476,22 +482,21 @@ function svRunThink(ent: Edict): boolean {
 
 /**
  * Not in id's: an entity with a `.customphysics` function runs it in place of
- * its movetype's physics. True if it did.
+ * its movetype's physics. True if it did. Not in C either: with a zero word
+ * (or a program without the field), a TypeScript physics id runs instead
+ * (src/vm/handlers.ts).
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
  * @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
  */
 function svRunCustomPhysics(ent: Edict, field: number): boolean {
-  if (field < 0) {
-    return false;
-  }
-  const func = ent._fieldAccessor.getInt32(field);
-  if (func === 0) {
+  const word = field < 0 ? 0 : ent._fieldAccessor.getInt32(field);
+  if (!edHasPhysics(ent, word)) {
     return false;
   }
   const globals = prGlobalStruct();
   globals.time = sv.time;
   globals.self = prEdictToProg(ent);
-  prExecuteProgram(func);
+  edCallPhysics(ent, word);
   return true;
 }
 

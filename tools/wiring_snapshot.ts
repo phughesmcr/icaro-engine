@@ -94,6 +94,7 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["serverFrameDeps", "server/server_frame", (m) => m.serverFrameDeps],
   ["autosaveDeps", "server/autosave", (m) => m.autosaveDeps],
   ["monsterMoveDeps", "server/monster_move", (m) => m.monsterMoveDeps],
+  ["worldDeps", "server/world", (m) => m.worldDeps],
   ["localServerDeps", "host/local_server", (m) => m.localServerDeps],
   ["bspExternalDeps", "sim/model/bsp_external", (m) => m.bspExternalDeps],
   ["aliasDeps", "sim/model/alias", (m) => m.aliasDeps],

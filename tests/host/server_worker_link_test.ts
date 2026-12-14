@@ -31,27 +31,13 @@ function withFlag(value, fn) {
 }
 
 Deno.test("host_serverworker decides, and ?serverworker= overrides it", () => {
-  const none = { url: null, agent: false };
   withFlag("0", () => {
-    assertEqual(serverWorkerWanted(none).use, false, "off");
-    assertEqual(serverWorkerWanted({ ...none, url: true }).use, true, "?=1");
+    assertEqual(serverWorkerWanted(null), false, "off");
+    assertEqual(serverWorkerWanted(true), true, "?=1");
   });
   withFlag("1", () => {
-    assertEqual(serverWorkerWanted(none).use, true, "on");
-    assertEqual(serverWorkerWanted({ ...none, url: false }).use, false, "?=0");
-    assertEqual(serverWorkerWanted(none).why, null, "nothing to say");
-  });
-});
-
-Deno.test("the agent API keeps the server on the page, saying why", () => {
-  withFlag("1", () => {
-    const agent = serverWorkerWanted({ url: null, agent: true });
-    assertEqual(agent.use, false, "agent");
-    assertEqual(agent.why !== null, true, "agent says why");
-  });
-  withFlag("0", () => {
-    const off = serverWorkerWanted({ url: null, agent: true });
-    assertEqual(off.why, null, "not asked for, nothing to say");
+    assertEqual(serverWorkerWanted(null), true, "on");
+    assertEqual(serverWorkerWanted(false), false, "?=0");
   });
 });
 
@@ -99,6 +85,26 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
     const worker = FakeWorker.last;
     try {
       assertEqual(await runFrames(worker, 8), 8, "answering");
+
+      // a step waits for the tick the frames posted
+      worker.answer = false;
+      await runFrames(worker, 1);
+      await nextTask();
+      const answering = worker.port.onmessage;
+      const sent: boolean[] = [];
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "tick") sent.push(data.step);
+      };
+      const stepped = headlessServerWorker().step(0.1);
+      await nextTask();
+      assertEqual(sent.length, 0, "a tick is still out");
+      worker.port.postMessage({ t: "tock" });
+      await nextTask();
+      await nextTask();
+      assertEqual(sent.join(), "true", "then the step's own");
+      worker.port.postMessage({ t: "tock" });
+      await stepped;
+      worker.port.onmessage = answering;
 
       // a map load there may take far longer
       worker.answer = false;

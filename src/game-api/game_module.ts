@@ -275,6 +275,12 @@ export interface ClientMenuState {
 }
 
 export interface GameClient {
+  /**
+   * A game message (svc_icaro_ext, id from GAME_MESSAGE_FIRST): read its
+   * payload, `length` bytes, with msgReadByte and kin (src/net/msg_read.ts).
+   * What it leaves unread is skipped; reading past it is a Host_Error.
+   */
+  message?(id: number, length: number): void;
   /** mInit (hostInit's initMenus step) */
   initMenus(): void;
   /** The HUD's cvars, registered from SCR_Init where gl_screen.c had them */

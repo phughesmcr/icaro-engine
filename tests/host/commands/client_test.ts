@@ -146,6 +146,10 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
     );
     runAs(hostClient, "pause");
     assertEqual(server.sv.paused, 1, "host pauses");
+    server.sv.paused = false;
+    cvar.cvarSet("pausable", "0");
+    runAs(hostClient, "pause");
+    assertEqual(server.sv.paused, false, "pausable 0 refuses the host");
   } finally {
     cvar.cvarSet("pausable", oldPausable);
     reset();
