@@ -345,7 +345,8 @@ commands of a message (`1641-1657`).
 - **Split length.** The server halves above 100 ms in float
   (`player.ts:805-808`, `svRunCmd`); the client's QW path halves above 50 ms
   with `Math.floor` (`prediction.ts:1594-1605`, `clPredictUsercmd`). Both use the server's rule, from one
-  function.
+  function. Built in PR 4: `moveSteps` (`src/sim/pmove/move_steps.ts`), for
+  both of the client's modes and spectators.
 - **Jump held on the client.** The QW path stores `cmd.buttons`
   (`prediction.ts:1717`, `clPredictUsercmdStep`); it must store `pmove.oldbuttons`, as the server does.
 - **`maxvelocity`.** The same clamp and NaN check as `svCheckVelocity`,

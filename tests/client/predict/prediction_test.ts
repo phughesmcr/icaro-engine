@@ -1253,6 +1253,47 @@ Deno.test("a move longer than a second is predicted as one second, not halved fo
   });
 });
 
+/**
+ * The end origin of moves of the given lengths, each one clPredictUsercmd,
+ * forward from START
+ */
+function predictChain(lengths, spectator) {
+  let from = new PlayerState();
+  from.origin.set(START);
+  from.onground = true;
+  from.waterlevel = -1;
+  for (const msec of lengths) {
+    const cmd = idleCmd();
+    cmd.msec = msec;
+    cmd.forwardmove = 200;
+    const to = new PlayerState();
+    clPredictUsercmd(from, to, cmd, spectator, false);
+    from = to;
+  }
+  return Array.from(from.origin);
+}
+
+Deno.test("both modes cut a 60 ms and a 120 ms move into the server's steps", () => {
+  withClient(() => {
+    // false: NetQuake's prediction; true: QW's, which halved over 50 ms
+    for (const spectator of [false, true]) {
+      const mode = spectator ? "QW" : "NQ";
+      // 60 ms is one step: not the two 30 ms steps QW's rule ran
+      const sixty = predictChain([60], spectator);
+      assert(
+        sixty[0] !== predictChain([30, 30], spectator)[0],
+        `${mode}: 60 ms ran as halves`,
+      );
+      // 120 ms is two of 60 ms, as svRunCmd runs it
+      assertJson(
+        predictChain([120], spectator),
+        predictChain([60, 60], spectator),
+        `${mode}: 120 ms`,
+      );
+    }
+  });
+});
+
 function originOf(sequence) {
   return Array.from(clGetFrame(sequence).playerstate.origin);
 }
