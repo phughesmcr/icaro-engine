@@ -47,7 +47,7 @@ const { prAllocEdicts, prExtfields } = await import(
   "../../../src/vm/edict.ts"
 );
 const { MAX_PARTICLETYPES } = await import(
-  "../../../src/sim/engine_defs.ts"
+  "../../../src/sim/limits.ts"
 );
 const { svcdp_precache } = await import(
   "../../../src/net/protocol/protocol_defs.ts"

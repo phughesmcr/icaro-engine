@@ -14,7 +14,7 @@
  */
 
 import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS, SIZEOF_DLEAF } from "./bspfile.ts";
-import { imageFindExternal } from "./image.ts";
+import { imageFindExternal } from "../../fs/image.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
 import { comFindFile, comGameDirName } from "../../fs/game_files.ts";

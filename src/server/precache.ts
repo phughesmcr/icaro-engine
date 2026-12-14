@@ -2,7 +2,7 @@
 // Looking up a precached model.
 
 import { sysError } from "../platform/sys.ts";
-import { MAX_MODELS } from "../sim/engine_defs.ts";
+import { MAX_MODELS } from "../sim/limits.ts";
 import { sv } from "./state.ts";
 
 /** @see WinQuake/sv_main.c SV_ModelIndex */

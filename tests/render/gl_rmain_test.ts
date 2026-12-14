@@ -11,7 +11,7 @@ const glquake = await import("../../src/render/definitions.ts");
 const chase = await import("../../src/client/view/chase.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const { cl, clDlights } = await import("../../src/client/session.ts");
-const { MAX_DLIGHTS } = await import("../../src/sim/engine_defs.ts");
+const { MAX_DLIGHTS } = await import("../../src/sim/limits.ts");
 const view = await import("../../src/client/view/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
@@ -28,7 +28,7 @@ const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const THREE = await import("three");
 const types_mod = await import("../../src/sim/model/types.ts");
 const { rOrigin, rRefdef, r_waterwarp, vpn, vright, vup } = await import(
-  "../../src/render/frontend/refresh.ts"
+  "../../src/render/frontend/refdef.ts"
 );
 const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");

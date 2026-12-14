@@ -120,7 +120,7 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
 });
 
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
-  const common = await import("../../../src/host/engine_init.ts");
+  const common = await import("../../../src/host/content_check.ts");
   common.comInit(); // creates the registered cvar
   const old = comArgsState.registered.value;
   try {
@@ -420,7 +420,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
 
 Deno.test("the game options menu offers LibreQuake's levels once it is mounted, only those that exist", async () => {
   const pak = await import("../../../src/fs/game_files.ts");
-  const common = await import("../../../src/host/engine_init.ts");
+  const common = await import("../../../src/host/content_check.ts");
   common.comInit();
   const registered = comArgsState.registered.value;
   comArgsState.registered.value = 1;

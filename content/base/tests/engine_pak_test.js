@@ -6,7 +6,7 @@
 import { assertEqual, assertThrows } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { comArgsState } from "../../../src/console/args_state.ts";
-import { comInit } from "../../../src/host/engine_init.ts";
+import { comInit } from "../../../src/host/content_check.ts";
 import { comSetContent } from "../../../src/console/args.ts";
 import { quakeContent } from "../../../src/games/quake/content.ts";
 import {

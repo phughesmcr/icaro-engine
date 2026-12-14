@@ -6,7 +6,7 @@ import { keyState } from "../../../src/console/keys/key_state.ts"; // MENU-4 (do
 // `name` only when it changed (menu.c M_Setup_Key).
 
 const cmd = await import("../../../src/console/cmd.ts");
-const common = await import("../../../src/host/engine_init.ts");
+const common = await import("../../../src/host/content_check.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 import { menuState } from "../../../src/ui/menu/menu_state.ts";

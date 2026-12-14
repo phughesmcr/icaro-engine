@@ -43,7 +43,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "./model/bspfile.ts";
-import { brushBlocks, PITCH, ROLL, STEPSIZE, YAW } from "./engine_defs.ts";
+import { brushBlocks, PITCH, ROLL, STEPSIZE, YAW } from "./limits.ts";
 
 // Movement constants
 export const BUTTON_JUMP = 2;

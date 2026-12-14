@@ -19,7 +19,7 @@ const { cl: client_cl } = await import("../../src/client/session.ts");
 import { TC_StateTest } from "../support/client_bind.ts";
 const net_framing = await import("../../src/net/framing.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
-const msgIo = await import("../../src/net/msg_io.ts");
+const msgIo = await import("../../src/net/msg_write.ts");
 await import("../support/client_calls.ts");
 
 globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the console from it

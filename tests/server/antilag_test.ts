@@ -32,7 +32,7 @@ async function setup() {
         ...await import("../../src/server/state.ts"),
         ...await import("../../src/sim/rules_cvars.ts"),
         ...await import("../../src/sim/edict_constants.ts"),
-        ...await import("../../src/sim/engine_defs.ts"),
+        ...await import("../../src/sim/limits.ts"),
       };
     })();
   }

@@ -7,7 +7,7 @@ import { writeIqm } from "../../support/iqm_writer.ts";
 import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
 import { Model } from "../../../src/sim/model/types.ts";
 import { SkelFrameState } from "../../../src/sim/model/skeleton.ts";
-import { Entity } from "../../../src/sim/engine_defs.ts";
+import { Entity } from "../../../src/sim/entity_types.ts";
 import {
   csqcSkelClear,
   csqcSkelEntityPose,

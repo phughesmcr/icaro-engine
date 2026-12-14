@@ -7,7 +7,7 @@ import { clamp } from "../../../src/sim/mathlib.ts";
 import { d2dSetPassSkipped } from "../../../src/ui/draw2d.ts";
 import { scrUpdateScreen } from "../../../src/ui/screen/screen.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { rRefdef } from "../../../src/render/frontend/refdef.ts";
 import type { ViewBuffers } from "../../../src/platform/ports/render_port.ts";
 import { agentLoading, agentReady, agentSerial, agentSettle } from "./clock.ts";
 

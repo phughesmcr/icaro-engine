@@ -27,10 +27,10 @@ const { scrInit, scrUpdateScreen } = await import(
 const view = await import("../../../src/client/view/view.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
-const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
-const { PITCH, YAW } = await import("../../../src/sim/engine_defs.ts");
+const { PITCH, YAW } = await import("../../../src/sim/limits.ts");
 const console_ = await import("../../../src/console/console.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);

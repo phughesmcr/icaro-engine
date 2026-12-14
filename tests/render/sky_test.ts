@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { imageLoadExternal, imageLoadTGA } from "../../src/sim/model/image.ts";
+import { imageLoadExternal, imageLoadTGA } from "../../src/fs/image.ts";
 import {
   cubemapOrder,
   skyClearAll,
@@ -33,14 +33,14 @@ const { cl } = await import("../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../../src/sim/model/types.ts"
 );
-const { rRefdef } = await import("../../src/render/frontend/refresh.ts");
+const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
 const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
-  "../../src/sim/engine_defs.ts"
+  "../../src/sim/limits.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 
-// Tests for src/sim/model/image.ts (QuakeSpasm Image_LoadTGA) and
+// Tests for src/fs/image.ts (QuakeSpasm Image_LoadTGA) and
 // src/render/sky.ts
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be

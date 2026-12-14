@@ -24,7 +24,7 @@ const menu_dispatch = await import(
 );
 const input = await import("../../../../src/client/input.ts");
 const client = await import("../../../../src/client/session.ts");
-const engine_defs = await import("../../../../src/sim/engine_defs.ts");
+const engine_defs = await import("../../../../src/sim/entity_types.ts");
 const client_host = await import("../../../../src/host/client_port.ts");
 const agent = await import("../../agent/api.ts");
 import { gameClientState } from "../../../../src/host/game_client.ts";

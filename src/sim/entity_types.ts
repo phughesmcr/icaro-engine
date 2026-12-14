@@ -1,4 +1,8 @@
 // Origin: WinQuake/quakedef.h; WinQuake/render.h; WinQuake/client.h; Quakespasm-Spiked Quake/quakedef.h; Quakespasm-Spiked Quake/render.h; FTEQW engine/client/pr_csqc.c
+// The canonical entity structures (EntityState, DLight, Efrag, Entity) and the
+// renderer's fields on them. Imports no renderer or game module, so core and
+// dedicated servers can import it.
+
 import type { AliasHdr, MLeaf, MNode, Model } from "./model/types.ts";
 import type { EntitySlots } from "../platform/ports/render_port.ts";
 import { ENTSCALE_DEFAULT, LERP_RESETANIM, LERP_RESETMOVE } from "./limits.ts";

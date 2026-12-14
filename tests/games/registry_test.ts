@@ -8,7 +8,7 @@ import { assertEqual, assertThrows } from "../support/assert.ts";
 import { chooseGame, gameContent } from "../../src/games/registry.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
-import { comCheckRegistered } from "../../src/host/engine_init.ts";
+import { comCheckRegistered } from "../../src/host/content_check.ts";
 import { comSetContent } from "../../src/console/args.ts";
 import {
   comAddPack,

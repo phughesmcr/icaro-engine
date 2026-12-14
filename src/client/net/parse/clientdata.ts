@@ -17,7 +17,7 @@ import {
   STAT_VIEWHEIGHT,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
-} from "../../../sim/engine_defs.ts";
+} from "../../../sim/limits.ts";
 import {
   msgReadAngle16,
   msgReadByte,
@@ -25,7 +25,7 @@ import {
   msgReadCoord,
   msgReadLong,
   msgReadShort,
-} from "../../../net/msg.ts";
+} from "../../../net/msg_read.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,

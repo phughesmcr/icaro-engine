@@ -14,7 +14,7 @@ import {
   r_part_rain_quantity,
   runSurfaceEmitters,
 } from "../../src/fx/surface.ts";
-import { Entity } from "../../src/sim/engine_defs.ts";
+import { Entity } from "../../src/sim/entity_types.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
 import { mod_brush, SURF_PLANEBACK } from "../../src/sim/model/types.ts";
 

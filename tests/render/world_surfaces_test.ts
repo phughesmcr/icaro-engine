@@ -24,7 +24,7 @@ const mod_types = await import("../../src/sim/model/types.ts");
 const { SURF_DRAWTURB } = mod_types;
 const { frustum } = await import("../../src/render/frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
-  "../../src/sim/engine_defs.ts"
+  "../../src/sim/limits.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
@@ -1290,7 +1290,7 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
 });
 
 Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid surface", async () => {
-  const { rOrigin } = await import("../../src/render/frontend/refresh.ts");
+  const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
   const { MLeaf, MNode, MPlane } = mod_types;
   const bsp = await import("../../src/sim/model/bspfile.ts");
 

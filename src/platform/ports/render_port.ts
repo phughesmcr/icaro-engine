@@ -5,7 +5,7 @@
 // types are structural, so the client's own objects satisfy them without core
 // importing game code.
 
-import type { DLight, Entity } from "../../sim/engine_defs.ts";
+import type { DLight, Entity } from "../../sim/entity_types.ts";
 import type {
   AliasHdr,
   Model,
@@ -66,7 +66,7 @@ export interface GLPic {
   image?: D2DImage;
 }
 
-/** Structural view of `RefDef` (refresh.ts); `rRefdef` satisfies it. */
+/** Structural view of `RefDef` (refdef.ts); `rRefdef` satisfies it. */
 export interface RefDef {
   readonly vrect: { x: number; y: number; width: number; height: number };
   vrectScale: number;

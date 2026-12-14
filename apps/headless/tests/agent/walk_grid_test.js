@@ -12,7 +12,7 @@ const { comEnsureFile } = await import("../../../../src/fs/game_files.ts");
 const { GD_MAPS } = await import("../../../../src/platform/deno/game_data.ts");
 const { TD_Mount } = await import("../../../../tests/support/test_data.ts");
 const { comInitArgv } = await import("../../../../src/console/args.ts");
-const { memoryInit } = await import("../../../../src/console/memory_init.ts");
+const { memoryInit } = await import("../../../../src/console/flush_command.ts");
 const { modInit, modForName } = await import(
   "../../../../src/sim/model/load.ts"
 );

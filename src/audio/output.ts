@@ -11,7 +11,7 @@
  * @module
  */
 
-import { MAX_SOUNDS } from "../sim/engine_defs.ts";
+import { MAX_SOUNDS } from "../sim/limits.ts";
 import { URL_SAFE } from "../platform/trust.ts";
 import {
   cvarFindVar,

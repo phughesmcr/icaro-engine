@@ -13,7 +13,7 @@
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../platform/trust.ts";
 import { szPrint } from "../net/sizebuf.ts";
 import { type SizeBufLike } from "../net/framing.ts";
-import { msgWriteByte } from "../net/msg_io.ts";
+import { msgWriteByte } from "../net/msg_write.ts";
 import { ca_connected } from "../host/client_port.ts";
 import { clc_stringcmd } from "../net/protocol/protocol_defs.ts";
 import {

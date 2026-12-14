@@ -22,7 +22,7 @@
 
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { MAX_SERVER_CLIENTS } from "../sim/engine_defs.ts";
+import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   CL_INTERP_RATIO_MAX,
   PE_UPDATE_BACKUP,

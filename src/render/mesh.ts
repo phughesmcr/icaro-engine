@@ -26,7 +26,7 @@ import {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import { rCustomSkinTexture } from "./csqc_skin.ts";
 import { rGetPlayerSkin } from "./player_skin.ts";
 import { glDrawMD5Frame } from "./model/md5_mesh.ts";
@@ -58,7 +58,7 @@ import {
   vpn,
   vright,
   vup,
-} from "./frontend/refresh.ts";
+} from "./frontend/refdef.ts";
 import { modSetExtraFlags } from "../sim/model/alias.ts";
 import { rBound } from "./bound.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION

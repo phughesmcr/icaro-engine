@@ -30,7 +30,7 @@ import { sv } from "../../../../src/server/state.ts";
 import { svLinkEdict } from "../../../../src/server/world.ts";
 import { clState } from "../../../../src/client/client_state.ts";
 import { scrState } from "../../../../src/ui/screen_state.ts";
-import { rRefdef } from "../../../../src/render/frontend/refresh.ts";
+import { rRefdef } from "../../../../src/render/frontend/refdef.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 import { gameClientState } from "../../../../src/host/game_client.ts";
 import { quakeClientGame } from "../../../../src/games/quake/client.ts";

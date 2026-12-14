@@ -17,7 +17,7 @@ import {
   storageGetSetting,
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
-import { comInit } from "./engine_init.ts";
+import { comInit } from "./content_check.ts";
 import {
   conDPrintf,
   conPrintf,
@@ -25,7 +25,7 @@ import {
 } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { locInit, locShutdown } from "../console/loc.ts";
-import { MAX_SERVER_CLIENTS } from "../sim/engine_defs.ts";
+import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -44,7 +44,7 @@ import {
   cmdInit,
   cmdSetExecFilter,
 } from "../console/cmd.ts";
-import { memoryInit } from "../console/memory_init.ts";
+import { memoryInit } from "../console/flush_command.ts";
 import {
   comFindFile,
   comLoadFile,

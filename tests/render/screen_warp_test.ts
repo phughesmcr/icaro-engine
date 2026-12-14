@@ -9,7 +9,7 @@ await import("../../src/render/world_surfaces.ts");
 const screenwarp = await import("../../src/render/screen_warp.ts");
 const postprocess = await import("../../src/render/post_process.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
-const { r_waterwarp } = await import("../../src/render/frontend/refresh.ts");
+const { r_waterwarp } = await import("../../src/render/frontend/refdef.ts");
 const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const { gl_polyblend } = await import("../../src/render/definitions.ts");

@@ -15,10 +15,7 @@ import {
 } from "../../platform/ports/storage_port.ts";
 import { ComParser, qAtof } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf, conWarning } from "../../console/print.ts";
-import {
-  MAX_LIGHTSTYLES,
-  SAVEGAME_COMMENT_LENGTH,
-} from "../../sim/engine_defs.ts";
+import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
 import { prEdictNum, progsDeps } from "../../vm/progs.ts";
 import {
   edClearEdict,

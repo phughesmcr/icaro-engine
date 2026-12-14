@@ -1,19 +1,15 @@
 // Origin: WinQuake/cl_parse.c; WinQuake/r_part.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/r_part.c; FTEQW engine/client/cl_parse.c
 // Sounds, particle effects, static entities and static sounds.
 
-import {
-  Entity,
-  LERP_RESETANIM,
-  MAX_EDICTS,
-  MAX_SOUNDS,
-} from "../../../sim/engine_defs.ts";
+import { LERP_RESETANIM, MAX_EDICTS, MAX_SOUNDS } from "../../../sim/limits.ts";
+import { Entity } from "../../../sim/entity_types.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
   msgReadByte,
   msgReadChar,
   msgReadCoord,
   msgReadShort,
-} from "../../../net/msg.ts";
+} from "../../../net/msg_read.ts";
 import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
@@ -142,7 +138,7 @@ const _staticSoundOrg = new Float32Array(3);
 // r_part.c R_ParseParticleEffect, client-side since the Renderer port: the
 // client reads the message and hands the effect to the renderer. Every read
 // runs with no renderer too, so the message stays in step. Module scratch
-// replaces the two Float32Arrays refresh.ts allocated per call (Golden Rule #4).
+// replaces the two Float32Arrays that were allocated per call (Golden Rule #4).
 const _ppeOrg = new Float32Array(3);
 const _ppeDir = new Float32Array(3);
 

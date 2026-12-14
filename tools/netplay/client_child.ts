@@ -26,7 +26,7 @@ import {
 import { ca_connected } from "../../src/host/client_port.ts";
 import { netCounts } from "../../src/net/socket.ts";
 import { netSendUnreliableMessage } from "../../src/net/driver.ts";
-import { msgWriteByte } from "../../src/net/msg_io.ts";
+import { msgWriteByte } from "../../src/net/msg_write.ts";
 import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
 import { clc_move } from "../../src/net/protocol/protocol_defs.ts";
 import { netDiagGet } from "../../src/net/diagnostics.ts";
@@ -34,7 +34,7 @@ import {
   MAX_SCOREBOARD,
   STAT_ACTIVEWEAPON,
   STAT_HEALTH,
-} from "../../src/sim/engine_defs.ts";
+} from "../../src/sim/limits.ts";
 import {
   drawn_steps,
   type netplay_drawn_t,

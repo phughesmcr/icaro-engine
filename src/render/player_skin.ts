@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { asQuakeTexture, gl_max_size, gl_playermip } from "./definitions.ts";
 import type { QuakeTexture, RenderAliasHeader } from "./definitions.ts";
-import { MAX_SCOREBOARD } from "../sim/engine_defs.ts";
+import { MAX_SCOREBOARD } from "../sim/limits.ts";
 import { mod_alias } from "../sim/model/types.ts";
 import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
 import { d8to24table } from "../platform/vid_state.ts";

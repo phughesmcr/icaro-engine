@@ -11,8 +11,8 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
 } from "../../../src/sim/model/bspfile.ts";
-import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg.ts";
-import { msgWriteAngle16 } from "../../../src/net/msg_io.ts";
+import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg_read.ts";
+import { msgWriteAngle16 } from "../../../src/net/msg_write.ts";
 import { szClear } from "../../../src/net/sizebuf.ts";
 import {
   angleVectors,
@@ -40,7 +40,7 @@ import {
   svWalkMove,
 } from "../../../src/server/sv_phys.ts";
 import { svClientThink } from "../../../src/server/player.ts";
-import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/engine_defs.ts";
+import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/limits.ts";
 import { sv, svUser } from "../../../src/server/state.ts";
 import {
   FL_JUMPRELEASED,

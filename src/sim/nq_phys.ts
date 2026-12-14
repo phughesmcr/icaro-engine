@@ -26,7 +26,7 @@ import {
   vectorScale,
   vectorSubtract,
 } from "./mathlib.ts";
-import { STEPSIZE } from "./engine_defs.ts";
+import { STEPSIZE } from "./limits.ts";
 
 /** @see WinQuake/sv_phys.c STOP_EPSILON */
 const STOP_EPSILON = 0.1;

@@ -14,7 +14,6 @@ import {
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import {
-  type Entity,
   PITCH,
   STAT_HEALTH,
   STAT_MONSTERS,
@@ -22,7 +21,8 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../../../src/sim/engine_defs.ts";
+} from "../../../src/sim/limits.ts";
+import { type Entity } from "../../../src/sim/entity_types.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { sv } from "../../../src/server/state.ts";

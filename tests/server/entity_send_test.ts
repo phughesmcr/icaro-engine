@@ -8,7 +8,7 @@ import {
   msgReadByte,
   msgReadCoord,
   msgReadShort,
-} from "../../src/net/msg.ts";
+} from "../../src/net/msg_read.ts";
 import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/progs.ts";
 import { msgState } from "../../src/net/msg_state.ts";
 import {

@@ -11,7 +11,7 @@ import {
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import { szClear, szWrite } from "../net/sizebuf.ts";
 import {
   DATAGRAM_MTU,
@@ -19,7 +19,7 @@ import {
   MAX_DATAGRAM_ID,
   MAX_PARTICLETYPES,
   STAT_PING,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   PE_UPDATE_MASK,
   svc_chokecount,

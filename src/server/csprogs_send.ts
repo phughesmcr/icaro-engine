@@ -1,7 +1,7 @@
 // Origin: Icaro
 // Sending a client the csprogs.dat it asks for.
 
-import { msgWriteByte, msgWriteLong, msgWriteShort } from "../net/msg_io.ts";
+import { msgWriteByte, msgWriteLong, msgWriteShort } from "../net/msg_write.ts";
 import { szWrite } from "../net/sizebuf.ts";
 import {
   CSPROGS_CHUNK_BYTES,

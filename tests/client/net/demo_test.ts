@@ -45,7 +45,7 @@ const {
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/fs/readers.ts"
 );
-const zone = await import("../../../src/console/memory_init.ts");
+const zone = await import("../../../src/console/flush_command.ts");
 const { hostInitCommands } = await import(
   "../../../src/host/commands/register.ts"
 );

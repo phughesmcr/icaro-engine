@@ -23,7 +23,7 @@ import {
   cmdArgv,
   cmdExecuteString,
 } from "../../../src/console/cmd.ts";
-import { msgWriteByte, msgWriteString } from "../../../src/net/msg_io.ts";
+import { msgWriteByte, msgWriteString } from "../../../src/net/msg_write.ts";
 import { szClear } from "../../../src/net/sizebuf.ts";
 import { netMessage } from "../../../src/net/framing.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";

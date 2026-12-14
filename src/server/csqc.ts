@@ -31,7 +31,7 @@
  */
 
 import { conDPrintf } from "../console/console.ts";
-import { MAX_EDICTS } from "../sim/engine_defs.ts";
+import { MAX_EDICTS } from "../sim/limits.ts";
 import {
   CSQC_ENT_LONG,
   CSQC_ENT_MAX_BYTES,
@@ -40,7 +40,7 @@ import {
   PE_UPDATE_MASK,
   svcdp_csqcentities,
 } from "../net/protocol/protocol_defs.ts";
-import { msgWriteByte, msgWriteShort } from "../net/msg_io.ts";
+import { msgWriteByte, msgWriteShort } from "../net/msg_write.ts";
 import { szWrite } from "../net/sizebuf.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../vm/opcodes.ts";

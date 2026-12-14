@@ -33,9 +33,9 @@ import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import {
   EFLAGS_VIEWMODEL,
   entAlphaEncode,
-  Entity,
   LERP_EXPLICIT,
-} from "../../../src/sim/engine_defs.ts";
+} from "../../../src/sim/limits.ts";
+import { Entity } from "../../../src/sim/entity_types.ts";
 import { sv } from "../../../src/server/state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {

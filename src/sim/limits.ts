@@ -1,6 +1,5 @@
 // Origin: WinQuake/quakedef.h; WinQuake/server.h; WinQuake/sv_move.c; WinQuake/sv_phys.c; QuakeSpasm Quake/quakedef.h; QuakeSpasm Quake/protocol.h; Ironwail Quake/quakedef.h; Ironwail Quake/protocol.h; Quakespasm-Spiked Quake/server.h
-// Core engine limits, entity encoding, canonical render/entity structures, and
-// the shared render scene contract (docs/archive/architecture-plan-2026-11.md
+// Core engine limits and entity encoding (docs/archive/architecture-plan-2026-11.md
 // steps 7-8, G1/G2/G5). Imports nothing from the renderer or game layer so both
 // core and dedicated servers can import it without pulling in Three.js or gl_*.
 

@@ -29,7 +29,7 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   prEdictToProg,
   prGetString,

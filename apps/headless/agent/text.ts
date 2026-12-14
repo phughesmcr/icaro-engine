@@ -7,7 +7,6 @@ import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientMenuState } from "../../../src/game-api/game_module.ts";
 import {
-  type Entity,
   PITCH,
   STAT_HEALTH,
   STAT_MONSTERS,
@@ -15,7 +14,8 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../../../src/sim/engine_defs.ts";
+} from "../../../src/sim/limits.ts";
+import { type Entity } from "../../../src/sim/entity_types.ts";
 import {
   key_console,
   key_menu,

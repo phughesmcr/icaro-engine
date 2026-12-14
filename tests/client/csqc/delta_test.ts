@@ -46,10 +46,7 @@ import {
 import { clState } from "../../../src/client/client_state.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
-import {
-  entAlphaEncode,
-  ENTSCALE_DEFAULT,
-} from "../../../src/sim/engine_defs.ts";
+import { entAlphaEncode, ENTSCALE_DEFAULT } from "../../../src/sim/limits.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { mod_alias } from "../../../src/sim/model/types.ts";
 import {

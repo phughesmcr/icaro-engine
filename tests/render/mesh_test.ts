@@ -13,10 +13,10 @@ const { glAliasLight, rGunFovScale } = await import(
   "../../src/render/mesh.ts"
 );
 const { cl_gun_fovscale } = await import(
-  "../../src/render/frontend/refresh.ts"
+  "../../src/render/frontend/refdef.ts"
 );
 const { cl } = await import("../../src/client/session.ts");
-const { Entity } = await import("../../src/sim/engine_defs.ts");
+const { Entity } = await import("../../src/sim/entity_types.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 const {
@@ -27,9 +27,9 @@ const {
   vpn,
   vright,
   vup,
-} = await import("../../src/render/frontend/refresh.ts");
+} = await import("../../src/render/frontend/refdef.ts");
 const { scrInit } = await import("../../src/ui/screen/screen.ts");
-const { r_waterwarp } = await import("../../src/render/frontend/refresh.ts");
+const { r_waterwarp } = await import("../../src/render/frontend/refdef.ts");
 const { cvarFindVar } = await import("../../src/console/cvar.ts");
 const types_mod = await import("../../src/sim/model/types.ts");
 const model_mod = await import("../../src/sim/model/load.ts");

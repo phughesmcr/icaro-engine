@@ -8,7 +8,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
-} from "../../../net/msg.ts";
+} from "../../../net/msg_read.ts";
 import {
   CSQC_ENT_LONG,
   CSQC_ENT_REMOVE,

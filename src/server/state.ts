@@ -10,7 +10,7 @@ import {
   MAX_MSGLEN,
   MAX_PARTICLETYPES,
   MAX_SOUNDS,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   ICARO_PACKET_BURST,
   PacketEntities,

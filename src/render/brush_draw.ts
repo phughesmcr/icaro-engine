@@ -23,13 +23,13 @@ import {
   type SkySurface,
 } from "./definitions.ts";
 import { glCreateWorldMaterial, type WorldNodeMaterial } from "./materials.ts";
-import { entScaleDecode, MAX_DLIGHTS } from "../sim/engine_defs.ts";
+import { entScaleDecode, MAX_DLIGHTS } from "../sim/limits.ts";
 import {
   rDlightBoxLeafBit,
   rDlightSeesLeaf,
   rMarkLights,
 } from "./dynamic_light.ts";
-import { rRefdef } from "./frontend/refresh.ts";
+import { rRefdef } from "./frontend/refdef.ts";
 import { rCullBox } from "./frustum.ts";
 import {
   GLPoly,

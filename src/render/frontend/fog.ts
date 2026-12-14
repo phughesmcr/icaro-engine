@@ -18,7 +18,7 @@
 import { SERVER_OK } from "../../platform/trust.ts";
 import { ComParser, qAtof } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";
-import { msgReadByte, msgReadShort } from "../../net/msg.ts";
+import { msgReadByte, msgReadShort } from "../../net/msg_read.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { Cvar } from "../../console/cvar_registry.ts";

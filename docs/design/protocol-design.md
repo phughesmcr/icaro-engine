@@ -375,7 +375,7 @@ profile defines:
 - its temp-entity table, since TE numbers are game-layer too;
 - the entity and player bits it uses in the profile ranges (`PE` 24 to 30, `PF`
   20 to 22), with the fields they fill;
-- its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/sim/engine_defs.ts:99-100`) and
+- its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/sim/limits.ts:103-104`) and
   which are strings;
 - its `svc_clientdata` layout;
 - its escape ids from `0x8000` up;

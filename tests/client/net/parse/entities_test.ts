@@ -13,7 +13,7 @@ const { clEntityNum } = await import("../../../../src/client/slots.ts");
 const { cls } = await import("../../../../src/client/session.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
 const sizebuf = await import("../../../../src/net/sizebuf.ts");
-const msgIo = await import("../../../../src/net/msg_io.ts");
+const msgIo = await import("../../../../src/net/msg_write.ts");
 const { TC_InitClMain } = await import(
   "../../../support/client_bind.ts"
 );
@@ -30,7 +30,7 @@ const { svc_lightstyle } = await import(
 );
 const { msgWriteShort } = msgIo;
 const { entAlphaEncode } = await import(
-  "../../../../src/sim/engine_defs.ts"
+  "../../../../src/sim/limits.ts"
 );
 const {
   clGetEntityFrame,

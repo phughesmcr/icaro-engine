@@ -61,7 +61,6 @@ import {
   UFP_VIEWANGLE,
 } from "../../net/protocol/protocol_defs.ts";
 import {
-  EntityState,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -73,7 +72,8 @@ import {
   STAT_ITEMS,
   STAT_PUNCHANGLE_X,
   STAT_VIEWHEIGHT,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
+import { EntityState } from "../../sim/entity_types.ts";
 import { conDPrintf } from "../../console/print.ts";
 import {
   msgReadAngle,
@@ -83,7 +83,7 @@ import {
   msgReadFloat,
   msgReadLong,
   msgReadShort,
-} from "../../net/msg.ts";
+} from "../../net/msg_read.ts";
 import { MSG_ANGLE_FLOAT, msgState } from "../../net/msg_state.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { cl, clEntities, cls } from "../session.ts";

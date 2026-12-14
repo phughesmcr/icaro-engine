@@ -15,7 +15,7 @@
  * @module
  */
 import { conDPrintf } from "../../console/print.ts";
-import { MAX_PARTICLETYPES, MAX_STYLESTRING } from "../../sim/engine_defs.ts";
+import { MAX_PARTICLETYPES, MAX_STYLESTRING } from "../../sim/limits.ts";
 import { angleVectors, vec3Origin, vectorCopy } from "../../sim/mathlib.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import type { TempEntityArgs } from "../../game-api/game_module.ts";

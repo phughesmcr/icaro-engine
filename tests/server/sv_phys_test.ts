@@ -53,7 +53,7 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../../src/sim/engine_defs.ts";
+} from "../../src/sim/limits.ts";
 import { pr_checkextension } from "../../src/vm/pr_builtins.ts";
 import {
   Client,

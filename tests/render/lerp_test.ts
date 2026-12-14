@@ -13,7 +13,7 @@ const { rSetupAliasFrame, rSetupEntityTransform, LerpData } = await import(
 );
 const { clRelinkEntities } = await import("../../src/client/cl_main.ts");
 const { cl, cls, clEntities } = await import("../../src/client/session.ts");
-const { Entity } = await import("../../src/sim/engine_defs.ts");
+const { Entity } = await import("../../src/sim/entity_types.ts");
 const { sv } = await import("../../src/server/state.ts");
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
@@ -25,7 +25,7 @@ const {
   clGetEntityFrame,
 } = await import("../../src/client/predict/cl_pred.ts");
 const { r_lerpmodels, r_lerpmove, r_nolerp_list } = await import(
-  "../../src/render/frontend/refresh.ts"
+  "../../src/render/frontend/refdef.ts"
 );
 const {
   LERP_EXPLICIT,
@@ -34,7 +34,7 @@ const {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-} = await import("../../src/sim/engine_defs.ts");
+} = await import("../../src/sim/limits.ts");
 const { MOD_NOLERP, mod_alias } = await import(
   "../../src/sim/model/types.ts"
 );
@@ -234,7 +234,7 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
 
 Deno.test("r_noshadow_list models get MOD_NOSHADOW, and a changed list takes effect without a reload", async () => {
   const { r_noshadow_list } = await import(
-    "../../src/render/frontend/refresh.ts"
+    "../../src/render/frontend/refdef.ts"
   );
   const { MOD_NOSHADOW } = await import("../../src/sim/model/types.ts");
   const oldList = r_noshadow_list.string;
@@ -671,7 +671,7 @@ async function lerpFinishRoundTrip(
   const { clIcaro } = await import("../../src/client/net/parse/state.ts");
   const { clState } = await import("../../src/client/client_state.ts");
   const sizebuf = await import("../../src/net/sizebuf.ts");
-  const msgIo = await import("../../src/net/msg_io.ts");
+  const msgIo = await import("../../src/net/msg_write.ts");
   const { msgState } = await import("../../src/net/msg_state.ts");
   const net_framing = await import("../../src/net/framing.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
@@ -999,7 +999,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
     "../../src/games/shared/protocol.ts"
   );
   const { vCalcRefdef } = await import("../../src/client/view/view.ts");
-  const { rRefdef } = await import("../../src/render/frontend/refresh.ts");
+  const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
   const { STAT_WEAPON, STAT_WEAPONFRAME } = await import(
     "../../src/games/quake/constants.ts"
   );

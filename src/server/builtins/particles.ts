@@ -9,12 +9,12 @@ import {
   msgWriteCoord,
   msgWriteShort,
   msgWriteString,
-} from "../../net/msg_io.ts";
+} from "../../net/msg_write.ts";
 import { comLoadFileAsString } from "../../fs/game_files.ts";
 import { qAtoi, scanComToken } from "../../util/tokenize.ts";
 import { cvarVariableString } from "../../console/cvar.ts";
 import { vec3Origin } from "../../sim/mathlib.ts";
-import { MAX_EDICTS, MAX_PARTICLETYPES } from "../../sim/engine_defs.ts";
+import { MAX_EDICTS, MAX_PARTICLETYPES } from "../../sim/limits.ts";
 import {
   svcdp_pointparticles,
   svcdp_pointparticles1,

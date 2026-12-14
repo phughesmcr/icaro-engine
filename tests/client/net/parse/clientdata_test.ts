@@ -12,9 +12,9 @@ const {
 } = await import("../../../../src/client/net/parse/message.ts");
 const { cl, cls } = await import("../../../../src/client/session.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
-const msg = await import("../../../../src/net/msg.ts");
-const msgIo = await import("../../../../src/net/msg_io.ts");
-const engine_defs = await import("../../../../src/sim/engine_defs.ts");
+const msg = await import("../../../../src/net/msg_read.ts");
+const msgIo = await import("../../../../src/net/msg_write.ts");
+const engine_defs = await import("../../../../src/sim/limits.ts");
 const protocol_defs = await import(
   "../../../../src/net/protocol/protocol_defs.ts"
 );

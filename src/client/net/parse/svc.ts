@@ -13,7 +13,7 @@ import {
   STAT_MONSTERS,
   STAT_PING,
   STAT_SECRETS,
-} from "../../../sim/engine_defs.ts";
+} from "../../../sim/limits.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
   msgReadAngle,
@@ -23,7 +23,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
-} from "../../../net/msg.ts";
+} from "../../../net/msg_read.ts";
 import { cmdExecuteString } from "../../../console/cmd.ts";
 import { srcCommand } from "../../../console/cmd_state.ts";
 import {

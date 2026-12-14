@@ -24,7 +24,7 @@ const sbar_common = await import(
 const hud_cvars = await import("../../src/games/shared/hud_cvars.ts");
 const hud = await import("../../src/games/quake/status_hud.ts");
 const { cl } = await import("../../src/client/session.ts");
-const { rRefdef } = await import("../../src/render/frontend/refresh.ts");
+const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
 import { TC_BindClient, TC_Set } from "../support/client_bind.ts";
 
 // scrCalcRefdef asks the GameClient for the status bar lines

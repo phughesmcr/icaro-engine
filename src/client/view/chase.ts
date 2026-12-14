@@ -2,7 +2,7 @@
 // chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { PITCH } from "../../sim/engine_defs.ts";
+import { PITCH } from "../../sim/limits.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
 import {
@@ -14,7 +14,7 @@ import {
   vectorSubtract,
 } from "../../sim/mathlib.ts";
 import { cl } from "../session.ts";
-import { rRefdef } from "../../render/frontend/refresh.ts";
+import { rRefdef } from "../../render/frontend/refdef.ts";
 import { pmRecursiveHullCheck, PmTrace } from "../../sim/pmove.ts";
 
 export const chase_back = new Cvar(

@@ -34,7 +34,7 @@ const { smallMap, writeMap } = await import(
   "../../../../tools/formats/synthetic_bsp.js"
 );
 const sizebuf = await import("../../../../src/net/sizebuf.ts");
-const msgIo = await import("../../../../src/net/msg_io.ts");
+const msgIo = await import("../../../../src/net/msg_write.ts");
 const { TC_InitClMain } = await import(
   "../../../support/client_bind.ts"
 );

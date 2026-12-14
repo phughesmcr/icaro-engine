@@ -15,7 +15,7 @@ const { key_game, key_console } = await import(
   "../../src/platform/key_codes.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS } = await import(
-  "../../src/sim/engine_defs.ts"
+  "../../src/sim/limits.ts"
 );
 
 function withClient(host, fn) {

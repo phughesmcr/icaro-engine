@@ -29,11 +29,7 @@ import {
   ev_vector,
 } from "../../src/vm/opcodes.ts";
 import { sv, svCustomstats, svs } from "../../src/server/state.ts";
-import {
-  MAX_CL_STATS,
-  STAT_ITEMS,
-  STAT_PING,
-} from "../../src/sim/engine_defs.ts";
+import { MAX_CL_STATS, STAT_ITEMS, STAT_PING } from "../../src/sim/limits.ts";
 import {
   svc_stufftext,
   svc_updatestat,
@@ -42,7 +38,7 @@ import {
   msgWriteByte,
   msgWriteLong,
   msgWriteString,
-} from "../../src/net/msg_io.ts";
+} from "../../src/net/msg_write.ts";
 import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
 import { Base_ReadSources } from "../../content/base/gen/sources.js";
 import { progsDeps } from "../../src/vm/progs.ts";

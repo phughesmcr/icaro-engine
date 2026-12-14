@@ -256,7 +256,7 @@ async function measure(
   const { ca_connected, SIGNONS } = await import(
     src + "host/client_port.ts"
   );
-  const { STAT_HEALTH } = await import(src + "sim/engine_defs.ts");
+  const { STAT_HEALTH } = await import(src + "sim/limits.ts");
 
   const errors: number[] = [];
   const steps: number[] = [];
@@ -415,7 +415,7 @@ async function hostSample() {
   const src = page.__icaroDevSrc;
   const { sv } = await import(src + "server/state.ts");
   const { cl } = await import(src + "client/session.ts");
-  const { STAT_HEALTH } = await import(src + "sim/engine_defs.ts");
+  const { STAT_HEALTH } = await import(src + "sim/limits.ts");
   return {
     visibility: document.visibilityState,
     frames: page.__netplay.raf,

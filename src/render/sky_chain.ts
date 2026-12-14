@@ -16,7 +16,7 @@ import {
   glSetSolidSkySpeed,
   type SkyBoxNodeMaterial,
 } from "./materials.ts";
-import { rOrigin } from "./frontend/refresh.ts";
+import { rOrigin } from "./frontend/refdef.ts";
 import { type SkySurface } from "./definitions.ts";
 import { VERTEXSIZE } from "../sim/model/types.ts";
 import { modelState } from "../sim/model/model_state.ts";

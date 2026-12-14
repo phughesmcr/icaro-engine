@@ -14,8 +14,8 @@ import {
   msgReadAngle,
   msgReadAngle16,
   msgReadByte,
-} from "../../src/net/msg.ts";
-import { msgWriteAngle, msgWriteAngle16 } from "../../src/net/msg_io.ts";
+} from "../../src/net/msg_read.ts";
+import { msgWriteAngle, msgWriteAngle16 } from "../../src/net/msg_write.ts";
 import { szClear } from "../../src/net/sizebuf.ts";
 import { clSendMove } from "../../src/client/input.ts";
 import { clQuantizeAngle } from "../../src/client/predict/cl_pred.ts";

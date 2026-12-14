@@ -26,7 +26,7 @@ import { cl, cls, clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
-import { Entity } from "../../../src/sim/engine_defs.ts";
+import { Entity } from "../../../src/sim/entity_types.ts";
 import { Model } from "../../../src/sim/model/types.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";

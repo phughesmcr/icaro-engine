@@ -2,19 +2,15 @@
 // The message loop, the protocol readers, svc_serverinfo and its precaches.
 
 import { clResetEntEffects } from "../../slots.ts";
-import {
-  MAX_MODELS,
-  MAX_SCOREBOARD,
-  MAX_SOUNDS,
-} from "../../../sim/engine_defs.ts";
+import { MAX_MODELS, MAX_SCOREBOARD, MAX_SOUNDS } from "../../../sim/limits.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
   msgBeginReading,
   msgReadByte,
   msgReadLong,
   msgReadString,
-} from "../../../net/msg.ts";
-import { msgWriteByte } from "../../../net/msg_io.ts";
+} from "../../../net/msg_read.ts";
+import { msgWriteByte } from "../../../net/msg_write.ts";
 import { szClear } from "../../../net/sizebuf.ts";
 import {
   MSG_ANGLE_16,
