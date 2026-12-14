@@ -148,7 +148,7 @@ export function cmdClientNames(): readonly string[] {
 
 /**
  * Registers the command system's commands. `defaultCfg` is the game's fallback
- * `default.cfg` (`GameModule.defaultCfg`), run by `exec default.cfg` when no
+ * `default.cfg` (`GameManifest.defaultCfg`), run by `exec default.cfg` when no
  * pak has one (Icaro addition to WinQuake `cmd.c`).
  * @see WinQuake/cmd.c Cmd_Init
  */

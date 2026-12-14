@@ -41,7 +41,10 @@ are two:
 To choose, put a file named `icaro-module.txt` in your game's pak, with the
 module's name as its only line. A loose file isn't read. A module of your own, in
 a fork, is a folder in `src/games/` and a row in both tables,
-`src/games/registry.ts` and `src/games/client_registry.ts`.
+`src/games/registry.ts` and `src/games/client_registry.ts`. Its `manifest.ts`
+names it and holds what the page needs (protocol id, `default.cfg`, the names of
+its console commands); its `game.ts` is the server half, with each command's
+handler; `client.ts` is the client half.
 
 With either, a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
 (`progs.dat`), models (`.mdl`), sounds (`.wav`) and graphics, packed into paks

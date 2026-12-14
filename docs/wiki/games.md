@@ -9,8 +9,14 @@ around it. Search paths are on [platform](platform.md), downloads on
 
 - `src/games/shared/` (what any Quake-format game uses), `src/games/quake/`,
   `src/games/icaro/`.
-- `src/game-api/game_module.ts` (the server half) and
-  `src/host/game_client.ts`.
+- `src/game-api/game_module.ts` (`GameManifest`, `GameModule`, the server half,
+  and `ClientGame`) and `src/host/game_client.ts`.
+- Each game is a `manifest.ts`, which every realm loads and which imports
+  nothing from `src/server/` (its name, protocol id, `default.cfg` and its
+  commands' names: Quake's `give`), and a `game.ts`, the server half (builtins,
+  the commands' server halves, room rules, the assets the server reads, and
+  `install`). A test in `tests/game-api/game_module_test.ts` holds the
+  manifests to that (stage 4 PR 12b).
 - `src/games/registry.ts`, `client_registry.ts`: the table of games.
 - Tests: `tests/games/`.
 

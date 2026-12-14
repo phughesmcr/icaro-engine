@@ -250,7 +250,7 @@ Deno.test({
       serverState.game = quakeGame;
       memoryInit();
       cbufInit();
-      cmdInit(quakeGame.defaultCfg);
+      cmdInit(quakeGame.manifest.defaultCfg);
       hostInitCommands(quakeGame);
       modSetLoadClientAssets(false);
       svs.maxclients = 1;
