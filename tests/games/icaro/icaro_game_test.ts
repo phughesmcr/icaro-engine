@@ -94,6 +94,16 @@ import { edRows, prEdicts, prGetString } from "../../../src/vm/progs.ts";
 import { entityIndex } from "@phughesmcr/miski";
 import { assertThrows } from "@std/assert";
 import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
+import {
+  msgReadByte,
+  msgReadCoord,
+  msgReadString,
+} from "../../../src/net/msg_read.ts";
+import {
+  MULTICAST_ALL_U,
+  MULTICAST_ONE_R,
+  MULTICAST_PVS_U,
+} from "../../../src/game-api/entity_game.ts";
 
 const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
@@ -813,5 +823,48 @@ Deno.test("icaro: a TS physics id is saved by name, and cleared with the edict",
   } finally {
     prExtfields.customphysics = saved;
     edFree(other);
+  }
+});
+
+Deno.test("icaro: a game message reaches the client game over the loopback, reliable and not", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const m = svEntityGame.messages;
+  const got = [];
+  client.message = (id, length) => {
+    got.push(
+      [id, length, msgReadByte(), msgReadCoord(), msgReadString()].join(),
+    );
+  };
+  try {
+    const player = tsHandle(sv.edicts[1]);
+    const send = (id, to, client) => {
+      m.begin(id);
+      m.writeByte(9);
+      m.writeCoord(-12.5);
+      m.writeString("hi");
+      return m.send(to, sv.edicts[1].v.origin, client);
+    };
+    // from a think, as a game sends: the frame clears sv.datagram first
+    const sent = [];
+    const think = svEntityGame.registerThink("test_send_messages", () => {
+      sent.push(
+        send(0x8000, MULTICAST_ONE_R, player),
+        send(0x8001, MULTICAST_ALL_U, null),
+        send(0x8002, MULTICAST_PVS_U, null),
+      );
+    });
+    const sender = svEntityGame.spawn();
+    svEntityGame.setThink(sender, think);
+    svEntityGame.setNextThink(sender, sv.time);
+    for (let i = 0; i < 20 && got.length < 3; i++) headlessFrame();
+    assertEqual(sent.join(), "true,true,true", "each reached a buffer");
+    // 1 + 4 + 3 bytes of payload
+    assertEqual(
+      got.sort().join("|"),
+      "32768,8,9,-12.5,hi|32769,8,9,-12.5,hi|32770,8,9,-12.5,hi",
+      "each message, whole",
+    );
+  } finally {
+    delete client.message;
   }
 });

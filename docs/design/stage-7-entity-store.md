@@ -654,7 +654,18 @@ baseline, the browser smoke test and the named tests. No PR here changes a
 
   Stage 5's pmove driver and `PF_NOPREDICT` aren't built yet, so the
   eligibility and `PF_NOPREDICT` tests go to stage 5's PR 6, as its note now
-  says. **5b** is `GameMessages`.
+  says. **5b, `GameMessages`**:
+  - `api.messages`: `begin(id)`, typed writes, and `send(to, origin,
+    client)`, with Quakespasm-Spiked's `MULTICAST_*` numbers as targets;
+  - `pfMulticast`'s delivery moves to `svMulticast` in
+    `src/server/messages.ts`, which both use; a game message passes over an
+    unreliable buffer without room for all of it, where QuakeC's multicast
+    still writes it as before;
+  - Icaro's server always sends `PROTOCOL_ICARO`, so no client needs a gate;
+  - `GameClient.message` gets the ids from `0x8000`, and reading past `length`
+    is a Host_Error;
+  - tests: the bytes for each target, the id range, a full datagram, the
+    client hook and its absence, and a loopback round trip.
 
 ## Owner decisions
 

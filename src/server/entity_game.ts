@@ -38,6 +38,7 @@ import {
   svSound,
   svSprint,
 } from "./builtins/server_builtins.ts";
+import { svGameMessages } from "./messages.ts";
 import { sv, svs } from "./state.ts";
 import { svLinkEdict } from "./world.ts";
 
@@ -153,6 +154,7 @@ export const svEntityGame: EntityGame = {
 
   print: (client, text) => svSprint(entityIndex(client), text),
   centerPrint: (client, text) => svCenterPrint(entityIndex(client), text),
+  messages: svGameMessages,
 };
 
 // each map's strings are the new program's
