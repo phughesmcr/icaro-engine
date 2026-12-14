@@ -19,6 +19,7 @@ import {
 } from "../../ports/audio_port.ts";
 import type { CvarDesc } from "../../vid_state.ts";
 import { bgmCreateTrackerPlayer, type MusicPlayer } from "./bgm_tracker.ts";
+import { webAudioNodes } from "./web_audio_device.ts";
 
 // The port is filled in as the core modules load, so each call reads it
 const conPrintf = (fmt: string, ...args: unknown[]) =>
@@ -476,10 +477,11 @@ function cdAudioOpenOutput(): MusicOutput {
     output = cdAudioCreateOutput();
   }
 
-  const context = audioPort.getAudioContext();
-  if (context === null) {
+  const nodes = webAudioNodes();
+  if (nodes === null) {
     return output;
   }
+  const { context } = nodes;
 
   if (output.gain === null) {
     output.gain = context.createGain();
@@ -684,13 +686,14 @@ async function cdAudioPlayBytes(
     return;
   }
 
-  const ctx = audioPort.getAudioContext();
-  if (ctx === null || out.gain === null) {
+  const nodes = webAudioNodes();
+  if (nodes === null || out.gain === null) {
     conDPrintf("CDAudio: tracker music needs Web Audio\n");
     next(false);
     return;
   }
 
+  const ctx = nodes.context;
   let tracker: MusicPlayer | null;
   try {
     tracker = await bgmCreateTrackerPlayer(

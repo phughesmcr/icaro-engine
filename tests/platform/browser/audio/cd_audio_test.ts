@@ -4,6 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
+import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
 import { soundState } from "../../../../src/audio/output.ts";
 
 const cmd = await import("../../../../src/console/cmd.ts");
@@ -266,6 +267,7 @@ async function withSound(mode, fn) {
     { AudioContext: FakeAudioContext };
 
   try {
+    snd_dma.sSetOutput(webAudioOutput);
     snd_dma.sInit();
     await withCD(() => fn(gains));
   } finally {

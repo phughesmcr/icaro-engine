@@ -4,7 +4,7 @@
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, extname, resolve, sep } from "node:path";
+import { dirname, extname, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import {
@@ -416,11 +416,11 @@ const AUDIO_WORKLETS = [
   },
   {
     worklet: "src/audio/waterfx_worklet.ts",
-    loader: "src/audio/output.ts",
+    loader: "src/platform/browser/audio/web_audio_device.ts",
   },
   {
     worklet: "src/audio/stream_worklet.ts",
-    loader: "src/audio/stream.ts",
+    loader: "src/platform/browser/audio/web_audio_stream.ts",
   },
 ];
 
@@ -428,7 +428,9 @@ const AUDIO_WORKLETS = [
  * Bundles each of `AUDIO_WORKLETS` as a standalone content-hashed AudioWorklet
  * chunk with sourcemaps and rewrites the URL in its loader during production
  * builds, while keeping unbundled ESM working under the dev server and Deno
- * tests.
+ * tests. The loader names the worklet as `new URL("<path from the loader>",
+ * import.meta.url)`; a loader without it fails the build, so a moved file
+ * can't drop its worklet from the bundle unnoticed.
  */
 export function icaroAudioWorkletPlugin(): Plugin {
   let isBuild = false;
@@ -456,13 +458,18 @@ export function icaroAudioWorkletPlugin(): Plugin {
       const path = id.replaceAll("\\", "/");
       const entry = AUDIO_WORKLETS.find((w) => path.endsWith(w.loader));
       if (entry === undefined) return null;
-      const file = entry.worklet.slice(entry.worklet.lastIndexOf("/") + 1);
-      const needle = `new URL("./${file}", import.meta.url).href`;
-      if (!code.includes(needle)) return null;
+      let rel = posix.relative(posix.dirname(entry.loader), entry.worklet);
+      if (!rel.startsWith(".")) rel = "./" + rel;
+      const needle = `new URL("${rel}", import.meta.url)`;
+      if (!code.includes(needle)) {
+        this.error(
+          `${entry.loader} does not load ${entry.worklet} as ${needle}`,
+        );
+      }
       return {
         code: code.replace(
           needle,
-          `import.meta.ROLLUP_FILE_URL_${refIds.get(entry.loader)}`,
+          `new URL(import.meta.ROLLUP_FILE_URL_${refIds.get(entry.loader)})`,
         ),
         map: null,
       };

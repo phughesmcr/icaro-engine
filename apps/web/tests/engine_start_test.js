@@ -33,8 +33,8 @@ Deno.test("loading the engine chunk installs the page's ports", () => {
   );
   assertStrictEquals(audioDriverRecord(), cdAudioDriver);
   assertStrictEquals(
-    audioPort.getAudioContext,
-    audioOutputPorts.getAudioContext,
+    audioPort.updateLevels,
+    audioOutputPorts.updateLevels,
   );
   assertStrictEquals(hostHiddenPort.dynresState, dynresState);
 });

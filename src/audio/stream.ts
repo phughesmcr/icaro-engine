@@ -1,8 +1,9 @@
 // Origin: FTEQW engine/client/snd_dma.c; FTEQW engine/client/pr_clcmd.c
 /**
- * The audio a client program queues (`queueaudio`), played through an
- * AudioWorklet (stream_worklet.ts) into the master gain, and the time
- * still queued (`getqueuedaudiotime`).
+ * The audio a client program queues (`queueaudio`), checked and made stereo
+ * here and played by the device (AudioStreamOut; in the browser an
+ * AudioWorklet into the master gain, platform/browser/audio/web_audio_stream.ts),
+ * and the time still queued (`getqueuedaudiotime`).
  *
  * Deviations from FTEQW (S_RawAudio, S_RawAudioQueued): there is one stream,
  * where FTEQW has one each for the program and the menu; at most
@@ -14,12 +15,7 @@
  * @module
  */
 
-import { conDPrintf } from "../console/print.ts";
-import { type SoundNodes, sOutputNodes } from "./output.ts";
-
-// The name stream_worklet.ts registers. Not imported from there: that
-// would put the worklet's module in the engine's bundle too.
-const STREAM_PROCESSOR_NAME = "icaro-snd-stream";
+import { sOutputDevice } from "./output.ts";
 
 /** Seconds that may wait in the queue; more is dropped (a deviation) */
 export const STREAM_MAX_SECONDS = 10;
@@ -69,7 +65,7 @@ export function sStreamConvert(
   bytes: Uint8Array,
   frames: number,
   channels: number,
-): Float32Array {
+): Float32Array<ArrayBuffer> {
   const out = new Float32Array(frames * 2);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = sStreamSampleBytes(type);
@@ -100,95 +96,14 @@ export function sStreamConvert(
   return out;
 }
 
-/** The stream of one SoundNodes: its worklet node, once the module loaded */
-interface Stream {
-  readonly nodes: SoundNodes;
-  node: AudioWorkletNode | null;
-  /** false once the module failed to load, or AudioWorklet is missing */
-  usable: boolean;
-  /** chunks held until the module loads */
-  waiting: { data: Float32Array; hz: number }[];
-  /** seconds sent since the stream began */
-  sent: number;
-  /** seconds the worklet last said it had played, and when (context time) */
-  played: number;
-  playedAt: number;
-  /** whether the queue had audio then: if not, the clock since is no time played */
-  playing: boolean;
-}
-
-let stream: Stream | null = null;
-
-/** The stream for the current output, a new one if sound restarted */
-function sStreamFor(nodes: SoundNodes): Stream {
-  if (stream !== null && stream.nodes === nodes) return stream;
-  const s: Stream = {
-    nodes,
-    node: null,
-    usable: true,
-    waiting: [],
-    sent: 0,
-    played: 0,
-    playedAt: nodes.context.currentTime,
-    playing: false,
-  };
-  stream = s;
-
-  const { context } = nodes;
-  if (
-    context.audioWorklet === undefined ||
-    typeof context.audioWorklet.addModule !== "function" ||
-    typeof globalThis.AudioWorkletNode !== "function"
-  ) {
-    s.usable = false;
-    conDPrintf("No AudioWorklet: queued audio is dropped\n");
-    return s;
-  }
-
-  // vite.config.ts rewrites this URL to the bundled chunk's
-  const url = new URL("./stream_worklet.ts", import.meta.url).href;
-  context.audioWorklet.addModule(url).then(() => {
-    if (stream !== s) return; // stopped or restarted while loading
-    const node = new globalThis.AudioWorkletNode(
-      context,
-      STREAM_PROCESSOR_NAME,
-      {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-      },
-    );
-    node.port.onmessage = (e: MessageEvent) => {
-      const m = e.data as { played: number; time: number; playing: boolean };
-      s.played = m.played;
-      s.playedAt = m.time;
-      s.playing = m.playing;
-    };
-    node.connect(nodes.masterGain);
-    s.node = node;
-    for (const c of s.waiting) node.port.postMessage({ chunk: c });
-    s.waiting.length = 0;
-  }).catch((e) => {
-    if (stream === s) s.usable = false;
-    s.waiting.length = 0;
-    conDPrintf("No queued audio: %s\n", e instanceof Error ? e.message : e);
-  });
-  return s;
-}
-
 /**
  * Seconds queued and not yet played: what getqueuedaudiotime returns. The
  * worklet's last report is moved on by the context's clock since it was made.
  * @see FTEQW engine/client/snd_dma.c S_RawAudioQueued
  */
 export function sStreamQueued(): number {
-  const nodes = sOutputNodes();
-  if (stream === null || nodes === null || stream.nodes !== nodes) return 0;
-  const behind = stream.node === null || !stream.playing ?
-    0 :
-    nodes.context.currentTime - stream.playedAt;
-  const queued = stream.sent - stream.played - (behind > 0 ? behind : 0);
-  return queued > 0 ? queued : 0;
+  const device = sOutputDevice();
+  return device !== null ? device.stream.queued() : 0;
 }
 
 /**
@@ -213,33 +128,19 @@ export function sStreamQueue(
   }
   if (sStreamSampleBytes(type) === 0) return QUEUEAUDIO_BADTYPE;
 
-  const nodes = sOutputNodes();
-  if (nodes === null) return QUEUEAUDIO_OK; // no sound: played to no one
-  const s = sStreamFor(nodes);
-  if (!s.usable) return QUEUEAUDIO_OK;
+  const device = sOutputDevice();
+  if (device === null) return QUEUEAUDIO_OK; // no sound: played to no one
+  if (!device.stream.open()) return QUEUEAUDIO_OK;
 
   const seconds = frames / hz;
   if (sStreamQueued() + seconds > STREAM_MAX_SECONDS) return QUEUEAUDIO_FULL;
 
-  const chunk = { data: sStreamConvert(type, bytes, frames, channels), hz };
-  s.sent += seconds;
-  if (s.node !== null) {
-    s.node.port.postMessage({ chunk }, [chunk.data.buffer]);
-  } else {
-    s.waiting.push(chunk);
-  }
+  device.stream.queue(sStreamConvert(type, bytes, frames, channels), hz);
   return QUEUEAUDIO_OK;
 }
 
 /** Drops what is queued and stops the stream (a program unloading) */
 export function sStreamStop(): void {
-  const s = stream;
-  stream = null;
-  if (s === null) return;
-  s.waiting.length = 0;
-  if (s.node !== null) {
-    s.node.port.postMessage({ clear: true });
-    s.node.disconnect();
-    s.node.port.onmessage = null;
-  }
+  const device = sOutputDevice();
+  if (device !== null) device.stream.stop();
 }

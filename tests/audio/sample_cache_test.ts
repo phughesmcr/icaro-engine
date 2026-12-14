@@ -1,10 +1,12 @@
 // sample_cache.ts: the formats sLoadSound takes.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertJson } from "../support/assert.ts";
 import { addFakePack, makeWav } from "../support/fake_audio.ts";
 
-const { sLoadSound } = await import("../../src/audio/sample_cache.ts");
+const { sLoadSound, sSetDecoder } = await import(
+  "../../src/audio/sample_cache.ts"
+);
 
 // two 8-bit frames: left +10 and right +30, then both -20
 const stereo = makeWav(4);
@@ -29,26 +31,24 @@ Deno.test("a sound not under sound/ is read from the game's root (QSS)", () => {
   assert(sLoadSound(sfx("mem/root.wav")) !== null, "loaded");
 });
 
-Deno.test("a compressed sound is cached once the browser has decoded it", async () => {
-  const old = globalThis.OfflineAudioContext;
+Deno.test("a compressed sound is cached once the output has decoded it", async () => {
   const decoded = Promise.withResolvers();
-  let decodes = 0;
-  globalThis.OfflineAudioContext = class {
-    decodeAudioData() {
-      decodes++;
+  const decodes = [];
+  sSetDecoder({
+    open: () => {
+      throw new Error("not opened here");
+    },
+    decode: (file, rate) => {
+      decodes.push([file.length, rate]);
       return decoded.promise;
-    }
-  };
+    },
+  });
   try {
     const song = sfx("mem/song.ogg");
     assertEqual(sLoadSound(song), null, "decoding");
     assertEqual(sLoadSound(song), null, "still");
-    assertEqual(decodes, 1, "decoded once");
-    decoded.resolve({
-      length: 2,
-      numberOfChannels: 2,
-      getChannelData: (c) => new Float32Array([c === 0 ? 0.5 : 0, -2]),
-    });
+    assertJson(decodes, [[3, 11025]], "decoded once, at the cache rate");
+    decoded.resolve([new Float32Array([0.5, -2]), new Float32Array([0, -2])]);
     await decoded.promise;
     await Promise.resolve();
     const sc = sLoadSound(song);
@@ -57,6 +57,14 @@ Deno.test("a compressed sound is cached once the browser has decoded it", async 
     assertEqual(view.getInt16(0, true), 8192, "mean");
     assertEqual(view.getInt16(2, true), -32768, "clamped");
   } finally {
-    globalThis.OfflineAudioContext = old;
+    sSetDecoder(null);
   }
+});
+
+Deno.test("with no sound output a compressed sound is not decoded", () => {
+  sSetDecoder(null);
+  const song = sfx("mem/song.ogg");
+  assertEqual(sLoadSound(song), null, "not loaded");
+  assertEqual(sLoadSound(song), null, "nor decoding");
+  assertEqual(song.cache, null, "no cache");
 });

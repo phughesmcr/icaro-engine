@@ -1,8 +1,9 @@
 // Origin: FTEQW engine/client/snd_dma.c; FTEQW engine/client/snd_al.c
 /**
  * The reverbs a client program sets up (`setup_reverb`) and picks per frame
- * (the fifth argument of `SetListener`), as ConvolverNodes beside the master
- * gain.
+ * (the fifth argument of `SetListener`): their properties and impulse
+ * responses here, and the device's ConvolverNodes beside the master gain
+ * (AudioReverbOut; platform/browser/audio/web_audio_reverb.ts).
  *
  * FTEQW takes the program's reverb as OpenAL's EAX reverb properties and
  * hands them to OpenAL's effects. Web Audio has no such effect, so each slot
@@ -23,16 +24,12 @@
  * @module
  */
 
-import { type SoundNodes, sOutputNodes } from "./output.ts";
+import { sOutputDevice } from "./output.ts";
 
 /** The most slots a program can set up (FTEQW's S_UpdateReverb) */
 export const REVERB_MAX_SLOTS = 1024;
 /** The longest impulse response made, in seconds */
 export const REVERB_MAX_SECONDS = 3;
-/** The slots whose convolvers are kept at once, the picked one included */
-const REVERB_MAX_LIVE = 4;
-/** Seconds a switch between slots takes */
-const REVERB_FADE = 0.15;
 
 /**
  * Floats in the properties struct, and so its size in bytes over four
@@ -197,22 +194,12 @@ export function sReverbImpulse(
   return out;
 }
 
-/** What one slot has in the graph */
-interface Tap {
-  convolver: ConvolverNode;
-  wet: GainNode;
-  /** the slot's modification count when the response was made */
-  version: number;
-  /** the context time it stopped being the pick, or -1 while it is */
-  leftAt: number;
-}
-
 /** The slots a program set up: their properties and how often they changed */
 const slots = new Map<number, { props: Float32Array; version: number }>();
-/** The taps in the graph, by slot, with the one picked last */
-const taps = new Map<number, Tap>();
-let tapsFor: SoundNodes | null = null;
+/** The slot that is heard, 0 for none */
 let picked = 0;
+/** What slot 0 passes the device */
+const noProps = new Float32Array(REVERB_FLOATS);
 
 function sReverbDefaults(): void {
   slots.clear();
@@ -251,105 +238,29 @@ export function sReverbSetup(
   return true;
 }
 
-/** Takes a tap out of the graph */
-function sReverbDrop(slot: number): void {
-  const tap = taps.get(slot);
-  if (tap === undefined) return;
-  taps.delete(slot);
-  tap.wet.disconnect();
-  tap.convolver.disconnect();
-}
-
-/** Makes a slot's tap, and connects it beside the master gain */
-function sReverbTap(
-  nodes: SoundNodes,
-  slot: number,
-  version: number,
-  props: Float32Array,
-): Tap {
-  const { context, masterGain } = nodes;
-  const [left, right] = sReverbImpulse(props, context.sampleRate);
-  const buffer = context.createBuffer(2, left.length, context.sampleRate);
-  buffer.copyToChannel(left, 0);
-  buffer.copyToChannel(right, 1);
-  const convolver = context.createConvolver();
-  convolver.normalize = false;
-  convolver.buffer = buffer;
-  const wet = context.createGain();
-  wet.gain.value = 0;
-  masterGain.connect(convolver);
-  convolver.connect(wet);
-  wet.connect(context.destination);
-  const tap = { convolver, wet, version, leftAt: -1 };
-  taps.set(slot, tap);
-  return tap;
-}
-
 /**
  * Picks the slot that is heard, 0 for none (the SetListener's reverb type),
- * and fades to it. Called every frame, so it does nothing when the pick is
- * the same and its graph is up.
+ * and has the device fade to it (AudioReverbOut). Called every frame, so the
+ * device does nothing when the pick is the same and its graph is up.
  * @see FTEQW engine/client/snd_al.c OpenAL_SetEnvironmentReverb
  */
 export function sReverbSelect(slot: number): void {
-  const nodes = sOutputNodes();
-  if (nodes === null) {
+  const device = sOutputDevice();
+  if (device === null) {
     picked = 0;
     return;
-  }
-  if (tapsFor !== nodes) {
-    // sound restarted: the old graph went with its context
-    taps.clear();
-    tapsFor = nodes;
-  }
-
-  const now = nodes.context.currentTime;
-  // the ones faded out are taken out of the graph, as a convolver costs
-  // while it runs
-  for (const [slotNumber, tap] of taps) {
-    if (tap.leftAt >= 0 && now - tap.leftAt > REVERB_FADE * 4) {
-      sReverbDrop(slotNumber);
-    }
   }
 
   const entry = slot > 0 && slot < REVERB_MAX_SLOTS ?
     slots.get(Math.floor(slot)) :
     undefined;
-  const want = entry !== undefined && sReverbAudible(entry.props) ?
-    Math.floor(slot) :
-    0;
-  if (want === picked) {
-    if (want === 0 || entry === undefined) return;
-  } else if (picked !== 0) {
-    const old = taps.get(picked);
-    if (old !== undefined) {
-      old.wet.gain.setTargetAtTime(0, now, REVERB_FADE / 3);
-      old.leftAt = now;
-    }
-  }
-  picked = want;
-  if (want === 0 || entry === undefined) return;
-
-  let tap = taps.get(want);
-  if (tap !== undefined && tap.version !== entry.version) {
-    // its properties changed: a new response, as a convolver's can't be swapped
-    sReverbDrop(want);
-    tap = undefined;
-  }
-  if (tap === undefined) {
-    // keep few: drop the others
-    for (const slotNumber of [...taps.keys()]) {
-      if (taps.size < REVERB_MAX_LIVE) break;
-      if (slotNumber !== want) sReverbDrop(slotNumber);
-    }
-    tap = sReverbTap(nodes, want, entry.version, entry.props);
+  if (entry !== undefined && sReverbAudible(entry.props)) {
+    picked = Math.floor(slot);
+    device.reverb.select(picked, entry.version, entry.props, sReverbImpulse);
   } else {
-    // a gain-node reset (the underwater filter's) drops the input; this
-    // joins it again, and does nothing if it is joined
-    nodes.masterGain.connect(tap.convolver);
+    picked = 0;
+    device.reverb.select(0, 0, noProps, sReverbImpulse);
   }
-  tap.leftAt = -1;
-  tap.wet.gain.setTargetAtTime(1, now, REVERB_FADE / 3);
 }
 
 /** The slot that is picked, 0 for none */
@@ -357,9 +268,10 @@ export function sReverbPicked(): number {
   return picked;
 }
 
-/** Forgets a program's slots and drops its taps (a program unloading) */
+/** Forgets a program's slots and drops its reverbs (a program unloading) */
 export function sReverbClear(): void {
-  for (const slot of [...taps.keys()]) sReverbDrop(slot);
+  const device = sOutputDevice();
+  if (device !== null) device.reverb.clear();
   picked = 0;
   sReverbDefaults();
 }

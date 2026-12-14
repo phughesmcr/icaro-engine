@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../../support/assert.ts";
+import { webAudioOutput } from "../../../src/platform/browser/audio/web_audio_device.ts";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
@@ -316,6 +317,7 @@ function withPadAndSound(fn) {
 
   let savedVolume = null;
   try {
+    snd.sSetOutput(webAudioOutput);
     snd.sInit();
     // a saved volume (localStorage outlives a test run) must not decide this
     const volume = cvar.cvarFindVar("volume");
