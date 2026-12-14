@@ -3,31 +3,33 @@
 // during demo playback.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
-import { TD_MountBase } from "../support/test_data.ts";
-await import("../../src/render/world_surfaces.ts");
+import { assertEqual } from "../../support/assert.ts";
+import { TD_MountBase } from "../../support/test_data.ts";
+await import("../../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
 const { drawBeginFrame, drawGetVirtualWidth } = await import(
-  "../../src/ui/canvas.ts"
+  "../../../src/ui/canvas.ts"
 );
 
-const { drawInit } = await import("../../src/ui/draw_init.ts");
-const { scr_crosshairscale } = await import("../../src/ui/screen/cvars.ts");
-const { scrCalcRefdef } = await import("../../src/ui/screen/view_size.ts");
-const { scrDrawCrosshair } = await import("../../src/ui/screen/crosshair.ts");
-const clCvars = await import("../../src/client/cvars.ts");
-const view = await import("../../src/client/view/view.ts");
-const cvar = await import("../../src/console/cvar.ts");
-const sbar_common = await import(
-  "../../src/games/quake/status_bar_common.ts"
+const { drawInit } = await import("../../../src/ui/draw_init.ts");
+const { scr_crosshairscale } = await import("../../../src/ui/screen/cvars.ts");
+const { scrCalcRefdef } = await import("../../../src/ui/screen/view_size.ts");
+const { scrDrawCrosshair } = await import(
+  "../../../src/ui/screen/crosshair.ts"
 );
-const client = await import("../../src/client/session.ts");
-const pak = await import("../../src/fs/game_files.ts");
-const wad = await import("../../src/fs/wad.ts");
-const { d2dList } = await import("../../src/ui/draw2d.ts");
-const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
-import { TC_BindClient, TC_Set } from "../support/client_bind.ts";
+const clCvars = await import("../../../src/client/cvars.ts");
+const view = await import("../../../src/client/view/view.ts");
+const cvar = await import("../../../src/console/cvar.ts");
+const sbar_common = await import(
+  "../../../src/games/quake/status_bar_common.ts"
+);
+const client = await import("../../../src/client/session.ts");
+const pak = await import("../../../src/fs/game_files.ts");
+const wad = await import("../../../src/fs/wad.ts");
+const { d2dList } = await import("../../../src/ui/draw2d.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
+import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 
 // scrCalcRefdef asks the GameClient for the status bar lines
 TC_BindClient();
