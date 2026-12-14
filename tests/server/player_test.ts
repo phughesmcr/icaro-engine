@@ -12,11 +12,13 @@ import {
 import { Edict } from "../../src/vm/progs.ts";
 import { sv_maxspeed, svPhysicsNoclip } from "../../src/server/sv_phys.ts";
 import {
+  playerDeps,
   sv_altnoclip,
   svClientCommandAllowed,
   svClientThink,
   svExecuteUserCommand,
   svMoveAllowed,
+  svRunClients,
 } from "../../src/server/player.ts";
 import {
   SV_MOVE_FLOOD_BURST,
@@ -303,7 +305,7 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
     msg.data = new Uint8Array(256);
     msg.maxsize = 256;
 
-    // sv_main_test.ts checks the server writes it as argument 13
+    // signon_test.ts checks the server writes it as argument 13
     sv_altnoclip.value = 1;
     movevars.altnoclip = 0;
     svWriteMovevars(msg);
@@ -1154,5 +1156,29 @@ Deno.test("svRequestCsprogs: only the program the server spawned with is sent, a
     assert(ask(0xdeadbeef, 10) === CSDOWNLOAD_REFUSE, "no program to send");
   } finally {
     [sv.csprogsData, sv.csprogsHash, sv.csprogsSize] = saved;
+  }
+});
+
+Deno.test("SV_RunClients drops a client whose connection fails through playerDeps", () => {
+  // netGetMessage returns -1 on a disconnected socket
+  const client = {
+    active: true,
+    netconnection: { disconnected: true },
+    edict: {},
+  };
+  const dropped = [];
+  const restore = SV_TestState({
+    svs: { maxclients: 1, clients: [client] },
+  });
+  const oldDrop = playerDeps.svDropClient;
+  playerDeps.svDropClient = (_client, crash) => dropped.push(crash);
+  try {
+    svRunClients();
+  } finally {
+    playerDeps.svDropClient = oldDrop;
+    restore();
+  }
+  if (dropped.length !== 1 || dropped[0] !== false) {
+    throw new Error(`expected one SV_DropClient(false), got ${dropped}`);
   }
 });
