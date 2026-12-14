@@ -59,6 +59,8 @@ for (const file of files) {
       r.renderer,
       r.path,
       r.map,
+      // reports from before PERF_RTT_SETTLE started each jump 10 frames on
+      ...(r.rtt != null && r.rtt.settle !== "spread" ? ["frames-settle"] : []),
     ].join(" ");
     // an A/A run names the same server twice: keep the two apart
     const twice = new Set(
@@ -75,6 +77,9 @@ for (const file of files) {
 function summary(runs) {
   const pick = (f) => runs.map(f);
   const rtt = runs.flatMap((r) => r.rtt?.samplesMs ?? []);
+  const fromTick = runs.flatMap((r) =>
+    (r.rtt?.tickToReplyMs ?? []).filter((x) => x !== null)
+  );
   const hide = runs.map((r) => r.autosave?.hide).filter((x) => x != null);
   const close = runs.map((r) => r.autosave?.close).filter((x) => x != null);
   const battery = sorted(pick((r) => r.thermals?.batteryLevel));
@@ -90,6 +95,8 @@ function summary(runs) {
     rttSamples: rtt.length,
     rttMedian: median(rtt),
     rttP95: quantile(rtt, 0.95),
+    tickToReplyMedian: median(fromTick),
+    tickToReplyP95: quantile(fromTick, 0.95),
     rttMisses: runs.reduce((a, r) => a + (r.rtt?.misses ?? 0), 0),
     rttSpurious: runs.reduce((a, r) => a + (r.rtt?.spurious ?? 0), 0),
     rttFrameMs: median(pick((r) => r.rtt?.pageFrameMedianMs)),
@@ -154,6 +161,7 @@ for (const [config, byServer] of configs) {
         show(s.taskMs, 2),
         `${show(s.uncappedMs, 2)} (${show(s.uncappedTaskMs, 2)})`,
         `${show(s.rttMedian)} / ${show(s.rttP95)} (${s.rttSamples}${rttNote})`,
+        `${show(s.tickToReplyMedian)} / ${show(s.tickToReplyP95)}`,
         `${show(s.pageHeapLoad)} / ${show(s.pageHeapRun)}`,
         `${show(s.workerHeapLoad)} / ${show(s.workerHeapRun)}`,
         `${s.hideLanded}, ` +
@@ -229,6 +237,7 @@ table([
   "Task ms",
   "Unpaced ms (task)",
   "Round trip median / p95 ms (n)",
+  "Tick to reply median / p95 ms",
   "Page heap load / run MB",
   "Worker heap load / run MB",
   "Hide autosave: landed, ms (in event)",
