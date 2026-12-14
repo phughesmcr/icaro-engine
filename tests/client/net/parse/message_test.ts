@@ -39,6 +39,9 @@ const { TC_InitClMain } = await import(
   "../../../support/client_bind.ts"
 );
 await TC_InitClMain();
+// Quake's client half, so a hello naming "quake" is read
+const { TC_BindClient } = await import("../../../support/client_bind.ts");
+TC_BindClient();
 await import("../../../support/client_calls.ts");
 const {
   PROTOCOL_ICARO,
@@ -46,6 +49,7 @@ const {
   GAME_DEATHMATCH,
   svc_serverinfo,
   svc_signonnum,
+  svc_version,
   clc_disconnect,
   ICAP_OPT_LERPFINISH,
   ICARO_REVISION,
@@ -57,13 +61,22 @@ const { msgWriteByte, msgWriteLong, msgWriteString } = msgIo;
 const { msgWriteShort } = msgIo;
 await import("../../../support/model_bind.ts");
 
+/** Runs fn as during demo playback, the only stream 15, 666 and 999 come in */
+function inDemo(fn) {
+  const saved = cls.demoplayback;
+  cls.demoplayback = true;
+  try {
+    return fn();
+  } finally {
+    cls.demoplayback = saved;
+  }
+}
+
 Deno.test("a missing map is fetched without leaving the server", async () => {
   // svSendServerinfo's layout: the serverinfo, then signon 1 in the same
-  // message (here NetQuake 15's, with no hello)
+  // message
   await lazyMapCase((m) => {
-    msgWriteByte(m, svc_serverinfo);
-    msgWriteLong(m, PROTOCOL_VERSION);
-    msgWriteByte(m, 4);
+    writeHello(m, ICARO_REVISION, "quake", [], [], 4);
     msgWriteByte(m, GAME_DEATHMATCH);
     msgWriteString(m, "Lazy test");
     msgWriteString(m, "maps/__lazy_missing.bsp");
@@ -73,17 +86,15 @@ Deno.test("a missing map is fetched without leaving the server", async () => {
     msgWriteByte(m, svc_signonnum);
     msgWriteByte(m, 1);
   }, () => {
-    assertEqual(cl.protocol, PROTOCOL_VERSION, "protocol");
+    assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
     assertEqual(cl.maxclients, 4, "maxclients");
     assertEqual(cl.levelname, "Lazy test", "levelname");
   });
 });
 
-/** A NetQuake 15 signon naming map: serverinfo, then svc_signonnum 1 */
+/** A server's signon naming map: serverinfo, then svc_signonnum 1 */
 const signonNaming = (map) => (m) => {
-  msgWriteByte(m, svc_serverinfo);
-  msgWriteLong(m, PROTOCOL_VERSION);
-  msgWriteByte(m, 4);
+  writeHello(m, ICARO_REVISION, "quake", [], [], 4);
   msgWriteByte(m, GAME_DEATHMATCH);
   msgWriteString(m, "Lazy test");
   msgWriteString(m, map);
@@ -146,9 +157,7 @@ Deno.test("a map that can't be fetched ends the connection", async () => {
 Deno.test("a level name keeps 127 characters, as in QuakeSpasm", async () => {
   const name = "x".repeat(140);
   await lazyMapCase((m) => {
-    msgWriteByte(m, svc_serverinfo);
-    msgWriteLong(m, PROTOCOL_VERSION);
-    msgWriteByte(m, 4);
+    writeHello(m, ICARO_REVISION, "quake", [], [], 4);
     msgWriteByte(m, GAME_DEATHMATCH);
     msgWriteString(m, name);
     msgWriteString(m, "maps/__lazy_missing.bsp");
@@ -184,9 +193,7 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
   try {
     withServerMessage(
       (m) => {
-        msgWriteByte(m, svc_serverinfo);
-        msgWriteLong(m, PROTOCOL_VERSION);
-        msgWriteByte(m, 0); // maxclients
+        writeHello(m, ICARO_REVISION, "quake", [], [], 0); // maxclients 0
       },
       () =>
         expectHostError(
@@ -199,26 +206,92 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
   }
 });
 
-Deno.test("a serverinfo names the FTE extensions of its stream; unknown ones are refused", () => {
+Deno.test("a demo's serverinfo names the FTE extensions of its stream; unknown ones are refused", () => {
   const FTE1 = 0x58455446;
   const FTE2 = 0x32455446;
   const hello = (...longs) => (m) => {
     msgWriteByte(m, svc_serverinfo);
     for (const long of longs) msgWriteLong(m, long);
   };
-  expectServerinfoError(
-    hello(FTE2, 0x16b),
-    "Server returned FTE2 protocol extensions that are not supported (0x16b)",
-  );
-  expectServerinfoError(
-    hello(FTE1, 0x1, FTE2, 0x6b),
-    "Server returned FTE1 protocol extensions that are not supported (0x1)",
-  );
+  inDemo(() => {
+    expectServerinfoError(
+      hello(FTE2, 0x16b),
+      "Server returned FTE2 protocol extensions that are not supported (0x16b)",
+    );
+    expectServerinfoError(
+      hello(FTE1, 0x1, FTE2, 0x6b),
+      "Server returned FTE1 protocol extensions that are not supported (0x1)",
+    );
+  });
   // QSS's default demo masks: the protocol number follows and is read
-  expectServerinfoError(
-    hello(FTE1, 0x40000000, FTE2, 0x6b, 12345),
-    "Server returned version 12345",
+  inDemo(() =>
+    expectServerinfoError(
+      hello(FTE1, 0x40000000, FTE2, 0x6b, 12345),
+      "Server returned version 12345",
+    )
   );
+  // a server's stream is PROTOCOL_ICARO alone, so even known masks are
+  // refused there
+  for (const longs of [[FTE1, 0x40000000], [FTE2, 0x6b]]) {
+    expectServerinfoError(
+      hello(...longs, PROTOCOL_ICARO),
+      "Server returned FTE protocol extensions, which only a demo may have",
+    );
+  }
+});
+
+Deno.test("a server's serverinfo or svc_version naming 15, 666 or 999 is refused; a demo's is read", () => {
+  // a server's stream is on Icaro's reader (clEstablishConnection), whose
+  // svc_version names 1015 alone; a demo's switches between the old readers
+  for (const protocol of [PROTOCOL_VERSION, 666, 999]) {
+    // a server's: the error an unknown version gets
+    expectServerinfoError(
+      (m) => {
+        msgWriteByte(m, svc_serverinfo);
+        msgWriteLong(m, protocol);
+      },
+      "Server returned version " + protocol + ", not " + PROTOCOL_ICARO,
+    );
+    expectServerinfoError(
+      (m) => {
+        msgWriteByte(m, svc_version);
+        msgWriteLong(m, protocol);
+      },
+      "CL_ParseServerMessage: Server is protocol " + protocol +
+        " instead of " + PROTOCOL_ICARO,
+      () => assertEqual(cl.protocol, PROTOCOL_ICARO, "reader kept"),
+    );
+
+    // a demo's: read on to the next check (here maxclients 0)
+    inDemo(() =>
+      expectServerinfoError(
+        (m) => {
+          msgWriteByte(m, svc_serverinfo);
+          msgWriteLong(m, protocol);
+          if (protocol === 999) msgWriteLong(m, 0); // protocol flags
+          msgWriteByte(m, 0); // maxclients
+        },
+        "Bad maxclients (0) from server",
+      )
+    );
+    inDemo(() =>
+      withServerMessage(
+        (m) => {
+          msgWriteByte(m, svc_version);
+          msgWriteLong(m, protocol);
+        },
+        () => {
+          try {
+            assert(clSetProtocol(protocol === 666 ? 999 : 666, 0), "reader");
+            clParseServerMessage();
+            assertEqual(cl.protocol, protocol, "svc_version read");
+          } finally {
+            clSetProtocol(PROTOCOL_ICARO, 0);
+          }
+        },
+      )
+    );
+  }
 });
 
 Deno.test("a 1015 serverinfo without the hello is refused", () => {
@@ -484,6 +557,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   const { clClearState } = await import("../../../../src/client/connection.ts");
   const { SIGNONS } = await import("../../../../src/host/client_port.ts");
 
+  const savedDemoplayback = cls.demoplayback;
   const quiet = fuzz.FZ_Quiet();
   const guard = fuzz.FZ_BoundReads(msgState);
   let sock = null;
@@ -534,6 +608,8 @@ async function fuzzServerMessages(protocol, flagList, count) {
   function parse(bytes, flags) {
     guard.reset();
     connect();
+    // 15, 666 and 999 come only from a demo (clStreamReader)
+    cls.demoplayback = protocol !== PROTOCOL_ICARO;
     assert(clSetProtocol(protocol, flags), "unknown protocol");
     szClear(net_framing.netMessage);
     sizebuf.szWrite(net_framing.netMessage, bytes, bytes.length);
@@ -591,6 +667,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
     quiet();
     net.netDrivers[net.MAX_NET_DRIVERS - 1] = savedDriver;
     clSetProtocol(PROTOCOL_ICARO, 0);
+    cls.demoplayback = savedDemoplayback;
   }
 }
 

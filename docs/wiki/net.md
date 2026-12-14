@@ -41,8 +41,6 @@ QuakeSpasm and Ironwail; FTE extensions follow Quakespasm-Spiked.
 
 ## Open issues
 
-- Joining a server that expects FTE's extensions, without the handshake, hasn't
-  been compared.
 - The tests play one recorded demo, a protocol 999 one from Quakespasm-Spiked.
   No recorded 666 demo, nor one that uses entity scale, has been tried.
 - The FTEQW review didn't cover `connect.ts`, `socket_pool.ts` or
@@ -50,9 +48,12 @@ QuakeSpasm and Ironwail; FTE extensions follow Quakespasm-Spiked.
 
 ## Decisions
 
-- Servers send only `PROTOCOL_ICARO`. Protocols 15, 666 and 999 are read, never
-  sent. The `sv_protocol` command accepts QuakeSpasm's values and changes
-  nothing (#1113).
+- Servers send only `PROTOCOL_ICARO`. Protocols 15, 666 and 999, and FTE's
+  extension words, are read only from a demo and never sent: a server's
+  `svc_serverinfo` or `svc_version` naming one is refused, as an unknown
+  version is, and a new connection starts on Icaro's reader whatever a demo
+  left (stage 5 PR 9). The `sv_protocol` command accepts QuakeSpasm's values
+  and changes nothing (#1113).
 - Only Icaro clients and servers talk to each other. Playing on native engines'
   servers is not a goal.
 - `net_messagetimeout` defaults to 65, as in QuakeWorld; id and QuakeSpasm
