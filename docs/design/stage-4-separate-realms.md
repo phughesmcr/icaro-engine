@@ -160,28 +160,19 @@ the room server call them.
 
 ## Tick paths
 
-Two functions step a server today [code]:
+One function steps a server, `serverFrame` (`src/server/server_frame.ts`), for
+every host. Each caller keeps its own clock and its extras (autosave and
+`serverprofile` on a page or in a Worker; heartbeat, idle exit and timing log
+in the room), and runs its command buffer and polls the net first:
 
-| Caller | Function | Clock |
-| --- | --- | --- |
-| Page or headless host, server in thread | `hostServerFrame` (`src/server/server_frame.ts`) from the listen frame | the host frame; 72 Hz under isolation |
-| Server Worker, single player | the same, through `hostWorkerFrame` (`:849`) | the page's `tick` |
-| Server Worker, room | the same | `roomTicksDue` (`src/server/room_clock.ts`) |
-| Dedicated room | its own sequence in `apps/room-server/game_server.ts` | `sys_ticrate`, `roomTicksDue` |
+| Caller | Clock |
+| --- | --- |
+| Page or headless host, server in thread (`hostServerFrame`) | the host frame; 72 Hz under isolation |
+| Server Worker, single player (`hostWorkerFrame`) | the page's `tick` |
+| Server Worker, room (the same) | `roomTicksDue` (`src/server/room_clock.ts`) |
+| Dedicated room (`apps/room-server/game_server.ts`) | `sys_ticrate`, `roomTicksDue` |
 
-The review's three paths are the in-thread frame, the Worker's and the
-dedicated room's. The target is one `serverFrame(frametime)` in `server/`, used
-by both Worker clocks and the dedicated room. Each caller keeps its own clock
-and its extras (autosave and `serverprofile` in the Worker; heartbeat, idle
-exit and timing log in the room).
-
-The two sequences differ, and the listen frame follows the C:
-
-| Difference | Listen and Worker | Dedicated room | One frame does |
-| --- | --- | --- | --- |
-| Pause | no moves and no physics while `sv.paused` | no moves (`svMovesRun`), but `svPhysics()` still runs the world | the C's rule: a paused room's world stops too |
-| Command buffer | before the server frame | after `svClearDatagram` | before |
-| `netPoll` | the host frame calls it | none | each caller polls before `serverFrame` |
+It follows the C's rule on pause: a paused world stands still.
 
 `tools/bench` keeps calling `svPhysics` directly, so checksums don't move.
 
@@ -349,8 +340,9 @@ Gaps, and the PR that closes each:
   entity reach it. It gates PRs 8 and 10–12.
 - **Mission packs:** CI has no data. PRs 8 and 11 run the sweep with
   `-hipnotic` and `-rogue` on the maintainer's machine.
-- **Room pause:** the baseline never pauses (`tools/netplay/scenarios/`). PR 5
-  first adds a pause scenario and measures it on the old code.
+- **Room pause:** a netplay client can't pause a dedicated room (every joiner is
+  a guest), so PR 5 covers it in `apps/room-server/tests/game_server_frame_test.js`
+  instead of a scenario.
 
 PR 11's latency bar ([decision 14](#owner-decisions)), on the desktop and the phone PR 1 measures: the
 Worker's p95 time from move to reply is at most the in-thread server's plus one
@@ -376,7 +368,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 4 | **Split:** the page's frame into the halves before and after the server, for `step` (skip what stage 3 did) | mechanical: counts, bench, smoke |
 | 4b | Divide each mixed command handler into a page half and a server half: `name`, `color`, `rate`, `map`, `changelevel`, `restart`, `load`, the `view*` commands PR 2 didn't finish, `give`, and every server handler that opens with `cmdForwardToServer()` | behaviour: command and Worker tests, netplay, smoke, sweep |
 | 4c | **Split:** `hostInitCommands` into a server-realm registrar, its files moving to `server/commands/`, and a page registrar | mechanical: counts, command dump per realm, netplay, bench, smoke |
-| 5 | A netplay pause scenario; then one `serverFrame` in `server/server_frame.ts`, where stage 3 puts the tick, for both Worker clocks and the dedicated room, and a new baseline | behaviour: netplay (re-baselined), netplay-browser, room tests, smoke, sweep |
+| 5 | One `serverFrame` in `server/server_frame.ts`, where stage 3 puts the tick, for both Worker clocks and the dedicated room | behaviour: `netplay-browser` and the 16 `move` cells, room tests, smoke. No full matrix, new baseline or sweep (2026-12-14) |
 | 6 | `step`, `probe` and the two extra Worker entries | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
 | 8 | Dev sessions and the content sweep on the Worker, with a level change per game | behaviour: the sweep run both ways and compared, the last A/B; mission-pack sweep; CSQC Worker test |
@@ -457,10 +449,10 @@ All settled: 1–12 on 2026-12-13, 13 and 14 since.
 | 3 | `localServer()` | Stays as the page's status seam; only the view that reads `sv` goes. |
 | 4 | How tools reach server state | `step` and probes; no tools-only in-thread mode. |
 | 5 | An in-process twin of the server | None: a server-only realm, or a real Worker. |
-| 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. Players will see it: a paused room's monsters and movers stop, where today they carry on. Netplay is re-baselined. |
+| 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. A paused dedicated room's monsters and movers stop. Nothing can pause one today: every joiner is a guest, and its console has no client. |
 | 7 | `r_showbboxes` | Draws the server's boxes, sent over the link. |
 | 8 | Demos: does playback only cover every demo? | No, only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
-| 9 | Which PRs run the netplay matrix | PRs 4b, 5 and 11, and any that touches `net/` or the server frame. 4c ran `netplay-browser` and the 16 `move` cells instead of the matrix (owner decision, 2026-12-14), and PR 9a, added the same day, runs the 16 cells only. |
+| 9 | Which PRs run the netplay matrix | PRs 4b, 5 and 11, and any that touches `net/` or the server frame. 4c ran `netplay-browser` and the 16 `move` cells instead of the matrix (owner decision, 2026-12-14), 5 and 11 do the same, and PR 9a, added the same day, runs the 16 cells only. |
 | 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
 | 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves, and 9a (added 2026-12-14) for the server's own handlers of those names. Stage 3 tags each `host/commands/` file. |

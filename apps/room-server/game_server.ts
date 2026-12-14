@@ -53,20 +53,13 @@ import {
 import { chooseGame, gameContent, games } from "../../src/games/registry.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
 import { prInit } from "../../src/vm/edict.ts";
-import { svCheckForNewClients } from "../../src/server/signon.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
-import {
-  svClearDatagram,
-  svSendClientMessages,
-} from "../../src/server/datagram.ts";
-import { svPhysics } from "../../src/server/physics.ts";
-import { svRunClients } from "../../src/server/player.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { serverFrame } from "../../src/server/server_frame.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
-import { netInit } from "../../src/net/driver.ts";
+import { netInit, netPoll } from "../../src/net/driver.ts";
 import { netDrivers } from "../../src/net/socket.ts";
 import { netState } from "../../src/net/globals.ts";
 
@@ -701,7 +694,7 @@ function countActivePlayers() {
  * length, whenever the loop got to run it (roomTicksDue).
  * @see WinQuake/host.c Host_ServerFrame
  */
-function hostServerFrame(step: number) {
+function roomFrame(step: number) {
   hostFrametime = step;
   realtime += step;
 
@@ -741,44 +734,18 @@ function hostServerFrame(step: number) {
     }
   }
 
+  // host.c _Host_Frame: the command buffer and the net, then the server
+  cbufExecute();
+  netPoll();
   if (!sv.active) return;
 
-  // host.c Host_ServerFrame: run the world state. QuakeC's frametime is the
-  // tick's length (svRunCmd sets it to each move's while it runs one).
-  if (qcvm.prGlobalStruct !== null) {
-    qcvm.prGlobalStruct.frametime = step;
-  }
-
-  // Set the time and clear the general datagram
-  svClearDatagram();
-
-  // Run command buffer
-  cbufExecute();
-
-  // Check for new connections
-  svCheckForNewClients();
-
-  // Read client messages and run client commands
-  const t0 = performance.now();
-  svRunClients();
-  const t1 = performance.now();
-
-  // Run physics
-  svPhysics();
-  const t2 = performance.now();
-
-  // Send messages to all clients
-  svSendClientMessages();
-  const t3 = performance.now();
+  const start = performance.now();
+  serverFrame();
 
   // Debug: log ticks that take longer than the tick
-  const total = t3 - t0;
+  const total = performance.now() - start;
   if (total > step * 1000 || frameCount <= 5) {
-    sysPrintf(
-      "[FrameTiming] RunClients=" + (t1 - t0).toFixed(1) + "ms Physics=" +
-        (t2 - t1).toFixed(1) + "ms Send=" + (t3 - t2).toFixed(1) + "ms total=" +
-        total.toFixed(1) + "ms\n",
-    );
+    sysPrintf("[FrameTiming] total=" + total.toFixed(1) + "ms\n");
   }
 }
 
@@ -802,7 +769,7 @@ function hostServerFrame(step: number) {
  * frame is injectable for tests.
  */
 export function Room_RunFrame(
-  frame: (step: number) => void = hostServerFrame,
+  frame: (step: number) => void = roomFrame,
   step = ROOM_TICK_DEFAULT,
 ) {
   const wasActive = sv.active === true;
@@ -862,7 +829,7 @@ async function runServerLoop() {
     if (ticks <= 10 || ticks % 1200 === 0) {
       sysPrintf("[GameLoop] Tick #%d\n", ticks);
     }
-    return Room_RunFrame(hostServerFrame, room_clock.step);
+    return Room_RunFrame(roomFrame, room_clock.step);
   };
   const timer = (globalThis as { __ICARO_ROOM_TICK?: room_tick_timer_t })
     .__ICARO_ROOM_TICK;

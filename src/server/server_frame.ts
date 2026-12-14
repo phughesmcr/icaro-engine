@@ -20,8 +20,8 @@ export interface ServerFrameDeps {
   localClient(): { readonly inGame: boolean };
   /**
    * server/autosave.ts's check. Injected although it is the server's: it is a
-   * caller's extra. A dedicated room wires it too, and skips it only because
-   * game_server.ts runs its own tick.
+   * caller's extra. A dedicated room wires it too and never calls it: it runs
+   * serverFrame, not hostServerFrame.
    */
   checkAutosave(): void;
 }
@@ -37,12 +37,14 @@ export function serverFrameInstall(deps: ServerFrameDeps): void {
 }
 
 /**
- * Runs server simulation for the current frame
+ * Runs one server tick of hostTiming.hostFrametime seconds, for every host: a
+ * listen server's frame, a server Worker's and a dedicated room's. The caller
+ * has run its command buffer and polled the net.
  * @see WinQuake/host.c Host_ServerFrame
  */
-export function hostServerFrame() {
+export function serverFrame(): void {
   // run the world state
-  if (qcvm.prGlobalStruct) {
+  if (qcvm.prGlobalStruct !== null) {
     qcvm.prGlobalStruct.frametime = hostTiming.hostFrametime;
   }
 
@@ -55,8 +57,8 @@ export function hostServerFrame() {
   // read client messages
   svRunClients();
 
-  // move things around and think
-  // always pause in single player if in console or menus
+  // move things around and think. A paused world stands still, and single
+  // player also stops in the console or menus
   if (
     !sv.paused && (svs.maxclients > 1 || serverFrameDeps.localClient().inGame)
   ) {
@@ -65,7 +67,11 @@ export function hostServerFrame() {
 
   // send all messages to the clients
   svSendClientMessages();
+}
 
+/** The server's tick on a page or in a Worker, with the autosave check */
+export function hostServerFrame() {
+  serverFrame();
   serverFrameDeps.checkAutosave();
 }
 
