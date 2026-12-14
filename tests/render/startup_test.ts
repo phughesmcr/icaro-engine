@@ -8,6 +8,9 @@ import { rState } from "../../src/render/render_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
+const { rTextureAdd, rTextureDispose } = await import(
+  "../../src/render/texture_handles.ts"
+);
 const { mod_alias, mod_sprite } = await import(
   "../../src/sim/model/types.ts"
 );
@@ -267,14 +270,15 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
   const oldNumVisedicts = clState.clNumvisedicts;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const texture = {};
+  const texture = { dispose() {} };
+  const handle = rTextureAdd(texture);
   const sprite = {
     type: 0,
     numframes: 1,
     frames: [{
       type: SPR_SINGLE,
       frameptr: {
-        glTextureNum: texture,
+        glTextureNum: handle,
         left: -1,
         right: 1,
         up: 1,
@@ -324,6 +328,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     assertEqual(entity._spriteMesh, null, "unreachable sprite owner cache");
   } finally {
     gl_rmain.rNewMap();
+    rTextureDispose(handle);
     restoreRendererState(rendererState);
     for (let i = 0; i < oldVisedicts.length; i++) {
       clVisedicts[i] = oldVisedicts[i];
