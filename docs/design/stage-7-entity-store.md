@@ -21,8 +21,9 @@ names are from its
 - **A synchronous ready in Miski, for PR 2.** `svSpawnServer` and
   `prLoadClientProgs` are synchronous, but `world.entities.create` needs
   `world.init()`, which is `async`. It happens to set the state before its first
-  `await`; Miski's README says that state is not readiness. Miski should offer,
-  or promise, a synchronous ready for a world with no systems (question 4).
+  `await`; Miski's README says that state is not readiness. Miski adds a
+  synchronous ready for a world with no systems, in the same release as
+  `quake-compat` ([owner decision 4](#owner-decisions)).
 
 ## Today
 
@@ -543,20 +544,13 @@ baseline, the browser smoke test and the named tests. No PR here changes a
 - **PR 5, physics hooks and `GameMessages`** (behaviour): tests for the hook
   order, pmove eligibility, `PF_NOPREDICT`, and the bytes of each message.
 
-## Open questions for the owner
+## Owner decisions
 
-1. **A classname both QuakeC and TypeScript define?** Recommend QuakeC: mods
-   keep working, and the hook's place gives this. A TS game that wants the name
-   leaves it out of its QuakeC.
-2. **`GameMessages` through the builtins?** Recommend no: a typed writer over the
-   same buffers. The builtins' parm globals and `msg_entity` are QuakeC's
-   calling convention.
-3. **Is preallocating the block acceptable?** Recommend yes: `max_edicts` rows
-   on the server, and the same for CSQC, which lowers its limit from 32000 to
-   16384 by default (PR 2a). If PR 1's low-end measurement says no, take one of
-   the fallbacks under Capacity and memory.
-4. **Will Miski release `quake-compat` with a synchronous ready?** PR 1 needs
-   the release and PR 2 the ready. Recommend yes, in one release: a documented
-   way to create in a system-less world at once after construction. The
-   alternative is making map spawn and client program load `async`, which is a
-   far larger change here.
+All settled on 2026-12-14.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | A classname both QuakeC and TypeScript define | QuakeC wins: mods keep working, and the [spawn hook](#spawn)'s place gives this. A TS game that wants the name leaves it out of its QuakeC. |
+| 2 | `GameMessages` through the builtins | No: a [typed writer](#messages) over the same buffers. The builtins' parm globals and `msg_entity` are QuakeC's calling convention. |
+| 3 | Preallocating the block | Accepted: `max_edicts` rows on the server, and the same for CSQC, which lowers its limit from 32000 to 16384 by default (PR 2a). If PR 1's low-end measurement says no, PR 1 takes one of the fallbacks under [Capacity and memory](#capacity-and-memory). |
+| 4 | Miski's `quake-compat` release and a synchronous ready | One release with both: `quake-compat` for PR 1, and a documented way to create in a system-less world at once after construction for PR 2. Map spawn and client program load stay synchronous. |
