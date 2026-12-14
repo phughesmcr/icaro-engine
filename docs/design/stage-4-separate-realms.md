@@ -296,7 +296,7 @@ the one server frame does.
   22 ms, on the desktop and the phone alike
   ([measured](../perf/perf-realms-2026-12.md)). Mouse look stays immediate.
   Single player doesn't predict until
-  [stage 5](stage-5-pmove-protocol.md), so movement and firing carry this in
+  [stage 5](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)'s PR 6, so movement and firing carry this in
   between, as they do now.
 - **Slow devices:** one tick is in flight at a time, so a slow Worker runs
   fewer, longer ticks (at most 0.1 s), not a queue.
@@ -428,7 +428,7 @@ the one after.
 | Probe round trips make agent and test runs slow | One batch per tic; PR 7 records the MCP tests' run time. |
 | Worker boots make CI much slower | Server-only realm wherever no client is needed (PR 9); measure in PR 6 and 10. |
 | Low-end phones run out of memory with two copies | PR 1 measured a flagship phone only ([report](../perf/perf-realms-2026-12.md)); low-end memory is still unmeasured. If it fails, PR 11 waits and the owner decides again. |
-| Stage 5 lands on top of this | Stage 4 finishes first. Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
+| Stage 5 lands on top of this | Stage 5's PRs 1, 5 and 9 start now and 2 and 8 in a `src/` window; its movement PRs 3, 4, 6 and 7 wait for this stage, at least PR 5's new netplay baseline, and its driver (6) for PRs 8 and 11 ([stage 5, decided 2026-12-14](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)). Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
 
 ## Owner decisions
 
