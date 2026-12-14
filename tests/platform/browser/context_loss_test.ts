@@ -254,3 +254,61 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
     if (!hadWindow) delete globalThis.window;
   }
 });
+
+Deno.test("a WebGL2 renderer is released on loss and replaced on restore, every time", async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const canvas = makeCanvas();
+    const calls = [];
+    const make = (name) => ({
+      name,
+      domElement: canvas,
+      backend: { isWebGLBackend: true },
+      onDeviceLost: null,
+      getContext: () => null,
+    });
+    let made = 0;
+    const rebuild = {
+      release: (r) => calls.push(`release ${r.name}`),
+      recreate: () => {
+        const r = make(`r${++made}`);
+        calls.push(`recreate ${r.name}`);
+        return Promise.resolve(r);
+      },
+    };
+
+    loss.glContextLossReset();
+    loss.glContextLossInit(make("r0"), rebuild);
+
+    for (let cycle = 0; cycle < 2; cycle++) {
+      canvas.fire("webglcontextlost");
+      canvas.fire("webglcontextrestored");
+      assertEqual(loss.glContextLost(), true, "lost until the renderer exists");
+      await Promise.resolve();
+      assertEqual(loss.glContextLost(), false, "drawing again");
+    }
+    assertEqual(
+      calls.join(", "),
+      "release r0, recreate r1, release r1, recreate r2",
+    );
+
+    // lost again while the next renderer is being made: that one goes too
+    calls.length = 0;
+    canvas.fire("webglcontextlost");
+    canvas.fire("webglcontextrestored");
+    canvas.fire("webglcontextlost");
+    await Promise.resolve();
+    assertEqual(loss.glContextLost(), true, "still lost");
+    canvas.fire("webglcontextrestored");
+    await Promise.resolve();
+    assertEqual(loss.glContextLost(), false, "restored by the second event");
+    assertEqual(
+      calls.join(", "),
+      "release r2, recreate r3, release r3, recreate r4",
+    );
+  } finally {
+    console.warn = warn;
+    loss.glContextLossReset();
+  }
+});

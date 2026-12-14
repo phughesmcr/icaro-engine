@@ -107,15 +107,19 @@ async function main() {
   try {
     sysInit();
 
-    // Every URL parameter is checked in url_config.ts; the messages say
-    // what it ignored
     const urlParams = new URLSearchParams(window.location.search);
-    const urlCfg = urlCfgParse(urlParams);
-    for (const message of urlCfg.messages) sysPrintf("%s\n", message);
 
     // No game starts, and neither LibreQuake nor a player's data is fetched,
     // before a person presses Play on the intro page
     const base = await introGate(urlParams);
+
+    // Every URL parameter is checked in url_config.ts; the messages say
+    // what it ignored. Parsed only once the engine chunk has loaded: its
+    // composePagePorts adds the menu's cvars to the ?cfg. allowlist
+    const { engineStart } = await enginePromise;
+    const urlCfg = urlCfgParse(urlParams);
+    for (const message of urlCfg.messages) sysPrintf("%s\n", message);
+
     let withGame = true;
     if (
       base === "librequake" && urlCfg.games.length > 0 && urlCfg.base === null
@@ -131,7 +135,6 @@ async function main() {
     // panel's Play buttons set it
     const argv = urlCfgArgv(urlCfg, withGame);
 
-    const { engineStart } = await enginePromise;
     await engineStart({
       urlCfg,
       urlParams,

@@ -71,6 +71,13 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 
 Client QuakeC's particle builtins are on [quakec](quakec.md).
 
+### A lost GPU context
+
+On WebGL2 the renderer is disposed when the context is lost and a new one is
+made on restore, because Three.js's backend can't restore one
+(`src/platform/browser/context_loss.ts`). A lost WebGPU device is not
+recovered: drawing stops until the page reloads.
+
 ## Open issues
 
 - `r_part_adaptive` doesn't limit id's own particles.
