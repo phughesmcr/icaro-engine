@@ -329,10 +329,14 @@ export function svPmoveFill(
   s.dead = ent.v.health <= 0;
   s.spectator = false;
   s.nqphysics = false;
-  // .gravity, 0 meaning 1, as svAddGravity reads it
+  svMovevars.entgravity = svPlayerGravity(ent);
+}
+
+/** ent's .gravity, 0 (or no such field) meaning 1, as svAddGravity reads it */
+export function svPlayerGravity(ent: Edict): number {
   const field = prExtfields.gravity;
   const gravity = field >= 0 ? ent._fieldAccessor.getFloat(field) : 0;
-  svMovevars.entgravity = gravity !== 0 ? gravity : 1;
+  return gravity !== 0 ? gravity : 1;
 }
 
 /**

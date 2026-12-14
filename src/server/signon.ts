@@ -5,6 +5,7 @@ import { sysError } from "../platform/sys.ts";
 import { svTeleportReset } from "./teleport.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import { createMovevars, type Movevars } from "../sim/pmove/pmove.ts";
+import { svPlayerGravity } from "./pmove_driver.ts";
 import { conDPrintf } from "../console/print.ts";
 import {
   msgWriteByte,
@@ -156,6 +157,7 @@ export function svSendServerinfo(client: Client): void {
 
   // send movevars for client-side prediction (matches QW sv_user.c:98-108)
   svWriteMovevars(client.message);
+  client.entgravitySent = 1;
 
   msgWriteByte(client.message, svc_signonnum);
   msgWriteByte(client.message, 1);
@@ -180,8 +182,9 @@ export function svSendServerinfo(client: Client): void {
  * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.ts's
  * NetQuake-physics mode.
  */
-export function svWriteMovevars(msg: SizeBufLike): void {
+export function svWriteMovevars(msg: SizeBufLike, entgravity = 1): void {
   const v = svFillMovevars(_movevarsWrite);
+  v.entgravity = entgravity;
   v.altnoclip = sv_altnoclip.value;
   v.waterdrag = svPredictedWaterdrag();
   msgWriteByte(msg, svc_stufftext);
@@ -234,9 +237,10 @@ export function svSnapshotMovevars() {
 
 /**
  * Re-sends _movevars on the reliable stream when one of the cvars it carries
- * changes mid-game, so prediction keeps using the server's values.
+ * changes mid-game, so prediction keeps using the server's values. Returns
+ * whether it did: that _movevars carries entgravity 1 (svCheckEntGravity).
  */
-export function svCheckMovevars() {
+export function svCheckMovevars(): boolean {
   if (
     _movevarsSent[0] === sv_gravity.value &&
     _movevarsSent[1] === sv_stopspeed.value &&
@@ -251,11 +255,27 @@ export function svCheckMovevars() {
     _movevarsSent[10] === sv_waterfriction.value &&
     _movevarsSent[11] === svPredictedWaterdrag()
   ) {
-    return;
+    return false;
   }
 
   svSnapshotMovevars();
   svWriteMovevars(sv.reliableDatagram);
+  return true;
+}
+
+/**
+ * Sends client _movevars with its player's own .gravity as entgravity when
+ * that is not what it has, so its prediction falls as the server's pmove
+ * step does (svPmoveFill). Runs after the broadcast is appended: `resent`
+ * says that it carried entgravity 1.
+ * @see docs/design/stage-5-pmove-protocol.md Movevars
+ */
+export function svCheckEntGravity(client: Client, resent: boolean): void {
+  if (resent) client.entgravitySent = 1;
+  const gravity = svPlayerGravity(client.edict!);
+  if (gravity === client.entgravitySent) return;
+  client.entgravitySent = gravity;
+  svWriteMovevars(client.message, gravity);
 }
 
 /**

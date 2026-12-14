@@ -359,6 +359,8 @@ export class Client {
   declare jumpHeld: number;
   /** Seconds of pmove's water jump left, a pmove step's waterjumptime */
   declare waterJumpTime: number;
+  /** The entgravity its last _movevars carried (svCheckEntGravity) */
+  declare entgravitySent: number;
   declare privileged: boolean;
   declare sendsignon: number;
   declare signonidx: number;
@@ -509,6 +511,7 @@ export class Client {
     this.onladder = false;
     this.jumpHeld = 0;
     this.waterJumpTime = 0;
+    this.entgravitySent = 1;
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signonBuffers entry to send

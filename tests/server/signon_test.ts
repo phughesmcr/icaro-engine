@@ -161,3 +161,45 @@ Deno.test("_movevars sends the water drag clients predict as arg 16, and svCheck
     msg.maxsize = oldMax;
   }
 });
+
+Deno.test("svCheckEntGravity sends a client its player's .gravity as entgravity, once, and again after a broadcast", async () => {
+  const { svCheckEntGravity } = await import("../../src/server/signon.ts");
+  const { prExtfields } = await import("../../src/vm/edict.ts");
+  const field = prExtfields.gravity;
+  let gravity = 0;
+  const message = new SizeBuf();
+  message.data = new Uint8Array(512);
+  message.maxsize = 512;
+  const client = {
+    message,
+    entgravitySent: 1,
+    edict: { _fieldAccessor: { getFloat: () => gravity } },
+  };
+  const sent = () => {
+    if (message.cursize === 0) return null;
+    const args = stufftextOf(message).trim().split(" ");
+    szClear(message);
+    return args[10];
+  };
+  try {
+    prExtfields.gravity = 0; // a progs with .gravity
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), null, ".gravity 0 is 1: nothing to send");
+    gravity = 0.5;
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), "0.5", "low gravity sent");
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), null, "sent once");
+    svCheckEntGravity(client, true);
+    assertEqual(sent(), "0.5", "again after a broadcast's entgravity 1");
+    gravity = 0;
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), "1", "back to 1");
+    prExtfields.gravity = -1;
+    gravity = 0.5;
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), null, "no .gravity field: 1");
+  } finally {
+    prExtfields.gravity = field;
+  }
+});
