@@ -1,0 +1,64 @@
+// host/frame.ts: the frame's reports. serverprofile counts on what the
+// host_speeds test before it leaves, so it fails when run alone.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assertEqual } from "../support/assert.ts";
+import { output } from "../support/host_commands.ts";
+
+const cvar = await import("../../src/console/cvar.ts");
+const { host_speeds } = await import("../../src/host/frame_cvars.ts");
+const { hostFrame } = await import("../../src/host/frame.ts");
+const { serverprofile } = await import("../../src/sim/rules_cvars.ts");
+
+Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)", () => {
+  if (cvar.cvarFindVar("host_speeds") === null) {
+    cvar.cvarRegisterVariable(host_speeds);
+  }
+  try {
+    // 0.1 s frames pass _Host_FilterTime, so each call runs a whole frame
+    cvar.cvarSet("host_speeds", "0");
+    // the first frame may print "Using renderer/network isolation."
+    output(() => hostFrame(0.1));
+    assertEqual(output(() => hostFrame(0.1)), "", "off: nothing printed");
+
+    cvar.cvarSet("host_speeds", "1");
+    const lines = output(() => {
+      hostFrame(0.1);
+      hostFrame(0.1);
+    }).split("\n");
+    assertEqual(lines.length, 3, "one line per frame");
+    for (const line of lines.slice(0, 2)) {
+      if (
+        // %3i is a least width: the first line counts from time 0, so it is
+        // as wide as the run is long
+        /^[ \d]{2,}\d tot [ \d]{2,}\d server [ \d]{2,}\d gfx [ \d]{2,}\d snd$/
+          .test(
+            line,
+          ) !== true
+      ) {
+        throw new Error(
+          '"%3i tot %3i server %3i gfx %3i snd", got ' + JSON.stringify(line),
+        );
+      }
+    }
+  } finally {
+    cvar.cvarSet("host_speeds", "0");
+  }
+});
+
+Deno.test("serverprofile prints the average frame time every 1000 frames", () => {
+  if (cvar.cvarFindVar("serverprofile") === null) {
+    cvar.cvarRegisterVariable(serverprofile);
+  }
+  try {
+    cvar.cvarSet("serverprofile", "1");
+    const out = output(() => {
+      for (let i = 0; i < 1000; i++) hostFrame(0);
+    });
+    if (/^serverprofile: {2}0 clients +\d+ msec\n$/.test(out) !== true) {
+      throw new Error("host.c Host_Frame report, got " + JSON.stringify(out));
+    }
+  } finally {
+    cvar.cvarSet("serverprofile", "0");
+  }
+});
