@@ -4,6 +4,7 @@
 // monsters.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertSlotsInStep } from "../../support/edict_slots.ts";
 import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
@@ -353,6 +354,8 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
       assertEqual(e.v.classname, 0, "edict " + e.index + " cleared");
       assertEqual(e.v.solid, 0, "edict " + e.index + " solid");
     }
+    // past the save's last edict no slot is live in Miski
+    assertSlotsInStep(server.sv, "after the load");
 
     // and one taken from past them again is zeroed whole, as Ironwail's
     // ED_Alloc does: what the map left outside its fields goes too
@@ -367,6 +370,14 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     assertEqual(e.baseline.origin[0], 0, "baseline origin");
     assertEqual(e.alpha, 0, "alpha");
     assertEqual(e.sendinterval, false, "sendinterval");
+    assertSlotsInStep(server.sv, "after the alloc");
+
+    // an empty block is a free edict, not live in Miski
+    localStorage.setItem("quake_save_kex", KEX_SAVE + "{\n}\n");
+    output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
+    assertEqual(server.sv.numEdicts, 3, "world, player and the empty one");
+    assertEqual(server.sv.edicts[2].free, true, "the empty block is free");
+    assertSlotsInStep(server.sv, "with an empty block");
   } finally {
     localStorage.removeItem("quake_save_kex");
     hostShutdownServer(false);

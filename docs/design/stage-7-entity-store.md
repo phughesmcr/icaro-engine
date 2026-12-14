@@ -23,7 +23,7 @@ names are from its
   `await`; Miski's README says that state is not readiness. Miski adds a
   synchronous ready for a world with no systems
   ([owner decision 4](#owner-decisions)). `1.0.0-beta.6` does not have it;
-  `1.0.0-beta.7` adds `World.initSync()`, so PR 2 pins that.
+  `1.0.0-beta.7` adds `World.initSync()`, and PR 2 pins it.
 
 ## Today
 
@@ -186,12 +186,16 @@ append, which clears it, as C's `ED_Alloc` does. With `reservedSlots`,
 `lowest-free` then gives the slot C's scan would, never one above `numEdicts`.
 
 A table filled by hand has edicts Miski never created, and `create` would hand
-one of them out and zero it. So `prAllocEdicts` puts the world on the array
-beside the block, and `edSyncSlots` calls `createAt` for every slot below
-`numEdicts` that is neither free nor live. Map spawn and the CSQC load use it for
-the world and client slots, and so does a test that sets `numEdicts` itself.
-`onCreate` zeroes the row, so it runs before any field is written. PR 2 finds
-the tests that need it by running them.
+one of them out and zero it. So `prAllocEdicts` puts the world and `handles` on
+the array beside the block, takes `reserved` (1, or `maxclients + 1` from map
+spawn) and calls `createAt` for those slots, so map spawn and the CSQC load
+start in step. `edSyncSlots` calls `createAt` for every slot below `numEdicts`
+that is neither free nor live, for a test that sets `numEdicts` itself; it and
+`edAlloc` throw on a table with no world rather than fall back to a scan.
+`onCreate` zeroes the row, so it runs before any field is written. PR 2 found
+six such tests: four pass `reserved` (two also call `edSyncSlots`), and the
+CSQC layout test accepts its program with `prAllocClientEdicts`, as
+`clLoadCSProgsFrom` does.
 
 id's `ED_ClearEdict` zeroes all `entityfields` words
 (`WinQuake/pr_edict.c:72`), so a row fill is the whole clear.
@@ -277,7 +281,10 @@ Golden Rule #4 on the paths above:
 - A new map is a new world whose generations start again. Handles do not live
   past a map; a game drops them in `onMapStart`.
 
-Whether `create` itself allocates is checked in PR 2.
+`create` allocates nothing (PR 2): 200,000 `edFree` and `edAlloc` pairs under
+churn, with the veto, grow the heap by 0.2 bytes a pair, as the scan they
+replace does. The veto's time is in a `Float64Array(1)`; a module `let` holding
+a double is boxed anew on each write, 16 bytes a create.
 
 ## Finding what changed
 
@@ -551,7 +558,9 @@ baseline, the browser smoke test and the named tests. No PR here changes a
 - **PR 2, Miski allocates** (behaviour): the alloc table above. Tests in the
   edict test file: the veto's two times, reserved slots, reuse keeps non-field
   state, free twice, a stale handle, a load with free blocks and a shorter
-  tail, and `create` never passing `numEdicts`. Checksums unchanged.
+  tail, and `create` never passing `numEdicts`. Checksums unchanged. The load
+  case is in the `save` test file, which loads a real save; the others use
+  `tests/support/edict_slots.ts`, which checks the rule above slot by slot.
 - **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test: a `csprogs.dat`
   load takes `max_edicts` rows.
 - **PR 3, the interpreter indexes the block** (mechanical): `exec.ts`. Same
