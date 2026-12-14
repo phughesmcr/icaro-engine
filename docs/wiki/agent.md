@@ -63,7 +63,6 @@ for building the engine itself. All of it is Icaro's own.
 | Macros in realtime mode | missing | |
 | Vectorised environments and a training run | missing | |
 | Measure which observation an agent plays best with | later | tokens and success per level |
-| Step a server that runs in the Worker | missing | `?agent=` keeps the server on the page |
 
 Undecided: whether `window.icaro` should need `?agent=` in production, and
 whether a benchmark should see other players as NetQuake or QuakeWorld shows

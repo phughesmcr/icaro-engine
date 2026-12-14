@@ -10,28 +10,15 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./definitions.ts";
-import {
-  AliasHdr,
-  MF_HOLEY,
-  MOD_NOLERP,
-  POSEVERT_MISSING,
-} from "../sim/model/types.ts";
+import { AliasHdr, MF_HOLEY, POSEVERT_MISSING } from "../sim/model/types.ts";
 import type { Model, MTriangle, STVert } from "../sim/model/types.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
-import {
-  entScaleDecode,
-  LERP_EXPLICIT,
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-  LERP_RESETANIM2,
-  LERP_RESETMOVE,
-} from "../sim/limits.ts";
+import { entScaleDecode } from "../sim/limits.ts";
 import { rCustomSkinTexture } from "./csqc_skin.ts";
 import { rGetPlayerSkin } from "./player_skin.ts";
 import { glDrawMD5Frame } from "./model/md5_mesh.ts";
 import { glSkelDynamicTexture, glSkelTemplate } from "./skeleton_draw.ts";
-import { skelExplicitPose } from "../sim/model/skeleton.ts";
+import {} from "../sim/model/skeleton.ts";
 import {
   gl_doubleeyes,
   gl_nocolors,
@@ -44,25 +31,25 @@ import {
   glCreateShadowMaterial,
 } from "./materials.ts";
 import { rAvertexNormals } from "./normal_dots.ts";
-import { clamp, vectorCompare, vectorCopy } from "../sim/mathlib.ts";
+import {} from "../sim/mathlib.ts";
 import {
   cl_gun_fovscale,
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
-  r_lerpmodels,
-  r_lerpmove,
-  r_nolerp_list,
-  r_noshadow_list,
   rRefdef,
   vpn,
   vright,
   vup,
 } from "./frontend/refdef.ts";
-import { modSetExtraFlags } from "../sim/model/alias.ts";
+import {} from "../sim/model/alias.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
 import { type AliasMeshData, rAliasMeshNew, rMesh } from "./mesh_handles.ts";
+import {
+  INSTANCE_GUN,
+  type InstanceTable,
+} from "../platform/ports/scene_port.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr: RenderAliasHeader = new AliasHdr(); // AliasHdr *
@@ -603,240 +590,6 @@ export function glDrawAliasFrame(
   return cached;
 }
 
-/**
- * FitzQuake/QuakeSpasm (r_alias.c): what R_SetupAliasFrame and
- * rSetupEntityTransform work out for one draw of one entity.
- * @see QuakeSpasm Quake/r_alias.c lerpdata_t
- */
-export class LerpData {
-  declare pose1: number;
-  declare pose2: number;
-  declare blend: number;
-  declare origin: Float32Array;
-  declare angles: Float32Array;
-
-  constructor() {
-    this.pose1 = 0;
-    this.pose2 = 0;
-    this.blend = 0;
-    this.origin = new Float32Array(3);
-    this.angles = new Float32Array(3);
-  }
-}
-
-// The lerpdata of the entity rDrawAliasModel drew last; scene_passes.ts hands
-// it to GL_DrawAliasShadow for the same entity (QS passes it on the stack).
-export const aliasLerpData = new LerpData();
-
-/**
- * The pose of a frame at an animation time in seconds, for an entity a CSQC
- * program drew with explicit frames: a frame group's pose is the time over
- * its interval, wrapped. A frame out of range is 0.
- * Deviation: the second frame's group length is its own (QSS takes the first
- * frame's).
- * @see Quakespasm-Spiked Quake/r_alias.c R_SetupAliasFrame
- */
-function rExplicitPose(
-  paliashdr: RenderAliasHeader,
-  frame: number,
-  time: number,
-): number {
-  return skelExplicitPose(paliashdr, frame, time);
-}
-
-// rSetupAliasFrame -- johnfitz -- rewritten to support lerping
-//
-// Ported from: QuakeSpasm r_alias.c. Deliberate deviation for r_lerpmodels
-// (id's R_SetupAliasFrame picks one pose and draws it): blend from the
-// previous pose to the new one over the frame's interval, 0.1 s for a
-// single-pose frame. With r_lerpmodels 0, pose1 = pose2 = id's pose.
-// QS takes currententity; this takes the entity as its first argument.
-/** @see QuakeSpasm Quake/r_alias.c R_SetupAliasFrame */
-export function rSetupAliasFrame(
-  e: RenderEntity,
-  paliashdr: RenderAliasHeader,
-  frame: number,
-  lerpdata: LerpData,
-): void {
-  const cl = rBound.rFrame;
-  const time = cl != null ? cl.time : 0;
-
-  if (frame >= paliashdr.numframes || frame < 0) {
-    conDPrintf(
-      "R_AliasSetupFrame: no such frame " + frame + " for '" +
-        (e.model != null ? e.model.name : "") + "'\n",
-    );
-    frame = 0;
-  }
-
-  if ((e.lerpflags & LERP_EXPLICIT) !== 0) {
-    lerpdata.pose1 = rExplicitPose(paliashdr, frame, e.frame1time);
-    lerpdata.pose2 = rExplicitPose(paliashdr, e.frame2, e.frame2time);
-    lerpdata.blend = e.lerpfrac;
-    return;
-  }
-
-  let posenum: number;
-  let numposes: number;
-  const frameInfo = paliashdr.frames != null ?
-    paliashdr.frames[frame] :
-    undefined;
-  if (frameInfo != null) {
-    posenum = frameInfo.firstpose;
-    numposes = frameInfo.numposes;
-  } else {
-    posenum = frame;
-    numposes = 1;
-  }
-
-  if (numposes > 1) {
-    e.lerptime = frameInfo!.interval; // numposes > 1 came from frameInfo
-    posenum += ((time / e.lerptime) | 0) % numposes;
-  } else {
-    e.lerptime = 0.1;
-  }
-
-  if (posenum >= paliashdr.numposes) {
-    posenum = 0;
-  }
-
-  // Not in QS: something that sets e.model directly (view.ts, temp_entities.ts)
-  // doesn't set LERP_RESETANIM, and the stored poses would index the old
-  // model. Don't lerp across a model change, as QS's model-change sites do.
-  if (e._lerphdr !== paliashdr) {
-    e._lerphdr = paliashdr;
-    e.lerpflags |= LERP_RESETANIM;
-  }
-
-  if ((e.lerpflags & LERP_RESETANIM) !== 0) {
-    //kill any lerp in progress
-    e.lerpstart = 0;
-    e.previouspose = posenum;
-    e.currentpose = posenum;
-    e.lerpflags &= ~LERP_RESETANIM;
-  } else if (e.currentpose !== posenum) {
-    // pose changed, start new lerp
-    if ((e.lerpflags & LERP_RESETANIM2) !== 0) {
-      //defer lerping one more time
-      e.lerpstart = 0;
-      e.previouspose = posenum;
-      e.currentpose = posenum;
-      e.lerpflags &= ~LERP_RESETANIM2;
-    } else {
-      e.lerpstart = time;
-      e.previouspose = e.currentpose;
-      e.currentpose = posenum;
-    }
-  }
-
-  // QS sets MOD_NOLERP from a cvar callback when r_nolerp_list changes
-  const model = e.model!; // C: currententity->model, never NULL when drawn
-  if (
-    model.extraFlagsList !== r_nolerp_list.string ||
-    model.extraNoShadowList !== r_noshadow_list.string
-  ) {
-    modSetExtraFlags(model);
-  }
-
-  //set up values
-  if (
-    r_lerpmodels.value !== 0 &&
-    !((model.flags & MOD_NOLERP) !== 0 && r_lerpmodels.value !== 2)
-  ) {
-    if ((e.lerpflags & LERP_FINISH) !== 0 && numposes === 1) {
-      lerpdata.blend = clamp(
-        (time - e.lerpstart) / (e.lerpfinish - e.lerpstart),
-        0.0,
-        1.0,
-      );
-    } else {
-      lerpdata.blend = clamp((time - e.lerpstart) / e.lerptime, 0.0, 1.0);
-    }
-    if (lerpdata.blend === 1.0) {
-      e.previouspose = e.currentpose;
-    }
-    lerpdata.pose1 = e.previouspose;
-    lerpdata.pose2 = e.currentpose;
-  } else {
-    //don't lerp
-    lerpdata.blend = 1;
-    lerpdata.pose1 = posenum;
-    lerpdata.pose2 = posenum;
-  }
-}
-
-// rSetupEntityTransform -- johnfitz -- set up transform part of lerpdata
-//
-// Ported from: QuakeSpasm r_alias.c. Deliberate deviation for r_lerpmove:
-// a MOVETYPE_STEP entity (LERP_MOVESTEP) slides from its last position to
-// the new one over 0.1 s instead of jumping at each think. As in QS, the
-// slide ends at lerpfinish instead when the server sends one (LERP_FINISH:
-// a think interval other than 0.1 s; ICARO_EXT_LERPFINISH, or U_LERPFINISH
-// in 666 and 999 demos).
-/** @see QuakeSpasm Quake/r_alias.c R_SetupEntityTransform */
-export function rSetupEntityTransform(
-  e: RenderEntity,
-  lerpdata: LerpData,
-): void {
-  // if LERP_RESETMOVE, kill any lerps in progress
-  if ((e.lerpflags & LERP_RESETMOVE) !== 0) {
-    e.movelerpstart = 0;
-    vectorCopy(e.origin, e.previousorigin);
-    vectorCopy(e.origin, e.currentorigin);
-    vectorCopy(e.angles, e.previousangles);
-    vectorCopy(e.angles, e.currentangles);
-    e.lerpflags &= ~LERP_RESETMOVE;
-  } else if (
-    !vectorCompare(e.origin, e.currentorigin) ||
-    !vectorCompare(e.angles, e.currentangles)
-  ) {
-    const cl = rBound.rFrame;
-    // origin/angles changed, start new lerp
-    e.movelerpstart = cl != null ? cl.time : 0;
-    vectorCopy(e.currentorigin, e.previousorigin);
-    vectorCopy(e.origin, e.currentorigin);
-    vectorCopy(e.currentangles, e.previousangles);
-    vectorCopy(e.angles, e.currentangles);
-  }
-
-  const cl = rBound.rFrame;
-  //set up values
-  if (
-    r_lerpmove.value !== 0 && (cl == null || e !== cl.viewent) &&
-    (e.lerpflags & LERP_MOVESTEP) !== 0
-  ) {
-    const time = cl != null ? cl.time : 0;
-    let blend: number;
-    if ((e.lerpflags & LERP_FINISH) !== 0) {
-      blend = clamp(
-        (time - e.movelerpstart) / (e.lerpfinish - e.movelerpstart),
-        0.0,
-        1.0,
-      );
-    } else {
-      blend = clamp((time - e.movelerpstart) / 0.1, 0.0, 1.0);
-    }
-
-    //translation
-    for (let i = 0; i < 3; i++) {
-      lerpdata.origin[i] = e.previousorigin[i] +
-        (e.currentorigin[i] - e.previousorigin[i]) * blend;
-    }
-
-    //rotation
-    for (let i = 0; i < 3; i++) {
-      let d = e.currentangles[i] - e.previousangles[i];
-      if (d > 180) d -= 360;
-      if (d < -180) d += 360;
-      lerpdata.angles[i] = e.previousangles[i] + d * blend;
-    }
-  } else {
-    //don't lerp
-    vectorCopy(e.origin, lerpdata.origin);
-    vectorCopy(e.angles, lerpdata.angles);
-  }
-}
-
 // MF_HOLEY skins: Ironwail's alias shader discards texels with alpha
 // below 0.666 (QuakeSpasm: glAlphaFunc GL_GREATER 0.666)
 const HOLEY_ALPHATEST = 0.666;
@@ -1079,10 +832,18 @@ export function glAliasLight(l: number, overbright = false): number {
   return overbright === true ? 2 * c : c;
 }
 
-/** @see QuakeSpasm Quake/r_alias.c R_DrawAliasModel */
+/**
+ * Row `row` of the instance table, which the front-end wrote for `entity`
+ * (render/frontend/instances.ts: the lerp, the transform, the scale, the
+ * mesh and the gun flag). The skin and the lighting still come from the
+ * entity and the caller.
+ * @see QuakeSpasm Quake/r_alias.c R_DrawAliasModel
+ */
 export function rDrawAliasModel(
   entity: RenderEntity,
   paliashdr: RenderAliasHeader | null,
+  t: InstanceTable,
+  row: number,
   shadedots: readonly number[] | null,
   shadecolor: ArrayLike<number> | undefined,
   shadevector: Float32Array | null = null,
@@ -1091,11 +852,9 @@ export function rDrawAliasModel(
     return null;
   }
 
-  const lerpdata = aliasLerpData;
-  rSetupAliasFrame(entity, paliashdr, entity.frame, lerpdata);
-  rSetupEntityTransform(entity, lerpdata);
-  const posenum = lerpdata.pose2;
-  const pose1 = lerpdata.pose1;
+  const posenum = t.pose2[row];
+  const pose1 = t.pose1[row];
+  const o3 = row * 3;
   const hasLighting = shadedots != null && shadecolor !== undefined;
 
   // A skeletal model (an MD5 replacement, an IQM) is skinned on the GPU from
@@ -1138,7 +897,7 @@ export function rDrawAliasModel(
     // Cull by a sphere that holds every pose (glAliasCullSphere), not
     // the one Three would compute from whichever pose came first. A
     // blend of two poses stays inside it too.
-    const mesh = rMesh(paliashdr.mesh);
+    const mesh = rMesh(t.mesh[row]);
     if (
       entity._aliasPaliashdr !== paliashdr && mesh !== null &&
       mesh.cullRadius >= 0
@@ -1235,7 +994,8 @@ export function rDrawAliasModel(
     hasLighting,
     playerSkinTexture,
   );
-  const blend = r_lerpmodels.value !== 0 ? lerpdata.blend : 1.0;
+  // the front-end writes 1 with r_lerpmodels 0
+  const blend = t.blend[row];
   const material = entity != null ?
     rGetAliasLerpMaterial(entity, baseMaterial, blend) :
     baseMaterial;
@@ -1289,17 +1049,13 @@ export function rDrawAliasModel(
 
   // Apply entity transform — R_RotateForEntity equivalent
   if (entity) {
-    // QS R_DrawAliasModel: R_RotateForEntity( lerpdata.origin, lerpdata.angles )
-    mesh.position.set(
-      lerpdata.origin[0],
-      lerpdata.origin[1],
-      lerpdata.origin[2],
-    );
+    // QS R_DrawAliasModel: R_RotateForEntity( lerpdata.origin, lerpdata.angles ), the row's
+    mesh.position.set(t.origin[o3], t.origin[o3 + 1], t.origin[o3 + 2]);
 
     {
-      const yaw = lerpdata.angles[1] * _DEG2RAD;
-      const pitch = -lerpdata.angles[0] * _DEG2RAD;
-      const roll = lerpdata.angles[2] * _DEG2RAD;
+      const yaw = t.angles[o3 + 1] * _DEG2RAD;
+      const pitch = -t.angles[o3] * _DEG2RAD;
+      const roll = t.angles[o3 + 2] * _DEG2RAD;
 
       _aliasMat.identity();
       _aliasRZ.makeRotationZ(yaw);
@@ -1316,7 +1072,7 @@ export function rDrawAliasModel(
     // it by -scaleOrigin - ( 0, 0, 30 ) in the entity's frame.
     // QuakeSpasm R_RotateForEntity( ..., e->scale ) scales by the entity's
     // scale after the rotation, so the eyes offset below scales with it.
-    const entscale = entScaleDecode(entity.scale);
+    const entscale = t.scale[row];
     if (
       gl_doubleeyes.value !== 0 && entity.model != null &&
       entity.model.doublesize === true
@@ -1328,7 +1084,7 @@ export function rDrawAliasModel(
         -paliashdr.scaleOrigin[2] - (22 + 8),
       ).multiplyScalar(entscale).applyQuaternion(mesh.quaternion);
       mesh.position.add(_eyesOffset);
-    } else if (cl !== null && entity === cl.viewent) {
+    } else if ((t.flags[row] & INSTANCE_GUN) !== 0) {
       // Ironwail scales the model's y and z, and scale_origin's,
       // by fovscale. The template holds scale * v + scaleOrigin,
       // so scaling the mesh's local y and z does both.
@@ -1370,14 +1126,15 @@ const _shadowRZ = new THREE.Matrix4();
 const _shadowRY = new THREE.Matrix4();
 const _shadowRX = new THREE.Matrix4();
 
-// lerpdata is what rDrawAliasModel worked out for this entity this frame
-// (alias_lerpdata): QS r_alias.c GL_DrawAliasShadow lerps the pose and the
+// Row `row` of the instance table is what the front-end worked out for this
+// entity this pass (QS's lerpdata): GL_DrawAliasShadow lerps the pose and the
 // transform as the model does.
 /** @see QuakeSpasm Quake/r_alias.c GL_DrawAliasShadow */
 export function glDrawAliasShadow(
   entity: RenderEntity,
   paliashdr: RenderAliasHeader | null,
-  lerpdata: LerpData,
+  t: InstanceTable,
+  row: number,
   lightspot: ArrayLike<number>,
   shadevector: ArrayLike<number>,
 ): QuakeObject3D<THREE.Mesh> | null {
@@ -1385,11 +1142,14 @@ export function glDrawAliasShadow(
     paliashdr == null || (paliashdr.posedata == null && paliashdr.md5 == null)
   ) return null;
 
-  const template = glDrawAliasFrame(paliashdr, lerpdata.pose2);
+  const pose1 = t.pose1[row];
+  const pose2 = t.pose2[row];
+  const o3 = row * 3;
+  const template = glDrawAliasFrame(paliashdr, pose2);
   if (template == null) return null;
-  const template1 = lerpdata.pose1 === lerpdata.pose2 ?
+  const template1 = pose1 === pose2 ?
     template :
-    glDrawAliasFrame(paliashdr, lerpdata.pose1);
+    glDrawAliasFrame(paliashdr, pose1);
   if (template1 == null) return null;
 
   const lheight = entity.origin[2] - lightspot[2];
@@ -1423,7 +1183,7 @@ export function glDrawAliasShadow(
   // Project vertices onto ground plane (same as C code)
   const srcPos = template.posAttr.array;
   const srcPos1 = template1.posAttr.array;
-  const blend = lerpdata.blend;
+  const blend = t.blend[row];
   for (let i = 0; i < template.vertexCount; i++) {
     // pose1 + ( pose2 - pose1 ) * blend; pose2 itself when not lerping
     const px = srcPos1[i * 3] + (srcPos[i * 3] - srcPos1[i * 3]) * blend;
@@ -1452,16 +1212,12 @@ export function glDrawAliasShadow(
   }
 
   // Apply same transform as entity (R_RotateForEntity equivalent)
-  shadowMesh.position.set(
-    lerpdata.origin[0],
-    lerpdata.origin[1],
-    lerpdata.origin[2],
-  );
+  shadowMesh.position.set(t.origin[o3], t.origin[o3 + 1], t.origin[o3 + 2]);
 
   {
-    const yaw = lerpdata.angles[1] * _DEG2RAD;
-    const pitch = -lerpdata.angles[0] * _DEG2RAD;
-    const roll = lerpdata.angles[2] * _DEG2RAD;
+    const yaw = t.angles[o3 + 1] * _DEG2RAD;
+    const pitch = -t.angles[o3] * _DEG2RAD;
+    const roll = t.angles[o3 + 2] * _DEG2RAD;
 
     _shadowMat.identity();
     _shadowRZ.makeRotationZ(yaw);

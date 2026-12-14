@@ -16,8 +16,7 @@ import {
   K_TAB,
   K_UPARROW,
 } from "../../../src/platform/key_codes.ts";
-import { type Edict, prGetString } from "../../../src/vm/progs.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import type { AgentServerEdict } from "./server_truth.ts";
 import type { Model } from "../../../src/sim/model/types.ts";
 import type { NavGraph } from "./walk_grid.ts";
 
@@ -294,14 +293,10 @@ export const BRUSH_KINDS: Record<string, string | undefined> = {
 };
 
 /** A brush entity's kind from server truth; undefined to skip it. */
-export function agentBrushKind(ed: Edict): string | undefined {
-  const name = prGetString(ed.v.classname);
+export function agentBrushKind(ed: AgentServerEdict): string | undefined {
   // A renamed secret door keeps its use function (doors.qc)
-  if (name === "door" && ed.v.use !== 0) {
-    const use = qcvm.prFunctions[ed.v.use]; // loaded with the server
-    if (prGetString(use.sName) === "fd_secret_use") return "secret_door";
-  }
-  return BRUSH_KINDS[name];
+  if (ed.secretDoor === true) return "secret_door";
+  return BRUSH_KINDS[ed.v.classname];
 }
 
 // Invisible triggers worth reporting from server truth

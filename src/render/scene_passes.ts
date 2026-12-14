@@ -69,7 +69,6 @@ import {
   vectorAdd,
   vectorCopy,
   vectorLength,
-  vectorNormalize,
   vectorSubtract,
 } from "../sim/mathlib.ts";
 import {
@@ -93,34 +92,10 @@ import {
   CONTENTS_SOLID,
   PLANE_ANYZ,
 } from "../sim/model/bspfile.ts";
-import {
-  EFLAGS_EXTERIORMODEL,
-  EFLAGS_VIEWMODEL,
-  ENTALPHA_ZERO,
-  entScaleDecode,
-  MAX_DLIGHTS,
-  PITCH,
-  ROLL,
-  YAW,
-} from "../sim/limits.ts";
+import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
-import {
-  mod_alias,
-  mod_brush,
-  MOD_NOSHADOW,
-  mod_sprite,
-  SPR_FACING_UPRIGHT,
-  SPR_ORIENTED,
-  SPR_SINGLE,
-  SPR_VP_PARALLEL,
-  SPR_VP_PARALLEL_ORIENTED,
-  SPR_VP_PARALLEL_UPRIGHT,
-} from "../sim/model/types.ts";
-import type {
-  MSprite,
-  MSpriteFrame,
-  MSpriteGroup,
-} from "../sim/model/types.ts";
+import {} from "../sim/model/types.ts";
+import type {} from "../sim/model/types.ts";
 import type { RenderFog } from "../platform/ports/render_port.ts";
 import type {
   CvarDesc,
@@ -162,7 +137,6 @@ import { rSetSkyMask, rTakeSkySeen } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
 import { _waterMeshesThisFrame } from "./surface_state.ts";
 import {
-  aliasLerpData,
   glDrawAliasShadow,
   rDrawAliasModel as rDrawAliasModelMesh,
 } from "./mesh.ts";
@@ -177,6 +151,23 @@ import {
 } from "./particles/points.ts";
 import { fxStep, rClearParticles, rSetParticleLimit } from "../fx/particles.ts";
 import { threeScene } from "./scene_tables.ts";
+import {
+  INSTANCE_ALIAS,
+  INSTANCE_BRUSH,
+  INSTANCE_DECAL,
+  INSTANCE_SHADOW,
+  INSTANCE_SKELETAL,
+  INSTANCE_SPRITE,
+  type InstanceTable,
+} from "../platform/ports/scene_port.ts";
+import {
+  instanceEntity,
+  instanceOwners,
+  instancesAddMirrorBody,
+  instancesAddViewModels,
+  instancesFillEntities,
+  instancesNewMap,
+} from "./frontend/instances.ts";
 import { rShowScriptParticles } from "./particles/script_draw.ts";
 import {
   r_part_beams,
@@ -197,8 +188,6 @@ import {
   glRegisterCullMaterial,
   glUpdateCull,
   r_clearcolor,
-  r_drawentities,
-  r_drawviewmodel,
   r_fullbright,
   r_mirroralpha,
   r_norefresh,
@@ -697,66 +686,25 @@ export function rClear(over = false, toTarget = false): void {
 
 // rDrawEntitiesOnList
 
-/** @see WinQuake/gl_rmain.c R_DrawEntitiesOnList */
+/**
+ * The front-end fills the instance table (instancesFillEntities: alias and
+ * brush entities in visedict order, then sprites) and this draws its rows.
+ * @see WinQuake/gl_rmain.c R_DrawEntitiesOnList
+ */
 export function rDrawEntitiesOnList(): void {
-  if (!r_drawentities.value) {
-    return;
-  }
-
-  const cl = rBound.rFrame;
-  if (cl === null) return;
-  const clVisedicts = cl.visedicts;
-  const clNumvisedicts = cl.numvisedicts;
-
-  // first pass: draw alias and brush models
-  for (let i = 0; i < clNumvisedicts; i++) {
-    const ent = clVisedicts[i];
-
-    if (!ent || !ent.model) {
-      continue;
-    }
-
-    // drawn with the weapon model (rDrawViewModel), or only in the player's
-    // own view from outside (never drawn: Icaro has no mirrors, and QSS draws
-    // them in the chase camera's only)
-    if ((ent.eflags & (EFLAGS_VIEWMODEL | EFLAGS_EXTERIORMODEL)) !== 0) {
-      continue;
-    }
-
-    // Ironwail R_SortEntities: entities at ENTALPHA_ZERO are not drawn
-    if (ent.alpha === ENTALPHA_ZERO) {
-      continue;
-    }
-
-    switch (ent.model.type) {
-      case mod_alias:
-        rDrawAliasModel(ent);
+  const t = threeScene.tables.instances;
+  instancesFillEntities(t, rBound.rFrame);
+  for (let row = 0; row < t.count; row++) {
+    switch (t.kind[row]) {
+      case INSTANCE_ALIAS:
+      case INSTANCE_SKELETAL:
+        rDrawAliasModel(t, row);
         break;
-
-      case mod_brush:
-        rDrawBrushModel(ent);
+      case INSTANCE_BRUSH:
+        rDrawBrushModel(instanceEntity(row));
         break;
-
-      default:
-        break;
-    }
-  }
-
-  // second pass: draw sprites separately because of alpha blending
-  for (let i = 0; i < clNumvisedicts; i++) {
-    const ent = clVisedicts[i];
-
-    if (!ent || !ent.model) {
-      continue;
-    }
-
-    if (ent.alpha === ENTALPHA_ZERO) {
-      continue;
-    }
-
-    switch (ent.model.type) {
-      case mod_sprite:
-        rDrawSpriteModel(ent);
+      case INSTANCE_SPRITE:
+        rDrawSpriteModel(t, row);
         break;
     }
   }
@@ -795,55 +743,26 @@ const _xrWeaponAlignQuat = new THREE.Quaternion().setFromRotationMatrix(
   ),
 );
 
-/** @see WinQuake/gl_rmain.c R_DrawViewModel */
+/**
+ * The front-end appends the weapon models' rows (instancesAddViewModels: a
+ * CSQC program's RF_VIEWMODEL entities, then cl.viewent when the client
+ * draws it); this draws them in front of the world.
+ * @see WinQuake/gl_rmain.c R_DrawViewModel
+ */
 export function rDrawViewModel(): void {
-  if (r_drawviewmodel.value === 0) {
-    return;
+  const t = threeScene.tables.instances;
+  const first = instancesAddViewModels(t, rBound.rFrame);
+  for (let row = first; row < t.count; row++) {
+    rDrawViewModelEntity(t, row);
   }
-
-  if (r_drawentities.value === 0) {
-    return;
-  }
-
-  const frame = rBound.rFrame;
-  if (frame === null) {
-    return;
-  }
-
-  // The weapon models of a CSQC program's scene (RF_VIEWMODEL); the program
-  // decides what it adds, so drawviewmodel (below) does not hide them
-  for (let i = 0; i < frame.numvisedicts; i++) {
-    const ent = frame.visedicts[i];
-    if (
-      ent !== null && ent.model !== null &&
-      (ent.eflags & EFLAGS_VIEWMODEL) !== 0
-    ) {
-      rDrawViewModelEntity(ent);
-    }
-  }
-
-  // Decision 7: the client decides (vRenderView: !chase_active, no
-  // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
-  if (frame.drawviewmodel === false) {
-    return;
-  }
-
-  const e = frame.viewent; // Ironwail R_DrawViewModel: &cl.viewent
-  if (e == null || e.model == null) {
-    return;
-  }
-  rDrawViewModelEntity(e);
 }
 
-// The weapon model e, in front of the world
-function rDrawViewModelEntity(e: RenderEntity): void {
-  // Ironwail r_alias.c R_DrawAliasModel: "if (entalpha == 0) return;"
-  if (e.alpha === ENTALPHA_ZERO) {
-    return;
-  }
+// The weapon model of row `row`, in front of the world
+function rDrawViewModelEntity(t: InstanceTable, row: number): void {
+  const e = instanceEntity(row);
 
   // Draw normally — stays in main scene with all lights
-  rDrawAliasModel(e);
+  rDrawAliasModel(t, row);
 
   const mesh = e._aliasMesh;
   if (mesh == null) {
@@ -925,7 +844,6 @@ function rDrawViewModelEntity(e: RenderEntity): void {
 // Track entity meshes currently in the scene for efficient add/remove
 const _entityMeshesInScene = new Set<THREE.Mesh>();
 const _entityMeshesThisFrame = new Set<THREE.Mesh>();
-const _entityMeshCacheOwners = new Set<RenderEntity>();
 
 function _disposeEntityGeometry(
   geometry: THREE.BufferGeometry | null | undefined,
@@ -1293,14 +1211,11 @@ export function rSetupAliasLighting(
 }
 
 /** @see WinQuake/gl_rmain.c R_DrawAliasModel */
-function rDrawAliasModel(e: RenderEntity): void {
-  if (!e || !e.model) return;
-  // the .mdl, or its MD5 replacement (r_enhancedmodels); C casts
-  // Mod_Extradata to aliashdr_t *
-  const paliashdr = e.model.cache ?
-    modEnhancedAliasHeader(e.model) as RenderAliasHeader | null :
-    null;
-  if (!paliashdr || (!paliashdr.posedata && !paliashdr.md5)) return;
+function rDrawAliasModel(t: InstanceTable, row: number): void {
+  const e = instanceEntity(row);
+  // the .mdl, or its MD5 replacement (r_enhancedmodels); the front-end wrote
+  // a row only for a header with something to draw
+  const paliashdr = modEnhancedAliasHeader(e.model!) as RenderAliasHeader;
 
   // get lighting information
   const shadedots = rSetupAliasLighting(e);
@@ -1324,6 +1239,8 @@ function rDrawAliasModel(e: RenderEntity): void {
   const mesh = rDrawAliasModelMesh(
     e,
     paliashdr,
+    t,
+    row,
     shadedots,
     shadecolor,
     _shadevector,
@@ -1331,7 +1248,6 @@ function rDrawAliasModel(e: RenderEntity): void {
   if (mesh != null) {
     rEntAlphaApplyMesh(e, mesh); //johnfitz -- entity alpha (gl_entalpha.ts)
     mesh._quakeOwner = e;
-    _entityMeshCacheOwners.add(e);
   }
   if (mesh && rState.scene) {
     if (!_entityMeshesInScene.has(mesh)) {
@@ -1343,22 +1259,21 @@ function rDrawAliasModel(e: RenderEntity): void {
   }
 
   // Draw shadow (Ported from WinQuake/gl_rmain.c:579-591)
+  // (r_shadows, not MOD_NOSHADOW, not the gun: the front-end's flag)
   if (
-    r_shadows.value !== 0 &&
-    (e.model!.flags & MOD_NOSHADOW) === 0 &&
-    (rBound.rFrame === null || e !== rBound.rFrame.viewent) &&
+    (t.flags[row] & INSTANCE_SHADOW) !== 0 &&
     mesh != null && rState.scene != null
   ) {
     const shadowMesh = glDrawAliasShadow(
       e,
       paliashdr,
-      aliasLerpData,
+      t,
+      row,
       lightspot,
       _shadevector,
     );
     if (shadowMesh != null) {
       shadowMesh._quakeOwner = e;
-      _entityMeshCacheOwners.add(e);
 
       if (!_entityMeshesInScene.has(shadowMesh)) {
         rState.scene.add(shadowMesh);
@@ -1382,50 +1297,6 @@ function rDrawBrushModel(e: RenderEntity): void {
 // rDrawSpriteModel
 // Ported from: WinQuake/gl_rmain.c
 
-/**
- * Ported from: WinQuake/gl_rmain.c:144-188
- * @see WinQuake/gl_rmain.c R_GetSpriteFrame
- */
-function rGetSpriteFrame(e: RenderEntity): MSpriteFrame {
-  // model is not null: R_DrawSpriteModel checks it; C reads cache.data as
-  // msprite_t *
-  const psprite = e.model!.cache.data as MSprite;
-  let frame = e.frame;
-
-  if (frame >= psprite.numframes || frame < 0) {
-    conPrintf("R_DrawSprite: no such frame " + frame + "\n");
-    frame = 0;
-  }
-
-  if (psprite.frames[frame].type === SPR_SINGLE) {
-    // C: frameptr is an mspriteframe_t * for a single frame
-    return psprite.frames[frame].frameptr as MSpriteFrame;
-  } else {
-    // C casts frameptr to mspritegroup_t *
-    const pspritegroup = psprite.frames[frame].frameptr as MSpriteGroup;
-    // intervals is not null: modLoadSpriteGroup fills it
-    const pintervals = pspritegroup.intervals!;
-    const numframes = pspritegroup.numframes;
-    const fullinterval = pintervals[numframes - 1];
-
-    const time = (rBound.rFrame !== null ? rBound.rFrame.time : 0) +
-      e.syncbase;
-
-    // when loading in modLoadSpriteGroup, we guaranteed all interval values
-    // are positive, so we don't have to worry about division by 0
-    const targettime = time - ((time / fullinterval) | 0) * fullinterval;
-
-    let i;
-    for (i = 0; i < (numframes - 1); i++) {
-      if (pintervals[i] > targettime) {
-        break;
-      }
-    }
-
-    return pspritegroup.frames[i];
-  }
-}
-
 // Sprite material caches: texture -> material. Decals (SPR_ORIENTED) get
 // their own materials with a polygon offset.
 const _spriteMaterialCache = new Map<QuakeTexture, MeshBasicNodeMaterial>();
@@ -1433,94 +1304,6 @@ const _spriteDecalMaterialCache = new Map<
   QuakeTexture,
   MeshBasicNodeMaterial
 >();
-// Scratch axes for rSpriteAxes
-const _spriteVForward = new Float32Array(3);
-const _spriteVRight = new Float32Array(3);
-const _spriteVUp = new Float32Array(3);
-
-/**
- * Sets up and right for a sprite of the given type and returns true, or
- * returns false if the sprite isn't drawn this frame.
- *
- * id's GLQuake R_DrawSpriteModel handles only SPR_ORIENTED and draws every
- * other type parallel to the view plane. The five types below are id's own,
- * from WinQuake/r_sprite.c R_DrawSprite (the software renderer), which
- * QuakeSpasm and Ironwail also port. Like the software renderer, the two
- * upright types aren't drawn when the view is within 1 degree of straight up
- * or down. Deliberate deviation: an unknown type is skipped, as in QuakeSpasm,
- * rather than a sysError.
- */
-export function rSpriteAxes(
-  type: number,
-  e: Entity,
-  up: Float32Array,
-  right: Float32Array,
-): boolean {
-  switch (type) {
-    case SPR_FACING_UPRIGHT: {
-      // vup straight up in worldspace, vright perpendicular to the
-      // line from the viewer to the sprite
-      const tvec = _spriteVForward;
-      vectorSubtract(e.origin, rOrigin, tvec);
-      vectorNormalize(tvec);
-      const dot = tvec[2];
-      if ((dot > 0.999848) || (dot < -0.999848)) { // cos(1 degree) = 0.999848
-        return false;
-      }
-      up[0] = 0;
-      up[1] = 0;
-      up[2] = 1;
-      right[0] = tvec[1];
-      right[1] = -tvec[0];
-      right[2] = 0;
-      vectorNormalize(right);
-      return true;
-    }
-
-    case SPR_VP_PARALLEL:
-      vectorCopy(vup, up);
-      vectorCopy(vright, right);
-      return true;
-
-    case SPR_VP_PARALLEL_UPRIGHT: {
-      // vup straight up in worldspace, vright parallel to the viewplane
-      const dot = vpn[2];
-      if ((dot > 0.999848) || (dot < -0.999848)) { // cos(1 degree) = 0.999848
-        return false;
-      }
-      up[0] = 0;
-      up[1] = 0;
-      up[2] = 1;
-      right[0] = vpn[1];
-      right[1] = -vpn[0];
-      right[2] = 0;
-      vectorNormalize(right);
-      return true;
-    }
-
-    case SPR_ORIENTED:
-      // the sprite's world orientation (bullet marks on walls)
-      angleVectors(e.angles, _spriteVForward, right, up);
-      return true;
-
-    case SPR_VP_PARALLEL_ORIENTED: {
-      // parallel to the viewplane, rotated by the entity's roll
-      const angle = e.angles[2] * (M_PI * 2 / 360); // ROLL
-      const sr = Math.sin(angle);
-      const cr = Math.cos(angle);
-      for (let i = 0; i < 3; i++) {
-        right[i] = vright[i] * cr + vup[i] * sr;
-        up[i] = vright[i] * -sr + vup[i] * cr;
-      }
-
-      return true;
-    }
-
-    default:
-      return false;
-  }
-}
-
 export function rSpriteMaterial(
   texture: QuakeTexture,
   decal: boolean,
@@ -1535,27 +1318,21 @@ export function rSpriteMaterial(
   return material;
 }
 
-/** @see WinQuake/gl_rmain.c R_DrawSpriteModel */
-function rDrawSpriteModel(e: RenderEntity): void {
-  if (e == null || e.model == null) return;
-  // C reads cache.data as msprite_t *
-  const psprite = e.model.cache ? e.model.cache.data as MSprite | null : null;
-  if (
-    psprite == null || psprite.frames == null || psprite.frames.length === 0
-  ) return;
-
-  const frame = rGetSpriteFrame(e);
-  if (frame == null) return;
-
+/**
+ * A sprite row: the front-end picked the frame (R_GetSpriteFrame) and its
+ * axes (spriteAxes).
+ * @see WinQuake/gl_rmain.c R_DrawSpriteModel
+ */
+function rDrawSpriteModel(t: InstanceTable, row: number): void {
   // glTextureNum is -1 until modLoadSpriteFrame loads it
-  const texture = rTexture(frame.glTextureNum);
+  const texture = rTexture(t.skin[row]);
   if (texture === null) return;
+  const e = instanceEntity(row);
 
-  if (rSpriteAxes(psprite.type, e, _spriteVUp, _spriteVRight) === false) {
-    return;
-  }
-
-  const material = rSpriteMaterial(texture, psprite.type === SPR_ORIENTED);
+  const material = rSpriteMaterial(
+    texture,
+    (t.flags[row] & INSTANCE_DECAL) !== 0,
+  );
 
   // Get or create cached geometry for this entity
   let mesh = e._spriteMesh;
@@ -1583,24 +1360,23 @@ function rDrawSpriteModel(e: RenderEntity): void {
   }
 
   mesh._quakeOwner = e;
-  _entityMeshCacheOwners.add(e);
 
   // Update billboard vertex positions every frame
   const posAttr = mesh.geometry.attributes.position;
   positions = posAttr.array;
 
-  const ox = e.origin[0];
-  const oy = e.origin[1];
-  const oz = e.origin[2];
+  const o3 = row * 3;
+  const ox = t.origin[o3];
+  const oy = t.origin[o3 + 1];
+  const oz = t.origin[o3 + 2];
 
-  const ux = _spriteVUp[0], uy = _spriteVUp[1], uz = _spriteVUp[2];
-  const rx = _spriteVRight[0],
-    ry = _spriteVRight[1],
-    rz = _spriteVRight[2];
+  const ux = t.up[o3], uy = t.up[o3 + 1], uz = t.up[o3 + 2];
+  const rx = t.right[o3], ry = t.right[o3 + 1], rz = t.right[o3 + 2];
   // QuakeSpasm r_sprite.c: the frame's edges times ENTSCALE_DECODE(e->scale)
-  const scale = entScaleDecode(e.scale);
-  const l = frame.left * scale, r = frame.right * scale;
-  const u = frame.up * scale, d = frame.down * scale;
+  const scale = t.scale[row];
+  const x4 = row * 4;
+  const l = t.extents[x4] * scale, r = t.extents[x4 + 1] * scale;
+  const u = t.extents[x4 + 2] * scale, d = t.extents[x4 + 3] * scale;
 
   positions[0] = ox + ux * d + rx * l;
   positions[1] = oy + uy * d + ry * l;
@@ -2133,18 +1909,15 @@ function rMirror() {
   // chase camera has already drawn it this frame. It is drawn at the view
   // entity's origin, the server's (clLinkPlayers): with client prediction
   // the reflection trails the predicted camera by about one round trip.
-  const ent: RenderEntity | null = cl != null && clEntities != null ?
-    clEntities[cl.viewentity] :
-    null;
+  // The front-end appends its row (instancesAddMirrorBody), unless the view
+  // already has one.
+  const t = threeScene.tables.instances;
+  const row = instancesAddMirrorBody(t, cl, clEntities);
   let playerMesh = null;
   let shadowMesh = null;
-  if (
-    r_drawentities.value && ent != null && ent.model != null &&
-    ent.model.type === mod_alias &&
-    (ent._aliasMesh == null ||
-      _entityMeshesThisFrame.has(ent._aliasMesh) === false)
-  ) {
-    rDrawAliasModel(ent);
+  if (row >= 0) {
+    const ent = instanceEntity(row);
+    rDrawAliasModel(t, row);
     playerMesh = ent._aliasMesh;
     shadowMesh = ent._aliasShadowMesh;
   }
@@ -2266,10 +2039,12 @@ export function rNewMap(): void {
   // owner-side caches as well as the scene tracking sets.
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
-  for (const owner of _entityMeshCacheOwners) {
-    _clearEntityMeshCache(owner, geometries, materials);
+  // every entity drawn this map has a render key (frontend/instances.ts)
+  const owners = instanceOwners();
+  for (let i = 0; i < owners.length; i++) {
+    _clearEntityMeshCache(owners[i], geometries, materials);
   }
-  _entityMeshCacheOwners.clear();
+  instancesNewMap();
 
   if (clEntities != null) {
     for (let i = 0; i < clEntities.length; i++) {
