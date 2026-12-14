@@ -98,6 +98,27 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
   }
 });
 
+Deno.test("CL_ClearState clears the custom stats a new map sends again", () => {
+  // the //st and //sts stats (stufftext.ts); custom_stats_test sends them again
+  const unbind = TC_BindClientHost();
+  try {
+    cl.stats[32] = 12;
+    cl.statsf[32] = 12.5;
+    cl.statsf[255] = -2.5;
+    cl.statss[50] = "say 'hi'";
+    cl.statss[255] = "x";
+
+    clClearState();
+    assertEqual(cl.stats[32], 0, "integer stat");
+    assertEqual(cl.statsf[32], 0, "float stat");
+    assertEqual(cl.statsf[255], 0, "last float stat");
+    assertEqual(cl.statss[50], "", "string stat");
+    assertEqual(cl.statss[255], "", "last string stat");
+  } finally {
+    unbind();
+  }
+});
+
 Deno.test("client initialization registers all demo commands", () => {
   cmd.cbufInit();
   cmd.cmdInit();
