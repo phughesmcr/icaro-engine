@@ -2,8 +2,12 @@
 // svc_stufftext: whole lines to the command buffer, and Ironwail's stat lines.
 
 import { MAX_CL_STATS } from "../../../sim/engine_defs.ts";
-import { cbufAddServerText, cbufAddText } from "../../../console/cmd.ts";
-import { cmdAliasExists, cmdFindCommand } from "../../../console/cmd.ts";
+import {
+  cbufAddServerText,
+  cbufAddText,
+  cmdAliasExists,
+  cmdFindCommand,
+} from "../../../console/cmd.ts";
 import { cvarFindVar } from "../../../console/cvar.ts";
 import { cl, cls } from "../../session.ts";
 import { clientHostCalls } from "../../host_calls.ts";

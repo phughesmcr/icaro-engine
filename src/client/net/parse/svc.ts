@@ -2,11 +2,11 @@
 // The svc handlers of the NetQuake, FitzQuake, RMQ and Icaro protocols.
 
 import { clEntityNum, clTranslatePlayerSkin } from "../../slots.ts";
-import { MAX_PARTICLETYPES } from "../../../sim/engine_defs.ts";
 import {
   MAX_CL_STATS,
   MAX_EDICTS,
   MAX_MODELS,
+  MAX_PARTICLETYPES,
   MAX_SCOREBOARDNAME,
   MAX_SOUNDS,
   MAX_STYLESTRING,

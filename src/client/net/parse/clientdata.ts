@@ -1,9 +1,9 @@
 // Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c
 // svc_clientdata, QuakeWorld playerinfo and move acknowledgements.
 
-import { LERP_RESETANIM } from "../../../sim/engine_defs.ts";
 import {
   ENTALPHA_DEFAULT,
+  LERP_RESETANIM,
   STAT_ACTIVEWEAPON,
   STAT_AMMO,
   STAT_ARMOR,
