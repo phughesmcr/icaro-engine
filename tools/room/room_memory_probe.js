@@ -71,7 +71,7 @@ const { modSetLoadClientAssets } = await import(
 const { modInit, rInitTextures } = await import(
   "../../src/sim/model/load.ts"
 );
-const { netInit } = await import("../../src/net/net_main.ts");
+const { netInit } = await import("../../src/net/driver.ts");
 sample("engine modules imported");
 
 const quiet = console.log;

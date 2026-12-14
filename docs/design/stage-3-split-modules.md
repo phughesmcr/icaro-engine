@@ -149,6 +149,11 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   `_netIsWebSocketURL`) came out with `net/rooms` (the lobby row and lines
   1096-1108), because `rooms` can't import `net_main` without a cycle. PR 9
   splits the rest.
+- As built in PR 9: `net/fake_link` (lines 259-457), `net/commands` (the cvars
+  aside, lines 579-791, and `net_stats`), `net/dial` (connect state, connect and
+  fallback) and `net/driver` (send, receive, close, init, shutdown, poll).
+  `netConnectionDead` went to `net/transports`: `fake_link` and `driver` both
+  call it.
 
 ### `host_frame`
 

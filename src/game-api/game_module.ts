@@ -146,7 +146,7 @@ export type ClientPic = GLPic | null;
 /**
  * What the engine gives a game's client half: the renderer, the 2D draw
  * functions (draw.ts), the menu sounds, pointer lock and the lobby
- * (net_main.ts). The client state (cl, cls), the local server's (sv, svs),
+ * (net/rooms.ts). The client state (cl, cls), the local server's (sv, svs),
  * the screen and the timing are engine modules a game imports.
  */
 export interface ClientServices {

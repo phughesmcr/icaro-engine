@@ -50,7 +50,7 @@ import {
   netQuietConnect,
   netSetTransportUnreachable,
   netWebSocketFallbackAvailable,
-} from "../net/net_main.ts";
+} from "../net/dial.ts";
 import { comSetHostError, szClear, szWrite } from "../net/sizebuf.ts";
 import { netFreeQSocket, netNewQSocket } from "../net/socket_pool.ts";
 import {

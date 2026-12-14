@@ -13,7 +13,7 @@ const server = await import("../../../../apps/room-server/websocket_server.ts");
 const client = await import(
   "../../../../src/platform/browser/net/websocket.ts"
 );
-const netMain = await import("../../../../src/net/net_main.ts");
+const netMain = await import("../../../../src/net/driver.ts");
 const {
   netSetTurnstileTokenSource,
   netCreateRoom,

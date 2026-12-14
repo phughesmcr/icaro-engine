@@ -221,7 +221,7 @@ import {
   netSendMessage,
   netSendToAll,
   netSendUnreliableMessage,
-} from "../net/net_main.ts";
+} from "../net/driver.ts";
 import { netState } from "../net/globals.ts";
 import {
   svClearDatagramMarks,

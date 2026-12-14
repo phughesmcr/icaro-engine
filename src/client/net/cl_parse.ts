@@ -340,7 +340,7 @@ import {
 import { localServer } from "../../host/local_server.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 import { netIsLocalClientSocket } from "../../net/transports.ts";
-import { netSendMessage } from "../../net/net_main.ts";
+import { netSendMessage } from "../../net/driver.ts";
 import {
   netDiagChoked,
   netDiagClearWindow,

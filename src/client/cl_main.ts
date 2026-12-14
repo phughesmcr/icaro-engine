@@ -15,13 +15,15 @@ import { msgWriteByte, msgWriteString } from "../net/msg_io.ts";
 import { szAlloc, szClear } from "../net/sizebuf.ts";
 import {
   netAbortConnect,
+  netConnect,
+  netSetQuietConnect,
+} from "../net/dial.ts";
+import {
   netCanSendMessage,
   netClose,
-  netConnect,
   netSendMessage,
   netSendUnreliableMessage,
-  netSetQuietConnect,
-} from "../net/net_main.ts";
+} from "../net/driver.ts";
 import type { NetSocket } from "../net/socket.ts";
 import { comErrorMessage } from "../fs/pak_format.ts";
 import {

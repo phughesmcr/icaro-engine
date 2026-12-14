@@ -10,7 +10,8 @@ import { keyState } from "../../../../src/console/keys/key_state.ts"; // Lobby s
 await import("../../../../src/render/world_surfaces.ts");
 
 const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
-const netMain = await import("../../../../src/net/net_main.ts");
+const { netSetQuietConnect } = await import("../../../../src/net/dial.ts");
+const { netGetMessage } = await import("../../../../src/net/driver.ts");
 const { netLobbyJoinURL } = await import("../../../../src/net/rooms.ts");
 const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
@@ -149,7 +150,7 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
   FakeRTCPeerConnection.instances.length = 0;
 
   const lobbyServer = makeLobbyServer(turnstile, iceServers);
-  rtcLobbyInit(() => LOBBY_URL, () => true); // net_main.ts passes its "listening"
+  rtcLobbyInit(() => LOBBY_URL, () => true); // net/driver.ts passes its "listening"
   cvarSet("noexit", "0");
   cvarSet("samelevel", "0");
 
@@ -204,9 +205,9 @@ function makeReconnect() {
   const env = { timers: [], nextId: 1, giveUps: [], socks: [] };
   clr.clrInit({
     connect: async (host) => {
-      netMain.netSetQuietConnect(true);
+      netSetQuietConnect(true);
       const pending = rtc.rtcConnect(host); // reads the flag at once
-      netMain.netSetQuietConnect(false);
+      netSetQuietConnect(false);
       const sock = await pending;
       if (sock !== null) env.socks.push(sock);
       return sock !== null;
@@ -244,7 +245,7 @@ async function joinerLosesConnection(sock) {
     "the joiner sees the drop",
   );
   net.netDrivers[1].qGetMessage = rtc.rtcQGetMessage;
-  assertEqual(netMain.netGetMessage(sock), -1, "the read fails");
+  assertEqual(netGetMessage(sock), -1, "the read fails");
   assertEqual(sock.lost, true, "flagged lost, not a deliberate disconnect");
   rtc.rtcClose(sock);
   net_qsocket.netFreeQSocket(sock);

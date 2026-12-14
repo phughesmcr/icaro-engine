@@ -309,7 +309,7 @@ function initMenu() {
     common.comInit(); // registered cvar, read by the episode list
     keys.keyInit();
     menu.mInit();
-    // The lobby helpers net_main.ts injects, as they behave over WebTransport
+    // The lobby helpers net/rooms.ts injects, as they behave over WebTransport
     TC_BindClient({
       netCreateRoom: fakeCreateRoom,
       netMultiplayerAvailable: () => true,

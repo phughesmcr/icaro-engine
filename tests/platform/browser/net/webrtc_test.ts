@@ -13,7 +13,7 @@ await import("../../../../src/render/world_surfaces.ts");
 
 const { watchConnectFailure } = await import("../../../support/net_failure.ts");
 const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
-const netMain = await import("../../../../src/net/net_main.ts");
+const netMain = await import("../../../../src/net/dial.ts");
 const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
   "../../../../apps/web/src/net_browser.ts"

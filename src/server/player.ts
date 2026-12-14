@@ -20,7 +20,7 @@ import {
   cmdExecuteString,
 } from "../console/cmd.ts";
 import { srcClient } from "../console/cmd_state.ts";
-import { netGetMessage } from "../net/net_main.ts";
+import { netGetMessage } from "../net/driver.ts";
 import { vCalcRoll as _vCalcRoll } from "../sim/view_roll.ts";
 import {
   nqAccelerate,

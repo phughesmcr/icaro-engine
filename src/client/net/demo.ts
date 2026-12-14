@@ -43,7 +43,7 @@ import {
   ca_disconnected,
   SIGNONS,
 } from "../../host/client_port.ts";
-import { netGetMessage } from "../../net/net_main.ts";
+import { netGetMessage } from "../../net/driver.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import { udKeepDemo } from "../../platform/ports/userdata_port.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
