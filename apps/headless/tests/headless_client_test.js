@@ -14,6 +14,8 @@ import { fixedGame } from "../../../src/games/client_registry.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import { localServer } from "../../../src/host/local_server.ts";
+import { hostFrameStep } from "../../../src/host/frame.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { nextTask } from "../../../tests/support/worker_frames.ts";
 import { cbufAddText, cmdExists } from "../../../src/console/cmd.ts";
 import { key_game } from "../../../src/platform/key_codes.ts";
@@ -167,11 +169,29 @@ Deno.test("headless: map start signs a loopback client on", async () => {
   );
 });
 
+/**
+ * Runs count lockstep frames (hostFrameStep): each runs the Worker's tick and
+ * reads its reply, so the server's clock keeps step with the frames. Returns
+ * how many frames ran.
+ */
+async function lockstepFrames(count) {
+  let ran = 0;
+  for (let i = 0; i < count; i++) {
+    const before = hostTiming.hostFramecount;
+    await hostFrameStep(HEADLESS_FRAMETIME, serverWorker.step);
+    if (hostTiming.hostFramecount !== before) ran++;
+    await nextTask();
+  }
+  return ran;
+}
+
 Deno.test("headless: frames advance client time, stats and entities", async () => {
+  // the free-running frames before may leave a tick or its reply in flight
+  await lockstepFrames(1);
   const cltime = cl.time;
   const svtime = await serverWorker.probe("time");
 
-  const ran = await stepFrames(720);
+  const ran = await lockstepFrames(720);
 
   assert(ran === 720, ran + " of 720 frames ran");
   const expected = 720 * HEADLESS_FRAMETIME;
