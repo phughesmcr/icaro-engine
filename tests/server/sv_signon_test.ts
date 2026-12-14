@@ -29,7 +29,7 @@ import {
   SIGNON_SIZE,
   svReserveSignonSpace,
 } from "../../src/server/signon_buffer.ts";
-import { svCheckMovevars, svSendServerinfo } from "../../src/server/sv_main.ts";
+import { svCheckMovevars, svSendServerinfo } from "../../src/server/signon.ts";
 import { svSendClientMessages } from "../../src/server/datagram.ts";
 import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
 import {

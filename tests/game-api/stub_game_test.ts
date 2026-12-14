@@ -38,7 +38,8 @@ import {
   svClearDatagram,
   svSendClientMessages,
 } from "../../src/server/datagram.ts";
-import { svInit, svSpawnServer } from "../../src/server/sv_main.ts";
+import { svInit } from "../../src/server/server_init.ts";
+import { svSpawnServer } from "../../src/server/spawn.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
@@ -380,7 +381,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
   for (
     const f of [
       "src/host/startup.ts",
-      "src/server/sv_main.ts",
+      "src/server/spawn.ts",
       "tests/support/test_data.ts",
       "src/fs/game_files.ts",
       "src/platform/deno/game_data.ts",

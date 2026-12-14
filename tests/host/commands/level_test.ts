@@ -14,7 +14,8 @@ const cmd_state = await import("../../../src/console/cmd_state.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { gameClientState } = await import("../../../src/host/game_client.ts");
 const pr_edict = await import("../../../src/vm/edict.ts");
-const sv_main = await import("../../../src/server/sv_main.ts");
+const server_init = await import("../../../src/server/server_init.ts");
+const spawn = await import("../../../src/server/spawn.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
@@ -60,7 +61,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit(null);
+      server_init.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });
     client.cls.state = client_host.ca_connected;
@@ -68,7 +69,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     gameClientState.client = {
       beginLoadingPlaque: () => plaques.push(client.cls.signon),
     };
-    output(() => sv_main.svSpawnServer("start"));
+    output(() => spawn.svSpawnServer("start"));
     assertEqual(JSON.stringify(plaques), "[4]", "asked during the spawn");
   } finally {
     gameClientState.client = oldClient;

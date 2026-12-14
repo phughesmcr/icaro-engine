@@ -20,7 +20,7 @@ const cvar_ns = await import("../../../src/console/cvar.ts");
 const { hostShutdownServer } = await import("../../../src/host/abort.ts");
 const pr_edict = await import("../../../src/vm/edict.ts");
 const progs = await import("../../../src/vm/progs.ts");
-const sv_main = await import("../../../src/server/sv_main.ts");
+const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const server = await import("../../../src/server/state.ts");
 const rules = await import("../../../src/sim/rules_cvars.ts");
@@ -81,7 +81,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit(null);
+      server_init.svInit(null);
       cmd.cmdExecuteString("map start.bsp", cmd_state.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start.bsp ran");
@@ -197,7 +197,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit(null);
+      server_init.svInit(null);
     });
     for (
       const [label, text] of [
@@ -322,7 +322,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit(null);
+      server_init.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });
     // control: the load spawns the same map, which has more edicts than the

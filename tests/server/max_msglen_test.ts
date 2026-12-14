@@ -16,7 +16,7 @@ import { contentGame } from "../../src/games/client_registry.ts";
 import { cls } from "../../src/client/session.ts";
 import { SIGNONS } from "../../src/host/client_port.ts";
 import { sv, svs } from "../../src/server/state.ts";
-import { svSendServerinfo } from "../../src/server/sv_main.ts";
+import { svSendServerinfo } from "../../src/server/signon.ts";
 import { cbufAddText, cmdExecuteString } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
 import { comAddPack } from "../../src/fs/game_files.ts";
