@@ -155,9 +155,10 @@ function signOn(client) {
  * a fake driver in the last slot hands client slot the messages queued
  * (clc_move unreliable, the rest reliable), and keeps what the server sends
  * it, reliable and unreliable, as bytes. connect() opens its socket and
- * connects it as svCheckForNewClients does; the first connect() also signs
- * it on as a client does (prespawn, spawn, begin), so QuakeC puts its player
- * in the world. signon() signs it on again after a level change. restore() puts back the
+ * connects it as svCheckForNewClients does; the first connect() (or
+ * connect(true)) also signs it on as a client does (prespawn, spawn, begin),
+ * so QuakeC puts its player in the world. signon() signs it on again after a
+ * level change. restore() puts back the
  * driver and the slot's connection.
  */
 export async function serverPeer(address, slot = 0) {
@@ -208,7 +209,7 @@ export async function serverPeer(address, slot = 0) {
     client,
     reliable,
     unreliable,
-    connect() {
+    connect(signs = signedOn === false) {
       // svDropClient closes it
       const sock = openSocket({
         driver,
@@ -220,7 +221,7 @@ export async function serverPeer(address, slot = 0) {
       svConnectClient(slot);
       // the first signs it on; later ones keep that player, spawned, as
       // the headless host's loopback player did
-      if (signedOn === false) {
+      if (signs === true) {
         signon();
         signedOn = true;
       } else {

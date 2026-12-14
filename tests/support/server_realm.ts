@@ -80,10 +80,14 @@ let booted = null;
 
 /**
  * Boots the server once for this file, on the base pak with argv (comArgv
- * after "quake", e.g. ["-listen", "4"]), and spawns map if given. Returns
+ * after "quake", e.g. ["-listen", "4"]), and spawns map if given. With
+ * levelCommands it also has the page's map, changelevel, restart, save and
+ * load (addLevelCommands). Returns
  * the game module, frame and step.
  */
-export async function serverRealm({ argv = [], map = null } = {}) {
+export async function serverRealm(
+  { argv = [], map = null, levelCommands = false } = {},
+) {
   if (booted !== null) throw new Error("serverRealm: already booted");
   const args = ["quake", ...argv];
   comSetContent(gameContent);
@@ -102,6 +106,7 @@ export async function serverRealm({ argv = [], map = null } = {}) {
   comInit();
   svInitCommands();
   svInitClientCommands(game);
+  if (levelCommands === true) await addLevelCommands();
   for (const v of HOST_CVARS) {
     if (cvarFindVar(v.name) === null) cvarRegisterVariable(v);
   }
@@ -158,4 +163,21 @@ export function changeLevel(map) {
   if (sv.active !== true || sv.name !== map) {
     throw new Error("serverRealm: " + map + " didn't spawn");
   }
+}
+
+/**
+ * The page's map, changelevel, restart, save and load, in the page
+ * registrar's order, as the server Worker has them (hostInitCommands, with no
+ * client): for the tests of what they queue and run, such as autosave and
+ * autoload. None of them reaches the client.
+ */
+async function addLevelCommands() {
+  const { cmdAddCommand } = await import("../../src/console/cmd.ts");
+  const level = await import("../../src/host/commands/level.ts");
+  const save = await import("../../src/host/commands/save.ts");
+  cmdAddCommand("map", level.hostMapF);
+  cmdAddCommand("changelevel", level.hostChangelevelF);
+  cmdAddCommand("restart", level.hostRestartF);
+  cmdAddCommand("save", save.hostSavegameF);
+  cmdAddCommand("load", save.hostLoadgameF);
 }
