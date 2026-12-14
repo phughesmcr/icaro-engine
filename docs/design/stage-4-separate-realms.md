@@ -78,7 +78,7 @@ The rest [code]:
 | `src/client/predict/prediction.ts:1984` `clServerInStep` | `active && (sv.active \|\| maxClients === 1)` | `active && maxClients === 1` |
 | `src/client/view/view.ts:380` (`hostState.noclipAnglehack`); `src/platform/browser/web_input.ts:2449` (`inputPort.noclipAngleHack()`, which `view.ts:1182` fills from the same field) | a flag the server writes | a `status` field; the Worker doesn't send it today |
 | `src/sim/model/bsp_external.ts:326` `isServerWorld` | `bspExternalDeps.sv.name`: external `.vis` | `localServer().name`; a page in Worker mode never applies it today |
-| `src/render/debug_view.ts:319` (`r_showbboxes`) | edicts, models, fat PVS through `DebugServerView` | a `boxes` message; it draws nothing in Worker mode today |
+| `src/render/debug_view.ts:319` (`r_showbboxes`) | edicts, models, fat PVS through `DebugServerView` | a `boxes` message (`src/host/debug_boxes.ts`) |
 | `viewmodel`, `viewframe`, `viewnext`, `viewprev` (`src/host/commands/model_viewer.ts`) | server edicts and the client's model list | forwarded, with the model swap on the page; "No viewthing on map" today |
 | `src/host/commands/demo_loop.ts` (`startdemos`) | `sv.active` | `localServer().active` |
 | `src/platform/browser/host_hidden.ts:386` | `svs.clients` | the Worker's `tell`, already wired; the in-thread branch goes |
