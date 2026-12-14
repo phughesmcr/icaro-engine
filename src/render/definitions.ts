@@ -49,32 +49,11 @@ export {
 // src/render/. Every field is optional: a plain Entity assigns to them.
 declare module "../platform/ports/render_port.ts" {
   /**
-   * The per-entity meshes, geometry and materials the renderer caches on an
-   * Entity (mesh.ts, scene_passes.ts, brush_draw.ts, entity_alpha.ts).
-   * _clearEntityMeshCache (scene_passes.ts) resets them.
+   * The brush groups and the alpha state the renderer still caches on an
+   * Entity (brush_draw.ts, entity_alpha.ts). An alias or sprite entity's
+   * meshes and materials are in its render key's record (draw_cache.ts).
    */
   interface EntitySlots {
-    // mesh.ts rDrawAliasModel
-    _aliasMesh?:
-      | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
-      | null;
-    _aliasGeo?: THREE.BufferGeometry | null;
-    _aliasColorArray?: Float32Array | null;
-    _aliasPaliashdr?: AliasHdr | null;
-    _aliasPosenum?: number;
-    _aliasPose1?: number;
-    _aliasLerpMaterial?: AliasMaterial | null;
-    _playerMaterial?: AliasMaterial | null;
-    _playerSkinTexture?: QuakeTexture | null;
-    // mesh.ts glDrawAliasShadow
-    _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
-    _aliasShadowGeo?: THREE.BufferGeometry | null;
-    _aliasShadowPosArray?: Float32Array | null;
-    _aliasShadowVertCount?: number;
-    // scene_passes.ts rDrawViewModel: base material to its depth-hacked clone
-    _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
-    // scene_passes.ts rDrawSpriteModel
-    _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
     // brush_draw.ts rDrawBrushModel
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
     _brushGroupFrame?: number;

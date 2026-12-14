@@ -8,6 +8,10 @@ import { rState } from "../../src/render/render_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
+const { drawCache, drawCachePeek } = await import(
+  "../../src/render/draw_cache.ts"
+);
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 const { rTextureAdd, rTextureDispose } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -158,7 +162,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
   }
 });
 
-Deno.test("map teardown clears persistent entity mesh caches", () => {
+Deno.test("map teardown disposes every render key's draw cache", () => {
   const rendererState = captureRendererState();
   const entity = clStaticEntities[0];
   const oldDescriptors = Object.getOwnPropertyDescriptors(entity);
@@ -209,19 +213,21 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
   };
 
   try {
-    entity._spriteMesh = spriteMesh;
-    entity._aliasMesh = aliasMesh;
-    entity._aliasGeo = aliasGeometry;
-    entity._aliasColorArray = new Float32Array(3);
-    entity._aliasPaliashdr = {};
-    entity._aliasPosenum = 7;
-    entity._aliasShadowMesh = shadowMesh;
-    entity._aliasShadowGeo = shadowGeometry;
-    entity._aliasShadowPosArray = new Float32Array(3);
-    entity._aliasShadowVertCount = 1;
-    entity._viewmodelMaterials = new Map([[{}, viewmodelMaterial]]);
-    entity._playerMaterial = playerMaterial;
-    entity._playerSkinTexture = {};
+    // a static entity keeps its identity across maps (clClearState)
+    const key = instanceKey(entity);
+    const cache = drawCache(key);
+    cache.spriteMesh = spriteMesh;
+    cache.aliasMesh = aliasMesh;
+    cache.aliasGeo = aliasGeometry;
+    cache.aliasPaliashdr = {};
+    cache.aliasPosenum = 7;
+    cache.aliasShadowMesh = shadowMesh;
+    cache.aliasShadowGeo = shadowGeometry;
+    cache.aliasShadowPosArray = new Float32Array(3);
+    cache.aliasShadowVertCount = 1;
+    cache.viewmodelMaterials = new Map([[{}, viewmodelMaterial]]);
+    cache.playerMaterial = playerMaterial;
+    cache.playerSkinTexture = {};
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
@@ -232,19 +238,13 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
     for (const [name, count] of detachCounts) {
       assertEqual(count, 1, `${name} detach`);
     }
-    assertEqual(entity._spriteMesh, null, "sprite mesh cache");
-    assertEqual(entity._aliasMesh, null, "alias mesh cache");
-    assertEqual(entity._aliasGeo, null, "alias geometry cache");
-    assertEqual(entity._aliasColorArray, null, "alias color cache");
-    assertEqual(entity._aliasPaliashdr, null, "alias header cache");
-    assertEqual(entity._aliasPosenum, undefined, "alias pose cache");
-    assertEqual(entity._aliasShadowMesh, null, "shadow mesh cache");
-    assertEqual(entity._aliasShadowGeo, null, "shadow geometry cache");
-    assertEqual(entity._aliasShadowPosArray, null, "shadow position cache");
-    assertEqual(entity._aliasShadowVertCount, undefined, "shadow count cache");
-    assertEqual(entity._viewmodelMaterials, null, "viewmodel material cache");
-    assertEqual(entity._playerMaterial, null, "player material cache");
-    assertEqual(entity._playerSkinTexture, null, "player skin cache");
+    assertEqual(drawCachePeek(key), null, "the record goes");
+    assertEqual(entity.renderKey, 0, "and the key");
+    assertEqual(
+      drawCache(instanceKey(entity)) !== cache,
+      true,
+      "the key's next record is a new one",
+    );
 
     gl_rmain.rNewMap();
     for (const [name, count] of disposalCounts) {
@@ -310,8 +310,9 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     clVisedicts[0] = entity;
     clState.clNumvisedicts = 1;
     gl_rmain.rDrawEntitiesOnList();
-    const mesh = entity._spriteMesh;
-    if (mesh == null) throw new Error("sprite owner fixture was not rendered");
+    const key = entity.renderKey;
+    const mesh = drawCache(key).spriteMesh;
+    if (mesh === null) throw new Error("sprite owner fixture was not rendered");
     mesh.geometry.dispose = () => {
       geometryDisposals++;
     };
@@ -319,13 +320,13 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     // Simulate clClearState replacing the entity after it left the PVS.
     clVisedicts[0] = null;
     clState.clNumvisedicts = 0;
-    entity._spriteMesh._quakeOwner = null;
+    mesh._quakeOwner = null;
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
     gl_rmain.rNewMap();
     assertEqual(geometryDisposals, 1, "unreachable sprite geometry disposal");
-    assertEqual(entity._spriteMesh, null, "unreachable sprite owner cache");
+    assertEqual(drawCachePeek(key), null, "unreachable sprite owner cache");
   } finally {
     gl_rmain.rNewMap();
     rTextureDispose(handle);

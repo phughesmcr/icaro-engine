@@ -7,7 +7,10 @@ import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
-const { aliasRow, aliasTable, drawAlias } = await import(
+const { DrawCache } = await import("../../src/render/draw_cache.ts");
+// no player skin: the record isn't read
+const _noCache = new DrawCache();
+const { aliasRow, aliasTable, cacheOf, drawAlias } = await import(
   "../support/alias_row.ts"
 );
 const { INSTANCE_GUN } = await import(
@@ -101,12 +104,16 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
 
     shade.fill(0.5);
     const mesh = drawAlias(entity, paliashdr, dots, shade);
-    const geo = entity._aliasGeo;
+    const geo = cacheOf(entity).aliasGeo!;
     const mat = mesh.material;
 
     // No per-entity CPU vertex color attribute is allocated or uploaded
     assertEqual(geo.attributes.color, undefined, "no CPU color attribute");
-    assertEqual(entity._aliasColorArray, undefined, "no CPU color array");
+    assertEqual(
+      "aliasColorArray" in cacheOf(entity),
+      false,
+      "no CPU color array",
+    );
     assertEqual(geo.attributes.pose1 !== undefined, true, "pose1 bound");
     assertEqual(geo.attributes.normal !== undefined, true, "normal bound");
     assertEqual(geo.attributes.normal1 !== undefined, true, "normal1 bound");
@@ -216,7 +223,7 @@ function materialsOverTime(skinGroup, hasLighting) {
   for (let i = 0; i < 4; i++) {
     cl.time = 1 + i * 0.1 + 0.01;
     result.push(
-      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null),
+      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null, _noCache),
     );
   }
 
@@ -248,14 +255,26 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
     const seen = new Set();
     for (let i = 0; i < 4; i++) {
       cl.time = 1 + i * 0.1 + 0.01;
-      const m = gl_mesh.rGetAliasMaterial(paliashdr, entity, true, null);
+      const m = gl_mesh.rGetAliasMaterial(
+        paliashdr,
+        entity,
+        true,
+        null,
+        _noCache,
+      );
       assertEqual(m.map, texs[Math.floor(cl.time * 10) & 3], `frame ${i} skin`);
       seen.add(m);
     }
 
     assertEqual(seen.size, 4, "one material per skin frame");
 
-    const unlit = gl_mesh.rGetAliasMaterial(paliashdr, entity, false, null);
+    const unlit = gl_mesh.rGetAliasMaterial(
+      paliashdr,
+      entity,
+      false,
+      null,
+      _noCache,
+    );
     assertEqual(seen.has(unlit), false, "unlit material is separate");
   } finally {
     cl.time = oldTime;
