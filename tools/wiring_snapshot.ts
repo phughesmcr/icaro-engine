@@ -86,6 +86,12 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["inputDriver", "platform/ports/input_port", (m) => m.inputDriverRecord()],
   ["netPort", "net/framing", (m) => m.netPort],
   ["serverContext", "host/services", (m) => m.serverContext],
+  ["progsDeps", "vm/progs", (m) => m.progsDeps],
+  ["edictDeps", "vm/edict", (m) => m.edictDeps],
+  ["svMainDeps", "server/sv_main", (m) => m.svMainDeps],
+  ["hostCmdDeps", "server/host_cmd", (m) => m.hostCmdDeps],
+  ["playerDeps", "server/player", (m) => m.playerDeps],
+  ["monsterMoveDeps", "server/monster_move", (m) => m.monsterMoveDeps],
   [
     "hostHiddenPort",
     "platform/ports/host_hidden_port",

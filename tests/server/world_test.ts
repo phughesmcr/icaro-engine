@@ -40,6 +40,7 @@ import {
 } from "../../src/host/server_defs.ts";
 import { serverContext } from "../../src/host/services.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
+await import("../support/server_calls.ts");
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
   const nodeCount = 64;

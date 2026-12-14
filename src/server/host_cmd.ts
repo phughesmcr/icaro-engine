@@ -167,6 +167,32 @@ import {
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
 } from "../platform/save_names.ts";
+import { sysError } from "../platform/sys.ts";
+import { progsDeps } from "../vm/progs.ts";
+
+/** What the host commands call in host_frame.ts, which imports this module. */
+export interface HostCmdDeps {
+  /**
+   * host.c: the quit command's shutdown
+   * @see WinQuake/host.c Host_Shutdown
+   */
+  hostShutdown(): void;
+  /**
+   * host.c: ends the local server, telling its clients
+   * @see WinQuake/host.c Host_ShutdownServer
+   */
+  hostShutdownServer(crash: boolean): void;
+}
+
+export const hostCmdDeps: HostCmdDeps = {
+  hostShutdown: () => sysError("Host_Shutdown: not registered"),
+  hostShutdownServer: () => sysError("Host_ShutdownServer: not registered"),
+};
+
+/** Fills hostCmdDeps; the wiring calls it (src/wire/server.ts). */
+export function hostCmdInstall(deps: HostCmdDeps): void {
+  Object.assign(hostCmdDeps, deps);
+}
 
 // The engine client is clientHostState.host (client_port.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the
@@ -647,7 +673,7 @@ function hostStatusPrint(s: string, asker: Client | null): void {
 
 /** @see WinQuake/host_cmd.c Host_Quit_f */
 function hostQuitF() {
-  serverContext.hostShutdown();
+  hostCmdDeps.hostShutdown();
 }
 
 /**
@@ -896,7 +922,7 @@ function hostGameF(ctx: CmdExecutionContext): void {
     // Kill the server. The page's unload writes the config (host.ts).
     const clhost = clientHostState.host;
     if (clhost !== null) clhost.clDisconnect();
-    serverContext.hostShutdownServer(true);
+    hostCmdDeps.hostShutdownServer(true);
 
     conPrintf('"game" changed to "%s"\n', dirs.join(";") || "id1");
     gameswitch(dirs);
@@ -961,7 +987,7 @@ function hostMapF(ctx: CmdExecutionContext) {
   if (autosave !== null) autosave.autosaveConsume(); // web-only: a new game replaces the autosave's game (autosave.ts)
 
   if (clhost !== null) clhost.clDisconnect();
-  serverContext.hostShutdownServer(false);
+  hostCmdDeps.hostShutdownServer(false);
 
   keyState.keyDest = key_game; // remove console or menu
   scrBeginLoadingPlaque();
@@ -1108,7 +1134,7 @@ function hostChangelevelF() {
     // runs on until then, and the fetch queues the command again. hostError
     // must come from a command, where the frame catches what it throws.
     if (missing === true) {
-      serverContext.hostError("cannot find map %s", filename);
+      progsDeps.hostError("cannot find map %s", filename);
     }
 
     const from = sv.name;
@@ -2380,7 +2406,7 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
     if (sv.autoloading) {
       conPrintf("ERROR: Savegame is version %i, not %i\n", version, expected);
     } else {
-      serverContext.hostError(
+      progsDeps.hostError(
         "Savegame is version %i, not %i",
         version,
         expected,
@@ -2461,7 +2487,7 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
   while (parser.next()) {
     if (parser.token.length === 0) break; // end of file
     if (parser.token !== "{") {
-      serverContext.hostError("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
+      progsDeps.hostError("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
     }
 
     if (entnum === -1) {

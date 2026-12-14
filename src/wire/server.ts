@@ -5,6 +5,19 @@
 // directly.
 
 import { modLoaders } from "../sim/model/load.ts";
+import { pfChangeyaw, pfSpawnFallback } from "../server/builtins/pr_cmds.ts";
+import { svParseEffectKey } from "../server/builtins/particles.ts";
+import { hostCmdInstall } from "../server/host_cmd.ts";
+import { monsterMoveInstall } from "../server/monster_move.ts";
+import { playerInstall } from "../server/player.ts";
+import {
+  svDropClient,
+  svMainInstall,
+  svReserveSignonSpace,
+} from "../server/sv_main.ts";
+import { svUnlinkEdict } from "../server/world.ts";
+import { edictInstall } from "../vm/edict.ts";
+import { progsInstall } from "../vm/progs.ts";
 import { defaultModelCache } from "../sim/model/known.ts";
 import { svDebugServerHooks } from "../server/sv_main.ts";
 import { rSetDebugServerHooks } from "../platform/ports/scene_bind.ts";
@@ -34,7 +47,7 @@ import {
   netSetTransportUnreachable,
   netWebSocketFallbackAvailable,
 } from "../net/net_main.ts";
-import { szClear, szWrite } from "../net/sizebuf.ts";
+import { comSetHostError, szClear, szWrite } from "../net/sizebuf.ts";
 import { netFreeQSocket, netNewQSocket } from "../net/socket_pool.ts";
 import {
   audioDefaults,
@@ -56,7 +69,14 @@ import {
   type UserdataDriver,
   userdataInstall,
 } from "../platform/ports/userdata_port.ts";
-import { hostConfigKey, hostGameDirs } from "../server/host_frame.ts";
+import {
+  hostClearMemory,
+  hostConfigKey,
+  hostError,
+  hostGameDirs,
+  hostShutdown,
+  hostShutdownServer,
+} from "../server/host_frame.ts";
 
 /** The port members and drivers only a realm with a client provides. */
 export type ClientPorts =
@@ -88,6 +108,27 @@ export const noClientPorts: ClientPorts = {
 };
 
 /**
+ * What the VM and server modules call up into the host and the builtins.
+ * sizebuf.ts can't import host_frame.ts, so szGetSpace reaches hostError
+ * through its own hook. wireServerPorts calls this; tests that run server code
+ * without the ports call it too.
+ */
+export function wireServerCalls(): void {
+  comSetHostError(hostError);
+  progsInstall({ hostError });
+  edictInstall({
+    svUnlinkEdict,
+    svReserveSignonSpace,
+    pfSpawnFallback,
+    svParseEffectKey,
+  });
+  svMainInstall({ hostClearMemory });
+  hostCmdInstall({ hostShutdown, hostShutdownServer });
+  playerInstall({ svDropClient });
+  monsterMoveInstall({ pfChangeyaw });
+}
+
+/**
  * Fills the engine's ports that a realm with a server uses. Every root's
  * compose.ts calls it once, with the client's members.
  */
@@ -95,6 +136,7 @@ export function wireServerPorts(client: ClientPorts): void {
   // Not ports, but every root that runs the engine needs them too
   defaultModelCache.setLoaders(modLoaders);
   rSetDebugServerHooks(svDebugServerHooks);
+  wireServerCalls();
   netInstall({
     conPrintf,
     conDPrintf,

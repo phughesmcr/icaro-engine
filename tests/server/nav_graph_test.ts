@@ -19,6 +19,7 @@ import {
   resolveNavEdicts,
 } from "../../src/server/nav_graph.ts";
 await import("../support/model_bind.ts");
+await import("../support/server_calls.ts");
 
 // A graph of one node per edict, each with one link that waits on it
 function edictGraph(boxes) {

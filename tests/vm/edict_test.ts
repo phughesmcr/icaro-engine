@@ -48,6 +48,8 @@ import { clearLink, insertLinkBefore, Link } from "../../src/sim/link.ts";
 import * as common from "../../src/console/print.ts";
 import "../../src/server/sv_phys.ts";
 import "../../src/server/host_frame.ts";
+import { progsDeps } from "../../src/vm/progs.ts";
+await import("../support/server_calls.ts");
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = serverContext.sv;
@@ -290,8 +292,8 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
   withVM(() => {
     qcvm.prGlobaldefs = [{ type: ev_function, ofs: 0, sName: S_G }];
     const errors = [];
-    const oldHostError = serverContext.hostError;
-    serverContext.hostError = (message) => {
+    const oldHostError = progsDeps.hostError;
+    progsDeps.hostError = (message) => {
       errors.push(message);
       throw new Error("host error");
     };
@@ -303,7 +305,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
       }
       assertEqual(errors.join("|"), "ED_ParseGlobals: parse error", "error");
     } finally {
-      serverContext.hostError = oldHostError;
+      progsDeps.hostError = oldHostError;
     }
   });
 });
@@ -387,8 +389,8 @@ Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
 
 Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value position", () => {
   const errors = [];
-  const oldHostError = serverContext.hostError;
-  serverContext.hostError = (message) => {
+  const oldHostError = progsDeps.hostError;
+  progsDeps.hostError = (message) => {
     errors.push(message);
     throw new Error("host error");
   };
@@ -408,7 +410,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
       "errors",
     );
   } finally {
-    serverContext.hostError = oldHostError;
+    progsDeps.hostError = oldHostError;
     common.conSetPrintFunctions(null, null);
   }
 });
@@ -416,8 +418,8 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
 Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
   const oldProgsSV = serverContext.sv;
   const errors = [];
-  const oldHostError = serverContext.hostError;
-  serverContext.hostError = (message) => {
+  const oldHostError = progsDeps.hostError;
+  progsDeps.hostError = (message) => {
     errors.push(message);
     throw new Error("Host_Error: " + message);
   };
@@ -450,7 +452,7 @@ Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
       "prNumForEdict message",
     );
   } finally {
-    serverContext.hostError = oldHostError;
+    progsDeps.hostError = oldHostError;
     serverContext.sv = oldProgsSV;
   }
 });

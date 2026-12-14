@@ -51,6 +51,7 @@ TC_BindClientHost({
 });
 const { svc_setangle } = await import("../../src/games/shared/protocol.ts");
 await import("../support/model_bind.ts");
+await import("../support/server_calls.ts");
 
 // The 2021 re-release's `vibrate` command (docs/archive/rerelease-gaps.md 6i). It is
 // a no-op: run from the command buffer with its argument, it prints nothing.

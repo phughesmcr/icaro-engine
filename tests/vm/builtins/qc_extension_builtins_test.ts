@@ -59,6 +59,7 @@ import {
 } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { DDef } from "../../../src/vm/opcodes.ts";
+import { progsDeps } from "../../../src/vm/progs.ts";
 
 const printed = [];
 const dprinted = [];
@@ -533,8 +534,8 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
       qcvm.prGlobalsInt[fn] = target;
       let message = null;
       const sentinel = new Error("sentinel");
-      const old = serverContext.hostError;
-      serverContext.hostError = (m) => {
+      const old = progsDeps.hostError;
+      progsDeps.hostError = (m) => {
         message = m;
         throw sentinel;
       };
@@ -546,7 +547,7 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
           throw e;
         }
       } finally {
-        serverContext.hostError = old;
+        progsDeps.hostError = old;
       }
 
       assertEqual(message, "Program error", "function " + target + " errors");

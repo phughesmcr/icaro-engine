@@ -104,6 +104,36 @@ import {
 import { serverContext, svServer, svServerStatic } from "../host/services.ts";
 import { localServerCommand } from "../host/local_server.ts";
 
+/** What loading and freeing edicts calls up into the server. */
+export interface EdictDeps {
+  /** world.c: unlinks an edict from the areanodes (edFree) */
+  svUnlinkEdict(ed: Edict): void;
+  /**
+   * Ironwail sv_main.c: room in the signon buffer for a spawn function's
+   * writes (edLoadFromFile)
+   */
+  svReserveSignonSpace(numbytes: number): void;
+  /**
+   * Spawns an entity the progs has no spawn function for, if the engine can
+   * (edLoadFromFile). False leaves it to be freed.
+   */
+  pfSpawnFallback(ent: Edict, classname: string): boolean;
+  /** a map or savegame key naming a particle effect (particles.ts) */
+  svParseEffectKey(ent: Edict, key: string, value: string): boolean;
+}
+
+export const edictDeps: EdictDeps = {
+  svUnlinkEdict: () => {},
+  svReserveSignonSpace: () => {},
+  pfSpawnFallback: () => false,
+  svParseEffectKey: () => false,
+};
+
+/** Fills edictDeps; the wiring calls it (src/wire/server.ts). */
+export function edictInstall(deps: EdictDeps): void {
+  Object.assign(edictDeps, deps);
+}
+
 // Module state
 
 // Cvar stubs (will be replaced when cvar system is connected)
@@ -135,7 +165,7 @@ export function prSetDeathmatch(dm: { value: number }): void {
  * @see Ironwail Quake/pr_edict.c ED_ClearEdict
  */
 export function edClearEdict(e: Edict): void {
-  if (e.free === false) serverContext.svUnlinkEdict(e);
+  if (e.free === false) edictDeps.svUnlinkEdict(e);
   e.clearFields();
   e.free = false;
 }
@@ -216,7 +246,7 @@ export function edAlloc(): Edict {
  * @see WinQuake/pr_edict.c ED_Free
  */
 export function edFree(ed: Edict): void {
-  serverContext.svUnlinkEdict(ed); // unlink from world bsp
+  edictDeps.svUnlinkEdict(ed); // unlink from world bsp
 
   ed.free = true;
   ed.v.model = 0;
@@ -671,7 +701,7 @@ export function edParseEdictFromParser(
     const key = edFindField(keyname);
     if (key === null) {
       // a particle effect, named by a map or saved by number
-      if (serverContext.svParseEffectKey(ent, keyname, parser.token)) {
+      if (edictDeps.svParseEffectKey(ent, keyname, parser.token)) {
         continue;
       }
       // Deviation from id's C (Con_Printf): Ironwail/FitzQuake print this
@@ -804,7 +834,7 @@ export function edLoadFromFile(data: string | null): void {
     if (func < 0) {
       // not the world, which can't become anything else
       if (ent !== prEdictNum(0)) {
-        if (serverContext.pfSpawnFallback(ent, classname)) continue;
+        if (edictDeps.pfSpawnFallback(ent, classname)) continue;
       }
       conPrintf("No spawn function for:\n");
       edPrint(ent);
@@ -814,7 +844,7 @@ export function edLoadFromFile(data: string | null): void {
 
     // Ironwail: room for the spawn function's MSG_INIT writes, so
     // they don't straddle two signon buffers
-    serverContext.svReserveSignonSpace(512);
+    edictDeps.svReserveSignonSpace(512);
 
     prGlobalStruct().self = prEdictToProg(ent);
     prExecuteProgram(func);

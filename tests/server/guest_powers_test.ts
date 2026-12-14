@@ -41,6 +41,7 @@ const net_main = await import("../../src/net/net_main.ts");
 const net_loop = await import("../../src/net/loopback.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 await import("../support/model_bind.ts");
+await import("../support/server_calls.ts");
 
 const printed = [];
 print.conSetPrintFunctions(

@@ -97,11 +97,16 @@ import {
 } from "../../src/server/host_frame.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
+import { progsDeps } from "../../src/vm/progs.ts";
+import { playerDeps } from "../../src/server/player.ts";
+import { hostCmdDeps } from "../../src/server/host_cmd.ts";
+import { svMainDeps } from "../../src/server/sv_main.ts";
 // r_showbboxes' view of the server, as the wiring installs it
 const { rSetDebugServerHooks } = await import(
   "../../src/platform/ports/scene_bind.ts"
 );
 const { svDebugServerHooks } = await import("../../src/server/sv_main.ts");
+await import("../support/server_calls.ts");
 rSetDebugServerHooks(svDebugServerHooks);
 
 // QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
@@ -221,7 +226,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
   const oldNumEdicts = sv.numEdicts;
   const oldMaxEdicts = sv.maxEdicts;
   const oldSV = serverContext.sv;
-  const oldHostError = serverContext.hostError;
+  const oldHostError = progsDeps.hostError;
   const oldPlayer = hostState.svPlayer;
   const errors = [];
   try {
@@ -229,7 +234,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     sv.numEdicts = 2;
     sv.maxEdicts = 2;
     serverContext.sv = sv;
-    serverContext.hostError = (message) => {
+    progsDeps.hostError = (message) => {
       errors.push(message);
       throw new Error(message);
     };
@@ -249,7 +254,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     sv.numEdicts = oldNumEdicts;
     sv.maxEdicts = oldMaxEdicts;
     serverContext.sv = oldSV;
-    serverContext.hostError = oldHostError;
+    progsDeps.hostError = oldHostError;
     hostState.svPlayer = oldPlayer;
   }
   assertEqual(errors[0], "bad dmg_inflictor edict number 1048576", "error");
@@ -1176,28 +1181,30 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
   });
 });
 
-// serverContext (src/host/services.ts) carries the calls that go up
-// the server's import graph. Its owners fill it when they load; a slot left
-// at its default raises "not registered" the first time the server needs it
-// (a client dropping, a map change).
-Deno.test("server_context: every slot is its owner's", () => {
-  const expected = {
-    sv,
-    svs,
-    hostError,
-    hostClearMemory,
-    hostShutdown,
-    hostShutdownServer,
-    svDropClient,
-  };
-  for (const [name, value] of Object.entries(expected)) {
-    if (serverContext[name] !== value) {
-      throw new Error(`server_context.${name} is not its owner's`);
-    }
+// The calls that go up the server's import graph sit in records the wiring
+// fills (src/wire/server.ts); a call left at its default raises "not
+// registered" the first time the server needs it (a client dropping, a map
+// change). sv and svs are still serverContext's (src/host/services.ts).
+Deno.test("the wiring gives every call up and sv and svs their owner's", () => {
+  const slots: [string, unknown, unknown][] = [
+    ["serverContext.sv", serverContext.sv, sv],
+    ["serverContext.svs", serverContext.svs, svs],
+    ["progsDeps.hostError", progsDeps.hostError, hostError],
+    ["svMainDeps.hostClearMemory", svMainDeps.hostClearMemory, hostClearMemory],
+    ["hostCmdDeps.hostShutdown", hostCmdDeps.hostShutdown, hostShutdown],
+    [
+      "hostCmdDeps.hostShutdownServer",
+      hostCmdDeps.hostShutdownServer,
+      hostShutdownServer,
+    ],
+    ["playerDeps.svDropClient", playerDeps.svDropClient, svDropClient],
+  ];
+  for (const [name, value, owner] of slots) {
+    if (value !== owner) throw new Error(`${name} is not its owner's`);
   }
 });
 
-Deno.test("SV_RunClients drops a client whose connection fails through server_context", () => {
+Deno.test("SV_RunClients drops a client whose connection fails through playerDeps", () => {
   // netGetMessage returns -1 on a disconnected socket
   const client = {
     active: true,
@@ -1208,12 +1215,12 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
   const restore = SV_TestState({
     svs: { maxclients: 1, clients: [client] },
   });
-  const oldDrop = serverContext.svDropClient;
-  serverContext.svDropClient = (_client, crash) => dropped.push(crash);
+  const oldDrop = playerDeps.svDropClient;
+  playerDeps.svDropClient = (_client, crash) => dropped.push(crash);
   try {
     svRunClients();
   } finally {
-    serverContext.svDropClient = oldDrop;
+    playerDeps.svDropClient = oldDrop;
     restore();
   }
   if (dropped.length !== 1 || dropped[0] !== false) {

@@ -21,6 +21,7 @@ const { cl } = await import("../../src/client/session.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 await import("../support/model_bind.ts");
+await import("../support/server_calls.ts");
 TR_BindClient();
 
 // Model load errors

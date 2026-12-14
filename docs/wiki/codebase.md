@@ -27,7 +27,10 @@ and host-hidden ports and the userdata and music drivers are installed there
 ports of `in_web` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
 and the headless host), and the room server's `-condebug` log by
 `composeRoomConsoleLog`. `wireServerPorts` also gives the model cache its
-loaders and `r_showbboxes` its view of the server, and `wireClient` registers
+loaders and `r_showbboxes` its view of the server, and fills the records
+(`progsDeps`, `edictDeps` and the like, each owned by the module that reads it)
+for the calls the VM and server modules make up into the host and the
+builtins. `wireClient` registers
 the client program's context-restored hook. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless

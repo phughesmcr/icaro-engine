@@ -15,8 +15,30 @@ import { OFS_RETURN } from "./opcodes.ts";
 import type { DStatement } from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import { EntVars } from "./progdefs.ts";
-import { serverContext, svServer } from "../host/services.ts";
+import { svServer } from "../host/services.ts";
+import { comHostError } from "../net/sizebuf.ts";
 import { EdictFieldAccessor, type EdictTable, qcvm } from "./progs_state.ts";
+
+/** hostError lives in host_frame.ts, above the VM and the server modules. */
+export interface ProgsDeps {
+  /** host.c: shuts down the server and client and unwinds to Host_Frame */
+  hostError(error: string, ...args: unknown[]): never;
+}
+
+export const progsDeps: ProgsDeps = {
+  // comHostError calls the hook the wiring gives it, and otherwise throws a
+  // HostError (unit tests)
+  hostError(error: string, ...args: unknown[]): never {
+    return comHostError(
+      args.length === 0 ? String(error) : [error, ...args].join(" "),
+    );
+  },
+};
+
+/** Fills progsDeps; the wiring calls it (src/wire/server.ts). */
+export function progsInstall(deps: ProgsDeps): void {
+  Object.assign(progsDeps, deps);
+}
 
 /**
  * What the VM keeps of the game's QuakeC profile (GameModule.progs): set by
@@ -197,11 +219,10 @@ export function prSetStatements(s: DStatement[]): void {
   qcvm.prCode = code;
 }
 
-// hostError lives in host.ts, above core; the VM raises it through
-// serverContext (services.ts), which host.ts fills. Kept in progs.ts so
-// prEdictNum and prNumForEdict can use it.
+// The VM raises hostError through progsDeps. Kept in progs.ts so prEdictNum
+// and prNumForEdict can use it.
 export function prHostError(error: string): never {
-  serverContext.hostError(error);
+  progsDeps.hostError(error);
   sysError("PR_HostError: Host_Error returned");
 }
 
@@ -428,7 +449,7 @@ export function prStrcmpOfs(a: number, b: number): number {
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
  * The server's are server_defs.ts's Server, which core reaches through
- * serverContext.
+ * serverContext (services.ts).
  */
 export function prEdictTable(): EdictTable {
   const table = qcvm.edictTable;
