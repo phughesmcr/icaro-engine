@@ -5,6 +5,8 @@
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import {
   vidFrameMode,
+  vidHoldFrameLoop,
+  vidResumeFrameLoop,
   vidStartFrameLoop,
   vidStopFrameLoop,
   vidUncappedInterval,
@@ -184,4 +186,54 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
     else delete globalThis.document;
   }
   assertEqual(renderer.loop, null, "stop clears the animation loop");
+});
+
+Deno.test("the frame loop runs on the window while its renderer is replaced", () => {
+  const oldRequest = globalThis.requestAnimationFrame;
+  const oldCancel = globalThis.cancelAnimationFrame;
+  const oldDocument = globalThis.document;
+  const oldVsync = vid_vsync.value;
+  const pending = new Map();
+  let nextId = 0;
+  globalThis.requestAnimationFrame = (fn) => {
+    pending.set(++nextId, fn);
+    return nextId;
+  };
+  globalThis.cancelAnimationFrame = (id) => pending.delete(id);
+  globalThis.document = { visibilityState: "visible" };
+  const make = () => ({
+    loop: null,
+    setAnimationLoop(fn) {
+      this.loop = fn;
+    },
+  });
+  const stamps = [];
+  const fireWindowFrame = (stamp) => {
+    const [[id, fn]] = pending;
+    pending.delete(id);
+    fn(stamp);
+  };
+
+  try {
+    vid_vsync.value = 1;
+    const old = make();
+    vidStartFrameLoop(old, (stamp) => stamps.push(stamp), () => 0);
+    vidHoldFrameLoop();
+    assertEqual(old.loop, null, "off the old renderer");
+    fireWindowFrame(16);
+    fireWindowFrame(33);
+    assertEqual(stamps.join(), "16,33", "window frames drive it");
+
+    const next = make();
+    vidResumeFrameLoop(next);
+    assertEqual(pending.size, 0, "no window frame left");
+    next.loop(50);
+    assertEqual(stamps.join(), "16,33,50", "the new renderer drives it");
+  } finally {
+    vidStopFrameLoop();
+    vid_vsync.value = oldVsync;
+    globalThis.requestAnimationFrame = oldRequest;
+    globalThis.cancelAnimationFrame = oldCancel;
+    globalThis.document = oldDocument;
+  }
 });

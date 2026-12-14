@@ -203,17 +203,34 @@ export function xrInit(scene: THREE.Object3D | null): void {
 
   _scene = scene;
 
-  // Enable XR on the renderer. The reference space type is chosen per
-  // session in _onSessionStarted ('local-floor', falling back to 'local').
-  R().xr.enabled = true;
-  R().xr.setReferenceSpaceType("local");
-
   // Create camera rig — NOT a child of scene.
   // Positioned at vieworg / XR_SCALE (meters) each frame.
   // Three.js XR composes: rig.matrixWorld × offset × camera.matrix (headset pose).
   xrRig = new T.Group();
   xrOffset = new T.Group();
   xrRig.add(xrOffset);
+
+  _bindRenderer();
+  _offerSession();
+}
+
+/**
+ * vidState.renderer was replaced (context_loss.ts): the new one's XR manager
+ * needs what xrInit gave the old one.
+ */
+export function xrRendererReplaced(): void {
+  if (xrRig === null) return;
+  for (const controller of controllers) {
+    if (controller !== null) xrOffset!.remove(controller);
+  }
+  _bindRenderer();
+}
+
+function _bindRenderer(): void {
+  // Enable XR on the renderer. The reference space type is chosen per
+  // session in _onSessionStarted ('local-floor', falling back to 'local').
+  R().xr.enabled = true;
+  R().xr.setReferenceSpaceType("local");
 
   // Controller targetRay (pointer) spaces. Slot order is not handedness
   // order, so record each slot's hand when it connects.
@@ -234,7 +251,7 @@ export function xrInit(scene: THREE.Object3D | null): void {
     });
 
     controllers[i] = controller;
-    xrOffset.add(controller);
+    xrOffset!.add(controller);
   }
 
   // Session lifecycle
@@ -266,8 +283,6 @@ export function xrInit(scene: THREE.Object3D | null): void {
     if (_enterButton != null) _enterButton.style.display = "";
     _offerSession();
   });
-
-  _offerSession();
 }
 
 // xrSetCamera

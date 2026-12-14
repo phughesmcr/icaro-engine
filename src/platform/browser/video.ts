@@ -271,56 +271,18 @@ export async function vidInit(
     forceWebGL === true :
     preferredRenderer === "webgl";
 
-  // create Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is
-  // unavailable or ?renderer=webgl is requested). Port boundary: RendererLike
-  // (vid_state.ts) mirrors three's declarations of what core and render read
-  // of the renderer, so it assigns without a cast.
-  vidState.renderer = new WebGPURenderer({
-    canvas: canvas,
-    antialias: false, // Quake didn't have AA
-    alpha: false,
-    depth: true,
-    stencil: false,
-    powerPreference: "high-performance",
-    forceWebGL: useWebGL,
-  });
-  await vidState.renderer.init();
-  // Web-only: keeps ANGLE on Metal from emulating GL's last-vertex rule for
-  // flat varyings, a draw at a time (provoking_vertex.ts)
-  glUseFirstVertexConvention(vidState.renderer.backend);
-
   // Web-only: ?scale= renders the 3D view below screen resolution (see
   // vidParseRenderScale), into a smaller target (post_process.ts). The
   // canvas keeps vidGetPixelRatio, so menus and the HUD stay sharp.
   vidBaseScale = vidParseRenderScale(search);
   vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
-  vidState.renderer.setSize(canvas.width, canvas.height);
-  vidState.renderer.setPixelRatio(vidGetPixelRatio());
-  vidState.renderer.outputColorSpace = THREE.SRGBColorSpace;
-  vidState.renderer.autoClear = false; // we manage clearing ourselves, like Quake did
-  vidState.renderer.sortObjects = false; // we sort manually via BSP front-to-back
 
-  // LinearToneMapping at exposure 1 changes nothing. The gamma and contrast
-  // cvars are QuakeSpasm's post-process (gamma.ts), not an exposure.
-  vidState.renderer.toneMapping = THREE.LinearToneMapping;
-  vidState.renderer.toneMappingExposure = 1.0;
+  vidState.renderer = await vidCreateRenderer(canvas, useWebGL);
 
   // listen for window resize
   window.addEventListener("resize", function () {
     vidResize();
   });
-
-  // Web-only: Three.js restores the size it saved when the session began,
-  // and any resize during the session was skipped (see vidResize), so
-  // resync canvas, vid and renderer once it ends.
-  if (
-    vidState.renderer.xr != null &&
-    typeof vidState.renderer.xr.addEventListener === "function"
-  ) {
-    vidState.renderer.xr.addEventListener("sessionend", function () {
-      vidResize();
-    });
-  }
 
   const backendName = vidState.renderer.backend?.isWebGPUBackend === true ?
     "WebGPU" :
@@ -329,6 +291,67 @@ export async function vidInit(
     "WebGPURenderer initialized [" + backendName + "] (" + vid.width + "x" +
       vid.height + ")\n",
   );
+}
+
+// Web-only: an initialized renderer on the canvas, set up as the engine draws.
+async function vidCreateRenderer(
+  target: HTMLCanvasElement,
+  useWebGL: boolean,
+): Promise<RendererLike> {
+  // Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is
+  // unavailable or ?renderer=webgl is requested). Port boundary: RendererLike
+  // (vid_state.ts) mirrors three's declarations of what core and render read
+  // of the renderer, so it assigns without a cast.
+  const renderer: RendererLike = new WebGPURenderer({
+    canvas: target,
+    antialias: false, // Quake didn't have AA
+    alpha: false,
+    depth: true,
+    stencil: false,
+    powerPreference: "high-performance",
+    forceWebGL: useWebGL,
+  });
+  await renderer.init();
+  // Web-only: keeps ANGLE on Metal from emulating GL's last-vertex rule for
+  // flat varyings, a draw at a time (provoking_vertex.ts)
+  glUseFirstVertexConvention(renderer.backend);
+
+  renderer.setSize(vid.width, vid.height);
+  renderer.setPixelRatio(vidGetPixelRatio());
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.autoClear = false; // we manage clearing ourselves, like Quake did
+  renderer.sortObjects = false; // we sort manually via BSP front-to-back
+
+  // LinearToneMapping at exposure 1 changes nothing. The gamma and contrast
+  // cvars are QuakeSpasm's post-process (gamma.ts), not an exposure.
+  renderer.toneMapping = THREE.LinearToneMapping;
+  renderer.toneMappingExposure = 1.0;
+
+  // Web-only: Three.js restores the size it saved when the session began,
+  // and any resize during the session was skipped (see vidResize), so
+  // resync canvas, vid and renderer once it ends.
+  if (
+    renderer.xr != null &&
+    typeof renderer.xr.addEventListener === "function"
+  ) {
+    renderer.xr.addEventListener("sessionend", function () {
+      vidResize();
+    });
+  }
+
+  return renderer;
+}
+
+/**
+ * Web-only (see context_loss.ts): replaces vidState.renderer, on the same
+ * canvas, after a lost WebGL context is restored. three's WebGL2 backend
+ * can't restore one. The caller has disposed the old renderer.
+ */
+export async function vidRecreateRenderer(): Promise<RendererLike> {
+  if (canvas === null) throw new Error("no canvas");
+  // WebGL2 again: the canvas can't switch to WebGPU
+  vidState.renderer = await vidCreateRenderer(canvas, true);
+  return vidState.renderer;
 }
 
 // vidResize
