@@ -214,9 +214,25 @@ map. PR 1 departs from that for field data; the `Edict` records stay chunked.
 A Deno probe from this note's review (not rerun here) suggests untouched rows
 cost little: resident memory went from 26.2 to 26.5 MB on allocating 13 MB, to
 27.4 MB after zeroing 1024 rows, and to 39.6 MB with every row touched.
-Browsers and phones are unmeasured; PR 1 measures them. If that is too much,
-the fallbacks are a resizable `ArrayBuffer` in `WordBlock`, or one buffer
-reused across maps (both Miski changes).
+If the block costs too much, the fallbacks are a resizable `ArrayBuffer` in
+`WordBlock`, or one buffer reused across maps (both Miski changes).
+
+PR 1 measured desktop Chrome (headless, the production build, one map per
+page, after a forced GC; medians of 3 rounds). These are the ArrayBuffer storage
+the block adds over the merge base `a4e0417`, in MiB. JS heap didn't change.
+
+| Content | Page, server in thread | Page, server in Worker | Worker |
+| --- | --- | --- | --- |
+| LibreQuake `lq_e1m1` (198 words, 16384 rows) | +12.2 | +0.3 | +12.1 |
+| Arcane Dimensions `ad_tears` (1129 words, 8192 rows; CSQC 128) | +34.9 | +15.9 | +17.9 |
+| `csqctest` `lq_e1m1` (297 words; CSQC 277) | +51.6 | +33.9 | +18.0 |
+
+The server's share is its block less the records the old code already held:
+AD sets `max_edicts 8192`, so its block is 35.3 MiB, against 17.8 MiB for its
+4126 live edicts. CSQC's share is its 32000-row block (15.6 MiB on AD, 33.8 on
+`csqctest`, whose 172 fields sit after the engine's 105), which PR 2a halves.
+An edict left in module-level scratch would keep a whole old block alive, so
+PR 1 clears that scratch at spawn.
 
 CSQC's limit is `MAX_EDICTS` (32000), which PR 1 keeps. **PR 2a** lowers it to
 `max_edicts`, as QSS, whose `CL_LoadCSProgs` sets `qcvm->max_edicts` from that
@@ -559,5 +575,5 @@ All settled on 2026-12-14.
 | --- | --- | --- |
 | 1 | A classname both QuakeC and TypeScript define | QuakeC wins: mods keep working, and the [spawn hook](#spawn)'s place gives this. A TS game that wants the name leaves it out of its QuakeC. |
 | 2 | `GameMessages` through the builtins | No: a [typed writer](#messages) over the same buffers. The builtins' parm globals and `msg_entity` are QuakeC's calling convention. |
-| 3 | Preallocating the block | Accepted: `max_edicts` rows on the server, and the same for CSQC, which lowers its limit from 32000 to 16384 by default (PR 2a). If PR 1's low-end measurement says no, PR 1 takes one of the fallbacks under [Capacity and memory](#capacity-and-memory). |
+| 3 | Preallocating the block | Accepted: `max_edicts` rows on the server, and the same for CSQC, which lowers its limit from 32000 to 16384 by default (PR 2a). On 2026-12-14 the owner waived the phone and low-end measurement and accepted desktop Chrome's figures, under [Capacity and memory](#capacity-and-memory); the fallbacks there stay unused. |
 | 4 | Miski's `quake-compat` release and a synchronous ready | One release with both: `quake-compat` for PR 1, and a documented way to create in a system-less world at once after construction for PR 2. Map spawn and client program load stay synchronous. `1.0.0-beta.6` has `quake-compat` only; `1.0.0-beta.7` (2026-12-14) adds `World.initSync()` for a world with no systems, which PR 2 needs. |
