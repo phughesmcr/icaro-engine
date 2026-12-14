@@ -597,14 +597,12 @@ function palettedFrom(desc: PalettedDesc): QuakeTexture {
 export const threeResources: SceneResources = {
   createTexture: (desc) => rTextureAdd(textureFrom(desc)),
   createPalettedTexture: (desc) => rTextureAdd(palettedFrom(desc)),
-  replaceTexture: (handle, desc) => {
-    // a freed handle makes nothing: its pixels have nowhere to go
-    if (rTexture(handle) === null) return;
-    rTextureReplace(
+  // a freed handle frees the texture again: its pixels have nowhere to go
+  replaceTexture: (handle, desc) =>
+    void rTextureReplace(
       handle,
       "splitFullbright" in desc ? palettedFrom(desc) : textureFrom(desc),
-    );
-  },
+    ),
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   disposeTexture: rTextureDispose,

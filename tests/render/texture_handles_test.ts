@@ -189,7 +189,7 @@ Deno.test("the resources' replaceTexture rebuilds a skin at its handle, size and
   assertEquals(
     glquake._allGameTextures.length,
     registered,
-    "and nothing is made for it",
+    "and nothing it was given is kept",
   );
 });
 
