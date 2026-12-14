@@ -460,6 +460,13 @@ halves inside one function, and `server/` may not import `host/`:
   synthetic server), `parse/stufftext`, `console_commands`, `headless_client`,
   `headless_game_dirs`, `icaro_game` (and PR 7, for the agent), and
   `stub_client_game`, whose stub server half the Worker can't load.
+- **10, second part.** `headless_game_dirs` and `headless_client` run on the
+  Worker with the agent's entry (`apps/headless/agent/server_worker_entry.ts`):
+  the server's map and player count come from `localServer()`, `sv.time` from
+  the `time` probe, and progs.dat's CRC from a `serverInfo` probe (with the
+  csprogs.dat size and hash `csqc/program` needs). `icaro_game` has grown 11
+  tests of the server's TypeScript entity API, which go to the server realm
+  rather than to probes, in their own PR.
 
 ### `host_serverworker`
 
