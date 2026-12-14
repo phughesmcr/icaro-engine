@@ -95,9 +95,9 @@ serverContext.hostShutdownServer: server/host_frame#hostShutdownServer
 serverContext.svDropClient: server/sv_main#svDropClient
 serverContext.svUnlinkEdict: server/world#svUnlinkEdict
 serverContext.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
-serverContext.pfSpawnFallback: inline 2b58b6e5
+serverContext.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 serverContext.svParseEffectKey: server/builtins/particles#svParseEffectKey
-serverContext.pfChangeyaw: inline 17286d23
+serverContext.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
@@ -309,9 +309,9 @@ serverContext.hostShutdownServer: server/host_frame#hostShutdownServer
 serverContext.svDropClient: server/sv_main#svDropClient
 serverContext.svUnlinkEdict: server/world#svUnlinkEdict
 serverContext.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
-serverContext.pfSpawnFallback: inline 2b58b6e5
+serverContext.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 serverContext.svParseEffectKey: server/builtins/particles#svParseEffectKey
-serverContext.pfChangeyaw: inline 17286d23
+serverContext.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
@@ -494,9 +494,9 @@ serverContext.hostShutdownServer: server/host_frame#hostShutdownServer
 serverContext.svDropClient: server/sv_main#svDropClient
 serverContext.svUnlinkEdict: server/world#svUnlinkEdict
 serverContext.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
-serverContext.pfSpawnFallback: inline 2b58b6e5
+serverContext.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 serverContext.svParseEffectKey: server/builtins/particles#svParseEffectKey
-serverContext.pfChangeyaw: inline 17286d23
+serverContext.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
@@ -864,9 +864,9 @@ serverContext.hostShutdownServer: server/host_frame#hostShutdownServer
 serverContext.svDropClient: server/sv_main#svDropClient
 serverContext.svUnlinkEdict: server/world#svUnlinkEdict
 serverContext.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
-serverContext.pfSpawnFallback: inline 2b58b6e5
+serverContext.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 serverContext.svParseEffectKey: server/builtins/particles#svParseEffectKey
-serverContext.pfChangeyaw: inline 17286d23
+serverContext.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_io#msgWriteString

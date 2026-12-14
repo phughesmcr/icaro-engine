@@ -1318,7 +1318,7 @@ function pfAim(): void {
  * This was a major timewaster in progs, so it was converted to C
  * @see WinQuake/pr_cmds.c PF_changeyaw
  */
-function pfChangeyaw(): void {
+export function pfChangeyaw(): void {
   const ent = prBuiltinEdict(prGlobalStruct().self);
   const current = anglemod(ent.v.angles[1]);
   const ideal = ent.v.ideal_yaw;
@@ -1584,7 +1584,7 @@ function pfMakestatic(): void {
  * @see FTEQW engine/server/pr_cmds.c PR_FallbackSpawn_Misc_Model,
  *   PR_FallbackSpawn_Func_Detail
  */
-function pfSpawnFallback(ent: Edict, classname: string): boolean {
+export function pfSpawnFallback(ent: Edict, classname: string): boolean {
   const isStatic = classname === "misc_model" ||
     classname === "func_detail_illusionary";
   if (
