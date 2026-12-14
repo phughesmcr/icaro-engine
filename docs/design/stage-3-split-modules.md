@@ -308,7 +308,7 @@ both go to a folder both realms may import, which 4c settles.
 | `connect_commands` | page | `reconnect`, `connect` |
 | `save_page` | page | the autosave request and notice, the continue offer |
 | `game_switch` | page | `game`, `gamedir` |
-| `model_viewer` | page | `viewmodel` and the other `view*`, `vibrate` |
+| `model_viewer` | both | `viewmodel` and the other `view*`, `vibrate` |
 | `console_info` | both | `maps`, `mods`, `games`, `randmap`, `path`, `mapname`, `version`, `quit` |
 | `demo_loop` | both | `startdemos`, `demos`, `stopdemo` (each has a dedicated branch) |
 

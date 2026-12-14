@@ -25,6 +25,7 @@ const wiredBspExternalServer = bspExternalDeps.server;
 // registered" the first time the server needs it (a client dropping, a map
 // change). sv and svs sit in their readers' records.
 Deno.test("the wiring gives every call up and sv and svs their owner's", () => {
+  sv.name = "wired";
   const slots: [string, unknown, unknown][] = [
     ["progsDeps.sv", progsDeps.sv, sv],
     ["progsDeps.svs", progsDeps.svs, svs],

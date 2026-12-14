@@ -142,20 +142,28 @@ function serverProgs() {
   return p.build({ crc: PROGHEADER_CRC });
 }
 
-/** A client program that keeps the byte its entity's update carries */
+/**
+ * A client program that keeps the byte its entity's update carries, and the
+ * custom stat as it reads it then
+ */
 function clientProgs() {
   const p = new ProgsWriter();
   const got = p.global("got", ev_float);
+  const stat = p.global("stat", ev_float);
+  const statIndex = p.float(STAT);
+  const getStatF = p.builtin("getstatf", 331);
   const readByte = p.builtin("readbyte", 360);
   p.function("CSQC_Init", {}, () => [[OP_DONE]]);
-  // a full program (not a HUD) asks for the server's entities
   p.function("CSQC_UpdateView", {}, () => [[OP_DONE]]);
   p.function("CSQC_Ent_Update", {}, () => [
     [OP_CALL0, readByte],
     [OP_STORE_F, OFS_RETURN, got],
+    [OP_STORE_F, statIndex, OFS_PARM0],
+    [OP_CALL1, getStatF],
+    [OP_STORE_F, OFS_RETURN, stat],
     [OP_DONE],
   ]);
-  return { data: p.build({ crc: PROGHEADER_CRC }), got };
+  return { data: p.build({ crc: PROGHEADER_CRC }), got, stat };
 }
 
 /** The base's player model cut to its first frame (mdl_t numframes) */
@@ -211,14 +219,15 @@ Deno.test("a custom stat, a CSQC entity and the viewthing with the server in a W
   try {
     await headlessMap(GD_BASE_MAPS.hub, 3000);
     await framesUntil(() => cl.statsf[STAT] === 7, 500, "no custom stat");
-    // as clLoadCSProgs does at signon on a page with a renderer: the server's
-    // csprogs.dat, which then asks for its entities
+    // as clLoadCSProgs does at signon on a page with a renderer. Matching the
+    // server's hash, it is the server's program, which asks for its entities
     assert(clLoadCSProgsFrom(comLoadFile), "the client program didn't load");
     await framesUntil(
       () => clQcvm.prGlobalsFloat[csqc.got] === SENT_BYTE,
       500,
       "the entity didn't reach the client program",
     );
+    assertEqual(clQcvm.prGlobalsFloat[csqc.stat], 7, "getstatf in the program");
 
     // the viewthing's model has one frame; the page swaps in one with two,
     // and the server steps within those
