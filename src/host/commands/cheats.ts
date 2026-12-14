@@ -1,4 +1,4 @@
-// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Quakespasm-Spiked Quake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
 // Page. god, noclip and the other player commands (the server's part is
 // server/commands/cheats.ts).
 

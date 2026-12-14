@@ -108,7 +108,7 @@ The page loads both games' server halves [code]:
 `apps/web/src/engine_start.ts:28` imports `games/client_registry.ts`, which
 imports `games/registry.ts`, which statically imports `games/quake/game.ts` and
 `games/icaro/game.ts`. Those import `server/builtins/server_builtins` and
-`hostCheatAllowed` from `host/commands/permissions`, and stage 3's PR 5 adds `svPlayer`
+`hostCheatAllowed` from `server/commands/permissions`, and stage 3's PR 5 adds `svPlayer`
 from `server/state`.
 
 The page reads little of a `GameModule`: its `name`, `defaultCfg`, `progs` (the

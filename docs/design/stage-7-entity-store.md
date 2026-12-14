@@ -443,8 +443,8 @@ With neither a word nor an id, `edCallThink` still calls `prExecuteProgram(0)`,
 so the "NULL function" `Host_Error` stays.
 
 `Edict.clearFields()` clears the ids, which covers `edClearEdict`, the parser
-and `Host_Spawn`'s direct call (`server/commands/signon.ts`); `edFree` and `Edict.reset` clear
-them too.
+and `Host_Spawn`'s direct call (`server/commands/signon.ts`); `edFree` and
+`Edict.reset` clear them too.
 
 ### Saves
 
