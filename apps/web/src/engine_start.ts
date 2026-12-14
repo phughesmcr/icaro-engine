@@ -22,6 +22,7 @@ import { hostSetGameSwitcher } from "../../../src/server/host_cmd.ts";
 import {
   urlCfgGameSwitchSearch,
   urlCfgLobbyPrompt,
+  urlCfgParse,
 } from "../../../src/platform/browser/url_config.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientPic } from "../../../src/game-api/game_module.ts";
@@ -298,6 +299,15 @@ function agentAPI() {
     screen_rgba: (width = 84, height = 0, overlay = true) =>
       agentScreenRGBA(engineCanvas(), overlay === true, width, height),
   });
+}
+
+/**
+ * urlCfgParse for the page. main.ts gets it from this chunk, so it can only
+ * parse once composePagePorts, above, has added the menu's cvars to the ?cfg.
+ * allowlist.
+ */
+export function engineParseURL(params: URLSearchParams): URLCfgConfig {
+  return urlCfgParse(params);
 }
 
 /**

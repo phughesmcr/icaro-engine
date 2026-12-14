@@ -1,9 +1,9 @@
 // engine_start.ts installs the page's ports as the engine chunk loads, ahead
 // of engineStart, which mounts the player's paks through them. The wiring
 // snapshot calls compose.ts itself, so it can't see that call.
-import { assertStrictEquals } from "@std/assert";
+import { assertEquals, assertStrictEquals } from "@std/assert";
 
-await import("../src/engine_start.ts");
+const { engineParseURL } = await import("../src/engine_start.ts");
 const { storagePort, userdataDriverRecord } = await import(
   "../../../src/platform/ports/userdata_port.ts"
 );
@@ -37,4 +37,16 @@ Deno.test("loading the engine chunk installs the page's ports", () => {
     audioOutputPorts.getAudioContext,
   );
   assertStrictEquals(hostHiddenPort.dynresState, dynresState);
+});
+
+// main.ts parses through this export, so the menu's cvars must be in the ?cfg.
+// allowlist as soon as the chunk has loaded
+Deno.test("the page's URL may set a menu page's cvar, but no unknown name", () => {
+  const cfg = engineParseURL(
+    new URLSearchParams("?cfg.scr_showfps=1&cfg.bogus=1"),
+  );
+  assertEquals(cfg.cvars, [["scr_showfps", "1"]]);
+  assertEquals(cfg.messages, [
+    'Ignoring cfg.bogus "1" (not a setting a link may change)',
+  ]);
 });
