@@ -2,9 +2,8 @@
 // The three.js backend's Scene (src/platform/ports/scene_port.ts) and the
 // tables it allocates (docs/design/stage-6-contracts.md, Tables written each
 // view). The texture and mesh resources (model_upload.ts), the particle
-// pools, the world's visibility, the instances and readHeadPose so
-// far; each later stage 6
-// PR adds its own.
+// pools, the world's visibility, the instances and readHeadPose so far; each
+// later stage 6 PR adds its own.
 
 import type {
   ParticlePools,
