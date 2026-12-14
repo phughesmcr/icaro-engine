@@ -32,7 +32,7 @@ import {
 } from "../vid_state.ts";
 import { sysErrorDisplayHook } from "../sys.ts";
 import { glUseFirstVertexConvention } from "./provoking_vertex.ts";
-import { vidRecreateRenderer } from "./video.ts";
+import { vidGeneration, vidRecreateRenderer } from "./video.ts";
 import { vidHoldFrameLoop, vidResumeFrameLoop } from "./vsync.ts";
 import { xrEndSession, xrRendererReplaced } from "./webxr.ts";
 
@@ -75,6 +75,12 @@ let hookedRenderer: RendererLike | null = null;
 let current: RendererLike | null = null; // the renderer now drawing
 let released = false; // current is disposed and waits to be replaced
 let releasing: Promise<void> | void; // current's disposal
+let generation = 0; // vidGeneration() when the drawing renderer was hooked
+
+// vidShutdown ran since: nothing is replaced or reported any more
+function glShutDown(): boolean {
+  return generation !== vidGeneration();
+}
 let losses = 0; // to spot a loss while a renderer is being made
 let quickLosses = 0; // WebGPU devices in a row lost soon after restore
 let restoredAt = -Infinity; // performance.now() of the last restore
@@ -154,6 +160,7 @@ async function glReplaceDevice(
   const quick = performance.now() - restoredAt < DEVICE_LOOP_MS;
   quickLosses = quick ? quickLosses + 1 : 0;
   await rebuild.release(r);
+  if (glShutDown()) return;
   if (quickLosses >= MAX_QUICK_LOSSES) {
     glGiveUp("The GPU keeps being lost.");
     return;
@@ -171,11 +178,16 @@ function glRebuildRenderer(rebuild: RendererRebuild): void {
   const lossesBefore = losses;
   const webgl = current?.backend?.isWebGPUBackend !== true;
   const what = webgl ? "WebGL context" : "WebGPU device";
+  if (glShutDown()) return;
   const made = releasing instanceof Promise ?
-    releasing.then(() => rebuild.recreate(webgl)) :
+    releasing.then(() => {
+      if (glShutDown()) throw new Error("video was shut down");
+      return rebuild.recreate(webgl);
+    }) :
     rebuild.recreate(webgl);
   made.then(
     (next) => {
+      if (glShutDown()) return; // vidShutdown disposes it
       current = next;
       glHookDeviceLost(next, rebuild);
       if (losses !== lossesBefore) {
@@ -188,6 +200,7 @@ function glRebuildRenderer(rebuild: RendererRebuild): void {
       console.warn(`${what} restored`);
     },
   ).catch((err: unknown) => {
+    if (glShutDown()) return;
     console.error(err);
     glGiveUp(`The ${what} was lost and drawing couldn't be restored.`);
   });
@@ -202,6 +215,7 @@ export function glContextLossInit(
   }
 
   current = r;
+  generation = vidGeneration();
   glHookDeviceLost(r, rebuild);
 
   const canvas = r.domElement;
