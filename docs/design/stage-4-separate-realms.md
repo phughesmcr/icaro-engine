@@ -196,7 +196,8 @@ The Worker posts its messages before `tock` on the same port, so step 3 reads
 this tick's reply. Order and observation timing match in-thread lockstep, and
 nothing lags by a tick. Real-time play keeps posting at the end of the frame.
 
-`agentTic` becomes async. Its callers (`clock.ts`, `observe.ts`, `macros.ts`,
+`step` is on the page's Worker handle (`server_worker_link.ts`), and
+`host/frame.ts` `hostFrameStep` is the split frame. `agentTic` becomes async. Its callers (`clock.ts`, `observe.ts`, `macros.ts`,
 `reinforcement.ts`) are already in async functions, so the change is an `await`
 each, plus any synchronous truth read they expose.
 
@@ -223,7 +224,15 @@ entry ships, so it joins `server_worker` in `CLIENT_WORKER_ASSETS`
 | --- | --- | --- |
 | `server_worker.ts` | nothing | players |
 | an agent entry in `apps/headless/agent/` | agent probes | `?agent`, headless agent sessions, MCP |
-| a dev entry in `apps/headless/dev/` | dev probes and writes | dev sessions, the content sweep, tests; never built into the client |
+| a dev entry in `apps/headless/dev/` (PR 8, with the first dev probes) | dev probes and writes | dev sessions, the content sweep, tests; never built into the client |
+
+The harness reads each edict as a plain record (`agent/server_truth.ts`),
+on the page or through the `edicts` probe after each tic, so both modes read the
+same. A realtime `observe` with a Worker reads the last refresh's records.
+`agent_mcp.ts -serverworker` picks the Worker.
+
+A level change takes one more tic with a Worker: the client connects in the
+frame after the server's reply.
 
 `?agent` then stops forcing the server onto the page. Probes work only with a
 local server, as `truth` does today.
@@ -369,7 +378,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 4b | Divide each mixed command handler into a page half and a server half: `name`, `color`, `rate`, `map`, `changelevel`, `restart`, `load`, the `view*` commands PR 2 didn't finish, `give`, and every server handler that opens with `cmdForwardToServer()` | behaviour: command and Worker tests, netplay, smoke, sweep |
 | 4c | **Split:** `hostInitCommands` into a server-realm registrar, its files moving to `server/commands/`, and a page registrar | mechanical: counts, command dump per realm, netplay, bench, smoke |
 | 5 | One `serverFrame` in `server/server_frame.ts`, where stage 3 puts the tick, for both Worker clocks and the dedicated room | behaviour: `netplay-browser` and the 16 `move` cells, room tests, smoke. No full matrix, new baseline or sweep (2026-12-14) |
-| 6 | `step`, `probe` and the two extra Worker entries | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
+| 6 | `step`, `probe` and the agent's Worker entry (the dev entry comes with PR 8, the build's copy of the agent entry with PR 7) | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
 | 8 | Dev sessions and the content sweep on the Worker, with a level change per game | behaviour: the sweep run both ways and compared, the last A/B; mission-pack sweep; CSQC Worker test |
 | 9a | Checked server handlers in the server's registrar for the names with a page half (`name`, `say`, `god`, `kill` and the rest), each making its page half's checks | behaviour: command dumps, the room server's registration order unchanged, Worker tests, smoke with `serverworker` 0 and 1, netplay (the 16 `move` cells) |

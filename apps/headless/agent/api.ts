@@ -73,8 +73,14 @@ export {
   agentEventsSince,
   agentObserve,
   agentStateHash,
+  agentStateHashNow,
   agentStep,
 } from "./observe.ts";
+export {
+  agentServerActive,
+  agentServerLink,
+  agentServerWorker,
+} from "./server_link.ts";
 export {
   agentAttack,
   agentCommand,
