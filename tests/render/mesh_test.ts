@@ -7,7 +7,9 @@ import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
-const { DrawCache } = await import("../../src/render/draw_cache.ts");
+const { DrawCache, drawCaches } = await import(
+  "../../src/render/draw_cache.ts"
+);
 // no player skin: the record isn't read
 const _noCache = new DrawCache();
 const { aliasRow, aliasTable, cacheOf, drawAlias } = await import(
@@ -446,6 +448,18 @@ Deno.test("the draw and its shadow keep each entity's meshes by its row's key", 
     "pose 1's positions",
   );
   assertEqual(cacheOf(a).aliasPosenum, 1, "the record's pose");
+
+  // a pooled temp entity is cleared field by field each time it's reused
+  // (cl_tent.c CL_NewTempEntity): it keeps its key and its record
+  const key = a.renderKey;
+  const records = drawCaches().length;
+  a.model = null;
+  a.frame = 0;
+  a.origin.fill(0);
+  a.model = buildEntity().model;
+  assertEqual(draw(a, 0).mesh, da.mesh, "the same mesh");
+  assertEqual(a.renderKey, key, "the same key");
+  assertEqual(drawCaches().length, records, "no new record");
 });
 
 // Ironwail registers cl_gun_fovscale in SCR_Init. r_waterwarp is there too,
