@@ -7,6 +7,12 @@ import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
+const { aliasTable, drawAlias, setupFrame } = await import(
+  "../support/alias_row.ts"
+);
+const { LerpData, newInstanceTable } = await import(
+  "../../src/render/frontend/instances.ts"
+);
 const gl_materials = await import("../../src/render/materials.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { glAliasLight, rGunFovScale } = await import(
@@ -94,7 +100,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     const shade = new Float64Array(3);
 
     shade.fill(0.5);
-    const mesh = gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade);
+    const mesh = drawAlias(entity, paliashdr, dots, shade);
     const geo = entity._aliasGeo;
     const mat = mesh.material;
 
@@ -119,7 +125,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     // .lit tinted shade updates RGB uniforms in O(1)
     shade.set([0.8, 0.4, 0.2]);
     const sv = new Float32Array([0, 1, 0]);
-    gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade, sv);
+    drawAlias(entity, paliashdr, dots, shade, sv);
     assertNear(mat.shadeColor.x, 0.8, 1e-6, "tint r");
     assertNear(mat.shadeColor.y, 0.4, 1e-6, "tint g");
     assertNear(mat.shadeColor.z, 0.2, 1e-6, "tint b");
@@ -129,11 +135,11 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
 
     // gl_overbright_models toggles uOverbrightModels between 1 and 2
     glquake.gl_overbright_models.value = 1;
-    gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade, sv);
+    drawAlias(entity, paliashdr, dots, shade, sv);
     assertEqual(mat.overbrightModels, 2, "overbright on");
 
     // Unlit draw disables GPU lighting via uLitEnabled
-    gl_mesh.rDrawAliasModel(entity, paliashdr, null, undefined);
+    drawAlias(entity, paliashdr, null, undefined);
     assertEqual(mat.hasLighting, false, "unlit disables lighting");
   } finally {
     glquake.gl_overbright_models.value = oldOverbright;

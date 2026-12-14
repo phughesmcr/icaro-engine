@@ -24,6 +24,14 @@ import type { AliasMaterial } from "./materials.ts";
 import type { MD5Model } from "./model/md5_mesh.ts";
 import type { Node } from "three/webgpu";
 
+// The front-end reads these (render/frontend/instances.ts); they live in
+// refdef.ts, which is core
+export {
+  r_drawentities,
+  r_drawviewmodel,
+  r_shadows,
+} from "./frontend/refdef.ts";
+
 // RENDERER-SIDE SHAPES
 //
 // Fields the renderer hangs on core objects. Core declares an empty slot for
@@ -178,21 +186,10 @@ export const r_norefresh: CvarDesc = {
   string: "0",
   value: 0,
 };
-export const r_drawentities: CvarDesc = {
-  name: "r_drawentities",
-  string: "1",
-  value: 1,
-};
 export const r_drawworld: CvarDesc = {
   name: "r_drawworld",
   string: "1",
   value: 1,
-};
-export const r_drawviewmodel: CvarDesc = {
-  name: "r_drawviewmodel",
-  string: "1",
-  value: 1,
-  flags: URL_SAFE,
 };
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
 /**
@@ -244,13 +241,6 @@ export const gl_fullbrights: CvarDesc = {
   string: "1",
   value: 1,
   archive: true,
-};
-export const r_shadows: CvarDesc = {
-  name: "r_shadows",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
 };
 export const r_mirroralpha: CvarDesc = {
   name: "r_mirroralpha",

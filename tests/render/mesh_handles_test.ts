@@ -42,6 +42,12 @@ const hdr0 = header();
 // The renderer's module cycle, in its safe order (mesh_test.ts)
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
+const { aliasTable, drawAlias, setupFrame } = await import(
+  "../support/alias_row.ts"
+);
+const { LerpData, newInstanceTable } = await import(
+  "../../src/render/frontend/instances.ts"
+);
 const { threeResources } = await import("../../src/render/model_upload.ts");
 await import("../support/model_bind.ts");
 
@@ -73,7 +79,7 @@ Deno.test("mesh handle 0 is drawn, with its pose templates and cull sphere", () 
 
   const e = entity();
   // deno-lint-ignore no-explicit-any
-  const drawn: any = gl_mesh.rDrawAliasModel(
+  const drawn: any = drawAlias(
     // deno-lint-ignore no-explicit-any
     e as any,
     hdr0,
@@ -111,7 +117,7 @@ Deno.test("a header without a mesh is not drawn", () => {
   hdr.mesh = -1; // as with no renderer at load
   assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "no pose template");
   assertEquals(
-    gl_mesh.rDrawAliasModel(
+    drawAlias(
       // deno-lint-ignore no-explicit-any
       entity() as any,
       hdr,

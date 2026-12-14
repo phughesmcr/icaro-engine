@@ -2,7 +2,8 @@
 // The three.js backend's Scene (src/platform/ports/scene_port.ts) and the
 // tables it allocates (docs/design/stage-6-contracts.md, Tables written each
 // view). The texture and mesh resources (model_upload.ts), the particle
-// pools, the world's visibility and readHeadPose so far; each later stage 6
+// pools, the world's visibility, the instances and readHeadPose so
+// far; each later stage 6
 // PR adds its own.
 
 import type {
@@ -11,6 +12,7 @@ import type {
   SceneTables,
   WorldVisibility,
 } from "../platform/ports/scene_port.ts";
+import { INSTANCE_CAPACITY, newInstanceTable } from "./frontend/instances.ts";
 import { rReadHeadPose } from "./frustum.ts";
 import { threeResources } from "./model_upload.ts";
 
@@ -30,6 +32,7 @@ function newParticlePools(limit: number): ParticlePools {
 const tables: Tables = {
   particles: newParticlePools(0),
   world: { surfaceVisible: new Uint8Array(0) },
+  instances: newInstanceTable(INSTANCE_CAPACITY),
 };
 
 export const threeScene: Scene = {
