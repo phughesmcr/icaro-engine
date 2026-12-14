@@ -727,6 +727,12 @@ is [below](#depends-on-stage-4).
    still moves; `pr_no_playerphysics 1` gives the pmove step.
 8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
    no other PR touches `src/`). Same test outcomes, count and bench checksums.
+   The three readers are built in `demo/readers.ts`'s `clDemoReaders`, which
+   takes `message.ts`'s shared handlers as an argument: `clSharedHandlers`
+   registers `svc_serverinfo` and `svc_version`, which choose readers, so
+   importing it would make a cycle. `SvcHandler`, `ClReader` and
+   `clBuildHandlers` move to `parse/reader.ts` for both. The FTE-word loop
+   stays in `clParseServerInfo`.
 9. **Refuse the old numbers on a socket** (behaviour). Gate: netplay, smoke,
    content sweep, the eleven test files, `cl_fte_demo_test.ts`, and playback of
    LibreQuake's `demo1.dem` (protocol 15) and `demo3.dem` (999) from
