@@ -273,6 +273,8 @@ function prCheckBadEdict(): void {
   let n: number;
   switch (st.op) {
     case 30: // OP_ADDRESS
+    case 126: // OP_LOAD_I (FTE), which shares OP_LOAD_F's case
+    case 153: // OP_LOAD_P (FTE)
     case 24: // OP_LOAD_F
     case 25: // OP_LOAD_V
     case 28: // OP_LOAD_FLD
