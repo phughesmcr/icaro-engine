@@ -38,6 +38,7 @@ import {
   sv_sound_land,
   sv_sound_watersplash,
   sv_stopspeed,
+  sv_waterfriction,
 } from "./physics.ts";
 import { sv_gravity } from "../sim/phys_cvars.ts";
 import { sv_altnoclip } from "./player.ts";
@@ -145,6 +146,7 @@ export function svInit(game: GameModule | null) {
   cvarRegisterVariable(sv_stopspeed);
   cvarRegisterVariable(sv_maxspeed);
   cvarRegisterVariable(sv_accelerate);
+  cvarRegisterVariable(sv_waterfriction);
   cvarRegisterVariable(sv_idealpitchscale);
   cvarRegisterVariable(sv_aim);
   svAntilagInit();

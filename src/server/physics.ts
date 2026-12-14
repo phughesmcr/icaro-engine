@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c; FTEQW engine/server/sv_phys.c
+// Origin: WinQuake/sv_phys.c; QW/server/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c; FTEQW engine/server/sv_phys.c
 // server physics
 
 import { sysError } from "../platform/sys.ts";
@@ -182,6 +182,16 @@ export const sv_edgefriction = new Cvar("edgefriction", "2");
 export const sv_stopspeed = new Cvar("sv_stopspeed", "100");
 export const sv_maxspeed = new Cvar("sv_maxspeed", "320", false, true);
 export const sv_accelerate = new Cvar("sv_accelerate", "10");
+/**
+ * QuakeWorld's water friction, sent to the client in `_movevars` (argument 9)
+ * for `PM_Friction`'s QuakeWorld arm in `pmove.ts`. Deviation: QW's default
+ * is 4, which with its level factor is three times NetQuake's friction fully
+ * under water; 1.333 matches NetQuake there (docs/design/stage-5-pmove-protocol.md,
+ * Water friction). The server's `SV_WaterMove` still uses `sv_friction` until
+ * the server runs pmove.
+ * @see QW/server/sv_phys.c sv_waterfriction
+ */
+export const sv_waterfriction = new Cvar("sv_waterfriction", "1.333");
 export const sv_idealpitchscale = new Cvar("sv_idealpitchscale", "0.8");
 // Ironwail: when set, only the world and the clients run physics and sv.time
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
