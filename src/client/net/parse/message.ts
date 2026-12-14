@@ -1,5 +1,5 @@
-// Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/common.c; Ironwail Quake/gl_rmisc.c; Quakespasm-Spiked Quake/cl_parse.c
-// The message loop, the protocol readers, svc_serverinfo and its precaches.
+// Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/gl_rmisc.c; Quakespasm-Spiked Quake/cl_parse.c
+// The message loop, Icaro's reader, svc_serverinfo and its precaches.
 
 import { clResetEntEffects } from "../../slots.ts";
 import { MAX_MODELS, MAX_SCOREBOARD, MAX_SOUNDS } from "../../../sim/limits.ts";
