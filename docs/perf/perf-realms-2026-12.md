@@ -321,13 +321,16 @@ Worker's tail is different there.
   two servers, toward the even figure a move at a random moment gives. Spread,
   the Worker's excess is 2.7 ms at the median and 3.8 ms at the p95, with the
   thread's own p95 at about one tick: the 7.1 ms in-thread p95 above was the
-  probe, not the thread. The machine was loaded during the A/B (a load
-  average of about 32 from other sessions), and some Worker runs had 60 to
-  322 late ticks of about 2,800, against 0 to 3 above, with replies 10 to 70
-  ms after the tick. *The Worker rows pool only the 7 of 12 runs with 30 late
-  ticks or fewer. The thread runs weren't affected that way. A rerun on an
-  idle machine should give the same split with fewer late ticks. The paced
-  figures above aren't affected: at 60 Hz every frame runs a tick.
+  probe, not the thread. The machine was loaded during the A/B (a 15-minute
+  load average of about 32 from other sessions). The settles were interleaved,
+  so the comparison between them holds, but the absolute figures are a loaded
+  machine's, not a regression: the Worker runs had 9 to 322 late ticks of
+  about 2,800, against 0 to 3 above, with replies up to 70 ms after the tick
+  in the worst. *The Worker rows pool only the 7 of 12 runs with 30 late
+  ticks or fewer. The thread runs weren't affected that way. Not yet run: the
+  A/B on an idle machine, which should give the same split with fewer late
+  ticks. The paced figures above aren't affected: at 60 Hz every frame runs a
+  tick.
 - **Combat:** not meaningful uncapped. Combat sets `host_framerate` to one tic
   a frame, so at about 1,000 frames a second game time runs many times faster
   than real time. The likely result, not checked further: the in-thread server
