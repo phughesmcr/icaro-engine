@@ -40,7 +40,9 @@ import { TD_WithBasePak } from "../../support/test_data.ts";
 import { cmdState, srcCommand } from "../../../src/console/cmd_state.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(contentGame, { pak, menuPorts: null })
+);
 await headlessMap(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {

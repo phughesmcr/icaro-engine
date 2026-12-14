@@ -7,8 +7,8 @@
 // loading at once but runs only after introGate, so the intro is drawn
 // without waiting for them (docs/perf/perf-bundle-2026-12.md).
 
+import "./error_display_install.ts";
 import { sysError, sysInit, sysPrintf } from "../../../src/platform/sys.ts";
-import "../../../src/platform/browser/error_display.ts";
 import {
   urlCfgArgv,
   urlCfgBaseDirs,

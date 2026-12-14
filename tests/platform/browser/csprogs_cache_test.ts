@@ -11,6 +11,14 @@ const { csprogsCacheKey } = await import(
 const { csprogsCachePort, CSPROGS_CACHE_KEEP } = await import(
   "../../../src/platform/ports/csprogs_cache_port.ts"
 );
+// The drivers this file loads, as a root's compose installs them
+const { csprogsCacheInstall } = await import(
+  "../../../src/platform/ports/csprogs_cache_port.ts"
+);
+const { csprogsCacheDriver } = await import(
+  "../../../src/platform/browser/csprogs_cache.ts"
+);
+csprogsCacheInstall(csprogsCacheDriver);
 
 Deno.test("csprogs cache: a program is keyed by its hash and size", () => {
   assertEqual(csprogsCacheKey(0xdeadbeef, 1234), "deadbeef-1234", "unsigned");

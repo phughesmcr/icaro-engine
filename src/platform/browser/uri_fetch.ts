@@ -1,12 +1,11 @@
 // Origin: Icaro
 /**
  * The browser's driver for uriPort (PR 24 of the full CSQC): `fetch` without
- * credentials, redirects or a referrer. Registered when the module is
- * imported (apps/web/src/engine_start.ts).
+ * credentials, redirects or a referrer. The page's compose.ts installs it.
  * @module
  */
 
-import { uriRegister, type UriReply } from "../ports/uri_port.ts";
+import { type UriPort, type UriReply } from "../ports/uri_port.ts";
 
 const FAILED: UriReply = { status: -1, body: null };
 
@@ -54,7 +53,7 @@ async function request(
   }
 }
 
-uriRegister({
+export const uriFetchDriver: UriPort = {
   origin: () => typeof location !== "undefined" ? location.origin : null,
   request,
-});
+};

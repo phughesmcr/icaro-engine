@@ -3,7 +3,8 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
-  inputRegisterDriver,
+  inputDriverInstall,
+  inputDriverRecord,
   touchMenuShown,
 } from "../../../src/platform/ports/input_port.ts";
 
@@ -13,7 +14,7 @@ Deno.test("Touch_MenuShown is false with no touch driver, else the driver's touc
     throw new Error("Touch_MenuShown should be false with no driver");
   }
   let shown = true;
-  inputRegisterDriver({ touchMenuShown: () => shown });
+  inputDriverInstall({ ...inputDriverRecord(), touchMenuShown: () => shown });
   try {
     if (touchMenuShown() !== true) {
       throw new Error("Touch_MenuShown should return true with the overlay up");
@@ -23,6 +24,6 @@ Deno.test("Touch_MenuShown is false with no touch driver, else the driver's touc
       throw new Error("Touch_MenuShown should return false once hidden");
     }
   } finally {
-    inputRegisterDriver({ touchMenuShown: () => false });
+    inputDriverInstall({ ...inputDriverRecord(), touchMenuShown: () => false });
   }
 });

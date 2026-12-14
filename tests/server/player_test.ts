@@ -574,7 +574,9 @@ async function startMapClient(address) {
       const { contentGame } = await import(
         "../../src/games/client_registry.ts"
       );
-      await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+      await TD_WithBasePak((pak) =>
+        headlessInit(contentGame, { pak, menuPorts: null })
+      );
       await headlessMap("start");
     })();
   }

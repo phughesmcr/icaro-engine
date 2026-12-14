@@ -7,9 +7,7 @@
  * @module
  */
 
-import { portRegister } from "./port_register.ts";
-
-interface ShellPort {
+export interface ShellPort {
   /**
    * Puts text on the system clipboard. It is called only from the frame that
    * took a key press, so the browser still counts it a user gesture. False
@@ -23,11 +21,14 @@ interface ShellPort {
   setTitle: (title: string | null) => void;
 }
 
-export const shellPort: ShellPort = {
+export const shellDefaults: Readonly<ShellPort> = Object.freeze({
   setClipboard: (_text: string) => false,
   setTitle: (_title: string | null) => {},
-};
+});
 
-export function shellRegister(hooks: Partial<ShellPort>): void {
-  portRegister(shellPort, hooks);
+export const shellPort: ShellPort = { ...shellDefaults };
+
+/** Installs the whole port. */
+export function shellInstall(port: ShellPort): void {
+  Object.assign(shellPort, port);
 }

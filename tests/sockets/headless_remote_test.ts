@@ -37,9 +37,12 @@ function freePort() {
 
 /**
  * Starts a room on the pak's start map and resolves once it has spawned it,
- * with { log(), stop() }.
+ * with { log(), conLog(), stop() }.
  */
 async function startRoom(pak, port) {
+  // -condebug's log goes to the id1/ beside the pak
+  const logDir = pak.slice(0, pak.lastIndexOf("/")) + "/id1";
+  await Deno.mkdir(logDir);
   const child = new Deno.Command(Deno.execPath(), {
     args: [
       "run",
@@ -47,8 +50,10 @@ async function startRoom(pak, port) {
       "--no-prompt",
       "--allow-net=127.0.0.1:" + port,
       "--allow-read",
+      "--allow-write=" + logDir,
       "--allow-env=ICARO_DATA,HOME,USERPROFILE",
       "apps/room-server/game_server.ts",
+      "-condebug",
       "-nowt",
       "-wsport",
       String(port),
@@ -89,7 +94,8 @@ async function startRoom(pak, port) {
     }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  return { log: () => log, stop };
+  const conLog = () => Deno.readTextFile(logDir + "/qconsole.log");
+  return { log: () => log, conLog, stop };
 }
 
 const ackedOrigin = () =>
@@ -113,6 +119,11 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
         room.log().includes("Game module: icaro\n"),
         true,
         "the server takes the game its pak names",
+      );
+      assertEqual(
+        (await room.conLog()).includes("NET_Init complete"),
+        true,
+        "-condebug logs the console",
       );
 
       await headlessInit(contentGame, {

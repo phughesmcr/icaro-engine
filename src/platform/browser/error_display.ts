@@ -1,13 +1,11 @@
 // Origin: Icaro
-// Browser-specific system hooks registered into target-neutral sys.js (P5).
-// Imported by apps/web/src/main.ts so sys.js itself stays free of DOM access.
+// The browser's error display for sys.ts, which itself stays free of DOM
+// access. apps/web/src/error_display_install.ts installs it.
 
 /// <reference lib="dom" />
 
-import { sysSetErrorDisplay } from "../sys.ts";
-
 /** Displays a fatal sysError message on the page as plain text. */
-function sysBrowserErrorDisplay(error: string): void {
+export function sysBrowserErrorDisplay(error: string): void {
   if (typeof document === "undefined" || document.body === null) return;
   const pre = document.createElement("pre");
   pre.style.cssText = "color:red;padding:20px;font-size:16px;";
@@ -15,5 +13,3 @@ function sysBrowserErrorDisplay(error: string): void {
   pre.textContent = "Sys_Error: " + error;
   document.body.replaceChildren(pre);
 }
-
-sysSetErrorDisplay(sysBrowserErrorDisplay);

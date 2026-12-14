@@ -1107,7 +1107,9 @@ function fuzzClient() {
     const { cbufAddText } = await import("../../../src/console/cmd.ts");
     const quiet = (await import("../../support/fuzz.ts")).FZ_Quiet();
     const captured = [];
-    await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+    await TD_WithBasePak((pak) =>
+      headlessInit(contentGame, { pak, menuPorts: null })
+    );
     const loop = net.netDrivers[0]; // netInit fills it
     const get = loop.qGetMessage;
     try {

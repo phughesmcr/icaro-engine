@@ -19,7 +19,9 @@ import { TD_WithBasePak } from "../support/test_data.ts";
 import { sprintf } from "../../src/console/sprintf.ts";
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
-  await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+  await TD_WithBasePak((pak) =>
+    headlessInit(contentGame, { pak, menuPorts: null })
+  );
   await headlessMap(GD_BASE_MAPS.hub);
 
   let output = "";

@@ -85,12 +85,8 @@ import {
   vidUncappedInterval,
 } from "../../../src/platform/browser/vsync.ts";
 import { drawCachePicFromPNG } from "../../../src/ui/draw.ts";
-import "../../../src/platform/browser/context_loss.ts";
 import { xrInit } from "../../../src/platform/browser/webxr.ts";
 import { hostHiddenInit } from "../../../src/platform/browser/host_hidden.ts";
-import "../../../src/platform/browser/csprogs_cache.ts"; // registers the downloaded-program cache
-import "../../../src/platform/browser/uri_fetch.ts"; // registers the client program's HTTP requests
-import "../../../src/platform/browser/shell_web.ts"; // registers the client program's clipboard and window title
 import { udInit, udMountPaks } from "../../../src/platform/browser/userdata.ts";
 import { fontCanvasBackend } from "../../../src/platform/browser/font_canvas.ts";
 import { csqcFontSetBackend } from "../../../src/client/csqc/font.ts";

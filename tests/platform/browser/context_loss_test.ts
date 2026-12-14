@@ -16,6 +16,14 @@ import { TC_Set } from "../../support/client_bind.ts";
 const console_ = await import("../../../src/console/console.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const { TR_BindClient } = await import("../../support/render_bind.ts");
+// The drivers this file loads, as a root's compose installs them
+const { vidContextLossInstall } = await import(
+  "../../../src/platform/vid_state.ts"
+);
+const { contextLossDriver } = await import(
+  "../../../src/platform/browser/context_loss.ts"
+);
+vidContextLossInstall(contextLossDriver);
 TR_BindClient();
 
 function makeCanvas() {

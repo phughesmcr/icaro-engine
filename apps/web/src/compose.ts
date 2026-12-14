@@ -2,6 +2,24 @@
 // The page's wiring (docs/design/stage-2-wiring.md, "Composition roots"): the
 // browser's transports, its three.js renderer and the client.
 
+import { contextLossDriver } from "../../../src/platform/browser/context_loss.ts";
+import { csprogsCacheDriver } from "../../../src/platform/browser/csprogs_cache.ts";
+import { inWebDriver } from "../../../src/platform/browser/in_web.ts";
+import { shellWebDriver } from "../../../src/platform/browser/shell_web.ts";
+import { touchDriver } from "../../../src/platform/browser/touch/touch.ts";
+import { turnstileDriver } from "../../../src/platform/browser/turnstile.ts";
+import { uriFetchDriver } from "../../../src/platform/browser/uri_fetch.ts";
+import { videoDriver } from "../../../src/platform/browser/video.ts";
+import { webxrDriver } from "../../../src/platform/browser/webxr.ts";
+import { csprogsCacheInstall } from "../../../src/platform/ports/csprogs_cache_port.ts";
+import { inputDriverInstall } from "../../../src/platform/ports/input_port.ts";
+import { shellInstall } from "../../../src/platform/ports/shell_port.ts";
+import { uriInstall } from "../../../src/platform/ports/uri_port.ts";
+import {
+  vidContextLossInstall,
+  vidDriverInstall,
+  vidXRInstall,
+} from "../../../src/platform/vid_state.ts";
 import { wireClient, wireInput } from "../../../src/wire/client.ts";
 import { wireServerPorts } from "../../../src/wire/server.ts";
 import { clrGiveUp } from "../../../src/client/net/reconnect.ts";
@@ -46,6 +64,13 @@ export function composePagePorts(): void {
     music: cdAudioDriver,
   });
   wireInput(joinMenuPorts);
+  inputDriverInstall({ ...inWebDriver, ...touchDriver, ...turnstileDriver });
+  vidDriverInstall(videoDriver);
+  vidContextLossInstall(contextLossDriver);
+  vidXRInstall(webxrDriver);
+  csprogsCacheInstall(csprogsCacheDriver);
+  uriInstall(uriFetchDriver);
+  shellInstall(shellWebDriver);
 }
 
 /** Call before hostInit, which takes the ClientHost. */

@@ -120,7 +120,9 @@ Deno.test("autosave: offer decision", () => {
 
 // --- the save slot on the headless host (shares one host, runs in order) ---
 
-await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(contentGame, { pak, menuPorts: null })
+);
 
 const SLOT_KEY = "quake_save_autosave";
 const MAP = GD_BASE_MAPS.hub;

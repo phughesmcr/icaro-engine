@@ -4,7 +4,7 @@
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 
 import { URL_SAFE } from "../trust.ts";
-import { inputRegisterDriver } from "../ports/input_port.ts";
+import { type InputDriver } from "../ports/input_port.ts";
 import { inWebPort } from "../ports/in_web_port.ts";
 import {
   ca_connected,
@@ -2573,7 +2573,7 @@ export function inUpdateTouch(): void {
   }
 }
 
-inputRegisterDriver({
+export const inWebDriver: Pick<InputDriver, "move" | "setAgentDriven"> = {
   move: inMove,
   setAgentDriven: inSetAgentDriven,
-});
+};

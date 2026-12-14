@@ -7,7 +7,7 @@
 
 import type { Usercmd } from "../../client/session.ts";
 
-interface InputDriver {
+export interface InputDriver {
   move: (cmd: Usercmd) => void;
   setAgentDriven: (flag: boolean) => void;
   touchExitFullscreen: () => void;
@@ -15,33 +15,24 @@ interface InputDriver {
   turnstileCancel: () => void;
 }
 
-const _driver: InputDriver = {
+export const inputDriverDefaults: Readonly<InputDriver> = Object.freeze({
   move: (_cmd: Usercmd) => {},
   setAgentDriven: (_flag: boolean) => {},
   touchExitFullscreen: () => {},
   touchMenuShown: () => false, // no touch driver: no menu overlay
   turnstileCancel: () => {},
-};
+});
+
+const _driver: InputDriver = { ...inputDriverDefaults };
 
 /** The driver callbacks, for tools/wiring_snapshot.ts. */
 export function inputDriverRecord(): Readonly<InputDriver> {
   return _driver;
 }
 
-export function inputRegisterDriver(driver: Partial<InputDriver>): void {
-  if (driver.move !== undefined) _driver.move = driver.move;
-  if (driver.setAgentDriven !== undefined) {
-    _driver.setAgentDriven = driver.setAgentDriven;
-  }
-  if (driver.touchExitFullscreen !== undefined) {
-    _driver.touchExitFullscreen = driver.touchExitFullscreen;
-  }
-  if (driver.touchMenuShown !== undefined) {
-    _driver.touchMenuShown = driver.touchMenuShown;
-  }
-  if (driver.turnstileCancel !== undefined) {
-    _driver.turnstileCancel = driver.turnstileCancel;
-  }
+/** Installs the whole driver: the realm's compose puts its parts together. */
+export function inputDriverInstall(driver: InputDriver): void {
+  Object.assign(_driver, driver);
 }
 
 export function inMove(cmd: Usercmd): void {

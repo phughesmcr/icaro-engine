@@ -32,7 +32,10 @@ import { quakeMapsMenu } from "../../../src/games/quake/menu_levels.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { hostTiming } from "../../../src/host/host_state.ts";
-import { inputRegisterDriver } from "../../../src/platform/ports/input_port.ts";
+import {
+  inputDriverInstall,
+  inputDriverRecord,
+} from "../../../src/platform/ports/input_port.ts";
 import {
   TC_BindClient,
   TC_RestoreState,
@@ -578,11 +581,11 @@ menuTest("Mods says why a switch would be refused", async () => {
 /** Runs fn as if the touch menu overlay were up; setTouch can change that */
 async function withTouchMenu(fn) {
   let shown = true;
-  inputRegisterDriver({ touchMenuShown: () => shown });
+  inputDriverInstall({ ...inputDriverRecord(), touchMenuShown: () => shown });
   try {
     await fn((on) => shown = on);
   } finally {
-    inputRegisterDriver({ touchMenuShown: () => false });
+    inputDriverInstall({ ...inputDriverRecord(), touchMenuShown: () => false });
   }
 }
 

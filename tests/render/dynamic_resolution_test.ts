@@ -356,6 +356,10 @@ const { vidSetTestRenderer } = await import(
 const { vidDynResFrame, dynresState, vid_dynres } = await import(
   "../../src/render/dynamic_resolution.ts"
 );
+// The drivers this file loads, as a root's compose installs them
+const { vidDriverInstall } = await import("../../src/platform/vid_state.ts");
+const { videoDriver } = await import("../../src/platform/browser/video.ts");
+vidDriverInstall(videoDriver);
 
 /** A renderer stub that records setPixelRatio, with a DPR 2 window. */
 function withRenderer(basescale, fn) {

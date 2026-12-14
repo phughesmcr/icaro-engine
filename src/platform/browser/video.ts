@@ -11,7 +11,7 @@ import {
   vid,
   vid_dprcap,
   VID_GRADES,
-  vidRegisterDriver,
+  type VidDriver,
   vidSetPalette,
   vidState,
 } from "../vid_state.ts";
@@ -431,9 +431,9 @@ export function checkGamma(
   checkGammaPalette(pal, vidGamma);
 }
 
-vidRegisterDriver({
+export const videoDriver: VidDriver = {
   getPixelRatio: vidGetPixelRatio,
   checkPixelRatio: vidCheckPixelRatio,
   setDynamicScale: vidSetDynamicScale,
   setScaleDivisor: vidSetScaleDivisor,
-});
+};

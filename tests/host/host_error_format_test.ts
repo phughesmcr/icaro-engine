@@ -20,10 +20,14 @@ const { HostEndGame, HostError } = await import(
 const { cbufAddText, cbufInit, cmdAddCommand, cmdRemoveCommand } = await import(
   "../../src/console/cmd.ts"
 );
-const { sysError, sysIsFatalError, SysError } = await import(
-  "../../src/platform/sys.ts"
+const { sysError, sysIsFatalError, sysSetErrorDisplay, SysError } =
+  await import(
+    "../../src/platform/sys.ts"
+  );
+const { sysBrowserErrorDisplay } = await import(
+  "../../src/platform/browser/error_display.ts"
 );
-await import("../../src/platform/browser/error_display.ts");
+sysSetErrorDisplay(sysBrowserErrorDisplay);
 const { cls } = await import("../../src/client/session.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");

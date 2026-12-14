@@ -65,7 +65,7 @@ const quiet = globalThis.__ICARO_QUIET_LOGS;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 try {
-  await headlessInit(contentGame, { pak: pakPath });
+  await headlessInit(contentGame, { pak: pakPath, menuPorts: null });
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;

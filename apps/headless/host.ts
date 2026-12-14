@@ -7,7 +7,8 @@
 //
 //   import { headlessInit, headlessMap, headlessFrame } from './apps/headless/host.ts';
 //   import { contentGame } from './src/games/client_registry.ts';
-//   await headlessInit(contentGame);     // mounts the repository's data, runs hostInit
+//   const menuPorts = joinMenuPorts;
+//   await headlessInit(contentGame, { menuPorts }); // mounts the repository's data, runs hostInit
 //   await headlessMap(GD_MAPS.level);    // resolves once the client has signed on
 //   for (let i = 0; i < 720; i++) headlessFrame(); // 10 s of game time
 //
@@ -15,14 +16,14 @@
 // game data mounts before Host_Init, as common.c does, so a mission
 // pack's gfx.wad is the one loaded:
 //
-//   await headlessInit(contentGame, { argv: ['-hipnotic'], pakSequence: true });
-//   await headlessInit(contentGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'] });
-//   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'] });
+//   await headlessInit(contentGame, { argv: ['-hipnotic'], pakSequence: true, menuPorts });
+//   await headlessInit(contentGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'], menuPorts });
+//   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'], menuPorts });
 //
 // The caller passes the game, so this file imports none and a test can pass a
 // stub (tests/game-api/stub_client_game_test.ts). The join menu is the
-// caller's too: a caller whose game has it passes joinMenuPorts
-// (src/ui/menu/join.ts) as menuPorts, so that a failed connect opens the menu.
+// caller's too, so menuPorts is required: joinMenuPorts (src/ui/menu/join.ts)
+// for a game that has the menu, so that a failed connect opens it, else null.
 //
 // Client state is then in src/client/session.ts (cl.time, cl.stats,
 // clEntities) and
@@ -47,7 +48,7 @@
 // A room runs in real time, so such a client is stepped on the wall clock
 // (headlessRun), not as fast as it can go:
 //
-//   await headlessInit(contentGame, { websocket: true });
+//   await headlessInit(contentGame, { websocket: true, menuPorts });
 //   await headlessConnect('ws://127.0.0.1:27500'); // sv.active stays false
 //   await headlessRun(5);                          // 5 s of play
 //
@@ -123,7 +124,7 @@ export function headlessServerWorker(): ServerWorker | null {
   return headlessWorker;
 }
 
-/** headlessInit's and headlessSearchPaths' options (see headlessInit). */
+/** headlessSearchPaths' options, and headlessInit's (see headlessInit). */
 interface HeadlessOptions {
   pak?: string;
   pakSequence?: boolean;
@@ -132,8 +133,13 @@ interface HeadlessOptions {
   gameDirs?: string[];
   websocket?: boolean;
   serverWorker?: boolean;
-  menuPorts?: MenuPorts;
 }
+
+/** headlessInit's options (see headlessInit). */
+type HeadlessInitOptions = HeadlessOptions & {
+  /** joinMenuPorts for a game that has the join menu, else null */
+  menuPorts: MenuPorts | null;
+};
 
 /** A directory path without its trailing slash */
 function _trimSlash(dir: string): string {
@@ -378,7 +384,7 @@ export function headlessSearchPaths(
  */
 export async function headlessInit(
   choice: GameChoice,
-  opts: HeadlessOptions = {},
+  opts: HeadlessInitOptions,
 ): Promise<void> {
   if (headlessInitialized === true) {
     throw new Error("headless_init: the host is already running");
@@ -421,7 +427,7 @@ export async function headlessInit(
   const clhost = composeHeadless(
     clientGame,
     opts.websocket === true,
-    opts.menuPorts ?? null,
+    opts.menuPorts,
   );
 
   if (opts.serverWorker === true) {

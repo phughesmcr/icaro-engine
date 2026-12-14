@@ -29,6 +29,21 @@ const keyCodes = await import("../../../src/platform/key_codes.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
+// The drivers this file loads, as a root's compose installs them
+const { inputDriverDefaults, inputDriverInstall } = await import(
+  "../../../src/platform/ports/input_port.ts"
+);
+const { inWebDriver } = await import("../../../src/platform/browser/in_web.ts");
+const { touchDriver } = await import(
+  "../../../src/platform/browser/touch/touch.ts"
+);
+inputDriverInstall({ ...inputDriverDefaults, ...inWebDriver, ...touchDriver });
+const { vidDriverInstall } = await import("../../../src/platform/vid_state.ts");
+const { videoDriver } = await import("../../../src/platform/browser/video.ts");
+vidDriverInstall(videoDriver);
+const { vidXRInstall } = await import("../../../src/platform/vid_state.ts");
+const { webxrDriver } = await import("../../../src/platform/browser/webxr.ts");
+vidXRInstall(webxrDriver);
 
 // Entering WebXR: the on-page ENTER VR button is shown alongside Quest
 // Browser's offerSession prompt, and a session from one path is not
