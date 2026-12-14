@@ -115,3 +115,36 @@ Deno.test("SCR_FormatGPU", () => {
   assertEqual(scrFormatGPU(1, 12.349), "12.35 ms gpu", "wider");
   assertEqual(scrFormatGPU(2, -1), "gpu n/a", "no timer on the device");
 });
+
+Deno.test("r_gputime starts over on a replaced renderer", async () => {
+  await withStub({ supported: true }, async (renderer) => {
+    const frames = rState.rFrameCount;
+    const samples = gputime.samples;
+    let settle;
+    renderer.resolveTimestampsAsync = () =>
+      new Promise((_, reject) => settle = reject);
+    r_gputime.value = 1;
+    rGPUTimeBeginFrame();
+    rState.rFrameCount++;
+    rGPUTimeEndFrame();
+
+    // replaced with the read-back still out, which then fails
+    const next = stub({ supported: true });
+    vidState.renderer = next.renderer;
+    settle(new Error("device lost"));
+    await Promise.resolve();
+    assertEqual(
+      gputime.status,
+      GPU_TIMING,
+      "the old failure counts for nothing",
+    );
+
+    rGPUTimeBeginFrame();
+    assertEqual(next.renderer.backend.trackTimestamp, true, "timing again");
+    rState.rFrameCount++;
+    rGPUTimeEndFrame();
+    await Promise.resolve();
+    assertEqual(gputime.samples, samples + 1, "the new renderer's sample");
+    rState.rFrameCount = frames;
+  });
+});
