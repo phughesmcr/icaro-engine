@@ -42,7 +42,7 @@ import {
   prGlobalString,
   prGlobalStringNoContents,
 } from "./value_print.ts";
-import { ss_active } from "../host/server_defs.ts";
+import { ss_active } from "../sim/edict_constants.ts";
 import { svServer } from "./progs.ts";
 
 /** @see WinQuake/pr_exec.c pr_opnames */

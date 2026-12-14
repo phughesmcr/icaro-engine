@@ -41,13 +41,13 @@ import {
 } from "../../../src/server/sv_phys.ts";
 import { svClientThink } from "../../../src/server/player.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/engine_defs.ts";
+import { sv } from "../../../src/host/server_defs.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
   FL_WATERJUMP,
   MOVETYPE_WALK,
-  sv,
-} from "../../../src/host/server_defs.ts";
+} from "../../../src/sim/edict_constants.ts";
 import { SV_TestState } from "../../support/sv_test_state.ts";
 import { movevars, pmInitBoxHull, pmove } from "../../../src/sim/pmove.ts";
 import {

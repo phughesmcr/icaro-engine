@@ -6,6 +6,7 @@ import { TD_MountBase } from "../support/test_data.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
+import { FL_GODMODE, FL_NOTARGET } from "../../src/sim/edict_constants.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -156,14 +157,14 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
 
     v.flags = 0;
     run("god");
-    assertEqual(has(server.FL_GODMODE), true, "god toggles on");
+    assertEqual(has(FL_GODMODE), true, "god toggles on");
     run("god");
-    assertEqual(has(server.FL_GODMODE), false, "god toggles off");
+    assertEqual(has(FL_GODMODE), false, "god toggles off");
     run("god 1");
     run("god 1");
-    assertEqual(has(server.FL_GODMODE), true, "god 1 stays on");
+    assertEqual(has(FL_GODMODE), true, "god 1 stays on");
     run("god 0");
-    assertEqual(has(server.FL_GODMODE), false, "god 0");
+    assertEqual(has(FL_GODMODE), false, "god 0");
     assertEqual(
       run("god 1 2"),
       "god [value] : toggle god mode. values: 0 = off, 1 = on\n",
@@ -171,7 +172,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     );
 
     run("god abc"); // qAtof gives 0
-    assertEqual(has(server.FL_GODMODE), false, "god abc is off");
+    assertEqual(has(FL_GODMODE), false, "god abc is off");
 
     // id's deathmatch gate stays: an unprivileged player can't cheat
     const prGlobalStruct = qcvm.prGlobalStruct;
@@ -180,7 +181,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
       prGlobalStruct.deathmatch = 1;
       c.privileged = false;
       run("god 1");
-      assertEqual(has(server.FL_GODMODE), false, "deathmatch blocks god");
+      assertEqual(has(FL_GODMODE), false, "deathmatch blocks god");
     } finally {
       prGlobalStruct.deathmatch = oldDeathmatch;
       c.privileged = true;
@@ -188,11 +189,11 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
 
     run("notarget 1");
     run("notarget 1");
-    assertEqual(has(server.FL_NOTARGET), true, "notarget 1");
+    assertEqual(has(FL_NOTARGET), true, "notarget 1");
     run("notarget");
-    assertEqual(has(server.FL_NOTARGET), false, "notarget toggles");
+    assertEqual(has(FL_NOTARGET), false, "notarget toggles");
     run("notarget 0");
-    assertEqual(has(server.FL_NOTARGET), false, "notarget 0 stays off");
+    assertEqual(has(FL_NOTARGET), false, "notarget 0 stays off");
 
     // give a: armour type follows the amount, replacing the old armour bit
     const armor = q.IT_ARMOR1 | q.IT_ARMOR2 | q.IT_ARMOR3;

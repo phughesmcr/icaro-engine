@@ -46,7 +46,7 @@ import {
   OP_SWITCH_I,
 } from "../../src/vm/opcodes.ts";
 import * as pr_comp from "../../src/vm/opcodes.ts";
-import { ss_active, ss_loading } from "../../src/host/server_defs.ts";
+import { ss_active, ss_loading } from "../../src/sim/edict_constants.ts";
 import * as common from "../../src/console/print.ts";
 import { prLoadProgs } from "../../src/vm/edict.ts";
 import { prProfile } from "../../src/vm/progs.ts";

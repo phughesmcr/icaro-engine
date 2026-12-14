@@ -8,13 +8,13 @@ import {
   vectorAdd,
   vectorCopy,
 } from "../sim/mathlib.ts";
+import { sv } from "../host/server_defs.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
   FL_PARTIALGROUND,
   FL_SWIM,
-  sv,
-} from "../host/server_defs.ts";
+} from "../sim/edict_constants.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { STEPSIZE, YAW } from "../sim/engine_defs.ts";
 import { sysError, sysRandom } from "../platform/sys.ts";

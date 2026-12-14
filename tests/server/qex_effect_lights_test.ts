@@ -16,14 +16,12 @@ import {
 } from "../../src/vm/opcodes.ts";
 import { prAllocEdicts, prFindSupportedEffects } from "../../src/vm/edict.ts";
 import { prSetStringsData } from "../../src/vm/progs.ts";
+import { Client, sv, svs } from "../../src/host/server_defs.ts";
 import {
-  Client,
   EF_QEX_CANDLELIGHT,
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,
-  sv,
-  svs,
-} from "../../src/host/server_defs.ts";
+} from "../../src/sim/edict_constants.ts";
 import { ENTALPHA_ZERO } from "../../src/games/shared/protocol.ts";
 import {
   svWriteEntitiesToClient,

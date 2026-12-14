@@ -101,11 +101,6 @@ import {
 } from "./sv_main.ts";
 import {
   type Client,
-  FL_GODMODE,
-  FL_NOTARGET,
-  MOVETYPE_FLY,
-  MOVETYPE_NOCLIP,
-  MOVETYPE_WALK,
   NUM_PING_TIMES,
   NUM_SPAWN_PARMS,
   PRESPAWN_FLUSH,
@@ -113,6 +108,13 @@ import {
   sv,
   svs,
 } from "../host/server_defs.ts";
+import {
+  FL_GODMODE,
+  FL_NOTARGET,
+  MOVETYPE_FLY,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_WALK,
+} from "../sim/edict_constants.ts";
 import {
   ca_connected,
   ca_dedicated,

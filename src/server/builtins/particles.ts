@@ -41,7 +41,8 @@ import { prRunError } from "../../vm/exec.ts";
 import { pr_checkextension } from "../../vm/pr_builtins.ts";
 import { prExtfields } from "../../vm/edict.ts";
 import type { Edict } from "../../vm/progs.ts";
-import { type Client, ss_loading, svs } from "../../host/server_defs.ts";
+import { type Client, svs } from "../../host/server_defs.ts";
+import { ss_loading } from "../../sim/edict_constants.ts";
 import { svServer } from "../../vm/progs.ts";
 
 /** The names effectinfo gives engine events, precached ahead of the file's */

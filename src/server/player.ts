@@ -114,17 +114,19 @@ import { svClientPrintf } from "./messages.ts";
 import {
   CSDOWNLOAD_NONE,
   CSDOWNLOAD_REFUSE,
-  FL_ONGROUND,
-  FL_WATERJUMP,
-  MOVETYPE_NOCLIP,
-  MOVETYPE_NONE,
-  MOVETYPE_WALK,
   NUM_PING_TIMES,
   sv,
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
   svs,
 } from "../host/server_defs.ts";
+import {
+  FL_ONGROUND,
+  FL_WATERJUMP,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
+  MOVETYPE_WALK,
+} from "../sim/edict_constants.ts";
 import { netState } from "../net/globals.ts";
 
 /** What a client's message handling calls in sv_main.ts, which imports this. */

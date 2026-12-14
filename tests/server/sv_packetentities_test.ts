@@ -49,7 +49,8 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
 } from "../../src/sim/engine_defs.ts";
-import { MOVETYPE_STEP, sv, svs } from "../../src/host/server_defs.ts";
+import { sv, svs } from "../../src/host/server_defs.ts";
+import { MOVETYPE_STEP } from "../../src/sim/edict_constants.ts";
 import {
   svClientDatagramSize,
   svEmitPacketEntities,

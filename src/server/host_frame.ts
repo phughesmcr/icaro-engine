@@ -83,11 +83,7 @@ import {
   Client,
   coop,
   deathmatch,
-  FL_GODMODE,
-  FL_NOTARGET,
   fraglimit,
-  MOVETYPE_NOCLIP,
-  MOVETYPE_NONE,
   skill,
   sv,
   svClearServer,
@@ -95,6 +91,12 @@ import {
   teamplay,
   timelimit,
 } from "../host/server_defs.ts";
+import {
+  FL_GODMODE,
+  FL_NOTARGET,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
+} from "../sim/edict_constants.ts";
 import { svBroadcastPrintf } from "./messages.ts";
 import {
   ca_connected,

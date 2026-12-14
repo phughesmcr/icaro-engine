@@ -10,14 +10,14 @@ import { assert } from "../support/assert.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../src/sim/model/bspfile.ts";
 import { prAllocEdicts } from "../../src/vm/edict.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../src/sim/engine_defs.ts";
+import { sv } from "../../src/host/server_defs.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
   MOVETYPE_PUSH,
   MOVETYPE_STEP,
   MOVETYPE_WALK,
-  sv,
-} from "../../src/host/server_defs.ts";
+} from "../../src/sim/edict_constants.ts";
 import { svClearWorld, svLinkEdict } from "../../src/server/world.ts";
 import { svCheckBottom, svNewChaseDir } from "../../src/server/monster_move.ts";
 import { svClientThink } from "../../src/server/player.ts";
