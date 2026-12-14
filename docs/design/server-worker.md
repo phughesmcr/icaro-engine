@@ -24,17 +24,13 @@ Two hosts in one tab, the C's client/server split with a thread between them:
   `apps/room-server/tests/dedicated_server_graph_test.js` walks the entry's import
   graph as it does the dedicated server's.
 
-The in-thread server stays, selected at start: `host.ts`, the tests,
-the agent API's lockstep mode and the dev functions need synchronous access to
-`sv` and the edicts, and a page whose Worker fails to start (CSP, an old
-browser) falls back to it (`ready` within 10 s, or the page runs the server
-itself). One flag, read once at start: the cvar `host_serverworker`
-(archived, default 1 since PR 5; it takes effect from the next page load;
-a config saved while the default was 0 lists `host_serverworker "0"`, as a
-config lists every archived cvar, and keeps that browser on the page from its
-second load on, until `host_serverworker 1`),
-and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
-the load and survives a `game` switch. `?agent=` starts the agent's own Worker
+A page always runs its local server in the Worker: the in-thread server, its
+`?serverworker=` parameter and the fallback were removed in stage 4 PR 11
+([stage 4](stage-4-separate-realms.md)). A page whose Worker fails to start
+(`ready` within 10 s) says so and has no single player or hosting; `map` and
+`load` answer "no local server". It can still join a server. The cvar
+`host_serverworker` is registered and archived for one release so a saved one
+loads silently, and nothing reads it. `?agent=` starts the agent's own Worker
 entry (`apps/headless/agent/server_worker_entry.ts`), which the harness steps
 and probes. `tools/dev` sessions run the server in a Worker with the dev entry
 (`apps/headless/dev/server_worker_entry.ts`), and a dev write on a page whose
@@ -84,7 +80,7 @@ one bundle.
 
 | Page to Worker                         | Worker to page                                   |
 | -------------------------------------- | ------------------------------------------------ |
-| `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (falls back to in-thread) |
+| `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (the page has no local server) |
 | `cmd`: server command text (`map`, `changelevel`, `restart`, `load`, `save`, `kick`, `maxplayers`, `edicts`...) | `print`: console text, `conPrintf` and `conDPrintf`, shown by the page's console |
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `svs.maxclients` and its limit, `svs.spawncount`, active players, `noclip_anglehack`, and the id of the request it answers |
@@ -167,7 +163,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `connect` it queued and leaves the loading plaque, as a failed `connect`
   does. (A closed connection only reads nothing, as loopback's does.) A Worker
   that can't start (an error, or no answer to `init` within 10 s) leaves the
-  server on the page's thread for that load. One that fails after starting
+  page without a local server for that load. One that fails after starting
   (`error`, or `failed`) disconnects the page's client and closes the room,
   with a console message; the server then needs a page reload. So does one
   that leaves a `tick` unanswered for 5 s of the page's frames, which the page
@@ -192,8 +188,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   is posted as `cmd` to the page.
 - **CSQC**: `csqcCanCall` compares `qcvm` with the server's VM; on the page
   in Worker mode there is only the CSQC VM, which is simpler.
-- **Server-only debugging on the page** (deviations in Worker mode):
-  the dev functions (`apps/headless/dev/`) need `host_serverworker 0`.
+- **Server-only debugging on the page** (deviations):
   `r_showbboxes` draws the server's boxes: the Worker sends them after each
   frame (`src/host/debug_boxes.ts`).
 - **Agent API**: it already falls back to the client's view when
@@ -272,8 +267,7 @@ one leaves it at 1; meanwhile the page's `tick`s run no server frame. The
 host's own client predicts and interpolates as a joiner does (QW pmove,
 `prediction.ts`; decided 2026-12-10): lerping between two snapshots left its view
 uneven, since the Worker's clock beats against the display's frames. The
-server's NetQuake physics stays authoritative. With `?serverworker=0` the host
-is as before.
+server's NetQuake physics stays authoritative.
 
 `host_hidden.ts` keeps its ticker while a room is hosted: it now runs only
 the page's frames, which the host's own client still needs, since a reliable

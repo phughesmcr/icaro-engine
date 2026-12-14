@@ -1,16 +1,17 @@
 // Origin: Icaro
-// Headless single-player host for Deno: the whole engine (hostInit, a local
-// server, and a client signed on over the loopback driver, loopback.ts) with
-// no browser, no WebGL and no audio, stepped as fast as the caller likes.
+// Headless single-player host for Deno: the whole engine (hostInit, a client
+// and, with serverWorker, its local server in a Worker) with no browser, no
+// WebGL and no audio, stepped as fast as the caller likes.
 // Web-only. A dedicated server (game_server.ts) has no
 // client; this keeps the client and turns only its output off.
 //
 //   import { headlessInit, headlessMap, headlessFrame } from './apps/headless/host.ts';
 //   import { contentGame } from './src/games/client_registry.ts';
 //   const menuPorts = joinMenuPorts;
-//   await headlessInit(contentGame, { menuPorts }); // mounts the repository's data, runs hostInit
+//   // mounts the repository's data, runs hostInit
+//   await headlessInit(contentGame, { menuPorts, serverWorker: true });
 //   await headlessMap(GD_MAPS.level);    // resolves once the client has signed on
-//   for (let i = 0; i < 720; i++) headlessFrame(); // 10 s of game time
+//   await headlessRun(10);               // the Worker answers between frames
 //
 // The repository's data is set in src/platform/deno/game_data.ts (GD_PAK, GD_MAPS). Other
 // game data mounts before Host_Init, as common.c does, so a mission
@@ -29,6 +30,8 @@
 // clEntities) and
 // server state in src/server/state.ts (sv, svs). Commands go in with
 // cbufAddText (src/console/cmd.ts) and run on the next frame.
+// With serverWorker, sv and svs here stay idle: the server's are in the
+// Worker (apps/headless/agent/server_link.ts probes them).
 //
 // What is turned off, and how:
 // - Video: vidInit runs in headless mode (no WebGLRenderer), and the client

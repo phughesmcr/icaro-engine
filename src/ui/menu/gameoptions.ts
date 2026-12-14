@@ -15,7 +15,7 @@ import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { type NetRoom } from "../../net/transports.ts";
 import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
-import { localServer } from "../../host/local_server.ts";
+import { localServer, localServerLink } from "../../host/local_server.ts";
 import { turnstileCancel } from "../../platform/ports/input_port.ts";
 import {
   K_DOWNARROW,
@@ -399,6 +399,11 @@ interface HostRoomError extends Error {
 function mHostInBrowser(mapName: string) {
   if (mCanHostInBrowser() === false) {
     menuState.mReturnReason = M_HOST_HERE_REASON;
+    return;
+  }
+
+  if (localServerLink() === null) {
+    menuState.mReturnReason = "No local server to host with";
     return;
   }
 

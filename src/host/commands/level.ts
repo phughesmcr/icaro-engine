@@ -27,6 +27,7 @@ import {
   hostPageAutosave,
   hostSpawnInWorker,
   scrBeginLoadingPlaque,
+  scrEndLoadingPlaque,
 } from "./local_view.ts";
 import { hostClientMapName } from "./console_info.ts";
 
@@ -70,6 +71,7 @@ export function hostMapF(ctx: CmdExecutionContext) {
   // spawns here)
   if (hostDedicated() === false && localServerLink() === null) {
     conPrintf("map: no local server (its Worker isn't running)\n");
+    scrEndLoadingPlaque(); // a menu began it
     return;
   }
 

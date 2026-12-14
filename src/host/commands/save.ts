@@ -23,7 +23,11 @@ import {
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
 } from "../../platform/save_names.ts";
-import { hostDedicated, hostSpawnInWorker } from "./local_view.ts";
+import {
+  hostDedicated,
+  hostSpawnInWorker,
+  scrEndLoadingPlaque,
+} from "./local_view.ts";
 import { hostReconnectF } from "./connect_commands.ts";
 import { hostServerCmds } from "./deps.ts";
 
@@ -59,6 +63,14 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     return;
   }
 
+  // web-only: a client's local server is its Worker (a dedicated server, as the
+  // Worker is, loads here)
+  if (hostDedicated() === false && localServerLink() === null) {
+    conPrintf("load: no local server (its Worker isn't running)\n");
+    scrEndLoadingPlaque(); // a menu or the continue prompt began it
+    return;
+  }
+
   // Ironwail: `load <savename> kex` accepts only a rerelease save. Ironwail
   // also looks for one in the base directories; Icaro keeps every save in
   // its own storage, so only the argument is ported.
@@ -79,12 +91,6 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     if (cvarVariableValue(name) !== 0) cvarSetValue(name, 0);
   }
 
-  // web-only: a client's local server is its Worker (a dedicated server, as the
-  // Worker is, loads here)
-  if (hostDedicated() === false && localServerLink() === null) {
-    conPrintf("load: no local server (its Worker isn't running)\n");
-    return;
-  }
   const clhost = clientHostState.host;
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 

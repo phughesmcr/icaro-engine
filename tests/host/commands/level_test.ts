@@ -10,6 +10,7 @@ import { output } from "../../support/host_commands.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
+const cvar = await import("../../../src/console/cvar.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { gameClientState } = await import("../../../src/host/game_client.ts");
 const pr_edict = await import("../../../src/vm/edict.ts");
@@ -54,8 +55,12 @@ Deno.test("map with no argument on a dedicated server says what runs (Ironwail)"
 
 Deno.test("map and load on a client without its server Worker say there is no local server", () => {
   const oldState = client.cls.state;
+  const oldClient = gameClientState.client;
+  let plaquesDown = 0;
   try {
     client.cls.state = client_host.ca_disconnected;
+    gameClientState.client = { endLoadingPlaque: () => plaquesDown++ };
+    cvar.cvarSet("deathmatch", "1");
     const said = (line) =>
       output(() => cmd.cmdExecuteString(line, cmd_state.srcCommand));
     assertEqual(
@@ -68,7 +73,11 @@ Deno.test("map and load on a client without its server Worker say there is no lo
       "load: no local server (its Worker isn't running)\n",
       "load",
     );
+    assertEqual(plaquesDown, 2, "both take the plaque down");
+    assertEqual(cvar.cvarVariableValue("deathmatch"), 1, "a refused load");
   } finally {
+    cvar.cvarSet("deathmatch", "0");
+    gameClientState.client = oldClient;
     client.cls.state = oldState;
   }
 });

@@ -9,6 +9,9 @@ import {
   cvarSet,
   cvarWriteVariables,
 } from "../../src/console/cvar.ts";
+import { cmdExecuteString } from "../../src/console/cmd.ts";
+import { srcCommand } from "../../src/console/cmd_state.ts";
+import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { host_serverworker } from "../../src/host/server_worker_link.ts";
 import {
   headlessFrame,
@@ -23,14 +26,19 @@ import { TD_WithBasePak } from "../support/test_data.ts";
 Deno.test('a saved host_serverworker "0" is kept, and read by nothing', () => {
   cvarRegisterVariable(host_serverworker);
   const saved = host_serverworker.string;
+  const printed: string[] = [];
+  conSetPrintFunctions((...args) => printed.push(args.join(" ")), null);
   try {
-    cvarSet("host_serverworker", "0");
+    // the line config.cfg holds
+    cmdExecuteString('host_serverworker "0"', srcCommand);
+    assertEqual(printed.join(""), "", "loads without a message");
     assert(
       cvarWriteVariables().includes('host_serverworker "0"'),
       "archived",
     );
   } finally {
     cvarSet("host_serverworker", saved);
+    conSetPrintFunctions(null, null);
   }
 });
 
