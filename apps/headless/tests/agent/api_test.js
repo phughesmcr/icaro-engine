@@ -29,10 +29,10 @@ const engine_defs = await import("../../../../src/sim/entity_types.ts");
 const client_host = await import("../../../../src/host/client_port.ts");
 const agent = await import("../../agent/api.ts");
 import { gameClientState } from "../../../../src/host/game_client.ts";
-import { quakeClientGame } from "../../../../src/games/quake/client.ts";
+import { quakeAgent } from "../../../../src/games/quake/agent_game.ts";
 // The entity kinds are the game's. This file binds no host, so install
 // Quake's description the way CL_Host_Register would.
-gameClientState.agent = quakeClientGame.agent;
+gameClientState.agent = quakeAgent;
 import {
   TC_BindClient,
   TC_RestoreState,

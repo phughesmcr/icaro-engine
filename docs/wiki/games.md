@@ -17,7 +17,13 @@ around it. Search paths are on [platform](platform.md), downloads on
   the commands' server halves, room rules, the assets the server reads, and
   `install`). A test in `tests/game-api/game_module_test.ts` holds the
   manifests to that (stage 4 PR 12b).
-- `src/games/registry.ts`, `client_registry.ts`: the table of games.
+- `src/games/registry.ts`: `createGameRegistry`, which holds the games a
+  realm registers (`RegisteredGame`: manifest, server half, client half,
+  agent's data) and chooses one by the paks' `icaro-module.txt`; it imports no
+  game. `server_games.ts` registers the server halves, for the dedicated server
+  and the Worker (`serverGame`: the page's game when registered, else the
+  paks'); `client_registry.ts` registers both halves and the agent's data, for
+  the page and the headless host (`contentGame`, `fixedGame`). Stage 6 item 7.
 - Tests: `tests/games/`.
 
 ## Features
