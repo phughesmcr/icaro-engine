@@ -4,8 +4,13 @@
 
 import * as THREE from "three";
 import { WebGPURenderer } from "three/webgpu";
+// the features three asks a device for; three/webgpu doesn't export the list
+import {
+  GPUFeatureName as threeFeatures,
+} from "three/src/renderers/webgpu/utils/WebGPUConstants.js";
 import { sysPrintf } from "../sys.ts";
 import { glUseFirstVertexConvention } from "./provoking_vertex.ts";
+import { vidStopFrameLoop } from "./vsync.ts";
 import {
   type RendererLike,
   vid,
@@ -352,10 +357,44 @@ async function vidCreateRenderer(
 export async function vidRecreateRenderer(
   useWebGL: boolean,
 ): Promise<RendererLike> {
-  if (canvas === null) throw new Error("no canvas");
-  const device = useWebGL ? undefined : await vidRequestDevice();
-  vidState.renderer = await createRenderer(canvas, useWebGL, device);
-  return vidState.renderer;
+  const started = generation;
+  const target = canvas;
+  if (target === null) throw new Error("no canvas");
+  const device = useWebGL ? undefined : await vidRequestDevice(started);
+  let renderer: RendererLike;
+  try {
+    renderer = await createRenderer(target, useWebGL, device);
+  } catch (err) {
+    device?.destroy();
+    throw err;
+  }
+  if (device !== undefined) vidOwnDevice(renderer, device);
+  if (started !== generation) {
+    await renderer.dispose();
+    vidCheckGeneration(started);
+  }
+  vidState.renderer = renderer;
+  return renderer;
+}
+
+// three destroys only a device it asked for, so the one given to it goes once
+// its renderer is disposed
+function vidOwnDevice(renderer: RendererLike, device: GPUDevice): void {
+  const dispose = renderer.dispose.bind(renderer);
+  renderer.dispose = () => dispose().finally(() => device.destroy());
+}
+
+// vidShutdown ends a generation; a renderer being made for it is dropped
+let generation = 0;
+let cancelRetry: (() => void) | null = null; // ends the adapter retry's wait
+
+/** How often the video driver was shut down (context_loss.ts). */
+export function vidGeneration(): number {
+  return generation;
+}
+
+function vidCheckGeneration(started: number): void {
+  if (started !== generation) throw new Error("video was shut down");
 }
 
 let createRenderer = vidCreateRenderer;
@@ -366,7 +405,7 @@ const ADAPTER_RETRY_MS = 1000;
 // A device for a replaced renderer, asked for here and not by three: with no
 // adapter, three falls back to its WebGL2 backend, which throws on a canvas
 // that held a WebGPU context and leaves a listener on it
-async function vidRequestDevice(): Promise<GPUDevice> {
+async function vidRequestDevice(started: number): Promise<GPUDevice> {
   // as three asks; featureLevel isn't in the declared options yet
   const options = {
     powerPreference: "high-performance" as const,
@@ -374,15 +413,29 @@ async function vidRequestDevice(): Promise<GPUDevice> {
   };
   const request = () => navigator.gpu.requestAdapter(options);
   let adapter = await request();
+  vidCheckGeneration(started);
   if (adapter === null) {
-    await new Promise((done) => setTimeout(done, ADAPTER_RETRY_MS));
+    await new Promise<void>((done) => {
+      const timer = setTimeout(done, ADAPTER_RETRY_MS);
+      cancelRetry = () => {
+        clearTimeout(timer);
+        done();
+      };
+    });
+    cancelRetry = null;
+    vidCheckGeneration(started);
     adapter = await request();
+    vidCheckGeneration(started);
   }
   if (adapter === null) throw new Error("no WebGPU adapter");
-  // every feature it has, as three asks
-  return await adapter.requestDevice({
-    requiredFeatures: [...adapter.features] as GPUFeatureName[],
+  const features = adapter.features;
+  const device = await adapter.requestDevice({
+    requiredFeatures: (Object.values(threeFeatures) as GPUFeatureName[])
+      .filter((name) => features.has(name)),
   });
+  if (started !== generation) device.destroy();
+  vidCheckGeneration(started);
+  return device;
 }
 
 /** Tests only: the canvas and renderer factory vidRecreateRenderer uses. */
@@ -431,6 +484,9 @@ export function vidResize(
 /** @see WinQuake/gl_vidnt.c VID_Shutdown */
 export function vidShutdown(): void {
   sysPrintf("VID_Shutdown");
+  generation++;
+  cancelRetry?.();
+  vidStopFrameLoop(); // held on the window's frames while a renderer is lost
 
   if (vidState.renderer !== null) {
     vidState.renderer.dispose();

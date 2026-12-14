@@ -20,6 +20,9 @@ const { TR_BindClient } = await import("../../support/render_bind.ts");
 const { sysErrorDisplayHook, sysSetErrorDisplay } = await import(
   "../../../src/platform/sys.ts"
 );
+const { vidShutdown } = await import(
+  "../../../src/platform/browser/video.ts"
+);
 const { vidContextLossInstall } = await import(
   "../../../src/platform/vid_state.ts"
 );
@@ -426,6 +429,42 @@ Deno.test("a real device loss, told to three first, is replaced once", async () 
     await rig.lose(r0);
     assertEqual(rig.calls.join(", "), "release r0, recreate r1");
     assertEqual(loss.glContextLost(), false, "drawing again");
+  });
+});
+
+Deno.test("vidShutdown during a replacement stops it quietly", async () => {
+  await withWebGPU(async (rig) => {
+    let fail;
+    rig.rebuild.recreate = () =>
+      new Promise((_, reject) => {
+        fail = reject;
+        rig.calls.push("recreate");
+      });
+    await rig.lose(rig.all[0]);
+    vidState.renderer = null;
+    vidShutdown();
+    fail(new Error("video was shut down"));
+    await new Promise((done) => setTimeout(done, 0));
+    assertEqual(rig.errors.length, 0, "no reload error");
+
+    // and before it, while the old renderer is being disposed
+    loss.glContextLossReset();
+    vidState.renderer = rig.all[0] = { ...rig.all[0] };
+    let released;
+    rig.rebuild.release = () => new Promise((done) => released = done);
+    const device = {};
+    device.lost = Promise.resolve({ reason: "unknown", message: "gone" });
+    const r = vidState.renderer;
+    r.backend = { isWebGPUBackend: true, device };
+    rig.calls.length = 0;
+    loss.glContextLossInit(r, rig.rebuild);
+    await new Promise((done) => setTimeout(done, 0));
+    vidState.renderer = null;
+    vidShutdown();
+    released();
+    await new Promise((done) => setTimeout(done, 0));
+    assertEqual(rig.calls.length, 0, "nothing is made");
+    assertEqual(rig.errors.length, 0);
   });
 });
 
