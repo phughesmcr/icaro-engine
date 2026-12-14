@@ -14,7 +14,7 @@ import {
   netSendMessage,
   netSendToAll,
 } from "../net/driver.ts";
-import { svDropClient } from "../server/sv_main.ts";
+import { svDropClient } from "../server/client_drop.ts";
 import { prCloseFiles } from "../vm/builtins/files.ts";
 import { sv, svClearServer, svs } from "../server/state.ts";
 import { ca_connected, clientHostState } from "./client_port.ts";

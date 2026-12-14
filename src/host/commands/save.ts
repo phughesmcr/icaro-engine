@@ -30,7 +30,7 @@ import {
 } from "../../vm/edict.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
-import { svSpawnServer } from "../../server/sv_main.ts";
+import { svSpawnServer } from "../../server/spawn.ts";
 import { NUM_SPAWN_PARMS, sv, svs } from "../../server/state.ts";
 import { clientHostState } from "../client_port.ts";
 import { svLinkEdict } from "../../server/world.ts";

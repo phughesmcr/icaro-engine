@@ -432,7 +432,7 @@ function createServerWorker(
         }
         return;
       case "fetch": {
-        // The Worker's changelevel: only a map path, as cl_parse.ts takes
+        // The Worker's changelevel: only a map path, as parse/message.ts takes
         const id = message.id;
         const ok = urlCfgMapPathIsSafe(message.file) ?
           comEnsureFile(message.file) :

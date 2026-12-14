@@ -35,7 +35,7 @@ const { gl_polyblend } = await import("../../src/render/definitions.ts");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../../src/sim/model/types.ts"
 );
-await import("../../src/server/sv_main.ts");
+await import("../../src/server/spawn.ts");
 await import(
   "../../src/server/sv_phys.ts"
 );

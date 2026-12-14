@@ -78,7 +78,8 @@ import {
 import { svWriteClientdataToMessage } from "./client_data.ts";
 import { svWriteStats } from "./stats.ts";
 import { svSendCsprogs } from "./csprogs_send.ts";
-import { svCheckMovevars, svDropClient } from "./sv_main.ts";
+import { svCheckMovevars } from "./signon.ts";
+import { svDropClient } from "./client_drop.ts";
 
 // FRAME UPDATES
 

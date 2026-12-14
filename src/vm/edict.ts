@@ -980,7 +980,7 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   qcvm.prEffectsMask = prFindSupportedEffects();
   // -1 is a rerelease progs: its quad and pent bits are translated instead
   qcvm.brokenEffects = qcvm.prEffectsMask === -1;
-  qcvm.protocol = PROTOCOL_ICARO; // the server speaks only this (sv_main.ts)
+  qcvm.protocol = PROTOCOL_ICARO; // the server speaks only this (signon.ts)
 
   // Ironwail PR_EnableExtensions, for the server's progs
   prExtfuncs.SV_ParseClientCommand = 0;

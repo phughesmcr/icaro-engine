@@ -100,7 +100,7 @@ export const ICAP_OPTIONAL_KNOWN = Object.freeze([
 ]);
 
 // Ironwail protocol.h: FitzQuake's and RMQ's protocols. The client reads
-// them for demos (cl_parse.ts); the server never writes them.
+// them for demos (parse/message.ts); the server never writes them.
 export const PROTOCOL_FITZQUAKE = 666; //johnfitz -- added new protocol for fitzquake 0.85
 export const PROTOCOL_RMQ = 999;
 
@@ -213,7 +213,7 @@ export const GAME_COOP = 0;
 export const GAME_DEATHMATCH = 1;
 
 // note that there are some defs.qc that mirror to these numbers
-// also related to svcStrings[] in cl_parse
+// also related to svcStrings[] in parse/message.ts
 
 // server to client
 export const svc_bad = 0;

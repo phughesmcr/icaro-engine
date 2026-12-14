@@ -292,7 +292,7 @@ Readers that go through a wrapper function:
 | `inputDriver.touchExitFullscreen` | `ui/menu/main`, `browser/touch/touch` |
 | `inputDriver.touchMenuShown` | `ui/menu/maps`, `ui/menu/draw` |
 | `inputDriver.turnstileCancel` | `ui/menu/gameoptions`, `browser/net/rtc_lobby` |
-| `audioDriver` (`cdAudio*`) | `client/cl_main`, `client/net/cl_parse` |
+| `audioDriver` (`cdAudio*`) | `client/cl_main`, `client/net/parse/svc` |
 | `_userdataDriver.keepDemo` (`udKeepDemo`) | `client/net/demo` |
 | `vidDriver`, `vidContextLoss`, `vidXR` | through `src/platform/vid_state.ts`: the renderer, `gl_screen`, `view`, `cl_pred`, `host_frame` and browser drivers |
 
@@ -399,13 +399,13 @@ upward, in two lines), so PR 1 added `host`. All the breaks were in `client/`.
 
 | From (`client/`) | Imports | Fix |
 | --- | --- | --- |
-| `cl_main`, `net/{cl_parse,demo,fte}`, `slots`, `csqc/cl_csqc` | `hostError`, `hostEndGame`, `hostClearMemory`, `hostShutdownServer` from `server/host_frame` | inject: a `ClientHostCalls` record, passed with `ClientPlatform` |
+| `cl_main`, `net/{parse/*,demo,fte}`, `slots`, `csqc/cl_csqc` | `hostError`, `hostEndGame`, `hostClearMemory`, `hostShutdownServer` from `server/host_frame` | inject: a `ClientHostCalls` record, passed with `ClientPlatform` |
 | `csqc/entities` | `svClearWorld`, `svLinkEdict`, `svMoveInto`, `svPointContents`, `svTouchLinks` (`server/world`), `svCheckVelocity`, `sv_maxvelocity` (`server/sv_phys`) | inject: a `CsqcWorld` record. `MOVE_NORMAL` and `Trace` move to `sim/`, with `Plane` (`Trace` constructs one, and `sim/` may not import `server/`) and `MOVE_NOMONSTERS` and `MOVE_MISSILE` (the move types stay together). [CSQC design](csqc-full-design.md) PR 5 later makes the world per VM |
 | `client_setup` | `ui/{draw,gl_screen,screen_state}` | move into `src/wire/`: it is composition |
 | `csqc/{cl_csqc,console,font,polygon,target,view}` | `ui/{draw,draw2d}`: 26 functions, `PICFLAG_*`, `D2D_BLEND_*` | inject: a `CsqcDraw` record that `client/` declares and compose fills. The constants move beside `render_port` |
-| `cl_main`, `net/cl_parse`, `csqc/{cl_csqc,view}` | `ui/gl_screen` (`scrCenterPrint`, loading plaque, `scrUpdateZoom`, `scrDrawCrosshair`, `conLogCenterPrint`, `conClearLastCenterString`) | inject: a `ClientScreen` record |
+| `cl_main`, `net/parse/{message,svc}`, `csqc/{cl_csqc,view}` | `ui/gl_screen` (`scrCenterPrint`, loading plaque, `scrUpdateZoom`, `scrDrawCrosshair`, `conLogCenterPrint`, `conClearLastCenterString`) | inject: a `ClientScreen` record |
 | `view/view` | `scr_viewsize` from `ui/screen_state` | move the cvar into `client/` |
-| `cl_main`, `net/cl_parse`, `csqc/effects` | `fx/particle_script` | inject: the scripted-effect calls stage 6 declares beside `ParticleSink` |
+| `cl_main`, `net/parse/{effects,svc}`, `csqc/effects` | `fx/particle_script` | inject: the scripted-effect calls stage 6 declares beside `ParticleSink` |
 
 `client/` imports 46 symbols from `ui/draw` and `ui/draw2d`; 32 are
 `csqc/`'s, and the rest leave with `client_setup`. `draw2d.ts` imports only

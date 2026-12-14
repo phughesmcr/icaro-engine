@@ -140,7 +140,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   between ticks, as isolation already does, so replies that land 0 or 2 to a
   frame don't judder.
 - **"Server in this tab" reads** read `localServer()`: no reconnect, no
-  keepalive (`cl_parse.ts`), the menus' save gating, Continue, quit and new
+  keepalive (`parse/signon.ts`), the menus' save gating, Continue, quit and new
   game confirms, `gameoptions.ts`, `advanced.ts`, `in_web.ts`'s
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
   `rtc_lobby.ts`'s room polling (`net_port.getServer()`).
@@ -148,7 +148,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   (`cl_pred.ts`): a server in this thread, or single player's. Then there is
   no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
   render-time lerp buffer. A room's host in Worker mode has both.
-- **Trust**: `clParseSvcStufftext` (`cl_parse.ts`) trusts the local server's `stufftext`
+- **Trust**: `clParseSvcStufftext` (`parse/svc.ts`) trusts the local server's `stufftext`
   (`sv.active` and `loopIsClientSocket`). The Worker's connection is driver 0,
   so a mod's `stuffcmd` in single player stays trusted, as now.
 - **Client actions that end the server**: `disconnect`, `hostError` and

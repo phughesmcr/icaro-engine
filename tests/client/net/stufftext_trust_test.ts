@@ -8,12 +8,12 @@
 import { assert } from "../../support/assert.ts";
 import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
+import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
 import {
   clClearStuffText,
-  clParseServerMessage,
   clParseStuffText,
   clStuffTextIsLocal,
-} from "../../../src/client/net/cl_parse.ts";
+} from "../../../src/client/net/parse/stufftext.ts";
 import { clDisconnect } from "../../../src/client/cl_main.ts";
 import { cl, cls, CSHIFT_BONUS } from "../../../src/client/session.ts";
 import {

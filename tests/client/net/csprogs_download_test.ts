@@ -14,7 +14,7 @@ const {
   csdlPhase,
   csdlStart,
 } = await import("../../../src/client/net/csprogs_download.ts");
-const { clIcaro } = await import("../../../src/client/net/cl_parse.ts");
+const { clIcaro } = await import("../../../src/client/net/parse/state.ts");
 const { cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected, SIGNONS } = await import(
   "../../../src/host/client_port.ts"

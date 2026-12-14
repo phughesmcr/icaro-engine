@@ -18,7 +18,7 @@ shaped like Quake. It imports `MSurface`, `AliasHdr` and `Model`
 (`rRecursiveWorldNode`, `world_surfaces.ts:218`) and caches meshes on core's `Entity`
 (`render_port.ts:168-171`). The same file holds the mixer's `SoundListener`
 (`render_port.ts:384-393`). `src/render/bound.ts` holds what `Renderer.bind` and `setDebugServer`
-stored; the view of the local server is `sv_main.ts`'s `svDebugServerView`.
+stored; the view of the local server is `server_init.ts`'s `svDebugServerView`.
 
 Games are a fixed table (`src/games/registry.ts:17-20`), with the client halves in
 `client_registry.ts`. Sound is WebAudio inside `src/audio/output.ts`
@@ -476,7 +476,7 @@ Today the legacy pool, its spawners and its physics are in
 
 The client may not import `fx/` (`server|client < ui|fx < render`), so the
 interfaces stay on the consumer's side, in `client/`: `ParticleSink`, plus
-the scripted-effect calls that `cl_main.ts`, `cl_parse.ts`, `effects.ts` and
+the scripted-effect calls that `cl_main.ts`, `parse/{effects,svc}.ts`, `effects.ts` and
 `src/games/shared/temp_entities.ts` make into `particle_script.ts` (the client's three go through `clientEffects`,
 `src/client/effect_calls.ts`; `temp_entities.ts` still imports it). `fx/` implements
 them and compose passes them in; `frame.ts` calls that instead of

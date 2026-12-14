@@ -138,7 +138,7 @@ const { cl, cls, clEntities, clStaticEntities, Scoreboard } = await import(
 );
 const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/message.ts"
 );
 const { LERP_FINISH } = await import("../../../src/sim/engine_defs.ts");
 const { fogGetState, fogUpdate } = await import(
@@ -175,7 +175,7 @@ const { svWritePlayersToClient } = await import(
 const { svWriteClientdataToMessage } = await import(
   "../../../src/server/client_data.ts"
 );
-const { max_edicts } = await import("../../../src/server/sv_main.ts");
+const { max_edicts } = await import("../../../src/server/server_init.ts");
 const { svStartSound } = await import("../../../src/server/messages.ts");
 await import("../../../src/server/sv_phys.ts");
 const { svReadClientMessage } = await import(
@@ -1397,7 +1397,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
   }
 });
 
-// The server side (a short weapon field) is in sv_main_test.ts
+// The server side (a short weapon field) is in client_data_test.ts
 Deno.test("clientdata SU_WEAPON is a short under PROTOCOL_ICARO and a byte under 15", () => {
   const savedWeapon = cl.stats[STAT_WEAPON];
   const write = (m, short, model) => {
@@ -1464,7 +1464,7 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
 });
 
 // svWriteClientdataToMessage needs a progs: no fields, an empty string
-// table, serverflags 0 (as sv_main_test.ts sets up)
+// table, serverflags 0 (as client_data_test.ts sets up)
 function withClientdataProgs(ent, fn) {
   const saved = {
     fielddefs: qcvm.prFielddefs,

@@ -103,7 +103,7 @@ still read `undefined` and store nothing, as today, except in `getVector`
 | `src/vm/pointer.ts` | Stays on the window. QC pointers encode edict and offset, not a block address. |
 | `src/vm/layout.ts` (`MappedFieldAccessor`) | No edit: globals only. |
 | `src/server/world.ts` (area walks) | Windows stay. PR 4 changes the touch test. |
-| `src/server/sv_main.ts` (stats) | No edit: reads one edict or the globals. |
+| `src/server/stats.ts` | No edit: reads one edict or the globals. |
 | `src/server/builtins/pr_cmds.ts` (`find`) | No edit. |
 | `src/client/csqc/entities.ts` | No edit. Its `set(src.subarray(…))` copies row to row. |
 | `src/client/csqc/delta.ts` | No edit. |

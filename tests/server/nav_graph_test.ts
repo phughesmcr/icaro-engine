@@ -187,9 +187,8 @@ Deno.test({
     const { memoryInit } = await import("../../src/console/memory_init.ts");
     const { prInit } = await import("../../src/vm/edict.ts");
     const { prEdictNum } = await import("../../src/vm/progs.ts");
-    const { svInit, svSpawnServer } = await import(
-      "../../src/server/sv_main.ts"
-    );
+    const { svInit } = await import("../../src/server/server_init.ts");
+    const { svSpawnServer } = await import("../../src/server/spawn.ts");
     const { Client, sv, svs } = await import("../../src/server/state.ts");
     const { modInit, rInitTextures } = await import(
       "../../src/sim/model/load.ts"

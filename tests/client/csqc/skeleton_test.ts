@@ -24,7 +24,7 @@ import {
 } from "../../../src/client/csqc/view.ts";
 import { cl, cls, clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { clIcaro } from "../../../src/client/net/cl_parse.ts";
+import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { modLoadIQMModel } from "../../../src/sim/model/iqm.ts";
 import { Entity } from "../../../src/sim/engine_defs.ts";
 import { Model } from "../../../src/sim/model/types.ts";

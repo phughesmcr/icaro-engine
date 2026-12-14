@@ -16,7 +16,7 @@ import {
 } from "../../../src/client/csqc/cl_csqc.ts";
 import { csqcView } from "../../../src/client/csqc/view.ts";
 import { cl, cls } from "../../../src/client/session.ts";
-import { clIcaro } from "../../../src/client/net/cl_parse.ts";
+import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { OFS_PARM0, OFS_RETURN, OP_DONE } from "../../../src/vm/opcodes.ts";

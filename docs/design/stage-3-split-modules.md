@@ -89,6 +89,10 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   `server/server_init`, which PR 12 fills, so `entity_send` doesn't import
   `sv_main`. `datagram` imports `svDropClient` and `svCheckMovevars` from
   `sv_main` until PR 12. `svPlayermodel` is reset through `svResetPlayerModel`.
+- As built in PR 12: `sv_main.ts` is gone, split into
+  `server/{server_init,signon,client_drop,spawn}`. `spawn` imports the other
+  three; `signon` and `client_drop` import only `server_init` of them.
+  `localmodels` went to `server_init`, and `spawn` reads it there.
 
 ### `host_cmd`
 
@@ -135,6 +139,20 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 - The `Fresh` and scale flags are written by serverinfo, entity, static and
   scale/lerp code.
 - `clStuffTextIsLocal` filters remote `stuffcmd` (untrusted input).
+- As built in PR 13: `client/net/parse/{state,entity_ext,stufftext}`. `state`
+  holds `clIcaro`. The five `entity_ext` `let`s that serverinfo, the packet
+  entities and static entities write are set through `clSet*`. The
+  `svc_updatestat` handlers (the stat range 2694-2721) stay for `svc`.
+- As built in PR 14: `cl_parse.ts` is gone, split into
+  `parse/{message,signon,entities,clientdata,effects,svc,fte_dp}`. The
+  serverinfo row is not a file of its own: `clParseServerInfo`, its map wait,
+  `svc_version`, `svc_serverinfo` and the precaches call `clFindReader` and
+  `clSetProtocol`, and the readers reach every handler, so they sit with the
+  dispatch and the readers in `message.ts`, and `signon.ts` keeps the
+  keepalives and the `PROTOCOL_ICARO` hello. `clHandlers` stays beside the
+  message loop that reads it per command. `clMoveack` moved with
+  `svc_moveack` to `clientdata.ts`. `clParseServerMessage` resets it at the
+  top of each message through `clSetMoveack(-1)`, one assignment per message.
 
 ### `net_main`
 
