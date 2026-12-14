@@ -208,12 +208,46 @@ export interface ClientCshift {
  * bound once when the client is created, so the frame loop's calls allocate
  * nothing.
  */
-/** One row of the open menu, as the agent and the accessibility mirror read it */
+/**
+ * What a menu row is, and so what its value means:
+ * - button: Enter acts, or the row is a line of text that does nothing;
+ *   value is null or what the row shows beside its label
+ * - toggle: value is "on" or "off"
+ * - choice: value is the choice's name
+ * - binding: value is the bound keys, "???" for none
+ * - slider: value is the position in the setting's own units, from min (the
+ *   left end) to max (the right end); max is below min where the setting
+ *   falls as the slider rises
+ * - pic: the row is a picture; value is its pak path
+ * - text: value is the string; caret is where typing goes while the row
+ *   takes it, else null
+ */
+export type ClientMenuRowKind =
+  | "button"
+  | "toggle"
+  | "slider"
+  | "choice"
+  | "binding"
+  | "pic"
+  | "text";
+
+/**
+ * One row of the open menu, as the agent and the accessibility mirror read it.
+ * The row under ClientMenuState.cursor has focus.
+ */
 export interface ClientMenuRow {
+  /** "menu.row" in [a-z0-9_], stable across releases */
   readonly id: string;
   readonly label: string;
-  readonly kind: string;
+  readonly kind: ClientMenuRowKind;
+  /** what the row shows, by kind (ClientMenuRowKind), or null */
   readonly value: string | null;
+  /** a slider's left end, else null */
+  readonly min: number | null;
+  /** a slider's right end, else null */
+  readonly max: number | null;
+  /** a text row's typing position, 0 to value.length, else null */
+  readonly caret: number | null;
 }
 
 /**

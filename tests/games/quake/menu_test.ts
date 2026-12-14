@@ -847,3 +847,259 @@ Deno.test("New Game queues single-player cvars before the map", async () => {
     menuState.mState = menu_state_ns.m_none;
   }
 });
+
+// MENU ROWS (the menu port: game_module.ts ClientMenuRow)
+
+const ROW_KINDS = [
+  "button",
+  "toggle",
+  "slider",
+  "choice",
+  "binding",
+  "pic",
+  "text",
+];
+
+// The open menu's rows, checked against what their kinds promise
+function portRows(name) {
+  const state = menu_dispatch.mAgentState();
+  const rows = state.rows;
+  assertEqual(rows !== null && rows.length > 0, true, name + " has rows");
+  assertEqual(new Set(rows.map((r) => r.id)).size, rows.length, name + " ids");
+  assertEqual(
+    state.cursor >= -1 && state.cursor < rows.length,
+    true,
+    name + " cursor " + state.cursor + " indexes its rows",
+  );
+  for (const r of rows) {
+    const what = name + " " + r.id;
+    assertEqual(
+      Object.keys(r).join(" "),
+      "id label kind value min max caret",
+      what + " fields",
+    );
+    assertEqual(/^[a-z]+\.[a-z0-9_]+$/.test(r.id), true, what + " id");
+    assertEqual(r.label.length > 0, true, what + " label");
+    assertEqual(ROW_KINDS.includes(r.kind), true, what + " kind " + r.kind);
+    if (r.kind === "slider") {
+      const v = Number(r.value);
+      const lo = Math.min(r.min, r.max);
+      const hi = Math.max(r.min, r.max);
+      assertEqual(v >= lo && v <= hi, true, what + " " + r.value + " in range");
+    } else {
+      assertEqual(r.min === null && r.max === null, true, what + " no range");
+    }
+    if (r.kind === "text") {
+      assertEqual(typeof r.value, "string", what + " text");
+      assertEqual(
+        r.caret === null || (r.caret >= 0 && r.caret <= r.value.length),
+        true,
+        what + " caret",
+      );
+    } else {
+      assertEqual(r.caret, null, what + " no caret");
+    }
+    if (r.kind === "pic") {
+      assertEqual(/^gfx\/.+\.lmp$/.test(r.value), true, what + " pak path");
+    }
+    if (r.kind === "toggle") {
+      assertEqual(
+        r.value === "on" || r.value === "off",
+        true,
+        what + " on/off",
+      );
+    }
+  }
+  return rows;
+}
+
+Deno.test("every menu a player can reach publishes its rows", () => {
+  TC_BindClient();
+  try {
+    for (
+      const name of [
+        "main",
+        "singleplayer",
+        "load",
+        "multiplayer",
+        "setup",
+        "options",
+        "keys",
+        "video",
+        "credits",
+        "quit",
+        "gameoptions",
+      ]
+    ) {
+      cmd.cmdExecuteString("menu_" + name);
+      assertEqual(menu_dispatch.mAgentState().name, name, "menu_" + name);
+      portRows(name);
+    }
+    menuState.mState = menu_state_ns.m_save; // Save needs a running game
+    assertEqual(portRows("save")[0].id, "save.s0", "save slot");
+    cmd.cmdExecuteString("help");
+    portRows("help");
+    cmd.cmdExecuteString("menu_options");
+    cursorTo("options.touch");
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    portRows("touch");
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+    cursorTo("options.advanced");
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    const pages = portRows("advanced").length;
+    for (let i = 0; i < pages; i++) {
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
+      portRows("page " + i);
+      menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    }
+  } finally {
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+  }
+});
+
+Deno.test("the options sliders publish their cvars' values and ends", async () => {
+  const { scr_viewsize } = await import("../../../src/client/cvars.ts");
+  const { sensitivity } = await import("../../../src/client/connection.ts");
+  const { volume } = await import("../../../src/audio/channels.ts");
+  const { v_gamma } = await import("../../../src/client/view/view.ts");
+  const cvars = [scr_viewsize, v_gamma, sensitivity, volume];
+  const saved = cvars.map((c) => c.value);
+  try {
+    scr_viewsize.value = 75;
+    v_gamma.value = 0.75;
+    sensitivity.value = 3;
+    volume.value = 2; // off the track: published at its end
+    cmd.cmdExecuteString("menu_options");
+    const byId = new Map(portRows("options").map((r) => [r.id, r]));
+    const slider = (id) => {
+      const r = byId.get("options." + id);
+      return [r.kind, r.value, r.min, r.max].join(" ");
+    };
+    assertEqual(slider("screen_size"), "slider 75 30 120", "screen size");
+    assertEqual(slider("brightness"), "slider 0.75 1 0.5", "brightness");
+    assertEqual(slider("mouse_speed"), "slider 3 1 11", "mouse speed");
+    assertEqual(slider("sound_volume"), "slider 1 0 1", "volume");
+    assertEqual(byId.get("options.crosshair").kind, "toggle", "a toggle");
+  } finally {
+    cvars.forEach((c, i) => c.value = saved[i]);
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+  }
+});
+
+Deno.test("Setup's name is a text row that takes typing under the cursor", () => {
+  try {
+    cmd.cmdExecuteString("menu_setup");
+    let rows = portRows("setup");
+    assertEqual(
+      rows.map((r) => r.id).join(" "),
+      "setup.name setup.shirt setup.pants setup.accept",
+      "ids",
+    );
+    assertEqual(menu_dispatch.mAgentState().cursor, 3, "starts on Accept");
+    assertEqual(rows[0].caret, null, "no caret off the name");
+    cursorTo("setup.name");
+    menu_dispatch.mKeydown("z".charCodeAt(0));
+    rows = portRows("setup");
+    assertEqual(rows[0].kind, "text", "kind");
+    assertEqual(rows[0].value.endsWith("z"), true, "typed: " + rows[0].value);
+    assertEqual(rows[0].caret, rows[0].value.length, "caret at the end");
+    cursorTo("setup.shirt");
+    const before = Number(portRows("setup")[1].value);
+    menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+    assertEqual(
+      Number(portRows("setup")[1].value),
+      (before + 1) % 14,
+      "shirt colour",
+    );
+  } finally {
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+  }
+});
+
+Deno.test("Load lists its slots, and help its page as a picture", () => {
+  try {
+    cmd.cmdExecuteString("menu_load");
+    const slots = portRows("load");
+    assertEqual(slots.length, 20, "QuakeSpasm's 20 slots");
+    assertEqual(slots[0].label, "Slot 1", "slot label");
+    assertEqual(typeof slots[0].value, "string", "slot comment");
+    const before = menu_dispatch.mAgentState().cursor;
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    assertEqual(
+      menu_dispatch.mAgentState().cursor,
+      (before + 1) % 20,
+      "cursor",
+    );
+
+    cmd.cmdExecuteString("help");
+    let page = portRows("help")[0];
+    assertEqual(
+      [page.kind, page.label, page.value].join("|"),
+      "pic|Help page 1 of 6|gfx/help0.lmp",
+      "first page",
+    );
+    assertEqual(menu_dispatch.mAgentState().cursor, 0, "the page has focus");
+    menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+    page = portRows("help")[0];
+    assertEqual(page.value, "gfx/help1.lmp", "next page");
+  } finally {
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+  }
+});
+
+Deno.test("Game Options' rows follow its cursor and show what it draws", async () => {
+  try {
+    cmd.cmdExecuteString("menu_gameoptions");
+    const rows = portRows("gameoptions");
+    assertEqual(
+      rows.slice(0, 11).map((r) => r.id.replace("gameoptions.", "")).join(
+        " ",
+      ),
+      "begin maxplayers game_type teamplay skill fraglimit timelimit " +
+        "episode level host_on listed",
+      "ids in cursor order",
+    );
+    cursorTo("gameoptions.begin");
+    for (let i = 0; i < 11; i++) {
+      assertEqual(menu_dispatch.mAgentState().cursor, i, "cursor " + i);
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    }
+    const { skill } = await import("../../../src/sim/rules_cvars.ts");
+    const saved = skill.value;
+    try {
+      skill.value = 2;
+      const row = portRows("gameoptions").find((r) =>
+        r.id === "gameoptions.skill"
+      );
+      assertEqual(row.value, "Hard difficulty", "skill");
+    } finally {
+      skill.value = saved;
+    }
+  } finally {
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+  }
+});
+
+Deno.test("the credits publish each line they draw", () => {
+  try {
+    cmd.cmdExecuteString("menu_credits");
+    const rows = portRows("credits");
+    assertEqual(rows.length, 17, "lines");
+    assertEqual(rows[0].label, "Quake version 1.09 by id Software", "first");
+    assertEqual(
+      rows.at(-1).label,
+      "github.com/phughesmcr/icaro-engine",
+      "last",
+    );
+    assertEqual(menu_dispatch.mAgentState().cursor, -1, "no cursor");
+  } finally {
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+  }
+});

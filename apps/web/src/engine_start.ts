@@ -121,7 +121,6 @@ import {
   agentScreenshot,
   agentStep,
   agentTurnTo,
-  agentUIText,
   agentUse,
   agentViewBuffers,
 } from "../../headless/agent/api.ts";
@@ -198,21 +197,13 @@ function webMcpFrame() {
 }
 
 // What the accessibility mirror (src/platform/browser/a11y_mirror.ts) reads
+const A11Y_NO_MENU = { name: "", cursor: -1, grab: false, rows: null };
 const a11ySources = {
   menuOpen: () => keyState.keyDest === key_menu,
+  // The menu port only (GameClient.menuState)
   menu: () => {
     const client = gameClientState.client;
-    const state = client !== null ? client.menuState() : null;
-    const open = agentMenu();
-    return {
-      // A menu without row labels has only its name, in the ui= line
-      menu: open !== null ?
-        open.menu :
-        /^ui=menu:(\w+)/.exec(agentUIText())?.[1] ?? "",
-      cursor: state !== null ? state.cursor : -1,
-      grab: state !== null && state.grab,
-      rows: open !== null ? open.rows : null,
-    };
+    return client !== null ? client.menuState() : A11Y_NO_MENU;
   },
   game: (out: A11yGame) => {
     const inLevel = cls.state === ca_connected && cls.signon === SIGNONS &&

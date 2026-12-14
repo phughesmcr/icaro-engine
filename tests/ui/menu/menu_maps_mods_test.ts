@@ -668,3 +668,43 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
     assertEqual(sent().endsWith("map " + name), true, ran.join("; "));
   });
 });
+
+// The menu port's rows: the cursor's row is the one the arrow is on
+menuTest(
+  "Levels and Mods publish their items as rows, blank lines left out",
+  async () => {
+    await mount();
+    const check = (prefix) => {
+      const state = menu_dispatch.mAgentState();
+      const rows = state.rows;
+      assertEqual(rows.length > 0, true, prefix + " rows");
+      assertEqual(new Set(rows.map((r) => r.id)).size, rows.length, "ids");
+      for (const r of rows) {
+        assertEqual(r.id.startsWith(prefix + "."), true, r.id);
+        assertEqual(/^[a-z]+\.[a-z0-9_]+$/.test(r.id), true, "id " + r.id);
+        assertEqual(r.label.length > 0, true, r.id + " label");
+        assertEqual(r.kind, "button", r.id + " kind");
+      }
+      assertEqual(rows[state.cursor].label, selected(), prefix + " cursor row");
+      return rows;
+    };
+
+    cmd.cmdExecuteString("menu_maps");
+    let rows = check("maps");
+    assertEqual(rows.some((r) => r.id === "maps.e1m1"), true, "e1m1");
+    assertEqual(
+      rows.some((r) => r.id.startsWith("maps.line_")),
+      true,
+      "the headings are rows of text",
+    );
+    press(keyCodes.K_DOWNARROW, keyCodes.K_DOWNARROW);
+    check("maps");
+
+    press(keyCodes.K_ESCAPE);
+    cmd.cmdExecuteString("menu_mods");
+    rows = check("mods");
+    assertEqual(rows.some((r) => r.id === "mods.mymod"), true, "mymod");
+    press(keyCodes.K_DOWNARROW);
+    check("mods");
+  },
+);

@@ -393,3 +393,50 @@ stateTest("Setup Accept sends name only when it changed", () => {
     keyState.keyDest = keyCodes.key_game;
   }
 });
+
+// Menu rows (the menu port)
+
+stateTest(
+  "Join Game's rows: the status, then the rooms in cursor order, the code",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.cmdExecuteString("menu_lanconfig");
+        let state = menu_dispatch.mAgentState();
+        assertEqual(
+          state.rows.map((r) => r.id).join(" "),
+          "lanconfig.status lanconfig.code",
+          "searching",
+        );
+        assertEqual(state.rows[0].label, "Searching for games...", "status");
+        assertEqual(state.cursor, -1, "no room under the cursor");
+
+        queryCalls[0].d.resolve(rooms("ABC123", "DEF456"));
+        await settle();
+        menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+        state = menu_dispatch.mAgentState();
+        assertEqual(
+          state.rows.map((r) => r.id).join(" "),
+          "lanconfig.room_abc123 lanconfig.room_def456 lanconfig.code",
+          "rooms",
+        );
+        assertEqual(state.cursor, 1, "the cursor indexes the rooms");
+        assertEqual(state.rows[1].label, "e1m1 (0/4)", "room label");
+        assertEqual(state.rows[1].value, "DEF456", "room code as value");
+
+        // The code field always takes typing; the caret follows it
+        menu_dispatch.mKeydown("x".charCodeAt(0));
+        menu_dispatch.mKeydown("7".charCodeAt(0));
+        const code = menu_dispatch.mAgentState().rows.at(-1);
+        assertEqual(code.kind, "text", "code kind");
+        assertEqual(code.value, "X7", "code text");
+        assertEqual(code.caret, 2, "caret at the end");
+        assertEqual(code.min === null && code.max === null, true, "no range");
+      } finally {
+        keyState.keyDest = keyCodes.key_game;
+        menuState.mState = menu_state_ns.m_none;
+      }
+    });
+  },
+);

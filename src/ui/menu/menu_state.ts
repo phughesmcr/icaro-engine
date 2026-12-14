@@ -170,8 +170,30 @@ export function setKeyDest(val: KeyDest): void {
 // anything that mirrors the menu outside the canvas. Built on demand, so a
 // caller that polls should not do it every frame.
 
-/** What Enter or left/right does to a row. */
-type MenuRowKind = "button" | "toggle" | "slider" | "choice" | "binding";
+/**
+ * What a row is, and so what its value means (game_module.ts
+ * ClientMenuRowKind has the same values):
+ * - button: Enter acts, or the row is a line of text that does nothing;
+ *   value is null, or what the row shows beside its label (a save slot's
+ *   comment, a level's title)
+ * - toggle: value is "on" or "off"
+ * - choice: value is the choice's name
+ * - binding: value is the bound keys, "???" for none
+ * - slider: value is the position, in the setting's own units, from min (the
+ *   left end) to max (the right end); max is below min where the setting
+ *   falls as the slider rises (Brightness, which lowers gamma)
+ * - pic: the row is a picture; value is its pak path
+ * - text: value is the string; caret is where typing goes while the row
+ *   takes it, else null
+ */
+export type MenuRowKind =
+  | "button"
+  | "toggle"
+  | "slider"
+  | "choice"
+  | "binding"
+  | "pic"
+  | "text";
 
 /** One row of the open menu. */
 export interface MenuRow {
@@ -183,12 +205,14 @@ export interface MenuRow {
   /** the visible text (for a menu drawn as pictures, the words in them) */
   label: string;
   kind: MenuRowKind;
-  /**
-   * What the row shows: "on" or "off", a slider's position in percent (an
-   * Advanced page's: its number), a choice's name, the bound keys ("???" for
-   * none), or null.
-   */
+  /** what the row shows, by kind (MenuRowKind), or null */
   value: string | null;
+  /** a slider's left end, else null */
+  min: number | null;
+  /** a slider's right end, else null */
+  max: number | null;
+  /** a text row's typing position, 0 to value.length, else null */
+  caret: number | null;
 }
 
 export function mRow(
@@ -197,15 +221,67 @@ export function mRow(
   kind: MenuRowKind = "button",
   value: string | null = null,
 ): MenuRow {
-  return { id: id, label: label.trim(), kind: kind, value: value };
+  return {
+    id: id,
+    label: label.trim(),
+    kind: kind,
+    value: value,
+    min: null,
+    max: null,
+    caret: null,
+  };
+}
+
+// Drops float noise (0.1 * 3 = 0.30000000000000004), to 4 decimals as the
+// Advanced pages show their numbers
+function mRowNumber(v: number): string {
+  return String(Math.round(v * 1e4) / 1e4);
+}
+
+/**
+ * A slider row at fraction r (0 to 1, clamped as mDrawSlider clamps) of the
+ * way from min to max
+ */
+export function mSliderRow(
+  id: string,
+  label: string,
+  r: number,
+  min: number,
+  max: number,
+): MenuRow {
+  const row = mRow(id, label, "slider");
+  const f = r >= 0 ? (r <= 1 ? r : 1) : 0; // also catches NaN
+  row.value = mRowNumber(min + f * (max - min));
+  row.min = min;
+  row.max = max;
+  return row;
+}
+
+/** A text row; caret is null when the row doesn't take typing now */
+export function mTextRow(
+  id: string,
+  label: string,
+  text: string,
+  caret: number | null,
+): MenuRow {
+  const row = mRow(id, label, "text", text);
+  row.caret = caret;
+  return row;
+}
+
+/** A picture row: path is the picture's pak path */
+export function mPicRow(id: string, label: string, path: string): MenuRow {
+  return mRow(id, label, "pic", path);
 }
 
 export function mOnOff(on: boolean): "on" | "off" {
   return on ? "on" : "off";
 }
 
-export function mPercent(r: number): string {
-  return Math.round(Math.min(Math.max(r, 0), 1) * 100) + "%";
+/** A row id's part from free text: lower case, [a-z0-9_] */
+export function mRowSlug(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") ||
+    "_";
 }
 
 // MENU SCREENS
@@ -243,8 +319,13 @@ export interface MenuScreen {
   cursor?: () => number;
   /** rows under 20 units apart: a tap on another row only selects it */
   dense?: boolean;
-  /** the rows as text (mMenuRows) */
+  /** the rows as text (mMenuRows), in cursor order */
   rows?: () => MenuRow[];
+  /**
+   * the cursor's index into rows(), where it isn't cursor() (a list that can
+   * show no rows); -1 for none
+   */
+  rowCursor?: () => number;
 }
 
 function mNoRowAt() {

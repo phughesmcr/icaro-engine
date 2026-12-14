@@ -32,6 +32,7 @@ import {
   menuState,
   mRow,
   mScreen,
+  mSliderRow,
   setKeyDest,
 } from "./menu_state.ts";
 import { mUpdateHover } from "./dispatch.ts";
@@ -396,16 +397,22 @@ function mAdvPageRows() {
       rows.push(mRow("advpage.reset", ADV_RESET_LABEL));
       continue;
     }
-    const kind = mCvarItemIsSlider(item) ?
-      "slider" :
-      item.values !== undefined ?
-      "choice" :
-      "toggle";
+    const v = advVars[i]!.value; // a row with an item has its cvar
+    if (mCvarItemIsSlider(item)) {
+      rows.push(mSliderRow(
+        "advpage." + item.cvar,
+        item.label,
+        mCvarItemFraction(item, v),
+        item.min,
+        item.max,
+      ));
+      continue;
+    }
     rows.push(mRow(
       "advpage." + item.cvar,
       item.label,
-      kind,
-      mCvarItemFormat(item, advVars[i]!.value), // a row with an item has its cvar
+      item.values !== undefined ? "choice" : "toggle",
+      mCvarItemFormat(item, v),
     ));
   }
   return rows;
