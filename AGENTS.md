@@ -11,7 +11,7 @@ The engine is being restructured as decided in the [structure review](docs/desig
 - **Mechanical** (moves, renames, splits, toolchain, wiring): test outcomes and `tools/bench` checksums don't change, and the test count doesn't drop except for deleted features.
 - **Behaviour** (one `pmove`, the Icaro protocol, the entity store, the game API, separate realms): the content sweep (`docs/wiki/games.md`), the netplay baseline (`deno task netplay` against `docs/netplay-baseline-2026-12.md`), the browser smoke test, and the tests the PR names.
 
-The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` with one folder per job (`sim`, `vm`, `game-api`, `server`, `client`, `host`, `fx`, `fs`, `console`, `ui`, `audio`, `net`, `render`, `platform`, `games`, `util`, `wire`), `vendor/`, `content/base/`, `tools/` and `tests/`. `tools/layer_graph.js` assigns each file its layer (by folder; `LAYERS` rows for the exceptions). Until stage 2 wires explicitly, `set_*` setters and TDZ care across cycles still apply.
+The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` with one folder per job (`sim`, `vm`, `game-api`, `server`, `client`, `host`, `fx`, `fs`, `console`, `ui`, `audio`, `net`, `render`, `platform`, `games`, `util`, `wire`), `vendor/`, `content/base/`, `tools/` and `tests/`. `tools/layer_graph.js` assigns each file its layer (by folder; `LAYERS` rows for the exceptions).
 
 ## Rules
 

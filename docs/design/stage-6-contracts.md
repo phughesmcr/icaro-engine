@@ -477,7 +477,8 @@ Today the legacy pool, its spawners and its physics are in
 The client may not import `fx/` (`server|client < ui|fx < render`), so the
 interfaces stay on the consumer's side, in `client/`: `ParticleSink`, plus
 the scripted-effect calls that `cl_main.ts`, `cl_parse.ts`, `effects.ts` and
-`src/games/shared/temp_entities.ts` make into `particle_script.ts` today. `fx/` implements
+`src/games/shared/temp_entities.ts` make into `particle_script.ts` (the client's three go through `clientEffects`,
+`src/client/effect_calls.ts`; `temp_entities.ts` still imports it). `fx/` implements
 them and compose passes them in; `frame.ts` calls that instead of
 `renderer.particles`. The front-end calls `fx.step(time, oldtime, gravity, tables.particles)` once,
 at the frame's first screen view, as now: not for a later view, a target view or

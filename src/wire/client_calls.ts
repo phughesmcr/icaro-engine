@@ -1,10 +1,12 @@
 // Origin: Icaro
-// The calls client/ makes up into the host, the server's world and ui/, filled
-// with the real functions (docs/design/stage-2-wiring.md, "Back-edges").
+// The calls client/ makes up into the host, the server's world, ui/ and fx/,
+// filled with the real functions (docs/design/stage-2-wiring.md, "Back-edges").
 // wireClient runs it; a test that calls into client/ imports
 // tests/support/client_calls.ts.
 
 import { clientHostCallsInstall } from "../client/host_calls.ts";
+import { clientEffectsInstall } from "../client/effect_calls.ts";
+import { clientScreenInstall } from "../client/screen_calls.ts";
 import { csqcDrawInstall } from "../client/csqc/draw_calls.ts";
 import { csqcWorldInstall } from "../client/csqc/world_calls.ts";
 import {
@@ -52,7 +54,26 @@ import {
   d2dReleaseImage,
 } from "../ui/draw2d.ts";
 
-/** Fills clientHostCalls, csqcWorldCalls and csqcDraw */
+import {
+  pscriptEmit,
+  pscriptInit,
+  pscriptModelEffects,
+  pscriptPrecacheEffect,
+  pscriptRunEffect,
+  pscriptRunParticle,
+  pscriptTrail,
+} from "../fx/particle_script.ts";
+import {
+  conClearLastCenterString,
+  conLogCenterPrint,
+  scrBeginLoadingPlaque,
+  scrCenterPrint,
+  scrDrawCrosshair,
+  scrEndLoadingPlaque,
+  scrUpdateZoom,
+} from "../ui/gl_screen.ts";
+
+/** Fills client/'s call records: the host, CSQC, effects and the screen */
 export function wireClientCalls(): void {
   clientHostCallsInstall({
     hostError,
@@ -96,5 +117,23 @@ export function wireClientCalls(): void {
     drawSetClipRect,
     drawSetTargetPic,
     drawSubPicScaled,
+  });
+  clientEffectsInstall({
+    pscriptEmit,
+    pscriptInit,
+    pscriptModelEffects,
+    pscriptPrecacheEffect,
+    pscriptRunEffect,
+    pscriptRunParticle,
+    pscriptTrail,
+  });
+  clientScreenInstall({
+    conClearLastCenterString,
+    conLogCenterPrint,
+    scrBeginLoadingPlaque,
+    scrCenterPrint,
+    scrDrawCrosshair,
+    scrEndLoadingPlaque,
+    scrUpdateZoom,
   });
 }

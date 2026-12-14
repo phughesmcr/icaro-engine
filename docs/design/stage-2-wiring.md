@@ -381,17 +381,17 @@ The order is `sim < vm < server|client < ui|fx < render`, from the
 [structure review](structure-review-2026-12.md), as
 [stage 6](stage-6-contracts.md) reads it: the client may not import `ui/` or
 `fx/`, and they may import the client. So `ui/` to `client/` (18 imports) and
-`fx/` to `client/` (4) are not back-edges. `deno task layers` reports 0
-violations today: it lists import cycles, but none of these folder edges,
-because `ABOVE` has no `client` row. The rows to add:
+`fx/` to `client/` (4) are not back-edges. When planned, `deno task layers`
+reported none of these folder edges, because `ABOVE` had no `client` row. These
+rows are in it now:
 
 ```js
 client: ["server", "ui", "fx"], ui: ["fx"], fx: ["ui"],
 host: ["client", "ui", "fx"],
 ```
 
-The `ui`, `fx` and `host` rows hold today (`host/` imports only `server/`
-upward, in two lines), so PR 1 adds `host`. All the breaks are in `client/`.
+The `ui`, `fx` and `host` rows held already (`host/` imports only `server/`
+upward, in two lines), so PR 1 added `host`. All the breaks were in `client/`.
 
 | From (`client/`) | Imports | Fix |
 | --- | --- | --- |
