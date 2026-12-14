@@ -1,8 +1,9 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_sky.c
-// surface-related refresh code: the world
-// walk (rRecursiveWorldNode, rDrawWorld, drawTextureChains, rMarkLeaves),
-// rRenderBrushPoly, rDrawSequentialPoly, rDrawWaterSurfaces,
-// buildSurfaceDisplayList and glBuildLightmaps
+// surface-related refresh code: the world's draw (rDrawWorld,
+// drawTextureChains), rRenderBrushPoly, rDrawSequentialPoly,
+// rDrawWaterSurfaces, buildSurfaceDisplayList and glBuildLightmaps.
+// rMarkLeaves and rRecursiveWorldNode run the front-end's visibility
+// (frontend/world_vis.ts) with this view's state.
 //
 // Its caches are in lightmap.ts, world_meshes.ts, water.ts,
 // sky_chain.ts, brush_draw.ts and mirror_chain.ts. rWarmupMeshes is
@@ -11,8 +12,7 @@
 import * as THREE from "three";
 import { skyGetSkyBox } from "./sky.ts";
 import { glSetWaterWarpTime } from "./materials.ts";
-import { MAX_MODELS, MAX_VISEDICTS } from "../sim/limits.ts";
-import { rStoreEfrags } from "./frontend/efrags.ts";
+import { MAX_MODELS } from "../sim/limits.ts";
 import { rOrigin, rRefdef } from "./frontend/refdef.ts";
 // gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
@@ -24,8 +24,14 @@ import {
   r_mirroralpha,
   r_novis,
 } from "./definitions.ts";
-import { modelorg, rCullBox } from "./frustum.ts";
-import { PLANE_X, PLANE_Y, PLANE_Z } from "../sim/model/bspfile.ts";
+import { modelorg } from "./frontend/view_frustum.ts";
+import {
+  worldChains,
+  worldMarkLeaves,
+  worldVisLoad,
+  worldWalk,
+} from "./frontend/world_vis.ts";
+import { rSceneSizeWorld, threeScene } from "./scene_tables.ts";
 import {
   type MLeaf,
   type MNode,
@@ -33,14 +39,11 @@ import {
   type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
-  SURF_PLANEBACK,
   SURF_UNDERWATER,
   type Texture,
   VERTEXSIZE,
 } from "../sim/model/types.ts";
 import { dotProduct, vectorCopy, vectorNormalize } from "../sim/mathlib.ts";
-import { modLeafPVS } from "../sim/model/known.ts";
-import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { glCheckAnisotropy } from "./model_upload.ts";
 import { rMirrorGate } from "./mirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
@@ -110,17 +113,10 @@ const _colinearV2 = new Float32Array(3);
 // Flag to track if PVS changed and visibility needs update
 let _visibilityNeedsUpdate = true;
 
-// For gl_texsort 0
-let skychain: MSurface | null = null;
-let waterchain: MSurface | null = null;
-
 // The turbsin table (gl_warp.c) is computed in R_PatchTurbVertexShader.
 
 // external references
 let nColinElim = 0;
-
-// Pre-allocated scratch arrays to avoid per-frame allocations
-const _cullBoxMaxs = new Float32Array(3); // for rCullBox in rRecursiveWorldNode
 
 // Brush entity rendering support
 // currentRenderGroup is the THREE.Group that surface renderers add meshes to.
@@ -213,146 +209,25 @@ export function rRenderBrushPoly(fa: MSurface): void {
 
 // rRecursiveWorldNode
 
-/** @see WinQuake/gl_rsurf.c R_RecursiveWorldNode */
+/**
+ * The world walk (frontend/world_vis.ts worldWalk) with this view's state.
+ * @see WinQuake/gl_rsurf.c R_RecursiveWorldNode
+ */
 export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
-  if (node === null) return;
-
-  if (node.contents === -2) { // CONTENTS_SOLID
-    return;
-  }
-
-  if (node.visframe !== rState.rVisFrameCount) {
-    return;
-  }
-
-  // Use pre-allocated scratch array for maxs to avoid per-call allocation
-  _cullBoxMaxs[0] = node.minmaxs[3];
-  _cullBoxMaxs[1] = node.minmaxs[4];
-  _cullBoxMaxs[2] = node.minmaxs[5];
-  if (rCullBox(node.minmaxs, _cullBoxMaxs)) {
-    return;
-  }
-
-  // if a leaf node, draw stuff
-  if (node.contents < 0) {
-    const pleaf = node as MLeaf; // C: pleaf = (mleaf_t *)node
-
-    const framecount = rState.rFrameCount;
-    if (pleaf.firstmarksurface && pleaf.nummarksurfaces) {
-      for (let c = 0; c < pleaf.nummarksurfaces; c++) {
-        pleaf.firstmarksurface[c].visframe = framecount;
-      }
-    }
-
-    // deal with model fragments in this leaf
-    const cl = rBound.rFrame;
-    if (pleaf.efrags && cl !== null) {
-      cl.numvisedicts = rStoreEfrags(
-        pleaf.efrags,
-        cl.visedicts,
-        cl.numvisedicts,
-        MAX_VISEDICTS,
-        framecount,
-      );
-    }
-
-    return;
-  }
-
-  // node is just a decision point, so go down the appropriate sides
-
-  // find which side of the node we are on
-  // not a leaf (C reads node->plane unchecked)
-  const plane = (node as MNode).plane!;
-  let dot;
-
-  switch (plane.type) {
-    case PLANE_X:
-      dot = modelorg[0] - plane.dist;
-      break;
-    case PLANE_Y:
-      dot = modelorg[1] - plane.dist;
-      break;
-    case PLANE_Z:
-      dot = modelorg[2] - plane.dist;
-      break;
-    default:
-      dot = dotProduct(modelorg, plane.normal) - plane.dist;
-      break;
-  }
-
-  const side = dot >= 0 ? 0 : 1;
-
-  // recurse down the children, front side first
-  rRecursiveWorldNode((node as MNode).children[side]);
-
-  // draw stuff
-  const c = (node as MNode).numsurfaces;
-
-  if (c) {
-    const clRef = rBound.rWorld;
-    const worldmodel = clRef ? clRef.worldmodel : null;
-
-    if (worldmodel && worldmodel.surfaces) {
-      // Only render surfaces within the world model's surface range.
-      // Submodel surfaces (triggers, doors, etc.) share the global
-      // surfaces array but must not be drawn during world traversal.
-      const worldSurfEnd = worldmodel.firstmodelsurface +
-        worldmodel.nummodelsurfaces;
-      // nothing in the loop writes these
-      const framecount = rState.rFrameCount;
-      const mirror = rState.mirror;
-      const mirrortexturenum = rState.mirrortexturenum;
-
-      for (let ci = 0; ci < c; ci++) {
-        const surfIdx = (node as MNode).firstsurface + ci;
-        if (surfIdx < worldmodel.firstmodelsurface || surfIdx >= worldSurfEnd) {
-          continue;
-        }
-
-        const surf = worldmodel.surfaces[surfIdx];
-        if (surf === undefined) continue;
-
-        if (surf.visframe !== framecount) {
-          continue;
-        }
-
-        // don't backface underwater surfaces, because they warp
-        if (
-          !(surf.flags & SURF_UNDERWATER) &&
-          ((dot < 0) !== !!(surf.flags & SURF_PLANEBACK))
-        ) {
-          continue; // wrong side
-        }
-
-        // if sorting by texture, just store it out
-        if (gl_texsort.value) {
-          // a world face has a texture (loadTexinfo)
-          const surfTexture = surf.texinfo?.texture ?? null;
-          if (surfTexture === null) continue;
-          if (
-            !mirror ||
-            // textures is set when there are surfaces
-            surfTexture !== worldmodel.textures![mirrortexturenum]
-          ) {
-            surf.texturechain = surfTexture.texturechain;
-            surfTexture.texturechain = surf;
-          }
-        } else if (surf.flags & SURF_DRAWSKY) {
-          surf.texturechain = skychain;
-          skychain = surf;
-        } else if (surf.flags & SURF_DRAWTURB) {
-          surf.texturechain = waterchain;
-          waterchain = surf;
-        } else {
-          rDrawSequentialPoly(surf);
-        }
-      }
-    }
-  }
-
-  // recurse down the back side
-  rRecursiveWorldNode((node as MNode).children[side ? 0 : 1]);
+  const clRef = rBound.rWorld;
+  const worldmodel = clRef !== null ? clRef.worldmodel : null;
+  if (worldmodel === null || worldmodel === undefined) return;
+  const mirrorTexture = rState.mirror && worldmodel.textures ?
+    worldmodel.textures[rState.mirrortexturenum] ?? null :
+    null;
+  worldWalk(
+    node,
+    worldmodel,
+    rState,
+    rBound.rFrame,
+    mirrorTexture,
+    gl_texsort.value !== 0,
+  );
 }
 
 /**
@@ -416,6 +291,10 @@ export function rDrawWorld(): void {
   currentRenderGroup = root;
 
   rRecursiveWorldNode(clRef.worldmodel.nodes![0]); // a loaded map has nodes
+  // gl_texsort 0 draws the lit surfaces in the walk's order
+  for (let i = 0; i < worldChains.sequentialCount; i++) {
+    rDrawSequentialPoly(worldChains.sequential[i]);
+  }
 
   // Update mesh visibility based on PVS (leaf visframe set by rMarkLeaves)
   rUpdateWorldVisibility();
@@ -458,9 +337,9 @@ export function drawTextureChains(): void {
   if (clRef === null || clRef.worldmodel === null) return;
 
   if (!gl_texsort.value) {
-    if (skychain) {
-      rDrawSkyChain(skychain);
-      skychain = null;
+    if (worldChains.sky !== null) {
+      rDrawSkyChain(worldChains.sky);
+      worldChains.sky = null;
     }
 
     return;
@@ -513,17 +392,17 @@ export function rDrawWaterSurfaces(): void {
   }
 
   if (!gl_texsort.value) {
-    if (waterchain === null) {
+    if (worldChains.water === null) {
       return;
     }
 
-    for (let s: MSurface | null = waterchain; s; s = s.texturechain) {
+    for (let s: MSurface | null = worldChains.water; s; s = s.texturechain) {
       if (s.polys && worldGroup) {
         rDrawTurbSurface(s, s.texinfo?.texture ?? null, worldGroup); // a face
       }
     }
 
-    waterchain = null;
+    worldChains.water = null;
   } else {
     // rWorld.worldmodel is a getter: read it once, not per texture
     const worldmodel = clRef !== null ? clRef.worldmodel : null;
@@ -559,176 +438,23 @@ export function rDrawWaterSurfaces(): void {
 
 // rMarkLeaves
 
-// Cached buffer for r_novis solid visibility (matches C's static byte solid[4096])
-let _markleavesSolid = new Uint8Array(4096);
-
-// The server sends the entities visible from a fat PVS (pvs.ts svFatPVS):
-// the leaves within 8 units of the eye, so a bob across a waterline doesn't
-// drop one. A map that wasn't vised for transparent water has no leaf PVS
-// that sees across its water surface, so with the eye just under or over one
-// the client drew only the leaf's own side while the server's entities came
-// from both: the world cut away behind a translucent surface (or at the
-// waterline, with the 1/32 view offset, which can put the eye on the other
-// side of the surface from the server's) and entities hanging in the void
-// (Quake Info Pool bug list #127). QuakeSpasm and Ironwail (r_world.c
-// R_MarkSurfaces) use the fat PVS of the view origin when the view leaf has a
-// liquid surface ("nearwaterportal"); GLQuake's R_MarkLeaves, which this
-// ported, never did.
-let _portalLeaf: MLeaf | null = null;
-let _portalResult = false;
-
 /**
- * Whether the leaf holds a liquid surface (a water portal). Cached for the
- * last leaf asked about.
- * @see QuakeSpasm Quake/r_world.c R_MarkSurfaces nearwaterportal
+ * Marks the view leaf's PVS (frontend/world_vis.ts worldMarkLeaves) and
+ * writes the scene's surfaceVisible when it changed.
+ * @see WinQuake/gl_rsurf.c R_MarkLeaves
  */
-function rLeafNearWaterPortal(leaf: MLeaf): boolean {
-  if (leaf === _portalLeaf) return _portalResult;
-  let portal = false;
-  const marks = leaf.firstmarksurface;
-  if (marks !== 0) {
-    for (let i = 0; i < leaf.nummarksurfaces; i++) {
-      if ((marks[i].flags & SURF_DRAWTURB) !== 0) {
-        portal = true;
-        break;
-      }
-    }
-  }
-  _portalLeaf = leaf;
-  _portalResult = portal;
-  return portal;
-}
-
-let _fatpvs = new Uint8Array(4096);
-let _fatbytes = 0;
-// the fat PVS the leaves were last marked from, to skip marking again
-let _lastfat = new Uint8Array(4096);
-
-/**
- * Adds the PVS of every leaf within 8 units of org to _fatpvs.
- * @see WinQuake/sv_main.c SV_AddToFatPVS
- */
-function rAddToFatPVS(
-  org: Float32Array,
-  node: MNode | MLeaf,
-  worldmodel: Model,
-): void {
-  while (true) {
-    if (node.contents < 0) {
-      if (node.contents !== CONTENTS_SOLID) {
-        const pvs = modLeafPVS(node as MLeaf, worldmodel);
-        for (let i = 0; i < _fatbytes; i++) _fatpvs[i] |= pvs[i];
-      }
-      return;
-    }
-
-    const plane = (node as MNode).plane!;
-    const d = dotProduct(org, plane.normal) - plane.dist;
-    if (d > 8) {
-      node = (node as MNode).children[0]!;
-    } else if (d < -8) {
-      node = (node as MNode).children[1]!;
-    } else {
-      rAddToFatPVS(org, (node as MNode).children[0]!, worldmodel);
-      node = (node as MNode).children[1]!;
-    }
-  }
-}
-
-/**
- * The inclusive or of the PVS of all leaves within 8 units of org, in
- * _fatpvs (_fatbytes bytes). The client's own copy of the server's: it has
- * no sv.worldmodel when it plays on a remote server.
- * @see WinQuake/sv_main.c SV_FatPVS
- */
-function rFatPVS(org: Float32Array, worldmodel: Model): void {
-  _fatbytes = (worldmodel.numleafs + 31) >> 3;
-  if (_fatpvs.length < _fatbytes) {
-    _fatpvs = new Uint8Array(_fatbytes);
-    _lastfat = new Uint8Array(_fatbytes);
-  }
-  _fatpvs.fill(0, 0, _fatbytes);
-  rAddToFatPVS(org, worldmodel.nodes![0], worldmodel);
-}
-
-/** @see WinQuake/gl_rsurf.c R_MarkLeaves */
 export function rMarkLeaves(): void {
-  // rWorld.worldmodel is a getter (frame.ts clWorld): read it once, not
-  // twice per leaf in the loop below.
+  // rWorld.worldmodel is a getter (frame.ts clWorld): read it once
   const worldmodel = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
   if (worldmodel === null || worldmodel === undefined) return;
 
-  // The view origin's fat PVS depends on the origin, not only the leaf, so a
-  // leaf with a liquid surface works it out every frame (a tree walk and an
-  // or of a few PVSs) and marks again only when it changed.
-  const portal = !r_novis.value && rState.rViewLeaf !== null &&
-    rLeafNearWaterPortal(rState.rViewLeaf);
-  if (rState.rOldViewLeaf === rState.rViewLeaf && !r_novis.value && !portal) {
-    _visibilityNeedsUpdate = false;
-    return;
-  }
-
-  if (rState.mirror) {
-    // Mirror rendering - keep visibility from main view, don't update
-    _visibilityNeedsUpdate = false;
-    return;
-  }
-
-  let vis;
-  if (portal) {
-    rFatPVS(rOrigin, worldmodel);
-    if (rState.rOldViewLeaf === rState.rViewLeaf) {
-      let same = true;
-      for (let i = 0; i < _fatbytes; i++) {
-        if (_fatpvs[i] !== _lastfat[i]) {
-          same = false;
-          break;
-        }
-      }
-      if (same) {
-        _visibilityNeedsUpdate = false;
-        return;
-      }
-    }
-    _lastfat.set(_fatpvs.subarray(0, _fatbytes));
-  }
-
-  _visibilityNeedsUpdate = true;
-  const visframecount = ++rState.rVisFrameCount;
-  rState.rOldViewLeaf = rState.rViewLeaf;
-
-  if (portal) {
-    vis = _fatpvs;
-  } else if (r_novis.value || rState.rViewLeaf == null) {
-    // mark everything visible (also when rViewLeaf is null - player outside map)
-    const numBytes = (worldmodel.numleafs + 7) >> 3;
-    if (_markleavesSolid.length < numBytes) {
-      _markleavesSolid = new Uint8Array(numBytes);
-    }
-
-    _markleavesSolid.fill(0xff, 0, numBytes);
-    vis = _markleavesSolid;
-  } else {
-    vis = modLeafPVS(rState.rViewLeaf, worldmodel);
-  }
-
-  if (!vis) return;
-
-  for (let i = 0; i < worldmodel.numleafs; i++) {
-    if (vis[i >> 3] & (1 << (i & 7))) {
-      // a loaded map has leafs
-      let node: MNode | MLeaf | null = worldmodel.leafs![i + 1];
-      if (node === null || node === undefined) continue;
-
-      while (node) {
-        if (node.visframe === visframecount) {
-          break;
-        }
-        node.visframe = visframecount;
-        node = node.parent;
-      }
-    }
-  }
+  _visibilityNeedsUpdate = worldMarkLeaves(
+    worldmodel,
+    rState,
+    rOrigin,
+    r_novis.value !== 0,
+    threeScene.tables.world.surfaceVisible,
+  );
 }
 
 // rWarmupMeshes
@@ -995,15 +721,15 @@ export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
 // rUpdateWorldVisibility
 //
 // Called each frame after rMarkLeaves. Uses BatchedMesh.setVisibleAt() to
-// toggle visibility. A surface is visible if ANY of its containing leaves
-// is in the PVS (has visframe === rVisFrameCount). A batch with no visible
-// instance is hidden whole (rSetWorldBatchVisibility).
+// toggle visibility from the scene's surfaceVisible, which rMarkLeaves
+// wrote (a surface is visible when a leaf of the PVS holds it). A batch with
+// no visible instance is hidden whole (rSetWorldBatchVisibility).
 
 function rUpdateWorldVisibility(): void {
   // Skip update if viewleaf hasn't changed (PVS is the same)
   if (!_visibilityNeedsUpdate) return;
 
-  rUpdateWorldBatchVisibility(rState.rVisFrameCount);
+  rUpdateWorldBatchVisibility(threeScene.tables.world.surfaceVisible);
 }
 
 /** @see WinQuake/gl_rsurf.c GL_BuildLightmaps */
@@ -1077,6 +803,13 @@ export function glBuildLightmaps(): void {
   rBuildLightmapPlanes(clRef, coloured);
 
   rUpdateLightmapUniforms();
+
+  // The front-end's per-leaf surface lists and the scene's surface bytes
+  const worldmodel = clRef.worldmodel;
+  if (worldmodel !== null && worldmodel !== undefined) {
+    rSceneSizeWorld(worldmodel.numsurfaces);
+    worldVisLoad(worldmodel);
+  }
 
   // Build cached meshes for all world surfaces (after lightmap textures are ready)
   rBuildWorldMeshes();

@@ -34,12 +34,13 @@ export type RenderSurface = MSurface & {
 /** A world texture with the batch key rCollectWorldBatchGroups gives it. */
 export type BatchTexture = Texture & { _buildId?: number };
 
-/** A world batch instance and the leaves whose visibility shows it. */
+/** A world batch instance and the surface whose visibility shows it. */
 export interface WorldInstanceVis {
   batch: THREE.BatchedMesh;
   batchIndex: number;
   instanceId: number;
-  leaves: MLeaf[];
+  /** The surface's index in the world model: its byte in surfaceVisible. */
+  surface: number;
 }
 
 // Three.js geometry cache for BSP surfaces
@@ -69,8 +70,8 @@ export function rEnsureWorldGroup(): THREE.Group {
 }
 
 // PVS visibility using BatchedMesh for efficient rendering
-// instanceVisInfo: Array<{batch: BatchedMesh, instanceId: number, leaves: leaf[]}>
-// Each instance tracks all leaves that contain its surface - visible if ANY leaf is visible
+// instanceVisInfo: one per instance, with its surface's index; the
+// front-end's surfaceVisible shows it (frontend/world_vis.ts)
 export const instanceVisInfo: WorldInstanceVis[] = [];
 
 // All BatchedMesh objects for the world (one per texture/lightmap combo)

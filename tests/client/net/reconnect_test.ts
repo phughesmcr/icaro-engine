@@ -597,6 +597,25 @@ Deno.test("reconnect: a connect elsewhere replaces the connect in flight", async
   });
 });
 
+// clEstablishConnection (connection.ts): a server writes only PROTOCOL_ICARO,
+// so its stream starts on Icaro's reader whatever a demo left
+Deno.test("a connection after a protocol 15 demo reads the server as PROTOCOL_ICARO", async () => {
+  const { clSetProtocol } = await import(
+    "../../../src/client/net/parse/message.ts"
+  );
+  const { cl } = await import("../../../src/client/session.ts");
+  const { PROTOCOL_ICARO, PROTOCOL_VERSION } = await import(
+    "../../../src/net/protocol/protocol_defs.ts"
+  );
+  await withPendingDriver(async (env) => {
+    clSetProtocol(PROTOCOL_VERSION, 0); // as a protocol 15 demo leaves it
+    const connected = clEstablishConnection(HOST);
+    env.connects[0].resolve(env.socket());
+    assertEqual(await connected, true, "connected");
+    assertEqual(cl.protocol, PROTOCOL_ICARO, "Icaro's reader");
+  });
+});
+
 Deno.test("reconnect: a retry that is not interrupted still connects", async () => {
   await withPendingDriver(async (env) => {
     await startRetry(env);
