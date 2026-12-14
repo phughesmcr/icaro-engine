@@ -108,7 +108,7 @@ export interface CustomStat {
 
 /**
  * Ironwail's sv.customstats: the stats clientstat (pr_cmds.ts) registered,
- * which SV_WriteStats (sv_main.ts) sends. Cleared when progs load (Ironwail
+ * which SV_WriteStats (stats.ts) sends. Cleared when progs load (Ironwail
  * clears sv per map).
  */
 export const svCustomstats: CustomStat[] = [];

@@ -51,12 +51,12 @@ import {
 } from "../../src/sim/engine_defs.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { MOVETYPE_STEP } from "../../src/sim/edict_constants.ts";
+import { svClientDatagramSize } from "../../src/server/datagram.ts";
 import {
-  svClientDatagramSize,
   svEmitPacketEntities,
   svSetStateSolid,
-  svWritePlayersToClient,
-} from "../../src/server/sv_main.ts";
+} from "../../src/server/entity_delta.ts";
+import { svWritePlayersToClient } from "../../src/server/entity_send.ts";
 import {
   LOOP_QUEUE_BYTES,
   loopSendMessage,

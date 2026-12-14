@@ -36,10 +36,9 @@ import {
 } from "../../src/server/builtins/pr_cmds.ts";
 import {
   svClearDatagram,
-  svInit,
   svSendClientMessages,
-  svSpawnServer,
-} from "../../src/server/sv_main.ts";
+} from "../../src/server/datagram.ts";
+import { svInit, svSpawnServer } from "../../src/server/sv_main.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";

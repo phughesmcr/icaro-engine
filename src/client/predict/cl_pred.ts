@@ -1118,7 +1118,7 @@ function skinContents(skin: number): number {
  *
  * QW guesses from the model (hull 1 has a non-zero headnode) because its
  * server never sets U_SOLID. Here the server sends each entity's solidity
- * with PE_SOLID (sv_main.ts svSetStateSolid): PS_BSP for SOLID_BSP brush
+ * with PE_SOLID (entity_delta.ts svSetStateSolid): PS_BSP for SOLID_BSP brush
  * entities, which collide with the model's hulls as in QW, and PS_BOX with
  * the entity's v.mins/v.maxs for SOLID_BBOX and SOLID_SLIDEBOX (monsters,
  * exploding boxes). Corpses are SOLID_NOT, so they are not sent as solid.

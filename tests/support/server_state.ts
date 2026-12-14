@@ -7,7 +7,7 @@ import type { GameModule } from "../../src/game-api/game_module.ts";
 import type { Server, ServerStatic } from "../../src/server/state.ts";
 import { localServerDeps } from "../../src/host/local_server.ts";
 import { netPort } from "../../src/net/framing.ts";
-import { svGame } from "../../src/server/sv_main.ts";
+import { svGame } from "../../src/server/server_init.ts";
 import { bspExternalDeps } from "../../src/sim/model/bsp_external.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
 

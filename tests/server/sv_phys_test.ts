@@ -80,10 +80,8 @@ import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
-import {
-  svCheckMovevars,
-  svUpdateToReliableMessages,
-} from "../../src/server/sv_main.ts";
+import { svCheckMovevars } from "../../src/server/sv_main.ts";
+import { svUpdateToReliableMessages } from "../../src/server/datagram.ts";
 import { svc_stufftext } from "../../src/games/shared/protocol.ts";
 import {
   CONTENTS_EMPTY,

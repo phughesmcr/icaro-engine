@@ -1555,7 +1555,7 @@ export function svPhysicsToss(ent: Edict): void {
  * QuakeSpasm sv_phys.c SV_Physics (johnfitz, also Ironwail): marks an entity
  * whose time to nextthink the client should be told for lerp timing, because
  * the interval isn't the 0.1 s the client assumes. The interval is measured
- * in 1/255 s; 25 and 26 are close enough to 0.1 not to send. sv_main.ts sends
+ * in 1/255 s; 25 and 26 are close enough to 0.1 not to send. entity_send.ts sends
  * it (ICARO_EXT_LERPFINISH).
  */
 function svSetSendInterval(ent: Edict): void {

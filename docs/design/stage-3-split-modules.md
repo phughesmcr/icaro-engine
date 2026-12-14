@@ -84,6 +84,11 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   `localmodels` stays in `sv_main`, which fills it (at import and in `svInit`)
   and reads it in `svSpawnServer`. `svEcValid` is written only in
   `candidates`, through `svSetEcValid`.
+- As built in PR 11: `server/{entity_delta,entity_send,client_data,stats}`,
+  `csprogs_send` and `datagram`. `svGame` and `svPlayerModel` went to
+  `server/server_init`, which PR 12 fills, so `entity_send` doesn't import
+  `sv_main`. `datagram` imports `svDropClient` and `svCheckMovevars` from
+  `sv_main` until PR 12. `svPlayermodel` is reset through `svResetPlayerModel`.
 
 ### `host_cmd`
 

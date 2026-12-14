@@ -105,7 +105,7 @@ export function svAntilagRecordTick(time: number): void {
 }
 
 /**
- * Records where player n (from 0) was sent this tick (sv_main.ts
+ * Records where player n (from 0) was sent this tick (entity_send.ts
  * svWritePlayersToClient's origin for other players)
  */
 export function svAntilagRecordPlayer(n: number, origin: Vec3Read): void {

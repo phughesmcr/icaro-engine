@@ -26,7 +26,7 @@ import { ENTALPHA_ZERO } from "../../src/games/shared/protocol.ts";
 import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
-} from "../../src/server/sv_main.ts";
+} from "../../src/server/entity_send.ts";
 import { EdictFieldAccessor, qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
 import "../support/client_calls.ts";

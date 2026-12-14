@@ -99,7 +99,7 @@ export interface ExtFields {
   button7: number;
   button8: number;
   movement: number;
-  // which clients an entity is sent to (sv_main.ts)
+  // which clients an entity is sent to (entity_send.ts)
   nodrawtoclient: number;
   drawonlytoclient: number;
   viewmodelforclient: number;
