@@ -14,7 +14,7 @@ import {
   clParseStuffText,
   clStuffTextIsLocal,
 } from "../../../src/client/net/parse/stufftext.ts";
-import { clDisconnect } from "../../../src/client/cl_main.ts";
+import { clDisconnect } from "../../../src/client/connection.ts";
 import { cl, cls, CSHIFT_BONUS } from "../../../src/client/session.ts";
 import {
   cbufAddText,

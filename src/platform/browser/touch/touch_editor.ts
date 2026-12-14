@@ -10,7 +10,7 @@
 // from the console or a config.
 //
 // While it is open it takes every pointer and key event in the capture phase
-// on window, before in_web.ts's document listeners: a mouse click would
+// on window, before web_input.ts's document listeners: a mouse click would
 // otherwise switch the page out of touch mode, and keys typed into a label
 // would reach the game.
 

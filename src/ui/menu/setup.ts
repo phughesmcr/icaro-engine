@@ -1,7 +1,7 @@
 // Origin: WinQuake/menu.c
 // the player Setup menu: name and colours
 
-import { cl_color, cl_name } from "../../client/cl_main.ts";
+import { cl_color, cl_name } from "../../client/connection.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import {

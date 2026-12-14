@@ -23,7 +23,7 @@ import {
   rPolyBlendWarmupMesh,
   rSetupFog,
   rSpriteMaterial,
-} from "./gl_rmain.ts";
+} from "./scene_passes.ts";
 import { rWarmupMeshes } from "./world_surfaces.ts";
 import { rWarpWarmupMesh } from "./screen_warp.ts";
 import { rGetParticleMaterial } from "./particles/points.ts";
@@ -253,7 +253,7 @@ export function rWarmupStart(
   });
 }
 
-// Tests only: stand in for the renderer and scene (video.ts and gl_rmain.ts
+// Tests only: stand in for the renderer and scene (video.ts and scene_passes.ts
 // own the real ones, which need a browser); null restores them.
 export function rWarmupSetTest(hooks: WarmupTestHooks | null): void {
   _test = hooks;

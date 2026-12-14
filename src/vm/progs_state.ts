@@ -446,13 +446,13 @@ export interface Qcvm {
   /** @see Ironwail Quake/progs.h qcvm_t.ht_globals */
   htGlobals: PrIndex;
   /**
-   * The last tokenize's tokens (pr_builtins.ts). Ironwail's are one static
+   * The last tokenize's tokens (builtins/core.ts). Ironwail's are one static
    * array; per VM here so one program never reads the other's.
    */
   qctoken: string[];
   /**
    * Where each of the last tokenize's tokens starts and ends in its string,
-   * for argv_start_index and argv_end_index (pr_builtins.ts).
+   * for argv_start_index and argv_end_index (builtins/core.ts).
    * @see Quakespasm-Spiked Quake/pr_ext.c qctoken
    */
   qctokenStart: number[];

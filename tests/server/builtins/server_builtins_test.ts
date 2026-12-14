@@ -1,4 +1,4 @@
-// pr_cmds.ts: QuakeC builtins (aim, leaf contents, localsound, setmodel, infokey, precache
+// server_builtins.ts: QuakeC builtins (aim, leaf contents, localsound, setmodel, infokey, precache
 // from lazy paks).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
@@ -19,7 +19,7 @@ import {
   pfLeafIndexForPoint,
   prExtbuiltins,
   prInitBuiltins,
-} from "../../../src/server/builtins/pr_cmds.ts";
+} from "../../../src/server/builtins/server_builtins.ts";
 import {
   ev_string,
   OFS_PARM0,
@@ -74,7 +74,7 @@ import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
 import { pfFormat51f } from "../../../src/vm/value_print.ts";
-import "../../../src/server/sv_phys.ts";
+import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
 

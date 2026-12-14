@@ -33,7 +33,7 @@ import { prEdictToProg } from "../../src/vm/progs.ts";
 import { svClearDatagram } from "../../src/server/datagram.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
-import { svPhysics } from "../../src/server/sv_phys.ts";
+import { svPhysics } from "../../src/server/physics.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { FL_MONSTER } from "../../src/sim/edict_constants.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";

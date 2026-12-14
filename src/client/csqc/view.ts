@@ -2,7 +2,7 @@
 /**
  * The view a client program draws with: its `VF_*` properties, the scene the
  * engine hands it (`clearscene`, `addentities`), `renderscene`, and `project`
- * and `unproject`. The builtins in cl_csqc.ts are thin callers of this; it
+ * and `unproject`. The builtins in program.ts are thin callers of this; it
  * holds no QuakeC state, so it is tested without a program.
  * @module
  */

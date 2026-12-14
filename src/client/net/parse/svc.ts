@@ -43,7 +43,10 @@ import { cl, clEnsureEntities, clLightstyle, cls } from "../../session.ts";
 import { vectorCopy } from "../../../sim/mathlib.ts";
 import { vParseDamage } from "../../view/view.ts";
 import { modForName } from "../../../sim/model/load.ts";
-import { clSetServerSequence, clTeleportNote } from "../../predict/cl_pred.ts";
+import {
+  clSetServerSequence,
+  clTeleportNote,
+} from "../../predict/prediction.ts";
 import { clientHostCalls } from "../../host_calls.ts";
 import { clientEffects } from "../../effect_calls.ts";
 import { clientScreen } from "../../screen_calls.ts";

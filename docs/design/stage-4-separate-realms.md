@@ -57,11 +57,11 @@ These already ask `localServer()` and need no change [code]:
 
 | File (under `src/`) | Lines |
 | --- | --- |
-| `client/cl_main.ts` | 402, 435, 778, 1801, 1957 |
-| `client/predict/cl_pred.ts` | 1985 |
+| `client/connection.ts` | 402, 435, 778, 1801, 1957 |
+| `client/predict/prediction.ts` | 1985 |
 | `client/net/parse/signon.ts` | 39 |
 | `client/net/parse/stufftext.ts` | 38 |
-| `client/csqc/cl_csqc.ts` | 1101 |
+| `client/csqc/program.ts` | 1101 |
 | `ui/menu/gameoptions.ts` | 126, 129, 260, 261, 398, 400, 645 (`:235` calls `localServerLink()`) |
 | `ui/menu/main.ts` | 62, 75 |
 | `ui/menu/save.ts` | 90, 96 |
@@ -73,10 +73,10 @@ The rest [code]:
 
 | Where | Reads | Becomes |
 | --- | --- | --- |
-| `src/client/cl_main.ts:222` | `sv.active`: keep the shared model cache | always clear |
-| `cl_main.ts:781` | `sv.active`: no lerp with the server in the frame | always lerp |
-| `src/client/predict/cl_pred.ts:1984` `clServerInStep` | `active && (sv.active \|\| maxClients === 1)` | `active && maxClients === 1` |
-| `src/client/view/view.ts:380` (`hostState.noclipAnglehack`); `src/platform/browser/in_web.ts:2449` (`inputPort.noclipAngleHack()`, which `view.ts:1182` fills from the same field) | a flag the server writes | a `status` field; the Worker doesn't send it today |
+| `src/client/connection.ts:222` | `sv.active`: keep the shared model cache | always clear |
+| `connection.ts:781` | `sv.active`: no lerp with the server in the frame | always lerp |
+| `src/client/predict/prediction.ts:1984` `clServerInStep` | `active && (sv.active \|\| maxClients === 1)` | `active && maxClients === 1` |
+| `src/client/view/view.ts:380` (`hostState.noclipAnglehack`); `src/platform/browser/web_input.ts:2449` (`inputPort.noclipAngleHack()`, which `view.ts:1182` fills from the same field) | a flag the server writes | a `status` field; the Worker doesn't send it today |
 | `src/sim/model/bsp_external.ts:326` `isServerWorld` | `bspExternalDeps.sv.name`: external `.vis` | `localServer().name`; a page in Worker mode never applies it today |
 | `src/render/debug_view.ts:319` (`r_showbboxes`) | edicts, models, fat PVS through `DebugServerView` | a `boxes` message; it draws nothing in Worker mode today |
 | `viewmodel`, `viewframe`, `viewnext`, `viewprev` (`src/host/commands/model_viewer.ts`) | server edicts and the client's model list | forwarded, with the model swap on the page; "No viewthing on map" today |
@@ -85,7 +85,7 @@ The rest [code]:
 | `src/net/loopback.ts:66`, `net/driver.ts` server roles | `sv`, `svs` | stay with the server realm; the page uses the MessagePort driver |
 | `apps/web/src/engine_start.ts:532` `window.sv` | read by `tools/browser/smoke.js` | expose `localServer()` |
 | `apps/headless/agent/*` (bundled into the page) | edicts, `server/world.ts` | [probes](#lockstep-probes-and-the-agent-harness) |
-| `src/client/csqc/cl_csqc.ts:1732` `csqcCanCall` | `qcvm === svQcvm`, the VM module both realms load | works as it is; a naming matter |
+| `src/client/csqc/program.ts:1732` `csqcCanCall` | `qcvm === svQcvm`, the VM module both realms load | works as it is; a naming matter |
 | `src/server/client_drop.ts` (`svSendReconnect`) | `clientHostState.host`, to `reconnect` the local client | goes with the frame split; the Worker has no `ClientHost` |
 
 The other client-to-server imports (`hostError`, `hostEndGame`,
@@ -93,7 +93,7 @@ The other client-to-server imports (`hostError`, `hostEndGame`,
 PRs 14–15 and stage 3 handle.
 
 **Stage 3 overlap.** Once `sv` is in `server/`, the `sv.active` reads in
-`cl_main` and `cl_pred` would break stage 2's `client` row, so stage 3 adds
+`connection` and `prediction` would break stage 2's `client` row, so stage 3 adds
 `serverInThread` (exactly `sv.active`) to stage 2's `ClientHostCalls` record.
 PR 11 deletes it with the in-thread server.
 
@@ -107,7 +107,7 @@ part the server's handlers and registrar from the page's.
 The page loads both games' server halves [code]:
 `apps/web/src/engine_start.ts:28` imports `games/client_registry.ts`, which
 imports `games/registry.ts`, which statically imports `games/quake/game.ts` and
-`games/icaro/game.ts`. Those import `server/builtins/pr_cmds` and
+`games/icaro/game.ts`. Those import `server/builtins/server_builtins` and
 `hostCheatAllowed` from `host/commands/permissions`, and stage 3's PR 5 adds `svPlayer`
 from `server/state`.
 
@@ -148,10 +148,10 @@ PR 12b's graph check needs all of them gone:
 | --- | --- | --- |
 | `engine_start`, `host_guard`, `gl_screen`, `server_worker_link`, `wire/server`, `games/shared/*`, agent `clock` | `host_frame` | stage 3 moves it to `host/`; PR 12a cuts what `host/` then imports from `server/` |
 | `engine_start`, `ui/menu/maps`, `wire/client` | `host_cmd` | stage 3 and PR 4c |
-| `wire/server`, which the page's `compose.ts` imports statically | `builtins/pr_cmds`, `builtins/particles`, `host_cmd`, `monster_move`, `player`, `sv_main`, `world` | PR 12b |
-| `wire/client_calls`, which `wire/client` imports statically | `host_frame`, `world`, `sv_phys`: what fills `clientHostCalls` and `csqcWorldCalls` | stage 3 and PR 12 |
+| `wire/server`, which the page's `compose.ts` imports statically | `builtins/server_builtins`, `builtins/particles`, `host_cmd`, `monster_move`, `player`, `sv_main`, `world` | PR 12b |
+| `wire/client_calls`, which `wire/client` imports statically | `host_frame`, `world`, `physics`: what fills `clientHostCalls` and `csqcWorldCalls` | stage 3 and PR 12 |
 | agent `ascii_map`, `macros`, `text`, `walk_grid` | `world` | PR 7 |
-| `games/quake/game`, `games/icaro/game` | `builtins/pr_cmds`, `host_cmd` | PR 12b |
+| `games/quake/game`, `games/icaro/game` | `builtins/server_builtins`, `host_cmd` | PR 12b |
 
 Stage 3 puts the host's startup and shutdown in `host/`, and both call the
 server (`svInit`, dropping the clients), which the Worker needs and the page
@@ -264,7 +264,7 @@ disposition, confirmed file by file in its PR:
 | `tests/client/csqc` (8), `tests/client/net` (2), `console_commands`, `stub_client_game`, `apps/headless/tests` (3) | headless client and Worker; `sv` asserts and edict setup become probes |
 | `tests/server/{antilag,custom_stats,player,max_msglen}`, `tests/host/commands/level` (the missing map), `tests/platform/browser/autosave`, `tests/games/icaro/icaro_game` | server-only realm: no client, a peer from `tests/support/net_driver.ts` |
 
-Server-only tests (`sv_main`, `sv_phys`, `host/commands/` and so on) stay as they
+Server-only tests (`sv_main`, `physics`, `host/commands/` and so on) stay as they
 are. A Worker boot mounts the paks again for each file; its cost in CI time is
 [unmeasured], and PR 6 measures it.
 

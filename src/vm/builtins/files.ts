@@ -49,7 +49,7 @@ import {
   OFS_PARM3,
   OFS_RETURN,
 } from "../opcodes.ts";
-import { pfVarString } from "../pr_builtins.ts";
+import { pfVarString } from "./core.ts";
 import { prRunError } from "../exec.ts";
 import { prStrbufOf, prStrbufPush } from "../string_buffer.ts";
 import {

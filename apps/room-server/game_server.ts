@@ -60,7 +60,7 @@ import {
   svClearDatagram,
   svSendClientMessages,
 } from "../../src/server/datagram.ts";
-import { svPhysics } from "../../src/server/sv_phys.ts";
+import { svPhysics } from "../../src/server/physics.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";

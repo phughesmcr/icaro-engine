@@ -692,7 +692,7 @@ export async function openGame(page, query, timeout) {
  * Waits until the client is fully signed on to `map` (what the agent API
  * calls ready: apps/headless/agent/clock.ts agentReady) and the renderer has
  * drawn frames since. apps/web/src/engine_start.ts (the engine half of apps/web/src/main.ts)
- * exposes cls, cl, sv, scene and renderer on window for debugging;
+ * exposes cls, cl, localServer, scene and renderer on window for debugging;
  * renderer.info counts the frames three.js has rendered.
  */
 export async function waitForMap(page, map, timeout = 120_000) {

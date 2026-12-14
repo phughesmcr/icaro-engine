@@ -32,7 +32,7 @@ const { ca_connected, ca_disconnected } = await import(
   "../../../src/host/client_port.ts"
 );
 const { clDisconnect, clDisconnectF, clEstablishConnection } = await import(
-  "../../../src/client/cl_main.ts"
+  "../../../src/client/connection.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
 const { noClientPorts, wireServerPorts } = await import(
@@ -451,7 +451,7 @@ Deno.test("CLR stall: a lost connection clears the notice for the retry", async 
 
 // A disconnect while a reconnect's connect is in flight (reconnect.ts): the
 // socket that arrives afterwards is closed, not adopted. Runs the real
-// clEstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
+// clEstablishConnection (connection.ts) over a WebSocket driver whose Connect
 // settles when the test says.
 const printed = [];
 

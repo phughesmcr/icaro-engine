@@ -410,7 +410,7 @@ export class CommandSystem {
   }
 
   /**
-   * Not in C: removes a command a CSQC program registered (`cl_csqc.ts`). Only
+   * Not in C: removes a command a CSQC program registered (`program.ts`). Only
    * removes flagless commands because `CLIENT_OK` names are listed apart.
    */
   removeCommand(cmdName: string): void {

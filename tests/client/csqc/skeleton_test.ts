@@ -15,7 +15,7 @@ import { iqmDefaultModel, writeIqm } from "../../support/iqm_writer.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import { csqcAddEntities } from "../../../src/client/csqc/entities.ts";
 import {
   csqcViewAddEntities,

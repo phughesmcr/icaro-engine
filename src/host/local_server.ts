@@ -124,6 +124,16 @@ export interface LocalServerLink {
    * autosave slot now holds, or done(null) when the server refused.
    */
   autosave(done: (map: string | null) => void): void;
+  /**
+   * hostViewthingFrame there: done(thing) with the viewthing's model and
+   * frame, or done(null) with none on the map.
+   */
+  viewthing(
+    step: boolean,
+    value: number,
+    numframes: readonly number[],
+    done: (thing: { modelindex: number; frame: number } | null) => void,
+  ): void;
 }
 
 let localServerLinkValue: LocalServerLink | null = null;

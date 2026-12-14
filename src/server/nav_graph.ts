@@ -229,9 +229,9 @@ export function buildNavGrid(graph: KexNav): NavGrid {
   return { minX, minY, cellsX, cellsY, cellStart, cellNodes };
 }
 
-/** The squared distance of the best node so far in `navNearestNode`. */
+/** The squared distance of the best node so far in `navNearestEdictNode`. */
 let nearestDist = 0;
-/** The best node so far in `navNearestNode`, or -1. */
+/** The best node so far in `navNearestEdictNode`, or -1. */
 let nearestNode = -1;
 
 /** Checks one cell's nodes against the best so far. */
@@ -263,7 +263,7 @@ function nearestInCell(
  * those `accept` takes, or -1. Allocates nothing: pass a long-lived
  * `accept` (a trace test, say) or null.
  */
-export function navNearestNode(
+export function navNearestEdictNode(
   nav: ServerNav,
   x: number,
   y: number,

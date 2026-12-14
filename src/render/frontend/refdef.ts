@@ -13,7 +13,7 @@ export const BOTTOM_RANGE = 96;
 
 // Deliberate deviation, from QuakeSpasm/Ironwail (gl_rmain.c): not in id's
 // Quake. Plain objects, as definitions.ts's cvars are, so importers in an import
-// cycle never meet a class in its TDZ; gl_rmain.ts rInit registers them.
+// cycle never meet a class in its TDZ; scene_passes.ts rInit registers them.
 // QS and Ironwail default r_lerpmodels and r_lerpmove to 1 (Ironwail
 // archives them); here they default to 0, so the game looks as id's does
 // until a player turns them on.
@@ -133,7 +133,7 @@ export const rRefdef = new RefDef();
 // gl_rmisc.c R_Init). QuakeSpasm and Ironwail default to 1; only Ironwail
 // archives it. 0 keeps GLQuake's unwarped view. 1 is Ironwail's screen warp
 // (screen_warp.ts), above 1 its FOV wobble, QuakeSpasm's only mode
-// (gl_rmain.ts rSetupFrame). Quake Info Pool's bug list #143 asks for the
+// (scene_passes.ts rSetupFrame). Quake Info Pool's bug list #143 asks for the
 // warp by default. Deviation: QuakeSpasm's 1 is the FOV wobble, which is 2
 // here. Registered by the client, not the renderer, so a host with no
 // renderer still accepts cfgs that set it

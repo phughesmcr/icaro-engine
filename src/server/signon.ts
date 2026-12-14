@@ -55,7 +55,7 @@ import {
   sv_maxvelocity,
   sv_stopspeed,
   svMovefixMask,
-} from "./sv_phys.ts";
+} from "./physics.ts";
 import { sv_gravity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";

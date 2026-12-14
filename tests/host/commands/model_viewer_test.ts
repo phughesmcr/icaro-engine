@@ -112,6 +112,14 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
       "frame 1: pose2\n",
       "steps the new model",
     );
+    // only viewprev holds the frame at 0, so this one is below the model's
+    cmd.cmdExecuteString("viewframe -5");
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewnext")),
+      "No frame -4\n",
+      "a frame the model lacks is reported",
+    );
+    cmd.cmdExecuteString("viewframe 0");
 
     // a brush model has no alias frames: the frame moves, no name is printed
     client.cl.modelPrecache[3] = {

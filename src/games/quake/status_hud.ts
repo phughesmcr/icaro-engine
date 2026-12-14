@@ -7,7 +7,7 @@
 // GameClient (client.ts).
 
 import { cl } from "../../client/session.ts";
-import { clHasCSQCHud } from "../../client/csqc/cl_csqc.ts";
+import { clHasCSQCHud } from "../../client/csqc/program.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import {
   drawGetCanvasScale,

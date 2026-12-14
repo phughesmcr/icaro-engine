@@ -10,7 +10,7 @@ import {
   MOVETYPE_WALK,
 } from "../../src/sim/edict_constants.ts";
 import { Edict } from "../../src/vm/progs.ts";
-import { sv_maxspeed, svPhysicsNoclip } from "../../src/server/sv_phys.ts";
+import { sv_maxspeed, svPhysicsNoclip } from "../../src/server/physics.ts";
 import {
   playerDeps,
   sv_altnoclip,
@@ -46,14 +46,14 @@ import {
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
   sv_gameplayfix_maxvelocitylength,
-} from "../../src/server/sv_phys.ts";
+} from "../../src/server/physics.ts";
 import {
   movevars,
   playerMove,
   PM_MOVETYPE_NOCLIP,
   pmove,
 } from "../../src/sim/pmove.ts";
-import { clInitPrediction } from "../../src/client/predict/cl_pred.ts";
+import { clInitPrediction } from "../../src/client/predict/prediction.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 
@@ -838,7 +838,7 @@ async function onStartMap(address, fn) {
   const map = await startMapClient(address);
   const server = await import("../../src/server/state.ts");
   const user = await import("../../src/server/player.ts");
-  const phys = await import("../../src/server/sv_phys.ts");
+  const phys = await import("../../src/server/physics.ts");
   const frametime = hostTiming.hostFrametime;
   try {
     map.connect();

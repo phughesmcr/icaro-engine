@@ -219,7 +219,7 @@ Before, 14 of the 24 runs of `cell` ended with a player dead (a mean of 1.1
 to 2.8 for that client), and the `kill` client's respawn went to a different
 point each run. After seeding, the three batches' medians agree within 0.01 on
 `cmd` and 0.01 on `cell`, and no player died. A change of about 10 % in the
-client's ground friction (`cl_pred.ts`, deliberately) moved the walking client's
+client's ground friction (`prediction.ts`, deliberately) moved the walking client's
 `cmd` median from 0.35 to 0.39 with a range of 0.38 to 0.40 (the clean
 batches' ranges were 0.34 to 0.37), and a change of 50 % to 0.55 (0.53 to 0.56).
 These ranges are these scripts' on this machine: a longer window, another map

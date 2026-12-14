@@ -25,7 +25,7 @@ app that runs the engine has a `compose.ts` (the page also `compose_worker.ts`) 
 shared wiring in `src/wire/`. The net, storage, audio
 and host-hidden ports and the userdata and music drivers are installed there
 (`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), the
-ports of `in_web` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
+ports of `web_input` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
 and the headless host), and the room server's `-condebug` log by
 `composeRoomConsoleLog`. `wireServerPorts` also gives the model cache its
 loaders and fills the records
@@ -46,7 +46,7 @@ screen (`csqcDraw`, `clientScreen`) and `fx/`'s scripted particles
 `tests/support/client_calls.ts`. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
-host those of `in_web`, `touch`, `video` and `webxr`. The page's `compose.ts`
+host those of `web_input`, `touch`, `video` and `webxr`. The page's `compose.ts`
 also registers the renderer's context-restored hooks, the XR HUD, the menu
 pages behind `?cfg.` and `r_showbboxes`' view of the local server. The fatal error display is still installed at import, by
 `apps/web/src/error_display_install.ts`, which `main.ts` imports first.
@@ -68,6 +68,32 @@ deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts | di
 It loads each root's imports, calls its compose and prints what the port and
 hook records then hold. It doesn't see state outside them, such as the net
 transports or the renderer.
+
+## Split modules
+
+Stage 3 of the [migration plan](../design/structure-migration-plan.md) split the
+god modules by job and gave the provisionally named files their final names, as
+[stage 3](../design/stage-3-split-modules.md) sets out. It is complete: #1161 to
+#1166, #1168, #1170, #1171, #1173, #1174, #1176, #1178, #1179, #1181, #1182,
+#1184 and #1185 (the code), #1169, #1172, #1177, #1180 and #1183 (tests moved to
+mirror files) and #1175 (the send loop reads the candidate list through locals).
+
+`sv_main`, `host_cmd`, `host_frame`, `cl_parse`, `net_main`, `ui/draw`,
+`ui/gl_screen` and `host/server_defs` are gone: their code is in `server/`,
+`host/` (the host commands in `host/commands/`), `client/net/parse/`, `net/`,
+`ui/`, `ui/screen/` and `sim/`. `deno task layers` now rejects `sim/`, `vm/`,
+`game-api/` and `server/` importing `host/`, and two of the three static import
+cycles are gone; the one left is between `render/gamma.ts` and
+`render/screen_warp.ts`.
+
+Left for later:
+
+- The nav files are renamed apart, not merged: one shared query changes
+  behaviour (B1 in the note).
+- `content/base/qc/defs.qc` still names `pr_cmds.ts`, now `server_builtins.ts`.
+  Change it with the next QuakeC change, which rebuilds `progs.dat`.
+- After the `sv_main` split, #1176 measured the send cost on `lq_e1m3` 3.7%
+  higher, inside that map's A/A noise (about 6%). No cause was found.
 
 ## TypeScript refactor
 

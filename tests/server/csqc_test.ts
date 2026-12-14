@@ -39,7 +39,7 @@ import {
   prExtfuncs,
   prLoadProgs,
 } from "../../src/vm/edict.ts";
-import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
+import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 import { prProfile } from "../../src/vm/progs.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";

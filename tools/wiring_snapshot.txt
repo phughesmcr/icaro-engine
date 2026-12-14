@@ -23,7 +23,7 @@ inWebPort.mMouseButton: ui/menu/dispatch#mMouseButton
 inWebPort.mMousemove: ui/menu/dispatch#mMousemove
 inWebPort.mTouchInput: ui/menu/dispatch#mTouchInput
 inWebPort.vStopPitchDrift: client/view/view#vStopPitchDrift
-inWebPort.csqcMouse: client/csqc/cl_csqc#csqcMouseEvent
+inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
@@ -38,11 +38,11 @@ inWebPort.inStrafe: client/input#inStrafe
 inWebPort.noclipAngleHack: inline b3642c7b
 inWebPort.freelook: client/cvars#freelook
 inWebPort.lookstrafe: client/cvars#lookstrafe
-inWebPort.m_forward: client/cl_main#m_forward
-inWebPort.m_pitch: client/cl_main#m_pitch
-inWebPort.m_side: client/cl_main#m_side
-inWebPort.m_yaw: client/cl_main#m_yaw
-inWebPort.sensitivity: client/cl_main#sensitivity
+inWebPort.m_forward: client/connection#m_forward
+inWebPort.m_pitch: client/connection#m_pitch
+inWebPort.m_side: client/connection#m_side
+inWebPort.m_yaw: client/connection#m_yaw
+inWebPort.sensitivity: client/connection#sensitivity
 touchPort.keyEvent: console/keys/keys#keyEvent
 touchPort.cbufAddText: console/cmd#cbufAddText
 touchPort.cmdAddCommand: console/cmd#cmdAddCommand
@@ -61,8 +61,8 @@ touchPort.sbarGetFootprint: default
 touchPort.inAttack: client/input#inAttack
 touchPort.inDown: client/input#inDown
 touchPort.inJump: client/input#inJump
-inputDriver.move: platform/browser/in_web#inMove
-inputDriver.setAgentDriven: platform/browser/in_web#inSetAgentDriven
+inputDriver.move: platform/browser/web_input#inMove
+inputDriver.setAgentDriven: platform/browser/web_input#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: platform/browser/turnstile#turnstileCancel
@@ -91,7 +91,7 @@ progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
+edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: host/startup#hostClearMemory
@@ -103,10 +103,10 @@ playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
 autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
+monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: host/abort#hostError
@@ -119,8 +119,8 @@ csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
 csqcWorldCalls.svPointContents: server/world#svPointContents
 csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/sv_phys#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/sv_phys#sv_maxvelocity
+csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
+csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -364,7 +364,7 @@ progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
+edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: host/startup#hostClearMemory
@@ -376,10 +376,10 @@ playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
 autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
+monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -608,7 +608,7 @@ progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
+edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: host/startup#hostClearMemory
@@ -620,10 +620,10 @@ playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
 autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
+monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -784,7 +784,7 @@ inWebPort.mMouseButton: default
 inWebPort.mMousemove: default
 inWebPort.mTouchInput: default
 inWebPort.vStopPitchDrift: client/view/view#vStopPitchDrift
-inWebPort.csqcMouse: client/csqc/cl_csqc#csqcMouseEvent
+inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
@@ -799,11 +799,11 @@ inWebPort.inStrafe: client/input#inStrafe
 inWebPort.noclipAngleHack: inline b3642c7b
 inWebPort.freelook: client/cvars#freelook
 inWebPort.lookstrafe: client/cvars#lookstrafe
-inWebPort.m_forward: client/cl_main#m_forward
-inWebPort.m_pitch: client/cl_main#m_pitch
-inWebPort.m_side: client/cl_main#m_side
-inWebPort.m_yaw: client/cl_main#m_yaw
-inWebPort.sensitivity: client/cl_main#sensitivity
+inWebPort.m_forward: client/connection#m_forward
+inWebPort.m_pitch: client/connection#m_pitch
+inWebPort.m_side: client/connection#m_side
+inWebPort.m_yaw: client/connection#m_yaw
+inWebPort.sensitivity: client/connection#sensitivity
 touchPort.keyEvent: console/keys/keys#keyEvent
 touchPort.cbufAddText: console/cmd#cbufAddText
 touchPort.cmdAddCommand: console/cmd#cmdAddCommand
@@ -822,8 +822,8 @@ touchPort.sbarGetFootprint: default
 touchPort.inAttack: client/input#inAttack
 touchPort.inDown: client/input#inDown
 touchPort.inJump: client/input#inJump
-inputDriver.move: platform/browser/in_web#inMove
-inputDriver.setAgentDriven: platform/browser/in_web#inSetAgentDriven
+inputDriver.move: platform/browser/web_input#inMove
+inputDriver.setAgentDriven: platform/browser/web_input#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: default
@@ -852,7 +852,7 @@ progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
+edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: host/startup#hostClearMemory
@@ -864,10 +864,10 @@ playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
 autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
+monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: host/abort#hostError
@@ -880,8 +880,8 @@ csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
 csqcWorldCalls.svPointContents: server/world#svPointContents
 csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/sv_phys#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/sv_phys#sv_maxvelocity
+csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
+csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1028,7 +1028,7 @@ inWebPort.mMouseButton: ui/menu/dispatch#mMouseButton
 inWebPort.mMousemove: ui/menu/dispatch#mMousemove
 inWebPort.mTouchInput: ui/menu/dispatch#mTouchInput
 inWebPort.vStopPitchDrift: client/view/view#vStopPitchDrift
-inWebPort.csqcMouse: client/csqc/cl_csqc#csqcMouseEvent
+inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
@@ -1043,11 +1043,11 @@ inWebPort.inStrafe: client/input#inStrafe
 inWebPort.noclipAngleHack: inline b3642c7b
 inWebPort.freelook: client/cvars#freelook
 inWebPort.lookstrafe: client/cvars#lookstrafe
-inWebPort.m_forward: client/cl_main#m_forward
-inWebPort.m_pitch: client/cl_main#m_pitch
-inWebPort.m_side: client/cl_main#m_side
-inWebPort.m_yaw: client/cl_main#m_yaw
-inWebPort.sensitivity: client/cl_main#sensitivity
+inWebPort.m_forward: client/connection#m_forward
+inWebPort.m_pitch: client/connection#m_pitch
+inWebPort.m_side: client/connection#m_side
+inWebPort.m_yaw: client/connection#m_yaw
+inWebPort.sensitivity: client/connection#sensitivity
 touchPort.keyEvent: console/keys/keys#keyEvent
 touchPort.cbufAddText: console/cmd#cbufAddText
 touchPort.cmdAddCommand: console/cmd#cmdAddCommand
@@ -1066,8 +1066,8 @@ touchPort.sbarGetFootprint: default
 touchPort.inAttack: client/input#inAttack
 touchPort.inDown: client/input#inDown
 touchPort.inJump: client/input#inJump
-inputDriver.move: platform/browser/in_web#inMove
-inputDriver.setAgentDriven: platform/browser/in_web#inSetAgentDriven
+inputDriver.move: platform/browser/web_input#inMove
+inputDriver.setAgentDriven: platform/browser/web_input#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: default
@@ -1096,7 +1096,7 @@ progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
+edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: host/startup#hostClearMemory
@@ -1108,10 +1108,10 @@ playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
 autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
+monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: host/abort#hostError
@@ -1124,8 +1124,8 @@ csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
 csqcWorldCalls.svPointContents: server/world#svPointContents
 csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/sv_phys#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/sv_phys#sv_maxvelocity
+csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
+csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1355,7 +1355,7 @@ autosaveDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default
-bspExternalDeps.sv: default
+bspExternalDeps.server: default
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -1595,7 +1595,7 @@ autosaveDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default
-bspExternalDeps.sv: default
+bspExternalDeps.server: default
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default

@@ -78,7 +78,7 @@ import {
   clGetIncomingSequence,
   clSetPlayerInfo,
   clSetServerState,
-} from "../../predict/cl_pred.ts";
+} from "../../predict/prediction.ts";
 import { clState } from "../../client_state.ts";
 import { netDiagSetLatency } from "../../../net/diagnostics.ts";
 import { comArgsState } from "../../../console/args_state.ts";

@@ -103,7 +103,7 @@ export const cl_solid_players = new Cvar("cl_solid_players", "1");
  */
 export const cl_predict_players = new Cvar("cl_predict_players", "0");
 // 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
-// server runs (player.ts / sv_phys.ts). 0 = original QuakeWorld pmove.
+// server runs (player.ts / physics.ts). 0 = original QuakeWorld pmove.
 export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */

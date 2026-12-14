@@ -21,7 +21,7 @@ import {
   clStoreCommand,
   clTeleportCount,
   clTeleportNote,
-} from "../../src/client/predict/cl_pred.ts";
+} from "../../src/client/predict/prediction.ts";
 
 // svTeleportNote reads only these
 function player(vAngle, angles) {

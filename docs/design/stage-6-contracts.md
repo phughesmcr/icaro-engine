@@ -55,7 +55,7 @@ its blend types from `particle_type.ts` over the same edge.
 The backend never sees a leaf or a node. The front-end does everything today's
 world walk does:
 
-- finds the view leaf (`beginView`, `gl_rmain.ts:312`) and marks the PVS
+- finds the view leaf (`beginView`, `scene_passes.ts:312`) and marks the PVS
   (`rMarkLeaves`, `world_surfaces.ts:656`);
 - walks the BSP with frustum culling (`world_surfaces.ts:218-357`) and collects water
   and sky surfaces;
@@ -71,7 +71,7 @@ The backend receives `surfaceVisible`, one byte per surface, set from the PVS as
 and sky surface index lists. In WebXR the walk needs the headset: the front-end fills
 the view record, then `Scene.readHeadPose` gives this frame's eye frusta for
 culling and the head origin for the next frame's leaf, as `rSetupXRFrustum`
-(`frustum.ts:96`) and `rBeginView` (`gl_rmain.ts:312`) do now.
+(`frustum.ts:96`) and `rBeginView` (`scene_passes.ts:312`) do now.
 
 ### Handles and lifetimes
 
@@ -344,12 +344,12 @@ indexed by `key`, instead of on `Entity`. The front-end assigns
 owners. Keys are dense from 1 and not reused within a map, so the cache grows
 only when an entity is first drawn. At a new map the front-end zeroes the keys
 and the backend drops the cache, which is what `_entityMeshCacheOwners` does now
-(`gl_rmain.ts:924`, `2265`). The label is looked up once, when the key is
+(`scene_passes.ts:924`, `2265`). The label is looked up once, when the key is
 assigned. `EntitySlots` goes.
 
 **The viewmodel.** An entity with `EFLAGS_VIEWMODEL` gets the flag whether or
 not `drawviewmodel` is set; `cl.viewent` gets it only when it is
-(`gl_rmain.ts:795-833`). `r_drawviewmodel` and `r_drawentities` gate both in
+(`scene_passes.ts:795-833`). `r_drawviewmodel` and `r_drawentities` gate both in
 the front-end. In WebXR the backend pins flagged instances to the controller.
 
 ### Passes and multiple views
@@ -430,9 +430,9 @@ WebXR has one view: the front-end returns before filling a later view or a
 target view, as `renderer.ts:131` and `142` do today.
 
 So one frame is: fill, `draw`, fill, `draw`, …, `present`. A skyroom view is its
-own fill and pass before the main one (`rRenderSkyRoom`, `gl_rmain.ts:1876`),
+own fill and pass before the main one (`rRenderSkyRoom`, `scene_passes.ts:1876`),
 because it needs its own visibility. The mirror reuses the main pass's scene
-(`rMirror`, `gl_rmain.ts:2105`), so it needs only `tables.mirror` and `view.mirrorPlane`.
+(`rMirror`, `scene_passes.ts:2105`), so it needs only `tables.mirror` and `view.mirrorPlane`.
 
 The reference for one view is Ironwail `R_RenderView` (`Quake/gl_rmain.c:2037`,
 `d5979e2`), which calls `R_SetupView` (`gl_rmain.c:965`) and then the scene.
@@ -476,7 +476,7 @@ Today the legacy pool, its spawners and its physics are in
 
 The client may not import `fx/` (`server|client < ui|fx < render`), so the
 interfaces stay on the consumer's side, in `client/`: `ParticleSink`, plus
-the scripted-effect calls that `cl_main.ts`, `parse/{effects,svc}.ts`, `effects.ts` and
+the scripted-effect calls that `connection.ts`, `parse/{effects,svc}.ts`, `effects.ts` and
 `src/games/shared/temp_entities.ts` make into `particle_script.ts` (the client's three go through `clientEffects`,
 `src/client/effect_calls.ts`; `temp_entities.ts` still imports it). `fx/` implements
 them and compose passes them in; `frame.ts` calls that instead of
@@ -716,7 +716,7 @@ export interface AudioDevice {
 ```
 
 - There is no playback rate. Nothing in `src/` sets one; builtin #63
-  (`changepitch`) is `pfFixme` (`pr_cmds.ts:2009`) and turns an entity, not a
+  (`changepitch`) is `pfFixme` (`server_builtins.ts:2009`) and turns an entity, not a
   sound.
 - Looping comes from the clip (`output.ts:1189-1192`). The master gain is the
   `volume` cvar (`output.ts:233-235`). The underwater worklet sits between it
@@ -742,7 +742,7 @@ gate, one PR for each row or item here. So every PR below runs the content sweep
 names. All of them aim to keep the pixels; a `tools/bench` checksum that moves is
 explained in the PR.
 
-The producers import three (`gl_rmain.ts`, `world_surfaces.ts`, `mesh.ts`,
+The producers import three (`scene_passes.ts`, `world_surfaces.ts`, `mesh.ts`,
 `points.ts`, `model_upload.ts`), so the renderer is six PRs. PR 1 creates
 `scene_port.ts`, `Scene` with its `tables`, and `src/render/frontend/`; each
 later PR adds its own tables and calls. Until the last, the backend may still
@@ -754,7 +754,7 @@ read old state for what has not moved.
 | 2  | Texture and mesh handles: `model_upload.ts` split, `GpuTexture` gone                                                                | tests for handle disposal; browser check: external textures, a level change                                    |
 | 3  | World: visibility and lightmap building to the front-end, `WorldDesc` (`world_surfaces.ts`), XR culling from `readHeadPose`                  | tests that visibility matches today's on E1M1; browser: water, skybox, stains; WebXR if a headset is available |
 | 4  | Instances: alias, sprite and brush (`mesh.ts`), skins, lerp, viewmodel, render keys                                                 | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
-| 5  | Passes: `gl_rmain.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
+| 5  | Passes: `scene_passes.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
 | 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 
 Every file in `src/render/` that imports `sim/model/`, `client/` or
@@ -768,7 +768,7 @@ and their three.js half in the backend; an earlier PR may already take a part.
 | 2  |                           | `gl_model_upload`, `gl_md5`, `gl_skel`                                                                                                                              |                                                                                        |
 | 3  | `gl_frustum`              | `gl_rsurf`, `gl_surf_polys`, `gl_lightmap`, `gl_rlight`, `gl_surf_anim`, `gl_surf_state`, `gl_water`, `gl_warp`, `gl_skychain`, `gl_mirrorchain`, `gl_world_meshes` | `gl_world_arrays`                                                                      |
 | 4  |                           | `gl_playerskin`, `gl_mesh`, `gl_brush`, `gl_csqcskin`                                                                                                               |                                                                                        |
-| 5  |                           | `gl_rmain`, `gl_rdebug`, `gl_rmisc`, `r_state`, `three_renderer`                                                                                                    | `gl_rmirror`, `gl_screenwarp`, `gl_gamma`, `gl_softemu`, `gl_viewbuffers`, `gl_warmup` |
+| 5  |                           | `scene_passes`, `gl_rdebug`, `gl_rmisc`, `r_state`, `three_renderer`                                                                                                    | `gl_rmirror`, `gl_screenwarp`, `gl_gamma`, `gl_softemu`, `gl_viewbuffers`, `gl_warmup` |
 | 6  |                           | `glquake`                                                                                                                                                           |                                                                                        |
 
 Then:

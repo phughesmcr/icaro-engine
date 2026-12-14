@@ -523,7 +523,7 @@ Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readTe
       throw new Error("no paste listener");
     }
 
-    // Cmd+V: in_web.ts doesn't pass it on, only the paste event arrives
+    // Cmd+V: web_input.ts doesn't pass it on, only the paste event arrives
     assertEqual(
       pasteEvent("connect a", { tagName: "CANVAS" }),
       true,

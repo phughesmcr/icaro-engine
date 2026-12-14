@@ -15,7 +15,7 @@ import {
   NAV_MATCH_FOOTPRINT,
   NAV_MATCH_NEAREST,
   NAV_MATCH_NONE,
-  navNearestNode,
+  navNearestEdictNode,
   resolveNavEdicts,
 } from "../../src/server/nav_graph.ts";
 await import("../support/model_bind.ts");
@@ -139,7 +139,7 @@ Deno.test("the nav grid finds the nearest node as a scan of every node does", ()
     const maxDist = t % 3 === 0 ? 400 : 100000;
     const accept = t % 4 === 0 ? even : null;
     assertEqual(
-      navNearestNode(nav, x, y, z, maxDist, accept),
+      navNearestEdictNode(nav, x, y, z, maxDist, accept),
       bruteNearest(graph, x, y, z, maxDist, accept),
       `query ${t} at ${x | 0} ${y | 0} ${z | 0}`,
     );
@@ -149,14 +149,18 @@ Deno.test("the nav grid finds the nearest node as a scan of every node does", ()
 Deno.test("the nav grid of an empty graph finds nothing", () => {
   const graph = nodeGraph([]);
   const nav = { graph, grid: buildNavGrid(graph) };
-  assertEqual(navNearestNode(nav, 0, 0, 0, 1000, null), -1, "no node");
+  assertEqual(navNearestEdictNode(nav, 0, 0, 0, 1000, null), -1, "no node");
 });
 
 Deno.test("the nav grid stays small for a broken file's far and NaN nodes", () => {
   const graph = nodeGraph([[NaN, NaN, 0], [1e30, -1e30, 0], [10, 20, 0]]);
   const nav = { graph, grid: buildNavGrid(graph) };
   assert(nav.grid.cellsX <= 1024 && nav.grid.cellsY <= 1024, "cells");
-  assertEqual(navNearestNode(nav, 0, 0, 0, 1000, null), 2, "the real node");
+  assertEqual(
+    navNearestEdictNode(nav, 0, 0, 0, 1000, null),
+    2,
+    "the real node",
+  );
 });
 
 // Spawning Icaro's base's maps, then LibreQuake's level, with graphs beside
@@ -302,7 +306,7 @@ Deno.test({
       );
       assertEqual(sv.nav.match[0], NAV_MATCH_EXACT, "matched in place");
       assertEqual(
-        navNearestNode(sv.nav, 120, 10, 0, 1000, null),
+        navNearestEdictNode(sv.nav, 120, 10, 0, 1000, null),
         1,
         "nearest node",
       );

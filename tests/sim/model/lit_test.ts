@@ -9,7 +9,7 @@ import * as THREE from "three";
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 const gl_water = await import("../../../src/render/water.ts");
-await import("../../../src/render/gl_rmain.ts");
+await import("../../../src/render/scene_passes.ts");
 const types_mod = await import("../../../src/sim/model/types.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const gl_rlight = await import("../../../src/render/dynamic_light.ts");

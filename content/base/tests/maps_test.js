@@ -28,10 +28,10 @@ import { prGetString } from "../../../src/vm/progs.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../../src/server/builtins/pr_cmds.ts";
+} from "../../../src/server/builtins/server_builtins.ts";
 import { svInit } from "../../../src/server/server_init.ts";
 import { svSpawnServer } from "../../../src/server/spawn.ts";
-import { svPhysics } from "../../../src/server/sv_phys.ts";
+import { svPhysics } from "../../../src/server/physics.ts";
 import {
   svHullPointContents,
   svLinkEdict,

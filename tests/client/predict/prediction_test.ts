@@ -1,4 +1,4 @@
-// cl_pred.ts: client prediction, ping and msec timing.
+// prediction.ts: client prediction, ping and msec timing.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import {
@@ -63,7 +63,7 @@ import {
   clTakeAckedSequences,
   clViewcorrections,
   PlayerState,
-} from "../../../src/client/predict/cl_pred.ts";
+} from "../../../src/client/predict/prediction.ts";
 import { vUsePrediction } from "../../../src/client/view/view.ts";
 import { read as readNetplay } from "../../../apps/headless/dev/netplay.ts";
 import { _hostFilterTime, _hostNetFrame } from "../../../src/host/frame.ts";
@@ -77,7 +77,7 @@ import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
 import { netDiagIncoming } from "../../../src/net/diagnostics.ts";
-import { clSendCmd } from "../../../src/client/cl_main.ts";
+import { clSendCmd } from "../../../src/client/connection.ts";
 import { clSendMove } from "../../../src/client/input.ts";
 import {
   clLerpAddSnapshot,

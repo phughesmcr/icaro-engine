@@ -16,7 +16,7 @@
  * the client with no program. MD4 is not collision-resistant, so this says the
  * file is the one the server named, not that the server is honest: the VM is
  * the sandbox, and the builtins that reach outside it check the origin
- * (csqc.downloaded, cl_csqc.ts).
+ * (csqc.downloaded, program.ts).
  * @module
  */
 

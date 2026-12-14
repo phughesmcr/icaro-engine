@@ -36,7 +36,7 @@ const {
   clGetEntityFrame,
   clGetValidSequence,
   clResetPrediction,
-} = await import("../../../../src/client/predict/cl_pred.ts");
+} = await import("../../../../src/client/predict/prediction.ts");
 const {
   PE_REMOVE,
   svc_deltapacketentities,

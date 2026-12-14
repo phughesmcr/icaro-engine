@@ -13,7 +13,7 @@ import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import {
   csqcDeltaEnd,
   csqcDeltaLoad,
@@ -36,7 +36,7 @@ import {
   MASK_DELTA,
   RSES_NOLERP,
 } from "../../../src/client/csqc/delta.ts";
-import { clRelinkEntities } from "../../../src/client/cl_main.ts";
+import { clRelinkEntities } from "../../../src/client/connection.ts";
 import {
   cl,
   clEntities,

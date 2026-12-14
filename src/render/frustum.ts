@@ -1,9 +1,9 @@
 // Origin: WinQuake/gl_rmain.c
 // frustum culling (frustum, R_CullBox,
 // SignbitsForPlane) and modelorg, plus the WebXR per-eye frusta
-// Split out of gl_rmain.ts so world_surfaces.ts and debug_view.ts can cull without
-// importing gl_rmain.ts, which imports them (the renderer import cycle).
-// gl_rmain.ts still builds
+// Split out of scene_passes.ts so world_surfaces.ts and debug_view.ts can cull without
+// importing scene_passes.ts, which imports them (the renderer import cycle).
+// scene_passes.ts still builds
 // frustum[] in rSetFrustum.
 
 import { isXRActive, xrSetupFrusta } from "../platform/vid_state.ts";

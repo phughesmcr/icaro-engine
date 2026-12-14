@@ -241,7 +241,7 @@ same rule:
 | `CSQC_ConsoleCommand`                           | `cmd.c Cmd_ExecuteString`, `sbar.c Sbar_CSQCCommand` | `src/console/cmd_system.ts`, `+showscores` in `status_bar.ts` |
 | `CSQC_Parse_Print`, `_CenterPrint`, `_StuffCmd` | `cl_parse.c`                       | `parse/svc.ts` (`svc_print`, `svc_centerprint`), `parse/stufftext.ts` (`clParseStuffText`) |
 | `CSQC_Parse_Damage`                             | `view.c V_ParseDamage`             | `view.ts vParseDamage`                                   |
-| `CSQC_InputEvent`                               | `keys.c CSQC_HandleKeyEvent`, `in_sdl.c` | `keys.ts keyEvent`, `in_web.ts`                    |
+| `CSQC_InputEvent`                               | `keys.c CSQC_HandleKeyEvent`, `in_sdl.c` | `keys.ts keyEvent`, `web_input.ts`                    |
 | `CSQC_Input_Frame`                              | `cl_input.c CL_SendMove`           | `input.ts clSendMove`                                 |
 | `CSQC_Ent_Update`, `_Remove`, `_Spawn`          | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `net.ts`, from `parse/fte_dp.ts`, svc 58     |
 
@@ -298,7 +298,7 @@ globals QSS sets in `gl_screen.c` are set from client state: `cltime`,
 
 `serverkey` answers `constate` as QSS does, and a fixed set of keys from client
 state: `deathmatch`, `coop`, `maxclients`, `*csprogs` and `*csprogssize`. Icaro has no serverinfo string (the
-`//fullserverinfo` stuffed text isn't ported; `pr_cmds.ts infoKey` says which
+`//fullserverinfo` stuffed text isn't ported; `server_builtins.ts infoKey` says which
 keys the server answers), so an unknown key is `""`. A QSS demo's
 `//fullserverinfo` line, if ported later, would fill the same table.
 
@@ -375,7 +375,7 @@ program's properties:
 4. If `VF_DRAWENGINESBAR`, the game client's `drawHud()`; if
    `VF_DRAWCROSSHAIR`, `scrDrawCrosshair()`; neither during intermission. The
    call goes through `gameClientState.client` (`src/host/game_client.ts`),
-   so `cl_csqc.ts` imports no game code.
+   so `program.ts` imports no game code.
 
 `clearscene` (QSS `PF_cl_clearscene`) empties `visedicts`, clears the
 program's dynamic lights, resets `viewprops` to the full canvas and runs
@@ -393,7 +393,7 @@ today:
 - **2D above the scene, until PR 13**, which flushes the 2D list at each
   `renderscene`: 2D drawn before it goes under it, as in QSS.
 
-PR 4 as built (`cl_csqc_view.ts`; `view.ts`'s `vRenderScene`; `gl_rmain.ts`):
+PR 4 as built (`cl_csqc_view.ts`; `view.ts`'s `vRenderScene`; `scene_passes.ts`):
 
 - The engine's list is `clRelinkEntities`'s output; `addentities(MASK_ENGINE)`
   keeps it, `clearscene` empties it, and the frame restores it afterwards.
@@ -486,7 +486,7 @@ PR 12 as built (`polygon.ts`, `draw2d.ts`, `scene_poly.ts`,
   call has the argument, and, as FTEQW's `PF_SelectDPDrawFlag`, only additive
   is drawn.
 
-PR 13 as built (`view.ts`, `renderer.ts`, `gl_rmain.ts`,
+PR 13 as built (`view.ts`, `renderer.ts`, `scene_passes.ts`,
 `draw2d_pass.ts`):
 
 - Each `renderscene` draws at once, as before; there is no pool of slots to
@@ -1140,12 +1140,12 @@ answers the null string, as there are no out-of-band packets.
 ## Testing
 
 Headless (`deno task test`, programs built by `tests/support/synthetic_progs.ts`
-as `tests/client/csqc/cl_csqc_test.ts` does; CI has no QuakeC compiler and no
+as `tests/client/csqc/program_test.ts` does; CI has no QuakeC compiler and no
 `.dat` is committed):
 
 - Each builtin's arguments and results, and each entry point's arguments,
   return value and the engine's fallback when the program is absent or refused.
-- `renderscene` with a stub `Renderer` (new in `tests/support/`; `cl_csqc_test.ts`
+- `renderscene` with a stub `Renderer` (new in `tests/support/`; `program_test.ts`
   sets `clState.clRenderer` to an empty object today): the
   `rRefdef` it computes for given properties, the entities `addentities` puts in
   `visedicts` for each mask, `predraw`'s skip, one `endFrame` per frame, and the
@@ -1312,8 +1312,8 @@ that read:
   `comextqcfields`, `csqcextfields`, `frame34fields` and
   `HALFLIFEMODEL_FIELDS`, and `pr_csqc.c BuiltinList[]`;
 - DarkPlaces' `csprogsdefs.qc` and the client functions of `prvm_offsets.h`;
-- Icaro's client and server builtin tables (`cl_csqc.ts csqcRows`,
-  `pr_cmds.ts`), for `built` and for which server builtins PR 15 can share.
+- Icaro's client and server builtin tables (`program.ts csqcRows`,
+  `server_builtins.ts`), for `built` and for which server builtins PR 15 can share.
 
 "From" names the engines that declare the symbol; "(stub)" marks QSS's
 `uri_get`. A builtin row is a number, with every engine's name for it; where

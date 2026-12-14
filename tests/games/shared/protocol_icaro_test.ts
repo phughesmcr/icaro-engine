@@ -155,7 +155,7 @@ const {
   clGetPredictedPlayer,
   clGetServerSequence,
   clResetPrediction,
-} = await import("../../../src/client/predict/cl_pred.ts");
+} = await import("../../../src/client/predict/prediction.ts");
 const { cl_shownet } = await import("../../../src/client/cvars.ts");
 const {
   Edict,
@@ -177,7 +177,7 @@ const { svWriteClientdataToMessage } = await import(
 );
 const { max_edicts } = await import("../../../src/server/server_init.ts");
 const { svStartSound } = await import("../../../src/server/messages.ts");
-await import("../../../src/server/sv_phys.ts");
+await import("../../../src/server/physics.ts");
 const { svReadClientMessage } = await import(
   "../../../src/server/player.ts"
 );

@@ -66,7 +66,7 @@ export const PROTOCOL_ICARO = 1015;
 // svcdp_trailparticles.
 // Revision 10 adds the server's csprogs.dat identity to the hello: its
 // Com_BlockChecksum and its size (two longs, 0 and 0 for none), which the client
-// compares with the program it loads (cl_csqc.ts).
+// compares with the program it loads (program.ts).
 // Revision 11 sends svcdp_csqcentities (58) to the clients that sent
 // enablecsqc, with a short length after each update (CSQC_ENT_*, below), and
 // takes clcfte_qcrequest (81), the client program's sendevent.

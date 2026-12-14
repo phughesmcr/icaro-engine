@@ -79,7 +79,7 @@ import {
   sv_stopspeed,
   svMove,
   svPhysicsClient,
-} from "./sv_phys.ts";
+} from "./physics.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { msgState } from "../net/msg_state.ts";
 import {

@@ -5,7 +5,7 @@
 // quantises the angle itself, as QW's common.c does. clc_move carries its
 // view angles as angle16, and clQuantizeAngle (the angle client prediction
 // uses) must equal what svReadClientMove stores in v_angle. The sweep of
-// clQuantizeAngle against the angle16 round trip is in cl_pred_nq_test.ts.
+// clQuantizeAngle against the angle16 round trip is in prediction_nq_test.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertNear } from "../support/assert.ts";
@@ -18,7 +18,7 @@ import {
 import { msgWriteAngle, msgWriteAngle16 } from "../../src/net/msg_write.ts";
 import { szClear } from "../../src/net/sizebuf.ts";
 import { clSendMove } from "../../src/client/input.ts";
-import { clQuantizeAngle } from "../../src/client/predict/cl_pred.ts";
+import { clQuantizeAngle } from "../../src/client/predict/prediction.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
 import { clc_move } from "../../src/games/shared/protocol.ts";

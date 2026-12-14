@@ -4,7 +4,7 @@
 // plain global; here they are the fields of one object the renderer owns,
 // under the C names, so the code still reads against the reference. Before
 // this object, rFrameCount and mirrortexturenum had a copy in definitions.ts and
-// a re-export with its own setters in gl_rmain.ts; this is the one copy.
+// a re-export with its own setters in scene_passes.ts; this is the one copy.
 //
 // This module imports only types, so any renderer module can import it
 // without joining the gl_rmain/gl_rsurf/gl_rmisc import cycle. The object is

@@ -124,7 +124,7 @@ export function withFakeGlobals(
 
 /**
  * `withFakeGlobals` around `input.inInit( dom.body )`, with `input` the
- * test's in_web.ts. inShutdown follows `fn` unless `shutdown` is false.
+ * test's web_input.ts. inShutdown follows `fn` unless `shutdown` is false.
  */
 export function withInputDom(
   input,

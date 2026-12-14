@@ -18,19 +18,20 @@ import { localClient } from "../../src/host/local_player.ts";
 import { hostCmdDeps } from "../../src/host/commands/deps.ts";
 await import("../support/server_calls.ts");
 // read now: the tests below write it through serverState
-const wiredBspExternalSv = bspExternalDeps.sv;
+const wiredBspExternalServer = bspExternalDeps.server;
 
 // The calls that go up the server's import graph sit in records the wiring
 // fills (src/wire/server.ts); a call left at its default raises "not
 // registered" the first time the server needs it (a client dropping, a map
 // change). sv and svs sit in their readers' records.
 Deno.test("the wiring gives every call up and sv and svs their owner's", () => {
+  sv.name = "wired";
   const slots: [string, unknown, unknown][] = [
     ["progsDeps.sv", progsDeps.sv, sv],
     ["progsDeps.svs", progsDeps.svs, svs],
     ["localServerDeps.sv", localServerDeps.sv, sv],
+    ["bspExternalDeps.server", wiredBspExternalServer!.name, sv.name],
     ["localServerDeps.svs", localServerDeps.svs, svs],
-    ["bspExternalDeps.sv", wiredBspExternalSv, sv],
     ["progsDeps.hostError", progsDeps.hostError, hostError],
     ["svMainDeps.hostClearMemory", svMainDeps.hostClearMemory, hostClearMemory],
     ["hostCmdDeps.hostShutdown", hostCmdDeps.hostShutdown, hostShutdown],

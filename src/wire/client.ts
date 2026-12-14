@@ -14,8 +14,8 @@ import {
   m_side,
   m_yaw,
   sensitivity,
-} from "../client/cl_main.ts";
-import { csqcMouseEvent } from "../client/csqc/cl_csqc.ts";
+} from "../client/connection.ts";
+import { csqcMouseEvent } from "../client/csqc/program.ts";
 import { csqcInput } from "../client/csqc/input.ts";
 import {
   cl_backspeed,

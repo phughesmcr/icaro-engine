@@ -116,11 +116,14 @@ Stage 2 deviates from the aim in these ways:
   into `render/` without being threaded through call signatures.
 - The layer check rejects `client/` importing `server/`, `ui/` or `fx/`, `ui/`
   and `fx/` importing each other, and `host/` importing `client/`, `ui/` or
-  `fx/`. `ui/` and `fx/` may import `client/`. `sim/`, `vm/` and `server/`
-  importing `host/`, and the cycles among `console/`, `net/`, `fs/` and
-  `host/`, are not rejected yet.
+  `fx/`. `ui/` and `fx/` may import `client/`. The cycles among `console/`,
+  `net/`, `fs/` and `host/` are not rejected yet. (Stage 3 added the rows for
+  `sim/`, `vm/` and `server/` importing `host/`.)
 
 ## Stage 3: split god modules (mechanical)
+
+Complete; the status and the merged PRs are in
+[codebase](../wiki/codebase.md#split-modules).
 
 Inventory and PR sequence: [stage-3-split-modules.md](stage-3-split-modules.md).
 It deviates from the aim below: `host_frame`, `ui/draw` and `ui/gl_screen` are

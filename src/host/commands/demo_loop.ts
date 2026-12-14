@@ -3,14 +3,14 @@
 
 import { conPrintf } from "../../console/print.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
-import { sv } from "../../server/state.ts";
+import { localServer } from "../local_server.ts";
 import { clientHostState, MAX_DEMOS } from "../client_port.ts";
 import { hostDedicated } from "./local_view.ts";
 
 /** @see WinQuake/host_cmd.c Host_Startdemos_f */
 export function hostStartdemosF() {
   if (hostDedicated()) {
-    if (!sv.active) {
+    if (!localServer().active) {
       cbufAddText("map start\n");
     }
     return;
@@ -31,7 +31,7 @@ export function hostStartdemosF() {
     cls.demos[i - 1] = cmdArgv(i);
   }
 
-  if (!sv.active && cls.demonum !== -1 && !cls.demoplayback) {
+  if (!localServer().active && cls.demonum !== -1 && !cls.demoplayback) {
     cls.demonum = 0;
     clhost!.clNextDemo();
   } else {

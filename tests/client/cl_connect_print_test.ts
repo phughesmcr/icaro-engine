@@ -1,5 +1,5 @@
 // One connect prints "Connecting to ..." once. WinQuake prints no such line;
-// clEstablishConnection (cl_main.ts) is its only source here.
+// clEstablishConnection (connection.ts) is its only source here.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -24,7 +24,7 @@ const { ca_disconnected } = await import(
   "../../src/host/client_port.ts"
 );
 const { clDisconnect, clEstablishConnection } = await import(
-  "../../src/client/cl_main.ts"
+  "../../src/client/connection.ts"
 );
 const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 const { noClientPorts, wireServerPorts } = await import(

@@ -7,7 +7,7 @@ mouse and gamepad input.
 ## In the code
 
 - `src/platform/`: `sys.ts`, `vid_state.ts`, `ports/` (what a host provides),
-  `browser/video.ts` and `browser/in_web.ts`.
+  `browser/video.ts` and `browser/web_input.ts`.
 - `src/fs/` (the filesystem and paks), `src/util/`.
 - `src/games/quake/default_cfg.ts`.
 - Tests: `tests/util/`, `tests/fs/`, `tests/platform/`.
@@ -42,7 +42,7 @@ gamepad handling follows Ironwail's `in_sdl.c`; localization and the built-in
 
 - A dedicated server takes only one `-game`.
 - Parts of `src/client/` still use `window` directly instead of a port
-  (`cl_main.ts`, `net/reconnect.ts`).
+  (`connection.ts`, `net/reconnect.ts`).
 - No file in `src/` has an SPDX licence header.
 - Fullscreen and a real controller haven't been checked. (unchecked)
 

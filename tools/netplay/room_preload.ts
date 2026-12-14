@@ -39,7 +39,7 @@ export interface netplay_room_stats_t {
    * Sounds and temp entities QuakeC wrote to sv.datagram in the window, which
    * every client's datagram carries unless choked: its sound() calls, and its
    * WriteByte(MSG_BROADCAST, SVC_TEMPENTITY). The engine's own water splashes
-   * (sv_phys.ts) are not counted.
+   * (physics.ts) are not counted.
    */
   sounds: number;
   tempents: number;

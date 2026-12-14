@@ -5,7 +5,7 @@ and the host commands that load, save and change maps.
 
 ## In the code
 
-- `src/server/`: `sv_phys.ts`, `monster_move.ts`, `player.ts`, `messages.ts`,
+- `src/server/`: `physics.ts`, `monster_move.ts`, `player.ts`, `messages.ts`,
   `world.ts`, `server_frame.ts` (the tick), `autosave.ts`.
 - The server's life, also in `src/server/`: `server_init.ts` (cvars and
   commands), `spawn.ts` (a new level), `signon.ts` (a connecting client) and

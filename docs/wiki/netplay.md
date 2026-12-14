@@ -8,10 +8,11 @@ rules on [server](server.md).
 ## In the code
 
 - `src/platform/browser/net/` (WebTransport, WebSocket, WebRTC) and
-  `src/net/` (`framing.ts`, `channel.ts`).
+  `src/net/` (`framing.ts`, `channel.ts`, `driver.ts` (I/O and polling),
+  `dial.ts`, `rooms.ts`, `transports.ts`).
 - `apps/lobby/` (room listing and WebRTC signalling; `apps/lobby/worker/` runs it on
   Cloudflare) and `apps/room-server/` (dedicated rooms).
-- `src/client/predict/cl_pred.ts` and `lerp.ts`;
+- `src/client/predict/prediction.ts` and `lerp.ts`;
   `src/server/antilag.ts`.
 - `tools/netplay/` (the harness); tests in `apps/lobby/tests/`, `apps/room-server/tests/` and
   `tests/sockets/`.

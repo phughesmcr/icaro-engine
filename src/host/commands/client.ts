@@ -251,7 +251,7 @@ export function hostPauseF(ctx: CmdExecutionContext) {
  * QW's `rate` (QW/server/sv_user.c SV_Rate_f): the bytes a second the server
  * may send this player. NetQuake has no userinfo, so as with `name` and
  * `color` the client keeps it in _cl_rate, forwards it, and sends it again at
- * signon (cl_main.ts clSignonReply). Deviations: the clamp (server/state.ts), and
+ * signon (connection.ts clSignonReply). Deviations: the clamp (server/state.ts), and
  * setting it prints nothing, as every signon would.
  * @see QW/server/sv_user.c SV_Rate_f
  */

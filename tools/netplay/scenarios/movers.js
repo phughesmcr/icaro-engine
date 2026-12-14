@@ -4,7 +4,7 @@
 // open, and its prediction error is measured per acknowledged move, with the
 // view's corrections after and before smoothing. "from 3rd" leaves out each
 // run's first two acks: the first is predicted from the only snapshot there is,
-// which can't show motion, and the second before cl_pred.ts has measured the
+// which can't show motion, and the second before prediction.ts has measured the
 // server's frame.
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \

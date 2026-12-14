@@ -2,7 +2,7 @@
  * The common builtins in the client program's table (PR 15): the string,
  * math, tokenizer, buffer, hash table, JSON, digest and info builtins the
  * server's table has or Quakespasm-Spiked and FTEQW give both VMs. They are
- * `src/vm/pr_builtins.ts`, `shared_builtins.ts`, `string_buffer.ts` and `json.ts`'s,
+ * `src/vm/builtins/core.ts`, `shared_builtins.ts`, `string_buffer.ts` and `json.ts`'s,
  * shared with the server; the few here need the client (`registercvar`'s cap,
  * `gettime`'s client clock and `getresolution`).
  *
@@ -23,7 +23,7 @@ import { hostTiming } from "../../sim/frame_clock.ts";
 import { sysFloatTime } from "../../platform/sys.ts";
 import { vid } from "../../platform/vid_state.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";
-import * as pf from "../../vm/pr_builtins.ts";
+import * as pf from "../../vm/builtins/core.ts";
 import * as pc from "../../vm/shared_builtins.ts";
 import * as sb from "../../vm/string_buffer.ts";
 import * as pj from "../../vm/json.ts";

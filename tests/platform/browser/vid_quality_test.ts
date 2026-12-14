@@ -10,7 +10,7 @@ const { vidCheckPixelRatio } = await import(
   "../../../src/platform/browser/video.ts"
 );
 const { vid_dprcap } = await import("../../../src/platform/vid_state.ts");
-const gl_rmain = await import("../../../src/render/gl_rmain.ts");
+const gl_rmain = await import("../../../src/render/scene_passes.ts");
 const THREE = await import("three");
 const glquake = await import("../../../src/render/definitions.ts");
 const gl_rlight = await import("../../../src/render/dynamic_light.ts");

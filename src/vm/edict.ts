@@ -81,7 +81,7 @@ import {
   serverSkill,
   svQcvm,
 } from "./progs_state.ts";
-import { pr_brokenfloatconvert, pr_checkextension } from "./pr_builtins.ts";
+import { pr_brokenfloatconvert, pr_checkextension } from "./builtins/core.ts";
 import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";
 import {
   DPROGRAMS_SIZE,
@@ -1322,7 +1322,7 @@ export function prInit(progs: ProgsProfile): void {
   cvarRegisterVariable(saved2);
   cvarRegisterVariable(saved3);
   cvarRegisterVariable(saved4);
-  // Ironwail registers it in SV_Init; it lives in pr_builtins.ts, shared by
+  // Ironwail registers it in SV_Init; it lives in builtins/core.ts, shared by
   // both VMs
   if (progs.checkextensionCvar !== null) {
     cvarRegisterVariable(progs.checkextensionCvar);

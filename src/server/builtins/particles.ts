@@ -38,7 +38,7 @@ import {
 } from "../../vm/progs.ts";
 import { qcvm } from "../../vm/progs_state.ts";
 import { prRunError } from "../../vm/exec.ts";
-import { pr_checkextension } from "../../vm/pr_builtins.ts";
+import { pr_checkextension } from "../../vm/builtins/core.ts";
 import { prExtfields } from "../../vm/edict.ts";
 import type { Edict } from "../../vm/progs.ts";
 import { type Client, svs } from "../state.ts";

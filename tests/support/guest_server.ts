@@ -16,7 +16,7 @@ const { quakeGame } = await import("../../src/games/quake/game.ts");
 const pr_edict = await import("../../src/vm/edict.ts");
 const progs = await import("../../src/vm/progs.ts");
 const server_init = await import("../../src/server/server_init.ts");
-await import("../../src/server/sv_phys.ts");
+await import("../../src/server/physics.ts");
 const sv_user = await import("../../src/server/player.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const server = await import("../../src/server/state.ts");

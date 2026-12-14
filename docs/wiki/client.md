@@ -6,8 +6,9 @@ client QuakeC is on [quakec](quakec.md).
 
 ## In the code
 
-- `src/client/`: `cl_main.ts`, `input.ts`, `view/` (the view and chase camera)
-  and `predict/cl_pred.ts`; QuakeWorld's `src/sim/pmove.ts`.
+- `src/client/`: `connection.ts`, `input.ts`, `view/` (the view and chase camera)
+  and `predict/prediction.ts`; QuakeWorld's `src/sim/pmove.ts`.
+- `src/client/net/`: demos, downloads and `parse/` (the server's messages).
 - `src/console/keys/`, `src/host/client_port.ts`, `src/ui/screen/`.
 - `src/games/quake/` (status bars, HUD), `src/games/shared/`
   (`temp_entities.ts`), `src/ui/menu/`.

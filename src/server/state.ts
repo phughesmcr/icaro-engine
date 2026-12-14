@@ -107,7 +107,7 @@ export interface CustomStat {
 }
 
 /**
- * Ironwail's sv.customstats: the stats clientstat (pr_cmds.ts) registered,
+ * Ironwail's sv.customstats: the stats clientstat (server_builtins.ts) registered,
  * which SV_WriteStats (stats.ts) sends. Cleared when progs load (Ironwail
  * clears sv per map).
  */
@@ -276,7 +276,7 @@ let svCsqcScratch: SizeBuf | null = null;
  */
 let svMulticastScratch: SizeBuf | null = null;
 
-/** The MSG_MULTICAST buffer, allocated on first use (pr_cmds.ts) */
+/** The MSG_MULTICAST buffer, allocated on first use (server_builtins.ts) */
 export function svMulticastBuffer(): SizeBuf {
   if (svMulticastScratch === null) {
     svMulticastScratch = new SizeBuf({

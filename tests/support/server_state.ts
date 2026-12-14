@@ -19,7 +19,7 @@ export const serverState = {
     progsDeps.sv =
       netPort.sv =
       localServerDeps.sv =
-      bspExternalDeps.sv =
+      bspExternalDeps.server =
         sv;
   },
   get svs(): ServerStatic | null {

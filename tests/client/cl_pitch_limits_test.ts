@@ -1,5 +1,5 @@
 // Tests for cl_maxpitch / cl_minpitch (FitzQuake variable pitch clamping):
-// keyboard look (clAdjustAngles) and gamepad look (in_web.ts) both clamp
+// keyboard look (clAdjustAngles) and gamepad look (web_input.ts) both clamp
 // to them, and the defaults keep id's 80 / -70.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
@@ -15,7 +15,7 @@ const cvar = await import("../../src/console/cvar.ts");
 const keyCodes = await import("../../src/platform/key_codes.ts");
 await import("../../src/host/startup.ts");
 const cl_input = await import("../../src/client/input.ts");
-const input = await import("../../src/platform/browser/in_web.ts");
+const input = await import("../../src/platform/browser/web_input.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { PITCH } = await import("../../src/games/quake/constants.ts");
 const { wireInput } = await import("../../src/wire/client.ts");

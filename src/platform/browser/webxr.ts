@@ -24,7 +24,7 @@ import {
 // Floor to eye height of a standing Quake player: hull mins[2] (-24) to the
 // default view height (+22). With a 'local-floor' reference space the XR
 // origin is on the floor, so the camera and controllers are lowered by this
-// much and the rig position (vieworg, set by gl_rmain.ts) stays at eye level.
+// much and the rig position (vieworg, set by scene_passes.ts) stays at eye level.
 const XR_FLOOR_TO_EYE = 46;
 
 // 2D layer (menu, console, HUD) quad in front of the headset, in meters
@@ -110,7 +110,7 @@ const controllers: (THREE.XRTargetRaySpace | null)[] = [null, null];
 // controller used for aiming: the right hand if present
 let aimController: THREE.XRTargetRaySpace | null = null;
 let _scene: THREE.Object3D | null = null; // scene reference for scale toggling
-let _onSessionEnd: (() => void) | null = null; // in_web.ts releases held XR buttons
+let _onSessionEnd: (() => void) | null = null; // web_input.ts releases held XR buttons
 let _enterButton: HTMLButtonElement | null = null; // "ENTER VR" button, shown while no session is active
 
 // 2D layer quad. It lives in its own scene, drawn after the world by
@@ -124,7 +124,7 @@ let hudOffset: THREE.Matrix4 | null = null; // head space → quad
 let blendMesh: XRQuad | null = null; // rPolyBlend's vBlend quad, drawn before the HUD quad
 let blendOffset: THREE.Matrix4 | null = null; // head space → blend quad
 
-// Input state — polled each frame by xrPollInput(), consumed by in_web.ts
+// Input state — polled each frame by xrPollInput(), consumed by web_input.ts
 export const xrInput = {
   moveX: 0, // left thumbstick X (-1 to 1)
   moveY: 0, // left thumbstick Y (-1 to 1, negative = forward)

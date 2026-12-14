@@ -71,8 +71,8 @@ cmd.cbufInit();
 cmd.cmdInit();
 hostInitCommands(quakeGame);
 await import("../../../src/fs/game_files.ts");
-await import("../../../src/server/sv_phys.ts");
-const cl_main = await import("../../../src/client/cl_main.ts");
+await import("../../../src/server/physics.ts");
+const cl_main = await import("../../../src/client/connection.ts");
 await import("../../support/client_calls.ts");
 TC_BindClientHost({
   clDisconnect: cl_main.clDisconnect,

@@ -76,7 +76,7 @@ built.
   synthesiser (`content/base/gen/synth.js`: tones, noise, envelopes, filters) renders
   each from a JSON description in `content/base/sound/`, and `tools/formats/wav.js` writes
   the 11,025 Hz mono 8-bit WAV. The sounds the progs precache, among them the
-  two `sv_phys.ts` plays for Quake (`misc/h2ohit1`, `demon/dland2`), are step 6's;
+  two `physics.ts` plays for Quake (`misc/h2ohit1`, `demon/dland2`), are step 6's;
   the draft's "about 17" did not list its sounds, so the extra four are unknown.
   The pak is 758,544 bytes (68 KB of it sounds).
   `deno task base-render

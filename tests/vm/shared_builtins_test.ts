@@ -74,7 +74,7 @@ import {
   pfJsonGetValueType,
   pfJsonParse,
 } from "../../src/vm/json.ts";
-import { pfTokenize } from "../../src/vm/pr_builtins.ts";
+import { pfTokenize } from "../../src/vm/builtins/core.ts";
 import { Cvar } from "../../src/console/cvar_registry.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 

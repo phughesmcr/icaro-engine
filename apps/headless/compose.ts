@@ -2,7 +2,7 @@
 // The headless host's wiring (docs/design/stage-2-wiring.md, "Composition
 // roots"): the client with no renderer, and Deno's WebSocket when asked for.
 
-import { inWebDriver } from "../../src/platform/browser/in_web.ts";
+import { inWebDriver } from "../../src/platform/browser/web_input.ts";
 import { touchDriver } from "../../src/platform/browser/touch/touch.ts";
 import { webxrDriver } from "../../src/platform/browser/webxr.ts";
 import { videoDriver } from "../../src/platform/browser/video.ts";
@@ -33,7 +33,7 @@ import {
   inRequestPointerLock,
   inShutdown,
   inUpdateTouch,
-} from "../../src/platform/browser/in_web.ts";
+} from "../../src/platform/browser/web_input.ts";
 import { clientAutosave } from "../../src/platform/browser/autosave.ts";
 import type { ClientGame } from "../../src/game-api/game_module.ts";
 import type { ClientHost } from "../../src/host/client_port.ts";

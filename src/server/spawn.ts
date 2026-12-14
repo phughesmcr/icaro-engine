@@ -46,7 +46,7 @@ import {
 } from "../vm/edict.ts";
 import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
 import { svClearWorld } from "./world.ts";
-import { svPhysics } from "./sv_phys.ts";
+import { svPhysics } from "./physics.ts";
 import { svAntilagClear } from "./antilag.ts";
 import { svLoadNav } from "./nav_graph.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
@@ -126,10 +126,12 @@ function svCreateBaseline() {
   }
 }
 
-let svSpawnNotice: (() => void) | null = null;
+let svSpawnNotice: ((server: string) => void) | null = null;
 
 /** Web-only: called before a map loads (server_worker.ts). null stops it. */
-export function svSetSpawnNotice(notice: (() => void) | null): void {
+export function svSetSpawnNotice(
+  notice: ((server: string) => void) | null,
+): void {
   svSpawnNotice = notice;
 }
 
@@ -138,7 +140,7 @@ export function svSetSpawnNotice(notice: (() => void) | null): void {
  * @see WinQuake/sv_main.c SV_SpawnServer
  */
 export function svSpawnServer(server: string): void {
-  if (svSpawnNotice !== null) svSpawnNotice();
+  if (svSpawnNotice !== null) svSpawnNotice(server);
   perfMark("sv-spawn-start");
   // let's not have any servers with no name
   if (hostname.string.length === 0) {

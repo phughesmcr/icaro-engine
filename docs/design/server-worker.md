@@ -85,7 +85,7 @@ one bundle.
 | `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (falls back to in-thread) |
 | `cmd`: server command text (`map`, `changelevel`, `restart`, `load`, `save`, `kick`, `maxplayers`, `edicts`...) | `print`: console text, `conPrintf` and `conDPrintf`, shown by the page's console |
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
-| `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players, and the id of the request it answers |
+| `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `svs.maxclients` and its limit, `svs.spawncount`, active players, `noclip_anglehack`, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
 | `shutdown`, `autosave`                 | `tock` (a tick ran), `loading` (a map is about to load), `autosaved` (the map, or none) |
 | `tell`: a notice for the room's joiners | |
@@ -133,7 +133,7 @@ one bundle.
 
 Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 
-- **"Server in my frame" reads** stay `sv.active`: `cl_main.ts`'s
+- **"Server in my frame" reads** stay `sv.active`: `connection.ts`'s
   `clLerpPoint` (no lerp without isolation), `clClearState` (the shared
   model cache), and the disconnect paths that shut the in-thread server down
   (PR 3 adds the Worker's). In Worker mode the page's client therefore lerps
@@ -141,11 +141,11 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   frame don't judder.
 - **"Server in this tab" reads** read `localServer()`: no reconnect, no
   keepalive (`parse/signon.ts`), the menus' save gating, Continue, quit and new
-  game confirms, `gameoptions.ts`, `advanced.ts`, `in_web.ts`'s
+  game confirms, `gameoptions.ts`, `advanced.ts`, `web_input.ts`'s
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
   `rtc_lobby.ts`'s room polling (`net_port.getServer()`).
 - **"Server in step with the client" reads** read `clServerInStep()`
-  (`cl_pred.ts`): a server in this thread, or single player's. Then there is
+  (`prediction.ts`): a server in this thread, or single player's. Then there is
   no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
   render-time lerp buffer. A room's host in Worker mode has both.
 - **Trust**: `clParseSvcStufftext` (`parse/svc.ts`) trusts the local server's `stufftext`
@@ -173,7 +173,12 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `hostClearMemory`'s client half don't run in the Worker (no `ClientHost`);
   the page gets `reconnect` by `stufftext` and clears its models on the new
   signon, as a joiner does.
-- **Server-set client globals**: `noclip_anglehack` goes in `status`.
+- **Server-set client globals**: `noclip_anglehack` goes in `status`. The
+  Worker clears it as each map loads, where the client does at serverinfo.
+- **External `.vis`**: the page applies it to its server's world, whose name
+  comes with `loading`, ahead of the map's serverinfo.
+- **`viewmodel` family**: the page sends `viewthing` with its models' frame
+  counts; the server steps the frame and answers with the entity's model.
 - **Cvars**: the page sends every cvar it has, with flags, in `init`, and the
   Worker registers the ones it lacks, so QuakeC's `cvar()` of a client cvar
   reads the page's value and `cvar_set` of one is mirrored back. `localcmd`
@@ -182,8 +187,8 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 - **CSQC**: `csqcCanCall` compares `qcvm` with the server's VM; on the page
   in Worker mode there is only the CSQC VM, which is simpler.
 - **Server-only debugging on the page** (deviations in Worker mode):
-  `r_showbboxes` draws nothing; `viewmodel`/`viewframe`/`viewnext`/`viewprev` and the dev
-  functions (`src/app/dev/`) need `host_serverworker 0`.
+  `r_showbboxes` draws nothing, and the dev functions (`apps/headless/dev/`)
+  need `host_serverworker 0`.
 - **Agent API**: it already falls back to the client's view when
   `sv.active` is false (its `truth` paths), so `observe`, `cmd`, `goto`,
   `new_game` and `screen_rgba`, which `deno task smoke` and the browser
@@ -251,7 +256,7 @@ tick is `1/host_maxfps`, as the page's server frames are), so a hidden or stalle
 starts the clock when a frame leaves `maxplayers` above 1 and stops it when
 one leaves it at 1; meanwhile the page's `tick`s run no server frame. The
 host's own client predicts and interpolates as a joiner does (QW pmove,
-`cl_pred.ts`; decided 2026-12-10): lerping between two snapshots left its view
+`prediction.ts`; decided 2026-12-10): lerping between two snapshots left its view
 uneven, since the Worker's clock beats against the display's frames. The
 server's NetQuake physics stays authoritative. With `?serverworker=0` the host
 is as before.

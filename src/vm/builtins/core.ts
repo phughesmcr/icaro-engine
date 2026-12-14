@@ -3,7 +3,7 @@
  * VMs (PF_BOTH in pr_builtindefs), with what they need. None of them acts on
  * the world or on clients; what they keep (tokens, temp and zoned strings) and
  * the edicts etos numbers are the active VM's (progs_state.ts). The builtin
- * table and the server-only builtins are in src/server/builtins/pr_cmds.ts, which
+ * table and the server-only builtins are in src/server/builtins/server_builtins.ts, which
  * the client may not import (docs/design/csqc-design-2026-12.md).
  *
  * Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/pr_exec.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/common/pr_bgcmd.c; FTEQW engine/common/common.c
@@ -11,23 +11,27 @@
  * @module
  */
 
-import { ComParser } from "../util/tokenize.ts";
-import { conDPrintf, conPrintf, conWarning } from "../console/print.ts";
-import { comModDirs } from "../fs/game_files.ts";
-import { locFormat, locGetString, locHasPlaceholders } from "../console/loc.ts";
+import { ComParser } from "../../util/tokenize.ts";
+import { conDPrintf, conPrintf, conWarning } from "../../console/print.ts";
+import { comModDirs } from "../../fs/game_files.ts";
+import {
+  locFormat,
+  locGetString,
+  locHasPlaceholders,
+} from "../../console/loc.ts";
 import {
   crossProduct,
   M_PI,
   vectorCopy,
   vectorNormalize,
-} from "../sim/mathlib.ts";
+} from "../../sim/mathlib.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
   OFS_RETURN,
-} from "./opcodes.ts";
+} from "../opcodes.ts";
 import {
   prGlobalEdictNum,
   prGlobalFloat,
@@ -40,25 +44,29 @@ import {
   prUnzoneString,
   prZoneString,
   STRINGTEMP_LENGTH,
-} from "./progs.ts";
-import { pfSprintfInternal, qFloatToInt } from "./qc_sprintf.ts";
-import { prRunError } from "./exec.ts";
-import { formatFloat32Fixed, pfFormat51f } from "./value_print.ts";
-import { cbufAddText, cmdAliasExists, cmdFindCommand } from "../console/cmd.ts";
+} from "../progs.ts";
+import { pfSprintfInternal, qFloatToInt } from "../qc_sprintf.ts";
+import { prRunError } from "../exec.ts";
+import { formatFloat32Fixed, pfFormat51f } from "../value_print.ts";
+import {
+  cbufAddText,
+  cmdAliasExists,
+  cmdFindCommand,
+} from "../../console/cmd.ts";
 import {
   cvarCreate,
   cvarFindVar,
   cvarSet,
   cvarVariableValue,
-} from "../console/cvar.ts";
-import { Cvar } from "../console/cvar_registry.ts";
-import { clQcvm, prGlobalStruct, qcvm } from "./progs_state.ts";
+} from "../../console/cvar.ts";
+import { Cvar } from "../../console/cvar_registry.ts";
+import { clQcvm, prGlobalStruct, qcvm } from "../progs_state.ts";
 import {
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
-} from "../net/protocol/protocol_defs.ts";
-import { sysRandom } from "../platform/sys.ts";
+} from "../../net/protocol/protocol_defs.ts";
+import { sysRandom } from "../../platform/sys.ts";
 
 /** Ironwail's MAX_BUILTINS: the size of a builtin table. */
 export const MAX_BUILTINS = 1280;

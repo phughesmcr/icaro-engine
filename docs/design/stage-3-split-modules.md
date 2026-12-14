@@ -1,6 +1,10 @@
 # Stage 3: split god modules
 
-Draft, 2026-12-13, against `dev` at `16b1095` (stage 2 PRs 1 to 4 merged). The
+**Done, 2026-12-14:** PRs 1 to 18 of the [sequence](#pr-sequence) are merged. B1, the
+shared nav query, is outside it and stays open. The status and the merged PRs
+are in [codebase](../wiki/codebase.md#split-modules).
+
+Written 2026-12-13 against `dev` at `16b1095` (stage 2 PRs 1 to 4 merged): the
 inventory and PR plan for stage 3 of the
 [migration plan](structure-migration-plan.md), for root cause 4 of the
 [structure review](structure-review-2026-12.md). No code moves with this note.
@@ -230,6 +234,13 @@ starts with that pass. Stage 2 PRs 13 and 14 move `PICFLAG_*` out and cut
 41 `let`s; one `cvarRegisterVariable` block from line 712. Which `let`s cross
 jobs isn't mapped; PR 16 starts with that pass.
 
+As built in PR 16: `ui/screen/` has `cvars`, `view_size`, `center_print`,
+`console_height`, `modal`, `crosshair`, `overlays` and `screen`. There is no
+`loading` file:
+`scrBeginLoadingPlaque` calls `scrUpdateScreen` and writes a `let` that it
+reads, so the plaque stays in `screen.ts` rather than make a cycle. `cvars.ts`
+is added to keep the old file's one cvar block whole.
+
 ### What the old `common/` and `draw/` left behind
 
 The freeze already spread both folders by job. What is still mixed or misnamed:
@@ -297,7 +308,7 @@ both go to a folder both realms may import, which 4c settles.
 | `connect_commands` | page | `reconnect`, `connect` |
 | `save_page` | page | the autosave request and notice, the continue offer |
 | `game_switch` | page | `game`, `gamedir` |
-| `model_viewer` | page | `viewmodel` and the other `view*`, `vibrate` |
+| `model_viewer` | both | `viewmodel` and the other `view*`, `vibrate` |
 | `console_info` | both | `maps`, `mods`, `games`, `randmap`, `path`, `mapname`, `version`, `quit` |
 | `demo_loop` | both | `startdemos`, `demos`, `stopdemo` (each has a dedicated branch) |
 
@@ -447,6 +458,10 @@ The layout freeze marked 14 names provisional. All end here.
 
 The eight renamed files are large, but the plan doesn't ask to split them, and
 stages 4 and 5 reshape several. Function prefixes (`cl`, `sv`, `scr`) stay.
+
+As built in PR 18: the eight files have their names above, their test files
+took the mirror names, and the server's query is `navNearestEdictNode`.
+`platform/ports/in_web_port.ts` and `layer_graph.js`'s `IN_WEB` constant keep their names.
 
 ## Moves and renames
 

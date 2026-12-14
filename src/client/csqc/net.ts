@@ -20,7 +20,7 @@
  * - `sendevent` takes strings, floats, vectors, entities and 32-bit integers
  *   (`s f v e i u`): this VM has no double or 64-bit types, so `F`, `I` and `U`
  *   are a warning and the event is not sent. Before signon is over the event
- *   is held and sent after `begin`, as a `cmd` is (cl_csqc.ts, PR 2).
+ *   is held and sent after `begin`, as a `cmd` is (program.ts, PR 2).
  * - `ReadPicture` reads the picture's name and skips its data; nothing is
  *   downloaded or precached.
  *
@@ -390,7 +390,7 @@ const MAX_HELD_EVENTS = 32;
 
 /**
  * Writes the event to the connection, or holds it until signon is over
- * (`cmd` is held the same way, cl_csqc.ts). Nothing goes during a demo.
+ * (`cmd` is held the same way, program.ts). Nothing goes during a demo.
  */
 function sendEvent(): void {
   if (cls.state !== ca_connected || cls.demoplayback === true) return;

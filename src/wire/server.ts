@@ -5,7 +5,10 @@
 // directly.
 
 import { modLoaders } from "../sim/model/load.ts";
-import { pfChangeyaw, pfSpawnFallback } from "../server/builtins/pr_cmds.ts";
+import {
+  pfChangeyaw,
+  pfSpawnFallback,
+} from "../server/builtins/server_builtins.ts";
 import { svParseEffectKey } from "../server/builtins/particles.ts";
 import { hostCmdInstall } from "../host/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
@@ -109,6 +112,13 @@ export const noClientPorts: ClientPorts = {
   music: null,
 };
 
+/** The local server's map name, whichever view is installed */
+const localServerName = {
+  get name(): string {
+    return localServer().name;
+  },
+};
+
 /**
  * What the VM and server modules call up into the host and the builtins.
  * sizebuf.ts can't import host/abort.ts, so szGetSpace reaches hostError
@@ -119,7 +129,7 @@ export function wireServerCalls(): void {
   comSetHostError(hostError);
   progsInstall({ sv, svs, hostError });
   localServerInstall({ sv, svs });
-  bspExternalInstall({ sv });
+  bspExternalInstall({ server: localServerName });
   edictInstall({
     svUnlinkEdict,
     svReserveSignonSpace,

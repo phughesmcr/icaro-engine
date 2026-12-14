@@ -435,7 +435,7 @@ let quickSaveChecked = 0;
 
 /**
  * True on touch-first devices (vidIsTouchPrimary). Touchscreen laptops and
- * tablets with a trackpad return false; in_web.ts switches to touch controls
+ * tablets with a trackpad return false; web_input.ts switches to touch controls
  * when they are actually touched.
  */
 export function touchIsMobile(): boolean {
@@ -2212,7 +2212,7 @@ function onFullscreenChange(): void {
 export async function touchRequestFullscreen(): Promise<void> {
   if (fullscreenActivated || fullscreenPending) return;
 
-  // Meta Quest browser has no page fullscreen (as in in_web.ts)
+  // Meta Quest browser has no page fullscreen (as in web_input.ts)
   if (
     typeof navigator !== "undefined" &&
     /OculusBrowser|Quest/i.test(navigator.userAgent ?? "")

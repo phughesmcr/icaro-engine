@@ -166,7 +166,7 @@ so.
 
 The base brings these 13 sounds: `talk`, `water1` and `wind2` (tier 1), `menu1`
 to `menu3` (tier 2) and the seven above (tier 3). The first draft's "about 17"
-did not list its sounds, so which four more it meant is not known. `sv_phys.ts`
+did not list its sounds, so which four more it meant is not known. `physics.ts`
 plays two more, which Quake's module names (`misc/h2ohit1` and `demon/dland2`),
 and `svStartSound` plays a sound only if the progs precached it. Step 6's progs precache no sound,
 so those two are still left out: the base has no water splash or hard landing to

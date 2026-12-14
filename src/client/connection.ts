@@ -142,7 +142,7 @@ import {
   clCsqcUriFrame,
   clLoadCSProgs,
   clShutdownCSProgs,
-} from "./csqc/cl_csqc.ts";
+} from "./csqc/program.ts";
 import { gameClientState } from "../host/game_client.ts";
 import {
   cl_forwardspeed,
@@ -171,7 +171,7 @@ import {
   clServerInStep,
   clSetUpPlayerPrediction,
   clSimvel,
-} from "./predict/cl_pred.ts";
+} from "./predict/prediction.ts";
 import { clientHostCalls } from "./host_calls.ts";
 import { clientEffects } from "./effect_calls.ts";
 import { clientScreen } from "./screen_calls.ts";

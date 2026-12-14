@@ -64,7 +64,7 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
 const { PF_NOCLIP } = await import("../../../src/games/shared/protocol.ts");
 
 const { clSetPlayerInfo, clGetPredictedPlayer } = await import(
-  "../../../src/client/predict/cl_pred.ts"
+  "../../../src/client/predict/prediction.ts"
 );
 
 const { rAddEfrags, rEfragInit } = await import(

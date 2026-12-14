@@ -47,7 +47,7 @@ import {
 } from "../../src/console/cvar.ts";
 import { Cvar } from "../../src/console/cvar_registry.ts";
 import { cmdState } from "../../src/console/cmd_state.ts";
-import { pr_checkextension } from "../../src/vm/pr_builtins.ts";
+import { pr_checkextension } from "../../src/vm/builtins/core.ts";
 import { msgState } from "../../src/net/msg_state.ts";
 import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";

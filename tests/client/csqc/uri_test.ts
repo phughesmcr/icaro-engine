@@ -15,7 +15,7 @@ import {
   clCsqcUriFrame,
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import {
   csqcUri,
   csqcUriAllowF,

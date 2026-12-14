@@ -29,7 +29,7 @@ import {
   clClearState,
   clDisconnect,
   clSignonReply,
-} from "../../../src/client/cl_main.ts";
+} from "../../../src/client/connection.ts";
 
 // hostInit runs once per process, so every test shares this host and they
 // run in order

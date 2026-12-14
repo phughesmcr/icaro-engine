@@ -15,7 +15,7 @@ const THREE = await import("three");
 const { cl, cls, clDlights } = await import("../../src/client/session.ts");
 const { sv } = await import("../../src/server/state.ts");
 const { clState } = await import("../../src/client/client_state.ts");
-const { cl_nopred } = await import("../../src/client/predict/cl_pred.ts");
+const { cl_nopred } = await import("../../src/client/predict/prediction.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
 TR_BindClient();

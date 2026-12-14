@@ -481,7 +481,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   const fuzz = await import("../../../support/fuzz.ts");
   const { captured, level } = await fuzzClient();
   const defs = await import("../../../../src/games/shared/protocol.ts");
-  const { clClearState } = await import("../../../../src/client/cl_main.ts");
+  const { clClearState } = await import("../../../../src/client/connection.ts");
   const { SIGNONS } = await import("../../../../src/host/client_port.ts");
 
   const quiet = fuzz.FZ_Quiet();

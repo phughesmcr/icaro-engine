@@ -9,7 +9,7 @@ import { netPoll } from "../net/driver.ts";
 import { svCheckForNewClients } from "./signon.ts";
 import { svClearDatagram, svSendClientMessages } from "./datagram.ts";
 import { svRunClients } from "./player.ts";
-import { svPhysics } from "./sv_phys.ts";
+import { svPhysics } from "./physics.ts";
 import { sv, svs } from "./state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { qcvm } from "../vm/progs_state.ts";
