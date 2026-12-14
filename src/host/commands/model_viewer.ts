@@ -8,6 +8,7 @@ import { cmdArgv } from "../../console/cmd.ts";
 import { sv } from "../../server/state.ts";
 import { clientHostState } from "../client_port.ts";
 import { localServerLink } from "../local_server.ts";
+import { hostServerCmds } from "./deps.ts";
 import { mod_alias, type Model } from "../../sim/model/types.ts";
 import { modExtradata, modForName } from "../../sim/model/load.ts";
 
@@ -79,7 +80,7 @@ function viewthing(
   };
   const link = localServerLink();
   if (link !== null) link.viewthing(step, value, numframes, apply);
-  else apply(hostViewthingFrame(step, value, numframes));
+  else apply(hostServerCmds.viewthing(step, value, numframes));
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewmodel_f */

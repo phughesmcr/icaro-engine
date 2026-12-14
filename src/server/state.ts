@@ -188,7 +188,7 @@ export class Server {
    * (nav_graph.ts `svLoadNav`). Not in C: KEX loads one, how is unknown.
    */
   declare nav: ServerNav | null;
-  /** set while hostAutoLoad runs; the load's svSpawnServer clears it */
+  /** set while svAutoLoad runs; the load's svSpawnServer clears it */
   declare autoloading: boolean;
   /** Ironwail server.h: Host_CheckAutosave's state (host.ts) */
   declare autosave: Autosave;
