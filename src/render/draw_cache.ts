@@ -47,7 +47,7 @@ const _caches: (DrawCache | null)[] = [null];
  * Throws for a key below 1: every row the backend draws has one.
  */
 export function drawCache(key: number): DrawCache {
-  if (key < _caches.length) {
+  if (key >= 1 && key < _caches.length) {
     const cache = _caches[key];
     if (cache !== null) return cache;
   }
