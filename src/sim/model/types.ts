@@ -1013,6 +1013,11 @@ export class AliasHdr {
    * @see WinQuake/gl_model.h aliashdr_t.gl_texturenum
    */
   glTextureNum: number[][] = [];
+  /**
+   * Mesh handle (scene_port.ts SceneResources), given by the renderer's alias
+   * hooks as the model loads; -1 with no renderer.
+   */
+  mesh = -1;
   /** `[MAX_SKINS]` raw 8-bit skin pixel arrays retained for recolourable player skins (`0` when unused). */
   texels: (number | Uint8Array | null)[] = [];
   /** Frame descriptors indexed by entity frame number. */
