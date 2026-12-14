@@ -53,6 +53,7 @@ declare module "../platform/ports/render_port.ts" {
    * Entity (brush_draw.ts, entity_alpha.ts). An alias or sprite entity's
    * meshes and materials are in its render key's record (draw_cache.ts).
    */
+  // moves to the keyed cache in stage 6 3c
   interface EntitySlots {
     // brush_draw.ts rDrawBrushModel
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
