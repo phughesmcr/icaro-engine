@@ -185,7 +185,7 @@ export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector
 
 // The light cvars and style values the front-end's lighting reads
-// (dynamic_light.ts), moved from definitions.ts, which re-exports them.
+// (dynamic_light.ts, lightmap.ts), moved from definitions.ts, which re-exports them.
 
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */
 export const dLightStyleValue = new Int32Array(256);
@@ -227,4 +227,19 @@ export const gl_flashblend: CvarDesc = {
   value: 0,
   archive: true,
   flags: URL_SAFE,
+};
+/**
+ * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
+ * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
+ * above GLQuake's 128-sample clamp survives, and doubles them in the world
+ * shader (frontend/lightmap.ts, lightmap.ts). gl_overbright_models doubles alias model light
+ * (scene_passes.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
+ * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
+ * gl_overbright_models and always overbrights the world.
+ */
+export const gl_overbright: CvarDesc = {
+  name: "gl_overbright",
+  string: "1",
+  value: 1,
+  archive: true,
 };

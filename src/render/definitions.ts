@@ -26,6 +26,7 @@ import type { Node } from "three/webgpu";
 export {
   dLightStyleValue,
   gl_flashblend,
+  gl_overbright,
   mod_lightgrid,
   r_dynamic,
   r_novis,
@@ -215,21 +216,7 @@ export const r_lightmap: CvarDesc = {
   string: "0",
   value: 0,
 };
-/**
- * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
- * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
- * above GLQuake's 128-sample clamp survives, and doubles them in the world
- * shader (lightmap.ts). gl_overbright_models doubles alias model light
- * (scene_passes.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
- * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
- * gl_overbright_models and always overbrights the world.
- */
-export const gl_overbright: CvarDesc = {
-  name: "gl_overbright",
-  string: "1",
-  value: 1,
-  archive: true,
-};
+/** FitzQuake's gl_overbright_models (frontend/refdef.ts has gl_overbright and the doc for both). */
 export const gl_overbright_models: CvarDesc = {
   name: "gl_overbright_models",
   string: "1",
