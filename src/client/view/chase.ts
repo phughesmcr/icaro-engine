@@ -15,7 +15,7 @@ import {
 } from "../../sim/mathlib.ts";
 import { cl } from "../session.ts";
 import { rRefdef } from "../../render/frontend/refdef.ts";
-import { pmRecursiveHullCheck, PmTrace } from "../../sim/pmove.ts";
+import { pmRecursiveHullCheck, PmTrace } from "../../sim/pmove/pmove.ts";
 
 export const chase_back = new Cvar(
   "chase_back",
