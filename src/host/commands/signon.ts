@@ -10,7 +10,7 @@ import {
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-} from "../../net/msg_io.ts";
+} from "../../net/msg_write.ts";
 import { szClear } from "../../net/sizebuf.ts";
 import {
   svc_lightstyle,
@@ -28,7 +28,7 @@ import {
   STAT_SECRETS,
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
 import { prEdictNum, prEdictToProg, prNumForEdict } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { prParmKey } from "../../vm/progdefs.ts";

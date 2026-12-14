@@ -3,12 +3,12 @@
 // The game half of protocol.h: the temp-entity table (temp_entities.ts) and the id of
 // the message set it belongs to. The engine half (protocol versions, svc and clc
 // numbers, update bits) is src/net/protocol/protocol_defs.ts, re-exported here with
-// the entity alpha and scale from src/sim/engine_defs.ts for game code and
+// the entity alpha and scale from src/sim/limits.ts for game code and
 // tests; engine files import them from core.
 
 export * from "../../net/protocol/protocol_defs.ts";
 
-// Entity alpha and scale (owned by engine_defs.ts, re-exported here)
+// Entity alpha and scale (owned by limits.ts, re-exported here)
 export {
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
@@ -19,7 +19,7 @@ export {
   ENTSCALE_DEFAULT,
   entScaleDecode,
   entScaleEncode,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
 
 // The game profile the server runs: the id names the message set, not the
 // game directory, so rogue, hipnotic and other mods are "quake" too.

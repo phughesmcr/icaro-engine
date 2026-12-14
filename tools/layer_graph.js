@@ -518,7 +518,7 @@ export const DUPLICATE_GLOBALS = [
   {
     why: IN_WEB,
     names: ["PITCH", "YAW"],
-    files: ["src/sim/engine_defs.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/sim/limits.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: PER_C_FILE,

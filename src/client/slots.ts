@@ -4,13 +4,12 @@
 // imported by cl_main.ts and parse/.
 
 import {
-  DLight,
-  Entity,
   LERP_RESETANIM,
   LERP_RESETMOVE,
   MAX_DLIGHTS,
   MAX_EDICTS,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
+import { DLight, Entity } from "../sim/entity_types.ts";
 import { cl, clDlights, clEnsureEntities, clEntities } from "./session.ts";
 import { clState } from "./client_state.ts";
 import { clientHostCalls } from "./host_calls.ts";

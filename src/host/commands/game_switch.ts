@@ -43,7 +43,7 @@ export function hostGameName(): string {
 /**
  * COM_Game_f's shareware check: whether `game` needs the registered version
  * here. Deliberate deviation from QuakeSpasm: not over a base that isn't id's
- * data (Icaro's, or a game's own), where comCheckRegistered lets a game directory run (engine_init.ts), nor for content
+ * data (Icaro's, or a game's own), where comCheckRegistered lets a game directory run (content_check.ts), nor for content
  * with no registered version
  */
 function hostGameNeedsRegistered(): boolean {

@@ -30,7 +30,7 @@ import { scrUpdateScreen } from "../../../src/ui/screen/screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostState } from "../../../src/host/host_state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
-import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { rRefdef } from "../../../src/render/frontend/refdef.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {
   FL_ONGROUND,

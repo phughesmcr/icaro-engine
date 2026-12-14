@@ -17,7 +17,7 @@ const {
 const { cl, cls } = await import("../../../../src/client/session.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
 const sizebuf = await import("../../../../src/net/sizebuf.ts");
-const msgIo = await import("../../../../src/net/msg_io.ts");
+const msgIo = await import("../../../../src/net/msg_write.ts");
 const { TC_InitClMain } = await import(
   "../../../support/client_bind.ts"
 );

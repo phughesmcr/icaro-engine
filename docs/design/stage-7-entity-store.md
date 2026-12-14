@@ -454,7 +454,7 @@ client that does not know it skips its length. An engine id from `0x7fff` down
 would need a capability bit too. Receiving one needs a hook stage 6 does not
 have: **PR 5 adds `GameClient.message?(id: number, length: number): void`**,
 which `clParseSvcIcaroExt` calls for that range. The handler reads its payload
-with `msgReadByte` and kin (`src/net/msg.ts`), as the engine's parsers do;
+with `msgReadByte` and kin (`src/net/msg_read.ts`), as the engine's parsers do;
 `clParseSvcIcaroExt` then skips whatever of `length` it left unread.
 
 ## The first TypeScript slice

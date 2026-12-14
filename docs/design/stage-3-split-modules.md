@@ -246,6 +246,11 @@ The freeze already spread both folders by job. What is still mixed or misnamed:
 `console/args*` and `console/loc*` stay: their importers span every core
 folder, and `console/` is as good a home as a new one.
 
+As built in PR 17: the table above, with `sim/entity_types.ts` taking
+`EntityCustomSkin`, `EntityState`, `DLight`, `Efrag` and `Entity`, and
+`sim/limits.ts` the rest of `engine_defs.ts`, `QuakeParms` and the `LERP_*` and
+`EFLAGS_*` bits included.
+
 ## Target files
 
 Every new file gets an `// Origin:` header with the sources of the code it
@@ -389,7 +394,7 @@ server query ([decision 2](#owner-decisions-2026-12-13)).
 Four definitions, all 18: `sim/pmove.ts`, `sim/nq_phys.ts`,
 `server/monster_move.ts` and `apps/headless/agent/walk_grid.ts`.
 `agent/ascii_map.ts` has `MAP_STEP`, the same value. One export goes in
-`sim/engine_defs.ts` (`sim/limits.ts` after PR 17), and the `DUPLICATE_GLOBALS`
+`sim/limits.ts`, and the `DUPLICATE_GLOBALS`
 row for it in `tools/layer_graph.js` is deleted.
 
 ## Rule cvars

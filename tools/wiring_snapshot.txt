@@ -163,8 +163,8 @@ clientScreen.scrEndLoadingPlaque: ui/screen/screen#scrEndLoadingPlaque
 clientScreen.scrUpdateZoom: ui/screen/view_size#scrUpdateZoom
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
-hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
-hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
+hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
+hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
 hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
@@ -436,8 +436,8 @@ clientScreen.scrEndLoadingPlaque: default
 clientScreen.scrUpdateZoom: default
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
-hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
-hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
+hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
+hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
 hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
@@ -680,8 +680,8 @@ clientScreen.scrEndLoadingPlaque: default
 clientScreen.scrUpdateZoom: default
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
-hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
-hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
+hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
+hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
 hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
@@ -924,8 +924,8 @@ clientScreen.scrEndLoadingPlaque: ui/screen/screen#scrEndLoadingPlaque
 clientScreen.scrUpdateZoom: ui/screen/view_size#scrUpdateZoom
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
-hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
-hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
+hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
+hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
 hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
@@ -1168,8 +1168,8 @@ clientScreen.scrEndLoadingPlaque: ui/screen/screen#scrEndLoadingPlaque
 clientScreen.scrUpdateZoom: ui/screen/view_size#scrUpdateZoom
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
-hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
-hostHiddenPort.msgWriteString: net/msg_io#msgWriteString
+hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
+hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
 hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default

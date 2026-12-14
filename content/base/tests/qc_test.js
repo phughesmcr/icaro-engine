@@ -8,7 +8,7 @@ import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { fileURLToPath } from "node:url";
 import { comInitArgv } from "../../../src/console/args.ts";
 import { cbufInit, cmdInit } from "../../../src/console/cmd.ts";
-import { memoryInit } from "../../../src/console/memory_init.ts";
+import { memoryInit } from "../../../src/console/flush_command.ts";
 import { prInit, prLoadProgs } from "../../../src/vm/edict.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";

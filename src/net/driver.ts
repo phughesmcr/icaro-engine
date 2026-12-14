@@ -42,7 +42,7 @@ import {
   loopSendUnreliableMessage,
   loopShutdown,
 } from "./loopback.ts";
-import { MAX_SERVER_CLIENTS } from "../sim/engine_defs.ts";
+import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { msgState } from "./msg_state.ts";
 import {
@@ -434,7 +434,7 @@ export function netInit(): void {
   // allocate space for network message buffer
   szAlloc(netMessage, NET_MAXMESSAGE);
 
-  // Share the canonical netMessage with msg.ts (msgRead* functions)
+  // Share the canonical netMessage with msg_read.ts (msgRead* functions)
   msgState.netMessage = netMessage;
 
   cvarRegisterVariable(net_messagetimeout);

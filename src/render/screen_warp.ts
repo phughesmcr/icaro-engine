@@ -12,7 +12,7 @@
 // (rGammaPassOnlyCopies), and into a target of its own for it to read otherwise.
 
 import * as THREE from "three";
-import { r_waterwarp } from "./frontend/refresh.ts";
+import { r_waterwarp } from "./frontend/refdef.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,

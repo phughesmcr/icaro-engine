@@ -11,7 +11,7 @@ const printModule = await import("../../../src/console/print.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
-const zone = await import("../../../src/console/memory_init.ts");
+const zone = await import("../../../src/console/flush_command.ts");
 const { hostInitCommands } = await import(
   "../../../src/host/commands/register.ts"
 );

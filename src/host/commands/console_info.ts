@@ -3,7 +3,7 @@
 
 import { conPrintf } from "../../console/print.ts";
 import { comStripExtension } from "../../fs/path.ts";
-import { VERSION } from "../../sim/engine_defs.ts";
+import { VERSION } from "../../sim/limits.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { sv } from "../../server/state.ts";
 import {

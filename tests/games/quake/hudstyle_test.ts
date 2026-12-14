@@ -24,7 +24,7 @@ const { cvarFindVar, cvarSet } = await import(
   "../../../src/console/cvar.ts"
 );
 const { cl } = await import("../../../src/client/session.ts");
-const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
 const { vid } = await import("../../../src/platform/vid_state.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 

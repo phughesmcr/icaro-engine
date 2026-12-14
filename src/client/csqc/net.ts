@@ -39,16 +39,16 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
-} from "../../net/msg.ts";
+} from "../../net/msg_read.ts";
 import {
   msgWriteByte,
   msgWriteFloat,
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-} from "../../net/msg_io.ts";
+} from "../../net/msg_write.ts";
 import { SizeBuf, szWrite } from "../../net/sizebuf.ts";
-import { MAX_EDICTS } from "../../sim/engine_defs.ts";
+import { MAX_EDICTS } from "../../sim/limits.ts";
 import { msgState } from "../../net/msg_state.ts";
 import {
   clc_icaro_ext,

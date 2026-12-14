@@ -42,7 +42,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
-import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/engine_defs.ts";
+import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import { teamplay } from "../../../src/sim/rules_cvars.ts";
 import {
@@ -82,7 +82,7 @@ import { progsDeps } from "../../../src/vm/progs.ts";
 await import("../../../src/render/world_surfaces.ts");
 const print = await import("../../../src/console/print.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
-const msgIo = await import("../../../src/net/msg_io.ts");
+const msgIo = await import("../../../src/net/msg_write.ts");
 const net_framing = await import("../../../src/net/framing.ts");
 const { OFS_PARM1 } = await import("../../../src/vm/opcodes.ts");
 const progs = await import("../../../src/vm/progs.ts");

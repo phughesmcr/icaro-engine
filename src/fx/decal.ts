@@ -6,7 +6,7 @@
  */
 
 import { Cvar } from "../console/cvar_registry.ts";
-import type { Entity } from "../sim/engine_defs.ts";
+import type { Entity } from "../sim/entity_types.ts";
 import { d8to24table } from "../platform/vid_state.ts";
 import {
   type MNode,

@@ -48,7 +48,7 @@ import {
   SOLID_BSP,
   SOLID_NOT,
   SOLID_SLIDEBOX,
-} from "../../src/sim/engine_defs.ts";
+} from "../../src/sim/limits.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { MOVETYPE_STEP } from "../../src/sim/edict_constants.ts";
 import { svClientDatagramSize } from "../../src/server/datagram.ts";

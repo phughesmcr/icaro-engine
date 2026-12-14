@@ -3,7 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 const { EntityState, Entity } = await import(
-  "../../src/sim/engine_defs.ts"
+  "../../src/sim/entity_types.ts"
 );
 const { MTexInfo } = await import("../../src/sim/model/types.ts");
 

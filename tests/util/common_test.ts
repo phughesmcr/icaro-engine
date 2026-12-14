@@ -43,12 +43,12 @@ await import("../../src/render/world_surfaces.ts");
 const printModule = await import("../../src/console/print.ts");
 const tokenize = await import("../../src/util/tokenize.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
-const msgIo = await import("../../src/net/msg_io.ts");
-const msgModule = await import("../../src/net/msg.ts");
+const msgIo = await import("../../src/net/msg_write.ts");
+const msgModule = await import("../../src/net/msg_read.ts");
 const { defaultComArgs } = await import("../../src/console/args.ts");
 await import("../../src/fs/game_files.ts");
 const cmd = await import("../../src/console/cmd.ts");
-const zone = await import("../../src/console/memory_init.ts");
+const zone = await import("../../src/console/flush_command.ts");
 const { hostInitCommands } = await import(
   "../../src/host/commands/register.ts"
 );

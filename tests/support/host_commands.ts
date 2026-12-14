@@ -9,7 +9,7 @@ await import("../../src/render/world_surfaces.ts");
 const print = await import("../../src/console/print.ts");
 await import("../../src/console/args.ts");
 const cmd = await import("../../src/console/cmd.ts");
-const zone = await import("../../src/console/memory_init.ts");
+const zone = await import("../../src/console/flush_command.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const { hostInitCommands } = await import(
   "../../src/host/commands/register.ts"

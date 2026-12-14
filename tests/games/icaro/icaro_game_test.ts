@@ -27,7 +27,7 @@ import {
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
-import { STAT_HEALTH } from "../../../src/sim/engine_defs.ts";
+import { STAT_HEALTH } from "../../../src/sim/limits.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { hostWriteConfiguration } from "../../../src/host/startup.ts";

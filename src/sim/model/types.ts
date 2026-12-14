@@ -13,7 +13,8 @@
 
 import type { LightGrid } from "./bsp_lightgrid.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
-import { type Efrag, MAX_DLIGHTS } from "../engine_defs.ts";
+import { MAX_DLIGHTS } from "../limits.ts";
+import { type Efrag } from "../entity_types.ts";
 import {
   MAX_MAP_HULLS,
   MAXLIGHTMAPS,

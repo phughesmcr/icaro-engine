@@ -3,7 +3,7 @@
 // (gamma.ts): pow( colour * contrast, gamma ) on the finished view.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-// video.ts alone hits a pre-existing import cycle (refresh.ts VRect TDZ);
+// video.ts alone hits a pre-existing import cycle (refdef.ts VRect TDZ);
 // load the renderer graph in its safe order first.
 import { assertEqual } from "../../support/assert.ts";
 await import("../../../src/render/world_surfaces.ts");
@@ -29,7 +29,7 @@ const {
   rPostprocessSource,
 } = await import("../../../src/render/post_process.ts");
 const { v_contrast } = await import("../../../src/client/view/view.ts");
-const { r_waterwarp } = await import("../../../src/render/frontend/refresh.ts");
+const { r_waterwarp } = await import("../../../src/render/frontend/refdef.ts");
 const { rState } = await import("../../../src/render/render_state.ts");
 const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
   "../../../src/sim/model/bspfile.ts"

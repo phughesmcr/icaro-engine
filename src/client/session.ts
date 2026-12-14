@@ -2,16 +2,14 @@
 // client structures and definitions
 
 import {
-  DLight,
-  Efrag,
-  Entity,
   MAX_CL_STATS,
   MAX_DLIGHTS,
   MAX_EDICTS,
   MAX_MODELS,
   MAX_SOUNDS,
   MAX_VISEDICTS,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
+import { DLight, Efrag, Entity } from "../sim/entity_types.ts";
 import { SizeBuf } from "../net/sizebuf.ts";
 import type { Model } from "../sim/model/types.ts";
 import type { NetSocket } from "../net/socket.ts";

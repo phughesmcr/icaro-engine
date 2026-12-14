@@ -62,7 +62,7 @@ import {
   STAT_SECRETS,
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
-} from "../../../src/sim/engine_defs.ts";
+} from "../../../src/sim/limits.ts";
 import {
   a11yCenterPrint,
   a11yFrame,

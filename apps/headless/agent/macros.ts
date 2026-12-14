@@ -11,14 +11,14 @@ import {
 } from "./limits.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import {
-  type Entity,
   MAX_EDICTS,
   PITCH,
   SOLID_BSP,
   STAT_AMMO,
   STAT_HEALTH,
   YAW,
-} from "../../../src/sim/engine_defs.ts";
+} from "../../../src/sim/limits.ts";
+import { type Entity } from "../../../src/sim/entity_types.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import {
   cbufAddText,

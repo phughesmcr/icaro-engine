@@ -28,7 +28,7 @@ const client = await import("../../../src/client/session.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 const wad = await import("../../../src/fs/wad.ts");
 const { d2dList } = await import("../../../src/ui/draw2d.ts");
-const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 
 // scrCalcRefdef asks the GameClient for the status bar lines

@@ -20,7 +20,7 @@ import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { cvarFindVar } from "../../../src/console/cvar.ts";
-import { r_nolerp_list } from "../../../src/render/frontend/refresh.ts";
+import { r_nolerp_list } from "../../../src/render/frontend/refdef.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { createQuakeClient } from "../../../src/games/quake/client.ts";
 import { quakeTempEntities } from "../../../src/games/shared/temp_entities.ts";

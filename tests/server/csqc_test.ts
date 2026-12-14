@@ -6,14 +6,14 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { msgBeginReading } from "../../src/net/msg.ts";
+import { msgBeginReading } from "../../src/net/msg_read.ts";
 import {
   msgWriteByte,
   msgWriteFloat,
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-} from "../../src/net/msg_io.ts";
+} from "../../src/net/msg_write.ts";
 import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
 import { msgState } from "../../src/net/msg_state.ts";
 import {
@@ -614,7 +614,7 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
     "../../src/client/net/parse/message.ts"
   );
   const { clState } = await import("../../src/client/client_state.ts");
-  const { msgReadByte } = await import("../../src/net/msg.ts");
+  const { msgReadByte } = await import("../../src/net/msg_read.ts");
   const net_framing = await import("../../src/net/framing.ts");
   const seen = [];
   const savedHooks = [clState.csqcEntUpdate, clState.csqcEntRemove];

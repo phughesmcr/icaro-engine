@@ -22,7 +22,7 @@ import { hostInitCommands } from "../../../src/host/commands/register.ts";
 import { campaign, horde, sv_cheats } from "../../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
-import { memoryInit } from "../../../src/console/memory_init.ts";
+import { memoryInit } from "../../../src/console/flush_command.ts";
 import { prInit } from "../../../src/vm/edict.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
 import {
@@ -38,7 +38,7 @@ import {
   svPointContents,
   svTestEntityPosition,
 } from "../../../src/server/world.ts";
-import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../../src/sim/engine_defs.ts";
+import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../../src/sim/limits.ts";
 import { Client, sv, svs, svUser } from "../../../src/server/state.ts";
 import {
   FL_ONGROUND,

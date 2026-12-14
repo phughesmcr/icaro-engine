@@ -16,7 +16,7 @@ import {
   FL_SWIM,
 } from "../sim/edict_constants.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../sim/model/bspfile.ts";
-import { STEPSIZE, YAW } from "../sim/engine_defs.ts";
+import { STEPSIZE, YAW } from "../sim/limits.ts";
 import { sysError, sysRandom } from "../platform/sys.ts";
 import { svLinkEdict, svPointContents } from "./sv_phys.ts";
 import { svMoveInto } from "./world.ts";

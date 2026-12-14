@@ -12,12 +12,12 @@ import {
   msgWriteCoord,
   msgWriteShort,
   msgWriteString,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import { szWrite } from "../net/sizebuf.ts";
 import { prNumForEdict, progsDeps } from "../vm/progs.ts";
 import type { Edict } from "../vm/progs.ts";
 import type { SizeBufLike } from "../net/framing.ts";
-import { MAX_DATAGRAM, MAX_SOUNDS } from "../sim/engine_defs.ts";
+import { MAX_DATAGRAM, MAX_SOUNDS } from "../sim/limits.ts";
 import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,

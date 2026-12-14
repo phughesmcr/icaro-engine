@@ -3,7 +3,7 @@
 
 import { ComParser, qAtoi } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";
-import { msgWriteByte, msgWriteString } from "../../net/msg_io.ts";
+import { msgWriteByte, msgWriteString } from "../../net/msg_write.ts";
 import {
   SV_RATE_MAX,
   SV_RATE_MIN,
@@ -11,7 +11,7 @@ import {
   svc_updatecolors,
   svc_updatename,
 } from "../../net/protocol/protocol_defs.ts";
-import { VERSION } from "../../sim/engine_defs.ts";
+import { VERSION } from "../../sim/limits.ts";
 import { prGetString } from "../../vm/progs.ts";
 import { edNewString } from "../../vm/edict.ts";
 import {

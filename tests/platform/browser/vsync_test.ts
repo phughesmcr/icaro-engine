@@ -15,7 +15,7 @@ import {
   VSYNC_UNCAPPED,
 } from "../../../src/platform/browser/vsync.ts";
 import { vid_vsync } from "../../../src/platform/vid_state.ts";
-// video.ts alone hits a pre-existing import cycle (refresh.ts VRect TDZ), as in
+// video.ts alone hits a pre-existing import cycle (refdef.ts VRect TDZ), as in
 // dynamic_resolution_test.ts
 await import("../../../src/render/world_surfaces.ts");
 const { dynresHeld } = await import(

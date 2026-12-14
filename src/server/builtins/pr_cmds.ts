@@ -28,7 +28,7 @@ import {
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-} from "../../net/msg_io.ts";
+} from "../../net/msg_write.ts";
 import { type SizeBuf, szWrite } from "../../net/sizebuf.ts";
 import { locGetString } from "../../console/loc.ts";
 import {
@@ -52,7 +52,7 @@ import {
   MAX_MODELS,
   MAX_SOUNDS,
   VERSION,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
 import { cvarFindVar } from "../../console/cvar.ts";
 import {
   ev_entity,
@@ -111,7 +111,7 @@ import type { LeafTree } from "../world.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "../antilag.ts";
 import { mod_brush, type Model } from "../../sim/model/types.ts";
 import { sysRandom } from "../../platform/sys.ts";
-import { SOLID_BSP } from "../../sim/engine_defs.ts";
+import { SOLID_BSP } from "../../sim/limits.ts";
 import { svCheckBottom, svMovestep, svMoveToGoal } from "../monster_move.ts";
 import { sv_aim } from "../server_init.ts";
 import { svWriteStaticEffects, svWriteStaticScale } from "../entity_send.ts";

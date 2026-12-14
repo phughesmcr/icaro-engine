@@ -34,7 +34,7 @@ import { ca_connected } from "../../host/client_port.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { key_console, key_menu } from "../../platform/key_codes.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
-import { STAT_HEALTH } from "../../sim/engine_defs.ts";
+import { STAT_HEALTH } from "../../sim/limits.ts";
 import {
   PacketEntities,
   PF_DEAD,

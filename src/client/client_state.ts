@@ -13,7 +13,7 @@
 // none behind an accessor: the entity loops read clNumvisedicts for every
 // entity they add.
 
-import type { Entity } from "../sim/engine_defs.ts";
+import type { Entity } from "../sim/entity_types.ts";
 import type { Renderer } from "../platform/ports/render_port.ts";
 import type { InputCmd } from "./csqc/input.ts";
 

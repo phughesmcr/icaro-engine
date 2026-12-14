@@ -10,14 +10,14 @@ import {
   msgWriteByte,
   msgWriteCoord,
   msgWriteShort,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ZERO,
   ENTSCALE_DEFAULT,
   entScaleEncode,
   MAX_EDICTS,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,

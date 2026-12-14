@@ -145,7 +145,7 @@ Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
 
 // vidParseRenderScale: the web-only ?scale= option for weak GPUs.
 
-// video.ts alone hits a pre-existing import cycle (refresh.ts VRect TDZ);
+// video.ts alone hits a pre-existing import cycle (refdef.ts VRect TDZ);
 // load the renderer graph in its safe order first.
 Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full resolution", () => {
   assertEqual(vidParseRenderScale(""), 1, "no query");

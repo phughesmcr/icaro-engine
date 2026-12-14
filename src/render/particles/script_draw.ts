@@ -28,9 +28,9 @@ import {
   imageFindExternal,
   imageLoadExternal,
   QSS_IMAGE_EXTENSIONS,
-} from "../../sim/model/image.ts";
+} from "../../fs/image.ts";
 import { conDPrintf } from "../../console/print.ts";
-import { rOrigin, rRefdef, vpn, vright, vup } from "../frontend/refresh.ts";
+import { rOrigin, rRefdef, vpn, vright, vup } from "../frontend/refdef.ts";
 import { vidState } from "../../platform/vid_state.ts";
 import { rAddLast, srgbToLinear } from "./points.ts";
 import { rState } from "../render_state.ts";

@@ -22,7 +22,7 @@ import {
   vpn,
   vright,
   vup,
-} from "../../src/render/frontend/refresh.ts";
+} from "../../src/render/frontend/refdef.ts";
 import { angleVectors } from "../../src/sim/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { rState } from "../../src/render/render_state.ts";

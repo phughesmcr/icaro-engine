@@ -8,7 +8,7 @@ await import("../../src/render/world_surfaces.ts");
 const common = await import("../../src/console/print.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
-const zone = await import("../../src/console/memory_init.ts");
+const zone = await import("../../src/console/flush_command.ts");
 const { hostInitCommands } = await import(
   "../../src/host/commands/register.ts"
 );

@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { conPrintf } from "../console/print.ts";
 import { cmdAddCommand } from "../console/cmd.ts";
 import { sysFloatTime } from "../platform/sys.ts";
-import { rRefdef } from "./frontend/refresh.ts";
+import { rRefdef } from "./frontend/refdef.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import {
   dLightStyleValue,
@@ -63,7 +63,7 @@ import { rClearLeafEfrags } from "./frontend/efrags.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
-import type { Entity } from "../sim/engine_defs.ts";
+import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 // rTranslatePlayerSkin lives in player_skin.ts, which mesh.ts imports
 // without importing this module

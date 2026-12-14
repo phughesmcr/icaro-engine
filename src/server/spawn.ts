@@ -7,7 +7,7 @@ import {
   msgWriteByte,
   msgWriteCoord,
   msgWriteShort,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import { cvarSet, cvarSetValue } from "../console/cvar.ts";
 import {
   ENTALPHA_DEFAULT,
@@ -17,7 +17,7 @@ import {
   MAX_MODELS,
   MIN_EDICTS,
   SOLID_BSP,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   CSPROGS_MAX_BYTES,
   ICARO_BASELINE_BITS,

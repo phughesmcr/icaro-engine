@@ -7,8 +7,8 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
-} from "../../../net/msg.ts";
-import { msgWriteByte } from "../../../net/msg_io.ts";
+} from "../../../net/msg_read.ts";
+import { msgWriteByte } from "../../../net/msg_write.ts";
 import { szClear } from "../../../net/sizebuf.ts";
 import { sysFloatTime } from "../../../platform/sys.ts";
 import {

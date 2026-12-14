@@ -7,7 +7,7 @@ import {
   msgWriteChar,
   msgWriteShort,
   msgWriteString,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import { cmdExecuteString } from "../console/cmd.ts";
 import { srcCommand } from "../console/cmd_state.ts";
 import {

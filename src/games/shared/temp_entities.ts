@@ -8,7 +8,7 @@ import {
   msgReadCoord,
   msgReadShort,
   msgReadString,
-} from "../../net/msg.ts";
+} from "../../net/msg_read.ts";
 import { hostError } from "../../host/abort.ts";
 import {
   TE_BEAM,
@@ -54,7 +54,7 @@ import {
   MAX_BEAMS,
   MAX_TEMP_ENTITIES,
 } from "../../client/session.ts";
-import { MAX_VISEDICTS } from "../../sim/engine_defs.ts";
+import { MAX_VISEDICTS } from "../../sim/limits.ts";
 import { clAllocDlight } from "../../client/slots.ts";
 import {
   pscriptBeamImpact,

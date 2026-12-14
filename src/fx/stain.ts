@@ -8,7 +8,7 @@
 import { Cvar } from "../console/cvar_registry.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { angleVectors, dotProduct } from "../sim/mathlib.ts";
-import type { Entity } from "../sim/engine_defs.ts";
+import type { Entity } from "../sim/entity_types.ts";
 import {
   type MNode,
   type Model,

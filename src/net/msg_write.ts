@@ -1,6 +1,6 @@
 /**
  * Wire-format message writing (`msgWrite*`), without allocations. Reading is in
- * `msg.ts`.
+ * `msg_read.ts`.
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
  *

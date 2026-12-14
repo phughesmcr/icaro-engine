@@ -36,8 +36,8 @@ await import("../../../src/render/world_surfaces.ts");
 
 const print = await import("../../../src/console/print.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
-const msgIo = await import("../../../src/net/msg_io.ts");
-const msgModule = await import("../../../src/net/msg.ts");
+const msgIo = await import("../../../src/net/msg_write.ts");
+const msgModule = await import("../../../src/net/msg_read.ts");
 const net = await import("../../../src/net/socket.ts");
 const net_framing = await import("../../../src/net/framing.ts");
 const net_loop = await import("../../../src/net/loopback.ts");
@@ -140,7 +140,7 @@ const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
   "../../../src/client/net/parse/message.ts"
 );
-const { LERP_FINISH } = await import("../../../src/sim/engine_defs.ts");
+const { LERP_FINISH } = await import("../../../src/sim/limits.ts");
 const { fogGetState, fogUpdate } = await import(
   "../../../src/render/frontend/fog.ts"
 );

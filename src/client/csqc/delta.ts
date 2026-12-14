@@ -41,11 +41,11 @@
 import { conPrintf } from "../../console/print.ts";
 import {
   entAlphaDecode,
-  type Entity,
   ENTSCALE_DEFAULT,
   MAX_EDICTS,
   MAX_MODELS,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
+import { type Entity } from "../../sim/entity_types.ts";
 import { angleVectors, vectorCopy } from "../../sim/mathlib.ts";
 import { mod_alias, type Model } from "../../sim/model/types.ts";
 import {

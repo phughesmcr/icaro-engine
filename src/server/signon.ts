@@ -10,13 +10,13 @@ import {
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import {
   MAX_DATAGRAM,
   MAX_MODELS,
   MAX_MSGLEN,
   MAX_SOUNDS,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   GAME_COOP,
   GAME_DEATHMATCH,

@@ -10,8 +10,8 @@ import {
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   YAW,
-} from "../../sim/engine_defs.ts";
-import { msgReadByte, msgReadCoord } from "../../net/msg.ts";
+} from "../../sim/limits.ts";
+import { msgReadByte, msgReadCoord } from "../../net/msg_read.ts";
 import { cmdAddCommand, cmdArgv } from "../../console/cmd.ts";
 import {
   cvarRegisterVariable,
@@ -30,7 +30,7 @@ import {
   vectorSubtract,
 } from "../../sim/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../../sim/mathlib.ts";
-import { rRefdef } from "../../render/frontend/refresh.ts";
+import { rRefdef } from "../../render/frontend/refdef.ts";
 import {
   cl,
   clEntities,

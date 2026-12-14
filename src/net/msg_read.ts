@@ -1,6 +1,6 @@
 /**
  * Wire-format message reading (`msgRead*`) from `msgState`. Writing is in
- * `msg_io.ts`.
+ * `msg_write.ts`.
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
  *

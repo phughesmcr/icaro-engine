@@ -35,8 +35,8 @@ import {
   MAX_SCOREBOARD,
   SOLID_BSP,
   STAT_TOTALMONSTERS,
-} from "../../sim/engine_defs.ts";
-import { STAT_TOTALSECRETS, VERSION } from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
+import { STAT_TOTALSECRETS, VERSION } from "../../sim/limits.ts";
 import {
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
@@ -125,9 +125,9 @@ import {
   CSIE_KEYUP,
   CSIE_MOUSEABS,
 } from "../../platform/key_codes.ts";
-import type { Entity } from "../../sim/engine_defs.ts";
+import type { Entity } from "../../sim/entity_types.ts";
 import { comBlockChecksum } from "../../util/mdfour.ts";
-import { msgWriteByte, msgWriteString } from "../../net/msg_io.ts";
+import { msgWriteByte, msgWriteString } from "../../net/msg_write.ts";
 import {
   clc_stringcmd,
   PROTOCOL_ICARO,

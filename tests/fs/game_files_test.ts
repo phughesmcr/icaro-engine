@@ -41,7 +41,7 @@ import {
 } from "../../src/fs/readers.ts";
 import { PakFileSystem } from "../../src/fs/virtual_fs.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
-import { comInit } from "../../src/host/engine_init.ts";
+import { comInit } from "../../src/host/content_check.ts";
 import { comInitArgv, comSetContent } from "../../src/console/args.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import { crcInit, crcProcessByte } from "../../src/util/crc.ts";

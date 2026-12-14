@@ -1,12 +1,16 @@
 // Origin: Ironwail Quake/sv_main.c
 // The stats QuakeC registers for clients.
 
-import { msgWriteByte, msgWriteLong, msgWriteString } from "../net/msg_io.ts";
+import {
+  msgWriteByte,
+  msgWriteLong,
+  msgWriteString,
+} from "../net/msg_write.ts";
 import {
   MAX_CL_BASE_STATS,
   MAX_CL_STATS,
   STAT_NONCLIENT,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   ev_entity,
   ev_ext_integer,

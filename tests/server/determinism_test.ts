@@ -20,7 +20,7 @@ import {
   sv_cheats,
 } from "../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
-import { memoryInit } from "../../src/console/memory_init.ts";
+import { memoryInit } from "../../src/console/flush_command.ts";
 import { edFindFunction, prInit } from "../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import {

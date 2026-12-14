@@ -31,7 +31,7 @@ sysSetErrorDisplay(sysBrowserErrorDisplay);
 const { cls } = await import("../../src/client/session.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
-const msgIo = await import("../../src/net/msg_io.ts");
+const msgIo = await import("../../src/net/msg_write.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../../src/games/shared/protocol.ts"
 );

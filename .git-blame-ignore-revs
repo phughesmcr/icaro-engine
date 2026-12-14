@@ -31,3 +31,6 @@ b8408e4cacf627306bde3f933ec036e153150103
 
 # Stage 3: the frame clock and host files move down, specifier rewrites
 eb472cc306da1a2257f2e9bf2b541c5edfa49bf6
+
+# Stage 3: the common and draw leftovers move, specifier rewrites
+f098e2e068df1fbf562fa6e66f1dede9dfe0fdd6

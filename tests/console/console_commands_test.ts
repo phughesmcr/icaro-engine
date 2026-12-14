@@ -32,7 +32,7 @@ import { qcvm } from "../../src/vm/progs_state.ts";
 import { K_F11 } from "../../src/platform/key_codes.ts";
 import { keybindings } from "../../src/console/keys/tables.ts";
 import { comAddGameDirectory } from "../../src/fs/game_files.ts";
-import { rRefdef, vpn } from "../../src/render/frontend/refresh.ts";
+import { rRefdef, vpn } from "../../src/render/frontend/refdef.ts";
 import { vectorCopy } from "../../src/sim/mathlib.ts";
 
 // hostInit runs once per process; the tests share this host and run in order

@@ -4,7 +4,7 @@
 import { sysError, sysFloatTime } from "../platform/sys.ts";
 import { szClear } from "../net/sizebuf.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
-import { msgWriteByte } from "../net/msg_io.ts";
+import { msgWriteByte } from "../net/msg_write.ts";
 import { svc_disconnect } from "../net/protocol/protocol_defs.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
 import { sprintf } from "../console/sprintf.ts";

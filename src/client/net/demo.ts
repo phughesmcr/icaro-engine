@@ -11,14 +11,14 @@ import {
   STAT_SECRETS,
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
 import { conPrintf } from "../../console/print.ts";
 import {
   msgWriteByte,
   msgWriteLong,
   msgWriteShort,
   msgWriteString,
-} from "../../net/msg_io.ts";
+} from "../../net/msg_write.ts";
 import { SizeBuf, szAlloc, szClear } from "../../net/sizebuf.ts";
 import { comDefaultExtension } from "../../fs/path.ts";
 import { cmdArgc, cmdArgv, cmdExecuteString } from "../../console/cmd.ts";

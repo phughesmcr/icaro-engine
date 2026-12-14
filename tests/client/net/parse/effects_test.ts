@@ -17,8 +17,8 @@ const { clParseStaticSound } = await import(
 const { cl } = await import("../../../../src/client/session.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
 const sizebuf = await import("../../../../src/net/sizebuf.ts");
-const msg = await import("../../../../src/net/msg.ts");
-const msgIo = await import("../../../../src/net/msg_io.ts");
+const msg = await import("../../../../src/net/msg_read.ts");
+const msgIo = await import("../../../../src/net/msg_write.ts");
 const print = await import("../../../../src/console/print.ts");
 const { TC_InitClMain } = await import(
   "../../../support/client_bind.ts"

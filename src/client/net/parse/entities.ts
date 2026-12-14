@@ -9,15 +9,14 @@ import {
 import {
   ENTALPHA_DEFAULT,
   entAlphaEncode,
-  Entity,
-  EntityState,
   ENTSCALE_DEFAULT,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
   MAX_EDICTS,
   MAX_MODELS,
-} from "../../../sim/engine_defs.ts";
+} from "../../../sim/limits.ts";
+import { Entity, EntityState } from "../../../sim/entity_types.ts";
 import { clLerpAddSnapshot } from "../../lerp.ts";
 import { conDPrintf, conPrintf, conWarning } from "../../../console/print.ts";
 import {
@@ -26,7 +25,7 @@ import {
   msgReadCoord,
   msgReadFloat,
   msgReadShort,
-} from "../../../net/msg.ts";
+} from "../../../net/msg_read.ts";
 import {
   B_ALPHA,
   B_LARGEFRAME,

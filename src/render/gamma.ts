@@ -16,7 +16,7 @@ import * as THREE from "three";
 import type { NodeMaterial } from "three/webgpu";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { gl_polyblend } from "./definitions.ts";
-import { r_waterwarp } from "./frontend/refresh.ts";
+import { r_waterwarp } from "./frontend/refdef.ts";
 import {
   type GammaUniforms,
   glCreateGammaMaterial,

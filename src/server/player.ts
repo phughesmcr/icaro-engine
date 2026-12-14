@@ -59,7 +59,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
-} from "../net/msg.ts";
+} from "../net/msg_read.ts";
 import {
   M_PI,
   vec3Origin,
@@ -68,7 +68,7 @@ import {
   vectorCopy,
   vectorMA,
 } from "../sim/mathlib.ts";
-import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/engine_defs.ts";
+import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import {
   pm_bunnyspeedcap,
   sv_accelerate,

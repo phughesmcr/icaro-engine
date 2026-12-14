@@ -67,7 +67,7 @@ import {
   SKIN_RGB,
 } from "../../../src/client/csqc/skin.ts";
 import { SIGNONS } from "../../../src/host/client_port.ts";
-import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { rRefdef } from "../../../src/render/frontend/refdef.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { comBlockChecksum } from "../../../src/util/mdfour.ts";
 import {
@@ -88,7 +88,7 @@ import {
   svcfte_cgamepacket,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import { clFte } from "../../../src/client/net/fte.ts";
-import { msgBeginReading, msgReadByte } from "../../../src/net/msg.ts";
+import { msgBeginReading, msgReadByte } from "../../../src/net/msg_read.ts";
 import { SizeBuf } from "../../../src/net/sizebuf.ts";
 import { ca_connected } from "../../../src/host/client_port.ts";
 import { clState } from "../../../src/client/client_state.ts";

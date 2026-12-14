@@ -17,8 +17,8 @@
  */
 import * as THREE from "three";
 import { conPrintf } from "../console/print.ts";
-import type { EntityCustomSkin } from "../sim/engine_defs.ts";
-import { imageFindExternal, imageLoadExternal } from "../sim/model/image.ts";
+import type { EntityCustomSkin } from "../sim/entity_types.ts";
+import { imageFindExternal, imageLoadExternal } from "../fs/image.ts";
 import { comFileExists } from "../fs/game_files.ts";
 import { d8to24table } from "../platform/vid_state.ts";
 import { buildPlayerSkin } from "./player_skin.ts";

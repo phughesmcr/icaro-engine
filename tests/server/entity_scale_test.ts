@@ -14,7 +14,7 @@ import { msgState } from "../../src/net/msg_state.ts";
 await import("../../src/render/world_surfaces.ts");
 
 const sizebuf = await import("../../src/net/sizebuf.ts");
-const msgIo = await import("../../src/net/msg_io.ts");
+const msgIo = await import("../../src/net/msg_write.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const { MAX_MSGLEN, EntityState } = await import(
   "../../src/games/quake/constants.ts"
@@ -41,7 +41,7 @@ const { cl, cls, clStaticEntities } = client;
 const { SIGNONS } = await import(
   "../../src/host/client_port.ts"
 );
-const engine_defs = await import("../../src/sim/engine_defs.ts");
+const engine_defs = await import("../../src/sim/entity_types.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
   "../../src/client/net/parse/message.ts"
 );

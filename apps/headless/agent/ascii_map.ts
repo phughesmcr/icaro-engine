@@ -5,7 +5,7 @@
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./limits.ts";
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
-import { SOLID_BSP, STEPSIZE, YAW } from "../../../src/sim/engine_defs.ts";
+import { SOLID_BSP, STEPSIZE, YAW } from "../../../src/sim/limits.ts";
 import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
 import { prGetString } from "../../../src/vm/progs.ts";

@@ -164,7 +164,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 // included (modLoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   await import("../../../src/fs/game_files.ts");
-  await import("../../../src/host/engine_init.ts");
+  await import("../../../src/host/content_check.ts");
   const model_mod = await import("../../../src/sim/model/load.ts");
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = glTexFilter.glFilterMin;

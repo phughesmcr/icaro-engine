@@ -47,7 +47,7 @@ import {
   cl_gun_z,
   r_waterwarp,
   rRefdef as _rRefdef,
-} from "../../render/frontend/refresh.ts";
+} from "../../render/frontend/refdef.ts";
 import { sStopAllSounds } from "../../audio/output.ts";
 import { cl, cls } from "../../client/session.ts";
 import { vRenderView, vUpdatePalette } from "../../client/view/view.ts";

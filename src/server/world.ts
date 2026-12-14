@@ -34,7 +34,7 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import { pr_checkextension } from "../vm/pr_builtins.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prEdictToProg, prProgToEdict } from "../vm/progs.ts";
