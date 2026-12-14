@@ -3,6 +3,8 @@
 import { assertEqual } from "../support/assert.ts";
 import { openSocket, useSockets } from "../support/net_sockets.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
+
+await import("../support/server_calls.ts");
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (hostPageHide, a web addition).
 

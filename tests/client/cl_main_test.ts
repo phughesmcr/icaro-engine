@@ -7,6 +7,8 @@ import { hostTiming } from "../../src/host/host_state.ts";
 import { clState } from "../../src/client/client_state.ts";
 import { msgState } from "../../src/net/msg_state.ts";
 
+await import("../support/server_calls.ts");
+
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const {
