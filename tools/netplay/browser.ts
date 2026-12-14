@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import type { Browser, Page } from "playwright";
+import type { Browser, ConnectOverCDPTransport, Page } from "playwright";
 
 import type { netplay_client_result_t } from "./client_child.ts";
 
@@ -90,7 +90,10 @@ interface page_state_t {
   icaro: { cmd(text: string): Promise<string> };
 }
 
-/** Counts the guest's data channel bytes, and animation frames in each page */
+/**
+ * Counts the guest's data channel bytes, and animation frames in each page,
+ * and keeps the two peers on this machine's loopback
+ */
 function probe() {
   const page = globalThis as unknown as page_state_t;
   const state = { up: 0, down: 0, raf: 0, peers: [] as RTCPeerConnection[] };
@@ -116,6 +119,33 @@ function probe() {
     state.peers.push(this);
     return channel;
   };
+
+  // Each peer reaches the other at 127.0.0.1, not at the candidate's LAN
+  // address or mDNS name: macOS can drop inbound UDP there for an unsigned
+  // app, as Playwright's Chromium is, and no pair then ever connects
+  const add = RTCPeerConnection.prototype.addIceCandidate as (
+    this: RTCPeerConnection,
+    candidate?: RTCIceCandidateInit | null,
+  ) => Promise<void>;
+  RTCPeerConnection.prototype.addIceCandidate = function (
+    this: RTCPeerConnection,
+    given?: RTCIceCandidateInit | null,
+  ) {
+    const candidate = given?.candidate?.replace(
+      // foundation component protocol priority, then the address
+      /^((?:\S+ ){4})\S+/,
+      "$1127.0.0.1",
+    );
+    return add.call(
+      this,
+      candidate === undefined ? given : {
+        candidate,
+        sdpMid: given!.sdpMid,
+        sdpMLineIndex: given!.sdpMLineIndex,
+        usernameFragment: given!.usernameFragment,
+      },
+    );
+  } as typeof RTCPeerConnection.prototype.addIceCandidate;
 
   const frame = () => {
     state.raf++;
@@ -480,10 +510,18 @@ async function startLobby() {
   return port;
 }
 
+/** A request of the DevTools protocol, as Playwright sends it */
+interface cdp_message_t {
+  id: number;
+  method: string;
+  sessionId?: string;
+}
+
 /**
  * A Chromium whose pages are hidden as a player's are. Playwright's launch
- * makes every page act focused, so a page it opens never reports hidden; its
- * connectOverCDP with noDefaults leaves a Chromium started here alone.
+ * makes every page act focused, so a page it opens never reports hidden;
+ * connectOverCDP with noDefaults leaves a Chromium started here alone, except
+ * that 1.66.0 turns focus emulation on anyway: hostTransport() drops that.
  */
 async function launchHostBrowser() {
   const { chromium } = await import("playwright");
@@ -526,9 +564,36 @@ async function launchHostBrowser() {
     }
     await sleep(100);
   }
-  const port = readFileSync(portFile, "utf8").split("\n")[0];
-  const options = { noDefaults: true };
-  return await chromium.connectOverCDP("http://" + HOST + ":" + port, options);
+  const [port, path] = readFileSync(portFile, "utf8").split("\n");
+  const transport = await hostTransport("ws://" + HOST + ":" + port + path);
+  return await chromium.connectOverCDP(transport, { noDefaults: true });
+}
+
+/**
+ * The DevTools socket with focus emulation left off: the request to turn it
+ * on is answered here and never sent, as turning it off again from another
+ * CDP session doesn't release it
+ */
+async function hostTransport(url: string): Promise<ConnectOverCDPTransport> {
+  const socket = new WebSocket(url);
+  await new Promise((opened, failed) => {
+    socket.onopen = opened;
+    socket.onerror = () => failed(new Error("no DevTools socket at " + url));
+  });
+  const transport: ConnectOverCDPTransport = {
+    send(message) {
+      const { id, method, sessionId } = message as cdp_message_t;
+      if (method === "Emulation.setFocusEmulationEnabled") {
+        const reply = { id, sessionId, result: {} };
+        queueMicrotask(() => transport.onmessage?.(reply));
+      } else socket.send(JSON.stringify(message));
+    },
+    close: () => socket.close(),
+  };
+  socket.onmessage = (event) =>
+    transport.onmessage?.(JSON.parse(event.data as string));
+  socket.onclose = () => transport.onclose?.();
+  return transport;
 }
 
 /**
@@ -604,10 +669,12 @@ async function run(seconds: number, hidden: number) {
   const guest = await openPage(guestBrowser, query, true, errors);
   const config = { profile: PROFILE, seed: SEED };
   await guest.evaluate(joinRoom, { code, ...config });
-  await guest.waitForFunction(signedOn, null, {
-    timeout: OPEN_TIMEOUT,
-    polling: 100,
-  });
+  // not waitForFunction: it takes an async predicate's promise for a yes
+  const deadline = Date.now() + OPEN_TIMEOUT;
+  while (await guest.evaluate(signedOn) === false) {
+    if (Date.now() > deadline) throw new Error("the guest didn't sign on");
+    await sleep(100);
+  }
   const applied = await guest.evaluate(fakeCvars);
   if (JSON.stringify(applied) !== JSON.stringify(PROFILE)) {
     throw new Error("the guest's lag is " + JSON.stringify(applied));
