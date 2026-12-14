@@ -282,6 +282,11 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
 
     await s.map(GD_BASE_MAPS.hub);
     await s.dev("guard", "devCheckWrite", "edit");
+    await assertRejects(
+      () => s.eval((load) => load("src/server/state.ts")),
+      /runs in the server Worker/,
+      "the page's server modules hold nothing",
+    );
     // a guest, as a hosted room has: active, on an open socket of another
     // driver than the player's
     await s.serverEval(async (load) => {
@@ -296,6 +301,11 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
       () => s.eval(() => 1),
       /eval refused: client 1 is not the loopback one/,
       "with a guest",
+    );
+    await assertRejects(
+      () => s.serverEval(() => 1),
+      /eval refused: client 1 is not the loopback one/,
+      "where the server runs",
     );
     assertJson(
       await s.dev("guard", "devWriteRefusal"),

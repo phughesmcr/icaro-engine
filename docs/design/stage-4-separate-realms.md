@@ -126,6 +126,21 @@ chooses among manifests, from `-game`'s `icaro-module.txt` as now. CSQC has its
 own builtins, so the page should need no more of `progs` than the
 `pr_checkextension` cvar [inferred]; PR 12b confirms it.
 
+As built (PR 12b's split): the page reads two things of `progs`, both now in
+the manifest's `progs`. CSQC's loader sorts a `csprogs.dat` by the header CRC
+(`prLoadClientProgs` reads `prProfile.headerCrc`), and `clLoadCSProgs` reads
+`pr_checkextension`. The server module's `progs` spreads the manifest's and adds
+the builtins. `prInit` still sets both from the server module, on the page too,
+so PR 11 has the page take them from the manifest when it drops `prInit`. The
+manifest's half of the commands is their names (`GameManifest.commands`,
+Quake's `give`). Both registrars add each one where `give` was, with
+`svAddGameCommands`: the console's is forwarded, and a client's runs the server
+module's handler (`GameModule.commands`), as before. Registration order is
+unchanged in every realm. The page and the headless host still take the server
+module until PR 11, so `client_registry.ts` keeps pairing each client half with
+it. It stops importing `registry.ts` with `registerGame` (stage 6 item 7), where
+compose pairs the halves.
+
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
 12b that member is two: `manifest`, and `server`, null on the page as `client`
@@ -447,6 +462,12 @@ halves inside one function, and `server/` may not import `host/`:
   `parse/stufftext_test`), and the page's halves of autosave and level stay
   with the headless host. The console's `kick` in the server realm names the
   host player, as the page's does (`svKickF` with no name, after #1219).
+- **10, `icaro_game`, as built.** Its 11 tests of the server's TypeScript
+  entity API (`trigger_ts_print`, handlers, physics, game messages) went to
+  `tests/server/entity_game_test.ts`, in the server realm: the centerprints
+  and game messages are checked as the bytes the peer was sent. Its 13 client
+  tests (menus, HUD, CSQC, the agent, config) run on the Worker with the
+  agent's entry.
 - **10, first part, as built.** 10 of PR 10's files run their server in the
   Worker (`headlessInit`'s `serverWorker`), with no probes: 7 of
   `tests/client/csqc/` (`delta`, `effects`, `entities`, `input`, `polygon`,
@@ -460,6 +481,13 @@ halves inside one function, and `server/` may not import `host/`:
   synthetic server), `parse/stufftext`, `console_commands`, `headless_client`,
   `headless_game_dirs`, `icaro_game` (and PR 7, for the agent), and
   `stub_client_game`, whose stub server half the Worker can't load.
+- **10, second part.** `headless_game_dirs` and `headless_client` run on the
+  Worker with the agent's entry (`apps/headless/agent/server_worker_entry.ts`):
+  the server's map and player count come from `localServer()`, `sv.time` from
+  the `time` probe, and progs.dat's CRC from a `serverInfo` probe (with the
+  csprogs.dat size and hash `csqc/program` needs). `icaro_game` has grown 11
+  tests of the server's TypeScript entity API, which go to the server realm
+  rather than to probes, in their own PR.
 - **10, on the dev entry, as built.** `console_commands`, `parse/stufftext`
   and `csqc/program` run their server in the Worker with PR 8's dev entry
   (`apps/headless/dev/server_worker_entry.ts`): its `eval` reads and writes

@@ -19,7 +19,6 @@ import { locInit } from "../../src/console/loc.ts";
 import {
   cbufExecute,
   cbufInit,
-  cmdAddCommand,
   cmdFindCommand,
   cmdInit,
 } from "../../src/console/cmd.ts";
@@ -76,8 +75,13 @@ const STUB_CRC = 0x5eb0;
 
 /** The stub game: no commands but one, no rooms, Quake's builtin numbers. */
 const stubGame = {
-  name: "stub",
-  protocolId: "stub",
+  manifest: {
+    name: "stub",
+    protocolId: "stub",
+    defaultCfg: null,
+    progs: { headerCrc: STUB_CRC, checkextensionCvar: null },
+    commands: ["stub_game"],
+  },
   progs: {
     headerCrc: STUB_CRC,
     // The engine's builtin table (server_builtins.ts, core), whose numbers are the
@@ -87,11 +91,8 @@ const stubGame = {
     checkextensionCvar: null,
   },
   assets: { playerModel: null, landSound: null, splashSound: null },
-  defaultCfg: null,
   roomRules: null,
-  initCommands() {
-    cmdAddCommand("stub_game", () => {});
-  },
+  commands: { stub_game: () => {} },
 };
 
 // The stub progs.dat's globals, after GlobalVars's last (SetChangeParms, 91)
@@ -274,7 +275,7 @@ Deno.test({
       serverState.game = stubGame;
       memoryInit();
       cbufInit();
-      cmdInit(stubGame.defaultCfg);
+      cmdInit(stubGame.manifest.defaultCfg);
       hostInitCommands(stubGame);
       modSetLoadClientAssets(false);
       svs.maxclients = 1;
@@ -300,7 +301,7 @@ Deno.test({
       assert(clientHostState.host === null, "a ClientHost is installed");
       assert(
         cmdFindCommand("stub_game") !== null,
-        "Host_InitCommands didn't call the stub's initCommands",
+        "Host_InitCommands didn't register the stub's command",
       );
 
       const map = GD_BASE_MAPS.hub;
