@@ -306,7 +306,7 @@ Gaps, and the PR that closes each:
 - **Room pause:** the baseline never pauses (`tools/netplay/scenarios/`). PR 5
   first adds a pause scenario and measures it on the old code.
 
-PR 11's latency bar (proposed; with the owner), on the desktop and the phone PR 1 measures: the
+PR 11's latency bar ([decision 14](#owner-decisions)), on the desktop and the phone PR 1 measures: the
 Worker's p95 time from move to reply is at most the in-thread server's plus one
 page frame plus 2 ms, and its p95 page frame time is no higher. If it misses,
 PR 11 waits and the owner decides.
@@ -383,7 +383,7 @@ the one after.
 
 ## Owner decisions
 
-1–12 were settled on 2026-12-13. 13 is open.
+All but 13, which is open, are settled: 1–12 on 2026-12-13, 14 since.
 
 | # | Question | Decision |
 | --- | --- | --- |
@@ -400,3 +400,4 @@ the one after.
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
 | 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves. Stage 3 tags each `host/commands/` file. |
 | 13 | **Open.** How the page stops loading the games' server halves | **Recommended:** split each game into a manifest and a server module (PR 12b). The alternative is to wait for stage 6's `registerGame` and have PR 13 exempt `games/*/game`, which leaves server code in the page's realm until stage 6. |
+| 14 | PR 11's [latency bar](#proving-the-gate) | Accepted as proposed. |
