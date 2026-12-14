@@ -95,12 +95,17 @@ async function roomTicks() {
   assert(await comEnsureFile("maps/" + map + ".bsp"), "no " + map);
   // before the sv.active check: the command buffer and the net
   let ran = 0;
-  cmdAddCommand("room_probe", () => ran++);
+  let netAtCommand = null;
+  cmdAddCommand("room_probe", () => {
+    ran++;
+    netAtCommand = netState.netTime;
+  });
   cbufAddText("room_probe\n");
   netState.netTime = -1;
   assert(Room_RunFrame(undefined, 0.1) === false, "the frame failed");
   assertEqual(ran, 1, "no server: the command buffer");
   assert(netState.netTime >= 0, "no server: the net wasn't polled");
+  assertEqual(netAtCommand, -1, "the command buffer runs before the net");
 
   svSpawnServer(map);
 

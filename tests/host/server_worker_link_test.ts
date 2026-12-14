@@ -86,6 +86,26 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
     try {
       assertEqual(await runFrames(worker, 8), 8, "answering");
 
+      // a step waits for the tick the frames posted
+      worker.answer = false;
+      await runFrames(worker, 1);
+      await nextTask();
+      const answering = worker.port.onmessage;
+      const sent: boolean[] = [];
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "tick") sent.push(data.step);
+      };
+      const stepped = headlessServerWorker().step(0.1);
+      await nextTask();
+      assertEqual(sent.length, 0, "a tick is still out");
+      worker.port.postMessage({ t: "tock" });
+      await nextTask();
+      await nextTask();
+      assertEqual(sent.join(), "true", "then the step's own");
+      worker.port.postMessage({ t: "tock" });
+      await stepped;
+      worker.port.onmessage = answering;
+
       // a map load there may take far longer
       worker.answer = false;
       worker.port.postMessage({ t: "loading", name: "e1m1" });
