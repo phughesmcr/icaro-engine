@@ -681,9 +681,9 @@ function sUpdateAmbientSounds(): void {
   );
   if (ambient_level.value === 0) {
     // Clear all ambient channels. The C mixer skips a channel without sfx;
-    // here the looping Web Audio source has to be stopped as well, or it
+    // here the looping voice has to be stopped as well, or it
     // keeps playing at its last gain. master_vol is kept, as in C, so the
-    // fade carries on from it, and the loop below restarts the source.
+    // fade carries on from it, and the loop below restarts the voice.
     for (let i = 0; i < NUM_AMBIENTS; i++) {
       channels[i].sfx = null;
       sStopVoice(channels[i]);
