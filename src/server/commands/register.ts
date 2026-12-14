@@ -153,8 +153,9 @@ function svSayTeamCmdF(ctx: CmdExecutionContext): void {
 }
 
 /**
- * The console kicks from the running server, as "Console", a dedicated
- * server's name for it; with no server running it is forwarded.
+ * The console kicks from the running server, under the host player's name
+ * (the client on this server's local connection) or, on a dedicated server,
+ * as "Console" (svKickF); with no server running it is forwarded.
  * @see WinQuake/host_cmd.c Host_Kick_f
  */
 function svKickCmdF(ctx: CmdExecutionContext): void {
@@ -162,5 +163,5 @@ function svKickCmdF(ctx: CmdExecutionContext): void {
     cmdForwardToServer();
     return;
   }
-  svKickF(ctx, "Console");
+  svKickF(ctx, null);
 }

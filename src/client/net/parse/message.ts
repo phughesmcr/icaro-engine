@@ -1,5 +1,5 @@
-// Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/common.c; Ironwail Quake/gl_rmisc.c; Quakespasm-Spiked Quake/cl_parse.c
-// The message loop, the protocol readers, svc_serverinfo and its precaches.
+// Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/gl_rmisc.c; Quakespasm-Spiked Quake/cl_parse.c
+// The message loop, Icaro's reader, svc_serverinfo and its precaches.
 
 import { clResetEntEffects } from "../../slots.ts";
 import { MAX_MODELS, MAX_SCOREBOARD, MAX_SOUNDS } from "../../../sim/limits.ts";
@@ -13,16 +13,8 @@ import {
 import { msgWriteByte } from "../../../net/msg_write.ts";
 import { szClear } from "../../../net/sizebuf.ts";
 import {
-  MSG_ANGLE_16,
   MSG_ANGLE_8,
-  MSG_ANGLE_FLOAT,
-  MSG_COORD_16,
-  MSG_COORD_24,
-  MSG_COORD_FLOAT,
-  MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
-  type MsgAngleMode,
-  type MsgCoordMode,
   msgState,
 } from "../../../net/msg_state.ts";
 import { comEnsureFile, comFindFile } from "../../../fs/game_files.ts";
@@ -55,7 +47,6 @@ import {
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
   svc_achievement,
-  svc_bf,
   svc_cdtrack,
   svc_centerprint,
   svc_chokecount,
@@ -65,7 +56,6 @@ import {
   svc_deltapacketentities,
   svc_disconnect,
   svc_finale,
-  svc_fog,
   svc_foundsecret,
   svc_icaro_ext,
   svc_icaro_teleport,
@@ -86,7 +76,6 @@ import {
   svc_setpause,
   svc_setview,
   svc_signonnum,
-  svc_skybox,
   svc_sound,
   svc_spawnbaseline,
   svc_spawnbaseline2,
@@ -104,21 +93,11 @@ import {
   svc_updatestat,
   svc_version,
   svcdp_csqcentities,
-  svcdp_hidepic,
   svcdp_pointparticles,
   svcdp_pointparticles1,
   svcdp_precache,
-  svcdp_showpic,
   svcdp_trailparticles,
-  svcdp_updatestatbyte,
   svcfte_cgamepacket,
-  svcfte_setangledelta,
-  svcfte_spawnbaseline2,
-  svcfte_spawnstatic2,
-  svcfte_updateentities,
-  svcfte_updatestatfloat,
-  svcfte_updatestatstring,
-  svcfte_voicechat,
 } from "../../../net/protocol/protocol_defs.ts";
 import { cl, clEntities, cls, Scoreboard } from "../../session.ts";
 import { modForName } from "../../../sim/model/load.ts";
@@ -152,27 +131,20 @@ import { clKeepaliveMessage, clParseIcaroHello } from "./signon.ts";
 import { clNehahra } from "./entities.ts";
 import { clParseSvcMoveack, clSetMoveack } from "./clientdata.ts";
 import {
-  clParseFastUpdate,
-  clParseFastUpdateFitz,
   clParseIllegible,
   clParseSvcAchievement,
-  clParseSvcBf,
   clParseSvcCdtrack,
   clParseSvcCenterprint,
   clParseSvcChokecount,
-  clParseSvcClientdata,
   clParseSvcClientdataIcaro,
   clParseSvcCutscene,
   clParseSvcDamage,
   clParseSvcDeltapacketentities,
   clParseSvcDisconnect,
-  clParseSvcdpHidepic,
   clParseSvcdpPointparticles,
   clParseSvcdpPrecache,
-  clParseSvcdpShowpic,
   clParseSvcdpTrailparticles,
   clParseSvcFinale,
-  clParseSvcFog,
   clParseSvcFoundsecret,
   clParseSvcIcaroExt,
   clParseSvcIcaroTeleport,
@@ -191,7 +163,6 @@ import {
   clParseSvcSetpause,
   clParseSvcSetview,
   clParseSvcSignonnum,
-  clParseSvcSkybox,
   clParseSvcSound,
   clParseSvcSpawnbaseline,
   clParseSvcSpawnbaseline2,
@@ -211,20 +182,11 @@ import {
   clParseSvcVersionIcaro,
 } from "./svc.ts";
 import {
-  clParseSvcdpCsqcentities,
   clParseSvcdpCsqcentitiesSized,
-  clParseSvcdpUpdatestatbyte,
   clParseSvcfteCgamepacket,
-  clParseSvcfteSetangledelta,
-  clParseSvcfteSpawnbaseline2,
-  clParseSvcfteSpawnstatic2,
-  clParseSvcfteUpdateentities,
-  clParseSvcfteUpdatestatfloat,
-  clParseSvcfteUpdatestatstring,
-  clParseSvcfteVoicechat,
-  clParseSvcTimeFte,
-  clParseSvcUpdatestatFte,
 } from "./fte_dp.ts";
+import { clDemoReaders } from "../../demo/readers.ts";
+import { clBuildHandlers, type ClReader, type SvcHandler } from "./reader.ts";
 
 /** @see WinQuake/cl_parse.c svc_strings */
 export const svcStrings = [
@@ -346,14 +308,22 @@ export function clParseServerInfo(): void {
   // Deviation (QuakeSpasm/Ironwail): id's C prints and returns at each of
   // the failure checks below, leaving the client half-connected with no
   // world. hostError drops back to the console instead.
-  // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
-  // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
+  // Fitz/Ironwail accept several protocols. Icaro reads its own
+  // PROTOCOL_ICARO (protocol.ts) from a server, and 15, 666 and 999 only
+  // in a demo (clStreamReader)
   let i = msgReadLong();
   // from Quakespasm-Spiked: an FTE server, and a demo of one, names its
   // protocol extensions first (fte.ts). Masks with bits it doesn't read
   // either are refused, since each changes the stream.
   fteReset();
   while (i === PROTOCOL_FTE_PEXT1 || i === PROTOCOL_FTE_PEXT2) {
+    // Not in QSS: a server's stream is PROTOCOL_ICARO alone, so only a demo
+    // of an FTE server names extensions (clStreamReader)
+    if (cls.demoplayback !== true) {
+      clientHostCalls.hostError(
+        "Server returned FTE protocol extensions, which only a demo may have",
+      );
+    }
     const first = i === PROTOCOL_FTE_PEXT1;
     const mask = msgReadLong();
     if ((mask & ~(first ? PEXT1_ACCEPTED : PEXT2_ACCEPTED)) !== 0) {
@@ -368,10 +338,10 @@ export function clParseServerInfo(): void {
     i = msgReadLong();
   }
   const pext2 = clFte.pext2;
-  const reader = clFindReader(i);
+  const reader = clStreamReader(i);
   if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     clientHostCalls.hostError(
-      "Server returned version " + i + ", not " + CL_SUPPORTED_PROTOCOLS,
+      "Server returned version " + i + ", not " + clStreamProtocols(),
     );
   }
 
@@ -577,7 +547,9 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
 
 function clParseSvcVersion(_cmd: number) {
   const i = msgReadLong();
-  // Ironwail: accept any supported protocol and switch to it
+  // Ironwail: accept any supported protocol and switch to it. Only a demo
+  // gets here: a server's stream is on Icaro's reader, whose svc_version
+  // names 1015 alone (clParseSvcVersionIcaro, clStreamReader)
   if (clSetProtocol(i, clProtocolflags, clFte.pext2) === false) {
     clientHostCalls.hostError(
       "CL_ParseServerMessage: Server is protocol " + i + " instead of " +
@@ -589,28 +561,6 @@ function clParseSvcVersion(_cmd: number) {
 function clParseSvcServerinfo(_cmd: number) {
   clParseServerInfo();
   vid.recalcRefdef = true; // leave intermission full screen
-}
-
-/** An svc handler; it takes the command byte */
-type SvcHandler = (cmd: number) => void;
-
-/**
- * A reader's handler table: 256 entries, one per command byte. `entries` is
- * a list of [svc, handler] pairs; other numbers below 128 are illegible, and
- * 128 to 255 go to `fastupdate`.
- */
-function clBuildHandlers(
-  entries: [number, SvcHandler][],
-  fastupdate: SvcHandler,
-): SvcHandler[] {
-  const handlers: SvcHandler[] = new Array(256).fill(clParseIllegible);
-  for (let i = 128; i < 256; i++) {
-    handlers[i] = fastupdate;
-  }
-  for (let i = 0; i < entries.length; i++) {
-    handlers[entries[i][0]] = entries[i][1];
-  }
-  return handlers;
 }
 
 /**
@@ -654,67 +604,11 @@ function clSharedHandlers(): [number, SvcHandler][] {
   ];
 }
 
-/**
- * Ironwail's coordinate and angle modes from the protocol flags (common.c
- * MSG_ReadCoord and MSG_ReadAngle), in its order of precedence. With no
- * flags (protocols 15 and 666): short coordinates and byte angles.
- */
-function clSetCoordModesFromFlags(flags: number) {
-  let coordmode: MsgCoordMode = MSG_COORD_16;
-  if ((flags & PRFL_FLOATCOORD) !== 0) {
-    coordmode = MSG_COORD_FLOAT;
-  } else if ((flags & PRFL_INT32COORD) !== 0) {
-    coordmode = MSG_COORD_INT32_16;
-  } else if ((flags & PRFL_24BITCOORD) !== 0) {
-    coordmode = MSG_COORD_24;
-  }
-  let anglemode: MsgAngleMode = MSG_ANGLE_8;
-  if ((flags & PRFL_FLOATANGLE) !== 0) {
-    anglemode = MSG_ANGLE_FLOAT;
-  } else if ((flags & PRFL_SHORTANGLE) !== 0) {
-    anglemode = MSG_ANGLE_16;
-  }
-  msgState.msgCoordMode = coordmode;
-  msgState.msgAngleMode = anglemode;
-}
-
 /** PROTOCOL_ICARO: int32 eighths and byte angles (protocol.ts) */
 function clSetCoordModesIcaro(_flags: number) {
   msgState.msgCoordMode = MSG_COORD_INT32_8;
   msgState.msgAngleMode = MSG_ANGLE_8;
 }
-
-function clFteHandlers(): [number, SvcHandler][] {
-  return [
-    ...clNetQuakeHandlers(),
-    [svc_time, clParseSvcTimeFte],
-    [svc_updatestat, clParseSvcUpdatestatFte],
-    [svcdp_updatestatbyte, clParseSvcdpUpdatestatbyte],
-    [svcfte_updatestatfloat, clParseSvcfteUpdatestatfloat],
-    [svcfte_updatestatstring, clParseSvcfteUpdatestatstring],
-    [svcfte_spawnstatic2, clParseSvcfteSpawnstatic2],
-    [svcfte_spawnbaseline2, clParseSvcfteSpawnbaseline2],
-    [svcfte_updateentities, clParseSvcfteUpdateentities],
-    [svcfte_setangledelta, clParseSvcfteSetangledelta],
-    [svcfte_voicechat, clParseSvcfteVoicechat],
-    [svcdp_csqcentities, clParseSvcdpCsqcentities],
-    [svcfte_cgamepacket, clParseSvcfteCgamepacket],
-  ];
-}
-
-// A protocol reader (docs/design/protocol-design.md, "Client dispatch"): the
-// protocol number, the function that sets the coordinate and angle modes
-// from the protocol flags, and the handler table. Not in C, where one switch
-// in clParseServerMessage tests cl.protocol inside the shared parsers.
-
-/** A protocol reader */
-type ClReader = {
-  protocol: number;
-  setmodes: (flags: number) => void;
-  handlers: SvcHandler[];
-  /** The table for a stream with FTE2 extensions; absent: none are read */
-  fteHandlers?: SvcHandler[];
-};
 
 // FitzQuake 666 and RMQ 999 (Ironwail's demos and servers), read only: id's
 // layouts plus FitzQuake's svcs 37 and 40 to 44 and its wider fast updates.
@@ -724,64 +618,10 @@ type ClReader = {
 // illegible.
 
 /** What protocols 15, 666 and 999 read alike */
-function clNetQuakeHandlers(): [number, SvcHandler][] {
-  return [
-    ...clSharedHandlers(),
-    [svc_clientdata, clParseSvcClientdata],
-    [svc_spawnbaseline, clParseSvcSpawnbaseline],
-    [svc_spawnstatic, clParseSvcSpawnstatic],
-    [svc_spawnstaticsound, clParseSvcSpawnstaticsound],
-    [svcdp_showpic, clParseSvcdpShowpic],
-    [svcdp_hidepic, clParseSvcdpHidepic],
-    [svcdp_precache, clParseSvcdpPrecache],
-    [svcdp_pointparticles, clParseSvcdpPointparticles],
-    [svcdp_pointparticles1, clParseSvcdpPointparticles],
-    [svcdp_trailparticles, clParseSvcdpTrailparticles],
-    [svc_skybox, clParseSvcSkybox],
-    [svc_bf, clParseSvcBf],
-    [svc_fog, clParseSvcFog],
-    [svc_spawnbaseline2, clParseSvcSpawnbaseline2],
-    [svc_spawnstatic2, clParseSvcSpawnstatic2],
-    [svc_spawnstaticsound2, clParseSvcSpawnstaticsound2],
-  ];
-}
-
-/**
- * NetQuake 15 (id's demos): id's layouts, short coordinates, and the svcs of
- * the later engines above. It has none of Icaro's own svcs, which a protocol
- * 15 stream never holds.
- */
-const clReaderNetquake: ClReader = {
-  protocol: PROTOCOL_VERSION,
-  setmodes: clSetCoordModesFromFlags,
-  handlers: clBuildHandlers(clNetQuakeHandlers(), clParseFastUpdate),
-  fteHandlers: clBuildHandlers(clFteHandlers(), clParseFastUpdate),
-};
-
-const clHandlersFitz = clBuildHandlers(
-  clNetQuakeHandlers(),
-  clParseFastUpdateFitz,
+// The readers for the protocols only a demo carries (demo/readers.ts)
+const [clReaderNetquake, clReaderFitzquake, clReaderRmq] = clDemoReaders(
+  clSharedHandlers(),
 );
-const clHandlersFitzFte = clBuildHandlers(
-  clFteHandlers(),
-  clParseFastUpdateFitz,
-);
-
-/** PROTOCOL_FITZQUAKE (666): short coordinates and byte angles, no flags */
-const clReaderFitzquake: ClReader = {
-  protocol: PROTOCOL_FITZQUAKE,
-  setmodes: clSetCoordModesFromFlags,
-  handlers: clHandlersFitz,
-  fteHandlers: clHandlersFitzFte,
-};
-
-/** PROTOCOL_RMQ (999): FitzQuake's messages with svc_serverinfo's PRFL_* */
-const clReaderRmq: ClReader = {
-  protocol: PROTOCOL_RMQ,
-  setmodes: clSetCoordModesFromFlags,
-  handlers: clHandlersFitz,
-  fteHandlers: clHandlersFitzFte,
-};
 
 /**
  * PROTOCOL_ICARO (protocol.ts): id's svcs and layouts, for QuakeC that writes
@@ -821,7 +661,7 @@ const clReaderIcaro: ClReader = {
   ], clParseIllegible),
 };
 
-/** The protocols clFindReader knows, for error messages */
+/** The protocols clFindReader knows, for a demo's error messages */
 const CL_SUPPORTED_PROTOCOLS = PROTOCOL_VERSION + ", " + PROTOCOL_FITZQUAKE +
   ", " + PROTOCOL_RMQ + " or " + PROTOCOL_ICARO;
 
@@ -850,6 +690,26 @@ function clFindReader(protocol: number): ClReader | null {
     default:
       return null;
   }
+}
+
+/**
+ * The reader for the protocol a stream's svc_serverinfo names, or null. A
+ * server's stream carries only PROTOCOL_ICARO: the readers for NetQuake's 15
+ * and FitzQuake's 666 and 999 are for demos, so id's attract demos and old
+ * recordings still play (docs/design/stage-5-pmove-protocol.md, Old demos,
+ * playback only). Deviation: QuakeSpasm and Ironwail take their protocols
+ * from a server too.
+ */
+function clStreamReader(protocol: number): ClReader | null {
+  if (protocol !== PROTOCOL_ICARO && cls.demoplayback !== true) return null;
+  return clFindReader(protocol);
+}
+
+/** The protocols clStreamReader takes on this stream, for error messages */
+function clStreamProtocols(): string {
+  return cls.demoplayback === true ?
+    CL_SUPPORTED_PROTOCOLS :
+    String(PROTOCOL_ICARO);
 }
 
 // The reader in use. Icaro's until a server says otherwise, as the server
