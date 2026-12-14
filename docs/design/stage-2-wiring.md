@@ -105,8 +105,9 @@ the intro calls `productsGet` before the engine chunk, and so any
 
 ## Inventory
 
-`net/net_main` has since been split (stage 3): its members are listed under the
-module that now defines them, and its registration under `net/dial`.
+`net/net_main` has since been split (stage 3). Where a table says which module
+provides a member or reads state, it names the new one; the count of
+registrations lists `net_main` as it was.
 
 Counted with a TypeScript-AST pass over `src/` and `apps/`, tests excluded.
 The `rg` command below reproduces the first set.
@@ -121,7 +122,7 @@ rg -n '^(input|net|storage|hostHidden|audio)RegisterPort\(' src
 | --- | --- | --- |
 | input | 18 | `audio/output`, `client/{cl_main,input,session}`, `client/view/view`, `client/csqc/{cl_csqc,input}`, `console/{args,cmd,console,cvar}`, `console/keys/keys`, `host/local_server`, `server/{host_cmd,host_frame}`, `sim/pmove`, `ui/gl_screen`, `ui/menu/dispatch` |
 | storage | 6 | `console/{cmd,console,cvar}`, `console/keys/keys`, `fs/game_files`, `server/host_frame` |
-| net | 5 | `client/net/reconnect`, `console/keys/keys`, `net/{dial,socket}`, `ui/menu/join` |
+| net | 5 | `client/net/reconnect`, `console/keys/keys`, `net/{net_main (since split),socket}`, `ui/menu/join` |
 | host hidden | 4 | `console/console`, `host/server_defs`, `net/msg`, `render/dynamic_resolution` |
 | audio | 2 | `audio/output`, `fs/game_files` |
 
