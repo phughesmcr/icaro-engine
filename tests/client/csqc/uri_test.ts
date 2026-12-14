@@ -6,7 +6,11 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
-import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import {
+  headlessInit,
+  headlessMap,
+  headlessServerWorker,
+} from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
@@ -46,8 +50,11 @@ import {
 import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) =>
-  headlessInit(contentGame, { pak, menuPorts: null })
+  headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
 if (cmdExists("csqc_uri_allow") === false) {

@@ -6,7 +6,11 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
-import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import {
+  headlessInit,
+  headlessMap,
+  headlessServerWorker,
+} from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
@@ -26,7 +30,12 @@ import {
   csqcViewBeginFrame,
   csqcViewEndFrame,
 } from "../../../src/client/csqc/view.ts";
-import { cl, cls, clVisedicts } from "../../../src/client/session.ts";
+import {
+  cl,
+  clEntities,
+  cls,
+  clVisedicts,
+} from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
@@ -36,7 +45,6 @@ import {
   LERP_EXPLICIT,
 } from "../../../src/sim/limits.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
-import { sv } from "../../../src/server/state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   ev_float,
@@ -64,8 +72,11 @@ import {
 } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) =>
-  headlessInit(contentGame, { pak, menuPorts: null })
+  headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
 // builtin numbers, as the program binds them
@@ -321,7 +332,7 @@ Deno.test("csqc world: findbox chains the edicts whose boxes touch it, through .
 
 Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the program's edicts", () =>
   withProgram(() => {
-    const start = Float32Array.from(sv.edicts[1].v.origin);
+    const start = Float32Array.from(clEntities[cl.viewentity].origin);
     const at = (x) => ({ v: [start[0] + x, start[1], start[2]] });
     assertEqual(bi(N.pointcontents, at(0)).f, -1, "the map is open here");
 
@@ -371,7 +382,7 @@ Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the prog
 
 Deno.test("csqc world: touchtriggers runs the touch of the trigger the entity is in", () =>
   withProgram(({ touches, touched }) => {
-    const start = sv.edicts[1].v.origin;
+    const start = clEntities[cl.viewentity].origin;
     const trigger = spawn();
     trigger.v.solid = 1; // SOLID_TRIGGER
     trigger.v.touch = touched;
@@ -581,7 +592,7 @@ Deno.test(UNLOAD_TEST, async () => {
   const registry = new FinalizationRegistry(() => freed = true);
   (() => {
     load();
-    const start = Float32Array.from(sv.edicts[1].v.origin);
+    const start = Float32Array.from(clEntities[cl.viewentity].origin);
     for (let k = 0; k < 4; k++) {
       const e = spawn();
       bi(N.setsize, ref(e), { v: [-4, -4, -4] }, { v: [4, 4, 4] });

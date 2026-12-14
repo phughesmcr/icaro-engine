@@ -446,6 +446,19 @@ halves inside one function, and `server/` may not import `host/`:
   `parse/stufftext_test`), and the page's halves of autosave and level stay
   with the headless host. The console's `kick` in the server realm names the
   host player, as the page's does (`svKickF` with no name, after #1219).
+- **10, first part, as built.** 10 of PR 10's files run their server in the
+  Worker (`headlessInit`'s `serverWorker`), with no probes: 7 of
+  `tests/client/csqc/` (`delta`, `effects`, `entities`, `input`, `polygon`,
+  `skeleton`, `uri`), `client/net/stufftext_trust`, `client/net/parse/message`
+  (its fuzz client) and `apps/headless/tests/headless_record`. Each asserts at
+  boot that its Worker started and stops it on `unload`. Frames that wait for
+  the server yield a task (`tests/support/worker_frames.ts`), and a signon
+  wait after a level change first waits for the new level's `spawnCount`. The
+  rest wait for probes ([survey](#tests); notes in the PR): `csqc/program`
+  (two `sv.csprogs*` reads, a virtual csprogs.dat the Worker can't see, and a
+  synthetic server), `parse/stufftext`, `console_commands`, `headless_client`,
+  `headless_game_dirs`, `icaro_game` (and PR 7, for the agent), and
+  `stub_client_game`, whose stub server half the Worker can't load.
 
 ### `host_serverworker`
 
