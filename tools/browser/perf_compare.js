@@ -108,7 +108,6 @@ function summary(runs) {
       pick((r) => r.workerHeap?.afterRun?.backingStorageMB),
     ),
     hideLanded: `${hide.filter((h) => h.landed).length}/${hide.length}`,
-    hideReal: hide.some((h) => h.real),
     hideMetaMs: median(hide.map((h) => h.metaMs)),
     hideInEventMs: median(hide.map((h) => h.inEventMs)),
     closeLanded: `${close.filter((c) => c.landed).length}/${close.length}`,
@@ -157,7 +156,7 @@ for (const [config, byServer] of configs) {
         `${show(s.rttMedian)} / ${show(s.rttP95)} (${s.rttSamples}${rttNote})`,
         `${show(s.pageHeapLoad)} / ${show(s.pageHeapRun)}`,
         `${show(s.workerHeapLoad)} / ${show(s.workerHeapRun)}`,
-        `${s.hideLanded}${s.hideReal ? "" : " (dispatched)"}, ` +
+        `${s.hideLanded}, ` +
         `${show(s.hideMetaMs)} (${show(s.hideInEventMs)})`,
         `${s.closeLanded} (${show(s.closeInEventMs)})`,
       ],

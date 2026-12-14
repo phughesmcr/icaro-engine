@@ -442,24 +442,19 @@ function fakeHide(state) {
 
 /**
  * Hides the page, waits up to 5 s for the autosave record, then shows the page
- * again. Returns { real, landed (slot and record written), inEventMs (the
- * engine's listeners: the synchronous part), slotMs and metaMs (from the
- * event to each write) }.
+ * again. Returns { hidden (the event reached the probe), landed (slot and
+ * record written), inEventMs (the engine's listeners: the synchronous part),
+ * slotMs and metaMs (from the event to each write) }.
  *
- * On a phone (`device`) a new tab comes to the front, as when the player
- * switches tabs: a real hide, so the page stops drawing frames (`real`
- * true). Playwright's desktop Chromium keeps every page visible (minimizing
- * the window and switching tabs over CDP both leave visibilityState
- * "visible"), so there visibilityState is overridden and visibilitychange
- * dispatched: the engine's code runs as on a hide, but frames keep coming.
+ * Under Playwright no page ever becomes hidden: minimizing the desktop window,
+ * switching tabs over CDP, and on a phone a new tab or the Home key all leave
+ * visibilityState "visible". So visibilityState is overridden and
+ * visibilitychange dispatched: the engine runs its hide code, but frames keep
+ * coming, where a real hide stops them.
  */
-export async function hideAutosave(page, context, device) {
+export async function hideAutosave(page) {
   await page.evaluate(armAutosaveProbe, KEYS);
-  let other = null;
-  if (device) {
-    other = await context.newPage();
-    await other.bringToFront();
-  } else await page.evaluate(fakeHide, "hidden");
+  await page.evaluate(fakeHide, "hidden");
   try {
     const start = Date.now();
     let p = null;
@@ -469,16 +464,12 @@ export async function hideAutosave(page, context, device) {
       await new Promise((r) => setTimeout(r, 50));
     }
     return {
-      real: device,
       hidden: p.hiddenAt !== null,
       landed: p.slotAt !== null && p.metaAt !== null,
       ...relative(p),
     };
   } finally {
-    if (other !== null) {
-      await other.close();
-      await page.bringToFront();
-    } else await page.evaluate(fakeHide, "visible");
+    await page.evaluate(fakeHide, "visible");
   }
 }
 
