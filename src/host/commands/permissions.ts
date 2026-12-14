@@ -1,9 +1,9 @@
-// Origin: WinQuake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; WinQuake/host.c
 // Server. Who may run a cheat, and who is a guest.
 
 import { Cvar } from "../../console/cvar_registry.ts";
 import type { Client } from "../../server/state.ts";
-import { netIsLocalServerSocket } from "../../net/net_main.ts";
+import { netIsLocalServerSocket } from "../../net/transports.ts";
 import { svClientPrintf } from "../../server/messages.ts";
 import { prGlobalStruct } from "../../vm/progs_state.ts";
 import type { CmdExecutionContext } from "../../console/cmd_state.ts";
