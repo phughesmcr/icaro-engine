@@ -1,8 +1,10 @@
 // A client program (csprogs.dat) on the page with the server in a module
 // Worker (apps/web/src/server_worker.ts): a custom stat and a CSQC entity
-// reach it, and the view* commands reach the server's viewthing. The server
-// program is synthetic (synthetic_progs.ts), since the base's QuakeC has none
-// of these, and hostInit runs once per process, so this is its own file.
+// reach it, and the view* commands reach the server's viewthing; serverflags
+// also outlast a level change. The server program is synthetic
+// (synthetic_progs.ts), since the base's QuakeC has none of these and
+// LibreQuake's restores serverflags itself, and hostInit runs once per
+// process, so this is its own file.
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import {
@@ -12,7 +14,8 @@ import {
   headlessServerWorker,
 } from "../../headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
-import { cl } from "../../../src/client/session.ts";
+import { cl, cls } from "../../../src/client/session.ts";
+import { SIGNONS } from "../../../src/host/client_port.ts";
 import { clLoadCSProgsFrom } from "../../../src/client/csqc/program.ts";
 import { comLoadFile } from "../../../src/fs/game_files.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
@@ -45,9 +48,12 @@ import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 
 // progdefs.h globalvars_t and entvars_t offsets
 const SELF = 28;
+const SERVERFLAGS = 38;
+const CLIENT_KILL = 86;
 const FIRST_SYSTEM_FUNC = 82; // main .. SetChangeParms, the last at 91
 const PUT_CLIENT_IN_SERVER = 88;
 const CLASSNAME = 28;
+const HEALTH = 48;
 // the fields this program adds after entvars_t
 const SEND_ENTITY = 105;
 const SEND_FLAGS = 106;
@@ -58,10 +64,12 @@ const STAT = 32;
 const PVSF_IGNOREPVS = 3;
 const MSG_ENTITY = 5;
 const SENT_BYTE = 0x5a;
+const RUNES = 5;
 
 /**
- * A server program whose player has a custom stat, and whose worldspawn makes
- * a viewthing and an entity that sends one byte to the client program.
+ * A server program whose player has a custom stat, whose ClientKill sets
+ * serverflags, and whose worldspawn makes a viewthing and an entity that sends
+ * one byte to the client program.
  */
 function serverProgs() {
   const p = new ProgsWriter();
@@ -94,6 +102,9 @@ function serverProgs() {
   const sendFlagsField = p.int(SEND_FLAGS);
   const pvsFlagsField = p.int(PVS_FLAGS);
   const myStatField = p.int(MY_STAT);
+  const healthField = p.int(HEALTH);
+  const hundred = p.float(100);
+  const runes = p.float(RUNES);
 
   const empty = p.function("empty", {}, () => [[OP_DONE]]);
   const send = p.function("send", { parms: 2 }, () => [
@@ -105,6 +116,13 @@ function serverProgs() {
   const putClient = p.function("PutClientInServer", {}, () => [
     [OP_ADDRESS, SELF, myStatField, pointer],
     [OP_STOREP_F, seven, pointer],
+    // kill refuses a dead player
+    [OP_ADDRESS, SELF, healthField, pointer],
+    [OP_STOREP_F, hundred, pointer],
+    [OP_DONE],
+  ]);
+  const clientKill = p.function("ClientKill", {}, () => [
+    [OP_STORE_F, runes, SERVERFLAGS],
     [OP_DONE],
   ]);
   p.function("worldspawn", {}, () => [
@@ -134,10 +152,12 @@ function serverProgs() {
     [OP_DONE],
   ]);
   for (let ofs = FIRST_SYSTEM_FUNC; ofs < FIRST_SYSTEM_FUNC + 10; ofs++) {
-    p.globals.push({
-      ofs,
-      int: ofs === PUT_CLIENT_IN_SERVER ? putClient.number : empty.number,
-    });
+    const func = ofs === PUT_CLIENT_IN_SERVER ?
+      putClient :
+      ofs === CLIENT_KILL ?
+      clientKill :
+      empty;
+    p.globals.push({ ofs, int: func.number });
   }
   return p.build({ crc: PROGHEADER_CRC });
 }
@@ -193,7 +213,7 @@ async function framesUntil(until, max, what) {
   if (until() === false) throw new Error(what + " after " + max + " frames");
 }
 
-Deno.test("a custom stat, a CSQC entity and the viewthing with the server in a Worker", async () => {
+Deno.test("custom stats, serverflags, CSQC and the viewthing with the server in a Worker", async () => {
   const csqc = clientProgs();
   const gameDir = await Deno.makeTempDir({ prefix: "icaro-worker-csqc-" });
   globalThis.addEventListener(
@@ -219,6 +239,20 @@ Deno.test("a custom stat, a CSQC entity and the viewthing with the server in a W
   try {
     await headlessMap(GD_BASE_MAPS.hub, 3000);
     await framesUntil(() => cl.statsf[STAT] === 7, 500, "no custom stat");
+
+    // serverflags reach the client in its items' top bits. Nothing in this
+    // program carries them to the next map: the engine has to
+    cbufAddText("kill\n");
+    await framesUntil(() => cl.items >>> 28 === RUNES, 500, "no serverflags");
+    cbufAddText("changelevel " + GD_BASE_MAPS.next + "\n");
+    await framesUntil(
+      () =>
+        cl.worldmodel?.name === "maps/" + GD_BASE_MAPS.next + ".bsp" &&
+        cls.signon === SIGNONS && cl.statsf[STAT] === 7,
+      3000,
+      "no level change",
+    );
+    assertEqual(cl.items >>> 28, RUNES, "serverflags on the next map");
     // as clLoadCSProgs does at signon on a page with a renderer. Matching the
     // server's hash, it is the server's program, which asks for its entities
     assert(clLoadCSProgsFrom(comLoadFile), "the client program didn't load");

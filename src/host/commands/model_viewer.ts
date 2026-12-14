@@ -114,8 +114,14 @@ function printFrameName(m: Model, frame: number): void {
   // calls sysError.
   const hdr = modExtradata(m);
   const pframedesc = hdr.frames[frame];
+  // C reads past the array. The frame can be outside it: viewframe takes a
+  // negative one, and with the server in a Worker it can be the old model's
+  if (pframedesc === undefined) {
+    conPrintf("No frame %i\n", frame);
+    return;
+  }
   // always true: m.type is mod_alias, so hdr is an AliasHdr (this narrows
-  // the type; a missing frame still throws here, as it did before)
+  // the type)
   if (!("name" in pframedesc)) return;
 
   conPrintf("frame %i: %s\n", frame, pframedesc.name);

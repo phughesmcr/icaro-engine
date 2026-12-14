@@ -106,7 +106,7 @@ autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: host/abort#hostError
@@ -379,7 +379,7 @@ autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -623,7 +623,7 @@ autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -867,7 +867,7 @@ autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: host/abort#hostError
@@ -1111,7 +1111,7 @@ autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
-bspExternalDeps.sv: server/state#sv
+bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: host/abort#hostError
@@ -1355,7 +1355,7 @@ autosaveDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default
-bspExternalDeps.sv: default
+bspExternalDeps.server: default
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
@@ -1595,7 +1595,7 @@ autosaveDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default
-bspExternalDeps.sv: default
+bspExternalDeps.server: default
 aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
