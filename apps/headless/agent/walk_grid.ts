@@ -51,7 +51,7 @@ import { Trace } from "../../../src/sim/trace.ts";
 import { STEPSIZE } from "../../../src/sim/limits.ts";
 import type { Hull, Model, MSurface } from "../../../src/sim/model/types.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
-import { playerMaxs, playerMins } from "../../../src/sim/pmove.ts";
+import { playerMaxs, playerMins } from "../../../src/sim/pmove/pmove.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,

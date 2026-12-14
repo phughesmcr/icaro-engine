@@ -49,7 +49,7 @@ import {
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
 import { SV_TestState } from "../../support/sv_test_state.ts";
-import { pmInitBoxHull } from "../../../src/sim/pmove.ts";
+import { pmInitBoxHull } from "../../../src/sim/pmove/pmove.ts";
 import {
   cl_nqpmove,
   clPredictUsercmd,

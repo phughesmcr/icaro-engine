@@ -14,10 +14,14 @@ and the host commands that load, save and change maps.
   messages and rate), `entity_send.ts` and `entity_delta.ts` (entities and
   players), `candidates.ts`, `pvs.ts`, `client_data.ts`, `stats.ts`,
   `csprogs_send.ts`, `signon_buffer.ts` and `precache.ts`.
-- `src/host/`: `frame.ts` (the frame) and `commands/` (the host commands, one
-  realm per file). A command that needs both realms is registered as its page
+- `src/server/commands/`: the server's commands (`register.ts` registers the
+  ones whose whole handler is the server's) and the server halves (`sv*`) of
+  those with a page half. What they need from the host, wiring puts in
+  `serverCmdDeps` (`deps.ts`).
+- `src/host/`: `frame.ts` (the frame) and `commands/` (the other host
+  commands). A command with a part in both realms is registered as its page
   half (`host*F`), which forwards or does the client's part and reaches the
-  server half (`sv*`) through `hostServerCmds` (`commands/deps.ts`).
+  server half through `hostServerCmds` (`commands/deps.ts`).
 - Hosts: `apps/room-server/` (Deno), `apps/web/src/server_worker.ts` (the browser's local
   server), `apps/headless/host.ts`.
 - Tests: `tests/server/`, `tests/host/`.

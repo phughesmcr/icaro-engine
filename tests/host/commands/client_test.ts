@@ -1,9 +1,9 @@
-// host/commands/client.ts: rate, kick, pause and status. A guest (a client that
+// host/ and server/commands/client.ts: rate, kick, pause and status. A guest (a client that
 // joined over a network driver) can't kick or pause, and its status shows no
 // one else's address.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertJson } from "../../support/assert.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { printed } from "../../support/host_commands.ts";
 import {
@@ -27,6 +27,7 @@ const { ca_connected, clientHostState } = await import(
 const { SV_RATE_DEFAULT } = await import(
   "../../../src/net/protocol/protocol_defs.ts"
 );
+const local_server = await import("../../../src/host/local_server.ts");
 
 Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
   const client = new server.Client();
@@ -207,6 +208,70 @@ Deno.test("a listen server's console kicks under the host player's name (host_cm
   } finally {
     clientHostState.host = host;
     guestClient.netconnection = guestSocket; // svDropClient cleared it
+    reset();
+  }
+});
+
+Deno.test("the console's kick goes to a Worker's server as typed, not as a client command", async () => {
+  await setup();
+  reset();
+  const host = clientHostState.host;
+  const message = { data: new Uint8Array(64), cursize: 0 };
+  clientHostState.host = {
+    cls: { state: ca_connected, demoplayback: false, message },
+    cl_name: { string: "Ranger" },
+  };
+  // the page's server never runs: the Worker's does, or another host's
+  server.sv.active = false;
+  const sent: string[] = [];
+  let running = true;
+  local_server.setLocalServerLink({
+    get active() {
+      return running;
+    },
+  }, { command: (text) => sent.push(text) });
+  try {
+    cmd.cmdExecuteString("kick # 2 bye  now", cmd_state.srcCommand);
+    cmd.cmdExecuteString('kick "Some one" "so long"', cmd_state.srcCommand);
+    assertJson(
+      sent,
+      ["kick # 2 bye  now", 'kick "Some one" "so long"'],
+      "as typed",
+    );
+    assertEqual(message.cursize, 0, "no client command");
+
+    // joined to someone else's server, the Worker's is stopped
+    running = false;
+    cmd.cmdExecuteString("kick # 2", cmd_state.srcCommand);
+    assertEqual(sent.length, 2, "nothing more over the link");
+    assert(message.cursize > 0, "a client command");
+  } finally {
+    local_server.setLocalServerLink(null, null);
+    server.sv.active = true;
+    clientHostState.host = host;
+    reset();
+  }
+});
+
+Deno.test("with no client on its thread, the server's console kicks as its host player, else as Console", async () => {
+  await setup();
+  const host = clientHostState.host;
+  const { name } = hostClient;
+  clientHostState.host = null;
+  try {
+    for (const hasHost of [true, false]) {
+      reset();
+      hostClient.name = "Ranger";
+      hostClient.active = hasHost;
+      cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
+      const by = "Kicked by " + (hasHost ? "Ranger" : "Console");
+      assert(queued(guestClient).includes(by), by);
+      guestClient.netconnection = guestSocket; // svDropClient cleared it
+    }
+  } finally {
+    clientHostState.host = host;
+    hostClient.name = name;
+    hostClient.active = true;
     reset();
   }
 });

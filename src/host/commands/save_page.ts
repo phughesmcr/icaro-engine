@@ -20,7 +20,10 @@ import {
   hostPageAutosave,
   scrBeginLoadingPlaque,
 } from "./local_view.ts";
-import { hostAutosaveForget, hostAutoSaveServer } from "./save.ts";
+import {
+  hostAutosaveForget,
+  hostAutoSaveServer,
+} from "../../server/commands/save.ts";
 
 // hostInitCommands
 

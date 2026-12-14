@@ -59,7 +59,7 @@ import {
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
   type PmUsercmd,
-} from "../../sim/pmove.ts";
+} from "../../sim/pmove/pmove.ts";
 
 /** The slots a frame is kept in (prediction.ts UPDATE_BACKUP) */
 const FRAMES = 64;

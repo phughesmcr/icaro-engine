@@ -27,15 +27,13 @@ const { cl, cls } = await import("../../../src/client/session.ts");
 const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { cbufAddText } = await import("../../../src/console/cmd.ts");
 const { conSetAgentHook } = await import("../../../src/console/console.ts");
-const { cvarSet, cvarVariableString } = await import(
-  "../../../src/console/cvar.ts"
-);
 const { clientHostState } = await import(
   "../../../src/host/client_port.ts"
 );
 const { localServer } = await import("../../../src/host/local_server.ts");
 const { netState } = await import("../../../src/net/globals.ts");
 const rtc = await import("../../../src/platform/browser/net/webrtc.ts");
+const { netMessage } = await import("../../../src/net/framing.ts");
 const { wtBuildHelloFrame, WT_HANDSHAKE_REJECT, wtParseHandshakeReply } =
   await import("../../../src/net/framing.ts");
 const { GD_BASE_MAPS } = await import(
@@ -181,11 +179,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "the server dropped the joiner",
     );
 
-    // A level change keeps the room: the page doesn't end it. It starts co-op
-    // for the kick below: a deathmatch server ignores a client's kick, which
-    // is what the host's console sends a server in a Worker
-    const deathmatch = cvarVariableString("deathmatch");
-    cvarSet("deathmatch", "0");
+    // A level change keeps the room: the page doesn't end it
     const spawns = localServer().spawnCount;
     const endsBefore = roomEnds;
     cbufAddText("changelevel " + GD_BASE_MAPS.hub + "\n");
@@ -196,8 +190,9 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     );
     assertEqual(roomEnds, endsBefore, "a changelevel ended the room");
 
-    // The console's status and kick are forwarded to the Worker's server:
-    // the page's own has no map and no players
+    // The console's status and kick reach the Worker's server, in deathmatch
+    // (maxplayers set it), where a client's kick is ignored: the page's own
+    // server has no map and no players
     const third = await join("joiner3");
     assert(third.result !== null, "joiner accepted: " + third.output);
     await waitFor(
@@ -218,7 +213,43 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       assert(output.includes("2 active"), output);
       // the host's own row
       assert(/#1 +player[^\n]*\n +LOCAL/.test(output), output);
-      cbufAddText("kick # 2\n");
+      // the host's own slot is refused, as on a server in this thread
+      cbufAddText("kick # 1\n");
+      await waitFor(
+        () => (headlessFrame(), output.includes("Can't kick yourself")),
+        5000,
+        "the Worker's server didn't refuse the host's own kick",
+      );
+      assertEqual(localServer().activeClients, 2, "the host stays");
+      cbufAddText("name Ranger\n");
+      // the name reaches the Worker's server as a client command: wait for
+      // its status to show it
+      let polls = 0;
+      await waitFor(
+        () => {
+          if (polls++ % 10 === 0) cbufAddText("status\n");
+          headlessFrame();
+          return /#1 +Ranger/.test(output);
+        },
+        5000,
+        "the Worker's server didn't take the new name",
+      );
+      // the joiner reads why, under the host player's name
+      cbufAddText("kick # 2 bye  now\n");
+      let heard = "";
+      await waitFor(
+        () => {
+          headlessFrame();
+          while (rtc.rtcQGetMessage(third.result) > 0) {
+            heard += String.fromCharCode(
+              ...netMessage.data.subarray(0, netMessage.cursize),
+            );
+          }
+          return heard.includes("Kicked by Ranger: bye  now\n");
+        },
+        5000,
+        "the joiner heard no kick",
+      );
       await waitFor(
         () => (headlessFrame(), localServer().activeClients === 1),
         5000,
@@ -226,7 +257,6 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       );
     } finally {
       conSetAgentHook(null);
-      cvarSet("deathmatch", deathmatch);
     }
     rtc.rtcClose(third.result);
 
