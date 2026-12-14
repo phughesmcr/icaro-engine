@@ -585,14 +585,14 @@ These still run `PlayerPostThink` once per server frame. `FL_ONGROUND` and
 (`src/net/protocol/protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015
 (`:49`). The server writes only 1015 (`signon.ts:94`, `svSendServerinfo`).
 The client's `clParseServerInfo`
-(`parse/message.ts:339`) accepts all four.
+(`parse/message.ts:335`) accepts all four.
 
 The 15, 666 and 999 readers move to `client/demo/` (not `client/net/`, so a
-demo parser is not a transport). `clFindReader` (`parse/message.ts:844-857`) on a
+demo parser is not a transport). `clFindReader` (`parse/message.ts:840-853`) on a
 socket returns only the Icaro reader; an old hello there is the error an unknown
-version already gets (`parse/message.ts:376-380`, `clParseServerInfo`). The demo
-reader keeps the three readers (`parse/message.ts:758` on, `clReaderNetquake`
-first) and the FTE extension words a demo may start with (`360-373`).
+version already gets (`parse/message.ts:372-376`, `clParseServerInfo`). The demo
+reader keeps the three readers (`parse/message.ts:754` on, `clReaderNetquake`
+first) and the FTE extension words a demo may start with (`356-369`).
 
 The server has no 15/666/999 send path; the FitzQuake comments in `messages.ts`
 describe fields Icaro always writes.
