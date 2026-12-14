@@ -58,7 +58,7 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
       ref: null,
       checkout: null,
       headed: false,
-    serverWorker: true,
+      serverWorker: true,
     },
     "the defaults",
   );

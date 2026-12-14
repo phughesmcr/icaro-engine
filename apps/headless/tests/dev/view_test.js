@@ -134,10 +134,10 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
 
     // a guest, as a hosted room has: active, and not on the loopback socket
     await b.serverEval(async (load) => {
-        const { svs } = await load("src/server/state.ts");
-        svs.clients[1] ??= { ...svs.clients[0] };
-        svs.clients[1].active = true;
-        svs.clients[1].netconnection = null;
+      const { svs } = await load("src/server/state.ts");
+      svs.clients[1] ??= { ...svs.clients[0] };
+      svs.clients[1].active = true;
+      svs.clients[1].netconnection = null;
     });
     for (const [fn, arg] of [["set", { fov: 90 }], ["freeze", {}], ["draw"]]) {
       await assertRejects(
