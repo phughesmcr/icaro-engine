@@ -8,7 +8,7 @@ client QuakeC is on [quakec](quakec.md).
 
 - `src/client/`: `cl_main.ts`, `input.ts`, `view/` (the view and chase camera)
   and `predict/cl_pred.ts`; QuakeWorld's `src/sim/pmove.ts`.
-- `src/console/keys/`, `src/host/client_port.ts`, `src/ui/gl_screen.ts`.
+- `src/console/keys/`, `src/host/client_port.ts`, `src/ui/screen/`.
 - `src/games/quake/` (status bars, HUD), `src/games/shared/`
   (`temp_entities.ts`), `src/ui/menu/`.
 - Tests: `tests/client/`, `tests/host/`, `tests/games/`.

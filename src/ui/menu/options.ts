@@ -4,7 +4,7 @@
 import { cl_alwaysrun } from "../../client/input.ts";
 import { cl_forwardspeed, lookspring, lookstrafe } from "../../client/cvars.ts";
 import { m_pitch, sensitivity } from "../../client/cl_main.ts";
-import { scrModalMessage } from "../gl_screen.ts";
+import { scrModalMessage } from "../screen/modal.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
 import { bgmvolume, volume } from "../../audio/channels.ts";
 import { v_gamma } from "../../client/view/view.ts";

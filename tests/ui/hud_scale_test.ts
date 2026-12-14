@@ -17,7 +17,7 @@ const {
 } = await import("../../src/ui/canvas.ts");
 
 const { drawFill } = await import("../../src/ui/primitives.ts");
-const scr = await import("../../src/ui/gl_screen.ts");
+const { scrCalcRefdef } = await import("../../src/ui/screen/view_size.ts");
 const sbar_common = await import(
   "../../src/games/quake/status_bar_common.ts"
 );
@@ -104,7 +104,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
       ], [4, 240 - 48]]
     ) {
       hud_cvars.scr_sbarscale.value = value;
-      scr.scrCalcRefdef();
+      scrCalcRefdef();
       assertEqual(
         rRefdef.vrect.height,
         height,
@@ -115,12 +115,12 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
     // A translucent status bar or the intermission takes no lines at any scale
     hud_cvars.scr_sbarscale.value = 1;
     sbar_common.scr_sbaralpha.value = 0.5;
-    scr.scrCalcRefdef();
+    scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 240, "translucent status bar");
     sbar_common.scr_sbaralpha.value = 1;
 
     cl.intermission = 1;
-    scr.scrCalcRefdef();
+    scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 240, "intermission");
   } finally {
     hud_cvars.scr_sbarscale.value = saved;

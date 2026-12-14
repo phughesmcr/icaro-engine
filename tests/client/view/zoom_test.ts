@@ -18,7 +18,12 @@ const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/host/startup.ts");
 const cl_main = await import("../../../src/client/cl_main.ts");
 const cl_input = await import("../../../src/client/input.ts");
-const scr = await import("../../../src/ui/gl_screen.ts");
+const { scrCalcRefdef, scrUpdateZoom } = await import(
+  "../../../src/ui/screen/view_size.ts"
+);
+const { scrInit, scrUpdateScreen } = await import(
+  "../../../src/ui/screen/screen.ts"
+);
 const view = await import("../../../src/client/view/view.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
@@ -52,7 +57,7 @@ globalThis.window = { devicePixelRatio: 1 }; // canvas.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
 cl_main.clInit();
-scr.scrInit();
+scrInit();
 
 function exec(text) {
   cmd.cbufAddText(text + "\n");
@@ -120,8 +125,8 @@ function withState(fn) {
 function step(dt) {
   cl.oldtime = cl.time;
   cl.time += dt;
-  scr.scrUpdateZoom();
-  scr.scrCalcRefdef();
+  scrUpdateZoom();
+  scrCalcRefdef();
 }
 
 // The fov cvar value the refdef was built from: scrCalcRefdef keeps
@@ -503,7 +508,7 @@ Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => 
     // wants a wad
     const frame = () => {
       try {
-        scr.scrUpdateScreen();
+        scrUpdateScreen();
       } catch (_e) {
         // only the refdef matters
       }

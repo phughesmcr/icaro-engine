@@ -5,7 +5,7 @@
 
 import { clNextDemo } from "../../client/cl_main.ts";
 import { cls } from "../../client/session.ts";
-import { scrModalMessage } from "../gl_screen.ts";
+import { scrModalMessage } from "../screen/modal.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";

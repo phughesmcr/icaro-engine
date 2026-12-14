@@ -237,7 +237,7 @@ same rule:
 
 | Call site                                       | Reference (QSS)                    | Icaro                                                    |
 | ----------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| `CSQC_UpdateView`                               | `gl_screen.c SCR_UpdateScreen`     | `scrUpdateScreen` (`src/ui/gl_screen.ts`)         |
+| `CSQC_UpdateView`                               | `gl_screen.c SCR_UpdateScreen`     | `scrUpdateScreen` (`src/ui/screen/screen.ts`)            |
 | `CSQC_ConsoleCommand`                           | `cmd.c Cmd_ExecuteString`, `sbar.c Sbar_CSQCCommand` | `src/console/cmd_system.ts`, `+showscores` in `status_bar.ts` |
 | `CSQC_Parse_Print`, `_CenterPrint`, `_StuffCmd` | `cl_parse.c`                       | `cl_parse.ts` (`svc_print`, `svc_centerprint`, `clParseStuffText`) |
 | `CSQC_Parse_Damage`                             | `view.c V_ParseDamage`             | `view.ts vParseDamage`                                   |

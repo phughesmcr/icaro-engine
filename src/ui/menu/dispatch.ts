@@ -4,7 +4,7 @@
 
 import { cls } from "../../client/session.ts";
 import { drawSetCanvasScale } from "../canvas.ts";
-import { scrModalYesNoAt } from "../gl_screen.ts";
+import { scrModalYesNoAt } from "../screen/modal.ts";
 import { scrState } from "../screen_state.ts";
 import { conToggleConsoleF } from "../../console/console.ts";
 import { cvarFindVar, cvarRegisterVariable } from "../../console/cvar.ts";

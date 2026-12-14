@@ -2,7 +2,7 @@
 // the quit prompt
 
 import { cls } from "../../client/session.ts";
-import { scrDrawYesNo, scrYesNoHit } from "../gl_screen.ts";
+import { scrDrawYesNo, scrYesNoHit } from "../screen/modal.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import {

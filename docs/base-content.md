@@ -139,7 +139,7 @@ so.
   ([design/intro-design-2026-12.md](design/intro-design-2026-12.md), "The engine
   pak"). Icaro's game module (`src/games/icaro/menu.ts`) also draws `icaro_main`,
   its main menu's rows, and `ttl_rooms`.
-- **Screen** (`src/ui/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
+- **Screen** (`src/ui/screen/`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
   the `net` and `turtle` lumps.
 - **HUD** (`src/games/quake/status_bar.ts`, `gfx.wad` lumps): `sbar`, `ibar`,
   `scorebar`, `num_0`–`9`, `num_minus`, `num_colon`, `num_slash`, `anum_*`,

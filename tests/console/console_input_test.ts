@@ -38,7 +38,7 @@ const { comAddPack, comListFiles } = await import(
   "../../src/fs/game_files.ts"
 );
 globalThis.window = { devicePixelRatio: 1 };
-const scr = await import("../../src/ui/gl_screen.ts");
+const { scr_conscale } = await import("../../src/ui/screen/cvars.ts");
 const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetCanvasScale } =
   await import("../../src/ui/canvas.ts");
 cmd.cbufInit();
@@ -46,7 +46,7 @@ cmd.cmdInit();
 keys.keyInit();
 con.conInit();
 keys.keySetExternals({
-  scr_conscale: scr.scr_conscale,
+  scr_conscale: scr_conscale,
   drawGetVirtualHeight: drawGetVirtualHeight,
   drawSetCanvasScale: drawSetCanvasScale,
 });
@@ -716,15 +716,15 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
 // gl_draw's default video is 640x480: the automatic UI scale is 2 (a
 // 240-line screen, 30 text rows); scr_conscale 1 gives 480 lines, 60 rows.
 function withConsole(conscale, fn) {
-  const oldScale = scr.scr_conscale.value;
+  const oldScale = scr_conscale.value;
   const oldDest = keyState.keyDest;
   try {
-    scr.scr_conscale.value = conscale;
+    scr_conscale.value = conscale;
     keyState.keyDest = keyCodes.key_console;
     conState.conBackscroll = 0;
     fn();
   } finally {
-    scr.scr_conscale.value = oldScale;
+    scr_conscale.value = oldScale;
     keyState.keyDest = oldDest;
     conState.conBackscroll = 0;
     keys.keyEvent(K_CTRL, false);

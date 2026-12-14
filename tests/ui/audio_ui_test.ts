@@ -15,7 +15,7 @@ const sound = await import("../../src/audio/channels.ts");
 const console_ = await import("../../src/console/console.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const sbar = await import("../../src/games/quake/status_bar.ts");
-const gl_screen = await import("../../src/ui/gl_screen.ts");
+const { scrInit } = await import("../../src/ui/screen/screen.ts");
 const clCvars = await import("../../src/client/cvars.ts");
 import { menuState } from "../../src/ui/menu/menu_state.ts";
 const menu = await import("../../src/games/quake/menu.ts");
@@ -202,7 +202,7 @@ Deno.test("Sbar_DrawNum draws the minus sign inside the digit cells", () => {
 });
 
 Deno.test("sizeup/sizedown go through Cvar_SetValue", () => {
-  gl_screen.scrInit();
+  scrInit();
   cvar.cvarSet("viewsize", "100");
 
   cmd.cmdExecuteString("sizeup");

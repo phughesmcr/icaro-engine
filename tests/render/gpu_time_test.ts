@@ -15,7 +15,7 @@ import {
   rGPUTimeEndFrame,
 } from "../../src/render/gpu_time.ts";
 import { rState } from "../../src/render/render_state.ts";
-import { scrFormatGPU } from "../../src/ui/gl_screen.ts";
+import { scrFormatGPU } from "../../src/ui/screen/overlays.ts";
 
 function stub({ supported }) {
   const log = { resolves: 0, trackAtResolve: null };

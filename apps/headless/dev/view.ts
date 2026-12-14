@@ -26,7 +26,7 @@ import {
   clStaticEntities,
 } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { scrUpdateScreen } from "../../../src/ui/gl_screen.ts";
+import { scrUpdateScreen } from "../../../src/ui/screen/screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostState } from "../../../src/host/host_state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";

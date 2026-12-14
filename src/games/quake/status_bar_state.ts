@@ -11,7 +11,7 @@
 interface SbarState {
   /**
    * Scan lines to draw: 0, 24 or 48 at the 320-wide status-bar scale.
-   * gl_screen.ts keeps its own copy, scaled and zeroed for translucent and
+   * screen/view_size.ts keeps its own copy, scaled and zeroed for translucent and
    * modern HUDs, to size the view; this one chooses what sbarDraw draws.
    */
   sbLines: number;

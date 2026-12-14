@@ -4,11 +4,11 @@
 
 import type { MenuLevel } from "./game.ts";
 import { cl_name } from "../../client/cl_main.ts";
+import { scrCenterPrint } from "../screen/center_print.ts";
 import {
   scrBeginLoadingPlaque,
-  scrCenterPrint,
   scrEndLoadingPlaque,
-} from "../gl_screen.ts";
+} from "../screen/screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";

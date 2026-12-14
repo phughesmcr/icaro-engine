@@ -69,15 +69,17 @@ import {
   pscriptRunParticle,
   pscriptTrail,
 } from "../fx/particle_script.ts";
+import { scrUpdateZoom } from "../ui/screen/view_size.ts";
 import {
   conClearLastCenterString,
   conLogCenterPrint,
-  scrBeginLoadingPlaque,
   scrCenterPrint,
-  scrDrawCrosshair,
+} from "../ui/screen/center_print.ts";
+import { scrDrawCrosshair } from "../ui/screen/crosshair.ts";
+import {
+  scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
-  scrUpdateZoom,
-} from "../ui/gl_screen.ts";
+} from "../ui/screen/screen.ts";
 
 /** Fills client/'s call records: the host, CSQC, effects and the screen */
 export function wireClientCalls(): void {

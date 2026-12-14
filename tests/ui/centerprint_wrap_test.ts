@@ -9,7 +9,9 @@ import { comWordWrap } from "../../src/ui/wordwrap.ts";
 const { drawSetExternals, scrGetConHeight, scrSetConHeight } = await import(
   "../../src/ui/canvas.ts"
 );
-const scr = await import("../../src/ui/gl_screen.ts");
+const { scr_usekfont } = await import("../../src/ui/screen/cvars.ts");
+const { scrCenterPrint, scrGetCenterPrintWrapLimit, scrGetCenterString } =
+  await import("../../src/ui/screen/center_print.ts");
 import { TC_StateTest } from "../support/client_bind.ts";
 
 globalThis.window ??= { devicePixelRatio: 1 }; // canvas.ts sizes the UI from it
@@ -89,7 +91,7 @@ stateTest(
     ) {
       const restore = useScreen(width, height);
       try {
-        assertEqual(scr.scrGetCenterPrintWrapLimit(), cols, `${width} wide`);
+        assertEqual(scrGetCenterPrintWrapLimit(), cols, `${width} wide`);
       } finally {
         restore();
       }
@@ -99,20 +101,20 @@ stateTest(
 
 stateTest("SCR_CenterPrint wraps only when scr_usekfont is set", () => {
   const restore = useScreen(320, 200); // 40 columns
-  const saved = scr.scr_usekfont.value;
+  const saved = scr_usekfont.value;
   const text = "You need the gold key to open this door, " +
     "and the silver key to open the other one";
 
   try {
-    scr.scr_usekfont.value = 0;
-    scr.scrCenterPrint(text);
-    let center = scr.scrGetCenterString();
+    scr_usekfont.value = 0;
+    scrCenterPrint(text);
+    let center = scrGetCenterString();
     assertEqual(center.text, text, "id behaviour: unchanged");
     assertEqual(center.lines, 1, "one line");
 
-    scr.scr_usekfont.value = 1;
-    scr.scrCenterPrint(text + "\nSecond line");
-    center = scr.scrGetCenterString();
+    scr_usekfont.value = 1;
+    scrCenterPrint(text + "\nSecond line");
+    center = scrGetCenterString();
     assertEqual(
       center.text,
       "You need the gold key to open this door,\n" +
@@ -122,7 +124,7 @@ stateTest("SCR_CenterPrint wraps only when scr_usekfont is set", () => {
     );
     assertEqual(center.lines, 3, "lines counted on the wrapped string");
   } finally {
-    scr.scr_usekfont.value = saved;
+    scr_usekfont.value = saved;
     restore();
   }
 });

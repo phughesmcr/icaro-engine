@@ -1020,7 +1020,7 @@ const _aliasShadeVec = new Float32Array(3);
 
 // Ironwail r_alias.c R_DrawAliasModel_Real: fovscale for the view model.
 // Ironwail reads r_refdef.basefov, the fov cvar before the "Hor+" widening.
-// The port keeps fovY = CalcFov( fov, 4, 3 ) (gl_screen.ts scrCalcRefdef),
+// The port keeps fovY = CalcFov( fov, 4, 3 ) (screen/view_size.ts scrCalcRefdef),
 // so tan( basefov / 2 ) = tan( fovY / 2 ) * 4 / 3, and basefov > 90 exactly
 // when that is above 1.
 export function rGunFovScale(): number {

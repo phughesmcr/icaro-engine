@@ -2,7 +2,7 @@
 // the Load and Save menus
 
 import { cl } from "../../client/session.ts";
-import { scrBeginLoadingPlaque } from "../gl_screen.ts";
+import { scrBeginLoadingPlaque } from "../screen/screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "../../sim/engine_defs.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";

@@ -4,12 +4,12 @@
 // Other games' client halves are loaded beside it, so nothing here acts at
 // import: it all starts with the init members.
 
+import { scrModalMessage } from "../../ui/screen/modal.ts";
 import {
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
-  scrModalMessage,
   scrUpdateScreen,
-} from "../../ui/gl_screen.ts";
+} from "../../ui/screen/screen.ts";
 import type {
   ClientCshift,
   ClientGame,

@@ -586,7 +586,7 @@ export const DUPLICATE_GLOBALS = [
     names: ["_vid"],
     files: [
       "src/ui/canvas.ts",
-      "src/ui/gl_screen.ts",
+      "src/ui/screen/view_size.ts",
       "src/games/quake/status_bar_common.ts",
       "src/ui/menu/draw.ts",
     ],

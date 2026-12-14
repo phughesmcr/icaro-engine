@@ -31,12 +31,12 @@ import {
   scrHudLines,
   scrInitHud,
 } from "./status_hud.ts";
+import { scrModalMessage } from "../../ui/screen/modal.ts";
 import {
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
-  scrModalMessage,
   scrUpdateScreen,
-} from "../../ui/gl_screen.ts";
+} from "../../ui/screen/screen.ts";
 import { qcServices } from "../shared/qc_services.ts";
 import { quakeTempEntities } from "../shared/temp_entities.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";

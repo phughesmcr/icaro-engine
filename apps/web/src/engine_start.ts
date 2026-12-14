@@ -50,7 +50,8 @@ import {
   serverWorkerWanted,
 } from "../../../src/host/server_worker_link.ts";
 import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
-import { scrModalMessage, scrSetA11yHook } from "../../../src/ui/gl_screen.ts";
+import { scrSetA11yHook } from "../../../src/ui/screen/center_print.ts";
+import { scrModalMessage } from "../../../src/ui/screen/modal.ts";
 import { clSetPrintHook } from "../../../src/client/net/cl_parse.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { key_menu } from "../../../src/platform/key_codes.ts";
