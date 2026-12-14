@@ -204,13 +204,15 @@ export function svSpawnServer(server: string): void {
     MAX_EDICTS,
   ); //johnfitz -- max_edicts cvar
 
-  // Allocate edicts array using entityfields from loaded progs. Unlike C,
-  // only the first SV_INITIAL_EDICTS: prEdictNum and edAlloc grow the
-  // array up to sv.maxEdicts (progs.ts edGrowEdicts).
+  // Allocate edicts array using entityfields from loaded progs. As in C the
+  // field data is one block of sv.maxEdicts rows, but only the first
+  // SV_INITIAL_EDICTS records: prEdictNum and edAlloc grow the array up to
+  // sv.maxEdicts (progs.ts edGrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = prAllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.maxEdicts),
     entityfields,
+    sv.maxEdicts,
   );
 
   // set up sizebuf data pointers
