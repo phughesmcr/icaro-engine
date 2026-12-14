@@ -40,9 +40,11 @@ How a button or door opens depends on the game. `icaro.help()` says, and
 - `icaro.menu_rows()`: the open menu as
   `{ menu, cursor, rows: [{ id, label, kind, value, min, max, caret }] }`, or
   `null`. Every menu has rows. A slider's `value` is in its cvar's units,
-  between `min` and `max`; a `text` row's `caret` is set while it takes typing;
+  between `min` and `max`, or (Advanced pages) the text the page prints, with
+  no ends; a `text` row's `caret` is set while it takes typing;
   a `pic` row's `value` is its pak path.
-- `icaro.menu(id or label)`: move to that row and press enter.
+- `icaro.menu(id or label)`: move to that row and press enter; throws on a row
+  the cursor can't reach (a status line, a heading).
 
 ## Pixels and RL
 

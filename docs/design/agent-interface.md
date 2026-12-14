@@ -404,9 +404,11 @@ document it. A useful `goto` needs a graph. Options, in order:
     row is `{ id, label, kind, value, min, max, caret }`: a stable id
     (`options.crosshair`), the visible text, `button`, `toggle`, `slider`,
     `choice`, `binding`, `pic` or `text`, and what the row shows or `null`. A
-    slider's `value` is in its cvar's units, between `min` and `max`; a text
-    row's `caret` is set while it takes typing; a pic row's `value` is its pak
-    path. `menu( x )` takes an id or label text. Every menu a player can reach
+    slider's `value` is in its cvar's units, between `min` and `max`, or, on
+    the Advanced pages, the text the page prints, with no ends; a text row's
+    `caret` is set while it takes typing; a pic row's `value` is its pak path.
+    `menu( x )` takes an id or label text, and throws without pressing enter
+    on a row the cursor can't reach. Every menu a player can reach
     has rows (`mMenuRows` in `dispatch.ts`).
   - Typical use: one `javascript_tool` call does `icaro.step(...)` and gets the
     next observation back, so each turn is one round trip.

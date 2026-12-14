@@ -182,6 +182,17 @@ function mListedText() {
     "Public";
 }
 
+// The hosting note's two lines, while this browser hosts: a hidden tab slows
+// the room, and in a Worker only a locked phone does (host_hidden.ts)
+const HOST_TAB_NOTE = [
+  "Keep this tab in front and the screen on",
+  "while you host, or the game stalls.",
+] as const;
+const HOST_WORKER_NOTE = [
+  "Keep the screen on while you host: a",
+  "locked phone stops the game.",
+] as const;
+
 function mGameOptionsDraw() {
   mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
   const p = qcServices.drawCachePic(menuGame.pics.multiplayer);
@@ -240,13 +251,9 @@ function mGameOptionsDraw() {
   } else if (mHostingInBrowser) {
     // Web addition: a hidden tab slows or stops the room (host_hidden.ts),
     // unless its server runs in a Worker, where only a locked phone does
-    if (localServerLink() === null) {
-      mPrint(0, 160, "Keep this tab in front and the screen on");
-      mPrint(0, 168, "while you host, or the game stalls.");
-    } else {
-      mPrint(0, 160, "Keep the screen on while you host: a");
-      mPrint(0, 168, "locked phone stops the game.");
-    }
+    const note = localServerLink() === null ? HOST_TAB_NOTE : HOST_WORKER_NOTE;
+    mPrint(0, 160, note[0]);
+    mPrint(0, 168, note[1]);
   }
 
   // Cursor
@@ -699,6 +706,9 @@ function mGameOptionsRows() {
     rows.push(mRow("gameoptions.status", "Creating room..."));
   } else if (menuState.mReturnReason.length !== 0) {
     rows.push(mRow("gameoptions.status", menuState.mReturnReason));
+  } else if (mHostingInBrowser) {
+    const note = localServerLink() === null ? HOST_TAB_NOTE : HOST_WORKER_NOTE;
+    rows.push(mRow("gameoptions.status", note[0] + " " + note[1]));
   }
   return rows;
 }

@@ -468,13 +468,14 @@ function mLanConfigRows() {
   return rows;
 }
 
-// The cursor's row in mLanConfigRows: its room, or -1 while the list shows
-// none
+// The focused row in mLanConfigRows, the one Enter acts on: the room under the
+// cursor while rooms are listed and no code is typed, else the room code,
+// which takes typing (after the rooms, or after the status line)
 function mLanConfigCursor() {
-  return slistFetching === false && slistError.length === 0 &&
-      slistRooms.length > 0 ?
-    slistCursor :
-    -1;
+  const listed = slistFetching === false && slistError.length === 0 &&
+    slistRooms.length > 0;
+  if (listed === false) return 1;
+  return slistCode.length === 0 ? slistCursor : slistRooms.length;
 }
 
 export const lanConfigScreen: MenuScreen = mScreen({

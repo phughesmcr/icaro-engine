@@ -697,8 +697,20 @@ menuTest(
       true,
       "the headings are rows of text",
     );
-    press(keyCodes.K_DOWNARROW, keyCodes.K_DOWNARROW);
-    check("maps");
+    // every level, past the blank lines around the base game's heading
+    const levelRows = rows.filter((r) =>
+      r.id.startsWith("maps.line_") === false
+    );
+    for (let i = 0; i < levelRows.length; i++) {
+      press(keyCodes.K_DOWNARROW);
+      check("maps");
+    }
+    assertEqual(
+      rows.findIndex((r) => r.id.startsWith("maps.line_")) <
+        rows.findLastIndex((r) => r.id.startsWith("maps.line_") === false),
+      true,
+      "levels follow the heading",
+    );
 
     press(keyCodes.K_ESCAPE);
     cmd.cmdExecuteString("menu_mods");

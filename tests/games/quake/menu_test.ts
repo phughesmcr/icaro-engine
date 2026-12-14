@@ -203,6 +203,15 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     near(touch.touch_sensitivity.value, 0.25, "left cap is the minimum");
     tap(256, 52);
     near(touch.touch_sensitivity.value, 1.75, "middle snaps to a step");
+    // the port's row has the slider's ends, left then right
+    const look = menu_dispatch.mMenuRows().find((r) =>
+      r.id === "touch.sensitivity"
+    );
+    assertEqual(
+      [look.kind, look.value, look.min, look.max].join(" "),
+      "slider 1.75 0.25 3",
+      "Look Speed row",
+    );
 
     // Gyro Aiming (row 1) is a choice: a tap steps it, wrapping, and
     // left from off wraps to the last
@@ -881,7 +890,11 @@ function portRows(name) {
     assertEqual(/^[a-z]+\.[a-z0-9_]+$/.test(r.id), true, what + " id");
     assertEqual(r.label.length > 0, true, what + " label");
     assertEqual(ROW_KINDS.includes(r.kind), true, what + " kind " + r.kind);
-    if (r.kind === "slider") {
+    if (r.kind === "slider" && r.min === null) {
+      // a slider whose screen prints its value carries that text instead
+      assertEqual(r.max, null, what + " no ends");
+      assertEqual(typeof r.value, "string", what + " drawn value");
+    } else if (r.kind === "slider") {
       const v = Number(r.value);
       const lo = Math.min(r.min, r.max);
       const hi = Math.max(r.min, r.max);
@@ -989,6 +1002,79 @@ Deno.test("the options sliders publish their cvars' values and ends", async () =
   }
 });
 
+// What each Advanced page row prints as its value, top to bottom: white text
+// that starts at ADV_VALUE_X (the page's title starts left of it)
+function drawnAdvValues() {
+  const lines = new Map();
+  TC_BindClient({
+    drawCachePic: () => ({ width: 0, height: 0 }),
+    drawPic: () => {},
+    drawTransPic: () => {},
+    drawCharacter: (x, y, code) => {
+      const mx = x - ((drawGetVirtualWidth() - 320) >> 1);
+      if (code < 32 || code >= 128) return; // labels, slider, cursor
+      const line = lines.get(y) ?? { x: mx, text: "" };
+      line.text += String.fromCharCode(code);
+      lines.set(y, line);
+    },
+    sLocalSound: () => {},
+  });
+  menu_dispatch.mDraw();
+  return [...lines].filter((l) => l[1].x === 156).sort((a, b) => a[0] - b[0])
+    .map((l) => l[1].text);
+}
+
+Deno.test("the Advanced pages' rows carry the values they print", async () => {
+  const { a11yRowText } = await import(
+    "../../../src/platform/browser/a11y_mirror.ts"
+  );
+  const { r_lavaalpha } = await import("../../../src/sim/model/types.ts");
+  if (cvar.cvarFindVar("r_lavaalpha") === null) {
+    cvar.cvarRegisterVariable(r_lavaalpha);
+  }
+  const lava = cvar.cvarFindVar("r_lavaalpha");
+  const saved = lava.value;
+  let sliders = 0;
+  let lavaRow = null;
+  try {
+    lava.value = 0;
+    cmd.cmdExecuteString("menu_options");
+    cursorTo("options.advanced");
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    const pages = menu_dispatch.mMenuRows().length;
+    for (let i = 0; i < pages; i++) {
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
+      const rows = portRows("page " + i).filter((r) =>
+        r.id !== "advpage.reset"
+      );
+      assertEqual(
+        rows.map((r) => r.value).join("|"),
+        drawnAdvValues().join("|"),
+        "page " + i + " values as drawn",
+      );
+      for (const r of rows) {
+        if (r.kind === "slider") sliders++;
+        if (r.id === "advpage.r_lavaalpha") lavaRow = r;
+      }
+      menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    }
+  } finally {
+    lava.value = saved;
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+    TC_BindClient();
+  }
+  assertEqual(sliders > 0, true, "the pages have sliders");
+  assertEqual(lavaRow !== null, true, "Lava opacity is on a page");
+  assertEqual(
+    [lavaRow.kind, lavaRow.value, lavaRow.min, lavaRow.max].join(" "),
+    "slider water  ",
+    "its zero name, no ends",
+  );
+  assertEqual(a11yRowText(lavaRow), "Lava opacity: water", "read as drawn");
+});
+
 Deno.test("Setup's name is a text row that takes typing under the cursor", () => {
   try {
     cmd.cmdExecuteString("menu_setup");
@@ -1069,16 +1155,27 @@ Deno.test("Game Options' rows follow its cursor and show what it draws", async (
       assertEqual(menu_dispatch.mAgentState().cursor, i, "cursor " + i);
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
-    const { skill } = await import("../../../src/sim/rules_cvars.ts");
-    const saved = skill.value;
+    const { coop, skill, teamplay } = await import(
+      "../../../src/sim/rules_cvars.ts"
+    );
+    const cvars = [coop, skill, teamplay];
+    const saved = cvars.map((c) => c.value);
+    const value = (id) =>
+      portRows("gameoptions").find((r) => r.id === "gameoptions." + id).value;
     try {
       skill.value = 2;
-      const row = portRows("gameoptions").find((r) =>
-        r.id === "gameoptions.skill"
-      );
-      assertEqual(row.value, "Hard difficulty", "skill");
+      assertEqual(value("skill"), "Hard difficulty", "skill");
+      coop.value = 0;
+      teamplay.value = 0;
+      assertEqual(value("game_type"), "Deathmatch", "deathmatch");
+      const noTeams = value("teamplay");
+      coop.value = 1;
+      teamplay.value = 1;
+      assertEqual(value("game_type"), "Cooperative", "coop");
+      assertEqual(value("teamplay") !== noTeams, true, "teamplay 1's name");
+      assertEqual(value("teamplay") !== "Cooperative", true, "not the type");
     } finally {
-      skill.value = saved;
+      cvars.forEach((c, i) => c.value = saved[i]);
     }
   } finally {
     keyState.keyDest = keyCodes.key_game;

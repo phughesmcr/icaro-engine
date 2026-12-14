@@ -181,7 +181,9 @@ export function setKeyDest(val: KeyDest): void {
  * - binding: value is the bound keys, "???" for none
  * - slider: value is the position, in the setting's own units, from min (the
  *   left end) to max (the right end); max is below min where the setting
- *   falls as the slider rises (Brightness, which lowers gamma)
+ *   falls as the slider rises (Brightness, which lowers gamma).
+ *   A slider whose screen prints its value as text (the Advanced pages)
+ *   carries that text, with min and max null
  * - pic: the row is a picture; value is its pak path
  * - text: value is the string; caret is where typing goes while the row
  *   takes it, else null

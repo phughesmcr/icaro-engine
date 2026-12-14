@@ -32,7 +32,6 @@ import {
   menuState,
   mRow,
   mScreen,
-  mSliderRow,
   setKeyDest,
 } from "./menu_state.ts";
 import { mUpdateHover } from "./dispatch.ts";
@@ -397,22 +396,17 @@ function mAdvPageRows() {
       rows.push(mRow("advpage.reset", ADV_RESET_LABEL));
       continue;
     }
-    const v = advVars[i]!.value; // a row with an item has its cvar
-    if (mCvarItemIsSlider(item)) {
-      rows.push(mSliderRow(
-        "advpage." + item.cvar,
-        item.label,
-        mCvarItemFraction(item, v),
-        item.min,
-        item.max,
-      ));
-      continue;
-    }
+    // The page prints every value as text beside its bar ("water", "80"), so
+    // a slider carries that text and no ends, and is read as drawn
     rows.push(mRow(
       "advpage." + item.cvar,
       item.label,
-      item.values !== undefined ? "choice" : "toggle",
-      mCvarItemFormat(item, v),
+      mCvarItemIsSlider(item) ?
+        "slider" :
+        item.values !== undefined ?
+        "choice" :
+        "toggle",
+      mCvarItemFormat(item, advVars[i]!.value), // a row with an item has its cvar
     ));
   }
   return rows;

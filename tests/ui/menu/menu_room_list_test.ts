@@ -410,7 +410,7 @@ stateTest(
           "searching",
         );
         assertEqual(state.rows[0].label, "Searching for games...", "status");
-        assertEqual(state.cursor, -1, "no room under the cursor");
+        assertEqual(state.cursor, 1, "no rooms: the code, which takes typing");
 
         queryCalls[0].d.resolve(rooms("ABC123", "DEF456"));
         await settle();
@@ -432,6 +432,11 @@ stateTest(
         assertEqual(code.kind, "text", "code kind");
         assertEqual(code.value, "X7", "code text");
         assertEqual(code.caret, 2, "caret at the end");
+        assertEqual(
+          menu_dispatch.mAgentState().cursor,
+          2,
+          "a typed code has focus: Enter joins it",
+        );
         assertEqual(code.min === null && code.max === null, true, "no range");
 
         // A failed search's message keeps one period before the hint

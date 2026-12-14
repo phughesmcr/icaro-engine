@@ -149,6 +149,16 @@ export function a11yRowText(row: A11yRow): string {
   return row.label + ": " + row.value;
 }
 
+// Each row's text after a stop, for a menu read out whole
+function a11yRowsText(rows: readonly A11yRow[]): string {
+  let s = "";
+  for (let i = 0; i < rows.length; i++) {
+    const text = a11yRowText(rows[i]!);
+    if (text.trim() !== "") s += ". " + text.replace(/[.\s]+$/, "");
+  }
+  return s + ".";
+}
+
 /** Cleaned Quake text on one line. */
 function a11yOneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
@@ -518,6 +528,13 @@ function a11yMenu(now: number): void {
   if (moved || (changed && menuActive !== (itemIds[menu.cursor] ?? ""))) {
     a11ySelect(menu.cursor);
     a11yFocusList();
+  }
+
+  // With no row under the cursor (the credits, the video note, quit) a screen
+  // reader has no option to read: say the menu and its rows as it opens and
+  // as they change
+  if (menu.cursor < 0 && (moved || changed)) {
+    a11yQueue(a11yMenuTitle(menu.name) + a11yRowsText(menu.rows), "menu");
   }
 
   // A screen reader reads a row when the cursor reaches it, but not reliably

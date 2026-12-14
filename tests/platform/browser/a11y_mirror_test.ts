@@ -450,13 +450,49 @@ Deno.test("the quit menu has no active row; a menu without rows says so", () => 
     "Quit? Press y to quit, n to stay",
   );
   assertEquals(list.attributes["aria-activedescendant"], undefined);
+  assertEqual(
+    status.textContent,
+    "Quit? Press y to quit, n to stay. y = quit. n = stay.",
+    "no row to focus: the menu is read out whole",
+  );
 
   state.menu = { name: "load", cursor: 0, rows: null };
-  a11yFrame(100);
+  a11yFrame(A11Y_ANNOUNCE_MS);
   assertEquals(list.hidden, true);
   assertEquals(
     status.textContent,
     "Load menu. Its contents are not read out.",
+  );
+});
+
+Deno.test("a menu with no cursor row is read out as it opens and changes", () => {
+  const { state, status } = setup();
+  const credits = (version) => ({
+    name: "credits",
+    cursor: -1,
+    rows: [
+      row("credits.y12", version),
+      row("credits.y28", "Programming Art"),
+      row("credits.y36", "  "),
+    ],
+  });
+  state.menu = credits("Quake version 1.09 by id Software.");
+  a11yFrame(0);
+  assertEqual(
+    status.textContent,
+    "Credits. Quake version 1.09 by id Software. Programming Art.",
+    "title, then each line once, blank ones left out",
+  );
+
+  a11yFrame(A11Y_ANNOUNCE_MS); // unchanged: not said again
+  assertEqual(status.history.length, 1, "said once");
+
+  state.menu = credits("Icaro");
+  a11yFrame(2 * A11Y_ANNOUNCE_MS);
+  assertEqual(
+    status.textContent,
+    "Credits. Icaro. Programming Art.",
+    "a changed line",
   );
 });
 
