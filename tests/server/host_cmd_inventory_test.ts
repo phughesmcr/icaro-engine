@@ -274,6 +274,7 @@ const pak = await import("../../src/fs/game_files.ts");
 const { comArgsState } = await import(
   "../../src/console/args_state.ts"
 );
+await import("../support/model_bind.ts");
 
 // A pak of [name, length] entries, all zeros
 function makePak(entries) {

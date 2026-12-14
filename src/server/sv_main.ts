@@ -304,7 +304,7 @@ import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { comArgsState } from "../console/args_state.ts";
 import type { Edict } from "../vm/progs.ts";
 import type { EntityState } from "../sim/engine_defs.ts";
-import { rSetDebugServerHooks } from "../platform/ports/scene_bind.ts";
+import { type DebugServerHooks } from "../platform/ports/scene_bind.ts";
 import type { PacketEntities } from "../net/protocol/protocol_defs.ts";
 import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
 import type { NetSocket } from "../net/socket.ts";
@@ -428,11 +428,12 @@ export function svInit() {
   }
 }
 
-rSetDebugServerHooks({
+/** The local server for r_showbboxes; src/wire/server.ts installs it. */
+export const svDebugServerHooks: DebugServerHooks = {
   getSv: () => sv,
   getSvPlayer: () => hostState.svPlayer,
   svFatPVS,
-});
+};
 
 // edict.ts edLoadFromFile reserves signon space through serverContext
 serverContext.svReserveSignonSpace = svReserveSignonSpace;

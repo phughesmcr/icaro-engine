@@ -44,9 +44,8 @@ import type { D2DTexture } from "../platform/ports/render_port.ts";
 import {
   isXRActive,
   type RendererLike,
-  vidRegisterContextRestoredHook,
-  vidSetXRHudGetter,
   vidState,
+  type XRHudSource,
 } from "../platform/vid_state.ts";
 import { glCreateDraw2DMaterial } from "./materials.ts";
 
@@ -365,10 +364,11 @@ function hudTargetFor(width: number, height: number): RenderTarget {
   return hudTarget;
 }
 
-// the target is its own source: it has the texture, width and height
-vidSetXRHudGetter(() =>
-  hudTarget === null || hudDrawn === false ? null : hudTarget
-);
+/** The 2D layer's target for the headset quad (vid_state.ts vidGetXRHud). */
+export function rDraw2DXRHud(): XRHudSource | null {
+  // the target is its own source: it has the texture, width and height
+  return hudTarget === null || hudDrawn === false ? null : hudTarget;
+}
 
 /**
  * Draws the frame's 2D command list over the finished 3D view: into the canvas,
@@ -536,7 +536,7 @@ export function rDraw2DFlush(): boolean {
  * Web-only (see context_loss.ts). The pages' pixels are kept in core, so the
  * textures are sent again.
  */
-function rDraw2DContextRestored(): void {
+export function rDraw2DContextRestored(): void {
   for (const gpu of gpuPages) {
     // a target has no texels to send: its scene draws it again
     if (gpu !== undefined && gpu.target === false) {
@@ -545,5 +545,3 @@ function rDraw2DContextRestored(): void {
   }
   if (pass !== null) pass.index.needsUpdate = true;
 }
-
-vidRegisterContextRestoredHook(rDraw2DContextRestored);

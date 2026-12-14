@@ -14,11 +14,7 @@
 
 import * as THREE from "three";
 import type { NodeMaterial } from "three/webgpu";
-import {
-  isXRActive,
-  vidRegisterContextRestoredHook,
-  vidState,
-} from "../platform/vid_state.ts";
+import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { gl_polyblend } from "./definitions.ts";
 import { r_waterwarp } from "./frontend/refresh.ts";
 import {
@@ -100,7 +96,7 @@ function rGammaCreate(): GammaPass {
  * Web-only (see context_loss.ts). The palette table is rebuilt after a GPU
  * context/device restore.
  */
-function rGammaContextRestored(): void {
+export function rGammaContextRestored(): void {
   rSoftEmuContextRestored();
 }
 
@@ -149,8 +145,6 @@ export function rPostprocessWanted(): boolean {
       rBound.rFrame.forceunderwater,
     ));
 }
-
-vidRegisterContextRestoredHook(rGammaContextRestored);
 
 /**
  * Ironwail R_WarpScaleView: with r_softemu the view blend is applied to the

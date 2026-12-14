@@ -37,6 +37,7 @@ const { COM_LAZY_PAK_SIZE } = await import("../../../src/fs/readers.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.ts"
 );
+await import("../../support/model_bind.ts");
 TR_BindClient();
 
 const encoder = new TextEncoder();

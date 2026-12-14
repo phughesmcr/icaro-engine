@@ -29,6 +29,7 @@ const { Edict } = await import("../../../src/vm/progs.ts");
 const { modelState } = await import(
   "../../../src/sim/model/model_state.ts"
 );
+await import("../../support/model_bind.ts");
 
 let pakSerial = 0;
 

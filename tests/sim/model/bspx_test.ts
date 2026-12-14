@@ -17,6 +17,7 @@ const { writeMap, smallMap } = await import(
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.ts"
 );
+await import("../../support/model_bind.ts");
 TR_BindClient();
 
 const LIGHT_LEN = 128; // smallMap's lit face reads from lightofs 64

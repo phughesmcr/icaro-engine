@@ -28,6 +28,7 @@ const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
 const { TR_BindClient } = await import("../../support/render_bind.ts");
+await import("../../support/model_bind.ts");
 TR_BindClient();
 
 // A top-down 32-bit targa of width x height, every texel rgba

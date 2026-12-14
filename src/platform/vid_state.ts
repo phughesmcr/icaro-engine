@@ -378,7 +378,7 @@ export interface XRHudSource {
   height: number;
 }
 
-// Registered by draw2d_pass.ts so webxr.ts does not import src/render/.
+// Set by the page's wiring, so webxr.ts does not import src/render/.
 let _getXRHud: () => XRHudSource | null = () => null;
 
 export function vidSetXRHudGetter(fn: () => XRHudSource | null): void {
@@ -391,7 +391,7 @@ export function vidGetXRHud(): XRHudSource | null {
 }
 
 // WebGL/WebGPU context-loss driver (context_loss.ts), and restore
-// hooks registered by renderer modules (gl_lightmap, gl_screenwarp, gl_gamma).
+// hooks, which the wiring registers (src/wire/client.ts, the page's compose.ts).
 export const vidContextLossDefaults: Readonly<ContextLossDriver> = Object
   .freeze({
     init: (_r: RendererLike | null) => {},

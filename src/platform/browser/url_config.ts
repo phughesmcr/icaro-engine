@@ -50,7 +50,6 @@ import { productsGet } from "../ports/products_port.ts";
 import {
   type URLCfgMenuPage,
   type URLCfgMenuRow,
-  urlCfgOnMenuPages,
 } from "../ports/url_config_port.ts";
 
 /** A ?cfg. allowlist entry: a cvar's value type and range */
@@ -322,7 +321,7 @@ function urlCfgPopulateMenuCvars(
 /**
  * The cvars ?cfg.<name>= may set: name to { type: "float" | "int" | "bool",
  * min, max }. Populated with OWN_CVARS at import and extended with MENU_CVARS
- * as soon as cvars.ts registers advancedPages.
+ * when the page's compose.ts registers the menu's advancedPages.
  */
 export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
   null,
@@ -330,9 +329,10 @@ export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
 for (const name of Object.keys(OWN_CVARS)) {
   URLCFG_CVARS[name] = Object.freeze({ ...OWN_CVARS[name] });
 }
-urlCfgOnMenuPages((pages) => {
+/** Adds the menu pages' cvars to the ones a link may set (URLCFG_CVARS). */
+export function urlCfgAddMenuCvars(pages: readonly URLCfgMenuPage[]): void {
   urlCfgPopulateMenuCvars(URLCFG_CVARS, pages);
-});
+}
 
 /**
  * Parses one ?cfg. value for a cvar. Returns { value } (the string to give

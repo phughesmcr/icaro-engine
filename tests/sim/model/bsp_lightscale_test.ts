@@ -17,6 +17,7 @@ const { mod_ignorelmscale, worldspawnKey } = await import(
   "../../../src/sim/model/bsp_lightscale.ts"
 );
 const { TR_BindClient } = await import("../../support/render_bind.ts");
+await import("../../support/model_bind.ts");
 TR_BindClient();
 
 let mapSerial = 0;

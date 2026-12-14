@@ -16,6 +16,7 @@ const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { d8to24table, vid } = await import("../../src/platform/vid_state.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
+await import("../support/model_bind.ts");
 TR_BindClient();
 
 function buildBsp(lumps) {
