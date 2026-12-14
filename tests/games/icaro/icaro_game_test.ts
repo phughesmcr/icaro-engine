@@ -27,7 +27,16 @@ import {
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
-import { SOLID_NOT, STAT_HEALTH } from "../../../src/sim/limits.ts";
+import {
+  SOLID_BBOX,
+  SOLID_NOT,
+  SOLID_TRIGGER,
+  STAT_HEALTH,
+} from "../../../src/sim/limits.ts";
+import {
+  MOVETYPE_PUSH,
+  MOVETYPE_TOSS,
+} from "../../../src/sim/edict_constants.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { hostWriteConfiguration } from "../../../src/host/startup.ts";
@@ -74,11 +83,15 @@ import { qcServices } from "../../../src/games/shared/qc_services.ts";
 import { svEntityGame } from "../../../src/server/entity_game.ts";
 import {
   edAlloc,
+  edClearEdict,
+  edFindFunctionIndex,
   edFree,
   edParseEdict,
   edWrite,
 } from "../../../src/vm/edict.ts";
-import { prGetString } from "../../../src/vm/progs.ts";
+import { edRows, prEdicts, prGetString } from "../../../src/vm/progs.ts";
+import { entityIndex } from "@phughesmcr/miski";
+import { assertThrows } from "@std/assert";
 import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 
 const printed = [];
@@ -494,7 +507,9 @@ Deno.test("icaro: trigger_ts_print spawns, prints to a client that walks into it
     assertEqual(prints.join("|"), MESSAGE, "the client's centerprint");
     assertEqual(e.v.solid, SOLID_NOT, "it rests");
     assert(e.tsThink !== 0, "it thinks");
-    assert(Math.abs(e.v.nextthink - (sv.time + 2)) < 0.1, "in 2 s");
+    // it was touched in this frame or one the signon ran
+    const wait = e.v.nextthink - sv.time;
+    assert(wait > 1.5 && wait <= 2, "it rearms in 2 s: " + wait);
 
     framesUntil(1.5);
     assertEqual(prints.length, 1, "no print while it rests");
@@ -551,4 +566,110 @@ Deno.test("icaro: a classname QuakeC spawns is QuakeC's, though TypeScript regis
     }
   }
   assert(found, "QuakeC's info_player_start spawned");
+});
+
+const tsHandle = (e) => edRows(prEdicts()).handles[e.index];
+
+Deno.test("icaro: a QuakeC think or touch word wins over a TypeScript one, and setThink and setTouch clear the word", async () => {
+  await hubWithTsPrint((prints) => {
+    const e = tsPrintEdict();
+    const SUB_Null = edFindFunctionIndex("SUB_Null");
+    assert(SUB_Null > 0, "SUB_Null");
+    headlessFrame();
+    assertEqual(e.v.solid, SOLID_NOT, "touched, so it rests");
+
+    // the rearm is TypeScript's; a QuakeC think word runs instead
+    e.v.think = SUB_Null;
+    framesUntil(2.1);
+    assertEqual(e.v.solid, SOLID_NOT, "QuakeC's think ran, not the rearm");
+    svEntityGame.setThink(tsHandle(e), e.tsThink);
+    assertEqual(e.v.think, 0, "setThink clears the word");
+    svEntityGame.setNextThink(tsHandle(e), sv.time);
+    headlessFrame();
+    assertEqual(e.v.solid, SOLID_TRIGGER, "the rearm ran");
+
+    // the trigger is armed and the player stands in it
+    prints.length = 0;
+    const touch = e.tsTouch;
+    e.v.touch = SUB_Null;
+    framesUntil(0.5);
+    assertEqual(prints.length, 0, "QuakeC's touch ran, not TypeScript's");
+    svEntityGame.setTouch(tsHandle(e), touch);
+    assertEqual(e.v.touch, 0, "setTouch clears the word");
+    headlessFrame();
+    assertEqual(prints.join("|"), MESSAGE, "TypeScript's touch ran");
+  });
+});
+
+Deno.test("icaro: clearing an edict, live or not, clears its TypeScript handlers", async () => {
+  await hubWithTsPrint(() => {
+    headlessFrame();
+    const e = tsPrintEdict();
+    assert(e.tsThink !== 0 && e.tsTouch !== 0, "both handlers");
+    edClearEdict(e); // live: clearFields
+    assertEqual(e.tsThink + "," + e.tsTouch, "0,0", "a live edict");
+    edFree(e);
+    e.tsThink = 1; // as if left over
+    e.tsTouch = 1;
+    edClearEdict(e); // not live: Miski's createAt
+    assertEqual(e.tsThink + "," + e.tsTouch, "0,0", "a freed slot");
+    edFree(e);
+  });
+});
+
+Deno.test("icaro: a pusher runs a TypeScript think, and a thrown entity a TypeScript touch", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const api = svEntityGame;
+  const movetype = api.field("movetype");
+  const origin = api.field("origin");
+  const velocity = api.field("velocity");
+
+  let thought = 0;
+  const think = api.registerThink("test_pusher_think", () => thought++);
+  const pusher = api.spawn();
+  api.setFloat(pusher, movetype, MOVETYPE_PUSH);
+  api.setThink(pusher, think);
+  // a pusher thinks on its own clock, as QuakeC sets self.ltime + ...
+  api.setNextThink(pusher, api.getFloat(pusher, api.field("ltime")) + 0.1);
+  framesUntil(0.3);
+  assertEqual(thought, 1, "svPhysicsPusher ran the think");
+
+  const others = [];
+  const touch = api.registerTouch(
+    "test_toss_touch",
+    (_self, other) => others.push(other),
+  );
+  const toss = api.spawn();
+  api.setFloat(toss, movetype, MOVETYPE_TOSS);
+  api.setSolid(toss, SOLID_BBOX);
+  api.setSize(toss, [-1, -1, -1], [1, 1, 1]);
+  api.setVector(toss, origin, sv.edicts[1].v.origin);
+  api.setVector(toss, velocity, [0, 0, -800]);
+  api.link(toss, false);
+  api.setTouch(toss, touch);
+  // as a missile: its owner, the player it starts in, doesn't block it
+  api.setEntity(toss, api.field("owner"), tsHandle(sv.edicts[1]));
+  framesUntil(0.5);
+  assert(others.length > 0, "svImpact ran the touch");
+  assertEqual(others[0], tsHandle(sv.edicts[0]), "on the world");
+  api.remove(pusher);
+  api.remove(toss);
+  assert(!api.isAlive(toss), "remove frees it");
+});
+
+Deno.test("icaro: getEntity reads an entity field's handle, and the sentinel outside the table", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const api = svEntityGame;
+  const enemy = api.field("enemy");
+  const ent = api.spawn();
+  assertEqual(api.getEntity(ent, enemy), tsHandle(sv.edicts[0]), "world");
+  api.setEntity(ent, enemy, tsHandle(sv.edicts[1]));
+  assertEqual(sv.edicts[entityIndex(ent)].v.enemy, 1, "the edict number");
+  assertEqual(api.getEntity(ent, enemy), tsHandle(sv.edicts[1]), "player");
+  assert(api.isClient(api.getEntity(ent, enemy)), "a client");
+  assert(!api.isClient(ent), "not a client");
+  sv.edicts[entityIndex(ent)].v.enemy = sv.numEdicts + 3;
+  assertEqual(api.getEntity(ent, enemy), 0xFFFFFFFF, "outside the table");
+  assertThrows(() => api.setEntity(ent, enemy, 0xFFFFFFFF), Error);
+  api.remove(ent);
 });

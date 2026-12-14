@@ -22,7 +22,6 @@ export function installTsEntities(api: EntityGame): void {
     movetype = api.field("movetype");
     modelindex = api.field("modelindex");
     model = api.field("model");
-    api.precacheSound("misc/talk.wav");
   });
   const rearm = api.registerThink("ts_print_rearm", (self) => {
     api.setSolid(self, SOLID_TRIGGER);
@@ -38,6 +37,8 @@ export function installTsEntities(api: EntityGame): void {
     api.setNextThink(self, api.time() + 2);
   });
   api.registerSpawn("trigger_ts_print", (self) => {
+    // here, as QuakeC precaches, so a map without one keeps its indices
+    api.precacheSound("misc/talk.wav");
     const name = api.getString(self, model);
     if (name === "") {
       api.setSize(self, mins, maxs); // a point entity: a box at its origin
