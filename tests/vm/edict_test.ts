@@ -415,7 +415,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
   }
 });
 
-Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
+Deno.test("prEdictNum grows a table over its block, and raises Host_Error as prNumForEdict does", () => {
   const oldProgsSV = serverState.sv;
   const errors = [];
   const oldHostError = progsDeps.hostError;
@@ -425,6 +425,20 @@ Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
   };
 
   try {
+    // the records view rows of one block; rows past it are the edict's own
+    const grown = prAllocEdicts(2, 5, 10);
+    serverState.sv = { numEdicts: 2, maxEdicts: 12, edicts: grown };
+    assertEqual(grown.block.capacity, 10, "capacity rows");
+    assertEqual(grown.ints, grown.block.ints, "the block's words");
+    grown[1]._fieldAccessor.setFloat(4, 7);
+    assertEqual(grown.floats[1 * 5 + 4], 7, "row 1");
+    prEdictNum(11); // grows the records to 12
+    grown[9]._fieldAccessor.setInt32(0, 3);
+    assertEqual(grown.ints[9 * 5], 3, "a grown edict's row");
+    assertEqual(grown[10]._fieldBuffer === grown.ints.buffer, false, "own");
+    assertEqual(grown[11]._fieldAccessor._length, 5, "own words");
+    assertEqual(grown.floats[0], 0, "the world's row untouched");
+
     const edicts = prAllocEdicts(2, 105);
     serverState.sv = { numEdicts: 1, maxEdicts: 2, edicts };
 

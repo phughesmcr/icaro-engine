@@ -547,3 +547,53 @@ Deno.test("csqc reflection: fields by number, as strings", () =>
     assertEqual(bi(N.entityfieldname, count + 5).i, 0, "out of range");
     assertEqual(bi(N.putentityfieldstring, count + 5, ref(e), { s: "1" }).f, 0);
   }));
+
+// A forced GC needs --expose-gc, which deno test doesn't pass: without it the
+// test runs itself again in a deno that has it.
+const UNLOAD_TEST =
+  "csqc unload: the areanodes let go of the program's word block";
+Deno.test(UNLOAD_TEST, async () => {
+  const gc = globalThis.gc;
+  if (typeof gc !== "function") {
+    const out = await new Deno.Command(Deno.execPath(), {
+      args: [
+        "test",
+        "--quiet",
+        "--no-check",
+        "--v8-flags=--expose-gc",
+        "--preload=tests/support/preload.ts",
+        "--allow-read",
+        "--allow-write",
+        "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+        "--filter=" + UNLOAD_TEST,
+        new URL(import.meta.url).pathname,
+      ],
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    const text = new TextDecoder().decode(out.stdout) +
+      new TextDecoder().decode(out.stderr);
+    assert(out.success, text);
+    assert(/1 passed/.test(text), text);
+    return;
+  }
+  let freed = false;
+  const registry = new FinalizationRegistry(() => freed = true);
+  (() => {
+    load();
+    const start = Float32Array.from(sv.edicts[1].v.origin);
+    for (let k = 0; k < 4; k++) {
+      const e = spawn();
+      bi(N.setsize, ref(e), { v: [-4, -4, -4] }, { v: [4, 4, 4] });
+      e.v.solid = k === 0 ? 1 : 2; // a SOLID_TRIGGER, then SOLID_BBOXes
+      bi(N.setorigin, ref(e), { v: [start[0] + 8 * k, start[1], start[2]] });
+    }
+    registry.register(clQcvm.edictTable.edicts.ints.buffer, "block");
+    clShutdownCSProgs();
+  })();
+  for (let i = 0; i < 10 && freed === false; i++) {
+    gc();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert(freed, "the unloaded program's block is still reachable");
+});

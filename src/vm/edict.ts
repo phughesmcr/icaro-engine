@@ -39,10 +39,13 @@ import {
   ev_void,
   prDefType,
 } from "./opcodes.ts";
+import { Component, World } from "@phughesmcr/miski";
+import { createWordBlock } from "@phughesmcr/miski/quake-compat";
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import {
   edGrowEdicts,
   Edict,
+  type EdictRows,
   prAppendString,
   prClearZoneStrings,
   prEdictNum,
@@ -1199,10 +1202,12 @@ export function prLoadClientProgs(
   qcvm.prHeaderKind = kind;
 
   const table = prEdictTable();
+  // as Quakespasm-Spiked's csqc, whose edicts are allocated at load: here
+  // they are grown in chunks (edAlloc), so the table starts with the world.
+  // The world has a buffer of its own until the program is accepted
+  // (prAllocClientEdicts), so a rejected one allocates no block.
   prEdicts().push(new Edict(0, header.entityfields));
   table.numEdicts = 1;
-  // as Quakespasm-Spiked's csqc, whose edicts are allocated at load: here
-  // they are grown in chunks (edAlloc), so the table starts with the world
   table.maxEdicts = MAX_EDICTS;
 
   const ext = qcvm.extfields;
@@ -1335,17 +1340,50 @@ export function prInit(progs: ProgsProfile): void {
 }
 
 /**
- * Allocates the edict array for the server.
- * Called by server init (not in original C - we need this because
- * JS doesn't have pointer arithmetic over a flat memory block).
+ * Gives an accepted client program's table its block of maxEdicts rows
+ * (prAllocEdicts), before any of its code runs. The world's fields so far
+ * are copied to its row. prLoadClientProgs doesn't, as the client tries
+ * csprogs.dat and progs.dat (csqc/program.ts clLoadCSProgsFrom) and refuses
+ * most: a refused one would have allocated the whole block.
+ */
+export function prAllocClientEdicts(): void {
+  const table = prEdictTable();
+  const world = prEdicts()[0];
+  const edicts = prAllocEdicts(1, world._entityfields, table.maxEdicts);
+  edicts[0]._intView.set(world._intView);
+  table.edicts = edicts;
+}
+
+/** Miski's smallest world (its MIN_WORLD_CAPACITY) */
+const MIN_BLOCK_ROWS = 8;
+
+/**
+ * A table's edicts: a Miski world and word block of `capacity` rows, as C's
+ * sv.edicts is one allocation of max_edicts, and the first `count` records,
+ * whose fields view their rows. edGrowEdicts adds the later records. No
+ * entity is created in the world: allocation is still edAlloc's.
+ * @see docs/design/stage-7-entity-store.md
  */
 export function prAllocEdicts(
-  maxEdicts: number,
+  count: number,
   entityfields: number,
-): Edict[] {
-  const edicts: Edict[] = [];
-  for (let i = 0; i < maxEdicts; i++) {
-    edicts.push(new Edict(i, entityfields));
+  capacity: number = count,
+): EdictRows {
+  const world = new World({
+    capacity: Math.max(capacity, count, MIN_BLOCK_ROWS),
+    components: [new Component({ name: "edict" })],
+  });
+  // a block row is at least one word; an edict's own views are entityfields
+  const block = createWordBlock(world, { words: Math.max(entityfields, 1) });
+  const edicts = Object.assign([] as Edict[], {
+    world,
+    block,
+    ints: block.ints,
+    floats: block.floats,
+    words: block.words,
+  });
+  for (let i = 0; i < count; i++) {
+    edicts.push(new Edict(i, entityfields, block));
   }
 
   return edicts;
