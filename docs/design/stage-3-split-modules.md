@@ -311,9 +311,9 @@ module owns, so none of them is in `host/`. The rest:
 read `sv.active`. Once `sv` is in
 `server/`, that breaks stage 2's `client: ["server", ...]` row. It is not
 `localServer().active`, which is also true for a server in a Worker. PR 2 adds
-`serverInThread: () => sv.active` to stage 2's `ClientHostCalls` record, which
-keeps the value identical. Stage 2 passes that record to `cl_main`, `net/*`,
-`slots` and `cl_csqc` only, so PR 2 passes it to `cl_pred` too. Stage 4 deletes
+`serverInThread: () => sv.active` to stage 2's `clientHostCalls` record
+(`src/client/host_calls.ts`, filled by `wireClientCalls`), which keeps the value
+identical; `cl_pred` reads it there too. Stage 4 deletes
 the member with the in-thread server.
 
 ## Navigation

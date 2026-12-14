@@ -141,7 +141,7 @@ PR 12b's graph check needs all of them gone:
 
 | Importers | Imports | Removed by |
 | --- | --- | --- |
-| `engine_start`, `host_guard`, `cl_main`, `cl_parse`, `demo`, `fte`, `slots`, `cl_csqc`, `gl_screen`, `server_worker_link`, `wire/server`, `games/shared/*`, agent `clock` | `host_frame` | stage 3 moves it to `host/`; PR 12a cuts what `host/` then imports from `server/` |
+| `engine_start`, `host_guard`, `gl_screen`, `server_worker_link`, `wire/server`, `games/shared/*`, agent `clock` | `host_frame` | stage 3 moves it to `host/`; PR 12a cuts what `host/` then imports from `server/` |
 | `engine_start`, `ui/menu/maps`, `wire/client` | `host_cmd` | stage 3 and PR 4c |
 | `wire/server`, which the page's `compose.ts` imports statically | `builtins/pr_cmds`, `builtins/particles`, `host_cmd`, `monster_move`, `player`, `sv_main`, `world` | PR 12b |
 | `wire/client_calls`, which `wire/client` imports statically | `host_frame`, `world`, `sv_phys`: what fills `clientHostCalls` and `csqcWorldCalls` | stage 3 and PR 12 |
