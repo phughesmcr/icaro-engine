@@ -255,19 +255,6 @@ export interface DebugServerView {
 }
 
 /**
- * Brand for GPU objects core stores. Core looks inside only in modClearAll
- * (dispose, _fullbright). GpuTextureSlots and EntitySlots are empty slots the
- * renderer fills by `declare module` (src/render/definitions.ts), so it reads its
- * own fields on GpuTexture and Entity without casts.
- */
-export declare const gpuTexture: unique symbol;
-export type GpuTexture = {
-  readonly [gpuTexture]: true;
-  dispose(): void;
-  _fullbright?: GpuTexture | null;
-} & GpuTextureSlots;
-
-/**
  * Model GPU upload (replaces Mod_SetRendererHooks's 14 hooks). Model loading
  * is core; with no uploader, models load CPU-only.
  */
@@ -283,23 +270,23 @@ export interface ModelUploader {
     splitFullbright: boolean,
     keepBase: boolean,
     fence: boolean,
-  ): GpuTexture | null;
+  ): number; // a texture handle (scene_port.ts SceneResources), -1 for none
   // spr32 sprite frames
   loadSpriteRGBA(
     name: string,
     width: number,
     height: number,
     data: Uint8Array,
-  ): GpuTexture | null;
-  unregisterTexture(texture: GpuTexture): void;
+  ): number;
+  disposeTexture(handle: number): void; // the base and its fullbright layer
   createFallbackTexture(tx: Texture): void;
   loadExternalTexture(
-    texture: GpuTexture,
+    handle: number,
     base: string,
     glow: string | null,
     mask: boolean,
   ): void;
-  loadExternalSkin(texture: GpuTexture, name: string): void;
+  loadExternalSkin(handle: number, name: string): void;
   subdivideSurface(s: MSurface): void;
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
   loadMD5MeshModel(
@@ -356,7 +343,8 @@ Notes:
   `alias.ts`, `brush.ts`) is core and runs on the server too; it calls
   the uploader when one is registered and loads CPU-only otherwise, as
   `Mod_SetRendererHooks(null)` does today. Core never sees a three.js texture,
-  only the branded `GpuTexture`. It hangs off the `Renderer` as `models` (2.3)
+  only a texture handle, a number (stage 6 PR 2a; it was a branded
+  `GpuTexture`). It hangs off the `Renderer` as `models` (2.3)
   and is registered once by `Renderer.init`, so `Mod_SetRendererHooks` goes away
   as a public setter but keeps its test seam (`tools/bench/net_bench.js`) as
   `modRegisterUploader(null)`.

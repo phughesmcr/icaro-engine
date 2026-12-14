@@ -69,6 +69,7 @@ import {
   rBlockLightmap,
   rUpdateSurfaceLightmap,
 } from "./lightmap.ts";
+import { rTexture } from "./texture_handles.ts";
 
 /**
  * r_litwater (QuakeSpasm/Ironwail gl_rmain.c, registered in startup.ts): when
@@ -308,7 +309,7 @@ export function _getWaterMaterial(
 ): MeshBasicNodeMaterial {
   // Use texture + opacity bucket as key
   const opKey = opacity < 1.0 ? 0 : 1;
-  const key = (t && t.glTexture) ? t.glTexture : null;
+  const key = t != null ? rTexture(t.glTexture) : null;
   const cacheKey = ((key ? key.id * 2 + opKey : opKey) * 2) +
     (batched ? 1 : 0);
 
@@ -340,7 +341,7 @@ function _getLitWaterMaterial(
   batched = false,
 ): MeshBasicNodeMaterial {
   const opKey = opacity < 1.0 ? 0 : 1;
-  const tex = (t && t.glTexture) ? t.glTexture : null;
+  const tex = t != null ? rTexture(t.glTexture) : null;
   const cacheKey = (((tex !== null ? tex.id + 1 : 0) * MAX_SANITY_LIGHTMAPS +
             lightmapnum) * 2 + opKey) * 2 + (batched ? 1 : 0);
 
@@ -374,7 +375,7 @@ function _getBrushWaterMaterial(
   lmNum: number,
   alpha: number,
 ): MeshBasicNodeMaterial {
-  const tex = (t !== null && t.glTexture) ? t.glTexture : null;
+  const tex = t !== null ? rTexture(t.glTexture) : null;
   const alphaKey = alpha < 1 ? Math.max(0, Math.floor(alpha * 255)) : 255;
   const cacheKey = (((tex !== null ? tex.id + 1 : 0) *
       (MAX_SANITY_LIGHTMAPS + 1) + lmNum + 1) * 256) + alphaKey;

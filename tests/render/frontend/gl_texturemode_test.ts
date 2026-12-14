@@ -19,6 +19,9 @@ const gl_texfilter_ns = await import(
 const cmd = await import("../../../src/console/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../../support/render_bind.ts");
+const { rTexture } = await import(
+  "../../../src/render/texture_handles.ts"
+);
 await import("../../support/model_bind.ts");
 TR_BindClient();
 // clHostRegister hands gl_texturemode the renderer's textureModeChanged
@@ -175,7 +178,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
     glquake._allGameTextures.length = 0;
     await TD_MountBase();
     const player = model_mod.modForName("progs/player.mdl", true);
-    const skin = [...player._threeTextures].find((t) =>
+    const skin = [...player._textures].map((h) => rTexture(h)).find((t) =>
       t.name === "progs/player.mdl_0"
     );
     if (skin === undefined) throw new Error("player.mdl skin 0 was not loaded");

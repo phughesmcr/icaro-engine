@@ -18,6 +18,9 @@ const { d8to24table, vid } = await import(
   "../../../src/platform/vid_state.ts"
 );
 const { TR_BindClient } = await import("../../support/render_bind.ts");
+const { rTexture } = await import(
+  "../../../src/render/texture_handles.ts"
+);
 await import("../../support/model_bind.ts");
 TR_BindClient();
 
@@ -92,7 +95,7 @@ function skinWithFullbright() {
 
 Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => {
   const { hdr } = loadMdl(buildMdl(skinWithFullbright()));
-  const texture = hdr.glTextureNum[0][0];
+  const texture = rTexture(hdr.glTextureNum[0][0]);
   const fullbright = texture._fullbright;
   if (fullbright == null) throw new Error("no fullbright texture");
 
@@ -119,7 +122,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
   });
   const serverHdr = model_mod.modExtradata(model_mod.modForName(name, true));
   assertEqual(
-    serverHdr.glTextureNum[0][0]._fullbright == null,
+    rTexture(serverHdr.glTextureNum[0][0])._fullbright == null,
     true,
     "no mask without a palette",
   );
@@ -127,7 +130,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
   // a skin with no fullbright pixels gets no mask
   const { hdr: plain } = loadMdl(buildMdl(new Uint8Array(64).fill(NORMAL)));
   assertEqual(
-    plain.glTextureNum[0][0]._fullbright == null,
+    rTexture(plain.glTextureNum[0][0])._fullbright == null,
     true,
     "no mask without fullbrights",
   );
@@ -148,7 +151,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   assertEqual(material.positionNode !== null, true, "TSL positionNode");
   assertEqual(
     material.fullbrightMap,
-    hdr.glTextureNum[0][0]._fullbright,
+    rTexture(hdr.glTextureNum[0][0])._fullbright,
     "fullbright map",
   );
   assertEqual(
@@ -215,7 +218,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224;
-    const world = shared_mod.glLoadTexture(
+    const world = rTexture(shared_mod.glLoadTexture(
       "__fb_world",
       8,
       8,
@@ -223,8 +226,8 @@ Deno.test("world textures still black out their fullbright pixels by default", (
       false,
       false,
       true,
-    );
-    const skin = shared_mod.glLoadTexture(
+    ));
+    const skin = rTexture(shared_mod.glLoadTexture(
       "__fb_skin",
       8,
       8,
@@ -233,7 +236,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
       false,
       true,
       true,
-    );
+    ));
     assertEqual(
       world.image.data[9 * 4],
       0,
@@ -252,7 +255,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
 
 Deno.test("player skins and per-entity lerp materials carry the model skin mask", () => {
   const { mod, hdr } = loadMdl(buildMdl(skinWithFullbright()));
-  const mask = hdr.glTextureNum[0][0]._fullbright;
+  const mask = rTexture(hdr.glTextureNum[0][0])._fullbright;
 
   // a translated player skin takes the model skin's mask
   const e = new Entity();
@@ -356,7 +359,7 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
     true,
     "flag kept after Mod_SetExtraFlags",
   );
-  const texture = holey.hdr.glTextureNum[0][0];
+  const texture = rTexture(holey.hdr.glTextureNum[0][0]);
   assertEqual(texture.image.data[9 * 4 + 3], 0, "index 255 is transparent");
   assertEqual(texture.image.data[8 * 4 + 3], 255, "other pixels are opaque");
   assertEqual(
@@ -368,7 +371,7 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
   // id's models: index 255 stays opaque, no alpha test
   const plain = load(0);
   assertEqual(
-    plain.hdr.glTextureNum[0][0].image.data[9 * 4 + 3],
+    rTexture(plain.hdr.glTextureNum[0][0]).image.data[9 * 4 + 3],
     255,
     "opaque without the flag",
   );

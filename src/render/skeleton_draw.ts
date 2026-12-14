@@ -17,7 +17,8 @@ import { modelState } from "../sim/model/model_state.ts";
 import { BONE_TEXTURE_WIDTH } from "./materials.ts";
 import { rState } from "./render_state.ts";
 import type { RenderAliasHeader } from "./definitions.ts";
-import type { GpuTexture } from "../platform/ports/render_port.ts";
+import { rTextureAdd } from "./texture_handles.ts";
+import { asQuakeTexture } from "./definitions.ts";
 
 /**
  * What a skeletal model is drawn from: shared by every entity drawing it.
@@ -107,9 +108,10 @@ export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate {
  */
 export function glSkelPrepare(hdr: RenderAliasHeader): void {
   const template = glSkelTemplate(hdr);
-  modelState.loadmodel?._threeTextures.add(
-    template.boneTexture as unknown as GpuTexture,
-  );
+  const loadmodel = modelState.loadmodel;
+  if (loadmodel !== null) {
+    loadmodel._textures.add(rTextureAdd(asQuakeTexture(template.boneTexture)));
+  }
 }
 
 // The textures of the poses a program built for its entities: one for each

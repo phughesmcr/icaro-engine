@@ -42,20 +42,18 @@ import {
   glResampleTexture8,
   glScaledTextureSize,
   glSetTextureFilter,
-  glUnregisterTexture,
   r_novis,
 } from "./definitions.ts";
 import { modelState } from "../sim/model/model_state.ts";
 import type { AliasHdr, Model, MSurface, Texture } from "../sim/model/types.ts";
-import type {
-  GpuTexture,
-  ModelUploader,
-} from "../platform/ports/render_port.ts";
+import type { ModelUploader } from "../platform/ports/render_port.ts";
+import type { SceneResources } from "../platform/ports/scene_port.ts";
 import type { QuakeTexture } from "./definitions.ts";
+import { rTexture, rTextureAdd, rTextureDispose } from "./texture_handles.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
-// doesn't dedupe by name: textures are owned per model and disposed in
-// modClearAll; `name` only labels them for GPU debuggers.
+// doesn't dedupe by name: the uploader gives each a handle the loading model
+// owns, freed in modClearAll; `name` only labels them for GPU debuggers.
 // gl_picmip and gl_max_size shrink the upload as GL_Upload32 does; like
 // GLQuake they take effect on the next map load. Texture coordinates are
 // normalised by the miptex size, not the upload size, so they are unaffected.
@@ -82,7 +80,6 @@ export function glLoadTexture(
   keepBase = false,
   fence = false,
 ): QuakeTexture {
-  const loadmodel = modelState.loadmodel;
   const scaled = glScaledTextureSize(width, height);
   if (scaled.width !== width || scaled.height !== height) {
     data = glResampleTexture8(
@@ -176,7 +173,6 @@ export function glLoadTexture(
     fullbrightTexture.colorSpace = THREE.SRGBColorSpace;
     fullbrightTexture.needsUpdate = true;
     glRegisterTexture(fullbrightTexture);
-    if (loadmodel != null) loadmodel._threeTextures.add(fullbrightTexture);
   }
 
   // Ironwail runs it on the 32-bit base level only (after the fullbright
@@ -209,9 +205,51 @@ export function glLoadTexture(
 
   // Register for filter updates when setting changes
   glRegisterTexture(texture);
-  if (loadmodel != null) loadmodel._threeTextures.add(texture);
 
   return texture;
+}
+
+// The uploader's loads: a handle the model being loaded owns, which
+// modClearAll frees (cache.ts clearAll)
+function glOwn(handle: number): number {
+  const loadmodel = modelState.loadmodel;
+  if (loadmodel !== null) loadmodel._textures.add(handle);
+  return handle;
+}
+
+/** ModelUploader.loadTexture: glLoadTexture's texture as a handle. */
+function glUploadTexture(
+  name: string,
+  width: number,
+  height: number,
+  data: Uint8Array,
+  mipmap: boolean,
+  alpha: boolean,
+  splitFullbright: boolean,
+  keepBase: boolean,
+  fence: boolean,
+): number {
+  return glOwn(rTextureAdd(glLoadTexture(
+    name,
+    width,
+    height,
+    data,
+    mipmap,
+    alpha,
+    splitFullbright,
+    keepBase,
+    fence,
+  )));
+}
+
+/** ModelUploader.loadSpriteRGBA: glLoadSpriteRGBA's texture as a handle. */
+function glUploadSpriteRGBA(
+  name: string,
+  width: number,
+  height: number,
+  data: Uint8Array,
+): number {
+  return glOwn(rTextureAdd(glLoadSpriteRGBA(name, width, height, data)));
 }
 
 export function glPolyForUnlitSurface(s: MSurface): void {
@@ -262,19 +300,12 @@ export function rInitSky(tx: Texture): void {
     return; // as QuakeSpasm: no sky (Mod_ClearAll already cleared the last map's)
   }
 
-  const solidTexture = asQuakeTexture(result.solidTexture);
-  const alphaTexture = asQuakeTexture(result.alphaTexture);
-  if (loadmodel != null) {
-    loadmodel._threeTextures.add(solidTexture);
-    loadmodel._threeTextures.add(alphaTexture);
-  }
-  modelState.solidskytexture = solidTexture;
-  modelState.alphaskytexture = alphaTexture;
-}
-
-/** ModelUploader.unregisterTexture: core hands back the handle it was given. */
-function glUnregisterGpuTexture(texture: GpuTexture): void {
-  glUnregisterTexture(texture);
+  modelState.solidskytexture = glOwn(
+    rTextureAdd(asQuakeTexture(result.solidTexture)),
+  );
+  modelState.alphaskytexture = glOwn(
+    rTextureAdd(asQuakeTexture(result.alphaTexture)),
+  );
 }
 
 // gl_texture_anisotropy
@@ -346,7 +377,7 @@ const pendingExternal = new Set<Promise<void>>();
 const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
 
 /**
- * Replaces texture, made by glLoadTexture from the 8-bit pixels, with the
+ * Replaces handle's texture, made by glLoadTexture from the 8-bit pixels, with the
  * image file base (imageFindExternal), and its fullbright layer with the
  * image file glow (base's _glow or _luma, or null). mask is true for an alias
  * skin, whose fullbright layer is a mask (glGlowMask).
@@ -361,12 +392,13 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  * - gl_picmip and gl_max_size don't shrink the images.
  */
 export function glLoadExternalTexture(
-  texture: QuakeTexture,
+  handle: number,
   base: string,
   glow: string | null,
   mask: boolean,
 ): void {
-  const mod = modelState.loadmodel;
+  const texture = rTexture(handle);
+  if (texture === null) return;
   if (glow !== null && texture._fullbright === undefined) {
     const fullbright = asQuakeTexture(
       new THREE.DataTexture(
@@ -385,11 +417,10 @@ export function glLoadExternalTexture(
     fullbright.colorSpace = THREE.SRGBColorSpace;
     fullbright.needsUpdate = true;
     glRegisterTexture(fullbright);
-    if (mod != null) mod._threeTextures.add(fullbright);
-    texture._fullbright = fullbright;
+    texture._fullbright = fullbright; // the handle frees it with the base
   }
 
-  const install = glInstallExternalTexture(mod, texture, base, glow, mask);
+  const install = glInstallExternalTexture(handle, base, glow, mask);
   pendingExternal.add(install);
   install.finally(() => pendingExternal.delete(install));
 }
@@ -403,7 +434,7 @@ export function glLoadExternalTexture(
  * _shirt layers. rTranslatePlayerSkin builds a coloured player's skin from
  * the 8-bit texels, so that keeps the original skin.
  */
-export function glLoadExternalSkin(texture: QuakeTexture, name: string): void {
+export function glLoadExternalSkin(handle: number, name: string): void {
   const base = imageFindExternal(name);
   if (base === null) {
     return;
@@ -414,7 +445,7 @@ export function glLoadExternalSkin(texture: QuakeTexture, name: string): void {
     glow = imageFindExternal(name + "_luma");
   }
 
-  glLoadExternalTexture(texture, base, glow, true);
+  glLoadExternalTexture(handle, base, glow, true);
 }
 
 /** Resolves when every external texture asked for so far is in place. */
@@ -425,8 +456,7 @@ export async function glWaitExternalTextures(): Promise<void> {
 }
 
 async function glInstallExternalTexture(
-  mod: Model | null,
-  texture: QuakeTexture,
+  handle: number,
   base: string,
   glow: string | null,
   mask: boolean,
@@ -439,8 +469,10 @@ async function glInstallExternalTexture(
     const image = images[0];
     const glowImage = images[1];
 
-    // modClearAll freed the model while the images were fetched
-    if (mod != null && mod._threeTextures.has(texture) === false) {
+    // modClearAll freed the handle while the images were fetched (handles
+    // aren't reused, so a freed one stays null)
+    const texture = rTexture(handle);
+    if (texture === null) {
       return;
     }
     if (image === null) {
@@ -513,7 +545,7 @@ export function glGlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
   return mask;
 }
 
-// Attach GPU texture to load.ts's fallback rNotextureMip descriptor
+// Give load.ts's fallback rNotextureMip descriptor its texture handle
 
 function glCreateFallbackTexture(fallback: Texture): void {
   const rgba = new Uint8Array(16 * 16 * 4);
@@ -534,7 +566,7 @@ function glCreateFallbackTexture(fallback: Texture): void {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.needsUpdate = true;
-  fallback.glTexture = asQuakeTexture(texture);
+  fallback.glTexture = rTextureAdd(asQuakeTexture(texture));
 }
 
 // A 32-bit sprite frame (QSS gl_model.c, spr32): TexMgr_LoadImage's SRC_RGBA
@@ -548,22 +580,64 @@ export function glLoadSpriteRGBA(
 ): QuakeTexture {
   const rgba = data.slice(0, width * height * 4);
   texmgrAlphaEdgeFix(rgba, width, height);
+  return glCreateRGBA(name, width, height, rgba, true);
+}
 
+// RGBA pixels -> THREE.DataTexture, filtered by gl_texturemode
+function glCreateRGBA(
+  name: string,
+  width: number,
+  height: number,
+  rgba: Uint8Array,
+  mipmap: boolean,
+): QuakeTexture {
   const texture = asQuakeTexture(
     new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat),
   );
   texture.name = name;
-  glSetTextureFilter(texture, true);
+  glSetTextureFilter(texture, mipmap);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.generateMipmaps = true;
-  texture.anisotropy = glTextureAnisotropy();
+  texture.generateMipmaps = mipmap;
+  if (mipmap) texture.anisotropy = glTextureAnisotropy();
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   glRegisterTexture(texture);
-  modelState.loadmodel?._threeTextures.add(texture);
   return texture;
 }
+
+/**
+ * The three.js backend's SceneResources texture members (scene_tables.ts
+ * threeScene.resources). The uploader below makes the same textures and adds
+ * the handles to the model being loaded.
+ */
+export const threeTextureResources: SceneResources = {
+  createTexture: (desc) =>
+    rTextureAdd(
+      glCreateRGBA(
+        desc.name,
+        desc.width,
+        desc.height,
+        desc.pixels,
+        desc.mipmap,
+      ),
+    ),
+  createPalettedTexture: (desc) =>
+    rTextureAdd(glLoadTexture(
+      desc.name,
+      desc.width,
+      desc.height,
+      desc.pixels,
+      desc.mipmap,
+      desc.alpha,
+      desc.splitFullbright,
+      desc.keepBase,
+      desc.fence,
+    )),
+  loadExternalTexture: glLoadExternalTexture,
+  loadExternalSkin: glLoadExternalSkin,
+  disposeTexture: rTextureDispose,
+};
 
 /**
  * The three.js renderer's ModelUploader (docs/design/engine-interfaces.md 2.2): the
@@ -573,10 +647,10 @@ export const glModelUploader: ModelUploader = {
   initCvars: () => {
     cvarRegisterVariable(gl_subdivide_size);
   },
-  unregisterTexture: glUnregisterGpuTexture,
+  disposeTexture: rTextureDispose,
   createFallbackTexture: glCreateFallbackTexture,
-  loadTexture: glLoadTexture,
-  loadSpriteRGBA: glLoadSpriteRGBA,
+  loadTexture: glUploadTexture,
+  loadSpriteRGBA: glUploadSpriteRGBA,
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   subdivideSurface: glSubdivideSurface,

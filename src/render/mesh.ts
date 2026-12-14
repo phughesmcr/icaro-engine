@@ -61,6 +61,7 @@ import {
 } from "./frontend/refdef.ts";
 import { modSetExtraFlags } from "../sim/model/alias.ts";
 import { rBound } from "./bound.ts";
+import { rTexture } from "./texture_handles.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr: RenderAliasHeader = new AliasHdr(); // AliasHdr *
@@ -842,32 +843,28 @@ function _skinAlphaTest(entity: RenderEntity | null): number {
     0;
 }
 
-// A skin's fullbright mask, or null. Unloaded glTextureNum slots hold 0.
-function _skinFullbright(
-  texture: QuakeTexture | 0 | null,
-): QuakeTexture | null {
-  if (texture === null || texture === 0 || texture._fullbright === undefined) {
+// A skin's fullbright mask, or null.
+function _skinFullbright(texture: QuakeTexture | null): QuakeTexture | null {
+  if (texture === null || texture._fullbright === undefined) {
     return null;
   }
   return texture._fullbright;
 }
 
 // The skin texture for an entity's skinnum and animation frame. Unloaded
-// gl_texturenum slots hold 0 (as in the C), hence the falsy fallbacks.
+// gl_texturenum slots hold -1 where the C's hold 0 (a valid handle here):
+// an unloaded frame falls back to the skin's first, as the C's falsy test.
 function rGetAliasSkinTexture(
   paliashdr: RenderAliasHeader,
   entity: RenderEntity | null,
   anim: number,
-): QuakeTexture | 0 | null {
+): QuakeTexture | null {
   if (!paliashdr.glTextureNum) return null;
   const skinnum = entity && entity.skinnum ? entity.skinnum : 0;
   const skinGroup = paliashdr.glTextureNum[skinnum] ||
     paliashdr.glTextureNum[0];
   if (!skinGroup) return null;
-  // Select animated frame if skin group is an array
-  return Array.isArray(skinGroup) ?
-    (skinGroup[anim] || skinGroup[0]) :
-    skinGroup;
+  return rTexture(skinGroup[anim]) ?? rTexture(skinGroup[0]);
 }
 
 /**
@@ -924,7 +921,7 @@ export function rGetAliasMaterial(
   // four glTextureNum slots of a single-frame skin with one texture, so
   // keying by anim built four identical materials and switched between
   // them every 0.1 seconds.
-  const texture = rGetAliasSkinTexture(paliashdr, entity, anim) || null;
+  const texture = rGetAliasSkinTexture(paliashdr, entity, anim);
   let pair = paliashdr._materialCache.get(texture);
   if (pair === undefined) {
     pair = [null, null]; // [ unlit, lit ]

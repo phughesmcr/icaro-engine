@@ -27,6 +27,7 @@ import {
   glUnregisterTexture,
   type QuakeTexture,
 } from "./definitions.ts";
+import { rTexture } from "./texture_handles.ts";
 
 /**
  * Layers per array. WebGL2 guarantees 256 (MAX_ARRAY_TEXTURE_LAYERS) and so
@@ -104,14 +105,15 @@ export function worldarraysAdd(t: Texture): WorldTextureRef | null {
   if (known !== undefined) return known;
 
   const frames = worldarraysFrames(t);
-  const first = worldarraysPixels(frames[0].glTexture);
-  let ok = first !== null && frames[0].glTexture != null;
+  const g0 = rTexture(frames[0].glTexture);
+  const first = worldarraysPixels(g0);
+  let ok = first !== null && g0 !== null;
   for (let i = 0; ok && i < frames.length; i++) {
-    const g = frames[i].glTexture;
+    const g = rTexture(frames[i].glTexture);
     const px = worldarraysPixels(g);
     ok = px !== null && px.width === first!.width &&
       px.height === first!.height &&
-      g!.generateMipmaps === frames[0].glTexture!.generateMipmaps;
+      g!.generateMipmaps === g0!.generateMipmaps;
   }
   if (!ok) {
     _refs.set(t, null);
@@ -120,11 +122,13 @@ export function worldarraysAdd(t: Texture): WorldTextureRef | null {
 
   const w = first!.width;
   const h = first!.height;
-  const mip = frames[0].glTexture!.generateMipmaps;
+  const mip = g0!.generateMipmaps;
   const key = w + "x" + h + (mip ? "m" : "");
   let cls = _open.get(key);
   let fresh = 0;
-  for (const f of frames) if (!cls?.layerOf.has(f.glTexture!)) fresh++;
+  for (const f of frames) {
+    if (!cls?.layerOf.has(rTexture(f.glTexture)!)) fresh++;
+  }
   if (cls === undefined || cls.layers.length + fresh > WORLD_ARRAY_MAX_LAYERS) {
     cls = {
       id: _classes.length,
@@ -144,7 +148,7 @@ export function worldarraysAdd(t: Texture): WorldTextureRef | null {
   }
 
   for (const f of frames) {
-    const g = f.glTexture!;
+    const g = rTexture(f.glTexture)!;
     if (!cls.layerOf.has(g)) {
       cls.layerOf.set(g, cls.layers.length);
       cls.layers.push(g);
@@ -158,7 +162,7 @@ export function worldarraysAdd(t: Texture): WorldTextureRef | null {
     cls.animSlotOf.set(t, slot);
     code = -1 - slot;
   } else {
-    code = cls.layerOf.get(t.glTexture!)!;
+    code = cls.layerOf.get(rTexture(t.glTexture)!)!;
   }
   const ref: WorldTextureRef = { cls, code };
   _refs.set(t, ref);
