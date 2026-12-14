@@ -62,6 +62,7 @@ import {
 import { modSetExtraFlags } from "../sim/model/alias.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
+import { type AliasMeshData, rAliasMeshNew, rMesh } from "./mesh_handles.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr: RenderAliasHeader = new AliasHdr(); // AliasHdr *
@@ -391,7 +392,7 @@ export function glMakeAliasModelDisplayLists(
   triangles = [];
   stverts = [];
 
-  glAliasCullSphere(paliashdr);
+  glAliasCullSphere(paliashdr, rAliasMeshNew(paliashdr));
 }
 
 /**
@@ -402,7 +403,7 @@ export function glMakeAliasModelDisplayLists(
  * screen edge. Work out one sphere, in model space, that holds every vertex
  * of every pose; rDrawAliasModel gives it to the entity's geometry.
  */
-function glAliasCullSphere(hdr: RenderAliasHeader): void {
+function glAliasCullSphere(hdr: RenderAliasHeader, mesh: AliasMeshData): void {
   const scale = hdr.scale;
   const origin = hdr.scaleOrigin;
   const posedata = hdr.posedata!; // glMakeAliasModelDisplayLists set it
@@ -428,8 +429,8 @@ function glAliasCullSphere(hdr: RenderAliasHeader): void {
 
   if (minx > maxx) {
     // no vertices: an empty sphere at the model origin
-    hdr._cullCenter = [0, 0, 0];
-    hdr._cullRadius = 0;
+    mesh.cullCenter.fill(0);
+    mesh.cullRadius = 0;
     return;
   }
 
@@ -450,8 +451,10 @@ function glAliasCullSphere(hdr: RenderAliasHeader): void {
     }
   }
 
-  hdr._cullCenter = [cx, cy, cz];
-  hdr._cullRadius = Math.sqrt(radiusSq);
+  mesh.cullCenter[0] = cx;
+  mesh.cullCenter[1] = cy;
+  mesh.cullCenter[2] = cz;
+  mesh.cullRadius = Math.sqrt(radiusSq);
 }
 
 // glDrawAliasFrame
@@ -481,10 +484,12 @@ export function glDrawAliasFrame(
   const verts = paliashdr.posedata![posenum];
   if (!verts) return null;
 
-  // Check geometry template cache
-  if (!paliashdr._geoCache) paliashdr._geoCache = new Map();
+  // Check geometry template cache: the mesh the uploader's
+  // glMakeAliasModelDisplayLists gave the header
+  const mesh = rMesh(paliashdr.mesh);
+  if (mesh === null) return null;
 
-  let cached = paliashdr._geoCache.get(posenum);
+  let cached = mesh.poses.get(posenum);
 
   if (cached == null) {
     // Build geometry template for this pose (done once, cached)
@@ -578,8 +583,8 @@ export function glDrawAliasFrame(
     // pose has the same one. Build one index attribute per model and
     // share it: setIndex( array ) would make a new attribute, and the
     // renderer a new GL buffer, on every pose change.
-    if (paliashdr._indexAttr == null) {
-      paliashdr._indexAttr = vertexCount > 65535 ?
+    if (mesh.indexAttr === null) {
+      mesh.indexAttr = vertexCount > 65535 ?
         new THREE.Uint32BufferAttribute(indices, 1) :
         new THREE.Uint16BufferAttribute(indices, 1);
     }
@@ -588,11 +593,11 @@ export function glDrawAliasFrame(
       posAttr,
       normalAttr,
       uvAttr,
-      indexAttr: paliashdr._indexAttr,
+      indexAttr: mesh.indexAttr,
       lightnormalindices,
       vertexCount,
     };
-    paliashdr._geoCache.set(posenum, cached);
+    mesh.poses.set(posenum, cached);
   }
 
   return cached;
@@ -1133,16 +1138,17 @@ export function rDrawAliasModel(
     // Cull by a sphere that holds every pose (glAliasCullSphere), not
     // the one Three would compute from whichever pose came first. A
     // blend of two poses stays inside it too.
+    const mesh = rMesh(paliashdr.mesh);
     if (
-      entity._aliasPaliashdr !== paliashdr &&
-      paliashdr._cullCenter !== undefined
+      entity._aliasPaliashdr !== paliashdr && mesh !== null &&
+      mesh.cullRadius >= 0
     ) {
       if (geometry.boundingSphere === null) {
         geometry.boundingSphere = new THREE.Sphere();
       }
-      const c = paliashdr._cullCenter;
+      const c = mesh.cullCenter;
       geometry.boundingSphere.center.set(c[0], c[1], c[2]);
-      geometry.boundingSphere.radius = paliashdr._cullRadius!; // set with _cullCenter
+      geometry.boundingSphere.radius = mesh.cullRadius;
     }
 
     if (skel !== null) {

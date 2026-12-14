@@ -14,8 +14,8 @@ import {
   vectorNormalize,
   vectorScale,
   vectorSubtract,
-} from "./mathlib.ts";
-import type { Vec3Read, Vec3Write } from "./mathlib.ts";
+} from "../mathlib.ts";
+import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 import {
   nqAccelerate,
   nqAirAccelerate,
@@ -25,14 +25,14 @@ import {
   nqNoclipMove,
   nqWaterMove,
   nqWishVelocity,
-} from "./nq_move.ts";
-import { nqFlyMove, type NqMover, nqWalkMove } from "./nq_phys.ts";
+} from "../nq_move.ts";
+import { nqFlyMove, type NqMover, nqWalkMove } from "../nq_phys.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
-} from "./phys_cvars.ts";
-import type { Model } from "./model/types.ts";
+} from "../phys_cvars.ts";
+import type { Model } from "../model/types.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -42,8 +42,8 @@ import {
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "./model/bspfile.ts";
-import { brushBlocks, PITCH, ROLL, STEPSIZE, YAW } from "./limits.ts";
+} from "../model/bspfile.ts";
+import { brushBlocks, PITCH, ROLL, STEPSIZE, YAW } from "../limits.ts";
 
 // Movement constants
 export const BUTTON_JUMP = 2;

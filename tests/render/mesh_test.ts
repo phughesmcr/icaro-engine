@@ -37,6 +37,9 @@ const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
+const { rAliasMeshNew, rMesh } = await import(
+  "../../src/render/mesh_handles.ts"
+);
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
@@ -52,7 +55,7 @@ function buildHeader() {
   const commands = [4];
   for (let i = 0; i < 4; i++) commands.push(floatBits(i / 4), floatBits(0));
   commands.push(0);
-  return {
+  const hdr = {
     commands,
     posedata: [pose],
     numframes: 1,
@@ -60,7 +63,10 @@ function buildHeader() {
     numskins: 0,
     scale: [1, 1, 1],
     scaleOrigin: [0, 0, 0],
+    mesh: -1,
   };
+  rAliasMeshNew(hdr); // as glMakeAliasModelDisplayLists does
+  return hdr;
 }
 
 function buildEntity() {
@@ -142,12 +148,15 @@ function buildHeaderGlAliasIndex() {
   const commands = [4];
   for (let i = 0; i < 4; i++) commands.push(floatBits(i / 4), floatBits(0));
   commands.push(0);
-  return {
+  const hdr = {
     commands,
     posedata: [pose(), pose()],
     scale: [1, 1, 1],
     scaleOrigin: [0, 0, 0],
+    mesh: -1,
   };
+  rAliasMeshNew(hdr);
+  return hdr;
 }
 
 Deno.test("GL_DrawAliasFrame shares one index attribute across poses", () => {
@@ -477,8 +486,8 @@ Deno.test("alias model vertex, triangle and frame counts are bounds checked", ()
 Deno.test("alias cull sphere holds every pose, not just the first", () => {
   const far = [[0, 0, 0], [200, 0, 0], [0, 4, 100]];
   const hdr = loadMdl(buildMdl([TRI], [POSE, { group: [POSE, far] }]));
-  const c = hdr._cullCenter;
-  const r = hdr._cullRadius;
+  const c = rMesh(hdr.mesh).cullCenter;
+  const r = rMesh(hdr.mesh).cullRadius;
 
   for (let p = 0; p < hdr.posedata.length; p++) {
     const verts = hdr.posedata[p];

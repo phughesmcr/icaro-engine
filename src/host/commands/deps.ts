@@ -2,6 +2,10 @@
 // What the host commands call that imports them, and the server halves their
 // page halves reach.
 
+import type {
+  AskLoadLastSave,
+  SaveToLoad,
+} from "../../server/commands/deps.ts";
 import { sysError } from "../../platform/sys.ts";
 import type { CmdExecutionContext } from "../../console/cmd_state.ts";
 
@@ -29,23 +33,6 @@ export function hostCmdInstall(deps: HostCmdDeps): void {
   Object.assign(hostCmdDeps, deps);
 }
 
-/**
- * Asks whether to load the last save, and calls answer with the reply. False,
- * asking nothing, with no screen to ask on.
- */
-export type AskLoadLastSave = (answer: (yes: boolean) => void) => boolean;
-
-/** What load has read of a save before the server loads it. */
-export interface SaveToLoad {
-  readonly name: string;
-  readonly mapname: string;
-  readonly time: number;
-  readonly spawnParms: Float32Array;
-  /** the save's lines, and the index of the first light style */
-  readonly lines: readonly string[];
-  readonly lineIdx: number;
-}
-
 type ServerCmd = (ctx: CmdExecutionContext) => void;
 
 /**
@@ -55,7 +42,9 @@ type ServerCmd = (ctx: CmdExecutionContext) => void;
  * two can move to their realms. A server half takes only what its page half
  * passes on (a client's command, or the console's where the page half says
  * so) and leaves the checks its page half has made: it isn't a command to
- * register as it is.
+ * register as it is. A realm without the page registrar registers the
+ * server's checked handlers of these names instead
+ * (server/commands/register.ts svInitClientCommands).
  */
 export interface HostServerCmds {
   /** whether the server in this thread is running */
@@ -66,8 +55,8 @@ export interface HostServerCmds {
   rate: ServerCmd;
   color: ServerCmd;
   ping: ServerCmd;
-  /** consoleName is who the console kicks as */
-  kick(ctx: CmdExecutionContext, consoleName: string): void;
+  /** consoleName is who the console kicks as, null with no client here */
+  kick(ctx: CmdExecutionContext, consoleName: string | null): void;
   kill: ServerCmd;
   god: ServerCmd;
   notarget: ServerCmd;

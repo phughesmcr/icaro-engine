@@ -95,8 +95,10 @@ one bundle.
 |                                        | `storage`: a save or autosave the server wrote |
 
 - **Commands** typed on the page run there and forward what is the
-  server's: `changelevel`, `restart`, `save`, `edicts`/`edict`/`edictcount`/
-  `profile` (printed by the Worker) and `maxplayers`. `listen` runs on the
+  server's: `changelevel`, `restart`, `save`, `kick` (while the Worker's server
+  runs, so it runs as the console's; else it is a client command),
+  `edicts`/`edict`/`edictcount`/`profile` (printed by the Worker) and
+  `maxplayers`. `listen` runs on the
   page, whose WebRTC driver answers a room's joiners, and is forwarded;
   `maxplayers` sets the page's `listen` by C's rule too, since the page's
   own `maxPlayersF` doesn't run. `map` and `load` read their arguments on the page and post a
