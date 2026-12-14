@@ -6,7 +6,7 @@
  * @module
  */
 
-import { shellRegister } from "../ports/shell_port.ts";
+import { type ShellPort } from "../ports/shell_port.ts";
 
 /** The title before a program changed it, or null when it hasn't */
 let savedTitle: string | null = null;
@@ -33,4 +33,4 @@ function setTitle(title: string | null): void {
   document.title = title;
 }
 
-shellRegister({ setClipboard, setTitle });
+export const shellWebDriver: ShellPort = { setClipboard, setTitle };

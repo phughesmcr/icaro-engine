@@ -6,7 +6,7 @@
  * @module
  */
 
-import { uriRegister, type UriReply } from "../ports/uri_port.ts";
+import { type UriPort, type UriReply } from "../ports/uri_port.ts";
 
 const FAILED: UriReply = { status: -1, body: null };
 
@@ -54,7 +54,7 @@ async function request(
   }
 }
 
-uriRegister({
+export const uriFetchDriver: UriPort = {
   origin: () => typeof location !== "undefined" ? location.origin : null,
   request,
-});
+};

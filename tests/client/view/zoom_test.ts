@@ -30,6 +30,21 @@ const { PITCH, YAW } = await import("../../../src/sim/engine_defs.ts");
 const console_ = await import("../../../src/console/console.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
+// The drivers this file loads, as a root's compose installs them
+const { inputDriverDefaults, inputDriverInstall } = await import(
+  "../../../src/platform/ports/input_port.ts"
+);
+const { inWebDriver } = await import("../../../src/platform/browser/in_web.ts");
+const { touchDriver } = await import(
+  "../../../src/platform/browser/touch/touch.ts"
+);
+inputDriverInstall({ ...inputDriverDefaults, ...inWebDriver, ...touchDriver });
+const { vidDriverInstall } = await import("../../../src/platform/vid_state.ts");
+const { videoDriver } = await import("../../../src/platform/browser/video.ts");
+vidDriverInstall(videoDriver);
+const { vidXRInstall } = await import("../../../src/platform/vid_state.ts");
+const { webxrDriver } = await import("../../../src/platform/browser/webxr.ts");
+vidXRInstall(webxrDriver);
 
 const { cl, cls } = client;
 

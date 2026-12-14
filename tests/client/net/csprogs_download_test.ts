@@ -29,7 +29,7 @@ const { cvarRegisterVariable, cvarSet } = await import(
   "../../../src/console/cvar.ts"
 );
 cvarRegisterVariable(cl_download_csprogs); // clInit does it
-const { csprogsCachePort, csprogsCacheRegister } = await import(
+const { csprogsCachePort, csprogsCacheInstall } = await import(
   "../../../src/platform/ports/csprogs_cache_port.ts"
 );
 const {
@@ -71,7 +71,8 @@ async function withServer(bytes, fn, { cached = null, signon = SIGNONS } = {}) {
     },
   };
   const cache = { gets: 0, puts: [] };
-  csprogsCacheRegister({
+  csprogsCacheInstall({
+    ...csprogsCachePort,
     get: () => {
       cache.gets++;
       return Promise.resolve(cached);
@@ -101,7 +102,11 @@ async function withServer(bytes, fn, { cached = null, signon = SIGNONS } = {}) {
     hostTiming.realtime = saved.realtime;
     Object.assign(cls.message, saved.buf);
     cvarSet("cl_download_csprogs", saved.cvar);
-    csprogsCacheRegister({ get: saved.get, put: saved.put });
+    csprogsCacheInstall({
+      ...csprogsCachePort,
+      get: saved.get,
+      put: saved.put,
+    });
     msgState.netMessage = saved.message;
     msgState.msgReadCount = saved.read;
   }

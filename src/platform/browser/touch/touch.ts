@@ -13,7 +13,7 @@
 // @ts-types="./nipplejs.d.ts"
 import type { JoystickManager, NippleJS } from "nipplejs";
 import type { CvarDesc } from "../../vid_state.ts";
-import { inputRegisterDriver } from "../../ports/input_port.ts";
+import { type InputDriver } from "../../ports/input_port.ts";
 import { type KButtonLike, touchPort } from "../../ports/touch_port.ts";
 import {
   ca_connected,
@@ -2636,7 +2636,10 @@ export function touchEditTargets(out: EditTarget[]): EditTarget[] {
   return out;
 }
 
-inputRegisterDriver({
+export const touchDriver: Pick<
+  InputDriver,
+  "touchExitFullscreen" | "touchMenuShown"
+> = {
   touchExitFullscreen,
   touchMenuShown,
-});
+};

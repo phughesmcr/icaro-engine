@@ -26,8 +26,8 @@ import {
   csdlStart,
 } from "../../../src/client/net/csprogs_download.ts";
 import {
+  csprogsCacheInstall,
   csprogsCachePort,
-  csprogsCacheRegister,
 } from "../../../src/platform/ports/csprogs_cache_port.ts";
 import {
   cl_nocsqc,
@@ -1077,7 +1077,8 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
     renderer: clState.clRenderer,
   };
   const puts = [];
-  csprogsCacheRegister({
+  csprogsCacheInstall({
+    ...csprogsCachePort,
     get: () => Promise.resolve(null),
     put: (hash, size, data) => {
       puts.push([hash, size, data]);
@@ -1106,7 +1107,11 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
   } finally {
     clShutdownCSProgs();
     csdlForget();
-    csprogsCacheRegister({ get: saved.get, put: saved.put });
+    csprogsCacheInstall({
+      ...csprogsCachePort,
+      get: saved.get,
+      put: saved.put,
+    });
     clState.clRenderer = saved.renderer;
   }
 });
@@ -1114,7 +1119,10 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
 Deno.test("csqc download: a server refuses an identity that isn't the program it spawned with", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
   const saved = [clIcaro.csprogsHash, csprogsCachePort.get];
-  csprogsCacheRegister({ get: () => Promise.resolve(null) });
+  csprogsCacheInstall({
+    ...csprogsCachePort,
+    get: () => Promise.resolve(null),
+  });
   try {
     clShutdownCSProgs();
     csdlForget();
@@ -1131,7 +1139,7 @@ Deno.test("csqc download: a server refuses an identity that isn't the program it
     assert(!csqcIsDownloaded(), "nothing loaded");
   } finally {
     clIcaro.csprogsHash = saved[0];
-    csprogsCacheRegister({ get: saved[1] });
+    csprogsCacheInstall({ ...csprogsCachePort, get: saved[1] });
     csdlForget();
   }
 });

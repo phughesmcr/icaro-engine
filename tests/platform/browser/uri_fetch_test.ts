@@ -8,6 +8,12 @@ import { assert, assertEqual } from "../../support/assert.ts";
 
 const { uriPort } = await import("../../../src/platform/ports/uri_port.ts");
 await import("../../../src/platform/browser/uri_fetch.ts");
+// The drivers this file loads, as a root's compose installs them
+const { uriInstall } = await import("../../../src/platform/ports/uri_port.ts");
+const { uriFetchDriver } = await import(
+  "../../../src/platform/browser/uri_fetch.ts"
+);
+uriInstall(uriFetchDriver);
 
 /** Runs fn with fetch replaced; returns the calls it saw */
 async function withFetch(impl, fn) {

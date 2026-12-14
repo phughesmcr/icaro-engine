@@ -25,7 +25,7 @@ export interface CvarDesc {
   flags?: TrustFlags;
 }
 
-interface VidDriver {
+export interface VidDriver {
   getPixelRatio: () => number;
   checkPixelRatio: () => void;
   setDynamicScale: (scale: number) => void;
@@ -182,7 +182,7 @@ export interface RendererLike {
   dispose(): Promise<void>;
 }
 
-interface ContextLossDriver {
+export interface ContextLossDriver {
   init: (renderer: RendererLike | null) => void;
   isLost: () => boolean;
 }
@@ -200,7 +200,7 @@ interface XRRigLike {
 // Methods, not function-typed properties: their parameters are checked
 // bivariantly, so webxr.ts can register functions that take three's types
 // (Vector3, Camera, ...), which this target-neutral port can't name.
-interface XRDriver {
+export interface XRDriver {
   isXRActive(): boolean;
   getXRRig(): XRRigLike | null;
   xrGetControllerWorldPose(outPos: unknown, outQuat: unknown): boolean;
@@ -332,26 +332,18 @@ export function vidMaxScale(physicalHeight: number): number {
 }
 
 // Video driver callbacks registered by src/platform/browser/video.ts
-const _vidDriver: VidDriver = {
+export const vidDriverDefaults: Readonly<VidDriver> = Object.freeze({
   getPixelRatio: () => 1,
   checkPixelRatio: () => {},
   setDynamicScale: (_scale: number) => {},
   setScaleDivisor: (_divisor: number) => {},
-};
+});
 
-export function vidRegisterDriver(driver: Partial<VidDriver>): void {
-  if (driver.getPixelRatio !== undefined) {
-    _vidDriver.getPixelRatio = driver.getPixelRatio;
-  }
-  if (driver.checkPixelRatio !== undefined) {
-    _vidDriver.checkPixelRatio = driver.checkPixelRatio;
-  }
-  if (driver.setDynamicScale !== undefined) {
-    _vidDriver.setDynamicScale = driver.setDynamicScale;
-  }
-  if (driver.setScaleDivisor !== undefined) {
-    _vidDriver.setScaleDivisor = driver.setScaleDivisor;
-  }
+const _vidDriver: VidDriver = { ...vidDriverDefaults };
+
+/** Installs the whole video driver (browser/video.ts). */
+export function vidDriverInstall(driver: VidDriver): void {
+  Object.assign(_vidDriver, driver);
 }
 
 export function vidGetPixelRatio(): number {
@@ -398,12 +390,15 @@ export function vidGetXRHud(): XRHudSource | null {
   return _getXRHud();
 }
 
-// WebGL/WebGPU context-loss driver registered by context_loss.ts, and restore
+// WebGL/WebGPU context-loss driver (context_loss.ts), and restore
 // hooks registered by renderer modules (gl_lightmap, gl_screenwarp, gl_gamma).
-const _contextLossDriver: ContextLossDriver = {
-  init: (_r: RendererLike | null) => {},
-  isLost: () => false,
-};
+export const vidContextLossDefaults: Readonly<ContextLossDriver> = Object
+  .freeze({
+    init: (_r: RendererLike | null) => {},
+    isLost: () => false,
+  });
+
+const _contextLossDriver: ContextLossDriver = { ...vidContextLossDefaults };
 const _contextRestoredHooks: (() => void)[] = [];
 
 /** The drivers and hooks registered here, for tools/wiring_snapshot.ts. */
@@ -417,11 +412,9 @@ export function vidDriverRecords() {
   };
 }
 
-export function vidRegisterContextLoss(
-  driver: Partial<ContextLossDriver>,
-): void {
-  if (driver.init !== undefined) _contextLossDriver.init = driver.init;
-  if (driver.isLost !== undefined) _contextLossDriver.isLost = driver.isLost;
+/** Installs the context-loss driver (browser/context_loss.ts). */
+export function vidContextLossInstall(driver: ContextLossDriver): void {
+  Object.assign(_contextLossDriver, driver);
 }
 
 export function vidRegisterContextRestoredHook(fn: () => void): void {
@@ -447,7 +440,7 @@ export function glContextLost(): boolean {
 // WebXR state & driver hooks registered by webxr.ts
 export const XR_SCALE = 30;
 
-const _xrDriver: XRDriver = {
+export const vidXRDefaults: Readonly<XRDriver> = Object.freeze({
   isXRActive: () => false,
   getXRRig: () => null,
   xrGetControllerWorldPose: (_outPos: unknown, _outQuat: unknown) => false,
@@ -458,35 +451,13 @@ const _xrDriver: XRDriver = {
   xrResetHeadOrigin: () => {},
   xrSetCamera: (_camera: unknown) => {},
   xrSetupFrusta: (_views: unknown) => 0,
-};
+});
 
-export function vidRegisterXR(driver: Partial<XRDriver>): void {
-  if (driver.isXRActive !== undefined) _xrDriver.isXRActive = driver.isXRActive;
-  if (driver.getXRRig !== undefined) _xrDriver.getXRRig = driver.getXRRig;
-  if (driver.xrGetControllerWorldPose !== undefined) {
-    _xrDriver.xrGetControllerWorldPose = driver.xrGetControllerWorldPose;
-  }
-  if (driver.xrGetHeadOrigin !== undefined) {
-    _xrDriver.xrGetHeadOrigin = driver.xrGetHeadOrigin;
-  }
-  if (driver.xrGetAimAngles !== undefined) {
-    _xrDriver.xrGetAimAngles = driver.xrGetAimAngles;
-  }
-  if (driver.xrPolyBlend !== undefined) {
-    _xrDriver.xrPolyBlend = driver.xrPolyBlend;
-  }
-  if (driver.xrRenderHUD !== undefined) {
-    _xrDriver.xrRenderHUD = driver.xrRenderHUD;
-  }
-  if (driver.xrResetHeadOrigin !== undefined) {
-    _xrDriver.xrResetHeadOrigin = driver.xrResetHeadOrigin;
-  }
-  if (driver.xrSetCamera !== undefined) {
-    _xrDriver.xrSetCamera = driver.xrSetCamera;
-  }
-  if (driver.xrSetupFrusta !== undefined) {
-    _xrDriver.xrSetupFrusta = driver.xrSetupFrusta;
-  }
+const _xrDriver: XRDriver = { ...vidXRDefaults };
+
+/** Installs the whole XR driver (browser/webxr.ts). */
+export function vidXRInstall(driver: XRDriver): void {
+  Object.assign(_xrDriver, driver);
 }
 
 export function isXRActive(): boolean {

@@ -1145,7 +1145,7 @@ rBound.rFrame: default
 rBound.rWorld: default
 rBound.rDebugserver: default
 modelLoaders: empty
-sysErrorDisplay: inline ba49f8e1
+sysErrorDisplay: platform/browser/error_display#sysBrowserErrorDisplay
 comHostError: default
 urlMenuPages: default
 urlMenuPageListeners.0: inline ce4b384f

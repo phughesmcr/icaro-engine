@@ -41,6 +41,10 @@ await import(
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
 const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
+// The drivers this file loads, as a root's compose installs them
+const { vidDriverInstall } = await import("../../src/platform/vid_state.ts");
+const { videoDriver } = await import("../../src/platform/browser/video.ts");
+vidDriverInstall(videoDriver);
 TR_BindClient();
 const vBlend = clFrame.vBlend;
 

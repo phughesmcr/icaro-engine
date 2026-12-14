@@ -40,6 +40,17 @@ const draw = await import("../../../src/ui/draw.ts");
 const screen = await import("../../../src/ui/gl_screen.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
+// The drivers this file loads, as a root's compose installs them
+const { inputDriverDefaults, inputDriverInstall } = await import(
+  "../../../src/platform/ports/input_port.ts"
+);
+const { touchDriver } = await import(
+  "../../../src/platform/browser/touch/touch.ts"
+);
+inputDriverInstall({ ...inputDriverDefaults, ...touchDriver });
+const { vidDriverInstall } = await import("../../../src/platform/vid_state.ts");
+const { videoDriver } = await import("../../../src/platform/browser/video.ts");
+vidDriverInstall(videoDriver);
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();

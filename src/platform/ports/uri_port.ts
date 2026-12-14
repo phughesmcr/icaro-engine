@@ -7,8 +7,6 @@
  * @module
  */
 
-import { portRegister } from "./port_register.ts";
-
 /** What a request came back with: the status (-1 when none came), the body */
 export interface UriReply {
   /** The HTTP status, or -1 for a network error, a redirect or a timeout */
@@ -17,7 +15,7 @@ export interface UriReply {
   body: Uint8Array | null;
 }
 
-interface UriPort {
+export interface UriPort {
   /** The page's own origin ("https://host"), or null when there is none */
   origin: () => string | null;
   /**
@@ -33,7 +31,7 @@ interface UriPort {
   ) => Promise<UriReply>;
 }
 
-export const uriPort: UriPort = {
+export const uriDefaults: Readonly<UriPort> = Object.freeze({
   origin: () => null,
   request: (
     _method: "GET" | "POST",
@@ -42,8 +40,11 @@ export const uriPort: UriPort = {
     _body: Uint8Array | null,
     _maxBytes: number,
   ) => Promise.resolve({ status: -1, body: null }),
-};
+});
 
-export function uriRegister(hooks: Partial<UriPort>): void {
-  portRegister(uriPort, hooks);
+export const uriPort: UriPort = { ...uriDefaults };
+
+/** Installs the whole port. */
+export function uriInstall(port: UriPort): void {
+  Object.assign(uriPort, port);
 }
