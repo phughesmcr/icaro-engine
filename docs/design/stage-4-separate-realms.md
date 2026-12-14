@@ -137,9 +137,12 @@ manifest's half of the commands is their names (`GameManifest.commands`,
 Quake's `give`). Both registrars add each one where `give` was, with
 `svAddGameCommands`: the console's is forwarded, and a client's runs the server
 module's handler (`GameModule.commands`), as before. Registration order is
-unchanged in every realm. The page and the headless host still take the server module until they drop `wireServerCalls`, so `client_registry.ts` keeps pairing each client half with
-it. It stops importing `registry.ts` with `registerGame` (stage 6 item 7), where
-compose pairs the halves.
+unchanged in every realm. The page and the headless host still take the server
+module until they drop `wireServerCalls`. With `registerGame` (stage 6 item 7),
+`registry.ts` holds no table and imports no game: `client_registry.ts` registers
+each game's halves itself, the server's included until that drop, and
+`server_games.ts` registers the server halves for the dedicated server and the
+Worker.
 
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
@@ -487,6 +490,16 @@ halves inside one function, and `server/` may not import `host/`:
   csprogs.dat size and hash `csqc/program` needs). `icaro_game` has grown 11
   tests of the server's TypeScript entity API, which go to the server realm
   rather than to probes, in their own PR.
+- **10, on the dev entry, as built.** `console_commands`, `parse/stufftext`
+  and `csqc/program` run their server in the Worker with PR 8's dev entry
+  (`apps/headless/dev/server_worker_entry.ts`): its `eval` reads and writes
+  the server's state (the player's movetype, origin and items, a client's
+  command, the client's message) and adds the virtual
+  csprogs.dat to the Worker's search path. Waits for a forwarded command end
+  on its reply, or on a `ping`'s; `stufftext` waits on a marker stat sent
+  after its lines. `csqc/program` reads `sv.csprogs*` with `serverInfo`, and
+  its synthetic server (`withE2eServer`) stays
+  on the page.
 
 ### `host_serverworker`
 

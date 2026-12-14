@@ -429,12 +429,19 @@ export async function headlessInit(
   }
 
   comSetLooseFileBasePaths(looseDirs);
-  const { game, clientGame } = choice.choose();
+  const chosen = choice.choose();
+  // The page's host still runs the server until stage 4 PR 11
+  const game = chosen.server;
+  if (game === null) {
+    throw new Error(
+      "headless_init: " + chosen.manifest.name + " has no server",
+    );
+  }
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   modSetLoadClientAssets(false);
   const clhost = composeHeadless(
-    clientGame,
+    chosen,
     opts.websocket === true,
     opts.menuPorts,
   );
