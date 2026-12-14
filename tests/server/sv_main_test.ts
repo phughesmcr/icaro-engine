@@ -58,12 +58,11 @@ import {
 import { sv_altnoclip } from "../../src/server/player.ts";
 import {
   sv_aim,
-  svCheckMovevars,
-  svDropClient,
   svMainDeps,
   svProtocolF,
-  svWriteMovevars,
-} from "../../src/server/sv_main.ts";
+} from "../../src/server/server_init.ts";
+import { svCheckMovevars, svWriteMovevars } from "../../src/server/signon.ts";
+import { svDropClient } from "../../src/server/client_drop.ts";
 import {
   svClearDatagram,
   svClientDatagramSize,
@@ -112,7 +111,7 @@ import { hostCmdDeps } from "../../src/host/commands/deps.ts";
 const { rSetDebugServer } = await import(
   "../../src/render/bound.ts"
 );
-const { svDebugServerView } = await import("../../src/server/sv_main.ts");
+const { svDebugServerView } = await import("../../src/server/server_init.ts");
 await import("../support/server_calls.ts");
 rSetDebugServer(svDebugServerView);
 // read now: the tests below write it through serverState

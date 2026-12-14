@@ -15,7 +15,7 @@ const cmd_state = await import("../../src/console/cmd_state.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const pr_edict = await import("../../src/vm/edict.ts");
 const progs = await import("../../src/vm/progs.ts");
-const sv_main = await import("../../src/server/sv_main.ts");
+const server_init = await import("../../src/server/server_init.ts");
 await import("../../src/server/sv_phys.ts");
 const sv_user = await import("../../src/server/player.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
@@ -69,7 +69,7 @@ async function setupOnce() {
   printed.length = 0;
   pr_edict.prInit(quakeGame.progs);
   model_mod.modInit();
-  sv_main.svInit(null);
+  server_init.svInit(null);
   cmd.cmdExecuteString("map start", cmd_state.srcCommand);
   assertEqual(server.sv.active, true, "map start ran");
 

@@ -142,7 +142,7 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
     const f of [
       "src/host/startup.ts",
       "src/host/commands/register.ts",
-      "src/server/sv_main.ts",
+      "src/server/spawn.ts",
       "src/server/world.ts",
       "src/games/icaro/game.ts",
       "src/games/quake/game.ts",
@@ -175,7 +175,7 @@ Deno.test("the server Worker's import graph has no client or agent module", () =
   const entry = "apps/web/src/server_worker.ts";
   const result = analyse();
   const seen = reachable(result.edges, entry);
-  for (const f of ["src/host/startup.ts", "src/server/sv_main.ts"]) {
+  for (const f of ["src/host/startup.ts", "src/server/spawn.ts"]) {
     if (!seen.has(f)) {
       throw new Error("the walk from " + entry + " misses " + f);
     }

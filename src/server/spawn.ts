@@ -1,0 +1,360 @@
+// Origin: WinQuake/sv_main.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; QW/server/sv_init.c
+// Spawning a new level.
+
+import { conDPrintf, conPrintf } from "../console/print.ts";
+import {
+  msgWriteAngle,
+  msgWriteByte,
+  msgWriteCoord,
+  msgWriteShort,
+} from "../net/msg_io.ts";
+import { cvarSet, cvarSetValue } from "../console/cvar.ts";
+import {
+  ENTALPHA_DEFAULT,
+  MAX_DATAGRAM,
+  MAX_DATAGRAM_ID,
+  MAX_EDICTS,
+  MAX_MODELS,
+  MIN_EDICTS,
+  SOLID_BSP,
+} from "../sim/engine_defs.ts";
+import {
+  CSPROGS_MAX_BYTES,
+  ICARO_BASELINE_BITS,
+  svc_spawnbaseline2,
+} from "../net/protocol/protocol_defs.ts";
+import { sv, svClearServer, svs } from "./state.ts";
+import { coop, deathmatch, skill } from "../sim/rules_cvars.ts";
+import {
+  MOVETYPE_PUSH,
+  ss_active,
+  ss_loading,
+} from "../sim/edict_constants.ts";
+import { hostname } from "../net/socket.ts";
+import { svClearDatagramMarks } from "./messages.ts";
+import { comLoadFile } from "../fs/game_files.ts";
+import { comBlockChecksum } from "../util/mdfour.ts";
+import { vectorCopy } from "../sim/mathlib.ts";
+import { modForName } from "../sim/model/load.ts";
+import {
+  edClearEdict,
+  edLoadFromFile,
+  edNewString,
+  nomonsters,
+  prAllocEdicts,
+  prLoadProgs,
+} from "../vm/edict.ts";
+import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
+import { svClearWorld } from "./world.ts";
+import { svPhysics } from "./sv_phys.ts";
+import { svAntilagClear } from "./antilag.ts";
+import { svLoadNav } from "./nav_graph.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
+import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
+import { prGlobalStruct, qcvm, serverSkill } from "../vm/progs_state.ts";
+import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
+import { svModelIndex } from "./precache.ts";
+import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";
+import { svResetPlayerModel } from "./entity_send.ts";
+import {
+  localmodels,
+  max_edicts,
+  svMainDeps,
+  svPlayerModel,
+} from "./server_init.ts";
+import { svSendServerinfo, svSnapshotMovevars } from "./signon.ts";
+import { svSendReconnect } from "./client_drop.ts";
+
+// Module-level state
+
+// The edicts svSpawnServer allocates up front; more are added on demand
+// (progs.ts edGrowEdicts). Not in C, which allocates sv.max_edicts.
+const SV_INITIAL_EDICTS = 1024;
+
+// SERVER SPAWNING
+
+/** @see WinQuake/sv_main.c SV_CreateBaseline */
+function svCreateBaseline() {
+  for (let entnum = 0; entnum < sv.numEdicts; entnum++) {
+    const svent = prEdictNum(entnum);
+    if (!svent || svent.free) {
+      continue;
+    }
+    if (entnum > svs.maxclients && (!svent.v || !svent.v.modelindex)) {
+      continue;
+    }
+
+    // create entity baseline
+    if (svent.v) {
+      vectorCopy(svent.v.origin, svent.baseline.origin);
+      vectorCopy(svent.v.angles, svent.baseline.angles);
+      svent.baseline.frame = svent.v.frame;
+      svent.baseline.skin = svent.v.skin;
+
+      if (entnum > 0 && entnum <= svs.maxclients) {
+        svent.baseline.colormap = entnum;
+        svent.baseline.modelindex = svModelIndex(svPlayerModel() ?? "");
+
+        svent.baseline.alpha = ENTALPHA_DEFAULT; //johnfitz -- alpha support
+      } else {
+        svent.baseline.colormap = 0;
+        svent.baseline.modelindex = svModelIndex(prGetString(svent.v.model));
+        svent.baseline.alpha = svent.alpha; //johnfitz -- alpha support
+      }
+    }
+
+    // add to the message
+    //
+    // svc_spawnbaseline2 with a short model index, a short frame (Ironwail
+    // B_LARGEFRAME) and an alpha byte, and PROTOCOL_ICARO's 4-byte coords.
+    // svc + entnum + bits + model + frame + colormap, skin + 3 coords and
+    // angles + alpha.
+    svReserveSignonSpace(1 + 2 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+    msgWriteByte(sv.signon!, svc_spawnbaseline2);
+    msgWriteShort(sv.signon!, entnum);
+    msgWriteByte(sv.signon!, ICARO_BASELINE_BITS);
+
+    msgWriteShort(sv.signon!, svent.baseline.modelindex);
+    msgWriteShort(sv.signon!, svent.baseline.frame);
+    msgWriteByte(sv.signon!, svent.baseline.colormap);
+    msgWriteByte(sv.signon!, svent.baseline.skin);
+    for (let i = 0; i < 3; i++) {
+      msgWriteCoord(sv.signon!, svent.baseline.origin[i]);
+      msgWriteAngle(sv.signon!, svent.baseline.angles[i]);
+    }
+    msgWriteByte(sv.signon!, svent.baseline.alpha);
+  }
+}
+
+let svSpawnNotice: (() => void) | null = null;
+
+/** Web-only: called before a map loads (server_worker.ts). null stops it. */
+export function svSetSpawnNotice(notice: (() => void) | null): void {
+  svSpawnNotice = notice;
+}
+
+/**
+ * This is called at the start of each level
+ * @see WinQuake/sv_main.c SV_SpawnServer
+ */
+export function svSpawnServer(server: string): void {
+  if (svSpawnNotice !== null) svSpawnNotice();
+  perfMark("sv-spawn-start");
+  // let's not have any servers with no name
+  if (hostname.string.length === 0) {
+    cvarSet("hostname", "UNNAMED");
+  }
+
+  conDPrintf("SpawnServer: " + server + "\n");
+  svs.changelevelIssued = false; // now safe to issue another
+
+  // Reset cached player model index so it's re-looked-up for the new map
+  svResetPlayerModel();
+  svAntilagClear(); // not in C: the last level's players
+
+  // tell all connected clients that we are going to a new level
+  if (sv.active) {
+    svSendReconnect();
+  }
+
+  // make cvars consistant
+  if (coop.value) {
+    cvarSetValue("deathmatch", 0);
+  }
+  serverSkill.current = (skill.value + 0.5) | 0;
+  if (serverSkill.current < 0) {
+    serverSkill.current = 0;
+  }
+  if (serverSkill.current > 3) {
+    serverSkill.current = 3;
+  }
+
+  cvarSetValue("skill", serverSkill.current);
+
+  // set up the new server
+  svMainDeps.hostClearMemory();
+
+  // clear the server struct
+  svClearServer();
+
+  sv.name = server;
+  sv.modelname = "maps/" + server + ".bsp";
+
+  // load progs to get entity field count
+  const progsData = comLoadFile("progs.dat");
+  prLoadProgs(progsData);
+  perfMeasure("sv-progs", "sv-spawn-start");
+
+  // Not in C: the client program's identity, for the hello. QSS reads the
+  // file at the same point and keeps its hash in the serverinfo (*csprogs).
+  const csprogs = comLoadFile("csprogs.dat");
+  if (csprogs !== null) {
+    const bytes = new Uint8Array(csprogs);
+    sv.csprogsHash = comBlockChecksum(bytes);
+    sv.csprogsSize = csprogs.byteLength;
+    // kept for ICARO_EXT_CSDOWNLOAD, unless it is more than a client takes
+    sv.csprogsData = bytes.length <= CSPROGS_MAX_BYTES ? bytes : null;
+  }
+
+  // allocate server memory
+  sv.maxEdicts = Math.min(
+    Math.max(MIN_EDICTS, max_edicts.value | 0),
+    MAX_EDICTS,
+  ); //johnfitz -- max_edicts cvar
+
+  // Allocate edicts array using entityfields from loaded progs. Unlike C,
+  // only the first SV_INITIAL_EDICTS: prEdictNum and edAlloc grow the
+  // array up to sv.maxEdicts (progs.ts edGrowEdicts).
+  const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
+  sv.edicts = prAllocEdicts(
+    Math.min(SV_INITIAL_EDICTS, sv.maxEdicts),
+    entityfields,
+  );
+
+  // set up sizebuf data pointers
+  sv.datagram.maxsize = MAX_DATAGRAM;
+  sv.datagram.cursize = 0;
+  svClearDatagramMarks(); // PROTO-1
+  sv.datagram.data = sv.datagramBuf;
+  sv.datagram.allowoverflow = true; // unreliable messages can be dropped
+
+  sv.reliableDatagram.maxsize = MAX_DATAGRAM_ID; // id's size, see constants.ts
+  sv.reliableDatagram.cursize = 0;
+  sv.reliableDatagram.data = sv.reliableDatagramBuf;
+  sv.reliableDatagram.allowoverflow = true; // will be copied to client reliables
+
+  svAddSignonBuffer();
+
+  // leave slots at start for clients only
+  sv.numEdicts = svs.maxclients + 1;
+  for (let i = 0; i < svs.maxclients; i++) {
+    const ent = prEdictNum(i + 1);
+    svs.clients[i].edict = ent;
+  }
+
+  sv.state = ss_loading;
+  sv.paused = false;
+  sv.nomonsters = nomonsters.value !== 0; // Ironwail: latched for the whole map
+  sv.time = 1.0;
+
+  sv.name = server;
+  sv.modelname = "maps/" + server + ".bsp";
+
+  perfMark("sv-bsp-start");
+  sv.worldmodel = modForName(sv.modelname, false);
+  perfMeasure("sv-bsp", "sv-bsp-start");
+  if (!sv.worldmodel) {
+    conPrintf("Couldn't spawn server " + sv.modelname + "\n");
+    sv.active = false;
+    return;
+  }
+
+  sv.models[1] = sv.worldmodel;
+  svAllocFatPVS(sv.worldmodel);
+
+  // clear world interaction links
+  svClearWorld(sv.world);
+
+  sv.soundPrecache[0] = "";
+  sv.modelPrecache[0] = "";
+  sv.modelPrecache[1] = sv.modelname;
+
+  // Neither id's C nor Ironwail checks this, and both run past
+  // modelPrecache and localmodels on a map with MAX_MODELS or more
+  // submodels. A hostError instead (deliberate deviation).
+  if (sv.worldmodel.numsubmodels > MAX_MODELS - 1) {
+    progsDeps.hostError(
+      "SV_SpawnServer: too many submodels (%d, max = %d)",
+      sv.worldmodel.numsubmodels,
+      MAX_MODELS - 1,
+    );
+  }
+
+  for (let i = 1; i < sv.worldmodel.numsubmodels; i++) {
+    sv.modelPrecache[1 + i] = localmodels[i];
+    sv.models[i + 1] = modForName(localmodels[i], false);
+  }
+
+  // load the rest of the entities
+  const ent = prEdictNum(0);
+  edClearEdict(ent);
+  ent.free = false;
+
+  if (ent.v) {
+    ent.v.model = edNewString(sv.worldmodel.name);
+    ent.v.modelindex = 1; // world model
+    ent.v.solid = SOLID_BSP;
+    ent.v.movetype = MOVETYPE_PUSH;
+
+    if (coop.value) {
+      prGlobalStruct().coop = coop.value;
+    } else {
+      prGlobalStruct().deathmatch = deathmatch.value;
+    }
+
+    prGlobalStruct().mapname = edNewString(sv.name);
+  }
+
+  // serverflags are for cross level information (sigils)
+  if (qcvm.prGlobalStruct) {
+    qcvm.prGlobalStruct.serverflags = svs.serverflags;
+  }
+
+  sv.skyroomPos = svParseSkyRoom(sv.worldmodel?.entities);
+
+  if (sv.worldmodel && sv.worldmodel.entities) {
+    edLoadFromFile(sv.worldmodel.entities);
+  }
+  svLoadNav(); // not in C: the 2021 rerelease's graph, against the spawned entities
+  perfMeasure("sv-entities", "sv-spawn-start");
+
+  sv.active = true;
+  svs.spawncount++; // QW/server/sv_init.c SV_SpawnServer
+
+  // all setup is completed, any further precache statements are errors
+  sv.state = ss_active;
+
+  // clients get the current movevars in serverinfo
+  svSnapshotMovevars();
+
+  // run two frames to allow everything to settle
+  hostTiming.hostFrametime = 0.1;
+  svPhysics();
+  svPhysics();
+
+  // create a baseline for more efficient communications
+  svCreateBaseline();
+  perfMeasure("sv-spawn", "sv-spawn-start");
+
+  // johnfitz -- warn if signon buffer larger than standard server can handle
+  // (Ironwail's Con_DWarning; the port has no Con_DWarning, so Con_DPrintf
+  // with the same text). This server splits the signon, so these are
+  // warnings about other engines (e.g. a demo of the map played elsewhere),
+  // as in Ironwail, not limits here.
+  let signonsize = 0;
+  for (let i = 0; i < sv.numSignonBuffers; i++) {
+    signonsize += sv.signonBuffers[i].cursize;
+  }
+  if (signonsize > 64000 - 2) {
+    conDPrintf(
+      "\x02Warning: %i byte signon buffer exceeds QS limit of 63998.\n",
+      signonsize,
+    );
+  } else if (signonsize > 8000 - 2) { // max size that will fit into 8000-sized client->message buffer with 2 extra bytes on the end
+    conDPrintf(
+      "\x02Warning: %i byte signon buffer exceeds standard limit of 7998.\n",
+      signonsize,
+    );
+  }
+  // johnfitz
+
+  // send serverinfo to all connected clients
+  for (let i = 0; i < svs.maxclients; i++) {
+    const client = svs.clients[i];
+    if (client.active) {
+      svSendServerinfo(client);
+    }
+  }
+
+  conDPrintf("Server spawned.\n");
+}

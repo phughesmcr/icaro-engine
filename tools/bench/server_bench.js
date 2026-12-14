@@ -28,7 +28,8 @@ import {
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { prInit } from "../../src/vm/edict.ts";
 import { svClearDatagram } from "../../src/server/datagram.ts";
-import { svInit, svSpawnServer } from "../../src/server/sv_main.ts";
+import { svInit } from "../../src/server/server_init.ts";
+import { svSpawnServer } from "../../src/server/spawn.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svMove } from "../../src/server/world.ts";
 import { sv } from "../../src/server/state.ts";
