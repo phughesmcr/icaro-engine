@@ -224,7 +224,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
 
   const particleTex = rInitParticleTexture();
 
-  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (client_setup.ts
+  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (wire/client_setup.ts
   // initClient): fog is client state the frame carries, and the headless
   // host, which has no renderer, still parses svc_fog and the fog command.
   skyInit(); // johnfitz

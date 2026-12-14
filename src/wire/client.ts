@@ -6,7 +6,7 @@
 import { vidRegisterContextRestoredHook } from "../platform/vid_state.ts";
 import { csqcRendererRestarted } from "../client/csqc/info.ts";
 import { sBlockSound, sUnblockSound, sUnlockAudio } from "../audio/output.ts";
-import { clHostRegister, type ClientPlatform } from "../client/client_setup.ts";
+import { clHostRegister, type ClientPlatform } from "./client_setup.ts";
 import {
   m_forward,
   m_pitch,
