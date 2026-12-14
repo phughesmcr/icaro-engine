@@ -5,7 +5,11 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
-import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import {
+  headlessInit,
+  headlessMap,
+  headlessServerWorker,
+} from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
@@ -54,8 +58,11 @@ const { drawInit } = await import("../../../src/ui/draw_init.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 
 await TD_WithBasePak((pak0) =>
-  headlessInit(contentGame, { pak: pak0, menuPorts: null })
+  headlessInit(contentGame, { pak: pak0, serverWorker: true, menuPorts: null })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
 drawInit();
