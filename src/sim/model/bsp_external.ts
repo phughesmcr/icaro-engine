@@ -29,14 +29,14 @@ import {
   type BspLoadContext,
   findBspxLump,
 } from "./bsp_bspx.ts";
-import type { Server } from "../../server/state.ts";
 
 /** The local server, whose world alone gets the external vis, or null */
 export interface BspExternalDeps {
-  sv: Server | null;
+  /** The local server, for the name of the map it runs ("" when none) */
+  server: { readonly name: string } | null;
 }
 
-export const bspExternalDeps: BspExternalDeps = { sv: null };
+export const bspExternalDeps: BspExternalDeps = { server: null };
 
 /** Fills bspExternalDeps; the wiring calls it (src/wire/server.ts). */
 export function bspExternalInstall(deps: BspExternalDeps): void {
@@ -320,14 +320,15 @@ export function loadExternalEntities(
 
 /**
  * Returns `true` when `ctx.mod` is the active local server's world map
- * (`QuakeSpasm` `gl_model.c` `loadname == sv.name`). Clients connected to a
- * remote server have no `sv` and keep the BSP's embedded visibility.
+ * (`QuakeSpasm` `gl_model.c` `loadname == sv.name`), on this thread or in a
+ * Worker. Clients connected to a remote server have no local one and keep the
+ * BSP's embedded visibility.
  */
 function isServerWorld(ctx: BspLoadContext): boolean {
-  const sv = bspExternalDeps.sv;
-  if (sv === null || sv.modelname === "") return false;
+  const server = bspExternalDeps.server;
+  if (server === null || server.name === "") return false;
   const loadname = comStripExtension(comSkipPath(ctx.mod.name));
-  return loadname.toLowerCase() === sv.name.toLowerCase();
+  return loadname.toLowerCase() === server.name.toLowerCase();
 }
 
 /**

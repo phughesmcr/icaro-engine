@@ -65,6 +65,8 @@ import { svc_print } from "../../../src/net/protocol/protocol_defs.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { netSetLocalDriver } from "../../../src/net/transports.ts";
 import { sv, svs } from "../../../src/server/state.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { hostViewthingFrame } from "../../../src/host/commands/model_viewer.ts";
 import { svSetSpawnNotice } from "../../../src/server/spawn.ts";
 import {
   createMsgPortDriver,
@@ -225,7 +227,7 @@ async function start(init: SWInit): Promise<void> {
   // Acks come only between frames, so a shutdown can't wait for them
   hostSetShutdownNoWait(true);
   hostSetChangelevelFetch(changelevelFetch);
-  svSetSpawnNotice(() => post(LOADING));
+  svSetSpawnNotice(spawnNotice);
   composeWorker();
 
   await hostInit(
@@ -378,12 +380,15 @@ function sendStatus(force: boolean): void {
   }
   const active = sv.active === true;
   const name = active ? sv.name : "";
+  const noclipAnglehack = hostState.noclipAnglehack;
   const last = lastStatus;
   if (
     force === false && last !== null && last.active === active &&
     last.name === name && last.maxClients === svs.maxclients &&
     last.maxClientsLimit === svs.maxclientslimit &&
-    last.spawnCount === svs.spawncount && last.activeClients === activeClients
+    last.spawnCount === svs.spawncount &&
+    last.activeClients === activeClients &&
+    last.noclipAnglehack === noclipAnglehack
   ) return;
   const status: SWStatus = {
     active,
@@ -392,13 +397,23 @@ function sendStatus(force: boolean): void {
     maxClientsLimit: svs.maxclientslimit,
     spawnCount: svs.spawncount,
     activeClients,
+    noclipAnglehack,
   };
   lastStatus = status;
   post({ t: "status", id: requestId, status });
 }
 
 const TOCK: SWWorkerMessage = Object.freeze({ t: "tock" });
-const LOADING: SWWorkerMessage = Object.freeze({ t: "loading" });
+
+/** svSpawnServer is about to load `name`. */
+function spawnNotice(name: string): void {
+  // the client clears this at serverinfo, and no client runs here
+  hostState.noclipAnglehack = false;
+  // the page has taken the name below, so the next status is sent even if
+  // nothing else changed (a spawn that fails)
+  lastStatus = null;
+  post({ t: "loading", name });
+}
 
 /** After a frame: the spawn its command buffer ran, then the state. */
 function afterFrame(): void {
@@ -491,6 +506,15 @@ function onControl(data: unknown): void {
           id: message.id,
           map: saved !== null ? sv.name : null,
         });
+        return;
+      }
+      case "viewthing": {
+        const thing = hostViewthingFrame(
+          message.step,
+          message.value,
+          message.numframes,
+        );
+        post({ t: "viewthing", id: message.id, thing });
         return;
       }
       default: {

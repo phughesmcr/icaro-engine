@@ -30,6 +30,7 @@ import {
   type LocalServerLink,
   setLocalServerLink,
 } from "./local_server.ts";
+import { hostState } from "./host_state.ts";
 import { netSetLocalDriver } from "../net/transports.ts";
 import { comEnsureFile } from "../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../platform/sys.ts";
@@ -234,6 +235,11 @@ function createServerWorker(
   let spawnDone: { id: number; done: (spawned: boolean) => void } | null = null;
   let autosaveId = 0;
   const autosaveDone = new Map<number, (map: string | null) => void>();
+  let viewthingId = 0;
+  const viewthingDone = new Map<
+    number,
+    (thing: { modelindex: number; frame: number } | null) => void
+  >();
   // the Worker stopped after it started: nothing more runs there
   let stopped = false;
   // while a change from the Worker is applied: not sent back
@@ -371,6 +377,12 @@ function createServerWorker(
       autosaveDone.set(id, done);
       post({ t: "autosave", id });
     },
+    viewthing(step, value, numframes, done) {
+      if (stopped === true) return;
+      const id = ++viewthingId;
+      viewthingDone.set(id, done);
+      post({ t: "viewthing", id, step, value, numframes });
+    },
   };
 
   const setCvar = (name: string, value: string): void => {
@@ -392,7 +404,14 @@ function createServerWorker(
         return;
       case "loading":
         loading = true;
+        workerServer.name = message.name;
         return;
+      case "viewthing": {
+        const done = viewthingDone.get(message.id);
+        viewthingDone.delete(message.id);
+        if (done !== undefined) done(message.thing);
+        return;
+      }
       case "print":
         conPrintf("%s", message.text);
         return;
@@ -411,6 +430,7 @@ function createServerWorker(
         workerServer.maxClientsLimit = status.maxClientsLimit;
         workerServer.spawnCount = status.spawnCount;
         workerServer.activeClients = status.activeClients;
+        hostState.noclipAnglehack = status.noclipAnglehack;
         if (ended === true) roomEnded();
         return;
       }

@@ -1,11 +1,13 @@
 // Origin: WinQuake/host_cmd.c
-// Page. The viewthing commands, and vibrate.
+// Both realms. The viewthing commands (the server's half is
+// hostViewthingFrame), and vibrate.
 
 import { conPrintf } from "../../console/print.ts";
-import { type Edict, prEdictNum, prGetString } from "../../vm/progs.ts";
+import { prEdictNum, prGetString } from "../../vm/progs.ts";
 import { cmdArgv } from "../../console/cmd.ts";
 import { sv } from "../../server/state.ts";
 import { clientHostState } from "../client_port.ts";
+import { localServerLink } from "../local_server.ts";
 import { mod_alias, type Model } from "../../sim/model/types.ts";
 import { modExtradata, modForName } from "../../sim/model/load.ts";
 
@@ -27,47 +29,76 @@ function findViewthing() {
   return null;
 }
 
+/**
+ * The server's half of the view* commands: steps the viewthing's frame by
+ * value, or sets it to value, held to its model's frames (numframes, by model
+ * index, from the models the page has: viewmodel swaps them there). Null with
+ * no viewthing on the map.
+ * @see WinQuake/host_cmd.c Host_Viewframe_f, Host_Viewnext_f, Host_Viewprev_f
+ */
+export function hostViewthingFrame(
+  step: boolean,
+  value: number,
+  numframes: readonly number[],
+): { modelindex: number; frame: number } | null {
+  const e = findViewthing();
+  if (e === null) return null;
+
+  const modelindex = Math.trunc(e.v.modelindex);
+  const count = numframes[modelindex] ?? 0;
+  let f = step ? e.v.frame + value : value;
+  if (step && value < 0) {
+    if (f < 0) f = 0;
+  } else if (count > 0 && f >= count) {
+    f = count - 1;
+  }
+  e.v.frame = f;
+  return { modelindex, frame: f };
+}
+
+/**
+ * Runs hostViewthingFrame where the server is, then done with the viewthing
+ * and the client's model for it.
+ */
+function viewthing(
+  step: boolean,
+  value: number,
+  done: (
+    modelPrecache: (Model | null)[],
+    modelindex: number,
+    frame: number,
+  ) => void,
+): void {
+  const clhost = clientHostState.host;
+  if (clhost === null) return; // no client: nothing to show
+
+  const modelPrecache = clhost.cl.modelPrecache;
+  const numframes = Array.from(modelPrecache, (m) => m?.numframes ?? 0);
+  const apply = (thing: { modelindex: number; frame: number } | null) => {
+    if (thing !== null) done(modelPrecache, thing.modelindex, thing.frame);
+  };
+  const link = localServerLink();
+  if (link !== null) link.viewthing(step, value, numframes, apply);
+  else apply(hostViewthingFrame(step, value, numframes));
+}
+
 /** @see WinQuake/host_cmd.c Host_Viewmodel_f */
 export function hostViewmodelF() {
-  const e = findViewthing();
-  if (e === null) {
-    return;
-  }
-
+  // loaded first, unlike C: the viewthing may be in a Worker
   const m = modForName(cmdArgv(1), false);
   if (m === null) {
     conPrintf("Can't load %s\n", cmdArgv(1));
     return;
   }
 
-  e.v.frame = 0;
-  const clhost = clientHostState.host;
-  if (clhost !== null) clhost.cl.modelPrecache[Math.trunc(e.v.modelindex)] = m;
+  viewthing(false, 0, (modelPrecache, modelindex) => {
+    modelPrecache[modelindex] = m;
+  });
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewframe_f */
 export function hostViewframeF() {
-  const e = findViewthing();
-  if (e === null) {
-    return;
-  }
-  const m = hostViewthingModel(e)!; // as C reads the empty slot
-
-  let f = parseInt(cmdArgv(1), 10) || 0; // atoi
-  if (f >= m.numframes) {
-    f = m.numframes - 1;
-  }
-
-  e.v.frame = f;
-}
-
-// cl.modelPrecache[e.v.modelindex]; null with no client, which the
-// commands below dereference as C dereferences the empty slot
-function hostViewthingModel(e: Edict): Model | null {
-  const clhost = clientHostState.host;
-  return clhost !== null ?
-    clhost.cl.modelPrecache[Math.trunc(e.v.modelindex)] :
-    null;
+  viewthing(false, parseInt(cmdArgv(1), 10) || 0, () => {}); // atoi
 }
 
 /** @see WinQuake/host_cmd.c PrintFrameName */
@@ -90,37 +121,23 @@ function printFrameName(m: Model, frame: number): void {
   conPrintf("frame %i: %s\n", frame, pframedesc.name);
 }
 
+function printViewthingFrame(
+  modelPrecache: (Model | null)[],
+  modelindex: number,
+  frame: number,
+): void {
+  const m = modelPrecache[modelindex];
+  if (m !== null) printFrameName(m, frame);
+}
+
 /** @see WinQuake/host_cmd.c Host_Viewnext_f */
 export function hostViewnextF() {
-  const e = findViewthing();
-  if (e === null) {
-    return;
-  }
-  const m = hostViewthingModel(e)!; // as C reads the empty slot
-
-  e.v.frame = e.v.frame + 1;
-  if (e.v.frame >= m.numframes) {
-    e.v.frame = m.numframes - 1;
-  }
-
-  printFrameName(m, e.v.frame);
+  viewthing(true, 1, printViewthingFrame);
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewprev_f */
 export function hostViewprevF() {
-  const e = findViewthing();
-  if (e === null) {
-    return;
-  }
-
-  const m = hostViewthingModel(e)!; // as C reads the empty slot
-
-  e.v.frame = e.v.frame - 1;
-  if (e.v.frame < 0) {
-    e.v.frame = 0;
-  }
-
-  printFrameName(m, e.v.frame);
+  viewthing(true, -1, printViewthingFrame);
 }
 
 /**

@@ -274,7 +274,10 @@ async function checkServerWorker(page, problems) {
     new URL(worker.url()).pathname.includes("server_worker")
   );
   if (inWorker === false) problems.push("no server Worker started");
-  if (await page.evaluate(() => globalThis.sv.active) !== false) {
+  const linked = await page.evaluate(() =>
+    globalThis.localServerLink() !== null && globalThis.localServer().active
+  );
+  if (linked !== true) {
     problems.push("the page runs the server, not the Worker");
   }
 }

@@ -108,6 +108,17 @@ export type SWPageMessage =
    * (host_hidden.ts hostHiddenTellJoiners)
    */
   | { readonly t: "tell"; readonly text: string }
+  /**
+   * hostViewthingFrame on the server: step or set the viewthing's frame.
+   * numframes is by model index, from the models the page has
+   */
+  | {
+    readonly t: "viewthing";
+    readonly id: number;
+    readonly step: boolean;
+    readonly value: number;
+    readonly numframes: readonly number[];
+  }
   /** A joiner's WebRTC channels, which the page holds (rtc_relay.ts) */
   | RTCRelayMessage;
 
@@ -119,6 +130,14 @@ export interface SWStatus {
   readonly maxClientsLimit: number;
   readonly spawnCount: number;
   readonly activeClients: number;
+  /** C's noclip_anglehack, which the page's view and input read */
+  readonly noclipAnglehack: boolean;
+}
+
+/** The server's viewthing entity after a `view*` command */
+export interface SWViewthing {
+  readonly modelindex: number;
+  readonly frame: number;
 }
 
 /** Worker to page, over the port. */
@@ -137,8 +156,18 @@ export type SWWorkerMessage =
   | { readonly t: "status"; readonly id: number; readonly status: SWStatus }
   /** A tick has run; the next may come */
   | { readonly t: "tock" }
-  /** A map is about to load, which keeps the Worker from answering */
-  | { readonly t: "loading" }
+  /**
+   * The map `name` is about to load, which keeps the Worker from answering.
+   * Ahead of its serverinfo, so the page knows the server's world (external
+   * `.vis`) when it loads it
+   */
+  | { readonly t: "loading"; readonly name: string }
+  /** The answer to `viewthing`; thing is null with none on the map */
+  | {
+    readonly t: "viewthing";
+    readonly id: number;
+    readonly thing: SWViewthing | null;
+  }
   | { readonly t: "spawned"; readonly id: number; readonly ok: boolean }
   /** A save slot the server wrote (value) or removed (null) */
   | {

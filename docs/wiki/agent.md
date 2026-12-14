@@ -71,7 +71,7 @@ them.
 
 ## Decisions
 
-- The debugging page globals (`window.sv`, `cl`, `scene` and the rest) stay in
+- The debugging page globals (`window.cl`, `localServer`, `scene` and the rest) stay in
   production builds. They aren't part of the dev tools.
 - MCP over HTTP listens on `127.0.0.1` only, with a token and an Origin check.
 - Bots don't join public lobby rooms.
