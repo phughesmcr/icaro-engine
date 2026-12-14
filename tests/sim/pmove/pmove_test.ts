@@ -19,6 +19,7 @@ import {
   createPlayerMove,
   playerMove,
   pmGetOnGround,
+  pmGetOnLadder,
   pmGetWaterType,
   pmHullForBox,
   pmHullPointContents,
@@ -553,6 +554,11 @@ Deno.test("the QW arm holds backward movement while the teleporter lock runs, an
     playerMove(state, vars);
     assertEqual(state.velocity[0], 0, `move ${i} is locked`);
   }
+  // forward is not locked
+  const ahead = worldMove(world, [-200, 0, 24], 400, 0);
+  ahead.teleporttime = 0.05;
+  playerMove(ahead, vars);
+  assertEqual(ahead.velocity[0] > 0, true, "forward moves");
   assertEqual(state.teleporttime, 0, "the lock ran out over three 20 ms moves");
   playerMove(state, vars);
   assertEqual(state.velocity[0] < 0, true, "the next move goes back");
@@ -590,13 +596,36 @@ function ladderWorld(state) {
   ladder.contents = CONTENTS_LADDER;
 }
 
+/** A brush whose volume is everything below z 300 */
+function ladderWater() {
+  return {
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [{ type: 2, dist: 300, normal: new Float32Array([0, 0, 1]) }],
+  };
+}
+
 /** A player in the air at the ladder, facing the wall, after one move */
-function ladderMove(nq, ladder, upmove, z = 100, side = 0) {
+function ladderMove(nq, ladder, upmove, z = 100, side = 0, flooded = false) {
   const state = createPlayerMove();
   state.origin.set([-30, 0, z]);
   state.velocity[1] = side;
   state.onground = z === 24;
   ladderWorld(state);
+  if (flooded) {
+    // a water volume over the whole ladder, physent 2
+    const water = state.physents[2];
+    water.model = { hulls: [ladderWater(), ladderWater()] };
+    water.origin.fill(0);
+    water.contents = CONTENTS_WATER;
+    state.numphysent = 3;
+  }
   if (!ladder) state.numphysent = 1;
   state.nqphysics = nq;
   state.cmd.msec = 20;
@@ -611,11 +640,11 @@ Deno.test("the QW arm climbs a ladder with NetQuake's velocity and no gravity", 
     true,
     "no ladder: falls",
   );
-  assertEqual(
-    ladderMove(false, true, 0).velocity[2],
-    0,
-    "on the ladder: holds",
-  );
+  const held = ladderMove(false, true, 0);
+  assertEqual(held.velocity[2], 0, "on the ladder: holds");
+  assertEqual(pmGetOnLadder(held), true, "on the ladder");
+  const flooded = ladderMove(false, true, 0, 100, 0, true);
+  assertEqual(pmGetOnLadder(flooded), false, "a flooded ladder is water");
   const qw = ladderMove(false, true, 200);
   const nq = ladderMove(true, true, 200);
   assertEqual(qw.velocity[2] > 0, true, "climbs");

@@ -434,6 +434,10 @@ export function pmGetOnGround(state: PlayerMove): number {
 export function pmGetWaterType(state: PlayerMove): number {
   return state.work.watertype;
 }
+/** Whether the last QW-arm move was on a ladder */
+export function pmGetOnLadder(state: PlayerMove): boolean {
+  return state.work.onladder;
+}
 
 /** a clipnode as the box hull's objects and types.ts DClipNode hold it */
 interface PmClipNodeLike {
