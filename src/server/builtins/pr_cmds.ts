@@ -115,11 +115,11 @@ import { SOLID_BSP } from "../../sim/engine_defs.ts";
 import { svCheckBottom, svMovestep, svMoveToGoal } from "../monster_move.ts";
 import {
   sv_aim,
-  svModelIndex,
-  svReserveSignonSpace,
   svWriteStaticEffects,
   svWriteStaticScale,
 } from "../sv_main.ts";
+import { svModelIndex } from "../precache.ts";
+import { svReserveSignonSpace } from "../signon_buffer.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { svExecuteUserCommand } from "../player.ts";
 import {

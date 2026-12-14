@@ -61,9 +61,7 @@ const { cvarRegisterVariable } = await import(
 );
 const { memoryInit } = await import("../../src/console/memory_init.ts");
 const { prInit } = await import("../../src/vm/edict.ts");
-const { svInit, svSpawnServer } = await import(
-  "../../src/server/sv_main.ts"
-);
+const { svInit, svSpawnServer } = await import("../../src/server/sv_main.ts");
 const { svs, sv, Client } = await import("../../src/server/state.ts");
 const { modSetLoadClientAssets } = await import(
   "../../src/sim/model/known.ts"

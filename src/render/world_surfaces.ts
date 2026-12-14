@@ -562,7 +562,7 @@ export function rDrawWaterSurfaces(): void {
 // Cached buffer for r_novis solid visibility (matches C's static byte solid[4096])
 let _markleavesSolid = new Uint8Array(4096);
 
-// The server sends the entities visible from a fat PVS (sv_main.ts svFatPVS):
+// The server sends the entities visible from a fat PVS (pvs.ts svFatPVS):
 // the leaves within 8 units of the eye, so a bob across a waterline doesn't
 // drop one. A map that wasn't vised for transparent water has no leaf PVS
 // that sees across its water surface, so with the eye just under or over one

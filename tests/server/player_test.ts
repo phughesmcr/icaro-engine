@@ -590,9 +590,7 @@ async function startMapClient(address) {
   );
   const common = await import("../../src/net/sizebuf.ts");
   const { svs } = await import("../../src/server/state.ts");
-  const { svConnectClient } = await import(
-    "../../src/server/sv_main.ts"
-  );
+  const { svConnectClient } = await import("../../src/server/sv_main.ts");
   const { netState } = await import("../../src/net/globals.ts");
 
   const queue = [];

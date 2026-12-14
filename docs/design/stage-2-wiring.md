@@ -105,6 +105,9 @@ the intro calls `productsGet` before the engine chunk, and so any
 
 ## Inventory
 
+`net/net_main` has since been split (stage 3): its members are listed under the
+module that now defines them, and its registration under `net/dial`.
+
 Counted with a TypeScript-AST pass over `src/` and `apps/`, tests excluded.
 The `rg` command below reproduces the first set.
 
@@ -118,7 +121,7 @@ rg -n '^(input|net|storage|hostHidden|audio)RegisterPort\(' src
 | --- | --- | --- |
 | input | 18 | `audio/output`, `client/{cl_main,input,session}`, `client/view/view`, `client/csqc/{cl_csqc,input}`, `console/{args,cmd,console,cvar}`, `console/keys/keys`, `host/local_server`, `server/{host_cmd,host_frame}`, `sim/pmove`, `ui/gl_screen`, `ui/menu/dispatch` |
 | storage | 6 | `console/{cmd,console,cvar}`, `console/keys/keys`, `fs/game_files`, `server/host_frame` |
-| net | 5 | `client/net/reconnect`, `console/keys/keys`, `net/{net_main,socket}`, `ui/menu/join` |
+| net | 5 | `client/net/reconnect`, `console/keys/keys`, `net/{dial,socket}`, `ui/menu/join` |
 | host hidden | 4 | `console/console`, `host/server_defs`, `net/msg`, `render/dynamic_resolution` |
 | audio | 2 | `audio/output`, `fs/game_files` |
 
@@ -179,14 +182,14 @@ registered and never read, as is the userdata driver's `openStore`.
 | none | `clcDisconnect` | `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
 | `client/net/reconnect` | `giveUpReconnect` | `browser/net/webrtc` |
 | `console/keys/keys` | `setKeyDestMenu` | `net/connect` |
-| `net/net_main` | `conPrintf` | `net/connect`, `net/message_port`, `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc`, `browser/net/rtc_lobby` |
-| `net/net_main` | `newQSocket` | `net/message_port`, `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
-| `net/net_main` | `cvarSet` | `browser/net/rtc_lobby` |
-| `net/net_main` | `freeQSocket` | `browser/net/webrtc` |
+| `console/print` | `conPrintf` | `net/connect`, `net/message_port`, `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc`, `browser/net/rtc_lobby` |
+| `net/socket_pool` | `newQSocket` | `net/message_port`, `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
+| `console/cvar` | `cvarSet` | `browser/net/rtc_lobby` |
+| `net/socket_pool` | `freeQSocket` | `browser/net/webrtc` |
 | `net/rooms`    | `lobbyVerifyError` | `browser/net/websocket`, `browser/net/webtransport` |
-| `net/net_main` | `quietConnect` | `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
-| `net/net_main` | `conDPrintf` | `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc`, `browser/net/rtc_lobby` |
-| `net/net_main` | `setTransportUnreachable`, `webSocketFallbackAvailable` | `browser/net/webtransport` |
+| `net/dial` | `quietConnect` | `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
+| `console/print` | `conDPrintf` | `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc`, `browser/net/rtc_lobby` |
+| `net/dial` | `setTransportUnreachable`, `webSocketFallbackAvailable` | `browser/net/webtransport` |
 | `net/socket` | `szClear`, `szWrite` | `net/message_port`, `browser/net/websocket`, `browser/net/webtransport`, `browser/net/webrtc` |
 | `net/socket` | `getServer` | `browser/net/rtc_lobby` |
 | `ui/menu/join` | `connectionError`, `openMainMenu` | `net/connect` |
@@ -319,7 +322,7 @@ Not wiring, and staying: preallocated pools and lookup tables (Golden Rule
 
 | Member | Set by | Read by | Becomes |
 | --- | --- | --- | --- |
-| `sv`, `svs` | `server_defs` at import, `sv_main` (`svSpawnServer`), `tools/bench/qcvm_bench` | `net_main`, `loopback`, `local_server`, `socket_pool`, `builtins/surfaces`, `sim/model/bsp_external`; through `svServer()`: `vm/{edict,exec,progs}`, `builtins/{particles,pr_cmds}` | an `sv()` and `svs()` in each reader's installed record, which tests can still assign |
+| `sv`, `svs` | `server_defs` at import, `sv_main` (`svSpawnServer`), `tools/bench/qcvm_bench` | `net/{commands,driver}`, `loopback`, `local_server`, `socket_pool`, `builtins/surfaces`, `sim/model/bsp_external`; through `svServer()`: `vm/{edict,exec,progs}`, `builtins/{particles,pr_cmds}` | an `sv()` and `svs()` in each reader's installed record, which tests can still assign |
 | `game` | `host_frame` (`hostInit`), `game_server`, `tools/bench/{net,server}_bench`, `tools/room/room_memory_probe` | `sv_main` | passed to the server's init |
 | `currentSkill` | `sv_main` | `sv_main`, `host_cmd`, `vm/edict` | a variable in the VM's state, which the server writes |
 | `hostError` | `host_frame` | `vm/progs`, `sv_main`, `host_cmd`, `messages` | injected |

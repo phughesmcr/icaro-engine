@@ -12,11 +12,8 @@ import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import { serverFrameInstall } from "../server/server_frame.ts";
 import { autosaveInstall, hostCheckAutosave } from "../server/autosave.ts";
-import {
-  svDropClient,
-  svMainInstall,
-  svReserveSignonSpace,
-} from "../server/sv_main.ts";
+import { svDropClient, svMainInstall } from "../server/sv_main.ts";
+import { svReserveSignonSpace } from "../server/signon_buffer.ts";
 import { svUnlinkEdict } from "../server/world.ts";
 import { edictInstall } from "../vm/edict.ts";
 import { progsInstall } from "../vm/progs.ts";
