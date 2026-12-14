@@ -528,3 +528,16 @@ Deno.test("pmGetOnGround and pmGetWaterType read the state asked for, not the la
   assertEqual(pmGetWaterType(swimmer), CONTENTS_WATER, "after the walker");
   assertEqual(pmGetOnGround(walker), 0, "after its own move");
 });
+
+Deno.test("the QW arm clamps velocity to maxvelocity and clears a NaN, as svCheckVelocity", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  // in the air, over the air side, moving away from the water
+  const state = worldMove(world, [-200, 0, 100], 0, 0);
+  state.velocity[0] = -3000;
+  state.velocity[1] = NaN;
+  playerMove(state, vars);
+  assertEqual(state.velocity[0], -vars.maxvelocity, "clamped");
+  assertEqual(state.velocity[1], 0, "the NaN is cleared");
+  assertEqual(state.origin[0] < -200, true, "moved");
+});

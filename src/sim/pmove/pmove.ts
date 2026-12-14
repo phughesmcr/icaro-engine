@@ -1666,6 +1666,40 @@ function pmCatagorizePosition() {
   }
 }
 
+/**
+ * NetQuake's velocity clamp, with QuakeSpasm's NaN checks and without the
+ * per-frame print: both arms run it after the jumps, as svPhysicsClient
+ * runs it after PlayerPreThink's
+ * @see WinQuake/sv_phys.c SV_CheckVelocity
+ */
+function checkVelocity(): void {
+  const lengthFix = (movevars.gameplayfix & NQFIX_MAXVELOCITY_LENGTH) !== 0;
+  for (let i = 0; i < 3; i++) {
+    if (Number.isNaN(pmove.velocity[i])) {
+      pmove.velocity[i] = 0;
+    }
+    if (Number.isNaN(pmove.origin[i])) {
+      pmove.origin[i] = 0;
+    }
+    if (lengthFix) {
+      continue;
+    }
+    if (pmove.velocity[i] > movevars.maxvelocity) {
+      pmove.velocity[i] = movevars.maxvelocity;
+    } else if (pmove.velocity[i] < -movevars.maxvelocity) {
+      pmove.velocity[i] = -movevars.maxvelocity;
+    }
+  }
+  if (lengthFix) {
+    // sv_gameplayfix_maxvelocitylength (physics.ts svCheckVelocity)
+    const v = pmove.velocity;
+    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length > movevars.maxvelocity) {
+      vectorScale(v, movevars.maxvelocity / length, v);
+    }
+  }
+}
+
 /** @see QW/client/pmove.c JumpButton */
 function jumpButton() {
   if (pmove.dead) {
@@ -2456,32 +2490,7 @@ function pmNQPlayerMove() {
 
   // svPhysicsClient
 
-  // SV_CheckVelocity (QuakeSpasm's NaN checks, without the per-frame print)
-  const lengthFix = (movevars.gameplayfix & NQFIX_MAXVELOCITY_LENGTH) !== 0;
-  for (let i = 0; i < 3; i++) {
-    if (Number.isNaN(pmove.velocity[i])) {
-      pmove.velocity[i] = 0;
-    }
-    if (Number.isNaN(pmove.origin[i])) {
-      pmove.origin[i] = 0;
-    }
-    if (lengthFix) {
-      continue;
-    }
-    if (pmove.velocity[i] > movevars.maxvelocity) {
-      pmove.velocity[i] = movevars.maxvelocity;
-    } else if (pmove.velocity[i] < -movevars.maxvelocity) {
-      pmove.velocity[i] = -movevars.maxvelocity;
-    }
-  }
-  if (lengthFix) {
-    // sv_gameplayfix_maxvelocitylength (physics.ts svCheckVelocity)
-    const v = pmove.velocity;
-    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (length > movevars.maxvelocity) {
-      vectorScale(v, movevars.maxvelocity / length, v);
-    }
-  }
+  checkVelocity();
 
   if (pmove.movetype === PM_MOVETYPE_FLY) {
     // SV_FlyMove
@@ -2589,6 +2598,10 @@ function runPlayerMove(): void {
   } else {
     pmove.oldbuttons &= ~BUTTON_JUMP;
   }
+
+  // Deviation: QW's PlayerMove has no clamp; the server's NetQuake physics
+  // does, so a jump or a push past sv_maxvelocity predicts as it runs
+  checkVelocity();
 
   pmFriction();
 
