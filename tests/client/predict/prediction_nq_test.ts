@@ -698,7 +698,7 @@ Deno.test("CL_QuantizeAngle matches the MSG_WriteAngle16 / MSG_ReadAngle16 round
   }
 });
 
-Deno.test("QW-mode split runs a 255 ms command as 8 steps of 31 ms", () => {
+Deno.test("QW-mode split runs a 255 ms command as the server does, 4 steps of 63.75 ms", () => {
   const oldNQ = cl_nqpmove.value;
   const oldNumPhysent = pmove.numphysent;
   try {
@@ -719,9 +719,10 @@ Deno.test("QW-mode split runs a 255 ms command as 8 steps of 31 ms", () => {
 
     clPredictUsercmd(from, to, cmd, false, false);
 
-    // 8 x 31 ms of free fall: x = 100 * 0.248; vz = -800 * 0.248
-    assertNear(to.origin[0], 100 * 0.248, 0.001, "distance covered");
-    assertNear(to.velocity[2], -800 * 0.248, 0.001, "gravity applied");
+    // 4 x 63.75 ms of free fall (QW's whole-msec halves ran 8 x 31 ms,
+    // 248 ms): x = 100 * 0.255; vz = -800 * 0.255
+    assertNear(to.origin[0], 100 * 0.255, 0.001, "distance covered");
+    assertNear(to.velocity[2], -800 * 0.255, 0.001, "gravity applied");
     if (cmd.msec !== 255) {
       throw new Error("command msec was modified");
     }
