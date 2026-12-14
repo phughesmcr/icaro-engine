@@ -24,6 +24,7 @@ are included.
 | `serverContext` | gone. `sv` and `svs` are in `progsDeps`, `netPort`, `localServerDeps` and `bspExternalDeps`; `game` is `svInit`'s argument (`svGame` in `sv_main`); `currentSkill` is `serverSkill` (`vm/progs_state.ts`) |
 | `input_port` | the driver port, `src/platform/ports/input_port.ts`; `in_web`'s and `touch`'s dependency records are `in_web_port.ts` and `touch_port.ts` beside it, and the key and client-event constants and `ca_connected` are in `src/platform/key_codes.ts` |
 | `r_bind` | `src/render/bound.ts` (`rBound`) |
+| `rSetDebugServerHooks` | gone: the page's `composePage` passes `sv_main`'s `svDebugServerView` to `renderer.session.setDebugServer` |
 | register-on-import | the `*RegisterPort` calls, plus [other forms](#other-import-time-wiring) |
 
 `serverContext` was created on purpose

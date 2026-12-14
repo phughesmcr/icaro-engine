@@ -17,8 +17,8 @@ shaped like Quake. It imports `MSurface`, `AliasHdr` and `Model`
 `src/render/renderer.ts`, walks the BSP itself
 (`rRecursiveWorldNode`, `world_surfaces.ts:218`) and caches meshes on core's `Entity`
 (`render_port.ts:168-171`). The same file holds the mixer's `SoundListener`
-(`render_port.ts:384-393`). `src/platform/ports/scene_bind.ts` holds what `Renderer.bind`
-stored, plus a live view of the local server (`scene_bind.ts:67-85`).
+(`render_port.ts:384-393`). `src/render/bound.ts` holds what `Renderer.bind` and `setDebugServer`
+stored; the view of the local server is `sv_main.ts`'s `svDebugServerView`.
 
 Games are a fixed table (`src/games/registry.ts:17-20`), with the client halves in
 `client_registry.ts`. Sound is WebAudio inside `src/audio/output.ts`
@@ -495,10 +495,10 @@ front-end passes the cap `hold` and whether the device is touch-primary.
 The server's particle builtins are not part of this: the path-map PR puts them in
 `src/server/builtins/particles.ts`.
 
-### Replacing render_port.ts and scene_bind.ts
+### Replacing render_port.ts and bound.ts
 
-Stage 2 moves `r_bind`'s state (`scene_bind.ts`) to `src/render/bound.ts`, bound
-by compose. By stage 6 it ends up on the front-end.
+Stage 2 moved `r_bind`'s state to `src/render/bound.ts`. By stage 6 it ends up on
+the front-end.
 
 The last renderer PR deletes `render_port.ts`. What the client still calls or
 fills moves to `src/platform/ports/view_port.ts`, which the front-end implements and
@@ -567,7 +567,6 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 | `SoundListener`                                                                                                                                                                                | `audio/sound_listener.ts` (PR 6); not a renderer type                                                                     |
 | `rBound.rFrame`, `rBound.rWorld`, `rBindScene`                                                                                                                                                 | front-end constructor arguments                                                                                           |
 | `rBound.rDebugserver`, `rSetDebugServer`                                                                                                                                                       | front-end field and `setDebugServer`                                                                                      |
-| `DebugServerHooks` (`getSv`, `getSvPlayer`, `svFatPVS`), `rSetDebugServerHooks`                                                                                                                | gone by stage 4: the client no longer reads `sv`                                                                          |
 | `createThreeRenderer().camera`, `scene`                                                                                                                                                        | unchanged: compose hands them to WebXR                                                                                    |
 
 ## Games
