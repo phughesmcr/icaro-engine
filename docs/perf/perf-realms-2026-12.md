@@ -295,12 +295,39 @@ Worker's tail is different there.
   on `lq_e1m1`; an in-thread median of 3 frames isn't possible with t0 spread
   over the interval (that gives about 8 ms); and late ticks (0 to 3 a run)
   are far fewer than long jumps (5 to 9), so the Worker isn't skipping ticks.
-  Not yet shown by a run: that the long jumps are those whose t0 fell just past
-  a tick (`rtt.phaseMs`), and the uncapped figures with the jumps spread over
-  the interval (`PERF_RTT_SETTLE=spread`, now the default); a model of the
-  probe puts the Worker's excess there at about 3 ms, its turnaround plus the
-  read (`rtt.tickToReply`). The paced figures above aren't affected: at 60 Hz
-  every frame runs a tick.
+  An untimed rerun with the old settle (`PERF_RTT_SETTLE=frames`, WebGPU spin
+  `lq_e1m1`, one round of 30 jumps each, `rtt.phaseMs` recording t0's offset
+  from the last tick) shows the cause directly. The Worker's 20 long jumps
+  (14 to 18 ms) all started 1 to 5 ms after a tick, and its 6 short ones
+  (3 to 5 ms) about 13 ms after, just before the next. The thread's 8 long
+  jumps started 1 to 7 ms after a tick, and its short ones 12 to 15 ms after.
+  On both, the round trip plus the phase is about one tick plus the
+  turnaround. The move to the reply from the tick that sent it
+  (`rtt.tickToReply`) stayed short: a median of 3.6 ms and a worst of 8.8 ms
+  with the Worker, against 2.6 and 4.5 ms in thread, with no jump waiting a
+  second tick. That run was untimed: it shared the machine with a netplay run.
+  A timed A/B then compared the old settle with jumps spread over the interval
+  (`PERF_RTT_SETTLE=spread`, now the default). It ran the settles interleaved,
+  twice each, every run 3 rounds of 60 jumps on each server. Pooled:
+
+  | Server, settle  | Jumps over 10 ms | Median ms | p95 ms | Tick to reply median / p95 ms |
+  | --------------- | ---------------- | --------- | ------ | ----------------------------- |
+  | Thread, frames  | 26%              | 5.1       | 15.1   | 2.8 / 5.4                     |
+  | Thread, spread  | 38%              | 8.3       | 14.8   | 2.8 / 4.7                     |
+  | Worker, frames* | 67%              | 13.5      | 19.2   | 4.1 / 8.1                     |
+  | Worker, spread* | 54%              | 11.0      | 18.6   | 3.9 / 7.6                     |
+
+  The share of long jumps follows the settle, in opposite directions on the
+  two servers, toward the even figure a move at a random moment gives. Spread,
+  the Worker's excess is 2.7 ms at the median and 3.8 ms at the p95, with the
+  thread's own p95 at about one tick: the 7.1 ms in-thread p95 above was the
+  probe, not the thread. The machine was loaded during the A/B (a load
+  average of about 32 from other sessions), and some Worker runs had 60 to
+  322 late ticks of about 2,800, against 0 to 3 above, with replies 10 to 70
+  ms after the tick. *The Worker rows pool only the 7 of 12 runs with 30 late
+  ticks or fewer. The thread runs weren't affected that way. A rerun on an
+  idle machine should give the same split with fewer late ticks. The paced
+  figures above aren't affected: at 60 Hz every frame runs a tick.
 - **Combat:** not meaningful uncapped. Combat sets `host_framerate` to one tic
   a frame, so at about 1,000 frames a second game time runs many times faster
   than real time. The likely result, not checked further: the in-thread server
