@@ -17,6 +17,7 @@ import { modelState } from "../sim/model/model_state.ts";
 import { BONE_TEXTURE_WIDTH } from "./materials.ts";
 import { rState } from "./render_state.ts";
 import type { RenderAliasHeader } from "./definitions.ts";
+import { rMesh } from "./mesh_handles.ts";
 import { rTextureAdd } from "./texture_handles.ts";
 import { asQuakeTexture } from "./definitions.ts";
 
@@ -65,11 +66,12 @@ export function glSkelBoneTexture(skel: SkelModel): THREE.DataTexture {
 
 /**
  * The template of an alias header with a skeletal model, made once and
- * cached on the header.
+ * cached on the header's mesh; null for a header with no mesh.
  */
-export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate {
-  const cached = hdr._skelTemplate;
-  if (cached !== undefined && cached !== null) return cached;
+export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate | null {
+  const mesh = rMesh(hdr.mesh);
+  if (mesh === null) return null;
+  if (mesh.skel !== null) return mesh.skel;
 
   const skel = hdr.md5!; // the caller checked
   // mesh.ts turns the .mdl's triangles round for Three's counter-clockwise
@@ -98,7 +100,7 @@ export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate {
     numjoints: skel.numjoints,
     numposes: skel.numposes,
   };
-  hdr._skelTemplate = template;
+  mesh.skel = template;
   return template;
 }
 
@@ -109,7 +111,7 @@ export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate {
 export function glSkelPrepare(hdr: RenderAliasHeader): void {
   const template = glSkelTemplate(hdr);
   const loadmodel = modelState.loadmodel;
-  if (loadmodel !== null) {
+  if (template !== null && loadmodel !== null) {
     loadmodel._textures.add(rTextureAdd(asQuakeTexture(template.boneTexture)));
   }
 }

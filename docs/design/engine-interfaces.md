@@ -288,7 +288,7 @@ export interface ModelUploader {
   ): void;
   loadExternalSkin(handle: number, name: string): void;
   subdivideSurface(s: MSurface): void;
-  makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
+  makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void; // sets hdr.mesh, a mesh handle
   loadMD5MeshModel(
     mod: Model,
     meshText: string,

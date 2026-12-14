@@ -9,7 +9,7 @@ import type {
   Scene,
   SceneTables,
 } from "../platform/ports/scene_port.ts";
-import { threeTextureResources } from "./model_upload.ts";
+import { threeResources } from "./model_upload.ts";
 
 interface Tables extends SceneTables {
   particles: ParticlePools;
@@ -25,7 +25,7 @@ function newParticlePools(limit: number): ParticlePools {
 
 const tables: Tables = { particles: newParticlePools(0) };
 
-export const threeScene: Scene = { resources: threeTextureResources, tables };
+export const threeScene: Scene = { resources: threeResources, tables };
 
 /**
  * Sizes the particle pools for `limit` particles (rInit, after -particles is
