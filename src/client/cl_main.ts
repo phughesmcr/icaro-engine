@@ -1933,7 +1933,7 @@ function clViewposF(): void {
 export function clInit(): void {
   szAlloc(cls.message, 1024);
 
-  // for input.ts, demo.ts and cl_parse.ts, which don't import this one
+  // for input.ts, demo.ts and parse/, which don't import this one
   clState.clDisconnect = clDisconnect;
   clState.clClearState = clClearState;
   clState.clSignonReply = clSignonReply;

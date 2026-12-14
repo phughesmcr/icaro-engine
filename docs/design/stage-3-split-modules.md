@@ -139,6 +139,16 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   holds `clIcaro`. The five `entity_ext` `let`s that serverinfo, the packet
   entities and static entities write are set through `clSet*`. The
   `svc_updatestat` handlers (the stat range 2694-2721) stay for `svc`.
+- As built in PR 14: `cl_parse.ts` is gone, split into
+  `parse/{message,signon,entities,clientdata,effects,svc,fte_dp}`. The
+  serverinfo row is not a file of its own: `clParseServerInfo`, its map wait,
+  `svc_version`, `svc_serverinfo` and the precaches call `clFindReader` and
+  `clSetProtocol`, and the readers reach every handler, so they sit with the
+  dispatch and the readers in `message.ts`, and `signon.ts` keeps the
+  keepalives and the `PROTOCOL_ICARO` hello. `clHandlers` stays beside the
+  message loop that reads it per command. `clMoveack` moved with
+  `svc_moveack` to `clientdata.ts`, and serverinfo resets it through
+  `clSetMoveack`.
 
 ### `net_main`
 

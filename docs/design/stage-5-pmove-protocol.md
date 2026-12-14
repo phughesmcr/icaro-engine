@@ -335,7 +335,7 @@ commands of a message (`1641-1657`).
   `player.ts:489`, `svAirMove`). `playerMove` does the same outside water and ladders while
   `teleporttime > 0`. The wire already carries it: `PF_TELEPORT`, a byte in
   10 ms units (`entity_send.ts:684`, `svWritePlayersToClient`;
-  `cl_parse.ts:2061-2063`, `clParsePlayerInfo`), read into
+  `parse/clientdata.ts:395-397`, `clParsePlayerInfo`), read into
   `pmove.teleporttime`. The client counts it down by each command's `msec`
   (today on the NQ arm only, `pmove.ts:2459-2464`, `playerMove`), so the two sides can end
   the lock a tick apart, as today.
@@ -490,7 +490,7 @@ player is dead or in noclip.
   `WALK`, `NOCLIP` and `FLY`.
   `PF_NOCLIP` and `PF_FLY` already exist. It is a wire change, so
   `ICARO_REVISION` (`protocol_defs.ts:78`) goes up, and an old client fails the
-  revision check (`cl_parse.ts:599-603`, `clParseIcaroHello`).
+  revision check (`parse/signon.ts:110-116`, `clParseIcaroHello`).
 - The client: `PF_NOPREDICT` or `health <= 0` gives the server's position (the
   guard at `cl_pred.ts:2035-2037`, `clPredictMove`, loses its `nq &&`); `NOCLIP` or `FLY` the NQ
   arms; otherwise `playerMove`.
@@ -585,14 +585,14 @@ These still run `PlayerPostThink` once per server frame. `FL_ONGROUND` and
 (`src/net/protocol/protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015
 (`:49`). The server writes only 1015 (`sv_main.ts:477`, `svSendServerinfo`).
 The client's `clParseServerInfo`
-(`cl_parse.ts:702`) accepts all four.
+(`parse/message.ts:339`) accepts all four.
 
 The 15, 666 and 999 readers move to `client/demo/` (not `client/net/`, so a
-demo parser is not a transport). `clFindReader` (`cl_parse.ts:3540-3552`) on a
+demo parser is not a transport). `clFindReader` (`parse/message.ts:844-857`) on a
 socket returns only the Icaro reader; an old hello there is the error an unknown
-version already gets (`cl_parse.ts:739-742`, `clParseServerInfo`). The demo
-reader keeps the three readers (`cl_parse.ts:3454` on, `clReaderNetquake`
-first) and the FTE extension words a demo may start with (`723-736`).
+version already gets (`parse/message.ts:376-380`, `clParseServerInfo`). The demo
+reader keeps the three readers (`parse/message.ts:758` on, `clReaderNetquake`
+first) and the FTE extension words a demo may start with (`360-373`).
 
 The server has no 15/666/999 send path; the FitzQuake comments in `messages.ts`
 describe fields Icaro always writes.

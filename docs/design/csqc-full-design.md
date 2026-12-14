@@ -720,7 +720,7 @@ The server side follows QSS `sv_main.c SVFTE_BuildSnapshotForClient`,
   The calls into the program per frame are bounded by the pending entities.
 
 On the wire it is svc 58 (`svcdp_csqcentities`); 58 and 83 below are
-illegible in `PROTOCOL_ICARO`'s table before revision 11 (`cl_parse.ts
+illegible in `PROTOCOL_ICARO`'s table before revision 11 (`parse/message.ts
 clReaderIcaro`), so revision 11 (PR 8) takes them without moving anything. In QSS's form the entity
 number is a short, with `0x8000` for remove and `0x4000` for a third byte, and
 the program's bytes follow with no length (`CLFTE_ParseCSQCEntitiesUpdate`

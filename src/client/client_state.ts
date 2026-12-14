@@ -44,13 +44,13 @@ interface ClState {
   clRenderer: Renderer | null;
   /**
    * cl_main.c CL_Disconnect (extern'd in client.h), for input.ts,
-   * demo.ts and cl_parse.ts, which don't import cl_main.ts (it imports
+   * demo.ts and parse/, which don't import cl_main.ts (it imports
    * them). clInit sets it; before that it does nothing.
    */
   clDisconnect: () => void;
-  /** cl_main.c CL_ClearState, for cl_parse.ts; set by CL_Init */
+  /** cl_main.c CL_ClearState, for parse/; set by CL_Init */
   clClearState: () => void;
-  /** cl_main.c CL_SignonReply, for cl_parse.ts; set by CL_Init */
+  /** cl_main.c CL_SignonReply, for parse/; set by CL_Init */
   clSignonReply: () => void;
   /**
    * Not in C: the client program's CSQC_Parse_Print, while one is loaded. It

@@ -171,7 +171,7 @@ updates the adapter first. The deeper pass on Three.js is a
 - There is no coverage task or report, and CI runs no benchmarks, licence scan
   or dependency scan.
 - `deno task check` names only some of the JavaScript in `tools/` and `content/base/`.
-- Some files are very large (`cl_parse.ts` is about 3,500 lines).
+- Some files are very large (`particle_script.ts` is about 2,800 lines).
 - The README says GPL version 2 and not whether "or later" applies.
 
 ## Projects

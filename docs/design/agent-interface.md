@@ -250,7 +250,7 @@ This is a web-only addition, like `in_web.js`.
     itself (`host_framerate`, or a bypass of `_Host_FilterTime`) rather than
     relying on `hostFrame( 1 / 72 )` passing the `host_maxfps` gate.
   - `step` must be async. Map loads fetch files with promises (`comEnsureFile`
-    in `src/host/commands/level.ts` and `src/client/net/cl_parse.ts`), so
+    in `src/host/commands/level.ts` and `src/client/net/parse/message.ts`), so
     `map` and `changelevel` finish across event-loop turns. `step` should wait
     for the level to be ready before counting tics.
   - This removes the dependence on `requestAnimationFrame`, which browsers

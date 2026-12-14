@@ -10,10 +10,13 @@ transports, rooms and prediction are on [netplay](netplay.md).
   `commands.ts` (console commands, `slist`), `fake_link.ts` (fake network
   conditions), `transports.ts` (the registered transports), `rooms.ts` (lobby servers and rooms), `loopback.ts` and `msg*.ts`; `protocol/protocol_defs.ts`, which `src/games/shared/protocol.ts`
   re-exports for games.
-- `src/client/net/`: `cl_parse.ts` (one reader per protocol), `fte.ts`
-  (FTE extensions) and `demo.ts`. `parse/` holds what `cl_parse.ts` has split
-  off: `state.ts` (the `PROTOCOL_ICARO` hello), `entity_ext.ts` (entity scale,
-  think intervals and effects) and `stufftext.ts` (stuffed text and its trust).
+- `src/client/net/`: `fte.ts` (FTE extensions), `demo.ts`, and `parse/`, the
+  server message parser: `message.ts` (the message loop, one reader per
+  protocol, svc_serverinfo), `svc.ts` (the svc handlers), `entities.ts`,
+  `clientdata.ts`, `effects.ts` (sounds, particles, statics), `fte_dp.ts` (FTE
+  and DarkPlaces messages), `signon.ts` (keepalives, the `PROTOCOL_ICARO`
+  hello), `state.ts`, `entity_ext.ts` (entity scale, think intervals and
+  effects) and `stufftext.ts` (stuffed text and its trust).
 - Tests: `tests/net/`, `tests/client/net/`.
 
 ## References

@@ -680,7 +680,7 @@ message.
   `c[3] = 1`, so `frame.fog.color` can be that array itself: no copy, stable
   identity. Hence `[4]` in `RenderFog`.
 - Steps 1 and 2 run in `vRenderView` before `renderView`, and before
-  `session.warmup(frame)` on the signon path (`cl_parse.ts`), so the
+  `session.warmup(frame)` on the signon path (`parse/message.ts`), so the
   warm-up sees the first frame's fog (4.3).
 
 Decided (decision 3): steps 3 and 4 move into the renderer (`gl_rmain.ts`, used
@@ -1200,7 +1200,7 @@ the compiled pipelines match the first frame. The interfaces must keep both:
   after `newMap`, after the worldspawn fog keys are parsed, so `frame.fog`
   already holds the map's fog. The client must fill `frame.fog` (and the view
   fields the warm-up camera uses) before calling it, which is the order
-  `cl_parse.ts` has.
+  `parse/message.ts` has.
 - **Risk:** if 2D fills `frame.fog` only in `vRenderView`, the warm-up sees
   last map's fog and #346's rebuild returns on the first frame. 2D's browser
   check should load a map with fog after one without, and compare warm-up and

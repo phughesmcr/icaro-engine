@@ -1,7 +1,7 @@
 // Origin: WinQuake/cl_main.c; WinQuake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c; Ironwail Quake/cl_parse.c
 // The client's entity and light slots, below the modules that fill them:
-// cl_parse.ts, fte.ts and particle_script.ts need these and are themselves
-// imported by cl_main.ts and cl_parse.ts.
+// parse/, fte.ts and particle_script.ts need these and are themselves
+// imported by cl_main.ts and parse/.
 
 import {
   DLight,

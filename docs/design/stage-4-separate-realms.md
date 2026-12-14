@@ -59,7 +59,7 @@ These already ask `localServer()` and need no change [code]:
 | --- | --- |
 | `client/cl_main.ts` | 402, 435, 778, 1801, 1957 |
 | `client/predict/cl_pred.ts` | 1985 |
-| `client/net/cl_parse.ts` | 529 |
+| `client/net/parse/signon.ts` | 39 |
 | `client/net/parse/stufftext.ts` | 38 |
 | `client/csqc/cl_csqc.ts` | 1101 |
 | `ui/menu/gameoptions.ts` | 126, 129, 260, 261, 398, 400, 645 (`:235` calls `localServerLink()`) |
