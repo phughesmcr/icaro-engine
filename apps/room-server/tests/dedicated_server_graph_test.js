@@ -140,7 +140,7 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
   // The walk itself works: it reaches the host and the server
   for (
     const f of [
-      "src/server/host_frame.ts",
+      "src/host/startup.ts",
       "src/server/host_cmd.ts",
       "src/server/sv_main.ts",
       "src/server/world.ts",
@@ -175,7 +175,7 @@ Deno.test("the server Worker's import graph has no client or agent module", () =
   const entry = "apps/web/src/server_worker.ts";
   const result = analyse();
   const seen = reachable(result.edges, entry);
-  for (const f of ["src/server/host_frame.ts", "src/server/sv_main.ts"]) {
+  for (const f of ["src/host/startup.ts", "src/server/sv_main.ts"]) {
     if (!seen.has(f)) {
       throw new Error("the walk from " + entry + " misses " + f);
     }
@@ -240,9 +240,9 @@ Deno.test("the dedicated server graph check catches an injected client or agent 
     ],
     // a dynamic import() deep in the host, reached through the walk
     [
-      "src/server/host_frame.ts",
+      "src/host/startup.ts",
       'export const v = () => import("../client/view/view.ts");',
-      "src/server/host_frame.ts -> src/client/view/view.ts",
+      "src/host/startup.ts -> src/client/view/view.ts",
     ],
     // the agent. limits.ts imports nothing in src/client/, so this
     // fails on the agent rule and not because the walk then reaches the client

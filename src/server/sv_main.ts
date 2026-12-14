@@ -316,7 +316,7 @@ import { progsDeps } from "../vm/progs.ts";
 import type { GameModule } from "../game-api/game_module.ts";
 import { serverSkill } from "../vm/progs_state.ts";
 
-/** What spawning a server calls in host_frame.ts, which imports this module. */
+/** What spawning a server calls in host/, which imports this module. */
 export interface SvMainDeps {
   /** host.c: frees the map's memory before a new one loads */
   hostClearMemory(): void;

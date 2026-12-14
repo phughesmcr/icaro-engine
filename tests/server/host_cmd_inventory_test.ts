@@ -26,7 +26,10 @@ const sv_phys = await import("../../src/server/sv_phys.ts");
 const phys_cvars = await import("../../src/sim/phys_cvars.ts");
 const types_mod = await import("../../src/sim/model/types.ts");
 const shared_mod = await import("../../src/sim/model/known.ts");
-const host = await import("../../src/server/host_frame.ts");
+await import("../../src/host/startup.ts");
+const { host_speeds } = await import("../../src/host/frame_cvars.ts");
+const { hostFrame } = await import("../../src/host/frame.ts");
+const { serverprofile } = await import("../../src/sim/rules_cvars.ts");
 const host_cmd = await import("../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 
@@ -214,19 +217,19 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
 
 Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)", () => {
   if (cvar.cvarFindVar("host_speeds") === null) {
-    cvar.cvarRegisterVariable(host.host_speeds);
+    cvar.cvarRegisterVariable(host_speeds);
   }
   try {
     // 0.1 s frames pass _Host_FilterTime, so each call runs a whole frame
     cvar.cvarSet("host_speeds", "0");
     // the first frame may print "Using renderer/network isolation."
-    output(() => host.hostFrame(0.1));
-    assertEqual(output(() => host.hostFrame(0.1)), "", "off: nothing printed");
+    output(() => hostFrame(0.1));
+    assertEqual(output(() => hostFrame(0.1)), "", "off: nothing printed");
 
     cvar.cvarSet("host_speeds", "1");
     const lines = output(() => {
-      host.hostFrame(0.1);
-      host.hostFrame(0.1);
+      hostFrame(0.1);
+      hostFrame(0.1);
     }).split("\n");
     assertEqual(lines.length, 3, "one line per frame");
     for (const line of lines.slice(0, 2)) {
@@ -250,12 +253,12 @@ Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)"
 
 Deno.test("serverprofile prints the average frame time every 1000 frames", () => {
   if (cvar.cvarFindVar("serverprofile") === null) {
-    cvar.cvarRegisterVariable(host.serverprofile);
+    cvar.cvarRegisterVariable(serverprofile);
   }
   try {
     cvar.cvarSet("serverprofile", "1");
     const out = output(() => {
-      for (let i = 0; i < 1000; i++) host.hostFrame(0);
+      for (let i = 0; i < 1000; i++) hostFrame(0);
     });
     if (/^serverprofile: {2}0 clients +\d+ msec\n$/.test(out) !== true) {
       throw new Error("host.c Host_Frame report, got " + JSON.stringify(out));

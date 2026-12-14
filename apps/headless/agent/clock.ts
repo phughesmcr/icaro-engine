@@ -18,7 +18,7 @@ import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { cvarFindVar } from "../../../src/console/cvar.ts";
 import { type Cvar } from "../../../src/console/cvar_registry.ts";
 import { inSetAgentDriven } from "../../../src/platform/ports/input_port.ts";
-import { hostFrame } from "../../../src/server/host_frame.ts";
+import { hostFrame } from "../../../src/host/frame.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { scrSetAgentHook } from "../../../src/ui/gl_screen.ts";
 import { scrState } from "../../../src/ui/screen_state.ts";

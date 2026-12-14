@@ -1,6 +1,6 @@
 // Origin: Icaro
 // What the client asks of the host that runs it. client/ may not import
-// server/host_frame.ts, so src/wire/client_calls.ts fills this record.
+// host/ and server/, so src/wire/client_calls.ts fills this record.
 
 /** @see WinQuake/host.c Host_Error, Host_EndGame, Host_ClearMemory, Host_ShutdownServer */
 export interface ClientHostCalls {

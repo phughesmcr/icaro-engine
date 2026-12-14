@@ -23,7 +23,8 @@ const cvar_registry = await import(
   "../../src/console/cvar_registry.ts"
 );
 const cvar_ns = await import("../../src/console/cvar.ts");
-const host = await import("../../src/server/host_frame.ts");
+await import("../../src/host/startup.ts");
+const { hostShutdownServer } = await import("../../src/host/abort.ts");
 const { gameClientState } = await import(
   "../../src/host/game_client.ts"
 );
@@ -230,7 +231,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     run("give n 11");
     assertEqual(v.currentammo, 9, "other ammo leaves currentammo");
   } finally {
-    host.hostShutdownServer(false);
+    hostShutdownServer(false);
     client.cls.state = oldState;
   }
 });
@@ -434,7 +435,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
     assertEqual(bytes.includes(want), true, "svc_setangle from v_angle");
   } finally {
-    host.hostShutdownServer(false);
+    hostShutdownServer(false);
     client.cls.state = oldState;
     if (oldNavStorage === undefined) {
       delete navigator.storage;
@@ -523,7 +524,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
     }
   } finally {
     localStorage.removeItem("quake_save_kex");
-    host.hostShutdownServer(false);
+    hostShutdownServer(false);
     client.cls.state = oldState;
     cvar_ns.cvarSetValue("skill", oldSkill);
   }
@@ -573,7 +574,7 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
     );
   } finally {
     localStorage.removeItem("quake_save_kex");
-    host.hostShutdownServer(false);
+    hostShutdownServer(false);
   }
 });
 
@@ -658,7 +659,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     assertEqual(e.sendinterval, false, "sendinterval");
   } finally {
     localStorage.removeItem("quake_save_kex");
-    host.hostShutdownServer(false);
+    hostShutdownServer(false);
     client.cls.state = oldState;
     cvar_ns.cvarSetValue("skill", oldSkill);
   }

@@ -42,7 +42,7 @@ import {
   cbufExecute,
   cbufIsEmpty,
 } from "../../../src/console/cmd.ts";
-import { hostSetConfigDoneCallback } from "../../../src/server/host_frame.ts";
+import { hostSetConfigDoneCallback } from "../../../src/host/frame.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 productsSet(quakeProducts);

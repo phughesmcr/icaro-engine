@@ -12,7 +12,7 @@ import {
   agentTics,
 } from "../../agent/api.ts";
 import { headlessFrame } from "../../host.ts";
-import "../../../../src/server/host_frame.ts";
+import "../../../../src/host/startup.ts";
 import { svs } from "../../../../src/server/state.ts";
 import { cvarVariableValue } from "../../../../src/console/cvar.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";

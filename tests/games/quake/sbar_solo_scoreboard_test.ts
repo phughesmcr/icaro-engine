@@ -14,7 +14,8 @@ const common = await import("../../../src/games/quake/status_bar_common.ts");
 const { sbarSortFrags, fragsort } = common;
 const { cl } = await import("../../../src/client/session.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
-const host = await import("../../../src/server/host_frame.ts");
+await import("../../../src/host/startup.ts");
+const { _hostFilterTime } = await import("../../../src/host/frame.ts");
 const server = await import("../../../src/sim/rules_cvars.ts");
 const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
   "../../../src/ui/draw.ts"
@@ -127,7 +128,7 @@ stateTest(
     // Advance realtime so the offset isn't 0 (stays below len, so one wrap at most)
     const { realtime } = hostTiming;
     try {
-      host._hostFilterTime(3.4 - hostTiming.realtime);
+      _hostFilterTime(3.4 - hostTiming.realtime);
       const name = "An extremely long level name for scrolling";
       cl.levelname = name;
       drawn.length = 0;

@@ -15,7 +15,7 @@ const { keyState } = await import("../../../src/console/keys/key_state.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
-await import("../../../src/server/host_frame.ts");
+await import("../../../src/host/startup.ts");
 const cl_main = await import("../../../src/client/cl_main.ts");
 const cl_input = await import("../../../src/client/input.ts");
 const scr = await import("../../../src/ui/gl_screen.ts");

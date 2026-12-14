@@ -75,7 +75,7 @@ import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
 import { pfFormat51f } from "../../../src/vm/value_print.ts";
 import "../../../src/server/sv_phys.ts";
-import "../../../src/server/host_frame.ts";
+import "../../../src/host/startup.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
 
 // Load the renderer's module cycle in its safe order.

@@ -19,7 +19,7 @@ import { comHostError } from "../net/sizebuf.ts";
 import { EdictFieldAccessor, type EdictTable, qcvm } from "./progs_state.ts";
 import type { Server, ServerStatic } from "../server/state.ts";
 
-/** hostError lives in host_frame.ts, above the VM and the server modules. */
+/** hostError lives in host/abort.ts, above the VM and the server modules. */
 export interface ProgsDeps {
   /**
    * The local server (server/state.ts), or null until the wiring gives it. The

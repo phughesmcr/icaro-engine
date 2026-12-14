@@ -17,7 +17,14 @@ import { cmdInit } from "../../src/console/cmd.ts";
 import { hostInitCommands } from "../../src/server/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
-import { campaign, horde, sv_cheats } from "../../src/server/host_frame.ts";
+import {
+  campaign,
+  coop,
+  deathmatch,
+  horde,
+  skill,
+  sv_cheats,
+} from "../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { prInit } from "../../src/vm/edict.ts";
 import {
@@ -28,7 +35,6 @@ import {
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svMove } from "../../src/server/world.ts";
 import { sv } from "../../src/server/state.ts";
-import { coop, deathmatch, skill } from "../../src/sim/rules_cvars.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";

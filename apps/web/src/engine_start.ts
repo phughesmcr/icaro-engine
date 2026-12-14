@@ -13,11 +13,9 @@ import {
   comSetContent,
 } from "../../../src/console/args.ts";
 import { perfMark, perfMeasure } from "../../../src/platform/perf_marks.ts";
-import {
-  host_maxfps,
-  hostInit,
-  hostSetConfigDoneCallback,
-} from "../../../src/server/host_frame.ts";
+import { host_maxfps } from "../../../src/sim/rules_cvars.ts";
+import { hostInit } from "../../../src/host/startup.ts";
+import { hostSetConfigDoneCallback } from "../../../src/host/frame.ts";
 import { hostSetGameSwitcher } from "../../../src/server/host_cmd.ts";
 import {
   urlCfgGameSwitchSearch,

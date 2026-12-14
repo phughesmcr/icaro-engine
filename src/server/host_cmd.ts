@@ -173,7 +173,7 @@ import { sysError } from "../platform/sys.ts";
 import { progsDeps } from "../vm/progs.ts";
 import { serverSkill } from "../vm/progs_state.ts";
 
-/** What the host commands call in host_frame.ts, which imports this module. */
+/** What the host commands call in host/, which imports this module. */
 export interface HostCmdDeps {
   /**
    * host.c: the quit command's shutdown

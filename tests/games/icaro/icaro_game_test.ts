@@ -30,7 +30,7 @@ import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
 import { STAT_HEALTH } from "../../../src/sim/engine_defs.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
-import { hostWriteConfiguration } from "../../../src/server/host_frame.ts";
+import { hostWriteConfiguration } from "../../../src/host/startup.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../../../src/vm/opcodes.ts";
 import { clQcvm } from "../../../src/vm/progs_state.ts";

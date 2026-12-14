@@ -9,7 +9,7 @@
 
 /**
  * The tick's length when sys_ticrate isn't usable: 60 Hz, as sys_ticrate's
- * default (src/server/host_frame.ts)
+ * default (src/sim/rules_cvars.ts)
  */
 export const ROOM_TICK_DEFAULT = 1 / 60;
 

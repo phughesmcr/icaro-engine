@@ -23,7 +23,7 @@ const { TR_BindClient, clFrame } = await import(
 );
 TR_BindClient();
 const { cl } = await import("../../../src/client/session.ts");
-await import("../../../src/server/host_frame.ts");
+await import("../../../src/host/startup.ts");
 const cvarModule = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");

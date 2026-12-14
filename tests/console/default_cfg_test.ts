@@ -26,9 +26,7 @@ const { comAddPack, comFindFile } = await import(
   "../../src/fs/game_files.ts"
 );
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const { hostQueueStartupConfigs } = await import(
-  "../../src/server/host_frame.ts"
-);
+const { hostQueueStartupConfigs } = await import("../../src/host/startup.ts");
 
 const printed = [];
 common.conSetPrintFunctions(

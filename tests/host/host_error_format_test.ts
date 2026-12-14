@@ -11,9 +11,9 @@ await import("../../src/render/world_surfaces.ts");
 const { clParseServerMessage } = await import(
   "../../src/client/net/cl_parse.ts"
 );
-const { hostEndGame, hostError, hostFrame, host_maxfps } = await import(
-  "../../src/server/host_frame.ts"
-);
+const { hostEndGame, hostError } = await import("../../src/host/abort.ts");
+const { hostFrame } = await import("../../src/host/frame.ts");
+const { host_maxfps } = await import("../../src/sim/rules_cvars.ts");
 const { HostEndGame, HostError } = await import(
   "../../src/util/host_error.ts"
 );

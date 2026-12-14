@@ -44,3 +44,16 @@ export const hostTiming: HostTiming = {
   hostNetframetime: 0,
   hostNetaccum: 0,
 };
+
+/**
+ * Renderer/network isolation (QuakeSpasm/Ironwail host_netinterval, Max_Fps_f).
+ * When it is on, render frames run at up to host_maxfps while clSendCmd and
+ * the local server frame run at their own 72 Hz tick.
+ *
+ * host_netinterval: the tick length, or 0 when off (WinQuake's single loop)
+ * hostNetframetime: the length of this frame's tick, which clSendMove sends
+ * 	as msec. It equals hostFrametime when isolation is off.
+ * hostNetaccum: game time not yet ticked. Client prediction runs a partial
+ * 	command of this length so the view moves between ticks.
+ */
+export const HOST_NETINTERVAL = 1.0 / 72.0;

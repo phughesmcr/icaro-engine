@@ -11,7 +11,7 @@ import {
   comLoadFile,
   comLoadFileAsString,
 } from "../../../src/fs/game_files.ts";
-import "../../../src/server/host_frame.ts";
+import "../../../src/host/startup.ts";
 import { sv } from "../../../src/server/state.ts";
 import {
   GD_BASE_MAPS,

@@ -10,6 +10,8 @@ import { svParseEffectKey } from "../server/builtins/particles.ts";
 import { hostCmdInstall } from "../server/host_cmd.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
+import { serverFrameInstall } from "../server/server_frame.ts";
+import { autosaveInstall, hostCheckAutosave } from "../server/autosave.ts";
 import {
   svDropClient,
   svMainInstall,
@@ -74,11 +76,10 @@ import {
 import {
   hostClearMemory,
   hostConfigKey,
-  hostError,
   hostGameDirs,
   hostShutdown,
-  hostShutdownServer,
-} from "../server/host_frame.ts";
+} from "../host/startup.ts";
+import { hostError, hostShutdownServer } from "../host/abort.ts";
 import { bspExternalInstall } from "../sim/model/bsp_external.ts";
 
 /** The port members and drivers only a realm with a client provides. */
@@ -112,7 +113,7 @@ export const noClientPorts: ClientPorts = {
 
 /**
  * What the VM and server modules call up into the host and the builtins.
- * sizebuf.ts can't import host_frame.ts, so szGetSpace reaches hostError
+ * sizebuf.ts can't import host/abort.ts, so szGetSpace reaches hostError
  * through its own hook. wireServerPorts calls this; tests that run server code
  * without the ports call it too.
  */
@@ -137,6 +138,8 @@ export function wireServerCalls(): void {
   });
   hostCmdInstall({ hostShutdown, hostShutdownServer });
   playerInstall({ svDropClient, localClient });
+  serverFrameInstall({ localClient, checkAutosave: hostCheckAutosave });
+  autosaveInstall({ localClient });
   monsterMoveInstall({ pfChangeyaw });
 }
 

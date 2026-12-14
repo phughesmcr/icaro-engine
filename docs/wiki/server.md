@@ -6,7 +6,8 @@ and the host commands that load, save and change maps.
 ## In the code
 
 - `src/server/`: `sv_main.ts`, `sv_phys.ts`, `monster_move.ts`, `player.ts`,
-  `messages.ts`, `world.ts`, `host_frame.ts` (the frame), `host_cmd.ts`.
+  `messages.ts`, `world.ts`, `server_frame.ts` (the tick), `autosave.ts`,
+  `host_cmd.ts`; the frame itself is `src/host/frame.ts`.
 - Hosts: `apps/room-server/` (Deno), `apps/web/src/server_worker.ts` (the browser's local
   server), `apps/headless/host.ts`.
 - Tests: `tests/server/`, `tests/host/`.
