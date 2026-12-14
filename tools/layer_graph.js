@@ -531,16 +531,6 @@ export const DUPLICATE_GLOBALS = [
     files: ["src/sim/pmove.ts", "src/sim/nq_phys.ts"],
   },
   {
-    why: PER_C_FILE,
-    names: ["STEPSIZE"],
-    files: [
-      "apps/headless/agent/walk_grid.ts",
-      "src/sim/pmove.ts",
-      "src/sim/nq_phys.ts",
-      "src/server/monster_move.ts",
-    ],
-  },
-  {
     why: PER_GAME,
     names: ["LIST_ROW"],
     files: ["src/games/icaro/hud.ts", "src/ui/menu/maps.ts"],

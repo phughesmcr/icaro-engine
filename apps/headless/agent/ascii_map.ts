@@ -5,7 +5,7 @@
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./limits.ts";
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
-import { SOLID_BSP, YAW } from "../../../src/sim/engine_defs.ts";
+import { SOLID_BSP, STEPSIZE, YAW } from "../../../src/sim/engine_defs.ts";
 import { FL_MONSTER, sv } from "../../../src/host/server_defs.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
 import { svHullPointContents } from "../../../src/server/world.ts";
@@ -26,7 +26,7 @@ import { agentEdict, agentLineOfSight, agentModelKind } from "./text.ts";
 // MAP TIER
 
 const MAP_CELL = 32; // units per cell: the walk graph's grid
-const MAP_STEP = 18; // STEPSIZE: floor this much off your height is level
+const MAP_STEP = STEPSIZE; // floor this much off your height is level
 const MAP_LEDGE = 64; // higher floor drawn as '+'; above that the cell is a wall
 const MAP_DROP = 256; // lower floor drawn as '-' (the graph's longest drop)
 const MAP_ENT_DZ = 128; // entities this far above or below aren't drawn

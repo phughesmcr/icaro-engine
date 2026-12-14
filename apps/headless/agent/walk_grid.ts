@@ -48,6 +48,7 @@ import {
   svRecursiveHullCheck,
 } from "../../../src/server/world.ts";
 import { Trace } from "../../../src/sim/trace.ts";
+import { STEPSIZE } from "../../../src/sim/engine_defs.ts";
 import type { Hull, Model, MSurface } from "../../../src/sim/model/types.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { playerMaxs, playerMins } from "../../../src/sim/pmove.ts";
@@ -91,7 +92,6 @@ export const NAV_LINK_SWIM = 128; // swims up out of liquid
 export const NAV_LINK_EXIT = 256; // passes through a trigger_changelevel
 export const NAV_LINK_JUMP = 512; // needs a jump (up a ledge or over a gap)
 
-const STEPSIZE = 18; // sv_phys.c
 const SUBSTEP = 16; // longest walk simulation step
 const FLOOR_Z = 0.7; // steepest walkable plane, as in svFlyMove
 const MAX_WATER_DROP = 4096; // longest fall or sink into liquid linked
