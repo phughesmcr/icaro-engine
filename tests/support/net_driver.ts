@@ -3,9 +3,6 @@
 // and teardown stay with its tests.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/world_surfaces.ts");
-
 export const netMain = await import("../../src/net/driver.ts");
 export const net = await import("../../src/net/socket.ts");
 const net_framing = await import("../../src/net/framing.ts");
