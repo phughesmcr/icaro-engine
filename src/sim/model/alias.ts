@@ -65,7 +65,32 @@ import {
 } from "../../fs/game_files.ts";
 import { comErrorMessage } from "../../fs/pak_format.ts";
 import { modelState } from "./model_state.ts";
-import { gameClientState } from "../../host/game_client.ts";
+
+/** The models the game draws at double size or fully lit. */
+export interface ModelAssets {
+  readonly doubleSizeModels: readonly string[];
+  readonly fullLightModels: readonly string[];
+}
+
+/** What loading an alias model asks of the client that draws it. */
+export interface AliasDeps {
+  /** the client game's assets; empty where there is no client */
+  modelAssets(): ModelAssets;
+}
+
+const NO_MODEL_ASSETS: ModelAssets = {
+  doubleSizeModels: [],
+  fullLightModels: [],
+};
+
+export const aliasDeps: AliasDeps = {
+  modelAssets: () => NO_MODEL_ASSETS,
+};
+
+/** Fills aliasDeps; the wiring calls it (src/wire/client_calls.ts). */
+export function aliasInstall(deps: AliasDeps): void {
+  Object.assign(aliasDeps, deps);
+}
 
 const SIZEOF_MDL = 84;
 const SIZEOF_DALIASSKINTYPE = 4;
@@ -926,7 +951,7 @@ export function nameInList(list: string, name: string): boolean {
  * `r_nolerp_list` or `r_noshadow_list` changes; because cvars here have no
  * callbacks, `mesh.ts` `rSetupAliasFrame` reruns it when a list string
  * differs from `mod.extraFlagsList` or `mod.extraNoShadowList`. Also sets `mod.doublesize` and `mod.fulllight` from
- * `gameClientState.assets` so drawing compares no model names.
+ * the game's client assets so drawing compares no model names.
  * @see QuakeSpasm Quake/gl_model.c Mod_SetExtraFlags
  */
 export function modSetExtraFlags(mod: Model | null | undefined): void {
@@ -953,7 +978,7 @@ export function modSetExtraFlags(mod: Model | null | undefined): void {
 
   mod.extraNoShadowList = noshadowList;
 
-  const assets = gameClientState.assets;
+  const assets = aliasDeps.modelAssets();
   mod.doublesize = assets.doubleSizeModels.includes(mod.name);
   mod.fulllight = assets.fullLightModels.includes(mod.name);
 }

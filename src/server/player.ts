@@ -81,7 +81,6 @@ import {
   svPhysicsClient,
 } from "./sv_phys.ts";
 import { hostState, hostTiming } from "../host/host_state.ts";
-import { localClient } from "../host/local_player.ts";
 import { msgState } from "../net/msg_state.ts";
 import {
   ev_entity,
@@ -132,10 +131,13 @@ import { netState } from "../net/globals.ts";
 export interface PlayerDeps {
   /** host.c in C, sv_main.ts here: drops host_client */
   svDropClient(client: Client, crash: boolean): void;
+  /** the local player's client, wherever it runs */
+  localClient(): { readonly inGame: boolean };
 }
 
 export const playerDeps: PlayerDeps = {
   svDropClient: () => sysError("SV_DropClient: not registered"),
+  localClient: () => sysError("LocalClient: not registered"),
 };
 
 /** Fills playerDeps; the wiring calls it (src/wire/server.ts). */
@@ -731,7 +733,7 @@ function svMoveIsNew(sequence: number, last: number): boolean {
 function svMovesRun(client: Client): boolean {
   return client.spawned &&
     !sv.paused &&
-    (svs.maxclients > 1 || localClient().inGame);
+    (svs.maxclients > 1 || playerDeps.localClient().inGame);
 }
 
 /**

@@ -92,6 +92,8 @@ import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
 import { sv } from "../../../src/host/server_defs.ts";
 
+await import("../../support/client_calls.ts");
+
 // clPredictMove / clSetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
 function floorHull(z) {

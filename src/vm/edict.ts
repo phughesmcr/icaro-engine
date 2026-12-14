@@ -102,7 +102,6 @@ import {
   SPAWNFLAG_NOT_HARD,
   SPAWNFLAG_NOT_MEDIUM,
 } from "../host/server_defs.ts";
-import { localServerCommand } from "../host/local_server.ts";
 import { svServer, svServerStatic } from "./progs.ts";
 
 /** What loading and freeing edicts calls up into the server. */
@@ -121,6 +120,8 @@ export interface EdictDeps {
   pfSpawnFallback(ent: Edict, classname: string): boolean;
   /** a map or savegame key naming a particle effect (particles.ts) */
   svParseEffectKey(ent: Edict, key: string, value: string): boolean;
+  /** a console command that runs where the server does */
+  localServerCommand(fn: () => void): () => void;
 }
 
 export const edictDeps: EdictDeps = {
@@ -128,6 +129,7 @@ export const edictDeps: EdictDeps = {
   svReserveSignonSpace: () => {},
   pfSpawnFallback: () => false,
   svParseEffectKey: () => false,
+  localServerCommand: (fn) => fn,
 };
 
 /** Fills edictDeps; the wiring calls it (src/wire/server.ts). */
@@ -1304,10 +1306,10 @@ export function prInit(progs: ProgsProfile): void {
   prProfile.initProgsBuiltins = progs.initProgsBuiltins;
 
   // Web-only: with the server in a Worker they print its edicts, there
-  cmdAddCommand("edict", localServerCommand(edPrintEdictF));
-  cmdAddCommand("edicts", localServerCommand(edPrintEdicts));
-  cmdAddCommand("edictcount", localServerCommand(edCount));
-  cmdAddCommand("profile", localServerCommand(prProfileF));
+  cmdAddCommand("edict", edictDeps.localServerCommand(edPrintEdictF));
+  cmdAddCommand("edicts", edictDeps.localServerCommand(edPrintEdicts));
+  cmdAddCommand("edictcount", edictDeps.localServerCommand(edCount));
+  cmdAddCommand("profile", edictDeps.localServerCommand(prProfileF));
 
   cvarRegisterVariable(nomonsters);
   cvarRegisterVariable(gamecfg);

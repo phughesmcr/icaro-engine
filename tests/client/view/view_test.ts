@@ -9,6 +9,7 @@ import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
 
 await import("../../support/server_calls.ts");
+await import("../../support/client_calls.ts");
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");

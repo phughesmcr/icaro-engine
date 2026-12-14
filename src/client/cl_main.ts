@@ -151,7 +151,6 @@ import {
   lookspring,
   lookstrafe,
 } from "./cvars.ts";
-import { sv } from "../host/server_defs.ts";
 import { localServer } from "../host/local_server.ts";
 import { sStopAllSounds } from "../audio/output.ts";
 import { cdAudioStop } from "../platform/ports/audio_port.ts";
@@ -206,7 +205,7 @@ export function clClearState(): void {
   // CSQC_Shutdown and unloading (cl_main.c); Host_ClearMemory does it too
   clShutdownCSProgs();
 
-  if (sv.active === false) {
+  if (clientHostCalls.serverInThread() === false) {
     clientHostCalls.hostClearMemory();
   }
 
@@ -765,7 +764,7 @@ export function clLerpPoint(): number {
   // its entities lerp as a remote one's do (docs/design/server-worker.md).
   if (
     f === 0 || cl_nolerp.value !== 0 || cls.timedemo ||
-    (sv.active && hostTiming.hostNetinterval === 0)
+    (clientHostCalls.serverInThread() && hostTiming.hostNetinterval === 0)
   ) {
     cl.time = cl.mtime[0];
     return 1;
