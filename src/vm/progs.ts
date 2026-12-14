@@ -52,7 +52,7 @@ export function progsInstall(deps: ProgsDeps): void {
 /** progsDeps.sv, for code that runs only once the wiring has given it */
 export function svServer(): Server {
   const sv = progsDeps.sv;
-  if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
+  if (sv === null) throw new Error("SV_Server: progsDeps.sv is not wired");
   return sv;
 }
 
@@ -60,7 +60,7 @@ export function svServer(): Server {
 export function svServerStatic(): ServerStatic {
   const svs = progsDeps.svs;
   if (svs === null) {
-    throw new Error("SV_ServerStatic: server.ts has not loaded");
+    throw new Error("SV_ServerStatic: progsDeps.svs is not wired");
   }
   return svs;
 }
