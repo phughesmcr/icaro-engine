@@ -201,11 +201,11 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   (Rolldown). Licence:
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
-- **Miski 1.0.0-beta.6** (`@phughesmcr/miski`, `@phughesmcr/miski/quake-compat`),
+- **Miski 1.0.0-beta.7** (`@phughesmcr/miski`, `@phughesmcr/miski/quake-compat`),
   with its dependencies `@phughesmcr/partitionedbuffer` 0.5.0,
   `@phughesmcr/bitpool` 0.9.1 and `@phughesmcr/booleanarray` 0.13.0, by
-  P. Hughes. The edict table's word block (`src/vm/edict.ts`
-  `prAllocEdicts`), on the page, in the server Worker and in the room server.
+  P. Hughes. The edict table's word block and slot allocation
+  (`src/vm/edict.ts` `prAllocEdicts`, `edAlloc`), on the page, in the server Worker and in the room server.
   JSR packages, installed through JSR's npm registry (`.npmrc`, `deno.json`)
   and bundled by Vite. Licence: MIT (each package's `LICENSE`). Source:
   [phughesmcr/Miski](https://github.com/phughesmcr/Miski),

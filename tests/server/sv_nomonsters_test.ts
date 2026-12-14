@@ -88,7 +88,7 @@ function loadEntities(nomonstersSet) {
     prSetStatements([{ op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 }]);
 
     svs.maxclients = 1;
-    sv.edicts = prAllocEdicts(16, 105);
+    sv.edicts = prAllocEdicts(16, 105, 16, 2);
     sv.numEdicts = 2;
     sv.maxEdicts = 16;
     sv.time = 1;

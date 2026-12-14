@@ -23,6 +23,7 @@ import {
   edAlloc,
   edFindFieldOffset,
   edFindFunction,
+  prAllocClientEdicts,
   prLoadClientProgs,
   prLoadProgs,
 } from "../../src/vm/edict.ts";
@@ -131,7 +132,10 @@ function inClient(data, body) {
   printed.length = 0;
   prSwitchQCVM(clQcvm);
   try {
-    return body(prLoadClientProgs(data, "csprogs.dat"));
+    const loaded = prLoadClientProgs(data, "csprogs.dat");
+    // as an accepted program's (clLoadCSProgsFrom)
+    if (loaded === true) prAllocClientEdicts();
+    return body(loaded);
   } finally {
     prSwitchQCVM(null);
     prClearProgs(clQcvm);

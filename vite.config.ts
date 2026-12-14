@@ -68,6 +68,13 @@ export default defineConfig({
       },
     ],
   },
+  // Miski is served from node_modules as it is, not prebundled: the dep
+  // cache's hash doesn't cover deno.lock, so a Miski bump would leave the old
+  // version prebundled in node_modules/.vite. Its packages are plain ESM.
+  // Both names: the import's, and the alias's that node_modules holds.
+  optimizeDeps: {
+    exclude: ["@phughesmcr/miski", "@jsr/phughesmcr__miski"],
+  },
   worker: {
     format: "es",
     rolldownOptions: {
