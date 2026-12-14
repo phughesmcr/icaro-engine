@@ -20,6 +20,12 @@ client QuakeC is on [quakec](quakec.md).
 QuakeSpasm's and Ironwail's additions; the modern HUD and menus are
 Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
 
+`src/sim/pmove.ts` keeps no move state between calls: each caller owns a
+`PlayerMove` and `Movevars` (`createPlayerMove`, `createMovevars`) and passes
+them to each call, which binds them for its length. The client's are `pmove`
+and `movevars` in `predict/prediction.ts`; the server gets its own with
+[stage 5](../design/stage-5-pmove-protocol.md)'s pmove driver.
+
 ## Features
 
 | Feature | From | Status | Notes / PR |

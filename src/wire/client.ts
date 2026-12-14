@@ -65,7 +65,7 @@ import {
   hostAutoSave,
   hostAutosaveVisible,
 } from "../host/commands/save_page.ts";
-import { movevars } from "../sim/pmove.ts";
+import { movevars } from "../client/predict/prediction.ts";
 import { scrFovScale } from "../ui/screen/view_size.ts";
 
 /**
