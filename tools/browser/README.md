@@ -314,6 +314,10 @@ Environment variables (comma-separated where plural):
 | `PERF_UNCAPPED`                                 | on                     | Device mode: `0` skips the `vid_vsync 0` pass       |
 | `PERF_SUSTAIN`                                  | off                    | Seconds of sustained combat, instead of the paths   |
 | `PERF_SUSTAIN_MAP`                              | `lqdm4`                | Its map (other content: the first of `PERF_MAPS`)   |
+| `PERF_SERVERS`                                  | none                   | `thread,worker`: compare the two (see below)        |
+| `PERF_ROUNDS`                                   | `1`                    | Rounds of `PERF_SERVERS`                            |
+| `PERF_RTT_SAMPLES`                              | `30`                   | Jumps timed per run (round trip)                    |
+| `PERF_PACED`                                    | off                    | Desktop: `1` keeps vsync and the frame-rate limit   |
 | `HEADED`, `CHANNEL`, `SWIFTSHADER`, `ICARO_URL` | as for the smoke test  |                                                     |
 
 Flags: `--prod`, the same as `PERF_MODE=prod` (`deno task perf --prod`), and
@@ -373,6 +377,62 @@ hard as the phone can (`engineFrameMs` is the time per engine frame); with
 
 An interrupted run can leave its tab open and its `adb` rules behind:
 `adb forward --remove-all` and `adb reverse --remove-all` clear them.
+
+### Server in thread against the Worker: `PERF_SERVERS`
+
+For stage 4 ([separate realms](../../docs/design/stage-4-separate-realms.md),
+"Latency and frame budget"): the single-player server on the page's thread
+(`?serverworker=0`) against the server in a Worker (`?serverworker=1`), on the
+spin and combat paths (`tools/browser/realms.js`).
+
+```bash
+PERF_SERVERS=thread,worker PERF_ROUNDS=3 PERF_PROFILES=high-end PERF_PACED=1 \
+  PERF_PATHS=spin,combat PERF_MAPS=lq_e1m1,lqdm4 PERF_GPU=0 deno task perf
+```
+
+```bash
+PERF_DEVICE=android PERF_SERVERS=thread,worker PERF_ROUNDS=3 deno task perf
+```
+
+Each configuration runs once per server per round, in turn, and the order
+alternates between rounds (A B, B A, ...), so drift such as heat falls on both.
+`PERF_SERVERS=worker,worker` is an A/A run: the same server twice per round, to
+size the noise (`slot` tells the two apart). Each result gets `server`,
+`round` and `slot`, and these passes and fields:
+
+| Field        | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rtt`        | **Tick round trip**, a pass after the timed one: `PERF_RTT_SAMPLES` jumps. Each waits until the player has stood still on the ground for 10 frames, then takes t0 = `performance.now()` in a `requestAnimationFrame` callback that runs after the engine's and queues `+jump`. t1 is `performance.now()` in the first such callback after the client's `cl.mvelocity[0][2]` (the velocity in the server's `svc_clientdata`) reads over 100: the end of the page frame that read the reply. `samplesMs` holds every t1 - t0; `medianMs`, `p95Ms`, `medianFrames` (page frames from t0 to t1), `pageFrameMedianMs` (the page's frame during this pass), `misses` (no reply within 2 s) and `spurious` (a rise with no jump held, as a rocket's push on the combat path can give). The view turns as on the spin path. |
+| `rtt.split`  | With a Worker: each sample's time from t0 to the first `tick` the page posts after it (`toTick`), from that tick to its `tock` (`turnaround`), and from the tock to t1 (`toRead`). `rtt.ticks` gives the gaps between the ticks posted during the pass and `late`, how many are over 1.5 of the 72 Hz interval. An init script records these by wrapping `MessagePort.prototype.postMessage` and the port's `onmessage`. Null in thread.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `workerHeap` | The server Worker's heap after a full GC, after the load and after the passes: `Runtime.getHeapUsage` over CDP (`Target.setAutoAttach` without flattening, on the page's session). `usedMB` is the V8 heap; `backingStorageMB` is the `ArrayBuffer` contents, the paks among them, where Chrome reports it. `workers` lists every dedicated Worker.                                                                                                                                                                                                                                                                                                                              |
+| `pageHeap`   | The page's `Runtime.getHeapUsage`, the same way (`heap` stays `JSHeapUsedSize`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `autosave`   | `hide`: the page is hidden and the harness waits up to 5 s for the autosave slot and its record (`quake_save_autosave`, `quake_autosave_meta`) to be written. `landed`, `inEventMs` (the engine's listeners: the synchronous part), `slotMs` and `metaMs` (from the event to each write). On a phone a new tab comes to the front (`real` true: the page really stops drawing). Playwright's desktop Chromium keeps every page visible (minimizing the window or switching tabs over CDP leaves `visibilityState` "visible"), so there `visibilityState` is overridden and `visibilitychange` dispatched. The engine runs the same code, but frames keep coming. `close`: the page is closed (Playwright's `page.close`, which fires `pagehide` and then `visibilitychange`). After 1 s a page on the same origin (the web manifest) reads whether the save landed. An init script times the events before the engine's listeners and the `localStorage` writes. The agent is detached first, because an agent-driven page doesn't autosave. |
+
+Every run clears the origin's storage at its end, so the next run's Worker
+isn't sent a save in `init`.
+
+`PERF_PACED=1` keeps headless Chromium's vsync and frame-rate limit on the
+desktop, so frames come at 60 Hz as a player's do. Uncapped frames (the
+default) take about 1 ms, so "one page frame" in the round trip means
+something else, and the Worker's tick-to-tock time grows a long tail there.
+The phone is always paced.
+
+`tools/browser/perf_compare.js` summarizes one or more such reports as
+Markdown. Per configuration and server it gives the medians over rounds and
+the round trip pooled over every sample. It also gives the spread between
+rounds of one server (the A/A noise), the Worker's split and stage 4's bar
+(decision 14). The bar is met when the Worker's p95 round trip is at most the
+in-thread one plus one page frame (`pageFrameMedianMs`) plus 2 ms, and its p95
+frame time is no higher. A margin no larger than the A/A spread is "within
+noise".
+
+```bash
+deno run -A tools/browser/perf_compare.js out/perf-a.json out/perf-b.json
+```
+
+The CPU throttle of the `low-end` profile slows only the page's main thread.
+It throttles the server in thread but not in the Worker, so don't compare the
+two servers there.
 
 **Heavy map:** `lqdm4`, picked from a survey of all 56 LibreQuake maps
 (`PERF_PROFILES=high-end PERF_RENDERERS=webgpu PERF_FRAMES=120`, every map in
