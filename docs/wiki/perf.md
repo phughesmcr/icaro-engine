@@ -28,6 +28,7 @@ What has been measured, and the performance work still open. Each report in
 | 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | [memory and load](../archive/perf/perf-memory-load-2026-12.md) |
 | 2026-12-12 | Read-only audit of `src/` | brush models and small paks stay resident on both threads; water, underwater faces and lightmap uploads dominate the frame | [audit](../perf/perf-audit-2026-12.md) |
 | 2026-12-13 | QuakeC field layout spike | a flat row-major buffer beats per-edict buffers on field loads and stores | [below](#quakec-field-layout) |
+| 2026-12-14 | QuakeC interpreter indexing the block (stage 7 PR 3), Deno | slower than the per-edict views (fields +11.8%, math +6.3% in `qcvm_bench`), and no faster even without bounds checks; shelved | [stage 7](../design/stage-7-entity-store.md#the-interpreter-pr-3-shelved) |
 | 2026-12-14 | Single-player server in thread against the Worker (stage 4 PR 1), desktop and Galaxy S25 Ultra | the Worker meets decision 14's bar at 60 Hz: one frame more latency (p95 36-38 against 19-22 ms), same frame time; about 70 MB more memory on `lq_e1m1` (Worker heap 29 MB plus 50 MB buffers); its close autosave never lands | [realms](../perf/perf-realms-2026-12.md) |
 
 ## QuakeC field layout
