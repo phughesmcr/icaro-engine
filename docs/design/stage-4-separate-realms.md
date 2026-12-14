@@ -291,8 +291,10 @@ are. A Worker boot mounts the paks again for each file; its cost in CI time is
 Most players already run the Worker, so stage 4 changes their timing only where
 the one server frame does.
 
-- **Latency:** the reply is read one page frame after the move, about 14 ms at
-  72 Hz and 33 ms on a device at 30 fps [estimate]. Mouse look stays immediate.
+- **Latency:** the reply is read one page frame after the move: at 60 Hz a
+  median of 34 ms against 17 ms in thread, p95 36 to 38 ms against 19 to
+  22 ms, on the desktop and the phone alike
+  ([measured](../perf/perf-realms-2026-12.md)). Mouse look stays immediate.
   Single player doesn't predict until
   [stage 5](stage-5-pmove-protocol.md), so movement and firing carry this in
   between, as they do now.
@@ -301,14 +303,24 @@ the one server frame does.
 - **Cores:** with two or more, the server leaves the page's frame budget. On
   one, it time-slices and adds message overhead [unmeasured].
 - **Memory:** a second engine copy, about 60 MB plus fetched paks
-  ([server-worker](server-worker.md#build)) [estimate], against a proposed
-  JS heap budget under 70 MB ([perf](../wiki/perf.md)). Low-end Worker memory is
-  [unmeasured].
+  ([server-worker](server-worker.md#build)), against a proposed JS heap budget
+  under 70 MB ([perf](../wiki/perf.md)). On a flagship phone and the desktop
+  ([measured](../perf/perf-realms-2026-12.md)) the Worker's heap is 29 MB on
+  `lq_e1m1` (15 MB on `lqdm4`) plus 50 MB (42 MB) of backing stores, and the
+  page's heap falls from 70.5 to 66.4 MB: the page alone is under the target,
+  the page and the Worker together (about 96 MB of heap) are not, and the
+  Worker path holds about 70 MB (50 MB) more in all. Low-end Worker memory,
+  GPU memory and process memory are [unmeasured].
 - **Hang limits:** a `tick` unanswered for 5 s ends the server (60 s while
   loading). Without the in-thread fallback there is nowhere else to go.
 
-No tick round trip, frame time or autosave figure is recorded for the Worker.
-PR 1 records them while both paths still exist to compare.
+PR 1 measured both paths ([report](../perf/perf-realms-2026-12.md)). Page
+frame time is the same on both. A hide autosave lands on both; closing the tab
+saves only in thread, which confirms the autosave row above: a page closed
+outright keeps the last periodic or hidden autosave. With the
+desktop's frame loop uncapped, some moves wait a whole tick interval for the
+Worker's next `tick` (p95 17 against 7 ms on WebGPU spin `lq_e1m1`), cause not
+established.
 
 ## Proving the gate
 
@@ -341,7 +353,11 @@ Gaps, and the PR that closes each:
 PR 11's latency bar ([decision 14](#owner-decisions)), on the desktop and the phone PR 1 measures: the
 Worker's p95 time from move to reply is at most the in-thread server's plus one
 page frame plus 2 ms, and its p95 page frame time is no higher. If it misses,
-PR 11 waits and the owner decides.
+PR 11 waits and the owner decides. PR 1 found the Worker as it is meets
+it on both devices at the display's rate: the round trip by 1.1 to 2.9 ms, and
+the frame p95 is equal except two desktop WebGL2 rows 0.1 ms higher, the same
+0.1 ms the desktop A/A shows between identical runs
+([report](../perf/perf-realms-2026-12.md#result)).
 
 ## PR sequence
 
@@ -411,7 +427,7 @@ the one after.
 | Lockstep stops being deterministic (cross-realm seeds, `netTime`, message order) | PR 6's repeated-hash test before anything depends on it. |
 | Probe round trips make agent and test runs slow | One batch per tic; PR 7 records the MCP tests' run time. |
 | Worker boots make CI much slower | Server-only realm wherever no client is needed (PR 9); measure in PR 6 and 10. |
-| Low-end phones run out of memory with two copies | PR 1 measures before PR 11. If it fails, PR 11 waits and the owner decides again. |
+| Low-end phones run out of memory with two copies | PR 1 measured a flagship phone only ([report](../perf/perf-realms-2026-12.md)); low-end memory is still unmeasured. If it fails, PR 11 waits and the owner decides again. |
 | Stage 5 lands on top of this | Stage 4 finishes first. Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
 
 ## Owner decisions
