@@ -561,6 +561,10 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   tail, and `create` never passing `numEdicts`. Checksums unchanged. The load
   case is in the `save` test file, which loads a real save; the others use
   `tests/support/edict_slots.ts`, which checks the rule above slot by slot.
+  Vite's dev server no longer prebundles Miski (`optimizeDeps.exclude`): its
+  dep cache's hash doesn't cover `deno.lock`, so beta.6 stayed prebundled after
+  the pin moved, and the server Worker failed with `world.initSync is not a
+  function`.
 - **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test: a `csprogs.dat`
   load takes `max_edicts` rows.
 - **PR 3, the interpreter indexes the block** (mechanical): `exec.ts`. Same
