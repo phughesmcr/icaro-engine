@@ -19,6 +19,7 @@ import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 import { localServer } from "../../../src/host/local_server.ts";
 import {
   frames,
+  framesUntil,
   framesUntilSpawn,
 } from "../../../tests/support/worker_frames.ts";
 
@@ -82,7 +83,12 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   cbufExecute();
   assert(cls.demorecording === true, "not recording");
   assert(cls.demowaiting === true, "not waiting for a full update");
-  await frames(36);
+  // the full update comes from the Worker, some frames later
+  await framesUntil(
+    () => cls.demowaiting === false,
+    500,
+    "no full update arrived",
+  );
   assert(cls.demowaiting === false, "no full update arrived");
 
   cbufAddText("stop\n");
