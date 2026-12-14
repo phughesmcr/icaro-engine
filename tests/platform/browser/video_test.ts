@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
+import { assertRejects } from "@std/assert";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -12,6 +13,8 @@ const {
   vidResetPixelRatio,
   vidParseRenderScale,
   vidResize,
+  vidRecreateRenderer,
+  vidSetTestCanvas,
 } = await import("../../../src/platform/browser/video.ts");
 const { vidSetPalette, vid, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
@@ -299,5 +302,35 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
     delete globalThis.window;
     vid.width = savedWidth;
     vid.height = savedHeight;
+  }
+});
+
+Deno.test("vidRecreateRenderer keeps the canvas and the backend", async () => {
+  const { vidState } = await import("../../../src/platform/vid_state.ts");
+  const saved = vidState.renderer;
+  const canvas = {};
+  const made = [];
+  try {
+    vidSetTestCanvas(null);
+    await assertRejects(() => vidRecreateRenderer(false), Error, "no canvas");
+
+    vidSetTestCanvas(canvas, (target, useWebGL) => {
+      made.push([target, useWebGL]);
+      return Promise.resolve({ made: made.length });
+    });
+    for (const webgl of [false, true]) {
+      const r = await vidRecreateRenderer(webgl);
+      assertEqual(vidState.renderer, r, "it is the renderer");
+      assertEqual(made.at(-1)[0], canvas, "on the same canvas");
+      assertEqual(made.at(-1)[1], webgl, "with the same backend");
+    }
+
+    vidSetTestCanvas(canvas, () => Promise.reject(new Error("no adapter")));
+    const before = vidState.renderer;
+    await assertRejects(() => vidRecreateRenderer(false), Error, "no adapter");
+    assertEqual(vidState.renderer, before, "a failure changes nothing");
+  } finally {
+    vidSetTestCanvas(null);
+    vidState.renderer = saved;
   }
 });

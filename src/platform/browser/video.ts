@@ -344,14 +344,26 @@ async function vidCreateRenderer(
 
 /**
  * Web-only (see context_loss.ts): replaces vidState.renderer, on the same
- * canvas, after a lost WebGL context is restored. three's WebGL2 backend
- * can't restore one. The caller has disposed the old renderer.
+ * canvas and backend (a canvas can't switch), after a lost WebGL context or
+ * WebGPU device. The caller has disposed the old renderer.
  */
-export async function vidRecreateRenderer(): Promise<RendererLike> {
+export async function vidRecreateRenderer(
+  useWebGL: boolean,
+): Promise<RendererLike> {
   if (canvas === null) throw new Error("no canvas");
-  // WebGL2 again: the canvas can't switch to WebGPU
-  vidState.renderer = await vidCreateRenderer(canvas, true);
+  vidState.renderer = await createRenderer(canvas, useWebGL);
   return vidState.renderer;
+}
+
+let createRenderer = vidCreateRenderer;
+
+/** Tests only: the canvas and renderer factory vidRecreateRenderer uses. */
+export function vidSetTestCanvas(
+  target: HTMLCanvasElement | null,
+  create: typeof vidCreateRenderer = vidCreateRenderer,
+): void {
+  canvas = target;
+  createRenderer = create;
 }
 
 // vidResize

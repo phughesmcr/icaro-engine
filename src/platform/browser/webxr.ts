@@ -215,6 +215,18 @@ export function xrInit(scene: THREE.Object3D | null): void {
 }
 
 /**
+ * Ends a live session before its renderer is disposed (context_loss.ts); the
+ * 'sessionend' listener then resets the scene scale, HUD and input. Null
+ * when no session is running.
+ */
+export function xrEndSession(): Promise<void> | null {
+  if (!xrSessionActive) return null;
+  const session = R().xr.getSession();
+  if (session === null) return null;
+  return session.end().catch((err: unknown) => console.warn(err));
+}
+
+/**
  * vidState.renderer was replaced (context_loss.ts): the new one's XR manager
  * needs what xrInit gave the old one.
  */
