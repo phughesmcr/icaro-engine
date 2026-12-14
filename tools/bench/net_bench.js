@@ -248,7 +248,7 @@ function driveClients(frame) {
 let C = null;
 async function initClient() {
   C = {
-    parse: await import("../../src/client/net/cl_parse.ts"),
+    parse: await import("../../src/client/net/parse/message.ts"),
     slots: await import("../../src/client/slots.ts"),
     client: await import("../../src/client/session.ts"),
     host: await import("../../src/host/client_port.ts"),

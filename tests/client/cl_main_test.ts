@@ -52,7 +52,7 @@ const { PS_NOLERP, PS_BOX } = await import(
 const view = await import("../../src/client/view/view.ts");
 const cl_frame = await import("../../src/client/frame.ts");
 const { clKeepaliveMessage } = await import(
-  "../../src/client/net/cl_parse.ts"
+  "../../src/client/net/parse/signon.ts"
 );
 
 Deno.test("remote client state changes invalidate map-owned models", () => {

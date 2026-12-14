@@ -138,7 +138,7 @@ const { cl, cls, clEntities, clStaticEntities, Scoreboard } = await import(
 );
 const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/message.ts"
 );
 const { LERP_FINISH } = await import("../../../src/sim/engine_defs.ts");
 const { fogGetState, fogUpdate } = await import(

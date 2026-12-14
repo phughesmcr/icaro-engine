@@ -41,7 +41,7 @@ const { cvarSetValue, cvarRegisterVariable } = await import(
   "../../../src/console/cvar.ts"
 );
 const { clParseClientdata } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/clientdata.ts"
 );
 const net_framing = await import("../../../src/net/framing.ts");
 const common = await import("../../../src/net/msg.ts");

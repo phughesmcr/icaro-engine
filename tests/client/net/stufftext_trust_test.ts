@@ -8,7 +8,7 @@
 import { assert } from "../../support/assert.ts";
 import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
-import { clParseServerMessage } from "../../../src/client/net/cl_parse.ts";
+import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
 import {
   clClearStuffText,
   clParseStuffText,

@@ -13,9 +13,11 @@ const {
   clMapPending,
   clMapWait,
   clParseServerMessage,
-  clParseStaticSound,
   clSetProtocol,
-} = await import("../../../src/client/net/cl_parse.ts");
+} = await import("../../../src/client/net/parse/message.ts");
+const { clParseStaticSound } = await import(
+  "../../../src/client/net/parse/effects.ts"
+);
 const { clIcaro } = await import("../../../src/client/net/parse/state.ts");
 const { clClearStuffText } = await import(
   "../../../src/client/net/parse/stufftext.ts"
@@ -373,7 +375,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
 });
 
 const { clParseClientdata } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/clientdata.ts"
 );
 
 Deno.test("svc_clientdata stops pitch drift during signon", () => {

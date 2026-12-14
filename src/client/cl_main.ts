@@ -65,7 +65,7 @@ import {
   clMapPending,
   clMapWait,
   clParseServerMessage,
-} from "./net/cl_parse.ts";
+} from "./net/parse/message.ts";
 import { clEntityLerpFinish, clEntityScale } from "./net/parse/entity_ext.ts";
 import { clClearStuffText } from "./net/parse/stufftext.ts";
 import {
