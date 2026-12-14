@@ -21,6 +21,9 @@ const cmd_state = await import("../../../src/console/cmd_state.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import("../../../src/console/cvar_registry.ts");
 const server = await import("../../../src/server/state.ts");
+const { ca_connected, clientHostState } = await import(
+  "../../../src/host/client_port.ts"
+);
 const { SV_RATE_DEFAULT } = await import(
   "../../../src/net/protocol/protocol_defs.ts"
 );
@@ -185,6 +188,25 @@ Deno.test("a guest's status shows only its own address", async () => {
     assertEqual(shows(out, "LOCAL"), true, "console: host");
     assertEqual(shows(out, "rtc:GUEST"), true, "console: guest");
   } finally {
+    reset();
+  }
+});
+
+Deno.test("a listen server's console kicks under the host player's name (host_cmd.c)", async () => {
+  await setup();
+  reset();
+  const host = clientHostState.host;
+  // a client that isn't dedicated: hostDedicated reads its cls.state
+  clientHostState.host = {
+    cls: { state: ca_connected },
+    cl_name: { string: "Ranger" },
+  };
+  try {
+    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
+    assert(queued(guestClient).includes("Kicked by Ranger"), "by name");
+  } finally {
+    clientHostState.host = host;
+    guestClient.netconnection = guestSocket; // svDropClient cleared it
     reset();
   }
 });

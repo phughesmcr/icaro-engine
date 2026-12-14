@@ -16,6 +16,9 @@ const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { d8to24table, vid } = await import("../../src/platform/vid_state.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
+const { rTexture } = await import(
+  "../../src/render/texture_handles.ts"
+);
 await import("../support/model_bind.ts");
 TR_BindClient();
 
@@ -180,9 +183,9 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
       { name: "grate", pixels: fencePixels(255) },
       { name: "{solid", pixels: fencePixels(10) },
     ]);
-    const fence = textures.get("{grate").glTexture;
-    const plain = textures.get("grate").glTexture;
-    const solid = textures.get("{solid").glTexture;
+    const fence = rTexture(textures.get("{grate").glTexture);
+    const plain = rTexture(textures.get("grate").glTexture);
+    const solid = rTexture(textures.get("{solid").glTexture);
     const c10 = rgb(10);
 
     // texmgrAlphaEdgeFix: the average RGB of the opaque neighbours. (1, 1)

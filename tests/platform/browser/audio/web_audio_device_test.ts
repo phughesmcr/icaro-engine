@@ -74,6 +74,38 @@ Deno.test("a voice starts nothing until the context runs, and a release drops th
   });
 });
 
+Deno.test("setMasterGain ramps the master gain node from now", () => {
+  withDevice((device, ctx) => {
+    const param = webAudioNodes().masterGain.gain;
+    assertEqual(param.value, 0.5, "opened at its gain");
+    const ramps = [];
+    const set = param.setTargetAtTime;
+    param.setTargetAtTime = function (value, start, constant) {
+      ramps.push([value, start, constant]);
+      return set.call(this, value, start, constant);
+    };
+    ctx.currentTime = 2;
+    device.setMasterGain(0.25);
+    assertEqual(ramps.length, 1, "one ramp");
+    assertEqual(ramps[0][0], 0.25, "to the new gain");
+    assertEqual(ramps[0][1], 2, "starting now");
+    assert(ramps[0][2] > 0 && ramps[0][2] < 0.1, "over a short time");
+    assertEqual(param.value, 0.25, "reached");
+  });
+});
+
+Deno.test("the output decodes only where OfflineAudioContext exists", () => {
+  const old = globalThis.OfflineAudioContext;
+  try {
+    delete globalThis.OfflineAudioContext;
+    assertEqual(webAudioOutput.decodes, false, "none: old Safari");
+    globalThis.OfflineAudioContext = class {};
+    assertEqual(webAudioOutput.decodes, true, "there");
+  } finally {
+    globalThis.OfflineAudioContext = old;
+  }
+});
+
 Deno.test("decode reads every channel at the asked rate", async () => {
   const old = globalThis.OfflineAudioContext;
   const made = [];

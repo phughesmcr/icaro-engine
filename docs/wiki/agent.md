@@ -22,7 +22,7 @@ for building the engine itself. All of it is Icaro's own.
 | Lockstep and realtime clocks | done | lockstep runs one 1/72 s tic per frame |
 | ASCII map and screenshots | done | screenshots in the browser only; #246 |
 | `goto`, `attack` and `turn_to` macros | partial | #194, #237; `goto` and `attack` need lockstep |
-| `use` macro and menu row labels | partial | #556; `use` isn't an MCP tool. `menu()` throws, without pressing enter, on a row the cursor can't reach (a status line, a heading, the credits). Every menu a player can reach has rows (`ClientMenuRow` in `game_module.ts`); a slider's value is in its cvar's units, between `min` and `max`, or the text its page prints with no ends (Advanced), a text row has a `caret`, a picture row's value is its pak path |
+| `use` macro and menu row labels | partial | #556; `use` isn't an MCP tool. `menu()` throws, without pressing enter and with the cursor put back, on a row the cursor can't reach (a status line, a heading, the credits). Every menu a player can reach has rows (`ClientMenuRow` in `game_module.ts`); a slider's value is in its cvar's units, between `min` and `max`, or the text its page prints with no ends (Advanced), a text row has a `caret`, a picture row's value is its pak path |
 | Numeric `rl` tier, pixel buffers, render skip | done | #243, #558 |
 | Headless host, seeded randomness and clock | done | #190, #191 |
 | MCP server over stdio and loopback HTTP, any local content | done | headless host only; #325, #599 |

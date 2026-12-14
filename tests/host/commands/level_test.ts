@@ -48,6 +48,24 @@ Deno.test("map with no argument prints usage instead of starting a server (Ironw
   }
 });
 
+Deno.test("map with no argument on a dedicated server says what runs (Ironwail)", () => {
+  const oldState = client.cls.state;
+  const { active, name } = server.sv;
+  try {
+    client.cls.state = client_host.ca_dedicated;
+    const said = () =>
+      output(() => cmd.cmdExecuteString("map", cmd_state.srcCommand));
+    server.sv.active = false;
+    assertEqual(said(), "Server not active\n", "no server");
+    server.sv.active = true;
+    server.sv.name = "start";
+    assertEqual(said(), "Current map: start\n", "the server's map");
+  } finally {
+    client.cls.state = oldState;
+    Object.assign(server.sv, { active, name });
+  }
+});
+
 Deno.test("a level change asks for the loading plaque while still signed on (sv_main.c SV_SendReconnect)", async () => {
   const old = { state: client.cls.state, signon: client.cls.signon };
   const oldClient = gameClientState.client;

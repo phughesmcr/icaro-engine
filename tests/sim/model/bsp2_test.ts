@@ -29,6 +29,9 @@ const { Edict } = await import("../../../src/vm/progs.ts");
 const { modelState } = await import(
   "../../../src/sim/model/model_state.ts"
 );
+const { rTexture } = await import(
+  "../../../src/render/texture_handles.ts"
+);
 await import("../../support/model_bind.ts");
 
 let pakSerial = 0;
@@ -738,8 +741,8 @@ Deno.test("a Quake 64 sky is its top half over its bottom half", () => {
     [{ name: "sky1", width: 32, height: 64, shift: 0, pixels }],
     new Uint8Array(0),
   ));
-  const solid = modelState.solidskytexture.image;
-  const alpha = modelState.alphaskytexture.image;
+  const solid = rTexture(modelState.solidskytexture).image;
+  const alpha = rTexture(modelState.alphaskytexture).image;
   assertEqual([solid.width, solid.height].join(), "32,32", "back layer");
   assertEqual([alpha.width, alpha.height].join(), "32,32", "front layer");
   assertEqual(alpha.data[3], 128, "front is half transparent");

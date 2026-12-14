@@ -551,12 +551,24 @@ export interface EdictRows extends Array<Edict> {
   floats: Float32Array;
   /** the block's row stride */
   words: number;
+  /**
+   * Each slot's Miski handle, written when the slot is created and filled
+   * with 0xFFFFFFFF first, which isActive rejects (zero is the live world)
+   */
+  handles: Uint32Array;
 }
 
 /** The block a table's edicts view, or null for one built by hand */
 export function edBlock(edicts: Edict[]): WordBlock | null {
   const block = (edicts as Partial<EdictRows>).block;
   return block !== undefined ? block : null;
+}
+
+/** prAllocEdicts' rows, or null for a table built by hand */
+export function edRows(edicts: Edict[]): EdictRows | null {
+  return (edicts as Partial<EdictRows>).world !== undefined ?
+    edicts as EdictRows :
+    null;
 }
 
 /** @see WinQuake/pr_edict.c NUM_FOR_EDICT */

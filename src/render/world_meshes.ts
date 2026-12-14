@@ -79,6 +79,7 @@ import {
   rClearWaterBatches,
   rIsWaterBatch,
 } from "./water.ts";
+import { rTexture } from "./texture_handles.ts";
 
 /**
  * Fence ('{') textures: Ironwail's world shader (WORLDSHADER_ALPHATEST)
@@ -256,9 +257,8 @@ export function rBuildWorldMeshes(): void {
   for (const group of merge.rest) {
     const t = group.texture;
     const animTex = rTextureAnimationFrame(t, 0);
-    const diffuse = animTex != null && animTex.glTexture != null ?
-      animTex.glTexture :
-      t.glTexture;
+    const diffuse = (animTex != null ? rTexture(animTex.glTexture) : null) ??
+      rTexture(t.glTexture);
     const lmTex = lightmapTextures[group.lmNum];
     if (lmTex != null) lightmapGpuUsed[group.lmNum] = 1;
     const material = rCreateWorldMaterial(diffuse, lmTex, group.underwater);
@@ -319,7 +319,7 @@ function rAddWorldInstance(
     worldMirrors.set(surfData.surf, {
       surf: surfData.surf,
       geom: surfData.mirrorGeom,
-      texture: t.glTexture,
+      texture: rTexture(t.glTexture),
       batch: batchedMesh,
       instanceId: instanceId,
     });
@@ -328,7 +328,7 @@ function rAddWorldInstance(
 
 /** The texture of base's animation on the clock rReadFrameClock last read. */
 function rWorldArrayFrame(base: Texture): QuakeTexture | null {
-  return rTextureAnimationFrame(base, 0).glTexture;
+  return rTexture(rTextureAnimationFrame(base, 0).glTexture);
 }
 
 /** A merged world batch: surfaces of many textures, and so of many groups. */
@@ -408,7 +408,8 @@ export function rMergeWorldBatchGroups(
   const byKey = new Map<number, Map<number, WorldMergedBatch>>();
   for (const { group, ref } of kept) {
     const t = group.texture;
-    const diffuse = rTextureAnimationFrame(t, 0).glTexture ?? t.glTexture;
+    const diffuse = rTexture(rTextureAnimationFrame(t, 0).glTexture) ??
+      rTexture(t.glTexture);
     const cutout = rSurfaceAlphaTest(diffuse) !== 0;
     const lit = lightmapTextures[group.lmNum] != null;
     const lightmapArray = lit ?
@@ -509,7 +510,7 @@ export function rCollectWorldBatchGroups(
     if (!surf.texinfo || !surf.texinfo.texture) continue;
 
     const t: BatchTexture = surf.texinfo.texture;
-    if (!t.glTexture) continue;
+    if (rTexture(t.glTexture) === null) continue;
 
     // Get all leaves that contain this surface
     const leaves = surfaceToLeaves.get(surf);

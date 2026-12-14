@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; Ironwail Quake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
-// Server. save, load and the server's autosave write.
+// Both realms. save, load and the server's autosave write: the page halves
+// (host*) and the server's (sv*).
 
 import {
   svLoadParticlePrecaches,
@@ -19,8 +20,10 @@ import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
 import { prEdictNum, progsDeps } from "../../vm/progs.ts";
 import {
   edClearEdict,
+  edDestroySlot,
   edParseEdictFromParser,
   edParseGlobalsFromParser,
+  edResetEdict,
   edWrite,
   edWriteGlobals,
   nomonsters,
@@ -49,6 +52,7 @@ import {
 } from "../../platform/save_names.ts";
 import { hostDedicated, hostSpawnInWorker } from "./local_view.ts";
 import { hostReconnectF } from "./connect_commands.ts";
+import { hostServerCmds, type SaveToLoad } from "./deps.ts";
 
 /** Ironwail host.c Host_CheckAutosave's save folder */
 const AUTOSAVE_DIR = "autosave/";
@@ -96,11 +100,15 @@ function hostSavegameComment() {
   return text.replace(/ /g, "_");
 }
 
-/** @see WinQuake/host_cmd.c Host_Savegame_f */
+/** save's page half: a server in a Worker saves, else this thread's does. */
 export function hostSavegameF(ctx: CmdExecutionContext) {
   if (ctx.source !== srcCommand) return;
   if (localServerForward()) return; // web-only: a server in a Worker
+  hostServerCmds.savegame(ctx);
+}
 
+/** @see WinQuake/host_cmd.c Host_Savegame_f */
+export function svSavegameF() {
   const refusal = hostSaveRefusal();
   if (refusal !== null) {
     conPrintf(refusal);
@@ -284,11 +292,15 @@ export function hostAutoSaveServer(): "written" | "same" | null {
   return "written";
 }
 
+export function svAutoloading(): boolean {
+  return sv.autoloading;
+}
+
 /**
  * Ironwail host_cmd.c Host_InvalidateSave
  * @see Ironwail Quake/host_cmd.c Host_InvalidateSave
  */
-function hostInvalidateSave(name: string): void {
+export function svInvalidateSave(name: string): void {
   if (sv.lastsave === name) sv.lastsave = "";
 }
 
@@ -350,7 +362,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
 
   if (stored == null) {
     conPrintf("ERROR: couldn't open.\n");
-    hostInvalidateSave(name);
+    hostServerCmds.invalidateSave(name);
     return;
   }
 
@@ -392,7 +404,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     // Ironwail: a Host_Error, except while autoloading (id: Con_Printf), so
     // only an autoload's save is invalidated
     const expected = kexonly ? SAVEGAME_VERSION_KEX : SAVEGAME_VERSION;
-    if (sv.autoloading) {
+    if (hostServerCmds.autoloading()) {
       conPrintf("ERROR: Savegame is version %i, not %i\n", version, expected);
     } else {
       progsDeps.hostError(
@@ -401,7 +413,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
         expected,
       );
     }
-    hostInvalidateSave(name);
+    hostServerCmds.invalidateSave(name);
     return;
   }
 
@@ -427,7 +439,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     // untrusted and checked as a server's would be before it reaches a URL
     if (!urlCfgMapPathIsSafe(mapfilename)) {
       conPrintf("Savegame has a bad map name: %s\n", mapname);
-      hostInvalidateSave(name);
+      hostServerCmds.invalidateSave(name);
       return;
     }
     conPrintf("Fetching %s...\n", mapfilename);
@@ -452,11 +464,33 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     return;
   }
 
+  if (
+    hostServerCmds.load({
+      name,
+      mapname,
+      time,
+      spawnParms,
+      lines: allLines,
+      lineIdx,
+    }) === false
+  ) return;
+
+  if (hostDedicated() === false) {
+    clhost!.clEstablishConnection("local");
+    hostReconnectF();
+  }
+}
+
+/** load's server half: spawns the save's map and loads its edicts. */
+export function svLoadSave(save: SaveToLoad): boolean {
+  const { name, mapname, time, spawnParms, lines: allLines } = save;
+  let lineIdx = save.lineIdx;
+
   svSpawnServer(mapname);
 
   if (sv.active === false) {
     conPrintf("Couldn't load map\n");
-    return;
+    return false;
   }
 
   sv.paused = true; // pause until all clients connect
@@ -464,7 +498,8 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
 
   // load the light styles
   for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
-    sv.lightstyles[i] = nextLine();
+    sv.lightstyles[i] = allLines[lineIdx] ?? "";
+    lineIdx++;
   }
 
   // load the edicts out of the savegame file. The rest of the file is
@@ -485,12 +520,13 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     } else {
       // parse an edict. Ironwail clears one the map spawned, the world
       // too, and unlinks it; id cleared only its fields. One past them is
-      // zeroed whole.
+      // zeroed whole. Either is live in Miski until an empty block frees it
+      // (edParseEdictFromParser).
       const ent = prEdictNum(entnum);
       if (entnum < sv.numEdicts) {
         edClearEdict(ent);
       } else {
-        ent.reset();
+        edResetEdict(ent);
       }
       edParseEdictFromParser(parser, ent);
 
@@ -506,9 +542,12 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   svLoadParticlePrecaches(allLines);
 
   // Ironwail: clear and unlink the edicts the map spawned past the save's
-  // last one, so none is left in the world (id leaves them linked)
+  // last one, so none is left in the world (id leaves them linked). Past
+  // numEdicts no slot is live in Miski.
   for (let i = entnum; i < sv.numEdicts; i++) {
-    edClearEdict(prEdictNum(i));
+    const ent = prEdictNum(i);
+    edClearEdict(ent);
+    edDestroySlot(ent);
   }
 
   sv.numEdicts = entnum;
@@ -520,8 +559,5 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     svs.clients[0].spawnParms[i] = spawnParms[i];
   }
 
-  if (hostDedicated() === false) {
-    clhost!.clEstablishConnection("local");
-    hostReconnectF();
-  }
+  return true;
 }

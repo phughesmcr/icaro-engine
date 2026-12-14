@@ -22,7 +22,6 @@ import {
   NUM_AMBIENTS,
 } from "./bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
-import type { GpuTexture } from "../../platform/ports/render_port.ts";
 import type { SkelModel } from "./skeleton.ts";
 
 // modelgen.h constants
@@ -450,8 +449,11 @@ export class Texture {
   pixels: Uint8Array | null = null;
   // Not in C: the renderer's texture (GL_LoadTexture in Mod_LoadTextures, or
   // the uploader's createFallbackTexture). Sky textures leave it unset.
-  /** Renderer GPU texture handle (`null` when unset or dedicated). */
-  glTexture: GpuTexture | null = null;
+  /**
+   * Renderer texture handle (scene_port.ts SceneResources), -1 when unset or
+   * dedicated.
+   */
+  glTexture = -1;
 }
 
 /**
@@ -812,10 +814,11 @@ export class MSpriteFrame {
   /** Distance from sprite origin to right edge. */
   right = 0;
   /**
-   * Uploaded GPU texture handle (`0` until `modLoadSpriteFrame`).
+   * Uploaded texture handle (-1 until `modLoadSpriteFrame`, or dedicated).
+   * The C's 0 is a valid handle here.
    * @see WinQuake/gl_model.h mspriteframe_t.gl_texturenum
    */
-  glTextureNum: GpuTexture | null | 0 = 0;
+  glTextureNum = -1;
 }
 
 /**
@@ -1003,12 +1006,13 @@ export class AliasHdr {
   posedata: Uint8Array[] | null = null;
   /** GL strip/fan display-list command stream with embedded `s`/`t` coordinates. */
   commands: Int32Array | number[] | null = null;
-  // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (mesh.ts)
+  // [MAX_SKINS][4]; unloaded slots hold -1 where the C's hold 0, which is a
+  // valid handle here (mesh.ts)
   /**
-   * `[MAX_SKINS][4]` table of uploaded GPU skin textures (`0` when unloaded).
+   * `[MAX_SKINS][4]` table of skin texture handles (-1 when unloaded).
    * @see WinQuake/gl_model.h aliashdr_t.gl_texturenum
    */
-  glTextureNum: (GpuTexture | null | 0)[][] = [];
+  glTextureNum: number[][] = [];
   /** `[MAX_SKINS]` raw 8-bit skin pixel arrays retained for recolourable player skins (`0` when unused). */
   texels: (number | Uint8Array | null)[] = [];
   /** Frame descriptors indexed by entity frame number. */
@@ -1029,7 +1033,7 @@ export class AliasHdr {
   constructor() {
     // Initialize glTextureNum as 2D array
     for (let i = 0; i < MAX_SKINS; i++) {
-      this.glTextureNum[i] = [0, 0, 0, 0];
+      this.glTextureNum[i] = [-1, -1, -1, -1];
       this.texels[i] = 0;
     }
   }
@@ -1208,8 +1212,8 @@ export class Model {
   // additional model data
   /** `cache_user_t` equivalent storing decoded alias or sprite model headers. */
   cache: { data: ModelCacheData } = { data: null };
-  /** Set of renderer GPU textures owned by this model and disposed on `modClearAll`. */
-  _threeTextures: Set<GpuTexture> = new Set<GpuTexture>();
+  /** The texture handles this model owns, freed by `modClearAll`. */
+  _textures: Set<number> = new Set<number>();
 
   /** Initializes all `MAX_MAP_HULLS` collision hull slots. */
   constructor() {

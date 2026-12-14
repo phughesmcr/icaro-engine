@@ -87,7 +87,7 @@ called from `src/server/host_frame.ts:210` via `src/server/sv_main.ts:3019` at
 the start of `svSpawnServer`. Submodels share the arrays
 (`src/sim/model/brush.ts:457`).
 
-**What happens:** `clearAll` disposes GPU textures, clears `_threeTextures`,
+**What happens:** `clearAll` disposes the texture handles in `_textures` through the uploader,
 and sets `needload` on non-alias models. It leaves `vertexes`, `edges`,
 `surfaces`, `nodes`, `leafs`, `planes`, `clipnodes`, `textures[].pixels`,
 `lightdata`, `visdata`, and `entities` on the `Model` in `known[]`.

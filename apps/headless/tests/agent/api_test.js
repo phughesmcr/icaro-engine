@@ -314,12 +314,19 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       agent.agentMenu().rows.find((r) => r.id === "gameoptions.maxplayers")
         .value;
     const before = players();
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    const cursor = agent.agentMenu().cursor;
     assertThrows(
       () => agent.agentMenuSelect("gameoptions.status"),
       /can't reach "Room not created"/,
       "a status line",
     );
     assert(players() === before, "no other row was pressed");
+    assert(
+      agent.agentMenu().cursor === cursor,
+      "the cursor is put back: " + agent.agentMenu().cursor + " vs " + cursor,
+    );
     menuState.mReturnReason = "";
     cmd.cmdExecuteString("menu_credits");
     assertThrows(

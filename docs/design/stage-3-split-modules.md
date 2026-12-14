@@ -298,11 +298,11 @@ both go to a folder both realms may import, which 4c settles.
 | `register` | both | `hostInitCommands`; stage 4 splits it |
 | `deps` | both | `hostCmdDeps`: the host's shutdown calls, apart so no command file imports `register` |
 | `permissions` | server | cheat rights, guest check |
-| `chat` | server | flood control, `say`, `say_team`, `tell` |
-| `client` | server | `name`, `color`, `rate`, `ping`, `kick`, `pause`, `status` |
-| `cheats` | server | `god`, `notarget`, `fly`, `noclip`, `setpos`, `kill`, `enablecsqc`, `disablecsqc` |
-| `level` | server | `map`, `changelevel`, `restart` |
-| `save` | server | `save`, `load`, the server's autosave write |
+| `chat` | both | flood control, `say`, `say_team`, `tell` |
+| `client` | both | `name`, `color`, `rate`, `ping`, `kick`, `pause`, `status` |
+| `cheats` | both | `god`, `notarget`, `fly`, `noclip`, `setpos`, `kill`, `enablecsqc`, `disablecsqc` |
+| `level` | both | `map`, `changelevel`, `restart` |
+| `save` | both | `save`, `load`, the server's autosave write |
 | `signon` | server | `prespawn`, `spawn`, `begin` |
 | `local_view` | page | `cls`/`cl` wrappers, the spawn-in-Worker hand-off (helpers only) |
 | `connect_commands` | page | `reconnect`, `connect` |
@@ -311,6 +311,9 @@ both go to a folder both realms may import, which 4c settles.
 | `model_viewer` | both | `viewmodel` and the other `view*`, `vibrate` |
 | `console_info` | both | `maps`, `mods`, `games`, `randmap`, `path`, `mapname`, `version`, `quit` |
 | `demo_loop` | both | `startdemos`, `demos`, `stopdemo` (each has a dedicated branch) |
+
+Since stage 4's PR 4b, `chat`, `client`, `cheats`, `level` and `save` are tagged
+both: each holds page halves and server halves, which PR 4c parts.
 
 Checked in PR 7: the tags hold, and these server-tagged handlers also read the
 page, for stage 4's PR 4b: `pause` (the demo pause), `status` and `ping`

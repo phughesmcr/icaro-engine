@@ -205,18 +205,6 @@ export interface DebugServerView {
 }
 
 /**
- * What the renderer adds to a GPU texture, in its own types (the port can't
- * name three.js's). src/render/definitions.ts augments this with
- * `extends THREE.Texture` and the fields the renderer hangs on the texture
- * (`_cutout`); core never reads them. Unaugmented, GpuTexture is
- * only the brand below.
- */
-export interface GpuTextureSlots {
-  /** never set: it keeps the interface non-empty for the linter */
-  readonly _port?: never;
-}
-
-/**
  * What the renderer adds to an Entity (the per-entity meshes, geometry and
  * materials it caches on it), in its own types. src/render/definitions.ts
  * augments this; core never reads those fields. Entity extends it, so a
@@ -227,23 +215,6 @@ export interface EntitySlots {
   readonly _port?: never;
 }
 
-/** Unique nominal brand symbol for `GpuTexture`. */
-declare const gpuTexture: unique symbol;
-
-/**
- * Brand for GPU objects core stores: the uploader mints it, so a renderer
- * texture only becomes a handle at the upload sites. Core looks inside only
- * in `modClearAll` (`load.ts`), which disposes a model's textures and drops
- * a brush texture's fullbright layer. With `src/render/definitions.ts` in the
- * program, the handle is a three.js texture (`GpuTextureSlots`) the renderer
- * reads without a cast.
- */
-export type GpuTexture = {
-  readonly [gpuTexture]: true;
-  dispose(): void;
-  _fullbright?: GpuTexture | null;
-} & GpuTextureSlots;
-
 /**
  * Model GPU upload (replaces `Mod_SetRendererHooks`'s 14 hooks). Model loading
  * is core; with no uploader, models load CPU-only.
@@ -251,7 +222,10 @@ export type GpuTexture = {
 export interface ModelUploader {
   /** Registers renderer-side texture and subdivision cvars. */
   initCvars(): void;
-  /** Uploads an 8-bit palette-indexed texture to the GPU and returns its handle. */
+  /**
+   * Uploads an 8-bit palette-indexed texture and returns its handle
+   * (scene_port.ts SceneResources), or -1 with no renderer.
+   */
   loadTexture(
     name: string,
     width: number,
@@ -262,27 +236,27 @@ export interface ModelUploader {
     splitFullbright: boolean,
     keepBase: boolean,
     fence: boolean,
-  ): GpuTexture | null;
+  ): number;
   /** Uploads a 32-bit sprite frame's RGBA pixels (`spr32`). */
   loadSpriteRGBA(
     name: string,
     width: number,
     height: number,
     data: Uint8Array,
-  ): GpuTexture | null;
-  /** Removes a disposed texture from the renderer's global texture registry. */
-  unregisterTexture(texture: GpuTexture): void;
+  ): number;
+  /** Frees a texture handle and its fullbright layer (modClearAll). */
+  disposeTexture(handle: number): void;
   /** Creates and attaches the fallback checkerboard GPU texture on `tx`. */
   createFallbackTexture(tx: Texture): void;
   /** Asynchronously replaces a world texture (and optional glow/luma layer) from external images. */
   loadExternalTexture(
-    texture: GpuTexture,
+    handle: number,
     base: string,
     glow: string | null,
     mask: boolean,
   ): void;
   /** Asynchronously replaces an alias model skin texture from an external image. */
-  loadExternalSkin(texture: GpuTexture, name: string): void;
+  loadExternalSkin(handle: number, name: string): void;
   /** Subdivides a turbulent surface into warped GL display polygons. */
   subdivideSurface(s: MSurface): void;
   /** Gives a sky surface its one polygon (the sky is shaded per pixel). */

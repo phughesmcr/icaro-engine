@@ -798,8 +798,7 @@ export function rWarmupMeshes(
       t === null || t === undefined || t.name === null || t.name === undefined
     ) continue;
     if (
-      water === null && t.name.charCodeAt(0) === 42 && t.glTexture !== null &&
-      t.glTexture !== undefined
+      water === null && t.name.charCodeAt(0) === 42 && t.glTexture >= 0
     ) water = t; // '*'
     if (t.name.substring(0, 3) === "sky") hasSky = true;
   }

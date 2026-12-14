@@ -34,6 +34,9 @@ const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { glLoadTexture } = await import("../../src/render/model_upload.ts");
+const { rTexture, rTextureAdd } = await import(
+  "../../src/render/texture_handles.ts"
+);
 await import("../support/model_bind.ts");
 
 function makeTexture(name) {
@@ -48,7 +51,7 @@ function makeTexture(name) {
   };
 }
 
-Deno.test("model clearing disposes only map-owned Three textures", () => {
+Deno.test("model clearing disposes only map-owned texture handles", () => {
   const brush = shared_mod.modFindName("__test_texture_owner.bsp");
   const sprite = shared_mod.modFindName("__test_texture_owner.spr");
   const alias = shared_mod.modFindName("__test_texture_owner.mdl");
@@ -82,19 +85,26 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
       glquake.glRegisterTexture(texture);
     }
 
+    // the fullbright layer is the base's: one handle names both
+    const baseHandle = rTextureAdd(base);
+    const solidHandle = rTextureAdd(solidSky);
+    const alphaHandle = rTextureAdd(alphaSky);
+    const spriteHandle = rTextureAdd(spriteTexture);
+    const aliasHandle = rTextureAdd(aliasTexture);
+
     brush.type = types_mod.mod_brush;
     brush.needload = false;
-    brush.textures = [{ glTexture: base }];
-    brush._threeTextures = new Set([base, fullbright, solidSky, alphaSky]);
+    brush.textures = [{ glTexture: baseHandle }];
+    brush._textures = new Set([baseHandle, solidHandle, alphaHandle]);
 
     sprite.type = types_mod.mod_sprite;
     sprite.needload = false;
-    sprite.cache = { data: { texture: spriteTexture } };
-    sprite._threeTextures = new Set([spriteTexture]);
+    sprite.cache = { data: { texture: spriteHandle } };
+    sprite._textures = new Set([spriteHandle]);
 
     alias.type = types_mod.mod_alias;
     alias.needload = false;
-    alias._threeTextures = new Set([aliasTexture]);
+    alias._textures = new Set([aliasHandle]);
 
     model_mod.modClearAll();
     for (
@@ -107,12 +117,16 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
     assertEqual(brush.needload, true, "brush reload flag");
     assertEqual(sprite.needload, true, "sprite reload flag");
     assertEqual(alias.needload, false, "alias reload flag");
-    assertEqual(brush.textures[0].glTexture, null, "brush texture reference");
+    assertEqual(brush.textures[0].glTexture, -1, "brush texture reference");
     assertEqual(base._fullbright, null, "brush fullbright reference");
     assertEqual(sprite.cache.data, null, "sprite cache reference");
-    assertEqual(brush._threeTextures.size, 0, "brush ownership set");
-    assertEqual(sprite._threeTextures.size, 0, "sprite ownership set");
-    assertEqual(alias._threeTextures.size, 1, "alias ownership set");
+    assertEqual(brush._textures.size, 0, "brush ownership set");
+    assertEqual(sprite._textures.size, 0, "sprite ownership set");
+    assertEqual(alias._textures.size, 1, "alias ownership set");
+    for (const handle of [baseHandle, solidHandle, alphaHandle, spriteHandle]) {
+      assertEqual(rTexture(handle), null, `handle ${handle} freed`);
+    }
+    assertEqual(rTexture(aliasHandle), aliasTexture, "alias handle kept");
     for (const texture of [base, fullbright, spriteTexture]) {
       assertEqual(
         glquake._allGameTextures.includes(texture),
@@ -192,7 +206,7 @@ Deno.test("missing textures use the persistent checkerboard", () => {
     true,
     "fallback material update",
   );
-  assertEqual(material.map, fallbackTexture, "renderer fallback map");
+  assertEqual(material.map, rTexture(fallbackTexture), "renderer fallback map");
 
   model_mod.modClearAll();
   assertEqual(
@@ -469,23 +483,23 @@ function loadSkyBsp(name, width, height) {
 
 Deno.test("a sky texture of another size is split at its own size", () => {
   loadSkyBsp("maps/__sky_wide.bsp", 512, 64);
-  if (
-    modelState.solidskytexture === null || modelState.alphaskytexture === null
-  ) {
+  const solid = rTexture(modelState.solidskytexture);
+  const alpha = rTexture(modelState.alphaskytexture);
+  if (solid === null || alpha === null) {
     throw new Error("no sky textures");
   }
   assertEqual(
-    modelState.solidskytexture.image.width,
+    solid.image.width,
     256,
     "solid layer is the right half",
   );
   assertEqual(
-    modelState.solidskytexture.image.height,
+    solid.image.height,
     64,
     "solid layer height",
   );
   assertEqual(
-    modelState.alphaskytexture.image.width,
+    alpha.image.width,
     256,
     "alpha layer is the left half",
   );
@@ -493,14 +507,16 @@ Deno.test("a sky texture of another size is split at its own size", () => {
 
 Deno.test("a sky texture too small to split loads no sky", () => {
   loadSkyBsp("maps/__sky_ok.bsp", 256, 128);
-  if (modelState.solidskytexture === null) {
+  const okSolid = modelState.solidskytexture;
+  if (rTexture(okSolid) === null) {
     throw new Error("the 256 x 128 sky did not load");
   }
 
   model_mod.modClearAll(); // as hostClearMemory does before each map
+  assertEqual(rTexture(okSolid), null, "the last map's sky is freed");
   loadSkyBsp("maps/__sky_tiny.bsp", 1, 16);
-  assertEqual(modelState.solidskytexture, null, "no solid sky");
-  assertEqual(modelState.alphaskytexture, null, "no alpha sky");
+  assertEqual(modelState.solidskytexture, -1, "no solid sky");
+  assertEqual(modelState.alphaskytexture, -1, "no alpha sky");
 });
 
 // TEX-2: GL_Upload8 copies d8to24table[ p ] for every texel, so an
@@ -915,8 +931,8 @@ Deno.test("createModelState returns isolated model_state_t instances", () => {
   assertEqual(a !== modelState, true, "distinct from default singleton");
   assertEqual(a.loadmodel, null, "initial loadmodel");
   assertEqual(a.rNotextureMip, null, "initial r_notexture_mip");
-  assertEqual(a.solidskytexture, null, "initial solidskytexture");
-  assertEqual(a.alphaskytexture, null, "initial alphaskytexture");
+  assertEqual(a.solidskytexture, -1, "initial solidskytexture");
+  assertEqual(a.alphaskytexture, -1, "initial alphaskytexture");
   assertEqual(a.modNumKnown, 0, "initial mod_numknown");
   assertEqual(a.uploader, null, "initial uploader");
 
@@ -1255,18 +1271,17 @@ Deno.test("ModelCache.loadModel rejects truncated buffers and synchronizes state
   assertEqual(mSprite.needload, false, "sprite loaded");
   assertEqual(mBrush.needload, false, "brush loaded");
 
-  // Custom freeTexture hook on clearAll
+  // clearAll hands each handle a model owns to the uploader's disposeTexture
   const freed = [];
-  const tex = makeTexture("custom_free");
-  mBrush._threeTextures.add(tex);
-  cache.clearAll((t) => freed.push(t));
-  assertEqual(freed.length, 1, "custom freeTexture called once");
-  assertEqual(freed[0], tex, "custom freeTexture received texture");
-  assertEqual(
-    tex.disposals,
-    0,
-    "default dispose bypassed when freeTexture set",
-  );
+  cache.registerUploader({
+    initCvars() {},
+    createFallbackTexture() {},
+    disposeTexture: (handle) => freed.push(handle),
+  });
+  mBrush._textures.add(7);
+  cache.clearAll();
+  assertEqual(freed.length, 1, "disposeTexture called once");
+  assertEqual(freed[0], 7, "disposeTexture received the handle");
   assertEqual(mAlias.needload, false, "alias kept across clearAll");
   assertEqual(mBrush.needload, true, "brush cleared");
   assertEqual(mSprite.needload, true, "sprite cleared");

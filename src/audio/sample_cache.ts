@@ -295,8 +295,8 @@ export function sLoadSound(s: Sfx): SfxCache | null {
   const name = s.name.toLowerCase();
   if (DECODED_EXTENSIONS.some((ext) => name.endsWith(ext))) {
     // none without an AudioOutput (headless, a dedicated server), which
-    // plays nothing
-    if (decoder !== null) void decodeSfx(decoder, s, wav);
+    // plays nothing, or where it has no decoder at all (old Safari)
+    if (decoder !== null && decoder.decodes) void decodeSfx(decoder, s, wav);
     return null;
   }
 

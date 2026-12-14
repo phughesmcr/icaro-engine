@@ -10,6 +10,7 @@ import { sysError } from "../platform/sys.ts";
 import { glUpdateWorldMaterialTextures } from "./materials.ts";
 import { rBound } from "./bound.ts";
 import type { Texture } from "../sim/model/types.ts";
+import { rTexture } from "./texture_handles.ts";
 
 /**
  * rWarpTime: the clock for water turbulence and the sky scroll. id uses
@@ -127,9 +128,9 @@ export function rUpdateAnimatedMaterialFrame(
   entityFrame: number,
 ): boolean {
   const animatedTexture = rTextureAnimationFrame(baseTexture, entityFrame);
-  const diffuse = animatedTexture != null && animatedTexture.glTexture != null ?
-    animatedTexture.glTexture :
-    baseTexture.glTexture;
+  const diffuse =
+    (animatedTexture != null ? rTexture(animatedTexture.glTexture) : null) ??
+      rTexture(baseTexture.glTexture);
 
   if (material.userData?.quakeWorld !== undefined) {
     const fullbright = diffuse != null && diffuse._fullbright != null ?
