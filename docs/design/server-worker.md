@@ -36,8 +36,9 @@ second load on, until `host_serverworker 1`),
 and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
 the load and survives a `game` switch. `?agent=` starts the agent's own Worker
 entry (`apps/headless/agent/server_worker_entry.ts`), which the harness steps
-and probes. `tools/dev`'s browser backend opens its pages with
-`?serverworker=0`, and a dev write in Worker mode is refused with that hint. `headless_init`'s `server_worker` option starts the same Worker
+and probes. `tools/dev` sessions run the server in a Worker with the dev entry
+(`apps/headless/dev/server_worker_entry.ts`), and a dev write on a page whose
+Worker no harness is linked to is refused. `headless_init`'s `server_worker` option starts the same Worker
 from Deno, for `apps/web/tests/server_worker_test.js`.
 
 A Worker that stops after it started (an uncaught error) prints that the
@@ -202,7 +203,8 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   of a forwarded command before it returns. With `?agent`, `truth`
   observations, the state hash and lockstep work there too
   ([stage 4](stage-4-separate-realms.md#lockstep-probes-and-the-agent-harness));
-  the dev functions need `?serverworker=0`.
+  the dev functions that read or write the server go there through the dev
+  entry's probes.
 - **Room messages**: `hostHiddenTellJoiners` writes `svc_print` into the
   clients' buffers; in Worker mode the page posts a `tell`, which the Worker
   writes.

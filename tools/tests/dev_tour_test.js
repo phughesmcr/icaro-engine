@@ -87,6 +87,7 @@ Deno.test("dev-tour: every map of the base tours cleanly", async () => {
 
   assert(maps.includes(GD_BASE_MAPS.hub), "the hub is listed: " + maps);
   assert(maps.includes(GD_BASE_MAPS.next), "and the next map: " + maps);
+  assert(results.at(-1).map.includes(" -> "), "then a level change: " + maps);
   assertJson(failed(results), [], "no errors: " + JSON.stringify(results));
   assertJson(dev_tour_failed(results), false, "so it passes");
 });
@@ -95,9 +96,13 @@ Deno.test("dev-tour: LibreQuake's maps tour cleanly", async () => {
   const maps = [GD_MAPS.hub, GD_MAPS.level];
   const results = await dev_tour({ maps, tics: 8 });
 
-  assertJson(results.map((r) => r.map), maps, "one result a map");
+  assertJson(
+    results.map((r) => r.map),
+    [...maps, maps.join(" -> ")],
+    "one result a map, and the level change",
+  );
   assertJson(failed(results), [], "no errors: " + JSON.stringify(results));
-  assert(results.every((r) => r.load_ms !== null), "load times");
+  assert(results.slice(0, 2).every((r) => r.load_ms !== null), "load times");
 });
 
 Deno.test("dev-tour: an injected console error fails its map", async () => {

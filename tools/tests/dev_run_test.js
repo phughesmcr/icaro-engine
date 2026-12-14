@@ -29,7 +29,8 @@ async function withScript(source, fn) {
 
 // What the server and the client say of the level
 const READ_STATE = `async (load) => {
-  const { sv } = await load("src/server/state.ts");
+  const { localServer } = await load("src/host/local_server.ts");
+  const sv = localServer();
   const { cls, cl } = await load("src/client/session.ts");
   return {
     active: sv.active,
@@ -137,8 +138,8 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
 
 // sent as source, like any eval
 async function eval_read_state(load) {
-  const { sv } = await load("src/server/state.ts");
-  return { map: sv.name };
+  const { localServer } = await load("src/host/local_server.ts");
+  return { map: localServer().name };
 }
 
 Deno.test("dev-run: a script URL or a network share is refused", async () => {
@@ -281,16 +282,30 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
 
     await s.map(GD_BASE_MAPS.hub);
     await s.dev("guard", "devCheckWrite", "edit");
-    // a guest, as a hosted room has: active, and not on the loopback socket
-    await s.eval(async (load) => {
+    await assertRejects(
+      () => s.eval((load) => load("src/server/state.ts")),
+      /runs in the server Worker/,
+      "the page's server modules hold nothing",
+    );
+    // a guest, as a hosted room has: active, on an open socket of another
+    // driver than the player's
+    await s.serverEval(async (load) => {
       const { svs } = await load("src/server/state.ts");
+      const { NetSocket } = await load("src/net/socket.ts");
       svs.clients[1].active = true;
-      svs.clients[1].netconnection = null;
+      svs.clients[1].netconnection = Object.assign(new NetSocket(), {
+        driver: 2,
+      });
     });
     await assertRejects(
       () => s.eval(() => 1),
       /eval refused: client 1 is not the loopback one/,
       "with a guest",
+    );
+    await assertRejects(
+      () => s.serverEval(() => 1),
+      /eval refused: client 1 is not the loopback one/,
+      "where the server runs",
     );
     assertJson(
       await s.dev("guard", "devWriteRefusal"),

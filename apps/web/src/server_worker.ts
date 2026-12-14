@@ -552,15 +552,17 @@ function onControl(data: unknown): void {
         });
         return;
       }
-      case "probe":
-        try {
-          const result = serverProbeRun(message.name, message.args);
-          post({ t: "probed", id: message.id, result });
-        } catch (e) {
-          const error = e instanceof Error ? e.message : String(e);
-          post({ t: "probed", id: message.id, error });
-        }
+      case "probe": {
+        const { id, name, args } = message;
+        new Promise((resolve) => resolve(serverProbeRun(name, args)))
+          .then((result) => post({ t: "probed", id, result }))
+          // the probe's own error, or a result that can't be cloned
+          .catch((e) => {
+            const error = e instanceof Error ? e.message : String(e);
+            post({ t: "probed", id, error });
+          });
         return;
+      }
       case "viewthing": {
         const thing = hostViewthingFrame(
           message.step,

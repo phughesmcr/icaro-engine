@@ -275,8 +275,17 @@ export async function agentWaitFor(
 }
 
 // Wait until a connection or map load in progress has finished
-export function agentSettle(timeoutMs = 15000): Promise<boolean> {
-  return agentWaitFor(() => agentLoading() === false, timeoutMs);
+export async function agentSettle(timeoutMs = 15000): Promise<boolean> {
+  const loading = agentLoading();
+  const ok = await agentWaitFor(() => agentLoading() === false, timeoutMs);
+  // With a Worker the client signs on two tics behind the server's messages
+  // and the next tic pulls it up, gaining one: run it as part of the load, so
+  // that every tic after advances cl.time alike
+  if (
+    ok && loading && agentServerWorker() !== null &&
+    agentStore.mode === "lockstep"
+  ) await agentTic();
+  return ok;
 }
 
 // True while a connection or map load is in progress

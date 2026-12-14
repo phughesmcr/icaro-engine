@@ -1,8 +1,9 @@
 /**
  * The map tour: `deno task dev-tour [flags] [maps]` loads each map of any base
  * or game in a developer-tool session (session.ts), runs it for a moment and
- * reports its errors, warnings and load time. It exits with 1 if any map had an
- * error. Web-only: no C counterpart.
+ * reports its errors, warnings and load time, then changes level from the first
+ * map to the second. It exits with 1 if any had an error. Web-only: no C
+ * counterpart.
  *
  * Without maps it tours every map the content lists: with --game, the ones
  * that aren't only in id1's paks (the `maps` command's), else all of them. A
@@ -27,6 +28,7 @@ export type DevTourOptions = {
   renderer?: "webgpu" | "webgl"; // a browser's
   tics?: number; // lockstep tics a map runs, 1/72 s each (default 72)
   timeout?: number; // ms a request may take
+  serverWorker?: boolean; // as open's; default true
 };
 
 export type DevTourHooks = {
@@ -110,6 +112,7 @@ export async function dev_tour(
     renderer,
     tics = 72,
     timeout,
+    serverWorker,
   } = options;
   const strict = game.length === 0 &&
     (base === "librequake" || base === "icaro");
@@ -120,6 +123,7 @@ export async function dev_tour(
       ...(game.length === 0 ? {} : { game }),
       ...(renderer === undefined ? {} : { renderer }),
       ...(timeout === undefined ? {} : { timeout }),
+      ...(serverWorker === undefined ? {} : { serverWorker }),
     });
 
   const results: DevTourResult[] = [];
@@ -174,17 +178,37 @@ export async function dev_tour(
     }
   };
 
+  // the server's own level change, which keeps the client connected
+  const change = async (
+    s: DevSession,
+    from: string,
+    to: string,
+    into: DevTourResult,
+  ) => {
+    await s.map(from);
+    await s.cmd("changelevel " + to);
+    await s.step(tics);
+    const on = await s.serverEval(async (load) =>
+      (await load("src/server/state.ts")).sv.name
+    );
+    if (on !== to) into.errors.push("changelevel left the server on " + on);
+  };
+
   try {
     const named = options.maps ?? [];
     const maps = named.length > 0 ? named : await dev_tour_maps(base, game);
     let s: DevSession = await start();
 
-    for (const map of maps) {
-      const current = result(map);
+    // one map's result, or the level change's, in the session in hand
+    const one = async (
+      name: string,
+      take: (s: DevSession, into: DevTourResult) => Promise<void>,
+    ): Promise<boolean> => {
+      const current = result(name);
       let broken = false;
       try {
         if (session === null) s = await start();
-        await run(s, map, current);
+        await take(s, current);
       } catch (err) {
         current.errors.push(err instanceof Error ? err.message : String(err));
         broken = true;
@@ -199,6 +223,17 @@ export async function dev_tour(
         await (session as DevSession).close();
         session = null;
       }
+      return current.errors.length === 0;
+    };
+
+    const clean: string[] = [];
+    for (const map of maps) {
+      if (await one(map, (s, into) => run(s, map, into))) clean.push(map);
+    }
+    // between two maps that load by themselves
+    if (clean.length > 1) {
+      const [from, to] = clean;
+      await one(from + " -> " + to, (s, into) => change(s, from, to, into));
     }
   } finally {
     await (session as DevSession | null)?.close();
@@ -219,12 +254,14 @@ export function dev_tour_args(args: string[]): DevTourOptions {
       renderer: { type: "string" },
       tics: { type: "string" },
       timeout: { type: "string" },
+      "page-server": { type: "boolean" },
     },
   });
   const options: DevTourOptions = { maps: positionals };
   if (values.base !== undefined) options.base = values.base;
   if (values.game !== undefined) options.game = values.game;
   if (values.browser === true) options.backend = "browser";
+  if (values["page-server"] === true) options.serverWorker = false;
   if (values.renderer !== undefined) {
     if (values.renderer !== "webgpu" && values.renderer !== "webgl") {
       throw new Error("--renderer is webgpu or webgl");
@@ -275,7 +312,8 @@ if (import.meta.main) {
     console.error((err as Error).message);
     console.error(
       "usage: deno task dev-tour [--base name] [--game dir] [--browser] " +
-        "[--renderer webgpu|webgl] [--tics n] [--timeout seconds] [maps]",
+        "[--renderer webgpu|webgl] [--tics n] [--timeout seconds] " +
+        "[--page-server] [maps]",
     );
     Deno.exit(2);
   }

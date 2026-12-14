@@ -39,6 +39,10 @@ export async function Dev_SessionOps(src, repo, line) {
     }
     partial = partial.slice(end + 1);
   };
+  // the server is in a Worker the agent steps and probes; an older checkout
+  // (ref) has none
+  const linked = () => (agent.agentServerWorker?.() ?? null) !== null;
+
   // again before each op: agentDetach and agentAttach take the hook
   const hook = () => con.conSetAgentHook(tap);
 
@@ -52,6 +56,13 @@ export async function Dev_SessionOps(src, repo, line) {
     const url = new URL(path.replace(/^[\\/]+/, ""), repo);
     if (url.href.startsWith(repo) === false) {
       throw new Error("load: " + path + " is outside the repository");
+    }
+    // the server's modules on this thread are empty then
+    if (linked() === true && url.href.startsWith(src + "server/") === true) {
+      throw new Error(
+        "load: " + path + " runs in the server Worker; use " +
+          "serverEval",
+      );
     }
     return import(url.href);
   };
@@ -78,7 +89,10 @@ export async function Dev_SessionOps(src, repo, line) {
       const { srcCommand } = await engine("console/cmd_state.ts");
       cmd.cmdExecuteString("disconnect", srcCommand);
       await agent.agentCommand("map " + name);
-      const { sv } = await engine("server/state.ts");
+      // the server as the page sees it, whichever thread it is on
+      const sv = linked() === true ?
+        (await engine("host/local_server.ts")).localServer() :
+        (await engine("server/state.ts")).sv;
       const client = await engine("client/session.ts");
       const { SIGNONS } = await engine("host/client_port.ts");
       if (
@@ -131,16 +145,37 @@ export async function Dev_SessionOps(src, repo, line) {
           "dev: " + module + " exports no function " + JSON.stringify(fn),
         );
       }
+      // a call on the server's state runs in its Worker (dev/remote.ts)
+      const remote = linked() === true ?
+        await (await engine("../apps/headless/dev/remote.ts"))
+          .devRemote(module, fn, rest) :
+        null;
+      const value = remote === null ? await mod[fn](...rest) : remote.value;
       // a function that returns nothing answers "ok", so null is only ever a
       // value the function returned
-      return JSON.stringify(await mod[fn](...rest)) ?? JSON.stringify("ok");
+      return JSON.stringify(value) ?? JSON.stringify("ok");
     },
     async eval(source, rest) {
       const guard = await engine("../apps/headless/dev/guard.ts");
       guard.devCheckWrite("eval");
+      // the page can't see a Worker's clients
+      if (linked() === true) {
+        await agent.agentServerWorker().probe("dev", [
+          "guard",
+          "devCheckWrite",
+          ["eval"],
+        ]);
+      }
       const fn = (0, eval)("(" + source + "\n)");
       if (typeof fn !== "function") throw new Error("eval takes a function");
       return JSON.stringify(await fn(load, ...rest)) ?? "null";
+    },
+    // eval where the server runs: in its Worker, or with none as eval
+    async serverEval(source, rest) {
+      if (linked() !== true) return await ops.eval(source, rest);
+      const value = await agent.agentServerWorker()
+        .probe("eval", [source, ...rest]);
+      return JSON.stringify(value) ?? "null";
     },
   };
   globalThis.__icaroDev = ops;
