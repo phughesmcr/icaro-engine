@@ -14,6 +14,7 @@ import {
   headlessServerWorker,
 } from "../../apps/headless/host.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
+import { localServer, localServerLink } from "../../src/host/local_server.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 
 function withFlag(value, fn) {
@@ -100,10 +101,27 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
 
       // a map load there may take far longer
       worker.answer = false;
-      worker.port.postMessage({ t: "loading" });
+      worker.port.postMessage({ t: "loading", name: "e1m1" });
       assertEqual(await runFrames(worker, 20), 20, "loading");
+      // the map's name is the page's before its serverinfo is
+      assertEqual(localServer().name, "e1m1", "the loading map's name");
       worker.port.postMessage({ t: "tock" });
       await nextTask();
+
+      // a viewthing answer reaches the command that asked
+      let thing = null;
+      worker.port.onmessage = ({ data }) => {
+        if (data.t !== "viewthing") return;
+        worker.port.postMessage({
+          t: "viewthing",
+          id: data.id,
+          thing: { modelindex: 3, frame: data.value },
+        });
+      };
+      localServerLink().viewthing(false, 2, [], (answer) => thing = answer);
+      await nextTask();
+      await nextTask();
+      assertEqual(thing?.frame, 2, "the viewthing's answer");
 
       const ran = await runFrames(worker, 30);
       assert(worker.terminated, "still waiting after " + ran + " s");

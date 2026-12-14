@@ -20,6 +20,9 @@ import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
 import { localServer } from "../../../src/host/local_server.ts";
 import { hostAutoSave } from "../../../src/host/commands/save_page.ts";
 import { STAT_HEALTH } from "../../../src/sim/limits.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { storageListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
+import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 import { AUTOSAVE_META_KEY } from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/server/state.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
@@ -27,6 +30,52 @@ import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function frames(count) {
+  for (let i = 0; i < count; i++) {
+    headlessFrame();
+    await nextTask();
+  }
+}
+
+/**
+ * A QuakeSpasm .vis file for a base map: the map's own leafs and visibility,
+ * with a byte added to the visibility so a load that took it shows.
+ */
+function externalVis(map) {
+  const pak = TD_BasePakBytes();
+  const view = new DataView(pak.buffer, pak.byteOffset, pak.byteLength);
+  const text = (ofs, len) =>
+    new TextDecoder().decode(pak.subarray(ofs, ofs + len)).split("\0")[0];
+  const dir = view.getInt32(4, true);
+  let bsp = null;
+  for (let at = dir; at < dir + view.getInt32(8, true); at += 64) {
+    if (text(at, 56) !== "maps/" + map + ".bsp") continue;
+    const start = view.getInt32(at + 56, true);
+    bsp = pak.slice(start, start + view.getInt32(at + 60, true));
+  }
+  assert(bsp !== null, "no " + map + " in the base pak");
+  const header = new DataView(bsp.buffer);
+  const lump = (i) => {
+    const start = header.getInt32(4 + i * 8, true);
+    return bsp.subarray(start, start + header.getInt32(8 + i * 8, true));
+  };
+  const visibility = lump(4);
+  const leafs = lump(10);
+  const length = visibility.length + 1;
+
+  // vispatch_t: char mapname[32], int filelen, then the two sized blocks
+  const body = 4 + length + 4 + leafs.length;
+  const file = new Uint8Array(36 + body);
+  const out = new DataView(file.buffer);
+  file.set(new TextEncoder().encode(map + ".bsp"));
+  out.setInt32(32, body, true);
+  out.setInt32(36, length, true);
+  file.set(visibility, 40);
+  out.setInt32(40 + length, leafs.length, true);
+  file.set(leafs, 44 + length);
+  return { file, length };
+}
 
 /** Runs frames, with the event loop between them, until until() or max. */
 async function framesUntil(until, max, what) {
@@ -39,12 +88,30 @@ async function framesUntil(until, max, what) {
 }
 
 Deno.test("a server in a Worker runs single player for the page's client", async () => {
+  // an external .vis for the map changelevel goes to, which the page reads
+  // only if it knows that map is its server's world
+  const gameDir = await Deno.makeTempDir({ prefix: "icaro-worker-test-" });
+  const vis = externalVis(GD_BASE_MAPS.next);
+  await Deno.mkdir(gameDir + "/maps");
+  await Deno.writeFile(
+    gameDir + "/maps/" + GD_BASE_MAPS.next + ".vis",
+    vis.file,
+  );
+  globalThis.addEventListener(
+    "unload",
+    () => Deno.removeSync(gameDir, { recursive: true }),
+  );
   await TD_WithBasePak((pak) =>
-    headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
+    headlessInit(contentGame, {
+      pak,
+      gameDirs: [gameDir],
+      serverWorker: true,
+      menuPorts: null,
+    })
   );
   const worker = headlessServerWorker();
   assert(worker !== null, "no server Worker");
-  try {
+  {
     await headlessMap(GD_BASE_MAPS.hub, 3000);
     assertEqual(cls.signon, SIGNONS, "signed on");
     assert(sv.active === false, "the page ran the server itself");
@@ -77,6 +144,11 @@ Deno.test("a server in a Worker runs single player for the page's client", async
           cl.worldmodel.name === "maps/" + GD_BASE_MAPS.next + ".bsp",
         3000,
         "the client didn't follow the changelevel",
+      );
+      assertEqual(
+        cl.worldmodel.visdata.length,
+        vis.length,
+        "the page's copy of the server's world didn't take the .vis",
       );
       assertEqual(
         cvarFindVar("sv_gravity").string,
@@ -218,7 +290,86 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     headlessFrame();
     assert(localServer().active === false, "disconnect left it running");
     await framesUntil(() => cls.signon === 0, 10, "still signed on");
+  }
+});
+
+// runs after the test above, on the host and Worker it started
+Deno.test("pause, autosave, noclip and startdemos with the server in a Worker", async () => {
+  const worker = headlessServerWorker();
+  try {
+    await headlessMap(GD_BASE_MAPS.hub, 3000);
+
+    // pause stops the Worker's time and says so to the client
+    cbufAddText("pause\n");
+    await framesUntil(() => cl.paused === 1, 200, "not paused");
+    await frames(20);
+    const pausedAt = cl.mtime[0];
+    await frames(100);
+    assertEqual(cl.mtime[0], pausedAt, "the server ran while paused");
+    cbufAddText("pause\n");
+    await framesUntil(
+      () => cl.paused === 0 && cl.mtime[0] > pausedAt + 0.5,
+      500,
+      "not resumed",
+    );
+
+    // the periodic autosave is made in the Worker and stored by the page
+    const autosaves = () =>
+      storageListSettingKeys().filter((key) => key.includes("autosave/"));
+    assertEqual(autosaves().length, 0, "a periodic autosave already");
+    const interval = cvarFindVar("sv_autosave_interval").string;
+    try {
+      cvarSet("sv_autosave_interval", "1");
+      await framesUntil(
+        () => autosaves().length > 0,
+        2000,
+        "no periodic autosave",
+      );
+    } finally {
+      cvarSet("sv_autosave_interval", interval);
+    }
+    assert(
+      storageGetSetting(autosaves()[0]).includes(GD_BASE_MAPS.hub),
+      "the autosave's map",
+    );
+
+    // noclip_anglehack reaches the page, again after a level change
+    cbufAddText("noclip 1\n");
+    await framesUntil(
+      () => hostState.noclipAnglehack === true,
+      200,
+      "no noclip on the page",
+    );
+    cbufAddText("changelevel " + GD_BASE_MAPS.next + "\n");
+    await framesUntil(
+      () =>
+        localServer().name === GD_BASE_MAPS.next && cls.signon === SIGNONS &&
+        hostState.noclipAnglehack === false,
+      3000,
+      "noclip kept through the level change",
+    );
+    cbufAddText("noclip 1\n");
+    await framesUntil(
+      () => hostState.noclipAnglehack === true,
+      200,
+      "no noclip after the level change",
+    );
+    cbufAddText("noclip 0\n");
+    await framesUntil(
+      () => hostState.noclipAnglehack === false,
+      200,
+      "noclip still on",
+    );
+
+    // startdemos while the Worker's server runs starts no demo loop
+    cls.demonum = 0;
+    cbufAddText("startdemos sw_demo\n");
+    await frames(5);
+    assertEqual(cls.demonum, -1, "the demo loop started over the game");
+    assert(cls.demoplayback === false, "a demo is playing");
   } finally {
+    cbufAddText("disconnect\n");
+    headlessFrame();
     worker.stop();
   }
 });

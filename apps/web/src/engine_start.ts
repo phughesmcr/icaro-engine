@@ -79,7 +79,10 @@ import {
   netUnconfirmedLobby,
 } from "../../../src/net/rooms.ts";
 import { cl, cls } from "../../../src/client/session.ts";
-import { sv } from "../../../src/server/state.ts";
+import {
+  localServer,
+  localServerLink,
+} from "../../../src/host/local_server.ts";
 import {
   vidStartFrameLoop,
   vidUncappedInterval,
@@ -138,7 +141,8 @@ declare global {
     Cbuf_AddText: typeof cbufAddText;
     cls: typeof cls;
     cl: typeof cl;
-    sv: typeof sv;
+    localServer: typeof localServer;
+    localServerLink: typeof localServerLink;
     scene: unknown;
   }
 }
@@ -534,7 +538,8 @@ export async function engineStart(
   window.Cbuf_AddText = cbufAddText;
   window.cls = cls;
   window.cl = cl;
-  window.sv = sv;
+  window.localServer = localServer;
+  window.localServerLink = localServerLink;
   window.scene = browserRenderer.scene;
   Object.defineProperty(window, "camera", {
     get: () => browserRenderer.camera,
