@@ -9,7 +9,7 @@ import type {
   DebugServerView,
   RenderFrame,
   RenderWorld,
-} from "./render_port.ts";
+} from "../platform/ports/render_port.ts";
 
 interface RBound {
   /** The client's frame (2.1), or null when no client is bound. */

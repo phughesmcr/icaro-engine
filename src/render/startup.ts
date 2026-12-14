@@ -62,7 +62,7 @@ import { skyInit, skyNewMap } from "./sky.ts";
 import { rClearLeafEfrags } from "./frontend/efrags.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import type { Entity } from "../sim/engine_defs.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 // rTranslatePlayerSkin lives in player_skin.ts, which mesh.ts imports

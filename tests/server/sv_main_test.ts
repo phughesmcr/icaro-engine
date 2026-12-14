@@ -47,7 +47,7 @@ import {
   svc_stufftext,
 } from "../../src/games/shared/protocol.ts";
 import { Client, sv, svs } from "../../src/host/server_defs.ts";
-import { rBound } from "../../src/platform/ports/scene_bind.ts";
+import { rBound } from "../../src/render/bound.ts";
 import { netState } from "../../src/net/globals.ts";
 import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
 import {
@@ -105,7 +105,7 @@ import { hostCmdDeps } from "../../src/server/host_cmd.ts";
 import { svMainDeps } from "../../src/server/sv_main.ts";
 // r_showbboxes' view of the server, as the page's compose passes it in
 const { rSetDebugServer } = await import(
-  "../../src/platform/ports/scene_bind.ts"
+  "../../src/render/bound.ts"
 );
 const { svDebugServerView } = await import("../../src/server/sv_main.ts");
 await import("../support/server_calls.ts");

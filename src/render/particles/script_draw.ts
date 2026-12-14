@@ -22,7 +22,7 @@ import {
   pscriptEnterRunList,
   runList,
 } from "../../fx/particle_type.ts";
-import { rBound } from "../../platform/ports/scene_bind.ts";
+import { rBound } from "../bound.ts";
 import { glCreateScriptParticleMaterial } from "../materials.ts";
 import {
   imageFindExternal,

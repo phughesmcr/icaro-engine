@@ -45,7 +45,7 @@ import { glCheckAnisotropy } from "./model_upload.ts";
 import { rMirrorGate } from "./mirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import {
   rClock,
   rReadFrameClock,

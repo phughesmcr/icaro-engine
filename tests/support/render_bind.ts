@@ -5,7 +5,7 @@
 // import; tests now call TR_BindClient after their bootstrap imports.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-const { rBindScene } = await import("../../src/platform/ports/scene_bind.ts");
+const { rBindScene } = await import("../../src/render/bound.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );

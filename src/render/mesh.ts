@@ -60,7 +60,7 @@ import {
   vup,
 } from "./frontend/refresh.ts";
 import { modSetExtraFlags } from "../sim/model/alias.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr: RenderAliasHeader = new AliasHdr(); // AliasHdr *

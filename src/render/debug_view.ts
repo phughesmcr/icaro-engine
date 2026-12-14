@@ -30,7 +30,7 @@ import { glCreateShowTrisMaterial } from "./materials.ts";
 import type { ShowTrisMaterial } from "./materials.ts";
 import type { DebugEdict } from "../platform/ports/render_port.ts";
 import { vidState } from "../platform/vid_state.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 
 /** Ironwail r_showtris (gl_rmain.c): 0 off, 1 through walls, 2 visible only */
 export const r_showtris = { name: "r_showtris", string: "0", value: 0 };

@@ -128,7 +128,7 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ],
   ["vidXR", "platform/vid_state", (m) => m.vidDriverRecords().xr],
   ["vidXRHudGetter", "platform/vid_state", (m) => m.vidDriverRecords().xrHud],
-  ["rBound", "platform/ports/scene_bind", (m) => m.rBound],
+  ["rBound", "render/bound", (m) => m.rBound],
   ["modelLoaders", "sim/model/known", (m) => m.defaultModelCache.loaders],
   ["sysErrorDisplay", "platform/sys", (m) => m.sysErrorDisplayHook()],
   ["comHostError", "net/sizebuf", (m) => m.comHostErrorHook()],

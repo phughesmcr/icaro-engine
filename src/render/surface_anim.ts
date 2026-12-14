@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { sysError } from "../platform/sys.ts";
 import { glUpdateWorldMaterialTextures } from "./materials.ts";
-import { rBound } from "../platform/ports/scene_bind.ts";
+import { rBound } from "./bound.ts";
 import type { Texture } from "../sim/model/types.ts";
 
 /**
