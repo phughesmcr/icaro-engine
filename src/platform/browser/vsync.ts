@@ -97,6 +97,7 @@ let vsyncInterval: (() => number) | null = null; // vidUncappedInterval(...)
 let vsyncRenderer: FrameLoopRenderer | null = null;
 let vsyncChannel: MessageChannel | null = null;
 let vsyncRunning = false; // the uncapped loop has a frame or wait queued
+let vsyncHoldId = 0; // the window frame driving the loop while it is held
 let vsyncDue = 0; // performance.now() time the next uncapped frame is due
 
 // Only called while the loop runs (vsyncChannel is set): vidStopFrameLoop
@@ -177,8 +178,38 @@ export function vidStartFrameLoop(
   renderer.setAnimationLoop(vidAnimationFrame);
 }
 
+/**
+ * Runs the loop on the window's animation frames: the renderer is about to be
+ * disposed (context_loss.ts), which stops its own loop, and the game, network
+ * and sound keep running meanwhile. vidResumeFrameLoop hands the loop back.
+ */
+export function vidHoldFrameLoop(): void {
+  if (vsyncRenderer === null || vsyncHoldId !== 0) return;
+  vsyncRenderer.setAnimationLoop(null);
+  vsyncHoldId = requestAnimationFrame(vidHeldFrame);
+}
+
+/** Moves the loop to renderer, which replaces the one it ran on. */
+export function vidResumeFrameLoop(renderer: FrameLoopRenderer): void {
+  if (vsyncRenderer === null) return; // not started
+  vidCancelHeldFrame();
+  vsyncRenderer = renderer;
+  renderer.setAnimationLoop(vidAnimationFrame);
+}
+
+function vidHeldFrame(timestamp: number): void {
+  vsyncHoldId = requestAnimationFrame(vidHeldFrame);
+  vidAnimationFrame(timestamp);
+}
+
+function vidCancelHeldFrame(): void {
+  if (vsyncHoldId !== 0) cancelAnimationFrame(vsyncHoldId);
+  vsyncHoldId = 0;
+}
+
 /** Stops the frame loop vidStartFrameLoop started. */
 export function vidStopFrameLoop(): void {
+  vidCancelHeldFrame();
   if (vsyncRenderer !== null) vsyncRenderer.setAnimationLoop(null);
   if (vsyncChannel !== null) {
     vsyncChannel.port1.close();
