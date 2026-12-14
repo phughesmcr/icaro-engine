@@ -100,8 +100,8 @@ Deno.test("the server's registrar has the page registrar's client commands, flag
     const server = clientCommands();
     realm(() => hostInitCommands(game));
     const page = clientCommands();
-    assertEqual(server.join(), page.join(), game.name);
-    assert(server.includes("give " + CLIENT_OK), game.name + ": give");
+    assertEqual(server.join(), page.join(), game.manifest.name);
+    assert(server.includes("give " + CLIENT_OK), game.manifest.name + ": give");
     assertEqual(new Set(server).size, server.length, "each once");
   }
 });

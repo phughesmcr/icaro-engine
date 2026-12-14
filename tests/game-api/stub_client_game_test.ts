@@ -15,7 +15,7 @@ import {
   headlessInit,
   headlessMap,
 } from "../../apps/headless/host.ts";
-import { cmdAddCommand, cmdExists } from "../../src/console/cmd.ts";
+import { cmdExists } from "../../src/console/cmd.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
 import { scrModalMessage } from "../../src/ui/screen/modal.ts";
@@ -89,8 +89,16 @@ const stubClient = {
 
 const stub = {
   game: {
-    name: "stub",
-    protocolId: "stub",
+    manifest: {
+      name: "stub",
+      protocolId: "stub",
+      defaultCfg: null,
+      progs: {
+        headerCrc: PROGHEADER_CRC,
+        checkextensionCvar: pr_checkextension,
+      },
+      commands: ["stub_game"],
+    },
     progs: {
       headerCrc: PROGHEADER_CRC,
       initBuiltins: prInitBuiltins,
@@ -98,11 +106,8 @@ const stub = {
       checkextensionCvar: pr_checkextension,
     },
     assets: { playerModel: null, landSound: null, splashSound: null },
-    defaultCfg: null,
     roomRules: null,
-    initCommands() {
-      cmdAddCommand("stub_game", () => {});
-    },
+    commands: { stub_game: () => {} },
   },
   clientGame: {
     createClient: () => stubClient,

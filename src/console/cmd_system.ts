@@ -205,7 +205,7 @@ export class CommandSystem {
   // Web-only: names of CLIENT_OK commands in registration order, so
   // svClientCommandAllowed doesn't walk every command for each stringcmd
   readonly #clientNames: string[] = [];
-  // The game's fallback default.cfg (GameModule.defaultCfg), from init()
+  // The game's fallback default.cfg (GameManifest.defaultCfg), from init()
   #gameDefaultCfg: string | null = null;
   #execFilter: CmdExecFilter | null = null;
   #qcConsoleHook: ((text: string) => boolean) | null = null;
@@ -347,7 +347,7 @@ export class CommandSystem {
 
   /**
    * Registers the command system's built-in commands and cvar commands.
-   * `defaultCfg` is the game's fallback `default.cfg` (`GameModule.defaultCfg`),
+   * `defaultCfg` is the game's fallback `default.cfg` (`GameManifest.defaultCfg`),
    * run by `exec default.cfg` when no pak has one (Icaro addition to WinQuake `cmd.c`).
    */
   init(defaultCfg: string | null = null): void {
