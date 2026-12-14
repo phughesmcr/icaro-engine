@@ -566,6 +566,7 @@ function withDevice(fn) {
       device.calls.push(["open", gain]);
       return device;
     },
+    decodes: false,
     decode: () => Promise.reject(new Error("no codecs")),
   });
   try {

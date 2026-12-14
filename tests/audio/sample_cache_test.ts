@@ -38,6 +38,7 @@ Deno.test("a compressed sound is cached once the output has decoded it", async (
     open: () => {
       throw new Error("not opened here");
     },
+    decodes: true,
     decode: (file, rate) => {
       decodes.push([file.length, rate]);
       return decoded.promise;
@@ -67,4 +68,25 @@ Deno.test("with no sound output a compressed sound is not decoded", () => {
   assertEqual(sLoadSound(song), null, "not loaded");
   assertEqual(sLoadSound(song), null, "nor decoding");
   assertEqual(song.cache, null, "no cache");
+});
+
+Deno.test("an output that can't decode skips compressed sounds", () => {
+  let decodes = 0;
+  sSetDecoder({
+    open: () => {
+      throw new Error("not opened here");
+    },
+    decodes: false,
+    decode: () => {
+      decodes++;
+      return Promise.reject(new Error("no OfflineAudioContext"));
+    },
+  });
+  try {
+    const song = sfx("mem/song.ogg");
+    assertEqual(sLoadSound(song), null, "not loaded");
+    assertEqual(decodes, 0, 'not tried, so no "Couldn\'t load"');
+  } finally {
+    sSetDecoder(null);
+  }
 });

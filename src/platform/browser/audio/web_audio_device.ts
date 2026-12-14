@@ -447,5 +447,9 @@ async function decodeWebAudio(
 /** The browser's AudioOutput, for compose */
 export const webAudioOutput: AudioOutput = Object.freeze({
   open: openWebAudioDevice,
+  // read when a sound loads, so a test may plant the global first
+  get decodes(): boolean {
+    return typeof globalThis.OfflineAudioContext === "function";
+  },
   decode: decodeWebAudio,
 });
