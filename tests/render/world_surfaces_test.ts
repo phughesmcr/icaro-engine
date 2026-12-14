@@ -758,7 +758,8 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
 // to the TSL uniform.
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
-  const host = await import("../../src/server/host_frame.ts");
+  await import("../../src/host/startup.ts");
+  const { _hostFilterTime } = await import("../../src/host/frame.ts");
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = rState.rWorldEntity;
   const oldValue = gl_materials.glGetWaterWarpTime();
@@ -767,7 +768,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   try {
     rState.rWorldEntity = { model: null, frame: 0 }; // rInit's Entity
 
-    host._hostFilterTime(7.25); // realtime += 7.25
+    _hostFilterTime(7.25); // realtime += 7.25
     const expected = gl_surf_anim.rWaterWarpTime(hostTiming.realtime);
     if (expected === oldValue) {
       throw new Error(

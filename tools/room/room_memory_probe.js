@@ -51,7 +51,7 @@ const { noClientPorts, wireServerPorts } = await import(
   "../../src/wire/server.ts"
 );
 const { campaign, horde, sv_cheats } = await import(
-  "../../src/server/host_frame.ts"
+  "../../src/sim/rules_cvars.ts"
 );
 const { deathmatch } = await import("../../src/sim/rules_cvars.ts");
 const { cvarRegisterVariable } = await import(

@@ -1,0 +1,97 @@
+// Origin: WinQuake/host.c
+// The server's frame: the tick a host runs, and a server Worker's frame.
+
+import { sysError } from "../platform/sys.ts";
+import { conPrintf } from "../console/print.ts";
+import { cbufExecute } from "../console/cmd.ts";
+import { HostEndGame, HostError } from "../util/host_error.ts";
+import { netPoll } from "../net/net_main.ts";
+import {
+  svCheckForNewClients,
+  svClearDatagram,
+  svSendClientMessages,
+} from "./sv_main.ts";
+import { svRunClients } from "./player.ts";
+import { svPhysics } from "./sv_phys.ts";
+import { sv, svs } from "./state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
+import { qcvm } from "../vm/progs_state.ts";
+
+/** What a server tick calls that sim/ and server/ don't hold. */
+export interface ServerFrameDeps {
+  /** the local player's client, wherever it runs */
+  localClient(): { readonly inGame: boolean };
+  /**
+   * server/autosave.ts's check. Injected although it is the server's: it is a
+   * caller's extra, which the Worker runs and a dedicated room doesn't.
+   */
+  checkAutosave(): void;
+}
+
+export const serverFrameDeps: ServerFrameDeps = {
+  localClient: () => sysError("LocalClient: not registered"),
+  checkAutosave: () => sysError("Host_CheckAutosave: not registered"),
+};
+
+/** Fills serverFrameDeps; the wiring calls it (src/wire/server.ts). */
+export function serverFrameInstall(deps: ServerFrameDeps): void {
+  Object.assign(serverFrameDeps, deps);
+}
+
+/**
+ * Runs server simulation for the current frame
+ * @see WinQuake/host.c Host_ServerFrame
+ */
+export function hostServerFrame() {
+  // run the world state
+  if (qcvm.prGlobalStruct) {
+    qcvm.prGlobalStruct.frametime = hostTiming.hostFrametime;
+  }
+
+  // set the time and clear the general datagram
+  svClearDatagram();
+
+  // check for new clients
+  svCheckForNewClients();
+
+  // read client messages
+  svRunClients();
+
+  // move things around and think
+  // always pause in single player if in console or menus
+  if (
+    !sv.paused && (svs.maxclients > 1 || serverFrameDeps.localClient().inGame)
+  ) {
+    svPhysics();
+  }
+
+  // send all messages to the clients
+  svSendClientMessages();
+
+  serverFrameDeps.checkAutosave();
+}
+
+/**
+ * Web-only: a server Worker's frame, run for each tick its page posts: what
+ * _Host_Frame does with no client and the frame time decided by the page.
+ * Returns false when hostError or hostEndGame ended it.
+ */
+export function hostWorkerFrame(frametime: number): boolean {
+  try {
+    hostTiming.realtime += frametime;
+    hostTiming.hostFrametime = frametime;
+    hostTiming.hostNetframetime = frametime;
+    cbufExecute();
+    netPoll();
+    if (sv.active) hostServerFrame();
+    hostTiming.hostTime += frametime;
+    return true;
+  } catch (e) {
+    if (e instanceof HostError) {
+      conPrintf("%s\n", e.message);
+      return false;
+    }
+    if (e instanceof HostEndGame) return false;
+    throw e;
+  }
+}

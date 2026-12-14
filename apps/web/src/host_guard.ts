@@ -27,7 +27,8 @@
 
 import { conSafePrintf } from "../../../src/console/console.ts";
 import { HostError } from "../../../src/util/host_error.ts";
-import { hostError, hostFrame } from "../../../src/server/host_frame.ts";
+import { hostError } from "../../../src/host/abort.ts";
+import { hostFrame } from "../../../src/host/frame.ts";
 import { sysIsFatalError } from "../../../src/platform/sys.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 

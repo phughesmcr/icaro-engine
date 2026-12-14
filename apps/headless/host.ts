@@ -88,7 +88,8 @@ import {
   serverWorkerStart,
 } from "../../src/host/server_worker_link.ts";
 import type { SWMount } from "../../src/host/server_worker_protocol.ts";
-import { hostFrame, hostInit } from "../../src/server/host_frame.ts";
+import { hostFrame } from "../../src/host/frame.ts";
+import { hostInit } from "../../src/host/startup.ts";
 import type { GameChoice } from "../../src/game-api/game_module.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";

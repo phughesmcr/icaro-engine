@@ -29,7 +29,7 @@ import { netMessage } from "../../../src/net/framing.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import { cvarFindVar, cvarWriteVariables } from "../../../src/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
-import { hostWriteConfiguration } from "../../../src/server/host_frame.ts";
+import { hostWriteConfiguration } from "../../../src/host/startup.ts";
 import { K_F11, K_F12 } from "../../../src/platform/key_codes.ts";
 import { keybindings } from "../../../src/console/keys/tables.ts";
 import { inAttack } from "../../../src/client/input.ts";

@@ -35,7 +35,7 @@ const { cls, cl, clEntities } = await import(
 const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
-const { HOST_NETINTERVAL } = await import("../../src/server/host_frame.ts");
+const { HOST_NETINTERVAL } = await import("../../src/sim/frame_clock.ts");
 const {
   clGetEntityFrame,
   clResetPrediction,

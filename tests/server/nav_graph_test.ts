@@ -178,7 +178,7 @@ Deno.test({
       "../../src/server/host_cmd.ts"
     );
     const { campaign, horde, sv_cheats } = await import(
-      "../../src/server/host_frame.ts"
+      "../../src/sim/rules_cvars.ts"
     );
     const { cvarRegisterVariable } = await import(
       "../../src/console/cvar.ts"

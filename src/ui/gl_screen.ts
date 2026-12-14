@@ -62,7 +62,7 @@ import {
   keyModalYes,
   keySetExternals,
 } from "../console/keys/keys.ts";
-import { host_timescale } from "../server/host_frame.ts";
+import { host_timescale } from "../host/frame_cvars.ts";
 import {
   glContextLossInit,
   glContextLost,

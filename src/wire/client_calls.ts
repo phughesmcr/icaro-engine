@@ -13,12 +13,8 @@ import { clientEffectsInstall } from "../client/effect_calls.ts";
 import { clientScreenInstall } from "../client/screen_calls.ts";
 import { csqcDrawInstall } from "../client/csqc/draw_calls.ts";
 import { csqcWorldInstall } from "../client/csqc/world_calls.ts";
-import {
-  hostClearMemory,
-  hostEndGame,
-  hostError,
-  hostShutdownServer,
-} from "../server/host_frame.ts";
+import { hostClearMemory } from "../host/startup.ts";
+import { hostEndGame, hostError, hostShutdownServer } from "../host/abort.ts";
 import { sv_maxvelocity, svCheckVelocity } from "../server/sv_phys.ts";
 import {
   svClearWorld,

@@ -11,7 +11,14 @@ import { locInit } from "../../src/console/loc.ts";
 import { cbufInit, cmdInit } from "../../src/console/cmd.ts";
 import { hostInitCommands } from "../../src/server/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { campaign, horde, sv_cheats } from "../../src/server/host_frame.ts";
+import {
+  campaign,
+  coop,
+  deathmatch,
+  horde,
+  skill,
+  sv_cheats,
+} from "../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { memoryInit } from "../../src/console/memory_init.ts";
 import { edFindFunction, prInit } from "../../src/vm/edict.ts";
@@ -30,7 +37,6 @@ import {
 } from "../../src/server/sv_main.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { sv, svs } from "../../src/server/state.ts";
-import { coop, deathmatch, skill } from "../../src/sim/rules_cvars.ts";
 import { FL_MONSTER } from "../../src/sim/edict_constants.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import {

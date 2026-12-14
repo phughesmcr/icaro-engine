@@ -440,7 +440,7 @@ Deno.test("dev tools: the game and the servers don't import apps/headless/dev/",
   for (
     const file of [
       "apps/web/src/engine_start.ts",
-      "src/server/host_frame.ts",
+      "src/host/startup.ts",
       "src/server/sv_main.ts",
     ]
   ) {

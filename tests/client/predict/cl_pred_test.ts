@@ -66,12 +66,9 @@ import {
 } from "../../../src/client/predict/cl_pred.ts";
 import { vUsePrediction } from "../../../src/client/view/view.ts";
 import { read as readNetplay } from "../../../apps/headless/dev/netplay.ts";
-import {
-  _hostFilterTime,
-  _hostNetFrame,
-  host_maxfps,
-  host_timescale,
-} from "../../../src/server/host_frame.ts";
+import { _hostFilterTime, _hostNetFrame } from "../../../src/host/frame.ts";
+import { host_maxfps } from "../../../src/sim/rules_cvars.ts";
+import { host_timescale } from "../../../src/host/frame_cvars.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { key_console, key_game } from "../../../src/platform/key_codes.ts";
