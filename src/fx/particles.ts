@@ -3,31 +3,27 @@
 // (docs/design/stage-6-contracts.md, Particles). The step writes what to draw
 // into the scene port's ParticlePools; points.ts draws them.
 
-import {
-  vectorCopy,
-  vectorNormalize,
-  vectorSubtract,
-} from "../../sim/mathlib.ts";
-import { rAvertexNormals } from "../../sim/model/normals.ts";
-import type { Model } from "../../sim/model/types.ts";
-import { d8to24table } from "../../platform/vid_state.ts";
-import type { Entity } from "../../sim/entity_types.ts";
-import { comCheckParm } from "../../console/args.ts";
-import { conPrintf } from "../../console/print.ts";
-import { qAtoi } from "../../util/tokenize.ts";
-import { comStripExtension } from "../../fs/path.ts";
-import { comEnsureFile, comLoadFileAsString } from "../../fs/game_files.ts";
+import { vectorCopy, vectorNormalize, vectorSubtract } from "../sim/mathlib.ts";
+import { rAvertexNormals } from "../sim/model/normals.ts";
+import type { Model } from "../sim/model/types.ts";
+import { d8to24table } from "../platform/vid_state.ts";
+import type { Entity } from "../sim/entity_types.ts";
+import { comCheckParm } from "../console/args.ts";
+import { conPrintf } from "../console/print.ts";
+import { qAtoi } from "../util/tokenize.ts";
+import { comStripExtension } from "../fs/path.ts";
+import { comEnsureFile, comLoadFileAsString } from "../fs/game_files.ts";
 import {
   pscriptClearParticles,
   pscriptEnsureConfigs,
   pscriptRunParticleWeather,
   pscriptUpdateParticles,
-} from "../../fx/particle_script.ts";
-import { runSurfaceEmitters } from "../../fx/surface.ts";
-import { comArgsState } from "../../console/args_state.ts";
-import { cl } from "../../client/session.ts";
-import type { ParticleSink } from "../../client/particle_sink.ts";
-import type { ParticlePools } from "../../platform/ports/scene_port.ts";
+} from "./particle_script.ts";
+import { runSurfaceEmitters } from "./surface.ts";
+import { comArgsState } from "../console/args_state.ts";
+import { cl } from "../client/session.ts";
+import type { ParticleSink } from "../client/particle_sink.ts";
+import type { ParticlePools } from "../platform/ports/scene_port.ts";
 
 /**
  * r_part.c MAX_PARTICLES: the default particle pool size. rInitParticles

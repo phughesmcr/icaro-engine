@@ -1,4 +1,4 @@
-// points.ts and fx_particles.ts: particles and their limit.
+// points.ts and fx/particles.ts: particles and their limit.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
@@ -17,7 +17,7 @@ const { rInitParticles, rSetParticleScene } = await import(
   "../../../src/render/particles/points.ts"
 );
 const { rClearParticles, rRocketTrail, partState } = await import(
-  "../../../src/render/particles/fx_particles.ts"
+  "../../../src/fx/particles.ts"
 );
 const { TR_BindClient, TR_DrawParticles } = await import(
   "../../support/render_bind.ts"
@@ -26,7 +26,7 @@ TR_BindClient();
 const common = await import("../../../src/console/args.ts");
 const r_part = {
   ...(await import("../../../src/render/particles/points.ts")),
-  ...(await import("../../../src/render/particles/fx_particles.ts")),
+  ...(await import("../../../src/fx/particles.ts")),
 };
 
 Deno.test("particle physics stays frozen at zero client-time delta", () => {

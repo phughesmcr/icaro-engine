@@ -1,7 +1,7 @@
 // Origin: WinQuake/r_part.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/r_part.c
 // Draws the legacy particles: the instanced sprite, its textures and material,
 // and the upload of the live range from the scene's ParticlePools. The pool,
-// spawners and physics are in fx_particles.ts, which has no three.js.
+// spawners and physics are in fx/particles.ts, which has no three.js.
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import * as THREE from "three";
@@ -15,7 +15,7 @@ import {
 } from "../materials.ts";
 import type { ParticleNodeMaterial } from "../materials.ts";
 import { srgbToLinearValue } from "../../sim/mathlib.ts";
-import { partInitParticles, partState } from "./fx_particles.ts";
+import { partInitParticles, partState } from "../../fx/particles.ts";
 import { rSceneSizeParticles, threeScene } from "../scene_tables.ts";
 import type { ParticlePools } from "../../platform/ports/scene_port.ts";
 
@@ -156,7 +156,7 @@ function rInitParticleTexture(): void {
 }
 
 /**
- * Reads -particles and sizes the pool (fx_particles.ts), then the scene's
+ * Reads -particles and sizes the pool (fx/particles.ts), then the scene's
  * ParticlePools and this draw's colour buffer to match. The points geometry
  * wraps the old buffers, so a new size drops it and rDrawParticles builds a
  * new one.

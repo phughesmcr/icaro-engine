@@ -168,9 +168,9 @@ hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
 hostHiddenPort.svs: server/state#svs
 hostHiddenPort.tellJoiners: default
-hostHiddenPort.dynresResetTiming: render/dynamic_resolution#dynresResetTiming
+hostHiddenPort.dynresResetTiming: util/dynres#dynresResetTiming
 hostHiddenPort.dynresState: render/dynamic_resolution#dynresState
-hostHiddenPort.dynresSteps: render/dynamic_resolution#DYNRES_STEPS
+hostHiddenPort.dynresSteps: util/dynres#DYNRES_STEPS
 conDebugPort.open: default
 conDebugPort.sink: default
 csprogsCachePort.get: inline d51b6532
