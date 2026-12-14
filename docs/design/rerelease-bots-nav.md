@@ -233,7 +233,7 @@ each of these:
 - `svRunClients` (`player.ts`) reads a packet first, which drops a bot at
   once: bots take a branch that builds their usercmd instead.
 - `svSendClientMessages`, `svChokeClient`, `svClientDatagramSize`, the
-  unreliable send and `svSendNop` (`sv_main.ts`) dereference or fail on the
+  unreliable send and `svSendNop` (`datagram.ts`) dereference or fail on the
   connection: they skip bots, and a bot's reliable buffer, which broadcasts
   fill, is cleared each frame rather than left to overflow.
 - `svConnectClient` dereferences the connection: bots get their own connect

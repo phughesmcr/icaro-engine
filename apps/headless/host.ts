@@ -56,7 +56,7 @@
 //
 // Waiting for a level: the map, changelevel, load and connect commands fetch
 // a file that isn't mounted yet with comEnsureFile and re-issue themselves
-// when the promise resolves (host/commands/, cl_parse.ts). A file in the mounted
+// when the promise resolves (host/commands/, parse/message.ts). A file in the mounted
 // pak is found at once, so such a map signs on within a few frames, but the
 // caller must still yield to the event loop between frames while a level
 // loads, or those promises never run. headlessMap and headlessWaitSignon

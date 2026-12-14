@@ -263,7 +263,8 @@ import {
 import { csqcSkelRows } from "./skeleton.ts";
 import { clFrame } from "../frame.ts";
 import { cl, cls } from "../session.ts";
-import { clIcaro, clStuffTextIsLocal } from "../net/cl_parse.ts";
+import { clIcaro } from "../net/parse/state.ts";
+import { clStuffTextIsLocal } from "../net/parse/stufftext.ts";
 import { csdlFrame, csdlReset, csdlStart } from "../net/csprogs_download.ts";
 import { clState } from "../client_state.ts";
 import { MAX_BUILTINS } from "../../vm/pr_builtins.ts";

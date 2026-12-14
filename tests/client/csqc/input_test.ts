@@ -22,7 +22,7 @@ import {
   clGetOutgoingSequence,
 } from "../../../src/client/predict/cl_pred.ts";
 import { cl, cls } from "../../../src/client/session.ts";
-import { clIcaro } from "../../../src/client/net/cl_parse.ts";
+import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { drawGetVirtualWidth } from "../../../src/ui/canvas.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";

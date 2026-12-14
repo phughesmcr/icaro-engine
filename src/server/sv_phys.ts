@@ -161,7 +161,7 @@ const _pushrotateUp = new Float32Array(3);
 const _pushrotateMovedEdict: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushrotateMovedFrom: Float32Array[] = [];
 
-// cvars (proper Cvar instances, registered in sv_main.ts svInit)
+// cvars (proper Cvar instances, registered in server_init.ts svInit)
 export const sv_maxvelocity = new Cvar("sv_maxvelocity", "2000");
 // sv_gravity is defined in ../phys_cvars.ts (the client reads it too)
 export const sv_nostep = new Cvar("sv_nostep", "0");

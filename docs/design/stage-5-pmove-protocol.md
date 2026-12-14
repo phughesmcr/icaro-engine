@@ -335,11 +335,11 @@ commands of a message (`1641-1657`).
   `player.ts:489`, `svAirMove`). `playerMove` does the same outside water and ladders while
   `teleporttime > 0`. The wire already carries it: `PF_TELEPORT`, a byte in
   10 ms units (`entity_send.ts:684`, `svWritePlayersToClient`;
-  `cl_parse.ts:2061-2063`, `clParsePlayerInfo`), read into
+  `parse/clientdata.ts:395-397`, `clParsePlayerInfo`), read into
   `pmove.teleporttime`. The client counts it down by each command's `msec`
   (today on the NQ arm only, `pmove.ts:2459-2464`, `playerMove`), so the two sides can end
   the lock a tick apart, as today.
-- **Movevars.** `svWriteMovevars` (`sv_main.ts:562`) already sends the QW set,
+- **Movevars.** `svWriteMovevars` (`signon.ts:179`) already sends the QW set,
   with `airaccelerate` 0.7, `wateraccelerate` 10, `waterfriction` 1 and
   `entgravity` 1.0 as constants. The server's movevars come from the same
   function. `waterfriction` becomes a cvar, `sv_waterfriction` (below).
@@ -490,7 +490,7 @@ player is dead or in noclip.
   `WALK`, `NOCLIP` and `FLY`.
   `PF_NOCLIP` and `PF_FLY` already exist. It is a wire change, so
   `ICARO_REVISION` (`protocol_defs.ts:78`) goes up, and an old client fails the
-  revision check (`cl_parse.ts:599-603`, `clParseIcaroHello`).
+  revision check (`parse/signon.ts:110-116`, `clParseIcaroHello`).
 - The client: `PF_NOPREDICT` or `health <= 0` gives the server's position (the
   guard at `cl_pred.ts:2035-2037`, `clPredictMove`, loses its `nq &&`); `NOCLIP` or `FLY` the NQ
   arms; otherwise `playerMove`.
@@ -566,7 +566,7 @@ jump is running, all three components are scaled by the same formula.
 
 - A client with `runsMoves` false still goes through `svPhysicsClient` from
   `svPhysics` (`sv_phys.ts:1653-1655`): before its first move of a level
-  (`sv_main.ts:469`, `svSendServerinfo`), and while single player is paused.
+  (`signon.ts:86`, `svSendServerinfo`), and while single player is paused.
 - A `MOVETYPE_WALK` entity that is not a client (a QuakeC walker bot) stays on
   `svWalkMove` with its own think, ladderless (`sv_phys.ts:1676-1688`,
   `svPhysics`). A bot
@@ -583,16 +583,16 @@ These still run `PlayerPostThink` once per server frame. `FL_ONGROUND` and
 
 `PROTOCOL_VERSION` is 15, `PROTOCOL_FITZQUAKE` 666, `PROTOCOL_RMQ` 999
 (`src/net/protocol/protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015
-(`:49`). The server writes only 1015 (`sv_main.ts:477`, `svSendServerinfo`).
+(`:49`). The server writes only 1015 (`signon.ts:94`, `svSendServerinfo`).
 The client's `clParseServerInfo`
-(`cl_parse.ts:702`) accepts all four.
+(`parse/message.ts:339`) accepts all four.
 
 The 15, 666 and 999 readers move to `client/demo/` (not `client/net/`, so a
-demo parser is not a transport). `clFindReader` (`cl_parse.ts:3540-3552`) on a
+demo parser is not a transport). `clFindReader` (`parse/message.ts:844-857`) on a
 socket returns only the Icaro reader; an old hello there is the error an unknown
-version already gets (`cl_parse.ts:739-742`, `clParseServerInfo`). The demo
-reader keeps the three readers (`cl_parse.ts:3454` on, `clReaderNetquake`
-first) and the FTE extension words a demo may start with (`723-736`).
+version already gets (`parse/message.ts:376-380`, `clParseServerInfo`). The demo
+reader keeps the three readers (`parse/message.ts:758` on, `clReaderNetquake`
+first) and the FTE extension words a demo may start with (`360-373`).
 
 The server has no 15/666/999 send path; the FitzQuake comments in `messages.ts`
 describe fields Icaro always writes.
@@ -600,7 +600,7 @@ describe fields Icaro always writes.
 The old constants stay in `src/net/protocol/protocol_defs.ts`: `prExtensionGateOpen`
 (`src/vm/pr_builtins.ts:636-639`) needs them, since a demo can set the
 client VM's protocol to an old number, `svProtocolF`
-(`src/server/sv_main.ts:375`) names them, and the demo readers import
+(`src/server/server_init.ts:110`) names them, and the demo readers import
 them. `svProtocolF` stays as it is: it reports 1015 and says an old number
 changes nothing.
 
@@ -650,7 +650,7 @@ In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
    `player_test.ts` and `cl_pred_test.ts`: both sides cut a 60 ms and a 120 ms
    command into the same steps.
 5. **`sv_waterfriction`, default `1.333`** (behaviour). Test, in
-   `sv_main_test.ts`: a change re-sends the movevars. Until the next PR only a
+   `signon_test.ts`: a change re-sends the movevars. Until the next PR only a
    `cl_nqpmove 0` client uses it.
 6. **The pmove driver** (behaviour): server physents, state mapping, touches,
    the `playerMove` changes, water drag prediction, `PF_NOPREDICT`, the

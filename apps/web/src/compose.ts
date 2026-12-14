@@ -39,7 +39,7 @@ import {
   vidXRInstall,
 } from "../../../src/platform/vid_state.ts";
 import { wireClient, wireInput } from "../../../src/wire/client.ts";
-import { svDebugServerView } from "../../../src/server/sv_main.ts";
+import { svDebugServerView } from "../../../src/server/server_init.ts";
 import { wireServerPorts } from "../../../src/wire/server.ts";
 import { clrGiveUp } from "../../../src/client/net/reconnect.ts";
 import { joinMenuPorts } from "../../../src/ui/menu/join.ts";

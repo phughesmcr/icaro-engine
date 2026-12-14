@@ -10,14 +10,18 @@ import { withSound } from "../../support/fake_audio.ts";
 await import("../../../src/render/world_surfaces.ts");
 const {
   clCancelMapWait,
-  clClearStuffText,
   clMapPending,
   clMapWait,
   clParseServerMessage,
-  clParseStaticSound,
-  clIcaro,
   clSetProtocol,
-} = await import("../../../src/client/net/cl_parse.ts");
+} = await import("../../../src/client/net/parse/message.ts");
+const { clParseStaticSound } = await import(
+  "../../../src/client/net/parse/effects.ts"
+);
+const { clIcaro } = await import("../../../src/client/net/parse/state.ts");
+const { clClearStuffText } = await import(
+  "../../../src/client/net/parse/stufftext.ts"
+);
 const { clEntityNum } = await import("../../../src/client/slots.ts");
 const { cl, cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
@@ -40,9 +44,7 @@ const { TC_BindClient, TC_InitClMain } = await import(
   "../../support/client_bind.ts"
 );
 await TC_InitClMain();
-const { svSendServerinfo } = await import(
-  "../../../src/server/sv_main.ts"
-);
+const { svSendServerinfo } = await import("../../../src/server/signon.ts");
 const { Client, sv, svs } = await import("../../../src/server/state.ts");
 const { serverState } = await import("../../support/server_state.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -371,7 +373,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
 });
 
 const { clParseClientdata } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/clientdata.ts"
 );
 
 Deno.test("svc_clientdata stops pitch drift during signon", () => {
