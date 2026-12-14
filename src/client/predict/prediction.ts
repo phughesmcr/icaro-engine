@@ -1705,6 +1705,7 @@ function clPredictUsercmdStep(
   // server keeps FL_JUMPRELEASED (re-set only when the button is up).
   // @see QW/client/cl_pred.c CL_PredictUsercmd
   to.oldbuttons = pmove.oldbuttons;
+  to.teleporttime = pmove.teleporttime;
   if (nq) {
     to.onground = pmove.onground;
     to.waterlevel = pmove.waterlevel;
@@ -1714,7 +1715,6 @@ function clPredictUsercmdStep(
     vectorCopy(pmove.oldorigin, to.oldorigin);
     to.nqvalid = pmove.nqvalid;
     vectorCopy(pmove.movedir, to.movedir);
-    to.teleporttime = pmove.teleporttime;
     vectorCopy(pmove.punchangle, to.punchangle);
   } else {
     to.onground = pmGetOnGround(pmove) !== -1; // Use proper onground from pmove
@@ -1723,7 +1723,6 @@ function clPredictUsercmdStep(
     to.onladder = false;
     to.nqvalid = false;
     vectorCopy(from.movedir, to.movedir);
-    to.teleporttime = from.teleporttime;
     vectorCopy(from.punchangle, to.punchangle);
   }
 }

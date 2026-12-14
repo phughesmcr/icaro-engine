@@ -1566,7 +1566,13 @@ function pmGroundMove() {
 
 /** @see QW/client/pmove.c PM_AirMove */
 function pmAirMove() {
-  const fmove = pmove.cmd.forwardmove;
+  let fmove = pmove.cmd.forwardmove;
+  // Deviation: QW has no teleporter lock. NetQuake ignores backward movement
+  // while sv.time < teleport_time, outside water (WinQuake/sv_user.c
+  // SV_AirMove); the swim and ladder moves don't take it.
+  if (pmove.teleporttime > 0 && fmove < 0) {
+    fmove = 0;
+  }
   const smove = pmove.cmd.sidemove;
 
   forward[2] = 0;
@@ -2560,13 +2566,7 @@ function runPlayerMove(): void {
 
   if (pmove.nqphysics === true && pmove.spectator !== true) {
     pmNQPlayerMove();
-    // sv.time advances by one frame; teleport_time stays put
-    if (pmove.teleporttime > 0) {
-      pmove.teleporttime -= frametime;
-      if (pmove.teleporttime < 0) {
-        pmove.teleporttime = 0;
-      }
-    }
+    countTeleportLock();
     return;
   }
 
@@ -2613,6 +2613,18 @@ function runPlayerMove(): void {
 
   // set onground, watertype, and waterlevel for final spot
   pmCatagorizePosition();
+  countTeleportLock();
+}
+
+/** Counts the teleporter's back-move lock down by the move's length */
+function countTeleportLock(): void {
+  // sv.time advances by one frame; teleport_time stays put
+  if (pmove.teleporttime > 0) {
+    pmove.teleporttime -= frametime;
+    if (pmove.teleporttime < 0) {
+      pmove.teleporttime = 0;
+    }
+  }
 }
 
 /** @see QW/client/pmove.c Pmove_Init */

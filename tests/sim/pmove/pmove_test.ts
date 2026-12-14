@@ -541,3 +541,18 @@ Deno.test("the QW arm clamps velocity to maxvelocity and clears a NaN, as svChec
   assertEqual(state.velocity[1], 0, "the NaN is cleared");
   assertEqual(state.origin[0] < -200, true, "moved");
 });
+
+Deno.test("the QW arm holds backward movement while the teleporter lock runs, and counts it down", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  // standing on the air side, moving backward, 50 ms of lock left
+  const state = worldMove(world, [-200, 0, 24], -400, 0);
+  state.teleporttime = 0.05;
+  for (let i = 0; i < 3; i++) {
+    playerMove(state, vars);
+    assertEqual(state.velocity[0], 0, `move ${i} is locked`);
+  }
+  assertEqual(state.teleporttime, 0, "the lock ran out over three 20 ms moves");
+  playerMove(state, vars);
+  assertEqual(state.velocity[0] < 0, true, "the next move goes back");
+});

@@ -1344,6 +1344,32 @@ Deno.test("QW prediction keeps jump held as pmove leaves it, so a jump held whil
   });
 });
 
+Deno.test("QW prediction carries the teleporter lock it counted down", () => {
+  withClient(() => {
+    const oldNQ = cl_nqpmove.value;
+    try {
+      cl_nqpmove.value = 0;
+      const from = new PlayerState();
+      from.origin.set(START);
+      from.onground = true;
+      from.waterlevel = -1;
+      from.teleporttime = 0.05;
+      const cmd = idleCmd();
+      cmd.msec = 20;
+      cmd.forwardmove = -400;
+      const to = new PlayerState();
+      clRunPlayerPhysics(from, to, cmd, 3, false);
+      assertEqual(to.velocity[0], 0, "locked");
+      assert(
+        Math.abs(to.teleporttime - 0.03) < 1e-6,
+        `left ${to.teleporttime}`,
+      );
+    } finally {
+      cl_nqpmove.value = oldNQ;
+    }
+  });
+});
+
 function originOf(sequence) {
   return Array.from(clGetFrame(sequence).playerstate.origin);
 }
