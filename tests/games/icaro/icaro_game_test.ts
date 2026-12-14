@@ -15,7 +15,7 @@ import {
   headlessServerWorker,
 } from "../../../apps/headless/host.ts";
 import { localServer, setLocalServer } from "../../../src/host/local_server.ts";
-import { frames } from "../../support/worker_frames.ts";
+import { frames, framesUntil } from "../../support/worker_frames.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import {
   clLoadCSProgsFrom,
@@ -180,8 +180,9 @@ Deno.test("icaro: it plays the base's maps", async () => {
   await frames(72);
   assert(cl.time - time > 0.9, "a second of frames ran " + (cl.time - time));
 
+  // forwarded to the Worker; its stat comes back in a later frame
   cmdExecuteString("give h 42", srcCommand);
-  await frames(10);
+  await framesUntil(() => cl.stats[STAT_HEALTH] === 42, 500, "no give h");
   assertEqual(cl.stats[STAT_HEALTH], 42, "give h");
 });
 
