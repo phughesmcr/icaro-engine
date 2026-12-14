@@ -27,23 +27,30 @@ export const A11Y_QUEUE_MAX = 4;
 // A server line that never ends is dropped past this length
 const LINE_MAX = 1024;
 
-/** A menu row as agentMenu reports it. */
+/**
+ * A menu row as the menu port has it (game_module.ts ClientMenuRow, whose
+ * kinds say what value, min, max and caret mean).
+ */
 interface A11yRow {
-  id: string;
-  label: string;
-  value: string | null;
+  readonly id: string;
+  readonly label: string;
+  readonly kind: string;
+  readonly value: string | null;
+  readonly min: number | null;
+  readonly max: number | null;
+  readonly caret: number | null;
 }
 
-/** The open menu. */
+/** The open menu, as the menu port has it (game_module.ts ClientMenuState). */
 interface A11yMenu {
-  /** agentMenu's name for it */
-  menu: string;
+  /** the menu's name ("main", "options") */
+  readonly name: string;
   /** index into rows, or -1 */
-  cursor: number;
+  readonly cursor: number;
   /** the next key is taken as the cursor row's binding */
-  grab: boolean;
-  /** null for a menu that has no row labels */
-  rows: readonly A11yRow[] | null;
+  readonly grab: boolean;
+  /** null for a menu that has no rows */
+  readonly rows: readonly A11yRow[] | null;
 }
 
 /** The game as it is now. A11ySources.game fills one scratch object. */
@@ -124,9 +131,32 @@ function a11yMenuTitle(name: string): string {
     name.charAt(0).toUpperCase() + name.slice(1) + " menu";
 }
 
-/** A row as it is read: its label, and its value if it shows one. */
+/**
+ * A row as it is read: its label, and its value if it shows one. A slider
+ * reads as a percent of the way from min to max, a picture as its label
+ * (the value is a pak path), and empty text as "blank".
+ */
 export function a11yRowText(row: A11yRow): string {
-  return row.value === null ? row.label : row.label + ": " + row.value;
+  if (row.kind === "pic" || row.value === null) return row.label;
+  if (row.kind === "slider" && row.min !== null && row.max !== null) {
+    const r = (Number(row.value) - row.min) / (row.max - row.min);
+    if (Number.isFinite(r)) {
+      const percent = Math.round(Math.min(Math.max(r, 0), 1) * 100);
+      return row.label + ": " + percent + "%";
+    }
+  }
+  if (row.kind === "text" && row.value === "") return row.label + ": blank";
+  return row.label + ": " + row.value;
+}
+
+// Each row's text after a stop, for a menu read out whole
+function a11yRowsText(rows: readonly A11yRow[]): string {
+  let s = "";
+  for (let i = 0; i < rows.length; i++) {
+    const text = a11yRowText(rows[i]!);
+    if (text.trim() !== "") s += ". " + text.replace(/[.\s]+$/, "");
+  }
+  return s + ".";
 }
 
 /** Cleaned Quake text on one line. */
@@ -464,18 +494,18 @@ function a11yMenu(now: number): void {
   menuPolledAt = now;
 
   const menu = sources!.menu();
-  const opened = menuShown === false || menu.menu !== menuName;
+  const opened = menuShown === false || menu.name !== menuName;
   menuShown = true;
 
   if (menu.rows === null) {
     if (opened) {
       a11yHideList();
       a11yQueue(
-        a11yMenuTitle(menu.menu) + ". Its contents are not read out.",
+        a11yMenuTitle(menu.name) + ". Its contents are not read out.",
         "menu",
       );
     }
-    menuName = menu.menu;
+    menuName = menu.name;
     menuCursor = menu.cursor;
     menuCursorId = "";
     menuGrab = false;
@@ -493,11 +523,18 @@ function a11yMenu(now: number): void {
   const moved = opened || list!.hidden || menu.cursor !== menuCursor ||
     id !== menuCursorId;
 
-  if (opened) list!.setAttribute("aria-label", a11yMenuTitle(menu.menu));
+  if (opened) list!.setAttribute("aria-label", a11yMenuTitle(menu.name));
   if (list!.hidden) list!.hidden = false;
   if (moved || (changed && menuActive !== (itemIds[menu.cursor] ?? ""))) {
     a11ySelect(menu.cursor);
     a11yFocusList();
+  }
+
+  // With no row under the cursor (the credits, the video note, quit) a screen
+  // reader has no option to read: say the menu and its rows as it opens and
+  // as they change
+  if (menu.cursor < 0 && (moved || changed)) {
+    a11yQueue(a11yMenuTitle(menu.name) + a11yRowsText(menu.rows), "menu");
   }
 
   // A screen reader reads a row when the cursor reaches it, but not reliably
@@ -515,7 +552,7 @@ function a11yMenu(now: number): void {
     }
   }
 
-  menuName = menu.menu;
+  menuName = menu.name;
   menuCursor = menu.cursor;
   menuCursorId = id;
   menuGrab = menu.grab;

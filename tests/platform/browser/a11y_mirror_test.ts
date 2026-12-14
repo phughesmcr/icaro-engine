@@ -94,14 +94,26 @@ function fakeDocument() {
   return doc;
 }
 
-const row = (id, label, value = null) => ({ id, label, value });
+// A row as the menu port has it (game_module.ts ClientMenuRow)
+const row = (id, label, value = null, kind = "button", extra = {}) => ({
+  id,
+  label,
+  kind,
+  value,
+  min: null,
+  max: null,
+  caret: null,
+  ...extra,
+});
+const slider = (id, label, value, min, max) =>
+  row(id, label, String(value), "slider", { min, max });
 
 // The mirror over a fake page and a game the test changes
 function setup() {
   a11yShutdown();
   const doc = fakeDocument();
   const state = {
-    menu: null, // { menu, cursor, grab, rows } while a menu is open
+    menu: null, // { name, cursor, grab, rows } while a menu is open
     menuReads: 0,
     demo: false,
     level: null,
@@ -140,12 +152,13 @@ function setup() {
   };
 }
 
-const options = (cursor, gamma = "50%") => ({
-  menu: "options",
+// Brightness runs from gamma 1 down to 0.5, as options.ts has it
+const options = (cursor, gamma = 0.75) => ({
+  name: "options",
   cursor,
   rows: [
     row("options.keys", "Customize controls"),
-    row("options.gamma", "Brightness", gamma),
+    slider("options.gamma", "Brightness", gamma, 1, 0.5),
   ],
 });
 
@@ -371,7 +384,7 @@ Deno.test("a submenu replaces the options and drops the spare ones", () => {
   state.menu = options(1);
   a11yFrame(0);
   state.menu = {
-    menu: "singleplayer",
+    name: "singleplayer",
     cursor: 0,
     rows: [row("singleplayer.new_game", "New Game")],
   };
@@ -392,15 +405,15 @@ Deno.test("a value changed under the cursor is announced, the latest only", () =
   a11yFrame(0);
   assertEquals(status.history.length, 0);
 
-  state.menu = options(1, "60%");
+  state.menu = options(1, 0.7);
   a11yFrame(100);
   assertEquals(list.children[1].textContent, "Brightness: 60%");
   assertEquals(status.history, ["Brightness: 60%"]);
 
   // A held key: only where it got to
-  state.menu = options(1, "70%");
+  state.menu = options(1, 0.65);
   a11yFrame(200);
-  state.menu = options(1, "80%");
+  state.menu = options(1, 0.6);
   a11yFrame(300);
   a11yFrame(100 + A11Y_ANNOUNCE_MS);
   assertEquals(status.history, ["Brightness: 60%", "Brightness: 80%"]);
@@ -409,7 +422,7 @@ Deno.test("a value changed under the cursor is announced, the latest only", () =
 Deno.test("waiting for a key binding is announced", () => {
   const { state, status } = setup();
   const keys = (grab, value) => ({
-    menu: "keys",
+    name: "keys",
     cursor: 0,
     grab,
     rows: [row("keys.attack", "attack", value)],
@@ -427,7 +440,7 @@ Deno.test("waiting for a key binding is announced", () => {
 Deno.test("the quit menu has no active row; a menu without rows says so", () => {
   const { state, status, list } = setup();
   state.menu = {
-    menu: "quit",
+    name: "quit",
     cursor: -1,
     rows: [row("quit.yes", "y = quit"), row("quit.no", "n = stay")],
   };
@@ -437,13 +450,49 @@ Deno.test("the quit menu has no active row; a menu without rows says so", () => 
     "Quit? Press y to quit, n to stay",
   );
   assertEquals(list.attributes["aria-activedescendant"], undefined);
+  assertEqual(
+    status.textContent,
+    "Quit? Press y to quit, n to stay. y = quit. n = stay.",
+    "no row to focus: the menu is read out whole",
+  );
 
-  state.menu = { menu: "load", cursor: 0, rows: null };
-  a11yFrame(100);
+  state.menu = { name: "load", cursor: 0, rows: null };
+  a11yFrame(A11Y_ANNOUNCE_MS);
   assertEquals(list.hidden, true);
   assertEquals(
     status.textContent,
     "Load menu. Its contents are not read out.",
+  );
+});
+
+Deno.test("a menu with no cursor row is read out as it opens and changes", () => {
+  const { state, status } = setup();
+  const credits = (version) => ({
+    name: "credits",
+    cursor: -1,
+    rows: [
+      row("credits.y12", version),
+      row("credits.y28", "Programming Art"),
+      row("credits.y36", "  "),
+    ],
+  });
+  state.menu = credits("Quake version 1.09 by id Software.");
+  a11yFrame(0);
+  assertEqual(
+    status.textContent,
+    "Credits. Quake version 1.09 by id Software. Programming Art.",
+    "title, then each line once, blank ones left out",
+  );
+
+  a11yFrame(A11Y_ANNOUNCE_MS); // unchanged: not said again
+  assertEqual(status.history.length, 1, "said once");
+
+  state.menu = credits("Icaro");
+  a11yFrame(2 * A11Y_ANNOUNCE_MS);
+  assertEqual(
+    status.textContent,
+    "Credits. Icaro. Programming Art.",
+    "a changed line",
   );
 });
 
@@ -465,4 +514,30 @@ Deno.test("the menu does not take the focus from a text field", () => {
 Deno.test("a row's text is its label, and its value if it has one", () => {
   assertEquals(a11yRowText(row("a", "Load")), "Load");
   assertEquals(a11yRowText(row("a", "Crosshair", "off")), "Crosshair: off");
+});
+
+Deno.test("a row is read by its kind: slider, picture and text", () => {
+  assertEquals(
+    a11yRowText(slider("a", "Screen size", 75, 30, 120)),
+    "Screen size: 50%",
+  );
+  // max below min: the setting falls as the slider rises
+  assertEquals(
+    a11yRowText(slider("a", "Brightness", 0.5, 1, 0.5)),
+    "Brightness: 100%",
+  );
+  // off the track: where the slider is drawn, at an end
+  assertEquals(a11yRowText(slider("a", "Volume", 2, 0, 1)), "Volume: 100%");
+  assertEquals(
+    a11yRowText(row("a", "Help page 1 of 6", "gfx/help0.lmp", "pic")),
+    "Help page 1 of 6",
+  );
+  assertEquals(
+    a11yRowText(row("a", "Your name", "player", "text", { caret: 6 })),
+    "Your name: player",
+  );
+  assertEquals(
+    a11yRowText(row("a", "Room code", "", "text", { caret: 0 })),
+    "Room code: blank",
+  );
 });

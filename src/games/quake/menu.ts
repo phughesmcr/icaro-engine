@@ -106,6 +106,7 @@ import {
   m_video,
   type MenuScreen,
   menuState,
+  mPicRow,
   mRow,
   mScreen,
   type MState,
@@ -417,6 +418,17 @@ function mMenuHelpF() {
   helpPage = 0;
 }
 
+// The page showing, as a picture row
+function mHelpRows() {
+  return [
+    mPicRow(
+      "help.page",
+      "Help page " + (helpPage + 1) + " of " + NUM_HELP_PAGES,
+      "gfx/help" + helpPage + ".lmp",
+    ),
+  ];
+}
+
 /** @see WinQuake/menu.c M_Help_Draw */
 function mHelpDraw() {
   mDrawPic(0, 0, qcServices.drawCachePic("gfx/help" + helpPage + ".lmp"));
@@ -464,25 +476,41 @@ function mMenuCreditsF() {
   menuState.mEntersound = true;
 }
 
+// The credits as drawn: menu y, whether in white, the text
+const QUAKE_CREDITS_LINES: readonly (readonly [number, boolean, string])[] = [
+  [12, true, "  Quake version 1.09 by id Software\n"],
+  [28, true, "Programming        Art \n"],
+  [36, false, " John Carmack       Adrian Carmack\n"],
+  [44, false, " Michael Abrash     Kevin Cloud\n"],
+  [52, false, " John Cash          Paul Steed\n"],
+  [60, false, " Dave 'Zoid' Kirsch\n"],
+  [76, true, "Design             Biz\n"],
+  [84, false, " John Romero        Jay Wilbur\n"],
+  [92, false, " Sandy Petersen     Mike Wilson\n"],
+  [100, false, " American McGee     Donna Jackson\n"],
+  [108, false, " Tim Willits        Todd Hollenshead\n"],
+  [124, true, "Support            Id Mom\n"],
+  [132, false, " Barrett Alexander  Shawn Green\n"],
+  [148, true, "Icaro Engine\n"],
+  [156, false, " Based on three-quake by mrdoob\n"],
+  [172, true, "Source code\n"],
+  [180, false, " github.com/phughesmcr/icaro-engine\n"],
+];
+
 function mCreditsDraw() {
   mDrawTextBox(0, 0, 38, 23);
-  mPrintWhite(16, 12, "  Quake version 1.09 by id Software\n");
-  mPrintWhite(16, 28, "Programming        Art \n");
-  mPrint(16, 36, " John Carmack       Adrian Carmack\n");
-  mPrint(16, 44, " Michael Abrash     Kevin Cloud\n");
-  mPrint(16, 52, " John Cash          Paul Steed\n");
-  mPrint(16, 60, " Dave 'Zoid' Kirsch\n");
-  mPrintWhite(16, 76, "Design             Biz\n");
-  mPrint(16, 84, " John Romero        Jay Wilbur\n");
-  mPrint(16, 92, " Sandy Petersen     Mike Wilson\n");
-  mPrint(16, 100, " American McGee     Donna Jackson\n");
-  mPrint(16, 108, " Tim Willits        Todd Hollenshead\n");
-  mPrintWhite(16, 124, "Support            Id Mom\n");
-  mPrint(16, 132, " Barrett Alexander  Shawn Green\n");
-  mPrintWhite(16, 148, "Icaro Engine\n");
-  mPrint(16, 156, " Based on three-quake by mrdoob\n");
-  mPrintWhite(16, 172, "Source code\n");
-  mPrint(16, 180, " github.com/phughesmcr/icaro-engine\n");
+  for (let i = 0; i < QUAKE_CREDITS_LINES.length; i++) {
+    const line = QUAKE_CREDITS_LINES[i];
+    if (line[1]) mPrintWhite(16, line[0], line[2]);
+    else mPrint(16, line[0], line[2]);
+  }
+}
+
+// Each line a row of text that does nothing; Enter opens the source code
+function mCreditsRows() {
+  return QUAKE_CREDITS_LINES.map(([y, , text]) =>
+    mRow("credits.y" + y, text.replace(/\s+/g, " "))
+  );
 }
 
 function mCreditsKey(key: number) {
@@ -586,6 +614,9 @@ const menuScreens: Record<MState, MenuScreen> = {
     key: mHelpKey,
     // Touch has no arrow keys: a tap on the page turns it
     clickPage: () => mHelpKey(K_RIGHTARROW),
+    // Its one row: the page, whose turning the mirror reads
+    cursor: () => 0,
+    rows: mHelpRows,
   }),
   [m_quit]: quitScreen,
   [m_serialconfig]: mScreen(),
@@ -598,6 +629,7 @@ const menuScreens: Record<MState, MenuScreen> = {
     draw: mCreditsDraw,
     key: mCreditsKey,
     clickPage: mCreditsTouch,
+    rows: mCreditsRows,
   }),
   [m_touch]: touchScreen,
   [m_advanced]: advancedScreen,

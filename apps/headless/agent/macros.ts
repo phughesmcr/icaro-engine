@@ -1401,7 +1401,8 @@ export function agentKey(name: string, count: number = 1): string {
 /**
  * Moves the menu cursor to a row and presses enter: the row with that id
  * (agentMenu), else that label, else the first whose label contains it. Only
- * menus with rows (mMenuRows).
+ * menus with rows (mMenuRows). Throws without pressing enter on a row the
+ * cursor can't reach (a status line, a heading, a menu with no cursor row).
  */
 export function agentMenuSelect(label: unknown): string {
   const open = agentMenu();
@@ -1427,6 +1428,14 @@ export function agentMenuSelect(label: unknown): string {
     );
   }
 
+  // Some rows are only read (a status line, a heading, the credits), and
+  // some menus have no cursor row: press enter only on the row asked for
+  const unreachable = () =>
+    new Error(
+      "the cursor can't reach \"" + rows[target].label + '" (' +
+        agentUIText() + ")",
+    );
+  if (agentMenuState().cursor < 0) throw unreachable();
   for (
     let guard = 0;
     guard < rows.length && agentMenuState().cursor !== target;
@@ -1435,6 +1444,7 @@ export function agentMenuSelect(label: unknown): string {
     keyEvent(K_DOWNARROW, true);
     keyEvent(K_DOWNARROW, false);
   }
+  if (agentMenuState().cursor !== target) throw unreachable();
 
   keyEvent(K_ENTER, true);
   keyEvent(K_ENTER, false);

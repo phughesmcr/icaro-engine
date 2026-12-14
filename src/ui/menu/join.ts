@@ -32,7 +32,10 @@ import {
   m_none,
   type MenuScreen,
   menuState,
+  mRow,
+  mRowSlug,
   mScreen,
+  mTextRow,
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
@@ -423,6 +426,58 @@ function mLanConfigJoin(roomId: string) {
 
 const LAN_MAX_VISIBLE = 8; // rooms mLanConfigDraw shows
 
+/** What the room list says instead of rooms, as mLanConfigDraw draws it */
+function mLanConfigStatus(): string {
+  if (slistFetching) return "Searching for games...";
+  if (slistError.length !== 0) {
+    const error = slistError.substring(0, 30);
+    return "Error: " + error + (error.endsWith(".") ? "" : ".") +
+      " Press SPACE to retry";
+  }
+  return "No games found. Press SPACE to refresh";
+}
+
+// The rooms in cursor order, then the list's status when it has none, the
+// room code (which always takes typing) and why the last join failed
+function mLanConfigRows() {
+  const rows = [];
+  const listed = slistFetching === false && slistError.length === 0;
+  if (listed) {
+    for (let i = 0; i < slistRooms.length; i++) {
+      const room = slistRooms[i];
+      rows.push(mRow(
+        "lanconfig.room_" + mRowSlug(room.id),
+        room.map + " (" + room.playerCount + "/" + room.maxPlayers + ")",
+        "button",
+        room.id,
+      ));
+    }
+  }
+  if (listed === false || slistRooms.length === 0) {
+    rows.push(mRow("lanconfig.status", mLanConfigStatus()));
+  }
+  rows.push(mTextRow(
+    "lanconfig.code",
+    "Room code",
+    slistCode,
+    slistCode.length < SLIST_CODE_MAX ? slistCode.length : null,
+  ));
+  if (menuState.mReturnReason.length !== 0) {
+    rows.push(mRow("lanconfig.reason", menuState.mReturnReason));
+  }
+  return rows;
+}
+
+// The focused row in mLanConfigRows, the one Enter acts on: the room under the
+// cursor while rooms are listed and no code is typed, else the room code,
+// which takes typing (after the rooms, or after the status line)
+function mLanConfigCursor() {
+  const listed = slistFetching === false && slistError.length === 0 &&
+    slistRooms.length > 0;
+  if (listed === false) return 1;
+  return slistCode.length === 0 ? slistCursor : slistRooms.length;
+}
+
 export const lanConfigScreen: MenuScreen = mScreen({
   draw: mLanConfigDraw,
   key: mLanConfigKey,
@@ -449,6 +504,8 @@ export const lanConfigScreen: MenuScreen = mScreen({
   },
   cursor: () => slistCursor,
   dense: true,
+  rows: mLanConfigRows,
+  rowCursor: mLanConfigCursor,
 });
 
 export const slistScreen: MenuScreen = mScreen({ cursor: () => slistCursor });

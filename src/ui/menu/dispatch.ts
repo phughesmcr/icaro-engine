@@ -37,7 +37,6 @@ import { type MenuGame, menuGame, setMenuGame } from "./game.ts";
 import {
   getKeyDest,
   m_keys,
-  m_lanconfig,
   m_main,
   m_none,
   type MenuRow,
@@ -453,9 +452,10 @@ function mTouchSelectFirst(row: number) {
 // MENU ROWS (menu_state.ts)
 
 /**
- * The open menu's rows in cursor order (mAgentState's cursor indexes them):
- * main, single player, multiplayer, quit, options, Customize controls, Touch
- * controls, Advanced and its pages. Null for the other menus.
+ * The open menu's rows in cursor order (mAgentState's cursor indexes them).
+ * Every menu a player can reach has rows; null for the states with no screen
+ * (m_none, and menu.c's net, serial, modem, search and server list states,
+ * which nothing opens).
  */
 export function mMenuRows(): MenuRow[] | null {
   return mCurrentScreen().rows?.() ?? null;
@@ -478,10 +478,8 @@ interface MenuAgentState {
  * port's Continue row while in a game.
  */
 export function mAgentState(): MenuAgentState {
-  // Join Game's list cursor isn't reported (m_slist reports it)
-  const cursor = menuState.mState === m_lanconfig ?
-    -1 :
-    mCurrentScreen().cursor?.() ?? -1;
+  const screen = mCurrentScreen();
+  const cursor = screen.rowCursor?.() ?? screen.cursor?.() ?? -1;
 
   return {
     state: menuState.mState,
