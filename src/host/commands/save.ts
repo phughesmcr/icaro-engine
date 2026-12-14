@@ -290,14 +290,14 @@ export function hostAutoSaveServer(): "written" | "same" | null {
   return "written";
 }
 
-/**
- * Ironwail host_cmd.c Host_InvalidateSave
- * @see Ironwail Quake/host_cmd.c Host_InvalidateSave
- */
 export function svAutoloading(): boolean {
   return sv.autoloading;
 }
 
+/**
+ * Ironwail host_cmd.c Host_InvalidateSave
+ * @see Ironwail Quake/host_cmd.c Host_InvalidateSave
+ */
 export function svInvalidateSave(name: string): void {
   if (sv.lastsave === name) sv.lastsave = "";
 }
