@@ -32,10 +32,12 @@ import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 import {
   D2D_B_BLEND,
   D2D_BATCH_INTS,
-  D2D_BLEND_ADD,
-  D2D_BLEND_ALPHA,
   d2dList,
 } from "../../../src/ui/draw2d.ts";
+import {
+  D2D_BLEND_ADD,
+  D2D_BLEND_ALPHA,
+} from "../../../src/platform/ports/draw_flags.ts";
 import {
   scenePolyClear,
   scenePolyList,
