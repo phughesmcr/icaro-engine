@@ -5,7 +5,7 @@ import { sysError } from "../platform/sys.ts";
 import { conPrintf } from "../console/print.ts";
 import { cbufExecute } from "../console/cmd.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
-import { netPoll } from "../net/net_main.ts";
+import { netPoll } from "../net/driver.ts";
 import {
   svCheckForNewClients,
   svClearDatagram,

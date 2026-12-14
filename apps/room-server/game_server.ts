@@ -66,7 +66,7 @@ import { qcvm } from "../../src/vm/progs_state.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
-import { netInit } from "../../src/net/net_main.ts";
+import { netInit } from "../../src/net/driver.ts";
 import { netDrivers } from "../../src/net/socket.ts";
 import { netState } from "../../src/net/globals.ts";
 

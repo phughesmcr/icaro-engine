@@ -81,7 +81,7 @@ The rest [code]:
 | `viewmodel`, `viewframe`, `viewnext`, `viewprev` (`src/host/commands/model_viewer.ts`) | server edicts and the client's model list | forwarded, with the model swap on the page; "No viewthing on map" today |
 | `src/host/commands/demo_loop.ts` (`startdemos`) | `sv.active` | `localServer().active` |
 | `src/platform/browser/host_hidden.ts:386` | `svs.clients` | the Worker's `tell`, already wired; the in-thread branch goes |
-| `src/net/loopback.ts:66`, `net_main.ts` server roles | `sv`, `svs` | stay with the server realm; the page uses the MessagePort driver |
+| `src/net/loopback.ts:66`, `net/driver.ts` server roles | `sv`, `svs` | stay with the server realm; the page uses the MessagePort driver |
 | `apps/web/src/engine_start.ts:532` `window.sv` | read by `tools/browser/smoke.js` | expose `localServer()` |
 | `apps/headless/agent/*` (bundled into the page) | edicts, `server/world.ts` | [probes](#lockstep-probes-and-the-agent-harness) |
 | `src/client/csqc/cl_csqc.ts:1732` `csqcCanCall` | `qcvm === svQcvm`, the VM module both realms load | works as it is; a naming matter |

@@ -113,7 +113,7 @@ built. The Electron app that stood in for it is archived
 A new `src/platform/browser/net/webrtc.ts` implements both roles: joining as a
 client, and listening as a host. It is registered in `netInit` after the
 WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
-`src/net/net_main.ts` `netInit`].
+`src/net/driver.ts` `netInit`].
 
 - **Channels:** each peer connection gets two data channels.
   - `reliable` (ordered, reliable) carries `qSendMessage`.
@@ -139,7 +139,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   room code. It must never be `LOCAL`, which `svClientDatagramSize` treats as
   loopback [code].
 - **Selection:** `netConnect` takes a new `rtc:<ROOMCODE>` host form, next to
-  its WebTransport and WebSocket branches [code: `src/net/net_main.ts`
+  its WebTransport and WebSocket branches [code: `src/net/dial.ts`
   `netConnect`].
 - **Server-side slots:** the host driver allocates through
   `netNewQSocket(driver, pending)`, counting its own pending peers as the server
@@ -332,7 +332,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - The listen flag changes start-up defaults (`maxclients` N, `deathmatch 1`).
     Single player still works, because the menu's new game runs `maxplayers 1`,
     which drops `listen` and sets `deathmatch 0` [code:
-    `src/games/quake/menu.ts`, `maxPlayersF` in `src/net/net_main.ts`].
+    `src/games/quake/menu.ts`, `maxPlayersF` in `src/net/commands.ts`].
   - Slots can't grow after start-up, so Start Game's _Max players_ is capped at
     `svs.maxclientslimit` [code: `src/ui/menu/gameoptions.ts`]. To host more
     players, open the page with `?listen=N`. Loading every page with
@@ -373,7 +373,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     back-forward cache, not only on close.
   - Data sent then may not flush.
   - So joiners rely on the data channel's `close` event. The fallback,
-    `net_messagetimeout`, defaults to 65 s [code: `src/net/net_main.ts`],
+    `net_messagetimeout`, defaults to 65 s [code: `src/net/driver.ts`],
     which is too long to wait. Neither the lobby nor the closed lobby socket
     tells joiners anything, since game traffic is peer to peer.
 

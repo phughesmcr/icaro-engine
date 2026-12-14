@@ -180,3 +180,15 @@ export function _netDriverReady(level: number): boolean {
   return level >= 0 && level < netState.netNumDrivers &&
     netDrivers[level].initialized === true;
 }
+
+/**
+ * Web-only (no C counterpart). A send that fails is a lost connection only when
+ * the driver has given up on it; a message too large fails without that.
+ */
+export function netConnectionDead(sock: NetSocket): boolean {
+  const conn = sock.driverdata;
+  if (conn == null) return true;
+  if (typeof conn !== "object") return false;
+  return ("connected" in conn && conn.connected === false) ||
+    ("error" in conn && conn.error !== undefined && conn.error !== null);
+}

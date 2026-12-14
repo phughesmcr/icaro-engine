@@ -9,7 +9,14 @@ import { assert, assertEqual, assertJson } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const net_channel = await import("../../src/net/channel.ts");
-const netMain = await import("../../src/net/net_main.ts");
+const { netConnect } = await import("../../src/net/dial.ts");
+const {
+  netInit,
+  netClose,
+  netGetMessage,
+  netSendUnreliableMessage,
+  netSendMessage,
+} = await import("../../src/net/driver.ts");
 const { netSetBrowserTransports } = await import("../../src/net/transports.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
 const diag = await import("../../src/net/diagnostics.ts");
@@ -80,7 +87,7 @@ netSetBrowserTransports({
 capture(() => {
   cmd.cbufInit();
   cmd.cmdInit();
-  netMain.netInit();
+  netInit();
 });
 
 /** A bare remote socket, as a transport leaves a new one */
@@ -191,20 +198,20 @@ Deno.test("columns carry the latest round trip, or are marked invalid", () => {
 /** Runs fn with a fresh connection through net_main */
 function withConnection(fn) {
   inbox.length = 0;
-  const sock = netMain.netConnect("ws://example.test");
+  const sock = netConnect("ws://example.test");
   try {
     fn(sock);
   } finally {
     cvar.cvarSetValue("net_fakeloss", 0);
     cvar.cvarSetValue("showpackets", 0);
     cvar.cvarSetValue("showdrop", 0);
-    capture(() => netMain.netClose(sock));
+    capture(() => netClose(sock));
   }
 }
 
 function drain(sock) {
   let got = 0;
-  while (netMain.netGetMessage(sock) > 0) got++;
+  while (netGetMessage(sock) > 0) got++;
   return got;
 }
 
@@ -249,8 +256,8 @@ Deno.test("showdrop and showpackets print QW's lines", () => {
       inbox.push({ reliable: true, sequence: 2 });
       drain(sock);
       const data = { data: new Uint8Array(8), cursize: 8 };
-      netMain.netSendUnreliableMessage(sock, data);
-      netMain.netSendMessage(sock, data);
+      netSendUnreliableMessage(sock, data);
+      netSendMessage(sock, data);
     });
     assert(lines.includes("<-- s=4(0)"), lines);
     assert(lines.includes(":Dropped 3 packets at 4"), lines);

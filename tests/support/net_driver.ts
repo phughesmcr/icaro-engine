@@ -6,7 +6,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
 
-export const netMain = await import("../../src/net/net_main.ts");
+export const netMain = await import("../../src/net/driver.ts");
 export const net = await import("../../src/net/socket.ts");
 const net_framing = await import("../../src/net/framing.ts");
 export const netFraming = await import(

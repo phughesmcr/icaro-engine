@@ -6,7 +6,7 @@ import { sysFloatTime } from "../platform/sys.ts";
 import { conPrintf } from "../console/print.ts";
 import { cbufExecute, cbufIsEmpty } from "../console/cmd.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
-import { netPoll } from "../net/net_main.ts";
+import { netPoll } from "../net/driver.ts";
 import { sv, svs } from "../server/state.ts";
 import { host_maxfps, serverprofile } from "../sim/rules_cvars.ts";
 import { ca_connected, clientHostState } from "./client_port.ts";

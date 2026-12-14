@@ -13,7 +13,7 @@ import {
   netGetMessage,
   netSendMessage,
   netSendToAll,
-} from "../net/net_main.ts";
+} from "../net/driver.ts";
 import { svDropClient } from "../server/sv_main.ts";
 import { prCloseFiles } from "../vm/builtins/files.ts";
 import { sv, svClearServer, svs } from "../server/state.ts";

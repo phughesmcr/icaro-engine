@@ -26,7 +26,7 @@ import {
   cmdExecuteString,
 } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
-import { netCanSendMessage } from "../../../src/net/net_main.ts";
+import { netCanSendMessage } from "../../../src/net/driver.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { K_DOWNARROW, K_ENTER } from "../../../src/platform/key_codes.ts";
 import { sv } from "../../../src/server/state.ts";

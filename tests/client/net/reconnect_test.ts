@@ -17,7 +17,7 @@ const { hostInitCommands } = await import(
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const net = await import("../../../src/net/socket.ts");
-const netMain = await import("../../../src/net/net_main.ts");
+const netMain = await import("../../../src/net/driver.ts");
 const net_qsocket = await import("../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
   "../../../apps/web/src/net_browser.ts"

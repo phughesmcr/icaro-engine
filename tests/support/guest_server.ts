@@ -23,7 +23,7 @@ const server = await import("../../src/server/state.ts");
 const client = await import("../../src/client/session.ts");
 const client_host = await import("../../src/host/client_port.ts");
 const net = await import("../../src/net/socket.ts");
-const net_main = await import("../../src/net/net_main.ts");
+const net_main = await import("../../src/net/driver.ts");
 const net_loop = await import("../../src/net/loopback.ts");
 
 export async function quietly(fn) {

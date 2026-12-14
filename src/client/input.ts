@@ -29,7 +29,7 @@ import { cl_forwardspeed, freelook, lookspring, lookstrafe } from "./cvars.ts";
 import { clState } from "./client_state.ts";
 import type { InputCmd } from "./csqc/input.ts";
 import { inMove } from "../platform/ports/input_port.ts";
-import { netSendUnreliableMessage } from "../net/net_main.ts";
+import { netSendUnreliableMessage } from "../net/driver.ts";
 import {
   clAckedSequences,
   clGetFrame,

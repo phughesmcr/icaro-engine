@@ -1,4 +1,4 @@
-// src/net/net_main.ts and src/net/socket.ts: the lost flag, multiplayer
+// src/net/driver.ts and src/net/socket.ts: the lost flag, multiplayer
 // availability and the
 // server list.
 // @ts-nocheck: converted from JavaScript, not typed yet
@@ -11,8 +11,11 @@ await import("../../src/render/world_surfaces.ts");
 const net = await import("../../src/net/socket.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const { netGetMessage, netSendUnreliableMessage, netSendMessage } =
-  await import("../../src/net/net_main.ts");
-const netMain = await import("../../src/net/net_main.ts");
+  await import("../../src/net/driver.ts");
+const { setNetTime, netSlistF } = await import("../../src/net/commands.ts");
+const { netInit, netPoll, netShutdown } = await import(
+  "../../src/net/driver.ts"
+);
 const { netMultiplayerAvailable } = await import("../../src/net/rooms.ts");
 const { netSetLocalDriver, netIsLocalClientSocket, netIsLocalServerSocket } =
   await import("../../src/net/transports.ts");
@@ -46,7 +49,7 @@ Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", ()
   const socket = (quiet) =>
     openSocket({
       driver: FAKE_DRIVER,
-      lastMessageTime: netMain.setNetTime() - quiet,
+      lastMessageTime: setNetTime() - quiet,
     });
   try {
     assertEqual(netGetMessage(socket(60)), 0, "60 s");
@@ -124,7 +127,7 @@ Deno.test("a dead connection flags the socket lost", () => {
   }
 });
 
-// netMultiplayerAvailable (src/net/net_main.ts) after a real netInit:
+// netMultiplayerAvailable (src/net/rooms.ts) after a real netInit:
 // the menus
 // ask it before the room list and Start Game, so a browser whose only remote
 // transport is WebRTC (rooms hosted in browsers) must count. Its own file
@@ -174,7 +177,7 @@ async function withTransports(given, fn) {
 // the case with no transports has to run first.
 Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
   await withTransports({}, async () => {
-    await quietly(() => netMain.netInit());
+    await quietly(() => netInit());
     if (netMultiplayerAvailable() !== false) {
       throw new Error("no remote transport: expected false");
     }
@@ -183,7 +186,7 @@ Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
   await withTransports(
     { RTCPeerConnection: FakeRTCPeerConnection },
     async () => {
-      await quietly(() => netMain.netInit());
+      await quietly(() => netInit());
       if (netMultiplayerAvailable() !== true) {
         throw new Error("WebRTC only: expected true");
       }
@@ -218,7 +221,7 @@ for (const name of TRANSPORTS) {
 }
 
 try {
-  netMain.netInit();
+  netInit();
 } finally {
   for (const name of TRANSPORTS) {
     if (savedTransports[name] !== undefined) {
@@ -284,7 +287,7 @@ function withStubDrivers(found0, found1, fn) {
     // leave the list before the next test schedules them again.
     for (let i = 0; i < 3; i++) {
       now += 5;
-      netMain.netPoll();
+      netPoll();
     }
     net.netDrivers[0] = saved.d0;
     net.netDrivers[1] = saved.d1;
@@ -308,7 +311,7 @@ function run(line) {
 function pollUntilDone() {
   for (let i = 0; i < 40 && netState.slistInProgress === true; i++) {
     now += 0.1;
-    netMain.netPoll();
+    netPoll();
   }
   assertEqual(netState.slistInProgress, false, "slist finished");
 }
@@ -364,7 +367,7 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
   withStubDrivers(local, remote, (s0, s1) => {
     netState.hostCacheCount = 5; // left over from an earlier search
     netState.slistLocal = false;
-    netMain.netSlistF();
+    netSlistF();
     assertEqual(netState.slistInProgress, true, "in progress");
     assertEqual(netState.hostCacheCount, 0, "cache cleared");
     assertEqual(
@@ -376,7 +379,7 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
     // A second slist while one runs does nothing.
     netState.hostCacheCount = 3;
     printed.length = 0;
-    netMain.netSlistF();
+    netSlistF();
     assertEqual(netState.hostCacheCount, 3, "running slist not restarted");
     assertEqual(printed.length, 0, "running slist prints nothing");
     netState.hostCacheCount = 0;
@@ -407,7 +410,7 @@ Deno.test("a silent slist prints nothing and searches the local driver", () => {
     null,
     (s0, s1) => {
       netState.slistSilent = true;
-      netMain.netSlistF();
+      netSlistF();
       assertEqual(netState.slistInProgress, true, "in progress");
       pollUntilDone();
       assertEqual(printed.length, 0, "silent");
@@ -431,10 +434,10 @@ Deno.test("slist asks twice, 0.75 s apart, and reads replies every 0.1 s for 1.5
     s1.driver.searchForHosts = (xmit) => {
       (xmit ? asked : read).push(now - start);
     };
-    netMain.netSlistF();
+    netSlistF();
     const FRAME = 0.01;
     for (let i = 0; i < 300; i++) {
-      netMain.netPoll();
+      netPoll();
       now += FRAME;
     }
 
@@ -454,9 +457,9 @@ Deno.test("a slist that a long frame delays still finishes, and can run again", 
   withStubDrivers(null, null, (_s0, s1) => {
     for (let i = 0; i < 2; i++) {
       s1.calls.length = 0;
-      netMain.netSlistF();
+      netSlistF();
       now += 5;
-      netMain.netPoll();
+      netPoll();
       assertEqual(netState.slistInProgress, false, "finished");
       assertEqual(
         s1.calls.map((c) => c.join()).join(" "),
@@ -494,7 +497,7 @@ Deno.test("NET_Shutdown closes the open sockets, newest first", () => {
       s1.driver.shutdown = () => closed.push("driver");
       net.netDrivers[0].initialized = false;
       for (const address of ["a", "b", "c"]) openSocket({ driver: 1, address });
-      netMain.netShutdown();
+      netShutdown();
       assertEqual(closed.join(), "c,b,a,driver", "closing order");
       assertEqual(openSockets().length, 0, "open sockets");
     });
@@ -526,7 +529,7 @@ Deno.test("NET_SetLocalDriver puts a driver in loopback's place for NET_Init and
   };
   try {
     netSetLocalDriver(local);
-    netMain.netInit();
+    netInit();
     assertEqual(net.netDrivers[0] === local, true, "driver 0");
     assertEqual(local.initialized, true, "initialized");
     assertEqual(netIsLocalClientSocket(ours), true, "client end");
@@ -537,7 +540,7 @@ Deno.test("NET_SetLocalDriver puts a driver in loopback's place for NET_Init and
     assertEqual(netIsLocalClientSocket(ours), false, "not a client");
 
     netSetLocalDriver(null);
-    netMain.netInit();
+    netInit();
     assertEqual(net.netDrivers[0].name, "Loopback", "loopback back");
     assertEqual(netIsLocalClientSocket(ours), false, "loopback's");
   } finally {

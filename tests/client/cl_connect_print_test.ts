@@ -13,7 +13,7 @@ const { hostInitCommands } = await import(
   "../../src/host/commands/register.ts"
 );
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const netMain = await import("../../src/net/net_main.ts");
+const netMain = await import("../../src/net/driver.ts");
 const { netRegisterBrowserTransports } = await import(
   "../../apps/web/src/net_browser.ts"
 );

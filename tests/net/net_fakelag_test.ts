@@ -1,4 +1,4 @@
-// net_main.ts's fake network cvars (net_fakelag, net_fakejitter, net_fakeloss,
+// net/fake_link.ts's fake network cvars (net_fakelag, net_fakejitter, net_fakeloss,
 // net_fakeseed) and the message counters net_stats prints. Its own file because
 // netInit needs a fake remote transport registered before it runs.
 // @ts-nocheck: converted from JavaScript, not typed yet
@@ -9,7 +9,16 @@ import { assert, assertEqual, assertJson } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
 const net = await import("../../src/net/socket.ts");
 const net_framing = await import("../../src/net/framing.ts");
-const netMain = await import("../../src/net/net_main.ts");
+const { netConnect } = await import("../../src/net/dial.ts");
+const {
+  netInit,
+  netClose,
+  netGetMessage,
+  netPoll,
+  netSendMessage,
+  netSendUnreliableMessage,
+  netCheckNewConnections,
+} = await import("../../src/net/driver.ts");
 const { netSetBrowserTransports } = await import("../../src/net/transports.ts");
 const net_qsocket = await import("../../src/net/socket_pool.ts");
 const { netState } = await import("../../src/net/globals.ts");
@@ -120,7 +129,7 @@ netSetBrowserTransports({
 quietly(() => {
   cmd.cbufInit();
   cmd.cmdInit();
-  netMain.netInit();
+  netInit();
 });
 
 function setFake(lag, jitter, loss, seed = 7) {
@@ -135,11 +144,11 @@ function withConnection(fn) {
   inbox.length = 0;
   outbox.length = 0;
   remoteClosed = false;
-  const sock = netMain.netConnect("ws://example.test");
+  const sock = netConnect("ws://example.test");
   try {
     fn(sock);
   } finally {
-    quietly(() => netMain.netClose(sock));
+    quietly(() => netClose(sock));
     setFake(0, 0, 0, 1);
   }
 }
@@ -148,7 +157,7 @@ function withConnection(fn) {
 function drain(sock) {
   const got = [];
   for (;;) {
-    const type = netMain.netGetMessage(sock);
+    const type = netGetMessage(sock);
     if (type !== 1 && type !== 2) return got;
     got.push({ type, id: id(net_framing.netMessage.data), time: now });
   }
@@ -169,13 +178,13 @@ function run(seed) {
     const sentAt = [];
     for (let i = 0; i < STEPS + 40; i++) {
       now = start + i * STEP;
-      netMain.netPoll();
+      netPoll();
       if (i < STEPS) {
         sentAt[i] = now;
         const reliable = i % 20 === 0;
         const data = message(i);
-        if (reliable) netMain.netSendMessage(sock, data);
-        else netMain.netSendUnreliableMessage(sock, data);
+        if (reliable) netSendMessage(sock, data);
+        else netSendUnreliableMessage(sock, data);
         inbox.push({ type: reliable ? 1 : 2, data: data.data });
       }
       for (const m of drain(sock)) {
@@ -226,10 +235,10 @@ Deno.test("the seed fixes which messages are lost and how late they are", () => 
 Deno.test("closing sends the delayed messages before the transport closes", () => {
   withConnection((sock) => {
     setFake(500, 0, 0);
-    netMain.netSendMessage(sock, message(1));
-    netMain.netSendUnreliableMessage(sock, message(2));
+    netSendMessage(sock, message(1));
+    netSendUnreliableMessage(sock, message(2));
     assertEqual(outbox.length, 0, "still queued");
-    netMain.netClose(sock);
+    netClose(sock);
     assertJson(outbox.map((m) => m.type), [1, 2, "close"], "order");
   });
 });
@@ -239,10 +248,10 @@ Deno.test("a closed connection is reported after its delayed messages", () => {
     setFake(50, 0, 0);
     inbox.push({ type: 1, data: message(3).data });
     remoteClosed = true;
-    assertEqual(netMain.netGetMessage(sock), 0, "not yet due");
+    assertEqual(netGetMessage(sock), 0, "not yet due");
     now += 0.06;
-    assertEqual(netMain.netGetMessage(sock), 1, "the message");
-    assertEqual(netMain.netGetMessage(sock), -1, "then the close");
+    assertEqual(netGetMessage(sock), 1, "the message");
+    assertEqual(netGetMessage(sock), -1, "then the close");
     assertEqual(sock.lost, true, "lost");
   });
 });
@@ -250,13 +259,13 @@ Deno.test("a closed connection is reported after its delayed messages", () => {
 Deno.test("turning the cvars off delivers what is queued, in order", () => {
   withConnection((sock) => {
     setFake(50, 0, 0);
-    netMain.netSendUnreliableMessage(sock, message(1));
+    netSendUnreliableMessage(sock, message(1));
     setFake(0, 0, 0);
-    netMain.netSendUnreliableMessage(sock, message(2));
+    netSendUnreliableMessage(sock, message(2));
     assertEqual(outbox.length, 0, "the second waits for the first");
     now += 0.06;
-    netMain.netPoll();
-    netMain.netSendUnreliableMessage(sock, message(3));
+    netPoll();
+    netSendUnreliableMessage(sock, message(3));
     assertJson(ids(outbox), [1, 2, 3], "order");
   });
 });
@@ -265,10 +274,10 @@ Deno.test("a full delay queue keeps every reliable, in order", () => {
   withConnection((sock) => {
     setFake(1000, 0, 0);
     for (let i = 0; i < 40; i++) {
-      netMain.netSendMessage(sock, message(i, net_framing.NET_MAXMESSAGE));
+      netSendMessage(sock, message(i, net_framing.NET_MAXMESSAGE));
     }
     now += 1.1;
-    netMain.netPoll();
+    netPoll();
     assertJson(ids(outbox), [...Array(40).keys()], "all, in order");
     assert(outbox.every((m) => m.size === net_framing.NET_MAXMESSAGE), "whole");
   });
@@ -307,30 +316,30 @@ Deno.test("a connection that completes later is faked too", async () => {
   outbox.length = 0;
   let sock = null;
   try {
-    sock = await netMain.netConnect("ws://example.test");
-    netMain.netSendUnreliableMessage(sock, message(1));
+    sock = await netConnect("ws://example.test");
+    netSendUnreliableMessage(sock, message(1));
     assertEqual(outbox.length, 0, "delayed");
   } finally {
     driver.connect = connect;
-    quietly(() => netMain.netClose(sock));
+    quietly(() => netClose(sock));
     setFake(0, 0, 0, 1);
   }
 });
 
 Deno.test("loopback is untouched", () => {
   setFake(500, 0, 100);
-  const client = netMain.netConnect("local");
-  const server = netMain.netCheckNewConnections();
+  const client = netConnect("local");
+  const server = netCheckNewConnections();
   try {
     const stats = { ...net.netCounts };
-    assertEqual(netMain.netSendUnreliableMessage(client, message(5)), 1, "up");
-    assertEqual(netMain.netGetMessage(server), 2, "at once");
-    netMain.netSendMessage(server, message(6));
-    assertEqual(netMain.netGetMessage(client), 1, "down, at once");
+    assertEqual(netSendUnreliableMessage(client, message(5)), 1, "up");
+    assertEqual(netGetMessage(server), 2, "at once");
+    netSendMessage(server, message(6));
+    assertEqual(netGetMessage(client), 1, "down, at once");
     assertJson(net.netCounts, stats, "loopback isn't counted");
   } finally {
-    netMain.netClose(client);
-    netMain.netClose(server);
+    netClose(client);
+    netClose(server);
     setFake(0, 0, 0, 1);
   }
 });
@@ -344,13 +353,13 @@ Deno.test("a server's sockets are untouched", () => {
   outbox.length = 0;
   let guest = null;
   try {
-    guest = netMain.netCheckNewConnections();
-    netMain.netSendUnreliableMessage(guest, message(9));
+    guest = netCheckNewConnections();
+    netSendUnreliableMessage(guest, message(9));
     assertJson(ids(outbox), [9], "sent at once");
     inbox.push({ type: 2, data: message(10).data });
-    assertEqual(netMain.netGetMessage(guest), 2, "received at once");
+    assertEqual(netGetMessage(guest), 2, "received at once");
   } finally {
-    netMain.netClose(guest);
+    netClose(guest);
     netState.listening = listening;
     setFake(0, 0, 0, 1);
   }
@@ -359,14 +368,14 @@ Deno.test("a server's sockets are untouched", () => {
 Deno.test("net_stats counts a remote connection's messages and fake drops", () => {
   const before = { ...net.netCounts };
   withConnection((sock) => {
-    netMain.netSendMessage(sock, message(1));
-    netMain.netSendUnreliableMessage(sock, message(2));
+    netSendMessage(sock, message(1));
+    netSendUnreliableMessage(sock, message(2));
     inbox.push({ type: 1, data: message(3).data });
     inbox.push({ type: 2, data: message(4).data });
     assertEqual(drain(sock).length, 2, "received");
 
     setFake(0, 0, 100);
-    netMain.netSendUnreliableMessage(sock, message(5));
+    netSendUnreliableMessage(sock, message(5));
     inbox.push({ type: 2, data: message(6).data });
     assertEqual(drain(sock).length, 0, "lost");
   });

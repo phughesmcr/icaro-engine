@@ -25,7 +25,7 @@ import {
 } from "../../src/client/predict/cl_pred.ts";
 import { ca_connected } from "../../src/host/client_port.ts";
 import { netCounts } from "../../src/net/socket.ts";
-import { netSendUnreliableMessage } from "../../src/net/net_main.ts";
+import { netSendUnreliableMessage } from "../../src/net/driver.ts";
 import { msgWriteByte } from "../../src/net/msg_io.ts";
 import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
 import { clc_move } from "../../src/net/protocol/protocol_defs.ts";

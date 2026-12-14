@@ -6,8 +6,9 @@ transports, rooms and prediction are on [netplay](netplay.md).
 
 ## In the code
 
-- `src/net/`: `net_main.ts` (drivers, sockets, `slist`), `transports.ts` (the registered
-  transports), `rooms.ts` (lobby servers and rooms), `loopback.ts` and `msg*.ts`; `protocol/protocol_defs.ts`, which `src/games/shared/protocol.ts`
+- `src/net/`: `driver.ts` (send, receive, init, poll), `dial.ts` (connecting),
+  `commands.ts` (console commands, `slist`), `fake_link.ts` (fake network
+  conditions), `transports.ts` (the registered transports), `rooms.ts` (lobby servers and rooms), `loopback.ts` and `msg*.ts`; `protocol/protocol_defs.ts`, which `src/games/shared/protocol.ts`
   re-exports for games.
 - `src/client/net/`: `cl_parse.ts` (one reader per protocol), `fte.ts`
   (FTE extensions) and `demo.ts`.

@@ -1,7 +1,7 @@
 // Origin: WinQuake/net_main.c
 // netNewQSocket and netFreeQSocket, which the drivers call. Split out of
-// net_main.ts so loopback.ts can call them without
-// importing net_main.ts (net_main.ts imports loopback.ts to fill the loopback
+// the driver layer so loopback.ts can call them without
+// importing driver.ts (driver.ts imports loopback.ts to fill the loopback
 // driver's table).
 
 import { sysError } from "../platform/sys.ts";
