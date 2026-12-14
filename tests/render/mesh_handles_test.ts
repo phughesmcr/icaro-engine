@@ -42,12 +42,7 @@ const hdr0 = header();
 // The renderer's module cycle, in its safe order (mesh_test.ts)
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
-const { aliasTable, drawAlias, setupFrame } = await import(
-  "../support/alias_row.ts"
-);
-const { LerpData, newInstanceTable } = await import(
-  "../../src/render/frontend/instances.ts"
-);
+const { drawAlias } = await import("../support/alias_row.ts");
 const { threeResources } = await import("../../src/render/model_upload.ts");
 await import("../support/model_bind.ts");
 

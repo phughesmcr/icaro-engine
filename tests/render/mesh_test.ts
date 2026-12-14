@@ -7,12 +7,7 @@ import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
-const { aliasTable, drawAlias, setupFrame } = await import(
-  "../support/alias_row.ts"
-);
-const { LerpData, newInstanceTable } = await import(
-  "../../src/render/frontend/instances.ts"
-);
+const { drawAlias } = await import("../support/alias_row.ts");
 const gl_materials = await import("../../src/render/materials.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { glAliasLight, rGunFovScale } = await import(
