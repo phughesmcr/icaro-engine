@@ -1,6 +1,7 @@
 // Origin: Icaro
-// The 2D calls CSQC's builtins draw with (ui/draw.ts, ui/draw2d.ts). client/
-// may not import ui/, so src/wire/client_calls.ts fills this record.
+// The 2D calls CSQC's builtins draw with (ui/canvas.ts, ui/text.ts, ui/pics.ts,
+// ui/primitives.ts, ui/draw2d.ts). client/ may not import ui/, so
+// src/wire/client_calls.ts fills this record.
 
 import type {
   drawGetCanvasScale,
