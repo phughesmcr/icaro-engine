@@ -399,8 +399,8 @@ same files.
 halves inside one function, and `server/` may not import `host/`:
 
 - **4b, behaviour.** The mixed handlers (stage 3 lists them under
-  "Realm of each command module"; `client`, `level` and `save` are tagged
-  server and still hold page halves) are divided where they are. While the
+  "Realm of each command module"; `client`, `level` and `save` were
+  tagged server and still held page halves) are divided where they are. While the
   in-thread server exists, the page runs both realms, so its handler calls the
   page half and reaches the server half through a record compose fills; each
   name is still registered once. Left for 4c or PR 11: the page half of `load`
