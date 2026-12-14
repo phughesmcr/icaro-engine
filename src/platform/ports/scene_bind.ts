@@ -5,9 +5,7 @@
 // tools that load renderer modules without a client keep the same early
 // returns. Three-free, so the renderer modules can share it without a cycle.
 
-import type { Model } from "../../sim/model/types.ts";
 import type {
-  DebugEdict,
   DebugServerView,
   RenderFrame,
   RenderWorld,
@@ -44,42 +42,4 @@ export function rBindScene(
 /** RenderSession.setDebugServer. */
 export function rSetDebugServer(view: DebugServerView | null): void {
   rBound.rDebugserver = view;
-}
-
-/** What sv_main.ts provides: its live server objects and svFatPVS. */
-export interface DebugServerHooks {
-  getSv: () => {
-    active: boolean;
-    numEdicts: number;
-    edicts: DebugEdict[] | null;
-    models: (Model | null | undefined)[];
-  };
-  getSvPlayer: () => DebugEdict | null;
-  svFatPVS: (org: Float32Array) => Uint8Array;
-}
-
-/**
- * Registers the local server for r_showbboxes (debug_view.ts) as a
- * DebugServerView (docs/design/engine-interfaces.md 2.2): the renderer sees the
- * server only through it. The wiring calls this (src/wire/server.ts). Edicts are
- * the server's own objects, not wrappers, so the view allocates nothing.
- */
-export function rSetDebugServerHooks(hooks: DebugServerHooks): void {
-  const { getSv, getSvPlayer, svFatPVS } = hooks;
-  const view: DebugServerView = {
-    active: () => {
-      const sv = getSv();
-      return sv.active === true && sv.edicts !== null;
-    },
-    numEdicts: () => getSv().numEdicts,
-    edict: (n: number) => (getSv().edicts as DebugEdict[])[n],
-    player: () => getSvPlayer(),
-    model: (index: number) => {
-      const models = getSv().models;
-      const m = index >= 0 && index < models.length ? models[index] : null;
-      return m !== null && m !== undefined ? m : null;
-    },
-    fatPVS: (org: Float32Array) => svFatPVS(org),
-  };
-  rSetDebugServer(view);
 }

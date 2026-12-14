@@ -27,7 +27,7 @@ and host-hidden ports and the userdata and music drivers are installed there
 ports of `in_web` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
 and the headless host), and the room server's `-condebug` log by
 `composeRoomConsoleLog`. `wireServerPorts` also gives the model cache its
-loaders and `r_showbboxes` its view of the server, and fills the records
+loaders and fills the records
 (`progsDeps`, `edictDeps` and the like, each owned by the module that reads it)
 for the calls the VM and server modules make up into the host and the
 builtins. The same records hold the server's `sv` and `svs` for the code that
@@ -40,8 +40,8 @@ the client program's context-restored hook. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
 host those of `in_web`, `touch`, `video` and `webxr`. The page's `compose.ts`
-also registers the renderer's context-restored hooks, the XR HUD and the menu
-pages behind `?cfg.`. The fatal error display is still installed at import, by
+also registers the renderer's context-restored hooks, the XR HUD, the menu
+pages behind `?cfg.` and `r_showbboxes`' view of the local server. The fatal error display is still installed at import, by
 `apps/web/src/error_display_install.ts`, which `main.ts` imports first.
 
 The page installs the ports and drivers as the engine chunk loads
@@ -156,8 +156,6 @@ updates the adapter first. The deeper pass on Three.js is a
 - The renderer still hangs its Three.js objects on underscore fields of
   entities, where [engine-interfaces](../design/engine-interfaces.md) planned
   one `rdata` slot for them.
-- The debug views still get the local server through `rSetDebugServerHooks`,
-  which `sv_main.ts` calls, instead of through `setDebugServer`.
 - `sv`, `cl` and the active `qcvm` are module globals: one world per process.
 - The browser, headless host and dedicated server each build their own pak
   mount list.
