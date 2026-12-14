@@ -460,6 +460,15 @@ halves inside one function, and `server/` may not import `host/`:
   synthetic server), `parse/stufftext`, `console_commands`, `headless_client`,
   `headless_game_dirs`, `icaro_game` (and PR 7, for the agent), and
   `stub_client_game`, whose stub server half the Worker can't load.
+- **10, on the dev entry, as built.** `console_commands`, `parse/stufftext`
+  and `csqc/program` run their server in the Worker with PR 8's dev entry
+  (`apps/headless/dev/server_worker_entry.ts`): its `eval` reads and writes
+  the server's state (the player's movetype, origin and items, a client's
+  command, the client's message, `sv.csprogs*`) and adds the virtual
+  csprogs.dat to the Worker's search path. Waits for a forwarded command end
+  on its reply, or on a `ping`'s; `stufftext` waits on a marker stat sent
+  after its lines. `csqc/program`'s synthetic server (`withE2eServer`) stays
+  on the page.
 
 ### `host_serverworker`
 
