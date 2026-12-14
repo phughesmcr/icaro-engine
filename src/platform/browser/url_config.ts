@@ -330,9 +330,11 @@ export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
 for (const name of Object.keys(OWN_CVARS)) {
   URLCFG_CVARS[name] = Object.freeze({ ...OWN_CVARS[name] });
 }
-urlCfgOnMenuPages((pages) => {
+/** Adds the menu pages' cvars to the ones a link may set (URLCFG_CVARS). */
+export function urlCfgAddMenuCvars(pages: readonly URLCfgMenuPage[]): void {
   urlCfgPopulateMenuCvars(URLCFG_CVARS, pages);
-});
+}
+urlCfgOnMenuPages(urlCfgAddMenuCvars);
 
 /**
  * Parses one ?cfg. value for a cvar. Returns { value } (the string to give

@@ -160,7 +160,10 @@ function upload(
   attribute.needsUpdate = true;
 }
 
-vidRegisterContextRestoredHook(() => {
+/** Drops the materials, whose GPU textures went with the context. */
+export function rScenePolyContextRestored(): void {
   materials.clear();
   materialTextures.clear();
-});
+}
+
+vidRegisterContextRestoredHook(rScenePolyContextRestored);

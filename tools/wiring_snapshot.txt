@@ -159,10 +159,10 @@ vidContextLoss.init: platform/browser/context_loss#glContextLossInit
 vidContextLoss.isLost: platform/browser/context_loss#glContextLost
 vidContextRestoredHooks.0: client/csqc/info#csqcRendererRestarted
 vidContextRestoredHooks.1: render/post_process#rPostprocessContextRestored
-vidContextRestoredHooks.2: inline 94985e4a
+vidContextRestoredHooks.2: render/gamma#rGammaContextRestored
 vidContextRestoredHooks.3: render/lightmap#rLightmapsContextRestored
-vidContextRestoredHooks.4: inline 7b6f294f
-vidContextRestoredHooks.5: inline 496581e2
+vidContextRestoredHooks.4: render/draw2d_pass#rDraw2DContextRestored
+vidContextRestoredHooks.5: render/scene_poly_draw#rScenePolyContextRestored
 vidXR.isXRActive: platform/browser/webxr#isXRActive
 vidXR.getXRRig: platform/browser/webxr#getXRRig
 vidXR.xrGetControllerWorldPose: platform/browser/webxr#xrGetControllerWorldPose
@@ -173,7 +173,7 @@ vidXR.xrRenderHUD: platform/browser/webxr#xrRenderHUD
 vidXR.xrResetHeadOrigin: platform/browser/webxr#xrResetHeadOrigin
 vidXR.xrSetCamera: platform/browser/webxr#xrSetCamera
 vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
-vidXRHudGetter: inline 4556c2c2
+vidXRHudGetter: render/draw2d_pass#rDraw2DXRHud
 rBound.rFrame: client/frame#clFrame
 rBound.rWorld: client/frame#clWorld
 rBound.rDebugserver.active: inline c1ea5127
@@ -211,7 +211,7 @@ urlMenuPages.8.title: "Developer"
 urlMenuPages.8.note: "Test tools. Some can look like bugs."
 urlMenuPages.8.when: "local"
 urlMenuPages.8.items: inline
-urlMenuPageListeners.0: inline ce4b384f
+urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
 ## worker (apps/web/src/server_worker.ts)
 inWebPort.keyEvent: default
 inWebPort.keyClearStates: default
@@ -766,7 +766,7 @@ modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
 comHostError: server/host_frame#hostError
 urlMenuPages: default
-urlMenuPageListeners.0: inline ce4b384f
+urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
 ## netplay (tools/netplay/client_child.ts)
 inWebPort.keyEvent: console/keys/keys#keyEvent
 inWebPort.keyClearStates: console/keys/keys#keyClearStates
@@ -972,7 +972,7 @@ urlMenuPages.8.title: "Developer"
 urlMenuPages.8.note: "Test tools. Some can look like bugs."
 urlMenuPages.8.when: "local"
 urlMenuPages.8.items: inline
-urlMenuPageListeners.0: inline ce4b384f
+urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
 ## main (apps/web/src/main.ts)
 inWebPort.keyEvent: default
 inWebPort.keyClearStates: default
@@ -1148,7 +1148,7 @@ modelLoaders: empty
 sysErrorDisplay: platform/browser/error_display#sysBrowserErrorDisplay
 comHostError: default
 urlMenuPages: default
-urlMenuPageListeners.0: inline ce4b384f
+urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
 ## intro (apps/web/src/intro.ts)
 inWebPort.keyEvent: default
 inWebPort.keyClearStates: default
@@ -1324,4 +1324,4 @@ modelLoaders: empty
 sysErrorDisplay: default
 comHostError: default
 urlMenuPages: default
-urlMenuPageListeners.0: inline ce4b384f
+urlMenuPageListeners.0: platform/browser/url_config#urlCfgAddMenuCvars
