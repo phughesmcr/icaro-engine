@@ -297,6 +297,7 @@ export async function vidInit(
 async function vidCreateRenderer(
   target: HTMLCanvasElement,
   useWebGL: boolean,
+  device?: GPUDevice,
 ): Promise<RendererLike> {
   // Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is
   // unavailable or ?renderer=webgl is requested). Port boundary: RendererLike
@@ -310,6 +311,7 @@ async function vidCreateRenderer(
     stencil: false,
     powerPreference: "high-performance",
     forceWebGL: useWebGL,
+    device, // undefined: three asks for one
   });
   await renderer.init();
   // Web-only: keeps ANGLE on Metal from emulating GL's last-vertex rule for
@@ -351,11 +353,37 @@ export async function vidRecreateRenderer(
   useWebGL: boolean,
 ): Promise<RendererLike> {
   if (canvas === null) throw new Error("no canvas");
-  vidState.renderer = await createRenderer(canvas, useWebGL);
+  const device = useWebGL ? undefined : await vidRequestDevice();
+  vidState.renderer = await createRenderer(canvas, useWebGL, device);
   return vidState.renderer;
 }
 
 let createRenderer = vidCreateRenderer;
+
+// Right after a loss the browser may have no adapter yet
+const ADAPTER_RETRY_MS = 1000;
+
+// A device for a replaced renderer, asked for here and not by three: with no
+// adapter, three falls back to its WebGL2 backend, which throws on a canvas
+// that held a WebGPU context and leaves a listener on it
+async function vidRequestDevice(): Promise<GPUDevice> {
+  // as three asks; featureLevel isn't in the declared options yet
+  const options = {
+    powerPreference: "high-performance" as const,
+    featureLevel: "compatibility",
+  };
+  const request = () => navigator.gpu.requestAdapter(options);
+  let adapter = await request();
+  if (adapter === null) {
+    await new Promise((done) => setTimeout(done, ADAPTER_RETRY_MS));
+    adapter = await request();
+  }
+  if (adapter === null) throw new Error("no WebGPU adapter");
+  // every feature it has, as three asks
+  return await adapter.requestDevice({
+    requiredFeatures: [...adapter.features] as GPUFeatureName[],
+  });
+}
 
 /** Tests only: the canvas and renderer factory vidRecreateRenderer uses. */
 export function vidSetTestCanvas(
