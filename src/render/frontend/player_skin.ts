@@ -14,9 +14,11 @@
 // from the contract's "a handle per player"). New colours rebuild each one
 // into the same handle, with replaceTexture, the next time it's drawn.
 //
-// Deviation from id: the skin is made with createTexture, which samples as a
-// model's own skin does (gl_texturemode, repeat), not with its own fixed
-// linear filter and clamp (QuakeSpasm's TexMgr does the same).
+// The skin is made with createTexture, so it samples as gl_rmisc.c's does:
+// gl_filter_max (gl_texturemode) both ways, repeat, as the model's own skin.
+// The three.js skin it replaces had a fixed linear filter and clamp, which
+// blurred a coloured player beside an uncoloured one under the default
+// GL_NEAREST_MIPMAP_LINEAR.
 
 import type {
   SceneResources,
