@@ -19,7 +19,7 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
-import { sv, svs } from "../../../src/host/server_defs.ts";
+import { sv, svs } from "../../../src/server/state.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.js";

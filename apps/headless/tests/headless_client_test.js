@@ -12,7 +12,7 @@ import {
 import { fixedGame } from "../../../src/games/client_registry.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
-import { sv, svs } from "../../../src/host/server_defs.ts";
+import { sv, svs } from "../../../src/server/state.ts";
 import { cbufAddText, cmdExists } from "../../../src/console/cmd.ts";
 import { key_game } from "../../../src/platform/key_codes.ts";
 import { IT_QUAD, STAT_HEALTH } from "../../../src/games/quake/constants.ts";

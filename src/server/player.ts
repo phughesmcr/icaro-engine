@@ -109,7 +109,7 @@ import {
   prSetTempString,
 } from "../vm/progs.ts";
 import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
-import type { Client } from "../host/server_defs.ts";
+import type { Client } from "./state.ts";
 import { svClientPrintf } from "./messages.ts";
 import {
   CSDOWNLOAD_NONE,
@@ -119,7 +119,7 @@ import {
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
   svs,
-} from "../host/server_defs.ts";
+} from "./state.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,
@@ -619,7 +619,7 @@ export function svClientThink(client: Client): void {
 }
 
 /**
- * The move flood limit (server_defs.ts SV_MOVE_FLOOD_RATE): takes one move from the
+ * The move flood limit (server/state.ts SV_MOVE_FLOOD_RATE): takes one move from the
  * client's bucket at `now`, or returns false if it is empty. Not in C.
  */
 export function svMoveAllowed(client: Client, now: number): boolean {

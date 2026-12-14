@@ -5,7 +5,7 @@
 
 import { cl } from "../../../src/client/session.ts";
 import { MAX_EDICTS } from "../../../src/sim/engine_defs.ts";
-import { deathmatch, skill } from "../../../src/host/server_defs.ts";
+import { deathmatch, skill } from "../../../src/sim/rules_cvars.ts";
 import { navBuild, type NavGraph } from "./walk_grid.ts";
 import { agentPushEvent, agentStore } from "./types.ts";
 

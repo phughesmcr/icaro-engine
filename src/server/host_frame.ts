@@ -79,18 +79,15 @@ import {
 import { svRunClients } from "./player.ts";
 import { svPhysics } from "./sv_phys.ts";
 import { prCloseFiles } from "../vm/builtins/files.ts";
+import { Client, sv, svClearServer, svs } from "./state.ts";
 import {
-  Client,
   coop,
   deathmatch,
   fraglimit,
   skill,
-  sv,
-  svClearServer,
-  svs,
   teamplay,
   timelimit,
-} from "../host/server_defs.ts";
+} from "../sim/rules_cvars.ts";
 import {
   FL_GODMODE,
   FL_NOTARGET,

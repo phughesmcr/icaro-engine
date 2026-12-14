@@ -8,7 +8,7 @@ import {
   vectorAdd,
   vectorCopy,
 } from "../sim/mathlib.ts";
-import { sv } from "../host/server_defs.ts";
+import { sv } from "./state.ts";
 import {
   FL_FLY,
   FL_ONGROUND,

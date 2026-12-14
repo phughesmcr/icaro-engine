@@ -144,8 +144,8 @@ import {
   svCustomstats,
   svMulticastBuffer,
   svs,
-  teamplay,
-} from "../../host/server_defs.ts";
+} from "../state.ts";
+import { teamplay } from "../../sim/rules_cvars.ts";
 import {
   DAMAGE_AIM,
   FL_FLY,
@@ -1354,7 +1354,7 @@ const MSG_BROADCAST = 0; // unreliable to all
 const MSG_ONE = 1; // reliable to one (msg_entity)
 const MSG_ALL = 2; // reliable to all
 const MSG_INIT = 3; // write to the init string
-/** What `multicast` sends (server_defs.ts svMulticastBuffer) */
+/** What `multicast` sends (server/state.ts svMulticastBuffer) */
 const MSG_MULTICAST = 4;
 /** What SendEntity writes: the bytes of one CSQC entity update (csqc.ts) */
 const MSG_ENTITY = 5;
@@ -1804,7 +1804,7 @@ function pfInfokeyf(): void {
   prSetGlobalFloat(OFS_RETURN, Number.isNaN(f) ? 0 : f);
 }
 
-// The registrations live in server_defs.ts, where svWriteStats reads them.
+// The registrations live in server/state.ts, where svWriteStats reads them.
 
 /** @see Ironwail Quake/pr_cmds.c PR_CustomStat */
 function prCustomStat(idx: number, type: number): CustomStat | null {

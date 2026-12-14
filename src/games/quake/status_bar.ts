@@ -5,7 +5,7 @@
 // share is status_bar_common.ts.
 
 import { cmdAddCommand, cmdArgv } from "../../console/cmd.ts";
-import { skill, teamplay } from "../../host/server_defs.ts";
+import { skill, teamplay } from "../../sim/rules_cvars.ts";
 import {
   drawGetAlpha,
   drawGetCanvasScale,

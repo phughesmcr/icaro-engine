@@ -15,7 +15,7 @@ import {
 import { quakeTempEntities } from "../../src/games/shared/temp_entities.ts";
 import { qcServices } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/client/session.ts";
-import { sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
 import { hostTiming } from "../../src/host/host_state.ts";
 import { clState } from "../../src/client/client_state.ts";
 
@@ -53,7 +53,7 @@ export function TC_Set(obj, fields) {
 const saved = [];
 
 /**
- * Sets fields of client.ts's cl and cls, server_defs.ts's sv and hostTiming
+ * Sets fields of client.ts's cl and cls, server/state.ts's sv and hostTiming
  * (`{ cl: {...}, cls: {...}, sv: {...}, hostTiming: {...} }`), as the
  * removed setters' cl, cls, sv and realtime_get members did, until
  * TC_RestoreState.

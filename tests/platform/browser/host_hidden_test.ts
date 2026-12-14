@@ -34,7 +34,7 @@ import {
 import { noClientPorts, wireServerPorts } from "../../../src/wire/server.ts";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
-import { svs } from "../../../src/host/server_defs.ts";
+import { svs } from "../../../src/server/state.ts";
 import {
   wakeLockIsHeldFor,
   wakeLockSetPlatform,

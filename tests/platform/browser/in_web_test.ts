@@ -2274,7 +2274,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   const { ca_connected } = await import(
     "../../../src/host/client_port.ts"
   );
-  const { sv, svs } = await import("../../../src/host/server_defs.ts");
+  const { sv, svs } = await import("../../../src/server/state.ts");
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;

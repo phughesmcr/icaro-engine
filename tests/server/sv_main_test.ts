@@ -46,7 +46,7 @@ import {
   svc_sound,
   svc_stufftext,
 } from "../../src/games/shared/protocol.ts";
-import { Client, sv, svs } from "../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../src/server/state.ts";
 import { rBound } from "../../src/render/bound.ts";
 import { netState } from "../../src/net/globals.ts";
 import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";

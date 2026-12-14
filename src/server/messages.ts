@@ -30,8 +30,8 @@ import {
   svc_print,
   svc_sound,
 } from "../net/protocol/protocol_defs.ts";
-import { sv, svs } from "../host/server_defs.ts";
-import type { Client } from "../host/server_defs.ts";
+import { sv, svs } from "./state.ts";
+import type { Client } from "./state.ts";
 
 // EVENT MESSAGES
 

@@ -23,7 +23,7 @@ import {
   clGetIncomingSequence,
   clSimorg,
 } from "../../src/client/predict/cl_pred.ts";
-import { sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

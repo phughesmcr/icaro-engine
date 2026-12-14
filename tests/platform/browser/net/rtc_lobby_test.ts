@@ -18,7 +18,7 @@ const { netRegisterBrowserTransports } = await import(
 netRegisterBrowserTransports();
 const net = await import("../../../../src/net/socket.ts");
 const { netState } = await import("../../../../src/net/globals.ts");
-const { sv, svs } = await import("../../../../src/host/server_defs.ts");
+const { sv, svs } = await import("../../../../src/server/state.ts");
 const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
   "../../../../src/console/cvar.ts"
 );

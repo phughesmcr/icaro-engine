@@ -24,7 +24,7 @@ import {
   skill,
   teamplay,
   timelimit,
-} from "../../host/server_defs.ts";
+} from "../../sim/rules_cvars.ts";
 
 /** The options roomApplyGameOptions applies, in order */
 const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [

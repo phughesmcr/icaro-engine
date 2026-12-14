@@ -11,13 +11,11 @@ await import("../support/server_calls.ts");
 await import("../../src/render/world_surfaces.ts");
 const common = await import("../../src/console/args.ts");
 const host = await import("../../src/server/host_frame.ts");
-const server = await import("../../src/host/server_defs.ts");
+const server = await import("../../src/sim/rules_cvars.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const net = await import("../../src/net/socket.ts");
 const { netState } = await import("../../src/net/globals.ts");
-const { svs, sv, Client } = await import(
-  "../../src/host/server_defs.ts"
-);
+const { svs, sv, Client } = await import("../../src/server/state.ts");
 const { svc_disconnect } = await import(
   "../../src/games/shared/protocol.ts"
 );

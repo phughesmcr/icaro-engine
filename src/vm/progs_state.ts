@@ -62,7 +62,7 @@ interface PrStack {
 
 /**
  * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The
- * server VM's stay in Server (server_defs.ts), which has these fields.
+ * server VM's stay in Server (server/state.ts), which has these fields.
  */
 export interface EdictTable {
   /** null in Server until a map loads; prEdicts (progs.ts) checks */

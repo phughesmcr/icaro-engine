@@ -59,15 +59,13 @@ import {
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
+import { Client, sv, svs } from "../../src/server/state.ts";
 import {
-  Client,
   coop,
   deathmatch,
   skill,
-  sv,
-  svs,
   teamplay,
-} from "../../src/host/server_defs.ts";
+} from "../../src/sim/rules_cvars.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { netInit } from "../../src/net/net_main.ts";

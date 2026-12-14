@@ -34,7 +34,7 @@ import { K_F11, K_F12 } from "../../../src/platform/key_codes.ts";
 import { keybindings } from "../../../src/console/keys/tables.ts";
 import { inAttack } from "../../../src/client/input.ts";
 import { fogGetState } from "../../../src/render/frontend/fog.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { cmdState, srcCommand } from "../../../src/console/cmd_state.ts";

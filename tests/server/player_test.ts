@@ -3,7 +3,7 @@
 
 import { assert, assertNear } from "../support/assert.ts";
 import { openSocket } from "../support/net_sockets.ts";
-import { Client } from "../../src/host/server_defs.ts";
+import { Client } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_NOCLIP,
@@ -21,7 +21,7 @@ import {
 import {
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
-} from "../../src/host/server_defs.ts";
+} from "../../src/server/state.ts";
 import { CLIENT_OK } from "../../src/platform/trust.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
@@ -588,7 +588,7 @@ async function startMapClient(address) {
     "../../src/net/framing.ts"
   );
   const common = await import("../../src/net/sizebuf.ts");
-  const { svs } = await import("../../src/host/server_defs.ts");
+  const { svs } = await import("../../src/server/state.ts");
   const { svConnectClient } = await import(
     "../../src/server/sv_main.ts"
   );
@@ -643,7 +643,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const msgIo = await import("../../src/net/msg_io.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
   const { cmdClientNames } = await import("../../src/console/cmd.ts");
-  const { sv } = await import("../../src/host/server_defs.ts");
+  const { sv } = await import("../../src/server/state.ts");
   const { svRunClients } = await import("../../src/server/player.ts");
   const { msgState } = await import("../../src/net/msg_state.ts");
 
@@ -835,7 +835,7 @@ function runMove(msec, forwardmove = 400) {
  */
 async function onStartMap(address, fn) {
   const map = await startMapClient(address);
-  const server = await import("../../src/host/server_defs.ts");
+  const server = await import("../../src/server/state.ts");
   const user = await import("../../src/server/player.ts");
   const phys = await import("../../src/server/sv_phys.ts");
   const frametime = hostTiming.hostFrametime;
@@ -857,6 +857,7 @@ async function onStartMap(address, fn) {
     assert((ent.v.flags & FL_ONGROUND) !== 0, "not on the floor");
     await fn(map.client, map.queue, {
       ...server,
+      ...await import("../../src/sim/rules_cvars.ts"),
       ...await import("../../src/sim/edict_constants.ts"),
       ...user,
       ...phys,
@@ -1126,7 +1127,7 @@ Deno.test("svRequestCsprogs: only the program the server spawned with is sent, a
     "../../src/server/player.ts"
   );
   const { Client, CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE, sv } = await import(
-    "../../src/host/server_defs.ts"
+    "../../src/server/state.ts"
   );
   const saved = [sv.csprogsData, sv.csprogsHash, sv.csprogsSize];
   try {

@@ -43,12 +43,7 @@ import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
 import { prProfile } from "../../src/vm/progs.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
-import {
-  Client,
-  sv,
-  svCsqcEntityBuffer,
-  svs,
-} from "../../src/host/server_defs.ts";
+import { Client, sv, svCsqcEntityBuffer, svs } from "../../src/server/state.ts";
 import {
   PVSF_IGNOREPVS,
   PVSF_NOREMOVE,

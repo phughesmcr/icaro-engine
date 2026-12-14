@@ -35,8 +35,8 @@ import {
   prInitBuiltins,
   prInitProgsBuiltins,
 } from "../../../src/server/builtins/pr_cmds.ts";
-import { svCustomstats } from "../../../src/host/server_defs.ts";
-import * as server from "../../../src/host/server_defs.ts";
+import { svCustomstats } from "../../../src/server/state.ts";
+import * as server from "../../../src/server/state.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,

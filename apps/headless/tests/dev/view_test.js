@@ -134,7 +134,7 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
 
     // a guest, as a hosted room has: active, and not on the loopback socket
     await b.eval(async (load) => {
-      const { svs } = await load("src/host/server_defs.ts");
+      const { svs } = await load("src/server/state.ts");
       svs.clients[1] ??= { ...svs.clients[0] };
       svs.clients[1].active = true;
       svs.clients[1].netconnection = null;

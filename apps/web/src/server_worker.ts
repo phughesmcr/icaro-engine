@@ -66,7 +66,7 @@ import { msgWriteByte, msgWriteString } from "../../../src/net/msg_io.ts";
 import { svc_print } from "../../../src/net/protocol/protocol_defs.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { netSetLocalDriver } from "../../../src/net/net_main.ts";
-import { sv, svs } from "../../../src/host/server_defs.ts";
+import { sv, svs } from "../../../src/server/state.ts";
 import { svSetSpawnNotice } from "../../../src/server/sv_main.ts";
 import {
   createMsgPortDriver,

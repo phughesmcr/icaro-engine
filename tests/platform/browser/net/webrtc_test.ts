@@ -21,7 +21,7 @@ const { netRegisterBrowserTransports } = await import(
 netRegisterBrowserTransports();
 const net_framing = await import("../../../../src/net/framing.ts");
 const { netState } = await import("../../../../src/net/globals.ts");
-const { svs } = await import("../../../../src/host/server_defs.ts");
+const { svs } = await import("../../../../src/server/state.ts");
 const { svc_disconnect, clc_disconnect } = await import(
   "../../../../src/games/shared/protocol.ts"
 );

@@ -135,7 +135,7 @@ async function unconfirmedLobby() {
 async function hostRoom(map: string) {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
-  const { svs } = await import(src + "host/server_defs.ts");
+  const { svs } = await import(src + "server/state.ts");
   const net = await import(src + "net/net_main.ts");
   if (net.netCanHostInBrowser() !== true) {
     throw new Error("this page can't host a room");
@@ -383,7 +383,7 @@ async function selectedPair() {
 async function hostSample() {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
-  const { sv } = await import(src + "host/server_defs.ts");
+  const { sv } = await import(src + "server/state.ts");
   const { cl } = await import(src + "client/session.ts");
   const { STAT_HEALTH } = await import(src + "sim/engine_defs.ts");
   return {

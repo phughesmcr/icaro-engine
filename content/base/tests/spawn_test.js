@@ -19,7 +19,7 @@ import { prEdictToProg, prGetString } from "../../../src/vm/progs.ts";
 import { edNewString } from "../../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
-import { Client, sv, svs } from "../../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../../src/server/state.ts";
 import { svLinkEdict } from "../../../src/server/world.ts";
 import { svPhysics } from "../../../src/server/sv_phys.ts";
 import { svClientThink } from "../../../src/server/player.ts";

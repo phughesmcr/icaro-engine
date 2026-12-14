@@ -21,7 +21,7 @@ import {
   key_menu,
   key_message,
 } from "../../../src/platform/key_codes.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
 import { svRecursiveHullCheck } from "../../../src/server/world.ts";

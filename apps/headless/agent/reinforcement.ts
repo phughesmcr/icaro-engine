@@ -25,7 +25,7 @@ import {
 } from "../../../src/sim/engine_defs.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
 import { clClampPitch } from "../../../src/client/input.ts";

@@ -10,6 +10,6 @@ wireServerCalls();
 
 // wireServerPorts gives the net its sv and svs, with the rest of netPort
 const { netPort } = await import("../../src/net/framing.ts");
-const { sv, svs } = await import("../../src/host/server_defs.ts");
+const { sv, svs } = await import("../../src/server/state.ts");
 netPort.sv = sv;
 netPort.svs = svs;

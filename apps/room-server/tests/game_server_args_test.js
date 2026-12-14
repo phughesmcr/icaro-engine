@@ -307,7 +307,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
   const { roomApplyGameOptions: applyGameOptions } = await import(
     "../../../src/games/shared/room_rules.ts"
   );
-  const server = await import("../../../src/host/server_defs.ts");
+  const server = await import("../../../src/sim/rules_cvars.ts");
   const cvar = await import("../../../src/console/cvar.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 

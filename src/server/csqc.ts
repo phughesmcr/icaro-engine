@@ -55,12 +55,7 @@ import {
   prSetGlobalInt,
 } from "../vm/progs.ts";
 import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
-import {
-  type Client,
-  sv,
-  svCsqcEntityBuffer,
-  svs,
-} from "../host/server_defs.ts";
+import { type Client, sv, svCsqcEntityBuffer, svs } from "./state.ts";
 import { svCustomizeEntity, svCustomizer } from "./sv_main.ts";
 
 /**

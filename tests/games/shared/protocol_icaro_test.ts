@@ -164,7 +164,7 @@ const {
 const { prAllocEdicts, edAlloc, edFree } = await import(
   "../../../src/vm/edict.ts"
 );
-const { sv, svs } = await import("../../../src/host/server_defs.ts");
+const { sv, svs } = await import("../../../src/server/state.ts");
 const { FL_JUMPRELEASED } = await import("../../../src/sim/edict_constants.ts");
 const {
   svEmitPacketEntities,

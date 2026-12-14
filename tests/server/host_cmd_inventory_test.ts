@@ -18,7 +18,7 @@ const cvar_registry = await import(
   "../../src/console/cvar_registry.ts"
 );
 const progs = await import("../../src/vm/progs.ts");
-const server = await import("../../src/host/server_defs.ts");
+const server = await import("../../src/server/state.ts");
 const client = await import("../../src/client/session.ts");
 const zone = await import("../../src/console/memory_init.ts");
 await import("../../src/client/view/view.ts");

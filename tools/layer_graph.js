@@ -599,7 +599,7 @@ export const DUPLICATE_GLOBALS = [
   {
     why: "pr_edict.ts reads whichever cvar prSetDeathmatch hands it",
     names: ["deathmatch"],
-    files: ["src/vm/edict.ts", "src/host/server_defs.ts"],
+    files: ["src/vm/edict.ts", "src/sim/rules_cvars.ts"],
   },
   {
     why: "CSQC sorts its own scoreboard, apart from the Quake game's bar",

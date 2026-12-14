@@ -32,7 +32,7 @@ loaders and fills the records
 (`progsDeps`, `edictDeps` and the like, each owned by the module that reads it)
 for the calls the VM and server modules make up into the host and the
 builtins. The same records hold the server's `sv` and `svs` for the code that
-may not import `host/server_defs.ts` or must stay stubbable: `progsDeps` (the
+may not import `server/state.ts` or must stay stubbable: `progsDeps` (the
 VM and the builtins, through `svServer`), `netPort`, `localServerDeps` and
 `bspExternalDeps`. Tests write all of them through
 `tests/support/server_state.ts`. The server's game is `svInit`'s argument, and
@@ -197,7 +197,7 @@ updates the adapter first. The deeper pass on Three.js is a
 
 ## Design notes
 
-- Module globals: an `export let` is assigned only by the module that declares it. Other modules change it by calling a function that module exports, or get what they need in a record compose fills. Add no registration at import time: compose wires it (`src/wire/`, each app's `compose.ts`). `deno task layers --check` (and its test) fails on a top-level name declared in two `src/` files when either exports it or it is SCREAMING_CASE; `DUPLICATE_GLOBALS` (`tools/layer_graph.js`) lists the deliberate copies. Import a constant from the file that stands for its C header (`bspfile.ts`, `types.ts`, `protocol_defs.ts`, `server_defs.ts`, `sim/edict_constants.ts`, `sim/trace.ts`; `SOLID_*` are in `engine_defs.ts`, because the client needs them too).
+- Module globals: an `export let` is assigned only by the module that declares it. Other modules change it by calling a function that module exports, or get what they need in a record compose fills. Add no registration at import time: compose wires it (`src/wire/`, each app's `compose.ts`). `deno task layers --check` (and its test) fails on a top-level name declared in two `src/` files when either exports it or it is SCREAMING_CASE; `DUPLICATE_GLOBALS` (`tools/layer_graph.js`) lists the deliberate copies. Import a constant from the file that stands for its C header (`bspfile.ts`, `types.ts`, `protocol_defs.ts`, `server/state.ts`, `sim/edict_constants.ts`, `sim/rules_cvars.ts`, `sim/trace.ts`; `SOLID_*` are in `engine_defs.ts`, because the client needs them too).
 - Import cycles: a top-level `new Class()` across a cycle throws a TDZ error. Use hoisted functions or lazy init.
 - Mission packs: `rogue`, `hipnotic` and `standardQuake` are `quakeArgsState` fields (`src/games/quake/content.ts`), written only through `comInitArgv` (`src/console/args.ts`). The engine reads `comArgsState.missionPack`. The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `comSetContent` before `comInitArgv`.
 - State objects: when module globals move into an owned state object, its fields take TypeScript names, each citing its C global or field with `@see`.

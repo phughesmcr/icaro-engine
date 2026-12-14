@@ -29,7 +29,8 @@ async function setup() {
         ...await import("../../src/server/antilag.ts"),
         ...await import("../../src/server/world.ts"),
         ...await import("../../src/sim/trace.ts"),
-        ...await import("../../src/host/server_defs.ts"),
+        ...await import("../../src/server/state.ts"),
+        ...await import("../../src/sim/rules_cvars.ts"),
         ...await import("../../src/sim/edict_constants.ts"),
         ...await import("../../src/sim/engine_defs.ts"),
       };
@@ -237,7 +238,7 @@ Deno.test("a view time older than the acknowledged snapshot allows is held to th
   const { svAntilagClampViewtime, ANTILAG_NONE } = await import(
     "../../src/server/antilag.ts"
   );
-  const { Client } = await import("../../src/host/server_defs.ts");
+  const { Client } = await import("../../src/server/state.ts");
   const { CL_INTERP_RATIO_MAX } = await import(
     "../../src/net/protocol/protocol_defs.ts"
   );
@@ -259,7 +260,7 @@ Deno.test("an acknowledgement records its snapshot's send time and the interval 
   const { svAntilagNoteAck } = await import(
     "../../src/server/antilag.ts"
   );
-  const { Client } = await import("../../src/host/server_defs.ts");
+  const { Client } = await import("../../src/server/state.ts");
   const { PE_UPDATE_MASK } = await import(
     "../../src/net/protocol/protocol_defs.ts"
   );

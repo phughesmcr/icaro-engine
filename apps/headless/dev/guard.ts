@@ -13,7 +13,7 @@
 
 import { localServerLink } from "../../../src/host/local_server.ts";
 import { loopIsServerSocket } from "../../../src/net/loopback.ts";
-import { sv, svs } from "../../../src/host/server_defs.ts";
+import { sv, svs } from "../../../src/server/state.ts";
 
 /** Why a write is refused now, or null when it may go ahead */
 export function devWriteRefusal(): string | null {
