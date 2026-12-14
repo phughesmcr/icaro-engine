@@ -202,6 +202,8 @@ This track can start during the freeze. Icaro pins Miski by version from JSR.
   and messages over the same table as QuakeC.
 - `games/icaro` becomes the first TS game.
 - Gate: content sweep, bench (`tools/bench`), netplay baseline.
+- Design: [stage 7](stage-7-entity-store.md), with the
+  [owner's decisions](stage-7-entity-store.md#owner-decisions) of 2026-12-14.
 
 ## Sizes, for scale
 
