@@ -1014,6 +1014,38 @@ Deno.test("PlayerPostThink runs once for a 150 ms move's halves, and not for a p
   });
 });
 
+Deno.test("a client its PlayerPreThink drops runs no PlayerPostThink", async () => {
+  await onStartMap("postthink-drop", async (client, queue, m) => {
+    await spyPostThink(client.edict, async (calls) => {
+      const { prGlobalStruct, qcvm } = await import(
+        "../../src/vm/progs_state.ts"
+      );
+      const globals = prGlobalStruct();
+      const preThink = globals.PlayerPreThink;
+      const record = qcvm.prBuiltins[15];
+      // PreThink runs SUB_Remove too: its first call drops the client
+      globals.PlayerPreThink = globals.PlayerPostThink;
+      qcvm.prBuiltins[15] = () => {
+        record();
+        client.active = false;
+      };
+      try {
+        client.cmdTime = m.svMoveClock();
+        queue.push(move(
+          { sequence: 1, msec: 20, forwardmove: 400 },
+          { sequence: 2, msec: 20, forwardmove: 400 },
+        ));
+        m.svRunClients();
+      } finally {
+        globals.PlayerPreThink = preThink;
+        qcvm.prBuiltins[15] = record;
+        client.active = true;
+      }
+      assert(calls.length === 1, "ran PlayerPostThink: " + calls.length);
+    });
+  });
+});
+
 Deno.test("a fill runs PlayerPostThink once", async () => {
   await onStartMap("postthink-fill", async (client, _queue, m) => {
     await spyPostThink(client.edict, (calls) => {
