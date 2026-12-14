@@ -31,12 +31,8 @@ import {
 import type { Vec3Read } from "../sim/mathlib.ts";
 import type { Edict } from "../vm/progs.ts";
 import { type Client, sv, svs } from "../host/server_defs.ts";
-import {
-  MOVE_NOMONSTERS,
-  svMoveInto,
-  svMoveLaggedInto,
-  type Trace,
-} from "./world.ts";
+import { svMoveInto, svMoveLaggedInto } from "./world.ts";
+import { MOVE_NOMONSTERS, type Trace } from "../sim/trace.ts";
 
 /** 0 turns lag compensation off */
 export const sv_antilag = new Cvar("sv_antilag", "1");

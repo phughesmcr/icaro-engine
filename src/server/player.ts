@@ -2,7 +2,8 @@
 // server code for moving users
 
 import { sysError, sysPrintf } from "../platform/sys.ts";
-import { MOVE_NOMONSTERS, svMoveInto, Trace } from "./world.ts";
+import { svMoveInto } from "./world.ts";
+import { MOVE_NOMONSTERS, Trace } from "../sim/trace.ts";
 import {
   ANTILAG_NONE,
   svAntilagBegin,

@@ -19,7 +19,8 @@ import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { YAW } from "../sim/engine_defs.ts";
 import { sysError, sysRandom } from "../platform/sys.ts";
 import { svLinkEdict, svPointContents } from "./sv_phys.ts";
-import { MOVE_NOMONSTERS, MOVE_NORMAL, svMoveInto, Trace } from "./world.ts";
+import { svMoveInto } from "./world.ts";
+import { MOVE_NOMONSTERS, MOVE_NORMAL, Trace } from "../sim/trace.ts";
 import {
   prBuiltinEdict,
   prEdictToProg,

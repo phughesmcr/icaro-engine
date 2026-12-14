@@ -24,9 +24,8 @@ import {
   pmUnroundOrigin,
 } from "../../src/sim/pmove.ts";
 
-const { svRecursiveHullCheck, Trace } = await import(
-  "../../src/server/world.ts"
-);
+const { svRecursiveHullCheck } = await import("../../src/server/world.ts");
+const { Trace } = await import("../../src/sim/trace.ts");
 
 Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   // The root divides on X. Each child then collides at a slightly different

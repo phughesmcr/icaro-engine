@@ -23,7 +23,8 @@ import {
 } from "../../../src/platform/key_codes.ts";
 import { FL_MONSTER, sv } from "../../../src/host/server_defs.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
-import { svRecursiveHullCheck, Trace } from "../../../src/server/world.ts";
+import { svRecursiveHullCheck } from "../../../src/server/world.ts";
+import { Trace } from "../../../src/sim/trace.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import {
