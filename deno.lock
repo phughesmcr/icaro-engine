@@ -4,7 +4,7 @@
     "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "npm:@babel/parser@8.1.7": "8.1.7",
-    "npm:@jsr/phughesmcr__miski@1.0.0-beta.6": "1.0.0-beta.6",
+    "npm:@jsr/phughesmcr__miski@1.0.0-beta.7": "1.0.0-beta.7",
     "npm:@modelcontextprotocol/server@2.5.0": "2.5.0",
     "npm:@types/three@0.187.0": "0.187.0",
     "npm:playwright@1.66.0": "1.66.0",
@@ -58,13 +58,13 @@
       "integrity": "sha512-rS/oG1QnFLAUkheDUY1AMot7FF79ZznC9wWTRjBI4XaxUJMTL6bPWDSWNx8bA36eqorVcUgVMurYHdLrr21/Kw==",
       "tarball": "https://npm.jsr.io/~/11/@jsr/phughesmcr__booleanarray/0.13.0.tgz"
     },
-    "@jsr/phughesmcr__miski@1.0.0-beta.6": {
-      "integrity": "sha512-D2UTztez4q5mJuf3KtRNPUj56hh2ovDcu213CsxRvdgQ2wccSV9Pz1ySKfKxfgci0hkhuX5rIT1VTsLfvYDCng==",
+    "@jsr/phughesmcr__miski@1.0.0-beta.7": {
+      "integrity": "sha512-pGWiXyGujf7uJ8aeWZNLkErjOEUoHvRS4gcOWl5KHHCSQ1EZ0VeYvMtwy44BjcWGLXuHn8KOLVn18gbH8dqygw==",
       "dependencies": [
         "@jsr/phughesmcr__booleanarray",
         "@jsr/phughesmcr__partitionedbuffer"
       ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/phughesmcr__miski/1.0.0-beta.6.tgz"
+      "tarball": "https://npm.jsr.io/~/11/@jsr/phughesmcr__miski/1.0.0-beta.7.tgz"
     },
     "@jsr/phughesmcr__partitionedbuffer@0.5.0": {
       "integrity": "sha512-Tm/j8khAlUuGY8bXP92K5yuKAFKrxLELAEGiHuc9eskkGQtEcqsVJK1HCzMq+cjfAinBySUtfizSQIAnw9cg4g==",
@@ -395,7 +395,7 @@
     "dependencies": [
       "jsr:@std/assert@1",
       "npm:@babel/parser@8.1.7",
-      "npm:@jsr/phughesmcr__miski@1.0.0-beta.6",
+      "npm:@jsr/phughesmcr__miski@1.0.0-beta.7",
       "npm:@modelcontextprotocol/server@2.5.0",
       "npm:playwright@1.66.0",
       "npm:three@0.187.0",
