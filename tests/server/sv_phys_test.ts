@@ -34,6 +34,9 @@ import {
   svWalkMove,
 } from "../../src/server/sv_phys.ts";
 import { sv_gravity } from "../../src/sim/phys_cvars.ts";
+import * as cvar from "../../src/console/cvar.ts";
+import * as phys_cvars from "../../src/sim/phys_cvars.ts";
+import * as sv_phys from "../../src/server/sv_phys.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { cmdExecuteString } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
@@ -1436,4 +1439,32 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
       svPhysTestHooks(prev);
     }
   });
+});
+
+Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
+  const announced = [];
+  const vars = [
+    phys_cvars.sv_gravity,
+    sv_phys.sv_friction,
+    sv_phys.sv_maxspeed,
+  ];
+  const old = vars.map((v) => v.string);
+  try {
+    for (const v of vars) {
+      assertEqual(v.server, true, v.name + " server flag");
+      if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
+    }
+
+    cvar.cvarSetServerBroadcast((msg) => announced.push(msg));
+    cvar.cvarSet("sv_gravity", "200");
+    cvar.cvarSet("sv_gravity", "200"); // unchanged: no second message
+    assertEqual(
+      announced.join(""),
+      '"sv_gravity" changed to "200"\n',
+      "cvar.c Cvar_Set broadcast",
+    );
+  } finally {
+    cvar.cvarSetServerBroadcast(null);
+    vars.forEach((v, i) => cvar.cvarSet(v.name, old[i]));
+  }
 });

@@ -146,8 +146,8 @@ built.
   asserts warp polygons; the base's rooms have no water), `loose_cfg_exec` (its
   data test is about LibreQuake's own cfg files) and `server_lobby` (it already
   runs with no data folder) stay as they are. The last eight followed.
-  `autosave`, `changelevel_missing_map`, `guest_powers`, `host_cheat_args`,
-  `host_cmd_ironwail_fixes` and `trust_flags` run on the base.
+  `autosave`, `trust_flags` and the host command tests
+  (`tests/host/commands/`) run on the base.
   `pr_precache_lazy_pak` needs no game data: its brush model over 32k is a room
   it builds with `content/base/gen/room.js` (the base's own maps are about 20 KB).
   `sv_engine_fixes` needs no data but for one test, "LibreQuake's pak0.pak is

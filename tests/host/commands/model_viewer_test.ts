@@ -1,0 +1,135 @@
+// host/commands/model_viewer.ts: vibrate and the view* commands.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assertEqual } from "../../support/assert.ts";
+import { serverState } from "../../support/server_state.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { exec, output } from "../../support/host_commands.ts";
+
+const cmd = await import("../../../src/console/cmd.ts");
+const progs = await import("../../../src/vm/progs.ts");
+const server = await import("../../../src/server/state.ts");
+const client = await import("../../../src/client/session.ts");
+await import("../../../src/client/view/view.ts");
+const types_mod = await import("../../../src/sim/model/types.ts");
+const shared_mod = await import("../../../src/sim/model/known.ts");
+const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
+
+Deno.test("vibrate with or without arguments prints nothing", () => {
+  // Control: the capture sees an unregistered command's error
+  assertEqual(
+    exec("vibrate_not_a_command\n"),
+    'Unknown command "vibrate_not_a_command"\n',
+    "control",
+  );
+
+  // The form the re-release QuakeC uses (commented out in weapons.qc)
+  assertEqual(
+    exec("vibrate tactile/weapons/guncock.bnvib\n"),
+    "",
+    "with a .bnvib path",
+  );
+  assertEqual(exec("vibrate\n"), "", "without arguments");
+  assertEqual(exec("vibrate 0.5 0.5 200\n"), "", "with numeric arguments");
+});
+
+Deno.test("the view* commands step a viewthing through its model frames", () => {
+  const oldProgsSV = serverState.sv;
+  const oldStrings = qcvm.prStringsData;
+  const oldNumEdicts = server.sv.numEdicts;
+  const oldPrecache = client.cl.modelPrecache[3];
+  // the commands read cl.modelPrecache through the ClientHost
+  const unbind = TC_BindClientHost();
+  try {
+    // no edicts: C prints a message and does nothing
+    server.sv.numEdicts = 0;
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewnext")),
+      "No viewthing on map\n",
+      "no viewthing",
+    );
+
+    progs.prSetStringsData(new TextEncoder().encode("\0player\0viewthing\0"));
+    const edicts = [{ v: { classname: 1 } }, {
+      v: { classname: 8, modelindex: 3, frame: 0 },
+    }];
+    serverState.sv = { edicts: edicts, maxEdicts: 2 };
+    server.sv.numEdicts = 2;
+    const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
+    client.cl.modelPrecache[3] = {
+      type: types_mod.mod_alias,
+      numframes: 3,
+      cache: { data: { frames: frames } },
+    };
+    const thing = edicts[1];
+
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewnext")),
+      "frame 1: stand2\n",
+      "viewnext",
+    );
+    output(() => cmd.cmdExecuteString("viewnext"));
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewnext")),
+      "frame 2: run1\n",
+      "viewnext stops at the last frame",
+    );
+    cmd.cmdExecuteString("viewframe 0");
+    assertEqual(thing.v.frame, 0, "viewframe sets the frame");
+    cmd.cmdExecuteString("viewframe 9");
+    assertEqual(thing.v.frame, 2, "viewframe clamps to numframes - 1");
+    cmd.cmdExecuteString("viewframe 0");
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewprev")),
+      "frame 0: stand1\n",
+      "viewprev stops at frame 0",
+    );
+
+    // viewmodel: an unknown model leaves the viewthing alone
+    thing.v.frame = 1;
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewmodel progs/nosuch.mdl")),
+      "Can't load progs/nosuch.mdl\n",
+      "viewmodel with a missing model",
+    );
+    assertEqual(thing.v.frame, 1, "frame unchanged on failure");
+
+    // viewmodel: swaps the viewthing's precache slot and resets its frame
+    const mdl = shared_mod.modFindName("progs/viewtest.mdl");
+    mdl.needload = false;
+    mdl.type = types_mod.mod_alias;
+    mdl.numframes = 2;
+    mdl.cache.data = { frames: [{ name: "pose1" }, { name: "pose2" }] };
+    cmd.cmdExecuteString("viewmodel progs/viewtest.mdl");
+    assertEqual(
+      client.cl.modelPrecache[3],
+      mdl,
+      "model_precache[ modelindex ] is the new model",
+    );
+    assertEqual(thing.v.frame, 0, "frame reset to 0");
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewnext")),
+      "frame 1: pose2\n",
+      "steps the new model",
+    );
+
+    // a brush model has no alias frames: the frame moves, no name is printed
+    client.cl.modelPrecache[3] = {
+      type: 0,
+      numframes: 2,
+      cache: { data: null },
+    };
+    assertEqual(
+      output(() => cmd.cmdExecuteString("viewnext")),
+      "",
+      "no frame name for a brush model",
+    );
+    assertEqual(thing.v.frame, 1, "frame still steps");
+  } finally {
+    serverState.sv = oldProgsSV;
+    progs.prSetStringsData(oldStrings);
+    server.sv.numEdicts = oldNumEdicts;
+    client.cl.modelPrecache[3] = oldPrecache;
+    unbind();
+  }
+});

@@ -261,9 +261,9 @@ disposition, confirmed file by file in its PR:
 | --- | --- |
 | 8 agent and MCP tests, 2 dev tests (`apps/headless/tests/agent*`, `dev/`) | follow the harness onto probes |
 | `tests/client/csqc` (8), `tests/client/net` (2), `console_commands`, `stub_client_game`, `apps/headless/tests` (3) | headless client and Worker; `sv` asserts and edict setup become probes |
-| `tests/server/{antilag,custom_stats,player,max_msglen,changelevel_missing_map}`, `tests/platform/browser/autosave`, `tests/games/icaro/icaro_game` | server-only realm: no client, a peer from `tests/support/net_driver.ts` |
+| `tests/server/{antilag,custom_stats,player,max_msglen}`, `tests/host/commands/level` (the missing map), `tests/platform/browser/autosave`, `tests/games/icaro/icaro_game` | server-only realm: no client, a peer from `tests/support/net_driver.ts` |
 
-Server-only tests (`sv_main`, `sv_phys`, `host_cmd` and so on) stay as they
+Server-only tests (`sv_main`, `sv_phys`, `host/commands/` and so on) stay as they
 are. A Worker boot mounts the paks again for each file; its cost in CI time is
 [unmeasured], and PR 6 measures it.
 
