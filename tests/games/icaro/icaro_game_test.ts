@@ -452,10 +452,14 @@ Deno.test("icaro: a config saved under Quake's module runs, and Quake's settings
 
 const MESSAGE = "a TypeScript trigger";
 
-/** Loads the hub with a trigger_ts_print where the player stands. */
-async function hubWithTsPrint(fn) {
+/**
+ * Loads the hub with a trigger_ts_print where the player stands, or `up`
+ * units above.
+ */
+async function hubWithTsPrint(fn, up = 0) {
   await headlessMap(GD_BASE_MAPS.hub);
-  const o = sv.edicts[1].v.origin;
+  const p = sv.edicts[1].v.origin;
+  const o = [p[0], p[1], p[2] + up];
   const wm = sv.worldmodel;
   // the model stays cached, and each load of it sets its entities again
   // (Mod_LoadEntities): append to whatever it sets
@@ -684,4 +688,45 @@ Deno.test("icaro: getEntity reads an entity field's handle, and the sentinel out
   assertEqual(api.getEntity(ent, enemy), 0xFFFFFFFF, "outside the table");
   assertThrows(() => api.setEntity(ent, enemy, 0xFFFFFFFF), Error);
   api.remove(ent);
+});
+
+Deno.test("icaro: trigger_ts_print ignores a box that falls through it", async () => {
+  // 56 above the player's origin: the trigger's box starts 8 above its head
+  await hubWithTsPrint((prints) => {
+    const e = tsPrintEdict();
+    framesUntil(0.2);
+    assertEqual(prints.length, 0, "the player is below it");
+    assertEqual(e.v.solid, SOLID_TRIGGER, "armed");
+
+    const api = svEntityGame;
+    const drop = () => {
+      const box = api.spawn();
+      api.setFloat(box, api.field("movetype"), MOVETYPE_TOSS);
+      api.setSolid(box, SOLID_BBOX);
+      api.setSize(box, [-4, -4, -4], [4, 4, 4]);
+      api.setVector(box, api.field("origin"), e.v.origin);
+      api.link(box, false);
+      framesUntil(0.3);
+      api.remove(box);
+      return box;
+    };
+
+    // a box falling from its middle touches it
+    const own = e.tsTouch;
+    const touched = [];
+    api.setTouch(
+      tsHandle(e),
+      api.registerTouch(
+        "test_spy_touch",
+        (_self, other) => touched.push(other),
+      ),
+    );
+    const first = drop();
+    assert(touched.includes(first), "the box touched it");
+
+    api.setTouch(tsHandle(e), own);
+    drop();
+    assertEqual(prints.length, 0, "no print for a box");
+    assertEqual(e.v.solid, SOLID_TRIGGER, "still armed");
+  }, 56);
 });
