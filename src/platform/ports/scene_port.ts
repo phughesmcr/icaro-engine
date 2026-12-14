@@ -48,8 +48,10 @@ export interface PalettedDesc {
 }
 
 /**
- * Textures by handle (stage 6 PR 2a). Creating and disposing may allocate;
- * drawing doesn't. Meshes, the world and the sky come in later PRs.
+ * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
+ * may allocate; drawing doesn't. The uploader's alias hooks still give a
+ * model its mesh (AliasHdr.mesh); createAliasMesh, the world and the sky come
+ * in later PRs.
  */
 export interface SceneResources {
   createTexture(desc: TextureDesc): number;
@@ -68,6 +70,8 @@ export interface SceneResources {
   /** Replaces an alias skin from an external image. */
   loadExternalSkin(handle: number, name: string): void;
   disposeTexture(handle: number): void;
+  /** Frees an alias mesh; its handle then names nothing. */
+  disposeMesh(handle: number): void;
 }
 
 export interface Scene {

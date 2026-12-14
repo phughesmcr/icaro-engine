@@ -1,0 +1,66 @@
+// Origin: Icaro
+// The three.js backend's mesh handles (docs/design/stage-6-contracts.md,
+// SceneResources). Core holds an alias model's mesh as a number (AliasHdr.mesh);
+// this table maps it to what the backend draws the model from: the pose
+// templates (built the first time each pose is drawn), the index and uvs every
+// pose shares, a skeletal model's bind-pose template, and the sphere that holds
+// every pose. The uploader's alias hooks (mesh.ts, md5_mesh.ts) give a header
+// its handle as the model loads. Handles count up and are never reused, as
+// texture handles are.
+
+import type * as THREE from "three";
+import type { AliasHdr } from "../sim/model/types.ts";
+import type { AliasPoseTemplate } from "./model/md5_mesh.ts";
+import type { SkelTemplate } from "./skeleton_draw.ts";
+
+/** One alias model's GPU data. */
+export interface AliasMeshData {
+  /** By pose number, made the first time the pose is drawn */
+  readonly poses: Map<number, AliasPoseTemplate>;
+  /** Shared by every pose, made with the first */
+  indexAttr: THREE.BufferAttribute | null;
+  uvAttr: THREE.BufferAttribute | null;
+  /** A skeletal model's (an MD5 replacement's, an IQM's) */
+  skel: SkelTemplate | null;
+  /** Model space, holding every vertex of every pose; radius -1 until set */
+  readonly cullCenter: Float64Array;
+  cullRadius: number;
+}
+
+const table: (AliasMeshData | null)[] = [];
+
+/** Gives `hdr` a new, empty mesh and returns it. */
+export function rAliasMeshNew(hdr: AliasHdr): AliasMeshData {
+  const mesh: AliasMeshData = {
+    poses: new Map(),
+    indexAttr: null,
+    uvAttr: null,
+    skel: null,
+    cullCenter: new Float64Array(3),
+    cullRadius: -1,
+  };
+  table.push(mesh);
+  hdr.mesh = table.length - 1;
+  return mesh;
+}
+
+/** The mesh behind `handle`, or null for -1, a freed or an unknown handle. */
+export function rMesh(handle: number): AliasMeshData | null {
+  if (handle < 0 || handle >= table.length) return null;
+  return table[handle];
+}
+
+/**
+ * Frees `handle`'s mesh. Its attributes are shared by the entities' geometries
+ * that drew it, which free their GPU buffers; a skeletal model's bone texture
+ * is a texture handle of its model. A second call, or -1, does nothing.
+ */
+export function rMeshDispose(handle: number): void {
+  if (rMesh(handle) === null) return;
+  table[handle] = null;
+}
+
+/** How many handles have been given out (tests). */
+export function rMeshCount(): number {
+  return table.length;
+}
