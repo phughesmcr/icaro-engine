@@ -450,7 +450,7 @@ stages 4 and 5 reshape several. Function prefixes (`cl`, `sv`, `scr`) stay.
 
 As built in PR 18: the eight files have their names above, their test files
 took the mirror names, and the server's query is `navNearestEdictNode`.
-`platform/ports/in_web_port.ts` and the `IN_WEB` reason string keep their names.
+`platform/ports/in_web_port.ts` and `layer_graph.js`'s `IN_WEB` constant keep their names.
 
 ## Moves and renames
 
