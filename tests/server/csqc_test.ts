@@ -672,8 +672,12 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
  */
 async function withSendingServer(canSend, body) {
   const net = await import("../../src/net/socket.ts");
-  const { svSendClientMessages } = await import("../../src/server/sv_main.ts");
-  const { svCheckMovevars } = await import("../../src/server/sv_main.ts");
+  const { svSendClientMessages } = await import(
+    "../../src/server/sv_main.ts"
+  );
+  const { svCheckMovevars } = await import(
+    "../../src/server/sv_main.ts"
+  );
   const { hostState } = await import("../../src/host/host_state.ts");
   const driverIndex = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[driverIndex];
