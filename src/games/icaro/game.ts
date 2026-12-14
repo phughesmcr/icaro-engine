@@ -56,16 +56,20 @@ export const icaroGame: GameModule = {
   },
 };
 
-/**
- * give h <health>: Quake's cheat, for the one thing this game's player has.
- * @see WinQuake/host_cmd.c Host_Give_f
- */
+/** give's page half: forwards it. */
 function giveF(ctx: CmdExecutionContext) {
   if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
+  svGiveF(ctx);
+}
 
+/**
+ * give h <health>: Quake's cheat, for the one thing this game's player has.
+ * @see WinQuake/host_cmd.c Host_Give_f
+ */
+function svGiveF(ctx: CmdExecutionContext) {
   if (hostCheatAllowed(ctx) === false || cmdArgv(1) !== "h") return;
 
   const health = parseInt(cmdArgv(2));

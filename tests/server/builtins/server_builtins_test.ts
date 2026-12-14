@@ -697,7 +697,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     serverState.sv = sv;
     serverState.svs = svs;
     svs.maxclients = 1;
-    sv.edicts = prAllocEdicts(16, 128);
+    sv.edicts = prAllocEdicts(16, 128, 16, 2); // the world and the client live
     sv.numEdicts = 2;
     sv.maxEdicts = 16;
     sv.time = 1;

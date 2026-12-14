@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c
-// Server. A client's name, colours, rate and ping, and status, pause and kick.
+// Both realms. A client's name, colours, rate and ping, and status, pause and
+// kick: the page halves (host*) and the server's (sv*).
 
 import { ComParser, qAtoi } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";
@@ -54,22 +55,21 @@ import {
   hostDedicated,
   hostDemoPlayback,
 } from "./local_view.ts";
+import { hostServerCmds } from "./deps.ts";
 import { hostClientIsGuest, hostCtxClient } from "./permissions.ts";
 import { hostColorFlooded, hostNameFlooded } from "./chat.ts";
 
-/** @see WinQuake/host_cmd.c Host_Status_f */
-export function hostStatusF(ctx: CmdExecutionContext) {
-  // the client that asked, null from the console
-  let asker: Client | null = null;
+/** Whether the server in this thread is running. */
+export function svActive(): boolean {
+  return sv.active;
+}
 
-  if (ctx.source === srcCommand) {
-    if (!sv.active) {
-      cmdForwardToServer();
-      return;
-    }
-  } else {
-    asker = hostCtxClient(ctx);
-  }
+/** @see WinQuake/host_cmd.c Host_Status_f */
+export function svStatusF(ctx: CmdExecutionContext) {
+  // the client that asked, null from the console
+  const asker: Client | null = ctx.source === srcCommand ?
+    null :
+    hostCtxClient(ctx);
 
   // Deliberate deviation from host_cmd.c, which shows every client everyone's
   // address: a guest (see sv_guestcheats above) sees only its own, which says
@@ -130,14 +130,9 @@ function hostStatusPrint(s: string, asker: Client | null): void {
   else svClientPrintf(asker, "%s", s);
 }
 
-/** @see WinQuake/host_cmd.c Host_Name_f */
-export function hostNameF(ctx: CmdExecutionContext) {
+/** The name `name` asks for, as it is kept. */
+function nameArg(): string {
   let newName;
-
-  if (cmdArgc() === 1) {
-    conPrintf('"name" is "%s"\n', hostClName().string);
-    return;
-  }
 
   if (cmdArgc() === 2) {
     newName = cmdArgv(1);
@@ -154,21 +149,12 @@ export function hostNameF(ctx: CmdExecutionContext) {
   if (newName.length === 0) {
     newName = "player"; // Fallback for empty names
   }
+  return newName;
+}
 
-  if (ctx.source === srcCommand) {
-    // Client-side: update cvar and forward to server
-    if (hostClName().string === newName) {
-      return;
-    }
-
-    cvarSet("_cl_name", newName);
-
-    if (hostClientConnected()) {
-      cmdForwardToServer();
-    }
-
-    return;
-  }
+/** @see WinQuake/host_cmd.c Host_Name_f */
+export function svNameF(ctx: CmdExecutionContext) {
+  const newName = nameArg();
 
   // Server-side: update the client's name (only if changed)
   const hostClient = hostCtxClient(ctx);
@@ -202,21 +188,7 @@ export function hostNameF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Pause_f */
-export function hostPauseF(ctx: CmdExecutionContext) {
-  // ericw -- demo pause support (QuakeSpasm, inspired by MarkV)
-  const clhost = clientHostState.host;
-  if (clhost !== null && clhost.cls.demoplayback) {
-    const cls = clhost.cls;
-    cls.demopaused = cls.demopaused !== true;
-    clhost.cl.paused = cls.demopaused === true ? 1 : 0;
-    return;
-  }
-
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-
+export function svPauseF(ctx: CmdExecutionContext) {
   // Icaro: a guest can't pause (see sv_guestcheats above); id's C lets anyone
   const hostClient = hostCtxClient(ctx);
   if (hostClientIsGuest(hostClient)) {
@@ -247,6 +219,11 @@ export function hostPauseF(ctx: CmdExecutionContext) {
   }
 }
 
+/** The rate `rate` asks for, clamped. */
+function rateArg(): number {
+  return Math.min(SV_RATE_MAX, Math.max(SV_RATE_MIN, qAtoi(cmdArgv(1))));
+}
+
 /**
  * QW's `rate` (QW/server/sv_user.c SV_Rate_f): the bytes a second the server
  * may send this player. NetQuake has no userinfo, so as with `name` and
@@ -255,47 +232,21 @@ export function hostPauseF(ctx: CmdExecutionContext) {
  * setting it prints nothing, as every signon would.
  * @see QW/server/sv_user.c SV_Rate_f
  */
-export function hostRateF(ctx: CmdExecutionContext) {
-  const clientSide = ctx.source === srcCommand;
+export function svRateF(ctx: CmdExecutionContext) {
+  const hostClient = hostCtxClient(ctx);
   if (cmdArgc() !== 2) {
-    if (clientSide) {
-      conPrintf('"rate" is "%i"\n', hostClRate().value);
-    } else {
-      const hostClient = hostCtxClient(ctx);
-      svClientPrintf(
-        hostClient,
-        "Current rate is " + hostClient.rate + "\n",
-      );
-    }
+    svClientPrintf(
+      hostClient,
+      "Current rate is " + hostClient.rate + "\n",
+    );
     return;
   }
 
-  const rate = Math.min(
-    SV_RATE_MAX,
-    Math.max(SV_RATE_MIN, qAtoi(cmdArgv(1))),
-  );
-  if (clientSide) {
-    cvarSetValue("_cl_rate", rate);
-    if (hostClientConnected()) {
-      cmdForwardToServer();
-    }
-    return;
-  }
-
-  hostCtxClient(ctx).rate = rate;
+  hostClient.rate = rateArg();
 }
 
-/** @see WinQuake/host_cmd.c Host_Color_f */
-export function hostColorF(ctx: CmdExecutionContext) {
-  if (cmdArgc() === 1) {
-    conPrintf(
-      '"color" is "' + ((hostClColor().value | 0) >> 4) + " " +
-        ((hostClColor().value | 0) & 0x0f) + '"\n',
-    );
-    conPrintf("color <0-13> [0-13]\n");
-    return;
-  }
-
+/** The colours `color` asks for, as top * 16 + bottom. */
+function colorArg(): number {
   let top, bottom;
 
   if (cmdArgc() === 2) {
@@ -310,16 +261,13 @@ export function hostColorF(ctx: CmdExecutionContext) {
   bottom &= 15;
   if (bottom > 13) bottom = 13;
 
-  const playercolor = top * 16 + bottom;
+  return top * 16 + bottom;
+}
 
-  if (ctx.source === srcCommand) {
-    cvarSetValue("_cl_color", playercolor);
-    if (hostClientConnected()) {
-      cmdForwardToServer();
-    }
-
-    return;
-  }
+/** @see WinQuake/host_cmd.c Host_Color_f */
+export function svColorF(ctx: CmdExecutionContext) {
+  const playercolor = colorArg();
+  const bottom = playercolor & 15;
 
   // Icaro: a guest's color commands are rate limited like its name changes.
   // Repeats count too, as each is broadcast. They can't be skipped: an empty
@@ -341,20 +289,7 @@ export function hostColorF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Ping_f */
-export function hostPingF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    // web-only: our own loss, which the server can't know without a protocol
-    // change (QW sends it in clc_move). Nothing on loopback or in a demo.
-    if (hostClientConnected() && !hostDemoPlayback()) {
-      const loss = netDiagLoss(clientHostState.host!.cls.netcon);
-      if (loss >= 0) conPrintf("packet loss from server: %i%%\n", loss);
-      const choke = netDiagChoke(clientHostState.host!.cls.netcon);
-      if (choke > 0) conPrintf("choked by server: %i%%\n", choke);
-    }
-    cmdForwardToServer();
-    return;
-  }
-
+export function svPingF(ctx: CmdExecutionContext) {
   svClientPrintf(hostCtxClient(ctx), "Client ping times:\n");
 
   for (let i = 0; i < svs.maxclients; i++) {
@@ -375,21 +310,19 @@ export function hostPingF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Kick_f */
-export function hostKickF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    if (sv.active === false) {
-      cmdForwardToServer();
+export function svKickF(ctx: CmdExecutionContext, consoleName: string) {
+  if (ctx.source !== srcCommand) {
+    if (
+      prGlobalStruct().deathmatch !== 0 &&
+      hostCtxClient(ctx).privileged === false
+    ) {
       return;
     }
-  } else if (
-    prGlobalStruct().deathmatch !== 0 &&
-    hostCtxClient(ctx).privileged === false
-  ) {
-    return;
-  } else if (hostClientIsGuest(hostCtxClient(ctx))) {
-    // Icaro: a guest can't kick (see sv_guestcheats above)
-    svClientPrintf(hostCtxClient(ctx), "Only the host can kick.\n");
-    return;
+    if (hostClientIsGuest(hostCtxClient(ctx))) {
+      // Icaro: a guest can't kick (see sv_guestcheats above)
+      svClientPrintf(hostCtxClient(ctx), "Only the host can kick.\n");
+      return;
+    }
   }
 
   // C sets host_client to the client it kicks; save is the one that asked,
@@ -417,11 +350,7 @@ export function hostKickF(ctx: CmdExecutionContext) {
   if (i < svs.maxclients) {
     let who;
     if (ctx.source === srcCommand) {
-      if (hostDedicated()) {
-        who = "Console";
-      } else {
-        who = hostClName().string;
-      }
+      who = consoleName;
     } else {
       who = save!.name; // a client sent it
     }
@@ -475,4 +404,127 @@ export function hostKickF(ctx: CmdExecutionContext) {
 
     svDropClient(target!, false);
   }
+}
+
+// The page halves (docs/design/stage-4-separate-realms.md, PR 4b). The server
+// half of each runs where this thread has the server.
+
+/** @see WinQuake/host_cmd.c Host_Status_f */
+export function hostStatusF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand && !hostServerCmds.active()) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.status(ctx);
+}
+
+/** @see WinQuake/host_cmd.c Host_Name_f */
+export function hostNameF(ctx: CmdExecutionContext) {
+  if (cmdArgc() === 1) {
+    conPrintf('"name" is "%s"\n', hostClName().string);
+    return;
+  }
+
+  if (ctx.source !== srcCommand) {
+    hostServerCmds.name(ctx);
+    return;
+  }
+
+  // Client-side: update cvar and forward to server
+  const newName = nameArg();
+  if (hostClName().string === newName) {
+    return;
+  }
+
+  cvarSet("_cl_name", newName);
+
+  if (hostClientConnected()) {
+    cmdForwardToServer();
+  }
+}
+
+/** @see WinQuake/host_cmd.c Host_Pause_f */
+export function hostPauseF(ctx: CmdExecutionContext) {
+  // ericw -- demo pause support (QuakeSpasm, inspired by MarkV)
+  const clhost = clientHostState.host;
+  if (clhost !== null && clhost.cls.demoplayback) {
+    const cls = clhost.cls;
+    cls.demopaused = cls.demopaused !== true;
+    clhost.cl.paused = cls.demopaused === true ? 1 : 0;
+    return;
+  }
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.pause(ctx);
+}
+
+/** @see QW/server/sv_user.c SV_Rate_f */
+export function hostRateF(ctx: CmdExecutionContext) {
+  if (ctx.source !== srcCommand) {
+    hostServerCmds.rate(ctx);
+    return;
+  }
+
+  if (cmdArgc() !== 2) {
+    conPrintf('"rate" is "%i"\n', hostClRate().value);
+    return;
+  }
+
+  cvarSetValue("_cl_rate", rateArg());
+  if (hostClientConnected()) {
+    cmdForwardToServer();
+  }
+}
+
+/** @see WinQuake/host_cmd.c Host_Color_f */
+export function hostColorF(ctx: CmdExecutionContext) {
+  if (cmdArgc() === 1) {
+    conPrintf(
+      '"color" is "' + ((hostClColor().value | 0) >> 4) + " " +
+        ((hostClColor().value | 0) & 0x0f) + '"\n',
+    );
+    conPrintf("color <0-13> [0-13]\n");
+    return;
+  }
+
+  if (ctx.source !== srcCommand) {
+    hostServerCmds.color(ctx);
+    return;
+  }
+
+  cvarSetValue("_cl_color", colorArg());
+  if (hostClientConnected()) {
+    cmdForwardToServer();
+  }
+}
+
+/** @see WinQuake/host_cmd.c Host_Ping_f */
+export function hostPingF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    // web-only: our own loss, which the server can't know without a protocol
+    // change (QW sends it in clc_move). Nothing on loopback or in a demo.
+    if (hostClientConnected() && !hostDemoPlayback()) {
+      const loss = netDiagLoss(clientHostState.host!.cls.netcon);
+      if (loss >= 0) conPrintf("packet loss from server: %i%%\n", loss);
+      const choke = netDiagChoke(clientHostState.host!.cls.netcon);
+      if (choke > 0) conPrintf("choked by server: %i%%\n", choke);
+    }
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.ping(ctx);
+}
+
+/** @see WinQuake/host_cmd.c Host_Kick_f */
+export function hostKickF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand && !hostServerCmds.active()) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.kick(
+    ctx,
+    hostDedicated() ? "Console" : hostClName().string,
+  );
 }

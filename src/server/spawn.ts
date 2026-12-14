@@ -211,12 +211,14 @@ export function svSpawnServer(server: string): void {
   // Allocate edicts array using entityfields from loaded progs. As in C the
   // field data is one block of sv.maxEdicts rows, but only the first
   // SV_INITIAL_EDICTS records: prEdictNum and edAlloc grow the array up to
-  // sv.maxEdicts (progs.ts edGrowEdicts).
+  // sv.maxEdicts (progs.ts edGrowEdicts). The world's and the clients'
+  // slots are live in Miski from the start, and edAlloc never issues them.
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = prAllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.maxEdicts),
     entityfields,
     sv.maxEdicts,
+    svs.maxclients + 1,
   );
 
   // set up sizebuf data pointers

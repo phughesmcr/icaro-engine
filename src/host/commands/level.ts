@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
-// Server. map, changelevel and restart.
+// Both realms. map, changelevel and restart: the page halves (host*) and the
+// server's (sv*).
 
 import { key_game } from "../../platform/key_codes.ts";
 import { conPrintf } from "../../console/print.ts";
@@ -26,7 +27,7 @@ import {
 } from "../../console/cmd_state.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { gameClientState } from "../game_client.ts";
-import { hostCmdDeps } from "./deps.ts";
+import { type AskLoadLastSave, hostCmdDeps, hostServerCmds } from "./deps.ts";
 import {
   hostDedicated,
   hostDemoPlayback,
@@ -41,6 +42,24 @@ import { hostClientMapName } from "./console_info.ts";
 // 3 or more always.
 export const sv_autoload = new Cvar("sv_autoload", "2", true);
 
+/** `map` with no name on a dedicated server. */
+export function svMapName(): void {
+  if (sv.active) {
+    conPrintf("Current map: %s\n", sv.name);
+  } else {
+    conPrintf("Server not active\n");
+  }
+}
+
+/** `map`'s spawn: false if the server didn't start. */
+export function svMapSpawn(name: string): boolean {
+  svs.serverflags = 0; // haven't completed an episode yet
+
+  svSpawnServer(name);
+
+  return sv.active;
+}
+
 /** @see WinQuake/host_cmd.c Host_Map_f */
 export function hostMapF(ctx: CmdExecutionContext) {
   // Ironwail: with no map name, say what is running instead of starting a
@@ -48,11 +67,7 @@ export function hostMapF(ctx: CmdExecutionContext) {
   const clhost = clientHostState.host;
   if (cmdArgc() < 2) {
     if (hostDedicated()) {
-      if (sv.active) {
-        conPrintf("Current map: %s\n", sv.name);
-      } else {
-        conPrintf("Server not active\n");
-      }
+      hostServerCmds.mapName();
     } else if (clhost!.cls.state === ca_connected) {
       conPrintf(
         "Current map: %s ( %s )\n",
@@ -125,13 +140,7 @@ export function hostMapF(ctx: CmdExecutionContext) {
     return;
   }
 
-  svs.serverflags = 0; // haven't completed an episode yet
-
-  svSpawnServer(name);
-
-  if (!sv.active) {
-    return;
-  }
+  if (hostServerCmds.map(name) === false) return;
 
   if (hostDedicated() === false) {
     const cls = clhost!.cls;
@@ -167,7 +176,7 @@ export function hostSetChangelevelFetch(
  * Loads sv.lastsave. False if the load failed: its svSpawnServer is what
  * clears sv.autoloading.
  */
-function hostLoadLastSave(): boolean {
+function svLoadLastSave(): boolean {
   sv.autoloading = true;
   conPrintf("Autoloading...\n");
   cbufAddText('load "' + sv.lastsave + '"\n');
@@ -190,45 +199,42 @@ function hostLoadLastSave(): boolean {
  * lastsave and queues the command again.
  * @see Ironwail Quake/host_cmd.c Host_AutoLoad
  */
-function hostAutoLoad(command: string): boolean {
+function svAutoLoad(command: string, ask: AskLoadLastSave): boolean {
   if (
     sv_autoload.value === 0 || sv.lastsave === "" || svs.maxclients !== 1 ||
     localClient().intermission !== 0
   ) return false;
 
   if (sv_autoload.value < 2) {
-    const client = gameClientState.client;
     // with no screen to ask on, yes, as C's dedicated SCR_ModalMessage
-    if (client !== null) {
-      // the dead player's progs can queue restart again while we ask
-      if (keyModalActive()) return true;
-      const spawncount = svs.spawncount;
-      client.modalMessage("Load last save? (y/n)", function (yes) {
-        // a game that has moved on meanwhile is left alone
-        if (sv.active === false || svs.spawncount !== spawncount) return;
-        if (yes === true && hostLoadLastSave()) return;
-        sv.lastsave = "";
-        cbufAddText(command + "\n");
-      });
-      return true;
-    }
+    const spawncount = svs.spawncount;
+    const asked = ask(function (yes) {
+      // a game that has moved on meanwhile is left alone
+      if (sv.active === false || svs.spawncount !== spawncount) return;
+      if (yes === true && svLoadLastSave()) return;
+      sv.lastsave = "";
+      cbufAddText(command + "\n");
+    });
+    if (asked === true) return true;
   } else if (sv_autoload.value < 3) {
     const player = svs.clients[0].edict;
     if (player !== null && player.v.health > 0) return false;
   }
 
-  return hostLoadLastSave();
+  return svLoadLastSave();
 }
 
 /** @see WinQuake/host_cmd.c Host_Changelevel_f */
-export function hostChangelevelF() {
-  if (localServerForward()) return; // web-only: a server in a Worker
+export function svChangelevelF(
+  demoPlayback: boolean,
+  ask: AskLoadLastSave,
+) {
   if (cmdArgc() !== 2) {
     conPrintf("changelevel <levelname> : continue game on a new level\n");
     return;
   }
 
-  if (!sv.active || hostDemoPlayback()) {
+  if (!sv.active || demoPlayback) {
     conPrintf("Only the server may changelevel\n");
     return;
   }
@@ -269,7 +275,10 @@ export function hostChangelevelF() {
   }
 
   // Ironwail: a change to the current map is a restart
-  if (sv.name === level && hostAutoLoad("changelevel " + level)) return;
+  if (
+    sv.name === level &&
+    svAutoLoad("changelevel " + level, ask)
+  ) return;
 
   svSaveSpawnparms();
   svSpawnServer(level);
@@ -282,9 +291,8 @@ export function hostChangelevelF() {
  * Restarts the current server for a dead player
  * @see WinQuake/host_cmd.c Host_Restart_f
  */
-export function hostRestartF(ctx: CmdExecutionContext) {
-  if (hostDemoPlayback() === false && localServerForward()) return; // web-only
-  if (hostDemoPlayback() || !sv.active) {
+export function svRestartF(ctx: CmdExecutionContext, ask: AskLoadLastSave) {
+  if (!sv.active) {
     return;
   }
 
@@ -292,11 +300,39 @@ export function hostRestartF(ctx: CmdExecutionContext) {
     return;
   }
 
-  if (hostAutoLoad("restart")) return;
+  if (svAutoLoad("restart", ask)) return;
 
   // must copy out, because it gets cleared in svSpawnServer.
   // svSpawnServer keeps the clients connected, so each client's
   // spawnParms (the inventory it entered the level with) survive.
   const mapname = sv.name;
   svSpawnServer(mapname);
+}
+
+// The page halves (docs/design/stage-4-separate-realms.md, PR 4b)
+
+/** svAutoLoad's prompt, on the game client's screen. */
+function hostAskLoadLastSave(answer: (yes: boolean) => void): boolean {
+  const client = gameClientState.client;
+  if (client === null) return false;
+  // the dead player's progs can queue restart again while we ask
+  if (!keyModalActive()) client.modalMessage("Load last save? (y/n)", answer);
+  return true;
+}
+
+/** @see WinQuake/host_cmd.c Host_Changelevel_f */
+export function hostChangelevelF() {
+  if (localServerForward()) return; // web-only: a server in a Worker
+  hostServerCmds.changelevel(hostDemoPlayback(), hostAskLoadLastSave);
+}
+
+/**
+ * Restarts the current server for a dead player
+ * @see WinQuake/host_cmd.c Host_Restart_f
+ */
+export function hostRestartF(ctx: CmdExecutionContext) {
+  const demoPlayback = hostDemoPlayback();
+  if (demoPlayback === false && localServerForward()) return; // web-only
+  if (demoPlayback) return;
+  hostServerCmds.restart(ctx, hostAskLoadLastSave);
 }

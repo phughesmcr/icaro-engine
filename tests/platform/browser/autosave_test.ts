@@ -3,7 +3,7 @@
 // hostMaybeOfferContinue): when to save, when to offer Continue, and the
 // save slot round trip on the headless host. Then Ironwail's autosave during
 // play (host.ts hostCheckAutosave, sv_autosave) and autoload (host/commands/level.ts
-// hostAutoLoad, sv_autoload): when it saves and what death loads.
+// svAutoLoad, sv_autoload): when it saves and what death loads.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../../support/assert.ts";

@@ -79,13 +79,17 @@ export const quakeGame: GameModule = {
   },
 };
 
-/** @see WinQuake/host_cmd.c Host_Give_f */
+/** give's page half: forwards it. */
 function hostGiveF(ctx: CmdExecutionContext) {
   if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
+  svGiveF(ctx);
+}
 
+/** @see WinQuake/host_cmd.c Host_Give_f */
+function svGiveF(ctx: CmdExecutionContext) {
   if (hostCheatAllowed(ctx) === false) {
     return;
   }
