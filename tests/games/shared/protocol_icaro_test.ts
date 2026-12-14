@@ -181,6 +181,7 @@ const { svReadClientMessage } = await import(
 const { SV_TestState } = await import("../../support/sv_test_state.ts");
 const sprintf_ns = await import("../../../src/console/sprintf.ts");
 await import("../../support/server_calls.ts");
+await import("../../support/client_calls.ts");
 
 const printed = [];
 print.conSetPrintFunctions(

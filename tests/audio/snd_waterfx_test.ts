@@ -19,6 +19,7 @@ const cl_main = await import("../../src/client/cl_main.ts");
 const { clParseStuffText } = await import(
   "../../src/client/net/cl_parse.ts"
 );
+await import("../support/client_calls.ts");
 
 cmd.cbufInit();
 cmd.cmdInit();

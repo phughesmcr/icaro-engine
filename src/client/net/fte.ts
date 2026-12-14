@@ -86,7 +86,6 @@ import {
 } from "../../net/msg.ts";
 import { MSG_ANGLE_FLOAT, msgState } from "../../net/msg_state.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
-import { hostEndGame, hostError } from "../../server/host_frame.ts";
 import { cl, clEntities, cls } from "../session.ts";
 import { SIGNONS } from "../../host/client_port.ts";
 import { clState } from "../client_state.ts";
@@ -96,6 +95,7 @@ import {
   clSetEntityEffects,
   clTranslatePlayerSkin,
 } from "../slots.ts";
+import { clientHostCalls } from "../host_calls.ts";
 
 /**
  * An entity as the delta stream last left it.
@@ -227,7 +227,7 @@ export function fteSkipSoundExtras(fieldMask: number, more: number): void {
 function skipSize(enc: number): void {
   if (enc === 16) msgReadShort();
   else if (enc === 32) msgReadLong();
-  else if (enc > 3) hostError("Solid+Size encoding not known");
+  else if (enc > 3) clientHostCalls.hostError("Solid+Size encoding not known");
 }
 
 /**
@@ -333,7 +333,9 @@ function fteReadDelta(
       msgReadByte();
       msgReadShort();
     }
-    if ((flags & 0x3f) !== 0) hostEndGame("unsupported entity delta info\n");
+    if ((flags & 0x3f) !== 0) {
+      clientHostCalls.hostEndGame("unsupported entity delta info\n");
+    }
   }
   if ((bits & UF_DRAWFLAGS) !== 0) {
     if ((msgReadByte() & 7) === 7) msgReadByte(); // MLS_ABSLIGHT
@@ -369,8 +371,12 @@ function fteReadDelta(
     msgReadByte();
     msgReadByte();
   }
-  if ((bits & UF_UNUSED2) !== 0) hostEndGame("UF_UNUSED2 bit\n");
-  if ((bits & UF_UNUSED1) !== 0) hostEndGame("UF_UNUSED1 bit\n");
+  if ((bits & UF_UNUSED2) !== 0) {
+    clientHostCalls.hostEndGame("UF_UNUSED2 bit\n");
+  }
+  if ((bits & UF_UNUSED1) !== 0) {
+    clientHostCalls.hostEndGame("UF_UNUSED1 bit\n");
+  }
 }
 
 /**
@@ -436,7 +442,9 @@ function fteEntitiesDeltaed(): void {
       state.colormap :
       0;
 
-    if (state.modelindex >= MAX_MODELS) hostError("CL_ParseModel: bad modnum");
+    if (state.modelindex >= MAX_MODELS) {
+      clientHostCalls.hostError("CL_ParseModel: bad modnum");
+    }
     const model = cl.modelPrecache[state.modelindex] ?? null;
     if (model !== ent.model) {
       ent.model = model;

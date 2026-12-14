@@ -21,6 +21,7 @@ import { rRefdef } from "../../../src/render/frontend/refresh.ts";
 import { clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { EFLAGS_VIEWMODEL, Entity } from "../../../src/sim/engine_defs.ts";
+await import("../../support/client_calls.ts");
 
 /** fn with the program's view set; the rest as clearscene leaves it */
 function withView({ origin = [0, 0, 0], angles = [0, 0, 0], ...props }, fn) {

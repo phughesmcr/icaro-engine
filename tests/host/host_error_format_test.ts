@@ -35,6 +35,7 @@ const msgIo = await import("../../src/net/msg_io.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../../src/games/shared/protocol.ts"
 );
+await import("../support/client_calls.ts");
 
 /** Runs fn, which must throw: what it threw and what it logged */
 function capture(fn) {

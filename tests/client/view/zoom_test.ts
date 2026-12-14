@@ -44,6 +44,7 @@ const { videoDriver } = await import("../../../src/platform/browser/video.ts");
 vidDriverInstall(videoDriver);
 const { vidXRInstall } = await import("../../../src/platform/vid_state.ts");
 const { webxrDriver } = await import("../../../src/platform/browser/webxr.ts");
+await import("../../support/client_calls.ts");
 vidXRInstall(webxrDriver);
 
 const { cl, cls } = client;

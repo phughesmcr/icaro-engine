@@ -43,7 +43,6 @@ import {
   ca_disconnected,
   SIGNONS,
 } from "../../host/client_port.ts";
-import { hostError } from "../../server/host_frame.ts";
 import { netGetMessage } from "../../net/net_main.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import { udKeepDemo } from "../../platform/ports/userdata_port.ts";
@@ -54,6 +53,7 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import { msgState } from "../../net/msg_state.ts";
+import { clientHostCalls } from "../host_calls.ts";
 
 // DEMO CODE
 //
@@ -268,10 +268,12 @@ export function clGetMessage(): number {
     // wipes the page; a bad demo is not worth that. A negative size (which
     // C doesn't check) is rejected too.
     if (msgsize > MAX_MSGLEN) {
-      hostError("Demo message > MAX_MSGLEN");
+      clientHostCalls.hostError("Demo message > MAX_MSGLEN");
     }
     if (msgsize < 0) {
-      hostError("Demo message size " + msgsize + " is negative");
+      clientHostCalls.hostError(
+        "Demo message size " + msgsize + " is negative",
+      );
     }
     // Nothing below repoints netMessage before the copy (clStopPlayback
     // returns straight away)

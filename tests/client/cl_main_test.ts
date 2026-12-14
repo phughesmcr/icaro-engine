@@ -18,6 +18,7 @@ const {
   clRelinkEntities,
   clDisconnect,
 } = await import("../../src/client/cl_main.ts");
+await import("../support/client_calls.ts");
 const { mod_brush, mod_alias } = await import(
   "../../src/sim/model/types.ts"
 );

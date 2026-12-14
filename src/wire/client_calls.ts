@@ -1,0 +1,100 @@
+// Origin: Icaro
+// The calls client/ makes up into the host, the server's world and ui/, filled
+// with the real functions (docs/design/stage-2-wiring.md, "Back-edges").
+// wireClient runs it; a test that calls into client/ imports
+// tests/support/client_calls.ts.
+
+import { clientHostCallsInstall } from "../client/host_calls.ts";
+import { csqcDrawInstall } from "../client/csqc/draw_calls.ts";
+import { csqcWorldInstall } from "../client/csqc/world_calls.ts";
+import {
+  hostClearMemory,
+  hostEndGame,
+  hostError,
+  hostShutdownServer,
+} from "../server/host_frame.ts";
+import { sv_maxvelocity, svCheckVelocity } from "../server/sv_phys.ts";
+import {
+  svClearWorld,
+  svLinkEdict,
+  svMoveInto,
+  svPointContents,
+  svTouchLinks,
+} from "../server/world.ts";
+import {
+  drawCachePicQC,
+  drawCharacterEx,
+  drawClearCachePicQC,
+  drawColorCodedLength,
+  drawColorCodedStringEx,
+  drawFillEx,
+  drawGetCanvasScale,
+  drawGetStringWidth,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawLineEx,
+  drawMarkupStringEx,
+  drawPackColor,
+  drawPolygonEx,
+  drawRawStringEx,
+  drawResetClipping,
+  drawRotPicEx,
+  drawSetBlend,
+  drawSetCanvasScale,
+  drawSetClipRect,
+  drawSetTargetPic,
+  drawSubPicScaled,
+} from "../ui/draw.ts";
+import {
+  d2dCreateImage,
+  d2dCreateTargetImage,
+  d2dDrawImage,
+  d2dReleaseImage,
+} from "../ui/draw2d.ts";
+
+/** Fills clientHostCalls, csqcWorldCalls and csqcDraw */
+export function wireClientCalls(): void {
+  clientHostCallsInstall({
+    hostError,
+    hostEndGame,
+    hostClearMemory,
+    hostShutdownServer,
+  });
+  csqcWorldInstall({
+    svClearWorld,
+    svLinkEdict,
+    svMoveInto,
+    svPointContents,
+    svTouchLinks,
+    svCheckVelocity,
+    sv_maxvelocity,
+  });
+  csqcDrawInstall({
+    d2dCreateImage,
+    d2dCreateTargetImage,
+    d2dDrawImage,
+    d2dReleaseImage,
+    drawCachePicQC,
+    drawCharacterEx,
+    drawClearCachePicQC,
+    drawColorCodedLength,
+    drawColorCodedStringEx,
+    drawFillEx,
+    drawGetCanvasScale,
+    drawGetStringWidth,
+    drawGetVirtualHeight,
+    drawGetVirtualWidth,
+    drawLineEx,
+    drawMarkupStringEx,
+    drawPackColor,
+    drawPolygonEx,
+    drawRawStringEx,
+    drawResetClipping,
+    drawRotPicEx,
+    drawSetBlend,
+    drawSetCanvasScale,
+    drawSetClipRect,
+    drawSetTargetPic,
+    drawSubPicScaled,
+  });
+}

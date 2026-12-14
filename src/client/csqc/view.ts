@@ -9,7 +9,6 @@
 import { conPrintf } from "../../console/print.ts";
 import { angleVectors } from "../../sim/mathlib.ts";
 import { cvarVariableValue } from "../../console/cvar.ts";
-import { drawGetCanvasScale } from "../../ui/draw.ts";
 import { fogGetState, fogUpdate } from "../../render/frontend/fog.ts";
 import { scrDrawCrosshair } from "../../ui/gl_screen.ts";
 import { rRefdef } from "../../render/frontend/refresh.ts";
@@ -26,6 +25,7 @@ import { clFrame } from "../frame.ts";
 import { clState } from "../client_state.ts";
 import { type CsqcTarget, csqcTargetFind, csqcTargetSet } from "./target.ts";
 import { vCalcViewRefdef, vDrawViewModel, vRenderScene } from "../view/view.ts";
+import { csqcDraw } from "./draw_calls.ts";
 
 /**
  * `VF_*`: the numbers of `setproperty` and `getproperty`, shared by every
@@ -279,7 +279,7 @@ export const csqcView = {
  * (QSS PR_GetVMScale): the status bar's, which scr_sbarscale sets.
  */
 export function csqcViewScale(): number {
-  return drawGetCanvasScale(cvarVariableValue("scr_sbarscale"));
+  return csqcDraw.drawGetCanvasScale(cvarVariableValue("scr_sbarscale"));
 }
 
 // the engine's list as the relink made it, which a scene's own entities

@@ -48,6 +48,7 @@ const { Client, sv, svs } = await import(
 );
 const { serverState } = await import("../../support/server_state.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
+await import("../../support/client_calls.ts");
 const { szAlloc } = await import("../../../src/net/sizebuf.ts");
 const { comSetLooseFileBasePath } = await import(
   "../../../src/fs/game_files.ts"
