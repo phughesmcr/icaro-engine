@@ -1,5 +1,6 @@
 // antilag.ts: a player's hitscan finds the others where its frame drew
-// them. Its own file: the server runs with four players (-listen 4).
+// them. Its own file: a server-only realm (support/server_realm.ts) with
+// four player slots (-listen 4).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
@@ -10,21 +11,8 @@ let _setup = null;
 async function setup() {
   if (_setup === null) {
     _setup = (async () => {
-      const { TD_WithBasePak } = await import("../support/test_data.ts");
-      const { headlessInit, headlessMap } = await import(
-        "../../apps/headless/host.ts"
-      );
-      const { contentGame } = await import(
-        "../../src/games/client_registry.ts"
-      );
-      await TD_WithBasePak((pak) =>
-        headlessInit(contentGame, {
-          pak,
-          argv: ["-listen", "4"],
-          menuPorts: null,
-        })
-      );
-      await headlessMap("start");
+      const { serverRealm } = await import("../support/server_realm.ts");
+      await serverRealm({ argv: ["-listen", "4"], map: "start" });
       return {
         ...await import("../../src/server/antilag.ts"),
         ...await import("../../src/server/world.ts"),

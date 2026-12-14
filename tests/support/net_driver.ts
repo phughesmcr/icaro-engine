@@ -131,3 +131,59 @@ export function svCheckForNewClients() {
 
   return accepted;
 }
+
+/**
+ * A player that joins a running server (support/server_realm.ts) as a peer:
+ * a fake driver in the last slot hands client slot the messages queued
+ * (clc_move unreliable, the rest reliable) and takes the server's.
+ * connect() opens its socket and connects it, spawned, as
+ * svCheckForNewClients does; restore() puts back the driver and the slot's
+ * connection.
+ */
+export async function serverPeer(address, slot = 0) {
+  const { szClear, szWrite } = await import("../../src/net/sizebuf.ts");
+  const { svConnectClient } = await import("../../src/server/signon.ts");
+  const { clc_move } = await import("../../src/games/shared/protocol.ts");
+  const { openSocket } = await import("./net_sockets.ts");
+
+  const queue = [];
+  const driver = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.netDrivers[driver];
+  net.netDrivers[driver] = {
+    initialized: true,
+    qGetMessage() {
+      if (queue.length === 0) return 0;
+      const bytes = queue.shift();
+      szClear(netMessage);
+      szWrite(netMessage, bytes, bytes.length);
+      return bytes[0] === clc_move ? 2 : 1;
+    },
+    qSendMessage: () => 1,
+    sendUnreliableMessage: () => 1,
+    canSendMessage: () => true,
+    close() {},
+  };
+
+  const client = svs.clients[slot];
+  const connection = client.netconnection;
+  return {
+    queue,
+    client,
+    connect() {
+      // svDropClient closes it
+      const sock = openSocket({
+        driver,
+        address,
+        lastMessageTime: Infinity, // never times out
+      });
+      netState.netActiveConnections++;
+      client.netconnection = sock;
+      svConnectClient(slot);
+      client.spawned = true;
+    },
+    restore() {
+      net.netDrivers[driver] = savedDriver;
+      client.netconnection = connection;
+    },
+  };
+}

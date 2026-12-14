@@ -1,0 +1,131 @@
+// A server-only realm: the server booted with no client in the process, as
+// hostInit does with no ClientHost, but with the server's registrar
+// (svInitCommands and svInitClientCommands, stage 4 PR 9a) in place of the
+// page's. The page's own commands (map, changelevel, save, load, restart)
+// aren't registered: a test calls their server half (svMapSpawn and the rest).
+// Players join as peers (net_driver.ts serverPeer). Each test file boots one.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+const { TD_MountBase } = await import("./test_data.ts");
+const { comInitArgv, comSetContent } = await import(
+  "../../src/console/args.ts"
+);
+const { chooseGame, gameContent, games } = await import(
+  "../../src/games/registry.ts"
+);
+const { noClientPorts, wireServerPorts } = await import(
+  "../../src/wire/server.ts"
+);
+const { modInit, rInitTextures } = await import(
+  "../../src/sim/model/load.ts"
+);
+const { modSetLoadClientAssets } = await import(
+  "../../src/sim/model/known.ts"
+);
+const { hostState } = await import("../../src/host/host_state.ts");
+const { clientHostState } = await import("../../src/host/client_port.ts");
+const { memoryInit } = await import("../../src/console/flush_command.ts");
+const { cbufInit, cmdInit } = await import("../../src/console/cmd.ts");
+const { cvarFindVar, cvarRegisterVariable } = await import(
+  "../../src/console/cvar.ts"
+);
+const { comInit } = await import("../../src/host/content_check.ts");
+const { svInitClientCommands, svInitCommands } = await import(
+  "../../src/server/commands/register.ts"
+);
+const rules = await import("../../src/sim/rules_cvars.ts");
+const frameCvars = await import("../../src/host/frame_cvars.ts");
+const { hostFindMaxClients } = await import("../../src/host/startup.ts");
+const { hostTiming } = await import("../../src/sim/frame_clock.ts");
+const { prInit } = await import("../../src/vm/edict.ts");
+const { netInit } = await import("../../src/net/driver.ts");
+const { svInit } = await import("../../src/server/server_init.ts");
+const { svMapSpawn } = await import("../../src/server/commands/level.ts");
+const { hostWorkerFrame } = await import("../../src/server/server_frame.ts");
+const { sv } = await import("../../src/server/state.ts");
+
+/**
+ * hostInitLocal's cvars, without its commands (hostInitCommands is the
+ * page's registrar)
+ * @see WinQuake/host.c Host_InitLocal
+ */
+const HOST_CVARS = [
+  frameCvars.host_framerate,
+  frameCvars.host_timescale,
+  rules.host_maxfps,
+  frameCvars.host_speeds,
+  rules.sys_ticrate,
+  rules.serverprofile,
+  rules.fraglimit,
+  rules.timelimit,
+  rules.teamplay,
+  rules.samelevel,
+  rules.noexit,
+  frameCvars.developer,
+  rules.skill,
+  rules.deathmatch,
+  rules.coop,
+  frameCvars.pausable,
+  frameCvars.temp1,
+  rules.sv_autosave,
+  rules.sv_autosave_interval,
+  rules.campaign,
+  rules.horde,
+  rules.sv_cheats,
+];
+
+let booted = null;
+
+/**
+ * Boots the server once for this file, on the base pak with argv (comArgv
+ * after "quake", e.g. ["-listen", "4"]), and spawns map if given. Returns
+ * the game module and frame(dt), the server Worker's frame.
+ */
+export async function serverRealm({ argv = [], map = null } = {}) {
+  if (booted !== null) throw new Error("serverRealm: already booted");
+  const args = ["quake", ...argv];
+  comSetContent(gameContent);
+  comInitArgv(args);
+  await TD_MountBase();
+  const game = games[chooseGame()];
+
+  // as the server Worker (apps/web/src/server_worker.ts start)
+  wireServerPorts(noClientPorts);
+  modSetLoadClientAssets(false);
+  hostState.hostParms = { argv: args, argc: args.length, basedir: "" };
+  clientHostState.host = null;
+  memoryInit();
+  cbufInit();
+  cmdInit(game.defaultCfg);
+  comInit();
+  svInitCommands();
+  svInitClientCommands(game);
+  for (const v of HOST_CVARS) {
+    if (cvarFindVar(v.name) === null) cvarRegisterVariable(v);
+  }
+  hostFindMaxClients();
+  hostTiming.hostTime = 1.0;
+  prInit(game.progs);
+  modInit();
+  const hadWindow = "window" in globalThis;
+  if (hadWindow === false) globalThis.window = { addEventListener() {} };
+  try {
+    netInit();
+  } finally {
+    if (hadWindow === false) delete globalThis.window;
+  }
+  svInit(game);
+  rInitTextures();
+  hostState.hostInitialized = true;
+
+  booted = { game, frame: (dt = 0.1) => hostWorkerFrame(dt) };
+  if (map !== null) spawnMap(map);
+  return booted;
+}
+
+/** Spawns map, as `map` does on a dedicated server. */
+export function spawnMap(map) {
+  if (svMapSpawn(map) !== true || sv.active !== true) {
+    throw new Error("serverRealm: " + map + " didn't spawn");
+  }
+}
