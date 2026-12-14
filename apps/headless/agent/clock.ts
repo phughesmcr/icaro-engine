@@ -12,7 +12,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../../../src/sim/engine_defs.ts";
+} from "../../../src/sim/limits.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { cvarFindVar } from "../../../src/console/cvar.ts";

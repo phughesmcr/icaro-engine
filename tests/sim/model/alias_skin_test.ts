@@ -12,7 +12,7 @@ const alias_mod = await import("../../../src/sim/model/alias.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const gl_mesh = await import("../../../src/render/mesh.ts");
 const gl_materials = await import("../../../src/render/materials.ts");
-const { Entity } = await import("../../../src/sim/engine_defs.ts");
+const { Entity } = await import("../../../src/sim/entity_types.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { d8to24table, vid } = await import(
   "../../../src/platform/vid_state.ts"

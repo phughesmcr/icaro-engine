@@ -21,7 +21,7 @@ const {
   imageLoadTGA,
   QSS_IMAGE_EXTENSIONS,
   texmgrAlphaEdgeFix,
-} = await import("../../../src/sim/model/image.ts");
+} = await import("../../../src/fs/image.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { vid } = await import("../../../src/platform/vid_state.ts");
 const { writeMap, smallMap } = await import(

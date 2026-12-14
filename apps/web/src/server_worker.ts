@@ -60,7 +60,7 @@ import {
   roomTickLength,
   roomTicksDue,
 } from "../../../src/server/room_clock.ts";
-import { msgWriteByte, msgWriteString } from "../../../src/net/msg_io.ts";
+import { msgWriteByte, msgWriteString } from "../../../src/net/msg_write.ts";
 import { svc_print } from "../../../src/net/protocol/protocol_defs.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { netSetLocalDriver } from "../../../src/net/transports.ts";

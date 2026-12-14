@@ -5,7 +5,7 @@
 
 import { assertEqual } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
-import * as msgIo from "../../src/net/msg_io.ts";
+import * as msgIo from "../../src/net/msg_write.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
 import {
   ev_field,

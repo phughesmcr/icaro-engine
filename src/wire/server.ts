@@ -63,7 +63,7 @@ import {
   type HostHiddenDynres,
   hostHiddenInstall,
 } from "../platform/ports/host_hidden_port.ts";
-import { msgWriteByte, msgWriteString } from "../net/msg_io.ts";
+import { msgWriteByte, msgWriteString } from "../net/msg_write.ts";
 import { sv, svs } from "../server/state.ts";
 import {
   storageInstall,

@@ -1,26 +1,27 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { conState } from "../../src/console/console_state.ts";
-import { msgState } from "../../src/net/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
+import { assertEqual } from "../../support/assert.ts";
+import { conState } from "../../../src/console/console_state.ts";
+import { msgState } from "../../../src/net/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
-await import("../../src/render/world_surfaces.ts");
-const cmd = await import("../../src/console/cmd.ts");
-const con = await import("../../src/console/console.ts");
-const { con_logcenterprint } = await import("../../src/ui/screen/cvars.ts");
+await import("../../../src/render/world_surfaces.ts");
+const cmd = await import("../../../src/console/cmd.ts");
+const con = await import("../../../src/console/console.ts");
+const { con_logcenterprint } = await import("../../../src/ui/screen/cvars.ts");
 const { conClearLastCenterString, conLogCenterPrint, conQuakebar } =
-  await import("../../src/ui/screen/center_print.ts");
+  await import("../../../src/ui/screen/center_print.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
-  await import("../../src/games/shared/protocol.ts");
+  await import("../../../src/games/shared/protocol.ts");
 const { clParseServerMessage } = await import(
-  "../../src/client/net/parse/message.ts"
+  "../../../src/client/net/parse/message.ts"
 );
-const { cl: client_cl } = await import("../../src/client/session.ts");
-import { TC_StateTest } from "../support/client_bind.ts";
-const net_framing = await import("../../src/net/framing.ts");
-const sizebuf = await import("../../src/net/sizebuf.ts");
-const msgIo = await import("../../src/net/msg_io.ts");
-await import("../support/client_calls.ts");
+const { cl: client_cl } = await import("../../../src/client/session.ts");
+import { TC_StateTest } from "../../support/client_bind.ts";
+const net_framing = await import("../../../src/net/framing.ts");
+const sizebuf = await import("../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../src/net/msg_write.ts");
+await import("../../support/client_calls.ts");
 
 globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the console from it
 cmd.cbufInit();
@@ -274,5 +275,79 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     net_framing.netMessage.maxsize = saved.maxsize;
     net_framing.netMessage.cursize = saved.cursize;
     msgState.netMessage = savedCommon;
+  }
+});
+
+// The 2021 rerelease centerprint word wrap (Ironwail scrGetCenterPrintWrapLimit
+// and scrCenterPrint with scr_usekfont). The expected strings were worked out
+// by hand from Ironwail's C, not taken from the port's output.
+
+const { drawSetExternals, scrGetConHeight, scrSetConHeight } = await import(
+  "../../../src/ui/canvas.ts"
+);
+const { scr_usekfont } = await import("../../../src/ui/screen/cvars.ts");
+const { scrCenterPrint, scrGetCenterPrintWrapLimit, scrGetCenterString } =
+  await import("../../../src/ui/screen/center_print.ts");
+
+// Sets the physical size with a UI scale of 1, so the centerprint canvas is
+// width units wide; returns a restore function
+function useScreen(width, height) {
+  const savedConHeight = scrGetConHeight();
+  drawSetExternals({ vid: { width, height } });
+  scrSetConHeight(height);
+  return () => {
+    drawSetExternals({ vid: { width: 640, height: 480 } });
+    scrSetConHeight(savedConHeight);
+  };
+}
+
+stateTest(
+  "SCR_GetCenterPrintWrapLimit is 40 to 50 columns, a quarter of the way to the screen width",
+  () => {
+    for (
+      const [width, height, cols] of [
+        [320, 200, 40],
+        [400, 300, 42], // LERP( 320, 400, 0.25 ) = 340
+        [640, 480, 50],
+        [4000, 480, 50], // clamped at 400
+      ]
+    ) {
+      const restore = useScreen(width, height);
+      try {
+        assertEqual(scrGetCenterPrintWrapLimit(), cols, `${width} wide`);
+      } finally {
+        restore();
+      }
+    }
+  },
+);
+
+stateTest("SCR_CenterPrint wraps only when scr_usekfont is set", () => {
+  const restore = useScreen(320, 200); // 40 columns
+  const saved = scr_usekfont.value;
+  const text = "You need the gold key to open this door, " +
+    "and the silver key to open the other one";
+
+  try {
+    scr_usekfont.value = 0;
+    scrCenterPrint(text);
+    let center = scrGetCenterString();
+    assertEqual(center.text, text, "id behaviour: unchanged");
+    assertEqual(center.lines, 1, "one line");
+
+    scr_usekfont.value = 1;
+    scrCenterPrint(text + "\nSecond line");
+    center = scrGetCenterString();
+    assertEqual(
+      center.text,
+      "You need the gold key to open this door,\n" +
+        "and the silver key to open the other one\n" +
+        "Second line",
+      "wrapped at 40",
+    );
+    assertEqual(center.lines, 3, "lines counted on the wrapped string");
+  } finally {
+    scr_usekfont.value = saved;
+    restore();
   }
 });

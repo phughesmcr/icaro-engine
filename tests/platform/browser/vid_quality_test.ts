@@ -16,7 +16,7 @@ const glquake = await import("../../../src/render/definitions.ts");
 const gl_rlight = await import("../../../src/render/dynamic_light.ts");
 const r_part = await import("../../../src/render/particles/points.ts");
 const { cl, clDlights } = await import("../../../src/client/session.ts");
-const { rOrigin } = await import("../../../src/render/frontend/refresh.ts");
+const { rOrigin } = await import("../../../src/render/frontend/refdef.ts");
 const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
   "../../../src/console/cvar.ts"
 );

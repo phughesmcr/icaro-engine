@@ -19,7 +19,7 @@ import { cbufAddText } from "../../../src/console/cmd.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
 import { localServer } from "../../../src/host/local_server.ts";
 import { hostAutoSave } from "../../../src/host/commands/save_page.ts";
-import { STAT_HEALTH } from "../../../src/sim/engine_defs.ts";
+import { STAT_HEALTH } from "../../../src/sim/limits.ts";
 import { AUTOSAVE_META_KEY } from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/server/state.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";

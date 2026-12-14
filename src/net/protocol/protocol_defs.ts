@@ -6,7 +6,7 @@
 // temp-entity table and the game profile id) is
 // src/games/shared/protocol.ts.
 
-import { EntityState } from "../../sim/engine_defs.ts";
+import { EntityState } from "../../sim/entity_types.ts";
 
 export const PROTOCOL_VERSION = 15;
 
@@ -578,7 +578,7 @@ export const PS_NOLERP = 1 << 2; // MOVETYPE_STEP: don't interpolate (NQ U_NOLER
 
 // Packet entities constants
 // NetQuake has no entity count cap, only the datagram size, so the cap is
-// the edict limit (MAX_EDICTS in engine_defs.ts) and never binds: entity
+// the edict limit (MAX_EDICTS in limits.ts) and never binds: entity
 // numbers are below it and the world and players are not in the packet.
 // The frame arrays grow on demand (PacketEntities.state).
 export const MAX_PACKET_ENTITIES = 32000; // MAX_EDICTS

@@ -51,7 +51,7 @@ import {
   cvarSetValue,
 } from "../../src/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../../src/games/registry.ts";
-import { memoryInit } from "../../src/console/memory_init.ts";
+import { memoryInit } from "../../src/console/flush_command.ts";
 import { prInit } from "../../src/vm/edict.ts";
 import { svCheckForNewClients } from "../../src/server/signon.ts";
 import { svInit } from "../../src/server/server_init.ts";

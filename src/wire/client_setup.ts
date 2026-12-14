@@ -91,7 +91,7 @@ import { clState } from "../client/client_state.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { gameClientState, NO_CLIENT_ASSETS } from "../host/game_client.ts";
 import { NO_AGENT_GAME } from "../game-api/agent_game.ts";
-import { r_nolerp_list, r_noshadow_list } from "../render/frontend/refresh.ts";
+import { r_nolerp_list, r_noshadow_list } from "../render/frontend/refdef.ts";
 import type { DrawVid } from "../ui/canvas.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_port.ts";
 import type { ClientGame } from "../game-api/game_module.ts";

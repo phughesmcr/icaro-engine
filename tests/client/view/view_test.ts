@@ -19,7 +19,7 @@ const { chaseInit, chaseUpdate, chase_right } = await import(
   "../../../src/client/view/chase.ts"
 );
 const client = await import("../../../src/client/session.ts");
-const engine_defs = await import("../../../src/sim/engine_defs.ts");
+const engine_defs = await import("../../../src/sim/entity_types.ts");
 const {
   vSetContentsColor,
   vCalcBlend,
@@ -44,14 +44,14 @@ const { clParseClientdata } = await import(
   "../../../src/client/net/parse/clientdata.ts"
 );
 const net_framing = await import("../../../src/net/framing.ts");
-const common = await import("../../../src/net/msg.ts");
+const common = await import("../../../src/net/msg_read.ts");
 const { SU_PUNCH1 } = await import("../../../src/games/shared/protocol.ts");
 
 const { cl, cls } = client;
 
 const { sv } = await import("../../../src/server/state.ts");
 
-const { rRefdef } = await import("../../../src/render/frontend/refresh.ts");
+const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
 
 const { cvarFindVar, cvarSet } = await import(
   "../../../src/console/cvar.ts"

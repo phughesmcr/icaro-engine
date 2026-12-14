@@ -11,9 +11,9 @@
 import * as THREE from "three";
 import { skyGetSkyBox } from "./sky.ts";
 import { glSetWaterWarpTime } from "./materials.ts";
-import { MAX_MODELS, MAX_VISEDICTS } from "../sim/engine_defs.ts";
+import { MAX_MODELS, MAX_VISEDICTS } from "../sim/limits.ts";
 import { rStoreEfrags } from "./frontend/efrags.ts";
-import { rOrigin, rRefdef } from "./frontend/refresh.ts";
+import { rOrigin, rRefdef } from "./frontend/refdef.ts";
 // gl_rmain.c globals from their owners, not gl_rmain.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts

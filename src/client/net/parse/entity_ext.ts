@@ -2,12 +2,9 @@
 // PROTOCOL_ICARO's entity extensions: scale, think intervals and effects.
 
 import { clAddEntityEffects, clResetEntEffects } from "../../slots.ts";
-import {
-  Entity,
-  ENTSCALE_DEFAULT,
-  MAX_EDICTS,
-} from "../../../sim/engine_defs.ts";
-import { msgReadByte, msgReadShort } from "../../../net/msg.ts";
+import { ENTSCALE_DEFAULT, MAX_EDICTS } from "../../../sim/limits.ts";
+import { Entity } from "../../../sim/entity_types.ts";
+import { msgReadByte, msgReadShort } from "../../../net/msg_read.ts";
 import { PE_ENT_MASK } from "../../../net/protocol/protocol_defs.ts";
 import { cl } from "../../session.ts";
 import { rAddEfrags, rRemoveEfrags } from "../../../render/frontend/efrags.ts";

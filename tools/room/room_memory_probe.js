@@ -59,7 +59,7 @@ const { deathmatch } = await import("../../src/sim/rules_cvars.ts");
 const { cvarRegisterVariable } = await import(
   "../../src/console/cvar.ts"
 );
-const { memoryInit } = await import("../../src/console/memory_init.ts");
+const { memoryInit } = await import("../../src/console/flush_command.ts");
 const { prInit } = await import("../../src/vm/edict.ts");
 const { svInit } = await import("../../src/server/server_init.ts");
 const { svSpawnServer } = await import("../../src/server/spawn.ts");

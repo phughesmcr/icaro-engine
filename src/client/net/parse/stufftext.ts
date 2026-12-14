@@ -1,7 +1,7 @@
 // Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/cl_main.c; Quakespasm-Spiked Quake/cl_parse.c
 // svc_stufftext: whole lines to the command buffer, and Ironwail's stat lines.
 
-import { MAX_CL_STATS } from "../../../sim/engine_defs.ts";
+import { MAX_CL_STATS } from "../../../sim/limits.ts";
 import {
   cbufAddServerText,
   cbufAddText,

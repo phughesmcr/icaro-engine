@@ -24,7 +24,7 @@
  */
 
 import { conPrintf } from "../console/print.ts";
-import { MAX_EDICTS } from "../sim/engine_defs.ts";
+import { MAX_EDICTS } from "../sim/limits.ts";
 import { prEdicts, STRINGTEMP_BUFFERS, STRINGTEMP_LENGTH } from "./progs.ts";
 import { qcvm } from "./progs_state.ts";
 

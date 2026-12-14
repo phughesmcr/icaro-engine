@@ -27,13 +27,13 @@ import {
   glLoadSkelModel,
   modLoadMD5MeshModel as modLoadMD5MeshModelMd5,
 } from "./model/md5_mesh.ts";
-import { r_nolerp_list, r_noshadow_list } from "./frontend/refresh.ts";
+import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
 import { conPrintf } from "../console/print.ts";
 import {
   imageFindExternal,
   imageLoadExternal,
   texmgrAlphaEdgeFix,
-} from "../sim/model/image.ts";
+} from "../fs/image.ts";
 import {
   _allGameTextures,
   asQuakeTexture,

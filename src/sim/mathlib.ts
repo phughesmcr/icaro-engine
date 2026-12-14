@@ -7,7 +7,7 @@
  * @module
  */
 
-import { PITCH, ROLL, YAW } from "./engine_defs.ts";
+import { PITCH, ROLL, YAW } from "./limits.ts";
 import { sysError } from "../platform/sys.ts";
 
 /** Read-only 3-component vector view. */

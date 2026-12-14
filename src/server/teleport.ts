@@ -22,7 +22,11 @@
  */
 
 import type { Edict } from "../vm/progs.ts";
-import { msgWriteAngle, msgWriteByte, msgWriteFloat } from "../net/msg_io.ts";
+import {
+  msgWriteAngle,
+  msgWriteByte,
+  msgWriteFloat,
+} from "../net/msg_write.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import {
   svc_icaro_teleport,

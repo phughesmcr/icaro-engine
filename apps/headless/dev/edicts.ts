@@ -29,11 +29,11 @@ import {
   clVisedicts,
 } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
+import { entAlphaEncode } from "../../../src/sim/limits.ts";
 import {
-  entAlphaEncode,
   type Entity,
   type EntityState,
-} from "../../../src/sim/engine_defs.ts";
+} from "../../../src/sim/entity_types.ts";
 import {
   type DDef,
   DEF_SAVEGLOBAL,

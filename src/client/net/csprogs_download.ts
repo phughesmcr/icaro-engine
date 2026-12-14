@@ -31,8 +31,12 @@ import {
   CSPROGS_REFUSED,
   ICARO_EXT_CSDOWNLOAD,
 } from "../../net/protocol/protocol_defs.ts";
-import { msgWriteByte, msgWriteLong, msgWriteShort } from "../../net/msg_io.ts";
-import { msgReadLong } from "../../net/msg.ts";
+import {
+  msgWriteByte,
+  msgWriteLong,
+  msgWriteShort,
+} from "../../net/msg_write.ts";
+import { msgReadLong } from "../../net/msg_read.ts";
 import { msgState } from "../../net/msg_state.ts";
 import { csprogsCachePort } from "../../platform/ports/csprogs_cache_port.ts";
 import { cls } from "../session.ts";

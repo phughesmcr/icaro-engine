@@ -9,14 +9,14 @@ import {
   msgWriteByte,
   msgWriteCoord,
   msgWriteShort,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import {
-  type EntityState,
   MAX_EDICTS,
   SOLID_BBOX,
   SOLID_BSP,
   SOLID_SLIDEBOX,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
+import { type EntityState } from "../sim/entity_types.ts";
 import {
   MAX_PACKET_ENTITIES,
   type PacketEntities,

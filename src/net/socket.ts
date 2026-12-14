@@ -1,7 +1,7 @@
 // Origin: WinQuake/net.h; WinQuake/net_main.c
 // quake's interface to the networking layer
 
-import { MAX_DATAGRAM } from "../sim/engine_defs.ts";
+import { MAX_DATAGRAM } from "../sim/limits.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
   type NetReceived,

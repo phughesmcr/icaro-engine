@@ -9,7 +9,7 @@ import { conPrintf } from "../console/console.ts";
 import { TYP_QPIC, wFindLumpinfo, wGetLumpName } from "../fs/wad.ts";
 import { d8to24table as vidD8to24table } from "../platform/vid_state.ts";
 import { comEnsureFile, comFindFile } from "../fs/game_files.ts";
-import { GLQUAKE_VERSION, MAX_QPATH, VERSION } from "../sim/engine_defs.ts";
+import { GLQUAKE_VERSION, MAX_QPATH, VERSION } from "../sim/limits.ts";
 import { conState } from "../console/console_state.ts";
 import {
   D2D_WHITE,
@@ -26,7 +26,7 @@ import {
   imageFindExternal,
   imageLoadExternal,
   imageLoadTGA,
-} from "../sim/model/image.ts";
+} from "../fs/image.ts";
 import {
   PICFLAG_AUTO,
   PICFLAG_NOLOAD,

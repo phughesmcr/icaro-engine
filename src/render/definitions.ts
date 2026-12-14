@@ -13,7 +13,7 @@ import {
   glTexFilter,
 } from "./frontend/texture_filter.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
-import type { Entity } from "../sim/engine_defs.ts";
+import type { Entity } from "../sim/entity_types.ts";
 import type {
   AliasHdr,
   GLPoly,
@@ -184,7 +184,7 @@ export const BACKFACE_EPSILON = 0.01;
 // RENDER STATE VARIABLES
 
 // glquake.h's render state is r_state (render_state.ts), apart from what lives
-// with the code that writes it, mostly gl_rmain.ts and refresh.ts (rRefdef,
+// with the code that writes it, mostly gl_rmain.ts and refdef.ts (rRefdef,
 // rOrigin, vpn, vright, vup).
 
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */

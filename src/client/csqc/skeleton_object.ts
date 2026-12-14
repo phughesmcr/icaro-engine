@@ -20,7 +20,7 @@
  *
  * @module
  */
-import type { Entity } from "../../sim/engine_defs.ts";
+import type { Entity } from "../../sim/entity_types.ts";
 import {
   SKEL_MAX_JOINTS,
   skelBoneRelations,

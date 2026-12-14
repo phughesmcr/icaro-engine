@@ -25,7 +25,7 @@ import {
 } from "./session.ts";
 import { ca_connected, SIGNONS } from "../host/client_port.ts";
 import { sv_gravity } from "../sim/phys_cvars.ts";
-import { rRefdef } from "../render/frontend/refresh.ts";
+import { rRefdef } from "../render/frontend/refdef.ts";
 import { clFog } from "../render/frontend/fog.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { clState } from "./client_state.ts";

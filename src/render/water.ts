@@ -19,7 +19,7 @@ import {
 } from "./definitions.ts";
 import { rMergeBatchDraws } from "./world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
-import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/engine_defs.ts";
+import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
 import {
   GLPoly,
   type MLeaf,

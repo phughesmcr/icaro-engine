@@ -23,7 +23,7 @@ import {
   entAlphaEncode,
   entAlphaToSave,
   MAX_EDICTS,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import {
   DDef,
   DEF_SAVEGLOBAL,

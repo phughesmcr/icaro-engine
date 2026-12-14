@@ -2,7 +2,8 @@
 // entity fragment functions
 
 import { CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
-import { Efrag, type Entity, entScaleDecode } from "../../sim/engine_defs.ts";
+import { entScaleDecode } from "../../sim/limits.ts";
+import { Efrag, type Entity } from "../../sim/entity_types.ts";
 import { boxOnPlaneSide } from "../../sim/mathlib.ts";
 import type { MLeaf, MNode, Model } from "../../sim/model/types.ts";
 

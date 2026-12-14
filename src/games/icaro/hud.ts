@@ -23,7 +23,7 @@ import {
 import { scr_viewsize } from "../../client/cvars.ts";
 import { cmdAddCommand, cmdArgv } from "../../console/cmd.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
-import { MAX_SCOREBOARD, STAT_HEALTH } from "../../sim/engine_defs.ts";
+import { MAX_SCOREBOARD, STAT_HEALTH } from "../../sim/limits.ts";
 import type { ClientPic } from "../../game-api/game_module.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { comFindFile } from "../../fs/game_files.ts";

@@ -17,10 +17,11 @@ import {
   csqcViewUnproject,
 } from "../../../src/client/csqc/view.ts";
 import { fogGetState, fogUpdate } from "../../../src/render/frontend/fog.ts";
-import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { rRefdef } from "../../../src/render/frontend/refdef.ts";
 import { clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { EFLAGS_VIEWMODEL, Entity } from "../../../src/sim/engine_defs.ts";
+import { EFLAGS_VIEWMODEL } from "../../../src/sim/limits.ts";
+import { Entity } from "../../../src/sim/entity_types.ts";
 await import("../../support/client_calls.ts");
 
 /** fn with the program's view set; the rest as clearscene leaves it */

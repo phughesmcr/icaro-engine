@@ -18,7 +18,7 @@ const alias_mod = await import("../../../src/sim/model/alias.ts");
 const gl_mesh = await import("../../../src/render/mesh.ts");
 const gl_md5 = await import("../../../src/render/model/md5_mesh.ts");
 const gl_skel = await import("../../../src/render/skeleton_draw.ts");
-const { LERP_EXPLICIT } = await import("../../../src/sim/engine_defs.ts");
+const { LERP_EXPLICIT } = await import("../../../src/sim/limits.ts");
 const { cl, clEntities } = await import(
   "../../../src/client/session.ts"
 );

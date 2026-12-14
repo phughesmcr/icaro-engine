@@ -13,7 +13,7 @@
 // loops read a field into a local once, where no callee writes it.
 
 import type { PerspectiveCamera, Scene } from "three";
-import type { Entity } from "../sim/engine_defs.ts";
+import type { Entity } from "../sim/entity_types.ts";
 import type { MLeaf, MPlane } from "../sim/model/types.ts";
 
 /**

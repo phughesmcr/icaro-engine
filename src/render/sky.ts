@@ -35,7 +35,7 @@ import {
   type DecodedImage,
   imageFindExternal,
   imageLoadExternal,
-} from "../sim/model/image.ts";
+} from "../fs/image.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 

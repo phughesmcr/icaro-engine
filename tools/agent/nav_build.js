@@ -20,7 +20,7 @@ import {
   comSetLooseFileBasePaths,
 } from "../../src/fs/game_files.ts";
 import { comInitArgv } from "../../src/console/args.ts";
-import { memoryInit } from "../../src/console/memory_init.ts";
+import { memoryInit } from "../../src/console/flush_command.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { modForName, modInit } from "../../src/sim/model/load.ts";
 import {

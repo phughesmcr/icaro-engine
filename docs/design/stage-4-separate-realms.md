@@ -73,8 +73,8 @@ The rest [code]:
 
 | Where | Reads | Becomes |
 | --- | --- | --- |
-| `src/client/cl_main.ts:223` | `sv.active`: keep the shared model cache | always clear |
-| `cl_main.ts:782` | `sv.active`: no lerp with the server in the frame | always lerp |
+| `src/client/cl_main.ts:222` | `sv.active`: keep the shared model cache | always clear |
+| `cl_main.ts:781` | `sv.active`: no lerp with the server in the frame | always lerp |
 | `src/client/predict/cl_pred.ts:1984` `clServerInStep` | `active && (sv.active \|\| maxClients === 1)` | `active && maxClients === 1` |
 | `src/client/view/view.ts:380` (`hostState.noclipAnglehack`); `src/platform/browser/in_web.ts:2449` (`inputPort.noclipAngleHack()`, which `view.ts:1182` fills from the same field) | a flag the server writes | a `status` field; the Worker doesn't send it today |
 | `src/sim/model/bsp_external.ts:326` `isServerWorld` | `bspExternalDeps.sv.name`: external `.vis` | `localServer().name`; a page in Worker mode never applies it today |

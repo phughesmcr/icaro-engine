@@ -10,16 +10,13 @@ import { conPrintf } from "../../console/print.ts";
 import { angleVectors } from "../../sim/mathlib.ts";
 import { cvarVariableValue } from "../../console/cvar.ts";
 import { fogGetState, fogUpdate } from "../../render/frontend/fog.ts";
-import { rRefdef } from "../../render/frontend/refresh.ts";
+import { rRefdef } from "../../render/frontend/refdef.ts";
 import { scenePolyClear } from "../../render/frontend/scene_poly.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import { vid } from "../../platform/vid_state.ts";
 import { cl, clVisedicts } from "../session.ts";
-import {
-  EFLAGS_VIEWMODEL,
-  type Entity,
-  MAX_VISEDICTS,
-} from "../../sim/engine_defs.ts";
+import { EFLAGS_VIEWMODEL, MAX_VISEDICTS } from "../../sim/limits.ts";
+import { type Entity } from "../../sim/entity_types.ts";
 import { clFrame } from "../frame.ts";
 import { clState } from "../client_state.ts";
 import { type CsqcTarget, csqcTargetFind, csqcTargetSet } from "./target.ts";

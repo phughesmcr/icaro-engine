@@ -10,13 +10,9 @@
  * @module
  */
 
-import { conPrintf } from "../../console/print.ts";
-import {
-  comEnsureFile,
-  comFileExists,
-  comFindFile,
-} from "../../fs/game_files.ts";
-import { comErrorMessage } from "../../fs/pak_format.ts";
+import { conPrintf } from "../console/print.ts";
+import { comEnsureFile, comFileExists, comFindFile } from "./game_files.ts";
+import { comErrorMessage } from "./pak_format.ts";
 
 /**
  * The part of a browser's `OffscreenCanvasRenderingContext2D` used here.

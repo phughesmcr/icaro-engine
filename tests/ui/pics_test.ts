@@ -1,170 +1,41 @@
-// The CSQC drawing functions (text.ts, pics.ts and primitives.ts, after Ironwail's gl_draw.c and
-// pr_cmds.c), against the 2D command list they append to.
+// pics.ts: the CSQC pics (drawSubPicScaled, drawCachePicQC, after Ironwail's
+// gl_draw.c and pr_cmds.c) against the 2D command list they append to, and the
+// conback's version stamp (port-inventory gap G7: Draw_CharToConback).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertJson } from "../support/assert.ts";
+import { assertEqual, assertJson } from "../support/assert.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
-import { TD_MountBase } from "../support/test_data.ts";
+import {
+  addPic,
+  drawn,
+  listed,
+  pixelsOf,
+  red,
+  white,
+  within,
+} from "../support/csqc_draw.ts";
 
-await import("../../src/render/world_surfaces.ts");
-
-const {
-  drawBeginFrame,
-  drawGetAlpha,
-  drawGetUIScale,
-  drawResetClipping,
-  drawSetCanvasScale,
-  drawSetClipRect,
-  drawSetExternals,
-} = await import("../../src/ui/canvas.ts");
-
-const {
-  drawCharacter,
-  drawCharacterEx,
-  drawColorCodedLength,
-  drawColorCodedStringEx,
-  drawGetStringWidth,
-  drawMarkupStringEx,
-  drawRawStringEx,
-} = await import("../../src/ui/text.ts");
-
+const { drawBeginFrame, drawGetAlpha } = await import(
+  "../../src/ui/canvas.ts"
+);
+const { drawCharacterEx, drawMarkupStringEx } = await import(
+  "../../src/ui/text.ts"
+);
 const {
   drawCachePicQC,
+  drawCharToConback,
   drawClearCachePicQC,
+  drawConbackVersion,
   drawPicFromWad,
   drawSubPicScaled,
 } = await import("../../src/ui/pics.ts");
-
 const { drawFillEx } = await import("../../src/ui/primitives.ts");
-
-const { drawInit } = await import("../../src/ui/draw_init.ts");
 const { PICFLAG_NOLOAD, PICFLAG_WAD } = await import(
   "../../src/platform/ports/draw_flags.ts"
 );
-const {
-  D2D_B_CLIP,
-  D2D_B_COUNT,
-  D2D_B_START,
-  D2D_B_TEX,
-  D2D_BATCH_INTS,
-  d2dGetTexture,
-  d2dList,
-} = await import("../../src/ui/draw2d.ts");
+const { d2dList } = await import("../../src/ui/draw2d.ts");
 const pak = await import("../../src/fs/game_files.ts");
-const { COM_LAZY_PAK_SIZE } = await import(
-  "../../src/fs/readers.ts"
-);
-const wad = await import("../../src/fs/wad.ts");
-const { vidSetPalette, d8to24table } = await import(
-  "../../src/platform/vid_state.ts"
-);
-
-globalThis.window ??= { devicePixelRatio: 1 }; // canvas.ts sizes the UI from it
-
-await TD_MountBase();
-wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
-
-const palette = new Uint8Array(768);
-for (let i = 0; i < 768; i++) palette[i] = i % 251;
-vidSetPalette(palette);
-drawSetExternals({ d8to24table });
-
-drawInit();
-
-const round = (v) => Math.round(v * 1000) / 1000;
-
-/** The page a quad of the list is drawn from */
-function pageOf(q) {
-  for (let b = 0; b < d2dList.batchCount; b++) {
-    const o = b * D2D_BATCH_INTS;
-    const start = d2dList.batches[o + D2D_B_START];
-    if (q >= start && q < start + d2dList.batches[o + D2D_B_COUNT]) {
-      return d2dGetTexture(d2dList.batches[o + D2D_B_TEX]);
-    }
-  }
-  throw new Error("quad " + q + " is in no batch");
-}
-
-/**
- * The quads the list holds: the box in virtual pixels, the source rectangle in
- * texels of the page, the colour of the first vertex and the page
- */
-function listed() {
-  const scale = drawGetUIScale();
-  const { pos, uv, color } = d2dList;
-  const out = [];
-  for (let q = 0; q < d2dList.quads; q++) {
-    const page = pageOf(q);
-    out.push({
-      box: [
-        pos[q * 8] / scale,
-        pos[q * 8 + 1] / scale,
-        (pos[q * 8 + 4] - pos[q * 8]) / scale,
-        (pos[q * 8 + 5] - pos[q * 8 + 1]) / scale,
-      ].map(round),
-      texels: [
-        uv[q * 8] * page.width,
-        uv[q * 8 + 1] * page.height,
-        (uv[q * 8 + 4] - uv[q * 8]) * page.width,
-        (uv[q * 8 + 5] - uv[q * 8 + 1]) * page.height,
-      ].map(round),
-      rgba: Array.from(color.subarray(q * 16, q * 16 + 4)),
-      page,
-    });
-  }
-  return out;
-}
-
-/** What the list holds after fn drew a frame */
-function drawn(fn) {
-  drawBeginFrame();
-  fn();
-  return listed();
-}
-
-/** A quad's source rectangle in the picture's own texels */
-function within(quad, image) {
-  const [x, y, w, h] = quad.texels;
-  return [round(x - image.x), round(y - image.y), w, h];
-}
-
-/** A picture's RGBA bytes, row by row */
-function pixelsOf(image) {
-  const out = [];
-  const page = image.tex;
-  for (let y = 0; y < image.height; y++) {
-    const from = ((image.y + y) * page.width + image.x) * 4;
-    out.push(...page.pixels.subarray(from, from + image.width * 4));
-  }
-  return out;
-}
-
-// The charset is in a page too: its origin is found from the glyph 'A', which
-// sits at column 1, row 4 of the 16 x 16 grid
-const charsetAt = (() => {
-  const [x, y] = drawn(() => drawCharacter(0, 0, 65))[0].texels;
-  return [x - 8, y - 32];
-})();
-
-/** A glyph's source rectangle in the charset's grid, from a quad's */
-function glyphOf(quad) {
-  return [
-    round(quad.texels[0] - charsetAt[0]),
-    round(quad.texels[1] - charsetAt[1]),
-  ];
-}
-
-/** A .lmp of w x h in the loose files */
-function addPic(name, w, h) {
-  const data = new Uint8Array(8 + w * h);
-  const view = new DataView(data.buffer);
-  view.setInt32(0, w, true);
-  view.setInt32(4, h, true);
-  pak.comAddVirtualFile(name, data);
-}
-
-const white = [1, 1, 1];
-const red = [1, 0, 0];
+const { COM_LAZY_PAK_SIZE } = await import("../../src/fs/readers.ts");
 
 Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha", () => {
   addPic("gfx/sub.lmp", 16, 8);
@@ -227,85 +98,6 @@ Deno.test("animating a colour adds nothing but quads", () => {
   assertJson(d2dList.batchCount, 1, "one batch");
   const last = listed().at(-1);
   assertJson(last.rgba, [43, 0, 0, 255], "the last colour"); // 299 % 256 = 43
-});
-
-Deno.test("Draw_CharacterEx draws a glyph at any size and skips spaces", () => {
-  const [a] = drawn(() => drawCharacterEx(5, 6, 16, 24, 0x41, white, 1));
-  assertJson(a.box, [5, 6, 16, 24], "A's box");
-  assertJson(glyphOf(a), [8, 32], "A");
-  assertJson(a.texels.slice(2), [8, 8], "an 8 x 8 glyph");
-  assertJson(a.rgba, [255, 255, 255, 255], "white");
-
-  assertJson(
-    drawn(() => {
-      drawCharacterEx(0, 0, 8, 8, 32, white, 1);
-      drawCharacterEx(0, 0, 8, 8, 160, white, 1); // the alternate space
-      drawCharacterEx(0, -16, 16, 16, 65, white, 1); // off the top
-      drawCharacterEx(0, 0, 8, 8, 65, white, 0);
-    }),
-    [],
-    "nothing drawn",
-  );
-  const high = drawn(() => drawCharacterEx(0, -8, 16, 16, 256 + 65, red, 1));
-  assertJson(high.length, 1, "partly on screen");
-  assertJson(glyphOf(high[0]), [8, 32], "the code's low byte");
-  assertJson(high[0].rgba, [255, 0, 0, 255], "red");
-});
-
-Deno.test("strings: raw bytes, drawstring's gold prefix, and stringwidth", () => {
-  const glyphs = (quads) => quads.map((q) => [...glyphOf(q), q.box[0]]);
-
-  assertJson(
-    glyphs(drawn(() => drawRawStringEx(10, 0, 12, 12, "A B", white, 1))),
-    [[8, 32, 10], [16, 32, 34]],
-    "raw: a space only advances",
-  );
-  assertJson(
-    glyphs(
-      drawn(() => drawMarkupStringEx(0, 0, 8, 8, "\u0002A", white, 1)),
-    ),
-    [[8, 96, 0]], // 'A' | 128
-    "drawstring: the prefix is not drawn",
-  );
-  assertJson(
-    drawn(() => drawRawStringEx(0, 0, 8, 8, "\u0002A", white, 1)).length,
-    2,
-    "drawrawstring draws it",
-  );
-  assertJson(
-    drawn(() => drawMarkupStringEx(0, 0, 8, 8, "^1", white, 1)).length,
-    2,
-    "^ codes are text",
-  );
-
-  assertJson(drawGetStringWidth("\u0001ab", false, 8), 24, "raw width");
-  assertJson(drawGetStringWidth("\u0001ab", true, 8), 16, "marked up");
-  assertJson(drawGetStringWidth("", true, 8), 0, "empty");
-});
-
-Deno.test("drawcolorcodedstring: ^ codes change the colour and are not drawn", () => {
-  const quads = drawn(() =>
-    drawColorCodedStringEx(0, 0, 8, 8, "A^1B^^C^x0f0D", white, 1)
-  );
-  // A B ^ C D, the codes and the second ^ of ^^ leave no glyph
-  assertJson(quads.map((q) => glyphOf(q)[0]), [8, 16, 112, 24, 32]);
-  assertJson(quads.map((q) => q.box[0]), [0, 8, 16, 24, 32]);
-  assertJson(drawColorCodedLength("A^1B^^C^x0f0D"), 5);
-  assertJson(drawColorCodedLength("^7^9"), 0);
-  assertJson(drawColorCodedLength("^"), 1, "a lone ^ is a character");
-  assertJson(drawColorCodedLength("^xzz1"), 5, "not a code: drawn");
-});
-
-Deno.test("Draw_FillEx fills in a colour with alpha", () => {
-  const [fill] = drawn(() => drawFillEx(1, 2, 3, 4, [0.5, 2, -1], 0.25));
-  assertJson(fill.box, [1, 2, 3, 4], "box");
-  assertJson(fill.rgba, [128, 255, 0, 64], "colour and alpha as bytes");
-  assertJson(
-    drawn(() => drawFillEx(0, 0, 1, 1, red, 0)),
-    [],
-    "alpha 0",
-  );
-  assertJson(drawGetAlpha(), 1, "alpha put back");
 });
 
 Deno.test("a repeated frame of CSQC draws gives the same list", () => {
@@ -394,43 +186,6 @@ Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
   for (const name of ["gfx/short.lmp", "gfx/tiny.lmp", "gfx/image.png"]) {
     assertJson(drawCachePicQC(name), null, name);
   }
-});
-
-/** Whether the batches of the list after fn are clipped, in order */
-function clips(fn) {
-  drawBeginFrame();
-  fn();
-  const out = [];
-  for (let b = 0; b < d2dList.batchCount; b++) {
-    out.push(d2dList.batches[b * D2D_BATCH_INTS + D2D_B_CLIP] === 1);
-  }
-  return out;
-}
-
-Deno.test("a clip rectangle ends with the frame and with its canvas", () => {
-  assertJson(
-    clips(() => {
-      drawSetClipRect(1, 2, 3, 4);
-      drawFillEx(0, 0, 1, 1, red, 1);
-      drawBeginFrame();
-      drawFillEx(0, 0, 1, 1, red, 1);
-    }),
-    [false],
-    "unclipped after the new frame",
-  );
-
-  assertJson(
-    clips(() => {
-      drawSetClipRect(1, 2, 3, 4);
-      drawFillEx(0, 0, 1, 1, red, 1);
-      drawSetCanvasScale(0);
-      drawFillEx(0, 0, 1, 1, red, 1);
-      drawResetClipping(); // already reset
-      drawFillEx(0, 0, 1, 1, red, 1);
-    }),
-    [true, false],
-    "unclipped by the new canvas scale",
-  );
 });
 
 /** An uncompressed 32-bit .tga, its rows from the top; pixels are RGBA */
@@ -563,4 +318,73 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
     globalThis.fetch = realFetch;
     comArgsState.comModified = modified;
   }
+});
+
+// A 128x128 conchars sheet where every glyph is solid colour 1, except
+// pixel ( 0, 0 ) of each, which is 0 (transparent), and pixel ( 1, 0 ),
+// which is 255 (transparent in C after Draw_Init's 0 -> 255 pass)
+function solidChars() {
+  const chars = new Uint8Array(128 * 128).fill(1);
+  for (let y = 0; y < 128; y += 8) {
+    for (let x = 0; x < 128; x += 8) {
+      chars[y * 128 + x] = 0;
+      chars[y * 128 + x + 1] = 255;
+    }
+  }
+
+  return chars;
+}
+
+Deno.test("Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and 255", () => {
+  const chars = new Uint8Array(128 * 128);
+  // glyph 'A' (65): row 4, col 1. Mark its ( 2, 3 ) pixel with 5.
+  const glyph = (4 << 10) + (1 << 3);
+  chars[glyph + 3 * 128 + 2] = 5;
+  chars[glyph + 7 * 128 + 7] = 0xa0; // 0x60 + 0xa0 wraps to 0
+
+  const dest = new Uint8Array(320 * 16).fill(7);
+  drawCharToConback(65, dest, 320 + 10, chars);
+
+  assertEqual(dest[320 + 10 + 3 * 320 + 2], 0x65, "opaque pixel");
+  assertEqual(dest[320 + 10 + 7 * 320 + 7], 0, "byte wrap");
+  let changed = 0;
+  for (let i = 0; i < dest.length; i++) if (dest[i] !== 7) changed++;
+  assertEqual(changed, 2, "transparent pixels are left alone");
+});
+
+Deno.test("the version string lands in the conback's bottom-right corner", () => {
+  const pixels = new Uint8Array(320 * 200);
+  drawConbackVersion(pixels, 320, 200, solidChars());
+
+  // "(gl 1.00) 1.09" is 14 characters: columns 197-308, rows 186-193
+  const left = 320 - 11 - 8 * 14;
+  let minx = 320, maxx = -1, miny = 200, maxy = -1;
+  for (let y = 0; y < 200; y++) {
+    for (let x = 0; x < 320; x++) {
+      if (pixels[y * 320 + x] !== 0) {
+        assertEqual(pixels[y * 320 + x], 0x61, `pixel ( ${x}, ${y} )`);
+        minx = Math.min(minx, x);
+        maxx = Math.max(maxx, x);
+        miny = Math.min(miny, y);
+        maxy = Math.max(maxy, y);
+      }
+    }
+  }
+
+  assertEqual(
+    [minx, maxx, miny, maxy].join(","),
+    [left, 308, 186, 193].join(","),
+    "stamped box",
+  );
+  assertEqual(pixels[186 * 320 + left], 0, "glyph pixel 0 is transparent");
+  assertEqual(
+    pixels[186 * 320 + left + 1],
+    0,
+    "glyph pixel 255 is transparent",
+  );
+
+  // C assumes a 320x200 conback; any other size is left alone
+  const other = new Uint8Array(640 * 400);
+  drawConbackVersion(other, 640, 400, solidChars());
+  assertEqual(other.some((v) => v !== 0), false, "640x400 conback untouched");
 });

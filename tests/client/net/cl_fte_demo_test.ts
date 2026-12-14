@@ -19,7 +19,7 @@ const { cl, cls, clEntities } = await import(
 );
 const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { STAT_AMMO, STAT_HEALTH } = await import(
-  "../../../src/sim/engine_defs.ts"
+  "../../../src/sim/limits.ts"
 );
 
 await headlessInit(contentGame, { menuPorts: null });

@@ -864,7 +864,7 @@ What changed from the first sketch:
   `svUnlinkEdict` and `svReserveSignonSpace` members of `services.ts` (since
   stage 2, of `edictDeps` in `src/vm/edict.ts`).
 - **`GameConstants` is gone.** The stats layout (`MAX_CL_STATS`, `STAT_*`) is
-  core protocol (`engine_defs.ts`). The item bits stay in the game, behind
+  core protocol (`limits.ts`). The item bits stay in the game, behind
   `GameClient.hidesViewModel` and `powerupCshift`, and behind `give`, which the
   game registers in `initCommands` (`hostInitCommands` calls it).
 - **The protocol profile split in two.** `GameModule.protocolId` is what the
@@ -909,7 +909,7 @@ How the seams map:
 | seam                                             | now                                                                                                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | G1 render scene                                  | not `GameModule`: `RenderFrame` and `RenderSession` (2.1, 2.2)                                                                              |
-| G2 header constants                              | the stats layout is core's (`engine_defs.ts`); item bits stay in the game, behind `GameClient` hooks and `initCommands`                     |
+| G2 header constants                              | the stats layout is core's (`limits.ts`); item bits stay in the game, behind `GameClient` hooks and `initCommands`                     |
 | G3 QuakeC profile, progdefs                      | `progs`, given to `prInit`: CRC, builtins, extension cvar. The field layout is core's (`progdefs.ts`)                                       |
 | G4 keys, draw, menus                             | `ClientGame.createClient(services)` returns the `GameClient`, held in `gameClientState`                                                   |
 | G5 renderer calling the view                     | not `GameModule`: the client fills `vBlend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)                                    |

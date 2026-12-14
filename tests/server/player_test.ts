@@ -641,7 +641,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const fuzz = await import("../support/fuzz.ts");
   const { queue, client, connect, restore } = await startMapClient("fuzz");
 
-  const msgIo = await import("../../src/net/msg_io.ts");
+  const msgIo = await import("../../src/net/msg_write.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
   const { cmdClientNames } = await import("../../src/console/cmd.ts");
   const { sv } = await import("../../src/server/state.ts");

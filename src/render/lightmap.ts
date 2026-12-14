@@ -24,7 +24,7 @@ import {
   glSetLightstyles,
   type LightmapTextures,
 } from "./materials.ts";
-import { MAX_DLIGHTS, MAX_MODELS } from "../sim/engine_defs.ts";
+import { MAX_DLIGHTS, MAX_MODELS } from "../sim/limits.ts";
 import {
   dLightStyleValue,
   gl_fullbrights,

@@ -11,7 +11,7 @@ import {
 import { rAvertexNormals } from "../normal_dots.ts";
 import { d8to24table, isXRActive, XR_SCALE } from "../../platform/vid_state.ts";
 import { glRegisterTexture } from "../definitions.ts";
-import type { Entity } from "../../sim/engine_defs.ts";
+import type { Entity } from "../../sim/entity_types.ts";
 import {
   glCreateParticleMaterial,
   glSetParticleMaterialSize,

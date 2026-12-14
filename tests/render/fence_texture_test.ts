@@ -11,7 +11,7 @@ import { assertEqual } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
-const { texmgrAlphaEdgeFix } = await import("../../src/sim/model/image.ts");
+const { texmgrAlphaEdgeFix } = await import("../../src/fs/image.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { d8to24table, vid } = await import("../../src/platform/vid_state.ts");

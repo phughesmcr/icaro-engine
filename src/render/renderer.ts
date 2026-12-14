@@ -22,7 +22,7 @@ import {
   rRunParticleEffect,
   rTeleportSplash,
 } from "./particles/points.ts";
-import { rOrigin, vpn, vright, vup } from "./frontend/refresh.ts";
+import { rOrigin, vpn, vright, vup } from "./frontend/refdef.ts";
 import { glUpdateTextureFiltering } from "./definitions.ts";
 import { glModelUploader } from "./model_upload.ts";
 import { rWarpScreen } from "./screen_warp.ts";

@@ -3,14 +3,14 @@
 
 import { SERVER_OK, type TrustFlags, URL_SAFE } from "../platform/trust.ts";
 import type { XCommand } from "../console/cmd_state.ts";
-import { PITCH, ROLL, YAW } from "../sim/engine_defs.ts";
+import { PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { conPrintf } from "../console/print.ts";
 import {
   msgWriteAngle16,
   msgWriteByte,
   msgWriteFloat,
   msgWriteShort,
-} from "../net/msg_io.ts";
+} from "../net/msg_write.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";

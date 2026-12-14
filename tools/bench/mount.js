@@ -11,7 +11,7 @@ import { locInit } from "../../src/console/loc.ts";
 import { gameContent } from "../../src/games/registry.ts";
 import { cbufInit } from "../../src/console/cmd.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
-import { memoryInit } from "../../src/console/memory_init.ts";
+import { memoryInit } from "../../src/console/flush_command.ts";
 import {
   GD_BASE_DIR,
   GD_DATA_DIR,

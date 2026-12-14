@@ -19,7 +19,7 @@ import {
   STAT_NAILS,
   STAT_ROCKETS,
   STAT_SHELLS,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
 import {
   IT_ARMOR1,
   IT_ARMOR2,

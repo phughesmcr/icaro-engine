@@ -11,7 +11,7 @@ import {
 } from "./lerp.ts";
 import { SERVER_OK, URL_SAFE } from "../platform/trust.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
-import { msgWriteByte, msgWriteString } from "../net/msg_io.ts";
+import { msgWriteByte, msgWriteString } from "../net/msg_write.ts";
 import { szAlloc, szClear } from "../net/sizebuf.ts";
 import {
   netAbortConnect,
@@ -99,8 +99,6 @@ import {
 } from "../host/client_port.ts";
 import { EF_BLUE, EF_RED, mod_alias } from "../sim/model/types.ts";
 import {
-  DLight,
-  Entity,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -110,7 +108,8 @@ import {
   MAX_EDICTS,
   MAX_SCOREBOARD,
   MAX_VISEDICTS,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
+import { DLight, Entity } from "../sim/entity_types.ts";
 import {
   anglemod,
   angleVectors,
@@ -118,13 +117,13 @@ import {
   vectorCopy,
   vectorMA,
 } from "../sim/mathlib.ts";
-import type { EntityState } from "../sim/engine_defs.ts";
+import type { EntityState } from "../sim/entity_types.ts";
 import {
   r_lerpmodels,
   r_lerpmove,
   rRefdef,
   vpn,
-} from "../render/frontend/refresh.ts";
+} from "../render/frontend/refdef.ts";
 import { rRemoveEfrags } from "../render/frontend/efrags.ts";
 import { traceLine } from "./view/chase.ts";
 import { clParticles } from "./frame.ts";

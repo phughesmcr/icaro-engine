@@ -20,14 +20,14 @@ import {
   EFLAGS_VIEWMODEL,
   ENTALPHA_DEFAULT,
   entAlphaEncode,
-  Entity,
   ENTSCALE_DEFAULT,
   entScaleEncode,
   LERP_EXPLICIT,
   LERP_RESETANIM,
   LERP_RESETMOVE,
   MAX_MODELS,
-} from "../../sim/engine_defs.ts";
+} from "../../sim/limits.ts";
+import { Entity } from "../../sim/entity_types.ts";
 import {
   angleVectors,
   vec3Origin,

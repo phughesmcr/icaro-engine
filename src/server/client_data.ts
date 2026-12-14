@@ -10,8 +10,8 @@ import {
   msgWriteCoord,
   msgWriteLong,
   msgWriteShort,
-} from "../net/msg_io.ts";
-import { ENTALPHA_DEFAULT, entAlphaEncode } from "../sim/engine_defs.ts";
+} from "../net/msg_write.ts";
+import { ENTALPHA_DEFAULT, entAlphaEncode } from "../sim/limits.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ARMOR,

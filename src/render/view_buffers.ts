@@ -26,7 +26,7 @@ import { rBound } from "./bound.ts";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rWarmupPending } from "./warmup.ts";
-import type { Entity } from "../sim/engine_defs.ts";
+import type { Entity } from "../sim/entity_types.ts";
 import type { ViewBuffers } from "../platform/ports/render_port.ts";
 import type { QuakeObject3D } from "./definitions.ts";
 

@@ -13,11 +13,11 @@ const glquake = await import("../../src/render/definitions.ts");
 await import("../../src/render/gl_rmain.ts");
 const mod_types = await import("../../src/sim/model/types.ts");
 const gl_rlight = await import("../../src/render/dynamic_light.ts");
-const engine_defs = await import("../../src/sim/engine_defs.ts");
+const engine_defs = await import("../../src/sim/limits.ts");
 const cl_frame = await import("../../src/client/frame.ts");
 const THREE = await import("three");
 const { cl, clDlights } = await import("../../src/client/session.ts");
-const { rOrigin } = await import("../../src/render/frontend/refresh.ts");
+const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
 const { TR_BindClient, clFrame, clWorld } = await import(
   "../support/render_bind.ts"
 );

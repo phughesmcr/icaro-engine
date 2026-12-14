@@ -36,8 +36,8 @@ import { channels, SND_SPEED } from "../../../src/audio/channels.ts";
 import { sPrecacheSound } from "../../../src/audio/output.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
 import * as sizebuf from "../../../src/net/sizebuf.ts";
-import * as msgIo from "../../../src/net/msg_io.ts";
-import * as msg from "../../../src/net/msg.ts";
+import * as msgIo from "../../../src/net/msg_write.ts";
+import * as msg from "../../../src/net/msg_read.ts";
 import {
   OFS_PARM0,
   OFS_PARM3,

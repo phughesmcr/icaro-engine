@@ -3,7 +3,7 @@
 // frame times: no renderer, no browser.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-// video.ts alone hits a pre-existing import cycle (refresh.ts VRect TDZ)
+// video.ts alone hits a pre-existing import cycle (refdef.ts VRect TDZ)
 await import("../../src/render/world_surfaces.ts");
 const {
   dynresExpected,

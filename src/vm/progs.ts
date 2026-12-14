@@ -10,7 +10,7 @@
 
 import { Link } from "../sim/link.ts";
 import { sysError } from "../platform/sys.ts";
-import { EntityState } from "../sim/engine_defs.ts";
+import { EntityState } from "../sim/entity_types.ts";
 import { OFS_RETURN } from "./opcodes.ts";
 import type { DStatement } from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";

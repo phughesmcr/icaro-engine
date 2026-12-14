@@ -58,7 +58,7 @@ import {
   vpn,
   vright,
   vup,
-} from "./frontend/refresh.ts";
+} from "./frontend/refdef.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
 import {
   angleVectors,
@@ -97,13 +97,13 @@ import {
   EFLAGS_EXTERIORMODEL,
   EFLAGS_VIEWMODEL,
   ENTALPHA_ZERO,
-  Entity,
   entScaleDecode,
   MAX_DLIGHTS,
   PITCH,
   ROLL,
   YAW,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
+import { Entity } from "../sim/entity_types.ts";
 import {
   mod_alias,
   mod_brush,

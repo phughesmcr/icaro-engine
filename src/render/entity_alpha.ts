@@ -31,7 +31,7 @@ import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
   entAlphaDecode,
-} from "../sim/engine_defs.ts";
+} from "../sim/limits.ts";
 import { glRegisterCullMaterial } from "./definitions.ts";
 import type { RenderEntity } from "./definitions.ts";
 

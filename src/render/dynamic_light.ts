@@ -15,7 +15,8 @@ import {
   vectorLength,
   vectorSubtract,
 } from "../sim/mathlib.ts";
-import { DLight, MAX_DLIGHTS } from "../sim/engine_defs.ts";
+import { MAX_DLIGHTS } from "../sim/limits.ts";
+import { DLight } from "../sim/entity_types.ts";
 import {
   dLightStyleValue,
   gl_flashblend,
@@ -31,7 +32,7 @@ import {
 } from "../sim/model/bspfile.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { glCreateDlightCoronaMaterial } from "./materials.ts";
-import { rOrigin } from "./frontend/refresh.ts";
+import { rOrigin } from "./frontend/refdef.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
 import type { MLeaf, MNode, Model, MSurface } from "../sim/model/types.ts";

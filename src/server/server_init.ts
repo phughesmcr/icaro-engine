@@ -7,7 +7,7 @@ import { conPrintf } from "../console/print.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { MAX_MODELS } from "../sim/engine_defs.ts";
+import { MAX_MODELS } from "../sim/limits.ts";
 import {
   PROTOCOL_FITZQUAKE,
   PROTOCOL_ICARO,

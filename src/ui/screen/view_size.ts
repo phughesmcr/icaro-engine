@@ -9,7 +9,7 @@ import {
 } from "../canvas.ts";
 import { cvarSet, cvarSetValue } from "../../console/cvar.ts";
 import { vid } from "../../platform/vid_state.ts";
-import { rRefdef as _rRefdef } from "../../render/frontend/refresh.ts";
+import { rRefdef as _rRefdef } from "../../render/frontend/refdef.ts";
 import { cl } from "../../client/session.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
