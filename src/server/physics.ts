@@ -40,6 +40,13 @@ import type { GameModule } from "../game-api/game_module.ts";
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { edFindFieldOffset, prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
+import {
+  edCallPhysics,
+  edCallThink,
+  edCallTouch,
+  edHasPhysics,
+  edHasTouch,
+} from "../vm/handlers.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { qcvm } from "../vm/progs_state.ts";
 import { sv, svs } from "./state.ts";
@@ -469,28 +476,27 @@ function svRunThink(ent: Edict): boolean {
   globals.time = thinktime;
   globals.self = prEdictToProg(ent);
   globals.other = prEdictToProg(sv.edicts![0]);
-  prExecuteProgram(ent.v.think);
+  edCallThink(ent);
   return !ent.free;
 }
 
 /**
  * Not in id's: an entity with a `.customphysics` function runs it in place of
- * its movetype's physics. True if it did.
+ * its movetype's physics. True if it did. Not in C either: with a zero word
+ * (or a program without the field), a TypeScript physics id runs instead
+ * (src/vm/handlers.ts).
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
  * @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
  */
 function svRunCustomPhysics(ent: Edict, field: number): boolean {
-  if (field < 0) {
-    return false;
-  }
-  const func = ent._fieldAccessor.getInt32(field);
-  if (func === 0) {
+  const word = field < 0 ? 0 : ent._fieldAccessor.getInt32(field);
+  if (!edHasPhysics(ent, word)) {
     return false;
   }
   const globals = prGlobalStruct();
   globals.time = sv.time;
   globals.self = prEdictToProg(ent);
-  prExecuteProgram(func);
+  edCallPhysics(ent, word);
   return true;
 }
 
@@ -504,16 +510,16 @@ export function svImpact(e1: Edict, e2: Edict): void {
   const oldOther = globals.other;
 
   globals.time = sv.time;
-  if (e1.v.touch && e1.v.solid !== SOLID_NOT) {
+  if (edHasTouch(e1) && e1.v.solid !== SOLID_NOT) {
     globals.self = prEdictToProg(e1);
     globals.other = prEdictToProg(e2);
-    prExecuteProgram(e1.v.touch);
+    edCallTouch(e1, e2);
   }
 
-  if (e2.v.touch && e2.v.solid !== SOLID_NOT) {
+  if (edHasTouch(e2) && e2.v.solid !== SOLID_NOT) {
     globals.self = prEdictToProg(e2);
     globals.other = prEdictToProg(e1);
-    prExecuteProgram(e2.v.touch);
+    edCallTouch(e2, e1);
   }
 
   globals.self = oldSelf;
@@ -1095,7 +1101,7 @@ export function svPhysicsPusher(ent: Edict): void {
     globals.time = sv.time;
     globals.self = prEdictToProg(ent);
     globals.other = prEdictToProg(sv.edicts![0]);
-    prExecuteProgram(ent.v.think);
+    edCallThink(ent);
     if (ent.free) {
       return;
     }
@@ -1248,12 +1254,24 @@ export function svWalkMove(ent: Edict): void {
 }
 
 /**
- * Player character actions
+ * Player character actions: one step and PlayerPostThink. Clients whose
+ * moves run as they arrive run the step per move and PlayerPostThink once per
+ * packet instead (player.ts svRunCmd and svRunPostThink).
  * @see WinQuake/sv_phys.c SV_Physics_Client
  */
 export function svPhysicsClient(ent: Edict, num: number): void {
+  if (svPhysicsClientStep(ent, num)) svPlayerPostThink(ent);
+}
+
+/**
+ * SV_Physics_Client up to its link: PlayerPreThink, the think and the move.
+ * Returns whether PlayerPostThink may follow: false for an unconnected slot,
+ * a client not yet put in the server, or a player its think freed.
+ * @see WinQuake/sv_phys.c SV_Physics_Client
+ */
+export function svPhysicsClientStep(ent: Edict, num: number): boolean {
   if (!svs.clients[num - 1].active) {
-    return; // unconnected slot
+    return false; // unconnected slot
   }
   // Not in id's: as QSS, no PlayerPreThink before PutClientInServer when
   // sv_gameplayfix_spawnbeforethinks is set
@@ -1261,7 +1279,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
     svs.clients[num - 1].knowntoqc === false &&
     sv_gameplayfix_spawnbeforethinks.value !== 0
   ) {
-    return;
+    return false;
   }
 
   // call standard client pre-think
@@ -1283,13 +1301,13 @@ export function svPhysicsClient(ent: Edict, num: number): void {
 
     case MOVETYPE_NONE:
       if (!svRunThink(ent)) {
-        return;
+        return false;
       }
       break;
 
     case MOVETYPE_WALK:
       if (!svRunThink(ent)) {
-        return;
+        return false;
       }
       if (
         !svCheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP) &&
@@ -1311,14 +1329,14 @@ export function svPhysicsClient(ent: Edict, num: number): void {
 
     case MOVETYPE_FLY:
       if (!svRunThink(ent)) {
-        return;
+        return false;
       }
       svFlyMove(ent, hostTiming.hostFrametime);
       break;
 
     case MOVETYPE_NOCLIP:
       if (!svRunThink(ent)) {
-        return;
+        return false;
       }
       vectorMA(
         ent.v.origin,
@@ -1346,11 +1364,22 @@ export function svPhysicsClient(ent: Edict, num: number): void {
     }
   }
 
-  // call standard player post-think
   svLinkEdict(sv.world, ent, true);
+  return true;
+}
 
+/**
+ * SV_Physics_Client's end: PlayerPostThink, and Ironwail's forced underwater
+ * view. QuakeWorld's SV_PostRunCmd runs it once after all of a packet's
+ * commands (player.ts svRunPostThink).
+ * @see WinQuake/sv_phys.c SV_Physics_Client
+ * @see QW/server/sv_user.c SV_PostRunCmd
+ */
+export function svPlayerPostThink(ent: Edict): void {
+  // call standard player post-think
   const wasunderwater = ent.v.waterlevel >= 3;
 
+  const globals = prGlobalStruct();
   globals.time = sv.time;
   globals.self = prEdictToProg(ent);
   prExecuteProgram(globals.PlayerPostThink);

@@ -5,8 +5,8 @@
 
 await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
+const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 const mats = await import("../../src/render/materials.ts");
-const { rState } = await import("../../src/render/render_state.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
   "../../src/render/world_arrays.ts"
 );
@@ -21,7 +21,7 @@ export function TL_PlaneData(block, plane) {
     plane,
   );
   if (array === null) return null;
-  const bytes = gl_lightmap.BLOCK_WIDTH * gl_lightmap.BLOCK_HEIGHT * 4;
+  const bytes = gl_lightmap_fe.BLOCK_WIDTH * gl_lightmap_fe.BLOCK_HEIGHT * 4;
   const layer = block % WORLD_ARRAY_MAX_LAYERS;
   return array.image.data.subarray(layer * bytes, (layer + 1) * bytes);
 }
@@ -35,7 +35,7 @@ export function TL_Light(surf, s, t) {
   if (full > 0) return [full * 255, full * 255, full * 255];
 
   const block = surf.lightmaptexturenum;
-  const p = ((surf.lightT + t) * gl_lightmap.BLOCK_WIDTH + surf.lightS + s) *
+  const p = ((surf.lightT + t) * gl_lightmap_fe.BLOCK_WIDTH + surf.lightS + s) *
     4;
   const planes = [0, 1, 2].map((k) => TL_PlaneData(block, k))
     .filter((data) => data !== null)
@@ -53,7 +53,7 @@ export function TL_Light(surf, s, t) {
   const kind = styles[2] < 255 ? 2 : styles[1] < 255 ? 1 : 0;
 
   let sum;
-  if (rState.glLightmapFormat === GL_LUMINANCE) {
+  if (gl_lightmap_fe.lightmapState.format === GL_LUMINANCE) {
     const m = dot(planes[0]);
     sum = [m, m, m];
   } else if (planes.length === 1 || kind === 0) {
