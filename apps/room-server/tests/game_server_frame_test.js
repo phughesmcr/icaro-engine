@@ -1,10 +1,16 @@
-// game_server.ts's own tick runs server_frame.ts's serverFrame, so a paused
-// room's world stands still, as a listen server's does.
+// game_server.ts's own tick runs server_frame.ts's serverFrame: the order of
+// a tick's steps, and a paused room's world standing still, as a listen
+// server's does.
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { comInitArgv } from "../../../src/console/args.ts";
 import { locInit } from "../../../src/console/loc.ts";
-import { cbufInit, cmdInit } from "../../../src/console/cmd.ts";
+import {
+  cbufAddText,
+  cbufInit,
+  cmdAddCommand,
+  cmdInit,
+} from "../../../src/console/cmd.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
 import { comEnsureFile } from "../../../src/fs/game_files.ts";
@@ -18,6 +24,8 @@ import { svSpawnServer } from "../../../src/server/spawn.ts";
 import { Client, sv, svs } from "../../../src/server/state.ts";
 import { prInit } from "../../../src/vm/edict.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { netState } from "../../../src/net/globals.ts";
+import { netDrivers, NetSocket } from "../../../src/net/socket.ts";
 import { TD_MountBase } from "../../../tests/support/test_data.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
 
@@ -25,18 +33,45 @@ const { Room_RunFrame } = await import("../game_server.ts");
 await import("../../../tests/support/model_bind.ts");
 await import("../../../tests/support/server_calls.ts");
 
-Deno.test("a paused room's world stands still", async () => {
+Deno.test("a room tick's order, and a paused room's world", async () => {
   // the room's boot and frame logs
   const realLog = console.log;
   console.log = () => {};
   try {
-    await pausedRoom();
+    await roomTicks();
   } finally {
     console.log = realLog;
   }
 });
 
-async function pausedRoom() {
+/** A connected, unspawned client whose driver records sv.time at each use */
+function recordingClient(events) {
+  const at = (what) => events.push(what + " " + sv.time.toFixed(1));
+  const sock = new NetSocket();
+  sock.driver = netDrivers.length;
+  sock.lastMessageTime = Infinity; // never timed out
+  netDrivers.push({
+    initialized: false, // not asked for new connections
+    qGetMessage: () => {
+      at("read");
+      return 0;
+    },
+    sendUnreliableMessage: () => {
+      at("send");
+      return 1;
+    },
+    canSendMessage: () => false,
+    close: () => {},
+  });
+  const client = svs.clients[0];
+  client.active = true;
+  client.netconnection = sock;
+  client.edict = sv.edicts[1];
+  client.lastMessage = -1000; // due the keepalive nop
+  return client;
+}
+
+async function roomTicks() {
   comInitArgv(["game_server_frame_test"]);
   serverState.game = icaroGame;
   memoryInit();
@@ -58,6 +93,15 @@ async function pausedRoom() {
   locInit();
   const map = GD_BASE_MAPS.hub;
   assert(await comEnsureFile("maps/" + map + ".bsp"), "no " + map);
+  // before the sv.active check: the command buffer and the net
+  let ran = 0;
+  cmdAddCommand("room_probe", () => ran++);
+  cbufAddText("room_probe\n");
+  netState.netTime = -1;
+  assert(Room_RunFrame(undefined, 0.1) === false, "the frame failed");
+  assertEqual(ran, 1, "no server: the command buffer");
+  assert(netState.netTime >= 0, "no server: the net wasn't polled");
+
   svSpawnServer(map);
 
   const tick = () => {
@@ -70,4 +114,21 @@ async function pausedRoom() {
   assertEqual(tick(), 0, "a paused room");
   sv.paused = false;
   assertEqual(tick(), 0.1, "unpaused");
+
+  // the command buffer runs before the tick
+  cmdAddCommand("room_pause", () => sv.paused = true);
+  cbufAddText("room_pause\n");
+  assertEqual(tick(), 0, "a pause queued for this tick");
+  sv.paused = false;
+
+  // clients are read before the world moves, and sent to after
+  const events = [];
+  const client = recordingClient(events);
+  const before = sv.time;
+  tick();
+  client.active = false;
+  assertEqual(
+    events.join(", "),
+    "read " + before.toFixed(1) + ", send " + (before + 0.1).toFixed(1),
+  );
 }

@@ -274,7 +274,7 @@ function createServerWorker(
   const probeDone = new Map<
     number,
     {
-      timer: number;
+      timer: ReturnType<typeof setTimeout>;
       resolve: (result: unknown) => void;
       reject: (why: Error) => void;
     }
@@ -362,7 +362,7 @@ function createServerWorker(
 
   // No page frames count the Worker hung while a harness waits on it, so a
   // timer does
-  const hungTimer = (): number =>
+  const hungTimer = (): ReturnType<typeof setTimeout> =>
     setTimeout(() => {
       worker.terminate();
       serverStopped("no answer for " + SW_LOADING_HUNG_S + " s");
