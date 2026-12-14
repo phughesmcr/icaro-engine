@@ -932,6 +932,102 @@ Deno.test("a move is cut to the time the move clock allows", async () => {
   });
 });
 
+/**
+ * Runs fn(calls) with the progs' PlayerPostThink swapped for SUB_Remove, whose
+ * remove(self) builtin is swapped for one that records, per call, the
+ * frametime and whether antilag rewinds the player's traces
+ */
+async function spyPostThink(ent, fn) {
+  const { prGlobalStruct, qcvm } = await import("../../src/vm/progs_state.ts");
+  const { edFindFunctionIndex } = await import("../../src/vm/edict.ts");
+  const antilag = await import("../../src/server/antilag.ts");
+  const { sv } = await import("../../src/server/state.ts");
+  const globals = prGlobalStruct();
+  const vm = qcvm;
+  const postThink = globals.PlayerPostThink;
+  const remove = vm.prBuiltins[15];
+  const calls = [];
+  vm.prBuiltins[15] = () =>
+    calls.push({
+      frametime: hostTiming.hostFrametime,
+      qcframetime: globals.frametime,
+      rewound: antilag.svAntilagActive(ent),
+    });
+  globals.PlayerPostThink = edFindFunctionIndex("SUB_Remove");
+  antilag.svAntilagRecordTick(sv.time); // a history, so a view time rewinds
+  try {
+    await fn(calls);
+  } finally {
+    globals.PlayerPostThink = postThink;
+    vm.prBuiltins[15] = remove;
+    antilag.svAntilagClear();
+  }
+}
+
+Deno.test("PlayerPostThink runs once for a packet of moves, at the last move's view time", async () => {
+  await onStartMap("postthink", async (client, queue, m) => {
+    await spyPostThink(client.edict, (calls) => {
+      client.cmdTime = m.svMoveClock();
+      // the last of three moves has a view time, the first doesn't
+      queue.push(move(
+        { sequence: 1, msec: 20, forwardmove: 400 },
+        { sequence: 2, msec: 20, forwardmove: 400 },
+        { sequence: 3, msec: 30, forwardmove: 400, viewtime: 0 },
+      ));
+      m.svRunClients();
+      assert(calls.length === 1, "PlayerPostThink ran " + calls.length);
+      assertNear(calls[0].frametime, 0.03, 1e-9, "the last step's frametime");
+      assertNear(calls[0].qcframetime, 0.03, 1e-6, "QuakeC's frametime");
+      assert(calls[0].rewound, "not rewound to the last move's view time");
+      assert(hostTiming.hostFrametime === 0.05, "frametime not put back");
+
+      // the first has one, the last doesn't: nothing rewound
+      calls.length = 0;
+      queue.push(move(
+        { sequence: 4, msec: 20, forwardmove: 400, viewtime: 0 },
+        { sequence: 5, msec: 20, forwardmove: 400 },
+      ));
+      m.svRunClients();
+      assert(calls.length === 1, "PlayerPostThink ran " + calls.length);
+      assert(!calls[0].rewound, "rewound to an earlier move's view time");
+    });
+  });
+});
+
+Deno.test("PlayerPostThink runs once for a 150 ms move's halves, and not for a packet that ran nothing", async () => {
+  await onStartMap("postthink-split", async (client, queue, m) => {
+    await spyPostThink(client.edict, (calls) => {
+      client.cmdTime = m.svMoveClock();
+      queue.push(move({ sequence: 1, msec: 150, forwardmove: 400 }));
+      m.svRunClients();
+      assert(calls.length === 1, "PlayerPostThink ran " + calls.length);
+      assertNear(calls[0].frametime, 0.075, 1e-9, "a half's frametime");
+
+      // moves the clock doesn't allow yet run nothing (svRunClients first
+      // moves the clock on a frame)
+      calls.length = 0;
+      client.cmdTime = m.svMoveClock() + 0.05 + m.SV_MOVE_LEAD;
+      queue.push(move({ sequence: 2, msec: 20 }, { sequence: 3, msec: 20 }));
+      m.svRunClients();
+      assert(calls.length === 0, "PlayerPostThink ran " + calls.length);
+    });
+  });
+});
+
+Deno.test("a fill runs PlayerPostThink once", async () => {
+  await onStartMap("postthink-fill", async (client, _queue, m) => {
+    await spyPostThink(client.edict, (calls) => {
+      client.runsMoves = true;
+      // 120 ms behind once svRunClients moves the clock on a frame
+      client.cmdTime = m.svMoveClock() + 0.05 - m.SV_MOVE_LAG - 0.12;
+      m.svRunClients();
+      assert(calls.length === 1, "PlayerPostThink ran " + calls.length);
+      assertNear(calls[0].frametime, 0.06, 1e-9, "a half of the fill");
+      assert(!calls[0].rewound, "a fill rewound");
+    });
+  });
+});
+
 Deno.test("a client that stops sending moves is moved once it falls behind", async () => {
   await onStartMap("silent", (client, queue, m) => {
     queue.push(move({ sequence: 1, msec: 50 }));
