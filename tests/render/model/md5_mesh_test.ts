@@ -999,3 +999,55 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   gl_mesh.rDrawAliasModel(a, hdr, DOTS, SHADE);
   assertEqual(a._aliasLerpMaterial.boneTexture, t.boneTexture, "mismatch");
 });
+
+// Mesh handles on the skeletal paths (md5_mesh.ts glDrawMD5Frame,
+// skeleton_draw.ts glSkelTemplate). Module code runs before any test, so this
+// IQM, loaded through the uploader here, takes handle 0, the first one this
+// isolate mints: the guards must take it as a mesh.
+const { writeIqm: writeIqm0 } = await import("../../support/iqm_writer.ts");
+function loadIqmHeader() {
+  const name = "progs/__iqm_handle_" + (serial++);
+  addPack([[name + ".iqm", writeIqm0()]]);
+  const mod = model_mod.modForName(name + ".iqm", true);
+  return { mod, hdr: model_mod.modExtradata(mod) };
+}
+const skel0 = loadIqmHeader();
+
+Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow", () => {
+  const { mod, hdr } = skel0;
+  assertEqual(hdr.mesh, 0, "the first handle");
+  assertEqual(gl_skel.glSkelTemplate(hdr) !== null, true, "GPU skinning");
+  assertEqual(gl_md5.glDrawMD5Frame(hdr, 0) !== null, true, "CPU pose");
+  const lerpdata = new gl_mesh.LerpData();
+  const shadow = gl_mesh.glDrawAliasShadow(
+    buildEntity(mod),
+    hdr,
+    lerpdata,
+    [0, 0, -24],
+    [0.5, 0.5, 0.5],
+  );
+  assertEqual(shadow !== null, true, "shadow");
+});
+
+Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () => {
+  const { mod, hdr } = loadIqmHeader();
+  hdr.mesh = -1; // as with no uploader at load
+  assertEqual(gl_skel.glSkelTemplate(hdr), null, "no template");
+  assertEqual(gl_md5.glDrawMD5Frame(hdr, 0), null, "no pose");
+  assertEqual(
+    gl_mesh.rDrawAliasModel(buildEntity(mod), hdr, DOTS, SHADE),
+    null,
+    "no model drawn",
+  );
+  assertEqual(
+    gl_mesh.glDrawAliasShadow(
+      buildEntity(mod),
+      hdr,
+      new gl_mesh.LerpData(),
+      [0, 0, -24],
+      [0.5, 0.5, 0.5],
+    ),
+    null,
+    "no shadow",
+  );
+});
