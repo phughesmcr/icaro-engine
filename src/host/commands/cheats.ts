@@ -25,6 +25,7 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import { hostCheatAllowed, hostCtxClient } from "./permissions.ts";
+import { hostServerCmds } from "./deps.ts";
 
 /**
  * The client's program takes CSQC entities (it is full: csprogs.dat matches
@@ -43,14 +44,7 @@ export function hostDisableCsqcF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Kill_f */
-export function hostKillF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    // always forward, even to a local server, so the server runs it with
-    // hostClient / svPlayer set to the client that typed it
-    cmdForwardToServer();
-    return;
-  }
-
+export function svKillF(ctx: CmdExecutionContext) {
   if (svUser.svPlayer!.v.health <= 0) {
     // id's text says "allready"; QuakeSpasm and Ironwail spell it "already"
     svClientPrintf(
@@ -66,12 +60,7 @@ export function hostKillF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_God_f */
-export function hostGodF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-
+export function svGodF(ctx: CmdExecutionContext) {
   if (hostCheatAllowed(ctx) === false) {
     return;
   }
@@ -107,12 +96,7 @@ export function hostGodF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Notarget_f */
-export function hostNotargetF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-
+export function svNotargetF(ctx: CmdExecutionContext) {
   if (hostCheatAllowed(ctx) === false) {
     return;
   }
@@ -150,12 +134,7 @@ export function hostNotargetF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Fly_f */
-export function hostFlyF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-
+export function svFlyF(ctx: CmdExecutionContext) {
   if (hostCheatAllowed(ctx) === false) {
     return;
   }
@@ -174,12 +153,7 @@ export function hostFlyF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Noclip_f */
-export function hostNoclipF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-
+export function svNoclipF(ctx: CmdExecutionContext) {
   if (hostCheatAllowed(ctx) === false) {
     return;
   }
@@ -218,12 +192,7 @@ function hostCheatArgument(toggled: boolean, usage: string): boolean | null {
  * teleport either.
  * @see QuakeSpasm Quake/host_cmd.c Host_SetPos_f
  */
-export function hostSetPosF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-
+export function svSetPosF(ctx: CmdExecutionContext) {
   if (hostCheatAllowed(ctx) === false) {
     return;
   }
@@ -268,4 +237,62 @@ export function hostSetPosF(ctx: CmdExecutionContext) {
   }
 
   svLinkEdict(sv.world, svUser.svPlayer!, false);
+}
+
+// The page halves (docs/design/stage-4-separate-realms.md, PR 4b)
+
+/** @see WinQuake/host_cmd.c Host_Kill_f */
+export function hostKillF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    // always forward, even to a local server, so the server runs it with
+    // hostClient / svPlayer set to the client that typed it
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.kill(ctx);
+}
+
+/** @see WinQuake/host_cmd.c Host_God_f */
+export function hostGodF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.god(ctx);
+}
+
+/** @see WinQuake/host_cmd.c Host_Notarget_f */
+export function hostNotargetF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.notarget(ctx);
+}
+
+/** @see WinQuake/host_cmd.c Host_Fly_f */
+export function hostFlyF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.fly(ctx);
+}
+
+/** @see WinQuake/host_cmd.c Host_Noclip_f */
+export function hostNoclipF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.noclip(ctx);
+}
+
+/** @see QuakeSpasm Quake/host_cmd.c Host_SetPos_f */
+export function hostSetPosF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.setpos(ctx);
 }

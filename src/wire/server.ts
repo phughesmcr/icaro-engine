@@ -10,7 +10,36 @@ import {
   pfSpawnFallback,
 } from "../server/builtins/server_builtins.ts";
 import { svParseEffectKey } from "../server/builtins/particles.ts";
-import { hostCmdInstall } from "../host/commands/deps.ts";
+import {
+  hostCmdInstall,
+  hostServerCmdsInstall,
+} from "../host/commands/deps.ts";
+import {
+  svColorF,
+  svKickF,
+  svNameF,
+  svPauseF,
+  svPingF,
+  svRateF,
+  svStatusF,
+} from "../host/commands/client.ts";
+import {
+  svFlyF,
+  svGodF,
+  svKillF,
+  svNoclipF,
+  svNotargetF,
+  svSetPosF,
+} from "../host/commands/cheats.ts";
+import { svSay, svTellF } from "../host/commands/chat.ts";
+import {
+  svChangelevelF,
+  svMapName,
+  svMapSpawn,
+  svRestartF,
+} from "../host/commands/level.ts";
+import { svInvalidateSave, svLoadSave } from "../host/commands/save.ts";
+import { hostViewthingFrame } from "../host/commands/model_viewer.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import { serverFrameInstall } from "../server/server_frame.ts";
@@ -145,6 +174,32 @@ export function wireServerCalls(): void {
     },
   });
   hostCmdInstall({ hostShutdown, hostShutdownServer });
+  hostServerCmdsInstall({
+    active: () => sv.active,
+    status: svStatusF,
+    name: svNameF,
+    pause: svPauseF,
+    rate: svRateF,
+    color: svColorF,
+    ping: svPingF,
+    kick: svKickF,
+    kill: svKillF,
+    god: svGodF,
+    notarget: svNotargetF,
+    fly: svFlyF,
+    noclip: svNoclipF,
+    setpos: svSetPosF,
+    say: svSay,
+    tell: svTellF,
+    mapName: svMapName,
+    map: svMapSpawn,
+    changelevel: svChangelevelF,
+    restart: svRestartF,
+    autoloading: () => sv.autoloading,
+    invalidateSave: svInvalidateSave,
+    load: svLoadSave,
+    viewthing: hostViewthingFrame,
+  });
   playerInstall({ svDropClient, localClient });
   serverFrameInstall({ localClient, checkAutosave: hostCheckAutosave });
   autosaveInstall({ localClient });

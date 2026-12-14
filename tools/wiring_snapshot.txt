@@ -98,6 +98,30 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
+hostServerCmds.active: inline cd1e943c
+hostServerCmds.status: host/commands/client#svStatusF
+hostServerCmds.name: host/commands/client#svNameF
+hostServerCmds.pause: host/commands/client#svPauseF
+hostServerCmds.rate: host/commands/client#svRateF
+hostServerCmds.color: host/commands/client#svColorF
+hostServerCmds.ping: host/commands/client#svPingF
+hostServerCmds.kick: host/commands/client#svKickF
+hostServerCmds.kill: host/commands/cheats#svKillF
+hostServerCmds.god: host/commands/cheats#svGodF
+hostServerCmds.notarget: host/commands/cheats#svNotargetF
+hostServerCmds.fly: host/commands/cheats#svFlyF
+hostServerCmds.noclip: host/commands/cheats#svNoclipF
+hostServerCmds.setpos: host/commands/cheats#svSetPosF
+hostServerCmds.say: host/commands/chat#svSay
+hostServerCmds.tell: host/commands/chat#svTellF
+hostServerCmds.mapName: host/commands/level#svMapName
+hostServerCmds.map: host/commands/level#svMapSpawn
+hostServerCmds.changelevel: host/commands/level#svChangelevelF
+hostServerCmds.restart: host/commands/level#svRestartF
+hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.load: host/commands/save#svLoadSave
+hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
@@ -371,6 +395,30 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
+hostServerCmds.active: inline cd1e943c
+hostServerCmds.status: host/commands/client#svStatusF
+hostServerCmds.name: host/commands/client#svNameF
+hostServerCmds.pause: host/commands/client#svPauseF
+hostServerCmds.rate: host/commands/client#svRateF
+hostServerCmds.color: host/commands/client#svColorF
+hostServerCmds.ping: host/commands/client#svPingF
+hostServerCmds.kick: host/commands/client#svKickF
+hostServerCmds.kill: host/commands/cheats#svKillF
+hostServerCmds.god: host/commands/cheats#svGodF
+hostServerCmds.notarget: host/commands/cheats#svNotargetF
+hostServerCmds.fly: host/commands/cheats#svFlyF
+hostServerCmds.noclip: host/commands/cheats#svNoclipF
+hostServerCmds.setpos: host/commands/cheats#svSetPosF
+hostServerCmds.say: host/commands/chat#svSay
+hostServerCmds.tell: host/commands/chat#svTellF
+hostServerCmds.mapName: host/commands/level#svMapName
+hostServerCmds.map: host/commands/level#svMapSpawn
+hostServerCmds.changelevel: host/commands/level#svChangelevelF
+hostServerCmds.restart: host/commands/level#svRestartF
+hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.load: host/commands/save#svLoadSave
+hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
@@ -615,6 +663,30 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
+hostServerCmds.active: inline cd1e943c
+hostServerCmds.status: host/commands/client#svStatusF
+hostServerCmds.name: host/commands/client#svNameF
+hostServerCmds.pause: host/commands/client#svPauseF
+hostServerCmds.rate: host/commands/client#svRateF
+hostServerCmds.color: host/commands/client#svColorF
+hostServerCmds.ping: host/commands/client#svPingF
+hostServerCmds.kick: host/commands/client#svKickF
+hostServerCmds.kill: host/commands/cheats#svKillF
+hostServerCmds.god: host/commands/cheats#svGodF
+hostServerCmds.notarget: host/commands/cheats#svNotargetF
+hostServerCmds.fly: host/commands/cheats#svFlyF
+hostServerCmds.noclip: host/commands/cheats#svNoclipF
+hostServerCmds.setpos: host/commands/cheats#svSetPosF
+hostServerCmds.say: host/commands/chat#svSay
+hostServerCmds.tell: host/commands/chat#svTellF
+hostServerCmds.mapName: host/commands/level#svMapName
+hostServerCmds.map: host/commands/level#svMapSpawn
+hostServerCmds.changelevel: host/commands/level#svChangelevelF
+hostServerCmds.restart: host/commands/level#svRestartF
+hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.load: host/commands/save#svLoadSave
+hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
@@ -859,6 +931,30 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
+hostServerCmds.active: inline cd1e943c
+hostServerCmds.status: host/commands/client#svStatusF
+hostServerCmds.name: host/commands/client#svNameF
+hostServerCmds.pause: host/commands/client#svPauseF
+hostServerCmds.rate: host/commands/client#svRateF
+hostServerCmds.color: host/commands/client#svColorF
+hostServerCmds.ping: host/commands/client#svPingF
+hostServerCmds.kick: host/commands/client#svKickF
+hostServerCmds.kill: host/commands/cheats#svKillF
+hostServerCmds.god: host/commands/cheats#svGodF
+hostServerCmds.notarget: host/commands/cheats#svNotargetF
+hostServerCmds.fly: host/commands/cheats#svFlyF
+hostServerCmds.noclip: host/commands/cheats#svNoclipF
+hostServerCmds.setpos: host/commands/cheats#svSetPosF
+hostServerCmds.say: host/commands/chat#svSay
+hostServerCmds.tell: host/commands/chat#svTellF
+hostServerCmds.mapName: host/commands/level#svMapName
+hostServerCmds.map: host/commands/level#svMapSpawn
+hostServerCmds.changelevel: host/commands/level#svChangelevelF
+hostServerCmds.restart: host/commands/level#svRestartF
+hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.load: host/commands/save#svLoadSave
+hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
@@ -1103,6 +1199,30 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
+hostServerCmds.active: inline cd1e943c
+hostServerCmds.status: host/commands/client#svStatusF
+hostServerCmds.name: host/commands/client#svNameF
+hostServerCmds.pause: host/commands/client#svPauseF
+hostServerCmds.rate: host/commands/client#svRateF
+hostServerCmds.color: host/commands/client#svColorF
+hostServerCmds.ping: host/commands/client#svPingF
+hostServerCmds.kick: host/commands/client#svKickF
+hostServerCmds.kill: host/commands/cheats#svKillF
+hostServerCmds.god: host/commands/cheats#svGodF
+hostServerCmds.notarget: host/commands/cheats#svNotargetF
+hostServerCmds.fly: host/commands/cheats#svFlyF
+hostServerCmds.noclip: host/commands/cheats#svNoclipF
+hostServerCmds.setpos: host/commands/cheats#svSetPosF
+hostServerCmds.say: host/commands/chat#svSay
+hostServerCmds.tell: host/commands/chat#svTellF
+hostServerCmds.mapName: host/commands/level#svMapName
+hostServerCmds.map: host/commands/level#svMapSpawn
+hostServerCmds.changelevel: host/commands/level#svChangelevelF
+hostServerCmds.restart: host/commands/level#svRestartF
+hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.load: host/commands/save#svLoadSave
+hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
@@ -1347,6 +1467,30 @@ svMainDeps.hostClearMemory: default
 svMainDeps.dedicated: default
 hostCmdDeps.hostShutdown: default
 hostCmdDeps.hostShutdownServer: default
+hostServerCmds.active: default
+hostServerCmds.status: default
+hostServerCmds.name: default
+hostServerCmds.pause: default
+hostServerCmds.rate: default
+hostServerCmds.color: default
+hostServerCmds.ping: default
+hostServerCmds.kick: default
+hostServerCmds.kill: default
+hostServerCmds.god: default
+hostServerCmds.notarget: default
+hostServerCmds.fly: default
+hostServerCmds.noclip: default
+hostServerCmds.setpos: default
+hostServerCmds.say: default
+hostServerCmds.tell: default
+hostServerCmds.mapName: default
+hostServerCmds.map: default
+hostServerCmds.changelevel: default
+hostServerCmds.restart: default
+hostServerCmds.autoloading: default
+hostServerCmds.invalidateSave: default
+hostServerCmds.load: default
+hostServerCmds.viewthing: default
 playerDeps.svDropClient: default
 playerDeps.localClient: default
 serverFrameDeps.localClient: default
@@ -1587,6 +1731,30 @@ svMainDeps.hostClearMemory: default
 svMainDeps.dedicated: default
 hostCmdDeps.hostShutdown: default
 hostCmdDeps.hostShutdownServer: default
+hostServerCmds.active: default
+hostServerCmds.status: default
+hostServerCmds.name: default
+hostServerCmds.pause: default
+hostServerCmds.rate: default
+hostServerCmds.color: default
+hostServerCmds.ping: default
+hostServerCmds.kick: default
+hostServerCmds.kill: default
+hostServerCmds.god: default
+hostServerCmds.notarget: default
+hostServerCmds.fly: default
+hostServerCmds.noclip: default
+hostServerCmds.setpos: default
+hostServerCmds.say: default
+hostServerCmds.tell: default
+hostServerCmds.mapName: default
+hostServerCmds.map: default
+hostServerCmds.changelevel: default
+hostServerCmds.restart: default
+hostServerCmds.autoloading: default
+hostServerCmds.invalidateSave: default
+hostServerCmds.load: default
+hostServerCmds.viewthing: default
 playerDeps.svDropClient: default
 playerDeps.localClient: default
 serverFrameDeps.localClient: default

@@ -20,6 +20,7 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import { hostDedicated } from "./local_view.ts";
+import { hostServerCmds } from "./deps.ts";
 import { hostClientIsGuest, hostCtxClient } from "./permissions.ts";
 
 // QuakeWorld's chat flood protection (QW/server/sv_ccmds.c): more than
@@ -229,18 +230,10 @@ export function hostChatLine(text: string, quoted: boolean): string {
 }
 
 /** @see WinQuake/host_cmd.c Host_Say */
-function hostSay(teamonly: boolean, ctx: CmdExecutionContext): void {
-  let fromServer = false;
-
-  if (ctx.source === srcCommand) {
-    if (hostDedicated()) {
-      fromServer = true;
-      teamonly = false;
-    } else {
-      cmdForwardToServer();
-      return;
-    }
-  }
+export function svSay(teamonly: boolean, ctx: CmdExecutionContext): void {
+  // only a dedicated console's say reaches the server half as srcCommand
+  const fromServer = ctx.source === srcCommand;
+  if (fromServer) teamonly = false;
 
   if (cmdArgc() < 2) return;
 
@@ -296,12 +289,7 @@ export function hostSayTeamF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Tell_f */
-export function hostTellF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-
+export function svTellF(ctx: CmdExecutionContext) {
   if (cmdArgc() < 3) return;
 
   // Icaro: tell shares say's flood protection (QW has no tell)
@@ -327,4 +315,24 @@ export function hostTellF(ctx: CmdExecutionContext) {
     svClientPrintf(client, "%s", text);
     break;
   }
+}
+
+// The page halves (docs/design/stage-4-separate-realms.md, PR 4b)
+
+/** @see WinQuake/host_cmd.c Host_Say */
+function hostSay(teamonly: boolean, ctx: CmdExecutionContext): void {
+  if (ctx.source === srcCommand && !hostDedicated()) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.say(teamonly, ctx);
+}
+
+/** @see WinQuake/host_cmd.c Host_Tell_f */
+export function hostTellF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    cmdForwardToServer();
+    return;
+  }
+  hostServerCmds.tell(ctx);
 }
