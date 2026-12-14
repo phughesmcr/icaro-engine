@@ -23,6 +23,7 @@ import {
 } from "../../sim/model/types.ts";
 import { dotProduct } from "../../sim/mathlib.ts";
 import { stainChangedSurfaces } from "../../fx/stain.ts";
+import type { LightmapChanges } from "../../platform/ports/scene_port.ts";
 import { gl_overbright, r_dynamic } from "./refdef.ts";
 
 // Constants
@@ -33,7 +34,7 @@ export const BLOCK_HEIGHT = 256;
 // blocks and Sys_Error'd "AllocBlock: full" past them, which maps with many
 // large surfaces hit now that extents go to 2000 (types.ts). allocBlock
 // adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is only how
-// many blocks are allocated at start-up, so id-sized maps allocate none.
+// many blocks' chains the backend allocates at start-up (lightmapPolys).
 export const MAX_LIGHTMAPS = 64;
 export const MAX_SANITY_LIGHTMAPS = 1 << 20;
 
@@ -91,28 +92,16 @@ let blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT);
 const _dlightImpact = new Float32Array(3);
 const _dlightLocal = new Float32Array(2);
 
-// GLRect equivalent
-/** @see WinQuake/gl_rsurf.c glRect_t */
-export class GLRect {
-  declare l: number;
-  declare t: number;
-  declare w: number;
-  declare h: number;
-  constructor() {
-    this.l = 0;
-    this.t = 0;
-    this.w = 0;
-    this.h = 0;
-  }
-}
-
-// Per-block state, indexed by lightmap block number. Each array holds at
-// least lightmapCount blocks; glGrowLightmaps adds more (QuakeSpasm's
-// realloc of lightmaps[] in AllocBlock).
-/** @see WinQuake/gl_rsurf.c lightmap_modified */
-export const lightmapModified: boolean[] = [];
-/** @see WinQuake/gl_rsurf.c lightmap_rectchange */
-export const lightmapRectChange: GLRect[] = [];
+// The pages' changes (Scene.tables.lightmaps): by page, the rectangle that
+// changed, l, t, w and h (w and h 0 for none), and the planes to upload, a bit
+// a plane. They replace gl_rsurf.c's lightmap_modified and
+// lightmap_rectchange, and the stains' own rectangles. The backend sizes them
+// at map load (rFillLightmapPlanes takes them), uploads what they mark, and
+// empties each page with rClearLightmapChange.
+let _changes: LightmapChanges = {
+  rects: new Int32Array(0),
+  dirty: new Uint8Array(0),
+};
 
 // QuakeSpasm: AllocBlock only fills the newest block, so one column-height
 // array is enough (allocated[column] = height used so far).
@@ -121,47 +110,67 @@ const allocated = new Int32Array(BLOCK_WIDTH);
 let lastLightmapAllocated = 0;
 
 /**
- * Makes sure the per-block arrays hold at least count blocks. Runs at start-up
- * for MAX_LIGHTMAPS blocks and again from allocBlock at map load if a map
- * needs more, never per frame.
+ * Marks planes (a bit a plane) of the surface's page changed, and grows the
+ * page's rectangle to hold the surface's luxels.
+ * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps lightmap_modified
  */
-function glGrowLightmaps(count: number): void {
-  while (lightmapModified.length < count) {
-    lightmapModified.push(false);
-    lightmapRectChange.push(new GLRect());
-  }
+function rMarkLightmapRect(fa: MSurface, planes: number): void {
+  const page = fa.lightmaptexturenum;
+  _changes.dirty[page] |= planes;
+  rGrowRect(_changes.rects, page * 4, fa);
 }
 
-glGrowLightmaps(MAX_LIGHTMAPS);
-
-/** Grows block i's changed rectangle to hold the surface's luxels. */
-function rMarkLightmapRect(fa: MSurface): void {
-  lightmapModified[fa.lightmaptexturenum] = true;
-  rGrowRect(lightmapRectChange[fa.lightmaptexturenum], fa);
-}
-
-function rGrowRect(theRect: GLRect, fa: MSurface): void {
-  if (fa.lightT < theRect.t) {
-    if (theRect.h) {
-      theRect.h += theRect.t - fa.lightT;
+/**
+ * Grows the rectangle at rects[o] (l, t, w, h) to hold the surface's luxels.
+ * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps theRect
+ */
+function rGrowRect(rects: Int32Array, o: number, fa: MSurface): void {
+  if (fa.lightT < rects[o + 1]) {
+    if (rects[o + 3]) {
+      rects[o + 3] += rects[o + 1] - fa.lightT;
     }
-    theRect.t = fa.lightT;
+    rects[o + 1] = fa.lightT;
   }
 
-  if (fa.lightS < theRect.l) {
-    if (theRect.w) {
-      theRect.w += theRect.l - fa.lightS;
+  if (fa.lightS < rects[o]) {
+    if (rects[o + 2]) {
+      rects[o + 2] += rects[o] - fa.lightS;
     }
-    theRect.l = fa.lightS;
+    rects[o] = fa.lightS;
   }
 
   const smax = (fa.extents[0] >> fa.lmshift) + 1;
   const tmax = (fa.extents[1] >> fa.lmshift) + 1;
-  if ((theRect.w + theRect.l) < (fa.lightS + smax)) {
-    theRect.w = (fa.lightS - theRect.l) + smax;
+  if ((rects[o + 2] + rects[o]) < (fa.lightS + smax)) {
+    rects[o + 2] = (fa.lightS - rects[o]) + smax;
   }
-  if ((theRect.h + theRect.t) < (fa.lightT + tmax)) {
-    theRect.h = (fa.lightT - theRect.t) + tmax;
+  if ((rects[o + 3] + rects[o + 1]) < (fa.lightT + tmax)) {
+    rects[o + 3] = (fa.lightT - rects[o + 1]) + tmax;
+  }
+}
+
+/** Empties page i's change: no planes, and an empty rectangle. */
+export function rClearLightmapChange(i: number): void {
+  const o = i * 4;
+  _changes.dirty[i] = 0;
+  _changes.rects[o] = BLOCK_WIDTH;
+  _changes.rects[o + 1] = BLOCK_HEIGHT;
+  _changes.rects[o + 2] = 0;
+  _changes.rects[o + 3] = 0;
+}
+
+/**
+ * Marks every page's dynamic light plane changed, whole (a WebGL context
+ * restore, render/lightmap.ts rLightmapsContextRestored).
+ */
+export function rMarkAllLightmapsChanged(): void {
+  for (let i = 0; i < lightmapState.count; i++) {
+    const o = i * 4;
+    _changes.dirty[i] |= 1 << LM_DLIGHT;
+    _changes.rects[o] = 0;
+    _changes.rects[o + 1] = 0;
+    _changes.rects[o + 2] = BLOCK_WIDTH;
+    _changes.rects[o + 3] = BLOCK_HEIGHT;
   }
 }
 
@@ -180,7 +189,7 @@ export function rUpdateSurfaceLightmap(
 ): void {
   if (fa.dlightframe !== frameCount && !fa.cachedDlight) return;
   if (!r_dynamic.value) return;
-  rMarkLightmapRect(fa);
+  rMarkLightmapRect(fa, 1 << LM_DLIGHT);
   rBuildDynamicLightmap(fa, frame, frameCount);
 }
 
@@ -391,15 +400,10 @@ function rFillSurfaceLightmap(surf: MSurface): void {
   }
 }
 
-// by block: the style planes' rectangle that a stain changed
-export const stainRects: GLRect[] = [];
-/** The blocks stainRects holds a rectangle for, in the order they changed. */
-export const stainBlocks: number[] = [];
-
 /**
  * Rewrites the surfaces whose stains changed in the style planes (the dlight
- * plane takes its stain as it is built), and grows stainRects over them. The
- * backend's rUpdateStains uploads those rectangles and empties them.
+ * plane takes its stain as it is built), and marks the style planes of their
+ * pages changed. The backend's rBlendLightmaps uploads them.
  */
 export function rFillStains(): void {
   const changed = stainChangedSurfaces;
@@ -408,13 +412,7 @@ export function rFillStains(): void {
     const surf = changed[n];
     surf.stainChanged = false;
     rFillSurfaceLightmap(surf);
-    const i = surf.lightmaptexturenum;
-    let rect = stainRects[i];
-    if (rect === undefined) {
-      rect = stainRects[i] = { l: BLOCK_WIDTH, t: BLOCK_HEIGHT, w: 0, h: 0 };
-    }
-    if (rect.h === 0) stainBlocks.push(i);
-    rGrowRect(rect, surf);
+    rMarkLightmapRect(surf, (1 << lightmapPlanes) - 1);
   }
   changed.length = 0;
 }
@@ -441,11 +439,9 @@ function allocBlock(
   ) {
     if (texnum === lightmapState.count) {
       lightmapState.count++;
-      glGrowLightmaps(lightmapState.count);
-      // QuakeSpasm callocs each new block; blocks here are reused
-      // across maps, so clear the old map's state instead. (Its texels are
-      // glBuildLightmaps' new buffers.)
-      lightmapModified[texnum] = false;
+      // QuakeSpasm callocs each new block; rFillLightmapPlanes empties the
+      // pages' changes once every surface is placed, and its texels are
+      // glBuildLightmaps' new buffers.
       // as we're only tracking one texture, we don't need multiple
       // copies of allocated any more.
       allocated.fill(0);
@@ -543,7 +539,9 @@ export function rSetLightmapFormat(litfile: boolean): void {
 export function rFillLightmapPlanes(
   clRef: RenderWorld,
   litfile: boolean,
+  changes: LightmapChanges,
 ): void {
+  _changes = changes;
   // The planes the map needs: its mono samples fit one; coloured ones take a
   // plane a style up to 3 (four styles share the transposed three)
   let styles = 1;
@@ -579,13 +577,7 @@ export function rFillLightmapPlanes(
     }
   }
 
-  for (let i = 0; i < count; i++) {
-    lightmapModified[i] = false;
-    lightmapRectChange[i].l = BLOCK_WIDTH;
-    lightmapRectChange[i].t = BLOCK_HEIGHT;
-    lightmapRectChange[i].w = 0;
-    lightmapRectChange[i].h = 0;
-  }
+  for (let i = 0; i < count; i++) rClearLightmapChange(i);
 }
 
 /**
@@ -594,7 +586,6 @@ export function rFillLightmapPlanes(
  */
 export function rResetLightmapBlocks(): void {
   for (let p = 0; p < lightmapShared.length; p++) lightmapShared[p] = null;
-  stainRects.length = 0;
   dlightWriteFrame = -1;
 
   // clear allocation (QuakeSpasm: blocks are added again by AllocBlock)

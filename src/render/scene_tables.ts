@@ -2,10 +2,12 @@
 // The three.js backend's Scene (src/platform/ports/scene_port.ts) and the
 // tables it allocates (docs/design/stage-6-contracts.md, Tables written each
 // view). The texture and mesh resources (model_upload.ts), the particle
-// pools, the world's visibility and readHeadPose so far; each later stage 6
+// pools, the world's visibility, the lightmaps' changes, the light styles and
+// readHeadPose so far; each later stage 6
 // PR adds its own.
 
 import type {
+  LightmapChanges,
   ParticlePools,
   Scene,
   SceneTables,
@@ -13,10 +15,12 @@ import type {
 } from "../platform/ports/scene_port.ts";
 import { rReadHeadPose } from "./frustum.ts";
 import { threeResources } from "./model_upload.ts";
+import { dLightStyleValue } from "./frontend/refdef.ts";
 
 interface Tables extends SceneTables {
   particles: ParticlePools;
   world: WorldVisibility;
+  lightmaps: LightmapChanges;
 }
 
 function newParticlePools(limit: number): ParticlePools {
@@ -30,6 +34,8 @@ function newParticlePools(limit: number): ParticlePools {
 const tables: Tables = {
   particles: newParticlePools(0),
   world: { surfaceVisible: new Uint8Array(0) },
+  lightmaps: { rects: new Int32Array(0), dirty: new Uint8Array(0) },
+  styles: dLightStyleValue,
 };
 
 export const threeScene: Scene = {
@@ -46,6 +52,19 @@ export const threeScene: Scene = {
 export function rSceneSizeWorld(numsurfaces: number): void {
   if (tables.world.surfaceVisible.length >= numsurfaces) return;
   tables.world = { surfaceVisible: new Uint8Array(numsurfaces) };
+}
+
+/**
+ * Sizes the lightmaps' changes for a map of `pages` lightmap pages
+ * (glBuildLightmaps, once every surface is placed). Allocates only when the
+ * map has more pages than any before it.
+ */
+export function rSceneSizeLightmaps(pages: number): void {
+  if (tables.lightmaps.dirty.length >= pages) return;
+  tables.lightmaps = {
+    rects: new Int32Array(pages * 4),
+    dirty: new Uint8Array(pages),
+  };
 }
 
 /**

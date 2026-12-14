@@ -9,6 +9,8 @@ const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
+const gl_scene_tables = await import("../../src/render/scene_tables.ts");
+const mod_stain = await import("../../src/fx/stain.ts");
 const gl_surf_anim = await import("../../src/render/surface_anim.ts");
 const gl_surf_polys = await import("../../src/render/surface_polys.ts");
 const gl_water = await import("../../src/render/water.ts");
@@ -439,6 +441,70 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   } finally {
     gl_texsort.value = oldTexsort;
     gl_texsort.string = String(oldTexsort);
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
+    cl.worldmodel = oldWorldmodel;
+    gl_rsurf.glBuildLightmaps();
+    rState.rFrameCount = oldFrame;
+  }
+});
+
+// The texture chains' pass (gl_texsort 1) marks a dynamic light as
+// rDrawSequentialPoly does, and a stain uploads its block's style planes, not
+// the dlight plane: the planes the front-end marked in Scene.tables.lightmaps.
+Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style planes", () => {
+  const oldFrame = rState.rFrameCount;
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
+  const oldWorldmodel = cl.worldmodel;
+  const { stainChangedSurfaces } = mod_stain;
+
+  try {
+    const surf = Object.assign(makeBlockSizedSurface(), {
+      styles: new Uint8Array([0, 255, 255, 255]),
+      texinfo: { texture: { name: "wall", animTotal: 0 } },
+    });
+    cl.worldmodel = null;
+    cl.modelPrecache[1] = {
+      name: "maps/stains.bsp",
+      numsurfaces: 1,
+      surfaces: [surf],
+      vertexes: [],
+      edges: [],
+      surfedges: [],
+    };
+    cl.modelPrecache[2] = null;
+    gl_rsurf.glBuildLightmaps();
+
+    const i = surf.lightmaptexturenum;
+    const style = gl_lightmap.lightmapTextures[i];
+    const dlight = gl_lightmap.lightmapDlightTextures[i];
+    gl_lightmap.rBlendLightmaps(); // flush anything the build left marked
+    let styleVersion = style.version;
+    let dlightVersion = dlight.version;
+
+    surf.dlightframe = rState.rFrameCount;
+    gl_rsurf.rRenderBrushPoly(surf);
+    gl_lightmap.rBlendLightmaps();
+    assertEqual(dlight.version > dlightVersion, true, "dlight plane uploaded");
+    assertEqual(style.version, styleVersion, "style plane left alone");
+
+    rState.rFrameCount++; // the light has gone
+    gl_rsurf.rRenderBrushPoly(surf);
+    gl_lightmap.rBlendLightmaps();
+    dlightVersion = dlight.version;
+    styleVersion = style.version;
+
+    surf.stain = new Uint8Array(FULL_LUXELS * FULL_LUXELS * 3).fill(128);
+    surf.stained = true;
+    surf.stainChanged = true;
+    stainChangedSurfaces.push(surf);
+    gl_lightmap.rBlendLightmaps();
+    assertEqual(style.version > styleVersion, true, "style plane uploaded");
+    assertEqual(dlight.version, dlightVersion, "dlight plane left alone");
+    const changes = gl_scene_tables.threeScene.tables.lightmaps;
+    assertEqual(changes.dirty[i], 0, "the upload empties the page's change");
+  } finally {
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;

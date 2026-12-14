@@ -26,7 +26,6 @@ import {
   type LightmapTextures,
 } from "./materials.ts";
 import {
-  dLightStyleValue,
   gl_fullbrights,
   gl_overbright,
   r_fullbright,
@@ -46,28 +45,26 @@ import {
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
+import { rSceneSizeLightmaps, threeScene } from "./scene_tables.ts";
 import {
   BLOCK_BYTES,
   BLOCK_HEIGHT,
   BLOCK_WIDTH,
   dlightWriteFrame,
-  type GLRect,
   lightmapBytes,
-  lightmapModified,
   lightmapPlanes,
-  lightmapRectChange,
   lightmapShared,
   lightmapState,
   LM_DLIGHT,
   MAX_LIGHTMAPS,
+  rClearLightmapChange,
   rFillLightmapPlanes,
   rFillStains,
   rFullLight,
   rLightmapByte,
+  rMarkAllLightmapsChanged,
   rResetLightmapBlocks,
   rUpdateSurfaceLightmap,
-  stainBlocks,
-  stainRects,
 } from "./frontend/lightmap.ts";
 
 /** three's WebGLBackend, whose copyTextureToTexture rUploadLightmapRect calls. */
@@ -92,6 +89,21 @@ function rGrowLightmapPolys(count: number): void {
 
 rGrowLightmapPolys(MAX_LIGHTMAPS);
 
+// An upload's rectangle (the pages' own are in Scene.tables.lightmaps)
+/** @see WinQuake/gl_rsurf.c glRect_t */
+export class GLRect {
+  declare l: number;
+  declare t: number;
+  declare w: number;
+  declare h: number;
+  constructor() {
+    this.l = 0;
+    this.t = 0;
+    this.w = 0;
+    this.h = 0;
+  }
+}
+
 // rRenderDynamicLightmaps (multitexture path)
 
 /** @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps */
@@ -110,26 +122,6 @@ export function rRenderDynamicLightmaps(fa: MSurface): void {
   rUpdateSurfaceLightmap(fa, rBound.rFrame, rState.rFrameCount);
 }
 
-/**
- * Rewrites the surfaces whose stains changed (frontend/lightmap.ts
- * rFillStains) and uploads what moved.
- */
-function rUpdateStains(): void {
-  rFillStains();
-  for (let n = 0; n < stainBlocks.length; n++) {
-    const i = stainBlocks[n];
-    const rect = stainRects[i];
-    for (let p = 0; p < lightmapPlanes; p++) {
-      rUploadLightmapRect(i, rect, vidState.renderer, p);
-    }
-    rect.l = BLOCK_WIDTH;
-    rect.t = BLOCK_HEIGHT;
-    rect.w = 0;
-    rect.h = 0;
-  }
-  stainBlocks.length = 0;
-}
-
 // R_CheckLightmapCvars
 //
 // GLQuake reads r_fullbright and gl_overbright in R_BuildLightMap and
@@ -143,7 +135,7 @@ export function rUpdateLightmapUniforms(): void {
   const overbright = gl_overbright.value !== 0;
   glSetLightmapScale(overbright ? 2 : 1);
   // dLightStyleValue is 8.8 (256 is normal); rLightmapByte's shift
-  glSetLightstyles(dLightStyleValue, overbright ? 256 : 128);
+  glSetLightstyles(threeScene.tables.styles, overbright ? 256 : 128);
 
   // C code: r_fullbright.value || !cl.worldmodel->lightdata. This checks the
   // world's lightdata, not a surface's samples: a surface without samples in a
@@ -281,14 +273,8 @@ export function rUploadLightmapRect(
  * bump each texture's version so the whole image is sent as a fresh texture.
  */
 export function rLightmapsContextRestored(): void {
+  rMarkAllLightmapsChanged();
   for (let i = 0; i < lightmapState.count; i++) {
-    lightmapModified[i] = true;
-    const theRect = lightmapRectChange[i];
-    theRect.l = 0;
-    theRect.t = 0;
-    theRect.w = BLOCK_WIDTH;
-    theRect.h = BLOCK_HEIGHT;
-
     for (const textures of _planeTextures) {
       const tex = textures[i];
       if (tex != null) tex.needsUpdate = true;
@@ -306,7 +292,7 @@ export function rLightmapsContextRestored(): void {
 /** @see WinQuake/gl_rsurf.c R_BlendLightmaps */
 export function rBlendLightmaps(): void {
   rUpdateLightmapUniforms();
-  rUpdateStains();
+  rFillStains();
 
   // GLQuake returns here when gl_texsort is 0 (gl_rsurf.c R_BlendLightmaps:
   // "if (!gl_texsort.value) return;"), because rDrawSequentialPoly then
@@ -320,27 +306,35 @@ export function rBlendLightmaps(): void {
 
   // In Three.js, lightmaps are applied as texture maps on materials
   // rather than blended separately. This function updates the shader's
-  // lightmap uniforms and uploads the dynamic lights.
+  // lightmap uniforms and uploads the planes the front-end marked: the
+  // dynamic lights', and the style planes of a stain.
 
+  const changes = threeScene.tables.lightmaps;
   for (let i = 0; i < lightmapState.count; i++) {
     // Check if this lightmap was modified (by world or brush entity surfaces)
     // Don't require lightmapPolys[i] to be set - brush entities may use
     // lightmap atlases that have no visible world surfaces this frame.
-    if (lightmapModified[i]) {
-      lightmapModified[i] = false;
-      const theRect = lightmapRectChange[i];
-
-      rUploadLightmapRect(i, theRect, vidState.renderer);
-      theRect.l = BLOCK_WIDTH;
-      theRect.t = BLOCK_HEIGHT;
-      theRect.h = 0;
-      theRect.w = 0;
+    const planes = changes.dirty[i];
+    if (planes === 0) continue;
+    const o = i * 4;
+    _uploadRect.l = changes.rects[o];
+    _uploadRect.t = changes.rects[o + 1];
+    _uploadRect.w = changes.rects[o + 2];
+    _uploadRect.h = changes.rects[o + 3];
+    for (let p = 0; p < _planeTextures.length; p++) {
+      if ((planes & (1 << p)) !== 0) {
+        rUploadLightmapRect(i, _uploadRect, vidState.renderer, p);
+      }
     }
+    rClearLightmapChange(i);
 
     // Lightmap polys are blended via material in Three.js path
     // No need for explicit GL blend state
   }
 }
+
+// rBlendLightmaps' copy of a page's rectangle (Golden Rule #4)
+const _uploadRect = new GLRect();
 
 // glBuildLightmaps
 //
@@ -473,7 +467,8 @@ export function rBuildLightmapPlanes(
   clRef: RenderWorld,
   litfile: boolean,
 ): void {
-  rFillLightmapPlanes(clRef, litfile);
+  rSceneSizeLightmaps(lightmapState.count);
+  rFillLightmapPlanes(clRef, litfile, threeScene.tables.lightmaps);
   const count = lightmapState.count;
   rGrowLightmapPolys(count);
   for (let i = 0; i < count; i++) {
