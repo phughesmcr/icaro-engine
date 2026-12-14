@@ -54,7 +54,6 @@ const client = await import("../../../../src/client/session.ts");
 const { sysSetClockOverride } = await import("../../../../src/platform/sys.ts");
 const { szClear } = sizebuf;
 const { msgWriteByte, msgWriteLong, msgWriteString } = msgIo;
-const defs = await import("../../../../src/games/shared/protocol.ts");
 const { msgWriteShort } = msgIo;
 await import("../../../support/model_bind.ts");
 

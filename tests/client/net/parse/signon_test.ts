@@ -30,7 +30,6 @@ const {
   ICAP_OPT_LERPFINISH,
   ICARO_REVISION,
 } = await import("../../../../src/games/shared/protocol.ts");
-const client = await import("../../../../src/client/session.ts");
 await import("../../../support/model_bind.ts");
 
 // The server's own serverinfo, versioned hello included (protocol.ts), read
