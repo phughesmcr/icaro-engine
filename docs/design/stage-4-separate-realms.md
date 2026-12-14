@@ -138,8 +138,10 @@ Quake's `give`). Both registrars add each one where `give` was, with
 module's handler (`GameModule.commands`), as before. Registration order is
 unchanged in every realm. The page and the headless host still take the server
 module until PR 11, so `client_registry.ts` keeps pairing each client half with
-it. It stops importing `registry.ts` with `registerGame` (stage 6 item 7), where
-compose pairs the halves.
+it. With `registerGame` (stage 6 item 7), `registry.ts` holds no table and
+imports no game: `client_registry.ts` registers each game's halves itself, the
+server's included until PR 11 drops it, and `server_games.ts` registers the
+server halves for the dedicated server and the Worker.
 
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
