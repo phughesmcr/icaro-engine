@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c
-// Server. A client's name, colours, rate and ping, and status, pause and kick.
+// Both realms. A client's name, colours, rate and ping, and status, pause and
+// kick: the page halves (host*) and the server's (sv*).
 
 import { ComParser, qAtoi } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";
@@ -57,6 +58,11 @@ import {
 import { hostServerCmds } from "./deps.ts";
 import { hostClientIsGuest, hostCtxClient } from "./permissions.ts";
 import { hostColorFlooded, hostNameFlooded } from "./chat.ts";
+
+/** Whether the server in this thread is running. */
+export function svActive(): boolean {
+  return sv.active;
+}
 
 /** @see WinQuake/host_cmd.c Host_Status_f */
 export function svStatusF(ctx: CmdExecutionContext) {

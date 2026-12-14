@@ -98,7 +98,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: inline cd1e943c
+hostServerCmds.active: host/commands/client#svActive
 hostServerCmds.status: host/commands/client#svStatusF
 hostServerCmds.name: host/commands/client#svNameF
 hostServerCmds.pause: host/commands/client#svPauseF
@@ -118,8 +118,9 @@ hostServerCmds.mapName: host/commands/level#svMapName
 hostServerCmds.map: host/commands/level#svMapSpawn
 hostServerCmds.changelevel: host/commands/level#svChangelevelF
 hostServerCmds.restart: host/commands/level#svRestartF
-hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.autoloading: host/commands/save#svAutoloading
 hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.savegame: host/commands/save#svSavegameF
 hostServerCmds.load: host/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -395,7 +396,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: inline cd1e943c
+hostServerCmds.active: host/commands/client#svActive
 hostServerCmds.status: host/commands/client#svStatusF
 hostServerCmds.name: host/commands/client#svNameF
 hostServerCmds.pause: host/commands/client#svPauseF
@@ -415,8 +416,9 @@ hostServerCmds.mapName: host/commands/level#svMapName
 hostServerCmds.map: host/commands/level#svMapSpawn
 hostServerCmds.changelevel: host/commands/level#svChangelevelF
 hostServerCmds.restart: host/commands/level#svRestartF
-hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.autoloading: host/commands/save#svAutoloading
 hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.savegame: host/commands/save#svSavegameF
 hostServerCmds.load: host/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -663,7 +665,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: inline cd1e943c
+hostServerCmds.active: host/commands/client#svActive
 hostServerCmds.status: host/commands/client#svStatusF
 hostServerCmds.name: host/commands/client#svNameF
 hostServerCmds.pause: host/commands/client#svPauseF
@@ -683,8 +685,9 @@ hostServerCmds.mapName: host/commands/level#svMapName
 hostServerCmds.map: host/commands/level#svMapSpawn
 hostServerCmds.changelevel: host/commands/level#svChangelevelF
 hostServerCmds.restart: host/commands/level#svRestartF
-hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.autoloading: host/commands/save#svAutoloading
 hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.savegame: host/commands/save#svSavegameF
 hostServerCmds.load: host/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -931,7 +934,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: inline cd1e943c
+hostServerCmds.active: host/commands/client#svActive
 hostServerCmds.status: host/commands/client#svStatusF
 hostServerCmds.name: host/commands/client#svNameF
 hostServerCmds.pause: host/commands/client#svPauseF
@@ -951,8 +954,9 @@ hostServerCmds.mapName: host/commands/level#svMapName
 hostServerCmds.map: host/commands/level#svMapSpawn
 hostServerCmds.changelevel: host/commands/level#svChangelevelF
 hostServerCmds.restart: host/commands/level#svRestartF
-hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.autoloading: host/commands/save#svAutoloading
 hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.savegame: host/commands/save#svSavegameF
 hostServerCmds.load: host/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -1199,7 +1203,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: inline cd1e943c
+hostServerCmds.active: host/commands/client#svActive
 hostServerCmds.status: host/commands/client#svStatusF
 hostServerCmds.name: host/commands/client#svNameF
 hostServerCmds.pause: host/commands/client#svPauseF
@@ -1219,8 +1223,9 @@ hostServerCmds.mapName: host/commands/level#svMapName
 hostServerCmds.map: host/commands/level#svMapSpawn
 hostServerCmds.changelevel: host/commands/level#svChangelevelF
 hostServerCmds.restart: host/commands/level#svRestartF
-hostServerCmds.autoloading: inline 63d66ad7
+hostServerCmds.autoloading: host/commands/save#svAutoloading
 hostServerCmds.invalidateSave: host/commands/save#svInvalidateSave
+hostServerCmds.savegame: host/commands/save#svSavegameF
 hostServerCmds.load: host/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -1489,6 +1494,7 @@ hostServerCmds.changelevel: default
 hostServerCmds.restart: default
 hostServerCmds.autoloading: default
 hostServerCmds.invalidateSave: default
+hostServerCmds.savegame: default
 hostServerCmds.load: default
 hostServerCmds.viewthing: default
 playerDeps.svDropClient: default
@@ -1753,6 +1759,7 @@ hostServerCmds.changelevel: default
 hostServerCmds.restart: default
 hostServerCmds.autoloading: default
 hostServerCmds.invalidateSave: default
+hostServerCmds.savegame: default
 hostServerCmds.load: default
 hostServerCmds.viewthing: default
 playerDeps.svDropClient: default

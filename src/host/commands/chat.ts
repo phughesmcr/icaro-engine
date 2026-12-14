@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; QW/server/sv_user.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; Ironwail Quake/host_cmd.c
-// Server. say, say_team, tell and flood control.
+// Both realms. say, say_team, tell and flood control: the page halves (host*)
+// and the server's (sv*).
 
 import { sysPrintf } from "../../platform/sys.ts";
 import { conPrintf } from "../../console/print.ts";

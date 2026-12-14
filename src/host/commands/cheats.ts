@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Quakespasm-Spiked Quake/host_cmd.c
-// Server. god, noclip and the other player commands.
+// Both realms. god, noclip and the other player commands: the server's halves
+// (sv*) and the page's (host*).
 
 import { qAtof } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";

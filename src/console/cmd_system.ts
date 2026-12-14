@@ -217,7 +217,7 @@ export class CommandSystem {
   readonly #runBufferedLineBound: CbufRunLine;
   // Runaway alias and exec loops (CMD_MAX_ALIAS_EXPANSIONS): counted per
   // outermost cbufExecute, so a command that runs the buffer itself
-  // (hostLoadLastSave) doesn't reset the count
+  // (svLoadLastSave) doesn't reset the count
   #executeDepth = 0;
   #aliasExpansions = 0;
   #execs = 0;

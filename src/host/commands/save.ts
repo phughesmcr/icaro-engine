@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; Ironwail Quake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
-// Server. save, load and the server's autosave write.
+// Both realms. save, load and the server's autosave write: the page halves
+// (host*) and the server's (sv*).
 
 import {
   svLoadParticlePrecaches,
@@ -97,11 +98,15 @@ function hostSavegameComment() {
   return text.replace(/ /g, "_");
 }
 
-/** @see WinQuake/host_cmd.c Host_Savegame_f */
+/** save's page half: a server in a Worker saves, else this thread's does. */
 export function hostSavegameF(ctx: CmdExecutionContext) {
   if (ctx.source !== srcCommand) return;
   if (localServerForward()) return; // web-only: a server in a Worker
+  hostServerCmds.savegame(ctx);
+}
 
+/** @see WinQuake/host_cmd.c Host_Savegame_f */
+export function svSavegameF() {
   const refusal = hostSaveRefusal();
   if (refusal !== null) {
     conPrintf(refusal);
@@ -289,6 +294,10 @@ export function hostAutoSaveServer(): "written" | "same" | null {
  * Ironwail host_cmd.c Host_InvalidateSave
  * @see Ironwail Quake/host_cmd.c Host_InvalidateSave
  */
+export function svAutoloading(): boolean {
+  return sv.autoloading;
+}
+
 export function svInvalidateSave(name: string): void {
   if (sv.lastsave === name) sv.lastsave = "";
 }
@@ -303,83 +312,6 @@ export function svInvalidateSave(name: string): void {
 function hostSaveGameIsRunning(game: string): boolean {
   const running = comGameDirArgs(comArgsState.comArgv).join(";") || "id1";
   return game.toLowerCase() === running.toLowerCase();
-}
-
-/** load's server half: spawns the save's map and loads its edicts. */
-export function svLoadSave(save: SaveToLoad): boolean {
-  const { name, mapname, time, spawnParms, lines: allLines } = save;
-  let lineIdx = save.lineIdx;
-
-  svSpawnServer(mapname);
-
-  if (sv.active === false) {
-    conPrintf("Couldn't load map\n");
-    return false;
-  }
-
-  sv.paused = true; // pause until all clients connect
-  sv.loadgame = true;
-
-  // load the light styles
-  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
-    sv.lightstyles[i] = allLines[lineIdx] ?? "";
-    lineIdx++;
-  }
-
-  // load the edicts out of the savegame file. The rest of the file is
-  // parsed as one token stream, as in C, so a } inside a quoted value
-  // doesn't end its block.
-  const parser = new ComParser(allLines.slice(lineIdx).join("\n"));
-  let entnum = -1; // -1 is the globals
-
-  while (parser.next()) {
-    if (parser.token.length === 0) break; // end of file
-    if (parser.token !== "{") {
-      progsDeps.hostError("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
-    }
-
-    if (entnum === -1) {
-      // parse the global vars
-      edParseGlobalsFromParser(parser);
-    } else {
-      // parse an edict. Ironwail clears one the map spawned, the world
-      // too, and unlinks it; id cleared only its fields. One past them is
-      // zeroed whole.
-      const ent = prEdictNum(entnum);
-      if (entnum < sv.numEdicts) {
-        edClearEdict(ent);
-      } else {
-        ent.reset();
-      }
-      edParseEdictFromParser(parser, ent);
-
-      // link it into the bsp tree
-      if (ent.free === false) {
-        svLinkEdict(sv.world, ent, false);
-      }
-    }
-
-    entnum++;
-  }
-
-  svLoadParticlePrecaches(allLines);
-
-  // Ironwail: clear and unlink the edicts the map spawned past the save's
-  // last one, so none is left in the world (id leaves them linked)
-  for (let i = entnum; i < sv.numEdicts; i++) {
-    edClearEdict(prEdictNum(i));
-  }
-
-  sv.numEdicts = entnum;
-  sv.time = time;
-  sv.autosave.time = time;
-  sv.lastsave = name;
-
-  for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-    svs.clients[0].spawnParms[i] = spawnParms[i];
-  }
-
-  return true;
 }
 
 /**
@@ -545,4 +477,81 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     clhost!.clEstablishConnection("local");
     hostReconnectF();
   }
+}
+
+/** load's server half: spawns the save's map and loads its edicts. */
+export function svLoadSave(save: SaveToLoad): boolean {
+  const { name, mapname, time, spawnParms, lines: allLines } = save;
+  let lineIdx = save.lineIdx;
+
+  svSpawnServer(mapname);
+
+  if (sv.active === false) {
+    conPrintf("Couldn't load map\n");
+    return false;
+  }
+
+  sv.paused = true; // pause until all clients connect
+  sv.loadgame = true;
+
+  // load the light styles
+  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
+    sv.lightstyles[i] = allLines[lineIdx] ?? "";
+    lineIdx++;
+  }
+
+  // load the edicts out of the savegame file. The rest of the file is
+  // parsed as one token stream, as in C, so a } inside a quoted value
+  // doesn't end its block.
+  const parser = new ComParser(allLines.slice(lineIdx).join("\n"));
+  let entnum = -1; // -1 is the globals
+
+  while (parser.next()) {
+    if (parser.token.length === 0) break; // end of file
+    if (parser.token !== "{") {
+      progsDeps.hostError("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
+    }
+
+    if (entnum === -1) {
+      // parse the global vars
+      edParseGlobalsFromParser(parser);
+    } else {
+      // parse an edict. Ironwail clears one the map spawned, the world
+      // too, and unlinks it; id cleared only its fields. One past them is
+      // zeroed whole.
+      const ent = prEdictNum(entnum);
+      if (entnum < sv.numEdicts) {
+        edClearEdict(ent);
+      } else {
+        ent.reset();
+      }
+      edParseEdictFromParser(parser, ent);
+
+      // link it into the bsp tree
+      if (ent.free === false) {
+        svLinkEdict(sv.world, ent, false);
+      }
+    }
+
+    entnum++;
+  }
+
+  svLoadParticlePrecaches(allLines);
+
+  // Ironwail: clear and unlink the edicts the map spawned past the save's
+  // last one, so none is left in the world (id leaves them linked)
+  for (let i = entnum; i < sv.numEdicts; i++) {
+    edClearEdict(prEdictNum(i));
+  }
+
+  sv.numEdicts = entnum;
+  sv.time = time;
+  sv.autosave.time = time;
+  sv.lastsave = name;
+
+  for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
+    svs.clients[0].spawnParms[i] = spawnParms[i];
+  }
+
+  return true;
 }

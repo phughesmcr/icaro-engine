@@ -15,6 +15,7 @@ import {
   hostServerCmdsInstall,
 } from "../host/commands/deps.ts";
 import {
+  svActive,
   svColorF,
   svKickF,
   svNameF,
@@ -38,7 +39,12 @@ import {
   svMapSpawn,
   svRestartF,
 } from "../host/commands/level.ts";
-import { svInvalidateSave, svLoadSave } from "../host/commands/save.ts";
+import {
+  svAutoloading,
+  svInvalidateSave,
+  svLoadSave,
+  svSavegameF,
+} from "../host/commands/save.ts";
 import { hostViewthingFrame } from "../host/commands/model_viewer.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
@@ -175,7 +181,7 @@ export function wireServerCalls(): void {
   });
   hostCmdInstall({ hostShutdown, hostShutdownServer });
   hostServerCmdsInstall({
-    active: () => sv.active,
+    active: svActive,
     status: svStatusF,
     name: svNameF,
     pause: svPauseF,
@@ -195,8 +201,9 @@ export function wireServerCalls(): void {
     map: svMapSpawn,
     changelevel: svChangelevelF,
     restart: svRestartF,
-    autoloading: () => sv.autoloading,
+    autoloading: svAutoloading,
     invalidateSave: svInvalidateSave,
+    savegame: svSavegameF,
     load: svLoadSave,
     viewthing: hostViewthingFrame,
   });

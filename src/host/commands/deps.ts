@@ -52,7 +52,10 @@ type ServerCmd = (ctx: CmdExecutionContext) => void;
  * Web-only: the server's halves of the host commands that also have a page
  * half (docs/design/stage-4-separate-realms.md, PR 4b). The page half is the
  * registered command; it reaches the server only through this record, so the
- * two can move to their realms.
+ * two can move to their realms. A server half takes only what its page half
+ * passes on (a client's command, or the console's where the page half says
+ * so) and leaves the checks its page half has made: it isn't a command to
+ * register as it is.
  */
 export interface HostServerCmds {
   /** whether the server in this thread is running */
@@ -83,6 +86,8 @@ export interface HostServerCmds {
   autoloading(): boolean;
   /** forgets the last save if it is this one */
   invalidateSave(name: string): void;
+  /** `save` of the server in this thread */
+  savegame: ServerCmd;
   /** `load`'s server half: false if the map didn't load */
   load(save: SaveToLoad): boolean;
   viewthing(
@@ -117,6 +122,7 @@ export const hostServerCmds: HostServerCmds = {
   restart: missing,
   autoloading: missing,
   invalidateSave: missing,
+  savegame: missing,
   load: missing,
   viewthing: missing,
 };

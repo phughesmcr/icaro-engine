@@ -1,5 +1,6 @@
 // Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
-// Server. map, changelevel and restart.
+// Both realms. map, changelevel and restart: the page halves (host*) and the
+// server's (sv*).
 
 import { key_game } from "../../platform/key_codes.ts";
 import { conPrintf } from "../../console/print.ts";
@@ -175,7 +176,7 @@ export function hostSetChangelevelFetch(
  * Loads sv.lastsave. False if the load failed: its svSpawnServer is what
  * clears sv.autoloading.
  */
-function hostLoadLastSave(): boolean {
+function svLoadLastSave(): boolean {
   sv.autoloading = true;
   conPrintf("Autoloading...\n");
   cbufAddText('load "' + sv.lastsave + '"\n');
@@ -210,7 +211,7 @@ function svAutoLoad(command: string, ask: AskLoadLastSave): boolean {
     const asked = ask(function (yes) {
       // a game that has moved on meanwhile is left alone
       if (sv.active === false || svs.spawncount !== spawncount) return;
-      if (yes === true && hostLoadLastSave()) return;
+      if (yes === true && svLoadLastSave()) return;
       sv.lastsave = "";
       cbufAddText(command + "\n");
     });
@@ -220,7 +221,7 @@ function svAutoLoad(command: string, ask: AskLoadLastSave): boolean {
     if (player !== null && player.v.health > 0) return false;
   }
 
-  return hostLoadLastSave();
+  return svLoadLastSave();
 }
 
 /** @see WinQuake/host_cmd.c Host_Changelevel_f */
