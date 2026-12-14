@@ -90,7 +90,7 @@ progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
+edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
@@ -363,7 +363,7 @@ progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
+edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
@@ -607,7 +607,7 @@ progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
+edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
@@ -851,7 +851,7 @@ progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
+edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
@@ -1095,7 +1095,7 @@ progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
+edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand

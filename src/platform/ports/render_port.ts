@@ -200,7 +200,7 @@ export interface DebugServerView {
   edict(n: number): DebugEdict; // sv.edicts[n]
   player(): DebugEdict | null; // svPlayer
   model(index: number): Model | null; // sv.models[index]
-  /** sv_main.ts svFatPVS(org): bytes valid until the next call. */
+  /** pvs.ts svFatPVS(org): bytes valid until the next call. */
   fatPVS(org: Float32Array): Uint8Array;
 }
 

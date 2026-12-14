@@ -56,7 +56,7 @@ import {
 } from "../vm/progs.ts";
 import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { type Client, sv, svCsqcEntityBuffer, svs } from "./state.ts";
-import { svCustomizeEntity, svCustomizer } from "./sv_main.ts";
+import { svCustomizeEntity, svCustomizer } from "./candidates.ts";
 
 /**
  * A client has been sent this entity (and removing it needs a remove).

@@ -27,8 +27,10 @@ import {
 } from "../../src/server/state.ts";
 import {
   SIGNON_SIZE,
-  svCheckMovevars,
   svReserveSignonSpace,
+} from "../../src/server/signon_buffer.ts";
+import {
+  svCheckMovevars,
   svSendClientMessages,
   svSendServerinfo,
 } from "../../src/server/sv_main.ts";

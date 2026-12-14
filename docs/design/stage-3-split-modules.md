@@ -80,6 +80,10 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
 - Shared state: `svEcValid` is written by the entity, send and drop code. The
   scale, lerp and effect accumulators are written by the entity and player
   writers, in per-entity loops.
+- As built in PR 10: `server/{signon_buffer,precache,pvs,candidates}`.
+  `localmodels` stays in `sv_main`, which fills it (at import and in `svInit`)
+  and reads it in `svSpawnServer`. `svEcValid` is written only in
+  `candidates`, through `svSetEcValid`.
 
 ### `host_cmd`
 
@@ -149,9 +153,11 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   `_netIsWebSocketURL`) came out with `net/rooms` (the lobby row and lines
   1096-1108), because `rooms` can't import `net_main` without a cycle. PR 9
   splits the rest.
-- As built in PR 9: `net/fake_link` (lines 259-457), `net/commands` (the cvars
-  aside, lines 579-791, and `net_stats`), `net/dial` (connect state, connect and
-  fallback) and `net/driver` (send, receive, close, init, shutdown, poll).
+- As built in PR 9: `net/fake_link` (lines 259-578, less the
+  `net_messagetimeout` and `hostname` lines, which went to `net/driver`),
+  `net/commands` (the cvars aside, lines 579-791, and `net_stats`), `net/dial`
+  (connect state, connect and fallback) and `net/driver` (send, receive, close,
+  init, shutdown, poll).
   `netConnectionDead` went to `net/transports`: `fake_link` and `driver` both
   call it.
 

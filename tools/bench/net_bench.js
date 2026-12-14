@@ -31,11 +31,11 @@ import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prEdictNum, prEdictToProg, prGetString } from "../../src/vm/progs.ts";
 import {
   svClearDatagram,
-  svFatPVS,
   svInit,
   svSendClientMessages,
   svSpawnServer,
 } from "../../src/server/sv_main.ts";
+import { svFatPVS } from "../../src/server/pvs.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { svLinkEdict, svTestEntityPosition } from "../../src/server/world.ts";

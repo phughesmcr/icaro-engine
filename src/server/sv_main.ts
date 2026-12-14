@@ -26,9 +26,7 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../net/msg_io.ts";
-import { qAtof } from "../util/tokenize.ts";
-import { SizeBuf, szClear, szWrite } from "../net/sizebuf.ts";
-import { parseWorldspawn } from "../sim/worldspawn.ts";
+import { szClear, szWrite } from "../net/sizebuf.ts";
 import {
   cmdAddCommand,
   cmdArgc,
@@ -47,6 +45,7 @@ import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ZERO,
   entAlphaEncode,
+  type EntityState,
   ENTSCALE_DEFAULT,
   entScaleEncode,
   MAX_CL_BASE_STATS,
@@ -71,7 +70,6 @@ import {
   ev_float,
   ev_string,
   ev_vector,
-  OFS_RETURN,
 } from "../vm/opcodes.ts";
 import { qFloatToInt, qFormatFloat } from "../vm/qc_sprintf.ts";
 import "../vm/progdefs.ts";
@@ -104,6 +102,7 @@ import {
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
   MAX_PACKET_ENTITIES,
+  type PacketEntities,
   PE_ALPHA,
   PE_ANGLE1,
   PE_ANGLE2,
@@ -185,7 +184,6 @@ import {
   Client,
   CSDOWNLOAD_NONE,
   CSDOWNLOAD_REFUSE,
-  MAX_SIGNON_BUFFERS,
   NUM_PING_TIMES,
   NUM_SPAWN_PARMS,
   PRESPAWN_DONE,
@@ -212,7 +210,7 @@ import {
   ss_active,
   ss_loading,
 } from "../sim/edict_constants.ts";
-import { hostname } from "../net/socket.ts";
+import { hostname, type NetSocket } from "../net/socket.ts";
 import {
   netCanSendMessage,
   netCanSendUnreliableMessage,
@@ -230,9 +228,8 @@ import {
 } from "./messages.ts";
 import { comLoadFile } from "../fs/game_files.ts";
 import { comBlockChecksum } from "../util/mdfour.ts";
-import { dotProduct, vectorAdd, vectorCopy } from "../sim/mathlib.ts";
+import { vectorAdd, vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
-import { modLeafPVS } from "../sim/model/known.ts";
 import {
   edClearEdict,
   edLoadFromFile,
@@ -244,6 +241,7 @@ import {
   prSetDeathmatch,
 } from "../vm/edict.ts";
 import {
+  type Edict,
   MAX_ENT_LEAFS,
   prEdictNum,
   prEdictToProg,
@@ -251,6 +249,7 @@ import {
   prHostError,
   prNextEdict,
   prNumForEdict,
+  progsDeps,
   prProgToEdict,
 } from "../vm/progs.ts";
 import { svClearWorld } from "./world.ts";
@@ -299,22 +298,32 @@ import {
 import { svLoadNav } from "./nav_graph.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
-import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
+import { prGlobalStruct, qcvm, serverSkill } from "../vm/progs_state.ts";
 import { comArgsState } from "../console/args_state.ts";
-import type { Edict } from "../vm/progs.ts";
-import type { EntityState } from "../sim/engine_defs.ts";
 import type {
   DebugEdict,
   DebugServerView,
 } from "../platform/ports/render_port.ts";
-import type { PacketEntities } from "../net/protocol/protocol_defs.ts";
-import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
-import type { NetSocket } from "../net/socket.ts";
-import type { Vec3Read } from "../sim/mathlib.ts";
-import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
-import { progsDeps } from "../vm/progs.ts";
 import type { GameModule } from "../game-api/game_module.ts";
-import { serverSkill } from "../vm/progs_state.ts";
+import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
+import { svModelIndex } from "./precache.ts";
+import {
+  svAddSkyRoomToPVS,
+  svAllocFatPVS,
+  svFatPVS,
+  svParseSkyRoom,
+} from "./pvs.ts";
+import {
+  svBuildEntityCandidates,
+  svCustomizeEntity,
+  svCustomizer,
+  svEcCount,
+  svEcEnts,
+  svEcNums,
+  svEcValid,
+  svHasNoModel,
+  svSetEcValid,
+} from "./candidates.ts";
 
 /** What spawning a server calls in host/, which imports this module. */
 export interface SvMainDeps {
@@ -349,26 +358,6 @@ const SV_INITIAL_EDICTS = 1024;
 const localmodels = new Array(MAX_MODELS);
 for (let i = 0; i < MAX_MODELS; i++) {
   localmodels[i] = "*" + i;
-}
-
-// PVS culling state (from WinQuake/sv_main.c)
-// The PVS must include a small area around the client to allow head bobbing
-// or other small motion on the client side.
-// C sizes fatpvs from a fixed MAX_MAP_LEAFS. Like Ironwail, the port sizes it
-// from the world model's leaf count instead (svAllocFatPVS at map load), so
-// a map with more leafs than any fixed limit still gets a full PVS.
-let fatbytes = 0;
-let fatpvs = new Uint8Array(0);
-
-/**
- * Not in C. Grows fatpvs to hold the PVS of the given world model; it never
- * shrinks, so it allocates only when a map has more leafs than any before it.
- */
-function svAllocFatPVS(worldmodel: Model): void {
-  const bytes = (worldmodel.numleafs + 31) >> 3;
-  if (bytes > fatpvs.length) {
-    fatpvs = new Uint8Array(bytes);
-  }
 }
 
 /**
@@ -770,7 +759,7 @@ export function svSendClientMessages() {
   svUpdateToReliableMessages();
 
   svBuildEntityCandidates();
-  svEcValid = true;
+  svSetEcValid(true);
   svRecordPlayers();
 
   // build individual updates
@@ -868,7 +857,7 @@ export function svSendClientMessages() {
     }
   }
 
-  svEcValid = false;
+  svSetEcValid(false);
 
   // clear muzzle flashes
   svCleanupEnts();
@@ -927,7 +916,9 @@ const MAX_STAT_STRING = 1000;
 
 // SV_CalcStats' results (Ironwail's stack arrays)
 const svStatsi = new Int32Array(MAX_CL_STATS);
+
 const svStatsf = new Float32Array(MAX_CL_STATS);
+
 const svStatss = new Array<string>(MAX_CL_STATS).fill("");
 
 /**
@@ -1099,91 +1090,6 @@ export function svUpdateToReliableMessages() {
 
   szClear(sv.reliableDatagram);
   sv.reliableDatagram.overflowed = false;
-}
-
-// The PVS must include a small area around the client to allow head bobbing
-// or other small motion on the client side. Otherwise, a bob might cause an
-// entity that should be visible to not show up, especially when the bob
-// crosses a waterline.
-
-/**
- * Recursively accumulates PVS bits from leafs within 8 units of the point.
- * @see WinQuake/sv_main.c SV_AddToFatPVS
- */
-function svAddToFatPVS(org: Vec3Read, node: MNode | MLeaf): void {
-  while (true) {
-    // if this is a leaf, accumulate the pvs bits
-    if (node.contents < 0) {
-      if (node.contents !== CONTENTS_SOLID) {
-        const pvs = modLeafPVS(node as MLeaf, sv.worldmodel!);
-        for (let i = 0; i < fatbytes; i++) {
-          fatpvs[i] |= pvs[i];
-        }
-      }
-
-      return;
-    }
-
-    const plane = (node as MNode).plane!;
-    const d = dotProduct(org, plane.normal) - plane.dist;
-
-    if (d > 8) {
-      node = (node as MNode).children[0]!;
-    } else if (d < -8) {
-      node = (node as MNode).children[1]!;
-    } else {
-      // go down both sides
-      svAddToFatPVS(org, (node as MNode).children[0]!);
-      node = (node as MNode).children[1]!;
-    }
-  }
-}
-
-/**
- * The map's skyroom for the server: worldspawn "skyroom" or "_skyroom",
- * "x y z paralax" (the rest is the renderer's), or null.
- *
- * @see Quakespasm-Spiked Quake/sv_main.c SV_SetupSkyRoom
- */
-export function svParseSkyRoom(
-  entities: string | null | undefined,
-): Float32Array | null {
-  let room: Float32Array | null = null;
-  parseWorldspawn(entities, (key, value) => {
-    if (key !== "skyroom") return;
-    const args = value.trim().split(/\s+/);
-    room = new Float32Array(4);
-    for (let i = 0; i < 4 && i < args.length; i++) room[i] = qAtof(args[i]);
-  });
-  return room;
-}
-
-const _skyroomOrg = new Float32Array(3);
-
-/**
- * Adds what the skyroom's camera sees to the PVS svFatPVS(org) returned, so
- * the entities in it are sent.
- *
- * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
- */
-export function svAddSkyRoomToPVS(org: Vec3Read): void {
-  const room = sv.skyroomPos;
-  if (room === null) return;
-  for (let i = 0; i < 3; i++) _skyroomOrg[i] = room[i] + room[3] * org[i];
-  svAddToFatPVS(_skyroomOrg, sv.worldmodel!.nodes![0]);
-}
-
-/**
- * Calculates a PVS that is the inclusive or of all leafs within 8 pixels of the
- * given point.
- * @see WinQuake/sv_main.c SV_FatPVS
- */
-export function svFatPVS(org: Vec3Read): Uint8Array {
-  svAllocFatPVS(sv.worldmodel!); // no-op unless the map is new and bigger
-  fatbytes = (sv.worldmodel!.numleafs + 31) >> 3;
-  fatpvs.fill(0, 0, fatbytes);
-  svAddToFatPVS(org, sv.worldmodel!.nodes![0]);
-  return fatpvs;
 }
 
 /**
@@ -1561,79 +1467,6 @@ export function svEmitPacketEntities(
 }
 
 /**
- * Not in C. PR_GetString( ofs ) === '' without building the string: the
- * offset is outside the strings in use, or the first byte is the terminator.
- */
-function svStringIsEmpty(ofs: number): boolean {
-  return ofs < 0 || ofs >= qcvm.prStringsSize ||
-    qcvm.prStringsData[ofs] === 0;
-}
-
-// svBuildEntityCandidates
-//
-// Not in C. The entities SV_WriteEntitiesToClient can send, in order: not a
-// player, with a model, or with a .customizeentityforclient that may give it
-// one. That doesn't depend on the client, so
-// svSendClientMessages builds the list once for all of them. Nothing it reads
-// changes while the messages are built, except when svDropClient or a
-// .customizeentityforclient runs QuakeC; they then clear svEcValid so the
-// list is rebuilt for the clients after it.
-const svEcEnts: Edict[] = [];
-const svEcNums: number[] = [];
-let svEcCount = 0;
-let svEcValid = false;
-
-function svBuildEntityCandidates() {
-  let n = 0;
-
-  // skip player entities (handled by svc_playerinfo), start after maxclients
-  for (let e = svs.maxclients + 1; e < sv.numEdicts; e++) {
-    const ent = prEdictNum(e);
-
-    // ignore ents without visible models
-    if (svHasNoModel(ent) && svCustomizer(ent) === 0) {
-      continue;
-    }
-
-    svEcEnts[n] = ent;
-    svEcNums[n] = e;
-    n++;
-  }
-
-  svEcCount = n;
-}
-
-function svHasNoModel(ent: Edict): boolean {
-  return ent.v.modelindex === 0 || svStringIsEmpty(ent.v.model);
-}
-
-// the entity's .customizeentityforclient function, or 0
-export function svCustomizer(ent: Edict): number {
-  const ofs = prExtfields.customizeentityforclient;
-  return ofs < 0 || ent.free ? 0 : ent._fieldAccessor.getInt32(ofs);
-}
-
-/**
- * Runs an entity's .customizeentityforclient, with self the entity and other
- * the viewing player, to let QuakeC change how it looks to them. False when
- * it returns 0: they don't get the entity.
- * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
- */
-export function svCustomizeEntity(func: number, ent: Edict, clent: Edict) {
-  const globals = prGlobalStruct();
-  const saveSelf = globals.self;
-  const saveOther = globals.other;
-  globals.self = prEdictToProg(ent);
-  globals.other = prEdictToProg(clent);
-  prExecuteProgram(func);
-  const shown = qcvm.prGlobalsFloat![OFS_RETURN] !== 0;
-  globals.self = saveSelf;
-  globals.other = saveOther;
-  svEcValid = false; // it may have changed any entity
-  return shown && ent.free === false;
-}
-
-/**
  * Whether the fields that name a client keep an entity from this one.
  * Entity flags for a view model or the viewer's own body aren't in the
  * protocol, so, as Quakespasm-Spiked for a client without them, an entity
@@ -1805,18 +1638,23 @@ export function svWriteEntitiesToClient(
 // The entities and players with a scale other than ENTSCALE_DEFAULT that
 // this datagram sends (svWritePlayersToClient, svWriteEntitiesToClient)
 const svScaleNums = new Uint16Array(MAX_EDICTS);
+
 const svScaleVals = new Uint8Array(MAX_EDICTS);
+
 let svScaleCount = 0;
 
 // The entities and players this datagram sends whose think interval the
 // client should know, with U_LERPFINISH's byte (svWriteLerpFinish)
 const svLerpNums = new Uint16Array(MAX_EDICTS);
+
 const svLerpVals = new Uint8Array(MAX_EDICTS);
+
 let svLerpCount = 0;
 
 // The entities and players this datagram sends that have a particle effect,
 // each its number, trail and emit effect (svWriteEntEffects)
 const svEffects = new Uint16Array(MAX_EDICTS * 3);
+
 let svEffectCount = 0;
 
 function svAddEntEffects(ent: Edict, num: number): void {
@@ -2523,6 +2361,7 @@ export function svWritePlayersToClient(
 
 // Cached buffers for svSendClientDatagram (avoid per-frame allocations)
 const _scdBuf = new Uint8Array(MAX_DATAGRAM);
+
 const _scdMsg = {
   allowoverflow: false,
   overflowed: false,
@@ -2530,10 +2369,12 @@ const _scdMsg = {
   maxsize: MAX_DATAGRAM,
   cursize: 0,
 };
+
 const _scdOrg = new Float32Array(3);
 
 // Cached buffers for svSendNop (avoid per-call allocations)
 const _sendNopBuf = new Uint8Array(4);
+
 const _sendNopMsg = {
   allowoverflow: false,
   overflowed: false,
@@ -2544,6 +2385,7 @@ const _sendNopMsg = {
 
 // Cached buffers for svSendReconnect (avoid per-call allocations)
 const _sendReconnectBuf = new Uint8Array(128);
+
 const _sendReconnectMsg = {
   allowoverflow: false,
   overflowed: false,
@@ -2580,6 +2422,7 @@ export function svClientDatagramSize(sock: NetSocket): number {
 
 /** QW/client/net_chan.c MAX_BACKUP: the bytes that may be owed */
 const RATE_MAX_BACKUP = 200;
+
 /**
  * Bytes a message costs beyond its payload: the channel byte and
  * [magic][sequence][ack] header (framing.ts), as QW counts its netchan
@@ -2800,7 +2643,7 @@ export function svDropClient(client: Client, crash: boolean): void {
     prGlobalStruct().self = prEdictToProg(client.edict);
     prExecuteProgram(prGlobalStruct().ClientDisconnect);
     prGlobalStruct().self = saveSelf;
-    svEcValid = false; // QuakeC may have changed any entity; rebuilt per client until the frame ends
+    svSetEcValid(false); // QuakeC may have changed any entity; rebuilt per client until the frame ends
   }
 
   // WinQuake host.c SV_DropClient: Sys_Printf, not the game console. C has it
@@ -2845,22 +2688,6 @@ export function svDropClient(client: Client, crash: boolean): void {
     // player in the slot brings their own colours, and the corpses follow:
     // a colormap names a slot, not a player.
   }
-}
-
-/** @see WinQuake/sv_main.c SV_ModelIndex */
-export function svModelIndex(name: string): number {
-  if (!name || name.length === 0) {
-    return 0;
-  }
-
-  for (let i = 0; i < MAX_MODELS && sv.modelPrecache[i] != null; i++) {
-    if (sv.modelPrecache[i] === name) {
-      return i;
-    }
-  }
-
-  sysError("SV_ModelIndex: model " + name + " not precached");
-  return 0;
 }
 
 /** The game's player model (C: "progs/player.mdl"), or null without one */
@@ -2913,38 +2740,6 @@ export function svSaveSpawnparms() {
 }
 
 // SERVER SPAWNING
-
-/**
- * Ironwail's size, about half the MAX_MSGLEN client message, so a buffer,
- * pending reliable data and the closing svc_signonnum fit in one message
- * (Ironwail: "QS has a MAX_DATAGRAM of 32000, try to play nice").
- */
-export const SIGNON_SIZE = 31500;
-
-// SV_AddSignonBuffer -- Ironwail
-/** @see QuakeSpasm Quake/sv_main.c SV_AddSignonBuffer */
-function svAddSignonBuffer() {
-  if (sv.numSignonBuffers >= MAX_SIGNON_BUFFERS) {
-    progsDeps.hostError("SV_AddSignonBuffer overflow\n");
-  }
-
-  const sb = new SizeBuf();
-  sb.data = new Uint8Array(SIGNON_SIZE);
-  sb.maxsize = SIGNON_SIZE;
-  sv.signonBuffers[sv.numSignonBuffers++] = sb;
-  sv.signon = sb;
-}
-
-// SV_ReserveSignonSpace -- Ironwail
-//
-// Starts a new signon buffer when the current one can't take numbytes more,
-// so that no message is split across two buffers.
-/** @see QuakeSpasm Quake/sv_main.c SV_ReserveSignonSpace */
-export function svReserveSignonSpace(numbytes: number): void {
-  if (sv.signon!.cursize + numbytes > sv.signon!.maxsize) {
-    svAddSignonBuffer();
-  }
-}
 
 /** @see WinQuake/sv_main.c SV_CreateBaseline */
 function svCreateBaseline() {
