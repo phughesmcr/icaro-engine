@@ -87,6 +87,8 @@ export type SWPageMessage =
   | {
     readonly t: "tick";
     readonly frametime: number;
+    /** lockstep: a spawn still fetching its map runs in this tick */
+    readonly step: boolean;
     readonly client: SWClientState;
   }
   /** A probe (server_probes.ts): answered by `probed` */

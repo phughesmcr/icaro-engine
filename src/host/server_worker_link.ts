@@ -290,7 +290,12 @@ function createServerWorker(
     totalMonsters: 0,
   };
   // one object, posted (copied) each tick
-  const tickMessage = { t: "tick" as const, frametime: 0, client: tickClient };
+  const tickMessage = {
+    t: "tick" as const,
+    frametime: 0,
+    step: false,
+    client: tickClient,
+  };
 
   const boxes = new DebugBoxes(
     () => workerServer.active === true,
@@ -382,7 +387,9 @@ function createServerWorker(
     while (stopped === false && tickAwaited === true) await nextTock();
     if (stopped === true) return;
     tickTime = frametime;
+    tickMessage.step = true;
     sendTick();
+    tickMessage.step = false; // post() cloned it
     await nextTock();
   };
 

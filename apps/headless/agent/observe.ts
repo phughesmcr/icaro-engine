@@ -4,7 +4,12 @@
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
-import { agentEdict, agentServerActive } from "./server_link.ts";
+import {
+  agentEdict,
+  agentServerActive,
+  agentServerWorker,
+  agentTruthRefresh,
+} from "./server_link.ts";
 import {
   type AgentAction,
   type AgentEntities,
@@ -247,4 +252,11 @@ export function agentObserve(
  */
 export function agentStateHash(): string {
   return agentHashState(cl.stats);
+}
+
+/** agentStateHash, wherever the server runs */
+export async function agentStateHashNow(): Promise<string> {
+  const worker = agentServerWorker();
+  if (worker === null) return agentStateHash();
+  return await worker.probe("stateHash", cl.stats.slice()) as string;
 }

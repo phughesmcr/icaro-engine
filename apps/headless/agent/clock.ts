@@ -230,7 +230,16 @@ export function agentYield(): Promise<void> {
 // game together (which would break "exactly N tics")
 let agentQueue: Promise<unknown> = Promise.resolve();
 export function agentSerial<T>(fn: () => Promise<T> | T): Promise<T> {
-  const run = agentQueue.then(fn, fn);
+  // with a Worker, fn reads the server's edicts as they are now
+  const fresh = async (): Promise<T> => {
+    await agentTruthRefresh();
+    try {
+      return await fn();
+    } finally {
+      await agentTruthRefresh();
+    }
+  };
+  const run = agentQueue.then(fresh, fresh);
   agentQueue = run.catch(() => {});
   return run;
 }

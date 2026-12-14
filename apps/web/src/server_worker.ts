@@ -472,20 +472,40 @@ async function spawn(
   spawnPending = { id: message.id, spawnCount: svs.spawncount };
 }
 
+/** The spawn in progress, resolved once its command is queued */
+let spawning: Promise<void> = Promise.resolve();
+
+function tick(message: Extract<SWPageMessage, { t: "tick" }>): void {
+  setClient(message.client);
+  // a room's frames run on its own clock (roomWake)
+  if (isRoom() === false) {
+    hostWorkerFrame(message.frametime);
+    afterFrame();
+  }
+  updateRoomClock();
+  post(TOCK);
+}
+
+/** tick, outside onControl's catch */
+function stepTick(message: Extract<SWPageMessage, { t: "tick" }>): void {
+  try {
+    tick(message);
+  } catch (e) {
+    printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
+    post(TOCK);
+  }
+}
+
 function onControl(data: unknown): void {
   if (ready === false) return;
   const message = data as SWPageMessage;
   try {
     switch (message.t) {
       case "tick":
-        setClient(message.client);
-        // a room's frames run on its own clock (roomWake)
-        if (isRoom() === false) {
-          hostWorkerFrame(message.frametime);
-          afterFrame();
-        }
-        updateRoomClock();
-        post(TOCK);
+        if (message.step === false) tick(message);
+        // a spawn still fetching its map runs in this tick, not one that the
+        // fetch's timing picks
+        else spawning.then(() => stepTick(message));
         return;
       case "rtc":
         if (relay !== null) relay.handle(message);
@@ -508,7 +528,7 @@ function onControl(data: unknown): void {
       case "spawn":
         requestId = message.id;
         spawnPending = null;
-        spawn(message).catch(spawnFailed(message.id));
+        spawning = spawn(message).catch(spawnFailed(message.id));
         return;
       case "shutdown":
         requestId = message.id;
