@@ -14,6 +14,7 @@ import {
   headlessServerWorker,
 } from "../../apps/headless/host.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
+import { debugBoxesPack } from "../../src/host/debug_boxes.ts";
 import { localServer, localServerLink } from "../../src/host/local_server.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 
@@ -107,6 +108,51 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
       assertEqual(localServer().name, "e1m1", "the loading map's name");
       worker.port.postMessage({ t: "tock" });
       await nextTask();
+
+      // r_showbboxes' buffers are copied out and sent back, and a map that is
+      // loading takes its boxes with it
+      const returned = [];
+      const reply = worker.port.onmessage;
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "boxesback") returned.push(data.buffer);
+      };
+      const edict = {
+        free: false,
+        numLeafs: 0,
+        leafnums: new Int32Array(0),
+        v: {
+          origin: new Float32Array(3),
+          mins: new Float32Array(3),
+          maxs: new Float32Array(3),
+          view_ofs: new Float32Array(3),
+          health: 0,
+          modelindex: 0,
+        },
+      };
+      const boxes = debugBoxesPack(
+        {
+          active: () => true,
+          numEdicts: () => 2,
+          edict: () => edict,
+          player: () => null,
+          model: () => null,
+          fatPVS: () => new Uint8Array(0),
+        },
+        1,
+        null,
+      );
+      worker.port.postMessage({ t: "boxes", buffer: boxes }, [boxes]);
+      await nextTask();
+      await nextTask();
+      const view = headlessServerWorker().debugView;
+      assertEqual(view.numEdicts(), 2, "the boxes");
+      assertEqual(returned.length, 1, "the buffer back");
+      worker.port.postMessage({ t: "loading", name: "e1m2" });
+      await nextTask();
+      assertEqual(view.numEdicts(), 0, "boxes of the map that is going");
+      worker.port.postMessage({ t: "tock" });
+      await nextTask();
+      worker.port.onmessage = reply;
 
       // a viewthing answer reaches the command that asked
       let thing = null;
