@@ -30,7 +30,11 @@ import {
 } from "./local_view.ts";
 import { hostClientMapName } from "./console_info.ts";
 
-/** @see WinQuake/host_cmd.c Host_Map_f */
+/**
+ * @see WinQuake/host_cmd.c Host_Map_f
+ * @see QuakeSpasm Quake/host_cmd.c Host_Map_f
+ * @see Ironwail Quake/host_cmd.c Host_Map_f
+ */
 export function hostMapF(ctx: CmdExecutionContext) {
   // Ironwail: with no map name, say what is running instead of starting a
   // server for an empty name

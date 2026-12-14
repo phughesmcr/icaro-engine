@@ -17,8 +17,6 @@ export function svInitCommands(): void {
     cvarRegisterVariable(sv_guestcheats);
     cvarRegisterVariable(sv_autoload);
   }
-  // CLIENT_OK below: id's list of what a client may send (sv_user.c
-  // svReadClientMessage; its ban is in svClientCommandAllowed)
   cmdAddCommand("floodprot", hostFloodprotF);
   cmdAddCommand("floodprotmsg", hostFloodprotmsgF);
   // CLIENT_OK: Quakespasm-Spiked's, sent by a client whose program takes

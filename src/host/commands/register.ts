@@ -50,8 +50,8 @@ import {
 } from "./model_viewer.ts";
 
 /**
- * Registers the host's commands, the server's (svInitCommands) and the game's (GameModule.initCommands)
- * where host_cmd.c registered give.
+ * Registers the host's commands, the server's (svInitCommands) and the game's
+ * (GameModule.initCommands) where host_cmd.c registered give.
  * @see WinQuake/host_cmd.c Host_InitCommands
  */
 export function hostInitCommands(game: GameModule): void {
@@ -61,7 +61,6 @@ export function hostInitCommands(game: GameModule): void {
   svInitCommands();
   // CLIENT_OK below: id's list of what a client may send (sv_user.c
   // svReadClientMessage; its ban is in svClientCommandAllowed)
-
   cmdAddCommand("status", hostStatusF, CLIENT_OK);
   cmdAddCommand("quit", hostQuitF);
   cmdAddCommand("map", hostMapF);

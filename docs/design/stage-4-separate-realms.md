@@ -108,7 +108,7 @@ The page loads both games' server halves [code]:
 `apps/web/src/engine_start.ts:28` imports `games/client_registry.ts`, which
 imports `games/registry.ts`, which statically imports `games/quake/game.ts` and
 `games/icaro/game.ts`. Those import `server/builtins/server_builtins` and
-`hostCheatAllowed` from `host/commands/permissions`, and stage 3's PR 5 adds `svPlayer`
+`hostCheatAllowed` from `server/commands/permissions`, and stage 3's PR 5 adds `svPlayer`
 from `server/state`.
 
 The page reads little of a `GameModule`: its `name`, `defaultCfg`, `progs` (the
@@ -460,7 +460,7 @@ All settled: 1–12 on 2026-12-13, 13 and 14 since.
 | 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. Players will see it: a paused room's monsters and movers stop, where today they carry on. Netplay is re-baselined. |
 | 7 | `r_showbboxes` | Draws the server's boxes, sent over the link. |
 | 8 | Demos: does playback only cover every demo? | No, only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
-| 9 | Which PRs run the netplay matrix | PRs 4b, 4c, 5 and 11, and any that touches `net/` or the server frame. PR 9a, added 2026-12-14, runs the 16 `move` cells only. |
+| 9 | Which PRs run the netplay matrix | PRs 4b, 5 and 11, and any that touches `net/` or the server frame. 4c ran `netplay-browser` and the 16 `move` cells instead of the matrix (owner decision, 2026-12-14), and PR 9a, added the same day, runs the 16 cells only. |
 | 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
 | 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves, and 9a (added 2026-12-14) for the server's own handlers of those names. Stage 3 tags each `host/commands/` file. |
