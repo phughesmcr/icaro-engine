@@ -6,7 +6,7 @@ import {
   key_console,
   key_game,
   key_message,
-} from "../../src/platform/ports/input_port.ts";
+} from "../../src/platform/key_codes.ts";
 import { storageRegisterSettings } from "../../src/platform/ports/storage_port.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";

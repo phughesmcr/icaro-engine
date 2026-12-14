@@ -474,7 +474,7 @@ export function quakeNameKey(q) {
 }
 
 const IN_WEB = "in_web.ts is a layer below core: it reaches core's cvars, " +
-  "buttons and constants through the input port, under core's names";
+  "buttons and constants through its port, under core's names";
 const PER_C_FILE =
   "C #defines it in each .c file, and each port keeps its own copy";
 const PER_GAME =
@@ -510,11 +510,6 @@ export const DUPLICATE_GLOBALS = [
     why: IN_WEB,
     names: ["movevars"],
     files: ["src/sim/pmove.ts", "src/platform/browser/in_web.ts"],
-  },
-  {
-    why: IN_WEB,
-    names: ["ca_connected"],
-    files: ["src/host/client_port.ts", "src/platform/browser/in_web.ts"],
   },
   {
     why: IN_WEB,

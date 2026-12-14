@@ -14,7 +14,7 @@
 // reads it afresh.
 
 import { keyState } from "../../console/keys/key_state.ts";
-import { type KeyDest } from "../../platform/ports/input_port.ts";
+import { type KeyDest } from "../../platform/key_codes.ts";
 
 // MENU STATES
 

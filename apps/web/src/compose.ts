@@ -2,7 +2,7 @@
 // The page's wiring (docs/design/stage-2-wiring.md, "Composition roots"): the
 // browser's transports, its three.js renderer and the client.
 
-import { wireClient } from "../../../src/wire/client.ts";
+import { wireClient, wireInput } from "../../../src/wire/client.ts";
 import { wireServerPorts } from "../../../src/wire/server.ts";
 import { clrGiveUp } from "../../../src/client/net/reconnect.ts";
 import { joinMenuPorts } from "../../../src/ui/menu/join.ts";
@@ -45,6 +45,7 @@ export function composePagePorts(): void {
     audio: audioOutputPorts,
     music: cdAudioDriver,
   });
+  wireInput(joinMenuPorts);
 }
 
 /** Call before hostInit, which takes the ClientHost. */

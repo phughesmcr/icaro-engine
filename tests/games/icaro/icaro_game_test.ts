@@ -36,14 +36,14 @@ import { OP_ADD_F, OP_DONE } from "../../../src/vm/opcodes.ts";
 import { clQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { sv, svs } from "../../../src/host/server_defs.ts";
+import { touchPort } from "../../../src/platform/ports/touch_port.ts";
 import {
-  inputPort,
   K_DOWNARROW,
   K_ENTER,
   K_ESCAPE,
   key_game,
   key_menu,
-} from "../../../src/platform/ports/input_port.ts";
+} from "../../../src/platform/key_codes.ts";
 import {
   agentAttach,
   agentDetach,
@@ -291,7 +291,7 @@ Deno.test("icaro: the HUD is a face and the health's digits", () => {
   assertEqual(pics(-30), 2, "below 0 shows 0");
   assertEqual(client.hudLines(100, 1), 0, "lines taken from the view");
 
-  const rect = () => inputPort.sbarGetFootprint()[0];
+  const rect = () => touchPort.sbarGetFootprint()[0];
   assert(rect().w > 0 && rect().h > 0, "the touch controls know its place");
 
   const viewsize = cvarFindVar("viewsize").string;
@@ -352,7 +352,7 @@ Deno.test("icaro: a csprogs.dat HUD replaces it", () => {
     assertEqual(drawn(client.drawHud).pics, 0, "the game's pictures");
     assertEqual(ran("CSQC_DrawHud"), 1, "CSQC_DrawHud runs");
     assertEqual(client.hudLines(100, 1), 0, "lines taken from the view");
-    assertEqual(inputPort.sbarGetFootprint()[0].w, 0, "footprint");
+    assertEqual(touchPort.sbarGetFootprint()[0].w, 0, "footprint");
 
     const before = ran("CSQC_DrawScores");
     cl.intermission = 1;

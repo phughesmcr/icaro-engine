@@ -25,8 +25,10 @@ TR_BindClient();
 const { cl } = await import("../../../src/client/session.ts");
 await import("../../../src/server/host_frame.ts");
 const cvarModule = await import("../../../src/console/cvar.ts");
-const inputPort = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
 
 // Entering WebXR: the on-page ENTER VR button is shown alongside Quest
 // Browser's offerSession prompt, and a session from one path is not
@@ -1423,7 +1425,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
     fake.fire("sessionstart");
 
     withInputDom(input, () => {
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
       const xr = webxr.xrInput;
       const move = () =>
         input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });

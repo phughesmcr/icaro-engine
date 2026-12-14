@@ -9,7 +9,7 @@ import { keyState } from "../../../src/console/keys/key_state.ts"; // The web mu
 const cmd = await import("../../../src/console/cmd.ts");
 const common = await import("../../../src/host/engine_init.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
-const inputPort = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
@@ -338,8 +338,8 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       assertEqual(createCalls.length, 1, "one create request");
       assertEqual(
         createCalls[0].serverUrl,
@@ -358,14 +358,14 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
         "connect to the room server",
       );
       assertEqual(menuState.mState, menu_state_ns.m_none, "menu closed");
-      assertEqual(keyState.keyDest, inputPort.key_game, "in game");
+      assertEqual(keyState.keyDest, keyCodes.key_game, "in game");
       assertEqual(
         pageUrls[0],
         "https://example.test/play/?room=AB12CD&server=wts%3A%2F%2Flobby.example%3A4433",
         "share link keeps server",
       );
     } finally {
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
     }
   });
 });
@@ -374,8 +374,8 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
-      menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
       assertEqual(
         menuState.mState,
         menu_state_ns.m_multiplayer,
@@ -393,14 +393,14 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
         menu_state_ns.m_multiplayer,
         "still on the multiplayer menu",
       );
-      assertEqual(keyState.keyDest, inputPort.key_menu, "still in the menu");
+      assertEqual(keyState.keyDest, keyCodes.key_menu, "still in the menu");
 
       // Back on Start Game, Enter sends a new request.
       cmd.cmdExecuteString("menu_gameoptions");
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       assertEqual(createCalls.length, 2, "new request after returning");
     } finally {
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
     }
   });
 });
@@ -409,7 +409,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       createCalls[0].d.reject(new Error("Room creation timed out"));
       await settle();
       cmd.cbufExecute();
@@ -420,12 +420,12 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
         menu_state_ns.m_gameoptions,
         "still on Start Game",
       );
-      assertEqual(keyState.keyDest, inputPort.key_menu, "still in the menu");
+      assertEqual(keyState.keyDest, keyCodes.key_menu, "still in the menu");
 
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       assertEqual(createCalls.length, 2, "Enter works again");
     } finally {
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
     }
   });
 });
@@ -448,7 +448,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
       cvar.cvarSet("skill", "3");
       cvar.cvarSet("fraglimit", "40");
       cvar.cvarSet("timelimit", "15");
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       assertEqual(createCalls.length, 1, "one create request");
       assertEqual(
         JSON.stringify(createCalls[0].config.options),
@@ -463,7 +463,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
       );
     } finally {
       for (const [n, v] of saved) cvar.cvarSet(n, v);
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
     }
   });
 });
@@ -474,7 +474,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
   await withGlobals(globals, async () => {
     try {
       initMenu();
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       await settle();
       cmd.cbufExecute();
 
@@ -490,7 +490,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
         "still on Start Game",
       );
     } finally {
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
     }
   });
 });
@@ -499,7 +499,7 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       // scrBeginLoadingPlaque sets this only in a running game
       scrState.scrDisabledForLoading = true;
       createCalls[0].d.reject(new Error("This lobby can't start rooms."));
@@ -507,7 +507,7 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
       assertEqual(scrState.scrDisabledForLoading, false, "plaque down");
     } finally {
       scrState.scrDisabledForLoading = false;
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
     }
   });
 });

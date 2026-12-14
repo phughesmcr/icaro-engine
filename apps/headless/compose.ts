@@ -2,7 +2,8 @@
 // The headless host's wiring (docs/design/stage-2-wiring.md, "Composition
 // roots"): the client with no renderer, and Deno's WebSocket when asked for.
 
-import { wireClient } from "../../src/wire/client.ts";
+import { wireClient, wireInput } from "../../src/wire/client.ts";
+import type { InWebMenuPort } from "../../src/platform/ports/in_web_port.ts";
 import { audioOutputPorts } from "../../src/audio/output.ts";
 import {
   type ClientPorts,
@@ -25,11 +26,13 @@ import { clientAutosave } from "../../src/platform/browser/autosave.ts";
 import type { ClientGame } from "../../src/game-api/game_module.ts";
 import type { ClientHost } from "../../src/host/client_port.ts";
 
-/** netPort's members from the join menu (ui/menu/join.ts joinMenuPorts). */
-export type MenuPorts = Pick<
-  ClientPorts,
-  "clearReturnOnError" | "connectionError" | "openMainMenu"
->;
+/** The menu's members of netPort and inWebPort (ui/menu/join.ts joinMenuPorts). */
+export type MenuPorts =
+  & Pick<
+    ClientPorts,
+    "clearReturnOnError" | "connectionError" | "openMainMenu"
+  >
+  & InWebMenuPort;
 
 export function composeHeadless(
   clientGame: ClientGame | null,
@@ -43,6 +46,7 @@ export function composeHeadless(
     giveUpReconnect: clrGiveUp,
     audio: audioOutputPorts,
   });
+  wireInput(menuPorts);
   const clhost = wireClient({
     vid,
     renderer: null,

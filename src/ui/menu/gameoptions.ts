@@ -16,6 +16,7 @@ import { hostTiming } from "../../host/host_state.ts";
 import { type NetRoom } from "../../net/net_main.ts";
 import { coop, skill, teamplay } from "../../host/server_defs.ts";
 import { localServer, localServerLink } from "../../host/local_server.ts";
+import { turnstileCancel } from "../../platform/ports/input_port.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -25,8 +26,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-  turnstileCancel,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { sysPageURL } from "../../platform/sys.ts";
 import {
   mDrawCharacter,

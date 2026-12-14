@@ -4,7 +4,6 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import { CONTENTS_LAVA, CONTENTS_SLIME } from "../sim/model/bspfile.ts";
 import { sysError, sysFloatTime, sysPrintf } from "../platform/sys.ts";
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import {
   storageGetSetting,
   storageSetSetting,
@@ -1508,5 +1507,3 @@ export function hostShutdown() {
 
   conPrintf("Host_Shutdown complete\n");
 }
-
-inputRegisterPort({ getHostFrametime: () => hostTiming.hostFrametime });

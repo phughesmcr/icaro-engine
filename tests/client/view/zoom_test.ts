@@ -15,7 +15,7 @@ const { hostState, hostTiming } = await import(
 const { keyState } = await import("../../../src/console/keys/key_state.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
-const inputPort = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/server/host_frame.ts");
 const cl_main = await import("../../../src/client/cl_main.ts");
 const cl_input = await import("../../../src/client/input.ts");
@@ -28,6 +28,8 @@ const input = await import("../../../src/platform/browser/in_web.ts");
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const { PITCH, YAW } = await import("../../../src/sim/engine_defs.ts");
 const console_ = await import("../../../src/console/console.ts");
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
 
 const { cl, cls } = client;
 
@@ -218,7 +220,7 @@ Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () =
 function withPointerLock(fn) {
   withInputDom(input, ({ document, body }) => {
     try {
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
       document.pointerLockElement = body;
       document.fire("pointerlockchange", {});
       fn(body);
@@ -402,7 +404,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
     withState(() => {
       cvar.cvarSet("freelook", "0");
       cl_input.inMlook.state = 0;
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
       hostTiming.hostFrametime = 0.1;
       const pitch = () => {
         cl.viewangles[PITCH] = 0;

@@ -19,8 +19,8 @@ const {
 const { cmdTokenizeString } = await import(
   "../../src/console/cmd.ts"
 );
-const { inputPort } = await import(
-  "../../src/platform/ports/input_port.ts"
+const { inWebPort } = await import(
+  "../../src/platform/ports/in_web_port.ts"
 );
 await import("../../src/net/socket.ts");
 const { netPort } = await import("../../src/net/framing.ts");
@@ -28,6 +28,8 @@ const { noClientPorts, wireServerPorts } = await import(
   "../../src/wire/server.ts"
 );
 wireServerPorts(noClientPorts);
+const { wireInput } = await import("../../src/wire/client.ts");
+wireInput(null);
 
 function withServer(fn) {
   const saved = {
@@ -90,14 +92,14 @@ Deno.test("an installed view replaces the in-thread server everywhere", () => {
     };
     setLocalServer(worker);
     assertEqual(localServer(), worker);
-    assertEqual(inputPort.server.active, true);
-    assertEqual(inputPort.server.maxClients, 4);
+    assertEqual(inWebPort.server.active, true);
+    assertEqual(inWebPort.server.maxClients, 4);
     assertEqual(netPort.getServer(), worker);
 
     setLocalServer(null);
     assertEqual(localServer().active, false);
-    assertEqual(inputPort.server.active, false);
-    assertEqual(inputPort.server.maxClients, 1);
+    assertEqual(inWebPort.server.active, false);
+    assertEqual(inWebPort.server.maxClients, 1);
   });
 });
 

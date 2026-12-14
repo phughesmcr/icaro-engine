@@ -176,7 +176,7 @@ import {
   key_console,
   key_game,
   key_menu,
-} from "../../../src/platform/ports/input_port.ts";
+} from "../../../src/platform/key_codes.ts";
 import {
   KEY_BINDMAPS,
   keybindings,
@@ -189,7 +189,7 @@ import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
 } from "../../../src/ui/draw.ts";
-import { inputPort } from "../../../src/platform/ports/input_port.ts";
+import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { inAttack } from "../../../src/client/input.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import {
@@ -3500,12 +3500,12 @@ Deno.test("csqc consoles: con_printf makes one, con_getset reads it, and a click
       withHud({ health: 100 }, () => sbarDraw());
       const w = drawGetVirtualWidth();
       const h = drawGetVirtualHeight();
-      inputPort.csqcMouse(3, 24, 96, w, h);
+      inWebPort.csqcMouse(3, 24, 96, w, h);
       assertEqual(g.f("r0"), 1, "con_input took the mouse position");
       keyEvent(K_MOUSE1, true);
       keyEvent(K_MOUSE1, false);
       // away from the link, a click is handed over to no one
-      inputPort.csqcMouse(3, 300, 10, w, h);
+      inWebPort.csqcMouse(3, 300, 10, w, h);
       keyEvent(K_MOUSE1, true);
       keyEvent(K_MOUSE1, false);
     })

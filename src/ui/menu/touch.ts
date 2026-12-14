@@ -10,7 +10,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { m_pitch } from "../../client/cl_main.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { hostTiming } from "../../host/host_state.ts";

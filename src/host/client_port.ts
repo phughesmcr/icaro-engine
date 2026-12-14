@@ -9,9 +9,10 @@
 // hostInit nor clHostRegister, so none is installed and it loads no client
 // module. No ClientHost means a dedicated server.
 //
-// This module imports only types, so the host, cmd.ts and the client can all
+// This module imports only types and the leaf platform/key_codes.ts, so the host, cmd.ts and the client can all
 // import it without joining a cycle or changing which modules load.
 
+import { ca_connected } from "../platform/key_codes.ts";
 import type { SizeBuf } from "../net/sizebuf.ts";
 import type { NetSocket } from "../net/socket.ts";
 import type { Model } from "../sim/model/types.ts";
@@ -19,7 +20,7 @@ import type { Model } from "../sim/model/types.ts";
 // client.h cactive_t, the connection state (client.ts re-exports them)
 export const ca_dedicated = 0; // a dedicated server with no ability to start a client
 export const ca_disconnected = 1; // full screen console with no connection
-export const ca_connected = 2; // valid netcon, talking to a server
+export { ca_connected };
 
 /** client.h: signon messages to receive before connected */
 export const SIGNONS = 4;

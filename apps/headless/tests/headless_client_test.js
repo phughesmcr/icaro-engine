@@ -14,7 +14,7 @@ import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import { sv, svs } from "../../../src/host/server_defs.ts";
 import { cbufAddText, cmdExists } from "../../../src/console/cmd.ts";
-import { key_game } from "../../../src/platform/ports/input_port.ts";
+import { key_game } from "../../../src/platform/key_codes.ts";
 import { IT_QUAD, STAT_HEALTH } from "../../../src/games/quake/constants.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
