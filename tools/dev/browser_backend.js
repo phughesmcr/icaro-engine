@@ -460,7 +460,7 @@ async function redraw(has_view) {
     view.draw();
   } else {
     const screen = await import(
-      globalThis.__icaroDevSrc + "ui/gl_screen.ts"
+      globalThis.__icaroDevSrc + "ui/screen/screen.ts"
     );
     screen.scrUpdateScreen();
   }

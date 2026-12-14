@@ -2,7 +2,7 @@
 // Icaro's HUD: the player's health in the bottom left corner, and the list of
 // players while +showscores is held or the level is over. Nothing here takes
 // lines from the view. Messages (the notify lines and the centre print) are the
-// engine's, in console.ts and gl_screen.ts. A client program's HUD
+// engine's, in console.ts and screen/center_print.ts. A client program's HUD
 // (csprogs.dat) replaces all of it.
 
 import {

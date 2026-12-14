@@ -3,7 +3,7 @@
 // HUD cvars' registration, the status bar's canvas and the tiles beside it
 // (Ironwail Quake/sbar.c Sbar_Draw, as in QuakeSpasm). The rest of
 // gl_screen.c (the console, centre print, loading plaque and modal prompts)
-// is the engine's, in gl_screen.ts. The engine reaches these through Quake's
+// is the engine's, in ui/screen/. The engine reaches these through Quake's
 // GameClient (client.ts).
 
 import { cl } from "../../client/session.ts";

@@ -243,7 +243,7 @@ The gates. With no client program loaded, each one does what it does today:
 | `sbarFinaleOverlay`                | unchanged (not hooked)                                                                                                                                                                                            |
 | `scrHudLines` (`status_hud.ts`) | 0 lines: the view is full height                                                                                                                                                                                  |
 
-All three `drawHud` calls in `gl_screen.ts` (play, loading, quit dialog) reach
+All three `drawHud` calls in `screen/screen.ts` (play, loading, quit dialog) reach
 `sbarDraw` through `scrDrawSbar`, so none needs its own test. The modern HUD
 styles (`hudstyle`) are inside the replaced path. `drawIntermission` calls
 `sbarIntermissionOverlay` directly, so that path sets the CSQC canvas itself.

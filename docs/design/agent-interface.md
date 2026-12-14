@@ -15,7 +15,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
 (`icaro.help()` prints the usage). How it differs from the design below:
 
 - Events come from two hooks, `conSetAgentHook` (`src/console/console.ts`) and
-  `scrSetAgentHook` (`src/ui/gl_screen.ts`), plus stat changes
+  `scrSetAgentHook` (`src/ui/screen/center_print.ts`), plus stat changes
   compared after each tic. There is no hook in `client/net/parse/`.
 - `cmd( text )` returns its own call's output. It runs the text at once;
   in a game it then runs one tic in lockstep (or waits for a host frame in
@@ -278,7 +278,7 @@ and skip rereading.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `status` | map, time, health, armour, ammo, weapon, keys and powerups (`cl.stats`, `cl.items`), facing, on-ground or in-water, intermission                                                                                    | ~20 tokens             | `src/client/session.ts`                                                                              |
 | `ents`   | nearest N entities, egocentric: id, kind, distance, bearing L/R, up/down, visible flag, hp if known                                                                                                                 | ~5 to 10 tokens each   | `cl_entities` and `cl.model_precache` names, plus a line-of-sight trace                                      |
-| `events` | damage taken (from `svc_damage`), pickups, centerprints (`scrCenterPrint`, `src/ui/gl_screen.ts`), console and notify lines (`conPrintf`, `src/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
+| `events` | damage taken (from `svc_damage`), pickups, centerprints (`scrCenterPrint`, `src/ui/screen/center_print.ts`), console and notify lines (`conPrintf`, `src/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
 | `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`svMove`, `src/server/world.ts`, or pmove traces)                       |
 | `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `menuState.mState` (`src/ui/menu/menu_state.ts`), plus the cursor getter `mAgentState` (`src/ui/menu/dispatch.ts`) |
 | `screen` | PNG or JPEG of the game canvas (3D view and 2D drawing) at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/video.ts`)  |

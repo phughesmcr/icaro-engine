@@ -18,7 +18,9 @@ const menu_state_ns = await import(
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
 );
-const screen = await import("../../../src/ui/gl_screen.ts");
+const { scrFormatClock, scrFormatFPS } = await import(
+  "../../../src/ui/screen/overlays.ts"
+);
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
 function withMenu(fn) {
@@ -338,18 +340,18 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
 Deno.test("scr_showfps and scr_clock format as QuakeSpasm does", () => {
   assertEqual(
-    screen.scrFormatFPS(59.6),
+    scrFormatFPS(59.6),
     "  60 fps",
     "%4.0f pads to four columns",
   );
-  assertEqual(screen.scrFormatFPS(0), "   0 fps", "zero");
+  assertEqual(scrFormatFPS(0), "   0 fps", "zero");
   assertEqual(
-    screen.scrFormatFPS(12345.2),
+    scrFormatFPS(12345.2),
     "12345 fps",
     "wider than four columns",
   );
 
-  assertEqual(screen.scrFormatClock(0), "0:00", "start of the level");
-  assertEqual(screen.scrFormatClock(65.9), "1:05", "seconds are truncated");
-  assertEqual(screen.scrFormatClock(3600), "60:00", "minutes keep counting");
+  assertEqual(scrFormatClock(0), "0:00", "start of the level");
+  assertEqual(scrFormatClock(65.9), "1:05", "seconds are truncated");
+  assertEqual(scrFormatClock(3600), "60:00", "minutes keep counting");
 });

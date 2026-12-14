@@ -76,12 +76,12 @@ import {
 } from "../ui/pics.ts";
 import { drawFadeScreen, drawFill } from "../ui/primitives.ts";
 import { drawInit } from "../ui/draw_init.ts";
+import { scr_conscale } from "../ui/screen/cvars.ts";
 import {
-  scr_conscale,
   scrEndLoadingPlaque,
   scrInit,
   scrUpdateScreen,
-} from "../ui/gl_screen.ts";
+} from "../ui/screen/screen.ts";
 import { scrState } from "../ui/screen_state.ts";
 import { rEfragInit } from "../render/frontend/efrags.ts";
 import { fogInit } from "../render/frontend/fog.ts";

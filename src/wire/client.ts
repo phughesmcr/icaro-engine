@@ -66,7 +66,7 @@ import {
   hostAutosaveVisible,
 } from "../host/commands/save_page.ts";
 import { movevars } from "../sim/pmove.ts";
-import { scrFovScale } from "../ui/gl_screen.ts";
+import { scrFovScale } from "../ui/screen/view_size.ts";
 
 /**
  * Installs what the browser input modules (in_web, touch) read of the engine.

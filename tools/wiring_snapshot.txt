@@ -26,7 +26,7 @@ inWebPort.vStopPitchDrift: client/view/view#vStopPitchDrift
 inWebPort.csqcMouse: client/csqc/cl_csqc#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
-inWebPort.scrFovScale: ui/gl_screen#scrFovScale
+inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
 inWebPort.movevars: sim/pmove#movevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
@@ -154,13 +154,13 @@ clientEffects.pscriptPrecacheEffect: fx/particle_script#pscriptPrecacheEffect
 clientEffects.pscriptRunEffect: fx/particle_script#pscriptRunEffect
 clientEffects.pscriptRunParticle: fx/particle_script#pscriptRunParticle
 clientEffects.pscriptTrail: fx/particle_script#pscriptTrail
-clientScreen.conClearLastCenterString: ui/gl_screen#conClearLastCenterString
-clientScreen.conLogCenterPrint: ui/gl_screen#conLogCenterPrint
-clientScreen.scrBeginLoadingPlaque: ui/gl_screen#scrBeginLoadingPlaque
-clientScreen.scrCenterPrint: ui/gl_screen#scrCenterPrint
-clientScreen.scrDrawCrosshair: ui/gl_screen#scrDrawCrosshair
-clientScreen.scrEndLoadingPlaque: ui/gl_screen#scrEndLoadingPlaque
-clientScreen.scrUpdateZoom: ui/gl_screen#scrUpdateZoom
+clientScreen.conClearLastCenterString: ui/screen/center_print#conClearLastCenterString
+clientScreen.conLogCenterPrint: ui/screen/center_print#conLogCenterPrint
+clientScreen.scrBeginLoadingPlaque: ui/screen/screen#scrBeginLoadingPlaque
+clientScreen.scrCenterPrint: ui/screen/center_print#scrCenterPrint
+clientScreen.scrDrawCrosshair: ui/screen/crosshair#scrDrawCrosshair
+clientScreen.scrEndLoadingPlaque: ui/screen/screen#scrEndLoadingPlaque
+clientScreen.scrUpdateZoom: ui/screen/view_size#scrUpdateZoom
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
@@ -787,7 +787,7 @@ inWebPort.vStopPitchDrift: client/view/view#vStopPitchDrift
 inWebPort.csqcMouse: client/csqc/cl_csqc#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
-inWebPort.scrFovScale: ui/gl_screen#scrFovScale
+inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
 inWebPort.movevars: sim/pmove#movevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
@@ -915,13 +915,13 @@ clientEffects.pscriptPrecacheEffect: fx/particle_script#pscriptPrecacheEffect
 clientEffects.pscriptRunEffect: fx/particle_script#pscriptRunEffect
 clientEffects.pscriptRunParticle: fx/particle_script#pscriptRunParticle
 clientEffects.pscriptTrail: fx/particle_script#pscriptTrail
-clientScreen.conClearLastCenterString: ui/gl_screen#conClearLastCenterString
-clientScreen.conLogCenterPrint: ui/gl_screen#conLogCenterPrint
-clientScreen.scrBeginLoadingPlaque: ui/gl_screen#scrBeginLoadingPlaque
-clientScreen.scrCenterPrint: ui/gl_screen#scrCenterPrint
-clientScreen.scrDrawCrosshair: ui/gl_screen#scrDrawCrosshair
-clientScreen.scrEndLoadingPlaque: ui/gl_screen#scrEndLoadingPlaque
-clientScreen.scrUpdateZoom: ui/gl_screen#scrUpdateZoom
+clientScreen.conClearLastCenterString: ui/screen/center_print#conClearLastCenterString
+clientScreen.conLogCenterPrint: ui/screen/center_print#conLogCenterPrint
+clientScreen.scrBeginLoadingPlaque: ui/screen/screen#scrBeginLoadingPlaque
+clientScreen.scrCenterPrint: ui/screen/center_print#scrCenterPrint
+clientScreen.scrDrawCrosshair: ui/screen/crosshair#scrDrawCrosshair
+clientScreen.scrEndLoadingPlaque: ui/screen/screen#scrEndLoadingPlaque
+clientScreen.scrUpdateZoom: ui/screen/view_size#scrUpdateZoom
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte
@@ -1031,7 +1031,7 @@ inWebPort.vStopPitchDrift: client/view/view#vStopPitchDrift
 inWebPort.csqcMouse: client/csqc/cl_csqc#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
-inWebPort.scrFovScale: ui/gl_screen#scrFovScale
+inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
 inWebPort.movevars: sim/pmove#movevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
@@ -1159,13 +1159,13 @@ clientEffects.pscriptPrecacheEffect: fx/particle_script#pscriptPrecacheEffect
 clientEffects.pscriptRunEffect: fx/particle_script#pscriptRunEffect
 clientEffects.pscriptRunParticle: fx/particle_script#pscriptRunParticle
 clientEffects.pscriptTrail: fx/particle_script#pscriptTrail
-clientScreen.conClearLastCenterString: ui/gl_screen#conClearLastCenterString
-clientScreen.conLogCenterPrint: ui/gl_screen#conLogCenterPrint
-clientScreen.scrBeginLoadingPlaque: ui/gl_screen#scrBeginLoadingPlaque
-clientScreen.scrCenterPrint: ui/gl_screen#scrCenterPrint
-clientScreen.scrDrawCrosshair: ui/gl_screen#scrDrawCrosshair
-clientScreen.scrEndLoadingPlaque: ui/gl_screen#scrEndLoadingPlaque
-clientScreen.scrUpdateZoom: ui/gl_screen#scrUpdateZoom
+clientScreen.conClearLastCenterString: ui/screen/center_print#conClearLastCenterString
+clientScreen.conLogCenterPrint: ui/screen/center_print#conLogCenterPrint
+clientScreen.scrBeginLoadingPlaque: ui/screen/screen#scrBeginLoadingPlaque
+clientScreen.scrCenterPrint: ui/screen/center_print#scrCenterPrint
+clientScreen.scrDrawCrosshair: ui/screen/crosshair#scrDrawCrosshair
+clientScreen.scrEndLoadingPlaque: ui/screen/screen#scrEndLoadingPlaque
+clientScreen.scrUpdateZoom: ui/screen/view_size#scrUpdateZoom
 serverSkill.current: default
 hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_io#msgWriteByte

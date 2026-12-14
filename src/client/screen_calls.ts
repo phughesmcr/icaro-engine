@@ -1,16 +1,18 @@
 // Origin: Icaro
-// What the client asks of the screen (ui/gl_screen.ts). client/ may not import
+// What the client asks of the screen (ui/screen/). client/ may not import
 // ui/, so src/wire/client_calls.ts fills this record.
 
+import type { scrUpdateZoom } from "../ui/screen/view_size.ts";
 import type {
   conClearLastCenterString,
   conLogCenterPrint,
-  scrBeginLoadingPlaque,
   scrCenterPrint,
-  scrDrawCrosshair,
+} from "../ui/screen/center_print.ts";
+import type { scrDrawCrosshair } from "../ui/screen/crosshair.ts";
+import type {
+  scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
-  scrUpdateZoom,
-} from "../ui/gl_screen.ts";
+} from "../ui/screen/screen.ts";
 
 export interface ClientScreen {
   conClearLastCenterString: typeof conClearLastCenterString;

@@ -37,7 +37,7 @@ const menu_draw = await import(
 globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../../../src/console/cvar.ts");
 const { drawGetVirtualWidth } = await import("../../../src/ui/canvas.ts");
-const screen = await import("../../../src/ui/gl_screen.ts");
+const { scrModalYesNoAt } = await import("../../../src/ui/screen/modal.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
 // The drivers this file loads, as a root's compose installs them
@@ -648,7 +648,7 @@ function modalYesNo() {
   let no = null;
   for (let y = 0; y < 240 && (yes === null || no === null); y++) {
     for (let x = 0; x < 320; x++) {
-      const c = screen.scrModalYesNoAt(x, y);
+      const c = scrModalYesNoAt(x, y);
       if (c === 1 && yes === null) yes = [x, y];
       if (c === 0 && no === null) no = [x, y];
     }

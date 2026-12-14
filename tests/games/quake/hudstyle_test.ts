@@ -7,7 +7,9 @@ import { assertEqual } from "../../support/assert.ts";
 await import("../../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
-const scr = await import("../../../src/ui/gl_screen.ts");
+const { scrCalcRefdef } = await import("../../../src/ui/screen/view_size.ts");
+
+const { scrInit } = await import("../../../src/ui/screen/screen.ts");
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 const sbar = await import("../../../src/games/quake/status_bar.ts");
 const sbar_common = await import(
@@ -30,7 +32,7 @@ import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 TC_BindClient();
 
 Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
-  scr.scrInit();
+  scrInit();
   const cvar = cvarFindVar("scr_sbaralpha");
   if (cvar === null) throw new Error("scr_sbaralpha not registered");
   assertEqual(cvar.defaultString, "0.75", "scr_sbaralpha default");
@@ -44,10 +46,10 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   const old = cvar.string;
   try {
     cvarSet("scr_sbaralpha", "0.75");
-    scr.scrCalcRefdef();
+    scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 240, "the view under the bar");
     cvarSet("scr_sbaralpha", "1");
-    scr.scrCalcRefdef();
+    scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 240 - 48, "scr_sbaralpha 1");
   } finally {
     cvarSet("scr_sbaralpha", old);
@@ -57,7 +59,7 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
 });
 
 Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => {
-  scr.scrInit();
+  scrInit();
   const cvar = cvarFindVar("hudstyle");
   if (cvar === null) throw new Error("hudstyle not registered");
   assertEqual(cvar, sbar_common.scr_hudstyle, "the sbar_common.ts cvar");
@@ -92,7 +94,7 @@ Deno.test("hudstyle values clamp like Ironwail's 0..3", () => {
 });
 
 Deno.test("LibreQuake's hudstyle line is a known command", () => {
-  scr.scrInit();
+  scrInit();
   cmd.cbufInit();
   cmd.cmdInit();
   const printed = [];
@@ -141,7 +143,7 @@ Deno.test("the modern HUD takes no lines from the view", () => {
       ]
     ) {
       cvarSet("hudstyle", value);
-      scr.scrCalcRefdef();
+      scrCalcRefdef();
       assertEqual(rRefdef.vrect.height, height, "view at hudstyle " + value);
     }
   } finally {

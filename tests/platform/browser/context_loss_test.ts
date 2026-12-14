@@ -10,7 +10,9 @@ await import("../../../src/render/gl_rmain.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const loss = await import("../../../src/platform/browser/context_loss.ts");
 const postprocess = await import("../../../src/render/post_process.ts");
-const gl_screen = await import("../../../src/ui/gl_screen.ts");
+const { scrInit, scrUpdateScreen } = await import(
+  "../../../src/ui/screen/screen.ts"
+);
 const { vidState } = await import("../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../support/client_bind.ts";
 const console_ = await import("../../../src/console/console.ts");
@@ -216,7 +218,7 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
   cmd.cbufInit();
   cmd.cmdInit();
   console_.conInit();
-  gl_screen.scrInit();
+  scrInit();
 
   // scrUpdateScreen's GL_BeginRendering clears the renderer's colour buffer
   let begun = 0;
@@ -242,12 +244,12 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
     });
 
     canvas.fire("webglcontextlost");
-    gl_screen.scrUpdateScreen();
+    scrUpdateScreen();
     assertEqual(begun, 0, "no GL_BeginRendering while lost");
 
     canvas.fire("webglcontextrestored");
     try {
-      gl_screen.scrUpdateScreen();
+      scrUpdateScreen();
     } catch (_e) {
       // the rest of the frame may need a full engine; only the gate matters
     }

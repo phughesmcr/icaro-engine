@@ -13,7 +13,9 @@ const { drawBeginFrame, drawGetVirtualWidth } = await import(
 );
 
 const { drawInit } = await import("../../src/ui/draw_init.ts");
-const scr = await import("../../src/ui/gl_screen.ts");
+const { scr_crosshairscale } = await import("../../src/ui/screen/cvars.ts");
+const { scrCalcRefdef } = await import("../../src/ui/screen/view_size.ts");
+const { scrDrawCrosshair } = await import("../../src/ui/screen/crosshair.ts");
 const clCvars = await import("../../src/client/cvars.ts");
 const view = await import("../../src/client/view/view.ts");
 const cvar = await import("../../src/console/cvar.ts");
@@ -44,7 +46,7 @@ function crosshairAt(cl, cls) {
   const restoreCls = TC_Set(client.cls, cls);
   try {
     drawBeginFrame();
-    scr.scrDrawCrosshair();
+    scrDrawCrosshair();
   } finally {
     restoreCls();
     restoreCl();
@@ -78,7 +80,7 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     // The default viewsize 100 on the 320x240 virtual screen: the 48-line status bar
     // leaves a 320x192 view, centred at ( 160, 96 )
     cvar.cvarSet("crosshair", "1");
-    scr.scrCalcRefdef();
+    scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 192, "test setup: view height");
     assertEqual(crosshairAt(cl, cls), "+@312,184", "centre of scr_vrect");
 
@@ -100,7 +102,7 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     const oldViewsize = clCvars.scr_viewsize.value;
     try {
       clCvars.scr_viewsize.value = 60;
-      scr.scrCalcRefdef();
+      scrCalcRefdef();
       assertEqual(
         rRefdef.vrect.x + "," + rRefdef.vrect.y + " " + rRefdef.vrect.width +
           "x" + rRefdef.vrect.height,
@@ -114,7 +116,7 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
       );
     } finally {
       clCvars.scr_viewsize.value = oldViewsize;
-      scr.scrCalcRefdef();
+      scrCalcRefdef();
     }
 
     assertEqual(
@@ -138,7 +140,7 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
   const restoreCl = TC_Set(client.cl, cl);
   const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });
   if (cvar.cvarFindVar("scr_crosshairscale") === null) {
-    cvar.cvarRegisterVariable(scr.scr_crosshairscale);
+    cvar.cvarRegisterVariable(scr_crosshairscale);
   }
 
   const oldCrosshair = view.crosshair.string;
@@ -146,8 +148,8 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
   sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
   try {
     cvar.cvarSet("crosshair", "1");
-    scr.scrCalcRefdef();
-    assertEqual(scr.scr_crosshairscale.string, "0", "default: the UI scale");
+    scrCalcRefdef();
+    assertEqual(scr_crosshairscale.string, "0", "default: the UI scale");
     assertEqual(crosshairAt(cl, cls), "+@312,184", "UI scale (2)");
 
     // The centre ( 160, 96 ) is ( 320, 192 ) physical pixels on 640x480

@@ -18,12 +18,12 @@ import {
 import { cmdAddCommand, cmdExists } from "../../src/console/cmd.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
+import { scrModalMessage } from "../../src/ui/screen/modal.ts";
 import {
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
-  scrModalMessage,
   scrUpdateScreen,
-} from "../../src/ui/gl_screen.ts";
+} from "../../src/ui/screen/screen.ts";
 import {
   gameClientState,
   NO_CLIENT_ASSETS,

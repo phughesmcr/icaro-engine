@@ -12,7 +12,9 @@ import { TC_RestoreState, TC_SetState } from "../support/client_bind.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 };
-const scr = await import("../../src/ui/gl_screen.ts");
+const { scrSetUpToDrawConsole } = await import(
+  "../../src/ui/screen/console_height.ts"
+);
 await import("../../src/host/startup.ts");
 const { host_timescale } = await import("../../src/host/frame_cvars.ts");
 const { cl } = await import("../../src/client/session.ts");
@@ -111,7 +113,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
     for (const timescale of [0, 0.5, 2]) {
       // No world: the console is forced fully down
       cl.worldmodel = null;
-      scr.scrSetUpToDrawConsole();
+      scrSetUpToDrawConsole();
       const full = scrState.scrConCurrent;
 
       // In game with the console closed it slides up 500 * 0.1 = 50 lines
@@ -119,7 +121,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
       cl.worldmodel = {};
       host_timescale.value = timescale;
       hostTiming.hostFrametime = 0.1 * (timescale > 0 ? timescale : 1);
-      scr.scrSetUpToDrawConsole();
+      scrSetUpToDrawConsole();
       assertEqual(
         Math.round((full - scrState.scrConCurrent) * 1000) / 1000,
         50,

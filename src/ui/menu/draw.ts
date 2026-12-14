@@ -25,7 +25,7 @@ export const _vid = {
 
 // Ironwail (gl_screen.c) menu scale, in physical pixels per 320x200 pixel.
 // Deviation: Ironwail defaults it to 1; 0 here keeps the automatic UI
-// scale, as scr_sbarscale and scr_conscale do (gl_screen.ts).
+// scale, as scr_sbarscale and scr_conscale do (screen/cvars.ts).
 export const scr_menuscale = {
   name: "scr_menuscale",
   string: "0",

@@ -175,7 +175,7 @@ Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
   assertEqual(full[1], 0, "full width view's top");
   assertEqual(full[3], 425, "full width view's height");
 
-  // viewsize 60: gl_screen.ts centres the view above the status bar. GLQuake's
+  // viewsize 60: screen/view_size.ts centres the view above the status bar. GLQuake's
   // one-pixel expansion is half a CSS pixel here, and only on the top edge.
   const small = viewport({ x: 152, y: 71, width: 456, height: 283 });
   assertEqual(small[1], 70.5, "small view's top");

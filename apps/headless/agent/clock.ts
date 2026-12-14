@@ -20,7 +20,7 @@ import { type Cvar } from "../../../src/console/cvar_registry.ts";
 import { inSetAgentDriven } from "../../../src/platform/ports/input_port.ts";
 import { hostFrame } from "../../../src/host/frame.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
-import { scrSetAgentHook } from "../../../src/ui/gl_screen.ts";
+import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 import { scrState } from "../../../src/ui/screen_state.ts";
 import { sv } from "../../../src/server/state.ts";
 import { clClampPitch } from "../../../src/client/input.ts";

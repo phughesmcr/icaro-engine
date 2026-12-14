@@ -14,7 +14,9 @@ const cvar_registry = await import(
   "../../../../src/console/cvar_registry.ts"
 );
 const con = await import("../../../../src/console/console.ts");
-const scr = await import("../../../../src/ui/gl_screen.ts");
+const { scrCenterPrint } = await import(
+  "../../../../src/ui/screen/center_print.ts"
+);
 const keyCodes = await import("../../../../src/platform/key_codes.ts");
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
@@ -51,7 +53,7 @@ Deno.test("agent: console lines and centerprints become events", () => {
     con.conPrintf("meshing progs/soldier.mdl...\n"); // loading chatter: dropped
     con.conPrintf("half a ");
     con.conPrintf("line\n");
-    scr.scrCenterPrint("This hall selects\nEASY skill");
+    scrCenterPrint("This hall selects\nEASY skill");
     const events = agent.agentObserve({ ents: 0, format: "json" }).events;
     assert(
       JSON.stringify(events) ===

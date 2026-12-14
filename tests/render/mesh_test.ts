@@ -28,7 +28,7 @@ const {
   vright,
   vup,
 } = await import("../../src/render/frontend/refresh.ts");
-const { scrInit } = await import("../../src/ui/gl_screen.ts");
+const { scrInit } = await import("../../src/ui/screen/screen.ts");
 const { r_waterwarp } = await import("../../src/render/frontend/refresh.ts");
 const { cvarFindVar } = await import("../../src/console/cvar.ts");
 const types_mod = await import("../../src/sim/model/types.ts");
@@ -244,7 +244,7 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
   }
 });
 
-// gl_screen.ts scrCalcRefdef: fovY = CalcFov( fov, 4, 3 ).
+// screen/view_size.ts scrCalcRefdef: fovY = CalcFov( fov, 4, 3 ).
 function fovYFor(fov) {
   return Math.atan(3 / (4 / Math.tan(fov / 360 * Math.PI))) * 360 / Math.PI;
 }
