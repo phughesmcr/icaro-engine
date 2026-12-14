@@ -9,7 +9,9 @@ const { parseLightGrid, sampleLightGrid } = await import(
   "../../../src/sim/model/bsp_lightgrid.ts"
 );
 const model_mod = await import("../../../src/sim/model/load.ts");
-const gl_rlight = await import("../../../src/render/dynamic_light.ts");
+const gl_rlight_fe = await import(
+  "../../../src/render/frontend/dynamic_light.ts"
+);
 const glquake = await import("../../../src/render/definitions.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
@@ -165,12 +167,12 @@ Deno.test("R_LightPoint lights from the map's grid unless mod_lightgrid is 0", (
     glquake.mod_lightgrid.value = 1;
     // a point in mid-air, where the floor trace would not be asked
     const p = [0, 0, 100];
-    assertEqual(gl_rlight.rLightPoint(p, { worldmodel }), 60, "grid mean");
-    assertEqual([...gl_rlight.lightcolor].join(), "90,60,30", "grid colour");
+    assertEqual(gl_rlight_fe.rLightPoint(p, { worldmodel }), 60, "grid mean");
+    assertEqual([...gl_rlight_fe.lightcolor].join(), "90,60,30", "grid colour");
 
     glquake.mod_lightgrid.value = 0;
-    gl_rlight.rLightPoint(p, { worldmodel });
-    assertEqual(gl_rlight.lightcolor[0] === 90, false, "floor trace");
+    gl_rlight_fe.rLightPoint(p, { worldmodel });
+    assertEqual(gl_rlight_fe.lightcolor[0] === 90, false, "floor trace");
   } finally {
     glquake.mod_lightgrid.value = old;
     glquake.dLightStyleValue[0] = style;

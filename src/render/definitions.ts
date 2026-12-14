@@ -23,6 +23,13 @@ import type {
 import type { AliasMaterial } from "./materials.ts";
 import type { MD5Model } from "./model/md5_mesh.ts";
 import type { Node } from "three/webgpu";
+export {
+  dLightStyleValue,
+  gl_flashblend,
+  mod_lightgrid,
+  r_dynamic,
+  r_novis,
+} from "./frontend/refdef.ts";
 
 // The front-end reads these (render/frontend/instances.ts); they live in
 // refdef.ts, which is core
@@ -176,9 +183,6 @@ export const BACKFACE_EPSILON = 0.01;
 // with the code that writes it, mostly scene_passes.ts and refdef.ts (rRefdef,
 // rOrigin, vpn, vright, vup).
 
-/** @see WinQuake/gl_rmain.c d_lightstylevalue */
-export const dLightStyleValue = new Int32Array(256);
-
 // CVARS (placeholder objects matching Cvar structure)
 
 export const r_norefresh: CvarDesc = {
@@ -255,19 +259,6 @@ export const r_wateralpha: CvarDesc = {
   archive: true,
   flags: URL_SAFE,
 };
-export const r_dynamic: CvarDesc = {
-  name: "r_dynamic",
-  string: "1",
-  value: 1,
-  archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
-  flags: URL_SAFE,
-};
-export const r_novis: CvarDesc = {
-  name: "r_novis",
-  string: "0",
-  value: 0,
-  archive: true,
-};
 
 /**
  * gl_clear defaults to 1 as in QuakeSpasm and Ironwail (gl_rmain.c), not
@@ -327,29 +318,7 @@ export const gl_reporttjunctions: CvarDesc = {
   string: "0",
   value: 0,
 };
-/**
- * Light entities from the map's BSPX light grid, when it has one.
- * @see Quakespasm-Spiked Quake/gl_model.c mod_lightgrid
- */
-export const mod_lightgrid: CvarDesc = {
-  name: "mod_lightgrid",
-  string: "1",
-  value: 1,
-};
 
-/**
- * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
- * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
- * (dynamic_light.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
- * default is 1, does. Archived as in QuakeSpasm.
- */
-export const gl_flashblend: CvarDesc = {
-  name: "gl_flashblend",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
 export const gl_nocolors: CvarDesc = {
   name: "gl_nocolors",
   string: "0",

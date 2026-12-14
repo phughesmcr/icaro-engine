@@ -33,6 +33,7 @@ import {
 } from "../shared/room_rules.ts";
 import { icaroAssets } from "./assets.ts";
 import { defaultCfg } from "./default_cfg.ts";
+import { installTsEntities } from "./ts_entities.ts";
 import { svUser } from "../../server/state.ts";
 
 export const icaroGame: GameModule = {
@@ -54,6 +55,7 @@ export const icaroGame: GameModule = {
   initCommands() {
     cmdAddCommand("give", giveF, CLIENT_OK);
   },
+  install: installTsEntities,
 };
 
 /** give's page half: forwards it. */

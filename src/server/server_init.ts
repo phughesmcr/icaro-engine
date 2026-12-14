@@ -16,6 +16,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import { sv, svUser } from "./state.ts";
 import { deathmatch } from "../sim/rules_cvars.ts";
+import { svEntityGame } from "./entity_game.ts";
 import { prSetDeathmatch } from "../vm/edict.ts";
 import {
   pm_bunnyspeedcap,
@@ -164,7 +165,17 @@ export function svInit(game: GameModule | null) {
   for (let i = 0; i < MAX_MODELS; i++) {
     localmodels[i] = "*" + i;
   }
+
+  // not in C: a game's TypeScript entities, registered once per realm
+  // (tests run svInit again)
+  if (game !== null && game.install !== undefined && !installed.has(game)) {
+    installed.add(game);
+    game.install(svEntityGame);
+  }
 }
+
+/** The games whose install has run in this realm */
+const installed = new WeakSet<GameModule>();
 
 /**
  * The local server for r_showbboxes (debug_view.ts) as a DebugServerView

@@ -81,6 +81,13 @@ import {
 } from "./layout.ts";
 import { prHeapClear } from "./pointer.ts";
 import {
+  hdSpawn,
+  hdThinkByName,
+  hdThinkName,
+  hdTouchByName,
+  hdTouchName,
+} from "./handlers.ts";
+import {
   clQcvm,
   EdictFieldAccessor,
   type ExtFields,
@@ -201,6 +208,8 @@ export function edClearEdict(e: Edict): void {
   const rows = edRows(prEdicts());
   if (rows !== null && edLive(rows, e.index) === false) {
     edCreateAt(rows, e.index);
+    e.tsThink = 0; // as clearFields
+    e.tsTouch = 0;
   } else {
     e.clearFields();
   }
@@ -383,6 +392,8 @@ export function edFree(ed: Edict): void {
   ed.alpha = ENTALPHA_DEFAULT; //johnfitz -- reset alpha for next entity
   ed.traileffectnum = 0;
   ed.emiteffectnum = 0;
+  ed.tsThink = 0; // not in C: a TS entity's handlers
+  ed.tsTouch = 0;
 
   ed.freetime = qcvm.edictTable !== null ?
     prGlobalStruct().time :
@@ -503,6 +514,14 @@ export function edWrite(lines: string[], ed: Edict): void {
   }
   if (prExtfields.emiteffectnum < 0 && ed.emiteffectnum !== 0) {
     lines.push('"emiteffectnum" "' + ed.emiteffectnum + '"');
+  }
+
+  // not in C: a TypeScript entity's handlers, by name
+  if (ed.tsThink !== 0) {
+    lines.push('"ts_think" "' + hdThinkName(ed.tsThink) + '"');
+  }
+  if (ed.tsTouch !== 0) {
+    lines.push('"ts_touch" "' + hdTouchName(ed.tsTouch) + '"');
   }
 
   lines.push("}");
@@ -809,6 +828,21 @@ export function edParseEdictFromParser(
       continue;
     }
 
+    // not in C: a TypeScript entity's handlers (edWrite); an unknown name
+    // warns and leaves none
+    if (keyname === "ts_think" || keyname === "ts_touch") {
+      const think = keyname === "ts_think";
+      const id = think ?
+        hdThinkByName(parser.token) :
+        hdTouchByName(parser.token);
+      if (id === 0) {
+        conPrintf('Warning: no TypeScript %s "%s"\n', keyname, parser.token);
+      }
+      if (think) ent.tsThink = id;
+      else ent.tsTouch = id;
+      continue;
+    }
+
     //johnfitz -- hack to support .alpha even when progs.dat doesn't know about it
     if (keyname === "alpha") {
       ent.alpha = entAlphaEncode(qAtof(parser.token));
@@ -950,8 +984,11 @@ export function edLoadFromFile(data: string | null): void {
     if (func < 0) func = edFindFunctionIndex(classname);
 
     if (func < 0) {
-      // not the world, which can't become anything else
+      // not the world, which can't become anything else. A TypeScript
+      // game's spawn function comes after QuakeC's, so QuakeC wins a shared
+      // classname (docs/design/stage-7-entity-store.md, "Spawn").
       if (ent !== prEdictNum(0)) {
+        if (hdSpawn(ent, classname)) continue;
         if (edictDeps.pfSpawnFallback(ent, classname)) continue;
       }
       conPrintf("No spawn function for:\n");

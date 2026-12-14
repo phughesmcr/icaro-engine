@@ -27,7 +27,16 @@ import {
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
-import { STAT_HEALTH } from "../../../src/sim/limits.ts";
+import {
+  SOLID_BBOX,
+  SOLID_NOT,
+  SOLID_TRIGGER,
+  STAT_HEALTH,
+} from "../../../src/sim/limits.ts";
+import {
+  MOVETYPE_PUSH,
+  MOVETYPE_TOSS,
+} from "../../../src/sim/edict_constants.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { hostWriteConfiguration } from "../../../src/host/startup.ts";
@@ -71,6 +80,19 @@ import {
   menuState,
 } from "../../../src/ui/menu/menu_state.ts";
 import { qcServices } from "../../../src/games/shared/qc_services.ts";
+import { svEntityGame } from "../../../src/server/entity_game.ts";
+import {
+  edAlloc,
+  edClearEdict,
+  edFindFunctionIndex,
+  edFree,
+  edParseEdict,
+  edWrite,
+} from "../../../src/vm/edict.ts";
+import { edRows, prEdicts, prGetString } from "../../../src/vm/progs.ts";
+import { entityIndex } from "@phughesmcr/miski";
+import { assertThrows } from "@std/assert";
+import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 
 const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
@@ -424,4 +446,287 @@ Deno.test("icaro: a config saved under Quake's module runs, and Quake's settings
     conSetAgentHook(null);
     cvarSet("volume", volume);
   }
+});
+
+// trigger_ts_print, the first TypeScript entity (src/games/icaro/ts_entities.ts)
+
+const MESSAGE = "a TypeScript trigger";
+
+/**
+ * Loads the hub with a trigger_ts_print where the player stands, or `up`
+ * units above.
+ */
+async function hubWithTsPrint(fn, up = 0) {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const p = sv.edicts[1].v.origin;
+  const o = [p[0], p[1], p[2] + up];
+  const wm = sv.worldmodel;
+  // the model stays cached, and each load of it sets its entities again
+  // (Mod_LoadEntities): append to whatever it sets
+  let loaded = wm.entities;
+  Object.defineProperty(wm, "entities", {
+    configurable: true,
+    get: () =>
+      loaded +
+      '{\n"classname" "trigger_ts_print"\n"origin" "' +
+      o[0] + " " + o[1] + " " + o[2] + '"\n"message" "' + MESSAGE + '"\n}\n',
+    set: (v) => loaded = v,
+  });
+  // the player can touch it in the frames the map's signon runs
+  const prints = [];
+  scrSetAgentHook((str) => prints.push(str));
+  try {
+    try {
+      await headlessMap(GD_BASE_MAPS.hub);
+    } finally {
+      delete wm.entities;
+      wm.entities = loaded;
+    }
+    await fn(prints);
+  } finally {
+    scrSetAgentHook(null);
+  }
+}
+
+function tsPrintEdict() {
+  for (let i = 1; i < sv.numEdicts; i++) {
+    const e = sv.edicts[i];
+    if (!e.free && prGetString(e.v.classname) === "trigger_ts_print") return e;
+  }
+  return null;
+}
+
+function framesUntil(seconds) {
+  const end = sv.time + seconds;
+  // bounded, since a Host_Error stops the server's clock
+  for (let i = 0; i < seconds * 200 && sv.time < end; i++) headlessFrame();
+  assert(sv.time >= end, "the server ran to " + end + ", not " + sv.time);
+}
+
+Deno.test("icaro: trigger_ts_print spawns, prints to a client that walks into it, and rearms after 2 s", async () => {
+  await hubWithTsPrint((prints) => {
+    const e = tsPrintEdict();
+    assert(e !== null, "a trigger_ts_print spawned");
+    assert(e.tsTouch !== 0, "its touch is TypeScript's");
+    assertEqual(e.v.touch, 0, "its QuakeC touch");
+    for (let i = 0; i < 10 && prints.length === 0; i++) headlessFrame();
+    assertEqual(prints.join("|"), MESSAGE, "the client's centerprint");
+    assertEqual(e.v.solid, SOLID_NOT, "it rests");
+    assert(e.tsThink !== 0, "it thinks");
+    // it was touched in this frame or one the signon ran
+    const wait = e.v.nextthink - sv.time;
+    assert(wait > 1.5 && wait <= 2, "it rearms in 2 s: " + wait);
+
+    framesUntil(1.5);
+    assertEqual(prints.length, 1, "no print while it rests");
+    framesUntil(1);
+    assertEqual(prints.length, 2, "it rearms and the client touches it again");
+  });
+});
+
+Deno.test("icaro: a freed trigger_ts_print has no handlers, and a save keeps them by name", async () => {
+  await hubWithTsPrint(() => {
+    const e = tsPrintEdict();
+    headlessFrame(); // touched, so it has a think as well
+    assert(e.tsThink !== 0 && e.tsTouch !== 0, "both handlers");
+
+    const lines = [];
+    edWrite(lines, e);
+    assert(lines.includes('"ts_think" "ts_print_rearm"'), lines.join("\n"));
+    assert(lines.includes('"ts_touch" "ts_print_touch"'), lines.join("\n"));
+
+    const copy = edAlloc();
+    edParseEdict(lines.slice(1).join("\n"), copy);
+    assertEqual(copy.tsThink, e.tsThink, "think by name");
+    assertEqual(copy.tsTouch, e.tsTouch, "touch by name");
+
+    printed.length = 0;
+    conSetAgentHook((txt) => printed.push(txt));
+    const other = edAlloc();
+    try {
+      edParseEdict('"ts_think" "no_such_think"\n}\n', other);
+    } finally {
+      conSetAgentHook(null);
+    }
+    assertEqual(other.tsThink, 0, "an unknown name leaves none");
+    assert(printed.join("").includes("no_such_think"), printed.join(""));
+
+    edFree(e);
+    assertEqual(e.tsThink, 0, "think after edFree");
+    assertEqual(e.tsTouch, 0, "touch after edFree");
+    edFree(copy);
+    edFree(other);
+  });
+});
+
+Deno.test("icaro: a classname QuakeC spawns is QuakeC's, though TypeScript registers it", async () => {
+  const spawned = [];
+  svEntityGame.registerSpawn("info_player_start", (ent) => spawned.push(ent));
+  await headlessMap(GD_BASE_MAPS.hub);
+  assertEqual(spawned.length, 0, "TypeScript's spawn ran");
+  let found = false;
+  for (let i = 1; i < sv.numEdicts; i++) {
+    const e = sv.edicts[i];
+    if (!e.free && prGetString(e.v.classname) === "info_player_start") {
+      found = true;
+    }
+  }
+  assert(found, "QuakeC's info_player_start spawned");
+});
+
+const tsHandle = (e) => edRows(prEdicts()).handles[e.index];
+
+Deno.test("icaro: a QuakeC think or touch word wins over a TypeScript one, and setThink and setTouch clear the word", async () => {
+  await hubWithTsPrint((prints) => {
+    const e = tsPrintEdict();
+    const SUB_Null = edFindFunctionIndex("SUB_Null");
+    assert(SUB_Null > 0, "SUB_Null");
+    headlessFrame();
+    assertEqual(e.v.solid, SOLID_NOT, "touched, so it rests");
+
+    // the rearm is TypeScript's; a QuakeC think word runs instead. The
+    // player stands in it, so a rearm would print again at once.
+    e.v.think = SUB_Null;
+    prints.length = 0;
+    framesUntil(2.1);
+    assertEqual(prints.length, 0, "QuakeC's think ran, not the rearm");
+    assertEqual(e.v.solid, SOLID_NOT, "still resting");
+    svEntityGame.setThink(tsHandle(e), e.tsThink);
+    assertEqual(e.v.think, 0, "setThink clears the word");
+    svEntityGame.setNextThink(tsHandle(e), sv.time);
+    headlessFrame();
+    assert(prints.length === 1 || e.v.solid === SOLID_TRIGGER, "the rearm ran");
+
+    // the trigger is armed and the player stands in it
+    prints.length = 0;
+    const touch = e.tsTouch;
+    e.v.touch = SUB_Null;
+    framesUntil(0.5);
+    assertEqual(prints.length, 0, "QuakeC's touch ran, not TypeScript's");
+    svEntityGame.setTouch(tsHandle(e), touch);
+    assertEqual(e.v.touch, 0, "setTouch clears the word");
+    headlessFrame();
+    assertEqual(prints.join("|"), MESSAGE, "TypeScript's touch ran");
+  });
+});
+
+Deno.test("icaro: clearing an edict, live or not, clears its TypeScript handlers", async () => {
+  await hubWithTsPrint(() => {
+    headlessFrame();
+    const e = tsPrintEdict();
+    assert(e.tsThink !== 0 && e.tsTouch !== 0, "both handlers");
+    edClearEdict(e); // live: clearFields
+    assertEqual(e.tsThink + "," + e.tsTouch, "0,0", "a live edict");
+    edFree(e);
+    e.tsThink = 1; // as if left over
+    e.tsTouch = 1;
+    edClearEdict(e); // not live: Miski's createAt
+    assertEqual(e.tsThink + "," + e.tsTouch, "0,0", "a freed slot");
+    edFree(e);
+  });
+});
+
+Deno.test("icaro: a pusher runs a TypeScript think, and a thrown entity a TypeScript touch", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const api = svEntityGame;
+  const movetype = api.field("movetype");
+  const origin = api.field("origin");
+  const velocity = api.field("velocity");
+
+  let thought = 0;
+  const think = api.registerThink("test_pusher_think", () => thought++);
+  const pusher = api.spawn();
+  api.setFloat(pusher, movetype, MOVETYPE_PUSH);
+  api.setThink(pusher, think);
+  // a pusher thinks on its own clock, as QuakeC sets self.ltime + ...
+  api.setNextThink(pusher, api.getFloat(pusher, api.field("ltime")) + 0.1);
+  framesUntil(0.3);
+  assertEqual(thought, 1, "svPhysicsPusher ran the think");
+
+  const others = [];
+  const touch = api.registerTouch(
+    "test_toss_touch",
+    (_self, other) => others.push(other),
+  );
+  const toss = api.spawn();
+  api.setFloat(toss, movetype, MOVETYPE_TOSS);
+  api.setSolid(toss, SOLID_BBOX);
+  api.setSize(toss, [-1, -1, -1], [1, 1, 1]);
+  api.setVector(toss, origin, sv.edicts[1].v.origin);
+  api.setVector(toss, velocity, [0, 0, -800]);
+  api.link(toss, false);
+  api.setTouch(toss, touch);
+  // as a missile: its owner, the player it starts in, doesn't block it
+  api.setEntity(toss, api.field("owner"), tsHandle(sv.edicts[1]));
+  framesUntil(0.5);
+  assert(others.length > 0, "svImpact ran the touch");
+  assertEqual(others[0], tsHandle(sv.edicts[0]), "on the world");
+  api.remove(pusher);
+  api.remove(toss);
+  assert(!api.isAlive(toss), "remove frees it");
+});
+
+Deno.test("icaro: getEntity reads an entity field's handle, and the sentinel outside the table", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const api = svEntityGame;
+  const enemy = api.field("enemy");
+  const ent = api.spawn();
+  assertEqual(api.getEntity(ent, enemy), tsHandle(sv.edicts[0]), "world");
+  api.setEntity(ent, enemy, tsHandle(sv.edicts[1]));
+  assertEqual(sv.edicts[entityIndex(ent)].v.enemy, 1, "the edict number");
+  assertEqual(api.getEntity(ent, enemy), tsHandle(sv.edicts[1]), "player");
+  assert(api.isClient(api.getEntity(ent, enemy)), "a client");
+  assert(!api.isClient(ent), "not a client");
+  assert(!api.isClient(tsHandle(sv.edicts[0])), "the world isn't a client");
+  assert(
+    !api.isClient(tsHandle(sv.edicts[svs.maxclients + 1])),
+    "nor the slot after the last client's",
+  );
+  sv.edicts[entityIndex(ent)].v.enemy = sv.numEdicts + 3;
+  assertEqual(api.getEntity(ent, enemy), 0xFFFFFFFF, "a slot never claimed");
+  sv.edicts[entityIndex(ent)].v.enemy = edRows(prEdicts()).handles.length + 3;
+  assertEqual(api.getEntity(ent, enemy), 0xFFFFFFFF, "outside the table");
+  assertThrows(() => api.setEntity(ent, enemy, 0xFFFFFFFF), Error);
+  api.remove(ent);
+});
+
+Deno.test("icaro: trigger_ts_print ignores a box that falls through it", async () => {
+  // 56 above the player's origin: the trigger's box starts 8 above its head
+  await hubWithTsPrint((prints) => {
+    const e = tsPrintEdict();
+    framesUntil(0.2);
+    assertEqual(prints.length, 0, "the player is below it");
+    assertEqual(e.v.solid, SOLID_TRIGGER, "armed");
+
+    const api = svEntityGame;
+    const drop = () => {
+      const box = api.spawn();
+      api.setFloat(box, api.field("movetype"), MOVETYPE_TOSS);
+      api.setSolid(box, SOLID_BBOX);
+      api.setSize(box, [-4, -4, -4], [4, 4, 4]);
+      api.setVector(box, api.field("origin"), e.v.origin);
+      api.link(box, false);
+      framesUntil(0.3);
+      api.remove(box);
+      return box;
+    };
+
+    // a box falling from its middle touches it
+    const own = e.tsTouch;
+    const touched = [];
+    api.setTouch(
+      tsHandle(e),
+      api.registerTouch(
+        "test_spy_touch",
+        (_self, other) => touched.push(other),
+      ),
+    );
+    const first = drop();
+    assert(touched.includes(first), "the box touched it");
+
+    api.setTouch(tsHandle(e), own);
+    drop();
+    assertEqual(prints.length, 0, "no print for a box");
+    assertEqual(e.v.solid, SOLID_TRIGGER, "still armed");
+  }, 56);
 });

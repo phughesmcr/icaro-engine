@@ -118,17 +118,19 @@ import {
 import { modPointInLeaf } from "../sim/model/load.ts";
 import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
 import {
+  rDlightDistance,
+  rRenderDlights as rRenderDlightsImpl,
+  rSetDlightLimit,
+} from "./dynamic_light.ts";
+import {
   lightcolor,
   lightspot,
   rAnimateLight as rAnimateLightImpl,
-  rDlightDistance,
   rDlightLeafBit,
   rDlightSeesLeaf,
   rLightPoint,
   rPushDlights,
-  rRenderDlights as rRenderDlightsImpl,
-  rSetDlightLimit,
-} from "./dynamic_light.ts";
+} from "./frontend/dynamic_light.ts";
 import { rTargetBind, rTargetFirstView, rTargetFor } from "./draw2d_pass.ts";
 import { skyroom, skySkyRoomView, skyTurnView } from "./sky.ts";
 import { rSetSkyMask, rTakeSkySeen } from "./sky_chain.ts";
@@ -1706,7 +1708,7 @@ function rRenderSkyRoom(): THREE.Scene | null {
   // static entities are added by each world walk
   cl.numvisedicts = numvisedicts;
   // each view is a frame to the dynamic lights' marks
-  rPushDlights(cl, rBound.rWorld);
+  rPushDlights(cl, rBound.rWorld, rState.rFrameCount);
 
   return rSetSkyMask(true);
 }
