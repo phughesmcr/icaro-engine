@@ -38,8 +38,9 @@ VM and the builtins, through `svServer`), `netPort`, `localServerDeps` and
 the current skill is `serverSkill` (`src/vm/progs_state.ts`). `wireClient` registers
 the client program's context-restored hook, and `wireClientCalls`
 (`src/wire/client_calls.ts`) fills the calls `client/` makes up into the host
-(`clientHostCalls`), the server's world (`csqcWorldCalls`) and `ui/`'s drawing
-(`csqcDraw`); tests that run client code import
+(`clientHostCalls`), the server's world (`csqcWorldCalls`), `ui/`'s drawing and
+screen (`csqcDraw`, `clientScreen`) and `fx/`'s scripted particles
+(`clientEffects`); tests that run client code import
 `tests/support/client_calls.ts`. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
