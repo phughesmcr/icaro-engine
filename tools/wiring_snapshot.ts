@@ -96,6 +96,8 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["clientHostCalls", "client/host_calls", (m) => m.clientHostCalls],
   ["csqcWorldCalls", "client/csqc/world_calls", (m) => m.csqcWorldCalls],
   ["csqcDraw", "client/csqc/draw_calls", (m) => m.csqcDraw],
+  ["clientEffects", "client/effect_calls", (m) => m.clientEffects],
+  ["clientScreen", "client/screen_calls", (m) => m.clientScreen],
   ["serverSkill", "vm/progs_state", (m) => m.serverSkill],
   [
     "hostHiddenPort",

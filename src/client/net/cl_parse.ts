@@ -8,12 +8,6 @@ import {
   clTranslatePlayerSkin,
 } from "../slots.ts";
 import {
-  pscriptPrecacheEffect,
-  pscriptRunEffect,
-  pscriptRunParticle,
-  pscriptTrail,
-} from "../../fx/particle_script.ts";
-import {
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -317,6 +311,8 @@ import {
   clTeleportNote,
 } from "../predict/cl_pred.ts";
 import { clientHostCalls } from "../host_calls.ts";
+import { clientEffects } from "../effect_calls.ts";
+import { clientScreen } from "../screen_calls.ts";
 
 // QuakeWorld model precache indices (set during clParseServerInfo)
 import { vid } from "../../platform/vid_state.ts";
@@ -370,11 +366,6 @@ import {
   cdAudioPlay,
   cdAudioResume,
 } from "../../platform/ports/audio_port.ts";
-import {
-  conClearLastCenterString,
-  conLogCenterPrint,
-  scrCenterPrint,
-} from "../../ui/gl_screen.ts";
 import { hostState, hostTiming } from "../../host/host_state.ts";
 import { comArgsState } from "../../console/args_state.ts";
 import { msgState } from "../../net/msg_state.ts";
@@ -941,7 +932,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
 
   hostState.noclipAnglehack = false;
 
-  conClearLastCenterString(); //johnfitz
+  clientScreen.conClearLastCenterString(); //johnfitz
 }
 
 /**
@@ -2126,10 +2117,24 @@ function clParseParticleEffect() {
   const world = cl.worldmodel;
   if (msgcount === 255) {
     if (
-      pscriptRunEffect(world, "te_explosion", _ppeOrg, _ppeDir, 1, cl.time)
+      clientEffects.pscriptRunEffect(
+        world,
+        "te_explosion",
+        _ppeOrg,
+        _ppeDir,
+        1,
+        cl.time,
+      )
     ) return;
   } else if (
-    pscriptRunParticle(world, _ppeOrg, _ppeDir, color, msgcount, cl.time)
+    clientEffects.pscriptRunParticle(
+      world,
+      _ppeOrg,
+      _ppeDir,
+      color,
+      msgcount,
+      cl.time,
+    )
   ) return;
   const count = msgcount === 255 ? 1024 : msgcount;
   clParticles.runParticleEffect(_ppeOrg, _ppeDir, color, count);
@@ -2529,8 +2534,8 @@ function clParseSvcCenterprint(_cmd: number) {
   // cprint if it wants the engine's
   const csqc = clState.csqcParseCenterPrint;
   if (csqc !== null && csqc(str) === true) return;
-  scrCenterPrint(str);
-  conLogCenterPrint(str);
+  clientScreen.scrCenterPrint(str);
+  clientScreen.conLogCenterPrint(str);
 }
 
 function clParseSvcStufftext(_cmd: number) {
@@ -2799,8 +2804,8 @@ function clParseSvcFinale(_cmd: number) {
   vid.recalcRefdef = true; // go to full screen
   //johnfitz -- log centerprints to console
   const str = msgReadString();
-  scrCenterPrint(str);
-  conLogCenterPrint(str);
+  clientScreen.scrCenterPrint(str);
+  clientScreen.conLogCenterPrint(str);
 }
 
 function clParseSvcCutscene(_cmd: number) {
@@ -2809,8 +2814,8 @@ function clParseSvcCutscene(_cmd: number) {
   vid.recalcRefdef = true; // go to full screen
   //johnfitz -- log centerprints to console
   const str = msgReadString();
-  scrCenterPrint(str);
-  conLogCenterPrint(str);
+  clientScreen.scrCenterPrint(str);
+  clientScreen.conLogCenterPrint(str);
 }
 
 function clParseSvcSellscreen(_cmd: number) {
@@ -3087,7 +3092,7 @@ function clParseSvcdpPrecache(_cmd: number) {
     cl.modelPrecache[index] = modForName(name, false);
   } else if (kind === 1 && index < MAX_PARTICLETYPES) {
     cl.particlePrecache[index] = name.toLowerCase();
-    pscriptPrecacheEffect(name);
+    clientEffects.pscriptPrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
     cl.soundPrecache[index] = sPrecacheSound(name);
   }
@@ -3110,7 +3115,7 @@ function clParseSvcdpPointparticles(cmd: number) {
   }
   const name = cl.particlePrecache[effect];
   if (name === undefined || name === "") return;
-  pscriptRunEffect(
+  clientEffects.pscriptRunEffect(
     cl.worldmodel,
     name,
     _effectOrg,
@@ -3132,7 +3137,7 @@ function clParseSvcdpTrailparticles(_cmd: number) {
   for (let i = 0; i < 3; i++) _effectVel[i] = msgReadCoord(); // the end
   const name = cl.particlePrecache[effect];
   if (name === undefined || name === "") return;
-  pscriptTrail(
+  clientEffects.pscriptTrail(
     cl.worldmodel,
     name,
     entity,

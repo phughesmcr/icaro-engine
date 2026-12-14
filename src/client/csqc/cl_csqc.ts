@@ -58,7 +58,6 @@ import {
   keyStringToKeynum,
 } from "../../console/keys/tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../../console/keys/qc.ts";
-import { conLogCenterPrint, scrCenterPrint } from "../../ui/gl_screen.ts";
 import { comLoadFile } from "../../fs/game_files.ts";
 import * as pf from "../../vm/pr_builtins.ts";
 import {
@@ -270,6 +269,7 @@ import { clState } from "../client_state.ts";
 import { MAX_BUILTINS } from "../../vm/pr_builtins.ts";
 import { clientHostCalls } from "../host_calls.ts";
 import { csqcDraw } from "./draw_calls.ts";
+import { clientScreen } from "../screen_calls.ts";
 
 /** host.c: blocks the loading of any csqc modules */
 export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
@@ -974,8 +974,8 @@ function pfClGetentitytoken(): void {
  */
 function pfClCprint(): void {
   const str = pf.pfVarString(0);
-  scrCenterPrint(str);
-  conLogCenterPrint(str);
+  clientScreen.scrCenterPrint(str);
+  clientScreen.conLogCenterPrint(str);
 }
 
 /**

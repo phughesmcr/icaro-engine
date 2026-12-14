@@ -17,8 +17,8 @@ this page doesn't repeat them.
 
 ## Wiring
 
-Stage 2 of the [migration plan](../design/structure-migration-plan.md) is
-replacing wiring by import with explicit calls, as
+Stage 2 of the [migration plan](../design/structure-migration-plan.md)
+replaced wiring by import with explicit calls, as
 [stage 2 wiring](../design/stage-2-wiring.md) sets out. Each app that runs the
 engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
 shared wiring in `src/wire/`. The net, storage, audio
@@ -38,8 +38,9 @@ VM and the builtins, through `svServer`), `netPort`, `localServerDeps` and
 the current skill is `serverSkill` (`src/vm/progs_state.ts`). `wireClient` registers
 the client program's context-restored hook, and `wireClientCalls`
 (`src/wire/client_calls.ts`) fills the calls `client/` makes up into the host
-(`clientHostCalls`), the server's world (`csqcWorldCalls`) and `ui/`'s drawing
-(`csqcDraw`); tests that run client code import
+(`clientHostCalls`), the server's world (`csqcWorldCalls`), `ui/`'s drawing and
+screen (`csqcDraw`, `clientScreen`) and `fx/`'s scripted particles
+(`clientEffects`); tests that run client code import
 `tests/support/client_calls.ts`. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
@@ -194,7 +195,7 @@ updates the adapter first. The deeper pass on Three.js is a
 
 ## Design notes
 
-- Module-export globals: write them through their owning `set_*` setter. `deno task layers --check` (and its test) fails on a top-level name declared in two `src/` files when either exports it or it is SCREAMING_CASE; `DUPLICATE_GLOBALS` (`tools/layer_graph.js`) lists the deliberate copies. Import a constant from the file that stands for its C header (`bspfile.ts`, `types.ts`, `protocol_defs.ts`, `server_defs.ts`, `world.ts`; `SOLID_*` are in `engine_defs.ts`, because the client needs them too).
+- Module globals: an `export let` is assigned only by the module that declares it. Other modules change it by calling a function that module exports, or get what they need in a record compose fills. Add no registration at import time: compose wires it (`src/wire/`, each app's `compose.ts`). `deno task layers --check` (and its test) fails on a top-level name declared in two `src/` files when either exports it or it is SCREAMING_CASE; `DUPLICATE_GLOBALS` (`tools/layer_graph.js`) lists the deliberate copies. Import a constant from the file that stands for its C header (`bspfile.ts`, `types.ts`, `protocol_defs.ts`, `server_defs.ts`, `sim/trace.ts`; `SOLID_*` are in `engine_defs.ts`, because the client needs them too).
 - Import cycles: a top-level `new Class()` across a cycle throws a TDZ error. Use hoisted functions or lazy init.
 - Mission packs: `rogue`, `hipnotic` and `standardQuake` are `quakeArgsState` fields (`src/games/quake/content.ts`), written only through `comInitArgv` (`src/console/args.ts`). The engine reads `comArgsState.missionPack`. The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `comSetContent` before `comInitArgv`.
 - State objects: when module globals move into an owned state object, its fields take TypeScript names, each citing its C global or field with `@see`.
