@@ -181,7 +181,7 @@ import {
   svQcvm,
 } from "../../vm/progs_state.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
-import { serverContext, svServer } from "../../host/services.ts";
+import { svServer } from "../../host/services.ts";
 import {
   MAX_BUILTINS,
   pfAcos,
@@ -1318,7 +1318,7 @@ function pfAim(): void {
  * This was a major timewaster in progs, so it was converted to C
  * @see WinQuake/pr_cmds.c PF_changeyaw
  */
-function pfChangeyaw(): void {
+export function pfChangeyaw(): void {
   const ent = prBuiltinEdict(prGlobalStruct().self);
   const current = anglemod(ent.v.angles[1]);
   const ideal = ent.v.ideal_yaw;
@@ -1584,7 +1584,7 @@ function pfMakestatic(): void {
  * @see FTEQW engine/server/pr_cmds.c PR_FallbackSpawn_Misc_Model,
  *   PR_FallbackSpawn_Func_Detail
  */
-function pfSpawnFallback(ent: Edict, classname: string): boolean {
+export function pfSpawnFallback(ent: Edict, classname: string): boolean {
   const isStatic = classname === "misc_model" ||
     classname === "func_detail_illusionary";
   if (
@@ -2329,7 +2329,3 @@ export function prInitBuiltins(): void {
   qcvm.prBuiltins = prBuiltinTable;
   qcvm.prNumbuiltins = MAX_BUILTINS;
 }
-
-// monster_move.ts svStepDirection calls the changeyaw builtin, as sv_move.c does
-serverContext.pfChangeyaw = pfChangeyaw;
-serverContext.pfSpawnFallback = pfSpawnFallback;

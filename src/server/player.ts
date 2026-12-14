@@ -1,7 +1,7 @@
 // Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; QW/server/sv_user.c
 // server code for moving users
 
-import { sysPrintf } from "../platform/sys.ts";
+import { sysError, sysPrintf } from "../platform/sys.ts";
 import { MOVE_NOMONSTERS, svMoveInto, Trace } from "./world.ts";
 import {
   ANTILAG_NONE,
@@ -20,7 +20,6 @@ import {
 } from "../console/cmd.ts";
 import { srcClient } from "../console/cmd_state.ts";
 import { netGetMessage } from "../net/net_main.ts";
-import { serverContext } from "../host/services.ts";
 import { vCalcRoll as _vCalcRoll } from "../sim/view_roll.ts";
 import {
   nqAccelerate,
@@ -127,6 +126,21 @@ import {
   svs,
 } from "../host/server_defs.ts";
 import { netState } from "../net/globals.ts";
+
+/** What a client's message handling calls in sv_main.ts, which imports this. */
+export interface PlayerDeps {
+  /** host.c in C, sv_main.ts here: drops host_client */
+  svDropClient(client: Client, crash: boolean): void;
+}
+
+export const playerDeps: PlayerDeps = {
+  svDropClient: () => sysError("SV_DropClient: not registered"),
+};
+
+/** Fills playerDeps; the wiring calls it (src/wire/server.ts). */
+export function playerInstall(deps: PlayerDeps): void {
+  Object.assign(playerDeps, deps);
+}
 
 // C's movement functions read the globals host_client and sv_player; here
 // they take the client or its edict, as QuakeWorld's server passes the client.
@@ -1177,7 +1191,7 @@ export function svRunClients(): void {
     hostState.svPlayer = client.edict;
 
     if (!svReadClientMessage(client)) {
-      serverContext.svDropClient(client, false); // client misbehaved...
+      playerDeps.svDropClient(client, false); // client misbehaved...
       continue;
     }
 

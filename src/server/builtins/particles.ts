@@ -39,7 +39,7 @@ import {
 import { qcvm } from "../../vm/progs_state.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { pr_checkextension } from "../../vm/pr_builtins.ts";
-import { serverContext, svServer } from "../../host/services.ts";
+import { svServer } from "../../host/services.ts";
 import { prExtfields } from "../../vm/edict.ts";
 import type { Edict } from "../../vm/progs.ts";
 import { type Client, ss_loading, svs } from "../../host/server_defs.ts";
@@ -142,8 +142,6 @@ export function svParseEffectKey(
   else ent.emiteffectnum = num;
   return true;
 }
-
-serverContext.svParseEffectKey = svParseEffectKey;
 
 /** An entity's particle effect number, from its field if the progs has one */
 function effectNum(ent: Edict, ofs: number, own: number): number {

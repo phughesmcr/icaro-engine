@@ -85,6 +85,7 @@ import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.js";
 await import("../../../tests/support/model_bind.ts");
+await import("../../../tests/support/server_calls.ts");
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 

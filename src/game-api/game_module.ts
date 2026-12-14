@@ -32,8 +32,8 @@ import type { Renderer } from "../platform/ports/render_port.ts";
  * header CRC, builtins and extensions. The rest is the engine's: the field
  * layout (entvars_t and globalvars_t in progdefs.ts, the QuakeC ABI every
  * Quake mod shares) and the server calls
- * edict.ts and monster_move.ts make through services.ts. Differs from the
- * 2.7 sketch, as the Phase 4 decisions say.
+ * edict.ts and monster_move.ts make through edictDeps and monsterMoveDeps.
+ * Differs from the 2.7 sketch, as the Phase 4 decisions say.
  */
 export interface ProgsProfile {
   /** progdefs.h PROGHEADER_CRC: the header CRC a progs.dat must carry */

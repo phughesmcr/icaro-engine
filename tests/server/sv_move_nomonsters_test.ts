@@ -23,6 +23,7 @@ import { svCheckBottom, svNewChaseDir } from "../../src/server/monster_move.ts";
 import { svClientThink } from "../../src/server/player.ts";
 import { serverContext } from "../../src/host/services.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
+import { monsterMoveDeps } from "../../src/server/monster_move.ts";
 
 function axisPlane(type, dist) {
   const normal = new Float32Array(3);
@@ -129,11 +130,11 @@ function checkBottomAt(origin, below) {
 
 Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", () => {
   const oldRandom = Math.random;
-  const oldChangeYaw = serverContext.pfChangeyaw;
+  const oldChangeYaw = monsterMoveDeps.pfChangeyaw;
   let yaw = null;
   withLedgeWorld(false, (monster) => {
     Math.random = () => 0;
-    serverContext.pfChangeyaw = () => {};
+    monsterMoveDeps.pfChangeyaw = () => {};
     try {
       placeBox(monster, [200, 0, 200], MONSTER_MINS, MONSTER_MAXS);
       monster.v.solid = SOLID_SLIDEBOX;
@@ -148,7 +149,7 @@ Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", 
       yaw = monster.v.ideal_yaw;
     } finally {
       Math.random = oldRandom;
-      serverContext.pfChangeyaw = oldChangeYaw;
+      monsterMoveDeps.pfChangeyaw = oldChangeYaw;
     }
   });
   // 100.8 against 100.2 truncates to 100 against 100: x is still tried first
