@@ -80,6 +80,12 @@ export interface RendererBackendLike {
   readonly domElement?: HTMLCanvasElement | OffscreenCanvas | null;
   readonly isWebGPUBackend?: boolean;
   readonly isWebGLBackend?: boolean;
+  /** WebGPUBackend's GPUDevice, once initialized (context_loss.ts) */
+  readonly device?: {
+    readonly lost: Promise<
+      { readonly reason: string; readonly message: string }
+    >;
+  } | null;
   /**
    * three's switch for GPU timer queries on the next passes (gpu_time.ts
    * flips it for one frame at a time)

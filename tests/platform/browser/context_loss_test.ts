@@ -17,6 +17,9 @@ const console_ = await import("../../../src/console/console.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const { TR_BindClient } = await import("../../support/render_bind.ts");
 // The drivers this file loads, as a root's compose installs them
+const { sysErrorDisplayHook, sysSetErrorDisplay } = await import(
+  "../../../src/platform/sys.ts"
+);
 const { vidContextLossInstall } = await import(
   "../../../src/platform/vid_state.ts"
 );
@@ -311,4 +314,115 @@ Deno.test("a WebGL2 renderer is released on loss and replaced on restore, every 
     console.warn = warn;
     loss.glContextLossReset();
   }
+});
+
+// A WebGPU renderer whose device the test loses, and a rebuild that makes the
+// next one, as video.ts does: it becomes vidState.renderer
+function webgpuRig() {
+  const canvas = makeCanvas();
+  const calls = [];
+  const all = [];
+  const make = () => {
+    const name = `r${all.length}`;
+    const device = {};
+    device.lost = new Promise((resolve) => {
+      device.lose = () => resolve({ reason: "destroyed", message: "test" });
+    });
+    const r = {
+      name,
+      domElement: canvas,
+      backend: { isWebGPUBackend: true, device },
+      onDeviceLost: null,
+      getContext: () => null,
+    };
+    all.push(r);
+    return r;
+  };
+  const rig = {
+    calls,
+    all,
+    fail: false,
+    errors: [],
+    rebuild: {
+      release: (r) => {
+        calls.push(`release ${r.name}`);
+        return Promise.resolve();
+      },
+      recreate: (webgl) => {
+        assertEqual(webgl, false, "the same backend");
+        if (rig.fail) return Promise.reject(new Error("no adapter"));
+        const r = make();
+        calls.push(`recreate ${r.name}`);
+        vidState.renderer = r;
+        return Promise.resolve(r);
+      },
+    },
+    async lose(r) {
+      r.backend.device.lose();
+      await new Promise((done) => setTimeout(done, 0));
+    },
+  };
+  vidState.renderer = make();
+  return rig;
+}
+
+async function withWebGPU(run) {
+  const { warn, error } = console;
+  const display = sysErrorDisplayHook();
+  const renderer = vidState.renderer;
+  console.warn = console.error = () => {};
+  try {
+    loss.glContextLossReset();
+    const rig = webgpuRig();
+    sysSetErrorDisplay((message) => rig.errors.push(message));
+    loss.glContextLossInit(rig.all[0], rig.rebuild);
+    await run(rig);
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    sysSetErrorDisplay(display);
+    vidState.renderer = renderer;
+    loss.glContextLossReset();
+  }
+}
+
+Deno.test("a lost WebGPU device gets a new renderer at once", async () => {
+  await withWebGPU(async (rig) => {
+    await rig.lose(rig.all[0]);
+    await rig.lose(rig.all[1]);
+    assertEqual(loss.glContextLost(), false, "drawing again");
+    assertEqual(
+      rig.calls.join(", "),
+      "release r0, recreate r1, release r1, recreate r2",
+    );
+    assertEqual(rig.errors.length, 0);
+  });
+});
+
+Deno.test("a device the engine disposed of itself is not replaced", async () => {
+  await withWebGPU(async (rig) => {
+    vidState.renderer = null; // vidShutdown
+    await rig.lose(rig.all[0]);
+    assertEqual(rig.calls.length, 0);
+    assertEqual(loss.glContextLost(), false);
+  });
+});
+
+Deno.test("a WebGPU device that keeps being lost asks for a reload", async () => {
+  await withWebGPU(async (rig) => {
+    for (let i = 0; i < 4; i++) await rig.lose(rig.all[i]);
+    assertEqual(rig.all.length, 4, "three new renderers, then no more");
+    assertEqual(rig.calls.at(-1), "release r3");
+    assertEqual(loss.glContextLost(), true, "drawing stays paused");
+    assertEqual(rig.errors.length, 1);
+  });
+});
+
+Deno.test("no new WebGPU device asks for a reload", async () => {
+  await withWebGPU(async (rig) => {
+    rig.fail = true;
+    await rig.lose(rig.all[0]);
+    assertEqual(loss.glContextLost(), true, "drawing stays paused");
+    assertEqual(rig.errors.length, 1);
+  });
 });

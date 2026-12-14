@@ -7,15 +7,18 @@
 // and skips drawing so the engine keeps running (network, sound, game) without
 // calling the renderer on a dead context/device.
 //
-// three's WebGL2 backend can't restore a context: its renderer stops drawing
-// for good once told of the loss, and holds GL objects of the old context. So
-// the renderer is disposed on loss, while the GL calls are still silent
-// no-ops, and a new one is made on restore, which uploads everything again
-// from the CPU copies. A lost WebGPU device is not recovered.
+// three can't restore either: a renderer stops drawing for good once told of
+// the loss, and holds objects of the old context or device. So it is disposed
+// and a new one is made, which uploads everything again from the CPU copies.
+// WebGL2 disposes on loss, while the GL calls are still silent no-ops, and
+// makes the new one on webglcontextrestored. A WebGPU device has no restore
+// event, so both happen at once; if no new device can be had, or losses keep
+// coming, an error asks for a reload (a canvas that held a WebGPU context
+// gives no WebGL2 one, so there is nothing to fall back to).
 //
-// On restore (WebGL webglcontextrestored), glContextRestored resets raw GL
-// state on the new renderer and notifies the registered renderer modules to
-// rebuild their render targets and upload state.
+// Then glContextRestored resets raw GL state on the new renderer and notifies
+// the registered renderer modules to rebuild their render targets and upload
+// state.
 //
 // glContextLossInit is called from scrInit.
 
@@ -25,39 +28,50 @@ import {
   type RendererDeviceLostInfo,
   type RendererLike,
   vidNotifyContextRestored,
+  vidState,
 } from "../vid_state.ts";
+import { sysErrorDisplayHook } from "../sys.ts";
 import { glUseFirstVertexConvention } from "./provoking_vertex.ts";
 import { vidRecreateRenderer } from "./video.ts";
 import { vidHoldFrameLoop, vidResumeFrameLoop } from "./vsync.ts";
 import { xrRendererReplaced } from "./webxr.ts";
 
-/** How the WebGL2 renderer is replaced; tests pass their own. */
+/** How a lost renderer is replaced; tests pass their own. */
 export interface RendererRebuild {
-  /** Frees the renderer of the context just lost. */
-  release(r: RendererLike): void;
-  /** A renderer for the restored context. */
-  recreate(): Promise<RendererLike>;
+  /** Frees the renderer of the context or device just lost. */
+  release(r: RendererLike): Promise<void> | void;
+  /** A renderer on the same canvas, of the lost one's backend. */
+  recreate(webgl: boolean): Promise<RendererLike>;
+}
+
+function glDispose(r: RendererLike): Promise<void> {
+  vidHoldFrameLoop(); // disposing stops the renderer's own loop
+  return r.dispose().catch((err: unknown) => console.warn(err));
 }
 
 const browserRebuild: RendererRebuild = {
-  release(r) {
-    vidHoldFrameLoop(); // disposing stops the renderer's own loop
-    r.dispose().catch((err: unknown) => console.warn(err));
-  },
-  async recreate() {
-    const r = await vidRecreateRenderer();
+  release: glDispose,
+  async recreate(webgl) {
+    const r = await vidRecreateRenderer(webgl);
     vidResumeFrameLoop(r);
     xrRendererReplaced();
     return r;
   },
 };
 
+// Losses of a WebGPU device, each this soon after the last, before giving up
+const MAX_DEVICE_LOSSES = 3;
+const DEVICE_LOSS_WINDOW_MS = 60_000;
+
 let contextLost = false;
 let hookedCanvas: NonNullable<RendererLike["domElement"]> | null = null;
 let hookedRenderer: RendererLike | null = null;
 let current: RendererLike | null = null; // the renderer now drawing
 let released = false; // current is disposed and waits to be replaced
+let releasing: Promise<void> | void; // current's disposal
 let losses = 0; // to spot a loss while a renderer is being made
+let deviceLosses = 0; // WebGPU devices lost in quick succession
+let lastDeviceLoss = -Infinity; // performance.now() of the last
 
 // True while the WebGL context or WebGPU device is lost.
 export function glContextLost(): boolean {
@@ -96,36 +110,80 @@ export function glContextRestored(r: RendererLike | null | undefined): void {
   vidNotifyContextRestored();
 }
 
-// WebGPU / WebGPURenderer device-lost hook (chaining any existing handler)
-function glHookDeviceLost(r: RendererLike): void {
+// WebGPU / WebGPURenderer device-lost hooks (chaining any existing handler)
+function glHookDeviceLost(r: RendererLike, rebuild: RendererRebuild): void {
   if (hookedRenderer === r || !("onDeviceLost" in r)) return;
   hookedRenderer = r;
   const prevHandler = typeof r.onDeviceLost === "function" ?
     r.onDeviceLost :
     null;
   r.onDeviceLost = function (info: RendererDeviceLostInfo) {
-    glDeviceLost(info);
+    if (r === current) glDeviceLost(info);
     if (prevHandler !== null) {
       prevHandler.call(r, info);
     }
   };
+  // three doesn't report a device that was destroy()ed, so watch it directly
+  if (r.backend?.isWebGPUBackend === true) {
+    r.backend.device?.lost.then((info) => glReplaceDevice(r, rebuild, info))
+      .catch((err: unknown) => console.error(err));
+  }
 }
 
-// Restored: replaces the released renderer, then redoes the rest
+async function glReplaceDevice(
+  r: RendererLike,
+  rebuild: RendererRebuild,
+  info: { readonly reason: string; readonly message: string },
+): Promise<void> {
+  // not a device the engine destroyed itself: of a renderer it released, or
+  // of the one vidShutdown disposed
+  if (r !== current || released || vidState.renderer !== r) return;
+  if (!contextLost) {
+    console.warn(
+      `WebGPU device lost: ${info.message || info.reason}; drawing paused`,
+    );
+  }
+  contextLost = true;
+  released = true;
+  const now = performance.now();
+  if (now - lastDeviceLoss > DEVICE_LOSS_WINDOW_MS) deviceLosses = 0;
+  lastDeviceLoss = now;
+  await rebuild.release(r);
+  if (++deviceLosses > MAX_DEVICE_LOSSES) {
+    glGiveUp("The GPU keeps being lost.");
+    return;
+  }
+  glRebuildRenderer(rebuild);
+}
+
+function glGiveUp(why: string): void {
+  console.error(why);
+  sysErrorDisplayHook()?.(`${why} Reload the page to carry on.`);
+}
+
+// Replaces the released renderer, then redoes the rest
 function glRebuildRenderer(rebuild: RendererRebuild): void {
   const lossesBefore = losses;
-  rebuild.recreate().then((next) => {
-    current = next;
-    glHookDeviceLost(next);
-    if (losses !== lossesBefore) {
-      rebuild.release(next); // lost again: wait for the next restore
-      return;
-    }
-    released = false;
-    glContextRestored(next);
-    console.warn("WebGL context restored");
-  }).catch((err: unknown) => {
-    console.error("WebGL context restored, but no new renderer:", err);
+  const webgl = current?.backend?.isWebGPUBackend !== true;
+  const what = webgl ? "WebGL context" : "WebGPU device";
+  const made = releasing instanceof Promise ?
+    releasing.then(() => rebuild.recreate(webgl)) :
+    rebuild.recreate(webgl);
+  made.then(
+    (next) => {
+      current = next;
+      glHookDeviceLost(next, rebuild);
+      if (losses !== lossesBefore) {
+        releasing = rebuild.release(next); // lost again: wait for the restore
+        return;
+      }
+      released = false;
+      glContextRestored(next);
+      console.warn(`${what} restored`);
+    },
+  ).catch((err: unknown) => {
+    console.error(err);
+    glGiveUp(`The ${what} was lost and drawing couldn't be restored.`);
   });
 }
 
@@ -138,7 +196,7 @@ export function glContextLossInit(
   }
 
   current = r;
-  glHookDeviceLost(r);
+  glHookDeviceLost(r, rebuild);
 
   const canvas = r.domElement;
   if (
@@ -164,7 +222,7 @@ export function glContextLossInit(
       console.warn("WebGL context lost; drawing paused until it is restored");
       if (current?.backend?.isWebGLBackend === true && !released) {
         released = true;
-        rebuild.release(current);
+        releasing = rebuild.release(current);
       }
     },
   );
@@ -186,7 +244,10 @@ export function glContextLossReset(): void {
   hookedRenderer = null;
   current = null;
   released = false;
+  releasing = undefined;
   losses = 0;
+  deviceLosses = 0;
+  lastDeviceLoss = -Infinity;
 }
 
 export const contextLossDriver: ContextLossDriver = {
