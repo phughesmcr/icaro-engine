@@ -275,12 +275,11 @@ limit (QSS's) bounds every call.
   `GetEdictFieldValue`.
 - **The world.** QSS links client edicts into their own areanode tree
   (`SV_ClearWorld` on the client VM, with `qcvm->worldmodel = cl.worldmodel`).
-  Icaro's `src/server/world.ts` reads `sv` and `serverContext` for its
-  areanodes and world model. PR 5 first moves that state into an object per
-  VM (the server's in `Server`, the client's beside `clQcvm`) and passes it to
-  `svLinkEdict`, `svMove` and the area queries. On the page with a local
-  server, both trees exist at once, which is why it can't stay module state.
-  The server's link and iteration order must not change (bench checksums).
+  Icaro's `src/server/world.ts` takes a `World` (`src/sim/world_state.ts`) per
+  VM: the server's is `sv.world`, the client's `csqcWorld`
+  (`src/client/csqc/entities.ts`). On the page with a local server both trees
+  exist at once. The server's link and iteration order must not change (bench
+  checksums).
 - **Models.** `precache_model` in the client program adds to a client-only list
   and returns a negative index (`pr_cmds.c PR_CSQC_GetModel`); `setmodel`
   takes a name and finds it in the server's list first, then the client's,

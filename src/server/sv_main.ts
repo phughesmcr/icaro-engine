@@ -3048,8 +3048,6 @@ export function svSpawnServer(server: string): void {
   // clear the server struct
   svClearServer();
 
-  // Ensure progs.ts has references to the canonical server objects
-
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";
 
