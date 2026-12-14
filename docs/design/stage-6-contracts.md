@@ -784,14 +784,16 @@ read old state for what has not moved.
 | -- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | 1  | The port's first piece, with `ParticlePools`; particles split, `part_*` to `fx/`, `ParticleSink` off the renderer                      | `deno task ci`; `icaro-browser-check`: rocket trail, rain, a two-view frame                                    |
 | 2  | Texture and mesh handles: `model_upload.ts` split, `GpuTexture` gone                                                                | tests for handle disposal; browser check: external textures, a level change                                    |
-| 3  | World: visibility and lightmap building to the front-end, `WorldDesc` (`world_surfaces.ts`), XR culling from `readHeadPose`                  | tests that visibility matches today's on E1M1; browser: water, skybox, stains; WebXR if a headset is available |
+| 3a | World visibility to the front-end: leaf marking, fat PVS, the walk and its chains, `surfaceVisible`; frustum culling; XR culling from `readHeadPose` | tests that visibility matches today's on E1M1, lq_e1m1 and a synthetic map; browser: water, skybox, mirrors |
+| 3b | World lightmap building and dynamic light marking to the front-end (`lightmap.ts`, `dynamic_light.ts` split)                           | tests of the built texels; browser: stains, dynamic lights, `.lit` colour                                      |
+| 3c | `WorldDesc` and `loadWorld` (`world_surfaces.ts` `glBuildLightmaps`, `world_meshes.ts`); sky seen                                    | tests of the descriptor; browser: a level change, water, skybox                                                |
 | 4  | Instances: alias, sprite and brush (`mesh.ts`), skins, lerp, viewmodel, render keys                                                 | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
 | 5  | Passes: `scene_passes.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
 | 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 
 Every file in `src/render/` that imports `sim/model/`, `client/` or
 `render/bound.ts` today, plus `csqc_skin.ts`, is listed once, under the PR that leaves
-it on one side. "Split" files put their Quake half in the front-end (or `fx/`)
+it on one side (PR 3's files across 3a, 3b and 3c). "Split" files put their Quake half in the front-end (or `fx/`)
 and their three.js half in the backend; an earlier PR may already take a part.
 
 | PR | To the front-end or `fx/` | Split                                                                                                                                                               | Stays in the backend, reads the port only                                              |
