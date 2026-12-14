@@ -10,11 +10,12 @@ It starts from stage 2's end state ([stage-2-wiring](stage-2-wiring.md):
 `services.ts` gone, records filled by compose, `client/` not importing
 `server/`) and runs after [stage
 3](structure-migration-plan.md#stage-3-split-god-modules-mechanical)'s splits,
-as its design ([#1146](https://github.com/phughesmcr/icaro-engine/pull/1146))
-draws them and the [owner settled them](#owner-decisions): the server tick in
+as its design ([#1146](https://github.com/phughesmcr/icaro-engine/pull/1146),
+followed here at `aeb81cb`) draws them: the server tick in
 `server/server_frame.ts`, `sv_main` and the rest of the server in `server/`,
-rule cvars in `sim/`, and `host/` for the page's realm only. Modules are named
-by job where stage 3 may move them. Line numbers are at `16b1095`.
+rule cvars in `sim/rules_cvars`, and the other host code in `host/`, the page's
+realm. Modules are named by job where stage 3 may move them. Line numbers are at
+`16b1095`.
 
 ## In short
 
@@ -97,8 +98,33 @@ PR 11 deletes it with the in-thread server.
 
 The reverse direction needs no new messages: the server asks `localClient()`,
 which the Worker fills from each `tick`. `ClientHost` calls in the server's
-frame go with stage 3's frame split, and those in the commands when PR 4b parts
-the server registrars from the page's.
+frame go with stage 3's frame split, and those in the commands when PRs 4b and 4c
+part the server's handlers and registrar from the page's.
+
+### Game modules on the page
+
+The page loads both games' server halves [code]:
+`apps/web/src/engine_start.ts:28` imports `games/client_registry.ts`, which
+imports `games/registry.ts`, which statically imports `games/quake/game.ts` and
+`games/icaro/game.ts`. Those import `server/builtins/pr_cmds` and
+`hostCheatAllowed` from `server/host_cmd`, and stage 3's PR 5 adds `svPlayer`
+from `server/state`. So the page-entry graph reaches `server/` through them,
+and PR 13 can't pass as the modules stand.
+
+The page reads little of a `GameModule`: its `name`, `defaultCfg`, `progs` (the
+host's `prInit`) and `initCommands` (the `give` command). PR 12b splits it:
+
+- a **manifest** both realms load: name, protocol id, `default.cfg`, the header
+  CRC and the page's half of the game's commands;
+- a **server module** that only the Worker's and the room server's composition
+  registers: builtins, the server's command handlers and everything that
+  imports `server/`.
+
+CSQC has its own builtins, so the page should need no more of `progs` than the
+`pr_checkextension` cvar [inferred]; PR 12b confirms it. Stage 6's
+`registerGame` then takes a manifest, a server module (null on the page, as
+`client` is null on a dedicated server) and the client half. This is
+[decision 13](#owner-decisions).
 
 ## Tick paths
 
@@ -280,7 +306,7 @@ Gaps, and the PR that closes each:
 - **Room pause:** the baseline never pauses (`tools/netplay/scenarios/`). PR 5
   first adds a pause scenario and measures it on the old code.
 
-PR 11's latency bar (proposed), on the desktop and the phone PR 1 measures: the
+PR 11's latency bar (proposed; with the owner), on the desktop and the phone PR 1 measures: the
 Worker's p95 time from move to reply is at most the in-thread server's plus one
 page frame plus 2 ms, and its p95 page frame time is no higher. If it misses,
 PR 11 waits and the owner decides.
@@ -298,7 +324,8 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 2 | Worker gaps: `noclip_anglehack` in `status`, external `.vis`, the `viewmodel` family, `startdemos`; smoke stops reading `window.sv`; Worker tests for pause, intermission, periodic autosave, level changes and CSQC | behaviour: smoke, sweep, Worker tests |
 | 3 | `r_showbboxes` over the link | behaviour: smoke, a browser check of the boxes |
 | 4 | **Split:** the page's frame into the halves before and after the server, for `step` (skip what stage 3 did) | mechanical: counts, bench, smoke |
-| 4b | **Split:** `host/commands/` into server-realm registrars, which move to `server/commands/`, and page registrars | mechanical: a dump of command order identical before and after, netplay, counts, bench, smoke |
+| 4b | Divide each mixed command handler into a page half and a server half: `name`, `color`, `rate`, `map`, `changelevel`, `restart`, `load`, the `view*` commands PR 2 didn't finish, `give`, and every server handler that opens with `cmdForwardToServer()` | behaviour: command and Worker tests, netplay, smoke, sweep |
+| 4c | **Split:** `hostInitCommands` into a server-realm registrar, its files moving to `server/commands/`, and a page registrar | mechanical: counts, command dump per realm, netplay, bench, smoke |
 | 5 | A netplay pause scenario; then one `serverFrame` in `server/server_frame.ts`, where stage 3 puts the tick, for both Worker clocks and the dedicated room, and a new baseline | behaviour: netplay (re-baselined), netplay-browser, room tests, smoke, sweep |
 | 6 | `step`, `probe` and the two extra Worker entries | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
@@ -307,16 +334,31 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 10 | The other client tests ask for the Worker (15 files) | mechanical: test count, CI time noted, CSQC Worker test |
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
 | 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld` | mechanical: counts, bench, CSQC Worker test |
+| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)) | mechanical: counts, command dump per realm, bench, smoke |
 | 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/`; a graph test for the page entry, like `dedicated_server_graph_test.js` | mechanical: CI, smoke |
 
 **What stage 3 leaves to this stage:** `server/server_frame.ts` (the server
-tick) apart from the page's frame, which PRs 5 and 11 build on, and
-`host/commands/` split by domain, with each file tagged server or page, which
-PR 4b splits. As of `f08a90c`, the head of
-[#1146](https://github.com/phughesmcr/icaro-engine/pull/1146), its text still
-puts `server_frame` in `host/` and the rule cvars in `server/`; the decisions
-below replace that. If stage 4 starts before stage 3 ends, the two serialise on
-the same files.
+tick) apart from `host/frame` (the page's), which PRs 5 and 11 build on, and
+`host/commands/` split by domain, each file tagged server, page or both, under
+one registrar. If stage 4 starts before stage 3 ends, the two serialise on the
+same files.
+
+**The command split is two PRs,** because a file move can't separate the two
+halves inside one function, and `server/` may not import `host/`:
+
+- **4b, behaviour.** The mixed handlers (stage 3 lists them under
+  "Realm of each command module"; `client`, `level` and `save` are tagged
+  server and still hold page halves) are divided where they are. While the
+  in-thread server exists, the page runs both realms, so its handler calls the
+  page half and reaches the server half through a record compose fills; each
+  name is still registered once.
+- **4c, mechanical.** The registrar splits and the server's files move. The
+  dump of commands is compared before and after, per realm: the same names and
+  flags, and today's relative order within each registrar. The two registrars
+  can't keep the order across realms where their commands interleave, which
+  players don't see: `cmdlist` and completion sort
+  (`src/console/cmd_system.ts:808`). Files tagged both (`console_info`,
+  `demo_loop`) go to a folder both realms may import, which 4c settles.
 
 ### `host_serverworker`
 
@@ -341,7 +383,7 @@ the one after.
 
 ## Owner decisions
 
-All settled on 2026-12-13.
+1–12 were settled on 2026-12-13. 13 is open.
 
 | # | Question | Decision |
 | --- | --- | --- |
@@ -353,7 +395,8 @@ All settled on 2026-12-13.
 | 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. Players will see it: a paused room's monsters and movers stop, where today they carry on. Netplay is re-baselined. |
 | 7 | `r_showbboxes` | Draws the server's boxes, sent over the link. |
 | 8 | Demos: does playback only cover every demo? | No, only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
-| 9 | Which PRs run the netplay matrix | PRs 4b, 5 and 11, and any that touches `net/` or the server frame. |
+| 9 | Which PRs run the netplay matrix | PRs 4b, 4c, 5 and 11, and any that touches `net/` or the server frame. |
 | 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
-| 12 | Splitting the commands by realm | PR 4b, after PR 4, gated on the command order. Stage 3 tags each `host/commands/` file server or page. |
+| 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves. Stage 3 tags each `host/commands/` file. |
+| 13 | **Open.** How the page stops loading the games' server halves | **Recommended:** split each game into a manifest and a server module (PR 12b). The alternative is to wait for stage 6's `registerGame` and have PR 13 exempt `games/*/game`, which leaves server code in the page's realm until stage 6. |
