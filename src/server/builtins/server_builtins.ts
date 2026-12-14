@@ -14,8 +14,12 @@ import {
   pfMemsetval,
 } from "../../vm/builtins/memalloc.ts";
 import {
+  MULTICAST_ALL_R,
+  MULTICAST_ONE_R,
+  MULTICAST_ONE_U,
   svBroadcastPrintf,
   svLocalSound,
+  svMulticast,
   svStartParticle,
   svStartSound,
 } from "../messages.ts";
@@ -1459,14 +1463,6 @@ function writeDest(): SizeBuf | null {
 }
 
 // the targets of multicast, as Quakespasm-Spiked's multicast_t
-const MULTICAST_ALL_U = 0;
-const MULTICAST_PHS_U = 1;
-const MULTICAST_PVS_U = 2;
-const MULTICAST_ALL_R = 3;
-const MULTICAST_PHS_R = 4;
-const MULTICAST_PVS_R = 5;
-const MULTICAST_ONE_U = 6;
-const MULTICAST_ONE_R = 7;
 const MULTICAST_INIT = 8;
 
 /**
@@ -1489,8 +1485,6 @@ function pfMulticast(): void {
   const sv = svServer();
   const buf = svMulticastBuffer();
   const msg = buf.data.subarray(0, buf.cursize);
-  const clients = svs.clients;
-  const n = svs.maxclients;
 
   if (to === MULTICAST_INIT && sv.state !== ss_loading) {
     // a message for the signon, and for the players already on
@@ -1498,57 +1492,14 @@ function pfMulticast(): void {
     to = MULTICAST_ALL_R;
   }
 
-  switch (to) {
-    case MULTICAST_INIT:
-      szWrite(pfSignon(), msg, msg.length);
-      break;
-    case MULTICAST_ALL_U:
-    case MULTICAST_PHS_U:
-      szWrite(sv.datagram, msg, msg.length);
-      break;
-    case MULTICAST_ALL_R:
-    case MULTICAST_PHS_R:
-      szWrite(sv.reliableDatagram, msg, msg.length);
-      break;
-    case MULTICAST_PVS_R:
-    case MULTICAST_PVS_U: {
-      const pvs = sv.worldmodel === null ?
-        null :
-        modLeafPVS(modPointInLeaf(org, sv.worldmodel), sv.worldmodel);
-      for (let i = 0; i < n; i++) {
-        const client = clients[i];
-        if (client.active === false || client.edict === null) continue;
-        if (pvs !== null) {
-          const cluster = modPointInLeaf(client.edict.v.origin, sv.worldmodel!)
-            ._leafIndex - 1;
-          // the world's own leaf is 0, which sees everything
-          if (
-            cluster >= 0 && (pvs[cluster >> 3] & (1 << (cluster & 7))) === 0
-          ) {
-            continue;
-          }
-        }
-        szWrite(
-          to === MULTICAST_PVS_R ? client.message : client.datagram,
-          msg,
-          msg.length,
-        );
-      }
-      break;
-    }
-    case MULTICAST_ONE_U:
-    case MULTICAST_ONE_R: {
-      const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
-      const i = prNumForEdict(ent) - 1;
-      if (i >= 0 && i < n && clients[i].active) {
-        szWrite(
-          to === MULTICAST_ONE_R ? clients[i].message : clients[i].datagram,
-          msg,
-          msg.length,
-        );
-      }
-      break;
-    }
+  if (to === MULTICAST_INIT) {
+    szWrite(pfSignon(), msg, msg.length);
+  } else if (to === MULTICAST_ONE_U || to === MULTICAST_ONE_R) {
+    const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
+    const i = prNumForEdict(ent) - 1;
+    svMulticast(msg, org, to, i >= 0 && i < svs.maxclients ? i : -1, false);
+  } else {
+    svMulticast(msg, org, to, -1, false);
   }
   buf.cursize = 0;
   buf.overflowed = false;

@@ -7,30 +7,51 @@
 
 import { conDPrintf, conPrintf } from "../console/print.ts";
 import {
+  msgWriteAngle,
   msgWriteByte,
   msgWriteChar,
   msgWriteCoord,
+  msgWriteFloat,
+  msgWriteLong,
   msgWriteShort,
   msgWriteString,
 } from "../net/msg_write.ts";
-import { szWrite } from "../net/sizebuf.ts";
-import { prNumForEdict, progsDeps } from "../vm/progs.ts";
+import { SizeBuf, szClear, szWrite } from "../net/sizebuf.ts";
+import { entityIndex } from "@phughesmcr/miski";
+import {
+  GAME_MESSAGE_FIRST,
+  type GameMessages,
+  MULTICAST_ALL_R,
+  MULTICAST_ALL_U,
+  MULTICAST_ONE_R,
+  MULTICAST_ONE_U,
+  MULTICAST_PHS_R,
+  MULTICAST_PHS_U,
+  MULTICAST_PVS_R,
+  MULTICAST_PVS_U,
+} from "../game-api/entity_game.ts";
+import { prNumForEdict, progsDeps, svServer } from "../vm/progs.ts";
 import type { Edict } from "../vm/progs.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../sim/limits.ts";
 import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
+  ICARO_EXT_HEADER_BYTES,
   SND_ATTENUATION,
   SND_LARGEENTITY,
   SND_LARGESOUND,
   SND_VOLUME,
+  svc_icaro_ext,
   svc_localsound,
   svc_particle,
   svc_print,
   svc_sound,
 } from "../net/protocol/protocol_defs.ts";
 import { sv, svs } from "./state.ts";
+import { modPointInLeaf } from "../sim/model/load.ts";
+import { modLeafPVS } from "../sim/model/known.ts";
+import type { Vec3Read } from "../sim/mathlib.ts";
 import type { Client } from "./state.ts";
 
 // EVENT MESSAGES
@@ -365,3 +386,151 @@ export function svBroadcastPrintf(fmt: string, ...args: unknown[]): void {
     msgWriteString(client.message, msg);
   }
 }
+
+// the targets of multicast (game-api/entity_game.ts) are Quakespasm-Spiked's
+// multicast_t; MULTICAST_INIT, 8, is the builtin's own, as it needs the signon
+export {
+  MULTICAST_ALL_R,
+  MULTICAST_ALL_U,
+  MULTICAST_ONE_R,
+  MULTICAST_ONE_U,
+  MULTICAST_PHS_R,
+  MULTICAST_PHS_U,
+  MULTICAST_PVS_R,
+  MULTICAST_PVS_U,
+};
+
+/**
+ * Sends a whole message to the clients `to` names: pfMulticast's delivery,
+ * which GameMessages shares. `one` is the client slot for MULTICAST_ONE_U and
+ * _R (-1 for none), `org` the PVS origin. With `skipFull`, an unreliable
+ * buffer without room for it is passed over, as svStartSound does, rather
+ * than cleared; QuakeC's multicast writes it regardless, as Quakespasm-Spiked
+ * does. True if it was written somewhere.
+ * @see Quakespasm-Spiked Quake/pr_ext.c SV_Multicast
+ */
+export function svMulticast(
+  msg: Uint8Array,
+  org: Vec3Read,
+  to: number,
+  one: number,
+  skipFull: boolean,
+): boolean {
+  const sv = svServer(); // the builtin's seam, which tests replace
+  const clients = svs.clients;
+  const n = svs.maxclients;
+  switch (to) {
+    case MULTICAST_ALL_U:
+    case MULTICAST_PHS_U:
+      return svMulticastTo(sv.datagram, msg, skipFull);
+    case MULTICAST_ALL_R:
+    case MULTICAST_PHS_R:
+      return svMulticastTo(sv.reliableDatagram, msg, false);
+    case MULTICAST_PVS_R:
+    case MULTICAST_PVS_U: {
+      const pvs = sv.worldmodel === null ?
+        null :
+        modLeafPVS(modPointInLeaf(org, sv.worldmodel), sv.worldmodel);
+      let sent = false;
+      for (let i = 0; i < n; i++) {
+        const client = clients[i];
+        if (client.active === false || client.edict === null) continue;
+        if (pvs !== null) {
+          const cluster = modPointInLeaf(client.edict.v.origin, sv.worldmodel!)
+            ._leafIndex - 1;
+          // the world's own leaf is 0, which sees everything
+          if (
+            cluster >= 0 && (pvs[cluster >> 3] & (1 << (cluster & 7))) === 0
+          ) {
+            continue;
+          }
+        }
+        if (
+          to === MULTICAST_PVS_R ?
+            svMulticastTo(client.message, msg, false) :
+            svMulticastTo(client.datagram, msg, skipFull)
+        ) {
+          sent = true;
+        }
+      }
+      return sent;
+    }
+    case MULTICAST_ONE_U:
+    case MULTICAST_ONE_R:
+      if (one >= 0 && one < n && clients[one].active) {
+        return to === MULTICAST_ONE_R ?
+          svMulticastTo(clients[one].message, msg, false) :
+          svMulticastTo(clients[one].datagram, msg, skipFull);
+      }
+      return false;
+  }
+  return false;
+}
+
+function svMulticastTo(
+  buf: SizeBufLike,
+  msg: Uint8Array,
+  skipFull: boolean,
+): boolean {
+  if (skipFull && buf.cursize + msg.length > buf.maxsize) return false;
+  szWrite(buf, msg, msg.length);
+  return true;
+}
+
+// GameMessages: the message being built, header and payload, sent whole
+const gameMessage = new SizeBuf({ size: MAX_DATAGRAM, allowoverflow: true });
+let gameMessageBegun = false;
+
+function gameMessageWrite(): SizeBuf {
+  if (!gameMessageBegun) {
+    throw new Error("GameMessages: write before begin");
+  }
+  return gameMessage;
+}
+
+/**
+ * Not in C: the server's GameMessages (game-api/entity_game.ts), a game's own
+ * svc_icaro_ext messages over the same buffers as QuakeC's multicast. Icaro's
+ * server always sends PROTOCOL_ICARO, so every client can skip one.
+ */
+export const svGameMessages: GameMessages = {
+  begin(id) {
+    if (!Number.isInteger(id) || id < GAME_MESSAGE_FIRST || id > 0xffff) {
+      throw new Error(
+        "GameMessages.begin: " + id + " is not a game id (0x8000 to 0xffff)",
+      );
+    }
+    szClear(gameMessage);
+    msgWriteByte(gameMessage, svc_icaro_ext);
+    msgWriteShort(gameMessage, id);
+    msgWriteShort(gameMessage, 0); // the length, set by send
+    gameMessageBegun = true;
+  },
+  writeByte: (v) => msgWriteByte(gameMessageWrite(), v),
+  writeChar: (v) => msgWriteChar(gameMessageWrite(), v),
+  writeShort: (v) => msgWriteShort(gameMessageWrite(), v),
+  writeLong: (v) => msgWriteLong(gameMessageWrite(), v),
+  writeFloat: (v) => msgWriteFloat(gameMessageWrite(), v),
+  writeCoord: (v) => msgWriteCoord(gameMessageWrite(), v),
+  writeAngle: (v) => msgWriteAngle(gameMessageWrite(), v),
+  writeString: (v) => msgWriteString(gameMessageWrite(), v),
+  writeEntity: (ent) => msgWriteShort(gameMessageWrite(), entityIndex(ent)),
+  send(to, origin, client) {
+    const buf = gameMessageWrite();
+    gameMessageBegun = false;
+    const length = buf.cursize - ICARO_EXT_HEADER_BYTES;
+    if (buf.overflowed || length > 0xffff) {
+      throw new Error("GameMessages.send: the message is too long");
+    }
+    buf.data[3] = length & 0xff; // the short after the id, little-endian
+    buf.data[4] = length >> 8;
+    const one = client === null ? -1 : entityIndex(client) - 1;
+    return svMulticast(
+      buf.data.subarray(0, buf.cursize),
+      origin,
+      to,
+      one,
+      true,
+    );
+  },
+};

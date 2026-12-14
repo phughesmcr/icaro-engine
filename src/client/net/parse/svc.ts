@@ -55,6 +55,7 @@ import { csdlChunk } from "../csprogs_download.ts";
 import { clState } from "../../client_state.ts";
 import { netDiagChoked, netDiagClearWindow } from "../../../net/diagnostics.ts";
 import { gameClientState } from "../../../host/game_client.ts";
+import { GAME_MESSAGE_FIRST } from "../../../game-api/entity_game.ts";
 import { fogParseServerMessage } from "../../../render/frontend/fog.ts";
 import { sPrecacheSound, sStopSound } from "../../../audio/output.ts";
 import {
@@ -548,6 +549,17 @@ export function clParseSvcIcaroExt(_cmd: number) {
     clParseLerpFinish(length);
   } else if (id === ICARO_EXT_CSPROGS) {
     csdlChunk(length); // revision 12: part of the server's csprogs.dat
+  } else if (id >= GAME_MESSAGE_FIRST) {
+    // not in C: the game's own message, for its client (GameClient.message)
+    const game = gameClientState.client;
+    if (game !== null && game.message !== undefined) {
+      game.message(id, length);
+      if (msgState.msgReadCount > end) {
+        clientHostCalls.hostError(
+          "CL_ParseServerMessage: game message " + id + " read past its length",
+        );
+      }
+    }
   } else if (
     (id === ICARO_EXT_ENTEFFECTS || id === ICARO_EXT_STATICEFFECTS) &&
     clIcaro.optional.length > 0 &&
