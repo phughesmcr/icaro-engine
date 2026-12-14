@@ -22,3 +22,6 @@ cd4c4c7baf9ba7bfb26fb23e1c53b4aacf9f43de
 
 # The tests under tests/ become TypeScript: renames and the specifier rewrites
 b8408e4cacf627306bde3f933ec036e153150103
+
+# Stage 3: the edict constants move to sim, specifier rewrites
+9abe3c8a753101cc2fbf8619b70734e37a75a039
