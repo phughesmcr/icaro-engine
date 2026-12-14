@@ -14,16 +14,16 @@ names are from its
 - **Stages 1, 4, 5 and 6.** Stage 4 puts the server in its own realm, stage 5
   is the [pmove driver](stage-5-pmove-protocol.md) and stage 6 is
   [`registerGame`](stage-6-contracts.md#games).
-- **A Miski release.** JSR's newest `1.0.0-beta.5` has no `quake-compat`
-  export, and `31cc51b` still has that version number. PR 1 needs no more than
-  the release: `createWordBlock` creates no entity, so it works before
-  `world.init()`.
+- **A Miski release.** `1.0.0-beta.6` exports `quake-compat`, and PR 1 pins
+  it. PR 1 needs no more than the release: `createWordBlock` creates no
+  entity, so it works before `world.init()`.
 - **A synchronous ready in Miski, for PR 2.** `svSpawnServer` and
   `prLoadClientProgs` are synchronous, but `world.entities.create` needs
   `world.init()`, which is `async`. It happens to set the state before its first
   `await`; Miski's README says that state is not readiness. Miski adds a
-  synchronous ready for a world with no systems, in the same release as
-  `quake-compat` ([owner decision 4](#owner-decisions)).
+  synchronous ready for a world with no systems
+  ([owner decision 4](#owner-decisions)). `1.0.0-beta.6` does not have it yet,
+  so PR 2 waits for the next release.
 
 ## Today
 
@@ -134,7 +134,9 @@ today (`edict.ts`). The interpreter reads the block from the array
 A `new Edict(i, entityfields)` on its own keeps a private buffer and stays
 outside any table: a test that builds a table uses `prAllocEdicts`.
 `tools/bench/qcvm_bench.js` needs no edit, nor does a test whose table stays
-within its `count`; one that grows past it passes a capacity. Miski's smallest
+within its `count`. In PR 1 a record grown past the block's capacity, which
+only a test's table can be, keeps a buffer of its own; PR 3, which indexes the
+block, needs such a test to pass a capacity. Miski's smallest
 world is 8 slots (`MIN_WORLD_CAPACITY`), so the world and block take
 `max(capacity, 8)` for the smaller test tables.
 
@@ -523,8 +525,12 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   builds with `--frozen-lockfile`). `apps/room-server/` is a workspace member, so it
   needs no pin of its own. Each map builds a world and block, CSQC at 32000
   rows, and edicts view their rows. Allocation is unchanged. Same test
-  outcomes, count and checksums. Also: `deno task build` bundles Miski for the
-  browser (its first runtime JSR import), and memory is measured.
+  outcomes, count and checksums. Also: `deno task client-build` bundles Miski
+  for the browser, and memory is measured. Miski comes from JSR's npm registry
+  (`npm:@jsr/phughesmcr__miski`, with `.npmrc`'s
+  `@jsr:registry=https://npm.jsr.io`), so Vite finds it in `node_modules`
+  like `three`; the lock's tarball URLs let the room image build without
+  `.npmrc`.
 - **PR 2, Miski allocates** (behaviour): the alloc table above. Tests in the
   edict test file: the veto's two times, reserved slots, reuse keeps non-field
   state, free twice, a stale handle, a load with free blocks and a shorter

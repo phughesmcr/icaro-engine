@@ -201,6 +201,15 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   (Rolldown). Licence:
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
+- **Miski 1.0.0-beta.6** (`@phughesmcr/miski`, `@phughesmcr/miski/quake-compat`),
+  with its dependencies `@phughesmcr/partitionedbuffer` 0.5.0,
+  `@phughesmcr/bitpool` 0.9.1 and `@phughesmcr/booleanarray` 0.13.0, by
+  P. Hughes. The edict table's word block (`src/vm/edict.ts`
+  `prAllocEdicts`), on the page, in the server Worker and in the room server.
+  JSR packages, installed through JSR's npm registry (`.npmrc`, `deno.json`)
+  and bundled by Vite. Licence: MIT (each package's `LICENSE`). Source:
+  [phughesmcr/Miski](https://github.com/phughesmcr/Miski),
+  [phughesmcr/PartitionedBuffer](https://github.com/phughesmcr/PartitionedBuffer).
 - **nipplejs 1.0.4.** The touch move stick. Licence:
   [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
@@ -264,7 +273,7 @@ them.
 npm and JSR package versions are pinned in [deno.lock](deno.lock), the one
 lockfile for the workspace (the root and `apps/room-server/`). None of these packages is
 in this repository or the client. `apps/room-server/game_server.ts` imports no npm
-package.
+package but Miski (above).
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
   `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts` only.
