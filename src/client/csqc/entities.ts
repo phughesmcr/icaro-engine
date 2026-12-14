@@ -205,6 +205,9 @@ export function csqcEntsClear(): void {
   csqcEntities.length = 0;
   csqcSkelClear();
   csqcSkinClear();
+  // the builtins' trace would keep an unloaded program's edict, and with it
+  // the program's whole field block; each builtin writes it before reading
+  scratchTrace.ent = null;
 }
 
 /** The world's areanodes, once the program's world edict is set */

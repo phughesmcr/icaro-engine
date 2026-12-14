@@ -137,6 +137,13 @@ const _checkwaterPoint = new Float32Array(3);
 const _ladderAhead = new Float32Array(3);
 const _inpusherTrace = new Trace();
 
+/** Drops this module's scratch edicts for a new map. Not in C, whose traces are on the stack: a scratch trace would keep the
+ * last map's edicts, and with them its whole field block. Each use writes it
+ * before reading it. */
+export function svClearPhysicsScratch(): void {
+  _inpusherTrace.ent = null;
+}
+
 // Cached buffer for svPhysicsToss (Golden Rule #4)
 const _tossMove = new Float32Array(3);
 const _followAngles = new Float32Array(3);

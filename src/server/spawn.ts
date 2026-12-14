@@ -46,7 +46,11 @@ import {
 } from "../vm/edict.ts";
 import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
 import { svClearWorld } from "./world.ts";
-import { svPhysics } from "./physics.ts";
+import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
+import { svClearEntityCandidates } from "./candidates.ts";
+import { svClearPlayerScratch } from "./player.ts";
+import { svClearMoveScratch } from "./monster_move.ts";
+import { svClearBuiltinScratch } from "./builtins/server_builtins.ts";
 import { svAntilagClear } from "./antilag.ts";
 import { svLoadNav } from "./nav_graph.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
@@ -240,6 +244,13 @@ export function svSpawnServer(server: string): void {
   for (let i = svs.maxclients; i < svs.clients.length; i++) {
     svs.clients[i].edict = null;
   }
+  // nor does the scratch that moves and sends use (not in C, whose scratch
+  // is on the stack); svClearWorld clears world.ts's
+  svClearEntityCandidates();
+  svClearPhysicsScratch();
+  svClearPlayerScratch();
+  svClearMoveScratch();
+  svClearBuiltinScratch();
 
   sv.state = ss_loading;
   sv.paused = false;
