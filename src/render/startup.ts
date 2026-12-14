@@ -55,7 +55,7 @@ import {
   r_dlightpvs,
   r_flatlightstyles,
   r_lerplightstyles,
-} from "./dynamic_light.ts";
+} from "./frontend/dynamic_light.ts";
 import { glModelUploadInit } from "./model_upload.ts";
 import { rReadPointFileF } from "../fx/particles.ts";
 import { skyInit, skyNewMap } from "./sky.ts";

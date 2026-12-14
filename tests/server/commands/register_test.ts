@@ -181,3 +181,32 @@ Deno.test("a client's command runs its server half", () => {
     svUser.svPlayer = null;
   }
 });
+
+Deno.test("the console kicks under the host player's name, the client on the local connection", async () => {
+  serverRealm();
+  const { useSockets } = await import("../../support/net_sockets.ts");
+  const loop = await import("../../../src/net/loopback.ts");
+  const restoreSockets = useSockets(4);
+  const host = player("Ranger");
+  const guest = player("Guest");
+  host.active = guest.active = true;
+  loop.loopConnect("local");
+  host.netconnection = loop.loopCheckNewConnections();
+  assert(loop.loopIsServerSocket(host.netconnection), "on loopback");
+  const saved = [svs.maxclients, svs.clients, sv.active];
+  svs.maxclients = 2;
+  svs.clients = [host, guest];
+  sv.active = true;
+  try {
+    run("kick Guest", srcCommand);
+    const said = new TextDecoder().decode(
+      guest.message.data.subarray(0, guest.message.cursize),
+    );
+    assert(said.includes("Kicked by Ranger"), said);
+    assertEqual(guest.active, false, "dropped");
+  } finally {
+    [svs.maxclients, svs.clients, sv.active] = saved;
+    loop.loopClose(host.netconnection);
+    restoreSockets();
+  }
+});
