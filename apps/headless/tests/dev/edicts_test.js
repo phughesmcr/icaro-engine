@@ -187,10 +187,10 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     );
 
     // a free edict has no fields and takes none
-    await s.eval(async (load, num) => {
-      const { edFree } = await load("src/vm/edict.ts");
-      const { sv } = await load("src/server/state.ts");
-      edFree(sv.edicts[num]);
+    await s.serverEval(async (load, num) => {
+        const { edFree } = await load("src/vm/edict.ts");
+        const { sv } = await load("src/server/state.ts");
+        edFree(sv.edicts[num]);
     }, trigger.num);
     const freed = await get(trigger.num);
     assertJson([freed.free, freed.fields], [true, {}], "freed");
@@ -205,10 +205,10 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     );
 
     // a guest, as a hosted room has: active, and not on the loopback socket
-    await s.eval(async (load) => {
-      const { svs } = await load("src/server/state.ts");
-      svs.clients[1].active = true;
-      svs.clients[1].netconnection = null;
+    await s.serverEval(async (load) => {
+        const { svs } = await load("src/server/state.ts");
+        svs.clients[1].active = true;
+        svs.clients[1].netconnection = null;
     });
     await assertRejects(
       () => set(1, { health: 1 }),

@@ -92,6 +92,7 @@ export function Dev_BrowserOptions(options) {
     ref = null,
     checkout = null,
     headed = false,
+    serverWorker = true,
     ...unknown
   } = options;
   if (Object.keys(unknown).length > 0) {
@@ -134,6 +135,7 @@ export function Dev_BrowserOptions(options) {
     ref,
     checkout,
     headed,
+    serverWorker: serverWorker !== false,
   };
 }
 
@@ -355,12 +357,34 @@ async function open(options, dir) {
   page = await context.newPage();
   watch(page);
 
-  // serverworker=0: the dev functions and eval read and write the server's
-  // state in the page (docs/design/server-worker.md)
+  // The server runs in the agent's Worker with the dev functions added: the
+  // page asks for the agent's entry, which this swaps for the dev one. An
+  // older checkout (ref) has no dev entry and keeps its server on the page,
+  // where its dev functions read it (docs/design/server-worker.md).
+  const worker = opts.serverWorker === true &&
+    existsSync(join(root, "apps/headless/dev/server_worker_entry.ts"));
+  if (worker === true) {
+    await context.addInitScript(() => {
+      const Native = globalThis.Worker;
+      globalThis.Worker = class extends Native {
+        constructor(url, options) {
+          super(
+            String(url).replace(
+              "headless/agent/server_worker_entry",
+              "headless/dev/server_worker_entry",
+            ),
+            options,
+          );
+        }
+      };
+    });
+  }
   const query = new URLSearchParams({
     base: opts.base,
     sw: "off",
-    serverworker: "0",
+    ...(worker === true ?
+      { serverworker: "1", agent: "realtime" } :
+      { serverworker: "0" }),
   });
   if (opts.game !== null) query.set("game", opts.game);
   if (opts.renderer !== null) query.set("renderer", opts.renderer);
@@ -426,10 +450,10 @@ async function dev([module, fn, ...rest]) {
   return JSON.parse(json);
 }
 
-async function evaluate([source, ...rest]) {
+async function evaluate(op, [source, ...rest]) {
   const json = await page.evaluate(
-    ({ source, rest }) => globalThis.__icaroDev.eval(source, rest),
-    { source, rest: rest.slice(0, 1) },
+    ({ op, source, rest }) => globalThis.__icaroDev[op](source, rest),
+    { op, source, rest: rest.slice(0, 1) },
   );
   return JSON.parse(json);
 }
@@ -517,7 +541,8 @@ async function run(op, args, dir) {
     case "dev":
       return await dev(args);
     case "eval":
-      return await evaluate(args);
+    case "serverEval":
+      return await evaluate(op, args);
     case "shot":
       return await shot(args[0]);
     case "mark":
