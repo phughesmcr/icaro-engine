@@ -346,7 +346,14 @@ Scripted particles and decals are not in the port (see Layers).
 (`mesh.ts:649`) and `rSetupEntityTransform` (`mesh.ts:771`) move to the
 front-end and write the columns; `r_lerpmodels 0` still writes `blend` 1
 (`mesh.ts:1235`). **Player and custom skins** are built in the front-end from
-paletted pixels and written with `replaceTexture` to a handle per player.
+paletted pixels (`frontend/player_skin.ts`) and written with `createTexture`
+to a handle per player, model header and skin (a player's `.mdl`, its MD5 and
+a corpse's head each need their own; at most eight a player), which new
+colours rebuild with `replaceTexture` when next drawn. A CSQC program's
+coloured skins are a handle per header, skin and colours. The alias row's
+`skin` column holds the handle, -1 for the model's own skin; a program's
+replacement image stays in the backend (`csqc_skin.ts`) and covers the row's
+skin once loaded. Done in PR 4b, second part.
 
 **The entity cache.** The backend keeps its meshes and materials in an array
 indexed by `key`, instead of on `Entity`. The front-end assigns

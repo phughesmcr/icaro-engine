@@ -28,7 +28,17 @@ const { LERP_EXPLICIT } = await import("../../../src/sim/limits.ts");
 const { cl, clEntities } = await import(
   "../../../src/client/session.ts"
 );
-const gl_playerskin = await import("../../../src/render/player_skin.ts");
+const { playerSkinHandle, playerSkinsBind, playerSkinsTranslate } =
+  await import("../../../src/render/frontend/player_skin.ts");
+const { rTexture } = await import("../../../src/render/texture_handles.ts");
+const { threeResources } = await import("../../../src/render/model_upload.ts");
+playerSkinsBind(threeResources);
+
+/** The texture of player `playernum`'s skin 0 of `hdr`, made or rebuilt now */
+// deno-lint-ignore no-explicit-any
+function skinOf(playernum: number, hdr: any) {
+  return rTexture(playerSkinHandle(playernum, hdr, 0));
+}
 const { rAvertexNormals } = await import("../../../src/render/normal_dots.ts");
 const { conSetPrintFunctions } = await import("../../../src/console/print.ts");
 const {
@@ -585,6 +595,7 @@ function buildEntity(mod) {
   return {
     frame: 0,
     lerpflags: 0,
+    customSkin: null,
     colormap: 0,
     skinnum: 0,
     model: mod,
@@ -655,17 +666,17 @@ Deno.test("an alias entity whose colormap names a player wears that player's ski
     try {
       cl.scores = [{ colors: 0x4c }, { colors: 0x21 }];
       cl.maxclients = 2;
-      gl_playerskin.rTranslatePlayerSkin(0, 0x4c);
-      gl_playerskin.rTranslatePlayerSkin(1, 0x21);
+      playerSkinsTranslate(0, 0x4c, clEntities);
+      playerSkinsTranslate(1, 0x21, clEntities);
 
       // a corpse the bodyque copied player 2's colormap to
       const corpse = buildEntity(mod);
       corpse.colormap = 2;
       drawAlias(corpse, mdl, DOTS, SHADE);
-      const skin = gl_playerskin.rGetPlayerSkin(1, mdl, 0);
+      const skin = skinOf(1, mdl);
       assertEqual(cacheOf(corpse).playerSkinTexture, skin, "player 2's skin");
       assertEqual(
-        skin !== gl_playerskin.rGetPlayerSkin(0, mdl, 0),
+        skin !== skinOf(0, mdl),
         true,
         "not player 1's",
       );
@@ -688,10 +699,10 @@ Deno.test("an alias entity whose colormap names a player wears that player's ski
         );
       }
 
-      // new colours drop the shared skin
-      gl_playerskin.rTranslatePlayerSkin(1, 0x55);
+      // new colours rebuild the shared skin, at its handle
+      playerSkinsTranslate(1, 0x55, clEntities);
       assertEqual(
-        gl_playerskin.rGetPlayerSkin(1, mdl, 0) !== skin,
+        skinOf(1, mdl) !== skin,
         true,
         "translated again for the new colours",
       );
@@ -729,16 +740,16 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
         mod = model_mod.modForName(base + ".mdl", true);
         mdl = model_mod.modExtradata(mod);
         ent.model = mod;
-        gl_playerskin.rTranslatePlayerSkin(0);
+        playerSkinsTranslate(0, 0, clEntities);
       });
-      const mdlTexture = gl_playerskin.rGetPlayerSkin(0, mdl, 0);
+      const mdlTexture = skinOf(0, mdl);
       assertEqual(mdlTexture !== null, true, base + ": .mdl translation");
 
       await withEnhanced(1, () => {
         md5 = alias_mod.modEnhancedAliasHeader(mod);
         assertEqual(md5 !== mdl, true, base + ": MD5 loaded");
         drawAlias(ent, md5, DOTS, SHADE);
-        const texture = gl_playerskin.rGetPlayerSkin(0, md5, 0);
+        const texture = skinOf(0, md5);
         if (translates) {
           assertEqual(
             texture !== null && texture !== mdlTexture,
@@ -757,12 +768,12 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
           );
           drawAlias(ent, md5, DOTS, SHADE);
           assertEqual(
-            gl_playerskin.rGetPlayerSkin(0, md5, 0),
+            skinOf(0, md5),
             texture,
             base + ": not again",
           );
           assertEqual(
-            gl_playerskin.rGetPlayerSkin(0, mdl, 0),
+            skinOf(0, mdl),
             mdlTexture,
             base + ": the .mdl's skin is kept",
           );

@@ -27,6 +27,7 @@ function fakeResources(): {
     createPalettedTexture: (
       desc,
     ) => (paletted.push(desc), 200 + paletted.length),
+    replaceTexture: () => {},
     loadExternalTexture: () => {},
     loadExternalSkin: () => {},
     disposeTexture: () => {},

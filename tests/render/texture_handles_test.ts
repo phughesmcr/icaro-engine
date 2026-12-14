@@ -130,6 +130,69 @@ Deno.test("disposing a handle frees its base and fullbright layer once", () => {
   assertEquals(base._fullbright, null);
 });
 
+Deno.test("replacing a handle's texture keeps the handle and frees the old one", () => {
+  const old = texture("old");
+  const oldGlow = texture("old:fullbright");
+  old._fullbright = oldGlow;
+  glquake.glRegisterTexture(old);
+  glquake.glRegisterTexture(oldGlow);
+  const oldFreed = disposals(old);
+  const glowFreed = disposals(oldGlow);
+  const h = rTextureAdd(old);
+  const count = handles.rTextureCount();
+
+  const next = texture("next");
+  assertEquals(handles.rTextureReplace(h, next), true);
+  assertEquals(rTexture(h), next, "the handle names the new texture");
+  assertEquals(handles.rTextureCount(), count, "no handle minted");
+  assertEquals([oldFreed.count, glowFreed.count], [1, 1], "the old one freed");
+  assertEquals(glquake._allGameTextures.includes(old), false);
+  assertEquals(glquake._allGameTextures.includes(oldGlow), false);
+  const nextFreed = disposals(next);
+  assertEquals(handles.rTextureReplace(h, next), true);
+  assertEquals(nextFreed.count, 0, "itself: kept");
+
+  // a freed handle, or -1: the new texture has nowhere to go
+  rTextureDispose(h);
+  for (const gone of [h, -1]) {
+    const late = texture("late");
+    const lateFreed = disposals(late);
+    assertEquals(handles.rTextureReplace(gone, late), false);
+    assertEquals(lateFreed.count, 1, "freed instead");
+    assertEquals(rTexture(gone), null, "the handle stays freed");
+  }
+});
+
+Deno.test("the resources' replaceTexture rebuilds a skin at its handle, size and all", async () => {
+  const { threeResources } = await import("../../src/render/model_upload.ts");
+  const desc = (width: number, height: number) => ({
+    name: "playerskin",
+    width,
+    height,
+    pixels: new Uint8Array(width * height * 4),
+    mipmap: false,
+  });
+  const h = threeResources.createTexture(desc(4, 2));
+  const first = rTexture(h)!;
+  threeResources.replaceTexture(h, desc(2, 1));
+  const second = rTexture(h)!;
+  assertNotEquals(second, first, "a new texture");
+  const image = second.image as { width: number; height: number };
+  assertEquals([image.width, image.height], [2, 1]);
+  assertEquals(glquake._allGameTextures.includes(first), false, "old let go");
+  assertEquals(glquake._allGameTextures.includes(second), true);
+
+  threeResources.disposeTexture(h);
+  const registered = glquake._allGameTextures.length;
+  threeResources.replaceTexture(h, desc(2, 1));
+  assertEquals(rTexture(h), null, "a freed handle stays freed");
+  assertEquals(
+    glquake._allGameTextures.length,
+    registered,
+    "and nothing is made for it",
+  );
+});
+
 let brushSerial = 0;
 
 /**
