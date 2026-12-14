@@ -43,7 +43,10 @@ const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_water = await import("../../src/render/water.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
-const gl_frustum = await import("../../src/render/frustum.ts");
+const gl_frustum = await import("../../src/render/frontend/view_frustum.ts");
+const { rSceneSizeWorld, threeScene } = await import(
+  "../../src/render/scene_tables.ts"
+);
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
 const { rBindScene } = await import("../../src/render/bound.ts");
@@ -74,6 +77,7 @@ for (const map of MAPS) {
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) continue;
   const world = modForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
+  rSceneSizeWorld(world.numsurfaces); // as glBuildLightmaps
 
   // Instances like rBuildWorldMeshes: one per drawn surface with all its leaves
   const surfaceToLeaves = new Map();
@@ -95,12 +99,13 @@ for (const map of MAPS) {
     },
   };
   const visInfo = [];
-  for (const [, leaves] of surfaceToLeaves) {
+  const surfaceIndex = new Map(world.surfaces.map((s, k) => [s, k]));
+  for (const [s] of surfaceToLeaves) {
     visInfo.push({
       batch: stub,
       batchIndex: visInfo.length % 40,
       instanceId: visInfo.length,
-      leaves,
+      surface: surfaceIndex.get(s),
     });
   }
   const batches = Array.from({ length: 40 }, () => ({ visible: true }));
@@ -188,7 +193,7 @@ for (const map of MAPS) {
           visInfo,
           batches,
           counts,
-          rState.rVisFrameCount,
+          threeScene.tables.world.surfaceVisible,
         )
       ),
     );
