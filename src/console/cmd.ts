@@ -182,7 +182,7 @@ export function cmdSetQcConsoleHook(
 }
 
 /**
- * Not in C: removes a command a CSQC program registered (`cl_csqc.ts`). Only
+ * Not in C: removes a command a CSQC program registered (`program.ts`). Only
  * one with no flags: `CLIENT_OK` names are also listed apart.
  * @see Ironwail Quake/cmd.c Cmd_RemoveCommand
  */

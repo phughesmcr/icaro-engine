@@ -1,4 +1,4 @@
-// sv_phys.ts: server physics.
+// physics.ts: server physics.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
@@ -32,11 +32,11 @@ import {
   svPushMove,
   svPushRotate,
   svWalkMove,
-} from "../../src/server/sv_phys.ts";
+} from "../../src/server/physics.ts";
 import { sv_gravity } from "../../src/sim/phys_cvars.ts";
 import * as cvar from "../../src/console/cvar.ts";
 import * as phys_cvars from "../../src/sim/phys_cvars.ts";
-import * as sv_phys from "../../src/server/sv_phys.ts";
+import * as sv_phys from "../../src/server/physics.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { cmdExecuteString } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
@@ -54,7 +54,7 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../src/sim/limits.ts";
-import { pr_checkextension } from "../../src/vm/pr_builtins.ts";
+import { pr_checkextension } from "../../src/vm/builtins/core.ts";
 import {
   Client,
   sv,

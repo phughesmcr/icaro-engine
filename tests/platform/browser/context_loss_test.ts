@@ -6,7 +6,7 @@ import { rState } from "../../../src/render/render_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
-await import("../../../src/render/gl_rmain.ts");
+await import("../../../src/render/scene_passes.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const loss = await import("../../../src/platform/browser/context_loss.ts");
 const postprocess = await import("../../../src/render/post_process.ts");

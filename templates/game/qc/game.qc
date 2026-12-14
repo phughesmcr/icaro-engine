@@ -4,7 +4,7 @@
 
 // The base's defs.qc declares only the builtins the base calls; a game
 // declares the others it needs, with the engine's numbers
-// (src/server/builtins/pr_cmds.ts).
+// (src/server/builtins/server_builtins.ts).
 void(entity client, string s) centerprint = #73;
 
 /*

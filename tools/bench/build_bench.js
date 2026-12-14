@@ -35,7 +35,7 @@ globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const { cl } = await import("../../src/client/session.ts");
-const gl_rmain = await import("../../src/render/gl_rmain.ts");
+const gl_rmain = await import("../../src/render/scene_passes.ts");
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
 const { rBindScene } = await import("../../src/render/bound.ts");

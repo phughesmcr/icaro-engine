@@ -1,4 +1,4 @@
-// CSQC's HUD set (cl_csqc.ts, after Ironwail): load and unload, the gates in
+// CSQC's HUD set (program.ts, after Ironwail): load and unload, the gates in
 // status_bar.ts and status_hud.ts, and what a program may do on a server that
 // isn't the player's own (docs/design/csqc-design-2026-12.md). The programs are
 // built by synthetic_progs.ts; the engine runs headless.
@@ -44,7 +44,7 @@ import {
   clShutdownCSProgs,
   clUpdateCSQCView,
   csqcIsDownloaded,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import {
   csqcViewScale,
   VF_DRAWCROSSHAIR,
@@ -105,7 +105,7 @@ import {
   clGetFrame,
   clResetPrediction,
   clStoreCommand,
-} from "../../../src/client/predict/cl_pred.ts";
+} from "../../../src/client/predict/prediction.ts";
 import { shellPort } from "../../../src/platform/ports/shell_port.ts";
 import {
   csqcFontClear,
@@ -152,14 +152,14 @@ import {
   prExtfields,
   prLoadProgs,
 } from "../../../src/vm/edict.ts";
-import { prInitBuiltins } from "../../../src/server/builtins/pr_cmds.ts";
+import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
 import { prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
 import { comAddVirtualFile, comLoadFile } from "../../../src/fs/game_files.ts";
 import {
   pr_checkextension,
   prClientQcextensions,
   prQcextensions,
-} from "../../../src/vm/pr_builtins.ts";
+} from "../../../src/vm/builtins/core.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { netMessage } from "../../../src/net/framing.ts";

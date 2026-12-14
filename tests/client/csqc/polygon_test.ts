@@ -13,7 +13,7 @@ import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import { csqcView } from "../../../src/client/csqc/view.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";

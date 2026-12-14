@@ -11,7 +11,7 @@ import { rState } from "../../../src/render/render_state.ts";
 await import("../../../src/render/world_surfaces.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
 const vidState = await import("../../../src/platform/vid_state.ts");
-const gl_rmain = await import("../../../src/render/gl_rmain.ts");
+const gl_rmain = await import("../../../src/render/scene_passes.ts");
 const mod_types = await import("../../../src/sim/model/types.ts");
 const bspfile = await import("../../../src/sim/model/bspfile.ts");
 const gl_frustum = await import("../../../src/render/frustum.ts");
@@ -26,14 +26,16 @@ const { cl } = await import("../../../src/client/session.ts");
 await import("../../../src/host/startup.ts");
 const cvarModule = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
-const input = await import("../../../src/platform/browser/in_web.ts");
+const input = await import("../../../src/platform/browser/web_input.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
 // The drivers this file loads, as a root's compose installs them
 const { inputDriverDefaults, inputDriverInstall } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
-const { inWebDriver } = await import("../../../src/platform/browser/in_web.ts");
+const { inWebDriver } = await import(
+  "../../../src/platform/browser/web_input.ts"
+);
 const { touchDriver } = await import(
   "../../../src/platform/browser/touch/touch.ts"
 );

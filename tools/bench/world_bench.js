@@ -42,7 +42,7 @@ console.log = () => {};
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_water = await import("../../src/render/water.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
-const gl_rmain = await import("../../src/render/gl_rmain.ts");
+const gl_rmain = await import("../../src/render/scene_passes.ts");
 const gl_frustum = await import("../../src/render/frustum.ts");
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader

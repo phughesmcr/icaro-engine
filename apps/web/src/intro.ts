@@ -26,7 +26,7 @@
 // still stops here. ?launcher=1 shows it anyway. Every control is reached by
 // Tab, the arrow keys, or a gamepad's D-pad and left stick; A or Start presses
 // it and B pauses a download. The pad is polled only here, and the game's own
-// input (in_web.ts) takes it over once the page is gone.
+// input (web_input.ts) takes it over once the page is gone.
 // docs/design/intro-design-2026-12.md has the design,
 // docs/librequake-content.md the rules.
 
@@ -175,7 +175,7 @@ interface IntroPadState {
 // launcher.
 export const INTRO_PAD_SETTLE = 60;
 
-// Standard mapping, as in_web.ts reads it (the entry chunk carries no engine
+// Standard mapping, as web_input.ts reads it (the entry chunk carries no engine
 // code): 0 A, 1 B, 9 Start, 12-15 D-pad up, down, left, right; axes 0 and 1
 // the left stick. A stick counts past 0.6 and until it is back under 0.3.
 function introPadDown(pad: IntroPad, was: number): number {

@@ -46,7 +46,7 @@ import {
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { clearLink, insertLinkBefore, Link } from "../../src/sim/link.ts";
 import * as common from "../../src/console/print.ts";
-import "../../src/server/sv_phys.ts";
+import "../../src/server/physics.ts";
 import "../../src/host/startup.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
 await import("../support/server_calls.ts");

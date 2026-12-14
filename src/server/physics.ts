@@ -37,7 +37,7 @@ import {
   prProgToEdict,
 } from "../vm/progs.ts";
 import type { GameModule } from "../game-api/game_module.ts";
-import { pr_checkextension } from "../vm/pr_builtins.ts";
+import { pr_checkextension } from "../vm/builtins/core.ts";
 import { edFindFieldOffset, prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prThreadsRun } from "../vm/thread.ts";
@@ -268,7 +268,7 @@ export function setPhysicsSoundDefaults(game: GameModule | null): void {
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
 // to world.ts, here. They are private, so only
-// svPhysTestHooks can rebind them; sv_phys.ts, monster_move.ts and player.ts call
+// svPhysTestHooks can rebind them; physics.ts, monster_move.ts and player.ts call
 // them through the functions below, which keep the C names and arity.
 let svMoveFn: typeof _svMove = _svMove;
 let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;

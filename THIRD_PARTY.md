@@ -152,8 +152,8 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   (file header). Source:
   [sezero/quakespasm](https://github.com/sezero/quakespasm).
 - **Quakespasm-Spiked, Spike.** `alias.ts` and `brush.ts` cite it for two features (holey
-  alias skins and the water visibility check), `pr_cmds.ts` for `infokey` and
-  the numbers of builtins #79 and #80, `sv_phys.ts` and `pr_builtins.ts` for
+  alias skins and the water visibility check), `server_builtins.ts` for `infokey` and
+  the numbers of builtins #79 and #80, `physics.ts` and `builtins/core.ts` for
   rotating pushers only after `DP_SV_ROTATINGBMODEL` is asked for, and
   `server_init.ts` for the `sv_aim` default; `fte.ts` and `cl_parse.ts` for
   reading demos with FTE protocol extensions; `world.ts` credits Spike for a fix
@@ -161,7 +161,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   [GPL version 2 or later](https://github.com/Shpoike/Quakespasm/blob/4c0c55f7830715cf8670f586c7be01ebce262d23/Quake/gl_model.c#L1-L22)
   (file headers). Source:
   [Shpoike/Quakespasm](https://github.com/Shpoike/Quakespasm).
-- **FTEQW, the FTE team.** `pr_builtins.ts` ports its `Q_ftoa` and the
+- **FTEQW, the FTE team.** `builtins/core.ts` ports its `Q_ftoa` and the
   `ftos` and `vtos` number formats, with the `pr_brokenfloatconvert` cvar.
   `stain.ts` and the particle code port its lightmap stains.
   `iqm.ts` and `skeleton.ts` port its IQM model loader (with its

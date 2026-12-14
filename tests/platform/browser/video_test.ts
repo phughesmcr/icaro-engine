@@ -20,7 +20,9 @@ const {
 const { vidSetPalette, vid, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
-const { rVrectToViewport } = await import("../../../src/render/gl_rmain.ts");
+const { rVrectToViewport } = await import(
+  "../../../src/render/scene_passes.ts"
+);
 const { rInitSky } = await import("../../../src/render/warp.ts");
 
 // vidGetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.

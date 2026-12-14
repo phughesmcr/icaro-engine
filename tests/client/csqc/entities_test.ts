@@ -14,7 +14,7 @@ import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import {
   csqcAddEntities,
   csqcModel,

@@ -233,7 +233,8 @@ export function findInTs(
     ...cvarsAndCommands(code, name, [constructed, literal]),
     ...matchLines(code, declared, "function"),
     ...matchLines(code, assigned, "function"),
-    ...(/(^|\/)(pr_|cl_csqc)\w*\.ts$/.test(path) ?
+    ...(/(server\/builtins\/server_builtins|client\/csqc\/program|vm\/builtins\/core)\.ts$/
+        .test(path) ?
       findBuiltins(source, name) :
       []),
   ];

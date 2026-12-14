@@ -151,7 +151,7 @@ export function rEnsureSkyMaterials(): void {
 }
 
 // Skyrooms (Quakespasm-Spiked): while one is drawn behind the sky, the view's
-// sky surfaces only write depth, from this scene, which gl_rmain.ts draws
+// sky surfaces only write depth, from this scene, which scene_passes.ts draws
 // before the world (the renderer does not sort by renderOrder).
 let _skyMaskScene: THREE.Scene | null = null;
 let _skyMaskMaterial: MeshBasicNodeMaterial | null = null;

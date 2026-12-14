@@ -35,7 +35,7 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../sim/limits.ts";
-import { pr_checkextension } from "../vm/pr_builtins.ts";
+import { pr_checkextension } from "../vm/builtins/core.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prEdictToProg, prProgToEdict } from "../vm/progs.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";

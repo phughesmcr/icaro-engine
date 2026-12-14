@@ -1,4 +1,4 @@
-// gl_rmain.ts: rInit, the view model's chase cvar, alias model lighting
+// scene_passes.ts: rInit, the view model's chase cvar, alias model lighting
 // (rAliasLightPoint, rSetupAliasLighting), dlight coronas and sprite axes.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
@@ -6,7 +6,7 @@ import { assertEqual, assertNear } from "../support/assert.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
-const gl_rmain = await import("../../src/render/gl_rmain.ts");
+const gl_rmain = await import("../../src/render/scene_passes.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const chase = await import("../../src/client/view/chase.ts");
 const cvar = await import("../../src/console/cvar.ts");
@@ -390,7 +390,7 @@ Deno.test("R_SetupAliasLighting: without a .lit the shade is id's shadelight exa
       maxclients: opts.player ? 4 : 1,
       dlights,
     }, () => {
-      // each dlight's add, computed as gl_rmain.ts does
+      // each dlight's add, computed as scene_passes.ts does
       const adds = dlights.map((_d, i) => {
         const dist = [0, 0, 0];
         vectorSubtract(e.origin, clDlights[i].origin, dist);

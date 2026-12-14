@@ -55,13 +55,13 @@ import {
   clSimorg,
   clSimsmooth,
   clSimvel,
-} from "../predict/cl_pred.ts";
+} from "../predict/prediction.ts";
 import { PF_NOCLIP } from "../../net/protocol/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { clFrame, vBlend } from "../frame.ts";
 import { clState } from "../client_state.ts";
 
-// Lazy-loaded chaseUpdate (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
+// Lazy-loaded chaseUpdate (avoids circular dependency: web_input.ts → view.ts → chase.ts → client.ts)
 let _chaseUpdate: (() => void) | null = null;
 
 // The view is allowed to move slightly from it's true position for bobbing,
@@ -895,7 +895,7 @@ export function vCalcRefdef(): void {
   // Use predicted position for local player when running remotely (QuakeWorld-style prediction)
   // Use server-interpolated position when running locally, during demos, or if prediction is disabled
   const usePrediction = vUsePrediction();
-  // a prediction correction decays in the view (Icaro, cl_pred.ts)
+  // a prediction correction decays in the view (Icaro, prediction.ts)
   let playerorg = ent.origin;
   if (usePrediction) {
     vectorAdd(clSimorg, clSimsmooth, _calcrefdefOrigin);

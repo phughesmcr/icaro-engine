@@ -53,7 +53,7 @@ export const CLR_STALL_MS = 3000;
 /** How often a connected client checks for silence. */
 export const CLR_STALL_POLL_MS = 1000;
 
-// Dependencies, set by clrInit (cl_main.ts; tests pass fakes):
+// Dependencies, set by clrInit (connection.ts; tests pass fakes):
 //   connect( host )  async; true when the connect succeeded (quiet: shows no menu)
 //   canReconnect()   false in a local game or demo, or when dedicated
 //   isHidden()       true while the page is in the background

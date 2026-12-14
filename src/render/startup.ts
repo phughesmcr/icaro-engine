@@ -49,7 +49,7 @@ import {
   rInit as rInitRmain,
   rNewMap as rNewMapRmain,
   rRenderView,
-} from "./gl_rmain.ts";
+} from "./scene_passes.ts";
 import { r_litwater } from "./water.ts";
 import {
   r_dlightpvs,

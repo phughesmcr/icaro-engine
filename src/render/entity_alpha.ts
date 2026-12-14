@@ -23,7 +23,7 @@
 //
 // Sprites ignore alpha, as in Ironwail: r_sprite.c draws every sprite in the
 // opaque pass (GLS_BLEND_OPAQUE) whatever its alpha. Like every other entity,
-// a sprite at ENTALPHA_ZERO is not drawn (gl_rmain.ts rDrawEntitiesOnList,
+// a sprite at ENTALPHA_ZERO is not drawn (scene_passes.ts rDrawEntitiesOnList,
 // as Ironwail's R_SortEntities drops it).
 
 import * as THREE from "three";
@@ -192,7 +192,7 @@ export function rEntAlphaApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
   e._entalphaApplied = blended;
 }
 
-// True for a transparent clone made here (gl_rmain.ts rDrawViewModel uses
+// True for a transparent clone made here (scene_passes.ts rDrawViewModel uses
 // it as is instead of cloning it again for the depth range hack).
 export function rEntAlphaIsClone(material: THREE.Material): boolean {
   return _baseByClone.has(material);

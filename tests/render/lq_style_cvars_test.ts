@@ -37,7 +37,7 @@ const { mod_alias, mod_brush, mod_sprite } = await import(
 );
 await import("../../src/server/spawn.ts");
 await import(
-  "../../src/server/sv_phys.ts"
+  "../../src/server/physics.ts"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
 const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");

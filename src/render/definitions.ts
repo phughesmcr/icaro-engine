@@ -47,8 +47,8 @@ declare module "../platform/ports/render_port.ts" {
 
   /**
    * The per-entity meshes, geometry and materials the renderer caches on an
-   * Entity (mesh.ts, gl_rmain.ts, brush_draw.ts, entity_alpha.ts).
-   * _clearEntityMeshCache (gl_rmain.ts) resets them.
+   * Entity (mesh.ts, scene_passes.ts, brush_draw.ts, entity_alpha.ts).
+   * _clearEntityMeshCache (scene_passes.ts) resets them.
    */
   interface EntitySlots {
     // mesh.ts rDrawAliasModel
@@ -68,9 +68,9 @@ declare module "../platform/ports/render_port.ts" {
     _aliasShadowGeo?: THREE.BufferGeometry | null;
     _aliasShadowPosArray?: Float32Array | null;
     _aliasShadowVertCount?: number;
-    // gl_rmain.ts rDrawViewModel: base material to its depth-hacked clone
+    // scene_passes.ts rDrawViewModel: base material to its depth-hacked clone
     _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
-    // gl_rmain.ts rDrawSpriteModel
+    // scene_passes.ts rDrawSpriteModel
     _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
     // brush_draw.ts rDrawBrushModel
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
@@ -120,7 +120,7 @@ export type RenderAliasHeader = AliasHdr & {
 
 /**
  * A scene with three's WebGPU fog node (Renderer reads scene.fogNode; the
- * Scene typings don't declare it). gl_rmain.ts rSetupFog sets it.
+ * Scene typings don't declare it). scene_passes.ts rSetupFog sets it.
  */
 export type FogScene = THREE.Scene & { fogNode?: Node | null };
 
@@ -184,7 +184,7 @@ export const BACKFACE_EPSILON = 0.01;
 // RENDER STATE VARIABLES
 
 // glquake.h's render state is r_state (render_state.ts), apart from what lives
-// with the code that writes it, mostly gl_rmain.ts and refdef.ts (rRefdef,
+// with the code that writes it, mostly scene_passes.ts and refdef.ts (rRefdef,
 // rOrigin, vpn, vright, vup).
 
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */
@@ -235,7 +235,7 @@ export const r_lightmap: CvarDesc = {
  * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
  * above GLQuake's 128-sample clamp survives, and doubles them in the world
  * shader (lightmap.ts). gl_overbright_models doubles alias model light
- * (gl_rmain.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
+ * (scene_passes.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
  * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
  * gl_overbright_models and always overbrights the world.
  */

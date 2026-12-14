@@ -1,5 +1,5 @@
 // host_maxfps: renderer/network isolation timing (host.ts) and the partial
-// command prediction runs between ticks (cl_pred.ts)
+// command prediction runs between ticks (prediction.ts)
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
@@ -34,10 +34,10 @@ import {
   clSetServerState,
   clSimorg,
   clStoreCommand,
-} from "../../src/client/predict/cl_pred.ts";
-// cl_main.ts registers the input port; the client's lower modules no longer
+} from "../../src/client/predict/prediction.ts";
+// connection.ts registers the input port; the client's lower modules no longer
 // import it (clHostRegister does)
-import { clSendCmd } from "../../src/client/cl_main.ts";
+import { clSendCmd } from "../../src/client/connection.ts";
 import { TC_BindClientHost } from "../support/client_host_bind.ts";
 
 const I = HOST_NETINTERVAL;

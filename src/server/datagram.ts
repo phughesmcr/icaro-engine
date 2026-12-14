@@ -218,7 +218,7 @@ export function svSendClientMessages() {
 
 /**
  * Ironwail sv_main.c SV_WriteUnderwaterOverride: tells the client when the
- * forced underwater state (sv_phys.ts svPhysicsClient) changes.
+ * forced underwater state (physics.ts svPhysicsClient) changes.
  * @see Ironwail Quake/sv_main.c SV_WriteUnderwaterOverride
  */
 function svWriteUnderwaterOverride(client: Client): void {

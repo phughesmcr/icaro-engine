@@ -1,7 +1,7 @@
 // Client prediction against the NetQuake server's player physics.
 //
 // The differential tests run the server's own svClientThink / svWalkMove
-// (player.ts, sv_phys.ts) and the client's clPredictUsercmd in
+// (player.ts, physics.ts) and the client's clPredictUsercmd in
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 // @ts-nocheck: converted from JavaScript, not typed yet
@@ -38,7 +38,7 @@ import {
   svCheckVelocity,
   svCheckWater,
   svWalkMove,
-} from "../../../src/server/sv_phys.ts";
+} from "../../../src/server/physics.ts";
 import { svClientThink } from "../../../src/server/player.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/limits.ts";
 import { sv, svUser } from "../../../src/server/state.ts";
@@ -55,7 +55,7 @@ import {
   clPredictUsercmd,
   clQuantizeAngle,
   PlayerState,
-} from "../../../src/client/predict/cl_pred.ts";
+} from "../../../src/client/predict/prediction.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
 

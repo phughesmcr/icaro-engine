@@ -14,7 +14,7 @@ import { glSetWaterWarpTime } from "./materials.ts";
 import { MAX_MODELS, MAX_VISEDICTS } from "../sim/limits.ts";
 import { rStoreEfrags } from "./frontend/efrags.ts";
 import { rOrigin, rRefdef } from "./frontend/refdef.ts";
-// gl_rmain.c globals from their owners, not gl_rmain.ts, which imports this
+// gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts
 import {

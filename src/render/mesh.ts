@@ -618,7 +618,7 @@ export class LerpData {
   }
 }
 
-// The lerpdata of the entity rDrawAliasModel drew last; gl_rmain.ts hands
+// The lerpdata of the entity rDrawAliasModel drew last; scene_passes.ts hands
 // it to GL_DrawAliasShadow for the same entity (QS passes it on the stack).
 export const aliasLerpData = new LerpData();
 

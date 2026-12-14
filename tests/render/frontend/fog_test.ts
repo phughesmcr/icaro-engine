@@ -26,7 +26,7 @@ import { glGetSkyFog } from "../../../src/render/materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
-const { rSetupFog } = await import("../../../src/render/gl_rmain.ts");
+const { rSetupFog } = await import("../../../src/render/scene_passes.ts");
 
 // fogInit binds the client's clock; the fades here run against cl.time.
 fogSetClock(cl);

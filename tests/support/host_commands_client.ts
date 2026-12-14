@@ -4,12 +4,12 @@
 
 import "./host_commands.ts";
 
-await import("../../src/server/sv_phys.ts");
+await import("../../src/server/physics.ts");
 const demo = await import("../../src/client/net/demo.ts");
 const { TC_InitClMain } = await import("./client_bind.ts");
 await TC_InitClMain();
 const { TC_BindClientHost } = await import("./client_host_bind.ts");
-const cl_main = await import("../../src/client/cl_main.ts");
+const cl_main = await import("../../src/client/connection.ts");
 TC_BindClientHost({
   clDisconnect: cl_main.clDisconnect,
   clEstablishConnection: cl_main.clEstablishConnection,

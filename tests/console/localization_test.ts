@@ -11,7 +11,7 @@ import * as loc from "../../src/console/loc.ts";
 import { LocalizationStore, utf8ToQuake } from "../../src/console/loc_store.ts";
 import { cvarSet, cvarVariableString } from "../../src/console/cvar.ts";
 import { comAddPack } from "../../src/fs/game_files.ts";
-import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
+import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 import { OFS_PARM0 } from "../../src/vm/opcodes.ts";
 import {
   prAppendString,

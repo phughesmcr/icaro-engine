@@ -38,7 +38,7 @@ import {
   sv_sound_land,
   sv_sound_watersplash,
   sv_stopspeed,
-} from "./sv_phys.ts";
+} from "./physics.ts";
 import { sv_gravity } from "../sim/phys_cvars.ts";
 import { sv_altnoclip } from "./player.ts";
 import { svAntilagInit } from "./antilag.ts";

@@ -7,7 +7,7 @@ import { rState } from "../../src/render/render_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
-const gl_rmain = await import("../../src/render/gl_rmain.ts");
+const gl_rmain = await import("../../src/render/scene_passes.ts");
 const { mod_alias, mod_sprite } = await import(
   "../../src/sim/model/types.ts"
 );

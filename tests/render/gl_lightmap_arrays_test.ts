@@ -9,7 +9,7 @@ import { assertEqual } from "../support/assert.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
-await import("../../src/render/gl_rmain.ts");
+await import("../../src/render/scene_passes.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
   "../../src/render/world_arrays.ts"
 );

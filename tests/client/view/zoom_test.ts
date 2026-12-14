@@ -16,7 +16,7 @@ const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/host/startup.ts");
-const cl_main = await import("../../../src/client/cl_main.ts");
+const cl_main = await import("../../../src/client/connection.ts");
 const cl_input = await import("../../../src/client/input.ts");
 const { scrCalcRefdef, scrUpdateZoom } = await import(
   "../../../src/ui/screen/view_size.ts"
@@ -28,7 +28,7 @@ const view = await import("../../../src/client/view/view.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
 const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
-const input = await import("../../../src/platform/browser/in_web.ts");
+const input = await import("../../../src/platform/browser/web_input.ts");
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const { PITCH, YAW } = await import("../../../src/sim/limits.ts");
 const console_ = await import("../../../src/console/console.ts");
@@ -38,7 +38,9 @@ wireInput(null);
 const { inputDriverDefaults, inputDriverInstall } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
-const { inWebDriver } = await import("../../../src/platform/browser/in_web.ts");
+const { inWebDriver } = await import(
+  "../../../src/platform/browser/web_input.ts"
+);
 const { touchDriver } = await import(
   "../../../src/platform/browser/touch/touch.ts"
 );

@@ -5,7 +5,7 @@
 // apps/web/src/render_browser.ts imports this module.
 
 import { rBindScene, rBound, rSetDebugServer } from "./bound.ts";
-import { rBeginView, rCheckQuality, rRenderView } from "./gl_rmain.ts";
+import { rBeginView, rCheckQuality, rRenderView } from "./scene_passes.ts";
 import { dFlushCaches, rInit, rNewMap } from "./startup.ts";
 import { rTranslatePlayerSkin } from "./player_skin.ts";
 import { rPushDlights } from "./dynamic_light.ts";

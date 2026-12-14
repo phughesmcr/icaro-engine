@@ -44,7 +44,7 @@ interface ClState {
   clRenderer: Renderer | null;
   /**
    * cl_main.c CL_Disconnect (extern'd in client.h), for input.ts,
-   * demo.ts and parse/, which don't import cl_main.ts (it imports
+   * demo.ts and parse/, which don't import connection.ts (it imports
    * them). clInit sets it; before that it does nothing.
    */
   clDisconnect: () => void;
@@ -54,7 +54,7 @@ interface ClState {
   clSignonReply: () => void;
   /**
    * Not in C: the client program's CSQC_Parse_Print, while one is loaded. It
-   * takes a server's print and returns true when the program has it (cl_csqc.ts
+   * takes a server's print and returns true when the program has it (program.ts
    * flushes text it held before a program unloaded).
    * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParsePrint
    */
@@ -118,7 +118,7 @@ interface ClState {
     | null;
   /**
    * Not in C: CSQC_Parse_StuffCmd, only for a program that is the server's
-   * own (cl_csqc.ts). Takes one stuffed line, newline included, that no
+   * own (program.ts). Takes one stuffed line, newline included, that no
    * command, cvar or alias answers to; true when the program has it.
    * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStuffText
    */

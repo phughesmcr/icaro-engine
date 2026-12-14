@@ -31,7 +31,7 @@ import {
 } from "../../src/server/signon_buffer.ts";
 import { svCheckMovevars, svSendServerinfo } from "../../src/server/signon.ts";
 import { svSendClientMessages } from "../../src/server/datagram.ts";
-import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
+import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,

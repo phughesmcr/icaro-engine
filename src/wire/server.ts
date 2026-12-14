@@ -5,7 +5,10 @@
 // directly.
 
 import { modLoaders } from "../sim/model/load.ts";
-import { pfChangeyaw, pfSpawnFallback } from "../server/builtins/pr_cmds.ts";
+import {
+  pfChangeyaw,
+  pfSpawnFallback,
+} from "../server/builtins/server_builtins.ts";
 import { svParseEffectKey } from "../server/builtins/particles.ts";
 import { hostCmdInstall } from "../host/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";

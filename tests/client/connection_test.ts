@@ -1,4 +1,4 @@
-// cl_main.ts: demo commands, entity lerp and nolerp.
+// connection.ts: demo commands, entity lerp and nolerp.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
@@ -17,7 +17,7 @@ const {
   clLerpPoint,
   clRelinkEntities,
   clDisconnect,
-} = await import("../../src/client/cl_main.ts");
+} = await import("../../src/client/connection.ts");
 await import("../support/client_calls.ts");
 const { mod_brush, mod_alias } = await import(
   "../../src/sim/model/types.ts"
@@ -42,7 +42,7 @@ const {
   clSetPlayerInfo,
   clSetServerSequence,
   clSetValidSequence,
-} = await import("../../src/client/predict/cl_pred.ts");
+} = await import("../../src/client/predict/prediction.ts");
 const { cvarFindVar, cvarRegisterVariable } = await import(
   "../../src/console/cvar.ts"
 );
@@ -401,7 +401,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
 // gives the camera its origin.
 Deno.test("CL_LinkPlayers gives a camera on another player its origin", async () => {
   const { clSetPlayerInfo } = await import(
-    "../../src/client/predict/cl_pred.ts"
+    "../../src/client/predict/prediction.ts"
   );
   const old = {
     active: sv.active,
@@ -459,7 +459,7 @@ Deno.test("CL_LinkPlayers gives a camera on another player its origin", async ()
 Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async () => {
   const client = await import("../../src/client/session.ts");
   const { clSetPlayerInfo, clSetServerState, clPredictMove, clSimorg } =
-    await import("../../src/client/predict/cl_pred.ts");
+    await import("../../src/client/predict/prediction.ts");
   const { cvarRegisterVariable, cvarSet, cvarFindVar } = await import(
     "../../src/console/cvar.ts"
   );

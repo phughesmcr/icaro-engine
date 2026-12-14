@@ -27,7 +27,7 @@ import { rState } from "../../src/render/render_state.ts";
 
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
-await import("../../src/render/gl_rmain.ts");
+await import("../../src/render/scene_passes.ts");
 const { gl_texsort } = await import("../../src/render/definitions.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(

@@ -33,14 +33,14 @@ import { prInit } from "../../src/vm/edict.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../src/server/builtins/pr_cmds.ts";
+} from "../../src/server/builtins/server_builtins.ts";
 import {
   svClearDatagram,
   svSendClientMessages,
 } from "../../src/server/datagram.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
-import { svPhysics } from "../../src/server/sv_phys.ts";
+import { svPhysics } from "../../src/server/physics.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import {
@@ -85,7 +85,7 @@ const stubGame = {
   protocolId: "stub",
   progs: {
     headerCrc: STUB_CRC,
-    // The engine's builtin table (pr_cmds.ts, core), whose numbers are the
+    // The engine's builtin table (server_builtins.ts, core), whose numbers are the
     // QuakeC ABI. The stub calls one builtin: precache_model (#20).
     initBuiltins: prInitBuiltins,
     initProgsBuiltins: prInitProgsBuiltins,

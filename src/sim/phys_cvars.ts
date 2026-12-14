@@ -1,6 +1,6 @@
 // Origin: WinQuake/sv_phys.c
 // Physics cvars the client reads as well as the server. They live here, not
-// in src/server/sv_phys.ts, so client code
+// in src/server/physics.ts, so client code
 // (src/client/frame.ts, for particle fall) does not import the
 // server. svInit registers them.
 
@@ -9,7 +9,7 @@ import { Cvar } from "../console/cvar_registry.ts";
 export const sv_gravity = new Cvar("sv_gravity", "800", false, true);
 
 /**
- * Opt-in player-movement fixes. Each is a server cvar (sv_phys.ts) that
+ * Opt-in player-movement fixes. Each is a server cvar (physics.ts) that
  * defaults to Quake's own behaviour; _movevars carries the enabled ones to
  * the client as a mask (and pm_bunnyspeedcap as a number), so its NetQuake
  * prediction (pmove.ts) matches. Deliberate, opt-in deviations from id's

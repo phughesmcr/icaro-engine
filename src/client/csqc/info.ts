@@ -29,7 +29,7 @@
  *   control characters, and the title is put back when the program unloads.
  * - `con_*` and `CSQC_ConsoleLink` are `console.ts`, the blob forms of
  *   the info builtins `blob.ts`, `getlocationname` `location.ts`
- *   and `getplayerstat` `cl_csqc.ts`. `CSIE_PASTE` is not built: FTEQW's code
+ *   and `getplayerstat` `program.ts`. `CSIE_PASTE` is not built: FTEQW's code
  *   for it in the client program is commented out (its menu program's is
  *   live), so no client program has seen it.
  *
@@ -62,7 +62,7 @@ import {
   prSwitchQCVM,
   qcvm,
 } from "../../vm/progs_state.ts";
-import { clRotateMoves } from "../predict/cl_pred.ts";
+import { clRotateMoves } from "../predict/prediction.ts";
 import { clState } from "../client_state.ts";
 import { cl, cls } from "../session.ts";
 

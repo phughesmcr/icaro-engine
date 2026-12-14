@@ -3,7 +3,7 @@
 // starting a new game, and leaving. The screen itself, with its rows and
 // pictures, is the game's.
 
-import { clNextDemo } from "../../client/cl_main.ts";
+import { clNextDemo } from "../../client/connection.ts";
 import { cls } from "../../client/session.ts";
 import { scrModalMessage } from "../screen/modal.ts";
 import { cbufAddText } from "../../console/cmd.ts";

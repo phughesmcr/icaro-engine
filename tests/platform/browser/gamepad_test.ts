@@ -15,7 +15,7 @@ const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/host/startup.ts");
-const input = await import("../../../src/platform/browser/in_web.ts");
+const input = await import("../../../src/platform/browser/web_input.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { YAW } = await import("../../../src/games/quake/constants.ts");
 const snd = await import("../../../src/audio/output.ts");
@@ -97,7 +97,7 @@ function withPad(settings, fn) {
   }
 }
 
-// inInit registers in_web.ts's cvars
+// inInit registers web_input.ts's cvars
 withInputDom(input, () => {});
 
 Deno.test("gamepad cvars are registered with Ironwail's names and the old feel as default", () => {
@@ -281,7 +281,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-// inInit registers in_web.ts's cvars and lets inCommands run; do it once,
+// inInit registers web_input.ts's cvars and lets inCommands run; do it once,
 // with no inShutdown
 withInputDom(input, () => {}, { dom: page, shutdown: false });
 

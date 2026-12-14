@@ -1,4 +1,4 @@
-// Input handling tests for in_web.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
+// Input handling tests for web_input.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
@@ -26,7 +26,7 @@ const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 const cl_input = await import("../../../src/client/input.ts");
 const cl_shared = await import("../../../src/client/cvars.ts");
-const input = await import("../../../src/platform/browser/in_web.ts");
+const input = await import("../../../src/platform/browser/web_input.ts");
 const { keyStringToKeynum } = await import(
   "../../../src/console/keys/tables.ts"
 );
@@ -43,7 +43,9 @@ wireInput(null);
 const { inputDriverDefaults, inputDriverInstall } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
-const { inWebDriver } = await import("../../../src/platform/browser/in_web.ts");
+const { inWebDriver } = await import(
+  "../../../src/platform/browser/web_input.ts"
+);
 const { touchDriver } = await import(
   "../../../src/platform/browser/touch/touch.ts"
 );
@@ -479,7 +481,7 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
 });
 
 // The menu needs the surface size to map a point to its 320x200 space. The
-// in_web.ts shims once dropped it (and the finger flag), so the menu got
+// web_input.ts shims once dropped it (and the finger flag), so the menu got
 // y / undefined = NaN and the main-menu cursor broke on any hover or click.
 Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
   const calls = [];
@@ -1997,7 +1999,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
         );
         assertEqual(h.index, 2, "and returns to the guard entry");
 
-        // cl_main.ts / menu.ts write the room into the current entry
+        // connection.ts / menu.ts write the room into the current entry
         h.replaceState(null, "", "index.html?room=abc");
         back();
         assertEqual(

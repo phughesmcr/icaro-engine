@@ -59,7 +59,7 @@ import {
 } from "../../console/keys/tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../../console/keys/qc.ts";
 import { comLoadFile } from "../../fs/game_files.ts";
-import * as pf from "../../vm/pr_builtins.ts";
+import * as pf from "../../vm/builtins/core.ts";
 import {
   DEF_SAVEGLOBAL,
   ev_float,
@@ -267,7 +267,7 @@ import { clIcaro } from "../net/parse/state.ts";
 import { clStuffTextIsLocal } from "../net/parse/stufftext.ts";
 import { csdlFrame, csdlReset, csdlStart } from "../net/csprogs_download.ts";
 import { clState } from "../client_state.ts";
-import { MAX_BUILTINS } from "../../vm/pr_builtins.ts";
+import { MAX_BUILTINS } from "../../vm/builtins/core.ts";
 import { clientHostCalls } from "../host_calls.ts";
 import { csqcDraw } from "./draw_calls.ts";
 import { clientScreen } from "../screen_calls.ts";

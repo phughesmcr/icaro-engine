@@ -849,7 +849,7 @@ export class MSpriteFrameDesc {
 export class MSprite {
   /**
    * Billboard orientation mode (`SPR_*`), as the file has it: C loads any
-   * value, and `rSpriteAxes` (`gl_rmain.ts`) skips one it doesn't know.
+   * value, and `rSpriteAxes` (`scene_passes.ts`) skips one it doesn't know.
    */
   type: number = SPR_VP_PARALLEL_UPRIGHT;
   /** Maximum frame width across all frames. */

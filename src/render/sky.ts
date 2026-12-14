@@ -1,7 +1,7 @@
 // Origin: Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_rmain.c; Quakespasm-Spiked Quake/mathlib.c
 // Skyboxes: skyLoadSkyBox, skyNewMap, skySkyCommandF and skyClearAll.
 // Skyrooms (Quakespasm-Spiked): the skyroom settings and its camera;
-// gl_rmain.ts draws it behind the sky surfaces.
+// scene_passes.ts draws it behind the sky surfaces.
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
 // The skyfog part of skyNewMap is skyParseSkyfog in fog.ts, and the

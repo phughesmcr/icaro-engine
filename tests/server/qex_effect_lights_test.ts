@@ -34,7 +34,7 @@ import "../support/client_calls.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
 const { clColorEffectLights, clRelinkEntities } = await import(
-  "../../src/client/cl_main.ts"
+  "../../src/client/connection.ts"
 );
 const { clAllocDlight } = await import(
   "../../src/client/slots.ts"
@@ -47,7 +47,7 @@ const {
   clSetValidSequence,
   clSetServerSequence,
   clGetEntityFrame,
-} = await import("../../src/client/predict/cl_pred.ts");
+} = await import("../../src/client/predict/prediction.ts");
 
 const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
 

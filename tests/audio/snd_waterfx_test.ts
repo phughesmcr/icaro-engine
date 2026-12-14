@@ -15,7 +15,7 @@ const { ca_connected, ca_disconnected } = await import(
   "../../src/host/client_port.ts"
 );
 const { clListener } = await import("../../src/client/frame.ts");
-const cl_main = await import("../../src/client/cl_main.ts");
+const cl_main = await import("../../src/client/connection.ts");
 const { clParseStuffText } = await import(
   "../../src/client/net/parse/stufftext.ts"
 );
