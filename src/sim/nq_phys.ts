@@ -26,13 +26,12 @@ import {
   vectorScale,
   vectorSubtract,
 } from "./mathlib.ts";
+import { STEPSIZE } from "./engine_defs.ts";
 
 /** @see WinQuake/sv_phys.c STOP_EPSILON */
 const STOP_EPSILON = 0.1;
 /** @see WinQuake/sv_phys.c MAX_CLIP_PLANES */
 const MAX_CLIP_PLANES = 5;
-/** @see WinQuake/sv_phys.c STEPSIZE */
-const STEPSIZE = 18;
 
 /** The parts of a trace the moves read */
 export interface NqTrace {

@@ -43,10 +43,9 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "./model/bspfile.ts";
-import { brushBlocks, PITCH, ROLL, YAW } from "./engine_defs.ts";
+import { brushBlocks, PITCH, ROLL, STEPSIZE, YAW } from "./engine_defs.ts";
 
 // Movement constants
-const STEPSIZE = 18;
 export const BUTTON_JUMP = 2;
 const STOP_EPSILON = 0.1;
 const MAX_CLIP_PLANES = 5;

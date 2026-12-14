@@ -16,7 +16,7 @@ import {
   sv,
 } from "../host/server_defs.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../sim/model/bspfile.ts";
-import { YAW } from "../sim/engine_defs.ts";
+import { STEPSIZE, YAW } from "../sim/engine_defs.ts";
 import { sysError, sysRandom } from "../platform/sys.ts";
 import { svLinkEdict, svPointContents } from "./sv_phys.ts";
 import { svMoveInto } from "./world.ts";
@@ -45,8 +45,6 @@ export const monsterMoveDeps: MonsterMoveDeps = {
 export function monsterMoveInstall(deps: MonsterMoveDeps): void {
   Object.assign(monsterMoveDeps, deps);
 }
-
-const STEPSIZE = 18;
 
 const DI_NODIR = -1;
 
