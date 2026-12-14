@@ -234,7 +234,9 @@ down, and lockstep runs no frames to slide it away, so the first shots after a
 out a level's pipeline warm-up and its loading plaque (at most 5 s for a plaque
 with no warm-up), so the picture isn't the plaque. It draws through
 `apps/headless/dev/view.ts`, so a freeze holds ([Capture](#capture)); a `ref` or
-`checkout` from before that module gets a plain draw. A relative name goes under
+`checkout` from before that module (older than `6677668`) can't take shots: the
+plain draw it falls back to imports `src/ui/screen/screen.ts`, which those trees
+don't have. A relative name goes under
 `tools/dev/out/` (gitignored) and may not leave it. `luminance` is the mean of
 the picture, 0 to 255. Never commit or publish a shot of registered content.
 
@@ -435,8 +437,8 @@ includes the commit taking different shots in its two runs.
 The shots are in `tools/dev/out/compare-*/<renderer>/{ref,again,tree,diff}/`
 (gitignored; never commit or publish registered content). Each side loads its
 own tree's `apps/headless/dev/` modules: a commit from before one can't use it, so a
-compare against one from before `view.ts` needs a script with only `map`, `cmd`,
-`step` and `shot`, and has no freeze. The task has `--allow-env` and may run
+compare against one from before `view.ts` (older than `6677668`) gets no shots
+([Capture](#capture)). The task has `--allow-env` and may run
 `git`, `tar`, `cp` and `npm` for the export, and the script runs with those
 permissions.
 
