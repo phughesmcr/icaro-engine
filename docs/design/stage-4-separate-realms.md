@@ -492,10 +492,11 @@ halves inside one function, and `server/` may not import `host/`:
   and `csqc/program` run their server in the Worker with PR 8's dev entry
   (`apps/headless/dev/server_worker_entry.ts`): its `eval` reads and writes
   the server's state (the player's movetype, origin and items, a client's
-  command, the client's message, `sv.csprogs*`) and adds the virtual
+  command, the client's message) and adds the virtual
   csprogs.dat to the Worker's search path. Waits for a forwarded command end
   on its reply, or on a `ping`'s; `stufftext` waits on a marker stat sent
-  after its lines. `csqc/program`'s synthetic server (`withE2eServer`) stays
+  after its lines. `csqc/program` reads `sv.csprogs*` with `serverInfo`, and
+  its synthetic server (`withE2eServer`) stays
   on the page.
 
 ### `host_serverworker`

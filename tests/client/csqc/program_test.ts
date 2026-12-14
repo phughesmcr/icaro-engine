@@ -1104,11 +1104,10 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
 });
 
 /** The size and hash of the csprogs.dat the server spawned with */
-const serverCsprogs = () =>
-  onServer(async (load) => {
-    const { sv } = await load("src/server/state.ts");
-    return { size: sv.csprogsSize, hash: sv.csprogsHash };
-  });
+async function serverCsprogs() {
+  const info = await serverWorker.probe("serverInfo");
+  return { size: info.csprogsSize, hash: info.csprogsHash };
+}
 
 Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with", async () => {
   // the virtual file above is in the search path, and the map spawns again
