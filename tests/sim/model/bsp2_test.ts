@@ -23,7 +23,7 @@ const { svHullPointContents, svFindTouchedLeafs } = await import(
   "../../../src/server/world.ts"
 );
 const { pmHullPointContents } = await import(
-  "../../../src/sim/pmove.ts"
+  "../../../src/sim/pmove/pmove.ts"
 );
 const { Edict } = await import("../../../src/vm/progs.ts");
 const { modelState } = await import(
