@@ -48,7 +48,8 @@ video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
 host those of `web_input`, `touch`, `video` and `webxr`. The page's `compose.ts`
 also registers the renderer's context-restored hooks, the XR HUD, the menu
-pages behind `?cfg.` and `r_showbboxes`' view of the local server. The fatal error display is still installed at import, by
+pages behind `?cfg.` and `r_showbboxes`' view of the local server (which
+`engine_start.ts` replaces with the Worker's when the server runs in one). The fatal error display is still installed at import, by
 `apps/web/src/error_display_install.ts`, which `main.ts` imports first.
 
 The page installs the ports and drivers as the engine chunk loads

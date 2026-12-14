@@ -459,6 +459,10 @@ export async function engineStart(
   }
 
   const { browserRenderer, clhost } = composePage(clientGame);
+  // composePage passed in the page's server, which a Worker leaves empty
+  if (serverWorker !== null) {
+    browserRenderer.renderer.session.setDebugServer(serverWorker.debugView);
+  }
 
   // `game <dir>` reloads the page (host/commands/game_switch.ts hostGameF).
   hostSetGameSwitcher((dirs) => {
