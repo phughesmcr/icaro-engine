@@ -1,4 +1,4 @@
-// host/commands/level.ts: map and the level change. changelevel to a map that
+// host/ and server/commands/level.ts: map and the level change. changelevel to a map that
 // isn't there raises hostError before anything else, as QuakeSpasm and
 // Ironwail's Host_Changelevel_f do. That test boots the whole engine and takes
 // the print capture with it, so it stays last.

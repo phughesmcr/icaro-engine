@@ -23,6 +23,7 @@ import {
   entAlphaEncode,
   entAlphaToSave,
   MAX_EDICTS,
+  MIN_EDICTS,
 } from "../sim/limits.ts";
 import {
   DDef,
@@ -152,6 +153,23 @@ export function edictInstall(deps: EdictDeps): void {
 // Cvar stubs (will be replaced when cvar system is connected)
 
 export const nomonsters = new Cvar("nomonsters", "0");
+
+// Ironwail host.c: read by SV_SpawnServer and, as Quakespasm-Spiked's
+// CL_LoadCSProgs, by a csprogs.dat load, so a change applies from the next map
+// or client program. Deviation: registered in prInit, which the page runs
+// without a server too, not hostInitLocal, and without Ironwail's Max_Edicts_f
+// callback ("Changes to max_edicts will not take effect until the next time a
+// map is loaded."), as cvar.ts has no callbacks. QSS's default is 15000.
+export const max_edicts = new Cvar("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
+
+/**
+ * max_edicts within johnfitz's bounds: SV_SpawnServer's sv.max_edicts, and
+ * Quakespasm-Spiked's CSQC qcvm->max_edicts
+ * @see Ironwail Quake/sv_main.c SV_SpawnServer
+ */
+export function edMaxEdicts(): number {
+  return Math.min(Math.max(MIN_EDICTS, max_edicts.value | 0), MAX_EDICTS);
+}
 const gamecfg = new Cvar("gamecfg", "0");
 const scratch1 = new Cvar("scratch1", "0");
 const scratch2 = new Cvar("scratch2", "0");
@@ -1228,9 +1246,9 @@ function prUnsupportedCRC(crc: number): string {
  * Ironwail PR_LoadProgs with fatal false, for csprogs.dat: loads it into the
  * active VM, which must not be the server's, or prints why not, leaves that VM
  * unloaded and returns false. None of the server's load steps run. The caller
- * sets the VM's builtins afterwards. Deviation: the VM gets the world edict
- * only, since no client builtin spawns (Ironwail's CL_LoadCSProgs allocates
- * max_edicts).
+ * sets the VM's builtins afterwards. Its limit is max_edicts, as
+ * Quakespasm-Spiked's CL_LoadCSProgs. Deviation: the VM gets the world edict
+ * only, and the rest as edAlloc takes them (QSS allocates max_edicts).
  */
 export function prLoadClientProgs(
   fileData: ArrayBuffer | null,
@@ -1302,7 +1320,7 @@ export function prLoadClientProgs(
   // (prAllocClientEdicts), so a rejected one allocates no block.
   prEdicts().push(new Edict(0, header.entityfields));
   table.numEdicts = 1;
-  table.maxEdicts = MAX_EDICTS;
+  table.maxEdicts = edMaxEdicts();
 
   const ext = qcvm.extfields;
   ext.alpha = edFindFieldOffset("alpha");
@@ -1411,6 +1429,7 @@ export function prInit(progs: ProgsProfile): void {
   cmdAddCommand("profile", edictDeps.localServerCommand(prProfileF));
 
   cvarRegisterVariable(nomonsters);
+  cvarRegisterVariable(max_edicts); //johnfitz
   cvarRegisterVariable(gamecfg);
   cvarRegisterVariable(scratch1);
   cvarRegisterVariable(scratch2);

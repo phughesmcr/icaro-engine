@@ -696,7 +696,7 @@ export async function udImport(
   }
 
   if (paks > 0) {
-    // the same request host/commands/save.ts makes after the first save
+    // the same request server/commands/save.ts makes after the first save
     navigator.storage?.persist?.().catch(() => {});
   }
   return { lines: lines, paks: paks };

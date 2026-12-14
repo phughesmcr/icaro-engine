@@ -93,12 +93,6 @@ for (let i = 0; i < MAX_MODELS; i++) {
  */
 export const sv_aim = new Cvar("sv_aim", "1");
 
-// Ironwail host.c: read by SV_SpawnServer, so a change applies from the next
-// map. Deviation: registered in svInit, not hostInitLocal, and without
-// Ironwail's Max_Edicts_f callback ("Changes to max_edicts will not take
-// effect until the next time a map is loaded."), as cvar.ts has no callbacks.
-export const max_edicts = new Cvar("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
-
 /**
  * The sv_protocol command. Deviation: QuakeSpasm picks the protocol the
  * server sends from the next map on; Icaro's server always sends
@@ -164,7 +158,6 @@ export function svInit(game: GameModule | null) {
   setPhysicsSoundDefaults(svGame.module);
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);
-  cvarRegisterVariable(max_edicts); //johnfitz
   cmdAddCommand("sv_protocol", svProtocolF); //johnfitz (QuakeSpasm SV_Init)
   prSetDeathmatch(deathmatch);
 

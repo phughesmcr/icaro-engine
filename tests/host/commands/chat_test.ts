@@ -1,4 +1,4 @@
-// host/commands/chat.ts. Guests' chat and name changes are flood protected as
+// host/ and server/commands/chat.ts. Guests' chat and name changes are flood protected as
 // QuakeWorld's server does (QW/server/sv_user.c SV_Say, sv_main.c
 // SV_ExtractFromUserinfo), and their color changes like their names.
 // @ts-nocheck: converted from JavaScript, not typed yet
@@ -16,7 +16,7 @@ import {
 
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
-const { hostChatLine } = await import("../../../src/host/commands/chat.ts");
+const { hostChatLine } = await import("../../../src/server/commands/chat.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
 const server = await import("../../../src/server/state.ts");
 const { netState } = await import("../../../src/net/globals.ts");

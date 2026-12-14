@@ -228,7 +228,7 @@ One rule keeps both in step: **a slot is live in Miski exactly when it is below
 | `edFree` | Its field writes and `freetime` as now, then `destroy` if the handle is active. The row is kept, so a freed edict reads as in C. |
 | A load over an edict: `edClearEdict`, or `reset()` at or past `numEdicts` | `clearSlot` if live, else `createAt`. |
 | A load's `{ }` block | Mark free and `destroy`, without `edFree`'s field writes. |
-| A load's tail, when the save has fewer edicts (`host/commands/save.ts`) | As today `edClearEdict` leaves `free` false and `numEdicts` drops; `destroy` the slot if live. |
+| A load's tail, when the save has fewer edicts (`server/commands/save.ts`) | As today `edClearEdict` leaves `free` false and `numEdicts` drops; `destroy` the slot if live. |
 
 The veto is `edAlloc`'s delay. It returns `false` at or above `numEdicts`,
 whatever the edict says, and below it `true` for a free edict where
@@ -296,7 +296,11 @@ cvar (`Quake/host.c:790` at `4c0c55f`; QSS's default is 15000). CSQC reads the
 same cvar, when it loads `csprogs.dat`. After stage 4 the page reads its own
 copy: the [server Worker](server-worker.md) mirrors cvars both ways. A second
 cvar of the same name would be overwritten by that mirror. PR 2a registers
-`max_edicts` on a page that runs no server too.
+`max_edicts` on a page that runs no server too: the cvar moved from
+`server_init.ts` to `edict.ts`, registered in `prInit`, and `edMaxEdicts()`
+clamps it for both tables. The tables CSQC keys by the server's entity number
+(`client/csqc/net.ts`, `delta.ts`) keep `MAX_EDICTS`, since a server may send
+numbers up to its own limit.
 
 ## Iteration and spawning mid-loop
 
@@ -495,8 +499,8 @@ With neither a word nor an id, `edCallThink` still calls `prExecuteProgram(0)`,
 so the "NULL function" `Host_Error` stays.
 
 `Edict.clearFields()` clears the ids, which covers `edClearEdict`, the parser
-and `Host_Spawn`'s direct call (`host/commands/signon.ts`); `edFree` and `Edict.reset` clear
-them too.
+and `Host_Spawn`'s direct call (`server/commands/signon.ts`); `edFree` and
+`Edict.reset` clear them too.
 
 ### Saves
 
@@ -619,8 +623,9 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   dep cache's hash doesn't cover `deno.lock`, so beta.6 stayed prebundled after
   the pin moved, and the server Worker failed with `world.initSync is not a
   function`.
-- **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test: a `csprogs.dat`
-  load takes `max_edicts` rows.
+- **PR 2a, CSQC's limit** (behaviour): `max_edicts` rows. Test in the
+  `pr_qcvm` test file: a `csprogs.dat` load takes `max_edicts` rows, clamped to
+  256 and 32000, and `edAlloc` stops at the limit.
 - **PR 3, the interpreter indexes the block: shelved.** `qcvm_bench` was 12%
   slower on fields and 6% on math, and no variant reached PR 2
   ([figures](#the-interpreter-pr-3-shelved)). FTE's `OP_LOAD_I` and `OP_LOAD_P`
