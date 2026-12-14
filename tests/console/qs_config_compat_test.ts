@@ -48,7 +48,7 @@ const { drawConsoleBackground, scr_conalpha } = await import(
 const glquake = await import("../../src/render/definitions.ts");
 const part = {
   ...(await import("../../src/render/particles/points.ts")),
-  ...(await import("../../src/render/particles/fx_particles.ts")),
+  ...(await import("../../src/fx/particles.ts")),
 };
 const { TR_BindClient, TR_DrawParticles } = await import(
   "../support/render_bind.ts"

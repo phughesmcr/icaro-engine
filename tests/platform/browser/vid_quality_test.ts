@@ -15,7 +15,7 @@ const glquake = await import("../../../src/render/definitions.ts");
 const gl_rlight = await import("../../../src/render/dynamic_light.ts");
 const r_part = {
   ...(await import("../../../src/render/particles/points.ts")),
-  ...(await import("../../../src/render/particles/fx_particles.ts")),
+  ...(await import("../../../src/fx/particles.ts")),
 };
 const { cl, clDlights } = await import("../../../src/client/session.ts");
 const { rOrigin } = await import("../../../src/render/frontend/refdef.ts");
@@ -23,7 +23,7 @@ const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
   "../../../src/console/cvar.ts"
 );
 const { rSetParticleLimit, rGetParticleLimit, partState } = await import(
-  "../../../src/render/particles/fx_particles.ts"
+  "../../../src/fx/particles.ts"
 );
 const { advancedPages } = await import(
   "../../../src/ui/menu/cvars.ts"

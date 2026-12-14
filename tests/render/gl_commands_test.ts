@@ -7,7 +7,7 @@ import { assertEqual } from "../support/assert.ts";
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
 
-const r_part = await import("../../src/render/particles/fx_particles.ts");
+const r_part = await import("../../src/fx/particles.ts");
 import { soundState } from "../../src/audio/output.ts";
 const snd_dma = await import("../../src/audio/output.ts");
 const cmd = await import("../../src/console/cmd.ts");

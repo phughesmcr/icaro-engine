@@ -5,7 +5,7 @@
 // its frame rate. r_part_maxparticles still sizes the pool and is never
 // exceeded.
 //
-// dynamic_resolution.ts's controller, on a state of its own, says when to step: the
+// Dynamic resolution's controller (util/dynres.ts), on a state of its own, says when to step: the
 // same estimate of the refresh interval, settle time and doubling delay before
 // it grows again. Not its judgement at the lowest step, which compares with
 // the frames that began the descent: particles can still be building up then.
@@ -17,19 +17,19 @@
 // that fails goes back to the limit that held. With vid_dynres 1 both react to
 // the same slow frames.
 
-import { cvarRegisterVariable } from "../../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
 import {
   pscriptParticleCount,
   pscriptSetParticleLimit,
   pscriptTrimParticles,
   r_part_maxparticles,
-} from "../../fx/particle_script.ts";
-import { vidState } from "../../platform/vid_state.ts";
+} from "./particle_script.ts";
+import { vidState } from "../platform/vid_state.ts";
 import {
   DYNRES_TOUCH_REFRESH,
   dynresNewState,
   dynresSample,
-} from "../dynamic_resolution.ts";
+} from "../util/dynres.ts";
 
 /**
  * r_part_adaptive: 0 off, 1 on touch-primary devices (the default), 2 on
