@@ -411,7 +411,11 @@ halves inside one function, and `server/` may not import `host/`:
   As built: they stay in `host/commands/`, which every realm loads and
   `server/` doesn't import. A command with a page half is registered by the
   page registrar, so the server's has only those whose whole handler is the
-  server's.
+  server's. **PR 9 closes this gap**, as the first server-only realm:
+  `tests/server/player_test.ts`, one of its files, has a client send every
+  `CLIENT_OK` command (`name`, `say`, `god`, `kill` and the rest), so the server's registrar
+  needs handlers for them that make the page half's checks. The room server is
+  checked there too: its registration order must not change.
 
 ### `host_serverworker`
 
