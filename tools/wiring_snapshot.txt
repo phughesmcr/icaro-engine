@@ -75,7 +75,7 @@ netPort.szWrite: net/sizebuf#szWrite
 netPort.newQSocket: net/socket_pool#netNewQSocket
 netPort.freeQSocket: net/socket_pool#netFreeQSocket
 netPort.quietConnect: net/net_main#netQuietConnect
-netPort.lobbyVerifyError: net/net_main#netLobbyVerifyError
+netPort.lobbyVerifyError: net/rooms#netLobbyVerifyError
 netPort.setTransportUnreachable: net/net_main#netSetTransportUnreachable
 netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
@@ -348,7 +348,7 @@ netPort.szWrite: net/sizebuf#szWrite
 netPort.newQSocket: net/socket_pool#netNewQSocket
 netPort.freeQSocket: net/socket_pool#netFreeQSocket
 netPort.quietConnect: net/net_main#netQuietConnect
-netPort.lobbyVerifyError: net/net_main#netLobbyVerifyError
+netPort.lobbyVerifyError: net/rooms#netLobbyVerifyError
 netPort.setTransportUnreachable: net/net_main#netSetTransportUnreachable
 netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
@@ -592,7 +592,7 @@ netPort.szWrite: net/sizebuf#szWrite
 netPort.newQSocket: net/socket_pool#netNewQSocket
 netPort.freeQSocket: net/socket_pool#netFreeQSocket
 netPort.quietConnect: net/net_main#netQuietConnect
-netPort.lobbyVerifyError: net/net_main#netLobbyVerifyError
+netPort.lobbyVerifyError: net/rooms#netLobbyVerifyError
 netPort.setTransportUnreachable: net/net_main#netSetTransportUnreachable
 netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
@@ -836,7 +836,7 @@ netPort.szWrite: net/sizebuf#szWrite
 netPort.newQSocket: net/socket_pool#netNewQSocket
 netPort.freeQSocket: net/socket_pool#netFreeQSocket
 netPort.quietConnect: net/net_main#netQuietConnect
-netPort.lobbyVerifyError: net/net_main#netLobbyVerifyError
+netPort.lobbyVerifyError: net/rooms#netLobbyVerifyError
 netPort.setTransportUnreachable: net/net_main#netSetTransportUnreachable
 netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default
@@ -1080,7 +1080,7 @@ netPort.szWrite: net/sizebuf#szWrite
 netPort.newQSocket: net/socket_pool#netNewQSocket
 netPort.freeQSocket: net/socket_pool#netFreeQSocket
 netPort.quietConnect: net/net_main#netQuietConnect
-netPort.lobbyVerifyError: net/net_main#netLobbyVerifyError
+netPort.lobbyVerifyError: net/rooms#netLobbyVerifyError
 netPort.setTransportUnreachable: net/net_main#netSetTransportUnreachable
 netPort.webSocketFallbackAvailable: net/net_main#netWebSocketFallbackAvailable
 netPort.clcDisconnect: default

@@ -1,19 +1,19 @@
 // Origin: Icaro; WinQuake/net_main.c; WinQuake/net_dgrm.c
 // network main module
 
-import {
-  SYS_DEFAULT_LOBBY,
-  sysCommandArgIsSafe,
-  sysConnectURL,
-  sysError,
-  sysFloatTime,
-  sysParseLobbyURL,
-} from "../platform/sys.ts";
+import { sysError, sysFloatTime } from "../platform/sys.ts";
 import { comCheckParm } from "../console/args.ts";
 import { conPrintf } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { szAlloc } from "./sizebuf.ts";
-import { NET_MAXMESSAGE, netMessage } from "./framing.ts";
+import {
+  NET_MAXMESSAGE,
+  netMessage,
+  netPort,
+  type NetReceived,
+  type NetSent,
+  type SizeBufLike,
+} from "./framing.ts";
 import {
   netChannelIsNewerSequence,
   netChannelSetStaleHandler,
@@ -30,11 +30,9 @@ import {
   hostcache,
   hostname,
   netCounts,
-  type NetDriver,
   netDrivers,
   NetSocket,
 } from "./socket.ts";
-import type { NetReceived, NetSent, SizeBufLike } from "./framing.ts";
 import { netFreeQSocket } from "./socket_pool.ts";
 import { netState } from "./globals.ts";
 import {
@@ -49,7 +47,6 @@ import {
   localServerForward,
   localServerLink,
 } from "../host/local_server.ts";
-
 import {
   loopCanSendMessage,
   loopCanSendUnreliableMessage,
@@ -58,175 +55,43 @@ import {
   loopConnect,
   loopGetMessage,
   loopInit,
-  loopIsClientSocket,
-  loopIsServerSocket,
   loopListen,
   loopSearchForHosts,
   loopSendMessage,
   loopSendUnreliableMessage,
   loopShutdown,
 } from "./loopback.ts";
-
 import { MAX_SERVER_CLIENTS } from "../sim/engine_defs.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { msgState } from "./msg_state.ts";
-import { netPort } from "./framing.ts";
+import {
+  _browser,
+  _netDriverReady,
+  _netIsWebSocketURL,
+  _netPageParam,
+  netLocalDriver,
+  netRtcDriverLevel,
+  netSetRtcDriverLevel,
+  netSetWsDriverLevel,
+  netSetWtDriverLevel,
+  netWsDriverLevel,
+  netWtDriverLevel,
+} from "./transports.ts";
+import { netRtcLobbyURL, netUseWebSocket } from "./rooms.ts";
 
 // Module-level state
 
 // net_main.c's static `listening` is netState.listening (globals.ts).
 
-// Browser remote transports and lobby helpers registered by the browser entry
-// (apps/web/src/net_browser.ts). Dedicated servers and headless runs leave this
-// empty
-// and register only their own drivers (or use loopback alone).
-/** A lobby's room record (its id, and the port of a room on a server) */
-export interface NetRoom {
-  id: string | number;
-  port?: number | string | null;
-}
-
-/** Settings for a new room; netCreateRoom adds the Turnstile token */
-type NetRoomConfig = Record<string, unknown>;
-
-/** WebTransport's remote driver and lobby calls (webtransport.ts) */
-interface NetWtTransport {
-  available: () => boolean;
-  driver: NetDriver;
-  queryRooms: (serverUrl: string) => Promise<unknown>;
-  createRoom: (
-    serverUrl: string,
-    config: NetRoomConfig,
-  ) => Promise<unknown>;
-}
-
-/** WebSocket's remote driver and lobby calls (websocket.ts) */
-interface NetWsTransport extends NetWtTransport {
-  isWebSocketURL?: (url: string) => boolean;
-  toWebSocketURL: (url: string) => string;
-  defaultServer: () => string;
-  pageIsLocal: () => boolean;
-  serverBase: (serverUrl: string) => string;
-  lobbyURL: (serverUrl: string) => string | null;
-  roomURL: (serverUrl: string, roomId: string) => string;
-}
-
-/** WebRTC's driver and browser-hosted rooms (webrtc.ts, rtc_lobby.ts) */
-interface NetRtcTransport {
-  available: () => boolean;
-  driver: NetDriver;
-  isRoomAddress: (host: string | null) => boolean;
-  abortConnect?: () => void;
-  initLobby: (
-    lobbyUrl: () => string | null,
-    listening: () => boolean,
-  ) => void;
-  canHost: () => boolean;
-  hostRoom: (
-    config: NetRoomConfig,
-    spawnCount: number,
-    exitRules: boolean,
-  ) => Promise<unknown>;
-  roomCodePattern: RegExp;
-}
-
-/** What the browser entry registers (net_browser.ts) */
-interface NetBrowserTransports {
-  wt: NetWtTransport | null;
-  ws: NetWsTransport | null;
-  rtc: NetRtcTransport | null;
-  /** urlCfgLobbyServer: the checked lobby address, or null */
-  lobbyServerCheck: ((server: string) => string | null) | null;
-  getTurnstileToken:
-    | ((sitekey: string, action: string) => Promise<string>)
-    | null;
-}
-
-/**
- * Web-only: a driver that takes loopback's place as netDrivers[0] when the
- * tab's server runs in a Worker (docs/design/server-worker.md): one end of
- * the MessagePort connection (src/net/message_port.ts).
- */
-interface NetLocalDriver extends NetDriver {
-  /** "client" on the page, "server" in the Worker */
-  readonly side: "client" | "server";
-  /** whether sock is this driver's current connection */
-  isConnection(sock: NetSocket | null): boolean;
-}
-
-let netLocalDriver: NetLocalDriver | null = null;
-
-/**
- * Web-only: puts driver in loopback's place, or loopback back with null.
- * netInit reads it, so call it first.
- */
-export function netSetLocalDriver(driver: NetLocalDriver | null): void {
-  netLocalDriver = driver;
-}
-
-/**
- * Whether sock is the client's end of the connection to this tab's server:
- * loopback's, or the local driver's on the page (net_loop.c's
- * loopClient).
- */
-export function netIsLocalClientSocket(sock: NetSocket | null): boolean {
-  if (netLocalDriver !== null) {
-    return netLocalDriver.side === "client" &&
-      netLocalDriver.isConnection(sock);
-  }
-  return loopIsClientSocket(sock);
-}
-
-/**
- * Whether sock is the server's end of the connection to this tab's player:
- * loopback's, or the local driver's in the Worker (net_loop.c's
- * loopServer).
- */
-export function netIsLocalServerSocket(sock: NetSocket | null): boolean {
-  if (netLocalDriver !== null) {
-    return netLocalDriver.side === "server" &&
-      netLocalDriver.isConnection(sock);
-  }
-  return loopIsServerSocket(sock);
-}
-
-let _browser: NetBrowserTransports = {
-  wt: null,
-  ws: null,
-  rtc: null,
-  lobbyServerCheck: null,
-  getTurnstileToken: null,
-};
-
-/**
- * Registers browser remote transports (WebTransport, WebSocket, WebRTC) and
- * lobby/Turnstile hooks. Call before netInit() in browser entries.
- */
-export function netSetBrowserTransports(
-  config: Partial<NetBrowserTransports> | null | undefined,
-): void {
-  _browser = {
-    wt: config?.wt ?? null,
-    ws: config?.ws ?? null,
-    rtc: config?.rtc ?? null,
-    lobbyServerCheck: config?.lobbyServerCheck ?? null,
-    getTurnstileToken: config?.getTurnstileToken ?? null,
-  };
-}
-
-// Driver levels of the browser's remote transports, -1 when not registered
-// (see netInit). The game server replaces these slots with its own drivers.
-let netWtDriverLevel = -1;
-let netWsDriverLevel = -1;
-let netRtcDriverLevel = -1;
-
 // Web-only (no C counterpart). Set while the client re-runs a connect behind
 // the player's back (reconnect.ts): the drivers then skip the menu pages
 // they show on failure, because the caller retries or reports for itself.
 let netConnectIsQuiet = false;
+
 export function netSetQuietConnect(quiet: boolean): void {
   netConnectIsQuiet = quiet;
 }
+
 export function netQuietConnect(): boolean {
   return netConnectIsQuiet;
 }
@@ -235,6 +100,7 @@ export function netQuietConnect(): boolean {
 // is aborted here. WebTransport and WebSocket connects run on to their own
 // deadline, and clEstablishConnection closes a socket that still arrives.
 let netConnectGeneration = 0;
+
 export function netAbortConnect(): void {
   netConnectGeneration++;
   if (_browser.rtc !== null && _browser.rtc.abortConnect !== undefined) {
@@ -246,19 +112,24 @@ export function netAbortConnect(): void {
 // transport at all (UDP blocked, no QUIC route) and left the failure for
 // netConnect to retry over WebSocket; netConnect clears it.
 let netWtUnreachable = false;
+
 export function netSetTransportUnreachable(value: boolean): void {
   netWtUnreachable = value;
 }
 
 let slistStartTime = 0;
+
 let slistLastShown = 0;
+
 // When netPoll next runs slistSend and slistPoll (C: PollProcedures, which
 // its UDP, IPX and modem code schedules too)
 let slistSendTime = Infinity;
+
 let slistPollTime = Infinity;
 
 // QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
 const net_messagetimeout = new Cvar("net_messagetimeout", "65");
+
 // hostname is net.ts's (net.h extern's it), with netMessage
 
 // Fake network conditions (Icaro; no reference in id, QuakeSpasm or Ironwail).
@@ -269,16 +140,21 @@ const net_messagetimeout = new Cvar("net_messagetimeout", "65");
 
 /** Delay in ms added to each message, each way (round trip: twice this) */
 const net_fakelag = new Cvar("net_fakelag", "0");
+
 /** A further 0 to this many ms, random per message; order is kept */
 const net_fakejitter = new Cvar("net_fakejitter", "0");
+
 /** Percent of unreliable messages lost, each way; reliables are never lost */
 const net_fakeloss = new Cvar("net_fakeloss", "0");
+
 /** Seed of the jitter and loss sequences, restarted on each connection */
 const net_fakeseed = new Cvar("net_fakeseed", "1");
 
 /** Cap on net_fakelag and net_fakejitter, in ms */
 const NET_FAKE_MAX_MS = 2000;
+
 const NET_FAKE_SLOTS = 1024;
+
 const NET_FAKE_BYTES = 1 << 20;
 
 /**
@@ -366,11 +242,16 @@ const netFakeClients = new WeakSet<NetSocket>();
 
 // The queues are made the first time the fake cvars are used
 let netFakeIn: NetFakeQueue | null = null;
+
 let netFakeOut: NetFakeQueue | null = null;
+
 let netFakeScratch: SizeBufLike | null = null;
+
 /** The socket whose messages the queues hold */
 let netFakeSock: NetSocket | null = null;
+
 let netFakeSeeded = 0;
+
 /** The driver failed to send a queued message */
 let netFakeSendFailed = false;
 
@@ -808,13 +689,6 @@ export function netWebSocketFallbackAvailable(): boolean {
     _netPageParam("transport") !== "wt";
 }
 
-function _netIsWebSocketURL(url: string): boolean {
-  if (_browser.ws !== null && _browser.ws.isWebSocketURL !== undefined) {
-    return _browser.ws.isWebSocketURL(url);
-  }
-  return typeof url === "string" && /^wss?:\/\//i.test(url);
-}
-
 /**
  * Web-only (no C counterpart). WebTransport rides on QUIC (UDP), which some
  * networks block. When the WebTransport driver reports it couldn't open its
@@ -958,404 +832,6 @@ function _netConnect(
   }
 
   return null;
-}
-
-// Remote transport choice (no C counterpart)
-//
-// The browser client reaches lobbies and rooms over WebTransport or, where
-// WebTransport is missing or an HTTP-only proxy sits in front (Cloudflare
-// Tunnel), over WebSocket. Page parameters:
-//   ?transport=ws        use WebSocket
-//   ?transport=wt        use WebTransport (if the browser has it)
-//   ?server=<url>        the lobby; a ws:// or wss:// URL implies WebSocket,
-//                        any other scheme WebTransport. One that isn't the
-//                        page's default is asked about first
-// Without either, a page on localhost uses WebTransport and the local lobby
-// (SYS_DEFAULT_LOBBY), and a page on any other host uses WebSocket and the
-// lobby at /mp on its own host (wsDefaultServer): WebTransport's default
-// lobby, https://localhost:4433, can't work for a public page, and WebTransport
-// doesn't reach a lobby behind Cloudflare (docs/archive/always-on-hosting.md).
-
-function _netPageParam(name: string): string | null {
-  const loc = globalThis.location;
-  if (loc == null || typeof loc.search !== "string") return null;
-  return new URLSearchParams(loc.search).get(name);
-}
-
-function _netDriverReady(level: number): boolean {
-  return level >= 0 && level < netState.netNumDrivers &&
-    netDrivers[level].initialized === true;
-}
-
-/**
- * The transport decision behind netUseWebSocket, from its inputs: whether
- * each driver is ready, the page's ?transport= and ?server= (null when
- * absent), and whether the page is local (wsPageIsLocal). An empty ?server=
- * counts as absent, as in netLobbyServer.
- */
-export function netChooseWebSocket(
-  wtReady: boolean,
-  wsReady: boolean,
-  transport: string | null,
-  server: string | null,
-  pageIsLocal: boolean,
-): boolean {
-  if (wtReady === false) return true;
-  if (wsReady === false) return false;
-
-  if (transport === "ws") return true;
-  if (transport === "wt") return false;
-
-  if (server !== null && server.length > 0) return _netIsWebSocketURL(server);
-
-  return pageIsLocal === false;
-}
-
-/** True when remote connections should use the WebSocket driver. */
-export function netUseWebSocket(): boolean {
-  return netChooseWebSocket(
-    _netDriverReady(netWtDriverLevel),
-    _netDriverReady(netWsDriverLevel),
-    _netPageParam("transport"),
-    _netPageParam("server"),
-    _browser.ws !== null ? _browser.ws.pageIsLocal() : true,
-  );
-}
-
-/**
- * True when the browser has a remote transport at all: WebTransport or
- * WebSocket for lobby rooms, or WebRTC for rooms hosted in browsers.
- */
-export function netMultiplayerAvailable(): boolean {
-  return _netDriverReady(netWtDriverLevel) ||
-    _netDriverReady(netWsDriverLevel) ||
-    _netDriverReady(netRtcDriverLevel);
-}
-
-// The ?server= lobby the player said yes to (netAcceptLobby), for this page
-// load only: it is never stored
-let netAcceptedLobby: string | null = null;
-
-// The lobby for a page with no ?server=, over WebSocket or WebTransport
-function _netDefaultLobby(useWebSocket: boolean): string | null {
-  if (useWebSocket) {
-    if (_browser.ws === null) return null;
-    return sysParseLobbyURL(_browser.ws.defaultServer());
-  }
-  return SYS_DEFAULT_LOBBY;
-}
-
-function _netCheckPageLobby(server: string): string | null {
-  return _browser.lobbyServerCheck !== null ?
-    _browser.lobbyServerCheck(server) :
-    sysParseLobbyURL(server);
-}
-
-/**
- * The valid ?server= lobby the player has yet to say yes to, or null. A link
- * can name any lobby, so one that isn't the page's default (what it would use
- * with no ?server=) isn't connected to until netAcceptLobby
- * (multiplayer-security.md, S7).
- */
-export function netUnconfirmedLobby(): string | null {
-  const server = _netPageParam("server");
-  if (server === null || server.length === 0) return null;
-  const lobby = _netCheckPageLobby(server);
-  if (lobby === null || lobby === netAcceptedLobby) return null;
-  const useWebSocket = netChooseWebSocket(
-    _netDriverReady(netWtDriverLevel),
-    _netDriverReady(netWsDriverLevel),
-    _netPageParam("transport"),
-    null,
-    _browser.ws !== null ? _browser.ws.pageIsLocal() : true,
-  );
-  return lobby === _netDefaultLobby(useWebSocket) ? null : lobby;
-}
-
-/** The player's yes to netUnconfirmedLobby's lobby, until the page goes */
-export function netAcceptLobby(lobby: string): void {
-  netAcceptedLobby = lobby;
-}
-
-/**
- * The lobby URL: ?server= checked by urlCfgLobbyServer, or the transport's
- * default. Null when ?server= is not a valid lobby address, or names a lobby
- * the player hasn't said yes to (callers refuse to connect rather than fall
- * back to a default).
- */
-export function netLobbyServer(): string | null {
-  const server = _netPageParam("server");
-  if (server !== null && server.length > 0) {
-    if (netUnconfirmedLobby() !== null) return null;
-    return _netCheckPageLobby(server);
-  }
-  return _netDefaultLobby(netUseWebSocket());
-}
-
-// A WebSocket connect address built on a checked lobby, or null.
-function _netWebSocketConnectURL(
-  serverUrl: string,
-  build: (lobby: string) => string,
-): string | null {
-  const lobby = sysParseLobbyURL(serverUrl);
-  if (lobby === null) return null;
-  const url = build(lobby);
-  return sysCommandArgIsSafe(url) ? url : null;
-}
-
-function _netServerUsesWebSocket(serverUrl: string): boolean {
-  return _netIsWebSocketURL(serverUrl) || netUseWebSocket();
-}
-
-// netQueryRooms / netCreateRoom
-//
-// The lobby's room list, and a new room, over the chosen transport.
-export function netQueryRooms(serverUrl: string): Promise<unknown> {
-  if (_netServerUsesWebSocket(serverUrl)) {
-    if (_browser.ws === null) {
-      return Promise.reject(new Error("WebSocket transport not registered"));
-    }
-    return _browser.ws.queryRooms(serverUrl);
-  }
-  if (_browser.wt === null) {
-    return Promise.reject(new Error("WebTransport transport not registered"));
-  }
-  return _browser.wt.queryRooms(serverUrl);
-}
-
-function _netCreateRoomOnce(
-  serverUrl: string,
-  config: NetRoomConfig,
-): Promise<unknown> {
-  if (_netServerUsesWebSocket(serverUrl)) {
-    if (_browser.ws === null) {
-      return Promise.reject(new Error("WebSocket transport not registered"));
-    }
-    return _browser.ws.createRoom(serverUrl, config);
-  }
-  if (_browser.wt === null) {
-    return Promise.reject(new Error("WebTransport transport not registered"));
-  }
-  return _browser.wt.createRoom(serverUrl, config);
-}
-
-// Where netCreateRoom gets a Turnstile token; tests replace it
-let netTurnstileTokenOverride: NetBrowserTransports[
-  "getTurnstileToken"
-] = null;
-
-export function netSetTurnstileTokenSource(
-  getToken: NetBrowserTransports["getTurnstileToken"],
-): void {
-  netTurnstileTokenOverride = getToken !== null ? getToken : null;
-}
-
-function _netGetTurnstileToken(
-  sitekey: string,
-  action: string,
-): Promise<string> {
-  const fn = netTurnstileTokenOverride ?? _browser.getTurnstileToken;
-  if (fn === null) {
-    return Promise.reject(new Error("Turnstile verification is not available"));
-  }
-  return fn(sitekey, action);
-}
-
-/** netLobbyVerifyError's error: the Turnstile challenge to answer */
-interface NetVerifyError extends Error {
-  turnstile: { sitekey: string; action: string };
-}
-
-function _netIsVerifyError(e: unknown): e is NetVerifyError {
-  return e !== null && typeof e === "object" && "turnstile" in e &&
-    e.turnstile !== undefined;
-}
-
-// A lobby that checks room creation answers a first request with
-// LOBBY_VERIFY (apps/lobby/turnstile.ts): show the widget, then ask once more
-// with its token.
-export async function netCreateRoom(
-  serverUrl: string,
-  config: NetRoomConfig,
-): Promise<unknown> {
-  try {
-    return await _netCreateRoomOnce(serverUrl, config);
-  } catch (error) {
-    if (_netIsVerifyError(error) === false) throw error;
-    const token = await _netGetTurnstileToken(
-      error.turnstile.sitekey,
-      error.turnstile.action,
-    );
-
-    try {
-      return await _netCreateRoomOnce(serverUrl, {
-        ...config,
-        turnstile: token,
-      });
-    } catch (retryError) {
-      // The lobby refused the token it asked for
-      if (_netIsVerifyError(retryError)) {
-        throw new Error("Verification failed. Try again.");
-      }
-      throw retryError;
-    }
-  }
-}
-
-/**
- * The error for a LOBBY_VERIFY reply to a room request: its `turnstile` is
- * { sitekey, action }, for netCreateRoom.
- */
-export function netLobbyVerifyError(
-  data: Uint8Array,
-): NetVerifyError | Error {
-  let challenge = null;
-
-  try {
-    challenge = JSON.parse(new TextDecoder().decode(data));
-  } catch {
-    challenge = null;
-  }
-
-  if (
-    challenge === null || typeof challenge !== "object" ||
-    typeof challenge.sitekey !== "string" || challenge.sitekey === "" ||
-    typeof challenge.action !== "string" || challenge.action === ""
-  ) {
-    return new Error("Invalid verification request from server");
-  }
-
-  const error: NetVerifyError = Object.assign(
-    new Error("Verification required"),
-    { turnstile: { sitekey: challenge.sitekey, action: challenge.action } },
-  );
-  return error;
-}
-
-/**
- * The connect address that joins room roomId through the lobby (which
- * re-creates a room that has expired). The result is quoted into a `connect`
- * command, so the lobby is checked and the room id encoded: null when either
- * could end the quoted argument (see sysConnectURL).
- */
-export function netLobbyJoinURL(
-  serverUrl: string | null,
-  roomId: string | number,
-): string | null {
-  if (serverUrl === null) return null;
-
-  // A room hosted in a browser: the WebRTC driver joins it through the
-  // lobby (src/platform/browser/net/rtc_lobby.ts)
-  if (
-    _browser.rtc !== null &&
-    _browser.rtc.roomCodePattern.test(String(roomId))
-  ) {
-    return "rtc:" + roomId;
-  }
-
-  if (_netServerUsesWebSocket(serverUrl)) {
-    const ws = _browser.ws;
-    if (ws === null) return null;
-    return _netWebSocketConnectURL(serverUrl, (lobby) => {
-      const params = new URLSearchParams();
-      params.set("room", String(roomId));
-      return ws.serverBase(lobby) + "?" + params.toString();
-    });
-  }
-
-  return sysConnectURL(serverUrl, roomId, null);
-}
-
-/**
- * Web addition: the lobby address for rooms hosted in browsers. Their
- * signalling needs a lobby socket that stays open, which only the WebSocket
- * lobby has, so this is null when the page reaches its lobby over
- * WebTransport.
- */
-export function netRtcLobbyURL(): string | null {
-  if (_browser.ws === null) return null;
-  const server = netLobbyServer();
-  if (server === null || _netServerUsesWebSocket(server) === false) {
-    return null;
-  }
-  return _browser.ws.lobbyURL(server);
-}
-
-// netCanHostInBrowser / netHostRoom
-//
-// Web addition: host a room in this browser
-// (src/platform/browser/net/rtc_lobby.ts). The caller
-// starts the listen server; netHostRoom registers it with the lobby once its
-// map is up.
-export function netCanHostInBrowser(): boolean {
-  return _netDriverReady(netRtcDriverLevel) &&
-    _browser.rtc !== null &&
-    _browser.rtc.canHost() === true;
-}
-
-/**
- * Whether Start Game's Host on starts at "This browser", from its inputs:
- * whether this browser can host, and the page's ?server= (null when absent)
- * and whether the page is local (wsPageIsLocal). Off localhost with no
- * ?server=, the lobby is the Cloudflare one (apps/lobby/worker/), which can't
- * start rooms on a server, so "Lobby server" would fail there. An empty
- * ?server= counts as absent, as in netLobbyServer.
- */
-export function netChooseHostInBrowser(
-  canHost: boolean,
-  server: string | null,
-  pageIsLocal: boolean,
-): boolean {
-  if (canHost === false) return false;
-  if (server !== null && server.length > 0) return false;
-  return pageIsLocal === false;
-}
-
-/** Start Game's first Host on choice: true for "This browser". */
-export function netDefaultHostInBrowser(): boolean {
-  return netChooseHostInBrowser(
-    netCanHostInBrowser(),
-    _netPageParam("server"),
-    _browser.ws !== null ? _browser.ws.pageIsLocal() : true,
-  );
-}
-
-export function netHostRoom(
-  config: NetRoomConfig,
-  spawnCount: number,
-  exitRules: boolean,
-): Promise<unknown> {
-  if (_browser.rtc === null) {
-    return Promise.reject(new Error("WebRTC hosting not available"));
-  }
-  return _browser.rtc.hostRoom(config, spawnCount, exitRules);
-}
-
-/**
- * The connect address of a room the lobby has just returned: its own port for
- * WebTransport, the lobby's /room/<id> proxy path for WebSocket. Null when
- * the lobby, room id or port is not safe to quote into a `connect` command.
- */
-export function netRoomURL(
-  serverUrl: string | null,
-  room: NetRoom,
-): string | null {
-  if (serverUrl === null) return null;
-
-  if (_netServerUsesWebSocket(serverUrl)) {
-    const ws = _browser.ws;
-    if (ws === null) return null;
-    return _netWebSocketConnectURL(
-      serverUrl,
-      (lobby) => ws.roomURL(lobby, String(room.id)),
-    );
-  }
-
-  if (room.port == null) {
-    return netLobbyJoinURL(serverUrl, room.id);
-  }
-
-  return sysConnectURL(serverUrl, null, Number(room.port));
 }
 
 /** @see WinQuake/net_main.c NET_CheckNewConnections */
@@ -1744,9 +1220,9 @@ export function netInit(): void {
   cmdAddCommand("net_stats", netStatsF);
 
   // Set up the loopback driver (driver 0) for single-player
-  netWtDriverLevel = -1;
-  netWsDriverLevel = -1;
-  netRtcDriverLevel = -1;
+  netSetWtDriverLevel(-1);
+  netSetWsDriverLevel(-1);
+  netSetRtcDriverLevel(-1);
   netState.netNumDrivers = 1;
   netDrivers[0] = netLocalDriver !== null ? netLocalDriver : {
     name: "Loopback",
@@ -1770,21 +1246,21 @@ export function netInit(): void {
     const d = netState.netNumDrivers;
     netState.netNumDrivers = d + 1;
     netDrivers[d] = _browser.wt.driver;
-    netWtDriverLevel = d;
+    netSetWtDriverLevel(d);
   }
 
   if (_browser.ws !== null && _browser.ws.available() === true) {
     const d = netState.netNumDrivers;
     netState.netNumDrivers = d + 1;
     netDrivers[d] = _browser.ws.driver;
-    netWsDriverLevel = d;
+    netSetWsDriverLevel(d);
   }
 
   if (_browser.rtc !== null && _browser.rtc.available() === true) {
     const d = netState.netNumDrivers;
     netState.netNumDrivers = d + 1;
     netDrivers[d] = _browser.rtc.driver;
-    netRtcDriverLevel = d;
+    netSetRtcDriverLevel(d);
     _browser.rtc.initLobby(netRtcLobbyURL, () => netState.listening);
   }
 

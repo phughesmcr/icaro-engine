@@ -36,7 +36,7 @@ import {
   svUser,
 } from "../../server/state.ts";
 import { clientHostState } from "../client_port.ts";
-import { netIsLocalServerSocket } from "../../net/net_main.ts";
+import { netIsLocalServerSocket } from "../../net/transports.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../../server/messages.ts";
 import { prGlobalStruct } from "../../vm/progs_state.ts";

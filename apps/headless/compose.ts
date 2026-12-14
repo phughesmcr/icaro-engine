@@ -23,7 +23,7 @@ import {
   wireServerPorts,
 } from "../../src/wire/server.ts";
 import { clrGiveUp } from "../../src/client/net/reconnect.ts";
-import { netSetBrowserTransports } from "../../src/net/net_main.ts";
+import { netSetBrowserTransports } from "../../src/net/transports.ts";
 import { wsTransport } from "../../src/platform/browser/net/websocket.ts";
 import { vidInit, vidShutdown } from "../../src/platform/browser/video.ts";
 import { d8to24table, vid } from "../../src/platform/vid_state.ts";

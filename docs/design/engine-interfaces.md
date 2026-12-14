@@ -783,7 +783,7 @@ export interface ClientServices {
   readonly drawConsoleBackground: (lines: number) => void;
   readonly sLocalSound: (name: string) => void;
   readonly inRequestPointerLock: () => void; // web-only (in_web.ts)
-  // Web-only: the lobby and browser-hosted rooms (net_main.ts), null for a
+  // Web-only: the lobby and browser-hosted rooms (net/rooms.ts), null for a
   // host with no lobby
   readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;
   readonly netLobbyServer: typeof netLobbyServer | null;

@@ -11,6 +11,7 @@ await import("../../../../src/render/world_surfaces.ts");
 
 const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
 const netMain = await import("../../../../src/net/net_main.ts");
+const { netLobbyJoinURL } = await import("../../../../src/net/rooms.ts");
 const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
   "../../../../apps/web/src/net_browser.ts"
@@ -1107,23 +1108,23 @@ Deno.test("RTC lobby: a join whose lobby answers after a newer one gives way to 
 
 Deno.test("RTC lobby: an 8-character code joins over WebRTC, a 6-character one through the lobby", () => {
   assertEqual(
-    netMain.netLobbyJoinURL("wss://lobby.test", "ABCDEFGH"),
+    netLobbyJoinURL("wss://lobby.test", "ABCDEFGH"),
     "rtc:ABCDEFGH",
     "browser room",
   );
-  const lobbyRoom = netMain.netLobbyJoinURL("wss://lobby.test", "ABC234");
+  const lobbyRoom = netLobbyJoinURL("wss://lobby.test", "ABC234");
   assert(
     lobbyRoom !== null && lobbyRoom.startsWith("rtc:") === false,
     "lobby room: " + lobbyRoom,
   );
   // I and O are never in a browser room's code
-  const notRtc = netMain.netLobbyJoinURL("wss://lobby.test", "ABCDEFGI");
+  const notRtc = netLobbyJoinURL("wss://lobby.test", "ABCDEFGI");
   assertEqual(
     notRtc,
     lobbyRoom.replace("ABC234", "ABCDEFGI"),
     "not a browser room: joined through the lobby",
   );
-  assertEqual(netMain.netLobbyJoinURL(null, "ABCDEFGH"), null, "no lobby");
+  assertEqual(netLobbyJoinURL(null, "ABCDEFGH"), null, "no lobby");
 });
 
 // A Turnstile hook that challenges with the action it is asked for, and

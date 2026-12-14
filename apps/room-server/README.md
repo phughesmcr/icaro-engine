@@ -783,7 +783,7 @@ prints the state at startup.
 When it is on:
 
 - A `LOBBY_CREATE` without a `turnstile` field gets `LOBBY_VERIFY` (`0x86`),
-  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/net/net_main.ts`,
+  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/net/rooms.ts`,
   `src/platform/browser/turnstile.ts`) shows the widget over the game and sends the request again
   with the token in `turnstile`. The lobby redeems it at Siteverify and creates
   the room only if Cloudflare reports success, the action `create_room` and one

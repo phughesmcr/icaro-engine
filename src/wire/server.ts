@@ -45,8 +45,8 @@ import {
 import { localClient } from "../host/local_player.ts";
 import { ca_dedicated, clientHostState } from "../host/client_port.ts";
 import { netDefaults, netInstall, type NetPort } from "../net/framing.ts";
+import { netLobbyVerifyError } from "../net/rooms.ts";
 import {
-  netLobbyVerifyError,
   netQuietConnect,
   netSetTransportUnreachable,
   netWebSocketFallbackAvailable,
