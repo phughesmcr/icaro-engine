@@ -7,6 +7,10 @@ and the host commands that load, save and change maps.
 
 - `src/server/`: `sv_main.ts`, `sv_phys.ts`, `monster_move.ts`, `player.ts`,
   `messages.ts`, `world.ts`, `server_frame.ts` (the tick), `autosave.ts`.
+- What clients are sent, also in `src/server/`: `datagram.ts` (the per-frame
+  messages and rate), `entity_send.ts` and `entity_delta.ts` (entities and
+  players), `candidates.ts`, `pvs.ts`, `client_data.ts`, `stats.ts`,
+  `csprogs_send.ts`, `signon_buffer.ts`; `precache.ts` and `server_init.ts`.
 - `src/host/`: `frame.ts` (the frame) and `commands/` (the host commands, one
   realm per file).
 - Hosts: `apps/room-server/` (Deno), `apps/web/src/server_worker.ts` (the browser's local

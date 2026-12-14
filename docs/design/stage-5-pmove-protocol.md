@@ -334,7 +334,7 @@ commands of a message (`1641-1657`).
   `sv.time < teleport_time` (`WinQuake/sv_user.c` `SV_AirMove`,
   `player.ts:489`, `svAirMove`). `playerMove` does the same outside water and ladders while
   `teleporttime > 0`. The wire already carries it: `PF_TELEPORT`, a byte in
-  10 ms units (`sv_main.ts:2390`, `svWritePlayersToClient`;
+  10 ms units (`entity_send.ts:684`, `svWritePlayersToClient`;
   `cl_parse.ts:2061-2063`, `clParsePlayerInfo`), read into
   `pmove.teleporttime`. The client counts it down by each command's `msec`
   (today on the NQ arm only, `pmove.ts:2459-2464`, `playerMove`), so the two sides can end
@@ -388,7 +388,7 @@ its own builder, after QW's `AddLinksToPmove`:
   100 ms, so `sv_maxvelocity` 2000 covers 200. A higher `sv_maxvelocity` must
   grow the box by `speed * step`.
 - **Which:** the client must see the same set, so both use one predicate,
-  that of `svSetStateSolid` (`sv_main.ts:1324`): `SOLID_BSP`, `SOLID_BBOX` or
+  that of `svSetStateSolid` (`entity_delta.ts:217`): `SOLID_BSP`, `SOLID_BBOX` or
   `SOLID_SLIDEBOX`, `size[0] !== 0`, not owned by the player, not the player's
   owner, never the player. Brush models with no player hull are skipped as
   `clSetSolidEntities` skips them. A negative `skin` is the physent's

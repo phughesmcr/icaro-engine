@@ -268,7 +268,7 @@ sticky dirty bits only see its storage API, and the block is not a component.
 **Nothing needs detection today.** The readers of server entities copy the
 values when they need them:
 
-- `svWriteEntitiesToClient` (`sv_main.ts`) copies origin, angles, model, frame
+- `svWriteEntitiesToClient` (`entity_send.ts`) copies origin, angles, model, frame
   and the rest into an `EntityState` in the client's current frame, and
   `svEmitPacketEntities` sends the difference from the frame the client
   acknowledged.

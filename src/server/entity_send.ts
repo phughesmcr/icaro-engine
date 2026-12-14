@@ -157,9 +157,15 @@ export function svWriteEntitiesToClient(
   const viewer = prEdictToProg(clent);
   // a client that takes CSQC entities gets those as updates (csqc.ts)
   const csqc = svCsqcActive(client);
-  for (let c = 0; c < svEcCount; c++) {
-    const e = svEcNums[c];
-    const ent = svEcEnts[c];
+  // the list in locals: V8 loads an imported binding again on each read. The
+  // loop's QuakeC can't rebuild it, only mark it to be rebuilt for the next
+  // client
+  const ents = svEcEnts;
+  const nums = svEcNums;
+  const count = svEcCount;
+  for (let c = 0; c < count; c++) {
+    const e = nums[c];
+    const ent = ents[c];
     if (ent.free) continue; // by a customizer, since the list was built
     if (csqc && svCsqcIsEntity(ent)) continue;
 
