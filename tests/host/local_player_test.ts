@@ -12,7 +12,7 @@ const { clientHostState } = await import(
 );
 const { keyState } = await import("../../src/console/keys/key_state.ts");
 const { key_game, key_console } = await import(
-  "../../src/platform/ports/input_port.ts"
+  "../../src/platform/key_codes.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS } = await import(
   "../../src/sim/engine_defs.ts"

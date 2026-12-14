@@ -54,7 +54,7 @@ import {
   K_UPARROW,
   K_XBUTTON,
   K_YBUTTON,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 
 /** Native keys of Icaro with a code of their own, by that code */
 const nativeToQC = new Map<number, number>();

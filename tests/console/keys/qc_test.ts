@@ -18,7 +18,7 @@ import {
   K_SPACE,
   K_TAB,
   K_UPARROW,
-} from "../../../src/platform/ports/input_port.ts";
+} from "../../../src/platform/key_codes.ts";
 
 Deno.test("key_qc: ASCII is as it is and named keys have DarkPlaces' codes", () => {
   assertEqual(keyNativeToQC(97), 97);

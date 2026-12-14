@@ -8,7 +8,7 @@ import { keyState } from "../../../src/console/keys/key_state.ts"; // Tests for 
 
 const cmd = await import("../../../src/console/cmd.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
-const inputPort = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 const { keybindings } = await import("../../../src/console/keys/tables.ts");
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../src/games/quake/menu.ts");
@@ -21,7 +21,7 @@ const snd_dma = await import("../../../src/audio/output.ts");
 const snd_mem = await import("../../../src/audio/sample_cache.ts");
 
 const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = await import(
-  "../../../src/platform/ports/input_port.ts"
+  "../../../src/platform/key_codes.ts"
 );
 
 cmd.cbufInit();
@@ -66,7 +66,7 @@ stateTest("keyEvent drops key-ups for keys that were never down", () => {
 
   try {
     keys.keyClearStates();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     keys.keySetBinding(119, "+trace"); // 'w'
     runBuffer();
 
@@ -117,7 +117,7 @@ stateTest("a stray key-up does not answer a modal prompt", () => {
 stateTest("menus let held arrow keys repeat but not Enter", () => {
   keys.keyClearStates();
   menu.mMenuMainF();
-  assertEqual(keyState.keyDest, inputPort.key_menu, "main menu open");
+  assertEqual(keyState.keyDest, keyCodes.key_menu, "main menu open");
 
   try {
     localSounds = 0;
@@ -144,7 +144,7 @@ stateTest("menus let held arrow keys repeat but not Enter", () => {
     );
   } finally {
     keys.keyClearStates();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
   }
 });
 
@@ -182,7 +182,7 @@ stateTest(
     } finally {
       keybindings.splice(0, keybindings.length, ...oldBindings);
       keys.keyClearStates();
-      keyState.keyDest = inputPort.key_game;
+      keyState.keyDest = keyCodes.key_game;
     }
   },
 );

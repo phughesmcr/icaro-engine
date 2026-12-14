@@ -15,7 +15,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { comFindFile } from "../../fs/game_files.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
 import { mInGame, mInitMenus, mToggleMenuF } from "../../ui/menu/dispatch.ts";

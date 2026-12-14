@@ -14,7 +14,6 @@
  * @module
  */
 
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import { cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { serverContext } from "./services.ts";
 
@@ -168,14 +167,12 @@ export function localServerCommand(fn: () => void): () => void {
   };
 }
 
-// The browser input modules read whichever view is installed
-inputRegisterPort({
-  server: {
-    get active() {
-      return localServerView.active;
-    },
-    get maxClients() {
-      return localServerView.maxClients;
-    },
+/** Whichever view is installed, for the browser input modules. */
+export const localServerInput = {
+  get active() {
+    return localServerView.active;
   },
-});
+  get maxClients() {
+    return localServerView.maxClients;
+  },
+};

@@ -8,7 +8,7 @@ import {
   K_ESCAPE,
   K_UPARROW,
   key_menu,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { mDrawPic, mDrawTransPic, mPrintWhite, mRowAt } from "./draw.ts";
 import { menuGame } from "./game.ts";
 import { mMenuGameOptionsF } from "./gameoptions.ts";

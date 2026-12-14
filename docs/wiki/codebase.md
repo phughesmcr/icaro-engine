@@ -23,12 +23,15 @@ replacing wiring by import with explicit calls, as
 engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
 shared wiring in `src/wire/`. The net, storage, audio
 and host-hidden ports and the userdata and music drivers are installed there
-(`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), and
-the room server's `-condebug` log by `composeRoomConsoleLog`; the other ports
-and the hooks are still registered at import. The page installs
+(`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), the
+ports of `in_web` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
+and the headless host), and the room server's `-condebug` log by
+`composeRoomConsoleLog`; the other ports and the hooks are still registered at
+import. A game's HUD gives `touch` its footprint as it starts
+(`touchSetFootprint`). The page installs
 them as the engine chunk loads (`composePagePorts`, called at the top of
 `engine_start.ts`), before `udMountPaks` reads them. A test or tool that needs
-one of these calls `wireServerPorts`.
+one of these calls `wireServerPorts` or `wireInput`.
 
 After a change to wiring, this must print no difference:
 

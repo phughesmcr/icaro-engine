@@ -38,7 +38,7 @@ const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../../../../src/net/protocol/lobby.ts"
 );
 const clr = await import("../../../../src/client/net/reconnect.ts");
-const inputPort = await import("../../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../../src/platform/key_codes.ts");
 // keys.ts registers the input port, which sets the key destination
 await import("../../../../src/console/keys/keys.ts");
 const { FakeRTCPeerConnection } = await import(
@@ -477,7 +477,7 @@ Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async 
 Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by code", async () => {
   const { lobbyServer, teardown } = setup();
   const env = makeReconnect();
-  keyState.keyDest = inputPort.key_game;
+  keyState.keyDest = keyCodes.key_game;
   try {
     const { address, sock, serverSock } = await hostAndJoin();
     clr.clrConnected(address);
@@ -513,7 +513,7 @@ Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by 
 Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, without the menu", async () => {
   const { lobbyServer, teardown } = setup();
   const env = makeReconnect();
-  keyState.keyDest = inputPort.key_game;
+  keyState.keyDest = keyCodes.key_game;
   try {
     const { room, address, sock, serverSock } = await hostAndJoin();
     clr.clrConnected(address);
@@ -543,12 +543,12 @@ Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, wi
     assertEqual(env.socks.length, 0, "never connected");
     assertEqual(
       keyState.keyDest,
-      inputPort.key_game,
+      keyCodes.key_game,
       "the driver showed no menu",
     );
   } finally {
     clr.clrCancel();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     await teardown();
   }
 });
@@ -556,7 +556,7 @@ Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, wi
 Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", async () => {
   const { lobbyServer, teardown } = setup();
   const env = makeReconnect();
-  keyState.keyDest = inputPort.key_game;
+  keyState.keyDest = keyCodes.key_game;
   try {
     svs.clients[0].active = true; // the host's own player: one slot left
     const { room, address, sock } = await hostAndJoin();
@@ -578,12 +578,12 @@ Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", 
     assertEqual(env.timers.length, 1, "one timer");
     assertEqual(
       keyState.keyDest,
-      inputPort.key_game,
+      keyCodes.key_game,
       "the driver showed no menu",
     );
   } finally {
     clr.clrCancel();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     await teardown();
   }
 });

@@ -26,7 +26,7 @@ const { svReadClientMessage } = await import(
   "../../../../src/server/player.ts"
 );
 const { hostState } = await import("../../../../src/host/host_state.ts");
-const inputPort = await import("../../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../../src/platform/key_codes.ts");
 // keys.ts registers the input port, which sets the key destination
 await import("../../../../src/console/keys/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
@@ -403,7 +403,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
   try {
     const first = await connectClient();
     const free = freeSocketCount();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
@@ -412,7 +412,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), free, "no socket leaked");
-    assertEqual(keyState.keyDest, inputPort.key_menu, "back in the menu");
+    assertEqual(keyState.keyDest, keyCodes.key_menu, "back in the menu");
     await waitFor(
       () => pairs[0].client.readyState === CLOSED,
       2000,
@@ -916,7 +916,7 @@ Deno.test("WS: a room address joins through the lobby, then connects to /room/<i
 });
 
 Deno.test("WS: a lobby error is shown to the player", async () => {
-  keyState.keyDest = inputPort.key_game;
+  keyState.keyDest = keyCodes.key_game;
   socketFactory = (url) => {
     const pair = createFakeWebSocketPair(url);
     pair.server.onmessage = () => {
@@ -939,7 +939,7 @@ Deno.test("WS: a lobby error is shown to the player", async () => {
     output.includes("Join failed: Room not found"),
     "reason shown: " + output,
   );
-  assertEqual(keyState.keyDest, inputPort.key_menu, "back in the menu");
+  assertEqual(keyState.keyDest, keyCodes.key_menu, "back in the menu");
 });
 
 Deno.test("WS: room list over the lobby socket", async () => {

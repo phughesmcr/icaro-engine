@@ -12,7 +12,7 @@ import {
   sysPrintf,
   urlCfgMapPathIsSafe,
 } from "../platform/sys.ts";
-import { inputRegisterPort, key_game } from "../platform/ports/input_port.ts";
+import { key_game } from "../platform/key_codes.ts";
 import {
   storageGetSetting,
   storageListSettingKeys,
@@ -2878,8 +2878,3 @@ function hostBeginF(ctx: CmdExecutionContext) {
   // and their sequences would hold back this level's, which start again at 0
   client.moveSequence = -1;
 }
-
-inputRegisterPort({
-  hostAutoSave,
-  hostAutosaveVisible,
-});

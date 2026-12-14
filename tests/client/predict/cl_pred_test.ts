@@ -74,10 +74,7 @@ import {
 } from "../../../src/server/host_frame.ts";
 import { hostTiming } from "../../../src/host/host_state.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import {
-  key_console,
-  key_game,
-} from "../../../src/platform/ports/input_port.ts";
+import { key_console, key_game } from "../../../src/platform/key_codes.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";

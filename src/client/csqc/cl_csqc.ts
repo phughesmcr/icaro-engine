@@ -143,8 +143,7 @@ import {
   CSIE_KEYDOWN,
   CSIE_KEYUP,
   CSIE_MOUSEABS,
-  inputRegisterPort,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import type { Entity } from "../../sim/engine_defs.ts";
 import { comBlockChecksum } from "../../util/mdfour.ts";
 import { msgWriteByte, msgWriteString } from "../../net/msg_io.ts";
@@ -2411,7 +2410,7 @@ const _cursor = new Float32Array(2);
  * the CSS size of the pointer's surface). True when the program swallowed it.
  * @see Quakespasm-Spiked Quake/in_sdl.c IN_MouseMove
  */
-function csqcMouseEvent(
+export function csqcMouseEvent(
   type: number,
   a: number,
   b: number,
@@ -2445,8 +2444,6 @@ function csqcMouseEvent(
     prSwitchQCVM(null);
   }
 }
-
-inputRegisterPort({ csqcMouse: csqcMouseEvent });
 
 // the calls -- sbar.c Sbar_Draw and Sbar_IntermissionOverlay
 

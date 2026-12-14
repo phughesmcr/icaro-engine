@@ -311,9 +311,7 @@ Deno.test("advanced menu: the Developer and Local game pages are hidden online",
 Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolling and reset", async () => {
   const cmd = await import("../../../src/console/cmd.ts");
   const keys = await import("../../../src/console/keys/keys.ts");
-  const inputPort = await import(
-    "../../../src/platform/ports/input_port.ts"
-  );
+  const keyCodes = await import("../../../src/platform/key_codes.ts");
   const menu = await import("../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
     "../../../src/ui/menu/dispatch.ts"
@@ -408,7 +406,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     assertEqual(value("test_adv_slider"), -65, "middle snaps to a step");
     tap(100, row(0));
     assertEqual(value("test_adv_slider"), -60, "label tap steps up");
-    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(keyCodes.K_LEFTARROW);
     assertEqual(value("test_adv_slider"), -65, "left arrow steps down");
 
     // Choice: taps step up and wrap, so every value is reachable by tap
@@ -438,13 +436,13 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     assertEqual(value("test_adv_toggle0"), 0, "Reset restores the toggle");
 
     // The keyboard cursor wraps and scrolls the list with it
-    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     assertEqual(
       menu_dispatch.mMenuRowAt(100, row(0)),
       0,
       "down from the last row wraps to the top",
     );
-    menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
     assertEqual(
       menu_dispatch.mMenuRowAt(100, row(0)),
       1,
@@ -456,13 +454,13 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     assertEqual(menu_dispatch.mMenuRowAt(100, row(0)), 0, "scrolled back up");
 
     // Escape goes back to the page list, then to Options
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     assertEqual(
       menuState.mState,
       menu_state_ns.m_advanced,
       "back to the page list",
     );
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     assertEqual(menuState.mState, menu_state_ns.m_options, "back to Options");
 
     // Connected to an online multiplayer server: the Local game page
@@ -490,7 +488,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
       "online, the list is a page shorter",
     );
     // The cursor was on the test page, and stays on it as it moves up
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     assertEqual(
       menuState.mState,
       menu_state_ns.m_advpage,
@@ -506,44 +504,44 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     assertEqual(value("test_adv_toggle1"), 0, "the single row was not stepped");
 
     // The shorter list wraps at its own end
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
-    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
-    menu_dispatch.mKeydown(inputPort.K_UPARROW);
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     tap(210, row(0));
     assertEqual(
       value("test_adv_slider"),
       -90,
       "down wrapped to the first page and up back to the test page",
     );
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
 
     // A cursor on Local game when it is hidden moves to the page before
     // it, so one Down reaches the test page
     TC_SetState({
       cls: { state: 0, demonum: -1, demoplayback: false },
     });
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     tap(100, 32 + 15 * 8 + 4);
-    menu_dispatch.mKeydown(inputPort.K_UPARROW);
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     TC_SetState({
       cls: { state: 2, demonum: -1, demoplayback: false },
     });
     tap(100, 32 + 15 * 8 + 4);
-    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     tap(300, row(0));
     assertEqual(
       value("test_adv_slider"),
       -45,
       "the cursor moved from hidden Local game to Sound",
     );
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
 
     // A demo playing isn't online: the title screen lists every page
     TC_SetState({ cls: { state: 2, demonum: 0, demoplayback: true } });
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
       menu_dispatch.mMenuRowAt(100, row(last)),

@@ -7,7 +7,7 @@
  * @module
  */
 
-import { key_console, key_message } from "../platform/ports/input_port.ts";
+import { key_console, key_message } from "../platform/key_codes.ts";
 import { MAXCMDLINE } from "./keys/tables.ts";
 import type { KeyState } from "./keys/key_state.ts";
 import { type ConsoleBuffer, NUM_CON_TIMES } from "./buffer.ts";

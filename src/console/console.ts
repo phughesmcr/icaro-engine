@@ -8,7 +8,6 @@
  * @module
  */
 
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import type { ConExternals } from "./console_host.ts";
 import { conDebugStart } from "./debug.ts";
 import { defaultConsole } from "./console_system.ts";
@@ -176,8 +175,3 @@ export function conDrawConsole(lines: number, drawinput: boolean): void {
 export function conNotifyBox(text: string): void {
   defaultConsole.con.notifyBox(text);
 }
-
-inputRegisterPort({
-  conPrintf,
-  conSetNotifyTop,
-});

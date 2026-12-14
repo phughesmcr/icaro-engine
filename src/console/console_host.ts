@@ -11,11 +11,7 @@
 
 import { conDebugPort } from "../platform/ports/condebug_port.ts";
 import { URL_SAFE } from "../platform/trust.ts";
-import {
-  key_console,
-  key_game,
-  key_message,
-} from "../platform/ports/input_port.ts";
+import { key_console, key_game, key_message } from "../platform/key_codes.ts";
 import { ca_connected, SIGNONS } from "../host/client_port.ts";
 import { createKeyState, type KeyState } from "./keys/key_state.ts";
 import { createKeyTables, type KeyTables } from "./keys/tables.ts";

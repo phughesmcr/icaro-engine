@@ -8,12 +8,12 @@ import { keyState } from "../../../src/console/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
-const { inputPort } = await import(
-  "../../../src/platform/ports/input_port.ts"
+const { inWebPort } = await import(
+  "../../../src/platform/ports/in_web_port.ts"
 );
 const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
-const input_port_ns = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 await import("../../../src/server/host_frame.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const { cl } = await import("../../../src/client/session.ts");
@@ -26,6 +26,8 @@ wireServerPorts({ ...noClientPorts, audio: snd.audioOutputPorts });
 const { keybindings, keyStringToKeynum } = await import(
   "../../../src/console/keys/tables.ts"
 );
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
 
 cmd.cbufInit();
 
@@ -76,7 +78,7 @@ function withPad(settings, fn) {
   const saved = {};
 
   try {
-    keyState.keyDest = input_port_ns.key_game;
+    keyState.keyDest = keyCodes.key_game;
     hostTiming.hostFrametime = 1;
     for (const name of Object.keys(JOY_CVARS)) {
       saved[name] = cvar.cvarFindVar(name).string;
@@ -319,7 +321,7 @@ function withPadAndSound(fn) {
     const volume = cvar.cvarFindVar("volume");
     savedVolume = volume.string;
     cvar.cvarSet("volume", "0.7");
-    keyState.keyDest = input_port_ns.key_game;
+    keyState.keyDest = keyCodes.key_game;
     const ctx = FakeContext.last;
     // one frame: 60 ms of audio and wall clock
     const frame = () => {
@@ -684,7 +686,7 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
 });
 
 Deno.test("while the keys menu waits for a key, a pad button sends its own", () => {
-  const { menuBindGrab, keyEvent } = inputPort;
+  const { menuBindGrab, keyEvent } = inWebPort;
   const sent = [];
   const tap = (index) => {
     sent.length = 0;
@@ -697,17 +699,17 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
   const name = (key) => String(keyStringToKeynum(key));
   try {
     withPad({}, () => {
-      inputPort.keyEvent = (key, down) => down && sent.push(key);
-      keyState.keyDest = input_port_ns.key_menu;
+      inWebPort.keyEvent = (key, down) => down && sent.push(key);
+      keyState.keyDest = keyCodes.key_menu;
       assertEqual(tap(0), name("ENTER"), "A moves the menu");
-      inputPort.menuBindGrab = () => true;
+      inWebPort.menuBindGrab = () => true;
       assertEqual(tap(0), name("ABUTTON"), "A");
       assertEqual(tap(12), name("DPAD_UP"), "d-pad");
       assertEqual(tap(10), name("LTHUMB"), "stick click");
       assertEqual(tap(9), name("ESCAPE"), "Start still cancels");
     });
   } finally {
-    Object.assign(inputPort, { menuBindGrab, keyEvent });
+    Object.assign(inWebPort, { menuBindGrab, keyEvent });
     input.inClearAllStates();
   }
 });
@@ -748,13 +750,13 @@ Deno.test("joy_invert flips the look stick's pitch", async () => {
   try {
     withPad({}, () => {
       cl.viewangles[PITCH] = 0;
-      poll([0, 0, 0, 1]);
+      poll([0, 0, 0, 0.5]); // short of cl_minpitch / cl_maxpitch
       const normal = cl.viewangles[PITCH];
       assert(normal !== 0, "the stick pitched the view");
 
       cvar.cvarSet("joy_invert", "1");
       cl.viewangles[PITCH] = 0;
-      poll([0, 0, 0, 1]);
+      poll([0, 0, 0, 0.5]); // short of cl_minpitch / cl_maxpitch
       assertNear(cl.viewangles[PITCH], -normal, 1e-4, "inverted pitch");
     });
   } finally {

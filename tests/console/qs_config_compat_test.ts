@@ -19,7 +19,7 @@ const cvar_registry = await import(
 );
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const keys = await import("../../src/console/keys/keys.ts");
-const inputPort = await import("../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../src/platform/key_codes.ts");
 const {
   K_ABUTTON,
   K_BBUTTON,
@@ -32,7 +32,7 @@ const {
   K_RTRIGGER,
   K_XBUTTON,
   K_YBUTTON,
-} = await import("../../src/platform/ports/input_port.ts");
+} = await import("../../src/platform/key_codes.ts");
 const { keyKeynumToString, keyStringToKeynum, keybindings } = await import(
   "../../src/console/keys/tables.ts"
 );
@@ -66,8 +66,8 @@ function exec(text) {
 }
 
 const PAD_KEYS = [
-  ["MOUSE4", inputPort.K_MOUSE4, 241],
-  ["MOUSE5", inputPort.K_MOUSE5, 242],
+  ["MOUSE4", keyCodes.K_MOUSE4, 241],
+  ["MOUSE5", keyCodes.K_MOUSE5, 242],
   ["LTHUMB", K_LTHUMB, 243],
   ["RTHUMB", K_RTHUMB, 244],
   ["LSHOULDER", K_LSHOULDER, 245],

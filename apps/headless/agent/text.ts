@@ -20,7 +20,7 @@ import {
   key_console,
   key_menu,
   key_message,
-} from "../../../src/platform/ports/input_port.ts";
+} from "../../../src/platform/key_codes.ts";
 import { FL_MONSTER, sv } from "../../../src/host/server_defs.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
 import { svRecursiveHullCheck, Trace } from "../../../src/server/world.ts";
