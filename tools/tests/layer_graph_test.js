@@ -597,7 +597,8 @@ Deno.test("layer graph refuses a value import to a sub-layer above", () => {
     assertEqual(
       analyse(root, layers).violations
         .map((v) => `${v.kind} ${v.from} ${v.to}`).join("\n"),
-      "upward src/server/e.ts src/client/f.ts\n" +
+      "upward src/client/f.ts src/server/e.ts\n" +
+        "upward src/server/e.ts src/client/f.ts\n" +
         "upward src/sim/a.ts src/vm/b.ts",
     );
   } finally {
