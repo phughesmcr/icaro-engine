@@ -270,6 +270,9 @@ Deno.test("a game message goes to GameClient.message, and what it leaves unread 
   got.length = 0;
   parseWithGame(game, gameMessageBytes(0xffff, []));
   assertEqual(got[0], 0xffff, "the last game id");
+  got.length = 0;
+  parseWithGame(game, gameMessageBytes(0x8000, [4]));
+  assertEqual(got.join(), "32768,1", "the first game id");
 
   got.length = 0;
   const below = parseWithGame(game, gameMessageBytes(0x7fff, [1]));
@@ -290,6 +293,11 @@ Deno.test("a game message that reads past its length is a Host_Error", () => {
   };
   expectHostError(
     () => parseWithGame(game, gameMessageBytes(0x8002, [1, 2])),
+    "CL_ParseServerMessage: game message 32770 read past its length",
+  );
+  // the last in its packet: the read stops at the end and sets msgBadRead
+  expectHostError(
+    () => parseWithGame(game, gameMessageBytes(0x8002, [1, 2]).slice(0, 7)),
     "CL_ParseServerMessage: game message 32770 read past its length",
   );
 });

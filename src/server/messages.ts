@@ -501,6 +501,7 @@ export const svGameMessages: GameMessages = {
       );
     }
     szClear(gameMessage);
+    gameMessage.overflowed = false; // szClear keeps it, as SZ_Clear does
     msgWriteByte(gameMessage, svc_icaro_ext);
     msgWriteShort(gameMessage, id);
     msgWriteShort(gameMessage, 0); // the length, set by send
@@ -519,18 +520,23 @@ export const svGameMessages: GameMessages = {
     const buf = gameMessageWrite();
     gameMessageBegun = false;
     const length = buf.cursize - ICARO_EXT_HEADER_BYTES;
-    if (buf.overflowed || length > 0xffff) {
+    if (buf.overflowed) { // past MAX_DATAGRAM, so never past a short
       throw new Error("GameMessages.send: the message is too long");
     }
     buf.data[3] = length & 0xff; // the short after the id, little-endian
     buf.data[4] = length >> 8;
     const one = client === null ? -1 : entityIndex(client) - 1;
-    return svMulticast(
+    const sent = svMulticast(
       buf.data.subarray(0, buf.cursize),
       origin,
       to,
       one,
       true,
     );
+    // a whole message, which svCopyServerDatagram may copy as a sound's
+    if (sent && (to === MULTICAST_ALL_U || to === MULTICAST_PHS_U)) {
+      svMarkDatagram();
+    }
+    return sent;
   },
 };

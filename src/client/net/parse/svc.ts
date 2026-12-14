@@ -554,7 +554,12 @@ export function clParseSvcIcaroExt(_cmd: number) {
     const game = gameClientState.client;
     if (game !== null && game.message !== undefined) {
       game.message(id, length);
-      if (msgState.msgReadCount > end) {
+      // a read past the packet's end sets msgBadRead and goes no further
+      // (the hook may set it: TypeScript has narrowed it to false)
+      if (
+        (msgState.msgBadRead as boolean) === true ||
+        msgState.msgReadCount > end
+      ) {
         clientHostCalls.hostError(
           "CL_ParseServerMessage: game message " + id + " read past its length",
         );
