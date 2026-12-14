@@ -65,6 +65,7 @@ import {
   clMapPending,
   clMapWait,
   clParseServerMessage,
+  clSetProtocol,
 } from "./net/parse/message.ts";
 import { clEntityLerpFinish, clEntityScale } from "./net/parse/entity_ext.ts";
 import { clClearStuffText } from "./net/parse/stufftext.ts";
@@ -577,6 +578,9 @@ export async function clEstablishConnection(
   cls.demonum = -1; // not in the demo loop now
   cls.state = ca_connected;
   clClearSignons(); // need all the signon messages before playing
+  // Not in C: a server writes only PROTOCOL_ICARO, so its stream starts on
+  // Icaro's reader whatever a demo left (parse/message.ts clStreamReader)
+  clSetProtocol(PROTOCOL_ICARO, 0);
 
   // Web-only: remember the address for reconnect.ts (remote servers only)
   clrConnected(host);

@@ -346,14 +346,22 @@ export function clParseServerInfo(): void {
   // Deviation (QuakeSpasm/Ironwail): id's C prints and returns at each of
   // the failure checks below, leaving the client half-connected with no
   // world. hostError drops back to the console instead.
-  // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
-  // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
+  // Fitz/Ironwail accept several protocols. Icaro reads its own
+  // PROTOCOL_ICARO (protocol.ts) from a server, and 15, 666 and 999 only
+  // in a demo (clStreamReader)
   let i = msgReadLong();
   // from Quakespasm-Spiked: an FTE server, and a demo of one, names its
   // protocol extensions first (fte.ts). Masks with bits it doesn't read
   // either are refused, since each changes the stream.
   fteReset();
   while (i === PROTOCOL_FTE_PEXT1 || i === PROTOCOL_FTE_PEXT2) {
+    // Not in QSS: a server's stream is PROTOCOL_ICARO alone, so only a demo
+    // of an FTE server names extensions (clStreamReader)
+    if (cls.demoplayback !== true) {
+      clientHostCalls.hostError(
+        "Server returned FTE protocol extensions, which only a demo may have",
+      );
+    }
     const first = i === PROTOCOL_FTE_PEXT1;
     const mask = msgReadLong();
     if ((mask & ~(first ? PEXT1_ACCEPTED : PEXT2_ACCEPTED)) !== 0) {
@@ -368,10 +376,10 @@ export function clParseServerInfo(): void {
     i = msgReadLong();
   }
   const pext2 = clFte.pext2;
-  const reader = clFindReader(i);
+  const reader = clStreamReader(i);
   if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     clientHostCalls.hostError(
-      "Server returned version " + i + ", not " + CL_SUPPORTED_PROTOCOLS,
+      "Server returned version " + i + ", not " + clStreamProtocols(),
     );
   }
 
@@ -577,7 +585,9 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
 
 function clParseSvcVersion(_cmd: number) {
   const i = msgReadLong();
-  // Ironwail: accept any supported protocol and switch to it
+  // Ironwail: accept any supported protocol and switch to it. Only a demo
+  // gets here: a server's stream is on Icaro's reader, whose svc_version
+  // names 1015 alone (clParseSvcVersionIcaro, clStreamReader)
   if (clSetProtocol(i, clProtocolflags, clFte.pext2) === false) {
     clientHostCalls.hostError(
       "CL_ParseServerMessage: Server is protocol " + i + " instead of " +
@@ -821,7 +831,7 @@ const clReaderIcaro: ClReader = {
   ], clParseIllegible),
 };
 
-/** The protocols clFindReader knows, for error messages */
+/** The protocols clFindReader knows, for a demo's error messages */
 const CL_SUPPORTED_PROTOCOLS = PROTOCOL_VERSION + ", " + PROTOCOL_FITZQUAKE +
   ", " + PROTOCOL_RMQ + " or " + PROTOCOL_ICARO;
 
@@ -850,6 +860,26 @@ function clFindReader(protocol: number): ClReader | null {
     default:
       return null;
   }
+}
+
+/**
+ * The reader for the protocol a stream's svc_serverinfo names, or null. A
+ * server's stream carries only PROTOCOL_ICARO: the readers for NetQuake's 15
+ * and FitzQuake's 666 and 999 are for demos, so id's attract demos and old
+ * recordings still play (docs/design/stage-5-pmove-protocol.md, Old demos,
+ * playback only). Deviation: QuakeSpasm and Ironwail take their protocols
+ * from a server too.
+ */
+function clStreamReader(protocol: number): ClReader | null {
+  if (protocol !== PROTOCOL_ICARO && cls.demoplayback !== true) return null;
+  return clFindReader(protocol);
+}
+
+/** The protocols clStreamReader takes on this stream, for error messages */
+function clStreamProtocols(): string {
+  return cls.demoplayback === true ?
+    CL_SUPPORTED_PROTOCOLS :
+    String(PROTOCOL_ICARO);
 }
 
 // The reader in use. Icaro's until a server says otherwise, as the server
