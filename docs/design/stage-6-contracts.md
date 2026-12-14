@@ -18,7 +18,7 @@ shaped like Quake. It imports `MSurface`, `AliasHdr` and `Model`
 (`rRecursiveWorldNode`, `world_surfaces.ts:218`) and caches meshes on core's `Entity`
 (`render_port.ts:168-171`). The same file holds the mixer's `SoundListener`
 (`render_port.ts:384-393`). `src/render/bound.ts` holds what `Renderer.bind` and `setDebugServer`
-stored; the view of the local server is `sv_main.ts`'s `svDebugServerView`.
+stored; the view of the local server is `server_init.ts`'s `svDebugServerView`.
 
 Games are a fixed table (`src/games/registry.ts:17-20`), with the client halves in
 `client_registry.ts`. Sound is WebAudio inside `src/audio/output.ts`

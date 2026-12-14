@@ -29,7 +29,8 @@ import {
   prInitBuiltins,
   prInitProgsBuiltins,
 } from "../../../src/server/builtins/pr_cmds.ts";
-import { svInit, svSpawnServer } from "../../../src/server/sv_main.ts";
+import { svInit } from "../../../src/server/server_init.ts";
+import { svSpawnServer } from "../../../src/server/spawn.ts";
 import { svPhysics } from "../../../src/server/sv_phys.ts";
 import {
   svHullPointContents,

@@ -62,7 +62,7 @@ import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { prInit } from "../vm/edict.ts";
 import { modClearAll, modInit, rInitTextures } from "../sim/model/load.ts";
 import { netInit, netShutdown } from "../net/driver.ts";
-import { svInit } from "../server/sv_main.ts";
+import { svInit } from "../server/server_init.ts";
 import { Client, sv, svs } from "../server/state.ts";
 import {
   campaign,

@@ -89,6 +89,10 @@ Every PR in the [sequence](#pr-sequence) is **mechanical** except B1.
   `server/server_init`, which PR 12 fills, so `entity_send` doesn't import
   `sv_main`. `datagram` imports `svDropClient` and `svCheckMovevars` from
   `sv_main` until PR 12. `svPlayermodel` is reset through `svResetPlayerModel`.
+- As built in PR 12: `sv_main.ts` is gone, split into
+  `server/{server_init,signon,client_drop,spawn}`. `spawn` imports the other
+  three; `signon` and `client_drop` import only `server_init` of them.
+  `localmodels` went to `server_init`, and `spawn` reads it there.
 
 ### `host_cmd`
 

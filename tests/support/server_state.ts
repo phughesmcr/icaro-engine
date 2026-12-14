@@ -1,6 +1,6 @@
 // The server's sv, svs and game as tests stand them in. Each reader keeps them
 // in its own record; a write here reaches every one, and a read returns the
-// VM's (the game: sv_main's). The wiring gives sv and svs
+// VM's (the game: server_init's). The wiring gives sv and svs
 // (tests/support/server_calls.ts).
 
 import type { GameModule } from "../../src/game-api/game_module.ts";

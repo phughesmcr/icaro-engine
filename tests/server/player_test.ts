@@ -33,7 +33,7 @@ import {
   clc_stringcmd,
   svc_stufftext,
 } from "../../src/games/shared/protocol.ts";
-import { svWriteMovevars } from "../../src/server/sv_main.ts";
+import { svWriteMovevars } from "../../src/server/signon.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
@@ -590,9 +590,7 @@ async function startMapClient(address) {
   );
   const common = await import("../../src/net/sizebuf.ts");
   const { svs } = await import("../../src/server/state.ts");
-  const { svConnectClient } = await import(
-    "../../src/server/sv_main.ts"
-  );
+  const { svConnectClient } = await import("../../src/server/signon.ts");
   const { netState } = await import("../../src/net/globals.ts");
 
   const queue = [];
