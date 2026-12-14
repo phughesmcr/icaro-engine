@@ -1,0 +1,46 @@
+// A saved and restored server, strings and message buffers for the tests of
+// what the server sends a client.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { SizeBuf } from "../../src/net/sizebuf.ts";
+import { prSetStringsData } from "../../src/vm/progs.ts";
+import { sv, svs } from "../../src/server/state.ts";
+import { serverState } from "./server_state.ts";
+import { qcvm } from "../../src/vm/progs_state.ts";
+
+export function makeMsg(size) {
+  const msg = new SizeBuf();
+  msg.data = new Uint8Array(size);
+  msg.maxsize = size;
+  return msg;
+}
+
+// Save and restore every sv field a test may change (hostShutdownServer
+// replaces them all).
+export function withSavedServer(fn) {
+  const saved = Object.assign({}, sv);
+  const oldProgsSV = serverState.sv;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+
+  try {
+    return fn();
+  } finally {
+    Object.assign(sv, saved);
+    serverState.sv = oldProgsSV;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+  }
+}
+
+// prGetString reads prStringsData: give offset 0 a one-letter string, so
+// v.model = 0 is a non-empty model name
+export function withStrings(fn) {
+  const oldData = qcvm.prStringsData;
+  try {
+    prSetStringsData(new Uint8Array([0x61, 0]));
+    return fn();
+  } finally {
+    prSetStringsData(oldData);
+  }
+}

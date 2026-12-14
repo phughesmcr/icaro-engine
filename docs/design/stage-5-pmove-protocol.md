@@ -650,7 +650,7 @@ In order. PRs 3 to 5 do not wait for 1 and 2, or for stage 1.
    `player_test.ts` and `cl_pred_test.ts`: both sides cut a 60 ms and a 120 ms
    command into the same steps.
 5. **`sv_waterfriction`, default `1.333`** (behaviour). Test, in
-   `sv_main_test.ts`: a change re-sends the movevars. Until the next PR only a
+   `signon_test.ts`: a change re-sends the movevars. Until the next PR only a
    `cl_nqpmove 0` client uses it.
 6. **The pmove driver** (behaviour): server physents, state mapping, touches,
    the `playerMove` changes, water drag prediction, `PF_NOPREDICT`, the
