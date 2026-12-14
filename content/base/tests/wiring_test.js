@@ -31,7 +31,7 @@ import { BASE_PAK_PATH } from "../gen/build.js";
 import { Base_DevPak } from "../gen/dev_pak.js";
 import { BASE_MAP_NAMES } from "../gen/map.js";
 import { Base_ReadSources } from "../gen/sources.js";
-import { chooseGame } from "../../../src/games/registry.ts";
+import { serverGame } from "../../../src/games/server_games.ts";
 import { TD_MountBase } from "../../../tests/support/test_data.ts";
 
 comSetContent(quakeContent);
@@ -75,7 +75,7 @@ Deno.test("base wiring: TD_MountBase mounts the base, which names its module", a
     assert(await comFindFile(map) !== null, map);
   }
   assert(await comFindFile("progs.dat") !== null, "the committed progs.dat");
-  same(chooseGame(), "icaro", "the game");
+  same(serverGame(null).manifest.name, "icaro", "the game");
   assert(comBaseIsOwnData(), "not id's data");
 });
 
@@ -88,7 +88,7 @@ Deno.test("base wiring: a game's pak over the base passes the registered check",
     ]);
     comAddPack(comLoadPackFile("mygame/pak0.pak", game.slice().buffer));
     same(comArgsState.comModified, true, "the game's pak is modified");
-    same(chooseGame(), "icaro", "the base's game");
+    same(serverGame(null).manifest.name, "icaro", "the base's game");
     comCheckRegistered(); // a Sys_Error over id's shareware
     same(comArgsState.staticRegistered, 0, "still shareware");
 
@@ -97,7 +97,7 @@ Deno.test("base wiring: a game's pak over the base passes the registered check",
       data: new TextEncoder().encode("quake\n"),
     }]);
     comAddPack(comLoadPackFile("other/pak0.pak", quake.slice().buffer));
-    same(chooseGame(), "quake", "the game's own choice");
+    same(serverGame(null).manifest.name, "quake", "the game's own choice");
     comCheckRegistered();
   } finally {
     comArgsState.comModified = modified;

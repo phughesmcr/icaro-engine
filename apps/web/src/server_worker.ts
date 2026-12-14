@@ -79,12 +79,8 @@ import {
   type SettingsStore,
   storageRegisterSettings,
 } from "../../../src/platform/ports/storage_port.ts";
-import {
-  chooseGame,
-  gameContent,
-  games,
-  isGameName,
-} from "../../../src/games/registry.ts";
+import { gameContent } from "../../../src/games/registry.ts";
+import { serverGame } from "../../../src/games/server_games.ts";
 import {
   type SWClientState,
   type SWInit,
@@ -219,7 +215,10 @@ async function start(init: SWInit): Promise<void> {
   comSetUserFiles(new Map(init.userFiles));
   for (const step of init.mounts) await mount(step);
   comSetLooseFileBasePaths([...init.looseDirs]);
-  const game = games[isGameName(init.game) ? init.game : chooseGame()];
+  // The page's game when it is registered, else the paks' (server_games.ts)
+  const chosen = serverGame(init.game);
+  const game = chosen.server;
+  if (game === null) throw new Error(chosen.manifest.name + " has no server");
 
   const { map, store } = createStore(init.saves);
   saveMap = map;
