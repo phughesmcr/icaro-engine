@@ -733,6 +733,29 @@ export interface AudioDevice {
 - A headless host passes no device, and sound stays off, as now
   (`host.ts:37`).
 
+As built in item 9 (`src/platform/ports/audio_device.ts`), the interface has
+what the mixer turned out to need beyond the above:
+
+- `time` and `sampleRate`. `paintedtime`, a channel's end and the stream's
+  queued time run off the output clock, which stops while the device is
+  suspended, so a host clock would not do.
+- `ended` is true whenever nothing plays (never started, stopped, ran out, or a
+  start that failed). The mixer polls it at the top of `sUpdate` and in
+  `sndPickChannel` in place of the old `onended` handler.
+- `stream` (`AudioStreamOut`: `open`, `queued`, `queue`, `stop`) and `reverb`
+  (`AudioReverbOut`: `select`, `clear`) are the small ports for the client
+  program's audio. `stream.ts` and `reverb.ts` split in place: the checks, the
+  conversion, the slots and the impulse responses stay in `audio/`, and the
+  graphs are in `platform/browser/audio/web_audio_stream.ts` and
+  `web_audio_reverb.ts`.
+- A host passes an `AudioOutput` (`ClientPlatform.audio`), not a device:
+  `open(voices, gain)`, called by `sInit` after the `nosound` checks, and
+  `decode(file, rate)` for Ogg, Opus, MP3 and FLAC effects, which was
+  `sample_cache.ts`'s `OfflineAudioContext`. With none, nothing is decoded.
+- The two worklet processors (`waterfx_worklet.ts`, `stream_worklet.ts`) stay
+  in `audio/` until a mechanical PR moves them. They import nothing, and the
+  browser code loads them by URL.
+
 ## PRs and gates
 
 The [migration plan](structure-migration-plan.md) makes stage 6 a behaviour

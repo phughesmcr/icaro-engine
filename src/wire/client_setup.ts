@@ -53,6 +53,7 @@ import {
   sInit,
   sLocalSound,
   sSetListener,
+  sSetOutput,
   sShutdown,
   sUpdate,
 } from "../audio/output.ts";
@@ -97,6 +98,7 @@ import type { ClientAutosave, ClientHost } from "../host/client_port.ts";
 import type { ClientGame } from "../game-api/game_module.ts";
 import type { Renderer } from "../platform/ports/render_port.ts";
 import type { ParticleSink } from "../client/particle_sink.ts";
+import type { AudioOutput } from "../platform/ports/audio_device.ts";
 
 function noop() {}
 
@@ -111,6 +113,8 @@ export interface ClientPlatform {
   renderer?: Renderer | null;
   /** fx/'s particle effects, or null for a host that spawns none */
   particles?: ParticleSink | null;
+  /** The sound output (AudioDevice), or null for a host with no sound */
+  audio?: AudioOutput | null;
   /** The game's client half */
   game?: ClientGame | null;
   /** vid_state.ts d8to24table, once vidInit has filled it */
@@ -163,6 +167,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   const autosave = platform.autosave ?? null;
   const renderer = platform.renderer ?? null;
   const particles = platform.particles ?? null;
+  const audio = platform.audio ?? null;
   const game = platform.game ?? null;
 
   // The client's frame and world, bound once; the renderer reads them every
@@ -171,6 +176,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   clState.clParticleSink = particles;
   if (renderer !== null) renderer.bind(clFrame, clWorld);
   sSetListener(clListener);
+  sSetOutput(audio);
 
   // The game's client half, made once with the engine's services; core's
   // keys.ts and console.ts, the client and the screen call it from here.

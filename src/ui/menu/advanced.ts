@@ -396,15 +396,16 @@ function mAdvPageRows() {
       rows.push(mRow("advpage.reset", ADV_RESET_LABEL));
       continue;
     }
-    const kind = mCvarItemIsSlider(item) ?
-      "slider" :
-      item.values !== undefined ?
-      "choice" :
-      "toggle";
+    // The page prints every value as text beside its bar ("water", "80"), so
+    // a slider carries that text and no ends, and is read as drawn
     rows.push(mRow(
       "advpage." + item.cvar,
       item.label,
-      kind,
+      mCvarItemIsSlider(item) ?
+        "slider" :
+        item.values !== undefined ?
+        "choice" :
+        "toggle",
       mCvarItemFormat(item, advVars[i]!.value), // a row with an item has its cvar
     ));
   }

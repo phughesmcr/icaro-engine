@@ -47,8 +47,11 @@ import {
   m_maps,
   m_mods,
   m_none,
+  type MenuRow,
   type MenuScreen,
   menuState,
+  mRow,
+  mRowSlug,
   mScreen,
   type MState,
   setKeyDest,
@@ -676,6 +679,49 @@ function mModsKey(key: number) {
   }
 }
 
+// Whether an item is a row: blank lines are left out
+function mListMenuItemIsRow(item: MenuListItem) {
+  return item.selectable || item.name.trim().length !== 0;
+}
+
+// The items as rows, blank lines left out: a level or mod is a button whose
+// value is its title, a heading or message a line of text
+function mListMenuRows() {
+  const menu = mListMenu();
+  const prefix = menu === modsmenu ? "mods." : "maps.";
+  const rows: MenuRow[] = [];
+  const ids = new Set<string>();
+  for (let i = 0; i < menu.items.length; i++) {
+    const item = menu.items[i];
+    if (mListMenuItemIsRow(item) === false) continue;
+    let id = prefix + (item.selectable ? "" : "line_") + mRowSlug(item.name);
+    if (ids.has(id)) id += "_" + i;
+    ids.add(id);
+    rows.push(mRow(
+      id,
+      item.name,
+      "button",
+      item.selectable && item.description.length !== 0 ?
+        item.description :
+        null,
+    ));
+  }
+  return rows;
+}
+
+// The cursor's index into mListMenuRows
+function mListMenuRowCursor() {
+  const menu = mListMenu();
+  const cursor = menu.list.cursor;
+  const at = menu.items[cursor];
+  if (at === undefined || mListMenuItemIsRow(at) === false) return -1;
+  let row = 0;
+  for (let i = 0; i < cursor; i++) {
+    if (mListMenuItemIsRow(menu.items[i])) row++;
+  }
+  return row;
+}
+
 // Ironwail's Levels and Mods are one list menu
 const listMenuMembers: Partial<MenuScreen> = {
   clickScroll: mListMenuClickScroll,
@@ -691,6 +737,8 @@ const listMenuMembers: Partial<MenuScreen> = {
   },
   cursor: () => mListMenu().list.cursor,
   dense: true,
+  rows: mListMenuRows,
+  rowCursor: mListMenuRowCursor,
 };
 
 export const mapsScreen = mScreen({ ...listMenuMembers, key: mMapsKey });

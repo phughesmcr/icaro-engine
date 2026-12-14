@@ -29,7 +29,9 @@ import {
   m_setup,
   type MenuScreen,
   menuState,
+  mRow,
   mScreen,
+  mTextRow,
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
@@ -234,4 +236,16 @@ export const setupScreen: MenuScreen = mScreen({
     mSetupKey(K_ENTER);
   },
   cursor: () => setupCursor,
+  rows: () => [
+    // The name takes typing while the cursor is on it (mSetupKey)
+    mTextRow(
+      "setup.name",
+      "Your name",
+      setupMyname,
+      setupCursor === 0 ? setupMyname.length : null,
+    ),
+    mRow("setup.shirt", "Shirt color", "choice", String(setupTop)),
+    mRow("setup.pants", "Pants color", "choice", String(setupBottom)),
+    mRow("setup.accept", "Accept Changes"),
+  ],
 });
