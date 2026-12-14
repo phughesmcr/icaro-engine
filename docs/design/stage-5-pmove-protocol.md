@@ -740,8 +740,8 @@ mechanical move here still needs a window with no other PR touching `src/`.
 | --- | --- | --- | --- |
 | 1 Explicit state | none | Only `src/sim/pmove.ts` and its client callers. | Yes |
 | 2 Move to `src/sim/pmove/` | none (a `src/` window) | A move only. | Yes, in a window |
-| 3 `PlayerPostThink` once per packet | none (netplay against the dev baseline of 2026-12-14) | Not a code dependency: it edits `svReadClientMove` and `svFillMoves` in `player.ts`, not the frame. But `svRunClients` runs them from the frame that PR 5 makes the one `serverFrame` for both Worker clocks and the room, and PR 5 re-baselines netplay. 9 (pending) makes `player_test.ts`, where its test goes, a server-only realm test. | Built, waiting on [decision 1](#owner-decisions-2026-12-14)'s note |
-| 4 One split rule | none (netplay against the dev baseline of 2026-12-14) | No shared code: `svRunCmd` and `clPredictUsercmd`. Stacked on 3, so its netplay compares against 3's head as well as the baseline. | Built, waiting on [decision 1](#owner-decisions-2026-12-14)'s note |
+| 3 `PlayerPostThink` once per packet | none (netplay against the dev baseline of 2026-12-14) | Not a code dependency: it edits `svReadClientMove` and `svFillMoves` in `player.ts`, not the frame. But `svRunClients` runs them from the frame that PR 5 makes the one `serverFrame` for both Worker clocks and the room, and PR 5 re-baselines netplay. 9 (pending) makes `player_test.ts`, where its test goes, a server-only realm test. | Yes ([decision 1](#owner-decisions-2026-12-14), overridden) |
+| 4 One split rule | none (netplay against the dev baseline of 2026-12-14) | No shared code: `svRunCmd` and `clPredictUsercmd`. Stacked on 3, so its netplay compares against 3's head as well as the baseline. | Yes ([decision 1](#owner-decisions-2026-12-14), overridden) |
 | 5 `sv_waterfriction` | none | A server cvar in `physics.ts` and the movevars in `signon.ts`. Cvars already mirror between the page and the Worker ([server-worker](server-worker.md)). | Yes |
 | 6 The pmove driver | 5, 8 and 11 (pending); 12 preferred | 5: `svPhysicsClient` is reached through `svPhysics` from the one `serverFrame`. 8: until then the content sweep forces `serverworker=0`, so it would not test the path players run. 11: `clServerInStep` (`prediction.ts:1984`) reads `serverInThread()` and the `localServer` view, which PR 11 deletes; single player's prediction changes here (below). 12 (preferred, not required): `svCheckVelocity` (`physics.ts:395`) moves to `sim/` behind `CsqcWorld`, where the `maxvelocity` clamp in `playerMove` could share it rather than copy it. | No |
 | 7 Overrides | stage 5 PR 6; 12 preferred | The server builtin #347 shares the physent build with CSQC's `pfRunstandardplayerphysics` (`client/csqc/input.ts`), whose world queries PR 12 moves to `sim/`, so after 12 the shared build has one place to live. `prExtfuncs` is wired in `vm/` and `server/`, not in the game modules, so 12b does not touch it. | No |
@@ -749,8 +749,8 @@ mechanical move here still needs a window with no other PR touching `src/`.
 | 9 Refuse the old numbers on a socket | none | Client-only: the reader choice in `parse/message.ts`. Until stage 4 PR 11 there are two local paths, in thread and in the Worker; both already carry 1015 and both go through the same reader choice, so the gate runs smoke with `serverworker` 0 and 1. Stage 4 PR 10 moves eight of the test files this PR edits onto the Worker: seven in `tests/client/csqc/` and `net/parse/message_test.ts`. | Yes |
 
 So 1, 5 and 9 can start now, and 2 and 8 in the next `src/` window
-([decision 1](#owner-decisions-2026-12-14)). 3 and 4 were built before stage
-4 PR 5 and wait on decision 1's note; 6 waits for PR 11 (and so for 5 and 8 before it), better after 12; 7 follows
+([decision 1](#owner-decisions-2026-12-14)). 3 and 4 go ahead of stage 4 PR 5
+(decision 1, overridden); 6 waits for PR 11 (and so for 5 and 8 before it), better after 12; 7 follows
 6.
 
 Outside stage 4: [stage 7](stage-7-entity-store.md#physics-hooks) PR 5 adds
@@ -778,11 +778,11 @@ Two things stage 4 has decided for this stage:
    4 PR 5's new netplay baseline, so a regression is pinned on one change, and
    for the rows above. Stage 4's
    [risk row](stage-4-separate-realms.md#risks-and-rollbacks) says the same.
-   A departure from this, not yet ruled on: with stage 4 PR 5 not merged, 3
-   and 4 were built from dev that night (4 stacked on 3), and their netplay
-   runs head only against a dev baseline taken then. A regression is then
-   pinned between that dev and the PR; PR 5's re-baseline stays its own.
-   They merge only once the owner agrees.
+   For 3 and 4 this was overridden by the coordinator 2026-12-14 (owner's
+   standing override authority): with stage 4 PR 5 not merged, they were
+   built from dev that night (4 stacked on 3) and merge on their netplay, run
+   head only against a dev baseline taken then. A regression is then pinned
+   between that dev and the PR; PR 5's re-baseline stays its own.
 2. **Single player predicts from PR 6** ("Yes, from PR 6"). Today it does not:
    `clServerInStep` treats single player as in step with its server. Stage 4
    puts that server in a Worker whose reply is read a page frame after the
