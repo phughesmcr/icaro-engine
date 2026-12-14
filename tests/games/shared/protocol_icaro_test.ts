@@ -175,7 +175,7 @@ const { svWritePlayersToClient } = await import(
 const { svWriteClientdataToMessage } = await import(
   "../../../src/server/client_data.ts"
 );
-const { max_edicts } = await import("../../../src/server/server_init.ts");
+const { max_edicts } = await import("../../../src/vm/edict.ts");
 const { svStartSound } = await import("../../../src/server/messages.ts");
 await import("../../../src/server/physics.ts");
 const { svReadClientMessage } = await import(
