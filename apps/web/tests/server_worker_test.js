@@ -351,8 +351,10 @@ Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Wo
     cbufAddText("changelevel " + GD_BASE_MAPS.next + "\n");
     await framesUntil(
       () =>
-        localServer().name === GD_BASE_MAPS.next && cls.signon === SIGNONS &&
-        hostState.noclipAnglehack === false,
+        // the name comes ahead of the reconnect: the world says the client
+        // is on the new map
+        cl.worldmodel?.name === "maps/" + GD_BASE_MAPS.next + ".bsp" &&
+        cls.signon === SIGNONS && hostState.noclipAnglehack === false,
       3000,
       "noclip kept through the level change",
     );
