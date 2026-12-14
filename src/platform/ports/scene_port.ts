@@ -22,7 +22,56 @@ export interface SceneTables {
   readonly particles: ParticlePools;
 }
 
+// A texture handle is a non-negative integer; -1 is none. The backend never
+// reuses one, so a late external image for a disposed handle finds nothing.
+
+/** RGBA pixels (a 32-bit sprite frame, an external image). */
+export interface TextureDesc {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+  readonly pixels: Uint8Array; // RGBA, width * height * 4
+  readonly mipmap: boolean;
+}
+
+/** 8-bit palette indexes, with the upload flags the model loaders pass. */
+export interface PalettedDesc {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+  readonly pixels: Uint8Array; // palette indexes, width * height
+  readonly mipmap: boolean;
+  readonly alpha: boolean;
+  readonly splitFullbright: boolean;
+  readonly keepBase: boolean;
+  readonly fence: boolean;
+}
+
+/**
+ * Textures by handle (stage 6 PR 2a). Creating and disposing may allocate;
+ * drawing doesn't. Meshes, the world and the sky come in later PRs.
+ */
+export interface SceneResources {
+  createTexture(desc: TextureDesc): number;
+  /**
+   * One handle names the base texture and its fullbright layer, if it has
+   * one, so disposing it frees both.
+   */
+  createPalettedTexture(desc: PalettedDesc): number;
+  /** Replaces a world texture (and its glow layer) from external images. */
+  loadExternalTexture(
+    handle: number,
+    base: string,
+    glow: string | null,
+    mask: boolean,
+  ): void;
+  /** Replaces an alias skin from an external image. */
+  loadExternalSkin(handle: number, name: string): void;
+  disposeTexture(handle: number): void;
+}
+
 export interface Scene {
+  readonly resources: SceneResources;
   /** Allocated by the backend. */
   readonly tables: SceneTables;
 }

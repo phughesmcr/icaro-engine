@@ -12,10 +12,7 @@
  */
 
 import { MIPLEVELS } from "./bspfile.ts";
-import type {
-  GpuTexture,
-  ModelUploader,
-} from "../../platform/ports/render_port.ts";
+import type { ModelUploader } from "../../platform/ports/render_port.ts";
 import {
   type AliasHdr,
   IDPOLYHEADER,
@@ -236,7 +233,7 @@ export class ModelCache {
     }
     if (
       this.state.rNotextureMip !== null &&
-      this.state.rNotextureMip.glTexture === null
+      this.state.rNotextureMip.glTexture < 0
     ) {
       uploader.createFallbackTexture(this.state.rNotextureMip);
     }
@@ -258,7 +255,7 @@ export class ModelCache {
   initFallbackTexture(): Texture {
     if (this.state.rNotextureMip !== null) {
       if (
-        this.state.rNotextureMip.glTexture === null &&
+        this.state.rNotextureMip.glTexture < 0 &&
         this.state.uploader !== null
       ) {
         this.state.uploader.createFallbackTexture(this.state.rNotextureMip);
@@ -290,7 +287,7 @@ export class ModelCache {
       }
     }
 
-    fallback.glTexture = null;
+    fallback.glTexture = -1;
     if (this.state.uploader !== null) {
       this.state.uploader.createFallbackTexture(fallback);
     }
@@ -304,7 +301,7 @@ export class ModelCache {
     return this.state.uploader !== null;
   }
 
-  /** Delegates to the bound uploader's `loadTexture`, or returns `null` in CPU-only mode. */
+  /** Delegates to the bound uploader's `loadTexture`: a texture handle, or -1 in CPU-only mode. */
   loadTexture(
     name: string,
     width: number,
@@ -315,8 +312,8 @@ export class ModelCache {
     splitFullbright: boolean,
     keepBase = false,
     fence = false,
-  ): GpuTexture | null {
-    if (this.state.uploader === null) return null;
+  ): number {
+    if (this.state.uploader === null) return -1;
     return this.state.uploader.loadTexture(
       name,
       width,
@@ -330,14 +327,14 @@ export class ModelCache {
     );
   }
 
-  /** Delegates to the bound uploader's `loadSpriteRGBA`, or returns `null` in CPU-only mode. */
+  /** Delegates to the bound uploader's `loadSpriteRGBA`: a texture handle, or -1 in CPU-only mode. */
   loadSpriteRGBA(
     name: string,
     width: number,
     height: number,
     data: Uint8Array,
-  ): GpuTexture | null {
-    if (this.state.uploader === null) return null;
+  ): number {
+    if (this.state.uploader === null) return -1;
     return this.state.uploader.loadSpriteRGBA(name, width, height, data);
   }
 
@@ -347,20 +344,20 @@ export class ModelCache {
     this.state.uploader.checkAnisotropy(maxAnisotropy);
   }
 
-  /** Delegates to the bound uploader's `loadExternalTexture` when both uploader and texture are non-null. */
+  /** Delegates to the bound uploader's `loadExternalTexture` when there is an uploader and a texture handle. */
   loadExternalTexture(
-    texture: GpuTexture | null,
+    texture: number,
     base: string,
     glow: string | null,
     mask: boolean,
   ): void {
-    if (this.state.uploader === null || texture === null) return;
+    if (this.state.uploader === null || texture < 0) return;
     this.state.uploader.loadExternalTexture(texture, base, glow, mask);
   }
 
-  /** Delegates to the bound uploader's `loadExternalSkin` when both uploader and texture are non-null. */
-  loadExternalSkin(texture: GpuTexture | null, name: string): void {
-    if (this.state.uploader === null || texture === null) return;
+  /** Delegates to the bound uploader's `loadExternalSkin` when there is an uploader and a texture handle. */
+  loadExternalSkin(texture: number, name: string): void {
+    if (this.state.uploader === null || texture < 0) return;
     this.state.uploader.loadExternalSkin(texture, name);
   }
 
@@ -620,30 +617,22 @@ export class ModelCache {
   }
 
   /**
-   * Marks non-alias models as needing reload and disposes their GPU textures
-   * (`modClearAll`). Alias models are retained across map transitions.
+   * Marks non-alias models as needing reload and frees their textures through
+   * the uploader's `disposeTexture` (`modClearAll`), which ignores a handle
+   * already freed. Alias models are retained across map transitions. With no
+   * uploader there are no handles to free.
    */
-  clearAll(freeTexture?: (texture: GpuTexture) => void): void {
-    const disposedTextures = new Set<GpuTexture>();
+  clearAll(): void {
+    const uploader = this.state.uploader;
     const limit = Math.min(this.state.modNumKnown, this.known.length);
     for (let i = 0; i < limit; i++) {
       const mod = this.known[i];
       if (mod.type === mod_alias) continue;
 
-      for (const texture of mod._threeTextures) {
-        if (this.state.uploader !== null) {
-          this.state.uploader.unregisterTexture(texture);
-        }
-        if (disposedTextures.has(texture) === false) {
-          disposedTextures.add(texture);
-          if (freeTexture !== undefined) {
-            freeTexture(texture);
-          } else {
-            texture.dispose();
-          }
-        }
+      if (uploader !== null) {
+        for (const texture of mod._textures) uploader.disposeTexture(texture);
       }
-      mod._threeTextures.clear();
+      mod._textures.clear();
 
       if (
         mod.type === mod_brush &&
@@ -652,16 +641,8 @@ export class ModelCache {
       ) {
         for (let j = 0; j < mod.textures.length; j++) {
           const modelTexture = mod.textures[j];
-          if (
-            modelTexture === null ||
-            modelTexture === undefined ||
-            modelTexture.glTexture === null ||
-            modelTexture.glTexture === undefined
-          ) {
-            continue;
-          }
-          modelTexture.glTexture._fullbright = null;
-          modelTexture.glTexture = null;
+          if (modelTexture === null || modelTexture === undefined) continue;
+          modelTexture.glTexture = -1;
         }
       } else if (mod.type === mod_sprite) {
         mod.cache.data = null;
@@ -670,8 +651,8 @@ export class ModelCache {
       mod.needload = true;
     }
 
-    this.state.solidskytexture = null;
-    this.state.alphaskytexture = null;
+    this.state.solidskytexture = -1;
+    this.state.alphaskytexture = -1;
   }
 
   /** Ensures a slot exists for `name` and touches its cached alias data if loaded (`modTouchModel`). */

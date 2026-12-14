@@ -30,6 +30,9 @@ const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );
 const { TR_BindClient } = await import("../support/render_bind.ts");
+const { rTextureAdd } = await import(
+  "../../src/render/texture_handles.ts"
+);
 await import("../support/model_bind.ts");
 TR_BindClient();
 
@@ -156,7 +159,7 @@ Deno.test("a brush entity's frame picks its liquid's alternate texture", () => {
     const alternate = {
       ...water,
       name: "+awater1",
-      glTexture: new THREE.Texture(),
+      glTexture: rTextureAdd(new THREE.Texture()),
       animTotal: 0,
       alternateAnims: null,
     };

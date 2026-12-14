@@ -11,6 +11,9 @@ const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 await import("../../src/render/scene_passes.ts");
 const arrays = await import("../../src/render/world_arrays.ts");
 const THREE = await import("three");
+const { rTexture, rTextureAdd } = await import(
+  "../../src/render/texture_handles.ts"
+);
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 
@@ -33,7 +36,7 @@ function makeTexture(name, w, h, fill) {
     animMax: 0,
     animNext: null,
     alternateAnims: null,
-    glTexture: makeGlTexture(w, h, fill),
+    glTexture: rTextureAdd(makeGlTexture(w, h, fill)),
   };
 }
 
@@ -63,7 +66,7 @@ Deno.test("WorldArrays: textures of one size share an array, one layer each", ()
   assertEqual(rb.code, 1, "second layer");
   assertEqual(arrays.worldarraysAdd(a), ra, "a texture is added once");
 
-  const bare = { ...a, name: "bare", glTexture: { image: null } };
+  const bare = { ...a, name: "bare", glTexture: rTextureAdd({ image: null }) };
   assertEqual(arrays.worldarraysAdd(bare), null, "no pixels: no array");
   arrays.worldarraysReset();
 });
@@ -78,7 +81,7 @@ Deno.test("WorldArrays_Build holds the pixels once, as views of the array", () =
   const arr = ra.cls.diffuseArray;
   assertEqual(arr.image.depth, 2, "two layers");
   assertEqual(arr.image.data.length, 8 * 8 * 4 * 2, "array bytes");
-  const src = b.glTexture.image.data;
+  const src = rTexture(b.glTexture).image.data;
   assertEqual(src.buffer, arr.image.data.buffer, "the source is a view");
   assertEqual(src.byteOffset, 8 * 8 * 4, "of its own layer");
   assertEqual(src[0], 20, "with its pixels");
@@ -98,10 +101,10 @@ Deno.test("WorldArrays: an animation takes a slot and WorldArrays_Animate moves 
   arrays.worldarraysBuild();
   const map = ra.cls.layerMap;
   for (let i = 0; i < 3; i++) {
-    arrays.worldarraysAnimate(() => frames[i].glTexture);
+    arrays.worldarraysAnimate(() => rTexture(frames[i].glTexture));
     assertEqual(
       map.array[0],
-      ra.cls.layerOf.get(frames[i].glTexture),
+      ra.cls.layerOf.get(rTexture(frames[i].glTexture)),
       "slot follows the frame " + i,
     );
   }
@@ -111,7 +114,7 @@ Deno.test("WorldArrays: an animation takes a slot and WorldArrays_Animate moves 
 Deno.test("WorldArrays: a frame of another size keeps the animation out of the array", () => {
   arrays.worldarraysReset();
   const frames = makeAnim("odd", 8, 8, [1, 2]);
-  frames[1].glTexture = makeGlTexture(16, 16, 5);
+  frames[1].glTexture = rTextureAdd(makeGlTexture(16, 16, 5));
   assertEqual(arrays.worldarraysAdd(frames[0]), null, "mixed sizes");
   arrays.worldarraysReset();
 });
@@ -195,7 +198,7 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
     const a = makeTexture("brick", 8, 8, 10);
     const b = makeTexture("metal", 8, 8, 20);
     const odd = makeTexture("odd", 8, 8, 30);
-    odd.glTexture = { image: null };
+    odd.glTexture = rTextureAdd({ image: null });
     const far = gl_world_meshes.WORLD_REGION_MIN_EDGE * 4;
     const surfs = [
       makeSurf(a, 0),

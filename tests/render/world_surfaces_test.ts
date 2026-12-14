@@ -27,6 +27,9 @@ const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../src/sim/limits.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.ts");
+const { rTextureAdd } = await import(
+  "../../src/render/texture_handles.ts"
+);
 TR_BindClient();
 
 function makeFrame(name, animMin, animMax, diffuse) {
@@ -37,7 +40,7 @@ function makeFrame(name, animMin, animMax, diffuse) {
     animMax,
     animNext: null,
     alternateAnims: null,
-    glTexture: diffuse,
+    glTexture: rTextureAdd(diffuse),
   };
 }
 
@@ -192,7 +195,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
     flags: mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
     polys: {},
     texinfo: {
-      texture: { animTotal: 0, glTexture: { id: 987654 } },
+      texture: { animTotal: 0, glTexture: rTextureAdd({ id: 987654 }) },
     },
     _waterGeoCache: {
       geometry: geometry,
@@ -830,7 +833,11 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
       0.9,
     ]),
   };
-  const texture = { name: "wbrick1_5", animTotal: 0, glTexture: { id: 1 } };
+  const texture = {
+    name: "wbrick1_5",
+    animTotal: 0,
+    glTexture: rTextureAdd({ id: 1 }),
+  };
   const plane = { normal: new Float32Array([0, 0, 1]) };
   const makeSurf = (flags) => ({
     flags: flags,
@@ -964,7 +971,7 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
       verts: [[0, 0, 0, 0, 0], [64, 0, 0, 1, 0], [0, 64, 0, 0, 1]],
     },
     texinfo: {
-      texture: { animTotal: 0, glTexture: { id: 987655 } },
+      texture: { animTotal: 0, glTexture: rTextureAdd({ id: 987655 }) },
     },
   };
 
@@ -1008,7 +1015,7 @@ function waterBatchWorld(count, flagsOf) {
   const texture = (name, id) => ({
     name: name,
     animTotal: 0,
-    glTexture: { id: id },
+    glTexture: rTextureAdd({ id: id }),
   });
   const textures = [texture("*water1", 880001), texture("*lava1", 880002)];
   const leaf = { contents: -1, visframe: 0 };

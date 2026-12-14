@@ -11,7 +11,6 @@
  */
 
 import type { AliasHdr, MLeaf, Model, MSurface, Texture } from "./types.ts";
-import type { GpuTexture } from "../../platform/ports/render_port.ts";
 import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
@@ -51,7 +50,7 @@ export function modHasUploader(): boolean {
   return defaultModelCache.hasUploader();
 }
 
-/** Delegates to the registered renderer's `glLoadTexture`, or `null` on CPU-only. */
+/** Delegates to the registered renderer's `glLoadTexture`: a texture handle, or -1 on CPU-only. */
 export function glLoadTexture(
   name: string,
   width: number,
@@ -62,7 +61,7 @@ export function glLoadTexture(
   splitFullbright: boolean,
   keepBase = false,
   fence = false,
-): GpuTexture | null {
+): number {
   return defaultModelCache.loadTexture(
     name,
     width,
@@ -83,7 +82,7 @@ export function glCheckAnisotropy(maxAnisotropy: number): void {
 
 /** Delegates to the registered renderer's `loadExternalTexture` hook. */
 export function modLoadExternalTextureHook(
-  texture: GpuTexture | null,
+  texture: number,
   base: string,
   glow: string | null,
   mask: boolean,
@@ -91,19 +90,19 @@ export function modLoadExternalTextureHook(
   defaultModelCache.loadExternalTexture(texture, base, glow, mask);
 }
 
-/** Delegates to the registered renderer's `loadSpriteRGBA`, or `null` on CPU-only. */
+/** Delegates to the registered renderer's `loadSpriteRGBA`: a texture handle, or -1 on CPU-only. */
 export function glLoadSpriteRGBA(
   name: string,
   width: number,
   height: number,
   data: Uint8Array,
-): GpuTexture | null {
+): number {
   return defaultModelCache.loadSpriteRGBA(name, width, height, data);
 }
 
 /** Delegates to the registered renderer's `loadExternalSkin` hook. */
 export function modLoadExternalSkinHook(
-  texture: GpuTexture | null,
+  texture: number,
   name: string,
 ): void {
   defaultModelCache.loadExternalSkin(texture, name);

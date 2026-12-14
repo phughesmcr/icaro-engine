@@ -20,6 +20,9 @@ const { comAddPack, comEnsureFile, comFindFile } = await import(
 );
 const { GD_MAPS } = await import("../../../src/platform/deno/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.ts");
+const { rTexture } = await import(
+  "../../../src/render/texture_handles.ts"
+);
 await import("../../support/model_bind.ts");
 
 // A two-frame, one-triangle MDL with a single 8x8 skin. Scale (2, 1, 0.5)
@@ -125,13 +128,13 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
   assertEqual(ded.hdr.commands, null, "dedicated: no commands");
   assertEqual(ded.hdr.texels[0], 0, "dedicated: no texels");
   // no uploader, so no texture object (docs/design/engine-interfaces.md 2.2)
-  assertEqual(ded.hdr.glTextureNum[0][0], null, "dedicated: no skin texture");
+  assertEqual(ded.hdr.glTextureNum[0][0], -1, "dedicated: no skin texture");
 
   assertEqual(cl.hdr.posedata.length, 2, "client: posedata");
   assertEqual(cl.hdr.commands.length > 0, true, "client: commands");
   assertEqual(cl.hdr.texels[0].length, 64, "client: texels");
   assertEqual(
-    cl.hdr.glTextureNum[0][0].image.data.length,
+    rTexture(cl.hdr.glTextureNum[0][0]).image.data.length,
     8 * 8 * 4,
     "client: RGBA pixels",
   );

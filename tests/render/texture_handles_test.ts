@@ -1,0 +1,229 @@
+// The backend's texture handles (src/render/texture_handles.ts) and the
+// readers that look them up. Each test file runs in its own isolate, so the
+// first handle minted here is 0, the C's "no texture": the readers must take
+// it as a texture.
+
+import { assertEquals, assertNotEquals } from "@std/assert";
+import * as THREE from "three";
+
+const handles = await import("../../src/render/texture_handles.ts");
+const { rTexture, rTextureAdd, rTextureDispose, rTextureFullbright } = handles;
+type QuakeTexture = import("../../src/render/definitions.ts").QuakeTexture;
+type Model = import("../../src/sim/model/types.ts").Model;
+
+function texture(name: string): QuakeTexture {
+  const t = new THREE.DataTexture(new Uint8Array(4), 1, 1) as QuakeTexture;
+  t.name = name;
+  return t;
+}
+
+/** Counts a texture's dispose() calls. */
+function disposals(t: THREE.Texture): { count: number } {
+  const seen = { count: 0 };
+  t.addEventListener("dispose", () => seen.count++);
+  return seen;
+}
+
+// Minted before anything else can mint one
+const skin = texture("handle 0");
+const handle0 = rTextureAdd(skin);
+
+// The renderer's module cycle, in its safe order (gl_model_test.ts)
+await import("../../src/render/world_surfaces.ts");
+const glquake = await import("../../src/render/definitions.ts");
+const { rGetAliasMaterial } = await import("../../src/render/mesh.ts");
+const { rUpdateAnimatedMaterial } = await import(
+  "../../src/render/surface_anim.ts"
+);
+const sky = await import("../../src/render/sky_chain.ts");
+const { modelState } = await import("../../src/sim/model/model_state.ts");
+const { Entity } = await import("../../src/sim/entity_types.ts");
+const { Texture } = await import("../../src/sim/model/types.ts");
+const { TR_BindClient } = await import("../support/render_bind.ts");
+const { rDrawBrushModel } = await import("../../src/render/brush_draw.ts");
+const { glBuildLightmaps, rWarmupMeshes } = await import(
+  "../../src/render/world_surfaces.ts"
+);
+const { rState } = await import("../../src/render/render_state.ts");
+const { cl } = await import("../../src/client/session.ts");
+const { comAddPack } = await import("../../src/fs/game_files.ts");
+const { modForName } = await import("../../src/sim/model/load.ts");
+const { writeMap, smallMap } = await import(
+  "../../tools/formats/synthetic_bsp.js"
+);
+await import("../support/model_bind.ts");
+TR_BindClient();
+
+Deno.test("handle 0 is a texture to the alias, brush and sky readers", () => {
+  assertEquals(handle0, 0, "the first handle");
+  assertEquals(rTexture(0), skin);
+
+  // mesh.ts rGetAliasSkinTexture: a skin whose four frame slots are handle 0
+  const hdr = { glTextureNum: [[0, 0, 0, 0]] };
+  const entity = new Entity();
+  // deno-lint-ignore no-explicit-any
+  const material = rGetAliasMaterial(hdr as any, entity, true, null);
+  assertEquals(material.map, skin, "alias skin");
+
+  // surface_anim.ts: a world or brush texture
+  const wall = new Texture();
+  wall.glTexture = 0;
+  const world = { map: null, needsUpdate: false };
+  // deno-lint-ignore no-explicit-any
+  assertEquals(rUpdateAnimatedMaterial(world as any, wall, 0), true);
+  assertEquals(world.map, skin, "brush texture");
+
+  // sky_chain.ts: both sky layers
+  const oldSolid = modelState.solidskytexture;
+  const oldAlpha = modelState.alphaskytexture;
+  try {
+    modelState.solidskytexture = 0;
+    modelState.alphaskytexture = 0;
+    sky.rEnsureSkyMaterials();
+    // not the fallback colour, which has no map
+    assertEquals(sky.solidSkyMaterial?.map, skin, "solid sky layer");
+    assertEquals(sky.alphaSkyMaterial?.map, skin, "alpha sky layer");
+  } finally {
+    modelState.solidskytexture = oldSolid;
+    modelState.alphaskytexture = oldAlpha;
+  }
+});
+
+Deno.test("rTexture is null for -1, an unknown handle and a freed one", () => {
+  assertEquals(rTexture(-1), null);
+  assertEquals(rTexture(handles.rTextureCount()), null, "past the end");
+  const h = rTextureAdd(texture("freed"));
+  rTextureDispose(h);
+  assertEquals(rTexture(h), null);
+  assertEquals(rTextureFullbright(h), null);
+  // never reused: a late external image for h still finds nothing
+  const next = rTextureAdd(texture("next"));
+  assertNotEquals(next, h);
+  assertEquals(rTexture(h), null);
+});
+
+Deno.test("disposing a handle frees its base and fullbright layer once", () => {
+  const base = texture("base");
+  const fullbright = texture("base:fullbright");
+  base._fullbright = fullbright;
+  glquake.glRegisterTexture(base);
+  glquake.glRegisterTexture(fullbright);
+  const baseFreed = disposals(base);
+  const fullbrightFreed = disposals(fullbright);
+  const h = rTextureAdd(base);
+  assertEquals(rTextureFullbright(h), fullbright);
+
+  rTextureDispose(h);
+  rTextureDispose(h); // a second free (two models naming one handle) is a no-op
+  rTextureDispose(-1);
+  assertEquals(baseFreed.count, 1, "base disposed once");
+  assertEquals(fullbrightFreed.count, 1, "fullbright disposed once");
+  assertEquals(glquake._allGameTextures.includes(base), false);
+  assertEquals(glquake._allGameTextures.includes(fullbright), false);
+  assertEquals(base._fullbright, null);
+});
+
+let brushSerial = 0;
+
+/**
+ * Loads a synthetic map whose surfaces show `textures[0]` (its texinfo's
+ * miptex 0), then runs `fn` with the map as the world and as a brush model.
+ */
+function withBrushMap(
+  textures: string[],
+  fn: (mod: Model) => void,
+): void {
+  // synthetic_bsp.js is untyped JavaScript; its maps take these fields
+  // deno-lint-ignore no-explicit-any
+  const map: any = smallMap();
+  map.textures = textures.map((name) => ({ name, flags: 0 }));
+  map.lighting = new Uint8Array(128).fill(100);
+  map.faces[0].lightofs = 0;
+  const bytes = writeMap(false, map);
+  const name = "maps/__handle0_brush" + (brushSerial++) + ".bsp";
+  comAddPack({
+    files: [{ name, filepos: 0, filelen: bytes.length }],
+    data: new Uint8Array(bytes).buffer,
+    // deno-lint-ignore no-explicit-any
+  } as any);
+  const mod = modForName(name, true)!;
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  const oldScene = rState.scene;
+  const oldTime = cl.time;
+  try {
+    cl.worldmodel = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
+    glBuildLightmaps();
+    rState.scene = new THREE.Scene();
+    fn(mod);
+  } finally {
+    cl.time = oldTime;
+    glBuildLightmaps(); // drops the brush groups and materials
+    rState.scene = oldScene;
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.modelPrecache[i] = oldModels[i];
+    }
+  }
+}
+
+/** The world materials' maps of a brush entity's meshes. */
+// deno-lint-ignore no-explicit-any
+function brushMaps(e: any): unknown[] {
+  const children = e._brushGroup.children as THREE.Mesh[];
+  // deno-lint-ignore no-explicit-any
+  return children.map((child) => (child.material as any).map);
+}
+
+Deno.test("a brush entity draws a texture at handle 0", () => {
+  // a missing texture draws the checkerboard, whose handle may be 0
+  withBrushMap(["wall"], (mod) => {
+    for (const t of mod.textures!) if (t !== null) t.glTexture = 0;
+    const e = new Entity();
+    e.model = mod;
+    rDrawBrushModel(e);
+    const maps = brushMaps(e);
+    assertNotEquals(maps.length, 0, "surfaces drawn");
+    for (const map of maps) assertEquals(map, skin, "handle 0's texture");
+  });
+});
+
+Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
+  withBrushMap(["+0wall", "+1wall"], (mod) => {
+    const first = texture("+0wall");
+    for (const t of mod.textures!) {
+      if (t === null) continue;
+      t.glTexture = t.name === "+0wall" ? rTextureAdd(first) : 0;
+    }
+    const e = new Entity();
+    e.model = mod;
+    cl.time = 0; // frame +0 (rReadFrameClock reads the client's time)
+    rDrawBrushModel(e);
+    const maps = brushMaps(e);
+    assertNotEquals(maps.length, 0, "surfaces drawn");
+    for (const map of maps) assertEquals(map, first, "frame +0");
+
+    cl.time = 0.2; // frame +1 (two tenths a frame), swapped in place
+    rDrawBrushModel(e);
+    for (const map of brushMaps(e)) {
+      assertEquals(map, skin, "frame +1, handle 0");
+    }
+  });
+});
+
+Deno.test("the world's warm-up takes a water texture at handle 0", () => {
+  const water = new Texture();
+  water.name = "*water1";
+  water.glTexture = 0;
+  const meshes = rWarmupMeshes(
+    // deno-lint-ignore no-explicit-any
+    { textures: [water], numtextures: 1 } as any,
+  );
+  assertNotEquals(meshes.length, 0, "water warmed up");
+  for (const mesh of meshes) {
+    // deno-lint-ignore no-explicit-any
+    assertEquals((mesh.material as any).map, skin, "handle 0's water");
+  }
+});
