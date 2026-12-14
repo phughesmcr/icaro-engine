@@ -21,7 +21,9 @@ await import("../../../src/host/commands/register.ts");
 const { hostSetGameSwitcher } = await import(
   "../../../src/host/commands/game_switch.ts"
 );
-const draw = await import("../../../src/ui/draw.ts");
+const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+  "../../../src/ui/canvas.ts"
+);
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
   "../../../src/ui/menu/dispatch.ts"
@@ -67,8 +69,8 @@ const services = {
 };
 
 // The menu is centred in the 2D screen
-const originX = () => (draw.drawGetVirtualWidth() - 320) >> 1;
-const originY = () => (draw.drawGetVirtualHeight() - 200) >> 1;
+const originX = () => (drawGetVirtualWidth() - 320) >> 1;
+const originY = () => (drawGetVirtualHeight() - 200) >> 1;
 
 /** Draws a frame; returns its rows of text by their y in the 320x200 menu */
 function frame() {
@@ -124,8 +126,8 @@ function sent() {
 }
 
 function pointer(fn, vx, vy) {
-  const w = draw.drawGetVirtualWidth();
-  const h = draw.drawGetVirtualHeight();
+  const w = drawGetVirtualWidth();
+  const h = drawGetVirtualHeight();
   fn(vx + originX(), vy + originY(), w, h);
 }
 

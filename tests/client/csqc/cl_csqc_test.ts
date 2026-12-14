@@ -59,7 +59,7 @@ import {
   csqcTargetClear,
   VF_RT_DESTCOLOUR0,
 } from "../../../src/client/csqc/target.ts";
-import { drawCachePicQC } from "../../../src/ui/draw.ts";
+import { drawCachePicQC } from "../../../src/ui/pics.ts";
 import { PICFLAG_NOLOAD } from "../../../src/platform/ports/draw_flags.ts";
 import {
   csqcSkinCount,
@@ -189,7 +189,7 @@ import { keyEvent } from "../../../src/console/keys/keys.ts";
 import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
-} from "../../../src/ui/draw.ts";
+} from "../../../src/ui/canvas.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { inAttack } from "../../../src/client/input.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";

@@ -6,11 +6,13 @@
 
 import { assertEqual } from "../support/assert.ts";
 import { comWordWrap } from "../../src/ui/wordwrap.ts";
-const draw = await import("../../src/ui/draw.ts");
+const { drawSetExternals, scrGetConHeight, scrSetConHeight } = await import(
+  "../../src/ui/canvas.ts"
+);
 const scr = await import("../../src/ui/gl_screen.ts");
 import { TC_StateTest } from "../support/client_bind.ts";
 
-globalThis.window ??= { devicePixelRatio: 1 }; // draw.ts sizes the UI from it
+globalThis.window ??= { devicePixelRatio: 1 }; // canvas.ts sizes the UI from it
 
 const FILE_STATE = {
   cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
@@ -22,12 +24,12 @@ const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 // Sets the physical size with a UI scale of 1, so the centerprint canvas is
 // width units wide; returns a restore function
 function useScreen(width, height) {
-  const savedConHeight = draw.scrGetConHeight();
-  draw.drawSetExternals({ vid: { width, height } });
-  draw.scrSetConHeight(height);
+  const savedConHeight = scrGetConHeight();
+  drawSetExternals({ vid: { width, height } });
+  scrSetConHeight(height);
   return () => {
-    draw.drawSetExternals({ vid: { width: 640, height: 480 } });
-    draw.scrSetConHeight(savedConHeight);
+    drawSetExternals({ vid: { width: 640, height: 480 } });
+    scrSetConHeight(savedConHeight);
   };
 }
 

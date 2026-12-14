@@ -14,8 +14,8 @@ import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
   drawSetCanvasScale,
-  drawTileClear,
-} from "../../ui/draw.ts";
+} from "../../ui/canvas.ts";
+import { drawTileClear } from "../../ui/primitives.ts";
 import { GAME_DEATHMATCH } from "../../net/protocol/protocol_defs.ts";
 import { sbarDraw } from "./status_bar.ts";
 import {

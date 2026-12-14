@@ -140,12 +140,12 @@ export interface GameModule {
   initCommands(): void;
 }
 
-/** A 2D picture the draw functions take: draw.ts GLPic */
+/** A 2D picture the draw functions take: render_port.ts GLPic */
 export type ClientPic = GLPic | null;
 
 /**
  * What the engine gives a game's client half: the renderer, the 2D draw
- * functions (draw.ts), the menu sounds, pointer lock and the lobby
+ * functions (ui/pics.ts, text.ts, primitives.ts), the menu sounds, pointer lock and the lobby
  * (net/rooms.ts). The client state (cl, cls), the local server's (sv, svs),
  * the screen and the timing are engine modules a game imports.
  */

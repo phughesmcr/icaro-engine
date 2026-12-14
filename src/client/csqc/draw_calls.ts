@@ -3,29 +3,35 @@
 // may not import ui/, so src/wire/client_calls.ts fills this record.
 
 import type {
-  drawCachePicQC,
-  drawCharacterEx,
-  drawClearCachePicQC,
-  drawColorCodedLength,
-  drawColorCodedStringEx,
-  drawFillEx,
   drawGetCanvasScale,
-  drawGetStringWidth,
   drawGetVirtualHeight,
   drawGetVirtualWidth,
-  drawLineEx,
-  drawMarkupStringEx,
-  drawPackColor,
-  drawPolygonEx,
-  drawRawStringEx,
   drawResetClipping,
-  drawRotPicEx,
-  drawSetBlend,
   drawSetCanvasScale,
   drawSetClipRect,
+} from "../../ui/canvas.ts";
+import type {
+  drawCharacterEx,
+  drawColorCodedLength,
+  drawColorCodedStringEx,
+  drawGetStringWidth,
+  drawMarkupStringEx,
+  drawRawStringEx,
+} from "../../ui/text.ts";
+import type {
+  drawCachePicQC,
+  drawClearCachePicQC,
   drawSetTargetPic,
   drawSubPicScaled,
-} from "../../ui/draw.ts";
+} from "../../ui/pics.ts";
+import type {
+  drawFillEx,
+  drawLineEx,
+  drawPackColor,
+  drawPolygonEx,
+  drawRotPicEx,
+  drawSetBlend,
+} from "../../ui/primitives.ts";
 import type {
   d2dCreateImage,
   d2dCreateTargetImage,

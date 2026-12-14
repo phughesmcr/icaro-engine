@@ -24,7 +24,7 @@ import {
 import { cl, cls } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
-import { drawGetVirtualWidth } from "../../../src/ui/draw.ts";
+import { drawGetVirtualWidth } from "../../../src/ui/canvas.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { sv } from "../../../src/server/state.ts";

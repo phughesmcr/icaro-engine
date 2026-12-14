@@ -585,16 +585,16 @@ export const DUPLICATE_GLOBALS = [
     why: "each file's own view of the UI canvas's size",
     names: ["_vid"],
     files: [
-      "src/ui/draw.ts",
+      "src/ui/canvas.ts",
       "src/ui/gl_screen.ts",
       "src/games/quake/status_bar_common.ts",
       "src/ui/menu/draw.ts",
     ],
   },
   {
-    why: "gl_draw.ts holds the host's override of vid_state.ts's palette",
+    why: "canvas.ts holds the host's override of vid_state.ts's palette",
     names: ["d8to24table"],
-    files: ["src/ui/draw.ts", "src/platform/vid_state.ts"],
+    files: ["src/ui/canvas.ts", "src/platform/vid_state.ts"],
   },
   {
     why: "pr_edict.ts reads whichever cvar prSetDeathmatch hands it",

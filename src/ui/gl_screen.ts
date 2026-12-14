@@ -33,21 +33,21 @@ import {
 
 import {
   drawBeginFrame,
-  drawCachePic,
-  drawCharacter,
-  drawFadeScreen,
-  drawFill,
   drawGetCanvasScale,
   drawGetUIScale,
   drawGetVirtualHeight,
   drawGetVirtualWidth,
+  drawSetCanvasScale,
+} from "./canvas.ts";
+import { drawCharacter } from "./text.ts";
+import {
+  drawCachePic,
   drawPic,
   drawPicFromWad,
-  drawSetCanvasScale,
-  drawTileClear,
   glSet2D,
   scr_conalpha,
-} from "./draw.ts";
+} from "./pics.ts";
+import { drawFadeScreen, drawFill, drawTileClear } from "./primitives.ts";
 import type { GLPic } from "../platform/ports/render_port.ts";
 import {
   cvarRegisterVariable,

@@ -1,14 +1,20 @@
-// draw.ts: fills, clips and the console notify lines.
+// canvas.ts and primitives.ts: fills, clips and the console notify lines.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
-const draw = await import("../../src/ui/draw.ts");
+const {
+  drawBeginFrame,
+  drawGetUIScale,
+  drawResetClipping,
+  drawSetAlpha,
+  drawSetClipRect,
+  drawSetExternals,
+} = await import("../../src/ui/canvas.ts");
+const { drawFadeScreen, drawFill } = await import("../../src/ui/primitives.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const con = await import("../../src/console/console.ts");
-const { drawGetVirtualHeight } = await import(
-  "../../src/ui/draw.ts"
-);
+const { drawGetVirtualHeight } = await import("../../src/ui/canvas.ts");
 globalThis.window = { devicePixelRatio: 1, innerWidth: 412, innerHeight: 891 };
 cmd.cbufInit();
 cmd.cmdInit();
@@ -21,14 +27,14 @@ Deno.test("Draw_Fill uses the palette colour and follows in-place palette change
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   pal.set([255, 0, 1], 255 * 3);
-  draw.drawSetExternals({ hostBasepal: pal });
+  drawSetExternals({ hostBasepal: pal });
 
-  draw.drawBeginFrame();
-  draw.drawFill(0, 0, 1, 1, 5);
-  draw.drawFill(0, 0, 1, 1, 255);
+  drawBeginFrame();
+  drawFill(0, 0, 1, 1, 5);
+  drawFill(0, 0, 1, 1, 255);
   pal.set([11, 21, 31], 5 * 3); // vidShiftPalette rewrites in place
-  draw.drawFill(0, 0, 1, 1, 5);
-  draw.drawFill(0, 0, 1, 1, 256); // out of range
+  drawFill(0, 0, 1, 1, 5);
+  drawFill(0, 0, 1, 1, 256); // out of range
 
   const colors = [];
   for (let q = 0; q < d2dList.quads; q++) {
@@ -43,7 +49,7 @@ Deno.test("Draw_Fill uses the palette colour and follows in-place palette change
   if (JSON.stringify(colors) !== JSON.stringify(expected)) {
     throw new Error("fill colours " + JSON.stringify(colors));
   }
-  draw.drawBeginFrame();
+  drawBeginFrame();
 });
 
 // Tests for conSetNotifyTop: the notify lines start below the touch controls'
@@ -100,38 +106,38 @@ Deno.test("fills, fades and clips go to the command list", async () => {
   const { d2dList } = await import("../../src/ui/draw2d.ts");
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
-  draw.drawSetExternals({ hostBasepal: pal });
+  drawSetExternals({ hostBasepal: pal });
   try {
-    draw.drawBeginFrame();
-    const scale = draw.drawGetUIScale();
-    draw.drawFill(2, 3, 4, 5, 5);
+    drawBeginFrame();
+    const scale = drawGetUIScale();
+    drawFill(2, 3, 4, 5, 5);
     assertGpuFill(d2dList, 0, [2 * scale, 3 * scale], [10, 20, 30, 255]);
 
-    draw.drawSetAlpha(0.5);
-    draw.drawFill(0, 0, 1, 1, 5);
-    draw.drawSetAlpha(1);
+    drawSetAlpha(0.5);
+    drawFill(0, 0, 1, 1, 5);
+    drawSetAlpha(1);
     if (d2dList.color[16 + 3] !== 128) {
       throw new Error("alpha byte " + d2dList.color[16 + 3]);
     }
 
-    draw.drawSetClipRect(0, 0, 10, 10);
-    draw.drawFill(0, 0, 1, 1, 5);
-    draw.drawResetClipping();
-    draw.drawFill(0, 0, 1, 1, 5);
+    drawSetClipRect(0, 0, 10, 10);
+    drawFill(0, 0, 1, 1, 5);
+    drawResetClipping();
+    drawFill(0, 0, 1, 1, 5);
     if (d2dList.batchCount !== 3) {
       throw new Error("batches " + d2dList.batchCount);
     }
 
-    draw.drawFadeScreen();
+    drawFadeScreen();
     if (d2dList.color[(d2dList.quads - 1) * 16 + 3] !== 204) {
       throw new Error("fade alpha");
     }
 
     // a new frame starts the list over
-    draw.drawBeginFrame();
+    drawBeginFrame();
     if (d2dList.quads !== 0) throw new Error("not emptied");
   } finally {
-    draw.drawBeginFrame();
+    drawBeginFrame();
   }
 });
 

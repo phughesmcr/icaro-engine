@@ -38,7 +38,7 @@ const hud_cvars = await import("../../../../src/games/shared/hud_cvars.ts");
 const { cl } = await import("../../../../src/client/session.ts");
 const { vid } = await import("../../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../../support/client_bind.ts";
-const draw = await import("../../../../src/ui/draw.ts");
+const { drawSetExternals } = await import("../../../../src/ui/canvas.ts");
 const { wireInput } = await import("../../../../src/wire/client.ts");
 wireInput(null);
 // The drivers this file loads, as a root's compose installs them
@@ -634,7 +634,7 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 });
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
-// HUD sweep: status_bar.ts and draw.ts size the HUD from vid (status_bar.ts reads
+// HUD sweep: status_bar.ts and canvas.ts size the HUD from vid (status_bar.ts reads
 // vidState's), 640x480 for the other HUD tests
 const hudVid = vid;
 hudVid.width = 640;
@@ -692,7 +692,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       stats: new Array(32).fill(0),
     });
     cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
-    draw.drawSetExternals({ vid: hudVid });
+    drawSetExternals({ vid: hudVid });
     const oldStyle = sbar_common.scr_hudstyle.string;
     const oldScale = hud_cvars.scr_sbarscale.value;
     const oldLines = sbarState.sbLines;

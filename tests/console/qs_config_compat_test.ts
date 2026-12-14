@@ -8,7 +8,7 @@ import { conState } from "../../src/console/console_state.ts"; // QuakeSpasm-fam
 
 // Bootstrap the client graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
-globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
 const THREE = await import("three");
 const common = await import("../../src/console/print.ts");
@@ -39,7 +39,12 @@ const { keyKeynumToString, keyStringToKeynum, keybindings } = await import(
 const cl_input = await import("../../src/client/input.ts");
 const cl_shared = await import("../../src/client/cvars.ts");
 const client = await import("../../src/client/session.ts");
-const draw = await import("../../src/ui/draw.ts");
+const { drawBeginFrame, drawGetAlpha, drawGetVirtualHeight } = await import(
+  "../../src/ui/canvas.ts"
+);
+const { drawConsoleBackground, scr_conalpha } = await import(
+  "../../src/ui/pics.ts"
+);
 const glquake = await import("../../src/render/definitions.ts");
 const part = await import("../../src/render/particles/points.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
@@ -252,20 +257,20 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
 Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", async () => {
   const { d2dList } = await import("../../src/ui/draw2d.ts");
   if (cvar.cvarFindVar("scr_conalpha") === null) {
-    cvar.cvarRegisterVariable(draw.scr_conalpha);
+    cvar.cvarRegisterVariable(scr_conalpha);
   }
 
   // the alpha of the background's quad, or null when it draws none
   const bg = (lines) => {
-    draw.drawBeginFrame();
-    draw.drawConsoleBackground(lines);
+    drawBeginFrame();
+    drawConsoleBackground(lines);
     return d2dList.quads === 0 ? null : d2dList.color[3] / 255;
   };
-  const h = draw.drawGetVirtualHeight();
+  const h = drawGetVirtualHeight();
   const y = (h * 3) >> 2;
 
   try {
-    assertEqual(draw.scr_conalpha.string, "-1", "default keeps id's fade");
+    assertEqual(scr_conalpha.string, "-1", "default keeps id's fade");
     assertEqual(bg(h), 1, "full console is opaque");
     assertEqual(bg(y / 2), 153 / 255, "half way down fades (0.6, as a byte)");
 
@@ -279,7 +284,7 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", async
 
     cvar.cvarSet("scr_conalpha", "0");
     assertEqual(bg(h), null, "0 draws no background");
-    assertEqual(draw.drawGetAlpha(), 1, "alpha left alone");
+    assertEqual(drawGetAlpha(), 1, "alpha left alone");
   } finally {
     conState.conForcedUp = false;
     cvar.cvarSet("scr_conalpha", "-1");

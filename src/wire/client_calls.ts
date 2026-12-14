@@ -24,29 +24,35 @@ import {
   svTouchLinks,
 } from "../server/world.ts";
 import {
-  drawCachePicQC,
-  drawCharacterEx,
-  drawClearCachePicQC,
-  drawColorCodedLength,
-  drawColorCodedStringEx,
-  drawFillEx,
   drawGetCanvasScale,
-  drawGetStringWidth,
   drawGetVirtualHeight,
   drawGetVirtualWidth,
-  drawLineEx,
-  drawMarkupStringEx,
-  drawPackColor,
-  drawPolygonEx,
-  drawRawStringEx,
   drawResetClipping,
-  drawRotPicEx,
-  drawSetBlend,
   drawSetCanvasScale,
   drawSetClipRect,
+} from "../ui/canvas.ts";
+import {
+  drawCharacterEx,
+  drawColorCodedLength,
+  drawColorCodedStringEx,
+  drawGetStringWidth,
+  drawMarkupStringEx,
+  drawRawStringEx,
+} from "../ui/text.ts";
+import {
+  drawCachePicQC,
+  drawClearCachePicQC,
   drawSetTargetPic,
   drawSubPicScaled,
-} from "../ui/draw.ts";
+} from "../ui/pics.ts";
+import {
+  drawFillEx,
+  drawLineEx,
+  drawPackColor,
+  drawPolygonEx,
+  drawRotPicEx,
+  drawSetBlend,
+} from "../ui/primitives.ts";
 import {
   d2dCreateImage,
   d2dCreateTargetImage,

@@ -21,7 +21,9 @@ import { menuState } from "../../src/ui/menu/menu_state.ts";
 const menu = await import("../../src/games/quake/menu.ts");
 const menu_dispatch = await import("../../src/ui/menu/dispatch.ts");
 const menu_state_ns = await import("../../src/ui/menu/menu_state.ts");
-const draw = await import("../../src/ui/draw.ts");
+const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
+  "../../src/ui/canvas.ts"
+);
 const { cl, cls } = await import("../../src/client/session.ts");
 const { sv } = await import("../../src/server/state.ts");
 const { hostTiming } = await import("../../src/sim/frame_clock.ts");
@@ -282,18 +284,18 @@ Deno.test("Escape cancels the New Game confirmation", () => {
 // Taps at the YES / NO choices, on an element the size of _vid. The New Game
 // text is two lines, so its choice row starts a blank line under them.
 function modalChoiceY() {
-  return Math.floor(draw.drawGetVirtualHeight() * 0.35) + 2 * 8 + 8 + 4;
+  return Math.floor(drawGetVirtualHeight() * 0.35) + 2 * 8 + 8 + 4;
 }
 
 function tapModal(dx) {
-  const w = draw.drawGetVirtualWidth();
-  const h = draw.drawGetVirtualHeight();
+  const w = drawGetVirtualWidth();
+  const h = drawGetVirtualHeight();
   menu_dispatch.mTouchInput((w >> 1) + dx, modalChoiceY(), w, h);
 }
 
 function tapQuit(vx, vy) {
-  const w = draw.drawGetVirtualWidth();
-  const h = draw.drawGetVirtualHeight();
+  const w = drawGetVirtualWidth();
+  const h = drawGetVirtualHeight();
   menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 }
 
@@ -340,8 +342,8 @@ Deno.test("touch answers the dialog on YES or NO, but not straight after it open
     assertEqual(keys.keyModalActive(), true, "early tap ignored");
 
     clock.now += 1;
-    const w = draw.drawGetVirtualWidth();
-    const h = draw.drawGetVirtualHeight();
+    const w = drawGetVirtualWidth();
+    const h = drawGetVirtualHeight();
     menu_dispatch.mTouchInput(w >> 1, 2, w, h); // top of the screen
     menu_dispatch.mTouchInput(w >> 1, h - 2, w, h); // bottom
     tapModal(-100); // left of YES
@@ -472,8 +474,8 @@ Deno.test("yes/no prompts: the mouse selects YES or NO, the wheel does not", () 
 
   try {
     withNewGameMenu((clock) => {
-      const w = draw.drawGetVirtualWidth();
-      const h = draw.drawGetVirtualHeight();
+      const w = drawGetVirtualWidth();
+      const h = drawGetVirtualHeight();
       const moveQuit = (vx, vy) =>
         menu_dispatch.mMousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 

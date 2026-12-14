@@ -32,7 +32,7 @@ const {
 const { vBlend } = await import("../../../src/client/frame.ts");
 const sbar = await import("../../../src/games/quake/status_bar.ts");
 const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
-  "../../../src/ui/draw.ts"
+  "../../../src/ui/canvas.ts"
 );
 const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
   "../../../src/client/session.ts"

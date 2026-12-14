@@ -7,7 +7,13 @@ import { TD_MountBase } from "../support/test_data.ts";
 
 await import("../../src/render/world_surfaces.ts");
 
-const draw = await import("../../src/ui/draw.ts");
+const { drawSetExternals } = await import("../../src/ui/canvas.ts");
+
+const { drawCharToConback, drawConbackVersion } = await import(
+  "../../src/ui/pics.ts"
+);
+
+const { drawInit } = await import("../../src/ui/draw_init.ts");
 const pak = await import("../../src/fs/game_files.ts");
 const wad = await import("../../src/fs/wad.ts");
 const { d2dGetTexture, d2dPageCount } = await import(
@@ -37,7 +43,7 @@ Deno.test("Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and 255
   chars[glyph + 7 * 128 + 7] = 0xa0; // 0x60 + 0xa0 wraps to 0
 
   const dest = new Uint8Array(320 * 16).fill(7);
-  draw.drawCharToConback(65, dest, 320 + 10, chars);
+  drawCharToConback(65, dest, 320 + 10, chars);
 
   assertEqual(dest[320 + 10 + 3 * 320 + 2], 0x65, "opaque pixel");
   assertEqual(dest[320 + 10 + 7 * 320 + 7], 0, "byte wrap");
@@ -48,7 +54,7 @@ Deno.test("Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and 255
 
 Deno.test("the version string lands in the conback's bottom-right corner", () => {
   const pixels = new Uint8Array(320 * 200);
-  draw.drawConbackVersion(pixels, 320, 200, solidChars());
+  drawConbackVersion(pixels, 320, 200, solidChars());
 
   // "(gl 1.00) 1.09" is 14 characters: columns 197-308, rows 186-193
   const left = 320 - 11 - 8 * 14;
@@ -79,7 +85,7 @@ Deno.test("the version string lands in the conback's bottom-right corner", () =>
 
   // C assumes a 320x200 conback; any other size is left alone
   const other = new Uint8Array(640 * 400);
-  draw.drawConbackVersion(other, 640, 400, solidChars());
+  drawConbackVersion(other, 640, 400, solidChars());
   assertEqual(other.some((v) => v !== 0), false, "640x400 conback untouched");
 });
 
@@ -97,8 +103,8 @@ Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars",
   globalThis.window = { devicePixelRatio: 1 };
   try {
     const pagesBefore = d2dPageCount();
-    draw.drawSetExternals({ d8to24table: identity });
-    draw.drawInit();
+    drawSetExternals({ d8to24table: identity });
+    drawInit();
 
     // the conback is bigger than an atlas takes, so it has a page of its own
     let conback;
@@ -110,7 +116,7 @@ Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars",
 
     const lump = wad.wGetLumpName("conchars");
     const expected = before.slice(8);
-    draw.drawConbackVersion(
+    drawConbackVersion(
       expected,
       320,
       200,

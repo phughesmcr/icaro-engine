@@ -1,4 +1,4 @@
-// The CSQC drawing functions (draw.ts, after Ironwail's gl_draw.c and
+// The CSQC drawing functions (text.ts, pics.ts and primitives.ts, after Ironwail's gl_draw.c and
 // pr_cmds.c), against the 2D command list they append to.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
@@ -8,7 +8,36 @@ import { TD_MountBase } from "../support/test_data.ts";
 
 await import("../../src/render/world_surfaces.ts");
 
-const draw = await import("../../src/ui/draw.ts");
+const {
+  drawBeginFrame,
+  drawGetAlpha,
+  drawGetUIScale,
+  drawResetClipping,
+  drawSetCanvasScale,
+  drawSetClipRect,
+  drawSetExternals,
+} = await import("../../src/ui/canvas.ts");
+
+const {
+  drawCharacter,
+  drawCharacterEx,
+  drawColorCodedLength,
+  drawColorCodedStringEx,
+  drawGetStringWidth,
+  drawMarkupStringEx,
+  drawRawStringEx,
+} = await import("../../src/ui/text.ts");
+
+const {
+  drawCachePicQC,
+  drawClearCachePicQC,
+  drawPicFromWad,
+  drawSubPicScaled,
+} = await import("../../src/ui/pics.ts");
+
+const { drawFillEx } = await import("../../src/ui/primitives.ts");
+
+const { drawInit } = await import("../../src/ui/draw_init.ts");
 const { PICFLAG_NOLOAD, PICFLAG_WAD } = await import(
   "../../src/platform/ports/draw_flags.ts"
 );
@@ -30,7 +59,7 @@ const { vidSetPalette, d8to24table } = await import(
   "../../src/platform/vid_state.ts"
 );
 
-globalThis.window ??= { devicePixelRatio: 1 }; // draw.ts sizes the UI from it
+globalThis.window ??= { devicePixelRatio: 1 }; // canvas.ts sizes the UI from it
 
 await TD_MountBase();
 wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
@@ -38,9 +67,9 @@ wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
 const palette = new Uint8Array(768);
 for (let i = 0; i < 768; i++) palette[i] = i % 251;
 vidSetPalette(palette);
-draw.drawSetExternals({ d8to24table });
+drawSetExternals({ d8to24table });
 
-draw.drawInit();
+drawInit();
 
 const round = (v) => Math.round(v * 1000) / 1000;
 
@@ -61,7 +90,7 @@ function pageOf(q) {
  * texels of the page, the colour of the first vertex and the page
  */
 function listed() {
-  const scale = draw.drawGetUIScale();
+  const scale = drawGetUIScale();
   const { pos, uv, color } = d2dList;
   const out = [];
   for (let q = 0; q < d2dList.quads; q++) {
@@ -88,7 +117,7 @@ function listed() {
 
 /** What the list holds after fn drew a frame */
 function drawn(fn) {
-  draw.drawBeginFrame();
+  drawBeginFrame();
   fn();
   return listed();
 }
@@ -113,7 +142,7 @@ function pixelsOf(image) {
 // The charset is in a page too: its origin is found from the glyph 'A', which
 // sits at column 1, row 4 of the 16 x 16 grid
 const charsetAt = (() => {
-  const [x, y] = drawn(() => draw.drawCharacter(0, 0, 65))[0].texels;
+  const [x, y] = drawn(() => drawCharacter(0, 0, 65))[0].texels;
   return [x - 8, y - 32];
 })();
 
@@ -139,10 +168,10 @@ const red = [1, 0, 0];
 
 Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha", () => {
   addPic("gfx/sub.lmp", 16, 8);
-  const pic = draw.drawCachePicQC("gfx/sub.lmp");
+  const pic = drawCachePicQC("gfx/sub.lmp");
 
   const [quad] = drawn(() =>
-    draw.drawSubPicScaled(10, 20, 64, 32, pic, 0.25, 0.5, 0.5, 0.5, white, 0.5)
+    drawSubPicScaled(10, 20, 64, 32, pic, 0.25, 0.5, 0.5, 0.5, white, 0.5)
   );
   assertJson(quad.box, [10, 20, 64, 32], "box");
   assertJson(within(quad, pic.image), [4, 4, 8, 4], "source");
@@ -150,33 +179,31 @@ Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha",
   assertJson(quad.rgba, [255, 255, 255, 128], "white at half alpha");
 
   assertJson(
-    drawn(() => draw.drawSubPicScaled(0, 0, 16, 8, pic, 0, 0, 1, 1, null, 7))[0]
+    drawn(() => drawSubPicScaled(0, 0, 16, 8, pic, 0, 0, 1, 1, null, 7))[0]
       .rgba,
     [255, 255, 255, 255],
     "alpha is clamped",
   );
   for (const alpha of [0, -1, NaN]) {
     assertJson(
-      drawn(() =>
-        draw.drawSubPicScaled(0, 0, 16, 8, pic, 0, 0, 1, 1, red, alpha)
-      ),
+      drawn(() => drawSubPicScaled(0, 0, 16, 8, pic, 0, 0, 1, 1, red, alpha)),
       [],
       "alpha " + alpha,
     );
   }
   assertJson(
-    drawn(() => draw.drawSubPicScaled(0, 0, 1, 1, null, 0, 0, 1, 1, white, 1)),
+    drawn(() => drawSubPicScaled(0, 0, 1, 1, null, 0, 0, 1, 1, white, 1)),
     [],
     "no pic",
   );
-  assertJson(draw.drawGetAlpha(), 1, "alpha put back");
+  assertJson(drawGetAlpha(), 1, "alpha put back");
 });
 
 Deno.test("a colour is the vertex colour: the pic's texels are not copied", () => {
   addPic("gfx/tint.lmp", 4, 4);
-  const pic = draw.drawCachePicQC("gfx/tint.lmp");
+  const pic = drawCachePicQC("gfx/tint.lmp");
   const frame = (rgb) => () =>
-    draw.drawSubPicScaled(0, 0, 4, 4, pic, 0, 0, 1, 1, rgb, 1);
+    drawSubPicScaled(0, 0, 4, 4, pic, 0, 0, 1, 1, rgb, 1);
 
   const [plain] = drawn(frame(null));
   const [tinted] = drawn(frame([1, 0.5, 0]));
@@ -186,15 +213,15 @@ Deno.test("a colour is the vertex colour: the pic's texels are not copied", () =
 });
 
 Deno.test("animating a colour adds nothing but quads", () => {
-  draw.drawClearCachePicQC();
+  drawClearCachePicQC();
   addPic("gfx/many.lmp", 2, 2);
-  const pic = draw.drawCachePicQC("gfx/many.lmp");
+  const pic = drawCachePicQC("gfx/many.lmp");
   const rgb = [0, 0, 0];
 
-  draw.drawBeginFrame();
+  drawBeginFrame();
   for (let i = 0; i < 300; i++) {
     rgb[0] = (i % 256) / 255;
-    draw.drawSubPicScaled(0, 0, 2, 2, pic, 0, 0, 1, 1, rgb, 1);
+    drawSubPicScaled(0, 0, 2, 2, pic, 0, 0, 1, 1, rgb, 1);
   }
   assertJson(d2dList.quads, 300, "a quad each");
   assertJson(d2dList.batchCount, 1, "one batch");
@@ -203,7 +230,7 @@ Deno.test("animating a colour adds nothing but quads", () => {
 });
 
 Deno.test("Draw_CharacterEx draws a glyph at any size and skips spaces", () => {
-  const [a] = drawn(() => draw.drawCharacterEx(5, 6, 16, 24, 0x41, white, 1));
+  const [a] = drawn(() => drawCharacterEx(5, 6, 16, 24, 0x41, white, 1));
   assertJson(a.box, [5, 6, 16, 24], "A's box");
   assertJson(glyphOf(a), [8, 32], "A");
   assertJson(a.texels.slice(2), [8, 8], "an 8 x 8 glyph");
@@ -211,17 +238,15 @@ Deno.test("Draw_CharacterEx draws a glyph at any size and skips spaces", () => {
 
   assertJson(
     drawn(() => {
-      draw.drawCharacterEx(0, 0, 8, 8, 32, white, 1);
-      draw.drawCharacterEx(0, 0, 8, 8, 160, white, 1); // the alternate space
-      draw.drawCharacterEx(0, -16, 16, 16, 65, white, 1); // off the top
-      draw.drawCharacterEx(0, 0, 8, 8, 65, white, 0);
+      drawCharacterEx(0, 0, 8, 8, 32, white, 1);
+      drawCharacterEx(0, 0, 8, 8, 160, white, 1); // the alternate space
+      drawCharacterEx(0, -16, 16, 16, 65, white, 1); // off the top
+      drawCharacterEx(0, 0, 8, 8, 65, white, 0);
     }),
     [],
     "nothing drawn",
   );
-  const high = drawn(() =>
-    draw.drawCharacterEx(0, -8, 16, 16, 256 + 65, red, 1)
-  );
+  const high = drawn(() => drawCharacterEx(0, -8, 16, 16, 256 + 65, red, 1));
   assertJson(high.length, 1, "partly on screen");
   assertJson(glyphOf(high[0]), [8, 32], "the code's low byte");
   assertJson(high[0].rgba, [255, 0, 0, 255], "red");
@@ -231,68 +256,68 @@ Deno.test("strings: raw bytes, drawstring's gold prefix, and stringwidth", () =>
   const glyphs = (quads) => quads.map((q) => [...glyphOf(q), q.box[0]]);
 
   assertJson(
-    glyphs(drawn(() => draw.drawRawStringEx(10, 0, 12, 12, "A B", white, 1))),
+    glyphs(drawn(() => drawRawStringEx(10, 0, 12, 12, "A B", white, 1))),
     [[8, 32, 10], [16, 32, 34]],
     "raw: a space only advances",
   );
   assertJson(
     glyphs(
-      drawn(() => draw.drawMarkupStringEx(0, 0, 8, 8, "\u0002A", white, 1)),
+      drawn(() => drawMarkupStringEx(0, 0, 8, 8, "\u0002A", white, 1)),
     ),
     [[8, 96, 0]], // 'A' | 128
     "drawstring: the prefix is not drawn",
   );
   assertJson(
-    drawn(() => draw.drawRawStringEx(0, 0, 8, 8, "\u0002A", white, 1)).length,
+    drawn(() => drawRawStringEx(0, 0, 8, 8, "\u0002A", white, 1)).length,
     2,
     "drawrawstring draws it",
   );
   assertJson(
-    drawn(() => draw.drawMarkupStringEx(0, 0, 8, 8, "^1", white, 1)).length,
+    drawn(() => drawMarkupStringEx(0, 0, 8, 8, "^1", white, 1)).length,
     2,
     "^ codes are text",
   );
 
-  assertJson(draw.drawGetStringWidth("\u0001ab", false, 8), 24, "raw width");
-  assertJson(draw.drawGetStringWidth("\u0001ab", true, 8), 16, "marked up");
-  assertJson(draw.drawGetStringWidth("", true, 8), 0, "empty");
+  assertJson(drawGetStringWidth("\u0001ab", false, 8), 24, "raw width");
+  assertJson(drawGetStringWidth("\u0001ab", true, 8), 16, "marked up");
+  assertJson(drawGetStringWidth("", true, 8), 0, "empty");
 });
 
 Deno.test("drawcolorcodedstring: ^ codes change the colour and are not drawn", () => {
   const quads = drawn(() =>
-    draw.drawColorCodedStringEx(0, 0, 8, 8, "A^1B^^C^x0f0D", white, 1)
+    drawColorCodedStringEx(0, 0, 8, 8, "A^1B^^C^x0f0D", white, 1)
   );
   // A B ^ C D, the codes and the second ^ of ^^ leave no glyph
   assertJson(quads.map((q) => glyphOf(q)[0]), [8, 16, 112, 24, 32]);
   assertJson(quads.map((q) => q.box[0]), [0, 8, 16, 24, 32]);
-  assertJson(draw.drawColorCodedLength("A^1B^^C^x0f0D"), 5);
-  assertJson(draw.drawColorCodedLength("^7^9"), 0);
-  assertJson(draw.drawColorCodedLength("^"), 1, "a lone ^ is a character");
-  assertJson(draw.drawColorCodedLength("^xzz1"), 5, "not a code: drawn");
+  assertJson(drawColorCodedLength("A^1B^^C^x0f0D"), 5);
+  assertJson(drawColorCodedLength("^7^9"), 0);
+  assertJson(drawColorCodedLength("^"), 1, "a lone ^ is a character");
+  assertJson(drawColorCodedLength("^xzz1"), 5, "not a code: drawn");
 });
 
 Deno.test("Draw_FillEx fills in a colour with alpha", () => {
-  const [fill] = drawn(() => draw.drawFillEx(1, 2, 3, 4, [0.5, 2, -1], 0.25));
+  const [fill] = drawn(() => drawFillEx(1, 2, 3, 4, [0.5, 2, -1], 0.25));
   assertJson(fill.box, [1, 2, 3, 4], "box");
   assertJson(fill.rgba, [128, 255, 0, 64], "colour and alpha as bytes");
   assertJson(
-    drawn(() => draw.drawFillEx(0, 0, 1, 1, red, 0)),
+    drawn(() => drawFillEx(0, 0, 1, 1, red, 0)),
     [],
     "alpha 0",
   );
-  assertJson(draw.drawGetAlpha(), 1, "alpha put back");
+  assertJson(drawGetAlpha(), 1, "alpha put back");
 });
 
 Deno.test("a repeated frame of CSQC draws gives the same list", () => {
   addPic("gfx/frame.lmp", 8, 8);
   const frame = () => {
-    const pic = draw.drawCachePicQC("gfx/frame.lmp");
-    const disc = draw.drawCachePicQC("gfx/disc");
-    draw.drawSubPicScaled(0, 0, 8, 8, pic, 0, 0, 1, 1, red, 1);
-    draw.drawSubPicScaled(0, 0, 24, 24, disc, 0, 0, 1, 1, white, 0.5);
-    draw.drawCharacterEx(0, 0, 8, 8, 65, red, 1);
-    draw.drawMarkupStringEx(0, 0, 8, 8, "health", [0, 1, 0], 1);
-    draw.drawFillEx(0, 0, 8, 8, red, 0.5);
+    const pic = drawCachePicQC("gfx/frame.lmp");
+    const disc = drawCachePicQC("gfx/disc");
+    drawSubPicScaled(0, 0, 8, 8, pic, 0, 0, 1, 1, red, 1);
+    drawSubPicScaled(0, 0, 24, 24, disc, 0, 0, 1, 1, white, 0.5);
+    drawCharacterEx(0, 0, 8, 8, 65, red, 1);
+    drawMarkupStringEx(0, 0, 8, 8, "health", [0, 1, 0], 1);
+    drawFillEx(0, 0, 8, 8, red, 0.5);
   };
   const first = drawn(frame);
   assertJson(first.length, 1 + 1 + 1 + 6 + 1, "a quad a draw and glyph");
@@ -300,61 +325,61 @@ Deno.test("a repeated frame of CSQC draws gives the same list", () => {
 });
 
 Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
-  draw.drawClearCachePicQC();
+  drawClearCachePicQC();
 
-  const disc = draw.drawCachePicQC("gfx/disc");
+  const disc = drawCachePicQC("gfx/disc");
   assertJson(disc !== null && disc.width > 0, true, "gfx/name is a lump");
-  assertJson(draw.drawCachePicQC("gfx/disc") === disc, true, "cached");
+  assertJson(drawCachePicQC("gfx/disc") === disc, true, "cached");
 
   // drawInit loaded the disc, so its bare name finds it; no one loaded "num_0"
   assertJson(
-    draw.drawCachePicQC("disc").image,
-    draw.drawPicFromWad("disc").image,
+    drawCachePicQC("disc").image,
+    drawPicFromWad("disc").image,
     "a wad pic already loaded, by its lump name",
   );
-  assertJson(draw.drawCachePicQC("num_0"), null, "no such file");
+  assertJson(drawCachePicQC("num_0"), null, "no such file");
   assertJson(
-    draw.drawCachePicQC("num_0", PICFLAG_WAD) !== null,
+    drawCachePicQC("num_0", PICFLAG_WAD) !== null,
     true,
     "a missed name is still looked for in the wad",
   );
   assertJson(
-    draw.drawCachePicQC("gfx/net", PICFLAG_WAD) !== null,
+    drawCachePicQC("gfx/net", PICFLAG_WAD) !== null,
     true,
     "the wad flag drops gfx/",
   );
 
   assertJson(
-    draw.drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD),
+    drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD),
     null,
     "a query",
   );
   addPic("gfx/query.lmp", 2, 2);
   assertJson(
-    draw.drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD),
+    drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD),
     null,
     "a query loads nothing",
   );
-  assertJson(draw.drawCachePicQC("gfx/query.lmp").width, 2, "loaded");
+  assertJson(drawCachePicQC("gfx/query.lmp").width, 2, "loaded");
   assertJson(
-    draw.drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD).width,
+    drawCachePicQC("gfx/query.lmp", PICFLAG_NOLOAD).width,
     2,
     "now cached",
   );
 
-  assertJson(draw.drawCachePicQC("gfx/late.lmp"), null, "missing");
+  assertJson(drawCachePicQC("gfx/late.lmp"), null, "missing");
   addPic("gfx/late.lmp", 2, 2);
-  assertJson(draw.drawCachePicQC("gfx/late.lmp"), null, "remembered");
-  draw.drawClearCachePicQC();
-  assertJson(draw.drawCachePicQC("gfx/late.lmp").width, 2, "until cleared");
+  assertJson(drawCachePicQC("gfx/late.lmp"), null, "remembered");
+  drawClearCachePicQC();
+  assertJson(drawCachePicQC("gfx/late.lmp").width, 2, "until cleared");
 });
 
 Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
   // conchars is not a qpic lump; the others would read past their end
-  assertJson(draw.drawCachePicQC("gfx/conchars"), null, "conchars");
-  assertJson(draw.drawCachePicQC("gfx/nothing"), null, "no lump");
-  assertJson(draw.drawCachePicQC("constructor"), null, "a property name");
-  assertJson(draw.drawCachePicQC("gfx/" + "x".repeat(70)), null, "long");
+  assertJson(drawCachePicQC("gfx/conchars"), null, "conchars");
+  assertJson(drawCachePicQC("gfx/nothing"), null, "no lump");
+  assertJson(drawCachePicQC("constructor"), null, "a property name");
+  assertJson(drawCachePicQC("gfx/" + "x".repeat(70)), null, "long");
 
   const short = new Uint8Array(12);
   new DataView(short.buffer).setInt32(0, 640, true);
@@ -367,13 +392,13 @@ Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]),
   );
   for (const name of ["gfx/short.lmp", "gfx/tiny.lmp", "gfx/image.png"]) {
-    assertJson(draw.drawCachePicQC(name), null, name);
+    assertJson(drawCachePicQC(name), null, name);
   }
 });
 
 /** Whether the batches of the list after fn are clipped, in order */
 function clips(fn) {
-  draw.drawBeginFrame();
+  drawBeginFrame();
   fn();
   const out = [];
   for (let b = 0; b < d2dList.batchCount; b++) {
@@ -385,10 +410,10 @@ function clips(fn) {
 Deno.test("a clip rectangle ends with the frame and with its canvas", () => {
   assertJson(
     clips(() => {
-      draw.drawSetClipRect(1, 2, 3, 4);
-      draw.drawFillEx(0, 0, 1, 1, red, 1);
-      draw.drawBeginFrame();
-      draw.drawFillEx(0, 0, 1, 1, red, 1);
+      drawSetClipRect(1, 2, 3, 4);
+      drawFillEx(0, 0, 1, 1, red, 1);
+      drawBeginFrame();
+      drawFillEx(0, 0, 1, 1, red, 1);
     }),
     [false],
     "unclipped after the new frame",
@@ -396,12 +421,12 @@ Deno.test("a clip rectangle ends with the frame and with its canvas", () => {
 
   assertJson(
     clips(() => {
-      draw.drawSetClipRect(1, 2, 3, 4);
-      draw.drawFillEx(0, 0, 1, 1, red, 1);
-      draw.drawSetCanvasScale(0);
-      draw.drawFillEx(0, 0, 1, 1, red, 1);
-      draw.drawResetClipping(); // already reset
-      draw.drawFillEx(0, 0, 1, 1, red, 1);
+      drawSetClipRect(1, 2, 3, 4);
+      drawFillEx(0, 0, 1, 1, red, 1);
+      drawSetCanvasScale(0);
+      drawFillEx(0, 0, 1, 1, red, 1);
+      drawResetClipping(); // already reset
+      drawFillEx(0, 0, 1, 1, red, 1);
     }),
     [true, false],
     "unclipped by the new canvas scale",
@@ -440,21 +465,21 @@ async function until(done) {
 }
 
 Deno.test("Draw_CachePicQC reads a .tga, by its name or without extension", () => {
-  draw.drawClearCachePicQC();
+  drawClearCachePicQC();
   const pixels = [[255, 0, 0, 255], [0, 255, 0, 128]];
   pak.comAddVirtualFile("gfx/ext.tga", tga(2, 1, pixels));
 
   for (const name of ["gfx/ext.tga", "gfx/ext", "gfx/ext.png"]) {
-    const pic = draw.drawCachePicQC(name);
+    const pic = drawCachePicQC(name);
     assertJson([pic?.width, pic?.height], [2, 1], name + ": size");
     assertJson(pixelsOf(pic.image), pixels.flat(), name + ": pixels");
   }
   // a name that asks for a .lmp gets no image
-  assertJson(draw.drawCachePicQC("gfx/ext.lmp"), null, "gfx/ext.lmp");
+  assertJson(drawCachePicQC("gfx/ext.lmp"), null, "gfx/ext.lmp");
 });
 
 Deno.test("Draw_CachePicQC: a .png has its size at once and is painted when decoded", async () => {
-  draw.drawClearCachePicQC();
+  drawClearCachePicQC();
   pak.comAddVirtualFile("gfx/shot.png", pngHeader(3, 2));
   const decoded = new Uint8ClampedArray(3 * 2 * 4).fill(9);
   const saved = [globalThis.createImageBitmap, globalThis.OffscreenCanvas];
@@ -469,7 +494,7 @@ Deno.test("Draw_CachePicQC: a .png has its size at once and is painted when deco
     }
   };
   try {
-    const pic = draw.drawCachePicQC("gfx/shot.png");
+    const pic = drawCachePicQC("gfx/shot.png");
     assertJson([pic?.width, pic?.height], [3, 2], "size");
     assertJson(
       pixelsOf(pic.image).every((v) => v === 0),
@@ -499,7 +524,7 @@ function makePak(name, body) {
 }
 
 Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async () => {
-  draw.drawClearCachePicQC();
+  drawClearCachePicQC();
   const bytes = makePak("gfx/lazy.tga", tga(1, 1, [[1, 2, 3, 4]]));
   const realFetch = globalThis.fetch;
   const modified = comArgsState.comModified;
@@ -525,11 +550,11 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
       1,
       "pak added",
     );
-    assertJson(draw.drawCachePicQC("gfx/lazy.tga"), null, "not here yet");
-    assertJson(draw.drawCachePicQC("gfx/lazy.tga"), null, "still not");
-    await until(() => draw.drawCachePicQC("gfx/lazy.tga") !== null);
+    assertJson(drawCachePicQC("gfx/lazy.tga"), null, "not here yet");
+    assertJson(drawCachePicQC("gfx/lazy.tga"), null, "still not");
+    await until(() => drawCachePicQC("gfx/lazy.tga") !== null);
     assertJson(
-      pixelsOf(draw.drawCachePicQC("gfx/lazy.tga").image),
+      pixelsOf(drawCachePicQC("gfx/lazy.tga").image),
       [1, 2, 3, 4],
       "loaded",
     );

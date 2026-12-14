@@ -46,7 +46,11 @@ import {
 } from "../../../src/render/frontend/scene_poly.ts";
 
 await import("../../../src/render/world_surfaces.ts");
-const draw = await import("../../../src/ui/draw.ts");
+const { drawBeginFrame, drawGetUIScale } = await import(
+  "../../../src/ui/canvas.ts"
+);
+const { drawFill } = await import("../../../src/ui/primitives.ts");
+const { drawInit } = await import("../../../src/ui/draw_init.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 
 await TD_WithBasePak((pak0) =>
@@ -54,7 +58,7 @@ await TD_WithBasePak((pak0) =>
 );
 await headlessMap(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
-draw.drawInit();
+drawInit();
 
 /** A .lmp of w x h in the loose files */
 function addPic(name, w, h) {
@@ -169,25 +173,25 @@ function triangle(x, y, z, rgb = [1, 1, 1], alpha = 1) {
 
 Deno.test("a 2D polygon is drawn at once, in 2D when its flags say so or the third argument does", () =>
   withProgram(() => {
-    draw.drawBeginFrame();
+    drawBeginFrame();
     bi(N.R_BeginPolygon, { s: "gfx/poly.lmp" }, 4); // DRAWFLAG_2D
     triangle(10, 20, 0);
     bi(N.R_EndPolygon);
     assertEqual(d2dList.quads, 1, "a triangle");
     assertEqual(scenePolyList.verts, 0, "not in the scene");
-    const s = draw.drawGetUIScale();
+    const s = drawGetUIScale();
     assertEqual(quad(0)[0], 10 * s, "x");
     assertEqual(quad(0)[1], 20 * s, "y");
 
     // the third argument decides, whatever the flags
-    draw.drawBeginFrame();
+    drawBeginFrame();
     bi(N.R_BeginPolygon, { s: "gfx/poly.lmp" }, 0, 1);
     triangle(0, 0, 0);
     bi(N.R_EndPolygon);
     assertEqual(d2dList.quads, 1, "is2d");
 
     // a polygon of two vertices, or of a picture that is not there, is nothing
-    draw.drawBeginFrame();
+    drawBeginFrame();
     bi(N.R_BeginPolygon, { s: "gfx/poly.lmp" }, 4);
     bi(
       N.R_PolygonVertex,
@@ -212,7 +216,7 @@ Deno.test("a 2D polygon is drawn at once, in 2D when its flags say so or the thi
 
 Deno.test("flags pick additive or modulate blending, and a 3D polygon waits in the scene for renderscene", () =>
   withProgram(() => {
-    draw.drawBeginFrame();
+    drawBeginFrame();
     bi(N.R_BeginPolygon, { s: "" }, 4 | 1);
     triangle(0, 0, 0);
     bi(N.R_EndPolygon);
@@ -225,7 +229,7 @@ Deno.test("flags pick additive or modulate blending, and a 3D polygon waits in t
     triangle(0, 0, 0);
     bi(N.R_EndPolygon);
     assertEqual(blendOf(2), D2D_BLEND_ALPHA, "3 is not a mode FTE draws");
-    draw.drawFill(0, 0, 1, 1, 0);
+    drawFill(0, 0, 1, 1, 0);
     assertEqual(blendOf(d2dList.batchCount - 1), D2D_BLEND_ALPHA, "reset");
 
     scenePolyClear();
@@ -281,8 +285,8 @@ Deno.test("a ribbon is a strip that faces the view", () =>
 
 Deno.test("drawline, the turned pictures and the drawflag argument draw into the 2D list", () =>
   withProgram(() => {
-    const s = draw.drawGetUIScale();
-    draw.drawBeginFrame();
+    const s = drawGetUIScale();
+    drawBeginFrame();
     bi(
       N.drawline,
       2,
@@ -307,7 +311,7 @@ Deno.test("drawline, the turned pictures and the drawflag argument draw into the
     assertEqual(blendOf(1), D2D_BLEND_ADD, "the flag argument");
 
     // drawrotpic: 90 degrees about the pivot turns the box a quarter
-    draw.drawBeginFrame();
+    drawBeginFrame();
     const r = bi(
       byName("drawrotpic"),
       { v: [50, 40, 0] },
@@ -325,7 +329,7 @@ Deno.test("drawline, the turned pictures and the drawflag argument draw into the
     );
 
     // drawrotpic_dp: the picture's top left is org from the pivot
-    draw.drawBeginFrame();
+    drawBeginFrame();
     bi(
       N.drawrotpic_dp,
       { v: [50, 40, 0] },
@@ -343,7 +347,7 @@ Deno.test("drawline, the turned pictures and the drawflag argument draw into the
     );
 
     // drawrotsubpic: the last vector holds alpha, angle and flag
-    draw.drawBeginFrame();
+    drawBeginFrame();
     bi(
       byName("drawrotsubpic"),
       { v: [50, 40, 0] },
@@ -360,7 +364,7 @@ Deno.test("drawline, the turned pictures and the drawflag argument draw into the
     assertEqual(d2dList.color[3], 64, "alpha");
 
     // drawpic's sixth argument is a blend, and QSS's five make none
-    draw.drawBeginFrame();
+    drawBeginFrame();
     bi(
       N.drawpic,
       { v: [0, 0, 0] },

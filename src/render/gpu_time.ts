@@ -18,7 +18,7 @@
 // and these two functions return after one comparison.
 //
 // What is timed is the GPU's time inside render passes. It leaves out the
-// canvas 2D overlay (draw.ts draws it on a separate canvas), buffer copies
+// canvas 2D overlay (the ui/ draw files draw it on a separate canvas), buffer copies
 // outside passes and the compositor. Chrome rounds timer queries, so a single
 // value is only good to about 0.01 ms.
 //

@@ -220,7 +220,7 @@ VM sorts for itself, since core may not import the game's `status_bar.ts`.
 The CSQC canvas is the screen from its top left, scaled by
 `CLAMP(1, scr_sbarscale, width / 320)`, which is what `drawSetCanvasScale`
 already does for the status bar. `drawsetcliparea` has `drawSetClipRect`.
-`draw.ts` has the rest: `drawSubPicScaled` (a pic or part of one at any
+`text.ts`, `pics.ts` and `primitives.ts` have the rest: `drawSubPicScaled` (a pic or part of one at any
 size, in a colour with alpha), `drawCharacterEx`, `drawRawStringEx`,
 `drawMarkupStringEx`, `drawGetStringWidth`, `drawFillEx` and
 `drawCachePicQC`. A colour is a vertex colour of the 2D command list, so
