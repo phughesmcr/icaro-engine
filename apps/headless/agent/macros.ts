@@ -8,6 +8,7 @@ import {
   agentEdictCount,
   agentServerActive,
   type AgentServerEdict,
+  agentServerWorker,
   agentUseTrace,
 } from "./server_link.ts";
 import {
@@ -1298,6 +1299,12 @@ async function agentCommandNow(input: unknown) {
   // Map loads fetch files before the server spawns: let those settle
   // (without tics) until the load shows, then run it to signon
   if (agentStartsLoad(text)) {
+    // A Worker runs a forwarded command at its next tick: without one the
+    // wait below would time out
+    if (
+      agentStore.mode === "lockstep" && agentServerWorker() !== null &&
+      agentLoading() === false
+    ) await agentTic();
     const start = performance.now();
     while (agentLoading() === false && performance.now() - start < 2000) {
       await agentYield();

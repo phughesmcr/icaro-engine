@@ -202,6 +202,11 @@ export function agentObserve(
   opts: AgentObserveOpts = {},
 ): string | AgentObservation {
   agentStatEvents();
+  // No tic is awaited in realtime: with a Worker this reads the records of the
+  // last refresh and asks for the next one's
+  if (agentStore.mode === "realtime" && agentServerWorker() !== null) {
+    agentTruthRefresh().catch(() => {}); // the Worker stopped
+  }
   const max = opts.ents ?? 10;
   const ents: AgentEntities = max > 0 ?
     agentEntities(max, opts.truth !== false) :
