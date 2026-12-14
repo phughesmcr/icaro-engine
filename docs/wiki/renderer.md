@@ -75,10 +75,12 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 Three.js can't restore a lost WebGL2 context or WebGPU device, so the renderer
 is disposed and a new one is made (`src/platform/browser/context_loss.ts`):
-WebGL2 on `webglcontextrestored`, WebGPU at once. If no new device can be had,
-or three new ones in a row are each lost within 5 s of being restored, the page
-shows an error that asks for a reload. A live WebXR session ends with the old renderer.
-CSQC render targets come back blank until the program draws them again, as
+WebGL2 on `webglcontextrestored`, WebGPU at once. If no new device can be had
+(the adapter is asked for again after a second), or three new ones in a row are
+each lost within 5 s of being restored, the page shows an error that asks for a
+reload. Three.js is given the new device, so it has no WebGL2 fallback to try on
+the used canvas. A live WebXR session ends with the old renderer. CSQC render
+targets come back blank until the program draws them again, as
 `CSQC_RendererRestarted` asks it to.
 
 ## Open issues

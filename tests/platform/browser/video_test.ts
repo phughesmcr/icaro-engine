@@ -15,6 +15,7 @@ const {
   vidResize,
   vidRecreateRenderer,
   vidSetTestCanvas,
+  vidShutdown,
 } = await import("../../../src/platform/browser/video.ts");
 const { vidSetPalette, vid, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
@@ -305,32 +306,186 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
   }
 });
 
-Deno.test("vidRecreateRenderer keeps the canvas and the backend", async () => {
+// navigator.gpu giving these adapters in turn, and a setTimeout that runs at
+// once and records the delay
+async function withGPU(adapters, run) {
+  const had = Object.getOwnPropertyDescriptor(navigator, "gpu");
+  const realTimeout = globalThis.setTimeout;
+  const gpu = { requests: 0, delays: [] };
+  Object.defineProperty(navigator, "gpu", {
+    configurable: true,
+    value: {
+      requestAdapter: () => Promise.resolve(adapters[gpu.requests++] ?? null),
+    },
+  });
+  globalThis.setTimeout = (done, ms) => {
+    gpu.delays.push(ms);
+    queueMicrotask(done);
+    return 0;
+  };
   const { vidState } = await import("../../../src/platform/vid_state.ts");
   const saved = vidState.renderer;
-  const canvas = {};
-  const made = [];
   try {
-    vidSetTestCanvas(null);
-    await assertRejects(() => vidRecreateRenderer(false), Error, "no canvas");
-
-    vidSetTestCanvas(canvas, (target, useWebGL) => {
-      made.push([target, useWebGL]);
-      return Promise.resolve({ made: made.length });
-    });
-    for (const webgl of [false, true]) {
-      const r = await vidRecreateRenderer(webgl);
-      assertEqual(vidState.renderer, r, "it is the renderer");
-      assertEqual(made.at(-1)[0], canvas, "on the same canvas");
-      assertEqual(made.at(-1)[1], webgl, "with the same backend");
-    }
-
-    vidSetTestCanvas(canvas, () => Promise.reject(new Error("no adapter")));
-    const before = vidState.renderer;
-    await assertRejects(() => vidRecreateRenderer(false), Error, "no adapter");
-    assertEqual(vidState.renderer, before, "a failure changes nothing");
+    await run(gpu, vidState);
   } finally {
+    globalThis.setTimeout = realTimeout;
+    if (had === undefined) delete navigator.gpu;
+    else Object.defineProperty(navigator, "gpu", had);
     vidSetTestCanvas(null);
     vidState.renderer = saved;
   }
+}
+
+function fakeDevice(descriptor, log = []) {
+  return { descriptor, log, destroy: () => log.push("destroy") };
+}
+
+function fakeAdapter(requestDevice) {
+  return {
+    features: new Set(["timestamp-query", "not-one-of-threes"]),
+    requestDevice: requestDevice ??
+      ((descriptor) => Promise.resolve(fakeDevice(descriptor))),
+  };
+}
+
+// A factory for vidSetTestCanvas that records what it was asked for
+function recorder(made) {
+  return (target, useWebGL, device) => {
+    made.push({ target, useWebGL, device });
+    const log = device?.log ?? [];
+    return Promise.resolve({
+      dispose: async () => {
+        await Promise.resolve();
+        log.push("dispose");
+      },
+    });
+  };
+}
+
+Deno.test("vidRecreateRenderer keeps the canvas and the backend", async () => {
+  await withGPU([fakeAdapter()], async (gpu, vidState) => {
+    const canvas = {};
+    const made = [];
+    vidSetTestCanvas(null);
+    await assertRejects(() => vidRecreateRenderer(false), Error, "no canvas");
+
+    vidSetTestCanvas(canvas, recorder(made));
+    for (const webgl of [false, true]) {
+      const r = await vidRecreateRenderer(webgl);
+      assertEqual(vidState.renderer, r, "it is the renderer");
+      assertEqual(made.at(-1).target, canvas, "on the same canvas");
+      assertEqual(made.at(-1).useWebGL, webgl, "with the same backend");
+    }
+    assertEqual(gpu.requests, 1, "WebGL2 asks for no adapter");
+    assertEqual(made[1].device, undefined);
+    assertEqual(
+      made[0].device.descriptor.requiredFeatures.join(),
+      "timestamp-query",
+      "the features three asks for",
+    );
+
+    vidSetTestCanvas(canvas, () => Promise.reject(new Error("no renderer")));
+    const before = vidState.renderer;
+    await assertRejects(() => vidRecreateRenderer(true), Error, "no renderer");
+    assertEqual(vidState.renderer, before, "a failure changes nothing");
+  });
+});
+
+Deno.test("the device given to three is destroyed with its renderer", async () => {
+  const device = fakeDevice();
+  const adapter = fakeAdapter(() => Promise.resolve(device));
+  await withGPU([adapter, adapter], async (_gpu, vidState) => {
+    vidSetTestCanvas({}, recorder([]));
+    const r = await vidRecreateRenderer(false);
+    assertEqual(device.log.length, 0, "kept while it draws");
+    await r.dispose();
+    assertEqual(device.log.join(), "dispose,destroy", "after three's dispose");
+
+    device.log.length = 0;
+    vidSetTestCanvas({}, () => Promise.reject(new Error("no renderer")));
+    const before = vidState.renderer;
+    await assertRejects(() => vidRecreateRenderer(false), Error, "no renderer");
+    assertEqual(device.log.join(), "destroy", "a failed one leaves no device");
+    assertEqual(vidState.renderer, before, "a failure changes nothing");
+  });
+});
+
+// A canvas vidShutdown leaves alone
+const detached = () => ({ parentNode: null });
+
+Deno.test("vidShutdown ends the adapter retry", async () => {
+  await withGPU([null, fakeAdapter()], async (gpu, vidState) => {
+    const made = [];
+    vidSetTestCanvas(detached(), recorder(made));
+    let waiting;
+    const atRetry = new Promise((done) => waiting = done);
+    globalThis.setTimeout = () => {
+      waiting(); // and never fires
+      return 0;
+    };
+    const rejected = assertRejects(
+      () => vidRecreateRenderer(false),
+      Error,
+      "shut down",
+    );
+    await atRetry;
+    vidState.renderer = null;
+    vidShutdown();
+    await rejected;
+    assertEqual(gpu.requests, 1, "no second request");
+    assertEqual(made.length, 0);
+  });
+});
+
+Deno.test("a device or renderer made after vidShutdown is dropped", async () => {
+  const device = fakeDevice();
+  const late = fakeAdapter(() => {
+    vidShutdown();
+    return Promise.resolve(device);
+  });
+  await withGPU([late, fakeAdapter()], async (_gpu, vidState) => {
+    vidState.renderer = null;
+    const made = [];
+    vidSetTestCanvas(detached(), recorder(made));
+    await assertRejects(() => vidRecreateRenderer(false), Error, "shut down");
+    assertEqual(device.log.join(), "destroy");
+    assertEqual(made.length, 0);
+
+    // while three initializes it
+    const log = [];
+    vidSetTestCanvas(detached(), () => {
+      vidShutdown();
+      return Promise.resolve({
+        dispose: () => Promise.resolve(log.push("dispose")),
+      });
+    });
+    await assertRejects(() => vidRecreateRenderer(true), Error, "shut down");
+    assertEqual(log.join(), "dispose");
+    assertEqual(vidState.renderer, null);
+  });
+});
+
+Deno.test("vidRecreateRenderer asks for an adapter once more", async () => {
+  await withGPU([null, fakeAdapter()], async (gpu) => {
+    const made = [];
+    vidSetTestCanvas({}, recorder(made));
+    await vidRecreateRenderer(false);
+    assertEqual(gpu.requests, 2);
+    assertEqual(gpu.delays.join(), "1000", "after a short wait");
+    assertEqual(made.length, 1);
+  });
+});
+
+Deno.test("vidRecreateRenderer makes no renderer without an adapter", async () => {
+  await withGPU([null, null, fakeAdapter()], async (gpu) => {
+    const made = [];
+    vidSetTestCanvas({}, recorder(made));
+    await assertRejects(
+      () => vidRecreateRenderer(false),
+      Error,
+      "no WebGPU adapter",
+    );
+    assertEqual(gpu.requests, 2, "one retry, no more");
+    assertEqual(made.length, 0, "three is not asked, so it can't fall back");
+  });
 });
