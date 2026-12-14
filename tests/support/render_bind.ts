@@ -59,7 +59,8 @@ const { rShowScriptParticles } = await import(
 
 /**
  * What a frame's first screen view does for the legacy particles: fx's step
- * from the bound frame, then the draw (scene_passes.ts rDrawParticles).
+ * from the bound frame, then the draw, as scene_passes.ts
+ * rDrawFirstViewParticles does (scene_passes_test.ts runs that one).
  */
 export function TR_DrawParticles() {
   const cl = rBound.rFrame;

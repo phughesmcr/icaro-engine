@@ -1,4 +1,4 @@
-// Origin: WinQuake/r_part.c; QuakeSpasm Quake/r_part.c
+// Origin: WinQuake/r_part.c; QuakeSpasm Quake/r_part.c; Quakespasm-Spiked Quake/r_part_fte.c
 // The legacy particles' pool, spawners and physics, with no three.js
 // (docs/design/stage-6-contracts.md, Particles). The step writes what to draw
 // into the scene port's ParticlePools; points.ts draws them.

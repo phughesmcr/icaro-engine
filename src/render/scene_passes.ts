@@ -1850,7 +1850,7 @@ function rRenderScene(inSkyRoom = false): void {
     rShowParticles();
     if (rState.scene !== null) rShowScriptParticles(rState.scene);
   } else {
-    rDrawParticles();
+    rDrawFirstViewParticles();
   }
 
   if (rState.scene !== null) rDrawScenePolys(rState.scene);
@@ -2443,8 +2443,9 @@ export function rResetQuality(): void {
 /**
  * The frame's first screen view: fx's step (the front-end's call, until the
  * passes move there), then the legacy and the scripted particles drawn.
+ * Exported for tests (scene_passes_test.ts).
  */
-function rDrawParticles() {
+export function rDrawFirstViewParticles(): void {
   const cl = rBound.rFrame;
   if (cl === null || rState.scene === null) return;
   const pools = threeScene.tables.particles;
