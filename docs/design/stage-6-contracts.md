@@ -78,7 +78,9 @@ culling and the head origin for the next frame's leaf, as `rSetupXRFrustum`
 A handle is a non-negative integer; `-1` is none. The backend never reuses a
 handle, so a late load for a freed one (an external image fetched after
 `modClearAll`) finds nothing and is dropped; tables that store handles are
-`Int32Array`s. Creating and disposing may allocate. Drawing does not, except on first use: a new entity `key`, or a new or
+`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`); until
+`createAliasMesh` takes the front-end's streams (PR 4), a pose's template is
+built the first time it is drawn, as before handles. Creating and disposing may allocate. Drawing does not, except on first use: a new entity `key`, or a new or
 resized render target.
 
 ```ts
