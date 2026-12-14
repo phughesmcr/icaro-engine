@@ -1,8 +1,11 @@
-// Phase 4A: the host takes Quake's parts from its GameModule (game.ts)
-// instead of importing them, and gives each to the engine code that uses it.
+// Phase 4A: the host takes Quake's parts from its GameModule (game.ts) and its
+// manifest (manifest.ts) instead of importing them, and gives each to the
+// engine code that uses it.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assert, assertEqual } from "../support/assert.ts";
+import { analyse } from "../../tools/layer_graph.js";
+import { reachableFrom } from "../support/import_graph.ts";
 const common = await import("../../src/console/print.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const { cmdState } = await import("../../src/console/cmd_state.ts");
@@ -15,6 +18,12 @@ const { hostInitCommands } = await import(
   "../../src/host/commands/register.ts"
 );
 const { quakeGame } = await import("../../src/games/quake/game.ts");
+const { quakeManifest } = await import("../../src/games/quake/manifest.ts");
+const { icaroGame } = await import("../../src/games/icaro/game.ts");
+const { icaroManifest } = await import("../../src/games/icaro/manifest.ts");
+const { srcClient, srcCommand } = await import(
+  "../../src/console/cmd_state.ts"
+);
 const { quakeClientGame } = await import("../../src/games/quake/client.ts");
 const { PROGHEADER_CRC } = await import("../../src/vm/progdefs.ts");
 const { defaultCfg } = await import("../../src/games/quake/default_cfg.ts");
@@ -22,12 +31,14 @@ const room_rules = await import("../../src/games/shared/room_rules.ts");
 
 common.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();
-cmd.cmdInit(quakeGame.defaultCfg);
+cmd.cmdInit(quakeGame.manifest.defaultCfg);
 zone.memoryInit();
 
 Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () => {
-  assertEqual(quakeGame.name, "quake", "name");
-  assertEqual(quakeGame.defaultCfg, defaultCfg, "defaultCfg");
+  assertEqual(quakeGame.manifest, quakeManifest, "manifest");
+  assertEqual(icaroGame.manifest, icaroManifest, "Icaro's manifest");
+  assertEqual(quakeManifest.name, "quake", "name");
+  assertEqual(quakeManifest.defaultCfg, defaultCfg, "defaultCfg");
   assertEqual(quakeGame.progs.headerCrc, PROGHEADER_CRC, "headerCrc");
   const rules = quakeGame.roomRules;
   if (rules === null) throw new Error("roomRules is null");
@@ -74,15 +85,13 @@ Deno.test("quakeGame and quakeClientGame name the files id's C names", () => {
 
 Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", () => {
   let calls = 0;
-  const game = {
-    ...quakeGame,
-    initCommands() {
-      calls++;
-      quakeGame.initCommands();
-    },
-  };
+  const game = { ...quakeGame, commands: { give: () => calls++ } };
   hostInitCommands(game);
-  assertEqual(calls, 1, "initCommands calls");
+  const give = cmdState.cmdFunctions.get("give").fn;
+  give({ source: srcCommand }); // the console's is forwarded
+  assertEqual(calls, 0, "the server half runs for the console");
+  give({ source: srcClient });
+  assertEqual(calls, 1, "the server half runs for a client");
 
   // cmdFunctions is in registration order: give sits between version and ping
   const names = [...cmdState.cmdFunctions.keys()];
@@ -113,4 +122,52 @@ Deno.test("PR_Init installs the game's progs profile", () => {
   } finally {
     Object.assign(prProfile, saved);
   }
+});
+
+/**
+ * The server-only files in the graph of a test entry whose source is text:
+ * src/server/ and the games' server halves, each with its import chain.
+ */
+function serverChains(graph, text) {
+  const seen = reachableFrom(graph, "tests/game-api/manifest_entry.ts", text);
+  return [...seen.keys()].filter((f) =>
+    f.startsWith("src/server/") || /^src\/games\/[^/]+\/game\.ts$/.test(f) ||
+    f === "src/games/registry.ts"
+  ).sort().map((file) => {
+    const chain = [];
+    for (let f = file; f !== null; f = seen.get(f)) chain.unshift(f);
+    return chain.join(" -> ");
+  });
+}
+
+Deno.test("each game's manifest loads nothing of the server (stage 4 PR 12b)", () => {
+  const graph = analyse();
+  const entry = 'import "../../src/games/quake/manifest.ts";\n' +
+    'import "../../src/games/icaro/manifest.ts";\n';
+  const seen = reachableFrom(graph, "tests/game-api/manifest_entry.ts", entry);
+  for (
+    const f of [
+      "src/games/quake/default_cfg.ts",
+      "src/games/shared/protocol.ts",
+    ]
+  ) {
+    assert(seen.has(f), "the walk misses " + f);
+  }
+  const bad = serverChains(graph, entry);
+  assertEqual(
+    bad.length,
+    0,
+    "server files a manifest reaches:\n" + bad.join("\n"),
+  );
+
+  // the control: host/abort.ts drops the server's clients, so a manifest that
+  // imported it would load src/server/
+  const found = serverChains(
+    graph,
+    entry + 'import "../../src/host/abort.ts";\n',
+  );
+  assert(
+    found.some((c) => c.includes("src/host/abort.ts -> src/server/")),
+    "an injected server import went unnoticed: " + JSON.stringify(found),
+  );
 });

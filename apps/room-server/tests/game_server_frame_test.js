@@ -41,7 +41,7 @@ async function pausedRoom() {
   serverState.game = icaroGame;
   memoryInit();
   cbufInit();
-  cmdInit(icaroGame.defaultCfg);
+  cmdInit(icaroGame.manifest.defaultCfg);
   hostInitCommands(icaroGame);
   modSetLoadClientAssets(false);
   svs.maxclients = 2;

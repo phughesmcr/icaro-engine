@@ -487,7 +487,7 @@ async function Host_Init_Server() {
   // Initialize subsystems in order (from host.ts)
   memoryInit();
   cbufInit();
-  cmdInit(game.defaultCfg);
+  cmdInit(game.manifest.defaultCfg);
   hostInitCommands(game); // Register prespawn, spawn, begin commands
 
   // Dedicated: no ClientHost (client_port.ts) is installed, so hostMapF

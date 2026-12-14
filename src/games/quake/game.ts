@@ -1,24 +1,17 @@
 // Origin: Icaro; WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
-// Quake's GameModule (src/game-api/game_module.ts): what the engine gets from
-// Quake. It is Quake's row in src/games/registry.ts, from which the entry points
-// pass it to the host. In C, these were linked in;
-// docs/design/engine-interfaces.md 2.7.
+// Quake's GameModule (src/game-api/game_module.ts): the server half of what the
+// engine gets from Quake, which only a realm with a server loads. It is Quake's
+// row in src/games/registry.ts, from which the entry points pass it to the host.
+// In C, these were linked in; docs/design/engine-interfaces.md 2.7. What every
+// realm loads, the page too, is manifest.ts.
 //
-// hostGiveF and hostGiveArmor are ported from WinQuake/host_cmd.c (with
+// svGiveF and hostGiveArmor are ported from WinQuake/host_cmd.c (with
 // QuakeSpasm's armour and hipnotic/rogue cases): give writes Quake's item
-// bits, which stay in the game, so the game registers it.
+// bits, which stay in the game, so the game has it (manifest.ts names it).
 
-import { CLIENT_OK } from "../../platform/trust.ts";
 import { quakeAssets } from "./assets.ts";
-import {
-  cmdAddCommand,
-  cmdArgv,
-  cmdForwardToServer,
-} from "../../console/cmd.ts";
-import {
-  type CmdExecutionContext,
-  srcCommand,
-} from "../../console/cmd_state.ts";
+import { cmdArgv } from "../../console/cmd.ts";
+import type { CmdExecutionContext } from "../../console/cmd_state.ts";
 import { quakeArgsState } from "./content.ts";
 import { edFindFieldOffset } from "../../vm/edict.ts";
 import {
@@ -47,8 +40,7 @@ import {
   prInitBuiltins,
   prInitProgsBuiltins,
 } from "../../server/builtins/server_builtins.ts";
-import { defaultCfg } from "./default_cfg.ts";
-import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
+import { quakeManifest } from "./manifest.ts";
 import {
   roomApplyExitRules,
   roomApplyGameOptions,
@@ -59,8 +51,7 @@ import type { GameModule } from "../../game-api/game_module.ts";
 import { svUser } from "../../server/state.ts";
 
 export const quakeGame: GameModule = {
-  name: "quake",
-  protocolId: ICARO_GAME_QUAKE,
+  manifest: quakeManifest,
   progs: {
     headerCrc: PROGHEADER_CRC,
     initBuiltins: prInitBuiltins,
@@ -68,25 +59,13 @@ export const quakeGame: GameModule = {
     checkextensionCvar: pr_checkextension,
   },
   assets: quakeAssets,
-  defaultCfg,
   roomRules: {
     applyGameOptions: roomApplyGameOptions,
     exitRuleValues: roomExitRuleValues,
     applyExitRules: roomApplyExitRules,
   },
-  initCommands() {
-    cmdAddCommand("give", hostGiveF, CLIENT_OK);
-  },
+  commands: { give: svGiveF },
 };
-
-/** give's page half: forwards it. */
-function hostGiveF(ctx: CmdExecutionContext) {
-  if (ctx.source === srcCommand) {
-    cmdForwardToServer();
-    return;
-  }
-  svGiveF(ctx);
-}
 
 /** @see WinQuake/host_cmd.c Host_Give_f */
 function svGiveF(ctx: CmdExecutionContext) {

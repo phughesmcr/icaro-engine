@@ -7,7 +7,10 @@ import { cvarFindVar, cvarRegisterVariable } from "../../console/cvar.ts";
 import { cmdAddCommand } from "../../console/cmd.ts";
 import { modPrint } from "../../sim/model/load.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
-import { svInitCommands } from "../../server/commands/register.ts";
+import {
+  svAddGameCommands,
+  svInitCommands,
+} from "../../server/commands/register.ts";
 import { hostSayF, hostSayTeamF, hostTellF } from "./chat.ts";
 import {
   hostColorF,
@@ -51,7 +54,7 @@ import {
 
 /**
  * Registers the host's commands, the server's (svInitCommands) and the game's
- * (GameModule.initCommands) where host_cmd.c registered give.
+ * (svAddGameCommands) where host_cmd.c registered give.
  * @see WinQuake/host_cmd.c Host_InitCommands
  */
 export function hostInitCommands(game: GameModule): void {
@@ -95,7 +98,7 @@ export function hostInitCommands(game: GameModule): void {
   cmdAddCommand("randmap", hostRandmapF);
   cmdAddCommand("path", comPathF);
   cmdAddCommand("version", hostVersionF);
-  game.initCommands(); // the game's commands: Quake's give
+  svAddGameCommands(game); // the game's commands: Quake's give
   cmdAddCommand("ping", hostPingF, CLIENT_OK);
   cmdAddCommand("kick", hostKickF, CLIENT_OK);
   cmdAddCommand("save", hostSavegameF);

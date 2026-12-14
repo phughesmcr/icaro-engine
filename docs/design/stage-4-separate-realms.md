@@ -126,6 +126,19 @@ chooses among manifests, from `-game`'s `icaro-module.txt` as now. CSQC has its
 own builtins, so the page should need no more of `progs` than the
 `pr_checkextension` cvar [inferred]; PR 12b confirms it.
 
+As built (PR 12b's split): the page needs none of `progs`. Only `server/`
+(`world`, `physics`, `builtins/particles`) reads `pr_checkextension`, and only
+`prInit` reads the header CRC, so both stay in the server module's `progs`
+rather than the manifest. The manifest's half of the commands is their names
+(`GameManifest.commands`, Quake's `give`); both registrars add each one at
+`give`'s old place with `svAddGameCommands`, which forwards the console's and
+runs the server module's handler (`GameModule.commands`) for a client's, as
+before. Registration order is unchanged in every realm. The page and the
+headless host still take the server module until PR 11, so
+`client_registry.ts` keeps pairing each client half with it; it stops
+importing `registry.ts` with `registerGame` (stage 6 item 7), where compose
+pairs the halves.
+
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
 12b that member is two: `manifest`, and `server`, null on the page as `client`

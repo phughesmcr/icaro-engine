@@ -434,7 +434,7 @@ export async function engineStart(
     const started = await serverWorkerStart({
       baseURL: location.href,
       argv: parms.argv,
-      game: game.name,
+      game: game.manifest.name,
       mounts,
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),

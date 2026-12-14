@@ -92,8 +92,12 @@ const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const CRC = 0x5eb0;
 
 const stubGame = {
-  name: "stub",
-  protocolId: "stub",
+  manifest: {
+    name: "stub",
+    protocolId: "stub",
+    defaultCfg: null,
+    commands: [],
+  },
   progs: {
     headerCrc: CRC,
     initBuiltins: prInitBuiltins,
@@ -101,9 +105,8 @@ const stubGame = {
     checkextensionCvar: null,
   },
   assets: { playerModel: null, landSound: null, splashSound: null },
-  defaultCfg: null,
   roomRules: null,
-  initCommands() {},
+  commands: {},
 };
 
 // The progs' globals, after GlobalVars's last
@@ -362,7 +365,7 @@ try {
   serverState.game = stubGame;
   memoryInit();
   cbufInit();
-  cmdInit(stubGame.defaultCfg);
+  cmdInit(stubGame.manifest.defaultCfg);
   hostInitCommands(stubGame);
   modSetLoadClientAssets(false);
   svs.maxclients = 1;

@@ -61,7 +61,7 @@ console.log = () => {};
 
 await bench_mount(args, () => {
   wireServerPorts(noClientPorts);
-  cmdInit(quakeGame.defaultCfg);
+  cmdInit(quakeGame.manifest.defaultCfg);
   hostInitCommands(quakeGame);
   prInit(quakeGame.progs);
   modInit();

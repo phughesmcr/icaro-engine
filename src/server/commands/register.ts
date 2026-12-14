@@ -96,9 +96,27 @@ export function svInitClientCommands(game: GameModule): void {
   cmdAddCommand("fly", fromClient(svFlyF), CLIENT_OK);
   cmdAddCommand("noclip", fromClient(svNoclipF), CLIENT_OK);
   cmdAddCommand("setpos", fromClient(svSetPosF), CLIENT_OK);
-  game.initCommands(); // the game's commands: Quake's give
+  svAddGameCommands(game); // the game's commands: Quake's give
   cmdAddCommand("ping", fromClient(svPingF), CLIENT_OK);
   cmdAddCommand("kick", svKickCmdF, CLIENT_OK);
+}
+
+/**
+ * Registers the game's commands (GameManifest.commands, Quake's give) with
+ * their server halves (GameModule.commands), where Host_InitCommands
+ * registered give: from the console they are forwarded, from a client they
+ * run. Both registrars call it: the page's (hostInitCommands) while it runs a
+ * server, and this realm's (svInitClientCommands).
+ */
+export function svAddGameCommands(game: GameModule): void {
+  for (const name of game.manifest.commands) {
+    if (!Object.hasOwn(game.commands, name)) {
+      throw new Error(
+        game.manifest.name + ": no server half for its command " + name,
+      );
+    }
+    cmdAddCommand(name, fromClient(game.commands[name]), CLIENT_OK);
+  }
 }
 
 /**
