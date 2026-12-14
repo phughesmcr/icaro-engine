@@ -31,27 +31,13 @@ function withFlag(value, fn) {
 }
 
 Deno.test("host_serverworker decides, and ?serverworker= overrides it", () => {
-  const none = { url: null, agent: false };
   withFlag("0", () => {
-    assertEqual(serverWorkerWanted(none).use, false, "off");
-    assertEqual(serverWorkerWanted({ ...none, url: true }).use, true, "?=1");
+    assertEqual(serverWorkerWanted(null), false, "off");
+    assertEqual(serverWorkerWanted(true), true, "?=1");
   });
   withFlag("1", () => {
-    assertEqual(serverWorkerWanted(none).use, true, "on");
-    assertEqual(serverWorkerWanted({ ...none, url: false }).use, false, "?=0");
-    assertEqual(serverWorkerWanted(none).why, null, "nothing to say");
-  });
-});
-
-Deno.test("the agent API keeps the server on the page, saying why", () => {
-  withFlag("1", () => {
-    const agent = serverWorkerWanted({ url: null, agent: true });
-    assertEqual(agent.use, false, "agent");
-    assertEqual(agent.why !== null, true, "agent says why");
-  });
-  withFlag("0", () => {
-    const off = serverWorkerWanted({ url: null, agent: true });
-    assertEqual(off.why, null, "not asked for, nothing to say");
+    assertEqual(serverWorkerWanted(null), true, "on");
+    assertEqual(serverWorkerWanted(false), false, "?=0");
   });
 });
 

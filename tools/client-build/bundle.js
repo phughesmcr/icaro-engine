@@ -153,6 +153,7 @@ export const CLIENT_WORKER_ASSETS = Object.freeze([
   "waterfx_worklet",
   "stream_worklet",
   "server_worker",
+  "server_worker_entry", // the same with the agent's probes (?agent)
 ]);
 
 /**

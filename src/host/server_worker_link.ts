@@ -65,29 +65,12 @@ import {
  */
 export const host_serverworker = new Cvar("host_serverworker", "1", true);
 
-/** What else decides whether a page load runs the server in a Worker. */
-interface ServerWorkerChoice {
-  /** ?serverworker=, which overrides host_serverworker for the load */
-  readonly url: boolean | null;
-  /** ?agent=: the agent API steps the server on the page */
-  readonly agent: boolean;
-}
-
 /**
- * Whether this load runs the server in a Worker and, when it was asked for
- * but the agent rules it out, why (for the console).
+ * Whether this load runs the server in a Worker: ?serverworker=, else
+ * host_serverworker.
  */
-export function serverWorkerWanted(
-  choice: ServerWorkerChoice,
-): { readonly use: boolean; readonly why: string | null } {
-  const asked = choice.url !== null ?
-    choice.url :
-    host_serverworker.value !== 0;
-  if (asked === false) return { use: false, why: null };
-  if (choice.agent === true) {
-    return { use: false, why: "the agent API runs the server on the page" };
-  }
-  return { use: true, why: null };
+export function serverWorkerWanted(url: boolean | null): boolean {
+  return url !== null ? url : host_serverworker.value !== 0;
 }
 
 /** What the page mounted, for the Worker to mount the same. */
@@ -154,18 +137,16 @@ const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
  */
 export async function serverWorkerStart(
   mounted: ServerWorkerMounts,
-  entry?: URL,
+  create?: () => Worker,
 ): Promise<ServerWorker | string> {
   let worker: Worker;
   try {
-    // The literal URL is what the builds find; `entry` is a harness's own,
-    // which imports server_worker.ts and adds its probes
-    worker = entry === undefined ?
-      new Worker(
-        new URL("../../apps/web/src/server_worker.ts", import.meta.url),
-        { type: "module" },
-      ) :
-      new Worker(entry, { type: "module" });
+    // The literal URL is what the builds find; `create` is a harness's own,
+    // whose entry imports server_worker.ts and adds its probes
+    worker = create !== undefined ? create() : new Worker(
+      new URL("../../apps/web/src/server_worker.ts", import.meta.url),
+      { type: "module" },
+    );
   } catch (e) {
     return errorText(e);
   }

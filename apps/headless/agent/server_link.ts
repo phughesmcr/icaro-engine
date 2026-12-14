@@ -35,7 +35,8 @@ export function agentServerWorker(): AgentServerWorker | null {
 
 /** Whether this game runs its own server, so server truth can be read */
 export function agentServerActive(): boolean {
-  return localServer().active;
+  // a Worker no one linked has no truth to give (icaro without ?agent)
+  return worker === null ? sv.active === true : localServer().active;
 }
 
 /** With a Worker, reads the server's edicts again */

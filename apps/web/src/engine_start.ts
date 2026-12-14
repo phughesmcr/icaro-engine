@@ -113,6 +113,7 @@ import {
   agentMenuSelect,
   agentMode,
   agentNewGame,
+  agentServerLink,
   agentObserve,
   agentRLObserve,
   agentRLSpec,
@@ -159,6 +160,17 @@ interface EngineStartArgs {
   id1dir: string;
   /** the engine's command line */
   argv: string[];
+}
+
+/**
+ * ?agent's server Worker: server_worker.ts with the agent's probes. The
+ * literal URL is what the builds find.
+ */
+function agentServerWorkerCreate(): Worker {
+  return new Worker(
+    new URL("../../headless/agent/server_worker_entry.ts", import.meta.url),
+    { type: "module" },
+  );
 }
 
 /** The renderer, which vidInit has made by the time anything asks. */
@@ -420,12 +432,8 @@ export async function engineStart(
   // The console prints only from hostInit on, so why the server stays on
   // the page waits for it
   let serverWorker: ServerWorker | null = null;
-  const wanted = serverWorkerWanted({
-    url: urlCfg.serverWorker,
-    agent: urlCfg.agent !== null,
-  });
-  let serverWorkerNote = wanted.why;
-  if (wanted.use === true) {
+  let serverWorkerNote: string | null = null;
+  if (serverWorkerWanted(urlCfg.serverWorker)) {
     const mounts: SWMount[] = [
       { kind: "engine", url: COM_ENGINE_PAK_URL },
       { kind: "sequence", url: id1dir + "/pak0.pak" },
@@ -439,13 +447,15 @@ export async function engineStart(
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),
       looseDirs,
-    });
+    }, urlCfg.agent === null ? undefined : agentServerWorkerCreate);
     if (typeof started === "string") {
       serverWorkerNote = "its Worker didn't start (" + started + ")";
       sysPrintf("Server Worker didn't start: %s\n", started);
     } else {
       serverWorker = started;
       serverWorker.install();
+      // the harness steps and probes it (?agent)
+      if (urlCfg.agent !== null) agentServerLink(serverWorker);
     }
   }
 

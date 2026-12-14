@@ -34,8 +34,9 @@ a config saved while the default was 0 lists `host_serverworker "0"`, as a
 config lists every archived cvar, and keeps that browser on the page from its
 second load on, until `host_serverworker 1`),
 and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
-the load and survives a `game` switch. `?agent=` keeps the server on the
-page, saying so on the console. `tools/dev`'s browser backend opens its pages with
+the load and survives a `game` switch. `?agent=` starts the agent's own Worker
+entry (`apps/headless/agent/server_worker_entry.ts`), which the harness steps
+and probes. `tools/dev`'s browser backend opens its pages with
 `?serverworker=0`, and a dev write in Worker mode is refused with that hint. `headless_init`'s `server_worker` option starts the same Worker
 from Deno, for `apps/web/tests/server_worker_test.js`.
 
@@ -198,9 +199,10 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `sv.active` is false (its `truth` paths), so `observe`, `cmd`, `goto`,
   `new_game` and `screen_rgba`, which `deno task smoke` and the browser
   check use, work in Worker mode. `icaro.cmd` waits for the Worker's `print`
-  of a forwarded command before it returns. `truth` observations, the state
-  hash and lockstep need the in-thread server: `?agent` picks it, and
-  `?serverworker=0` for the dev functions.
+  of a forwarded command before it returns. With `?agent`, `truth`
+  observations, the state hash and lockstep work there too
+  ([stage 4](stage-4-separate-realms.md#lockstep-probes-and-the-agent-harness));
+  the dev functions need `?serverworker=0`.
 - **Room messages**: `hostHiddenTellJoiners` writes `svc_print` into the
   clients' buffers; in Worker mode the page posts a `tell`, which the Worker
   writes.

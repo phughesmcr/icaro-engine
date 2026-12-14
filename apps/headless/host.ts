@@ -442,6 +442,7 @@ export async function headlessInit(
       url: pak,
     }];
     for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
+    const entry = opts.serverWorkerEntry;
     const serverWorker = await serverWorkerStart({
       baseURL: "",
       argv,
@@ -450,7 +451,7 @@ export async function headlessInit(
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),
       looseDirs,
-    }, opts.serverWorkerEntry);
+    }, entry && (() => new Worker(entry, { type: "module" })));
     if (typeof serverWorker === "string") {
       throw new Error(
         "headless_init: the server Worker didn't start: " + serverWorker,
