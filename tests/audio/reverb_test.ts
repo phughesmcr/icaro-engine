@@ -4,7 +4,7 @@
 
 import { assert, assertEqual, assertJson } from "../support/assert.ts";
 import { withSound } from "../support/fake_audio.ts";
-import { sOutputNodes } from "../../src/audio/output.ts";
+import { webAudioNodes } from "../../src/platform/browser/audio/web_audio_device.ts";
 import {
   REVERB_FLOATS,
   REVERB_MAX_SECONDS,
@@ -107,7 +107,7 @@ Deno.test("a slot out of range is refused and a setup changes what is heard", ()
 
 Deno.test("the slot a program picks fades in beside the master gain", () => {
   withSound((ctx) => {
-    const master = sOutputNodes().masterGain;
+    const master = webAudioNodes().masterGain;
     // nothing is set up for slot 7, and 0 is none
     sReverbSelect(0);
     sReverbSelect(7);

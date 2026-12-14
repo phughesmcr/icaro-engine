@@ -4,6 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
+import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
 const cmd = await import("../../../../src/console/cmd.ts");
 const { audioPort } = await import(
   "../../../../src/platform/ports/audio_port.ts"
@@ -470,6 +471,7 @@ async function withMusic(files, fn) {
 
   try {
     cd_audio.cdAudioSetMusicExtensions(ALL);
+    snd_dma.sSetOutput(webAudioOutput);
     snd_dma.sInit();
     cd_audio.cdAudioInit();
     pak.comSetLooseFileBasePaths(["g/mod/", "g/id1/"]);

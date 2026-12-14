@@ -30,12 +30,52 @@ import {
   clDisconnect,
   clSignonReply,
 } from "../../../src/client/connection.ts";
+import { sOutputDevice } from "../../../src/audio/output.ts";
+
+// Counts every audio context made, under each name the browser code could
+// reach: on globalThis, and on the window headlessInit fakes (planted as it is
+// set, so the host's own window is kept)
+const audioContextsMade = [];
+function countingContext(name) {
+  return class {
+    constructor() {
+      audioContextsMade.push(name);
+    }
+  };
+}
+for (
+  const name of ["AudioContext", "webkitAudioContext", "OfflineAudioContext"]
+) {
+  globalThis[name] = countingContext(name);
+}
+let fakeWindow;
+Object.defineProperty(globalThis, "window", {
+  configurable: true,
+  get: () => fakeWindow,
+  set: (w) => {
+    w.AudioContext = countingContext("window.AudioContext");
+    w.webkitAudioContext = countingContext("window.webkitAudioContext");
+    fakeWindow = w;
+  },
+});
 
 // hostInit runs once per process, so every test shares this host and they
 // run in order
 await TD_WithBasePak((pak) =>
   headlessInit(fixedGame("quake"), { pak, menuPorts: null })
 );
+
+Deno.test("headless: a start makes no AudioContext and leaves sound off", async () => {
+  // a map's sounds precache and play through the same calls as in a browser
+  await headlessMap(GD_BASE_MAPS.hub);
+  stepFrames(10);
+  assert(fakeWindow !== undefined, "the host's window has the counters");
+  assert(
+    audioContextsMade.length === 0,
+    `audio contexts made: ${audioContextsMade.join(", ")}`,
+  );
+  assert(sOutputDevice() === null, "no sound device");
+});
 
 function stepFrames(count) {
   let ran = 0;

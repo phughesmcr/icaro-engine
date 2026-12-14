@@ -89,6 +89,8 @@ let audioOutput: AudioOutput | null = null;
 
 /** Null unless sound has started: C's sound_started */
 let device: AudioDevice | null = null;
+/** The volume last given the device's master gain */
+let deviceGain = 0;
 
 /**
  * Installs the host's sound output (and its decoder), or null for none.
@@ -213,6 +215,7 @@ export function sInit(): void {
 
   try {
     const d = audioOutput.open(MAX_CHANNELS, volume.value);
+    deviceGain = volume.value;
     // started while the page is hidden: stay blocked (sBlockSound)
     if (soundState.sndBlocked > 0) d.block();
 
@@ -367,6 +370,12 @@ export function sUpdateLevels(): void {
   if (device === null) {
     sClearFilteredLevels();
     return;
+  }
+  // The device divides the volume back out (and reads 0 at volume 0), so it
+  // needs a change now, not at the next sUpdate
+  if (volume.value !== deviceGain) {
+    device.setMasterGain(volume.value);
+    deviceGain = volume.value;
   }
   device.readLevels(levels);
   sndLoFreqLevel = levels[0];
@@ -744,6 +753,7 @@ export function sUpdate(
 
   // Update master volume smoothly to avoid zipper noise
   device.setMasterGain(volume.value);
+  deviceGain = volume.value;
 
   let combine: Channel | null = null;
   // nothing below adds or clears channels (sStaticSound, sStopAllSounds)

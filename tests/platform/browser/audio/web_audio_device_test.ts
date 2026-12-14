@@ -1,0 +1,102 @@
+// web_audio_device.ts: the AudioDevice on Web Audio, driven directly through
+// the port with a fake context.
+// @ts-nocheck: fakes of the DOM's audio types
+
+import { assert, assertEqual } from "../../../support/assert.ts";
+import { FakeAudioContext } from "../../../support/fake_audio.ts";
+import {
+  webAudioNodes,
+  webAudioOutput,
+} from "../../../../src/platform/browser/audio/web_audio_device.ts";
+
+function withDevice(fn) {
+  const hadWindow = "window" in globalThis;
+  const oldWindow = globalThis.window;
+  const ctx = new FakeAudioContext();
+  globalThis.window = {
+    AudioContext: function () {
+      return ctx;
+    },
+  };
+  const device = webAudioOutput.open(4, 0.5);
+  try {
+    return fn(device, ctx);
+  } finally {
+    device.dispose();
+    if (hadWindow) globalThis.window = oldWindow;
+    else delete globalThis.window;
+  }
+}
+
+const clip = { samples: new Float32Array(100), rate: 11025, loopStart: -1 };
+
+Deno.test("a voice plays a clip at its gains and is ended when the clip runs out", () => {
+  withDevice((device, ctx) => {
+    assertEqual(device.voices.length, 4, "a voice each");
+    assertEqual(webAudioNodes().context, ctx, "the nodes are shared");
+    const voice = device.voices[2];
+    assert(voice.ended, "nothing plays yet");
+    voice.setGain(0.25, 0.75);
+    voice.play(clip, 10);
+    assert(!voice.ended, "playing");
+    assertEqual(ctx.playing.length, 1, "one source");
+    const { left, right } = ctx.playing[0].ears;
+    assertEqual(left, 0.25, "left ear");
+    assertEqual(right, 0.75, "right ear");
+
+    ctx.sources[0].end();
+    assert(voice.ended, "ran out");
+
+    // a second play shares the clip's buffer; a stopped source's late ended
+    // event leaves the new one alone
+    voice.play(clip, 0);
+    voice.stop();
+    voice.play(clip, 0);
+    ctx.sources[1].end();
+    assert(!voice.ended, "the third still plays");
+    assertEqual(ctx.sources[1].buffer, ctx.sources[2].buffer, "one buffer");
+  });
+  assertEqual(webAudioNodes(), null, "disposed");
+});
+
+Deno.test("a voice starts nothing until the context runs, and a release drops the buffer", () => {
+  withDevice((device, ctx) => {
+    ctx.state = "suspended";
+    assert(!device.running, "not running");
+    device.voices[0].play(clip, 0);
+    assert(device.voices[0].ended, "no start while suspended");
+    ctx.state = "running";
+    device.voices[0].play(clip, 0);
+    const first = ctx.sources.at(-1).buffer;
+    device.release(clip);
+    device.voices[1].play(clip, 0);
+    assert(ctx.sources.at(-1).buffer !== first, "made again after release");
+  });
+});
+
+Deno.test("decode reads every channel at the asked rate", async () => {
+  const old = globalThis.OfflineAudioContext;
+  const made = [];
+  globalThis.OfflineAudioContext = class {
+    constructor(channels, length, rate) {
+      made.push(rate);
+    }
+    decodeAudioData(buffer) {
+      assertEqual(buffer.byteLength, 3, "a copy of the file");
+      return Promise.resolve({
+        numberOfChannels: 2,
+        getChannelData: (c) => new Float32Array([c, c]),
+      });
+    }
+  };
+  try {
+    const file = new Uint8Array([1, 2, 3]);
+    const out = await webAudioOutput.decode(file, 11025);
+    assertEqual(made.join(), "11025", "an offline context at the rate");
+    assertEqual(out.length, 2, "both channels");
+    assertEqual(out[1][0], 1, "in order");
+    assertEqual(file.byteLength, 3, "the file is not detached");
+  } finally {
+    globalThis.OfflineAudioContext = old;
+  }
+});

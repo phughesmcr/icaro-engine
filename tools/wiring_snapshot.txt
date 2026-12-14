@@ -205,7 +205,6 @@ audioPort.getLooseFileBasePaths: fs/game_files#comGetLooseFileBasePaths
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: audio/channels#bgmvolume
-audioPort.getAudioContext: inline eb80ccda
 audioPort.setSoundCallbacks: audio/output#sSetCallbacks
 audioPort.updateLevels: audio/output#sUpdateLevels
 audioPort.getHiFreqLevel: audio/output#sGetHiFreqLevel
@@ -478,7 +477,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
@@ -722,7 +720,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
@@ -966,7 +963,6 @@ audioPort.getLooseFileBasePaths: fs/game_files#comGetLooseFileBasePaths
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: audio/channels#bgmvolume
-audioPort.getAudioContext: inline eb80ccda
 audioPort.setSoundCallbacks: audio/output#sSetCallbacks
 audioPort.updateLevels: audio/output#sUpdateLevels
 audioPort.getHiFreqLevel: audio/output#sGetHiFreqLevel
@@ -1210,7 +1206,6 @@ audioPort.getLooseFileBasePaths: fs/game_files#comGetLooseFileBasePaths
 audioPort.gameDirPakFile: fs/game_files#comGameDirPakFile
 audioPort.gameDirHasLoose: fs/game_files#comGameDirHasLoose
 audioPort.bgmvolume: audio/channels#bgmvolume
-audioPort.getAudioContext: inline eb80ccda
 audioPort.setSoundCallbacks: audio/output#sSetCallbacks
 audioPort.updateLevels: audio/output#sUpdateLevels
 audioPort.getHiFreqLevel: audio/output#sGetHiFreqLevel
@@ -1454,7 +1449,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: default
 audioPort.gameDirHasLoose: default
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
@@ -1694,7 +1688,6 @@ audioPort.getLooseFileBasePaths: default
 audioPort.gameDirPakFile: default
 audioPort.gameDirHasLoose: default
 audioPort.bgmvolume: default
-audioPort.getAudioContext: default
 audioPort.setSoundCallbacks: default
 audioPort.updateLevels: default
 audioPort.getHiFreqLevel: default
