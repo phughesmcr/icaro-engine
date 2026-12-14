@@ -100,7 +100,7 @@ export function nqFriction(
  * movement.
  * @see Quakespasm-Spiked Quake/pmove.c PM_AirAccelerate
  */
-function capAcceleratedSpeed(
+export function capAcceleratedSpeed(
   velocity: Float32Array,
   oldx: number,
   oldy: number,

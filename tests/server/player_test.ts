@@ -1162,7 +1162,7 @@ Deno.test("SV_RunClients drops a client whose connection fails through playerDep
 
 /**
  * Stage 5 PR 6's exact match: the server's moves (svReadClientMove) and the
- * client's prediction of them (cl_nqpmove 0, the QW arm the driver shares)
+ * client's prediction of them (playerMove, which the driver shares)
  * leave the same float origin after every move, from the same start
  */
 async function exactMatch(address, msec) {
@@ -1171,11 +1171,9 @@ async function exactMatch(address, msec) {
   await onStartMap(address, (sc, queue, m) => {
     const ent = sc.edict;
     const oldWorld = cl.worldmodel;
-    const oldNQ = client.cl_nqpmove.value;
     const frametime = hostTiming.hostFrametime;
     try {
       cl.worldmodel = m.sv.worldmodel;
-      client.cl_nqpmove.value = 0;
       hostTiming.hostFrametime = msec * 0.001;
       let from = new client.PlayerState();
       from.origin.set(ent.v.origin);
@@ -1203,7 +1201,6 @@ async function exactMatch(address, msec) {
       }
     } finally {
       cl.worldmodel = oldWorld;
-      client.cl_nqpmove.value = oldNQ;
       hostTiming.hostFrametime = frametime;
     }
   });

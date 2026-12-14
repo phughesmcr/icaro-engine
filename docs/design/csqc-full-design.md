@@ -804,8 +804,9 @@ number.
   programs only. `getinputstate(seq)` reads Icaro's own move history (the moves
   `clc_move` repeats, revision 5).
 - `runstandardplayerphysics(e)` (`PF_cs_pmove`): the builtin runs the client's
-  own prediction (`clPredictUsercmd`: NetQuake's player physics unless
-  `cl_nqpmove` is 0, then QuakeWorld's `pmove`) on the edict's origin,
+  own prediction (`clPredictUsercmd`: pmove's `playerMove` for `WALK`,
+  NetQuake's arms for `NOCLIP` and `FLY`, as the server runs them since stage
+  5 PR 6, which retired `cl_nqpmove`) on the edict's origin,
   velocity and `pmove_flags` with the current move, so a program's
   prediction matches the engine's own. Deviations from QSS's `PF_both_pmove`:
   the hull is the standard player's (the BSP hulls are fixed), and the
@@ -1251,7 +1252,7 @@ case in the data folder, so they need synthetic programs (Testing).
 | `addentity`                   | a temp entity per call                       | a stable `Entity` per edict                                | the renderer keeps state on the object                     |
 | `visedicts`                   | grows                                        | fixed capacity                                            | Golden Rule #4                                             |
 | Client edicts                 | `max_edicts` allocated at load               | grown in chunks                                           | memory on low-end devices                                  |
-| `runstandardplayerphysics`    | `PM_PlayerMove` with the hull of the entity's box | the client's prediction (`cl_nqpmove`) on the standard hull | the program's prediction matches the engine's; the hulls are fixed |
+| `runstandardplayerphysics`    | `PM_PlayerMove` with the hull of the entity's box | the client's prediction (`playerMove` for `WALK`) on the standard hull | the program's prediction matches the engine's; the hulls are fixed |
 | `InputEvent`                  | any key in game                              | never Escape, console or menu keys                        | a program must not trap the player                         |
 | `cmd` from the program        | sent as it is queued                         | held until signon ends (PR 2, Decision 1)                    | AD's `csqcping` must survive `spawn`                       |
 | Download                      | none (FTE downloads to `csprogsvers/`)       | FTE's, over the game connection, cached by hash in IndexedDB (PR 21) | no file system; the cache stays outside the search path |

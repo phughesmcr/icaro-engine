@@ -17,6 +17,7 @@ import {
 } from "../mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 import {
+  capAcceleratedSpeed,
   nqAccelerate,
   nqAirAccelerate,
   nqDropPunchAngle,
@@ -1435,8 +1436,19 @@ function pmAirAccelerate(
     accelspeed = addspeed;
   }
 
+  const oldx = pmove.velocity[0];
+  const oldy = pmove.velocity[1];
   for (let i = 0; i < 3; i++) {
     pmove.velocity[i] += accelspeed * wishdir[i];
+  }
+  // pm_bunnyspeedcap, as Quakespasm-Spiked caps QuakeWorld's air control
+  if (movevars.bunnyspeedcap > 0) {
+    capAcceleratedSpeed(
+      pmove.velocity,
+      oldx,
+      oldy,
+      movevars.maxspeed * movevars.bunnyspeedcap,
+    );
   }
 }
 

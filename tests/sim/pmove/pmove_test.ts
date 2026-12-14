@@ -6,7 +6,7 @@
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../support/assert.ts";
+import { assert, assertEqual, assertNear } from "../../support/assert.ts";
 import { FZ_BoundVec } from "../../support/fuzz.ts";
 import {
   CONTENTS_EMPTY,
@@ -683,4 +683,29 @@ Deno.test("the QW arm drags velocity at the start's water level when movevars.wa
   assertEqual(swim(0.8, 100, 0), swim(0, dragged, 0), "dragged first");
   assertEqual(swim(0.8, 100, 0) !== swim(0, 100, 0), true, "the drag shows");
   assertEqual(swim(0.8, 100, 1), swim(0, 100, 1), "not in a water jump");
+});
+
+Deno.test("pm_bunnyspeedcap stops air strafing from gaining speed on the QW arm, and keeps a faster velocity", () => {
+  // open space, no physents: air moves only
+  const air = (cap, vx) => {
+    const state = createPlayerMove();
+    state.cmd.msec = 20;
+    state.velocity.set([vx, 0, 0]);
+    state.cmd.forwardmove = 400;
+    const vars = createMovevars();
+    vars.bunnyspeedcap = cap;
+    for (let i = 0; i < 20; i++) {
+      // look across the velocity each move, as an air strafe turns
+      const v = state.velocity;
+      const yaw = Math.atan2(v[1], v[0]) * 180 / Math.PI + 90;
+      state.angles[1] = yaw;
+      state.cmd.angles[1] = yaw;
+      playerMove(state, vars);
+    }
+    return Math.hypot(state.velocity[0], state.velocity[1]);
+  };
+  assert(air(0, 320) > 330, "uncapped: strafing gains, " + air(0, 320));
+  assertNear(air(1, 320), 320, 1e-3, "capped at sv_maxspeed");
+  assert(air(1, 600) <= 600 + 1e-3, "a faster velocity isn't raised");
+  assert(air(1, 600) > 590, "nor cut: " + air(1, 600));
 });

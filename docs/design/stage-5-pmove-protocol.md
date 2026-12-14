@@ -540,8 +540,11 @@ wrong.
 - CSQC's `runstandardplayerphysics` then runs `playerMove` for `WALK`, which
   matches the server builtin. Update `docs/wiki/quakec.md` and
   `docs/design/csqc-full-design.md`, which name the cvar.
-- `tests/client/predict/prediction_nq_test.ts` keeps its `FLY` / `NOCLIP` cases;
-  its walk cases move to `playerMove`.
+- `tests/client/predict/prediction_nq_test.ts` had only walk cases. They
+  compared the client's NetQuake arm with `svWalkMove`, which prediction no
+  longer pairs, so the file went; its angle, split and countdown tests moved
+  to `prediction_test.ts`, and what walking lost is listed in
+  `docs/wiki/server.md`.
 
 ### Predicting QuakeC water drag
 

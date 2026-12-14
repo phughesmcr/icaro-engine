@@ -27,6 +27,7 @@ import {
   pmUnroundOrigin,
 } from "../../sim/pmove/pmove.ts";
 import type { PmUsercmd } from "../../sim/pmove/pmove.ts";
+import { nqDropPunchAngle } from "../../sim/nq_move.ts";
 import { moveSteps } from "../../sim/pmove/move_steps.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { cl, clEntities, cls } from "../session.ts";
@@ -1731,7 +1732,9 @@ function clPredictUsercmdStep(
     to.onladder = false;
     to.nqvalid = false;
     vectorCopy(from.movedir, to.movedir);
+    // the server's svClientThink still drops it on a pmove step
     vectorCopy(from.punchangle, to.punchangle);
+    nqDropPunchAngle(to.punchangle, msec * 0.001);
   }
 }
 

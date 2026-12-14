@@ -46,7 +46,6 @@ import {
 } from "../../../src/server/physics.ts";
 import {
   cl_nopred,
-  cl_nqpmove,
   cl_predict_players,
   clAckedSequences,
   clAcknowledgeCommand,
@@ -64,6 +63,7 @@ import {
   clPrederrors,
   clPredictMove,
   clPredictUsercmd,
+  clQuantizeAngle,
   clResetPrediction,
   clRotateMoves,
   clRunPlayerPhysics,
@@ -106,6 +106,9 @@ import {
 import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
 import { sv } from "../../../src/server/state.ts";
+import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg_read.ts";
+import { msgWriteAngle16 } from "../../../src/net/msg_write.ts";
+import { msgState } from "../../../src/net/msg_state.ts";
 
 await import("../../support/client_calls.ts");
 
@@ -1394,60 +1397,48 @@ Deno.test("both modes cut a 60 ms and a 120 ms move into the server's steps", ()
 
 Deno.test("QW prediction keeps jump held as pmove leaves it, so a jump held while falling jumps on landing", () => {
   withClient(() => {
-    const oldNQ = cl_nqpmove.value;
-    try {
-      cl_nqpmove.value = 0;
-      // 16 units above the floor, falling, jump held from the first command
-      let from = new PlayerState();
-      from.origin.set([START[0], START[1], START[2] + 16]);
-      from.waterlevel = -1;
-      let landed = false;
-      let rose = false;
-      for (let i = 0; i < 30; i++) {
-        const cmd = idleCmd();
-        cmd.msec = 20;
-        cmd.buttons = 2;
-        const to = new PlayerState();
-        // on the test world's floor, as prediction runs it (walk is 3)
-        clRunPlayerPhysics(from, to, cmd, 3, false);
-        if (landed && to.velocity[2] > 0) rose = true;
-        if (to.onground) landed = true;
-        from = to;
-      }
-      assert(landed, "the player lands");
-      assert(
-        rose,
-        "the held jump jumps once on the floor, as the server's FL_JUMPRELEASED does",
-      );
-    } finally {
-      cl_nqpmove.value = oldNQ;
+    // 16 units above the floor, falling, jump held from the first command
+    let from = new PlayerState();
+    from.origin.set([START[0], START[1], START[2] + 16]);
+    from.waterlevel = -1;
+    let landed = false;
+    let rose = false;
+    for (let i = 0; i < 30; i++) {
+      const cmd = idleCmd();
+      cmd.msec = 20;
+      cmd.buttons = 2;
+      const to = new PlayerState();
+      // on the test world's floor, as prediction runs it (walk is 3)
+      clRunPlayerPhysics(from, to, cmd, 3, false);
+      if (landed && to.velocity[2] > 0) rose = true;
+      if (to.onground) landed = true;
+      from = to;
     }
+    assert(landed, "the player lands");
+    assert(
+      rose,
+      "the held jump jumps once on the floor, as the server's FL_JUMPRELEASED does",
+    );
   });
 });
 
 Deno.test("QW prediction carries the teleporter lock it counted down", () => {
   withClient(() => {
-    const oldNQ = cl_nqpmove.value;
-    try {
-      cl_nqpmove.value = 0;
-      const from = new PlayerState();
-      from.origin.set(START);
-      from.onground = true;
-      from.waterlevel = -1;
-      from.teleporttime = 0.05;
-      const cmd = idleCmd();
-      cmd.msec = 20;
-      cmd.forwardmove = -400;
-      const to = new PlayerState();
-      clRunPlayerPhysics(from, to, cmd, 3, false);
-      assertEqual(to.velocity[0], 0, "locked");
-      assert(
-        Math.abs(to.teleporttime - 0.03) < 1e-6,
-        `left ${to.teleporttime}`,
-      );
-    } finally {
-      cl_nqpmove.value = oldNQ;
-    }
+    const from = new PlayerState();
+    from.origin.set(START);
+    from.onground = true;
+    from.waterlevel = -1;
+    from.teleporttime = 0.05;
+    const cmd = idleCmd();
+    cmd.msec = 20;
+    cmd.forwardmove = -400;
+    const to = new PlayerState();
+    clRunPlayerPhysics(from, to, cmd, 3, false);
+    assertEqual(to.velocity[0], 0, "locked");
+    assert(
+      Math.abs(to.teleporttime - 0.03) < 1e-6,
+      `left ${to.teleporttime}`,
+    );
   });
 });
 
@@ -2081,5 +2072,88 @@ Deno.test("the client takes the water drag to predict from _movevars argument 16
     assert(movevars.waterdrag === 0, "cleared");
   } finally {
     [sv_predict_waterdrag.value, movevars.waterdrag] = old;
+  }
+});
+
+// From prediction_nq_test.ts, whose NetQuake walk differentials stage 5 PR 6
+// retired: the server moves walking players by pmove
+
+/** An angle read back the way svReadClientMove does */
+function netAngle(f) {
+  const buf = {
+    maxsize: 4,
+    cursize: 0,
+    data: new Uint8Array(4),
+    allowoverflow: false,
+    overflowed: false,
+  };
+  const old = msgState.netMessage;
+  msgState.netMessage = buf;
+  try {
+    msgWriteAngle16(buf, f);
+    msgBeginReading();
+    return msgReadAngle16();
+  } finally {
+    msgState.netMessage = old;
+  }
+}
+
+/** A still command of msec */
+function stillCmd(msec) {
+  return {
+    msec,
+    angles: new Float32Array(3),
+    forwardmove: 0,
+    sidemove: 0,
+    upmove: 0,
+    buttons: 0,
+  };
+}
+
+Deno.test("CL_QuantizeAngle matches the MSG_WriteAngle16 / MSG_ReadAngle16 round trip", () => {
+  for (let f = -400; f <= 400; f += 0.37) {
+    assertNear(clQuantizeAngle(f), netAngle(f), 0, `angle ${f}`);
+  }
+});
+
+Deno.test("a split runs a 255 ms command as the server does, 4 steps of 63.75 ms, and keeps a fractional msec", () => {
+  const oldNumPhysent = pmove.numphysent;
+  try {
+    pmove.numphysent = 0; // open space: no collisions
+    const from = new PlayerState();
+    const to = new PlayerState();
+    from.velocity.set([100, 0, 0]);
+    const cmd = stillCmd(255);
+    clPredictUsercmd(from, to, cmd, false, false);
+    // 4 x 63.75 ms of free fall (QW's whole-msec halves ran 8 x 31 ms,
+    // 248 ms): x = 100 * 0.255; vz = -800 * 0.255
+    assertNear(to.origin[0], 100 * 0.255, 0.001, "distance covered");
+    assertNear(to.velocity[2], -800 * 0.255, 0.001, "gravity applied");
+    assertEqual(cmd.msec, 255, "command msec unmodified");
+
+    from.origin.set([0, 0, 1000]);
+    clPredictUsercmd(from, to, stillCmd(250.5), false, false);
+    assertNear(to.origin[0], 100 * 0.2505, 0.001, "fractional distance");
+  } finally {
+    pmove.numphysent = oldNumPhysent;
+  }
+});
+
+Deno.test("the teleport time and punchangle run down per step, as on the server, also when a command is split", () => {
+  const oldNumPhysent = pmove.numphysent;
+  try {
+    pmove.numphysent = 0;
+    const from = new PlayerState();
+    const to = new PlayerState();
+    from.origin.set([0, 0, 1000]);
+    from.teleporttime = 0.5;
+    from.punchangle.set([-4, 0, 0]);
+    clPredictUsercmd(from, to, stillCmd(250), false, false); // 3 of 83 ms
+    assertNear(to.teleporttime, 0.25, 0.001, "teleporttime after 250 ms");
+    // DropPunchAngle: 10 degrees a second
+    assertNear(to.punchangle[0], -1.5, 0.001, "punch pitch after 250 ms");
+    assertEqual(to.punchangle[1], 0, "punch yaw");
+  } finally {
+    pmove.numphysent = oldNumPhysent;
   }
 });
