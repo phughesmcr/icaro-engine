@@ -10,6 +10,7 @@ import { assertEqual, assertNear } from "../../support/assert.ts";
 import { FZ_BoundVec } from "../../support/fuzz.ts";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_LADDER,
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
@@ -555,4 +556,81 @@ Deno.test("the QW arm holds backward movement while the teleporter lock runs, an
   assertEqual(state.teleporttime, 0, "the lock ran out over three 20 ms moves");
   playerMove(state, vars);
   assertEqual(state.velocity[0] < 0, true, "the next move goes back");
+});
+
+/**
+ * A ladder world: floor at z 0 and a wall at x 0 (the player hull's at z 24
+ * and x -16), with a ladder volume, physent 1, in front of the wall
+ */
+function ladderWorld(state) {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = (floor, wall) => ({
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+      },
+    ],
+    planes: [plane(2, floor), plane(0, wall)],
+  });
+  state.numphysent = 2;
+  state.physents[0].model = { hulls: [hull(0, 0), hull(24, -16)] };
+  const ladder = state.physents[1];
+  ladder.model = null;
+  ladder.origin.fill(0);
+  ladder.mins.set([-64, -64, 0]);
+  ladder.maxs.set([0, 64, 200]);
+  ladder.contents = CONTENTS_LADDER;
+}
+
+/** A player in the air at the ladder, facing the wall, after one move */
+function ladderMove(nq, ladder, upmove, z = 100, side = 0) {
+  const state = createPlayerMove();
+  state.origin.set([-30, 0, z]);
+  state.velocity[1] = side;
+  state.onground = z === 24;
+  ladderWorld(state);
+  if (!ladder) state.numphysent = 1;
+  state.nqphysics = nq;
+  state.cmd.msec = 20;
+  state.cmd.upmove = upmove;
+  playerMove(state, createMovevars());
+  return state;
+}
+
+Deno.test("the QW arm climbs a ladder with NetQuake's velocity and no gravity", () => {
+  assertEqual(
+    ladderMove(false, false, 0).velocity[2] < 0,
+    true,
+    "no ladder: falls",
+  );
+  assertEqual(
+    ladderMove(false, true, 0).velocity[2],
+    0,
+    "on the ladder: holds",
+  );
+  const qw = ladderMove(false, true, 200);
+  const nq = ladderMove(true, true, 200);
+  assertEqual(qw.velocity[2] > 0, true, "climbs");
+  assertEqual(
+    Array.from(qw.velocity).join(),
+    Array.from(nq.velocity).join(),
+    "as the NQ arm",
+  );
+  assertEqual(qw.origin[2] > 100, true, "moved up");
+  // standing at its foot, sliding sideways: NetQuake's friction only
+  const foot = ladderMove(false, true, 0, 24, 100);
+  assertEqual(foot.velocity[1] < 100, true, "slowed");
+  assertEqual(
+    Array.from(foot.velocity).join(),
+    Array.from(ladderMove(true, true, 0, 24, 100).velocity).join(),
+    "at the foot, as the NQ arm",
+  );
 });

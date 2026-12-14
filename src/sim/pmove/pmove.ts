@@ -1459,6 +1459,36 @@ function pmWaterMove() {
   // water acceleration
   pmAccelerate(wishdir, wishspeed, movevars.wateraccelerate);
 
+  pmStepOrFlyMove();
+}
+
+/**
+ * NetQuake's ladder: SV_WaterMove's ladder arm (nq_move.ts nqWaterMove) for
+ * the velocity, then the water move's step and fly move, with no gravity.
+ * Deviation: QW has no ladders. The branch sits where QSS's PM_LadderMove
+ * does, but keeps NetQuake's wish velocity and friction, so a ladder feels as
+ * it does on the server's NetQuake physics.
+ * @see Quakespasm-Spiked Quake/pmove.c PM_LadderMove
+ */
+function pmLadderMove() {
+  nqWaterMove(
+    pmove.velocity,
+    pmove.angles,
+    pmove.cmd.forwardmove,
+    pmove.cmd.sidemove,
+    pmove.cmd.upmove,
+    true,
+    (pmove.cmd.buttons & BUTTON_JUMP) !== 0,
+    movevars.maxspeed,
+    movevars.friction,
+    movevars.accelerate,
+    frametime,
+  );
+  pmStepOrFlyMove();
+}
+
+/** The end of QW's PM_WaterMove: a step up if one fits, else the fly move */
+function pmStepOrFlyMove() {
   // assume it is a stair or a slope, so press down from stepheight above
   const dest = _pmWatermoveDest;
   vectorMA(pmove.origin, frametime, pmove.velocity, dest);
@@ -2584,6 +2614,10 @@ function runPlayerMove(): void {
 
   // set onground, watertype, and waterlevel
   pmCatagorizePosition();
+  // Deviation: QW has no ladders. As QSS's PM_CatagorizePosition, out of deep
+  // water; the test is NetQuake's (physics.ts ladderAhead), from the
+  // command's yaw, which the server's pmove step passes as well
+  onladder = waterlevel < 2 && ladderAheadOfPlayer(pmove.angles[YAW]);
 
   if (waterlevel === 2) {
     checkWaterJump();
@@ -2603,10 +2637,15 @@ function runPlayerMove(): void {
   // does, so a jump or a push past sv_maxvelocity predicts as it runs
   checkVelocity();
 
-  pmFriction();
+  // a ladder takes NetQuake's friction, in pmLadderMove
+  if (!onladder) {
+    pmFriction();
+  }
 
   if (waterlevel >= 2) {
     pmWaterMove();
+  } else if (onladder) {
+    pmLadderMove();
   } else {
     pmAirMove();
   }
