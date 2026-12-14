@@ -1125,8 +1125,8 @@ const report = {
         "once to warm up, once timed",
     },
     frameTime: "interval between consecutive requestAnimationFrame " +
-      "timestamps with host_maxfps 0 and, except on a device, vsync and the " +
-      "frame-rate limit off: " +
+      "timestamps with host_maxfps 0 and, except on a device or with " +
+      "PERF_PACED=1, vsync and the frame-rate limit off: " +
       "wall-clock time per frame, CPU and GPU (a GPU-bound frame holds the " +
       "next one back); GPU time on its own is in gpu",
     gpu: "a pass of the same path with r_gputime 1, after the timed one " +
