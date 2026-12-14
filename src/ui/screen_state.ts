@@ -4,10 +4,7 @@
 // the fields of one object gl_screen.ts owns, under the C names, so the code
 // still reads against the reference.
 //
-// It also holds scr_viewsize (screen.h extern), which view.ts, status_bar.ts and
-// the menus read as well as gl_screen.ts.
-//
-// This module imports only trust.ts, which imports nothing, so gl_screen.ts, menu.ts and the other client
+// This module imports nothing, so gl_screen.ts, menu.ts and the other client
 // modules (which import each other) can all import it without joining that
 // cycle or changing which modules load, or in which order. The object is plain
 // data, every field initialised here in a fixed order and none behind an

@@ -1,4 +1,4 @@
-// Origin: Ironwail Quake/pr_cmds.c
+// Origin: Icaro; Ironwail Quake/pr_cmds.c
 // The 2D flags that the client's CSQC shares with the draw code: QuakeC's
 // picture flags and the draw list's blend modes (render_port.ts D2DList).
 

@@ -43,11 +43,11 @@ import {
   d2dSetScale,
   d2dWriteImage,
 } from "./draw2d.ts";
-import { D2D_BLEND_ALPHA } from "../platform/ports/draw_flags.ts";
 import { gameClientState } from "../host/game_client.ts";
 import { imageFindExternal, imageLoadExternal } from "../sim/model/image.ts";
 import { type DecodedImage, imageLoadTGA } from "../sim/model/image.ts";
 import {
+  D2D_BLEND_ALPHA,
   PICFLAG_AUTO,
   PICFLAG_NOLOAD,
   PICFLAG_WAD,
