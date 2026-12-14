@@ -74,25 +74,30 @@ Deno.test("hostFrameBegin and hostFrameEnd are the halves of a frame", () => {
   assertEqual(hostTiming.hostFramecount, count, "not over after the first");
   hostFrameEnd();
   assertEqual(hostTiming.hostFramecount, count + 1, "over after the second");
+});
+
+Deno.test("hostFrame runs no second half when it is too soon for a frame", () => {
   // at 72 and below a frame waits for its interval
   if (cvar.cvarFindVar("host_maxfps") === null) {
     cvar.cvarRegisterVariable(host_maxfps);
   }
   const maxfps = host_maxfps.string;
+  const count = hostTiming.hostFramecount;
   try {
     cvar.cvarSet("host_maxfps", "72");
-    assertEqual(hostFrameBegin(0), false, "too soon for a frame");
+    hostFrame(0);
+    assertEqual(hostTiming.hostFramecount, count, "no second half");
   } finally {
     cvar.cvarSet("host_maxfps", maxfps);
   }
+});
 
-  // Host_Error in the first half ends the frame there
+Deno.test("hostFrame runs no second half after a Host_Error in the first", () => {
+  const count = hostTiming.hostFramecount;
   hostSetConfigDoneCallback(() => {
     throw new HostError("frame aborted");
   });
-  const out = output(() => {
-    assertEqual(hostFrameBegin(0.1), false, "aborted");
-  });
+  const out = output(() => hostFrame(0.1));
   assertEqual(out.includes("frame aborted\n"), true, "reported");
-  assertEqual(hostTiming.hostFramecount, count + 1, "no second half");
+  assertEqual(hostTiming.hostFramecount, count, "no second half");
 });
