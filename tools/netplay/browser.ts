@@ -90,7 +90,10 @@ interface page_state_t {
   icaro: { cmd(text: string): Promise<string> };
 }
 
-/** Counts the guest's data channel bytes, and animation frames in each page */
+/**
+ * Counts the guest's data channel bytes, and animation frames in each page,
+ * and keeps the two peers on this machine's loopback
+ */
 function probe() {
   const page = globalThis as unknown as page_state_t;
   const state = { up: 0, down: 0, raf: 0, peers: [] as RTCPeerConnection[] };
@@ -116,6 +119,33 @@ function probe() {
     state.peers.push(this);
     return channel;
   };
+
+  // Each peer reaches the other at 127.0.0.1, not at the candidate's LAN
+  // address or mDNS name: macOS can drop inbound UDP there for an unsigned
+  // app, as Playwright's Chromium is, and no pair then ever connects
+  const add = RTCPeerConnection.prototype.addIceCandidate as (
+    this: RTCPeerConnection,
+    candidate?: RTCIceCandidateInit | null,
+  ) => Promise<void>;
+  RTCPeerConnection.prototype.addIceCandidate = function (
+    this: RTCPeerConnection,
+    given?: RTCIceCandidateInit | null,
+  ) {
+    const candidate = given?.candidate?.replace(
+      // foundation component protocol priority, then the address
+      /^((?:\S+ ){4})\S+/,
+      "$1127.0.0.1",
+    );
+    return add.call(
+      this,
+      candidate === undefined ? given : {
+        candidate,
+        sdpMid: given!.sdpMid,
+        sdpMLineIndex: given!.sdpMLineIndex,
+        usernameFragment: given!.usernameFragment,
+      },
+    );
+  } as typeof RTCPeerConnection.prototype.addIceCandidate;
 
   const frame = () => {
     state.raf++;

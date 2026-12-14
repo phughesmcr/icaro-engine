@@ -61,7 +61,9 @@ covered window of a real one, and any phone are not covered (9.15). The host's
 Chromium is started by the script and attached with `noDefaults`, because
 Playwright otherwise makes every page act focused and it never reports hidden.
 Playwright 1.66.0 turns focus emulation on even so, so the script carries the
-DevTools socket itself and doesn't forward that request.
+DevTools socket itself and doesn't forward that request. Both pages reach each
+other at 127.0.0.1, whatever address their ICE candidates name, so that the
+run doesn't depend on the LAN or on what the firewall lets Chromium receive.
 
 Measured 2026-12-04, four runs of seed 3 on a 12-core Apple Silicon Mac:
 
