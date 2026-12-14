@@ -256,10 +256,21 @@ export interface PmUsercmd {
  * @see QW/client/pmove.c onground
  */
 interface PmWork {
-  onground: number; // -1 = in air, >= 0 = entity index we're standing on
-  waterlevel: number; // 0 = not in water, 1 = feet, 2 = waist, 3 = eyes
+  /**
+   * -1 = in air, >= 0 = entity index we're standing on
+   * @see QW/client/pmove.c onground
+   */
+  onground: number;
+  /**
+   * 0 = not in water, 1 = feet, 2 = waist, 3 = eyes
+   * @see QW/client/pmove.c waterlevel
+   */
+  waterlevel: number;
+  /** @see QW/client/pmove.c watertype */
   watertype: number;
+  /** A ladder at the player's feet: not in QW; the NetQuake arms' ladder test */
   onladder: boolean;
+  /** @see QW/client/pmove.c frametime */
   frametime: number;
 }
 
