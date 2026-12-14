@@ -56,7 +56,7 @@ switch.
   both depths.
 
 State that is per VM (held in `qcvm`, or reached through it), and what stays
-outside (the client's builtin table is in `cl_csqc.ts`):
+outside (the client's builtin table is in `program.ts`):
 
 | Where                    | State                                                                            | Why it must be per VM                                              |
 | ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -65,9 +65,9 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 | `progs.ts`               | `prGlobalVector` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
 | `edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
 | `edict.ts`            | `pr_extfields`                                                                   | server only                                                        |
-| `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
-| `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `pfFixme`     |
-| `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
+| `builtins/core.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
+| `server_builtins.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `pfFixme`     |
+| `server_builtins.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
 | `progs.ts`, `exec.ts` | `server_context.sv.edicts` in `prEdictNum`, `prProgToEdict` and the edict opcodes | each VM has its own edict table                                    |
 
 - Edicts: the HUD set has no `spawn`, so the client VM allocates the world edict
@@ -93,7 +93,7 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 
 Follows `host.c CL_LoadCSProgs`.
 
-- When: in `clSignonReply`, before `prespawn` is sent (`cl_main.ts`).
+- When: in `clSignonReply`, before `prespawn` is sent (`connection.ts`).
   `CSQC_Shutdown` and unloading happen in `clClearState`, in `hostClearMemory`
   and (deviation) in `clDisconnect` before the server's cvar changes are
   undone. `hostError` drops the program without running more of it, and so does
@@ -208,7 +208,7 @@ Ironwail's whole client table (`pr_cmds.c`):
   `findkeysforcommandex` (bound by name). `serverkey` also answers `*csprogs`
   and `*csprogssize` from the hello (PR 3).
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
-  Ironwail registers for both VMs. Icaro has them in `src/vm/pr_builtins.ts`,
+  Ironwail registers for both VMs. Icaro has them in `src/vm/builtins/core.ts`,
   for both tables to use.
 - Everything else, the world and entity builtins included, is `pfFixme`.
 

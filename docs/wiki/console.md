@@ -60,7 +60,7 @@ behaviour). Sources: id (WinQuake/GLQuake), QS, IW, FTE. `if`, `serverinfo`,
 | `gl_describetexturemodes`, `maps_mod`, `menu_gamepad` | QS, IW | unchecked | #1075; the comparison found no registration; low value |
 | `skies`, `skywind*`, `r_showbboxes_filter*` | IW | missing | #1075; sky and bounding-box tooling; low value |
 | `setinfo`, `fullinfo`, `localinfo` | FTE | missing | #1075; as `serverinfo`: no known content needs them |
-| `cprint` | FTE | missing | #1075; exists only as a CSQC builtin (`cl_csqc.ts`) |
+| `cprint` | FTE | missing | #1075; exists only as a CSQC builtin (`program.ts`) |
 | `rcon`, `setpass`, `ignore`, `sayone`, `demolist`, `easyrecord` | FTE | not planned | #1075; remote console, chat and demo management for FTE's QuakeWorld-style servers; low value here |
 | QC debugger (`breakpoint*`, `watchpoint*`, `decompile`), QTV and MVD, SQL, VoIP | FTE | not planned | #1075; tooling or features for FTE's own platform |
 

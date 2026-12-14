@@ -63,7 +63,7 @@ Three candidates.
 (`host_serverworker 0`).** The engine already
 runs a full server in the tab for single player. The host's own client connects
 through loopback, and it skips prediction and lerp under `sv.active` [code:
-`src/client/predict/cl_pred.ts`, `src/client/cl_main.ts`].
+`src/client/predict/prediction.ts`, `src/client/connection.ts`].
 
 - The frame loop is `renderer.setAnimationLoop` (rAF) [code: `main.js`]. A
   hidden tab stops it, so the server stops, and every joiner times out.

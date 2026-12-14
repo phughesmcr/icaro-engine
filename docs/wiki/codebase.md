@@ -25,7 +25,7 @@ app that runs the engine has a `compose.ts` (the page also `compose_worker.ts`) 
 shared wiring in `src/wire/`. The net, storage, audio
 and host-hidden ports and the userdata and music drivers are installed there
 (`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), the
-ports of `in_web` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
+ports of `web_input` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
 and the headless host), and the room server's `-condebug` log by
 `composeRoomConsoleLog`. `wireServerPorts` also gives the model cache its
 loaders and fills the records
@@ -46,7 +46,7 @@ screen (`csqcDraw`, `clientScreen`) and `fx/`'s scripted particles
 `tests/support/client_calls.ts`. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
-host those of `in_web`, `touch`, `video` and `webxr`. The page's `compose.ts`
+host those of `web_input`, `touch`, `video` and `webxr`. The page's `compose.ts`
 also registers the renderer's context-restored hooks, the XR HUD, the menu
 pages behind `?cfg.` and `r_showbboxes`' view of the local server. The fatal error display is still installed at import, by
 `apps/web/src/error_display_install.ts`, which `main.ts` imports first.

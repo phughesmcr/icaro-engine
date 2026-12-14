@@ -448,6 +448,10 @@ The layout freeze marked 14 names provisional. All end here.
 The eight renamed files are large, but the plan doesn't ask to split them, and
 stages 4 and 5 reshape several. Function prefixes (`cl`, `sv`, `scr`) stay.
 
+As built in PR 18: the eight files have their names above, their test files
+took the mirror names, and the server's query is `navNearestEdictNode`.
+`platform/ports/in_web_port.ts` and the `IN_WEB` reason string keep their names.
+
 ## Moves and renames
 
 - `host/error.ts` becomes `util/host_error.ts` in PR 5: `server_frame` catches

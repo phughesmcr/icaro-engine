@@ -5,12 +5,12 @@ extensions, and the client's second VM for CSQC.
 
 ## In the code
 
-- `src/vm/`: `exec.ts`, `edict.ts`, `pr_builtins.ts` (builtins both VMs use,
+- `src/vm/`: `exec.ts`, `edict.ts`, `builtins/core.ts` (builtins both VMs use,
   and `checkextension`), `progdefs.ts`.
-- `src/server/builtins/`: `pr_cmds.ts`, `particles.ts`, `surfaces.ts`.
-- `src/client/csqc/cl_csqc.ts`: the CSQC HUD.
+- `src/server/builtins/`: `server_builtins.ts`, `particles.ts`, `surfaces.ts`.
+- `src/client/csqc/program.ts`: the CSQC HUD.
 - Tests: `tests/vm/`, `tests/server/builtins/`,
-  `tests/client/csqc/cl_csqc_test.ts`.
+  `tests/client/csqc/program_test.ts`.
 
 ## References
 
