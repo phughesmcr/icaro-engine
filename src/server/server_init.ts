@@ -35,6 +35,7 @@ import {
   sv_maxspeed,
   sv_maxvelocity,
   sv_nostep,
+  sv_predict_waterdrag,
   sv_sound_land,
   sv_sound_watersplash,
   sv_stopspeed,
@@ -141,6 +142,7 @@ export function svInit(game: GameModule | null) {
   cvarRegisterVariable(sv_maxspeed);
   cvarRegisterVariable(sv_accelerate);
   cvarRegisterVariable(sv_waterfriction);
+  cvarRegisterVariable(sv_predict_waterdrag);
   cvarRegisterVariable(sv_idealpitchscale);
   cvarRegisterVariable(sv_aim);
   svAntilagInit();

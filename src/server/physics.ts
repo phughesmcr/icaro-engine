@@ -52,6 +52,7 @@ import {
   svPmoveDetectDrag,
   svPmoveEligible,
   svPmoveFill,
+  svPmoveLevel,
   svPmoveSnapshot,
   svPmoveTouched,
   svPmoveTouches,
@@ -211,6 +212,24 @@ export const sv_accelerate = new Cvar("sv_accelerate", "10");
  * @see QW/server/sv_phys.c sv_waterfriction
  */
 export const sv_waterfriction = new Cvar("sv_waterfriction", "1.333");
+/**
+ * Whether clients predict QuakeC's water drag (id1's WaterMove, in
+ * PlayerPreThink, which the client can't run): -1 detects it from the
+ * progs (svPmoveDetectDrag), 0 never predicts it and 1 always does. It
+ * changes prediction only, never the server's movement.
+ * @see docs/design/stage-5-pmove-protocol.md Predicting QuakeC water drag
+ */
+export const sv_predict_waterdrag = new Cvar("sv_predict_waterdrag", "-1");
+
+/** id1 WaterMove's drag per water level, for the client's pmove */
+const WATERDRAG = 0.8;
+
+/** The water drag clients predict: WATERDRAG or 0 (sv_predict_waterdrag) */
+export function svPredictedWaterdrag(): number {
+  const set = sv_predict_waterdrag.value;
+  if (set < 0) return svPmoveLevel.waterdrag ? WATERDRAG : 0;
+  return set !== 0 ? WATERDRAG : 0;
+}
 export const sv_idealpitchscale = new Cvar("sv_idealpitchscale", "0.8");
 // Ironwail: when set, only the world and the clients run physics and sv.time
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)

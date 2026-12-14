@@ -1729,7 +1729,7 @@ function clPredictUsercmdStep(
 
 /** Bound on each _movevars value: far above any real cvar, yet finite. */
 const MOVEVARS_LIMIT = 1e9;
-const movevarsArgs = new Float64Array(15);
+const movevarsArgs = new Float64Array(16);
 
 /**
  * Console command handler for _movevars. The server sends this via svc_stufftext
@@ -1756,7 +1756,7 @@ function clMovevarsF() {
   }
 
   const v = movevarsArgs;
-  const count = argc < 16 ? argc - 1 : 15;
+  const count = argc < 17 ? argc - 1 : 16;
   for (let i = 0; i < count; i++) {
     let x = qAtof(cmdArgv(i + 1));
     if (Number.isNaN(x)) {
@@ -1789,6 +1789,8 @@ function clMovevarsF() {
   }
   movevars.gameplayfix = count >= 14 ? v[13] | 0 : 0;
   movevars.bunnyspeedcap = count >= 15 ? v[14] : 0;
+  // the QuakeC water drag the server predicts (sv_predict_waterdrag)
+  movevars.waterdrag = count >= 16 ? v[15] : 0;
 }
 
 // Renderer/network isolation: the partial command clPredictMove runs

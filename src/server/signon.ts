@@ -58,6 +58,7 @@ import {
   sv_waterfriction,
   svFillMovevars,
   svMovefixMask,
+  svPredictedWaterdrag,
 } from "./physics.ts";
 import { sv_gravity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
@@ -182,6 +183,7 @@ export function svSendServerinfo(client: Client): void {
 export function svWriteMovevars(msg: SizeBufLike): void {
   const v = svFillMovevars(_movevarsWrite);
   v.altnoclip = sv_altnoclip.value;
+  v.waterdrag = svPredictedWaterdrag();
   msgWriteByte(msg, svc_stufftext);
   msgWriteString(
     msg,
@@ -199,11 +201,13 @@ export function svWriteMovevars(msg: SizeBufLike): void {
       " " + v.edgefriction +
       " " + v.maxvelocity +
       " " + v.altnoclip +
-      // the sv_gameplayfix_* mask and pm_bunnyspeedcap: only when one is on,
-      // so the command is as it always was with all of them at their defaults
-      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 ?
+      // the sv_gameplayfix_* mask, pm_bunnyspeedcap and the water drag the
+      // client predicts: only when one is on, so the command is as it always
+      // was with all of them at their defaults
+      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 || v.waterdrag !== 0 ?
         " " + v.gameplayfix + " " + v.bunnyspeedcap :
         "") +
+      (v.waterdrag !== 0 ? " " + v.waterdrag : "") +
       "\n",
   );
 }
@@ -211,7 +215,7 @@ export function svWriteMovevars(msg: SizeBufLike): void {
 const _movevarsWrite: Movevars = createMovevars();
 
 // Movevar cvar values last sent to all clients
-const _movevarsSent = new Float64Array(11);
+const _movevarsSent = new Float64Array(12);
 
 export function svSnapshotMovevars() {
   _movevarsSent[0] = sv_gravity.value;
@@ -225,6 +229,7 @@ export function svSnapshotMovevars() {
   _movevarsSent[8] = svMovefixMask();
   _movevarsSent[9] = pm_bunnyspeedcap.value;
   _movevarsSent[10] = sv_waterfriction.value;
+  _movevarsSent[11] = svPredictedWaterdrag();
 }
 
 /**
@@ -243,7 +248,8 @@ export function svCheckMovevars() {
     _movevarsSent[7] === sv_altnoclip.value &&
     _movevarsSent[8] === svMovefixMask() &&
     _movevarsSent[9] === pm_bunnyspeedcap.value &&
-    _movevarsSent[10] === sv_waterfriction.value
+    _movevarsSent[10] === sv_waterfriction.value &&
+    _movevarsSent[11] === svPredictedWaterdrag()
   ) {
     return;
   }

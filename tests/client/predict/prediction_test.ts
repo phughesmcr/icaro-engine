@@ -1977,3 +1977,28 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     [pm_bunnyspeedcap.value, movevars.bunnyspeedcap] = oldCap;
   }
 });
+
+Deno.test("the client takes the water drag to predict from _movevars argument 16, and a _movevars without it clears it", async () => {
+  init();
+  const { sv_predict_waterdrag } = await import(
+    "../../../src/server/physics.ts"
+  );
+  const old = [sv_predict_waterdrag.value, movevars.waterdrag];
+  const send = () => {
+    const msg = new SizeBuf();
+    msg.data = new Uint8Array(256);
+    msg.maxsize = 256;
+    svWriteMovevars(msg);
+    cmdExecuteString(stufftextOf(msg), srcCommand);
+  };
+  try {
+    sv_predict_waterdrag.value = 1;
+    send();
+    assert(movevars.waterdrag === 0.8, "read: " + movevars.waterdrag);
+    sv_predict_waterdrag.value = 0;
+    send();
+    assert(movevars.waterdrag === 0, "cleared");
+  } finally {
+    [sv_predict_waterdrag.value, movevars.waterdrag] = old;
+  }
+});

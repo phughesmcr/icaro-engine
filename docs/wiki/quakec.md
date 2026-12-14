@@ -121,6 +121,14 @@ refused (the design's [Decisions](../design/csqc-full-design.md#decisions)).
   do, though Arcane Dimensions asks for them.
 - `SV_RunClientCommand` and `SV_PlayerPhysics` aren't called, and the temporary
   string ring stays, both as QuakeSpasm (#882).
+- The server moves a `MOVETYPE_WALK` player by pmove, after `PlayerPreThink`,
+  unless the progs defines `SV_RunClientCommand` or `SV_PlayerPhysics` (they
+  keep NetQuake's physics until stage 5 PR 7), the player has `.customphysics`
+  or a running `.pausetime`, or its hull is not the standard one. id1's jump
+  writes in `PlayerPreThink` are undone so pmove jumps; a mod's own jump speed
+  is kept. Clients predict id1's `WaterMove` drag when the server sees the
+  progs apply it; a mod the detection misreads sets `sv_predict_waterdrag`
+  (`0` never, `1` always) from its config or with `cvar_set` (stage 5 PR 6).
 
 ## Design notes
 
