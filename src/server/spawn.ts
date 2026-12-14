@@ -46,6 +46,7 @@ import {
 import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
 import { svClearWorld } from "./world.ts";
 import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
+import { svPmoveNewLevel } from "./pmove_driver.ts";
 import { svClearEntityCandidates } from "./candidates.ts";
 import { svClearPlayerScratch } from "./player.ts";
 import { svClearMoveScratch } from "./monster_move.ts";
@@ -321,6 +322,7 @@ export function svSpawnServer(server: string): void {
   svLoadNav(); // not in C: the 2021 rerelease's graph, against the spawned entities
   perfMeasure("sv-entities", "sv-spawn-start");
 
+  svPmoveNewLevel(); // the new progs has not dragged in water yet
   sv.active = true;
   svs.spawncount++; // QW/server/sv_init.c SV_SpawnServer
 

@@ -1,7 +1,7 @@
 // player.ts: client commands and movement on the server.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertNear } from "../support/assert.ts";
+import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import { Client, svUser } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
@@ -1214,3 +1214,32 @@ for (const msec of [14, 60, 120]) {
     await exactMatch(`exact${msec}`, msec);
   });
 }
+
+Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it read", async () => {
+  const { prExtfuncs } = await import("../../src/vm/edict.ts");
+  await onStartMap("jumpheld", (client, queue, m) => {
+    const ent = client.edict;
+    const was = prExtfuncs.SV_PlayerPhysics;
+    try {
+      // pmove: the jump runs and stays held, the water jump is pmove's own
+      queue.push(move({ sequence: 1, msec: 50, buttons: 2 }));
+      m.svRunClients();
+      assertEqual(client.jumpHeld, 2, "pmove's held jump");
+      assert(ent.v.velocity[2] > 200, "jumped: " + ent.v.velocity[2]);
+
+      // NetQuake's physics (a progs with SV_PlayerPhysics): held as read,
+      // and no water jump left for a later pmove step
+      prExtfuncs.SV_PlayerPhysics = 1;
+      client.waterJumpTime = 0.5;
+      queue.push(move({ sequence: 2, msec: 50, buttons: 0 }));
+      m.svRunClients();
+      assertEqual(client.jumpHeld, 0, "released on a NetQuake step");
+      assertEqual(client.waterJumpTime, 0, "no water jump after it");
+      queue.push(move({ sequence: 3, msec: 50, buttons: 2 }));
+      m.svRunClients();
+      assertEqual(client.jumpHeld, 2, "held on a NetQuake step");
+    } finally {
+      prExtfuncs.SV_PlayerPhysics = was;
+    }
+  });
+});
