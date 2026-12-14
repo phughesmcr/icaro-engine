@@ -48,7 +48,7 @@ import { audioOutputPorts } from "../../../src/audio/output.ts";
 import { dynresHiddenPorts } from "../../../src/render/dynamic_resolution.ts";
 import { netRegisterBrowserTransports } from "./net_browser.ts";
 import { rCreateBrowserRenderer } from "./render_browser.ts";
-import { fxParticleSink } from "../../../src/render/particles/fx_particles.ts";
+import { fxParticleSink } from "../../../src/fx/particles.ts";
 import { d8to24table, vid } from "../../../src/platform/vid_state.ts";
 import { vidInit, vidShutdown } from "../../../src/platform/browser/video.ts";
 import {

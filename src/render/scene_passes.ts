@@ -48,7 +48,7 @@ import {
   rWaterWarpFovScaleY,
 } from "./screen_warp.ts";
 import { vidDynResInit } from "./dynamic_resolution.ts";
-import { partCapInit } from "./particles/cap.ts";
+import { partCapInit } from "../fx/particle_cap.ts";
 import {
   r_nolerp_list,
   r_noshadow_list,
@@ -169,11 +169,7 @@ import {
   rSetParticleScene,
   rShowParticles,
 } from "./particles/points.ts";
-import {
-  fxStep,
-  rClearParticles,
-  rSetParticleLimit,
-} from "./particles/fx_particles.ts";
+import { fxStep, rClearParticles, rSetParticleLimit } from "../fx/particles.ts";
 import { threeScene } from "./scene_tables.ts";
 import { rShowScriptParticles } from "./particles/script_draw.ts";
 import {

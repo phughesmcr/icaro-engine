@@ -48,7 +48,7 @@ const { rState } = await import("../../src/render/render_state.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
 const { threeScene } = await import("../../src/render/scene_tables.ts");
 const { rStepParticles, pscriptStepParticles } = await import(
-  "../../src/render/particles/fx_particles.ts"
+  "../../src/fx/particles.ts"
 );
 const { rDrawParticles } = await import(
   "../../src/render/particles/points.ts"

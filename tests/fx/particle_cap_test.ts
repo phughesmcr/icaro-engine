@@ -1,19 +1,19 @@
 // The adaptive particle cap, fed frame times by hand.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assertEqual } from "../support/assert.ts";
 import {
   particles,
   pscriptParseParticleEffectFile,
   pscriptParticleCount,
   pscriptRunEffect,
-} from "../../../src/fx/particle_script.ts";
+} from "../../src/fx/particle_script.ts";
 import {
   PARTCAP_MIN,
   partCapFrame,
   r_part_adaptive,
-} from "../../../src/render/particles/cap.ts";
-import { vidState } from "../../../src/platform/vid_state.ts";
+} from "../../src/fx/particle_cap.ts";
+import { vidState } from "../../src/platform/vid_state.ts";
 
 let now = 0;
 
