@@ -733,9 +733,11 @@ const aimBestdir = new Float32Array(3);
 // pfAim's traces: each is read before the next and no QuakeC runs between
 const aimTrace = new Trace();
 
-/** Drops this module's scratch edicts for a new map. Not in C, whose traces are on the stack: a scratch trace would keep the
- * last map's edicts, and with them its whole field block. Each use writes it
- * before reading it. */
+/**
+ * Drops this module's scratch edicts for a new map. Not in C, whose traces are
+ * on the stack: a scratch trace would keep the last map's edicts, and with
+ * them its whole field block. Each use writes it before reading it.
+ */
 export function svClearBuiltinScratch(): void {
   if (tracelineTrace !== null) tracelineTrace.ent = null;
   aimTrace.ent = null;

@@ -137,11 +137,16 @@ const _checkwaterPoint = new Float32Array(3);
 const _ladderAhead = new Float32Array(3);
 const _inpusherTrace = new Trace();
 
-/** Drops this module's scratch edicts for a new map. Not in C, whose traces are on the stack: a scratch trace would keep the
- * last map's edicts, and with them its whole field block. Each use writes it
- * before reading it. */
+/**
+ * Drops this module's scratch edicts for a new map. Not in C, whose scratch is
+ * on the stack: it would keep the last map's edicts, and with them its whole
+ * field block. Each use writes the trace before reading it. A push clears its
+ * moved list when it ends, but a host error in QuakeC it calls skips that.
+ */
 export function svClearPhysicsScratch(): void {
   _inpusherTrace.ent = null;
+  _pushmoveMovedEdict.fill(null);
+  _pushrotateMovedEdict.fill(null);
 }
 
 // Cached buffer for svPhysicsToss (Golden Rule #4)

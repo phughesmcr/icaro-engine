@@ -1248,9 +1248,11 @@ function svUpdateMoveAge(client: Client): void {
 const _tickEnd = new Float32Array(3);
 const _tickTrace = new Trace();
 
-/** Drops this module's scratch edict for a new map. Not in C, whose traces are on the stack: a scratch trace would keep the
- * last map's edicts, and with them its whole field block. Each use writes it
- * before reading it. */
+/**
+ * Drops this module's scratch edict for a new map. Not in C, whose traces are
+ * on the stack: a scratch trace would keep the last map's edicts, and with
+ * them its whole field block. Each use writes it before reading it.
+ */
 export function svClearPlayerScratch(): void {
   _tickTrace.ent = null;
 }
