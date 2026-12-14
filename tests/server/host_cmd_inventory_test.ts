@@ -5,7 +5,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 const argsModule = await import("../../src/console/args.ts");
 const print = await import("../../src/console/print.ts");
@@ -112,7 +112,7 @@ Deno.test("version, flush and mcache are registered as in C", () => {
 });
 
 Deno.test("the view* commands step a viewthing through its model frames", () => {
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldStrings = qcvm.prStringsData;
   const oldNumEdicts = server.sv.numEdicts;
   const oldPrecache = client.cl.modelPrecache[3];
@@ -131,7 +131,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
-    serverContext.sv = { edicts: edicts, maxEdicts: 2 };
+    serverState.sv = { edicts: edicts, maxEdicts: 2 };
     server.sv.numEdicts = 2;
     const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
     client.cl.modelPrecache[3] = {
@@ -204,7 +204,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     );
     assertEqual(thing.v.frame, 1, "frame still steps");
   } finally {
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     progs.prSetStringsData(oldStrings);
     server.sv.numEdicts = oldNumEdicts;
     client.cl.modelPrecache[3] = oldPrecache;

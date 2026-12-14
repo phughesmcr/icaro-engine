@@ -657,9 +657,7 @@ async function lerpFinishRoundTrip(
   const { prAllocEdicts } = await import("../../src/vm/edict.ts");
   const { prSetStatements } = await import("../../src/vm/progs.ts");
   const { qcvm } = await import("../../src/vm/progs_state.ts");
-  const { serverContext } = await import(
-    "../../src/host/services.ts"
-  );
+  const { serverState } = await import("../support/server_state.ts");
   const { svs } = await import("../../src/host/server_defs.ts");
   const { svPhysics } = await import("../../src/server/sv_phys.ts");
   const { svWriteEntitiesToClient, svWritePlayersToClient } = await import(
@@ -690,8 +688,8 @@ async function lerpFinishRoundTrip(
     strings: qcvm.prStringsData,
     stringsSize: qcvm.prStringsSize,
     statements: qcvm.prStatements,
-    ctxSv: serverContext.sv,
-    ctxSvs: serverContext.svs,
+    ctxSv: serverState.sv,
+    ctxSvs: serverState.svs,
     msgData: net_framing.netMessage.data,
     msgMax: net_framing.netMessage.maxsize,
     msgSize: net_framing.netMessage.cursize,
@@ -770,8 +768,8 @@ async function lerpFinishRoundTrip(
     ]);
     qcvm.prStringsData = new Uint8Array([0, 97, 0]); // v.model = 1: "a"
     qcvm.prStringsSize = 3;
-    serverContext.sv = sv;
-    serverContext.svs = svs;
+    serverState.sv = sv;
+    serverState.svs = svs;
 
     for (let num = 0; num < count; num++) {
       const e = edicts[num];
@@ -862,8 +860,8 @@ async function lerpFinishRoundTrip(
     qcvm.prStringsData = saved.strings;
     qcvm.prStringsSize = saved.stringsSize;
     prSetStatements(saved.statements);
-    serverContext.sv = saved.ctxSv;
-    serverContext.svs = saved.ctxSvs;
+    serverState.sv = saved.ctxSv;
+    serverState.svs = saved.ctxSvs;
     restore();
     net_framing.netMessage.data = saved.msgData;
     net_framing.netMessage.maxsize = saved.msgMax;

@@ -134,7 +134,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit();
+      sv_main.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start ran");
@@ -361,7 +361,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit();
+      sv_main.svInit(null);
       cmd.cmdExecuteString("map start.bsp", cmd_state.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start.bsp ran");
@@ -484,7 +484,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit();
+      sv_main.svInit(null);
     });
     for (
       const [label, text] of [
@@ -609,7 +609,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit();
+      sv_main.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });
     // control: the load spawns the same map, which has more edicts than the
@@ -708,7 +708,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit();
+      sv_main.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });
     client.cls.state = client_host.ca_connected;

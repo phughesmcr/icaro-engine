@@ -8,8 +8,8 @@ import { hostcache, hostname, type NetSocket } from "./socket.ts";
 import { NET_MAXMESSAGE, netMessage } from "./framing.ts";
 import type { NetReceived, NetSent, SizeBufLike } from "./framing.ts";
 import { netState } from "./globals.ts";
-import { serverContext } from "../host/services.ts";
 import { netNewQSocket } from "./socket_pool.ts";
+import { netPort } from "./framing.ts";
 
 let localconnectpending = false;
 /** netInit puts this driver first; a sock.driver of 0 means loopback */
@@ -63,7 +63,7 @@ export function loopListen(_state: boolean): void {
 
 /** @see WinQuake/net_loop.c Loop_SearchForHosts */
 export function loopSearchForHosts(_xmit: boolean): void {
-  const { sv, svs } = serverContext;
+  const { sv, svs } = netPort;
   if (sv === null || !sv.active) {
     return;
   }

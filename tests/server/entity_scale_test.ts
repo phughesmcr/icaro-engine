@@ -6,7 +6,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { msgState } from "../../src/net/msg_state.ts";
 
@@ -239,7 +239,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     edicts: sv.edicts,
     models: sv.modelPrecache,
     sounds: sv.soundPrecache,
-    game: serverContext.game,
+    game: serverState.game,
   };
   // the optional word count, and the word if there is one
   const hello = () => {
@@ -257,7 +257,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     ];
   };
   try {
-    serverContext.game = quakeGame; // the hello's "quake" profile
+    serverState.game = quakeGame; // the hello's "quake" profile
     svs.maxclients = 4;
     sv.edicts = [{ v: { message: -1, sounds: 0 } }];
     sv.modelPrecache = [null, "maps/x.bsp"];
@@ -286,14 +286,14 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     sv.edicts = saved.edicts;
     sv.modelPrecache = saved.models;
     sv.soundPrecache = saved.sounds;
-    serverContext.game = saved.game;
+    serverState.game = saved.game;
   }
 });
 
 // Save and restore the server state SV_Write*ToClient reads
 function withServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
   const oldStrings = qcvm.prStringsData;
@@ -303,7 +303,7 @@ function withServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     prSetStringsData(oldStrings);
@@ -314,7 +314,7 @@ function withServer(fn) {
 // the given scale field values, all visible
 function writeEntities(scales, playerScale, setup) {
   const edicts = prAllocEdicts(8, 105);
-  serverContext.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+  serverState.sv = { maxEdicts: 8, numEdicts: 8, edicts };
   sv.numEdicts = 8;
   sv.time = 1;
   sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];

@@ -181,7 +181,6 @@ import {
   svQcvm,
 } from "../../vm/progs_state.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
-import { svServer } from "../../host/services.ts";
 import {
   MAX_BUILTINS,
   pfAcos,
@@ -266,6 +265,7 @@ import {
   prClearQCTokens,
 } from "../../vm/pr_builtins.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
+import { svServer } from "../../vm/progs.ts";
 
 // BUILT-IN FUNCTIONS
 

@@ -30,7 +30,7 @@ import {
   svWritePlayersToClient,
 } from "../../src/server/sv_main.ts";
 import { EdictFieldAccessor, qcvm } from "../../src/vm/progs_state.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
@@ -161,7 +161,7 @@ Deno.test("PR_FindSupportedEffects enables the 2021 light bits only for a progs 
 function withServer(mask, translate, fn) {
   const saved = Object.assign({}, sv);
   const old = {
-    progsSV: serverContext.sv,
+    progsSV: serverState.sv,
     clients: svs.clients,
     maxclients: svs.maxclients,
     mask: qcvm.prEffectsMask,
@@ -176,7 +176,7 @@ function withServer(mask, translate, fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    serverContext.sv = old.progsSV;
+    serverState.sv = old.progsSV;
     svs.clients = old.clients;
     svs.maxclients = old.maxclients;
     qcvm.prEffectsMask = old.mask;
@@ -190,7 +190,7 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
     for (const [qc, wire] of cases) {
       withServer(mask, translate, () => {
         const edicts = prAllocEdicts(8, 105);
-        serverContext.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+        serverState.sv = { maxEdicts: 8, numEdicts: 8, edicts };
         sv.numEdicts = 4;
         sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl"];
         svs.maxclients = 1;

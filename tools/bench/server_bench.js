@@ -16,7 +16,7 @@ import { comEnsureFile } from "../../src/fs/game_files.ts";
 import { cmdInit } from "../../src/console/cmd.ts";
 import { hostInitCommands } from "../../src/server/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { wireServer } from "../../src/wire/server.ts";
+import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import { campaign, horde, sv_cheats } from "../../src/server/host_frame.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { prInit } from "../../src/vm/edict.ts";
@@ -55,13 +55,13 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 await bench_mount(args, () => {
-  wireServer(quakeGame);
+  wireServerPorts(noClientPorts);
   cmdInit(quakeGame.defaultCfg);
   hostInitCommands(quakeGame);
   prInit(quakeGame.progs);
   modInit();
   rInitTextures();
-  svInit();
+  svInit(quakeGame);
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);
   cvarRegisterVariable(sv_cheats);

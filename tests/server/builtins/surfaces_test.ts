@@ -11,7 +11,7 @@ import {
   pfGetsurfacetexture,
 } from "../../../src/server/builtins/surfaces.ts";
 import { mod_brush, SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
-import { serverContext } from "../../../src/host/services.ts";
+import { serverState } from "../../support/server_state.ts";
 import { prAllocEdicts } from "../../../src/vm/edict.ts";
 import {
   OFS_PARM0,
@@ -69,7 +69,7 @@ function setup() {
     prGlobalsInt: qcvm.prGlobalsInt,
     prStringsData: qcvm.prStringsData,
     prStringTempOfs: qcvm.prStringTempOfs,
-    sv: serverContext.sv,
+    sv: serverState.sv,
   };
   const buffer = new ArrayBuffer(64 * 4);
   qcvm.prGlobalsFloat = new Float32Array(buffer);
@@ -78,7 +78,7 @@ function setup() {
   qcvm.prStringTempOfs = 1;
   const edicts = prAllocEdicts(2, 105);
   edicts[1].v.modelindex = 1;
-  serverContext.sv = {
+  serverState.sv = {
     edicts,
     maxEdicts: 2,
     models: [null, twoSquares()],
@@ -89,7 +89,7 @@ function setup() {
     qcvm.prGlobalsInt = saved.prGlobalsInt;
     prSetStringsData(saved.prStringsData);
     qcvm.prStringTempOfs = saved.prStringTempOfs;
-    serverContext.sv = saved.sv;
+    serverState.sv = saved.sv;
   };
 }
 

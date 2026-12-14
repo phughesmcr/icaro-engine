@@ -51,10 +51,9 @@ const ROOTS: Readonly<Record<string, Root>> = {
   room: {
     path: "apps/room-server/game_server.ts",
     compose: async () => {
-      const { quakeGame } = await import("../src/games/quake/game.ts");
       const room = await import("../apps/room-server/compose.ts");
       room.composeRoomConsoleLog(".");
-      room.composeRoomServer(quakeGame);
+      room.composeRoomServer();
     },
   },
   headless: {
@@ -85,13 +84,16 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["touchPort", "platform/ports/touch_port", (m) => m.touchPort],
   ["inputDriver", "platform/ports/input_port", (m) => m.inputDriverRecord()],
   ["netPort", "net/framing", (m) => m.netPort],
-  ["serverContext", "host/services", (m) => m.serverContext],
   ["progsDeps", "vm/progs", (m) => m.progsDeps],
   ["edictDeps", "vm/edict", (m) => m.edictDeps],
   ["svMainDeps", "server/sv_main", (m) => m.svMainDeps],
   ["hostCmdDeps", "server/host_cmd", (m) => m.hostCmdDeps],
   ["playerDeps", "server/player", (m) => m.playerDeps],
   ["monsterMoveDeps", "server/monster_move", (m) => m.monsterMoveDeps],
+  ["localServerDeps", "host/local_server", (m) => m.localServerDeps],
+  ["bspExternalDeps", "sim/model/bsp_external", (m) => m.bspExternalDeps],
+  ["svGame", "server/sv_main", (m) => m.svGame],
+  ["serverSkill", "vm/progs_state", (m) => m.serverSkill],
   [
     "hostHiddenPort",
     "platform/ports/host_hidden_port",

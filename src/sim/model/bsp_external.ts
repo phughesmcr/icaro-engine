@@ -19,7 +19,6 @@ import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
 import { comFindFile, comGameDirName } from "../../fs/game_files.ts";
 import { comEntFileCRCName } from "../../fs/pak_format.ts";
-import { serverContext } from "../../host/services.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type { Texture } from "./types.ts";
 import { modLoadClientAssets, modLoadExternalTextureHook } from "./known.ts";
@@ -30,6 +29,19 @@ import {
   type BspLoadContext,
   findBspxLump,
 } from "./bsp_bspx.ts";
+import type { Server } from "../../host/server_defs.ts";
+
+/** The local server, whose world alone gets the external vis, or null */
+export interface BspExternalDeps {
+  sv: Server | null;
+}
+
+export const bspExternalDeps: BspExternalDeps = { sv: null };
+
+/** Fills bspExternalDeps; the wiring calls it (src/wire/server.ts). */
+export function bspExternalInstall(deps: BspExternalDeps): void {
+  Object.assign(bspExternalDeps, deps);
+}
 
 /** QuakeSpasm cvar: when non-zero, `maps/<name>.ent` replaces the BSP's entities. */
 export const external_ents: CvarDesc = {
@@ -312,7 +324,7 @@ export function loadExternalEntities(
  * remote server have no `sv` and keep the BSP's embedded visibility.
  */
 function isServerWorld(ctx: BspLoadContext): boolean {
-  const sv = serverContext.sv;
+  const sv = bspExternalDeps.sv;
   if (sv === null || sv.modelname === "") return false;
   const loadname = comStripExtension(comSkipPath(ctx.mod.name));
   return loadname.toLowerCase() === sv.name.toLowerCase();

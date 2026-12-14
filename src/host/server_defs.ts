@@ -24,7 +24,6 @@ import type { Model } from "../sim/model/types.ts";
 import { World } from "../sim/world_state.ts";
 import type { NetSocket } from "../net/socket.ts";
 import type { ServerNav } from "../server/nav_graph.ts";
-import { serverContext } from "./services.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { SERVER_OK } from "../platform/trust.ts";
 
@@ -702,6 +701,3 @@ export function svClearServer(): void {
 // svPlayer is hostState's, and the host timing hostTiming's (host_state.ts):
 // those import nothing, so every module can read them. C's host_client is the
 // client of the command context a handler is given (cmd_state.ts).
-
-serverContext.sv = sv;
-serverContext.svs = svs;

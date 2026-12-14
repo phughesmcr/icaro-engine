@@ -26,7 +26,7 @@ import {
 import { hostInitCommands } from "../../src/server/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../../src/server/host_frame.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { clientHostState } from "../../src/host/client_port.ts";
 import { memoryInit } from "../../src/console/memory_init.ts";
 import { prInit } from "../../src/vm/edict.ts";
@@ -276,7 +276,7 @@ Deno.test({
       // apps/room-server/game_server.ts Host_Init_Server, with the stub game and no
       // network
       comInitArgv(["stub_game_test"]);
-      serverContext.game = stubGame;
+      serverState.game = stubGame;
       memoryInit();
       cbufInit();
       cmdInit(stubGame.defaultCfg);
@@ -288,7 +288,7 @@ Deno.test({
       prInit(stubGame.progs);
       modInit();
       rInitTextures();
-      svInit();
+      svInit(stubGame);
       cvarRegisterVariable(campaign);
       cvarRegisterVariable(horde);
       cvarRegisterVariable(sv_cheats);

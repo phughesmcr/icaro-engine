@@ -59,11 +59,8 @@ import {
   qcvm,
   svQcvm,
 } from "../../src/vm/progs_state.ts";
-import {
-  serverContext,
-  svServer,
-  svServerStatic,
-} from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
+import { svServer, svServerStatic } from "../../src/vm/progs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
 
@@ -173,7 +170,7 @@ function results(progs) {
  * set. The server has four edicts and is active; hostError throws.
  */
 function withTwoVMs(body, options = {}) {
-  const savedSv = serverContext.sv;
+  const savedSv = serverState.sv;
   const savedError = progsDeps.hostError;
   const savedCrc = prProfile.headerCrc;
   const errors = [];
@@ -189,7 +186,7 @@ function withTwoVMs(body, options = {}) {
     const server = testProgs("server", 11, { bits: options.bits });
     const client = testProgs("client", 22, options);
     prLoadProgs(server.data);
-    serverContext.sv = {
+    serverState.sv = {
       edicts: prAllocEdicts(4, ENTITYFIELDS),
       numEdicts: 4,
       maxEdicts: 4,
@@ -211,7 +208,7 @@ function withTwoVMs(body, options = {}) {
   } finally {
     prSwitchQCVM(null);
     prClearProgs(clQcvm);
-    serverContext.sv = savedSv;
+    serverState.sv = savedSv;
     progsDeps.hostError = savedError;
     prProfile.headerCrc = savedCrc;
   }
@@ -228,7 +225,7 @@ function inClientVM(fn) {
 
 Deno.test("two progs run alternately with their own stacks, strings and edicts", () => {
   withTwoVMs(({ server, client }) => {
-    const sv = serverContext.sv;
+    const sv = serverState.sv;
     let depths = "";
 
     const runClient = () =>
@@ -600,22 +597,22 @@ Deno.test("the server finds its extension fields once, when a progs loads", () =
 Deno.test("state read before it is set throws an error that names it", () => {
   const saved = {
     globals: qcvm.prGlobalStruct,
-    sv: serverContext.sv,
-    svs: serverContext.svs,
+    sv: serverState.sv,
+    svs: serverState.svs,
   };
   try {
     qcvm.prGlobalStruct = null;
     assertThrows(() => prGlobalStruct(), /no progs loaded/);
-    serverContext.sv = { edicts: null };
+    serverState.sv = { edicts: null };
     assertThrows(() => prEdicts(), /no map loaded/);
-    serverContext.sv = null;
-    serverContext.svs = null;
+    serverState.sv = null;
+    serverState.svs = null;
     assertThrows(() => svServer(), /SV_Server: /);
     assertThrows(() => svServerStatic(), /SV_ServerStatic: /);
   } finally {
     qcvm.prGlobalStruct = saved.globals;
-    serverContext.sv = saved.sv;
-    serverContext.svs = saved.svs;
+    serverState.sv = saved.sv;
+    serverState.svs = saved.svs;
   }
 });
 
@@ -675,7 +672,7 @@ Deno.test("a version 7 progs writes an entity's field in either VM, and not the 
   for (const bits of [16, 32]) {
     withTwoVMs(({ server, client }) => {
       setBuiltins(() => {});
-      const sv = serverContext.sv;
+      const sv = serverState.sv;
       qcvm.prGlobalStruct.self = 2;
       prExecuteProgram(server.main.number);
       assertEqual(

@@ -145,7 +145,7 @@ import {
   svExecuteUserCommand,
   svReadQcRequest,
 } from "../../../src/server/player.ts";
-import { serverContext } from "../../../src/host/services.ts";
+import { serverState } from "../../support/server_state.ts";
 import {
   prAllocEdicts,
   prExtfields,
@@ -2625,8 +2625,8 @@ function e2eServerProgs() {
 /** Runs body with the headless server's progs and edicts replaced by a synthetic one */
 function withE2eServer(body) {
   const saved = {
-    sv: serverContext.sv,
-    svs: serverContext.svs,
+    sv: serverState.sv,
+    svs: serverState.svs,
     crc: prProfile.headerCrc,
     fields: Object.assign({}, sv),
     maxclients: svs.maxclients,
@@ -2661,8 +2661,8 @@ function withE2eServer(body) {
     body({ client, progs, pings });
   } finally {
     Object.assign(sv, saved.fields);
-    serverContext.sv = saved.sv;
-    serverContext.svs = saved.svs;
+    serverState.sv = saved.sv;
+    serverState.svs = saved.svs;
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     prProfile.headerCrc = saved.crc;

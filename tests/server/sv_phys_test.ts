@@ -72,7 +72,7 @@ import {
 } from "../../src/host/server_defs.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import {
@@ -87,6 +87,8 @@ import {
 } from "../../src/sim/model/bspfile.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { svClearWorld, svLinkEdict } from "../../src/server/world.ts";
+
+await import("../support/server_calls.ts");
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;
@@ -179,8 +181,8 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
     prStatements: qcvm.prStatements,
-    progs_sv: serverContext.sv,
-    progs_svs: serverContext.svs,
+    progs_sv: serverState.sv,
+    progs_svs: serverState.svs,
     cvar: [sv_freezenonclients.string, sv_freezenonclients.value],
   };
 
@@ -229,8 +231,8 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
 
-    serverContext.sv = sv;
-    serverContext.svs = server_svs;
+    serverState.sv = sv;
+    serverState.svs = server_svs;
 
     // world (0) and a non-client (2) both think this frame; 1 is a live
     // client, whose PlayerPreThink and PlayerPostThink record it
@@ -265,8 +267,8 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
     prSetStatements(saved.prStatements);
-    serverContext.sv = saved.progs_sv;
-    serverContext.svs = saved.progs_svs;
+    serverState.sv = saved.progs_sv;
+    serverState.svs = saved.progs_svs;
     restore();
     sv_freezenonclients.string = saved.cvar[0];
     sv_freezenonclients.value = saved.cvar[1];
@@ -450,8 +452,8 @@ function thinkTimes(step, seconds) {
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
     prStatements: qcvm.prStatements,
-    progs_sv: serverContext.sv,
-    progs_svs: serverContext.svs,
+    progs_sv: serverState.sv,
+    progs_svs: serverState.svs,
   };
   const thinks = [];
   const gs = {
@@ -495,8 +497,8 @@ function thinkTimes(step, seconds) {
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
-    serverContext.sv = sv;
-    serverContext.svs = server_svs;
+    serverState.sv = sv;
+    serverState.svs = server_svs;
     for (const e of [0, 1, 2]) sv.edicts[e].v.movetype = MOVETYPE_NONE;
     sv.edicts[2].v.think = 1;
     sv.edicts[2].v.nextthink = 1.1;
@@ -510,8 +512,8 @@ function thinkTimes(step, seconds) {
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
     prSetStatements(saved.prStatements);
-    serverContext.sv = saved.progs_sv;
-    serverContext.svs = saved.progs_svs;
+    serverState.sv = saved.progs_sv;
+    serverState.svs = saved.progs_svs;
     restore();
   }
 }
@@ -749,7 +751,7 @@ Deno.test('"//v_water" waits for the client to spawn', () => {
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -757,7 +759,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -786,7 +788,7 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  serverContext.sv = sv;
+  serverState.sv = sv;
   svClearWorld(sv.world);
   return sv.edicts;
 }
@@ -1041,14 +1043,14 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
 // precached. A sound here is 17 bytes: no optional fields, 3 int32 coords.
 function soundsOf(game, fn) {
   const old = {
-    game: serverContext.game,
+    game: serverState.game,
     precache: sv.soundPrecache,
     data: sv.datagram.data,
     maxsize: sv.datagram.maxsize,
     cursize: sv.datagram.cursize,
   };
   try {
-    serverContext.game = game;
+    serverState.game = game;
     setPhysicsSoundDefaults(game);
     sv.soundPrecache = ["", "demon/dland2.wav", "misc/h2ohit1.wav", null];
     sv.datagram.data = new Uint8Array(1024);
@@ -1061,7 +1063,7 @@ function soundsOf(game, fn) {
     }
     return sounds.join();
   } finally {
-    serverContext.game = old.game;
+    serverState.game = old.game;
     setPhysicsSoundDefaults(null);
     sv.soundPrecache = old.precache;
     sv.datagram.data = old.data;

@@ -43,11 +43,11 @@ import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { sv } from "../../src/host/server_defs.ts";
-import { serverContext } from "../../src/host/services.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import "../../src/vm/progdefs.ts";
 import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.ts";
 import { arg, median } from "./args.js";
+import { progsDeps } from "../../src/vm/progs.ts";
 
 wireServerPorts(noClientPorts);
 
@@ -155,7 +155,7 @@ prInit({
   initProgsBuiltins() {},
   checkextensionCvar: null,
 });
-serverContext.sv = sv;
+progsDeps.sv = sv;
 prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
 sv.edicts = prAllocEdicts(4, ENTITYFIELDS);
 sv.numEdicts = sv.maxEdicts = 4;

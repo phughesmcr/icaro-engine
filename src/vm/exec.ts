@@ -43,7 +43,7 @@ import {
   prGlobalStringNoContents,
 } from "./value_print.ts";
 import { ss_active } from "../host/server_defs.ts";
-import { svServer } from "../host/services.ts";
+import { svServer } from "./progs.ts";
 
 /** @see WinQuake/pr_exec.c pr_opnames */
 const prOpnames = [

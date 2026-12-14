@@ -79,7 +79,7 @@ function initEngine() {
       prInit(quakeGame.progs);
       modInit();
       rInitTextures();
-      svInit();
+      svInit(null);
       cvarRegisterVariable(campaign);
       cvarRegisterVariable(horde);
       cvarRegisterVariable(sv_cheats);

@@ -6,7 +6,7 @@
 
 import { assert, assertEqual } from "../support/assert.ts";
 import * as common from "../../src/console/print.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
 import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
 import {
@@ -72,7 +72,7 @@ function saveVM() {
     prStringsData: qcvm.prStringsData,
     prXfunction: qcvm.prXfunction,
     prXstatement: qcvm.prXstatement,
-    progs_sv: serverContext.sv,
+    progs_sv: serverState.sv,
     svFields: Object.assign({}, sv),
   };
 
@@ -89,7 +89,7 @@ function saveVM() {
     qcvm.prXfunction = saved.prXfunction;
     qcvm.prXstatement = saved.prXstatement;
     Object.assign(sv, saved.svFields);
-    serverContext.sv = saved.progs_sv;
+    serverState.sv = saved.progs_sv;
   };
 }
 
@@ -116,7 +116,7 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  serverContext.sv = sv;
+  serverState.sv = sv;
   svClearWorld(sv.world);
 }
 
@@ -549,7 +549,7 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -557,7 +557,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }

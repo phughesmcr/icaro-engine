@@ -8,14 +8,14 @@
  * on the server itself, or needs it inside this hostFrame (no lerp, the
  * shared model cache), still reads sv.
  *
- * The default view reads serverContext's sv and svs, the server in this
+ * The default view reads localServerDeps' sv and svs, the server in this
  * thread. A Worker server installs its own with setLocalServer.
  *
  * @module
  */
 
 import { cmdArgc, cmdArgv } from "../console/cmd.ts";
-import { serverContext } from "./services.ts";
+import type { Server, ServerStatic } from "./server_defs.ts";
 
 /** What the client and the page read of the local server. */
 export interface LocalServer {
@@ -33,30 +33,43 @@ export interface LocalServer {
   readonly activeClients: number;
 }
 
-/** The server on this thread, read from serverContext. */
+/** The server on this thread, or null members without one */
+export interface LocalServerDeps {
+  sv: Server | null;
+  svs: ServerStatic | null;
+}
+
+export const localServerDeps: LocalServerDeps = { sv: null, svs: null };
+
+/** Fills localServerDeps; the wiring calls it (src/wire/server.ts). */
+export function localServerInstall(deps: LocalServerDeps): void {
+  Object.assign(localServerDeps, deps);
+}
+
+/** The server on this thread, read from localServerDeps. */
 const inThreadServer: LocalServer = {
   get active() {
-    const sv = serverContext.sv;
+    const sv = localServerDeps.sv;
     return sv !== null && sv.active === true;
   },
   get name() {
-    const sv = serverContext.sv;
+    const sv = localServerDeps.sv;
     return sv !== null ? sv.name : "";
   },
   get maxClients() {
-    const svs = serverContext.svs;
+    const svs = localServerDeps.svs;
     return svs !== null ? svs.maxclients : 0;
   },
   get maxClientsLimit() {
-    const svs = serverContext.svs;
+    const svs = localServerDeps.svs;
     return svs !== null ? svs.maxclientslimit : 0;
   },
   get spawnCount() {
-    const svs = serverContext.svs;
+    const svs = localServerDeps.svs;
     return svs !== null ? svs.spawncount : 0;
   },
   get activeClients() {
-    const svs = serverContext.svs;
+    const svs = localServerDeps.svs;
     if (svs === null) return 0;
     const clients = svs.clients;
     const max = Math.min(svs.maxclients, clients.length);

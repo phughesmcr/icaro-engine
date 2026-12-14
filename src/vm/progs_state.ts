@@ -38,6 +38,14 @@ export const MAX_STACK_DEPTH = 1024;
 export const LOCALSTACK_SIZE = 16384;
 
 /**
+ * host.c: the skill the current level was spawned at, which can differ from
+ * the skill cvar the user changes meanwhile (svSpawnServer sets it,
+ * edLoadFromFile reads it). One value for the server, whichever VM is current.
+ * @see WinQuake/host_cmd.c current_skill
+ */
+export const serverSkill = { current: 0 };
+
+/**
  * A QuakeC builtin: reads its parms from, and returns into, prGlobals.
  * @see WinQuake/progs.h builtin_t
  */
@@ -376,7 +384,7 @@ export interface Qcvm {
    */
   protocol: number;
   /**
-   * null for the server VM, whose edicts are serverContext.sv's, read live
+   * null for the server VM, whose edicts are progsDeps.sv's, read live
    * (prEdictTable, progs.ts)
    */
   edictTable: EdictTable | null;

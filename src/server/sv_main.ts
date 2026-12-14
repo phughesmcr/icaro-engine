@@ -222,7 +222,6 @@ import {
   netSendUnreliableMessage,
 } from "../net/net_main.ts";
 import { netState } from "../net/globals.ts";
-import { serverContext } from "../host/services.ts";
 import { ca_dedicated, clientHostState } from "../host/client_port.ts";
 import {
   svClearDatagramMarks,
@@ -311,6 +310,8 @@ import type { NetSocket } from "../net/socket.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { progsDeps } from "../vm/progs.ts";
+import type { GameModule } from "../game-api/game_module.ts";
+import { serverSkill } from "../vm/progs_state.ts";
 
 /** What spawning a server calls in host_frame.ts, which imports this module. */
 export interface SvMainDeps {
@@ -326,6 +327,12 @@ export const svMainDeps: SvMainDeps = {
 export function svMainInstall(deps: SvMainDeps): void {
   Object.assign(svMainDeps, deps);
 }
+
+/**
+ * The game module the server runs, or null: svInit's argument. Tests that
+ * don't call svInit assign it.
+ */
+export const svGame: { module: GameModule | null } = { module: null };
 
 // Module-level state
 
@@ -410,7 +417,8 @@ export function svProtocolF(): void {
 }
 
 /** @see WinQuake/sv_main.c SV_Init */
-export function svInit() {
+export function svInit(game: GameModule | null) {
+  svGame.module = game;
   cvarRegisterVariable(sv_maxvelocity);
   cvarRegisterVariable(sv_gravity);
   cvarRegisterVariable(sv_friction);
@@ -432,7 +440,7 @@ export function svInit() {
   cvarRegisterVariable(sv_gameplayfix_creasevelocity);
   cvarRegisterVariable(pm_bunnyspeedcap);
   cvarRegisterVariable(sv_gameplayfix_tosssplash);
-  setPhysicsSoundDefaults(serverContext.game);
+  setPhysicsSoundDefaults(svGame.module);
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);
   cvarRegisterVariable(max_edicts); //johnfitz
@@ -486,7 +494,7 @@ export function svSendServerinfo(client: Client): void {
   // The game module's profile id. With no module installed (only unit tests;
   // hostInit and game_server.ts install one) the id is deliberately "": the
   // engine names no game, and a client expects "" only when it has none too.
-  const game = serverContext.game;
+  const game = svGame.module;
   msgWriteString(client.message, game !== null ? game.protocolId : "");
   msgWriteByte(client.message, 0); // required capability words: none in use
   // optional capability words: ICAP_OPT_LERPFINISH always, and
@@ -2839,7 +2847,7 @@ export function svModelIndex(name: string): number {
 
 /** The game's player model (C: "progs/player.mdl"), or null without one */
 function svPlayerModel(): string | null {
-  const game = serverContext.game;
+  const game = svGame.module;
   return game !== null ? game.assets.playerModel : null;
 }
 
@@ -3009,15 +3017,15 @@ export function svSpawnServer(server: string): void {
   if (coop.value) {
     cvarSetValue("deathmatch", 0);
   }
-  serverContext.currentSkill = (skill.value + 0.5) | 0;
-  if (serverContext.currentSkill < 0) {
-    serverContext.currentSkill = 0;
+  serverSkill.current = (skill.value + 0.5) | 0;
+  if (serverSkill.current < 0) {
+    serverSkill.current = 0;
   }
-  if (serverContext.currentSkill > 3) {
-    serverContext.currentSkill = 3;
+  if (serverSkill.current > 3) {
+    serverSkill.current = 3;
   }
 
-  cvarSetValue("skill", serverContext.currentSkill);
+  cvarSetValue("skill", serverSkill.current);
 
   // set up the new server
   svMainDeps.hostClearMemory();
@@ -3026,8 +3034,6 @@ export function svSpawnServer(server: string): void {
   svClearServer();
 
   // Ensure progs.ts has references to the canonical server objects
-  serverContext.sv = sv;
-  serverContext.svs = svs;
 
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";

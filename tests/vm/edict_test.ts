@@ -30,7 +30,7 @@ import {
   prSetStringsData,
 } from "../../src/vm/progs.ts";
 import * as pr from "../../src/vm/progs.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 // registers the effect keys' hook
 import "../../src/server/builtins/particles.ts";
 import {
@@ -52,8 +52,8 @@ import { progsDeps } from "../../src/vm/progs.ts";
 await import("../support/server_calls.ts");
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
-  const oldSV = serverContext.sv;
-  const oldSVS = serverContext.svs;
+  const oldSV = serverState.sv;
+  const oldSVS = serverState.svs;
   const server = {
     maxEdicts: 10,
     numEdicts: 6,
@@ -68,8 +68,8 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   server.edicts[5].freetime = 0;
 
   try {
-    serverContext.sv = server;
-    serverContext.svs = serverStatic;
+    serverState.sv = server;
+    serverState.svs = serverStatic;
 
     const allocated = edAlloc();
     if (allocated.index !== 5) {
@@ -85,8 +85,8 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
       throw new Error(`expected 6 edicts, got ${server.numEdicts}`);
     }
   } finally {
-    serverContext.sv = oldSV;
-    serverContext.svs = oldSVS;
+    serverState.sv = oldSV;
+    serverState.svs = oldSVS;
   }
 });
 
@@ -183,7 +183,7 @@ function withVM(fn) {
     prGlobals: qcvm.prGlobals,
     prGlobalsInt: qcvm.prGlobalsInt,
     prStringsData: qcvm.prStringsData,
-    sv: serverContext.sv,
+    sv: serverState.sv,
   };
   const printed = [];
   common.conSetPrintFunctions(
@@ -208,7 +208,7 @@ function withVM(fn) {
     qcvm.prGlobaldefs = saved.prGlobaldefs;
     qcvm.prGlobals = saved.prGlobals;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
-    serverContext.sv = saved.sv;
+    serverState.sv = saved.sv;
     common.conSetPrintFunctions(null, null);
   }
 }
@@ -313,7 +313,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
 Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone', () => {
   withVM(() => {
     const edicts = prAllocEdicts(2, 8);
-    serverContext.sv = { edicts };
+    serverState.sv = { edicts };
     const ent = edicts[1];
     edParseEdict('"angle" "90" "origin" "1 2 3" }', ent);
     const f = (ofs) => ent._fieldAccessor.getFloat(ofs);
@@ -330,9 +330,9 @@ Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
   withVM(() => {
     const edicts = prAllocEdicts(8, 8);
     const fake = { edicts, numEdicts: 4, maxEdicts: 8, time: 10 };
-    serverContext.sv = fake;
-    const oldSvs = serverContext.svs;
-    serverContext.svs = { maxclients: 1 };
+    serverState.sv = fake;
+    const oldSvs = serverState.svs;
+    serverState.svs = { maxclients: 1 };
     try {
       edicts[2].free = true;
       edicts[2].freetime = 9.8; // too recent
@@ -344,7 +344,7 @@ Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
       assertEqual(edAlloc(), edicts[4], "appended");
       assertEqual(fake.numEdicts, 5, "grown");
     } finally {
-      serverContext.svs = oldSvs;
+      serverState.svs = oldSvs;
     }
   });
 });
@@ -416,7 +416,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
 });
 
 Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const errors = [];
   const oldHostError = progsDeps.hostError;
   progsDeps.hostError = (message) => {
@@ -426,7 +426,7 @@ Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
 
   try {
     const edicts = prAllocEdicts(2, 105);
-    serverContext.sv = { numEdicts: 1, maxEdicts: 2, edicts };
+    serverState.sv = { numEdicts: 1, maxEdicts: 2, edicts };
 
     let threw = false;
     try {
@@ -453,18 +453,18 @@ Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
     );
   } finally {
     progsDeps.hostError = oldHostError;
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
   }
 });
 
 Deno.test("ED_Free unlinks the edict from the area node list", () => {
-  const oldSV = serverContext.sv;
+  const oldSV = serverState.sv;
   const edicts = prAllocEdicts(4, 105);
   const head = new Link();
   clearLink(head);
 
   try {
-    serverContext.sv = { time: 5, numEdicts: 4, maxEdicts: 4, edicts };
+    serverState.sv = { time: 5, numEdicts: 4, maxEdicts: 4, edicts };
     insertLinkBefore(edicts[2].area, head);
     assertEqual(head.next, edicts[2].area, "linked before free");
 
@@ -474,7 +474,7 @@ Deno.test("ED_Free unlinks the edict from the area node list", () => {
     assertEqual(edicts[2].free, true, "edict freed");
     edFree(edicts[3]); // never linked: must not throw
   } finally {
-    serverContext.sv = oldSV;
+    serverState.sv = oldSV;
   }
 });
 
@@ -556,7 +556,7 @@ Deno.test("saved floats are written as %f and read back", () => {
 Deno.test("a savegame keeps effect numbers for progs without the fields", () => {
   withVM(() => {
     const edicts = prAllocEdicts(3, 8);
-    serverContext.sv = { edicts };
+    serverState.sv = { edicts };
     edParseEdict('"traileffectnum" "3" "emiteffectnum" "4" }', edicts[1]);
     const lines = [];
     qcvm.prFielddefs = [{ type: 0, ofs: 0, sName: 0 }];

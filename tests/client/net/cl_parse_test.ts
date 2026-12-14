@@ -46,9 +46,7 @@ const { svSendServerinfo } = await import(
 const { Client, sv, svs } = await import(
   "../../../src/host/server_defs.ts"
 );
-const { serverContext } = await import(
-  "../../../src/host/services.ts"
-);
+const { serverState } = await import("../../support/server_state.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { szAlloc } = await import("../../../src/net/sizebuf.ts");
 const { comSetLooseFileBasePath } = await import(
@@ -329,13 +327,13 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     edicts: sv.edicts,
     models: sv.modelPrecache,
     sounds: sv.soundPrecache,
-    game: serverContext.game,
+    game: serverState.game,
   };
   const client = new Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   try {
-    serverContext.game = quakeGame;
+    serverState.game = quakeGame;
     TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
     svs.maxclients = 3;
     svs.clients = [client];
@@ -369,7 +367,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     sv.edicts = saved.edicts;
     sv.modelPrecache = saved.models;
     sv.soundPrecache = saved.sounds;
-    serverContext.game = saved.game;
+    serverState.game = saved.game;
   }
 });
 

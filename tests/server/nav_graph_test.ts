@@ -183,9 +183,7 @@ Deno.test({
     const { cvarRegisterVariable } = await import(
       "../../src/console/cvar.ts"
     );
-    const { serverContext } = await import(
-      "../../src/host/services.ts"
-    );
+    const { serverState } = await import("../support/server_state.ts");
     const { memoryInit } = await import("../../src/console/memory_init.ts");
     const { prInit } = await import("../../src/vm/edict.ts");
     const { prEdictNum } = await import("../../src/vm/progs.ts");
@@ -248,7 +246,7 @@ Deno.test({
     };
     try {
       comInitArgv(["sv_nav_test"]);
-      serverContext.game = quakeGame;
+      serverState.game = quakeGame;
       memoryInit();
       cbufInit();
       cmdInit(quakeGame.defaultCfg);
@@ -260,7 +258,7 @@ Deno.test({
       prInit(quakeGame.progs);
       modInit();
       rInitTextures();
-      svInit();
+      svInit(quakeGame);
       cvarRegisterVariable(campaign);
       cvarRegisterVariable(horde);
       cvarRegisterVariable(sv_cheats);

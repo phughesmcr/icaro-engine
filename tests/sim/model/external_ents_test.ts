@@ -16,7 +16,7 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { comEntFileCRCName } from "../../../src/fs/pak_format.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
-import { serverContext } from "../../../src/host/services.ts";
+import { serverState } from "../../support/server_state.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
 await import("../../support/model_bind.ts");
 
@@ -74,12 +74,12 @@ function withCvar(name, value, fn) {
 }
 
 function withServerMap(name, fn) {
-  const old = serverContext.sv;
-  serverContext.sv = { name: name, modelname: "maps/" + name + ".bsp" };
+  const old = serverState.sv;
+  serverState.sv = { name: name, modelname: "maps/" + name + ".bsp" };
   try {
     return fn();
   } finally {
-    serverContext.sv = old;
+    serverState.sv = old;
   }
 }
 

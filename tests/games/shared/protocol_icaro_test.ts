@@ -15,7 +15,7 @@
 
 import { assertEqual } from "../../support/assert.ts";
 import { TD_Mount } from "../../support/test_data.ts";
-import { serverContext } from "../../../src/host/services.ts";
+import { serverState } from "../../support/server_state.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { hostState } from "../../../src/host/host_state.ts";
 import {
@@ -1132,16 +1132,16 @@ function fillPacket(p, alpha) {
 }
 
 function withServerEdicts(fn) {
-  const oldSV = serverContext.sv;
+  const oldSV = serverState.sv;
   try {
-    serverContext.sv = {
+    serverState.sv = {
       maxEdicts: MAX_EDICTS,
       numEdicts: MAX_EDICTS,
       edicts: prAllocEdicts(64, 105),
     };
     fn();
   } finally {
-    serverContext.sv = oldSV;
+    serverState.sv = oldSV;
   }
 }
 
@@ -1269,8 +1269,8 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
 });
 
 Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alpha", () => {
-  const oldSV = serverContext.sv;
-  const oldSVS = serverContext.svs;
+  const oldSV = serverState.sv;
+  const oldSVS = serverState.svs;
   try {
     const s = {
       maxEdicts: 2000,
@@ -1278,8 +1278,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       time: 0,
       edicts: prAllocEdicts(8, 105),
     };
-    serverContext.sv = s;
-    serverContext.svs = { maxclients: 1 };
+    serverState.sv = s;
+    serverState.svs = { maxclients: 1 };
     let last = null;
     for (let i = 0; i < 1030; i++) last = edAlloc();
     assertEqual(s.numEdicts, 1032, "num_edicts after 1030 allocations");
@@ -1320,8 +1320,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       );
     }
   } finally {
-    serverContext.sv = oldSV;
-    serverContext.svs = oldSVS;
+    serverState.sv = oldSV;
+    serverState.svs = oldSVS;
   }
 });
 
@@ -1336,7 +1336,7 @@ Deno.test("max_edicts is Ironwail's cvar, with its default and bounds", () => {
 // sounds, clientdata and playerinfo
 
 Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255", () => {
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldPrecache = sv.soundPrecache;
   const oldNum = sv.numEdicts;
   const oldMax = sv.maxEdicts;
@@ -1349,7 +1349,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
   const savedClPrecache = cl.soundPrecache[1300];
 
   try {
-    serverContext.sv = sv;
+    serverState.sv = sv;
     sv.numEdicts = 9001;
     sv.maxEdicts = MAX_EDICTS;
     // svStartSound's lookup stops at the first empty slot
@@ -1381,7 +1381,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
       "parsed sound",
     );
   } finally {
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     sv.soundPrecache = oldPrecache;
     sv.numEdicts = oldNum;
     sv.maxEdicts = oldMax;

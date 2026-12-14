@@ -129,7 +129,6 @@ import { netDiagChoke, netDiagLoss } from "../net/diagnostics.ts";
 import { svLinkEdict } from "./world.ts";
 import { svCsqcEnable } from "./csqc.ts";
 import { svBroadcastPrintf, svClientPrintf } from "./messages.ts";
-import { serverContext } from "../host/services.ts";
 import {
   comBaseIsOwnData,
   comEnsureFile,
@@ -169,6 +168,7 @@ import {
 } from "../platform/save_names.ts";
 import { sysError } from "../platform/sys.ts";
 import { progsDeps } from "../vm/progs.ts";
+import { serverSkill } from "../vm/progs_state.ts";
 
 /** What the host commands call in host_frame.ts, which imports this module. */
 export interface HostCmdDeps {
@@ -2116,7 +2116,7 @@ function hostWriteSave(name: string): boolean {
     lines.push(String(svs.clients[0].spawnParms[i]));
   }
 
-  lines.push(String(serverContext.currentSkill));
+  lines.push(String(serverSkill.current));
   lines.push(sv.name);
   lines.push(String(sv.time));
 

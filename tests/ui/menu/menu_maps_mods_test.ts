@@ -42,6 +42,8 @@ import {
   TC_SetState,
 } from "../../support/client_bind.ts";
 
+await import("../../support/server_calls.ts");
+
 // The characters of the last frame, by row
 const screen = new Map();
 const sounds = [];

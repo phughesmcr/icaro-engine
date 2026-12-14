@@ -47,7 +47,9 @@ const { comAddPakSequence, comEnsureFile, comSetLazyPakSize } = await import(
 const { cbufInit, cmdInit } = await import("../../src/console/cmd.ts");
 const { hostInitCommands } = await import("../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const { wireServer } = await import("../../src/wire/server.ts");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../src/wire/server.ts"
+);
 const { campaign, horde, sv_cheats } = await import(
   "../../src/server/host_frame.ts"
 );
@@ -73,7 +75,7 @@ sample("engine modules imported");
 const quiet = console.log;
 console.log = () => {};
 comInitArgv(["game_server"]);
-wireServer(quakeGame);
+wireServerPorts(noClientPorts);
 memoryInit();
 cbufInit();
 cmdInit(quakeGame.defaultCfg);
@@ -89,7 +91,7 @@ netInit();
 prInit(quakeGame.progs);
 modInit();
 rInitTextures();
-svInit();
+svInit(quakeGame);
 cvarRegisterVariable(campaign);
 cvarRegisterVariable(horde);
 cvarRegisterVariable(sv_cheats);

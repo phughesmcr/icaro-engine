@@ -1,5 +1,7 @@
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { openSockets } from "../../../tests/support/net_sockets.ts";
+
+await import("../../../tests/support/server_calls.ts");
 // Session lifecycle tests for apps/room-server/webtransport_server.ts, driven
 // through in-memory WebTransport pairs (tests/support/fake_webtransport.ts).
 
