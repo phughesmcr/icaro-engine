@@ -399,6 +399,36 @@ Deno.test("a lost WebGPU device gets a new renderer at once", async () => {
   });
 });
 
+Deno.test("WebGPU devices lost long after their restore are all replaced", async () => {
+  let now = 0;
+  const realNow = performance.now;
+  performance.now = () => now;
+  try {
+    await withWebGPU(async (rig) => {
+      for (let i = 0; i < 8; i++) {
+        now += 6000;
+        await rig.lose(rig.all[i]);
+      }
+      assertEqual(rig.all.length, 9);
+      assertEqual(loss.glContextLost(), false, "drawing");
+      assertEqual(rig.errors.length, 0);
+    });
+  } finally {
+    performance.now = realNow;
+  }
+});
+
+Deno.test("a real device loss, told to three first, is replaced once", async () => {
+  await withWebGPU(async (rig) => {
+    const r0 = rig.all[0];
+    r0.onDeviceLost({ api: "WebGPU", message: "gone", reason: "unknown" });
+    assertEqual(loss.glContextLost(), true, "paused at once");
+    await rig.lose(r0);
+    assertEqual(rig.calls.join(", "), "release r0, recreate r1");
+    assertEqual(loss.glContextLost(), false, "drawing again");
+  });
+});
+
 Deno.test("a device the engine disposed of itself is not replaced", async () => {
   await withWebGPU(async (rig) => {
     vidState.renderer = null; // vidShutdown

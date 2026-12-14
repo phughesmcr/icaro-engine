@@ -64,9 +64,10 @@ const browserRebuild: RendererRebuild = {
   },
 };
 
-// Losses of a WebGPU device, each this soon after the last, before giving up
-const MAX_DEVICE_LOSSES = 3;
-const DEVICE_LOSS_WINDOW_MS = 60_000;
+// A new WebGPU device lost this soon after it started drawing is a loop; this
+// many in a row and the engine gives up
+const DEVICE_LOOP_MS = 5_000;
+const MAX_QUICK_LOSSES = 3;
 
 let contextLost = false;
 let hookedCanvas: NonNullable<RendererLike["domElement"]> | null = null;
@@ -75,8 +76,8 @@ let current: RendererLike | null = null; // the renderer now drawing
 let released = false; // current is disposed and waits to be replaced
 let releasing: Promise<void> | void; // current's disposal
 let losses = 0; // to spot a loss while a renderer is being made
-let deviceLosses = 0; // WebGPU devices lost in quick succession
-let lastDeviceLoss = -Infinity; // performance.now() of the last
+let quickLosses = 0; // WebGPU devices in a row lost soon after restore
+let restoredAt = -Infinity; // performance.now() of the last restore
 
 // True while the WebGL context or WebGPU device is lost.
 export function glContextLost(): boolean {
@@ -150,11 +151,10 @@ async function glReplaceDevice(
   }
   contextLost = true;
   released = true;
-  const now = performance.now();
-  if (now - lastDeviceLoss > DEVICE_LOSS_WINDOW_MS) deviceLosses = 0;
-  lastDeviceLoss = now;
+  const quick = performance.now() - restoredAt < DEVICE_LOOP_MS;
+  quickLosses = quick ? quickLosses + 1 : 0;
   await rebuild.release(r);
-  if (++deviceLosses > MAX_DEVICE_LOSSES) {
+  if (quickLosses >= MAX_QUICK_LOSSES) {
     glGiveUp("The GPU keeps being lost.");
     return;
   }
@@ -183,6 +183,7 @@ function glRebuildRenderer(rebuild: RendererRebuild): void {
         return;
       }
       released = false;
+      restoredAt = performance.now();
       glContextRestored(next);
       console.warn(`${what} restored`);
     },
@@ -251,8 +252,8 @@ export function glContextLossReset(): void {
   released = false;
   releasing = undefined;
   losses = 0;
-  deviceLosses = 0;
-  lastDeviceLoss = -Infinity;
+  quickLosses = 0;
+  restoredAt = -Infinity;
 }
 
 export const contextLossDriver: ContextLossDriver = {
