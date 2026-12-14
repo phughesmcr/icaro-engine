@@ -94,8 +94,6 @@ import {
 } from "../sim/model/bspfile.ts";
 import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
-import {} from "../sim/model/types.ts";
-import type {} from "../sim/model/types.ts";
 import type { RenderFog } from "../platform/ports/render_port.ts";
 import type {
   CvarDesc,

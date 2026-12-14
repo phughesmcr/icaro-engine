@@ -18,7 +18,6 @@ import { rCustomSkinTexture } from "./csqc_skin.ts";
 import { rGetPlayerSkin } from "./player_skin.ts";
 import { glDrawMD5Frame } from "./model/md5_mesh.ts";
 import { glSkelDynamicTexture, glSkelTemplate } from "./skeleton_draw.ts";
-import {} from "../sim/model/skeleton.ts";
 import {
   gl_doubleeyes,
   gl_nocolors,
@@ -31,7 +30,6 @@ import {
   glCreateShadowMaterial,
 } from "./materials.ts";
 import { rAvertexNormals } from "./normal_dots.ts";
-import {} from "../sim/mathlib.ts";
 import {
   cl_gun_fovscale,
   cl_gun_x,
@@ -42,7 +40,6 @@ import {
   vright,
   vup,
 } from "./frontend/refdef.ts";
-import {} from "../sim/model/alias.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
 import { type AliasMeshData, rAliasMeshNew, rMesh } from "./mesh_handles.ts";

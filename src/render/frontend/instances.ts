@@ -482,9 +482,14 @@ export function instanceOwners(): readonly Entity[] {
   return _owners;
 }
 
+// The entity of each row of the table last filled, for what the backend
+// still reads from it (skins, lighting, alpha, brush surfaces)
+const _rowEntity: (Entity | null)[] = new Array(INSTANCE_CAPACITY).fill(null);
+
 /**
  * A new map: every key is zeroed and numbering starts again at 1. Static
- * entities keep their identity across maps, so their keys must go too.
+ * entities keep their identity across maps, so their keys must go too. The
+ * rows' entities are let go, so the last map's entities aren't kept alive.
  */
 export function instancesNewMap(): void {
   for (let i = 0; i < _owners.length; i++) {
@@ -492,14 +497,11 @@ export function instancesNewMap(): void {
   }
   _owners.length = 0;
   _nextKey = 1;
+  _rowEntity.fill(null);
 }
 
 // ---------------------------------------------------------------------------
 // The fill
-
-// The entity of each row of the table last filled, for what the backend
-// still reads from it (skins, lighting, alpha, brush surfaces)
-const _rowEntity: (Entity | null)[] = new Array(INSTANCE_CAPACITY).fill(null);
 
 /** The entity row `row` was written for. */
 export function instanceEntity(row: number): Entity {
@@ -659,7 +661,7 @@ export function instancesFillEntities(
   frame: RenderFrame | null,
 ): void {
   t.count = 0;
-  if (!r_drawentities.value) return;
+  if (r_drawentities.value === 0) return;
   if (frame === null) return;
   const visedicts = frame.visedicts;
   const numvisedicts = frame.numvisedicts;
@@ -756,7 +758,9 @@ export function instancesAddMirrorBody(
   frame: RenderFrame | null,
   entities: readonly Entity[] | null,
 ): number {
-  if (!r_drawentities.value || frame === null || entities === null) return -1;
+  if (r_drawentities.value === 0 || frame === null || entities === null) {
+    return -1;
+  }
   const ent = entities[frame.viewentity];
   if (ent == null || ent.model == null || ent.model.type !== mod_alias) {
     return -1;
