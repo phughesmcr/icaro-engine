@@ -108,23 +108,49 @@ The page loads both games' server halves [code]:
 imports `games/registry.ts`, which statically imports `games/quake/game.ts` and
 `games/icaro/game.ts`. Those import `server/builtins/pr_cmds` and
 `hostCheatAllowed` from `server/host_cmd`, and stage 3's PR 5 adds `svPlayer`
-from `server/state`. So the page-entry graph reaches `server/` through them,
-and PR 13 can't pass as the modules stand.
+from `server/state`.
 
 The page reads little of a `GameModule`: its `name`, `defaultCfg`, `progs` (the
-host's `prInit`) and `initCommands` (the `give` command). PR 12b splits it:
+host's `prInit`) and `initCommands` (the `give` command). PR 12b splits it
+([decision 13](#owner-decisions)):
 
-- a **manifest** both realms load: name, protocol id, `default.cfg`, the header
-  CRC and the page's half of the game's commands;
-- a **server module** that only the Worker's and the room server's composition
-  registers: builtins, the server's command handlers and everything that
-  imports `server/`.
+- a **manifest** (`games/<game>/manifest.ts`) both realms load: name, protocol
+  id, `default.cfg`, the header CRC and the page's half of the game's commands;
+- a **server module** (`games/<game>/game.ts`) that only the Worker and the
+  room server load: builtins, the server's command handlers, room rules, assets
+  the server reads and everything else that imports `server/`.
 
-CSQC has its own builtins, so the page should need no more of `progs` than the
-`pr_checkextension` cvar [inferred]; PR 12b confirms it. Stage 6's
-`registerGame` then takes a manifest, a server module (null on the page, as
-`client` is null on a dedicated server) and the client half. This is
-[decision 13](#owner-decisions).
+`games/client_registry.ts` stops importing `games/registry.ts`: the page
+chooses among manifests, from `-game`'s `icaro-module.txt` as now. CSQC has its
+own builtins, so the page should need no more of `progs` than the
+`pr_checkextension` cvar [inferred]; PR 12b confirms it.
+
+**Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
+`RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
+12b that member is two: `manifest`, and `server`, null on the page as `client`
+is null on a dedicated server. `registerGame` and `chooseGame` go by
+`manifest.name`, `GameChoice` keeps its shape, and stage 7's `install` belongs
+to the server module. PR 12b makes that edit to the stage 6 note, so stage 6
+adds registration and doesn't split the games again.
+
+### What the page graph still reaches
+
+A walk of the imports from `apps/web/src/main.ts` and `engine_start.ts` (type
+imports skipped) finds these files outside `server/` importing it today, and
+PR 12b's graph check needs all of them gone:
+
+| Importers | Imports | Removed by |
+| --- | --- | --- |
+| `engine_start`, `host_guard`, `cl_main`, `cl_parse`, `demo`, `fte`, `slots`, `cl_csqc`, `gl_screen`, `server_worker_link`, `wire/server`, `games/shared/*`, agent `clock` | `host_frame` | stage 3 moves it to `host/`; PR 12a cuts what `host/` then imports from `server/` |
+| `engine_start`, `ui/menu/maps`, `wire/client` | `host_cmd` | stage 3 and PR 4c |
+| `csqc/entities` | `world`, `sv_phys` | stage 2's `CsqcWorld`, then PR 12 |
+| agent `ascii_map`, `macros`, `text`, `walk_grid` | `world` | PR 7 |
+| `games/quake/game`, `games/icaro/game` | `builtins/pr_cmds`, `host_cmd` | PR 12b |
+
+Stage 3 puts the host's startup and shutdown in `host/`, and both call the
+server (`svInit`, dropping the clients), which the Worker needs and the page
+doesn't. So PR 12a moves those server halves to `server/`, where the Worker and
+the room server call them.
 
 ## Tick paths
 
@@ -334,8 +360,9 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 10 | The other client tests ask for the Worker (15 files) | mechanical: test count, CI time noted, CSQC Worker test |
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
 | 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld` | mechanical: counts, bench, CSQC Worker test |
-| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)) | mechanical: counts, command dump per realm, bench, smoke |
-| 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/`; a graph test for the page entry, like `dedicated_server_graph_test.js` | mechanical: CI, smoke |
+| 12a | **Split:** the server halves of `host/`'s startup and shutdown move to `server/`, so `host/` imports nothing from it | mechanical: counts, bench, command dump per realm, smoke |
+| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
+| 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/` | mechanical: CI, smoke |
 
 **What stage 3 leaves to this stage:** `server/server_frame.ts` (the server
 tick) apart from `host/frame` (the page's), which PRs 5 and 11 build on, and
@@ -383,7 +410,7 @@ the one after.
 
 ## Owner decisions
 
-All but 13, which is open, are settled: 1–12 on 2026-12-13, 14 since.
+All settled: 1–12 on 2026-12-13, 13 and 14 since.
 
 | # | Question | Decision |
 | --- | --- | --- |
@@ -399,5 +426,5 @@ All but 13, which is open, are settled: 1–12 on 2026-12-13, 14 since.
 | 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
 | 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves. Stage 3 tags each `host/commands/` file. |
-| 13 | **Open.** How the page stops loading the games' server halves | **Recommended:** split each game into a manifest and a server module (PR 12b). The alternative is to wait for stage 6's `registerGame` and have PR 13 exempt `games/*/game`, which leaves server code in the page's realm until stage 6. |
+| 13 | How the page stops loading the games' server halves | Split now: PR 12b gives each game a manifest for the page and a server module that only the Worker and the room server load. |
 | 14 | PR 11's [latency bar](#proving-the-gate) | Accepted as proposed. |
