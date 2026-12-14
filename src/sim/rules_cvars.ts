@@ -1,4 +1,4 @@
-// Origin: WinQuake/host.c; WinQuake/server.h
+// Origin: WinQuake/host.c; WinQuake/server.h; QuakeSpasm Quake/host.c; Ironwail Quake/host.c
 // The game rule cvars, and the other host cvars a server reads. C defines them
 // in host.c and extern's them in server.h; they live here so their readers
 // needn't import the host, which registers them (hostInitLocal).

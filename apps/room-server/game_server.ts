@@ -25,7 +25,7 @@ import {
 } from "../../src/console/args.ts";
 import { locInit } from "../../src/console/loc.ts";
 import { cbufExecute, cbufInit, cmdInit } from "../../src/console/cmd.ts";
-import { hostInitCommands } from "../../src/server/host_cmd.ts";
+import { hostInitCommands } from "../../src/host/commands/register.ts";
 import {
   campaign,
   coop,

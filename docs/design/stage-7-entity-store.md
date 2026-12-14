@@ -173,7 +173,7 @@ One rule keeps both in step: **a slot is live in Miski exactly when it is below
 | `edFree` | Its field writes and `freetime` as now, then `destroy` if the handle is active. The row is kept, so a freed edict reads as in C. |
 | A load over an edict: `edClearEdict`, or `reset()` at or past `numEdicts` | `clearSlot` if live, else `createAt`. |
 | A load's `{ }` block | Mark free and `destroy`, without `edFree`'s field writes. |
-| A load's tail, when the save has fewer edicts (`host_cmd.ts`) | As today `edClearEdict` leaves `free` false and `numEdicts` drops; `destroy` the slot if live. |
+| A load's tail, when the save has fewer edicts (`host/commands/save.ts`) | As today `edClearEdict` leaves `free` false and `numEdicts` drops; `destroy` the slot if live. |
 
 The veto is `edAlloc`'s delay. It returns `false` at or above `numEdicts`,
 whatever the edict says, and below it `true` for a free edict where
@@ -417,7 +417,7 @@ With neither a word nor an id, `edCallThink` still calls `prExecuteProgram(0)`,
 so the "NULL function" `Host_Error` stays.
 
 `Edict.clearFields()` clears the ids, which covers `edClearEdict`, the parser
-and `Host_Spawn`'s direct call (`host_cmd.ts`); `edFree` and `Edict.reset` clear
+and `Host_Spawn`'s direct call (`host/commands/signon.ts`); `edFree` and `Edict.reset` clear
 them too.
 
 ### Saves

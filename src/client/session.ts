@@ -191,7 +191,7 @@ export class ClientStatic {
     this.demowaiting = false;
     this.demoplayback = false;
     this.timedemo = false;
-    this.demopaused = false; // Ironwail client.h: demo playback paused (demo.ts, host_cmd.ts)
+    this.demopaused = false; // Ironwail client.h: demo playback paused (demo.ts, host/commands/demo_loop.ts)
     this.forcetrack = -1; // -1 = use normal cd track
     this.demofile = null; // ArrayBuffer or file handle
     this.demodata = null; // Uint8Array for demo file data

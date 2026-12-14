@@ -14,7 +14,7 @@
 
 import { comEnsureFile } from "../../src/fs/game_files.ts";
 import { cmdInit } from "../../src/console/cmd.ts";
-import { hostInitCommands } from "../../src/server/host_cmd.ts";
+import { hostInitCommands } from "../../src/host/commands/register.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import {

@@ -96,7 +96,7 @@ built. The Electron app that stood in for it is archived
 
 - A C listen server ticks once per host frame. Here that is up to 72 Hz
   (`host_maxfps`), and isolation runs the network at `HOST_NETINTERVAL`, also
-  1/72 s [code: `src/server/host_frame.ts`, `hostUpdateNetInterval`].
+  1/72 s [code: `src/host/frame.ts`, `hostUpdateNetInterval`].
 - Forcing the server to 20 Hz on the main thread would make the host's own view
   step at 20 Hz, since the host doesn't lerp under `sv.active`. So v1 keeps the
   C's per-frame server tick.
@@ -327,7 +327,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `hostFindMaxClients`. In the C, `-listen [n]` sets `maxclients` and the slot
   count to `n` (8 if omitted, capped at `MAX_SCOREBOARD`) and sets
   `deathmatch 1` [C: `WinQuake/host.c`]. The port restores that, and `main.js`
-  passes `?listen=N` as `-listen N` [code: `src/server/host_frame.ts`,
+  passes `?listen=N` as `-listen N` [code: `src/host/startup.ts`,
   `main.js:133`]; without it a tab has one slot.
   - The listen flag changes start-up defaults (`maxclients` N, `deathmatch 1`).
     Single player still works, because the menu's new game runs `maxplayers 1`,

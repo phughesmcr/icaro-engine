@@ -10,7 +10,9 @@ const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const zone = await import("../../src/console/memory_init.ts");
-const host_cmd = await import("../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../src/host/commands/register.ts"
+);
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const pr_edict = await import("../../src/vm/edict.ts");
 const server = await import("../../src/server/state.ts");
@@ -29,7 +31,7 @@ function output(fn) {
 zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 common.conSetPrintFunctions(() => {}, () => {});
 if (cvar.cvarFindVar("nomonsters") === null) {
   cvar.cvarRegisterVariable(pr_edict.nomonsters);

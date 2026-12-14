@@ -78,8 +78,8 @@ The rest [code]:
 | `src/client/view/view.ts:380` (`hostState.noclipAnglehack`); `src/platform/browser/in_web.ts:2449` (`inputPort.noclipAngleHack()`, which `view.ts:1182` fills from the same field) | a flag the server writes | a `status` field; the Worker doesn't send it today |
 | `src/sim/model/bsp_external.ts:326` `isServerWorld` | `bspExternalDeps.sv.name`: external `.vis` | `localServer().name`; a page in Worker mode never applies it today |
 | `src/render/debug_view.ts:319` (`r_showbboxes`) | edicts, models, fat PVS through `DebugServerView` | a `boxes` message; it draws nothing in Worker mode today |
-| `viewmodel`, `viewframe`, `viewnext`, `viewprev` (`src/server/host_cmd.ts:562`, `:2587`) | server edicts and the client's model list | forwarded, with the model swap on the page; "No viewthing on map" today |
-| `host_cmd.ts:2538` (`startdemos`) | `sv.active` | `localServer().active` |
+| `viewmodel`, `viewframe`, `viewnext`, `viewprev` (`src/host/commands/model_viewer.ts`) | server edicts and the client's model list | forwarded, with the model swap on the page; "No viewthing on map" today |
+| `src/host/commands/demo_loop.ts` (`startdemos`) | `sv.active` | `localServer().active` |
 | `src/platform/browser/host_hidden.ts:386` | `svs.clients` | the Worker's `tell`, already wired; the in-thread branch goes |
 | `src/net/loopback.ts:66`, `net_main.ts` server roles | `sv`, `svs` | stay with the server realm; the page uses the MessagePort driver |
 | `apps/web/src/engine_start.ts:532` `window.sv` | read by `tools/browser/smoke.js` | expose `localServer()` |
@@ -107,7 +107,7 @@ The page loads both games' server halves [code]:
 `apps/web/src/engine_start.ts:28` imports `games/client_registry.ts`, which
 imports `games/registry.ts`, which statically imports `games/quake/game.ts` and
 `games/icaro/game.ts`. Those import `server/builtins/pr_cmds` and
-`hostCheatAllowed` from `server/host_cmd`, and stage 3's PR 5 adds `svPlayer`
+`hostCheatAllowed` from `host/commands/permissions`, and stage 3's PR 5 adds `svPlayer`
 from `server/state`.
 
 The page reads little of a `GameModule`: its `name`, `defaultCfg`, `progs` (the
@@ -139,6 +139,10 @@ A walk of the imports from `apps/web/src/main.ts` and `engine_start.ts` (type
 imports skipped) finds these files outside `server/` importing it today, and
 PR 12b's graph check needs all of them gone:
 
+(Listed before stage 3's PRs 6 and 7. `host_frame` is now split over `host/`,
+`server/server_frame` and `server/autosave`, and `host_cmd` is
+`host/commands/`, whose server-tagged files PR 4c moves to `server/`.)
+
 | Importers | Imports | Removed by |
 | --- | --- | --- |
 | `engine_start`, `host_guard`, `gl_screen`, `server_worker_link`, `wire/server`, `games/shared/*`, agent `clock` | `host_frame` | stage 3 moves it to `host/`; PR 12a cuts what `host/` then imports from `server/` |
@@ -159,7 +163,7 @@ Two functions step a server today [code]:
 
 | Caller | Function | Clock |
 | --- | --- | --- |
-| Page or headless host, server in thread | `hostServerFrame` (`src/server/host_frame.ts:732`) from the listen frame | the host frame; 72 Hz under isolation |
+| Page or headless host, server in thread | `hostServerFrame` (`src/server/server_frame.ts`) from the listen frame | the host frame; 72 Hz under isolation |
 | Server Worker, single player | the same, through `hostWorkerFrame` (`:849`) | the page's `tick` |
 | Server Worker, room | the same | `roomTicksDue` (`src/server/room_clock.ts`) |
 | Dedicated room | its own sequence in `apps/room-server/game_server.ts` | `sys_ticrate`, `roomTicksDue` |

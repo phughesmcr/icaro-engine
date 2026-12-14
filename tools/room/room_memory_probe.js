@@ -45,7 +45,9 @@ const { comAddPakSequence, comEnsureFile, comSetLazyPakSize } = await import(
   "../../src/fs/game_files.ts"
 );
 const { cbufInit, cmdInit } = await import("../../src/console/cmd.ts");
-const { hostInitCommands } = await import("../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../src/host/commands/register.ts"
+);
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const { noClientPorts, wireServerPorts } = await import(
   "../../src/wire/server.ts"

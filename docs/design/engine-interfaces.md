@@ -901,7 +901,7 @@ Where each half goes at run time:
   writes the result, `protocol.tempEntities`, `protocol.id`, `assets` and
   `agent` to `gameClientState` (`game_client.ts`). A host with no game gets
   `NO_AGENT_GAME`. The client, `keys.ts`, `console.ts`,
-  `host.ts` and `host_cmd.ts` reach the game's client half only there, and find
+  `src/host/` and its `commands/` reach the game's client half only there, and find
   `client` null on a dedicated server.
 
 How the seams map:
@@ -955,7 +955,7 @@ export const quakeClientGame = {
 ```
 
 **The `ClientHost` port** (`src/host/client_port.ts`) is what the host,
-`host_cmd.ts` and `cmd.ts` call or read of the engine client:
+`host/commands/` and `cmd.ts` call or read of the engine client:
 
 ```ts
 export interface ClientHost {

@@ -12,7 +12,9 @@ const sizebuf = await import("../../../src/net/sizebuf.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
 const zone = await import("../../../src/console/memory_init.ts");
-const host_cmd = await import("../../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../../src/host/commands/register.ts"
+);
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const net = await import("../../../src/net/socket.ts");
 const netMain = await import("../../../src/net/net_main.ts");
@@ -461,7 +463,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 
 netMain.netInit();
 
@@ -608,7 +610,7 @@ Deno.test("reconnect: a retry that is not interrupted still connects", async () 
   });
 });
 
-// host_cmd.ts hostConnectF: hostReconnectF (cls.signon = 0) only follows a
+// host/commands/connect_commands.ts hostConnectF: hostReconnectF (cls.signon = 0) only follows a
 // connect that connected. A given-up connect can settle while a new game runs.
 Deno.test("connect: a connect given up leaves the next game's signon", async () => {
   await withPendingDriver(async (env) => {

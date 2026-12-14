@@ -66,7 +66,7 @@ export interface ClientState {
   readonly modelPrecache: (Model | null)[];
 }
 
-/** The page's autosave rules (autosave.ts), which host_cmd.ts calls. */
+/** The page's autosave rules (autosave.ts), which host/commands/ calls. */
 export interface ClientAutosave {
   readonly AUTOSAVE_SLOT: string;
   autosaveConsume(): void;

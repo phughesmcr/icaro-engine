@@ -17,8 +17,8 @@ inWebPort.cl: client/session#cl
 inWebPort.cls: client/session#cls
 inWebPort.server: host/local_server#localServerInput
 inWebPort.getHostFrametime: inline 7d38dc99
-inWebPort.hostAutoSave: server/host_cmd#hostAutoSave
-inWebPort.hostAutosaveVisible: server/host_cmd#hostAutosaveVisible
+inWebPort.hostAutoSave: host/commands/save_page#hostAutoSave
+inWebPort.hostAutosaveVisible: host/commands/save_page#hostAutosaveVisible
 inWebPort.mMouseButton: ui/menu/dispatch#mMouseButton
 inWebPort.mMousemove: ui/menu/dispatch#mMousemove
 inWebPort.mTouchInput: ui/menu/dispatch#mTouchInput
@@ -778,8 +778,8 @@ inWebPort.cl: client/session#cl
 inWebPort.cls: client/session#cls
 inWebPort.server: host/local_server#localServerInput
 inWebPort.getHostFrametime: inline 7d38dc99
-inWebPort.hostAutoSave: server/host_cmd#hostAutoSave
-inWebPort.hostAutosaveVisible: server/host_cmd#hostAutosaveVisible
+inWebPort.hostAutoSave: host/commands/save_page#hostAutoSave
+inWebPort.hostAutosaveVisible: host/commands/save_page#hostAutosaveVisible
 inWebPort.mMouseButton: default
 inWebPort.mMousemove: default
 inWebPort.mTouchInput: default
@@ -1022,8 +1022,8 @@ inWebPort.cl: client/session#cl
 inWebPort.cls: client/session#cls
 inWebPort.server: host/local_server#localServerInput
 inWebPort.getHostFrametime: inline 7d38dc99
-inWebPort.hostAutoSave: server/host_cmd#hostAutoSave
-inWebPort.hostAutosaveVisible: server/host_cmd#hostAutosaveVisible
+inWebPort.hostAutoSave: host/commands/save_page#hostAutoSave
+inWebPort.hostAutosaveVisible: host/commands/save_page#hostAutosaveVisible
 inWebPort.mMouseButton: ui/menu/dispatch#mMouseButton
 inWebPort.mMousemove: ui/menu/dispatch#mMousemove
 inWebPort.mTouchInput: ui/menu/dispatch#mTouchInput

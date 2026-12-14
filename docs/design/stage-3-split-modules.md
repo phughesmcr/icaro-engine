@@ -241,6 +241,7 @@ both go to a folder both realms may import, which 4c settles.
 | File | Tag | Commands and helpers |
 | --- | --- | --- |
 | `register` | both | `hostInitCommands`; stage 4 splits it |
+| `deps` | both | `hostCmdDeps`: the host's shutdown calls, apart so no command file imports `register` |
 | `permissions` | server | cheat rights, guest check |
 | `chat` | server | flood control, `say`, `say_team`, `tell` |
 | `client` | server | `name`, `color`, `rate`, `ping`, `kick`, `pause`, `status` |
@@ -256,8 +257,13 @@ both go to a folder both realms may import, which 4c settles.
 | `console_info` | both | `maps`, `mods`, `games`, `randmap`, `path`, `mapname`, `version`, `quit` |
 | `demo_loop` | both | `startdemos`, `demos`, `stopdemo` (each has a dedicated branch) |
 
-The autosave names and times stay in `save`, which exports a reset for
-`save_page` ([rule 2](#split-rules)).
+Checked in PR 7: the tags hold, and these server-tagged handlers also read the
+page, for stage 4's PR 4b: `pause` (the demo pause), `status` (`cls.netcon`),
+`map` (`cl.levelname`), and `load` (calls `hostReconnectF`).
+
+The saved autosave's name and time stay in `save`, which exports a reset for
+`save_page` ([rule 2](#split-rules)). The page's record of the map it autosaved
+is `save_page`'s.
 
 A file move can't separate the two halves inside one function, so stage 4's PR 4b
 edits these: `name`, `color`, `rate` (set the page's cvar, then forward), `map`,

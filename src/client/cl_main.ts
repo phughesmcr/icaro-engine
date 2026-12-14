@@ -182,7 +182,7 @@ import { clientScreen } from "./screen_calls.ts";
 // these two are not intended to be set directly
 export const cl_name = new Cvar("_cl_name", "player", true);
 export const cl_color = new Cvar("_cl_color", "0", true);
-// QW's rate, as NetQuake keeps name and color (host_cmd.ts hostRateF)
+// QW's rate, as NetQuake keeps name and color (host/commands/client.ts hostRateF)
 export const cl_rate = new Cvar("_cl_rate", String(SV_RATE_DEFAULT), true);
 
 export const cl_nolerp = new Cvar("cl_nolerp", "0");

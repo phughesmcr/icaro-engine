@@ -296,7 +296,7 @@ export interface GameClient {
   hidesViewModel(items: number): boolean;
 
   // The screen, which docs/design/engine-interfaces.md 2.7 puts on GameClient:
-  // core's keys.ts and console.ts and host_cmd.ts reach it through here
+  // core's keys.ts and console.ts and host/commands/ reach it through here
   // until the engine half of gl_screen.ts moves into core (phase 4D).
   /** scrUpdateScreen */
   updateScreen(): void;

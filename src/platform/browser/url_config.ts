@@ -706,7 +706,7 @@ export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
 }
 
 /**
- * The search string `game <dir>` reloads the page with (host_cmd.ts
+ * The search string `game <dir>` reloads the page with (host/commands/game_switch.ts
  * hostGameF; dirs empty for id1 alone): the running base (introGate's, null
  * for id's data), so the intro page doesn't pick another, then ?game= and the
  * parameters of search that still apply, each only as urlCfgParse accepts it.

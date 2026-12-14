@@ -1,0 +1,226 @@
+// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
+// Server. prespawn, spawn and begin.
+
+import { sysFloatTime, sysPrintf } from "../../platform/sys.ts";
+import { conPrintf } from "../../console/print.ts";
+import {
+  msgWriteAngle,
+  msgWriteByte,
+  msgWriteFloat,
+  msgWriteLong,
+  msgWriteShort,
+  msgWriteString,
+} from "../../net/msg_io.ts";
+import { szClear } from "../../net/sizebuf.ts";
+import {
+  svc_lightstyle,
+  svc_setangle,
+  svc_signonnum,
+  svc_time,
+  svc_updatecolors,
+  svc_updatefrags,
+  svc_updatename,
+  svc_updatestat,
+} from "../../net/protocol/protocol_defs.ts";
+import {
+  MAX_LIGHTSTYLES,
+  STAT_MONSTERS,
+  STAT_SECRETS,
+  STAT_TOTALMONSTERS,
+  STAT_TOTALSECRETS,
+} from "../../sim/engine_defs.ts";
+import { prEdictNum, prEdictToProg, prNumForEdict } from "../../vm/progs.ts";
+import { prExecuteProgram } from "../../vm/exec.ts";
+import { prParmKey } from "../../vm/progdefs.ts";
+import { edNewString } from "../../vm/edict.ts";
+import { svWriteClientdataToMessage } from "../../server/sv_main.ts";
+import {
+  NUM_SPAWN_PARMS,
+  PRESPAWN_FLUSH,
+  PRESPAWN_SIGNONBUFS,
+  sv,
+  svs,
+  svUser,
+} from "../../server/state.ts";
+import { qcvm } from "../../vm/progs_state.ts";
+import {
+  type CmdExecutionContext,
+  srcCommand,
+} from "../../console/cmd_state.ts";
+import { hostCtxClient } from "./permissions.ts";
+
+/** @see WinQuake/host_cmd.c Host_PreSpawn_f */
+export function hostPreSpawnF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    conPrintf("prespawn is not valid from the console\n");
+    return;
+  }
+
+  const hostClient = hostCtxClient(ctx);
+  if (hostClient.spawned) {
+    // id's text says "allready"; QuakeSpasm and Ironwail spell it "already"
+    conPrintf("prespawn not valid -- already spawned\n");
+    return;
+  }
+
+  // johnfitz/Ironwail: SV_SendClientMessages sends the signon buffers,
+  // one per message, then svc_signonnum 2
+  hostClient.sendsignon = PRESPAWN_SIGNONBUFS;
+  hostClient.signonidx = 0;
+  hostClient.particleidx = 1;
+}
+
+/** @see WinQuake/host_cmd.c Host_Spawn_f */
+export function hostSpawnF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    conPrintf("spawn is not valid from the console\n");
+    return;
+  }
+
+  const hostClient = hostCtxClient(ctx);
+  if (hostClient.spawned) {
+    // id's text says "allready"; QuakeSpasm and Ironwail spell it "already"
+    conPrintf("Spawn not valid -- already spawned\n");
+    return;
+  }
+
+  // run the entrance script
+  hostClient.knowntoqc = true; // QSS Host_Spawn_f
+  if (sv.loadgame) {
+    // loaded games are fully inited allready
+    // if this is the last client to be connected, unpause
+    sv.paused = false;
+  } else {
+    // set up the edict
+    const ent = hostClient.edict!;
+
+    // clear entity fields (C does: memset(&ent->v, 0, progs->entityfields * 4))
+    ent.clearFields();
+
+    // set key fields after clearing
+    const colormap = prNumForEdict(ent);
+    const team = (hostClient.colors & 15) + 1;
+    ent.v.colormap = colormap;
+    ent.v.team = team;
+    ent.v.netname = edNewString(hostClient.name);
+
+    // copy spawn parms out of the Client
+    if (qcvm.prGlobalStruct) {
+      for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
+        qcvm.prGlobalStruct[prParmKey(i)] = hostClient.spawnParms[i];
+      }
+
+      // call the spawn function
+      qcvm.prGlobalStruct.time = sv.time;
+      qcvm.prGlobalStruct.self = prEdictToProg(svUser.svPlayer!);
+      prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
+
+      if (
+        (sysFloatTime() -
+          hostClient.netconnection!.connecttime) <=
+          sv.time
+      ) {
+        sysPrintf("%s entered the game\n", hostClient.name);
+      }
+
+      prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
+    }
+  }
+
+  // send all current names, colors, and frag counts
+  szClear(hostClient.message);
+
+  // send time of update
+  msgWriteByte(hostClient.message, svc_time);
+  msgWriteFloat(hostClient.message, sv.time);
+
+  for (let i = 0; i < svs.maxclients; i++) {
+    const client = svs.clients[i];
+    msgWriteByte(hostClient.message, svc_updatename);
+    msgWriteByte(hostClient.message, i);
+    msgWriteString(hostClient.message, client.name);
+    msgWriteByte(hostClient.message, svc_updatefrags);
+    msgWriteByte(hostClient.message, i);
+    msgWriteShort(hostClient.message, client.oldFrags);
+    msgWriteByte(hostClient.message, svc_updatecolors);
+    msgWriteByte(hostClient.message, i);
+    msgWriteByte(hostClient.message, client.colors);
+  }
+
+  // send all current light styles
+  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
+    msgWriteByte(hostClient.message, svc_lightstyle);
+    msgWriteByte(hostClient.message, i);
+    msgWriteString(hostClient.message, sv.lightstyles[i] || "");
+  }
+
+  // send some stats
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_TOTALSECRETS);
+  msgWriteLong(
+    hostClient.message,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_secrets : 0,
+  );
+
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_TOTALMONSTERS);
+  msgWriteLong(
+    hostClient.message,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_monsters : 0,
+  );
+
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_SECRETS);
+  msgWriteLong(
+    hostClient.message,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.found_secrets : 0,
+  );
+
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_MONSTERS);
+  msgWriteLong(
+    hostClient.message,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.killed_monsters : 0,
+  );
+
+  // send a fixangle
+  // Never send a roll angle, because savegames can catch the server
+  // in a state where it is expecting the client to correct the angle
+  // and it won't happen if the game was just loaded, so you wind up
+  // with a permanent head tilt
+  // Ironwail: a loaded game sends the view angles. The model's angles have
+  // the pitch negated and divided by 3 (SV_ClientThink), so id's C left the
+  // view pitched the wrong way after a load.
+  const ent = prEdictNum(1 + svs.clients.indexOf(hostClient));
+  msgWriteByte(hostClient.message, svc_setangle);
+  for (let i = 0; i < 2; i++) {
+    msgWriteAngle(
+      hostClient.message,
+      sv.loadgame ? ent.v.v_angle[i] : ent.v.angles[i],
+    );
+  }
+  msgWriteAngle(hostClient.message, 0);
+
+  svWriteClientdataToMessage(
+    svUser.svPlayer!,
+    hostClient.message,
+  );
+
+  msgWriteByte(hostClient.message, svc_signonnum);
+  msgWriteByte(hostClient.message, 3);
+  hostClient.sendsignon = PRESPAWN_FLUSH;
+}
+
+/** @see WinQuake/host_cmd.c Host_Begin_f */
+export function hostBeginF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
+    conPrintf("begin is not valid from the console\n");
+    return;
+  }
+
+  const client = hostCtxClient(ctx);
+  client.spawned = true;
+  // Not in C: moves of the level before may still arrive after serverinfo,
+  // and their sequences would hold back this level's, which start again at 0
+  client.moveSequence = -1;
+}

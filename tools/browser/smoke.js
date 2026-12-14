@@ -254,7 +254,7 @@ async function playBase(page, problems, renderer) {
 }
 
 /**
- * "Continue your last game?" (host_cmd.ts), for an earlier visit's autosave:
+ * "Continue your last game?" (host/commands/save_page.ts), for an earlier visit's autosave:
  * no. A page whose server ran in a Worker may have left none: its autosave on
  * pagehide doesn't finish (docs/design/server-worker.md, Save and load), and
  * a key with no question would go to the console.

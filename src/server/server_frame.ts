@@ -23,7 +23,8 @@ export interface ServerFrameDeps {
   localClient(): { readonly inGame: boolean };
   /**
    * server/autosave.ts's check. Injected although it is the server's: it is a
-   * caller's extra, which the Worker runs and a dedicated room doesn't.
+   * caller's extra. A dedicated room wires it too, and skips it only because
+   * game_server.ts runs its own tick.
    */
   checkAutosave(): void;
 }

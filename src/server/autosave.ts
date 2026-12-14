@@ -14,12 +14,15 @@ import {
 } from "../sim/edict_constants.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
-import type { LocalClient } from "../host/local_player.ts";
 
 /** What the autosave check calls that the server doesn't hold. */
 export interface AutosaveDeps {
   /** the local player's client, wherever it runs */
-  localClient(): Pick<LocalClient, "present" | "intermission" | "signedOn">;
+  localClient(): {
+    readonly present: boolean;
+    readonly intermission: number;
+    readonly signedOn: boolean;
+  };
 }
 
 export const autosaveDeps: AutosaveDeps = {

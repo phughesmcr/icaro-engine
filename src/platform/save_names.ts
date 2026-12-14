@@ -1,5 +1,5 @@
 // Origin: Icaro; WinQuake/host_cmd.c; Ironwail Quake/progs.h
-// The names saved games are stored under, shared by host_cmd.ts, which writes
+// The names saved games are stored under, shared by host/commands/save.ts, which writes
 // them, and the platform code that exports, imports and autosaves them.
 
 /** The localStorage key prefix of a save slot (a server Worker's too) */

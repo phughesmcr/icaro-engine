@@ -1,7 +1,7 @@
 // Origin: WinQuake/host.c; WinQuake/host_cmd.c
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_port.ts): the client init, frame, shutdown and
-// command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
+// command calls host.ts, host/commands/ and cmd.ts make, which the entry point
 // passes to hostInit, so dedicated servers (apps/room-server/game_server.ts) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
 // passed in by the entry point (apps/web/src/main.ts) via clHostRegister(), with the

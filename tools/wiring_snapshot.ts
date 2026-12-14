@@ -87,7 +87,7 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["progsDeps", "vm/progs", (m) => m.progsDeps],
   ["edictDeps", "vm/edict", (m) => m.edictDeps],
   ["svMainDeps", "server/sv_main", (m) => m.svMainDeps],
-  ["hostCmdDeps", "server/host_cmd", (m) => m.hostCmdDeps],
+  ["hostCmdDeps", "host/commands/deps", (m) => m.hostCmdDeps],
   ["playerDeps", "server/player", (m) => m.playerDeps],
   ["serverFrameDeps", "server/server_frame", (m) => m.serverFrameDeps],
   ["autosaveDeps", "server/autosave", (m) => m.autosaveDeps],

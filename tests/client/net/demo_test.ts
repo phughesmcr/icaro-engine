@@ -46,7 +46,9 @@ const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/fs/readers.ts"
 );
 const zone = await import("../../../src/console/memory_init.ts");
-const host_cmd = await import("../../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../../src/host/commands/register.ts"
+);
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
@@ -67,7 +69,7 @@ print.conSetPrintFunctions(
 zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 await import("../../../src/fs/game_files.ts");
 await import("../../../src/server/sv_phys.ts");
 const cl_main = await import("../../../src/client/cl_main.ts");
@@ -664,7 +666,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
   const oldMessage = msgState.netMessage;

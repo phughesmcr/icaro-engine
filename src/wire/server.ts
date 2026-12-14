@@ -7,7 +7,7 @@
 import { modLoaders } from "../sim/model/load.ts";
 import { pfChangeyaw, pfSpawnFallback } from "../server/builtins/pr_cmds.ts";
 import { svParseEffectKey } from "../server/builtins/particles.ts";
-import { hostCmdInstall } from "../server/host_cmd.ts";
+import { hostCmdInstall } from "../host/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import { serverFrameInstall } from "../server/server_frame.ts";

@@ -175,7 +175,7 @@ Deno.test({
       "../../src/console/cmd.ts"
     );
     const { hostInitCommands } = await import(
-      "../../src/server/host_cmd.ts"
+      "../../src/host/commands/register.ts"
     );
     const { campaign, horde, sv_cheats } = await import(
       "../../src/sim/rules_cvars.ts"

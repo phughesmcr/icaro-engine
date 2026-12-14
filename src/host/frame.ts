@@ -10,7 +10,7 @@ import { netPoll } from "../net/net_main.ts";
 import { sv, svs } from "../server/state.ts";
 import { host_maxfps, serverprofile } from "../sim/rules_cvars.ts";
 import { ca_connected, clientHostState } from "./client_port.ts";
-import { hostMaybeOfferContinue } from "../server/host_cmd.ts";
+import { hostMaybeOfferContinue } from "./commands/save_page.ts";
 import { HOST_NETINTERVAL, hostTiming } from "../sim/frame_clock.ts";
 import { host_framerate, host_speeds, host_timescale } from "./frame_cvars.ts";
 import { hostServerFrame } from "../server/server_frame.ts";

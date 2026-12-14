@@ -1,4 +1,4 @@
-// host_cmd.ts: cheat arguments and vibrate.
+// host/commands/: cheat arguments and vibrate.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
@@ -16,7 +16,12 @@ const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const zone = await import("../../src/console/memory_init.ts");
-const host_cmd = await import("../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../src/host/commands/register.ts"
+);
+const { hostChatLine } = await import("../../src/host/commands/chat.ts");
+const { hostSetGameSwitcher, hostGameSwitchRefusal, hostGameSettled } =
+  await import("../../src/host/commands/game_switch.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const pak = await import("../../src/fs/game_files.ts");
 const cvar_registry = await import(
@@ -74,7 +79,7 @@ cmd.cmdInit();
 
 zone.memoryInit();
 
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 
 function exec(text) {
   printed.length = 0;
@@ -124,7 +129,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 
 Deno.test("god, notarget and give follow Ironwail on the base's start", async () => {
   const oldState = client.cls.state;
@@ -250,7 +255,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 
 // a command that records its arguments
 const ran = [];
@@ -262,32 +267,32 @@ cmd.cmdAddCommand(
 
 Deno.test("Host_ChatLine keeps MAXCMDLINE and strips the quote only when there is one (Ironwail)", () => {
   assertEqual(
-    host_cmd.hostChatLine('me: "hello"', true),
+    hostChatLine('me: "hello"', true),
     'me: "hello\n',
     "closing quote of a quoted message",
   );
   assertEqual(
-    host_cmd.hostChatLine("me: hello", true),
+    hostChatLine("me: hello", true),
     "me: hello\n",
     "no closing quote: last character kept",
   );
   assertEqual(
-    host_cmd.hostChatLine('me: a"', false),
+    hostChatLine('me: a"', false),
     'me: a"\n',
     "unquoted message keeps its quote",
   );
   assertEqual(
-    host_cmd.hostChatLine("me: hi\r\n", false),
+    hostChatLine("me: hi\r\n", false),
     "me: hi\n",
     "CR and LF",
   );
   const long = "me: " + "x".repeat(100);
   assertEqual(
-    host_cmd.hostChatLine(long, false),
+    hostChatLine(long, false),
     long + "\n",
     "no 64-byte cut",
   );
-  const tooLong = host_cmd.hostChatLine("x".repeat(400), false);
+  const tooLong = hostChatLine("x".repeat(400), false);
   assertEqual(tooLong.length, 255, "MAXCMDLINE - 1");
   assertEqual(tooLong.endsWith("\n"), true, "newline");
 });
@@ -740,16 +745,16 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     argsModule.comInitArgv(["quake", "-game", "mygame"]);
     comArgsState.registered = new cvar_registry.Cvar("registered", "0");
     comArgsState.registered.value = 0;
-    host_cmd.hostSetGameSwitcher((dir) => switches.push(dir));
+    hostSetGameSwitcher((dir) => switches.push(dir));
     assertEqual(pak.comBaseIsOwnData(), true, "not id's data");
-    assertEqual(host_cmd.hostGameSwitchRefusal(), null, "the Mods menu");
+    assertEqual(hostGameSwitchRefusal(), null, "the Mods menu");
     printed.length = 0;
     cmd.cmdExecuteString("game id1", cmd_state.srcCommand);
-    await host_cmd.hostGameSettled();
+    await hostGameSettled();
     assertEqual(printed.join(""), '"game" changed to "id1"\n', "printed");
     assertEqual(JSON.stringify(switches), "[[]]", "switched");
   } finally {
-    host_cmd.hostSetGameSwitcher(null);
+    hostSetGameSwitcher(null);
     argsModule.comSetContent(null);
     comArgsState.registered = oldRegistered;
     argsModule.comInitArgv(argv ?? []);

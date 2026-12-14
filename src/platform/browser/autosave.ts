@@ -2,7 +2,7 @@
 // Web-only addition (mobile roadmap Tier 2 item 14).
 //
 // iOS discards background tabs, so a single-player game is lost when the
-// player switches apps. host_cmd.ts hostAutoSave writes the game into a
+// player switches apps. host/commands/save_page.ts hostAutoSave writes the game into a
 // reserved save slot when the page is hidden, and hostMaybeOfferContinue
 // offers to load it on the next page load. This module holds the rules that
 // need no engine state, so they can be tested on their own.
