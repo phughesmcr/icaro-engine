@@ -11,6 +11,10 @@
 globalThis.window = { devicePixelRatio: 1 };
 
 const THREE = await import("three");
+const { noClientPorts, wireServerPorts } = await import(
+  "../../src/wire/server.ts"
+);
+wireServerPorts(noClientPorts);
 const { cl } = await import("../../src/client/session.ts");
 const {
   rInitParticles,

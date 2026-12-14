@@ -232,7 +232,7 @@ registered and never read, as is the userdata driver's `openStore`.
 
 | Provider | Members | Read by |
 | --- | --- | --- |
-| `apps/room-server/game_server` | `open` | `console/debug` |
+| `apps/room-server/compose` | `open` | `console/debug` |
 | `console/debug` | `sink` | `platform/sys`, `console/console_host` |
 
 #### `csprogsCachePort`
