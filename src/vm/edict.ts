@@ -1102,6 +1102,20 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   prExtfuncs.clientCommand = 0;
   prExtfuncs.EndFrame = 0;
   prExtfuncs.SV_ParseConnectionlessPacket = 0;
+  // the player physics a progs replaces or skips pmove with (stage 5 PR 6
+  // leaves both on NetQuake's path), and id1's .pausetime, which a pmove step
+  // can't hold still (docs/design/stage-5-pmove-protocol.md)
+  // @see Quakespasm-Spiked Quake/progs.h QCEXTFUNCS_GAME SV_RunClientCommand
+  // @see FTEQW engine/server/pr_cmds.c SV_PlayerPhysics
+  prExtfuncs.SV_PlayerPhysics = Math.max(
+    0,
+    edFindFunctionIndex("SV_PlayerPhysics"),
+  );
+  prExtfuncs.SV_RunClientCommand = Math.max(
+    0,
+    edFindFunctionIndex("SV_RunClientCommand"),
+  );
+  prExtfuncs.pausetime = edFindFieldOffset("pausetime");
   if (pr_checkextension.value !== 0) {
     prFindParseClientCommand();
     // @see Quakespasm-Spiked Quake/progs.h QCEXTFUNCS_GAME EndFrame
@@ -1125,6 +1139,10 @@ export const prExtfuncs = {
   clientCommand: 0,
   EndFrame: 0,
   SV_ParseConnectionlessPacket: 0,
+  SV_PlayerPhysics: 0,
+  SV_RunClientCommand: 0,
+  /** The .pausetime field's offset, -1 without one */
+  pausetime: -1,
 };
 
 /** The longest clc_stringcmd, with its NUL (msgReadString) */

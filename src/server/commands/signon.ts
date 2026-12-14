@@ -126,6 +126,9 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
       prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
     }
   }
+  // pmove's held jump and water jump start over with the spawn
+  hostClient.jumpHeld = 0;
+  hostClient.waterJumpTime = 0;
 
   // send all current names, colors, and frag counts
   szClear(hostClient.message);

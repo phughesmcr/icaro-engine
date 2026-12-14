@@ -434,6 +434,10 @@ export function pmGetOnGround(state: PlayerMove): number {
 export function pmGetWaterType(state: PlayerMove): number {
   return state.work.watertype;
 }
+/** The water level at the last move's end: 0 to 3, as NetQuake's */
+export function pmGetWaterLevel(state: PlayerMove): number {
+  return state.work.waterlevel;
+}
 /** Whether the last QW-arm move was on a ladder */
 export function pmGetOnLadder(state: PlayerMove): boolean {
   return state.work.onladder;

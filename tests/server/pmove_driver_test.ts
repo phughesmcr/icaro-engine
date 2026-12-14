@@ -69,7 +69,7 @@ Deno.test("svBuildPhysents takes the world and the nearby solids the client woul
     brush.v.modelindex = inline;
     made.push(near, far, back, owned, trigger, point, water, brush);
 
-    svBuildPhysents(svPmove, player, 0.1);
+    svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
     assertEqual(svPmove.physents[0].model, sv.worldmodel, "the world");
     const got = infos();
     assert(got.includes(near.index), "the near box");
@@ -104,7 +104,7 @@ Deno.test("svBuildPhysents takes the world and the nearby solids the client woul
     sv.models[hulless] = { name: "*fake", hulls: [null, { firstclipnode: 0 }] };
     try {
       brush.v.modelindex = hulless;
-      svBuildPhysents(svPmove, player, 0.1);
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
       assert(!infos().includes(brush.index), "a brush with no player hull");
     } finally {
       sv.models.length = hulless;
@@ -117,13 +117,13 @@ Deno.test("svBuildPhysents takes the world and the nearby solids the client woul
     try {
       svs.maxclients = near.index;
       near.v.health = 100;
-      svBuildPhysents(svPmove, player, 0.1);
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
       assert(infos().includes(near.index), "a live player");
       near.v.health = 0;
-      svBuildPhysents(svPmove, player, 0.1);
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
       assert(!infos().includes(near.index), "a dead player");
       svs.maxclients = 0;
-      svBuildPhysents(svPmove, player, 0.1);
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
       assert(infos().includes(near.index), "not a player: health is not read");
     } finally {
       svs.maxclients = maxclients;
@@ -133,7 +133,7 @@ Deno.test("svBuildPhysents takes the world and the nearby solids the client woul
     const old = sv_maxvelocity.value;
     try {
       sv_maxvelocity.value = 20000;
-      svBuildPhysents(svPmove, player, 0.1);
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
       assert(infos().includes(far.index), "2000 units in a step");
     } finally {
       sv_maxvelocity.value = old;

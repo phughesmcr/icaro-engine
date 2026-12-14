@@ -4,6 +4,7 @@
 import { sysError } from "../platform/sys.ts";
 import { svTeleportReset } from "./teleport.ts";
 import type { SizeBufLike } from "../net/framing.ts";
+import { createMovevars, type Movevars } from "../sim/pmove/pmove.ts";
 import { conDPrintf } from "../console/print.ts";
 import {
   msgWriteByte,
@@ -55,6 +56,7 @@ import {
   sv_maxvelocity,
   sv_stopspeed,
   sv_waterfriction,
+  svFillMovevars,
   svMovefixMask,
 } from "./physics.ts";
 import { sv_gravity } from "../sim/phys_cvars.ts";
@@ -178,31 +180,35 @@ export function svSendServerinfo(client: Client): void {
  * NetQuake-physics mode.
  */
 export function svWriteMovevars(msg: SizeBufLike): void {
-  const movefix = svMovefixMask();
-  const bunnycap = pm_bunnyspeedcap.value;
+  const v = svFillMovevars(_movevarsWrite);
+  v.altnoclip = sv_altnoclip.value;
   msgWriteByte(msg, svc_stufftext);
   msgWriteString(
     msg,
     "_movevars" +
-      " " + sv_gravity.value +
-      " " + sv_stopspeed.value +
-      " " + sv_maxspeed.value +
-      " " + 500 + // spectatormaxspeed (no cvar in NQ)
-      " " + sv_accelerate.value +
-      " " + 0.7 + // airaccelerate (no cvar in NQ)
-      " " + 10 + // wateraccelerate (no cvar in NQ)
-      " " + sv_friction.value +
-      " " + sv_waterfriction.value +
-      " " + 1.0 + // entgravity
-      " " + sv_edgefriction.value +
-      " " + sv_maxvelocity.value +
-      " " + sv_altnoclip.value +
+      " " + v.gravity +
+      " " + v.stopspeed +
+      " " + v.maxspeed +
+      " " + v.spectatormaxspeed +
+      " " + v.accelerate +
+      " " + v.airaccelerate +
+      " " + v.wateraccelerate +
+      " " + v.friction +
+      " " + v.waterfriction +
+      " " + v.entgravity +
+      " " + v.edgefriction +
+      " " + v.maxvelocity +
+      " " + v.altnoclip +
       // the sv_gameplayfix_* mask and pm_bunnyspeedcap: only when one is on,
       // so the command is as it always was with all of them at their defaults
-      (movefix !== 0 || bunnycap !== 0 ? " " + movefix + " " + bunnycap : "") +
+      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 ?
+        " " + v.gameplayfix + " " + v.bunnyspeedcap :
+        "") +
       "\n",
   );
 }
+
+const _movevarsWrite: Movevars = createMovevars();
 
 // Movevar cvar values last sent to all clients
 const _movevarsSent = new Float64Array(11);
