@@ -12,7 +12,7 @@ import {
   clDrawCSQCHud,
   clDrawCSQCIntermission,
   clHasCSQCHud,
-} from "../../client/csqc/cl_csqc.ts";
+} from "../../client/csqc/program.ts";
 import { cl } from "../../client/session.ts";
 import {
   drawGetCanvasScale,

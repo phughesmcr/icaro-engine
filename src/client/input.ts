@@ -40,7 +40,7 @@ import {
   clQuantizeAngle,
   clStoreCommand,
   clTakeAckedSequences,
-} from "./predict/cl_pred.ts";
+} from "./predict/prediction.ts";
 import { clLerpFromSequence, clLerpTime } from "./lerp.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 

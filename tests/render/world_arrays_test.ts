@@ -8,7 +8,7 @@ import { assert, assertEqual } from "../support/assert.ts";
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
-await import("../../src/render/gl_rmain.ts");
+await import("../../src/render/scene_passes.ts");
 const arrays = await import("../../src/render/world_arrays.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.ts");

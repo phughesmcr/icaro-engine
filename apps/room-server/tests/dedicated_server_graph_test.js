@@ -235,8 +235,8 @@ Deno.test("the dedicated server graph check catches an injected client or agent 
     // a dynamic import() in the entry point
     [
       "apps/room-server/game_server.ts",
-      'const m = await import("../../src/client/cl_main.ts");',
-      "apps/room-server/game_server.ts -> src/client/cl_main.ts",
+      'const m = await import("../../src/client/connection.ts");',
+      "apps/room-server/game_server.ts -> src/client/connection.ts",
     ],
     // a dynamic import() deep in the host, reached through the walk
     [

@@ -22,7 +22,7 @@ import {
   clCalcPing,
   clGetPredictedPlayer,
   clSimorg,
-} from "../../src/client/predict/cl_pred.ts";
+} from "../../src/client/predict/prediction.ts";
 import { ca_connected } from "../../src/host/client_port.ts";
 import { netCounts } from "../../src/net/socket.ts";
 import { netSendUnreliableMessage } from "../../src/net/driver.ts";

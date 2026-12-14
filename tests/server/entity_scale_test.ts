@@ -50,7 +50,7 @@ const { clEntityScale } = await import(
 );
 const { clIcaro } = await import("../../src/client/net/parse/state.ts");
 const { clGetEntityFrame, clResetPrediction } = await import(
-  "../../src/client/predict/cl_pred.ts"
+  "../../src/client/predict/prediction.ts"
 );
 const { prAllocEdicts, prExtfields } = await import(
   "../../src/vm/edict.ts"

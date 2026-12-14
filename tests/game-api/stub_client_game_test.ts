@@ -32,11 +32,11 @@ import { NO_AGENT_GAME } from "../../src/game-api/agent_game.ts";
 import { keyEvent } from "../../src/console/keys/keys.ts";
 import { K_ESCAPE, key_game, key_menu } from "../../src/platform/key_codes.ts";
 import { keyState } from "../../src/console/keys/key_state.ts";
-import { pr_checkextension } from "../../src/vm/pr_builtins.ts";
+import { pr_checkextension } from "../../src/vm/builtins/core.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../src/server/builtins/pr_cmds.ts";
+} from "../../src/server/builtins/server_builtins.ts";
 import { PROGHEADER_CRC } from "../../src/vm/progdefs.ts";
 import { sv } from "../../src/server/state.ts";
 
@@ -166,7 +166,7 @@ Deno.test("the stub client test's import graph has no src/games/ module", () => 
   const self = Deno.readTextFileSync(ROOT + SELF);
   const graph = analyse();
   const seen = reachableFrom(graph, SELF, self);
-  for (const f of ["apps/headless/host.ts", "src/client/cl_main.ts"]) {
+  for (const f of ["apps/headless/host.ts", "src/client/connection.ts"]) {
     assert(seen.has(f), "the walk from " + SELF + " misses " + f);
   }
   const bad = gameChains(seen);

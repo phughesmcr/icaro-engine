@@ -1,4 +1,4 @@
-// in_web.ts: raw mouse pointer lock (unadjustedMovement, its retry and the
+// web_input.ts: raw mouse pointer lock (unadjustedMovement, its retry and the
 // fullscreen fallback) and the browser input handlers.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
@@ -11,8 +11,8 @@ await import("../../../src/render/world_surfaces.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
-const input = await import("../../../src/platform/browser/in_web.ts");
-const { sensitivity } = await import("../../../src/client/cl_main.ts");
+const input = await import("../../../src/platform/browser/web_input.ts");
+const { sensitivity } = await import("../../../src/client/connection.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
 

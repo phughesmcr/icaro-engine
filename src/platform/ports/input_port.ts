@@ -1,7 +1,7 @@
 // Origin: Icaro
 // Target-neutral input driver port
 // (docs/archive/architecture-plan-2026-11.md step 11, P2).
-// The driver functions called by game modules (api.ts, input.ts, cl_main.ts,
+// The driver functions called by game modules (api.ts, input.ts, connection.ts,
 // menu.ts). What the drivers read of the core is in in_web_port.ts and
 // touch_port.ts, and the key codes in platform/key_codes.ts.
 

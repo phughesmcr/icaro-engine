@@ -46,7 +46,7 @@ import {
 } from "../vm/edict.ts";
 import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
 import { svClearWorld } from "./world.ts";
-import { svPhysics } from "./sv_phys.ts";
+import { svPhysics } from "./physics.ts";
 import { svAntilagClear } from "./antilag.ts";
 import { svLoadNav } from "./nav_graph.ts";
 import { hostTiming } from "../sim/frame_clock.ts";

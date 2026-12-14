@@ -3,7 +3,7 @@
 // the lobby server or in this browser
 
 import type { MenuLevel } from "./game.ts";
-import { cl_name } from "../../client/cl_main.ts";
+import { cl_name } from "../../client/connection.ts";
 import { scrCenterPrint } from "../screen/center_print.ts";
 import {
   scrBeginLoadingPlaque,

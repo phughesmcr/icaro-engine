@@ -477,7 +477,7 @@ export function quakeNameKey(q) {
   return `name ${q.file}: ${q.name}`;
 }
 
-const IN_WEB = "in_web.ts is a layer below core: it reaches core's cvars, " +
+const IN_WEB = "web_input.ts is a layer below core: it reaches core's cvars, " +
   "buttons and constants through its port, under core's names";
 const PER_C_FILE =
   "C #defines it in each .c file, and each port keeps its own copy";
@@ -498,27 +498,27 @@ export const DUPLICATE_GLOBALS = [
       "inMlook",
       "inStrafe",
     ],
-    files: ["src/client/input.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/client/input.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
     names: ["cl_forwardspeed", "freelook", "lookstrafe"],
-    files: ["src/client/cvars.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/client/cvars.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
     names: ["m_forward", "m_pitch", "m_side", "m_yaw", "sensitivity"],
-    files: ["src/client/cl_main.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/client/connection.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
     names: ["movevars"],
-    files: ["src/sim/pmove.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/sim/pmove.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: IN_WEB,
     names: ["PITCH", "YAW"],
-    files: ["src/sim/limits.ts", "src/platform/browser/in_web.ts"],
+    files: ["src/sim/limits.ts", "src/platform/browser/web_input.ts"],
   },
   {
     why: PER_C_FILE,
@@ -605,7 +605,7 @@ export const DUPLICATE_GLOBALS = [
     why: "CSQC sorts its own scoreboard, apart from the Quake game's bar",
     names: ["fragsort", "scoreboardlines"],
     files: [
-      "src/client/csqc/cl_csqc.ts",
+      "src/client/csqc/program.ts",
       "src/games/quake/status_bar_common.ts",
     ],
   },

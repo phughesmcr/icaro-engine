@@ -43,8 +43,8 @@ import {
   clNextDemo,
   clReadFromServer,
   clSendCmd,
-} from "../client/cl_main.ts";
-import { clShutdownCSProgs } from "../client/csqc/cl_csqc.ts";
+} from "../client/connection.ts";
+import { clShutdownCSProgs } from "../client/csqc/program.ts";
 import { clAccumulateCmd } from "../client/input.ts";
 import { clClearSignons, clStopPlayback } from "../client/net/demo.ts";
 import { vInit } from "../client/view/view.ts";

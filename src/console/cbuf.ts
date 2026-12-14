@@ -34,7 +34,7 @@ export const CMD_MARK_SERVER = 1 as const;
 
 /**
  * Web-only trust mark for an untrusted CSQC program's `localcmd` on a remote
- * server (`cl_csqc.ts`), which allows `SERVER_OK` commands plus `cmd`.
+ * server (`program.ts`), which allows `SERVER_OK` commands plus `cmd`.
  */
 export const CMD_MARK_CSQC = 2 as const;
 

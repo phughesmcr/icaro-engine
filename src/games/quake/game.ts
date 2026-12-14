@@ -42,11 +42,11 @@ import {
   RIT_PLASMA_GUN,
 } from "./constants.ts";
 import { PROGHEADER_CRC } from "../../vm/progdefs.ts";
-import { pr_checkextension } from "../../vm/pr_builtins.ts";
+import { pr_checkextension } from "../../vm/builtins/core.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../server/builtins/pr_cmds.ts";
+} from "../../server/builtins/server_builtins.ts";
 import { defaultCfg } from "./default_cfg.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import {

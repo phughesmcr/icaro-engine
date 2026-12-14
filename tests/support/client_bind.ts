@@ -82,11 +82,11 @@ export function TC_RestoreState() {
 }
 
 /**
- * Loads cl_main.ts (it registers the input port) and gives clState the
+ * Loads connection.ts (it registers the input port) and gives clState the
  * cl_main.c calls CL_Init would, for tests that run no Host_Init.
  */
 export async function TC_InitClMain() {
-  const m = await import("../../src/client/cl_main.ts");
+  const m = await import("../../src/client/connection.ts");
   clState.clDisconnect = m.clDisconnect;
   clState.clClearState = m.clClearState;
   clState.clSignonReply = m.clSignonReply;

@@ -8,7 +8,7 @@ import { assert, assertEqual } from "../support/assert.ts";
 import * as common from "../../src/console/print.ts";
 import { serverState } from "../support/server_state.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
-import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
+import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 import {
   ev_entity,
   ev_float,

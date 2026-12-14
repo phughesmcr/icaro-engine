@@ -55,7 +55,7 @@ import {
 import { edAlloc, edFindField, edFree, edParseEpair } from "../../vm/edict.ts";
 import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
 import { prUglyValueString } from "../../vm/value_print.ts";
-import * as pf from "../../vm/pr_builtins.ts";
+import * as pf from "../../vm/builtins/core.ts";
 import {
   type Edict,
   prAppendString,

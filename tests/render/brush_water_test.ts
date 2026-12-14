@@ -12,7 +12,7 @@ import { rState } from "../../src/render/render_state.ts";
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
 const gl_water = await import("../../src/render/water.ts");
-await import("../../src/render/gl_rmain.ts");
+await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
 const { r_wateralpha } = await import("../../src/render/definitions.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
@@ -96,7 +96,7 @@ function makeEntity(model, x = 0) {
   };
 }
 
-/** What gl_rmain.ts rDrawBrushModel does for one entity. */
+/** What scene_passes.ts rDrawBrushModel does for one entity. */
 function draw(entity) {
   gl_brush.rDrawBrushModel(entity);
   rEntAlphaApply(entity);

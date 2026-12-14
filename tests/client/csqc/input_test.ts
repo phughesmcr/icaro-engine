@@ -15,12 +15,12 @@ import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import { clSendMove } from "../../../src/client/input.ts";
 import {
   clGetFrame,
   clGetOutgoingSequence,
-} from "../../../src/client/predict/cl_pred.ts";
+} from "../../../src/client/predict/prediction.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";

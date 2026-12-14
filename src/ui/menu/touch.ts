@@ -11,7 +11,7 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/key_codes.ts";
-import { m_pitch } from "../../client/cl_main.ts";
+import { m_pitch } from "../../client/connection.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";

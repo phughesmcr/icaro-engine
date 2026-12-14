@@ -36,7 +36,7 @@ import {
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
 import { svFatPVS } from "../../src/server/pvs.ts";
-import { svPhysics } from "../../src/server/sv_phys.ts";
+import { svPhysics } from "../../src/server/physics.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { svLinkEdict, svTestEntityPosition } from "../../src/server/world.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
@@ -253,7 +253,7 @@ async function initClient() {
     slots: await import("../../src/client/slots.ts"),
     client: await import("../../src/client/session.ts"),
     host: await import("../../src/host/client_port.ts"),
-    pred: await import("../../src/client/predict/cl_pred.ts"),
+    pred: await import("../../src/client/predict/prediction.ts"),
     sizebuf: await import("../../src/net/sizebuf.ts"),
     protocol: await import("../../src/games/shared/protocol.ts"),
   };

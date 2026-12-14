@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rmisc.c
 // R_TranslatePlayerSkin
 // Split out of startup.ts so mesh.ts can read and retranslate player
-// skins without importing startup.ts, which imports gl_rmain.ts (the
+// skins without importing startup.ts, which imports scene_passes.ts (the
 // renderer import cycle).
 
 import * as THREE from "three";

@@ -32,7 +32,7 @@ import {
   pfFtos,
   pfStrzone,
   pfTokenize,
-} from "../../src/vm/pr_builtins.ts";
+} from "../../src/vm/builtins/core.ts";
 import {
   edFindFunction,
   prAllocEdicts,

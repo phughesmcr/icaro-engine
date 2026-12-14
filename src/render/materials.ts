@@ -213,7 +213,7 @@ export function glGetSkyFog(): THREE.Vector4 {
   return _uSkyFog.value;
 }
 
-// Scene fog (gl_rmain.ts rSetupFog sets scene.fogNode to this). three's own
+// Scene fog (scene_passes.ts rSetupFog sets scene.fogNode to this). three's own
 // FogExp2 node mixes in the linear working space, before the output
 // conversion. Ironwail and GLQuake mix in display space, as dev's
 // WebGLRenderer did (fog_fragment after colorspace_fragment), so the mix is

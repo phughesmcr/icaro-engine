@@ -1,9 +1,9 @@
-// pr_builtins.ts: ftos and vtos number formats (FTEQW's, or id's with
+// builtins/core.ts: ftos and vtos number formats (FTEQW's, or id's with
 // pr_brokenfloatconvert), and checkextension's record of
 // DP_SV_ROTATINGBMODEL.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual } from "../../support/assert.ts";
 import {
   floatToString,
   pfCheckextension,
@@ -11,20 +11,23 @@ import {
   pfFtos,
   pfVtos,
   pr_brokenfloatconvert,
-} from "../../src/vm/pr_builtins.ts";
-import { formatFloat32Fixed, pfFormat51f } from "../../src/vm/value_print.ts";
-import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../src/vm/opcodes.ts";
+} from "../../../src/vm/builtins/core.ts";
+import {
+  formatFloat32Fixed,
+  pfFormat51f,
+} from "../../../src/vm/value_print.ts";
+import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
 import {
   prGetString,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../src/vm/progs.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
-import { conSetPrintFunctions } from "../../src/console/print.ts";
-import { sprintf } from "../../src/console/sprintf.ts";
-import { cvarRegisterVariable } from "../../src/console/cvar.ts";
-import { Cvar } from "../../src/console/cvar_registry.ts";
+} from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { sprintf } from "../../../src/console/sprintf.ts";
+import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
+import { Cvar } from "../../../src/console/cvar_registry.ts";
 
 // Fresh globals and a temp string ring, plus extra strings; returns a
 // restore function and the offset of each extra string

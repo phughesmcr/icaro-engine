@@ -104,7 +104,7 @@ still read `undefined` and store nothing, as today, except in `getVector`
 | `src/vm/layout.ts` (`MappedFieldAccessor`) | No edit: globals only. |
 | `src/server/world.ts` (area walks) | Windows stay. PR 4 changes the touch test. |
 | `src/server/stats.ts` | No edit: reads one edict or the globals. |
-| `src/server/builtins/pr_cmds.ts` (`find`) | No edit. |
+| `src/server/builtins/server_builtins.ts` (`find`) | No edit. |
 | `src/client/csqc/entities.ts` | No edit. Its `set(src.subarray(…))` copies row to row. |
 | `src/client/csqc/delta.ts` | No edit. |
 | `src/client/csqc/input.ts` | No edit. |
@@ -225,7 +225,7 @@ cvar of the same name would be overwritten by that mirror. PR 2a registers
 
 ## Iteration and spawning mid-loop
 
-`svPhysics` (`sv_phys.ts`) keeps its index loop from slot 0 with `entityCap`
+`svPhysics` (`physics.ts`) keeps its index loop from slot 0 with `entityCap`
 fixed before the loop, after `StartFrame`: `maxclients + 1` under
 `sv_freezenonclients`, else `numEdicts`. That is Ironwail's `entity_cap`
 (`Quake/sv_phys.c SV_Physics`). id re-reads `sv.num_edicts` every iteration;
@@ -403,9 +403,9 @@ Four places gate or call on those words and go through `edHasTouch`,
 
 - `svTouchLinks` (`world.ts`, `src/server/world.ts`): the test in the area walk and
   again before the call;
-- `svImpact` (`sv_phys.ts`);
-- `svRunThink` (`sv_phys.ts`);
-- the pusher think in `svPhysicsPusher` (`sv_phys.ts`).
+- `svImpact` (`physics.ts`);
+- `svRunThink` (`physics.ts`);
+- the pusher think in `svPhysicsPusher` (`physics.ts`).
 
 Player touch needs nothing more. A client's usercmd runs the stage 5 pmove
 driver, which touches triggers through `svLinkEdict` → `svTouchLinks` and

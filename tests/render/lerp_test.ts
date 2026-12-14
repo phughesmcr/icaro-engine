@@ -11,7 +11,7 @@ await import("../../src/render/world_surfaces.ts");
 const { rSetupAliasFrame, rSetupEntityTransform, LerpData } = await import(
   "../../src/render/mesh.ts"
 );
-const { clRelinkEntities } = await import("../../src/client/cl_main.ts");
+const { clRelinkEntities } = await import("../../src/client/connection.ts");
 const { cl, cls, clEntities } = await import("../../src/client/session.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { sv } = await import("../../src/server/state.ts");
@@ -23,7 +23,7 @@ const {
   clSetValidSequence,
   clSetServerSequence,
   clGetEntityFrame,
-} = await import("../../src/client/predict/cl_pred.ts");
+} = await import("../../src/client/predict/prediction.ts");
 const { r_lerpmodels, r_lerpmove, r_nolerp_list } = await import(
   "../../src/render/frontend/refdef.ts"
 );
@@ -580,7 +580,7 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
 Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () => {
   const { clEntityNum } = await import("../../src/client/slots.ts");
   const { clNoLerpMuzzleFlash } = await import(
-    "../../src/client/cl_main.ts"
+    "../../src/client/connection.ts"
   );
   const old = saveClient();
   const oldView = cl.viewent.lerpflags;
@@ -660,7 +660,7 @@ async function lerpFinishRoundTrip(
   const { qcvm } = await import("../../src/vm/progs_state.ts");
   const { serverState } = await import("../support/server_state.ts");
   const { svs } = await import("../../src/server/state.ts");
-  const { svPhysics } = await import("../../src/server/sv_phys.ts");
+  const { svPhysics } = await import("../../src/server/physics.ts");
   const { svWriteEntitiesToClient, svWritePlayersToClient } = await import(
     "../../src/server/entity_send.ts"
   );

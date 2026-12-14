@@ -11,7 +11,7 @@ rules on [server](server.md).
   `src/net/` (`framing.ts`, `channel.ts`).
 - `apps/lobby/` (room listing and WebRTC signalling; `apps/lobby/worker/` runs it on
   Cloudflare) and `apps/room-server/` (dedicated rooms).
-- `src/client/predict/cl_pred.ts` and `lerp.ts`;
+- `src/client/predict/prediction.ts` and `lerp.ts`;
   `src/server/antilag.ts`.
 - `tools/netplay/` (the harness); tests in `apps/lobby/tests/`, `apps/room-server/tests/` and
   `tests/sockets/`.

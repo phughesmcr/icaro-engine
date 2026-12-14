@@ -22,7 +22,7 @@ import {
   prExtnames,
   prQcextensions,
   prStrftime,
-} from "../../../src/vm/pr_builtins.ts";
+} from "../../../src/vm/builtins/core.ts";
 import {
   PROTOCOL_FITZQUAKE,
   PROTOCOL_ICARO,
@@ -34,7 +34,7 @@ import {
   prExtbuiltins,
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../../src/server/builtins/pr_cmds.ts";
+} from "../../../src/server/builtins/server_builtins.ts";
 import { svCustomstats } from "../../../src/server/state.ts";
 import * as server from "../../../src/server/state.ts";
 import {

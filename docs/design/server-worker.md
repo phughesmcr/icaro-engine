@@ -133,7 +133,7 @@ one bundle.
 
 Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 
-- **"Server in my frame" reads** stay `sv.active`: `cl_main.ts`'s
+- **"Server in my frame" reads** stay `sv.active`: `connection.ts`'s
   `clLerpPoint` (no lerp without isolation), `clClearState` (the shared
   model cache), and the disconnect paths that shut the in-thread server down
   (PR 3 adds the Worker's). In Worker mode the page's client therefore lerps
@@ -141,11 +141,11 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   frame don't judder.
 - **"Server in this tab" reads** read `localServer()`: no reconnect, no
   keepalive (`parse/signon.ts`), the menus' save gating, Continue, quit and new
-  game confirms, `gameoptions.ts`, `advanced.ts`, `in_web.ts`'s
+  game confirms, `gameoptions.ts`, `advanced.ts`, `web_input.ts`'s
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
   `rtc_lobby.ts`'s room polling (`net_port.getServer()`).
 - **"Server in step with the client" reads** read `clServerInStep()`
-  (`cl_pred.ts`): a server in this thread, or single player's. Then there is
+  (`prediction.ts`): a server in this thread, or single player's. Then there is
   no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
   render-time lerp buffer. A room's host in Worker mode has both.
 - **Trust**: `clParseSvcStufftext` (`parse/svc.ts`) trusts the local server's `stufftext`
@@ -251,7 +251,7 @@ tick is `1/host_maxfps`, as the page's server frames are), so a hidden or stalle
 starts the clock when a frame leaves `maxplayers` above 1 and stops it when
 one leaves it at 1; meanwhile the page's `tick`s run no server frame. The
 host's own client predicts and interpolates as a joiner does (QW pmove,
-`cl_pred.ts`; decided 2026-12-10): lerping between two snapshots left its view
+`prediction.ts`; decided 2026-12-10): lerping between two snapshots left its view
 uneven, since the Worker's clock beats against the display's frames. The
 server's NetQuake physics stays authoritative. With `?serverworker=0` the host
 is as before.

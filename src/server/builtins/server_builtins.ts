@@ -1,7 +1,7 @@
 // Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Quakespasm-Spiked Quake/pr_ext.c
 // QuakeC built-in functions
 // The server VM's builtin table and the builtins that need server state. The
-// ones Ironwail shares with its client VM are in ../pr_builtins.ts.
+// ones Ironwail shares with its client VM are in ../builtins/core.ts.
 
 import { pfAbort, pfFork, pfSleep } from "../../vm/thread.ts";
 import {
@@ -102,7 +102,7 @@ import {
   pfTrailparticles,
 } from "./particles.ts";
 import { sv_gravity } from "../../sim/phys_cvars.ts";
-import { sv_maxvelocity, svCheckVelocity } from "../sv_phys.ts";
+import { sv_maxvelocity, svCheckVelocity } from "../physics.ts";
 import { edPrint } from "../../vm/value_print.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { svLeafTree, svLinkEdict, svMove, svPointContents } from "../world.ts";
@@ -256,7 +256,7 @@ import {
   pfVlen,
   pfVtos,
   prClearQCTokens,
-} from "../../vm/pr_builtins.ts";
+} from "../../vm/builtins/core.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
 import { svServer } from "../../vm/progs.ts";
 

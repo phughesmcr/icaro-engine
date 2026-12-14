@@ -11,7 +11,7 @@ import {
   clPrederrors,
   clViewcorrections,
   type NetMetricRing,
-} from "../../../src/client/predict/cl_pred.ts";
+} from "../../../src/client/predict/prediction.ts";
 
 /** Records already read: a read's next, passed back, skips them */
 interface NetplayCursor {

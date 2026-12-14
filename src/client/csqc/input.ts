@@ -6,7 +6,7 @@
  * (`setsensitivityscaler`).
  *
  * Every builtin runs with the client's VM active (`prSwitchQCVM`). The
- * hooks that call into the program (the frame, the mouse) are in cl_csqc.ts.
+ * hooks that call into the program (the frame, the mouse) are in program.ts.
  * Deviations from Quakespasm-Spiked, each noted where it is: the program's
  * angles reach the wire, the physics run on the standard player hull, and
  * the cursor's `effective` mode is its request.
@@ -52,7 +52,7 @@ import {
   clGetOutgoingSequence,
   clRunPlayerPhysics,
   PlayerState,
-} from "../predict/cl_pred.ts";
+} from "../predict/prediction.ts";
 import {
   BUTTON_JUMP,
   PM_MOVETYPE_FLY,
@@ -61,7 +61,7 @@ import {
   type PmUsercmd,
 } from "../../sim/pmove.ts";
 
-/** The slots a frame is kept in (cl_pred.ts UPDATE_BACKUP) */
+/** The slots a frame is kept in (prediction.ts UPDATE_BACKUP) */
 const FRAMES = 64;
 
 /** `.pmove_flags`: the jump button is still held from the last move */
@@ -453,7 +453,7 @@ function pfSetsensitivityscaler(): void {
 
 // the platform's view of the above
 
-/** @see csqcRows in cl_csqc.ts: number 0 binds by name */
+/** @see csqcRows in program.ts: number 0 binds by name */
 export const csqcInputRows: [string, Builtin, number][] = [
   ["setcursormode", pfSetcursormode, 343],
   ["getcursormode", pfGetcursormode, 0],

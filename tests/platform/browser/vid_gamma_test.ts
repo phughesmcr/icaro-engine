@@ -244,7 +244,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     assertEqual(r.renders[0].gamma, 1, "gamma 1");
     assertEqual(r.renders[0].contrast, 1, "contrast 1");
 
-    // r_waterwarp 2 wobbles the FOV instead (gl_rmain.ts rSetupFrame)
+    // r_waterwarp 2 wobbles the FOV instead (scene_passes.ts rSetupFrame)
     r_waterwarp.value = 2;
     assertEqual(rPostprocessWanted(), false, "not for r_waterwarp 2");
   } finally {

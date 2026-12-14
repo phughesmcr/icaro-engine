@@ -10,7 +10,7 @@
  * move carries the number of the last turn its client had seen. A move made
  * before the newest turn is turned by the turns since, as if the client had
  * already seen them. The client turns its own unacknowledged moves the same
- * way when it learns of a turn (cl_pred.ts `clTeleportNote`), so prediction
+ * way when it learns of a turn (prediction.ts `clTeleportNote`), so prediction
  * agrees.
  *
  * Not in C. MVDSV's `MVD_PEXT1_HIGHLAGTELEPORT` (src/sv_user.c

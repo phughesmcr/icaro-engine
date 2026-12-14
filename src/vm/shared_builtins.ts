@@ -3,7 +3,7 @@
 /**
  * Builtins that both of Quakespasm-Spiked's and FTEQW's VMs have and the
  * server's table has not: `coredump` and `eprint` (id's, moved here from
- * `src/server/builtins/pr_cmds.ts` so the client's table can have them), the string and
+ * `src/server/builtins/server_builtins.ts` so the client's table can have them), the string and
  * math extras, `callfunction`, `digest_hex`, the URI and tokenizer helpers.
  * They act on the active VM only (progs_state.ts) and not on the world.
  * @module
@@ -22,7 +22,7 @@ import {
   OFS_PARM6,
   OFS_RETURN,
 } from "./opcodes.ts";
-import { pfFixme, pfVarString } from "./pr_builtins.ts";
+import { pfFixme, pfVarString } from "./builtins/core.ts";
 import { edFindFunctionIndex, edPrintEdicts, edPrintNum } from "./edict.ts";
 import { prExecuteProgram } from "./exec.ts";
 import {

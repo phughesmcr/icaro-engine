@@ -22,7 +22,7 @@ import {
 import { urlCfgAddMenuCvars } from "../../../src/platform/browser/url_config.ts";
 import { contextLossDriver } from "../../../src/platform/browser/context_loss.ts";
 import { csprogsCacheDriver } from "../../../src/platform/browser/csprogs_cache.ts";
-import { inWebDriver } from "../../../src/platform/browser/in_web.ts";
+import { inWebDriver } from "../../../src/platform/browser/web_input.ts";
 import { shellWebDriver } from "../../../src/platform/browser/shell_web.ts";
 import { touchDriver } from "../../../src/platform/browser/touch/touch.ts";
 import { turnstileDriver } from "../../../src/platform/browser/turnstile.ts";
@@ -56,7 +56,7 @@ import {
   inRequestPointerLock,
   inShutdown,
   inUpdateTouch,
-} from "../../../src/platform/browser/in_web.ts";
+} from "../../../src/platform/browser/web_input.ts";
 import {
   cdAudioDriver,
   cdAudioInit,

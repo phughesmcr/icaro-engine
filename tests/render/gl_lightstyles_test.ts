@@ -11,7 +11,7 @@ const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 
-await import("../../src/render/gl_rmain.ts");
+await import("../../src/render/scene_passes.ts");
 const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const { r_stains, stainChangedSurfaces } = await import(
   "../../src/fx/stain.ts"

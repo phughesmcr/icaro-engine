@@ -13,7 +13,7 @@ import { rAddEfrags, rRemoveEfrags } from "../../../render/frontend/efrags.ts";
 // ENTSCALE_* byte of each entity number for the latest datagram. Entities
 // not in clEntscaleNums have ENTSCALE_DEFAULT; the list lets a reset touch
 // only the entries a datagram set. clRelinkEntities copies them to
-// clEntities (cl_main.ts).
+// clEntities (connection.ts).
 const clEntscale = new Uint8Array(MAX_EDICTS).fill(ENTSCALE_DEFAULT);
 const clEntscaleNums = new Uint16Array(MAX_EDICTS);
 let clEntscaleCount = 0;
@@ -62,7 +62,7 @@ export function clParseEntScale(length: number) {
 // Think intervals under PROTOCOL_ICARO (ICARO_EXT_LERPFINISH in
 // protocol.ts): U_LERPFINISH's byte per entity number for the latest datagram,
 // 0 for none, and that datagram's time. clRelinkEntities sets lerpfinish and
-// LERP_FINISH from them (cl_main.ts).
+// LERP_FINISH from them (connection.ts).
 const clLerpfinish = new Uint8Array(MAX_EDICTS);
 const clLerpfinishNums = new Uint16Array(MAX_EDICTS);
 let clLerpfinishCount = 0;
@@ -112,7 +112,7 @@ export function clParseLerpFinish(length: number) {
 
 // Particle effects under PROTOCOL_ICARO (ICARO_EXT_ENTEFFECTS): each entity
 // number's trail and emit effect for the latest datagram, kept as entity scale
-// is. clLinkPacketEntities draws them (cl_main.ts).
+// is. clLinkPacketEntities draws them (connection.ts).
 export let clEffectsFresh = false; // set by the message until the packet entities
 export let clStaticEmitter: Entity | null = null;
 

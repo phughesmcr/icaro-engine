@@ -106,7 +106,7 @@ export class Edict {
   declare traileffectnum: number;
   declare emiteffectnum: number;
   /**
-   * Ironwail progs.h: mod overrides waterlevel (sv_phys.ts
+   * Ironwail progs.h: mod overrides waterlevel (physics.ts
    * SV_Physics_Client). As in the C, ED_ClearEdict leaves it and
    * sendforcewater alone; each svSpawnServer makes new edicts.
    */
@@ -115,7 +115,7 @@ export class Edict {
   declare sendforcewater: boolean;
   /** johnfitz -- send time until nextthink to client for better lerp timing */
   declare sendinterval: boolean;
-  /** v.frame and the think time before the last think (sv_phys.ts) */
+  /** v.frame and the think time before the last think (physics.ts) */
   declare oldframe: number;
   declare oldthinktime: number;
   declare _fieldBuffer: ArrayBuffer;

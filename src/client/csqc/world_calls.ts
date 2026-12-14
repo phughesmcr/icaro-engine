@@ -1,9 +1,9 @@
 // Origin: Icaro
 // The world queries CSQC's entities run, the server's own (server/world.ts and
-// sv_phys.ts) on the client's WorldState. client/ may not import server/, so
+// physics.ts) on the client's WorldState. client/ may not import server/, so
 // src/wire/client_calls.ts fills this record.
 
-import type { svCheckVelocity } from "../../server/sv_phys.ts";
+import type { svCheckVelocity } from "../../server/physics.ts";
 import type {
   svClearWorld,
   svLinkEdict,

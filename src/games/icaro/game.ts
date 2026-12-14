@@ -18,11 +18,11 @@ import {
 } from "../../console/cmd_state.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
 import { hostCheatAllowed } from "../../host/commands/permissions.ts";
-import { pr_checkextension } from "../../vm/pr_builtins.ts";
+import { pr_checkextension } from "../../vm/builtins/core.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
-} from "../../server/builtins/pr_cmds.ts";
+} from "../../server/builtins/server_builtins.ts";
 import { PROGHEADER_CRC } from "../../vm/progdefs.ts";
 import { CLIENT_OK } from "../../platform/trust.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";

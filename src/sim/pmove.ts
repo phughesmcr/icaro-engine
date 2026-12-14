@@ -141,7 +141,7 @@ export const movevars = {
   // The NQFIX_* mask of the server's sv_gameplayfix_* movement options
   // (phys_cvars.ts); 0 is Quake's own physics, as a server that sends none
   gameplayfix: 0,
-  bunnyspeedcap: 0, // pm_bunnyspeedcap (sv_phys.ts); 0 is off
+  bunnyspeedcap: 0, // pm_bunnyspeedcap (physics.ts); 0 is off
   rollangle: 2, // cl_rollangle (view.c), read by V_CalcRoll in SV_ClientThink
   rollspeed: 200, // cl_rollspeed (view.c)
 };
@@ -435,7 +435,7 @@ export function pmHullForBox(mins: Vec3Read, maxs: Vec3Read): PmBoxHull {
 // bit as before. Brush models' clipnodes and planes are not changed once
 // loaded; the box hull is the exception, and pmHullForBox writes its
 // distances into boxFlat directly. (world.ts does the same for the server's
-// traces; pmove.ts can't import it, as the cycle it is in with cl_pred.ts
+// traces; pmove.ts can't import it, as the cycle it is in with prediction.ts
 // fails with a TDZ error.)
 class PmHullFlat {
   declare planes: PmPlaneLike[] | null;
@@ -1795,7 +1795,7 @@ function spectatorMove() {
 // NETQUAKE PHYSICS MODE
 //
 // The Icaro server simulates players with NetQuake physics (player.ts /
-// sv_phys.ts, ported from WinQuake sv_user.c / sv_phys.c) plus the id1
+// physics.ts, ported from WinQuake sv_user.c / sv_phys.c) plus the id1
 // QuakeC PlayerPreThink, not with QuakeWorld pmove. When pmove.nqphysics is
 // set, PlayerMove runs this client-side copy of one NetQuake server frame
 // for the player, so prediction agrees with the server:
@@ -2118,7 +2118,7 @@ function pmNQCheckWater(yaw: number) {
 }
 
 /**
- * sv_phys.ts ladderAhead: in a ladder volume with something solid just
+ * physics.ts ladderAhead: in a ladder volume with something solid just
  * ahead of the facing `yaw`.
  */
 function ladderAheadOfPlayer(yaw: number): boolean {
@@ -2377,7 +2377,7 @@ function pmNQPlayerMove() {
     }
   }
   if (lengthFix) {
-    // sv_gameplayfix_maxvelocitylength (sv_phys.ts svCheckVelocity)
+    // sv_gameplayfix_maxvelocitylength (physics.ts svCheckVelocity)
     const v = pmove.velocity;
     const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (length > movevars.maxvelocity) {

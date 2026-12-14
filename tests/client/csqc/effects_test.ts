@@ -15,7 +15,7 @@ import { addFakePack, makeWav, withSound } from "../../support/fake_audio.ts";
 import {
   clLoadCSProgsFrom,
   clShutdownCSProgs,
-} from "../../../src/client/csqc/cl_csqc.ts";
+} from "../../../src/client/csqc/program.ts";
 import {
   csqcLightsUpdate,
   csqcListener,

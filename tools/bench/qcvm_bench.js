@@ -38,7 +38,7 @@ import {
   OP_STOREP_V,
   OP_SUB_F,
 } from "../../src/vm/opcodes.ts";
-import { pfNormalize, pfVlen } from "../../src/vm/pr_builtins.ts";
+import { pfNormalize, pfVlen } from "../../src/vm/builtins/core.ts";
 import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";

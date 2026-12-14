@@ -20,7 +20,7 @@ const menu_join = await import(
 const menu_state_ns = await import(
   "../../../src/ui/menu/menu_state.ts"
 );
-const { cl_name } = await import("../../../src/client/cl_main.ts");
+const { cl_name } = await import("../../../src/client/connection.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 const sys = await import("../../../src/platform/sys.ts");
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(

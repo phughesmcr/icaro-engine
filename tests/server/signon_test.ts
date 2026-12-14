@@ -9,7 +9,7 @@ import {
   sv_edgefriction,
   sv_gameplayfix_entityground,
   sv_maxvelocity,
-} from "../../src/server/sv_phys.ts";
+} from "../../src/server/physics.ts";
 import { sv_altnoclip } from "../../src/server/player.ts";
 import { svCheckMovevars, svWriteMovevars } from "../../src/server/signon.ts";
 await import("../support/server_calls.ts");

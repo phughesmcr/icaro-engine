@@ -26,7 +26,7 @@ import {
   prLoadClientProgs,
   prLoadProgs,
 } from "../../src/vm/edict.ts";
-import { pfFixme } from "../../src/vm/pr_builtins.ts";
+import { pfFixme } from "../../src/vm/builtins/core.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { pfSleep, prThreadsRun } from "../../src/vm/thread.ts";
 import {

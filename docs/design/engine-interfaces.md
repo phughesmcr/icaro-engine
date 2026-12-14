@@ -164,11 +164,11 @@ How it is bound and filled:
   `rReadFrameClock`).
 - **Why accessors.** Copying would need a write next to every writer, and some
   writers replace the object, not its fields:
-  - `clClearState` assigns `cl.viewent = new Entity()` (`cl_main.ts`) on
+  - `clClearState` assigns `cl.viewent = new Entity()` (`connection.ts`) on
     every connect and map change, so a frame bound once to the old entity would
     draw a stale gun. The getter always returns the current one.
   - `cl.time` is written by `clClearState`, `clLerpPoint`,
-    `clReadFromServer` (`cl_main.ts`) and demo rewind (`demo.ts`). Through
+    `clReadFromServer` (`connection.ts`) and demo rewind (`demo.ts`). Through
     the getter every reader sees the value it sees today at the same moment,
     with no copy step to miss. Particles, sounds and `svc_fog` read in the
     middle of parsing, so a copy taken once per frame would change their timing.
@@ -383,7 +383,7 @@ Notes:
   The client assets are separate from the uploader only for the tests: in every
   host the two agree. Headless sets both false because with no renderer nothing
   reads what they load: `.lit` colour, replacement skins and textures and MD5
-  meshes feed only drawing (`rLightPoint` is called only from `gl_rmain.ts` and
+  meshes feed only drawing (`rLightPoint` is called only from `scene_passes.ts` and
   `dynamic_light.ts`), and collision uses the BSP hulls. That is a behaviour change
   (4.5): faster map loads, nothing agents observe. `isDedicated()` itself is
   read live, but its value is fixed before any model loads, and both
@@ -506,7 +506,7 @@ The frame, in order (the calls behind each step in brackets):
    runs `rPushDlights` and then returns early on the frames `beginView`
    refused, as today. The renderer no longer calls back into `view.ts`.
    - **The gating is kept.** `rRenderView` returns before `rSetupFrame` when
-     `r_norefresh` is set or no world is loaded (`gl_rmain.ts`), so
+     `r_norefresh` is set or no world is loaded (`scene_passes.ts`), so
      the contents colour and the blend are not updated on those frames.
      `beginView` makes the same two checks and returns 0, and the client skips
      the blend. Past those checks a world is loaded, so `modPointInLeaf` always
@@ -514,7 +514,7 @@ The frame, in order (the calls behind each step in brackets):
      `rViewLeaf ? rViewLeaf.contents : 0` fallback can't be reached there, and
      0 is free to mean "won't draw".
    - **The XR block stays in the renderer.** `rSetupFrame`'s web-only deviation
-     (`gl_rmain.ts`: `_xrLastViewOrg`, the jump test,
+     (`scene_passes.ts`: `_xrLastViewOrg`, the jump test,
      `xrResetHeadOrigin`, `xrGetHeadOrigin`) moves into `beginView` unchanged,
      owned by 2D. It runs once per frame, as now; `rSetupFrame` then reuses the
      `rOrigin` and `rViewLeaf` `beginView` set, and still computes
@@ -660,8 +660,8 @@ await hostInit(parms, game, clhost);
 
 Before 2D, `fog.ts` held both the fog state machine and the three.js calls
 that apply it. Only `Fog_SetupFrame(scene)` used three, called from
-`gl_rmain.ts` and `warmup.ts`; it is now `fogFillFrame` (`fog.ts`, steps
-1 and 2 below) and `rSetupFog` (`gl_rmain.ts`, steps 3 and 4). The rest
+`scene_passes.ts` and `warmup.ts`; it is now `fogFillFrame` (`fog.ts`, steps
+1 and 2 below) and `rSetupFog` (`scene_passes.ts`, steps 3 and 4). The rest
 (`fogUpdate`, `fogParseServerMessage`, `fogFogCommandF`,
 `fogParseWorldspawn`, `skyParseSkyfog`, `fogGetColor`, `fogGetDensity`,
 `fogNewMap`, `fogInit`) is client state that reads `cl.time` and the net
@@ -683,7 +683,7 @@ message.
   `session.warmup(frame)` on the signon path (`parse/message.ts`), so the
   warm-up sees the first frame's fog (4.3).
 
-Decided (decision 3): steps 3 and 4 move into the renderer (`gl_rmain.ts`, used
+Decided (decision 3): steps 3 and 4 move into the renderer (`scene_passes.ts`, used
 by the warm-up too), and the fog state stays in `fog.ts`, which becomes
 three-free client-side fog state that fills `frame.fog`. No file is renamed in
 Phase 2; moving the fog state into `view.ts` is a Phase 3 job.
@@ -782,7 +782,7 @@ export interface ClientServices {
   readonly drawFadeScreen: () => void;
   readonly drawConsoleBackground: (lines: number) => void;
   readonly sLocalSound: (name: string) => void;
-  readonly inRequestPointerLock: () => void; // web-only (in_web.ts)
+  readonly inRequestPointerLock: () => void; // web-only (web_input.ts)
   // Web-only: the lobby and browser-hosted rooms (net/rooms.ts), null for a
   // host with no lobby
   readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;
@@ -1031,7 +1031,7 @@ const stubGame = {
   protocolId: "stub",
   progs: {
     headerCrc: STUB_CRC, // not PROGHEADER_CRC: Quake's progs.dat is refused
-    initBuiltins: prInitBuiltins, // core's builtin table (pr_cmds.ts)
+    initBuiltins: prInitBuiltins, // core's builtin table (server_builtins.ts)
     initProgsBuiltins: prInitProgsBuiltins,
     checkextensionCvar: null,
   },

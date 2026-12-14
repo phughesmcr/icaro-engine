@@ -159,7 +159,7 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
     ["src/platform/deno/sys_server.ts", "deno"],
     ["src/core/mathlib.ts", "core"],
     ["src/core/client/gl_fog.ts", "core"],
-    ["src/render/gl_rmain.ts", "render"],
+    ["src/render/scene_passes.ts", "render"],
     ["src/games/quake/host.js", "game"],
     ["src/render/frontend/fog.ts", "core"],
     ["src/ui/menu/main.ts", "game"],

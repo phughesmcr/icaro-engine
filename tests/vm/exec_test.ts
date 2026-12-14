@@ -71,7 +71,7 @@ import {
   PTR_HEAP,
 } from "../../src/vm/pointer.ts";
 import { prThreadsRun } from "../../src/vm/thread.ts";
-import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
+import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
 
 await import("../support/server_calls.ts");

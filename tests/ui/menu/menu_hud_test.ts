@@ -40,7 +40,7 @@ function withMenu(fn) {
     // Move the mouse to a point in the 320x200 menu space
     const move = (vx, vy) =>
       menu_dispatch.mMousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
-    // Press a mouse button at a point, as in_web.ts does
+    // Press a mouse button at a point, as web_input.ts does
     const press = (vx, vy, key) => {
       menu_dispatch.mMouseButton(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
       menu_dispatch.mKeydown(key);
@@ -174,7 +174,7 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
   });
 });
 
-// in_web.ts once dropped the surface size on its way to the menu, so the
+// web_input.ts once dropped the surface size on its way to the menu, so the
 // menu saw x / undefined = NaN and set mMainCursor to NaN: clicks opened
 // nothing and Down, Up and Enter stopped working until the next good hover.
 Deno.test("a mouse position without a surface size leaves the cursor alone", () => {

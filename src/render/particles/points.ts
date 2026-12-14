@@ -38,7 +38,7 @@ const ABSOLUTE_MIN_PARTICLES = 512; // no fewer than this no matter what's on th
 
 // Web-only, no C equivalent: a runtime limit on live particles, at most the
 // pool's size (rState.rNumParticles). rSetParticleLimit sets it from the
-// r_particlecap cvar (gl_rmain.ts, vid_quality presets). It only stops new
+// r_particlecap cvar (scene_passes.ts, vid_quality presets). It only stops new
 // particles from being allocated; the pool is not resized.
 let particleLimit = Infinity;
 let particleLive = 0;
@@ -127,7 +127,7 @@ let particleSquareTexture: THREE.DataTexture | null = null;
  * Deviation: QuakeSpasm's 1 is its own 32x32 antialiased circle; here 1 is
  * id's 8x8 dot, so the default looks as id's did. Other values draw the dot
  * (QuakeSpasm keeps whichever texture was last chosen). Registered in
- * gl_rmain.ts rInit.
+ * scene_passes.ts rInit.
  */
 export const r_particles = {
   name: "r_particles",

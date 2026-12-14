@@ -297,7 +297,7 @@ export function mUpdateHover(): void {
 }
 
 /**
- * Ironwail M_Mousemove. in_web.ts calls this while a menu is up and the
+ * Ironwail M_Mousemove. web_input.ts calls this while a menu is up and the
  * pointer is not locked: x, y are relative to the element the menu is drawn
  * into, which is w x h CSS pixels.
  * @see Ironwail Quake/menu.c M_Mousemove
@@ -327,7 +327,7 @@ export function mMousemove(x: number, y: number, w: number, h: number): void {
 }
 
 /**
- * in_web.ts calls this with the cursor position just before it sends a mouse
+ * web_input.ts calls this with the cursor position just before it sends a mouse
  * button key in a menu (Ironwail's in_sdl.c calls M_Mousemove on button
  * events). Only a K_MOUSE1 sent this way clicks at the mouse position.
  */

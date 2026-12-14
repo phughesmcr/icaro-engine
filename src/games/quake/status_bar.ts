@@ -20,7 +20,7 @@ import { scr_viewsize } from "../../client/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import { touchSetFootprint } from "../../platform/ports/touch_port.ts";
 import { key_menu } from "../../platform/key_codes.ts";
-import { clGetDisplayPing } from "../../client/predict/cl_pred.ts";
+import { clGetDisplayPing } from "../../client/predict/prediction.ts";
 import {
   HIT_PROXIMITY_GUN,
   IT_INVULNERABILITY,
@@ -49,7 +49,7 @@ import {
   clDrawCSQCHud,
   clDrawCSQCIntermission,
   clHasCSQCHud,
-} from "../../client/csqc/cl_csqc.ts";
+} from "../../client/csqc/program.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { quakeArgsState } from "./content.ts";
 import { qcServices } from "../shared/qc_services.ts";

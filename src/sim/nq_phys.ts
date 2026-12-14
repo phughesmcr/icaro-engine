@@ -1,6 +1,6 @@
 // Origin: WinQuake/sv_phys.c
 /**
- * NetQuake's traced player moves: one copy run by the server (sv_phys.ts) and
+ * NetQuake's traced player moves: one copy run by the server (physics.ts) and
  * by the client's prediction of it (pmove.ts pmNQ*). What only the server
  * can do (tracing against edicts, QuakeC impact and touch functions, the
  * FL_ONGROUND flag and groundentity, sv_nostep) comes through an NqMover,

@@ -10,7 +10,7 @@ const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const glquake = await import("../../src/render/definitions.ts");
-await import("../../src/render/gl_rmain.ts");
+await import("../../src/render/scene_passes.ts");
 const mod_types = await import("../../src/sim/model/types.ts");
 const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const engine_defs = await import("../../src/sim/limits.ts");

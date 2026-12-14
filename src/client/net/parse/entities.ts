@@ -82,7 +82,7 @@ import {
   clGetEntityFrame,
   clGetServerSequence,
   clSetValidSequence,
-} from "../../predict/cl_pred.ts";
+} from "../../predict/prediction.ts";
 import { clientHostCalls } from "../../host_calls.ts";
 import { clState } from "../../client_state.ts";
 import { fteReadBaseline } from "../fte.ts";
