@@ -34,7 +34,7 @@ import { sysErrorDisplayHook } from "../sys.ts";
 import { glUseFirstVertexConvention } from "./provoking_vertex.ts";
 import { vidRecreateRenderer } from "./video.ts";
 import { vidHoldFrameLoop, vidResumeFrameLoop } from "./vsync.ts";
-import { xrRendererReplaced } from "./webxr.ts";
+import { xrEndSession, xrRendererReplaced } from "./webxr.ts";
 
 /** How a lost renderer is replaced; tests pass their own. */
 export interface RendererRebuild {
@@ -50,7 +50,12 @@ function glDispose(r: RendererLike): Promise<void> {
 }
 
 const browserRebuild: RendererRebuild = {
-  release: glDispose,
+  release(r) {
+    // a live XR session ends first: three's XR manager restarts its
+    // renderer's loop as a session ends, which a disposed one mustn't
+    const ended = xrEndSession();
+    return ended === null ? glDispose(r) : ended.then(() => glDispose(r));
+  },
   async recreate(webgl) {
     const r = await vidRecreateRenderer(webgl);
     vidResumeFrameLoop(r);
