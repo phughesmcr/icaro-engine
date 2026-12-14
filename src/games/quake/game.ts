@@ -54,7 +54,7 @@ import {
   roomApplyGameOptions,
   roomExitRuleValues,
 } from "../shared/room_rules.ts";
-import { hostCheatAllowed } from "../../host/commands/permissions.ts";
+import { hostCheatAllowed } from "../../server/commands/permissions.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
 import { svUser } from "../../server/state.ts";
 

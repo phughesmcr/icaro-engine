@@ -408,6 +408,10 @@ halves inside one function, and `server/` may not import `host/`:
   players don't see: `cmdlist` and completion sort
   (`src/console/cmd_system.ts:808`). Files tagged both (`console_info`,
   `demo_loop`) go to a folder both realms may import, which 4c settles.
+  As built: they stay in `host/commands/`, which every realm loads and
+  `server/` doesn't import. A command with a page half is registered by the
+  page registrar, so the server's has only those whose whole handler is the
+  server's.
 
 ### `host_serverworker`
 

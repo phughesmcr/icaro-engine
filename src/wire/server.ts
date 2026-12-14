@@ -23,7 +23,7 @@ import {
   svPingF,
   svRateF,
   svStatusF,
-} from "../host/commands/client.ts";
+} from "../server/commands/client.ts";
 import {
   svFlyF,
   svGodF,
@@ -31,21 +31,23 @@ import {
   svNoclipF,
   svNotargetF,
   svSetPosF,
-} from "../host/commands/cheats.ts";
-import { svSay, svTellF } from "../host/commands/chat.ts";
+} from "../server/commands/cheats.ts";
+import { svSay, svTellF } from "../server/commands/chat.ts";
 import {
   svChangelevelF,
   svMapName,
   svMapSpawn,
   svRestartF,
-} from "../host/commands/level.ts";
+} from "../server/commands/level.ts";
 import {
   svAutoloading,
   svInvalidateSave,
   svLoadSave,
   svSavegameF,
-} from "../host/commands/save.ts";
+} from "../server/commands/save.ts";
 import { hostViewthingFrame } from "../host/commands/model_viewer.ts";
+import { hostState } from "../host/host_state.ts";
+import { serverCmdInstall } from "../server/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import { serverFrameInstall } from "../server/server_frame.ts";
@@ -210,6 +212,12 @@ export function wireServerCalls(): void {
   playerInstall({ svDropClient, localClient });
   serverFrameInstall({ localClient, checkAutosave: hostCheckAutosave });
   autosaveInstall({ localClient });
+  serverCmdInstall({
+    localClient,
+    setNoclipAnglehack: (on) => {
+      hostState.noclipAnglehack = on;
+    },
+  });
   monsterMoveInstall({ pfChangeyaw });
 }
 

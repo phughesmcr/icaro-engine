@@ -1,19 +1,14 @@
 // Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
-// Both realms. Registers the host commands.
+// Both realms. The page registrar: the commands with a page part. It runs the
+// server's registrar (server/commands/register.ts) too.
 
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import { cvarFindVar, cvarRegisterVariable } from "../../console/cvar.ts";
 import { cmdAddCommand } from "../../console/cmd.ts";
 import { modPrint } from "../../sim/model/load.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
-import { sv_guestcheats } from "./permissions.ts";
-import {
-  hostFloodprotF,
-  hostFloodprotmsgF,
-  hostSayF,
-  hostSayTeamF,
-  hostTellF,
-} from "./chat.ts";
+import { svInitCommands } from "../../server/commands/register.ts";
+import { hostSayF, hostSayTeamF, hostTellF } from "./chat.ts";
 import {
   hostColorF,
   hostKickF,
@@ -33,16 +28,9 @@ import {
   hostVersionF,
 } from "./console_info.ts";
 import { hostGameF } from "./game_switch.ts";
-import {
-  hostChangelevelF,
-  hostMapF,
-  hostRestartF,
-  sv_autoload,
-} from "./level.ts";
+import { hostChangelevelF, hostMapF, hostRestartF } from "./level.ts";
 import { hostConnectF, hostReconnectF } from "./connect_commands.ts";
 import {
-  hostDisableCsqcF,
-  hostEnableCsqcF,
   hostFlyF,
   hostGodF,
   hostKillF,
@@ -60,10 +48,9 @@ import {
   hostViewnextF,
   hostViewprevF,
 } from "./model_viewer.ts";
-import { hostBeginF, hostPreSpawnF, hostSpawnF } from "./signon.ts";
 
 /**
- * Registers the host's commands, and the game's (GameModule.initCommands)
+ * Registers the host's commands, the server's (svInitCommands) and the game's (GameModule.initCommands)
  * where host_cmd.c registered give.
  * @see WinQuake/host_cmd.c Host_InitCommands
  */
@@ -71,14 +58,9 @@ export function hostInitCommands(game: GameModule): void {
   if (cvarFindVar(web_autosave.name) === null) {
     cvarRegisterVariable(web_autosave);
   }
-  if (cvarFindVar(sv_guestcheats.name) === null) {
-    cvarRegisterVariable(sv_guestcheats);
-    cvarRegisterVariable(sv_autoload);
-  }
+  svInitCommands();
   // CLIENT_OK below: id's list of what a client may send (sv_user.c
   // svReadClientMessage; its ban is in svClientCommandAllowed)
-  cmdAddCommand("floodprot", hostFloodprotF);
-  cmdAddCommand("floodprotmsg", hostFloodprotmsgF);
 
   cmdAddCommand("status", hostStatusF, CLIENT_OK);
   cmdAddCommand("quit", hostQuitF);
@@ -97,10 +79,6 @@ export function hostInitCommands(game: GameModule): void {
   cmdAddCommand("color", hostColorF, CLIENT_OK | SERVER_OK);
   cmdAddCommand("rate", hostRateF, CLIENT_OK);
   cmdAddCommand("kill", hostKillF, CLIENT_OK);
-  // CLIENT_OK: Quakespasm-Spiked's, sent by a client whose program takes
-  // CSQC entities (csqc.ts)
-  cmdAddCommand("enablecsqc", hostEnableCsqcF, CLIENT_OK);
-  cmdAddCommand("disablecsqc", hostDisableCsqcF, CLIENT_OK);
   cmdAddCommand("god", hostGodF, CLIENT_OK);
   cmdAddCommand("notarget", hostNotargetF, CLIENT_OK);
   cmdAddCommand("fly", hostFlyF, CLIENT_OK);
@@ -135,9 +113,6 @@ export function hostInitCommands(game: GameModule): void {
   cmdAddCommand("viewprev", hostViewprevF);
 
   cmdAddCommand("mcache", modPrint);
-  cmdAddCommand("spawn", hostSpawnF, CLIENT_OK);
-  cmdAddCommand("begin", hostBeginF, CLIENT_OK);
-  cmdAddCommand("prespawn", hostPreSpawnF, CLIENT_OK);
 
   cmdAddCommand("vibrate", hostVibrateF); // 2021 re-release
 }

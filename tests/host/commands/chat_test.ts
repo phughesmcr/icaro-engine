@@ -16,7 +16,7 @@ import {
 
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
-const { hostChatLine } = await import("../../../src/host/commands/chat.ts");
+const { hostChatLine } = await import("../../../src/server/commands/chat.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
 const server = await import("../../../src/server/state.ts");
 const { netState } = await import("../../../src/net/globals.ts");

@@ -1,4 +1,4 @@
-// host/commands/permissions.ts. Icaro rooms are public links, so a guest can't
+// server/commands/permissions.ts. Icaro rooms are public links, so a guest can't
 // act as the host: no cheats unless sv_guestcheats is 1, whatever deathmatch
 // is. The player on the loopback connection keeps id's powers.
 // @ts-nocheck: converted from JavaScript, not typed yet
@@ -22,7 +22,7 @@ const cmd_state = await import("../../../src/console/cmd_state.ts");
 const cvar = await import("../../../src/console/cvar.ts");
 const cvar_registry = await import("../../../src/console/cvar_registry.ts");
 const { hostClientIsGuest } = await import(
-  "../../../src/host/commands/permissions.ts"
+  "../../../src/server/commands/permissions.ts"
 );
 const sv_user = await import("../../../src/server/player.ts");
 const client = await import("../../../src/client/session.ts");
