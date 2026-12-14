@@ -119,6 +119,12 @@ Stage 2 deviates from the aim in these ways:
 
 ## Stage 3: split god modules (mechanical)
 
+Inventory and PR sequence: [stage-3-split-modules.md](stage-3-split-modules.md).
+It deviates from the aim below: `host_frame`, `ui/draw` and `ui/gl_screen` are
+also split, `host_frame` and `host_cmd` move to `host/` (the server tick to
+`server/`), and the three nav files are renamed where names clash, not merged (a
+merge changes behaviour).
+
 Split `sv_main`, `host_cmd` (per-domain command modules), `cl_parse`,
 `net_main` (transport vs lobby/rooms/Turnstile), `common/` and the old `draw/`
 by job. This also merges the three nav implementations and gives `STEPSIZE`
