@@ -209,7 +209,9 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   JSR packages, installed through JSR's npm registry (`.npmrc`, `deno.json`)
   and bundled by Vite. Licence: MIT (each package's `LICENSE`). Source:
   [phughesmcr/Miski](https://github.com/phughesmcr/Miski),
-  [phughesmcr/PartitionedBuffer](https://github.com/phughesmcr/PartitionedBuffer).
+  [phughesmcr/PartitionedBuffer](https://github.com/phughesmcr/PartitionedBuffer),
+  [phughesmcr/bitpool](https://github.com/phughesmcr/bitpool),
+  [phughesmcr/booleanarray](https://github.com/phughesmcr/booleanarray).
 - **nipplejs 1.0.4.** The touch move stick. Licence:
   [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).

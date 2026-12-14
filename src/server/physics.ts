@@ -832,12 +832,18 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
           movedEdict[i]!.v.angles,
         );
         svLinkEdict(sv.world, movedEdict[i]!, false);
+        movedEdict[i] = null;
       }
       return;
     } else {
       // Entity was successfully moved, add angular movement
       vectorAdd(check.v.angles, amove, check.v.angles);
     }
+  }
+
+  // as svPushMove: drop the edicts, which keep the map's word block
+  for (let i = 0; i < numMoved; i++) {
+    movedEdict[i] = null;
   }
 }
 
@@ -1003,10 +1009,17 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       for (let i = 0; i < numMoved; i++) {
         vectorCopy(movedFrom[i], movedEdict[i]!.v.origin);
         svLinkEdict(sv.world, movedEdict[i]!, false);
+        movedEdict[i] = null;
       }
 
       return;
     }
+  }
+
+  // not in C, whose moved_edict is on the stack: a module array would keep
+  // the edicts, and through them the map's word block, after the map ends
+  for (let i = 0; i < numMoved; i++) {
+    movedEdict[i] = null;
   }
 }
 

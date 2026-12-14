@@ -22,8 +22,8 @@ names are from its
   `world.init()`, which is `async`. It happens to set the state before its first
   `await`; Miski's README says that state is not readiness. Miski adds a
   synchronous ready for a world with no systems
-  ([owner decision 4](#owner-decisions)). `1.0.0-beta.6` does not have it yet,
-  so PR 2 waits for the next release.
+  ([owner decision 4](#owner-decisions)). `1.0.0-beta.6` does not have it;
+  `1.0.0-beta.7` adds `World.initSync()`, so PR 2 pins that.
 
 ## Today
 
@@ -521,7 +521,8 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   file: an accessor over a larger buffer, at a non-zero `byteOffset`, throws
   two words from its end.
 - **PR 1, one block** (mechanical): pin Miski in `deno.json` and update
-  `deno.lock` (Miski and its `@phughesmcr/partitionedbuffer`; the server image
+  `deno.lock` (Miski and its `@phughesmcr/partitionedbuffer`, `bitpool` and
+  `booleanarray`; the server image
   builds with `--frozen-lockfile`). `apps/room-server/` is a workspace member, so it
   needs no pin of its own. Each map builds a world and block, CSQC at 32000
   rows, and edicts view their rows. Allocation is unchanged. Same test
@@ -559,4 +560,4 @@ All settled on 2026-12-14.
 | 1 | A classname both QuakeC and TypeScript define | QuakeC wins: mods keep working, and the [spawn hook](#spawn)'s place gives this. A TS game that wants the name leaves it out of its QuakeC. |
 | 2 | `GameMessages` through the builtins | No: a [typed writer](#messages) over the same buffers. The builtins' parm globals and `msg_entity` are QuakeC's calling convention. |
 | 3 | Preallocating the block | Accepted: `max_edicts` rows on the server, and the same for CSQC, which lowers its limit from 32000 to 16384 by default (PR 2a). If PR 1's low-end measurement says no, PR 1 takes one of the fallbacks under [Capacity and memory](#capacity-and-memory). |
-| 4 | Miski's `quake-compat` release and a synchronous ready | One release with both: `quake-compat` for PR 1, and a documented way to create in a system-less world at once after construction for PR 2. Map spawn and client program load stay synchronous. |
+| 4 | Miski's `quake-compat` release and a synchronous ready | One release with both: `quake-compat` for PR 1, and a documented way to create in a system-less world at once after construction for PR 2. Map spawn and client program load stay synchronous. `1.0.0-beta.6` has `quake-compat` only; `1.0.0-beta.7` (2026-12-14) adds `World.initSync()` for a world with no systems, which PR 2 needs. |

@@ -1203,9 +1203,10 @@ export function prLoadClientProgs(
 
   const table = prEdictTable();
   // as Quakespasm-Spiked's csqc, whose edicts are allocated at load: here
-  // the block is, and the records are grown in chunks (edAlloc), so the
-  // table starts with the world
-  table.edicts = prAllocEdicts(1, header.entityfields, MAX_EDICTS);
+  // they are grown in chunks (edAlloc), so the table starts with the world.
+  // The world has a buffer of its own until the program is accepted
+  // (prAllocClientEdicts), so a rejected one allocates no block.
+  prEdicts().push(new Edict(0, header.entityfields));
   table.numEdicts = 1;
   table.maxEdicts = MAX_EDICTS;
 
@@ -1336,6 +1337,21 @@ export function prInit(progs: ProgsProfile): void {
   cvarRegisterVariable(pr_brokenfloatconvert);
 
   progs.initBuiltins();
+}
+
+/**
+ * Gives an accepted client program's table its block of maxEdicts rows
+ * (prAllocEdicts), before any of its code runs. The world's fields so far
+ * are copied to its row. prLoadClientProgs doesn't, as the client tries
+ * csprogs.dat and progs.dat (csqc/program.ts clLoadCSProgsFrom) and refuses
+ * most: a refused one would have allocated the whole block.
+ */
+export function prAllocClientEdicts(): void {
+  const table = prEdictTable();
+  const world = prEdicts()[0];
+  const edicts = prAllocEdicts(1, world._entityfields, table.maxEdicts);
+  edicts[0]._intView.set(world._intView);
+  table.edicts = edicts;
 }
 
 /** Miski's smallest world (its MIN_WORLD_CAPACITY) */

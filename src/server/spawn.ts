@@ -235,6 +235,11 @@ export function svSpawnServer(server: string): void {
     const ent = prEdictNum(i + 1);
     svs.clients[i].edict = ent;
   }
+  // slots past a lowered maxplayers keep no edict, nor so the last map's
+  // word block; a client gets its edict when it connects (signon.ts)
+  for (let i = svs.maxclients; i < svs.clients.length; i++) {
+    svs.clients[i].edict = null;
+  }
 
   sv.state = ss_loading;
   sv.paused = false;
