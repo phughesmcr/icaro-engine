@@ -69,6 +69,32 @@ It loads each root's imports, calls its compose and prints what the port and
 hook records then hold. It doesn't see state outside them, such as the net
 transports or the renderer.
 
+## Split modules
+
+Stage 3 of the [migration plan](../design/structure-migration-plan.md) split the
+god modules by job and gave the provisionally named files their final names, as
+[stage 3](../design/stage-3-split-modules.md) sets out. It is complete: #1161 to
+#1166, #1168, #1170, #1171, #1173, #1174, #1176, #1178, #1179, #1181, #1182,
+#1184 and #1185 (the code), #1169, #1172, #1177, #1180 and #1183 (tests moved to
+mirror files) and #1175 (the send loop reads the candidate list through locals).
+
+`sv_main`, `host_cmd`, `host_frame`, `cl_parse`, `net_main`, `ui/draw`,
+`ui/gl_screen` and `host/server_defs` are gone: their code is in `server/`,
+`host/` (the host commands in `host/commands/`), `client/net/parse/`, `net/`,
+`ui/`, `ui/screen/` and `sim/`. `deno task layers` now rejects `sim/`, `vm/`,
+`game-api/` and `server/` importing `host/`, and two of the three static import
+cycles are gone; the one left is between `render/gamma.ts` and
+`render/screen_warp.ts`.
+
+Left for later:
+
+- The nav files are renamed apart, not merged: one shared query changes
+  behaviour (B1 in the note).
+- `content/base/qc/defs.qc` still names `pr_cmds.ts`, now `server_builtins.ts`.
+  Change it with the next QuakeC change, which rebuilds `progs.dat`.
+- After the `sv_main` split, #1176 measured the send cost on `lq_e1m3` 3.7%
+  higher, inside that map's A/A noise (about 6%). No cause was found.
+
 ## TypeScript refactor
 
 Every area of `src/` has had its refactor wave, and its C names have moved to
