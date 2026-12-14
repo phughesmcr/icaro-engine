@@ -16,7 +16,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
 
 - Events come from two hooks, `conSetAgentHook` (`src/console/console.ts`) and
   `scrSetAgentHook` (`src/ui/gl_screen.ts`), plus stat changes
-  compared after each tic. There is no hook in `cl_parse.js`.
+  compared after each tic. There is no hook in `client/net/parse/`.
 - `cmd( text )` returns its own call's output. It runs the text at once;
   in a game it then runs one tic in lockstep (or waits for a host frame in
   realtime), and for a command forwarded to the server waits for the reply and

@@ -239,11 +239,11 @@ same rule:
 | ----------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
 | `CSQC_UpdateView`                               | `gl_screen.c SCR_UpdateScreen`     | `scrUpdateScreen` (`src/ui/gl_screen.ts`)         |
 | `CSQC_ConsoleCommand`                           | `cmd.c Cmd_ExecuteString`, `sbar.c Sbar_CSQCCommand` | `src/console/cmd_system.ts`, `+showscores` in `status_bar.ts` |
-| `CSQC_Parse_Print`, `_CenterPrint`, `_StuffCmd` | `cl_parse.c`                       | `cl_parse.ts` (`svc_print`, `svc_centerprint`), `parse/stufftext.ts` (`clParseStuffText`) |
+| `CSQC_Parse_Print`, `_CenterPrint`, `_StuffCmd` | `cl_parse.c`                       | `parse/svc.ts` (`svc_print`, `svc_centerprint`), `parse/stufftext.ts` (`clParseStuffText`) |
 | `CSQC_Parse_Damage`                             | `view.c V_ParseDamage`             | `view.ts vParseDamage`                                   |
 | `CSQC_InputEvent`                               | `keys.c CSQC_HandleKeyEvent`, `in_sdl.c` | `keys.ts keyEvent`, `in_web.ts`                    |
 | `CSQC_Input_Frame`                              | `cl_input.c CL_SendMove`           | `input.ts clSendMove`                                 |
-| `CSQC_Ent_Update`, `_Remove`, `_Spawn`          | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `net.ts`, from `cl_parse.ts`, svc 58     |
+| `CSQC_Ent_Update`, `_Remove`, `_Spawn`          | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `net.ts`, from `parse/fte_dp.ts`, svc 58     |
 
 A refused call does what the engine does without a program: a refused
 `CSQC_UpdateView` (the console redraws the screen from a print inside the
