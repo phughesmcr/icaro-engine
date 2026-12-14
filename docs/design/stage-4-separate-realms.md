@@ -76,7 +76,7 @@ The rest [code]:
 | `cl_main.ts:782` | `sv.active`: no lerp with the server in the frame | always lerp |
 | `src/client/predict/cl_pred.ts:1984` `clServerInStep` | `active && (sv.active \|\| maxClients === 1)` | `active && maxClients === 1` |
 | `src/client/view/view.ts:380` (`hostState.noclipAnglehack`); `src/platform/browser/in_web.ts:2449` (`inputPort.noclipAngleHack()`, which `view.ts:1182` fills from the same field) | a flag the server writes | a `status` field; the Worker doesn't send it today |
-| `src/sim/model/bsp_external.ts:314` `isServerWorld` | `serverContext.sv.name`: external `.vis` | `localServer().name`; a page in Worker mode never applies it today |
+| `src/sim/model/bsp_external.ts:326` `isServerWorld` | `bspExternalDeps.sv.name`: external `.vis` | `localServer().name`; a page in Worker mode never applies it today |
 | `src/render/debug_view.ts:319` (`r_showbboxes`) | edicts, models, fat PVS through `DebugServerView` | a `boxes` message; it draws nothing in Worker mode today |
 | `viewmodel`, `viewframe`, `viewnext`, `viewprev` (`src/server/host_cmd.ts:562`, `:2587`) | server edicts and the client's model list | forwarded, with the model swap on the page; "No viewthing on map" today |
 | `host_cmd.ts:2538` (`startdemos`) | `sv.active` | `localServer().active` |
