@@ -36,6 +36,8 @@ HUD gives `touch` its footprint as it starts (`touchSetFootprint`). The page
 installs them as the engine chunk loads (`composePagePorts`, called at the top
 of `engine_start.ts`), before `udMountPaks` reads them. A test or tool that
 needs one installs it, or calls `wireServerPorts` or `wireInput`.
+`headlessInit` requires `menuPorts`: `joinMenuPorts` (`src/ui/menu/join.ts`)
+for a game that has the join menu, else `null`.
 
 After a change to wiring, this must print no difference:
 

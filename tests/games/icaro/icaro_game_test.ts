@@ -74,7 +74,9 @@ import { qcServices } from "../../../src/games/shared/qc_services.ts";
 
 const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
-await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(contentGame, { pak, menuPorts: null })
+);
 conSetAgentHook(null);
 // vidGetPixelRatio reads it; after hostInit, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };

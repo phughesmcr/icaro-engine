@@ -49,7 +49,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 conSetAgentHook((txt) => lines.push(txt));
 try {
-  await headlessInit(contentGame, { pak: pakPath });
+  await headlessInit(contentGame, { pak: pakPath, menuPorts: null });
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;

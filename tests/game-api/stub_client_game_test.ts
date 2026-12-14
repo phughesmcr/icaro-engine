@@ -121,7 +121,10 @@ const stub = {
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {
   await TD_WithBasePak((pak) =>
-    headlessInit({ content: null, choose: () => stub }, { pak })
+    headlessInit({ content: null, choose: () => stub }, {
+      pak,
+      menuPorts: null,
+    })
   );
 
   assert(gameClientState.client === stubClient, "the stub's GameClient");

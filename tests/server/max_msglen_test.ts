@@ -39,7 +39,9 @@ import { TD_WithBasePak } from "../support/test_data.ts";
 
 // hostInit runs once per process, so the tests share this host and run in
 // order
-await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(contentGame, { pak, menuPorts: null })
+);
 await headlessMap(GD_BASE_MAPS.hub);
 
 function message(n, fill) {

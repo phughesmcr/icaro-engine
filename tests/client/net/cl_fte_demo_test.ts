@@ -22,7 +22,7 @@ const { STAT_AMMO, STAT_HEALTH } = await import(
   "../../../src/sim/engine_defs.ts"
 );
 
-await headlessInit(contentGame);
+await headlessInit(contentGame, { menuPorts: null });
 
 Deno.test("a Quakespasm-Spiked demo at its default settings plays to the end", async () => {
   const bytes = Deno.readFileSync(

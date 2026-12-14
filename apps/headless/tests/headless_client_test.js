@@ -33,7 +33,9 @@ import {
 
 // hostInit runs once per process, so every test shares this host and they
 // run in order
-await TD_WithBasePak((pak) => headlessInit(fixedGame("quake"), { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(fixedGame("quake"), { pak, menuPorts: null })
+);
 
 function stepFrames(count) {
   let ran = 0;

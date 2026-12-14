@@ -226,7 +226,9 @@ import { sReverbPicked, sReverbSelect } from "../../../src/audio/reverb.ts";
 import { sStreamQueued } from "../../../src/audio/stream.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(contentGame, { pak, menuPorts: null })
+);
 await headlessMap(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
 

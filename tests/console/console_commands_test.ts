@@ -37,7 +37,7 @@ import { rRefdef, vpn } from "../../src/render/frontend/refresh.ts";
 import { vectorCopy } from "../../src/sim/mathlib.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await headlessInit(contentGame);
+await headlessInit(contentGame, { menuPorts: null });
 await headlessMap(GD_MAPS.level);
 
 const CONFIG_KEY = "quake_config";

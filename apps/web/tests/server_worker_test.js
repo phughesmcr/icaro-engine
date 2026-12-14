@@ -40,7 +40,7 @@ async function framesUntil(until, max, what) {
 
 Deno.test("a server in a Worker runs single player for the page's client", async () => {
   await TD_WithBasePak((pak) =>
-    headlessInit(contentGame, { pak, serverWorker: true })
+    headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
   );
   const worker = headlessServerWorker();
   assert(worker !== null, "no server Worker");

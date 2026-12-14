@@ -17,7 +17,9 @@ import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {
-  await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+  await TD_WithBasePak((pak) =>
+    headlessInit(contentGame, { pak, menuPorts: null })
+  );
   await headlessMap(GD_BASE_MAPS.hub);
 
   cbufAddText("record headless_stop " + GD_BASE_MAPS.hub + "\n");

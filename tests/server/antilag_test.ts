@@ -18,7 +18,11 @@ async function setup() {
         "../../src/games/client_registry.ts"
       );
       await TD_WithBasePak((pak) =>
-        headlessInit(contentGame, { pak, argv: ["-listen", "4"] })
+        headlessInit(contentGame, {
+          pak,
+          argv: ["-listen", "4"],
+          menuPorts: null,
+        })
       );
       await headlessMap("start");
       return {
