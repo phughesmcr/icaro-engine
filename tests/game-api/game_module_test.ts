@@ -11,7 +11,9 @@ const { Cvar } = await import("../../src/console/cvar_registry.ts");
 const zone = await import("../../src/console/memory_init.ts");
 const { prProfile } = await import("../../src/vm/progs.ts");
 const pr_edict = await import("../../src/vm/edict.ts");
-const host_cmd = await import("../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../src/host/commands/register.ts"
+);
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const { quakeClientGame } = await import("../../src/games/quake/client.ts");
 const { PROGHEADER_CRC } = await import("../../src/vm/progdefs.ts");
@@ -79,7 +81,7 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
       quakeGame.initCommands();
     },
   };
-  host_cmd.hostInitCommands(game);
+  hostInitCommands(game);
   assertEqual(calls, 1, "initCommands calls");
 
   // cmdFunctions is in registration order: give sits between version and ping

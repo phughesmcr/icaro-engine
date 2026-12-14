@@ -1,5 +1,5 @@
 // changelevel to a map that isn't there raises hostError before anything
-// else, as QuakeSpasm and Ironwail's Host_Changelevel_f do (host_cmd.ts).
+// else, as QuakeSpasm and Ironwail's Host_Changelevel_f do (host/commands/level.ts).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";

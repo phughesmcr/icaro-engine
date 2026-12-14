@@ -49,7 +49,9 @@ const { defaultComArgs } = await import("../../src/console/args.ts");
 await import("../../src/fs/game_files.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const zone = await import("../../src/console/memory_init.ts");
-const host_cmd = await import("../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../src/host/commands/register.ts"
+);
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 await import("../../src/server/sv_phys.ts");
 const client = await import("../../src/client/session.ts");
@@ -89,7 +91,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 
 Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is a comment (QuakeSpasm)", () => {
   const tokens = [];

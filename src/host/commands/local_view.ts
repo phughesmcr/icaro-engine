@@ -1,0 +1,96 @@
+// Origin: WinQuake/host_cmd.c
+// Page. The host commands' view of the client, and of a server in a Worker.
+
+import { SV_RATE_DEFAULT } from "../../net/protocol/protocol_defs.ts";
+import { cbufAddText } from "../../console/cmd.ts";
+import { ca_connected, ca_dedicated, clientHostState } from "../client_port.ts";
+import {
+  localServerCommandText,
+  type LocalServerLink,
+} from "../local_server.ts";
+import { gameClientState } from "../game_client.ts";
+
+// The engine client is clientHostState.host (client_port.ts), null on a
+// dedicated server. The screen (the loading plaque, modal prompts) is the
+// game client's (gameClientState.client, null on a dedicated server).
+
+// _cl_name and _cl_color with no client
+const noClName = { string: "player" };
+
+const noClColor = { value: 0 };
+
+const noClRate = { value: SV_RATE_DEFAULT };
+
+/** cls.state == ca_dedicated: no client, or one set dedicated (tools, tests) */
+export function hostDedicated() {
+  const clhost = clientHostState.host;
+  return clhost === null || clhost.cls.state === ca_dedicated;
+}
+
+/** cls.state == ca_connected */
+export function hostClientConnected() {
+  const clhost = clientHostState.host;
+  return clhost !== null && clhost.cls.state === ca_connected;
+}
+
+/** cls.demoplayback */
+export function hostDemoPlayback() {
+  const clhost = clientHostState.host;
+  return clhost !== null && clhost.cls.demoplayback === true;
+}
+
+/** cl_name, the client's _cl_name cvar */
+export function hostClName() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.cl_name : noClName;
+}
+
+/** cl_color, the client's _cl_color cvar */
+export function hostClColor() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.cl_color : noClColor;
+}
+
+/** cl_rate, the client's _cl_rate cvar */
+export function hostClRate() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.cl_rate : noClRate;
+}
+
+/** The page's autosave (autosave.ts), or null */
+export function hostPageAutosave() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.autosave : null;
+}
+
+/** gl_screen.c SCR_BeginLoadingPlaque, through the game client if there is one */
+export function scrBeginLoadingPlaque() {
+  const client = gameClientState.client;
+  if (client !== null) client.beginLoadingPlaque();
+}
+
+/** gl_screen.c SCR_EndLoadingPlaque, through the game client if there is one */
+function scrEndLoadingPlaque() {
+  const client = gameClientState.client;
+  if (client !== null) client.endLoadingPlaque();
+}
+
+/**
+ * Web-only: on a page whose server runs in a Worker, the server half of map
+ * and load runs there; once it has spawned, the client connects as it does
+ * after svSpawnServer here. A server that didn't spawn takes the plaque
+ * down, as a failed connect does (docs/design/server-worker.md, Failure).
+ */
+export function hostSpawnInWorker(
+  link: LocalServerLink,
+  mapfile: string,
+  save: { readonly key: string; readonly value: string } | null,
+): void {
+  link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
+    if (spawned === true) {
+      cbufAddText("connect local\n");
+    } else {
+      scrEndLoadingPlaque();
+    }
+  });
+}

@@ -17,7 +17,10 @@ const cvar_registry = await import(
 );
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 const pak = await import("../../../src/fs/game_files.ts");
-const host_cmd = await import("../../../src/server/host_cmd.ts");
+await import("../../../src/host/commands/register.ts");
+const { hostSetGameSwitcher } = await import(
+  "../../../src/host/commands/game_switch.ts"
+);
 const draw = await import("../../../src/ui/draw.ts");
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
@@ -166,11 +169,11 @@ function menuTest(name, fn) {
       common.comInitArgv(["quake"]);
       comArgsState.registered = new cvar_registry.Cvar("registered", "1");
       comArgsState.registered.value = 1;
-      host_cmd.hostSetGameSwitcher(() => {});
+      hostSetGameSwitcher(() => {});
       sounds.length = 0;
       await fn();
     } finally {
-      host_cmd.hostSetGameSwitcher(null);
+      hostSetGameSwitcher(null);
       comArgsState.registered = oldRegistered;
       common.comInitArgv(oldArgv ?? []);
       hostTiming.realtime = oldRealtime;
@@ -571,7 +574,7 @@ function shortRowY(row) {
 
 menuTest("Mods says why a switch would be refused", async () => {
   await mount();
-  host_cmd.hostSetGameSwitcher(null);
+  hostSetGameSwitcher(null);
   cmd.cmdExecuteString("menu_mods");
   assertEqual(text().includes("restart with -game <dir>"), true, text());
 

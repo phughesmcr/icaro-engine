@@ -15,11 +15,11 @@ import {
   key_menu,
 } from "../../platform/key_codes.ts";
 import { comListGameDirs, comListMaps } from "../../fs/game_files.ts";
+import { hostClientMapName } from "../../host/commands/console_info.ts";
 import {
-  hostClientMapName,
   hostGameName,
   hostGameSwitchRefusal,
-} from "../../server/host_cmd.ts";
+} from "../../host/commands/game_switch.ts";
 import {
   type MenuList,
   type MenuTicker,

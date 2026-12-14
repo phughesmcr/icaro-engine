@@ -16,7 +16,7 @@ import { perfMark, perfMeasure } from "../../../src/platform/perf_marks.ts";
 import { host_maxfps } from "../../../src/sim/rules_cvars.ts";
 import { hostInit } from "../../../src/host/startup.ts";
 import { hostSetConfigDoneCallback } from "../../../src/host/frame.ts";
-import { hostSetGameSwitcher } from "../../../src/server/host_cmd.ts";
+import { hostSetGameSwitcher } from "../../../src/host/commands/game_switch.ts";
 import {
   urlCfgGameSwitchSearch,
   urlCfgLobbyPrompt,
@@ -455,7 +455,7 @@ export async function engineStart(
 
   const { browserRenderer, clhost } = composePage(clientGame);
 
-  // `game <dir>` reloads the page (host_cmd.ts hostGameF).
+  // `game <dir>` reloads the page (host/commands/game_switch.ts hostGameF).
   hostSetGameSwitcher((dirs) => {
     location.assign(urlCfgGameSwitchSearch(location.search, base, dirs));
   });

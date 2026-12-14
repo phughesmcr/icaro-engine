@@ -47,10 +47,8 @@ import {
   hostShutdownServer,
 } from "../../../src/host/abort.ts";
 import { hostWorkerFrame } from "../../../src/server/server_frame.ts";
-import {
-  hostAutoSaveServer,
-  hostSetChangelevelFetch,
-} from "../../../src/server/host_cmd.ts";
+import { hostAutoSaveServer } from "../../../src/host/commands/save.ts";
+import { hostSetChangelevelFetch } from "../../../src/host/commands/level.ts";
 import {
   type LocalClient,
   setLocalClient,

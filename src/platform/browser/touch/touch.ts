@@ -422,7 +422,7 @@ let wheelSelected: number | null = null; // 1-8 or null
 const wheelCentre = { x: 0, y: 0 };
 
 // What the quick buttons need (set by touchFrame)
-const QUICK_SAVE_KEY = "quake_save_quick"; // host_cmd.ts: SAVE_STORAGE_PREFIX + 'quick'
+const QUICK_SAVE_KEY = "quake_save_quick"; // host/commands/save.ts: SAVE_STORAGE_PREFIX + 'quick'
 const barVisible: Record<BarKey, boolean> = {
   save: false,
   load: false,

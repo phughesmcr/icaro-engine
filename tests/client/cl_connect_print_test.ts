@@ -9,7 +9,9 @@ const common = await import("../../src/console/print.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const zone = await import("../../src/console/memory_init.ts");
-const host_cmd = await import("../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../src/host/commands/register.ts"
+);
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const netMain = await import("../../src/net/net_main.ts");
 const { netRegisterBrowserTransports } = await import(
@@ -43,10 +45,10 @@ common.conSetPrintFunctions(capture, () => {});
 zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 netMain.netInit();
 cls.state = ca_disconnected;
-// The client host_cmd.ts's connect reaches (hostInit installs it)
+// The client host/commands/connect_commands.ts's connect reaches (hostInit installs it)
 TC_BindClientHost({ clDisconnect, clEstablishConnection });
 
 // An unparseable ws:// address: the WebSocket driver's connect is async, like

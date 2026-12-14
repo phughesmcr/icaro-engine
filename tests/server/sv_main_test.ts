@@ -100,7 +100,7 @@ import { playerDeps } from "../../src/server/player.ts";
 import { edictDeps } from "../../src/vm/edict.ts";
 import { localServerCommand } from "../../src/host/local_server.ts";
 import { localClient } from "../../src/host/local_player.ts";
-import { hostCmdDeps } from "../../src/server/host_cmd.ts";
+import { hostCmdDeps } from "../../src/host/commands/deps.ts";
 import { svMainDeps } from "../../src/server/sv_main.ts";
 // r_showbboxes' view of the server, as the page's compose passes it in
 const { rSetDebugServer } = await import(

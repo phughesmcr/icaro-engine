@@ -215,7 +215,7 @@ const ABOVE = {
   sim: ["vm", "game-api", "server", "client", "ui", "fx", "host"],
   vm: ["server", "client", "ui", "fx", "host"],
   "game-api": ["server", "client", "ui", "fx", "host"],
-  server: ["client", "ui", "fx"],
+  server: ["client", "ui", "fx", "host"],
   client: ["server", "ui", "fx"],
   ui: ["fx"],
   fx: ["ui"],

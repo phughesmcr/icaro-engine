@@ -18,7 +18,7 @@ import { SIGNONS } from "../../../src/host/client_port.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
 import { localServer } from "../../../src/host/local_server.ts";
-import { hostAutoSave } from "../../../src/server/host_cmd.ts";
+import { hostAutoSave } from "../../../src/host/commands/save_page.ts";
 import { STAT_HEALTH } from "../../../src/sim/engine_defs.ts";
 import { AUTOSAVE_META_KEY } from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/server/state.ts";

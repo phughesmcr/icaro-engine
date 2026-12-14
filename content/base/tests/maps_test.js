@@ -18,7 +18,7 @@ import {
 import { comInitArgv } from "../../../src/console/args.ts";
 import { locInit } from "../../../src/console/loc.ts";
 import { cbufInit, cmdInit } from "../../../src/console/cmd.ts";
-import { hostInitCommands } from "../../../src/server/host_cmd.ts";
+import { hostInitCommands } from "../../../src/host/commands/register.ts";
 import { campaign, horde, sv_cheats } from "../../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { serverState } from "../../../tests/support/server_state.ts";

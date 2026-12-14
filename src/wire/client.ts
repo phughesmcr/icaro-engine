@@ -61,7 +61,10 @@ import {
   type InWebMenuPort,
 } from "../platform/ports/in_web_port.ts";
 import { touchInstall } from "../platform/ports/touch_port.ts";
-import { hostAutoSave, hostAutosaveVisible } from "../server/host_cmd.ts";
+import {
+  hostAutoSave,
+  hostAutosaveVisible,
+} from "../host/commands/save_page.ts";
 import { movevars } from "../sim/pmove.ts";
 import { scrFovScale } from "../ui/gl_screen.ts";
 

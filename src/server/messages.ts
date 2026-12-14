@@ -2,7 +2,7 @@
 // Event messages (svStartParticle, svStartSound), svLocalSound,
 // svClientPrintf and svBroadcastPrintf. QuakeWorld keeps these in
 // QW/server/sv_send.c; they are here, apart from sv_main.ts and host.ts, so
-// sv_phys.ts, pr_cmds.ts and host_cmd.ts can import them without an import
+// sv_phys.ts, pr_cmds.ts and host/commands/ can import them without an import
 // cycle.
 
 import { conDPrintf, conPrintf } from "../console/print.ts";

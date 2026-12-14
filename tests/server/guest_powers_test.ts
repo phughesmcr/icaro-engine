@@ -25,7 +25,12 @@ const cvar_registry = await import(
 );
 const zone = await import("../../src/console/memory_init.ts");
 await import("../../src/host/startup.ts");
-const host_cmd = await import("../../src/server/host_cmd.ts");
+const { hostInitCommands } = await import(
+  "../../src/host/commands/register.ts"
+);
+const { hostClientIsGuest } = await import(
+  "../../src/host/commands/permissions.ts"
+);
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const pr_edict = await import("../../src/vm/edict.ts");
 const progs = await import("../../src/vm/progs.ts");
@@ -66,7 +71,7 @@ async function quietly(fn) {
 zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
-host_cmd.hostInitCommands(quakeGame);
+hostInitCommands(quakeGame);
 
 let ready = null;
 let hostClient = null;
@@ -173,10 +178,10 @@ function queued(c) {
 Deno.test("Host_ClientIsGuest: the loopback player isn't a guest, a network client is", async () => {
   await setup();
   reset();
-  assertEqual(host_cmd.hostClientIsGuest(hostClient), false, "host");
-  assertEqual(host_cmd.hostClientIsGuest(guestClient), true, "guest");
+  assertEqual(hostClientIsGuest(hostClient), false, "host");
+  assertEqual(hostClientIsGuest(guestClient), true, "guest");
   guestClient.privileged = true;
-  assertEqual(host_cmd.hostClientIsGuest(guestClient), false, "privileged");
+  assertEqual(hostClientIsGuest(guestClient), false, "privileged");
 });
 
 Deno.test("a guest can't kick the host (or anyone) in co-op", async () => {

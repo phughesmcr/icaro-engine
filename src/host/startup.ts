@@ -90,7 +90,7 @@ import {
 } from "./client_port.ts";
 import type { GameModule } from "../game-api/game_module.ts";
 import { gameClientState } from "./game_client.ts";
-import { hostInitCommands } from "../server/host_cmd.ts";
+import { hostInitCommands } from "./commands/register.ts";
 import { hostState, type QuakeParms } from "./host_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { comCheckParm, comMissionPacks } from "../console/args.ts";

@@ -9,7 +9,7 @@ import { comSetLooseFileBasePaths } from "../../src/fs/game_files.ts";
 import { comInitArgv } from "../../src/console/args.ts";
 import { locInit } from "../../src/console/loc.ts";
 import { cbufInit, cmdInit } from "../../src/console/cmd.ts";
-import { hostInitCommands } from "../../src/server/host_cmd.ts";
+import { hostInitCommands } from "../../src/host/commands/register.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import {
   campaign,

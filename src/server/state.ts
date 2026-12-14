@@ -527,7 +527,7 @@ export class Client {
     this.localtime = 0; // server time of last message (for PF_MSEC)
 
     // Flood protection, from QW's client_t (QW/server/server.h) and its name
-    // spam check (QW/server/sv_main.c SV_ExtractFromUserinfo). host_cmd.ts
+    // spam check (QW/server/sv_main.c SV_ExtractFromUserinfo). host/commands/chat.ts
     // hostChatFlooded, hostNameFlooded and hostColorFlooded use them.
     this.whensaid = new Float64Array(10); // realtime of recent chat lines
     this.whensaidhead = 0;
