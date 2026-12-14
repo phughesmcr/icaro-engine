@@ -275,15 +275,26 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
     1,
     THREE.RGBAFormat,
   );
-  const player = gl_mesh.rGetAliasMaterial(
+  const record = new DrawCache();
+  const player = gl_mesh.rGetAliasMaterial(hdr, e, true, translated, record);
+  assertEqual(player.map, translated, "player map");
+  assertEqual(player.fullbrightMap, mask, "player mask");
+  assertEqual(
+    gl_mesh.rGetAliasMaterial(hdr, e, true, translated, record),
+    player,
+    "kept in the entity's record",
+  );
+  // new colours: a new texture, so a new material
+  const recoloured = translated.clone();
+  const repainted = gl_mesh.rGetAliasMaterial(
     hdr,
     e,
     true,
-    translated,
-    new DrawCache(),
+    recoloured,
+    record,
   );
-  assertEqual(player.map, translated, "player map");
-  assertEqual(player.fullbrightMap, mask, "player mask");
+  assertEqual(repainted.map, recoloured, "the new colours");
+  assertEqual(record.playerMaterial, repainted, "in the record");
 
   const copied = player.clone();
   assertEqual(copied.fullbrightMap, mask, "copied mask");

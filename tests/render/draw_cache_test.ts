@@ -25,6 +25,7 @@ Deno.test("drawCache makes one record per key, from key 1", () => {
     assertThrows(() => drawCache(0), RangeError, "no render key");
     assertThrows(() => drawCache(-1), RangeError);
     assertEquals(drawCachePeek(0), null, "no key peeks null");
+    assertEquals(drawCachePeek(-1), null, "nor a negative one");
     assertEquals(drawCachePeek(99), null, "past the end");
 
     drawCachesClear();
