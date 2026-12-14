@@ -524,7 +524,7 @@ export const DUPLICATE_GLOBALS = [
   {
     why: PMOVE_BOUND,
     names: ["movevars", "pmove"],
-    files: ["src/client/predict/prediction.ts", "src/sim/pmove.ts"],
+    files: ["src/client/predict/prediction.ts", "src/sim/pmove/pmove.ts"],
   },
   {
     why: IN_WEB,
@@ -534,12 +534,12 @@ export const DUPLICATE_GLOBALS = [
   {
     why: PER_C_FILE,
     names: ["DIST_EPSILON"],
-    files: ["src/sim/pmove.ts", "src/server/world.ts"],
+    files: ["src/sim/pmove/pmove.ts", "src/server/world.ts"],
   },
   {
     why: PER_C_FILE,
     names: ["MAX_CLIP_PLANES", "STOP_EPSILON"],
-    files: ["src/sim/pmove.ts", "src/sim/nq_phys.ts"],
+    files: ["src/sim/pmove/pmove.ts", "src/sim/nq_phys.ts"],
   },
   {
     why: PER_GAME,

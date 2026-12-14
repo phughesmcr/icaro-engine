@@ -135,18 +135,19 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     assertEqual(cls.signon, SIGNONS, "the host's client signed on");
     assertEqual(localServer().activeClients, 1, "the host alone");
 
-    // The room's clock runs without the page's frames: after a pause, a few
-    // frames, far less time than the pause, catch the client up
+    // The room's clock runs without the page's frames: after a pause, frames
+    // that add up to far less time than the pause catch the client up. The
+    // Worker's messages come in their own time, so each frame waits a little
     const start = cl.mtime[0];
     await delay(600);
-    const frames = await framesUntil(
-      () => cl.mtime[0] > start + 0.4,
-      10,
-      "the server's time stopped with the page's frames",
-    );
+    const most = Math.floor(0.4 / HEADLESS_FRAMETIME);
+    for (let i = 0; i < most && cl.mtime[0] <= start + 0.4; i++) {
+      headlessFrame();
+      await delay(10);
+    }
     assert(
-      frames * HEADLESS_FRAMETIME < 0.4,
-      "the frames ran the time: " + frames,
+      cl.mtime[0] > start + 0.4,
+      "the server's time stopped with the page's frames",
     );
 
     // A joiner: the page answers its offer, the Worker's server its hello
