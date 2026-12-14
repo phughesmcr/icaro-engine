@@ -88,6 +88,7 @@ import {
   edFree,
   edParseEdict,
   edWrite,
+  prExtfields,
 } from "../../../src/vm/edict.ts";
 import { edRows, prEdicts, prGetString } from "../../../src/vm/progs.ts";
 import { entityIndex } from "@phughesmcr/miski";
@@ -799,4 +800,18 @@ Deno.test("icaro: a TS physics id is saved by name, and cleared with the edict",
   assertEqual(e.tsPhysics, 0, "a freed slot");
   edFree(e);
   edFree(copy);
+
+  // a program with .customphysics: setPhysics zeroes it, so the id runs.
+  // The base's has none, so a spare field stands in for it.
+  const saved = prExtfields.customphysics;
+  const other = sv.edicts[entityIndex(api.spawn())];
+  prExtfields.customphysics = api.field("frags");
+  try {
+    other._fieldAccessor.setInt32(prExtfields.customphysics, 5);
+    api.setPhysics(tsHandle(other), id);
+    assertEqual(other._fieldAccessor.getInt32(prExtfields.customphysics), 0);
+  } finally {
+    prExtfields.customphysics = saved;
+    edFree(other);
+  }
 });
