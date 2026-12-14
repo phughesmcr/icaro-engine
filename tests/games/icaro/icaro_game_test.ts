@@ -673,7 +673,14 @@ Deno.test("icaro: getEntity reads an entity field's handle, and the sentinel out
   assertEqual(api.getEntity(ent, enemy), tsHandle(sv.edicts[1]), "player");
   assert(api.isClient(api.getEntity(ent, enemy)), "a client");
   assert(!api.isClient(ent), "not a client");
+  assert(!api.isClient(tsHandle(sv.edicts[0])), "the world isn't a client");
+  assert(
+    !api.isClient(tsHandle(sv.edicts[svs.maxclients + 1])),
+    "nor the slot after the last client's",
+  );
   sv.edicts[entityIndex(ent)].v.enemy = sv.numEdicts + 3;
+  assertEqual(api.getEntity(ent, enemy), 0xFFFFFFFF, "a slot never claimed");
+  sv.edicts[entityIndex(ent)].v.enemy = edRows(prEdicts()).handles.length + 3;
   assertEqual(api.getEntity(ent, enemy), 0xFFFFFFFF, "outside the table");
   assertThrows(() => api.setEntity(ent, enemy, 0xFFFFFFFF), Error);
   api.remove(ent);
