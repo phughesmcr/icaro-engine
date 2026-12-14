@@ -15,9 +15,9 @@ import {
 import {
   type RendererLike,
   vidGetXRHud,
-  vidRegisterXR,
   vidState,
   XR_SCALE,
+  type XRDriver,
   type XRHudSource,
 } from "../vid_state.ts";
 
@@ -896,7 +896,7 @@ async function _onSessionStarted(session: XRSession): Promise<void> {
   }
 }
 
-vidRegisterXR({
+export const webxrDriver: XRDriver = {
   isXRActive,
   getXRRig,
   xrGetControllerWorldPose,
@@ -907,4 +907,4 @@ vidRegisterXR({
   xrResetHeadOrigin,
   xrSetCamera,
   xrSetupFrusta,
-});
+};

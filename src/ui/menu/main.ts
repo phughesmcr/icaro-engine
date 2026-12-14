@@ -9,11 +9,8 @@ import { scrModalMessage } from "../gl_screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { hostTiming } from "../../host/host_state.ts";
 import { localServer } from "../../host/local_server.ts";
-import {
-  key_game,
-  key_menu,
-  touchExitFullscreen,
-} from "../../platform/ports/input_port.ts";
+import { touchExitFullscreen } from "../../platform/ports/input_port.ts";
+import { key_game, key_menu } from "../../platform/key_codes.ts";
 import { mInGame } from "./dispatch.ts";
 import { LAUNCHER_COMMAND, mMenuQuitF, mMenuQuitToLauncherF } from "./quit.ts";
 import {

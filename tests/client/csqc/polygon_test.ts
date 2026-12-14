@@ -47,7 +47,9 @@ await import("../../../src/render/world_surfaces.ts");
 const draw = await import("../../../src/ui/draw.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 
-await TD_WithBasePak((pak0) => headlessInit(contentGame, { pak: pak0 }));
+await TD_WithBasePak((pak0) =>
+  headlessInit(contentGame, { pak: pak0, menuPorts: null })
+);
 await headlessMap(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
 draw.drawInit();

@@ -16,6 +16,14 @@ const { glDeviceLost, glContextLossReset } = await import(
   "../../src/platform/browser/context_loss.ts"
 );
 const THREE = await import("three");
+// The drivers this file loads, as a root's compose installs them
+const { vidContextLossInstall } = await import(
+  "../../src/platform/vid_state.ts"
+);
+const { contextLossDriver } = await import(
+  "../../src/platform/browser/context_loss.ts"
+);
+vidContextLossInstall(contextLossDriver);
 
 // Tests for src/render/warmup.ts: the logic that needs no GPU.
 function check(cond, msg) {

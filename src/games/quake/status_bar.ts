@@ -18,10 +18,8 @@ import {
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
 import { scr_viewsize } from "../../ui/screen_state.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
-import {
-  inputRegisterPort,
-  key_menu,
-} from "../../platform/ports/input_port.ts";
+import { touchSetFootprint } from "../../platform/ports/touch_port.ts";
+import { key_menu } from "../../platform/key_codes.ts";
 import { clGetDisplayPing } from "../../client/predict/cl_pred.ts";
 import {
   HIT_PROXIMITY_GUN,
@@ -139,7 +137,7 @@ export function sbarChanged(): void {
 export function sbarInit(): void {
   drawSetExternals({ sbarChanged });
   // not at import: the other games' HUDs are loaded too (client_registry.ts)
-  inputRegisterPort({ sbarGetFootprint: sbarGetFootprint });
+  touchSetFootprint(sbarGetFootprint);
 
   for (let i = 0; i < 10; i++) {
     sbNums[0][i] = qcServices.drawPicFromWad("num_" + i);

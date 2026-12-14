@@ -25,7 +25,7 @@ const { NetSocket } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../../../../src/games/shared/protocol.ts"
 );
-const inputPort = await import("../../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../../src/platform/key_codes.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.ts");
 const {
   createFakeWebTransportPair,
@@ -210,7 +210,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     });
     cmd.cmdExecuteString("menu_lanconfig");
     await delay(0);
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     assert(
       menu_join.mShouldReturnOnError() === true,
       "Join sets the error return",
@@ -224,7 +224,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     client.wtClose(sock);
   } finally {
     cmd.cbufInit();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     for (const name of Object.keys(saved)) {
       if (saved[name] === undefined) delete globalThis[name];
       else globalThis[name] = saved[name];
@@ -238,7 +238,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
   try {
     const first = await connectClient();
     const free = freeSocketCount();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
@@ -247,7 +247,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), free, "no client socket leaked");
-    assertEqual(keyState.keyDest, inputPort.key_menu, "back in the menu");
+    assertEqual(keyState.keyDest, keyCodes.key_menu, "back in the menu");
     await waitFor(
       () => pairs[0].session.isClosed,
       2000,

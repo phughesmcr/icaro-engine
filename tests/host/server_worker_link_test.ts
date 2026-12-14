@@ -92,7 +92,7 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
   globalThis.Worker = FakeWorker;
   try {
     await TD_WithBasePak((pak) =>
-      headlessInit(contentGame, { pak, serverWorker: true })
+      headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
     );
     const worker = FakeWorker.last;
     try {

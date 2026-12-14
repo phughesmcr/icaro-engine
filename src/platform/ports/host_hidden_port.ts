@@ -86,7 +86,8 @@ export const hostHiddenDefaults: Readonly<HostHiddenPort> = Object.freeze({
   svs: null,
   tellJoiners: null,
   dynresResetTiming: (_st: DynResStateLike) => {},
-  dynresState: {
+  // Frozen: the port's and noClientPorts' copies are shallow
+  dynresState: Object.freeze({
     level: 0,
     last: 0,
     ema: 0,
@@ -104,7 +105,7 @@ export const hostHiddenDefaults: Readonly<HostHiddenPort> = Object.freeze({
     settle: 0,
     upDelay: 0,
     probeAt: 0,
-  },
+  }),
   dynresSteps: [1],
 });
 

@@ -28,7 +28,7 @@ import {
   K_TAB,
   K_UPARROW,
   key_game,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import type { KeyState } from "./key_state.ts";
 import { CMDLINES, keyLineString, MAXCMDLINE } from "./tables.ts";
 

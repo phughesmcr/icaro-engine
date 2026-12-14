@@ -30,11 +30,7 @@ import {
 } from "../../src/host/game_client.ts";
 import { NO_AGENT_GAME } from "../../src/host/agent_game.ts";
 import { keyEvent } from "../../src/console/keys/keys.ts";
-import {
-  K_ESCAPE,
-  key_game,
-  key_menu,
-} from "../../src/platform/ports/input_port.ts";
+import { K_ESCAPE, key_game, key_menu } from "../../src/platform/key_codes.ts";
 import { keyState } from "../../src/console/keys/key_state.ts";
 import { pr_checkextension } from "../../src/vm/pr_builtins.ts";
 import {
@@ -125,7 +121,10 @@ const stub = {
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {
   await TD_WithBasePak((pak) =>
-    headlessInit({ content: null, choose: () => stub }, { pak })
+    headlessInit({ content: null, choose: () => stub }, {
+      pak,
+      menuPorts: null,
+    })
   );
 
   assert(gameClientState.client === stubClient, "the stub's GameClient");

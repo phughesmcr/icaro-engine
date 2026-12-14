@@ -45,7 +45,9 @@ import {
 } from "../../../src/vm/progs.ts";
 import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
-await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(contentGame, { pak, menuPorts: null })
+);
 await headlessMap(GD_BASE_MAPS.hub);
 
 if (cmdExists("csqc_uri_allow") === false) {

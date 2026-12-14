@@ -26,7 +26,7 @@ import { clIcaro } from "../../../src/client/net/cl_parse.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { drawGetVirtualWidth } from "../../../src/ui/draw.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";
-import { inputPort } from "../../../src/platform/ports/input_port.ts";
+import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { sv } from "../../../src/host/server_defs.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
@@ -54,7 +54,9 @@ import {
 } from "../../../src/vm/progs.ts";
 import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
-await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await TD_WithBasePak((pak) =>
+  headlessInit(contentGame, { pak, menuPorts: null })
+);
 await headlessMap(GD_BASE_MAPS.hub);
 
 // builtin numbers, as the program binds them
@@ -275,31 +277,31 @@ Deno.test("getinputstate gives a move that was sent, the one in the making, and 
 
 Deno.test("setsensitivityscaler and setcursormode reach the platform, and go with the program", () => {
   withProgram(() => {
-    assertEqual(inputPort.csqcSensitivity(), 1);
-    assertEqual(inputPort.csqcCursor(), false);
+    assertEqual(inWebPort.csqcSensitivity(), 1);
+    assertEqual(inWebPort.csqcCursor(), false);
     bi(N.setsensitivityscaler, 0.25);
     bi(N.setcursormode, 1);
-    assertEqual(inputPort.csqcSensitivity(), 0.25);
-    assertEqual(inputPort.csqcCursor(), true);
+    assertEqual(inWebPort.csqcSensitivity(), 0.25);
+    assertEqual(inWebPort.csqcCursor(), true);
     // not a number: the look stays as it was
     bi(N.setsensitivityscaler, Infinity);
-    assertEqual(inputPort.csqcSensitivity(), 1);
+    assertEqual(inWebPort.csqcSensitivity(), 1);
     bi(N.setcursormode, 0);
-    assertEqual(inputPort.csqcCursor(), false);
+    assertEqual(inWebPort.csqcCursor(), false);
     bi(N.setcursormode, 1);
   });
-  assertEqual(inputPort.csqcCursor(), false, "gone with the program");
-  assertEqual(inputPort.csqcSensitivity(), 1);
+  assertEqual(inWebPort.csqcCursor(), false, "gone with the program");
+  assertEqual(inWebPort.csqcSensitivity(), 1);
 });
 
 Deno.test("the mouse's events reach CSQC_InputEvent: its move, its cursor in 2D units, and a swallow", () =>
   withProgram((program) => {
-    assertEqual(inputPort.csqcMouse(2, 5, -3), true, "swallowed");
+    assertEqual(inWebPort.csqcMouse(2, 5, -3), true, "swallowed");
     assertEqual(program.eventType(), 2);
     assertEqual(program.eventPos().join(), "5,-3");
 
     const width = drawGetVirtualWidth();
-    assertEqual(inputPort.csqcMouse(3, 640, 360, 1280, 720), true);
+    assertEqual(inWebPort.csqcMouse(3, 640, 360, 1280, 720), true);
     assertEqual(program.eventType(), 3);
     assertEqual(program.eventPos()[0], width / 2, "in the surface's units");
   }));

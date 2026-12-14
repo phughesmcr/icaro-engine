@@ -30,14 +30,14 @@ import {
 } from "../../src/host/server_defs.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { hostState } from "../../src/host/host_state.ts";
-import { K_F11 } from "../../src/platform/ports/input_port.ts";
+import { K_F11 } from "../../src/platform/key_codes.ts";
 import { keybindings } from "../../src/console/keys/tables.ts";
 import { comAddGameDirectory } from "../../src/fs/game_files.ts";
 import { rRefdef, vpn } from "../../src/render/frontend/refresh.ts";
 import { vectorCopy } from "../../src/sim/mathlib.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await headlessInit(contentGame);
+await headlessInit(contentGame, { menuPorts: null });
 await headlessMap(GD_MAPS.level);
 
 const CONFIG_KEY = "quake_config";

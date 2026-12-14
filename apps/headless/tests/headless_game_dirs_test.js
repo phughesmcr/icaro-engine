@@ -197,6 +197,7 @@ await headlessInit(contentGame, {
   base: tmp,
   argv: ["-game", "fixa"],
   gameDirs: [tmp + "/elsewhere/fixb/"],
+  menuPorts: null,
 });
 
 Deno.test("headless game dirs: mounted before Host_Init", () => {

@@ -14,7 +14,7 @@
 // otherwise switch the page out of touch mode, and keys typed into a label
 // would reach the game.
 
-import { inputPort } from "../../ports/input_port.ts";
+import { touchPort } from "../../ports/touch_port.ts";
 import {
   TL_HIDE_ONLY,
   TL_MAX_COMMAND,
@@ -53,11 +53,11 @@ import {
 } from "./touch.ts";
 
 const cmdAddCommand = (name: string, fn: () => void) =>
-  inputPort.cmdAddCommand(name, fn);
-const cmdArgc = () => inputPort.cmdArgc();
-const cmdArgv = (i: number) => inputPort.cmdArgv(i);
+  touchPort.cmdAddCommand(name, fn);
+const cmdArgc = () => touchPort.cmdArgc();
+const cmdArgv = (i: number) => touchPort.cmdArgv(i);
 const conPrintf = (fmt: string, ...args: unknown[]) =>
-  inputPort.conPrintf(fmt, ...args);
+  touchPort.conPrintf(fmt, ...args);
 
 let open = false;
 // The editor's elements: null until teBuild runs, which teOpen does first

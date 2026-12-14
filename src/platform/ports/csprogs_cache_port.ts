@@ -8,9 +8,7 @@
  * @module
  */
 
-import { portRegister } from "./port_register.ts";
-
-interface CsprogsCachePort {
+export interface CsprogsCachePort {
   /** The cached program with this hash and size, or null (and on any error) */
   get: (hash: number, size: number) => Promise<Uint8Array | null>;
   /** Keeps the program, dropping the least recently used past CSPROGS_CACHE_KEEP */
@@ -20,11 +18,14 @@ interface CsprogsCachePort {
 /** The programs the cache keeps (the design's 8) */
 export const CSPROGS_CACHE_KEEP = 8;
 
-export const csprogsCachePort: CsprogsCachePort = {
+export const csprogsCacheDefaults: Readonly<CsprogsCachePort> = Object.freeze({
   get: (_hash: number, _size: number) => Promise.resolve(null),
   put: (_hash: number, _size: number, _data: Uint8Array) => Promise.resolve(),
-};
+});
 
-export function csprogsCacheRegister(hooks: Partial<CsprogsCachePort>): void {
-  portRegister(csprogsCachePort, hooks);
+export const csprogsCachePort: CsprogsCachePort = { ...csprogsCacheDefaults };
+
+/** Installs the whole port. */
+export function csprogsCacheInstall(port: CsprogsCachePort): void {
+  Object.assign(csprogsCachePort, port);
 }

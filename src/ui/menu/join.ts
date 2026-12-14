@@ -13,7 +13,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { sysPageURL } from "../../platform/sys.ts";
 import {
   mDrawCharacter,
@@ -23,8 +23,10 @@ import {
   mPrintWhite,
   mRowAt,
 } from "./draw.ts";
+import { mMouseButton, mMousemove, mTouchInput } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
 import {
+  m_keys,
   m_lanconfig,
   m_multiplayer,
   m_none,
@@ -204,6 +206,10 @@ export const joinMenuPorts = {
   clearReturnOnError: mClearReturnOnError,
   connectionError: mConnectionError,
   openMainMenu: mOpenMainMenu,
+  mMouseButton,
+  mMousemove,
+  mTouchInput,
+  menuBindGrab: () => menuState.mState === m_keys && menuState.bindGrab,
 };
 
 /**

@@ -9,7 +9,7 @@
 
 import {
   CSPROGS_CACHE_KEEP,
-  csprogsCacheRegister,
+  type CsprogsCachePort,
 } from "../ports/csprogs_cache_port.ts";
 
 const DB_NAME = "icaro-csprogs";
@@ -97,4 +97,4 @@ async function put(
   }
 }
 
-csprogsCacheRegister({ get, put });
+export const csprogsCacheDriver: CsprogsCachePort = { get, put };

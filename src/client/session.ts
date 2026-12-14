@@ -12,16 +12,11 @@ import {
   MAX_SOUNDS,
   MAX_VISEDICTS,
 } from "../sim/engine_defs.ts";
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import { SizeBuf } from "../net/sizebuf.ts";
 import type { Model } from "../sim/model/types.ts";
 import type { NetSocket } from "../net/socket.ts";
 import type { Sfx } from "../audio/channels.ts";
-import {
-  ca_connected,
-  ca_disconnected,
-  MAX_DEMOS,
-} from "../host/client_port.ts";
+import { ca_disconnected, MAX_DEMOS } from "../host/client_port.ts";
 
 // Deliberate deviation: the limits below are raised to Ironwail's values
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
@@ -459,9 +454,3 @@ for (let i = 0; i < MAX_BEAMS; i++) clBeams.push(new Beam());
 export const clVisedicts: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(
   null,
 );
-
-inputRegisterPort({
-  cl,
-  cls,
-  ca_connected,
-});

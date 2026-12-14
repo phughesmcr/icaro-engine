@@ -19,7 +19,7 @@ const cvar_registry = await import(
   "../../src/console/cvar_registry.ts"
 );
 const keys = await import("../../src/console/keys/keys.ts");
-const inputPort = await import("../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../src/platform/key_codes.ts");
 const { keyStringToKeynum, keybindings } = await import(
   "../../src/console/keys/tables.ts"
 );
@@ -313,14 +313,14 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 
   const reset = (answer) => {
     cmd.cmdExecuteString("menu_options");
-    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
-    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
-    menu_dispatch.mKeydown(inputPort.K_ENTER); // Reset to defaults
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER); // Reset to defaults
     keys.keyEvent(answer.charCodeAt(0), true);
     keys.keyEvent(answer.charCodeAt(0), false);
     run("");
-    menu_dispatch.mKeydown(inputPort.K_UPARROW);
-    menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
   };
 
   startup(

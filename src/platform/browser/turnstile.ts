@@ -8,7 +8,7 @@
 // resolves to a single-use token, and removes the widget again, so every
 // request gets a fresh one. Nothing here touches the DOM until it is called.
 
-import { inputRegisterDriver } from "../ports/input_port.ts";
+import { type InputDriver } from "../ports/input_port.ts";
 
 const TURNSTILE_SCRIPT_URL =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -260,4 +260,6 @@ export function turnstileCancel(): void {
   }
 }
 
-inputRegisterDriver({ turnstileCancel: turnstileCancel });
+export const turnstileDriver: Pick<InputDriver, "turnstileCancel"> = {
+  turnstileCancel,
+};

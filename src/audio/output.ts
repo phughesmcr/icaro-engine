@@ -28,7 +28,6 @@ import {
   type AudioSoundPort,
   type SoundCallbacks,
 } from "../platform/ports/audio_port.ts";
-import { inputRegisterPort } from "../platform/ports/input_port.ts";
 import {
   bgmvolume,
   type Channel,
@@ -1294,9 +1293,3 @@ export const audioOutputPorts: AudioSoundPort = {
   getLoFreqLevel: sGetLoFreqLevel,
   umxFindMusic,
 };
-
-inputRegisterPort({
-  sBlockSound,
-  sUnblockSound,
-  sUnlockAudio,
-});

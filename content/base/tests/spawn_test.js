@@ -49,6 +49,7 @@ try {
   await headlessInit(contentGame, {
     pak: pakPath,
     argv: ["-listen", `${MAX_PLAYERS}`],
+    menuPorts: null,
   });
 } finally {
   console.log = realLog;

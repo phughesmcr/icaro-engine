@@ -13,7 +13,7 @@
 
 import { clientHostState, SIGNONS } from "./client_port.ts";
 import { STAT_MONSTERS, STAT_TOTALMONSTERS } from "../sim/engine_defs.ts";
-import { key_game } from "../platform/ports/input_port.ts";
+import { key_game } from "../platform/key_codes.ts";
 import { keyState } from "../console/keys/key_state.ts";
 
 /** What the server reads of the local player's client. */

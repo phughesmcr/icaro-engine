@@ -2,7 +2,20 @@
 // The headless host's wiring (docs/design/stage-2-wiring.md, "Composition
 // roots"): the client with no renderer, and Deno's WebSocket when asked for.
 
-import { wireClient } from "../../src/wire/client.ts";
+import { inWebDriver } from "../../src/platform/browser/in_web.ts";
+import { touchDriver } from "../../src/platform/browser/touch/touch.ts";
+import { webxrDriver } from "../../src/platform/browser/webxr.ts";
+import { videoDriver } from "../../src/platform/browser/video.ts";
+import {
+  inputDriverDefaults,
+  inputDriverInstall,
+} from "../../src/platform/ports/input_port.ts";
+import {
+  vidDriverInstall,
+  vidXRInstall,
+} from "../../src/platform/vid_state.ts";
+import { wireClient, wireInput } from "../../src/wire/client.ts";
+import type { InWebMenuPort } from "../../src/platform/ports/in_web_port.ts";
 import { audioOutputPorts } from "../../src/audio/output.ts";
 import {
   type ClientPorts,
@@ -25,11 +38,13 @@ import { clientAutosave } from "../../src/platform/browser/autosave.ts";
 import type { ClientGame } from "../../src/game-api/game_module.ts";
 import type { ClientHost } from "../../src/host/client_port.ts";
 
-/** netPort's members from the join menu (ui/menu/join.ts joinMenuPorts). */
-export type MenuPorts = Pick<
-  ClientPorts,
-  "clearReturnOnError" | "connectionError" | "openMainMenu"
->;
+/** The menu's members of netPort and inWebPort (ui/menu/join.ts joinMenuPorts). */
+export type MenuPorts =
+  & Pick<
+    ClientPorts,
+    "clearReturnOnError" | "connectionError" | "openMainMenu"
+  >
+  & InWebMenuPort;
 
 export function composeHeadless(
   clientGame: ClientGame | null,
@@ -43,6 +58,15 @@ export function composeHeadless(
     giveUpReconnect: clrGiveUp,
     audio: audioOutputPorts,
   });
+  wireInput(menuPorts);
+  // No turnstile, context loss or client-program drivers: there is no page
+  inputDriverInstall({
+    ...inputDriverDefaults,
+    ...inWebDriver,
+    ...touchDriver,
+  });
+  vidDriverInstall(videoDriver);
+  vidXRInstall(webxrDriver);
   const clhost = wireClient({
     vid,
     renderer: null,

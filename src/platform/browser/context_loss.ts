@@ -16,11 +16,11 @@
 // window nor document: it uses the renderer and its canvas.
 
 import {
+  type ContextLossDriver,
   type RendererContextLike,
   type RendererDeviceLostInfo,
   type RendererLike,
   vidNotifyContextRestored,
-  vidRegisterContextLoss,
 } from "../vid_state.ts";
 import { glUseFirstVertexConvention } from "./provoking_vertex.ts";
 
@@ -121,7 +121,7 @@ export function glContextLossReset(): void {
   hookedRenderer = null;
 }
 
-vidRegisterContextLoss({
+export const contextLossDriver: ContextLossDriver = {
   init: glContextLossInit,
   isLost: glContextLost,
-});
+};

@@ -15,7 +15,7 @@ import {
 await import("../../../src/render/world_surfaces.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
-const inputPort = await import("../../../src/platform/ports/input_port.ts");
+const keyCodes = await import("../../../src/platform/key_codes.ts");
 const { keybindings } = await import("../../../src/console/keys/tables.ts");
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
@@ -38,6 +38,19 @@ globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../../../src/console/cvar.ts");
 const draw = await import("../../../src/ui/draw.ts");
 const screen = await import("../../../src/ui/gl_screen.ts");
+const { wireInput } = await import("../../../src/wire/client.ts");
+wireInput(null);
+// The drivers this file loads, as a root's compose installs them
+const { inputDriverDefaults, inputDriverInstall } = await import(
+  "../../../src/platform/ports/input_port.ts"
+);
+const { touchDriver } = await import(
+  "../../../src/platform/browser/touch/touch.ts"
+);
+inputDriverInstall({ ...inputDriverDefaults, ...touchDriver });
+const { vidDriverInstall } = await import("../../../src/platform/vid_state.ts");
+const { videoDriver } = await import("../../../src/platform/browser/video.ts");
+vidDriverInstall(videoDriver);
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();
@@ -55,16 +68,16 @@ Deno.test("customize controls binds printable and named keys", () => {
     keybindings.fill(null);
 
     cmd.cmdExecuteString("menu_keys");
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     menu_dispatch.mKeydown(49);
     cmd.cbufExecute();
     assertEqual(keybindings[49], "+attack", "printable key binding");
 
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
-    menu_dispatch.mKeydown(inputPort.K_MOUSE1);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
     cmd.cbufExecute();
     assertEqual(
-      keybindings[inputPort.K_MOUSE1],
+      keybindings[keyCodes.K_MOUSE1],
       "+attack",
       "mouse key binding",
     );
@@ -87,13 +100,13 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
     const rows = [];
     for (let i = 0; i < 64; i++) {
       keybindings.fill(null);
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       menu_dispatch.mKeydown(49);
       // the modifier row takes pad buttons only
-      if (menuState.bindGrab) menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+      if (menuState.bindGrab) menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
       cmd.cbufExecute();
       rows.push(keybindings[49]);
-      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
     const at = rows.indexOf("centerview");
     assertEqual(
@@ -198,7 +211,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
       assertEqual(touch.touch_gyro.value, 3, "tap steps the choice");
       tap(100, 48 + 8 + 4);
       assertEqual(touch.touch_gyro.value, 0, "and wraps to off");
-      menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+      menu_dispatch.mKeydown(keyCodes.K_LEFTARROW);
       assertEqual(touch.touch_gyro.value, 3, "left from off wraps");
     } finally {
       cvar.cvarSetValue("touch_gyro", gyro);
@@ -231,7 +244,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     }
 
     // Escape goes back to Options; a tap on the Sound Volume slider (row 8) sets it
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     assertEqual(menuState.mState, menu_state_ns.m_options, "back to Options");
     tap(220, 32 + 8 * 8 + 4);
     near(sound.volume.value, 0, "volume at the left end");
@@ -330,7 +343,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     );
 
     // A slider row: the first tap selects without changing the value
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     const vol = sound.volume.value;
     finger(220, 32 + 8 * 8 + 4);
     assertEqual(cursor(), 8, "slider row selected");
@@ -347,7 +360,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     );
 
     // Snap: a finger just outside the Options list takes its nearest row
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     const listEnd = 32 + 18 * 8; // OPTIONS_ITEMS rows of 8 units
     assertEqual(
       menu_dispatch.mMenuRowAt(100, 1000),
@@ -396,7 +409,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
       "main menu row 1 opens at once",
     );
   } finally {
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });
@@ -412,17 +425,17 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     menu.mInit();
     // id1's list first, with id1's sixth episode (the end) selected
     cmd.cmdExecuteString("menu_gameoptions");
-    for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     for (let i = 0; i < 5; i++) {
-      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
     }
     assertEqual(
       menu_gameoptions.mStartLevel().name,
       "end",
       "id1's sixth episode",
     );
-    for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(inputPort.K_UPARROW);
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
 
     const fake = new Uint8Array(4);
     // the lite release: the start map and episode 0
@@ -441,13 +454,13 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
 
     const seen = [];
     // cursor to Episode (row 7)
-    for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     // on Episode: one right, then the levels one by one
-    menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
-    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     for (let i = 0; i < 3; i++) {
       seen.push(menu_gameoptions.mStartLevel().name);
-      menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
+      menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
     }
     assertEqual(
       seen.join(" "),
@@ -493,7 +506,7 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
     value: { devicePixelRatio: 1 },
   });
 
-  keyState.keyDest = inputPort.key_game;
+  keyState.keyDest = keyCodes.key_game;
   let loadedSlot = null;
   const glyphs = [];
 
@@ -519,14 +532,14 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
     assertEqual(menuState.mState, menu_state_ns.m_load, "load menu state");
     assertEqual(
       keyState.keyDest,
-      inputPort.key_menu,
+      keyCodes.key_menu,
       "load menu key destination",
     );
     menu_dispatch.mDraw();
     const drawnComment = String.fromCharCode(...glyphs.slice(0, 39));
     assertEqual(drawnComment, comment.replace(/_/g, " "), "save comment text");
 
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     cmd.cbufExecute();
     assertEqual(loadedSlot, "s0", "selected save slot");
     assertEqual(
@@ -534,12 +547,12 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
       menu_state_ns.m_none,
       "closed load menu state",
     );
-    assertEqual(keyState.keyDest, inputPort.key_game, "game key destination");
+    assertEqual(keyState.keyDest, keyCodes.key_game, "game key destination");
 
     // QuakeSpasm menu.c MAX_SAVEGAMES 20: up from the first slot is s19
     cmd.cmdExecuteString("menu_load");
-    menu_dispatch.mKeydown(inputPort.K_UPARROW);
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     cmd.cbufExecute();
     assertEqual(loadedSlot, "s19", "last save slot");
   } finally {
@@ -570,7 +583,7 @@ function withScale(value, fn) {
     fn();
   } finally {
     cvar.cvarSet("scr_menuscale", old);
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
   }
 }
 
@@ -578,7 +591,7 @@ function withScale(value, fn) {
 function clickMain(x, y) {
   cmd.cmdExecuteString("menu_main");
   menu_dispatch.mMouseButton(x, y, W, H);
-  menu_dispatch.mKeydown(inputPort.K_MOUSE1);
+  menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
   return menuState.mState;
 }
 
@@ -664,8 +677,8 @@ Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic sc
       assertEqual(answer, true, "YES");
     } finally {
       if (keys.keyModalActive()) {
-        keys.keyEvent(inputPort.K_ESCAPE, true);
-        keys.keyEvent(inputPort.K_ESCAPE, false);
+        keys.keyEvent(keyCodes.K_ESCAPE, true);
+        keys.keyEvent(keyCodes.K_ESCAPE, false);
       }
       TC_RestoreState();
     }
@@ -707,7 +720,7 @@ function cursorTo(id) {
     i < 64 && menu_dispatch.mAgentState().cursor !== target;
     i++
   ) {
-    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
   }
 }
 
@@ -753,11 +766,11 @@ Deno.test("every options row has a stable id and the label it draws", async () =
     cursorTo("options.controls");
     for (let i = 0; i < rows.length; i++) {
       assertEqual(menu_dispatch.mAgentState().cursor, i, "cursor");
-      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
     assertEqual(menu_dispatch.mAgentState().cursor, 0, "cursor wraps");
   } finally {
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     menuState.mState = menu_state_ns.m_none;
     TC_BindClient();
   }
@@ -788,22 +801,22 @@ Deno.test("every menu with rows gives them unique ids and labels", () => {
     assertEqual(check("keys")[0].id, "keys.attack", "keys id");
     cmd.cmdExecuteString("menu_options");
     cursorTo("options.touch");
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     check("touch");
-    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     cursorTo("options.advanced");
-    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
     const pages = check("advanced").length;
     for (let i = 0; i < pages; i++) {
-      menu_dispatch.mKeydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
       assertEqual(menuState.mState, menu_state_ns.m_advpage, "page open");
       const rows = check("page " + i);
       assertEqual(rows.at(-1).id, "advpage.reset", "last row");
-      menu_dispatch.mKeydown(inputPort.K_ESCAPE);
-      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
   } finally {
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     menuState.mState = menu_state_ns.m_none;
   }
 });
@@ -826,7 +839,7 @@ Deno.test("New Game queues single-player cvars before the map", async () => {
     );
   } finally {
     cmd.cbufInit();
-    keyState.keyDest = inputPort.key_game;
+    keyState.keyDest = keyCodes.key_game;
     menuState.mState = menu_state_ns.m_none;
   }
 });

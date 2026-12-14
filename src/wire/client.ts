@@ -3,8 +3,139 @@
 // (docs/design/stage-2-wiring.md, "Composition roots"). It imports neither
 // render/'s three.js half nor browser drivers: each root passes its own.
 
+import { sBlockSound, sUnblockSound, sUnlockAudio } from "../audio/output.ts";
 import { clHostRegister, type ClientPlatform } from "../client/client_setup.ts";
+import {
+  m_forward,
+  m_pitch,
+  m_side,
+  m_yaw,
+  sensitivity,
+} from "../client/cl_main.ts";
+import { csqcMouseEvent } from "../client/csqc/cl_csqc.ts";
+import { csqcInput } from "../client/csqc/input.ts";
+import {
+  cl_backspeed,
+  cl_movespeedkey,
+  cl_sidespeed,
+  clClampPitch,
+  inAttack,
+  inDown,
+  inJump,
+  inMlook,
+  inStrafe,
+} from "../client/input.ts";
+import { cl, cls } from "../client/session.ts";
+import { vStopPitchDrift } from "../client/view/view.ts";
+import { comCheckParm } from "../console/args.ts";
+import {
+  cbufAddText,
+  cmdAddCommand,
+  cmdArgc,
+  cmdArgv,
+} from "../console/cmd.ts";
+import { conPrintf, conSetNotifyTop } from "../console/console.ts";
+import {
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetValue,
+} from "../console/cvar.ts";
+import { cl_forwardspeed, freelook, lookstrafe } from "../client/cvars.ts";
+import { keyState } from "../console/keys/key_state.ts";
+import {
+  keyClearStates,
+  keyEvent,
+  keyModalActive,
+} from "../console/keys/keys.ts";
+import { keybindings } from "../console/keys/tables.ts";
 import type { ClientHost } from "../host/client_port.ts";
+import { hostState, hostTiming } from "../host/host_state.ts";
+import { localServerInput } from "../host/local_server.ts";
+import {
+  inWebDefaults,
+  inWebInstall,
+  type InWebMenuPort,
+} from "../platform/ports/in_web_port.ts";
+import { touchInstall } from "../platform/ports/touch_port.ts";
+import { hostAutoSave, hostAutosaveVisible } from "../server/host_cmd.ts";
+import { movevars } from "../sim/pmove.ts";
+import { scrFovScale } from "../ui/gl_screen.ts";
+
+/**
+ * Installs what the browser input modules (in_web, touch) read of the engine.
+ * Without the menu's members, they keep their defaults.
+ */
+export function wireInput(menu: InWebMenuPort | null): void {
+  inWebInstall({
+    ...inWebDefaults,
+    // Picked: the caller's bundle holds netPort's members too
+    ...(menu === null ? {} : {
+      menuBindGrab: menu.menuBindGrab,
+      mMouseButton: menu.mMouseButton,
+      mMousemove: menu.mMousemove,
+      mTouchInput: menu.mTouchInput,
+    }),
+    keyEvent,
+    keyClearStates,
+    keyModalActive,
+    getKeyDest: () => keyState.keyDest,
+    getKeybindings: () => keybindings,
+    checkParm: comCheckParm,
+    cbufAddText,
+    cmdAddCommand,
+    cvarRegisterVariable,
+    conPrintf,
+    sBlockSound,
+    sUnblockSound,
+    sUnlockAudio,
+    cl,
+    cls,
+    server: localServerInput,
+    getHostFrametime: () => hostTiming.hostFrametime,
+    hostAutoSave,
+    hostAutosaveVisible,
+    vStopPitchDrift,
+    csqcMouse: csqcMouseEvent,
+    csqcSensitivity: () => csqcInput.sensitivity,
+    csqcCursor: () => csqcInput.cursor,
+    scrFovScale,
+    movevars,
+    cl_backspeed,
+    cl_forwardspeed,
+    cl_movespeedkey,
+    cl_sidespeed,
+    clClampPitch,
+    inMlook,
+    inStrafe,
+    noclipAngleHack: () => hostState.noclipAnglehack,
+    freelook,
+    lookstrafe,
+    m_forward,
+    m_pitch,
+    m_side,
+    m_yaw,
+    sensitivity,
+  });
+  touchInstall({
+    keyEvent,
+    cbufAddText,
+    cmdAddCommand,
+    cmdArgc,
+    cmdArgv,
+    cvarFindVar,
+    cvarRegisterVariable,
+    cvarSetValue,
+    conPrintf,
+    conSetNotifyTop,
+    sUnlockAudio,
+    cl,
+    cls,
+    server: localServerInput,
+    inAttack,
+    inDown,
+    inJump,
+  });
+}
 
 /** The engine client for a root, to pass to hostInit (clHostRegister). */
 export function wireClient(platform: ClientPlatform): ClientHost {

@@ -55,7 +55,7 @@ from a script over the source, FTEQW's column is best effort):
 | `gl_texture_anisotropy` | 1 | IW 8, FTEQW 4 |
 
 Cvars registered through a helper with an `archive` parameter (for example
-`src/platform/ports/input_port.ts`) weren't covered.
+`src/platform/browser/touch/touch.ts`) weren't covered.
 
 ## Decisions
 

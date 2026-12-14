@@ -37,7 +37,7 @@ import {
   type StorageStoreItem,
 } from "../ports/storage_port.ts";
 import { storagePort } from "../ports/userdata_port.ts";
-import { key_menu } from "../ports/input_port.ts";
+import { key_menu } from "../key_codes.ts";
 import { productsGet } from "../ports/products_port.ts";
 import { comGameDirIsValid } from "../sys.ts";
 import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";

@@ -12,7 +12,7 @@ import {
   K_ESCAPE,
   K_UPARROW,
   key_menu,
-} from "../../platform/ports/input_port.ts";
+} from "../../platform/key_codes.ts";
 import { comFindFile, comListMaps } from "../../fs/game_files.ts";
 import { localServer } from "../../host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";

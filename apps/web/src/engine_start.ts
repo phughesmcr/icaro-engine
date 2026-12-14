@@ -54,7 +54,7 @@ import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
 import { scrModalMessage, scrSetA11yHook } from "../../../src/ui/gl_screen.ts";
 import { clSetPrintHook } from "../../../src/client/net/cl_parse.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import { key_menu } from "../../../src/platform/ports/input_port.ts";
+import { key_menu } from "../../../src/platform/key_codes.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import {
   STAT_HEALTH,
@@ -85,12 +85,8 @@ import {
   vidUncappedInterval,
 } from "../../../src/platform/browser/vsync.ts";
 import { drawCachePicFromPNG } from "../../../src/ui/draw.ts";
-import "../../../src/platform/browser/context_loss.ts";
 import { xrInit } from "../../../src/platform/browser/webxr.ts";
 import { hostHiddenInit } from "../../../src/platform/browser/host_hidden.ts";
-import "../../../src/platform/browser/csprogs_cache.ts"; // registers the downloaded-program cache
-import "../../../src/platform/browser/uri_fetch.ts"; // registers the client program's HTTP requests
-import "../../../src/platform/browser/shell_web.ts"; // registers the client program's clipboard and window title
 import { udInit, udMountPaks } from "../../../src/platform/browser/userdata.ts";
 import { fontCanvasBackend } from "../../../src/platform/browser/font_canvas.ts";
 import { csqcFontSetBackend } from "../../../src/client/csqc/font.ts";

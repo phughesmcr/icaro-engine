@@ -22,7 +22,7 @@ are included.
 | The plan says | Today |
 | --- | --- |
 | `serverContext` | `src/host/services.ts`, filled by seven other modules |
-| `input_port` | `src/platform/ports/input_port.ts` |
+| `input_port` | the driver port, `src/platform/ports/input_port.ts`; `in_web`'s and `touch`'s dependency records are `in_web_port.ts` and `touch_port.ts` beside it, and the key and client-event constants and `ca_connected` are in `src/platform/key_codes.ts` |
 | `r_bind` | `src/platform/ports/scene_bind.ts` (`rBound`) |
 | register-on-import | the `*RegisterPort` calls, plus [other forms](#other-import-time-wiring) |
 
@@ -232,7 +232,7 @@ registered and never read, as is the userdata driver's `openStore`.
 
 | Provider | Members | Read by |
 | --- | --- | --- |
-| `apps/room-server/game_server` | `open` | `console/debug` |
+| `apps/room-server/compose` | `open` | `console/debug` |
 | `console/debug` | `sink` | `platform/sys`, `console/console_host` |
 
 #### `csprogsCachePort`
