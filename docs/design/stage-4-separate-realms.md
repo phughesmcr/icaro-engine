@@ -436,7 +436,7 @@ the one after.
 | Probe round trips make agent and test runs slow | One batch per tic; PR 7 records the MCP tests' run time. |
 | Worker boots make CI much slower | Server-only realm wherever no client is needed (PR 9); measure in PR 6 and 10. |
 | Low-end phones run out of memory with two copies | PR 1 measured a flagship phone only ([report](../perf/perf-realms-2026-12.md)); low-end memory is still unmeasured. If it fails, PR 11 waits and the owner decides again. |
-| Stage 5 lands on top of this | Stage 5's PRs 1, 5 and 9 start now and 2 and 8 in a `src/` window; its movement PRs 3, 4, 6 and 7 wait for this stage, at least PR 5's new netplay baseline, and its driver (6) for PRs 8 and 11 ([stage 5, decided 2026-12-14](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)). Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
+| Stage 5 lands on top of this | Stage 5's PRs 1, 5 and 9 start now and 2 and 8 in a `src/` window; its movement PRs 3, 4, 6 and 7 wait for this stage, at least PR 5, and its driver (6) for PRs 8 and 11 ([stage 5, decided 2026-12-14](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)). Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
 
 ## Owner decisions
 
@@ -452,7 +452,7 @@ All settled: 1–12 on 2026-12-13, 13 and 14 since.
 | 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. A paused dedicated room's monsters and movers stop. Nothing can pause one today: every joiner is a guest, and its console has no client. |
 | 7 | `r_showbboxes` | Draws the server's boxes, sent over the link. |
 | 8 | Demos: does playback only cover every demo? | No, only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
-| 9 | Which PRs run the netplay matrix | PRs 4b, 5 and 11, and any that touches `net/` or the server frame. 4c ran `netplay-browser` and the 16 `move` cells instead of the matrix (owner decision, 2026-12-14), 5 and 11 do the same, and PR 9a, added the same day, runs the 16 cells only. |
+| 9 | Which PRs run the netplay matrix | PR 4b, and any that touches `net/` or the server frame. 4c, 5 and 11 run `netplay-browser` and the 16 `move` cells instead of the matrix (owner decision, 2026-12-14), and PR 9a, added the same day, runs the 16 cells only. |
 | 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
 | 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves, and 9a (added 2026-12-14) for the server's own handlers of those names. Stage 3 tags each `host/commands/` file. |

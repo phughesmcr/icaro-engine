@@ -26,6 +26,17 @@ await import("../../../tests/support/model_bind.ts");
 await import("../../../tests/support/server_calls.ts");
 
 Deno.test("a paused room's world stands still", async () => {
+  // the room's boot and frame logs
+  const realLog = console.log;
+  console.log = () => {};
+  try {
+    await pausedRoom();
+  } finally {
+    console.log = realLog;
+  }
+});
+
+async function pausedRoom() {
   comInitArgv(["game_server_frame_test"]);
   serverState.game = icaroGame;
   memoryInit();
@@ -59,4 +70,4 @@ Deno.test("a paused room's world stands still", async () => {
   assertEqual(tick(), 0, "a paused room");
   sv.paused = false;
   assertEqual(tick(), 0.1, "unpaused");
-});
+}
