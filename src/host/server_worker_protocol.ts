@@ -74,9 +74,9 @@ export interface SWClientState {
 
 /** Page to Worker, over the port. */
 export type SWPageMessage =
-  /** Every cvar the page has, after its hostInit */
   /** A "boxes" buffer, for the next */
   | { readonly t: "boxesback"; readonly buffer: ArrayBuffer }
+  /** Every cvar the page has, after its hostInit */
   | {
     readonly t: "cvars";
     readonly list: readonly (readonly [string, string])[];
