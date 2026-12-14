@@ -47,7 +47,6 @@ import {
 } from "../../net/protocol/protocol_defs.ts";
 import { teleportOffset } from "../../sim/teleport_turn.ts";
 import { localServer } from "../../host/local_server.ts";
-import { clientHostCalls } from "../host_calls.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { clState } from "../client_state.ts";
@@ -1983,14 +1982,13 @@ function clDropView() {
 
 /**
  * Web-only: whether the client is in step with its own server, which is then
- * not predicted: single player's, or any server in this thread. A room hosted
+ * not predicted: single player's. A room hosted
  * in a server Worker ticks on the Worker's own clock, so its host predicts and
  * interpolates as a joiner does (docs/design/server-worker.md, Timing).
  */
 export function clServerInStep(): boolean {
   const server = localServer();
-  return server.active &&
-    (clientHostCalls.serverInThread() || server.maxClients === 1);
+  return server.active && server.maxClients === 1;
 }
 
 /**

@@ -52,6 +52,27 @@ Deno.test("map with no argument on a dedicated server says what runs (Ironwail)"
   }
 });
 
+Deno.test("map and load on a client without its server Worker say there is no local server", () => {
+  const oldState = client.cls.state;
+  try {
+    client.cls.state = client_host.ca_disconnected;
+    const said = (line) =>
+      output(() => cmd.cmdExecuteString(line, cmd_state.srcCommand));
+    assertEqual(
+      said("map start"),
+      "map: no local server (its Worker isn't running)\n",
+      "map",
+    );
+    assertEqual(
+      said("load s0"),
+      "load: no local server (its Worker isn't running)\n",
+      "load",
+    );
+  } finally {
+    client.cls.state = oldState;
+  }
+});
+
 Deno.test("a level change asks for the loading plaque while still signed on (sv_main.c SV_SendReconnect)", async () => {
   const old = { state: client.cls.state, signon: client.cls.signon };
   const oldClient = gameClientState.client;

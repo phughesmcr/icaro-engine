@@ -13,7 +13,7 @@ import {
   agentRLObserve,
   agentRLSpec,
   agentRLStep,
-  agentStateHash,
+  agentStateHashNow,
   agentStep,
   agentTurnTo,
   agentViewBuffers,
@@ -199,10 +199,10 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
-    const h = agentStateHash();
+    const h = await agentStateHashNow();
     agentRLObserve({ map: 21 });
     agentRLSpec();
-    assert(agentStateHash() === h, "an rl read changed the game");
+    assert(await agentStateHashNow() === h, "an rl read changed the game");
 
     // No god: walk at the grunts of the first hall until hurt (seed 1)
     await call("goto", { pos: HEALTH, ents: 0, max_tics: 200 });

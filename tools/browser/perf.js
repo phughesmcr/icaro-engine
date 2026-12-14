@@ -39,14 +39,11 @@
 //                               10 s buckets, with the phone's thermals; on a
 //                               phone with vid_vsync 0, as hard as it can
 //                               (PERF_UNCAPPED=0: paced by the display)
-//   PERF_SERVERS=thread,worker  compare the single-player server on the page's
-//                               thread (?serverworker=0) and in a Worker
-//                               (?serverworker=1), each run once per round in
-//                               turn (realms.js): adds the tick round trip,
-//                               the Worker's heap and the autosave on hiding
-//                               and closing. worker,worker is an A/A run
-//   PERF_ROUNDS=3               rounds of PERF_SERVERS (default 1); the order
-//                               alternates (A B, B A, ...)
+//   PERF_SERVERS=worker         also measure the server Worker (realms.js):
+//                               the tick round trip, its heap and the autosave
+//                               on hiding and closing. worker,worker is an A/A
+//                               run
+//   PERF_ROUNDS=3               rounds of PERF_SERVERS (default 1)
 //   PERF_RTT_SAMPLES=30         jumps timed per run (default 30)
 //   PERF_RTT_SETTLE=frames      start each jump 10 still frames after the
 //                               landing, as before (default spread: then a
@@ -207,7 +204,7 @@ const BUCKET_S = 10;
 const SERVERS = process.env.PERF_SERVERS === undefined ?
   [null] :
   list(process.env.PERF_SERVERS, "");
-if (SERVERS[0] !== null) check("PERF_SERVERS", SERVERS, ["thread", "worker"]);
+if (SERVERS[0] !== null) check("PERF_SERVERS", SERVERS, ["worker"]);
 const ROUNDS = Number(process.env.PERF_ROUNDS ?? 1);
 const RTT_SAMPLES = Number(process.env.PERF_RTT_SAMPLES ?? 30);
 const RTT_SETTLE = process.env.PERF_RTT_SETTLE ?? "spread";
@@ -571,9 +568,6 @@ function mean(samples) {
 /** The page's query: the phone keeps its pixel ratio unless told. */
 function queryFor(profile, renderer, server = null) {
   let query = `${CONTENT_QUERY}&renderer=${renderer}`;
-  if (server !== null) {
-    query += `&serverworker=${server === "worker" ? 1 : 0}`;
-  }
   if (profile.dpr !== null) query += `&dpr=${profile.dpr}`;
   // the default context can't block service workers, and sw.js would fill the
   // phone's storage and answer later loads from its cache
@@ -625,8 +619,8 @@ function clearOrigin(cdp) {
  *
  * `path` is { kind: "spin", map } or { kind: "demo", demo }.
  *
- * With `server` ("thread" or "worker", PERF_SERVERS) the page runs that
- * server, and the run adds (realms.js) the Worker's heap next to the page's,
+ * With `server` ("worker", PERF_SERVERS) the run adds (realms.js) the Worker's
+ * heap next to the page's,
  * a round-trip pass after the timed one (spin and combat), and the autosave on
  * hiding and then on closing the page.
  */

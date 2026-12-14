@@ -28,7 +28,6 @@ export type DevTourOptions = {
   renderer?: "webgpu" | "webgl"; // a browser's
   tics?: number; // lockstep tics a map runs, 1/72 s each (default 72)
   timeout?: number; // ms a request may take
-  serverWorker?: boolean; // as open's; default true
 };
 
 export type DevTourHooks = {
@@ -112,7 +111,6 @@ export async function dev_tour(
     renderer,
     tics = 72,
     timeout,
-    serverWorker,
   } = options;
   const strict = game.length === 0 &&
     (base === "librequake" || base === "icaro");
@@ -123,7 +121,6 @@ export async function dev_tour(
       ...(game.length === 0 ? {} : { game }),
       ...(renderer === undefined ? {} : { renderer }),
       ...(timeout === undefined ? {} : { timeout }),
-      ...(serverWorker === undefined ? {} : { serverWorker }),
     });
 
   const results: DevTourResult[] = [];
@@ -254,14 +251,12 @@ export function dev_tour_args(args: string[]): DevTourOptions {
       renderer: { type: "string" },
       tics: { type: "string" },
       timeout: { type: "string" },
-      "page-server": { type: "boolean" },
     },
   });
   const options: DevTourOptions = { maps: positionals };
   if (values.base !== undefined) options.base = values.base;
   if (values.game !== undefined) options.game = values.game;
   if (values.browser === true) options.backend = "browser";
-  if (values["page-server"] === true) options.serverWorker = false;
   if (values.renderer !== undefined) {
     if (values.renderer !== "webgpu" && values.renderer !== "webgl") {
       throw new Error("--renderer is webgpu or webgl");
@@ -312,8 +307,7 @@ if (import.meta.main) {
     console.error((err as Error).message);
     console.error(
       "usage: deno task dev-tour [--base name] [--game dir] [--browser] " +
-        "[--renderer webgpu|webgl] [--tics n] [--timeout seconds] " +
-        "[--page-server] [maps]",
+        "[--renderer webgpu|webgl] [--tics n] [--timeout seconds] [maps]",
     );
     Deno.exit(2);
   }

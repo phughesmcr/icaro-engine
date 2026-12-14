@@ -92,7 +92,6 @@ export function Dev_BrowserOptions(options) {
     ref = null,
     checkout = null,
     headed = false,
-    serverWorker = true,
     ...unknown
   } = options;
   if (Object.keys(unknown).length > 0) {
@@ -135,7 +134,6 @@ export function Dev_BrowserOptions(options) {
     ref,
     checkout,
     headed,
-    serverWorker: serverWorker !== false,
   };
 }
 
@@ -361,8 +359,9 @@ async function open(options, dir) {
   // page asks for the agent's entry, which this swaps for the dev one. An
   // older checkout (ref) has no dev entry and keeps its server on the page,
   // where its dev functions read it (docs/design/server-worker.md).
-  const worker = opts.serverWorker === true &&
-    existsSync(join(root, "apps/headless/dev/server_worker_entry.ts"));
+  const worker = existsSync(
+    join(root, "apps/headless/dev/server_worker_entry.ts"),
+  );
   if (worker === true) {
     await context.addInitScript(() => {
       const Native = globalThis.Worker;

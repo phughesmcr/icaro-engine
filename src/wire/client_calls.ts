@@ -7,7 +7,6 @@
 
 import { clientHostCallsInstall } from "../client/host_calls.ts";
 import { gameClientState } from "../host/game_client.ts";
-import { sv } from "../server/state.ts";
 import { aliasInstall } from "../sim/model/alias.ts";
 import { clientEffectsInstall } from "../client/effect_calls.ts";
 import { clientScreenInstall } from "../client/screen_calls.ts";
@@ -90,7 +89,6 @@ export function wireClientCalls(): void {
     hostEndGame,
     hostClearMemory,
     hostShutdownServer,
-    serverInThread: () => sv.active,
   });
   aliasInstall({ modelAssets: () => gameClientState.assets });
   csqcWorldInstall({

@@ -376,7 +376,7 @@ export function headlessSearchPaths(
  * opts.websocket: also register the client's WebSocket driver, for
  *   headlessConnect. Off by default (loopback only).
  * opts.serverWorker: run the server in a module Worker
- *   (server_worker_link.ts), as a page with host_serverworker 1 does; the
+ *   (server_worker_link.ts), as a page does; the
  *   frames then need the event loop between them for its replies.
  *
  * Every game directory must exist, with or without paks (pak0.pak, pak1.pak...

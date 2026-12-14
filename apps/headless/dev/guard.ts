@@ -23,7 +23,7 @@ export function devWriteRefusal(): string | null {
     return agentServerWorker() !== null ?
       null :
       "the server runs in a Worker no harness is linked to (open the page " +
-      "with ?agent, or ?serverworker=0)";
+      "with ?agent)";
   }
   if (sv.active !== true) return "this process runs no server (load a map)";
 

@@ -15,7 +15,7 @@ import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { type NetRoom } from "../../net/transports.ts";
 import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
-import { localServer, localServerLink } from "../../host/local_server.ts";
+import { localServer } from "../../host/local_server.ts";
 import { turnstileCancel } from "../../platform/ports/input_port.ts";
 import {
   K_DOWNARROW,
@@ -182,13 +182,10 @@ function mListedText() {
     "Public";
 }
 
-// The hosting note's two lines, while this browser hosts: a hidden tab slows
-// the room, and in a Worker only a locked phone does (host_hidden.ts)
-const HOST_TAB_NOTE = [
-  "Keep this tab in front and the screen on",
-  "while you host, or the game stalls.",
-] as const;
-const HOST_WORKER_NOTE = [
+// The hosting note's two lines, while this browser hosts: the server's Worker
+// keeps a room going in a hidden tab, but a locked phone stops it
+// (host_hidden.ts)
+const HOST_NOTE = [
   "Keep the screen on while you host: a",
   "locked phone stops the game.",
 ] as const;
@@ -249,11 +246,9 @@ function mGameOptionsDraw() {
   } else if (menuState.mReturnReason.length !== 0) {
     mPrintWhite(0, 160, menuState.mReturnReason.substring(0, 40));
   } else if (mHostingInBrowser) {
-    // Web addition: a hidden tab slows or stops the room (host_hidden.ts),
-    // unless its server runs in a Worker, where only a locked phone does
-    const note = localServerLink() === null ? HOST_TAB_NOTE : HOST_WORKER_NOTE;
-    mPrint(0, 160, note[0]);
-    mPrint(0, 168, note[1]);
+    // Web addition: a locked phone stops the room
+    mPrint(0, 160, HOST_NOTE[0]);
+    mPrint(0, 168, HOST_NOTE[1]);
   }
 
   // Cursor
@@ -707,8 +702,7 @@ function mGameOptionsRows() {
   } else if (menuState.mReturnReason.length !== 0) {
     rows.push(mRow("gameoptions.status", menuState.mReturnReason));
   } else if (mHostingInBrowser) {
-    const note = localServerLink() === null ? HOST_TAB_NOTE : HOST_WORKER_NOTE;
-    rows.push(mRow("gameoptions.status", note[0] + " " + note[1]));
+    rows.push(mRow("gameoptions.status", HOST_NOTE[0] + " " + HOST_NOTE[1]));
   }
   return rows;
 }

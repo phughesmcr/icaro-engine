@@ -1,7 +1,7 @@
 // Browser smoke test in headless Chromium on the WebGPU and WebGL2 backends.
 // First Icaro's own base from the built client, which needs no game data: its
-// map, the console, the menu, the status bar, the same map with the server in
-// a Worker (?serverworker=1), and a reload of that with the web server
+// map, the console, the menu, the status bar, the same map after a second load
+// with a save from the server Worker, and a reload of that with the web server
 // stopped. Then LibreQuake maps, changing map and turning fog on and off
 // through the console. It fails on any console error, page error, unexpected
 // failed request or WebGPU validation error. See README.md.
@@ -283,8 +283,8 @@ async function checkServerWorker(page, problems) {
 }
 
 /**
- * The base again with ?serverworker=1 (docs/design/server-worker.md): the
- * page's client plays a map the server Worker runs, and saves in it. The
+ * The base again (docs/design/server-worker.md): the page's client plays a map
+ * the server Worker runs, and saves in it. The
  * offline reload after it then also needs the Worker's script precached.
  */
 async function playBaseInWorker(page, problems, renderer) {
@@ -293,9 +293,7 @@ async function playBaseInWorker(page, problems, renderer) {
     problems,
     page,
     async () => {
-      await page.goto(
-        `${ORIGIN}/?base=icaro&renderer=${renderer}&serverworker=1`,
-      );
+      await page.goto(`${ORIGIN}/?base=icaro&renderer=${renderer}`);
       // a second visit skips the intro page
       await waitForEngine(page);
       await declineContinue(page);
@@ -329,8 +327,7 @@ async function replayOffline(page, problems, renderer) {
       await declineContinue(page);
       await consoleCommand(page, "map start", { closes: true });
       await waitForMap(page, "start", 60_000);
-      // the reload keeps ?serverworker=1, so the Worker's script came from
-      // the service worker too
+      // the Worker's script came from the service worker too
       await checkServerWorker(page, problems);
       for (const path of ICARO_PAKS) {
         if (fromWorker.has(path) === false) {

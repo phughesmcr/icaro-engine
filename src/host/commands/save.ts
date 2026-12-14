@@ -79,6 +79,12 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
     if (cvarVariableValue(name) !== 0) cvarSetValue(name, 0);
   }
 
+  // web-only: a client's local server is its Worker (a dedicated server, as the
+  // Worker is, loads here)
+  if (hostDedicated() === false && localServerLink() === null) {
+    conPrintf("load: no local server (its Worker isn't running)\n");
+    return;
+  }
   const clhost = clientHostState.host;
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 

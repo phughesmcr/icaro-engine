@@ -146,7 +146,6 @@ clientHostCalls.hostError: host/abort#hostError
 clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
-clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
@@ -451,7 +450,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default
@@ -727,7 +725,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default
@@ -1003,7 +1000,6 @@ clientHostCalls.hostError: host/abort#hostError
 clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
-clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
@@ -1279,7 +1275,6 @@ clientHostCalls.hostError: host/abort#hostError
 clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
-clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
@@ -1555,7 +1550,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default
@@ -1827,7 +1821,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default

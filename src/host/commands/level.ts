@@ -66,6 +66,13 @@ export function hostMapF(ctx: CmdExecutionContext) {
     name = name.substring(0, bsp);
   }
 
+  // web-only: a client's local server is its Worker (a dedicated server
+  // spawns here)
+  if (hostDedicated() === false && localServerLink() === null) {
+    conPrintf("map: no local server (its Worker isn't running)\n");
+    return;
+  }
+
   const filename = "maps/" + name + ".bsp";
 
   // If the map file isn't loaded yet, fetch it on demand

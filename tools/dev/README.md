@@ -34,9 +34,8 @@ runs with the runner's permissions: read, write, the data folder's variables and
 The server runs in a Worker, in the agent's entry with the dev functions added
 (`apps/headless/dev/server_worker_entry.ts`): `eval` runs beside the client and
 `serverEval` beside the server, and `dev` calls go where their state is.
-`open({ serverWorker: false })` keeps the server in the client's thread, where
-both evals see it. The same script runs in a browser, on either renderer (a
-`ref` from before the dev entry runs its server on the page):
+The same script runs in a browser, on either renderer (a `ref` from before the
+dev entry runs its server on the page):
 
 ```bash
 deno task dev-run --backend browser --renderer webgl "$TMPDIR/hub.js"
@@ -69,7 +68,6 @@ line.
 | `--renderer` | `webgpu` or `webgl`; implies `--browser`                 |
 | `--tics`     | Tics each map runs, 1/72 s each (72)                     |
 | `--timeout`  | Seconds a call may take (120), for very large maps       |
-| `--page-server` | `open`'s `serverWorker: false`                        |
 
 The map list is the engine's, with its small maps and without id's `b_` item
 models; with `--game` it leaves out the maps only id1's paks have. A headless
@@ -228,8 +226,8 @@ the fields it wrote, read back, with the edict's `linked` and `alpha`;
 source, so it takes no closures: write
 it as an arrow or a `function`, and pass values as `arg`. `load(path)` imports
 an engine module by its path from the repository root, giving the running
-instances of its side; with the server in a Worker, `eval` refuses
-`src/server/`. Log kinds are `console`, `warn` and `error` (`console.error`,
+instances of its side: `eval` refuses `src/server/`, which only the Worker
+runs. Log kinds are `console`, `warn` and `error` (`console.error`,
 `trace`, a failed `assert` and uncaught errors). The browser adds `gpu` (WebGPU
 validation errors and warnings) and `http` (failed requests, which include
 probes that find nothing, such as the pak after the last one). It logs the
@@ -401,9 +399,7 @@ deno task dev-compare --ref origin/dev "$TMPDIR/capture.js"
 `compare.ts` runs one capture script on a commit and on the working tree, in
 browsers, on both renderers (`--renderer webgl` for one), and reports each shot.
 The commit is exported to a temporary folder (`checkout.js`) and served from
-there; no worktree is added and no baseline image is kept. A commit from before
-the dev Worker entry runs its server on the page: give `open`
-`serverWorker: false` to compare like with like. The script's default export gets
+there; no worktree is added and no baseline image is kept. The script's default export gets
 `{ open, side, renderer }`:
 
 ```js

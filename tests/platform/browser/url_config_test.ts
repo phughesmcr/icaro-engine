@@ -165,21 +165,6 @@ Deno.test("URLCfg_Parse: ?agent=, ?map= and ?skill=", () => {
   assertJson(bad.messages.length, 2, "agent and map messages");
 });
 
-Deno.test("URLCfg_Parse: ?serverworker= is 0, 1 or ignored", () => {
-  assertJson(urlCfgParse("").serverWorker, null, "absent");
-  assertJson(urlCfgParse("?serverworker=1").serverWorker, true, "1");
-  assertJson(urlCfgParse("?serverworker=0").serverWorker, false, "0");
-  const bad = urlCfgParse("?serverworker=yes");
-  assertJson(bad.serverWorker, null, "bad");
-  assertJson(bad.messages.length, 1, "bad message");
-  assertJson(urlCfgArgv(urlCfgParse("?serverworker=1")), [], "no argv");
-  assertJson(
-    urlCfgGameSwitchSearch("?serverworker=0", null, []),
-    "?base=id1&serverworker=0",
-    "a game switch keeps it",
-  );
-});
-
 Deno.test("URLCfg_PixelRatio and URLCfg_RenderScale", () => {
   const p = (s) => urlCfgPixelRatio(new URLSearchParams(s));
   const r = (s) => urlCfgRenderScale(new URLSearchParams(s));
