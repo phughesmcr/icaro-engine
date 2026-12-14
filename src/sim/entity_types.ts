@@ -266,6 +266,12 @@ export class Entity {
   _lerphdr: AliasHdr | null = null;
   /** `cl_entities` index, set by `CL_EnsureEntities` (C: `ent - cl_entities`). */
   declare _entityIndex?: number;
+  /**
+   * The renderer's cache id, from 1, given the first time the entity is
+   * drawn in a map; 0 until then. render/frontend/instances.ts assigns and
+   * zeroes it (port-only).
+   */
+  renderKey = 0;
 
   /** Allocates the ten vec3 fields over one shared `ArrayBuffer`. */
   constructor() {
