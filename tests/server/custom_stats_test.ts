@@ -29,7 +29,6 @@ import {
   ev_vector,
 } from "../../src/vm/opcodes.ts";
 import { sv, svCustomstats, svs } from "../../src/host/server_defs.ts";
-import { serverContext } from "../../src/host/services.ts";
 import {
   MAX_CL_STATS,
   STAT_ITEMS,
@@ -46,6 +45,7 @@ import {
 } from "../../src/net/msg_io.ts";
 import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
 import { Base_ReadSources } from "../../content/base/gen/sources.js";
+import { progsDeps } from "../../src/vm/progs.ts";
 
 const BASE_DIR = fileURLToPath(new URL("../../content/base", import.meta.url));
 const ev_ext_integer = 8;
@@ -261,9 +261,9 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
   const ofs = field("enemy");
   const ints = sv.edicts[1]._intView;
   const oldEnemy = ints[ofs];
-  const oldHostError = serverContext.hostError;
+  const oldHostError = progsDeps.hostError;
   const errors = [];
-  serverContext.hostError = (message) => {
+  progsDeps.hostError = (message) => {
     errors.push(message);
     throw new Error(message);
   };
@@ -275,7 +275,7 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
   } catch (_) {
     // the frame ends with the hostError
   } finally {
-    serverContext.hostError = oldHostError;
+    progsDeps.hostError = oldHostError;
     ints[ofs] = oldEnemy;
     svCustomstats.length = 0;
   }

@@ -65,6 +65,7 @@ import {
   svServerStatic,
 } from "../../src/host/services.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
+import { progsDeps } from "../../src/vm/progs.ts";
 
 const printed = [];
 common.conSetPrintFunctions(
@@ -173,11 +174,11 @@ function results(progs) {
  */
 function withTwoVMs(body, options = {}) {
   const savedSv = serverContext.sv;
-  const savedError = serverContext.hostError;
+  const savedError = progsDeps.hostError;
   const savedCrc = prProfile.headerCrc;
   const errors = [];
 
-  serverContext.hostError = (message) => {
+  progsDeps.hostError = (message) => {
     errors.push(message);
     throw new Error(message);
   };
@@ -211,7 +212,7 @@ function withTwoVMs(body, options = {}) {
     prSwitchQCVM(null);
     prClearProgs(clQcvm);
     serverContext.sv = savedSv;
-    serverContext.hostError = savedError;
+    progsDeps.hostError = savedError;
     prProfile.headerCrc = savedCrc;
   }
 }

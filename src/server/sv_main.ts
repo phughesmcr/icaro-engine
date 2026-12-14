@@ -310,6 +310,22 @@ import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
 import type { NetSocket } from "../net/socket.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
+import { progsDeps } from "../vm/progs.ts";
+
+/** What spawning a server calls in host_frame.ts, which imports this module. */
+export interface SvMainDeps {
+  /** host.c: frees the map's memory before a new one loads */
+  hostClearMemory(): void;
+}
+
+export const svMainDeps: SvMainDeps = {
+  hostClearMemory: () => sysError("Host_ClearMemory: not registered"),
+};
+
+/** Fills svMainDeps; the wiring calls it (src/wire/server.ts). */
+export function svMainInstall(deps: SvMainDeps): void {
+  Object.assign(svMainDeps, deps);
+}
 
 // Module-level state
 
@@ -434,12 +450,6 @@ export const svDebugServerHooks: DebugServerHooks = {
   getSvPlayer: () => hostState.svPlayer,
   svFatPVS,
 };
-
-// edict.ts edLoadFromFile reserves signon space through serverContext
-serverContext.svReserveSignonSpace = svReserveSignonSpace;
-
-// player.ts svRunClients drops a client through serverContext
-serverContext.svDropClient = svDropClient;
 
 // CLIENT SPAWNING
 
@@ -2890,7 +2900,7 @@ export const SIGNON_SIZE = 31500;
 /** @see QuakeSpasm Quake/sv_main.c SV_AddSignonBuffer */
 function svAddSignonBuffer() {
   if (sv.numSignonBuffers >= MAX_SIGNON_BUFFERS) {
-    serverContext.hostError("SV_AddSignonBuffer overflow\n");
+    progsDeps.hostError("SV_AddSignonBuffer overflow\n");
   }
 
   const sb = new SizeBuf();
@@ -3010,7 +3020,7 @@ export function svSpawnServer(server: string): void {
   cvarSetValue("skill", serverContext.currentSkill);
 
   // set up the new server
-  serverContext.hostClearMemory();
+  svMainDeps.hostClearMemory();
 
   // clear the server struct
   svClearServer();
@@ -3105,7 +3115,7 @@ export function svSpawnServer(server: string): void {
   // modelPrecache and localmodels on a map with MAX_MODELS or more
   // submodels. A hostError instead (deliberate deviation).
   if (sv.worldmodel.numsubmodels > MAX_MODELS - 1) {
-    serverContext.hostError(
+    progsDeps.hostError(
       "SV_SpawnServer: too many submodels (%d, max = %d)",
       sv.worldmodel.numsubmodels,
       MAX_MODELS - 1,

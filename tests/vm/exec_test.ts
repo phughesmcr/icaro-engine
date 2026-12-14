@@ -72,14 +72,15 @@ import {
 } from "../../src/vm/pointer.ts";
 import { prThreadsRun } from "../../src/vm/thread.ts";
 import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
+import { progsDeps } from "../../src/vm/progs.ts";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
   let actualMessage = null;
   let caught = null;
 
-  const oldHostError = serverContext.hostError;
-  serverContext.hostError = (message) => {
+  const oldHostError = progsDeps.hostError;
+  progsDeps.hostError = (message) => {
     actualMessage = message;
     throw sentinel;
   };
@@ -89,7 +90,7 @@ function expectHostError(action, expectedMessage) {
   } catch (error) {
     caught = error;
   } finally {
-    serverContext.hostError = oldHostError;
+    progsDeps.hostError = oldHostError;
   }
 
   if (caught !== sentinel) {
@@ -396,8 +397,8 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     const sentinel = new Error("Host_Error sentinel");
     let hostMessage = null;
     let caught = null;
-    const oldHostError = serverContext.hostError;
-    serverContext.hostError = (message) => {
+    const oldHostError = progsDeps.hostError;
+    progsDeps.hostError = (message) => {
       hostMessage = message;
       throw sentinel;
     };
@@ -407,7 +408,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     } catch (error) {
       caught = error;
     } finally {
-      serverContext.hostError = oldHostError;
+      progsDeps.hostError = oldHostError;
     }
 
     if (caught !== sentinel) {

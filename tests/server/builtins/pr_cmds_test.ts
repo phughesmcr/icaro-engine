@@ -75,6 +75,7 @@ import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
 import { pfFormat51f } from "../../../src/vm/value_print.ts";
 import "../../../src/server/sv_phys.ts";
 import "../../../src/server/host_frame.ts";
+import { progsDeps } from "../../../src/vm/progs.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -103,6 +104,7 @@ const { COM_LAZY_PAK_SIZE } = await import(
 );
 const { ss_loading } = await import("../../../src/host/server_defs.ts");
 await import("../../support/model_bind.ts");
+await import("../../support/server_calls.ts");
 
 function configureTarget(ent, origin, team) {
   ent.v.origin.set(origin);
@@ -997,8 +999,8 @@ Deno.test("ftos and vtos results survive later temp strings until the ring wraps
 Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel", () => {
   const restore = setupGlobals({});
   const errors = [];
-  const oldHostError = serverContext.hostError;
-  serverContext.hostError = (message) => {
+  const oldHostError = progsDeps.hostError;
+  progsDeps.hostError = (message) => {
     errors.push(message);
     throw new Error("Host_Error: " + message);
   };
@@ -1034,7 +1036,7 @@ Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel",
       assertEqual(errors.at(-1), expected, "message");
     }
   } finally {
-    serverContext.hostError = oldHostError;
+    progsDeps.hostError = oldHostError;
     restore();
   }
 });

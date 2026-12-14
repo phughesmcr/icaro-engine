@@ -54,6 +54,7 @@ import { TD_Mount } from "../support/test_data.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { hostTiming } from "../../src/host/host_state.ts";
 await import("../support/model_bind.ts");
+await import("../support/server_calls.ts");
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 

@@ -29,6 +29,7 @@ import {
   MSG_COORD_INT32_8,
   msgState,
 } from "../../../src/net/msg_state.ts";
+import { progsDeps } from "../../../src/vm/progs.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/world_surfaces.ts");
@@ -179,6 +180,7 @@ const { svReadClientMessage } = await import(
 );
 const { SV_TestState } = await import("../../support/sv_test_state.ts");
 const sprintf_ns = await import("../../../src/console/sprintf.ts");
+await import("../../support/server_calls.ts");
 
 const printed = [];
 print.conSetPrintFunctions(
@@ -1298,8 +1300,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     s.maxEdicts = s.numEdicts;
     assertEqual(edAlloc(), last, "the freed edict is reused first");
     let error = null;
-    const oldHostError = serverContext.hostError;
-    serverContext.hostError = (m) => {
+    const oldHostError = progsDeps.hostError;
+    progsDeps.hostError = (m) => {
       throw new Error(m);
     };
     try {
@@ -1307,7 +1309,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     } catch (e) {
       error = e;
     } finally {
-      serverContext.hostError = oldHostError;
+      progsDeps.hostError = oldHostError;
     }
 
     if (

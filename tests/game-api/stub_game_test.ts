@@ -70,6 +70,7 @@ import { hostTiming } from "../../src/host/host_state.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { TD_MountBase } from "../support/test_data.ts";
 await import("../support/model_bind.ts");
+await import("../support/server_calls.ts");
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const SELF = "tests/game-api/stub_game_test.ts";

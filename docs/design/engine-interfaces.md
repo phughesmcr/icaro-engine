@@ -865,7 +865,8 @@ What changed from the first sketch:
   layout (`EntVars`, `GlobalVars`) is the engine's ABI, which every Quake
   mod shares, so it isn't the game's: the VM builds them itself, from
   `src/vm/progdefs.ts`. `unlinkEdict` and `reserveSignonSpace` became the
-  `svUnlinkEdict` and `svReserveSignonSpace` members of `services.ts`.
+  `svUnlinkEdict` and `svReserveSignonSpace` members of `services.ts` (since
+  stage 2, of `edictDeps` in `src/vm/edict.ts`).
 - **`GameConstants` is gone.** The stats layout (`MAX_CL_STATS`, `STAT_*`) is
   core protocol (`engine_defs.ts`). The item bits stay in the game, behind
   `GameClient.hidesViewModel` and `powerupCshift`, and behind `give`, which the

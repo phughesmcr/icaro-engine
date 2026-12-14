@@ -181,7 +181,7 @@ import {
   svQcvm,
 } from "../../vm/progs_state.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
-import { serverContext, svServer } from "../../host/services.ts";
+import { svServer } from "../../host/services.ts";
 import {
   MAX_BUILTINS,
   pfAcos,
@@ -2329,7 +2329,3 @@ export function prInitBuiltins(): void {
   qcvm.prBuiltins = prBuiltinTable;
   qcvm.prNumbuiltins = MAX_BUILTINS;
 }
-
-// monster_move.ts svStepDirection calls the changeyaw builtin, as sv_move.c does
-serverContext.pfChangeyaw = pfChangeyaw;
-serverContext.pfSpawnFallback = pfSpawnFallback;

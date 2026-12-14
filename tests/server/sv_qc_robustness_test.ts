@@ -40,10 +40,12 @@ import {
 } from "../../src/server/world.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { svStartSound } from "../../src/server/messages.ts";
+import { progsDeps } from "../../src/vm/progs.ts";
 
 const { Room_RunFrame } = await import(
   "../../apps/room-server/game_server.ts"
 );
+await import("../support/server_calls.ts");
 
 const PF_OBJERROR = 11;
 
@@ -129,8 +131,8 @@ function setupGlobals() {
 function hostErrorOf(action) {
   const sentinel = new Error("Host_Error sentinel");
   let message = null;
-  const old = serverContext.hostError;
-  serverContext.hostError = (m) => {
+  const old = progsDeps.hostError;
+  progsDeps.hostError = (m) => {
     message = m;
     throw sentinel;
   };
@@ -142,7 +144,7 @@ function hostErrorOf(action) {
       throw e;
     }
   } finally {
-    serverContext.hostError = old;
+    progsDeps.hostError = old;
   }
 
   return message;

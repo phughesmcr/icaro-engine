@@ -9,7 +9,7 @@ import {
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
 import { comInit } from "../host/engine_init.ts";
-import { comSetHostError, szClear } from "../net/sizebuf.ts";
+import { szClear } from "../net/sizebuf.ts";
 import {
   conDPrintf,
   conPrintf,
@@ -1262,17 +1262,6 @@ export function hostError(error: string, ...args: unknown[]): never {
   // Throw to unwind the call stack back to Host_Frame (like C's longjmp)
   throw new HostError("Host_Error: " + message);
 }
-
-// sizebuf.ts can't import this module, so szGetSpace reaches hostError
-// through this hook. Installed at load so the room server, which doesn't run
-// hostInit, has it too.
-comSetHostError(hostError);
-
-// The host services the server modules call up into (server/server_context.ts)
-serverContext.hostError = hostError;
-serverContext.hostClearMemory = hostClearMemory;
-serverContext.hostShutdown = hostShutdown;
-serverContext.hostShutdownServer = hostShutdownServer;
 
 /**
  * End the current game

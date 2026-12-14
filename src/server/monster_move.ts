@@ -17,7 +17,7 @@ import {
 } from "../host/server_defs.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { YAW } from "../sim/engine_defs.ts";
-import { sysRandom } from "../platform/sys.ts";
+import { sysError, sysRandom } from "../platform/sys.ts";
 import { svLinkEdict, svPointContents } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, svMoveInto, Trace } from "./world.ts";
 import {
@@ -27,9 +27,23 @@ import {
   prProgToEdict,
   prSetGlobalFloat,
 } from "../vm/progs.ts";
-import { serverContext } from "../host/services.ts";
 import type { Edict } from "../vm/progs.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
+
+/** What monster movement calls in the builtins, which import this module. */
+export interface MonsterMoveDeps {
+  /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
+  pfChangeyaw(): void;
+}
+
+export const monsterMoveDeps: MonsterMoveDeps = {
+  pfChangeyaw: () => sysError("PF_changeyaw: not registered"),
+};
+
+/** Fills monsterMoveDeps; the wiring calls it (src/wire/server.ts). */
+export function monsterMoveInstall(deps: MonsterMoveDeps): void {
+  Object.assign(monsterMoveDeps, deps);
+}
 
 const STEPSIZE = 18;
 
@@ -328,7 +342,7 @@ export function svStepDirection(ent: Edict, yaw: number, dist: number) {
   const oldorigin = _stepdirOldorigin;
 
   ent.v.ideal_yaw = yaw;
-  serverContext.pfChangeyaw(); // pr_cmds.ts
+  monsterMoveDeps.pfChangeyaw(); // pr_cmds.ts
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;

@@ -65,6 +65,7 @@ TC_BindClientHost({
   clStopPlayback: demo.clStopPlayback,
 });
 const sprintf_ns = await import("../../src/console/sprintf.ts");
+await import("../support/server_calls.ts");
 
 const printed = [];
 
