@@ -575,6 +575,9 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 `GameModule` (`src/game-api/game_module.ts:119`) is the server half.
 `ClientGame` (`game_module.ts:384`) is the client half. A game registers both,
 from compose, never from a module body.
+[Stage 4](stage-4-separate-realms.md)'s PR 12b splits each game into `manifest`
+plus `server` (null on the page), so `module` below becomes those two, and 12b
+decides which side `agent: AgentGame` goes on.
 
 ```ts
 export interface RegisteredGame {
