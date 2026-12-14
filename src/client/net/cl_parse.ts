@@ -2,7 +2,6 @@
 // parse a message received from the server
 
 import {
-  clAddEntityEffects,
   clEntityNum,
   clResetEntEffects,
   clTranslatePlayerSkin,
@@ -74,13 +73,7 @@ import {
 import { sysFloatTime } from "../../platform/sys.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../../platform/sys.ts";
-import { cbufAddServerText, cbufAddText } from "../../console/cmd.ts";
-import {
-  cmdAliasExists,
-  cmdExecuteString,
-  cmdFindCommand,
-} from "../../console/cmd.ts";
-import { cvarFindVar } from "../../console/cvar.ts";
+import { cmdExecuteString } from "../../console/cmd.ts";
 import { srcCommand } from "../../console/cmd_state.ts";
 import {
   B_ALPHA,
@@ -332,14 +325,8 @@ import {
   fteSkipSoundExtras,
   fteSyncItems,
 } from "./fte.ts";
-import {
-  rAddEfrags,
-  rClearLeafEfrags,
-  rRemoveEfrags,
-} from "../../render/frontend/efrags.ts";
+import { rAddEfrags, rClearLeafEfrags } from "../../render/frontend/efrags.ts";
 import { localServer } from "../../host/local_server.ts";
-import { qFloatToInt } from "../../vm/qc_sprintf.ts";
-import { netIsLocalClientSocket } from "../../net/transports.ts";
 import { netSendMessage } from "../../net/driver.ts";
 import {
   netDiagChoked,
@@ -372,6 +359,26 @@ import { hostTiming } from "../../sim/frame_clock.ts";
 import { comArgsState } from "../../console/args_state.ts";
 import { msgState } from "../../net/msg_state.ts";
 import { perfMark, perfMeasure } from "../../platform/perf_marks.ts";
+import { clIcaro } from "./parse/state.ts";
+import {
+  clEffectsFresh,
+  clEntscaleFresh,
+  clLerpfinishFresh,
+  clParseEntEffects,
+  clParseEntScale,
+  clParseLerpFinish,
+  clParseStaticScale,
+  clResetEntScale,
+  clResetLerpFinish,
+  clSetEffectsFresh,
+  clSetEntscaleFresh,
+  clSetLerpfinishFresh,
+  clSetStaticEmitter,
+  clSetStaticScalable,
+  clStaticEmitter,
+  clStaticScalable,
+} from "./parse/entity_ext.ts";
+import { clParseStuffText, clStuffcmdbuf } from "./parse/stufftext.ts";
 
 /** @see WinQuake/cl_parse.c svc_strings */
 export const svcStrings = [
@@ -744,13 +751,13 @@ export function clParseServerInfo(): void {
   clIcaro.csprogsHash = 0;
   clIcaro.csprogsSize = 0;
   clResetEntScale();
-  clEntscaleFresh = false;
-  clStaticScalable = null;
+  clSetEntscaleFresh(false);
+  clSetStaticScalable(null);
   clResetLerpFinish();
-  clLerpfinishFresh = false;
+  clSetLerpfinishFresh(false);
   clResetEntEffects();
-  clEffectsFresh = false;
-  clStaticEmitter = null;
+  clSetEffectsFresh(false);
+  clSetStaticEmitter(null);
   if (i === PROTOCOL_RMQ) {
     // mh - read protocol flags from server so that we know what protocol
     // features to expect
@@ -1093,17 +1100,17 @@ function clParsePacketEntities(delta: boolean) {
   if (clEntscaleFresh === false) {
     clResetEntScale();
   }
-  clEntscaleFresh = false;
+  clSetEntscaleFresh(false);
   // and ICARO_EXT_LERPFINISH likewise: without it, every interval is 0.1 s
   if (clLerpfinishFresh === false) {
     clResetLerpFinish();
   }
-  clLerpfinishFresh = false;
+  clSetLerpfinishFresh(false);
   // and ICARO_EXT_ENTEFFECTS: without it, no entity has an effect
   if (clEffectsFresh === false) {
     clResetEntEffects();
   }
-  clEffectsFresh = false;
+  clSetEffectsFresh(false);
 
   const seq = clGetServerSequence();
   const eframe = clGetEntityFrame(seq);
@@ -2172,8 +2179,8 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
   ent.effects = ent.baseline.effects;
   ent.alpha = ent.baseline.alpha; //johnfitz -- alpha (Ironwail cl_parse.c)
   ent.scale = ent.baseline.scale; // QuakeSpasm cl_parse.c
-  clStaticScalable = ent; // ICARO_EXT_STATICSCALE may follow
-  clStaticEmitter = ent; // and ICARO_EXT_STATICEFFECTS
+  clSetStaticScalable(ent); // ICARO_EXT_STATICSCALE may follow
+  clSetStaticEmitter(ent); // and ICARO_EXT_STATICEFFECTS
 
   vectorCopy(ent.baseline.origin, ent.origin);
   vectorCopy(ent.baseline.angles, ent.angles);
@@ -2201,248 +2208,6 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
   }
 
   sStaticSound(cl.soundPrecache[soundNum], org, vol, atten);
-}
-
-// clParseStuffText
-//
-// QuakeSpasm/Ironwail: svc_stufftext text is held until a whole line has
-// arrived, then each complete line goes to the command buffer. In id's C the
-// text went straight to Cbuf_AddText, and Cbuf_Execute ran whatever was there,
-// so a command split across two messages ran half-way. Ironwail's "//" and
-// ProQuake handling is not ported: lines go to Cbuf_AddText as in id.
-// The exceptions are Ironwail's "//st", "//sts" and "//v_water"
-// (clTakeServerLines), which only set client state and never reach the command
-// buffer, from any server. Other "//" lines still do, where they are comments.
-//
-// Deviation (web-only): only the player's own local server is trusted. Lines
-// from a remote host or a demo go to cbufAddServerText, which runs only the
-// commands cmd.ts allows and keeps the cvars they change out of the saved
-// config.
-let clStuffcmdbuf = "";
-let clStuffcmdbufLocal = false; // whose text clStuffcmdbuf holds
-
-/**
- * Web-only: whether stuffed text comes from this browser's own server, a
- * single-player game or a room it hosts, both reached over the loopback
- */
-export function clStuffTextIsLocal(): boolean {
-  return cls.demoplayback === false && localServer().active === true &&
-    netIsLocalClientSocket(cls.netcon) === true;
-}
-
-/** @see Ironwail Quake/cl_parse.c CL_ParseStuffText */
-export function clParseStuffText(msg: string): void {
-  // a fragment never completes a line from another source
-  const local = clStuffTextIsLocal();
-  if (local !== clStuffcmdbufLocal) {
-    clStuffcmdbuf = "";
-    clStuffcmdbufLocal = local;
-  }
-
-  // q_strlcat into the 1024-byte cl.stuffcmdbuf truncates the same way
-  clStuffcmdbuf = (clStuffcmdbuf + msg).substring(0, 1023);
-  const end = clStuffcmdbuf.lastIndexOf("\n");
-  if (end === -1) {
-    return;
-  }
-
-  let text = clStuffcmdbuf.substring(0, end + 1);
-  clStuffcmdbuf = clStuffcmdbuf.substring(end + 1);
-  if (text.includes("//")) {
-    text = clTakeServerLines(text);
-    if (text.length === 0) {
-      return;
-    }
-  }
-
-  const csqc = clState.csqcParseStuffCmd;
-  if (csqc === null) {
-    clAddStuffedText(text, local);
-    return;
-  }
-
-  // QSS runs each line as it is read and gives CSQC the ones nothing answers
-  // to, so a line is queued before the next goes to the program, in order
-  let queued = "";
-  let pos = 0;
-  while (pos < text.length) {
-    const end = text.indexOf("\n", pos) + 1;
-    const line = text.substring(pos, end);
-    pos = end;
-    if (clStuffLineIsKnown(line) === true) {
-      queued += line;
-      continue;
-    }
-    if (queued !== "") {
-      clAddStuffedText(queued, local);
-      queued = "";
-    }
-    if (csqc(line) === false) queued = line;
-  }
-  if (queued !== "") clAddStuffedText(queued, local);
-}
-
-function clAddStuffedText(text: string, local: boolean): void {
-  if (local === true) {
-    cbufAddText(text);
-  } else {
-    cbufAddServerText(text);
-  }
-}
-
-/**
- * Whether a stuffed line starts with a command, cvar or alias, as QSS's
- * Cmd_ExecuteString finds one ("//" lines are tried without the slashes).
- * Not in C: the line isn't run here, the command buffer does.
- * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStuffText
- */
-function clStuffLineIsKnown(line: string): boolean {
-  let start = 0;
-  while (start < line.length && line.charCodeAt(start) <= 32) start++;
-  if (line.startsWith("//", start)) start += 2;
-  let end = start;
-  while (end < line.length && line.charCodeAt(end) > 32 && line[end] !== ";") {
-    end++;
-  }
-  const name = line.substring(start, end);
-  if (name === "") return true; // nothing to run: not the program's either
-  return cmdFindCommand(name) !== null || cmdAliasExists(name) ||
-    cvarFindVar(name) !== null;
-}
-
-// clReadStatToken's token, and where it stopped
-let clStatToken = "";
-let clStatPos = 0;
-
-/**
- * Reads the next token of a "//st" line from clStatPos into clStatToken,
- * and returns false at the end of the line. A quoted token may hold newlines,
- * as Ironwail's COM_Parse reads it. Deviation: Ironwail goes on to treat the
- * lines inside it as further stuffed lines; here they are only the string's.
- */
-function clReadStatToken(text: string): boolean {
-  let pos = clStatPos;
-  while (
-    pos < text.length && text[pos] !== "\n" && text.charCodeAt(pos) <= 32
-  ) {
-    pos++;
-  }
-  if (
-    pos >= text.length || text[pos] === "\n" || text.startsWith("//", pos)
-  ) {
-    clStatPos = pos;
-    return false;
-  }
-
-  if (text[pos] === '"') {
-    let close = text.indexOf('"', pos + 1);
-    let after = close + 1;
-    if (close === -1) { // unterminated: the string ends with its line
-      close = text.indexOf("\n", pos + 1);
-      if (close === -1) close = text.length;
-      after = close;
-    }
-    clStatToken = text.substring(pos + 1, close);
-    clStatPos = after;
-    return true;
-  }
-
-  const start = pos;
-  while (pos < text.length && text.charCodeAt(pos) > 32) {
-    pos++;
-  }
-  clStatToken = text.substring(start, pos);
-  clStatPos = pos;
-  return true;
-}
-
-/** C's atof, for what "%i" and "%g" write: exponents, inf and nan included */
-function clStatValue(token: string): number {
-  const value = parseFloat(token);
-  if (!Number.isNaN(value)) return value;
-  const lower = token.toLowerCase();
-  if (lower.includes("nan")) return NaN;
-  if (lower.startsWith("inf") || lower.startsWith("+inf")) return Infinity;
-  if (lower.startsWith("-inf")) return -Infinity;
-  return 0;
-}
-
-/**
- * Ironwail cl_main.c CL_SetStat_f ("st") and CL_SetStatString_f ("sts"):
- * pairs of a stat number and its value, the rest of the line.
- */
-function clSetStatLine(text: string, isString: boolean): void {
-  while (clReadStatToken(text)) {
-    const num = clStatToken;
-    if (!clReadStatToken(text)) return; // a number without a value
-    const stnum = parseInt(num, 10) || 0; // atoi
-    // Ironwail Host_Errors here too
-    if (stnum < 0 || stnum >= MAX_CL_STATS) {
-      clientHostCalls.hostError(
-        (isString ? "CL_SetStatString_f" : "CL_SetStat_f") + ": stnum(" +
-          stnum + ") >= MAX_CL_STATS",
-      );
-    }
-    if (isString) {
-      cl.statss[stnum] = clStatToken;
-    } else {
-      const value = clStatValue(clStatToken);
-      cl.statsf[stnum] = value;
-      cl.stats[stnum] = qFloatToInt(value);
-    }
-  }
-}
-
-/**
- * Ironwail cl_main.c V_Water_f, the argument of "//v_water": forces the
- * underwater sound filter on (nonzero) or off. Without one, nothing changes.
- */
-function clSetWaterLine(text: string): void {
-  if (clReadStatToken(text)) {
-    cl.forceunderwater = (parseInt(clStatToken, 10) || 0) !== 0; // atoi
-  }
-}
-
-/**
- * Applies the "//st", "//sts" and "//v_water" lines of whole lines of stuffed
- * text and returns the rest, in order. Ironwail runs them as server commands
- * (Cmd_ExecuteString with src_server), so a ";" doesn't end one.
- */
-function clTakeServerLines(text: string): string {
-  let rest = "";
-  let pos = 0;
-  while (pos < text.length) {
-    let end = text.indexOf("\n", pos);
-    if (end === -1) end = text.length;
-
-    if (text.startsWith("//", pos)) {
-      clStatPos = pos + 2;
-      if (clReadStatToken(text)) {
-        const name = clStatToken.toLowerCase();
-        if (name === "st" || name === "sts") {
-          clSetStatLine(text, name === "sts");
-          // a quoted string may have run past this line's end
-          end = text.indexOf("\n", clStatPos);
-          pos = end === -1 ? text.length : end + 1;
-          continue;
-        }
-        if (name === "v_water") {
-          clSetWaterLine(text);
-          pos = end + 1;
-          continue;
-        }
-      }
-    }
-
-    rest += text.substring(pos, end + 1);
-    pos = end + 1;
-  }
-  return rest;
-}
-
-// Ironwail clears cl.stuffcmdbuf with the rest of client_state_t
-export function clClearStuffText(): void {
-  clStuffcmdbuf = "";
 }
 
 // The svc handlers. clParseServerMessage looks each command byte up in the
@@ -2929,131 +2694,6 @@ function clParseSvcIcaroExt(_cmd: number) {
   while (msgState.msgReadCount < end) {
     msgReadByte();
   }
-}
-
-// Entity scale under PROTOCOL_ICARO (ICARO_EXT_ENTSCALE in protocol.ts): the
-// ENTSCALE_* byte of each entity number for the latest datagram. Entities
-// not in clEntscaleNums have ENTSCALE_DEFAULT; the list lets a reset touch
-// only the entries a datagram set. clRelinkEntities copies them to
-// clEntities (cl_main.ts).
-const clEntscale = new Uint8Array(MAX_EDICTS).fill(ENTSCALE_DEFAULT);
-const clEntscaleNums = new Uint16Array(MAX_EDICTS);
-let clEntscaleCount = 0;
-let clEntscaleFresh = false; // set by ICARO_EXT_ENTSCALE until the packet entities
-// The static entity ICARO_EXT_STATICSCALE applies to: the last one parsed
-let clStaticScalable: Entity | null = null;
-
-/** The ENTSCALE_* byte for an entity number under PROTOCOL_ICARO */
-export function clEntityScale(num: number): number {
-  return num < MAX_EDICTS ? clEntscale[num] : ENTSCALE_DEFAULT;
-}
-
-function clResetEntScale() {
-  for (let i = 0; i < clEntscaleCount; i++) {
-    clEntscale[clEntscaleNums[i]] = ENTSCALE_DEFAULT;
-  }
-  clEntscaleCount = 0;
-}
-
-/** ICARO_EXT_ENTSCALE: [short entnum] [byte scale] pairs, the whole state */
-function clParseEntScale(length: number) {
-  clResetEntScale();
-  const count = (length / 3) | 0;
-  for (let i = 0; i < count; i++) {
-    const num = msgReadShort() & PE_ENT_MASK;
-    const scale = msgReadByte();
-    if (num >= MAX_EDICTS) {
-      continue;
-    }
-    if (clEntscale[num] === ENTSCALE_DEFAULT) {
-      clEntscaleNums[clEntscaleCount++] = num;
-    }
-    clEntscale[num] = scale;
-  }
-  clEntscaleFresh = true;
-}
-
-// Think intervals under PROTOCOL_ICARO (ICARO_EXT_LERPFINISH in
-// protocol.ts): U_LERPFINISH's byte per entity number for the latest datagram,
-// 0 for none, and that datagram's time. clRelinkEntities sets lerpfinish and
-// LERP_FINISH from them (cl_main.ts).
-const clLerpfinish = new Uint8Array(MAX_EDICTS);
-const clLerpfinishNums = new Uint16Array(MAX_EDICTS);
-let clLerpfinishCount = 0;
-let clLerpfinishMsgtime = 0;
-let clLerpfinishFresh = false; // set by the message until the packet entities
-
-/**
- * The lerpfinish time of an entity number under PROTOCOL_ICARO, as QuakeSpasm
- * cl_parse.c CL_ParseUpdate computes it from U_LERPFINISH, or 0 for none
- */
-export function clEntityLerpFinish(num: number): number {
-  if (num >= MAX_EDICTS || clLerpfinish[num] === 0) {
-    return 0;
-  }
-  return clLerpfinishMsgtime + clLerpfinish[num] / 255;
-}
-
-function clResetLerpFinish() {
-  for (let i = 0; i < clLerpfinishCount; i++) {
-    clLerpfinish[clLerpfinishNums[i]] = 0;
-  }
-  clLerpfinishCount = 0;
-}
-
-/** ICARO_EXT_LERPFINISH: [short entnum] [byte time] pairs, the whole state */
-function clParseLerpFinish(length: number) {
-  clResetLerpFinish();
-  clLerpfinishMsgtime = cl.mtime[0]; // svc_time comes first
-  const count = (length / 3) | 0;
-  for (let i = 0; i < count; i++) {
-    const num = msgReadShort() & PE_ENT_MASK;
-    const time = msgReadByte();
-    if (num >= MAX_EDICTS) {
-      continue;
-    }
-    if (clLerpfinish[num] === 0) {
-      clLerpfinishNums[clLerpfinishCount++] = num;
-    }
-    clLerpfinish[num] = time;
-  }
-  clLerpfinishFresh = true;
-}
-
-// Particle effects under PROTOCOL_ICARO (ICARO_EXT_ENTEFFECTS): each entity
-// number's trail and emit effect for the latest datagram, kept as entity scale
-// is. clLinkPacketEntities draws them (cl_main.ts).
-let clEffectsFresh = false; // set by the message until the packet entities
-let clStaticEmitter: Entity | null = null;
-
-/** ICARO_EXT_ENTEFFECTS: [short entnum] [short trail] [short emit], all */
-function clParseEntEffects(length: number) {
-  clResetEntEffects();
-  const count = (length / 6) | 0;
-  for (let i = 0; i < count; i++) {
-    const num = msgReadShort() & PE_ENT_MASK;
-    const trail = msgReadShort() & 0x3fff;
-    const emit = msgReadShort() & 0x3fff;
-    if (num >= MAX_EDICTS) {
-      continue;
-    }
-    clAddEntityEffects(num, trail, emit);
-  }
-  clEffectsFresh = true;
-}
-
-/**
- * ICARO_EXT_STATICSCALE: the scale of the static entity just parsed
- * (QuakeSpasm's B_SCALE in svc_spawnstatic2). CL_ParseStatic linked it into
- * the world at the default scale, so it is linked again at its own size.
- */
-function clParseStaticScale() {
-  const ent = clStaticScalable!; // clParseSvcIcaroExt checked it
-  clStaticScalable = null;
-  ent.baseline.scale = msgReadByte();
-  ent.scale = ent.baseline.scale;
-  rRemoveEfrags(ent);
-  rAddEfrags(ent);
 }
 
 // used by the 2021 re-release (Ironwail cl_parse.c). Ironwail hands the id
@@ -3598,26 +3238,6 @@ function clFindReader(protocol: number): ClReader | null {
 let clHandlers: SvcHandler[] = clReaderIcaro.handlers;
 // Ironwail's cl.protocolflags (client.ts has no field for it)
 let clProtocolflags = 0;
-
-/**
- * What the last PROTOCOL_ICARO hello declared (protocol.ts): the game profile
- * and the required and optional capability words (unsigned, word 0 first).
- * Meaningful while cl.protocol is PROTOCOL_ICARO.
- */
-export const clIcaro: {
-  game: string;
-  required: number[];
-  optional: number[];
-  /** the server's csprogs.dat: `comBlockChecksum` and size, 0 and 0 for none */
-  csprogsHash: number;
-  csprogsSize: number;
-} = {
-  game: "", // the installed game's (gameClientState.protocolId) once read
-  required: [],
-  optional: [],
-  csprogsHash: 0,
-  csprogsSize: 0,
-};
 
 /**
  * Selects the reader for `protocol` with the protocol flags `flags`, and sets

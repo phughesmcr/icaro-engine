@@ -62,13 +62,12 @@ import {
 } from "./net/demo.ts";
 import {
   clCancelMapWait,
-  clClearStuffText,
-  clEntityLerpFinish,
-  clEntityScale,
   clMapPending,
   clMapWait,
   clParseServerMessage,
 } from "./net/cl_parse.ts";
+import { clEntityLerpFinish, clEntityScale } from "./net/parse/entity_ext.ts";
+import { clClearStuffText } from "./net/parse/stufftext.ts";
 import {
   Beam,
   cl,
@@ -962,7 +961,7 @@ const _peUv = new Float32Array(3);
 /**
  * QuakeSpasm cl_parse.c CL_ParseUpdate's U_LERPFINISH branch, for the
  * entities PROTOCOL_ICARO links from packet entities and playerinfo
- * (ICARO_EXT_LERPFINISH, cl_parse.ts). The 15, 666 and 999 paths set the
+ * (ICARO_EXT_LERPFINISH, entity_ext.ts). The 15, 666 and 999 paths set the
  * flag as they parse, so only these two callers may clear it.
  */
 function clSetLerpFinish(ent: Entity, num: number): void {
@@ -1130,7 +1129,7 @@ function clLinkPacketEntities(frac: number): void {
     ent.skinnum = s1.skin;
     ent.effects = s1.effects;
     ent.alpha = s1.alpha; //johnfitz -- alpha
-    ent.scale = clEntityScale(s1.number); // ICARO_EXT_ENTSCALE (cl_parse.ts)
+    ent.scale = clEntityScale(s1.number); // ICARO_EXT_ENTSCALE (entity_ext.ts)
     clSetLerpFinish(ent, s1.number);
 
     // set colormap
@@ -1479,7 +1478,7 @@ function clLinkPlayers(frac: number): void {
     ent.frame = pplayer.frame;
     ent.effects = pplayer.effects;
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
-    ent.scale = clEntityScale(j + 1); // ICARO_EXT_ENTSCALE (cl_parse.ts)
+    ent.scale = clEntityScale(j + 1); // ICARO_EXT_ENTSCALE (entity_ext.ts)
     clSetLerpFinish(ent, j + 1);
 
     // QW cl_ents.c: ent->colormap = info->translations

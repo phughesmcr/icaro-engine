@@ -10,14 +10,16 @@ import { withSound } from "../../support/fake_audio.ts";
 await import("../../../src/render/world_surfaces.ts");
 const {
   clCancelMapWait,
-  clClearStuffText,
   clMapPending,
   clMapWait,
   clParseServerMessage,
   clParseStaticSound,
-  clIcaro,
   clSetProtocol,
 } = await import("../../../src/client/net/cl_parse.ts");
+const { clIcaro } = await import("../../../src/client/net/parse/state.ts");
+const { clClearStuffText } = await import(
+  "../../../src/client/net/parse/stufftext.ts"
+);
 const { clEntityNum } = await import("../../../src/client/slots.ts");
 const { cl, cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(

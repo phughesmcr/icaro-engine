@@ -665,9 +665,10 @@ async function lerpFinishRoundTrip(
     "../../src/server/entity_send.ts"
   );
   const { SV_TestState } = await import("../support/sv_test_state.ts");
-  const { clParseServerMessage, clSetProtocol, clIcaro } = await import(
+  const { clParseServerMessage, clSetProtocol } = await import(
     "../../src/client/net/cl_parse.ts"
   );
+  const { clIcaro } = await import("../../src/client/net/parse/state.ts");
   const { clState } = await import("../../src/client/client_state.ts");
   const sizebuf = await import("../../src/net/sizebuf.ts");
   const msgIo = await import("../../src/net/msg_io.ts");

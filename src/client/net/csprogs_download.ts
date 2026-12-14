@@ -36,7 +36,7 @@ import { msgReadLong } from "../../net/msg.ts";
 import { msgState } from "../../net/msg_state.ts";
 import { csprogsCachePort } from "../../platform/ports/csprogs_cache_port.ts";
 import { cls } from "../session.ts";
-import { clIcaro } from "./cl_parse.ts";
+import { clIcaro } from "./parse/state.ts";
 
 /**
  * FTEQW's name and default (1; Decision 6 of the design). A user setting: not

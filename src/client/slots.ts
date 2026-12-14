@@ -103,7 +103,7 @@ export function clTranslatePlayerSkin(slot: number): void {
 }
 
 // Particle effects: each entity number's trail and emit effect for the latest
-// datagram, kept as entity scale is. cl_parse.ts fills it from PROTOCOL_ICARO
+// datagram, kept as entity scale is. entity_ext.ts fills it from PROTOCOL_ICARO
 // (ICARO_EXT_ENTEFFECTS), fte.ts from FTE deltas, and clLinkPacketEntities
 // draws them (cl_main.ts).
 const clTrailnum = new Uint16Array(MAX_EDICTS);
