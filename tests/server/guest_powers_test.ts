@@ -11,6 +11,7 @@ import { assert, assertEqual } from "../support/assert.ts";
 import { TD_MountBase } from "../support/test_data.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
+import { FL_GODMODE, MOVETYPE_WALK } from "../../src/sim/edict_constants.ts";
 
 await import("../../src/render/world_surfaces.ts");
 const print = await import("../../src/console/print.ts");
@@ -136,7 +137,7 @@ function reset() {
     c.name = c === hostClient ? "Host" : "Guest"; // svDropClient clears it
     c.privileged = false;
     c.edict.v.flags = 0;
-    c.edict.v.movetype = server.MOVETYPE_WALK;
+    c.edict.v.movetype = MOVETYPE_WALK;
     c.lockedtill = 0;
     c.whensaid.fill(0);
     c.whensaidhead = 0;
@@ -387,7 +388,7 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
     assertEqual(v.flags | 0, 0, "no god or notarget");
     runAs(guestClient, "fly");
     runAs(guestClient, "noclip");
-    assertEqual(v.movetype, server.MOVETYPE_WALK, "no fly or noclip");
+    assertEqual(v.movetype, MOVETYPE_WALK, "no fly or noclip");
     runAs(guestClient, "give 8");
     assertEqual(v.items, items, "no give");
     const x = v.origin[0];
@@ -402,14 +403,14 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
     // the loopback player keeps them
     runAs(hostClient, "god");
     assertEqual(
-      ((hostClient.edict.v.flags | 0) & server.FL_GODMODE) !== 0,
+      ((hostClient.edict.v.flags | 0) & FL_GODMODE) !== 0,
       true,
       "host god",
     );
 
     cvar.cvarSet("sv_guestcheats", "1");
     runAs(guestClient, "god");
-    assertEqual(((v.flags | 0) & server.FL_GODMODE) !== 0, true, "opt-in god");
+    assertEqual(((v.flags | 0) & FL_GODMODE) !== 0, true, "opt-in god");
 
     // id's deathmatch gate still holds with sv_guestcheats 1
     v.flags = 0;

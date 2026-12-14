@@ -33,7 +33,7 @@ import {
   FL_ONGROUND,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
-} from "../../../src/host/server_defs.ts";
+} from "../../../src/sim/edict_constants.ts";
 import {
   ev_float,
   ev_vector,

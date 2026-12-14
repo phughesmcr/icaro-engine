@@ -32,11 +32,11 @@ import { svPhysics } from "../../src/server/sv_phys.ts";
 import {
   coop,
   deathmatch,
-  FL_MONSTER,
   skill,
   sv,
   svs,
 } from "../../src/host/server_defs.ts";
+import { FL_MONSTER } from "../../src/sim/edict_constants.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import {
   sysDoubleTime,

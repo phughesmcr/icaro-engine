@@ -18,15 +18,14 @@ import {
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { ca_connected } from "../../../src/host/client_port.ts";
+import { sv, svs } from "../../../src/host/server_defs.ts";
 import {
   FL_GODMODE,
   FL_NOTARGET,
   MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
-  sv,
-  svs,
-} from "../../../src/host/server_defs.ts";
+} from "../../../src/sim/edict_constants.ts";
 import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
 import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
 import {

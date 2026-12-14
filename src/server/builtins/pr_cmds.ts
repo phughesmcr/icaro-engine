@@ -139,20 +139,22 @@ import {
 } from "../../vm/builtins/files.ts";
 import {
   CustomStat,
-  DAMAGE_AIM,
-  FL_FLY,
-  FL_ONGROUND,
-  FL_SWIM,
-  MOVETYPE_PUSH,
   NUM_PING_TIMES,
-  ss_active,
-  ss_loading,
   svCsqcEntityBuffer,
   svCustomstats,
   svMulticastBuffer,
   svs,
   teamplay,
 } from "../../host/server_defs.ts";
+import {
+  DAMAGE_AIM,
+  FL_FLY,
+  FL_ONGROUND,
+  FL_SWIM,
+  MOVETYPE_PUSH,
+  ss_active,
+  ss_loading,
+} from "../../sim/edict_constants.ts";
 import { modForName, modPointInLeaf } from "../../sim/model/load.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import {

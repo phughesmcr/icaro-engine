@@ -54,6 +54,12 @@ import {
 import { pr_checkextension } from "../../src/vm/pr_builtins.ts";
 import {
   Client,
+  sv,
+  sv as server_sv,
+  svs,
+  svs as server_svs,
+} from "../../src/host/server_defs.ts";
+import {
   FL_ONGROUND,
   FL_WATERJUMP,
   MOVETYPE_BOUNCE,
@@ -64,12 +70,8 @@ import {
   MOVETYPE_PUSH,
   MOVETYPE_TOSS,
   MOVETYPE_WALK,
-  sv,
-  sv as server_sv,
   svMoveType,
-  svs,
-  svs as server_svs,
-} from "../../src/host/server_defs.ts";
+} from "../../src/sim/edict_constants.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";

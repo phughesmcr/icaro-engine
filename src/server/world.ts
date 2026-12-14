@@ -14,7 +14,7 @@ import {
   vectorCopy,
   vectorSubtract,
 } from "../sim/mathlib.ts";
-import { FL_ITEM, FL_MONSTER } from "../host/server_defs.ts";
+import { FL_ITEM, FL_MONSTER } from "../sim/edict_constants.ts";
 import { AREA_NODES, AreaNode, type World } from "../sim/world_state.ts";
 import {
   CONTENTS_CURRENT_0,

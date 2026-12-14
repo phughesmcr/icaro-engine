@@ -3,11 +3,12 @@
 
 import { assert, assertNear } from "../support/assert.ts";
 import { openSocket } from "../support/net_sockets.ts";
+import { Client } from "../../src/host/server_defs.ts";
 import {
-  Client,
+  FL_ONGROUND,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
-} from "../../src/host/server_defs.ts";
+} from "../../src/sim/edict_constants.ts";
 import { Edict } from "../../src/vm/progs.ts";
 import { sv_maxspeed, svPhysicsNoclip } from "../../src/server/sv_phys.ts";
 import {
@@ -853,8 +854,13 @@ async function onStartMap(address, fn) {
       phys.svPhysics();
     }
     const ent = map.client.edict;
-    assert((ent.v.flags & server.FL_ONGROUND) !== 0, "not on the floor");
-    await fn(map.client, map.queue, { ...server, ...user, ...phys });
+    assert((ent.v.flags & FL_ONGROUND) !== 0, "not on the floor");
+    await fn(map.client, map.queue, {
+      ...server,
+      ...await import("../../src/sim/edict_constants.ts"),
+      ...user,
+      ...phys,
+    });
   } finally {
     hostTiming.hostFrametime = frametime;
     map.restore();

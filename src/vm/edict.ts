@@ -101,7 +101,7 @@ import {
   SPAWNFLAG_NOT_EASY,
   SPAWNFLAG_NOT_HARD,
   SPAWNFLAG_NOT_MEDIUM,
-} from "../host/server_defs.ts";
+} from "../sim/edict_constants.ts";
 import { svServer, svServerStatic } from "./progs.ts";
 
 /** What loading and freeing edicts calls up into the server. */

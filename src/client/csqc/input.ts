@@ -44,7 +44,7 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_TOSS,
   MOVETYPE_WALK,
-} from "../../host/server_defs.ts";
+} from "../../sim/edict_constants.ts";
 import { cl } from "../session.ts";
 import {
   clGetFrame,

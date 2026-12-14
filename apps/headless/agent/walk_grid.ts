@@ -63,7 +63,7 @@ import {
   SPAWNFLAG_NOT_EASY,
   SPAWNFLAG_NOT_HARD,
   SPAWNFLAG_NOT_MEDIUM,
-} from "../../../src/host/server_defs.ts";
+} from "../../../src/sim/edict_constants.ts";
 import {
   SURF_DRAWSKY,
   SURF_DRAWTURB,

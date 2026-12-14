@@ -30,6 +30,7 @@ async function setup() {
         ...await import("../../src/server/world.ts"),
         ...await import("../../src/sim/trace.ts"),
         ...await import("../../src/host/server_defs.ts"),
+        ...await import("../../src/sim/edict_constants.ts"),
         ...await import("../../src/sim/engine_defs.ts"),
       };
     })();

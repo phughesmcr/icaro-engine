@@ -1,6 +1,7 @@
 // Origin: Icaro
 // The calls client/ makes up into the host, the server's world, ui/ and fx/,
-// filled with the real functions (docs/design/stage-2-wiring.md, "Back-edges").
+// filled with the real functions (docs/design/stage-2-wiring.md, "Back-edges"),
+// and the client assets sim/'s alias loader reads.
 // wireClient runs it; a test that calls into client/ imports
 // tests/support/client_calls.ts.
 

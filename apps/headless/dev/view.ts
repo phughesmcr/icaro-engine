@@ -30,12 +30,11 @@ import { scrUpdateScreen } from "../../../src/ui/gl_screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostState, hostTiming } from "../../../src/host/host_state.ts";
 import { rRefdef } from "../../../src/render/frontend/refresh.ts";
+import { sv, svs } from "../../../src/host/server_defs.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_NOCLIP,
-  sv,
-  svs,
-} from "../../../src/host/server_defs.ts";
+} from "../../../src/sim/edict_constants.ts";
 import { svLinkEdict, svPointContents } from "../../../src/server/world.ts";
 import { agentLockstep, agentStep } from "../agent/api.ts";
 import { sysSetRandomSeed } from "../../../src/platform/sys.ts";

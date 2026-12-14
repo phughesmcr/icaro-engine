@@ -43,13 +43,13 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
 import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/engine_defs.ts";
+import { sv, svs, teamplay } from "../../../src/host/server_defs.ts";
 import {
+  FL_FLY,
+  FL_ONGROUND,
   MOVETYPE_PUSH,
   ss_active,
-  sv,
-  svs,
-  teamplay,
-} from "../../../src/host/server_defs.ts";
+} from "../../../src/sim/edict_constants.ts";
 import { sv_aim } from "../../../src/server/sv_main.ts";
 import {
   svClearWorld,
@@ -102,7 +102,7 @@ const {
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/fs/readers.ts"
 );
-const { ss_loading } = await import("../../../src/host/server_defs.ts");
+const { ss_loading } = await import("../../../src/sim/edict_constants.ts");
 await import("../../support/model_bind.ts");
 await import("../../support/server_calls.ts");
 
@@ -1379,7 +1379,7 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
     const ent = sv.edicts[1];
     for (const num of [-1, 2]) {
       // a flying monster's walkmove reads its enemy
-      ent.v.flags = server.FL_FLY;
+      ent.v.flags = FL_FLY;
       ent.v.enemy = num;
       ent.v.goalentity = 0;
       assertThrows(
@@ -1388,7 +1388,7 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
         "walkmove enemy " + num,
       );
 
-      ent.v.flags = server.FL_ONGROUND;
+      ent.v.flags = FL_ONGROUND;
       ent.v.enemy = 0;
       ent.v.goalentity = num;
       assertThrows(

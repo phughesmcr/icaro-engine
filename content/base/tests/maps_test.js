@@ -38,14 +38,12 @@ import {
   svTestEntityPosition,
 } from "../../../src/server/world.ts";
 import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../../src/sim/engine_defs.ts";
+import { Client, sv, svs } from "../../../src/host/server_defs.ts";
 import {
-  Client,
   FL_ONGROUND,
   MOVETYPE_FLY,
   MOVETYPE_WALK,
-  sv,
-  svs,
-} from "../../../src/host/server_defs.ts";
+} from "../../../src/sim/edict_constants.ts";
 import {
   ENTVARS_COUNT,
   entVarsFields,
