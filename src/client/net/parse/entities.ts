@@ -7,20 +7,18 @@ import {
   clTranslatePlayerSkin,
 } from "../../slots.ts";
 import {
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-} from "../../../sim/engine_defs.ts";
-import { clLerpAddSnapshot } from "../../lerp.ts";
-import {
   ENTALPHA_DEFAULT,
   entAlphaEncode,
   Entity,
   EntityState,
   ENTSCALE_DEFAULT,
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  LERP_RESETANIM,
   MAX_EDICTS,
   MAX_MODELS,
 } from "../../../sim/engine_defs.ts";
+import { clLerpAddSnapshot } from "../../lerp.ts";
 import { conDPrintf, conPrintf, conWarning } from "../../../console/print.ts";
 import {
   msgReadAngle,

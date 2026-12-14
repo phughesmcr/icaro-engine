@@ -51,7 +51,7 @@ import {
   MOVETYPE_PUSH,
   ss_active,
 } from "../../../src/sim/edict_constants.ts";
-import { sv_aim } from "../../../src/server/sv_main.ts";
+import { sv_aim } from "../../../src/server/server_init.ts";
 import {
   svClearWorld,
   svFindTouchedLeafs,

@@ -1,0 +1,327 @@
+// Origin: WinQuake/sv_main.c; Ironwail Quake/sv_main.c; QW/server/sv_user.c
+// A connecting client: serverinfo, movevars and new connections.
+
+import { sysError } from "../platform/sys.ts";
+import { svTeleportReset } from "./teleport.ts";
+import type { SizeBufLike } from "../net/framing.ts";
+import { conDPrintf } from "../console/print.ts";
+import {
+  msgWriteByte,
+  msgWriteLong,
+  msgWriteShort,
+  msgWriteString,
+} from "../net/msg_io.ts";
+import {
+  MAX_DATAGRAM,
+  MAX_MODELS,
+  MAX_MSGLEN,
+  MAX_SOUNDS,
+} from "../sim/engine_defs.ts";
+import {
+  GAME_COOP,
+  GAME_DEATHMATCH,
+  ICAP_OPT_ENTEFFECTS,
+  ICAP_OPT_ENTSCALE,
+  ICAP_OPT_LERPFINISH,
+  ICARO_HELLO_MARKER,
+  ICARO_REVISION,
+  PROTOCOL_ICARO,
+  svc_cdtrack,
+  svc_print,
+  svc_serverinfo,
+  svc_setview,
+  svc_signonnum,
+  svc_stufftext,
+} from "../net/protocol/protocol_defs.ts";
+import {
+  Client,
+  CSDOWNLOAD_NONE,
+  NUM_SPAWN_PARMS,
+  PRESPAWN_FLUSH,
+  sv,
+  svs,
+} from "./state.ts";
+import { coop, deathmatch } from "../sim/rules_cvars.ts";
+import { netCheckNewConnections } from "../net/driver.ts";
+import { netState } from "../net/globals.ts";
+import { prEdictNum, prGetString } from "../vm/progs.ts";
+import { svCsqcReset } from "./csqc.ts";
+import {
+  pm_bunnyspeedcap,
+  sv_accelerate,
+  sv_edgefriction,
+  sv_friction,
+  sv_maxspeed,
+  sv_maxvelocity,
+  sv_stopspeed,
+  svMovefixMask,
+} from "./sv_phys.ts";
+import { sv_gravity } from "../sim/phys_cvars.ts";
+import { prExecuteProgram } from "../vm/exec.ts";
+import { prParmKey } from "../vm/progdefs.ts";
+import { sv_altnoclip } from "./player.ts";
+import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
+import { svEntScaleInUse } from "./entity_send.ts";
+import { svGame } from "./server_init.ts";
+
+// CLIENT SPAWNING
+
+/**
+ * Sends the first message from the server to a connected client.
+ * This will be sent on the initial connection and upon each server load.
+ * @see WinQuake/sv_main.c SV_SendServerinfo
+ */
+export function svSendServerinfo(client: Client): void {
+  msgWriteByte(client.message, svc_print);
+  const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.prCrc + " CRC)";
+  msgWriteString(client.message, message);
+
+  // the client restarts its move sequences with the level
+  client.moveSequence = -1;
+  // and its turns of the view
+  svTeleportReset(client);
+  // and its snapshots: sv.time starts again
+  client.antilagAckTime = -1;
+  // and its player runs with the frame until its first move of the level
+  client.runsMoves = false;
+  // and its budget: the last level's bytes are long gone
+  client.cleartime = 0;
+  client.chokecount = 0;
+  // and a program it was being sent is for the old level's identity
+  client.csdownloadPos = CSDOWNLOAD_NONE;
+
+  msgWriteByte(client.message, svc_serverinfo);
+  msgWriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.ts)
+  // Not in C: the versioned hello (protocol.ts). A client from before it
+  // reads the marker as maxclients and stops with "Bad maxclients (0)".
+  msgWriteByte(client.message, ICARO_HELLO_MARKER);
+  msgWriteShort(client.message, ICARO_REVISION);
+  // The game module's profile id. With no module installed (only unit tests;
+  // hostInit and game_server.ts install one) the id is deliberately "": the
+  // engine names no game, and a client expects "" only when it has none too.
+  const game = svGame.module;
+  msgWriteString(client.message, game !== null ? game.protocolId : "");
+  msgWriteByte(client.message, 0); // required capability words: none in use
+  // optional capability words: ICAP_OPT_LERPFINISH always, and
+  // ICAP_OPT_ENTSCALE when the progs has "scale"
+  msgWriteByte(client.message, 1);
+  msgWriteLong(
+    client.message,
+    ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
+      (svEntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
+  );
+  // the csprogs.dat this level was spawned with: hash, then size
+  msgWriteLong(client.message, sv.csprogsHash);
+  msgWriteLong(client.message, sv.csprogsSize);
+  msgWriteByte(client.message, svs.maxclients);
+
+  if (!coop.value && deathmatch.value) {
+    msgWriteByte(client.message, GAME_DEATHMATCH);
+  } else {
+    msgWriteByte(client.message, GAME_COOP);
+  }
+
+  // world message
+  const worldEdict = sv.edicts![0];
+  msgWriteString(
+    client.message,
+    worldEdict && worldEdict.v ? prGetString(worldEdict.v.message) : "",
+  );
+
+  // model precache list
+  for (let i = 1; i < MAX_MODELS && sv.modelPrecache[i]; i++) {
+    msgWriteString(client.message, sv.modelPrecache[i]);
+  }
+  msgWriteByte(client.message, 0);
+
+  // sound precache list
+  for (let i = 1; i < MAX_SOUNDS && sv.soundPrecache[i]; i++) {
+    msgWriteString(client.message, sv.soundPrecache[i]);
+  }
+  msgWriteByte(client.message, 0);
+
+  // send music
+  msgWriteByte(client.message, svc_cdtrack);
+  msgWriteByte(client.message, sv.edicts![0].v.sounds);
+  msgWriteByte(client.message, sv.edicts![0].v.sounds);
+
+  // set view
+  msgWriteByte(client.message, svc_setview);
+  const clientnum = svs.clients.indexOf(client);
+  msgWriteShort(client.message, clientnum + 1);
+
+  // send movevars for client-side prediction (matches QW sv_user.c:98-108)
+  svWriteMovevars(client.message);
+
+  msgWriteByte(client.message, svc_signonnum);
+  msgWriteByte(client.message, 1);
+
+  client.onladder = false;
+  client.sendsignon = PRESPAWN_FLUSH;
+  client.spawned = false; // need prespawn, spawn, etc
+  client.knowntoqc = false;
+  // its program starts again with the level, and says so (enablecsqc)
+  svCsqcReset(client);
+
+  // The client clears its stats on serverinfo, so send them all again.
+  // Deviation: Ironwail clears these only with the client_t, on connect.
+  client.oldstatsI.fill(0);
+  client.oldstatsF.fill(0);
+  client.oldstatsS.fill("");
+}
+
+/**
+ * Writes the _movevars stufftext that feeds client-side prediction. Not in
+ * NetQuake: it carries the values QuakeWorld sends in svc_serverdata, then
+ * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.ts's
+ * NetQuake-physics mode.
+ */
+export function svWriteMovevars(msg: SizeBufLike): void {
+  const movefix = svMovefixMask();
+  const bunnycap = pm_bunnyspeedcap.value;
+  msgWriteByte(msg, svc_stufftext);
+  msgWriteString(
+    msg,
+    "_movevars" +
+      " " + sv_gravity.value +
+      " " + sv_stopspeed.value +
+      " " + sv_maxspeed.value +
+      " " + 500 + // spectatormaxspeed (no cvar in NQ)
+      " " + sv_accelerate.value +
+      " " + 0.7 + // airaccelerate (no cvar in NQ)
+      " " + 10 + // wateraccelerate (no cvar in NQ)
+      " " + sv_friction.value +
+      " " + 1 + // waterfriction (no cvar in NQ)
+      " " + 1.0 + // entgravity
+      " " + sv_edgefriction.value +
+      " " + sv_maxvelocity.value +
+      " " + sv_altnoclip.value +
+      // the sv_gameplayfix_* mask and pm_bunnyspeedcap: only when one is on,
+      // so the command is as it always was with all of them at their defaults
+      (movefix !== 0 || bunnycap !== 0 ? " " + movefix + " " + bunnycap : "") +
+      "\n",
+  );
+}
+
+// Movevar cvar values last sent to all clients
+const _movevarsSent = new Float64Array(10);
+
+export function svSnapshotMovevars() {
+  _movevarsSent[0] = sv_gravity.value;
+  _movevarsSent[1] = sv_stopspeed.value;
+  _movevarsSent[2] = sv_maxspeed.value;
+  _movevarsSent[3] = sv_accelerate.value;
+  _movevarsSent[4] = sv_friction.value;
+  _movevarsSent[5] = sv_edgefriction.value;
+  _movevarsSent[6] = sv_maxvelocity.value;
+  _movevarsSent[7] = sv_altnoclip.value;
+  _movevarsSent[8] = svMovefixMask();
+  _movevarsSent[9] = pm_bunnyspeedcap.value;
+}
+
+/**
+ * Re-sends _movevars on the reliable stream when one of the cvars it carries
+ * changes mid-game, so prediction keeps using the server's values.
+ */
+export function svCheckMovevars() {
+  if (
+    _movevarsSent[0] === sv_gravity.value &&
+    _movevarsSent[1] === sv_stopspeed.value &&
+    _movevarsSent[2] === sv_maxspeed.value &&
+    _movevarsSent[3] === sv_accelerate.value &&
+    _movevarsSent[4] === sv_friction.value &&
+    _movevarsSent[5] === sv_edgefriction.value &&
+    _movevarsSent[6] === sv_maxvelocity.value &&
+    _movevarsSent[7] === sv_altnoclip.value &&
+    _movevarsSent[8] === svMovefixMask() &&
+    _movevarsSent[9] === pm_bunnyspeedcap.value
+  ) {
+    return;
+  }
+
+  svSnapshotMovevars();
+  svWriteMovevars(sv.reliableDatagram);
+}
+
+/**
+ * Initializes a Client for a new net connection. This will only be called
+ * once for a player each game, not once for each level change.
+ * @see WinQuake/sv_main.c SV_ConnectClient
+ */
+export function svConnectClient(clientnum: number): void {
+  const client = svs.clients[clientnum];
+
+  conDPrintf("Client " + client.netconnection!.address + " connected\n");
+
+  const edictnum = clientnum + 1;
+
+  // set up the Client
+  const netconnection = client.netconnection;
+
+  // save spawn parms if loading a game
+  const savedSpawnParms = new Float32Array(NUM_SPAWN_PARMS);
+  if (sv.loadgame) {
+    for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
+      savedSpawnParms[i] = client.spawnParms[i];
+    }
+  }
+
+  // clear the client
+  Object.assign(client, new Client());
+  client.netconnection = netconnection;
+
+  client.name = "unconnected";
+  client.active = true;
+  client.spawned = false;
+  client.knowntoqc = false;
+  client.edict = prEdictNum(edictnum);
+  client.message.data = client.msgbuf;
+  client.message.maxsize = MAX_MSGLEN;
+  client.message.allowoverflow = true; // we can catch it
+  client.datagram.data = client.datagramBuf;
+  client.datagram.maxsize = MAX_DATAGRAM;
+  client.datagram.allowoverflow = true; // simply ignored on overflow
+
+  client.privileged = false;
+
+  if (sv.loadgame) {
+    for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
+      client.spawnParms[i] = savedSpawnParms[i];
+    }
+  } else {
+    // call the progs to get default spawn parms for the new client
+    prExecuteProgram(prGlobalStruct().SetNewParms);
+    for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
+      client.spawnParms[i] = prGlobalStruct()[prParmKey(i)];
+    }
+  }
+
+  svSendServerinfo(client);
+}
+
+/** @see WinQuake/sv_main.c SV_CheckForNewClients */
+export function svCheckForNewClients() {
+  while (true) {
+    const ret = netCheckNewConnections();
+    if (ret == null) {
+      break;
+    }
+
+    // init a new client structure
+    let i;
+    for (i = 0; i < svs.maxclients; i++) {
+      if (!svs.clients[i].active) {
+        break;
+      }
+    }
+
+    if (i === svs.maxclients) {
+      sysError("Host_CheckForNewClients: no free clients");
+    }
+
+    svs.clients[i].netconnection = ret;
+    svConnectClient(i);
+
+    netState.netActiveConnections++;
+  }
+}

@@ -6,7 +6,7 @@ import { conPrintf } from "../console/print.ts";
 import { cbufExecute } from "../console/cmd.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
 import { netPoll } from "../net/driver.ts";
-import { svCheckForNewClients } from "./sv_main.ts";
+import { svCheckForNewClients } from "./signon.ts";
 import { svClearDatagram, svSendClientMessages } from "./datagram.ts";
 import { svRunClients } from "./player.ts";
 import { svPhysics } from "./sv_phys.ts";

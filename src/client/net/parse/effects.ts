@@ -1,8 +1,12 @@
 // Origin: WinQuake/cl_parse.c; WinQuake/r_part.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/r_part.c; FTEQW engine/client/cl_parse.c
 // Sounds, particle effects, static entities and static sounds.
 
-import { LERP_RESETANIM } from "../../../sim/engine_defs.ts";
-import { Entity, MAX_EDICTS, MAX_SOUNDS } from "../../../sim/engine_defs.ts";
+import {
+  Entity,
+  LERP_RESETANIM,
+  MAX_EDICTS,
+  MAX_SOUNDS,
+} from "../../../sim/engine_defs.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
   msgReadByte,

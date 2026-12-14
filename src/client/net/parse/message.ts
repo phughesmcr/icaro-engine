@@ -27,6 +27,7 @@ import {
   MSG_COORD_INT32_8,
   type MsgAngleMode,
   type MsgCoordMode,
+  msgState,
 } from "../../../net/msg_state.ts";
 import { comEnsureFile, comFindFile } from "../../../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../../../platform/sys.ts";
@@ -139,7 +140,6 @@ import { fogFillFrame, fogNewMap } from "../../../render/frontend/fog.ts";
 import { sPrecacheSound } from "../../../audio/output.ts";
 import { hostState } from "../../../host/host_state.ts";
 import { hostTiming } from "../../../sim/frame_clock.ts";
-import { msgState } from "../../../net/msg_state.ts";
 import { perfMark, perfMeasure } from "../../../platform/perf_marks.ts";
 import { clIcaro } from "./state.ts";
 import {

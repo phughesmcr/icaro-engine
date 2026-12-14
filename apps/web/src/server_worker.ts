@@ -65,7 +65,7 @@ import { svc_print } from "../../../src/net/protocol/protocol_defs.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { netSetLocalDriver } from "../../../src/net/transports.ts";
 import { sv, svs } from "../../../src/server/state.ts";
-import { svSetSpawnNotice } from "../../../src/server/sv_main.ts";
+import { svSetSpawnNotice } from "../../../src/server/spawn.ts";
 import {
   createMsgPortDriver,
   type MsgPortDriver,
