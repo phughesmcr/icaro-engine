@@ -4,7 +4,7 @@
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
-import { sv } from "../../../src/server/state.ts";
+import { agentEdict, agentServerActive } from "./server_link.ts";
 import {
   type AgentAction,
   type AgentEntities,
@@ -31,7 +31,6 @@ import {
   agentTic,
 } from "./clock.ts";
 import {
-  agentEdict,
   agentEntities,
   agentEntityLine,
   agentLevel,
@@ -125,7 +124,7 @@ async function agentStepNow(
         cmdExecuteString("impulse " + impulseDue, srcCommand);
         impulseDue = 0;
       }
-      agentTic();
+      await agentTic();
       // A level change mid-step: finish loading before counting on
       if (agentLoading()) await agentSettle();
     }
@@ -149,7 +148,7 @@ async function agentStepNow(
   // QuakeC clears an impulse once it acts on it (ImpulseCommands): one still
   // on the player's edict was queued and not acted on, as for a weapon the
   // player hasn't got, or while a shot is still cooling down
-  if (impulse !== 0 && opts.truth !== false && sv.active === true) {
+  if (impulse !== 0 && opts.truth !== false && agentServerActive()) {
     const ed = agentEdict(cl.playerentity);
     if (ed !== null && ed.v.impulse === impulse) {
       agentPushEvent(

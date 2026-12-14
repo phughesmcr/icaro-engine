@@ -4,6 +4,13 @@
 // walk the graph of walk_grid.ts.
 
 import {
+  agentEdict,
+  agentEdictCount,
+  agentServerActive,
+  type AgentServerEdict,
+  agentUseTrace,
+} from "./server_link.ts";
+import {
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
   GOTO_DEFAULT_TICS,
@@ -33,11 +40,7 @@ import {
   K_ENTER,
   K_UPARROW,
 } from "../../../src/platform/key_codes.ts";
-import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
-import { type Edict, prGetString } from "../../../src/vm/progs.ts";
-import { svMoveInto } from "../../../src/server/world.ts";
-import { MOVE_NORMAL, Trace } from "../../../src/sim/trace.ts";
 import { clClampPitch } from "../../../src/client/input.ts";
 import { comEnsureFile } from "../../../src/fs/game_files.ts";
 import {
@@ -88,7 +91,6 @@ import {
 } from "./clock.ts";
 import {
   agentDescribe,
-  agentEdict,
   agentEntityLine,
   agentLineOfSight,
   agentMenu,
@@ -134,7 +136,7 @@ function agentHoldButton(name: string, on: boolean) {
 // lags a frame), else the client entity's
 function agentPlayerOrigin(out: Float32Array) {
   const ed = agentEdict(1);
-  const src = ed !== null && sv.active === true && cl.playerentity === 1 ?
+  const src = ed !== null && agentServerActive() && cl.playerentity === 1 ?
     ed.v.origin :
     clEntities[cl.playerentity].origin;
   out[0] = src[0];
@@ -178,7 +180,7 @@ function agentGotoTarget(
 function agentGotoEntityPos(num: number): boolean {
   const ed = agentEdict(num);
   if (ed !== null) {
-    const model = prGetString(ed.v.model);
+    const model = ed.v.model;
     if (model === "" || model.charCodeAt(0) === 42) {
       // A brush entity or a trigger (InitTrigger clears the model):
       // aim at its centre, arrive on touching its box
@@ -198,7 +200,7 @@ function agentGotoEntityPos(num: number): boolean {
     return true;
   }
 
-  if (sv.active === true) return false;
+  if (agentServerActive()) return false;
   const ent = clEntities[num];
   if (ent === undefined || ent === null || ent.model === null) return false;
   gotoGoal[0] = ent.origin[0];
@@ -210,9 +212,9 @@ function agentGotoEntityPos(num: number): boolean {
 // An item picked up (or a monster gibbed) frees its edict or clears its model
 // (a trigger has no model to lose, so only targets that had one count)
 function agentGotoTargetGone(num: number, hadModel: boolean): boolean {
-  if (num <= 0 || sv.active !== true) return false;
+  if (num <= 0 || agentServerActive() === false) return false;
   const ed = agentEdict(num);
-  return ed === null || (hadModel && prGetString(ed.v.model) === "");
+  return ed === null || (hadModel && ed.v.model === "");
 }
 function agentGotoArrived() {
   const p = gotoMe;
@@ -296,13 +298,13 @@ function agentGotoLinkEnt(k: number): number {
 // The edict for a graph entity record: brush models by name, triggers
 // (whose model InitTrigger cleared) by their box
 function agentGraphEntEdict(rec: NavEnt): number {
-  if (sv.active !== true) return -1;
+  if (agentServerActive() === false) return -1;
   const want = rec.model > 0 ? "*" + rec.model : null;
   let byBox = -1;
-  for (let i = 1; i < sv.numEdicts; i++) {
+  for (let i = 1; i < agentEdictCount(); i++) {
     const ed = agentEdict(i);
     if (ed === null) continue;
-    const model = prGetString(ed.v.model);
+    const model = ed.v.model;
     if (want !== null && model === want) return i;
     // svLinkEdict widens absmin/absmax by 1
     if (
@@ -371,9 +373,9 @@ function agentGotoAvoidUpdate() {
 
 // A live monster whose box is within 8 units of the player's, or 0
 function agentGotoMonsterNear() {
-  if (sv.active !== true) return 0;
+  if (agentServerActive() === false) return 0;
   const p = gotoMe;
-  for (let i = 1; i < sv.numEdicts; i++) {
+  for (let i = 1; i < agentEdictCount(); i++) {
     const ed = agentEdict(i);
     if (ed === null || (ed.v.flags & FL_MONSTER) === 0 || ed.v.health <= 0) {
       continue;
@@ -400,9 +402,8 @@ function agentGotoBlocked(k: number): string {
     const kind = ent !== undefined && ent.model !== null ?
       agentModelKind(ent) :
       null;
-    return "blocked by #" + m + " " + (kind !== null && kind !== "" ?
-      kind :
-      prGetString(agentEdict(m)!.v.classname)) +
+    return "blocked by #" + m + " " +
+      (kind !== null && kind !== "" ? kind : agentEdict(m)!.v.classname) +
       at + " (kill it, or wait for it to move)";
   }
 
@@ -502,7 +503,7 @@ async function agentGotoNow(
   const targetNum = typeof target === "number" ? target : 0;
   const targetEd = targetNum > 0 ? agentEdict(targetNum) : null;
   const hadModel = targetEd !== null &&
-    prGetString(targetEd.v.model) !== "";
+    targetEd.v.model !== "";
   const map = agentMapName();
   const name = using ?
     "use " + label + " " + agentUseKind(agentEdict(useNum)!) :
@@ -545,7 +546,7 @@ async function agentGotoNow(
       // use: a target that is shot is shot from the first place that can
       let shooting = false;
       if (using && agentUseShootable()) {
-        shooting = agentUseAim();
+        shooting = await agentUseAim();
         if (shooting === false && plannedOk === false) {
           why = "no path from here to a shot at it";
           break;
@@ -598,7 +599,7 @@ async function agentGotoNow(
       ) jump = true;
       agentHoldButton("jump", jump && shooting === false);
 
-      agentTic();
+      await agentTic();
       tics++;
 
       // Interrupts, before the path is touched again
@@ -754,27 +755,24 @@ const useOrigin = new Float32Array(3); // where it was
 let useFrame = 0;
 const useEye = new Float32Array(3);
 const useAt = new Float32Array(3);
-const useZero = new Float32Array(3);
-const useTrace = new Trace();
+const useEnd = new Float32Array(3);
 
 // A button or door's edict, or null
-function agentUseEdict(num: number): Edict | null {
+function agentUseEdict(num: number): AgentServerEdict | null {
   const ed = agentEdict(num);
-  return ed !== null && USE_CLASSES.has(prGetString(ed.v.classname)) ?
-    ed :
-    null;
+  return ed !== null && USE_CLASSES.has(ed.v.classname) ? ed : null;
 }
-function agentUseKind(ed: Edict): string {
-  return prGetString(ed.v.classname) === "func_button" ? "button" : "door";
+function agentUseKind(ed: AgentServerEdict): string {
+  return ed.v.classname === "func_button" ? "button" : "door";
 }
-function agentUseMoving(ed: Edict): boolean {
+function agentUseMoving(ed: AgentServerEdict): boolean {
   return ed.v.velocity[0] !== 0 || ed.v.velocity[1] !== 0 ||
     ed.v.velocity[2] !== 0;
 }
 
 // A pressed button shows its other texture frame (button_wait)
-function agentUsePressed(ed: Edict): boolean {
-  return prGetString(ed.v.classname) === "func_button" && ed.v.frame !== 0;
+function agentUsePressed(ed: AgentServerEdict): boolean {
+  return ed.v.classname === "func_button" && ed.v.frame !== 0;
 }
 
 // It has started to move, or shows pressed, since agentUse began
@@ -790,36 +788,34 @@ function agentUseShootable(): boolean {
   return ed !== null && ed.v.takedamage !== 0;
 }
 
-// Whether a line from the eye to the middle of ed's box (useAt) hits ed first
-function agentUseInLine(ed: Edict): boolean {
+// Whether a line from the eye to the middle of ed's box (useAt) hits it, edict
+// `num`, first; useEnd is where it ends
+async function agentUseInLine(
+  num: number,
+  ed: AgentServerEdict,
+): Promise<boolean> {
   agentPlayerOrigin(useEye);
   useEye[2] += 22; // DEFAULT_VIEWHEIGHT
   for (let k = 0; k < 3; k++) {
     useAt[k] = (ed.v.absmin[k] + ed.v.absmax[k]) / 2;
   }
-  svMoveInto(
-    sv.world,
-    useEye,
-    useZero,
-    useZero,
-    useAt,
-    MOVE_NORMAL,
-    agentEdict(1),
-    useTrace,
-  );
-  return useTrace.ent === ed;
+  const trace = await agentUseTrace(useEye, useAt);
+  useEnd.set(trace.endpos);
+  return trace.ent === num;
 }
 
 // Points the view at the target if a shot from here would hit it
-function agentUseAim(): boolean {
+async function agentUseAim(): Promise<boolean> {
   const ed = agentUseEdict(useNum);
-  if (ed === null || agentUseInLine(ed) === false) return false;
+  if (ed === null || await agentUseInLine(useNum, ed) === false) {
+    return false;
+  }
   if (
     gameClientState.agent.weaponLimit() === "melee" &&
     Math.hypot(
-        useTrace.endpos[0] - useEye[0],
-        useTrace.endpos[1] - useEye[1],
-        useTrace.endpos[2] - useEye[2],
+        useEnd[0] - useEye[0],
+        useEnd[1] - useEye[1],
+        useEnd[2] - useEye[2],
       ) > USE_AXE_REACH
   ) return false;
   aimAt.set(useAt);
@@ -844,11 +840,11 @@ function agentUseWhyNot(): string {
 
 // The button or door to use when none is named: the nearest one faced and in
 // line of sight, else the nearest in reach
-function agentUsePick(): number {
+async function agentUsePick(): Promise<number> {
   const me = agentEdict(1)!; // a local game has its player
   let near = 0, nearDist = USE_REACH;
   let faced = 0, facedDist = USE_REACH;
-  for (let i = 1; i < sv.numEdicts; i++) {
+  for (let i = 1; i < agentEdictCount(); i++) {
     const ed = agentUseEdict(i);
     if (ed === null || agentUseMoving(ed) || agentUsePressed(ed)) continue;
     let d2 = 0;
@@ -865,7 +861,9 @@ function agentUsePick(): number {
       near = i;
       nearDist = dist;
     }
-    if (dist >= facedDist || agentUseInLine(ed) === false) continue;
+    if (dist >= facedDist || await agentUseInLine(i, ed) === false) {
+      continue;
+    }
     const yaw = Math.atan2(useAt[1] - useEye[1], useAt[0] - useEye[0]) *
       180 / Math.PI;
     const off = agentAngleDiff(yaw - cl.viewangles[YAW]);
@@ -898,11 +896,11 @@ async function agentUseNow(target: number | null, opts: AgentGotoOpts) {
   }
   if (agentLoading()) await agentSettle();
   if (agentReady() === false) throw new Error("use: no game running");
-  if (sv.active !== true) {
+  if (agentServerActive() === false) {
     throw new Error("use: needs this game's own server (goto, then step)");
   }
 
-  const num = target ?? agentUsePick();
+  const num = target ?? await agentUsePick();
   if (target === null && num === 0) {
     throw new Error(
       "use: no button or door within " + USE_REACH +
@@ -1010,7 +1008,7 @@ function agentEnemyScan(
   enemyEye[0] = me.origin[0];
   enemyEye[1] = me.origin[1];
   enemyEye[2] = me.origin[2] + 22; // DEFAULT_VIEWHEIGHT, as agentEntities
-  const useTruth = truth && sv.active === true;
+  const useTruth = truth && agentServerActive();
   let best = 0, bestD = Infinity;
   enemyNew = 0;
   const n = Math.min(cl.numEntities, MAX_EDICTS);
@@ -1050,7 +1048,7 @@ function agentEnemyScan(
 // The first line's reason for a new-enemy stop: the entity line of #num
 function agentEnemyReason(num: number, truth: boolean): string {
   losStart.set(enemyEye); // agentDescribe measures from losStart
-  const ed = truth && sv.active === true ? agentEdict(num) : null;
+  const ed = truth && agentServerActive() ? agentEdict(num) : null;
   const hp = ed !== null && (ed.v.flags & FL_MONSTER) !== 0 ?
     Math.round(ed.v.health) :
     null;
@@ -1189,10 +1187,10 @@ async function agentAttackNow(target: number, opts: AgentAttackOpts) {
   try {
     for (; tics < max_tics;) {
       // Server truth: dead (health gone, or the edict freed or gibbed)
-      if (sv.active === true) {
+      if (agentServerActive()) {
         const ed = agentEdict(target);
         if (
-          ed === null || prGetString(ed.v.model) === "" ||
+          ed === null || ed.v.model === "" ||
           ((ed.v.flags & FL_MONSTER) !== 0 && ed.v.health <= 0)
         ) {
           why = "killed";
@@ -1240,7 +1238,7 @@ async function agentAttackNow(target: number, opts: AgentAttackOpts) {
         agentHoldButton("attack", visible);
       }
 
-      agentTic();
+      await agentTic();
       tics++;
 
       if (agentLoading() || agentMapName() !== map) {
@@ -1289,7 +1287,7 @@ async function agentCommandNow(input: unknown) {
   if (agentReady()) {
     const forwarded = agentForwarding();
     // One frame lets it take effect (an impulse rides on the next move)
-    if (agentStore.mode === "lockstep") agentTic();
+    if (agentStore.mode === "lockstep") await agentTic();
     else {
       const frame = hostTiming.hostFramecount;
       await agentWaitFor(() => hostTiming.hostFramecount !== frame, 1000);
@@ -1333,7 +1331,7 @@ function agentForwarding() {
 // runs the frames; realtime waits for them.
 async function agentWaitReply() {
   await agentWaitFor(() => agentForwarding() === false, 1000);
-  const frames = sv.active === true ? 1 : 3;
+  const frames = agentServerActive() ? 1 : 3;
   const frame = hostTiming.hostFramecount;
   await agentWaitFor(
     () => hostTiming.hostFramecount - frame >= frames,
