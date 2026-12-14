@@ -36,7 +36,7 @@ import {
   SOLID_TRIGGER,
 } from "../sim/limits.ts";
 import { pr_checkextension } from "../vm/builtins/core.ts";
-import { prExecuteProgram } from "../vm/exec.ts";
+import { edCallTouch, edHasTouch } from "../vm/handlers.ts";
 import { prEdictToProg, prProgToEdict } from "../vm/progs.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
 import type { Edict } from "../vm/progs.ts";
@@ -414,7 +414,8 @@ function svAreaTriggerEdicts(
     }
     const tf = touch._floatView;
     if (
-      !touch._intView[EV_TOUCH] ||
+      // a QuakeC touch word, or a TS touch (edHasTouch, inline)
+      (touch._intView[EV_TOUCH] === 0 && touch.tsTouch === 0) ||
       (tf[EV_SOLID] !== SOLID_TRIGGER && tf[EV_SOLID] !== SOLID_BSPTRIGGER)
     ) {
       continue;
@@ -485,7 +486,7 @@ export function svTouchLinks(world: World, ent: Edict): void {
       }
       const solid = touch.v.solid;
       if (
-        !touch.v.touch ||
+        !edHasTouch(touch) ||
         (solid !== SOLID_TRIGGER && solid !== SOLID_BSPTRIGGER)
       ) {
         continue;
@@ -522,7 +523,7 @@ export function svTouchLinks(world: World, ent: Edict): void {
       globals.self = prEdictToProg(touch);
       globals.other = prEdictToProg(ent);
       globals.time = world.source.time;
-      prExecuteProgram(touch.v.touch);
+      edCallTouch(touch, ent);
       globals.self = oldSelf;
       globals.other = oldOther;
     }

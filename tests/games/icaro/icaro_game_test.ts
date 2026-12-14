@@ -27,7 +27,7 @@ import {
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
-import { STAT_HEALTH } from "../../../src/sim/limits.ts";
+import { SOLID_NOT, STAT_HEALTH } from "../../../src/sim/limits.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { hostWriteConfiguration } from "../../../src/host/startup.ts";
@@ -71,6 +71,15 @@ import {
   menuState,
 } from "../../../src/ui/menu/menu_state.ts";
 import { qcServices } from "../../../src/games/shared/qc_services.ts";
+import { svEntityGame } from "../../../src/server/entity_game.ts";
+import {
+  edAlloc,
+  edFree,
+  edParseEdict,
+  edWrite,
+} from "../../../src/vm/edict.ts";
+import { prGetString } from "../../../src/vm/progs.ts";
+import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 
 const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
@@ -424,4 +433,122 @@ Deno.test("icaro: a config saved under Quake's module runs, and Quake's settings
     conSetAgentHook(null);
     cvarSet("volume", volume);
   }
+});
+
+// trigger_ts_print, the first TypeScript entity (src/games/icaro/ts_entities.ts)
+
+const MESSAGE = "a TypeScript trigger";
+
+/** Loads the hub with a trigger_ts_print where the player stands. */
+async function hubWithTsPrint(fn) {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const o = sv.edicts[1].v.origin;
+  const wm = sv.worldmodel;
+  // the model stays cached, and each load of it sets its entities again
+  // (Mod_LoadEntities): append to whatever it sets
+  let loaded = wm.entities;
+  Object.defineProperty(wm, "entities", {
+    configurable: true,
+    get: () =>
+      loaded +
+      '{\n"classname" "trigger_ts_print"\n"origin" "' +
+      o[0] + " " + o[1] + " " + o[2] + '"\n"message" "' + MESSAGE + '"\n}\n',
+    set: (v) => loaded = v,
+  });
+  // the player can touch it in the frames the map's signon runs
+  const prints = [];
+  scrSetAgentHook((str) => prints.push(str));
+  try {
+    try {
+      await headlessMap(GD_BASE_MAPS.hub);
+    } finally {
+      delete wm.entities;
+      wm.entities = loaded;
+    }
+    await fn(prints);
+  } finally {
+    scrSetAgentHook(null);
+  }
+}
+
+function tsPrintEdict() {
+  for (let i = 1; i < sv.numEdicts; i++) {
+    const e = sv.edicts[i];
+    if (!e.free && prGetString(e.v.classname) === "trigger_ts_print") return e;
+  }
+  return null;
+}
+
+function framesUntil(seconds) {
+  const end = sv.time + seconds;
+  while (sv.time < end) headlessFrame();
+}
+
+Deno.test("icaro: trigger_ts_print spawns, prints to a client that walks into it, and rearms after 2 s", async () => {
+  await hubWithTsPrint((prints) => {
+    const e = tsPrintEdict();
+    assert(e !== null, "a trigger_ts_print spawned");
+    assert(e.tsTouch !== 0, "its touch is TypeScript's");
+    assertEqual(e.v.touch, 0, "its QuakeC touch");
+    for (let i = 0; i < 10 && prints.length === 0; i++) headlessFrame();
+    assertEqual(prints.join("|"), MESSAGE, "the client's centerprint");
+    assertEqual(e.v.solid, SOLID_NOT, "it rests");
+    assert(e.tsThink !== 0, "it thinks");
+    assert(Math.abs(e.v.nextthink - (sv.time + 2)) < 0.1, "in 2 s");
+
+    framesUntil(1.5);
+    assertEqual(prints.length, 1, "no print while it rests");
+    framesUntil(1);
+    assertEqual(prints.length, 2, "it rearms and the client touches it again");
+  });
+});
+
+Deno.test("icaro: a freed trigger_ts_print has no handlers, and a save keeps them by name", async () => {
+  await hubWithTsPrint(() => {
+    const e = tsPrintEdict();
+    headlessFrame(); // touched, so it has a think as well
+    assert(e.tsThink !== 0 && e.tsTouch !== 0, "both handlers");
+
+    const lines = [];
+    edWrite(lines, e);
+    assert(lines.includes('"ts_think" "ts_print_rearm"'), lines.join("\n"));
+    assert(lines.includes('"ts_touch" "ts_print_touch"'), lines.join("\n"));
+
+    const copy = edAlloc();
+    edParseEdict(lines.slice(1).join("\n"), copy);
+    assertEqual(copy.tsThink, e.tsThink, "think by name");
+    assertEqual(copy.tsTouch, e.tsTouch, "touch by name");
+
+    printed.length = 0;
+    conSetAgentHook((txt) => printed.push(txt));
+    const other = edAlloc();
+    try {
+      edParseEdict('"ts_think" "no_such_think"\n}\n', other);
+    } finally {
+      conSetAgentHook(null);
+    }
+    assertEqual(other.tsThink, 0, "an unknown name leaves none");
+    assert(printed.join("").includes("no_such_think"), printed.join(""));
+
+    edFree(e);
+    assertEqual(e.tsThink, 0, "think after edFree");
+    assertEqual(e.tsTouch, 0, "touch after edFree");
+    edFree(copy);
+    edFree(other);
+  });
+});
+
+Deno.test("icaro: a classname QuakeC spawns is QuakeC's, though TypeScript registers it", async () => {
+  const spawned = [];
+  svEntityGame.registerSpawn("info_player_start", (ent) => spawned.push(ent));
+  await headlessMap(GD_BASE_MAPS.hub);
+  assertEqual(spawned.length, 0, "TypeScript's spawn ran");
+  let found = false;
+  for (let i = 1; i < sv.numEdicts; i++) {
+    const e = sv.edicts[i];
+    if (!e.free && prGetString(e.v.classname) === "info_player_start") {
+      found = true;
+    }
+  }
+  assert(found, "QuakeC's info_player_start spawned");
 });
