@@ -99,6 +99,8 @@ export function rLitWaterActive(): boolean {
 interface WaterSurfaceData {
   leaves: MLeaf[];
   surf: MSurface;
+  /** The surface's index in the world model. */
+  surface: number;
   /** as WorldSurfaceData.order */
   order: number;
 }
@@ -740,6 +742,7 @@ export function rCollectWaterBatchGroups(
     group.surfaceData.push({
       leaves: leaves,
       surf: surf,
+      surface: k,
       order: rSurfaceOrder(leaves, k),
     });
   }
@@ -921,7 +924,7 @@ export function rBuildWaterBatches(
         batch: mesh,
         batchIndex: worldBatchedMeshes.length,
         instanceId: instanceId,
-        leaves: data.leaves,
+        surface: data.surface,
       });
       (data.surf as RenderSurface)._waterBatched = true;
     }
