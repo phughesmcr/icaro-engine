@@ -22,11 +22,8 @@ export interface SceneTables {
   readonly particles: ParticlePools;
 }
 
-/**
- * A texture handle is a non-negative integer; -1 is none. The backend never
- * reuses one, so a late external image for a disposed handle finds nothing.
- */
-export const NO_TEXTURE = -1;
+// A texture handle is a non-negative integer; -1 is none. The backend never
+// reuses one, so a late external image for a disposed handle finds nothing.
 
 /** RGBA pixels (a 32-bit sprite frame, an external image). */
 export interface TextureDesc {
