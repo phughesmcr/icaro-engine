@@ -1,8 +1,7 @@
 // Origin: Icaro
 /**
  * The browser's driver for uriPort (PR 24 of the full CSQC): `fetch` without
- * credentials, redirects or a referrer. Registered when the module is
- * imported (apps/web/src/engine_start.ts).
+ * credentials, redirects or a referrer. The page's compose.ts installs it.
  * @module
  */
 

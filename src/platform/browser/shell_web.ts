@@ -2,7 +2,7 @@
 /**
  * The browser's driver for shellPort (PR 26 of the full CSQC): the clipboard
  * through `navigator.clipboard.writeText`, the title through `document.title`.
- * Registered when the module is imported (apps/web/src/engine_start.ts).
+ * The page's compose.ts installs it.
  * @module
  */
 

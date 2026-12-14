@@ -26,12 +26,16 @@ and host-hidden ports and the userdata and music drivers are installed there
 (`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), the
 ports of `in_web` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
 and the headless host), and the room server's `-condebug` log by
-`composeRoomConsoleLog`; the other ports and the hooks are still registered at
-import. A game's HUD gives `touch` its footprint as it starts
-(`touchSetFootprint`). The page installs
-them as the engine chunk loads (`composePagePorts`, called at the top of
-`engine_start.ts`), before `udMountPaks` reads them. A test or tool that needs
-one of these calls `wireServerPorts` or `wireInput`.
+`composeRoomConsoleLog`. The browser's other drivers (input, video, context
+loss, WebXR, the client programs' cache, fetch and shell) each export a bundle
+that a `compose.ts` installs: the page all of them, the headless host those of
+`in_web`, `touch`, `video` and `webxr`. The renderer's hooks are still
+registered at import, and so is the fatal error display, by
+`apps/web/src/error_display_install.ts`, which `main.ts` imports first. A game's
+HUD gives `touch` its footprint as it starts (`touchSetFootprint`). The page
+installs them as the engine chunk loads (`composePagePorts`, called at the top
+of `engine_start.ts`), before `udMountPaks` reads them. A test or tool that
+needs one installs it, or calls `wireServerPorts` or `wireInput`.
 
 After a change to wiring, this must print no difference:
 

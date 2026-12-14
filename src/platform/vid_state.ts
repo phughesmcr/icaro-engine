@@ -331,7 +331,7 @@ export function vidMaxScale(physicalHeight: number): number {
   return Math.max(4, Math.floor(physicalHeight / 240));
 }
 
-// Video driver callbacks registered by src/platform/browser/video.ts
+// The video driver (browser/video.ts)
 export const vidDriverDefaults: Readonly<VidDriver> = Object.freeze({
   getPixelRatio: () => 1,
   checkPixelRatio: () => {},
@@ -437,7 +437,7 @@ export function glContextLost(): boolean {
   return _contextLossDriver.isLost();
 }
 
-// WebXR state & driver hooks registered by webxr.ts
+// WebXR state and the driver's hooks (webxr.ts)
 export const XR_SCALE = 30;
 
 export const vidXRDefaults: Readonly<XRDriver> = Object.freeze({
