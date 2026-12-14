@@ -50,6 +50,7 @@ import type { ModelUploader } from "../platform/ports/render_port.ts";
 import type { SceneResources } from "../platform/ports/scene_port.ts";
 import type { QuakeTexture } from "./definitions.ts";
 import { rTexture, rTextureAdd, rTextureDispose } from "./texture_handles.ts";
+import { rMeshDispose } from "./mesh_handles.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
 // doesn't dedupe by name: the uploader gives each a handle the loading model
@@ -607,11 +608,11 @@ function glCreateRGBA(
 }
 
 /**
- * The three.js backend's SceneResources texture members (scene_tables.ts
- * threeScene.resources). The uploader below makes the same textures and adds
- * the handles to the model being loaded.
+ * The three.js backend's SceneResources (scene_tables.ts threeScene.resources).
+ * The uploader below makes the same textures and adds the handles to the model
+ * being loaded; its alias hooks give a header its mesh (mesh_handles.ts).
  */
-export const threeTextureResources: SceneResources = {
+export const threeResources: SceneResources = {
   createTexture: (desc) =>
     rTextureAdd(
       glCreateRGBA(
@@ -637,6 +638,7 @@ export const threeTextureResources: SceneResources = {
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   disposeTexture: rTextureDispose,
+  disposeMesh: rMeshDispose,
 };
 
 /**

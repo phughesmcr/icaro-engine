@@ -21,8 +21,7 @@ import type {
   Texture,
 } from "../sim/model/types.ts";
 import type { AliasMaterial } from "./materials.ts";
-import type { AliasPoseTemplate, MD5Model } from "./model/md5_mesh.ts";
-import type { SkelTemplate } from "./skeleton_draw.ts";
+import type { MD5Model } from "./model/md5_mesh.ts";
 import type { Node } from "three/webgpu";
 
 // RENDERER-SIDE SHAPES
@@ -88,20 +87,13 @@ export function asQuakeTexture(texture: THREE.Texture): QuakeTexture {
 
 /**
  * An alias header as the renderer sees it: md5 is the MD5 replacement mesh
- * md5_mesh.ts hangs on an .md5mesh header, and the rest are the caches mesh.ts
- * and md5_mesh.ts hang on a header (the culling sphere, the pose templates, the
- * shared index and uvs, the materials per skin).
+ * md5_mesh.ts hangs on an .md5mesh header, and _materialCache the materials
+ * per skin mesh.ts makes. The GPU data is behind the header's mesh handle
+ * (mesh_handles.ts).
  */
 export type RenderAliasHeader = AliasHdr & {
   md5?: MD5Model | null;
   posevertsCount?: number;
-  _cullCenter?: number[];
-  _cullRadius?: number;
-  _geoCache?: Map<number, AliasPoseTemplate> | null;
-  _indexAttr?: THREE.BufferAttribute | null;
-  _uvAttr?: THREE.BufferAttribute | null;
-  /** The bind-pose mesh and bone texture a skeletal model is skinned from */
-  _skelTemplate?: SkelTemplate | null;
   _materialCache?:
     | Map<QuakeTexture | null, (AliasMaterial | null)[]>
     | null;
