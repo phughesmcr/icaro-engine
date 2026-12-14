@@ -45,14 +45,18 @@ import {
 import { hostSetConfigDoneCallback } from "../../../src/server/host_frame.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
+productsSet(quakeProducts);
+
+// A link with a menu page's cvar, parsed before the menu's cvars are added
+const MENU_SEARCH = "?cfg.scr_sbaralpha=2&cfg.bogus=1";
+const beforeMenuCvars = urlCfgParse(MENU_SEARCH);
+
 // The menu's cvars in the ?cfg. allowlist, as the page's compose.ts puts them
 const { urlCfgAddMenuCvars } = await import(
   "../../../src/platform/browser/url_config.ts"
 );
 const { advancedPages } = await import("../../../src/ui/menu/cvars.ts");
 urlCfgAddMenuCvars(advancedPages);
-
-productsSet(quakeProducts);
 
 Deno.test("URLCfg_Parse: no parameters means nothing to pass", () => {
   const cfg = urlCfgParse("");
@@ -239,6 +243,18 @@ Deno.test("URLCfg ?cfg.: allowed values are parsed, rebuilt and clamped", () => 
 Deno.test("URLCfg ?cfg.: a repeated name keeps its last value", () => {
   const cfg = urlCfgParse("?cfg.fov=90&cfg.volume=1&cfg.fov=110");
   assertJson(cfg.cvars, [["volume", "1"], ["fov", "110"]], "last wins");
+});
+
+// apps/web/src/main.ts parses only after the engine chunk has added them
+Deno.test("URLCfg ?cfg.: a menu cvar needs the menu's pages first", () => {
+  assertJson(beforeMenuCvars.cvars, [], "before");
+  assertJson(beforeMenuCvars.messages.length, 2, "before: both refused");
+  const after = urlCfgParse(MENU_SEARCH);
+  assertJson(after.cvars, [["scr_sbaralpha", "1"]], "after");
+  assertJson(after.messages, [
+    'cfg.scr_sbaralpha "2" clamped to 1 (expected a number 0 to 1)',
+    'Ignoring cfg.bogus "1" (not a setting a link may change)',
+  ], "after: clamp and refusal");
 });
 
 Deno.test("URLCfg ?cfg.: unsafe and unknown names are refused", () => {
