@@ -12,7 +12,7 @@ import {
   prAllocEdicts,
 } from "../../src/vm/edict.ts";
 import { prSetStatements, prSetStringsData } from "../../src/vm/progs.ts";
-import { sv, svs } from "../../src/host/server_defs.ts";
+import { sv, svs } from "../../src/server/state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
 

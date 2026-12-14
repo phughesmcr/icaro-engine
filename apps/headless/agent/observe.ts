@@ -4,7 +4,7 @@
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import {
   type AgentAction,

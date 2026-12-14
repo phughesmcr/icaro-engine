@@ -18,7 +18,6 @@ import {
 } from "../../console/cmd_state.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
 import { hostCheatAllowed } from "../../server/host_cmd.ts";
-import { hostState } from "../../host/host_state.ts";
 import { pr_checkextension } from "../../vm/pr_builtins.ts";
 import {
   prInitBuiltins,
@@ -34,6 +33,7 @@ import {
 } from "../shared/room_rules.ts";
 import { icaroAssets } from "./assets.ts";
 import { defaultCfg } from "./default_cfg.ts";
+import { svUser } from "../../server/state.ts";
 
 export const icaroGame: GameModule = {
   name: "icaro",
@@ -70,5 +70,5 @@ function giveF(ctx: CmdExecutionContext) {
 
   const health = parseInt(cmdArgv(2));
   // only a client's command gets here, so there is a player
-  if (health > 0) hostState.svPlayer!.v.health = health;
+  if (health > 0) svUser.svPlayer!.v.health = health;
 }

@@ -1,15 +1,15 @@
 // Test helper, not a test. Sets the server state the physics and client-move
-// code read (server_defs.ts sv, svs, svPlayer and hostFrametime;
+// code read (server/state.ts sv, svs, svPlayer and hostFrametime;
 // progs.ts prGlobalStruct) and the call targets tests stub
 // (svPhysTestHooks, svUserTestHooks), and returns a function that puts
 // everything back, for the test's finally.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import "../../src/vm/progs.ts";
-import { sv, svs } from "../../src/host/server_defs.ts";
+import { sv, svs, svUser } from "../../src/server/state.ts";
 import { svPhysTestHooks } from "../../src/server/sv_phys.ts";
 import { svUserTestHooks } from "../../src/server/player.ts";
-import { hostState, hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 
 function assignSaved(target, fields) {
@@ -34,10 +34,10 @@ export function SV_TestState(state) {
   const savedSv = assignSaved(sv, state.sv ?? {});
   const savedSvs = assignSaved(svs, state.svs ?? {});
   const savedGlobals = qcvm.prGlobalStruct;
-  const savedPlayer = hostState.svPlayer;
+  const savedPlayer = svUser.svPlayer;
   const savedFrametime = hostTiming.hostFrametime;
   if (state.globals !== undefined) qcvm.prGlobalStruct = state.globals;
-  if (state.player !== undefined) hostState.svPlayer = state.player;
+  if (state.player !== undefined) svUser.svPlayer = state.player;
   if (state.frametime !== undefined) {
     hostTiming.hostFrametime = state.frametime;
   }
@@ -48,7 +48,7 @@ export function SV_TestState(state) {
     svUserTestHooks(savedUser);
     svPhysTestHooks(savedPhys);
     hostTiming.hostFrametime = savedFrametime;
-    hostState.svPlayer = savedPlayer;
+    svUser.svPlayer = savedPlayer;
     qcvm.prGlobalStruct = savedGlobals;
     Object.assign(svs, savedSvs);
     Object.assign(sv, savedSv);

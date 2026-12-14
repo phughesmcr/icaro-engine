@@ -25,3 +25,9 @@ b8408e4cacf627306bde3f933ec036e153150103
 
 # Stage 3: the edict constants move to sim, specifier rewrites
 9abe3c8a753101cc2fbf8619b70734e37a75a039
+
+# Stage 3: server_defs splits into server/state and sim/rules_cvars, specifier rewrites
+8e0be00f39f0d65b9ead5e404921390c4499885b
+
+# Stage 3: the frame clock and host files move down, specifier rewrites
+eb472cc306da1a2257f2e9bf2b541c5edfa49bf6

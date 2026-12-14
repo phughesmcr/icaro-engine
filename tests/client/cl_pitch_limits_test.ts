@@ -4,7 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { keyState } from "../../src/console/keys/key_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.

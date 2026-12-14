@@ -43,9 +43,7 @@ await TC_InitClMain();
 const { svSendServerinfo } = await import(
   "../../../src/server/sv_main.ts"
 );
-const { Client, sv, svs } = await import(
-  "../../../src/host/server_defs.ts"
-);
+const { Client, sv, svs } = await import("../../../src/server/state.ts");
 const { serverState } = await import("../../support/server_state.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 await import("../../support/client_calls.ts");

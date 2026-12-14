@@ -64,7 +64,7 @@ import {
   hostHiddenInstall,
 } from "../platform/ports/host_hidden_port.ts";
 import { msgWriteByte, msgWriteString } from "../net/msg_io.ts";
-import { sv, svs } from "../host/server_defs.ts";
+import { sv, svs } from "../server/state.ts";
 import {
   storageInstall,
   userdataDefaults,

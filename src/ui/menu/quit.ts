@@ -4,7 +4,7 @@
 import { cls } from "../../client/session.ts";
 import { scrDrawYesNo, scrYesNoHit } from "../gl_screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

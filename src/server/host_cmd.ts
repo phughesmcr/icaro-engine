@@ -107,7 +107,8 @@ import {
   PRESPAWN_SIGNONBUFS,
   sv,
   svs,
-} from "../host/server_defs.ts";
+  svUser,
+} from "./state.ts";
 import {
   FL_GODMODE,
   FL_NOTARGET,
@@ -1342,12 +1343,12 @@ function hostPauseF(ctx: CmdExecutionContext) {
     if (sv.paused) {
       svBroadcastPrintf(
         "%s paused the game\n",
-        prGetString(hostState.svPlayer!.v.netname),
+        prGetString(svUser.svPlayer!.v.netname),
       );
     } else {
       svBroadcastPrintf(
         "%s unpaused the game\n",
-        prGetString(hostState.svPlayer!.v.netname),
+        prGetString(svUser.svPlayer!.v.netname),
       );
     }
 
@@ -1489,7 +1490,7 @@ function hostTellF(ctx: CmdExecutionContext) {
  * QW's `rate` (QW/server/sv_user.c SV_Rate_f): the bytes a second the server
  * may send this player. NetQuake has no userinfo, so as with `name` and
  * `color` the client keeps it in _cl_rate, forwards it, and sends it again at
- * signon (cl_main.ts clSignonReply). Deviations: the clamp (server_defs.ts), and
+ * signon (cl_main.ts clSignonReply). Deviations: the clamp (server/state.ts), and
  * setting it prints nothing, as every signon would.
  * @see QW/server/sv_user.c SV_Rate_f
  */
@@ -1603,7 +1604,7 @@ function hostKillF(ctx: CmdExecutionContext) {
     return;
   }
 
-  if (hostState.svPlayer!.v.health <= 0) {
+  if (svUser.svPlayer!.v.health <= 0) {
     // id's text says "allready"; QuakeSpasm and Ironwail spell it "already"
     svClientPrintf(
       hostCtxClient(ctx),
@@ -1613,7 +1614,7 @@ function hostKillF(ctx: CmdExecutionContext) {
   }
 
   prGlobalStruct().time = sv.time;
-  prGlobalStruct().self = prEdictToProg(hostState.svPlayer!);
+  prGlobalStruct().self = prEdictToProg(svUser.svPlayer!);
   prExecuteProgram(prGlobalStruct().ClientKill);
 }
 
@@ -1632,9 +1633,9 @@ function hostGodF(ctx: CmdExecutionContext) {
   const hostClient = hostCtxClient(ctx);
   switch (cmdArgc()) {
     case 1:
-      hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) ^
+      svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) ^
         FL_GODMODE;
-      if (!((hostState.svPlayer!.v.flags | 0) & FL_GODMODE)) {
+      if (!((svUser.svPlayer!.v.flags | 0) & FL_GODMODE)) {
         svClientPrintf(hostClient, "godmode OFF\n");
       } else {
         svClientPrintf(hostClient, "godmode ON\n");
@@ -1642,11 +1643,11 @@ function hostGodF(ctx: CmdExecutionContext) {
       break;
     case 2:
       if (qAtof(cmdArgv(1)) !== 0) {
-        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) |
+        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) |
           FL_GODMODE;
         svClientPrintf(hostClient, "godmode ON\n");
       } else {
-        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) &
+        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) &
           ~FL_GODMODE;
         svClientPrintf(hostClient, "godmode OFF\n");
       }
@@ -1673,9 +1674,9 @@ function hostNotargetF(ctx: CmdExecutionContext) {
   const hostClient = hostCtxClient(ctx);
   switch (cmdArgc()) {
     case 1:
-      hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) ^
+      svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) ^
         FL_NOTARGET;
-      if (!((hostState.svPlayer!.v.flags | 0) & FL_NOTARGET)) {
+      if (!((svUser.svPlayer!.v.flags | 0) & FL_NOTARGET)) {
         svClientPrintf(hostClient, "notarget OFF\n");
       } else {
         svClientPrintf(hostClient, "notarget ON\n");
@@ -1683,11 +1684,11 @@ function hostNotargetF(ctx: CmdExecutionContext) {
       break;
     case 2:
       if (qAtof(cmdArgv(1)) !== 0) {
-        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) |
+        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) |
           FL_NOTARGET;
         svClientPrintf(hostClient, "notarget ON\n");
       } else {
-        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) &
+        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) &
           ~FL_NOTARGET;
         svClientPrintf(hostClient, "notarget OFF\n");
       }
@@ -1712,7 +1713,7 @@ function hostFlyF(ctx: CmdExecutionContext) {
     return;
   }
 
-  const player = hostState.svPlayer!;
+  const player = svUser.svPlayer!;
   const on = hostCheatArgument(
     player.v.movetype !== MOVETYPE_FLY,
     "fly [value] : toggle fly mode. values: 0 = off, 1 = on\n",
@@ -1736,7 +1737,7 @@ function hostNoclipF(ctx: CmdExecutionContext) {
     return;
   }
 
-  const player = hostState.svPlayer!;
+  const player = svUser.svPlayer!;
   const on = hostCheatArgument(
     player.v.movetype !== MOVETYPE_NOCLIP,
     "noclip [value] : toggle noclip mode. values: 0 = off, 1 = on\n",
@@ -1780,7 +1781,7 @@ function hostSetPosF(ctx: CmdExecutionContext) {
     return;
   }
 
-  const v = hostState.svPlayer!.v;
+  const v = svUser.svPlayer!.v;
   const argc = cmdArgc();
   const hostClient = hostCtxClient(ctx);
   if (argc !== 7 && argc !== 4) {
@@ -1819,7 +1820,7 @@ function hostSetPosF(ctx: CmdExecutionContext) {
     v.fixangle = 1;
   }
 
-  svLinkEdict(sv.world, hostState.svPlayer!, false);
+  svLinkEdict(sv.world, svUser.svPlayer!, false);
 }
 
 /** @see WinQuake/host_cmd.c Host_Ping_f */
@@ -2794,7 +2795,7 @@ function hostSpawnF(ctx: CmdExecutionContext) {
 
       // call the spawn function
       qcvm.prGlobalStruct.time = sv.time;
-      qcvm.prGlobalStruct.self = prEdictToProg(hostState.svPlayer!);
+      qcvm.prGlobalStruct.self = prEdictToProg(svUser.svPlayer!);
       prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
 
       if (
@@ -2884,7 +2885,7 @@ function hostSpawnF(ctx: CmdExecutionContext) {
   msgWriteAngle(hostClient.message, 0);
 
   svWriteClientdataToMessage(
-    hostState.svPlayer!,
+    svUser.svPlayer!,
     hostClient.message,
   );
 

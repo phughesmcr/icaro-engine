@@ -27,7 +27,7 @@
 //
 // Client state is then in src/client/session.ts (cl.time, cl.stats,
 // clEntities) and
-// server state in src/host/server_defs.ts (sv, svs). Commands go in with
+// server state in src/server/state.ts (sv, svs). Commands go in with
 // cbufAddText (src/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
@@ -102,7 +102,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../src/platform/deno/game_data.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { composeHeadless, type MenuPorts } from "./compose.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed

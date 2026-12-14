@@ -3,7 +3,7 @@
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import { openSocket, useSockets } from "../support/net_sockets.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { clState } from "../../src/client/client_state.ts";
 import { msgState } from "../../src/net/msg_state.ts";
 
@@ -25,7 +25,7 @@ const { mod_brush, mod_alias } = await import(
 const { modFindName } = await import(
   "../../src/sim/model/known.ts"
 );
-const { sv } = await import("../../src/host/server_defs.ts");
+const { sv } = await import("../../src/server/state.ts");
 const { audioDriverInstall } = await import(
   "../../src/platform/ports/audio_port.ts"
 );

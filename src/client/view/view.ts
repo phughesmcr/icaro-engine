@@ -77,7 +77,8 @@ const scr_ofsy = new Cvar("scr_ofsy", "0", false);
 const scr_ofsz = new Cvar("scr_ofsz", "0", false);
 
 import { cl_rollangle, cl_rollspeed, vCalcRoll } from "../../sim/view_roll.ts";
-import { hostState, hostTiming } from "../../host/host_state.ts";
+import { hostState } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_LAVA,

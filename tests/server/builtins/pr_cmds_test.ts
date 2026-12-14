@@ -43,7 +43,8 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
 import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/engine_defs.ts";
-import { sv, svs, teamplay } from "../../../src/host/server_defs.ts";
+import { sv, svs } from "../../../src/server/state.ts";
+import { teamplay } from "../../../src/sim/rules_cvars.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
@@ -85,7 +86,8 @@ const msgIo = await import("../../../src/net/msg_io.ts");
 const net_framing = await import("../../../src/net/framing.ts");
 const { OFS_PARM1 } = await import("../../../src/vm/opcodes.ts");
 const progs = await import("../../../src/vm/progs.ts");
-const server = await import("../../../src/host/server_defs.ts");
+const server = await import("../../../src/server/state.ts");
+const rules = await import("../../../src/sim/rules_cvars.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { svc_localsound } = await import(
   "../../../src/games/shared/protocol.ts"
@@ -1228,11 +1230,11 @@ Deno.test("infokey reads a player's keys, and the serverinfo for world", () => {
   assertEqual(infokey(0, "*version").startsWith("Icaro "), true, "*version");
   assertEqual(infokey(0, "nokey"), null, "no serverinfo key");
 
-  for (const cvar of [server.deathmatch, sv_aim]) {
+  for (const cvar of [rules.deathmatch, sv_aim]) {
     if (cvarFindVar(cvar.name) === null) cvarRegisterVariable(cvar);
   }
   assertEqual(infokey(0, "sv_aim"), null, "a cvar that isn't serverinfo");
-  const old = server.deathmatch.string;
+  const old = rules.deathmatch.string;
   try {
     cvarSet("deathmatch", "2");
     assertEqual(infokey(0, "deathmatch"), "2", "serverinfo cvar");

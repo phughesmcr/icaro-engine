@@ -80,7 +80,7 @@ import {
   svMove,
   svPhysicsClient,
 } from "./sv_phys.ts";
-import { hostState, hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { msgState } from "../net/msg_state.ts";
 import {
   ev_entity,
@@ -109,7 +109,7 @@ import {
   prSetTempString,
 } from "../vm/progs.ts";
 import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
-import type { Client } from "../host/server_defs.ts";
+import type { Client } from "./state.ts";
 import { svClientPrintf } from "./messages.ts";
 import {
   CSDOWNLOAD_NONE,
@@ -119,7 +119,8 @@ import {
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
   svs,
-} from "../host/server_defs.ts";
+  svUser,
+} from "./state.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,
@@ -619,7 +620,7 @@ export function svClientThink(client: Client): void {
 }
 
 /**
- * The move flood limit (server_defs.ts SV_MOVE_FLOOD_RATE): takes one move from the
+ * The move flood limit (server/state.ts SV_MOVE_FLOOD_RATE): takes one move from the
  * client's bucket at `now`, or returns false if it is empty. Not in C.
  */
 export function svMoveAllowed(client: Client, now: number): boolean {
@@ -1015,7 +1016,7 @@ export function svRequestCsprogs(
 export function svReadClientMessage(client: Client): boolean {
   // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
   // edict as svPlayer (svExecuteUserCommand passes the client)
-  hostState.svPlayer = client.edict;
+  svUser.svPlayer = client.edict;
   let ret;
   let reliableProcessed = 0;
   let unreliableProcessed = 0;
@@ -1193,7 +1194,7 @@ export function svRunClients(): void {
       continue;
     }
 
-    hostState.svPlayer = client.edict;
+    svUser.svPlayer = client.edict;
 
     if (!svReadClientMessage(client)) {
       playerDeps.svDropClient(client, false); // client misbehaved...

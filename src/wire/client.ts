@@ -52,7 +52,8 @@ import {
 } from "../console/keys/keys.ts";
 import { keybindings } from "../console/keys/tables.ts";
 import type { ClientHost } from "../host/client_port.ts";
-import { hostState, hostTiming } from "../host/host_state.ts";
+import { hostState } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { localServerInput } from "../host/local_server.ts";
 import {
   inWebDefaults,

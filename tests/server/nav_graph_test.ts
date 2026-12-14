@@ -190,9 +190,7 @@ Deno.test({
     const { svInit, svSpawnServer } = await import(
       "../../src/server/sv_main.ts"
     );
-    const { Client, sv, svs } = await import(
-      "../../src/host/server_defs.ts"
-    );
+    const { Client, sv, svs } = await import("../../src/server/state.ts");
     const { modInit, rInitTextures } = await import(
       "../../src/sim/model/load.ts"
     );

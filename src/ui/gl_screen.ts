@@ -85,7 +85,7 @@ import { clFrame } from "../client/frame.ts";
 import { clState } from "../client/client_state.ts";
 import { scrState } from "./screen_state.ts";
 import { scr_viewsize } from "../client/cvars.ts";
-import { hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { conState } from "../console/console_state.ts";
 import { keyState } from "../console/keys/key_state.ts";
 import { key_console, key_game, key_message } from "../platform/key_codes.ts";

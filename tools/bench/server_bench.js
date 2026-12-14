@@ -27,11 +27,12 @@ import {
 } from "../../src/server/sv_main.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svMove } from "../../src/server/world.ts";
-import { coop, deathmatch, skill, sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
+import { coop, deathmatch, skill } from "../../src/sim/rules_cvars.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 

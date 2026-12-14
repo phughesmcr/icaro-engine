@@ -12,7 +12,7 @@ import {
   comLoadFileAsString,
 } from "../../../src/fs/game_files.ts";
 import "../../../src/server/host_frame.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import {
   GD_BASE_MAPS,
   GD_DATA_DIR,

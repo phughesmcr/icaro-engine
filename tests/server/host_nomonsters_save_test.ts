@@ -13,7 +13,8 @@ const zone = await import("../../src/console/memory_init.ts");
 const host_cmd = await import("../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const pr_edict = await import("../../src/vm/edict.ts");
-const server = await import("../../src/host/server_defs.ts");
+const server = await import("../../src/server/state.ts");
+const rules = await import("../../src/sim/rules_cvars.ts");
 const client = await import("../../src/client/session.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 
@@ -110,7 +111,7 @@ Deno.test("load resets deathmatch, coop and teamplay, as a single-player game", 
   );
   const oldDemonum = client.cls.demonum;
   const registered = [];
-  for (const v of [server.deathmatch, server.coop, server.teamplay]) {
+  for (const v of [rules.deathmatch, rules.coop, rules.teamplay]) {
     if (cvar.cvarFindVar(v.name) === null) {
       cvar.cvarRegisterVariable(v);
       registered.push(v);

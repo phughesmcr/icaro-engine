@@ -136,7 +136,7 @@ import {
   cvarVariableString,
 } from "../../../src/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
-import { Client, sv, svs } from "../../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../../src/server/state.ts";
 import {
   svCsqcActive,
   svCsqcSnapshot,
@@ -3930,9 +3930,7 @@ async function withPacketConnection(fn) {
   const { prAppendString } = await import(
     "../../../src/vm/progs.ts"
   );
-  const { hostTiming } = await import(
-    "../../../src/host/host_state.ts"
-  );
+  const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
   const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon];
   const realtime = hostTiming.realtime;
   cls.state = ca_connected;

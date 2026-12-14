@@ -366,7 +366,8 @@ import {
   cdAudioPlay,
   cdAudioResume,
 } from "../../platform/ports/audio_port.ts";
-import { hostState, hostTiming } from "../../host/host_state.ts";
+import { hostState } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { comArgsState } from "../../console/args_state.ts";
 import { msgState } from "../../net/msg_state.ts";
 import { perfMark, perfMeasure } from "../../platform/perf_marks.ts";

@@ -1,5 +1,5 @@
-// Origin: WinQuake/server.h; QW/server/server.h; Ironwail Quake/server.h; Quakespasm-Spiked Quake/server.h
-// server structures and constants
+// Origin: WinQuake/server.h; WinQuake/sv_user.c; QW/server/server.h; Ironwail Quake/server.h; Quakespasm-Spiked Quake/server.h
+// server structures, their state and limits
 
 import {
   MAX_CL_STATS,
@@ -24,9 +24,7 @@ import type { Edict } from "../vm/progs.ts";
 import type { Model } from "../sim/model/types.ts";
 import { World } from "../sim/world_state.ts";
 import type { NetSocket } from "../net/socket.ts";
-import type { ServerNav } from "../server/nav_graph.ts";
-import { Cvar } from "../console/cvar_registry.ts";
-import { SERVER_OK } from "../platform/trust.ts";
+import type { ServerNav } from "./nav_graph.ts";
 
 export const MAX_SIGNON_BUFFERS = 256; // Ironwail server.h
 
@@ -584,18 +582,6 @@ export class Client {
   }
 }
 
-// Extern cvars. C defines them in host.c and extern's them in server.h; they
-// live here so the server modules needn't import host.ts, which registers
-// them (hostInitLocal).
-
-export const fraglimit = new Cvar("fraglimit", "0", false, true);
-export const timelimit = new Cvar("timelimit", "0", false, true);
-// SERVER_OK: quakec_rogue motd.qc
-export const teamplay = new Cvar("teamplay", "0", false, true, SERVER_OK);
-export const skill = new Cvar("skill", "1"); // 0 - 3
-export const deathmatch = new Cvar("deathmatch", "0"); // 0, 1, or 2
-export const coop = new Cvar("coop", "0"); // 0 or 1
-
 // Global server state
 
 export const svs = new ServerStatic(); // persistant server info
@@ -613,6 +599,12 @@ export function svClearServer(): void {
   sv.world = world;
 }
 
-// svPlayer is hostState's, and the host timing hostTiming's (host_state.ts):
-// those import nothing, so every module can read them. C's host_client is the
+/**
+ * sv_user.c's sv_player: the edict of host_client, set by SV_RunClients. Not a
+ * field of sv, which svClearServer resets.
+ * @see WinQuake/sv_user.c sv_player
+ */
+export const svUser: { svPlayer: Edict | null } = { svPlayer: null };
+
+// The host timing is hostTiming's (sim/frame_clock.ts). C's host_client is the
 // client of the command context a handler is given (cmd_state.ts).

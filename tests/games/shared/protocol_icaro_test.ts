@@ -17,7 +17,6 @@ import { assertEqual } from "../../support/assert.ts";
 import { TD_Mount } from "../../support/test_data.ts";
 import { serverState } from "../../support/server_state.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
-import { hostState } from "../../../src/host/host_state.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -30,6 +29,7 @@ import {
   msgState,
 } from "../../../src/net/msg_state.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
+import { svUser } from "../../../src/server/state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/world_surfaces.ts");
@@ -164,7 +164,7 @@ const {
 const { prAllocEdicts, edAlloc, edFree } = await import(
   "../../../src/vm/edict.ts"
 );
-const { sv, svs } = await import("../../../src/host/server_defs.ts");
+const { sv, svs } = await import("../../../src/server/state.ts");
 const { FL_JUMPRELEASED } = await import("../../../src/sim/edict_constants.ts");
 const {
   svEmitPacketEntities,
@@ -1466,7 +1466,7 @@ function withClientdataProgs(ent, fn) {
     fielddefs: qcvm.prFielddefs,
     globals: qcvm.prGlobalStruct,
     strings: qcvm.prStringsData,
-    player: hostState.svPlayer,
+    player: svUser.svPlayer,
     precache: sv.modelPrecache,
   };
   try {
@@ -1474,14 +1474,14 @@ function withClientdataProgs(ent, fn) {
     prSetStringsData(new TextEncoder().encode("\0"));
     qcvm.prGlobalStruct = { serverflags: 0 };
     sv.modelPrecache = [""];
-    hostState.svPlayer = ent;
+    svUser.svPlayer = ent;
     fn();
   } finally {
     qcvm.prFielddefs = saved.fielddefs;
     qcvm.prGlobalStruct = saved.globals;
     prSetStringsData(saved.strings);
     sv.modelPrecache = saved.precache;
-    hostState.svPlayer = saved.player;
+    svUser.svPlayer = saved.player;
   }
 }
 

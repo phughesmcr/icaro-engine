@@ -18,7 +18,7 @@ import {
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { ca_connected } from "../../../src/host/client_port.ts";
-import { sv, svs } from "../../../src/host/server_defs.ts";
+import { sv, svs } from "../../../src/server/state.ts";
 import {
   FL_GODMODE,
   FL_NOTARGET,
@@ -34,7 +34,7 @@ import {
   hostMaybeOfferContinue,
 } from "../../../src/server/host_cmd.ts";
 import { hostCheckAutosave } from "../../../src/server/host_frame.ts";
-import { hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { keyEvent, keyModalActive } from "../../../src/console/keys/keys.ts";
 import {

@@ -9,7 +9,7 @@ import {
   HOST_NETINTERVAL,
   host_timescale,
 } from "../../src/server/host_frame.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { scrState } from "../../src/ui/screen_state.ts";
 import { TC_RestoreState, TC_SetState } from "../support/client_bind.ts";
 

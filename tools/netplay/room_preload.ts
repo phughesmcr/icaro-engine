@@ -66,7 +66,7 @@ interface room_events_t {
  * ahead of game_server.ts.
  */
 async function countEvents(counts: room_events_t) {
-  const { sv } = await import("../../src/host/server_defs.ts");
+  const { sv } = await import("../../src/server/state.ts");
   const { svQcvm } = await import("../../src/vm/progs_state.ts");
   const table = svQcvm.prBuiltins;
   for (let i = 0; i < table.length; i++) {

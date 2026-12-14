@@ -12,9 +12,9 @@ import {
 import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { type NetRoom } from "../../net/net_main.ts";
-import { coop, skill, teamplay } from "../../host/server_defs.ts";
+import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
 import { localServer, localServerLink } from "../../host/local_server.ts";
 import { turnstileCancel } from "../../platform/ports/input_port.ts";
 import {

@@ -32,7 +32,7 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../src/sim/engine_defs.ts";
-import { sv, svs } from "../../src/host/server_defs.ts";
+import { sv, svs } from "../../src/server/state.ts";
 import { MOVETYPE_NONE, MOVETYPE_PUSH } from "../../src/sim/edict_constants.ts";
 import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";

@@ -21,7 +21,7 @@ import { localServer } from "../../../src/host/local_server.ts";
 import { hostAutoSave } from "../../../src/server/host_cmd.ts";
 import { STAT_HEALTH } from "../../../src/sim/engine_defs.ts";
 import { AUTOSAVE_META_KEY } from "../../../src/platform/browser/autosave.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";

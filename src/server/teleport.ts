@@ -29,7 +29,7 @@ import {
   TELEPORT_RING,
 } from "../net/protocol/protocol_defs.ts";
 import { teleportOffset } from "../sim/teleport_turn.ts";
-import type { Client } from "../host/server_defs.ts";
+import type { Client } from "./state.ts";
 
 const RING_MASK = TELEPORT_RING - 1;
 

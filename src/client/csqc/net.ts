@@ -59,7 +59,7 @@ import {
   ICARO_PACKET_RATE,
   QCREQUEST_UINT32,
 } from "../../net/protocol/protocol_defs.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { ca_connected, SIGNONS } from "../../host/client_port.ts";
 import {
   ev_entity,
@@ -498,7 +498,7 @@ export const NETERR_DISCONNECTED = 2;
 export const NETERR_MTU = 3;
 export const NETERR_CLOGGED = 4;
 
-// The sendpacket limit's bucket, as the server's (server_defs.ts ICARO_PACKET_RATE)
+// The sendpacket limit's bucket, as the server's (net/protocol/protocol_defs.ts ICARO_PACKET_RATE)
 let packetTokens = ICARO_PACKET_BURST;
 let packetTime = 0;
 

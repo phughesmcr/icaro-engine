@@ -13,10 +13,10 @@ import {
 } from "../../agent/api.ts";
 import { headlessFrame } from "../../host.ts";
 import "../../../../src/server/host_frame.ts";
-import { svs } from "../../../../src/host/server_defs.ts";
+import { svs } from "../../../../src/server/state.ts";
 import { cvarVariableValue } from "../../../../src/console/cvar.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
-import { hostTiming } from "../../../../src/host/host_state.ts";
+import { hostTiming } from "../../../../src/sim/frame_clock.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

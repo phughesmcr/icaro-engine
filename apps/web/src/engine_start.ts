@@ -80,7 +80,7 @@ import {
   netUnconfirmedLobby,
 } from "../../../src/net/net_main.ts";
 import { cl, cls } from "../../../src/client/session.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 import {
   vidStartFrameLoop,
   vidUncappedInterval,

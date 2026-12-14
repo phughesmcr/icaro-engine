@@ -90,7 +90,7 @@ import { clFrame, clListener, clWorld } from "../client/frame.ts";
 import { clState } from "../client/client_state.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { gameClientState, NO_CLIENT_ASSETS } from "../host/game_client.ts";
-import { NO_AGENT_GAME } from "../host/agent_game.ts";
+import { NO_AGENT_GAME } from "../game-api/agent_game.ts";
 import { r_nolerp_list, r_noshadow_list } from "../render/frontend/refresh.ts";
 import type { DrawVid } from "../ui/draw.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_port.ts";

@@ -28,7 +28,7 @@ import {
   gameClientState,
   NO_CLIENT_ASSETS,
 } from "../../src/host/game_client.ts";
-import { NO_AGENT_GAME } from "../../src/host/agent_game.ts";
+import { NO_AGENT_GAME } from "../../src/game-api/agent_game.ts";
 import { keyEvent } from "../../src/console/keys/keys.ts";
 import { K_ESCAPE, key_game, key_menu } from "../../src/platform/key_codes.ts";
 import { keyState } from "../../src/console/keys/key_state.ts";
@@ -38,7 +38,7 @@ import {
   prInitProgsBuiltins,
 } from "../../src/server/builtins/pr_cmds.ts";
 import { PROGHEADER_CRC } from "../../src/vm/progdefs.ts";
-import { sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const SELF = "tests/game-api/stub_client_game_test.ts";

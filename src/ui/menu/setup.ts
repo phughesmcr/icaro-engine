@@ -3,7 +3,7 @@
 
 import { cl_color, cl_name } from "../../client/cl_main.ts";
 import { cbufAddText } from "../../console/cmd.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,

@@ -25,7 +25,7 @@ const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const sys = await import("../../src/platform/sys.ts");
 const { netState } = await import("../../src/net/globals.ts");
-const { svs } = await import("../../src/host/server_defs.ts");
+const { svs } = await import("../../src/server/state.ts");
 const { noClientPorts, wireServerPorts } = await import(
   "../../src/wire/server.ts"
 );

@@ -11,7 +11,7 @@
 // createClient and the temp entities) is a separate object, so the dedicated
 // server, which imports the GameModule, loads no client module.
 
-import type { AgentGame } from "../host/agent_game.ts";
+import type { AgentGame } from "./agent_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
 import type { GLPic } from "../platform/ports/render_port.ts";
 import type {

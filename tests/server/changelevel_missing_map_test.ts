@@ -13,7 +13,7 @@ import { cls } from "../../src/client/session.ts";
 import { ca_disconnected } from "../../src/host/client_port.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
-import { sv } from "../../src/host/server_defs.ts";
+import { sv } from "../../src/server/state.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { sprintf } from "../../src/console/sprintf.ts";

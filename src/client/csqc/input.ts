@@ -17,7 +17,7 @@
  */
 import { conPrintf } from "../../console/print.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { CONTENTS_EMPTY } from "../../sim/model/bspfile.ts";
 import {
   DEF_SAVEGLOBAL,

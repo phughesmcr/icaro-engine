@@ -72,7 +72,7 @@ import {
   host_maxfps,
   host_timescale,
 } from "../../../src/server/host_frame.ts";
-import { hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { key_console, key_game } from "../../../src/platform/key_codes.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
@@ -90,7 +90,7 @@ import {
 } from "../../../src/client/lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
-import { sv } from "../../../src/host/server_defs.ts";
+import { sv } from "../../../src/server/state.ts";
 
 await import("../../support/client_calls.ts");
 

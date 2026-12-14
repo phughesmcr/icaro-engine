@@ -212,9 +212,9 @@ function gameFolder(path) {
  * import client/. A folder with no row here (net/, console/, fs/ and the rest) is not ordered.
  */
 const ABOVE = {
-  sim: ["vm", "game-api", "server", "client", "ui", "fx"],
-  vm: ["server", "client", "ui", "fx"],
-  "game-api": ["server", "client", "ui", "fx"],
+  sim: ["vm", "game-api", "server", "client", "ui", "fx", "host"],
+  vm: ["server", "client", "ui", "fx", "host"],
+  "game-api": ["server", "client", "ui", "fx", "host"],
   server: ["client", "ui", "fx"],
   client: ["server", "ui", "fx"],
   ui: ["fx"],
@@ -599,7 +599,7 @@ export const DUPLICATE_GLOBALS = [
   {
     why: "pr_edict.ts reads whichever cvar prSetDeathmatch hands it",
     names: ["deathmatch"],
-    files: ["src/vm/edict.ts", "src/host/server_defs.ts"],
+    files: ["src/vm/edict.ts", "src/sim/rules_cvars.ts"],
   },
   {
     why: "CSQC sorts its own scoreboard, apart from the Quake game's bar",

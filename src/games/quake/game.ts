@@ -55,8 +55,8 @@ import {
   roomExitRuleValues,
 } from "../shared/room_rules.ts";
 import { hostCheatAllowed } from "../../server/host_cmd.ts";
-import { hostState } from "../../host/host_state.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
+import { svUser } from "../../server/state.ts";
 
 export const quakeGame: GameModule = {
   name: "quake",
@@ -91,7 +91,7 @@ function hostGiveF(ctx: CmdExecutionContext) {
   }
 
   // C reads sv_player unchecked; give is only reached from a client's command.
-  const svPlayer = hostState.svPlayer!;
+  const svPlayer = svUser.svPlayer!;
   const t = cmdArgv(1);
   const v = parseInt(cmdArgv(2)) || 0; // atoi
   const c0 = t.charAt(0);
@@ -288,7 +288,7 @@ function hostGiveF(ctx: CmdExecutionContext) {
 
 // johnfitz: "give a" replaces the armour type, as picking up armour does
 function hostGiveArmor(armortype: number, value: number, item: number) {
-  const svPlayer = hostState.svPlayer!; // as in hostGiveF
+  const svPlayer = svUser.svPlayer!; // as in hostGiveF
   const items = svPlayer.v.items | 0;
   svPlayer.v.armortype = armortype;
   svPlayer.v.armorvalue = value;

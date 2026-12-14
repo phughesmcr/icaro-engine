@@ -11,7 +11,7 @@
 // any module can import it without joining a cycle or changing which modules
 // load, or in which order.
 
-import { type AgentGame, NO_AGENT_GAME } from "./agent_game.ts";
+import { type AgentGame, NO_AGENT_GAME } from "../game-api/agent_game.ts";
 import type {
   ClientAssets,
   GameClient,

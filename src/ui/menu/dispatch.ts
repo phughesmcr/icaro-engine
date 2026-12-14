@@ -8,7 +8,7 @@ import { scrModalYesNoAt } from "../gl_screen.ts";
 import { scrState } from "../screen_state.ts";
 import { conToggleConsoleF } from "../../console/console.ts";
 import { cvarFindVar, cvarRegisterVariable } from "../../console/cvar.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   keyEvent,
   keyModalActive,

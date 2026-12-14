@@ -46,7 +46,7 @@ import {
 import { netGetMessage } from "../../net/net_main.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import { udKeepDemo } from "../../platform/ports/userdata_port.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { clState } from "../client_state.ts";
 import {
   type CmdExecutionContext,

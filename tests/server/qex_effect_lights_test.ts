@@ -16,7 +16,7 @@ import {
 } from "../../src/vm/opcodes.ts";
 import { prAllocEdicts, prFindSupportedEffects } from "../../src/vm/edict.ts";
 import { prSetStringsData } from "../../src/vm/progs.ts";
-import { Client, sv, svs } from "../../src/host/server_defs.ts";
+import { Client, sv, svs } from "../../src/server/state.ts";
 import {
   EF_QEX_CANDLELIGHT,
   EF_QEX_PENTALIGHT,
