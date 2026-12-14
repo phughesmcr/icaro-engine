@@ -126,6 +126,23 @@ chooses among manifests, from `-game`'s `icaro-module.txt` as now. CSQC has its
 own builtins, so the page should need no more of `progs` than the
 `pr_checkextension` cvar [inferred]; PR 12b confirms it.
 
+As built (PR 12b's split): the page reads two things of `progs`, both now in
+the manifest's `progs`. CSQC's loader sorts a `csprogs.dat` by the header CRC
+(`prLoadClientProgs` reads `prProfile.headerCrc`), and `clLoadCSProgs` reads
+`pr_checkextension`. The server module's `progs` spreads the manifest's and adds
+the builtins. `prInit` still sets both from the server module, on the page too,
+so PR 11 has the page take them from the manifest when it drops `prInit`. The
+manifest's half of the commands is their names (`GameManifest.commands`,
+Quake's `give`). Both registrars add each one where `give` was, with
+`svAddGameCommands`: the console's is forwarded, and a client's runs the server
+module's handler (`GameModule.commands`), as before. Registration order is
+unchanged in every realm. The page and the headless host still take the server
+module until PR 11, so `client_registry.ts` keeps pairing each client half with
+it. With `registerGame` (stage 6 item 7), `registry.ts` holds no table and
+imports no game: `client_registry.ts` registers each game's halves itself, the
+server's included until PR 11 drops it, and `server_games.ts` registers the
+server halves for the dedicated server and the Worker.
+
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
 12b that member is two: `manifest`, and `server`, null on the page as `client`
@@ -160,28 +177,19 @@ the room server call them.
 
 ## Tick paths
 
-Two functions step a server today [code]:
+One function steps a server, `serverFrame` (`src/server/server_frame.ts`), for
+every host. Each caller keeps its own clock and its extras (autosave and
+`serverprofile` on a page or in a Worker; heartbeat, idle exit and timing log
+in the room), and runs its command buffer and polls the net first:
 
-| Caller | Function | Clock |
-| --- | --- | --- |
-| Page or headless host, server in thread | `hostServerFrame` (`src/server/server_frame.ts`) from the listen frame | the host frame; 72 Hz under isolation |
-| Server Worker, single player | the same, through `hostWorkerFrame` (`:849`) | the page's `tick` |
-| Server Worker, room | the same | `roomTicksDue` (`src/server/room_clock.ts`) |
-| Dedicated room | its own sequence in `apps/room-server/game_server.ts` | `sys_ticrate`, `roomTicksDue` |
+| Caller | Clock |
+| --- | --- |
+| Page or headless host, server in thread (`hostServerFrame`) | the host frame; 72 Hz under isolation |
+| Server Worker, single player (`hostWorkerFrame`) | the page's `tick` |
+| Server Worker, room (the same) | `roomTicksDue` (`src/server/room_clock.ts`) |
+| Dedicated room (`apps/room-server/game_server.ts`) | `sys_ticrate`, `roomTicksDue` |
 
-The review's three paths are the in-thread frame, the Worker's and the
-dedicated room's. The target is one `serverFrame(frametime)` in `server/`, used
-by both Worker clocks and the dedicated room. Each caller keeps its own clock
-and its extras (autosave and `serverprofile` in the Worker; heartbeat, idle
-exit and timing log in the room).
-
-The two sequences differ, and the listen frame follows the C:
-
-| Difference | Listen and Worker | Dedicated room | One frame does |
-| --- | --- | --- | --- |
-| Pause | no moves and no physics while `sv.paused` | no moves (`svMovesRun`), but `svPhysics()` still runs the world | the C's rule: a paused room's world stops too |
-| Command buffer | before the server frame | after `svClearDatagram` | before |
-| `netPoll` | the host frame calls it | none | each caller polls before `serverFrame` |
+It follows the C's rule on pause: a paused world stands still.
 
 `tools/bench` keeps calling `svPhysics` directly, so checksums don't move.
 
@@ -205,7 +213,8 @@ The Worker posts its messages before `tock` on the same port, so step 3 reads
 this tick's reply. Order and observation timing match in-thread lockstep, and
 nothing lags by a tick. Real-time play keeps posting at the end of the frame.
 
-`agentTic` becomes async. Its callers (`clock.ts`, `observe.ts`, `macros.ts`,
+`step` is on the page's Worker handle (`server_worker_link.ts`), and
+`host/frame.ts` `hostFrameStep` is the split frame. `agentTic` becomes async. Its callers (`clock.ts`, `observe.ts`, `macros.ts`,
 `reinforcement.ts`) are already in async functions, so the change is an `await`
 each, plus any synchronous truth read they expose.
 
@@ -232,7 +241,15 @@ entry ships, so it joins `server_worker` in `CLIENT_WORKER_ASSETS`
 | --- | --- | --- |
 | `server_worker.ts` | nothing | players |
 | an agent entry in `apps/headless/agent/` | agent probes | `?agent`, headless agent sessions, MCP |
-| a dev entry in `apps/headless/dev/` | dev probes and writes | dev sessions, the content sweep, tests; never built into the client |
+| a dev entry in `apps/headless/dev/` (PR 8, with the first dev probes) | dev probes and writes | dev sessions, the content sweep, tests; never built into the client |
+
+The harness reads each edict as a plain record (`agent/server_truth.ts`),
+on the page or through the `edicts` probe after each tic, so both modes read the
+same. A realtime `observe` with a Worker reads the last refresh's records.
+`agent_mcp.ts -serverworker` picks the Worker.
+
+A level change takes one more tic with a Worker: the client connects in the
+frame after the server's reply.
 
 `?agent` then stops forcing the server onto the page. Probes work only with a
 local server, as `truth` does today.
@@ -349,8 +366,9 @@ Gaps, and the PR that closes each:
   entity reach it. It gates PRs 8 and 10–12.
 - **Mission packs:** CI has no data. PRs 8 and 11 run the sweep with
   `-hipnotic` and `-rogue` on the maintainer's machine.
-- **Room pause:** the baseline never pauses (`tools/netplay/scenarios/`). PR 5
-  first adds a pause scenario and measures it on the old code.
+- **Room pause:** a netplay client can't pause a dedicated room (every joiner is
+  a guest), so PR 5 covers it in `apps/room-server/tests/game_server_frame_test.js`
+  instead of a scenario.
 
 PR 11's latency bar ([decision 14](#owner-decisions)), on the desktop and the phone PR 1 measures: the
 Worker's p95 time from move to reply is at most the in-thread server's plus one
@@ -376,16 +394,16 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 4 | **Split:** the page's frame into the halves before and after the server, for `step` (skip what stage 3 did) | mechanical: counts, bench, smoke |
 | 4b | Divide each mixed command handler into a page half and a server half: `name`, `color`, `rate`, `map`, `changelevel`, `restart`, `load`, the `view*` commands PR 2 didn't finish, `give`, and every server handler that opens with `cmdForwardToServer()` | behaviour: command and Worker tests, netplay, smoke, sweep |
 | 4c | **Split:** `hostInitCommands` into a server-realm registrar, its files moving to `server/commands/`, and a page registrar | mechanical: counts, command dump per realm, netplay, bench, smoke |
-| 5 | A netplay pause scenario; then one `serverFrame` in `server/server_frame.ts`, where stage 3 puts the tick, for both Worker clocks and the dedicated room, and a new baseline | behaviour: netplay (re-baselined), netplay-browser, room tests, smoke, sweep |
-| 6 | `step`, `probe` and the two extra Worker entries | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
+| 5 | One `serverFrame` in `server/server_frame.ts`, where stage 3 puts the tick, for both Worker clocks and the dedicated room | behaviour: `netplay-browser` and the 16 `move` cells, room tests, smoke. No full matrix, new baseline or sweep (2026-12-14) |
+| 6 | `step`, `probe` and the agent's Worker entry (the dev entry comes with PR 8, the build's copy of the agent entry with PR 7) | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
 | 8 | Dev sessions and the content sweep on the Worker, with a level change per game | behaviour: the sweep run both ways and compared, the last A/B; mission-pack sweep; CSQC Worker test |
 | 9a | Checked server handlers in the server's registrar for the names with a page half (`name`, `say`, `god`, `kill` and the rest), each making its page half's checks | behaviour: command dumps, the room server's registration order unchanged, Worker tests, smoke with `serverworker` 0 and 1, netplay (the 16 `move` cells) |
 | 9 | Server tests into the server-only realm (6 files) | mechanical: test count |
-| 10 | The other client tests ask for the Worker (16 files, `icaro_game` among them) | mechanical: test count, CI time noted, CSQC Worker test |
+| 10 | The other client tests ask for the Worker (16 files, `icaro_game` among them); `csqc/program`'s synthetic server (`withE2eServer`) stays on the page, since it only feeds the client messages and isn't a server realm | mechanical: test count, CI time noted, CSQC Worker test |
 | 10a | `fix/`: in a Worker-hosted deathmatch room the host's console `kick` does nothing, since it arrives as a client command, which deathmatch ignores. Send the console's own kick over the link with the host's privilege, not as a client command, so a remote client can't fake it. Opens after 4c | behaviour: `server_worker_room_test.js` with deathmatch on, smoke. It changes no netcode, server frame, load or render path, so no netplay or sweep (2026-12-14) |
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
-| 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld` | mechanical: counts, bench, CSQC Worker test |
+| 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld`. `sim/` may not import `vm/`, so it goes in two PRs: 12-1 routes `world.ts`'s VM calls through `worldDeps`, which `src/wire/world.ts` fills; 12-2 is the move | mechanical: counts, bench, CSQC Worker test |
 | 12a | **Split:** the server halves of `host/`'s startup and shutdown move to `server/`, so `host/` imports nothing from it | mechanical: counts, bench, command dump per realm, smoke |
 | 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js`. It takes `wireServerCalls` out of the page's compose: only the Worker, the room server and the headless host call it. The page's `compose.ts` also imports `svDebugServerView` from `sv_main`, for `r_showbboxes` with the server on the page, so 12b needs another route for that view or drops it there. `wireServerCalls` also gives `progsDeps`, `localServerDeps` and `bspExternalDeps` their `sv` and `svs` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
 | 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/` | mechanical: CI, smoke |
@@ -446,6 +464,42 @@ halves inside one function, and `server/` may not import `host/`:
   `parse/stufftext_test`), and the page's halves of autosave and level stay
   with the headless host. The console's `kick` in the server realm names the
   host player, as the page's does (`svKickF` with no name, after #1219).
+- **10, `icaro_game`, as built.** Its 11 tests of the server's TypeScript
+  entity API (`trigger_ts_print`, handlers, physics, game messages) went to
+  `tests/server/entity_game_test.ts`, in the server realm: the centerprints
+  and game messages are checked as the bytes the peer was sent. Its 13 client
+  tests (menus, HUD, CSQC, the agent, config) run on the Worker with the
+  agent's entry.
+- **10, first part, as built.** 10 of PR 10's files run their server in the
+  Worker (`headlessInit`'s `serverWorker`), with no probes: 7 of
+  `tests/client/csqc/` (`delta`, `effects`, `entities`, `input`, `polygon`,
+  `skeleton`, `uri`), `client/net/stufftext_trust`, `client/net/parse/message`
+  (its fuzz client) and `apps/headless/tests/headless_record`. Each asserts at
+  boot that its Worker started and stops it on `unload`. Frames that wait for
+  the server yield a task (`tests/support/worker_frames.ts`), and a signon
+  wait after a level change first waits for the new level's `spawnCount`. The
+  rest wait for probes ([survey](#tests); notes in the PR): `csqc/program`
+  (two `sv.csprogs*` reads, a virtual csprogs.dat the Worker can't see, and a
+  synthetic server), `parse/stufftext`, `console_commands`, `headless_client`,
+  `headless_game_dirs`, `icaro_game` (and PR 7, for the agent), and
+  `stub_client_game`, whose stub server half the Worker can't load.
+- **10, second part.** `headless_game_dirs` and `headless_client` run on the
+  Worker with the agent's entry (`apps/headless/agent/server_worker_entry.ts`):
+  the server's map and player count come from `localServer()`, `sv.time` from
+  the `time` probe, and progs.dat's CRC from a `serverInfo` probe (with the
+  csprogs.dat size and hash `csqc/program` needs). `icaro_game` has grown 11
+  tests of the server's TypeScript entity API, which go to the server realm
+  rather than to probes, in their own PR.
+- **10, on the dev entry, as built.** `console_commands`, `parse/stufftext`
+  and `csqc/program` run their server in the Worker with PR 8's dev entry
+  (`apps/headless/dev/server_worker_entry.ts`): its `eval` reads and writes
+  the server's state (the player's movetype, origin and items, a client's
+  command, the client's message) and adds the virtual
+  csprogs.dat to the Worker's search path. Waits for a forwarded command end
+  on its reply, or on a `ping`'s; `stufftext` waits on a marker stat sent
+  after its lines. `csqc/program` reads `sv.csprogs*` with `serverInfo`, and
+  its synthetic server (`withE2eServer`) stays
+  on the page.
 
 ### `host_serverworker`
 
@@ -466,7 +520,7 @@ the one after.
 | Probe round trips make agent and test runs slow | One batch per tic; PR 7 records the MCP tests' run time. |
 | Worker boots make CI much slower | Server-only realm wherever no client is needed (PR 9); measure in PR 6 and 10. |
 | Low-end phones run out of memory with two copies | PR 1 measured a flagship phone only ([report](../perf/perf-realms-2026-12.md)); low-end memory is still unmeasured. If it fails, PR 11 waits and the owner decides again. |
-| Stage 5 lands on top of this | Stage 5's PRs 1, 5 and 9 start now and 2 and 8 in a `src/` window; its movement PRs 3, 4, 6 and 7 wait for this stage, at least PR 5's new netplay baseline, and its driver (6) for PRs 8 and 11 ([stage 5, decided 2026-12-14](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)). Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
+| Stage 5 lands on top of this | Stage 5's PRs 1, 5 and 9 start now and 2 and 8 in a `src/` window; its movement PRs 3, 4, 6 and 7 wait for this stage, at least PR 5, and its driver (6) for PRs 8 and 11 ([stage 5, decided 2026-12-14](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)). Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
 
 ## Owner decisions
 
@@ -479,10 +533,10 @@ All settled: 1–12 on 2026-12-13, 13 and 14 since.
 | 3 | `localServer()` | Stays as the page's status seam; only the view that reads `sv` goes. |
 | 4 | How tools reach server state | `step` and probes; no tools-only in-thread mode. |
 | 5 | An in-process twin of the server | None: a server-only realm, or a real Worker. |
-| 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. Players will see it: a paused room's monsters and movers stop, where today they carry on. Netplay is re-baselined. |
+| 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. A paused dedicated room's monsters and movers stop. Nothing can pause one today: every joiner is a guest, and its console has no client. |
 | 7 | `r_showbboxes` | Draws the server's boxes, sent over the link. |
 | 8 | Demos: does playback only cover every demo? | No, only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
-| 9 | Which PRs run the netplay matrix | PRs 4b, 5 and 11, and any that touches `net/` or the server frame. 4c ran `netplay-browser` and the 16 `move` cells instead of the matrix (owner decision, 2026-12-14), and PR 9a, added the same day, runs the 16 cells only. |
+| 9 | Which PRs run the netplay matrix | PR 4b, and any that touches `net/` or the server frame. 4c, 5 and 11 run `netplay-browser` and the 16 `move` cells instead of the matrix (owner decision, 2026-12-14), and PR 9a, added the same day, runs the 16 cells only. |
 | 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
 | 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves, and 9a (added 2026-12-14) for the server's own handlers of those names. Stage 3 tags each `host/commands/` file. |

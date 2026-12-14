@@ -10,9 +10,8 @@ const { TD_MountBase } = await import("./test_data.ts");
 const { comInitArgv, comSetContent } = await import(
   "../../src/console/args.ts"
 );
-const { chooseGame, gameContent, games } = await import(
-  "../../src/games/registry.ts"
-);
+const { gameContent } = await import("../../src/games/registry.ts");
+const { serverGame } = await import("../../src/games/server_games.ts");
 const { noClientPorts, wireServerPorts } = await import(
   "../../src/wire/server.ts"
 );
@@ -93,7 +92,7 @@ export async function serverRealm(
   comSetContent(gameContent);
   comInitArgv(args);
   await TD_MountBase();
-  const game = games[chooseGame()];
+  const game = serverGame(null).server;
 
   // as the server Worker (apps/web/src/server_worker.ts start)
   wireServerPorts(noClientPorts);
@@ -102,7 +101,7 @@ export async function serverRealm(
   clientHostState.host = null;
   memoryInit();
   cbufInit();
-  cmdInit(game.defaultCfg);
+  cmdInit(game.manifest.defaultCfg);
   comInit();
   svInitCommands();
   svInitClientCommands(game);

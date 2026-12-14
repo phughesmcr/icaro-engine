@@ -7,7 +7,11 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
-import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import {
+  headlessInit,
+  headlessMap,
+  headlessServerWorker,
+} from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
@@ -21,13 +25,12 @@ import {
   clGetFrame,
   clGetOutgoingSequence,
 } from "../../../src/client/predict/prediction.ts";
-import { cl, cls } from "../../../src/client/session.ts";
+import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { drawGetVirtualWidth } from "../../../src/ui/canvas.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../../src/net/socket.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
-import { sv } from "../../../src/server/state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   FL_ONGROUND,
@@ -55,8 +58,11 @@ import {
 import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) =>
-  headlessInit(contentGame, { pak, menuPorts: null })
+  headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
 // builtin numbers, as the program binds them
@@ -308,7 +314,7 @@ Deno.test("the mouse's events reach CSQC_InputEvent: its move, its cursor in 2D 
 
 Deno.test("runstandardplayerphysics runs the client's physics on the entity and puts the state back", () =>
   withProgram((program) => {
-    const start = Float32Array.from(sv.edicts[1].v.origin);
+    const start = Float32Array.from(clEntities[cl.viewentity].origin);
     start[2] += 120; // in the air
     const spawned = bi(N.spawn).i;
     const ed = inVM(() => {
@@ -349,7 +355,7 @@ Deno.test("runstandardplayerphysics runs the client's physics on the entity and 
 
 Deno.test("runstandardplayerphysics keeps a held jump in .pmove_flags", () =>
   withProgram((program) => {
-    const start = Float32Array.from(sv.edicts[1].v.origin);
+    const start = Float32Array.from(clEntities[cl.viewentity].origin);
     const spawned = bi(N.spawn).i;
     const ed = inVM(() => {
       const e = clQcvm.edictTable.edicts[spawned];

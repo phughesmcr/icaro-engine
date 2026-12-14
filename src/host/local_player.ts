@@ -25,7 +25,7 @@ export interface LocalClient {
   readonly present: boolean;
   /**
    * keyDest is key_game: single player runs only then, not in the console
-   * or a menu (svRunClients, hostServerFrame). True with no client.
+   * or a menu (svRunClients, serverFrame). True with no client.
    */
   readonly inGame: boolean;
   /** The client has every signon message (cls.signon === SIGNONS) */

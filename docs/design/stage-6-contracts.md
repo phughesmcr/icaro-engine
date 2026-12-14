@@ -271,8 +271,8 @@ export interface SceneTables {
   readonly mirror: SurfaceList; // world surfaces on view.mirrorPlane
   materialTexture: Int32Array; // current handle per material
   materialAlternate: Int32Array;
-  lightmapRects: Int32Array; // 4 per page
-  lightmapDirty: Uint8Array; // plane bits per page
+  lightmapRects: Int32Array; // 4 per page (built: lightmaps.rects)
+  lightmapDirty: Uint8Array; // plane bits per page (built: lightmaps.dirty)
   readonly styles: Int32Array; // 256
   readonly instances: InstanceTable;
   readonly bones: Float32Array;
@@ -306,7 +306,7 @@ export interface LineList {
 export interface InstanceTable {
   count: number;
   readonly kind: Uint8Array; // alias, skeletal, sprite, brush
-  /** viewmodel, shadow, fullbright, mirror only, alternate animation */
+  /** viewmodel, shadow, fullbright, mirror only, alternate animation, gun, decal */
   readonly flags: Uint8Array;
   readonly key: Int32Array; // stable cache id, from 1
   readonly label: Int32Array; // cl.entities index for readViewBuffers, 0 none
@@ -320,7 +320,7 @@ export interface InstanceTable {
   readonly alpha: Float32Array;
   readonly pose1: Int32Array;
   readonly pose2: Int32Array;
-  readonly blend: Float32Array;
+  readonly blend: Float64Array; // the shadow lerps on the CPU in doubles
   readonly boneOffset: Int32Array; // into bones, -1 to use the mesh's poses
   readonly light: Float32Array; // rgb per row
   readonly shadeVector: Float32Array; // 3 per row
@@ -361,6 +361,14 @@ assigned. `EntitySlots` goes.
 not `drawviewmodel` is set; `cl.viewent` gets it only when it is
 (`scene_passes.ts:795-833`). `r_drawviewmodel` and `r_drawentities` gate both in
 the front-end. In WebXR the backend pins flagged instances to the controller.
+`cl.viewent` also gets the gun flag (PR 4a): Ironwail's fov scale, the
+`cl_gun_*` offsets, its light floors and no shadow are the gun's, not a CSQC
+program's `RF_VIEWMODEL` entities'. A sprite with `SPR_ORIENTED` gets the decal
+flag, which picks its material. `blend` is a `Float64Array`, not a
+`Float32Array`, so the shadow's CPU lerp is the same as before. PR 4a writes
+the columns the backend reads so far: `skin` is the sprite frame's texture,
+and `light`, `shadeVector`, `shadowSpot`, `boneOffset` and `alpha` come with
+the skins, lighting and bones.
 
 ### Passes and multiple views
 
@@ -584,31 +592,37 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 
 ## Games
 
-`GameModule` (`src/game-api/game_module.ts:119`) is the server half.
-`ClientGame` (`game_module.ts:384`) is the client half. A game registers both,
-from compose, never from a module body.
-[Stage 4](stage-4-separate-realms.md)'s PR 12b splits each game into `manifest`
-plus `server` (null on the page), so `module` below becomes those two, and 12b
-decides which side `agent: AgentGame` goes on.
+`GameManifest` (`src/game-api/game_module.ts`, `games/<game>/manifest.ts`) is
+what every realm loads; it imports nothing from `src/server/`. `GameModule`
+(`games/<game>/game.ts`) is the server half and holds its `manifest`.
+`ClientGame` is the client half. A game registers all three, from compose,
+never from a module body. [Stage 4](stage-4-separate-realms.md)'s PR 12b made
+the split; `server` is null on the page once stage 4 PR 11 removes the page's
+server. `agent` is a field of the registration, from `ClientGame.agent`, as
+below, since the harness is in `apps/headless/`. Stage 7's `install` is on the
+server module (`GameModule.install`).
 
 ```ts
 export interface RegisteredGame {
-  readonly module: GameModule;
+  readonly manifest: GameManifest;
+  /** The server half; null on a page with no server (after stage 4 PR 11). */
+  readonly server: GameModule | null;
   /** Null on a dedicated server, which imports no client module. */
   readonly client: ClientGame | null;
-    /** What the agent harness knows about this game, or null. */
+  /** What the agent harness knows about this game, or null. */
   readonly agent: AgentGame | null;
-  // Stage 7 adds: install?(api: EntityGame): void
 }
 
 export interface GameRegistry {
-  /** Throws on a second game with the same module.name. */
+  /** Throws on a second game with the same manifest.name. */
   registerGame(game: RegisteredGame): void;
   /**
    * The game called name, or DEFAULT_GAME when name is null; warns and gives
    * the default for a name nobody registered.
    */
   chooseGame(name: string | null): RegisteredGame;
+  /** The game called name, or null, with no warning (the Worker's lookup). */
+  findGame(name: string): RegisteredGame | null;
 }
 ```
 
@@ -632,6 +646,20 @@ The dedicated server does the same with `client: null` (`apps/room-server/game_s
 today). The server worker takes the page's game name if it is registered and
 otherwise chooses from the paks, as now (`server_worker.ts:225`).
 
+**As built (item 7).** `createGameRegistry` (`src/games/registry.ts`) makes a
+registry per realm, so a process that boots twice registers twice without
+tripping the duplicate check. It imports no game. Two lists fill it:
+`registerServerGames` (`src/games/server_games.ts`, `client: null`, `agent:
+null`) for the dedicated server and the Worker, and `registerPlayableGames`
+(`src/games/client_registry.ts`, both halves and the agent's data) for the page
+and the headless host. `contentGame` and `fixedGame` keep their names and make
+their registry when `choose()` runs, not on import; `choose()` returns the
+`RegisteredGame`, and the page and the headless host throw if its `server` is
+null until PR 11. `findGame` is an addition: the Worker's lookup of the page's
+game must not warn when the page's game is one only the page has (a test's
+stub), as `isGameName` didn't. The agent's data reaches the client as
+`ClientPlatform.agent` (`src/wire/client_setup.ts`), null for `NO_AGENT_GAME`.
+
 **Content is not part of a game's registration.** The plan has games own their
 content rules and products: each game's folder defines its `GameContent` and
 `products.ts`, and compose reads the build's default game's before anything is
@@ -654,8 +682,7 @@ registry, so `headlessInit` and `fixedGame` do not change.
 **The agent harness.** The target layout puts it in `apps/headless/`
 ([structure review](structure-review-2026-12.md)), and `src/` may not import
 `apps/`. `ClientGame.agent` (`game_module.ts:388`) therefore moves to
-`RegisteredGame.agent`. The `AgentGame` type stays in `src/host/agent_game.ts`
-(`agent_game.ts`) as a contract, the game's data stays in `src/games/`, and
+`RegisteredGame.agent`. The `AgentGame` type stays in `src/game-api/agent_game.ts` as a contract, the game's data stays in `src/games/`, and
 whatever composes a harness passes it in, using `NO_AGENT_GAME` for a game
 with none. The harness folder moves at the freeze, with the `window.icaro` agent
 verbs in the web app that need it.
@@ -788,9 +815,10 @@ read old state for what has not moved.
 | 1  | The port's first piece, with `ParticlePools`; particles split, `part_*` to `fx/`, `ParticleSink` off the renderer                      | `deno task ci`; `icaro-browser-check`: rocket trail, rain, a two-view frame                                    |
 | 2  | Texture and mesh handles: `model_upload.ts` split, `GpuTexture` gone                                                                | tests for handle disposal; browser check: external textures, a level change                                    |
 | 3a | World visibility to the front-end: leaf marking, fat PVS, the walk and its chains, `surfaceVisible`; frustum culling; XR culling from `readHeadPose` | tests that visibility matches today's on E1M1, lq_e1m1 and a synthetic map; browser: water, skybox, mirrors |
-| 3b | World lightmap building and dynamic light marking to the front-end (`lightmap.ts`, `dynamic_light.ts` split)                           | tests of the built texels; browser: stains, dynamic lights, `.lit` colour                                      |
+| 3b | World lightmap building and dynamic light marking to the front-end (`lightmap.ts`, `dynamic_light.ts` split), in two PRs: `dynamic_light.ts`, then `lightmap.ts`                           | tests of the built texels; browser: stains, dynamic lights, `.lit` colour                                      |
 | 3c | `WorldDesc` and `loadWorld` (`world_surfaces.ts` `glBuildLightmaps`, `world_meshes.ts`); sky seen                                    | tests of the descriptor; browser: a level change, water, skybox                                                |
-| 4  | Instances: alias, sprite and brush (`mesh.ts`), skins, lerp, viewmodel, render keys                                                 | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
+| 4a | Instances: the table and its fill, alias and sprite rows (`mesh.ts`), lerp, viewmodel, render keys; brush rows written, drawn from the entity until 3c | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
+| 4b | Skins by handle (`player_skin`, `csqc_skin`), the backend's cache by key (`EntitySlots` go), `createAliasMesh`                      | as 4a                                                                                                          |
 | 5  | Passes: `scene_passes.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
 | 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 

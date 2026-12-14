@@ -77,22 +77,9 @@ interface RState {
   skytexturenum: number;
   /** index in cl.loadmodel of the "window02_1" mirror texture */
   mirrortexturenum: number;
-  /**
-   * Blocks in use by the current map (QuakeSpasm lightmap_count).
-   * @see QuakeSpasm Quake/r_brush.c lightmap_count
-   */
-  lightmapCount: number;
-  /**
-   * GL_LUMINANCE (0x1909)
-   * @see QuakeSpasm Quake/r_brush.c gl_lightmap_format
-   */
-  glLightmapFormat: number;
-
-  // gl_rlight.c
-
-  /** @see WinQuake/gl_rlight.c r_dlightframecount */
-  rDlightFrameCount: number;
-  lightplane: MPlane | null;
+  // gl_rlight.c's r_dlightframecount and lightplane are the front-end's
+  // (frontend/dynamic_light.ts dlightState), as are r_brush.c's lightmap_count
+  // and gl_lightmap_format (frontend/lightmap.ts lightmapState).
 }
 
 /** glquake.h's render state; the renderer modules write it directly. */
@@ -120,8 +107,4 @@ export const rState: RState = {
   camera: null,
   skytexturenum: -1,
   mirrortexturenum: -1,
-  lightmapCount: 0,
-  glLightmapFormat: 0x1909,
-  rDlightFrameCount: 0,
-  lightplane: null,
 };

@@ -15,7 +15,7 @@ import {
   headlessInit,
   headlessMap,
 } from "../../apps/headless/host.ts";
-import { cmdAddCommand, cmdExists } from "../../src/console/cmd.ts";
+import { cmdExists } from "../../src/console/cmd.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
 import { scrModalMessage } from "../../src/ui/screen/modal.ts";
@@ -87,10 +87,22 @@ const stubClient = {
   modalMessage: scrModalMessage,
 };
 
+/** What every realm loads of the stub */
+const stubManifest = {
+  name: "stub",
+  protocolId: "stub",
+  defaultCfg: null,
+  progs: {
+    headerCrc: PROGHEADER_CRC,
+    checkextensionCvar: pr_checkextension,
+  },
+  commands: ["stub_game"],
+};
+
 const stub = {
-  game: {
-    name: "stub",
-    protocolId: "stub",
+  manifest: stubManifest,
+  server: {
+    manifest: stubManifest,
     progs: {
       headerCrc: PROGHEADER_CRC,
       initBuiltins: prInitBuiltins,
@@ -98,16 +110,12 @@ const stub = {
       checkextensionCvar: pr_checkextension,
     },
     assets: { playerModel: null, landSound: null, splashSound: null },
-    defaultCfg: null,
     roomRules: null,
-    initCommands() {
-      cmdAddCommand("stub_game", () => {});
-    },
+    commands: { stub_game: () => {} },
   },
-  clientGame: {
+  client: {
     createClient: () => stubClient,
     assets: NO_CLIENT_ASSETS,
-    agent: NO_AGENT_GAME,
     protocol: {
       id: "stub",
       tempEntities: {
@@ -117,6 +125,7 @@ const stub = {
       },
     },
   },
+  agent: NO_AGENT_GAME,
 };
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {

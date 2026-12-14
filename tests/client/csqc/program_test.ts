@@ -14,10 +14,12 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
+  headlessServerWorker,
 } from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
+import { nextTask } from "../../support/worker_frames.ts";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
 import {
@@ -227,10 +229,27 @@ import { sReverbPicked, sReverbSelect } from "../../../src/audio/reverb.ts";
 import { sStreamQueued } from "../../../src/audio/stream.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
+// the server runs in its Worker, with the dev entry, whose eval reads and
+// writes what the server holds
 await TD_WithBasePak((pak) =>
-  headlessInit(contentGame, { pak, menuPorts: null })
+  headlessInit(contentGame, {
+    pak,
+    serverWorker: true,
+    serverWorkerEntry: new URL(
+      "../../../apps/headless/dev/server_worker_entry.ts",
+      import.meta.url,
+    ),
+    menuPorts: null,
+  })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
+
+/** Runs fn(load, arg) in the server's Worker (the dev entry's eval) */
+const onServer = (fn, arg = null) =>
+  serverWorker.probe("eval", [fn.toString(), arg]);
 globalThis.window ??= { devicePixelRatio: 1 };
 
 // builtin numbers the programs use; 999 is pfFixme
@@ -1052,11 +1071,14 @@ Deno.test("csqc trust: break prints, and cvars read", () => {
   }
 });
 
-Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads none", () => {
-  comAddVirtualFile(
-    "csprogs.dat",
-    new Uint8Array(program({ CSQC_DrawHud: [] }).data),
-  );
+Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads none", async () => {
+  const csprogs = new Uint8Array(program({ CSQC_DrawHud: [] }).data);
+  comAddVirtualFile("csprogs.dat", csprogs);
+  // and the server's, in its Worker, for the maps that spawn after
+  await onServer(async (load, bytes) => {
+    const { comAddVirtualFile } = await load("src/fs/game_files.ts");
+    comAddVirtualFile("csprogs.dat", new Uint8Array(bytes));
+  }, Array.from(csprogs));
   assert(clState.clRenderer === null, "headless has a renderer");
   clLoadCSProgs();
   assert(clQcvm.progs === null, "headless loaded a program");
@@ -1081,12 +1103,19 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   }
 });
 
+/** The size and hash of the csprogs.dat the server spawned with */
+async function serverCsprogs() {
+  const info = await serverWorker.probe("serverInfo");
+  return { size: info.csprogsSize, hash: info.csprogsHash };
+}
+
 Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with", async () => {
   // the virtual file above is in the search path, and the map spawns again
   await headlessMap(GD_BASE_MAPS.hub);
   const file = new Uint8Array(comLoadFile("csprogs.dat"));
-  assertEqual(sv.csprogsSize, file.length, "size");
-  assertEqual(sv.csprogsHash, comBlockChecksum(file), "hash");
+  const { size, hash } = await serverCsprogs();
+  assertEqual(size, file.length, "size");
+  assertEqual(hash, comBlockChecksum(file), "hash");
 });
 
 Deno.test("csqc download: a client with none of the server's program gets it over the connection and runs it as the server's code", async () => {
@@ -1114,9 +1143,9 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
     assert(!csqcIsDownloaded(), "nothing loaded yet");
     csdlStart();
     // frames of a client with no renderer, which can't load it (as at signon)
-    for (let i = 0; i < 100 && csdlPhase() !== "ready"; i++) {
+    for (let i = 0; i < 500 && csdlPhase() !== "ready"; i++) {
       headlessFrame();
-      await Promise.resolve();
+      await nextTask();
     }
     assertEqual(csdlPhase(), "ready", "the program never came");
     assert(!csqcIsDownloaded(), "loaded with no renderer");
@@ -1125,7 +1154,8 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
     assert(csqcIsDownloaded(), "not loaded once it could be");
     assert(clCSQCIsFull(), "the server's program runs as the server's own");
     assertEqual(puts.length, 1, "kept in the cache");
-    assertEqual(puts[0][0], sv.csprogsHash >>> 0, "by the hello's hash");
+    const { hash } = await serverCsprogs();
+    assertEqual(puts[0][0], hash >>> 0, "by the hello's hash");
     assertEqual(puts[0][2].join(), file.join(), "the file the server hashed");
   } finally {
     clShutdownCSProgs();
@@ -1146,21 +1176,27 @@ Deno.test("csqc download: a server refuses an identity that isn't the program it
     ...csprogsCachePort,
     get: () => Promise.resolve(null),
   });
+  // why the client gave up: the server's refusal, not a program it sent
+  const printed = [];
+  conSetAgentHook((txt) => printed.push(txt));
   try {
     clShutdownCSProgs();
     csdlForget();
     clIcaro.csprogsHash = (clIcaro.csprogsHash ^ 1) >>> 0; // not the server's
     csdlStart();
     const phases = [];
-    for (let i = 0; i < 20 && phases.at(-1) !== "idle"; i++) {
+    for (let i = 0; i < 500 && phases.at(-1) !== "idle"; i++) {
       headlessFrame();
-      await Promise.resolve();
+      await nextTask();
       phases.push(csdlPhase());
     }
     assert(phases.includes("receiving"), "it asked: " + phases.join());
     assertEqual(phases.at(-1), "idle", "and was refused, not left waiting");
     assert(!csqcIsDownloaded(), "nothing loaded");
+    const why = printed.join("");
+    assert(why.includes("csprogs.dat download: the server won't send it"), why);
   } finally {
+    conSetAgentHook(null);
     clIcaro.csprogsHash = saved[0];
     csprogsCacheInstall({ ...csprogsCachePort, get: saved[1] });
     csdlForget();

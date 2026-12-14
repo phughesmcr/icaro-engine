@@ -215,3 +215,89 @@ Deno.test("svc_updatename and svc_lightstyle keep QuakeSpasm's 31 and 63 charact
     client.clLightstyle[5].length = savedStyle.length;
   }
 });
+
+// A game's own svc_icaro_ext messages, from GAME_MESSAGE_FIRST, go to its
+// GameClient.message; any other client skips them by their length.
+const { gameClientState } = await import("../../../../src/host/game_client.ts");
+const { msgReadByte } = await import("../../../../src/net/msg_read.ts");
+const { svc_icaro_ext } = await import(
+  "../../../../src/games/shared/protocol.ts"
+);
+
+/** An svc_icaro_ext message `id` with `payload`, then STAT_TOTALSECRETS 7 */
+const gameMessageBytes = (id, payload) => [
+  svc_icaro_ext,
+  id & 0xff,
+  id >> 8,
+  payload.length,
+  0,
+  ...payload,
+  svc_updatestat,
+  STAT_TOTALSECRETS,
+  7,
+  0,
+  0,
+  0,
+];
+
+/** Parses `bytes` with `game` as the client game; returns what it was given */
+function parseWithGame(game, bytes) {
+  const saved = gameClientState.client;
+  const savedStat = cl.stats[STAT_TOTALSECRETS];
+  cl.stats[STAT_TOTALSECRETS] = 0;
+  try {
+    gameClientState.client = game;
+    withServerBytes(PROTOCOL_ICARO, bytes, () => clParseServerMessage());
+    return cl.stats[STAT_TOTALSECRETS];
+  } finally {
+    gameClientState.client = saved;
+    cl.stats[STAT_TOTALSECRETS] = savedStat;
+  }
+}
+
+Deno.test("a game message goes to GameClient.message, and what it leaves unread is skipped", () => {
+  const got = [];
+  const game = {
+    message(id, length) {
+      got.push(id, length);
+      for (let i = 0; i < length - 1; i++) got.push(msgReadByte()); // not the last
+    },
+  };
+  const stat = parseWithGame(game, gameMessageBytes(0x8001, [5, 6, 9]));
+  assertEqual(got.join(), [0x8001, 3, 5, 6].join(), "id, length, payload");
+  assertEqual(stat, 7, "the next message parses");
+
+  got.length = 0;
+  parseWithGame(game, gameMessageBytes(0xffff, []));
+  assertEqual(got[0], 0xffff, "the last game id");
+  got.length = 0;
+  parseWithGame(game, gameMessageBytes(0x8000, [4]));
+  assertEqual(got.join(), "32768,1", "the first game id");
+
+  got.length = 0;
+  const below = parseWithGame(game, gameMessageBytes(0x7fff, [1]));
+  assertEqual(got.length, 0, "an engine id is not the game's");
+  assertEqual(below, 7, "and is skipped");
+});
+
+Deno.test("a client game without a message hook skips a game message", () => {
+  assertEqual(parseWithGame({}, gameMessageBytes(0x8000, [1, 2])), 7, "{}");
+  assertEqual(parseWithGame(null, gameMessageBytes(0x8000, [1, 2])), 7, "none");
+});
+
+Deno.test("a game message that reads past its length is a Host_Error", () => {
+  const game = {
+    message() {
+      for (let i = 0; i < 3; i++) msgReadByte(); // one past its 2
+    },
+  };
+  expectHostError(
+    () => parseWithGame(game, gameMessageBytes(0x8002, [1, 2])),
+    "CL_ParseServerMessage: game message 32770 read past its length",
+  );
+  // the last in its packet: the read stops at the end and sets msgBadRead
+  expectHostError(
+    () => parseWithGame(game, gameMessageBytes(0x8002, [1, 2]).slice(0, 7)),
+    "CL_ParseServerMessage: game message 32770 read past its length",
+  );
+});

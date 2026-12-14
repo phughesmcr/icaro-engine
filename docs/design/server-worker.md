@@ -34,9 +34,11 @@ a config saved while the default was 0 lists `host_serverworker "0"`, as a
 config lists every archived cvar, and keeps that browser on the page from its
 second load on, until `host_serverworker 1`),
 and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
-the load and survives a `game` switch. `?agent=` keeps the server on the
-page, saying so on the console. `tools/dev`'s browser backend opens its pages with
-`?serverworker=0`, and a dev write in Worker mode is refused with that hint. `headless_init`'s `server_worker` option starts the same Worker
+the load and survives a `game` switch. `?agent=` starts the agent's own Worker
+entry (`apps/headless/agent/server_worker_entry.ts`), which the harness steps
+and probes. `tools/dev` sessions run the server in a Worker with the dev entry
+(`apps/headless/dev/server_worker_entry.ts`), and a dev write on a page whose
+Worker no harness is linked to is refused. `headless_init`'s `server_worker` option starts the same Worker
 from Deno, for `apps/web/tests/server_worker_test.js`.
 
 A Worker that stops after it started (an uncaught error) prints that the
@@ -87,6 +89,7 @@ one bundle.
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `svs.maxclients` and its limit, `svs.spawncount`, active players, `noclip_anglehack`, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
+| `probe`: a harness's named read or write, run where the server is | `probed`: its result, or why it failed |
 | `shutdown`, `autosave`                 | `tock` (a tick ran), `loading` (a map is about to load), `autosaved` (the map, or none) |
 | `tell`: a notice for the room's joiners | |
 | `rtc`: a joiner's channel and its events (the relay) | `rtc`: the Worker's sends and closes (the relay) |
@@ -197,9 +200,11 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `sv.active` is false (its `truth` paths), so `observe`, `cmd`, `goto`,
   `new_game` and `screen_rgba`, which `deno task smoke` and the browser
   check use, work in Worker mode. `icaro.cmd` waits for the Worker's `print`
-  of a forwarded command before it returns. `truth` observations, the state
-  hash and lockstep need the in-thread server: `?agent` picks it, and
-  `?serverworker=0` for the dev functions.
+  of a forwarded command before it returns. With `?agent`, `truth`
+  observations, the state hash and lockstep work there too
+  ([stage 4](stage-4-separate-realms.md#lockstep-probes-and-the-agent-harness));
+  the dev functions that read or write the server go there through the dev
+  entry's probes.
 - **Room messages**: `hostHiddenTellJoiners` writes `svc_print` into the
   clients' buffers; in Worker mode the page posts a `tell`, which the Worker
   writes.
@@ -237,6 +242,11 @@ Ticks wait for the Worker: the page posts the next one only once the last
 `tock` is back, adding up the frame time in between (clamped to 0.1 s, as
 `_Host_FilterTime` does), so a slow Worker runs fewer, longer ticks rather
 than a queue of them.
+
+A lockstep harness posts the tick itself instead: `ServerWorker.step` resolves on
+its `tock`, and `hostFrameStep` (`host/frame.ts`) runs it between the frame's
+halves, so that frame reads the tick's reply
+([Stepping](stage-4-separate-realms.md)).
 
 The move and the server's reply now cross a thread, so the reply the client
 reads is one tick old (one frame at up to 72 Hz). Options:

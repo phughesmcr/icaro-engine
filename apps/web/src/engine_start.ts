@@ -119,6 +119,7 @@ import {
   agentRLStep,
   agentScreenRGBA,
   agentScreenshot,
+  agentServerLink,
   agentStep,
   agentTurnTo,
   agentUse,
@@ -159,6 +160,17 @@ interface EngineStartArgs {
   id1dir: string;
   /** the engine's command line */
   argv: string[];
+}
+
+/**
+ * ?agent's server Worker: server_worker.ts with the agent's probes. The
+ * literal URL is what the builds find.
+ */
+function agentServerWorkerCreate(): Worker {
+  return new Worker(
+    new URL("../../headless/agent/server_worker_entry.ts", import.meta.url),
+    { type: "module" },
+  );
 }
 
 /** The renderer, which vidInit has made by the time anything asks. */
@@ -397,7 +409,10 @@ export async function engineStart(
   // what the launcher fetched and this launch didn't use (another base)
   pakDropPrefetched();
   perfMeasure("paks", "paks-start");
-  const { game, clientGame } = contentGame.choose();
+  const chosen = contentGame.choose();
+  // The page still runs the server until stage 4 PR 11
+  const game = chosen.server;
+  if (game === null) throw new Error(chosen.manifest.name + " has no server");
 
   // Where a loose file in no pak is asked for: the game directories, then
   // id1's (each mounted with its loose files above its paks, as listed by
@@ -420,12 +435,8 @@ export async function engineStart(
   // The console prints only from hostInit on, so why the server stays on
   // the page waits for it
   let serverWorker: ServerWorker | null = null;
-  const wanted = serverWorkerWanted({
-    url: urlCfg.serverWorker,
-    agent: urlCfg.agent !== null,
-  });
-  let serverWorkerNote = wanted.why;
-  if (wanted.use === true) {
+  let serverWorkerNote: string | null = null;
+  if (serverWorkerWanted(urlCfg.serverWorker)) {
     const mounts: SWMount[] = [
       { kind: "engine", url: COM_ENGINE_PAK_URL },
       { kind: "sequence", url: id1dir + "/pak0.pak" },
@@ -434,22 +445,24 @@ export async function engineStart(
     const started = await serverWorkerStart({
       baseURL: location.href,
       argv: parms.argv,
-      game: game.name,
+      game: game.manifest.name,
       mounts,
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),
       looseDirs,
-    });
+    }, urlCfg.agent === null ? undefined : agentServerWorkerCreate);
     if (typeof started === "string") {
       serverWorkerNote = "its Worker didn't start (" + started + ")";
       sysPrintf("Server Worker didn't start: %s\n", started);
     } else {
       serverWorker = started;
       serverWorker.install();
+      // the harness steps and probes it (?agent)
+      if (urlCfg.agent !== null) agentServerLink(serverWorker);
     }
   }
 
-  const { browserRenderer, clhost } = composePage(clientGame);
+  const { browserRenderer, clhost } = composePage(chosen);
   // composePage passed in the page's server, which a Worker leaves empty
   if (serverWorker !== null) {
     browserRenderer.renderer.session.setDebugServer(serverWorker.debugView);

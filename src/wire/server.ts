@@ -119,6 +119,7 @@ import {
 } from "../host/startup.ts";
 import { hostError, hostShutdownServer } from "../host/abort.ts";
 import { bspExternalInstall } from "../sim/model/bsp_external.ts";
+import { wireWorldCalls } from "./world.ts";
 
 /** The port members and drivers only a realm with a client provides. */
 export type ClientPorts =
@@ -164,6 +165,7 @@ const localServerName = {
  */
 export function wireServerCalls(): void {
   comSetHostError(hostError);
+  wireWorldCalls();
   progsInstall({ sv, svs, hostError });
   localServerInstall({ sv, svs });
   bspExternalInstall({ server: localServerName });

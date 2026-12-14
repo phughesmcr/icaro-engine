@@ -38,7 +38,7 @@ common.conSetPrintFunctions(
 );
 
 cmd.cbufInit();
-cmd.cmdInit(quakeGame.defaultCfg); // as hostInit does
+cmd.cmdInit(quakeGame.manifest.defaultCfg); // as hostInit does
 keys.keyInit();
 clInitInput();
 

@@ -28,18 +28,13 @@ import {
 import { clState } from "../../../src/client/client_state.ts";
 import { scrUpdateScreen } from "../../../src/ui/screen/screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
-import { hostState } from "../../../src/host/host_state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { rRefdef } from "../../../src/render/frontend/refdef.ts";
-import { sv, svs } from "../../../src/server/state.ts";
-import {
-  FL_ONGROUND,
-  MOVETYPE_NOCLIP,
-} from "../../../src/sim/edict_constants.ts";
-import { svLinkEdict, svPointContents } from "../../../src/server/world.ts";
 import { agentLockstep, agentStep } from "../agent/api.ts";
+import { agentServerWorker } from "../agent/server_link.ts";
 import { sysSetRandomSeed } from "../../../src/platform/sys.ts";
 import { devCheckWrite } from "./guard.ts";
+import { devContents, devPlace } from "./view_server.ts";
 
 interface DevView {
   /** The player's origin, as setpos takes it; the eye is viewheight above */
@@ -146,29 +141,9 @@ export async function set(view: DevView): Promise<DevViewResult> {
     throw new Error("view set: fov is from 10 to 170");
   }
 
-  // every active client is the loopback one (devCheckWrite)
-  const client = svs.clients?.find((c) => c.active === true) ?? null;
-  if (client === null || client.edict === null) {
-    throw new Error("view set: no player (load a map)");
-  }
-
-  // as setpos does (server/commands/cheats.ts), and nothing left to move or shake the view
-  const edict = client.edict;
-  const v = edict.v;
-  hostState.noclipAnglehack = true;
-  v.movetype = MOVETYPE_NOCLIP;
-  v.flags = v.flags & ~FL_ONGROUND;
-  for (let i = 0; i < 3; i++) {
-    v.velocity[i] = 0;
-    v.punchangle[i] = 0;
-    if (origin !== null) v.origin[i] = origin[i];
-    if (angles !== null) {
-      v.angles[i] = angles[i];
-      v.v_angle[i] = angles[i];
-    }
-  }
-  if (angles !== null) v.fixangle = 1;
-  svLinkEdict(sv.world, edict, false);
+  const worker = agentServerWorker();
+  if (worker === null) devPlace(origin, angles);
+  else await worker.probe("dev", ["view_server", "devPlace", [origin, angles]]);
   if (fov !== null) cvarSetValue("fov", fov);
 
   // buttons "": a held step's buttons would walk the player off the spot
@@ -200,7 +175,11 @@ export async function set(view: DevView): Promise<DevViewResult> {
     angles: facing,
     fov: cvarFindVar("fov")?.value ?? 0,
     eye,
-    contents: svPointContents(sv.world, new Float32Array(eye)),
+    contents: worker === null ?
+      devContents(eye) :
+      await worker.probe("dev", ["view_server", "devContents", [
+        eye,
+      ]]) as number,
   };
 }
 

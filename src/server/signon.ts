@@ -101,7 +101,7 @@ export function svSendServerinfo(client: Client): void {
   // hostInit and game_server.ts install one) the id is deliberately "": the
   // engine names no game, and a client expects "" only when it has none too.
   const game = svGame.module;
-  msgWriteString(client.message, game !== null ? game.protocolId : "");
+  msgWriteString(client.message, game !== null ? game.manifest.protocolId : "");
   msgWriteByte(client.message, 0); // required capability words: none in use
   // optional capability words: ICAP_OPT_LERPFINISH always, and
   // ICAP_OPT_ENTSCALE when the progs has "scale"

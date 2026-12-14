@@ -18,12 +18,16 @@ import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { cvarFindVar } from "../../../src/console/cvar.ts";
 import { type Cvar } from "../../../src/console/cvar_registry.ts";
 import { inSetAgentDriven } from "../../../src/platform/ports/input_port.ts";
-import { hostFrame } from "../../../src/host/frame.ts";
+import { hostFrame, hostFrameStep } from "../../../src/host/frame.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 import { scrState } from "../../../src/ui/screen_state.ts";
-import { sv } from "../../../src/server/state.ts";
 import { clClampPitch } from "../../../src/client/input.ts";
+import {
+  agentServerActive,
+  agentServerWorker,
+  agentTruthRefresh,
+} from "./server_link.ts";
 import {
   AGENT_BUTTONS,
   type AgentAction,
@@ -188,8 +192,13 @@ export function agentReady(): boolean {
 // One lockstep tic. The extra microsecond keeps the frame above
 // _Host_FilterTime's host_maxfps gate; host_framerate makes the game time
 // exactly one tic regardless.
-export function agentTic(): void {
-  hostFrame(AGENT_TIC + 1e-6);
+export async function agentTic(): Promise<void> {
+  const server = agentServerWorker();
+  if (server === null) hostFrame(AGENT_TIC + 1e-6);
+  else {
+    await hostFrameStep(AGENT_TIC + 1e-6, server.step);
+    await agentTruthRefresh();
+  }
   agentStore.tics++;
   agentStatEvents();
 }
@@ -221,7 +230,16 @@ export function agentYield(): Promise<void> {
 // game together (which would break "exactly N tics")
 let agentQueue: Promise<unknown> = Promise.resolve();
 export function agentSerial<T>(fn: () => Promise<T> | T): Promise<T> {
-  const run = agentQueue.then(fn, fn);
+  // with a Worker, fn reads the server's edicts as they are now
+  const fresh = async (): Promise<T> => {
+    await agentTruthRefresh();
+    try {
+      return await fn();
+    } finally {
+      await agentTruthRefresh();
+    }
+  };
+  const run = agentQueue.then(fresh, fresh);
   agentQueue = run.catch(() => {});
   return run;
 }
@@ -244,7 +262,7 @@ export async function agentWaitFor(
     tics < AGENT_WAIT_TICS
   ) {
     if (agentStore.mode === "lockstep") {
-      agentTic();
+      await agentTic();
       tics++;
     }
     await agentYield();
@@ -257,14 +275,23 @@ export async function agentWaitFor(
 }
 
 // Wait until a connection or map load in progress has finished
-export function agentSettle(timeoutMs = 15000): Promise<boolean> {
-  return agentWaitFor(() => agentLoading() === false, timeoutMs);
+export async function agentSettle(timeoutMs = 15000): Promise<boolean> {
+  const loading = agentLoading();
+  const ok = await agentWaitFor(() => agentLoading() === false, timeoutMs);
+  // With a Worker the client signs on two tics behind the server's messages
+  // and the next tic pulls it up, gaining one: run it as part of the load, so
+  // that every tic after advances cl.time alike
+  if (
+    ok && loading && agentServerWorker() !== null &&
+    agentStore.mode === "lockstep"
+  ) await agentTic();
+  return ok;
 }
 
 // True while a connection or map load is in progress
 export function agentLoading(): boolean {
   if (cls.state === ca_connected && cls.signon !== SIGNONS) return true;
-  return cls.state !== ca_connected && sv.active === true;
+  return cls.state !== ca_connected && agentServerActive();
 }
 
 // ACTIONS

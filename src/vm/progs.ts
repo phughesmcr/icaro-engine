@@ -129,6 +129,14 @@ export class Edict {
   declare v: EntVars;
   /** slots of field data, for clearing and edGrowEdicts */
   declare _entityfields: number;
+  /**
+   * Not in C: a TypeScript think, touch and physics handler's id
+   * (src/vm/handlers.ts), 0 for none. A non-zero QuakeC think, touch or
+   * customphysics word wins.
+   */
+  declare tsThink: number;
+  declare tsTouch: number;
+  declare tsPhysics: number;
 
   /**
    * @param block - the table's word block, whose row `index` this edict's
@@ -179,11 +187,17 @@ export class Edict {
     this.v = new EntVars(this._fieldAccessor);
 
     this._entityfields = entityfields;
+    this.tsThink = 0;
+    this.tsTouch = 0;
+    this.tsPhysics = 0;
   }
 
   // Clear entity variable fields (memset &e->v to 0)
   clearFields(): void {
     this._fieldAccessor.clearAll();
+    this.tsThink = 0;
+    this.tsTouch = 0;
+    this.tsPhysics = 0;
   }
 
   /**

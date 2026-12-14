@@ -113,6 +113,9 @@ export const LAYERS = {
   "apps/web/src/webmcp.ts": "browser",
   // Composes the single player Worker, so it wires browser transports in.
   "src/host/server_worker_link.ts": "app",
+  // A Worker entry: it imports apps/web/src/server_worker.ts.
+  "apps/headless/agent/server_worker_entry.ts": "app",
+  "apps/headless/dev/server_worker_entry.ts": "app",
   // Netchan and transport pieces that the platform drivers build on.
   "src/net/channel.ts": "platform",
   "src/net/connect.ts": "platform",

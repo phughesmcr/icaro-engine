@@ -453,7 +453,7 @@ export async function hostInit(
 
   memoryInit();
   cbufInit();
-  cmdInit(game.defaultCfg);
+  cmdInit(game.manifest.defaultCfg);
   if (clhost !== null) clhost.initPreLocal();
   comInit(); // registers "registered" and runs comCheckRegistered
   hostInitLocal(game);

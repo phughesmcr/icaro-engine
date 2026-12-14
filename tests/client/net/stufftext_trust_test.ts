@@ -6,7 +6,11 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../../support/assert.ts";
-import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
+import {
+  headlessInit,
+  headlessMap,
+  headlessServerWorker,
+} from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
 import {
@@ -34,15 +38,18 @@ import { K_F11, K_F12 } from "../../../src/platform/key_codes.ts";
 import { keybindings } from "../../../src/console/keys/tables.ts";
 import { inAttack } from "../../../src/client/input.ts";
 import { fogGetState } from "../../../src/render/frontend/fog.ts";
-import { sv } from "../../../src/server/state.ts";
+import { localServer, setLocalServer } from "../../../src/host/local_server.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { cmdState, srcCommand } from "../../../src/console/cmd_state.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) =>
-  headlessInit(contentGame, { pak, menuPorts: null })
+  headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {
@@ -159,12 +166,12 @@ Deno.test("stufftext: demos and remote hosts are not local", () => {
   } finally {
     cls.demoplayback = false;
   }
-  const active = sv.active;
-  sv.active = false;
+  const server = localServer();
+  setLocalServer({ ...server, active: false });
   try {
     assert(clStuffTextIsLocal() === false, "loopback with no server");
   } finally {
-    sv.active = active;
+    setLocalServer(server);
   }
 });
 

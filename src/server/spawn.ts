@@ -57,6 +57,7 @@ import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import { prGlobalStruct, qcvm, serverSkill } from "../vm/progs_state.ts";
 import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
 import { svModelIndex } from "./precache.ts";
+import { hdMapStart } from "../vm/handlers.ts";
 import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";
 import { svResetPlayerModel } from "./entity_send.ts";
 import { localmodels, svMainDeps, svPlayerModel } from "./server_init.ts";
@@ -314,6 +315,10 @@ export function svSpawnServer(server: string): void {
   }
 
   sv.skyroomPos = svParseSkyRoom(sv.worldmodel?.entities);
+
+  // not in C: a TypeScript game's onMapStart, after the program loads and
+  // before the map's entities spawn
+  hdMapStart();
 
   if (sv.worldmodel && sv.worldmodel.entities) {
     edLoadFromFile(sv.worldmodel.entities);

@@ -149,7 +149,7 @@ interface DevClientEntity {
   baseline: DevState;
 }
 
-interface DevEdict {
+export interface DevEdict {
   num: number;
   free: boolean;
   /** none for a free edict */
@@ -291,7 +291,7 @@ function devDrawn(ent: Entity): boolean {
   return false;
 }
 
-function devClientEntity(num: number): DevClientEntity | null {
+export function devClientEntity(num: number): DevClientEntity | null {
   if (cls.state !== ca_connected || cls.signon !== SIGNONS) return null;
   if (num >= clEntities.length) return null;
 

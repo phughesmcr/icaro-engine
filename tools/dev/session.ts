@@ -11,7 +11,7 @@
  *           {"id": 2, "ok": false, "error": "message"}
  *
  * open comes first, once. Then the ops are the session's methods (map, cmd,
- * step, dev, eval, mark, log, and in a browser shot and stats), and close,
+ * step, dev, eval, serverEval, mark, log, and in a browser shot and stats), and close,
  * after whose reply the child exits.
  * The child also exits when its stdin ends. Only replies go to its stdout.
  *
@@ -51,6 +51,7 @@ export type DevOpenOptions = {
   base?: string; // "id1", "rerelease", "librequake" (default) or "icaro"
   game?: string | string[]; // game directories, as -game
   args?: string[]; // further engine arguments (comArgv); headless only
+  serverWorker?: boolean; // the server in a Worker (default true)
   // browser only:
   renderer?: "webgpu" | "webgl"; // default: the engine's choice
   size?: [number, number]; // viewport, default [1280, 720]
@@ -374,6 +375,20 @@ export class DevSession {
     // left out, not null, so that a default parameter of fn's applies
     const rest = arg === undefined ? [] : [arg];
     return this.request("eval", String(fn), ...rest);
+  }
+
+  /**
+   * eval where the server runs. With the server in a Worker, eval's page holds
+   * no server state (src/server/), and this runs fn in the Worker.
+   */
+  serverEval(
+    // deno-lint-ignore no-explicit-any -- the engine's own modules and values
+    fn: (load: (path: string) => Promise<any>, arg: any) => unknown,
+    arg?: unknown,
+    // deno-lint-ignore no-explicit-any
+  ): Promise<any> {
+    const rest = arg === undefined ? [] : [arg];
+    return this.request("serverEval", String(fn), ...rest);
   }
 
   /**

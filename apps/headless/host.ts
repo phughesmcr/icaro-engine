@@ -134,6 +134,11 @@ interface HeadlessOptions {
   gameDirs?: string[];
   websocket?: boolean;
   serverWorker?: boolean;
+  /**
+   * With serverWorker: the Worker's entry, one that imports server_worker.ts
+   * and adds probes (agent/server_worker_entry.ts)
+   */
+  serverWorkerEntry?: URL;
 }
 
 /** headlessInit's options (see headlessInit). */
@@ -421,12 +426,19 @@ export async function headlessInit(
   }
 
   comSetLooseFileBasePaths(looseDirs);
-  const { game, clientGame } = choice.choose();
+  const chosen = choice.choose();
+  // The page's host still runs the server until stage 4 PR 11
+  const game = chosen.server;
+  if (game === null) {
+    throw new Error(
+      "headless_init: " + chosen.manifest.name + " has no server",
+    );
+  }
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   modSetLoadClientAssets(false);
   const clhost = composeHeadless(
-    clientGame,
+    chosen,
     opts.websocket === true,
     opts.menuPorts,
   );
@@ -437,15 +449,16 @@ export async function headlessInit(
       url: pak,
     }];
     for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
+    const entry = opts.serverWorkerEntry;
     const serverWorker = await serverWorkerStart({
       baseURL: "",
       argv,
-      game: game.name,
+      game: game.manifest.name,
       mounts,
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),
       looseDirs,
-    });
+    }, entry && (() => new Worker(entry, { type: "module" })));
     if (typeof serverWorker === "string") {
       throw new Error(
         "headless_init: the server Worker didn't start: " + serverWorker,

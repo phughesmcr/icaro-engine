@@ -19,7 +19,6 @@ import { locInit } from "../../src/console/loc.ts";
 import {
   cbufExecute,
   cbufInit,
-  cmdAddCommand,
   cmdFindCommand,
   cmdInit,
 } from "../../src/console/cmd.ts";
@@ -34,14 +33,9 @@ import {
   prInitBuiltins,
   prInitProgsBuiltins,
 } from "../../src/server/builtins/server_builtins.ts";
-import {
-  svClearDatagram,
-  svSendClientMessages,
-} from "../../src/server/datagram.ts";
+import { serverFrame } from "../../src/server/server_frame.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
-import { svPhysics } from "../../src/server/physics.ts";
-import { svRunClients } from "../../src/server/player.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import {
   ENTVARS_COUNT,
@@ -81,8 +75,13 @@ const STUB_CRC = 0x5eb0;
 
 /** The stub game: no commands but one, no rooms, Quake's builtin numbers. */
 const stubGame = {
-  name: "stub",
-  protocolId: "stub",
+  manifest: {
+    name: "stub",
+    protocolId: "stub",
+    defaultCfg: null,
+    progs: { headerCrc: STUB_CRC, checkextensionCvar: null },
+    commands: ["stub_game"],
+  },
   progs: {
     headerCrc: STUB_CRC,
     // The engine's builtin table (server_builtins.ts, core), whose numbers are the
@@ -92,11 +91,8 @@ const stubGame = {
     checkextensionCvar: null,
   },
   assets: { playerModel: null, landSound: null, splashSound: null },
-  defaultCfg: null,
   roomRules: null,
-  initCommands() {
-    cmdAddCommand("stub_game", () => {});
-  },
+  commands: { stub_game: () => {} },
 };
 
 // The stub progs.dat's globals, after GlobalVars's last (SetChangeParms, 91)
@@ -279,7 +275,7 @@ Deno.test({
       serverState.game = stubGame;
       memoryInit();
       cbufInit();
-      cmdInit(stubGame.defaultCfg);
+      cmdInit(stubGame.manifest.defaultCfg);
       hostInitCommands(stubGame);
       modSetLoadClientAssets(false);
       svs.maxclients = 1;
@@ -305,7 +301,7 @@ Deno.test({
       assert(clientHostState.host === null, "a ClientHost is installed");
       assert(
         cmdFindCommand("stub_game") !== null,
-        "Host_InitCommands didn't call the stub's initCommands",
+        "Host_InitCommands didn't register the stub's command",
       );
 
       const map = GD_BASE_MAPS.hub;
@@ -343,16 +339,13 @@ Deno.test({
         "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
       );
 
-      // game_server.ts hostServerFrame, without the network
+      // the server's frame, as every host runs it
       const FRAMES = 10;
       const t0 = sv.time;
       hostTiming.hostFrametime = 0.1;
       for (let f = 0; f < FRAMES; f++) {
-        svClearDatagram();
         cbufExecute();
-        svRunClients();
-        svPhysics();
-        svSendClientMessages();
+        serverFrame();
       }
       assert(sv.active === true, "the server stopped");
       assert(

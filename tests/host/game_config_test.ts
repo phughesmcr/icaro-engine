@@ -47,7 +47,7 @@ wireServerPorts(noClientPorts);
 
 print.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();
-cmd.cmdInit(quakeGame.defaultCfg);
+cmd.cmdInit(quakeGame.manifest.defaultCfg);
 keys.keyInit();
 clInitInput();
 for (

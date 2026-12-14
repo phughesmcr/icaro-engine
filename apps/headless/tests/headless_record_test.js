@@ -8,6 +8,7 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
+  headlessServerWorker,
   headlessWaitSignon,
 } from "../host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
@@ -15,17 +16,27 @@ import { cl, cls } from "../../../src/client/session.ts";
 import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
+import { localServer } from "../../../src/host/local_server.ts";
+import {
+  frames,
+  framesUntil,
+  framesUntilSpawn,
+} from "../../../tests/support/worker_frames.ts";
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {
   await TD_WithBasePak((pak) =>
-    headlessInit(contentGame, { pak, menuPorts: null })
+    headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
   );
+  const serverWorker = headlessServerWorker();
+  assert(serverWorker !== null, "the server runs in its Worker");
+  globalThis.addEventListener("unload", () => serverWorker.stop());
   await headlessMap(GD_BASE_MAPS.hub);
 
+  const spawnCount = localServer().spawnCount;
   cbufAddText("record headless_stop " + GD_BASE_MAPS.hub + "\n");
-  headlessFrame();
+  await framesUntilSpawn(spawnCount);
   await headlessWaitSignon();
-  for (let i = 0; i < 36; i++) headlessFrame();
+  await frames(36);
   assert(cls.demorecording === true, "not recording");
 
   cbufAddText("stop\n");
@@ -51,12 +62,13 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   cbufAddText("disconnect\n");
   headlessFrame();
   await headlessMap(GD_BASE_MAPS.hub);
-  for (let i = 0; i < 36; i++) headlessFrame();
+  await frames(36);
   // the head must survive the server's "reconnect"
+  const spawnCount = localServer().spawnCount;
   cbufAddText("changelevel " + GD_BASE_MAPS.hub + "\n");
-  for (let i = 0; i < 4; i++) headlessFrame();
+  await framesUntilSpawn(spawnCount);
   await headlessWaitSignon();
-  for (let i = 0; i < 36; i++) headlessFrame();
+  await frames(36);
   const viewentity = cl.viewentity;
   const models = cl.modelPrecache.length;
   assert(cl.validsequence !== 0, "no packet entities yet");
@@ -71,7 +83,12 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   cbufExecute();
   assert(cls.demorecording === true, "not recording");
   assert(cls.demowaiting === true, "not waiting for a full update");
-  for (let i = 0; i < 36; i++) headlessFrame();
+  // the full update comes from the Worker, some frames later
+  await framesUntil(
+    () => cls.demowaiting === false,
+    500,
+    "no full update arrived",
+  );
   assert(cls.demowaiting === false, "no full update arrived");
 
   cbufAddText("stop\n");
@@ -82,7 +99,7 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   headlessFrame();
   assert(cls.demoplayback === true, "the demo was not found");
   await headlessWaitSignon();
-  for (let i = 0; i < 12; i++) headlessFrame();
+  await frames(12);
   assertEqual(cl.worldmodel.name, "maps/" + GD_BASE_MAPS.hub + ".bsp");
   assertEqual(cl.viewentity, viewentity);
   assertEqual(cl.modelPrecache.length, models);

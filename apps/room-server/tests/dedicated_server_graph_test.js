@@ -39,9 +39,13 @@ function chain(seen, file) {
   return out.join(" -> ");
 }
 
-// The games' client halves: their GameClients, menus and HUDs, and the menu
-// toolkit and temp entities in games/shared/
+// The games' client halves: their GameClients, menus and HUDs, the agent's
+// data (RegisteredGame.agent), and the menu toolkit and temp entities in
+// games/shared/
 const GAME_CLIENT_FILES = [
+  "src/games/client_registry.ts",
+  "src/games/icaro/agent_game.ts",
+  "src/games/quake/agent_game.ts",
   "src/games/icaro/client.ts",
   "src/games/icaro/hud.ts",
   "src/games/icaro/menu.ts",
@@ -145,7 +149,11 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
       "src/server/spawn.ts",
       "src/server/world.ts",
       "src/games/icaro/game.ts",
+      "src/games/icaro/manifest.ts",
       "src/games/quake/game.ts",
+      "src/games/quake/manifest.ts",
+      "src/games/registry.ts",
+      "src/games/server_games.ts",
     ]
   ) {
     if (!seen.has(f)) {
