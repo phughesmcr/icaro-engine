@@ -634,3 +634,24 @@ Deno.test("the QW arm climbs a ladder with NetQuake's velocity and no gravity", 
     "at the foot, as the NQ arm",
   );
 });
+
+Deno.test("the QW arm drags velocity at the start's water level when movevars.waterdrag is set, outside a water jump", () => {
+  const world = waterWorld();
+  const swim = (drag, vx, waterjumptime) => {
+    const vars = createMovevars();
+    vars.waterdrag = drag;
+    const state = worldMove(world, [200, 0, 100], 0, 0);
+    state.velocity[0] = vx;
+    state.waterjumptime = waterjumptime;
+    playerMove(state, vars);
+    return Array.from(state.velocity).join();
+  };
+  // fully under water: level 3, a 20 ms move
+  const scale = Math.fround(
+    Math.fround(Math.fround(0.8) * 3) * Math.fround(0.02),
+  );
+  const dragged = Math.fround(100 - Math.fround(scale * 100));
+  assertEqual(swim(0.8, 100, 0), swim(0, dragged, 0), "dragged first");
+  assertEqual(swim(0.8, 100, 0) !== swim(0, 100, 0), true, "the drag shows");
+  assertEqual(swim(0.8, 100, 1), swim(0, 100, 1), "not in a water jump");
+});

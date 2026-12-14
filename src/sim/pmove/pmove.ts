@@ -141,6 +141,7 @@ export interface Movevars {
   bunnyspeedcap: number;
   rollangle: number;
   rollspeed: number;
+  waterdrag: number;
 }
 
 /** Movevars at QW's and WinQuake's defaults, for one side to own */
@@ -169,6 +170,10 @@ export const createMovevars = (): Movevars => ({
   bunnyspeedcap: 0, // pm_bunnyspeedcap (physics.ts); 0 is off
   rollangle: 2, // cl_rollangle (view.c), read by V_CalcRoll in SV_ClientThink
   rollspeed: 200, // cl_rollspeed (view.c)
+  // id1 QuakeC WaterMove's drag per water level, for the QW arm to predict:
+  // 0.8 when the server saw the progs apply it, else 0. The server's own
+  // movevars keep 0, as its QuakeC has already dragged the velocity.
+  waterdrag: 0,
 });
 
 // Movetypes understood by the NetQuake-physics mode (server.h values)
@@ -1679,6 +1684,15 @@ function pmCatagorizePosition() {
     }
   }
 
+  pmWaterLevel();
+}
+
+/** The water half of pmCatagorizePosition: waterlevel and watertype */
+function pmWaterLevel() {
+  const point = _pmCatposPoint;
+  point[0] = pmove.origin[0];
+  point[1] = pmove.origin[1];
+
   // get waterlevel
   waterlevel = 0;
   watertype = CONTENTS_EMPTY;
@@ -2611,6 +2625,22 @@ function runPlayerMove(): void {
 
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);
+
+  // Deviation: id1's PlayerPreThink drags velocity in water (QuakeC
+  // WaterMove) before the server's move reads it; the client never runs
+  // PreThink, so it drags here, at the start origin's water level
+  if (movevars.waterdrag > 0 && !(pmove.waterjumptime > 0)) {
+    pmWaterLevel();
+    if (waterlevel !== 0) {
+      const scale = Math.fround(
+        Math.fround(Math.fround(movevars.waterdrag) * waterlevel) *
+          Math.fround(frametime),
+      );
+      for (let i = 0; i < 3; i++) {
+        pmove.velocity[i] -= Math.fround(scale * pmove.velocity[i]);
+      }
+    }
+  }
 
   // set onground, watertype, and waterlevel
   pmCatagorizePosition();
