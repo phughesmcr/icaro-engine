@@ -166,12 +166,16 @@ const { prAllocEdicts, edAlloc, edFree } = await import(
 );
 const { sv, svs } = await import("../../../src/server/state.ts");
 const { FL_JUMPRELEASED } = await import("../../../src/sim/edict_constants.ts");
-const {
-  svEmitPacketEntities,
-  svWritePlayersToClient,
-  svWriteClientdataToMessage,
-  max_edicts,
-} = await import("../../../src/server/sv_main.ts");
+const { svEmitPacketEntities } = await import(
+  "../../../src/server/entity_delta.ts"
+);
+const { svWritePlayersToClient } = await import(
+  "../../../src/server/entity_send.ts"
+);
+const { svWriteClientdataToMessage } = await import(
+  "../../../src/server/client_data.ts"
+);
+const { max_edicts } = await import("../../../src/server/sv_main.ts");
 const { svStartSound } = await import("../../../src/server/messages.ts");
 await import("../../../src/server/sv_phys.ts");
 const { svReadClientMessage } = await import(

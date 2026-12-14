@@ -662,7 +662,7 @@ async function lerpFinishRoundTrip(
   const { svs } = await import("../../src/server/state.ts");
   const { svPhysics } = await import("../../src/server/sv_phys.ts");
   const { svWriteEntitiesToClient, svWritePlayersToClient } = await import(
-    "../../src/server/sv_main.ts"
+    "../../src/server/entity_send.ts"
   );
   const { SV_TestState } = await import("../support/sv_test_state.ts");
   const { clParseServerMessage, clSetProtocol, clIcaro } = await import(

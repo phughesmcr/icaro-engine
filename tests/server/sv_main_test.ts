@@ -59,18 +59,22 @@ import { sv_altnoclip } from "../../src/server/player.ts";
 import {
   sv_aim,
   svCheckMovevars,
-  svClearDatagram,
-  svClientDatagramSize,
   svDropClient,
   svMainDeps,
   svProtocolF,
+  svWriteMovevars,
+} from "../../src/server/sv_main.ts";
+import {
+  svClearDatagram,
+  svClientDatagramSize,
   svRateCanPacket,
   svRateCharge,
-  svWriteClientdataToMessage,
+} from "../../src/server/datagram.ts";
+import { svWriteClientdataToMessage } from "../../src/server/client_data.ts";
+import {
   svWriteEntitiesToClient,
-  svWriteMovevars,
   svWritePlayersToClient,
-} from "../../src/server/sv_main.ts";
+} from "../../src/server/entity_send.ts";
 import {
   svAddSkyRoomToPVS,
   svFatPVS,

@@ -54,12 +54,12 @@ const { prSetStringsData } = await import("../../src/vm/progs.ts");
 const { Client, sv, svs } = await import("../../src/server/state.ts");
 const {
   svEntScale,
-  svSendServerinfo,
   svWriteEntitiesToClient,
   svWritePlayersToClient,
   svWriteStaticEffects,
   svWriteStaticScale,
-} = await import("../../src/server/sv_main.ts");
+} = await import("../../src/server/entity_send.ts");
+const { svSendServerinfo } = await import("../../src/server/sv_main.ts");
 const { ICAP_OPT_ENTEFFECTS } = await import(
   "../../src/net/protocol/protocol_defs.ts"
 );

@@ -113,11 +113,8 @@ import { mod_brush, type Model } from "../../sim/model/types.ts";
 import { sysRandom } from "../../platform/sys.ts";
 import { SOLID_BSP } from "../../sim/engine_defs.ts";
 import { svCheckBottom, svMovestep, svMoveToGoal } from "../monster_move.ts";
-import {
-  sv_aim,
-  svWriteStaticEffects,
-  svWriteStaticScale,
-} from "../sv_main.ts";
+import { sv_aim } from "../sv_main.ts";
+import { svWriteStaticEffects, svWriteStaticScale } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
 import { cbufAddText } from "../../console/cmd.ts";

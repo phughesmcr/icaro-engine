@@ -55,11 +55,13 @@ import { memoryInit } from "../../src/console/memory_init.ts";
 import { prInit } from "../../src/vm/edict.ts";
 import {
   svCheckForNewClients,
-  svClearDatagram,
   svInit,
-  svSendClientMessages,
   svSpawnServer,
 } from "../../src/server/sv_main.ts";
+import {
+  svClearDatagram,
+  svSendClientMessages,
+} from "../../src/server/datagram.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";

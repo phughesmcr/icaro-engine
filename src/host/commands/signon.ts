@@ -33,7 +33,7 @@ import { prEdictNum, prEdictToProg, prNumForEdict } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
 import { edNewString } from "../../vm/edict.ts";
-import { svWriteClientdataToMessage } from "../../server/sv_main.ts";
+import { svWriteClientdataToMessage } from "../../server/client_data.ts";
 import {
   NUM_SPAWN_PARMS,
   PRESPAWN_FLUSH,

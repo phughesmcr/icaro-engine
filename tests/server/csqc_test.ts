@@ -63,7 +63,7 @@ import {
   svCsqcSnapshot,
   svCsqcWriteEntities,
 } from "../../src/server/csqc.ts";
-import { svWriteEntitiesToClient } from "../../src/server/sv_main.ts";
+import { svWriteEntitiesToClient } from "../../src/server/entity_send.ts";
 import {
   CSQC_ENT_LONG,
   CSQC_ENT_REMOVE,
@@ -672,9 +672,7 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
  */
 async function withSendingServer(canSend, body) {
   const net = await import("../../src/net/socket.ts");
-  const { svSendClientMessages } = await import(
-    "../../src/server/sv_main.ts"
-  );
+  const { svSendClientMessages } = await import("../../src/server/datagram.ts");
   const { svCheckMovevars } = await import(
     "../../src/server/sv_main.ts"
   );

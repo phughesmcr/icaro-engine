@@ -30,11 +30,8 @@ import {
   OFS_PARM3,
 } from "../../src/vm/opcodes.ts";
 import { prEdictToProg } from "../../src/vm/progs.ts";
-import {
-  svClearDatagram,
-  svInit,
-  svSpawnServer,
-} from "../../src/server/sv_main.ts";
+import { svClearDatagram } from "../../src/server/datagram.ts";
+import { svInit, svSpawnServer } from "../../src/server/sv_main.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { FL_MONSTER } from "../../src/sim/edict_constants.ts";
