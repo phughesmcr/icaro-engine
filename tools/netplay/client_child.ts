@@ -15,7 +15,7 @@ import { contentGame } from "../../src/games/client_registry.ts";
 import { joinMenuPorts } from "../../src/ui/menu/join.ts";
 import { read } from "../../apps/headless/dev/netplay.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
-import { clEventCounts } from "../../src/client/net/cl_parse.ts";
+import { clEventCounts } from "../../src/client/net/parse/svc.ts";
 import { clLerpFromSequence, clLerpTime } from "../../src/client/lerp.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import {

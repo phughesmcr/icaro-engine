@@ -749,7 +749,7 @@ Deno.test("a reconnect gets the slot the server freed for the previous connectio
     );
 
     // clEstablishConnection: clDisconnect closes the old socket, then the
-    // new connection starts straight away (cl_parse.ts lazy map fetch).
+    // new connection starts straight away (parse/message.ts lazy map fetch).
     client.wtClose(sock);
     let newSock = null;
     const connecting = client.wtConnect("localhost:4433").then((s) => {

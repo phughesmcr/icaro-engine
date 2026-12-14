@@ -3,7 +3,7 @@
  * Reading side of FTE's replacement deltas and the stats that come with them,
  * which Quakespasm-Spiked records into its demos by default. Icaro never offers
  * these extensions to a server and never sends them, so only a demo brings
- * them. cl_parse.ts reads the serverinfo prefix and dispatches the messages.
+ * them. parse/message.ts reads the serverinfo prefix and dispatches the messages.
  *
  * Fields Icaro has no use for (prediction input, collision size, tags, lights,
  * colour tints) are read and dropped.

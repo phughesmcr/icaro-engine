@@ -2,7 +2,7 @@
 /**
  * Target-neutral music port. The realm's wiring (src/wire/) installs the core's
  * sound, command, cvar and pak functions on audioPort and the browser's music
- * driver (cd_audio.ts), which calls them there, so cl_parse.ts never imports
+ * driver (cd_audio.ts), which calls them there, so parse/svc.ts never imports
  * browser code.
  * in_web.ts reads the sound levels for gamepad rumble here too.
  *

@@ -579,7 +579,7 @@ export const DUPLICATE_GLOBALS = [
     why:
       "different values: the client's and server's end markers for entity merges",
     names: ["PE_NUM_END"],
-    files: ["src/client/net/cl_parse.ts", "src/server/entity_delta.ts"],
+    files: ["src/client/net/parse/entities.ts", "src/server/entity_delta.ts"],
   },
   {
     why: "each file's own view of the UI canvas's size",

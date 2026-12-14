@@ -8,7 +8,7 @@ import { assert, assertEqual } from "../../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/message.ts"
 );
 const { clFte, fteReset } = await import(
   "../../../src/client/net/fte.ts"

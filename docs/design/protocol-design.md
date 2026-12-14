@@ -133,7 +133,7 @@ string  sounds[]...   then a 0 byte
 ```
 
 - **Old clients.** They read the 0 as `maxclients` and stop with "Bad maxclients
-  (0) from server" (`src/client/net/cl_parse.ts`). That is a clean
+  (0) from server" (`src/client/net/parse/message.ts`). That is a clean
   failure, not a misparse. Over the network they never get that far, because
   `WT_PROTOCOL_VERSION` is bumped in the same change (see Transports).
 - **Legacy demos.** The client refuses a stream with no
@@ -524,7 +524,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Move the Quake-specific tables (game-layer svcs, TEs, stats, clientdata)
      behind a `"quake"` profile object that the reader and the server both look
      up.
-   - Files: a new `src/game_profile.ts`, `src/client/net/cl_parse.ts`,
+   - Files: a new `src/game_profile.ts`, `src/client/net/parse/`,
      `src/games/shared/temp_entities.ts`, `src/server/sv_main.ts`.
 5. **A later revision: delta baselines and entity extras.** Wire break, and the first
    required capability.
@@ -533,7 +533,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    
    - Files: `src/net/protocol/protocol_defs.ts`, `src/server/sv_main.ts`
      (`svCreateBaseline`, `svWriteEntitiesToClient`, the player writer),
-     `src/client/net/cl_parse.ts`, the renderer (scale),
+     `src/client/net/parse/`, the renderer (scale),
      `tests/server/sv_packetentities_test.ts`, `tests/server/sv_signon_test.ts`,
      `tools/bench/net_bench.js` (checksum).
 6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a

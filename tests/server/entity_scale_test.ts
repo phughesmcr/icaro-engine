@@ -43,7 +43,7 @@ const { SIGNONS } = await import(
 );
 const engine_defs = await import("../../src/sim/engine_defs.ts");
 const { clParseServerMessage, clSetProtocol } = await import(
-  "../../src/client/net/cl_parse.ts"
+  "../../src/client/net/parse/message.ts"
 );
 const { clEntityScale } = await import(
   "../../src/client/net/parse/entity_ext.ts"

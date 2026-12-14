@@ -116,7 +116,7 @@ import {
   csqcFontWidth,
 } from "../../../src/client/csqc/font.ts";
 import { d2dBeginFrame } from "../../../src/ui/draw2d.ts";
-import { clSetProtocol } from "../../../src/client/net/cl_parse.ts";
+import { clSetProtocol } from "../../../src/client/net/parse/message.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import {
   clClearStuffText,
@@ -164,7 +164,7 @@ import { clQcvm, qcvm, svQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { netMessage } from "../../../src/net/framing.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
-import { clParseServerMessage } from "../../../src/client/net/cl_parse.ts";
+import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
 import { edFree } from "../../../src/vm/edict.ts";
 import { prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 import {

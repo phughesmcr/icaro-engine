@@ -11,7 +11,7 @@ const scr = await import("../../src/ui/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../../src/games/shared/protocol.ts");
 const { clParseServerMessage } = await import(
-  "../../src/client/net/cl_parse.ts"
+  "../../src/client/net/parse/message.ts"
 );
 const { cl: client_cl } = await import("../../src/client/session.ts");
 import { TC_StateTest } from "../support/client_bind.ts";
