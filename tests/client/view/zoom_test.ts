@@ -9,9 +9,8 @@ import { withInputDom } from "../../support/fake_input_dom.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 
-const { hostState, hostTiming } = await import(
-  "../../../src/host/host_state.ts"
-);
+const { hostState } = await import("../../../src/host/host_state.ts");
+const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
 const { keyState } = await import("../../../src/console/keys/key_state.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const cvar = await import("../../../src/console/cvar.ts");

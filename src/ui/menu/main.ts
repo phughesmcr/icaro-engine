@@ -7,7 +7,7 @@ import { clNextDemo } from "../../client/cl_main.ts";
 import { cls } from "../../client/session.ts";
 import { scrModalMessage } from "../gl_screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";
 import { touchExitFullscreen } from "../../platform/ports/input_port.ts";
 import { key_game, key_menu } from "../../platform/key_codes.ts";

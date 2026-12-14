@@ -42,7 +42,7 @@ import {
   cmdSetExecFilter,
 } from "../console/cmd.ts";
 import { memoryInit } from "../console/memory_init.ts";
-import { HostEndGame, HostError } from "../host/error.ts";
+import { HostEndGame, HostError } from "../util/host_error.ts";
 import {
   comFindFile,
   comLoadFile,
@@ -104,7 +104,8 @@ import {
 import type { GameModule } from "../game-api/game_module.ts";
 import { gameClientState } from "../host/game_client.ts";
 import { hostInitCommands, hostMaybeOfferContinue } from "./host_cmd.ts";
-import { hostState, hostTiming, type QuakeParms } from "../host/host_state.ts";
+import { hostState, type QuakeParms } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import {
   clQcvm,
   prClearProgs,
@@ -126,7 +127,7 @@ import { comArgsState } from "../console/args_state.ts";
 // Memory is cleared / released when a server or client begins, not when they end.
 
 // hostParms, hostInitialized, hostBasepal and hostColormap are hostState's
-// fields, and the timing globals hostTiming's (host_state.ts). C's
+// fields, and the timing globals hostTiming's (sim/frame_clock.ts). C's
 // host_client is the client of the command context (cmd_state.ts).
 
 let oldrealtime = 0;

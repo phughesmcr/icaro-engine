@@ -38,7 +38,7 @@ import {
   svTestEntityPosition,
 } from "../../../src/server/world.ts";
 import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../../src/sim/engine_defs.ts";
-import { Client, sv, svs } from "../../../src/server/state.ts";
+import { Client, sv, svs, svUser } from "../../../src/server/state.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_FLY,
@@ -74,7 +74,7 @@ import {
 import { modInit, rInitTextures } from "../../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
-import { hostState, hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
 import { Base_Build } from "../gen/build.js";
@@ -433,7 +433,7 @@ async function spawn(name) {
   // The client slot is the player: active, a walking slide box
   svs.clients[0].active = true;
   const player = sv.edicts[1];
-  hostState.svPlayer = player;
+  svUser.svPlayer = player;
   player.v.solid = SOLID_SLIDEBOX;
   player.v.movetype = MOVETYPE_WALK;
   player.v.flags = 8; // FL_CLIENT

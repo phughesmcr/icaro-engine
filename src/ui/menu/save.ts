@@ -5,7 +5,7 @@ import { cl } from "../../client/session.ts";
 import { scrBeginLoadingPlaque } from "../gl_screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "../../sim/engine_defs.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

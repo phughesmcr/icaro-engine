@@ -28,7 +28,8 @@ import {
 import { clState } from "../../../src/client/client_state.ts";
 import { scrUpdateScreen } from "../../../src/ui/gl_screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
-import { hostState, hostTiming } from "../../../src/host/host_state.ts";
+import { hostState } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { rRefdef } from "../../../src/render/frontend/refresh.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {

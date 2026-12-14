@@ -600,11 +600,11 @@ export function svClearServer(): void {
 }
 
 /**
- * sv_user.c: the edict of host_client, set by SV_RunClients
+ * sv_user.c's sv_player: the edict of host_client, set by SV_RunClients. Not a
+ * field of sv, which svClearServer resets.
  * @see WinQuake/sv_user.c sv_player
  */
 export const svUser: { svPlayer: Edict | null } = { svPlayer: null };
 
-// svPlayer is hostState's, and the host timing hostTiming's (host_state.ts):
-// those import nothing, so every module can read them. C's host_client is the
+// The host timing is hostTiming's (sim/frame_clock.ts). C's host_client is the
 // client of the command context a handler is given (cmd_state.ts).

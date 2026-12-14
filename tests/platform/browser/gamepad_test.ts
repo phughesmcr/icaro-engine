@@ -3,7 +3,7 @@
 
 import { assert, assertEqual, assertNear } from "../../support/assert.ts";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.ts";
-import { hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.

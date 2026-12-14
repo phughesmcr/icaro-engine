@@ -19,7 +19,7 @@
 
 import { conDPrintf } from "../../console/print.ts";
 import { cvarCreate, cvarFindVar } from "../../console/cvar.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { sysFloatTime } from "../../platform/sys.ts";
 import { vid } from "../../platform/vid_state.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";

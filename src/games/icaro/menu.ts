@@ -5,7 +5,7 @@
 
 import { cmdAddCommand, cmdExists } from "../../console/cmd.ts";
 import type { ClientPic } from "../../game-api/game_module.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

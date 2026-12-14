@@ -133,7 +133,7 @@ import type {
   GameOptionName,
   GameOptions,
 } from "../../src/games/shared/room_config.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { composeRoomConsoleLog, composeRoomServer } from "./compose.ts";
 

@@ -34,7 +34,7 @@ import {
   hostMaybeOfferContinue,
 } from "../../../src/server/host_cmd.ts";
 import { hostCheckAutosave } from "../../../src/server/host_frame.ts";
-import { hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { keyEvent, keyModalActive } from "../../../src/console/keys/keys.ts";
 import {

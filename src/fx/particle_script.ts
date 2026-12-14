@@ -13,7 +13,7 @@
  * Unknown keys are ignored.
  */
 
-import { hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { sPrecacheSound, sStartSound } from "../audio/output.ts";
 import {
   comEnsureFile,

@@ -41,7 +41,7 @@ import {
 } from "../../../src/server/sv_phys.ts";
 import { svClientThink } from "../../../src/server/player.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/engine_defs.ts";
-import { sv } from "../../../src/server/state.ts";
+import { sv, svUser } from "../../../src/server/state.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -56,7 +56,7 @@ import {
   clQuantizeAngle,
   PlayerState,
 } from "../../../src/client/predict/cl_pred.ts";
-import { hostState, hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
 
 // Synthetic map, in world units:
@@ -382,7 +382,7 @@ function qcPlayerJump(ent) {
 // checkWaterJump, PlayerJump).
 function serverFrame(ent, viewangles, move, buttons, dt) {
   hostTiming.hostFrametime = dt;
-  hostState.svPlayer = ent;
+  svUser.svPlayer = ent;
 
   for (let i = 0; i < 3; i++) {
     ent.v.v_angle[i] = netAngle(viewangles[i]);

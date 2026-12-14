@@ -1,4 +1,8 @@
 // Origin: WinQuake/host.c; QuakeSpasm Quake/host.c; Ironwail Quake/host.c
+// host.c's timing globals, which the server, the physics and the client all
+// read. In C each is a plain global; here they are the fields of one object,
+// under the C names. Plain data with no imports: the frame loop and the
+// physics read it every frame.
 
 interface HostTiming {
   /** without any filtering or bounding */

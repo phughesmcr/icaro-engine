@@ -40,7 +40,7 @@ import {
 import { decals, r_decal_noperpendicular } from "../../src/fx/decal.ts";
 import { clVisedicts } from "../../src/client/session.ts";
 import { clState } from "../../src/client/client_state.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { mod_brush } from "../../src/sim/model/types.ts";
 import {
   CONTENTS_EMPTY,

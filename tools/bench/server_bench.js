@@ -32,7 +32,7 @@ import { coop, deathmatch, skill } from "../../src/sim/rules_cvars.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 

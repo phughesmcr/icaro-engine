@@ -102,7 +102,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../src/platform/deno/game_data.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { composeHeadless, type MenuPorts } from "./compose.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed

@@ -2074,5 +2074,5 @@ import {
 } from "./input.ts";
 import { inMove } from "../platform/ports/input_port.ts";
 import { key_menu } from "../platform/key_codes.ts";
-import { hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { keyState } from "../console/keys/key_state.ts";

@@ -1,13 +1,14 @@
 // Origin: WinQuake/host.c; WinQuake/host_cmd.c; WinQuake/quakedef.h
-// The host's globals: what host.c, host_cmd.c and sv_user.c define and
-// quakedef.h and server.h extern's. In C each is a plain global; here they are
-// the fields of two objects this module owns, under the C names, so the code
-// still reads against the reference.
+// The host's globals: what host.c and host_cmd.c define and quakedef.h
+// extern's. In C each is a plain global; here they are the fields of
+// an object this module owns, under the C names, so the code still reads
+// against the reference. The timing globals are sim/frame_clock.ts's, and
+// sv_player is server/state.ts's.
 //
 // This module imports nothing at run time, so the client, the server and
 // tests can all import it without changing which modules load, or in which
-// order. Both objects are plain data, every field initialised here and none
-// behind an accessor: the frame loop and the physics read them every frame.
+// order. The object is plain data, every field initialised here and none
+// behind an accessor.
 
 /**
  * quakedef.h quakeparms_t, as Host_Init's caller fills it
@@ -42,7 +43,7 @@ interface HostState {
   noclipAnglehack: boolean;
 }
 
-/** host.c's other globals, and sv_user.c's sv_player and host_cmd.c's. */
+/** host.c's other globals, and host_cmd.c's. */
 export const hostState: HostState = {
   hostParms: null,
   hostInitialized: false,

@@ -24,7 +24,7 @@ const menu_state_ns = await import("../../src/ui/menu/menu_state.ts");
 const draw = await import("../../src/ui/draw.ts");
 const { cl, cls } = await import("../../src/client/session.ts");
 const { sv } = await import("../../src/server/state.ts");
-const { hostTiming } = await import("../../src/host/host_state.ts");
+const { hostTiming } = await import("../../src/sim/frame_clock.ts");
 import { TC_BindClient, TC_Set } from "../support/client_bind.ts";
 
 await import("../support/server_calls.ts");
