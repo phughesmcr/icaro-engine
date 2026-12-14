@@ -728,6 +728,12 @@ is [below](#depends-on-stage-4).
    `PMOVE_BOUND` row in `tools/layer_graph.js` (`prediction.ts` exporting
    under pmove.c's names) and the test-only entry points `pmNQMove`,
    `pmPointContents` and `pmTestPlayerPosition` can go.
+
+   Checked in PR 6: the row stays while `prediction.ts` exports the client's
+   state as `pmove` and `movevars`; renaming them is a mechanical PR of its
+   own. `pmTestPlayerPosition` now has a caller (`pmove_driver.ts`).
+   `pmNQMove` and `pmPointContents` are still test-only, and can go with
+   the NetQuake walk arm, which prediction no longer runs.
 7. **Overrides** (behaviour): SSQC `input_*`, builtin #347,
    `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start
    predicting. Tests, in `player_test.ts` and
