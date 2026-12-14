@@ -8,10 +8,16 @@
 import { type Entity, entityIndex } from "@phughesmcr/miski";
 import type { EntityGame } from "../game-api/entity_game.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
-import { edAlloc, edFindFieldOffset, edFree } from "../vm/edict.ts";
+import {
+  edAlloc,
+  edFindFieldOffset,
+  edFree,
+  prExtfields,
+} from "../vm/edict.ts";
 import {
   hdHandle,
   hdOnMapStart,
+  hdRegisterPhysics,
   hdRegisterSpawn,
   hdRegisterThink,
   hdRegisterTouch,
@@ -32,6 +38,7 @@ import {
   svSound,
   svSprint,
 } from "./builtins/server_builtins.ts";
+import { svGameMessages } from "./messages.ts";
 import { sv, svs } from "./state.ts";
 import { svLinkEdict } from "./world.ts";
 
@@ -64,6 +71,7 @@ export const svEntityGame: EntityGame = {
   registerSpawn: hdRegisterSpawn,
   registerThink: hdRegisterThink,
   registerTouch: hdRegisterTouch,
+  registerPhysics: hdRegisterPhysics,
   onMapStart: hdOnMapStart,
 
   spawn: () => hdHandle(edAlloc()),
@@ -137,9 +145,16 @@ export const svEntityGame: EntityGame = {
     e.tsTouch = touch;
     e.v.touch = 0;
   },
+  setPhysics(ent, physics) {
+    const e = edictOf(ent);
+    e.tsPhysics = physics;
+    const field = prExtfields.customphysics;
+    if (field >= 0) e._fieldAccessor.setInt32(field, 0);
+  },
 
   print: (client, text) => svSprint(entityIndex(client), text),
   centerPrint: (client, text) => svCenterPrint(entityIndex(client), text),
+  messages: svGameMessages,
 };
 
 // each map's strings are the new program's

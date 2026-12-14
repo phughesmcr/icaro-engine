@@ -8,7 +8,8 @@ import { rState } from "../../src/render/render_state.ts";
 await import("../../src/render/world_surfaces.ts");
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
-const gl_lightmap = await import("../../src/render/lightmap.ts");
+const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
+const { rBound } = await import("../../src/render/bound.ts");
 const glquake = await import("../../src/render/definitions.ts");
 await import("../../src/render/scene_passes.ts");
 const mod_types = await import("../../src/sim/model/types.ts");
@@ -446,14 +447,18 @@ function dynamicLight(surface) {
   surface.lightmaptexturenum = 0;
   surface.lightS = 0;
   surface.lightT = 0;
-  gl_lightmap.rBuildDynamicLightmap(surface);
+  gl_lightmap_fe.rBuildDynamicLightmap(
+    surface,
+    rBound.rFrame,
+    rState.rFrameCount,
+  );
   const data = TL_PlaneData(0, 3);
   const smax = (surface.extents[0] >> 4) + 1;
   const tmax = (surface.extents[1] >> 4) + 1;
   const out = [];
   for (let t = 0; t < tmax; t++) {
     for (let s = 0; s < smax; s++) {
-      out.push(data[(t * gl_lightmap.BLOCK_WIDTH + s) * 4]);
+      out.push(data[(t * gl_lightmap_fe.BLOCK_WIDTH + s) * 4]);
     }
   }
   return out;

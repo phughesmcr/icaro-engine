@@ -81,6 +81,8 @@ import {
 } from "./layout.ts";
 import { prHeapClear } from "./pointer.ts";
 import {
+  hdPhysicsByName,
+  hdPhysicsName,
   hdSpawn,
   hdThinkByName,
   hdThinkName,
@@ -210,6 +212,7 @@ export function edClearEdict(e: Edict): void {
     edCreateAt(rows, e.index);
     e.tsThink = 0; // as clearFields
     e.tsTouch = 0;
+    e.tsPhysics = 0;
   } else {
     e.clearFields();
   }
@@ -394,6 +397,7 @@ export function edFree(ed: Edict): void {
   ed.emiteffectnum = 0;
   ed.tsThink = 0; // not in C: a TS entity's handlers
   ed.tsTouch = 0;
+  ed.tsPhysics = 0;
 
   ed.freetime = qcvm.edictTable !== null ?
     prGlobalStruct().time :
@@ -522,6 +526,9 @@ export function edWrite(lines: string[], ed: Edict): void {
   }
   if (ed.tsTouch !== 0) {
     lines.push('"ts_touch" "' + hdTouchName(ed.tsTouch) + '"');
+  }
+  if (ed.tsPhysics !== 0) {
+    lines.push('"ts_physics" "' + hdPhysicsName(ed.tsPhysics) + '"');
   }
 
   lines.push("}");
@@ -830,16 +837,22 @@ export function edParseEdictFromParser(
 
     // not in C: a TypeScript entity's handlers (edWrite); an unknown name
     // warns and leaves none
-    if (keyname === "ts_think" || keyname === "ts_touch") {
-      const think = keyname === "ts_think";
-      const id = think ?
-        hdThinkByName(parser.token) :
-        hdTouchByName(parser.token);
+    if (
+      keyname === "ts_think" || keyname === "ts_touch" ||
+      keyname === "ts_physics"
+    ) {
+      const name = parser.token;
+      const id = keyname === "ts_think" ?
+        hdThinkByName(name) :
+        keyname === "ts_touch" ?
+        hdTouchByName(name) :
+        hdPhysicsByName(name);
       if (id === 0) {
-        conPrintf('Warning: no TypeScript %s "%s"\n', keyname, parser.token);
+        conPrintf('Warning: no TypeScript %s "%s"\n', keyname, name);
       }
-      if (think) ent.tsThink = id;
-      else ent.tsTouch = id;
+      if (keyname === "ts_think") ent.tsThink = id;
+      else if (keyname === "ts_touch") ent.tsTouch = id;
+      else ent.tsPhysics = id;
       continue;
     }
 

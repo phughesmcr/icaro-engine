@@ -1,9 +1,10 @@
 // Origin: Icaro
-// TypeScript entities' spawn, think and touch handlers, which a game
+// TypeScript entities' spawn, think, touch and physics handlers, which a game
 // registers once through the game API (src/server/entity_game.ts). An edict
-// holds a handler's id (Edict.tsThink, tsTouch; 0 for none), as it holds what
-// is not a field. A non-zero QuakeC think or touch word wins; a zero word runs
-// the TS id. docs/design/stage-7-entity-store.md, "Think and touch".
+// holds a handler's id (Edict.tsThink, tsTouch, tsPhysics; 0 for none), as it
+// holds what is not a field. A non-zero QuakeC think, touch or customphysics
+// word wins; a zero word runs the TS id. docs/design/stage-7-entity-store.md,
+// "Think and touch" and "Physics hooks".
 
 import type { Entity } from "@phughesmcr/miski";
 import { prExecuteProgram } from "./exec.ts";
@@ -17,6 +18,8 @@ const thinkNames: string[] = [""];
 const thinks: (Think | null)[] = [null];
 const touchNames: string[] = [""];
 const touches: (Touch | null)[] = [null];
+const physicsNames: string[] = [""];
+const physics: (Think | null)[] = [null];
 const spawns = new Map<string, Think>();
 const mapStarts: (() => void)[] = [];
 
@@ -38,6 +41,16 @@ export function hdRegisterTouch(name: string, touch: Touch): number {
   touchNames.push(name);
   touches.push(touch);
   return touches.length - 1;
+}
+
+/** A physics handler's id, by a name saves keep; a name registers once */
+export function hdRegisterPhysics(name: string, run: Think): number {
+  if (name === "" || physicsNames.includes(name)) {
+    throw new Error('registerPhysics: "' + name + '" is taken');
+  }
+  physicsNames.push(name);
+  physics.push(run);
+  return physics.length - 1;
 }
 
 /** A spawn function for a classname; a classname registers once */
@@ -128,5 +141,38 @@ export function hdThinkByName(name: string): number {
 /** A touch's id by name, for a load; 0 if none has it */
 export function hdTouchByName(name: string): number {
   const i = touchNames.indexOf(name);
+  return i > 0 ? i : 0;
+}
+
+/**
+ * Whether an edict has custom physics, which replaces its movetype's: a
+ * non-zero .customphysics word (`word`, 0 when the program has no such
+ * field), or a TS physics id. Stage 5's pmove step requires neither.
+ */
+export function edHasPhysics(ent: Edict, word: number): boolean {
+  return word !== 0 || ent.tsPhysics !== 0;
+}
+
+/**
+ * svRunCustomPhysics: runs an edict's .customphysics word if non-zero, else
+ * its TS physics id. The caller has checked edHasPhysics and set QuakeC's
+ * globals.
+ */
+export function edCallPhysics(ent: Edict, word: number): void {
+  if (word !== 0 || ent.tsPhysics === 0) {
+    prExecuteProgram(word);
+    return;
+  }
+  physics[ent.tsPhysics]!(hdHandle(ent));
+}
+
+/** A physics id's name, for a save; "" for none */
+export function hdPhysicsName(id: number): string {
+  return id > 0 && id < physicsNames.length ? physicsNames[id] : "";
+}
+
+/** A physics handler's id by name, for a load; 0 if none has it */
+export function hdPhysicsByName(name: string): number {
+  const i = physicsNames.indexOf(name);
   return i > 0 ? i : 0;
 }
