@@ -417,6 +417,16 @@ halves inside one function, and `server/` may not import `host/`:
   every `CLIENT_OK` command (`name`, `say`, `god`, `kill` and the rest), so the
   server's registrar needs handlers for them that make the page half's checks.
   The room server is checked there too: its registration order must not change.
+- **9a, as built.** `svInitClientCommands(game)` (`server/commands/register.ts`)
+  registers the server's handlers of the mixed names and the game's commands
+  (`give`), with the page registrar's names, flags and order. Each makes its
+  page half's checks, then runs the server half: the console's command is
+  forwarded (with no client, `cmdForwardToServer` says so), `status` and
+  `kick` run from the console while a server is running, and `say` from the
+  console is a dedicated server's. A realm without `hostInitCommands` calls it
+  after `svInitCommands`; none does until PR 9, so every realm's dump is
+  unchanged. Not in the server realm: the page's `_cl_name`, `_cl_color` and
+  `_cl_rate`, and the demo pause.
 
 ### `host_serverworker`
 
