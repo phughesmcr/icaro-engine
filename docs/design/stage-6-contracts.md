@@ -271,8 +271,8 @@ export interface SceneTables {
   readonly mirror: SurfaceList; // world surfaces on view.mirrorPlane
   materialTexture: Int32Array; // current handle per material
   materialAlternate: Int32Array;
-  lightmapRects: Int32Array; // 4 per page
-  lightmapDirty: Uint8Array; // plane bits per page
+  lightmapRects: Int32Array; // 4 per page (built: lightmaps.rects)
+  lightmapDirty: Uint8Array; // plane bits per page (built: lightmaps.dirty)
   readonly styles: Int32Array; // 256
   readonly instances: InstanceTable;
   readonly bones: Float32Array;

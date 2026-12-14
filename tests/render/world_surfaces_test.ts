@@ -8,6 +8,9 @@ import { rState } from "../../src/render/render_state.ts";
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
+const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
+const gl_scene_tables = await import("../../src/render/scene_tables.ts");
+const mod_stain = await import("../../src/fx/stain.ts");
 const gl_surf_anim = await import("../../src/render/surface_anim.ts");
 const gl_surf_polys = await import("../../src/render/surface_polys.ts");
 const gl_water = await import("../../src/render/water.ts");
@@ -241,8 +244,8 @@ Deno.test("cached water materials track fractional opacity changes", () => {
 });
 
 function makeLightmapTexture() {
-  const w = gl_lightmap.BLOCK_WIDTH;
-  const h = gl_lightmap.BLOCK_HEIGHT;
+  const w = gl_lightmap_fe.BLOCK_WIDTH;
+  const h = gl_lightmap_fe.BLOCK_HEIGHT;
   return {
     image: { data: new Uint8Array(w * h * 4).fill(7), width: w, height: h },
     needsUpdate: false,
@@ -302,7 +305,7 @@ Deno.test("lightmap upload sends only the changed rows", () => {
     assertEqual(inits[0], tex, "only the destination is initialised");
     assertEqual(c.inits, 1, "destination initialised before the copy");
     assertEqual(c.minX, 0, "region min x");
-    assertEqual(c.maxX, gl_lightmap.BLOCK_WIDTH, "region max x");
+    assertEqual(c.maxX, gl_lightmap_fe.BLOCK_WIDTH, "region max x");
     assertEqual(c.minY, 10, "region min y");
     assertEqual(c.maxY, 13, "region max y");
     assertEqual(c.x, 0, "destination x");
@@ -310,8 +313,8 @@ Deno.test("lightmap upload sends only the changed rows", () => {
     assertEqual(tex.needsUpdate, false, "no full re-upload");
 
     gl_lightmap.rUploadLightmapRect(0, {
-      l: gl_lightmap.BLOCK_WIDTH,
-      t: gl_lightmap.BLOCK_HEIGHT,
+      l: gl_lightmap_fe.BLOCK_WIDTH,
+      t: gl_lightmap_fe.BLOCK_HEIGHT,
       w: 0,
       h: 0,
     }, fakeRenderer);
@@ -370,7 +373,7 @@ Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyText
 // A surface whose lightmap nearly fills a whole block, so each one needs a
 // block of its own. Real extents stop at 2000 (126 luxels); this one is
 // fabricated at the block's size less 5 luxels.
-const FULL_LUXELS = gl_lightmap.BLOCK_WIDTH - 5;
+const FULL_LUXELS = gl_lightmap_fe.BLOCK_WIDTH - 5;
 function makeBlockSizedSurface() {
   return {
     flags: 0,
@@ -446,12 +449,76 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   }
 });
 
+// The texture chains' pass (gl_texsort 1) marks a dynamic light as
+// rDrawSequentialPoly does, and a stain uploads its block's style planes, not
+// the dlight plane: the planes the front-end marked in Scene.tables.lightmaps.
+Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style planes", () => {
+  const oldFrame = rState.rFrameCount;
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
+  const oldWorldmodel = cl.worldmodel;
+  const { stainChangedSurfaces } = mod_stain;
+
+  try {
+    const surf = Object.assign(makeBlockSizedSurface(), {
+      styles: new Uint8Array([0, 255, 255, 255]),
+      texinfo: { texture: { name: "wall", animTotal: 0 } },
+    });
+    cl.worldmodel = null;
+    cl.modelPrecache[1] = {
+      name: "maps/stains.bsp",
+      numsurfaces: 1,
+      surfaces: [surf],
+      vertexes: [],
+      edges: [],
+      surfedges: [],
+    };
+    cl.modelPrecache[2] = null;
+    gl_rsurf.glBuildLightmaps();
+
+    const i = surf.lightmaptexturenum;
+    const style = gl_lightmap.lightmapTextures[i];
+    const dlight = gl_lightmap.lightmapDlightTextures[i];
+    gl_lightmap.rBlendLightmaps(); // flush anything the build left marked
+    let styleVersion = style.version;
+    let dlightVersion = dlight.version;
+
+    surf.dlightframe = rState.rFrameCount;
+    gl_rsurf.rRenderBrushPoly(surf);
+    gl_lightmap.rBlendLightmaps();
+    assertEqual(dlight.version > dlightVersion, true, "dlight plane uploaded");
+    assertEqual(style.version, styleVersion, "style plane left alone");
+
+    rState.rFrameCount++; // the light has gone
+    gl_rsurf.rRenderBrushPoly(surf);
+    gl_lightmap.rBlendLightmaps();
+    dlightVersion = dlight.version;
+    styleVersion = style.version;
+
+    surf.stain = new Uint8Array(FULL_LUXELS * FULL_LUXELS * 3).fill(128);
+    surf.stained = true;
+    surf.stainChanged = true;
+    stainChangedSurfaces.push(surf);
+    gl_lightmap.rBlendLightmaps();
+    assertEqual(style.version > styleVersion, true, "style plane uploaded");
+    assertEqual(dlight.version, dlightVersion, "dlight plane left alone");
+    const changes = gl_scene_tables.threeScene.tables.lightmaps;
+    assertEqual(changes.dirty[i], 0, "the upload empties the page's change");
+  } finally {
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
+    cl.worldmodel = oldWorldmodel;
+    gl_rsurf.glBuildLightmaps();
+    rState.rFrameCount = oldFrame;
+  }
+});
+
 Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
   const oldFrame = rState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
-  const count = gl_lightmap.MAX_LIGHTMAPS + 6;
+  const count = gl_lightmap_fe.MAX_LIGHTMAPS + 6;
 
   try {
     const surfaces = [];
@@ -472,7 +539,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 
     gl_rsurf.glBuildLightmaps();
 
-    assertEqual(rState.lightmapCount, count, "blocks in use");
+    assertEqual(gl_lightmap_fe.lightmapState.count, count, "blocks in use");
     assertEqual(
       gl_lightmap.lightmapTextures.length,
       count,
@@ -486,7 +553,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     // The surface's samples are in its own rect of the first style
     // plane; texels outside it stay cleared.
     const data = gl_lightmap.lightmapTextures[count - 1].image.data;
-    const BW = gl_lightmap.BLOCK_WIDTH;
+    const BW = gl_lightmap_fe.BLOCK_WIDTH;
     assertEqual(data[0], 200, "surface texel in the grown block");
     assertEqual(
       data[((FULL_LUXELS - 1) * BW + FULL_LUXELS - 1) * 4],
@@ -500,7 +567,11 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     cl.modelPrecache[1].numsurfaces = 1;
     cl.modelPrecache[1].surfaces = [makeBlockSizedSurface()];
     gl_rsurf.glBuildLightmaps();
-    assertEqual(rState.lightmapCount, 1, "blocks in use on the next map");
+    assertEqual(
+      gl_lightmap_fe.lightmapState.count,
+      1,
+      "blocks in use on the next map",
+    );
     assertEqual(
       gl_lightmap.lightmapTextures.length,
       1,
@@ -522,9 +593,9 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
   const oldFullbright = r_fullbright.value;
-  const count = gl_lightmap.MAX_LIGHTMAPS + 2;
+  const count = gl_lightmap_fe.MAX_LIGHTMAPS + 2;
   const last = count - 1;
-  const BW = gl_lightmap.BLOCK_WIDTH;
+  const BW = gl_lightmap_fe.BLOCK_WIDTH;
   const calls = [];
   const fakeRenderer = {
     backend: {
@@ -557,7 +628,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     cl.modelPrecache[2] = null;
 
     gl_rsurf.glBuildLightmaps();
-    assertEqual(rState.lightmapCount, count, "blocks in use");
+    assertEqual(gl_lightmap_fe.lightmapState.count, count, "blocks in use");
     const tex = gl_lightmap.lightmapDlightTextures[last];
 
     // Row upload from a block added after start-up reads that block's own

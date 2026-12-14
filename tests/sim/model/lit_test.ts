@@ -8,6 +8,8 @@ import * as THREE from "three";
 
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
+const gl_lightmap_fe = await import("../../../src/render/frontend/lightmap.ts");
+const { rBound } = await import("../../../src/render/bound.ts");
 const gl_water = await import("../../../src/render/water.ts");
 await import("../../../src/render/scene_passes.ts");
 const types_mod = await import("../../../src/sim/model/types.ts");
@@ -324,7 +326,7 @@ const texel = TL_Texel;
 // The dlight plane's four bytes at luxel (s, t) of the surface
 function dlightTexel(surf, s, t) {
   const data = TL_PlaneData(surf.lightmaptexturenum, 3);
-  const p = ((surf.lightT + t) * gl_lightmap.BLOCK_WIDTH + surf.lightS + s) *
+  const p = ((surf.lightT + t) * gl_lightmap_fe.BLOCK_WIDTH + surf.lightS + s) *
     4;
   return Array.from(data.subarray(p, p + 4)).join(",");
 }
@@ -412,7 +414,11 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       clDlights[0].radius = 100;
       clDlights[0].origin.set([0, 0, 0]);
 
-      gl_lightmap.rBuildDynamicLightmap(rgb);
+      gl_lightmap_fe.rBuildDynamicLightmap(
+        rgb,
+        rBound.rFrame,
+        rState.rFrameCount,
+      );
       // luxel (0, 0) is at the light: 100 units, 200 after >> 7
       assertEqual(
         dlightTexel(rgb, 0, 0),
@@ -424,7 +430,11 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
 
       // a coloured dlight (the 2021 quad glow) scales each channel
       clDlights[0].color.set([0.25, 0.25, 1]);
-      gl_lightmap.rBuildDynamicLightmap(rgb);
+      gl_lightmap_fe.rBuildDynamicLightmap(
+        rgb,
+        rBound.rFrame,
+        rState.rFrameCount,
+      );
       assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "blue dlight");
 
       // the row upload leaves the plane's data as it is
@@ -638,12 +648,12 @@ Deno.test("R_LightmapByte: GLQuake shifts by 7, gl_overbright by 8", () => {
     ]
   ) {
     const t = sample * 256;
-    assertEqual(gl_lightmap.rLightmapByte(t, false), glq, `glq ${sample}`);
-    assertEqual(gl_lightmap.rLightmapByte(t, true), ob, `ob ${sample}`);
+    assertEqual(gl_lightmap_fe.rLightmapByte(t, false), glq, `glq ${sample}`);
+    assertEqual(gl_lightmap_fe.rLightmapByte(t, true), ob, `ob ${sample}`);
   }
   // styles and dlights add past one sample's 255: clamped either way
   assertEqual(
-    gl_lightmap.rLightmapByte(600 * 256, true),
+    gl_lightmap_fe.rLightmapByte(600 * 256, true),
     255,
     "ob clamps at 255",
   );
@@ -681,8 +691,8 @@ Deno.test("gl_overbright keeps light above 128, toggled without a rebuild", () =
 });
 
 Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1", () => {
-  assertEqual(gl_lightmap.rFullLight(false), 255 * 256, "glquake fill");
-  assertEqual(gl_lightmap.rFullLight(true), 128 * 256, "overbright fill");
+  assertEqual(gl_lightmap_fe.rFullLight(false), 255 * 256, "glquake fill");
+  assertEqual(gl_lightmap_fe.rFullLight(true), 128 * 256, "overbright fill");
   const rgb = makeSurface(
     new Uint8Array([10, 50, 100, 0, 0, 0, 200, 1, 2, 3, 4, 5]),
     true,
@@ -874,9 +884,9 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     const pos = waterBatch.geometry.attributes.position;
     for (let i = 0; i < uv1.array.length / 2; i++) {
       const s = (pos.array[i * 3] + 24 - water.texturemins[0] +
-        water.lightS * 16 + 8) / (gl_lightmap.BLOCK_WIDTH * 16);
+        water.lightS * 16 + 8) / (gl_lightmap_fe.BLOCK_WIDTH * 16);
       const t = (pos.array[i * 3 + 1] - 40 - water.texturemins[1] +
-        water.lightT * 16 + 8) / (gl_lightmap.BLOCK_HEIGHT * 16);
+        water.lightT * 16 + 8) / (gl_lightmap_fe.BLOCK_HEIGHT * 16);
       if (
         Math.abs(uv1.array[i * 2] - s) > 1e-6 ||
         Math.abs(uv1.array[i * 2 + 1] - t) > 1e-6

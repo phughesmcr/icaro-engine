@@ -89,12 +89,27 @@ export interface InstanceTable {
   readonly extents: Float32Array;
 }
 
+/**
+ * The lightmap pages' changes: the front-end's lighting marks them as dynamic
+ * lights and stains rewrite texels, and empties a page once the backend has
+ * uploaded it. Sized at map load by the backend, one entry a page.
+ */
+export interface LightmapChanges {
+  /** l, t, w and h a page: the rectangle that changed (w and h 0 for none). */
+  readonly rects: Int32Array;
+  /** The planes to upload a page, a bit a plane (1 << 3 is the dlights'). */
+  readonly dirty: Uint8Array;
+}
+
 export interface SceneTables {
   /** Filled by fx.step at the frame's first screen view. */
   readonly particles: ParticlePools;
   readonly world: WorldVisibility;
   /** Filled by the front-end (render/frontend/instances.ts) each pass. */
   readonly instances: InstanceTable;
+  readonly lightmaps: LightmapChanges;
+  /** The light styles' values, 256 (256 is normal); set once a view. */
+  readonly styles: Int32Array;
 }
 
 // A texture handle is a non-negative integer; -1 is none. The backend never

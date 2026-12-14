@@ -34,14 +34,9 @@ import {
   prInitBuiltins,
   prInitProgsBuiltins,
 } from "../../src/server/builtins/server_builtins.ts";
-import {
-  svClearDatagram,
-  svSendClientMessages,
-} from "../../src/server/datagram.ts";
+import { serverFrame } from "../../src/server/server_frame.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
-import { svPhysics } from "../../src/server/physics.ts";
-import { svRunClients } from "../../src/server/player.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import {
   ENTVARS_COUNT,
@@ -343,16 +338,13 @@ Deno.test({
         "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
       );
 
-      // game_server.ts hostServerFrame, without the network
+      // the server's frame, as every host runs it
       const FRAMES = 10;
       const t0 = sv.time;
       hostTiming.hostFrametime = 0.1;
       for (let f = 0; f < FRAMES; f++) {
-        svClearDatagram();
         cbufExecute();
-        svRunClients();
-        svPhysics();
-        svSendClientMessages();
+        serverFrame();
       }
       assert(sv.active === true, "the server stopped");
       assert(
