@@ -45,6 +45,7 @@ import {
   m_none,
   type MenuScreen,
   menuState,
+  mRow,
   mScreen,
   setKeyDest,
 } from "./menu_state.ts";
@@ -143,6 +144,55 @@ export function mMenuGameOptionsF(): void {
 // the lobby clamps them and the room process applies them before its map
 // spawns.
 /** @see WinQuake/menu.c M_GameOptions_Draw */
+// What the rows show, for mGameOptionsDraw and mGameOptionsRows
+
+function mGameTypeName() {
+  return coop.value !== 0 ? "Cooperative" : "Deathmatch";
+}
+
+function mTeamplayName() {
+  const teamplayNames = menuGame.rooms.teamplayNames();
+  return teamplayNames[Math.floor(teamplay.value)] ?? teamplayNames[0];
+}
+
+function mSkillName() {
+  if (skill.value === 0) return "Easy difficulty";
+  if (skill.value === 1) return "Normal difficulty";
+  if (skill.value === 2) return "Hard difficulty";
+  return "Nightmare difficulty";
+}
+
+function mFragLimitText() {
+  const fraglimit = cvarVariableValue("fraglimit");
+  return fraglimit === 0 ? "none" : Math.trunc(fraglimit) + " frags";
+}
+
+function mTimeLimitText() {
+  const timelimit = cvarVariableValue("timelimit");
+  return timelimit === 0 ? "none" : Math.trunc(timelimit) + " minutes";
+}
+
+function mHostOnText() {
+  return mHostingInBrowser ? "This browser" : "Lobby server";
+}
+
+function mListedText() {
+  return mHostingInBrowser && mHostPublic === false ?
+    "Private (code)" :
+    "Public";
+}
+
+// The hosting note's two lines, while this browser hosts: a hidden tab slows
+// the room, and in a Worker only a locked phone does (host_hidden.ts)
+const HOST_TAB_NOTE = [
+  "Keep this tab in front and the screen on",
+  "while you host, or the game stalls.",
+] as const;
+const HOST_WORKER_NOTE = [
+  "Keep the screen on while you host: a",
+  "locked phone stops the game.",
+] as const;
+
 function mGameOptionsDraw() {
   mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
   const p = qcServices.drawCachePic(menuGame.pics.multiplayer);
@@ -158,51 +208,24 @@ function mGameOptionsDraw() {
 
   // Game type
   mPrint(0, 64, "        Game Type");
-  if (coop.value !== 0) {
-    mPrint(160, 64, "Cooperative");
-  } else {
-    mPrint(160, 64, "Deathmatch");
-  }
+  mPrint(160, 64, mGameTypeName());
 
   // Teamplay
   mPrint(0, 72, "         Teamplay");
-  const teamplayNames = menuGame.rooms.teamplayNames();
-  const teamplayMsg = teamplayNames[Math.floor(teamplay.value)] ??
-    teamplayNames[0];
-  mPrint(160, 72, teamplayMsg);
+  mPrint(160, 72, mTeamplayName());
 
   // Skill
   mPrint(0, 80, "            Skill");
-  let skillMsg;
-  if (skill.value === 0) {
-    skillMsg = "Easy difficulty";
-  } else if (skill.value === 1) {
-    skillMsg = "Normal difficulty";
-  } else if (skill.value === 2) {
-    skillMsg = "Hard difficulty";
-  } else {
-    skillMsg = "Nightmare difficulty";
-  }
-  mPrint(160, 80, skillMsg);
+  mPrint(160, 80, mSkillName());
 
   // Frag limit and time limit. The engine reads these cvars only here;
   // QuakeC reads them with cvar(). Like Game Type, Teamplay and Skill, they
   // set the local cvars: the room request carries only map and maxplayers.
-  const fraglimit = cvarVariableValue("fraglimit");
   mPrint(0, 88, "       Frag Limit");
-  if (fraglimit === 0) {
-    mPrint(160, 88, "none");
-  } else {
-    mPrint(160, 88, Math.trunc(fraglimit) + " frags");
-  }
+  mPrint(160, 88, mFragLimitText());
 
-  const timelimit = cvarVariableValue("timelimit");
   mPrint(0, 96, "       Time Limit");
-  if (timelimit === 0) {
-    mPrint(160, 96, "none");
-  } else {
-    mPrint(160, 96, Math.trunc(timelimit) + " minutes");
-  }
+  mPrint(160, 96, mTimeLimitText());
 
   // Episode
   mPrint(0, 112, "         Episode");
@@ -216,13 +239,9 @@ function mGameOptionsDraw() {
 
   // Web addition: where the room runs, and whether the lobby lists it
   mPrint(0, 136, "          Host on");
-  mPrint(160, 136, mHostingInBrowser ? "This browser" : "Lobby server");
+  mPrint(160, 136, mHostOnText());
   mPrint(0, 144, "           Listed");
-  if (mHostingInBrowser) {
-    mPrint(160, 144, mHostPublic ? "Public" : "Private (code)");
-  } else {
-    mPrint(160, 144, "Public");
-  }
+  mPrint(160, 144, mListedText());
 
   // Start Game's room request: progress, or why it failed
   if (mCreateroomPending === true) {
@@ -232,13 +251,9 @@ function mGameOptionsDraw() {
   } else if (mHostingInBrowser) {
     // Web addition: a hidden tab slows or stops the room (host_hidden.ts),
     // unless its server runs in a Worker, where only a locked phone does
-    if (localServerLink() === null) {
-      mPrint(0, 160, "Keep this tab in front and the screen on");
-      mPrint(0, 168, "while you host, or the game stalls.");
-    } else {
-      mPrint(0, 160, "Keep the screen on while you host: a");
-      mPrint(0, 168, "locked phone stops the game.");
-    }
+    const note = localServerLink() === null ? HOST_TAB_NOTE : HOST_WORKER_NOTE;
+    mPrint(0, 160, note[0]);
+    mPrint(0, 168, note[1]);
   }
 
   // Cursor
@@ -660,6 +675,44 @@ function mGameOptionsKey(key: number) {
   }
 }
 
+// The rows in cursor order (gameoptionsCursorTable), then the room
+// request's progress or why it failed
+function mGameOptionsRows() {
+  const level = mStartLevel();
+  const rows = [
+    mRow("gameoptions.begin", "begin game"),
+    mRow("gameoptions.maxplayers", "Max players", "choice", String(maxplayers)),
+    mRow("gameoptions.game_type", "Game Type", "choice", mGameTypeName()),
+    mRow("gameoptions.teamplay", "Teamplay", "choice", mTeamplayName()),
+    mRow("gameoptions.skill", "Skill", "choice", mSkillName()),
+    mRow("gameoptions.fraglimit", "Frag Limit", "choice", mFragLimitText()),
+    mRow("gameoptions.timelimit", "Time Limit", "choice", mTimeLimitText()),
+    mRow(
+      "gameoptions.episode",
+      "Episode",
+      "choice",
+      menuGame.rooms.episodes()[startepisode].description,
+    ),
+    mRow(
+      "gameoptions.level",
+      "Level",
+      "choice",
+      level.description + " (" + level.name + ")",
+    ),
+    mRow("gameoptions.host_on", "Host on", "choice", mHostOnText()),
+    mRow("gameoptions.listed", "Listed", "choice", mListedText()),
+  ];
+  if (mCreateroomPending === true) {
+    rows.push(mRow("gameoptions.status", "Creating room..."));
+  } else if (menuState.mReturnReason.length !== 0) {
+    rows.push(mRow("gameoptions.status", menuState.mReturnReason));
+  } else if (mHostingInBrowser) {
+    const note = localServerLink() === null ? HOST_TAB_NOTE : HOST_WORKER_NOTE;
+    rows.push(mRow("gameoptions.status", note[0] + " " + note[1]));
+  }
+  return rows;
+}
+
 export const gameOptionsScreen: MenuScreen = mScreen({
   draw: mGameOptionsDraw,
   key: mGameOptionsKey,
@@ -672,4 +725,5 @@ export const gameOptionsScreen: MenuScreen = mScreen({
     mGameOptionsKey(K_ENTER);
   },
   cursor: () => gameoptionsCursor,
+  rows: mGameOptionsRows,
 });

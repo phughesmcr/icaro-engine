@@ -218,6 +218,20 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
     "Continue, New Game, Load, Save, Rooms, Options, Quit",
     "rows in a game",
   );
+  // the menu port has the rows the game shows, cursor on one of them
+  const main = client.menuState();
+  assertEqual(main.name, "main", "main's name");
+  assertEqual(main.rows.map((row) => row.id)[0], "main.continue", "first id");
+  assert(
+    main.cursor >= 0 && main.cursor < main.rows.length,
+    "cursor " + main.cursor,
+  );
+  assert(
+    main.rows.every((row) =>
+      row.kind === "button" && row.min === null && row.caret === null
+    ),
+    "buttons",
+  );
 
   for (
     const [label, state] of [
@@ -244,6 +258,17 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
   assert(
     drawn(() => client.drawMenu()).text.includes("Icaro Engine"),
     "the credits name the engine",
+  );
+  // the menu port: each drawn line a row, the last the source code
+  const credits = client.menuState();
+  assertEqual(credits.name, "credits", "credits' name");
+  assertEqual(
+    credits.rows.map((row) => row.label).join("|"),
+    "Icaro Engine|Based on three-quake by mrdoob|With code from|" +
+      "Quake, by id Software|QuakeSpasm and Ironwail|Colours|" +
+      "Quake's palette (public domain)|Source code|" +
+      "github.com/phughesmcr/icaro-engine",
+    "credits' rows",
   );
   press(K_ESCAPE);
   assertEqual(menuState.mState, m_options, "credits go back to Options");

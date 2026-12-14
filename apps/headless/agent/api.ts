@@ -140,7 +140,7 @@ Map:    icaro.observe({ map: 21 })  // also the opts of step, goto, turn_to and 
         blank: nothing to stand on, or not in view.  D door  L lift  B button
         E exit  T teleporter  M monster  P player  w weapon  k key  i item  x box  * shot
 Menus:  icaro.key('down'|'up'|'enter'|'escape'|'y'|...), icaro.menu('Single Player')
-        icaro.menu_rows()  // { menu, cursor, rows: [{ id, label, kind, value }] } or null;
+        icaro.menu_rows()  // { menu, cursor, rows: [{ id, label, kind, value, min, max, caret }] } or null;
         icaro.menu('options.crosshair')  // menu() takes a row id or label text
 Console: await icaro.cmd('god')   // returns what it printed (lockstep, in game: runs one tic, two if the server runs it)
 Image:  use your browser's own screenshot tool (icaro.screenshot() returns a data URL)
