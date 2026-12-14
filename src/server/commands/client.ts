@@ -283,7 +283,10 @@ export function svPingF(ctx: CmdExecutionContext) {
 }
 
 /** @see WinQuake/host_cmd.c Host_Kick_f */
-export function svKickF(ctx: CmdExecutionContext, consoleName: string) {
+export function svKickF(
+  ctx: CmdExecutionContext,
+  consoleName: string | null,
+) {
   if (ctx.source !== srcCommand) {
     if (
       prGlobalStruct().deathmatch !== 0 &&
@@ -323,7 +326,13 @@ export function svKickF(ctx: CmdExecutionContext, consoleName: string) {
   if (i < svs.maxclients) {
     let who;
     if (ctx.source === srcCommand) {
-      who = consoleName;
+      // With no client on the server's thread, a server in a Worker names its
+      // console by the host player's slot; a dedicated server has none
+      who = consoleName ??
+        svs.clients.find((c) =>
+          c?.active === true && netIsLocalServerSocket(c.netconnection)
+        )?.name ??
+        "Console";
     } else {
       who = save!.name; // a client sent it
     }
