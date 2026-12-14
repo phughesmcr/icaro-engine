@@ -404,7 +404,7 @@ halves inside one function, and `server/` may not import `host/`:
   tagged server and still held page halves) are divided where they are. While the
   in-thread server exists, the page runs both realms, so its handler calls the
   page half and reaches the server half through a record compose fills; each
-  name is still registered once. Left for 4c or PR 11: the page half of `load`
+  name is still registered once. Left for PR 11: the page half of `load`
   (`hostLoadgameF`) calls `autoloading` and `invalidateSave`, which act on the
   page's own `sv`, idle when the server is in the Worker. `dev` did the same,
   but they need a route to the running server. The server half of the `view*`
