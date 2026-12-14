@@ -13,7 +13,6 @@ import {
   urlCfgArgv,
   urlCfgBaseDirs,
   urlCfgDefaultGameSearch,
-  urlCfgParse,
 } from "../../../src/platform/browser/url_config.ts";
 import { introGate } from "./intro.ts";
 import { pwaInitLaunchQueue } from "./pwa_launch.ts";
@@ -114,10 +113,10 @@ async function main() {
     const base = await introGate(urlParams);
 
     // Every URL parameter is checked in url_config.ts; the messages say
-    // what it ignored. Parsed only once the engine chunk has loaded: its
-    // composePagePorts adds the menu's cvars to the ?cfg. allowlist
-    const { engineStart } = await enginePromise;
-    const urlCfg = urlCfgParse(urlParams);
+    // what it ignored. The engine chunk parses them (engineParseURL), as the
+    // ?cfg. allowlist is complete only once it has loaded
+    const { engineStart, engineParseURL } = await enginePromise;
+    const urlCfg = engineParseURL(urlParams);
     for (const message of urlCfg.messages) sysPrintf("%s\n", message);
 
     let withGame = true;
