@@ -17,8 +17,8 @@ this page doesn't repeat them.
 
 ## Wiring
 
-Stage 2 of the [migration plan](../design/structure-migration-plan.md) is
-replacing wiring by import with explicit calls, as
+Stage 2 of the [migration plan](../design/structure-migration-plan.md)
+replaced wiring by import with explicit calls, as
 [stage 2 wiring](../design/stage-2-wiring.md) sets out. Each app that runs the
 engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
 shared wiring in `src/wire/`. The net, storage, audio
