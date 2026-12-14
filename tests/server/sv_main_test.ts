@@ -101,6 +101,9 @@ import { svRunClients } from "../../src/server/player.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
 import { playerDeps } from "../../src/server/player.ts";
+import { edictDeps } from "../../src/vm/edict.ts";
+import { localServerCommand } from "../../src/host/local_server.ts";
+import { localClient } from "../../src/host/local_player.ts";
 import { hostCmdDeps } from "../../src/server/host_cmd.ts";
 import { svMainDeps } from "../../src/server/sv_main.ts";
 // r_showbboxes' view of the server, as the page's compose passes it in
@@ -1205,6 +1208,12 @@ Deno.test("the wiring gives every call up and sv and svs their owner's", () => {
       hostShutdownServer,
     ],
     ["playerDeps.svDropClient", playerDeps.svDropClient, svDropClient],
+    ["playerDeps.localClient", playerDeps.localClient, localClient],
+    [
+      "edictDeps.localServerCommand",
+      edictDeps.localServerCommand,
+      localServerCommand,
+    ],
   ];
   for (const [name, value, owner] of slots) {
     if (value !== owner) throw new Error(`${name} is not its owner's`);

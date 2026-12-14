@@ -47,7 +47,7 @@ import {
 } from "../../net/protocol/protocol_defs.ts";
 import { teleportOffset } from "../../sim/teleport_turn.ts";
 import { localServer } from "../../host/local_server.ts";
-import { sv } from "../../host/server_defs.ts";
+import { clientHostCalls } from "../host_calls.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
 import { hostTiming } from "../../host/host_state.ts";
 import { clState } from "../client_state.ts";
@@ -1983,7 +1983,8 @@ function clDropView() {
  */
 export function clServerInStep(): boolean {
   const server = localServer();
-  return server.active && (sv.active || server.maxClients === 1);
+  return server.active &&
+    (clientHostCalls.serverInThread() || server.maxClients === 1);
 }
 
 /**

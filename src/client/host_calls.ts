@@ -8,6 +8,8 @@ export interface ClientHostCalls {
   hostEndGame(format: string, ...args: unknown[]): never;
   hostClearMemory(): void;
   hostShutdownServer(crash: boolean): void;
+  /** sv.active: a server runs in this thread, not in a Worker or elsewhere */
+  serverInThread(): boolean;
 }
 
 function unwired(name: string): never {
@@ -19,6 +21,7 @@ export const clientHostCalls: ClientHostCalls = {
   hostEndGame: () => unwired("hostEndGame"),
   hostClearMemory: () => unwired("hostClearMemory"),
   hostShutdownServer: () => unwired("hostShutdownServer"),
+  serverInThread: () => unwired("serverInThread"),
 };
 
 /** Fills clientHostCalls; the wiring calls it (src/wire/client_calls.ts). */

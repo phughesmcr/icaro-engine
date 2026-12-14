@@ -93,19 +93,24 @@ edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
+edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
 hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: host/server_defs#sv
 localServerDeps.svs: host/server_defs#svs
 bspExternalDeps.sv: host/server_defs#sv
+aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: server/host_frame#hostError
 clientHostCalls.hostEndGame: server/host_frame#hostEndGame
 clientHostCalls.hostClearMemory: server/host_frame#hostClearMemory
 clientHostCalls.hostShutdownServer: server/host_frame#hostShutdownServer
+clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
@@ -358,19 +363,24 @@ edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
+edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
 hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: host/server_defs#sv
 localServerDeps.svs: host/server_defs#svs
 bspExternalDeps.sv: host/server_defs#sv
+aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
+clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default
@@ -594,19 +604,24 @@ edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
+edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
 hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: host/server_defs#sv
 localServerDeps.svs: host/server_defs#svs
 bspExternalDeps.sv: host/server_defs#sv
+aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
+clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default
@@ -830,19 +845,24 @@ edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
+edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
 hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: host/server_defs#sv
 localServerDeps.svs: host/server_defs#svs
 bspExternalDeps.sv: host/server_defs#sv
+aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: server/host_frame#hostError
 clientHostCalls.hostEndGame: server/host_frame#hostEndGame
 clientHostCalls.hostClearMemory: server/host_frame#hostClearMemory
 clientHostCalls.hostShutdownServer: server/host_frame#hostShutdownServer
+clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
@@ -1066,19 +1086,24 @@ edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
+edictDeps.localServerCommand: host/local_server#localServerCommand
 svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
 hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: host/server_defs#sv
 localServerDeps.svs: host/server_defs#svs
 bspExternalDeps.sv: host/server_defs#sv
+aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
 clientHostCalls.hostError: server/host_frame#hostError
 clientHostCalls.hostEndGame: server/host_frame#hostEndGame
 clientHostCalls.hostClearMemory: server/host_frame#hostClearMemory
 clientHostCalls.hostShutdownServer: server/host_frame#hostShutdownServer
+clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
 csqcWorldCalls.svMoveInto: server/world#svMoveInto
@@ -1302,19 +1327,24 @@ edictDeps.svUnlinkEdict: default
 edictDeps.svReserveSignonSpace: default
 edictDeps.pfSpawnFallback: default
 edictDeps.svParseEffectKey: default
+edictDeps.localServerCommand: default
 svMainDeps.hostClearMemory: default
+svMainDeps.dedicated: default
 hostCmdDeps.hostShutdown: default
 hostCmdDeps.hostShutdownServer: default
 playerDeps.svDropClient: default
+playerDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default
 bspExternalDeps.sv: default
+aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
+clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default
@@ -1534,19 +1564,24 @@ edictDeps.svUnlinkEdict: default
 edictDeps.svReserveSignonSpace: default
 edictDeps.pfSpawnFallback: default
 edictDeps.svParseEffectKey: default
+edictDeps.localServerCommand: default
 svMainDeps.hostClearMemory: default
+svMainDeps.dedicated: default
 hostCmdDeps.hostShutdown: default
 hostCmdDeps.hostShutdownServer: default
 playerDeps.svDropClient: default
+playerDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default
 bspExternalDeps.sv: default
+aliasDeps.modelAssets: default
 svGame.module: default
 clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
+clientHostCalls.serverInThread: default
 csqcWorldCalls.svClearWorld: default
 csqcWorldCalls.svLinkEdict: default
 csqcWorldCalls.svMoveInto: default

@@ -3,6 +3,7 @@
 import { assertEqual, assertNear } from "../support/assert.ts";
 
 await import("../support/server_calls.ts");
+await import("../support/client_calls.ts");
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");

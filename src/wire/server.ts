@@ -35,7 +35,13 @@ import {
   comSetUserFiles,
   comSetUserPaks,
 } from "../fs/game_files.ts";
-import { localServer, localServerInstall } from "../host/local_server.ts";
+import {
+  localServer,
+  localServerCommand,
+  localServerInstall,
+} from "../host/local_server.ts";
+import { localClient } from "../host/local_player.ts";
+import { ca_dedicated, clientHostState } from "../host/client_port.ts";
 import { netDefaults, netInstall, type NetPort } from "../net/framing.ts";
 import {
   netLobbyVerifyError,
@@ -120,10 +126,17 @@ export function wireServerCalls(): void {
     svReserveSignonSpace,
     pfSpawnFallback,
     svParseEffectKey,
+    localServerCommand,
   });
-  svMainInstall({ hostClearMemory });
+  svMainInstall({
+    hostClearMemory,
+    dedicated: () => {
+      const host = clientHostState.host;
+      return host === null || host.cls.state === ca_dedicated;
+    },
+  });
   hostCmdInstall({ hostShutdown, hostShutdownServer });
-  playerInstall({ svDropClient });
+  playerInstall({ svDropClient, localClient });
   monsterMoveInstall({ pfChangeyaw });
 }
 

@@ -222,7 +222,6 @@ import {
   netSendUnreliableMessage,
 } from "../net/net_main.ts";
 import { netState } from "../net/globals.ts";
-import { ca_dedicated, clientHostState } from "../host/client_port.ts";
 import {
   svClearDatagramMarks,
   svCopyClientDatagram,
@@ -320,10 +319,13 @@ import { serverSkill } from "../vm/progs_state.ts";
 export interface SvMainDeps {
   /** host.c: frees the map's memory before a new one loads */
   hostClearMemory(): void;
+  /** client.h cls.state == ca_dedicated: no local client can ever connect */
+  dedicated(): boolean;
 }
 
 export const svMainDeps: SvMainDeps = {
   hostClearMemory: () => sysError("Host_ClearMemory: not registered"),
+  dedicated: () => true,
 };
 
 /** Fills svMainDeps; the wiring calls it (src/wire/server.ts). */
@@ -2881,8 +2883,7 @@ function svSendReconnect() {
   // sv_main.c: run now, not queued, so the local client draws the loading
   // plaque while still signed on, before hostClearMemory resets signon. It
   // re-tokenizes, so a caller reads no cmdArgv after svSpawnServer
-  const clhost = clientHostState.host;
-  if (clhost !== null && clhost.cls.state !== ca_dedicated) {
+  if (svMainDeps.dedicated() === false) {
     cmdExecuteString("reconnect", srcCommand);
   }
 }
