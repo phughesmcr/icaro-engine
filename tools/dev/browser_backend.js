@@ -442,7 +442,7 @@ async function evaluate([source, ...rest]) {
 // that drops it, so that wait gives up after 5 s and shoots the plaque.
 async function redraw(has_view) {
   const src = globalThis.__icaroDevSrc;
-  const warmup = await import(src + "render/gl_warmup.ts");
+  const warmup = await import(src + "render/warmup.ts");
   const { scrState } = await import(src + "ui/screen_state.ts");
   const deadline = performance.now() + 5000;
   while (
