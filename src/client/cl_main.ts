@@ -127,12 +127,6 @@ import {
 import { rRemoveEfrags } from "../render/frontend/efrags.ts";
 import { traceLine } from "./view/chase.ts";
 import { clParticles } from "./frame.ts";
-import {
-  pscriptEmit,
-  pscriptInit,
-  pscriptModelEffects,
-  pscriptTrail,
-} from "../fx/particle_script.ts";
 import { clState } from "./client_state.ts";
 import {
   clAllocDlight,
@@ -159,12 +153,6 @@ import {
 } from "./cvars.ts";
 import { sv } from "../host/server_defs.ts";
 import { localServer } from "../host/local_server.ts";
-import {
-  scrBeginLoadingPlaque,
-  scrCenterPrint,
-  scrEndLoadingPlaque,
-  scrUpdateZoom,
-} from "../ui/gl_screen.ts";
 import { sStopAllSounds } from "../audio/output.ts";
 import { cdAudioStop } from "../platform/ports/audio_port.ts";
 import {
@@ -186,6 +174,8 @@ import {
   clSimvel,
 } from "./predict/cl_pred.ts";
 import { clientHostCalls } from "./host_calls.ts";
+import { clientEffects } from "./effect_calls.ts";
+import { clientScreen } from "./screen_calls.ts";
 
 // we need to declare some mouse variables here, because the menu system
 // references them even when on a unix system.
@@ -404,7 +394,7 @@ export function clDisconnect(retry = false): void {
     // hostError, which a lost connection used to reach, did this: a drop
     // during a map change would otherwise hide the retries behind the
     // loading plaque
-    scrEndLoadingPlaque();
+    clientScreen.scrEndLoadingPlaque();
     clrConnectionLost();
   } else if (
     wasConnected === true ||
@@ -641,9 +631,9 @@ export function clSignonReply(): void {
       // web-only: wait (briefly) for the level's shaders to compile; with
       // no renderer there is nothing to compile
       if (clState.clRenderer !== null) {
-        clState.clRenderer.session.whenWarm(scrEndLoadingPlaque); // allow normal screen updates
+        clState.clRenderer.session.whenWarm(clientScreen.scrEndLoadingPlaque); // allow normal screen updates
       } else {
-        scrEndLoadingPlaque();
+        clientScreen.scrEndLoadingPlaque();
       }
       break;
   }
@@ -658,7 +648,7 @@ export function clNextDemo(): void {
     return; // don't play demos
   }
 
-  scrBeginLoadingPlaque();
+  clientScreen.scrBeginLoadingPlaque();
 
   if (!cls.demos[cls.demonum] || cls.demonum === MAX_DEMOS) {
     cls.demonum = 0;
@@ -834,7 +824,7 @@ function trail(
   start: Float32Array,
   end: Float32Array,
 ): void {
-  const drawn = pscriptTrail(
+  const drawn = clientEffects.pscriptTrail(
     cl.worldmodel,
     name,
     key,
@@ -856,10 +846,10 @@ function modelTrail(
   start: Float32Array,
   end: Float32Array,
 ): boolean {
-  const name = pscriptModelEffects(model)?.trail;
+  const name = clientEffects.pscriptModelEffects(model)?.trail;
   if (name === undefined || name === null) return false;
   const frametime = cl.time - cl.oldtime;
-  return pscriptTrail(
+  return clientEffects.pscriptTrail(
     cl.worldmodel,
     name,
     key,
@@ -888,7 +878,15 @@ function ownTrail(
   const name = cl.particlePrecache[effect];
   if (name === undefined) return;
   const frametime = cl.time - cl.oldtime;
-  pscriptTrail(cl.worldmodel, name, key, start, end, frametime, cl.time);
+  clientEffects.pscriptTrail(
+    cl.worldmodel,
+    name,
+    key,
+    start,
+    end,
+    frametime,
+    cl.time,
+  );
 }
 
 /**
@@ -909,7 +907,7 @@ function emitAlong(
   } else if (ent.model!.type === mod_alias) {
     _emitDir[2] *= -1; // C: "vanilla bug"
   }
-  return pscriptEmit(
+  return clientEffects.pscriptEmit(
     cl.worldmodel,
     name,
     key,
@@ -931,7 +929,7 @@ function emit(effect: number, key: number, ent: Entity): void {
  * for the model.
  */
 function modelEmit(key: number, ent: Entity): boolean {
-  const effects = pscriptModelEffects(ent.model!.name);
+  const effects = clientEffects.pscriptModelEffects(ent.model!.name);
   if (effects === undefined || effects.emit === null) return false;
   return emitAlong(effects.emit, key, ent, effects.forwards) &&
     effects.replace;
@@ -1266,7 +1264,7 @@ function clLinkPacketEntities(frac: number): void {
     if (
       model != null &&
       (model.flags !== 0 || trailEffect !== 0 ||
-        pscriptModelEffects(model.name) !== undefined)
+        clientEffects.pscriptModelEffects(model.name) !== undefined)
     ) {
       // Check for large position delta (teleport)
       let skipTrail = false;
@@ -1557,7 +1555,7 @@ export function clRelinkEntities(): void {
       frac * (cl.mvelocity[0][i] - cl.mvelocity[1][i]);
   }
 
-  scrUpdateZoom(); // Ironwail
+  clientScreen.scrUpdateZoom(); // Ironwail
 
   if (cls.demoplayback) {
     // interpolate the angles
@@ -1945,7 +1943,7 @@ export function clInit(): void {
     connect: async (host: string) => {
       const ok = await clEstablishConnection(host, true);
       if (ok === true) {
-        scrBeginLoadingPlaque(); // as hostReconnectF does after a connect
+        clientScreen.scrBeginLoadingPlaque(); // as hostReconnectF does after a connect
       }
       return ok;
     },
@@ -1955,7 +1953,7 @@ export function clInit(): void {
     isHidden: () =>
       typeof document !== "undefined" && document.visibilityState === "hidden",
     print: (str: string) => conPrintf("%s", str),
-    notify: (str: string) => scrCenterPrint(str),
+    notify: (str: string) => clientScreen.scrCenterPrint(str),
     messageAge: () =>
       cls.signon === SIGNONS && cls.netcon != null ?
         sysFloatTime() - cls.netcon.lastMessageTime :
@@ -2008,7 +2006,7 @@ export function clInit(): void {
   cvarRegisterVariable(m_forward);
   cvarRegisterVariable(m_side);
 
-  pscriptInit();
+  clientEffects.pscriptInit();
   cmdAddCommand("entities", clPrintEntitiesF);
   cmdAddCommand("viewpos", clViewposF);
   cmdAddCommand("tracepos", clTraceposF);

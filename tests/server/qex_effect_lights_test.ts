@@ -31,6 +31,7 @@ import {
 } from "../../src/server/sv_main.ts";
 import { EdictFieldAccessor, qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
+import "../support/client_calls.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");

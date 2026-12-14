@@ -46,6 +46,7 @@ const { gameClientState, NO_CLIENT_ASSETS } = await import(
 );
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
+await import("../support/client_calls.ts");
 TR_BindClient();
 
 function setCvar(cvar, value) {

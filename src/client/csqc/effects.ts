@@ -52,12 +52,7 @@ import { SND_SPEED } from "../../audio/channels.ts";
 import { clAllocDlight } from "../slots.ts";
 import { clParticles } from "../frame.ts";
 import { cl, clLightstyle, MAX_CL_LIGHTSTYLES } from "../session.ts";
-import {
-  pscriptPrecacheEffect,
-  pscriptRunEffect,
-  pscriptRunParticle,
-  pscriptTrail,
-} from "../../fx/particle_script.ts";
+import { clientEffects } from "../effect_calls.ts";
 
 /** The edict a parameter holds; the program's own table is the active one */
 function edictParm(ofs: number) {
@@ -666,7 +661,7 @@ function pfParticleeffectnum(): void {
       prRunError("PF_cl_particleeffectnum: overflow");
     }
     i = localEffects.push(name) - 1;
-    pscriptPrecacheEffect(name);
+    clientEffects.pscriptPrecacheEffect(name);
   }
   prSetGlobalFloat(OFS_RETURN, -i);
 }
@@ -680,7 +675,7 @@ function pfPointparticles(): void {
   const name = effectName(prGlobalFloat(OFS_PARM0) | 0);
   const count = argc < 4 ? 1 : prGlobalFloat(OFS_PARM3) | 0;
   if (name === null || count <= 0) return;
-  pscriptRunEffect(
+  clientEffects.pscriptRunEffect(
     cl.worldmodel,
     name,
     prGlobalVector(OFS_PARM1),
@@ -705,7 +700,7 @@ function pfTrailparticles(): void {
   const efnum = prGlobalFloat(OFS_PARM0) | 0;
   const name = effectName(efnum);
   if (name === null) return;
-  pscriptTrail(
+  clientEffects.pscriptTrail(
     cl.worldmodel,
     name,
     TRAIL_KEYS - edictParm(OFS_PARM1).index,
@@ -730,10 +725,19 @@ function pfParticle(): void {
 
   const world = cl.worldmodel;
   if (count === 255) {
-    count = pscriptRunEffect(world, "te_explosion", org, dir, 1, cl.time) ?
+    count = clientEffects.pscriptRunEffect(
+        world,
+        "te_explosion",
+        org,
+        dir,
+        1,
+        cl.time,
+      ) ?
       0 :
       1024;
-  } else if (pscriptRunParticle(world, org, dir, color, count | 0, cl.time)) {
+  } else if (
+    clientEffects.pscriptRunParticle(world, org, dir, color, count | 0, cl.time)
+  ) {
     count = 0;
   }
   if (count > 0) clParticles.runParticleEffect(org, dir, color, count | 0);

@@ -10,7 +10,6 @@ import { conPrintf } from "../../console/print.ts";
 import { angleVectors } from "../../sim/mathlib.ts";
 import { cvarVariableValue } from "../../console/cvar.ts";
 import { fogGetState, fogUpdate } from "../../render/frontend/fog.ts";
-import { scrDrawCrosshair } from "../../ui/gl_screen.ts";
 import { rRefdef } from "../../render/frontend/refresh.ts";
 import { scenePolyClear } from "../../render/frontend/scene_poly.ts";
 import { gameClientState } from "../../host/game_client.ts";
@@ -26,6 +25,7 @@ import { clState } from "../client_state.ts";
 import { type CsqcTarget, csqcTargetFind, csqcTargetSet } from "./target.ts";
 import { vCalcViewRefdef, vDrawViewModel, vRenderScene } from "../view/view.ts";
 import { csqcDraw } from "./draw_calls.ts";
+import { clientScreen } from "../screen_calls.ts";
 
 /**
  * `VF_*`: the numbers of `setproperty` and `getproperty`, shared by every
@@ -497,7 +497,7 @@ export function csqcViewRender(setCanvas: () => void): void {
       const client = gameClientState.client;
       if (client !== null) client.drawHud();
     }
-    if (csqcView.drawcrosshair) scrDrawCrosshair();
+    if (csqcView.drawcrosshair) clientScreen.scrDrawCrosshair();
   }
   setCanvas();
 }

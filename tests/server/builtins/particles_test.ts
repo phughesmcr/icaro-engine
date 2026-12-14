@@ -11,6 +11,7 @@ const net_framing = await import("../../../src/net/framing.ts");
 const { msgState } = await import("../../../src/net/msg_state.ts");
 const common = await import("../../../src/net/sizebuf.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.ts");
+await import("../../support/client_calls.ts");
 await TC_InitClMain();
 const {
   particles,

@@ -18,6 +18,7 @@ import { TC_StateTest } from "../support/client_bind.ts";
 const net_framing = await import("../../src/net/framing.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
 const msgIo = await import("../../src/net/msg_io.ts");
+await import("../support/client_calls.ts");
 
 globalThis.window = { devicePixelRatio: 1 }; // draw.ts sizes the console from it
 cmd.cbufInit();
