@@ -36,7 +36,11 @@ VM and the builtins, through `svServer`), `netPort`, `localServerDeps` and
 `bspExternalDeps`. Tests write all of them through
 `tests/support/server_state.ts`. The server's game is `svInit`'s argument, and
 the current skill is `serverSkill` (`src/vm/progs_state.ts`). `wireClient` registers
-the client program's context-restored hook. The browser's other drivers (input,
+the client program's context-restored hook, and `wireClientCalls`
+(`src/wire/client_calls.ts`) fills the calls `client/` makes up into the host
+(`clientHostCalls`), the server's world (`csqcWorldCalls`) and `ui/`'s drawing
+(`csqcDraw`); tests that run client code import
+`tests/support/client_calls.ts`. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
 host those of `in_web`, `touch`, `video` and `webxr`. The page's `compose.ts`

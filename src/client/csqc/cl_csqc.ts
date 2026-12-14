@@ -38,23 +38,6 @@ import {
 } from "../../sim/engine_defs.ts";
 import { STAT_TOTALSECRETS, VERSION } from "../../sim/engine_defs.ts";
 import {
-  drawCachePicQC,
-  drawCharacterEx,
-  drawClearCachePicQC,
-  drawColorCodedLength,
-  drawColorCodedStringEx,
-  drawFillEx,
-  drawGetStringWidth,
-  drawGetVirtualHeight,
-  drawGetVirtualWidth,
-  drawMarkupStringEx,
-  drawRawStringEx,
-  drawResetClipping,
-  drawSetCanvasScale,
-  drawSetClipRect,
-  drawSubPicScaled,
-} from "../../ui/draw.ts";
-import {
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
@@ -146,7 +129,6 @@ import {
 import type { Entity } from "../../sim/engine_defs.ts";
 import { comBlockChecksum } from "../../util/mdfour.ts";
 import { msgWriteByte, msgWriteString } from "../../net/msg_io.ts";
-import { hostError } from "../../server/host_frame.ts";
 import {
   clc_stringcmd,
   PROTOCOL_ICARO,
@@ -286,6 +268,8 @@ import { clIcaro, clStuffTextIsLocal } from "../net/cl_parse.ts";
 import { csdlFrame, csdlReset, csdlStart } from "../net/csprogs_download.ts";
 import { clState } from "../client_state.ts";
 import { MAX_BUILTINS } from "../../vm/pr_builtins.ts";
+import { clientHostCalls } from "../host_calls.ts";
+import { csqcDraw } from "./draw_calls.ts";
 
 /** host.c: blocks the loading of any csqc modules */
 export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
@@ -510,7 +494,7 @@ function pfClRegistercommand(): void {
 function pfClDrawcharacter(): void {
   const pos = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM2);
-  drawCharacterEx(
+  csqcDraw.drawCharacterEx(
     pos[0],
     pos[1],
     size[0],
@@ -543,7 +527,7 @@ function pfClDrawrawstring(): void {
       0,
     )
   ) return;
-  drawRawStringEx(
+  csqcDraw.drawRawStringEx(
     pos[0],
     pos[1],
     size[0],
@@ -577,7 +561,7 @@ function pfClDrawstring(): void {
       first === 1 || first === 2 ? 1 : 0,
     )
   ) return;
-  drawMarkupStringEx(
+  csqcDraw.drawMarkupStringEx(
     pos[0],
     pos[1],
     size[0],
@@ -613,7 +597,7 @@ function pfClDrawcolorcodedstring(): void {
   prSetGlobalFloat(OFS_RETURN, 1);
   if (text === "") return;
   const pos = prGlobalVector(OFS_PARM0);
-  drawColorCodedStringEx(
+  csqcDraw.drawColorCodedStringEx(
     pos[0],
     pos[1],
     size[0],
@@ -651,8 +635,8 @@ function pfClStringwidth(): void {
   prSetGlobalFloat(
     OFS_RETURN,
     colours && qcvm.prHeaderKind !== "profile" ?
-      charWidth * drawColorCodedLength(text) :
-      drawGetStringWidth(text, colours, charWidth),
+      charWidth * csqcDraw.drawColorCodedLength(text) :
+      csqcDraw.drawGetStringWidth(text, colours, charWidth),
   );
 }
 
@@ -662,7 +646,7 @@ function csqcDrawfont(): number {
 }
 
 function csqcPic(parm: number): GLPic | null {
-  return drawCachePicQC(prGlobalString(parm), PICFLAG_AUTO);
+  return csqcDraw.drawCachePicQC(prGlobalString(parm), PICFLAG_AUTO);
 }
 
 /**
@@ -674,7 +658,7 @@ function pfClDrawpic(): void {
   if (pic === null) return;
   const pos = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM2);
-  drawSubPicScaled(
+  csqcDraw.drawSubPicScaled(
     pos[0],
     pos[1],
     size[0],
@@ -700,7 +684,7 @@ function pfClDrawsubpic(): void {
   const size = prGlobalVector(OFS_PARM1);
   const srcpos = prGlobalVector(OFS_PARM3);
   const srcsize = prGlobalVector(OFS_PARM4);
-  drawSubPicScaled(
+  csqcDraw.drawSubPicScaled(
     pos[0],
     pos[1],
     size[0],
@@ -722,7 +706,7 @@ function pfClDrawsubpic(): void {
 function pfClDrawfill(): void {
   const pos = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM1);
-  drawFillEx(
+  csqcDraw.drawFillEx(
     pos[0],
     pos[1],
     size[0],
@@ -737,7 +721,7 @@ function pfClDrawfill(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_drawsetclip
  */
 function pfClDrawsetcliparea(): void {
-  drawSetClipRect(
+  csqcDraw.drawSetClipRect(
     prGlobalFloat(OFS_PARM0),
     prGlobalFloat(OFS_PARM1),
     prGlobalFloat(OFS_PARM2),
@@ -750,7 +734,10 @@ function pfClDrawsetcliparea(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_iscachedpic
  */
 function pfClIscachedpic(): void {
-  const pic = drawCachePicQC(prGlobalString(OFS_PARM0), PICFLAG_NOLOAD);
+  const pic = csqcDraw.drawCachePicQC(
+    prGlobalString(OFS_PARM0),
+    PICFLAG_NOLOAD,
+  );
   prSetGlobalFloat(OFS_RETURN, pic !== null ? 1 : 0);
 }
 
@@ -761,7 +748,7 @@ function pfClIscachedpic(): void {
 function pfClPrecachePic(): void {
   const flags = qcvm.prArgc > 1 ? prGlobalFloat(OFS_PARM1) >>> 0 : 0;
   const name = prGlobalInt(OFS_PARM0);
-  const pic = drawCachePicQC(prGlobalString(OFS_PARM0), flags);
+  const pic = csqcDraw.drawCachePicQC(prGlobalString(OFS_PARM0), flags);
   prSetGlobalInt(
     OFS_RETURN,
     pic === null && (flags & PICFLAG_BLOCK) !== 0 ? 0 : name,
@@ -1183,7 +1170,7 @@ function pfClFreepic(): void {}
 
 /** puts the program's canvas on the 2D layer, as CSQC_DrawHud's */
 function csqcSetCanvas(): void {
-  drawSetCanvasScale(cvarVariableValue("scr_sbarscale"));
+  csqcDraw.drawSetCanvasScale(cvarVariableValue("scr_sbarscale"));
 }
 
 /**
@@ -1192,7 +1179,10 @@ function csqcSetCanvas(): void {
  */
 function pfClClearscene(): void {
   csqcPolyClear();
-  csqcViewClearScene(drawGetVirtualWidth(), drawGetVirtualHeight());
+  csqcViewClearScene(
+    csqcDraw.drawGetVirtualWidth(),
+    csqcDraw.drawGetVirtualHeight(),
+  );
 }
 
 /**
@@ -1449,14 +1439,14 @@ function pfClGetproperty(): void {
       ret[0] = v.afov;
       break;
     case VF_SCREENVSIZE:
-      ret[0] = drawGetVirtualWidth();
-      ret[1] = drawGetVirtualHeight();
+      ret[0] = csqcDraw.drawGetVirtualWidth();
+      ret[1] = csqcDraw.drawGetVirtualHeight();
       break;
     case VF_SCREENPSIZE: {
       // the canvas is the program's while it draws
       const s = csqcViewScale();
-      ret[0] = drawGetVirtualWidth() * s;
-      ret[1] = drawGetVirtualHeight() * s;
+      ret[0] = csqcDraw.drawGetVirtualWidth() * s;
+      ret[1] = csqcDraw.drawGetVirtualHeight() * s;
       break;
     }
     default:
@@ -1583,7 +1573,7 @@ const csqcRows: [string, Builtin, number][] = [
   ["drawpic", csqcDrawFlagged(pfClDrawpic, 6, OFS_PARM5), 322],
   ["drawfill", csqcDrawFlagged(pfClDrawfill, 5, OFS_PARM4), 323],
   ["drawsetcliparea", pfClDrawsetcliparea, 324],
-  ["drawresetcliparea", drawResetClipping, 325],
+  ["drawresetcliparea", () => csqcDraw.drawResetClipping(), 325],
   ["drawstring", csqcDrawFlagged(pfClDrawstring, 6, OFS_PARM5), 326],
   ["stringwidth", pfClStringwidth, 327],
   ["drawsubpic", csqcDrawFlagged(pfClDrawsubpic, 8, OFS_PARM7), 328],
@@ -1835,7 +1825,7 @@ export function clLoadCSProgsFrom(
     csqc.downloaded = downloaded;
     csqc.trusted = downloaded === false && clStuffTextIsLocal();
     csqc.full = csqcIsFull(data!);
-    drawClearCachePicQC();
+    csqcDraw.drawClearCachePicQC();
     csqcInitBuiltins();
     prEnableAutocvars();
     // checkextension's DP_ENT_ALPHA and DP_ENT_SCALE (Quakespasm-Spiked
@@ -2028,8 +2018,8 @@ function clClearCSProgs(): void {
     csqc.printbuffer = "";
     conPrintf("%s", held);
   }
-  drawResetClipping();
-  drawClearCachePicQC();
+  csqcDraw.drawResetClipping();
+  csqcDraw.drawClearCachePicQC();
 }
 
 // the hooks -- the program's answers to what the engine does itself
@@ -2118,7 +2108,7 @@ function csqcDeltaEndHook(): void {
 /** clState.csqcParseEvent: CSQC_Parse_Event, which reads its own message */
 function csqcParseEventHook(): void {
   if (csqcCanHook(csqcNet.parseEvent) === false) {
-    hostError("CSQC_Parse_Event: Missing or incompatible CSQC");
+    clientHostCalls.hostError("CSQC_Parse_Event: Missing or incompatible CSQC");
   }
   prSwitchQCVM(clQcvm);
   try {
@@ -2418,8 +2408,8 @@ export function csqcMouseEvent(
 
   if (type === CSIE_MOUSEABS) {
     if (width <= 0 || height <= 0) return false;
-    _cursor[0] = (a * drawGetVirtualWidth()) / width;
-    _cursor[1] = (b * drawGetVirtualHeight()) / height;
+    _cursor[0] = (a * csqcDraw.drawGetVirtualWidth()) / width;
+    _cursor[1] = (b * csqcDraw.drawGetVirtualHeight()) / height;
     a = _cursor[0];
     b = _cursor[1];
   }
@@ -2481,8 +2471,8 @@ function csqcSetFrame(): void {
 /** (virtsize, showscores), written again for each call */
 function csqcSetDrawParms(showscores: boolean): void {
   const size = prGlobalVector(OFS_PARM0);
-  size[0] = drawGetVirtualWidth();
-  size[1] = drawGetVirtualHeight();
+  size[0] = csqcDraw.drawGetVirtualWidth();
+  size[1] = csqcDraw.drawGetVirtualHeight();
   size[2] = 0;
   prSetGlobalFloat(OFS_PARM1, showscores ? 1 : 0);
 }
@@ -2509,7 +2499,7 @@ export function clDrawCSQCHud(
     }
   } finally {
     prSwitchQCVM(null);
-    drawResetClipping(); // a clip area ends with the program's drawing
+    csqcDraw.drawResetClipping(); // a clip area ends with the program's drawing
   }
   return drawscores !== 0;
 }
@@ -2548,15 +2538,15 @@ export function clUpdateCSQCView(): void {
       clClearCSProgs();
       throw e;
     }
-    prSetGlobalFloat(OFS_PARM0, drawGetVirtualWidth());
-    prSetGlobalFloat(OFS_PARM1, drawGetVirtualHeight());
+    prSetGlobalFloat(OFS_PARM0, csqcDraw.drawGetVirtualWidth());
+    prSetGlobalFloat(OFS_PARM1, csqcDraw.drawGetVirtualHeight());
     prSetGlobalFloat(OFS_PARM2, 1); // notmenu
     csqcExecute(loading ? csqc.updateviewloading : csqc.updateview);
   } finally {
     csqcViewEndFrame();
     prSwitchQCVM(null);
-    drawResetClipping(); // a clip area ends with the program's drawing
-    drawSetCanvasScale(0);
+    csqcDraw.drawResetClipping(); // a clip area ends with the program's drawing
+    csqcDraw.drawSetCanvasScale(0);
   }
 }
 
@@ -2571,7 +2561,7 @@ export function clDrawCSQCIntermission(showscores: boolean): void {
     csqcExecute(csqc.drawscores);
   } finally {
     prSwitchQCVM(null);
-    drawResetClipping();
+    csqcDraw.drawResetClipping();
   }
 }
 

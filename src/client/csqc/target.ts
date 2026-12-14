@@ -8,10 +8,9 @@
  * @module
  */
 import { conPrintf } from "../../console/print.ts";
-import { d2dCreateTargetImage, d2dReleaseImage } from "../../ui/draw2d.ts";
 import type { D2DImage } from "../../platform/ports/render_port.ts";
-import { drawSetTargetPic } from "../../ui/draw.ts";
 import type { GLPic } from "../../platform/ports/render_port.ts";
+import { csqcDraw } from "./draw_calls.ts";
 
 /** Targets a program may have at once */
 export const CSQC_MAX_TARGETS = 8;
@@ -73,8 +72,8 @@ export function csqcTargetSet(
       target.image.width === width && target.image.height === height &&
       target.format === fmt && target.nearest === nearest
     ) return target;
-    d2dReleaseImage(target.image);
-    target.image = d2dCreateTargetImage(width, height, fmt, nearest);
+    csqcDraw.d2dReleaseImage(target.image);
+    target.image = csqcDraw.d2dCreateTargetImage(width, height, fmt, nearest);
     target.pic.width = width;
     target.pic.height = height;
     target.pic.image = target.image;
@@ -92,19 +91,19 @@ export function csqcTargetSet(
     }
     return null;
   }
-  const image = d2dCreateTargetImage(width, height, fmt, nearest);
+  const image = csqcDraw.d2dCreateTargetImage(width, height, fmt, nearest);
   const pic: GLPic = { width, height, image };
   const made: CsqcTarget = { name, image, pic, format: fmt, nearest };
   targets.push(made);
-  drawSetTargetPic(name, pic);
+  csqcDraw.drawSetTargetPic(name, pic);
   return made;
 }
 
 /** Drops every target, when the program unloads */
 export function csqcTargetClear(): void {
   for (let i = 0; i < targets.length; i++) {
-    d2dReleaseImage(targets[i].image);
-    drawSetTargetPic(targets[i].name, null);
+    csqcDraw.d2dReleaseImage(targets[i].image);
+    csqcDraw.drawSetTargetPic(targets[i].name, null);
   }
   targets.length = 0;
   _fullWarned = false;

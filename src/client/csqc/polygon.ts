@@ -27,14 +27,6 @@ import {
   D2D_BLEND_ALPHA,
   D2D_BLEND_MODULATE,
 } from "../../platform/ports/draw_flags.ts";
-import {
-  drawCachePicQC,
-  drawLineEx,
-  drawPackColor,
-  drawPolygonEx,
-  drawRotPicEx,
-  drawSetBlend,
-} from "../../ui/draw.ts";
 import { PICFLAG_AUTO } from "../../platform/ports/draw_flags.ts";
 import type { GLPic } from "../../platform/ports/render_port.ts";
 import { scenePolyAddFan } from "../../render/frontend/scene_poly.ts";
@@ -57,6 +49,7 @@ import {
 } from "../../vm/progs.ts";
 import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { csqcView } from "./view.ts";
+import { csqcDraw } from "./draw_calls.ts";
 
 /** FTE's `DRAWFLAG_*` (pr_common.h) */
 export const DRAWFLAG_ADDITIVE = 1;
@@ -118,7 +111,7 @@ function pfClR_BeginPolygon(): void {
     (flags & DRAWFLAG_2D) !== 0;
   poly.blend = flagBlend(flags);
   poly.twoSided = (flags & DRAWFLAG_TWOSIDED) !== 0;
-  poly.pic = name === "" ? null : drawCachePicQC(name, PICFLAG_AUTO);
+  poly.pic = name === "" ? null : csqcDraw.drawCachePicQC(name, PICFLAG_AUTO);
   poly.missing = name !== "" && poly.pic === null;
   poly.count = 0;
   poly.active = true;
@@ -148,7 +141,7 @@ function pfClR_PolygonVertex(): void {
   polyVerts[at + 2] = org[2];
   polyVerts[at + 3] = st[0];
   polyVerts[at + 4] = st[1];
-  polyColors[poly.count] = drawPackColor(
+  polyColors[poly.count] = csqcDraw.drawPackColor(
     prGlobalVector(OFS_PARM2),
     prGlobalFloat(OFS_PARM3),
   );
@@ -174,7 +167,7 @@ function pfClR_EndPolygon(): void {
       polyVerts[i * 4 + 2] = polyVerts[i * 5 + 3];
       polyVerts[i * 4 + 3] = polyVerts[i * 5 + 4];
     }
-    drawPolygonEx(poly.pic, polyVerts, polyColors, n, poly.blend);
+    csqcDraw.drawPolygonEx(poly.pic, polyVerts, polyColors, n, poly.blend);
     return;
   }
 
@@ -298,7 +291,7 @@ function writeCorner(
 function pfClDrawline(): void {
   const from = prGlobalVector(OFS_PARM1);
   const to = prGlobalVector(OFS_PARM2);
-  drawLineEx(
+  csqcDraw.drawLineEx(
     from[0],
     from[1],
     to[0],
@@ -312,7 +305,7 @@ function pfClDrawline(): void {
 
 /** A pic by name, or null */
 function csqcRotPic(parm: number): GLPic | null {
-  return drawCachePicQC(prGlobalString(parm), PICFLAG_AUTO);
+  return csqcDraw.drawCachePicQC(prGlobalString(parm), PICFLAG_AUTO);
 }
 
 /**
@@ -325,7 +318,7 @@ function pfClDrawrotpic(): void {
   const pivot = prGlobalVector(OFS_PARM0);
   const mins = prGlobalVector(OFS_PARM1);
   const maxs = prGlobalVector(OFS_PARM2);
-  drawRotPicEx(
+  csqcDraw.drawRotPicEx(
     csqcRotPic(OFS_PARM3),
     0,
     0,
@@ -358,7 +351,7 @@ function pfClDrawrotsubpic(): void {
   const srcpos = prGlobalVector(OFS_PARM4);
   const srcsize = prGlobalVector(OFS_PARM5);
   const aaf = prGlobalVector(OFS_PARM7);
-  drawRotPicEx(
+  csqcDraw.drawRotPicEx(
     csqcRotPic(OFS_PARM3),
     srcpos[0],
     srcpos[1],
@@ -389,7 +382,7 @@ function pfClDrawrotpicDp(): void {
   const pivot = prGlobalVector(OFS_PARM0);
   const size = prGlobalVector(OFS_PARM2);
   const org = prGlobalVector(OFS_PARM3);
-  drawRotPicEx(
+  csqcDraw.drawRotPicEx(
     csqcRotPic(OFS_PARM1),
     0,
     0,
@@ -425,7 +418,7 @@ export function csqcDrawFlagged(
       func();
       return;
     }
-    drawSetBlend(
+    csqcDraw.drawSetBlend(
       ((prGlobalFloat(parm) | 0) & 3) === DRAWFLAG_ADDITIVE ?
         D2D_BLEND_ADD :
         D2D_BLEND_ALPHA,
@@ -433,7 +426,7 @@ export function csqcDrawFlagged(
     try {
       func();
     } finally {
-      drawSetBlend(D2D_BLEND_ALPHA);
+      csqcDraw.drawSetBlend(D2D_BLEND_ALPHA);
     }
   };
 }

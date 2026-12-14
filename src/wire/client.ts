@@ -7,6 +7,7 @@ import { vidRegisterContextRestoredHook } from "../platform/vid_state.ts";
 import { csqcRendererRestarted } from "../client/csqc/info.ts";
 import { sBlockSound, sUnblockSound, sUnlockAudio } from "../audio/output.ts";
 import { clHostRegister, type ClientPlatform } from "./client_setup.ts";
+import { wireClientCalls } from "./client_calls.ts";
 import {
   m_forward,
   m_pitch,
@@ -143,5 +144,6 @@ export function wireInput(menu: InWebMenuPort | null): void {
 export function wireClient(platform: ClientPlatform): ClientHost {
   // A client program's render targets go with a lost graphics context
   vidRegisterContextRestoredHook(csqcRendererRestarted);
+  wireClientCalls();
   return clHostRegister(platform);
 }

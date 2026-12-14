@@ -93,6 +93,9 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["localServerDeps", "host/local_server", (m) => m.localServerDeps],
   ["bspExternalDeps", "sim/model/bsp_external", (m) => m.bspExternalDeps],
   ["svGame", "server/sv_main", (m) => m.svGame],
+  ["clientHostCalls", "client/host_calls", (m) => m.clientHostCalls],
+  ["csqcWorldCalls", "client/csqc/world_calls", (m) => m.csqcWorldCalls],
+  ["csqcDraw", "client/csqc/draw_calls", (m) => m.csqcDraw],
   ["serverSkill", "vm/progs_state", (m) => m.serverSkill],
   [
     "hostHiddenPort",

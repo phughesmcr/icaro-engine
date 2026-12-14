@@ -157,11 +157,6 @@ import {
   lookspring,
   lookstrafe,
 } from "./cvars.ts";
-import {
-  hostClearMemory,
-  hostError,
-  hostShutdownServer,
-} from "../server/host_frame.ts";
 import { sv } from "../host/server_defs.ts";
 import { localServer } from "../host/local_server.ts";
 import {
@@ -190,6 +185,7 @@ import {
   clSetUpPlayerPrediction,
   clSimvel,
 } from "./predict/cl_pred.ts";
+import { clientHostCalls } from "./host_calls.ts";
 
 // we need to declare some mouse variables here, because the menu system
 // references them even when on a unix system.
@@ -221,7 +217,7 @@ export function clClearState(): void {
   clShutdownCSProgs();
 
   if (sv.active === false) {
-    hostClearMemory();
+    clientHostCalls.hostClearMemory();
   }
 
   // Reset client-side prediction state
@@ -400,7 +396,7 @@ export function clDisconnect(retry = false): void {
 
     cls.state = ca_disconnected;
     if (localServer().active) {
-      hostShutdownServer(false);
+      clientHostCalls.hostShutdownServer(false);
     }
   }
 
@@ -433,7 +429,7 @@ export function clDisconnectF(): void {
   clDisconnect();
   clrCancel(); // web-only: also covers a retry waiting after a lost connection
   if (localServer().active) {
-    hostShutdownServer(false);
+    clientHostCalls.hostShutdownServer(false);
   }
 
   // Clear room from browser URL on explicit disconnect
@@ -1805,7 +1801,7 @@ export function clReadFromServer(): number {
         return 0;
       }
 
-      hostError("CL_ReadFromServer: lost server connection");
+      clientHostCalls.hostError("CL_ReadFromServer: lost server connection");
     }
 
     if (ret === 0) {
@@ -1882,7 +1878,7 @@ export function clSendCmd(): void {
   }
 
   if (netSendMessage(cls.netcon, cls.message) === -1) {
-    hostError("CL_WriteToServer: lost server connection");
+    clientHostCalls.hostError("CL_WriteToServer: lost server connection");
   }
 
   szClear(cls.message);

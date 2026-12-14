@@ -19,9 +19,7 @@
  * @module
  */
 import { conPrintf } from "../../console/print.ts";
-import { d2dCreateImage, d2dDrawImage } from "../../ui/draw2d.ts";
 import type { D2DImage } from "../../platform/ports/render_port.ts";
-import { drawPackColor } from "../../ui/draw.ts";
 import { comLoadFile } from "../../fs/game_files.ts";
 import {
   OFS_PARM0,
@@ -36,6 +34,7 @@ import {
   prSetGlobalFloat,
 } from "../../vm/progs.ts";
 import { type Builtin, qcvm } from "../../vm/progs_state.ts";
+import { csqcDraw } from "./draw_calls.ts";
 
 export const CSQC_FONT_SLOTS = 32;
 export const CSQC_FONT_SIZES = 16;
@@ -247,7 +246,7 @@ function glyphOf(font: CsqcFont, size: FontSize, code: number): GlyphEntry {
     } else {
       g = {
         image: raster.width > 0 && raster.height > 0 ?
-          d2dCreateImage(raster.width, raster.height, raster.rgba) :
+          csqcDraw.d2dCreateImage(raster.width, raster.height, raster.rgba) :
           null,
         left: raster.left,
         top: raster.top,
@@ -283,12 +282,12 @@ export function csqcFontDraw(
   }
   const sx = w / size.px;
   const sy = h / size.px;
-  const color = drawPackColor(rgb, alpha);
+  const color = csqcDraw.drawPackColor(rgb, alpha);
   let pen = x;
   for (let i = skip; i < text.length; i++) {
     const g = glyphOf(font, size, text.charCodeAt(i));
     if (g.image !== null) {
-      d2dDrawImage(
+      csqcDraw.d2dDrawImage(
         g.image,
         0,
         0,

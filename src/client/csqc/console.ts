@@ -30,7 +30,6 @@
  */
 
 import { conPrintf } from "../../console/print.ts";
-import { drawFillEx, drawRawStringEx } from "../../ui/draw.ts";
 import {
   CSIE_KEYDOWN,
   CSIE_KEYUP,
@@ -60,6 +59,7 @@ import {
 } from "../../vm/progs.ts";
 import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { csqcFontDraw, csqcFontWidth } from "./font.ts";
+import { csqcDraw } from "./draw_calls.ts";
 
 /** Most consoles a program holds */
 const MAX_CONSOLES = 16;
@@ -382,7 +382,7 @@ function drawText(
   if (
     csqcFontDraw(hooks.drawfont(), x, y, size, size, text, rgb, 1, 0)
   ) return;
-  drawRawStringEx(x, y, size, size, text, rgb, 1);
+  csqcDraw.drawRawStringEx(x, y, size, size, text, rgb, 1);
 }
 
 /** How many characters of line.plain from `from` fit in `width` */
@@ -480,7 +480,7 @@ function drawRow(
     const hot = con.mouseX >= pen && con.mouseX < pen + tw &&
       con.mouseY >= y && con.mouseY < y + fs;
     drawText(pen, y, fs, t, hot ? LINK_HOT : LINK);
-    drawFillEx(pen, y + fs - 1, tw, 1, hot ? LINK_HOT : LINK, 1);
+    csqcDraw.drawFillEx(pen, y + fs - 1, tw, 1, hot ? LINK_HOT : LINK, 1);
     con.hits.push({ x: pen, y, w: tw, h: fs, text: l.text, info: l.info });
     pen += tw;
     at = e;

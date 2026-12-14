@@ -11,9 +11,9 @@ import {
   MAX_DLIGHTS,
   MAX_EDICTS,
 } from "../sim/engine_defs.ts";
-import { hostError } from "../server/host_frame.ts";
 import { cl, clDlights, clEnsureEntities, clEntities } from "./session.ts";
 import { clState } from "./client_state.ts";
+import { clientHostCalls } from "./host_calls.ts";
 
 /** @see WinQuake/cl_main.c CL_AllocDlight */
 export function clAllocDlight(key: number): DLight {
@@ -67,12 +67,14 @@ export function clAllocDlight(key: number): DLight {
 export function clEntityNum(num: number): Entity {
   //johnfitz -- check minimum number too (Ironwail cl_parse.c)
   if (num < 0) {
-    hostError("CL_EntityNum: " + num + " is an invalid number");
+    clientHostCalls.hostError("CL_EntityNum: " + num + " is an invalid number");
   }
 
   if (num >= cl.numEntities) {
     if (num >= MAX_EDICTS) {
-      hostError("CL_EntityNum: " + num + " is an invalid number");
+      clientHostCalls.hostError(
+        "CL_EntityNum: " + num + " is an invalid number",
+      );
     }
     clEnsureEntities(num + 1); // clEntities grows on demand (client.ts)
     while (cl.numEntities <= num) {
