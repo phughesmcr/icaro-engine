@@ -559,7 +559,9 @@ baseline, the browser smoke test and the named tests. No PR here changes a
   edict test file: the veto's two times, reserved slots, reuse keeps non-field
   state, free twice, a stale handle, a load with free blocks and a shorter
   tail, and `create` never passing `numEdicts`. Checksums unchanged. The load
-  case is in the `save` test file, which loads a real save; the others use
+  cases are in the `save` test file, which loads a real save: free blocks and
+  a shorter tail, more edicts than the map, and a slot the map's spawn freed.
+  The others, CSQC's delay on the program's time among them, use
   `tests/support/edict_slots.ts`, which checks the rule above slot by slot.
   Vite's dev server no longer prebundles Miski (`optimizeDeps.exclude`): its
   dep cache's hash doesn't cover `deno.lock`, so beta.6 stayed prebundled after

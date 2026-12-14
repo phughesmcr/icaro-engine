@@ -45,7 +45,7 @@ import {
   ev_pointer,
   ev_vector,
 } from "../../src/vm/opcodes.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { clQcvm, prSwitchQCVM, qcvm } from "../../src/vm/progs_state.ts";
 import { clearLink, insertLinkBefore, Link } from "../../src/sim/link.ts";
 import * as common from "../../src/console/print.ts";
 import "../../src/server/physics.ts";
@@ -726,4 +726,37 @@ Deno.test("ED_Alloc on Miski: never past numEdicts, and the error at max_edicts"
     assertEqual(table.numEdicts, 32, "full");
     assertSlotsInStep(table, "full");
   });
+});
+
+// CSQC's delay runs on the program's time, not the server's
+Deno.test("ED_Alloc in CSQC times the reuse delay by the program's time", () => {
+  const oldSV = serverState.sv;
+  const oldTable = clQcvm.edictTable;
+  const oldGlobals = clQcvm.prGlobalStruct;
+  const table = {
+    edicts: prAllocEdicts(1, 105, 8, 1),
+    numEdicts: 1,
+    maxEdicts: 8,
+  };
+  const globals = { time: 10 };
+  serverState.sv = { time: 1e9 }; // a server clock far past the delay
+  clQcvm.edictTable = table;
+  clQcvm.prGlobalStruct = globals;
+  prSwitchQCVM(clQcvm);
+  try {
+    const e = edAlloc();
+    assertEqual(e.index, 1, "appended after the world");
+    edFree(e);
+    assertEqual(e.freetime, 10, "freed at the program's time");
+    globals.time = 10.5;
+    assertEqual(edAlloc().index, 2, "0.5 s on, still vetoed: appended");
+    globals.time = 10.51;
+    assertEqual(edAlloc(), e, "past 0.5 s, reused");
+    assertSlotsInStep(table, "csqc");
+  } finally {
+    prSwitchQCVM(null);
+    clQcvm.edictTable = oldTable;
+    clQcvm.prGlobalStruct = oldGlobals;
+    serverState.sv = oldSV;
+  }
 });
