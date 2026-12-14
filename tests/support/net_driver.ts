@@ -132,21 +132,37 @@ export function svCheckForNewClients() {
   return accepted;
 }
 
+const { svUser } = await import("../../src/server/state.ts");
+const { svExecuteUserCommand } = await import("../../src/server/player.ts");
+
+/** Signs a connected client on as its player would: prespawn, spawn, begin */
+function signOn(client) {
+  // as svRunClients reads a client's messages
+  const player = svUser.svPlayer;
+  svUser.svPlayer = client.edict;
+  try {
+    for (const text of ["prespawn", "spawn", "begin"]) {
+      svExecuteUserCommand(client, text, false);
+    }
+  } finally {
+    svUser.svPlayer = player;
+  }
+  if (client.spawned !== true) throw new Error("signOn: not spawned");
+}
+
 /**
  * A player that joins a running server (support/server_realm.ts) as a peer:
  * a fake driver in the last slot hands client slot the messages queued
  * (clc_move unreliable, the rest reliable), and keeps what the server sends
  * it, reliable and unreliable, as bytes. connect() opens its socket and
- * connects it as svCheckForNewClients does, then signs it on as a client
- * does (prespawn, spawn, begin), so QuakeC puts its player in the world;
- * signon() signs it on again after a level change. restore() puts back the
+ * connects it as svCheckForNewClients does; the first connect() also signs
+ * it on as a client does (prespawn, spawn, begin), so QuakeC puts its player
+ * in the world. signon() signs it on again after a level change. restore() puts back the
  * driver and the slot's connection.
  */
 export async function serverPeer(address, slot = 0) {
   const { szClear, szWrite } = await import("../../src/net/sizebuf.ts");
   const { svConnectClient } = await import("../../src/server/signon.ts");
-  const { svUser } = await import("../../src/server/state.ts");
-  const { svExecuteUserCommand } = await import("../../src/server/player.ts");
   const { clc_move } = await import("../../src/games/shared/protocol.ts");
   const { openSocket } = await import("./net_sockets.ts");
 
@@ -185,19 +201,8 @@ export async function serverPeer(address, slot = 0) {
 
   const client = svs.clients[slot];
   const connection = client.netconnection;
-  function signon() {
-    // as svRunClients reads a client's messages
-    const player = svUser.svPlayer;
-    svUser.svPlayer = client.edict;
-    try {
-      for (const text of ["prespawn", "spawn", "begin"]) {
-        svExecuteUserCommand(client, text, false);
-      }
-    } finally {
-      svUser.svPlayer = player;
-    }
-    if (client.spawned !== true) throw new Error("serverPeer: not spawned");
-  }
+  const signon = () => signOn(client);
+  let signedOn = false;
   return {
     queue,
     client,
@@ -213,12 +218,57 @@ export async function serverPeer(address, slot = 0) {
       netState.netActiveConnections++;
       client.netconnection = sock;
       svConnectClient(slot);
-      signon();
+      // the first signs it on; later ones keep that player, spawned, as
+      // the headless host's loopback player did
+      if (signedOn === false) {
+        signon();
+        signedOn = true;
+      } else {
+        client.spawned = true;
+      }
     },
     signon,
     restore() {
       net.netDrivers[driver] = savedDriver;
       client.netconnection = connection;
+    },
+  };
+}
+
+/**
+ * A player that joins a running server over the loopback driver, as a
+ * listen server's own player does: the server's end is client slot's
+ * connection, and read() takes what reached the player's end, each message
+ * as [netGetMessage's kind, its bytes]. signon() signs it on (prespawn,
+ * spawn, begin); close() closes both ends.
+ */
+export async function loopbackPeer(slot = 0) {
+  const loop = await import("../../src/net/loopback.ts");
+  const { svConnectClient } = await import("../../src/server/signon.ts");
+  const client = svs.clients[slot];
+  const end = loop.loopConnect("local");
+  const server = loop.loopCheckNewConnections();
+  if (end === null || server === null) {
+    throw new Error("loopbackPeer: no loopback connection");
+  }
+  netState.netActiveConnections++;
+  client.netconnection = server;
+  svConnectClient(slot);
+  return {
+    client,
+    server,
+    end,
+    read() {
+      const got = [];
+      for (let kind; (kind = loop.loopGetMessage(end)) !== 0;) {
+        got.push([kind, netMessage.data.slice(0, netMessage.cursize)]);
+      }
+      return got;
+    },
+    signon: () => signOn(client),
+    close() {
+      loop.loopClose(end);
+      if (client.netconnection === server) loop.loopClose(server);
     },
   };
 }
