@@ -24,6 +24,8 @@ import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
   FL_WATERJUMP,
+  MOVETYPE_FLY,
+  MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
 import { prEdictNum, prEdictToProg } from "../vm/progs.ts";
@@ -160,12 +162,33 @@ export function svBuildPhysents(
  * until stage 5 PR 7). Tested before PlayerPreThink and again after it.
  */
 export function svPmoveEligible(ent: Edict): boolean {
+  return ent.v.movetype === MOVETYPE_WALK && svPmoveMovable(ent);
+}
+
+/**
+ * Whether the client can't predict ent as the server moves it: PF_NOPREDICT.
+ * A WALK player moves by pmove; NOCLIP and FLY by NetQuake's arms, on both
+ * sides; anything else, or a guard svPmoveEligible tests, is the server's.
+ * @see docs/design/stage-5-pmove-protocol.md Client prediction and the wire
+ */
+export function svPmoveNoPredict(ent: Edict): boolean {
+  const movetype = ent.v.movetype;
+  if (
+    movetype !== MOVETYPE_WALK && movetype !== MOVETYPE_NOCLIP &&
+    movetype !== MOVETYPE_FLY
+  ) {
+    return true;
+  }
+  return !svPmoveMovable(ent);
+}
+
+/** svPmoveEligible's guards but the movetype */
+function svPmoveMovable(ent: Edict): boolean {
   if (
     prExtfuncs.SV_PlayerPhysics !== 0 || prExtfuncs.SV_RunClientCommand !== 0
   ) {
     return false;
   }
-  if (ent.v.movetype !== MOVETYPE_WALK) return false;
   const mins = ent.v.mins;
   const maxs = ent.v.maxs;
   for (let i = 0; i < 3; i++) {

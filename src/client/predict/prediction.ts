@@ -22,7 +22,6 @@ import {
   pmGetOnGround,
   pmGetWaterType,
   pmHullPointContents,
-  pmNQCheckGround,
   pmoveInit,
   pmPlayerMove,
   pmUnroundOrigin,
@@ -41,6 +40,7 @@ import {
   PF_DEAD,
   PF_FLY,
   PF_NOCLIP,
+  PF_NOPREDICT,
   PF_TELEPORT,
   PS_BOX,
   PS_BSP,
@@ -108,8 +108,12 @@ export const cl_solid_players = new Cvar("cl_solid_players", "1");
  * host_maxfps.
  */
 export const cl_predict_players = new Cvar("cl_predict_players", "0");
-// 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
-// server runs (player.ts / physics.ts). 0 = original QuakeWorld pmove.
+/**
+ * Retired in stage 5 PR 6: the server moves players by pmove, and prediction
+ * follows what it sends (PF_NOPREDICT, PF_NOCLIP, PF_FLY), so a client choice
+ * could only be wrong. Kept registered, doing nothing, so a config that sets
+ * it doesn't print "Unknown command"; never archived.
+ */
 export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
@@ -686,6 +690,9 @@ let _clPredmovetype = PM_MOVETYPE_WALK;
 let _clServermovetype = PM_MOVETYPE_WALK;
 // Seconds of the view player's teleport_time left, from its last playerinfo
 let _clServerteleport = 0;
+// The view player's PF_NOPREDICT from its last playerinfo: the server's
+// position, unpredicted
+let _clServerNoPredict = false;
 
 // Temporary player state for other-player prediction
 const _predFrom = new PlayerState();
@@ -727,7 +734,6 @@ export function clSetUpPlayerPrediction(
   }
 
   let physentsReady = false;
-  const nq = cl_nqpmove.value !== 0;
 
   // Process all potential player slots
   // Ported from QW cl_ents.c - reads from predicted_players[] data
@@ -793,6 +799,10 @@ export function clSetUpPlayerPrediction(
     if ((pplayer.flags & PF_DEAD) !== 0) {
       continue;
     }
+    // nor where the server doesn't move them as prediction can
+    if ((pplayer.flags & PF_NOPREDICT) !== 0) {
+      continue;
+    }
 
     if (msec > 255) {
       msec = 255;
@@ -809,14 +819,7 @@ export function clSetUpPlayerPrediction(
     vectorCopy(pplayer.stateVelocity, _predFrom.velocity);
     vectorCopy(pplayer.cmd.angles, _predFrom.viewangles);
     _predFrom.weaponframe = pplayer.weaponframe;
-    // FL_ONGROUND is not sent for other players; estimate it
-    if (nq) {
-      _predFrom.onground = pmNQCheckGround(
-        pmove,
-        _predFrom.origin,
-        _predFrom.velocity,
-      );
-    }
+    // FL_ONGROUND is not sent for other players: playerMove finds the ground
 
     // Set the prediction time on the command
     pplayer.cmd.msec = msec;
@@ -1337,6 +1340,7 @@ export function clSetPlayerInfo(
     _clServerteleport = (flags & PF_TELEPORT) !== 0 ?
       (teleport || 0) * 0.01 :
       0;
+    _clServerNoPredict = (flags & PF_NOPREDICT) !== 0;
   }
 
   vectorCopy(origin, pplayer.stateOrigin);
@@ -1596,7 +1600,11 @@ export function clPredictUsercmd(
     dead = cl.stats[STAT_HEALTH] <= 0;
   }
 
-  const nq = cl_nqpmove.value !== 0 && spectator !== true;
+  // the server's arms: pmove's own for a WALK player, NetQuake's for NOCLIP
+  // and FLY, which svPhysicsClientStep still runs (stage 5 PR 6)
+  const nq = spectator !== true &&
+    (_clPredmovetype === PM_MOVETYPE_NOCLIP ||
+      _clPredmovetype === PM_MOVETYPE_FLY);
 
   // Deviation: QW's msec is a byte. This one isn't (input.ts), so bound
   // it as FTEQW (cl_pred.c) does, which predicts no more than a second;
@@ -2032,14 +2040,13 @@ export function clPredictMove(): void {
   // Get the last acknowledged frame from server
   const from = frames[incomingSequence & UPDATE_MASK];
 
-  const nq = cl_nqpmove.value !== 0;
-
   // If prediction is disabled, just use server position. A dead player
   // gets no user control on the NQ server (svClientThink returns early)
-  // and the QC tosses the body, so use the server position then too.
+  // and the QC tosses the body, so use the server position then too, as for
+  // a player the server doesn't move as prediction can (PF_NOPREDICT).
   if (
-    cl_nopred.value !== 0 || clServerInStep() ||
-    (nq && cl.stats[STAT_HEALTH] <= 0)
+    cl_nopred.value !== 0 || clServerInStep() || _clServerNoPredict ||
+    cl.stats[STAT_HEALTH] <= 0
   ) {
     vectorCopy(from.playerstate.velocity, clSimvel);
     vectorCopy(from.playerstate.origin, clSimorg);
@@ -2348,6 +2355,7 @@ export function clResetPrediction(): void {
   _clPredmovetype = PM_MOVETYPE_WALK;
   _clServermovetype = PM_MOVETYPE_WALK;
   _clServerteleport = 0;
+  _clServerNoPredict = false;
   clDropView();
   _viewSnapshot = false;
   _smoothTime = 0;
