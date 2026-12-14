@@ -3,6 +3,7 @@ import {
   assertRejects,
   assertThrows,
 } from "../../../../tests/support/assert.ts";
+import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 import { keyState } from "../../../../src/console/keys/key_state.ts"; // Tests for apps/headless/agent/api.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
@@ -305,8 +306,31 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       "selecting while a key is awaited",
     );
     menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+
+    // A row the cursor can't reach is refused, not swapped for its neighbour
+    cmd.cmdExecuteString("menu_gameoptions");
+    menuState.mReturnReason = "Room not created";
+    const players = () =>
+      agent.agentMenu().rows.find((r) => r.id === "gameoptions.maxplayers")
+        .value;
+    const before = players();
+    assertThrows(
+      () => agent.agentMenuSelect("gameoptions.status"),
+      /can't reach "Room not created"/,
+      "a status line",
+    );
+    assert(players() === before, "no other row was pressed");
+    menuState.mReturnReason = "";
+    cmd.cmdExecuteString("menu_credits");
+    assertThrows(
+      () => agent.agentMenuSelect("credits.y12"),
+      /can't reach/,
+      "a menu with no cursor row",
+    );
+    assert(agent.agentMenu().menu === "credits", "the credits stay open");
   } finally {
     keyState.keyDest = keyCodes.key_game;
+    menuState.mReturnReason = "";
     TC_RestoreState();
   }
 

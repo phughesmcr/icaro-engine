@@ -26,6 +26,7 @@ import {
   m_save,
   type MenuScreen,
   menuState,
+  mRow,
   mScreen,
   setKeyDest,
 } from "./menu_state.ts";
@@ -202,6 +203,17 @@ function mSaveKey(k: number) {
   }
 }
 
+// The slots as rows: "Slot 1" and its comment (or the unused-slot line)
+function mSaveRows(prefix: string) {
+  const rows = [];
+  for (let i = 0; i < MAX_SAVEGAMES; i++) {
+    rows.push(
+      mRow(prefix + ".s" + i, "Slot " + (i + 1), "button", mFilenames[i]),
+    );
+  }
+  return rows;
+}
+
 // Load and Save share a cursor and a layout
 const savegameMembers: Partial<MenuScreen> = {
   rowAt: (vy, slack) => mRowAt(vy, 32, 8, MAX_SAVEGAMES, slack),
@@ -220,6 +232,7 @@ export const loadScreen: MenuScreen = mScreen({
     loadCursor = row;
     mLoadKey(K_ENTER);
   },
+  rows: () => mSaveRows("load"),
 });
 
 export const saveScreen: MenuScreen = mScreen({
@@ -230,4 +243,5 @@ export const saveScreen: MenuScreen = mScreen({
     loadCursor = row;
     mSaveKey(K_ENTER);
   },
+  rows: () => mSaveRows("save"),
 });
