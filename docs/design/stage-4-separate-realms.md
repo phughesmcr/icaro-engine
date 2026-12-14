@@ -490,6 +490,16 @@ halves inside one function, and `server/` may not import `host/`:
   csprogs.dat size and hash `csqc/program` needs). `icaro_game` has grown 11
   tests of the server's TypeScript entity API, which go to the server realm
   rather than to probes, in their own PR.
+- **10, on the dev entry, as built.** `console_commands`, `parse/stufftext`
+  and `csqc/program` run their server in the Worker with PR 8's dev entry
+  (`apps/headless/dev/server_worker_entry.ts`): its `eval` reads and writes
+  the server's state (the player's movetype, origin and items, a client's
+  command, the client's message) and adds the virtual
+  csprogs.dat to the Worker's search path. Waits for a forwarded command end
+  on its reply, or on a `ping`'s; `stufftext` waits on a marker stat sent
+  after its lines. `csqc/program` reads `sv.csprogs*` with `serverInfo`, and
+  its synthetic server (`withE2eServer`) stays
+  on the page.
 
 ### `host_serverworker`
 

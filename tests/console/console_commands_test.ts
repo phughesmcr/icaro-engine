@@ -1,15 +1,17 @@
 // setpos, viewpos, condump, bindlist and writeconfig (fidelity finding F13),
 // against QuakeSpasm's host_cmd.c, cl_main.c, console.c and keys.c and
 // Ironwail's host.c Host_WriteConfig_f. They run on a whole headless host, so
-// registration and the trust flags are the real ones.
+// registration and the trust flags are the real ones. The server runs in its
+// Worker with the dev entry, whose eval reads and writes the server's state.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertJson } from "../support/assert.ts";
 import {
-  headlessFrame,
   headlessInit,
   headlessMap,
+  headlessServerWorker,
 } from "../../apps/headless/host.ts";
+import { framesUntil } from "../support/worker_frames.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
 import { GD_MAPS } from "../../src/platform/deno/game_data.ts";
 import {
@@ -18,17 +20,15 @@ import {
   cbufExecute,
   cmdExecuteString,
 } from "../../src/console/cmd.ts";
-import { srcClient, srcCommand } from "../../src/console/cmd_state.ts";
+import { srcCommand } from "../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../src/console/console.ts";
 import { cl, clEntities, cls } from "../../src/client/session.ts";
 import { clDisconnect } from "../../src/client/connection.ts";
-import { svs, svUser } from "../../src/server/state.ts";
 import {
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../../src/sim/edict_constants.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import { K_F11 } from "../../src/platform/key_codes.ts";
 import { keybindings } from "../../src/console/keys/tables.ts";
 import { comAddGameDirectory } from "../../src/fs/game_files.ts";
@@ -36,29 +36,54 @@ import { rRefdef, vpn } from "../../src/render/frontend/refdef.ts";
 import { vectorCopy } from "../../src/sim/mathlib.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await headlessInit(contentGame, { menuPorts: null });
+await headlessInit(contentGame, {
+  menuPorts: null,
+  serverWorker: true,
+  serverWorkerEntry: new URL(
+    "../../apps/headless/dev/server_worker_entry.ts",
+    import.meta.url,
+  ),
+});
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 await headlessMap(GD_MAPS.level);
+
+/** Runs fn(load, arg) in the server's Worker (the dev entry's eval) */
+const onServer = (fn, arg = null) =>
+  serverWorker.probe("eval", [fn.toString(), arg]);
 
 const CONFIG_KEY = "quake_config";
 const FILE_PREFIX = "icaro_file_";
 
-/** Runs fn and a few frames, returning what the console printed */
-function output(fn, frames = 0) {
+/**
+ * Runs fn, then frames until done(what the console printed) holds, as a
+ * forwarded command's reply needs; returns what it printed.
+ */
+async function output(fn, done = null) {
   let out = "";
   conSetAgentHook((txt) => out += txt);
   try {
     fn();
     cbufExecute();
-    for (let i = 0; i < frames; i++) headlessFrame();
+    if (done !== null) await framesUntil(() => done(out), 500, "no reply");
   } finally {
     conSetAgentHook(null);
   }
   return out;
 }
 
-/** A console line, with the frames a forwarded command's reply needs */
-const run = (line, frames = 0) =>
-  output(() => cbufAddText(line + "\n"), frames);
+/** A console line, waiting for done as output does */
+const run = (line, done = null) => output(() => cbufAddText(line + "\n"), done);
+
+/** A done for output: what was printed has text */
+const printed = (text) => (out) => out.includes(text);
+
+/**
+ * Waits for a ping's reply: the server has run every command sent before it,
+ * so one it refused or never got has had its chance to move the player.
+ */
+const served = () => run("ping", printed("Client ping times:\n"));
 
 /** The same line stuffed by a remote server */
 function stuffRemote(line) {
@@ -81,24 +106,36 @@ function storageSnapshot() {
   return JSON.stringify(out.sort());
 }
 
-const player = () => svs.clients[0].edict.v;
-const origin = () => Array.from(player().origin);
+/** The player's movetype, origin and velocity, on the server */
+const player = () =>
+  onServer(async (load) => {
+    const { svs } = await load("src/server/state.ts");
+    const v = svs.clients[0].edict.v;
+    return {
+      movetype: v.movetype,
+      origin: Array.from(v.origin),
+      velocity: Array.from(v.velocity),
+    };
+  });
+const origin = async () => (await player()).origin;
 
-Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
-  const v = player();
-  assertJson(v.movetype, MOVETYPE_WALK, "walking at the start");
+Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", async () => {
+  assertJson((await player()).movetype, MOVETYPE_WALK, "walking at the start");
 
-  const out = run("setpos 10 20 300", 4);
+  const out = await run("setpos 10 20 300", printed("noclip ON\n"));
   assert(out.includes("noclip ON\n"), "noclip message: " + out);
+  const v = await player();
   assertJson(v.movetype, MOVETYPE_NOCLIP, "movetype");
-  assertJson(origin(), [10, 20, 300], "origin");
-  assertJson(Array.from(v.velocity), [0, 0, 0], "velocity");
+  assertJson(v.origin, [10, 20, 300], "origin");
+  assertJson(v.velocity, [0, 0, 0], "velocity");
 
-  run("setpos -16 8.5 280 10 90 0", 4);
-  assertJson(origin(), [-16, 8.5, 280], "origin with angles");
+  await run("setpos -16 8.5 280 10 90 0");
+  await served();
+  assertJson(await origin(), [-16, 8.5, 280], "origin with angles");
+  await framesUntil(() => Math.round(cl.viewangles[1]) === 90, 500, "yaw");
   assertJson(Math.round(cl.viewangles[1]), 90, "fixangle turns the view");
 
-  const usage = run("setpos 1 2", 4);
+  const usage = await run("setpos 1 2", printed("current values:\n   "));
   assert(
     usage.includes(
       "usage:\n   setpos <x> <y> <z>\n" +
@@ -107,101 +144,125 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
     ),
     "usage: " + usage,
   );
-  assertJson(origin(), [-16, 8.5, 280], "usage moves nothing");
+  assertJson(await origin(), [-16, 8.5, 280], "usage moves nothing");
 });
 
-Deno.test("noclip and fly take 0 and 1, as in QuakeSpasm", () => {
-  const v = player();
+Deno.test("noclip and fly take 0 and 1, as in QuakeSpasm", async () => {
+  const movetype = async () => (await player()).movetype;
   for (
-    const [command, movetype, name] of [
+    const [command, type, name] of [
       ["noclip", MOVETYPE_NOCLIP, "noclip"],
       ["fly", MOVETYPE_FLY, "flymode"],
     ]
   ) {
     // 1 twice leaves it on, where a toggle would turn it off
-    run(command + " 1", 4);
-    const again = run(command + " 1", 4);
+    await run(command + " 1", printed(name + " ON\n"));
+    const again = await run(command + " 1", printed(name + " O"));
     assert(again.includes(name + " ON\n"), command + " 1: " + again);
-    assertJson(v.movetype, movetype, command + " 1");
-    run(command + " 0", 4);
-    const off = run(command + " 0", 4);
+    assertJson(await movetype(), type, command + " 1");
+    await run(command + " 0", printed(name + " OFF\n"));
+    const off = await run(command + " 0", printed(name + " O"));
     assert(off.includes(name + " OFF\n"), command + " 0: " + off);
-    assertJson(v.movetype, MOVETYPE_WALK, command + " 0");
-    const usage = run(command + " 1 2", 4);
+    assertJson(await movetype(), MOVETYPE_WALK, command + " 0");
+    const usage = await run(command + " 1 2", printed(" : toggle"));
     assert(usage.includes(command + " [value] : toggle"), "usage: " + usage);
-    assertJson(v.movetype, MOVETYPE_WALK, command + " 1 2");
+    assertJson(await movetype(), MOVETYPE_WALK, command + " 1 2");
   }
 });
 
-Deno.test("ping prints WinQuake's columns", () => {
-  const out = run("ping", 4);
+Deno.test("ping prints WinQuake's columns", async () => {
+  const out = await served();
   assert(/\n {0,3}\d+ \S/.test(out) && !out.includes("\n  0 "), out);
   assert(/\n[ \d]{3}\d /.test(out), "four-wide time: " + out);
 });
 
-Deno.test("name keeps Quake's high characters and drops control ones", () => {
-  const client = svs.clients[0];
-  const { name } = client;
-  try {
-    // as the server runs a client's own command
-    output(() =>
+Deno.test("name keeps Quake's high characters and drops control ones", async () => {
+  // as the server runs a client's own command
+  const name = await onServer(async (load) => {
+    const { svs } = await load("src/server/state.ts");
+    const { cmdExecuteString } = await load("src/console/cmd.ts");
+    const { srcClient } = await load("src/console/cmd_state.ts");
+    const client = svs.clients[0];
+    const { name } = client;
+    try {
       cmdExecuteString(
         'name "\xd0\x01l\x7fa\u0100\xa0\x8d"',
         srcClient,
         { client },
-      )
-    );
-    assertJson(client.name, "\xd0la\xa0\x8d", "name");
-  } finally {
-    client.name = name;
-  }
+      );
+      return client.name;
+    } finally {
+      client.name = name;
+    }
+  });
+  assertJson(name, "\xd0la\xa0\x8d", "name");
 });
 
-Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
-  const before = origin();
-  const old = qcvm.prGlobalStruct.deathmatch;
-  const oldPlayer = svUser.svPlayer;
-  try {
-    qcvm.prGlobalStruct.deathmatch = 1;
-    // run it as the server does a client's command: a frame's QuakeC would
-    // put deathmatch back
-    svUser.svPlayer = svs.clients[0].edict;
-    const command = () =>
-      cmdExecuteString("setpos 1 2 300", srcClient, {
-        client: svs.clients[0],
-      });
-    output(command);
-    assertJson(origin(), before, "refused in deathmatch");
-    qcvm.prGlobalStruct.deathmatch = 0;
-    output(command);
-    assertJson(origin(), [1, 2, 300], "allowed outside it");
-  } finally {
-    qcvm.prGlobalStruct.deathmatch = old;
-    svUser.svPlayer = oldPlayer;
-  }
+Deno.test("setpos follows the cheat commands' deathmatch rule", async () => {
+  const before = await origin();
+  // in one eval: a frame's QuakeC would put deathmatch back
+  const [refused, allowed] = await onServer(async (load) => {
+    const { svs, svUser } = await load("src/server/state.ts");
+    const { svQcvm } = await load("src/vm/progs_state.ts");
+    const { cmdExecuteString } = await load("src/console/cmd.ts");
+    const { srcClient } = await load("src/console/cmd_state.ts");
+    const old = svQcvm.prGlobalStruct.deathmatch;
+    const oldPlayer = svUser.svPlayer;
+    const origin = () => Array.from(svs.clients[0].edict.v.origin);
+    try {
+      svQcvm.prGlobalStruct.deathmatch = 1;
+      // run it as the server does a client's command
+      svUser.svPlayer = svs.clients[0].edict;
+      const command = () =>
+        cmdExecuteString("setpos 1 2 300", srcClient, {
+          client: svs.clients[0],
+        });
+      command();
+      const refused = origin();
+      svQcvm.prGlobalStruct.deathmatch = 0;
+      command();
+      return [refused, origin()];
+    } finally {
+      svQcvm.prGlobalStruct.deathmatch = old;
+      svUser.svPlayer = oldPlayer;
+    }
+  });
+  assertJson(refused, before, "refused in deathmatch");
+  assertJson(allowed, [1, 2, 300], "allowed outside it");
 });
 
-Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", () => {
-  run("setpos 40 -24 320 5 45 0", 8);
+/** Runs a setpos, and frames until the client's player is at x y z */
+async function setposSeen(x, y, z, angles) {
+  await run(`setpos ${x} ${y} ${z} ${angles}`);
+  const o = () => clEntities[cl.viewentity].origin;
+  await framesUntil(
+    () => o()[0] === x && o()[1] === y && o()[2] === z,
+    500,
+    "the client never saw the setpos",
+  );
+}
+
+Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", async () => {
+  await setposSeen(40, -24, 320, "5 45 0");
   const o = clEntities[cl.viewentity].origin;
   const a = cl.viewangles;
   assertJson([o[0] | 0, o[1] | 0, o[2] | 0], [40, -24, 320], "client origin");
   assertJson(
-    run("viewpos"),
+    await run("viewpos"),
     `Viewpos: (40 -24 320) ${a[0] | 0} ${a[1] | 0} ${a[2] | 0}\n`,
     "output",
   );
 });
 
-Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () => {
+Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", async () => {
   const origin = Array.from(rRefdef.vieworg);
   const forward = Array.from(vpn);
   try {
-    run("setpos 40 -24 320 0 0 0", 8);
+    await setposSeen(40, -24, 320, "0 0 0");
     vectorCopy(clEntities[cl.viewentity].origin, rRefdef.vieworg);
     vpn.set([0, 0, -1]);
     const down = /^Tracepos: \((-?\d+) (-?\d+) (-?\d+)\)\n$/.exec(
-      run("tracepos"),
+      await run("tracepos"),
     );
     assert(down !== null, "hit");
     assertJson([+down[1], +down[2]], [40, -24], "straight down");
@@ -209,22 +270,25 @@ Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () =>
 
     // a view origin in solid never sets C's endpos
     rRefdef.vieworg.set([100000, 100000, 100000]);
-    assertJson(run("tracepos"), "Tracepos: trace didn't hit anything\n");
+    assertJson(
+      await run("tracepos"),
+      "Tracepos: trace didn't hit anything\n",
+    );
   } finally {
     rRefdef.vieworg.set(origin);
     vpn.set(forward);
   }
 });
 
-Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", () => {
+Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", async () => {
   const saved = keybindings.slice();
   try {
-    run("unbindall");
-    assertJson(run("bindlist"), "0 bindings\n", "none");
-    run('bind F11 "echo hi"');
-    run("bind a +left");
+    await run("unbindall");
+    assertJson(await run("bindlist"), "0 bindings\n", "none");
+    await run('bind F11 "echo hi"');
+    await run("bind a +left");
     assertJson(
-      run("bindlist"),
+      await run("bindlist"),
       '   a "+left"\n   F11 "echo hi"\n2 bindings\n',
       "two",
     );
@@ -233,13 +297,13 @@ Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", ()
   }
 });
 
-Deno.test("condump keeps the console text as condump.txt (QS Con_Dump_f)", () => {
+Deno.test("condump keeps the console text as condump.txt (QS Con_Dump_f)", async () => {
   const key = FILE_PREFIX + "condump.txt";
   try {
-    run("clear");
-    run("echo condump marker");
+    await run("clear");
+    await run("echo condump marker");
     assertJson(
-      run("condump"),
+      await run("condump"),
       "Dumped console text to condump.txt.\n",
       "output",
     );
@@ -250,48 +314,48 @@ Deno.test("condump keeps the console text as condump.txt (QS Con_Dump_f)", () =>
   }
 });
 
-Deno.test("writeconfig saves the config, and exec runs what it wrote", () => {
+Deno.test("writeconfig saves the config, and exec runs what it wrote", async () => {
   const saved = localStorage.getItem(CONFIG_KEY);
   const binding = keybindings[K_F11];
   try {
-    run('bind F11 "echo first"');
-    assertJson(run("writeconfig"), "Wrote config.cfg.\n", "default name");
+    await run('bind F11 "echo first"');
+    assertJson(await run("writeconfig"), "Wrote config.cfg.\n", "default name");
     assert(
       localStorage.getItem(CONFIG_KEY).includes('bind "F11" "echo first"\n'),
       "saved config",
     );
 
     // Ironwail adds .cfg
-    assertJson(run("writeconfig MyKeys"), "Wrote MyKeys.cfg.\n", "named");
+    assertJson(await run("writeconfig MyKeys"), "Wrote MyKeys.cfg.\n", "named");
     const text = localStorage.getItem(FILE_PREFIX + "mykeys.cfg");
     assert(text.includes('bind "F11" "echo first"\n'), "named file");
     assert(text.includes('sensitivity "'), "archived cvars");
 
-    run('bind F11 "echo second"');
-    run("exec mykeys.cfg");
+    await run('bind F11 "echo second"');
+    await run("exec mykeys.cfg");
     assertJson(keybindings[K_F11], "echo first", "exec of the named file");
 
-    run('bind F11 "echo second"');
-    run("exec config.cfg");
+    await run('bind F11 "echo second"');
+    await run("exec config.cfg");
     assertJson(keybindings[K_F11], "echo first", "exec of the config");
 
     // names match in any case
-    run('bind F11 "echo upper"');
-    run("writeconfig CONFIG");
-    run('bind F11 "echo second"');
-    run("exec CONFIG.cfg");
+    await run('bind F11 "echo upper"');
+    await run("writeconfig CONFIG");
+    await run('bind F11 "echo second"');
+    await run("exec CONFIG.cfg");
     assertJson(keybindings[K_F11], "echo upper", "exec of CONFIG.cfg");
 
     // a written file runs in place of the game's own (LibreQuake ships this)
-    run('bind F11 "echo mine"');
-    run("writeconfig default_fte");
-    run('bind F11 "echo second"');
-    run("exec default_fte.cfg");
+    await run('bind F11 "echo mine"');
+    await run("writeconfig default_fte");
+    await run('bind F11 "echo second"');
+    await run("exec default_fte.cfg");
     assertJson(keybindings[K_F11], "echo mine", "over the game's file");
 
     // the game's default.cfg is never replaced
     assertJson(
-      run("writeconfig default"),
+      await run("writeconfig default"),
       "Couldn't write default.cfg.\n",
       "default.cfg refused",
     );
@@ -309,7 +373,7 @@ Deno.test("writeconfig saves the config, and exec runs what it wrote", () => {
   }
 });
 
-Deno.test("a remote stuffcmd can't write a file or move the player", () => {
+Deno.test("a remote stuffcmd can't write a file or move the player", async () => {
   const lines = ["writeconfig", "writeconfig evil", "condump"];
   const saved = localStorage.getItem(CONFIG_KEY);
   try {
@@ -325,9 +389,10 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
       assert(storageSnapshot() !== was, line + " writes locally");
     }
 
-    const at = origin();
-    output(() => stuffRemote("setpos 0 0 300"), 4);
-    assertJson(origin(), at, "remote setpos refused");
+    const at = await origin();
+    await output(() => stuffRemote("setpos 0 0 300"));
+    await served();
+    assertJson(await origin(), at, "remote setpos refused");
   } finally {
     for (const name of ["evil.cfg", "condump.txt"]) {
       localStorage.removeItem(FILE_PREFIX + name);
@@ -373,15 +438,15 @@ Deno.test("writeconfig in a game directory writes that directory's files", async
   const saved = keys.map((key) => localStorage.getItem(key));
   try {
     for (const key of keys) localStorage.removeItem(key);
-    run("writeconfig");
-    run("writeconfig MyKeys");
+    await run("writeconfig");
+    await run("writeconfig MyKeys");
     assertJson(
       keys.map((key) => localStorage.getItem(key) !== null),
       [false, true, false, true],
       "written keys",
     );
     assertJson(
-      run("writeconfig default"),
+      await run("writeconfig default"),
       "Couldn't write default.cfg.\n",
       "default.cfg still refused",
     );
