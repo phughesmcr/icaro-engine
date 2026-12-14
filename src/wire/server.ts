@@ -11,6 +11,7 @@ import { hostCmdInstall } from "../server/host_cmd.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import {
+  svDebugServerHooks,
   svDropClient,
   svMainInstall,
   svReserveSignonSpace,
@@ -19,7 +20,6 @@ import { svUnlinkEdict } from "../server/world.ts";
 import { edictInstall } from "../vm/edict.ts";
 import { progsInstall } from "../vm/progs.ts";
 import { defaultModelCache } from "../sim/model/known.ts";
-import { svDebugServerHooks } from "../server/sv_main.ts";
 import { rSetDebugServerHooks } from "../platform/ports/scene_bind.ts";
 import { cbufAddText, cmdAddCommand } from "../console/cmd.ts";
 import { conPrintf as consolePrintf } from "../console/console.ts";

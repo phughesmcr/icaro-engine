@@ -143,6 +143,7 @@ PR 12b's graph check needs all of them gone:
 | --- | --- | --- |
 | `engine_start`, `host_guard`, `cl_main`, `cl_parse`, `demo`, `fte`, `slots`, `cl_csqc`, `gl_screen`, `server_worker_link`, `wire/server`, `games/shared/*`, agent `clock` | `host_frame` | stage 3 moves it to `host/`; PR 12a cuts what `host/` then imports from `server/` |
 | `engine_start`, `ui/menu/maps`, `wire/client` | `host_cmd` | stage 3 and PR 4c |
+| `wire/server`, which the page's `compose.ts` imports statically | `builtins/pr_cmds`, `builtins/particles`, `host_cmd`, `monster_move`, `player`, `sv_main`, `world` | PR 12b |
 | `csqc/entities` | `world`, `sv_phys` | stage 2's `CsqcWorld`, then PR 12 |
 | agent `ascii_map`, `macros`, `text`, `walk_grid` | `world` | PR 7 |
 | `games/quake/game`, `games/icaro/game` | `builtins/pr_cmds`, `host_cmd` | PR 12b |
@@ -361,7 +362,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
 | 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld` | mechanical: counts, bench, CSQC Worker test |
 | 12a | **Split:** the server halves of `host/`'s startup and shutdown move to `server/`, so `host/` imports nothing from it | mechanical: counts, bench, command dump per realm, smoke |
-| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
+| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js`. It takes `wireServerCalls` and `svDebugServerHooks` out of the page's `compose.ts`: only the Worker, the room server and the headless host call them. `wireServerCalls` also gives `progsDeps`, `localServerDeps` and `bspExternalDeps` their `sv` and `svs` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
 | 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/` | mechanical: CI, smoke |
 
 **What stage 3 leaves to this stage:** `server/server_frame.ts` (the server

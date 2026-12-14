@@ -437,7 +437,14 @@ Tests and `tools/bench` still have to match, but they miss most of this:
    `tools/wiring_snapshot.txt`, committed in PR 1, for every PR and reviewer.
    - It runs each root in its own Deno process: module state is per process.
    - It first imports the record modules alone and copies each record: the
-     defaults. None of them pulls in a provider today.
+     defaults. Some of them load providers: `vm/edict`, `server/sv_main`,
+     `host_cmd`, `player` and `monster_move` load `host/server_defs` and more.
+     That is harmless only while no import writes into a record. Each default is
+     copied as its module loads, so a module that fills a record at import either
+     shows a root as wired when its compose didn't wire it (a record already
+     copied) or puts the wired value into the default, hiding a missing call (a
+     record not yet copied). `server_defs` did the first until PR 11. A new
+     record must not be filled at import.
    - It then imports what the root imports (not the root, whose own body would
      start it), calls the root's compose (`composePagePorts` and `composePage`,
      `composeWorker`,
