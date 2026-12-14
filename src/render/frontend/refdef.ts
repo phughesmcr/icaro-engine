@@ -183,3 +183,48 @@ export const rOrigin = new Float32Array(3);
 export const vpn = new Float32Array(3); // view plane normal (forward)
 export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector
+
+// The light cvars and style values the front-end's lighting reads
+// (dynamic_light.ts), moved from definitions.ts, which re-exports them.
+
+/** @see WinQuake/gl_rmain.c d_lightstylevalue */
+export const dLightStyleValue = new Int32Array(256);
+
+export const r_dynamic: CvarDesc = {
+  name: "r_dynamic",
+  string: "1",
+  value: 1,
+  archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
+  flags: URL_SAFE,
+};
+
+export const r_novis: CvarDesc = {
+  name: "r_novis",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+
+/**
+ * Light entities from the map's BSPX light grid, when it has one.
+ * @see Quakespasm-Spiked Quake/gl_model.c mod_lightgrid
+ */
+export const mod_lightgrid: CvarDesc = {
+  name: "mod_lightgrid",
+  string: "1",
+  value: 1,
+};
+
+/**
+ * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
+ * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
+ * (dynamic_light.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
+ * default is 1, does. Archived as in QuakeSpasm.
+ */
+export const gl_flashblend: CvarDesc = {
+  name: "gl_flashblend",
+  string: "0",
+  value: 0,
+  archive: true,
+  flags: URL_SAFE,
+};

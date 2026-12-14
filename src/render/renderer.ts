@@ -8,7 +8,7 @@ import { rBindScene, rBound, rSetDebugServer } from "./bound.ts";
 import { rBeginView, rCheckQuality, rRenderView } from "./scene_passes.ts";
 import { dFlushCaches, rInit, rNewMap } from "./startup.ts";
 import { rTranslatePlayerSkin } from "./player_skin.ts";
-import { rPushDlights } from "./dynamic_light.ts";
+import { rPushDlights } from "./frontend/dynamic_light.ts";
 import { rWarmupCancel, rWarmupStart, rWarmupWhenReady } from "./warmup.ts";
 import { skyLoadSkyBox } from "./sky.ts";
 import { rOrigin, vpn, vright, vup } from "./frontend/refdef.ts";
@@ -104,7 +104,7 @@ const renderer: Renderer = {
     if (frame.viewtarget !== null) {
       if (isXRActive()) return;
       finishView(frame);
-      rPushDlights(frame, rBound.rWorld);
+      rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
       rRenderView(false);
       return;
     }
@@ -117,7 +117,7 @@ const renderer: Renderer = {
       finishView(frame);
     }
     const under = rDraw2DFlush();
-    rPushDlights(frame, rBound.rWorld);
+    rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
     rRenderView(later || under);
   },
   endFrame(frame) {
