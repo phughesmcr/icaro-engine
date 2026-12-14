@@ -78,7 +78,7 @@ Deno.test("decode reads every channel at the asked rate", async () => {
   const old = globalThis.OfflineAudioContext;
   const made = [];
   globalThis.OfflineAudioContext = class {
-    constructor(channels, length, rate) {
+    constructor(_channels, _length, rate) {
       made.push(rate);
     }
     decodeAudioData(buffer) {
