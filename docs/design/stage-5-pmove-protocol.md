@@ -130,10 +130,13 @@ shared part becomes `src/sim/pmove/`.
 - **State:** `pmove`, `movevars` and the file's `onground` / `waterlevel`
   variables were module singletons, which the in-thread server (until stage
   4 PR 11) and tests that run both ends in one realm would share. Since PR 1
-  each caller owns a `PlayerMove` and `Movevars` (`createPlayerMove`,
-  `createMovevars`) and passes them to every exported call, which binds them
-  to the module for the call's length and binds back the previous ones on
-  return. Between calls the module holds no caller's state. The client's are
+  each caller owns a `PlayerMove` (`createPlayerMove`) and passes it to
+  every exported call, which binds it to the module for the call's length and
+  binds back the previous one on return. `playerMove` also takes the caller's
+  `Movevars` (`createMovevars`); the six trace and contents entry points
+  (`pmPlayerMove`, `pmNQMove`, `pmPointContents`, `pmTestPlayerPosition`,
+  `pmUnroundOrigin`, `pmNQCheckGround`) read no movevars and keep the
+  module's idle ones bound. Between calls the module holds no caller's state. The client's are
   in `predict/prediction.ts`; the server's come with PR 6. No allocation per
   move.
 
@@ -601,15 +604,14 @@ These still run `PlayerPostThink` once per server frame. `FL_ONGROUND` and
 `PROTOCOL_VERSION` is 15, `PROTOCOL_FITZQUAKE` 666, `PROTOCOL_RMQ` 999
 (`src/net/protocol/protocol_defs.ts:11`, `104`, `105`). `PROTOCOL_ICARO` is 1015
 (`:49`). The server writes only 1015 (`signon.ts:94`, `svSendServerinfo`).
-The client's `clParseServerInfo`
-(`parse/message.ts:335`) accepts all four.
+The client's `clParseServerInfo` (`parse/message.ts`) reads all four from
+a demo and only 1015 from a server (#1213, `clStreamReader`).
 
-The 15, 666 and 999 readers move to `client/demo/` (not `client/net/`, so a
-demo parser is not a transport). `clFindReader` (`parse/message.ts:840-853`) on a
-socket returns only the Icaro reader; an old hello there is the error an unknown
-version already gets (`parse/message.ts:372-376`, `clParseServerInfo`). The demo
-reader keeps the three readers (`parse/message.ts:754` on, `clReaderNetquake`
-first) and the FTE extension words a demo may start with (`356-369`).
+The 15, 666 and 999 readers are in `client/demo/readers.ts` (not
+`client/net/`, so a demo parser is not a transport; PR 8). On a socket an old
+hello gets the error an unknown version already gets (`clParseServerInfo`).
+The FTE extension words a demo may start with are still read in
+`clParseServerInfo`.
 
 The server has no 15/666/999 send path; the FitzQuake comments in `messages.ts`
 describe fields Icaro always writes.
@@ -653,8 +655,8 @@ worse than the parent's worst run:
 In order. PRs 3 to 5 do not wait for 1 and 2. What each waits for in stage 4
 is [below](#depends-on-stage-4).
 
-1. **Explicit state** (mechanical): each caller owns its move state and
-   passes it to every call, which binds it for the call (above), and the
+1. **Explicit state** (mechanical, #1203): each caller owns its move state
+   and passes it to every call, which binds it for the call (above), and the
    client's instances move to `predict/prediction.ts`. Gate: same test
    outcomes, count and bench checksums. Tests: `pmove_test.ts`,
    `prediction_test.ts`, `prediction_nq_test.ts`, `player_test.ts`.
@@ -698,6 +700,22 @@ is [below](#depends-on-stage-4).
    walk) set `pmove.nqphysics`; the second moves to the new ladder branch. The
    play test compares swimming against today and settles `sv_waterfriction`.
    The content sweep must include each mod's grapple and ladders.
+
+   `sv_waterfriction`'s 1.333 (PR 5, #1204) matches NetQuake fully under water
+   only at `sv_friction` 4. NetQuake's water friction followed `sv_friction`,
+   which the Local game menu has a slider for, so once the server runs pmove
+   a changed `sv_friction` would no longer change swimming. This PR decides
+   whether to derive one from the other or keep them apart, and says which in
+   the cvar's JSDoc and `docs/wiki/server.md`.
+
+   From #1203's review: `tests/sim/pmove_test.ts` gains a test that runs two
+   `PlayerMove` states interleaved, and one of the QW arm's `pmGetOnGround`
+   and `pmGetWaterType` (read in `prediction.ts`'s `clPredictUsercmdStep`);
+   mutants that share state between callers or read the module's `onground`
+   survive today's tests. Once the server owns its state, check whether the
+   `PMOVE_BOUND` row in `tools/layer_graph.js` (`prediction.ts` exporting
+   under pmove.c's names) and the test-only entry points `pmNQMove`,
+   `pmPointContents` and `pmTestPlayerPosition` can go.
 7. **Overrides** (behaviour): SSQC `input_*`, builtin #347,
    `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start
    predicting. Tests, in `player_test.ts` and
@@ -708,6 +726,12 @@ is [below](#depends-on-stage-4).
    still moves; `pr_no_playerphysics 1` gives the pmove step.
 8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
    no other PR touches `src/`). Same test outcomes, count and bench checksums.
+   The three readers are built in `demo/readers.ts`'s `clDemoReaders`, which
+   takes `message.ts`'s shared handlers as an argument: `clSharedHandlers`
+   registers `svc_serverinfo` and `svc_version`, which choose readers, so
+   importing it would make a cycle. `SvcHandler`, `ClReader` and
+   `clBuildHandlers` move to `parse/reader.ts` for both. The FTE-word loop
+   stays in `clParseServerInfo`.
 9. **Refuse the old numbers on a socket** (behaviour). Gate: netplay, smoke,
    content sweep, the eleven test files, `cl_fte_demo_test.ts`, and playback of
    LibreQuake's `demo1.dem` (protocol 15) and `demo3.dem` (999) from

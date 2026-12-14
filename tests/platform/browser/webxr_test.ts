@@ -14,7 +14,10 @@ const vidState = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/scene_passes.ts");
 const mod_types = await import("../../../src/sim/model/types.ts");
 const bspfile = await import("../../../src/sim/model/bspfile.ts");
-const gl_frustum = await import("../../../src/render/frustum.ts");
+const gl_frustum = await import(
+  "../../../src/render/frontend/view_frustum.ts"
+);
+const { threeScene } = await import("../../../src/render/scene_tables.ts");
 const render = await import("../../../src/render/frontend/refdef.ts");
 const { angleVectors } = await import("../../../src/sim/mathlib.ts");
 const glquake = await import("../../../src/render/definitions.ts");
@@ -640,7 +643,7 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
 
     withBodyView([0, 0, 0], origin, 90, 90, () => {
       // Not in a session: frustum[] (the body) decides
-      gl_frustum.rSetupXRFrustum();
+      gl_frustum.viewSetupXRFrusta(threeScene);
       assert(
         gl_frustum.rCullBox(seenMins, seenMaxs) === true,
         "outside XR the body frustum culls +y",
@@ -651,7 +654,7 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
       );
 
       fake.fire("sessionstart");
-      gl_frustum.rSetupXRFrustum();
+      gl_frustum.viewSetupXRFrusta(threeScene);
       assert(
         gl_frustum.rCullBox(seenMins, seenMaxs) === false,
         "in XR the head keeps +y",
@@ -663,14 +666,14 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
 
       // Before the first pose nothing is culled
       cameras.length = 0;
-      gl_frustum.rSetupXRFrustum();
+      gl_frustum.viewSetupXRFrusta(threeScene);
       assert(
         gl_frustum.rCullBox(aheadMins, aheadMaxs) === false,
         "no pose culls nothing",
       );
 
       fake.fire("sessionend");
-      gl_frustum.rSetupXRFrustum();
+      gl_frustum.viewSetupXRFrusta(threeScene);
       assert(
         gl_frustum.rCullBox(seenMins, seenMaxs) === true,
         "after XR the body frustum is back",
@@ -678,7 +681,7 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
     });
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
-    gl_frustum.rSetupXRFrustum();
+    gl_frustum.viewSetupXRFrusta(threeScene);
     webxr.xrSetTestOverrides();
   }
 });
@@ -956,7 +959,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     assert(rState.rViewLeaf === emptyLeaf, "no pose yet: body leaf");
 
     // rSetupGL has posed the rig and the eyes are known
-    gl_frustum.rSetupXRFrustum();
+    gl_frustum.viewSetupXRFrusta(threeScene);
 
     // The next frame uses that head
     gl_rmain.rBeginView(render.rRefdef.vieworg);
@@ -978,7 +981,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
       render.rOrigin[0] === 64 + 1000,
       "after a jump r_origin is vieworg",
     );
-    gl_frustum.rSetupXRFrustum();
+    gl_frustum.viewSetupXRFrusta(threeScene);
     gl_rmain.rBeginView(render.rRefdef.vieworg);
     assert(
       Math.abs(render.rOrigin[0] - (64 + S)) < 1e-3,

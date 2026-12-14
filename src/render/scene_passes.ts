@@ -135,7 +135,11 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./definitions.ts";
-import { frustum, rSetupXRFrustum, signbitsForPlane } from "./frustum.ts";
+import {
+  frustum,
+  signbitsForPlane,
+  viewSetupXRFrusta,
+} from "./frontend/view_frustum.ts";
 import { modPointInLeaf } from "../sim/model/load.ts";
 import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
 import {
@@ -1803,7 +1807,7 @@ function rRenderScene(inSkyRoom = false): void {
 
   rSetupGL();
 
-  rSetupXRFrustum(); // WebXR: cull with the headset's eyes, not frustum[]
+  viewSetupXRFrusta(threeScene); // WebXR: cull with the headset's eyes
 
   if (rBound.rFrame !== null) {
     rSetupFog(rState.scene, rBound.rFrame.fog); // johnfitz (Ironwail R_SetupView)
