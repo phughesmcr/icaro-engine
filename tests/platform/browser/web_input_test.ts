@@ -2085,7 +2085,9 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 });
 
 Deno.test("touch joystick run speed in IN_Move", async () => {
-  const { movevars } = await import("../../../src/sim/pmove.ts");
+  const { movevars } = await import(
+    "../../../src/client/predict/prediction.ts"
+  );
   const oldFwd = cl_shared.cl_forwardspeed.value;
 
   withFakeDom(() => {

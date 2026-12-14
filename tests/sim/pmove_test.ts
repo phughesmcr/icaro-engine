@@ -14,15 +14,18 @@ import {
   CONTENTS_WATER,
 } from "../../src/sim/model/bspfile.ts";
 import {
+  createPlayerMove,
   pmHullForBox,
   pmHullPointContents,
   pmInitBoxHull,
-  pmove,
   pmPlayerMove,
   pmRecursiveHullCheck,
   PmTrace,
   pmUnroundOrigin,
 } from "../../src/sim/pmove.ts";
+
+// The move state these tests trace through, as one side would own it
+const pmove = createPlayerMove();
 
 const { svRecursiveHullCheck } = await import("../../src/server/world.ts");
 const { Trace } = await import("../../src/sim/trace.ts");
@@ -75,7 +78,7 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
 
     const start = new Float32Array([1, 10, 0]);
     const end = new Float32Array([-0.01, -10, 0]);
-    const trace = pmPlayerMove(start, end);
+    const trace = pmPlayerMove(pmove, start, end);
 
     if (trace.startsolid === true || trace.allsolid === true) {
       throw new Error("expected an ordinary empty-to-solid trace");
@@ -394,7 +397,7 @@ Deno.test("a rounded origin against an angled wall is moved clear of it", () => 
 
     // the server's origin 1/32 off the wall can round onto it
     const origin = new Float32Array([10, -10, 0]);
-    pmUnroundOrigin(origin);
+    pmUnroundOrigin(pmove, origin);
     assertNear(origin[0], 10, 1 / 16, "x stays within the rounding");
     assertNear(origin[1], -10, 1 / 16, "y stays within the rounding");
     if ((origin[0] + origin[1]) * side < side / 32 - 1e-6) {
@@ -402,12 +405,12 @@ Deno.test("a rounded origin against an angled wall is moved clear of it", () => 
     }
 
     const open = new Float32Array([10, 10, 0]);
-    pmUnroundOrigin(open);
+    pmUnroundOrigin(pmove, open);
     assertEqual([...open].join(), "10,10,0", "a clear origin stays");
 
     // further in than the rounding reaches: left for NudgePosition
     const deep = new Float32Array([10, -10.125, 0]);
-    pmUnroundOrigin(deep);
+    pmUnroundOrigin(pmove, deep);
     assertEqual([...deep].join(), "10,-10.125,0", "too deep to move");
   } finally {
     pmove.numphysent = oldNumPhysent;
