@@ -95,7 +95,6 @@ import {
   teamplay,
   timelimit,
 } from "../host/server_defs.ts";
-import { serverContext } from "../host/services.ts";
 import { svBroadcastPrintf } from "./messages.ts";
 import {
   ca_connected,
@@ -541,7 +540,7 @@ export async function hostInit(
   options: { readonly startupConfigs?: boolean } = {},
 ): Promise<void> {
   hostState.hostParms = parms;
-  serverContext.game = game;
+
   clientHostState.host = clhost;
 
   memoryInit();
@@ -568,7 +567,7 @@ export async function hostInit(
   prInit(game.progs);
   modInit();
   netInit();
-  svInit();
+  svInit(game);
 
   // Wire up cvar server broadcast callback
   cvarSetServerBroadcast(function (msg) {

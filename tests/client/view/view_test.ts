@@ -8,6 +8,8 @@ import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
 
+await import("../../support/server_calls.ts");
+
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 const view = await import("../../../src/client/view/view.ts");

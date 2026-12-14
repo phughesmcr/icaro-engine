@@ -6,6 +6,7 @@
 // networking (src/net/socket.ts).
 
 import { sysPrintf } from "../platform/sys.ts";
+import type { Server, ServerStatic } from "../host/server_defs.ts";
 
 /** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
@@ -90,6 +91,9 @@ interface NetServerLike {
 }
 
 export interface NetPort {
+  /** the local server (server_defs.ts), or null without one */
+  sv: Server | null;
+  svs: ServerStatic | null;
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
   szClear: (buf: SizeBufLike) => void;
@@ -266,6 +270,8 @@ export const WS_MAX_MESSAGE_BYTES = WS_CHANNEL_BYTES + WT_MAX_FRAME_PAYLOAD;
  * realm with no provider for a member passes the one here.
  */
 export const netDefaults: Readonly<NetPort> = Object.freeze({
+  sv: null,
+  svs: null,
   conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   conDPrintf: (_fmt: string, ..._args: unknown[]) => {},
   szClear: (buf: SizeBufLike | null | undefined) => {

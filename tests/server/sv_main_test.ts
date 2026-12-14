@@ -79,7 +79,9 @@ import {
   svStartParticle,
   svStartSound,
 } from "../../src/server/messages.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
+import { localServerDeps } from "../../src/host/local_server.ts";
+import { bspExternalDeps } from "../../src/sim/model/bsp_external.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import {
@@ -118,7 +120,7 @@ Deno.test("sv_aim defaults to 1, autoaim off", () => {
 });
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldNumEdicts = sv.numEdicts;
   const oldMaxEdicts = sv.maxEdicts;
   const oldSound1 = sv.soundPrecache[1];
@@ -130,7 +132,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldDatagramOverflowed = sv.datagram.overflowed;
 
   try {
-    serverContext.sv = sv;
+    serverState.sv = sv;
     sv.numEdicts = 8;
     sv.maxEdicts = 600;
     sv.soundPrecache[1] = "test/entity.wav";
@@ -162,7 +164,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
     assertEqual(data[4], 8, "channel");
     assertEqual(data[5], 1, "sound precache index after a channel");
   } finally {
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     sv.numEdicts = oldNumEdicts;
     sv.maxEdicts = oldMaxEdicts;
     sv.soundPrecache[1] = oldSound1;
@@ -225,7 +227,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
   const oldMaxEdicts = sv.maxEdicts;
-  const oldSV = serverContext.sv;
+  const oldSV = serverState.sv;
   const oldHostError = progsDeps.hostError;
   const oldPlayer = hostState.svPlayer;
   const errors = [];
@@ -233,7 +235,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     sv.edicts = prAllocEdicts(2, 105);
     sv.numEdicts = 2;
     sv.maxEdicts = 2;
-    serverContext.sv = sv;
+    serverState.sv = sv;
     progsDeps.hostError = (message) => {
       errors.push(message);
       throw new Error(message);
@@ -253,7 +255,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     sv.edicts = oldEdicts;
     sv.numEdicts = oldNumEdicts;
     sv.maxEdicts = oldMaxEdicts;
-    serverContext.sv = oldSV;
+    serverState.sv = oldSV;
     progsDeps.hostError = oldHostError;
     hostState.svPlayer = oldPlayer;
   }
@@ -467,7 +469,7 @@ function withServer(body) {
   common.conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
 
   const saved = {
-    progs_sv: serverContext.sv,
+    progs_sv: serverState.sv,
     numEdicts: sv.numEdicts,
     maxEdicts: sv.maxEdicts,
     sound1: sv.soundPrecache[1],
@@ -480,7 +482,7 @@ function withServer(body) {
   };
 
   try {
-    serverContext.sv = sv;
+    serverState.sv = sv;
     sv.numEdicts = 8;
     sv.maxEdicts = 600;
     sv.soundPrecache[1] = "test/a.wav";
@@ -493,7 +495,7 @@ function withServer(body) {
     body(new Edict(7, 105), printed);
   } finally {
     svClearDatagram();
-    serverContext.sv = saved.progs_sv;
+    serverState.sv = saved.progs_sv;
     sv.numEdicts = saved.numEdicts;
     sv.maxEdicts = saved.maxEdicts;
     sv.soundPrecache[1] = saved.sound1;
@@ -901,7 +903,7 @@ function makeMsg(size) {
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -909,7 +911,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -918,7 +920,7 @@ function withSavedServer(fn) {
 Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(8, 105);
-    serverContext.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+    serverState.sv = { maxEdicts: 8, numEdicts: 8, edicts };
     sv.numEdicts = 8;
     sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl"];
     svs.maxclients = 1;
@@ -1017,7 +1019,7 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
 Deno.test("nodrawtoclient and its kin keep an entity or player from a client", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(10, 125);
-    serverContext.sv = { maxEdicts: 10, numEdicts: 10, edicts };
+    serverState.sv = { maxEdicts: 10, numEdicts: 10, edicts };
     sv.numEdicts = 10;
     sv.modelPrecache = ["", "progs/player.mdl", "progs/a.mdl"];
     svs.maxclients = 2;
@@ -1097,7 +1099,7 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
 Deno.test("customizeentityforclient hides an entity by returning 0, with self and other put back", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(3, 109);
-    serverContext.sv = { maxEdicts: 3, numEdicts: 3, edicts };
+    serverState.sv = { maxEdicts: 3, numEdicts: 3, edicts };
     sv.numEdicts = 3;
     svs.maxclients = 1;
     const savedField = prExtfields.customizeentityforclient;
@@ -1184,11 +1186,14 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
 // The calls that go up the server's import graph sit in records the wiring
 // fills (src/wire/server.ts); a call left at its default raises "not
 // registered" the first time the server needs it (a client dropping, a map
-// change). sv and svs are still serverContext's (src/host/services.ts).
+// change). sv and svs sit in their readers' records.
 Deno.test("the wiring gives every call up and sv and svs their owner's", () => {
   const slots: [string, unknown, unknown][] = [
-    ["serverContext.sv", serverContext.sv, sv],
-    ["serverContext.svs", serverContext.svs, svs],
+    ["progsDeps.sv", progsDeps.sv, sv],
+    ["progsDeps.svs", progsDeps.svs, svs],
+    ["localServerDeps.sv", localServerDeps.sv, sv],
+    ["localServerDeps.svs", localServerDeps.svs, svs],
+    ["bspExternalDeps.sv", bspExternalDeps.sv, sv],
     ["progsDeps.hostError", progsDeps.hostError, hostError],
     ["svMainDeps.hostClearMemory", svMainDeps.hostClearMemory, hostClearMemory],
     ["hostCmdDeps.hostShutdown", hostCmdDeps.hostShutdown, hostShutdown],

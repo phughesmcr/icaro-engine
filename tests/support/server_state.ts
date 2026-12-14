@@ -1,0 +1,37 @@
+// The server's sv, svs and game as tests stand them in. Each reader keeps them
+// in its own record; a write here reaches every one, and a read returns the
+// VM's (the game: sv_main's). The wiring gives sv and svs
+// (tests/support/server_calls.ts).
+
+import type { GameModule } from "../../src/game-api/game_module.ts";
+import type { Server, ServerStatic } from "../../src/host/server_defs.ts";
+import { localServerDeps } from "../../src/host/local_server.ts";
+import { netPort } from "../../src/net/framing.ts";
+import { svGame } from "../../src/server/sv_main.ts";
+import { bspExternalDeps } from "../../src/sim/model/bsp_external.ts";
+import { progsDeps } from "../../src/vm/progs.ts";
+
+export const serverState = {
+  get sv(): Server | null {
+    return progsDeps.sv;
+  },
+  set sv(sv: Server | null) {
+    progsDeps.sv =
+      netPort.sv =
+      localServerDeps.sv =
+      bspExternalDeps.sv =
+        sv;
+  },
+  get svs(): ServerStatic | null {
+    return progsDeps.svs;
+  },
+  set svs(svs: ServerStatic | null) {
+    progsDeps.svs = netPort.svs = localServerDeps.svs = svs;
+  },
+  get game(): GameModule | null {
+    return svGame.module;
+  },
+  set game(game: GameModule | null) {
+    svGame.module = game;
+  },
+};

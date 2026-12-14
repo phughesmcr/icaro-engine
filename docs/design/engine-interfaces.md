@@ -895,8 +895,8 @@ directories, from which Quake sets `rogue`, `hipnotic` and `standardQuake`.
 Where each half goes at run time:
 
 - **`GameModule`**: the entry point passes it to
-  `hostInit(parms, game, clhost)`, which sets `serverContext.game`, calls
-  `cmdInit(game.defaultCfg)` and `prInit(game.progs)`, and passes it to
+  `hostInit(parms, game, clhost)`, which calls
+  `cmdInit(game.defaultCfg)`, `prInit(game.progs)` and `svInit(game)`, and passes it to
   `hostInitCommands`, which calls `game.initCommands()`.
   `apps/room-server/game_server.ts` never calls `hostInit`: its `Host_Init_Server` makes
   the same calls with the game from `registry.ts`.
@@ -919,7 +919,7 @@ How the seams map:
 | G5 renderer calling the view                     | not `GameModule`: the client fills `vBlend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)                                    |
 | G6 engine services calling the game: default.cfg | `defaultCfg`, given to `cmdInit`                                                                                                            |
 | G6: `clc_stringcmd` for `cmdForwardToServer`     | not `GameModule`: `cmdForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`                        |
-| G6: `net_main`, `net_loop` read `sv`, `svs`      | not `GameModule`: `services.ts` (2E)                                                                                                  |
+| G6: `net_main`, `net_loop` read `sv`, `svs`      | not `GameModule`: `netPort`, filled by the wiring                                                                                                  |
 | protocol (`protocol-design.md` "Game profiles")  | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                             |
 | room rules                                       | `roomRules`, which `apps/room-server/game_server.ts` reads; `gameoptions.ts`, a game module itself, still imports `roomExitRuleValues` directly |
 

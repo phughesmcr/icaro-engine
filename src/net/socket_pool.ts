@@ -6,8 +6,8 @@
 
 import { sysError } from "../platform/sys.ts";
 import { netState } from "./globals.ts";
-import { serverContext } from "../host/services.ts";
 import { NetSocket } from "./socket.ts";
+import { netPort } from "./framing.ts";
 
 /**
  * Called by drivers when a new communications endpoint is required. Each
@@ -31,7 +31,7 @@ export function netNewQSocket(
     return null;
   }
 
-  const svs = serverContext.svs;
+  const svs = netPort.svs;
   if (
     svs !== null &&
     netState.netActiveConnections + pendingConnections >= svs.maxclients

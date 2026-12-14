@@ -42,7 +42,7 @@ import {
 import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
 import { prProfile } from "../../src/vm/progs.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import {
   Client,
   sv,
@@ -143,8 +143,8 @@ function sendEntityBuiltin() {
  * leaf 0 (visible) unless a test moves it.
  */
 function withCsqcServer(body, { count = 8 } = {}) {
-  const savedSv = serverContext.sv;
-  const savedSvs = serverContext.svs;
+  const savedSv = serverState.sv;
+  const savedSvs = serverState.svs;
   const savedCrc = prProfile.headerCrc;
   const savedFields = Object.assign({}, sv);
   const savedMax = svs.maxclients;
@@ -161,8 +161,8 @@ function withCsqcServer(body, { count = 8 } = {}) {
     prInitBuiltins();
     qcvm.prBuiltins = qcvm.prBuiltins.slice();
     qcvm.prBuiltins[1] = sendEntityBuiltin;
-    serverContext.sv = sv;
-    serverContext.svs = svs;
+    serverState.sv = sv;
+    serverState.svs = svs;
     sv.edicts = prAllocEdicts(count, ENTITYFIELDS);
     sv.numEdicts = count;
     sv.maxEdicts = count;
@@ -181,8 +181,8 @@ function withCsqcServer(body, { count = 8 } = {}) {
     body({ client, progs, edicts: sv.edicts });
   } finally {
     Object.assign(sv, savedFields);
-    serverContext.sv = savedSv;
-    serverContext.svs = savedSvs;
+    serverState.sv = savedSv;
+    serverState.svs = savedSvs;
     svs.maxclients = savedMax;
     svs.clients = savedClients;
     prProfile.headerCrc = savedCrc;

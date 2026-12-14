@@ -493,7 +493,7 @@ async function Host_Init_Server() {
   const gameName = chooseGame();
   sysPrintf("Game module: %s\n", gameName);
   const game = games[gameName];
-  composeRoomServer(game);
+  composeRoomServer();
 
   // Initialize subsystems in order (from host.ts)
   memoryInit();
@@ -605,7 +605,7 @@ async function Host_Init_Server() {
   prInit(game.progs);
   modInit();
   rInitTextures();
-  svInit();
+  svInit(game);
 
   // The 2021 re-release QuakeC reads and writes these every frame. Host_InitLocal
   // registers them on the client; this process never calls it.

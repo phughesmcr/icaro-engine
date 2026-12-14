@@ -42,8 +42,10 @@ import {
 import { prSetStringsData } from "../../src/vm/progs.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
+
+await import("../support/server_calls.ts");
 
 function makeBuffer(size) {
   const sb = new SizeBuf();
@@ -330,7 +332,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
   const oldGlobalsFloat = qcvm.prGlobalsFloat;
   const oldGlobalsInt = qcvm.prGlobalsInt;
   const oldStrings = qcvm.prStringsData;
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldPrecache = sv.soundPrecache;
 
   try {
@@ -339,7 +341,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
     prInitBuiltins();
-    serverContext.sv = sv;
+    serverState.sv = sv;
     prSetStringsData(new TextEncoder().encode("\0ambience/wind2.wav\0"));
     sv.soundPrecache = ["", "ambience/wind2.wav"];
 
@@ -371,7 +373,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
     qcvm.prGlobalsFloat = oldGlobalsFloat;
     qcvm.prGlobalsInt = oldGlobalsInt;
     prSetStringsData(oldStrings);
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     sv.soundPrecache = oldPrecache;
   }
 });
@@ -384,11 +386,11 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
   const savedEdicts = sv.edicts;
   const savedModels = sv.modelPrecache;
   const savedSounds = sv.soundPrecache;
-  const savedGame = serverContext.game;
+  const savedGame = serverState.game;
   const savedHash = sv.csprogsHash;
   const savedSize = sv.csprogsSize;
   try {
-    serverContext.game = quakeGame; // the game module supplies the profile
+    serverState.game = quakeGame; // the game module supplies the profile
     sv.csprogsHash = 0xdeadbeef | 0;
     sv.csprogsSize = 123456;
     const client = new Client();
@@ -441,6 +443,6 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     sv.edicts = savedEdicts;
     sv.modelPrecache = savedModels;
     sv.soundPrecache = savedSounds;
-    serverContext.game = savedGame;
+    serverState.game = savedGame;
   }
 });

@@ -23,7 +23,7 @@ import {
 import { svs } from "../../src/host/server_defs.ts";
 import { svc_centerprint, svc_print } from "../../src/games/shared/protocol.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 
 // %s and %d are the only conversions these messages use
 const format = (fmt, args) =>
@@ -137,7 +137,7 @@ function setupProgs() {
     prStringsData: qcvm.prStringsData,
     prStringTempOfs: qcvm.prStringTempOfs,
     prArgc: qcvm.prArgc,
-    sv: serverContext.sv,
+    sv: serverState.sv,
   };
 
   const buffer = new ArrayBuffer(64 * 4);
@@ -156,7 +156,7 @@ function setupProgs() {
     prSetStringsData(saved.prStringsData);
     qcvm.prStringTempOfs = saved.prStringTempOfs;
     qcvm.prArgc = saved.prArgc;
-    serverContext.sv = saved.sv;
+    serverState.sv = saved.sv;
     prClearZoneStrings();
   };
 }
@@ -368,7 +368,7 @@ Deno.test("sprint, centerprint and WriteString send the resolved text", () => {
     sizebuf.szAlloc(datagram, 256);
     svs.maxclients = 1;
     svs.clients = [{ message }];
-    serverContext.sv = {
+    serverState.sv = {
       edicts: [0, 1].map((index) => ({ index })),
       numEdicts: 2,
       datagram,

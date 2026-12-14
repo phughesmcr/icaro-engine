@@ -38,7 +38,7 @@ import {
   sv,
   svs,
 } from "../../src/host/server_defs.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 await import("../support/server_calls.ts");
 
@@ -383,7 +383,7 @@ Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => 
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -391,7 +391,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -420,7 +420,7 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  serverContext.sv = sv;
+  serverState.sv = sv;
   svClearWorld(sv.world);
   return sv.edicts;
 }

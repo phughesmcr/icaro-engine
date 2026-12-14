@@ -21,7 +21,7 @@ import {
 import { svClearWorld, svLinkEdict } from "../../src/server/world.ts";
 import { svCheckBottom, svNewChaseDir } from "../../src/server/monster_move.ts";
 import { svClientThink } from "../../src/server/player.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { monsterMoveDeps } from "../../src/server/monster_move.ts";
 
@@ -82,7 +82,7 @@ function withLedgeWorld(below, fn) {
   world.v.movetype = MOVETYPE_PUSH;
   world.v.modelindex = 1;
 
-  const oldProgsSV = serverContext.sv;
+  const oldProgsSV = serverState.sv;
   const restore = SV_TestState({
     sv: {
       edicts: edicts,
@@ -97,7 +97,7 @@ function withLedgeWorld(below, fn) {
     user: { vCalcRoll: () => 0 },
   });
   try {
-    serverContext.sv = sv;
+    serverState.sv = sv;
     svClearWorld(sv.world);
 
     const other = edicts[2];
@@ -111,7 +111,7 @@ function withLedgeWorld(below, fn) {
     fn(edicts[1]);
   } finally {
     restore();
-    serverContext.sv = oldProgsSV;
+    serverState.sv = oldProgsSV;
     svClearWorld(sv.world);
   }
 }

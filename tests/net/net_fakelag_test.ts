@@ -21,9 +21,7 @@ const { SERVER_OK, URL_SAFE } = await import("../../src/platform/trust.ts");
 const { urlCfgParse } = await import(
   "../../src/platform/browser/url_config.ts"
 );
-const { serverContext } = await import(
-  "../../src/host/services.ts"
-);
+const { serverState } = await import("../support/server_state.ts");
 
 const FAKE_CVARS = [
   "net_fakelag",
@@ -105,9 +103,9 @@ function quietly(fn) {
 
 // input.ts loads the server state, with no client slots until hostInit:
 // netNewQSocket would refuse every connection
-if (serverContext.svs !== null) {
-  serverContext.svs.maxclients = 4;
-  serverContext.svs.maxclientslimit = 4;
+if (serverState.svs !== null) {
+  serverState.svs.maxclients = 4;
+  serverState.svs.maxclientslimit = 4;
 }
 sys.sysSetClockOverride(() => now);
 netMain.netSetBrowserTransports({

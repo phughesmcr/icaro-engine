@@ -44,7 +44,6 @@ import {
   showdrop,
   showpackets,
 } from "./diagnostics.ts";
-import { serverContext } from "../host/services.ts";
 import {
   localServer,
   localServerForward,
@@ -71,6 +70,7 @@ import {
 import { MAX_SERVER_CLIENTS } from "../sim/engine_defs.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { msgState } from "./msg_state.ts";
+import { netPort } from "./framing.ts";
 
 // Module-level state
 
@@ -617,7 +617,7 @@ function maxPlayersF() {
     return;
   }
 
-  const { sv, svs } = serverContext;
+  const { sv, svs } = netPort;
   if (sv === null || svs === null) return;
   if (cmdArgc() !== 2) {
     conPrintf('"maxplayers" is "' + svs.maxclients + '"\n');
@@ -1388,7 +1388,7 @@ export function netCheckNewConnections(): NetSocket | null {
 }
 
 function netHasFreeClientSlot(): boolean {
-  const svs = serverContext.svs;
+  const svs = netPort.svs;
   if (svs === null || svs.clients.length === 0) {
     return true;
   }
@@ -1607,7 +1607,7 @@ export function netSendToAll(data: SizeBufLike, blocktime: number): number {
   // needs.
   const state1 = new Array(MAX_SERVER_CLIENTS).fill(true);
   const state2 = new Array(MAX_SERVER_CLIENTS).fill(true);
-  const svs = serverContext.svs;
+  const svs = netPort.svs;
   // clients is empty until the server allocates its client slots
   if (svs === null || svs.clients.length === 0) return 0;
   const clients = svs.clients;
@@ -1711,8 +1711,8 @@ export function netInit(): void {
     netState.listening = true;
   }
 
-  netState.netNumSockets = serverContext.svs !== null ?
-    serverContext.svs.maxclientslimit :
+  netState.netNumSockets = netPort.svs !== null ?
+    netPort.svs.maxclientslimit :
     1;
   // non-dedicated, add one more for client
   netState.netNumSockets++;

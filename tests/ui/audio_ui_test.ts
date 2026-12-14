@@ -27,6 +27,8 @@ const { sv } = await import("../../src/host/server_defs.ts");
 const { hostTiming } = await import("../../src/host/host_state.ts");
 import { TC_BindClient, TC_Set } from "../support/client_bind.ts";
 
+await import("../support/server_calls.ts");
+
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();

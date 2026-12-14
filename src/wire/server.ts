@@ -11,6 +11,7 @@ import { hostCmdInstall } from "../server/host_cmd.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import {
+  svDebugServerHooks,
   svDropClient,
   svMainInstall,
   svReserveSignonSpace,
@@ -19,7 +20,6 @@ import { svUnlinkEdict } from "../server/world.ts";
 import { edictInstall } from "../vm/edict.ts";
 import { progsInstall } from "../vm/progs.ts";
 import { defaultModelCache } from "../sim/model/known.ts";
-import { svDebugServerHooks } from "../server/sv_main.ts";
 import { rSetDebugServerHooks } from "../platform/ports/scene_bind.ts";
 import { cbufAddText, cmdAddCommand } from "../console/cmd.ts";
 import { conPrintf as consolePrintf } from "../console/console.ts";
@@ -37,9 +37,7 @@ import {
   comSetUserFiles,
   comSetUserPaks,
 } from "../fs/game_files.ts";
-import type { GameModule } from "../game-api/game_module.ts";
-import { localServer } from "../host/local_server.ts";
-import { serverContext } from "../host/services.ts";
+import { localServer, localServerInstall } from "../host/local_server.ts";
 import { netDefaults, netInstall, type NetPort } from "../net/framing.ts";
 import {
   netLobbyVerifyError,
@@ -62,7 +60,7 @@ import {
   hostHiddenInstall,
 } from "../platform/ports/host_hidden_port.ts";
 import { msgWriteByte, msgWriteString } from "../net/msg_io.ts";
-import { svs } from "../host/server_defs.ts";
+import { sv, svs } from "../host/server_defs.ts";
 import {
   storageInstall,
   userdataDefaults,
@@ -77,6 +75,7 @@ import {
   hostShutdown,
   hostShutdownServer,
 } from "../server/host_frame.ts";
+import { bspExternalInstall } from "../sim/model/bsp_external.ts";
 
 /** The port members and drivers only a realm with a client provides. */
 export type ClientPorts =
@@ -115,7 +114,9 @@ export const noClientPorts: ClientPorts = {
  */
 export function wireServerCalls(): void {
   comSetHostError(hostError);
-  progsInstall({ hostError });
+  progsInstall({ sv, svs, hostError });
+  localServerInstall({ sv, svs });
+  bspExternalInstall({ sv });
   edictInstall({
     svUnlinkEdict,
     svReserveSignonSpace,
@@ -138,6 +139,8 @@ export function wireServerPorts(client: ClientPorts): void {
   rSetDebugServerHooks(svDebugServerHooks);
   wireServerCalls();
   netInstall({
+    sv,
+    svs,
     conPrintf,
     conDPrintf,
     szClear,
@@ -187,14 +190,4 @@ export function wireServerPorts(client: ClientPorts): void {
     gameDirHasLoose: comGameDirHasLoose,
   });
   audioDriverInstall(client.music);
-}
-
-/**
- * The whole wiring of a root that sets a server up without hostInit (the room
- * server, tools/bench, tools/room): the ports, and the game module, which
- * hostInit would otherwise give it.
- */
-export function wireServer(game: GameModule): void {
-  wireServerPorts(noClientPorts);
-  serverContext.game = game;
 }

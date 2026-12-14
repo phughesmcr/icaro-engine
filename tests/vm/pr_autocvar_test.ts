@@ -37,7 +37,7 @@ import {
   qcvm,
   svQcvm,
 } from "../../src/vm/progs_state.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -67,13 +67,13 @@ print.conSetPrintFunctions(() => {}, () => {});
 /** Loads a server progs for body, with four edicts, and puts back the rest */
 function withServerProgs(data, body) {
   const saved = {
-    sv: serverContext.sv,
+    sv: serverState.sv,
     crc: prProfile.headerCrc,
   };
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(data);
-    serverContext.sv = {
+    serverState.sv = {
       edicts: prAllocEdicts(4, ENTITYFIELDS),
       numEdicts: 4,
       maxEdicts: 4,
@@ -83,7 +83,7 @@ function withServerProgs(data, body) {
   } finally {
     prSwitchQCVM(null);
     prClearProgs(clQcvm);
-    serverContext.sv = saved.sv;
+    serverState.sv = saved.sv;
     prProfile.headerCrc = saved.crc;
   }
 }

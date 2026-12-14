@@ -3,7 +3,7 @@
 
 import { assert } from "../support/assert.ts";
 import { prExecuteProgram, prRunError } from "../../src/vm/exec.ts";
-import { serverContext } from "../../src/host/services.ts";
+import { serverState } from "../support/server_state.ts";
 import { prSetStatements, prSetStringsData } from "../../src/vm/progs.ts";
 import { prGlobalStruct, qcvm } from "../../src/vm/progs_state.ts";
 import {
@@ -73,6 +73,8 @@ import {
 import { prThreadsRun } from "../../src/vm/thread.ts";
 import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
+
+await import("../support/server_calls.ts");
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
@@ -343,7 +345,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldTrace = qcvm.prTrace;
   const oldXFunction = qcvm.prXfunction;
   const oldXStatement = qcvm.prXstatement;
-  const oldSV = serverContext.sv;
+  const oldSV = serverState.sv;
 
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
@@ -377,7 +379,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     ]);
     qcvm.prGlobalsFloat = globalsFloat;
     qcvm.prGlobalsInt = globalsInt;
-    serverContext.sv = server;
+    serverState.sv = server;
 
     prExecuteProgram(1);
     if (globalsInt[addressGlobal] !== 7) {
@@ -429,7 +431,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     qcvm.prTrace = oldTrace;
     qcvm.prXfunction = oldXFunction;
     qcvm.prXstatement = oldXStatement;
-    serverContext.sv = oldSV;
+    serverState.sv = oldSV;
   }
 });
 
@@ -444,7 +446,7 @@ function withProgs(p, body, options = {}) {
     functions: qcvm.prFunctions,
     statements: qcvm.prStatements,
     xstatement: qcvm.prXstatement,
-    sv: serverContext.sv,
+    sv: serverState.sv,
   };
   const printed = [];
   common.conSetPrintFunctions(
@@ -454,7 +456,7 @@ function withProgs(p, body, options = {}) {
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(p.build({ crc: CRC, ...options }));
-    serverContext.sv = { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
+    serverState.sv = { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
     body(printed);
   } finally {
     common.conSetPrintFunctions(null, null);
@@ -462,7 +464,7 @@ function withProgs(p, body, options = {}) {
     qcvm.prFunctions = saved.functions;
     prSetStatements(saved.statements);
     qcvm.prXstatement = saved.xstatement;
-    serverContext.sv = saved.sv;
+    serverState.sv = saved.sv;
   }
 }
 

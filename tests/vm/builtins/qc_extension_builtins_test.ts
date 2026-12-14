@@ -7,7 +7,7 @@
 import { assert, assertEqual } from "../../support/assert.ts";
 import * as cmd from "../../../src/console/cmd.ts";
 import * as cmd_state from "../../../src/console/cmd_state.ts";
-import { serverContext } from "../../../src/host/services.ts";
+import { serverState } from "../../support/server_state.ts";
 import * as print from "../../../src/console/print.ts";
 import * as sizebuf from "../../../src/net/sizebuf.ts";
 import {
@@ -60,6 +60,8 @@ import {
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { DDef } from "../../../src/vm/opcodes.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
+
+await import("../../support/server_calls.ts");
 
 const printed = [];
 const dprinted = [];
@@ -207,9 +209,9 @@ Deno.test("Conversion builtins: stof, stov, etos", () => {
       "1 2 0",
       "stov with two tokens",
     );
-    const oldSv = serverContext.sv;
+    const oldSv = serverState.sv;
     try {
-      serverContext.sv = {
+      serverState.sv = {
         edicts: [0, 1, 2, 3].map((index) => ({ index })),
         numEdicts: 4,
       };
@@ -218,7 +220,7 @@ Deno.test("Conversion builtins: stof, stov, etos", () => {
       qcvm.prBuiltins[65]();
       assertEqual(retS(), "entity 3", "etos");
     } finally {
-      serverContext.sv = oldSv;
+      serverState.sv = oldSv;
     }
   } finally {
     restore();
@@ -949,7 +951,7 @@ Deno.test("globalstat registers a stat that reads a global by name (#233)", () =
 
 Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target names and empties it (#82)", () => {
   const restore = setup();
-  const savedSV = serverContext.sv;
+  const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
   const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
@@ -967,7 +969,7 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     reliableDatagram: buf(),
     signon: buf(),
   };
-  serverContext.sv = sv;
+  serverState.sv = sv;
   server.svs.clients = clients;
   server.svs.maxclients = 3;
   const write = (...values) => {
@@ -1006,7 +1008,7 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     call(82, [0, 0, 0], 8); // MULTICAST_INIT
     assertEqual(bytes(sv.signon), "4", "the signon");
   } finally {
-    serverContext.sv = savedSV;
+    serverState.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
     restore();
@@ -1015,7 +1017,7 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
 
 Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's PVS sees (#82)", () => {
   const restore = setup();
-  const savedSV = serverContext.sv;
+  const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
   const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
@@ -1057,7 +1059,7 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
     datagram: buf(),
   });
   const clients = [at(5), at(-5), at(1)];
-  serverContext.sv = {
+  serverState.sv = {
     state: 1,
     worldmodel,
     datagram: buf(),
@@ -1073,7 +1075,7 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
     assertEqual(bytes(clients[0].datagram), "9", "a client in the leaf");
     assertEqual(clients[1].datagram.cursize, 0, "a client in the other leaf");
     assertEqual(bytes(clients[2].datagram), "9", "another in the leaf");
-    assertEqual(serverContext.sv.datagram.cursize, 0, "not for all");
+    assertEqual(serverState.sv.datagram.cursize, 0, "not for all");
 
     call(52, 4, 10);
     call(82, [-5, 0, 0], 5); // MULTICAST_PVS_R from leaf 2
@@ -1085,7 +1087,7 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
       "reliable, not in leaf 2 either",
     );
   } finally {
-    serverContext.sv = savedSV;
+    serverState.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
     restore();
@@ -1094,11 +1096,11 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
 
 Deno.test("clientcommand runs a client's command as that client, and refuses others (#440)", () => {
   const restore = setup();
-  const savedSV = serverContext.sv;
+  const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
   const client = { active: true, name: "Ranger" };
-  serverContext.sv = {
+  serverState.sv = {
     edicts: [{ index: 0 }, { index: 1 }, { index: 2 }],
     numEdicts: 3,
     maxEdicts: 3,
@@ -1141,7 +1143,7 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
     );
     assertEqual(ran.length, 0, "none of those ran");
   } finally {
-    serverContext.sv = savedSV;
+    serverState.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
     restore();
@@ -1629,14 +1631,14 @@ Deno.test("anglemod, randomvec, crossproduct and vectoangles with up", () => {
 
 Deno.test("setcolors sets a player's colours and team and tells the clients (#401)", () => {
   const restore = setup();
-  const savedSV = serverContext.sv;
+  const savedSV = serverState.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
   const client = { colors: 0 };
   const ed = { index: 1, v: { team: 0 } };
   const datagram = new sizebuf.SizeBuf();
   sizebuf.szAlloc(datagram, 64);
-  serverContext.sv = {
+  serverState.sv = {
     edicts: [{ index: 0, v: {} }, ed],
     numEdicts: 2,
     maxEdicts: 2,
@@ -1659,7 +1661,7 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
     call(401, { int: 0 }, 1);
     assertEqual(printed.join(""), "tried to setcolor a non-client\n", "world");
   } finally {
-    serverContext.sv = savedSV;
+    serverState.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
     restore();

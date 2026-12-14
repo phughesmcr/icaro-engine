@@ -78,6 +78,7 @@ import {
   type PrIndex,
   prSwitchQCVM,
   qcvm,
+  serverSkill,
   svQcvm,
 } from "./progs_state.ts";
 import { pr_brokenfloatconvert, pr_checkextension } from "./pr_builtins.ts";
@@ -101,8 +102,8 @@ import {
   SPAWNFLAG_NOT_HARD,
   SPAWNFLAG_NOT_MEDIUM,
 } from "../host/server_defs.ts";
-import { serverContext, svServer, svServerStatic } from "../host/services.ts";
 import { localServerCommand } from "../host/local_server.ts";
+import { svServer, svServerStatic } from "./progs.ts";
 
 /** What loading and freeing edicts calls up into the server. */
 export interface EdictDeps {
@@ -760,7 +761,7 @@ export function edParseEdict(
 export function edLoadFromFile(data: string | null): void {
   let ent: Edict | null = null;
   let inhibit = 0;
-  const currentSkill = serverContext.currentSkill;
+  const currentSkill = serverSkill.current;
   prGlobalStruct().time = svServer().time;
 
   if (data === null || data === undefined) {

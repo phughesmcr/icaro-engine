@@ -22,7 +22,8 @@ interface SizeBufOptions {
   onHostError?: (msg: string) => never;
 }
 
-// hostError lives in host.ts, which installs it via comSetHostError.
+// The wiring installs the host's hostError via comSetHostError
+// (src/wire/server.ts).
 const szHooks: { hostError: ((msg: string) => never) | null } = {
   hostError: null,
 };
@@ -39,7 +40,7 @@ export function comSetHostError(fn: ((msg: string) => never) | null): void {
 
 /**
  * Raises a non-fatal `hostError` via the registered hook, or throws a
- * `HostError` if `host.ts` has not been loaded (unit tests).
+ * `HostError` if nothing has installed one (unit tests).
  */
 export function comHostError(msg: string): never {
   if (szHooks.hostError !== null) {

@@ -30,7 +30,12 @@ and the headless host), and the room server's `-condebug` log by
 loaders and `r_showbboxes` its view of the server, and fills the records
 (`progsDeps`, `edictDeps` and the like, each owned by the module that reads it)
 for the calls the VM and server modules make up into the host and the
-builtins. `wireClient` registers
+builtins. The same records hold the server's `sv` and `svs` for the code that
+may not import `host/server_defs.ts` or must stay stubbable: `progsDeps` (the
+VM and the builtins, through `svServer`), `netPort`, `localServerDeps` and
+`bspExternalDeps`. Tests write all of them through
+`tests/support/server_state.ts`. The server's game is `svInit`'s argument, and
+the current skill is `serverSkill` (`src/vm/progs_state.ts`). `wireClient` registers
 the client program's context-restored hook. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless

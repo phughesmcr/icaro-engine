@@ -15,17 +15,26 @@ import { OFS_RETURN } from "./opcodes.ts";
 import type { DStatement } from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import { EntVars } from "./progdefs.ts";
-import { svServer } from "../host/services.ts";
 import { comHostError } from "../net/sizebuf.ts";
 import { EdictFieldAccessor, type EdictTable, qcvm } from "./progs_state.ts";
+import type { Server, ServerStatic } from "../host/server_defs.ts";
 
 /** hostError lives in host_frame.ts, above the VM and the server modules. */
 export interface ProgsDeps {
+  /**
+   * The local server (server_defs.ts), or null until the wiring gives it. The
+   * VM and the builtins read it through svServer.
+   */
+  sv: Server | null;
+  /** persistent server info, or null: read through svServerStatic */
+  svs: ServerStatic | null;
   /** host.c: shuts down the server and client and unwinds to Host_Frame */
   hostError(error: string, ...args: unknown[]): never;
 }
 
 export const progsDeps: ProgsDeps = {
+  sv: null,
+  svs: null,
   // comHostError calls the hook the wiring gives it, and otherwise throws a
   // HostError (unit tests)
   hostError(error: string, ...args: unknown[]): never {
@@ -38,6 +47,22 @@ export const progsDeps: ProgsDeps = {
 /** Fills progsDeps; the wiring calls it (src/wire/server.ts). */
 export function progsInstall(deps: ProgsDeps): void {
   Object.assign(progsDeps, deps);
+}
+
+/** progsDeps.sv, for code that runs only once the wiring has given it */
+export function svServer(): Server {
+  const sv = progsDeps.sv;
+  if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
+  return sv;
+}
+
+/** progsDeps.svs, for code that runs only once the wiring has given it */
+export function svServerStatic(): ServerStatic {
+  const svs = progsDeps.svs;
+  if (svs === null) {
+    throw new Error("SV_ServerStatic: server.ts has not loaded");
+  }
+  return svs;
 }
 
 /**
@@ -449,7 +474,7 @@ export function prStrcmpOfs(a: number, b: number): number {
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
  * The server's are server_defs.ts's Server, which core reaches through
- * serverContext (services.ts).
+ * progsDeps.
  */
 export function prEdictTable(): EdictTable {
   const table = qcvm.edictTable;

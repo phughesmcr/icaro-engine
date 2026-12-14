@@ -22,6 +22,8 @@ import {
   TC_SetState,
   TC_StateTest,
 } from "../../support/client_bind.ts";
+
+await import("../../support/server_calls.ts");
 const server = await import("../../../src/host/server_defs.ts");
 
 cmd.cbufInit();
