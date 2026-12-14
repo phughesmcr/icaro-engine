@@ -1159,3 +1159,58 @@ Deno.test("SV_RunClients drops a client whose connection fails through playerDep
     throw new Error(`expected one SV_DropClient(false), got ${dropped}`);
   }
 });
+
+/**
+ * Stage 5 PR 6's exact match: the server's moves (svReadClientMove) and the
+ * client's prediction of them (cl_nqpmove 0, the QW arm the driver shares)
+ * leave the same float origin after every move, from the same start
+ */
+async function exactMatch(address, msec) {
+  const client = await import("../../src/client/predict/prediction.ts");
+  const { cl } = await import("../../src/client/session.ts");
+  await onStartMap(address, (sc, queue, m) => {
+    const ent = sc.edict;
+    const oldWorld = cl.worldmodel;
+    const oldNQ = client.cl_nqpmove.value;
+    const frametime = hostTiming.hostFrametime;
+    try {
+      cl.worldmodel = m.sv.worldmodel;
+      client.cl_nqpmove.value = 0;
+      hostTiming.hostFrametime = msec * 0.001;
+      let from = new client.PlayerState();
+      from.origin.set(ent.v.origin);
+      from.velocity.set(ent.v.velocity);
+      from.onground = (ent.v.flags & FL_ONGROUND) !== 0;
+      from.waterlevel = -1;
+      const moves = Math.ceil(1200 / msec);
+      for (let i = 0; i < moves; i++) {
+        const t = i * msec;
+        // walk, hold jump from 300 to 500 ms, jump again at 800
+        const buttons = (t >= 300 && t < 500) || (t >= 800 && t < 900) ? 2 : 0;
+        queue.push(move({ sequence: i + 1, msec, forwardmove: 400, buttons }));
+        m.svRunClients();
+        const cmd = runMove(msec);
+        cmd.buttons = buttons;
+        const to = new client.PlayerState();
+        client.clRunPlayerPhysics(from, to, cmd, 3, false);
+        from = to;
+        const sv = Array.from(ent.v.origin).join();
+        const pred = Array.from(to.origin).join();
+        assert(
+          sv === pred,
+          `${msec} ms move ${i}: server ${sv}, client ${pred}`,
+        );
+      }
+    } finally {
+      cl.worldmodel = oldWorld;
+      client.cl_nqpmove.value = oldNQ;
+      hostTiming.hostFrametime = frametime;
+    }
+  });
+}
+
+for (const msec of [14, 60, 120]) {
+  Deno.test(`the server's moves and the client's prediction match exactly at ${msec} ms`, async () => {
+    await exactMatch(`exact${msec}`, msec);
+  });
+}
