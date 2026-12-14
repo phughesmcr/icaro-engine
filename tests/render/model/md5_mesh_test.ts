@@ -1049,7 +1049,8 @@ Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () 
     gl_mesh.glDrawAliasShadow(
       buildEntity(mod),
       hdr,
-      new LerpData(),
+      newInstanceTable(1),
+      0,
       [0, 0, -24],
       [0.5, 0.5, 0.5],
     ),
