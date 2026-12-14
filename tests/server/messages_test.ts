@@ -564,6 +564,19 @@ Deno.test("GameMessages passes over a full unreliable buffer, but not a reliable
       true,
       "a reliable one is written",
     );
+    fill(fake.reliableDatagram, 1);
+    writeOne();
+    svGameMessages.send(MULTICAST_ALL_R, at, null);
+    assertEqual(fake.reliableDatagram.overflowed, true, "and the server's");
+
+    fill(clients[0].datagram, 1);
+    fill(clients[2].datagram, 1);
+    writeOne();
+    assertEqual(
+      svGameMessages.send(MULTICAST_PVS_U, at, null),
+      false,
+      "PVS_U with every datagram full",
+    );
   });
 });
 
