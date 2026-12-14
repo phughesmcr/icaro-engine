@@ -190,8 +190,8 @@ one of them out and zero it. So `prAllocEdicts` puts the world and `handles` on
 the array beside the block, takes `reserved` (1, or `maxclients + 1` from map
 spawn) and calls `createAt` for those slots, so map spawn and the CSQC load
 start in step. `edSyncSlots` calls `createAt` for every slot below `numEdicts`
-that is neither free nor live, for a test that sets `numEdicts` itself; it and
-`edAlloc` throw on a table with no world rather than fall back to a scan.
+that is neither free nor live, for a test that sets `numEdicts` itself.
+`edAlloc` throws on a table with no world rather than fall back to a scan.
 `onCreate` zeroes the row, so it runs before any field is written. PR 2 found
 six such tests: four pass `reserved` (two also call `edSyncSlots`), and the
 CSQC layout test accepts its program with `prAllocClientEdicts`, as
