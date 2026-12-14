@@ -494,7 +494,9 @@ function tsPrintEdict() {
 
 function framesUntil(seconds) {
   const end = sv.time + seconds;
-  while (sv.time < end) headlessFrame();
+  // bounded, since a Host_Error stops the server's clock
+  for (let i = 0; i < seconds * 200 && sv.time < end; i++) headlessFrame();
+  assert(sv.time >= end, "the server ran to " + end + ", not " + sv.time);
 }
 
 Deno.test("icaro: trigger_ts_print spawns, prints to a client that walks into it, and rearms after 2 s", async () => {
@@ -578,15 +580,18 @@ Deno.test("icaro: a QuakeC think or touch word wins over a TypeScript one, and s
     headlessFrame();
     assertEqual(e.v.solid, SOLID_NOT, "touched, so it rests");
 
-    // the rearm is TypeScript's; a QuakeC think word runs instead
+    // the rearm is TypeScript's; a QuakeC think word runs instead. The
+    // player stands in it, so a rearm would print again at once.
     e.v.think = SUB_Null;
+    prints.length = 0;
     framesUntil(2.1);
-    assertEqual(e.v.solid, SOLID_NOT, "QuakeC's think ran, not the rearm");
+    assertEqual(prints.length, 0, "QuakeC's think ran, not the rearm");
+    assertEqual(e.v.solid, SOLID_NOT, "still resting");
     svEntityGame.setThink(tsHandle(e), e.tsThink);
     assertEqual(e.v.think, 0, "setThink clears the word");
     svEntityGame.setNextThink(tsHandle(e), sv.time);
     headlessFrame();
-    assertEqual(e.v.solid, SOLID_TRIGGER, "the rearm ran");
+    assert(prints.length === 1 || e.v.solid === SOLID_TRIGGER, "the rearm ran");
 
     // the trigger is armed and the player stands in it
     prints.length = 0;
