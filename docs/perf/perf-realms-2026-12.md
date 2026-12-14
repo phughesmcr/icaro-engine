@@ -28,14 +28,18 @@ for the next `tick`. The cause is not established ([below](#uncapped-vsync-and-t
   against 34 ms (median) at 60 Hz, on the phone and the desktop alike.
 - **Frame time:** the same on both paths. Main-thread task time is 0.2 to 0.6 ms
   lower with the Worker on the phone.
-- **Memory:** the Worker costs its own heap, about 29 MB on `lq_e1m1` and 15 MB
-  on `lqdm4`, plus about 50 MB of backing stores (array buffers outside the heap) on
-  `lq_e1m1`; the page's heap
-  falls by about 4 MB. The page alone stays under the 70 MB JS heap budget with
-  the Worker (66.4 MB) and is just over it in thread (70.5 MB).
+- **Memory:** the Worker path costs more in total. On `lq_e1m1` the Worker's
+  own heap is about 29 MB and the page's falls by about 4 MB, so the JS heap
+  is about 96 MB (66.4 + 29.2) against 70.5 MB in thread; with backing stores
+  (array buffers outside the heap: the Worker's 50 MB, the page's about 3 MB
+  less) the Worker path holds about 70 MB more. On `lqdm4` the difference is
+  about 50 MB (heap 59 against 48 MB). The page's heap alone stays under the
+  proposed 70 MB JS heap target with the Worker (66.4 MB); the page and the
+  Worker together don't.
 - **Autosave:** a hide saves on both paths. Closing the tab saves only in
-  thread; the Worker's close autosave never landed (0 of 58 on the phone and
-  the desktop).
+  thread: no Worker close wrote the autosave (0 of 58), so a page closed
+  outright keeps the last periodic or hidden autosave, the deviation
+  [server-worker](../design/server-worker.md#save-and-load) already documents.
 - **Not measured: low-end phones.** The phone is a flagship (Galaxy S25 Ultra).
   Low-end memory and latency remain unmeasured, and so does a single core.
 
@@ -278,9 +282,10 @@ Worker's tail is different there.
   established. The other spin rows are within noise.
 - **Combat:** not meaningful uncapped. Combat sets `host_framerate` to one tic
   a frame, so at about 1,000 frames a second game time runs many times faster
-  than real time, the in-thread server ticks every frame and the Worker, with
-  one tick in flight, falls behind (120 to 333 late ticks of about 3,600).
-  The thread's own p95 swung by 174 ms between rounds.
+  than real time. The likely result, not checked further: the in-thread server
+  ticks every frame while the Worker, with one tick in flight, falls behind
+  (120 to 333 late ticks of about 3,600). The thread's own p95 swung by 174 ms
+  between rounds.
 - **Frame time:** the same on both paths except WebGPU combat (p95 3.7 against
   2.8 ms, outside the 0.8 ms spread), the same mismatch.
 
@@ -305,18 +310,24 @@ both.
   backing stores (50 and 42 MB) are close to the design's estimate of a second
   copy at about 60 MB plus paks ([server-worker](../design/server-worker.md#build)).
   The page saves about 4 MB of heap and about 3 MB of backing stores (2 to
-  8 MB) with the Worker; the page's own backing stores are about 100 to 150 MB. GPU memory and RSS aren't reported, so the whole cost of the Worker
-  on a low-memory phone is not known from these runs.
+  8 MB) with the Worker, so the net cost is about 70 MB on `lq_e1m1` and
+  50 MB on `lqdm4`; the page's own backing stores are about 100 to 150 MB.
+  GPU memory and RSS aren't reported, so the whole cost of the Worker on a
+  low-memory phone is not known from these runs.
 - **Hide autosave:** lands on both paths, every time (58 of 58 runs a path,
   the phone and the desktop together). In thread the save is written inside
   the event (2 to 41 ms); with the Worker the page spends 1 to 3.5 ms in the
   event and the save lands 2 to 48 ms after it.
 - **Close autosave:** in thread the save runs inside `pagehide`, so it lands
   (58 of 58). With the Worker the page asks and the Worker answers later, and
-  the page is gone first: neither key was written in any of 58 closes. A hide
-  that leaves the page alive (switching apps) saves on both paths; a tab or
-  browser closed outright saves only in thread. Stage 4 removes the in-thread
-  path, so PR 11 inherits this loss unless the save on `pagehide` changes.
+  the page is gone first: neither key was written in any of 58 closes (the
+  harness removes both keys before each probe), and the run after merging
+  `dev` with #1187 still shows it. In play, an earlier hide or periodic
+  autosave remains, so a tab or browser closed outright keeps that older one
+  rather than losing the autosave; a hide that leaves the page alive
+  (switching apps) saves on both paths. This is the documented deviation
+  ([server-worker](../design/server-worker.md#save-and-load)), and stage 4
+  keeps it.
 
 ## Caveats
 
