@@ -2,7 +2,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertNear } from "../support/assert.ts";
-import { openSocket } from "../support/net_sockets.ts";
 import { Client, svUser } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
@@ -26,33 +25,19 @@ import {
 } from "../../src/server/state.ts";
 import { CLIENT_OK } from "../../src/platform/trust.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
-import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
+import { szClear } from "../../src/net/sizebuf.ts";
 import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
-import { srcCommand } from "../../src/console/cmd_state.ts";
 import {
   clc_move,
   clc_nop,
   clc_stringcmd,
-  svc_stufftext,
 } from "../../src/games/shared/protocol.ts";
-import { svWriteMovevars } from "../../src/server/signon.ts";
 import {
-  NQFIX_CREASE_VELOCITY,
-  NQFIX_ENTITY_GROUND,
-  NQFIX_MAXVELOCITY_LENGTH,
-} from "../../src/sim/phys_cvars.ts";
-import {
-  pm_bunnyspeedcap,
-  sv_gameplayfix_creasevelocity,
-  sv_gameplayfix_entityground,
-  sv_gameplayfix_maxvelocitylength,
-} from "../../src/server/physics.ts";
-import { playerMove, PM_MOVETYPE_NOCLIP } from "../../src/sim/pmove/pmove.ts";
-import {
-  clInitPrediction,
-  movevars,
-  pmove,
-} from "../../src/client/predict/prediction.ts";
+  createMovevars,
+  createPlayerMove,
+  playerMove,
+  PM_MOVETYPE_NOCLIP,
+} from "../../src/sim/pmove/pmove.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 
@@ -172,6 +157,11 @@ function serverFrame(ent, viewangles, move, dt) {
 }
 
 // Client side: the same PlayerMove that CL_PredictUsercmd runs, in NetQuake mode
+// The client side: sim's player move, as prediction.ts runs it, with the
+// movevars the server's _movevars would give it
+const pmove = createPlayerMove();
+const movevars = createMovevars();
+
 function clientFrame(origin, velocity, viewangles, move, dt) {
   pmove.origin.set(origin);
   pmove.velocity.set(velocity);
@@ -270,62 +260,6 @@ Deno.test("sv_altnoclip 0: noclip keeps id's SV_AirMove (pitch ignored, upmove n
     assertNear(ent.v.velocity[0], 200 * Math.cos(pitch), 0.01, "velocity x");
     assertNear(ent.v.velocity[2], 100, 0.01, "velocity z");
   });
-});
-
-function stufftextOf(msg) {
-  assert(
-    msg.cursize > 0 && msg.data[0] === svc_stufftext,
-    "expected a stufftext",
-  );
-  return new TextDecoder().decode(msg.data.subarray(1, msg.cursize - 1));
-}
-
-let initialised = false;
-
-function initPrediction() {
-  if (initialised) {
-    return;
-  }
-  initialised = true;
-  try {
-    clInitPrediction();
-  } catch (e) {
-    // cvar / command registration may already have happened in this isolate
-    void e;
-  }
-}
-
-Deno.test("the client takes sv_altnoclip from _movevars, and an older server's leaves it alone", () => {
-  initPrediction();
-  const oldCvar = sv_altnoclip.value;
-  const oldMovevar = movevars.altnoclip;
-  try {
-    const msg = new SizeBuf();
-    msg.data = new Uint8Array(256);
-    msg.maxsize = 256;
-
-    // signon_test.ts checks the server writes it as argument 13
-    sv_altnoclip.value = 1;
-    movevars.altnoclip = 0;
-    svWriteMovevars(msg);
-    const text = stufftextOf(msg);
-    const args = text.trim().split(" ");
-    cmdExecuteString(text, srcCommand);
-    assert(movevars.altnoclip === 1, `client altnoclip ${movevars.altnoclip}`);
-
-    // a 13-argument _movevars from an older server leaves it alone
-    cmdExecuteString(args.slice(0, 13).join(" "), srcCommand);
-    assert(movevars.altnoclip === 1, "short _movevars changed altnoclip");
-
-    szClear(msg);
-    sv_altnoclip.value = 0;
-    svWriteMovevars(msg);
-    cmdExecuteString(stufftextOf(msg), srcCommand);
-    assert(movevars.altnoclip === 0, `client altnoclip ${movevars.altnoclip}`);
-  } finally {
-    sv_altnoclip.value = oldCvar;
-    movevars.altnoclip = oldMovevar;
-  }
 });
 
 // Fuzzed client messages (S10): svRunClients on a server running the base's
@@ -563,77 +497,19 @@ Deno.test("one read takes at most 10 reliable messages", async () => {
 let _startMap = null;
 
 /**
- * The base's start map on a headless host, with client 0 on a fake driver
- * that hands it the messages queued: connect() connects it, spawned, and
- * restore() puts back the driver and its loopback connection
+ * The base's start map in a server-only realm, with client 0 a peer
+ * (support/net_driver.ts serverPeer) whose messages are queued
  */
 async function startMapClient(address) {
   if (_startMap === null) {
     _startMap = (async () => {
-      const { TD_WithBasePak } = await import("../support/test_data.ts");
-      const { headlessInit, headlessMap } = await import(
-        "../../apps/headless/host.ts"
-      );
-      const { contentGame } = await import(
-        "../../src/games/client_registry.ts"
-      );
-      await TD_WithBasePak((pak) =>
-        headlessInit(contentGame, { pak, menuPorts: null })
-      );
-      await headlessMap("start");
+      const { serverRealm } = await import("../support/server_realm.ts");
+      await serverRealm({ map: "start" });
     })();
   }
   await _startMap;
-
-  const net = await import("../../src/net/socket.ts");
-  const net_framing_ns = await import(
-    "../../src/net/framing.ts"
-  );
-  const common = await import("../../src/net/sizebuf.ts");
-  const { svs } = await import("../../src/server/state.ts");
-  const { svConnectClient } = await import("../../src/server/signon.ts");
-  const { netState } = await import("../../src/net/globals.ts");
-
-  const queue = [];
-  const driver = net.MAX_NET_DRIVERS - 1;
-  const savedDriver = net.netDrivers[driver];
-  net.netDrivers[driver] = {
-    initialized: true,
-    qGetMessage() {
-      if (queue.length === 0) return 0;
-      const bytes = queue.shift();
-      szClear(net_framing_ns.netMessage);
-      common.szWrite(net_framing_ns.netMessage, bytes, bytes.length);
-      return bytes[0] === clc_move ? 2 : 1;
-    },
-    qSendMessage: () => 1,
-    sendUnreliableMessage: () => 1,
-    canSendMessage: () => true,
-    close() {},
-  };
-
-  const client = svs.clients[0];
-  const loopback = client.netconnection;
-  return {
-    queue,
-    client,
-    connect() {
-      // svDropClient closes it
-      const sock = openSocket({
-        driver,
-        address,
-        lastMessageTime: Infinity, // never times out
-      });
-      netState.netActiveConnections++;
-      client.netconnection = sock;
-      svConnectClient(0);
-      client.spawned = true;
-    },
-    restore() {
-      net.netDrivers[driver] = savedDriver;
-      client.netconnection = loopback;
-    },
-  };
+  const { serverPeer } = await import("../support/net_driver.ts");
+  return await serverPeer(address);
 }
 
 Deno.test("fuzzed client messages never throw, and a bad client is dropped", async () => {
@@ -1222,60 +1098,6 @@ Deno.test("a late move of the level before doesn't hold back the new level's", a
     assert(client.moveSequence === 0, `sequence ${client.moveSequence}`);
     assert(client.edict.v.velocity[0] !== 0, "the move did not run");
   });
-});
-
-Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from _movevars arguments 14 and 15, and a _movevars without it clears it", () => {
-  initPrediction();
-  const cvars = [
-    [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
-    [sv_gameplayfix_entityground, NQFIX_ENTITY_GROUND],
-    [sv_gameplayfix_creasevelocity, NQFIX_CREASE_VELOCITY],
-  ];
-  const oldCvars = cvars.map(([cvar]) => cvar.value);
-  const oldMask = movevars.gameplayfix;
-  const oldCap = [pm_bunnyspeedcap.value, movevars.bunnyspeedcap];
-  const send = () => {
-    const msg = new SizeBuf();
-    msg.data = new Uint8Array(256);
-    msg.maxsize = 256;
-    svWriteMovevars(msg);
-    const text = stufftextOf(msg);
-    cmdExecuteString(text, srcCommand);
-    return text.trim().split(" ");
-  };
-  try {
-    cvars.forEach(([cvar]) => cvar.value = 0);
-    movevars.gameplayfix = 7;
-    movevars.bunnyspeedcap = 3;
-    assert(send().length === 14, "all at default: no 14th argument");
-    assert(movevars.gameplayfix === 0, "all at default");
-
-    for (const [cvar, bit] of cvars) {
-      cvar.value = 1;
-      const args = send();
-      assert(args[14] === String(bit), cvar.name + " sent");
-      assert(movevars.gameplayfix === bit, cvar.name + " read");
-      cvar.value = 0;
-    }
-
-    cvars.forEach(([cvar]) => cvar.value = 1);
-    send();
-    assert(movevars.gameplayfix === 7, "all on");
-
-    cvars.forEach(([cvar]) => cvar.value = 0);
-    pm_bunnyspeedcap.value = 1.5;
-    const args = send();
-    assert(args.length === 16, "pm_bunnyspeedcap alone sends both");
-    assert(args[14] === "0" && args[15] === "1.5", args.slice(14).join());
-    assert(movevars.bunnyspeedcap === 1.5, "client read");
-    pm_bunnyspeedcap.value = 0;
-    send();
-    assert(movevars.bunnyspeedcap === 0, "cleared");
-  } finally {
-    cvars.forEach(([cvar], i) => cvar.value = oldCvars[i]);
-    movevars.gameplayfix = oldMask;
-    [pm_bunnyspeedcap.value, movevars.bunnyspeedcap] = oldCap;
-  }
 });
 
 Deno.test("svRequestCsprogs: only the program the server spawned with is sent, and once at a time", async () => {

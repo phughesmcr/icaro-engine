@@ -128,6 +128,8 @@ export function createQuakeLightmapMaterial(
 export interface WorldSurfaceData {
   leaves: MLeaf[];
   surf: MSurface;
+  /** The surface's index in the world model. */
+  surface: number;
   /**
    * Where the surface sorts in a batch: its first leaf, then its index in the
    * model. Surfaces of one leaf, which the PVS shows together, sit together.
@@ -306,13 +308,12 @@ function rAddWorldInstance(
   surfData: WorldSurfaceData,
   t: BatchTexture,
 ): void {
-  // Store instance with ALL its leaves for visibility updates
-  // Surface is visible if ANY of its leaves is visible
+  // surfaceVisible[surface] shows it (frontend/world_vis.ts)
   instanceVisInfo.push({
     batch: batchedMesh,
     batchIndex: worldBatchedMeshes.length,
     instanceId: instanceId,
-    leaves: surfData.leaves,
+    surface: surfData.surface,
   });
 
   if (surfData.mirrorGeom != null) {
@@ -556,6 +557,7 @@ export function rCollectWorldBatchGroups(
     group.surfaceData.push({
       leaves: leaves,
       surf: surf,
+      surface: k,
       order: rSurfaceOrder(leaves, k),
       mirrorGeom: isMirrorTexture ?
         drawGLPoly(surf.polys, rSurfacePlaneNormal(surf, _surfNormal)) :
@@ -749,12 +751,12 @@ export function rUpdateWorldTextureAnimations(): void {
 }
 
 /** rUpdateWorldVisibility's pass over this map's batches. */
-export function rUpdateWorldBatchVisibility(visframecount: number): void {
+export function rUpdateWorldBatchVisibility(surfaceVisible: Uint8Array): void {
   rSetWorldBatchVisibility(
     instanceVisInfo,
     worldBatchedMeshes,
     _worldBatchVisibleCount,
-    visframecount,
+    surfaceVisible,
   );
 }
 
@@ -762,8 +764,9 @@ export function rUpdateWorldBatchVisibility(visframecount: number): void {
  * The body of R_UpdateWorldVisibility, which has no C counterpart: GLQuake walks
  * the BSP and draws only the surfaces it reaches, so it has nothing to hide.
  *
- * Sets each world instance visible when any of its leaves has visframe ===
- * visframecount, then hides every batch with no visible instance. Three.js
+ * Sets each world instance visible when the front-end's surfaceVisible shows
+ * its surface (a leaf of the PVS holds it), then hides every batch with no
+ * visible instance. Three.js
  * still binds the program, uniforms and textures for a visible BatchedMesh
  * whose instances are all hidden; on big maps most batches are empty, and
  * that cost several milliseconds a frame. counts holds one slot per batch.
@@ -772,22 +775,13 @@ export function rSetWorldBatchVisibility(
   visInfo: WorldInstanceVis[],
   batches: THREE.BatchedMesh[],
   counts: Uint32Array,
-  visframecount: number,
+  surfaceVisible: Uint8Array,
 ): void {
   counts.fill(0);
 
   for (let i = 0; i < visInfo.length; i++) {
     const info = visInfo[i];
-    const leaves = info.leaves;
-
-    // Surface is visible if ANY of its leaves is visible
-    let visible = false;
-    for (let j = 0; j < leaves.length; j++) {
-      if (leaves[j].visframe === visframecount) {
-        visible = true;
-        break;
-      }
-    }
+    const visible = surfaceVisible[info.surface] !== 0;
 
     info.batch.setVisibleAt(info.instanceId, visible);
     if (visible) counts[info.batchIndex]++;

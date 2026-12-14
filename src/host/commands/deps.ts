@@ -42,7 +42,9 @@ type ServerCmd = (ctx: CmdExecutionContext) => void;
  * two can move to their realms. A server half takes only what its page half
  * passes on (a client's command, or the console's where the page half says
  * so) and leaves the checks its page half has made: it isn't a command to
- * register as it is.
+ * register as it is. A realm without the page registrar registers the
+ * server's checked handlers of these names instead
+ * (server/commands/register.ts svInitClientCommands).
  */
 export interface HostServerCmds {
   /** whether the server in this thread is running */
@@ -53,8 +55,8 @@ export interface HostServerCmds {
   rate: ServerCmd;
   color: ServerCmd;
   ping: ServerCmd;
-  /** consoleName is who the console kicks as */
-  kick(ctx: CmdExecutionContext, consoleName: string): void;
+  /** consoleName is who the console kicks as, null with no client here */
+  kick(ctx: CmdExecutionContext, consoleName: string | null): void;
   kill: ServerCmd;
   god: ServerCmd;
   notarget: ServerCmd;

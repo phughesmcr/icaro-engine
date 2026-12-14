@@ -30,7 +30,7 @@ import {
   rMarkLights,
 } from "./dynamic_light.ts";
 import { rRefdef } from "./frontend/refdef.ts";
-import { rCullBox } from "./frustum.ts";
+import { rCullBox } from "./frontend/view_frustum.ts";
 import {
   GLPoly,
   type Model,

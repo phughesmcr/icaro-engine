@@ -17,9 +17,19 @@ export interface ParticlePools {
  * its draw. Scripted particles and decals are not in the port: the backend
  * reads them from fx/.
  */
+/**
+ * The world's visibility: the front-end marks the PVS and writes it here
+ * when it changes. Sized at map load by the backend.
+ */
+export interface WorldVisibility {
+  /** One byte per surface of the world model: 1 when the PVS shows it. */
+  readonly surfaceVisible: Uint8Array;
+}
+
 export interface SceneTables {
   /** Filled by fx.step at the frame's first screen view. */
   readonly particles: ParticlePools;
+  readonly world: WorldVisibility;
 }
 
 // A texture handle is a non-negative integer; -1 is none. The backend never
@@ -48,8 +58,10 @@ export interface PalettedDesc {
 }
 
 /**
- * Textures by handle (stage 6 PR 2a). Creating and disposing may allocate;
- * drawing doesn't. Meshes, the world and the sky come in later PRs.
+ * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
+ * may allocate; drawing doesn't. The uploader's alias hooks still give a
+ * model its mesh (AliasHdr.mesh); createAliasMesh, the world and the sky come
+ * in later PRs.
  */
 export interface SceneResources {
   createTexture(desc: TextureDesc): number;
@@ -68,10 +80,20 @@ export interface SceneResources {
   /** Replaces an alias skin from an external image. */
   loadExternalSkin(handle: number, name: string): void;
   disposeTexture(handle: number): void;
+  /** Frees an alias mesh; its handle then names nothing. */
+  disposeMesh(handle: number): void;
 }
 
 export interface Scene {
   readonly resources: SceneResources;
   /** Allocated by the backend. */
   readonly tables: SceneTables;
+  /**
+   * WebXR: writes this frame's eye frusta and the head origin they give,
+   * once the backend has posed the rig. frusta: per eye, 4 planes of normal
+   * x, y, z and dist, in world units (32 floats for 2 eyes). origin: 3
+   * floats, kept when there is no head yet. Returns the eye count: -1
+   * outside XR, 0 in XR before the first pose.
+   */
+  readHeadPose(origin: Float32Array, frusta: Float32Array): number;
 }

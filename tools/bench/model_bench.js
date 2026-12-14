@@ -28,6 +28,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 const { md5SkinPose } = await import("../../src/render/model/md5_mesh.ts");
+const { rMesh } = await import("../../src/render/mesh_handles.ts");
 // Renderer.init registers the model uploader (docs/design/engine-interfaces.md 2.2)
 const { glModelUploader } = await import(
   "../../src/render/model_upload.ts"
@@ -78,8 +79,11 @@ function hashModel(h, mod) {
 
 function hashHdr(h, hdr) {
   if (hdr === null || hdr === undefined) return h;
-  for (const c of hdr._cullCenter ?? []) h = hashNum(h, c);
-  h = hashNum(h, hdr._cullRadius ?? -1);
+  // the cull sphere, on the header's mesh (mesh_handles.ts)
+  const mesh = rMesh(hdr.mesh ?? -1);
+  const culled = mesh !== null && mesh.cullRadius >= 0;
+  if (culled) { for (const c of mesh.cullCenter) h = hashNum(h, c); }
+  h = hashNum(h, culled ? mesh.cullRadius : -1);
   h = hashNum(h, hdr.numposes ?? -1);
   h = hashNum(h, hdr.posevertsCount ?? -1);
   if (hdr.md5 !== undefined && hdr.md5 !== null) {

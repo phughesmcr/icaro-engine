@@ -27,7 +27,22 @@ import {
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
+  svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
+import { SizeBuf, szClear } from "../../../src/net/sizebuf.ts";
+import { svWriteMovevars } from "../../../src/server/signon.ts";
+import { sv_altnoclip } from "../../../src/server/player.ts";
+import {
+  NQFIX_CREASE_VELOCITY,
+  NQFIX_ENTITY_GROUND,
+  NQFIX_MAXVELOCITY_LENGTH,
+} from "../../../src/sim/phys_cvars.ts";
+import {
+  pm_bunnyspeedcap,
+  sv_gameplayfix_creasevelocity,
+  sv_gameplayfix_entityground,
+  sv_gameplayfix_maxvelocitylength,
+} from "../../../src/server/physics.ts";
 import {
   cl_nopred,
   cl_predict_players,
@@ -1804,4 +1819,100 @@ Deno.test("clRotateMoves turns the commands the server has not answered, and is 
   assertNear(clGetFrame(c).cmd.angles[0], -20, 1e-2, "undone: pitch");
   assertNear(clGetFrame(c).cmd.angles[1], 200 - 360, 1e-2, "undone: yaw");
   clResetPrediction();
+});
+
+// The server's _movevars, read by the client (clMovevarsF)
+function stufftextOf(msg) {
+  assert(
+    msg.cursize > 0 && msg.data[0] === svc_stufftext,
+    "expected a stufftext",
+  );
+  return new TextDecoder().decode(msg.data.subarray(1, msg.cursize - 1));
+}
+
+Deno.test("the client takes sv_altnoclip from _movevars, and an older server's leaves it alone", () => {
+  init();
+  const oldCvar = sv_altnoclip.value;
+  const oldMovevar = movevars.altnoclip;
+  try {
+    const msg = new SizeBuf();
+    msg.data = new Uint8Array(256);
+    msg.maxsize = 256;
+
+    // signon_test.ts checks the server writes it as argument 13
+    sv_altnoclip.value = 1;
+    movevars.altnoclip = 0;
+    svWriteMovevars(msg);
+    const text = stufftextOf(msg);
+    const args = text.trim().split(" ");
+    cmdExecuteString(text, srcCommand);
+    assert(movevars.altnoclip === 1, `client altnoclip ${movevars.altnoclip}`);
+
+    // a 13-argument _movevars from an older server leaves it alone
+    cmdExecuteString(args.slice(0, 13).join(" "), srcCommand);
+    assert(movevars.altnoclip === 1, "short _movevars changed altnoclip");
+
+    szClear(msg);
+    sv_altnoclip.value = 0;
+    svWriteMovevars(msg);
+    cmdExecuteString(stufftextOf(msg), srcCommand);
+    assert(movevars.altnoclip === 0, `client altnoclip ${movevars.altnoclip}`);
+  } finally {
+    sv_altnoclip.value = oldCvar;
+    movevars.altnoclip = oldMovevar;
+  }
+});
+
+Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from _movevars arguments 14 and 15, and a _movevars without it clears it", () => {
+  init();
+  const cvars = [
+    [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
+    [sv_gameplayfix_entityground, NQFIX_ENTITY_GROUND],
+    [sv_gameplayfix_creasevelocity, NQFIX_CREASE_VELOCITY],
+  ];
+  const oldCvars = cvars.map(([cvar]) => cvar.value);
+  const oldMask = movevars.gameplayfix;
+  const oldCap = [pm_bunnyspeedcap.value, movevars.bunnyspeedcap];
+  const send = () => {
+    const msg = new SizeBuf();
+    msg.data = new Uint8Array(256);
+    msg.maxsize = 256;
+    svWriteMovevars(msg);
+    const text = stufftextOf(msg);
+    cmdExecuteString(text, srcCommand);
+    return text.trim().split(" ");
+  };
+  try {
+    cvars.forEach(([cvar]) => cvar.value = 0);
+    movevars.gameplayfix = 7;
+    movevars.bunnyspeedcap = 3;
+    assert(send().length === 14, "all at default: no 14th argument");
+    assert(movevars.gameplayfix === 0, "all at default");
+
+    for (const [cvar, bit] of cvars) {
+      cvar.value = 1;
+      const args = send();
+      assert(args[14] === String(bit), cvar.name + " sent");
+      assert(movevars.gameplayfix === bit, cvar.name + " read");
+      cvar.value = 0;
+    }
+
+    cvars.forEach(([cvar]) => cvar.value = 1);
+    send();
+    assert(movevars.gameplayfix === 7, "all on");
+
+    cvars.forEach(([cvar]) => cvar.value = 0);
+    pm_bunnyspeedcap.value = 1.5;
+    const args = send();
+    assert(args.length === 16, "pm_bunnyspeedcap alone sends both");
+    assert(args[14] === "0" && args[15] === "1.5", args.slice(14).join());
+    assert(movevars.bunnyspeedcap === 1.5, "client read");
+    pm_bunnyspeedcap.value = 0;
+    send();
+    assert(movevars.bunnyspeedcap === 0, "cleared");
+  } finally {
+    cvars.forEach(([cvar], i) => cvar.value = oldCvars[i]);
+    movevars.gameplayfix = oldMask;
+    [pm_bunnyspeedcap.value, movevars.bunnyspeedcap] = oldCap;
+  }
 });

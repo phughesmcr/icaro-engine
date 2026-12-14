@@ -22,7 +22,7 @@ const { SURF_DRAWWATER } = await import(
 );
 const mod_types = await import("../../src/sim/model/types.ts");
 const { SURF_DRAWTURB } = mod_types;
-const { frustum } = await import("../../src/render/frustum.ts");
+const { frustum } = await import("../../src/render/frontend/view_frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../src/sim/limits.ts"
 );
@@ -924,36 +924,34 @@ Deno.test("world batches with no instance in the PVS are hidden", () => {
   });
   const a = makeBatch();
   const b = makeBatch();
-  const leaf1 = { visframe: 0 };
-  const leaf2 = { visframe: 0 };
-  const leaf3 = { visframe: 0 };
+  // surfaceVisible's bytes (frontend/world_vis.ts) for surfaces 0..2
   const visInfo = [
-    { batch: a, batchIndex: 0, instanceId: 0, leaves: [leaf1] },
-    { batch: a, batchIndex: 0, instanceId: 1, leaves: [leaf1, leaf2] },
-    { batch: b, batchIndex: 1, instanceId: 0, leaves: [leaf3] },
+    { batch: a, batchIndex: 0, instanceId: 0, surface: 0 },
+    { batch: a, batchIndex: 0, instanceId: 1, surface: 1 },
+    { batch: b, batchIndex: 1, instanceId: 0, surface: 2 },
   ];
   const batches = [a, b];
   const counts = new Uint32Array(2);
+  const shown = new Uint8Array(3);
 
-  // a surface in two leaves counts once when only its second leaf is visible
-  leaf2.visframe = 1;
-  gl_world_meshes.rSetWorldBatchVisibility(visInfo, batches, counts, 1);
+  shown.set([0, 1, 0]);
+  gl_world_meshes.rSetWorldBatchVisibility(visInfo, batches, counts, shown);
   assertEqual(a.shown[0], false, "frame 1 instance a0");
-  assertEqual(a.shown[1], true, "frame 1 instance a1 (second leaf)");
+  assertEqual(a.shown[1], true, "frame 1 instance a1");
   assertEqual(b.shown[0], false, "frame 1 instance b0");
   assertEqual(counts[0], 1, "frame 1 batch a count");
   assertEqual(a.visible, true, "frame 1 batch a visible");
   assertEqual(b.visible, false, "frame 1 empty batch b hidden");
 
   // new PVS: a goes empty and b comes back; counts restart from zero
-  leaf3.visframe = 2;
-  gl_world_meshes.rSetWorldBatchVisibility(visInfo, batches, counts, 2);
+  shown.set([0, 0, 1]);
+  gl_world_meshes.rSetWorldBatchVisibility(visInfo, batches, counts, shown);
   assertEqual(a.visible, false, "frame 2 empty batch a hidden");
   assertEqual(b.visible, true, "frame 2 batch b visible");
   assertEqual(counts[0], 0, "frame 2 batch a count");
 
-  leaf1.visframe = 3;
-  gl_world_meshes.rSetWorldBatchVisibility(visInfo, batches, counts, 3);
+  shown.set([1, 1, 0]);
+  gl_world_meshes.rSetWorldBatchVisibility(visInfo, batches, counts, shown);
   assertEqual(a.visible, true, "frame 3 batch a visible again");
   assertEqual(counts[0], 2, "frame 3 batch a count");
   assertEqual(b.visible, false, "frame 3 batch b hidden again");

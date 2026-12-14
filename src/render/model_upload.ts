@@ -50,6 +50,12 @@ import type { ModelUploader } from "../platform/ports/render_port.ts";
 import type { SceneResources } from "../platform/ports/scene_port.ts";
 import type { QuakeTexture } from "./definitions.ts";
 import { rTexture, rTextureAdd, rTextureDispose } from "./texture_handles.ts";
+import { rMeshDispose } from "./mesh_handles.ts";
+import {
+  uploadOwn,
+  uploadSpriteRGBA,
+  uploadTexture,
+} from "./frontend/model_upload.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
 // doesn't dedupe by name: the uploader gives each a handle the loading model
@@ -209,49 +215,6 @@ export function glLoadTexture(
   return texture;
 }
 
-// The uploader's loads: a handle the model being loaded owns, which
-// modClearAll frees (cache.ts clearAll)
-function glOwn(handle: number): number {
-  const loadmodel = modelState.loadmodel;
-  if (loadmodel !== null) loadmodel._textures.add(handle);
-  return handle;
-}
-
-/** ModelUploader.loadTexture: glLoadTexture's texture as a handle. */
-function glUploadTexture(
-  name: string,
-  width: number,
-  height: number,
-  data: Uint8Array,
-  mipmap: boolean,
-  alpha: boolean,
-  splitFullbright: boolean,
-  keepBase: boolean,
-  fence: boolean,
-): number {
-  return glOwn(rTextureAdd(glLoadTexture(
-    name,
-    width,
-    height,
-    data,
-    mipmap,
-    alpha,
-    splitFullbright,
-    keepBase,
-    fence,
-  )));
-}
-
-/** ModelUploader.loadSpriteRGBA: glLoadSpriteRGBA's texture as a handle. */
-function glUploadSpriteRGBA(
-  name: string,
-  width: number,
-  height: number,
-  data: Uint8Array,
-): number {
-  return glOwn(rTextureAdd(glLoadSpriteRGBA(name, width, height, data)));
-}
-
 export function glPolyForUnlitSurface(s: MSurface): void {
   glWarpSetLoadmodel(modelState.loadmodel);
   glPolyForUnlitSurfaceWarp(s);
@@ -300,10 +263,10 @@ export function rInitSky(tx: Texture): void {
     return; // as QuakeSpasm: no sky (Mod_ClearAll already cleared the last map's)
   }
 
-  modelState.solidskytexture = glOwn(
+  modelState.solidskytexture = uploadOwn(
     rTextureAdd(asQuakeTexture(result.solidTexture)),
   );
-  modelState.alphaskytexture = glOwn(
+  modelState.alphaskytexture = uploadOwn(
     rTextureAdd(asQuakeTexture(result.alphaTexture)),
   );
 }
@@ -569,20 +532,6 @@ function glCreateFallbackTexture(fallback: Texture): void {
   fallback.glTexture = rTextureAdd(asQuakeTexture(texture));
 }
 
-// A 32-bit sprite frame (QSS gl_model.c, spr32): TexMgr_LoadImage's SRC_RGBA
-// with TEXPREF_ALPHA and TEXPREF_NOPICMIP, so no gl_picmip, and
-// texmgrAlphaEdgeFix recolours the transparent texels.
-export function glLoadSpriteRGBA(
-  name: string,
-  width: number,
-  height: number,
-  data: Uint8Array,
-): QuakeTexture {
-  const rgba = data.slice(0, width * height * 4);
-  texmgrAlphaEdgeFix(rgba, width, height);
-  return glCreateRGBA(name, width, height, rgba, true);
-}
-
 // RGBA pixels -> THREE.DataTexture, filtered by gl_texturemode
 function glCreateRGBA(
   name: string,
@@ -607,11 +556,12 @@ function glCreateRGBA(
 }
 
 /**
- * The three.js backend's SceneResources texture members (scene_tables.ts
- * threeScene.resources). The uploader below makes the same textures and adds
- * the handles to the model being loaded.
+ * The three.js backend's SceneResources (scene_tables.ts threeScene.resources).
+ * The uploader below loads its paletted and sprite textures through it
+ * (frontend/model_upload.ts, which gives the handles to the model being
+ * loaded); its alias hooks give a header its mesh (mesh_handles.ts).
  */
-export const threeTextureResources: SceneResources = {
+export const threeResources: SceneResources = {
   createTexture: (desc) =>
     rTextureAdd(
       glCreateRGBA(
@@ -637,6 +587,7 @@ export const threeTextureResources: SceneResources = {
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   disposeTexture: rTextureDispose,
+  disposeMesh: rMeshDispose,
 };
 
 /**
@@ -649,8 +600,21 @@ export const glModelUploader: ModelUploader = {
   },
   disposeTexture: rTextureDispose,
   createFallbackTexture: glCreateFallbackTexture,
-  loadTexture: glUploadTexture,
-  loadSpriteRGBA: glUploadSpriteRGBA,
+  loadTexture: (name, width, height, data, mipmap, alpha, split, keep, fence) =>
+    uploadTexture(
+      threeResources,
+      name,
+      width,
+      height,
+      data,
+      mipmap,
+      alpha,
+      split,
+      keep,
+      fence,
+    ),
+  loadSpriteRGBA: (name, width, height, data) =>
+    uploadSpriteRGBA(threeResources, name, width, height, data),
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   subdivideSurface: glSubdivideSurface,
