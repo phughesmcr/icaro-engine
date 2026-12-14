@@ -65,7 +65,7 @@ import { svc_print } from "../../../src/net/protocol/protocol_defs.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { netSetLocalDriver } from "../../../src/net/transports.ts";
 import { sv, svs } from "../../../src/server/state.ts";
-import { svSetSpawnNotice } from "../../../src/server/sv_main.ts";
+import { svSetSpawnNotice } from "../../../src/server/spawn.ts";
 import {
   createMsgPortDriver,
   type MsgPortDriver,
@@ -324,7 +324,7 @@ let nextFetchId = 1;
 /**
  * A changelevel's missing map, fetched here and on the page: the page's
  * client, reconnecting, loads it from its own files, and without it would
- * leave to fetch it, ending this game (cl_parse.ts).
+ * leave to fetch it, ending this game (parse/message.ts).
  */
 function changelevelFetch(filename: string): Promise<boolean> {
   const id = nextFetchId++;

@@ -561,7 +561,7 @@ Deno.test("a client that takes CSQC entities gets them as updates and not as pac
 
 Deno.test("PROTOCOL_ICARO's client skips the list by its lengths and reads on", async () => {
   const { clParseServerMessage } = await import(
-    "../../src/client/net/cl_parse.ts"
+    "../../src/client/net/parse/message.ts"
   );
   const net_framing = await import("../../src/net/framing.ts");
   withCsqcServer(({ client, progs, edicts }) => {
@@ -611,7 +611,7 @@ Deno.test("PROTOCOL_ICARO's client skips the list by its lengths and reads on", 
 
 Deno.test("the client hands the server's updates and removes to CSQC's hooks, each with its own bytes", async () => {
   const { clParseServerMessage } = await import(
-    "../../src/client/net/cl_parse.ts"
+    "../../src/client/net/parse/message.ts"
   );
   const { clState } = await import("../../src/client/client_state.ts");
   const { msgReadByte } = await import("../../src/net/msg.ts");
@@ -673,9 +673,7 @@ Deno.test("the client hands the server's updates and removes to CSQC's hooks, ea
 async function withSendingServer(canSend, body) {
   const net = await import("../../src/net/socket.ts");
   const { svSendClientMessages } = await import("../../src/server/datagram.ts");
-  const { svCheckMovevars } = await import(
-    "../../src/server/sv_main.ts"
-  );
+  const { svCheckMovevars } = await import("../../src/server/signon.ts");
   const { hostState } = await import("../../src/host/host_state.ts");
   const driverIndex = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[driverIndex];

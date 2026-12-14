@@ -18,7 +18,7 @@ import {
 import { contentGame } from "../../src/games/client_registry.ts";
 import { cbufAddText, cmdAddCommand } from "../../src/console/cmd.ts";
 import { cl, cls } from "../../src/client/session.ts";
-import { clParseStuffText } from "../../src/client/net/cl_parse.ts";
+import { clParseStuffText } from "../../src/client/net/parse/stufftext.ts";
 import * as net from "../../src/net/socket.ts";
 import { prAppendString, prEdictToProg } from "../../src/vm/progs.ts";
 import { edFindField } from "../../src/vm/edict.ts";

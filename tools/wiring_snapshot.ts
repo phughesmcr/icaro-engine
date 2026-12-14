@@ -86,7 +86,7 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["netPort", "net/framing", (m) => m.netPort],
   ["progsDeps", "vm/progs", (m) => m.progsDeps],
   ["edictDeps", "vm/edict", (m) => m.edictDeps],
-  ["svMainDeps", "server/sv_main", (m) => m.svMainDeps],
+  ["svMainDeps", "server/server_init", (m) => m.svMainDeps],
   ["hostCmdDeps", "host/commands/deps", (m) => m.hostCmdDeps],
   ["playerDeps", "server/player", (m) => m.playerDeps],
   ["serverFrameDeps", "server/server_frame", (m) => m.serverFrameDeps],

@@ -98,7 +98,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
@@ -240,7 +240,7 @@ vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: render/draw2d_pass#rDraw2DXRHud
 rBound.rFrame: client/frame#clFrame
 rBound.rWorld: client/frame#clWorld
-rBound.rDebugserver: server/sv_main#svDebugServerView
+rBound.rDebugserver: server/server_init#svDebugServerView
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -371,7 +371,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
@@ -615,7 +615,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
@@ -859,7 +859,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
@@ -1103,7 +1103,7 @@ svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-playerDeps.svDropClient: server/sv_main#svDropClient
+playerDeps.svDropClient: server/client_drop#svDropClient
 playerDeps.localClient: host/local_player#localClient
 serverFrameDeps.localClient: host/local_player#localClient
 serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave

@@ -53,11 +53,9 @@ import {
 import { chooseGame, gameContent, games } from "../../src/games/registry.ts";
 import { memoryInit } from "../../src/console/memory_init.ts";
 import { prInit } from "../../src/vm/edict.ts";
-import {
-  svCheckForNewClients,
-  svInit,
-  svSpawnServer,
-} from "../../src/server/sv_main.ts";
+import { svCheckForNewClients } from "../../src/server/signon.ts";
+import { svInit } from "../../src/server/server_init.ts";
+import { svSpawnServer } from "../../src/server/spawn.ts";
 import {
   svClearDatagram,
   svSendClientMessages,

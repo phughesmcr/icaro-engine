@@ -31,7 +31,7 @@ const {
 } = await import("../../../src/games/shared/protocol.ts");
 const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const { clParseServerMessage } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/message.ts"
 );
 const { TC_InitClMain } = await import("../../support/client_bind.ts");
 await TC_InitClMain();

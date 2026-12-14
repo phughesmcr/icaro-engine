@@ -51,7 +51,7 @@ import {
   MOVETYPE_PUSH,
   ss_active,
 } from "../../../src/sim/edict_constants.ts";
-import { sv_aim } from "../../../src/server/sv_main.ts";
+import { sv_aim } from "../../../src/server/server_init.ts";
 import {
   svClearWorld,
   svFindTouchedLeafs,
@@ -93,7 +93,7 @@ const { svc_localsound } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 const { clParseServerMessage } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/message.ts"
 );
 const sprintf_ns = await import("../../../src/console/sprintf.ts");
 const {

@@ -59,7 +59,8 @@ These already ask `localServer()` and need no change [code]:
 | --- | --- |
 | `client/cl_main.ts` | 402, 435, 778, 1801, 1957 |
 | `client/predict/cl_pred.ts` | 1985 |
-| `client/net/cl_parse.ts` | 529, 2208 |
+| `client/net/parse/signon.ts` | 39 |
+| `client/net/parse/stufftext.ts` | 38 |
 | `client/csqc/cl_csqc.ts` | 1101 |
 | `ui/menu/gameoptions.ts` | 126, 129, 260, 261, 398, 400, 645 (`:235` calls `localServerLink()`) |
 | `ui/menu/main.ts` | 62, 75 |
@@ -85,7 +86,7 @@ The rest [code]:
 | `apps/web/src/engine_start.ts:532` `window.sv` | read by `tools/browser/smoke.js` | expose `localServer()` |
 | `apps/headless/agent/*` (bundled into the page) | edicts, `server/world.ts` | [probes](#lockstep-probes-and-the-agent-harness) |
 | `src/client/csqc/cl_csqc.ts:1732` `csqcCanCall` | `qcvm === svQcvm`, the VM module both realms load | works as it is; a naming matter |
-| `src/server/sv_main.ts:2850` | `clientHostState.host`, to `reconnect` the local client | goes with the frame split; the Worker has no `ClientHost` |
+| `src/server/client_drop.ts` (`svSendReconnect`) | `clientHostState.host`, to `reconnect` the local client | goes with the frame split; the Worker has no `ClientHost` |
 
 The other client-to-server imports (`hostError`, `hostEndGame`,
 `hostClearMemory`, command helpers in the menus) are layering, which stage 2's

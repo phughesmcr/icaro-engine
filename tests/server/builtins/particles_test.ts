@@ -4,7 +4,7 @@ import { assert, assertEqual, assertNear } from "../../support/assert.ts";
 
 await import("../../../src/render/world_surfaces.ts");
 const { clParseServerMessage } = await import(
-  "../../../src/client/net/cl_parse.ts"
+  "../../../src/client/net/parse/message.ts"
 );
 const { cl } = await import("../../../src/client/session.ts");
 const net_framing = await import("../../../src/net/framing.ts");

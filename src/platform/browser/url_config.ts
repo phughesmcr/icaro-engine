@@ -33,7 +33,7 @@
 // sys.js, net/ and its drivers). urlCfgLobbyServer below is the
 // check net/rooms.ts runs on ?server=, and urlCfgLobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
-// (netUnconfirmedLobby). urlCfgMapPathIsSafe is the check cl_parse.ts runs
+// (netUnconfirmedLobby). urlCfgMapPathIsSafe is the check parse/message.ts runs
 // on the map a server names before fetching it, and urlCfgAssetPathIsSafe
 // (sys.ts) the one on skybox and model names that are fetched.
 //

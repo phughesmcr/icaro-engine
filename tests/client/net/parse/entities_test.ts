@@ -1,0 +1,159 @@
+// parse/entities.ts: Nehahra's alpha and packet entity deltas.
+// @ts-nocheck: converted from JavaScript, not typed yet
+
+import { assertEqual } from "../../../support/assert.ts";
+import { withServerBytes } from "../../../support/server_messages.ts";
+
+// Load the renderer's module cycle in its safe order.
+await import("../../../../src/render/world_surfaces.ts");
+const {
+  clParseServerMessage,
+} = await import("../../../../src/client/net/parse/message.ts");
+const { clEntityNum } = await import("../../../../src/client/slots.ts");
+const { cls } = await import("../../../../src/client/session.ts");
+const net_framing = await import("../../../../src/net/framing.ts");
+const sizebuf = await import("../../../../src/net/sizebuf.ts");
+const msgIo = await import("../../../../src/net/msg_io.ts");
+const { TC_InitClMain } = await import(
+  "../../../support/client_bind.ts"
+);
+await TC_InitClMain();
+await import("../../../support/client_calls.ts");
+const {
+  PROTOCOL_ICARO,
+} = await import("../../../../src/games/shared/protocol.ts");
+const client_host = await import("../../../../src/host/client_port.ts");
+const { szClear } = sizebuf;
+const { msgWriteByte, msgWriteLong } = msgIo;
+const { svc_lightstyle } = await import(
+  "../../../../src/games/shared/protocol.ts"
+);
+const { msgWriteShort } = msgIo;
+const { entAlphaEncode } = await import(
+  "../../../../src/sim/engine_defs.ts"
+);
+const {
+  clGetEntityFrame,
+  clGetValidSequence,
+  clResetPrediction,
+} = await import("../../../../src/client/predict/cl_pred.ts");
+const {
+  PE_REMOVE,
+  svc_deltapacketentities,
+  svc_packetentities,
+  svc_serversequence,
+} = await import("../../../../src/net/protocol/protocol_defs.ts");
+await import("../../../support/model_bind.ts");
+
+Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", () => {
+  const signon = cls.signon;
+  const floats = (
+    ...values
+  ) => [...new Uint8Array(Float32Array.from(values).buffer)];
+  const num = 3;
+  try {
+    cls.signon = 0;
+    // U_SIGNAL | U_MOREBITS, then U_TRANS's high byte; the lightstyle after
+    // each update parses only if every float was read
+    const update = (...values) => [0x81, 0x80, num, ...floats(...values)];
+    const style = [svc_lightstyle, 1, "z".charCodeAt(0), 0];
+    for (const values of [[1, 0.5], [2, 0.5, 1]]) {
+      withServerBytes(15, [...update(...values), ...style], () => {
+        clParseServerMessage();
+        assertEqual(clEntityNum(num).alpha, entAlphaEncode(0.5), "alpha");
+      });
+    }
+  } finally {
+    cls.signon = signon;
+  }
+});
+
+/**
+ * Parses one datagram of packet entities, empty or with only the removal of
+ * `remove`: from -1 is a full update
+ */
+function parsePacket(seq, from, remove = -1) {
+  withServerBytes(PROTOCOL_ICARO, [], () => {
+    const m = net_framing.netMessage;
+    szClear(m);
+    msgWriteByte(m, svc_serversequence);
+    msgWriteLong(m, seq);
+    if (from === -1) {
+      msgWriteByte(m, svc_packetentities);
+    } else {
+      msgWriteByte(m, svc_deltapacketentities);
+      msgWriteByte(m, from & 255);
+    }
+    if (remove !== -1) msgWriteShort(m, PE_REMOVE | remove);
+    msgWriteShort(m, 0);
+    clParseServerMessage();
+  });
+}
+
+function withPacketClient(fn) {
+  const saved = { signon: cls.signon };
+  clResetPrediction();
+  try {
+    cls.signon = client_host.SIGNONS;
+    fn();
+  } finally {
+    cls.signon = saved.signon;
+    clResetPrediction();
+  }
+}
+
+Deno.test("a delta from a frame that never arrived or was flushed asks for a full update", () => {
+  withPacketClient(() => {
+    parsePacket(5, -1);
+    assertEqual(clGetValidSequence(), 5, "full update");
+
+    // frame 7 never arrived: its slot holds entities from some other frame
+    const stale = clGetEntityFrame(7).packetEntities;
+    stale.state(0).number = 42;
+    stale.numEntities = 1;
+    parsePacket(8, 7);
+    assertEqual(clGetValidSequence(), 0, "no delta from a missing frame");
+    assertEqual(clGetEntityFrame(8).invalid, true, "frame 8 flushed");
+
+    // a full update that removes an entity arrives but is flushed (QW's
+    // "U_REMOVE on full update"), and no delta may use it
+    parsePacket(9, -1, 3);
+    assertEqual(clGetEntityFrame(9).invalid, true, "frame 9 flushed");
+    parsePacket(10, 9);
+    assertEqual(clGetValidSequence(), 0, "no delta from a flushed frame");
+    assertEqual(clGetEntityFrame(10).invalid, true, "frame 10 flushed");
+
+    // the full update the next clc_move asks for restores it
+    parsePacket(10, -1);
+    assertEqual(clGetValidSequence(), 10, "full update after the flush");
+    parsePacket(11, 10);
+    assertEqual(clGetValidSequence(), 11, "delta from the full update");
+    assertEqual(clGetEntityFrame(11).invalid, false, "frame 11 valid");
+    assertEqual(
+      clGetEntityFrame(11).packetEntities.numEntities,
+      0,
+      "no stale entity",
+    );
+
+    // a lost packet leaves its slot holding the frame 64 before it
+    for (let seq = 12; seq <= 100; seq++) {
+      if (seq !== 90) parsePacket(seq, seq === 91 ? 89 : seq - 1);
+    }
+    assertEqual(clGetValidSequence(), 100, "chain past the lost frame");
+    parsePacket(101, 90);
+    assertEqual(clGetValidSequence(), 0, "no delta from the lost frame 90");
+  });
+});
+
+Deno.test("deltas from valid frames run on past 64 and 256 sequences", () => {
+  withPacketClient(() => {
+    parsePacket(1, -1);
+    for (let seq = 2; seq <= 600; seq++) {
+      // every third delta skips a frame, as when the newest wasn't acked yet
+      parsePacket(seq, seq % 3 === 0 && seq > 2 ? seq - 2 : seq - 1);
+      if (clGetValidSequence() !== seq) {
+        throw new Error(`delta to ${seq} was flushed`);
+      }
+    }
+  });
+});

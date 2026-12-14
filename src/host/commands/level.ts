@@ -12,7 +12,8 @@ import {
   cmdArgv,
   cmdExecuteString,
 } from "../../console/cmd.ts";
-import { svSaveSpawnparms, svSpawnServer } from "../../server/sv_main.ts";
+import { svSaveSpawnparms } from "../../server/client_drop.ts";
+import { svSpawnServer } from "../../server/spawn.ts";
 import { sv, svs } from "../../server/state.ts";
 import { ca_connected, clientHostState } from "../client_port.ts";
 import { keyModalActive } from "../../console/keys/keys.ts";

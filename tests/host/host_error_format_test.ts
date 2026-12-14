@@ -9,7 +9,7 @@ import { msgState } from "../../src/net/msg_state.ts";
 await import("../../src/render/world_surfaces.ts");
 
 const { clParseServerMessage } = await import(
-  "../../src/client/net/cl_parse.ts"
+  "../../src/client/net/parse/message.ts"
 );
 const { hostEndGame, hostError } = await import("../../src/host/abort.ts");
 const { hostFrame } = await import("../../src/host/frame.ts");

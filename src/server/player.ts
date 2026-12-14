@@ -130,9 +130,9 @@ import {
 } from "../sim/edict_constants.ts";
 import { netState } from "../net/globals.ts";
 
-/** What a client's message handling calls in sv_main.ts, which imports this. */
+/** What a client's message handling calls out to; src/wire/server.ts installs it. */
 export interface PlayerDeps {
-  /** host.c in C, sv_main.ts here: drops host_client */
+  /** host.c in C, client_drop.ts here: drops host_client */
   svDropClient(client: Client, crash: boolean): void;
   /** the local player's client, wherever it runs */
   localClient(): { readonly inGame: boolean };

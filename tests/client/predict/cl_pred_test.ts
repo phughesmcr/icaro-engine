@@ -898,7 +898,7 @@ function playerInfo(playernum, origin) {
 }
 
 /**
- * One server datagram acknowledging a command, in cl_parse.ts's order:
+ * One server datagram acknowledging a command, in parse/message.ts's order:
  * clientdata (the ack, then clSetServerState with the previous origin), then
  * the view player's playerinfo.
  */
@@ -1363,7 +1363,7 @@ function brushModel(axis, reach) {
 }
 
 /**
- * One server message in cl_parse.ts's order: its time, the view player's
+ * One server message in parse/message.ts's order: its time, the view player's
  * state, then the packet entities holding brush entity 2 at brush
  */
 function brushMessage(seq, time, player, brush) {

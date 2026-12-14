@@ -44,7 +44,7 @@ import {
   clVisedicts,
 } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
-import { clIcaro } from "../../../src/client/net/cl_parse.ts";
+import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import {
   entAlphaEncode,
