@@ -378,6 +378,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 6 | `step`, `probe` and the two extra Worker entries | behaviour: a test that the state hash repeats across two Worker runs; Worker boot time noted |
 | 7 | Agent harness on `step` and probes; both modes still selectable | behaviour: agent and MCP tests give equal results in both modes, smoke |
 | 8 | Dev sessions and the content sweep on the Worker, with a level change per game | behaviour: the sweep run both ways and compared, the last A/B; mission-pack sweep; CSQC Worker test |
+| 9a | Checked server handlers in the server's registrar for the names with a page half (`name`, `say`, `god`, `kill` and the rest), each making its page half's checks | behaviour: command dumps, the room server's registration order unchanged, Worker tests, smoke with `serverworker` 0 and 1, netplay (the 16 `move` cells) |
 | 9 | Server tests into the server-only realm (7 files) | mechanical: test count |
 | 10 | The other client tests ask for the Worker (15 files) | mechanical: test count, CI time noted, CSQC Worker test |
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
@@ -411,9 +412,9 @@ halves inside one function, and `server/` may not import `host/`:
   As built: they stay in `host/commands/`, which every realm loads and
   `server/` doesn't import. A command with a page half is registered by the
   page registrar, so the server's has only those whose whole handler is the
-  server's. **PR 9 closes this gap**, as the first server-only realm:
-  `tests/server/player_test.ts`, one of its files, has a client send every
-  `CLIENT_OK` command (`name`, `say`, `god`, `kill` and the rest), so the
+  server's. **PR 9a closes this gap**, before PR 9 makes the first server-only
+  realm: `tests/server/player_test.ts`, one of PR 9's files, has a client send
+  every `CLIENT_OK` command (`name`, `say`, `god`, `kill` and the rest), so the
   server's registrar needs handlers for them that make the page half's checks.
   The room server is checked there too: its registration order must not change.
 
@@ -452,9 +453,9 @@ All settled: 1–12 on 2026-12-13, 13 and 14 since.
 | 6 | `pause` in rooms | Honoured as in the C, through the one frame; `pausable 0` still refuses it. Players will see it: a paused room's monsters and movers stop, where today they carry on. Netplay is re-baselined. |
 | 7 | `r_showbboxes` | Draws the server's boxes, sent over the link. |
 | 8 | Demos: does playback only cover every demo? | No, only protocols 15/666/999, as [stage 5](stage-5-pmove-protocol.md#old-demos-playback-only) has it. Recording stays, in 1015. |
-| 9 | Which PRs run the netplay matrix | PRs 4b, 4c, 5 and 11, and any that touches `net/` or the server frame. |
+| 9 | Which PRs run the netplay matrix | PRs 4b, 4c, 5 and 11, and any that touches `net/` or the server frame. PR 9a, added 2026-12-14, runs the 16 `move` cells only. |
 | 10 | Where the rule cvars (`skill`, `teamplay`, `coop` and the rest) live | `sim/`, not `server/`. |
 | 11 | Where the server tick lives | Stage 3 puts it in `server/server_frame.ts`; PR 5 builds on it there. `host/` holds the page's realm only, so PR 13 is a folder row. |
-| 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves. Stage 3 tags each `host/commands/` file. |
+| 12 | Splitting the commands by realm | After PR 4, gated on the command order: PR 4c, with 4b before it for the handlers that hold both halves, and 9a (added 2026-12-14) for the server's own handlers of those names. Stage 3 tags each `host/commands/` file. |
 | 13 | How the page stops loading the games' server halves | Split now: PR 12b gives each game a manifest for the page and a server module that only the Worker and the room server load. |
 | 14 | PR 11's [latency bar](#proving-the-gate) | Accepted as proposed. |
