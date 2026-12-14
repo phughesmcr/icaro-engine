@@ -13,7 +13,7 @@ await import("../../support/server_calls.ts");
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 const view = await import("../../../src/client/view/view.ts");
-const { scr_viewsize } = await import("../../../src/ui/screen_state.ts");
+const { scr_viewsize } = await import("../../../src/client/cvars.ts");
 const { chaseInit, chaseUpdate, chase_right } = await import(
   "../../../src/client/view/chase.ts"
 );

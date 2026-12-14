@@ -14,8 +14,6 @@
 // accessor. scrBeginLoadingPlaque, scrEndLoadingPlaque and the console slide
 // change these mid-frame, so code reads them afresh rather than caching them.
 
-import { URL_SAFE } from "../platform/trust.ts";
-
 interface ScrState {
   /**
    * pixel lines of the console on screen; slides towards scrConlines
@@ -48,13 +46,4 @@ export const scrState: ScrState = {
   scrDisabledForLoading: false,
   scrDrawloading: false,
   scrSkipdraw: false,
-};
-
-/** gl_screen.c scr_viewsize, the "viewsize" cvar (SCR_Init registers it) */
-export const scr_viewsize = {
-  name: "viewsize",
-  string: "100",
-  value: 100,
-  archive: true,
-  flags: URL_SAFE,
 };

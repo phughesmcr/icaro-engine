@@ -20,7 +20,7 @@ import {
   drawGetVirtualWidth,
   drawSetCanvasScale,
 } from "../../ui/draw.ts";
-import { scr_viewsize } from "../../ui/screen_state.ts";
+import { scr_viewsize } from "../../client/cvars.ts";
 import { cmdAddCommand, cmdArgv } from "../../console/cmd.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../sim/engine_defs.ts";

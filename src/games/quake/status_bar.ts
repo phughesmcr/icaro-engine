@@ -16,7 +16,7 @@ import {
   drawSetExternals,
 } from "../../ui/draw.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
-import { scr_viewsize } from "../../ui/screen_state.ts";
+import { scr_viewsize } from "../../client/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import { touchSetFootprint } from "../../platform/ports/touch_port.ts";
 import { key_menu } from "../../platform/key_codes.ts";

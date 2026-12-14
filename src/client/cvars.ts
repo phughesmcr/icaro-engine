@@ -1,4 +1,4 @@
-// Origin: WinQuake/cl_main.c; WinQuake/cl_input.c; WinQuake/client.h; Ironwail Quake/cl_main.c
+// Origin: WinQuake/cl_main.c; WinQuake/cl_input.c; WinQuake/client.h; Ironwail Quake/cl_main.c; WinQuake/gl_screen.c
 // the cl_main.c and cl_input.c cvars that the client's lower
 // modules (input.ts, cl_parse.ts, view.ts) use. In C they are extern'd in
 // client.h. Here they live in this leaf, so those modules don't import
@@ -24,3 +24,12 @@ export const cl_forwardspeed = new Cvar(
   false,
   URL_SAFE,
 );
+
+/** gl_screen.c scr_viewsize, the "viewsize" cvar (SCR_Init registers it) */
+export const scr_viewsize = {
+  name: "viewsize",
+  string: "100",
+  value: 100,
+  archive: true,
+  flags: URL_SAFE,
+};
