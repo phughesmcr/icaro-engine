@@ -173,6 +173,13 @@ export async function serverPeer(address, slot = 0) {
     qSendMessage: keep(reliable),
     sendUnreliableMessage: keep(unreliable),
     canSendMessage: () => true,
+    canSendUnreliableMessage: () => true,
+    // its one socket is opened by connect()
+    checkNewConnections: () => null,
+    connect: () => null,
+    listen() {},
+    searchForHosts() {},
+    shutdown() {},
     close() {},
   };
 

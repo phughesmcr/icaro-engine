@@ -43,6 +43,8 @@ const { svInit } = await import("../../src/server/server_init.ts");
 const { svMapSpawn } = await import("../../src/server/commands/level.ts");
 const { hostWorkerFrame } = await import("../../src/server/server_frame.ts");
 const { sv } = await import("../../src/server/state.ts");
+const { svSaveSpawnparms } = await import("../../src/server/client_drop.ts");
+const { svSpawnServer } = await import("../../src/server/spawn.ts");
 
 /**
  * hostInitLocal's cvars, without its commands (hostInitCommands is the
@@ -141,6 +143,19 @@ export function step(n, dt = 0.1) {
 /** Spawns map, as `map` does on a dedicated server. */
 export function spawnMap(map) {
   if (svMapSpawn(map) !== true || sv.active !== true) {
+    throw new Error("serverRealm: " + map + " didn't spawn");
+  }
+}
+
+/**
+ * Moves the game to map, as `changelevel` does once the map is there (the
+ * players' parms kept). Each player signs on again (serverPeer signon).
+ * @see WinQuake/host_cmd.c Host_Changelevel_f
+ */
+export function changeLevel(map) {
+  svSaveSpawnparms();
+  svSpawnServer(map);
+  if (sv.active !== true || sv.name !== map) {
     throw new Error("serverRealm: " + map + " didn't spawn");
   }
 }
