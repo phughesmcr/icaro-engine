@@ -16,17 +16,6 @@ import type { PerspectiveCamera, Scene } from "three";
 import type { Entity } from "../sim/entity_types.ts";
 import type { MLeaf, MPlane } from "../sim/model/types.ts";
 
-/**
- * r_part.c MAX_PARTICLES: the default particle pool size. R_InitParticles
- * (points.ts) resets rState.rNumParticles to it unless -particles is given.
- */
-// Deliberate deviation, from Ironwail (r_part.c): id's limit is 2048, and
-// one rParticleExplosion takes 1024 of them, so two explosions at once used
-// up the pool and later effects were dropped. Only the live particles are
-// uploaded each frame (see rDrawParticles), so the bigger pool costs memory
-// (about 3 MB) but no per-frame upload.
-export const MAX_PARTICLES = 16384;
-
 interface RState {
   // gl_rmain.c
 
@@ -104,14 +93,6 @@ interface RState {
   /** @see WinQuake/gl_rlight.c r_dlightframecount */
   rDlightFrameCount: number;
   lightplane: MPlane | null;
-
-  // r_part.c
-
-  /**
-   * the pool's size, MAX_PARTICLES unless -particles sets it
-   * @see WinQuake/r_part.c r_numparticles
-   */
-  rNumParticles: number;
 }
 
 /** glquake.h's render state; the renderer modules write it directly. */
@@ -143,5 +124,4 @@ export const rState: RState = {
   glLightmapFormat: 0x1909,
   rDlightFrameCount: 0,
   lightplane: null,
-  rNumParticles: MAX_PARTICLES,
 };

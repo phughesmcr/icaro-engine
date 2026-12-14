@@ -46,8 +46,13 @@ const { drawConsoleBackground, scr_conalpha } = await import(
   "../../src/ui/pics.ts"
 );
 const glquake = await import("../../src/render/definitions.ts");
-const part = await import("../../src/render/particles/points.ts");
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const part = {
+  ...(await import("../../src/render/particles/points.ts")),
+  ...(await import("../../src/render/particles/fx_particles.ts")),
+};
+const { TR_BindClient, TR_DrawParticles } = await import(
+  "../support/render_bind.ts"
+);
 TR_BindClient();
 
 const printed = [];
@@ -312,14 +317,14 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
       3,
     );
 
-    part.rDrawParticles();
+    TR_DrawParticles();
     assertEqual(scene.children.length, 1, "drawn at 1");
     const material = scene.children[0].material;
     const dot = material.map;
     assertEqual(dot.magFilter, THREE.LinearFilter, "id's dot is linear");
 
     cvar.cvarSet("r_particles", "2");
-    part.rDrawParticles();
+    TR_DrawParticles();
     const square = material.map;
     if (square === dot) throw new Error("r_particles 2 kept the dot");
     assertEqual(square.magFilter, THREE.NearestFilter, "square is nearest");
@@ -330,17 +335,17 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
     assertEqual(a(4, 0), 0, "outside clear");
 
     cvar.cvarSet("r_particles", "0");
-    part.rDrawParticles();
+    TR_DrawParticles();
     assertEqual(scene.children.length, 0, "hidden at 0");
 
     cvar.cvarSet("r_particles", "1");
-    part.rDrawParticles();
+    TR_DrawParticles();
     assertEqual(scene.children.length, 1, "back at 1");
     assertEqual(material.map, dot, "dot again");
   } finally {
     cvar.cvarSet("r_particles", "1");
     part.rClearParticles();
-    part.rDrawParticles();
+    TR_DrawParticles();
     client.cl.time = oldTime;
     client.cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(

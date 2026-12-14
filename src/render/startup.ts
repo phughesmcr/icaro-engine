@@ -57,7 +57,7 @@ import {
   r_lerplightstyles,
 } from "./dynamic_light.ts";
 import { glModelUploadInit } from "./model_upload.ts";
-import { rReadPointFileF } from "./particles/points.ts";
+import { rReadPointFileF } from "./particles/fx_particles.ts";
 import { skyInit, skyNewMap } from "./sky.ts";
 import { rClearLeafEfrags } from "./frontend/efrags.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";

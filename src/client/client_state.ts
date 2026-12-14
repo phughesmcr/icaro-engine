@@ -15,6 +15,7 @@
 
 import type { Entity } from "../sim/entity_types.ts";
 import type { Renderer } from "../platform/ports/render_port.ts";
+import type { ParticleSink } from "./particle_sink.ts";
 import type { InputCmd } from "./csqc/input.ts";
 
 interface ClState {
@@ -42,6 +43,11 @@ interface ClState {
    * or null for a host that draws nothing (the headless host, decision 4).
    */
   clRenderer: Renderer | null;
+  /**
+   * Not in C: where the client's particle effects go (fx/'s sink), or null
+   * for a host that draws nothing, which spawns none.
+   */
+  clParticleSink: ParticleSink | null;
   /**
    * cl_main.c CL_Disconnect (extern'd in client.h), for input.ts,
    * demo.ts and parse/, which don't import connection.ts (it imports
@@ -170,6 +176,7 @@ export const clState: ClState = {
   clSimonground: -1,
   clPredictionActive: false,
   clRenderer: null,
+  clParticleSink: null,
   clDisconnect: clNotInitialised,
   clClearState: clNotInitialised,
   clSignonReply: clNotInitialised,

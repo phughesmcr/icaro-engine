@@ -1,7 +1,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { rState } from "../../../src/render/render_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
 
@@ -14,19 +13,22 @@ const gl_rmain = await import("../../../src/render/scene_passes.ts");
 const THREE = await import("three");
 const glquake = await import("../../../src/render/definitions.ts");
 const gl_rlight = await import("../../../src/render/dynamic_light.ts");
-const r_part = await import("../../../src/render/particles/points.ts");
+const r_part = {
+  ...(await import("../../../src/render/particles/points.ts")),
+  ...(await import("../../../src/render/particles/fx_particles.ts")),
+};
 const { cl, clDlights } = await import("../../../src/client/session.ts");
 const { rOrigin } = await import("../../../src/render/frontend/refdef.ts");
 const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
   "../../../src/console/cvar.ts"
 );
-const { rSetParticleLimit, rGetParticleLimit } = await import(
-  "../../../src/render/particles/points.ts"
+const { rSetParticleLimit, rGetParticleLimit, partState } = await import(
+  "../../../src/render/particles/fx_particles.ts"
 );
 const { advancedPages } = await import(
   "../../../src/ui/menu/cvars.ts"
 );
-const { TR_BindClient, clFrame } = await import(
+const { TR_BindClient, TR_DrawParticles, clFrame } = await import(
   "../../support/render_bind.ts"
 );
 // The drivers this file loads, as a root's compose installs them
@@ -174,7 +176,7 @@ Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
     rSetParticleLimit(0);
     assertEqual(
       rGetParticleLimit(),
-      rState.rNumParticles,
+      partState.numParticles,
       "zero = whole pool",
     );
     rSetParticleLimit(2048);
@@ -184,7 +186,7 @@ Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
     rSetParticleLimit(1e9);
     assertEqual(
       rGetParticleLimit(),
-      rState.rNumParticles,
+      partState.numParticles,
       "capped at the pool",
     );
   } finally {
@@ -257,7 +259,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
     cl.time = time;
     cl.oldtime = time;
     for (let i = 0; i < explosions; i++) r_part.rParticleExplosion(org);
-    r_part.rDrawParticles();
+    TR_DrawParticles();
     return scene.children.length > 0 ? scene.children[0].count : 0;
   }
 
@@ -269,10 +271,10 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
     assertEqual(explodeAndDraw(5, 10), 2048, "allocation stops at the limit");
 
     // the particles die; the free paths in rDrawParticles give the count back
-    r_part.rDrawParticles(); // same time: nothing dies, nothing allocates
+    TR_DrawParticles(); // same time: nothing dies, nothing allocates
     cl.time = 100;
     cl.oldtime = 100;
-    r_part.rDrawParticles();
+    TR_DrawParticles();
     assertEqual(scene.children.length, 0, "all dead, mesh removed");
     assertEqual(explodeAndDraw(5, 100), 2048, "room again after they died");
 
@@ -296,7 +298,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
   } finally {
     rSetParticleLimit(0);
     r_part.rClearParticles();
-    r_part.rDrawParticles();
+    TR_DrawParticles();
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(

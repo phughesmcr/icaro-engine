@@ -42,3 +42,45 @@ export function TR_AsDedicated(fn) {
 }
 
 export { clFrame, clWorld };
+
+const { rBound } = await import("../../src/render/bound.ts");
+const { rState } = await import("../../src/render/render_state.ts");
+const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
+const { threeScene } = await import("../../src/render/scene_tables.ts");
+const { rStepParticles, pscriptStepParticles } = await import(
+  "../../src/render/particles/fx_particles.ts"
+);
+const { rDrawParticles } = await import(
+  "../../src/render/particles/points.ts"
+);
+const { rShowScriptParticles } = await import(
+  "../../src/render/particles/script_draw.ts"
+);
+
+/**
+ * What a frame's first screen view does for the legacy particles: fx's step
+ * from the bound frame, then the draw, as scene_passes.ts
+ * rDrawFirstViewParticles does (scene_passes_test.ts runs that one).
+ */
+export function TR_DrawParticles() {
+  const cl = rBound.rFrame;
+  if (cl === null) return;
+  const pools = threeScene.tables.particles;
+  rStepParticles(cl.time, cl.oldtime, cl.sv_gravity, pools);
+  rDrawParticles(pools);
+}
+
+/** The same for the scripted particles, into `scene`. */
+export function TR_DrawScriptParticles(scene, skyFrame = -1, skyOrigin = null) {
+  const cl = rBound.rFrame;
+  if (cl === null || scene === null) return;
+  pscriptStepParticles(
+    rBound.rWorld?.worldmodel ?? null,
+    cl.time,
+    rState.rFrameCount,
+    rOrigin,
+    skyFrame,
+    skyOrigin,
+  );
+  rShowScriptParticles(scene);
+}

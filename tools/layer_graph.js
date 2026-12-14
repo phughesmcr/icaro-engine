@@ -614,11 +614,6 @@ export const DUPLICATE_GLOBALS = [
     names: ["losStart"],
     files: ["apps/headless/agent/text.ts", "apps/headless/agent/walk_grid.ts"],
   },
-  {
-    why: "unrelated: a script particle pool and the renderer's particle sink",
-    names: ["particles"],
-    files: ["src/fx/particle_script.ts", "src/render/renderer.ts"],
-  },
 ];
 
 const CONSTANT_NAME = /^[A-Z][A-Z0-9_]*$/;

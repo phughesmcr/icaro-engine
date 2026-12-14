@@ -1129,3 +1129,51 @@ Deno.test("R_SetupAliasLighting: a CSQC program's light replaces the light of th
     });
   }
 });
+
+Deno.test("a frame's first view steps the legacy particles into the scene's pools", async () => {
+  const { rInitParticles, rSetParticleScene } = await import(
+    "../../src/render/particles/points.ts"
+  );
+  const { rClearParticles, rParticleExplosion } = await import(
+    "../../src/render/particles/fx_particles.ts"
+  );
+  const { threeScene } = await import("../../src/render/scene_tables.ts");
+  const oldTime = cl.time;
+  const oldOldtime = cl.oldtime;
+  const oldScene = rState.scene;
+  const oldTextures = glquake._allGameTextures.slice();
+  const scene = new THREE.Scene();
+  const pools = threeScene.tables.particles;
+
+  try {
+    rInitParticles();
+    rSetParticleScene(scene);
+    rState.scene = scene;
+    cl.time = 10;
+    cl.oldtime = 9.9;
+    rParticleExplosion(new Float32Array([0, 0, 0]));
+    pools.count = 0;
+
+    gl_rmain.rDrawFirstViewParticles();
+    assertEqual(pools.count > 0, true, "the step wrote the live particles");
+    const before = pools.position.slice(0, pools.count * 3);
+
+    gl_rmain.rDrawFirstViewParticles();
+    let moved = false;
+    for (let i = 0; i < before.length; i++) {
+      if (pools.position[i] !== before[i]) moved = true;
+    }
+    assertEqual(moved, true, "the next frame's step moved them");
+  } finally {
+    rClearParticles();
+    gl_rmain.rDrawFirstViewParticles();
+    rState.scene = oldScene;
+    cl.time = oldTime;
+    cl.oldtime = oldOldtime;
+    glquake._allGameTextures.splice(
+      0,
+      glquake._allGameTextures.length,
+      ...oldTextures,
+    );
+  }
+});

@@ -48,6 +48,7 @@ import { audioOutputPorts } from "../../../src/audio/output.ts";
 import { dynresHiddenPorts } from "../../../src/render/dynamic_resolution.ts";
 import { netRegisterBrowserTransports } from "./net_browser.ts";
 import { rCreateBrowserRenderer } from "./render_browser.ts";
+import { fxParticleSink } from "../../../src/render/particles/fx_particles.ts";
 import { d8to24table, vid } from "../../../src/platform/vid_state.ts";
 import { vidInit, vidShutdown } from "../../../src/platform/browser/video.ts";
 import {
@@ -104,6 +105,8 @@ export function composePage(clientGame: ClientGame | null) {
   const clhost = wireClient({
     vid,
     renderer: browserRenderer.renderer,
+    // The client's particle effects (ParticleSink), off the renderer
+    particles: fxParticleSink,
     // The game's client half: its menus, HUD and temp entities
     game: clientGame,
     getPaletteTable: () => d8to24table,

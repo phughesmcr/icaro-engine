@@ -243,7 +243,7 @@ export async function freeze(
   sysSetRandomSeed(seed);
   realRandom ??= Math.random;
   Math.random = seeded(Math.imul(++freezes, 0x9e3779b9) ^ seed);
-  renderer?.particles.clear();
+  clState.clParticleSink?.clear();
   for (const entities of [clEntities, clStaticEntities]) {
     for (const entity of entities) entity.syncbase = 0;
   }

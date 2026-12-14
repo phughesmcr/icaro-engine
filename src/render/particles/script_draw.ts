@@ -8,15 +8,8 @@
 
 import * as THREE from "three";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
-import {
-  particles,
-  pscriptEnsureConfigs,
-  pscriptGeneration,
-  pscriptRunParticleWeather,
-  pscriptUpdateParticles,
-} from "../../fx/particle_script.ts";
+import { particles, pscriptGeneration } from "../../fx/particle_script.ts";
 import { decals } from "../../fx/decal.ts";
-import { runSurfaceEmitters } from "../../fx/surface.ts";
 import {
   type ParticleType,
   pscriptEnterRunList,
@@ -33,30 +26,6 @@ import { conDPrintf } from "../../console/print.ts";
 import { rOrigin, rRefdef, vpn, vright, vup } from "../frontend/refdef.ts";
 import { vidState } from "../../platform/vid_state.ts";
 import { rAddLast, srgbToLinear } from "./points.ts";
-import { rState } from "../render_state.ts";
-
-/** ParticleSink.particleWeather */
-export function rParticleWeather(
-  mins: Float32Array,
-  maxs: Float32Array,
-  dir: Float32Array,
-  count: number,
-  colour: number,
-  effect: "rain" | "snow",
-): void {
-  const cl = rBound.rFrame;
-  if (cl === null) return;
-  pscriptRunParticleWeather(
-    rBound.rWorld?.worldmodel ?? null,
-    mins,
-    maxs,
-    dir,
-    count,
-    colour,
-    effect,
-    cl.time,
-  );
-}
 
 /** The pictures QSS makes up, besides the ball and the beam */
 type MadeUp = "fuzzy" | "classic" | "white" | "fan";
@@ -853,47 +822,6 @@ function upload(attribute: THREE.BufferAttribute, length: number): void {
   attribute.clearUpdateRanges();
   attribute.addUpdateRange(0, length);
   attribute.needsUpdate = true;
-}
-
-/**
- * The client time the particles were last moved to
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles `oldtime`
- */
-let oldTime = 0;
-
-/**
- * Moves the scripted particles on to the client's time and draws them. Drawing
- * the same time again, as timerefresh does, moves nothing. `skyframecount` and
- * `skyorg` are of the skyroom drawn before this view, so that it rains there.
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles
- */
-export function rDrawScriptParticles(
-  scene: THREE.Scene | null,
-  skyframecount = -1,
-  skyorg: Float32Array | null = null,
-): void {
-  const cl = rBound.rFrame;
-  if (cl === null || scene === null) return;
-
-  const world = rBound.rWorld?.worldmodel ?? null;
-  const frametime = Math.max(0, Math.min(cl.time - oldTime, 1));
-  oldTime = cl.time;
-  if (world !== null) {
-    // loaded with the map, so that its first temp entity has them
-    pscriptEnsureConfigs(world);
-    const { rFrameCount } = rState;
-    runSurfaceEmitters(
-      world,
-      frametime,
-      cl.time,
-      rFrameCount,
-      rOrigin,
-      skyframecount,
-      skyorg,
-    );
-  }
-  pscriptUpdateParticles(world, frametime, cl.time);
-  rShowScriptParticles(scene);
 }
 
 /**
