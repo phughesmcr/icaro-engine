@@ -66,6 +66,8 @@ import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { netSetLocalDriver } from "../../../src/net/transports.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import { hostState } from "../../../src/host/host_state.ts";
+import { debugBoxesPack } from "../../../src/host/debug_boxes.ts";
+import { svDebugServerView } from "../../../src/server/server_init.ts";
 import { hostViewthingFrame } from "../../../src/host/commands/model_viewer.ts";
 import { svSetSpawnNotice } from "../../../src/server/spawn.ts";
 import {
@@ -415,9 +417,28 @@ function spawnNotice(name: string): void {
   post({ t: "loading", name });
 }
 
+/** The "boxes" buffers the page has sent back */
+const boxBuffers: ArrayBuffer[] = [];
+
+/** While r_showbboxes is on, the server's boxes, for the page to draw. */
+function sendBoxes(): void {
+  const mode = Math.abs(Math.trunc(cvarVariableValue("r_showbboxes")));
+  // the renderer draws none in a multiplayer game
+  if (
+    mode === 0 || svs.maxclients > 1 || sv.active !== true || driver === null
+  ) return;
+  const buffer = debugBoxesPack(
+    svDebugServerView,
+    mode,
+    boxBuffers.pop() ?? null,
+  );
+  driver.postControl({ t: "boxes", buffer }, [buffer]);
+}
+
 /** After a frame: the spawn its command buffer ran, then the state. */
 function afterFrame(): void {
   sendStatus(false);
+  sendBoxes();
   const pending = spawnPending;
   if (pending !== null) {
     spawnPending = null;
@@ -467,6 +488,9 @@ function onControl(data: unknown): void {
         return;
       case "rtc":
         if (relay !== null) relay.handle(message);
+        return;
+      case "boxesback":
+        if (boxBuffers.length < 2) boxBuffers.push(message.buffer);
         return;
       case "tell":
         tellJoiners(message.text);

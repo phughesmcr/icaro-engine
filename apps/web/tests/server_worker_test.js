@@ -13,10 +13,14 @@ import {
 } from "../../headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { devWriteRefusal } from "../../headless/dev/guard.ts";
-import { cl, cls } from "../../../src/client/session.ts";
+import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { SIGNONS } from "../../../src/host/client_port.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
-import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
+import {
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSet,
+} from "../../../src/console/cvar.ts";
 import { localServer } from "../../../src/host/local_server.ts";
 import { hostAutoSave } from "../../../src/host/commands/save_page.ts";
 import { STAT_HEALTH } from "../../../src/sim/limits.ts";
@@ -25,6 +29,7 @@ import { storageListSettingKeys } from "../../../src/platform/ports/storage_port
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 import { AUTOSAVE_META_KEY } from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/server/state.ts";
+import { r_showbboxes } from "../../../src/render/debug_view.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
@@ -86,6 +91,9 @@ async function framesUntil(until, max, what) {
   }
   if (until() === false) throw new Error(what + " after " + max + " frames");
 }
+
+// as the renderer does on a page, before the Worker is sent the cvars
+cvarRegisterVariable(r_showbboxes);
 
 Deno.test("a server in a Worker runs single player for the page's client", async () => {
   // an external .vis for the map changelevel goes to, which the page reads
@@ -294,7 +302,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 });
 
 // runs after the test above, on the host and Worker it started
-Deno.test("pause, autosave, noclip and startdemos with the server in a Worker", async () => {
+Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Worker", async () => {
   const worker = headlessServerWorker();
   try {
     await headlessMap(GD_BASE_MAPS.hub, 3000);
@@ -343,8 +351,10 @@ Deno.test("pause, autosave, noclip and startdemos with the server in a Worker", 
     cbufAddText("changelevel " + GD_BASE_MAPS.next + "\n");
     await framesUntil(
       () =>
-        localServer().name === GD_BASE_MAPS.next && cls.signon === SIGNONS &&
-        hostState.noclipAnglehack === false,
+        // the name comes ahead of the reconnect: the world says the client
+        // is on the new map
+        cl.worldmodel?.name === "maps/" + GD_BASE_MAPS.next + ".bsp" &&
+        cls.signon === SIGNONS && hostState.noclipAnglehack === false,
       3000,
       "noclip kept through the level change",
     );
@@ -360,6 +370,28 @@ Deno.test("pause, autosave, noclip and startdemos with the server in a Worker", 
       200,
       "noclip still on",
     );
+
+    // r_showbboxes: the server's edicts reach the view the renderer draws
+    const view = worker.debugView;
+    assertEqual(view.active(), false, "boxes with r_showbboxes 0");
+    cbufAddText("r_showbboxes 1\n");
+    await framesUntil(() => view.active() === true, 200, "no boxes");
+    assert(view.numEdicts() > 1, "no edicts");
+    const player = view.player();
+    assert(player !== null && player === view.edict(1), "no player");
+    const origin = clEntities[cl.viewentity].origin;
+    for (let i = 0; i < 3; i++) {
+      assert(
+        Math.abs(player.v.origin[i] - origin[i]) < 1,
+        "the player's box is elsewhere",
+      );
+    }
+    assert(player.v.maxs[2] > player.v.mins[2], "an empty box");
+    assertEqual(view.fatPVS(origin).length, 0, "a PVS in mode 1");
+    // mode 2 hides what is out of sight, by the server's fat PVS
+    cbufAddText("r_showbboxes 2\n");
+    await framesUntil(() => view.fatPVS(origin).length > 0, 200, "no PVS");
+    cbufAddText("r_showbboxes 0\n");
 
     // startdemos while the Worker's server runs starts no demo loop
     cls.demonum = 0;

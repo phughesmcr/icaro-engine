@@ -75,6 +75,8 @@ export interface SWClientState {
 /** Page to Worker, over the port. */
 export type SWPageMessage =
   /** Every cvar the page has, after its hostInit */
+  /** A "boxes" buffer, for the next */
+  | { readonly t: "boxesback"; readonly buffer: ArrayBuffer }
   | {
     readonly t: "cvars";
     readonly list: readonly (readonly [string, string])[];
@@ -142,6 +144,8 @@ export interface SWViewthing {
 
 /** Worker to page, over the port. */
 export type SWWorkerMessage =
+  /** r_showbboxes' server view (debugBoxesPack), after a frame */
+  | { readonly t: "boxes"; readonly buffer: ArrayBuffer }
   | { readonly t: "ready" }
   /** The Worker couldn't start: the page runs the server itself */
   | { readonly t: "failed"; readonly message: string }

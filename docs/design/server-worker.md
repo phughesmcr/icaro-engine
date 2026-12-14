@@ -90,6 +90,7 @@ one bundle.
 | `shutdown`, `autosave`                 | `tock` (a tick ran), `loading` (a map is about to load), `autosaved` (the map, or none) |
 | `tell`: a notice for the room's joiners | |
 | `rtc`: a joiner's channel and its events (the relay) | `rtc`: the Worker's sends and closes (the relay) |
+| `boxesback`: a `boxes` buffer, for the next | `boxes`: while `r_showbboxes` is on in single player, what `DebugServerView` reads, in one transferred buffer |
 | `fetched`: whether the page has the file | `fetch`: a map a `changelevel` must fetch, which the page fetches too, so its client finds it on the reconnect |
 |                                        | `storage`: a save or autosave the server wrote |
 
@@ -187,8 +188,9 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 - **CSQC**: `csqcCanCall` compares `qcvm` with the server's VM; on the page
   in Worker mode there is only the CSQC VM, which is simpler.
 - **Server-only debugging on the page** (deviations in Worker mode):
-  `r_showbboxes` draws nothing, and the dev functions (`apps/headless/dev/`)
-  need `host_serverworker 0`.
+  the dev functions (`apps/headless/dev/`) need `host_serverworker 0`.
+  `r_showbboxes` draws the server's boxes: the Worker sends them after each
+  frame (`src/host/debug_boxes.ts`).
 - **Agent API**: it already falls back to the client's view when
   `sv.active` is false (its `truth` paths), so `observe`, `cmd`, `goto`,
   `new_game` and `screen_rgba`, which `deno task smoke` and the browser

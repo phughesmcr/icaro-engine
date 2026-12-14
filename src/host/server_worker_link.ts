@@ -31,6 +31,8 @@ import {
   setLocalServerLink,
 } from "./local_server.ts";
 import { hostState } from "./host_state.ts";
+import { DebugBoxes } from "./debug_boxes.ts";
+import type { DebugServerView } from "../platform/ports/render_port.ts";
 import { netSetLocalDriver } from "../net/transports.ts";
 import { comEnsureFile } from "../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../platform/sys.ts";
@@ -115,6 +117,8 @@ const SW_LOADING_HUNG_S = 60;
 
 /** A started Worker, ready for the page's hostInit. */
 export interface ServerWorker {
+  /** What the renderer draws r_showbboxes from. */
+  readonly debugView: DebugServerView;
   /** Before hostInit: the driver, the view and link, the ticker. */
   install(): void;
   /** After hostInit: sends every cvar, and each change from then on. */
@@ -265,6 +269,10 @@ function createServerWorker(
   // one object, posted (copied) each tick
   const tickMessage = { t: "tick" as const, frametime: 0, client: tickClient };
 
+  const boxes = new DebugBoxes(
+    () => workerServer.active === true,
+    (index) => clientHostState.host?.cl.modelPrecache[index] ?? null,
+  );
   const post = (message: SWPageMessage): void => {
     driver.postControl(message);
   };
@@ -402,7 +410,14 @@ function createServerWorker(
         tickAwaited = false;
         loading = false;
         return;
+      case "boxes":
+        boxes.take(message.buffer);
+        driver.postControl({ t: "boxesback", buffer: message.buffer }, [
+          message.buffer,
+        ]);
+        return;
       case "loading":
+        boxes.clear();
         loading = true;
         workerServer.name = message.name;
         return;
@@ -489,6 +504,7 @@ function createServerWorker(
   };
 
   return {
+    debugView: boxes,
     install() {
       netSetLocalDriver(driver);
       setLocalServerLink(workerServer, link);
