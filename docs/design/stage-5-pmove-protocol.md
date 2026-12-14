@@ -107,8 +107,9 @@ What each does:
 
 ## Where `playerMove` lives
 
-`src/sim/pmove.ts` has been in `sim/` since stage 1 and imports only `sim/`,
-but only the client runs it: no `server/` file imports it. The layer check
+`src/sim/pmove.ts` has been in `sim/` since the layout freeze and imports
+only `sim/`, but only the client runs it: no `server/` file imports it. The
+layer check
 lets `server/` and `client/` import `sim/` and neither import the other
 (`tools/layer_graph.js`, `ABOVE`), so anything both sides share lives in
 `sim/`. The review's target is one movement module there ([structure
@@ -121,8 +122,9 @@ shared part becomes `src/sim/pmove/`.
   and handing `movevars` to the browser input (`src/wire/client.ts:109`,
   `wireInput`).
 - **State:** `pmove`, `movevars` and the file's `onground` / `waterlevel`
-  variables are module singletons. The in-thread server (until stage 4 PR 11) and tests that run both
-  ends in one realm would overwrite each other. The module takes an explicit
+  variables are module singletons. The in-thread server (until stage 4
+  PR 11) and tests that run both ends in one realm would overwrite each
+  other. The module takes an explicit
   state object and movevars; client and server each own one. No allocation per
   move.
 
@@ -570,7 +572,9 @@ jump is running, all three components are scaled by the same formula.
 
 - A client with `runsMoves` false still goes through `svPhysicsClient` from
   `svPhysics` (`physics.ts:1675-1677`): before its first move of a level
-  (`signon.ts:86`, `svSendServerinfo`), and while single player is paused.
+  (`signon.ts:86`, `svSendServerinfo`). That first move waits while the game
+  is paused or single player is in the console or menus, and during those
+  `hostServerFrame` runs no `svPhysics` at all (`server_frame.ts:60-63`).
 - A `MOVETYPE_WALK` entity that is not a client (a QuakeC walker bot) stays on
   `svWalkMove` with its own think, ladderless (`physics.ts:1698-1710`,
   `svPhysics`). A bot
@@ -637,14 +641,15 @@ worse than the parent's worst run:
 - `scenarios/teleport.js`: distance along the new facing (shorter is worse) and
   across it (longer is worse).
 
-In order. PRs 3 to 5 do not wait for 1 and 2. What each waits for in stage 4 is [below](#depends-on-stage-4).
+In order. PRs 3 to 5 do not wait for 1 and 2. What each waits for in stage 4
+is [below](#depends-on-stage-4).
 
 1. **Explicit state** (mechanical): split the file in place, so the part that
    moves holds no module state and nothing client-only. Gate: same test
    outcomes, count and bench checksums. Tests: `pmove_test.ts`,
    `prediction_test.ts`, `prediction_nq_test.ts`, `player_test.ts`.
-2. **Move it to `src/sim/pmove/`** (mechanical: a move only,
-   while no other PR touches `src/`). Same gate and tests.
+2. **Move it to `src/sim/pmove/`** (mechanical: a move only, while no other
+   PR touches `src/`). Same gate and tests.
 3. **`PlayerPostThink` once per packet** (behaviour). Test, in
    `player_test.ts`: once for a packet of several moves, with the last move's
    antilag view time.
@@ -719,28 +724,31 @@ mechanical move here still needs a window with no other PR touching `src/`.
 | --- | --- | --- | --- |
 | 1 Explicit state | none | Only `src/sim/pmove.ts` and its client callers. | Yes |
 | 2 Move to `src/sim/pmove/` | none (a `src/` window) | A move only. | Yes, in a window |
-| 3 `PlayerPostThink` once per packet | 5 (pending) | It moves the think into `svReadClientMove` and `svFillMoves`, which `svRunClients` calls from the frame that PR 5 makes the one `serverFrame` for both Worker clocks and the room. PR 5 also re-baselines netplay. 9 (pending) makes `player_test.ts`, where its test goes, a server-only realm test. | No |
+| 3 `PlayerPostThink` once per packet | 5 (pending), for the baseline | Not a code dependency: it edits `svReadClientMove` and `svFillMoves` in `player.ts`, not the frame. But `svRunClients` runs them from the frame that PR 5 makes the one `serverFrame` for both Worker clocks and the room, and PR 5 re-baselines netplay. 9 (pending) makes `player_test.ts`, where its test goes, a server-only realm test. | Possible; better after 5 |
 | 4 One split rule | 5 (pending), for the baseline | No shared code: `svRunCmd` and `clPredictUsercmd`. Its netplay gate should compare against PR 5's new baseline, not straddle it. | Possible; better after 5 |
 | 5 `sv_waterfriction` | none | A server cvar in `physics.ts` and the movevars in `signon.ts`. Cvars already mirror between the page and the Worker ([server-worker](server-worker.md)). | Yes |
-| 6 The pmove driver | 5, 8, 11, 12 (all pending) | 5: `svPhysicsClient` is reached through `svPhysics` from the one `serverFrame`. 8: until then the content sweep forces `serverworker=0`, so it would not test the path players run. 11: `clServerInStep` (`prediction.ts:1984`) reads `serverInThread()` and the `localServer` view, which PR 11 deletes; single player's prediction changes here (below). 12: `svCheckVelocity` (`physics.ts:395`) moves to `sim/` behind `CsqcWorld`, and the `maxvelocity` clamp in `playerMove` should share it. | No |
-| 7 Overrides | 12, 12b (pending), and stage 5 PR 6 | The server builtin #347 shares the physent build with CSQC's `pfRunstandardplayerphysics` (`client/csqc/input.ts`), whose world queries PR 12 moves to `sim/`. 12b splits each game into a manifest and a server module, which changes where server builtins and `prExtfuncs` are wired. | No |
+| 6 The pmove driver | 5, 8 and 11 (pending); 12 preferred | 5: `svPhysicsClient` is reached through `svPhysics` from the one `serverFrame`. 8: until then the content sweep forces `serverworker=0`, so it would not test the path players run. 11: `clServerInStep` (`prediction.ts:1984`) reads `serverInThread()` and the `localServer` view, which PR 11 deletes; single player's prediction changes here (below). 12 (preferred, not required): `svCheckVelocity` (`physics.ts:395`) moves to `sim/` behind `CsqcWorld`, where the `maxvelocity` clamp in `playerMove` could share it rather than copy it. | No |
+| 7 Overrides | stage 5 PR 6; 12 preferred | The server builtin #347 shares the physent build with CSQC's `pfRunstandardplayerphysics` (`client/csqc/input.ts`), whose world queries PR 12 moves to `sim/`, so after 12 the shared build has one place to live. `prExtfuncs` is wired in `vm/` and `server/`, not in the game modules, so 12b does not touch it. | No |
 | 8 Demo readers to `client/demo/` | none (a `src/` window) | A move only, inside `client/net/parse/`. Stage 4 PR 10 moves `tests/client/net/parse/message_test.ts` onto the Worker; land 8 before or after 10, not alongside. | Yes, in a window |
 | 9 Refuse the old numbers on a socket | none | Client-only: the reader choice in `parse/message.ts`. Until stage 4 PR 11 there are two local paths, in thread and in the Worker; both already carry 1015 and both go through the same reader choice, so the gate runs smoke with `serverworker` 0 and 1. Stage 4 PR 10 moves eight of the test files this PR edits onto the Worker: seven in `tests/client/csqc/` and `net/parse/message_test.ts`. | Yes |
 
-So 1, 5 and 9 can start now, and 2 and 8 in the next `src/` window. 3 and 4
-wait for stage 4 PR 5, 6 for PR 12 (and so for 5, 8 and 11 before it), and 7
-for PR 12b.
+So 1, 5 and 9 can start now, and 2 and 8 in the next `src/` window (question
+1 below). 3 and 4 are better after stage 4 PR 5; 6 waits for PR 11 (and so for
+5 and 8 before it), better after 12; 7 follows 6.
 
 Outside stage 4: [stage 7](stage-7-entity-store.md#physics-hooks) PR 5 adds
 TS physics ids, and the pmove step must then require none where it requires no
-`.customphysics`. Whichever of stage 7 PR 5 and stage 5 PR 6 lands second makes
-that change.
+`.customphysics`. Stage 7's note gives that change to its PR 5, in the code
+and in this note. If stage 5 PR 6 lands after it, the driver carries the check
+from the start.
 
-Two things stage 4 has already settled for this stage:
+Two things stage 4 has decided for this stage:
 
-- **The pmove driver lives in one place.** Worker and room both reach
-  `svPhysicsClient` through `svPhysics` from `serverFrame`
-  ([stage 4 risks](stage-4-separate-realms.md#risks-and-rollbacks)).
+- **The pmove driver lives in one place.** Once stage 4 PR 5 lands, Worker and
+  room both reach `svPhysicsClient` through `svPhysics` from one
+  `serverFrame` ([stage 4 risks](stage-4-separate-realms.md#risks-and-rollbacks)).
+  Today the in-thread frame (`hostServerFrame`, `server_frame.ts:43`) and the
+  Worker's frame are separate.
 - **A paused room drops moves** rather than queueing them. Stage 4 decision 6
   makes rooms honour `pause`; `svMovesRun` (`player.ts:736`) already refuses
   moves while `sv.paused`, and only sets the acknowledged sequence and buttons.
@@ -748,7 +756,12 @@ Two things stage 4 has already settled for this stage:
 
 ### Owner questions stage 4 reopens
 
-1. **Does single player predict?** Today it does not: `clServerInStep` treats
+1. **Can stage 5 start before stage 4 finishes?** Stage 4's risk table says
+   stage 4 finishes first. **Recommendation:** yes for 1, 5 and 9 now, and 2
+   and 8 in a `src/` window; 3, 4, 6 and 7 wait for stage 4 PR 5's new netplay
+   baseline, so a regression is pinned on one change, and for the rows above.
+   Stage 4's risk row changes to match once this is decided.
+2. **Does single player predict?** Today it does not: `clServerInStep` treats
    single player as in step with its server. Stage 4 puts that server in a
    Worker whose reply is read a page frame after the move (a median of 34 ms
    against 17 ms in thread at 60 Hz,
@@ -758,9 +771,6 @@ Two things stage 4 has already settled for this stage:
    the lockstep `step` mode of stage 4 PR 6, which is in step by construction,
    not `serverInThread()` or `maxClients`. PR 6 records the feel change
    (movement stops trailing input by a frame).
-2. **Do movement PRs wait for stage 4 PR 5's new netplay baseline?**
-   **Recommendation:** yes for 3, 4, 6 and 7, so a regression is pinned on one
-   change; the others (1, 2, 5, 8, 9) go ahead.
 3. **Which path does the content sweep test before stage 4 PR 8?**
    **Recommendation:** behaviour PRs that land before it (5 and 9) run the
    sweep as it is, in thread, and the smoke test with `serverworker` 0 and 1.
