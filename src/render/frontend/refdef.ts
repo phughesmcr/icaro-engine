@@ -51,6 +51,27 @@ export const r_noshadow_list: CvarDesc = {
   value: 0,
 };
 
+// id's cvars the instance fill reads (render/frontend/instances.ts);
+// definitions.ts re-exports them. startup.ts rInit registers them.
+export const r_drawentities: CvarDesc = {
+  name: "r_drawentities",
+  string: "1",
+  value: 1,
+};
+export const r_drawviewmodel: CvarDesc = {
+  name: "r_drawviewmodel",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+export const r_shadows: CvarDesc = {
+  name: "r_shadows",
+  string: "0",
+  value: 0,
+  archive: true,
+  flags: URL_SAFE,
+};
+
 // RefDef -- refresh definition
 //
 // !!! if this is changed, it must be changed in asm_draw.h too !!!
