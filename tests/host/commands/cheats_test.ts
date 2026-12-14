@@ -1,4 +1,4 @@
-// host/commands/cheats.ts: cheat command arguments.
+// host/ and server/commands/cheats.ts: cheat command arguments.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";

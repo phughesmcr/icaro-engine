@@ -282,16 +282,18 @@ takes. No file re-exports another to keep an old path working.
 
 Stage 4's PR 4b divides the mixed handlers, and stage 4's PR 4c splits `register` into
 a server-realm and a page registrar
-([decision 6](#owner-decisions-2026-12-13)). So each file here holds handlers for
-one of them, and its tag says which. **Server** is wherever the server runs (the
-page, the Worker or a dedicated process), **page** needs the client, and **both**
-means both registrars take the whole file. The tags come from reading each
+([decision 6](#owner-decisions-2026-12-13)). Each file's tag says which realm's
+handlers it holds. **Server** is wherever the server runs (the page, the Worker or
+a dedicated process), **page** needs the client, and **both** means both
+registrars take from the file: the whole of it or, where 4b divided its handlers,
+each its own halves. The tags come from reading each
 handler's forwarding and `cls` or `sv` use; check them again in this doc's PR 7.
 
-Stage 4's PR 4c moves the server-tagged files on from `host/commands/` to
-`server/commands/`. They move twice, which is deliberate: until 4b divides their
-handlers they reach into `host/`, which `server/` may not import. Files tagged
-both go to a folder both realms may import, which 4c settles.
+Stage 4's PR 4c moves the server-tagged files, and the server halves of the
+divided ones, on from `host/commands/` to `server/commands/`. They move twice,
+which is deliberate: until 4b divided their handlers they reached into `host/`,
+which `server/` may not import. The other files tagged both go to a folder both
+realms may import, which 4c settles.
 
 | File | Tag | Commands and helpers |
 | --- | --- | --- |
@@ -315,8 +317,8 @@ both go to a folder both realms may import, which 4c settles.
 Since stage 4's PR 4b, `chat`, `client`, `cheats`, `level` and `save` are tagged
 both: each holds page halves and server halves, which PR 4c parts.
 
-Checked in PR 7: the tags hold, and these server-tagged handlers also read the
-page, for stage 4's PR 4b: `pause` (the demo pause), `status` and `ping`
+Checked in PR 7: the tags held, and these handlers, then tagged server, also read
+the page, for stage 4's PR 4b: `pause` (the demo pause), `status` and `ping`
 (`cls.netcon`), `map` (`cl.levelname`), and `load` (calls `hostReconnectF`).
 
 The saved autosave's name and time stay in `save`, which exports a reset for
