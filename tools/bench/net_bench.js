@@ -33,7 +33,8 @@ import {
   svClearDatagram,
   svSendClientMessages,
 } from "../../src/server/datagram.ts";
-import { svInit, svSpawnServer } from "../../src/server/sv_main.ts";
+import { svInit } from "../../src/server/server_init.ts";
+import { svSpawnServer } from "../../src/server/spawn.ts";
 import { svFatPVS } from "../../src/server/pvs.ts";
 import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";

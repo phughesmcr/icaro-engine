@@ -395,7 +395,7 @@ Notes:
   `Uint8Array(MAX_SCOREBOARD)`), which the frame-time retranslate in
   `player_skin.ts` uses when a model's header changes.
 - **`setDebugServer`** takes a `DebugServerView`: the page's compose passes
-  `sv_main.ts`'s `svDebugServerView`, and `fatPVS` fixes the two-argument type.
+  `server_init.ts`'s `svDebugServerView`, and `fatPVS` fixes the two-argument type.
 - **Console commands** (`fog`, `pointfile`, `timerefresh`, `sky`) keep
   registering themselves; they need no session method. `pointfile` and
   `timerefresh` read the frame's clock and the session's world.
@@ -1050,7 +1050,7 @@ so the CRC is the game's to choose even though the field layout is core's.
 The content files that id's C names in the engine come from the game: the server
 reads `GameModule.assets`, and the client and renderer `ClientGame.assets`. If a
 game names a `playerModel`, its `worldspawn` must precache it:
-`svCreateBaseline` (`sv_main.ts`, as id's `sv_main.c`) looks it up for every
+`svCreateBaseline` (`spawn.ts`, as id's `sv_main.c`) looks it up for every
 client slot and calls `sysError` if it is missing. The stub names none.
 
 `tests/game-api/stub_client_game_test.ts` does the same for the client half: it boots the

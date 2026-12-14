@@ -2221,7 +2221,7 @@ export function clInitPrediction(): void {
   cvarRegisterVariable(cl_solid_players);
   cvarRegisterVariable(cl_predict_players);
   cvarRegisterVariable(cl_nqpmove);
-  // SERVER_OK: sv_main.ts svWriteMovevars, every signon (prediction)
+  // SERVER_OK: signon.ts svWriteMovevars, every signon (prediction)
   cmdAddCommand("_movevars", clMovevarsF, SERVER_OK);
   cmdAddCommand("netstats", clNetStatsF);
   pmoveInit();

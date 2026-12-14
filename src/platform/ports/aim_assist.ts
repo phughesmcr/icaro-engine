@@ -4,7 +4,7 @@
 
 // sv_aim for each level, about 0, 14, 22, 30 and 37 degrees each side;
 // level 2 is id's default (0.93). sv_aim itself defaults to 1, autoaim off,
-// as QuakeSpasm-Spiked (sv_main.ts)
+// as QuakeSpasm-Spiked (server_init.ts)
 const AIM_ASSIST_CONES = [1, 0.97, 0.93, 0.87, 0.8];
 
 /** The widest touch_aimassist level */

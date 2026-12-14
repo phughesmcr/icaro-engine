@@ -15,7 +15,7 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { hostShutdownServer } = await import("../../../src/host/abort.ts");
 const pr_edict = await import("../../../src/vm/edict.ts");
 const progs = await import("../../../src/vm/progs.ts");
-const sv_main = await import("../../../src/server/sv_main.ts");
+const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
@@ -33,7 +33,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
-      sv_main.svInit(null);
+      server_init.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start ran");

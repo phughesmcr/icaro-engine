@@ -441,7 +441,7 @@ Deno.test("dev tools: the game and the servers don't import apps/headless/dev/",
     const file of [
       "apps/web/src/engine_start.ts",
       "src/host/startup.ts",
-      "src/server/sv_main.ts",
+      "src/server/spawn.ts",
     ]
   ) {
     assert(reached.has(file), "the walk misses " + file);

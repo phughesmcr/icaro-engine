@@ -27,7 +27,7 @@ import {
   cmdArgv,
   cmdForwardToServer,
 } from "../../console/cmd.ts";
-import { svDropClient } from "../../server/sv_main.ts";
+import { svDropClient } from "../../server/client_drop.ts";
 import {
   type Client,
   NUM_PING_TIMES,
