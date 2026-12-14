@@ -250,7 +250,7 @@ This is a web-only addition, like `in_web.js`.
     itself (`host_framerate`, or a bypass of `_Host_FilterTime`) rather than
     relying on `hostFrame( 1 / 72 )` passing the `host_maxfps` gate.
   - `step` must be async. Map loads fetch files with promises (`comEnsureFile`
-    in `src/server/host_cmd.ts` and `src/client/net/cl_parse.ts`), so
+    in `src/host/commands/level.ts` and `src/client/net/cl_parse.ts`), so
     `map` and `changelevel` finish across event-loop turns. `step` should wait
     for the level to be ready before counting tics.
   - This removes the dependence on `requestAnimationFrame`, which browsers
@@ -259,7 +259,7 @@ This is a web-only addition, like `in_web.js`.
   - Rendering can be skipped on non-final tics (ViZDoom's
     `update_state =
     false`) with a flag checked around `scrUpdateScreen`
-    (`src/server/host_frame.ts`).
+    (`src/host/frame.ts`).
 - **Determinism**, for RL and reproducible bug reports:
   - Gameplay determinism only needs the server-side calls seeded. The
     client-side calls are cosmetic.
