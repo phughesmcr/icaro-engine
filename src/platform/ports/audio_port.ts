@@ -1,4 +1,3 @@
-/// <reference lib="dom" />
 /**
  * Target-neutral music port. The realm's wiring (src/wire/) installs the core's
  * sound, command, cvar and pak functions on audioPort and the browser's music
@@ -60,7 +59,6 @@ export interface AudioPort {
    */
   gameDirHasLoose: (gamedir: string, name: string) => boolean;
   bgmvolume: { value: number };
-  getAudioContext: () => AudioContext | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
   /** output.ts sUpdateLevels and the two levels it filters (gamepad rumble) */
   updateLevels: () => void;
@@ -100,7 +98,6 @@ export const audioDefaults: Readonly<AudioPort> = Object.freeze({
   gameDirPakFile: (_gamedir: string, _name: string) => null,
   gameDirHasLoose: (_gamedir: string, _name: string) => false,
   bgmvolume: Object.freeze({ value: 1 }),
-  getAudioContext: () => null,
   setSoundCallbacks: (_cbs: SoundCallbacks) => {},
   updateLevels: () => {},
   getHiFreqLevel: () => 0,
