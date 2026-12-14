@@ -23,7 +23,7 @@ import {
   cvarSortedList,
 } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { hostSetWorkerTicker } from "../server/host_frame.ts";
+import { hostSetWorkerTicker } from "./frame.ts";
 import { localClient } from "./local_player.ts";
 import {
   type LocalServer,

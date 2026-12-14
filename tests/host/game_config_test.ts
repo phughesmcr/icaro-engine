@@ -30,7 +30,7 @@ const {
   hostAddPageListeners,
   hostQueueStartupConfigs,
   hostWriteConfiguration,
-} = await import("../../src/server/host_frame.ts");
+} = await import("../../src/host/startup.ts");
 const { hostState } = await import("../../src/host/host_state.ts");
 const { storagePort } = await import(
   "../../src/platform/ports/userdata_port.ts"

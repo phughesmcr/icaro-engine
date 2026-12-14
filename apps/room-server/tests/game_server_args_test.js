@@ -500,7 +500,7 @@ Deno.test("the basedir is the pak's directory, or its parent when that is id1", 
 });
 
 Deno.test("sys_ticrate defaults to exactly 1/60 s", async () => {
-  const { sys_ticrate } = await import("../../../src/server/host_frame.ts");
+  const { sys_ticrate } = await import("../../../src/sim/rules_cvars.ts");
   assertEqual(sys_ticrate.value, 1 / 60);
 });
 

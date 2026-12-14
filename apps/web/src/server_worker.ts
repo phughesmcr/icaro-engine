@@ -39,14 +39,14 @@ import {
   cvarVariableValue,
 } from "../../../src/console/cvar.ts";
 import { type Cvar } from "../../../src/console/cvar_registry.ts";
+import { host_maxfps } from "../../../src/sim/rules_cvars.ts";
+import { HOST_NETINTERVAL } from "../../../src/sim/frame_clock.ts";
+import { hostInit } from "../../../src/host/startup.ts";
 import {
-  host_maxfps,
-  HOST_NETINTERVAL,
-  hostInit,
   hostSetShutdownNoWait,
   hostShutdownServer,
-  hostWorkerFrame,
-} from "../../../src/server/host_frame.ts";
+} from "../../../src/host/abort.ts";
+import { hostWorkerFrame } from "../../../src/server/server_frame.ts";
 import {
   hostAutoSaveServer,
   hostSetChangelevelFetch,

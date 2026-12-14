@@ -88,28 +88,31 @@ netPort.openMainMenu: ui/menu/join#mOpenMainMenu
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
-progsDeps.hostError: server/host_frame#hostError
+progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
-hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
-hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
+hostCmdDeps.hostShutdown: host/startup#hostShutdown
+hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
+serverFrameDeps.localClient: host/local_player#localClient
+serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
+autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
 bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
-clientHostCalls.hostError: server/host_frame#hostError
-clientHostCalls.hostEndGame: server/host_frame#hostEndGame
-clientHostCalls.hostClearMemory: server/host_frame#hostClearMemory
-clientHostCalls.hostShutdownServer: server/host_frame#hostShutdownServer
+clientHostCalls.hostError: host/abort#hostError
+clientHostCalls.hostEndGame: host/abort#hostEndGame
+clientHostCalls.hostClearMemory: host/startup#hostClearMemory
+clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
@@ -181,8 +184,8 @@ storagePort.cmdAddCommand: console/cmd#cmdAddCommand
 storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: server/host_frame#hostConfigKey
-storagePort.gameDirs: server/host_frame#hostGameDirs
+storagePort.configKey: host/startup#hostConfigKey
+storagePort.gameDirs: host/startup#hostGameDirs
 userdataDriver.keepDemo: platform/browser/userdata#udKeepDemo
 userdataDriver.openStore: platform/browser/userdata#udOpenStore
 uriPort.origin: inline 37e69885
@@ -244,7 +247,7 @@ modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
 modelLoaders.loadSprite: sim/model/sprite#modLoadSpriteModel
 modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
-comHostError: server/host_frame#hostError
+comHostError: host/abort#hostError
 urlMenuPages.0.title: "Display & HUD"
 urlMenuPages.0.items: inline
 urlMenuPages.1.title: "Graphics"
@@ -358,18 +361,21 @@ netPort.openMainMenu: default
 netPort.giveUpReconnect: default
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
-progsDeps.hostError: server/host_frame#hostError
+progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
-hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
-hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
+hostCmdDeps.hostShutdown: host/startup#hostShutdown
+hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
+serverFrameDeps.localClient: host/local_player#localClient
+serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
+autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -451,8 +457,8 @@ storagePort.cmdAddCommand: console/cmd#cmdAddCommand
 storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: server/host_frame#hostConfigKey
-storagePort.gameDirs: server/host_frame#hostGameDirs
+storagePort.configKey: host/startup#hostConfigKey
+storagePort.gameDirs: host/startup#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -506,7 +512,7 @@ modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
 modelLoaders.loadSprite: sim/model/sprite#modLoadSpriteModel
 modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
-comHostError: server/host_frame#hostError
+comHostError: host/abort#hostError
 urlMenuPages: default
 urlMenuPageListeners: empty
 ## room (apps/room-server/game_server.ts)
@@ -599,18 +605,21 @@ netPort.openMainMenu: default
 netPort.giveUpReconnect: default
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
-progsDeps.hostError: server/host_frame#hostError
+progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
-hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
-hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
+hostCmdDeps.hostShutdown: host/startup#hostShutdown
+hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
+serverFrameDeps.localClient: host/local_player#localClient
+serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
+autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -692,8 +701,8 @@ storagePort.cmdAddCommand: console/cmd#cmdAddCommand
 storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: server/host_frame#hostConfigKey
-storagePort.gameDirs: server/host_frame#hostGameDirs
+storagePort.configKey: host/startup#hostConfigKey
+storagePort.gameDirs: host/startup#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -747,7 +756,7 @@ modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
 modelLoaders.loadSprite: sim/model/sprite#modLoadSpriteModel
 modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
-comHostError: server/host_frame#hostError
+comHostError: host/abort#hostError
 urlMenuPages: default
 urlMenuPageListeners: empty
 ## headless (apps/headless/host.ts)
@@ -840,28 +849,31 @@ netPort.openMainMenu: default
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
-progsDeps.hostError: server/host_frame#hostError
+progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
-hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
-hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
+hostCmdDeps.hostShutdown: host/startup#hostShutdown
+hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
+serverFrameDeps.localClient: host/local_player#localClient
+serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
+autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
 bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
-clientHostCalls.hostError: server/host_frame#hostError
-clientHostCalls.hostEndGame: server/host_frame#hostEndGame
-clientHostCalls.hostClearMemory: server/host_frame#hostClearMemory
-clientHostCalls.hostShutdownServer: server/host_frame#hostShutdownServer
+clientHostCalls.hostError: host/abort#hostError
+clientHostCalls.hostEndGame: host/abort#hostEndGame
+clientHostCalls.hostClearMemory: host/startup#hostClearMemory
+clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
@@ -933,8 +945,8 @@ storagePort.cmdAddCommand: console/cmd#cmdAddCommand
 storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: server/host_frame#hostConfigKey
-storagePort.gameDirs: server/host_frame#hostGameDirs
+storagePort.configKey: host/startup#hostConfigKey
+storagePort.gameDirs: host/startup#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -988,7 +1000,7 @@ modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
 modelLoaders.loadSprite: sim/model/sprite#modLoadSpriteModel
 modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
-comHostError: server/host_frame#hostError
+comHostError: host/abort#hostError
 urlMenuPages: default
 urlMenuPageListeners: empty
 ## netplay (tools/netplay/client_child.ts)
@@ -1081,28 +1093,31 @@ netPort.openMainMenu: ui/menu/join#mOpenMainMenu
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
-progsDeps.hostError: server/host_frame#hostError
+progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/sv_main#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/pr_cmds#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
 edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: server/host_frame#hostClearMemory
+svMainDeps.hostClearMemory: host/startup#hostClearMemory
 svMainDeps.dedicated: inline 99fce07d
-hostCmdDeps.hostShutdown: server/host_frame#hostShutdown
-hostCmdDeps.hostShutdownServer: server/host_frame#hostShutdownServer
+hostCmdDeps.hostShutdown: host/startup#hostShutdown
+hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
 playerDeps.svDropClient: server/sv_main#svDropClient
 playerDeps.localClient: host/local_player#localClient
+serverFrameDeps.localClient: host/local_player#localClient
+serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
+autosaveDeps.localClient: host/local_player#localClient
 monsterMoveDeps.pfChangeyaw: server/builtins/pr_cmds#pfChangeyaw
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
 bspExternalDeps.sv: server/state#sv
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
-clientHostCalls.hostError: server/host_frame#hostError
-clientHostCalls.hostEndGame: server/host_frame#hostEndGame
-clientHostCalls.hostClearMemory: server/host_frame#hostClearMemory
-clientHostCalls.hostShutdownServer: server/host_frame#hostShutdownServer
+clientHostCalls.hostError: host/abort#hostError
+clientHostCalls.hostEndGame: host/abort#hostEndGame
+clientHostCalls.hostClearMemory: host/startup#hostClearMemory
+clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
 csqcWorldCalls.svClearWorld: server/world#svClearWorld
 csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
@@ -1174,8 +1189,8 @@ storagePort.cmdAddCommand: console/cmd#cmdAddCommand
 storagePort.getKeyDest: console/keys/keys#keyGetDest
 storagePort.keyWriteBindings: console/keys/keys#keyWriteBindings
 storagePort.cvarWriteVariables: console/cvar#cvarWriteVariables
-storagePort.configKey: server/host_frame#hostConfigKey
-storagePort.gameDirs: server/host_frame#hostGameDirs
+storagePort.configKey: host/startup#hostConfigKey
+storagePort.gameDirs: host/startup#hostGameDirs
 userdataDriver.keepDemo: default
 userdataDriver.openStore: default
 uriPort.origin: default
@@ -1229,7 +1244,7 @@ modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
 modelLoaders.loadSprite: sim/model/sprite#modLoadSpriteModel
 modelLoaders.loadBrush: sim/model/brush#modLoadBrushModel
 sysErrorDisplay: default
-comHostError: server/host_frame#hostError
+comHostError: host/abort#hostError
 urlMenuPages: default
 urlMenuPageListeners: empty
 ## main (apps/web/src/main.ts)
@@ -1334,6 +1349,9 @@ hostCmdDeps.hostShutdown: default
 hostCmdDeps.hostShutdownServer: default
 playerDeps.svDropClient: default
 playerDeps.localClient: default
+serverFrameDeps.localClient: default
+serverFrameDeps.checkAutosave: default
+autosaveDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default
@@ -1571,6 +1589,9 @@ hostCmdDeps.hostShutdown: default
 hostCmdDeps.hostShutdownServer: default
 playerDeps.svDropClient: default
 playerDeps.localClient: default
+serverFrameDeps.localClient: default
+serverFrameDeps.checkAutosave: default
+autosaveDeps.localClient: default
 monsterMoveDeps.pfChangeyaw: default
 localServerDeps.sv: default
 localServerDeps.svs: default

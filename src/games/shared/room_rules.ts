@@ -17,10 +17,11 @@ import {
 } from "../../console/cvar.ts";
 import { type Cvar } from "../../console/cvar_registry.ts";
 import type { RoomOptions } from "../../game-api/game_module.ts";
-import { noexit, samelevel } from "../../server/host_frame.ts";
 import {
   coop,
   fraglimit,
+  noexit,
+  samelevel,
   skill,
   teamplay,
   timelimit,

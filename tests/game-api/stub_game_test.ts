@@ -24,7 +24,7 @@ import {
   cmdInit,
 } from "../../src/console/cmd.ts";
 import { hostInitCommands } from "../../src/server/host_cmd.ts";
-import { campaign, horde, sv_cheats } from "../../src/server/host_frame.ts";
+import { campaign, horde, sv_cheats } from "../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { serverState } from "../support/server_state.ts";
 import { clientHostState } from "../../src/host/client_port.ts";
@@ -380,7 +380,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
   // helper's own imports
   for (
     const f of [
-      "src/server/host_frame.ts",
+      "src/host/startup.ts",
       "src/server/sv_main.ts",
       "tests/support/test_data.ts",
       "src/fs/game_files.ts",

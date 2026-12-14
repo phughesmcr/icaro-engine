@@ -10,7 +10,9 @@ await import("../support/server_calls.ts");
 
 await import("../../src/render/world_surfaces.ts");
 const common = await import("../../src/console/args.ts");
-const host = await import("../../src/server/host_frame.ts");
+const { hostFindMaxClients } = await import("../../src/host/startup.ts");
+const { hostPageHide, hostSetShutdownNoWait, hostShutdownServer } =
+  await import("../../src/host/abort.ts");
 const server = await import("../../src/sim/rules_cvars.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const net = await import("../../src/net/socket.ts");
@@ -57,7 +59,7 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
   try {
     for (const [args, maxclients, limit, dm] of cases) {
       common.comInitArgv(["quake", ...args]);
-      host.hostFindMaxClients();
+      hostFindMaxClients();
       const label = args.join(" ") || "no flag";
       assertEqual(svs.maxclients, maxclients, label + ": maxclients");
       assertEqual(svs.maxclientslimit, limit, label + ": maxclientslimit");
@@ -119,7 +121,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     svs.maxclients = 1;
     svs.clients = [remotePlayer()];
     sv.active = true;
-    quiet(() => host.hostPageHide());
+    quiet(() => hostPageHide());
     assertEqual(sv.active, true, "single player untouched");
     assertEqual(sent.length, 0, "nothing sent");
 
@@ -133,7 +135,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     ];
     const player = svs.clients[0];
     const start = performance.now();
-    quiet(() => host.hostPageHide());
+    quiet(() => hostPageHide());
     // netSendToAll once waited out its 5 s block time on the empty slots
     assertEqual(
       performance.now() - start < 1000,
@@ -152,7 +154,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
 
     // Nothing running: nothing to do
     sent.length = 0;
-    quiet(() => host.hostPageHide());
+    quiet(() => hostPageHide());
     assertEqual(sent.length, 0, "no server, nothing sent");
 
     // A backed-up connection: a closing tab tries once instead of waiting
@@ -170,7 +172,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     stuck.message.cursize = 1; // a pending message the flush loop can't send
     sv.active = true;
     const stuckStart = performance.now();
-    quiet(() => host.hostPageHide());
+    quiet(() => hostPageHide());
     assertEqual(
       performance.now() - stuckStart < 1000,
       true,
@@ -187,12 +189,12 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     svs.clients = [remotePlayer()];
     svs.clients[0].message.cursize = 1;
     sv.active = true;
-    host.hostSetShutdownNoWait(true);
+    hostSetShutdownNoWait(true);
     const workerStart = performance.now();
     try {
-      quiet(() => host.hostShutdownServer(false));
+      quiet(() => hostShutdownServer(false));
     } finally {
-      host.hostSetShutdownNoWait(false);
+      hostSetShutdownNoWait(false);
     }
     assertEqual(
       performance.now() - workerStart < 1000,

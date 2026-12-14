@@ -24,7 +24,7 @@ const cvar_registry = await import(
   "../../src/console/cvar_registry.ts"
 );
 const zone = await import("../../src/console/memory_init.ts");
-await import("../../src/server/host_frame.ts");
+await import("../../src/host/startup.ts");
 const host_cmd = await import("../../src/server/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const pr_edict = await import("../../src/vm/edict.ts");

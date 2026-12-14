@@ -28,11 +28,15 @@ import { cbufExecute, cbufInit, cmdInit } from "../../src/console/cmd.ts";
 import { hostInitCommands } from "../../src/server/host_cmd.ts";
 import {
   campaign,
+  coop,
+  deathmatch,
   horde,
-  hostShutdownServer,
+  skill,
   sv_cheats,
   sys_ticrate,
-} from "../../src/server/host_frame.ts";
+  teamplay,
+} from "../../src/sim/rules_cvars.ts";
+import { hostShutdownServer } from "../../src/host/abort.ts";
 import {
   ROOM_TICK_DEFAULT,
   type RoomClock,
@@ -60,12 +64,6 @@ import { svPhysics } from "../../src/server/sv_phys.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import {
-  coop,
-  deathmatch,
-  skill,
-  teamplay,
-} from "../../src/sim/rules_cvars.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { netInit } from "../../src/net/net_main.ts";

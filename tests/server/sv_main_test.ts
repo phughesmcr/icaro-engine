@@ -91,12 +91,8 @@ import {
 } from "../../src/games/quake/constants.ts";
 import { NetSocket } from "../../src/net/socket.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
-import {
-  hostClearMemory,
-  hostError,
-  hostShutdown,
-  hostShutdownServer,
-} from "../../src/server/host_frame.ts";
+import { hostClearMemory, hostShutdown } from "../../src/host/startup.ts";
+import { hostError, hostShutdownServer } from "../../src/host/abort.ts";
 import { svRunClients } from "../../src/server/player.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { progsDeps } from "../../src/vm/progs.ts";

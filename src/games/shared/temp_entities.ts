@@ -9,7 +9,7 @@ import {
   msgReadShort,
   msgReadString,
 } from "../../net/msg.ts";
-import { hostError } from "../../server/host_frame.ts";
+import { hostError } from "../../host/abort.ts";
 import {
   TE_BEAM,
   TE_EXPLOSION,

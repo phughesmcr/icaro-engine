@@ -46,7 +46,7 @@ import { comInitArgv, comSetContent } from "../../src/console/args.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import { crcInit, crcProcessByte } from "../../src/util/crc.ts";
 import "../../src/server/sv_phys.ts";
-import "../../src/server/host_frame.ts";
+import "../../src/host/startup.ts";
 import { GD_PAK_PATH } from "../../src/platform/deno/game_data.ts";
 import { cvarSet } from "../../src/console/cvar.ts";
 
