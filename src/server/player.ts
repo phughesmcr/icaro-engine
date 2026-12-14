@@ -78,7 +78,8 @@ import {
   sv_maxspeed,
   sv_stopspeed,
   svMove,
-  svPhysicsClient,
+  svPhysicsClientStep,
+  svPlayerPostThink,
 } from "./physics.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { msgState } from "../net/msg_state.ts";
@@ -638,9 +639,10 @@ export function svMoveAllowed(client: Client, now: number): boolean {
 // every new one on its own as it reads it, as QW's SV_ExecuteClientMessage and
 // SV_RunCmd do (QW/server/sv_user.c), instead of WinQuake's one SV_ClientThink
 // and svPhysicsClient a frame with the newest. The player's physics are
-// still NetQuake's: each move is one svClientThink and svPhysicsClient
+// still NetQuake's: each move is one svClientThink and svPhysicsClientStep
 // with hostFrametime set to its length, which is what the client's
-// prediction (pmove.ts pmNQPlayerMove) runs for it.
+// prediction (pmove.ts pmNQPlayerMove) runs for it. PlayerPostThink runs
+// once after a packet's moves, as QW's SV_PostRunCmd (svRunPostThink).
 
 /** One move of a clc_move */
 interface SvMove {
@@ -679,6 +681,12 @@ function svNewMove(): SvMove {
 const _moves: SvMove[] = [];
 for (let i = 0; i < CLC_MOVE_BACKUP; i++) _moves.push(svNewMove());
 const _fillmove = svNewMove();
+
+// The PlayerPostThink a client's run moves owe (svRunPostThink): its client,
+// and the last step's length and the last run move's antilag view time
+let _postClient: Client | null = null;
+let _postFrametime = 0;
+let _postViewtime = ANTILAG_NONE;
 
 /**
  * How far a client's moves may run ahead of the move clock, in seconds: a
@@ -782,10 +790,22 @@ function svApplyMove(client: Client, m: SvMove, impulse: number): void {
  * Runs one move for the client: QW sv_user.c SV_RunCmd with NetQuake's
  * physics. The move's time is cut to what the move clock allows
  * (SV_MOVE_LEAD), and a move over SV_MOVE_STEP_MSEC runs as equal halves,
- * the impulse with the first (QW). Returns the milliseconds it ran.
+ * the impulse with the first (QW), then PlayerPostThink. Returns the
+ * milliseconds it ran.
  * @see QW/server/sv_user.c SV_RunCmd
  */
 export function svRunCmd(client: Client, m: SvMove): number {
+  const ran = svRunMoveSteps(client, m);
+  svRunPostThink(client);
+  return ran;
+}
+
+/**
+ * svRunCmd without PlayerPostThink, which it leaves to svRunPostThink: a
+ * packet's moves run their steps one after another and PlayerPostThink once
+ * (QW SV_ExecuteClientMessage's SV_PreRunCmd, SV_RunCmd and SV_PostRunCmd).
+ */
+function svRunMoveSteps(client: Client, m: SvMove): number {
   let msec = m.msec;
   if (!(msec > 0)) msec = 0; // NaN too
   if (msec > SV_MOVE_MAX_MSEC) msec = SV_MOVE_MAX_MSEC;
@@ -814,11 +834,18 @@ export function svRunCmd(client: Client, m: SvMove): number {
     hostTiming.hostFrametime = step * 0.001;
     if (globals !== null) globals.frametime = hostTiming.hostFrametime;
     // revision 6: its shots find the others where its frame drew them
-    svAntilagBegin(client.edict!, svAntilagClampViewtime(client, m.viewtime));
+    const viewtime = svAntilagClampViewtime(client, m.viewtime);
+    svAntilagBegin(client.edict!, viewtime);
     for (let i = 0; i < steps && client.active; i++) {
       svApplyMove(client, m, i === 0 ? m.impulse : 0);
       svClientThink(client);
-      svPhysicsClient(client.edict!, num);
+      if (svPhysicsClientStep(client.edict!, num)) {
+        _postClient = client;
+        _postFrametime = hostTiming.hostFrametime;
+        _postViewtime = viewtime;
+      } else {
+        _postClient = null; // freed, or not in the server
+      }
     }
   } finally {
     svAntilagEnd();
@@ -826,6 +853,33 @@ export function svRunCmd(client: Client, m: SvMove): number {
     if (globals !== null) globals.frametime = qcframetime;
   }
   return msec;
+}
+
+/**
+ * Runs the PlayerPostThink that client's run moves owe, once, with the last
+ * step's frametime and buttons, inside antilag at the last run move's view
+ * time: PlayerPostThink fires the weapons. Nothing if no move ran, or the
+ * client was dropped or its player freed since.
+ * @see QW/server/sv_user.c SV_PostRunCmd
+ */
+function svRunPostThink(client: Client): void {
+  if (_postClient !== client) return;
+  _postClient = null;
+  const ent = client.edict;
+  if (!client.active || ent === null || ent.free) return;
+  const frametime = hostTiming.hostFrametime;
+  const globals = qcvm.prGlobalStruct;
+  const qcframetime = globals !== null ? globals.frametime : 0;
+  try {
+    hostTiming.hostFrametime = _postFrametime;
+    if (globals !== null) globals.frametime = _postFrametime;
+    svAntilagBegin(ent, _postViewtime);
+    svPlayerPostThink(ent);
+  } finally {
+    svAntilagEnd();
+    hostTiming.hostFrametime = frametime;
+    if (globals !== null) globals.frametime = qcframetime;
+  }
 }
 
 /**
@@ -892,12 +946,17 @@ export function svReadClientMove(client: Client): void {
     client.moveSequence = m.sequence;
     if (runs) {
       client.runsMoves = true;
-      svRunCmd(client, m);
-      if (!client.active) return; // the QuakeC dropped it
+      svRunMoveSteps(client, m);
+      if (!client.active) {
+        _postClient = null;
+        return; // the QuakeC dropped it
+      }
     } else {
       svApplyMove(client, m, m.impulse);
     }
   }
+  svRunPostThink(client);
+  if (!client.active) return; // the QuakeC dropped it
 
   // Save the newest command for svWritePlayersToClient (player angle
   // broadcasting)
