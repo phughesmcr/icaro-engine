@@ -3,7 +3,7 @@
 
 import { assert, assertNear } from "../support/assert.ts";
 import { openSocket } from "../support/net_sockets.ts";
-import { Client } from "../../src/server/state.ts";
+import { Client, svUser } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_NOCLIP,
@@ -52,7 +52,8 @@ import {
   pmove,
 } from "../../src/sim/pmove.ts";
 import { clInitPrediction } from "../../src/client/predict/cl_pred.ts";
-import { hostState, hostTiming } from "../../src/host/host_state.ts";
+import { hostState } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
 // svConnectClient's memset, so svClientThink can always read it. A client
@@ -159,7 +160,7 @@ function makeNoclipPlayer(origin) {
 // msgWriteAngle16 round trip and clQuantizeAngle leave them unchanged.
 function serverFrame(ent, viewangles, move, dt) {
   hostTiming.hostFrametime = dt;
-  hostState.svPlayer = ent;
+  svUser.svPlayer = ent;
   hostClient.edict = ent;
   ent.v.v_angle.set(viewangles);
   hostClient.cmd.forwardmove = move[0];
@@ -443,7 +444,7 @@ async function reader() {
       const savedData = net_framing.netMessage.data;
       const savedMaxsize = net_framing.netMessage.maxsize;
       const savedClient = hostState.hostClient;
-      const savedPlayer = hostState.svPlayer;
+      const savedPlayer = svUser.svPlayer;
       net.netDrivers[driver] = {
         initialized: true,
         qGetMessage() {
@@ -460,7 +461,7 @@ async function reader() {
         return svReadClientMessage(client);
       } finally {
         hostState.hostClient = savedClient;
-        hostState.svPlayer = savedPlayer;
+        svUser.svPlayer = savedPlayer;
         net_framing.netMessage.data = savedData;
         net_framing.netMessage.maxsize = savedMaxsize;
         net.netDrivers[driver] = savedDriver;

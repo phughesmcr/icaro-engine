@@ -8,7 +8,7 @@ import {
   HOSTGUARD_MAX_FAILURES,
   hostGuardCreate,
 } from "../src/host_guard.ts";
-import { HostError } from "../../../src/host/error.ts";
+import { HostError } from "../../../src/util/host_error.ts";
 import { sysError, sysIsFatalError } from "../../../src/platform/sys.ts";
 import {
   vidStartFrameLoop,

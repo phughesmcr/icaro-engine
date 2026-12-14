@@ -16,7 +16,7 @@ const view = (s, fn, ...args) => s.dev("view", fn, ...args);
 function state(s) {
   return s.eval(async (load) => {
     const { cl, clEntities } = await load("src/client/session.ts");
-    const { hostTiming } = await load("src/host/host_state.ts");
+    const { hostTiming } = await load("src/sim/frame_clock.ts");
     const { cvarVariableValue } = await load("src/console/cvar.ts");
     const kept = (globalThis.__random ??= Math.random);
     return {

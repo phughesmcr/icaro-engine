@@ -49,7 +49,7 @@ import { teleportOffset } from "../../sim/teleport_turn.ts";
 import { localServer } from "../../host/local_server.ts";
 import { clientHostCalls } from "../host_calls.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { clState } from "../client_state.ts";
 import {
   clLerpFromSequence,

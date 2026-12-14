@@ -2,7 +2,7 @@
 // the Customize controls menu
 
 import { cbufAddText } from "../../console/cmd.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { keyIsDown, keySetBinding } from "../../console/keys/keys.ts";
 import { keybindings, keyKeynumToString } from "../../console/keys/tables.ts";
 import {

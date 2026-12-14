@@ -46,7 +46,7 @@ import {
   svc_sound,
   svc_stufftext,
 } from "../../src/games/shared/protocol.ts";
-import { Client, sv, svs } from "../../src/server/state.ts";
+import { Client, sv, svs, svUser } from "../../src/server/state.ts";
 import { rBound } from "../../src/render/bound.ts";
 import { netState } from "../../src/net/globals.ts";
 import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
@@ -185,7 +185,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
 function writeAndReadItems(ent) {
   const msg = new SizeBuf();
   szAlloc(msg, 64);
-  hostState.svPlayer = ent;
+  svUser.svPlayer = ent;
   svWriteClientdataToMessage(ent, msg);
 
   const view = new DataView(msg.data.buffer, msg.data.byteOffset, msg.cursize);
@@ -198,7 +198,7 @@ function writeAndReadItems(ent) {
 Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   const oldOffset = prExtfields.items2;
   const oldGlobalStruct = qcvm.prGlobalStruct;
-  const oldPlayer = hostState.svPlayer;
+  const oldPlayer = svUser.svPlayer;
   const items2Offset = 105;
   const ent = new Edict(1, items2Offset + 1);
 
@@ -224,7 +224,7 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   } finally {
     prExtfields.items2 = oldOffset;
     qcvm.prGlobalStruct = oldGlobalStruct;
-    hostState.svPlayer = oldPlayer;
+    svUser.svPlayer = oldPlayer;
   }
 });
 
@@ -234,7 +234,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
   const oldMaxEdicts = sv.maxEdicts;
   const oldSV = serverState.sv;
   const oldHostError = progsDeps.hostError;
-  const oldPlayer = hostState.svPlayer;
+  const oldPlayer = svUser.svPlayer;
   const errors = [];
   try {
     sv.edicts = prAllocEdicts(2, 105);
@@ -246,7 +246,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
       throw new Error(message);
     };
     const ent = sv.edicts[1];
-    hostState.svPlayer = ent;
+    svUser.svPlayer = ent;
     ent.v.dmg_take = 5;
     ent.v.dmg_inflictor = 1 << 20;
     const msg = new SizeBuf();
@@ -262,7 +262,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     sv.maxEdicts = oldMaxEdicts;
     serverState.sv = oldSV;
     progsDeps.hostError = oldHostError;
-    hostState.svPlayer = oldPlayer;
+    svUser.svPlayer = oldPlayer;
   }
   assertEqual(errors[0], "bad dmg_inflictor edict number 1048576", "error");
 });
@@ -1245,20 +1245,20 @@ Deno.test("SV_RunClients drops a client whose connection fails through playerDep
 });
 
 Deno.test("sv_main gives the renderer's debug view the server's player", () => {
-  const prev = hostState.svPlayer;
+  const prev = svUser.svPlayer;
   const fakePlayer = {
     free: false,
     v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
   };
   try {
-    hostState.svPlayer = fakePlayer;
+    svUser.svPlayer = fakePlayer;
     assertEqual(
       rBound.rDebugserver.player(),
       fakePlayer,
       "the DebugServerView returns the active sv_player",
     );
   } finally {
-    hostState.svPlayer = prev;
+    svUser.svPlayer = prev;
   }
 });
 

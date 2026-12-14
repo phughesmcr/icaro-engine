@@ -14,12 +14,11 @@ import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
-import { hostState } from "../../../src/host/host_state.ts";
 import { prEdictToProg, prGetString } from "../../../src/vm/progs.ts";
 import { edNewString } from "../../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
-import { Client, sv, svs } from "../../../src/server/state.ts";
+import { Client, sv, svs, svUser } from "../../../src/server/state.ts";
 import { svLinkEdict } from "../../../src/server/world.ts";
 import { svPhysics } from "../../../src/server/sv_phys.ts";
 import { svClientThink } from "../../../src/server/player.ts";
@@ -105,7 +104,7 @@ function frames(n, walking = [], yaw = 180) {
     for (let i = 0; i < svs.maxclients; i++) {
       const client = svs.clients[i];
       if (client.active === false) continue;
-      hostState.svPlayer = client.edict;
+      svUser.svPlayer = client.edict;
       // the host frame that sends the spawn angles would clear fixangle
       client.edict.v.fixangle = 0;
       client.edict.v.v_angle[1] = yaw;

@@ -9,9 +9,9 @@
 
 import { assert, assertEqual } from "../support/assert.ts";
 import { TD_MountBase } from "../support/test_data.ts";
-import { hostState } from "../../src/host/host_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { FL_GODMODE, MOVETYPE_WALK } from "../../src/sim/edict_constants.ts";
+import { svUser } from "../../src/server/state.ts";
 
 await import("../../src/render/world_surfaces.ts");
 const print = await import("../../src/console/print.ts");
@@ -153,7 +153,7 @@ function reset() {
 /** Runs text as client c's clc_stringcmd does once it is allowed. */
 function runAs(c, text) {
   assertEqual(sv_user.svClientCommandAllowed(text), true, "allowed " + text);
-  hostState.svPlayer = c.edict;
+  svUser.svPlayer = c.edict;
   printed.length = 0;
   const log = console.log; // hostSay echoes chat with sysPrintf
   console.log = () => {};

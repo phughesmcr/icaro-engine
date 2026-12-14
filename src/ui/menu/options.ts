@@ -15,7 +15,7 @@ import {
   GL_LINEAR,
   glTexFilter,
 } from "../../render/frontend/texture_filter.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

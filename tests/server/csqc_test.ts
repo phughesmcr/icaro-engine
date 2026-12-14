@@ -43,7 +43,13 @@ import { prInitBuiltins } from "../../src/server/builtins/pr_cmds.ts";
 import { prProfile } from "../../src/vm/progs.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
-import { Client, sv, svCsqcEntityBuffer, svs } from "../../src/server/state.ts";
+import {
+  Client,
+  sv,
+  svCsqcEntityBuffer,
+  svs,
+  svUser,
+} from "../../src/server/state.ts";
 import {
   PVSF_IGNOREPVS,
   PVSF_NOREMOVE,
@@ -676,7 +682,7 @@ async function withSendingServer(canSend, body) {
   const driverIndex = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[driverIndex];
   const savedHostClient = hostState.hostClient;
-  const savedPlayer = hostState.svPlayer;
+  const savedPlayer = svUser.svPlayer;
   const savedWorld = sv.worldmodel;
   const savedPaused = sv.paused;
   const rd = sv.reliableDatagram;
@@ -700,7 +706,7 @@ async function withSendingServer(canSend, body) {
         compressedVisOffset: 0,
       };
       sv.worldmodel = { nodes: [leaf], leafs: [leaf], numleafs: 1 };
-      hostState.svPlayer = client.edict;
+      svUser.svPlayer = client.edict;
       prSetStringsData(new Uint8Array([0, 0])); // no weapon model to index
       sv.paused = true; // no rate budget to hold a datagram back
       rd.data = new Uint8Array(1024);
@@ -719,7 +725,7 @@ async function withSendingServer(canSend, body) {
   } finally {
     net.netDrivers[driverIndex] = savedDriver;
     hostState.hostClient = savedHostClient;
-    hostState.svPlayer = savedPlayer;
+    svUser.svPlayer = savedPlayer;
     sv.worldmodel = savedWorld;
     sv.paused = savedPaused;
     rd.data = savedRd.data;

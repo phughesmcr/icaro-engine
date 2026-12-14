@@ -1,4 +1,4 @@
-// Origin: WinQuake/server.h; QW/server/server.h; Ironwail Quake/server.h; Quakespasm-Spiked Quake/server.h
+// Origin: WinQuake/server.h; WinQuake/sv_user.c; QW/server/server.h; Ironwail Quake/server.h; Quakespasm-Spiked Quake/server.h
 // server structures, their state and limits
 
 import {
@@ -599,6 +599,12 @@ export function svClearServer(): void {
   sv.world = world;
 }
 
-// svPlayer is hostState's, and the host timing hostTiming's (host_state.ts):
-// those import nothing, so every module can read them. C's host_client is the
+/**
+ * sv_user.c's sv_player: the edict of host_client, set by SV_RunClients. Not a
+ * field of sv, which svClearServer resets.
+ * @see WinQuake/sv_user.c sv_player
+ */
+export const svUser: { svPlayer: Edict | null } = { svPlayer: null };
+
+// The host timing is hostTiming's (sim/frame_clock.ts). C's host_client is the
 // client of the command context a handler is given (cmd_state.ts).

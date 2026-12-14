@@ -10,7 +10,7 @@
 
 import { sysConPrintf, sysError } from "../platform/sys.ts";
 import type { SizeBufLike } from "./framing.ts";
-import { HostError } from "../host/error.ts";
+import { HostError } from "../util/host_error.ts";
 
 /** Construction options for `SizeBuf`. */
 interface SizeBufOptions {

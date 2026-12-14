@@ -23,7 +23,7 @@
 import { conPrintf } from "../../console/print.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
 import { ca_connected, SIGNONS } from "../../host/client_port.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { comBlockChecksum } from "../../util/mdfour.ts";
 import {
   clc_icaro_ext,

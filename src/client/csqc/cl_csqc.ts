@@ -44,7 +44,7 @@ import {
 } from "../../platform/ports/draw_flags.ts";
 import type { GLPic } from "../../platform/ports/render_port.ts";
 import { ca_connected, SIGNONS } from "../../host/client_port.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import {

@@ -15,7 +15,7 @@ const { hostEndGame, hostError, hostFrame, host_maxfps } = await import(
   "../../src/server/host_frame.ts"
 );
 const { HostEndGame, HostError } = await import(
-  "../../src/host/error.ts"
+  "../../src/util/host_error.ts"
 );
 const { cbufAddText, cbufInit, cmdAddCommand, cmdRemoveCommand } = await import(
   "../../src/console/cmd.ts"

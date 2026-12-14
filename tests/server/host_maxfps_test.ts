@@ -35,7 +35,7 @@ import {
   clSimorg,
   clStoreCommand,
 } from "../../src/client/predict/cl_pred.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 // cl_main.ts registers the input port; the client's lower modules no longer
 // import it (clHostRegister does)
 import { clSendCmd } from "../../src/client/cl_main.ts";

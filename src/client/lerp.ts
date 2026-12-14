@@ -26,7 +26,7 @@
 
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import { CL_INTERP_RATIO_MAX } from "../net/protocol/protocol_defs.ts";
 

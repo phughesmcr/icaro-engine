@@ -3,10 +3,10 @@
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import { TD_MountBase } from "../support/test_data.ts";
-import { hostState } from "../../src/host/host_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { FL_GODMODE, FL_NOTARGET } from "../../src/sim/edict_constants.ts";
+import { svUser } from "../../src/server/state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -148,7 +148,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     c.edict = progs.prEdictNum(1);
     // not a guest (hostClientIsGuest): guests get no cheats
     c.privileged = true;
-    hostState.svPlayer = c.edict;
+    svUser.svPlayer = c.edict;
     const v = c.edict.v;
     const run = (text) =>
       output(() =>
@@ -427,7 +427,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.message.allowoverflow = true;
     c.edict = progs.prEdictNum(1);
     c.netconnection = { connecttime: 0 };
-    hostState.svPlayer = c.edict;
+    svUser.svPlayer = c.edict;
     cmd.cmdExecuteString("spawn", cmd_state.srcClient, { client: c });
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");

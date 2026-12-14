@@ -45,7 +45,7 @@ import {
   type NavEnt,
   navFindPath,
 } from "./walk_grid.ts";
-import { hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import {
   AGENT_BUTTONS,

@@ -22,14 +22,13 @@ import { srcClient, srcCommand } from "../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../src/console/console.ts";
 import { cl, clEntities, cls } from "../../src/client/session.ts";
 import { clDisconnect } from "../../src/client/cl_main.ts";
-import { svs } from "../../src/server/state.ts";
+import { svs, svUser } from "../../src/server/state.ts";
 import {
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../../src/sim/edict_constants.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { hostState } from "../../src/host/host_state.ts";
 import { K_F11 } from "../../src/platform/key_codes.ts";
 import { keybindings } from "../../src/console/keys/tables.ts";
 import { comAddGameDirectory } from "../../src/fs/game_files.ts";
@@ -161,12 +160,12 @@ Deno.test("name keeps Quake's high characters and drops control ones", () => {
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
   const before = origin();
   const old = qcvm.prGlobalStruct.deathmatch;
-  const oldPlayer = hostState.svPlayer;
+  const oldPlayer = svUser.svPlayer;
   try {
     qcvm.prGlobalStruct.deathmatch = 1;
     // run it as the server does a client's command: a frame's QuakeC would
     // put deathmatch back
-    hostState.svPlayer = svs.clients[0].edict;
+    svUser.svPlayer = svs.clients[0].edict;
     const command = () =>
       cmdExecuteString("setpos 1 2 300", srcClient, {
         client: svs.clients[0],
@@ -178,7 +177,7 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
     assertJson(origin(), [1, 2, 300], "allowed outside it");
   } finally {
     qcvm.prGlobalStruct.deathmatch = old;
-    hostState.svPlayer = oldPlayer;
+    svUser.svPlayer = oldPlayer;
   }
 });
 

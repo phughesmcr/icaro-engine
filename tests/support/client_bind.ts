@@ -16,7 +16,7 @@ import { quakeTempEntities } from "../../src/games/shared/temp_entities.ts";
 import { qcServices } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { sv } from "../../src/server/state.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { clState } from "../../src/client/client_state.ts";
 
 const defaults = { ...qcServices };

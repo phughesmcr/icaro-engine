@@ -42,7 +42,7 @@ import {
   clTakeAckedSequences,
 } from "./predict/cl_pred.ts";
 import { clLerpFromSequence, clLerpTime } from "./lerp.ts";
-import { hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 
 // Cached buffers for clSendMove (Golden Rule #4)
 const _sendmoveData = new Uint8Array(128);

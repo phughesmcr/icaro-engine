@@ -212,9 +212,9 @@ function gameFolder(path) {
  * import client/. A folder with no row here (net/, console/, fs/ and the rest) is not ordered.
  */
 const ABOVE = {
-  sim: ["vm", "game-api", "server", "client", "ui", "fx"],
-  vm: ["server", "client", "ui", "fx"],
-  "game-api": ["server", "client", "ui", "fx"],
+  sim: ["vm", "game-api", "server", "client", "ui", "fx", "host"],
+  vm: ["server", "client", "ui", "fx", "host"],
+  "game-api": ["server", "client", "ui", "fx", "host"],
   server: ["client", "ui", "fx"],
   client: ["server", "ui", "fx"],
   ui: ["fx"],

@@ -80,7 +80,7 @@ import {
   svMove,
   svPhysicsClient,
 } from "./sv_phys.ts";
-import { hostState, hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { msgState } from "../net/msg_state.ts";
 import {
   ev_entity,
@@ -119,6 +119,7 @@ import {
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
   svs,
+  svUser,
 } from "./state.ts";
 import {
   FL_ONGROUND,
@@ -1015,7 +1016,7 @@ export function svRequestCsprogs(
 export function svReadClientMessage(client: Client): boolean {
   // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
   // edict as svPlayer (svExecuteUserCommand passes the client)
-  hostState.svPlayer = client.edict;
+  svUser.svPlayer = client.edict;
   let ret;
   let reliableProcessed = 0;
   let unreliableProcessed = 0;
@@ -1193,7 +1194,7 @@ export function svRunClients(): void {
       continue;
     }
 
-    hostState.svPlayer = client.edict;
+    svUser.svPlayer = client.edict;
 
     if (!svReadClientMessage(client)) {
       playerDeps.svDropClient(client, false); // client misbehaved...

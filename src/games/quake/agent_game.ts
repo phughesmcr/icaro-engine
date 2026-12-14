@@ -10,7 +10,7 @@ import type {
   AgentRLField,
   AgentText,
   AgentWeaponLimit,
-} from "../../host/agent_game.ts";
+} from "../../game-api/agent_game.ts";
 import {
   STAT_ACTIVEWEAPON,
   STAT_AMMO,

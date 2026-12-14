@@ -38,7 +38,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
 } from "./constants.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { sbarState } from "./status_bar_state.ts";
 import { cl, cls } from "../../client/session.ts";
 import { netDiagLoss } from "../../net/diagnostics.ts";

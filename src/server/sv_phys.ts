@@ -81,7 +81,7 @@ import {
 } from "../sim/trace.ts";
 import { svStartSound } from "./messages.ts";
 import type { World } from "../sim/world_state.ts";
-import { hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
 import {
   nqClipVelocity,

@@ -197,6 +197,7 @@ import {
   svCustomstats,
   svMulticastClear,
   svs,
+  svUser,
 } from "./state.ts";
 import { coop, deathmatch, skill } from "../sim/rules_cvars.ts";
 import {
@@ -296,7 +297,7 @@ import {
   svAntilagRecordTick,
 } from "./antilag.ts";
 import { svLoadNav } from "./nav_graph.ts";
-import { hostState, hostTiming } from "../host/host_state.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
 import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { comArgsState } from "../console/args_state.ts";
@@ -467,7 +468,7 @@ export const svDebugServerView: DebugServerView = {
   active: () => sv.active === true && sv.edicts !== null,
   numEdicts: () => sv.numEdicts,
   edict: (n: number) => (sv.edicts as DebugEdict[])[n],
-  player: () => hostState.svPlayer,
+  player: () => svUser.svPlayer,
   model: (index: number) => {
     const models = sv.models;
     const m = index >= 0 && index < models.length ? models[index] : null;
@@ -2013,7 +2014,7 @@ export function svWriteClientdataToMessage(
 
   // send the current viewpos offset from the view entity
   // C: sv_player, the last client SV_RunClients ran, not ent
-  svSetIdealPitch(hostState.svPlayer!);
+  svSetIdealPitch(svUser.svPlayer!);
 
   // a fixangle might get lost in a dropped packet. Oh well.
   // Not in C: revision 9 numbers the turn and repeats it in svc_icaro_teleport

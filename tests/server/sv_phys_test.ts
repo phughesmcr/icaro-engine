@@ -34,7 +34,7 @@ import {
   svWalkMove,
 } from "../../src/server/sv_phys.ts";
 import { sv_gravity } from "../../src/sim/phys_cvars.ts";
-import { hostTiming } from "../../src/host/host_state.ts";
+import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { cmdExecuteString } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
 import {

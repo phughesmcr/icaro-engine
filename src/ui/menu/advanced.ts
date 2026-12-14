@@ -24,7 +24,7 @@ import {
 } from "./cvars.ts";
 import { localServer } from "../../host/local_server.ts";
 import { cl, cls } from "../../client/session.ts";
-import { hostTiming } from "../../host/host_state.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import {
   m_advanced,

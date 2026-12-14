@@ -31,7 +31,7 @@ import { mMapsSetGame } from "../../../src/ui/menu/maps.ts";
 import { quakeMapsMenu } from "../../../src/games/quake/menu_levels.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
-import { hostTiming } from "../../../src/host/host_state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import {
   inputDriverInstall,
   inputDriverRecord,
