@@ -138,8 +138,10 @@ Quake's `give`). Both registrars add each one where `give` was, with
 module's handler (`GameModule.commands`), as before. Registration order is
 unchanged in every realm. The page and the headless host still take the server
 module until PR 11, so `client_registry.ts` keeps pairing each client half with
-it. It stops importing `registry.ts` with `registerGame` (stage 6 item 7), where
-compose pairs the halves.
+it. With `registerGame` (stage 6 item 7), `registry.ts` holds no table and
+imports no game: `client_registry.ts` registers each game's halves itself, the
+server's included until PR 11 drops it, and `server_games.ts` registers the
+server halves for the dedicated server and the Worker.
 
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
@@ -398,7 +400,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 8 | Dev sessions and the content sweep on the Worker, with a level change per game | behaviour: the sweep run both ways and compared, the last A/B; mission-pack sweep; CSQC Worker test |
 | 9a | Checked server handlers in the server's registrar for the names with a page half (`name`, `say`, `god`, `kill` and the rest), each making its page half's checks | behaviour: command dumps, the room server's registration order unchanged, Worker tests, smoke with `serverworker` 0 and 1, netplay (the 16 `move` cells) |
 | 9 | Server tests into the server-only realm (6 files) | mechanical: test count |
-| 10 | The other client tests ask for the Worker (16 files, `icaro_game` among them) | mechanical: test count, CI time noted, CSQC Worker test |
+| 10 | The other client tests ask for the Worker (16 files, `icaro_game` among them); `csqc/program`'s synthetic server (`withE2eServer`) stays on the page, since it only feeds the client messages and isn't a server realm | mechanical: test count, CI time noted, CSQC Worker test |
 | 10a | `fix/`: in a Worker-hosted deathmatch room the host's console `kick` does nothing, since it arrives as a client command, which deathmatch ignores. Send the console's own kick over the link with the host's privilege, not as a client command, so a remote client can't fake it. Opens after 4c | behaviour: `server_worker_room_test.js` with deathmatch on, smoke. It changes no netcode, server frame, load or render path, so no netplay or sweep (2026-12-14) |
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
 | 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld`. `sim/` may not import `vm/`, so it goes in two PRs: 12-1 routes `world.ts`'s VM calls through `worldDeps`, which `src/wire/world.ts` fills; 12-2 is the move | mechanical: counts, bench, CSQC Worker test |
@@ -488,6 +490,16 @@ halves inside one function, and `server/` may not import `host/`:
   csprogs.dat size and hash `csqc/program` needs). `icaro_game` has grown 11
   tests of the server's TypeScript entity API, which go to the server realm
   rather than to probes, in their own PR.
+- **10, on the dev entry, as built.** `console_commands`, `parse/stufftext`
+  and `csqc/program` run their server in the Worker with PR 8's dev entry
+  (`apps/headless/dev/server_worker_entry.ts`): its `eval` reads and writes
+  the server's state (the player's movetype, origin and items, a client's
+  command, the client's message) and adds the virtual
+  csprogs.dat to the Worker's search path. Waits for a forwarded command end
+  on its reply, or on a `ping`'s; `stufftext` waits on a marker stat sent
+  after its lines. `csqc/program` reads `sv.csprogs*` with `serverInfo`, and
+  its synthetic server (`withE2eServer`) stays
+  on the page.
 
 ### `host_serverworker`
 

@@ -152,7 +152,7 @@ function serverChains(graph, text) {
   const seen = reachableFrom(graph, "tests/game-api/manifest_entry.ts", text);
   return [...seen.keys()].filter((f) =>
     f.startsWith("src/server/") || /^src\/games\/[^/]+\/game\.ts$/.test(f) ||
-    f === "src/games/registry.ts"
+    f === "src/games/server_games.ts" || f === "src/games/client_registry.ts"
   ).sort().map((file) => {
     const chain = [];
     for (let f = file; f !== null; f = seen.get(f)) chain.unshift(f);

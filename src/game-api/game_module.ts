@@ -1,10 +1,11 @@
 // Origin: Icaro
 // What a game supplies to the engine: docs/design/engine-interfaces.md 2.7,
 // as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
-// 2026-12-01". The entry points (apps/web/src/engine_start.ts, apps/room-server/game_server.ts,
-// apps/headless/host.ts's callers) take the game from a table (src/games/registry.ts,
-// client_registry.ts) and pass its module to the host, which hands each part to the
-// engine code that uses it. Core never imports a game; src/games/quake/game.ts is
+// 2026-12-01". The entry points (apps/web/src/engine_start.ts,
+// apps/room-server/game_server.ts, apps/headless/host.ts's callers) register
+// their games in a GameRegistry (src/games/registry.ts; server_games.ts,
+// client_registry.ts) and pass the chosen game's halves to the host, which
+// hands each part to the engine code that uses it. Core never imports a game; src/games/quake/game.ts is
 // Quake's module.
 //
 // A game is three objects (stage 4 PR 12b, docs/design/stage-4-separate-realms.md
@@ -465,8 +466,6 @@ export interface ClientAssets {
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
   readonly assets: ClientAssets;
-  /** What the agent knows of this game (weapons, items, the RL status) */
-  readonly agent: AgentGame;
   readonly protocol: {
     /**
      * The game profile id the client accepts in PROTOCOL_ICARO's hello, the
@@ -477,10 +476,37 @@ export interface ClientGame {
   };
 }
 
-/** Both halves of a game, for a host with a client. */
-interface PlayableGame {
-  readonly game: GameModule;
-  readonly clientGame: ClientGame;
+/**
+ * One game as a realm registers it (docs/design/stage-6-contracts.md "Games"):
+ * the halves that realm loads, from compose, never from a module body.
+ */
+export interface RegisteredGame {
+  readonly manifest: GameManifest;
+  /** The server half; null on a page with no server (after stage 4 PR 11). */
+  readonly server: GameModule | null;
+  /** Null on a dedicated server or in the Worker, which load no client module */
+  readonly client: ClientGame | null;
+  /**
+   * What the agent harness knows of this game (weapons, items, the RL
+   * status); null for none, and in a realm with no harness.
+   */
+  readonly agent: AgentGame | null;
+}
+
+/** The games a realm registered (src/games/registry.ts createGameRegistry). */
+export interface GameRegistry {
+  /** Throws on a second game with the same manifest.name. */
+  registerGame(game: RegisteredGame): void;
+  /**
+   * The game called name, or DEFAULT_GAME when name is null; warns and gives
+   * the default for a name nobody registered.
+   */
+  chooseGame(name: string | null): RegisteredGame;
+  /**
+   * The game called name, or null, with no warning: the Worker's lookup of
+   * the page's game, which falls back to the paks' (server_games.ts).
+   */
+  findGame(name: string): RegisteredGame | null;
 }
 
 /** How a host with a client gets its game. */
@@ -488,5 +514,5 @@ export interface GameChoice {
   /** Null for content with no mission packs and no registered version */
   readonly content: GameContent | null;
   /** Called once, when the paks are mounted: they may name the game */
-  choose(): PlayableGame;
+  choose(): RegisteredGame;
 }

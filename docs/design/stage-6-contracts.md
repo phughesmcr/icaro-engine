@@ -630,6 +630,8 @@ export interface GameRegistry {
    * the default for a name nobody registered.
    */
   chooseGame(name: string | null): RegisteredGame;
+  /** The game called name, or null, with no warning (the Worker's lookup). */
+  findGame(name: string): RegisteredGame | null;
 }
 ```
 
@@ -653,6 +655,20 @@ The dedicated server does the same with `client: null` (`apps/room-server/game_s
 today). The server worker takes the page's game name if it is registered and
 otherwise chooses from the paks, as now (`server_worker.ts:225`).
 
+**As built (item 7).** `createGameRegistry` (`src/games/registry.ts`) makes a
+registry per realm, so a process that boots twice registers twice without
+tripping the duplicate check. It imports no game. Two lists fill it:
+`registerServerGames` (`src/games/server_games.ts`, `client: null`, `agent:
+null`) for the dedicated server and the Worker, and `registerPlayableGames`
+(`src/games/client_registry.ts`, both halves and the agent's data) for the page
+and the headless host. `contentGame` and `fixedGame` keep their names and make
+their registry when `choose()` runs, not on import; `choose()` returns the
+`RegisteredGame`, and the page and the headless host throw if its `server` is
+null until PR 11. `findGame` is an addition: the Worker's lookup of the page's
+game must not warn when the page's game is one only the page has (a test's
+stub), as `isGameName` didn't. The agent's data reaches the client as
+`ClientPlatform.agent` (`src/wire/client_setup.ts`), null for `NO_AGENT_GAME`.
+
 **Content is not part of a game's registration.** The plan has games own their
 content rules and products: each game's folder defines its `GameContent` and
 `products.ts`, and compose reads the build's default game's before anything is
@@ -675,8 +691,7 @@ registry, so `headlessInit` and `fixedGame` do not change.
 **The agent harness.** The target layout puts it in `apps/headless/`
 ([structure review](structure-review-2026-12.md)), and `src/` may not import
 `apps/`. `ClientGame.agent` (`game_module.ts:388`) therefore moves to
-`RegisteredGame.agent`. The `AgentGame` type stays in `src/host/agent_game.ts`
-(`agent_game.ts`) as a contract, the game's data stays in `src/games/`, and
+`RegisteredGame.agent`. The `AgentGame` type stays in `src/game-api/agent_game.ts` as a contract, the game's data stays in `src/games/`, and
 whatever composes a harness passes it in, using `NO_AGENT_GAME` for a game
 with none. The harness folder moves at the freeze, with the `window.icaro` agent
 verbs in the web app that need it.

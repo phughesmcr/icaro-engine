@@ -27,7 +27,6 @@ import {
 import { mConnectionError, mShouldReturnOnError } from "../../ui/menu/join.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import { qcServices } from "../shared/qc_services.ts";
-import { icaroAgent } from "./agent_game.ts";
 import { icaroClientAssets } from "./assets.ts";
 import {
   hudDraw,
@@ -83,6 +82,5 @@ function createIcaroClient(services: ClientServices): GameClient {
 export const icaroClientGame: ClientGame = {
   createClient: createIcaroClient,
   assets: icaroClientAssets,
-  agent: icaroAgent,
   protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
 };

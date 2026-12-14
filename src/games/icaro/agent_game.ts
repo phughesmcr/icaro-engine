@@ -15,7 +15,7 @@ const TEXT: AgentText = {
   playerFacts: "ground, water, dead, hp, ",
 };
 
-/** Icaro's ClientGame.agent. A model keeps its file name. */
+/** Icaro's RegisteredGame.agent (client_registry.ts). A model keeps its file name. */
 export const icaroAgent: AgentGame = {
   text: TEXT,
   modelKind: (base) => base,

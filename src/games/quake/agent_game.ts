@@ -1,7 +1,7 @@
 // Origin: Icaro
 // What the agent knows of Quake: weapons, items, keys, model kinds and the
 // combat half of the RL observation. The agent (agent/) reads it through
-// ClientGame.agent and imports nothing from this file.
+// RegisteredGame.agent and imports nothing from this file.
 
 import { cl } from "../../client/session.ts";
 import type {
@@ -339,7 +339,7 @@ function weaponLimit(): AgentWeaponLimit {
   return holdsAxe() ? "melee" : "ammo";
 }
 
-/** Quake's ClientGame.agent. */
+/** Quake's RegisteredGame.agent (client_registry.ts). */
 export const quakeAgent: AgentGame = {
   text: TEXT,
   modelKind(base: string, skin: number): string {

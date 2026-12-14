@@ -68,7 +68,7 @@ import { webAudioOutput } from "../../../src/platform/browser/audio/web_audio_de
 import { isXRActive } from "../../../src/platform/browser/webxr.ts";
 import { rtcLobbyServerShutdown } from "../../../src/platform/browser/net/rtc_lobby.ts";
 import { clientAutosave } from "../../../src/platform/browser/autosave.ts";
-import type { ClientGame } from "../../../src/game-api/game_module.ts";
+import type { RegisteredGame } from "../../../src/game-api/game_module.ts";
 
 /**
  * The ports, which need no game. engine_start.ts calls it as the engine chunk
@@ -98,7 +98,7 @@ export function composePagePorts(): void {
 }
 
 /** Call before hostInit, which takes the ClientHost. */
-export function composePage(clientGame: ClientGame | null) {
+export function composePage(game: RegisteredGame | null) {
   netRegisterBrowserTransports();
   // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
   // camera and scene for WebXR. Not `renderer`: that is video.ts's device.
@@ -111,7 +111,9 @@ export function composePage(clientGame: ClientGame | null) {
     // The sound device (AudioDevice) and decoder: Web Audio
     audio: webAudioOutput,
     // The game's client half: its menus, HUD and temp entities
-    game: clientGame,
+    game: game !== null ? game.client : null,
+    // What the agent harness knows of the game
+    agent: game !== null ? game.agent : null,
     getPaletteTable: () => d8to24table,
     vidInit,
     vidShutdown,
