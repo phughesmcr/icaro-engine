@@ -47,7 +47,7 @@ import {
   sv_gameplayfix_entityground,
   sv_gameplayfix_maxvelocitylength,
 } from "../../src/server/physics.ts";
-import { playerMove, PM_MOVETYPE_NOCLIP } from "../../src/sim/pmove.ts";
+import { playerMove, PM_MOVETYPE_NOCLIP } from "../../src/sim/pmove/pmove.ts";
 import {
   clInitPrediction,
   movevars,

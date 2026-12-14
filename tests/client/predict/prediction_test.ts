@@ -20,7 +20,7 @@ import {
   pmNQMove,
   pmPointContents,
   pmTestPlayerPosition,
-} from "../../../src/sim/pmove.ts";
+} from "../../../src/sim/pmove/pmove.ts";
 import {
   PF_FLY,
   PF_NOCLIP,

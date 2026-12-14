@@ -41,7 +41,7 @@ Decided 2026-12-14 ([details](#owner-decisions-2026-12-14)):
 
 This repo's line numbers are at `dev` `d014147` (2026-12-14).
 
-`playerMove` (`src/sim/pmove.ts:2450`) is client-only. With
+`playerMove` (`src/sim/pmove/pmove.ts:2615`) is client-only. With
 `pmove.nqphysics` set it runs `pmNQPlayerMove` (`pmove.ts:2295`), a
 client-side copy of one NetQuake player frame that models id1's
 `PlayerPreThink` in TypeScript (`pmove.ts:2338-2357`, `pmNQPlayerMove`). The
@@ -113,7 +113,7 @@ What each does:
 
 ## Where `playerMove` lives
 
-`src/sim/pmove.ts` has been in `sim/` since the layout freeze and imports
+`src/sim/pmove/pmove.ts` (moved there from `src/sim/pmove.ts` in PR 2) imports
 only `sim/`, but only the client runs it: no `server/` file imports it. The
 layer check
 lets `server/` and `client/` import `sim/` and neither import the other
