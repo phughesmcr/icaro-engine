@@ -1700,10 +1700,12 @@ function clPredictUsercmdStep(
   vectorCopy(pmove.velocity, to.velocity);
   to.weaponframe = from.weaponframe;
 
+  // Deviation: QW stores the command's buttons here, so a jump held through
+  // a fall never jumps on landing. Keep pmove's flag on both arms, as the
+  // server keeps FL_JUMPRELEASED (re-set only when the button is up).
+  // @see QW/client/cl_pred.c CL_PredictUsercmd
+  to.oldbuttons = pmove.oldbuttons;
   if (nq) {
-    // FL_JUMPRELEASED is only re-set when the button is up, so keep
-    // pmove's flag rather than QW's "last buttons"
-    to.oldbuttons = pmove.oldbuttons;
     to.onground = pmove.onground;
     to.waterlevel = pmove.waterlevel;
     to.watertype = pmove.watertype;
@@ -1715,7 +1717,6 @@ function clPredictUsercmdStep(
     to.teleporttime = pmove.teleporttime;
     vectorCopy(pmove.punchangle, to.punchangle);
   } else {
-    to.oldbuttons = pmove.cmd.buttons;
     to.onground = pmGetOnGround(pmove) !== -1; // Use proper onground from pmove
     to.waterlevel = -1; // QW levels mean something else; recompute if switched
     to.watertype = pmGetWaterType(pmove);

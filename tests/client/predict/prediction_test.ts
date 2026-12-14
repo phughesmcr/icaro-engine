@@ -45,6 +45,7 @@ import {
 } from "../../../src/server/physics.ts";
 import {
   cl_nopred,
+  cl_nqpmove,
   cl_predict_players,
   clAckedSequences,
   clAcknowledgeCommand,
@@ -64,6 +65,7 @@ import {
   clPredictUsercmd,
   clResetPrediction,
   clRotateMoves,
+  clRunPlayerPhysics,
   clServerInStep,
   clSetPlayerInfo,
   clSetServerSequence,
@@ -1305,6 +1307,39 @@ Deno.test("both modes cut a 60 ms and a 120 ms move into the server's steps", ()
         predictChain([60, 60], spectator),
         `${mode}: 120 ms`,
       );
+    }
+  });
+});
+
+Deno.test("QW prediction keeps jump held as pmove leaves it, so a jump held while falling jumps on landing", () => {
+  withClient(() => {
+    const oldNQ = cl_nqpmove.value;
+    try {
+      cl_nqpmove.value = 0;
+      // 16 units above the floor, falling, jump held from the first command
+      let from = new PlayerState();
+      from.origin.set([START[0], START[1], START[2] + 16]);
+      from.waterlevel = -1;
+      let landed = false;
+      let rose = false;
+      for (let i = 0; i < 30; i++) {
+        const cmd = idleCmd();
+        cmd.msec = 20;
+        cmd.buttons = 2;
+        const to = new PlayerState();
+        // on the test world's floor, as prediction runs it (walk is 3)
+        clRunPlayerPhysics(from, to, cmd, 3, false);
+        if (landed && to.velocity[2] > 0) rose = true;
+        if (to.onground) landed = true;
+        from = to;
+      }
+      assert(landed, "the player lands");
+      assert(
+        rose,
+        "the held jump jumps once on the floor, as the server's FL_JUMPRELEASED does",
+      );
+    } finally {
+      cl_nqpmove.value = oldNQ;
     }
   });
 });
