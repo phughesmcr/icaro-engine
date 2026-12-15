@@ -1,9 +1,10 @@
 // Origin: WinQuake/sv_phys.c
 // SV_CheckVelocity, which the server's physics (src/server/physics.ts) and
-// CSQC's entities both run.
+// CSQC's entities both run, and its clamp, which pmove's step runs too.
 
 import { conPrintf } from "../console/print.ts";
 import { vectorScale } from "./mathlib.ts";
+import type { Vec3Write } from "./mathlib.ts";
 import {
   sv_gameplayfix_maxvelocitylength,
   sv_maxvelocity,
@@ -11,35 +12,40 @@ import {
 import { worldDeps } from "./world.ts";
 import type { Edict } from "../vm/progs.ts";
 
-/** @see WinQuake/sv_phys.c SV_CheckVelocity */
-export function svCheckVelocity(ent: Edict): void {
-  const lengthFix = sv_gameplayfix_maxvelocitylength.value !== 0;
-  // bound velocity
+/**
+ * SV_CheckVelocity's clamp, on any velocity and origin: a NaN component of
+ * either becomes 0, then the velocity is bound to `maxvelocity`, by component
+ * or, with `lengthFix`, by length. Returns the NaNs it cleared: bit i for
+ * velocity[i], bit 3 + i for origin[i]. svCheckVelocity and pmove's step
+ * both run it.
+ * @see WinQuake/sv_phys.c SV_CheckVelocity
+ */
+export function clampVelocity(
+  velocity: Vec3Write,
+  origin: Vec3Write,
+  maxvelocity: number,
+  lengthFix: boolean,
+): number {
+  let nan = 0;
   for (let i = 0; i < 3; i++) {
-    if (Number.isNaN(ent.v.velocity[i])) {
-      conPrintf(
-        "Got a NaN velocity on %s\n",
-        worldDeps.prGetString(ent.v.classname),
-      );
-      ent.v.velocity[i] = 0;
+    if (Number.isNaN(velocity[i])) {
+      nan |= 1 << i;
+      velocity[i] = 0;
     }
 
-    if (Number.isNaN(ent.v.origin[i])) {
-      conPrintf(
-        "Got a NaN origin on %s\n",
-        worldDeps.prGetString(ent.v.classname),
-      );
-      ent.v.origin[i] = 0;
+    if (Number.isNaN(origin[i])) {
+      nan |= 8 << i;
+      origin[i] = 0;
     }
 
     if (lengthFix) {
       continue;
     }
 
-    if (ent.v.velocity[i] > sv_maxvelocity.value) {
-      ent.v.velocity[i] = sv_maxvelocity.value;
-    } else if (ent.v.velocity[i] < -sv_maxvelocity.value) {
-      ent.v.velocity[i] = -sv_maxvelocity.value;
+    if (velocity[i] > maxvelocity) {
+      velocity[i] = maxvelocity;
+    } else if (velocity[i] < -maxvelocity) {
+      velocity[i] = -maxvelocity;
     }
   }
 
@@ -47,10 +53,39 @@ export function svCheckVelocity(ent: Edict): void {
     // Not in id's: bug #31 (sv_gameplayfix_maxvelocitylength). id clamps each
     // component, so a diagonal can reach sv_maxvelocity * sqrt(3) and a low
     // setting bends the direction of a fast entity. Scale the vector instead.
-    const v = ent.v.velocity;
-    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (length > sv_maxvelocity.value) {
-      vectorScale(v, sv_maxvelocity.value / length, v);
+    const length = Math.sqrt(
+      velocity[0] * velocity[0] + velocity[1] * velocity[1] +
+        velocity[2] * velocity[2],
+    );
+    if (length > maxvelocity) {
+      vectorScale(velocity, maxvelocity / length, velocity);
+    }
+  }
+  return nan;
+}
+
+/** @see WinQuake/sv_phys.c SV_CheckVelocity */
+export function svCheckVelocity(ent: Edict): void {
+  const nan = clampVelocity(
+    ent.v.velocity,
+    ent.v.origin,
+    sv_maxvelocity.value,
+    sv_gameplayfix_maxvelocitylength.value !== 0,
+  );
+  if (nan === 0) return;
+  // in id's order: each component's velocity, then its origin
+  for (let i = 0; i < 3; i++) {
+    if ((nan & (1 << i)) !== 0) {
+      conPrintf(
+        "Got a NaN velocity on %s\n",
+        worldDeps.prGetString(ent.v.classname),
+      );
+    }
+    if ((nan & (8 << i)) !== 0) {
+      conPrintf(
+        "Got a NaN origin on %s\n",
+        worldDeps.prGetString(ent.v.classname),
+      );
     }
   }
 }
