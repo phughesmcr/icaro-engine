@@ -4,7 +4,6 @@
 import { sysError } from "../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../sim/model/bspfile.ts";
 import { conDPrintf, conPrintf, conWarning } from "../console/print.ts";
-import { Cvar } from "../console/cvar_registry.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
@@ -117,6 +116,27 @@ import {
 } from "../sim/nq_phys.ts";
 import type { Edict } from "../vm/progs.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
+import type { Cvar } from "../console/cvar_registry.ts";
+import {
+  pm_bunnyspeedcap,
+  sv_accelerate,
+  sv_edgefriction,
+  sv_freezenonclients,
+  sv_friction,
+  sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_creasevelocity,
+  sv_gameplayfix_elevators,
+  sv_gameplayfix_entityground,
+  sv_gameplayfix_spawnbeforethinks,
+  sv_gameplayfix_tosssplash,
+  sv_maxspeed,
+  sv_nostep,
+  sv_predict_waterdrag,
+  sv_sound_land,
+  sv_sound_watersplash,
+  sv_stopspeed,
+  sv_waterfriction,
+} from "../sim/server_cvars.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.
@@ -199,38 +219,6 @@ const _pushrotateUp = new Float32Array(3);
 const _pushrotateMovedEdict: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushrotateMovedFrom: Float32Array[] = [];
 
-// cvars (proper Cvar instances, registered in server_init.ts svInit)
-// sv_gravity, sv_maxvelocity and sv_gameplayfix_maxvelocitylength are in
-// ../sim/phys_cvars.ts (the client reads them too)
-export const sv_nostep = new Cvar("sv_nostep", "0");
-export const sv_friction = new Cvar("sv_friction", "4", false, true);
-export const sv_edgefriction = new Cvar("edgefriction", "2");
-export const sv_stopspeed = new Cvar("sv_stopspeed", "100");
-export const sv_maxspeed = new Cvar("sv_maxspeed", "320", false, true);
-export const sv_accelerate = new Cvar("sv_accelerate", "10");
-/**
- * QuakeWorld's water friction, sent to the client in `_movevars` (argument 9)
- * for `PM_Friction`'s QuakeWorld arm in `pmove.ts`. Deviation: QW's default
- * is 4, which with its level factor is three times NetQuake's friction fully
- * under water; 1.333 matches NetQuake there (docs/design/stage-5-pmove-protocol.md,
- * Water friction). The server's `SV_WaterMove` still uses `sv_friction` until
- * the server runs pmove. Kept apart from `sv_friction`, as in QW: from stage 5
- * PR 6, `sv_friction` and the Local game menu's Friction slider set ground
- * and ladder friction and this sets water friction, where NetQuake's `SV_WaterMove`
- * used `sv_friction` for both. Deriving one from the other would give QW's
- * name a meaning QW mods and configs don't expect.
- * @see QW/server/sv_phys.c sv_waterfriction
- */
-export const sv_waterfriction = new Cvar("sv_waterfriction", "1.333");
-/**
- * Whether clients predict QuakeC's water drag (id1's WaterMove, in
- * PlayerPreThink, which the client can't run): -1 detects it from the
- * progs (svPmoveDetectDrag), 0 never predicts it and 1 always does. It
- * changes prediction only, never the server's movement.
- * @see docs/design/stage-5-pmove-protocol.md Predicting QuakeC water drag
- */
-export const sv_predict_waterdrag = new Cvar("sv_predict_waterdrag", "-1");
-
 /** id1 WaterMove's drag per water level, for the client's pmove */
 const WATERDRAG = 0.8;
 
@@ -240,65 +228,11 @@ export function svPredictedWaterdrag(): number {
   if (set < 0) return svPmoveLevel.waterdrag ? WATERDRAG : 0;
   return set !== 0 ? WATERDRAG : 0;
 }
-export const sv_idealpitchscale = new Cvar("sv_idealpitchscale", "0.8");
-// Ironwail: when set, only the world and the clients run physics and sv.time
-// stands still, freezing monsters, doors and projectiles. Default 0 (id)
-export const sv_freezenonclients = new Cvar("sv_freezenonclients", "0");
-/**
- * An entity standing on a pusher that the pusher would otherwise be blocked
- * by is nudged up instead: 0 off, 1 clients only, 2 all entities. Ironwail's
- * default of 2, unlike this file's other fixes, which are off by default.
- * @see Ironwail Quake/sv_phys.c sv_gameplayfix_elevators
- */
-export const sv_gameplayfix_elevators = new Cvar(
-  "sv_gameplayfix_elevators",
-  "2",
-  true,
-);
-/** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_spawnbeforethinks */
-export const sv_gameplayfix_spawnbeforethinks = new Cvar(
-  "sv_gameplayfix_spawnbeforethinks",
-  "0",
-);
-/** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_bouncedownslopes */
-export const sv_gameplayfix_bouncedownslopes = new Cvar(
-  "sv_gameplayfix_bouncedownslopes",
-  "0",
-);
 // Opt-in fixes for bugs on Quake Info Pool's list (quake-info-pool.net/q1/
 // bugs.htm). Each defaults to 0, Quake's own behaviour: not in id's engine or
 // any reference engine, so Quake content plays as ever unless a server turns
 // one on. The ones that change player movement are also in _movevars (the
 // mask svMovefixMask builds), so pmove.ts's NetQuake prediction agrees.
-/** Bug #73: a player standing on a monster, box or player is on the ground */
-export const sv_gameplayfix_entityground = new Cvar(
-  "sv_gameplayfix_entityground",
-  "0",
-);
-/**
- * Bug #10: a player sliding down a crease between two planes keeps its speed.
- * DarkPlaces always normalises the crease direction (SV_FlyMove, "slowed
- * falling in corners", thanks to taniwha of QuakeForge); id, QuakeSpasm and
- * Ironwail don't.
- * @see DarkPlaces sv_phys.c SV_FlyMove
- */
-export const sv_gameplayfix_creasevelocity = new Cvar(
-  "sv_gameplayfix_creasevelocity",
-  "0",
-);
-/**
- * Bug #5: in the air, a player's own acceleration cannot take its horizontal
- * speed above sv_maxspeed times this (strafe-jumping stops gaining); 0 is
- * off, 1 caps at sv_maxspeed. Not in id's. The name and meaning are
- * Quakespasm-Spiked's and FTEQW's, whose QuakeWorld movement has it.
- * @see Quakespasm-Spiked Quake/pr_ext.c pm_bunnyspeedcap
- */
-export const pm_bunnyspeedcap = new Cvar("pm_bunnyspeedcap", "0");
-/** Bug #2: a tossed entity splashes when it crosses the waterline in flight */
-export const sv_gameplayfix_tosssplash = new Cvar(
-  "sv_gameplayfix_tosssplash",
-  "0",
-);
 
 /** The movement fixes that are on, as the NQFIX_* mask _movevars sends */
 export function svMovefixMask(): number {
@@ -335,18 +269,6 @@ export function svFillMovevars(vars: Movevars): Movevars {
   vars.waterdrag = 0; // the server's QuakeC drags; only the client predicts it
   return vars;
 }
-
-/**
- * The sound of a tossed entity entering or leaving water; empty for none. The
- * game gives the default (setPhysicsSoundDefaults).
- * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_watersplash
- */
-export const sv_sound_watersplash = new Cvar("sv_sound_watersplash", "");
-/**
- * The sound of a monster landing after a fall; empty for none.
- * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_land
- */
-export const sv_sound_land = new Cvar("sv_sound_land", "");
 
 /**
  * Gives sv_sound_watersplash and sv_sound_land the game's own samples, before

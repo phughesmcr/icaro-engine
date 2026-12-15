@@ -51,7 +51,7 @@ import {
   MOVETYPE_PUSH,
   ss_active,
 } from "../../../src/sim/edict_constants.ts";
-import { sv_aim } from "../../../src/server/server_init.ts";
+
 import {
   svClearWorld,
   svFindTouchedLeafs,
@@ -77,6 +77,7 @@ import { pfFormat51f } from "../../../src/vm/value_print.ts";
 import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
+import { sv_aim } from "../../../src/sim/server_cvars.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");

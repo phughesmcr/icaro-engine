@@ -32,18 +32,14 @@ import {
 } from "../../../src/games/shared/protocol.ts";
 import { SizeBuf, szClear } from "../../../src/net/sizebuf.ts";
 import { svWriteMovevars } from "../../../src/server/signon.ts";
-import { sv_altnoclip } from "../../../src/server/player.ts";
+
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
   sv_gameplayfix_maxvelocitylength,
 } from "../../../src/sim/phys_cvars.ts";
-import {
-  pm_bunnyspeedcap,
-  sv_gameplayfix_creasevelocity,
-  sv_gameplayfix_entityground,
-} from "../../../src/server/physics.ts";
+
 import {
   cl_nopred,
   cl_predict_players,
@@ -107,6 +103,12 @@ import { setLocalServer } from "../../../src/host/local_server.ts";
 import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg_read.ts";
 import { msgWriteAngle16 } from "../../../src/net/msg_write.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
+import {
+  pm_bunnyspeedcap,
+  sv_altnoclip,
+  sv_gameplayfix_creasevelocity,
+  sv_gameplayfix_entityground,
+} from "../../../src/sim/server_cvars.ts";
 
 await import("../../support/client_calls.ts");
 
@@ -2040,7 +2042,7 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
 Deno.test("the client takes the water drag to predict from _movevars argument 16, and a _movevars without it clears it", async () => {
   init();
   const { sv_predict_waterdrag } = await import(
-    "../../../src/server/physics.ts"
+    "../../../src/sim/server_cvars.ts"
   );
   const old = [sv_predict_waterdrag.value, movevars.waterdrag];
   const send = () => {

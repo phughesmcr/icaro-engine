@@ -9,13 +9,6 @@ import {
 } from "../../src/vm/progs.ts";
 import {
   setPhysicsSoundDefaults,
-  sv_edgefriction,
-  sv_freezenonclients,
-  sv_gameplayfix_bouncedownslopes,
-  sv_gameplayfix_elevators,
-  sv_gameplayfix_entityground,
-  sv_gameplayfix_spawnbeforethinks,
-  sv_gameplayfix_tosssplash,
   svAddGravity,
   svCheckWater,
   svCheckWaterTransition,
@@ -38,7 +31,7 @@ import {
 } from "../../src/sim/phys_cvars.ts";
 import * as cvar from "../../src/console/cvar.ts";
 import * as phys_cvars from "../../src/sim/phys_cvars.ts";
-import * as sv_phys from "../../src/server/physics.ts";
+import * as server_cvars from "../../src/sim/server_cvars.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { cmdExecuteString } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
@@ -92,6 +85,15 @@ import {
 } from "../../src/sim/model/bspfile.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
+import {
+  sv_edgefriction,
+  sv_freezenonclients,
+  sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_elevators,
+  sv_gameplayfix_entityground,
+  sv_gameplayfix_spawnbeforethinks,
+  sv_gameplayfix_tosssplash,
+} from "../../src/sim/server_cvars.ts";
 
 await import("../support/server_calls.ts");
 
@@ -1445,8 +1447,8 @@ Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce
   const announced = [];
   const vars = [
     phys_cvars.sv_gravity,
-    sv_phys.sv_friction,
-    sv_phys.sv_maxspeed,
+    server_cvars.sv_friction,
+    server_cvars.sv_maxspeed,
   ];
   const old = vars.map((v) => v.string);
   try {

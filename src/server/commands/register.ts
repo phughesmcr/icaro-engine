@@ -16,7 +16,7 @@ import {
   type XCommand,
 } from "../../console/cmd_state.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
-import { sv_guestcheats } from "./permissions.ts";
+
 import { hostFloodprotF, hostFloodprotmsgF, svSay, svTellF } from "./chat.ts";
 import {
   hostDisableCsqcF,
@@ -38,8 +38,9 @@ import {
   svRateF,
   svStatusF,
 } from "./client.ts";
-import { sv_autoload } from "./level.ts";
+
 import { hostBeginF, hostPreSpawnF, hostSpawnF } from "./signon.ts";
+import { sv_autoload, sv_guestcheats } from "../../sim/server_cvars.ts";
 
 /** @see WinQuake/host_cmd.c Host_InitCommands */
 export function svInitCommands(): void {

@@ -123,7 +123,7 @@ import { mod_brush, type Model } from "../../sim/model/types.ts";
 import { sysRandom } from "../../platform/sys.ts";
 import { SOLID_BSP } from "../../sim/limits.ts";
 import { svCheckBottom, svMovestep, svMoveToGoal } from "../monster_move.ts";
-import { sv_aim } from "../server_init.ts";
+
 import { svWriteStaticEffects, svWriteStaticScale } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
@@ -269,6 +269,7 @@ import {
 } from "../../vm/builtins/core.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
 import { svServer } from "../../vm/progs.ts";
+import { sv_aim } from "../../sim/server_cvars.ts";
 
 // BUILT-IN FUNCTIONS
 
