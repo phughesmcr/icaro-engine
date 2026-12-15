@@ -128,7 +128,7 @@ for (const map of MAPS) {
   // The world's liquids as rBuildWaterBatches groups them: one draw call a
   // group with a surface in the PVS
   const waterBatches = [
-    ...gl_water.rCollectWaterBatchGroups(world, worldDescBuild(world)).values(),
+    ...gl_water.rCollectWaterBatchGroups(worldDescBuild(world)).values(),
   ];
 
   const table = threeScene.tables.world;

@@ -52,22 +52,35 @@ function makeAnim(prefix, w, h, fills) {
   return frames;
 }
 
+/** Adds `t` and the cycle it starts as material `material`. */
+function add(t, material) {
+  const cycle = [t.glTexture];
+  for (let f = t.animNext; f && f !== t; f = f.animNext) {
+    cycle.push(f.glTexture);
+  }
+  return arrays.worldarraysAdd(
+    material,
+    new Int32Array(cycle),
+    t.animTotal > 0,
+  );
+}
+
 Deno.test("WorldArrays: textures of one size share an array, one layer each", () => {
   arrays.worldarraysReset();
   const a = makeTexture("a", 8, 8, 10);
   const b = makeTexture("b", 8, 8, 20);
   const c = makeTexture("c", 16, 8, 30);
-  const ra = arrays.worldarraysAdd(a, 1);
-  const rb = arrays.worldarraysAdd(b, 2);
-  const rc = arrays.worldarraysAdd(c, 3);
+  const ra = add(a, 1);
+  const rb = add(b, 2);
+  const rc = add(c, 3);
   assertEqual(ra.cls, rb.cls, "same size shares a class");
   if (rc.cls === ra.cls) throw new Error("another size needs another array");
   assertEqual(ra.code, 0, "first layer");
   assertEqual(rb.code, 1, "second layer");
-  assertEqual(arrays.worldarraysAdd(a, 1), ra, "a texture is added once");
+  assertEqual(add(a, 1), ra, "a texture is added once");
 
   const bare = { ...a, name: "bare", glTexture: rTextureAdd({ image: null }) };
-  assertEqual(arrays.worldarraysAdd(bare, 5), null, "no pixels: no array");
+  assertEqual(add(bare, 5), null, "no pixels: no array");
   arrays.worldarraysReset();
 });
 
@@ -75,8 +88,8 @@ Deno.test("WorldArrays_Build holds the pixels once, as views of the array", () =
   arrays.worldarraysReset();
   const a = makeTexture("a", 8, 8, 10);
   const b = makeTexture("b", 8, 8, 20);
-  const ra = arrays.worldarraysAdd(a, 6);
-  arrays.worldarraysAdd(b, 7);
+  const ra = add(a, 6);
+  add(b, 7);
   arrays.worldarraysBuild();
   const arr = ra.cls.diffuseArray;
   assertEqual(arr.image.depth, 2, "two layers");
@@ -93,8 +106,8 @@ Deno.test("WorldArrays: an animation takes a slot and WorldArrays_Animate moves 
   arrays.worldarraysReset();
   const frames = makeAnim("water", 8, 8, [1, 2, 3]);
   const still = makeTexture("still", 8, 8, 9);
-  const rs = arrays.worldarraysAdd(still, 8);
-  const ra = arrays.worldarraysAdd(frames[0], 9);
+  const rs = add(still, 8);
+  const ra = add(frames[0], 9);
   assertEqual(rs.code, 0, "still texture: its layer");
   assertEqual(ra.code, -1, "animation: -1 - slot");
   assertEqual(ra.cls.layers.length, 4, "every frame is a layer");
@@ -115,7 +128,7 @@ Deno.test("WorldArrays: a frame of another size keeps the animation out of the a
   arrays.worldarraysReset();
   const frames = makeAnim("odd", 8, 8, [1, 2]);
   frames[1].glTexture = rTextureAdd(makeGlTexture(16, 16, 5));
-  assertEqual(arrays.worldarraysAdd(frames[0], 10), null, "mixed sizes");
+  assertEqual(add(frames[0], 10), null, "mixed sizes");
   arrays.worldarraysReset();
 });
 
@@ -125,7 +138,7 @@ Deno.test("WorldArrays: a full array starts another", () => {
   let first = null;
   let last = null;
   for (let i = 0; i <= n; i++) {
-    const r = arrays.worldarraysAdd(makeTexture("t" + i, 4, 4, i & 255), i);
+    const r = add(makeTexture("t" + i, 4, 4, i & 255), i);
     if (i === 0) first = r;
     last = r;
   }
@@ -200,7 +213,7 @@ function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
     surfaces: surfs,
   };
   const desc = worldDescBuild(model);
-  return [gl_world_meshes.rCollectWorldBatchGroups(model, desc), desc];
+  return [gl_world_meshes.rCollectWorldBatchGroups(desc), desc];
 }
 
 Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, and is deterministic", () => {
@@ -269,7 +282,7 @@ Deno.test("R_MergeWorldBatchGroups orders a batch's surfaces by leaf, then surfa
   assertEqual(rest.length, 0, "every texture fits an array");
   assertEqual(merged.length, 1, "one region, one array");
   assertEqual(
-    merged[0].items.map((i) => surfs.indexOf(i.sd.surf)).join(),
+    merged[0].items.map((i) => i.sd.surface).join(),
     "1,3,2,0,4",
     "leaf 1's surfaces (1, 3), then leaf 2's (2), then leaf 3's (0, 4)",
   );

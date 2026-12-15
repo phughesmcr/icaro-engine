@@ -1,20 +1,12 @@
 // Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c
-// R_TextureAnimation
-//
-// Split out of world_surfaces.ts: texture animation and the frame clock that the
-// world, water, sky and brush entity code share (R_WarpTime is gl_warp.c's
-// realtime; see its comment).
+// Split out of world_surfaces.ts: the frame clock and an animated material's
+// textures, which the world, water, sky and brush entity code share
+// (R_WarpTime is gl_warp.c's realtime; see its comment).
 
 import * as THREE from "three";
 import { glUpdateWorldMaterialTextures } from "./materials.ts";
 import { threeTables } from "./scene_tables.ts";
-import type { Texture } from "../sim/model/types.ts";
 import type { QuakeTexture } from "./definitions.ts";
-import { rTexture } from "./texture_handles.ts";
-import {
-  textureAnimation,
-  textureAnimationTenths,
-} from "./frontend/texture_anim.ts";
 
 /**
  * rWarpTime: the clock for water turbulence and the sky scroll. id uses
@@ -59,55 +51,6 @@ type AnimatedMaterial = THREE.Material & {
   emissive?: THREE.Color;
   emissiveMap?: THREE.Texture | null;
 };
-
-/**
- * rTextureAnimation: the texture for the time and the entity's frame. Takes
- * the frame, as QuakeSpasm's and Ironwail's `R_TextureAnimation (base,
- * frame)` do, where WinQuake read currententity.
- * @see WinQuake/gl_rsurf.c R_TextureAnimation
- */
-export function rTextureAnimation(
-  base: Texture,
-  entityFrame: number,
-): Texture {
-  rReadFrameClock();
-  return rTextureAnimationFrame(base, entityFrame);
-}
-
-/**
- * rTextureAnimation on the clock rReadFrameClock last read: for the textures
- * outside the world's material table (a brush model precached after the load,
- * a brush entity's liquids, the legacy chains), after one read for the frame.
- */
-export function rTextureAnimationFrame(
-  base: Texture,
-  entityFrame: number,
-): Texture {
-  // rClock[0] is 0 until a frame is bound
-  return textureAnimation(base, entityFrame, textureAnimationTenths(rClock[0]));
-}
-
-export function rUpdateAnimatedMaterial(
-  material: AnimatedMaterial,
-  baseTexture: Texture,
-  entityFrame = 0,
-): boolean {
-  rReadFrameClock();
-  return rUpdateAnimatedMaterialFrame(material, baseTexture, entityFrame);
-}
-
-/** rUpdateAnimatedMaterial on the clock rReadFrameClock last read. */
-export function rUpdateAnimatedMaterialFrame(
-  material: AnimatedMaterial,
-  baseTexture: Texture,
-  entityFrame: number,
-): boolean {
-  const animatedTexture = rTextureAnimationFrame(baseTexture, entityFrame);
-  const diffuse =
-    (animatedTexture != null ? rTexture(animatedTexture.glTexture) : null) ??
-      rTexture(baseTexture.glTexture);
-  return rSetAnimatedMaterialDiffuse(material, diffuse);
-}
 
 /**
  * Puts `diffuse` (an animation's frame) and its fullbright on `material`;

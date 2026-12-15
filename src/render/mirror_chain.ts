@@ -8,7 +8,6 @@
 
 import * as THREE from "three";
 import type { SurfaceList } from "../platform/ports/scene_port.ts";
-import type { Texture } from "../sim/model/types.ts";
 import type { QuakeTexture } from "./definitions.ts";
 
 /** A world mirror surface (rBuildWorldMeshes), drawn by mirror.ts. */
@@ -23,12 +22,6 @@ export interface MirrorItem {
 // with the world meshes. mirrorItems is the subset rMirrorItems was asked for.
 export const worldMirrors = new Map<number, MirrorItem>();
 const mirrorItems: MirrorItem[] = [];
-
-// GLQuake's R_NewMap picks the mirror texture by this name prefix.
-export function rIsMirrorTexture(t: Texture | null | undefined): boolean {
-  return t != null && typeof t.name === "string" &&
-    t.name.substring(0, 10) === "window02_1";
-}
 
 /** The mirror surfaces in list (tables.world.mirror), until the next call. */
 export function rMirrorItems(list: SurfaceList): MirrorItem[] {

@@ -217,7 +217,7 @@ function view(): Scene["tables"]["view"] {
 
 function draw(): Drawn[] {
   drawn = [];
-  viewPassesDraw(scene, state, frame, world);
+  viewPassesDraw(scene, state, frame, world, null);
   return drawn;
 }
 
@@ -555,7 +555,7 @@ it("lists the debug boxes by the view's frustum", () => {
     const { lines } = scene.tables;
     assertEquals(lines.count, 3, "one cross");
     assertEquals([...lines.position.subarray(0, 2)], [56, 62]);
-    viewPassesDraw(scene, state, frame, world);
+    viewPassesDraw(scene, state, frame, world, null);
     assertEquals(lines.count, 0, "none without the server");
   } finally {
     r_showbboxes.value = 0;
@@ -641,7 +641,7 @@ it("lists each pass's entities, the weapon and the mirror's body in the view's",
 
   const rows = () => {
     drawn = [];
-    viewPassesDraw(scene, state, frame, withBody);
+    viewPassesDraw(scene, state, frame, withBody, null);
     return drawn.map((d) => d.rows);
   };
   assertEquals(rows(), [["alias", "brush"], ["alias", "brush", "weapon"]]);

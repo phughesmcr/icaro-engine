@@ -466,6 +466,7 @@ export function rDrawEntitiesOnList(): void {
       case INSTANCE_BRUSH:
         rDrawBrushModel(
           instanceEntity(row),
+          t.firstSurface[row],
           drawCache(t.key[row]),
           t.label[row],
         );
@@ -1026,10 +1027,11 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
 
 function rDrawBrushModel(
   e: RenderEntity,
+  firstSurface: number,
   cache: DrawCache,
   label: number,
 ): void {
-  rDrawBrushModelRsurf(e, cache);
+  rDrawBrushModelRsurf(e, firstSurface, cache);
   if (cache.brushGroup !== null) cache.brushGroup._quakeLabel = label;
   rEntAlphaApply(e, cache); //johnfitz -- entity alpha (gl_entalpha.ts)
 }

@@ -20,7 +20,6 @@
 import * as THREE from "three";
 import { uniformArray } from "three/tsl";
 import type { UniformArrayNode } from "three/webgpu";
-import type { Texture } from "../sim/model/types.ts";
 import {
   glRegisterTexture,
   glSetTextureFilter,
@@ -50,7 +49,6 @@ interface WorldTextureClass {
   layerOf: Map<QuakeTexture, number>;
   /** the world materials of the animations drawn from this array, by slot */
   anims: number[];
-  animSlotOf: Map<Texture, number>;
   /** slot -> the layer the slot's animation is on now; null until built */
   layerMap: UniformArrayNode<"float"> | null;
   diffuseArray: THREE.DataArrayTexture | null;
@@ -66,7 +64,8 @@ export interface WorldTextureRef {
 
 const _classes: WorldTextureClass[] = [];
 const _open = new Map<string, WorldTextureClass>();
-const _refs = new Map<Texture, WorldTextureRef | null>();
+// by world material
+const _refs = new Map<number, WorldTextureRef | null>();
 
 /** The RGBA8 pixels of a texture glLoadTexture made, else null. */
 function worldarraysPixels(
@@ -80,46 +79,33 @@ function worldarraysPixels(
   return img as RgbaImage;
 }
 
-/** The textures a base texture's animation shows (itself if it is still). */
-function worldarraysFrames(base: Texture): Texture[] {
-  const frames: Texture[] = [base];
-  if (base.animTotal === 0) return frames;
-  for (
-    let f = base.animNext;
-    f != null && f !== base && frames.length < 100;
-    f = f.animNext
-  ) {
-    frames.push(f);
-  }
-  return frames;
-}
-
 /**
- * Puts the world texture t, and every frame of its animation, into an array
- * of its size and returns where it is, or null when it can't be: a frame has
+ * Puts world material `material`, every texture of its `cycle` (handles, its
+ * own first: WorldDesc materialCycle), into an array of its size and returns where it is, or null when it can't be: a frame has
  * another size or mipmap setting, or no RGBA8 pixels (it keeps a batch of its
- * own). Call worldarraysBuild once every texture is in.
+ * own). `animated` is WORLD_MATERIAL_CYCLE. Call worldarraysBuild once every
+ * texture is in.
  */
 export function worldarraysAdd(
-  t: Texture,
   material: number,
+  cycle: Int32Array,
+  animated: boolean,
 ): WorldTextureRef | null {
-  const known = _refs.get(t);
+  const known = _refs.get(material);
   if (known !== undefined) return known;
 
-  const frames = worldarraysFrames(t);
-  const g0 = rTexture(frames[0].glTexture);
+  const g0 = rTexture(cycle[0]);
   const first = worldarraysPixels(g0);
   let ok = first !== null && g0 !== null;
-  for (let i = 0; ok && i < frames.length; i++) {
-    const g = rTexture(frames[i].glTexture);
+  for (let i = 0; ok && i < cycle.length; i++) {
+    const g = rTexture(cycle[i]);
     const px = worldarraysPixels(g);
     ok = px !== null && px.width === first!.width &&
       px.height === first!.height &&
       g!.generateMipmaps === g0!.generateMipmaps;
   }
   if (!ok) {
-    _refs.set(t, null);
+    _refs.set(material, null);
     return null;
   }
 
@@ -129,8 +115,8 @@ export function worldarraysAdd(
   const key = w + "x" + h + (mip ? "m" : "");
   let cls = _open.get(key);
   let fresh = 0;
-  for (const f of frames) {
-    if (!cls?.layerOf.has(rTexture(f.glTexture)!)) fresh++;
+  for (const handle of cycle) {
+    if (!cls?.layerOf.has(rTexture(handle)!)) fresh++;
   }
   if (cls === undefined || cls.layers.length + fresh > WORLD_ARRAY_MAX_LAYERS) {
     cls = {
@@ -141,7 +127,6 @@ export function worldarraysAdd(
       layers: [],
       layerOf: new Map(),
       anims: [],
-      animSlotOf: new Map(),
       layerMap: null,
       diffuseArray: null,
       fullbrightArray: null,
@@ -150,8 +135,8 @@ export function worldarraysAdd(
     _open.set(key, cls);
   }
 
-  for (const f of frames) {
-    const g = rTexture(f.glTexture)!;
+  for (const handle of cycle) {
+    const g = rTexture(handle)!;
     if (!cls.layerOf.has(g)) {
       cls.layerOf.set(g, cls.layers.length);
       cls.layers.push(g);
@@ -159,16 +144,15 @@ export function worldarraysAdd(
   }
 
   let code: number;
-  if (t.animTotal > 0) {
+  if (animated) {
     const slot = cls.anims.length;
     cls.anims.push(material);
-    cls.animSlotOf.set(t, slot);
     code = -1 - slot;
   } else {
-    code = cls.layerOf.get(rTexture(t.glTexture)!)!;
+    code = cls.layerOf.get(g0!)!;
   }
   const ref: WorldTextureRef = { cls, code };
-  _refs.set(t, ref);
+  _refs.set(material, ref);
   return ref;
 }
 

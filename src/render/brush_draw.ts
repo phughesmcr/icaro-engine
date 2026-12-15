@@ -13,7 +13,6 @@
 
 import * as THREE from "three";
 import {
-  BACKFACE_EPSILON,
   type BrushAnimSurface,
   type BrushLiquid,
   type BrushSky,
@@ -25,26 +24,11 @@ import {
 } from "./definitions.ts";
 import { glCreateWorldMaterial, type WorldNodeMaterial } from "./materials.ts";
 import { entScaleDecode } from "../sim/limits.ts";
-import {
-  GLPoly,
-  type Model,
-  type MSurface,
-  SURF_DRAWSKY,
-  SURF_DRAWTURB,
-  SURF_PLANEBACK,
-  type Texture,
-  VERTEXSIZE,
-} from "../sim/model/types.ts";
 import { type Vec3Read } from "../sim/mathlib.ts";
 import { rState } from "./render_state.ts";
-import { rReadFrameClock, rTextureAnimationFrame } from "./surface_anim.ts";
-import {
-  type BrushModelGroup,
-  rBrushModelGroups,
-  rIsBrushModelGeometry,
-} from "./brush_meshes.ts";
-import { _mergeGLPolys } from "./surface_polys.ts";
-import { buildSurfaceDisplayList } from "./frontend/world_desc.ts";
+import { rReadFrameClock } from "./surface_anim.ts";
+import { type BrushSkyFace, rBrushModelMeshes } from "./brush_meshes.ts";
+import { BACKFACE_EPSILON } from "./shared/tables.ts";
 import { _skySurfaces, rSetStatic } from "./surface_state.ts";
 import { lightmapGpuUsed, lightmapTextures } from "./lightmap.ts";
 import {
@@ -52,38 +36,23 @@ import {
   rSurfaceAlphaTest,
 } from "./world_meshes.ts";
 import { rBuildBrushLiquids, rUpdateBrushLiquids } from "./water.ts";
-import { rDrawSkySurfaces } from "./sky_chain.ts";
+import { rDrawSkySurfaces, rSkyGeometry } from "./sky_chain.ts";
 import { rTexture } from "./texture_handles.ts";
 import { threeTables } from "./scene_tables.ts";
 import { type DrawCache, drawCaches } from "./draw_cache.ts";
 
-/** Surfaces of a brush model that rDrawBrushModel merges into one mesh. */
-interface BrushSurfaceGroup {
-  surfaces: MSurface[];
-  polys: (GLPoly | null)[];
-  normals: (Vec3Read | null)[];
-  baseTex: Texture;
-  lmTex: THREE.DataTexture;
-  lmPage: number; // its first surface's, which lmTex is
-}
-
 /**
- * A brush group's texture for the entity's frame: a world material's from the
- * view's material table (its alternate for a frame that isn't 0), else
- * baseTex's animation on the clock rReadFrameClock last read.
+ * A brush group's texture for the entity's frame, from the view's material
+ * table: its alternate for a frame that isn't 0.
  */
 function rBrushGroupFrame(
   material: number,
-  baseTex: Texture,
   frame: number,
 ): QuakeTexture | null {
-  if (material >= 0) {
-    const frames = threeTables.materials;
-    return rTexture(
-      frame !== 0 ? frames.alternate[material] : frames.texture[material],
-    );
-  }
-  return rTexture(rTextureAnimationFrame(baseTex, frame).glTexture);
+  const frames = threeTables.materials;
+  return rTexture(
+    frame !== 0 ? frames.alternate[material] : frames.texture[material],
+  );
 }
 
 const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to dispose next frame
@@ -101,101 +70,21 @@ const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
 const _brushEuler = new THREE.Euler(0, 0, 0, "ZYX");
 
 /**
- * A brush model's solid surfaces merged from their polygons, a geometry a
- * (texture, lightmap): what rBuildBrushModelMeshes builds at load for an
- * inline submodel, for a model it hasn't (the world drawn as an entity, a
- * model of another file). Marks the pages it uses. Its geometries are the
- * entity's, freed with its group.
- */
-function rMergeBrushPolys(clmodel: Model): BrushModelGroup[] {
-  const surfaces = clmodel.surfaces!; // rDrawBrushModel checked
-  const surfaceGroups: BrushSurfaceGroup[] = [];
-  const startSurf = clmodel.firstmodelsurface;
-
-  for (let i = 0; i < clmodel.nummodelsurfaces; i++) {
-    const psurf = surfaces[startSurf + i];
-    if (psurf == null) continue;
-    if (psurf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) continue;
-    // the world model drawn as an entity: loadWorld freed its polygons
-    // (frontend/world_desc.ts worldDescReleasePolys), so build them again
-    if (psurf.polys === null) buildSurfaceDisplayList(psurf, clmodel);
-    if (psurf.polys == null) continue;
-
-    // Get plane normal, flip if SURF_PLANEBACK
-    let planeNormal: Vec3Read | null = null;
-    if (psurf.plane != null) {
-      const pn = psurf.plane.normal;
-      if (psurf.flags & SURF_PLANEBACK) {
-        planeNormal = new Float32Array([-pn[0], -pn[1], -pn[2]]);
-      } else {
-        planeNormal = pn;
-      }
-    }
-
-    // buildSurfaceDisplayList read the texture of a surface with polys
-    const baseTex = psurf.texinfo?.texture ?? null;
-    if (baseTex === null) continue;
-    const lmTex = lightmapTextures[psurf.lightmaptexturenum];
-    if (lmTex != null) lightmapGpuUsed[psurf.lightmaptexturenum] = 1;
-
-    // Find existing group with same baseTex and lightmap (object reference match)
-    let group: BrushSurfaceGroup | null = null;
-    for (let g = 0; g < surfaceGroups.length; g++) {
-      if (
-        surfaceGroups[g].baseTex === baseTex &&
-        surfaceGroups[g].lmTex === lmTex
-      ) {
-        group = surfaceGroups[g];
-        break;
-      }
-    }
-
-    if (group === null) {
-      group = {
-        surfaces: [],
-        polys: [],
-        normals: [],
-        baseTex,
-        lmTex,
-        lmPage: psurf.lightmaptexturenum,
-      };
-      surfaceGroups.push(group);
-    }
-
-    group.surfaces.push(psurf);
-    group.polys.push(psurf.polys);
-    group.normals.push(planeNormal);
-  }
-
-  const groups: BrushModelGroup[] = [];
-  for (let g = 0; g < surfaceGroups.length; g++) {
-    const group = surfaceGroups[g];
-    const geometry = _mergeGLPolys(group.surfaces, group.polys, group.normals);
-    if (geometry == null) continue;
-    // a model precached after the load: not in the material table
-    groups.push({
-      baseTex: group.baseTex,
-      material: -1,
-      lmPage: group.lmPage,
-      geometry,
-    });
-  }
-  return groups;
-}
-
-/**
- * Draws brush entity `e`, keeping its meshes in `cache`, its render key's
- * record. The front-end has culled it and brought its lightmap texels up to
+ * Draws brush entity `e`, whose model's rows start at `firstSurface` (the
+ * instance table's), keeping its meshes in `cache`, its render key's record.
+ * The front-end has culled it and brought its lightmap texels up to
  * date (frontend/brush_entity.ts).
  * @see WinQuake/gl_rsurf.c R_DrawBrushModel
  */
-export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
-  const clmodel = e.model;
-  if (!clmodel) return;
-
+export function rDrawBrushModel(
+  e: RenderEntity,
+  firstSurface: number,
+  cache: DrawCache,
+): void {
+  const meshes = rBrushModelMeshes(firstSurface);
   const scale = entScaleDecode(e.scale);
   const rotated = e.angles[0] !== 0 || e.angles[1] !== 0 || e.angles[2] !== 0;
-  rReadFrameClock(); // for this entity's texture animation
+  rReadFrameClock(); // for its liquids' warp
 
   // Check if we have a cached brush group for this entity
   // Invalidate cache if entity.frame changed (for texture animation, e.g. buttons)
@@ -216,28 +105,17 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
     let animSurfaces: BrushAnimSurface[] | null = null;
     let liquids: BrushLiquid[] | null = null;
 
-    if (clmodel.surfaces && clmodel.nummodelsurfaces) {
-      // the merged solid geometries: loadWorld's for an inline submodel
-      // (brush_meshes.ts), shared by its entities, else merged here from the
-      // polygons (the world drawn as an entity, a model of another file)
-      const shared = rBrushModelGroups(clmodel);
-      const groups = shared ?? rMergeBrushPolys(clmodel);
+    if (meshes !== null) {
+      const groups = meshes.solid;
 
       let childIdx = 0;
       for (let g = 0; g < groups.length; g++) {
         const group = groups[g];
         const geom = group.geometry;
         const lmTex = lightmapTextures[group.lmPage];
-        // rMergeBrushPolys marked its surfaces' pages
-        if (shared !== null && lmTex != null) {
-          lightmapGpuUsed[group.lmPage] = 1;
-        }
+        if (lmTex != null) lightmapGpuUsed[group.lmPage] = 1;
 
-        const diffuse = rBrushGroupFrame(
-          group.material,
-          group.baseTex,
-          e.frame,
-        );
+        const diffuse = rBrushGroupFrame(group.material, e.frame);
 
         // Use cached material to avoid shader recompilation
         const diffuseId = diffuse != null ? diffuse.id : 0;
@@ -260,25 +138,16 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
         brushGroup.add(mesh);
 
         // Track surfaces with time-based animation for per-frame material updates
-        if (
-          group.baseTex != null &&
-          (group.baseTex.animTotal > 0 ||
-            group.baseTex.alternateAnims != null)
-        ) {
+        if (group.animated) {
           if (animSurfaces == null) animSurfaces = [];
-          animSurfaces.push({
-            childIdx,
-            baseTex: group.baseTex,
-            material: group.material,
-            lmTex,
-          });
+          animSurfaces.push({ childIdx, material: group.material, lmTex });
         }
 
         childIdx++;
       }
 
       // after the solid meshes: childIdx above indexes those
-      liquids = rBuildBrushLiquids(clmodel, brushGroup);
+      liquids = rBuildBrushLiquids(meshes.liquids, brushGroup);
     }
 
     // Cache in the key's record and track for disposal on map change
@@ -296,7 +165,7 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
     const children = brushGroup.children;
     for (let a = 0; a < animSurfaces.length; a++) {
       const anim = animSurfaces[a];
-      const diffuse = rBrushGroupFrame(anim.material, anim.baseTex, e.frame);
+      const diffuse = rBrushGroupFrame(anim.material, e.frame);
       // the child mesh rDrawBrushModel built with a world material
       const child = children[anim.childIdx] as
         | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>
@@ -354,7 +223,15 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
   brushEntityGroups.push(brushGroup);
 
   rUpdateBrushLiquids(e, cache.brushLiquids);
-  rDrawBrushSky(e, cache, clmodel, brushGroup.quaternion, scale);
+  if (meshes !== null) {
+    rDrawBrushSky(
+      e,
+      cache,
+      meshes.sky,
+      brushGroup.quaternion,
+      scale,
+    );
+  }
 }
 
 // A brush entity's sky faces
@@ -370,56 +247,54 @@ const _brushSkyVec = new THREE.Vector3();
 const _brushSkyInverse = new THREE.Quaternion();
 const _brushSkyShown: SkySurface[] = []; // one entity's faces at a time
 
-function rBuildBrushSky(
-  surfaces: MSurface[],
-  first: number,
-  count: number,
-): BrushSky {
+function rBuildBrushSky(source: readonly BrushSkyFace[]): BrushSky {
   const faces: BrushSky["faces"] = [];
-  for (let i = first; i < first + count; i++) {
-    const source = surfaces[i];
-    if (!source || !(source.flags & SURF_DRAWSKY) || !source.polys) continue;
-
-    // a copy of the polys to move, with the same vertex counts
-    let polys: GLPoly | null = null;
-    let tail: GLPoly | null = null;
-    for (let p: GLPoly | null = source.polys; p; p = p.next) {
-      const copy = new GLPoly();
-      copy.numverts = p.numverts;
-      copy.verts = new Float32Array(p.numverts * VERTEXSIZE);
-      if (tail === null) polys = copy;
-      else tail.next = copy;
-      tail = copy;
-    }
-
-    faces.push({ source, world: { polys } });
+  for (const { position } of source) {
+    const count = position.length / 3;
+    const world: SkySurface = {
+      _skyGeoCache: {
+        geometry: rSkyGeometry(new Float32Array(position.length)),
+        vertexCount: count,
+      },
+      _skyGeoCache2: {
+        geometry: rSkyGeometry(new Float32Array(position.length)),
+        vertexCount: count,
+      },
+    };
+    _skySurfaces.add(world);
+    faces.push(world);
   }
 
-  // NaN matches no pose, so the first draw moves the polys
-  return { surfaces, first, faces, pose: new Float64Array(8).fill(NaN) };
+  // NaN matches no pose, so the first draw moves the faces
+  return { source, faces, pose: new Float64Array(8).fill(NaN) };
 }
 
 function rDisposeBrushSky(sky: BrushSky): void {
-  for (const { world } of sky.faces) {
+  for (const world of sky.faces) {
     if (world._skyGeoCache) world._skyGeoCache.geometry.dispose();
     if (world._skyGeoCache2) world._skyGeoCache2.geometry.dispose();
     _skySurfaces.delete(world);
   }
 }
 
-/** Copies moved polys into a geometry emitSkyPolysQuake built from them. */
+/** Moves a face's vertices into world space, into one of its geometries. */
 function rMoveSkyGeometry(
   geometry: THREE.BufferGeometry,
-  polys: GLPoly | null,
+  from: Float32Array,
+  origin: Vec3Read,
+  rotation: THREE.Quaternion,
+  scale: number,
 ): void {
   const position = geometry.getAttribute("position") as THREE.BufferAttribute;
-  let out = 0;
-  for (let p = polys; p; p = p.next) {
-    const verts = p.verts as Float32Array; // rBuildBrushSky's copy
-    for (let i = 0; i < p.numverts; i++) {
-      const v = i * VERTEXSIZE;
-      position.setXYZ(out++, verts[v], verts[v + 1], verts[v + 2]);
-    }
+  for (let v = 0; v < from.length / 3; v++) {
+    _brushSkyVec.fromArray(from, v * 3);
+    _brushSkyVec.multiplyScalar(scale).applyQuaternion(rotation);
+    position.setXYZ(
+      v,
+      _brushSkyVec.x + origin[0],
+      _brushSkyVec.y + origin[1],
+      _brushSkyVec.z + origin[2],
+    );
   }
   position.needsUpdate = true;
   geometry.computeBoundingSphere();
@@ -431,30 +306,14 @@ function rMoveBrushSky(
   rotation: THREE.Quaternion,
   scale: number,
 ): void {
-  for (const { source, world } of sky.faces) {
-    let to = world.polys;
-    for (let p = source.polys; p && to; p = p.next, to = to.next) {
-      const out = to.verts as Float32Array; // rBuildBrushSky's copy
-      for (let i = 0; i < p.numverts; i++) {
-        // one array per vertex (subdividePolygon), or one flat array
-        if (p.verts instanceof Float32Array) {
-          _brushSkyVec.fromArray(p.verts, i * VERTEXSIZE);
-        } else {
-          _brushSkyVec.fromArray(p.verts[i]);
-        }
-        _brushSkyVec.multiplyScalar(scale).applyQuaternion(rotation);
-        const v = i * VERTEXSIZE;
-        out[v] = _brushSkyVec.x + origin[0];
-        out[v + 1] = _brushSkyVec.y + origin[1];
-        out[v + 2] = _brushSkyVec.z + origin[2];
-      }
+  for (let i = 0; i < sky.faces.length; i++) {
+    const { _skyGeoCache, _skyGeoCache2 } = sky.faces[i];
+    const from = sky.source[i].position;
+    if (_skyGeoCache) {
+      rMoveSkyGeometry(_skyGeoCache.geometry, from, origin, rotation, scale);
     }
-
-    if (world._skyGeoCache) {
-      rMoveSkyGeometry(world._skyGeoCache.geometry, world.polys);
-    }
-    if (world._skyGeoCache2) {
-      rMoveSkyGeometry(world._skyGeoCache2.geometry, world.polys);
+    if (_skyGeoCache2) {
+      rMoveSkyGeometry(_skyGeoCache2.geometry, from, origin, rotation, scale);
     }
   }
 }
@@ -462,24 +321,14 @@ function rMoveBrushSky(
 function rDrawBrushSky(
   e: RenderEntity,
   cache: DrawCache,
-  clmodel: Model,
+  source: readonly BrushSkyFace[],
   rotation: THREE.Quaternion,
   scale: number,
 ): void {
-  const surfaces = clmodel.surfaces;
-  if (!surfaces) return;
-
   let sky = cache.brushSky;
-  if (
-    sky === null || sky.surfaces !== surfaces ||
-    sky.first !== clmodel.firstmodelsurface
-  ) {
+  if (sky === null || sky.source !== source) {
     if (sky !== null) rDisposeBrushSky(sky);
-    sky = rBuildBrushSky(
-      surfaces,
-      clmodel.firstmodelsurface,
-      clmodel.nummodelsurfaces,
-    );
+    sky = rBuildBrushSky(source);
     cache.brushSky = sky;
   }
 
@@ -515,18 +364,10 @@ function rDrawBrushSky(
 
   let count = 0;
   for (let i = 0; i < sky.faces.length; i++) {
-    const { source, world } = sky.faces[i];
-    const plane = source.plane!; // loadFaces sets every surface's plane
-    const dot = _brushSkyVec.x * plane.normal[0] +
-      _brushSkyVec.y * plane.normal[1] + _brushSkyVec.z * plane.normal[2] -
-      plane.dist * scale;
-    if (
-      (source.flags & SURF_PLANEBACK) ?
-        dot < -BACKFACE_EPSILON :
-        dot > BACKFACE_EPSILON
-    ) {
-      _brushSkyShown[count++] = world;
-    }
+    const { plane } = source[i];
+    const dot = _brushSkyVec.x * plane[0] + _brushSkyVec.y * plane[1] +
+      _brushSkyVec.z * plane[2] - plane[3] * scale;
+    if (dot > BACKFACE_EPSILON) _brushSkyShown[count++] = sky.faces[i];
   }
 
   if (count === 0) return;
@@ -544,17 +385,12 @@ export function rRemoveBrushEntityGroups(): void {
   brushEntityGroups.length = 0;
 }
 
-// Takes a brush group out of the scene and frees its geometry; its materials
-// are shared (_brushMaterialCache)
+// Takes a brush group out of the scene. Its geometries are its model's
+// entities' to share (brush_meshes.ts), its materials every entity's
+// (_brushMaterialCache)
 function rDisposeBrushGroup(group: QuakeObject3D<THREE.Group>): void {
   _allBrushEntityGroups.delete(group);
   if (group.parent) group.parent.remove(group);
-  for (const child of group.children as THREE.Mesh[]) { // brush meshes
-    // an inline submodel's are its entities' to share (brush_meshes.ts)
-    if (child.geometry && !rIsBrushModelGeometry(child.geometry)) {
-      child.geometry.dispose();
-    }
-  }
 }
 
 /**

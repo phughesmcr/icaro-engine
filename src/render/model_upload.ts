@@ -59,7 +59,7 @@ import {
 } from "./texture_handles.ts";
 import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
 import { glSkelCreateMesh } from "./skeleton_draw.ts";
-import { rClearWorld, rLoadWorld } from "./world_load.ts";
+import { rClearWorld, rLoadBrushModel, rLoadWorld } from "./world_load.ts";
 import {
   uploadOwn,
   uploadSpriteRGBA,
@@ -625,6 +625,7 @@ export const threeResources: SceneResources = {
     desc.kind === "mdl" ? rCreateAliasMesh(desc) : glSkelCreateMesh(desc),
   disposeMesh: rMeshDispose,
   loadWorld: rLoadWorld,
+  loadBrushModel: rLoadBrushModel,
   clearWorld: rClearWorld,
 };
 

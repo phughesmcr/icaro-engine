@@ -29,7 +29,8 @@ import { angleVectors, vectorCopy } from "../../sim/mathlib.ts";
 import { rAnimateLight } from "./dynamic_light.ts";
 import { r_norefresh, rOrigin, vpn, vright, vup } from "./refdef.ts";
 import { r_fullbright, r_waterwarp } from "../shared/cvars.ts";
-import { materialFramesFill, textureAnimationTenths } from "./texture_anim.ts";
+import { textureAnimationTenths } from "./texture_anim.ts";
+import { worldMaterialsFill } from "./world_materials.ts";
 import { rSetFrustum, viewSetupXRFrusta } from "./view_frustum.ts";
 
 /** What a view reads and writes of the renderer's state (rState). */
@@ -159,10 +160,12 @@ export function viewSetup(
   rSetFrustum(view);
   viewSetupXRFrusta(scene); // WebXR: cull with the headset's eyes
 
-  // the world materials' frames for this view's time: the world's batches
-  // and the brush entities read them, so before the world is drawn or hidden
-  materialFramesFill(
+  // the world materials' frames and opacity for this view: the world's
+  // batches and the brush entities read them, so before the world is drawn or
+  // hidden
+  worldMaterialsFill(
     scene.tables.materials,
+    view,
     textureAnimationTenths(view.time),
   );
 }

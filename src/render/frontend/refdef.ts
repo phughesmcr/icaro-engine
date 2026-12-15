@@ -208,6 +208,15 @@ export const r_novis: CvarDesc = {
   archive: true,
 };
 
+/** The liquids' opacity (liquid_alpha.ts). */
+export const r_wateralpha: CvarDesc = {
+  name: "r_wateralpha",
+  string: "1",
+  value: 1,
+  archive: true,
+  flags: URL_SAFE,
+};
+
 /**
  * Below 1, the mirror texture's surfaces reflect (world_fill.ts mirrorGate).
  */
@@ -250,9 +259,6 @@ export const mod_lightgrid: CvarDesc = {
   string: "1",
   value: 1,
 };
-
-/** A face this near the viewer's plane is on neither side (glquake.h). */
-export const BACKFACE_EPSILON = 0.01;
 
 /**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
