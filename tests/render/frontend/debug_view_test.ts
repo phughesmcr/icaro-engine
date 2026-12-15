@@ -9,7 +9,7 @@ import type {
 import type {
   DebugServerView,
   RenderFrame,
-} from "../../../src/platform/ports/render_port.ts";
+} from "../../../src/platform/ports/view_port.ts";
 import {
   vidXRDefaults,
   vidXRInstall,

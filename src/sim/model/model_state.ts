@@ -13,7 +13,7 @@
  */
 
 import type { Model, Texture } from "./types.ts";
-import type { ModelUploader } from "../../platform/ports/render_port.ts";
+import type { ModelUploader } from "../../platform/ports/view_port.ts";
 
 /** Shared model-loading state (GLQuake `gl_model.c`, `gl_rmain.c`, `gl_warp.c`). */
 export interface ModelState {

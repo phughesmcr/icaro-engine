@@ -12,7 +12,7 @@ import {
 import type {
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import type { Entity } from "../../sim/entity_types.ts";
 import { MAX_DLIGHTS } from "../../sim/limits.ts";
 import { M_PI, vectorLength, vectorSubtract } from "../../sim/mathlib.ts";

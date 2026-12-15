@@ -22,7 +22,7 @@ import { prSetDeathmatch } from "../vm/edict.ts";
 import type {
   DebugEdict,
   DebugServerView,
-} from "../platform/ports/render_port.ts";
+} from "../platform/ports/view_port.ts";
 import type { GameModule } from "../game-api/game_module.ts";
 import { svFatPVS } from "./pvs.ts";
 import { registerServerCvars } from "../sim/server_cvars.ts";

@@ -22,7 +22,7 @@ import { mod_ignorelmscale } from "./bsp_lightscale.ts";
 import { modLoadAliasModel, r_enhancedmodels } from "./alias.ts";
 import { modLoadSpriteModel } from "./sprite.ts";
 import { modLoadIQMModel } from "./iqm.ts";
-import type { ModelUploader } from "../../platform/ports/render_port.ts";
+import type { ModelUploader } from "../../platform/ports/view_port.ts";
 import { defaultModelCache } from "./known.ts";
 
 // Wire the format loaders onto defaultModelCache once load.ts loads.

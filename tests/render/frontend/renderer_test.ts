@@ -164,9 +164,9 @@ const { r_showbboxes } = await import(
 );
 type Scene = import("../../../src/platform/ports/scene_port.ts").Scene;
 type RenderFrame =
-  import("../../../src/platform/ports/render_port.ts").RenderFrame;
+  import("../../../src/platform/ports/view_port.ts").RenderFrame;
 type DebugServerView =
-  import("../../../src/platform/ports/render_port.ts").DebugServerView;
+  import("../../../src/platform/ports/view_port.ts").DebugServerView;
 
 function recorder() {
   const calls: string[] = [];

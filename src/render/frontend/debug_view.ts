@@ -20,7 +20,7 @@ import type {
   DebugEdict,
   DebugServerView,
   RenderFrame,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { mod_alias, mod_brush, mod_sprite } from "../../sim/model/types.ts";
 import { MAX_ENT_LEAFS } from "../../vm/progs.ts";

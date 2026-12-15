@@ -8,7 +8,7 @@ import type {
   CoronaList,
   ViewRecord,
 } from "../../platform/ports/scene_port.ts";
-import type { RenderFrame } from "../../platform/ports/render_port.ts";
+import type { RenderFrame } from "../../platform/ports/view_port.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type { DLight } from "../../sim/entity_types.ts";
 import { MAX_DLIGHTS } from "../../sim/limits.ts";

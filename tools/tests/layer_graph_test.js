@@ -646,3 +646,65 @@ Deno.test("only server/, wire/ and the roots import server/, and host/ no types"
     Deno.removeSync(root, { recursive: true });
   }
 });
+
+Deno.test("the renderer's halves keep apart, for type imports too", () => {
+  const value = (to) => `import "${to}";\n`;
+  const type = (to) => `import type { T } from "${to}";\n`;
+  const root = makeTree({
+    "src/sim/model/m.ts": "export type T = number;\n",
+    "src/sim/limits.ts": "export type T = number;\n",
+    "src/platform/ports/view_port.ts": "export type T = number;\n",
+    "src/client/c.ts": "export type T = number;\n",
+    "src/fx/particle_type.ts": "export type T = number;\n",
+    "src/fx/decal.ts": "export type T = number;\n",
+    "src/fx/surface.ts": "export type T = number;\n",
+    // The front-end: the map, the client and fx/, but no three.js or backend.
+    "src/render/frontend/ok.ts": value("../../sim/model/m.ts") +
+      value("../../client/c.ts") + value("../../fx/decal.ts") +
+      value("../shared/s.ts"),
+    "src/render/frontend/back.ts": value("../scene.ts"),
+    "src/render/frontend/back_type.ts": type("../scene.ts"),
+    "src/render/frontend/three.ts": value("three"),
+    "src/render/frontend/three_type.ts": type("three/webgpu"),
+    "src/render/shared/s.ts": "export type T = number;\n",
+    "src/render/shared/three.ts": value("three/tsl"),
+    "src/render/shared/back.ts": value("../scene.ts"),
+    // The backend: three.js and tables.
+    "src/render/scene.ts": value("three") + value("./shared/s.ts") +
+      value("../sim/limits.ts"),
+    "src/render/view.ts": type("../platform/ports/view_port.ts"),
+    "src/render/map.ts": value("../sim/model/m.ts"),
+    "src/render/map_type.ts": type("../sim/model/m.ts"),
+    "src/render/client.ts": value("../client/c.ts"),
+    "src/render/front.ts": value("./frontend/ok.ts"),
+    "src/render/fx.ts": value("../fx/particle_type.ts"),
+    "src/render/materials.ts": value("../fx/particle_type.ts"),
+    "src/render/particles/p.ts": value("../../fx/decal.ts") +
+      value("../../fx/surface.ts") + type("../../client/c.ts"),
+  });
+  try {
+    const res = analyse(root, {});
+    assertEqual(
+      res.violations.map(violationKey).join("\n"),
+      [
+        "upward src/render/client.ts -> src/client/c.ts",
+        "upward src/render/front.ts -> src/render/frontend/ok.ts",
+        "upward src/render/frontend/back_type.ts -> src/render/scene.ts",
+        "upward src/render/frontend/back.ts -> src/render/scene.ts",
+        "upward src/render/frontend/three_type.ts -> three/webgpu",
+        "upward src/render/frontend/three.ts -> three",
+        "upward src/render/fx.ts -> src/fx/particle_type.ts",
+        "upward src/render/map_type.ts -> src/sim/model/m.ts",
+        "upward src/render/map.ts -> src/sim/model/m.ts",
+        "upward src/render/particles/p.ts -> src/client/c.ts",
+        "upward src/render/particles/p.ts -> src/fx/surface.ts",
+        "upward src/render/shared/back.ts -> src/render/scene.ts",
+        "upward src/render/shared/three.ts -> three/tsl",
+        "upward src/render/view.ts -> src/platform/ports/view_port.ts",
+      ].join("\n"),
+      "violations",
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});

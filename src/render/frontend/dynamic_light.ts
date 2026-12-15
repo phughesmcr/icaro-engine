@@ -36,7 +36,7 @@ import type {
   LightStyle,
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 
 /**
  * The dynamic light marks' state, which was on rState: the stamp of the

@@ -11,7 +11,7 @@ import type {
   RenderFog,
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import { r_drawworld } from "./refdef.ts";
 
 /** The fog fields from the client's resolved fog (fog.ts fogFillFrame). */

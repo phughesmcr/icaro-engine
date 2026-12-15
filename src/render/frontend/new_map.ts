@@ -16,7 +16,7 @@ import { xrResetHeadOrigin } from "../../platform/vid_state.ts";
 import type {
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import { brushModelsLoad } from "./brush_models.ts";
 import { rClearLeafEfrags } from "./efrags.ts";

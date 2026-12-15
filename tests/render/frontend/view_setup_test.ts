@@ -8,7 +8,7 @@ import type { Scene } from "../../../src/platform/ports/scene_port.ts";
 import type {
   RenderFrame,
   RenderWorld,
-} from "../../../src/platform/ports/render_port.ts";
+} from "../../../src/platform/ports/view_port.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_LAVA,

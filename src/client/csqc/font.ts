@@ -19,7 +19,7 @@
  * @module
  */
 import { conPrintf } from "../../console/print.ts";
-import type { D2DImage } from "../../platform/ports/render_port.ts";
+import type { D2DImage } from "../../platform/ports/draw2d_port.ts";
 import { comLoadFile } from "../../fs/game_files.ts";
 import {
   OFS_PARM0,

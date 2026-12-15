@@ -12,7 +12,7 @@ import {
 } from "../../../src/render/frontend/view_record.ts";
 import { r_drawworld } from "../../../src/render/frontend/refdef.ts";
 import { newViewRecord } from "../../../src/render/shared/tables.ts";
-import type { RenderFrame } from "../../../src/platform/ports/render_port.ts";
+import type { RenderFrame } from "../../../src/platform/ports/view_port.ts";
 
 function refdef(fields: Record<string, unknown> = {}) {
   return {

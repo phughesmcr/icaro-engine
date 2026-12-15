@@ -10,7 +10,7 @@
  * vertices; the rest of a frame's are dropped with one warning.
  * @module
  */
-import type { D2DImage } from "../../platform/ports/render_port.ts";
+import type { D2DImage } from "../../platform/ports/draw2d_port.ts";
 import {
   SCENE_POLY_MAX_RUNS,
   SCENE_POLY_RUN_INTS,

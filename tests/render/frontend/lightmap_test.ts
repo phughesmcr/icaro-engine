@@ -25,7 +25,7 @@ import {
 import type {
   RenderFrame,
   RenderWorld,
-} from "../../../src/platform/ports/render_port.ts";
+} from "../../../src/platform/ports/view_port.ts";
 import type { Model, MSurface } from "../../../src/sim/model/types.ts";
 
 const W = BLOCK_WIDTH;

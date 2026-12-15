@@ -4,7 +4,7 @@
 // on its surfaces and their lightmap texels, and whether the view sees a sky
 // face of it. Core: nothing here imports three.
 
-import type { RenderFrame } from "../../platform/ports/render_port.ts";
+import type { RenderFrame } from "../../platform/ports/view_port.ts";
 import type { Entity } from "../../sim/entity_types.ts";
 import { entScaleDecode, MAX_DLIGHTS } from "../../sim/limits.ts";
 import { angleVectors, dotProduct, vectorMA } from "../../sim/mathlib.ts";

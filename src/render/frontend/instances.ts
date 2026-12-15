@@ -22,7 +22,7 @@ import {
   type InstanceTable,
 } from "../../platform/ports/scene_port.ts";
 import { INSTANCE_CAPACITY } from "../shared/tables.ts";
-import type { RenderFrame } from "../../platform/ports/render_port.ts";
+import type { RenderFrame } from "../../platform/ports/view_port.ts";
 import type { Entity } from "../../sim/entity_types.ts";
 import {
   EFLAGS_EXTERIORMODEL,

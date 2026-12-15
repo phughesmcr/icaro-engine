@@ -72,7 +72,7 @@ type MNode = import("../../../src/sim/model/types.ts").MNode;
 type MSurface = import("../../../src/sim/model/types.ts").MSurface;
 type Texture = import("../../../src/sim/model/types.ts").Texture;
 type RenderWorld =
-  import("../../../src/platform/ports/render_port.ts").RenderWorld;
+  import("../../../src/platform/ports/view_port.ts").RenderWorld;
 type Node = MNode | MLeaf;
 
 const CONTENTS_SOLID = -2;

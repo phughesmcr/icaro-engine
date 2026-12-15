@@ -8,7 +8,7 @@
 
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { texmgrAlphaEdgeFix } from "../../fs/image.ts";
-import type { ModelUploader } from "../../platform/ports/render_port.ts";
+import type { ModelUploader } from "../../platform/ports/view_port.ts";
 import type { SceneResources } from "../../platform/ports/scene_port.ts";
 import { d8to24table, vid } from "../../platform/vid_state.ts";
 import { BSPVERSION_QUAKE64 } from "../../sim/model/bspfile.ts";

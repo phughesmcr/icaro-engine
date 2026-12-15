@@ -17,7 +17,7 @@ import type {
   DebugServerView,
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import { sysFloatTime } from "../../platform/sys.ts";
 import { Entity } from "../../sim/entity_types.ts";

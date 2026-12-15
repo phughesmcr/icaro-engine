@@ -86,6 +86,11 @@ no in-thread server. The page and the headless host load no `server/` file
 import it; only the Worker and the room server load them. See
 [stage 4](../design/stage-4-separate-realms.md), whose PRs this follows.
 
+The renderer's halves are kept apart the same way: `render/frontend/` may not
+import three.js or the backend, and the backend may not import `sim/model/`,
+`client/` or the front-end, type imports included. See
+[stage 6](../design/stage-6-contracts.md#layers).
+
 ## Split modules
 
 Stage 3 of the [migration plan](../design/structure-migration-plan.md) split the

@@ -5,7 +5,7 @@
 // headless hosts don't import it, so they never load three.js through the
 // client.
 
-import type { Renderer } from "../../../src/platform/ports/render_port.ts";
+import type { Renderer } from "../../../src/platform/ports/view_port.ts";
 import { createRenderer } from "../../../src/render/frontend/renderer.ts";
 import { rState } from "../../../src/render/render_state.ts";
 import { backendScene } from "../../../src/render/scene.ts";
