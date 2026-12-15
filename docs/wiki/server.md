@@ -78,7 +78,8 @@ Worker (#896) and the Worker as the default (#898). The host client first lerped
 without prediction; it predicts since #941.
 
 `reconnect` in a local game signs its own client on again to the level that is
-running (`svReconnect`); in the reference engines it hangs or ends the game.
+running (`svReconnect`); in the reference engines it hangs or ends the game. On
+someone else's server it joins again ([netplay](netplay.md)).
 The player stays in the level as it was, and QuakeC isn't told. The signon
 brings back a pause and an intermission, but not the text of a finale, a
 `svc_setview` camera or what a mod sent its CSQC program once.

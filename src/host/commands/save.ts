@@ -174,6 +174,9 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   const mapname = nextLine();
   const time = parseFloat(nextLine()) || 0;
 
+  // web-only: before the fetch, so that no retry joins a server during it
+  if (clhost !== null) clhost.clCancelReconnect();
+
   // If the map file isn't loaded yet, fetch it on demand
   const mapfilename = "maps/" + mapname + ".bsp";
   if (comFindFile(mapfilename) === null) {

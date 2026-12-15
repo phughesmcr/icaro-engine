@@ -127,6 +127,8 @@ export interface LocalServerLink {
     save: { readonly key: string; readonly value: string } | null,
     done: (spawned: boolean) => void,
   ): void;
+  /** Whether a spawn's done hasn't been called yet: a local game is starting. */
+  readonly spawning: boolean;
   /** hostShutdownServer there. */
   shutdown(crash: boolean): void;
   /**

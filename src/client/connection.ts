@@ -32,7 +32,10 @@ import {
   clrConnected,
   clrConnectionLost,
   clrInit,
+  clrLastHost,
   clrPhase,
+  clrReconnect,
+  clrRemember,
 } from "./net/reconnect.ts";
 import {
   cvarRegisterVariable,
@@ -328,6 +331,9 @@ export function clClearState(): void {
 // connect from an older one is dropped when it settles.
 let clConnectId = 0;
 
+// Web-only: the latest clEstablishConnection hasn't settled
+let clConnecting = false;
+
 /**
  * Sends a disconnect message to the server
  * This is also called on hostError, so it shouldn't cause any errors
@@ -337,6 +343,7 @@ let clConnectId = 0;
 export function clDisconnect(retry = false): void {
   // Web-only: a connect still in flight is no longer wanted
   clConnectId++;
+  clConnecting = false;
   clCancelMapWait();
   netSetQuietConnect(false);
   netAbortConnect();
@@ -452,8 +459,10 @@ export async function clEstablishConnection(
   // drivers and this function then skip the menu pages shown on failure.
   if (quiet === false) {
     clrCancel();
+    clrRemember(host);
   }
   const connectId = ++clConnectId;
+  clConnecting = true;
   netSetQuietConnect(quiet);
 
   // Clear room from browser URL when connecting to single player (local)
@@ -508,6 +517,7 @@ export async function clEstablishConnection(
     // Web-only: a newer connect or a disconnect gave this one up
     if (connectId !== clConnectId) return false;
 
+    clConnecting = false;
     netSetQuietConnect(false);
 
     // Connection failed with error
@@ -540,6 +550,7 @@ export async function clEstablishConnection(
 
   cls.netcon = connectedSock;
 
+  clConnecting = false;
   netSetQuietConnect(false);
 
   if (cls.netcon === null) {
@@ -587,6 +598,46 @@ export async function clEstablishConnection(
   // Web-only: remember the address for reconnect.ts (remote servers only)
   clrConnected(host);
   return true;
+}
+
+/**
+ * The typed `reconnect` outside a local game: leave the server, if there is
+ * one, and join the last one again, retried as a lost connection is
+ * (reconnect.ts). A connect in flight is left to finish: a second one could
+ * take a slot of its own on the server.
+ * @see Quakespasm-Spiked Quake/host_cmd.c Host_Reconnect_Con_f
+ */
+export function clReconnect(): void {
+  const host = clrLastHost();
+  if (host === null) {
+    conPrintf("reconnect: no server to join again\n");
+    return;
+  }
+  if (clConnecting === true) {
+    conPrintf("reconnect: already connecting to %s\n", host);
+    return;
+  }
+
+  cls.demonum = -1; // stop demo loop in case this fails
+  clrCancel(); // first, so that a connection found dead here isn't retried too
+  clDisconnect();
+  // The server's own reconnect may have put it up for a level that never came:
+  // it would hide the retries, the menu and the error when they give up
+  clientScreen.scrEndLoadingPlaque();
+  clrReconnect();
+}
+
+/**
+ * Web-only: a local game is starting, so a lost connection is no longer
+ * retried, neither a retry that waits nor one in flight. The local server isn't
+ * active until its Worker has loaded the map, and a retry in that time would
+ * take the client from it. A connection that is up is left alone: it goes only
+ * once the map is here (clDisconnect).
+ */
+export function clCancelReconnect(): void {
+  if (clrPhase() === "idle") return;
+  if (clrPhase() === "connecting") clDisconnect();
+  clrCancel();
 }
 
 /**
