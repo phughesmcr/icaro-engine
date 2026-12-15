@@ -23,6 +23,12 @@ import { partCapFrame } from "../fx/particle_cap.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rReadViewBuffers } from "./view_buffers.ts";
+import { threeTables } from "./scene_tables.ts";
+import {
+  viewRecordFill,
+  viewRecordFog,
+  viewRecordSignon,
+} from "./frontend/view_record.ts";
 import {
   gputime,
   rGPUTimeBeginFrame,
@@ -32,14 +38,17 @@ import {
 import type {
   Renderer,
   RenderFeedback,
-  RenderFrame,
   RenderSession,
 } from "../platform/ports/render_port.ts";
 
 const session: RenderSession = {
   newMap: rNewMap,
   clearMemory: dFlushCaches,
-  warmup: (frame) => rWarmupStart(rBound.rWorld, frame.fog),
+  warmup(frame) {
+    // the first frame's fog, as the record will have it
+    viewRecordFog(threeTables.view, frame.fog);
+    rWarmupStart(rBound.rWorld, threeTables.view);
+  },
   whenWarm: rWarmupWhenReady,
   cancelWarmup: rWarmupCancel,
   translatePlayerSkin: (playernum, colors) =>
@@ -75,10 +84,12 @@ const feedback: RenderFeedback = {
  * Ironwail r_waterwarp 1 (R_WarpScaleView): warp the 3D view while underwater
  * (or while the server forces it), then QuakeSpasm GLSLGamma_GammaCorrect:
  * gamma and contrast on the finished view. Nothing when the view has been
- * presented.
+ * presented. Reads the view record, which renderView fills before it presents
+ * the view before: the view's clock, as the client's frame had it.
  */
-function finishView(frame: RenderFrame): void {
-  rWarpScreen(frame.time, frame.forceunderwater);
+function finishView(): void {
+  const view = threeTables.view;
+  rWarpScreen(view.time, view.forceunderwater);
   rGammaCorrect();
 }
 
@@ -108,7 +119,8 @@ const renderer: Renderer = {
     // draws no targets.
     if (frame.viewtarget !== null) {
       if (isXRActive()) return;
-      finishView(frame);
+      viewRecordFill(threeTables.view, frame);
+      finishView();
       rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
       rRenderView(false);
       return;
@@ -117,17 +129,19 @@ const renderer: Renderer = {
     // finished first, so each is warped and corrected in its own rectangle,
     // and the 2D drawn since goes under this one. WebXR has one view.
     const later = frame.viewsdrawn > 0;
-    if (later) {
-      if (isXRActive()) return;
-      finishView(frame);
-    }
+    if (later && isXRActive()) return;
+    viewRecordFill(threeTables.view, frame);
+    if (later) finishView();
     const under = rDraw2DFlush();
     rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
     rRenderView(later || under);
   },
   endFrame(frame) {
+    // endFrame runs on frames with no view too: software emulation's lookup
+    // table reads signon
+    viewRecordSignon(threeTables.view, frame);
     rTargetNextFrame();
-    finishView(frame);
+    finishView();
     rGPUTimeEndFrame();
   },
   draw2D: rDraw2D,

@@ -35,6 +35,7 @@ import {
   rPostprocessSource,
 } from "./post_process.ts";
 import { rBound } from "./bound.ts";
+import { threeTables } from "./scene_tables.ts";
 import { rState } from "./render_state.ts";
 import { rWaterWarpActive } from "./screen_warp.ts";
 
@@ -119,7 +120,7 @@ function rGammaBlends(): boolean {
  */
 export function rGammaPassOnlyCopies(): boolean {
   return rBound.rFrame !== null &&
-    rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) === false &&
+    rGammaActive(threeTables.view.gamma, threeTables.view.contrast) === false &&
     rSoftEmuActive() === 0 && rGammaBlends() === false;
 }
 
@@ -137,12 +138,12 @@ export function rPostprocessWanted(): boolean {
   if (rBound.rFrame === null) return false;
   return vidState.vidRenderScale < 1 ||
     rGammaBlends() ||
-    rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) ||
+    rGammaActive(threeTables.view.gamma, threeTables.view.contrast) ||
     rSoftEmuActive() !== 0 ||
     (rState.rViewLeaf !== null && rWaterWarpActive(
       r_waterwarp.value,
       rState.rViewLeaf.contents,
-      rBound.rFrame.forceunderwater,
+      threeTables.view.forceunderwater,
     ));
 }
 
@@ -174,9 +175,9 @@ export function rGammaCorrect(): void {
 
   // the view is pending (checked above), so it has a source texture
   gammaUniforms.gammaTexNode.value = rPostprocessSource()!;
-  gammaUniforms.uGammaValue.value = rGammaValue(rBound.rFrame.v_gamma);
+  gammaUniforms.uGammaValue.value = rGammaValue(threeTables.view.gamma);
   gammaUniforms.uContrastValue.value = rContrastValue(
-    rBound.rFrame.v_contrast,
+    threeTables.view.contrast,
   );
 
   // Ironwail R_Postprocess: variant q_min (softemu, 2)

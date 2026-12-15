@@ -545,6 +545,19 @@ because it needs its own visibility. The mirror reuses the main pass's scene
 The reference for one view is Ironwail `R_RenderView` (`Quake/gl_rmain.c:2037`,
 `d5979e2`), which calls `R_SetupView` (`gl_rmain.c:965`) and then the scene.
 
+PR 5, first part: `tables.view` holds the client's per-view scalars
+(`drawworld`, `viewsdrawn`, `viewtarget` as a page id, `signon`, the `vrbase`
+fields, `gamma`, `contrast`, `forceunderwater`), the clock (`time`,
+`waterTime`) and the fog, copied from the client's frame by
+`frontend/view_record.ts`. `renderView` fills it before it presents the view
+before, which reads it; `endFrame` writes `signon`; map load writes the clock,
+since the material frames are picked at the load's time; `warmup` writes the
+fog. The refdef, fov, skyroom and mirror fields come with the passes. `vBlend`
+stays on the client's frame until the coronas move: their screen blend
+(`AddLightBlend`) adds into the client's array, which keeps it from frame to
+frame until a colour shift changes (`vUpdatePalette`), and a copy would lose
+that.
+
 ### Where each effect lives
 
 | Effect                 | Front-end writes                                   | Backend does                                         |

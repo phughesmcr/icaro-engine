@@ -36,9 +36,10 @@ const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
 );
 const { gl_polyblend } = await import("../../../src/render/definitions.ts");
 const { r_softemu } = await import("../../../src/render/software_emulation.ts");
-// The renderer reads gamma and contrast from the frame, which vRenderView
-// fills from the cvars; these tests write the frame directly.
-const { TR_BindClient, clFrame } = await import(
+// The renderer reads gamma and contrast from the view record, which
+// renderView fills from the frame, which vRenderView fills from the cvars;
+// these tests write the frame directly and fill the record (TR_FillView).
+const { TR_BindClient, TR_FillView, clFrame } = await import(
   "../../support/render_bind.ts"
 );
 TR_BindClient();
@@ -158,6 +159,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     // QuakeSpasm skips the pass at gamma 1 and contrast 1
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
+    TR_FillView();
     assertEqual(rPostprocessWanted(), false, "not wanted at the defaults");
     renderView(r, 150, 85);
     assertEqual(rPostprocessPending(), false, "nothing pending");
@@ -166,6 +168,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
 
     clFrame.v_gamma = 0.7;
     clFrame.v_contrast = 3;
+    TR_FillView();
     assertEqual(rPostprocessWanted(), true, "wanted");
     rPostprocessBeginView(r, true, 150, 85);
     const view = r.target;
@@ -217,6 +220,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     rPostprocessContextRestored();
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
+    TR_FillView();
     r_waterwarp.value = oldWarp;
   }
 });
@@ -231,6 +235,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
+    TR_FillView();
     r_waterwarp.value = 1;
     // the warp needs the view off-screen only while the eye is in a liquid
     // (Ironwail's water_warp), so r_waterwarp 1 by default costs nothing in air
@@ -252,6 +257,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     rPostprocessContextRestored();
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
+    TR_FillView();
     r_waterwarp.value = oldWarp;
     rState.rViewLeaf = oldLeaf;
   }
@@ -263,6 +269,7 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
   try {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 0.7;
+    TR_FillView();
     renderView(r, 0, 48);
     assertEqual(r.target, null, "no target bound");
     rGammaCorrect();
@@ -270,6 +277,7 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
   } finally {
     vidSetTestRenderer(null, 1);
     clFrame.v_gamma = oldGamma;
+    TR_FillView();
   }
 });
 
@@ -282,6 +290,7 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
+    TR_FillView();
     r_waterwarp.value = 0;
     clFrame.vBlend.set([1, 0, 0, 0.5]);
 
@@ -304,6 +313,7 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     rPostprocessContextRestored();
     clFrame.v_gamma = old[0];
     clFrame.v_contrast = old[1];
+    TR_FillView();
     r_waterwarp.value = old[2];
     gl_polyblend.value = oldPolyblend;
     clFrame.vBlend.set(oldBlend);
@@ -320,6 +330,7 @@ Deno.test("r_softemu applies the view blend in the palette pass whatever gl_poly
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
+    TR_FillView();
     r_waterwarp.value = 0;
     r_softemu.value = 1;
     clFrame.vBlend.set([0, 1, 0, 0.25]);
@@ -351,6 +362,7 @@ Deno.test("r_softemu applies the view blend in the palette pass whatever gl_poly
     rPostprocessContextRestored();
     clFrame.v_gamma = old[0];
     clFrame.v_contrast = old[1];
+    TR_FillView();
     r_waterwarp.value = old[2];
     gl_polyblend.value = oldPolyblend;
     r_softemu.value = oldSoftemu;
@@ -368,6 +380,7 @@ Deno.test("with every tint off (blend alpha 0) gl_polyblend 0 needs no off-scree
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
+    TR_FillView();
     r_waterwarp.value = 0;
     r_softemu.value = 0;
     gl_polyblend.value = 0;
@@ -379,6 +392,7 @@ Deno.test("with every tint off (blend alpha 0) gl_polyblend 0 needs no off-scree
     rPostprocessContextRestored();
     clFrame.v_gamma = old[0];
     clFrame.v_contrast = old[1];
+    TR_FillView();
     r_waterwarp.value = old[2];
     gl_polyblend.value = oldPolyblend;
     r_softemu.value = oldSoftemu;

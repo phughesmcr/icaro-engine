@@ -474,6 +474,32 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
   assertEqual(lines.join("|").includes("fps"), false, "no timing printed");
 });
 
+Deno.test("timerefresh draws to the screen after a CSQC view into a target", async () => {
+  const { threeTables } = await import("../../src/render/scene_tables.ts");
+  const { clFrame } = await import("../../src/client/frame.ts");
+  const view = threeTables.view;
+  const savedWorld = cl.worldmodel;
+  const savedEntity = rState.rWorldEntity;
+  const savedLog = console.log;
+  try {
+    // the last view went into a target page; renderscene has since put the
+    // frame's target back to the screen
+    view.viewtarget = 3;
+    clFrame.viewtarget = null;
+    cl.worldmodel = {} as typeof cl.worldmodel;
+    // rInit's, before a map: each rRenderView returns at once
+    rState.rWorldEntity = { model: null } as typeof rState.rWorldEntity;
+    console.log = () => {};
+    gl_rmisc.rTimeRefreshF();
+    assertEqual(view.viewtarget, -1, "the record says the screen");
+  } finally {
+    console.log = savedLog;
+    cl.worldmodel = savedWorld;
+    rState.rWorldEntity = savedEntity;
+    view.viewtarget = -1;
+  }
+});
+
 Deno.test("gl_doubleeyes keeps the original console spelling", () => {
   gl_rmisc.rInit();
   const oldString = glquake.gl_doubleeyes.string;

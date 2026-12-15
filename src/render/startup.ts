@@ -63,6 +63,8 @@ import { rClearLeafEfrags } from "./frontend/efrags.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
+import { threeTables } from "./scene_tables.ts";
+import { viewRecordFill } from "./frontend/view_record.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 
@@ -134,6 +136,10 @@ export function rTimeRefreshF(): void {
       gl.readPixels(0, 0, 1, 1, gl.RGBA!, gl.UNSIGNED_BYTE!, pixel);
     }
   };
+
+  // the view record as the client's frame has it now: a CSQC program's last
+  // view may have been into a target, which renderscene has since put back
+  if (rBound.rFrame !== null) viewRecordFill(threeTables.view, rBound.rFrame);
 
   finish();
 

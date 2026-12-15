@@ -19,6 +19,20 @@ const { modSetLoadClientAssets } = await import(
   "../../src/sim/model/known.ts"
 );
 
+const { viewRecordFill } = await import(
+  "../../src/render/frontend/view_record.ts"
+);
+const { threeTables } = await import("../../src/render/scene_tables.ts");
+
+/**
+ * Fills the view record from clFrame, as renderView does before a view: for
+ * a test that sets the client's clock, gamma or view fields and then calls a
+ * draw directly.
+ */
+export function TR_FillView() {
+  viewRecordFill(threeTables.view, clFrame);
+}
+
 /** Binds clFrame and clWorld and registers glModelUploader. */
 export function TR_BindClient() {
   rBindScene(clFrame, clWorld);

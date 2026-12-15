@@ -97,7 +97,7 @@ import {
 } from "../sim/model/bspfile.ts";
 import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
-import type { RenderFog } from "../platform/ports/render_port.ts";
+import { d2dGetTexture } from "../ui/draw2d.ts";
 import type {
   CvarDesc,
   RendererContextLike,
@@ -160,6 +160,7 @@ import {
   INSTANCE_SKELETAL,
   INSTANCE_SPRITE,
   type InstanceTable,
+  type ViewRecord,
 } from "../platform/ports/scene_port.ts";
 import {
   instanceEntity,
@@ -487,11 +488,11 @@ export function rSetupGL(): void {
   // would tilt the world around the player.
   // VF_VRBASEORIENTATION: a CSQC program places the headset's room in the
   // world itself, with all three angles, as FTEQW's eye matrix times its base
-  const base = isXRActive() && rBound.rFrame !== null &&
-    rBound.rFrame.vrbaseknown;
+  const view = threeScene.tables.view;
+  const base = isXRActive() && view.vrbaseknown;
   if (base) {
     angleVectors(
-      rBound.rFrame!.vrbaseangles,
+      view.vrbaseangles,
       _setupGLForward,
       _setupGLRight,
       _setupGLUp,
@@ -537,7 +538,7 @@ export function rSetupGL(): void {
     const rig = getXRRig();
     if (rig != null) {
       const s = 1 / XR_SCALE;
-      const at = base ? rBound.rFrame!.vrbaseorigin : rRefdef.vieworg;
+      const at = base ? view.vrbaseorigin : rRefdef.vieworg;
       rig.position.set(at[0] * s, at[1] * s, at[2] * s);
 
       // Build rotation-only matrix (coord conversion + viewangles)
@@ -641,7 +642,7 @@ const _xrBackground = new THREE.Color(0x000000);
  * @see Quakespasm-Spiked Quake/gl_rmain.c r_refdef.drawworld
  */
 function rDrawsWorld(): boolean {
-  return rBound.rFrame === null || rBound.rFrame.drawworld;
+  return threeScene.tables.view.drawworld;
 }
 
 /**
@@ -1518,15 +1519,15 @@ export function rPolyBlend(): void {
 // r_skyfog.
 let _threeFog: THREE.FogExp2 | null = null;
 
-export function rSetupFog(scene: FogScene | null, fog: RenderFog): void {
-  const density = fog.density;
-  const c = fog.color;
+export function rSetupFog(scene: FogScene | null, view: ViewRecord): void {
+  const density = view.fogDensity;
+  const c = view.fogColor;
 
   glSetSkyFog(
     c[0],
     c[1],
     c[2],
-    density > 0 ? Math.min(Math.max(fog.skyfog, 0), 1) : 0,
+    density > 0 ? Math.min(Math.max(view.skyfog, 0), 1) : 0,
   );
 
   if (scene === null) {
@@ -1572,9 +1573,7 @@ function rRenderScene(inSkyRoom = false): void {
 
   viewSetupXRFrusta(threeScene); // WebXR: cull with the headset's eyes
 
-  if (rBound.rFrame !== null) {
-    rSetupFog(rState.scene, rBound.rFrame.fog); // johnfitz (Ironwail R_SetupView)
-  }
+  rSetupFog(rState.scene, threeScene.tables.view); // johnfitz (Ironwail R_SetupView)
 
   // the world materials' frames for this view's time: the world's batches
   // and the brush entities read them, so before the world is drawn or hidden
@@ -1615,10 +1614,8 @@ function rRenderScene(inSkyRoom = false): void {
   // program's later view (viewsdrawn) lays them out for its camera and moves
   // none: the frame's first view did, once (QSS moves them in each view). So
   // does a view into a render target, which may come before the screen's.
-  if (
-    rBound.rFrame !== null &&
-    (rBound.rFrame.viewsdrawn > 0 || rBound.rFrame.viewtarget !== null)
-  ) {
+  const view = threeScene.tables.view;
+  if (view.viewsdrawn > 0 || view.viewtarget !== -1) {
     rShowParticles();
     if (rState.scene !== null) rShowScriptParticles(rState.scene);
   } else {
@@ -1764,7 +1761,7 @@ export function rRenderView(over = false): void {
   // A CSQC view into a render target (VF_RT_DESTCOLOUR0): drawn as it is, with
   // no gamma or water warp, which the screen's view has when it is shown.
   // renderView has presented the view before it.
-  const targetPage = rBound.rFrame !== null ? rBound.rFrame.viewtarget : null;
+  const targetPage = d2dGetTexture(threeScene.tables.view.viewtarget);
   const toTarget = targetPage !== null && vidState.renderer !== null;
   if (toTarget) {
     rPostprocessBeginView(vidState.renderer, false, 0, 0);

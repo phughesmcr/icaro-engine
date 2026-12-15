@@ -21,7 +21,9 @@ const glquake = await import("../../src/render/definitions.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_FillView } = await import(
+  "../support/render_bind.ts"
+);
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 TR_BindClient();
@@ -359,6 +361,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
     gl_rsurf.glBuildLightmaps();
 
     cl.time = Math.PI / 2 + 0.001;
+    TR_FillView();
     gl_rsurf.rDrawSequentialPoly(surf);
     assertEqual(
       glGetTurbTime(),
@@ -373,6 +376,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
     }
 
     cl.time = Math.PI * 5 / 2 + 0.001;
+    TR_FillView();
     gl_rsurf.rDrawSequentialPoly(surf);
     assertNear(
       glGetTurbTime(),

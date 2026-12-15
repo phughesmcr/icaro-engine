@@ -35,7 +35,8 @@ import {
   type FogScene,
   type QuakeTexture,
 } from "./definitions.ts";
-import type { RenderFog, RenderWorld } from "../platform/ports/render_port.ts";
+import type { RenderWorld } from "../platform/ports/render_port.ts";
+import type { ViewRecord } from "../platform/ports/scene_port.ts";
 import type { Model } from "../sim/model/types.ts";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;
@@ -185,12 +186,13 @@ async function rWarmupRun(
  * Called by clParseServerInfo after rNewMap (RenderSession.warmup). Starts
  * compiling the pipelines the level's first frames will need via
  * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
- * worldmodel); `fog` is the first frame's fog, which the client has already
- * resolved (fog.ts fogFillFrame), or null to leave the scene's as is.
+ * worldmodel); `record` is the view record with the first frame's fog, which
+ * the front-end has written from the client's resolved fog (fog.ts
+ * fogFillFrame), or null to leave the scene's as is.
  */
 export function rWarmupStart(
   cl: RenderWorld | null,
-  fog: RenderFog | null = null,
+  record: ViewRecord | null = null,
 ): void {
   // a new map drops the previous one's pending plaque callback: the new
   // signon ends the new plaque
@@ -216,11 +218,11 @@ export function rWarmupStart(
   let extras = null;
 
   try {
-    if (_test === null && fog !== null) {
+    if (_test === null && record !== null) {
       // The scene's fog as its first frame will have it (fogNewMap has read
       // the map's): render objects compiled with other fog state are rebuilt
       // on that frame, which is what compiling them here is meant to avoid.
-      rSetupFog(s, fog);
+      rSetupFog(s, record);
     }
     extras = _test !== null ?
       new THREE.Scene() :

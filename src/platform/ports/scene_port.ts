@@ -117,7 +117,43 @@ export interface MaterialFrames {
   readonly alternate: Int32Array;
 }
 
+/**
+ * The view being drawn: one record, reused, which the front-end
+ * (render/frontend/view_record.ts) fills from the client's frame before each
+ * view and the backend only reads. Stage 6 PR 5, first part: the client's
+ * per-view scalars, the clock and the fog. The refdef, the fov, the skyroom
+ * and mirror fields and `vBlend` come with later parts (`vBlend` with the
+ * coronas: their screen blend still writes the client's array).
+ */
+export interface ViewRecord {
+  /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
+  drawworld: boolean;
+  /** Screen views already drawn this frame. 0 clears colour. */
+  viewsdrawn: number;
+  /** A 2D target page id (VF_RT_DESTCOLOUR0), or -1 for the screen. */
+  viewtarget: number;
+  /** Signed on to a map; written at the end of each frame too. */
+  signon: boolean;
+  /** VF_VRBASEORIENTATION: where a CSQC program puts the headset's room. */
+  readonly vrbaseangles: Float32Array; // 3
+  readonly vrbaseorigin: Float32Array; // 3
+  vrbaseknown: boolean;
+  gamma: number; // the gamma cvar
+  contrast: number; // the contrast cvar
+  /** The server forces the underwater look (the screen warp). */
+  forceunderwater: boolean;
+  /** cl.time: the screen and sky warp, texture animation. */
+  time: number;
+  /** Host realtime: the water surface warp. */
+  waterTime: number;
+  fogDensity: number; // 0 = off
+  readonly fogColor: Float32Array; // 4: r, g, b, 1
+  skyfog: number;
+}
+
 export interface SceneTables {
+  /** Filled by the front-end before each view (frontend/view_record.ts). */
+  readonly view: ViewRecord;
   /** Filled by fx.step at the frame's first screen view. */
   readonly particles: ParticlePools;
   readonly world: WorldVisibility;
