@@ -33,7 +33,8 @@ import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { cl, clEntities, cls } from "../session.ts";
 import { ca_connected } from "../../host/client_port.ts";
 import { keyState } from "../../console/keys/key_state.ts";
-import { key_console, key_menu } from "../../platform/key_codes.ts";
+import { localServer } from "../../host/local_server.ts";
+import { key_console, key_game, key_menu } from "../../platform/key_codes.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
 import { STAT_HEALTH } from "../../sim/limits.ts";
 import {
@@ -2002,6 +2003,19 @@ export function clServerInStep(): boolean {
 }
 
 /**
+ * Whether this tab's single-player server stands still: in the console or a
+ * menu it runs neither the player's moves nor its physics (svMovesRun,
+ * serverFrame), though it acknowledges the moves and sends snapshots. The
+ * prediction stands still with it, as for a pause. Icaro's own: QW's client
+ * has no listen server; NetQuake's doesn't predict.
+ */
+function clLocalServerStill(): boolean {
+  const server = localServer();
+  return server.active && server.maxClients <= 1 &&
+    keyState.keyDest !== key_game;
+}
+
+/**
  * Main prediction function - called each frame to predict local player position
  * @see QW/client/cl_pred.c CL_PredictMove
  */
@@ -2010,7 +2024,7 @@ export function clPredictMove(): void {
     cl_pushlatency.value = 0;
   }
 
-  if (cl.paused !== 0) {
+  if (cl.paused !== 0 || clLocalServerStill()) {
     return;
   }
 

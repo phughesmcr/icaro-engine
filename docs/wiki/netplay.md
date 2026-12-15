@@ -32,6 +32,7 @@ does. The transports, rooms and lobby have no reference.
 | A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321, #896, #898; the server runs in a Worker by default, so a hidden desktop tab is done; a locked or frozen phone page still stops the room |
 | The room host predicts its own movement as a joiner does | Icaro | done | #941 |
 | Single player predicts its own movement as a room host does; only a lockstep step (`hostFrameStep`, agents) is in step and unpredicted | Icaro | done | stage 5 decision 2 |
+| A single-player console or menu stands the prediction still, as it does the server (`clLocalServerStill`): the view no longer rises past a paused jump or rides a frozen lift on | Icaro | done | |
 | TURN relay, credential refresh, ICE restart and a usage cap | Icaro | done | #618, #643, #1005 |
 | Relay-only connections, so peers don't see each other's IP | Icaro | missing | |
 | Lobby sharding, and reporting or banning a host | Icaro | missing | one Durable Object; a name filter and a blocked-hosts list (#609) |
