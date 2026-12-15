@@ -79,6 +79,7 @@ import { rMirrorChain } from "./mirror_chain.ts";
 import {
   buildSurfaceDisplayList,
   worldDescBuild,
+  worldDescReleasePolys,
 } from "./frontend/world_desc.ts";
 import {
   rUpdateWorldBatchVisibility,
@@ -665,6 +666,9 @@ export function glBuildLightmaps(): void {
   // Build cached meshes for all world surfaces (after lightmap textures are
   // ready), from the front-end's descriptor of them
   if (worldmodel !== null && worldmodel !== undefined) {
-    threeScene.resources.loadWorld(worldDescBuild(worldmodel));
+    const desc = worldDescBuild(worldmodel);
+    threeScene.resources.loadWorld(desc);
+    // the batches hold these surfaces' vertices now
+    worldDescReleasePolys(worldmodel, desc);
   }
 }

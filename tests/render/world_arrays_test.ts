@@ -176,8 +176,9 @@ function makeSurf(texture, x, flags) {
 }
 
 /**
- * The world's batch groups for surfs; leafOf[i] is the number (from 1) of the
- * leaf that holds surface i (default: leaf 1 for all).
+ * The world's batch groups for surfs and their WorldDesc, rMergeWorldBatchGroups'
+ * arguments; leafOf[i] is the number (from 1) of the leaf that holds surface i
+ * (default: leaf 1 for all).
  */
 function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
   const numleafs = Math.max(...leafOf);
@@ -198,7 +199,8 @@ function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
     leafs,
     surfaces: surfs,
   };
-  return gl_world_meshes.rCollectWorldBatchGroups(model, worldDescBuild(model));
+  const desc = worldDescBuild(model);
+  return [gl_world_meshes.rCollectWorldBatchGroups(model, desc), desc];
 }
 
 Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, and is deterministic", () => {
@@ -216,7 +218,7 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
       makeSurf(odd, 0),
     ];
     const { merged, rest } = gl_world_meshes.rMergeWorldBatchGroups(
-      groupsOf(surfs),
+      ...groupsOf(surfs),
     );
     return {
       merged: merged.map((m) => [m.ref.cls.id, m.cell, m.items.length]),
@@ -252,7 +254,7 @@ Deno.test("R_MergeWorldBatchGroups orders a batch's surfaces by leaf, then surfa
     makeSurf(b, 32),
   ];
   const { merged, rest } = gl_world_meshes.rMergeWorldBatchGroups(
-    groupsOf(surfs, [3, 1, 2, 1, 3]),
+    ...groupsOf(surfs, [3, 1, 2, 1, 3]),
   );
   assertEqual(rest.length, 0, "every texture fits an array");
   assertEqual(merged.length, 1, "one region, one array");
