@@ -32,7 +32,6 @@ import {
 import * as cvar from "../../src/console/cvar.ts";
 import * as phys_cvars from "../../src/sim/phys_cvars.ts";
 import * as server_cvars from "../../src/sim/server_cvars.ts";
-import * as sv_phys from "../../src/server/physics.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { cmdExecuteString } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
