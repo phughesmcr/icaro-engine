@@ -560,6 +560,14 @@ function glCreateRGBA(
   );
   texture.name = name;
   glSetTextureFilter(texture, mipmap);
+  // A texture that is NearestFilter both ways is compiled into the shader as
+  // a textureLoad with no sampler (three's WGSLNodeBuilder.isUnfilterable),
+  // and a linear texture put in its place by a material that shares the
+  // program would stay nearest. With one level the mipmap filter changes
+  // nothing else.
+  if (mipmap === false && texture.minFilter === THREE.NearestFilter) {
+    texture.minFilter = THREE.NearestMipmapNearestFilter;
+  }
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.generateMipmaps = mipmap;

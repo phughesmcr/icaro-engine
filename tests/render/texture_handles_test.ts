@@ -40,6 +40,13 @@ const sky = await import("../../src/render/sky_chain.ts");
 const { modelState } = await import("../../src/sim/model/model_state.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { Texture } = await import("../../src/sim/model/types.ts");
+const {
+  glTexFilter,
+  GL_LINEAR,
+  GL_LINEAR_MIPMAP_LINEAR,
+  GL_NEAREST,
+  GL_NEAREST_MIPMAP_LINEAR,
+} = await import("../../src/render/shared/texture_filter.ts");
 const { TR_BindClient, TR_FillView } = await import(
   "../support/render_bind.ts"
 );
@@ -198,6 +205,43 @@ Deno.test("the resources' replaceTexture rebuilds a skin at its handle, size and
     registered,
     "and nothing it was given is kept",
   );
+});
+
+Deno.test("a texture without mipmaps is never nearest both ways, which WebGPU compiles with no sampler", async () => {
+  const { threeResources } = await import("../../src/render/model_upload.ts");
+  const { glFilterMin, glFilterMax } = glTexFilter;
+  const filters = (min: number, max: number, mipmap: boolean) => {
+    glTexFilter.glFilterMin = min;
+    glTexFilter.glFilterMax = max;
+    const h = threeResources.createTexture({
+      name: "skin",
+      width: 1,
+      height: 1,
+      pixels: new Uint8Array(4),
+      mipmap,
+    });
+    const { minFilter, magFilter } = rTexture(h)!;
+    threeResources.disposeTexture(h);
+    return [minFilter, magFilter];
+  };
+  try {
+    assertEquals(filters(GL_NEAREST_MIPMAP_LINEAR, GL_NEAREST, false), [
+      THREE.NearestMipmapNearestFilter,
+      THREE.NearestFilter,
+    ]);
+    assertEquals(filters(GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR, false), [
+      THREE.LinearFilter,
+      THREE.LinearFilter,
+    ]);
+    assertEquals(
+      filters(GL_NEAREST, GL_NEAREST, true),
+      [THREE.NearestFilter, THREE.NearestFilter],
+      "mipmapped: GL_NEAREST reads the full-size level only",
+    );
+  } finally {
+    glTexFilter.glFilterMin = glFilterMin;
+    glTexFilter.glFilterMax = glFilterMax;
+  }
 });
 
 let brushSerial = 0;
