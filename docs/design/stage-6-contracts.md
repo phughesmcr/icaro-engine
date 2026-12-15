@@ -265,8 +265,10 @@ A skipped surface (sky, liquid, no polygon, no texture) keeps its row with a
 `loadWorld` and `clearWorld`, without the lightmap pages, which
 `glBuildLightmaps` still frees and builds. The front-end then frees the
 polygons of the surfaces the batches hold; a brush entity that draws the world
-model builds them again. `material`, the brush models, the pages, the planes
-and the sky and warp vertices come in the rest of 3c.
+model builds them again. Fourth part: a liquid's row holds its warp
+polygons' vertices (normals 0) and `WORLD_SURF_TILED` marks an unlit one; the
+water batches read them. `material`, the brush models, the pages, the planes
+and the sky vertices come in the rest of 3c.
 
 ### Tables written each view
 
