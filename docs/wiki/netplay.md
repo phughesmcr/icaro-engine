@@ -133,6 +133,14 @@ Spectators are on [client](client.md), the 16-player limit on
   Hiding it would take an Icaro change (a larger smoothing limit for a
   velocity the server set) or predicting the hook, which no reference engine
   does. (unchecked in the browser)
+- A walk that meets a wall's face exactly head-on while overlapping the
+  wall's corner by 1/16 to 2 units stops dead, as QuakeWorld's pmove does
+  (`PM_GroundMove` has no unstick). NetQuake's `SV_TryUnstick` nudged it 2
+  units and walked on (`lq_e1m2` by door 12: `setpos 1599.5 1240 -8 0 270 0`,
+  then `+forward`, stops at y 1200). Aimed two degrees or more off the
+  face's normal, the walk slides along the face or past the corner (yaw 265
+  to 275, measured 2026-12-15). A smaller overlap is freed by the still
+  step's snap (`server.md`).
 - A client sees only its own packet loss. Loss toward the server, and other
   players' loss, need a protocol change.
 - TURN usage alerts reach the maintainer only through the `ALERT_WEBHOOK_URL`
