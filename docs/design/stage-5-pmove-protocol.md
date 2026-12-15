@@ -457,9 +457,11 @@ Per step, after steps 1, 2 and 4 above (no acceleration):
 
 1. Set the `input_*` globals, then `svCheckVelocity`.
 2. `PlayerPreThink`, **then the player's `svRunThink`** (QSS `sv_user.c:613`,
-   FTE `SV_RunFullQCMovement`). `teleport_time` and `FL_WATERJUMP` are
-   snapshotted and restored around `PreThink`, as on a pmove step. Without this
-   id1's `CheckWaterJump` would leave a 2 s back-move lock.
+   FTE `SV_RunFullQCMovement`). What `PreThink` writes stays, as in QSS, so a
+   mod that moves the player itself keeps its `CheckWaterJump`. `teleport_time`
+   is snapshotted before `PreThink`; #347 on the step's player reads a lock
+   `PreThink` wrote as the snapshot's, as on a pmove step, so id1's
+   `CheckWaterJump` leaves no 2 s back-move lock under the standard physics.
 3. `SV_RunClientCommand`. Velocity is not restored. No movetype switch.
 4. If the function did not call `runstandardplayerphysics` this step, link
    with triggers. QSS and FTE leave it to the builtin; without this a mod's

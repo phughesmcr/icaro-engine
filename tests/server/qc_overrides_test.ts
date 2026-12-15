@@ -11,12 +11,16 @@ import {
   clQcvm,
   prClearProgs,
   prSwitchQCVM,
+  qcvm,
 } from "../../src/vm/progs_state.ts";
 import * as print from "../../src/console/print.ts";
 import {
   svInputGlobals,
+  svInputStep,
   svOverridesNewLevel,
+  svWriteInputs,
 } from "../../src/server/qc_overrides.ts";
+import { sv } from "../../src/server/state.ts";
 import { ProgsWriter } from "../support/synthetic_progs.ts";
 
 const CRC = 5927;
@@ -42,6 +46,35 @@ Deno.test("svOverridesNewLevel finds the progs' input_* globals of the right typ
     prLoadProgs(p.build({ crc: CRC }));
     svOverridesNewLevel();
     assertJson({ ...svInputGlobals }, want, "the offsets");
+
+    // a step's inputs land in them
+    svInputStep(50, 3, 7, 42);
+    const client = {
+      edict: { v: { v_angle: Float32Array.of(10, 20, 30) } },
+      cmd: { forwardmove: 100, sidemove: -50, upmove: 25 },
+    };
+    svWriteInputs(client);
+    const f = qcvm.prGlobalsFloat;
+    const at = (o, n = 1) => Array.from(f.subarray(o, o + n));
+    assertJson(
+      {
+        timelength: at(want.timelength),
+        angles: at(want.angles, 3),
+        movevalues: at(want.movevalues, 3),
+        buttons: at(want.buttons),
+        impulse: at(want.impulse),
+        servertime: at(want.servertime),
+      },
+      {
+        timelength: [Math.fround(0.05)],
+        angles: [10, 20, 30],
+        movevalues: [100, -50, 25],
+        buttons: [3],
+        impulse: [7],
+        servertime: [Math.fround(sv.time)],
+      },
+      "the globals",
+    );
 
     prLoadProgs(new ProgsWriter().build({ crc: CRC }));
     svOverridesNewLevel();

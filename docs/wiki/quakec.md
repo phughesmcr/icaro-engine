@@ -124,8 +124,10 @@ refused (the design's [Decisions](../design/csqc-full-design.md#decisions)).
   `PlayerPreThink` and the player's think, with the `input_*` globals set
   (`input_timelength`, `input_angles`, `input_movevalues`, `input_buttons`,
   `input_impulse`, `input_sequence`, `input_servertime`); `PlayerPostThink`
-  follows once per packet. `teleport_time` and `FL_WATERJUMP` are put back
-  after `PlayerPreThink`. A step where `runstandardplayerphysics` (#347, any
+  follows once per packet. What `PlayerPreThink` leaves stays, as in QSS;
+  #347 on the player reads a `teleport_time` it wrote as the lock from before
+  it, as a pmove step does. No fill move runs for a client that falls
+  behind. A step where `runstandardplayerphysics` (#347, any
   edict) didn't link the player links it with triggers. Clients predict the
   walk in the standard hull. A progs' `SV_PlayerPhysics` runs in place of
   `SV_ClientThink`, with the `input_*` globals, and its players are not

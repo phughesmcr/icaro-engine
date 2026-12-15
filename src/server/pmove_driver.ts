@@ -31,7 +31,6 @@ import {
 } from "../sim/edict_constants.ts";
 import { prEdictNum, prEdictToProg } from "../vm/progs.ts";
 import { prExtfields, prExtfuncs } from "../vm/edict.ts";
-import { qcvm } from "../vm/progs_state.ts";
 import { edHasPhysics } from "../vm/handlers.ts";
 import type { Client } from "./state.ts";
 import type { AreaNode } from "../sim/world_state.ts";
@@ -182,8 +181,10 @@ export function svPmoveNoPredict(client: Client, ent: Edict): boolean {
   const movetype = ent.v.movetype;
   // SV_RunClientCommand: the client predicts the walk with playerMove, as
   // FTEQW and Quakespasm-Spiked do, in the hull it traces. Deviation: they
-  // predict fly and noclip too; the server's #347 has no fly, and its noclip
-  // is QW's spectator move where the client's is NetQuake's.
+  // predict fly and noclip too. The server's #347 flies by NetQuake's arm
+  // from a fresh state each call, where the client's replay carries its
+  // .oldorigin and angles from step to step, and its noclip is QW's
+  // spectator move where the client's is NetQuake's.
   if (prExtfuncs.SV_RunClientCommand !== 0) {
     return movetype !== MOVETYPE_WALK || !svStandardHull(ent);
   }
@@ -215,7 +216,7 @@ function svPmoveMovable(ent: Edict): boolean {
   }
   if (!svStandardHull(ent)) return false;
   // .customphysics or a TS physics handler replaces the movetype's physics
-  const custom = qcvm.extfields.customphysics;
+  const custom = prExtfields.customphysics;
   const word = custom >= 0 ? ent._fieldAccessor.getInt32(custom) : 0;
   if (edHasPhysics(ent, word)) return false;
   const pause = prExtfuncs.pausetime;
@@ -253,14 +254,9 @@ export function svPmoveSnapshot(ent: Edict): void {
   _jumpable = (flags & FL_JUMPRELEASED) !== 0 && (flags & FL_ONGROUND) !== 0;
 }
 
-/**
- * Puts back the teleport_time and FL_WATERJUMP svPmoveSnapshot kept, and
- * nothing else: an SV_RunClientCommand step's PlayerPreThink, whose id1
- * CheckWaterJump would leave a 2 s back-move lock
- */
-export function svPmoveRestoreLocks(ent: Edict): void {
-  ent.v.teleport_time = _teleportTime;
-  ent.v.flags = ((ent.v.flags | 0) & ~FL_WATERJUMP) | _waterjump;
+/** The teleport_time svPmoveSnapshot kept, from before PlayerPreThink */
+export function svPmoveSnapshotLock(): number {
+  return _teleportTime;
 }
 
 /** id1 WaterMove's factor, in the float32 its QuakeC computes */

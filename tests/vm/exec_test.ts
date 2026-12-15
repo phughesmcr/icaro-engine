@@ -1113,12 +1113,17 @@ Deno.test("PR_ExecuteProgram runs a function bound to a builtin", () => {
   let ran = 0;
   try {
     qcvm.prFunctions = [null, { firstStatement: -2 }];
-    qcvm.prBuiltins = [null, null, () => ran++];
+    qcvm.prBuiltins = [null, null, () => {
+      ran++;
+      qcvm.prAbort = true; // as abort or sleep leave it
+    }];
     qcvm.prNumbuiltins = 3;
     prExecuteProgram(1);
     assert(ran === 1, "the builtin ran " + ran + " times");
     assert(qcvm.prDepth === depth, "no frame left behind");
+    assert(qcvm.prAbort === false, "the abort outlived the call");
   } finally {
+    qcvm.prAbort = false;
     Object.assign(qcvm, saved);
   }
 });

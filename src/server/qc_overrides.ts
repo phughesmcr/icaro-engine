@@ -50,8 +50,8 @@ import {
   svPlayerGravity,
   svPmove,
   svPmoveDetectDrag,
-  svPmoveRestoreLocks,
   svPmoveSnapshot,
+  svPmoveSnapshotLock,
   svPmoveWriteBack,
 } from "./pmove_driver.ts";
 import { svFillMovevars, svPmoveTouch, svRunThink } from "./physics.ts";
@@ -93,6 +93,9 @@ export const svInput = {
 /** The player whose SV_RunClientCommand runs, and whether #347 linked it */
 let _stepEnt: Edict | null = null;
 let _stepLinked = false;
+/** The step player's teleport_time before and after its PlayerPreThink */
+let _stepLock = 0;
+let _stepPreThinkLock = 0;
 
 function globalOfs(name: string, type: number): number {
   const d = edFindGlobal(name);
@@ -131,6 +134,10 @@ export function svInputStep(
  * movement, in the input_* globals the progs has. Lengths are seconds,
  * angles degrees, movement units per second; input_impulse is 0 on all
  * but a move's first step; input_servertime is sv.time.
+ * Deviations from Quakespasm-Spiked, which runs a whole received move:
+ * input_timelength is the step's length, input_servertime sv.time rather
+ * than the move's own time, and the step, with PlayerPreThink and the
+ * function, runs once per step of a move, with frametime the step's.
  * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadClientMove
  * @see FTEQW engine/server/pr_cmds.c SV_SetSSQCInputs
  */
@@ -171,8 +178,10 @@ export function svRunPlayerPhysics(client: Client): void {
 /**
  * One step of a progs with SV_RunClientCommand, after the command and
  * SV_ClientThink's preamble (no acceleration): the input_* globals,
- * svCheckVelocity, PlayerPreThink (teleport_time and FL_WATERJUMP put back
- * after it), the player's think, then the function. If no #347 linked the
+ * svCheckVelocity, PlayerPreThink, the player's think, then the function.
+ * What PlayerPreThink left stays, as in Quakespasm-Spiked: a mod that moves
+ * the player itself keeps its CheckWaterJump's flag and timer. #347 on this
+ * player undoes a teleport_time PreThink wrote, as a pmove step does. If no #347 linked the
  * player, it is linked with triggers here. Velocity is not put back and the
  * movetype's physics doesn't run. Returns whether PlayerPostThink may follow.
  *
@@ -199,13 +208,18 @@ export function svRunClientCommandStep(client: Client, ent: Edict): boolean {
   globals.self = prEdictToProg(ent);
   prExecuteProgram(globals.PlayerPreThink);
   svPmoveDetectDrag(ent, hostTiming.hostFrametime);
-  svPmoveRestoreLocks(ent);
+  const lock = svPmoveSnapshotLock();
+  const preThinkLock = ent.v.teleport_time;
   if (!svRunThink(ent) || !client.active) return false;
 
   const outerEnt = _stepEnt;
   const outerLinked = _stepLinked;
+  const outerLock = _stepLock;
+  const outerPreThinkLock = _stepPreThinkLock;
   _stepEnt = ent;
   _stepLinked = false;
+  _stepLock = lock;
+  _stepPreThinkLock = preThinkLock;
   try {
     globals.self = prEdictToProg(ent);
     prExecuteProgram(prExtfuncs.SV_RunClientCommand);
@@ -218,6 +232,8 @@ export function svRunClientCommandStep(client: Client, ent: Edict): boolean {
   } finally {
     _stepEnt = outerEnt;
     _stepLinked = outerLinked;
+    _stepLock = outerLock;
+    _stepPreThinkLock = outerPreThinkLock;
   }
 }
 
@@ -234,7 +250,9 @@ function clientOf(ent: Edict): Client | null {
  * input_* globals (svInput's step for any the progs lacks), against the
  * physents around it, written back, then linked and touched if e is solid.
  * WALK walks (as dead for a player with no health), TOSS and BOUNCE move as
- * dead, FLY flies, NOCLIP as QW's spectator; nothing else moves.
+ * dead, FLY flies, NOCLIP as QW's spectator. Deviation: any other movetype,
+ * and a time of 0 or less, returns at once; Quakespasm-Spiked runs PM_NONE,
+ * which writes back the ground and water and links the edict.
  *
  * A client's player keeps its pmove state as a pmove step does: the water
  * jump is the client's, teleport_time only the back-move lock. Any other
@@ -308,7 +326,11 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
   const pmoveFlags = flagsField >= 0 ?
     ent._fieldAccessor.getFloat(flagsField) | 0 :
     0;
-  const lock = v.teleport_time - sv.time;
+  // a lock this step's PlayerPreThink wrote (id1's CheckWaterJump) is the
+  // pmove water jump's, not a teleporter's: the lock from before it holds
+  const preThinkLock = ent === _stepEnt &&
+    v.teleport_time === _stepPreThinkLock;
+  const lock = (preThinkLock ? _stepLock : v.teleport_time) - sv.time;
   if (client !== null) {
     s.waterjumptime = client.waterJumpTime;
     s.teleporttime = lock > 0 ? lock : 0;
@@ -340,6 +362,7 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
   svBuildPhysents(s, ent, msec * 0.001, svMovevars.maxvelocity);
   playerMove(s, svMovevars); // svPmoveFill sets the step's walk again
   svPmoveWriteBack(client, ent);
+  if (preThinkLock) v.teleport_time = _stepLock;
   if (flagsField >= 0) {
     let flags = pmoveFlags & ~(PMF_JUMP_HELD | PMF_LADDER);
     if ((s.oldbuttons & BUTTON_JUMP) !== 0) flags |= PMF_JUMP_HELD;

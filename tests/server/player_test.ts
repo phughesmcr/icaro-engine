@@ -832,6 +832,40 @@ Deno.test("a move runs a player's TS physics handler, not pmove", async () => {
   });
 });
 
+Deno.test("a player with a .customphysics word leaves pmove for the move", async () => {
+  const { edFindFieldOffset, prExtfields } = await import(
+    "../../src/vm/edict.ts"
+  );
+  const { svPmoveEligible, svPmoveNoPredict } = await import(
+    "../../src/server/pmove_driver.ts"
+  );
+  await onStartMap("customphysics", async (client, queue, m) => {
+    const ent = client.edict;
+    const field = prExtfields.customphysics;
+    const stand = edFindFieldOffset("ltime"); // a stand-in
+    try {
+      await withProgsFunctions([() => {}], ([fn]) => {
+        prExtfields.customphysics = stand;
+        queue.push(move({ sequence: 1, msec: 50, forwardmove: 400 }));
+        m.svRunClients();
+        assert(svPmoveEligible(ent), "no word: not on pmove");
+        assert(!svPmoveNoPredict(client, ent), "no word: PF_NOPREDICT");
+        ent._fieldAccessor.setInt32(stand, fn);
+        assert(!svPmoveEligible(ent), "a word: on pmove");
+        // its moves still run as they arrive, by NetQuake's walk, and its
+        // client is told not to predict them
+        queue.push(move({ sequence: 2, msec: 50, forwardmove: 400 }));
+        m.svRunClients();
+        assert(client.runsMoves, "its moves don't run as they arrive");
+        assert(svPmoveNoPredict(client, ent), "a word: no PF_NOPREDICT");
+      });
+    } finally {
+      prExtfields.customphysics = field;
+      ent._fieldAccessor.setInt32(stand, 0);
+    }
+  });
+});
+
 Deno.test("spawn starts pmove's held jump and water jump over", async () => {
   await onStartMap("respawn", (client, queue, m) => {
     client.jumpHeld = 1;
@@ -1547,6 +1581,130 @@ Deno.test("#347 on a player keeps a teleporter's lock and starts no water jump",
         assertEqual(ent.v.flags & m.FL_WATERJUMP, 0, "no FL_WATERJUMP");
       });
     } finally {
+      state.restore();
+    }
+  });
+});
+
+Deno.test("a client behind the move clock gets no fill from SV_RunClientCommand: the time passes", async () => {
+  await onStartMap("rcc-fill", async (client, _queue, m) => {
+    const state = await overrideState(client);
+    let calls = 0;
+    try {
+      await withProgsFunctions([() => calls++], ([fRun]) => {
+        state.prExtfuncs.SV_RunClientCommand = fRun;
+        client.runsMoves = true;
+        const origin = Array.from(client.edict.v.origin);
+        // 120 ms behind once svRunClients moves the clock on a frame
+        client.cmdTime = m.svMoveClock() + 0.05 - m.SV_MOVE_LAG - 0.12;
+        m.svRunClients();
+        assertEqual(calls, 0, "SV_RunClientCommand ran");
+        assertNear(
+          client.cmdTime,
+          m.svMoveClock() - m.SV_MOVE_LAG,
+          1e-9,
+          "the time passed",
+        );
+        assertJson(Array.from(client.edict.v.origin), origin, "not moved");
+      });
+    } finally {
+      state.restore();
+    }
+  });
+});
+
+Deno.test("an SV_RunClientCommand step leaves what PlayerPreThink and the function set, without #347", async () => {
+  const { svRunStandardPlayerPhysics } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  await onStartMap("rcc-own-locks", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    let written = 0;
+    let own = 0;
+    try {
+      await withProgsFunctions([
+        () => {}, // the mod moves the player itself
+        () => {
+          // as id1's CheckWaterJump leaves them
+          written = ent.v.teleport_time = m.sv.time + 2;
+          ent.v.flags |= m.FL_WATERJUMP;
+        },
+        () => {
+          // the mod's own lock, then #347
+          own = ent.v.teleport_time = m.sv.time + 0.5;
+          svRunStandardPlayerPhysics(ent);
+        },
+      ], ([fOwn, fPre, fLocked]) => {
+        state.prExtfuncs.SV_RunClientCommand = fOwn;
+        state.g.PlayerPreThink = fPre;
+        ent.v.teleport_time = 0;
+        queue.push(move({ sequence: 1, msec: 50, forwardmove: 400 }));
+        m.svRunClients();
+        assertEqual(
+          ent.v.teleport_time,
+          Math.fround(written),
+          "PreThink's lock",
+        );
+        assert((ent.v.flags & m.FL_WATERJUMP) !== 0, "PreThink's FL_WATERJUMP");
+
+        // a lock the function sets before #347 is a teleporter's: kept
+        state.prExtfuncs.SV_RunClientCommand = fLocked;
+        queue.push(move({ sequence: 2, msec: 50, forwardmove: 400 }));
+        m.svRunClients();
+        assertEqual(ent.v.teleport_time, Math.fround(own), "the mod's lock");
+      });
+    } finally {
+      ent.v.flags &= ~m.FL_WATERJUMP;
+      ent.v.teleport_time = 0;
+      state.restore();
+    }
+  });
+});
+
+Deno.test("#347 on a bot inside a player's step keeps the bot's water jump", async () => {
+  const { svRunStandardPlayerPhysics } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
+  const { svLinkEdict } = await import("../../src/sim/world.ts");
+  await onStartMap("rcc-bot-lock", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const bot = edAlloc();
+    let written = 0;
+    try {
+      await withProgsFunctions([
+        () => {
+          // the bot's lock is the player's PreThink's by value only
+          bot.v.teleport_time = written;
+          svRunStandardPlayerPhysics(bot);
+        },
+        () => {
+          written = ent.v.teleport_time = m.sv.time + 2;
+        },
+      ], ([fRun, fPre]) => {
+        state.prExtfuncs.SV_RunClientCommand = fRun;
+        state.g.PlayerPreThink = fPre;
+        bot.v.solid = SOLID_SLIDEBOX;
+        bot.v.movetype = m.MOVETYPE_WALK;
+        bot.v.health = 100;
+        bot.v.mins.set([-16, -16, -24]);
+        bot.v.maxs.set([16, 16, 32]);
+        bot.v.size.set([32, 32, 56]);
+        bot.v.origin.set(ent.v.origin);
+        bot.v.origin[2] += 100;
+        svLinkEdict(m.sv.world, bot, false);
+        queue.push(move({ sequence: 1, msec: 50 }));
+        m.svRunClients();
+        assert(
+          bot.v.teleport_time > m.sv.time + 1,
+          "the bot's water jump: " + (bot.v.teleport_time - m.sv.time),
+        );
+      });
+    } finally {
+      edFree(bot);
+      ent.v.teleport_time = 0;
       state.restore();
     }
   });

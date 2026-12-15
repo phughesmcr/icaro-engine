@@ -849,7 +849,8 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
       svInputStep(step, m.buttons, impulse, m.sequence);
       if (prExtfuncs.SV_RunClientCommand !== 0) {
         // the progs' own movement: SV_ClientThink's preamble, then the
-        // function (qc_overrides.ts)
+        // function (qc_overrides.ts). Deviation: the preamble writes .angles
+        // from v_angle; Quakespasm-Spiked's path leaves them to the progs
         svClientThink(client, false);
         if (svRunClientCommandStep(client, client.edict!)) {
           _postClient = client;
@@ -1014,11 +1015,17 @@ export function svReadClientMove(client: Client): void {
  * SV_MOVE_LAG behind the move clock, up to that, with its last movement and
  * no buttons (QW's SV_ExecuteClientMessage repeats lastcmd with buttons
  * cleared). Its prediction is wrong for this time, as QW's is for a lost
- * packet.
+ * packet. A progs with SV_RunClientCommand gets no fill: the time passes.
  */
 function svFillMoves(client: Client): void {
   const behind = svMoveclock - SV_MOVE_LAG - client.cmdTime;
   if (!(behind > 0)) return;
+  if (prExtfuncs.SV_RunClientCommand !== 0) {
+    // the progs moves its players only by their commands, as
+    // Quakespasm-Spiked's SV_RunClientCommand does: the time passes
+    client.cmdTime += behind;
+    return;
+  }
   const m = _fillmove;
   const ent = client.edict!;
   vectorCopy(ent.v.v_angle, m.angles);
