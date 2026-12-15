@@ -834,7 +834,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   const { realtime } = hostTiming;
 
   try {
-    frontState.rWorldEntity = { model: null, frame: 0 }; // rInit's Entity
+    frontState.rWorldEntity = { model: null, frame: 0 }; // frontInit's Entity
 
     _hostFilterTime(7.25); // realtime += 7.25
     const expected = gl_surf_anim.rWaterWarpTime(hostTiming.realtime);
@@ -912,7 +912,7 @@ Deno.test("the world's fill walks from the view record's origin", async () => {
   const oldWorldentity = frontState.rWorldEntity;
   const oldOrigin = Float32Array.from(view.origin);
   try {
-    frontState.rWorldEntity = { model: null, frame: 0 }; // rInit's Entity
+    frontState.rWorldEntity = { model: null, frame: 0 }; // frontInit's Entity
     cl.worldmodel = {
       nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
       numleafs: 0,

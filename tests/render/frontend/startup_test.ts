@@ -509,7 +509,7 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
     view.viewtarget = 3;
     clFrame.viewtarget = null;
     cl.worldmodel = {} as typeof cl.worldmodel;
-    // rInit's, before a map: each view is refused at once
+    // frontInit's, before a map: each view is refused at once
     frontState.rWorldEntity = { model: null } as typeof frontState.rWorldEntity;
     console.log = () => {};
     timeRefresh(backendScene, clFrame, clWorld, null);

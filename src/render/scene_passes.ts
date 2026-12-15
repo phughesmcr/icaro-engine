@@ -159,7 +159,7 @@ export const gl_farclip: CvarDesc = {
 
 // Cvars
 
-// Most cvars are defined in definitions.ts. They are registered in startup.ts rInit().
+// Most cvars are defined in definitions.ts. rInit registers them.
 
 // rSetupGL
 //

@@ -64,7 +64,7 @@ const { TR_BindClient, TR_BuildLightmaps } = await import(
 );
 await import("../../support/model_bind.ts");
 TR_BindClient();
-frontState.rWorldEntity ??= new Entity(); // rInit makes it
+frontState.rWorldEntity ??= new Entity(); // frontInit makes it
 
 type Model = import("../../../src/sim/model/types.ts").Model;
 type MLeaf = import("../../../src/sim/model/types.ts").MLeaf;

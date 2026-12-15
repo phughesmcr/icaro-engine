@@ -13,7 +13,7 @@ export const BOTTOM_RANGE = 96;
 
 /**
  * buildSurfaceDisplayList keeps colinear points (frontend/world_desc.ts);
- * startup.ts registers it.
+ * frontInit registers it.
  */
 export const gl_keeptjunctions: CvarDesc = {
   name: "gl_keeptjunctions",
@@ -23,7 +23,7 @@ export const gl_keeptjunctions: CvarDesc = {
 
 // Deliberate deviation, from QuakeSpasm/Ironwail (gl_rmain.c): not in id's
 // Quake. Plain objects, as definitions.ts's cvars are, so importers in an import
-// cycle never meet a class in its TDZ; scene_passes.ts rInit registers them.
+// cycle never meet a class in its TDZ; startup.ts frontInit registers them.
 // QS and Ironwail default r_lerpmodels and r_lerpmove to 1 (Ironwail
 // archives them); here they default to 0, so the game looks as id's does
 // until a player turns them on.
@@ -61,8 +61,8 @@ export const r_noshadow_list: CvarDesc = {
   value: 0,
 };
 
-// id's cvars the instance fill reads (render/frontend/instances.ts);
-// definitions.ts re-exports them. startup.ts rInit registers them.
+// id's cvars the instance fill reads (render/frontend/instances.ts).
+// startup.ts frontInit registers them.
 export const r_drawentities: CvarDesc = {
   name: "r_drawentities",
   string: "1",
@@ -82,9 +82,9 @@ export const r_shadows: CvarDesc = {
   flags: URL_SAFE,
 };
 
-// The player skins' cvars (render/frontend/player_skin.ts); definitions.ts
-// re-exports them. startup.ts rInit registers them. gl_max_size, which they
-// also read, is in shared/cvars.ts.
+// The player skins' cvars (render/frontend/player_skin.ts).
+// startup.ts frontInit registers them. gl_max_size, which they also read,
+// is in shared/cvars.ts.
 export const gl_nocolors: CvarDesc = {
   name: "gl_nocolors",
   string: "0",

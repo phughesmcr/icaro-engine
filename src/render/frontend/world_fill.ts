@@ -93,7 +93,7 @@ export function worldFill(
     )
   ) table.visibleChanged = true;
 
-  // rInit creates the world entity before any frame
+  // frontInit creates the world entity before any frame
   state.rWorldEntity!.model = worldmodel;
   state.rWorldEntity!.frame = 0;
   vectorCopy(view.origin, modelorg);

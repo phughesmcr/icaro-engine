@@ -1,7 +1,7 @@
 // Origin: Icaro
 // The Renderer port (docs/design/engine-interfaces.md, sections 2.1 to 2.4). Types
-// only: the core layer defines the port and the client fills it; the three.js
-// implementation (src/render/renderer.ts) reads only these types. The
+// only: the core layer defines the port and the client fills it; the
+// front-end (src/render/frontend/renderer.ts) implements it. The
 // types are structural, so the client's own objects satisfy them without core
 // importing game code.
 
@@ -316,7 +316,7 @@ export interface Renderer {
    * clHostRegister: binds the client's frame and world once (2.1, 2.2).
    */
   bind(frame: RenderFrame, world: RenderWorld): void;
-  /** hostInit, client only (rInit, glModelUploadInit). */
+  /** hostInit, client only (rInit, frontInit). */
   init(): Promise<void> | void;
   readonly models: ModelUploader;
   readonly session: RenderSession;
@@ -329,7 +329,7 @@ export interface Renderer {
    */
   beginView(vieworg: Float32Array): number;
   /**
-   * scrUpdateScreen: rCheckQuality and vidDynResFrame. `timedemo` is
+   * scrUpdateScreen: qualityCheck and vidDynResFrame. `timedemo` is
    * cls.timedemo, which dynresHeld needs.
    */
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;

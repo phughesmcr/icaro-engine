@@ -217,9 +217,9 @@ export interface SceneResources {
   yet: model clear keeps alias models (their meshes live as long as the
   page), so it is there for a later unload of a model; it frees a skeletal
   model's bone texture with the mesh. `clearWorld`
-  on leaving a map, which also empties the backend's per-instance cache;
-  `Scene.dispose` frees everything left. `Renderer.shutdown` is a no-op today
-  (`renderer.ts:157-160`), so this adds a call and no pixels.
+  on leaving a map, which also empties the backend's per-instance cache.
+  `Renderer.shutdown` frees nothing: the device goes with `vidShutdown`, so
+  `Scene` has no `dispose`.
 
 ### The world, written at map load
 
@@ -528,6 +528,8 @@ export interface Scene {
   readonly resources: SceneResources;
   /** Allocated by the backend; see Tables written each view. */
   readonly tables: SceneTables;
+  /** Once: the backend's cvars, its scene and its camera. */
+  init(): void;
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
   /** Draws the tables now, as one pass: "skyroom" or "view". */
   draw(pass: ScenePass): void;
@@ -547,7 +549,11 @@ export interface Scene {
    * head origin: the driver keeps it (vid_state.ts xrGetHeadOrigin).
    */
   readHeadPose(frusta: Float32Array): number;
-  dispose(): void;
+  /** glFinish, for timerefresh. */
+  finish(): void;
+  readonly gpuStatus: number;
+  readonly gpuSamples: number;
+  readonly gpuTotalMs: number;
 }
 ```
 
@@ -698,6 +704,18 @@ sprites' materials (`entity_meshes.ts`); `loadWorld` sizes `tables.world` and
 `tables.lightmaps`. `WorldDesc` gains `waterTexture` and `hasSky`, which the
 warm-up compiles the liquids' and the sky's programs for.
 
+Then the port itself. `frontend/renderer.ts` `createRenderer(scene)` implements
+`Renderer` over any `Scene`, and `render_browser.ts` gives it the three.js one
+(`render/scene.ts`), so neither half imports the other. `bound.ts`,
+`render/startup.ts` and `render/renderer.ts` are gone: the bound frame, world
+and debug server are fields of the renderer, and `frontend/startup.ts` registers
+the front-end's cvars and runs `timerefresh`. `rState` splits: the front-end
+keeps the counts and leaves (`frontend/state.ts`), the backend its scene and
+camera. The backend counts its own passes for the GPU timer and the programs'
+poses, and takes `r_speeds`' brush polygons from the view record
+(`view.brushPolys`). `Scene` has no `dispose`: `Renderer.shutdown` frees
+nothing, since the device goes with `vidShutdown`.
+
 ### Where each effect lives
 
 | Effect                 | Front-end writes                                   | Backend does                                         |
@@ -825,7 +843,7 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 | `renderView`                                                                                                                                                                                   | front-end fill and `Scene.draw`                                                                                           |
 | `endFrame`                                                                                                                                                                                     | `Scene.present`                                                                                                           |
 | `draw2D`                                                                                                                                                                                       | `Scene.draw2D`, reading the `draw2d.ts` list (16383 quads, 512 batches, `draw2d.ts:25-28`)                                |
-| `textureModeChanged`, `shutdown`                                                                                                                                                               | `resources.textureModeChanged`, `Scene.dispose`                                                                           |
+| `textureModeChanged`, `shutdown`                                                                                                                                                               | `resources.textureModeChanged`, nothing                                                                                   |
 | `SoundListener`                                                                                                                                                                                | `audio/sound_listener.ts` (PR 6); not a renderer type                                                                     |
 | `rBound.rFrame`, `rBound.rWorld`, `rBindScene`                                                                                                                                                 | front-end constructor arguments                                                                                           |
 | `rBound.rDebugserver`, `rSetDebugServer`                                                                                                                                                       | front-end field and `setDebugServer`                                                                                      |

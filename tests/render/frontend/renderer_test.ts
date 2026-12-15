@@ -31,7 +31,7 @@ Deno.test("renderView fills the view record for a target's view and a later one"
   try {
     cl.worldmodel = null; // the view is refused
     // deno-lint-ignore no-explicit-any
-    frontState.rWorldEntity = { model: null } as any; // rInit's, before a map
+    frontState.rWorldEntity = { model: null } as any; // frontInit's, before a map
     // deno-lint-ignore no-explicit-any
     clFrame.viewtarget = { id: 5 } as any;
     clFrame.v_gamma = 0.6;

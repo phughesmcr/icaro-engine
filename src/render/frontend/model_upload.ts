@@ -238,7 +238,7 @@ export const glModelUploader: ModelUploader = {
 };
 
 /**
- * Registers glModelUploader with load.ts (rInit, through Renderer.init).
+ * Registers glModelUploader with load.ts (frontInit, through Renderer.init).
  * Not at import: only a host with a renderer has an uploader, so the
  * dedicated and headless hosts load models CPU-only.
  */
