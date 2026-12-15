@@ -545,12 +545,12 @@ Deno.test("aliasLightFill gives each alias and skeletal row its own light, shade
   const near = entityAt(1, 10, 90);
   const far = entityAt(32, 20);
   const red = Object.assign(dlightAt(0, 20), { color: [1, 0, 0] });
-  withClient({ world: floor([30]), dlights: [red] }, () => {
+  withClient({ world: floorAt(4, 30), dlights: [red] }, () => {
     const rows = lit([near, far], [INSTANCE_ALIAS, INSTANCE_SKELETAL]);
     // in doubles: 30 and 19 over 200 have no exact float
     assertEquals(rows[0].shade, [49 / 200, 30 / 200, 30 / 200]);
     assertEquals(rows[1].shade, [30 / 200, 30 / 200, 30 / 200]);
-    assertEquals(rows.map((r) => r.spot), [[1, 0, 0], [32, 0, 0]]);
+    assertEquals(rows.map((r) => r.spot), [[1, 0, 4], [32, 0, 4]]);
     assertEquals(rows.map((r) => r.dots), [4, 0]);
     // gl_rmain.c: (cos(-yaw), sin(-yaw), 1), normalized
     const half = Math.fround(Math.SQRT1_2);
