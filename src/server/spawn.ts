@@ -63,7 +63,7 @@ import { hdMapStart } from "../vm/handlers.ts";
 import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";
 import { svResetPlayerModel } from "./entity_send.ts";
 import { localmodels, svMainDeps, svPlayerModel } from "./server_init.ts";
-import { svSendServerinfo, svSnapshotMovevars } from "./signon.ts";
+import { svSnapshotMovevars, svStartSignon } from "./signon.ts";
 import { svSendReconnect } from "./client_drop.ts";
 
 // Module-level state
@@ -374,7 +374,7 @@ export function svSpawnServer(server: string): void {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
     if (client.active) {
-      svSendServerinfo(client);
+      svStartSignon(client);
     }
   }
 

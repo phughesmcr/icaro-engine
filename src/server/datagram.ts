@@ -173,6 +173,7 @@ export function svSendClientMessages() {
           msgWriteByte(client.message, svc_signonnum);
           msgWriteByte(client.message, 2);
           client.sendsignon = PRESPAWN_FLUSH;
+          client.signonOwed = true;
         }
       }
     }

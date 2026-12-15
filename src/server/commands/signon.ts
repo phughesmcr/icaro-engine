@@ -47,6 +47,7 @@ import {
   type CmdExecutionContext,
   srcCommand,
 } from "../../console/cmd_state.ts";
+import { svTakeSignonAnswer } from "../../server/signon.ts";
 import { hostCtxClient } from "./permissions.ts";
 
 /** @see WinQuake/host_cmd.c Host_PreSpawn_f */
@@ -62,6 +63,7 @@ export function hostPreSpawnF(ctx: CmdExecutionContext) {
     conPrintf("prespawn not valid -- already spawned\n");
     return;
   }
+  if (svTakeSignonAnswer(hostClient) === false) return;
 
   // johnfitz/Ironwail: SV_SendClientMessages sends the signon buffers,
   // one per message, then svc_signonnum 2
@@ -83,6 +85,7 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
     conPrintf("Spawn not valid -- already spawned\n");
     return;
   }
+  if (svTakeSignonAnswer(hostClient) === false) return;
 
   // run the entrance script
   hostClient.knowntoqc = true; // QSS Host_Spawn_f
@@ -212,6 +215,7 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
   msgWriteByte(hostClient.message, svc_signonnum);
   msgWriteByte(hostClient.message, 3);
   hostClient.sendsignon = PRESPAWN_FLUSH;
+  hostClient.signonOwed = true;
 }
 
 /** @see WinQuake/host_cmd.c Host_Begin_f */
@@ -222,6 +226,7 @@ export function hostBeginF(ctx: CmdExecutionContext) {
   }
 
   const client = hostCtxClient(ctx);
+  if (svTakeSignonAnswer(client) === false) return;
   client.spawned = true;
   // Not in C: moves of the level before may still arrive after serverinfo,
   // and their sequences would hold back this level's, which start again at 0
