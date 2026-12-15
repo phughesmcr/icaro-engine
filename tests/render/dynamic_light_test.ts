@@ -286,6 +286,9 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     clDlights[0].die = 11;
     clDlights[0].radius = 64;
     clDlights[0].origin.fill(0);
+    clDlights[1].die = 9; // burnt out
+    clDlights[1].radius = 64;
+    clDlights[1].origin.fill(0);
 
     rState.rFrameCount = 41;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, rState.rFrameCount);
