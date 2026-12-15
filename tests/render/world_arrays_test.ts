@@ -221,7 +221,12 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
       ...groupsOf(surfs),
     );
     return {
-      merged: merged.map((m) => [m.ref.cls.id, m.cell, m.items.length]),
+      merged: merged.map((m) => [
+        m.ref.cls.id,
+        m.cell,
+        m.items.length,
+        m.totalVerts,
+      ]),
       rest: rest.length,
     };
   };
@@ -232,6 +237,11 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
     first.merged.map((m) => m[2]).sort().join(),
     "1,2",
     "the near region holds two textures' surfaces, the far one holds one",
+  );
+  assertEqual(
+    first.merged.map((m) => m[3]).sort().join(),
+    "3,6",
+    "a batch's vertices: three a surface",
   );
   assertEqual(
     JSON.stringify(run()),
