@@ -55,11 +55,11 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   const cache = new DrawCache(); // its render key's record
 
   // opaque: untouched
-  rEntAlphaApplyMesh(e, mesh, cache);
+  rEntAlphaApplyMesh(e.alpha, mesh, cache);
   assertEqual(mesh.material, base, "opaque keeps the base");
 
   e.alpha = entAlphaEncode(0.5);
-  rEntAlphaApplyMesh(e, mesh, cache);
+  rEntAlphaApplyMesh(e.alpha, mesh, cache);
   const clone = mesh.material;
   if (clone === base) {
     throw new Error("translucent entity kept the opaque material");
@@ -79,7 +79,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
 
   // mesh.ts sets the base again next frame: the same clone comes back
   mesh.material = base;
-  rEntAlphaApplyMesh(e, mesh, cache);
+  rEntAlphaApplyMesh(e.alpha, mesh, cache);
   assertEqual(mesh.material, clone, "cached clone reused");
 
   // the r_lerpmodels material takes another skin in place
@@ -88,7 +88,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   base.fullbrightMap = fullbright;
   base.alphaTest = 0.666;
   mesh.material = base;
-  rEntAlphaApplyMesh(e, mesh, cache);
+  rEntAlphaApplyMesh(e.alpha, mesh, cache);
   assertEqual(mesh.material, clone, "same clone after the skin change");
   assertEqual(clone.map, skinB, "clone follows the map");
   assertEqual(
@@ -111,7 +111,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
 
   // opaque again, with the clone still on the mesh (no mesh.ts reset)
   e.alpha = ENTALPHA_ONE;
-  rEntAlphaApplyMesh(e, mesh, cache);
+  rEntAlphaApplyMesh(e.alpha, mesh, cache);
   assertEqual(mesh.material, base, "opaque swaps the base back");
 
   // disposing the base disposes its clones

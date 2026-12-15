@@ -19,12 +19,10 @@ import {
   glRegisterCullMaterial,
   type QuakeObject3D,
   type QuakeTexture,
-  type RenderEntity,
   type SkySurface,
 } from "./definitions.ts";
 import { glCreateWorldMaterial, type WorldNodeMaterial } from "./materials.ts";
-import { entScaleDecode } from "../sim/limits.ts";
-import { type Vec3Read } from "../sim/mathlib.ts";
+import type { InstanceTable } from "../platform/ports/scene_port.ts";
 import { rState } from "./render_state.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
 import { type BrushSkyFace, rBrushModelMeshes } from "./brush_meshes.ts";
@@ -70,26 +68,32 @@ const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
 const _brushEuler = new THREE.Euler(0, 0, 0, "ZYX");
 
 /**
- * Draws brush entity `e`, whose model's rows start at `firstSurface` (the
- * instance table's), keeping its meshes in `cache`, its render key's record.
+ * Draws the brush entity of row `row` of the instance table, keeping its
+ * meshes in `cache`, its render key's record.
  * The front-end has culled it and brought its lightmap texels up to
  * date (frontend/brush_entity.ts).
  * @see WinQuake/gl_rsurf.c R_DrawBrushModel
  */
 export function rDrawBrushModel(
-  e: RenderEntity,
-  firstSurface: number,
+  t: InstanceTable,
+  row: number,
   cache: DrawCache,
 ): void {
-  const meshes = rBrushModelMeshes(firstSurface);
-  const scale = entScaleDecode(e.scale);
-  const rotated = e.angles[0] !== 0 || e.angles[1] !== 0 || e.angles[2] !== 0;
+  const meshes = rBrushModelMeshes(t.firstSurface[row]);
+  const o3 = row * 3;
+  const frame = t.frame[row];
+  const scale = t.scale[row];
+  // "stupid quake bug" — negate pitch before R_RotateForEntity
+  const pitch = -t.angles[o3];
+  const yaw = t.angles[o3 + 1];
+  const roll = t.angles[o3 + 2];
+  const rotated = pitch !== 0 || yaw !== 0 || roll !== 0;
   rReadFrameClock(); // for its liquids' warp
 
   // Check if we have a cached brush group for this entity
-  // Invalidate cache if entity.frame changed (for texture animation, e.g. buttons)
+  // Invalidate cache if the entity's frame changed (for texture animation, e.g. buttons)
   let brushGroup = cache.brushGroup;
-  if (brushGroup !== null && cache.brushGroupFrame !== e.frame) {
+  if (brushGroup !== null && cache.brushGroupFrame !== frame) {
     // Frame changed - dispose old group and rebuild
     rDisposeBrushGroup(brushGroup);
     brushGroup = null;
@@ -115,7 +119,7 @@ export function rDrawBrushModel(
         const lmTex = lightmapTextures[group.lmPage];
         if (lmTex != null) lightmapGpuUsed[group.lmPage] = 1;
 
-        const diffuse = rBrushGroupFrame(group.material, e.frame);
+        const diffuse = rBrushGroupFrame(group.material, frame);
 
         // Use cached material to avoid shader recompilation
         const diffuseId = diffuse != null ? diffuse.id : 0;
@@ -152,7 +156,7 @@ export function rDrawBrushModel(
 
     // Cache in the key's record and track for disposal on map change
     cache.brushGroup = brushGroup;
-    cache.brushGroupFrame = e.frame;
+    cache.brushGroupFrame = frame;
     cache.brushAnimSurfaces = animSurfaces;
     cache.brushLiquids = liquids;
     _allBrushEntityGroups.add(brushGroup);
@@ -165,7 +169,7 @@ export function rDrawBrushModel(
     const children = brushGroup.children;
     for (let a = 0; a < animSurfaces.length; a++) {
       const anim = animSurfaces[a];
-      const diffuse = rBrushGroupFrame(anim.material, e.frame);
+      const diffuse = rBrushGroupFrame(anim.material, frame);
       // the child mesh rDrawBrushModel built with a world material
       const child = children[anim.childIdx] as
         | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>
@@ -198,16 +202,11 @@ export function rDrawBrushModel(
   }
 
   // Update transform (position/rotation may change each frame for doors, etc.)
-  brushGroup.position.set(e.origin[0], e.origin[1], e.origin[2]);
+  brushGroup.position.set(t.origin[o3], t.origin[o3 + 1], t.origin[o3 + 2]);
   // QuakeSpasm gl_rmain.c R_RotateForEntity: about the model's origin
   brushGroup.scale.setScalar(scale);
 
   if (rotated) {
-    // "stupid quake bug" — negate pitch before R_RotateForEntity
-    const pitch = -e.angles[0];
-    const yaw = e.angles[1];
-    const roll = e.angles[2];
-
     _brushEuler.set(
       roll * (Math.PI / 180),
       -pitch * (Math.PI / 180),
@@ -222,10 +221,10 @@ export function rDrawBrushModel(
   if (rState.scene && !brushGroup.parent) rState.scene.add(brushGroup);
   brushEntityGroups.push(brushGroup);
 
-  rUpdateBrushLiquids(e, cache.brushLiquids);
+  rUpdateBrushLiquids(frame, t.alpha[row], cache.brushLiquids);
   if (meshes !== null) {
     rDrawBrushSky(
-      e,
+      brushGroup.position,
       cache,
       meshes.sky,
       brushGroup.quaternion,
@@ -281,7 +280,7 @@ function rDisposeBrushSky(sky: BrushSky): void {
 function rMoveSkyGeometry(
   geometry: THREE.BufferGeometry,
   from: Float32Array,
-  origin: Vec3Read,
+  origin: THREE.Vector3,
   rotation: THREE.Quaternion,
   scale: number,
 ): void {
@@ -291,9 +290,9 @@ function rMoveSkyGeometry(
     _brushSkyVec.multiplyScalar(scale).applyQuaternion(rotation);
     position.setXYZ(
       v,
-      _brushSkyVec.x + origin[0],
-      _brushSkyVec.y + origin[1],
-      _brushSkyVec.z + origin[2],
+      _brushSkyVec.x + origin.x,
+      _brushSkyVec.y + origin.y,
+      _brushSkyVec.z + origin.z,
     );
   }
   position.needsUpdate = true;
@@ -302,7 +301,7 @@ function rMoveSkyGeometry(
 
 function rMoveBrushSky(
   sky: BrushSky,
-  origin: Vec3Read,
+  origin: THREE.Vector3,
   rotation: THREE.Quaternion,
   scale: number,
 ): void {
@@ -319,7 +318,7 @@ function rMoveBrushSky(
 }
 
 function rDrawBrushSky(
-  e: RenderEntity,
+  origin: THREE.Vector3,
   cache: DrawCache,
   source: readonly BrushSkyFace[],
   rotation: THREE.Quaternion,
@@ -334,17 +333,16 @@ function rDrawBrushSky(
 
   if (sky.faces.length === 0) return;
 
-  const origin = e.origin;
   const pose = sky.pose;
   if (
-    pose[0] !== origin[0] || pose[1] !== origin[1] || pose[2] !== origin[2] ||
+    pose[0] !== origin.x || pose[1] !== origin.y || pose[2] !== origin.z ||
     pose[3] !== rotation.x || pose[4] !== rotation.y ||
     pose[5] !== rotation.z || pose[6] !== rotation.w || pose[7] !== scale
   ) {
     rMoveBrushSky(sky, origin, rotation, scale);
-    pose[0] = origin[0];
-    pose[1] = origin[1];
-    pose[2] = origin[2];
+    pose[0] = origin.x;
+    pose[1] = origin.y;
+    pose[2] = origin.z;
     pose[3] = rotation.x;
     pose[4] = rotation.y;
     pose[5] = rotation.z;
@@ -357,9 +355,9 @@ function rDrawBrushSky(
   _brushSkyInverse.copy(rotation).invert();
   const eye = threeTables.view.origin;
   _brushSkyVec.set(
-    eye[0] - origin[0],
-    eye[1] - origin[1],
-    eye[2] - origin[2],
+    eye[0] - origin.x,
+    eye[1] - origin.y,
+    eye[2] - origin.z,
   ).applyQuaternion(_brushSkyInverse);
 
   let count = 0;

@@ -13,10 +13,15 @@ const { DrawCache, drawCaches } = await import(
 );
 // no player skin: the record isn't read
 const _noCache = new DrawCache();
-const { aliasRow, aliasTable, cacheOf, drawAlias, drawShadow } = await import(
-  "../support/alias_row.ts"
-);
-const { INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
+const {
+  aliasMaterial,
+  aliasRow,
+  aliasTable,
+  cacheOf,
+  drawAlias,
+  drawShadow,
+} = await import("../support/alias_row.ts");
+const { INSTANCE_DOUBLESIZE, INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
   "../../src/platform/ports/scene_port.ts"
 );
 const gl_materials = await import("../../src/render/materials.ts");
@@ -64,6 +69,7 @@ function buildHeader() {
     numskins: 0,
     scale: [1, 1, 1],
     scaleOrigin: [0, 0, 0],
+    glTextureNum: [],
     mesh: -1,
   };
   withMdlMesh(hdr); // as the front-end's aliasMakeDisplayLists does
@@ -75,6 +81,7 @@ function buildEntity() {
     frame: 0,
     lerpflags: 0,
     customSkin: null,
+    skelBones: null,
     colormap: null,
     model: { name: "progs/test.mdl", type: 2, flags: 0 },
     origin: new Float32Array(3),
@@ -159,6 +166,7 @@ function buildHeaderGlAliasIndex() {
     posedata: [pose(), pose()],
     scale: [1, 1, 1],
     scaleOrigin: [0, 0, 0],
+    glTextureNum: [],
     mesh: -1,
   };
   withMdlMesh(hdr);
@@ -167,8 +175,8 @@ function buildHeaderGlAliasIndex() {
 
 Deno.test("GL_DrawAliasFrame shares one index attribute across poses", () => {
   const paliashdr = buildHeaderGlAliasIndex();
-  const t0 = gl_mesh.glDrawAliasFrame(paliashdr, 0);
-  const t1 = gl_mesh.glDrawAliasFrame(paliashdr, 1);
+  const t0 = gl_mesh.glDrawAliasFrame(paliashdr.mesh, 0);
+  const t1 = gl_mesh.glDrawAliasFrame(paliashdr.mesh, 1);
 
   assertEqual(
     t0.indexAttr !== undefined && t0.indexAttr !== null,
@@ -216,7 +224,7 @@ function materialsOverTime(skinGroup, hasLighting) {
   for (let i = 0; i < 4; i++) {
     cl.time = 1 + i * 0.1 + 0.01;
     result.push(
-      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null, _noCache),
+      aliasMaterial(paliashdr, 0, hasLighting, null, _noCache),
     );
   }
 
@@ -248,26 +256,14 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
     const seen = new Set();
     for (let i = 0; i < 4; i++) {
       cl.time = 1 + i * 0.1 + 0.01;
-      const m = gl_mesh.rGetAliasMaterial(
-        paliashdr,
-        entity,
-        true,
-        null,
-        _noCache,
-      );
+      const m = aliasMaterial(paliashdr, 0, true, null, _noCache);
       assertEqual(m.map, texs[Math.floor(cl.time * 10) & 3], `frame ${i} skin`);
       seen.add(m);
     }
 
     assertEqual(seen.size, 4, "one material per skin frame");
 
-    const unlit = gl_mesh.rGetAliasMaterial(
-      paliashdr,
-      entity,
-      false,
-      null,
-      _noCache,
-    );
+    const unlit = aliasMaterial(paliashdr, 0, false, null, _noCache);
     assertEqual(seen.has(unlit), false, "unlit material is separate");
   } finally {
     cl.time = oldTime;
@@ -336,12 +332,7 @@ Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
     assertEqual(row, 0, "row written");
     aliasTable.scale[row] = 2;
     aliasTable.blend[row] = 0.25;
-    let mesh = gl_mesh.rDrawAliasModel(
-      entity,
-      paliashdr,
-      aliasTable,
-      row,
-    );
+    let mesh = gl_mesh.rDrawAliasModel(aliasTable, row);
     assertNear(mesh.scale.x, 2, 1e-6, "row scale x");
     assertNear(mesh.scale.z, 2, 1e-6, "row scale z");
     assertNear(mesh.material.lerpBlend, 0.25, 1e-6, "row blend");
@@ -350,12 +341,7 @@ Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
     cl_gun_fovscale.value = 1;
     aliasTable.flags[row] |= INSTANCE_GUN;
     aliasTable.scale[row] = 1;
-    mesh = gl_mesh.rDrawAliasModel(
-      entity,
-      paliashdr,
-      aliasTable,
-      row,
-    );
+    mesh = gl_mesh.rDrawAliasModel(aliasTable, row);
     assertNear(mesh.scale.x, 1, 1e-6, "gun x unscaled");
     assertNear(mesh.scale.z, rGunFovScale(), 1e-6, "gun z by fovscale");
   } finally {
@@ -364,21 +350,151 @@ Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
   }
 });
 
+// The row is all the draw sees of the entity (InstanceTable): it is called
+// with no entity or header, and here the row says other things than they do.
+Deno.test("rDrawAliasModel takes the model's skin from the row, or its first frame", () => {
+  const hdr = buildHeader();
+  hdr.glTextureNum = [[900, 900, 900, 900]];
+  const entity = buildEntity();
+  const row = aliasRow(entity, hdr, 0, false);
+  const first = new THREE.Texture();
+  const second = new THREE.Texture();
+  second._fullbright = new THREE.Texture();
+  aliasTable.modelSkinFirst[row] = rTextureAdd(first);
+  aliasTable.modelSkin[row] = rTextureAdd(second);
+  const draw = () => gl_mesh.rDrawAliasModel(aliasTable, row).material;
+  assertEqual(draw().map, second, "the skin's frame");
+  assertEqual(draw().fullbrightMap, second._fullbright, "with its mask");
+  aliasTable.modelSkin[row] = -1;
+  assertEqual(draw().map, first, "a frame with no texture");
+  aliasTable.modelSkinFirst[row] = -1;
+  assertEqual(draw().map, null, "neither");
+  assertEqual(
+    rMesh(hdr.mesh).materials.size,
+    3,
+    "materials kept with the mesh, by texture",
+  );
+
+  // a coloured skin with no mask of its own shows the model's
+  const coloured = new THREE.Texture();
+  first._fullbright = new THREE.Texture();
+  aliasTable.modelSkinFirst[row] = rTextureAdd(first);
+  aliasTable.skin[row] = rTextureAdd(coloured);
+  assertEqual(draw().map, coloured, "the coloured skin");
+  assertEqual(draw().fullbrightMap, first._fullbright, "the model's mask");
+});
+
+Deno.test("rDrawAliasModel draws the row's skin image over its skins once it has loaded", async () => {
+  const targa = new Uint8Array(18 + 4); // one 32-bit pixel
+  targa[2] = 2;
+  targa[12] = targa[14] = 1;
+  targa[16] = 32;
+  targa.set([1, 2, 3, 255], 18);
+  const file = { name: "skins/row.tga", filepos: 0, filelen: targa.length };
+  comAddPack({ files: [file], data: targa.buffer });
+  const row = aliasRow(buildEntity(), buildHeader(), 0, false);
+  const coloured = new THREE.Texture();
+  aliasTable.skin[row] = rTextureAdd(coloured);
+  aliasTable.skinImage[row] = "skins/row.tga";
+  const draw = () => gl_mesh.rDrawAliasModel(aliasTable, row).material;
+  assertEqual(draw().map, coloured, "not loaded yet");
+  for (let i = 0; i < 100 && draw().map === coloured; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  assertEqual([...draw().map.image.data].join(), "3,2,1,255", "the image");
+  aliasTable.skinImage[row] = "";
+  assertEqual(draw().map, coloured, "a row without one");
+});
+
+Deno.test("rDrawAliasModel doubles a row with the double size flag, with gl_doubleeyes", () => {
+  const hdr = { ...buildHeader(), scaleOrigin: [1, 2, 3], mesh: -1 };
+  withMdlMesh(hdr);
+  const row = aliasRow(buildEntity(), hdr, 0, false);
+  const oldValue = glquake.gl_doubleeyes.value;
+  try {
+    glquake.gl_doubleeyes.value = 1;
+    aliasTable.scale[row] = 0.5;
+    const plain = gl_mesh.rDrawAliasModel(aliasTable, row);
+    assertNear(plain.scale.x, 0.5, 1e-6, "no flag");
+    aliasTable.flags[row] |= INSTANCE_DOUBLESIZE;
+    const eyes = gl_mesh.rDrawAliasModel(aliasTable, row);
+    assertNear(eyes.scale.x, 1, 1e-6, "twice the row's scale");
+    assertEqual(
+      eyes.position.toArray().join(),
+      "-0.5,-1,-16.5",
+      "moved by the row's scale of the mesh's origin and 30 down",
+    );
+    glquake.gl_doubleeyes.value = 0;
+    const off = gl_mesh.rDrawAliasModel(aliasTable, row);
+    assertNear(off.scale.x, 0.5, 1e-6, "gl_doubleeyes 0");
+  } finally {
+    glquake.gl_doubleeyes.value = oldValue;
+  }
+});
+
+Deno.test("rDrawAliasModel moves the gun in units of its mesh's scale", () => {
+  const hdr = withMdlMesh({ ...buildHeader(), scale: [1, 1, 4], mesh: -1 });
+  const row = aliasRow(buildEntity(), hdr, 0, true);
+  const { forward } = threeTables.view;
+  const saved = Array.from(forward);
+  try {
+    forward.set([1, 0, 0]);
+    cl_gun_z.value = 5;
+    const mesh = gl_mesh.rDrawAliasModel(aliasTable, row);
+    assertNear(mesh.position.x, 20, 1e-6, "5 units of 4");
+  } finally {
+    cl_gun_z.value = 0;
+    forward.set(saved);
+  }
+});
+
+Deno.test("rDrawAliasModel draws the row's new mesh at the same pose", () => {
+  const entity = buildEntity();
+  const a = buildHeader();
+  const b = withMdlMesh({ ...buildHeader(), scale: [2, 2, 2], mesh: -1 });
+  const draw = (hdr) =>
+    gl_mesh.rDrawAliasModel(aliasTable, aliasRow(entity, hdr, 0, false))
+      .geometry.attributes.position;
+  assertEqual(draw(a), gl_mesh.glDrawAliasFrame(a.mesh, 0).posAttr, "a");
+  assertEqual(draw(b), gl_mesh.glDrawAliasFrame(b.mesh, 0).posAttr, "b");
+});
+
+Deno.test("glDrawAliasShadow takes its height and scale from the row", () => {
+  const hdr = buildHeaderGlAliasIndex();
+  const t = aliasTable;
+  aliasRow(buildEntity(), hdr, 0, false);
+  t.origin[2] = 500; // a step's origin, which the height isn't taken from
+  t.originZ[0] = 50;
+  const at = (x, scale) => {
+    t.scale[0] = scale;
+    const shadow = drawShadow(t, [0, 0, 30], [x, 0, 0]);
+    shadow.updateMatrix();
+    return new THREE.Vector3().fromBufferAttribute(
+      shadow.geometry.attributes.position,
+      3,
+    ).applyMatrix4(shadow.matrix);
+  };
+  const flat = at(0, 1);
+  const slanted = at(1, 1);
+  // the fourth vertex is 3 up, and the entity 20 above the floor
+  assertNear(flat.x - slanted.x, 23, 1e-5, "slant");
+  const big = at(0, 2);
+  assertNear(big.x, flat.x * 2, 1e-5, "twice the size");
+});
+
 // The shadow blends the row's two poses by the row's blend, as the model does.
 Deno.test("glDrawAliasShadow blends the row's poses by its blend", () => {
   const hdr = buildHeaderGlAliasIndex();
   hdr.posedata[1] = Uint8Array.from(
     [0, 1, 2, 3].flatMap((i) => [i + 8, i, i, 0]),
   ); // before the first draw builds the pose templates
-  const entity = buildEntity();
   const t = aliasTable;
+  t.mesh[0] = hdr.mesh;
   const shadowX = (pose1, pose2, blend) => {
     t.pose1[0] = pose1;
     t.pose2[0] = pose2;
     t.blend[0] = blend;
     const shadow = drawShadow(
-      entity,
-      hdr,
       t,
       [0, 0, -24],
       [0, 0, 0],
@@ -414,8 +530,8 @@ Deno.test("the draw and its shadow keep each entity's meshes by its row's key", 
     t.pose2[0] = pose;
     t.blend[0] = 1;
     return {
-      mesh: gl_mesh.rDrawAliasModel(e, hdr, t, 0),
-      shadow: drawShadow(e, hdr, t, [0, 0, -24], [0, 0, 0]),
+      mesh: gl_mesh.rDrawAliasModel(t, 0),
+      shadow: drawShadow(t, [0, 0, -24], [0, 0, 0]),
     };
   };
   const a = buildEntity();
@@ -430,7 +546,7 @@ Deno.test("the draw and its shadow keep each entity's meshes by its row's key", 
   draw(a, 1);
   assertEqual(
     cacheOf(a).aliasGeo!.attributes.position,
-    gl_mesh.glDrawAliasFrame(hdr, 1).posAttr,
+    gl_mesh.glDrawAliasFrame(hdr.mesh, 1).posAttr,
     "pose 1's positions",
   );
   assertEqual(cacheOf(a).aliasPosenum, 1, "the record's pose");

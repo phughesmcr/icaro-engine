@@ -72,19 +72,20 @@ export const INSTANCE_GUN = 8;
 export const INSTANCE_DECAL = 16;
 /** Alias: an MF_HOLEY model, whose skin is alpha-tested. */
 export const INSTANCE_HOLEY = 32;
+/** Alias: a model gl_doubleeyes draws at double size (the eyes). */
+export const INSTANCE_DOUBLESIZE = 64;
 
 /**
  * The entities a view draws, as parallel columns of MAX_VISEDICTS + 2 rows
  * (the weapon and the mirror's body). The front-end fills it each pass, in
  * draw order: alias and brush entities in visedict order, then sprites, then
- * the viewmodels, then the mirror's body. Stage 6 PR 4a: the columns the
- * backend reads so far, and alpha and frame, which it reads from the entity
- * until the rest of its draw moves to the rows. Bones come later.
+ * the viewmodels, then the mirror's body. The backend draws a row from its
+ * columns alone, never from the entity.
  */
 export interface InstanceTable {
   count: number;
   readonly kind: Uint8Array; // INSTANCE_ALIAS ... INSTANCE_BRUSH
-  readonly flags: Uint8Array; // INSTANCE_VIEWMODEL ... INSTANCE_HOLEY
+  readonly flags: Uint8Array; // INSTANCE_VIEWMODEL ... INSTANCE_DOUBLESIZE
   /** Stable cache id, from 1, dense and not reused within a map. */
   readonly key: Int32Array;
   readonly label: Int32Array; // cl.entities index, 0 none
@@ -93,8 +94,27 @@ export interface InstanceTable {
   /**
    * Sprite: the frame's texture handle. Alias: the player's or the CSQC
    * program's coloured skin, in place of the model's; -1 for the model's.
+   * Deviation from the contract, which has one skin column: the coloured and
+   * the model's own are apart, since the backend keeps a material an entity for
+   * the first and one a model for the second.
    */
   readonly skin: Int32Array;
+  /**
+   * Alias: the model's own skin for the entity's skinnum, at this frame of the
+   * skin's animation; -1 none.
+   */
+  readonly modelSkin: Int32Array;
+  /**
+   * Alias: the first frame of that skin, drawn while modelSkin has no texture.
+   * Its fullbright layer is the one over a coloured skin.
+   */
+  readonly modelSkinFirst: Int32Array;
+  /**
+   * Alias: the image a CSQC program's custom skin names, "" for none. It
+   * covers `skin` and `modelSkin` once the backend has loaded it
+   * (render/csqc_skin.ts).
+   */
+  readonly skinImage: string[];
   /** Brush: the model's first row in the WorldDesc; -1 for none */
   readonly firstSurface: Int32Array;
   readonly surfaceCount: Int32Array; // brush
@@ -114,6 +134,13 @@ export interface InstanceTable {
    */
   readonly blend: Float64Array;
   /**
+   * Alias: the pose a CSQC program built for the entity (12 floats a joint), in
+   * place of pose1 and pose2; null for the model's poses. Deviation from the
+   * contract's pool and boneOffset: the entity keeps its matrices, and the row
+   * refers to them, so nothing is copied.
+   */
+  readonly bones: (Float32Array | null)[];
+  /**
    * Alias: the shadedots row (anorm_dots.h: the entity's yaw in sixteenths of a
    * turn), or -1 for a model drawn with no light (no world). The backend only
    * asks whether there is one: its shader works the dots out.
@@ -129,6 +156,11 @@ export interface InstanceTable {
   readonly shadeVector: Float32Array;
   /** Alias, 3 per row: lightspot, the floor the shadow is drawn on. */
   readonly shadowSpot: Float32Array;
+  /**
+   * Alias: the height of the entity's own origin, before r_lerpmove (`origin`
+   * is after): the shadow is as far under it as the floor is.
+   */
+  readonly originZ: Float32Array;
   readonly right: Float32Array; // sprite, 3 per row
   readonly up: Float32Array; // sprite, 3 per row
   /** Sprite: the frame's left, right, up and down edges, unscaled. */

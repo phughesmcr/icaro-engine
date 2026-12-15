@@ -3,19 +3,28 @@
 // bound frame's time. Tests of rDrawAliasModel and glDrawAliasShadow draw
 // through it.
 
-import type { InstanceTable } from "../../src/platform/ports/scene_port.ts";
+import {
+  INSTANCE_HOLEY,
+  type InstanceTable,
+} from "../../src/platform/ports/scene_port.ts";
 import type { Entity } from "../../src/sim/entity_types.ts";
 import type { AliasHdr } from "../../src/sim/model/types.ts";
 import {
   aliasSetupFrame,
+  instanceModelSkin,
   instancesWriteAlias,
   type LerpData,
 } from "../../src/render/frontend/instances.ts";
 import { newInstanceTable } from "../../src/render/shared/tables.ts";
 import { aliasSkinHandle } from "../../src/render/frontend/player_skin.ts";
 import { rBound } from "../../src/render/bound.ts";
-import type { RenderEntity } from "../../src/render/definitions.ts";
-import { glDrawAliasShadow, rDrawAliasModel } from "../../src/render/mesh.ts";
+import type { QuakeTexture } from "../../src/render/definitions.ts";
+import {
+  glDrawAliasShadow,
+  rDrawAliasModel,
+  rGetAliasMaterial,
+} from "../../src/render/mesh.ts";
+import { type AliasMeshData, rMesh } from "../../src/render/mesh_handles.ts";
 import { type DrawCache, drawCache } from "../../src/render/draw_cache.ts";
 
 /** One row, refilled by each aliasRow. */
@@ -57,33 +66,62 @@ const SHADE_VECTOR = [Math.SQRT1_2, 0, Math.SQRT1_2];
 
 /**
  * rDrawAliasModel with the row aliasRow writes and this light in it, in place of
- * alias_light.ts's: null shadedots draws it unlit.
+ * alias_light.ts's: null shadedots draws it unlit. Null when the header has
+ * nothing to draw, and so no row.
  */
 export function drawAlias(
-  e: RenderEntity,
-  hdr: AliasHdr | null,
+  e: Entity,
+  hdr: AliasHdr,
   shadedots: readonly number[] | Float32Array | null,
   shadecolor: ArrayLike<number> | undefined,
   shadevector: ArrayLike<number> = SHADE_VECTOR,
 ): ReturnType<typeof rDrawAliasModel> {
-  if (hdr !== null) aliasRow(e, hdr);
+  if (aliasRow(e, hdr) < 0) return null;
   aliasTable.shadedots[0] = shadedots !== null ? 0 : -1;
   if (shadecolor !== undefined) aliasTable.shade.set(shadecolor);
   aliasTable.shadeVector.set(shadevector);
-  return rDrawAliasModel(e, hdr, aliasTable, 0);
+  return rDrawAliasModel(aliasTable, 0);
 }
 
 /** glDrawAliasShadow of row 0 of t, with this light spot and shade vector. */
 export function drawShadow(
-  e: RenderEntity,
-  hdr: AliasHdr | null,
   t: InstanceTable,
   lightspot: ArrayLike<number>,
   shadevector: ArrayLike<number>,
 ): ReturnType<typeof glDrawAliasShadow> {
   t.shadowSpot.set(lightspot);
   t.shadeVector.set(shadevector);
-  return glDrawAliasShadow(e, hdr, t, 0);
+  return glDrawAliasShadow(t, 0);
+}
+
+// The mesh of a header a test gives none, for its materials
+const _meshes = new WeakMap<AliasHdr, AliasMeshData>();
+
+/**
+ * rGetAliasMaterial for skin `skinnum` of hdr at the bound frame's time, with
+ * `texture` as the coloured skin (null: the model's own).
+ */
+export function aliasMaterial(
+  hdr: AliasHdr,
+  skinnum: number,
+  hasLighting: boolean,
+  texture: QuakeTexture | null,
+  cache: DrawCache,
+  holey = false,
+): ReturnType<typeof rGetAliasMaterial> {
+  let mesh = rMesh(hdr.mesh ?? -1) ?? _meshes.get(hdr);
+  if (mesh === undefined) {
+    mesh = { materials: new Map(), skel: null } as Partial<
+      AliasMeshData
+    > as AliasMeshData;
+    _meshes.set(hdr, mesh);
+  }
+  const frame = rBound.rFrame;
+  const time = frame !== null ? frame.time : 0;
+  aliasTable.modelSkin[0] = aliasTable.modelSkinFirst[0] = -1;
+  instanceModelSkin(aliasTable, 0, hdr, skinnum, time);
+  aliasTable.flags[0] = holey ? INSTANCE_HOLEY : 0;
+  return rGetAliasMaterial(mesh, aliasTable, 0, hasLighting, texture, cache);
 }
 
 /**

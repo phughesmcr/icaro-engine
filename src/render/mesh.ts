@@ -3,25 +3,16 @@
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
 import * as THREE from "three";
-import type {
-  QuakeObject3D,
-  QuakeTexture,
-  RenderAliasHeader,
-  RenderEntity,
-} from "./definitions.ts";
+import type { QuakeObject3D, QuakeTexture } from "./definitions.ts";
 import {
+  INSTANCE_DOUBLESIZE,
   INSTANCE_GUN,
   INSTANCE_HOLEY,
   type InstanceTable,
   POSEVERT_MISSING,
 } from "../platform/ports/scene_port.ts";
-import { entScaleDecode } from "../sim/limits.ts";
 import { rCustomSkinImage } from "./csqc_skin.ts";
-import {
-  glDrawSkelFrame,
-  glSkelDynamicTexture,
-  glSkelTemplate,
-} from "./skeleton_draw.ts";
+import { glDrawSkelFrame, glSkelDynamicTexture } from "./skeleton_draw.ts";
 import {
   gl_doubleeyes,
   gl_overbright_models,
@@ -40,9 +31,12 @@ import {
   cl_gun_z,
 } from "./shared/cvars.ts";
 import { threeTables } from "./scene_tables.ts";
-import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
-import { type AliasPoseTemplate, rMesh } from "./mesh_handles.ts";
+import {
+  type AliasMeshData,
+  type AliasPoseTemplate,
+  rMesh,
+} from "./mesh_handles.ts";
 import { DrawCache, drawCache } from "./draw_cache.ts";
 // glDrawAliasFrame
 //
@@ -53,21 +47,21 @@ import { DrawCache, drawCache } from "./draw_cache.ts";
 // the mesh per pose. Vertex colors are updated in place from a pre-allocated
 // buffer.
 
-/** @see QuakeSpasm Quake/r_alias.c GL_DrawAliasFrame */
+/**
+ * `handle` is the mesh createAliasMesh made for the model's header; null for a
+ * handle with no mesh, or a pose the model doesn't have.
+ * @see QuakeSpasm Quake/r_alias.c GL_DrawAliasFrame
+ */
 export function glDrawAliasFrame(
-  paliashdr: RenderAliasHeader,
+  handle: number,
   posenum: number,
 ): AliasPoseTemplate | null {
+  const mesh = rMesh(handle);
+  if (mesh === null) return null;
   // an MD5 replacement (r_enhancedmodels) makes its templates by skinning
-  if (paliashdr.md5 != null) {
-    return glDrawSkelFrame(paliashdr, posenum);
-  }
-
-  // Check geometry template cache: the mesh createAliasMesh gave the header
-  const mesh = rMesh(paliashdr.mesh);
-  if (mesh === null || mesh.mdl === null) return null;
+  if (mesh.skel !== null) return glDrawSkelFrame(handle, posenum);
+  if (mesh.mdl === null) return null;
   const mdl = mesh.mdl;
-  // rDrawAliasModel and glDrawAliasShadow checked posedata or md5
   const verts = mdl.poses[posenum];
   if (verts === undefined) return null;
 
@@ -133,36 +127,22 @@ function _skinFullbright(texture: QuakeTexture | null): QuakeTexture | null {
   return texture._fullbright;
 }
 
-// The skin texture for an entity's skinnum and animation frame. Unloaded
-// gl_texturenum slots hold -1 where the C's hold 0 (a valid handle here):
-// an unloaded frame falls back to the skin's first, as the C's falsy test.
-function rGetAliasSkinTexture(
-  paliashdr: RenderAliasHeader,
-  entity: RenderEntity | null,
-  anim: number,
-): QuakeTexture | null {
-  if (!paliashdr.glTextureNum) return null;
-  const skinnum = entity && entity.skinnum ? entity.skinnum : 0;
-  const skinGroup = paliashdr.glTextureNum[skinnum] ||
-    paliashdr.glTextureNum[0];
-  if (!skinGroup) return null;
-  return rTexture(skinGroup[anim]) ?? rTexture(skinGroup[0]);
-}
-
 /**
- * Get or create a cached material for the given alias model skin.
- * Materials are cached per (paliashdr, skin texture, hasLighting) to avoid
- * per-frame material creation and shader compilation. `holey` is the row's
- * INSTANCE_HOLEY.
+ * Get or create a cached material for the skin of row `row`, drawn with
+ * `mesh`: `playerSkinTexture` (the row's coloured skin, or a custom skin's
+ * image) when it isn't null, else the model's own skin. Materials are cached
+ * per (mesh, skin texture, hasLighting) to avoid per-frame material creation
+ * and shader compilation.
  */
 export function rGetAliasMaterial(
-  paliashdr: RenderAliasHeader,
-  entity: RenderEntity,
+  mesh: AliasMeshData,
+  t: InstanceTable,
+  row: number,
   hasLighting: boolean,
   playerSkinTexture: QuakeTexture | null,
   cache: DrawCache,
-  holey = false,
 ): AliasMaterial {
+  const skinned = mesh.skel !== null;
   // Player skin textures are per-entity, not cached on the model
   if (playerSkinTexture != null) {
     // Cache the player material in the entity's record to avoid per-frame
@@ -171,7 +151,7 @@ export function rGetAliasMaterial(
     if (
       playerMaterial == null ||
       cache.playerSkinTexture !== playerSkinTexture ||
-      playerMaterial.skinned !== (paliashdr.md5 != null)
+      playerMaterial.skinned !== skinned
     ) {
       if (playerMaterial != null) {
         playerMaterial.dispose();
@@ -182,10 +162,10 @@ export function rGetAliasMaterial(
           map: playerSkinTexture,
           // a custom skin's image brings its own (no) fullbright layer
           fullbrightMap: playerSkinTexture._fullbright ?? _skinFullbright(
-            rGetAliasSkinTexture(paliashdr, entity, 0),
+            rTexture(t.modelSkinFirst[row]),
           ),
           hasLighting,
-          skinned: paliashdr.md5 != null,
+          skinned,
         }),
       );
       // MF_HOLEY isn't applied here: skinDesc (frontend/player_skin.ts)
@@ -196,22 +176,17 @@ export function rGetAliasMaterial(
     return playerMaterial;
   }
 
-  if (!paliashdr._materialCache) paliashdr._materialCache = new Map();
-
-  // Animated skins cycle through frames 0-3 every 0.1 seconds
-  // Original: anim = (int)(cl.time*10) & 3
-  const cl = rBound.rFrame;
-  const anim = cl && cl.time ? (Math.floor(cl.time * 10) & 3) : 0;
-
-  // Cache by the skin texture, not by anim: modLoadAllSkins fills all
-  // four glTextureNum slots of a single-frame skin with one texture, so
-  // keying by anim built four identical materials and switched between
-  // them every 0.1 seconds.
-  const texture = rGetAliasSkinTexture(paliashdr, entity, anim);
-  let pair = paliashdr._materialCache.get(texture);
+  // Cache by the skin texture, not by the skin's frame: modLoadAllSkins fills
+  // all four glTextureNum slots of a single-frame skin with one texture, so
+  // keying by frame built four identical materials and switched between
+  // them every 0.1 seconds. Unloaded gl_texturenum slots hold -1 where the
+  // C's hold 0 (a valid handle here): an unloaded frame falls back to the
+  // skin's first, as the C's falsy test.
+  const texture = rTexture(t.modelSkin[row]) ?? rTexture(t.modelSkinFirst[row]);
+  let pair = mesh.materials.get(texture);
   if (pair === undefined) {
     pair = [null, null]; // [ unlit, lit ]
-    paliashdr._materialCache.set(texture, pair);
+    mesh.materials.set(texture, pair);
   }
 
   const lit = hasLighting ? 1 : 0;
@@ -222,15 +197,15 @@ export function rGetAliasMaterial(
     material = glCreateAliasMaterial({
       map: texture,
       fullbrightMap: _skinFullbright(texture),
-      alphaTest: holey ? HOLEY_ALPHATEST : 0,
+      alphaTest: (t.flags[row] & INSTANCE_HOLEY) !== 0 ? HOLEY_ALPHATEST : 0,
       hasLighting,
-      skinned: paliashdr.md5 != null,
+      skinned,
     });
   } else {
     material = glCreateAliasMaterial({
       color: 0xcccccc,
       hasLighting,
-      skinned: paliashdr.md5 != null,
+      skinned,
     });
   }
 
@@ -291,6 +266,11 @@ const _aliasRY = new THREE.Matrix4();
 const _aliasRX = new THREE.Matrix4();
 const _eyesOffset = new THREE.Vector3();
 
+// An .mdl's mesh has its header's scale and scaleOrigin; a skeletal model's
+// vertices are in model units already
+const SKEL_SCALE = [1, 1, 1];
+const SKEL_SCALE_ORIGIN = [0, 0, 0];
+
 /**
  * Deliberate deviation, from Ironwail (gl_screen.c, after Qrack): above a 90
  * degree fov, the view model is scaled across the screen (model y and z) by
@@ -343,7 +323,7 @@ type AliasMesh = QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>;
 
 // rDrawAliasModel
 //
-// Builds and returns a Three.js Mesh for the given alias model entity.
+// Builds and returns a Three.js Mesh for the given alias model's row.
 // Caches geometry templates per (model, pose), materials per (model, skin),
 // and computes pose lerp and directional alias lighting directly on the GPU
 // via TSL AliasMaterial (zero per-entity CPU vertex color loop or VBO upload).
@@ -361,21 +341,18 @@ export function glAliasLight(l: number, overbright = false): number {
 }
 
 /**
- * Row `row` of the instance table, which the front-end wrote for `entity`
- * (render/frontend/instances.ts: the lerp, the transform, the scale, the
- * mesh and the gun flag; alias_light.ts: the light). The skin still comes
- * from the entity.
+ * Row `row` of the instance table, which the front-end wrote
+ * (render/frontend/instances.ts: the mesh, the lerp, the transform, the
+ * scale, the skins, the bones and the flags; alias_light.ts: the light).
  * @see QuakeSpasm Quake/r_alias.c R_DrawAliasModel
  */
 export function rDrawAliasModel(
-  entity: RenderEntity,
-  paliashdr: RenderAliasHeader | null,
   t: InstanceTable,
   row: number,
 ): AliasMesh | null {
-  if (!paliashdr || (!paliashdr.posedata && !paliashdr.md5)) {
-    return null;
-  }
+  const handle = t.mesh[row];
+  const data = rMesh(handle);
+  if (data === null) return null;
 
   const posenum = t.pose2[row];
   const pose1 = t.pose1[row];
@@ -385,19 +362,17 @@ export function rDrawAliasModel(
 
   // A skeletal model (an MD5 replacement, an IQM) is skinned on the GPU from
   // one shared bind-pose mesh; an .mdl has a template per pose
-  const skel = paliashdr.md5 != null ? glSkelTemplate(paliashdr) : null;
+  const skel = data.skel;
   let template: AliasPoseTemplate | null = null;
   let template1: AliasPoseTemplate | null = null;
   if (skel === null) {
     // Get cached template (shared positions/normals/uvs/indices per model+pose)
-    template = glDrawAliasFrame(paliashdr, posenum);
+    template = glDrawAliasFrame(handle, posenum);
     if (!template) {
       return null;
     }
     // the pose r_lerpmodels blends from; the same template when not lerping
-    template1 = pose1 === posenum ?
-      template :
-      glDrawAliasFrame(paliashdr, pose1);
+    template1 = pose1 === posenum ? template : glDrawAliasFrame(handle, pose1);
     if (!template1) {
       return null;
     }
@@ -418,22 +393,18 @@ export function rDrawAliasModel(
   // When pose or model changes, swap to the new template's shared attributes
   if (
     cache.aliasPosenum !== posenum || cache.aliasPose1 !== pose1 ||
-    cache.aliasPaliashdr !== paliashdr
+    cache.aliasMeshHandle !== handle
   ) {
     // Cull by a sphere that holds every pose (aliasCullSphere), not
     // the one Three would compute from whichever pose came first. A
     // blend of two poses stays inside it too.
-    const mesh = rMesh(t.mesh[row]);
-    if (
-      cache.aliasPaliashdr !== paliashdr && mesh !== null &&
-      mesh.cullRadius >= 0
-    ) {
+    if (cache.aliasMeshHandle !== handle && data.cullRadius >= 0) {
       if (geometry.boundingSphere === null) {
         geometry.boundingSphere = new THREE.Sphere();
       }
-      const c = mesh.cullCenter;
+      const c = data.cullCenter;
       geometry.boundingSphere.center.set(c[0], c[1], c[2]);
-      geometry.boundingSphere.radius = mesh.cullRadius;
+      geometry.boundingSphere.radius = data.cullRadius;
     }
 
     if (skel !== null) {
@@ -462,7 +433,7 @@ export function rDrawAliasModel(
 
     cache.aliasPosenum = posenum;
     cache.aliasPose1 = pose1;
-    cache.aliasPaliashdr = paliashdr;
+    cache.aliasMeshHandle = handle;
   }
 
   // Compute GPU lighting uniforms in O(1) — no CPU vertex loop or VBO upload
@@ -475,29 +446,27 @@ export function rDrawAliasModel(
   // (frontend/player_skin.ts), then a program's image over either once it
   // has loaded (csqc_skin.ts)
   let playerSkinTexture = rTexture(t.skin[row]);
-  if (entity != null && entity.customSkin != null) {
-    const image = rCustomSkinImage(entity.customSkin);
-    if (image !== null) playerSkinTexture = image;
-  }
+  const image = rCustomSkinImage(t.skinImage[row]);
+  if (image !== null) playerSkinTexture = image;
 
   // Get cached base skin material, then sync this entity's GPU-uniform material
   const baseMaterial = rGetAliasMaterial(
-    paliashdr,
-    entity,
+    data,
+    t,
+    row,
     hasLighting,
     playerSkinTexture,
     cache,
-    (t.flags[row] & INSTANCE_HOLEY) !== 0,
   );
   // the front-end writes 1 with r_lerpmodels 0
   const blend = t.blend[row];
   const material = rGetAliasLerpMaterial(cache, baseMaterial, blend);
   // A pose a CSQC program built for the entity is one pose, in a texture of
   // its own; the shadow and the culling sphere still go by the animation
-  const programBones = skel !== null && entity != null &&
-      entity.skelBones != null &&
-      entity.skelBones.length === skel.numjoints * 12 ?
-    entity.skelBones :
+  const bones = t.bones[row];
+  const programBones = skel !== null && bones !== null &&
+      bones.length === skel.numjoints * 12 ?
+    bones :
     null;
   if (programBones !== null) {
     material.setBones(
@@ -541,52 +510,57 @@ export function rDrawAliasModel(
   mesh.frustumCulled = programBones === null;
 
   // Apply entity transform — R_RotateForEntity equivalent
-  if (entity) {
-    // QS R_DrawAliasModel: R_RotateForEntity( lerpdata.origin, lerpdata.angles ), the row's
-    mesh.position.set(t.origin[o3], t.origin[o3 + 1], t.origin[o3 + 2]);
+  // QS R_DrawAliasModel: R_RotateForEntity( lerpdata.origin, lerpdata.angles ), the row's
+  mesh.position.set(t.origin[o3], t.origin[o3 + 1], t.origin[o3 + 2]);
 
-    {
-      const yaw = t.angles[o3 + 1] * _DEG2RAD;
-      const pitch = -t.angles[o3] * _DEG2RAD;
-      const roll = t.angles[o3 + 2] * _DEG2RAD;
+  {
+    const yaw = t.angles[o3 + 1] * _DEG2RAD;
+    const pitch = -t.angles[o3] * _DEG2RAD;
+    const roll = t.angles[o3 + 2] * _DEG2RAD;
 
-      _aliasMat.identity();
-      _aliasRZ.makeRotationZ(yaw);
-      _aliasRY.makeRotationY(pitch);
-      _aliasRX.makeRotationX(roll);
-      _aliasMat.multiply(_aliasRZ).multiply(_aliasRY).multiply(_aliasRX);
-      mesh.setRotationFromMatrix(_aliasMat);
-    }
+    _aliasMat.identity();
+    _aliasRZ.makeRotationZ(yaw);
+    _aliasRY.makeRotationY(pitch);
+    _aliasRX.makeRotationX(roll);
+    _aliasMat.multiply(_aliasRZ).multiply(_aliasRY).multiply(_aliasRX);
+    mesh.setRotationFromMatrix(_aliasMat);
+  }
 
-    // gl_rmain.c R_DrawAliasModel: eyes are drawn at double size, moved
-    // down 30 units ("they are really hard to see in gl"). C translates to
-    // scale_origin - ( 0, 0, 30 ) and scales by scale * 2. The template
-    // already holds scale * v + scaleOrigin, so scale it by 2 and move
-    // it by -scaleOrigin - ( 0, 0, 30 ) in the entity's frame.
-    // QuakeSpasm R_RotateForEntity( ..., e->scale ) scales by the entity's
-    // scale after the rotation, so the eyes offset below scales with it.
-    const entscale = t.scale[row];
-    if (
-      gl_doubleeyes.value !== 0 && entity.model != null &&
-      entity.model.doublesize === true
-    ) {
-      mesh.scale.setScalar(2 * entscale);
-      _eyesOffset.set(
-        -paliashdr.scaleOrigin[0],
-        -paliashdr.scaleOrigin[1],
-        -paliashdr.scaleOrigin[2] - (22 + 8),
-      ).multiplyScalar(entscale).applyQuaternion(mesh.quaternion);
-      mesh.position.add(_eyesOffset);
-    } else if ((t.flags[row] & INSTANCE_GUN) !== 0) {
-      // Ironwail scales the model's y and z, and scale_origin's,
-      // by fovscale. The template holds scale * v + scaleOrigin,
-      // so scaling the mesh's local y and z does both.
-      const fovscale = rGunFovScale();
-      mesh.scale.set(entscale, fovscale * entscale, fovscale * entscale);
-      rGunOffset(mesh.position, paliashdr.scale, fovscale);
-    } else {
-      mesh.scale.setScalar(entscale);
-    }
+  // gl_rmain.c R_DrawAliasModel: eyes are drawn at double size, moved
+  // down 30 units ("they are really hard to see in gl"). C translates to
+  // scale_origin - ( 0, 0, 30 ) and scales by scale * 2. The template
+  // already holds scale * v + scaleOrigin, so scale it by 2 and move
+  // it by -scaleOrigin - ( 0, 0, 30 ) in the entity's frame.
+  // QuakeSpasm R_RotateForEntity( ..., e->scale ) scales by the entity's
+  // scale after the rotation, so the eyes offset below scales with it.
+  const entscale = t.scale[row];
+  if (
+    gl_doubleeyes.value !== 0 &&
+    (t.flags[row] & INSTANCE_DOUBLESIZE) !== 0
+  ) {
+    const scaleOrigin = data.mdl !== null ?
+      data.mdl.scaleOrigin :
+      SKEL_SCALE_ORIGIN;
+    mesh.scale.setScalar(2 * entscale);
+    _eyesOffset.set(
+      -scaleOrigin[0],
+      -scaleOrigin[1],
+      -scaleOrigin[2] - (22 + 8),
+    ).multiplyScalar(entscale).applyQuaternion(mesh.quaternion);
+    mesh.position.add(_eyesOffset);
+  } else if ((t.flags[row] & INSTANCE_GUN) !== 0) {
+    // Ironwail scales the model's y and z, and scale_origin's,
+    // by fovscale. The template holds scale * v + scaleOrigin,
+    // so scaling the mesh's local y and z does both.
+    const fovscale = rGunFovScale();
+    mesh.scale.set(entscale, fovscale * entscale, fovscale * entscale);
+    rGunOffset(
+      mesh.position,
+      data.mdl !== null ? data.mdl.scale : SKEL_SCALE,
+      fovscale,
+    );
+  } else {
+    mesh.scale.setScalar(entscale);
   }
 
   // Reset render overrides (viewmodel sets these)
@@ -624,27 +598,22 @@ const _shadowRX = new THREE.Matrix4();
 // transform as the model does, and its light spot and shade vector place it.
 /** @see QuakeSpasm Quake/r_alias.c GL_DrawAliasShadow */
 export function glDrawAliasShadow(
-  entity: RenderEntity,
-  paliashdr: RenderAliasHeader | null,
   t: InstanceTable,
   row: number,
 ): QuakeObject3D<THREE.Mesh> | null {
-  if (
-    paliashdr == null || (paliashdr.posedata == null && paliashdr.md5 == null)
-  ) return null;
-
+  const handle = t.mesh[row];
   const pose1 = t.pose1[row];
   const pose2 = t.pose2[row];
   const o3 = row * 3;
-  const template = glDrawAliasFrame(paliashdr, pose2);
+  const template = glDrawAliasFrame(handle, pose2);
   if (template == null) return null;
   const template1 = pose1 === pose2 ?
     template :
-    glDrawAliasFrame(paliashdr, pose1);
+    glDrawAliasFrame(handle, pose1);
   if (template1 == null) return null;
   const cache = drawCache(t.key[row]);
 
-  const lheight = entity.origin[2] - t.shadowSpot[o3 + 2];
+  const lheight = t.originZ[row] - t.shadowSpot[o3 + 2];
   const height = -lheight + 1.0;
 
   // Get or create shadow geometry for this entity
@@ -721,7 +690,7 @@ export function glDrawAliasShadow(
     shadowMesh.setRotationFromMatrix(_shadowMat);
   }
   // QuakeSpasm GL_DrawAliasShadow: R_RotateForEntity( ..., e->scale )
-  shadowMesh.scale.setScalar(entScaleDecode(entity.scale));
+  shadowMesh.scale.setScalar(t.scale[row]);
 
   return shadowMesh;
 }

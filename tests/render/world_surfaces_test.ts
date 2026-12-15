@@ -1475,6 +1475,41 @@ Deno.test("a brush entity is posed with its scale", () => {
   }
 });
 
+Deno.test("rDrawBrushModel poses the group by the row", () => {
+  const entity = {
+    origin: new Float32Array([1, 2, 3]),
+    angles: new Float32Array([0, 90, 0]),
+    frame: 0,
+    alpha: ENTALPHA_DEFAULT,
+    scale: ENTSCALE_DEFAULT,
+    model: { firstmodelsurface: 0, nummodelsurfaces: 0, surfaces: [] },
+  };
+  const oldScene = rState.scene;
+  try {
+    rState.scene = new THREE.Scene();
+    const cache = brushCache(entity);
+    loadBrushModels();
+    drawBrush(entity, cache);
+    const group = cache.brushGroup;
+    assertEqual(group.position.toArray().join(), "1,2,3", "origin");
+    group.updateMatrix();
+    const x = new THREE.Vector3(1, 0, 0).transformDirection(group.matrix);
+    assertNear(x.y, 1, 1e-6, "a yaw of 90 turns x to y");
+
+    entity.angles.set([30, 0, 20]);
+    drawBrush(entity, cache);
+    group.updateMatrix();
+    x.set(1, 0, 0).transformDirection(group.matrix);
+    assertNear(x.z, -0.5, 1e-6, "a brush's pitch turns x down");
+    const y = new THREE.Vector3(0, 1, 0).transformDirection(group.matrix);
+    const deg = Math.PI / 180;
+    assertNear(y.z, Math.cos(30 * deg) * Math.sin(20 * deg), 1e-6, "roll");
+  } finally {
+    gl_rsurf.glBuildLightmaps(); // drops the brush groups
+    rState.scene = oldScene;
+  }
+});
+
 Deno.test("an inline model's entities share its loadWorld geometry, freed only at clearWorld", async () => {
   const brushMeshes = await import("../../src/render/brush_meshes.ts");
   const texture = {

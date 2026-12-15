@@ -9,6 +9,7 @@ import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
+  INSTANCE_DOUBLESIZE,
   INSTANCE_GUN,
   INSTANCE_HOLEY,
   INSTANCE_MIRROR_ONLY,
@@ -176,7 +177,7 @@ function withCvars(values: [any, number][], fn: () => void): void {
     values.forEach(([c], i) => c.value = old[i]);
     r_enhancedmodels.value = oldEnhanced;
     gl_flashblend.value = oldFlashblend;
-    instancesNewMap();
+    instancesNewMap(newInstanceTable(1));
   }
 }
 
@@ -337,6 +338,79 @@ Deno.test("an alias row's skin is its colormap's player skin handle, -1 for the 
     } finally {
       playerSkinsBind(null);
     }
+  }));
+
+Deno.test("an alias row's model skin cycles its group with the time, with its first frame beside it", () =>
+  withCvars([[r_drawentities, 1], [r_shadows, 0]], () => {
+    const hdr = aliasHeader();
+    hdr.glTextureNum = [[20, 21, 22, 23], [30, 31, -1, 33]];
+    const list = [0, 1, 7].map((skinnum) => {
+      const e = ent(aliasModel(hdr));
+      e.skinnum = skinnum;
+      return e;
+    });
+    const t = newInstanceTable(4);
+    const skins = (time: number) => {
+      instancesFillEntities(t, frame(list, { time }));
+      return [...t.modelSkin.subarray(0, 3)];
+    };
+    assertEquals(skins(10.05), [20, 30, 20], "skin 7 isn't there: skin 0");
+    assertEquals(skins(10.15), [21, 31, 21]);
+    assertEquals(skins(10.25), [22, -1, 22], "a frame with no texture");
+    assertEquals(skins(10.35), [23, 33, 23]);
+    assertEquals([...t.modelSkinFirst.subarray(0, 3)], [20, 30, 20]);
+
+    // rows 0 and 1 written again, for a header with no skins and a brush
+    const brush = ent(brushModel(0, 1));
+    instancesFillEntities(t, frame([ent(aliasModel()), brush]));
+    assertEquals([...t.modelSkin.subarray(0, 2)], [-1, -1], "none");
+    assertEquals([...t.modelSkinFirst.subarray(0, 2)], [-1, -1], "none");
+  }));
+
+Deno.test("an alias row holds a CSQC program's skin image and pose, until the row is written again", () =>
+  withCvars([[r_drawentities, 1], [r_shadows, 0]], () => {
+    const t = newInstanceTable(4);
+    const posed = ent(aliasModel());
+    const bones = new Float32Array(12);
+    posed.customSkin = { image: "skins/a.tga" } as any;
+    posed.skelBones = bones;
+    instancesFillEntities(t, frame([posed, ent(aliasModel())]));
+    assertEquals(t.skinImage.slice(0, 2), ["skins/a.tga", ""]);
+    assertEquals(t.bones[0] === bones, true, "the pose itself, not a copy");
+    assertEquals(t.bones[1], null, "no pose");
+
+    instancesFillEntities(t, frame([ent(brushModel(0, 1))]));
+    assertEquals([t.skinImage[0], t.bones[0]], ["", null], "a brush's row");
+
+    // a row past the next fill's count keeps its pose until the new map
+    instancesFillEntities(t, frame([posed]));
+    instancesFillEntities(t, frame([]));
+    instancesNewMap(t);
+    assertEquals(t.bones[0], null, "let go");
+  }));
+
+Deno.test("an alias row has the entity's own height beside the slid origin", () =>
+  withCvars([[r_drawentities, 1], [r_lerpmove, 1], [r_shadows, 0]], () => {
+    const t = newInstanceTable(2);
+    const e = ent(aliasModel(), [0, 0, 0]);
+    e.lerpflags |= LERP_MOVESTEP;
+    instancesFillEntities(t, frame([e]));
+    e.origin[2] = 10;
+    instancesFillEntities(t, frame([e])); // the step starts
+    instancesFillEntities(t, frame([e], { time: 10.05 }));
+    assertEqual(t.origin[2] < 10, true, "sliding up");
+    assertEqual(t.originZ[0], 10, "the step's end");
+    instancesFillEntities(t, frame([ent(brushModel(0, 1), [0, 0, 9])]));
+    assertEqual(t.originZ[0], 0, "an alias row's only");
+  }));
+
+Deno.test("the eyes' rows have the double size flag", () =>
+  withCvars([[r_drawentities, 1]], () => {
+    const t = newInstanceTable(2);
+    const eyes = ent(aliasModel());
+    eyes.model!.doublesize = true;
+    instancesFillEntities(t, frame([eyes, ent(aliasModel())]));
+    assertEquals([...t.flags], [INSTANCE_DOUBLESIZE, 0]);
   }));
 
 Deno.test("r_lerpmodels blends from the last pose; 0 writes blend 1", () =>
@@ -590,7 +664,7 @@ Deno.test("a mod_ext_invalid model with a stale alias header draws no viewmodel 
 
 Deno.test("render keys are dense from 1, stable, and start again at a new map", () =>
   withCvars([[r_drawentities, 1]], () => {
-    instancesNewMap();
+    instancesNewMap(newInstanceTable(1));
     const t = newInstanceTable(8);
     const a = ent(aliasModel());
     const b = ent(brushModel(0, 1));
@@ -604,7 +678,7 @@ Deno.test("render keys are dense from 1, stable, and start again at a new map", 
     assertEquals(instanceOwners(), [a, b, s], "owners in key order");
 
     // a static entity keeps its identity across maps, but not its key
-    instancesNewMap();
+    instancesNewMap(newInstanceTable(1));
     assertEqual(a.renderKey, 0, "zeroed");
     assertEqual(instanceOwners().length, 0, "no owners");
     assertEqual(instanceEntity(0), null, "the rows' entities let go");

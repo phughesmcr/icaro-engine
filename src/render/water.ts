@@ -11,11 +11,7 @@
 // entities' liquids (rBuildBrushLiquids, rUpdateBrushLiquids).
 
 import * as THREE from "three";
-import {
-  type BrushLiquid,
-  glRegisterCullMaterial,
-  type RenderEntity,
-} from "./definitions.ts";
+import { type BrushLiquid, glRegisterCullMaterial } from "./definitions.ts";
 import { rMergeBatchDraws } from "./world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
@@ -220,11 +216,12 @@ export function rBuildBrushLiquids(
 /**
  * Each draw of a brush entity: the turbulence clock and each liquid's material
  * for its opacity and r_litwater (the front-end has brought its lightmap
- * texels up to date). The entity's own alpha replaces the liquid's
- * (QuakeSpasm GL_WaterAlphaForEntitySurface).
+ * texels up to date). `frame` and `alpha` are the row's: the entity's own
+ * alpha replaces the liquid's (QuakeSpasm GL_WaterAlphaForEntitySurface).
  */
 export function rUpdateBrushLiquids(
-  e: RenderEntity,
+  frame: number,
+  alpha: number,
   liquids: readonly BrushLiquid[] | null,
 ): void {
   if (liquids === null) return;
@@ -235,11 +232,9 @@ export function rUpdateBrushLiquids(
     const liquid = liquids[i];
     const m = liquid.material;
     const material = _getBrushWaterMaterial(
-      e.frame !== 0 ? materials.alternate[m] : materials.texture[m],
+      frame !== 0 ? materials.alternate[m] : materials.texture[m],
       view.litWater ? liquid.lmNum : -1,
-      e.alpha === ENTALPHA_DEFAULT ?
-        materials.alpha[m] :
-        entAlphaDecode(e.alpha),
+      alpha === ENTALPHA_DEFAULT ? materials.alpha[m] : entAlphaDecode(alpha),
     );
     if (liquid.mesh.material !== material) liquid.mesh.material = material;
   }

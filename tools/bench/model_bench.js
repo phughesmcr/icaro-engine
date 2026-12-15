@@ -27,7 +27,7 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
-const { md5SkinPose } = await import("../../src/render/frontend/md5_mesh.ts");
+const { md5SkinPose } = await import("../../src/render/shared/skel_pose.ts");
 const { rMesh } = await import("../../src/render/mesh_handles.ts");
 // Renderer.init registers the model uploader (docs/design/engine-interfaces.md 2.2)
 const { glModelUploader } = await import(
