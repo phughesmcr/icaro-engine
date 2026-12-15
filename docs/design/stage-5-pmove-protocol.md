@@ -746,8 +746,8 @@ is [below](#depends-on-stage-4).
    decision 2: the walk arm, `pmNQMove` and `pmPointContents` are gone,
    and `playerMove` sends a `WALK` player to pmove's arm even with
    `nqphysics` set. The `oldorigin` field of `PlayerMove` and the client's
-   `PlayerState`, read only by the walk arm's `svCheckStuck`, is unread
-   now; dropping it touches `prediction.ts` and `csqc/input.ts`.
+   `PlayerState`, read only by the walk arm's `svCheckStuck`, went in a PR of
+   its own (the edict's `.oldorigin`, which the server writes, stays).
 7. **Overrides** (behaviour): SSQC `input_*`, builtin #347,
    `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start
    predicting. Tests, in `player_test.ts` and

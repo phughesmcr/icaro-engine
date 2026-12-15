@@ -400,13 +400,11 @@ function pfRunstandardplayerphysics(): void {
   // the step finds the ladder itself; the server's #347 doesn't read it in
   from.onladder = false;
   from.entangles.fill(0);
-  from.oldorigin.fill(0);
   from.nqvalid = false;
   from.movedir.fill(0);
   from.teleporttime = 0;
   from.punchangle.fill(0);
   from.movertime = 0;
-  vectorCopy(from.origin, from.oldorigin);
 
   const c = _cmd;
   const f = qcvm.prGlobalsFloat;

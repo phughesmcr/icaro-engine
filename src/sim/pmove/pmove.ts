@@ -312,7 +312,6 @@ export interface PlayerMove {
   watertype: number;
   onladder: boolean;
   entangles: Float32Array;
-  oldorigin: Float32Array;
   nqvalid: boolean;
   movedir: Float32Array;
   teleporttime: number;
@@ -358,8 +357,7 @@ export function createPlayerMove(): PlayerMove {
     watertype: CONTENTS_EMPTY,
     onladder: false, // as waterlevel, of which it is part
     entangles: new Float32Array(3), // ent->v.angles from the last svClientThink
-    oldorigin: new Float32Array(3), // unread: svCheckStuck's, which only the NQ walk arm ran
-    nqvalid: false, // entangles and oldorigin come from a predicted step
+    nqvalid: false, // entangles come from a predicted step
     movedir: new Float32Array(3), // ent->v.movedir, set by QC checkWaterJump
     teleporttime: 0, // seconds left of ent->v.teleport_time (teleport back-move lock)
     punchangle: new Float32Array(3), // ent->v.punchangle
