@@ -20,6 +20,7 @@ import {
   type SoftEmuLutMaterial,
 } from "./materials.ts";
 import { rBound } from "./bound.ts";
+import { threeTables } from "./scene_tables.ts";
 
 /** Ironwail r_softemu (gl_texmgr.c): 0 to 3, see above. Archived. */
 export const r_softemu = {
@@ -207,8 +208,9 @@ export function rSoftEmuLookupTable(
   softemu: number,
 ): THREE.Texture {
   const cl = rBound.rWorld;
-  const inMapWithoutLit = rBound.rFrame !== null &&
-    rBound.rFrame.signon === true &&
+  // signon: the front-end writes it at the end of each frame too, which runs
+  // on frames with no view
+  const inMapWithoutLit = threeTables.view.signon === true &&
     cl !== null && cl.worldmodel !== null &&
     cl.worldmodel.litfile !== true;
   const metric = rSoftEmuMetric(

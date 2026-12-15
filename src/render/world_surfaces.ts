@@ -32,6 +32,7 @@ import {
 } from "./frontend/world_vis.ts";
 import { rSceneSizeWorld } from "./scene_tables.ts";
 import { threeScene } from "./three_scene.ts";
+import { viewRecordClock } from "./frontend/view_record.ts";
 import {
   type MLeaf,
   type MNode,
@@ -671,6 +672,11 @@ export function glBuildLightmaps(): void {
     // the world's rows, then the external brush models' (an ammo box)
     const externals = worldDescExternals(clRef.modelPrecache ?? [], worldmodel);
     const desc = worldDescBuild(worldmodel, externals);
+    // the load's clock, which no view has written: loadWorld picks the
+    // materials' first frames and the batches' textures at it
+    if (rBound.rFrame !== null) {
+      viewRecordClock(threeScene.tables.view, rBound.rFrame);
+    }
     threeScene.resources.loadWorld(desc);
     // loadWorld sized the changes for the pages: mark them from now on
     rLightmapChangesLoad(threeScene.tables.lightmaps);

@@ -42,7 +42,9 @@ const { frustum } = await import("../../src/render/frontend/view_frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../src/sim/limits.ts"
 );
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_FillView } = await import(
+  "../support/render_bind.ts"
+);
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -97,6 +99,7 @@ Deno.test("cached world materials advance animated textures", () => {
 
   try {
     cl.time = 0.11;
+    TR_FillView();
     assertEqual(
       gl_surf_anim.rTextureAnimation(primary0, 0),
       primary1,
@@ -140,6 +143,7 @@ Deno.test("cached world materials advance animated textures", () => {
     assertEqual(material.needsUpdate, false, "unchanged shader state");
 
     cl.time = 0.01;
+    TR_FillView();
     assertEqual(
       gl_surf_anim.rUpdateAnimatedMaterial(material, primary0, 0),
       true,
@@ -922,6 +926,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
       numtextures: 0,
       textures: [],
     };
+    TR_FillView(); // the record's clock, from realtime
     gl_rsurf.rDrawWorld();
     assertEqual(
       gl_materials.glGetWaterWarpTime(),
@@ -1902,4 +1907,26 @@ Deno.test("an animated world batch of its own takes the view's material frame", 
       "each batch shows the table's frame",
     );
   });
+});
+
+Deno.test("a map's materials load at the client's clock, not the last view's", async () => {
+  const view = gl_scene_tables.threeTables.view;
+  const oldTime = cl.time;
+  const oldView = view.time;
+  try {
+    cl.time = 0.45; // frame +2 of three, two tenths each
+    view.time = 0; // the last view's: frame +0
+    await withAnimatedWorld("maps/__anim_load.bsp", [
+      { name: "+0slip", flags: 0 },
+      { name: "+1slip", flags: 0 },
+      { name: "+2slip", flags: 0 },
+    ], (base, frames) => {
+      assertEqual(view.time, 0.45, "the load wrote the record's clock");
+      const third = base.animNext.animNext;
+      assertEqual(frames[0], third.glTexture, "the load's frame is +2");
+    });
+  } finally {
+    cl.time = oldTime;
+    view.time = oldView;
+  }
 });

@@ -27,15 +27,21 @@ import { glGetSkyFog } from "../../../src/render/materials.ts";
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 const { rSetupFog } = await import("../../../src/render/scene_passes.ts");
+const { newViewRecord, viewRecordFog } = await import(
+  "../../../src/render/frontend/view_record.ts"
+);
+const view = newViewRecord();
 
 // fogInit binds the client's clock; the fades here run against cl.time.
 fogSetClock(cl);
 
 // Ironwail Fog_SetupFrame, split by the Renderer port: the client fills the
-// frame's fog, the renderer applies it.
+// frame's fog, the front-end copies it into the view record, the renderer
+// applies it.
 function setupFrame(scene) {
   fogFillFrame();
-  rSetupFog(scene, clFog);
+  viewRecordFog(view, clFog);
+  rSetupFog(scene, view);
 }
 
 function worldspawn(keys) {

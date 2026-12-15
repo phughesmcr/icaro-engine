@@ -11,6 +11,7 @@ const postprocess = await import("../../src/render/post_process.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { r_waterwarp } = await import("../../src/render/frontend/refdef.ts");
 const { rBound } = await import("../../src/render/bound.ts");
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const { gl_polyblend } = await import("../../src/render/definitions.ts");
 const { vidState } = await import("../../src/platform/vid_state.ts");
@@ -65,6 +66,8 @@ function warpFrame(overrides, run) {
   const oldFrame = rBound.rFrame;
   const oldLeaf = rState.rViewLeaf;
   const oldWarp = r_waterwarp.value;
+  const view = threeTables.view;
+  const oldView = [view.gamma, view.contrast, view.forceunderwater];
   try {
     vidState.renderer = fake;
     r_waterwarp.value = 1;
@@ -76,6 +79,10 @@ function warpFrame(overrides, run) {
       forceunderwater: false,
       ...overrides,
     };
+    // the view record, as renderView fills it from the frame
+    view.gamma = rBound.rFrame.v_gamma;
+    view.contrast = rBound.rFrame.v_contrast;
+    view.forceunderwater = rBound.rFrame.forceunderwater;
     postprocess.rPostprocessBeginView(fake, true, 64, 32);
     postprocess.rPostprocessEndView(fake);
     targets.length = 0;
@@ -87,6 +94,7 @@ function warpFrame(overrides, run) {
     rBound.rFrame = oldFrame;
     rState.rViewLeaf = oldLeaf;
     r_waterwarp.value = oldWarp;
+    [view.gamma, view.contrast, view.forceunderwater] = oldView;
   }
 }
 

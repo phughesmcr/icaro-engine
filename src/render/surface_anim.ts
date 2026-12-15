@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { glUpdateWorldMaterialTextures } from "./materials.ts";
-import { rBound } from "./bound.ts";
+import { threeTables } from "./scene_tables.ts";
 import type { Texture } from "../sim/model/types.ts";
 import type { QuakeTexture } from "./definitions.ts";
 import { rTexture } from "./texture_handles.ts";
@@ -24,14 +24,15 @@ import {
  * have it.
  */
 export function rWarpTime(): number {
-  return rBound.rFrame !== null ? rBound.rFrame.time : 0;
+  return threeTables.view.time;
 }
 
 /**
- * The frame clock the per-surface readers share: [0] cl.time, [1] realtime.
- * The RenderFrame clock getters return doubles, so every read allocated a heap
- * number (about 15 KB a frame on lqdm4); rDrawWorld, rDrawBrushModel and
- * rDrawWaterSurfaces read it once each through rReadFrameClock, and
+ * The frame clock the per-surface readers share: [0] cl.time, [1] realtime,
+ * from the view record (Scene.tables.view, which the front-end fills before
+ * each view and at map load). rDrawWorld, rDrawBrushModel and
+ * rDrawWaterSurfaces read it once each through rReadFrameClock (the client's
+ * clock getters, which the record replaced, allocated on every read), and
  * rTextureAnimationFrame and rDrawTurbSurface read this scratch. A typed
  * array element read does not allocate; a module `let` double would.
  */
@@ -39,14 +40,9 @@ export const rClock = new Float64Array(2);
 
 /** Reads the frame clock into rClock: once per frame entry, never per surface. */
 export function rReadFrameClock(): void {
-  const frame = rBound.rFrame;
-  if (frame !== null) {
-    rClock[0] = frame.time;
-    rClock[1] = frame.realtime;
-  } else {
-    rClock[0] = 0;
-    rClock[1] = 0;
-  }
+  const view = threeTables.view;
+  rClock[0] = view.time;
+  rClock[1] = view.waterTime;
 }
 
 export function rWaterWarpTime(time: number): number {

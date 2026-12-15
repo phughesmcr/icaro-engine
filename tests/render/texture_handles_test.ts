@@ -40,7 +40,9 @@ const sky = await import("../../src/render/sky_chain.ts");
 const { modelState } = await import("../../src/sim/model/model_state.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { Texture } = await import("../../src/sim/model/types.ts");
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_FillView } = await import(
+  "../support/render_bind.ts"
+);
 const { rDrawBrushModel } = await import("../../src/render/brush_draw.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
@@ -274,13 +276,15 @@ Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
     }
     const e = new Entity();
     e.model = mod;
-    cl.time = 0; // frame +0 (rReadFrameClock reads the client's time)
+    cl.time = 0; // frame +0 (rReadFrameClock reads the view record's time)
+    TR_FillView();
     rDrawBrushModel(e, brushCache(e));
     const maps = brushMaps(e);
     assertNotEquals(maps.length, 0, "surfaces drawn");
     for (const map of maps) assertEquals(map, first, "frame +0");
 
     cl.time = 0.2; // frame +1 (two tenths a frame), swapped in place
+    TR_FillView();
     rDrawBrushModel(e, brushCache(e));
     for (const map of brushMaps(e)) {
       assertEquals(map, skin, "frame +1, handle 0");
