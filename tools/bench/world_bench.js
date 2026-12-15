@@ -48,6 +48,9 @@ const { rSceneSizeWorld } = await import(
   "../../src/render/scene_tables.ts"
 );
 const { threeScene } = await import("../../src/render/three_scene.ts");
+const { worldDescBuild } = await import(
+  "../../src/render/frontend/world_desc.ts"
+);
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
 const { rBindScene } = await import("../../src/render/bound.ts");
@@ -122,7 +125,7 @@ for (const map of MAPS) {
   // The world's liquids as rBuildWaterBatches groups them: one draw call a
   // group with a surface in the PVS
   const waterBatches = [
-    ...gl_water.rCollectWaterBatchGroups(world, surfaceToLeaves).values(),
+    ...gl_water.rCollectWaterBatchGroups(world, worldDescBuild(world)).values(),
   ];
 
   // open frustum so the walk is not cut by the (unset) view planes
@@ -154,7 +157,7 @@ for (const map of MAPS) {
       views++;
       for (const group of waterBatches) {
         const hit = group.surfaceData.some((d) =>
-          d.leaves.some((l) => l.visframe === rState.rVisFrameCount)
+          threeScene.tables.world.surfaceVisible[d.surface] !== 0
         );
         if (hit) waterBatched++;
       }
