@@ -24,7 +24,7 @@ import { aliasMakeDisplayLists } from "./frontend/alias_mesh.ts";
 import {
   glLoadSkelModel as glLoadSkelModelMd5,
   modLoadMD5MeshModel as modLoadMD5MeshModelMd5,
-} from "./model/md5_mesh.ts";
+} from "./frontend/md5_mesh.ts";
 import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
 import { conPrintf } from "../console/print.ts";
 import {

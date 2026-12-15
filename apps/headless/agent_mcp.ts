@@ -124,14 +124,13 @@ export type AgentMcpContent = {
   base: Base | null; // null: the repository's data (src/platform/deno/game_data.ts)
   argv: string[]; // the engine's game flags: -hipnotic, -game <dir>...
   gamedirs: string[]; // -gamedir names: <data>/<name>
-  serverWorker?: boolean; // -serverworker: the server in a Worker
 };
 
 const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
 export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
   AGENT_MCP_BASES.join("|")
-}] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]... [-serverworker]`;
+}] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
 
 /**
  * Parses the server's command line. Throws on anything it doesn't know.
@@ -170,8 +169,6 @@ export async function agent_mcp_parse_args(
       }
       if (content.base !== null) throw new Error("-base is given twice");
       content.base = base;
-    } else if (arg === "-serverworker") {
-      content.serverWorker = true;
     } else if (arg === "-game" || arg === "-gamedir") {
       const name = args[++i];
       if (name === undefined || comGameDirIsValid(name) === false) {
@@ -448,13 +445,11 @@ export function agent_mcp_engine(): Promise<Engine> {
     await headless.headlessInit(contentGame, {
       ...agent_mcp_headless_options(chosen),
       menuPorts: joinMenuPorts,
-      ...(chosen.serverWorker === true && {
-        serverWorker: true,
-        serverWorkerEntry: new URL(
-          "./agent/server_worker_entry.ts",
-          import.meta.url,
-        ),
-      }),
+      serverWorker: true,
+      serverWorkerEntry: new URL(
+        "./agent/server_worker_entry.ts",
+        import.meta.url,
+      ),
     });
     const e: Engine = {
       agent: await import("./agent/api.ts"),

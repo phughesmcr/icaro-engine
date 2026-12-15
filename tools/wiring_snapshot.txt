@@ -147,7 +147,6 @@ clientHostCalls.hostError: host/abort#hostError
 clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
-clientHostCalls.serverInThread: inline cd1e943c
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -446,7 +445,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -716,7 +714,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -986,7 +983,6 @@ clientHostCalls.hostError: host/abort#hostError
 clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
-clientHostCalls.serverInThread: inline cd1e943c
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1256,7 +1252,6 @@ clientHostCalls.hostError: host/abort#hostError
 clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
-clientHostCalls.serverInThread: inline cd1e943c
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1526,7 +1521,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -1792,7 +1786,6 @@ clientHostCalls.hostError: default
 clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
-clientHostCalls.serverInThread: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default

@@ -49,7 +49,15 @@ const { SU_PUNCH1 } = await import("../../../src/games/shared/protocol.ts");
 
 const { cl, cls } = client;
 
-const { sv } = await import("../../../src/server/state.ts");
+const { setLocalServer } = await import("../../../src/host/local_server.ts");
+const SINGLE_PLAYER = {
+  active: true,
+  name: "test",
+  maxClients: 1,
+  maxClientsLimit: 16,
+  spawnCount: 1,
+  activeClients: 1,
+};
 
 const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
 
@@ -79,15 +87,14 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
   const cycle = cvarFindVar("cl_bobcycle");
   const saved = {
     cycle: cycle.string,
-    active: sv.active,
     demo: cls.demoplayback,
     time: cl.time,
     velocity: Float32Array.from(cl.velocity),
   };
 
   try {
-    // V_UsePrediction() is false with a local server: the WinQuake path
-    sv.active = true;
+    // V_UsePrediction() is false in single player: the WinQuake path
+    setLocalServer(SINGLE_PLAYER);
     cl.time = 1.25;
     cl.velocity[0] = 320;
     cl.velocity[1] = 0;
@@ -104,7 +111,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     assertEqual(view.vCalcBob(), 0, "bob with cl_bobcycle 0");
   } finally {
     cvarSet("cl_bobcycle", saved.cycle);
-    sv.active = saved.active;
+    setLocalServer(null);
     cls.demoplayback = saved.demo;
     cl.time = saved.time;
     cl.velocity.set(saved.velocity);
@@ -231,7 +238,6 @@ Deno.test("stair smoothing is skipped in noclip", () => {
   const ent = client.clEntities[1];
   const pplayer = clGetPredictedPlayer(0);
   const saved = {
-    active: sv.active,
     viewentity: cl.viewentity,
     onground: cl.onground,
     time: cl.time,
@@ -270,7 +276,7 @@ Deno.test("stair smoothing is skipped in noclip", () => {
   };
 
   try {
-    sv.active = true; // the WinQuake path: cl.onground and the entity origin
+    setLocalServer(SINGLE_PLAYER); // the WinQuake path: cl.onground and the entity origin
     cl.viewentity = 1;
     cl.viewheight = 22;
     cl.time = 2;
@@ -283,7 +289,7 @@ Deno.test("stair smoothing is skipped in noclip", () => {
     assertNear(stepLag(), 0, 1, "noclip view lag");
   } finally {
     setNoclip(saved.flags);
-    sv.active = saved.active;
+    setLocalServer(null);
     cl.viewentity = saved.viewentity;
     cl.onground = saved.onground;
     cl.time = saved.time;
@@ -305,7 +311,6 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
 
   const ent = client.clEntities[1];
   const saved = {
-    active: sv.active,
     viewentity: cl.viewentity,
     onground: cl.onground,
     time: cl.time,
@@ -323,7 +328,7 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
   };
 
   try {
-    sv.active = true;
+    setLocalServer(SINGLE_PLAYER);
     cl.viewentity = 1;
     cl.viewheight = 22;
     cl.onground = false;
@@ -339,7 +344,7 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
   } finally {
     cvarSet("r_viewmodel_quake", "1");
     scr_viewsize.value = saved.viewsize;
-    sv.active = saved.active;
+    setLocalServer(null);
     cl.viewentity = saved.viewentity;
     cl.onground = saved.onground;
     cl.time = saved.time;

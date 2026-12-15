@@ -51,7 +51,6 @@ export type DevOpenOptions = {
   base?: string; // "id1", "rerelease", "librequake" (default) or "icaro"
   game?: string | string[]; // game directories, as -game
   args?: string[]; // further engine arguments (comArgv); headless only
-  serverWorker?: boolean; // the server in a Worker (default true)
   // browser only:
   renderer?: "webgpu" | "webgl"; // default: the engine's choice
   size?: [number, number]; // viewport, default [1280, 720]

@@ -1,19 +1,14 @@
 // Where the base's QuakeC (content/base/qc/client.qc) puts players in a game with more
 // than one: spawn selection and the telefrag. A file of its own because the
-// host needs 16 client slots (play_test.js plays alone). The loopback
-// client is player 0; the others are guests with no connection, spawned as
-// hostSpawnF does and moved by svClientThink and svPhysics, so no host
-// frame runs while they are in. hostInit runs once per process, so the tests
-// run in order.
+// server needs 16 client slots (play_test.js plays alone). A server realm:
+// the players are guests with no connection, spawned as hostSpawnF does and
+// moved by svClientThink and svPhysics, so no server frame runs. The realm
+// boots once per process, so the tests run in order.
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
-import { rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { serverRealm, spawnMap } from "../../../tests/support/server_realm.ts";
 import { fileURLToPath } from "node:url";
-import { headlessInit, headlessMap } from "../../../apps/headless/host.ts";
-import { contentGame } from "../../../src/games/client_registry.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
-import { conSetAgentHook } from "../../../src/console/console.ts";
 import { prEdictToProg, prGetString } from "../../../src/vm/progs.ts";
 import { edNewString } from "../../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
@@ -22,45 +17,25 @@ import { Client, sv, svs, svUser } from "../../../src/server/state.ts";
 import { svLinkEdict } from "../../../src/sim/world.ts";
 import { svPhysics } from "../../../src/server/physics.ts";
 import { svClientThink } from "../../../src/server/player.ts";
-import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const MAX_PLAYERS = 16;
 
+// the realm mounts the base pak built from these
 const sources = Base_ReadSources(BASE_DIR);
-const dir = Deno.makeTempDirSync({ prefix: "icaro-base-spawn-" });
-globalThis.addEventListener("unload", () => {
-  rmSync(dir, { recursive: true, force: true });
-});
-const pakPath = join(dir, "pak0.pak");
-writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
 const start = Map_Describe(sources, BASE_MAP_NAMES[0]);
 
-const lines = [];
-const realLog = console.log;
-const quiet = globalThis.__ICARO_QUIET_LOGS;
-globalThis.__ICARO_QUIET_LOGS = true;
-console.log = (...args) => lines.push(args.join(" "));
-conSetAgentHook((txt) => lines.push(txt));
-try {
-  await headlessInit(contentGame, {
-    pak: pakPath,
-    argv: ["-listen", `${MAX_PLAYERS}`],
-    menuPorts: null,
-  });
-} finally {
-  console.log = realLog;
-  globalThis.__ICARO_QUIET_LOGS = quiet;
-}
+await serverRealm({ argv: ["-listen", `${MAX_PLAYERS}`] });
 
 /** Loads a map with player 0 alone in it */
-async function load(map, coop) {
-  for (let i = 1; i < svs.maxclients; i++) svs.clients[i].active = false;
+function load(map, coop) {
+  for (let i = 0; i < svs.maxclients; i++) svs.clients[i].active = false;
   cvarSetValue("coop", coop);
   cvarSetValue("deathmatch", coop === 1 ? 0 : 1);
-  await headlessMap(map);
+  spawnMap(map);
+  join_guest(0);
 }
 
 function player(i) {
@@ -161,8 +136,8 @@ function assert_all_walk(who) {
   });
 }
 
-Deno.test("base spawn: in coop a second player joins beside the first, and both walk", async () => {
-  await load("start", 1);
+Deno.test("base spawn: in coop a second player joins beside the first, and both walk", () => {
+  load("start", 1);
   assert(at(0, start.start.origin), "the first player is at the start");
   join_guest(1);
   frames(5);
@@ -172,8 +147,8 @@ Deno.test("base spawn: in coop a second player joins beside the first, and both 
 });
 
 for (const map of ["start", "next"]) {
-  Deno.test(`base spawn: a full deathmatch of ${map} has every player apart and able to walk`, async () => {
-    await load(map, 0);
+  Deno.test(`base spawn: a full deathmatch of ${map} has every player apart and able to walk`, () => {
+    load(map, 0);
     for (let i = 1; i < MAX_PLAYERS; i++) {
       join_guest(i);
       frames(2);
@@ -187,8 +162,8 @@ for (const map of ["start", "next"]) {
   });
 }
 
-Deno.test("base spawn: kill respawns a player clear of the others", async () => {
-  await load("start", 0);
+Deno.test("base spawn: kill respawns a player clear of the others", () => {
+  load("start", 0);
   join_guest(1);
   join_guest(2);
   frames(2);
@@ -199,8 +174,8 @@ Deno.test("base spawn: kill respawns a player clear of the others", async () => 
   }
 });
 
-Deno.test("base spawn: with every spawn point taken, the player on the one used is moved to a clear one", async () => {
-  await load("start", 1);
+Deno.test("base spawn: with every spawn point taken, the player on the one used is moved to a clear one", () => {
+  load("start", 1);
   const spots = start.spawns;
   assertEqual(spots.length, MAX_PLAYERS - 1, "coop spots besides the start");
   // players on all but the first two spots, and one between those two, which
@@ -225,8 +200,8 @@ Deno.test("base spawn: with every spawn point taken, the player on the one used 
   assertEqual(overlaps(), "", "overlapping players");
 });
 
-Deno.test("base spawn: a player who left doesn't hold a spawn point", async () => {
-  await load("start", 1);
+Deno.test("base spawn: a player who left doesn't hold a spawn point", () => {
+  load("start", 1);
   join_guest(1);
   run_qc(1, qcvm.prGlobalStruct.ClientDisconnect);
   svs.clients[1].active = false;

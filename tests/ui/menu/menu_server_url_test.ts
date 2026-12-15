@@ -511,3 +511,38 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
     }
   });
 });
+
+// last: it leaves the menu on "This browser"
+Deno.test("hosting in this browser needs the page's local server", async () => {
+  await withGlobals(startGameGlobals(), async () => {
+    let registered = 0;
+    try {
+      initMenu();
+      TC_BindClient({
+        netCreateRoom: fakeCreateRoom,
+        netMultiplayerAvailable: () => true,
+        netLobbyServer: () => sys.sysLobbyURL(),
+        netCanHostInBrowser: () => true,
+        netHostRoom: () => {
+          registered++;
+          return new Promise(() => {});
+        },
+      });
+      // a lobby that only lists browser rooms moves the menu to them
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
+      createCalls[0].d.reject(new Error("This lobby can't start rooms."));
+      await settle();
+
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
+      await settle();
+      assertEqual(
+        menu_state_ns.menuState.mReturnReason,
+        "No local server to host with",
+      );
+      assertEqual(registered, 0, "no room without a server");
+    } finally {
+      keyState.keyDest = keyCodes.key_game;
+      menuReady = false; // the next initMenu binds its own services
+    }
+  });
+});

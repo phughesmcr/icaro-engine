@@ -27,6 +27,7 @@ import {
   hostPageAutosave,
   hostSpawnInWorker,
   scrBeginLoadingPlaque,
+  scrEndLoadingPlaque,
 } from "./local_view.ts";
 import { hostClientMapName } from "./console_info.ts";
 
@@ -64,6 +65,14 @@ export function hostMapF(ctx: CmdExecutionContext) {
   const bsp = name.indexOf(".bsp");
   if (bsp !== -1 && bsp + 4 === name.length) {
     name = name.substring(0, bsp);
+  }
+
+  // web-only: a client's local server is its Worker (a dedicated server
+  // spawns here)
+  if (hostDedicated() === false && localServerLink() === null) {
+    conPrintf("map: no local server (its Worker isn't running)\n");
+    scrEndLoadingPlaque(); // a menu began it
+    return;
   }
 
   const filename = "maps/" + name + ".bsp";

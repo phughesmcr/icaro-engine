@@ -314,7 +314,7 @@ Environment variables (comma-separated where plural):
 | `PERF_UNCAPPED`                                 | on                     | Device mode: `0` skips the `vid_vsync 0` pass       |
 | `PERF_SUSTAIN`                                  | off                    | Seconds of sustained combat, instead of the paths   |
 | `PERF_SUSTAIN_MAP`                              | `lqdm4`                | Its map (other content: the first of `PERF_MAPS`)   |
-| `PERF_SERVERS`                                  | none                   | `thread,worker`: compare the two (see below)        |
+| `PERF_SERVERS`                                  | none                   | `worker`: measure the server Worker (see below) |
 | `PERF_ROUNDS`                                   | `1`                    | Rounds of `PERF_SERVERS`                            |
 | `PERF_RTT_SAMPLES`                              | `30`                   | Jumps timed per run (round trip)                    |
 | `PERF_PACED`                                    | off                    | Desktop: `1` keeps vsync and the frame-rate limit   |
@@ -378,24 +378,24 @@ hard as the phone can (`engineFrameMs` is the time per engine frame); with
 An interrupted run can leave its tab open and its `adb` rules behind:
 `adb forward --remove-all` and `adb reverse --remove-all` clear them.
 
-### Server in thread against the Worker: `PERF_SERVERS`
+### The server Worker: `PERF_SERVERS`
 
 For stage 4 ([separate realms](../../docs/design/stage-4-separate-realms.md),
-"Latency and frame budget"): the single-player server on the page's thread
-(`?serverworker=0`) against the server in a Worker (`?serverworker=1`), on the
-spin and combat paths (`tools/browser/realms.js`).
+"Latency and frame budget"): extra passes on the spin and combat paths that
+measure the single-player server's Worker (`tools/browser/realms.js`). The
+comparison against a server on the page's thread
+([perf-realms](../../docs/perf/perf-realms-2026-12.md)) needs a checkout from
+before that server was removed.
 
 ```bash
-PERF_SERVERS=thread,worker PERF_ROUNDS=3 PERF_PROFILES=high-end PERF_PACED=1 \
+PERF_SERVERS=worker PERF_ROUNDS=3 PERF_PROFILES=high-end PERF_PACED=1 \
   PERF_PATHS=spin,combat PERF_MAPS=lq_e1m1,lqdm4 PERF_GPU=0 deno task perf
 ```
 
 ```bash
-PERF_DEVICE=android PERF_SERVERS=thread,worker PERF_ROUNDS=3 deno task perf
+PERF_DEVICE=android PERF_SERVERS=worker PERF_ROUNDS=3 deno task perf
 ```
 
-Each configuration runs once per server per round, in turn, and the order
-alternates between rounds (A B, B A, ...), so drift such as heat falls on both.
 `PERF_SERVERS=worker,worker` is an A/A run: the same server twice per round, to
 size the noise (`slot` tells the two apart). Each result gets `server`,
 `round` and `slot`, and these passes and fields:
@@ -435,9 +435,8 @@ noise".
 deno run -A tools/browser/perf_compare.js out/perf-a.json out/perf-b.json
 ```
 
-The CPU throttle of the `low-end` profile slows only the page's main thread.
-It throttles the server in thread but not in the Worker, so don't compare the
-two servers there.
+The CPU throttle of the `low-end` profile slows only the page's main thread,
+not the server Worker.
 
 **Heavy map:** `lqdm4`, picked from a survey of all 56 LibreQuake maps
 (`PERF_PROFILES=high-end PERF_RENDERERS=webgpu PERF_FRAMES=120`, every map in

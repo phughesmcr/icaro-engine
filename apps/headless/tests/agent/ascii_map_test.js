@@ -8,7 +8,7 @@ import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
 import {
   agentEntities,
   agentMap,
-  agentStateHash,
+  agentStateHashNow,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
 } from "../../agent/api.ts";
@@ -103,10 +103,10 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
-    const before = agentStateHash();
+    const before = await agentStateHashNow();
     agentMap(MAP_MAX_SIZE);
     map_at(37, 21);
-    assert(agentStateHash() === before, "state hash changed");
+    assert(await agentStateHashNow() === before, "state hash changed");
   },
 });
 

@@ -101,7 +101,6 @@ async function build_base(dir: string): Promise<string> {
 async function headless_options(options: Record<string, unknown>, dir: string) {
   const {
     backend: _backend,
-    serverWorker: _serverWorker,
     base,
     game,
     args = [],
@@ -182,24 +181,17 @@ async function open(options: Record<string, unknown>, dir: string) {
 
   const { joinMenuPorts } = await import("../../src/ui/menu/join.ts");
 
-  const serverWorker = options.serverWorker !== false;
   await headless.headlessInit(contentGame, {
     ...opts,
     menuPorts: joinMenuPorts,
-    ...(serverWorker ?
-      {
-        serverWorker,
-        serverWorkerEntry: new URL(
-          "apps/headless/dev/server_worker_entry.ts",
-          ROOT,
-        ),
-      } :
-      {}),
+    serverWorker: true,
+    serverWorkerEntry: new URL(
+      "apps/headless/dev/server_worker_entry.ts",
+      ROOT,
+    ),
   });
-  if (serverWorker) {
-    const agent = await import("../../apps/headless/agent/api.ts");
-    agent.agentServerLink(headless.headlessServerWorker());
-  }
+  const agent = await import("../../apps/headless/agent/api.ts");
+  agent.agentServerLink(headless.headlessServerWorker());
   // quake.rc runs on the first frames
   for (let i = 0; i < 10; i++) {
     headless.headlessFrame();

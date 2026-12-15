@@ -13,7 +13,7 @@ import {
 } from "../../agent/api.ts";
 import { headlessFrame } from "../../host.ts";
 import "../../../../src/host/startup.ts";
-import { svs } from "../../../../src/server/state.ts";
+import { localServer } from "../../../../src/host/local_server.ts";
 import { cvarVariableValue } from "../../../../src/console/cvar.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../../../src/sim/frame_clock.ts";
@@ -101,11 +101,17 @@ Deno.test({
       // what -listen 4 sets up at start (host.c Host_FindMaxClients)
       await agentCommand("disconnect\nmaxplayers 4");
       await agentNewGame(GD_MAPS.level, 1, true);
-      assert(svs.maxclients === 4, "listen: " + svs.maxclients);
+      assert(
+        localServer().maxClients === 4,
+        "listen: " + localServer().maxClients,
+      );
       assert(cvarVariableValue("deathmatch") === 1, "not deathmatch");
 
       await agentNewGame(GD_MAPS.level, 1);
-      assert(svs.maxclients === 1, "single: " + svs.maxclients);
+      assert(
+        localServer().maxClients === 1,
+        "single: " + localServer().maxClients,
+      );
       assert(cvarVariableValue("deathmatch") === 0, "still deathmatch");
     } finally {
       clearInterval(driver);

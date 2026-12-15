@@ -22,7 +22,7 @@ const { aliasTable, cacheOf, drawAlias, setupFrame } = await import(
 const { instanceKey, LerpData, newInstanceTable } = await import(
   "../../../src/render/frontend/instances.ts"
 );
-const gl_md5 = await import("../../../src/render/model/md5_mesh.ts");
+const gl_md5 = await import("../../../src/render/frontend/md5_mesh.ts");
 const gl_skel = await import("../../../src/render/skeleton_draw.ts");
 const { LERP_EXPLICIT } = await import("../../../src/sim/limits.ts");
 const { cl, clEntities } = await import(
