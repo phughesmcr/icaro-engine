@@ -638,8 +638,8 @@ Deno.test("a walk 0.001 into a wall's corner starts from the wire's origin, clea
   assert(state.origin[1] < 1190, "walked on: y " + state.origin[1]);
 });
 
-Deno.test("a walk step that starts moving moves from the origin as it was; one that starts still, from the wire's", () => {
-  // in the air, in open space
+Deno.test("a walk step moves from the origin as it was unless it starts still and stuck", () => {
+  // in the air, in open space: moving, or still, it isn't snapped
   const step = (vx) => {
     const state = worldMove(cornerWorld(), [2000.3, 1500.3, 500.3], 0, 0);
     state.velocity.set([vx, 0, 0]);
@@ -648,8 +648,22 @@ Deno.test("a walk step that starts moving moves from the origin as it was; one t
   };
   assertNear(step(10)[0], 2000.5, 0.001, "moving: x unsnapped");
   assertNear(step(10)[1], 1500.3, 0.001, "moving: y unsnapped");
-  assertNear(step(0)[0], 2000.25, 0.001, "still: x on the grid");
-  assertNear(step(0)[1], 1500.25, 0.001, "still: y on the grid");
+  assertNear(step(0)[0], 2000.3, 0.001, "still: x unsnapped");
+  assertNear(step(0)[1], 1500.3, 0.001, "still: y unsnapped");
+});
+
+Deno.test("a still player who has stood by a wall walks along it", () => {
+  // lq_e1m1 by its start (batch 5): snapped flush against the wall's face and
+  // onto the floor, walking along the wall stopped dead at a seam. Wall face
+  // y 1200 here; the player 1/32 in front of it and above the floor
+  const state = worldMove(cornerWorld(), [1500.376, 1200.031, -7.969], 0, 0);
+  state.cmd.forwardmove = 320;
+  state.angles.set([0, 0, 0]);
+  state.cmd.angles.set([0, 0, 0]);
+  playerMove(state, createMovevars());
+  assertNear(state.origin[1], 1200.031, 0.001, "y: left off the wall");
+  assertNear(state.origin[2], -7.969, 0.001, "z: left above the floor");
+  assert(state.origin[0] > 1500.5, "walked on: x " + state.origin[0]);
 });
 
 Deno.test("a still player rounded into the floor (a plat's push) is nudged 1/8 up, not sideways", () => {

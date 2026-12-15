@@ -106,6 +106,7 @@ const _pmWaterjumpFlatforward = new Float32Array(3);
 const _pmWaterjumpSpot = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
 const _pmNudged = new Float32Array(3);
+const _pmWishEnd = new Float32Array(3);
 const _pmNudgeSign = [0, -1, 1];
 
 // pmUnroundOrigin's steps along each axis, within half a wire step (1/16)
@@ -1871,10 +1872,11 @@ function checkWaterJump() {
  * Deviation: QW's snap is overwritten before it is tested, so QW moves from
  * the origin as it was, and a player that moves drifted a fraction into a
  * wall's corner, then walks into the wall, stays stopped there. pmove's own
- * arm snaps a step that starts still, which frees it; Quakespasm-Spiked
- * snaps every step, which loses a step's motion under 1/16 unit on an axis
- * (a slight heading, a slow walk). Its further axial and step-up tries are
- * not ported.
+ * arm snaps a step that starts still and stuck (stillAndStuck), which frees
+ * it; Quakespasm-Spiked snaps every step, which loses a step's motion under
+ * 1/16 unit on an axis (a slight heading, a slow walk), and snapping every
+ * still step left a player flush against a wall they had stood by, to stick
+ * walking along it. Its further axial and step-up tries are not ported.
  * @see QW/client/pmove.c NudgePosition
  * @see Quakespasm-Spiked Quake/pmove.c PM_NudgePosition
  */
@@ -1886,6 +1888,41 @@ function checkWaterJump() {
 export function pmWireCoord(f: number): number {
   const x = f * 8;
   return Math.trunc(x > 0 ? x + 0.5 : x - 0.5) / 8;
+}
+
+/**
+ * Whether a step that starts still is stuck where it stands: in a solid (the
+ * wire rounded it into a plat's floor), or blocked, so that a trace one unit
+ * along the command's level wish direction gets nowhere (a wall's corner the
+ * player has drifted a fraction into). Icaro's own test for nudgePosition's
+ * snap: snapping every still step left a player who had stood by a wall
+ * flush against it and the floor, and they stuck walking along it.
+ */
+function stillAndStuck(): boolean {
+  const v = pmove.velocity;
+  if (v[0] !== 0 || v[1] !== 0 || v[2] !== 0) {
+    return false;
+  }
+  if (!testPlayerPosition(pmove.origin)) {
+    return true;
+  }
+  const fmove = pmove.cmd.forwardmove;
+  const smove = pmove.cmd.sidemove;
+  if (fmove === 0 && smove === 0) {
+    return false;
+  }
+  // forward (c, s) and right (s, -c) at no pitch or roll
+  const yaw = pmove.cmd.angles[YAW] * (Math.PI / 180);
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const x = c * fmove + s * smove;
+  const y = s * fmove - c * smove;
+  const len = Math.hypot(x, y);
+  const end = _pmWishEnd;
+  end[0] = pmove.origin[0] + x / len;
+  end[1] = pmove.origin[1] + y / len;
+  end[2] = pmove.origin[2];
+  return tracePlayerMove(pmove.origin, end).fraction === 0;
 }
 
 function nudgePosition(snap: boolean) {
@@ -2608,9 +2645,8 @@ function runPlayerMove(): void {
     return;
   }
 
-  // a step that starts still moves from the wire's origin
-  const v = pmove.velocity;
-  nudgePosition(v[0] === 0 && v[1] === 0 && v[2] === 0);
+  // a step that starts still and stuck moves from the wire's origin
+  nudgePosition(stillAndStuck());
 
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);
