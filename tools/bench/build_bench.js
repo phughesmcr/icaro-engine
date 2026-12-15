@@ -73,9 +73,12 @@ function hashBuild() {
   for (const t of gl_lightmap.lightmapTextures) h = hashArray(h, t.image.data);
   let verts = 0;
   let batches = 0;
+  // the world's batches, then the liquids' (rBuildWaterBatches)
+  const groups = ["quake_world", "quake_water"].map((name) =>
+    rState.scene.children.find((c) => c.name === name)
+  );
   for (
-    const b of rState.scene.children.find((c) => c.name === "quake_world")
-      .children
+    const b of groups.flatMap((g) => g !== undefined ? g.children : [])
   ) {
     batches++;
     h = hashBytes(h, enc.encode(b.name));
