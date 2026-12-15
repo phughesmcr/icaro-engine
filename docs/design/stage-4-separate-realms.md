@@ -244,10 +244,9 @@ entry ships, so it joins `server_worker` in `CLIENT_WORKER_ASSETS`
 | an agent entry in `apps/headless/agent/` | agent probes | `?agent`, headless agent sessions, MCP |
 | a dev entry in `apps/headless/dev/` (PR 8, with the first dev probes) | dev probes and writes | dev sessions, the content sweep, tests; never built into the client |
 
-The harness reads each edict as a plain record (`agent/server_truth.ts`),
-on the page or through the `edicts` probe after each tic, so both modes read the
-same. A realtime `observe` with a Worker reads the last refresh's records.
-`agent_mcp.ts -serverworker` picks the Worker.
+The harness reads each edict as a plain record (`agent/server_truth.ts`)
+through the `edicts` probe after each tic. A realtime `observe` reads the last
+refresh's records.
 
 A level change takes one more tic with a Worker: the client connects in the
 frame after the server's reply.
