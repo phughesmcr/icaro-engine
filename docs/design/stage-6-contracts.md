@@ -297,8 +297,15 @@ drawn or hidden, the front-end rewrites the materials that animate
 batches, the texture arrays' slots and the brush groups of loaded models read
 them. A brush model precached after the load, a brush entity's liquids and the
 legacy chains still animate their `Texture`s through the same function; the
-texture arrays' load still walks a material's frames from its `Texture`. The
-pages and the planes come in the rest of 3c.
+texture arrays' load still walks a material's frames from its `Texture`.
+Tenth part: `numPages`, `stylePlanes` and `dlightPlane` are the front-end's
+plane buffers themselves (`lightmapShared`), which it goes on writing, so the
+backend keeps them: `loadWorld` makes the pages' textures and arrays over them
+first, before the batches that sample them, and sizes `tables.lightmaps`;
+`clearWorld` disposes them. The front-end binds the resized changes table once
+`loadWorld` returns (`rLightmapChangesLoad`). A map's pages are only made with
+a world now. The backend still reads the pages' format (`lightmapBytes`, mono
+or RGBA) and the dynamic lights' frame from the front-end.
 
 ### Tables written each view
 

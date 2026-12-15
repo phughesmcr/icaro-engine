@@ -10,9 +10,9 @@
 // Style planes and lightmap arrays: Ironwail Quake/r_brush.c
 // GL_FillSurfaceLightmap.
 //
-// Split out of world_surfaces.ts. glBuildLightmaps (world_surfaces.ts) builds and
-// disposes this atlas through rDisposeLightmapAtlas, rSetLightmapFormat,
-// glCreateSurfaceLightmap and rBuildLightmapPlanes.
+// Split out of world_surfaces.ts. SceneResources.loadWorld (world_load.ts)
+// builds the pages' textures over the WorldDesc's planes (rBuildLightmapPlanes)
+// and clearWorld disposes them (rDisposeLightmapAtlas).
 
 import * as THREE from "three";
 import { WORLD_ARRAY_MAX_LAYERS } from "./world_arrays.ts";
@@ -42,7 +42,7 @@ import {
   type RendererLike,
   vidState,
 } from "../platform/vid_state.ts";
-import type { RenderWorld } from "../platform/ports/render_port.ts";
+import type { WorldDesc } from "../platform/ports/scene_port.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
 import { rSceneSizeLightmaps, threeTables } from "./scene_tables.ts";
@@ -52,18 +52,13 @@ import {
   BLOCK_WIDTH,
   dlightWriteFrame,
   lightmapBytes,
-  lightmapPlanes,
-  lightmapShared,
-  lightmapState,
   LM_DLIGHT,
   MAX_LIGHTMAPS,
   rClearLightmapChange,
-  rFillLightmapPlanes,
   rFillStains,
   rFullLight,
   rLightmapByte,
   rMarkAllLightmapsChanged,
-  rResetLightmapBlocks,
   rUpdateSurfaceLightmap,
 } from "./frontend/lightmap.ts";
 
@@ -81,6 +76,18 @@ interface WebGLLightmapBackend extends RendererBackendLike {
 // multitexture path; nothing draws from them here).
 /** @see WinQuake/gl_rsurf.c lightmap_polys */
 export const lightmapPolys: (GLPoly | null)[] = [];
+
+// The loaded world's pages (WorldDesc numPages), its style planes' count and,
+// by plane (0 to 2 the styles, LM_DLIGHT the dynamic lights), the planes'
+// bytes, which the front-end keeps writing; null for a plane the map lacks
+let _pages = 0;
+let _stylePlanes = 0;
+const _planeData: (Uint8Array | null)[] = [null, null, null, null];
+
+/** The loaded world's lightmap pages (WorldDesc numPages). */
+export function rLightmapPages(): number {
+  return _pages;
+}
 
 /** Makes sure lightmapPolys holds at least count blocks. */
 function rGrowLightmapPolys(count: number): void {
@@ -274,7 +281,7 @@ export function rUploadLightmapRect(
  */
 export function rLightmapsContextRestored(): void {
   rMarkAllLightmapsChanged();
-  for (let i = 0; i < lightmapState.count; i++) {
+  for (let i = 0; i < _pages; i++) {
     for (const textures of _planeTextures) {
       const tex = textures[i];
       if (tex != null) tex.needsUpdate = true;
@@ -310,7 +317,7 @@ export function rBlendLightmaps(): void {
   // dynamic lights', and the style planes of a stain.
 
   const changes = threeTables.lightmaps;
-  for (let i = 0; i < lightmapState.count; i++) {
+  for (let i = 0; i < _pages; i++) {
     // Check if this lightmap was modified (by world or brush entity surfaces)
     // Don't require lightmapPolys[i] to be set - brush entities may use
     // lightmap atlases that have no visible world surfaces this frame.
@@ -388,7 +395,7 @@ export function rBlockLightmap(n: number): LightmapTextures | null {
   const first = lightmapTextures[n];
   if (first == null) return null;
   const styles: THREE.Texture[] = [first];
-  for (let p = 1; p < lightmapPlanes; p++) styles.push(_planeTextures[p][n]);
+  for (let p = 1; p < _stylePlanes; p++) styles.push(_planeTextures[p][n]);
   return {
     mono: lightmapBytes === 1,
     styles,
@@ -401,7 +408,7 @@ export function rArrayLightmap(n: number): LightmapTextures | null {
   const first = rLightmapArray(n);
   if (first === null) return null;
   const styles: THREE.Texture[] = [first];
-  for (let p = 1; p < lightmapPlanes; p++) {
+  for (let p = 1; p < _stylePlanes; p++) {
     styles.push(rLightmapArray(n, p)!);
   }
   return {
@@ -422,11 +429,8 @@ export function rLightmapArray(
   const made = _lightmapArrays[plane][n];
   if (made !== undefined) return made;
   const first = n * WORLD_ARRAY_MAX_LAYERS;
-  const layers = Math.min(
-    lightmapState.count - first,
-    WORLD_ARRAY_MAX_LAYERS,
-  );
-  const shared = lightmapShared[plane];
+  const layers = Math.min(_pages - first, WORLD_ARRAY_MAX_LAYERS);
+  const shared = _planeData[plane];
   if (shared === null || layers <= 0) return null;
   const arr = new THREE.DataArrayTexture(
     shared.subarray(first * BLOCK_BYTES, (first + layers) * BLOCK_BYTES),
@@ -441,7 +445,7 @@ export function rLightmapArray(
   return arr;
 }
 
-/** glBuildLightmaps: disposes the atlas of the last map. */
+/** SceneResources.clearWorld: disposes the last map's pages' textures. */
 export function rDisposeLightmapAtlas(): void {
   // Three.js materials do not own or dispose the textures they reference.
   for (let p = 0; p < _planeTextures.length; p++) {
@@ -455,26 +459,30 @@ export function rDisposeLightmapAtlas(): void {
   }
   for (const fresh of _lightmapArrayFresh) fresh.length = 0;
   lightmapGpuUsed.length = 0;
-  rResetLightmapBlocks();
+  _pages = 0;
+  _stylePlanes = 0;
+  _planeData.fill(null);
 }
 
 /**
- * glBuildLightmaps, once glCreateSurfaceLightmap has placed every surface:
- * the planes' data and the surfaces' samples (frontend/lightmap.ts
- * rFillLightmapPlanes), then the block textures over them.
+ * SceneResources.loadWorld, first: the pages' block textures over the
+ * WorldDesc's planes (rLightmapArray makes the arrays over them when a batch
+ * needs one), and the scene's lightmap changes sized for the pages.
  */
-export function rBuildLightmapPlanes(
-  clRef: RenderWorld,
-  litfile: boolean,
-): void {
-  rSceneSizeLightmaps(lightmapState.count);
-  rFillLightmapPlanes(clRef, litfile, threeTables.lightmaps);
-  const count = lightmapState.count;
+export function rBuildLightmapPlanes(world: WorldDesc): void {
+  const count = world.numPages;
+  rSceneSizeLightmaps(count);
+  _pages = count;
+  _stylePlanes = world.stylePlanes.length;
+  for (let p = 0; p < LM_DLIGHT; p++) {
+    _planeData[p] = p < _stylePlanes ? world.stylePlanes[p] : null;
+  }
+  _planeData[LM_DLIGHT] = count > 0 ? world.dlightPlane : null;
   rGrowLightmapPolys(count);
   for (let i = 0; i < count; i++) {
     lightmapPolys[i] = null;
     for (let p = 0; p < _planeTextures.length; p++) {
-      const shared = lightmapShared[p];
+      const shared = _planeData[p];
       if (shared === null) continue;
       const texture = new THREE.DataTexture(
         shared.subarray(i * BLOCK_BYTES, (i + 1) * BLOCK_BYTES),

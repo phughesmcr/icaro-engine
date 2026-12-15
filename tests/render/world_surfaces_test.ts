@@ -419,8 +419,8 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
 
   try {
     const surf = makeBlockSizedSurface();
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/styles.bsp",
       numsurfaces: 1,
       surfaces: [surf],
@@ -477,8 +477,8 @@ Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style p
       styles: new Uint8Array([0, 255, 255, 255]),
       texinfo: { texture: { name: "wall", animTotal: 0 } },
     });
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/stains.bsp",
       numsurfaces: 1,
       surfaces: [surf],
@@ -526,6 +526,58 @@ Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style p
   }
 });
 
+Deno.test("loadWorld's page textures share the front-end's planes, which it marks after the load", () => {
+  const oldFrame = rState.rFrameCount;
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
+  const oldWorldmodel = cl.worldmodel;
+
+  try {
+    // two styles of coloured light: two style planes
+    const surf = Object.assign(makeBlockSizedSurface(), {
+      styles: new Uint8Array([0, 1, 255, 255]),
+    });
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
+      name: "maps/planes.bsp",
+      litfile: true,
+      numsurfaces: 1,
+      surfaces: [surf],
+      vertexes: [],
+      edges: [],
+      surfedges: [],
+    };
+    cl.modelPrecache[2] = null;
+    gl_rsurf.glBuildLightmaps();
+
+    const i = surf.lightmaptexturenum;
+    const block = gl_lightmap.rBlockLightmap(i);
+    assertEqual(gl_lightmap_fe.lightmapPlanes, 2, "the map's style planes");
+    assertEqual(block.styles.length, 2, "a texture a style plane");
+    assertEqual(gl_lightmap.rLightmapPages(), 1, "the descriptor's pages");
+    // written after the load: the textures see it (no copy was taken)
+    const at = i * gl_lightmap_fe.BLOCK_BYTES + 4 * 17;
+    const planes = gl_lightmap_fe.lightmapShared;
+    planes[1][at] = 77;
+    planes[gl_lightmap_fe.LM_DLIGHT][at] = 99;
+    assertEqual(block.styles[1].image.data[4 * 17], 77, "the second plane");
+    assertEqual(block.dlight.image.data[4 * 17], 99, "the dlight plane");
+    assertEqual(block.styles[0].image.data[4 * 17] !== 77, true, "not plane 0");
+
+    const changes = gl_scene_tables.threeTables.lightmaps;
+    assertEqual(changes.dirty[i], 0, "the load leaves the page clean");
+    gl_lightmap_fe.rMarkAllLightmapsChanged();
+    assertEqual(changes.dirty[i] !== 0, true, "the scene's table is marked");
+    gl_lightmap.rBlendLightmaps();
+  } finally {
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
+    cl.worldmodel = oldWorldmodel;
+    gl_rsurf.glBuildLightmaps();
+    rState.rFrameCount = oldFrame;
+  }
+});
+
 Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
   const oldFrame = rState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
@@ -539,8 +591,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     surfaces[count - 1].styles[0] = 0;
     surfaces[count - 1].samples = new Uint8Array(FULL_LUXELS * FULL_LUXELS)
       .fill(200);
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/big.bsp",
       numsurfaces: count,
       surfaces: surfaces,
@@ -629,8 +681,8 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
   try {
     const surfaces = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/big.bsp",
       numsurfaces: count,
       surfaces: surfaces,
