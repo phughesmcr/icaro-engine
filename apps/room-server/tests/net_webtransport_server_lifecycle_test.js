@@ -726,11 +726,7 @@ Deno.test("the server ack covers datagrams as well as the reliable stream", asyn
 Deno.test("the room server's log says why each join was refused or dropped", async () => {
   const teardown = setupServer({
     maxclients: 1,
-    config: {
-      maxSessionsPerIp: 1,
-      handshakeTimeoutMs: 100,
-      pendingAcceptTimeoutMs: 100,
-    },
+    config: { maxSessionsPerIp: 1, handshakeTimeoutMs: 10000 },
   });
   const ended = () =>
     waitFor(
@@ -780,7 +776,12 @@ Deno.test("the room server's log says why each join was refused or dropped", asy
     );
     await lines(
       "Join refused: ADDR: no handshake before the timeout",
-      async (ip) => await openSession(ip).accepted,
+      async (ip) => {
+        // The timeouts are short only for the steps that wait for them
+        server.WT_SetConfig({ handshakeTimeoutMs: 30 });
+        await openSession(ip).accepted;
+        server.WT_SetConfig({ handshakeTimeoutMs: 10000 });
+      },
     );
     await lines(
       "Join dropped: ADDR: closed before the handshake",
@@ -793,11 +794,10 @@ Deno.test("the room server's log says why each join was refused or dropped", asy
     await lines(
       "Join dropped: ADDR: the server never took the connection",
       async (ip) => {
-        assertEqual(
-          (await connectRaw(ip)).reply.status,
-          netFraming.WT_HANDSHAKE_ACCEPT,
-          "accepted",
-        );
+        server.WT_SetConfig({ pendingAcceptTimeoutMs: 30 });
+        const { reply } = await connectRaw(ip);
+        server.WT_SetConfig({ pendingAcceptTimeoutMs: 30000 });
+        assertEqual(reply.status, netFraming.WT_HANDSHAKE_ACCEPT, "accepted");
       },
     );
     await lines(

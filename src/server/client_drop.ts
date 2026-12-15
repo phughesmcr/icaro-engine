@@ -87,7 +87,8 @@ export function svDropClient(
 
   // WinQuake host.c SV_DropClient: Sys_Printf, not the game console. C has it
   // in the !crash block with ClientDisconnect, which the port also runs for a
-  // crash, so a server's log names every dropped client
+  // crash, so a server's log has every dropped client. Deviation: one that
+  // isn't in the game yet gets a line with its address and the reason instead
   const sock = client.netconnection;
   if (client.spawned || sock === null) {
     sysPrintf("Client %s removed\n", client.name);

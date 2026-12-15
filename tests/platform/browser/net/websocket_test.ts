@@ -1677,8 +1677,7 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
     config: {
       maxSessionsPerIp: 1,
       maxHandshakingSessions: 2,
-      handshakeTimeoutMs: 60,
-      pendingAcceptTimeoutMs: 60,
+      handshakeTimeoutMs: 10000,
     },
   });
   const hello = net_framing.wtBuildHelloFrame().slice(2);
@@ -1717,9 +1716,12 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
       "Join refused: 10.2.0.3:1: wrong protocol version (client 1, server " +
       net_framing.WT_PROTOCOL_VERSION + ")",
     ]);
+    // The timeouts are short only for the steps that wait for them
+    server.WS_SetConfig({ handshakeTimeoutMs: 30 });
     await lines(() => refused("10.2.0.4"), [
       "Join refused: 10.2.0.4:1: no handshake before the timeout",
     ]);
+    server.WS_SetConfig({ handshakeTimeoutMs: 10000 });
     await lines(async () => {
       open("10.2.0.5").client.close();
       await waitFor(
@@ -1750,9 +1752,11 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
     ]);
 
     // A handshake the server loop never takes, and one that leaves first
+    server.WS_SetConfig({ pendingAcceptTimeoutMs: 30 });
     await lines(() => refused("10.2.0.9", hello), [
       "Join dropped: 10.2.0.9:1: the server never took the connection",
     ]);
+    server.WS_SetConfig({ pendingAcceptTimeoutMs: 30000 });
     await lines(async () => {
       const pair = open("10.2.0.10");
       pair.client.send(hello);

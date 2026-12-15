@@ -618,9 +618,9 @@ Join refused (280 more not logged): 198.51.100.2:52025: the first message isn't 
 - `Download refused`: the client asked for a client program (`csprogs.dat`)
   other than the server's. `Lobby request failed`: a lobby connection that sent
   no usable request.
-- Each reason is logged at most 10 times a minute, and `Connection from` and
-  `Connection closed:` 60 times each. The next line of the same kind says how
-  many were left out.
+- Each reason is logged at most 10 times a minute. `Connection from`,
+  `Connection closed:` and the lobby's `Room connection from` get 60 each. The
+  next line of the same kind says how many were left out.
 - Names and error messages are cut to 120 characters, with anything but
   printable ASCII shown as `?`. A refusal has the client's address only when
   the log already shows it (`Connection from`, or the lobby's own lines).
