@@ -29,7 +29,6 @@ import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
-  cvarSetServerBroadcast,
   cvarSetValue,
   cvarWriteVariables,
 } from "../console/cvar.ts";
@@ -62,8 +61,6 @@ import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { prInit } from "../vm/edict.ts";
 import { modClearAll, modInit, rInitTextures } from "../sim/model/load.ts";
 import { netInit, netShutdown } from "../net/driver.ts";
-import { svInit } from "../server/server_init.ts";
-import { Client, sv, svs } from "../server/state.ts";
 import {
   campaign,
   coop,
@@ -82,7 +79,6 @@ import {
   teamplay,
   timelimit,
 } from "../sim/rules_cvars.ts";
-import { svBroadcastPrintf } from "../server/messages.ts";
 import {
   ca_disconnected,
   type ClientHost,
@@ -96,6 +92,7 @@ import { hostTiming } from "../sim/frame_clock.ts";
 import { comCheckParm, comMissionPacks } from "../console/args.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { hostPageHide } from "./abort.ts";
+import { hostServerState } from "./server_port.ts";
 import {
   developer,
   host_framerate,
@@ -174,39 +171,34 @@ function hostInitLocal(game: GameModule): void {
  * @see WinQuake/host.c Host_FindMaxClients
  */
 export function hostFindMaxClients() {
-  svs.maxclients = 1;
+  let maxClients = 1;
 
   const i = comCheckParm("-listen");
   if (i !== 0) {
     if (i !== comArgsState.comArgc - 1) {
-      svs.maxclients = qAtoi(comArgsState.comArgv[i + 1]);
+      maxClients = qAtoi(comArgsState.comArgv[i + 1]);
     } else {
-      svs.maxclients = 8;
+      maxClients = 8;
     }
   }
 
-  if (svs.maxclients < 1) {
-    svs.maxclients = 8;
-  } else if (svs.maxclients > MAX_SERVER_CLIENTS) {
-    svs.maxclients = MAX_SERVER_CLIENTS;
+  if (maxClients < 1) {
+    maxClients = 8;
+  } else if (maxClients > MAX_SERVER_CLIENTS) {
+    maxClients = MAX_SERVER_CLIENTS;
   }
 
-  svs.maxclientslimit = svs.maxclients;
-  if (svs.maxclientslimit < 4) {
-    svs.maxclientslimit = 4;
-  }
-
-  // Allocate client slots
-  svs.clients = [];
-  for (let i = 0; i < svs.maxclientslimit; i++) {
-    svs.clients[i] = new Client();
+  // Allocate client slots, at least 4
+  const server = hostServerState.server;
+  if (server !== null) {
+    server.allocClients(maxClients, Math.max(maxClients, 4));
   }
 
   // C sets ca_dedicated here for -dedicated; with no client there's no cls
   const clhost = clientHostState.host;
   if (clhost !== null) clhost.cls.state = ca_disconnected;
 
-  if (svs.maxclients > 1) {
+  if (maxClients > 1) {
     cvarSetValue("deathmatch", 1.0);
   } else {
     cvarSetValue("deathmatch", 0.0);
@@ -475,14 +467,8 @@ export async function hostInit(
   prInit(game.progs);
   modInit();
   netInit();
-  svInit(game);
-
-  // Wire up cvar server broadcast callback
-  cvarSetServerBroadcast(function (msg) {
-    if (sv.active) {
-      svBroadcastPrintf("%s", msg);
-    }
-  });
+  const server = hostServerState.server;
+  if (server !== null) server.init(game);
 
   rInitTextures(); // needed even for dedicated servers
 

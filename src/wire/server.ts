@@ -118,6 +118,16 @@ import {
   hostShutdown,
 } from "../host/startup.ts";
 import { hostError, hostShutdownServer } from "../host/abort.ts";
+import { hostServerState } from "../host/server_port.ts";
+import {
+  svAllocClients,
+  svHostInit,
+  svShutdownServer,
+} from "../server/host.ts";
+import {
+  svAddGameCommands,
+  svInitCommands,
+} from "../server/commands/register.ts";
 import { bspExternalInstall } from "../sim/model/bsp_external.ts";
 import { wireWorldCalls } from "./world.ts";
 
@@ -184,6 +194,14 @@ export function wireServerCalls(): void {
     },
   });
   hostCmdInstall({ hostShutdown, hostShutdownServer });
+  hostServerState.server = {
+    init: svHostInit,
+    allocClients: svAllocClients,
+    initCommands: svInitCommands,
+    addGameCommands: svAddGameCommands,
+    active: svActive,
+    shutdown: svShutdownServer,
+  };
   hostServerCmdsInstall({
     active: svActive,
     status: svStatusF,

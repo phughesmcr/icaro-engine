@@ -176,6 +176,17 @@ server (`svInit`, dropping the clients), which the Worker needs and the page
 doesn't. So PR 12a moves those server halves to `server/`, where the Worker and
 the room server call them.
 
+As built (12a): the halves are in `server/host.ts` (`svHostInit`,
+`svAllocClients`, `svShutdownServer`), and `host/` reaches them through
+`host/server_port.ts`'s `hostServerState.server`, which `wireServerCalls`
+fills and which is null in a realm that runs no server code. It carries the
+server's command registrar too. `nameArg`, `rateArg` and `colorArg`, which
+both realms' commands read, are `console/player_args.ts`. A page without
+`wireServerCalls` would not register the server's cvars and commands (`svInit`,
+`initCommands`): the PR that drops it there has to.
+`host/commands/model_viewer.ts` still imports `sv`: its server half moves
+before PR 13's folder row.
+
 ## Tick paths
 
 One function steps a server, `serverFrame` (`src/server/server_frame.ts`), for

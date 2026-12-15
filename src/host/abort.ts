@@ -1,23 +1,12 @@
 // Origin: WinQuake/host.c; QuakeSpasm Quake/host.c; Ironwail Quake/host.c
 // Host errors, the end of a game and the server's shutdown.
 
-import { sysError, sysFloatTime } from "../platform/sys.ts";
-import { szClear } from "../net/sizebuf.ts";
+import { sysError } from "../platform/sys.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
-import { msgWriteByte } from "../net/msg_write.ts";
-import { svc_disconnect } from "../net/protocol/protocol_defs.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
 import { sprintf } from "../console/sprintf.ts";
-import {
-  netCanSendMessage,
-  netGetMessage,
-  netSendMessage,
-  netSendToAll,
-} from "../net/driver.ts";
-import { svDropClient } from "../server/client_drop.ts";
-import { prCloseFiles } from "../vm/builtins/files.ts";
-import { sv, svClearServer, svs } from "../server/state.ts";
 import { ca_connected, clientHostState } from "./client_port.ts";
+import { hostServerState } from "./server_port.ts";
 import {
   clQcvm,
   prClearProgs,
@@ -114,16 +103,6 @@ export function hostEndGame(format: string, ...args: unknown[]): never {
 //
 // This only happens at the end of a game, not between levels
 
-// Cached buffer for hostShutdownServer disconnect message (avoid per-call allocations)
-const _shutdownBuf = new Uint8Array(4);
-const _shutdownMsg = {
-  allowoverflow: false,
-  overflowed: false,
-  data: _shutdownBuf,
-  maxsize: 4,
-  cursize: 0,
-};
-
 // Web addition: set by hostPageHide. A closing tab can't wait up to 3 s for
 // a backed-up connection to drain and 5 s more in netSendToAll, so it tries
 // each send once. A server Worker always does: what the page has read only
@@ -145,70 +124,28 @@ function hostShutdownNoWait(): boolean {
 
 /** @see WinQuake/host.c Host_ShutdownServer */
 export function hostShutdownServer(crash: boolean): void {
-  if (sv.active === false) {
+  const server = hostServerState.server;
+  if (server === null || !server.active()) {
     // Web-only: a page whose server runs in a Worker ends it there
     const link = localServerLink();
     if (link !== null && localServer().active === true) link.shutdown(crash);
     return;
   }
 
-  sv.active = false;
+  server.shutdown(crash, hostShutdownNoWait(), hostDisconnectLocalClient);
 
-  prCloseFiles(svQcvm); // the server progs' open files, saved
+  // Web addition: a room hosted in this browser ends with its server
+  const clhost = clientHostState.host;
+  if (clhost !== null) {
+    clhost.onServerShutdown();
+  }
+}
 
-  // stop all client sounds immediately
+/** This host's own client leaves a server that is ending. */
+function hostDisconnectLocalClient(): void {
   const clhost = clientHostState.host;
   if (clhost !== null && clhost.cls.state === ca_connected) {
     clhost.clDisconnect();
-  }
-
-  // flush any pending messages - like the score!!!
-  const start = sysFloatTime();
-  const clients = svs.clients;
-  let count;
-  do {
-    count = 0;
-    for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
-      const client = clients[i];
-      if (client.active && client.message.cursize > 0) {
-        if (netCanSendMessage(client.netconnection)) {
-          netSendMessage(client.netconnection, client.message);
-          szClear(client.message);
-        } else {
-          netGetMessage(client.netconnection);
-          count++;
-        }
-      }
-    }
-
-    if ((sysFloatTime() - start) > (hostShutdownNoWait() ? 0 : 3.0)) {
-      break;
-    }
-  } while (count > 0);
-
-  // make sure all the clients know we're disconnecting
-  _shutdownMsg.cursize = 0;
-  msgWriteByte(_shutdownMsg, svc_disconnect);
-  count = netSendToAll(_shutdownMsg, hostShutdownNoWait() ? 0 : 5);
-  if (count > 0) {
-    conPrintf(
-      "Host_ShutdownServer: NET_SendToAll failed for " + count + " clients\n",
-    );
-  }
-
-  // drop all active clients
-  for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
-    if (clients[i] != null && clients[i].active) {
-      svDropClient(clients[i], crash);
-    }
-  }
-
-  // clear structures
-  svClearServer();
-
-  // Web addition: a room hosted in this browser ends with its server
-  if (clhost !== null) {
-    clhost.onServerShutdown();
   }
 }
 
@@ -227,12 +164,12 @@ export function hostShutdownServer(crash: boolean): void {
  */
 export function hostPageHide() {
   const link = localServerLink();
+  const server = localServer();
   if (link !== null) {
-    const server = localServer();
     if (server.active === true && server.maxClients > 1) link.shutdown(false);
     return;
   }
-  if (sv.active === true && svs.maxclients > 1) {
+  if (server.active === true && server.maxClients > 1) {
     hostShutdownSkipWait = true;
     try {
       hostShutdownServer(false);
