@@ -6,11 +6,15 @@
 // realtime; see its comment).
 
 import * as THREE from "three";
-import { sysError } from "../platform/sys.ts";
 import { glUpdateWorldMaterialTextures } from "./materials.ts";
 import { rBound } from "./bound.ts";
 import type { Texture } from "../sim/model/types.ts";
+import type { QuakeTexture } from "./definitions.ts";
 import { rTexture } from "./texture_handles.ts";
+import {
+  textureAnimation,
+  textureAnimationTenths,
+} from "./frontend/texture_anim.ts";
 
 /**
  * rWarpTime: the clock for water turbulence and the sky scroll. id uses
@@ -76,40 +80,16 @@ export function rTextureAnimation(
 }
 
 /**
- * rTextureAnimation on the clock rReadFrameClock last read: the per-surface
- * and per-frame loops call this, after one read for the whole frame.
+ * rTextureAnimation on the clock rReadFrameClock last read: for the textures
+ * outside the world's material table (a brush model precached after the load,
+ * a brush entity's liquids, the legacy chains), after one read for the frame.
  */
 export function rTextureAnimationFrame(
   base: Texture,
   entityFrame: number,
 ): Texture {
-  let count;
-
-  if (entityFrame != null && entityFrame !== 0) {
-    if (base.alternateAnims != null) {
-      base = base.alternateAnims;
-    }
-  }
-
-  if (base.animTotal === 0) {
-    return base;
-  }
-
   // rClock[0] is 0 until a frame is bound
-  const reletive = ((rClock[0] * 10) | 0) % base.animTotal;
-
-  count = 0;
-  while (base.animMin > reletive || base.animMax <= reletive) {
-    base = base.animNext!; // null is the broken cycle below
-    if (base == null) {
-      sysError("R_TextureAnimation: broken cycle");
-    }
-    if (++count > 100) {
-      sysError("R_TextureAnimation: infinite cycle");
-    }
-  }
-
-  return base;
+  return textureAnimation(base, entityFrame, textureAnimationTenths(rClock[0]));
 }
 
 export function rUpdateAnimatedMaterial(
@@ -131,7 +111,17 @@ export function rUpdateAnimatedMaterialFrame(
   const diffuse =
     (animatedTexture != null ? rTexture(animatedTexture.glTexture) : null) ??
       rTexture(baseTexture.glTexture);
+  return rSetAnimatedMaterialDiffuse(material, diffuse);
+}
 
+/**
+ * Puts `diffuse` (an animation's frame) and its fullbright on `material`;
+ * returns whether either changed.
+ */
+export function rSetAnimatedMaterialDiffuse(
+  material: AnimatedMaterial,
+  diffuse: QuakeTexture | null,
+): boolean {
   if (material.userData?.quakeWorld !== undefined) {
     const fullbright = diffuse != null && diffuse._fullbright != null ?
       diffuse._fullbright :

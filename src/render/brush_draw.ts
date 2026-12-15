@@ -20,6 +20,7 @@ import {
   gl_flashblend,
   glRegisterCullMaterial,
   type QuakeObject3D,
+  type QuakeTexture,
   type RenderEntity,
   type SkySurface,
 } from "./definitions.ts";
@@ -71,6 +72,7 @@ import {
 import { rBuildBrushLiquids, rUpdateBrushLiquids } from "./water.ts";
 import { rDrawSkyChain } from "./sky_chain.ts";
 import { rTexture } from "./texture_handles.ts";
+import { threeTables } from "./scene_tables.ts";
 import { type DrawCache, drawCaches } from "./draw_cache.ts";
 
 /** Surfaces of a brush model that rDrawBrushModel merges into one mesh. */
@@ -81,6 +83,25 @@ interface BrushSurfaceGroup {
   baseTex: Texture;
   lmTex: THREE.DataTexture;
   lmPage: number; // its first surface's, which lmTex is
+}
+
+/**
+ * A brush group's texture for the entity's frame: a world material's from the
+ * view's material table (its alternate for a frame that isn't 0), else
+ * baseTex's animation on the clock rReadFrameClock last read.
+ */
+function rBrushGroupFrame(
+  material: number,
+  baseTex: Texture,
+  frame: number,
+): QuakeTexture | null {
+  if (material >= 0) {
+    const frames = threeTables.materials;
+    return rTexture(
+      frame !== 0 ? frames.alternate[material] : frames.texture[material],
+    );
+  }
+  return rTexture(rTextureAnimationFrame(baseTex, frame).glTexture);
 }
 
 const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to dispose next frame
@@ -178,7 +199,13 @@ function rMergeBrushPolys(clmodel: Model): BrushModelGroup[] {
     const group = surfaceGroups[g];
     const geometry = _mergeGLPolys(group.surfaces, group.polys, group.normals);
     if (geometry == null) continue;
-    groups.push({ baseTex: group.baseTex, lmPage: group.lmPage, geometry });
+    // a model precached after the load: not in the material table
+    groups.push({
+      baseTex: group.baseTex,
+      material: -1,
+      lmPage: group.lmPage,
+      geometry,
+    });
   }
   return groups;
 }
@@ -294,8 +321,11 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
           lightmapGpuUsed[group.lmPage] = 1;
         }
 
-        const t = rTextureAnimationFrame(group.baseTex, e.frame);
-        const diffuse = t != null ? rTexture(t.glTexture) : null;
+        const diffuse = rBrushGroupFrame(
+          group.material,
+          group.baseTex,
+          e.frame,
+        );
 
         // Use cached material to avoid shader recompilation
         const diffuseId = diffuse != null ? diffuse.id : 0;
@@ -324,7 +354,12 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
             group.baseTex.alternateAnims != null)
         ) {
           if (animSurfaces == null) animSurfaces = [];
-          animSurfaces.push({ childIdx, baseTex: group.baseTex, lmTex });
+          animSurfaces.push({
+            childIdx,
+            baseTex: group.baseTex,
+            material: group.material,
+            lmTex,
+          });
         }
 
         childIdx++;
@@ -350,8 +385,7 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
     const children = brushGroup.children;
     for (let a = 0; a < animSurfaces.length; a++) {
       const anim = animSurfaces[a];
-      const t = rTextureAnimationFrame(anim.baseTex, e.frame);
-      const diffuse = t != null ? rTexture(t.glTexture) : null;
+      const diffuse = rBrushGroupFrame(anim.material, anim.baseTex, e.frame);
       // the child mesh rDrawBrushModel built with a world material
       const child = children[anim.childIdx] as
         | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>

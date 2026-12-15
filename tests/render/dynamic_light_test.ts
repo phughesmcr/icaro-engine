@@ -421,9 +421,11 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
 // A one-block map, so rBuildDynamicLightmap has a dlight plane to write.
 function buildDynamicBlock() {
   const oldModel = cl.modelPrecache[1];
+  const oldWorld = cl.worldmodel;
   const oldFrame = rState.rFrameCount;
   try {
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/__dlight.bsp",
       numsurfaces: 1,
       surfaces: [nodeSurface(0, {
@@ -442,6 +444,7 @@ function buildDynamicBlock() {
     gl_rsurf.glBuildLightmaps();
   } finally {
     cl.modelPrecache[1] = oldModel;
+    cl.worldmodel = oldWorld;
     rState.rFrameCount = oldFrame;
   }
 }

@@ -125,16 +125,22 @@ without prediction; it predicts since #941.
   (pmove nudges out instead), and id1's `CheckWaterJump` probe (pmove's
   own water jump). Each was tested against the client's NetQuake arm in
   `prediction_nq_test.ts`, which went with them.
-- pmove's walk moves a step that starts still from the origin rounded to the
+- pmove's walk moves a step that starts still and stuck (in a solid, or
+  blocked a unit along the command's direction) from the origin rounded to the
   wire's 1/8 unit, as Quakespasm-Spiked's `PM_NudgePosition` does every step.
+  A blocked step keeps the rounding only if the walk is free from there, so a
+  player held into a plain wall isn't moved, and the height is rounded up,
+  never onto a floor.
   QW's own rounding is overwritten before it is used. Without the rounding, a
   player that moves left 0.001 inside a wall corner's extent, walking into
   the wall, stopped there for good, as on `lq_e1m2` by door 12, while the
   client walked on from the rounded origin. NetQuake's `SV_TryUnstick` freed
   it before stage 5 PR 6. Moving steps don't round: rounding each step loses
   motion under 1/16 unit on an axis per step (a heading 1 degree off an axis
-  walked straight at 7 ms steps). NetQuake's fly arm doesn't round, as its
-  server doesn't.
+  walked straight at 7 ms steps). Nor do still steps that aren't stuck:
+  rounding those (#1270) set a player who had stood by a wall flush against
+  it and the floor, and they stopped dead walking along it (`lq_e1m1` by the
+  start, x 1032). NetQuake's fly arm doesn't round, as its server doesn't.
 - A pusher rotates only when the progs asked `checkextension` for
   `DP_SV_ROTATINGBMODEL`, as in Quakespasm-Spiked (D9, #806). id never rotates
   one; FTEQW rotates any, except under the rerelease's progs.

@@ -106,6 +106,7 @@ const _pmWaterjumpFlatforward = new Float32Array(3);
 const _pmWaterjumpSpot = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
 const _pmNudged = new Float32Array(3);
+const _pmWishEnd = new Float32Array(3);
 const _pmNudgeSign = [0, -1, 1];
 
 // pmUnroundOrigin's steps along each axis, within half a wire step (1/16)
@@ -1542,8 +1543,17 @@ function pmStepOrFlyMove() {
 }
 
 /**
- * Player is on ground, with no upwards velocity
+ * Player is on ground, with no upwards velocity.
+ * Deviation from NetQuake, as QW: a walk blocked dead (the slide and the
+ * step up both go nowhere) stays stopped. NetQuake's SV_WalkMove then tries
+ * SV_TryUnstick's eight 2-unit nudges; QW's "retry the move with nudges" is a
+ * comment with no code. So a player who overlaps a wall's corner by 1/16 to 2
+ * units and walks straight into the wall's face stops there (lq_e1m2 by door
+ * 12, x 1598 to 1599.9 walking -y), where NetQuake's walked on.
+ * nudgePosition's snap frees only an overlap under 1/16. An approach two
+ * degrees or more off the face's normal slides along it or past the corner.
  * @see QW/client/pmove.c PM_GroundMove
+ * @see WinQuake/sv_phys.c SV_TryUnstick
  */
 function pmGroundMove() {
   pmove.velocity[2] = 0;
@@ -1871,10 +1881,13 @@ function checkWaterJump() {
  * Deviation: QW's snap is overwritten before it is tested, so QW moves from
  * the origin as it was, and a player that moves drifted a fraction into a
  * wall's corner, then walks into the wall, stays stopped there. pmove's own
- * arm snaps a step that starts still, which frees it; Quakespasm-Spiked
- * snaps every step, which loses a step's motion under 1/16 unit on an axis
- * (a slight heading, a slow walk). Its further axial and step-up tries are
- * not ported.
+ * arm snaps a step that starts still and stuck (stillAndStuck), which frees
+ * it, keeping a blocked step's snap only if the walk is free from there, and
+ * rounding the height up (snapUp); Quakespasm-Spiked snaps every step, which
+ * loses a step's motion under 1/16 unit on an axis (a slight heading, a slow
+ * walk), and snapping every still step left a player flush against a wall
+ * they had stood by, to stick walking along it. Its further axial and
+ * step-up tries are not ported.
  * @see QW/client/pmove.c NudgePosition
  * @see Quakespasm-Spiked Quake/pmove.c PM_NudgePosition
  */
@@ -1888,13 +1901,70 @@ export function pmWireCoord(f: number): number {
   return Math.trunc(x > 0 ? x + 0.5 : x - 0.5) / 8;
 }
 
+/**
+ * Whether a walk along the command's level wish direction is blocked where the
+ * player stands: a trace of one unit from the origin gets nowhere. False with
+ * no move asked for.
+ */
+function wishBlocked(): boolean {
+  const fmove = pmove.cmd.forwardmove;
+  const smove = pmove.cmd.sidemove;
+  if (fmove === 0 && smove === 0) {
+    return false;
+  }
+  // forward (c, s) and right (s, -c) at no pitch or roll
+  const yaw = pmove.cmd.angles[YAW] * (Math.PI / 180);
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const x = c * fmove + s * smove;
+  const y = s * fmove - c * smove;
+  const len = Math.hypot(x, y);
+  const end = _pmWishEnd;
+  end[0] = pmove.origin[0] + x / len;
+  end[1] = pmove.origin[1] + y / len;
+  end[2] = pmove.origin[2];
+  return tracePlayerMove(pmove.origin, end).fraction === 0;
+}
+
+const STUCK_NONE = 0;
+const STUCK_SOLID = 1; // in a solid: the wire rounded it into a plat's floor
+const STUCK_BLOCKED = 2; // clear, but its walk is blocked (wishBlocked)
+
+/**
+ * How a step that starts still is stuck where it stands, for nudgePosition's
+ * snap. Icaro's own test: snapping every still step set a player who had
+ * stood by a wall flush against it and the floor, and they stuck walking
+ * along it.
+ */
+function stillAndStuck(): number {
+  const v = pmove.velocity;
+  if (v[0] !== 0 || v[1] !== 0 || v[2] !== 0) {
+    return STUCK_NONE;
+  }
+  if (!testPlayerPosition(pmove.origin)) {
+    return STUCK_SOLID;
+  }
+  return wishBlocked() ? STUCK_BLOCKED : STUCK_NONE;
+}
+
+/**
+ * f rounded up to the 1/8 unit: the snap's height, so that it never sets the
+ * player flush on a floor it was above (a flush contact stops a walk at a
+ * floor's seam)
+ */
+function snapUp(f: number): number {
+  return Math.ceil(f * 8) / 8;
+}
+
 function nudgePosition(snap: boolean) {
   const base = _pmNudgeBase;
   vectorCopy(pmove.origin, base);
 
   const nudged = _pmNudged;
   for (let i = 0; i < 3; i++) {
-    nudged[i] = snap ? pmWireCoord(base[i]) : base[i];
+    nudged[i] = snap ?
+      (i === 2 ? snapUp(base[i]) : pmWireCoord(base[i])) :
+      base[i];
   }
 
   const sign = _pmNudgeSign;
@@ -2608,9 +2678,13 @@ function runPlayerMove(): void {
     return;
   }
 
-  // a step that starts still moves from the wire's origin
-  const v = pmove.velocity;
-  nudgePosition(v[0] === 0 && v[1] === 0 && v[2] === 0);
+  // a step that starts still and stuck moves from the wire's origin, or a
+  // blocked one does if that frees it: a walk into a plain wall isn't snapped
+  const stuck = stillAndStuck();
+  nudgePosition(stuck !== STUCK_NONE);
+  if (stuck === STUCK_BLOCKED && wishBlocked()) {
+    vectorCopy(_pmNudgeBase, pmove.origin);
+  }
 
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);

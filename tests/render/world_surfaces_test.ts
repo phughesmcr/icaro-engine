@@ -419,8 +419,8 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
 
   try {
     const surf = makeBlockSizedSurface();
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/styles.bsp",
       numsurfaces: 1,
       surfaces: [surf],
@@ -477,8 +477,8 @@ Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style p
       styles: new Uint8Array([0, 255, 255, 255]),
       texinfo: { texture: { name: "wall", animTotal: 0 } },
     });
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/stains.bsp",
       numsurfaces: 1,
       surfaces: [surf],
@@ -526,6 +526,58 @@ Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style p
   }
 });
 
+Deno.test("loadWorld's page textures share the front-end's planes, which it marks after the load", () => {
+  const oldFrame = rState.rFrameCount;
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
+  const oldWorldmodel = cl.worldmodel;
+
+  try {
+    // two styles of coloured light: two style planes
+    const surf = Object.assign(makeBlockSizedSurface(), {
+      styles: new Uint8Array([0, 1, 255, 255]),
+    });
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
+      name: "maps/planes.bsp",
+      litfile: true,
+      numsurfaces: 1,
+      surfaces: [surf],
+      vertexes: [],
+      edges: [],
+      surfedges: [],
+    };
+    cl.modelPrecache[2] = null;
+    gl_rsurf.glBuildLightmaps();
+
+    const i = surf.lightmaptexturenum;
+    const block = gl_lightmap.rBlockLightmap(i);
+    assertEqual(gl_lightmap_fe.lightmapPlanes, 2, "the map's style planes");
+    assertEqual(block.styles.length, 2, "a texture a style plane");
+    assertEqual(gl_lightmap.rLightmapPages(), 1, "the descriptor's pages");
+    // written after the load: the textures see it (no copy was taken)
+    const at = i * gl_lightmap_fe.BLOCK_BYTES + 4 * 17;
+    const planes = gl_lightmap_fe.lightmapShared;
+    planes[1][at] = 77;
+    planes[gl_lightmap_fe.LM_DLIGHT][at] = 99;
+    assertEqual(block.styles[1].image.data[4 * 17], 77, "the second plane");
+    assertEqual(block.dlight.image.data[4 * 17], 99, "the dlight plane");
+    assertEqual(block.styles[0].image.data[4 * 17] !== 77, true, "not plane 0");
+
+    const changes = gl_scene_tables.threeTables.lightmaps;
+    assertEqual(changes.dirty[i], 0, "the load leaves the page clean");
+    gl_lightmap_fe.rMarkAllLightmapsChanged();
+    assertEqual(changes.dirty[i] !== 0, true, "the scene's table is marked");
+    gl_lightmap.rBlendLightmaps();
+  } finally {
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
+    cl.worldmodel = oldWorldmodel;
+    gl_rsurf.glBuildLightmaps();
+    rState.rFrameCount = oldFrame;
+  }
+});
+
 Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
   const oldFrame = rState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
@@ -539,8 +591,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     surfaces[count - 1].styles[0] = 0;
     surfaces[count - 1].samples = new Uint8Array(FULL_LUXELS * FULL_LUXELS)
       .fill(200);
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/big.bsp",
       numsurfaces: count,
       surfaces: surfaces,
@@ -629,8 +681,8 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
   try {
     const surfaces = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
-    cl.worldmodel = null;
-    cl.modelPrecache[1] = {
+    // the world: SceneResources.loadWorld makes the pages' textures
+    cl.worldmodel = cl.modelPrecache[1] = {
       name: "maps/big.bsp",
       numsurfaces: count,
       surfaces: surfaces,
@@ -1769,4 +1821,85 @@ Deno.test("r_drawworld 0 hides the world in single player only", () => {
   // a multiplayer game ignores it, as QuakeSpasm's R_SetupView does
   assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 4), true);
   assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 16), true);
+});
+
+/** glBuildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first). */
+async function withAnimatedWorld(name, textures, body) {
+  await import("../support/model_bind.ts"); // the model cache's file loader
+  const model_mod = await import("../../src/sim/model/load.ts");
+  const { comAddPack } = await import("../../src/fs/game_files.ts");
+  const { writeMap, smallMap } = await import(
+    "../../tools/formats/synthetic_bsp.js"
+  );
+  const map = smallMap();
+  map.texinfo = 1;
+  map.textures = textures;
+  for (const face of map.faces) face.texinfo = 0;
+  const bytes = writeMap(false, map);
+  comAddPack({
+    files: [{ name, filepos: 0, filelen: bytes.length }],
+    data: new Uint8Array(bytes).buffer,
+  });
+  const world = model_mod.modForName(name, true);
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  try {
+    cl.worldmodel = world;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = world;
+    gl_rsurf.glBuildLightmaps();
+    const base = world.textures.find((t) => t !== null && t.name[1] === "0");
+    await body(base, gl_scene_tables.threeTables.materials.texture);
+  } finally {
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.modelPrecache[i] = oldModels[i];
+    }
+    gl_rsurf.glBuildLightmaps();
+  }
+}
+
+Deno.test("an animated world batch in a texture array takes the view's material frame", async () => {
+  const arrays = await import("../../src/render/world_arrays.ts");
+  const { rTexture } = await import("../../src/render/texture_handles.ts");
+  await withAnimatedWorld("maps/__anim_arrays.bsp", [
+    { name: "+0slip", flags: 0 },
+    { name: "+1slip", flags: 0 },
+  ], (base, frames) => {
+    const ref = arrays.worldarraysAdd(base, 0); // the load's, cached
+    assertEqual(ref !== null && ref.code < 0, true, "an animated slot");
+    const layers = ref.cls.layerMap.array;
+    const slot = -1 - ref.code;
+    for (const frame of [base.animNext, base]) {
+      frames[0] = frame.glTexture; // material 0: the map's one texture
+      gl_world_meshes.rUpdateWorldTextureAnimations();
+      assertEqual(
+        layers[slot],
+        ref.cls.layerOf.get(rTexture(frame.glTexture)),
+        "the slot shows the table's frame, " + frame.name,
+      );
+    }
+  });
+});
+
+Deno.test("an animated world batch of its own takes the view's material frame", async () => {
+  const { worldBatchedMeshes } = await import(
+    "../../src/render/surface_state.ts"
+  );
+  const big = { width: 32, height: 32, pixels: new Uint8Array(32 * 32) };
+  // frames of two sizes: no texture array, so a batch of its own
+  await withAnimatedWorld("maps/__anim_own.bsp", [
+    { name: "+0slip", flags: 0 },
+    { name: "+1slip", flags: 0, ...big },
+  ], (_base, frames) => {
+    assertEqual(worldBatchedMeshes.length > 0, true, "the world's batches");
+    const shown = new THREE.Texture();
+    frames[0] = rTextureAdd(shown);
+    gl_world_meshes.rUpdateWorldTextureAnimations();
+    assertEqual(
+      worldBatchedMeshes.every((b) => b.material.map === shown),
+      true,
+      "each batch shows the table's frame",
+    );
+  });
 });

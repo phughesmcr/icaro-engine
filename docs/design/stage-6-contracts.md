@@ -288,8 +288,24 @@ Eighth part: `material` numbers the textures the rows name, first named first
 `materialTexture` holds each one's base handle. The world, water and brush
 builds group by it and read the handle from it; they still read a material's
 animation frames from its texture (`worldDescMaterial`) until the view's
-`materialTexture` and `materialAlternate` carry them. Those, the pages and the
-planes come in the rest of 3c.
+`materialTexture` and `materialAlternate` carry them.
+Ninth part: they do, as `tables.materials.texture` and `.alternate` (nested
+like `world` and `lightmaps`). `loadWorld` sizes them (grow-only) and writes
+every material's frames at the load's clock; once a view, before the world is
+drawn or hidden, the front-end rewrites the materials that animate
+(`frontend/texture_anim.ts`, which now holds R_TextureAnimation). The world
+batches, the texture arrays' slots and the brush groups of loaded models read
+them. A brush model precached after the load, a brush entity's liquids and the
+legacy chains still animate their `Texture`s through the same function; the
+texture arrays' load still walks a material's frames from its `Texture`.
+Tenth part: `numPages`, `stylePlanes` and `dlightPlane` are the front-end's
+plane buffers themselves (`lightmapShared`), which it goes on writing, so the
+backend keeps them: `loadWorld` makes the pages' textures and arrays over them
+first, before the batches that sample them, and sizes `tables.lightmaps`;
+`clearWorld` disposes them. The front-end binds the resized changes table once
+`loadWorld` returns (`rLightmapChangesLoad`). A map's pages are only made with
+a world now. The backend still reads the pages' format (`lightmapBytes`, mono
+or RGBA) and the dynamic lights' frame from the front-end.
 
 ### Tables written each view
 

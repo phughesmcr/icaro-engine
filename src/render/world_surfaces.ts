@@ -63,14 +63,15 @@ import {
 import {
   lightmapPolys,
   rBlendLightmaps,
-  rBuildLightmapPlanes,
-  rDisposeLightmapAtlas,
+  rLightmapPages,
   rRenderDynamicLightmaps,
   rUpdateLightmapUniforms,
 } from "./lightmap.ts";
 import {
   glCreateSurfaceLightmap,
-  lightmapState,
+  rFillLightmapPlanes,
+  rLightmapChangesLoad,
+  rResetLightmapBlocks,
   rSetLightmapFormat,
   rUpdateSurfaceLightmap,
 } from "./frontend/lightmap.ts";
@@ -260,7 +261,7 @@ export function rDrawWorld(): void {
   rState.currenttexture = -1;
 
   // clear lightmap polys
-  for (let i = 0; i < lightmapState.count; i++) {
+  for (let i = 0; i < rLightmapPages(); i++) {
     lightmapPolys[i] = null;
   }
 
@@ -602,7 +603,7 @@ export function glBuildLightmaps(): void {
   // Force visibility update on first frame after map load
   _visibilityNeedsUpdate = true;
 
-  rDisposeLightmapAtlas();
+  rResetLightmapBlocks(); // clearWorld disposed their textures
 
   rState.rFrameCount = 1; // no dlightcache
 
@@ -653,7 +654,7 @@ export function glBuildLightmaps(): void {
     }
   }
 
-  rBuildLightmapPlanes(clRef, coloured);
+  rFillLightmapPlanes(clRef, coloured);
 
   rUpdateLightmapUniforms();
 
@@ -671,6 +672,8 @@ export function glBuildLightmaps(): void {
     const externals = worldDescExternals(clRef.modelPrecache ?? [], worldmodel);
     const desc = worldDescBuild(worldmodel, externals);
     threeScene.resources.loadWorld(desc);
+    // loadWorld sized the changes for the pages: mark them from now on
+    rLightmapChangesLoad(threeScene.tables.lightmaps);
     // the batches and brush models hold these surfaces' vertices now
     worldDescReleasePolys(desc);
   }

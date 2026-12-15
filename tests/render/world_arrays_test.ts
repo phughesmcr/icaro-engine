@@ -57,17 +57,17 @@ Deno.test("WorldArrays: textures of one size share an array, one layer each", ()
   const a = makeTexture("a", 8, 8, 10);
   const b = makeTexture("b", 8, 8, 20);
   const c = makeTexture("c", 16, 8, 30);
-  const ra = arrays.worldarraysAdd(a);
-  const rb = arrays.worldarraysAdd(b);
-  const rc = arrays.worldarraysAdd(c);
+  const ra = arrays.worldarraysAdd(a, 1);
+  const rb = arrays.worldarraysAdd(b, 2);
+  const rc = arrays.worldarraysAdd(c, 3);
   assertEqual(ra.cls, rb.cls, "same size shares a class");
   if (rc.cls === ra.cls) throw new Error("another size needs another array");
   assertEqual(ra.code, 0, "first layer");
   assertEqual(rb.code, 1, "second layer");
-  assertEqual(arrays.worldarraysAdd(a), ra, "a texture is added once");
+  assertEqual(arrays.worldarraysAdd(a, 1), ra, "a texture is added once");
 
   const bare = { ...a, name: "bare", glTexture: rTextureAdd({ image: null }) };
-  assertEqual(arrays.worldarraysAdd(bare), null, "no pixels: no array");
+  assertEqual(arrays.worldarraysAdd(bare, 5), null, "no pixels: no array");
   arrays.worldarraysReset();
 });
 
@@ -75,8 +75,8 @@ Deno.test("WorldArrays_Build holds the pixels once, as views of the array", () =
   arrays.worldarraysReset();
   const a = makeTexture("a", 8, 8, 10);
   const b = makeTexture("b", 8, 8, 20);
-  const ra = arrays.worldarraysAdd(a);
-  arrays.worldarraysAdd(b);
+  const ra = arrays.worldarraysAdd(a, 6);
+  arrays.worldarraysAdd(b, 7);
   arrays.worldarraysBuild();
   const arr = ra.cls.diffuseArray;
   assertEqual(arr.image.depth, 2, "two layers");
@@ -93,8 +93,8 @@ Deno.test("WorldArrays: an animation takes a slot and WorldArrays_Animate moves 
   arrays.worldarraysReset();
   const frames = makeAnim("water", 8, 8, [1, 2, 3]);
   const still = makeTexture("still", 8, 8, 9);
-  const rs = arrays.worldarraysAdd(still);
-  const ra = arrays.worldarraysAdd(frames[0]);
+  const rs = arrays.worldarraysAdd(still, 8);
+  const ra = arrays.worldarraysAdd(frames[0], 9);
   assertEqual(rs.code, 0, "still texture: its layer");
   assertEqual(ra.code, -1, "animation: -1 - slot");
   assertEqual(ra.cls.layers.length, 4, "every frame is a layer");
@@ -115,7 +115,7 @@ Deno.test("WorldArrays: a frame of another size keeps the animation out of the a
   arrays.worldarraysReset();
   const frames = makeAnim("odd", 8, 8, [1, 2]);
   frames[1].glTexture = rTextureAdd(makeGlTexture(16, 16, 5));
-  assertEqual(arrays.worldarraysAdd(frames[0]), null, "mixed sizes");
+  assertEqual(arrays.worldarraysAdd(frames[0], 10), null, "mixed sizes");
   arrays.worldarraysReset();
 });
 
@@ -125,7 +125,7 @@ Deno.test("WorldArrays: a full array starts another", () => {
   let first = null;
   let last = null;
   for (let i = 0; i <= n; i++) {
-    const r = arrays.worldarraysAdd(makeTexture("t" + i, 4, 4, i & 255));
+    const r = arrays.worldarraysAdd(makeTexture("t" + i, 4, 4, i & 255), i);
     if (i === 0) first = r;
     last = r;
   }

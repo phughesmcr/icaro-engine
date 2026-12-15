@@ -534,14 +534,13 @@ export function rSetLightmapFormat(litfile: boolean): void {
 /**
  * glBuildLightmaps, once glCreateSurfaceLightmap has placed every surface:
  * the planes the map needs, their data and the surfaces' samples. The
- * backend's rBuildLightmapPlanes then makes the block textures over it.
+ * backend makes the block textures over them at SceneResources.loadWorld
+ * (WorldDesc `stylePlanes`, `dlightPlane`).
  */
 export function rFillLightmapPlanes(
   clRef: RenderWorld,
   litfile: boolean,
-  changes: LightmapChanges,
 ): void {
-  _changes = changes;
   // The planes the map needs: its mono samples fit one; coloured ones take a
   // plane a style up to 3 (four styles share the transposed three)
   let styles = 1;
@@ -576,13 +575,21 @@ export function rFillLightmapPlanes(
       rFillSurfaceLightmap(surf);
     }
   }
-
-  for (let i = 0; i < count; i++) rClearLightmapChange(i);
 }
 
 /**
- * glBuildLightmaps: forgets the last map's blocks and their bytes (the
- * backend's rDisposeLightmapAtlas disposes their textures).
+ * glBuildLightmaps, once SceneResources.loadWorld has sized the scene's
+ * lightmap changes for the pages: the table the front-end marks from now on,
+ * with every page clean (the backend made its textures from the planes).
+ */
+export function rLightmapChangesLoad(changes: LightmapChanges): void {
+  _changes = changes;
+  for (let i = 0; i < lightmapState.count; i++) rClearLightmapChange(i);
+}
+
+/**
+ * glBuildLightmaps: forgets the last map's blocks and their bytes
+ * (SceneResources.clearWorld has disposed their textures).
  */
 export function rResetLightmapBlocks(): void {
   for (let p = 0; p < lightmapShared.length; p++) lightmapShared[p] = null;

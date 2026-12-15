@@ -48,8 +48,8 @@ interface WorldTextureClass {
   /** every frame texture, in layer order */
   layers: QuakeTexture[];
   layerOf: Map<QuakeTexture, number>;
-  /** the base textures of the animations drawn from this array, by slot */
-  anims: Texture[];
+  /** the world materials of the animations drawn from this array, by slot */
+  anims: number[];
   animSlotOf: Map<Texture, number>;
   /** slot -> the layer the slot's animation is on now; null until built */
   layerMap: UniformArrayNode<"float"> | null;
@@ -100,7 +100,10 @@ function worldarraysFrames(base: Texture): Texture[] {
  * another size or mipmap setting, or no RGBA8 pixels (it keeps a batch of its
  * own). Call worldarraysBuild once every texture is in.
  */
-export function worldarraysAdd(t: Texture): WorldTextureRef | null {
+export function worldarraysAdd(
+  t: Texture,
+  material: number,
+): WorldTextureRef | null {
   const known = _refs.get(t);
   if (known !== undefined) return known;
 
@@ -158,7 +161,7 @@ export function worldarraysAdd(t: Texture): WorldTextureRef | null {
   let code: number;
   if (t.animTotal > 0) {
     const slot = cls.anims.length;
-    cls.anims.push(t);
+    cls.anims.push(material);
     cls.animSlotOf.set(t, slot);
     code = -1 - slot;
   } else {
@@ -236,10 +239,11 @@ export function worldarraysBuild(): void {
 
 /**
  * Points each animated slot at the layer of the frame it shows now. frameOf
- * is the animation's current frame texture (rTextureAnimationFrame).
+ * is the current frame texture of a slot's world material (the view's
+ * material table).
  */
 export function worldarraysAnimate(
-  frameOf: (base: Texture) => QuakeTexture | null,
+  frameOf: (material: number) => QuakeTexture | null,
 ): void {
   for (let c = 0; c < _classes.length; c++) {
     const cls = _classes[c];
