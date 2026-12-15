@@ -269,10 +269,10 @@ export function rFillLightStyles(
 /**
  * The WorldDesc of a loaded map's world model, after buildSurfaceDisplayList
  * and glCreateSurfaceLightmap have run on its surfaces. Every surface has a
- * row; one nothing draws from it (sky, no texture, no polygon or fewer than 3
- * vertices, a brush model's liquid) has no vertices. A world liquid's are
- * its warp polygons' (rFillWarpArrays), with normals of 0. Allocates, once a
- * map.
+ * row; one nothing draws from it (no texture, no polygon or fewer than 3
+ * vertices, a brush model's sky or liquid) has no vertices. A world liquid's
+ * are its warp polygons' (rFillWarpArrays), with normals of 0; a world sky's
+ * are only positions (rFillSkyArrays). Allocates, once a map.
  */
 export function worldDescBuild(model: Model): WorldDesc {
   const surfaces = model.surfaces!; // a loaded map has surfaces
@@ -318,14 +318,14 @@ export function worldDescBuild(model: Model): WorldDesc {
     if ((surf.flags & SURF_UNDERWATER) !== 0) f |= WORLD_SURF_UNDERWATER;
     if ((surf.flags & SURF_DRAWTILED) !== 0) f |= WORLD_SURF_TILED;
     flags[k] = f;
-    if ((f & WORLD_SURF_SKY) !== 0) continue;
     const p = surf.polys;
     if (p === null) continue;
     const info = surf.texinfo;
     if (info === null || info === undefined || info.texture === null) continue;
-    if ((f & WORLD_SURF_WATER) !== 0) {
-      // a brush model's liquid (in no leaf) is drawn from its polygons
-      // (rBuildBrushLiquids), so only the world's get vertices
+    if ((f & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) {
+      // a brush model's sky or liquid (in no leaf) is drawn from its
+      // polygons (rBuildBrushSky, rBuildBrushLiquids), so only the world's
+      // get vertices
       if (order[k] >= 0) vertexCount[k] = rWarpVertexCount(surf);
     } else if (p.numverts >= 3) { // else drawGLPoly draws nothing
       vertexCount[k] = (p.numverts - 2) * 3;
@@ -344,6 +344,10 @@ export function worldDescBuild(model: Model): WorldDesc {
     const surf = surfaces[k];
     const v = firstVertex[k];
     rFillLightStyles(surf, lmStyles, v, count);
+    if ((flags[k] & WORLD_SURF_SKY) !== 0) {
+      rFillSkyArrays(surf, position.subarray(v * 3));
+      continue;
+    }
     if ((flags[k] & WORLD_SURF_WATER) !== 0) {
       rFillWarpArrays(
         surf,
@@ -413,13 +417,54 @@ export function worldDescReleasePolys(model: Model, desc: WorldDesc): void {
   if (surfaces === null) return;
   for (let k = 0; k < desc.numSurfaces; k++) {
     if (desc.vertexCount[k] === 0 || desc.order[k] < 0) continue;
-    // the turb pass still draws a liquid from its polygons (world_surfaces.ts)
-    if ((desc.flags[k] & WORLD_SURF_WATER) !== 0) continue;
+    // the turb pass still draws a liquid from its polygons (world_surfaces.ts),
+    // and a brush entity drawing the world copies its sky's (rBuildBrushSky)
+    if ((desc.flags[k] & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
     surfaces[k].polys = null;
   }
 }
 
-/** The vertices of a liquid's warp polygons as a triangle list. */
+/**
+ * Writes a sky surface's polygons (glPolyForUnlitSurface) as a triangle list
+ * from the start of `positions`, in the winding the sky pass draws them:
+ * triangle i is (v0, v_{i+1}, v_{i+2}). Only positions: the sky material
+ * works out its s/t per fragment from the view direction.
+ * @see WinQuake/gl_warp.c EmitSkyPolys
+ */
+export function rFillSkyArrays(surf: MSurface, positions: Float32Array): void {
+  let o = 0;
+  for (let p: GLPoly | null = surf.polys; p !== null; p = p.next) {
+    for (let i = 2; i < p.numverts; i++) {
+      skyVertex(p, 0, positions, o);
+      skyVertex(p, i - 1, positions, o + 3);
+      skyVertex(p, i, positions, o + 6);
+      o += 9;
+    }
+  }
+}
+
+/** Copies vertex j of p's position to positions[o..o+2]. */
+function skyVertex(
+  p: GLPoly,
+  j: number,
+  positions: Float32Array,
+  o: number,
+): void {
+  const verts = p.verts;
+  if (verts instanceof Float32Array) {
+    const vi = j * VERTEXSIZE;
+    positions[o] = verts[vi];
+    positions[o + 1] = verts[vi + 1];
+    positions[o + 2] = verts[vi + 2];
+  } else {
+    const vert = verts[j];
+    positions[o] = vert[0];
+    positions[o + 1] = vert[1];
+    positions[o + 2] = vert[2];
+  }
+}
+
+/** The vertices of a sky's or liquid's polygons as a triangle list. */
 export function rWarpVertexCount(surf: MSurface): number {
   let tris = 0;
   for (let p: GLPoly | null = surf.polys; p !== null; p = p.next) {

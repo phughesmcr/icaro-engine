@@ -18,7 +18,11 @@ import {
 } from "./materials.ts";
 import { rOrigin } from "./frontend/refdef.ts";
 import { type SkySurface } from "./definitions.ts";
-import { VERTEXSIZE } from "../sim/model/types.ts";
+import { type Model, VERTEXSIZE } from "../sim/model/types.ts";
+import {
+  WORLD_SURF_SKY,
+  type WorldDesc,
+} from "../platform/ports/scene_port.ts";
 import { modelState } from "../sim/model/model_state.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { rWarpTime } from "./surface_anim.ts";
@@ -50,7 +54,8 @@ export function rSkyBoxMaterial(
 // Builds sky geometry in Quake coordinate space.
 // layer: 0 = solid layer, 1 = alpha layer
 
-function emitSkyPolysQuake(
+/** Exported for tests: rBuildWorldSky fills the same caches. */
+export function emitSkyPolysQuake(
   fa: SkySurface,
   layer: number,
 ): THREE.BufferGeometry | null {
@@ -114,6 +119,56 @@ function emitSkyPolysQuake(
   }
 
   return cached.geometry;
+}
+
+/** A sky layer's geometry of `count` vertices of desc from `first`. */
+function rSkyGeometryFromDesc(
+  desc: WorldDesc,
+  first: number,
+  count: number,
+): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(
+      desc.position.slice(first * 3, (first + count) * 3),
+      3,
+    ),
+  );
+  // unused: the shader sets vMapUv
+  geometry.setAttribute(
+    "uv",
+    new THREE.BufferAttribute(new Float32Array(count * 2), 2),
+  );
+  return geometry;
+}
+
+/**
+ * SceneResources.loadWorld's sky: each world sky surface's two layer
+ * geometries, from its rows in `desc` (rFillSkyArrays), in the caches
+ * emitSkyPolysQuake would fill on its first draw. The same triangles, not
+ * indexed. A brush model's sky has no vertices in `desc` and is built from
+ * its polygons when drawn.
+ */
+export function rBuildWorldSky(worldmodel: Model, desc: WorldDesc): void {
+  const surfaces = worldmodel.surfaces;
+  if (surfaces === null) return;
+  for (let k = 0; k < desc.numSurfaces; k++) {
+    if ((desc.flags[k] & WORLD_SURF_SKY) === 0) continue;
+    const count = desc.vertexCount[k];
+    if (count === 0) continue;
+    const first = desc.firstVertex[k];
+    const fa: SkySurface = surfaces[k];
+    fa._skyGeoCache = {
+      geometry: rSkyGeometryFromDesc(desc, first, count),
+      vertexCount: count,
+    };
+    fa._skyGeoCache2 = {
+      geometry: rSkyGeometryFromDesc(desc, first, count),
+      vertexCount: count,
+    };
+    _turbSkySurfaces.add(fa);
+  }
 }
 
 // rDrawSkyChain

@@ -104,7 +104,7 @@ Deno.test("worldDescBuild gives the solid surfaces drawGLPoly's triangle list", 
 Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () => {
   const turb = { ...poly(4, 0), next: poly(3, 50) }; // two warp polygons
   const surfaces = [
-    surface({ flags: SURF_DRAWSKY }),
+    surface({ flags: SURF_DRAWSKY }), // in no leaf: a brush model's sky
     surface({ flags: SURF_DRAWTURB, polys: turb }),
     surface({ texinfo: { texture: null } }),
     surface({ polys: null }),
@@ -116,8 +116,8 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
   ];
   const leaf = {
     contents: -1,
-    firstmarksurface: surfaces.slice(0, 8),
-    nummarksurfaces: 8,
+    firstmarksurface: surfaces.slice(1, 8),
+    nummarksurfaces: 7,
   };
   const desc = worldDescBuild(model(surfaces, [null, leaf]));
   assertEquals(Array.from(desc.vertexCount), [0, 9, 0, 0, 0, 6, 6, 0, 0]);
@@ -149,6 +149,34 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
   assertEquals(Array.from(desc.lmUv.subarray(0, 18)), Array.from(lm));
 });
 
+Deno.test("worldDescBuild writes a world sky's triangles in the sky pass's winding", () => {
+  const two = { ...poly(4, 0), next: poly(3, 50) };
+  const sky = surface({ flags: SURF_DRAWSKY, polys: two });
+  const noTexture = surface({
+    flags: SURF_DRAWSKY,
+    texinfo: { texture: null },
+  });
+  const leaf = {
+    contents: -1,
+    firstmarksurface: [sky, noTexture],
+    nummarksurfaces: 2,
+  };
+  const desc = worldDescBuild(model([sky, noTexture], [null, leaf]));
+  assertEquals(Array.from(desc.vertexCount), [9, 0], "2 + 1 triangles");
+  assertEquals(Array.from(desc.flags), [WORLD_SURF_SKY, WORLD_SURF_SKY]);
+  // (v0, v1, v2) (v0, v2, v3), then the second polygon's (v0, v1, v2)
+  const at = (p: { verts: Float32Array }, j: number) =>
+    Array.from(p.verts.subarray(j * VERTEXSIZE, j * VERTEXSIZE + 3));
+  const want = [0, 1, 2, 0, 2, 3].flatMap((j) => at(two, j))
+    .concat([0, 1, 2].flatMap((j) => at(two.next, j)));
+  assertEquals(Array.from(desc.position.subarray(0, 27)), want);
+  assertEquals(
+    Array.from(desc.normal.subarray(0, 27)).every((n) => n === 0),
+    true,
+    "positions only",
+  );
+});
+
 Deno.test("worldDescBuild orders each surface by the first leaf that lists it", () => {
   const s = [surface(), surface(), surface(), surface()];
   const leafs = [
@@ -171,14 +199,16 @@ Deno.test("worldDescBuild orders each surface by the first leaf that lists it", 
 Deno.test("worldDescReleasePolys frees only the polygons the world batches hold", () => {
   const solid = surface();
   const water = surface({ flags: SURF_DRAWTURB });
+  const sky = surface({ flags: SURF_DRAWSKY });
   const brush = surface(); // in no leaf: a brush model's
   const leafs = [
     null,
-    { contents: -1, firstmarksurface: [solid, water], nummarksurfaces: 2 },
+    { contents: -1, firstmarksurface: [solid, water, sky], nummarksurfaces: 3 },
   ];
-  const m = model([solid, water, brush], leafs);
+  const m = model([solid, water, sky, brush], leafs);
   worldDescReleasePolys(m, worldDescBuild(m));
   assertEquals(solid.polys, null, "in the batches");
   assertEquals(water.polys !== null, true, "the water pass reads its own");
+  assertEquals(sky.polys !== null, true, "a brush entity copies the sky's");
   assertEquals(brush.polys !== null, true, "the brush pass reads its own");
 });

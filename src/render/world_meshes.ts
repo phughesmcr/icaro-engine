@@ -61,6 +61,7 @@ import {
   rIsWaterBatch,
 } from "./water.ts";
 import { rTexture } from "./texture_handles.ts";
+import { rBuildWorldSky } from "./sky_chain.ts";
 import {
   WORLD_SURF_SKY,
   WORLD_SURF_UNDERWATER,
@@ -264,6 +265,9 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
 
   // The liquids (a group of their own: see waterGroup)
   rBuildWaterBatches(worldmodel, desc);
+
+  // The sky's geometries (drawn by rDrawSkyChain, not batched)
+  rBuildWorldSky(worldmodel, desc);
 
   // Batches stay visible until rUpdateWorldVisibility first runs for this map
   _worldBatchVisibleCount = new Uint32Array(worldBatchedMeshes.length);
