@@ -46,16 +46,12 @@ import {
 } from "../platform/ports/scene_port.ts";
 // glDrawAliasFrame
 //
-// Build a Three.js BufferGeometry from a single pose of an alias model.
-// Uses the command list to reconstruct triangle strips/fans into indexed triangles.
-//
-// Caches geometry template (positions, UVs, indices, normals, lightnormalindices)
-// per (paliashdr, posenum) to avoid recomputation every frame. Vertex colors
-// are updated in place from a pre-allocated buffer.
-
-// Shared buffers for int-to-float bit casting
-const _castIntBuf = new Int32Array(1);
-const _castFloatView = new Float32Array(_castIntBuf.buffer);
+// A pose of an alias model as a geometry template: an .mdl's positions,
+// normals and light normal indices decoded from its mesh's packed pose the
+// first time it is drawn, with the triangle list and uvs the front-end made
+// (frontend/alias_mesh.ts), which every pose shares. Templates are cached on
+// the mesh per pose. Vertex colors are updated in place from a pre-allocated
+// buffer.
 
 /** @see QuakeSpasm Quake/r_alias.c GL_DrawAliasFrame */
 export function glDrawAliasFrame(

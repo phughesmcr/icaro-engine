@@ -153,3 +153,46 @@ Deno.test("a vertex a pose lacks is marked missing, and the sphere puts it at th
   // vertexes at x 0..4 (doubled, less 1: -1..3) and the origin's 0
   assertEquals(made[0].cullCenter[0], 1);
 });
+
+/** One triangle over a 7 x 4 skin, its vertex 1 on the seam at s 1. */
+function seamHeader(facesfront: number): AliasHdr {
+  const hdr = new AliasHdr();
+  hdr.numverts = 3;
+  hdr.numtris = 1;
+  hdr.numposes = 1;
+  hdr.skinwidth = 7;
+  hdr.skinheight = 4;
+  const tri = new MTriangle();
+  tri.facesfront = facesfront;
+  tri.vertindex.set([0, 1, 2]);
+  hdr.triangles = [tri];
+  hdr.stverts = [[0, 0, 0], [1, 2, 1], [2, 3, 0]].map(([s, t, onseam]) => {
+    const v = new STVert();
+    v.s = s;
+    v.t = t;
+    v.onseam = onseam;
+    return v;
+  });
+  // a vertex's x is its index, to find it in the command list's order
+  hdr.poseverts = [Uint8Array.from([0, 1, 2].flatMap((i) => [i, 0, 0, 0]))];
+  return hdr;
+}
+
+/** Each file vertex's s, from the mesh's uvs, by the pose's x. */
+function sByVertex(facesfront: number): number[] {
+  const { resources, made } = recording();
+  aliasMakeDisplayLists(resources, new Model(), seamHeader(facesfront));
+  const desc = made[0];
+  const out: number[] = [];
+  for (let j = 0; j < desc.numVerts; j++) {
+    out[desc.poses[0][j * 4]] = desc.uv[j * 2];
+  }
+  return out;
+}
+
+Deno.test("a back-facing triangle takes a seam vertex's s from the skin's back half", () => {
+  const f = (s: number) => Math.fround((s + 0.5) / 7);
+  // half of 7 is 3 (C int division): the seam vertex's s 1 becomes 4
+  assertEquals(sByVertex(0), [f(0), f(4), f(2)], "back-facing");
+  assertEquals(sByVertex(1), [f(0), f(1), f(2)], "front-facing: no shift");
+});
