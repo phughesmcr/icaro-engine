@@ -42,6 +42,20 @@ const pmove = createPlayerMove();
 const { svRecursiveHullCheck } = await import("../../../src/sim/world.ts");
 const { Trace } = await import("../../../src/sim/trace.ts");
 
+// first in the file: nothing has run pmInitBoxHull or pmoveInit yet
+Deno.test("the box hull is built at load, before pmoveInit", () => {
+  // unbuilt, each child is node 0, and a trace against a box loops for ever
+  const box = pmHullForBox([-16, -16, -24], [16, 16, 32]);
+  for (let i = 0; i < 6; i++) {
+    assertEqual(box.clipnodes[i].children[i & 1], CONTENTS_EMPTY, `node ${i}`);
+    assertEqual(
+      box.clipnodes[i].children[(i & 1) ^ 1],
+      i < 5 ? i + 1 : CONTENTS_SOLID,
+      `node ${i}`,
+    );
+  }
+});
+
 Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   // The root divides on X. Each child then collides at a slightly different
   // Y plane, forcing the recursive trace to back its impact point out of solid.

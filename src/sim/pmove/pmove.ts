@@ -527,6 +527,11 @@ export function pmInitBoxHull(): void {
   }
 }
 
+// Icaro: built at load as well as by pmoveInit (QW builds it only in
+// Pmove_Init). Unbuilt, every child is node 0, so a trace against a box loops
+// for ever: a test run alone, or a caller that hasn't run pmoveInit, hung.
+pmInitBoxHull();
+
 /**
  * To keep everything totally uniform, bounding boxes are turned into small
  * BSP trees instead of being compared directly.
