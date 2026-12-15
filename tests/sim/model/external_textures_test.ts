@@ -377,7 +377,7 @@ Deno.test("an image takes the sizes its model loaded with, as the 8-bit texture 
   });
 });
 
-Deno.test("a shrunk image's file is not kept either, and is read again when asked for", async () => {
+Deno.test("a shrunk image's file is not kept either", async () => {
   for (const picmip of [1, 0]) {
     await withSizes(picmip, 0, async () => {
       const name = "__let" + picmip;
@@ -392,13 +392,14 @@ Deno.test("a shrunk image's file is not kept either, and is read again when aske
             assertEqual(rTexture(t.glTexture).image.data[2], 255, "installed");
           }
         }
+        return rTexture(textureNamed(mod, name).glTexture).image.data;
       };
-      await load();
+      const pixels = await load();
       assertEqual(reads.length, 1, "one read for both textures");
       assertEqual(comFindFile(file) === null, picmip === 1, "let go");
-      await load();
-      assertEqual(reads.length, picmip === 1 ? 2 : 1, "reads after a reload");
-
+      const again = await load();
+      assertEqual(again === pixels, picmip === 1, "full-size pixels not kept");
+      assertEqual(reads.length, 1, "either way, not read again");
       // a map change before the image arrives
       const { base, map } = mapWithTextures([name]);
       const mod = loadMap(base, map);
@@ -407,6 +408,71 @@ Deno.test("a shrunk image's file is not kept either, and is read again when aske
       assertEqual(comFindFile(file) === null, picmip === 1, "dropped, let go");
     });
   }
+});
+
+// What each load asks the pak for, the world built before the images arrive as
+// in a game. A restart is modClearAll, then the same map again.
+Deno.test("a restart reads no shrunk image again, and another map or size lets them go", async () => {
+  await withWorlds(async () => {
+    const files = ["a", "a_glow", "b"].map((n) => `textures/__keep_${n}.tga`);
+    const reads = addLazyFiles(files.map((f) => [f, tga(8, 8, GLOW)]));
+    const maps = { a: wallMap(["__keep_a"]), b: wallMap(["__keep_b"]) };
+    const play = async (name) => {
+      reads.length = 0;
+      model_mod.modClearAll();
+      const mod = loadMap(maps[name].base, maps[name].map);
+      buildWorld(mod);
+      await upload.glWaitExternalTextures();
+      for (const file of files) {
+        assertEqual(comFindFile(file), null, file + " let go");
+      }
+      const texture = rTexture(textureNamed(mod, "__keep_" + name).glTexture);
+      return {
+        read: reads.length,
+        size: sizeOf(texture),
+        pixels: texture.image.data,
+        glow: texture._fullbright?.image.data,
+      };
+    };
+
+    await withSizes(1, 0, async () => {
+      const first = await play("a");
+      assertEqual(first.read, 2, "the first load, with the glow");
+      for (let i = 0; i < 3; i++) {
+        const again = await play("a");
+        assertEqual(again.read, 0, "a restart");
+        assertEqual(again.size, "4x4", "the shrunk image");
+        assertEqual(again.pixels, first.pixels, "shared, not a copy");
+        assertEqual(again.glow, first.glow, "the glow's too");
+      }
+    });
+    await withSizes(2, 0, async () => {
+      const other = await play("a");
+      assertEqual(other.read, 2, "another size");
+      assertEqual(other.size, "2x2", "the new size");
+      assertEqual((await play("a")).read, 0, "a restart at it");
+    });
+    await withSizes(1, 0, async () => {
+      assertEqual((await play("a")).read, 2, "the first size wasn't kept");
+      assertEqual((await play("b")).read, 1, "another map");
+      assertEqual((await play("b")).read, 0, "its restart");
+      assertEqual((await play("a")).read, 2, "nor was the first map's");
+    });
+  });
+});
+
+Deno.test("a restart while the images are on their way doesn't ask for them twice", async () => {
+  const reads = addLazyFiles([["textures/__twice.tga", tga(8, 8, BLUE)]]);
+  const { base, map } = mapWithTextures(["__twice"]);
+  await withSizes(1, 0, async () => {
+    loadMap(base, map);
+    model_mod.modClearAll();
+    const mod = loadMap(base, map);
+    await upload.glWaitExternalTextures();
+    assertEqual(reads.length, 1, "one read");
+    const texture = rTexture(textureNamed(mod, "__twice").glTexture);
+    assertEqual(sizeOf(texture), "4x4", "installed on the second load");
+  });
 });
 
 Deno.test("an image let go while another texture waits for it is fetched again", async () => {
@@ -684,6 +750,23 @@ Deno.test("gl_picmip shrinks an alias skin's image and its mask", async () => {
     assertEqual(sizeOf(texture), "4x4", "skin");
     assertEqual(sizeOf(texture._fullbright), "2x2", "mask");
     assertEqual(texture._fullbright.image.data[3], 200, "brightest channel");
+  });
+});
+
+Deno.test("gl_picmip keeps an alias skin's see-through colour off the rest", async () => {
+  const image = tga(4, 4, GREEN);
+  for (let i = 0; i < 16; i += 2) image.set([255, 0, 255, 0], 18 + i * 4);
+  addFiles([["progs/__seethru.mdl_0.tga", image]]);
+  await withSizes(1, 0, async () => {
+    const skin = new Uint8Array(64).fill(15);
+    const { glTextureNum } = loadMdl("progs/__seethru.mdl", skin);
+    const texture = rTexture(glTextureNum[0][0]);
+    await upload.glWaitExternalTextures();
+    assertEqual(
+      Array.from(texture.image.data.subarray(0, 4)).join(),
+      "0,255,0,127",
+      "green only",
+    );
   });
 });
 

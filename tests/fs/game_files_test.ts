@@ -16,6 +16,7 @@ import {
   comLoadFileAsString,
   comLoadPackFile,
   comPakEntryIsDeferred,
+  comReleaseFile,
   comSetLazyPakSize,
   comSetLooseFileBasePath,
   comSetLooseFileBasePaths,
@@ -379,6 +380,12 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
       "item model fetched at load",
     );
     assertEqual(text("lazyhttp/sound/a.wav"), "wav", "sound fetched at load");
+    comReleaseFile("lazyhttp/progs.dat");
+    assertEqual(
+      text("lazyhttp/progs.dat"),
+      "progs",
+      "a file read at mount stays: nothing fetches it on demand",
+    );
     assertEqual(
       comFindFile("maps/lazyhttp.bsp"),
       null,
@@ -397,6 +404,8 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
       MAP_SIZE,
       "map available",
     );
+    comReleaseFile("maps/lazyhttp.bsp");
+    assertEqual(comFindFile("maps/lazyhttp.bsp"), null, "map let go");
   });
 });
 
