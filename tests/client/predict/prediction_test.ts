@@ -1845,7 +1845,7 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
   });
 });
 
-Deno.test("a Worker room's host predicts its own move; single player doesn't", () => {
+Deno.test("single player and a Worker room's host predict their own move; a lockstep step doesn't", () => {
   init();
   const server = (maxClients) => ({
     active: true,
@@ -1856,9 +1856,16 @@ Deno.test("a Worker room's host predicts its own move; single player doesn't", (
     activeClients: 1,
   });
   try {
-    for (const maxClients of [1, 4]) {
+    for (
+      const [maxClients, stepped, predicts] of [
+        [1, false, true],
+        [4, false, true],
+        [1, true, false],
+      ]
+    ) {
       withClient(() => {
         setLocalServer(server(maxClients));
+        hostTiming.hostStepped = stepped;
         cl.stats[0] = 100; // STAT_HEALTH
         clSetValidSequence(1);
         clSetServerState(
@@ -1874,12 +1881,13 @@ Deno.test("a Worker room's host predicts its own move; single player doesn't", (
         clPredictMove();
         assertEqual(
           clSimorg[0] > 0,
-          maxClients > 1,
-          `maxclients ${maxClients}: x ${clSimorg[0]}`,
+          predicts,
+          `maxclients ${maxClients}, stepped ${stepped}: x ${clSimorg[0]}`,
         );
       });
     }
   } finally {
+    hostTiming.hostStepped = false;
     setLocalServer(null);
   }
 });

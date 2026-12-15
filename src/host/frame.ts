@@ -153,13 +153,18 @@ export async function hostFrameStep(
   time: number,
   step: (frametime: number) => Promise<void>,
 ): Promise<void> {
-  if (!hostFrameBegin(time)) return;
-  if (hostWorkerTick >= 0) {
-    const tick = hostWorkerTick;
-    hostWorkerTick = -1;
-    await step(tick);
+  hostTiming.hostStepped = true;
+  try {
+    if (!hostFrameBegin(time)) return;
+    if (hostWorkerTick >= 0) {
+      const tick = hostWorkerTick;
+      hostWorkerTick = -1;
+      await step(tick);
+    }
+    hostFrameEnd();
+  } finally {
+    hostTiming.hostStepped = false;
   }
-  hostFrameEnd();
 }
 
 function _hostFrameBeforeServer(time: number): boolean {

@@ -14,6 +14,7 @@ const view = await import("../../src/client/view/view.ts");
 const THREE = await import("three");
 const { cl, cls, clDlights } = await import("../../src/client/session.ts");
 const { setLocalServer } = await import("../../src/host/local_server.ts");
+const { hostTiming } = await import("../../src/sim/frame_clock.ts");
 const { clState } = await import("../../src/client/client_state.ts");
 const { cl_nopred } = await import("../../src/client/predict/prediction.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
@@ -114,7 +115,7 @@ Deno.test("cshift percent truncates like a C int", () => {
   }
 });
 
-Deno.test("view effects use prediction only on a remote connection that predicts", () => {
+Deno.test("view effects use prediction on a connection that predicts, single player's included, not on a lockstep step", () => {
   const oldDemo = cls.demoplayback;
   const oldNopred = cl_nopred.value;
   const oldPredicting = clState.clPredictionActive;
@@ -134,7 +135,10 @@ Deno.test("view effects use prediction only on a remote connection that predicts
       spawnCount: 1,
       activeClients: 1,
     });
-    assertEqual(view.vUsePrediction(), false, "single player's server");
+    assertEqual(view.vUsePrediction(), true, "single player's server");
+    hostTiming.hostStepped = true;
+    assertEqual(view.vUsePrediction(), false, "a lockstep step");
+    hostTiming.hostStepped = false;
 
     setLocalServer(null);
     cls.demoplayback = true;
@@ -149,6 +153,7 @@ Deno.test("view effects use prediction only on a remote connection that predicts
     assertEqual(view.vUsePrediction(), false, "prediction not running");
   } finally {
     setLocalServer(null);
+    hostTiming.hostStepped = false;
     cls.demoplayback = oldDemo;
     cl_nopred.value = oldNopred;
     clState.clPredictionActive = oldPredicting;

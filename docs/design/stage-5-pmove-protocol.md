@@ -34,7 +34,7 @@ Decided 2026-12-13:
 Decided 2026-12-14 ([details](#owner-decisions-2026-12-14)):
 
 - PRs 1, 5 and 9 start before stage 4 finishes; 3, 4, 6 and 7 wait for it.
-- Single player predicts, deferred from PR 6 to a PR of its own (see decision 2).
+- Single player predicts, deferred from PR 6 to a PR of its own (see decision 2), which has landed.
 - Behaviour PRs before stage 4 PR 8 sweep in thread and smoke both ways.
 
 ## Today
@@ -845,7 +845,10 @@ Two things stage 4 has decided for this stage:
    step by construction, not `serverInThread()` or `maxClients`. PR 6 records
    the feel change (movement stops trailing input by a frame).
    Deferred 2026-12-15: PR 6 (#1258) leaves `clServerInStep` as it is, and
-   single player predicts in a PR of its own, with a browser check.
+   single player predicts in a PR of its own, with a browser check. Done in
+   that PR: `clServerInStep` is `hostTiming.hostStepped`, true only inside
+   `hostFrameStep`, so single player predicts and draws its entities at
+   render time as a room's host does; lockstep agents are unchanged.
 3. **Behaviour PRs before stage 4 PR 8 sweep in thread** ("Yes"). They (5 and
    9) run the content sweep as it is, in thread, and the smoke test with
    `serverworker` 0 and 1. PR 6 waits for PR 8, so its sweep runs on the

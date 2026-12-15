@@ -48,7 +48,6 @@ import {
   TELEPORT_RING,
 } from "../../net/protocol/protocol_defs.ts";
 import { teleportOffset } from "../../sim/teleport_turn.ts";
-import { localServer } from "../../host/local_server.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { clState } from "../client_state.ts";
@@ -1989,14 +1988,17 @@ function clDropView() {
 }
 
 /**
- * Web-only: whether the client is in step with its own server, which is then
- * not predicted: single player's. A room hosted
- * in a server Worker ticks on the Worker's own clock, so its host predicts and
- * interpolates as a joiner does (docs/design/server-worker.md, Timing).
+ * Web-only: whether the client is in step with its server, which is then not
+ * predicted: only on a lockstep step (hostFrameStep), which runs the server's
+ * tick and reads its reply in the same frame. Any other server, single
+ * player's included, ticks in a Worker on its own clock, a frame behind the
+ * input, so its client predicts and interpolates as a joiner does
+ * (docs/design/server-worker.md, Timing; stage-5-pmove-protocol.md,
+ * decision 2). A player the server doesn't move as prediction can is
+ * PF_NOPREDICT's.
  */
 export function clServerInStep(): boolean {
-  const server = localServer();
-  return server.active && server.maxClients === 1;
+  return hostTiming.hostStepped;
 }
 
 /**
