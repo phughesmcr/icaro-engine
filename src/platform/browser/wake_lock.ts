@@ -20,6 +20,7 @@ interface WakeLockNavigatorLike {
   wakeLock?: {
     request(type: "screen"): Promise<WakeLockSentinelLike>;
   } | null;
+  userActivation?: { isActive: boolean };
 }
 
 /** The slice of Document used here. */
@@ -37,10 +38,13 @@ let wakeLockSentinel: WakeLockSentinelLike | null = null;
 let wakeLockInFlight = false;
 // Gestures that may still ask: where the answer is always no (a battery
 // saver), not every tap of a game asks. Being granted, shown again or held
-// for a new reason starts over.
+// for a new reason starts over. One the browser doesn't take for a gesture
+// isn't counted: the end of a drag on the stick may be refused for that alone,
+// and a few seconds of those mustn't use up the taps.
 const WAKE_LOCK_GESTURES = 20;
 let wakeLockGestures = WAKE_LOCK_GESTURES;
 let wakeLockAskAgain = false; // a gesture came while a request was in flight
+let wakeLockRefusalLogged = false; // once, not for every tap
 // { nav, doc } from wakeLockSetPlatform
 let wakeLockPlatform: {
   nav: WakeLockNavigatorLike | null;
@@ -62,6 +66,7 @@ export function wakeLockSetPlatform(
   wakeLockInFlight = false;
   wakeLockGestures = WAKE_LOCK_GESTURES;
   wakeLockAskAgain = false;
+  wakeLockRefusalLogged = false;
   wakeLockListening = false;
 }
 
@@ -133,7 +138,10 @@ function _wakeLockOnVisibility(): void {
 function _wakeLockOnGesture(): void {
   if (wakeLockReasons.size === 0 || wakeLockSentinel !== null) return;
   if (wakeLockGestures === 0) return;
-  wakeLockGestures--;
+  const activation = _wakeLockNav()?.userActivation;
+  if (activation === undefined || activation.isActive === true) {
+    wakeLockGestures--;
+  }
   if (wakeLockInFlight === true) wakeLockAskAgain = true;
   else _wakeLockRequest();
 }
@@ -170,8 +178,8 @@ async function _wakeLockRequest(): Promise<void> {
       if (wakeLockSentinel === lock) wakeLockSentinel = null;
     });
   } catch (err) {
-    // once, not for every tap
-    if (wakeLockGestures === WAKE_LOCK_GESTURES) {
+    if (wakeLockRefusalLogged === false) {
+      wakeLockRefusalLogged = true;
       console.log(
         "Wake Lock request failed:",
         err instanceof Error ? err.message : String(err),

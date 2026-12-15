@@ -251,3 +251,29 @@ Deno.test("WakeLock: taps stop asking where the answer is always no", async () =
     console.log = log;
   }
 });
+
+Deno.test("WakeLock: drags the browser takes for no gesture don't use up the taps", async () => {
+  const env = makePlatform();
+  const { log } = console;
+  const logged = [];
+  console.log = (...args) => logged.push(args);
+  try {
+    env.nav.userActivation = { isActive: false };
+    wakeLockHold("touch");
+    await env.refuseNext();
+    for (let i = 0; i < 50; i++) {
+      env.gesture("touchend");
+      assertEqual(env.requests.length, 1, "still asks");
+      await env.refuseNext();
+    }
+    assertEqual(logged.length, 1, "logged once");
+
+    env.nav.userActivation.isActive = true;
+    env.gesture("touchend");
+    await env.grant();
+    assertEqual(wakeLockHeld(), true, "the first real tap gets it");
+    wakeLockRelease("touch");
+  } finally {
+    console.log = log;
+  }
+});
