@@ -59,18 +59,17 @@ import {
 } from "../sim/mathlib.ts";
 import {
   glBuildLightmaps as glBuildLightmapsRsurf,
-  rCleanupWaterMeshes as rCleanupWaterMeshesRsurf,
+  rCleanupSkyMeshes as rCleanupSkyMeshesRsurf,
   rDrawWaterSurfaces as rDrawWaterSurfacesRsurf,
   rDrawWorld as rDrawWorldImpl,
   rHideWorld,
-  rMarkLeaves as rMarkLeavesImpl,
 } from "./world_surfaces.ts";
 import {
   rDrawBrushModel as rDrawBrushModelRsurf,
   rReleaseBrushCache,
 } from "./brush_draw.ts";
-import { rGetMirrorItems } from "./mirror_chain.ts";
-import { rMirrorCleanup, rMirrorGate, rMirrorPass } from "./mirror.ts";
+import { rMirrorItems } from "./mirror_chain.ts";
+import { rMirrorCleanup, rMirrorPass } from "./mirror.ts";
 import {
   rEntAlphaApply,
   rEntAlphaApplyMesh,
@@ -114,7 +113,7 @@ import { skyroomPass } from "./frontend/sky_room.ts";
 import { viewRefused } from "./frontend/view_setup.ts";
 import { rSetSkyMask } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
-import { _waterMeshesThisFrame } from "./surface_state.ts";
+import { _skyMeshesThisFrame } from "./surface_state.ts";
 import {
   glDrawAliasShadow,
   rDrawAliasModel as rDrawAliasModelMesh,
@@ -1306,9 +1305,6 @@ function rRenderScene(inSkyRoom = false): void {
   // Dynamic lights are managed by rRenderDlights - it updates intensity
   // each frame and removes expired lights from scene
 
-  rState.cBrushPolys = 0;
-  rState.cAliasPolys = 0;
-
   rSetupGL();
 
   rSetupFog(rState.scene, threeScene.tables.view); // johnfitz (Ironwail R_SetupView)
@@ -1317,8 +1313,6 @@ function rRenderScene(inSkyRoom = false): void {
   rReadFrameClock();
 
   if (rDrawsWorld()) {
-    rMarkLeaves(); // done here so we know if we're in water
-
     rDrawWorld(); // adds static entities to the list
   } else {
     rHideWorld();
@@ -1374,10 +1368,9 @@ function rDrawSkyRoomPass(): void {
     renderer.render(rState.scene!, rState.camera!);
     renderer.clear(false, true, false); // depth only: the view goes over it
   }
-  rState.mirror = false;
   // the room's water and sky meshes stay out of the view
-  _waterMeshesThisFrame.clear();
-  rCleanupWaterMeshesRsurf();
+  _skyMeshesThisFrame.clear();
+  rCleanupSkyMeshesRsurf();
 }
 
 // rDrawPass
@@ -1456,13 +1449,7 @@ function rBeginViewPasses(): boolean {
 
   if (viewRefused(rState, rBound.rWorld)) return false;
 
-  if (r_speeds.value) {
-    _viewTime = sysFloatTime();
-    rState.cBrushPolys = 0;
-    rState.cAliasPolys = 0;
-  }
-
-  rState.mirror = false;
+  if (r_speeds.value) _viewTime = sysFloatTime();
 
   // glFinish blocks until the GPU is done when on a WebGL backend.
   if (gl_finish.value && vidState.renderer !== null) {
@@ -1552,7 +1539,6 @@ function rDrawViewPass(): void {
   }
 
   rMirrorCleanup();
-  rState.mirror = false;
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
   // In XR this only hands vBlend to xrRenderHUD, which draws it.
@@ -1570,7 +1556,7 @@ function rDrawViewPass(): void {
   }
 
   // Clean up water meshes AFTER rendering (they need to exist during render)
-  rCleanupWaterMeshesRsurf();
+  rCleanupSkyMeshesRsurf();
 
   const world = rBound.rWorld;
   const frame = rBound.rFrame;
@@ -1601,8 +1587,8 @@ function rDrawViewPass(): void {
 // The mirror texture is window02_1. It is used in start and e1m5
 // (shareware) and e4m3 (registered). GLQuake reflects it only when r_mirroralpha is not 1
 // (gl_rsurf.c DrawTextureChains), and r_mirroralpha defaults to 1, so with
-// the default nothing here runs: drawTextureChains never calls rMirrorChain,
-// `mirror` stays false and this returns at the first test.
+// the default nothing here runs: the walk lists no mirror (frontend/world_fill.ts)
+// and this returns at the first test.
 //
 // Otherwise the scene is rendered again from the reflected viewpoint into a
 // render target and the mirror surface is redrawn mixing that image with its
@@ -1610,7 +1596,8 @@ function rDrawViewPass(): void {
 
 /** @see WinQuake/gl_rmain.c R_Mirror */
 function rMirror() {
-  if (rState.mirror === false) {
+  const mirror = threeScene.tables.world.mirror;
+  if (mirror.count === 0) {
     return;
   }
 
@@ -1618,10 +1605,6 @@ function rMirror() {
     vidState.renderer == null || rState.scene == null ||
     rState.camera == null
   ) {
-    return;
-  }
-
-  if (rMirrorGate(r_mirroralpha.value, isXRActive()) === false) {
     return;
   }
 
@@ -1655,7 +1638,7 @@ function rMirror() {
     rState.scene,
     rState.camera,
     threeScene.tables.view.mirrorPlane,
-    rGetMirrorItems(),
+    rMirrorItems(mirror),
     alpha,
     _mirrorHide,
   );
@@ -1799,10 +1782,6 @@ export function rNewMap(): void {
 
 // Stub functions for external dependencies
 // These will be connected to real implementations later
-
-function rMarkLeaves() {
-  rMarkLeavesImpl();
-}
 
 function rDrawWorld() {
   rDrawWorldImpl();

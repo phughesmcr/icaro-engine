@@ -57,7 +57,7 @@ import {
 } from "./brush_meshes.ts";
 import { _mergeGLPolys } from "./surface_polys.ts";
 import { buildSurfaceDisplayList } from "./frontend/world_desc.ts";
-import { _turbSkySurfaces, rSetStatic } from "./surface_state.ts";
+import { _skySurfaces, rSetStatic } from "./surface_state.ts";
 import {
   lightmapGpuUsed,
   lightmapTextures,
@@ -69,7 +69,8 @@ import {
   rSurfaceAlphaTest,
 } from "./world_meshes.ts";
 import { rBuildBrushLiquids, rUpdateBrushLiquids } from "./water.ts";
-import { rDrawSkyChain } from "./sky_chain.ts";
+import { rDrawSkySurfaces } from "./sky_chain.ts";
+import { skyroomPass } from "./frontend/sky_room.ts";
 import { rTexture } from "./texture_handles.ts";
 import { threeTables } from "./scene_tables.ts";
 import { type DrawCache, drawCaches } from "./draw_cache.ts";
@@ -460,6 +461,7 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
 
 const _brushSkyVec = new THREE.Vector3();
 const _brushSkyInverse = new THREE.Quaternion();
+const _brushSkyShown: SkySurface[] = []; // one entity's faces at a time
 
 function rBuildBrushSky(
   surfaces: MSurface[],
@@ -483,7 +485,7 @@ function rBuildBrushSky(
       tail = copy;
     }
 
-    faces.push({ source, world: { polys, texturechain: null } });
+    faces.push({ source, world: { polys } });
   }
 
   // NaN matches no pose, so the first draw moves the polys
@@ -494,7 +496,7 @@ function rDisposeBrushSky(sky: BrushSky): void {
   for (const { world } of sky.faces) {
     if (world._skyGeoCache) world._skyGeoCache.geometry.dispose();
     if (world._skyGeoCache2) world._skyGeoCache2.geometry.dispose();
-    _turbSkySurfaces.delete(world);
+    _skySurfaces.delete(world);
   }
 }
 
@@ -604,7 +606,7 @@ function rDrawBrushSky(
     eye[2] - origin[2],
   ).applyQuaternion(_brushSkyInverse);
 
-  let chain: SkySurface | null = null;
+  let count = 0;
   for (let i = 0; i < sky.faces.length; i++) {
     const { source, world } = sky.faces[i];
     const plane = source.plane!; // loadFaces sets every surface's plane
@@ -616,12 +618,13 @@ function rDrawBrushSky(
         dot < -BACKFACE_EPSILON :
         dot > BACKFACE_EPSILON
     ) {
-      world.texturechain = chain;
-      chain = world;
+      _brushSkyShown[count++] = world;
     }
   }
 
-  if (chain !== null) rDrawSkyChain(chain);
+  if (count === 0) return;
+  skyroomPass.seen = true;
+  rDrawSkySurfaces(_brushSkyShown, count);
 }
 
 /** rDrawWorld: takes last frame's brush entity groups out of the scene. */

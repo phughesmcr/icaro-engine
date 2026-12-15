@@ -35,14 +35,6 @@ interface MirrorRenderer extends RendererLike {
   coordinateSystem?: number;
 }
 
-// Gate
-
-// True when a mirror pass should run. GLQuake runs it for r_mirroralpha != 1;
-// values above 1 mean nothing, so only < 1 counts. No pass under WebXR.
-export function rMirrorGate(alpha: number, xrActive: boolean): boolean {
-  return xrActive !== true && alpha < 1;
-}
-
 // Reflection maths. A plane is normal . p = dist, normal unit length.
 
 export function rReflectPoint(
@@ -387,7 +379,7 @@ export function rMirrorPass(
 
   // overlay: the mirror surface drawn with the reflection mixed in. No
   // lightmap, as in GLQuake: R_Mirror's overlay loop calls R_RenderBrushPoly,
-  // which draws the texture and only chains the poly onto lightmapPolys.
+  // which draws the texture alone.
   // Both R_BlendLightmaps calls (gl_rsurf.c R_DrawBrushModel :1169 and
   // R_DrawWorld :1336) have already run for the frame, and the next
   // R_DrawWorld clears the chains, so the overlay is never lightmapped.

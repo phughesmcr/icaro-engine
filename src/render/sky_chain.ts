@@ -1,6 +1,7 @@
 // Origin: WinQuake/gl_warp.c
-// Sky drawing: EmitSkyPolys, EmitBothSkyLayers and
-// R_DrawSkyChain (the skychain R_RecursiveWorldNode in gl_rsurf.c builds)
+// Sky drawing: EmitSkyPolys, EmitBothSkyLayers and R_DrawSkyChain. The world's
+// sky comes from the walk's list (frontend/world_vis.ts), a brush entity's from
+// brush_draw.ts.
 //
 // Split out of world_surfaces.ts: the sky layer and skybox materials, the sky
 // geometry and meshes, and their disposal (rDisposeSkyMaterials).
@@ -18,8 +19,9 @@ import {
 } from "./materials.ts";
 import { rOrigin } from "./frontend/refdef.ts";
 import { type SkySurface } from "./definitions.ts";
-import { type Model, VERTEXSIZE } from "../sim/model/types.ts";
+import { VERTEXSIZE } from "../sim/model/types.ts";
 import {
+  type SurfaceList,
   WORLD_SURF_SKY,
   type WorldDesc,
 } from "../platform/ports/scene_port.ts";
@@ -27,14 +29,13 @@ import { modelState } from "../sim/model/model_state.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { rWarpTime } from "./surface_anim.ts";
 import {
-  _turbSkySurfaces,
-  _waterMeshesInScene,
-  _waterMeshesThisFrame,
+  _skyMeshesInScene,
+  _skyMeshesThisFrame,
+  _skySurfaces,
   rSetStatic,
   worldGroup,
 } from "./surface_state.ts";
 import { rTexture } from "./texture_handles.ts";
-import { skyroomPass } from "./frontend/sky_room.ts";
 
 let skyBoxMaterial: SkyBoxNodeMaterial | null = null;
 
@@ -116,7 +117,7 @@ export function emitSkyPolysQuake(
 
     cached = { geometry, vertexCount };
     fa[cacheKey] = cached;
-    _turbSkySurfaces.add(fa);
+    _skySurfaces.add(fa);
   }
 
   return cached.geometry;
@@ -144,6 +145,11 @@ function rSkyGeometryFromDesc(
   return geometry;
 }
 
+// The world's sky surfaces with a geometry, by their index in the world model,
+// and those of the pass being drawn
+export const worldSky: (SkySurface | undefined)[] = [];
+const _worldSkyShown: SkySurface[] = [];
+
 /**
  * SceneResources.loadWorld's sky: each world sky surface's two layer
  * geometries, from its rows in `desc` (rFillSkyArrays), in the caches
@@ -151,34 +157,36 @@ function rSkyGeometryFromDesc(
  * indexed. A brush model's sky has no vertices in `desc` and is built from
  * its polygons when drawn.
  */
-export function rBuildWorldSky(worldmodel: Model, desc: WorldDesc): void {
-  const surfaces = worldmodel.surfaces;
-  if (surfaces === null) return;
+export function rBuildWorldSky(desc: WorldDesc): void {
+  worldSky.length = 0;
   for (let k = 0; k < desc.numSurfaces; k++) {
     if ((desc.flags[k] & WORLD_SURF_SKY) === 0) continue;
     const count = desc.vertexCount[k];
     if (count === 0) continue;
     const first = desc.firstVertex[k];
-    const fa: SkySurface = surfaces[k];
-    fa._skyGeoCache = {
-      geometry: rSkyGeometryFromDesc(desc, first, count),
-      vertexCount: count,
+    const fa: SkySurface = {
+      polys: null, // its geometry is made
+      _skyGeoCache: {
+        geometry: rSkyGeometryFromDesc(desc, first, count),
+        vertexCount: count,
+      },
+      _skyGeoCache2: {
+        geometry: rSkyGeometryFromDesc(desc, first, count),
+        vertexCount: count,
+      },
     };
-    fa._skyGeoCache2 = {
-      geometry: rSkyGeometryFromDesc(desc, first, count),
-      vertexCount: count,
-    };
-    _turbSkySurfaces.add(fa);
+    worldSky[k] = fa;
+    _skySurfaces.add(fa);
   }
 }
 
-// rDrawSkyChain
+// rDrawSkySurfaces
 
 export let solidSkyMaterial: MeshBasicNodeMaterial | null = null;
 export let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
 
 /**
- * Split out of rDrawSkyChain (web-only) so rWarmupMeshes can build the sky
+ * Split out of rDrawSkySurfaces (web-only) so rWarmupMeshes can build the sky
  * materials before the first frame. The code is unchanged.
  */
 export function rEnsureSkyMaterials(): void {
@@ -233,10 +241,25 @@ export function rSetSkyMask(on: boolean): THREE.Scene {
   return _skyMaskScene;
 }
 
-/** @see WinQuake/gl_warp.c R_DrawSkyChain */
-export function rDrawSkyChain(s: SkySurface): void {
+/** Draws the world's sky surfaces in list (tables.world.sky). */
+export function rDrawWorldSky(list: SurfaceList): void {
+  let count = 0;
+  for (let i = 0; i < list.count; i++) {
+    const fa = worldSky[list.index[i]];
+    if (fa !== undefined) _worldSkyShown[count++] = fa;
+  }
+  if (count > 0) rDrawSkySurfaces(_worldSkyShown, count);
+}
+
+/**
+ * Draws the first `count` of surfaces.
+ * @see WinQuake/gl_warp.c R_DrawSkyChain
+ */
+export function rDrawSkySurfaces(
+  surfaces: readonly SkySurface[],
+  count: number,
+): void {
   if (!worldGroup) return;
-  skyroomPass.seen = true;
   const parent = _skyMasking ? _skyMaskScene! : worldGroup;
 
   rEnsureSkyMaterials();
@@ -254,9 +277,8 @@ export function rDrawSkyChain(s: SkySurface): void {
   glSetSolidSkySpeed(solidSpeed);
   glSetSkyOrigin(rOrigin[0], rOrigin[1], rOrigin[2]);
 
-  for (let fa: SkySurface | null = s; fa; fa = fa.texturechain) {
-    if (!fa.polys) continue;
-
+  for (let i = 0; i < count; i++) {
+    const fa = surfaces[i];
     const geometry = emitSkyPolysQuake(fa, 0);
     if (geometry) {
       // Cache sky mesh on surface, keyed by layer
@@ -275,8 +297,8 @@ export function rDrawSkyChain(s: SkySurface): void {
         parent.add(mesh);
       }
 
-      _waterMeshesThisFrame.add(mesh);
-      _waterMeshesInScene.add(mesh);
+      _skyMeshesThisFrame.add(mesh);
+      _skyMeshesInScene.add(mesh);
     }
   }
 
@@ -286,9 +308,8 @@ export function rDrawSkyChain(s: SkySurface): void {
     alphaSpeed -= (alphaSpeed | 0) & ~127;
     glSetAlphaSkySpeed(alphaSpeed);
 
-    for (let fa: SkySurface | null = s; fa; fa = fa.texturechain) {
-      if (!fa.polys) continue;
-
+    for (let i = 0; i < count; i++) {
+      const fa = surfaces[i];
       const geometry = emitSkyPolysQuake(fa, 1);
       if (geometry) {
         let mesh = fa._skyMesh2;
@@ -305,15 +326,17 @@ export function rDrawSkyChain(s: SkySurface): void {
           parent.add(mesh);
         }
 
-        _waterMeshesThisFrame.add(mesh);
-        _waterMeshesInScene.add(mesh);
+        _skyMeshesThisFrame.add(mesh);
+        _skyMeshesInScene.add(mesh);
       }
     }
   }
 }
 
-/** glBuildLightmaps: reset so the next map's sky textures are used. */
+/** glBuildLightmaps: reset so the next map's sky and its textures are used. */
 export function rDisposeSkyMaterials(): void {
+  worldSky.length = 0;
+  _worldSkyShown.length = 0;
   if (solidSkyMaterial) {
     solidSkyMaterial.dispose();
     solidSkyMaterial = null;

@@ -140,7 +140,7 @@ interface WorldBatchGroup {
 }
 
 // Visible instances per world batch (indexed like worldBatchedMeshes),
-// sized per map by rBuildWorldMeshes and refilled by rUpdateWorldVisibility
+// sized per map by rBuildWorldMeshes and refilled by rDrawWorld
 let _worldBatchVisibleCount = new Uint32Array(0);
 
 // Animated materials within the cached world batches.
@@ -275,13 +275,13 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
   // The liquids (a group of their own: see waterGroup)
   rBuildWaterBatches(worldmodel, desc);
 
-  // The sky's geometries (drawn by rDrawSkyChain, not batched)
-  rBuildWorldSky(worldmodel, desc);
+  // The sky's geometries (drawn by rDrawSkySurfaces, not batched)
+  rBuildWorldSky(desc);
 
   // The inline brush models' solid geometry, shared by their entities
   rBuildBrushModelMeshes(desc);
 
-  // Batches stay visible until rUpdateWorldVisibility first runs for this map
+  // Batches stay visible until rDrawWorld first runs for this map
   _worldBatchVisibleCount = new Uint32Array(worldBatchedMeshes.length);
 }
 
@@ -301,8 +301,7 @@ function rAddWorldInstance(
   });
 
   if (surfData.mirrorGeom != null) {
-    worldMirrors.set(surfData.surf, {
-      surf: surfData.surf,
+    worldMirrors.set(surfData.surface, {
       geom: surfData.mirrorGeom,
       texture: rTexture(t.glTexture),
       batch: batchedMesh,
@@ -750,7 +749,7 @@ export function rUpdateWorldTextureAnimations(): void {
   }
 }
 
-/** rUpdateWorldVisibility's pass over this map's batches. */
+/** rDrawWorld's pass over this map's batches. */
 export function rUpdateWorldBatchVisibility(surfaceVisible: Uint8Array): void {
   rSetWorldBatchVisibility(
     instanceVisInfo,

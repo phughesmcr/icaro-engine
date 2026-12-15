@@ -6,7 +6,7 @@
 // canonical client state, so they never go stale and the frame needs no
 // per-frame copy; vRenderView writes the view fields before renderView.
 // The clock getters return doubles, so each read allocates a heap number:
-// hot readers (rTextureAnimation, rDrawTurbSurface) read it once a frame
+// hot readers (rReadFrameClock) read it once a frame
 // into a scratch (surface_anim.ts rReadFrameClock), not per surface. cl.time has
 // writers in cl_main, cl_demo, tests and benches (clLerpPoint moves it
 // mid-frame), so a per-frame copy here would go stale. The arrays and the

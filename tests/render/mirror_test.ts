@@ -7,13 +7,18 @@ import { rState } from "../../src/render/render_state.ts";
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+await import("../../src/render/world_surfaces.ts");
 const gl_mirrorchain = await import("../../src/render/mirror_chain.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const gl_rmirror = await import("../../src/render/mirror.ts");
-const { threeTables } = await import("../../src/render/scene_tables.ts");
-const { cl } = await import("../../src/client/session.ts");
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { rSceneSizeWorld, threeTables } = await import(
+  "../../src/render/scene_tables.ts"
+);
+const { mirrorGate, worldFill } = await import(
+  "../../src/render/frontend/world_fill.ts"
+);
+const { frustum } = await import("../../src/render/frontend/view_frustum.ts");
+const { clFrame, TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 
 function norm(v) {
@@ -61,15 +66,15 @@ function cameraWorld(pos, fwd, up) {
 }
 
 Deno.test("R_MirrorGate only opens below r_mirroralpha 1 and never under XR", () => {
-  assertEqual(gl_rmirror.rMirrorGate(1, false), false, "default alpha 1");
-  assertEqual(gl_rmirror.rMirrorGate(1.5, false), false, "alpha above 1");
+  assertEqual(mirrorGate(1, false), false, "default alpha 1");
+  assertEqual(mirrorGate(1.5, false), false, "alpha above 1");
   assertEqual(
-    gl_rmirror.rMirrorGate(0.999, false),
+    mirrorGate(0.999, false),
     true,
     "alpha just under 1",
   );
-  assertEqual(gl_rmirror.rMirrorGate(0, false), true, "alpha 0");
-  assertEqual(gl_rmirror.rMirrorGate(0.5, true), false, "XR active");
+  assertEqual(mirrorGate(0, false), true, "alpha 0");
+  assertEqual(mirrorGate(0.5, true), false, "XR active");
 });
 
 Deno.test("R_ReflectPoint and R_ReflectVector reflect through the plane", () => {
@@ -239,87 +244,146 @@ Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror
   }
 });
 
+/**
+ * A leaf in front of x = 0 whose node holds three faces of the mirror texture,
+ * the second on another plane, and a wall; a solid leaf behind.
+ */
 function mirrorWorld() {
+  const minmaxs = [-512, -512, -512, 512, 512, 512];
+  const facing = { normal: [1, 0, 0], dist: 0, type: 0 };
   const plane = { normal: [0, 1, 0], dist: 10 };
-  const make = (p) => ({
+  const glass = { name: "window02_1", animTotal: 0 };
+  const wall = { name: "wall", animTotal: 0 };
+  const face = (texture, p) => ({
     flags: 0,
     plane: p,
     styles: [255],
     dlightframe: -1,
     cachedDlight: false,
-    texturechain: null,
+    lightmaptexturenum: -1,
+    texinfo: { texture },
   });
-  const surfA = make(plane);
-  const surfB = make(plane);
-  const other = make({ normal: [1, 0, 0], dist: 0 });
-  const tex = { name: "window02_1", animTotal: 0, texturechain: null };
-  for (const s of [surfA, surfB, other]) s.texinfo = { texture: tex };
-  surfA.texturechain = other;
-  other.texturechain = surfB;
-  tex.texturechain = surfA;
-  return { plane, tex };
+  const surfaces = [
+    face(glass, plane),
+    face(glass, { normal: [0, 1, 0], dist: 20 }),
+    face(wall, plane),
+    face(glass, plane),
+  ];
+  const leaf = {
+    contents: -1,
+    minmaxs,
+    firstmarksurface: surfaces,
+    nummarksurfaces: surfaces.length,
+  };
+  const solid = { contents: -2, minmaxs };
+  const node = {
+    contents: 0,
+    minmaxs,
+    plane: facing,
+    children: [leaf, solid],
+    firstsurface: 0,
+    numsurfaces: surfaces.length,
+  };
+  leaf.parent = node;
+  return {
+    nodes: [node],
+    numleafs: 1,
+    leafs: [solid, leaf],
+    surfaces,
+    numsurfaces: surfaces.length,
+    firstmodelsurface: 0,
+    nummodelsurfaces: surfaces.length,
+    textures: [wall, glass],
+    numtextures: 2,
+  };
 }
 
-function withWorld(alpha, fn) {
-  const w = mirrorWorld();
-  const oldWorld = cl.worldmodel;
-  const oldNum = rState.mirrortexturenum;
+/** Runs worldFill on mirrorWorld from x = 64, its mirror's items made. */
+function withWorld(alpha, texsort, fn) {
+  const oldTables = threeTables.world;
+  const oldState = { ...rState };
   const oldAlpha = glquake.r_mirroralpha.value;
   const oldTexsort = glquake.gl_texsort.value;
+  const oldOrigin = Float32Array.from(threeTables.view.origin);
+  const oldDrawworld = threeTables.view.drawworld;
 
-  cl.worldmodel = { numtextures: 1, textures: [w.tex] };
-  rState.mirrortexturenum = 0;
-  rState.mirror = false;
+  const worldmodel = mirrorWorld();
+  rSceneSizeWorld(worldmodel.numsurfaces);
+  rState.rWorldEntity = { model: null, frame: 0 };
+  rState.mirrortexturenum = 1;
+  rState.cBrushPolys = 0;
+  rState.rViewLeaf = null; // marks every leaf
+  rState.rOldViewLeaf = {};
   threeTables.view.mirrorPlane.fill(0);
+  threeTables.view.origin.set([64, 0, 0]);
+  threeTables.view.drawworld = true;
+  for (const plane of frustum) {
+    plane.normal.set([1, 0, 0]); // everything in front of x = -1000
+    plane.dist = -1000;
+    plane.signbits = 0;
+  }
   glquake.r_mirroralpha.value = alpha;
-  glquake.gl_texsort.value = 1;
+  glquake.gl_texsort.value = texsort;
+  for (const i of [0, 1, 3]) {
+    gl_mirrorchain.worldMirrors.set(i, {
+      geom: { dispose() {} },
+      instanceId: i,
+    });
+  }
 
   try {
-    fn(w);
+    worldFill({ tables: threeTables }, rState, clFrame, { worldmodel });
+    fn(threeTables.world);
   } finally {
-    cl.worldmodel = oldWorld;
-    rState.mirrortexturenum = oldNum;
-    rState.mirror = false;
+    gl_mirrorchain.rClearMirrors();
+    threeTables.world = oldTables;
+    Object.assign(rState, oldState);
     threeTables.view.mirrorPlane.fill(0);
+    threeTables.view.origin.set(oldOrigin);
+    threeTables.view.drawworld = oldDrawworld;
     glquake.r_mirroralpha.value = oldAlpha;
     glquake.gl_texsort.value = oldTexsort;
   }
 }
 
-Deno.test("default r_mirroralpha 1 never starts a mirror pass", () => {
-  withWorld(1, (w) => {
-    gl_rsurf.drawTextureChains();
-
-    assertEqual(rState.mirror, false, "mirror flag stays clear");
-    assertEqual(
-      threeTables.view.mirrorPlane.join(),
-      "0,0,0,0",
-      "no mirror plane",
-    );
-    assertEqual(gl_mirrorchain.rGetMirrorItems().length, 0, "no mirror items");
-    assertEqual(
-      w.tex.texturechain,
-      null,
-      "chain consumed as an ordinary texture",
-    );
+for (
+  const [name, alpha, texsort] of [
+    ["default r_mirroralpha 1", 1, 1],
+    ["gl_texsort 0", 0.5, 0],
+  ]
+) {
+  Deno.test(`${name} never starts a mirror pass`, () => {
+    withWorld(alpha, texsort, ({ mirror }) => {
+      assertEqual(mirror.count, 0, "no mirror surfaces");
+      assertEqual(
+        threeTables.view.mirrorPlane.join(),
+        "0,0,0,0",
+        "no mirror plane",
+      );
+      assertEqual(gl_mirrorchain.rMirrorItems(mirror).length, 0, "no items");
+      assertEqual(rState.cBrushPolys, 4, "drawn as ordinary surfaces");
+    });
   });
-});
+}
 
-Deno.test("r_mirroralpha below 1 flags the mirror and clears the chain", () => {
-  withWorld(0.5, (w) => {
-    gl_rsurf.drawTextureChains();
-
-    assertEqual(rState.mirror, true, "mirror flag set");
+Deno.test("r_mirroralpha below 1 lists the mirror's surfaces on its plane", () => {
+  withWorld(0.5, 1, ({ mirror }) => {
     assertEqual(
       threeTables.view.mirrorPlane.join(),
       "0,1,0,10",
-      "plane of the first chain surface",
+      "plane of the last surface walked",
     );
     assertEqual(
-      w.tex.texturechain,
-      null,
-      "chain cleared so the next frame cannot loop on it",
+      mirror.index.subarray(0, mirror.count).join(),
+      "0,3",
+      "those on the plane",
     );
+    assertEqual(
+      gl_mirrorchain.rMirrorItems(mirror).map((m) => m.instanceId).join(),
+      "0,3",
+      "their batch instances",
+    );
+    assertEqual(rState.cBrushPolys, 1, "the wall alone is drawn as before");
   });
 });
 

@@ -279,6 +279,39 @@ export const r_novis: CvarDesc = {
 };
 
 /**
+ * Below 1, the mirror texture's surfaces reflect (world_fill.ts mirrorGate).
+ */
+export const r_mirroralpha: CvarDesc = {
+  name: "r_mirroralpha",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+
+/**
+ * 0 is GLQuake's unsorted path. The surfaces are batched either way; what is
+ * left of it is that its view has no mirror.
+ */
+export const gl_texsort: CvarDesc = {
+  name: "gl_texsort",
+  string: "1",
+  value: 1,
+};
+
+/**
+ * r_litwater (QuakeSpasm/Ironwail gl_rmain.c): when the map has lit water
+ * (Model haslitwater), its lightmapped liquid faces are drawn with their
+ * lightmaps, as Ironwail's WORLDSHADER_WATER does: the texture coordinates
+ * warp, the lightmap's don't. With 0, or on a map whose liquids are all
+ * TEX_SPECIAL, they are drawn fullbright as before.
+ */
+export const r_litwater: CvarDesc = {
+  name: "r_litwater",
+  string: "1",
+  value: 1,
+};
+
+/**
  * Light entities from the map's BSPX light grid, when it has one.
  * @see Quakespasm-Spiked Quake/gl_model.c mod_lightgrid
  */

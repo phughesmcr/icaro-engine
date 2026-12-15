@@ -17,13 +17,32 @@ export interface ParticlePools {
  * its draw. Scripted particles and decals are not in the port: the backend
  * reads them from fx/.
  */
+/** Some of the world model's surfaces, by index. */
+export interface SurfaceList {
+  /** As long as the world model's surfaces. */
+  readonly index: Int32Array;
+  count: number;
+}
+
 /**
- * The world's visibility: the front-end marks the PVS and writes it here
- * when it changes. Sized at map load by the backend.
+ * The world's visibility: the front-end marks the PVS, walks the world and
+ * writes it here before each pass. Sized at map load by the backend.
  */
 export interface WorldVisibility {
   /** One byte per surface of the world model: 1 when the PVS shows it. */
   readonly surfaceVisible: Uint8Array;
+  /**
+   * surfaceVisible has changed: the front-end sets it, and the backend clears
+   * it once its batches show the change.
+   */
+  visibleChanged: boolean;
+  /** The sky surfaces the walk reached. */
+  readonly sky: SurfaceList;
+  /**
+   * The mirror surfaces the walk reached that are on view.mirrorPlane; none
+   * while no mirror reflects. They are drawn with the world too.
+   */
+  readonly mirror: SurfaceList;
 }
 
 /** InstanceTable.kind */

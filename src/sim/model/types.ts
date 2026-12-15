@@ -416,8 +416,6 @@ export class Texture {
    * @see WinQuake/gl_model.h texture_t.gl_texturenum
    */
   glTextureNum = 0;
-  /** Head of per-texture surface draw chain (`gl_texsort`). */
-  texturechain: MSurface | null = null;
   /**
    * Total tenths of a second in the animation sequence (`0` = non-animated).
    * @see WinQuake/gl_model.h texture_t.anim_total
@@ -509,8 +507,6 @@ export class MTexInfo {
 export class GLPoly {
   /** Next polygon in the surface's subdivided polygon list. */
   next: GLPoly | null = null;
-  /** Next polygon in a renderer draw chain. */
-  chain: GLPoly | null = null;
   /** Number of vertices in this polygon. */
   numverts = 0;
   /** Polygon flags (such as `SURF_UNDERWATER`). */
@@ -585,8 +581,6 @@ export class MSurface {
 
   /** Head of polygon list (multiple polygons when subdivided/warped). */
   polys: GLPoly | null = null;
-  /** Next surface in the same texture's draw chain. */
-  texturechain: MSurface | null = null;
 
   /** Texture projection and `Texture` descriptor for this surface. */
   texinfo: MTexInfo | null = null;

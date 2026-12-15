@@ -65,7 +65,6 @@ export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
     flags: fa.flags,
     numverts: lnumverts,
     verts: new Float32Array(lnumverts * VERTEXSIZE),
-    chain: null,
   };
 
   fa.polys = poly;
@@ -668,7 +667,7 @@ export function rWarpVertexCount(surf: MSurface): number {
  * Writes a liquid surface's warp polygons (warp.ts subdividePolygon) as
  * drawGLPoly's non-indexed triangle list, from the start of the arrays:
  * position, the unwarped s/t that the material's vertex shader turbulates, and
- * its lightmap coordinates as emitWaterPolysQuake computes them (read only for
+ * its lightmap coordinates as EmitWaterPolys computes them (read only for
  * a lit liquid). The surface needs a texinfo (worldDescBuild, the brush
  * liquids check it).
  * @see QuakeSpasm Quake/gl_warp.c DrawWaterPoly

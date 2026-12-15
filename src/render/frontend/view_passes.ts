@@ -22,6 +22,13 @@ import {
   skyTurnView,
 } from "./sky_room.ts";
 import { viewRefused, viewSetup, type ViewState } from "./view_setup.ts";
+import { worldFill, type WorldFillState } from "./world_fill.ts";
+
+/** What the passes read and write of the renderer's state (rState). */
+export interface PassesState extends ViewState, WorldFillState {
+  /** r_speeds' count of alias polygons. */
+  cAliasPolys: number;
+}
 
 const _savedOrg = new Float32Array(3);
 const _savedAngles = new Float32Array(3);
@@ -40,7 +47,7 @@ function drawsSkyRoom(scene: Scene, frame: RenderFrame): boolean {
  */
 function drawSkyRoom(
   scene: Scene,
-  state: ViewState,
+  state: PassesState,
   frame: RenderFrame,
   world: RenderWorld,
 ): void {
@@ -66,6 +73,7 @@ function drawSkyRoom(
 
   try {
     viewSetup(scene, state, frame);
+    worldFill(scene, state, frame, world);
     scene.draw("skyroom");
     skyroomPass.frame = state.rFrameCount;
     vectorCopy(rOrigin, skyroomPass.eye);
@@ -91,7 +99,7 @@ function drawSkyRoom(
  */
 export function viewPassesDraw(
   scene: Scene,
-  state: ViewState,
+  state: PassesState,
   frame: RenderFrame,
   world: RenderWorld | null,
 ): void {
@@ -105,18 +113,24 @@ export function viewPassesDraw(
     return;
   }
 
+  // r_speeds counts the skyroom's polygons with the view's
+  state.cBrushPolys = 0;
+  state.cAliasPolys = 0;
+
   skyroomPass.frame = -1;
   if (world !== null && drawsSkyRoom(scene, frame)) {
     drawSkyRoom(scene, state, frame, world);
     view.skyMask = true;
   }
 
-  skyroomPass.seen = false; // the room's own sky doesn't count
   viewSetup(scene, state, frame);
-  scene.draw("view");
+  worldFill(scene, state, frame, world);
   // a view into a target doesn't say what the screen's view saw
-  if (view.viewtarget === -1) {
-    skyroomPass.visible = skyroomPass.seen &&
-      state.rViewLeaf?.contents !== CONTENTS_SOLID;
-  }
+  const says = view.viewtarget === -1;
+  const inside = state.rViewLeaf?.contents !== CONTENTS_SOLID;
+  if (says) skyroomPass.visible = scene.tables.world.sky.count > 0 && inside;
+  skyroomPass.seen = false; // the room's own sky doesn't count
+  scene.draw("view");
+  // a brush entity's sky, which is only met in the draw
+  if (says && skyroomPass.seen && inside) skyroomPass.visible = true;
 }

@@ -1,18 +1,15 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
-import { rState } from "../../src/render/render_state.ts";
+import { assertEqual, assertThrows } from "../support/assert.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
 // rLightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
 // raised retry start), and water turbulence that stops with cl.time.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
-const gl_surf_anim = await import("../../src/render/surface_anim.ts");
+await import("../../src/render/world_surfaces.ts");
 
 await import("../../src/render/scene_passes.ts");
-const mod_types = await import("../../src/sim/model/types.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const gl_rlight_fe = await import(
   "../../src/render/frontend/dynamic_light.ts"
@@ -21,7 +18,7 @@ const glquake = await import("../../src/render/definitions.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
-const { TR_BindClient, TR_FillView } = await import(
+const { TR_BindClient } = await import(
   "../support/render_bind.ts"
 );
 await import("../support/model_bind.ts");
@@ -318,77 +315,3 @@ Deno.test("R_LightPoint ofs starts the trace above the point", () => {
 });
 
 // Water turbulence clock
-
-Deno.test("water turbulence follows cl.time, so it stops while paused", async () => {
-  const { glGetTurbTime } = await import("../../src/render/materials.ts");
-  const THREE = await import("three");
-  const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.modelPrecache.slice();
-  const oldTime = cl.time;
-  const oldFrame = rState.rFrameCount;
-  const geometry = {
-    attributes: { uv: { needsUpdate: false } },
-    morphAttributes: {},
-    dispose() {},
-  };
-  const surf = {
-    flags: mod_types.SURF_DRAWTURB,
-    polys: {},
-    texinfo: {
-      texture: {
-        animTotal: 0,
-        glTexture: new THREE.DataTexture(
-          new Uint8Array(4),
-          1,
-          1,
-          THREE.RGBAFormat,
-        ),
-      },
-    },
-    _waterGeoCache: { geometry: geometry, vertexCount: 1 },
-  };
-
-  try {
-    cl.worldmodel = {
-      numleafs: 0,
-      leafs: [],
-      firstmodelsurface: 0,
-      nummodelsurfaces: 0,
-      numsurfaces: 0,
-      surfaces: [],
-    };
-    cl.modelPrecache.fill(null);
-    gl_rsurf.glBuildLightmaps();
-
-    cl.time = Math.PI / 2 + 0.001;
-    TR_FillView();
-    gl_rsurf.rDrawSequentialPoly(surf);
-    assertEqual(
-      glGetTurbTime(),
-      gl_surf_anim.rWaterWarpTime(cl.time),
-      "clock is cl.time",
-    );
-
-    // realtime is 0 here: a clock on realtime (id), which keeps running
-    // while paused, would read 0.
-    if (glGetTurbTime() === 0) {
-      throw new Error("clock follows realtime, not cl.time");
-    }
-
-    cl.time = Math.PI * 5 / 2 + 0.001;
-    TR_FillView();
-    gl_rsurf.rDrawSequentialPoly(surf);
-    assertNear(
-      glGetTurbTime(),
-      Math.PI / 2 + 0.001,
-      1e-9,
-      "clock wraps at 2 PI",
-    );
-  } finally {
-    gl_rsurf.glBuildLightmaps();
-    cl.worldmodel = oldWorldmodel;
-    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
-    cl.time = oldTime;
-    rState.rFrameCount = oldFrame;
-  }
-});

@@ -17,14 +17,16 @@ import type {
 import { MAX_DLIGHTS, MAX_MODELS } from "../../sim/limits.ts";
 import { MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import {
+  type Model,
   type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
+  SURF_DRAWTURB,
 } from "../../sim/model/types.ts";
 import { dotProduct } from "../../sim/mathlib.ts";
 import { stainChangedSurfaces } from "../../fx/stain.ts";
 import type { LightmapChanges } from "../../platform/ports/scene_port.ts";
-import { gl_overbright, r_dynamic } from "./refdef.ts";
+import { gl_overbright, r_dynamic, r_litwater } from "./refdef.ts";
 
 // Constants
 
@@ -33,8 +35,8 @@ export const BLOCK_HEIGHT = 256;
 // Deliberate deviation, from QuakeSpasm r_brush.c: GLQuake had a fixed 64
 // blocks and Sys_Error'd "AllocBlock: full" past them, which maps with many
 // large surfaces hit now that extents go to 2000 (types.ts). allocBlock
-// adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is only how
-// many blocks' chains the backend allocates at start-up (lightmapPolys).
+// adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is id's
+// count, which limits nothing here.
 export const MAX_LIGHTMAPS = 64;
 export const MAX_SANITY_LIGHTMAPS = 1 << 20;
 
@@ -175,12 +177,25 @@ export function rMarkAllLightmapsChanged(): void {
 }
 
 /**
+ * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
+ * (bsp_geometry.ts loadFaces, from QuakeSpasm/Ironwail)
+ */
+export function rIsLitTurb(s: MSurface): boolean {
+  return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
+}
+
+/** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
+export function rLitWaterActive(worldmodel: Model | null | undefined): boolean {
+  return worldmodel !== null && worldmodel !== undefined &&
+    worldmodel.haslitwater === true && r_litwater.value !== 0;
+}
+
+/**
  * The second half of rRenderDynamicLightmaps: rewrites the surface's part of
  * the dlight plane when a dynamic light is on it or has just left. A changed
  * lightstyle needs nothing: the shader reads the styles' values (id compares
  * them with its cached_light and rebuilds the surface). Lit water
- * (rDrawTurbSurface) uses this alone: its polys are warp polygons, not
- * lightmap chain polys.
+ * uses this alone.
  */
 export function rUpdateSurfaceLightmap(
   fa: MSurface,

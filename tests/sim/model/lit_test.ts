@@ -10,6 +10,9 @@ const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 const gl_lightmap_fe = await import("../../../src/render/frontend/lightmap.ts");
 const { rBound } = await import("../../../src/render/bound.ts");
+const { r_litwater } = await import(
+  "../../../src/render/frontend/refdef.ts"
+);
 const gl_water = await import("../../../src/render/water.ts");
 await import("../../../src/render/scene_passes.ts");
 const types_mod = await import("../../../src/sim/model/types.ts");
@@ -800,7 +803,7 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
   assertEqual(water.extents[0], 80, "real s extent");
   assertEqual(water.extents[1], 80, "real t extent");
   assertEqual(water.texturemins[0], 16, "real s texturemin (offset 24)");
-  assertEqual(gl_water.rIsLitTurb(water), true, "R_IsLitTurb");
+  assertEqual(gl_lightmap_fe.rIsLitTurb(water), true, "R_IsLitTurb");
   if (water.polys === null) throw new Error("lit water is still subdivided");
 
   const slime = mod.surfaces[1];
@@ -816,7 +819,11 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
     types_mod.SURF_DRAWSLIME,
     "slime flag",
   );
-  assertEqual(gl_water.rIsLitTurb(slime), false, "TEX_SPECIAL is not lit");
+  assertEqual(
+    gl_lightmap_fe.rIsLitTurb(slime),
+    false,
+    "TEX_SPECIAL is not lit",
+  );
 });
 
 Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
@@ -824,7 +831,7 @@ Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
   const unlit = loadMapWater(liquidMap({ waterLightofs: -1 }));
   assertEqual(unlit.haslitwater, false, "no samples");
   // QuakeSpasm/Ironwail: still not tiled; its lightmap is black
-  assertEqual(gl_water.rIsLitTurb(unlit.surfaces[0]), true, "not tiled");
+  assertEqual(gl_lightmap_fe.rIsLitTurb(unlit.surfaces[0]), true, "not tiled");
 
   const nolight = loadMapWater(liquidMap({ lighting: false }));
   assertEqual(nolight.haslitwater, false, "no lighting lump");
@@ -833,7 +840,7 @@ Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
 Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const oldLitWater = gl_water.r_litwater.value;
+  const oldLitWater = r_litwater.value;
   const oldFrame = rState.rFrameCount;
   const mod = loadMapWater(liquidMap());
   const water = mod.surfaces[0];
@@ -846,7 +853,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     gl_rsurf.glBuildLightmaps();
 
     assertEqual(water.lightmaptexturenum >= 0, true, "lit water lightmap");
-    assertEqual(gl_water.rIsLitTurb(slime), false, "slime");
+    assertEqual(gl_lightmap_fe.rIsLitTurb(slime), false, "slime");
 
     // the world's liquids are drawn by one batch per (texture, lit lightmap)
     const batches = gl_water.rWaterBatchMeshes();
@@ -856,14 +863,13 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     if (waterBatch === undefined || slimeBatch === undefined) {
       throw new Error("batches: " + batches.map((b) => b.name).join(", "));
     }
-    assertEqual(water._waterBatched, true, "water is batched");
     assertEqual(
       slimeBatch.name.includes("_lm"),
       false,
       "TEX_SPECIAL slime is an unlit group",
     );
 
-    gl_water.r_litwater.value = 1;
+    r_litwater.value = 1;
     gl_water.rUpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
@@ -904,7 +910,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
       "TEX_SPECIAL stays fullbright",
     );
 
-    gl_water.r_litwater.value = 0;
+    r_litwater.value = 0;
     gl_water.rUpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
@@ -912,7 +918,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
       "r_litwater 0",
     );
 
-    gl_water.r_litwater.value = 1;
+    r_litwater.value = 1;
     mod.haslitwater = false;
     gl_water.rUpdateWaterBatches();
     assertEqual(
@@ -922,7 +928,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     );
   } finally {
     mod.haslitwater = true;
-    gl_water.r_litwater.value = oldLitWater;
+    r_litwater.value = oldLitWater;
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     gl_rsurf.glBuildLightmaps();

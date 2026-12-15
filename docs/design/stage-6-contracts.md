@@ -321,7 +321,7 @@ valid until the next fill, which `readViewBuffers` relies on.
 | Table        | Fields                                                                                      | Capacity                                   | Written                          |
 | ------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------- |
 | `view`       | the `ViewRecord` below                                                                      | 1, reused                                  | every pass                       |
-| `visibility` | `surfaceVisible` bytes; `water`, `sky`, `mirror` index lists and counts                     | surface count, sized at `loadWorld`        | every pass                       |
+| `visibility` | `surfaceVisible` bytes, `visibleChanged`; `sky`, `mirror` index lists and counts            | surface count, sized at `loadWorld`        | every pass                       |
 | `materials`  | current and alternate texture handle                                                        | material count, sized at `loadWorld`       | once a view, for animation       |
 | `lightmaps`  | dirty rectangle (4 ints) and dirty plane bits per page                                      | page count, sized at `loadWorld`           | when a dlight or a stain changes |
 | `styles`     | light style values, `Int32Array`                                                            | 256 (`dLightStyleValue`, `definitions.ts:191`) | once a view                      |
@@ -344,7 +344,7 @@ limit players can see: past it, a program-posed model draws unposed.
 export interface SceneTables {
   readonly view: ViewRecord;
   surfaceVisible: Uint8Array;
-  readonly water: SurfaceList;
+  visibleChanged: boolean; // set by the fill, cleared once shown
   readonly sky: SurfaceList;
   readonly mirror: SurfaceList; // world surfaces on view.mirrorPlane
   materialTexture: Int32Array; // current handle per material
@@ -593,8 +593,16 @@ frustum, the WebXR eye frusta and the material frames. The `r_waterwarp 2`
 scales are `view.fovScaleX` and `view.fovScaleY`, per pass: a skyroom wobbles by
 its own camera's leaf. `fovX` and `fovY` stay unscaled, since the gun's fov
 scale and the particles' pixel size read them so. The backend keeps the camera
-(`rSetupGL`) and poses the WebXR rig in `readHeadPose`. The world walk, the
-lists, the instances and `fxStep` move next.
+(`rSetupGL`) and poses the WebXR rig in `readHeadPose`.
+
+PR 5, fifth part: the world's fill. `frontend/world_fill.ts` `worldFill`, which
+`viewPassesDraw` calls after each `viewSetup`, marks the leaves, walks the
+world and writes the sky and mirror lists and `view.mirrorPlane`; a view that
+doesn't draw the world gets empty lists. The backend shows the batches when
+`visibleChanged` is set and clears it. There is no `water` list: every liquid
+the walk reaches is in a batch, which `surfaceVisible` shows. The skyroom rule
+reads the sky list before the view's `draw`; a brush entity's sky is still only
+met in it (`skyroomPass.seen`). The instances and `fxStep` move next.
 
 ### Where each effect lives
 
@@ -602,7 +610,7 @@ lists, the instances and `fxStep` move next.
 | ---------------------- | -------------------------------------------------- | ---------------------------------------------------- |
 | Lightstyles            | `styles`                                           | shader uniforms and per-vertex `lmStyles`; no upload |
 | Dynamic lights, stains | CPU lightmap texels and dirty rects                | uploads the rects (`rUploadLightmapRect`)            |
-| Water warp             | `view.waterTime`, water list                       | vertex warp                                          |
+| Water warp             | `view.waterTime`                                   | vertex warp                                          |
 | Screen warp, gamma     | `forceunderwater`, `time`, `gamma`, `contrast`     | `present`, or before the next view (`finishView`)    |
 | `vBlend`               | `view.vBlend`                                      | at the end of a screen pass that draws the world     |
 | Sky                    | sky list, `materials`, skycamera as a skyroom pass | layers, skybox, skyroom mask                         |

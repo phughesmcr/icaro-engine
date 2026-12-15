@@ -6,7 +6,7 @@
 
 import type { WorldDesc } from "../platform/ports/scene_port.ts";
 import { rBuildWorldMeshes, rDisposeWorldBatches } from "./world_meshes.ts";
-import { rDisposeTurbSkyMeshes } from "./surface_state.ts";
+import { rDisposeSkyMeshes } from "./surface_state.ts";
 import { rDisposeWaterMaterials } from "./water.ts";
 import { rDisposeBrushEntities } from "./brush_draw.ts";
 import { rDisposeBrushModelMeshes } from "./brush_meshes.ts";
@@ -28,7 +28,7 @@ import {
  */
 export function rClearWorld(): void {
   rDisposeWorldBatches();
-  rDisposeTurbSkyMeshes();
+  rDisposeSkyMeshes();
   rDisposeWaterMaterials();
   rDisposeBrushEntities();
   rDisposeBrushModelMeshes();
