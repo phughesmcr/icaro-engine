@@ -12,7 +12,7 @@ import {
   GL_NEAREST_MIPMAP_NEAREST,
   glTexFilter,
 } from "./shared/texture_filter.ts";
-import type { CvarDesc } from "../platform/vid_state.ts";
+import { type CvarDesc, vidState } from "../platform/vid_state.ts";
 import type { BrushSkyFace } from "./brush_meshes.ts";
 import type { Node } from "three/webgpu";
 import { gl_max_size } from "./shared/cvars.ts";
@@ -469,16 +469,38 @@ export function glUnregisterTexture(texture: THREE.Texture | null): void {
   if (index !== -1) _allGameTextures.splice(index, 1);
 }
 
+function nearestBothWays(texture: THREE.Texture): boolean {
+  return texture.minFilter === THREE.NearestFilter &&
+    texture.magFilter === THREE.NearestFilter;
+}
+
 /**
  * The loop at the end of gl_draw.c Draw_TextureMode_f: "change all the existing
  * mipmap texture objects". As in C, textures without mipmaps keep the filter
  * they were loaded with.
+ *
+ * On WebGPU, three compiles a texture that is nearest both ways into the shader
+ * as a textureLoad of level 0, with no sampler (WGSLNodeBuilder.isUnfilterable),
+ * and doesn't rebuild the shader when only the filter changes. So a switch into
+ * or out of GL_NEAREST rebuilds them all, once.
  */
 export function glUpdateTextureFiltering(): void {
+  let rebuild = false;
   for (const texture of _allGameTextures) {
     if (texture != null && texture.generateMipmaps === true) {
+      const nearest = nearestBothWays(texture);
       glSetTextureFilter(texture, true);
       texture.needsUpdate = true;
+      if (nearestBothWays(texture) !== nearest) rebuild = true;
     }
+  }
+
+  const renderer = vidState.renderer;
+  if (
+    rebuild && renderer !== null &&
+    renderer.backend?.isWebGPUBackend === true &&
+    renderer.contextNode !== undefined
+  ) {
+    renderer.contextNode.needsUpdate = true;
   }
 }
