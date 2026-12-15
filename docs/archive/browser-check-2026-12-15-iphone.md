@@ -59,9 +59,9 @@ tab, on `dev` at `4bcb3184` with #1308 and #1318 merged in, one run each.
 
 What the page recorded for the steps done by hand, and what the person reported:
 
-- Sound: Safari had the audio context as "interrupted" before the first taps.
-  They set it running, it stopped in the background and ran again on return. The
-  person heard sound. Where the silent switch was isn't known.
+- Sound: Safari had the audio context as "interrupted" before the first tap.
+  That tap set it running, it stopped in the background and ran again on return.
+  The person heard sound. Where the silent switch was isn't known.
 - Keyboard: it opened from the pause menu (the visible height went from 350 to
   106 px) and closed again, and Back returned to the game. The person said it
   worked properly.
