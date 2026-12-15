@@ -307,6 +307,30 @@ first, before the batches that sample them, and sizes `tables.lightmaps`;
 a world now. The backend still reads the pages' format (`lightmapBytes`, mono
 or RGBA) and the dynamic lights' frame from the front-end.
 
+As built (surfaces, between PRs 5 and 6): the backend's surface code
+(`world_meshes.ts`, `world_arrays.ts`, `water.ts`, `brush_meshes.ts`,
+`brush_draw.ts` and the world's sky) reads only descriptor rows, no `MSurface`,
+`GLPoly` or `Texture`. What replaces the statements above:
+
+- A brush model's sky and liquid rows have vertices too, and each row has a
+  `plane` (normal and distance, negated for a surface that faces away from
+  its plane). `order` is still -1 in no leaf, which keeps them out of the
+  world's sky and water passes. `brush_meshes.ts` builds each model's solid
+  and liquid groups and its sky faces; entities share them by `firstSurface`.
+- The materials carry their name, `WORLD_MATERIAL_*` flags (cycle, alternate,
+  mirror), the handles of their cycle and their first frames.
+  `tables.materials.alpha` is a liquid's opacity, which the front-end writes
+  each view with the animated frames (`frontend/world_materials.ts`,
+  `frontend/liquid_alpha.ts`), and `view.litWater` says if liquids take their
+  lightmaps.
+- A model `loadWorld` didn't have (one precached during the map, or the world
+  itself drawn as an entity) gets rows after every earlier one the first time
+  an instance draws it, through `SceneResources.loadBrushModel`
+  (`frontend/brush_models.ts`). Its new textures follow the table's, which
+  grows and keeps its rows. Nothing merges polygons per entity any more.
+- The front-end brings a brush entity's lit liquids' lightmap texels up to
+  date with its walls' (`brushEntityFill`).
+
 ### Tables written each view
 
 The backend allocates `Scene.tables`: once when it is created (compose passes it

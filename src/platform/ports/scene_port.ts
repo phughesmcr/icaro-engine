@@ -150,13 +150,19 @@ export interface LightmapChanges {
 /**
  * The world materials' frames (WorldDesc `material`), as texture handles: a
  * material's current frame, and its alternate's (`+a`) for an entity whose
- * frame isn't 0. Sized and written at map load by the backend
- * (SceneResources.loadWorld); the front-end rewrites the animated ones once a
- * view (render/frontend/texture_anim.ts).
+ * frame isn't 0. The backend sizes them and copies each descriptor's
+ * (SceneResources.loadWorld, loadBrushModel); the front-end rewrites the
+ * animated ones and the liquids' once a view
+ * (render/frontend/world_materials.ts).
  */
 export interface MaterialFrames {
   readonly texture: Int32Array;
   readonly alternate: Int32Array;
+  /**
+   * A liquid's opacity (r_wateralpha, its siblings and the map's keys); 1 for
+   * another material. Float64: the backend buckets it by `alpha * 255`.
+   */
+  readonly alpha: Float64Array;
 }
 
 /**
@@ -202,6 +208,8 @@ export interface ViewRecord {
    * view's own in its skyroom pass too, whose camera is elsewhere.
    */
   inLiquid: boolean;
+  /** The map has lit liquids and r_litwater is on: they take their lightmaps. */
+  litWater: boolean;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */
@@ -415,7 +423,7 @@ export const MAX_SANITY_LIGHTMAPS = 1 << 20;
  */
 export const LM_DLIGHT = 3;
 
-/** WorldDesc.flags: a sky surface (no vertices yet: the sky pass reads the model). */
+/** WorldDesc.flags: a sky surface: positions only, the shader works out s/t. */
 export const WORLD_SURF_SKY = 1;
 /** WorldDesc.flags: a liquid, whose vertices are its warp polygons'. */
 export const WORLD_SURF_WATER = 2;
@@ -423,6 +431,56 @@ export const WORLD_SURF_WATER = 2;
 export const WORLD_SURF_UNDERWATER = 4;
 /** WorldDesc.flags: a liquid drawn without a lightmap (SURF_DRAWTILED). */
 export const WORLD_SURF_TILED = 8;
+
+/** MaterialRows.materialFlags: its frame cycles with the time (`+0` to `+9`). */
+export const WORLD_MATERIAL_CYCLE = 1;
+/** MaterialRows.materialFlags: it has alternate frames (`+a` to `+j`). */
+export const WORLD_MATERIAL_ALTERNATE = 2;
+/** MaterialRows.materialFlags: GLQuake's mirror texture (window02_1). */
+export const WORLD_MATERIAL_MIRROR = 4;
+
+/**
+ * Brush model surfaces as a triangle list, a row a surface: the world's
+ * (WorldDesc) or one model's loaded after it (BrushModelDesc).
+ */
+export interface SurfaceRows {
+  readonly numVerts: number; // triangle list
+  readonly numSurfaces: number;
+  readonly position: Float32Array; // 3 per vertex
+  /** The surface's plane normal, flipped for SURF_PLANEBACK; 3 per vertex */
+  readonly normal: Float32Array;
+  readonly uv: Float32Array; // 2 per vertex
+  readonly lmUv: Float32Array; // 2 per vertex
+  /** The surface's 4 light styles, 255 from the first 255 on; 4 per vertex */
+  readonly lmStyles: Uint8Array;
+  /** Per surface, as are the next five. 0 vertices: nothing to draw. */
+  readonly firstVertex: Int32Array;
+  readonly vertexCount: Int32Array;
+  readonly lmPage: Int32Array; // -1 none
+  readonly flags: Uint8Array; // WORLD_SURF_*
+  /** The surface's texture, a row of the material table; -1 for none. */
+  readonly material: Int32Array;
+  /**
+   * 4 per surface: the plane's normal and distance, negated for
+   * SURF_PLANEBACK, so the side it faces is the positive one.
+   */
+  readonly plane: Float32Array;
+}
+
+/**
+ * Textures the surface rows name, numbered in the order the rows first name
+ * them: the material table's rows from the descriptor's first on.
+ */
+export interface MaterialRows {
+  readonly numMaterials: number;
+  readonly materialTexture: Int32Array; // the base texture's handle
+  readonly materialFlags: Uint8Array; // WORLD_MATERIAL_*
+  readonly materialName: readonly string[];
+  /** The textures its cycle shows, its own first (only that one if still). */
+  readonly materialCycle: readonly Int32Array[];
+  /** Its row of Scene.tables.materials at the time of the load. */
+  readonly materialFrames: MaterialFrames;
+}
 
 /**
  * The map's brush surfaces, written by the front-end at map load
@@ -433,21 +491,7 @@ export const WORLD_SURF_TILED = 8;
  * Stage 6 PR 3c; the materials, the lightmap pages and the planes come in
  * later parts.
  */
-export interface WorldDesc {
-  readonly numVerts: number; // triangle list
-  readonly numSurfaces: number;
-  readonly position: Float32Array; // 3 per vertex
-  /** The surface's plane normal, flipped for SURF_PLANEBACK; 3 per vertex */
-  readonly normal: Float32Array;
-  readonly uv: Float32Array; // 2 per vertex
-  readonly lmUv: Float32Array; // 2 per vertex
-  /** The surface's 4 light styles, 255 from the first 255 on; 4 per vertex */
-  readonly lmStyles: Uint8Array;
-  /** Per surface, as are the next four. 0 vertices: nothing to draw. */
-  readonly firstVertex: Int32Array;
-  readonly vertexCount: Int32Array;
-  readonly lmPage: Int32Array; // -1 none
-  readonly flags: Uint8Array; // WORLD_SURF_*
+export interface WorldDesc extends SurfaceRows, MaterialRows {
   /**
    * The batch sort: the surface's first leaf times 2^24, plus its index; -1
    * in no leaf (a brush model's surface). Float64: it passes 2^31.
@@ -457,18 +501,11 @@ export interface WorldDesc {
    * The brush models whose surfaces these rows are: 0 the world, then its
    * inline submodels (`*1`, `*2`, ...) in submodel order, then the external
    * models. A brush entity's model is the one whose first row is its
-   * instance's `firstSurface` (frontend/world_desc.ts worldDescFirstRow).
+   * instance's `firstSurface` (frontend/brush_models.ts brushModelFirstRow).
    */
   readonly numModels: number;
   readonly modelFirstSurface: Int32Array; // per model, a row
   readonly modelSurfaceCount: Int32Array;
-  /**
-   * The rows' textures: `material` is a row's (-1 for none), numbered in the
-   * order rows first name them; `materialTexture` is each one's base handle.
-   */
-  readonly numMaterials: number;
-  readonly material: Int32Array;
-  readonly materialTexture: Int32Array;
   /** The lightmap pages (lmPage's range): BLOCK_WIDTH x BLOCK_HEIGHT each. */
   readonly numPages: number;
   /**
@@ -480,6 +517,18 @@ export interface WorldDesc {
   readonly stylePlanes: readonly Uint8Array[];
   /** The dynamic lights' plane, laid out as a style plane; empty without pages. */
   readonly dlightPlane: Uint8Array;
+}
+
+/**
+ * One brush model the map's WorldDesc has no shared geometry for: a model
+ * precached during the map, or the world itself drawn as an entity. Its rows
+ * and its new materials follow every one before them.
+ */
+export interface BrushModelDesc extends SurfaceRows, MaterialRows {
+  /** The instance table's `firstSurface` for the model. */
+  readonly firstSurface: number;
+  /** The material table's row of this descriptor's first material. */
+  readonly firstMaterial: number;
 }
 
 /**
@@ -523,6 +572,13 @@ export interface SceneResources {
    * writing.
    */
   loadWorld(world: WorldDesc): void;
+  /**
+   * A brush model the loaded world's descriptor doesn't have
+   * (frontend/brush_models.ts), the first time one of its entities is drawn.
+   * The backend builds its shared geometry and adds its materials to the
+   * table; clearWorld frees them. It keeps nothing of `model`.
+   */
+  loadBrushModel(model: BrushModelDesc): void;
   /**
    * Frees what the last map built for its world: the world batches, the
    * liquids and sky, the brush entities' meshes and the lightmap pages'

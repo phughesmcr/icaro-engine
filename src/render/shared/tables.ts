@@ -84,6 +84,7 @@ export function newViewRecord(): ViewRecord {
     right: new Float32Array(3),
     up: new Float32Array(3),
     inLiquid: false,
+    litWater: false,
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,
@@ -119,3 +120,6 @@ export const scenePolyList: ScenePolyList = {
   runCount: 0,
   serial: 0,
 };
+
+/** A face this near the viewer's plane is on neither side (glquake.h). */
+export const BACKFACE_EPSILON = 0.01;

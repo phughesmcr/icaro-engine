@@ -43,12 +43,20 @@ export const threeTables: Tables = {
   world: newWorldVisibility(0),
   instances: newInstanceTable(INSTANCE_CAPACITY),
   lightmaps: { rects: new Int32Array(0), dirty: new Uint8Array(0) },
-  materials: { texture: new Int32Array(0), alternate: new Int32Array(0) },
+  materials: newMaterialFrames(0),
   styles: dLightStyleValue,
   coronas: newCoronaList(),
   polys: scenePolyList,
   lines: newLineList(),
 };
+
+function newMaterialFrames(count: number): MaterialFrames {
+  return {
+    texture: new Int32Array(count),
+    alternate: new Int32Array(count),
+    alpha: new Float64Array(count),
+  };
+}
 
 /** An empty line list, whose arrays are made when a debug view first asks. */
 function newLineList(): LineList {
@@ -102,16 +110,28 @@ export function rSceneSizeLightmaps(pages: number): void {
 }
 
 /**
- * Sizes the world materials' frames for a map of `count` materials
- * (SceneResources.loadWorld). Allocates only when the map has more materials
- * than any before it.
+ * Puts a descriptor's materials in the table from row `first` on, at the
+ * frames of its load: the ones that don't animate keep them until the next
+ * map's. Allocates only when the table has to grow, keeping the rows before
+ * `first`.
  */
-export function rSceneSizeMaterials(count: number): void {
-  if (threeTables.materials.texture.length >= count) return;
-  threeTables.materials = {
-    texture: new Int32Array(count),
-    alternate: new Int32Array(count),
-  };
+export function rSceneAddMaterials(
+  first: number,
+  frames: MaterialFrames,
+): void {
+  const count = first + frames.texture.length;
+  if (threeTables.materials.texture.length < count) {
+    const old = threeTables.materials;
+    const grown = newMaterialFrames(count);
+    grown.texture.set(old.texture);
+    grown.alternate.set(old.alternate);
+    grown.alpha.set(old.alpha);
+    threeTables.materials = grown;
+  }
+  const { texture, alternate, alpha } = threeTables.materials;
+  texture.set(frames.texture, first);
+  alternate.set(frames.alternate, first);
+  alpha.set(frames.alpha, first);
 }
 
 /**

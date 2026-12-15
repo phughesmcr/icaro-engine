@@ -26,15 +26,11 @@ import {
   type LightmapTextures,
   type WorldNodeMaterial,
 } from "./materials.ts";
-import { type Model, type MSurface } from "../sim/model/types.ts";
-import { rBound } from "./bound.ts";
 import {
   rReadFrameClock,
   rSetAnimatedMaterialDiffuse,
 } from "./surface_anim.ts";
-import { rLightStylesAttribute } from "./surface_polys.ts";
 import {
-  type BatchTexture,
   instanceVisInfo,
   rEnsureWorldGroup,
   rSetStatic,
@@ -47,12 +43,9 @@ import {
   lightmapTextures,
   rArrayLightmap,
   rBlockLightmap,
+  rLightStylesAttribute,
 } from "./lightmap.ts";
-import {
-  rClearMirrors,
-  rIsMirrorTexture,
-  worldMirrors,
-} from "./mirror_chain.ts";
+import { rClearMirrors, worldMirrors } from "./mirror_chain.ts";
 import {
   rBuildWaterBatches,
   rClearWaterBatches,
@@ -62,8 +55,9 @@ import { rTexture } from "./texture_handles.ts";
 import { rBuildWorldSky } from "./sky_chain.ts";
 import { rBuildBrushModelMeshes } from "./brush_meshes.ts";
 import { threeTables } from "./scene_tables.ts";
-import { worldDescMaterial } from "./frontend/world_desc.ts";
 import {
+  WORLD_MATERIAL_CYCLE,
+  WORLD_MATERIAL_MIRROR,
   WORLD_SURF_SKY,
   WORLD_SURF_UNDERWATER,
   WORLD_SURF_WATER,
@@ -115,7 +109,6 @@ export function createQuakeLightmapMaterial(
 
 /** One surface of a world batch group (rCollectWorldBatchGroups). */
 export interface WorldSurfaceData {
-  surf: MSurface;
   /** The surface's index in the world model. */
   surface: number;
   /**
@@ -129,8 +122,7 @@ export interface WorldSurfaceData {
 
 /** The world surfaces sharing a texture, lightmap block and underwater flag. */
 interface WorldBatchGroup {
-  texture: BatchTexture;
-  /** the texture's WorldDesc material: its row in the view's material table */
+  /** its WorldDesc material: its row in the view's material table */
   material: number;
   lmNum: number;
   underwater: boolean;
@@ -163,12 +155,7 @@ const worldAnimatedMeshes: {
 
 /** The world batches of `desc`'s surfaces (glBuildLightmaps). */
 export function rBuildWorldMeshes(desc: WorldDesc): void {
-  const clRef = rBound.rWorld;
-  if (!clRef || !clRef.worldmodel) return;
-
   const root = rEnsureWorldGroup();
-
-  const worldmodel = clRef.worldmodel;
 
   // Clear previous batch data
   instanceVisInfo.length = 0;
@@ -177,7 +164,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
   worldAnimatedMeshes.length = 0;
 
   // First pass: collect geometry data per (texture, lightmap)
-  const batchGroups = rCollectWorldBatchGroups(worldmodel, desc);
+  const batchGroups = rCollectWorldBatchGroups(desc);
 
   // Identity matrix for all geometries (already in world space)
   const identityMatrix = new THREE.Matrix4();
@@ -217,22 +204,22 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
           desc,
           item.sd.surface,
           item.ref.code,
-          item.sd.surf.lightmaptexturenum % WORLD_ARRAY_MAX_LAYERS,
+          desc.lmPage[item.sd.surface] % WORLD_ARRAY_MAX_LAYERS,
         ),
       );
       const instanceId = batchedMesh.addInstance(geoId);
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
-      rAddWorldInstance(batchedMesh, instanceId, item.sd, item.t);
+      rAddWorldInstance(batchedMesh, instanceId, item.sd, item.texture);
     }
     root.add(batchedMesh);
     worldBatchedMeshes.push(batchedMesh);
   }
 
   for (const group of merge.rest) {
-    const t = group.texture;
+    const texture = desc.materialTexture[group.material];
     // the frame loadWorld wrote at the load's clock (rLoadWorld)
     const diffuse = rTexture(threeTables.materials.texture[group.material]) ??
-      rTexture(t.glTexture);
+      rTexture(texture);
     const lmTex = lightmapTextures[group.lmNum];
     if (lmTex != null) lightmapGpuUsed[group.lmNum] = 1;
     const material = rCreateWorldMaterial(diffuse, lmTex, group.underwater);
@@ -247,7 +234,11 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
 
     // Name for debugging (texture name + lightmap number); underwater
     // batches skip frustum culling
-    rInitWorldBatch(batchedMesh, group);
+    rInitWorldBatch(
+      batchedMesh,
+      desc.materialName[group.material],
+      group,
+    );
 
     // Add each surface's geometry to the batch
     for (const surfData of group.surfaceData) {
@@ -258,27 +249,29 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
       );
       const instanceId = batchedMesh.addInstance(geoId);
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
-      rAddWorldInstance(batchedMesh, instanceId, surfData, t);
+      rAddWorldInstance(batchedMesh, instanceId, surfData, texture);
     }
 
     root.add(batchedMesh);
     worldBatchedMeshes.push(batchedMesh);
-    if (t.animTotal > 0) {
+    if (
+      (desc.materialFlags[group.material] & WORLD_MATERIAL_CYCLE) !== 0
+    ) {
       worldAnimatedMeshes.push({
         mesh: batchedMesh,
         material: group.material,
-        baseHandle: t.glTexture,
+        baseHandle: texture,
       });
     }
   }
 
   // The liquids (a group of their own: see waterGroup)
-  rBuildWaterBatches(worldmodel, desc);
+  rBuildWaterBatches(desc);
 
   // The sky's geometries (drawn by rDrawSkySurfaces, not batched)
   rBuildWorldSky(desc);
 
-  // The inline brush models' solid geometry, shared by their entities
+  // The brush models' geometry, shared by their entities
   rBuildBrushModelMeshes(desc);
 
   // Batches stay visible until rDrawWorld first runs for this map
@@ -290,7 +283,7 @@ function rAddWorldInstance(
   batchedMesh: THREE.BatchedMesh,
   instanceId: number,
   surfData: WorldSurfaceData,
-  t: BatchTexture,
+  texture: number,
 ): void {
   // surfaceVisible[surface] shows it (frontend/world_vis.ts)
   instanceVisInfo.push({
@@ -303,7 +296,7 @@ function rAddWorldInstance(
   if (surfData.mirrorGeom != null) {
     worldMirrors.set(surfData.surface, {
       geom: surfData.mirrorGeom,
-      texture: rTexture(t.glTexture),
+      texture: rTexture(texture),
       batch: batchedMesh,
       instanceId: instanceId,
     });
@@ -327,7 +320,7 @@ interface WorldMergedBatch {
   cell: number;
   totalVerts: number;
   totalGeoms: number;
-  items: { sd: WorldSurfaceData; ref: WorldTextureRef; t: BatchTexture }[];
+  items: { sd: WorldSurfaceData; ref: WorldTextureRef; texture: number }[];
 }
 
 /**
@@ -365,7 +358,11 @@ export function rMergeWorldBatchGroups(
   let max2 = -Infinity;
 
   for (const group of batchGroups.values()) {
-    const ref = worldarraysAdd(group.texture, group.material);
+    const ref = worldarraysAdd(
+      group.material,
+      desc.materialCycle[group.material],
+      (desc.materialFlags[group.material] & WORLD_MATERIAL_CYCLE) !== 0,
+    );
     if (ref === null) {
       rest.push(group);
       continue;
@@ -392,9 +389,9 @@ export function rMergeWorldBatchGroups(
   // key (array, lightmap array, lit, underwater, fence) -> region -> batch
   const byKey = new Map<number, Map<number, WorldMergedBatch>>();
   for (const { group, ref } of kept) {
-    const t = group.texture;
+    const texture = desc.materialTexture[group.material];
     const diffuse = rTexture(threeTables.materials.texture[group.material]) ??
-      rTexture(t.glTexture);
+      rTexture(texture);
     const cutout = rSurfaceAlphaTest(diffuse) !== 0;
     const lit = lightmapTextures[group.lmNum] != null;
     const lightmapArray = lit ?
@@ -436,7 +433,7 @@ export function rMergeWorldBatchGroups(
       }
       m.totalVerts += desc.vertexCount[sd.surface];
       m.totalGeoms++;
-      m.items.push({ sd, ref, t });
+      m.items.push({ sd, ref, texture });
     }
   }
   // Order each batch's surfaces by leaf, so the ones the PVS shows sit side by
@@ -517,16 +514,14 @@ function rWorldMirrorGeometry(
  * warping material.
  */
 export function rCollectWorldBatchGroups(
-  worldmodel: Model,
   desc: WorldDesc,
 ): Map<number, WorldBatchGroup> {
   // Each surface stores its geometry and ALL leaves that contain it
   // Structure: batchGroups: Map<texKey, { texture, lmNum, totalVerts, totalGeoms, surfaceData: Array<{geom, leaves}> }>
   const batchGroups = new Map<number, WorldBatchGroup>();
 
-  const surfStart = worldmodel.firstmodelsurface || 0;
-  const surfEnd = surfStart +
-    (worldmodel.nummodelsurfaces || worldmodel.numsurfaces);
+  const surfStart = desc.modelFirstSurface[0];
+  const surfEnd = surfStart + (desc.modelSurfaceCount[0] || desc.numSurfaces);
 
   for (let k = surfStart; k < surfEnd; k++) {
     // the sky's and the liquids' passes draw them
@@ -537,10 +532,8 @@ export function rCollectWorldBatchGroups(
     if (vertCount === 0) continue;
     // in no leaf: the PVS never shows it
     if (desc.order[k] < 0) continue;
-    const surf = worldmodel.surfaces![k]; // a loaded map has surfaces
     const m = desc.material[k]; // it has vertices, so a texture
     if (rTexture(desc.materialTexture[m]) === null) continue;
-    const t: BatchTexture = worldDescMaterial(m);
 
     // gl_rsurf.c R_RenderBrushPoly: SURF_UNDERWATER surfaces take
     // drawGLWaterPoly (the same static geometry as drawGLPoly), and their
@@ -550,7 +543,8 @@ export function rCollectWorldBatchGroups(
     const underwater = (desc.flags[k] & WORLD_SURF_UNDERWATER) !== 0;
 
     // by name: mirrortexturenum is only set after the world meshes are built
-    const isMirrorTexture = rIsMirrorTexture(t);
+    const isMirrorTexture =
+      (desc.materialFlags[m] & WORLD_MATERIAL_MIRROR) !== 0;
 
     const lmNum = desc.lmPage[k];
     // numeric key (material, lightmap block < 2^20, underwater bit): no
@@ -562,7 +556,6 @@ export function rCollectWorldBatchGroups(
     let group = batchGroups.get(texKey);
     if (group === undefined) {
       group = {
-        texture: t,
         material: m,
         lmNum: lmNum,
         underwater: underwater,
@@ -576,7 +569,6 @@ export function rCollectWorldBatchGroups(
     group.totalVerts += vertCount;
     group.totalGeoms++;
     group.surfaceData.push({
-      surf: surf,
       surface: k,
       order: desc.order[k],
       mirrorGeom: isMirrorTexture ? rWorldMirrorGeometry(desc, k) : null,
@@ -693,9 +685,9 @@ export function rWorldSurfaceGeometry(
  */
 export function rInitWorldBatch(
   batchedMesh: THREE.BatchedMesh,
-  group: WorldBatchGroup,
+  texName: string,
+  group: Pick<WorldBatchGroup, "lmNum" | "underwater">,
 ): void {
-  const texName = group.texture.name || "";
   rNameWorldBatch(
     batchedMesh,
     `world_${texName}_lm${group.lmNum}`,

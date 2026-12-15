@@ -53,6 +53,7 @@ function fakeResources(): Fake {
     createAliasMesh: () => -1,
     disposeMesh: () => {},
     loadWorld: () => {},
+    loadBrushModel: () => {},
     clearWorld: () => {},
   };
   return { resources, made, replaced, disposed };

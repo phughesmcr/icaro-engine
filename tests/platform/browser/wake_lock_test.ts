@@ -61,6 +61,13 @@ function makePlatform() {
       if (l.type === "visibilitychange") l.fn();
     }
   };
+  env.refuseNext = async () => {
+    env.requests.shift().reject(new DOMException("no", "NotAllowedError"));
+    await settle();
+  };
+  env.gesture = (type) => {
+    for (const l of env.listeners) if (l.type === type) l.fn();
+  };
   wakeLockSetPlatform(env.nav, env.doc);
   return env;
 }
@@ -159,6 +166,113 @@ Deno.test("WakeLock: a refused request is retried on the next show", async () =>
     await env.grant();
     assertEqual(wakeLockHeld(), true, "held");
     wakeLockRelease("host");
+  } finally {
+    console.log = log;
+  }
+});
+
+Deno.test("WakeLock: a tap asks again after a refusal at load", async () => {
+  const env = makePlatform();
+  const { log } = console;
+  const logged = [];
+  console.log = (...args) => logged.push(args.join(" "));
+  try {
+    wakeLockHold("touch");
+    await env.refuseNext();
+    assertEqual(wakeLockHeld(), false, "refused");
+
+    for (const type of ["touchend", "click"]) {
+      env.gesture(type);
+      assertEqual(env.requests.length, 1, type + " asks");
+      await env.refuseNext();
+    }
+    assertEqual(logged.length, 1, "logged once");
+
+    env.gesture("touchend");
+    const lock = await env.grant();
+    assertEqual(wakeLockHeld(), true, "held");
+    for (let i = 0; i < 100; i++) env.gesture("touchend");
+    assertEqual(env.requests.length, 0, "a tap with the lock held is nothing");
+    lock.drop(); // by the browser, with the page shown
+    env.gesture("touchend");
+    assertEqual(env.requests.length, 1, "and one without it asks");
+    await env.grant();
+
+    wakeLockRelease("touch");
+    env.gesture("touchend");
+    assertEqual(env.requests.length, 0, "nor is one nothing needs it for");
+  } finally {
+    console.log = log;
+  }
+});
+
+Deno.test("WakeLock: a tap while the refused request is in flight still counts", async () => {
+  const env = makePlatform();
+  const { log } = console;
+  console.log = () => {};
+  try {
+    wakeLockHold("touch");
+    env.gesture("touchend");
+    assertEqual(env.requests.length, 1, "one at a time");
+    await env.refuseNext();
+    assertEqual(env.requests.length, 1, "asked again");
+    await env.grant();
+    assertEqual(wakeLockHeld(), true, "held");
+    wakeLockRelease("touch");
+  } finally {
+    console.log = log;
+  }
+});
+
+Deno.test("WakeLock: taps stop asking where the answer is always no", async () => {
+  const env = makePlatform();
+  const { log } = console;
+  console.log = () => {};
+  try {
+    wakeLockHold("touch");
+    await env.refuseNext();
+    let asked = 0;
+    for (let i = 0; i < 100; i++) {
+      env.gesture("touchend");
+      if (env.requests.length === 0) continue;
+      asked++;
+      await env.refuseNext();
+    }
+    assertEqual(asked, 20, "a few");
+
+    env.setVisible(false);
+    env.setVisible(true);
+    await env.refuseNext();
+    env.gesture("touchend");
+    assertEqual(env.requests.length, 1, "shown again: taps ask again");
+    await env.grant();
+    wakeLockRelease("touch");
+  } finally {
+    console.log = log;
+  }
+});
+
+Deno.test("WakeLock: drags the browser takes for no gesture don't use up the taps", async () => {
+  const env = makePlatform();
+  const { log } = console;
+  const logged = [];
+  console.log = (...args) => logged.push(args);
+  try {
+    env.nav.userActivation = { isActive: false };
+    wakeLockHold("touch");
+    await env.refuseNext();
+    for (let i = 0; i < 50; i++) {
+      env.gesture("touchend");
+      assertEqual(env.requests.length, 1, "still asks");
+      await env.refuseNext();
+    }
+    assertEqual(logged.length, 1, "logged once");
+
+    env.nav.userActivation.isActive = true;
+    env.gesture("touchend");
+    await env.grant();
+    assertEqual(wakeLockHeld(), true, "the first real tap gets it");
+    wakeLockRelease("touch");
   } finally {
     console.log = log;
   }

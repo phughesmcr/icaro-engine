@@ -28,9 +28,15 @@ import { cmdTokenizeString } from "../../src/console/cmd.ts";
 import { rState } from "../../src/render/render_state.ts";
 
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
-const { worldSky } = await import("../../src/render/sky_chain.ts");
-const gl_brush = await import("../../src/render/brush_draw.ts");
+const { rSkyGeometry, worldSky } = await import(
+  "../../src/render/sky_chain.ts"
+);
+const { _skySurfaces } = await import("../../src/render/surface_state.ts");
+await import("../../src/render/brush_draw.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { drawBrush, loadBrushModels } = await import(
+  "../support/brush_draw.ts"
+);
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
@@ -605,6 +611,8 @@ function makeSkySurface(texture) {
     flags: SURF_DRAWSKY | SURF_DRAWTILED,
     texinfo: { texture },
     plane: { type: 2, normal: new Float32Array([0, 0, 1]), dist: 0 },
+    lightmaptexturenum: 0,
+    styles: new Uint8Array([255, 255, 255, 255]),
     polys: {
       next: null,
       numverts: 3,
@@ -615,6 +623,19 @@ function makeSkySurface(texture) {
       ],
     },
   };
+}
+
+/** A world sky surface with its two layers' geometries (rBuildWorldSky). */
+function makeWorldSky() {
+  const layer = () => ({
+    geometry: rSkyGeometry(
+      new Float32Array([0, 0, 0, 64, 0, 0, 0, 64, 0]),
+    ),
+    vertexCount: 3,
+  });
+  const surface = { _skyGeoCache: layer(), _skyGeoCache2: layer() };
+  _skySurfaces.add(surface);
+  return surface;
 }
 
 /** Runs fn with a world of nothing but the given textures. */
@@ -653,7 +674,7 @@ Deno.test("the sky surfaces in the walk's list are drawn, and no others", () => 
   const oldSky = sky.count;
   withWorld([], () => {
     const oldSurfaces = worldSky.slice();
-    const surfaces = [0, 1, 2].map(makeSkySurface);
+    const surfaces = [0, 1, 2].map(makeWorldSky);
     try {
       worldSky.length = 0;
       worldSky[1] = surfaces[0];
@@ -715,8 +736,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
     scale: ENTSCALE_DEFAULT,
     model,
   });
-  const meshOf = (entity, i) =>
-    brushCache(entity).brushSky.faces[i].world._skyMesh;
+  const meshOf = (entity, i) => brushCache(entity).brushSky.faces[i]._skyMesh;
   const vertex = (mesh, i) =>
     Array.from(mesh.geometry.attributes.position.array.slice(i * 3, i * 3 + 3))
       .map((v) => Math.round(v)).join(" ");
@@ -728,9 +748,10 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       cl.modelPrecache.fill(null);
       threeTables.view.origin.set([100, 10, 10]);
       gl_rsurf.rDrawWorld(); // creates the world group
+      loadBrushModels();
 
       const entity = makeEntity(100);
-      gl_brush.rDrawBrushModel(entity, brushCache(entity));
+      drawBrush(entity, brushCache(entity));
       const mesh = meshOf(entity, 0);
       assert(mesh != null && mesh.parent !== null, "sky face is not drawn");
       assert(meshOf(entity, 1) == null, "back-facing sky face was drawn");
@@ -740,7 +761,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       // a second entity of the same model has geometry of its own
       const other = makeEntity(300);
       threeTables.view.origin.set([300, 10, 10]);
-      gl_brush.rDrawBrushModel(other, brushCache(other));
+      drawBrush(other, brushCache(other));
       assert(meshOf(other, 0) !== mesh, "entities share a sky mesh");
       assert(vertex(mesh, 2) === "164 0 0", "first entity's sky moved");
 
@@ -748,26 +769,40 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       entity.origin[0] = 200;
       entity.angles[1] = 90; // yaw
       threeTables.view.origin.set([200, 10, 10]);
-      gl_brush.rDrawBrushModel(entity, brushCache(entity));
+      drawBrush(entity, brushCache(entity));
       assert(mesh.geometry === geometry, "moving rebuilt the geometry");
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
+      const second = brushCache(entity).brushSky.faces[0]._skyGeoCache2;
+      assert(vertex(second, 2) === "200 64 0", "the cloud layer's own moved");
       const center = geometry.boundingSphere.center;
       assert(center.x > 150, "bounding sphere was not updated");
 
       // the entity's scale, as on its other faces (Ironwail
       // R_InitBModelInstance); a change of scale alone moves them
       entity.scale = entScaleEncode(2);
-      gl_brush.rDrawBrushModel(entity, brushCache(entity));
+      drawBrush(entity, brushCache(entity));
       assert(vertex(mesh, 2) === "200 128 0", `scaled: ${vertex(mesh, 2)}`);
 
       // seen from between the face's plane and the scaled face's: behind it
-      const raised = makeEntity(0);
-      raised.scale = entScaleEncode(2);
       front.plane.dist = 8;
+      const raised = makeEntity(0);
+      raised.model = { ...model }; // loads the plane as it is now
+      raised.scale = entScaleEncode(2);
       threeTables.view.origin.set([0, 0, 12]);
-      gl_brush.rDrawBrushModel(raised, brushCache(raised));
+      drawBrush(raised, brushCache(raised));
       assert(meshOf(raised, 0) == null, "face behind its scaled plane drawn");
       front.plane.dist = 0;
+
+      // the same entity with another model has that one's faces
+      const before = brushCache(other).brushSky;
+      other.model = { ...model, nummodelsurfaces: 1 };
+      threeTables.view.origin.set([300, 10, 10]);
+      drawBrush(other, brushCache(other));
+      assert(
+        brushCache(other).brushSky !== before,
+        "the old model's sky stayed",
+      );
+      assertEqual(brushCache(other).brushSky.faces.length, 1);
 
       // a frame without the entity takes its sky out of the scene
       gl_rsurf.rDrawWorld();

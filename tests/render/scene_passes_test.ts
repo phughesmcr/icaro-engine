@@ -641,6 +641,76 @@ Deno.test("a view over a skyroom goes on from it: nothing is presented or cleare
   }
 });
 
+Deno.test("the view before is presented with its own blend, and the later view keeps its own", async () => {
+  const { vidState } = await import("../../src/platform/vid_state.ts");
+  const post = await import("../../src/render/post_process.ts");
+  const { rPostprocessWanted } = await import("../../src/render/gamma.ts");
+  const { gl_polyblend } = await import("../../src/render/definitions.ts");
+  const { clFrame } = await import("../../src/client/frame.ts");
+  const view = threeTables.view;
+  const oldView = [view.gamma, view.contrast, view.inLiquid];
+  // with gl_polyblend 0 alone, a view has a blend if it needs the gamma pass
+  const presented = [];
+  const fake = {
+    autoClear: true,
+    setClearColor: () => {},
+    setRenderTarget: () => {},
+    setViewport: () => {},
+    setScissor: () => {},
+    setScissorTest: () => {},
+    getDrawingBufferSize: (size) => size.set(8, 8),
+    getPixelRatio: () => 1,
+    clear: () => {},
+    render: () => {
+      if (post.rPostprocessPending()) presented.push(rPostprocessWanted());
+    },
+  };
+  const oldRenderer = vidState.renderer;
+  const oldPolyblend = gl_polyblend.value;
+  const oldEntities = glquake.r_drawentities.value;
+  const oldVisedicts = clFrame.numvisedicts;
+  const oldWorld = cl.worldmodel;
+  const oldEntity = rState.rWorldEntity;
+  const pass = (viewsdrawn, alpha) => {
+    view.viewsdrawn = viewsdrawn;
+    view.vBlend.set([1, 0, 0, alpha]);
+    presented.length = 0;
+    post.rPostprocessBeginView(fake, true, 8, 8);
+    post.rPostprocessEndView(fake);
+    vidState.renderer = fake;
+    gl_rmain.rDrawPass("view");
+    vidState.renderer = null;
+    post.rPostprocessPresented();
+    return [presented[0], rPostprocessWanted()];
+  };
+  try {
+    TR_BindClient();
+    view.gamma = view.contrast = 1;
+    view.inLiquid = false;
+    view.drawworld = false;
+    gl_polyblend.value = 0;
+    glquake.r_drawentities.value = 0;
+    clFrame.numvisedicts = 0;
+    cl.worldmodel = {};
+    rState.rWorldEntity = { model: cl.worldmodel };
+    pass(0, 0.5);
+    assertEqual(pass(1, 0).join(), "true,false", "a blend, then none");
+    assertEqual(pass(1, 0.5).join(), "false,true", "none, then a blend");
+  } finally {
+    post.rPostprocessPresented();
+    [view.gamma, view.contrast, view.inLiquid] = oldView;
+    view.viewsdrawn = 0;
+    view.drawworld = true;
+    view.vBlend.fill(0);
+    gl_polyblend.value = oldPolyblend;
+    glquake.r_drawentities.value = oldEntities;
+    clFrame.numvisedicts = oldVisedicts;
+    cl.worldmodel = oldWorld;
+    rState.rWorldEntity = oldEntity;
+    vidState.renderer = oldRenderer;
+  }
+});
+
 Deno.test("a frame checks the pixel ratio, times the GPU and lets targets clear again", async () => {
   const { vidDriverDefaults, vidDriverInstall, vidState } = await import(
     "../../src/platform/vid_state.ts"

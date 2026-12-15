@@ -123,7 +123,7 @@ export function viewPassesDraw(
   state: PassesState,
   frame: RenderFrame,
   world: RenderWorld | null,
-  debugServer: DebugServerView | null = null,
+  debugServer: DebugServerView | null,
 ): void {
   const view = scene.tables.view;
   view.skyMask = false;

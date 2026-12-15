@@ -447,3 +447,10 @@ export function rBuildLightmapPlanes(world: WorldDesc): void {
     }
   }
 }
+
+/** An lmStyles attribute: the bytes arrive in the shader over 255. */
+export function rLightStylesAttribute(
+  array: Uint8Array,
+): THREE.BufferAttribute {
+  return new THREE.BufferAttribute(array, 4, true);
+}

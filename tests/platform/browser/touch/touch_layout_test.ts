@@ -629,6 +629,15 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
     72 + m - 16,
     "the bar first",
   );
+  // Too short a screen for that: up to the edge, if that clears the bar
+  const least = 72 + m - 16;
+  for (const [most, lift] of [[least - 1, 0], [least, least]]) {
+    assertEqual(
+      tl.tlHudLift([jump, fire], 2, [bar, column], 2, least - 2, most),
+      lift,
+      `${most} px of room`,
+    );
+  }
   // The column alone, where nothing touches it: no lift
   assertEqual(tl.tlHudLift([fire], 1, [column], 1, 300), 0, "clear");
 });
@@ -661,7 +670,17 @@ function shownButton(id, side, inset) {
   };
 }
 
-const PHONES = [[812, 375], [844, 390], [932, 430], [667, 375]];
+// The last three are what Safari leaves of an iPhone 11 (with one tab, and with
+// two) and of an SE
+const PHONES = [
+  [812, 375],
+  [844, 390],
+  [932, 430],
+  [667, 375],
+  [896, 350],
+  [896, 304],
+  [667, 331],
+];
 const TABLETS = [[1024, 768], [768, 1024], [1180, 820], [1366, 1024]];
 // No notch, then iPhone notch and Dynamic Island insets in landscape
 const INSETS = [
@@ -735,16 +754,19 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
                     // Every rectangle along the bottom (the bar, the
                     // corners, the ammo strip) stays the margin clear. On
                     // phones the weapon column part way up isn't touched
-                    // either; a tablet may have no lift that clears both
-                    // (tlHudLift then clears the bottom).
+                    // either; a tablet, or a short screen with no notch to
+                    // keep the buttons off it, may have no lift that clears
+                    // both (tlHudLift then clears the bottom).
                     const along = e.bottom < (e.top - e.bottom) / 2;
-                    if (!along && vh > 500) continue;
+                    const short = vh < 375 && inset.side === 0;
+                    if (!along && (vh > 500 || short)) continue;
                     const margin = along ? tl.TL_HUD_MARGIN : 0;
                     if (tl.tlHudOverlap(b.x, b.y, b.size, e, margin)) {
                       throw new Error(`${what}: ${d.id} covers the HUD`);
                     }
                   }
-                  if (b.y + b.size / 2 > vh - 56) {
+                  // Below the top bar's row, where the screen is tall enough
+                  if (b.y + b.size / 2 > (vh < 375 ? vh : vh - 56)) {
                     throw new Error(`${what}: ${d.id} lifted off the top`);
                   }
                 }
@@ -754,10 +776,10 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
           }
         }
       }
-      // The classic bar on phones keeps the usual spot (667 px, a phone with
+      // The classic bar on phones keeps the usual spot (667x375, a phone with
       // no notch: FIRE's edge dips 4 px under the bar, so a few px up)
       for (const l of lifts) {
-        if (!/^(812|844|932|667)x\d+ hudstyle 0 /.test(l)) continue;
+        if (!/^(812x375|844x390|932x430|667x375) hudstyle 0 /.test(l)) continue;
         if (l.startsWith("667") && !l.includes("inset 0/0")) continue;
         const lift = Number(l.slice(l.lastIndexOf(" ") + 1));
         if (lift > (l.startsWith("667") ? 8 : 0)) {

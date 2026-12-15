@@ -19,7 +19,6 @@ import {
 } from "./materials.ts";
 import { threeTables } from "./scene_tables.ts";
 import { type SkySurface } from "./definitions.ts";
-import { VERTEXSIZE } from "../sim/model/types.ts";
 import {
   type SurfaceList,
   WORLD_SURF_SKY,
@@ -51,96 +50,19 @@ export function rSkyBoxMaterial(
   return skyBoxMaterial;
 }
 
-// emitSkyPolysQuake
-//
-// Builds sky geometry in Quake coordinate space.
-// layer: 0 = solid layer, 1 = alpha layer
-
-/** Exported for tests: rBuildWorldSky fills the same caches. */
-export function emitSkyPolysQuake(
-  fa: SkySurface,
-  layer: number,
-): THREE.BufferGeometry | null {
-  // The UVs are computed per fragment in glCreateSkyMaterial from the view
-  // direction (view.eye) and speedscale, so the geometry is static and built
-  // once.
-
-  // We use two caches per surface: _skyGeoCache (solid layer) and _skyGeoCache2 (alpha layer)
-  const cacheKey = layer === 1 ? "_skyGeoCache2" : "_skyGeoCache";
-  let cached = fa[cacheKey];
-
-  if (!cached) {
-    // First time: build positions and indices
-    const posArr: number[] = [];
-    const idxArr: number[] = [];
-    let vertexCount = 0;
-
-    for (let p = fa.polys; p; p = p.next) {
-      const startVert = vertexCount;
-      const numverts = p.numverts;
-
-      for (let i = 0; i < numverts; i++) {
-        let vx, vy, vz;
-
-        if (p.verts instanceof Float32Array) {
-          const vi = i * VERTEXSIZE;
-          vx = p.verts[vi + 0];
-          vy = p.verts[vi + 1];
-          vz = p.verts[vi + 2];
-        } else {
-          const v = p.verts[i];
-          vx = v[0];
-          vy = v[1];
-          vz = v[2];
-        }
-
-        posArr.push(vx, vy, vz);
-        vertexCount++;
-      }
-
-      for (let i = 2; i < numverts; i++) {
-        idxArr.push(startVert, startVert + i - 1, startVert + i);
-      }
-    }
-
-    if (posArr.length === 0) {
-      return null;
-    }
-
-    const positions = new Float32Array(posArr);
-    const uvs = new Float32Array(vertexCount * 2); // unused: the shader sets vMapUv
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-    geometry.setIndex(idxArr);
-
-    cached = { geometry, vertexCount };
-    fa[cacheKey] = cached;
-    _skySurfaces.add(fa);
-  }
-
-  return cached.geometry;
-}
-
-/** A sky layer's geometry of `count` vertices of desc from `first`. */
-function rSkyGeometryFromDesc(
-  desc: WorldDesc,
-  first: number,
-  count: number,
-): THREE.BufferGeometry {
+/**
+ * A sky layer's geometry of `positions`, a triangle list in Quake's space. The
+ * shader works out s/t per fragment from the view direction (view.eye) and the
+ * layer's speed (glCreateSkyMaterial), so it is built once.
+ * @see WinQuake/gl_warp.c EmitSkyPolys
+ */
+export function rSkyGeometry(positions: Float32Array): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.BufferAttribute(
-      desc.position.slice(first * 3, (first + count) * 3),
-      3,
-    ),
-  );
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   // unused: the shader sets vMapUv
   geometry.setAttribute(
     "uv",
-    new THREE.BufferAttribute(new Float32Array(count * 2), 2),
+    new THREE.BufferAttribute(new Float32Array(positions.length / 3 * 2), 2),
   );
   return geometry;
 }
@@ -152,26 +74,24 @@ const _worldSkyShown: SkySurface[] = [];
 
 /**
  * SceneResources.loadWorld's sky: each world sky surface's two layer
- * geometries, from its rows in `desc` (rFillSkyArrays), in the caches
- * emitSkyPolysQuake would fill on its first draw. The same triangles, not
- * indexed. A brush model's sky has no vertices in `desc` and is built from
- * its polygons when drawn.
+ * geometries, from its rows in `desc` (rFillSkyArrays). A brush model's sky is
+ * in no leaf; its entities draw it (brush_draw.ts).
  */
 export function rBuildWorldSky(desc: WorldDesc): void {
   worldSky.length = 0;
   for (let k = 0; k < desc.numSurfaces; k++) {
-    if ((desc.flags[k] & WORLD_SURF_SKY) === 0) continue;
+    if ((desc.flags[k] & WORLD_SURF_SKY) === 0 || desc.order[k] < 0) continue;
     const count = desc.vertexCount[k];
     if (count === 0) continue;
-    const first = desc.firstVertex[k];
+    const first = desc.firstVertex[k] * 3;
+    const end = first + count * 3;
     const fa: SkySurface = {
-      polys: null, // its geometry is made
       _skyGeoCache: {
-        geometry: rSkyGeometryFromDesc(desc, first, count),
+        geometry: rSkyGeometry(desc.position.slice(first, end)),
         vertexCount: count,
       },
       _skyGeoCache2: {
-        geometry: rSkyGeometryFromDesc(desc, first, count),
+        geometry: rSkyGeometry(desc.position.slice(first, end)),
         vertexCount: count,
       },
     };
@@ -280,7 +200,7 @@ export function rDrawSkySurfaces(
 
   for (let i = 0; i < count; i++) {
     const fa = surfaces[i];
-    const geometry = emitSkyPolysQuake(fa, 0);
+    const geometry = fa._skyGeoCache?.geometry;
     if (geometry) {
       // Cache sky mesh on surface, keyed by layer
       let mesh = fa._skyMesh;
@@ -311,7 +231,7 @@ export function rDrawSkySurfaces(
 
     for (let i = 0; i < count; i++) {
       const fa = surfaces[i];
-      const geometry = emitSkyPolysQuake(fa, 1);
+      const geometry = fa._skyGeoCache2?.geometry;
       if (geometry) {
         let mesh = fa._skyMesh2;
         if (!mesh) {

@@ -20,8 +20,13 @@ import {
   rDlightSeesLeaf,
   rMarkLights,
 } from "./dynamic_light.ts";
-import { rUpdateSurfaceLightmap } from "./lightmap.ts";
-import { BACKFACE_EPSILON, gl_flashblend } from "./refdef.ts";
+import {
+  rIsLitTurb,
+  rLitWaterActive,
+  rUpdateSurfaceLightmap,
+} from "./lightmap.ts";
+import { BACKFACE_EPSILON } from "../shared/tables.ts";
+import { gl_flashblend } from "./refdef.ts";
 import { rCullBox } from "./view_frustum.ts";
 
 /** What the fill reads and writes of the renderer's state (rState). */
@@ -132,6 +137,7 @@ export function brushEntityFill(
 
   const surfaces = model.surfaces;
   if (surfaces === null) return BRUSH_SHOWN;
+  const litWater = rLitWaterActive(world);
   let sky = false;
   let eyeTurned = false;
   const first = model.firstmodelsurface;
@@ -145,7 +151,11 @@ export function brushEntityFill(
         eyeTurned = true;
         sky = facesEye(surf, entScaleDecode(e.scale));
       }
-    } else if ((surf.flags & SURF_DRAWTURB) === 0) {
+    } else if (
+      (surf.flags & SURF_DRAWTURB) === 0 ||
+      // a lit liquid samples its page while r_litwater is on
+      (litWater && rIsLitTurb(surf) && surf.polys !== null)
+    ) {
       rUpdateSurfaceLightmap(surf, frame, state.rFrameCount);
     }
   }
