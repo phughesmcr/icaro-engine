@@ -5,7 +5,8 @@ import { assertEqual } from "../support/assert.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { svUser } from "../../src/server/state.ts";
 import { rBound } from "../../src/render/bound.ts";
-import { sv_aim, svProtocolF } from "../../src/server/server_init.ts";
+import { svProtocolF } from "../../src/server/server_init.ts";
+import { sv_aim } from "../../src/sim/server_cvars.ts";
 // r_showbboxes' view of the server, as the page's compose passes it in
 const { rSetDebugServer } = await import(
   "../../src/render/bound.ts"

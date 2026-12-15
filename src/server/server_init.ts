@@ -7,7 +7,6 @@ import { conPrintf } from "../console/print.ts";
 import { pmoveInit } from "../sim/pmove/pmove.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
-import { Cvar } from "../console/cvar_registry.ts";
 import { MAX_MODELS } from "../sim/limits.ts";
 import {
   PROTOCOL_FITZQUAKE,
@@ -19,10 +18,25 @@ import { sv, svUser } from "./state.ts";
 import { deathmatch } from "../sim/rules_cvars.ts";
 import { svEntityGame } from "./entity_game.ts";
 import { prSetDeathmatch } from "../vm/edict.ts";
+import { setPhysicsSoundDefaults } from "./physics.ts";
+import {
+  sv_gameplayfix_maxvelocitylength,
+  sv_gravity,
+  sv_maxvelocity,
+} from "../sim/phys_cvars.ts";
+
+import { svAntilagInit } from "./antilag.ts";
+import type {
+  DebugEdict,
+  DebugServerView,
+} from "../platform/ports/render_port.ts";
+import type { GameModule } from "../game-api/game_module.ts";
+import { svFatPVS } from "./pvs.ts";
 import {
   pm_bunnyspeedcap,
-  setPhysicsSoundDefaults,
   sv_accelerate,
+  sv_aim,
+  sv_altnoclip,
   sv_edgefriction,
   sv_freezenonclients,
   sv_friction,
@@ -40,20 +54,7 @@ import {
   sv_sound_watersplash,
   sv_stopspeed,
   sv_waterfriction,
-} from "./physics.ts";
-import {
-  sv_gameplayfix_maxvelocitylength,
-  sv_gravity,
-  sv_maxvelocity,
-} from "../sim/phys_cvars.ts";
-import { sv_altnoclip } from "./player.ts";
-import { svAntilagInit } from "./antilag.ts";
-import type {
-  DebugEdict,
-  DebugServerView,
-} from "../platform/ports/render_port.ts";
-import type { GameModule } from "../game-api/game_module.ts";
-import { svFatPVS } from "./pvs.ts";
+} from "../sim/server_cvars.ts";
 
 /**
  * The game module the server runs, or null: svInit's argument. Tests that
@@ -89,14 +90,6 @@ export const localmodels = new Array(MAX_MODELS);
 for (let i = 0; i < MAX_MODELS; i++) {
   localmodels[i] = "*" + i;
 }
-
-/**
- * pfAim's cone: the cosine of its half-angle. Deviation from id ("0.93",
- * autoaim on): "1" as QuakeSpasm and Quakespasm-Spiked ("ericw -- turn
- * autoaim off by default. was 0.93"), so shots go where the player looks.
- * @see Quakespasm-Spiked Quake/pr_cmds.c sv_aim
- */
-export const sv_aim = new Cvar("sv_aim", "1");
 
 /**
  * The sv_protocol command. Deviation: QuakeSpasm picks the protocol the

@@ -9,10 +9,9 @@ import {
   MOVETYPE_WALK,
 } from "../../src/sim/edict_constants.ts";
 import { Edict } from "../../src/vm/progs.ts";
-import { sv_maxspeed, svPhysicsNoclip } from "../../src/server/physics.ts";
+import { svPhysicsNoclip } from "../../src/server/physics.ts";
 import {
   playerDeps,
-  sv_altnoclip,
   svClientCommandAllowed,
   svClientThink,
   svExecuteUserCommand,
@@ -40,6 +39,7 @@ import {
 } from "../../src/sim/pmove/pmove.ts";
 import { hostState } from "../../src/host/host_state.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
+import { sv_altnoclip, sv_maxspeed } from "../../src/sim/server_cvars.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
 // svConnectClient's memset, so svClientThink can always read it. A client

@@ -5,14 +5,16 @@ import { assert, assertEqual } from "../support/assert.ts";
 import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
 import { svc_stufftext } from "../../src/games/shared/protocol.ts";
 import { sv } from "../../src/server/state.ts";
+
+import { sv_maxvelocity } from "../../src/sim/phys_cvars.ts";
+
+import { svCheckMovevars, svWriteMovevars } from "../../src/server/signon.ts";
 import {
+  sv_altnoclip,
   sv_edgefriction,
   sv_gameplayfix_entityground,
   sv_waterfriction,
-} from "../../src/server/physics.ts";
-import { sv_maxvelocity } from "../../src/sim/phys_cvars.ts";
-import { sv_altnoclip } from "../../src/server/player.ts";
-import { svCheckMovevars, svWriteMovevars } from "../../src/server/signon.ts";
+} from "../../src/sim/server_cvars.ts";
 await import("../support/server_calls.ts");
 
 // _movevars carries sv_waterfriction as arg 9 and edgefriction, sv_maxvelocity
@@ -117,7 +119,9 @@ Deno.test("SV_CheckMovevars re-sends on a sv_waterfriction, edgefriction, sv_max
 });
 
 Deno.test("_movevars sends the water drag clients predict as arg 16, and svCheckMovevars re-sends it when detection or sv_predict_waterdrag changes it", async () => {
-  const { sv_predict_waterdrag } = await import("../../src/server/physics.ts");
+  const { sv_predict_waterdrag } = await import(
+    "../../src/sim/server_cvars.ts"
+  );
   const { svPmoveLevel } = await import("../../src/server/pmove_driver.ts");
   const msg = sv.reliableDatagram;
   const oldData = msg.data, oldMax = msg.maxsize;

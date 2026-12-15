@@ -49,13 +49,6 @@ import { netState } from "../net/globals.ts";
 import { prEdictNum, prGetString } from "../vm/progs.ts";
 import { svCsqcReset } from "./csqc.ts";
 import {
-  pm_bunnyspeedcap,
-  sv_accelerate,
-  sv_edgefriction,
-  sv_friction,
-  sv_maxspeed,
-  sv_stopspeed,
-  sv_waterfriction,
   svFillMovevars,
   svMovefixMask,
   svPredictedWaterdrag,
@@ -63,10 +56,20 @@ import {
 import { sv_gravity, sv_maxvelocity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";
-import { sv_altnoclip } from "./player.ts";
+
 import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { svEntScaleInUse } from "./entity_send.ts";
 import { svGame } from "./server_init.ts";
+import {
+  pm_bunnyspeedcap,
+  sv_accelerate,
+  sv_altnoclip,
+  sv_edgefriction,
+  sv_friction,
+  sv_maxspeed,
+  sv_stopspeed,
+  sv_waterfriction,
+} from "../sim/server_cvars.ts";
 
 // CLIENT SPAWNING
 
