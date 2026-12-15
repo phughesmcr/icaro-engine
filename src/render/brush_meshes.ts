@@ -7,11 +7,7 @@
 
 import * as THREE from "three";
 import type { Model, MSurface, Texture } from "../sim/model/types.ts";
-import {
-  WORLD_SURF_SKY,
-  WORLD_SURF_WATER,
-  type WorldDesc,
-} from "../platform/ports/scene_port.ts";
+import type { WorldDesc } from "../platform/ports/scene_port.ts";
 import { rLightStylesAttribute } from "./surface_polys.ts";
 
 /** One merged geometry of a brush model: its surfaces of one texture and page. */
@@ -84,8 +80,8 @@ export function rBuildBrushModelMeshes(
     const pages: number[] = [];
     const rows: number[][] = [];
     for (let k = first; k < first + count; k++) {
-      if ((desc.flags[k] & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
-      // none without a texture or a triangle (worldDescBuild)
+      // none without a texture or a triangle, nor a brush model's sky or
+      // liquid, which the brush sky and liquids draw (worldDescBuild)
       if (desc.vertexCount[k] === 0) continue;
       const baseTex = surfaces[k].texinfo!.texture!;
       const page = desc.lmPage[k];

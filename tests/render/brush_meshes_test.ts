@@ -52,6 +52,8 @@ function world(surfaces: unknown[], submodels: [number, number][]): Model {
     surfaces,
     numleafs: 0,
     leafs: [null],
+    firstmodelsurface: submodels[0][0],
+    nummodelsurfaces: submodels[0][1],
     numsubmodels: submodels.length,
     submodels: submodels.map(([firstface, numfaces]) => ({
       firstface,
@@ -110,6 +112,8 @@ Deno.test("an inline model's groups from the WorldDesc are _mergeGLPolys's", () 
     assertEquals(rBrushModelGroups(other as unknown as Model), null);
     const two = { surfaces: s, firstmodelsurface: 7, nummodelsurfaces: 1 };
     assertEquals(rBrushModelGroups(two as unknown as Model)!.length, 1, "*2");
+    const fewer = { ...brush1, nummodelsurfaces: 5 }; // not *1
+    assertEquals(rBrushModelGroups(fewer as unknown as Model), null);
   } finally {
     rDisposeBrushModelMeshes();
   }
