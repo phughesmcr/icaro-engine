@@ -215,10 +215,15 @@ export don't change), printing an error if the browser's quota refuses it.
 save imported or deleted after the Worker started loads as the page sees it;
 the Worker's own map serves only `restart`'s `sv_autoload`.
 
-Known gap: the Worker has no screen to ask on, so `sv_autoload 1` loads the
-last save without the "Load last save? (y/n)" prompt. Restoring it takes a
-message pair between the Worker and the page. Until stage 4 PR 11 the in-thread
-server (`?serverworker=0`) still asked.
+`sv_autoload 1`'s "Load last save? (y/n)" is asked on the page: the Worker,
+which has no screen, posts `askload` (`hostSetAskPage`, `host/ask_load.ts`),
+and the page shows the prompt and posts `askloaded` with the answer. A page
+with no game client to ask on answers yes. The headless host's client asks,
+as it did with the server in-thread (`scrModalMessage` says yes only when
+dedicated); a room's server has no page and loads without asking. A second
+ask while the prompt is up (a dead player's progs restart again) goes
+unanswered; the first answer counts, and svAutoLoad's callback does nothing
+once the game has moved on.
 
 The autosave on `pagehide` (`hostAutoSave`) can't finish inside the event any
 more: the page posts `autosave` and the Worker answers `autosaved` within a

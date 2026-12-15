@@ -14,6 +14,7 @@
  * @module
  */
 
+import { hostAskLoadLastSave } from "./ask_load.ts";
 import { conPrintf } from "../console/print.ts";
 import { cbufAddText } from "../console/cmd.ts";
 import {
@@ -536,6 +537,13 @@ function createServerWorker(
           conPrintf("ERROR: couldn't save (localStorage full?).\n");
         }
         return;
+      case "askload": {
+        // the player's answer, or yes with no screen to ask on, as in-thread
+        const id = message.id;
+        const answer = (yes: boolean) => post({ t: "askloaded", id, yes });
+        if (hostAskLoadLastSave(answer) === false) answer(true);
+        return;
+      }
       case "fetch": {
         // The Worker's changelevel: only a map path, as parse/message.ts takes
         const id = message.id;

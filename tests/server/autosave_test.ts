@@ -28,6 +28,7 @@ import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { setLocalClient } from "../../src/host/local_player.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
+import { hostSetAskPage } from "../../src/host/ask_load.ts";
 import { AUTOSAVE_META_KEY } from "../../src/platform/browser/autosave.ts";
 import { storageListSettingKeys } from "../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
@@ -475,8 +476,10 @@ Deno.test("sv_autosave: a full storage gives up the autosave for another save", 
 });
 
 // --- sv_autoload 1's ask callback (svAutoLoad), with a fake screen ---
-// No realm has both a server and a screen: the server's Worker has no screen
-// and loads without asking (docs/design/server-worker.md, Storage)
+// No realm has both a server and a screen: the server's Worker asks its page
+// (host/ask_load.ts hostSetAskPage), and a room's server loads without asking
+// (docs/design/server-worker.md, Save and load). The page's half, in the
+// Worker, is tests/platform/browser/autosave_test.ts.
 
 /** Runs fn with a screen to ask on; answer is the pending prompt's */
 function withScreen(fn) {
@@ -522,6 +525,69 @@ Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
       expectShells(shells, "answer " + yes);
       if (yes === false) assert(sv.lastsave === "", "lastsave kept");
     }
+  });
+});
+
+/**
+ * Runs fn in a server Worker's realm: no screen, and a page to ask on
+ * (hostSetAskPage); answer is the page's reply to the last ask.
+ */
+function withPage(fn) {
+  const saved = gameClientState.client;
+  const asks = [];
+  gameClientState.client = null;
+  hostSetAskPage((done) => asks.push(done));
+  const answer = (yes) => {
+    assert(asks.length > 0, "the page wasn't asked");
+    asks[0](yes);
+    asks.length = 0;
+    cbufExecute();
+    waitSignon();
+  };
+  try {
+    fn(() => asks.length, answer);
+  } finally {
+    hostSetAskPage(null);
+    gameClientState.client = saved;
+  }
+}
+
+Deno.test("sv_autoload: 1 in a Worker asks its page, and no restarts the level", async () => {
+  await withAutoload(1, () => {
+    for (const [yes, shells] of [[true, 61], [false, NEW_LEVEL_SHELLS]]) {
+      newGame();
+      mark(61);
+      cbufRun("save s0");
+      mark(3);
+      player().health = 0;
+      withPage((asked, answer) => {
+        cbufRun("restart");
+        assert(asked() === 1, "the page asked " + asked() + " times");
+        expectShells(3, "did not wait for the page");
+        answer(yes);
+      });
+      expectShells(shells, "answer " + yes);
+      if (yes === false) assert(sv.lastsave === "", "lastsave kept");
+    }
+  });
+});
+
+Deno.test("sv_autoload: 1 with no screen and no page loads without asking", async () => {
+  await withAutoload(1, () => {
+    newGame();
+    mark(61);
+    cbufRun("save s0");
+    mark(3);
+    player().health = 0;
+    const saved = gameClientState.client;
+    gameClientState.client = null; // a room's, or a headless server's
+    try {
+      cbufRun("restart");
+      waitSignon();
+    } finally {
+      gameClientState.client = saved;
+    }
+    expectShells(61, "loaded");
   });
 });
 
