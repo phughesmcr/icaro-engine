@@ -13,12 +13,11 @@ Web Audio graph behind it in place of `snd_mix.c`) and music from files.
 - `src/audio/`: the mixer, against the port only: `output.ts` (channels,
   cvars, spatialising), `sample_cache.ts` (loading), `umx.ts`; `stream.ts` and
   `reverb.ts` (a client program's queued audio and reverbs: the checks, the
-  conversion and the impulse responses). The two AudioWorklet processors,
-  `waterfx_worklet.ts` and `stream_worklet.ts`, still live here until a
-  mechanical PR moves them to `platform/browser/audio/`.
+  conversion and the impulse responses).
 - `src/platform/browser/audio/`: `web_audio_device.ts` (the device on Web
   Audio: voices, master gain, underwater filter, levels, decoding),
-  `web_audio_stream.ts` and `web_audio_reverb.ts` (their graphs),
+  `web_audio_stream.ts` and `web_audio_reverb.ts` (their graphs), the
+  AudioWorklet processors `waterfx_worklet.ts` and `stream_worklet.ts`,
   `cd_audio.ts` (music, on the device's context), `bgm_tracker.ts` and its
   worklet (trackers, through libopenmpt).
 - Tests: `tests/audio/`, `tests/platform/browser/audio/`.
@@ -57,7 +56,6 @@ codecs; the underwater filter as Ironwail's.
 | --- | --- | --- |
 | Listen to the underwater filter and the music formats on real hardware | later | |
 | Rename `cd_audio.ts` in a mechanical PR | later | |
-| Move `waterfx_worklet.ts` and `stream_worklet.ts` (and their tests) to `platform/browser/audio/` in a mechanical PR | later | |
 
 ## Decisions
 

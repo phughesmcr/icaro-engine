@@ -112,6 +112,21 @@ export type SWPageMessage =
   | { readonly t: "shutdown"; readonly id: number; readonly crash: boolean }
   /** hostAutoSaveServer: answered by `autosaved` */
   | { readonly t: "autosave"; readonly id: number }
+  /**
+   * The page's storage is full and the save slot name wasn't stored: it holds
+   * kept, what it held before (null for nothing)
+   */
+  | {
+    readonly t: "unsaved";
+    readonly name: string;
+    readonly kept: string | null;
+  }
+  /** The page removed the save slots names to make room for the slot by */
+  | {
+    readonly t: "pruned";
+    readonly names: readonly string[];
+    readonly by: string;
+  }
   /** The answer to the Worker's `fetch`: whether the page has the file */
   | { readonly t: "fetched"; readonly id: number; readonly ok: boolean }
   /** The answer to the Worker's `askload`: the player's, or yes with no screen */

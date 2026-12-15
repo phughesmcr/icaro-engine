@@ -11,7 +11,10 @@ import { keyModalActive } from "../../console/keys/keys.ts";
 import { localServer, localServerLink } from "../local_server.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { gameClientState } from "../game_client.ts";
-import { SAVE_STORAGE_PREFIX } from "../../platform/save_names.ts";
+import {
+  AUTOSAVE_SLOT,
+  SAVE_STORAGE_PREFIX,
+} from "../../platform/save_names.ts";
 import {
   hostClientConnected,
   hostDedicated,
@@ -34,9 +37,10 @@ export const web_autosave = new Cvar("web_autosave", "1", true);
 // into the reserved slot "autosave", which the s0-s19 menu slots never touch.
 // The server saves it in its Worker, with the refusals of hostSavegameF and
 // printing nothing (hostAutoSaveServer), after the event; its answer writes the
-// record. A page that is going away may not hear back
-// (docs/design/server-worker.md).
-// the map of the autosave this page wrote, "" for none
+// record. A page that is going away doesn't hear back, so the event itself
+// records the game's newest save that is already stored, for the Continue offer
+// to fall back on (docs/design/server-worker.md).
+// the map of the record this page wrote, "" for none
 let autosaveLastName = "";
 
 export function hostAutoSave(): void {
@@ -52,16 +56,23 @@ export function hostAutoSave(): void {
 
   const link = localServerLink();
   if (link === null) return;
+  const server = localServer();
+  const slot = link.lastSave;
+  if (
+    slot !== null && server.active && server.maxClients === 1 &&
+    storageGetSetting(SAVE_STORAGE_PREFIX + slot) !== null
+  ) hostAutoSaveRecord(server.name, slot);
+
   link.autosave((map) => {
-    if (map !== null) hostAutoSaveWritten(map);
+    if (map !== null) hostAutoSaveRecord(map, AUTOSAVE_SLOT);
   });
 }
 
-/** The autosave slot now holds a game on map: the page's record of it */
-function hostAutoSaveWritten(map: string): void {
+/** Records slot as the save to offer for the game on map */
+function hostAutoSaveRecord(map: string, slot: string): void {
   autosaveLastName = map;
   const autosave = hostPageAutosave();
-  if (autosave !== null) autosave.autosaveWriteMeta(Date.now(), map);
+  if (autosave !== null) autosave.autosaveWriteMeta(Date.now(), map, slot);
 }
 
 /**
@@ -97,8 +108,8 @@ export function hostMaybeOfferContinue() {
     return true;
   }
 
-  const saveExists =
-    storageGetSetting(SAVE_STORAGE_PREFIX + autosave.AUTOSAVE_SLOT) !== null;
+  const slot = autosave.autosaveReadSlot(Date.now());
+  const saveExists = storageGetSetting(SAVE_STORAGE_PREFIX + slot) !== null;
 
   const decision = autosave.autosaveOfferDecision({
     search: typeof location !== "undefined" && location !== null ?
@@ -125,7 +136,7 @@ export function hostMaybeOfferContinue() {
 
     keyState.keyDest = key_game;
     scrBeginLoadingPlaque();
-    cbufAddText("load " + autosave.AUTOSAVE_SLOT + "\n");
+    cbufAddText('load "' + slot + '"\n');
   });
   return true;
 }

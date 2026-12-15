@@ -369,7 +369,7 @@ function loadUnderwaterFilter(device: WebAudioDevice): void {
   }
 
   // tools/vite/plugins.ts rewrites this URL to the bundled chunk's
-  const url = new URL("../../../audio/waterfx_worklet.ts", import.meta.url)
+  const url = new URL("./waterfx_worklet.ts", import.meta.url)
     .href;
 
   context.audioWorklet.addModule(url).then(() => {

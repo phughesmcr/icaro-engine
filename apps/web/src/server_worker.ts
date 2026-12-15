@@ -47,7 +47,12 @@ import {
   hostShutdownServer,
 } from "../../../src/host/abort.ts";
 import { hostWorkerFrame } from "../../../src/server/server_frame.ts";
-import { hostAutoSaveServer } from "../../../src/server/commands/save.ts";
+import {
+  hostAutoSaveServer,
+  svSaveNotStored,
+  svSavesPruned,
+} from "../../../src/server/commands/save.ts";
+import { SAVE_STORAGE_PREFIX } from "../../../src/platform/save_names.ts";
 import { hostSetChangelevelFetch } from "../../../src/server/commands/level.ts";
 import { hostSetAskPage } from "../../../src/host/ask_load.ts";
 import {
@@ -555,6 +560,21 @@ function onControl(data: unknown): void {
         }
         return;
       }
+      // What the page's full storage did with a save: the copy here follows,
+      // without the store, which would send it back
+      case "unsaved": {
+        const key = SAVE_STORAGE_PREFIX + message.name;
+        if (message.kept === null) saveMap?.delete(key);
+        else saveMap?.set(key, message.kept);
+        svSaveNotStored(message.name);
+        return;
+      }
+      case "pruned":
+        for (const name of message.names) {
+          saveMap?.delete(SAVE_STORAGE_PREFIX + name);
+        }
+        svSavesPruned(message.names, message.by);
+        return;
       case "fetched": {
         const done = fetches.get(message.id);
         if (done !== undefined) {

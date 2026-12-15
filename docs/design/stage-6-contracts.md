@@ -903,9 +903,9 @@ what the mixer turned out to need beyond the above:
   `open(voices, gain)`, called by `sInit` after the `nosound` checks, and
   `decode(file, rate)` for Ogg, Opus, MP3 and FLAC effects, which was
   `sample_cache.ts`'s `OfflineAudioContext`. With none, nothing is decoded.
-- The two worklet processors (`waterfx_worklet.ts`, `stream_worklet.ts`) stay
-  in `audio/` until a mechanical PR moves them. They import nothing, and the
-  browser code loads them by URL.
+- The two worklet processors (`waterfx_worklet.ts`, `stream_worklet.ts`) are in
+  `platform/browser/audio/` too, moved there by a mechanical PR of their own.
+  They import nothing, and the browser code loads them by URL.
 
 ## PRs and gates
 
