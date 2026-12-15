@@ -126,6 +126,7 @@ import { svCheckBottom, svMovestep, svMoveToGoal } from "../monster_move.ts";
 
 import { svWriteStaticEffects, svWriteStaticScale } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
+import { pfRunstandardplayerphysics } from "../qc_overrides.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { svExecuteUserCommand } from "../player.ts";
@@ -2136,7 +2137,8 @@ const prBuiltinNames = [
 // prInitProgsBuiltins binds it by name to a slot counting down from the top
 // of the table, in this order. The CSQC-only rows (#316-#352) have no server
 // builtin in Ironwail either, so they stay PF_Fixme: calling them is
-// "unimplemented builtin", as there.
+// "unimplemented builtin", as there. #347 is Quakespasm-Spiked's server
+// builtin as well (qc_overrides.ts).
 /** A prExtbuiltins row: name, builtin, number (0: none), extension tag. */
 type PrExtBuiltin = [
   name: string,
@@ -2205,6 +2207,7 @@ export const prExtbuiltins: PrExtBuiltin[] = [
   ["getstati", pfFixme, 330, null],
   ["getstatf", pfFixme, 331, null],
   ["getstats", pfFixme, 332, null],
+  ["runstandardplayerphysics", pfRunstandardplayerphysics, 347, null], // void(entity e)
   ["getplayerkeyvalue", pfFixme, 348, null],
   ["getplayerkeyfloat", pfFixme, 0, null],
   ["registercommand", pfFixme, 352, null],

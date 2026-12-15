@@ -452,6 +452,14 @@ function pfAtof(s: string): number {
 export const pr_checkextension = new Cvar("pr_checkextension", "1");
 
 /**
+ * FTEQW's: at 1 a progs' SV_PlayerPhysics is not looked up, so its players
+ * get the pmove step and prediction. Read as the progs loads, each level, as
+ * FTEQW latches it; FTEQW's builds without legacy support default it to 1.
+ * @see FTEQW engine/server/pr_cmds.c pr_no_playerphysics
+ */
+export const pr_no_playerphysics = new Cvar("pr_no_playerphysics", "0");
+
+/**
  * The extension names Ironwail knows (progs.h QCEXTENSIONS_ALL, in its order;
  * pr_exec.c pr_extnames). Index 0 is the standard instruction set. The
  * builtin table tags each extension builtin with one of these. checkextension

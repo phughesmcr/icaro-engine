@@ -119,12 +119,25 @@ refused (the design's [Decisions](../design/csqc-full-design.md#decisions)).
   style, as QuakeSpasm and Ironwail do.
 - `clientstat` refuses strings, as QuakeSpasm, Quakespasm-Spiked and Ironwail
   do, though Arcane Dimensions asks for them.
-- `SV_RunClientCommand` and `SV_PlayerPhysics` aren't called, and the temporary
-  string ring stays, both as QuakeSpasm (#882).
+- The temporary string ring stays, as QuakeSpasm (#882).
+- A progs' `SV_RunClientCommand` moves its players, per step after
+  `PlayerPreThink` and the player's think, with the `input_*` globals set
+  (`input_timelength`, `input_angles`, `input_movevalues`, `input_buttons`,
+  `input_impulse`, `input_sequence`, `input_servertime`); `PlayerPostThink`
+  follows once per packet. What `PlayerPreThink` leaves stays, as in QSS;
+  #347 on the player reads a `teleport_time` it wrote as the lock from before
+  it, as a pmove step does. No fill move runs for a client that falls
+  behind. A step where `runstandardplayerphysics` (#347, any
+  edict) didn't link the player links it with triggers. Clients predict the
+  walk in the standard hull. A progs' `SV_PlayerPhysics` runs in place of
+  `SV_ClientThink`, with the `input_*` globals, and its players are not
+  predicted; `pr_no_playerphysics 1` (read as the progs loads) skips it, as
+  FTEQW (stage 5 PR 7). Not yet: `input_weapon`, `input_cursor_*`,
+  `input_clienttime`, `input_lightlevel`.
 - The server moves a `MOVETYPE_WALK` player by pmove, after `PlayerPreThink`,
-  unless the progs defines `SV_RunClientCommand` or `SV_PlayerPhysics` (they
-  keep NetQuake's physics until stage 5 PR 7), the player has `.customphysics`
-  or a running `.pausetime`, or its hull is not the standard one. id1's jump
+  unless the progs defines `SV_RunClientCommand` or `SV_PlayerPhysics`, the
+  player has `.customphysics` or a running `.pausetime`, or its hull is not
+  the standard one. id1's jump
   writes in `PlayerPreThink` are undone so pmove jumps; a mod's own jump speed
   is kept. Clients predict id1's `WaterMove` drag when the server sees the
   progs apply it; a mod the detection misreads sets `sv_predict_waterdrag`

@@ -403,6 +403,20 @@ export function prExecuteProgram(fnum: number): void {
 
   const f = vm.prFunctions[fnum];
 
+  // Not in id's, whose callers only reach QuakeC: a function bound to a
+  // builtin (an extension function a progs declares as `= #n`) runs it
+  // directly, as FTEQW does. The call's argument count is not changed.
+  // @see FTEQW engine/qclib/pr_exec.c PR_ExecuteProgram
+  if (f.firstStatement < 0) {
+    const i = -f.firstStatement;
+    if (i >= vm.prNumbuiltins) {
+      prHostError("PR_ExecuteProgram: bad builtin call number");
+    }
+    vm.prBuiltins[i]();
+    vm.prAbort = false; // abort or sleep: there is no frame of its to end
+    return;
+  }
+
   // make a stack frame
   const exitdepth = vm.prDepth;
   const exitlocals = vm.localstackUsed;

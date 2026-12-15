@@ -457,9 +457,11 @@ Per step, after steps 1, 2 and 4 above (no acceleration):
 
 1. Set the `input_*` globals, then `svCheckVelocity`.
 2. `PlayerPreThink`, **then the player's `svRunThink`** (QSS `sv_user.c:613`,
-   FTE `SV_RunFullQCMovement`). `teleport_time` and `FL_WATERJUMP` are
-   snapshotted and restored around `PreThink`, as on a pmove step. Without this
-   id1's `CheckWaterJump` would leave a 2 s back-move lock.
+   FTE `SV_RunFullQCMovement`). What `PreThink` writes stays, as in QSS, so a
+   mod that moves the player itself keeps its `CheckWaterJump`. `teleport_time`
+   is snapshotted before `PreThink`; #347 on the step's player reads a lock
+   `PreThink` wrote as the snapshot's, as on a pmove step, so id1's
+   `CheckWaterJump` leaves no 2 s back-move lock under the standard physics.
 3. `SV_RunClientCommand`. Velocity is not restored. No movetype switch.
 4. If the function did not call `runstandardplayerphysics` this step, link
    with triggers. QSS and FTE leave it to the builtin; without this a mod's
@@ -742,6 +744,17 @@ is [below](#depends-on-stage-4).
    `watertype`; an override mod through a teleporter keeps the lock and starts
    no water jump; `SV_PlayerPhysics` replaces acceleration and the player
    still moves; `pr_no_playerphysics 1` gives the pmove step.
+
+   Checked in PR 7: the client predicts an `SV_RunClientCommand` player only
+   for the walk in the standard hull. #347 runs QW's spectator move for
+   `NOCLIP`, where the client's arm is NetQuake's, and NetQuake's fly move for
+   `FLY`, as the client's #347 does (QSS has `PM_FLY`). #347 reads
+   `input_timelength` as written while the progs leaves it, so a function of
+   only #347 lands where the pmove step does (`player_test.ts`). The solid
+   touches of a step are kept before its link, as a trigger's touch may run
+   #347 on another edict. Left for later: the client builtin's write-back of
+   `teleport_time`, `groundentity` and the ladder, and one physent build for
+   both (stage 4 PR 12).
 8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
    no other PR touches `src/`). Same test outcomes, count and bench checksums.
    The three readers are built in `demo/readers.ts`'s `clDemoReaders`, which

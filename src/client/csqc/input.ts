@@ -58,14 +58,12 @@ import {
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
+  PMF_JUMP_HELD,
   type PmUsercmd,
 } from "../../sim/pmove/pmove.ts";
 
 /** The slots a frame is kept in (prediction.ts UPDATE_BACKUP) */
 const FRAMES = 64;
-
-/** `.pmove_flags`: the jump button is still held from the last move */
-const PMF_JUMP_HELD = 1;
 
 /**
  * What a program may change in a move: Quakespasm-Spiked's usercmd as the

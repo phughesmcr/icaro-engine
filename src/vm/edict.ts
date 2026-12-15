@@ -101,7 +101,11 @@ import {
   serverSkill,
   svQcvm,
 } from "./progs_state.ts";
-import { pr_brokenfloatconvert, pr_checkextension } from "./builtins/core.ts";
+import {
+  pr_brokenfloatconvert,
+  pr_checkextension,
+  pr_no_playerphysics,
+} from "./builtins/core.ts";
 import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";
 import {
   DPROGRAMS_SIZE,
@@ -1121,6 +1125,11 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   prExtfields.button7 = edFindFieldOffset("button7");
   prExtfields.button8 = edFindFieldOffset("button8");
   prExtfields.movement = edFindFieldOffset("movement");
+  // the fields a pmove step reads: .customphysics keeps a player off it
+  // (server/pmove_driver.ts svPmoveMovable), and #347 keeps jump held and
+  // the ladder in .pmove_flags (Quakespasm-Spiked PF_both_pmove)
+  prExtfields.customphysics = edFindFieldOffset("customphysics");
+  prExtfields.pmove_flags = edFindFieldOffset("pmove_flags");
   prExtfields.nodrawtoclient = edFindFieldOffset("nodrawtoclient");
   prExtfields.drawonlytoclient = edFindFieldOffset("drawonlytoclient");
   prExtfields.viewmodelforclient = edFindFieldOffset("viewmodelforclient");
@@ -1152,15 +1161,15 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   prExtfuncs.clientCommand = 0;
   prExtfuncs.EndFrame = 0;
   prExtfuncs.SV_ParseConnectionlessPacket = 0;
-  // the player physics a progs replaces or skips pmove with (stage 5 PR 6
-  // leaves both on NetQuake's path), and id1's .pausetime, which a pmove step
-  // can't hold still (docs/design/stage-5-pmove-protocol.md)
+  // the player physics a progs replaces or skips pmove with
+  // (server/qc_overrides.ts; SV_PlayerPhysics not at pr_no_playerphysics 1),
+  // and id1's .pausetime, which a pmove step can't hold still
+  // (docs/design/stage-5-pmove-protocol.md)
   // @see Quakespasm-Spiked Quake/progs.h QCEXTFUNCS_GAME SV_RunClientCommand
   // @see FTEQW engine/server/pr_cmds.c SV_PlayerPhysics
-  prExtfuncs.SV_PlayerPhysics = Math.max(
-    0,
-    edFindFunctionIndex("SV_PlayerPhysics"),
-  );
+  prExtfuncs.SV_PlayerPhysics = pr_no_playerphysics.value !== 0 ?
+    0 :
+    Math.max(0, edFindFunctionIndex("SV_PlayerPhysics"));
   prExtfuncs.SV_RunClientCommand = Math.max(
     0,
     edFindFunctionIndex("SV_RunClientCommand"),
@@ -1516,6 +1525,8 @@ export function prInit(progs: ProgsProfile): void {
   // FTEQW registers it with the other progs cvars (pr_bgcmd.c
   // PF_Common_RegisterCvars)
   cvarRegisterVariable(pr_brokenfloatconvert);
+  // FTEQW's, with the server's progs cvars (pr_cmds.c PR_Init)
+  cvarRegisterVariable(pr_no_playerphysics);
 
   progs.initBuiltins();
 }
