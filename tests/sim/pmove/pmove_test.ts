@@ -21,6 +21,7 @@ import {
   createPlayerMove,
   playerMove,
   PM_MOVETYPE_FLY,
+  PM_MOVETYPE_WALK,
   pmGetOnGround,
   pmGetOnLadder,
   pmGetWaterType,
@@ -684,6 +685,18 @@ Deno.test("NetQuake's fly arm moves from the origin as it was, as its server doe
   assertNear(state.origin[1], 1500.3, 0.001, "y, unsnapped");
 });
 
+Deno.test("a WALK player takes pmove's arm with nqphysics set; only NOCLIP and FLY take NetQuake's", () => {
+  const fall = (movetype) => {
+    const state = worldMove(cornerWorld(), [2000, 1500, 500], 0, 0);
+    state.nqphysics = true;
+    state.movetype = movetype;
+    playerMove(state, createMovevars());
+    return state.velocity[2];
+  };
+  assert(fall(PM_MOVETYPE_WALK) < 0, "WALK falls, by pmove's gravity");
+  assertEqual(fall(PM_MOVETYPE_FLY), 0, "FLY doesn't");
+});
+
 Deno.test("pmWireCoord rounds as msgWriteCoord does", () => {
   const sb = new SizeBuf({ size: 4 });
   for (
@@ -758,20 +771,16 @@ Deno.test("the QW arm climbs a ladder with NetQuake's velocity and no gravity", 
   const flooded = ladderMove(false, true, 0, 100, 0, true);
   assertEqual(pmGetOnLadder(flooded), false, "a flooded ladder is water");
   const qw = ladderMove(false, true, 200);
-  const nq = ladderMove(true, true, 200);
   assertEqual(qw.velocity[2] > 0, true, "climbs");
-  assertEqual(
-    Array.from(qw.velocity).join(),
-    Array.from(nq.velocity).join(),
-    "as the NQ arm",
-  );
+  // the NetQuake walk arm's velocity, before it was removed
+  assertEqual(Array.from(qw.velocity).join(), "0,0,28", "as the NQ arm");
   assertEqual(qw.origin[2] > 100, true, "moved up");
   // standing at its foot, sliding sideways: NetQuake's friction only
   const foot = ladderMove(false, true, 0, 24, 100);
   assertEqual(foot.velocity[1] < 100, true, "slowed");
   assertEqual(
     Array.from(foot.velocity).join(),
-    Array.from(ladderMove(true, true, 0, 24, 100).velocity).join(),
+    "0,92,0",
     "at the foot, as the NQ arm",
   );
 });

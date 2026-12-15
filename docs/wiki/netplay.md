@@ -44,7 +44,7 @@ does. The transports, rooms and lobby have no reference.
 | The server moves walking players by pmove and prediction follows what it sends (`PF_NOPREDICT`); `cl_nqpmove` is retired, still registered and inert | QW, QSS | done | #1258 |
 | A progs with `SV_RunClientCommand` is predicted (its walk in the standard hull), as FTEQW and Quakespasm-Spiked; one with only `SV_PlayerPhysics` is lerped | FTE, QSS | done | stage 5 PR 7 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
-| The server and prediction run one copy of NetQuake's movement | Icaro | done | #1026, #1030; friction, acceleration, swimming, noclip and the punch angle (`src/sim/nq_move.ts`), and the traced moves (`SV_FlyMove`, `SV_WalkMove`, `SV_TryUnstick`, `ClipVelocity`; `src/sim/nq_phys.ts`), each side supplying its traces, impacts and ground flag |
+| The server and prediction run one copy of NetQuake's movement | Icaro | done | #1026, #1030; friction, acceleration, swimming, noclip and the punch angle (`src/sim/nq_move.ts`), and the traced moves (`SV_FlyMove`, `SV_WalkMove`, `SV_TryUnstick`, `ClipVelocity`; `src/sim/nq_phys.ts`), each side supplying its traces, impacts and ground flag. Prediction now runs only the fly and noclip arms: its walk arm, unused since #1258, is gone |
 | Moves sent before a teleport turned with the view, so a high-ping player leaves it facing forward | MVDSV | done | #1023 |
 | A client can't rewind shots further back than it draws other players (`cl_interp_ratio` at most 4) | Icaro | done | #1021 |
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
