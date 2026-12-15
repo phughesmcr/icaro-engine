@@ -20,6 +20,7 @@ import {
   urlCfgLauncher,
   urlCfgLobbyPrompt,
   urlCfgLobbyServer,
+  urlCfgMapCommands,
   urlCfgParse,
   urlCfgParseCvarValue,
   urlCfgPixelRatio,
@@ -163,6 +164,28 @@ Deno.test("URLCfg_Parse: ?agent=, ?map= and ?skill=", () => {
   const bad = urlCfgParse("?agent=evil&map=e1m1;quit&skill=9");
   assertJson([bad.agent, bad.map, bad.skill], [null, null, 1], "bad");
   assertJson(bad.messages.length, 2, "agent and map messages");
+});
+
+Deno.test("a ?map= link's commands: single player unless ?listen=", () => {
+  assertJson(
+    urlCfgMapCommands("lq_e1m1", 3, false).split("\n"),
+    ["skill 3", "maxplayers 1", "deathmatch 0", "coop 0", "map lq_e1m1", ""],
+    "single player",
+  );
+  assertJson(
+    urlCfgMapCommands("lqdm4", 1, true).split("\n"),
+    ["skill 1", "map lqdm4", ""],
+    "a listen server keeps its settings",
+  );
+  for (const bad of ["e1m1;quit", "e1m1\nquit", 'a"b', ""]) {
+    let threw = false;
+    try {
+      urlCfgMapCommands(bad, 1, false);
+    } catch {
+      threw = true;
+    }
+    assert(threw, JSON.stringify(bad));
+  }
 });
 
 Deno.test("URLCfg_PixelRatio and URLCfg_RenderScale", () => {

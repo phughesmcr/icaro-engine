@@ -20,6 +20,7 @@ import { hostSetGameSwitcher } from "../../../src/host/commands/game_switch.ts";
 import {
   urlCfgGameSwitchSearch,
   urlCfgLobbyPrompt,
+  urlCfgMapCommands,
   urlCfgParse,
 } from "../../../src/platform/browser/url_config.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
@@ -536,8 +537,17 @@ export async function engineStart(
   a11yStart();
   if (urlCfg.agent !== null) agentAttach(urlCfg.agent);
   if (urlCfg.map !== null && roomId === null) {
-    agentNewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
-      .catch((e) => console.error(e));
+    // agentNewGame attaches the agent API, and a game an agent drives neither
+    // autosaves nor pauses when the page is hidden: a player's link starts
+    // its map from the console instead
+    if (urlCfg.agent === null) {
+      cbufAddText(
+        urlCfgMapCommands(urlCfg.map, urlCfg.skill, urlCfg.listen !== null),
+      );
+    } else {
+      agentNewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
+        .catch((e) => console.error(e));
+    }
   }
 
   // Expose for debugging
