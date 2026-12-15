@@ -9,6 +9,12 @@ import {
 import { newInstanceTable } from "../../../src/render/shared/tables.ts";
 import { instanceKey } from "../../../src/render/frontend/instances.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
+import {
+  partInitParticles,
+  partState,
+  rClearParticles,
+  rLoadPointFile,
+} from "../../../src/fx/particles.ts";
 import type {
   Scene,
   WorldDesc,
@@ -17,13 +23,14 @@ import type {
   RenderFrame,
   RenderWorld,
 } from "../../../src/platform/ports/render_port.ts";
-import type { Model } from "../../../src/sim/model/types.ts";
+import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
+import type { Model, MSurface } from "../../../src/sim/model/types.ts";
 
 /** A scene that records what it is asked. */
 function fakeScene() {
   const calls: string[] = [];
   const descs: WorldDesc[] = [];
-  const seen: { time: number; visibleChanged: boolean }[] = [];
+  const seen: { time: number; visibleChanged: boolean; unlit: boolean }[] = [];
   const tables = {
     styles: new Int32Array(256),
     instances: newInstanceTable(4),
@@ -39,6 +46,7 @@ function fakeScene() {
       seen.push({
         time: tables.view.time,
         visibleChanged: tables.world.visibleChanged,
+        unlit: tables.view.fullLight > 0,
       });
     },
   };
@@ -89,7 +97,9 @@ Deno.test("a new map frees the last one before it loads, at the client's clock",
   newMap(scene, newState(), worldOf([]), frame);
   assertEquals(calls, ["clear", "load"]);
   assertEquals(descs[0].numSurfaces, 0);
-  assertEquals(seen, [{ time: 4.5, visibleChanged: true }]);
+  assertEquals(seen, [
+    { time: 4.5, visibleChanged: true, unlit: true }, // no lightdata
+  ]);
   assertEquals(tables.view.waterTime, 9);
   assertEquals(tables.view.litWater, false);
   assertEquals(tables.styles[0], 264);
@@ -124,6 +134,7 @@ Deno.test("a new map starts the renderer's state and the render keys again", () 
   const entity = state.rWorldEntity!;
   assertEquals(entity.model, first.worldmodel);
   entity.frame = 7;
+  Object.assign(entity, { stray: 1 }); // not one of Entity's fields
   const other = new Entity();
   const key = instanceKey(other);
   tables.instances.bones[0] = new Float32Array(12);
@@ -132,6 +143,7 @@ Deno.test("a new map starts the renderer's state and the render keys again", () 
   newMap(scene, state, second, frame);
   assertEquals(state.rWorldEntity === entity, true, "the same object");
   assertEquals([entity.frame, entity.model === second.worldmodel], [0, true]);
+  assertEquals("stray" in entity, false, "C zeroes the whole struct");
   assertEquals(other.renderKey, 0);
   assertEquals(instanceKey(other), 1, "from 1, whatever it was: " + key);
   assertEquals(tables.instances.bones[0], null);
@@ -146,4 +158,42 @@ Deno.test("a new map finds its last sky and mirror textures", () => {
   assertEquals([state.skytexturenum, state.mirrortexturenum], [4, 5]);
   newMap(scene, state, worldOf(["wall"]), frame);
   assertEquals([state.skytexturenum, state.mirrortexturenum], [-1, -1]);
+});
+
+Deno.test("a new map clears the last one's particles", () => {
+  const { scene } = fakeScene();
+  partInitParticles();
+  try {
+    rLoadPointFile(new Array(partState.numParticles * 3).fill(0));
+    const two = [0, 0, 0, 1, 1, 1];
+    assertEquals(rLoadPointFile(two), 1, "full: stops at the first");
+    newMap(scene, newState(), worldOf([]), frame);
+    assertEquals(rLoadPointFile(two), 2);
+  } finally {
+    rClearParticles();
+  }
+});
+
+Deno.test("a new map takes the last one's stains away", () => {
+  const { scene } = fakeScene();
+  const surf = { stainChanged: true } as MSurface;
+  stainChangedSurfaces.push(surf);
+  newMap(scene, newState(), worldOf([]), frame);
+  assertEquals([surf.stainChanged, stainChangedSurfaces.length], [false, 0]);
+});
+
+// its surfaces are the world's, built with them
+Deno.test("a new map doesn't build an inline model's surfaces again", () => {
+  const { scene, descs } = fakeScene();
+  const world = worldOf([]);
+  const inline = {
+    name: "*1",
+    surfaces: world.worldmodel!.surfaces,
+    get numsurfaces(): number {
+      throw new Error("built twice");
+    },
+  } as unknown as Model;
+  const modelPrecache = [null, world.worldmodel, inline];
+  newMap(scene, newState(), { ...world, modelPrecache }, frame);
+  assertEquals(descs.length, 1);
 });

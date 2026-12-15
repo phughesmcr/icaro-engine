@@ -185,9 +185,9 @@ async function rWarmupRun(
  * Called by clParseServerInfo after newMap (RenderSession.warmup). Starts
  * compiling the pipelines the level's first frames will need via
  * renderer.compileAsync(). `level` is the loaded map's (world_load.ts
- * rWorldWarmup), null for none; `record` is the view record with the first frame's fog, which
- * the front-end has written from the client's resolved fog (fog.ts
- * fogFillFrame), or null to leave the scene's as is.
+ * rWorldWarmup), null for none; `record` is the view record with the first
+ * frame's fog, which the front-end has written from the client's resolved fog
+ * (fog.ts fogFillFrame), or null to leave the scene's as is.
  */
 export function rWarmupStart(
   level: WorldWarmup | null,
