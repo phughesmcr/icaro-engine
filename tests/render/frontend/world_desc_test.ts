@@ -22,7 +22,7 @@ import {
   SURF_UNDERWATER,
   VERTEXSIZE,
 } from "../../../src/sim/model/types.ts";
-import type { Model } from "../../../src/sim/model/types.ts";
+import type { Model, MSurface } from "../../../src/sim/model/types.ts";
 
 // A polygon of n vertices whose fields count up from base
 function poly(n: number, base: number) {
@@ -136,7 +136,7 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
   const pos = new Float32Array(27);
   const uv = new Float32Array(18);
   const lm = new Float32Array(18);
-  rFillWarpArrays(surfaces[1], pos, uv, lm);
+  rFillWarpArrays(surfaces[1] as unknown as MSurface, pos, uv, lm);
   assertEquals(Array.from(desc.position.subarray(0, 27)), Array.from(pos));
   assertEquals(Array.from(desc.uv.subarray(0, 18)), Array.from(uv));
   assertEquals(Array.from(desc.lmUv.subarray(0, 18)), Array.from(lm));
