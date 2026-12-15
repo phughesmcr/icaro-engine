@@ -713,6 +713,8 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
     setRenderTarget: () => {},
     clear: (color, depth) => calls.push([color, depth]),
   };
+  const { threeTables } = await import("../../src/render/scene_tables.ts");
+  const view = threeTables.view;
   const oldRenderer = vidState.renderer;
   const oldClear = glquake.gl_clear.value;
   try {
@@ -746,7 +748,14 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
       "false,true",
       "a view over one: depth only",
     );
+
+    // a CSQC view with VF_DRAWWORLD 0 (the view record's drawworld) keeps
+    // the colour behind it
+    view.drawworld = false;
+    gl_rmain.rClear();
+    assertEqual(calls.pop().join(), "false,true", "no world: depth only");
   } finally {
+    view.drawworld = true;
     rPostprocessBeginView(fake, false, 0, 0);
     vidState.renderer = oldRenderer;
     glquake.gl_clear.value = oldClear;
