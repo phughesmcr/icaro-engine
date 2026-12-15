@@ -539,7 +539,7 @@ export function rPushDlights(
   //  advanced yet for this frame
 
   // world is not null: the client binds its world before it renders a view
-  // (rBindScene); only tests unbind it
+  // (Renderer.bind); only tests unbind it
   const worldmodel = world!.worldmodel;
   if (worldmodel === null || worldmodel.nodes === null) {
     return;
