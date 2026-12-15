@@ -15,7 +15,6 @@ import {
   pscriptEnterRunList,
   runList,
 } from "../../fx/particle_type.ts";
-import { rBound } from "../bound.ts";
 import { glCreateScriptParticleMaterial } from "../materials.ts";
 import {
   imageFindExternal,
@@ -845,9 +844,6 @@ function upload(attribute: THREE.BufferAttribute, length: number): void {
  * them: a skyroom's camera sees them from elsewhere
  */
 export function rShowScriptParticles(scene: THREE.Scene): void {
-  const cl = rBound.rFrame;
-  if (cl === null) return;
-
   if (pictureGeneration !== pscriptGeneration()) {
     pictureGeneration = pscriptGeneration();
     reloadPictures();
@@ -881,7 +877,7 @@ export function rShowScriptParticles(scene: THREE.Scene): void {
       const next = t.beam ? particles.beamNext[n] : -1;
       if (t.beam && next < 0) continue;
       const quad = t.draws++;
-      if (t.beam) writeBeam(batch, n, next, quad, cl.time);
+      if (t.beam) writeBeam(batch, n, next, quad, threeTables.view.time);
       else write(batch, n, quad);
     }
     show(scene, batch);

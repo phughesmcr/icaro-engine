@@ -65,7 +65,6 @@ import {
   rEntAlphaApplyMesh,
   rEntAlphaIsClone,
 } from "./entity_alpha.ts";
-import { PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
 import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
@@ -88,7 +87,6 @@ import {
 } from "./draw2d_pass.ts";
 import { rGPUTimeBeginFrame, rGPUTimeEndFrame } from "./gpu_time.ts";
 import { dynresHeld } from "../util/dynres.ts";
-import { viewRefused } from "./frontend/view_setup.ts";
 import { rSetSkyMask } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
 import { _skyMeshesThisFrame } from "./surface_state.ts";
@@ -111,6 +109,7 @@ import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
+  INSTANCE_GUN,
   INSTANCE_MIRROR_ONLY,
   INSTANCE_SHADOW,
   INSTANCE_SKELETAL,
@@ -125,7 +124,6 @@ import { rReadFrameClock } from "./surface_anim.ts";
 import {
   DrawCache,
   drawCache,
-  drawCachePeek,
   drawCaches,
   drawCachesClear,
 } from "./draw_cache.ts";
@@ -1131,19 +1129,6 @@ function rDrawSkyRoomPass(): void {
 // tables.view must be filled before the first call
 
 /**
- * The line r_pos prints: position and angles truncated to integers.
- * @see Ironwail Quake/gl_rmain.c R_RenderView
- */
-export function rPosLine(
-  origin: ArrayLike<number>,
-  angles: ArrayLike<number>,
-): string {
-  return "x " + (origin[0] | 0) + " y " + (origin[1] | 0) + " z " +
-    (origin[2] | 0) + " (pitch " + (angles[PITCH] | 0) + " yaw " +
-    (angles[YAW] | 0) + " roll " + (angles[ROLL] | 0) + ")\n";
-}
-
-/**
  * Ironwail r_waterwarp 1 (R_WarpScaleView): warp the 3D view while underwater
  * (or while the server forces it), then QuakeSpasm GLSLGamma_GammaCorrect:
  * gamma and contrast on the finished view. Nothing when the view has been
@@ -1185,7 +1170,7 @@ let _viewTime = 0;
 /**
  * The start of a view's first pass: presents the view before it, draws the 2D
  * since, binds what the view draws into and clears it. Returns false when the
- * view draws nothing (r_norefresh, no world yet).
+ * view draws nothing (view.refused).
  */
 function rBeginViewPasses(): boolean {
   const view = threeScene.tables.view;
@@ -1200,7 +1185,7 @@ function rBeginViewPasses(): boolean {
   if (target || later) rPresentView();
   const over = target === false && (rDraw2DFlush() || later);
 
-  if (viewRefused(rState, rBound.rWorld)) return false;
+  if (view.refused) return false;
 
   rGammaBeginView(view);
 
@@ -1243,7 +1228,7 @@ function rBeginViewPasses(): boolean {
 
 /**
  * Scene.draw: one pass of the view in the view record. A refused view
- * (viewRefused) draws nothing in either pass, and the view pass goes on from
+ * (view.refused) draws nothing in either pass, and the view pass goes on from
  * the skyroom's when there was one (view.skyMask).
  * @see WinQuake/gl_rmain.c R_RenderView
  */
@@ -1312,21 +1297,8 @@ function rDrawViewPass(): void {
   // Clean up water meshes AFTER rendering (they need to exist during render)
   rCleanupSkyMeshesRsurf();
 
-  const world = rBound.rWorld;
-  const frame = rBound.rFrame;
-  if (toTarget) {
-    return;
-  } else if (r_pos.value !== 0 && world !== null && frame !== null) {
-    // Ironwail R_RenderView: the view entity's origin, truncated, and view
-    // angles. Deviation: the refdef's (with the view's kick and roll), not
-    // cl.viewangles, which the renderer doesn't see.
-    conPrintf(
-      rPosLine(
-        world.entities[frame.viewentity].origin,
-        threeScene.tables.view.angles,
-      ),
-    );
-  } else if (r_speeds.value) {
+  // the front-end prints r_pos' line in its place (view_passes.ts)
+  if (toTarget === false && r_speeds.value && r_pos.value === 0) {
     const time2 = sysFloatTime();
     conPrintf(
       (((time2 - _viewTime) * 1000) | 0) + " ms  " + rState.cBrushPolys +
@@ -1362,10 +1334,9 @@ function rMirror() {
     return;
   }
 
-  const cl = rBound.rFrame;
   const alpha = Math.max(0, r_mirroralpha.value);
-  const gun = cl !== null ? drawCachePeek(cl.viewent.renderKey) : null;
-  _mirrorHide[0] = gun !== null ? gun.aliasMesh : null;
+  const t = threeScene.tables.instances;
+  _mirrorHide[0] = rGunMesh(t);
 
   // gl_rmain.c: the player is added to the entity list for the reflected
   // view (clVisedicts[clNumvisedicts++] = &clEntities[cl.viewentity]).
@@ -1375,7 +1346,6 @@ function rMirror() {
   // the reflection trails the predicted camera by about one round trip.
   // The front-end adds its row last (instancesAddMirrorBody), unless the view
   // already has one.
-  const t = threeScene.tables.instances;
   const last = t.count - 1;
   const row = last >= 0 && (t.flags[last] & INSTANCE_MIRROR_ONLY) !== 0 ?
     last :
@@ -1402,6 +1372,17 @@ function rMirror() {
   _mirrorHide[0] = null;
   _rMirrorRemovePlayerMesh(playerMesh);
   _rMirrorRemovePlayerMesh(shadowMesh);
+}
+
+/**
+ * The player's gun, which its mirror image doesn't show (a CSQC program's
+ * weapon models are shown), or null when this view has none.
+ */
+export function rGunMesh(t: InstanceTable): THREE.Mesh | null {
+  for (let i = 0; i < t.count; i++) {
+    if ((t.flags[i] & INSTANCE_GUN) !== 0) return drawCache(t.key[i]).aliasMesh;
+  }
+  return null;
 }
 
 const _mirrorHide: (THREE.Object3D | null | undefined)[] = [null];

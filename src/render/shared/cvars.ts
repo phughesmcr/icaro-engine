@@ -112,3 +112,10 @@ export const gl_max_size: CvarDesc = {
   value: 0,
   flags: URL_SAFE,
 };
+
+/**
+ * r_pos 1 prints the view's position and angles every frame, instead of
+ * r_speeds' line (QuakeSpasm and Ironwail gl_rmain.c).
+ * @see Ironwail Quake/gl_rmain.c r_pos
+ */
+export const r_pos: CvarDesc = { name: "r_pos", string: "0", value: 0 };

@@ -103,7 +103,7 @@ const renderer: Renderer = {
     // WebXR has one view, and draws no targets
     const later = frame.viewsdrawn > 0 || frame.viewtarget !== null;
     if (later && isXRActive()) return;
-    viewRecordFill(threeTables.view, frame);
+    viewRecordFill(threeTables.view, frame, rBound.rWorld);
     rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
     viewPassesDraw(
       backendScene,
@@ -116,7 +116,7 @@ const renderer: Renderer = {
   endFrame(frame) {
     // endFrame runs on frames with no view too: software emulation's lookup
     // table reads signon
-    viewRecordSignon(threeTables.view, frame);
+    viewRecordSignon(threeTables.view, frame, rBound.rWorld);
     backendScene.present();
   },
   draw2D: rDraw2D,

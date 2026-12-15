@@ -17,7 +17,9 @@ const { vidState } = await import("../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../support/client_bind.ts";
 const console_ = await import("../../../src/console/console.ts");
 const cmd = await import("../../../src/console/cmd.ts");
-const { TR_BindClient } = await import("../../support/render_bind.ts");
+const { TR_BindClient, TR_BlendLightmaps } = await import(
+  "../../support/render_bind.ts"
+);
 // The drivers this file loads, as a root's compose installs them
 const { sysErrorDisplayHook, sysSetErrorDisplay } = await import(
   "../../../src/platform/sys.ts"
@@ -139,7 +141,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 
     // nothing pending: a blend pass uploads nothing
     const idle = dlight.version;
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(dlight.version, idle, "no pending rows before the loss");
 
     loss.glContextLossReset();
@@ -173,7 +175,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 
     // and the next blend pass sends the whole dlight block
     const queued = dlight.version;
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(
       dlight.version > queued,
       true,

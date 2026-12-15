@@ -25,7 +25,7 @@ import {
   type LightmapTextures,
 } from "./materials.ts";
 import { gl_fullbrights, r_lightmap } from "./definitions.ts";
-import { gl_overbright, r_fullbright } from "./shared/cvars.ts";
+import { gl_overbright } from "./shared/cvars.ts";
 import {
   type RendererBackendLike,
   type RendererLike,
@@ -38,18 +38,11 @@ import {
   LM_DLIGHT,
   type WorldDesc,
 } from "../platform/ports/scene_port.ts";
-import { rState } from "./render_state.ts";
-import { rBound } from "./bound.ts";
 import { rSceneSizeLightmaps, threeTables } from "./scene_tables.ts";
 import {
-  dlightWriteFrame,
-  lightmapBytes,
-  rClearLightmapChange,
-  rFillStains,
-  rFullLight,
-  rLightmapByte,
-  rMarkAllLightmapsChanged,
-} from "./frontend/lightmap.ts";
+  lightmapChangeClear,
+  lightmapChangesMarkAll,
+} from "./shared/tables.ts";
 
 /** three's WebGLBackend, whose copyTextureToTexture rUploadLightmapRect calls. */
 interface WebGLLightmapBackend extends RendererBackendLike {
@@ -65,6 +58,8 @@ interface WebGLLightmapBackend extends RendererBackendLike {
 // by plane (0 to 2 the styles, LM_DLIGHT the dynamic lights), the planes'
 // bytes, which the front-end keeps writing; null for a plane the map lacks
 let _pages = 0;
+/** WorldDesc monoLight */
+let _monoLight = true;
 let _stylePlanes = 0;
 const _planeData: (Uint8Array | null)[] = [null, null, null, null];
 
@@ -103,17 +98,9 @@ export function rUpdateLightmapUniforms(): void {
   // dLightStyleValue is 8.8 (256 is normal); rLightmapByte's shift
   glSetLightstyles(threeTables.styles, overbright ? 256 : 128);
 
-  // C code: r_fullbright.value || !cl.worldmodel->lightdata. This checks the
-  // world's lightdata, not a surface's samples: a surface without samples in a
-  // lit world is dark, not fullbright.
-  const world = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
-  const full = r_fullbright.value !== 0 ||
-    (world !== null && world !== undefined && world.lightdata == null);
-  glSetFullLight(
-    full ? rLightmapByte(rFullLight(overbright), overbright) / 255 : 0,
-  );
-
-  glSetDynamicLightmaps(dlightWriteFrame === rState.rFrameCount);
+  const { view } = threeTables;
+  glSetFullLight(view.fullLight);
+  glSetDynamicLightmaps(view.dynamicLightmaps);
 }
 
 // rUploadLightmapRect
@@ -239,7 +226,7 @@ export function rUploadLightmapRect(
  * bump each texture's version so the whole image is sent as a fresh texture.
  */
 export function rLightmapsContextRestored(): void {
-  rMarkAllLightmapsChanged();
+  lightmapChangesMarkAll(threeTables.lightmaps, _pages);
   for (let i = 0; i < _pages; i++) {
     for (const textures of _planeTextures) {
       const tex = textures[i];
@@ -258,7 +245,6 @@ export function rLightmapsContextRestored(): void {
 /** @see WinQuake/gl_rsurf.c R_BlendLightmaps */
 export function rBlendLightmaps(): void {
   rUpdateLightmapUniforms();
-  rFillStains();
 
   // GLQuake returns here when gl_texsort is 0 (gl_rsurf.c R_BlendLightmaps:
   // "if (!gl_texsort.value) return;"), because R_DrawSequentialPoly then
@@ -288,7 +274,7 @@ export function rBlendLightmaps(): void {
         rUploadLightmapRect(i, _uploadRect, vidState.renderer, p);
       }
     }
-    rClearLightmapChange(i);
+    lightmapChangeClear(changes, i);
 
     // Lightmap polys are blended via material in Three.js path
     // No need for explicit GL blend state
@@ -352,7 +338,7 @@ export function rBlockLightmap(n: number): LightmapTextures | null {
   const styles: THREE.Texture[] = [first];
   for (let p = 1; p < _stylePlanes; p++) styles.push(_planeTextures[p][n]);
   return {
-    mono: lightmapBytes === 1,
+    mono: _monoLight,
     styles,
     dlight: lightmapDlightTextures[n] ?? null,
   };
@@ -367,7 +353,7 @@ export function rArrayLightmap(n: number): LightmapTextures | null {
     styles.push(rLightmapArray(n, p)!);
   }
   return {
-    mono: lightmapBytes === 1,
+    mono: _monoLight,
     styles,
     dlight: rLightmapArray(n, LM_DLIGHT),
   };
@@ -428,6 +414,7 @@ export function rBuildLightmapPlanes(world: WorldDesc): void {
   const count = world.numPages;
   rSceneSizeLightmaps(count);
   _pages = count;
+  _monoLight = world.monoLight;
   _stylePlanes = world.stylePlanes.length;
   for (let p = 0; p < LM_DLIGHT; p++) {
     _planeData[p] = p < _stylePlanes ? world.stylePlanes[p] : null;

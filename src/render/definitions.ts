@@ -34,6 +34,7 @@ export {
   gl_overbright,
   gl_overbright_models,
   r_fullbright,
+  r_pos,
 } from "./shared/cvars.ts";
 
 // The front-end reads these (render/frontend/instances.ts); they live in
@@ -51,6 +52,8 @@ export { gl_keeptjunctions } from "./frontend/refdef.ts";
 export { r_norefresh } from "./frontend/refdef.ts";
 // and these the world's lists (render/frontend/world_fill.ts)
 export { gl_texsort, r_litwater, r_mirroralpha } from "./frontend/refdef.ts";
+// and this the view record (render/frontend/view_record.ts)
+export { r_drawworld } from "./frontend/refdef.ts";
 // and this the liquids' opacity (render/frontend/liquid_alpha.ts)
 export { r_wateralpha } from "./frontend/refdef.ts";
 
@@ -163,18 +166,7 @@ export type RenderEntity = Entity;
 
 // CVARS (placeholder objects matching Cvar structure)
 
-export const r_drawworld: CvarDesc = {
-  name: "r_drawworld",
-  string: "1",
-  value: 1,
-};
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
-/**
- * r_pos 1 prints the view's position and angles every frame, instead of
- * r_speeds' line (QuakeSpasm and Ironwail gl_rmain.c).
- * @see Ironwail Quake/gl_rmain.c r_pos
- */
-export const r_pos: CvarDesc = { name: "r_pos", string: "0", value: 0 };
 export const r_lightmap: CvarDesc = {
   name: "r_lightmap",
   string: "0",

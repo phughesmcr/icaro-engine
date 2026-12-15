@@ -5,7 +5,15 @@
 import { assertEquals } from "@std/assert";
 import * as lm from "../../../src/render/frontend/lightmap.ts";
 import { r_dynamic } from "../../../src/render/frontend/refdef.ts";
-import { gl_overbright } from "../../../src/render/shared/cvars.ts";
+import {
+  gl_overbright,
+  r_fullbright,
+} from "../../../src/render/shared/cvars.ts";
+import {
+  lightmapChangeClear,
+  lightmapChangesMarkAll,
+  newViewRecord,
+} from "../../../src/render/shared/tables.ts";
 import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
 import {
   BLOCK_BYTES,
@@ -18,7 +26,7 @@ import type {
   RenderFrame,
   RenderWorld,
 } from "../../../src/platform/ports/render_port.ts";
-import type { MSurface } from "../../../src/sim/model/types.ts";
+import type { Model, MSurface } from "../../../src/sim/model/types.ts";
 
 const W = BLOCK_WIDTH;
 const DLIGHT = 1 << LM_DLIGHT;
@@ -169,12 +177,12 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
     assertEquals(rect(changes, 0), [0, 0, 4, 2], "grown over b");
 
     // a face left of the rectangle grows it leftwards
-    lm.rClearLightmapChange(0);
+    lightmapChangeClear(changes, 0);
     lm.rUpdateSurfaceLightmap(b, frame, 5);
     lm.rUpdateSurfaceLightmap(a, frame, 5);
     assertEquals(rect(changes, 0), [0, 0, 4, 2], "grown left over a");
 
-    lm.rClearLightmapChange(0);
+    lightmapChangeClear(changes, 0);
     assertEquals(changes.dirty[0], 0);
     assertEquals(rect(changes, 0), [W, BLOCK_HEIGHT, 0, 0]);
 
@@ -183,7 +191,7 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
     assertEquals(changes.dirty[0], DLIGHT, "marked to clear");
     assertEquals(texel(a, 0, 0, LM_DLIGHT), 0, "cleared");
     assertEquals(a.cachedDlight, false);
-    lm.rClearLightmapChange(0);
+    lightmapChangeClear(changes, 0);
     lm.rUpdateSurfaceLightmap(a, frame, 7);
     assertEquals(changes.dirty[0], 0, "nothing more to clear");
   });
@@ -202,7 +210,7 @@ Deno.test("a dynamic light reaches only its radius, and r_dynamic 0 marks nothin
     assertEquals(texel(a, 1, 0, LM_DLIGHT), 8, "inside the radius");
     assertEquals(texel(a, 1, 1, LM_DLIGHT), 0, "past the radius");
 
-    lm.rClearLightmapChange(0);
+    lightmapChangeClear(changes, 0);
     r_dynamic.value = 0;
     a.dlightframe = 3;
     lm.rUpdateSurfaceLightmap(a, lightAt(100), 3);
@@ -245,7 +253,7 @@ Deno.test("a changed stain darkens the style plane and marks it", () => {
     assertEquals(texel(a, 0, 1), (127 + 200 * 128) >> 8);
 
     // a dynamic light on the page in the same frame keeps its own plane
-    lm.rClearLightmapChange(0);
+    lightmapChangeClear(changes, 0);
     a.dlightframe = 4;
     a.dlightbits[0] = 1;
     lm.rUpdateSurfaceLightmap(a, lightAt(100), 4);
@@ -256,13 +264,53 @@ Deno.test("a changed stain darkens the style plane and marks it", () => {
   });
 });
 
-Deno.test("rMarkAllLightmapsChanged marks each page's dlight plane whole", () => {
+Deno.test("lightmapChangesMarkAll marks each page's dlight plane whole", () => {
   withCvars(() => {
     const changes = changesFor(2);
     build([face([0, 0, 0, 0])], changes);
-    lm.rMarkAllLightmapsChanged();
+    lightmapChangesMarkAll(changes, 1);
     assertEquals(changes.dirty[0], DLIGHT);
     assertEquals(rect(changes, 0), [0, 0, W, BLOCK_HEIGHT]);
     assertEquals(changes.dirty[1], 0, "past the map's pages");
+  });
+});
+
+Deno.test("the view's full light stands in for r_fullbright and a world with no light data", () => {
+  withCvars(() => {
+    const old = r_fullbright.value;
+    const lit = { lightdata: new Uint8Array(4) } as unknown as Model;
+    const unlit = { lightdata: null } as unknown as Model;
+    const view = newViewRecord();
+    const full = (world: Model | null): number => {
+      lm.lightmapViewFill(view, world, 1);
+      return view.fullLight;
+    };
+    try {
+      r_fullbright.value = 0;
+      assertEquals(full(lit), 0, "the lightmaps");
+      assertEquals(full(unlit), 1, "no light data");
+      assertEquals(full(null), 0, "no world");
+      r_fullbright.value = 1;
+      assertEquals(full(lit), 1, "r_fullbright");
+      gl_overbright.value = 1;
+      assertEquals(full(lit), 128 / 255, "half, which the shader doubles");
+    } finally {
+      r_fullbright.value = old;
+    }
+  });
+});
+
+Deno.test("the view has dynamic lightmaps only in the frame that wrote them", () => {
+  withCvars(() => {
+    const a = face([0, 0, 0, 0]);
+    build([a], changesFor(1));
+    const view = newViewRecord();
+    a.dlightframe = 5;
+    a.dlightbits[0] = 1;
+    lm.rUpdateSurfaceLightmap(a, lightAt(100), 5);
+    lm.lightmapViewFill(view, null, 5);
+    assertEquals(view.dynamicLightmaps, true);
+    lm.lightmapViewFill(view, null, 6);
+    assertEquals(view.dynamicLightmaps, false);
   });
 });

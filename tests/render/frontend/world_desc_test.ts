@@ -11,6 +11,7 @@ import {
   worldDescNumRows,
   worldDescReleasePolys,
 } from "../../../src/render/frontend/world_desc.ts";
+import { rSetLightmapFormat } from "../../../src/render/frontend/lightmap.ts";
 import {
   WORLD_SURF_SKY,
   WORLD_SURF_TILED,
@@ -329,4 +330,14 @@ Deno.test("worldDescBuild gives each surface the plane it shows to the front of"
   assertEquals(Array.from(desc.plane.subarray(0, 4)), [x, y, z, 24]);
   assertEquals(Array.from(desc.plane.subarray(4, 8)), [-x, -y, -z, -24]);
   assertEquals(Array.from(desc.plane.subarray(8)), [0, 0, 0, 0]);
+});
+
+Deno.test("worldDescBuild says whether the pages hold one light a texel", () => {
+  try {
+    rSetLightmapFormat(true);
+    assertEquals(worldDescBuild(model([])).monoLight, false, "coloured");
+  } finally {
+    rSetLightmapFormat(false);
+  }
+  assertEquals(worldDescBuild(model([])).monoLight, true);
 });

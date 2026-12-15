@@ -32,7 +32,12 @@ import {
   WORLD_SURF_WATER,
   type WorldDesc,
 } from "../../platform/ports/scene_port.ts";
-import { lightmapPlanes, lightmapShared, lightmapState } from "./lightmap.ts";
+import {
+  lightmapBytes,
+  lightmapPlanes,
+  lightmapShared,
+  lightmapState,
+} from "./lightmap.ts";
 import { gl_keeptjunctions } from "./refdef.ts";
 import { worldMaterialsAdd, worldMaterialsClear } from "./world_materials.ts";
 
@@ -479,6 +484,7 @@ const _noPlane = new Uint8Array(0);
  */
 function worldDescPlanes(): {
   numPages: number;
+  monoLight: boolean;
   stylePlanes: Uint8Array[];
   dlightPlane: Uint8Array;
 } {
@@ -488,7 +494,12 @@ function worldDescPlanes(): {
     stylePlanes.push(lightmapShared[p]!); // rFillLightmapPlanes made them
   }
   const dlightPlane = numPages > 0 ? lightmapShared[LM_DLIGHT]! : _noPlane;
-  return { numPages, stylePlanes, dlightPlane };
+  return {
+    numPages,
+    monoLight: lightmapBytes === 1,
+    stylePlanes,
+    dlightPlane,
+  };
 }
 
 // surfacePlaneNormal scratch (read before the next call)

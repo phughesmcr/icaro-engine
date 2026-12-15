@@ -40,7 +40,7 @@ const { COM_LAZY_PAK_SIZE } = await import(
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const { TR_AsDedicated, TR_BindClient } = await import(
+const { TR_AsDedicated, TR_BindClient, TR_BlendLightmaps } = await import(
   "../../support/render_bind.ts"
 );
 const { TL_PlaneData, TL_Texel } = await import(
@@ -610,18 +610,18 @@ Deno.test("r_fullbright lights RGB and mono surfaces fully", () => {
     try {
       glquake.gl_texsort.value = 1;
       glquake.r_fullbright.value = 1;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       assertEqual(texel(rgb, 1, 1), "255,255,255", "fullbright rgb surface");
       assertEqual(texel(mono, 0, 0), "255,255,255", "fullbright mono surface");
 
       glquake.r_fullbright.value = 0;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "20,100,200", "rgb surface back");
       assertEqual(texel(rgb, 1, 1), "6,8,10", "last rgb luxel back");
       assertEqual(texel(mono, 0, 0), "60,60,60", "mono surface back");
     } finally {
       glquake.r_fullbright.value = oldFullbright;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       glquake.gl_texsort.value = oldTexsort;
     }
   });
@@ -679,19 +679,19 @@ Deno.test("gl_overbright keeps light above 128, toggled without a rebuild", () =
       assertEqual(texel(rgb, 0, 0), "20,100,255", "glquake clamps blue");
 
       glquake.gl_overbright.value = 1;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "10,50,200", "half scale, blue kept");
       assertEqual(texel(rgb, 0, 1), "200,1,2", "bright red kept");
       assertEqual(texel(mono, 0, 0), "30,30,30", "mono half scale");
       assertEqual(texel(mono, 1, 1), "200,200,200", "mono bright kept");
 
       glquake.gl_overbright.value = 0;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "20,100,255", "back to glquake");
       assertEqual(texel(mono, 1, 1), "255,255,255", "mono clamped again");
     } finally {
       glquake.gl_overbright.value = 0;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       glquake.gl_texsort.value = oldTexsort;
     }
   });
@@ -712,14 +712,14 @@ Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1
       glquake.gl_texsort.value = 1;
       glquake.gl_overbright.value = 1;
       glquake.r_fullbright.value = 1;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       // 128 doubled by the shader is 256/255: texture x1 after its clamp
       assertEqual(texel(rgb, 1, 1), "128,128,128", "fullbright rgb at half");
       assertEqual(texel(mono, 0, 0), "128,128,128", "fullbright mono at half");
     } finally {
       glquake.r_fullbright.value = oldFullbright;
       glquake.gl_overbright.value = 0;
-      gl_lightmap.rBlendLightmaps();
+      TR_BlendLightmaps();
       glquake.gl_texsort.value = oldTexsort;
     }
   });

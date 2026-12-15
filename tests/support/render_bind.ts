@@ -30,9 +30,19 @@ const { threeTables } = await import("../../src/render/scene_tables.ts");
  * draw directly.
  */
 export function TR_FillView() {
-  viewRecordFill(threeTables.view, clFrame);
+  viewRecordFill(threeTables.view, clFrame, clWorld);
   TR_FillCoronas();
   rGammaBeginView(threeTables.view);
+}
+
+/**
+ * The lightmaps' step of a frame: what viewPassesDraw fills before the draw,
+ * then the draw's uploads and uniforms.
+ */
+export function TR_BlendLightmaps() {
+  rFillStains();
+  lightmapViewFill(threeTables.view, clWorld.worldmodel, rState.rFrameCount);
+  rBlendLightmaps();
 }
 
 /** Fills the coronas and the view's blend from clFrame, as a view does. */
@@ -76,6 +86,10 @@ export function TR_AsDedicated(fn) {
 
 export { clFrame, clWorld };
 
+const { lightmapViewFill, rFillStains } = await import(
+  "../../src/render/frontend/lightmap.ts"
+);
+const { rBlendLightmaps } = await import("../../src/render/lightmap.ts");
 const { coronasFill } = await import("../../src/render/frontend/coronas.ts");
 const { rRenderDlights } = await import("../../src/render/dynamic_light.ts");
 const { rGammaBeginView } = await import("../../src/render/gamma.ts");

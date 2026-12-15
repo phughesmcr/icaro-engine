@@ -8,7 +8,9 @@ import {
   viewRecordFog,
   viewRecordRefdef,
   viewRecordSignon,
+  viewShowsWorld,
 } from "../../../src/render/frontend/view_record.ts";
+import { r_drawworld } from "../../../src/render/frontend/refdef.ts";
 import { newViewRecord } from "../../../src/render/shared/tables.ts";
 import type { RenderFrame } from "../../../src/platform/ports/render_port.ts";
 
@@ -94,6 +96,7 @@ Deno.test("the fill copies the client's view fields, clock and fog", () => {
       realtime: 40.25,
       fog: { density: 0.05, color: fogColor, skyfog: 0.5 },
     }),
+    null,
   );
   assertEquals(Array.from(view.vrect), [8, 4, 304, 152]);
   assertEquals(view.vrectScale, 2.5);
@@ -128,13 +131,13 @@ Deno.test("the fill copies the client's view fields, clock and fog", () => {
   assertEquals(view.fogColor[0], 0.25);
 
   // the screen again
-  viewRecordFill(view, frame({}));
+  viewRecordFill(view, frame({}), null);
   assertEquals(view.viewtarget, -1, "no target: the screen");
 });
 
 Deno.test("the clock, fog and signon parts write only their fields", () => {
   const view = newViewRecord();
-  viewRecordFill(view, frame({ viewsdrawn: 1, v_gamma: 2 }));
+  viewRecordFill(view, frame({ viewsdrawn: 1, v_gamma: 2 }), null);
   viewRecordClock(view, frame({ time: 3, realtime: 4 }));
   assertEquals([view.time, view.waterTime], [3, 4]);
   viewRecordFog(view, {
@@ -145,7 +148,7 @@ Deno.test("the clock, fog and signon parts write only their fields", () => {
   assertEquals(view.fogDensity, 0.1);
   assertEquals(view.fogColor[0], 1);
   assertEquals(view.skyfog, 0.25);
-  viewRecordSignon(view, frame({ signon: true }));
+  viewRecordSignon(view, frame({ signon: true }), null);
   assertEquals(view.signon, true);
   assertEquals(view.viewsdrawn, 1, "the view's fields stay");
   assertEquals(view.gamma, 2);
@@ -165,7 +168,7 @@ Deno.test("a CSQC target's page id finds its page again", async () => {
   const image = d2dCreateTargetImage(64, 32, 1, false); // as csqc/target.ts
   try {
     const view = newViewRecord();
-    viewRecordFill(view, frame({ viewtarget: image.tex }));
+    viewRecordFill(view, frame({ viewtarget: image.tex }), null);
     assertEquals(view.viewtarget, image.tex.id);
     assertEquals(
       d2dGetTexture(view.viewtarget) === image.tex,
@@ -176,4 +179,39 @@ Deno.test("a CSQC target's page id finds its page again", async () => {
   } finally {
     d2dReleaseImage(image);
   }
+});
+
+Deno.test("r_drawworld 0 hides the world in single player only", () => {
+  assertEquals(viewShowsWorld(1, 1), true);
+  assertEquals(viewShowsWorld(0, 1), false);
+  // a multiplayer game ignores it, as QuakeSpasm's R_SetupView does
+  assertEquals(viewShowsWorld(0, 4), true);
+  assertEquals(viewShowsWorld(0, 16), true);
+
+  const view = newViewRecord();
+  const old = r_drawworld.value;
+  try {
+    r_drawworld.value = 0;
+    viewRecordFill(view, frame({ maxclients: 1 }), null);
+    assertEquals(view.showWorld, false, "the cvar and the game's clients");
+    viewRecordFill(view, frame({ maxclients: 2 }), null);
+    assertEquals(view.showWorld, true);
+  } finally {
+    r_drawworld.value = old;
+  }
+});
+
+Deno.test("the signon part says whether the map has a .lit", () => {
+  const view = newViewRecord();
+  const unlit = (worldmodel: unknown): boolean => {
+    viewRecordSignon(view, frame({}), { worldmodel } as never);
+    return view.unlitMap;
+  };
+  assertEquals(unlit({ litfile: false }), true);
+  assertEquals(unlit({ litfile: true }), false);
+  assertEquals(unlit(null), false, "no map");
+  viewRecordFill(view, frame({}), { worldmodel: { litfile: false } } as never);
+  assertEquals(view.unlitMap, true, "each view's fill too");
+  viewRecordSignon(view, frame({}), null);
+  assertEquals(view.unlitMap, false, "no world bound");
 });

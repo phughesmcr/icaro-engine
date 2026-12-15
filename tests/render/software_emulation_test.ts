@@ -13,7 +13,6 @@ const {
 } = await import("../../src/render/software_emulation.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
-const { cl } = await import("../../src/client/session.ts");
 
 TR_BindClient();
 
@@ -37,7 +36,7 @@ function bakeRenderer(metrics: number[]) {
 
 Deno.test("the banded table picks the naive metric only once signed on to a map without .lit", () => {
   const view = threeTables.view;
-  const oldWorld = cl.worldmodel;
+  const oldUnlit = view.unlitMap;
   const oldSignon = view.signon;
   const oldMetric = r_softemu_metric.value;
   const metrics: number[] = [];
@@ -45,18 +44,20 @@ Deno.test("the banded table picks the naive metric only once signed on to a map 
   const r = bakeRenderer(metrics) as any;
   try {
     r_softemu_metric.value = -1; // auto
-    // deno-lint-ignore no-explicit-any
-    cl.worldmodel = { litfile: false } as any;
+    view.unlitMap = true;
     view.signon = false; // the view record's: written at each frame's end
     rSoftEmuLookupTable(r, SOFTEMU_BANDED);
     view.signon = true;
     rSoftEmuLookupTable(r, SOFTEMU_BANDED);
-    assertEquals(metrics.slice(-2), [
+    view.unlitMap = false; // a .lit, or no map
+    rSoftEmuLookupTable(r, SOFTEMU_BANDED);
+    assertEquals(metrics.slice(-3), [
       SOFTEMU_METRIC_OKLAB,
       SOFTEMU_METRIC_NAIVE,
+      SOFTEMU_METRIC_OKLAB,
     ]);
   } finally {
-    cl.worldmodel = oldWorld;
+    view.unlitMap = oldUnlit;
     view.signon = oldSignon;
     r_softemu_metric.value = oldMetric;
   }

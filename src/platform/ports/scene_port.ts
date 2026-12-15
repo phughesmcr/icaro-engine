@@ -212,6 +212,23 @@ export interface ViewRecord {
   litWater: boolean;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
+  /**
+   * The world's surfaces show: false with r_drawworld 0 in single player,
+   * whose view still draws its entities.
+   */
+  showWorld: boolean;
+  /**
+   * Nothing of this view is drawn (no world loaded, r_norefresh): its pass
+   * only presents the view before it and draws the 2D since.
+   */
+  refused: boolean;
+  /**
+   * The light every surface takes, 0 to 1, in place of its lightmap
+   * (r_fullbright, a world with no light data); 0 for the lightmaps.
+   */
+  fullLight: number;
+  /** This view's dynamic lights are in the lightmaps' dlight plane. */
+  dynamicLightmaps: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */
   viewsdrawn: number;
   /** A 2D target page id (VF_RT_DESTCOLOUR0), or -1 for the screen. */
@@ -229,6 +246,11 @@ export interface ViewRecord {
   readonly mirrorPlane: Float32Array; // 4
   /** Signed on to a map; written at the end of each frame too. */
   signon: boolean;
+  /**
+   * The loaded world has no .lit, which software emulation's lookup table is
+   * made for; false with no world. Written with signon.
+   */
+  unlitMap: boolean;
   /** VF_VRBASEORIENTATION: where a CSQC program puts the headset's room. */
   readonly vrbaseangles: Float32Array; // 3
   readonly vrbaseorigin: Float32Array; // 3
@@ -508,6 +530,8 @@ export interface WorldDesc extends SurfaceRows, MaterialRows {
   readonly modelSurfaceCount: Int32Array;
   /** The lightmap pages (lmPage's range): BLOCK_WIDTH x BLOCK_HEIGHT each. */
   readonly numPages: number;
+  /** The pages hold one light a texel (no .lit, no stains), not three. */
+  readonly monoLight: boolean;
   /**
    * The map's 1 to 3 light style planes: 256 x 256 x 4 bytes per page, page
    * after page; none without pages. The front-end owns and keeps writing
