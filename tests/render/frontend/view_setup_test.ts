@@ -25,7 +25,12 @@ import {
   waterWarpFovScaleY,
 } from "../../../src/render/frontend/view_setup.ts";
 import { newViewRecord } from "../../../src/render/frontend/view_record.ts";
-import { frustum } from "../../../src/render/frontend/view_frustum.ts";
+import {
+  frustum,
+  rCullBox,
+  viewSetupXRFrusta,
+} from "../../../src/render/frontend/view_frustum.ts";
+import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
 import {
   dLightStyleValue,
   r_fullbright,
@@ -63,7 +68,10 @@ function newScene(): Scene {
   view.fovY = 70;
   view.time = 0.5;
   return {
-    tables: { view, materials: {} },
+    tables: {
+      view,
+      materials: { texture: new Int32Array(4), alternate: new Int32Array(4) },
+    },
     readHeadPose: () => -1, // outside WebXR
   } as unknown as Scene;
 }
@@ -80,6 +88,21 @@ Deno.test("viewRefused: r_norefresh, or no world model", () => {
     assertEquals(viewBegin(ready, [1, 2, 3], world), 0, "won't draw");
   } finally {
     r_norefresh.value = 0;
+  }
+});
+
+Deno.test("viewBegin finds the eye's leaf and keeps the last view's", () => {
+  const state = newState();
+  const last = state.rViewLeaf;
+  const here = leaf(CONTENTS_LAVA); // a map of one leaf
+  const map = { worldmodel: { nodes: [here] } } as unknown as RenderWorld;
+  try {
+    assertEquals(viewBegin(state, [1, 2, 3], map), CONTENTS_LAVA);
+    assertEquals([...rOrigin], [1, 2, 3]);
+    assertEquals(state.rViewLeaf === here, true);
+    assertEquals(state.rOldViewLeaf === last, true, "the leaves to mark again");
+  } finally {
+    rOrigin.fill(0);
   }
 });
 
@@ -162,6 +185,65 @@ Deno.test("viewSetup builds the pass's vectors and frustum, wobble and all", () 
     r_waterwarp.value = oldWarp;
     rOrigin.fill(0);
   }
+});
+
+Deno.test("viewSetup culls with the headset's eyes", () => {
+  const scene = newScene();
+  const inXR = { ...scene, readHeadPose: () => 0 } as unknown as Scene;
+  const mins = new Float32Array([-200, -8, -8]); // behind the body
+  const maxs = new Float32Array([-184, 8, 8]);
+  rOrigin.fill(0);
+  try {
+    viewSetup(scene, newState(), newFrame());
+    assertEquals(rCullBox(mins, maxs), true, "the view's own frustum");
+    viewSetup(inXR, newState(), newFrame());
+    assertEquals(rCullBox(mins, maxs), false, "no pose yet: nothing culled");
+  } finally {
+    viewSetupXRFrusta(scene);
+  }
+});
+
+Deno.test("viewSetup picks the world materials' frames for the view's time", () => {
+  const lava = [30, 31].map((glTexture, i) => ({
+    name: `+${i}lava`,
+    glTexture,
+    animTotal: 2,
+    animMin: i,
+    animMax: i + 1,
+    animNext: null as unknown,
+    alternateAnims: null,
+  }));
+  lava[0].animNext = lava[1];
+  lava[1].animNext = lava[0];
+  worldDescBuild({
+    name: "maps/anim.bsp",
+    numsurfaces: 1,
+    surfaces: [{
+      flags: 0,
+      polys: null,
+      texinfo: {
+        texture: lava[0],
+        vecs: [[1, 0, 0, 0], [0, 1, 0, 0]],
+        flags: 0,
+      },
+    }],
+    firstmodelsurface: 0,
+    nummodelsurfaces: 1,
+    numleafs: 0,
+    leafs: [],
+    numsubmodels: 0,
+    submodels: null,
+  } as unknown as Model);
+  const scene = newScene();
+  const texture = new Int32Array(1);
+  const materials = { texture, alternate: new Int32Array(1) };
+  Object.assign(scene.tables, { materials });
+  scene.tables.view.time = 0.2;
+  viewSetup(scene, newState(), newFrame());
+  assertEquals(texture[0], 30);
+  scene.tables.view.time = 0.3;
+  viewSetup(scene, newState(), newFrame());
+  assertEquals(texture[0], 31);
 });
 
 Deno.test("viewSetup starts a new frame for the surfaces and the light styles", () => {

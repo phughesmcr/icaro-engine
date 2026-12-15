@@ -1,6 +1,7 @@
 // webxr.ts: entering XR, rendering and the head origin.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertAlmostEquals } from "@std/assert";
 import { assert, assertEqual } from "../../support/assert.ts";
 import { withInputDom } from "../../support/fake_input_dom.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
@@ -684,6 +685,43 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
     gl_frustum.viewSetupXRFrusta(threeScene);
+    webxr.xrSetTestOverrides();
+  }
+});
+
+Deno.test("readHeadPose poses the rig by the body's yaw and roll, or by a program's base", () => {
+  const view = threeTables.view;
+  const fake = makeFakeRenderer([]);
+  webxr.xrSetTestOverrides({ renderer: fake, THREE });
+  const pose = (angles, origin, message) => {
+    threeScene.readHeadPose(new Float32Array(32));
+    const rig = webxr.getXRRig();
+    const forward = new Float32Array(3), up = new Float32Array(3);
+    angleVectors(angles, forward, new Float32Array(3), up);
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(rig.quaternion);
+    const u = new THREE.Vector3(0, 1, 0).applyQuaternion(rig.quaternion);
+    const at = rig.position.toArray();
+    for (let j = 0; j < 3; j++) {
+      assertAlmostEquals(f.getComponent(j), forward[j], 1e-6, message);
+      assertAlmostEquals(u.getComponent(j), up[j], 1e-6, message);
+      assertAlmostEquals(at[j], origin[j] / vidState.XR_SCALE, 1e-6, message);
+    }
+  };
+  try {
+    webxr.xrInit(null);
+    fake.fire("sessionstart");
+    withBodyView([25, 40, 10], [64, 32, 8], 90, 90, () => {
+      pose([0, 40, 10], [64, 32, 8], "no pitch from the body");
+      view.vrbaseknown = true;
+      view.vrbaseangles.set([15, -60, 5]);
+      view.vrbaseorigin.set([-32, 16, 4]);
+      pose([15, -60, 5], [-32, 16, 4], "VF_VRBASEORIENTATION");
+    });
+  } finally {
+    view.vrbaseknown = false;
+    view.vrbaseangles.fill(0);
+    view.vrbaseorigin.fill(0);
+    if (webxr.isXRActive()) fake.fire("sessionend");
     webxr.xrSetTestOverrides();
   }
 });
