@@ -7,18 +7,26 @@
 
 import type { ViewRecord } from "../../platform/ports/scene_port.ts";
 import type {
+  RefDef,
   RenderFog,
   RenderFrame,
 } from "../../platform/ports/render_port.ts";
 
 /**
- * A view record as the backend reads it before any view: the world drawn, no
- * target, gamma and contrast 1, the clock at 0 and no fog.
+ * A view record as the backend reads it before any view: an empty rectangle
+ * at scale 1, the world drawn, no target, gamma and contrast 1, the clock at
+ * 0 and no fog.
  */
 export function newViewRecord(): ViewRecord {
   const fogColor = new Float32Array(4);
   fogColor[3] = 1;
   return {
+    vrect: new Int32Array(4),
+    vrectScale: 1,
+    origin: new Float32Array(3),
+    angles: new Float32Array(3),
+    fovX: 0,
+    fovY: 0,
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,
@@ -68,10 +76,33 @@ export function viewRecordSignon(view: ViewRecord, frame: RenderFrame): void {
 }
 
 /**
+ * The refdef fields alone: also each frame of timerefresh, which turns the
+ * client's refdef between draws.
+ */
+export function viewRecordRefdef(view: ViewRecord, refdef: RefDef): void {
+  const r = refdef.vrect;
+  const vrect = view.vrect;
+  vrect[0] = r.x;
+  vrect[1] = r.y;
+  vrect[2] = r.width;
+  vrect[3] = r.height;
+  view.vrectScale = refdef.vrectScale;
+  const org = refdef.vieworg;
+  const ang = refdef.viewangles;
+  for (let i = 0; i < 3; i++) {
+    view.origin[i] = org[i];
+    view.angles[i] = ang[i];
+  }
+  view.fovX = refdef.fovX;
+  view.fovY = refdef.fovY;
+}
+
+/**
  * Fills the record for the view the client is about to draw (renderView),
  * before the view before it is presented, which reads it too.
  */
 export function viewRecordFill(view: ViewRecord, frame: RenderFrame): void {
+  viewRecordRefdef(view, frame.refdef);
   view.drawworld = frame.drawworld;
   view.viewsdrawn = frame.viewsdrawn;
   const target = frame.viewtarget;

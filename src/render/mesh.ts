@@ -33,11 +33,11 @@ import {
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
-  rRefdef,
   vpn,
   vright,
   vup,
 } from "./frontend/refdef.ts";
+import { threeTables } from "./scene_tables.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
 import { type AliasPoseTemplate, rMesh } from "./mesh_handles.ts";
@@ -318,7 +318,7 @@ export function rGunFovScale(): number {
     return 1;
   }
 
-  const fovscale = Math.tan(rRefdef.fovY * (Math.PI / 360)) * (4 / 3);
+  const fovscale = Math.tan(threeTables.view.fovY * (Math.PI / 360)) * (4 / 3);
   if (fovscale <= 1) {
     return 1;
   }

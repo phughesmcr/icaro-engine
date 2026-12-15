@@ -23,7 +23,8 @@ import {
   QSS_IMAGE_EXTENSIONS,
 } from "../../fs/image.ts";
 import { conDPrintf } from "../../console/print.ts";
-import { rOrigin, rRefdef, vpn, vright, vup } from "../frontend/refdef.ts";
+import { rOrigin, vpn, vright, vup } from "../frontend/refdef.ts";
+import { threeTables } from "../scene_tables.ts";
 import { vidState } from "../../platform/vid_state.ts";
 import { rAddLast, srgbToLinear } from "./points.ts";
 
@@ -847,7 +848,7 @@ export function rShowScriptParticles(scene: THREE.Scene): void {
   }
   const height = vidState.renderer?.getDrawingBufferSize(_bufferSize).y ?? 0;
   pixelSize = height > 0 ?
-    2 * Math.tan(rRefdef.fovY * Math.PI / 360) / height :
+    2 * Math.tan(threeTables.view.fovY * Math.PI / 360) / height :
     0;
   const quads = quadsNeeded();
   if (batch !== null) fitBatch(batch, quads);

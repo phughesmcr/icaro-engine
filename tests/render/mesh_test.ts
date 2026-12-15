@@ -29,12 +29,12 @@ const { cl_gun_fovscale } = await import(
 const { cl } = await import("../../src/client/session.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 TR_BindClient();
 const {
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
-  rRefdef,
   vpn,
   vright,
   vup,
@@ -291,7 +291,7 @@ function fovYFor(fov) {
 Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
   const oldString = cl_gun_fovscale.string;
   const oldValue = cl_gun_fovscale.value;
-  const oldFovY = rRefdef.fovY;
+  const oldFovY = threeTables.view.fovY;
 
   try {
     if (cl_gun_fovscale.string !== "1") {
@@ -300,7 +300,7 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
       );
     }
 
-    rRefdef.fovY = fovYFor(120);
+    threeTables.view.fovY = fovYFor(120);
     cl_gun_fovscale.value = 0;
     assertNear(rGunFovScale(), 1, 1e-6, "cvar 0 leaves the gun unscaled");
 
@@ -321,22 +321,22 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
     );
 
     cl_gun_fovscale.value = 1;
-    rRefdef.fovY = fovYFor(90);
+    threeTables.view.fovY = fovYFor(90);
     assertNear(rGunFovScale(), 1, 1e-6, "fov 90");
 
-    rRefdef.fovY = fovYFor(75);
+    threeTables.view.fovY = fovYFor(75);
     assertNear(rGunFovScale(), 1, 1e-6, "fov below 90");
   } finally {
     cl_gun_fovscale.string = oldString;
     cl_gun_fovscale.value = oldValue;
-    rRefdef.fovY = oldFovY;
+    threeTables.view.fovY = oldFovY;
   }
 });
 
 // The draw takes scale, blend and the gun from the instance row, not the
 // entity: the front-end has already applied r_lerpmodels and cl.viewent.
 Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
-  const oldFovY = rRefdef.fovY;
+  const oldFovY = threeTables.view.fovY;
   const oldValue = cl_gun_fovscale.value;
   try {
     const paliashdr = buildHeader();
@@ -357,7 +357,7 @@ Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
     assertNear(mesh.scale.z, 2, 1e-6, "row scale z");
     assertNear(mesh.material.lerpBlend, 0.25, 1e-6, "row blend");
 
-    rRefdef.fovY = fovYFor(120);
+    threeTables.view.fovY = fovYFor(120);
     cl_gun_fovscale.value = 1;
     aliasTable.flags[row] |= INSTANCE_GUN;
     aliasTable.scale[row] = 1;
@@ -372,7 +372,7 @@ Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
     assertNear(mesh.scale.x, 1, 1e-6, "gun x unscaled");
     assertNear(mesh.scale.z, rGunFovScale(), 1e-6, "gun z by fovscale");
   } finally {
-    rRefdef.fovY = oldFovY;
+    threeTables.view.fovY = oldFovY;
     cl_gun_fovscale.value = oldValue;
   }
 });

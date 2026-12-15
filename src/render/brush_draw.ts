@@ -31,7 +31,6 @@ import {
   rDlightSeesLeaf,
   rMarkLights,
 } from "./frontend/dynamic_light.ts";
-import { rRefdef } from "./frontend/refdef.ts";
 import { rCullBox } from "./frontend/view_frustum.ts";
 import {
   GLPoly,
@@ -598,10 +597,11 @@ function rDrawBrushSky(
   // the viewer turned into the model's axes, for the backface test (in world
   // units: the plane's distance is scaled instead)
   _brushSkyInverse.copy(rotation).invert();
+  const eye = threeTables.view.origin;
   _brushSkyVec.set(
-    rRefdef.vieworg[0] - origin[0],
-    rRefdef.vieworg[1] - origin[1],
-    rRefdef.vieworg[2] - origin[2],
+    eye[0] - origin[0],
+    eye[1] - origin[1],
+    eye[2] - origin[2],
   ).applyQuaternion(_brushSkyInverse);
 
   let chain: SkySurface | null = null;
