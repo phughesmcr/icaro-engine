@@ -25,7 +25,6 @@ import {
 } from "./definitions.ts";
 import { glCreateWorldMaterial, type WorldNodeMaterial } from "./materials.ts";
 import { entScaleDecode } from "../sim/limits.ts";
-import {} from "./frontend/dynamic_light.ts";
 import {
   GLPoly,
   type Model,
