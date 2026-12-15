@@ -14,18 +14,13 @@ import {
 } from "./shared/texture_filter.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import type { Entity } from "../sim/entity_types.ts";
-import type {
-  AliasHdr,
-  GLPoly,
-  MSurface,
-  Texture,
-} from "../sim/model/types.ts";
+import type { AliasHdr } from "../sim/model/types.ts";
+import type { BrushSkyFace } from "./brush_meshes.ts";
 import type { AliasMaterial } from "./materials.ts";
 import type { MD5Model } from "./frontend/md5_mesh.ts";
 import type { Node } from "three/webgpu";
 import { gl_max_size } from "./shared/cvars.ts";
 export {
-  BACKFACE_EPSILON,
   gl_flashblend,
   mod_lightgrid,
   r_dynamic,
@@ -33,7 +28,13 @@ export {
 } from "./frontend/refdef.ts";
 // Both halves of the renderer read these
 export { dLightStyleValue } from "./shared/tables.ts";
-export { gl_max_size, gl_overbright, r_fullbright } from "./shared/cvars.ts";
+export {
+  gl_fullbrights,
+  gl_max_size,
+  gl_overbright,
+  gl_overbright_models,
+  r_fullbright,
+} from "./shared/cvars.ts";
 
 // The front-end reads these (render/frontend/instances.ts); they live in
 // refdef.ts, which is core
@@ -50,6 +51,8 @@ export { gl_keeptjunctions } from "./frontend/refdef.ts";
 export { r_norefresh } from "./frontend/refdef.ts";
 // and these the world's lists (render/frontend/world_fill.ts)
 export { gl_texsort, r_litwater, r_mirroralpha } from "./frontend/refdef.ts";
+// and this the liquids' opacity (render/frontend/liquid_alpha.ts)
+export { r_wateralpha } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
@@ -105,8 +108,7 @@ export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
 /** brush_draw.ts rDrawBrushModel: a child mesh of a brush group whose texture animates. */
 export interface BrushAnimSurface {
   childIdx: number;
-  baseTex: Texture;
-  /** baseTex's WorldDesc material; -1 for none (brush_meshes.ts BrushModelGroup) */
+  /** its texture's row in the view's material table */
   material: number;
   lmTex: THREE.Texture | null;
 }
@@ -116,22 +118,22 @@ export interface BrushLiquid {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** The lightmap block of a lit liquid, else -1. */
   lmNum: number;
-  surfaces: MSurface[];
+  /** its texture's row in the view's material table */
+  material: number;
 }
 
-/** A cached sky geometry (sky_chain.ts emitSkyPolysQuake). */
+/** One layer's geometry of a sky surface. */
 interface SkyGeometryCache {
   geometry: THREE.BufferGeometry;
   vertexCount: number;
 }
 
 /**
- * What sky_chain.ts rDrawSkySurfaces reads of a sky surface, and what it caches
- * on it: a world surface (rBuildWorldSky, with its geometry made), or a brush
- * entity's face moved into world space.
+ * What sky_chain.ts rDrawSkySurfaces reads of a sky surface (a geometry a
+ * layer, none once disposed) and the meshes it caches on it: a world surface
+ * (rBuildWorldSky), or a brush entity's face moved into world space.
  */
 export interface SkySurface {
-  polys: GLPoly | null;
   _skyGeoCache?: SkyGeometryCache | null;
   _skyGeoCache2?: SkyGeometryCache | null;
   _skyMesh?: THREE.Mesh | null;
@@ -140,11 +142,11 @@ export interface SkySurface {
 
 /** brush_draw.ts rDrawBrushSky: a brush entity's sky faces. */
 export interface BrushSky {
-  /** The model's surfaces and first surface the faces were taken from. */
-  surfaces: MSurface[];
-  first: number;
-  faces: { source: MSurface; world: SkySurface }[];
-  /** The origin, quaternion and scale the world polys were last moved by. */
+  /** The model's faces (brush_meshes.ts), in its space. */
+  source: readonly BrushSkyFace[];
+  /** Each one moved into world space. */
+  faces: SkySurface[];
+  /** The origin, quaternion and scale the faces were last moved by. */
   pose: Float64Array;
 }
 
@@ -178,34 +180,6 @@ export const r_lightmap: CvarDesc = {
   string: "0",
   value: 0,
 };
-/** FitzQuake's gl_overbright_models (shared/cvars.ts has gl_overbright and the doc for both). */
-export const gl_overbright_models: CvarDesc = {
-  name: "gl_overbright_models",
-  string: "1",
-  value: 1,
-  archive: true,
-};
-/**
- * 0 lights the palette's fullbright colours (224 up) like any other, drops
- * external glow images and turns off the flames' full light. 1 by default and
- * archived, as in QuakeSpasm and Ironwail.
- *
- * @see QuakeSpasm Quake/gl_rmain.c gl_fullbrights
- */
-export const gl_fullbrights: CvarDesc = {
-  name: "gl_fullbrights",
-  string: "1",
-  value: 1,
-  archive: true,
-};
-export const r_wateralpha: CvarDesc = {
-  name: "r_wateralpha",
-  string: "1",
-  value: 1,
-  archive: true,
-  flags: URL_SAFE,
-};
-
 /**
  * gl_clear defaults to 1 as in QuakeSpasm and Ironwail (gl_rmain.c), not
  * GLQuake's 0, which leaves the previous frame in pixels the view doesn't

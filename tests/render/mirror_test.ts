@@ -9,6 +9,9 @@ import { rState } from "../../src/render/render_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mirrorchain = await import("../../src/render/mirror_chain.ts");
+const { isMirrorTexture } = await import(
+  "../../src/render/frontend/world_materials.ts"
+);
 const glquake = await import("../../src/render/definitions.ts");
 const gl_rmirror = await import("../../src/render/mirror.ts");
 const { rSceneSizeWorld, threeTables } = await import(
@@ -389,16 +392,15 @@ Deno.test("r_mirroralpha below 1 lists the mirror's surfaces on its plane", () =
 
 Deno.test("mirror texture is recognised by name, independent of mirrortexturenum", () => {
   assertEqual(
-    gl_mirrorchain.rIsMirrorTexture({ name: "window02_1" }),
+    isMirrorTexture({ name: "window02_1" }),
     true,
     "window02_1",
   );
   assertEqual(
-    gl_mirrorchain.rIsMirrorTexture({ name: "window02_2" }),
+    isMirrorTexture({ name: "window02_2" }),
     false,
     "other window",
   );
-  assertEqual(gl_mirrorchain.rIsMirrorTexture(null), false, "null");
 });
 
 // Golden Rule #4: after the first frame, the pass reuses its scratch objects.

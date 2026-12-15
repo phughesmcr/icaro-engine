@@ -13,6 +13,9 @@ import {
 } from "../../platform/ports/scene_port.ts";
 import { MAX_DLIGHTS, MAX_VISEDICTS } from "../../sim/limits.ts";
 
+/** An .mdl's normals: the backend decodes its poses with them. */
+export { rAvertexNormals } from "../../sim/model/normals.ts";
+
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */
 export const dLightStyleValue = new Int32Array(256);
 
@@ -34,9 +37,15 @@ export function newInstanceTable(rows: number): InstanceTable {
     origin: new Float32Array(rows * 3),
     angles: new Float32Array(rows * 3),
     scale: new Float32Array(rows),
+    alpha: new Uint8Array(rows),
+    frame: new Int32Array(rows),
     pose1: new Int32Array(rows),
     pose2: new Int32Array(rows),
     blend: new Float64Array(rows),
+    shadedots: new Int32Array(rows).fill(-1),
+    shade: new Float64Array(rows * 3),
+    shadeVector: new Float32Array(rows * 3),
+    shadowSpot: new Float32Array(rows * 3),
     right: new Float32Array(rows * 3),
     up: new Float32Array(rows * 3),
     extents: new Float32Array(rows * 4),
@@ -75,6 +84,7 @@ export function newViewRecord(): ViewRecord {
     right: new Float32Array(3),
     up: new Float32Array(3),
     inLiquid: false,
+    litWater: false,
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,
@@ -110,3 +120,6 @@ export const scenePolyList: ScenePolyList = {
   runCount: 0,
   serial: 0,
 };
+
+/** A face this near the viewer's plane is on neither side (glquake.h). */
+export const BACKFACE_EPSILON = 0.01;

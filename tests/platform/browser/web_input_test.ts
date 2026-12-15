@@ -1286,6 +1286,39 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   });
 });
 
+// iOS and Android send a mousedown before a tap's click. Reaching the body, it
+// closed the menu, and Back's Escape then opened it again.
+Deno.test("touch: pressing a button of the page is not a mouse press in the game", () => {
+  const oldDest = keyState.keyDest;
+  try {
+    withFakeDom((dom) => {
+      touch.touchInit(document.body);
+      unbindAll();
+      keyState.keyDest = keyCodes.key_game;
+      bind(keyCodes.K_MOUSE1, "+ta");
+      // the fake elements don't bubble, so hand the event on as a browser would
+      const press = (el) => {
+        let stopped = false;
+        const down = makeEvent({ button: 0 });
+        down.stopPropagation = () => stopped = true;
+        el.fire("mousedown", down);
+        if (!stopped) dom.body.fire("mousedown", down);
+        dom.window.fire("mouseup", makeEvent({ button: 0 }));
+        return run().join(",");
+      };
+
+      assertEqual(press(makeElement()), "+ta,-ta", "elsewhere on the page");
+      for (const id of ["touch-back", "touch-keyboard", "touch-portrait"]) {
+        assertEqual(press(byId(id)), "", id);
+      }
+
+      unbindAll();
+    });
+  } finally {
+    keyState.keyDest = oldDest;
+  }
+});
+
 // wake_lock_test.ts covers pending grants and visibility
 Deno.test("Touch_Enable holds the wake lock and Touch_Disable releases it", async () => {
   const requests = [];

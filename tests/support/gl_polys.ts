@@ -1,13 +1,21 @@
-// Origin: WinQuake/gl_rsurf.c; Ironwail Quake/r_brush.c
-// DrawGLPoly and DrawGLWaterPoly (gl_rsurf.c); the lmStyles attributes are
-// Ironwail's GL_FillSurfaceLightmap (r_brush.c).
-//
-// Split out of world_surfaces.ts: BufferGeometry from GLPoly vertices.
+// What the renderer built from GLPoly polygons before the WorldDesc's rows:
+// DrawGLPoly's triangle list, merged groups, a liquid's warp polygons and a
+// sky's fan. The render tests check the descriptor's geometry against them.
 
 import * as THREE from "three";
-import { GLPoly, type MSurface, VERTEXSIZE } from "../sim/model/types.ts";
-import type { Vec3Read } from "../sim/mathlib.ts";
-import { rFillLightStyles, rFillPolyArrays } from "./frontend/world_desc.ts";
+import {
+  type GLPoly,
+  type MSurface,
+  VERTEXSIZE,
+} from "../../src/sim/model/types.ts";
+import type { Vec3Read } from "../../src/sim/mathlib.ts";
+import {
+  rFillLightStyles,
+  rFillPolyArrays,
+  rFillWarpArrays,
+  rWarpVertexCount,
+} from "../../src/render/frontend/world_desc.ts";
+import { rLightStylesAttribute } from "../../src/render/lightmap.ts";
 
 // drawGLPoly
 //
@@ -160,25 +168,43 @@ export function _mergeGLPolys(
   return geometry;
 }
 
-// drawGLWaterPoly
-//
-// Warp the vertex coordinates. GLQuake recomputes the moved vertices on the
-// CPU every frame. The port builds the world once, so this returns the same
-// static geometry as drawGLPoly, and rBuildWorldMeshes gives it a material
-// that does the warp in its vertex shader. The lightmap UVs ride
-// along, which covers DrawGLWaterPolyLightmap too.
-
-/** @see WinQuake/gl_rsurf.c DrawGLWaterPoly */
-export function drawGLWaterPoly(
-  p: GLPoly | null,
-  planeNormal: Vec3Read | null,
-): THREE.BufferGeometry | undefined {
-  return drawGLPoly(p, planeNormal);
+/** A liquid's warp polygons: position, the unwarped s/t and, lit, uv1. */
+export function waterSurfaceGeometry(
+  surf: MSurface,
+  lit: boolean,
+): THREE.BufferGeometry {
+  const count = rWarpVertexCount(surf);
+  const position = new Float32Array(count * 3);
+  const uv = new Float32Array(count * 2);
+  const lmUv = new Float32Array(count * 2);
+  rFillWarpArrays(surf, position, uv, lit ? lmUv : null);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  if (lit) {
+    const styles = new Uint8Array(count * 4);
+    rFillLightStyles(surf, styles, 0, count);
+    geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUv, 2));
+    geometry.setAttribute("lmStyles", rLightStylesAttribute(styles));
+  }
+  return geometry;
 }
 
-/** An lmStyles attribute: the bytes arrive in the shader over 255. */
-export function rLightStylesAttribute(
-  array: Uint8Array,
-): THREE.BufferAttribute {
-  return new THREE.BufferAttribute(array, 4, true);
+/** The positions EmitSkyPolys draws, each polygon a fan, as a triangle list. */
+export function skyPolyTriangles(surf: { polys: GLPoly | null }): number[] {
+  const out: number[] = [];
+  const vertex = (p: GLPoly, i: number) => {
+    const v = p.verts instanceof Float32Array ?
+      p.verts.subarray(i * VERTEXSIZE, i * VERTEXSIZE + 3) :
+      p.verts[i];
+    out.push(v[0], v[1], v[2]);
+  };
+  for (let p = surf.polys; p !== null; p = p.next) {
+    for (let i = 2; i < p.numverts; i++) {
+      vertex(p, 0);
+      vertex(p, i - 1);
+      vertex(p, i);
+    }
+  }
+  return out;
 }

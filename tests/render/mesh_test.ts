@@ -13,7 +13,7 @@ const { DrawCache, drawCaches } = await import(
 );
 // no player skin: the record isn't read
 const _noCache = new DrawCache();
-const { aliasRow, aliasTable, cacheOf, drawAlias } = await import(
+const { aliasRow, aliasTable, cacheOf, drawAlias, drawShadow } = await import(
   "../support/alias_row.ts"
 );
 const { INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
@@ -341,8 +341,6 @@ Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
       paliashdr,
       aliasTable,
       row,
-      null,
-      undefined,
     );
     assertNear(mesh.scale.x, 2, 1e-6, "row scale x");
     assertNear(mesh.scale.z, 2, 1e-6, "row scale z");
@@ -357,8 +355,6 @@ Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
       paliashdr,
       aliasTable,
       row,
-      null,
-      undefined,
     );
     assertNear(mesh.scale.x, 1, 1e-6, "gun x unscaled");
     assertNear(mesh.scale.z, rGunFovScale(), 1e-6, "gun z by fovscale");
@@ -380,11 +376,10 @@ Deno.test("glDrawAliasShadow blends the row's poses by its blend", () => {
     t.pose1[0] = pose1;
     t.pose2[0] = pose2;
     t.blend[0] = blend;
-    const shadow = gl_mesh.glDrawAliasShadow(
+    const shadow = drawShadow(
       entity,
       hdr,
       t,
-      0,
       [0, 0, -24],
       [0, 0, 0],
     );
@@ -419,8 +414,8 @@ Deno.test("the draw and its shadow keep each entity's meshes by its row's key", 
     t.pose2[0] = pose;
     t.blend[0] = 1;
     return {
-      mesh: gl_mesh.rDrawAliasModel(e, hdr, t, 0, null, undefined),
-      shadow: gl_mesh.glDrawAliasShadow(e, hdr, t, 0, [0, 0, -24], [0, 0, 0]),
+      mesh: gl_mesh.rDrawAliasModel(e, hdr, t, 0),
+      shadow: drawShadow(e, hdr, t, [0, 0, -24], [0, 0, 0]),
     };
   };
   const a = buildEntity();

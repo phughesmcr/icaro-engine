@@ -10,12 +10,15 @@ import {
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
   INSTANCE_GUN,
+  INSTANCE_HOLEY,
   INSTANCE_MIRROR_ONLY,
   INSTANCE_SHADOW,
   INSTANCE_SKELETAL,
   INSTANCE_SPRITE,
   INSTANCE_VIEWMODEL,
   type InstanceTable,
+  type SceneResources,
+  type SceneTables,
 } from "../../../src/platform/ports/scene_port.ts";
 import {
   instanceEntity,
@@ -27,7 +30,10 @@ import {
   instancesNewMap,
   spriteAxes,
 } from "../../../src/render/frontend/instances.ts";
-import { newInstanceTable } from "../../../src/render/shared/tables.ts";
+import {
+  newInstanceTable,
+  newViewRecord,
+} from "../../../src/render/shared/tables.ts";
 import {
   gl_flashblend,
   r_drawentities,
@@ -52,6 +58,7 @@ import {
 import {
   AliasHdr,
   MAliasFrameDesc,
+  MF_HOLEY,
   mod_alias,
   mod_brush,
   mod_ext_invalid,
@@ -69,6 +76,7 @@ import {
 } from "../../../src/sim/model/types.ts";
 import type { MSurface } from "../../../src/sim/model/types.ts";
 import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
+import { brushModelsLoad } from "../../../src/render/frontend/brush_models.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
 import { playerSkinsBind } from "../../../src/render/frontend/player_skin.ts";
 
@@ -197,6 +205,23 @@ Deno.test("the fill writes alias and brush rows in visedict order, then sprites"
     assertEqual(instanceEntity(1), b, "row 1");
     assertEqual(instanceEntity(2), a2, "row 2");
     assertEqual(instanceEntity(3), s, "the sprite last");
+  }));
+
+Deno.test("a row of every kind holds the entity's alpha byte and frame", () =>
+  withCvars([[r_drawentities, 1]], () => {
+    const t = newInstanceTable(3);
+    const list = [
+      ent(aliasModel()),
+      ent(brushModel(3, 4)),
+      ent(spriteModel(SPR_VP_PARALLEL)),
+    ];
+    list.forEach((e, i) => {
+      e.alpha = 253 + i;
+      e.frame = i;
+    });
+    instancesFillEntities(t, frame(list));
+    assertEquals([...t.alpha], [253, 254, 255]);
+    assertEquals([...t.frame], [0, 1, 2]);
   }));
 
 Deno.test("the fill skips viewmodel, exterior and invisible entities, and draws nothing without r_drawentities", () =>
@@ -363,6 +388,15 @@ Deno.test("r_lerpmove slides a monster's origin, but never the gun's", () =>
     },
   ));
 
+Deno.test("an MF_HOLEY model's rows have the holey flag", () =>
+  withCvars([[r_drawentities, 1]], () => {
+    const t = newInstanceTable(2);
+    const holey = ent(aliasModel());
+    holey.model!.flags |= MF_HOLEY;
+    instancesFillEntities(t, frame([holey, ent(aliasModel())]));
+    assertEquals([...t.flags], [INSTANCE_HOLEY, 0]);
+  }));
+
 Deno.test("the shadow flag follows r_shadows and MOD_NOSHADOW, and the gun casts none", () =>
   withCvars([[r_drawentities, 1], [r_shadows, 1], [r_drawviewmodel, 1]], () => {
     const t = newInstanceTable(4);
@@ -393,6 +427,10 @@ Deno.test("a brush row holds the model's surfaces and the entity's transform", (
     world.surfaces = [null, null, null] as unknown as MSurface[];
     world.numsurfaces = 3;
     worldDescBuild(world, [box]);
+    brushModelsLoad({
+      resources: {} as SceneResources, // loads nothing more
+      tables: { view: newViewRecord() } as unknown as SceneTables,
+    });
     // put in after, where the descriptor would have read more of them
     const water = { flags: SURF_DRAWTURB } as MSurface;
     for (let i = 0; i < 106; i++) box.surfaces.push(water);

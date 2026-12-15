@@ -34,6 +34,7 @@ function fakeResources(): {
     createAliasMesh: () => -1,
     disposeMesh: () => {},
     loadWorld: () => {},
+    loadBrushModel: () => {},
     clearWorld: () => {},
   };
   return { resources, rgba, paletted };

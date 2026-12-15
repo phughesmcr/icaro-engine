@@ -19,12 +19,7 @@ import { worldVisLoad } from "./frontend/world_vis.ts";
 import { rSceneSizeWorld } from "./scene_tables.ts";
 import { threeScene } from "./three_scene.ts";
 import { viewRecordClock } from "./frontend/view_record.ts";
-import {
-  type Model,
-  SURF_DRAWSKY,
-  SURF_DRAWTURB,
-  type Texture,
-} from "../sim/model/types.ts";
+import { type Model, SURF_DRAWSKY, SURF_DRAWTURB } from "../sim/model/types.ts";
 import { glCheckAnisotropy } from "./model_upload.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
@@ -40,9 +35,13 @@ import {
   glCreateSurfaceLightmap,
   rFillLightmapPlanes,
   rLightmapChangesLoad,
+  rLitWaterActive,
   rResetLightmapBlocks,
   rSetLightmapFormat,
 } from "./frontend/lightmap.ts";
+import { liquidAlphaLoad } from "./frontend/liquid_alpha.ts";
+import { textureAnimationTenths } from "./frontend/texture_anim.ts";
+import { brushModelsLoad } from "./frontend/brush_models.ts";
 import { r_stains, wipeStains } from "../fx/stain.ts";
 import {
   buildSurfaceDisplayList,
@@ -54,11 +53,7 @@ import {
   rUpdateWorldBatchVisibility,
   rUpdateWorldTextureAnimations,
 } from "./world_meshes.ts";
-import {
-  _getWaterMaterial,
-  rResetLiquidAlpha,
-  rUpdateWaterBatches,
-} from "./water.ts";
+import { _getWaterMaterial, rUpdateWaterBatches } from "./water.ts";
 import {
   alphaSkyMaterial,
   rDrawWorldSky,
@@ -210,7 +205,7 @@ export function rWarmupMeshes(
     worldmodel.textures === null || worldmodel.textures === undefined
   ) return _warmMeshes;
 
-  let water: Texture | null = null;
+  let water = -1;
   let hasSky = false;
   for (let i = 0; i < worldmodel.numtextures; i++) {
     const t = worldmodel.textures[i];
@@ -218,12 +213,12 @@ export function rWarmupMeshes(
       t === null || t === undefined || t.name === null || t.name === undefined
     ) continue;
     if (
-      water === null && t.name.charCodeAt(0) === 42 && t.glTexture >= 0
-    ) water = t; // '*'
+      water < 0 && t.name.charCodeAt(0) === 42 && t.glTexture >= 0
+    ) water = t.glTexture; // '*'
     if (t.name.substring(0, 3) === "sky") hasSky = true;
   }
 
-  if (water !== null) {
+  if (water >= 0) {
     if (_warmWaterGeometry === null) {
       _warmWaterGeometry = rWarmupGeometry(true);
     }
@@ -242,7 +237,7 @@ export function rWarmupMeshes(
         "position",
         new THREE.BufferAttribute(new Float32Array(9), 3),
       );
-      // as rWaterSurfaceGeometry's: BatchedMesh's shader needs it
+      // as rWorldWaterGeometry's: BatchedMesh's shader needs it
       geometry.setAttribute(
         "normal",
         new THREE.BufferAttribute(new Float32Array(9), 3),
@@ -280,10 +275,11 @@ export function rWarmupMeshes(
 
 /** @see WinQuake/gl_rsurf.c GL_BuildLightmaps */
 export function glBuildLightmaps(): void {
-  // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
-  rResetLiquidAlpha();
-
   const clRef = rBound.rWorld;
+  // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
+  liquidAlphaLoad(clRef?.worldmodel ?? null);
+  brushModelsLoad(null);
+
   if (clRef === null) return;
 
   threeScene.resources.clearWorld();
@@ -358,16 +354,21 @@ export function glBuildLightmaps(): void {
   if (worldmodel !== null && worldmodel !== undefined) {
     // the world's rows, then the external brush models' (an ammo box)
     const externals = worldDescExternals(clRef.modelPrecache ?? [], worldmodel);
-    const desc = worldDescBuild(worldmodel, externals);
-    // the load's clock, which no view has written: loadWorld picks the
-    // materials' first frames and the batches' textures at it
-    if (rBound.rFrame !== null) {
-      viewRecordClock(threeScene.tables.view, rBound.rFrame);
-    }
+    // the load's clock and r_litwater, which no view has written: loadWorld
+    // picks the batches' first textures and materials by them
+    const { view } = threeScene.tables;
+    if (rBound.rFrame !== null) viewRecordClock(view, rBound.rFrame);
+    view.litWater = rLitWaterActive(worldmodel);
+    const desc = worldDescBuild(
+      worldmodel,
+      externals,
+      textureAnimationTenths(view.time),
+    );
     threeScene.resources.loadWorld(desc);
     // loadWorld sized the changes for the pages: mark them from now on
     rLightmapChangesLoad(threeScene.tables.lightmaps);
     // the batches and brush models hold these surfaces' vertices now
     worldDescReleasePolys(desc);
+    brushModelsLoad(threeScene);
   }
 }

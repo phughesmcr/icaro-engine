@@ -135,3 +135,25 @@ it("only copies the colour shifts with gl_flashblend 0", () => {
   assertEquals([...view.vBlend], [1, 0, 0, 0.25]);
   assertEquals(dlightState.dlightFrameCount, 0, "rPushDlights's to set");
 });
+
+Deno.test("R_DlightCap clamps gl_dlightcap between 1 and MAX_DLIGHTS", () => {
+  const oldCap = gl_dlightcap.value;
+  try {
+    for (
+      const [val, expected] of [
+        [0, 1],
+        [-5, 1],
+        [1, 1],
+        [4, 4],
+        [10, 10],
+        [64, 64],
+        [500, 64],
+      ]
+    ) {
+      gl_dlightcap.value = val;
+      assertEquals(rDlightCap(), expected, "cap for " + val);
+    }
+  } finally {
+    gl_dlightcap.value = oldCap;
+  }
+});
