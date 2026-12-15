@@ -1247,6 +1247,21 @@ Deno.test("svRequestCsprogs: only the program the server spawned with is sent, a
 
     sv.csprogsData = null; // none, or too big to send
     assert(ask(0xdeadbeef, 10) === CSDOWNLOAD_REFUSE, "no program to send");
+
+    // each refusal is logged, as the client only says so on its own console
+    const original = console.log;
+    const lines = [];
+    console.log = (line) => lines.push(line);
+    try {
+      ask(0xdeadbeef, 10);
+    } finally {
+      console.log = original;
+    }
+    assert(
+      lines.join("|") ===
+        "Download refused: the client program asked for isn't this server's",
+      "log: " + lines.join("|"),
+    );
   } finally {
     [sv.csprogsData, sv.csprogsHash, sv.csprogsSize] = saved;
   }

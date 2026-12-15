@@ -188,6 +188,7 @@ export function netGetMessage(sock: NetSocket | null): NetReceived {
   if (ret === 0 && sock.driver) {
     if (netState.netTime - sock.lastMessageTime > net_messagetimeout.value) {
       sock.lost = true;
+      sock.lostReason = "timed out, nothing came for net_messagetimeout";
       netClose(sock);
       return -1;
     }

@@ -7,10 +7,12 @@
 // transports.
 
 import { sysPrintf } from "../../src/platform/sys.ts";
+import { joinLog } from "../../src/platform/join_log.ts";
 import {
   netMessage,
   type NetReceived,
   type QSocket,
+  WT_PROTOCOL_VERSION,
 } from "../../src/net/framing.ts";
 import {
   netChannelEnsureSequencer,
@@ -41,6 +43,31 @@ export type SocketAllocator = (pendingConnections: number) => QSocket | null;
 
 /** netFreeQSocket for a driver (game_server.ts injects it). */
 export type SocketFreer = (sock: QSocket) => void;
+
+/**
+ * The connection is dead: the next qGetMessage returns -1. reason is fixed
+ * text for svDropClient's log line; the first one given stays.
+ */
+export function connectionLost(conn: ServerConnection, reason: string): void {
+  conn.connected = false;
+  if (conn.sock !== null && conn.sock.lostReason === "") {
+    conn.sock.lostReason = reason;
+  }
+}
+
+/** Logs a refused first message: netChannelValidateClientHello's version. */
+export function joinLogBadHello(address: string, version: number): void {
+  if (version < 0) {
+    joinLog("Join refused", address, "the first message isn't a handshake");
+  } else {
+    joinLog(
+      "Join refused",
+      address,
+      "wrong protocol version",
+      "client " + version + ", server " + WT_PROTOCOL_VERSION,
+    );
+  }
+}
 
 /** A session's limit slots, from ServerAccept.reserve. */
 export interface SessionReservation {
@@ -89,24 +116,26 @@ export class ServerAccept<C extends ServerConnection> {
 
   /**
    * Take a handshake slot and one of ip's session slots, or log why not and
-   * return null.
+   * return null. The log line has no address: a refused WebSocket's appears
+   * nowhere else in the log.
    */
-  reserve(ip: string, address: string): SessionReservation | null {
+  reserve(ip: string): SessionReservation | null {
     if (this.handshakes.total() >= this.maxHandshaking) {
-      sysPrintf(
-        "Rejecting %s: %d sessions already handshaking\n",
-        address,
-        this.handshakes.total(),
+      joinLog(
+        "Join refused",
+        "",
+        "too many connections still handshaking",
+        this.handshakes.total() + " open",
       );
       return null;
     }
     const session = this.sessions.reserve(ip);
     if (session === null) {
-      sysPrintf(
-        "Rejecting %s: %d sessions already open from %s\n",
-        address,
-        this.sessions.countFor(ip),
-        ip,
+      joinLog(
+        "Join refused",
+        "",
+        "too many connections from one address",
+        this.sessions.countFor(ip) + " open",
       );
       return null;
     }
@@ -142,7 +171,11 @@ export class ServerAccept<C extends ServerConnection> {
       conn.pendingAcceptTimer = null;
       const idx = this.pending.indexOf(sock);
       if (idx === -1 || sock.driverdata !== conn) return;
-      sysPrintf("Connection %s was never accepted, closing\n", conn.address);
+      joinLog(
+        "Join dropped",
+        conn.address,
+        "the server never took the connection",
+      );
       this.pending.splice(idx, 1);
       sock.driverdata = null;
       conn.sock = null;
@@ -159,7 +192,11 @@ export class ServerAccept<C extends ServerConnection> {
       const conn = this.conn(sock);
       if (conn === null || !conn.connected) {
         // Died before the server took it: free the socket here
-        sysPrintf("Skipped disconnected socket in pending queue\n");
+        joinLog(
+          "Join dropped",
+          sock.address,
+          "closed before the server took the connection",
+        );
         sock.driverdata = null;
         if (conn !== null) {
           conn.sock = null;
@@ -211,7 +248,7 @@ export class ServerAccept<C extends ServerConnection> {
           next.payload.length,
           conn.address,
         );
-        conn.connected = false;
+        connectionLost(conn, "oversized message");
         seq.clear();
         return -1;
       }

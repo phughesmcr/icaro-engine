@@ -6,6 +6,7 @@
 // no C counterpart.
 
 import { sysPrintf } from "../../src/platform/sys.ts";
+import { joinLog } from "../../src/platform/join_log.ts";
 import {
   Lobby_ParseRtcJoin,
   Lobby_WantsRtcRooms,
@@ -323,17 +324,20 @@ export async function handleLobbyRequest(
       if (RTC_ROOM_CODE_PATTERN.test(rtcCode)) {
         // serveLobbySocket hands these to rtcLobby; this is the
         // WebTransport lobby, which can't keep the socket open
-        sysPrintf(
-          "JOIN %s from %s: browser-hosted room, not over WebTransport\n",
-          rtcCode,
+        const refusal = rtcLobby.refuseJoin(rtcCode, ip, Date.now());
+        joinLog(
+          "Join refused",
           address,
+          "browser-hosted room, asked for over WebTransport",
+          rtcCode + ": " + refusal,
         );
-        return errorReply(rtcLobby.refuseJoin(rtcCode, ip, Date.now()));
+        return errorReply(refusal);
       }
       let room = ROOM_ID_PATTERN.test(roomId) ?
         RoomManager_GetRoom(roomId) :
         null;
       let errorMsg = "Room not found. The game may have ended.";
+      let expired = "";
 
       // A valid room id link to an expired room re-creates it, under
       // the same limits as LOBBY_CREATE. A JOIN carries no Turnstile
@@ -348,11 +352,7 @@ export async function handleLobbyRequest(
         room === null && ROOM_ID_PATTERN.test(roomId) &&
         turnstileConfig !== null
       ) {
-        sysPrintf(
-          "JOIN %s from %s: not re-creating an expired room without Turnstile\n",
-          roomId,
-          address,
-        );
+        expired = " (expired; not created again with Turnstile on)";
       } else if (room === null && ROOM_ID_PATTERN.test(roomId)) {
         const denied = checkCreateAllowed(ip);
         if (denied !== null) {
@@ -382,21 +382,20 @@ export async function handleLobbyRequest(
       }
 
       if (room === null) {
-        sysPrintf(
-          "JOIN %s from %s failed: %s\n",
-          JSON.stringify(roomId.slice(0, 16)),
+        joinLog(
+          "Join refused",
           address,
-          errorMsg,
+          "no room to join",
+          roomId.slice(0, 16) + ": " + errorMsg + expired,
         );
         return errorReply(errorMsg);
       }
       if (room.playerCount >= room.maxPlayers) {
-        sysPrintf(
-          "JOIN %s from %s rejected: full (%d/%d)\n",
-          roomId,
+        joinLog(
+          "Join refused",
           address,
-          room.playerCount,
-          room.maxPlayers,
+          "room is full",
+          roomId + ": " + room.playerCount + "/" + room.maxPlayers,
         );
         return errorReply(
           "Room is full (" + room.playerCount + "/" + room.maxPlayers +
@@ -430,11 +429,12 @@ export function reserveLobbySession(
 ): (() => void) | null {
   const release = lobbySessions.reserve(ip);
   if (release === null) {
-    sysPrintf(
-      "Rejecting lobby connection from %s: too many sessions (%d total, %d from this IP)\n",
+    joinLog(
+      "Join refused",
       address,
-      lobbySessions.total(),
-      lobbySessions.countFor(ip),
+      "too many lobby connections",
+      lobbySessions.total() + " total, " + lobbySessions.countFor(ip) +
+        " from this IP",
     );
   }
   return release;

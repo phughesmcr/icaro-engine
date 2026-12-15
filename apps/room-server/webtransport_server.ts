@@ -2,6 +2,7 @@
 // Handles incoming client connections via WebTransport/HTTP3
 
 import { sysPrintf } from "../../src/platform/sys.ts";
+import { joinLog, joinLogConnection } from "../../src/platform/join_log.ts";
 import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,
@@ -27,6 +28,8 @@ import {
   type PendingPacket,
 } from "../../src/net/channel.ts";
 import {
+  connectionLost,
+  joinLogBadHello,
   ServerAccept,
   type SocketAllocator,
   type SocketFreer,
@@ -310,7 +313,7 @@ async function _acceptConnections(
 
         const remoteAddr = conn.remoteAddr;
         const address = remoteAddr.hostname + ":" + remoteAddr.port;
-        sysPrintf("Connection from " + address + "\n");
+        joinLogConnection("Connection from", address);
 
         _handleIncomingSession(
           // @ts-ignore - unstable API
@@ -325,7 +328,13 @@ async function _acceptConnections(
         );
       } catch (error) {
         if (quicEndpoints === endpoints) {
-          sysPrintf("Accept error: " + (error as Error).message + "\n");
+          // Among them a client that turned down the server's certificate
+          joinLog(
+            "Join refused",
+            "",
+            "QUIC connection failed",
+            (error as Error).message,
+          );
           // Delay before retrying to prevent 100% CPU spin if accept() fails repeatedly
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
@@ -333,8 +342,11 @@ async function _acceptConnections(
     }
   } catch (error) {
     if (quicEndpoints === endpoints) {
-      sysPrintf(
-        "Listener error: " + (error as Error).message + "\n",
+      joinLog(
+        "Join refused",
+        "",
+        "the WebTransport listener stopped",
+        (error as Error).message,
       );
     }
   }
@@ -343,13 +355,17 @@ async function _acceptConnections(
 interface Deadline {
   promise: Promise<never>;
   cancel(): void;
+  /** True once promise has rejected, rather than been cancelled. */
+  expired(): boolean;
 }
 
 function _deadline(ms: number, message: string): Deadline {
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let expired = false;
   const promise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       timer = null;
+      expired = true;
       reject(new Error(message));
     }, ms);
   });
@@ -362,6 +378,7 @@ function _deadline(ms: number, message: string): Deadline {
         timer = null;
       }
     },
+    expired: () => expired,
   };
 }
 
@@ -381,7 +398,7 @@ async function _handleIncomingSession(
   ip: string,
   abortRaw: () => void,
 ): Promise<void> {
-  const slot = accept.reserve(ip, address);
+  const slot = accept.reserve(ip);
   if (slot === null) {
     abortRaw();
     return;
@@ -420,11 +437,16 @@ async function _handleIncomingSession(
       () => slot.release(),
     );
   } catch (error) {
-    sysPrintf(
-      "Session error for %s: %s\n",
-      address,
-      (error as Error).message,
-    );
+    if (deadline.expired()) {
+      joinLog("Join refused", address, "no handshake before the timeout");
+    } else {
+      joinLog(
+        "Join dropped",
+        address,
+        "the handshake failed",
+        (error as Error).message,
+      );
+    }
     if (wt !== null) {
       try {
         wt.close();
@@ -520,6 +542,7 @@ async function _handleWebTransportSession(
   }
 
   if (!stream) {
+    joinLog("Join dropped", address, "closed before the handshake");
     _closeConnection(conn);
     return;
   }
@@ -534,7 +557,11 @@ async function _handleWebTransportSession(
   );
   const hello = netChannelValidateClientHello(helloBytes);
   if (!hello.ok) {
-    sysPrintf("Rejecting %s: %s\n", address, hello.logReason);
+    if (helloBytes === null) {
+      joinLog("Join dropped", address, "closed before the handshake");
+    } else {
+      joinLogBadHello(address, hello.version);
+    }
     _rejectConnection(conn, hello.rejectReason);
     return;
   }
@@ -542,12 +569,13 @@ async function _handleWebTransportSession(
   // Unreliable channel via WebTransport datagrams
   const datagrams = wt.datagrams;
   if (!datagrams) {
-    sysPrintf("Client %s has no datagram support, closing\n", address);
+    joinLog("Join refused", address, "no WebTransport datagrams");
     _rejectConnection(conn, "WebTransport datagrams unavailable");
     return;
   }
 
   if (conn.dead) {
+    joinLog("Join dropped", address, "closed before the handshake");
     _closeConnection(conn);
     return;
   }
@@ -557,7 +585,7 @@ async function _handleWebTransportSession(
   // there are free client slots (NET-1).
   const sock = accept.newSocket();
   if (!sock) {
-    sysPrintf("No free client slots for %s\n", address);
+    joinLog("Join refused", address, "server is full");
     _rejectConnection(conn, "Server is full");
     return;
   }
@@ -654,6 +682,9 @@ function _startBackgroundReaders(
           conn.address,
           String(error),
         );
+        if (String(error).includes("oversized reliable frame")) {
+          connectionLost(conn, "oversized message");
+        }
       }
     }
     if (conn.connected) {
@@ -661,7 +692,7 @@ function _startBackgroundReaders(
         sysPrintf("Client %s closed its stream\n", conn.address);
       }
       // A finished reader means the peer is gone (NET-2).
-      conn.connected = false;
+      connectionLost(conn, "the connection closed");
     }
     conn.reliableReaderEnded = true;
     try {
@@ -690,7 +721,7 @@ function _startBackgroundReaders(
         const { value, done } = result;
         if (done) {
           // The datagram stream only ends with the session.
-          conn.connected = false;
+          connectionLost(conn, "the connection closed");
           break;
         }
         if (value === undefined || value.length === 0) {
@@ -727,7 +758,7 @@ function _startBackgroundReaders(
           conn.address,
           String(error),
         );
-        conn.connected = false;
+        connectionLost(conn, "the connection closed");
       }
     }
     // Release the reader lock when done
@@ -876,7 +907,7 @@ function _handleConnectionDeath(sock: QSocket, conn: ClientConnection): void {
     return;
   }
 
-  conn.connected = false;
+  connectionLost(conn, "the connection closed");
   conn.dead = true;
   conn.reliableWriteQueue.length = 0;
   conn.unreliableQueuedPacket = null;
@@ -899,6 +930,11 @@ function _handleConnectionDeath(sock: QSocket, conn: ClientConnection): void {
   const pendingIdx = accept.pending.indexOf(sock);
   if (pendingIdx !== -1) {
     // Socket never made it to a client slot - clean up directly
+    joinLog(
+      "Join dropped",
+      conn.address,
+      "closed before the server took the connection",
+    );
     accept.pending.splice(pendingIdx, 1);
     _clearPendingAcceptTimer(conn);
     sock.driverdata = null;
@@ -996,7 +1032,7 @@ function _finishClose(conn: ClientConnection): void {
   const release = conn.releaseSession;
   conn.releaseSession = null;
   if (release !== null) release();
-  sysPrintf("Connection closed: " + conn.address + "\n");
+  joinLogConnection("Connection closed:", conn.address);
 }
 
 /**
@@ -1074,7 +1110,7 @@ function _pumpReliableWrites(conn: ClientConnection): void {
             (err as Error).message,
           );
         }
-        conn.connected = false;
+        connectionLost(conn, "sending to it failed");
         conn.dead = true;
         break;
       }
@@ -1201,7 +1237,7 @@ export function WT_QSendMessage(
       pendingReliable,
       conn.address,
     );
-    conn.connected = false;
+    connectionLost(conn, "it stopped reading");
     return -1;
   }
 

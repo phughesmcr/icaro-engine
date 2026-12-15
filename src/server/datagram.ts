@@ -180,7 +180,7 @@ export function svSendClientMessages() {
 
     // check for an overflowed message
     if (client.message.overflowed) {
-      svDropClient(client, true);
+      svDropClient(client, true, "its reliable message overflowed");
       client.message.overflowed = false;
       continue;
     }

@@ -337,7 +337,7 @@ export function svKickF(
       svClientPrintf(target!, "%s", "Kicked by " + who + "\n");
     }
 
-    svDropClient(target!, false);
+    svDropClient(target!, false, "kicked");
   }
 }
 

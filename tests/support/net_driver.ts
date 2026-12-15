@@ -47,6 +47,21 @@ export async function captureOutput(fn) {
 }
 
 /**
+ * The lines fn logs about joins ("Join refused", "Join dropped") with the room
+ * server's quiet log filter on, as game_server.ts sets it.
+ */
+export async function captureJoinLog(fn) {
+  const previous = globalThis.__ICARO_QUIET_LOGS;
+  globalThis.__ICARO_QUIET_LOGS = true;
+  try {
+    const { output } = await captureOutput(fn);
+    return output.split("\n").filter((line) => line.startsWith("Join "));
+  } finally {
+    globalThis.__ICARO_QUIET_LOGS = previous;
+  }
+}
+
+/**
  * Installs `sockets` free sockets, `maxclients` free client slots, a fresh
  * `netMessage` and a listening driver in slot 1. Returns the function that
  * puts the previous state back; call it after shutting the driver down.

@@ -358,11 +358,10 @@ export function sysPageURL(roomId?: string | null): string {
     (query.length > 0 ? "?" + query : "");
 }
 
+// Connections and refused joins don't come this way: join_log.ts
 const _quietLogAllowPatterns: readonly RegExp[] = [
   /^Game module: /,
   /^Warning: no game module /,
-  /^Connection from /,
-  /^Connection closed:/,
   /^Client .*(connected|removed)\b/,
   /^Spawning server for map:/,
   /^SpawnServer:/,
