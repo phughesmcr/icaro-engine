@@ -65,7 +65,8 @@ function build(faces: MSurface[], changes: LightmapChanges): void {
       surfaces: faces,
     }],
   } as unknown as RenderWorld;
-  lm.rFillLightmapPlanes(world, false, changes);
+  lm.rFillLightmapPlanes(world, false);
+  lm.rLightmapChangesLoad(changes);
 }
 
 /** The byte of plane p at luxel (s, t) of the face, channel c. */

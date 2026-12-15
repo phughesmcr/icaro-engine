@@ -25,10 +25,9 @@ export function textureAnimation(
   entityFrame: number,
   tenths: number,
 ): Texture {
-  if (entityFrame != null && entityFrame !== 0) {
-    if (base.alternateAnims != null) {
-      base = base.alternateAnims;
-    }
+  if (entityFrame !== 0) {
+    const alternate = base.alternateAnims ?? null;
+    if (alternate !== null) base = alternate;
   }
 
   if (base.animTotal === 0) {
@@ -39,10 +38,11 @@ export function textureAnimation(
 
   let count = 0;
   while (base.animMin > reletive || base.animMax <= reletive) {
-    base = base.animNext!; // null is the broken cycle below
-    if (base == null) {
+    const next = base.animNext ?? null;
+    if (next === null) {
       sysError("R_TextureAnimation: broken cycle");
     }
+    base = next;
     if (++count > 100) {
       sysError("R_TextureAnimation: infinite cycle");
     }

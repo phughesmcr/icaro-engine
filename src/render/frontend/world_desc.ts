@@ -27,7 +27,14 @@ import {
   WORLD_SURF_WATER,
   type WorldDesc,
 } from "../../platform/ports/scene_port.ts";
-import { BLOCK_HEIGHT, BLOCK_WIDTH } from "./lightmap.ts";
+import {
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
+  lightmapPlanes,
+  lightmapShared,
+  lightmapState,
+  LM_DLIGHT,
+} from "./lightmap.ts";
 import { gl_keeptjunctions } from "./refdef.ts";
 
 /** A writable array of numbers: a typed array, or a three.js attribute's. */
@@ -465,7 +472,28 @@ export function worldDescBuild(
     numMaterials: materials.length,
     material,
     materialTexture,
+    ...worldDescPlanes(),
   };
+}
+
+const _noPlane = new Uint8Array(0);
+
+/**
+ * The lightmap pages rFillLightmapPlanes filled: the planes themselves, not
+ * copies, since the front-end keeps writing them.
+ */
+function worldDescPlanes(): {
+  numPages: number;
+  stylePlanes: Uint8Array[];
+  dlightPlane: Uint8Array;
+} {
+  const numPages = lightmapState.count;
+  const stylePlanes: Uint8Array[] = [];
+  for (let p = 0; numPages > 0 && p < lightmapPlanes; p++) {
+    stylePlanes.push(lightmapShared[p]!); // rFillLightmapPlanes made them
+  }
+  const dlightPlane = numPages > 0 ? lightmapShared[LM_DLIGHT]! : _noPlane;
+  return { numPages, stylePlanes, dlightPlane };
 }
 
 // surfacePlaneNormal scratch (read before the next call)

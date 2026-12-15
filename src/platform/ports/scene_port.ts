@@ -258,6 +258,17 @@ export interface WorldDesc {
   readonly numMaterials: number;
   readonly material: Int32Array;
   readonly materialTexture: Int32Array;
+  /** The lightmap pages (lmPage's range): BLOCK_WIDTH x BLOCK_HEIGHT each. */
+  readonly numPages: number;
+  /**
+   * The map's 1 to 3 light style planes: 256 x 256 x 4 bytes per page, page
+   * after page; none without pages. The front-end owns and keeps writing
+   * these and dlightPlane (dynamic lights, stains), and marks what changed in
+   * Scene.tables.lightmaps: the backend keeps them and uploads from them.
+   */
+  readonly stylePlanes: readonly Uint8Array[];
+  /** The dynamic lights' plane, laid out as a style plane; empty without pages. */
+  readonly dlightPlane: Uint8Array;
 }
 
 /**
@@ -301,8 +312,8 @@ export interface SceneResources {
   loadWorld(world: WorldDesc): void;
   /**
    * Frees what the last map built for its world: the world batches, the
-   * liquids and sky, and the brush entities' meshes. Before the next map's
-   * lightmaps.
+   * liquids and sky, the brush entities' meshes and the lightmap pages'
+   * textures. Before the next map's lightmaps.
    */
   clearWorld(): void;
 }
