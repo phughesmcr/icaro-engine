@@ -24,6 +24,7 @@ import {
   svc_signonnum,
 } from "../../../src/games/shared/protocol.ts";
 import { localClient, setLocalClient } from "../../../src/host/local_player.ts";
+import { svConnectClient } from "../../../src/server/signon.ts";
 import { svExecuteUserCommand } from "../../../src/server/player.ts";
 import {
   svChangelevelF,
@@ -79,6 +80,38 @@ Deno.test("reconnect signs the local client on again, its player as it was", () 
     before.join(),
     "the player",
   );
+});
+
+Deno.test("reconnect leaves a dead player dead", () => {
+  const client = local.client;
+  const v = client.edict.v;
+  const alive = [v.health, v.deadflag, v.solid, v.movetype];
+  [v.health, v.deadflag, v.solid, v.movetype] = [-12, 2, 0, 6];
+  svReconnect();
+  local.signon();
+  assertEqual(
+    [v.health, v.deadflag, v.solid, v.movetype].join(),
+    "-12,2,0,6",
+    "the player",
+  );
+  [v.health, v.deadflag, v.solid, v.movetype] = alive;
+});
+
+Deno.test("a client that connects again after a reconnect isn't rejoining", () => {
+  const client = local.client;
+  const page = { ...localClient(), intermission: 1 };
+  setLocalClient(page);
+  try {
+    svReconnect(); // and the game ends before its spawn
+    page.intermission = 0;
+    svConnectClient(0);
+    assert(client.rejoining === false, "rejoining");
+    assertEqual(client.rejoinIntermission, 0, "in an intermission");
+    local.signon();
+    assert(client.edict.v.health > 0, "not put in the level");
+  } finally {
+    setLocalClient(null);
+  }
 });
 
 Deno.test("reconnect waits for a begin that is still to come", () => {
