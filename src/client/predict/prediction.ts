@@ -208,7 +208,6 @@ export class PlayerState {
   declare watertype: number;
   declare onladder: boolean;
   declare entangles: Float32Array;
-  declare oldorigin: Float32Array;
   declare nqvalid: boolean;
   declare movedir: Float32Array;
   declare teleporttime: number;
@@ -229,8 +228,7 @@ export class PlayerState {
     this.watertype = CONTENTS_EMPTY;
     this.onladder = false;
     this.entangles = new Float32Array(3); // ent->v.angles
-    this.oldorigin = new Float32Array(3); // ent->v.oldorigin
-    this.nqvalid = false; // entangles and oldorigin are a NQ step's
+    this.nqvalid = false; // entangles are a NQ step's
     this.movedir = new Float32Array(3);
     this.teleporttime = 0; // seconds of ent->v.teleport_time left
     this.punchangle = new Float32Array(3);
@@ -249,7 +247,6 @@ export class PlayerState {
     this.watertype = other.watertype;
     this.onladder = other.onladder;
     vectorCopy(other.entangles, this.entangles);
-    vectorCopy(other.oldorigin, this.oldorigin);
     this.nqvalid = other.nqvalid;
     vectorCopy(other.movedir, this.movedir);
     this.teleporttime = other.teleporttime;
@@ -269,7 +266,6 @@ export class PlayerState {
     this.watertype = CONTENTS_EMPTY;
     this.onladder = false;
     this.entangles.fill(0);
-    this.oldorigin.fill(0);
     this.nqvalid = false;
     this.movedir.fill(0);
     this.teleporttime = 0;
@@ -1693,7 +1689,6 @@ function clPredictUsercmdStep(
   pmove.watertype = from.watertype;
   pmove.onladder = from.onladder;
   vectorCopy(from.entangles, pmove.entangles);
-  vectorCopy(from.oldorigin, pmove.oldorigin);
   pmove.nqvalid = from.nqvalid;
   vectorCopy(from.movedir, pmove.movedir);
   pmove.teleporttime = from.teleporttime;
@@ -1737,7 +1732,6 @@ function clPredictUsercmdStep(
     to.watertype = pmove.watertype;
     to.onladder = pmove.onladder;
     vectorCopy(pmove.entangles, to.entangles);
-    vectorCopy(pmove.oldorigin, to.oldorigin);
     to.nqvalid = pmove.nqvalid;
     vectorCopy(pmove.movedir, to.movedir);
     vectorCopy(pmove.punchangle, to.punchangle);
