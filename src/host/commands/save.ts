@@ -8,7 +8,7 @@ import { progsDeps } from "../../vm/progs.ts";
 import { nomonsters } from "../../vm/edict.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
-import { NUM_SPAWN_PARMS } from "../../server/state.ts";
+import { NUM_SPAWN_PARMS } from "../../sim/limits.ts";
 import { clientHostState } from "../client_port.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import { comGameDirArgs } from "../../console/args.ts";

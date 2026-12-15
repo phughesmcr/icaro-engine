@@ -176,6 +176,20 @@ server (`svInit`, dropping the clients), which the Worker needs and the page
 doesn't. So PR 12a moves those server halves to `server/`, where the Worker and
 the room server call them.
 
+As built (12a): the halves are in `server/host.ts` (`svHostInit`,
+`svAllocClients`, `svShutdownServer`), and `host/` reaches them through
+`host/server_port.ts`'s `hostServerState.server`, which `wireServerCalls`
+fills and which is null in a realm that runs no server code. It carries the
+server's command registrar too. `nameArg`, `rateArg` and `colorArg`, which
+both realms' commands read, are `console/player_args.ts`. A page without
+`wireServerCalls` would not register the server's cvars and commands (`svInit`,
+`initCommands`): the PR that drops it there has to.
+The `view*` commands' server half is
+`server/commands/viewthing.ts` (`svViewthingFrame`).
+
+As built (13): the folder row is in `tools/layer_graph.js`'s `ABOVE`. It holds
+static imports only, so `host/` still names the server's types.
+
 ## Tick paths
 
 One function steps a server, `serverFrame` (`src/server/server_frame.ts`), for
@@ -425,7 +439,8 @@ halves inside one function, and `server/` may not import `host/`:
   name is still registered once. Still open after PR 11: the page half of `load`
   (`hostLoadgameF`) calls `autoloading` and `invalidateSave`, which act on the
   page's own `sv`, idle when the server is in the Worker. They need a route to the running server; until then a save the page rejects stays the Worker's `lastsave`. The server half of the `view*`
-  commands, `hostViewthingFrame`, keeps its `host` prefix.
+  commands, `hostViewthingFrame`, keeps its `host` prefix (12a moved it to
+  `server/commands/viewthing.ts` as `svViewthingFrame`).
 - **4c, mechanical.** The registrar splits and the server's files move. The
   dump of commands is compared before and after, per realm: the same names and
   flags, and today's relative order within each registrar. The two registrars

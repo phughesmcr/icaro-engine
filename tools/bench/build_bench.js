@@ -1,7 +1,8 @@
 // Headless benchmark of the client's map build: glBuildLightmaps (lightmap
 // blocks, surface display lists, .lit lightmaps, and rBuildWorldMeshes into
 // the shim's BatchedMesh stub). Also hashes the produced buffers (lightmap
-// texels, per-batch vertex arrays) so a change can be checked byte for byte.
+// texels, the world's and the liquids' per-batch vertex arrays) so a change
+// can be checked byte for byte.
 //
 //   deno run --allow-read tools/bench/build_bench.js [-runs N] [-maps a,b] [-base rerelease]
 //       [-hipnotic | -rogue | -game <dir>] [-json] [-nohash]
@@ -73,9 +74,12 @@ function hashBuild() {
   for (const t of gl_lightmap.lightmapTextures) h = hashArray(h, t.image.data);
   let verts = 0;
   let batches = 0;
+  // the world's batches, then the liquids' (rBuildWaterBatches)
+  const groups = ["quake_world", "quake_water"].map((name) =>
+    rState.scene.children.find((c) => c.name === name)
+  );
   for (
-    const b of rState.scene.children.find((c) => c.name === "quake_world")
-      .children
+    const b of groups.flatMap((g) => g !== undefined ? g.children : [])
   ) {
     batches++;
     h = hashBytes(h, enc.encode(b.name));

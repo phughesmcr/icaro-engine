@@ -45,7 +45,7 @@ import {
   svLoadSave,
   svSavegameF,
 } from "../server/commands/save.ts";
-import { hostViewthingFrame } from "../host/commands/model_viewer.ts";
+import { svViewthingFrame } from "../server/commands/viewthing.ts";
 import { hostState } from "../host/host_state.ts";
 import { serverCmdInstall } from "../server/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
@@ -118,6 +118,16 @@ import {
   hostShutdown,
 } from "../host/startup.ts";
 import { hostError, hostShutdownServer } from "../host/abort.ts";
+import { hostServerState } from "../host/server_port.ts";
+import {
+  svAllocClients,
+  svHostInit,
+  svShutdownServer,
+} from "../server/host.ts";
+import {
+  svAddGameCommands,
+  svInitCommands,
+} from "../server/commands/register.ts";
 import { bspExternalInstall } from "../sim/model/bsp_external.ts";
 import { wireWorldCalls } from "./world.ts";
 
@@ -184,6 +194,14 @@ export function wireServerCalls(): void {
     },
   });
   hostCmdInstall({ hostShutdown, hostShutdownServer });
+  hostServerState.server = {
+    init: svHostInit,
+    allocClients: svAllocClients,
+    initCommands: svInitCommands,
+    addGameCommands: svAddGameCommands,
+    active: svActive,
+    shutdown: svShutdownServer,
+  };
   hostServerCmdsInstall({
     active: svActive,
     status: svStatusF,
@@ -209,7 +227,7 @@ export function wireServerCalls(): void {
     invalidateSave: svInvalidateSave,
     savegame: svSavegameF,
     load: svLoadSave,
-    viewthing: hostViewthingFrame,
+    viewthing: svViewthingFrame,
   });
   playerInstall({ svDropClient, localClient });
   serverFrameInstall({ localClient, checkAutosave: hostCheckAutosave });

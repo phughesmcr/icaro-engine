@@ -122,7 +122,7 @@ export type SWPageMessage =
    */
   | { readonly t: "tell"; readonly text: string }
   /**
-   * hostViewthingFrame on the server: step or set the viewthing's frame.
+   * svViewthingFrame on the server: step or set the viewthing's frame.
    * numframes is by model index, from the models the page has
    */
   | {

@@ -267,8 +267,12 @@ A skipped surface (sky, liquid, no polygon, no texture) keeps its row with a
 polygons of the surfaces the batches hold; a brush entity that draws the world
 model builds them again. Fourth part: a liquid's row holds its warp
 polygons' vertices (normals 0) and `WORLD_SURF_TILED` marks an unlit one; the
-water batches read them. `material`, the brush models, the pages, the planes
-and the sky vertices come in the rest of 3c.
+water batches read them. Fifth part: a world sky's row holds its polygons as
+a triangle list in the sky pass's winding (positions only), from which the
+backend builds both sky layers' geometry at `loadWorld`. Liquids and sky keep
+their polygons: the turb pass and a brush entity drawing the world still read
+them. A brush model's sky and liquid rows have no vertices. `material`, the
+brush models, the pages and the planes come in the rest of 3c.
 
 ### Tables written each view
 

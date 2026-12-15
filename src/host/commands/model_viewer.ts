@@ -1,11 +1,9 @@
 // Origin: WinQuake/host_cmd.c
 // Both realms. The viewthing commands (the server's half is
-// hostViewthingFrame), and vibrate.
+// server/commands/viewthing.ts), and vibrate.
 
 import { conPrintf } from "../../console/print.ts";
-import { prEdictNum, prGetString } from "../../vm/progs.ts";
 import { cmdArgv } from "../../console/cmd.ts";
-import { sv } from "../../server/state.ts";
 import { clientHostState } from "../client_port.ts";
 import { localServerLink } from "../local_server.ts";
 import { hostServerCmds } from "./deps.ts";
@@ -13,52 +11,7 @@ import { mod_alias, type Model } from "../../sim/model/types.ts";
 import { modExtradata, modForName } from "../../sim/model/load.ts";
 
 /**
- * The view* commands step a "viewthing" entity through a model's frames, for
- * modders inspecting a model. They read both the local server's edicts and the
- * client's model_precache, so like C they only work in a local game.
- * @see WinQuake/host_cmd.c FindViewthing
- */
-function findViewthing() {
-  for (let i = 0; i < sv.numEdicts; i++) {
-    const e = prEdictNum(i);
-    if (prGetString(e.v.classname) === "viewthing") {
-      return e;
-    }
-  }
-
-  conPrintf("No viewthing on map\n");
-  return null;
-}
-
-/**
- * The server's half of the view* commands: steps the viewthing's frame by
- * value, or sets it to value, held to its model's frames (numframes, by model
- * index, from the models the page has: viewmodel swaps them there). Null with
- * no viewthing on the map.
- * @see WinQuake/host_cmd.c Host_Viewframe_f, Host_Viewnext_f, Host_Viewprev_f
- */
-export function hostViewthingFrame(
-  step: boolean,
-  value: number,
-  numframes: readonly number[],
-): { modelindex: number; frame: number } | null {
-  const e = findViewthing();
-  if (e === null) return null;
-
-  const modelindex = Math.trunc(e.v.modelindex);
-  const count = numframes[modelindex] ?? 0;
-  let f = step ? e.v.frame + value : value;
-  if (step && value < 0) {
-    if (f < 0) f = 0;
-  } else if (count > 0 && f >= count) {
-    f = count - 1;
-  }
-  e.v.frame = f;
-  return { modelindex, frame: f };
-}
-
-/**
- * Runs hostViewthingFrame where the server is, then done with the viewthing
+ * Runs svViewthingFrame where the server is, then done with the viewthing
  * and the client's model for it.
  */
 function viewthing(

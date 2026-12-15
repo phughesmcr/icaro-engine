@@ -69,7 +69,7 @@ import { sv, svs } from "../../../src/server/state.ts";
 import { hostState } from "../../../src/host/host_state.ts";
 import { debugBoxesPack } from "../../../src/host/debug_boxes.ts";
 import { svDebugServerView } from "../../../src/server/server_init.ts";
-import { hostViewthingFrame } from "../../../src/host/commands/model_viewer.ts";
+import { svViewthingFrame } from "../../../src/server/commands/viewthing.ts";
 import { svSetSpawnNotice } from "../../../src/server/spawn.ts";
 import {
   createMsgPortDriver,
@@ -584,7 +584,7 @@ function onControl(data: unknown): void {
         return;
       }
       case "viewthing": {
-        const thing = hostViewthingFrame(
+        const thing = svViewthingFrame(
           message.step,
           message.value,
           message.numframes,
