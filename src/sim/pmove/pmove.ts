@@ -1873,7 +1873,8 @@ function checkWaterJump() {
  * the origin as it was, and a player that moves drifted a fraction into a
  * wall's corner, then walks into the wall, stays stopped there. pmove's own
  * arm snaps a step that starts still and stuck (stillAndStuck), which frees
- * it; Quakespasm-Spiked snaps every step, which loses a step's motion under
+ * it, keeping a blocked step's snap only if the walk is free from there, and
+ * rounding the height up (snapUp); Quakespasm-Spiked snaps every step, which loses a step's motion under
  * 1/16 unit on an axis (a slight heading, a slow walk), and snapping every
  * still step left a player flush against a wall they had stood by, to stick
  * walking along it. Its further axial and step-up tries are not ported.
@@ -1891,21 +1892,11 @@ export function pmWireCoord(f: number): number {
 }
 
 /**
- * Whether a step that starts still is stuck where it stands: in a solid (the
- * wire rounded it into a plat's floor), or blocked, so that a trace one unit
- * along the command's level wish direction gets nowhere (a wall's corner the
- * player has drifted a fraction into). Icaro's own test for nudgePosition's
- * snap: snapping every still step left a player who had stood by a wall
- * flush against it and the floor, and they stuck walking along it.
+ * Whether a walk along the command's level wish direction is blocked where the
+ * player stands: a trace of one unit from the origin gets nowhere. False with
+ * no move asked for.
  */
-function stillAndStuck(): boolean {
-  const v = pmove.velocity;
-  if (v[0] !== 0 || v[1] !== 0 || v[2] !== 0) {
-    return false;
-  }
-  if (!testPlayerPosition(pmove.origin)) {
-    return true;
-  }
+function wishBlocked(): boolean {
   const fmove = pmove.cmd.forwardmove;
   const smove = pmove.cmd.sidemove;
   if (fmove === 0 && smove === 0) {
@@ -1925,13 +1916,45 @@ function stillAndStuck(): boolean {
   return tracePlayerMove(pmove.origin, end).fraction === 0;
 }
 
+const STUCK_NONE = 0;
+const STUCK_SOLID = 1; // in a solid: the wire rounded it into a plat's floor
+const STUCK_BLOCKED = 2; // clear, but its walk is blocked (wishBlocked)
+
+/**
+ * How a step that starts still is stuck where it stands, for nudgePosition's
+ * snap. Icaro's own test: snapping every still step set a player who had
+ * stood by a wall flush against it and the floor, and they stuck walking
+ * along it.
+ */
+function stillAndStuck(): number {
+  const v = pmove.velocity;
+  if (v[0] !== 0 || v[1] !== 0 || v[2] !== 0) {
+    return STUCK_NONE;
+  }
+  if (!testPlayerPosition(pmove.origin)) {
+    return STUCK_SOLID;
+  }
+  return wishBlocked() ? STUCK_BLOCKED : STUCK_NONE;
+}
+
+/**
+ * f rounded up to the 1/8 unit: the snap's height, so that it never sets the
+ * player flush on a floor it was above (a flush contact stops a walk at a
+ * floor's seam)
+ */
+function snapUp(f: number): number {
+  return Math.ceil(f * 8) / 8;
+}
+
 function nudgePosition(snap: boolean) {
   const base = _pmNudgeBase;
   vectorCopy(pmove.origin, base);
 
   const nudged = _pmNudged;
   for (let i = 0; i < 3; i++) {
-    nudged[i] = snap ? pmWireCoord(base[i]) : base[i];
+    nudged[i] = snap ?
+      (i === 2 ? snapUp(base[i]) : pmWireCoord(base[i])) :
+      base[i];
   }
 
   const sign = _pmNudgeSign;
@@ -2645,8 +2668,13 @@ function runPlayerMove(): void {
     return;
   }
 
-  // a step that starts still and stuck moves from the wire's origin
-  nudgePosition(stillAndStuck());
+  // a step that starts still and stuck moves from the wire's origin, or a
+  // blocked one does if that frees it: a walk into a plain wall isn't snapped
+  const stuck = stillAndStuck();
+  nudgePosition(stuck !== STUCK_NONE);
+  if (stuck === STUCK_BLOCKED && wishBlocked()) {
+    vectorCopy(_pmNudgeBase, pmove.origin);
+  }
 
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);

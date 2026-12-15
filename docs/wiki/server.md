@@ -128,6 +128,9 @@ without prediction; it predicts since #941.
 - pmove's walk moves a step that starts still and stuck (in a solid, or
   blocked a unit along the command's direction) from the origin rounded to the
   wire's 1/8 unit, as Quakespasm-Spiked's `PM_NudgePosition` does every step.
+  A blocked step keeps the rounding only if the walk is free from there, so a
+  player held into a plain wall isn't moved, and the height is rounded up,
+  never onto a floor.
   QW's own rounding is overwritten before it is used. Without the rounding, a
   player that moves left 0.001 inside a wall corner's extent, walking into
   the wall, stopped there for good, as on `lq_e1m2` by door 12, while the
