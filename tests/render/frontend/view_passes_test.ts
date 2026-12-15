@@ -370,14 +370,12 @@ it("notes the sky of the view alone, from outside a solid leaf", () => {
   assertEquals(skyroomPass.visible, false);
 
   surfaces[2].flags |= SURF_DRAWSKY;
-  main.contents = CONTENTS_SOLID; // its PVS is drawn all the same
+  // an eye in the wall, whose leaf's PVS has the view's leaf
+  state.rViewLeaf = asLeaf({ ...main, contents: CONTENTS_SOLID });
   brushSky = () => true;
-  try {
-    draw();
-    assertEquals(skyroomPass.visible, false, "from a solid leaf");
-  } finally {
-    main.contents = CONTENTS_WATER;
-  }
+  const [, view] = [...draw(), ...draw()];
+  assertEquals(view.sky, [2], "the sky is drawn");
+  assertEquals(skyroomPass.visible, false, "from a solid leaf");
 });
 
 it("notes a brush entity's sky, the view's alone", () => {

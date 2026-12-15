@@ -885,6 +885,38 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   }
 });
 
+Deno.test("R_DrawWorld shows the batches once for each change of the marks", () => {
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  try {
+    cl.worldmodel = waterBatchWorld(2, () =>
+      SURF_DRAWTURB | mod_types.SURF_DRAWTILED).worldmodel;
+    cl.modelPrecache.fill(null);
+    gl_rsurf.glBuildLightmaps();
+    const { surfaceVisible } = gl_scene_tables.threeTables.world;
+    const [water] = gl_water.rWaterBatchMeshes();
+
+    for (const shown of [0, 1]) {
+      surfaceVisible.fill(shown);
+      gl_scene_tables.threeTables.world.visibleChanged = true;
+      gl_rsurf.rDrawWorld();
+      assertEqual(water.visible, shown === 1, `marks of ${shown}`);
+      assertEqual(
+        gl_scene_tables.threeTables.world.visibleChanged,
+        false,
+        "shown",
+      );
+    }
+    surfaceVisible.fill(0); // no change said
+    gl_rsurf.rDrawWorld();
+    assertEqual(water.visible, true, "the batches are left alone");
+  } finally {
+    gl_rsurf.glBuildLightmaps();
+    cl.worldmodel = oldWorldmodel;
+    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
+  }
+});
+
 // The world's walk sorts front to back from modelorg, the view's eye
 Deno.test("the world's fill walks from the view record's origin", async () => {
   const { modelorg } = await import(
