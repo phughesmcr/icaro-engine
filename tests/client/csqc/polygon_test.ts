@@ -45,9 +45,11 @@ import {
 import {
   scenePolyClear,
   scenePolyList,
+} from "../../../src/render/frontend/scene_poly.ts";
+import {
   SPR_BLEND,
   SPR_TWOSIDED,
-} from "../../../src/render/frontend/scene_poly.ts";
+} from "../../../src/platform/ports/scene_port.ts";
 
 await import("../../../src/render/world_surfaces.ts");
 const { drawBeginFrame, drawGetUIScale } = await import(

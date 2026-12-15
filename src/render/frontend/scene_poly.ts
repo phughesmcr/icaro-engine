@@ -11,39 +11,19 @@
  * @module
  */
 import type { D2DImage } from "../../platform/ports/render_port.ts";
+import {
+  SCENE_POLY_MAX_RUNS,
+  SCENE_POLY_RUN_INTS,
+  type ScenePolyList,
+  SPR_BLEND,
+  SPR_COUNT,
+  SPR_PAGE,
+  SPR_START,
+  SPR_TWOSIDED,
+} from "../../platform/ports/scene_port.ts";
 
 /** The most vertices a frame holds (a triangle takes three) */
 export const SCENE_POLY_MAX_VERTS = 16384;
-
-/** The most runs a frame holds */
-export const SCENE_POLY_MAX_RUNS = 64;
-
-/** Int32s a run takes in ScenePolyList.runs */
-export const SCENE_POLY_RUN_INTS = 5;
-/** The picture's page (D2DTexture.id), or -1 for a flat colour */
-export const SPR_PAGE = 0;
-/** A D2D_BLEND_* mode */
-export const SPR_BLEND = 1;
-/** 1 draws both faces */
-export const SPR_TWOSIDED = 2;
-/** The first vertex, and how many */
-export const SPR_START = 3;
-export const SPR_COUNT = 4;
-
-/** What the renderer reads; the arrays are filled up to verts and runCount */
-export interface ScenePolyList {
-  /** x, y, z of a vertex, in world units */
-  readonly pos: Float32Array;
-  /** u, v of a vertex, in 0..1 of its page */
-  readonly uv: Float32Array;
-  /** r, g, b, a of a vertex, bytes */
-  readonly color: Uint8Array;
-  readonly runs: Int32Array;
-  verts: number;
-  runCount: number;
-  /** Raised each time the list changes */
-  serial: number;
-}
 
 /** The frame's list. Read by the renderer; written only by this module. */
 export const scenePolyList: ScenePolyList = {

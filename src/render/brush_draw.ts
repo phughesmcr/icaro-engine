@@ -286,7 +286,6 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
     cache.brushGroupFrame = e.frame;
     cache.brushAnimSurfaces = animSurfaces;
     cache.brushLiquids = liquids;
-    brushGroup._quakeOwner = e;
     _allBrushEntityGroups.add(brushGroup);
   }
 
@@ -549,7 +548,6 @@ export function rRemoveBrushEntityGroups(): void {
 // are shared (_brushMaterialCache)
 function rDisposeBrushGroup(group: QuakeObject3D<THREE.Group>): void {
   _allBrushEntityGroups.delete(group);
-  group._quakeOwner = null;
   if (group.parent) group.parent.remove(group);
   for (const child of group.children as THREE.Mesh[]) { // brush meshes
     // an inline submodel's are its entities' to share (brush_meshes.ts)

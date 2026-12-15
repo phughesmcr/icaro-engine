@@ -141,8 +141,8 @@ export interface MaterialFrames {
  * (render/frontend/view_record.ts) fills from the client's frame before each
  * view and the backend only reads. Stage 6 PR 5, first part: the client's
  * per-view scalars, the clock and the fog; second part: the refdef and the
- * fov; third part: the skyroom and the mirror. `vBlend` comes with the
- * coronas: their screen blend still writes the client's array.
+ * fov; third part: the skyroom and the mirror; seventh part: the blend and
+ * the wireframe.
  */
 export interface ViewRecord {
   /** The view's rectangle in virtual 2D coordinates: x, y, width, height. */
@@ -194,6 +194,14 @@ export interface ViewRecord {
   readonly vrbaseangles: Float32Array; // 3
   readonly vrbaseorigin: Float32Array; // 3
   vrbaseknown: boolean;
+  /**
+   * v_blend: the client's colour shifts, with the blend of the gl_flashblend
+   * lights around the eye (AddLightBlend); r, g, b, a. The view's own in its
+   * skyroom pass too.
+   */
+  readonly vBlend: Float32Array; // 4
+  /** r_showtris: 0 off, 1 through walls, 2 visible lines only. */
+  showTris: 0 | 1 | 2;
   gamma: number; // the gamma cvar
   contrast: number; // the contrast cvar
   /** The server forces the underwater look (the screen warp). */
@@ -205,6 +213,60 @@ export interface ViewRecord {
   fogDensity: number; // 0 = off
   readonly fogColor: Float32Array; // 4: r, g, b, 1
   skyfog: number;
+}
+
+/** gl_flashblend's dynamic lights, one entry a light (MAX_DLIGHTS at most). */
+export interface CoronaList {
+  readonly origin: Float32Array; // 3 per entry
+  readonly radius: Float32Array;
+  readonly color: Float32Array; // sRGB, 3 per entry
+  count: number;
+}
+
+/**
+ * Debug line segments, drawn over the view with no depth test. The arrays
+ * grow only when a debug view asks for more.
+ */
+export interface LineList {
+  readonly position: Float32Array; // 6 per segment
+  /** RGBA bytes a segment, red in the low one (Ironwail's debug colours). */
+  readonly color: Uint32Array;
+  count: number;
+  /** Grows both arrays to hold n segments, keeping the first `count`. */
+  reserve(n: number): void;
+}
+
+/** The most runs a frame's scene polygons hold */
+export const SCENE_POLY_MAX_RUNS = 64;
+
+/** Int32s a run takes in ScenePolyList.runs */
+export const SCENE_POLY_RUN_INTS = 5;
+/** The picture's page (D2DTexture.id), or -1 for a flat colour */
+export const SPR_PAGE = 0;
+/** A D2D_BLEND_* mode */
+export const SPR_BLEND = 1;
+/** 1 draws both faces */
+export const SPR_TWOSIDED = 2;
+/** The first vertex, and how many */
+export const SPR_START = 3;
+export const SPR_COUNT = 4;
+
+/**
+ * The scene's polygons, triangles in runs that share a picture, blend and
+ * culling. The arrays are filled up to verts and runCount.
+ */
+export interface ScenePolyList {
+  /** x, y, z of a vertex, in world units */
+  readonly pos: Float32Array;
+  /** u, v of a vertex, in 0..1 of its page */
+  readonly uv: Float32Array;
+  /** r, g, b, a of a vertex, bytes */
+  readonly color: Uint8Array;
+  readonly runs: Int32Array;
+  verts: number;
+  runCount: number;
+  /** Raised each time the list changes */
+  serial: number;
 }
 
 export interface SceneTables {
@@ -219,6 +281,12 @@ export interface SceneTables {
   readonly materials: MaterialFrames;
   /** The light styles' values, 256 (256 is normal); set once a view. */
   readonly styles: Int32Array;
+  /** gl_flashblend's, filled by the front-end (render/frontend/coronas.ts). */
+  readonly coronas: CoronaList;
+  /** Core's one list (render/frontend/scene_poly.ts), which the CSQC builtins fill. */
+  readonly polys: ScenePolyList;
+  /** r_showbboxes' boxes (render/frontend/debug_view.ts); empty while it is off. */
+  readonly lines: LineList;
 }
 
 // A texture handle is a non-negative integer; -1 is none. The backend never

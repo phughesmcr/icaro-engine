@@ -12,7 +12,7 @@ const { rBound } = await import("../../src/render/bound.ts");
 const glquake = await import("../../src/render/definitions.ts");
 await import("../../src/render/scene_passes.ts");
 const mod_types = await import("../../src/sim/model/types.ts");
-const gl_rlight = await import("../../src/render/dynamic_light.ts");
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 const gl_rlight_fe = await import(
   "../../src/render/frontend/dynamic_light.ts"
 );
@@ -24,7 +24,7 @@ const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
 const { brushEntityFill } = await import(
   "../../src/render/frontend/brush_entity.ts"
 );
-const { TR_BindClient, clFrame, clWorld } = await import(
+const { TR_BindClient, TR_RenderDlights, clFrame, clWorld } = await import(
   "../support/render_bind.ts"
 );
 const { TL_PlaneData } = await import("../support/lightmap_sample.ts");
@@ -88,7 +88,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     const oldCount = rState.rFrameCount;
     rState.rFrameCount = 70;
     gl_rlight_fe.dlightState.dlightFrameCount = 0;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     rState.rFrameCount = oldCount;
     assertEqual(
       gl_rlight_fe.dlightState.dlightFrameCount,
@@ -96,40 +96,55 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
       "coronas stamp the dynamic-light frame",
     );
 
-    assertNear(clFrame.vBlend[0], 1, 1e-6, "inside-light red blend");
-    assertNear(clFrame.vBlend[1], 0.5, 1e-6, "inside-light green blend");
-    assertNear(clFrame.vBlend[2], 0, 1e-6, "inside-light blue blend");
-    assertNear(clFrame.vBlend[3], 0.03, 1e-6, "inside-light alpha blend");
+    assertNear(threeTables.view.vBlend[0], 1, 1e-6, "inside-light red blend");
+    assertNear(
+      threeTables.view.vBlend[1],
+      0.5,
+      1e-6,
+      "inside-light green blend",
+    );
+    assertNear(threeTables.view.vBlend[2], 0, 1e-6, "inside-light blue blend");
+    assertNear(
+      threeTables.view.vBlend[3],
+      0.03,
+      1e-6,
+      "inside-light alpha blend",
+    );
     assertEqual(scene.children.length, 0, "no corona around the view");
 
     clFrame.vBlend.fill(0);
     light.origin.set([50, 0, 0]);
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(scene.children.length, 1, "pooled light attached once");
     const pointLight = scene.children[0];
 
     clFrame.vBlend.fill(0);
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(scene.children.length, 1, "pooled light not duplicated");
     assertEqual(scene.children[0], pointLight, "pooled light reused");
 
     clFrame.vBlend.fill(0);
     light.origin.set([0, 0, 0]);
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(scene.children.length, 0, "view entered: corona removed");
 
     clFrame.vBlend.fill(0);
     light.origin.set([35, 0, 0]);
-    gl_rlight.rRenderDlights(clFrame, scene);
-    assertNear(clFrame.vBlend[3], 0, 1e-6, "radius boundary has no blend");
+    TR_RenderDlights(scene);
+    assertNear(
+      threeTables.view.vBlend[3],
+      0,
+      1e-6,
+      "radius boundary has no blend",
+    );
 
     light.die = 9;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(scene.children.length, 0, "expired pooled light detached");
   } finally {
     clDlights[clDlights.length - 1].die = 0;
     clDlights[clDlights.length - 1].radius = 0;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     clFrame.vBlend.set(oldBlend);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;

@@ -24,7 +24,7 @@ const { rScaleDivisor, r_scale, vidDynResFrame, vid_dynres } = await import(
 const softemu = await import("../../src/render/software_emulation.ts");
 const pp = await import("../../src/render/post_process.ts");
 const { rBBoxColor, rShowTrisMode } = await import(
-  "../../src/render/debug_view.ts"
+  "../../src/render/frontend/debug_view.ts"
 );
 const { rGammaCorrect, rPostprocessOwnsBlend, rPostprocessWanted } =
   await import(
@@ -40,7 +40,9 @@ await import(
   "../../src/server/physics.ts"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
-const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_FillView, clFrame } = await import(
+  "../support/render_bind.ts"
+);
 // The drivers this file loads, as a root's compose installs them
 const { vidDriverInstall } = await import("../../src/platform/vid_state.ts");
 const { videoDriver } = await import("../../src/platform/browser/video.ts");
@@ -342,6 +344,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     softemu.r_softemu.value = 3;
     assertEqual(rPostprocessOwnsBlend(), true, "on: the pass blends");
     vBlend.set([1, 0.5, 0, 0.25]);
+    TR_FillView();
     gl_polyblend.value = 1;
     pp.rPostprocessBeginView(r, true, 64, 48);
     pp.rPostprocessEndView(r);

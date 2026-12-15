@@ -40,6 +40,8 @@ export function newViewRecord(): ViewRecord {
     vrbaseangles: new Float32Array(3),
     vrbaseorigin: new Float32Array(3),
     vrbaseknown: false,
+    vBlend: new Float32Array(4),
+    showTris: 0,
     gamma: 1,
     contrast: 1,
     forceunderwater: false,

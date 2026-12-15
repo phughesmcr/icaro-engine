@@ -7,6 +7,7 @@
 
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import type {
+  DebugServerView,
   RenderFrame,
   RenderWorld,
 } from "../../platform/ports/render_port.ts";
@@ -16,6 +17,8 @@ import { modPointInLeaf } from "../../sim/model/load.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { fxStep } from "../../fx/particles.ts";
 import type { BrushFillState } from "./brush_entity.ts";
+import { coronasFill } from "./coronas.ts";
+import { debugViewFill } from "./debug_view.ts";
 import { rPushDlights } from "./dynamic_light.ts";
 import {
   instancesAddMirrorBody,
@@ -110,12 +113,14 @@ function drawSkyRoom(
  * tables.view must be filled (viewRecordFill) and the view leaf found
  * (viewBegin) first. A refused view is still passed on: the backend then
  * only presents the view before it and draws the 2D under this one.
+ * `debugServer` is the local server r_showbboxes draws the boxes of.
  */
 export function viewPassesDraw(
   scene: Scene,
   state: PassesState,
   frame: RenderFrame,
   world: RenderWorld | null,
+  debugServer: DebugServerView | null = null,
 ): void {
   const view = scene.tables.view;
   view.skyMask = false;
@@ -131,6 +136,15 @@ export function viewPassesDraw(
   state.cBrushPolys = 0;
   state.cAliasPolys = 0;
 
+  // before the skyroom: the first pass reads the view's blend
+  coronasFill(
+    scene.tables.coronas,
+    view,
+    frame,
+    state.rFrameCount,
+    rOrigin,
+  );
+
   skyroomPass.frame = -1;
   if (world !== null && drawsSkyRoom(scene, frame)) {
     drawSkyRoom(scene, state, frame, world);
@@ -139,6 +153,7 @@ export function viewPassesDraw(
 
   viewSetup(scene, state, frame);
   worldFill(scene, state, frame, world);
+  debugViewFill(scene, frame, debugServer);
 
   const { instances, particles } = scene.tables;
   const worldmodel = world?.worldmodel ?? null;

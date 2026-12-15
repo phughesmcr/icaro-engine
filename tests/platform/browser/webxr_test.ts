@@ -30,7 +30,7 @@ const { viewRecordRefdef } = await import(
 const THREE = await import("three");
 const { angleVectors } = await import("../../../src/sim/mathlib.ts");
 const glquake = await import("../../../src/render/definitions.ts");
-const { TR_BindClient, clFrame } = await import(
+const { TR_BindClient } = await import(
   "../../support/render_bind.ts"
 );
 TR_BindClient();
@@ -799,7 +799,7 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     renders.push({ scene, camera, blendVisible: three.meshes[1].visible });
   webxr.xrSetTestOverrides({ renderer: fake, THREE: three.THREE });
 
-  const savedBlend = Float32Array.from(clFrame.vBlend);
+  const savedBlend = Float32Array.from(threeTables.view.vBlend);
   const savedPolyblend = glquake.gl_polyblend.value;
   const camera = {};
 
@@ -807,8 +807,8 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     webxr.xrInit(new three.THREE.Group());
 
     // Outside a session nothing is drawn
-    clFrame.vBlend.set([1, 0, 0, 0.5]);
-    webxr.xrPolyBlend(clFrame.vBlend);
+    threeTables.view.vBlend.set([1, 0, 0, 0.5]);
+    webxr.xrPolyBlend(threeTables.view.vBlend);
     webxr.xrRenderHUD(camera);
     assert(renders.length === 0, "no draw outside a session");
 
@@ -828,13 +828,13 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     assert(blend.frustumCulled === false, "blend quad never culled");
 
     // No blend and no HUD upload yet: nothing to draw
-    clFrame.vBlend[3] = 0;
+    threeTables.view.vBlend[3] = 0;
     gl_rmain.rPolyBlend();
     webxr.xrRenderHUD(camera);
     assert(renders.length === 0, "no draw with v_blend[ 3 ] 0 and no HUD");
 
     // gl_polyblend 0 draws no blend
-    clFrame.vBlend.set([1, 0.5, 0.25, 0.5]);
+    threeTables.view.vBlend.set([1, 0.5, 0.25, 0.5]);
     glquake.gl_polyblend.value = 0;
     gl_rmain.rPolyBlend();
     webxr.xrRenderHUD(camera);
@@ -876,7 +876,7 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     assert(blend.visible === false, "blend hidden at session start");
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
-    clFrame.vBlend.set(savedBlend);
+    threeTables.view.vBlend.set(savedBlend);
     glquake.gl_polyblend.value = savedPolyblend;
     webxr.xrSetTestOverrides();
   }

@@ -11,6 +11,7 @@ const postprocess = await import("../../src/render/post_process.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { r_waterwarp } = await import("../../src/render/frontend/refdef.ts");
 const { rBound } = await import("../../src/render/bound.ts");
+const { rGammaBeginView } = await import("../../src/render/gamma.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { gl_polyblend } = await import("../../src/render/definitions.ts");
 const { vidState } = await import("../../src/platform/vid_state.ts");
@@ -73,6 +74,8 @@ function warpFrame(overrides, run) {
     view.gamma = rBound.rFrame.v_gamma;
     view.contrast = rBound.rFrame.v_contrast;
     view.forceunderwater = rBound.rFrame.forceunderwater;
+    view.vBlend.set(rBound.rFrame.vBlend);
+    rGammaBeginView(view);
     postprocess.rPostprocessBeginView(fake, true, 64, 32);
     postprocess.rPostprocessEndView(fake);
     targets.length = 0;

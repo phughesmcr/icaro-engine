@@ -34,8 +34,8 @@ import {
   rPostprocessPresented,
   rPostprocessSource,
 } from "./post_process.ts";
-import { rBound } from "./bound.ts";
 import { threeTables } from "./scene_tables.ts";
+import type { ViewRecord } from "../platform/ports/scene_port.ts";
 import { rWaterWarpActive } from "./screen_warp.ts";
 
 interface GammaPass {
@@ -100,6 +100,18 @@ export function rGammaContextRestored(): void {
   rSoftEmuContextRestored();
 }
 
+// The waiting view's blend: its record is filled for the next view before
+// this one is presented
+const _blend = new Float32Array(4);
+
+/**
+ * A screen view begins: keeps its blend for rPostprocessWanted and for the
+ * passes that present it.
+ */
+export function rGammaBeginView(view: Pick<ViewRecord, "vBlend">): void {
+  for (let i = 0; i < 4; i++) _blend[i] = view.vBlend[i];
+}
+
 /**
  * Whether the plain gamma pass applies this frame's view blend (gl_polyblend 0,
  * the deviation rPolyBlend describes). r_softemu's palette pass blends in both
@@ -108,8 +120,8 @@ export function rGammaContextRestored(): void {
  * gl_polyblend 0 is part of the same deviation. WebXR draws the blend itself.
  */
 function rGammaBlends(): boolean {
-  return rBound.rFrame !== null && rBound.rFrame.vBlend[3] !== 0 &&
-    gl_polyblend.value === 0 && isXRActive() === false;
+  return _blend[3] !== 0 && gl_polyblend.value === 0 &&
+    isXRActive() === false;
 }
 
 /**
@@ -118,8 +130,8 @@ function rGammaBlends(): boolean {
  * screen_warp.ts then draws the warp to the canvas itself.
  */
 export function rGammaPassOnlyCopies(): boolean {
-  return rBound.rFrame !== null &&
-    rGammaActive(threeTables.view.gamma, threeTables.view.contrast) === false &&
+  return rGammaActive(threeTables.view.gamma, threeTables.view.contrast) ===
+      false &&
     rSoftEmuActive() === 0 && rGammaBlends() === false;
 }
 
@@ -133,7 +145,6 @@ export function rGammaPassOnlyCopies(): boolean {
  */
 export function rPostprocessWanted(): boolean {
   if (isXRActive()) return false;
-  if (rBound.rFrame === null) return false;
   return vidState.vidRenderScale < 1 ||
     rGammaBlends() ||
     rGammaActive(threeTables.view.gamma, threeTables.view.contrast) ||
@@ -161,12 +172,7 @@ export function rPostprocessOwnsBlend(): boolean {
  * at 1 and no r_softemu the pass draws the view as is.
  */
 export function rGammaCorrect(): void {
-  if (
-    vidState.renderer === null || rBound.rFrame === null ||
-    rPostprocessPending() === false
-  ) {
-    return;
-  }
+  if (vidState.renderer === null || rPostprocessPending() === false) return;
 
   const pass = gammaPass === null ? rGammaCreate() : gammaPass;
   const gammaUniforms = pass.uniforms;
@@ -193,13 +199,12 @@ export function rGammaCorrect(): void {
 
   // the palette passes blend whatever gl_polyblend is (Ironwail's only with
   // it non-zero; see rGammaBlends); the plain pass only for gl_polyblend 0
-  const vBlend = rBound.rFrame.vBlend;
-  if (vBlend[3] !== 0 && (softemu !== 0 || rGammaBlends())) {
+  if (_blend[3] !== 0 && (softemu !== 0 || rGammaBlends())) {
     gammaUniforms.uBlendColor.value.set(
-      vBlend[0],
-      vBlend[1],
-      vBlend[2],
-      vBlend[3],
+      _blend[0],
+      _blend[1],
+      _blend[2],
+      _blend[3],
     );
   } else {
     gammaUniforms.uBlendColor.value.set(0, 0, 0, 0);

@@ -293,6 +293,7 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     TR_FillView();
     r_waterwarp.value = 0;
     clFrame.vBlend.set([1, 0, 0, 0.5]);
+    TR_FillView();
 
     // the quad draws it (rPolyBlend), so the view stays on the canvas
     gl_polyblend.value = 1;
@@ -301,12 +302,15 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     gl_polyblend.value = 0;
     assertEqual(rPostprocessWanted(), true, "gl_polyblend 0: the pass");
     renderView(r, 64, 48);
+    // the next view's record is filled before this one is presented
+    threeTables.view.vBlend.set([0, 1, 0, 0]);
     rGammaCorrect();
     assertEqual(r.renders.length, 1, "drawn to the canvas");
     assertEqual(r.renders[0].blend.join(), "1,0,0,0.5", "the blend");
 
     // nothing to blend, nothing to draw off-screen
     clFrame.vBlend.set([1, 0, 0, 0]);
+    TR_FillView();
     assertEqual(rPostprocessWanted(), false, "no blend");
   } finally {
     vidSetTestRenderer(null, 1);
@@ -334,6 +338,7 @@ Deno.test("r_softemu applies the view blend in the palette pass whatever gl_poly
     r_waterwarp.value = 0;
     r_softemu.value = 1;
     clFrame.vBlend.set([0, 1, 0, 0.25]);
+    TR_FillView();
 
     // Ironwail blends only with gl_polyblend 1; Icaro's pass also does for 0
     for (const polyblend of [1, 0]) {
@@ -386,6 +391,7 @@ Deno.test("with every tint off (blend alpha 0) gl_polyblend 0 needs no off-scree
     gl_polyblend.value = 0;
     // gl_cshiftpercent 0 gives vBlend[3] 0 (view.ts)
     clFrame.vBlend.set([1, 0, 0, 0]);
+    TR_FillView();
     assertEqual(rPostprocessWanted(), false, "no pass");
   } finally {
     vidSetTestRenderer(null, 1);

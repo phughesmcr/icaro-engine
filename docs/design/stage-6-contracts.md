@@ -374,7 +374,7 @@ export interface CoronaList {
 
 export interface LineList {
   position: Float32Array; // 6 per segment
-  color: Float32Array; // 3 per segment
+  color: Uint32Array; // RGBA bytes, one per segment
   count: number;
   /** The backend grows both arrays to hold n segments. */
   reserve(n: number): void;
@@ -553,10 +553,8 @@ fields, `gamma`, `contrast`, `forceunderwater`), the clock (`time`,
 before, which reads it; `endFrame` writes `signon`; map load writes the clock,
 since the material frames are picked at the load's time; `warmup` writes the
 fog. `vBlend`
-stays on the client's frame until the coronas move: their screen blend
-(`AddLightBlend`) adds into the client's array, which keeps it from frame to
-frame until a colour shift changes (`vUpdatePalette`), and a copy would lose
-that.
+stays on the client's frame until the coronas move (the seventh part), as
+their screen blend (`AddLightBlend`) adds into the client's array.
 
 PR 5, second part: the refdef fields (`vrect`, `vrectScale`, `origin`,
 `angles`, `fovX`, `fovY`), copied from the client's `rRefdef` by the same
@@ -612,8 +610,19 @@ brush entity's row is written: it culls (a culled entity has no row), marks the
 dynamic lights, brings its lightmap texels up to date, and says whether a sky
 face is turned to the eye, so the skyroom rule no longer waits for the `draw`.
 The backend uploads the texels once a pass, after the entities. `fxStep` runs
-last before the view's `draw`, at the frame's first view on the screen. The
-coronas, polys, debug lines and view buffers move next.
+last before the view's `draw`, at the frame's first view on the screen. PR 5, seventh part: the rest of the tables. `frontend/coronas.ts`
+`coronasFill` writes `view.vBlend` (the client's colour shifts, then
+`AddLightBlend` for each light around the eye) and `tables.coronas`, once a
+view, before the skyroom's `draw`, since the view's first pass picks its
+off-screen buffer by the blend. The client's array keeps only its colour
+shifts (`vCalcBlend` rewrites it before every view on the screen, so no light's
+blend was carried over). The gamma pass keeps the blend of the view it will present, since the
+next view's record is filled first. `frontend/debug_view.ts` builds the
+`r_showbboxes` boxes into `tables.lines` and decides `view.showTris`
+(`r_showtris` is off with more than one client, which the backend can't see).
+`tables.polys` is the list the program's builtins fill; its type and run
+constants are in the port. `readViewBuffers` reads the label each row gave its
+mesh, not the client's entities, and leaves out every weapon row.
 
 ### Where each effect lives
 
@@ -626,7 +635,7 @@ coronas, polys, debug lines and view buffers move next.
 | `vBlend`               | `view.vBlend`                                      | at the end of a screen pass that draws the world     |
 | Sky                    | sky list, `materials`, skycamera as a skyroom pass | layers, skybox, skyroom mask                         |
 | VR                     | `vrbase*`; leaf and culling from the head pose     | camera and rig, eye views, HUD quad                  |
-| `r_showtris`           |                                                    | reads the cvar, redraws its scene                    |
+| `r_showtris`           | `view.showTris`                                    | redraws its scene                                    |
 | `r_showbboxes`         | `lines`, from `DebugServerView`                    | draws the lines                                      |
 
 Render cvars are not Quake structs: each side reads the ones it uses.

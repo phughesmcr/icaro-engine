@@ -4,18 +4,20 @@
 import { assertEqual } from "../../support/assert.ts";
 import { d2dCreateImage } from "../../../src/ui/draw2d.ts";
 import {
-  SCENE_POLY_MAX_RUNS,
   SCENE_POLY_MAX_VERTS,
-  SCENE_POLY_RUN_INTS,
   scenePolyAddFan,
   scenePolyClear,
   scenePolyList,
+} from "../../../src/render/frontend/scene_poly.ts";
+import {
+  SCENE_POLY_MAX_RUNS,
+  SCENE_POLY_RUN_INTS,
   SPR_BLEND,
   SPR_COUNT,
   SPR_PAGE,
   SPR_START,
   SPR_TWOSIDED,
-} from "../../../src/render/frontend/scene_poly.ts";
+} from "../../../src/platform/ports/scene_port.ts";
 
 const tri = new Float32Array([0, 0, 0, 0, 0, 10, 0, 0, 1, 0, 0, 10, 0, 0, 1]);
 const white = new Uint32Array([0xffffffff, 0xff0000ff, 0xff00ff00]);
