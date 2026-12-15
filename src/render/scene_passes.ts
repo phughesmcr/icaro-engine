@@ -79,7 +79,10 @@ import {
   rHideWorld,
   rMarkLeaves as rMarkLeavesImpl,
 } from "./world_surfaces.ts";
-import { rDrawBrushModel as rDrawBrushModelRsurf } from "./brush_draw.ts";
+import {
+  rDrawBrushModel as rDrawBrushModelRsurf,
+  rReleaseBrushCache,
+} from "./brush_draw.ts";
 import { rGetMirrorItems } from "./mirror_chain.ts";
 import { rMirrorCleanup, rMirrorGate, rMirrorPass } from "./mirror.ts";
 import {
@@ -705,7 +708,7 @@ export function rDrawEntitiesOnList(): void {
         rDrawAliasModel(t, row);
         break;
       case INSTANCE_BRUSH:
-        rDrawBrushModel(instanceEntity(row));
+        rDrawBrushModel(instanceEntity(row), drawCache(t.key[row]));
         break;
       case INSTANCE_SPRITE:
         rDrawSpriteModel(t, row);
@@ -899,6 +902,9 @@ function _clearDrawCache(
 
   _disposeEntityMaterial(cache.playerMaterial, materials);
   _disposeEntityMaterial(cache.aliasLerpMaterial, materials);
+  // the brush group's geometry and sky faces (its materials are shared, and
+  // go at glBuildLightmaps)
+  rReleaseBrushCache(cache);
 }
 
 // Pre-allocated vector for dynamic light distance calculation (avoid per-frame allocation)
@@ -1219,7 +1225,7 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
     _shadevector,
   );
   if (mesh != null) {
-    rEntAlphaApplyMesh(e, mesh); //johnfitz -- entity alpha (gl_entalpha.ts)
+    rEntAlphaApplyMesh(e, mesh, drawCache(t.key[row])); //johnfitz -- entity alpha (gl_entalpha.ts)
     mesh._quakeOwner = e;
   }
   if (mesh && rState.scene) {
@@ -1262,9 +1268,9 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
 
 // rDrawBrushModel (stub -- full implementation in brush_draw.ts)
 
-function rDrawBrushModel(e: RenderEntity): void {
-  rDrawBrushModelRsurf(e);
-  rEntAlphaApply(e); //johnfitz -- entity alpha (gl_entalpha.ts)
+function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
+  rDrawBrushModelRsurf(e, cache);
+  rEntAlphaApply(e, cache); //johnfitz -- entity alpha (gl_entalpha.ts)
 }
 
 // rDrawSpriteModel

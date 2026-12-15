@@ -649,9 +649,11 @@ export function rBuildBrushLiquids(
  * and each liquid's material for its alpha and r_litwater. The entity's own
  * alpha replaces the liquid's (QuakeSpasm GL_WaterAlphaForEntitySurface).
  */
-export function rUpdateBrushLiquids(e: RenderEntity): void {
-  const liquids = e._brushLiquids;
-  if (liquids === null || liquids === undefined) return;
+export function rUpdateBrushLiquids(
+  e: RenderEntity,
+  liquids: readonly BrushLiquid[] | null,
+): void {
+  if (liquids === null) return;
 
   glSetTurbTime(rWaterWarpTime(rClock[0]));
   const litActive = rLitWaterActive();

@@ -1,17 +1,24 @@
 // Origin: Icaro
 // The three.js backend's cache for each drawn entity
 // (docs/design/stage-6-contracts.md, "The entity cache"): the meshes,
-// geometry and materials it keeps between frames for an alias or sprite
-// entity, in an array indexed by the entity's render key (the instance
-// table's `key` column, frontend/instances.ts). They were fields on the
-// Entity (EntitySlots). Keys start again at a new map, so rNewMap
+// geometry and materials it keeps between frames for an alias, sprite or
+// brush entity, and its alpha state, in an array indexed by the entity's
+// render key (the instance table's `key` column, frontend/instances.ts).
+// They were fields on the Entity (EntitySlots, gone in stage 6 3c). Keys
+// start again at a new map, so rNewMap
 // (scene_passes.ts) disposes every record and drawCachesClear empties the
 // array.
 
 import type * as THREE from "three";
 import type { AliasHdr } from "../sim/model/types.ts";
 import type { AliasMaterial } from "./materials.ts";
-import type { QuakeObject3D, QuakeTexture } from "./definitions.ts";
+import type {
+  BrushAnimSurface,
+  BrushLiquid,
+  BrushSky,
+  QuakeObject3D,
+  QuakeTexture,
+} from "./definitions.ts";
 
 /** What the backend keeps for one render key. */
 export class DrawCache {
@@ -37,6 +44,17 @@ export class DrawCache {
   viewmodelMaterials: Map<AliasMaterial, AliasMaterial> | null = null;
   // scene_passes.ts rDrawSpriteModel
   spriteMesh: QuakeObject3D<THREE.Mesh> | null = null;
+  // brush_draw.ts rDrawBrushModel: the merged meshes and the frame they
+  // were built for (-1 before the first draw), the children whose texture
+  // animates, and the liquids (water.ts rBuildBrushLiquids)
+  brushGroup: QuakeObject3D<THREE.Group> | null = null;
+  brushGroupFrame = -1;
+  brushAnimSurfaces: BrushAnimSurface[] | null = null;
+  brushLiquids: BrushLiquid[] | null = null;
+  // brush_draw.ts rDrawBrushSky
+  brushSky: BrushSky | null = null;
+  // entity_alpha.ts: a blended clone was put on the meshes last draw
+  entalphaApplied = false;
 }
 
 // By render key; 0 is no key and stays null

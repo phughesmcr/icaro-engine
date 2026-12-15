@@ -8,6 +8,10 @@ import { rState } from "../../src/render/render_state.ts";
 await import("../../src/render/world_surfaces.ts");
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
+const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+/** The render key record scene_passes.ts draws a brush entity with. */
+const brushCache = (e) => drawCache(instanceKey(e));
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 const { rBound } = await import("../../src/render/bound.ts");
 const glquake = await import("../../src/render/definitions.ts");
@@ -278,10 +282,10 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       frame: 0,
       scale: 16, // ENTSCALE_DEFAULT
       model: model,
-      _brushGroup: brushGroup,
-      _brushGroupFrame: 0,
-      _brushAnimSurfaces: null,
     };
+    const cache = brushCache(entity);
+    cache.brushGroup = brushGroup;
+    cache.brushGroupFrame = 0;
 
     cl.time = 10;
     cl.worldmodel = { nodes: [worldRoot], surfaces: [worldSurface] };
@@ -298,7 +302,7 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     rState.rFrameCount = 41;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, rState.rFrameCount);
     ++rState.rFrameCount;
-    gl_brush.rDrawBrushModel(entity);
+    gl_brush.rDrawBrushModel(entity, cache);
 
     assertEqual(brushSurface.dlightframe, 42, "brush surface frame");
     assertEqual(brushSurface.dlightbits[0], 1, "brush surface bits");
@@ -1202,16 +1206,16 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
       frame: 0,
       scale: 16, // ENTSCALE_DEFAULT
       model,
-      _brushGroup: {
-        children: [],
-        parent: { remove() {} },
-        position: { set() {} },
-        scale: { setScalar() {} },
-        quaternion: { identity() {}, setFromEuler() {} },
-      },
-      _brushGroupFrame: 0,
-      _brushAnimSurfaces: null,
     };
+    const cache = brushCache(entity);
+    cache.brushGroup = {
+      children: [],
+      parent: { remove() {} },
+      position: { set() {} },
+      scale: { setScalar() {} },
+      quaternion: { identity() {}, setFromEuler() {} },
+    };
+    cache.brushGroupFrame = 0;
 
     cl.time = 10;
     cl.worldmodel = world;
@@ -1229,7 +1233,7 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
       brushSurface.dlightframe = -7;
       rState.rFrameCount = 41;
       gl_rlight_fe.dlightState.dlightFrameCount = 42;
-      gl_brush.rDrawBrushModel(entity);
+      gl_brush.rDrawBrushModel(entity, cache);
       assertEqual(brushSurface.dlightframe, frame, `pvs ${pvsOn}`);
     }
   } finally {

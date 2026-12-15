@@ -42,6 +42,11 @@ const { Entity } = await import("../../src/sim/entity_types.ts");
 const { Texture } = await import("../../src/sim/model/types.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 const { rDrawBrushModel } = await import("../../src/render/brush_draw.ts");
+const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+/** The render key record scene_passes.ts draws a brush entity with. */
+// deno-lint-ignore no-explicit-any
+const brushCache = (e: any) => drawCache(instanceKey(e));
 const { glBuildLightmaps, rWarmupMeshes } = await import(
   "../../src/render/world_surfaces.ts"
 );
@@ -242,7 +247,7 @@ function withBrushMap(
 /** The world materials' maps of a brush entity's meshes. */
 // deno-lint-ignore no-explicit-any
 function brushMaps(e: any): unknown[] {
-  const children = e._brushGroup.children as THREE.Mesh[];
+  const children = brushCache(e).brushGroup!.children as THREE.Mesh[];
   // deno-lint-ignore no-explicit-any
   return children.map((child) => (child.material as any).map);
 }
@@ -253,7 +258,7 @@ Deno.test("a brush entity draws a texture at handle 0", () => {
     for (const t of mod.textures!) if (t !== null) t.glTexture = 0;
     const e = new Entity();
     e.model = mod;
-    rDrawBrushModel(e);
+    rDrawBrushModel(e, brushCache(e));
     const maps = brushMaps(e);
     assertNotEquals(maps.length, 0, "surfaces drawn");
     for (const map of maps) assertEquals(map, skin, "handle 0's texture");
@@ -270,13 +275,13 @@ Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
     const e = new Entity();
     e.model = mod;
     cl.time = 0; // frame +0 (rReadFrameClock reads the client's time)
-    rDrawBrushModel(e);
+    rDrawBrushModel(e, brushCache(e));
     const maps = brushMaps(e);
     assertNotEquals(maps.length, 0, "surfaces drawn");
     for (const map of maps) assertEquals(map, first, "frame +0");
 
     cl.time = 0.2; // frame +1 (two tenths a frame), swapped in place
-    rDrawBrushModel(e);
+    rDrawBrushModel(e, brushCache(e));
     for (const map of brushMaps(e)) {
       assertEquals(map, skin, "frame +1, handle 0");
     }

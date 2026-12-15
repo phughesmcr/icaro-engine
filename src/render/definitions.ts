@@ -45,29 +45,8 @@ export { gl_max_size, gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
-// Fields the renderer hangs on core objects. Core declares an empty slot for
-// them (render_port.ts EntitySlots: the port can't name three.js) and this
-// module fills it, so Entity reads as the renderer's type wherever this
-// module is in the program, and nothing in core imports three or
-// src/render/. Every field is optional: a plain Entity assigns to them.
-declare module "../platform/ports/render_port.ts" {
-  /**
-   * The brush groups and the alpha state the renderer still caches on an
-   * Entity (brush_draw.ts, entity_alpha.ts). An alias or sprite entity's
-   * meshes and materials are in its render key's record (draw_cache.ts).
-   */
-  // moves to the keyed cache in stage 6 3c
-  interface EntitySlots {
-    // brush_draw.ts rDrawBrushModel
-    _brushGroup?: QuakeObject3D<THREE.Group> | null;
-    _brushGroupFrame?: number;
-    _brushAnimSurfaces?: BrushAnimSurface[] | null;
-    _brushLiquids?: BrushLiquid[] | null;
-    _brushSky?: BrushSky | null;
-    // entity_alpha.ts
-    _entalphaApplied?: boolean;
-  }
-}
+// What the renderer keeps for an entity is in its render key's record
+// (draw_cache.ts), not on the Entity, so nothing in core names three.js.
 
 /**
  * A texture the renderer built, behind a handle of core's (texture_handles.ts
@@ -152,7 +131,7 @@ export interface BrushSky {
   pose: Float64Array;
 }
 
-/** Entity, with the renderer's cached fields (EntitySlots above). */
+/** The Entity the renderer draws. */
 export type RenderEntity = Entity;
 
 // GL DEFINITIONS AND STATE
