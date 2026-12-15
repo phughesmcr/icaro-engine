@@ -1,8 +1,8 @@
 // Origin: Ironwail Quake/r_alias.c; Ironwail Quake/gl_model.c
 // GPU skinning data for skeletal models (an MD5 replacement, an IQM): the
 // model's poses as one float texture, and the bind-pose mesh with each
-// vertex's bone indexes and weights, built the first time the model is drawn
-// and shared by every entity drawing it.
+// vertex's bone indexes and weights, made from the front-end's streams as the
+// model loads (createAliasMesh) and shared by every entity drawing it.
 //
 // Ironwail keeps a model's poses in a buffer and blends two of them in the
 // vertex shader (r_alias.c, gl_model.c MD5_BakeInfluences). A buffer is a
@@ -12,12 +12,18 @@
 // (materials.ts AliasMaterial) blends the two poses an entity is between.
 
 import * as THREE from "three";
-import type { SkelModel } from "../sim/model/skeleton.ts";
+import type { SkelMeshDesc } from "../platform/ports/scene_port.ts";
 import { modelState } from "../sim/model/model_state.ts";
 import { BONE_TEXTURE_WIDTH } from "./materials.ts";
 import { rState } from "./render_state.ts";
 import type { RenderAliasHeader } from "./definitions.ts";
-import { rMesh } from "./mesh_handles.ts";
+import {
+  type AliasPoseTemplate,
+  rAliasMeshAdd,
+  rIndexAttr,
+  rMesh,
+} from "./mesh_handles.ts";
+import { md5SkinPose } from "./model/md5_mesh.ts";
 import { rTextureAdd } from "./texture_handles.ts";
 import { asQuakeTexture } from "./definitions.ts";
 
@@ -41,14 +47,15 @@ export interface SkelTemplate {
 }
 
 /**
- * The texture of a model's poses: `posedata` padded to whole rows.
+ * The texture of a model's poses (12 floats a joint a pose) padded to whole
+ * rows.
  * @see Ironwail Quake/r_alias.c R_DrawAliasModel_Real
  */
-export function glSkelBoneTexture(skel: SkelModel): THREE.DataTexture {
-  const texels = (skel.posedata.length / 12) * 3;
+export function glSkelBoneTexture(posedata: Float32Array): THREE.DataTexture {
+  const texels = (posedata.length / 12) * 3;
   const rows = Math.max(1, Math.ceil(texels / BONE_TEXTURE_WIDTH));
   const data = new Float32Array(BONE_TEXTURE_WIDTH * rows * 4);
-  data.set(skel.posedata);
+  data.set(posedata);
   const tex = new THREE.DataTexture(
     data,
     BONE_TEXTURE_WIDTH,
@@ -65,55 +72,95 @@ export function glSkelBoneTexture(skel: SkelModel): THREE.DataTexture {
 }
 
 /**
- * The template of an alias header with a skeletal model, made once and
- * cached on the header's mesh; null for a header with no mesh.
+ * SceneResources.createAliasMesh for a skeletal model: its template (the bind
+ * pose's attributes and the bone texture of every pose), made as the model
+ * loads and shared by every entity drawing it, and the streams a pose's
+ * template is skinned from. The bone texture is a texture handle of the
+ * loading model, so it is freed with the model, as its skins are.
  */
-export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate | null {
-  const mesh = rMesh(hdr.mesh);
-  if (mesh === null) return null;
-  if (mesh.skel !== null) return mesh.skel;
-
-  const skel = hdr.md5!; // the caller checked
-  // mesh.ts turns the .mdl's triangles round for Three's counter-clockwise
-  // front faces; a skeletal model's wind as the .mdl's
-  const indexes = skel.indexes;
-  const turned = skel.numverts > 65535 ?
-    new Uint32Array(indexes.length) :
-    new Uint16Array(indexes.length);
-  for (let t = 0; t < indexes.length; t += 3) {
-    turned[t] = indexes[t];
-    turned[t + 1] = indexes[t + 2];
-    turned[t + 2] = indexes[t + 1];
-  }
-
-  const boneIdx = new Float32Array(skel.idx.length);
-  boneIdx.set(skel.idx);
+export function glSkelCreateMesh(desc: SkelMeshDesc): number {
+  const indexAttr = rIndexAttr(desc.numVerts, desc.indices);
+  const uvAttr = new THREE.BufferAttribute(desc.uv, 2);
+  const boneIdx = new Float32Array(desc.joints.length);
+  boneIdx.set(desc.joints);
 
   const template: SkelTemplate = {
-    posAttr: new THREE.BufferAttribute(skel.xyz, 3),
-    normalAttr: new THREE.BufferAttribute(skel.normals, 3),
-    uvAttr: new THREE.BufferAttribute(skel.st, 2),
+    posAttr: new THREE.BufferAttribute(desc.position, 3),
+    normalAttr: new THREE.BufferAttribute(desc.normal, 3),
+    uvAttr,
     boneIdxAttr: new THREE.BufferAttribute(boneIdx, 4),
-    boneWtAttr: new THREE.BufferAttribute(skel.weight, 4),
-    indexAttr: new THREE.BufferAttribute(turned, 1),
-    boneTexture: glSkelBoneTexture(skel),
-    numjoints: skel.numjoints,
-    numposes: skel.numposes,
+    boneWtAttr: new THREE.BufferAttribute(desc.weights, 4),
+    indexAttr,
+    boneTexture: glSkelBoneTexture(desc.poses),
+    numjoints: desc.numJoints,
+    numposes: desc.numPoses,
   };
-  mesh.skel = template;
-  return template;
+  const loadmodel = modelState.loadmodel;
+  if (loadmodel !== null) {
+    loadmodel._textures.add(rTextureAdd(asQuakeTexture(template.boneTexture)));
+  }
+
+  return rAliasMeshAdd({
+    mdl: null,
+    poses: new Map(),
+    indexAttr,
+    uvAttr,
+    skel: template,
+    skin: {
+      numverts: desc.numVerts,
+      numjoints: desc.numJoints,
+      xyz: desc.position,
+      normals: desc.normal,
+      idx: desc.joints,
+      weight: desc.weights,
+      posedata: desc.poses,
+    },
+    cullCenter: Float64Array.from(desc.cullCenter),
+    cullRadius: desc.cullRadius,
+  });
 }
 
 /**
- * Makes a skeletal header's template as its model loads, so its bone texture
- * is freed with the model (the model's texture set, as its skins).
+ * The template of an alias header with a skeletal model, made with its mesh;
+ * null for a header with no mesh, or an .mdl's.
  */
-export function glSkelPrepare(hdr: RenderAliasHeader): void {
-  const template = glSkelTemplate(hdr);
-  const loadmodel = modelState.loadmodel;
-  if (template !== null && loadmodel !== null) {
-    loadmodel._textures.add(rTextureAdd(asQuakeTexture(template.boneTexture)));
-  }
+export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate | null {
+  const mesh = rMesh(hdr.mesh);
+  return mesh === null ? null : mesh.skel;
+}
+
+/**
+ * glDrawAliasFrame (mesh.ts) for a skeletal model: the template of one pose,
+ * skinned on the CPU from the mesh's streams the first time the pose is drawn
+ * and cached, so drawing allocates nothing. Every pose shares the uvs and the
+ * index. The shadow (glDrawAliasShadow) draws from it.
+ */
+export function glDrawSkelFrame(
+  hdr: RenderAliasHeader,
+  posenum: number,
+): AliasPoseTemplate | null {
+  const mesh = rMesh(hdr.mesh); // createAliasMesh gave it
+  if (mesh === null || mesh.skin === null) return null;
+  const skin = mesh.skin;
+  if (posenum < 0 || posenum >= mesh.skel!.numposes) return null;
+  let cached = mesh.poses.get(posenum);
+  if (cached !== undefined) return cached;
+
+  const positions = new Float32Array(skin.numverts * 3);
+  const normals = new Float32Array(skin.numverts * 3);
+  const lightnormalindices = new Uint8Array(skin.numverts);
+  md5SkinPose(skin, posenum, positions, normals, lightnormalindices);
+
+  cached = {
+    posAttr: new THREE.BufferAttribute(positions, 3),
+    normalAttr: new THREE.BufferAttribute(normals, 3),
+    uvAttr: mesh.uvAttr,
+    indexAttr: mesh.indexAttr,
+    lightnormalindices,
+    vertexCount: skin.numverts,
+  };
+  mesh.poses.set(posenum, cached);
+  return cached;
 }
 
 // The textures of the poses a program built for its entities: one for each

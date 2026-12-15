@@ -4,7 +4,7 @@
 
 import { assertEquals, assertStrictEquals, assertThrows } from "@std/assert";
 import type {
-  AliasMeshDesc,
+  MdlMeshDesc,
   SceneResources,
 } from "../../../src/platform/ports/scene_port.ts";
 import {
@@ -37,11 +37,11 @@ function commandList(runs: [number, number[]][]): number[] {
   return out;
 }
 
-function recording(): { resources: SceneResources; made: AliasMeshDesc[] } {
-  const made: AliasMeshDesc[] = [];
+function recording(): { resources: SceneResources; made: MdlMeshDesc[] } {
+  const made: MdlMeshDesc[] = [];
   const resources = {
     createAliasMesh: (
-      desc: AliasMeshDesc,
+      desc: MdlMeshDesc,
     ) => (made.push(desc), 40 + made.length),
   } as unknown as SceneResources;
   return { resources, made };

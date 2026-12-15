@@ -369,10 +369,10 @@ function iqmParse(name: string, bytes: Uint8Array): SkelModel {
   }
 
   // The triangles. Every SkelModel winds as a .mdl does, clockwise from the
-  // front, which skeleton_draw.ts turns for Three.js. IQM files are normally
-  // counter-clockwise (Blender's and OpenGL's convention); where the file has
-  // normals, the side they are on decides, so a file written the other way
-  // still faces out. (Deviation: FTE draws the triangles as filed.)
+  // front, which md5_mesh.ts skelMakeMesh turns for Three.js. IQM files are
+  // normally counter-clockwise (Blender's and OpenGL's convention); where the
+  // file has normals, the side they are on decides, so a file written the
+  // other way still faces out. (Deviation: FTE draws the triangles as filed.)
   const indexes = new Uint32Array(num_triangles * 3);
   for (let t = 0; t < num_triangles * 3; t++) {
     const i = u32(ofs_triangles + t * 4);

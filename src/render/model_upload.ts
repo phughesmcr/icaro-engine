@@ -22,7 +22,7 @@ import {
 } from "./warp.ts";
 import { aliasMakeDisplayLists } from "./frontend/alias_mesh.ts";
 import {
-  glLoadSkelModel,
+  glLoadSkelModel as glLoadSkelModelMd5,
   modLoadMD5MeshModel as modLoadMD5MeshModelMd5,
 } from "./model/md5_mesh.ts";
 import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
@@ -58,6 +58,7 @@ import {
   rTextureReplace,
 } from "./texture_handles.ts";
 import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
+import { glSkelCreateMesh } from "./skeleton_draw.ts";
 import {
   uploadOwn,
   uploadSpriteRGBA,
@@ -246,7 +247,12 @@ export function modLoadMD5MeshModel(
   meshText: string,
   animText: string | null,
 ): AliasHdr | null {
-  return modLoadMD5MeshModelMd5(mod, meshText, animText);
+  return modLoadMD5MeshModelMd5(threeResources, mod, meshText, animText);
+}
+
+// The renderer's part of an IQM: its mesh and skin (md5_mesh.ts)
+export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
+  glLoadSkelModelMd5(threeResources, mod, hdr);
 }
 
 export function rInitSky(tx: Texture): void {
@@ -605,7 +611,8 @@ export const threeResources: SceneResources = {
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   disposeTexture: rTextureDispose,
-  createAliasMesh: rCreateAliasMesh,
+  createAliasMesh: (desc) =>
+    desc.kind === "mdl" ? rCreateAliasMesh(desc) : glSkelCreateMesh(desc),
   disposeMesh: rMeshDispose,
 };
 

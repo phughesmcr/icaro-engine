@@ -3,7 +3,6 @@
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
 import * as THREE from "three";
-import type { AliasPoseTemplate } from "./model/md5_mesh.ts";
 import type {
   QuakeObject3D,
   QuakeTexture,
@@ -13,8 +12,11 @@ import type {
 import { MF_HOLEY, POSEVERT_MISSING } from "../sim/model/types.ts";
 import { entScaleDecode } from "../sim/limits.ts";
 import { rCustomSkinImage } from "./csqc_skin.ts";
-import { glDrawMD5Frame } from "./model/md5_mesh.ts";
-import { glSkelDynamicTexture, glSkelTemplate } from "./skeleton_draw.ts";
+import {
+  glDrawSkelFrame,
+  glSkelDynamicTexture,
+  glSkelTemplate,
+} from "./skeleton_draw.ts";
 import {
   gl_doubleeyes,
   gl_overbright_models,
@@ -38,7 +40,7 @@ import {
 } from "./frontend/refdef.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
-import { rMesh } from "./mesh_handles.ts";
+import { type AliasPoseTemplate, rMesh } from "./mesh_handles.ts";
 import { DrawCache, drawCache } from "./draw_cache.ts";
 import {
   INSTANCE_GUN,
@@ -60,7 +62,7 @@ export function glDrawAliasFrame(
 ): AliasPoseTemplate | null {
   // an MD5 replacement (r_enhancedmodels) makes its templates by skinning
   if (paliashdr.md5 != null) {
-    return glDrawMD5Frame(paliashdr, posenum);
+    return glDrawSkelFrame(paliashdr, posenum);
   }
 
   // Check geometry template cache: the mesh createAliasMesh gave the header
