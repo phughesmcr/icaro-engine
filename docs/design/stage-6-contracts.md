@@ -601,8 +601,19 @@ world and writes the sky and mirror lists and `view.mirrorPlane`; a view that
 doesn't draw the world gets empty lists. The backend shows the batches when
 `visibleChanged` is set and clears it. There is no `water` list: every liquid
 the walk reaches is in a batch, which `surfaceVisible` shows. The skyroom rule
-reads the sky list before the view's `draw`; a brush entity's sky is still only
-met in it (`skyroomPass.seen`). The instances and `fxStep` move next.
+reads the sky list before the view's `draw`.
+
+PR 5, sixth part: the instances and the particles. `viewPassesDraw` fills
+`tables.instances` after each `worldFill`: the entities in both passes, then in
+the view's the weapon models and, when the mirror list isn't empty, the
+player's body. The backend picks the last two by their row's flag.
+`frontend/brush_entity.ts` does the front-end's half of `R_DrawBrushModel` as a
+brush entity's row is written: it culls (a culled entity has no row), marks the
+dynamic lights, brings its lightmap texels up to date, and says whether a sky
+face is turned to the eye, so the skyroom rule no longer waits for the `draw`.
+The backend uploads the texels once a pass, after the entities. `fxStep` runs
+last before the view's `draw`, at the frame's first view on the screen. The
+coronas, polys, debug lines and view buffers move next.
 
 ### Where each effect lives
 

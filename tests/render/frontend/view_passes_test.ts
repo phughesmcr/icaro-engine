@@ -626,7 +626,7 @@ it("rains from a surface only the skyroom saw, by its camera", () => {
     cl.numEntities = 1;
     Math.random = () => 0.5; // a drop within 768 units of the eye is kept
     const drops = () => {
-      pscriptClearParticles();
+      scripted.count = 0;
       draw();
       (frame as { time: number }).time += 0.5;
       draw();
