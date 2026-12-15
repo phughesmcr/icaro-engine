@@ -35,7 +35,8 @@ import {
   SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
 } from "../../platform/save_names.ts";
-import { type SaveToLoad, serverCmdDeps } from "./deps.ts";
+import type { SaveToLoad } from "../../sim/saved_game.ts";
+import { serverCmdDeps } from "./deps.ts";
 
 /** Ironwail host.c Host_CheckAutosave's save folder */
 const AUTOSAVE_DIR = "autosave/";

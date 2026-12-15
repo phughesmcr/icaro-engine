@@ -2,10 +2,7 @@
 // What the host commands call that imports them, and the server halves their
 // page halves reach.
 
-import type {
-  AskLoadLastSave,
-  SaveToLoad,
-} from "../../server/commands/deps.ts";
+import type { AskLoadLastSave, SaveToLoad } from "../../sim/saved_game.ts";
 import { sysError } from "../../platform/sys.ts";
 import type { CmdExecutionContext } from "../../console/cmd_state.ts";
 

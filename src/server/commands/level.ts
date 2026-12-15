@@ -17,7 +17,8 @@ import {
   type CmdExecutionContext,
   srcCommand,
 } from "../../console/cmd_state.ts";
-import { type AskLoadLastSave, serverCmdDeps } from "./deps.ts";
+import type { AskLoadLastSave } from "../../sim/saved_game.ts";
+import { serverCmdDeps } from "./deps.ts";
 import { sv_autoload } from "../../sim/server_cvars.ts";
 
 /** `map` with no name on a dedicated server. */
