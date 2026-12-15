@@ -903,6 +903,11 @@ it("fills the light and the stains before each pass is drawn", () => {
       draw();
       assertEquals(lightsDrawn, [[value, 0], [value, 0]]);
     }
+    skyroom.enabled = false;
+    lightsDrawn = [];
+    stainChangedSurfaces.push(stained);
+    draw();
+    assertEquals(lightsDrawn, [[0, 0]], "the view alone");
   } finally {
     stainChangedSurfaces.length = 0;
     [r_fullbright.value, gl_overbright.value] = old;

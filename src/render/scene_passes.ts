@@ -1321,12 +1321,7 @@ function rMirror() {
 
   const alpha = Math.max(0, r_mirroralpha.value);
   const t = threeScene.tables.instances;
-  // the gun isn't in its own reflection; without a row it isn't in the scene
-  _mirrorHide[0] = null;
-  for (let i = 0; i < t.count; i++) {
-    if ((t.flags[i] & INSTANCE_GUN) === 0) continue;
-    _mirrorHide[0] = drawCache(t.key[i]).aliasMesh;
-  }
+  _mirrorHide[0] = rGunMesh(t);
 
   // gl_rmain.c: the player is added to the entity list for the reflected
   // view (clVisedicts[clNumvisedicts++] = &clEntities[cl.viewentity]).
@@ -1362,6 +1357,17 @@ function rMirror() {
   _mirrorHide[0] = null;
   _rMirrorRemovePlayerMesh(playerMesh);
   _rMirrorRemovePlayerMesh(shadowMesh);
+}
+
+/**
+ * The player's gun, which its mirror image doesn't show (a CSQC program's
+ * weapon models are shown), or null when this view has none.
+ */
+export function rGunMesh(t: InstanceTable): THREE.Mesh | null {
+  for (let i = 0; i < t.count; i++) {
+    if ((t.flags[i] & INSTANCE_GUN) !== 0) return drawCache(t.key[i]).aliasMesh;
+  }
+  return null;
 }
 
 const _mirrorHide: (THREE.Object3D | null | undefined)[] = [null];

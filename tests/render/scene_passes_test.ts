@@ -193,6 +193,62 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
   }
 });
 
+Deno.test("the gun the mirror hides is the row with the gun flag", async () => {
+  const port = await import("../../src/platform/ports/scene_port.ts");
+  const t = threeScene.tables.instances;
+  const oldCount = t.count;
+  const [weapon, gun] = [new THREE.Mesh(), new THREE.Mesh()];
+  try {
+    t.flags.set([0, port.INSTANCE_VIEWMODEL, port.INSTANCE_VIEWMODEL]);
+    t.flags[2] |= port.INSTANCE_GUN;
+    t.key.set([9011, 9012, 9013]);
+    drawCache(9012).aliasMesh = weapon;
+    drawCache(9013).aliasMesh = gun;
+    t.count = 3;
+    assertEqual(gl_rmain.rGunMesh(t) === gun, true, "not a CSQC weapon");
+    t.count = 2;
+    assertEqual(gl_rmain.rGunMesh(t), null, "a view without it");
+  } finally {
+    drawCache(9012).aliasMesh = drawCache(9013).aliasMesh = null;
+    t.flags.fill(0, 0, 3);
+    t.count = oldCount;
+  }
+});
+
+Deno.test("the view pass shows the world by the record, and leaves r_speeds out under r_pos", async () => {
+  const { r_pos } = await import("../../src/render/shared/cvars.ts");
+  const { rEnsureWorldGroup } = await import(
+    "../../src/render/surface_state.ts"
+  );
+  const { conSetPrintFunctions } = await import("../../src/console/print.ts");
+  const view = threeScene.tables.view;
+  const t = threeScene.tables.instances;
+  const oldCount = t.count;
+  const old = [glquake.r_speeds.value, r_pos.value];
+  const printed = [];
+  try {
+    TR_BindClient();
+    t.count = 0;
+    for (const show of [false, true]) {
+      view.showWorld = show;
+      gl_rmain.rDrawPass("view");
+      assertEqual(rEnsureWorldGroup().visible, show, "showWorld " + show);
+    }
+    conSetPrintFunctions((line) => printed.push(line), null);
+    glquake.r_speeds.value = 1;
+    gl_rmain.rDrawPass("view");
+    assertEqual(printed.length, 1, "r_speeds' line");
+    r_pos.value = 1;
+    gl_rmain.rDrawPass("view");
+    assertEqual(printed.length, 1, "none with r_pos");
+  } finally {
+    conSetPrintFunctions(null, null);
+    [glquake.r_speeds.value, r_pos.value] = old;
+    view.showWorld = true;
+    t.count = oldCount;
+  }
+});
+
 // Dynamic light rendering under gl_flashblend 1 uses lightweight additive
 // corona Sprites capped by gl_dlightcap, with zero PointLights and zero
 // shader-bucket padding.
@@ -678,7 +734,6 @@ Deno.test("the view before is presented with its own blend, and the later view k
     TR_BindClient();
     view.gamma = view.contrast = 1;
     view.inLiquid = false;
-    view.drawworld = false;
     gl_polyblend.value = 0;
     glquake.r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
