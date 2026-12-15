@@ -1,14 +1,30 @@
 // player.ts: client commands and movement on the server.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertNear } from "../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertJson,
+  assertNear,
+} from "../support/assert.ts";
 import { Client, svUser } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../../src/sim/edict_constants.ts";
-import { Edict } from "../../src/vm/progs.ts";
+import {
+  Edict,
+  prEdictNum,
+  prEdictToProg,
+  prNumForEdict,
+  prProgToEdict,
+} from "../../src/vm/progs.ts";
+import {
+  SOLID_BBOX,
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
+} from "../../src/sim/limits.ts";
 import { sv_maxspeed, svPhysicsNoclip } from "../../src/server/physics.ts";
 import {
   playerDeps,
@@ -744,6 +760,33 @@ async function onStartMap(address, fn) {
   }
 }
 
+/**
+ * Adds a progs function bound to a new builtin for each of `fns` (the
+ * engine's call runs a builtin-bound function: vm/exec.ts), passes their
+ * function numbers to body, then takes them away
+ */
+async function withProgsFunctions(fns, body) {
+  const { qcvm } = await import("../../src/vm/progs_state.ts");
+  const saved = {
+    prFunctions: qcvm.prFunctions,
+    prBuiltins: qcvm.prBuiltins,
+    prNumbuiltins: qcvm.prNumbuiltins,
+  };
+  try {
+    qcvm.prFunctions = [...saved.prFunctions];
+    qcvm.prBuiltins = [...saved.prBuiltins];
+    const nums = fns.map((fn) => {
+      qcvm.prBuiltins.push(fn);
+      qcvm.prFunctions.push({ firstStatement: -(qcvm.prBuiltins.length - 1) });
+      return qcvm.prFunctions.length - 1;
+    });
+    qcvm.prNumbuiltins = qcvm.prBuiltins.length;
+    return await body(nums);
+  } finally {
+    Object.assign(qcvm, saved);
+  }
+}
+
 Deno.test("a move runs as it is read, for its own length, and SV_Physics leaves the player", async () => {
   await onStartMap("moves", (client, queue, m) => {
     const ent = client.edict;
@@ -1253,29 +1296,359 @@ for (const msec of [14, 60, 120]) {
 
 Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it read", async () => {
   const { prExtfuncs } = await import("../../src/vm/edict.ts");
-  await onStartMap("jumpheld", (client, queue, m) => {
-    const ent = client.edict;
-    const was = prExtfuncs.SV_PlayerPhysics;
-    try {
-      // pmove: the jump runs and stays held, the water jump is pmove's own
-      queue.push(move({ sequence: 1, msec: 50, buttons: 2 }));
-      m.svRunClients();
-      assertEqual(client.jumpHeld, 2, "pmove's held jump");
-      assert(ent.v.velocity[2] > 200, "jumped: " + ent.v.velocity[2]);
+  await onStartMap(
+    "jumpheld",
+    (client, queue, m) =>
+      withProgsFunctions([() => {}], ([physics]) => {
+        const ent = client.edict;
+        const was = prExtfuncs.SV_PlayerPhysics;
+        try {
+          // pmove: the jump runs and stays held, the water jump is pmove's own
+          queue.push(move({ sequence: 1, msec: 50, buttons: 2 }));
+          m.svRunClients();
+          assertEqual(client.jumpHeld, 2, "pmove's held jump");
+          assert(ent.v.velocity[2] > 200, "jumped: " + ent.v.velocity[2]);
 
-      // NetQuake's physics (a progs with SV_PlayerPhysics): held as read,
-      // and no water jump left for a later pmove step
-      prExtfuncs.SV_PlayerPhysics = 1;
-      client.waterJumpTime = 0.5;
-      queue.push(move({ sequence: 2, msec: 50, buttons: 0 }));
-      m.svRunClients();
-      assertEqual(client.jumpHeld, 0, "released on a NetQuake step");
-      assertEqual(client.waterJumpTime, 0, "no water jump after it");
-      queue.push(move({ sequence: 3, msec: 50, buttons: 2 }));
-      m.svRunClients();
-      assertEqual(client.jumpHeld, 2, "held on a NetQuake step");
+          // NetQuake's physics (a progs with SV_PlayerPhysics): held as read,
+          // and no water jump left for a later pmove step
+          prExtfuncs.SV_PlayerPhysics = physics;
+          client.waterJumpTime = 0.5;
+          queue.push(move({ sequence: 2, msec: 50, buttons: 0 }));
+          m.svRunClients();
+          assertEqual(client.jumpHeld, 0, "released on a NetQuake step");
+          assertEqual(client.waterJumpTime, 0, "no water jump after it");
+          queue.push(move({ sequence: 3, msec: 50, buttons: 2 }));
+          m.svRunClients();
+          assertEqual(client.jumpHeld, 2, "held on a NetQuake step");
+        } finally {
+          prExtfuncs.SV_PlayerPhysics = was;
+        }
+      }),
+  );
+});
+
+/** The engine's state a test of the override path changes, put back by restore */
+async function overrideState(client) {
+  const { prExtfuncs } = await import("../../src/vm/edict.ts");
+  const { prGlobalStruct } = await import("../../src/vm/progs_state.ts");
+  const g = prGlobalStruct();
+  const ent = client.edict;
+  const saved = {
+    physics: prExtfuncs.SV_PlayerPhysics,
+    command: prExtfuncs.SV_RunClientCommand,
+    pre: g.PlayerPreThink,
+    post: g.PlayerPostThink,
+    origin: Float32Array.from(ent.v.origin),
+    velocity: Float32Array.from(ent.v.velocity),
+    flags: ent.v.flags,
+    teleport: ent.v.teleport_time,
+    think: ent.v.think,
+    nextthink: ent.v.nextthink,
+    touch: ent.v.touch,
+    cmdTime: client.cmdTime,
+  };
+  return {
+    prExtfuncs,
+    g,
+    restore(clock = true) {
+      prExtfuncs.SV_PlayerPhysics = saved.physics;
+      prExtfuncs.SV_RunClientCommand = saved.command;
+      g.PlayerPreThink = saved.pre;
+      g.PlayerPostThink = saved.post;
+      ent.v.origin.set(saved.origin);
+      ent.v.velocity.set(saved.velocity);
+      ent.v.flags = saved.flags;
+      ent.v.teleport_time = saved.teleport;
+      ent.v.think = saved.think;
+      ent.v.nextthink = saved.nextthink;
+      ent.v.touch = saved.touch;
+      if (clock) client.cmdTime = saved.cmdTime;
+      client.waterJumpTime = 0;
+      client.jumpHeld = 0;
+    },
+  };
+}
+
+Deno.test("SV_RunClientCommand runs after PlayerPreThink and the think, each step, and PlayerPostThink once", async () => {
+  const { prExecuteProgram } = await import("../../src/vm/exec.ts");
+  const { svInput } = await import("../../src/server/qc_overrides.ts");
+  await onStartMap("rcc-order", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const { g } = state;
+    const order = [];
+    const pre = g.PlayerPreThink;
+    const post = g.PlayerPostThink;
+    try {
+      await withProgsFunctions([
+        () => {
+          order.push("pre");
+          prExecuteProgram(pre);
+        },
+        () => {
+          order.push("post");
+          prExecuteProgram(post);
+        },
+        () => order.push("think"),
+        () => {
+          order.push(`command ${svInput.msec} ${svInput.impulse}`);
+          // the player is still self after its think
+          assertEqual(g.self, prEdictToProg(ent), "self");
+        },
+      ], ([fPre, fPost, fThink, fCommand]) => {
+        g.PlayerPreThink = fPre;
+        g.PlayerPostThink = fPost;
+        state.prExtfuncs.SV_RunClientCommand = fCommand;
+        ent.v.think = fThink;
+        ent.v.nextthink = m.sv.time;
+        // 150 ms is two steps of 75; the impulse goes with the first
+        queue.push(move({ sequence: 1, msec: 150, impulse: 1 }));
+        m.svRunClients();
+        assertJson(order, [
+          "pre",
+          "think",
+          "command 75 1",
+          "pre",
+          "command 75 0",
+          "post",
+        ], "the order");
+      });
     } finally {
-      prExtfuncs.SV_PlayerPhysics = was;
+      state.restore();
+    }
+  });
+});
+
+Deno.test("an SV_RunClientCommand step fires a trigger once, with and without #347", async () => {
+  const { svRunStandardPlayerPhysics } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
+  const { svLinkEdict } = await import("../../src/sim/world.ts");
+  await onStartMap("rcc-trigger", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const trigger = edAlloc();
+    const cleanup = [];
+    let fired = 0;
+    try {
+      const bot = makeBot(edAlloc, ent.v.origin);
+      bot.v.origin[2] += 400; // well clear of the trigger
+      cleanup.push(() => edFree(bot));
+      await withProgsFunctions([
+        () => fired++,
+        () => {},
+        () => svRunStandardPlayerPhysics(ent),
+        () => svRunStandardPlayerPhysics(bot),
+      ], ([fTouch, fNothing, fPmove, fBot]) => {
+        trigger.v.solid = SOLID_TRIGGER;
+        trigger.v.touch = fTouch;
+        trigger.v.origin.set(ent.v.origin);
+        trigger.v.mins.set([-64, -64, -64]);
+        trigger.v.maxs.set([64, 64, 64]);
+        svLinkEdict(m.sv.world, trigger, false);
+
+        let sequence = 1;
+        for (
+          const [name, fn] of [
+            ["no #347", fNothing],
+            ["#347", fPmove],
+            ["#347 on a bot only", fBot],
+          ]
+        ) {
+          state.prExtfuncs.SV_RunClientCommand = fn;
+          fired = 0;
+          queue.push(move({ sequence: sequence++, msec: 50 }));
+          m.svRunClients();
+          assertEqual(fired, 1, name + ": the trigger fired once");
+        }
+      });
+    } finally {
+      for (const f of cleanup) f();
+      edFree(trigger);
+      state.restore();
+    }
+  });
+});
+
+Deno.test("an SV_RunClientCommand of only #347 moves as the pmove step", async () => {
+  const { svRunStandardPlayerPhysics } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  await onStartMap("rcc-parity", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    // a frame's time each, so both runs keep the same move clock
+    const moves = [
+      { msec: 50, forwardmove: 400 },
+      { msec: 50, forwardmove: 400 },
+      { msec: 50, forwardmove: -200 },
+      { msec: 50 },
+    ];
+    let sequence = 1;
+    const run = () => {
+      const after = [];
+      for (const mv of moves) {
+        queue.push(move({ ...mv, sequence: sequence++ }));
+        m.svRunClients();
+        after.push([...ent.v.origin, ...ent.v.velocity, ent.v.flags]);
+      }
+      return after;
+    };
+    try {
+      let runs = 0;
+      await withProgsFunctions([
+        () => {
+          runs++;
+          svRunStandardPlayerPhysics(prProgToEdict(state.g.self));
+        },
+      ], ([fPmove]) => {
+        const pmove = run();
+        state.restore(false);
+        state.prExtfuncs.SV_RunClientCommand = fPmove;
+        const override = run();
+        assertJson(override, pmove, "the same moves");
+        assertEqual(runs, moves.length, "SV_RunClientCommand ran");
+        assert(pmove[0][0] !== override[3][0], "it moved");
+      });
+    } finally {
+      state.restore();
+    }
+  });
+});
+
+Deno.test("#347 on a player keeps a teleporter's lock and starts no water jump", async () => {
+  const { svRunStandardPlayerPhysics } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  await onStartMap("rcc-teleport", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    try {
+      await withProgsFunctions([
+        () => svRunStandardPlayerPhysics(ent),
+        () => {
+          // as id1's CheckWaterJump leaves them
+          ent.v.teleport_time = m.sv.time + 2;
+          ent.v.flags |= m.FL_WATERJUMP;
+        },
+      ], ([fPmove, fPre]) => {
+        state.prExtfuncs.SV_RunClientCommand = fPmove;
+        state.g.PlayerPreThink = fPre;
+        // as id1's teleport_touch leaves it: off the ground, and locked
+        const lock = m.sv.time + 0.7;
+        ent.v.teleport_time = lock;
+        ent.v.origin[2] += 20;
+        ent.v.flags &= ~m.FL_ONGROUND;
+        queue.push(move({ sequence: 1, msec: 50, forwardmove: -400 }));
+        m.svRunClients();
+        assertEqual(ent.v.teleport_time, Math.fround(lock), "the lock is kept");
+        assertEqual(client.waterJumpTime, 0, "no water jump");
+        assertEqual(ent.v.flags & m.FL_WATERJUMP, 0, "no FL_WATERJUMP");
+      });
+    } finally {
+      state.restore();
+    }
+  });
+});
+
+Deno.test("a trigger whose touch runs #347 on another edict leaves the step's own touches", async () => {
+  const { svRunStandardPlayerPhysics } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
+  const { svLinkEdict } = await import("../../src/sim/world.ts");
+  await onStartMap("rcc-nested", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const trigger = edAlloc();
+    const bot = edAlloc();
+    const box = edAlloc();
+    const others = [];
+    let botTouches = 0;
+    try {
+      await withProgsFunctions([
+        () => svRunStandardPlayerPhysics(bot),
+        () => others.push(prNumForEdict(prProgToEdict(state.g.other))),
+        () => botTouches++,
+      ], ([fTrigger, fPlayerTouch, fBoxTouch]) => {
+        ent.v.touch = fPlayerTouch;
+        trigger.v.solid = SOLID_TRIGGER;
+        trigger.v.touch = fTrigger;
+        trigger.v.origin.set(ent.v.origin);
+        trigger.v.mins.set([-64, -64, -64]);
+        trigger.v.maxs.set([64, 64, 64]);
+        svLinkEdict(m.sv.world, trigger, false);
+        // a bot falling onto a box, well above the player
+        bot.v.solid = SOLID_SLIDEBOX;
+        bot.v.movetype = m.MOVETYPE_WALK;
+        bot.v.health = 100;
+        bot.v.mins.set([-16, -16, -24]);
+        bot.v.maxs.set([16, 16, 32]);
+        bot.v.size.set([32, 32, 56]);
+        bot.v.origin.set(ent.v.origin);
+        bot.v.origin[2] += 100;
+        bot.v.velocity[2] = -100;
+        svLinkEdict(m.sv.world, bot, false);
+        box.v.solid = SOLID_BBOX;
+        box.v.touch = fBoxTouch;
+        box.v.origin.set(bot.v.origin);
+        box.v.origin[2] -= 24.5;
+        box.v.mins.set([-16, -16, -8]);
+        box.v.maxs.set([16, 16, 0]);
+        box.v.size.set([32, 32, 8]);
+        svLinkEdict(m.sv.world, box, false);
+
+        queue.push(move({ sequence: 1, msec: 50 }));
+        m.svRunClients();
+        assert(botTouches > 0, "the bot touched the box");
+        // standing still, the player touches nothing itself; read after
+        // the link, its list would be the bot's
+        assertJson(others, [], "the player's touches");
+      });
+    } finally {
+      edFree(trigger);
+      edFree(bot);
+      edFree(box);
+      state.restore();
+    }
+  });
+});
+
+Deno.test("SV_PlayerPhysics replaces SV_ClientThink's acceleration, and the player still moves", async () => {
+  await onStartMap("playerphysics", async (client, queue, m) => {
+    const ent = client.edict;
+    const { svInput } = await import("../../src/server/qc_overrides.ts");
+    const state = await overrideState(client);
+    const lengths = [];
+    let runs = 0;
+    try {
+      await withProgsFunctions([() => {
+        runs++;
+        ent.v.velocity.set([100, 0, 0]);
+        lengths.push(svInput.msec);
+      }, () => {}], ([fPhysics, fCommand]) => {
+        state.prExtfuncs.SV_PlayerPhysics = fPhysics;
+        // a client with no move yet: the frame's length
+        client.runsMoves = false;
+        m.svRunClients();
+        assertJson(lengths, [50], "the frame's SV_PlayerPhysics");
+        runs = 0;
+        const x = ent.v.origin[0];
+        queue.push(move({ sequence: 1, msec: 50, forwardmove: -400 }));
+        m.svRunClients();
+        assertEqual(runs, 1, "SV_PlayerPhysics ran once");
+        assertEqual(ent.v.velocity[0], 100, "no acceleration");
+        assertNear(ent.v.origin[0] - x, 5, 0.01, "moved by its velocity");
+
+        // with SV_RunClientCommand, which moves the player instead
+        state.prExtfuncs.SV_RunClientCommand = fCommand;
+        queue.push(move({ sequence: 2, msec: 50 }));
+        m.svRunClients();
+        assertEqual(runs, 1, "SV_PlayerPhysics doesn't run");
+      });
+    } finally {
+      state.restore();
     }
   });
 });
@@ -1298,6 +1671,216 @@ Deno.test("a step offered to pmove takes NetQuake's path when the player is no l
     } finally {
       ent.v.movetype = m.MOVETYPE_WALK;
       ent.v.velocity.set([0, 0, 0]);
+    }
+  });
+});
+
+/** A solid WALK edict with no client, in the player's box, at origin */
+function makeBot(edAlloc, origin) {
+  const bot = edAlloc();
+  bot.v.solid = SOLID_SLIDEBOX;
+  bot.v.movetype = 3; // MOVETYPE_WALK
+  bot.v.health = 100;
+  bot.v.mins.set([-16, -16, -24]);
+  bot.v.maxs.set([16, 16, 32]);
+  bot.v.size.set([32, 32, 56]);
+  bot.v.origin.set(origin);
+  return bot;
+}
+
+Deno.test("#347 runs the input_* globals as the mod left them, for a time it bounds", async () => {
+  const qc = await import("../../src/server/qc_overrides.ts");
+  const { edFindGlobal } = await import("../../src/vm/edict.ts");
+  const { qcvm } = await import("../../src/vm/progs_state.ts");
+  await onStartMap("pmove-inputs", async (client) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const g = qc.svInputGlobals;
+    const savedGlobals = { ...g };
+    const f = qcvm.prGlobalsFloat;
+    const saved = Float32Array.from(f);
+    try {
+      // globals the start map's progs has, standing in for input_*
+      g.timelength = edFindGlobal("parm9").ofs;
+      g.buttons = edFindGlobal("parm10").ofs;
+      g.movevalues = edFindGlobal("v_right").ofs;
+      qc.svInputStep(50, 2, 0, 0);
+      qc.svWriteInputs(client);
+      assertEqual(f[g.timelength], Math.fround(0.05), "input_timelength");
+      assertEqual(f[g.buttons], 2, "input_buttons");
+
+      const start = Float32Array.from(ent.v.origin);
+      const after = (timelength, forward) => {
+        ent.v.origin.set(start);
+        ent.v.velocity.fill(0);
+        f[g.timelength] = timelength;
+        f[g.buttons] = 0;
+        f.set([forward, 0, 0], g.movevalues);
+        qc.svRunStandardPlayerPhysics(ent);
+        return [...ent.v.origin, ...ent.v.velocity];
+      };
+      assertJson(after(0, 400), [...start, 0, 0, 0], "no time: no move");
+      assertJson(after(-0.05, 400), [...start, 0, 0, 0], "a time < 0: no move");
+      assertJson(after(NaN, 400), [...start, 0, 0, 0], "NaN: no move");
+      const moved = after(0.05, 400);
+      assert(moved[3] > 0, "the mod's movevalues: " + moved);
+      assertJson(after(5, 400), after(1, 400), "bounded to 1 s");
+    } finally {
+      Object.assign(g, savedGlobals);
+      f.set(saved);
+      state.restore();
+    }
+  });
+});
+
+Deno.test("#347 writes back the ground entity and the water type", async () => {
+  const { svRunStandardPlayerPhysics, svInputStep } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  const { edFindFieldOffset, prExtfields } = await import(
+    "../../src/vm/edict.ts"
+  );
+  await onStartMap("pmove-ground", async (client, _queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const flagsField = prExtfields.pmove_flags;
+    try {
+      svInputStep(50, 0, 0, 0);
+      ent.v.groundentity = prEdictToProg(prEdictNum(1));
+      ent.v.watertype = -3; // CONTENTS_WATER
+      svRunStandardPlayerPhysics(ent);
+      assertEqual(ent.v.groundentity, 0, "standing on the world");
+      assertEqual(ent.v.watertype, -1, "CONTENTS_EMPTY");
+      assert((ent.v.flags & m.FL_ONGROUND) !== 0, "on the ground");
+
+      // with .pmove_flags, the player's held jump is the field's
+      prExtfields.pmove_flags = edFindFieldOffset("ltime"); // a stand-in
+      const start = Float32Array.from(ent.v.origin);
+      for (const [held, jumps] of [[1, false], [0, true]]) {
+        ent.v.origin.set(start);
+        ent.v.velocity.fill(0);
+        ent.v.ltime = held;
+        client.jumpHeld = 0;
+        svInputStep(50, 2, 0, 0);
+        svRunStandardPlayerPhysics(ent);
+        assertEqual(ent.v.velocity[2] > 200, jumps, "held " + held);
+        assertEqual(ent.v.ltime, 1, "held after it");
+      }
+    } finally {
+      prExtfields.pmove_flags = flagsField;
+      ent.v.ltime = 0;
+      state.restore();
+    }
+  });
+});
+
+Deno.test("#347 moves a bot by Quakespasm-Spiked's mapping: its water jump in teleport_time, its held jump in .pmove_flags", async () => {
+  const { svRunStandardPlayerPhysics, svInputStep } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  const { edAlloc, edFree, edFindFieldOffset, prExtfields } = await import(
+    "../../src/vm/edict.ts"
+  );
+  const { svLinkEdict } = await import("../../src/sim/world.ts");
+  await onStartMap("pmove-bot", async (client, _queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const flagsField = prExtfields.pmove_flags;
+    // the player's spot, with the player out of it
+    const bot = makeBot(edAlloc, ent.v.origin);
+    const solid = ent.v.solid;
+    try {
+      ent.v.solid = 0;
+      svLinkEdict(m.sv.world, ent, false);
+      svLinkEdict(m.sv.world, bot, false);
+      prExtfields.pmove_flags = edFindFieldOffset("ltime"); // a stand-in
+      bot.v.ltime = 0;
+
+      // a water jump, in the air: QSS keeps it in teleport_time
+      bot.v.origin[2] += 30;
+      bot.v.teleport_time = m.sv.time + 0.7;
+      // QW's JumpButton counts a water jump down
+      svInputStep(50, 2, 0, 0);
+      svRunStandardPlayerPhysics(bot);
+      assertNear(bot.v.teleport_time, m.sv.time + 0.65, 1e-3, "less 50 ms");
+      assertEqual(bot.v.flags & m.FL_WATERJUMP, 0, "no FL_WATERJUMP");
+      bot.v.teleport_time = 0;
+      bot.v.ltime = 0;
+      svRunStandardPlayerPhysics(bot);
+      assertEqual(bot.v.teleport_time, 0, "none started");
+      bot.v.ltime = 0;
+
+      // the jump: held in .pmove_flags, and not repeated while held
+      bot.v.origin.set(ent.v.origin);
+      bot.v.velocity.fill(0);
+      bot.v.flags |= m.FL_ONGROUND;
+      svInputStep(50, 2, 0, 0);
+      svRunStandardPlayerPhysics(bot);
+      assert(bot.v.velocity[2] > 200, "jumped: " + bot.v.velocity[2]);
+      assertEqual(bot.v.ltime, 1, "PMF_JUMP_HELD");
+      assertEqual(client.jumpHeld, 0, "not the client's");
+      bot.v.origin.set(ent.v.origin);
+      bot.v.velocity.fill(0);
+      svRunStandardPlayerPhysics(bot);
+      assert(bot.v.velocity[2] <= 0, "held: no jump " + bot.v.velocity[2]);
+    } finally {
+      prExtfields.pmove_flags = flagsField;
+      ent.v.solid = solid;
+      edFree(bot);
+      svLinkEdict(m.sv.world, ent, false);
+      state.restore();
+    }
+  });
+});
+
+Deno.test("#347 moves no MOVETYPE_NONE edict, and runs no touches for one that is not solid", async () => {
+  const { svRunStandardPlayerPhysics, svInputStep } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
+  const { svLinkEdict } = await import("../../src/sim/world.ts");
+  await onStartMap("pmove-none", async (client, _queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const bot = makeBot(edAlloc, ent.v.origin);
+    const box = edAlloc();
+    let touches = 0;
+    try {
+      await withProgsFunctions([() => touches++], ([fTouch]) => {
+        svInputStep(50, 0, 0, 0);
+        // in the air, where a walk would fall
+        ent.v.movetype = m.MOVETYPE_NONE;
+        ent.v.origin[2] += 20;
+        ent.v.flags &= ~m.FL_ONGROUND;
+        const z = ent.v.origin[2];
+        svRunStandardPlayerPhysics(ent);
+        assertEqual(ent.v.origin[2], z, "MOVETYPE_NONE doesn't move");
+
+        // a bot falling onto a box, well above the player
+        bot.v.origin[2] += 100;
+        box.v.solid = SOLID_BBOX;
+        box.v.touch = fTouch;
+        box.v.origin.set(bot.v.origin);
+        box.v.origin[2] -= 24.5;
+        box.v.mins.set([-16, -16, -8]);
+        box.v.maxs.set([16, 16, 0]);
+        box.v.size.set([32, 32, 8]);
+        svLinkEdict(m.sv.world, box, false);
+        const start = Float32Array.from(bot.v.origin);
+        for (const [solid, want] of [[0, 0], [SOLID_SLIDEBOX, 1]]) {
+          bot.v.solid = solid;
+          bot.v.origin.set(start);
+          bot.v.velocity.set([0, 0, -100]);
+          touches = 0;
+          svRunStandardPlayerPhysics(bot);
+          assertEqual(touches > 0 ? 1 : 0, want, "solid " + solid);
+        }
+      });
+    } finally {
+      ent.v.movetype = m.MOVETYPE_WALK;
+      edFree(box);
+      edFree(bot);
+      state.restore();
     }
   });
 });

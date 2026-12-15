@@ -159,8 +159,10 @@ const {
   svMovevars,
   svPmoveLevel,
   svPmoveSnapshot,
+  svPmovePopTouches,
+  svPmovePushTouches,
+  svPmoveTouchCount,
   svPmoveTouched,
-  svPmoveTouches,
   svPmoveUndoJumps,
   svPmoveWriteBack,
 } = await import("../../src/server/pmove_driver.ts");
@@ -354,7 +356,7 @@ Deno.test("svPmoveWriteBack keeps .oldorigin where the box is clear", () => {
   }
 });
 
-Deno.test("svPmoveTouches lists each touched edict once, in order", () => {
+Deno.test("svPmovePushTouches keeps each touched edict once, in order, a frame per move", () => {
   const s = svPmove;
   s.numphysent = 3;
   s.physents[0].info = 0;
@@ -362,14 +364,30 @@ Deno.test("svPmoveTouches lists each touched edict once, in order", () => {
   s.physents[2].info = 9;
   s.numtouch = 5;
   [2, 0, 2, 1, 0].forEach((v, i) => s.touchindex[i] = v);
-  assertEqual(svPmoveTouches(), 3, "three edicts");
-  assertJson(
-    [svPmoveTouched(0), svPmoveTouched(1), svPmoveTouched(2)],
-    [9, 0, 7],
-    "first touch order",
-  );
+  const outer = svPmovePushTouches();
+  try {
+    assertEqual(svPmoveTouchCount(outer), 3, "three edicts");
+    // a touch's move pushes its own frame over the outer one
+    s.numtouch = 1;
+    s.touchindex[0] = 1;
+    const inner = svPmovePushTouches();
+    assertEqual(svPmoveTouchCount(inner), 1, "the inner move's one touch");
+    assertEqual(svPmoveTouched(inner, 0), 7, "the inner move's touch");
+    svPmovePopTouches(inner);
+    assertJson(
+      [0, 1, 2].map((i) => svPmoveTouched(outer, i)),
+      [9, 0, 7],
+      "the outer move's touches, in first touch order",
+    );
+  } finally {
+    svPmovePopTouches(outer);
+  }
   s.numtouch = 0;
-  assertEqual(svPmoveTouches(), 0, "no touches");
+  const none = svPmovePushTouches();
+  assertEqual(svPmoveTouchCount(none), 0, "no touches");
+  svPmovePopTouches(none);
+  assertEqual(svPmovePushTouches(), none, "popped back to the bottom");
+  svPmovePopTouches(none);
 });
 
 Deno.test("svPmoveDetectDrag notes id1's water drag once it is exact", () => {

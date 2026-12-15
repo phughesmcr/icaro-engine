@@ -1,0 +1,337 @@
+// Origin: Quakespasm-Spiked Quake/sv_user.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/server/pr_cmds.c; FTEQW engine/server/sv_user.c
+/**
+ * The player physics a server progs brings (docs/design/stage-5-pmove-protocol.md
+ * SV_RunClientCommand): the SSQC input_* globals, the SV_PlayerPhysics and
+ * SV_RunClientCommand entry points, and runstandardplayerphysics (#347),
+ * the engine's pmove for any edict.
+ */
+
+import type { Edict } from "../vm/progs.ts";
+import {
+  prEdictToProg,
+  prGlobalEdict,
+  prGlobalVector,
+  prNumForEdict,
+} from "../vm/progs.ts";
+import {
+  DEF_SAVEGLOBAL,
+  ev_float,
+  ev_vector,
+  OFS_PARM0,
+} from "../vm/opcodes.ts";
+import { edFindGlobal, prExtfields, prExtfuncs } from "../vm/edict.ts";
+import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
+import { prExecuteProgram } from "../vm/exec.ts";
+import {
+  BUTTON_JUMP,
+  playerMove,
+  PMF_JUMP_HELD,
+  PMF_LADDER,
+  pmGetOnLadder,
+} from "../sim/pmove/pmove.ts";
+import {
+  MOVETYPE_BOUNCE,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_TOSS,
+  MOVETYPE_WALK,
+} from "../sim/edict_constants.ts";
+import { svCheckVelocity } from "../sim/check_velocity.ts";
+import { svLinkEdict } from "../sim/world.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
+import type { Client } from "./state.ts";
+import { sv, svs } from "./state.ts";
+import {
+  svBuildPhysents,
+  svMovevars,
+  svPlayerGravity,
+  svPmove,
+  svPmoveDetectDrag,
+  svPmoveRestoreLocks,
+  svPmoveSnapshot,
+  svPmoveWriteBack,
+} from "./pmove_driver.ts";
+import {
+  sv_gameplayfix_spawnbeforethinks,
+  svFillMovevars,
+  svPmoveTouch,
+  svRunThink,
+} from "./physics.ts";
+
+/** The longest #347 move, as a move's (player.ts SV_MOVE_MAX_MSEC) */
+const MAX_MSEC = 1000;
+
+/**
+ * The server progs' input_* globals, as offsets, -1 where it has none or
+ * one of another type (svOverridesNewLevel). The client's are csqc/input.ts's.
+ * @see Quakespasm-Spiked Quake/progs.h QCEXTGLOBALS_GAME
+ */
+export const svInputGlobals = {
+  timelength: -1,
+  angles: -1,
+  movevalues: -1,
+  buttons: -1,
+  impulse: -1,
+  sequence: -1,
+  servertime: -1,
+};
+
+/**
+ * The step's command, as svWriteInputs put it in the globals: what #347
+ * runs for a global the progs lacks, and, while input_timelength still holds
+ * `timelength`, the step's exact length
+ */
+export const svInput = {
+  msec: 0,
+  /** input_timelength as written, in float32 */
+  timelength: 0,
+  buttons: 0,
+  impulse: 0,
+  sequence: 0,
+  angles: new Float32Array(3),
+  movevalues: new Float32Array(3),
+};
+
+/** The player whose SV_RunClientCommand runs, and whether #347 linked it */
+let _stepEnt: Edict | null = null;
+let _stepLinked = false;
+
+function globalOfs(name: string, type: number): number {
+  const d = edFindGlobal(name);
+  return d !== null && (d.type & ~DEF_SAVEGLOBAL) === type ? d.ofs : -1;
+}
+
+/** Finds the new progs' input_* globals; the server's VM is active */
+export function svOverridesNewLevel(): void {
+  const g = svInputGlobals;
+  g.timelength = globalOfs("input_timelength", ev_float);
+  g.angles = globalOfs("input_angles", ev_vector);
+  g.movevalues = globalOfs("input_movevalues", ev_vector);
+  g.buttons = globalOfs("input_buttons", ev_float);
+  g.impulse = globalOfs("input_impulse", ev_float);
+  g.sequence = globalOfs("input_sequence", ev_float);
+  g.servertime = globalOfs("input_servertime", ev_float);
+  _stepEnt = null;
+  _stepLinked = false;
+}
+
+/** The step's length and the command's buttons, impulse and sequence */
+export function svInputStep(
+  msec: number,
+  buttons: number,
+  impulse: number,
+  sequence: number,
+): void {
+  svInput.msec = msec;
+  svInput.buttons = buttons;
+  svInput.impulse = impulse;
+  svInput.sequence = sequence;
+}
+
+/**
+ * Puts svInput's step, with the player's view angles and client.cmd's
+ * movement, in the input_* globals the progs has. Lengths are seconds,
+ * angles degrees, movement units per second; input_impulse is 0 on all
+ * but a move's first step; input_servertime is sv.time.
+ * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadClientMove
+ * @see FTEQW engine/server/pr_cmds.c SV_SetSSQCInputs
+ */
+export function svWriteInputs(client: Client): void {
+  const ent = client.edict!;
+  const input = svInput;
+  input.angles.set(ent.v.v_angle);
+  const cmd = client.cmd;
+  input.movevalues[0] = cmd.forwardmove;
+  input.movevalues[1] = cmd.sidemove;
+  input.movevalues[2] = cmd.upmove;
+  input.timelength = Math.fround(input.msec * 0.001);
+
+  const g = svInputGlobals;
+  const f = qcvm.prGlobalsFloat;
+  if (g.timelength >= 0) f[g.timelength] = input.timelength;
+  if (g.angles >= 0) prGlobalVector(g.angles).set(input.angles);
+  if (g.movevalues >= 0) prGlobalVector(g.movevalues).set(input.movevalues);
+  if (g.buttons >= 0) f[g.buttons] = input.buttons;
+  if (g.impulse >= 0) f[g.impulse] = input.impulse;
+  if (g.sequence >= 0) f[g.sequence] = input.sequence;
+  if (g.servertime >= 0) f[g.servertime] = sv.time;
+}
+
+/**
+ * SV_PlayerPhysics, in place of the whole of SV_ClientThink, with the
+ * input_* globals set. The player's movetype physics follows as before.
+ * @see FTEQW engine/server/sv_user.c SV_ClientThink
+ */
+export function svRunPlayerPhysics(client: Client): void {
+  svWriteInputs(client);
+  const globals = prGlobalStruct();
+  globals.time = sv.time;
+  globals.self = prEdictToProg(client.edict!);
+  prExecuteProgram(prExtfuncs.SV_PlayerPhysics);
+}
+
+/**
+ * One step of a progs with SV_RunClientCommand, after the command and
+ * SV_ClientThink's preamble (no acceleration): the input_* globals,
+ * svCheckVelocity, PlayerPreThink (teleport_time and FL_WATERJUMP put back
+ * after it), the player's think, then the function. If no #347 linked the
+ * player, it is linked with triggers here. Velocity is not put back and the
+ * movetype's physics doesn't run. Returns whether PlayerPostThink may follow.
+ *
+ * Deviations: Quakespasm-Spiked runs no svCheckVelocity (FTEQW does), and
+ * leaves the link to #347, so a mod's frozen player would leave
+ * trigger_hurt; QSS puts back all of PreThink's velocity only when it runs
+ * pmove itself.
+ * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadClientMove
+ * @see FTEQW engine/server/pr_cmds.c SV_RunFullQCMovement
+ */
+export function svRunClientCommandStep(client: Client, ent: Edict): boolean {
+  if (!client.active) return false;
+  if (
+    client.knowntoqc === false && sv_gameplayfix_spawnbeforethinks.value !== 0
+  ) {
+    return false;
+  }
+  svWriteInputs(client);
+  svCheckVelocity(ent);
+
+  svPmoveSnapshot(ent);
+  const globals = prGlobalStruct();
+  globals.time = sv.time;
+  globals.self = prEdictToProg(ent);
+  prExecuteProgram(globals.PlayerPreThink);
+  svPmoveDetectDrag(ent, hostTiming.hostFrametime);
+  svPmoveRestoreLocks(ent);
+  if (!svRunThink(ent) || !client.active) return false;
+
+  const outerEnt = _stepEnt;
+  const outerLinked = _stepLinked;
+  _stepEnt = ent;
+  _stepLinked = false;
+  try {
+    globals.self = prEdictToProg(ent);
+    prExecuteProgram(prExtfuncs.SV_RunClientCommand);
+    if (ent.free || !client.active) return false;
+    if (!_stepLinked) {
+      svLinkEdict(sv.world, ent, true);
+      if (ent.free || !client.active) return false;
+    }
+    return true;
+  } finally {
+    _stepEnt = outerEnt;
+    _stepLinked = outerLinked;
+  }
+}
+
+/** ent's client, if it is an active client's player */
+function clientOf(ent: Edict): Client | null {
+  const num = prNumForEdict(ent);
+  if (num < 1 || num > svs.maxclients) return null;
+  const client = svs.clients[num - 1];
+  return client.active && client.edict === ent ? client : null;
+}
+
+/**
+ * void(entity e) runstandardplayerphysics = #347: one pmove of e by the
+ * input_* globals (svInput's step for any the progs lacks), against the
+ * physents around it, written back, then linked and touched if e is solid.
+ * WALK walks, TOSS and BOUNCE move as dead, NOCLIP as QW's spectator;
+ * nothing else moves.
+ *
+ * A client's player keeps its pmove state as a pmove step does: the water
+ * jump is the client's, teleport_time only the back-move lock. Any other
+ * edict (a bot) has Quakespasm-Spiked's mapping, its water jump in
+ * teleport_time and no lock. Jump held is .pmove_flags (and the ladder),
+ * or the client's without the field.
+ *
+ * Deviations from Quakespasm-Spiked: no fly (its PM_FLY), one hull for any
+ * box, .gravity scales gravity as on a pmove step, and a move's solid
+ * touches run once each.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_both_pmove
+ */
+export function pfRunstandardplayerphysics(): void {
+  svRunStandardPlayerPhysics(prGlobalEdict(OFS_PARM0));
+}
+
+/** #347's move of ent */
+export function svRunStandardPlayerPhysics(ent: Edict): void {
+  const v = ent.v;
+  let dead = v.health <= 0;
+  let spectator = false;
+  switch (v.movetype) {
+    case MOVETYPE_WALK:
+      break;
+    case MOVETYPE_TOSS:
+    case MOVETYPE_BOUNCE:
+      dead = true;
+      break;
+    case MOVETYPE_NOCLIP:
+      spectator = true;
+      break;
+    default:
+      return;
+  }
+
+  // the command, from the globals or the step's
+  const g = svInputGlobals;
+  const input = svInput;
+  const f = qcvm.prGlobalsFloat;
+  let msec = input.msec;
+  if (g.timelength >= 0 && f[g.timelength] !== input.timelength) {
+    msec = f[g.timelength] * 1000;
+  }
+  if (!(msec > 0)) return; // NaN too
+  if (msec > MAX_MSEC) msec = MAX_MSEC;
+
+  const s = svPmove;
+  const cmd = s.cmd;
+  cmd.msec = msec;
+  cmd.angles.set(g.angles >= 0 ? prGlobalVector(g.angles) : input.angles);
+  const move = g.movevalues >= 0 ?
+    prGlobalVector(g.movevalues) :
+    input.movevalues;
+  cmd.forwardmove = move[0];
+  cmd.sidemove = move[1];
+  cmd.upmove = move[2];
+  cmd.buttons = g.buttons >= 0 ? f[g.buttons] | 0 : input.buttons;
+  s.angles.set(cmd.angles);
+  s.origin.set(v.origin);
+  s.velocity.set(v.velocity);
+
+  const client = clientOf(ent);
+  const flagsField = prExtfields.pmove_flags;
+  const pmoveFlags = flagsField >= 0 ?
+    ent._fieldAccessor.getFloat(flagsField) | 0 :
+    0;
+  const lock = v.teleport_time - sv.time;
+  if (client !== null) {
+    s.waterjumptime = client.waterJumpTime;
+    s.teleporttime = lock > 0 ? lock : 0;
+    s.oldbuttons = flagsField >= 0 ?
+      ((pmoveFlags & PMF_JUMP_HELD) !== 0 ? BUTTON_JUMP : 0) :
+      client.jumpHeld;
+  } else {
+    s.waterjumptime = lock > 0 ? lock : 0;
+    s.teleporttime = 0;
+    s.oldbuttons = (pmoveFlags & PMF_JUMP_HELD) !== 0 ? BUTTON_JUMP : 0;
+  }
+  s.dead = dead;
+  s.spectator = spectator;
+  s.nqphysics = false;
+
+  svFillMovevars(svMovevars);
+  svMovevars.entgravity = svPlayerGravity(ent);
+  svBuildPhysents(s, ent, msec * 0.001, svMovevars.maxvelocity);
+  playerMove(s, svMovevars);
+  svPmoveWriteBack(client, ent);
+  if (flagsField >= 0) {
+    let flags = pmoveFlags & ~(PMF_JUMP_HELD | PMF_LADDER);
+    if ((s.oldbuttons & BUTTON_JUMP) !== 0) flags |= PMF_JUMP_HELD;
+    if (pmGetOnLadder(s)) flags |= PMF_LADDER;
+    ent._fieldAccessor.setFloat(flagsField, flags);
+  }
+
+  // QSS: a solid edict is linked with triggers and touches; others aren't
+  if (v.solid === 0) return;
+  if (ent === _stepEnt) _stepLinked = true;
+  svPmoveTouch(ent, client, true);
+}

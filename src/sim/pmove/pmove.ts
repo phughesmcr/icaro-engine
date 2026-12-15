@@ -48,6 +48,14 @@ import { brushBlocks, PITCH, ROLL, STEPSIZE, YAW } from "../limits.ts";
 
 // Movement constants
 export const BUTTON_JUMP = 2;
+/**
+ * `.pmove_flags`, where runstandardplayerphysics (#347) keeps an edict's
+ * state: the jump is still held from the last move, and the move was on a
+ * ladder
+ * @see Quakespasm-Spiked Quake/pmove.h PMF_JUMP_HELD
+ */
+export const PMF_JUMP_HELD = 1;
+export const PMF_LADDER = 2;
 const STOP_EPSILON = 0.1;
 const MAX_CLIP_PLANES = 5;
 const DIST_EPSILON = 0.03125; // 1/32 epsilon for floating point

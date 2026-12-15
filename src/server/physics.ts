@@ -63,9 +63,11 @@ import {
   svPmoveEligible,
   svPmoveFill,
   svPmoveLevel,
+  svPmovePopTouches,
+  svPmovePushTouches,
   svPmoveSnapshot,
+  svPmoveTouchCount,
   svPmoveTouched,
-  svPmoveTouches,
   svPmoveUndoJumps,
   svPmoveWriteBack,
 } from "./pmove_driver.ts";
@@ -478,7 +480,7 @@ export function svCheckAllEnts(): void {
  * Returns false if the entity removed itself.
  * @see WinQuake/sv_phys.c SV_RunThink
  */
-function svRunThink(ent: Edict): boolean {
+export function svRunThink(ent: Edict): boolean {
   let thinktime;
 
   thinktime = ent.v.nextthink;
@@ -1303,17 +1305,35 @@ function svPmoveStep(
   svBuildPhysents(svPmove, ent, frametime, svMovevars.maxvelocity);
   playerMove(svPmove, svMovevars);
   svPmoveWriteBack(client, ent);
+  return svPmoveTouch(ent, client, true);
+}
 
-  svLinkEdict(sv.world, ent, true);
-  if (ent.free || !client.active) return false;
-  const n = svPmoveTouches();
-  for (let i = 0; i < n; i++) {
-    const other = prEdictNum(svPmoveTouched(i));
-    if (other.free) continue;
-    svImpact(ent, other);
-    if (ent.free || !client.active) return false;
+/**
+ * After svPmove's move of ent is written back: links ent with triggers (if
+ * `link`), then runs each distinct solid touch once. The touches are kept
+ * before the link, as a trigger's touch may run another move. Returns false
+ * if ent was freed or its client dropped.
+ * @see docs/design/stage-5-pmove-protocol.md Triggers and touches
+ */
+export function svPmoveTouch(
+  ent: Edict,
+  client: Client | null,
+  link: boolean,
+): boolean {
+  const frame = svPmovePushTouches();
+  try {
+    if (link) svLinkEdict(sv.world, ent, true);
+    const n = svPmoveTouchCount(frame);
+    for (let i = 0; i < n; i++) {
+      if (ent.free || (client !== null && !client.active)) return false;
+      const other = prEdictNum(svPmoveTouched(frame, i));
+      if (other.free) continue;
+      svImpact(ent, other);
+    }
+    return !ent.free && (client === null || client.active);
+  } finally {
+    svPmovePopTouches(frame);
   }
-  return true;
 }
 
 /**

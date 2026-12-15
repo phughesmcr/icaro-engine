@@ -742,6 +742,16 @@ is [below](#depends-on-stage-4).
    `watertype`; an override mod through a teleporter keeps the lock and starts
    no water jump; `SV_PlayerPhysics` replaces acceleration and the player
    still moves; `pr_no_playerphysics 1` gives the pmove step.
+
+   Checked in PR 7: the client predicts an `SV_RunClientCommand` player only
+   for the walk in the standard hull. #347 runs QW's spectator move for
+   `NOCLIP`, where the client's arm is NetQuake's, and has no fly. #347 reads
+   `input_timelength` as written while the progs leaves it, so a function of
+   only #347 lands where the pmove step does (`player_test.ts`). The solid
+   touches of a step are kept before its link, as a trigger's touch may run
+   #347 on another edict. Left for later: the client builtin's write-back of
+   `teleport_time`, `groundentity` and the ladder, and one physent build for
+   both (stage 4 PR 12).
 8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
    no other PR touches `src/`). Same test outcomes, count and bench checksums.
    The three readers are built in `demo/readers.ts`'s `clDemoReaders`, which
