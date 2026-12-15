@@ -14,6 +14,7 @@ const { cl, clDlights } = await import("../../src/client/session.ts");
 const { MAX_DLIGHTS } = await import("../../src/sim/limits.ts");
 const view = await import("../../src/client/view/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
+const { rRenderDlights } = await import("../../src/render/dynamic_light.ts");
 const { TR_BindClient, TR_RenderDlights, clFrame } = await import(
   "../support/render_bind.ts"
 );
@@ -657,6 +658,21 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
     glquake.gl_flashblend.value = 1;
     TR_RenderDlights(scene);
     assertEqual(scene.children.length, 1, "corona back with flashblend 1");
+
+    // the table's place, size and display colour
+    const { coronas } = threeScene.tables;
+    coronas.origin.set([1, 2, 3]);
+    coronas.radius[0] = 35;
+    coronas.color.set([1, 0.5, 0.2]);
+    rRenderDlights(coronas, scene);
+    const [corona] = scene.children;
+    assertEqual(corona.position.toArray().join(), "1,2,3", "place");
+    assertEqual(corona.scale.x, 70, "its diameter");
+    assertEqual(
+      corona.material.userData.uTint.value.getHexString(),
+      "ff8033",
+      "colour",
+    );
   } finally {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;

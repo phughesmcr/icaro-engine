@@ -490,6 +490,17 @@ it("lists and marks nothing for a view without the world", () => {
   assertEquals(state.cAliasPolys, 0);
 });
 
+it("keeps the surfaces' change until the renderer has shown it", () => {
+  surfaces[2].flags &= ~SURF_DRAWSKY; // no skyroom: each view is from one leaf
+  draw();
+  const { world: table } = scene.tables;
+  for (const changed of [false, true]) {
+    table.visibleChanged = changed;
+    draw();
+    assertEquals(table.visibleChanged, changed, "nothing new was marked");
+  }
+});
+
 it("fills the view's coronas and blend before the skyroom, by the view's eye", () => {
   gl_flashblend.value = 1;
   try {

@@ -2,6 +2,7 @@
 // the gun's FOV scale.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import * as THREE from "three";
 import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -15,7 +16,7 @@ const _noCache = new DrawCache();
 const { aliasRow, aliasTable, cacheOf, drawAlias } = await import(
   "../support/alias_row.ts"
 );
-const { INSTANCE_GUN } = await import(
+const { INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
   "../../src/platform/ports/scene_port.ts"
 );
 const gl_materials = await import("../../src/render/materials.ts");
@@ -696,5 +697,91 @@ Deno.test("cl_gun_x/y/z move the view model right, up and forward (Ironwail r_al
     vpn.set(saved[0]);
     vright.set(saved[1]);
     vup.set(saved[2]);
+  }
+});
+
+Deno.test("each mesh of a row carries its label, a weapon's the weapon's", async () => {
+  const { rDrawEntitiesOnList, rDrawViewModel } = await import(
+    "../../src/render/scene_passes.ts"
+  );
+  const { instancesFillEntities } = await import(
+    "../../src/render/frontend/instances.ts"
+  );
+  const { drawCache } = await import("../../src/render/draw_cache.ts");
+  const { rState } = await import("../../src/render/render_state.ts");
+  const texture = rTextureAdd({ dispose() {} });
+  const entity = (index, model) =>
+    Object.assign(new Entity(), { _entityIndex: index, model });
+  const model = (type, fields) => ({
+    name: "test",
+    type,
+    flags: 0,
+    mins: [-1, -1, -1],
+    maxs: [1, 1, 1],
+    ...fields,
+  });
+  const frameptr = {
+    glTextureNum: texture,
+    left: -1,
+    right: 1,
+    up: 1,
+    down: -1,
+  };
+  const alias = model(types_mod.mod_alias, {
+    cache: {
+      data: Object.assign(new types_mod.AliasHdr(), buildHeader(), {
+        frames: [{ firstpose: 0, numposes: 1 }],
+      }),
+    },
+  });
+  const monster = entity(5, alias);
+  const gun = entity(0, alias);
+  const door = entity(
+    6,
+    model(types_mod.mod_brush, {
+      firstmodelsurface: 0,
+      nummodelsurfaces: 0,
+      surfaces: [],
+      radius: 2,
+    }),
+  );
+  const sprite = entity(
+    7,
+    model(types_mod.mod_sprite, {
+      cache: {
+        data: {
+          type: 0,
+          numframes: 1,
+          frames: [{ type: types_mod.SPR_SINGLE, frameptr }],
+        },
+      },
+    }),
+  );
+  const frame = {
+    time: 1,
+    maxclients: 1,
+    dlights: [],
+    visedicts: [monster, gun, door, sprite],
+    numvisedicts: 4,
+  };
+  const t = threeTables.instances;
+  const oldScene = rState.scene;
+  const oldCount = t.count;
+  rState.scene = new THREE.Scene();
+  try {
+    instancesFillEntities(t, frame, null, rState);
+    assertEqual(t.count, 4, "rows");
+    t.flags[1] |= INSTANCE_VIEWMODEL;
+    rDrawEntitiesOnList();
+    rDrawViewModel();
+    const label = (e, mesh) => drawCache(e.renderKey)[mesh]._quakeLabel;
+    assertEqual(label(monster, "aliasMesh"), 5, "a monster");
+    assertEqual(label(gun, "aliasMesh"), glquake.QUAKE_LABEL_GUN, "the weapon");
+    assertEqual(label(door, "brushGroup"), 6, "a brush entity");
+    assertEqual(label(sprite, "spriteMesh"), 7, "a sprite");
+  } finally {
+    t.flags.fill(0, 0, 4);
+    t.count = oldCount;
+    rState.scene = oldScene;
   }
 });
