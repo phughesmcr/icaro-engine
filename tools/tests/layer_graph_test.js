@@ -605,3 +605,34 @@ Deno.test("layer graph refuses a value import to a sub-layer above", () => {
     Deno.removeSync(root, { recursive: true });
   }
 });
+
+Deno.test("only server/, wire/ and the roots import server/", () => {
+  const server = 'import "../server/s.ts";\n';
+  const root = makeTree({
+    "server/entry.js": 'import "../src/wire/w.ts";\n',
+    "src/server/s.ts": "export const s = 1;\n",
+    "src/wire/w.ts": server,
+    "src/client/c.ts": server,
+    "src/fx/f.ts": server,
+    "src/host/h.ts": server + 'import type { S } from "../server/t.ts";\n',
+    "src/render/r.ts": server,
+    "src/server/t.ts": "export type S = number;\n",
+    "src/ui/u.ts": server,
+  });
+  try {
+    const res = analyse(root, { "server/entry.js": "app" });
+    assertEqual(
+      res.violations.map(violationKey).join("\n"),
+      [
+        "upward src/client/c.ts -> src/server/s.ts",
+        "upward src/fx/f.ts -> src/server/s.ts",
+        "upward src/host/h.ts -> src/server/s.ts",
+        "upward src/render/r.ts -> src/server/s.ts",
+        "upward src/ui/u.ts -> src/server/s.ts",
+      ].join("\n"),
+      "violations",
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
