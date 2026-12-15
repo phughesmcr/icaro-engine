@@ -34,7 +34,7 @@ Decided 2026-12-13:
 Decided 2026-12-14 ([details](#owner-decisions-2026-12-14)):
 
 - PRs 1, 5 and 9 start before stage 4 finishes; 3, 4, 6 and 7 wait for it.
-- Single player predicts from PR 6.
+- Single player predicts, deferred from PR 6 to a PR of its own (see decision 2).
 - Behaviour PRs before stage 4 PR 8 sweep in thread and smoke both ways.
 
 ## Today
@@ -193,7 +193,7 @@ step `svRunCmd` runs:
    handle the new state, with nothing undone.
 8. **Undo** id1's jump writes and restore the other two snapshot values
    (below). Then `svCheckVelocity`.
-9. **Move:** `svRunThink` (return if the player was freed), `ladderAhead`,
+9. **Move:** `svRunThink` (return if the player was freed),
    build the physents, fill the pmove state, `playerMove`, write back.
 10. `svLinkEdict(..., true)`: `svTouchLinks` fires triggers, items and
     teleporters.
@@ -227,7 +227,7 @@ the move, before any link or touch.
 | `onground`, ground entity            | recomputed by the move                                        | `FL_ONGROUND`; `groundentity` from the ground physent's `info` |
 | `waterlevel`, `watertype`            | recomputed by the move                                        | `.waterlevel`, `.watertype` |
 | waterjumping                         |                                                               | `FL_WATERJUMP` set iff `waterJumpTime > 0` |
-| `onladder`                           | `ladderAhead`, this step                                      | `client.onladder` |
+| `onladder`                           | recomputed by the move (`ladderAheadOfPlayer`)                | `client.onladder` (`pmGetOnLadder`) |
 | `movevars.entgravity`                | `.gravity`, 0 meaning 1 (as `svAddGravity`)                   | nothing |
 |                                      |                                                               | `.oldorigin`: the new origin, if the box is clear there |
 
@@ -342,9 +342,12 @@ commands of a message (`1641-1657`).
   branch that keeps today's NetQuake ladder feel (`nqWaterMove` with
   `onladder`, then the fly move, no gravity), traced after QSS's
   `PM_LadderMove` (`pmove.c:608`). `onladder` is set on both sides from the
-  command's view yaw: the server's `ladderAhead` (`physics.ts:1150`) uses
-  `angles[1]` today and the client's `ladderAheadOfPlayer` (`pmove.ts:2124`)
-  takes a yaw, so the pmove step passes both the same one.
+  command's view yaw. The server's `ladderAhead` (`physics.ts`) uses
+  `angles[1]`, and pmove's `ladderAheadOfPlayer` takes a yaw. Built: the QW
+  arm sets `onladder` itself after its first categorize, from `cmd.angles`'
+  yaw and out of deep water, as QSS's `PM_CatagorizePosition` does, so both
+  sides run the same test on their own physents and the server reads the
+  result back with `pmGetOnLadder`.
 - **Split length.** The server halves above 100 ms in float
   (`player.ts:805-808`, `svRunCmd`); the client's QW path halves above 50 ms
   with `Math.floor` (`prediction.ts:1594-1605`, `clPredictUsercmd`). Both use the server's rule, from one
@@ -537,8 +540,11 @@ wrong.
 - CSQC's `runstandardplayerphysics` then runs `playerMove` for `WALK`, which
   matches the server builtin. Update `docs/wiki/quakec.md` and
   `docs/design/csqc-full-design.md`, which name the cvar.
-- `tests/client/predict/prediction_nq_test.ts` keeps its `FLY` / `NOCLIP` cases;
-  its walk cases move to `playerMove`.
+- `tests/client/predict/prediction_nq_test.ts` had only walk cases. They
+  compared the client's NetQuake arm with `svWalkMove`, which prediction no
+  longer pairs, so the file went; its angle, split and countdown tests moved
+  to `prediction_test.ts`, and what walking lost is listed in
+  `docs/wiki/server.md`.
 
 ### Predicting QuakeC water drag
 
@@ -722,6 +728,12 @@ is [below](#depends-on-stage-4).
    `PMOVE_BOUND` row in `tools/layer_graph.js` (`prediction.ts` exporting
    under pmove.c's names) and the test-only entry points `pmNQMove`,
    `pmPointContents` and `pmTestPlayerPosition` can go.
+
+   Checked in PR 6: the row stays while `prediction.ts` exports the client's
+   state as `pmove` and `movevars`; renaming them is a mechanical PR of its
+   own. `pmTestPlayerPosition` now has a caller (`pmove_driver.ts`).
+   `pmNQMove` and `pmPointContents` are still test-only, and can go with
+   the NetQuake walk arm, which prediction no longer runs.
 7. **Overrides** (behaviour): SSQC `input_*`, builtin #347,
    `pr_no_playerphysics`, both functions. `SV_RunClientCommand` mods start
    predicting. Tests, in `player_test.ts` and
@@ -805,9 +817,11 @@ Two things stage 4 has decided for this stage:
    [risk row](stage-4-separate-realms.md#risks-and-rollbacks) says the same.
    For 3 and 4 this was overridden by the coordinator 2026-12-14 (owner's
    standing override authority): with stage 4 PR 5 not merged, they were
-   built from dev that night (4 stacked on 3) and merge on their netplay, run
-   head only against a dev baseline taken then. A regression is then pinned
-   between that dev and the PR; PR 5's re-baseline stays its own.
+   built from dev that night (4 stacked on 3). 3 merged on its netplay, run
+   head only against a dev baseline taken then (#1218); 4, under the faster
+   rules that followed, on checksums and CI, with the batched netplay on dev
+   after it. A regression is then pinned between that dev and the PR; PR 5's
+   re-baseline stays its own.
 2. **Single player predicts from PR 6** ("Yes, from PR 6"). Today it does not:
    `clServerInStep` treats single player as in step with its server. Stage 4
    puts that server in a Worker whose reply is read a page frame after the
@@ -817,6 +831,8 @@ Two things stage 4 has decided for this stage:
    `PF_NOPREDICT` and the lockstep `step` mode of stage 4 PR 6, which is in
    step by construction, not `serverInThread()` or `maxClients`. PR 6 records
    the feel change (movement stops trailing input by a frame).
+   Deferred 2026-12-15: PR 6 (#1258) leaves `clServerInStep` as it is, and
+   single player predicts in a PR of its own, with a browser check.
 3. **Behaviour PRs before stage 4 PR 8 sweep in thread** ("Yes"). They (5 and
    9) run the content sweep as it is, in thread, and the smoke test with
    `serverworker` 0 and 1. PR 6 waits for PR 8, so its sweep runs on the

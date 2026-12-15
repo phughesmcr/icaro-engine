@@ -11,6 +11,7 @@ import {
   NQFIX_MAXVELOCITY_LENGTH,
   sv_gameplayfix_maxvelocitylength,
   sv_gravity,
+  sv_maxvelocity,
 } from "../sim/phys_cvars.ts";
 import { svCheckVelocity } from "../sim/check_velocity.ts";
 import {
@@ -33,6 +34,7 @@ import {
   SOLID_TRIGGER,
 } from "../sim/limits.ts";
 import {
+  prEdictNum,
   prEdictToProg,
   prGetString,
   prNextEdict,
@@ -51,7 +53,22 @@ import {
 } from "../vm/handlers.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { qcvm } from "../vm/progs_state.ts";
-import { sv, svs } from "./state.ts";
+import { type Client, sv, svs } from "./state.ts";
+import { BUTTON_JUMP, type Movevars, playerMove } from "../sim/pmove/pmove.ts";
+import {
+  svBuildPhysents,
+  svMovevars,
+  svPmove,
+  svPmoveDetectDrag,
+  svPmoveEligible,
+  svPmoveFill,
+  svPmoveLevel,
+  svPmoveSnapshot,
+  svPmoveTouched,
+  svPmoveTouches,
+  svPmoveUndoJumps,
+  svPmoveWriteBack,
+} from "./pmove_driver.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
@@ -197,10 +214,32 @@ export const sv_accelerate = new Cvar("sv_accelerate", "10");
  * is 4, which with its level factor is three times NetQuake's friction fully
  * under water; 1.333 matches NetQuake there (docs/design/stage-5-pmove-protocol.md,
  * Water friction). The server's `SV_WaterMove` still uses `sv_friction` until
- * the server runs pmove.
+ * the server runs pmove. Kept apart from `sv_friction`, as in QW: from stage 5
+ * PR 6, `sv_friction` and the Local game menu's Friction slider set ground
+ * and ladder friction and this sets water friction, where NetQuake's `SV_WaterMove`
+ * used `sv_friction` for both. Deriving one from the other would give QW's
+ * name a meaning QW mods and configs don't expect.
  * @see QW/server/sv_phys.c sv_waterfriction
  */
 export const sv_waterfriction = new Cvar("sv_waterfriction", "1.333");
+/**
+ * Whether clients predict QuakeC's water drag (id1's WaterMove, in
+ * PlayerPreThink, which the client can't run): -1 detects it from the
+ * progs (svPmoveDetectDrag), 0 never predicts it and 1 always does. It
+ * changes prediction only, never the server's movement.
+ * @see docs/design/stage-5-pmove-protocol.md Predicting QuakeC water drag
+ */
+export const sv_predict_waterdrag = new Cvar("sv_predict_waterdrag", "-1");
+
+/** id1 WaterMove's drag per water level, for the client's pmove */
+const WATERDRAG = 0.8;
+
+/** The water drag clients predict: WATERDRAG or 0 (sv_predict_waterdrag) */
+export function svPredictedWaterdrag(): number {
+  const set = sv_predict_waterdrag.value;
+  if (set < 0) return svPmoveLevel.waterdrag ? WATERDRAG : 0;
+  return set !== 0 ? WATERDRAG : 0;
+}
 export const sv_idealpitchscale = new Cvar("sv_idealpitchscale", "0.8");
 // Ironwail: when set, only the world and the clients run physics and sv.time
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
@@ -268,6 +307,33 @@ export function svMovefixMask(): number {
     0) |
     (sv_gameplayfix_entityground.value !== 0 ? NQFIX_ENTITY_GROUND : 0) |
     (sv_gameplayfix_creasevelocity.value !== 0 ? NQFIX_CREASE_VELOCITY : 0);
+}
+
+/**
+ * Fills vars with the server's movevars, as _movevars sends them and the
+ * server's own pmove steps move by (pmove_driver.ts): one source for both
+ * sides. entgravity is 1 here; a pmove step sets the player's own.
+ * altnoclip is left 0 (player.ts's sv_altnoclip, for the NQ arms only):
+ * svWriteMovevars sets it.
+ */
+export function svFillMovevars(vars: Movevars): Movevars {
+  vars.gravity = sv_gravity.value;
+  vars.stopspeed = sv_stopspeed.value;
+  vars.maxspeed = sv_maxspeed.value;
+  vars.spectatormaxspeed = 500; // no cvar in NQ
+  vars.accelerate = sv_accelerate.value;
+  vars.airaccelerate = 0.7; // no cvar in NQ
+  vars.wateraccelerate = 10; // no cvar in NQ
+  vars.friction = sv_friction.value;
+  vars.waterfriction = sv_waterfriction.value;
+  vars.entgravity = 1.0;
+  vars.edgefriction = sv_edgefriction.value;
+  vars.maxvelocity = sv_maxvelocity.value;
+  vars.altnoclip = 0;
+  vars.gameplayfix = svMovefixMask();
+  vars.bunnyspeedcap = pm_bunnyspeedcap.value;
+  vars.waterdrag = 0; // the server's QuakeC drags; only the client predicts it
+  return vars;
 }
 
 /**
@@ -1213,6 +1279,44 @@ export function svWalkMove(ent: Edict): void {
 }
 
 /**
+ * A pmove step after PlayerPreThink: undo id1's jump writes, the think, then
+ * playerMove on the physents around the player, written back to the edict,
+ * then the link with triggers and each solid touch once. Returns false if
+ * the player was freed or the client dropped.
+ * @see QW/server/sv_user.c SV_RunCmd
+ * @see docs/design/stage-5-pmove-protocol.md The pmove step
+ */
+function svPmoveStep(
+  client: Client,
+  ent: Edict,
+  msec: number,
+  buttons: number,
+): boolean {
+  const frametime = hostTiming.hostFrametime;
+  const oldbuttons = svPmoveUndoJumps(ent, client.jumpHeld, frametime);
+  svCheckVelocity(ent);
+  if (!svRunThink(ent)) {
+    return false;
+  }
+  svFillMovevars(svMovevars);
+  svPmoveFill(client, ent, msec, buttons, oldbuttons);
+  svBuildPhysents(svPmove, ent, frametime, svMovevars.maxvelocity);
+  playerMove(svPmove, svMovevars);
+  svPmoveWriteBack(client, ent);
+
+  svLinkEdict(sv.world, ent, true);
+  if (ent.free || !client.active) return false;
+  const n = svPmoveTouches();
+  for (let i = 0; i < n; i++) {
+    const other = prEdictNum(svPmoveTouched(i));
+    if (other.free) continue;
+    svImpact(ent, other);
+    if (ent.free || !client.active) return false;
+  }
+  return true;
+}
+
+/**
  * Player character actions: one step and PlayerPostThink. Clients whose
  * moves run as they arrive run the step per move and PlayerPostThink once per
  * packet instead (player.ts svRunCmd and svRunPostThink).
@@ -1226,10 +1330,22 @@ export function svPhysicsClient(ent: Edict, num: number): void {
  * SV_Physics_Client up to its link: PlayerPreThink, the think and the move.
  * Returns whether PlayerPostThink may follow: false for an unconnected slot,
  * a client not yet put in the server, or a player its think freed.
+ *
+ * A step of `pmoveMsec` (above 0: svRunMoveSteps found it eligible before
+ * PlayerPreThink, and ran svClientThink without acceleration) moves by
+ * pmove if PlayerPreThink left it eligible: svPmoveStep. `buttons` are the
+ * command's, for pmove's jump; a step without a move reads .button2.
  * @see WinQuake/sv_phys.c SV_Physics_Client
+ * @see QW/server/sv_user.c SV_RunCmd
  */
-export function svPhysicsClientStep(ent: Edict, num: number): boolean {
-  if (!svs.clients[num - 1].active) {
+export function svPhysicsClientStep(
+  ent: Edict,
+  num: number,
+  pmoveMsec = 0,
+  buttons = -1,
+): boolean {
+  const client = svs.clients[num - 1];
+  if (!client.active) {
     return false; // unconnected slot
   }
   // Not in id's: as QSS, no PlayerPreThink before PutClientInServer when
@@ -1242,10 +1358,23 @@ export function svPhysicsClientStep(ent: Edict, num: number): boolean {
   }
 
   // call standard client pre-think
+  // the command's jump, before PlayerPreThink can clear .button2
+  const jump = buttons >= 0 ?
+    buttons & BUTTON_JUMP :
+    (ent.v.button2 !== 0 ? BUTTON_JUMP : 0);
+  svPmoveSnapshot(ent);
   const globals = prGlobalStruct();
   globals.time = sv.time;
   globals.self = prEdictToProg(ent);
   prExecuteProgram(globals.PlayerPreThink);
+  svPmoveDetectDrag(ent, hostTiming.hostFrametime);
+
+  if (pmoveMsec > 0 && svPmoveEligible(ent)) {
+    return svPmoveStep(client, ent, pmoveMsec, buttons);
+  }
+  // a step that runs no playerMove: a held button doesn't jump after it
+  client.jumpHeld = jump;
+  client.waterJumpTime = 0;
 
   // do a move
   svCheckVelocity(ent);

@@ -75,7 +75,10 @@ export const PROTOCOL_ICARO = 1015;
 // with that file in chunks.
 // Revision 13 adds ICARO_EXT_PACKET: the client program's sendpacket, a
 // string for the server program's SV_ParseConnectionlessPacket.
-export const ICARO_REVISION = 13;
+// Revision 14 adds PF_NOPREDICT on svc_playerinfo and _movevars argument 16
+// (the water drag to predict): the server moves players by pmove, and the
+// client predicts with it unless told not to (stage 5 PR 6).
+export const ICARO_REVISION = 14;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
@@ -429,6 +432,11 @@ export const PF_TELEPORT = 1 << 13;
 // Not in QW: [byte] the player's alpha (ENTALPHA_ENCODE), not sent if
 // ENTALPHA_DEFAULT. Ironwail sends player entities with U_ALPHA.
 export const PF_ALPHA = 1 << 14;
+// Not in QW: the server doesn't move this player by pmove, or not as the
+// client can (SV_PlayerPhysics, .customphysics, a pause, a hull or movetype
+// it doesn't predict), so the client takes the server's position and does
+// not extrapolate it (every player's entry)
+export const PF_NOPREDICT = 1 << 15;
 
 // command move bits (for delta compression of Usercmd)
 export const CM_ANGLE1 = 1 << 0;

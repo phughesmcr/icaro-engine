@@ -46,7 +46,9 @@ server runs NetQuake physics.
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, skin contents | QSS, FTE | done | #849, #847, #858, #876 |
 | Physics fix cvars (`sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`) | QSS | done | #854 |
 | Opt-in fixes for Quake Info Pool's physics bugs: `sv_gameplayfix_maxvelocitylength` (#31), `_entityground` (#73), `_creasevelocity` (#10), `pm_bunnyspeedcap` (#5), `_tosssplash` (#2) | Icaro, QSS, DP | done | #1049; all default 0; all but the last reach the client's prediction in `_movevars` arguments 14 and 15 |
-| `sv_waterfriction`: QuakeWorld's water friction, default 1.333 (QW's 4 would triple NetQuake's fully under water) | QW | partial | #1204 (stage 5 PR 5); `_movevars` argument 9, re-sent on a change; only a `cl_nqpmove 0` client predicts with it until the server runs pmove (stage 5 PR 6) |
+| `sv_waterfriction`: QuakeWorld's water friction, default 1.333 (QW's 4 would triple NetQuake's fully under water) | QW | done | #1204 (stage 5 PR 5), stage 5 PR 6; `_movevars` argument 9, re-sent on a change; the server's pmove steps and every client's prediction use it (stage 5 PR 6). Kept apart from `sv_friction`, as in QW: `sv_friction` (and the Local game menu's Friction slider) no longer changes swimming; the owner can reverse this |
+| The server moves players by pmove (`pmove_driver.ts`): a `MOVETYPE_WALK` player in the standard hull, without `.customphysics` or `.pausetime`, in a progs without `SV_PlayerPhysics` or `SV_RunClientCommand`; it undoes id1's jump writes in `PlayerPreThink`, holds the jump in `client.jumpHeld` and the water jump in `client.waterJumpTime`, and touches each solid once | QW, QSS | partial | stage 5 PR 6; the exact-match harness in `tests/server/player_test.ts` |
+| `sv_predict_waterdrag`: whether clients predict QuakeC's water drag (id1's `WaterMove`); `-1` (default) detects it per level, `0` never, `1` always; prediction only | Icaro | done | stage 5 PR 6; `_movevars` argument 16, sent only when on, re-sent on a change |
 | `PlayerPostThink` once per `clc_move`, after its moves, as QW's `SV_PostRunCmd`; once after a fill | QW | done | #1218 (stage 5 PR 3); `svRunCmd` runs the steps (`svPhysicsClientStep`), `svRunPostThink` the rest, with the last step's `frametime` and inside antilag at the last run move's view time |
 | Per-client entity visibility fields | QSS, FTE | partial | #867; a `viewmodelforclient` entity isn't drawn on its view (N25) |
 | A dropped client's body stays visible (`svc_playerinfo` as a dead player) | QS, IW | done | #1044 |
@@ -108,10 +110,20 @@ without prediction; it predicts since #941.
   bounce, so a grenade that crossed the waterline in flight made no splash;
   not for flying entities (rockets, nails).
   The movement ones go to the client in `_movevars` arguments 14 (the mask)
-  and 15 (`pm_bunnyspeedcap`), only when one is on, and NetQuake-mode
-  prediction (`pmove.ts`) follows them; an older client ignores them.
-  Prediction grounds on the box physents the server sends (monsters, boxes,
-  other players).
+  and 15 (`pm_bunnyspeedcap`), only when one is on. Since stage 5 PR 6 a
+  walking player moves by pmove on both sides: `_maxvelocitylength` and
+  `pm_bunnyspeedcap` act there too; `_creasevelocity` and `_entityground`
+  act on NetQuake's physics only (noclip, fly, and players pmove doesn't
+  move), as pmove slides along a crease and stands on boxes on its own.
+- Walking players lost these NetQuake movement details when the server moved
+  them to pmove (stage 5 PR 6), each reversible by porting it to pmove: the
+  move slowed by a third of the pitch (`SV_ClientThink`), `SV_WallFriction`,
+  `punchangle` and `V_CalcRoll` turning the move angles,
+  `SV_AirAccelerate`'s renormalised wish velocity (pmove's
+  `PM_AirAccelerate`), `SV_CheckStuck`'s step back to `.oldorigin`
+  (pmove nudges out instead), and id1's `CheckWaterJump` probe (pmove's
+  own water jump). Each was tested against the client's NetQuake arm in
+  `prediction_nq_test.ts`, which went with them.
 - A pusher rotates only when the progs asked `checkextension` for
   `DP_SV_ROTATINGBMODEL`, as in Quakespasm-Spiked (D9, #806). id never rotates
   one; FTEQW rotates any, except under the rerelease's progs.

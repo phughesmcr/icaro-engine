@@ -1,7 +1,7 @@
 // player.ts: client commands and movement on the server.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertNear } from "../support/assert.ts";
+import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import { Client, svUser } from "../../src/server/state.ts";
 import {
   FL_ONGROUND,
@@ -764,6 +764,45 @@ Deno.test("a move runs as it is read, for its own length, and SV_Physics leaves 
   });
 });
 
+Deno.test("a move runs a player's TS physics handler, not pmove", async () => {
+  await onStartMap("tsphysics", async (client, queue, m) => {
+    const { svEntityGame } = await import("../../src/server/entity_game.ts");
+    const ent = client.edict;
+    const ran = [];
+    const id = svEntityGame.registerPhysics(
+      "test_move_path",
+      (self) => ran.push(self),
+    );
+    const start = Float32Array.from(ent.v.origin);
+    ent.tsPhysics = id;
+    try {
+      queue.push(move({ sequence: 1, msec: 50, forwardmove: 400 }));
+      m.svRunClients();
+      assert(client.runsMoves, "its moves don't run as they arrive");
+      assert(ran.length > 0, "the handler didn't run");
+      for (let i = 0; i < 3; i++) {
+        assertEqual(ent.v.origin[i], start[i], "pmove moved it: " + i);
+      }
+    } finally {
+      ent.tsPhysics = 0;
+    }
+  });
+});
+
+Deno.test("spawn starts pmove's held jump and water jump over", async () => {
+  await onStartMap("respawn", (client, queue, m) => {
+    client.jumpHeld = 1;
+    client.waterJumpTime = 2;
+    client.spawned = false;
+    queue.push(
+      Uint8Array.of(clc_stringcmd, ...new TextEncoder().encode("spawn"), 0),
+    );
+    m.svRunClients();
+    assertEqual(client.jumpHeld, 0, "the held jump");
+    assertEqual(client.waterJumpTime, 0, "the water jump");
+  });
+});
+
 Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it", async () => {
   await onStartMap("split", (client, _queue, m) => {
     const ent = client.edict;
@@ -1158,4 +1197,107 @@ Deno.test("SV_RunClients drops a client whose connection fails through playerDep
   if (dropped.length !== 1 || dropped[0] !== false) {
     throw new Error(`expected one SV_DropClient(false), got ${dropped}`);
   }
+});
+
+/**
+ * Stage 5 PR 6's exact match: the server's moves (svReadClientMove) and the
+ * client's prediction of them (playerMove, which the driver shares)
+ * leave the same float origin after every move, from the same start
+ */
+async function exactMatch(address, msec) {
+  const client = await import("../../src/client/predict/prediction.ts");
+  const { cl } = await import("../../src/client/session.ts");
+  await onStartMap(address, (sc, queue, m) => {
+    const ent = sc.edict;
+    const oldWorld = cl.worldmodel;
+    const frametime = hostTiming.hostFrametime;
+    try {
+      cl.worldmodel = m.sv.worldmodel;
+      hostTiming.hostFrametime = msec * 0.001;
+      let from = new client.PlayerState();
+      from.origin.set(ent.v.origin);
+      from.velocity.set(ent.v.velocity);
+      from.onground = (ent.v.flags & FL_ONGROUND) !== 0;
+      from.waterlevel = -1;
+      const moves = Math.ceil(1200 / msec);
+      for (let i = 0; i < moves; i++) {
+        const t = i * msec;
+        // walk, hold jump from 300 to 500 ms, jump again at 800
+        const buttons = (t >= 300 && t < 500) || (t >= 800 && t < 900) ? 2 : 0;
+        queue.push(move({ sequence: i + 1, msec, forwardmove: 400, buttons }));
+        m.svRunClients();
+        const cmd = runMove(msec);
+        cmd.buttons = buttons;
+        const to = new client.PlayerState();
+        client.clRunPlayerPhysics(from, to, cmd, 3, false);
+        from = to;
+        const sv = Array.from(ent.v.origin).join();
+        const pred = Array.from(to.origin).join();
+        assert(
+          sv === pred,
+          `${msec} ms move ${i}: server ${sv}, client ${pred}`,
+        );
+      }
+    } finally {
+      cl.worldmodel = oldWorld;
+      hostTiming.hostFrametime = frametime;
+    }
+  });
+}
+
+for (const msec of [14, 60, 120]) {
+  Deno.test(`the server's moves and the client's prediction match exactly at ${msec} ms`, async () => {
+    await exactMatch(`exact${msec}`, msec);
+  });
+}
+
+Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it read", async () => {
+  const { prExtfuncs } = await import("../../src/vm/edict.ts");
+  await onStartMap("jumpheld", (client, queue, m) => {
+    const ent = client.edict;
+    const was = prExtfuncs.SV_PlayerPhysics;
+    try {
+      // pmove: the jump runs and stays held, the water jump is pmove's own
+      queue.push(move({ sequence: 1, msec: 50, buttons: 2 }));
+      m.svRunClients();
+      assertEqual(client.jumpHeld, 2, "pmove's held jump");
+      assert(ent.v.velocity[2] > 200, "jumped: " + ent.v.velocity[2]);
+
+      // NetQuake's physics (a progs with SV_PlayerPhysics): held as read,
+      // and no water jump left for a later pmove step
+      prExtfuncs.SV_PlayerPhysics = 1;
+      client.waterJumpTime = 0.5;
+      queue.push(move({ sequence: 2, msec: 50, buttons: 0 }));
+      m.svRunClients();
+      assertEqual(client.jumpHeld, 0, "released on a NetQuake step");
+      assertEqual(client.waterJumpTime, 0, "no water jump after it");
+      queue.push(move({ sequence: 3, msec: 50, buttons: 2 }));
+      m.svRunClients();
+      assertEqual(client.jumpHeld, 2, "held on a NetQuake step");
+    } finally {
+      prExtfuncs.SV_PlayerPhysics = was;
+    }
+  });
+});
+
+Deno.test("a step offered to pmove takes NetQuake's path when the player is no longer eligible after PlayerPreThink", async () => {
+  await onStartMap("ineligible", (client, _queue, m) => {
+    const ent = client.edict;
+    const z = ent.v.origin[2];
+    try {
+      // as if PreThink had made it noclip: NetQuake's noclip goes through
+      // the floor where pmove would stand on it
+      ent.v.movetype = m.MOVETYPE_NOCLIP;
+      ent.v.velocity.set([0, 0, -400]);
+      client.waterJumpTime = 0.5;
+      hostTiming.hostFrametime = 0.05;
+      assert(m.svPhysicsClientStep(ent, 1, 50, 2), "the step ran");
+      assertNear(ent.v.origin[2], z - 20, 1e-3, "noclip moved it 20 down");
+      assertEqual(client.waterJumpTime, 0, "no pmove water jump after it");
+      assertEqual(client.jumpHeld, 2, "the command's jump, held");
+    } finally {
+      ent.v.movetype = m.MOVETYPE_WALK;
+      ent.v.velocity.set([0, 0, 0]);
+    }
+  });
 });

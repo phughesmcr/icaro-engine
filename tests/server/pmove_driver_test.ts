@@ -1,0 +1,448 @@
+// The server's side of the one pmove (pmove_driver.ts): the physents a pmove
+// step moves against, on the start map
+// @ts-nocheck: the edict fields are set by hand
+
+import {
+  assert,
+  assertEqual,
+  assertJson,
+  assertNear,
+} from "../support/assert.ts";
+
+const { serverRealm } = await import("../support/server_realm.ts");
+await serverRealm({ map: "start" });
+
+const { sv, svs } = await import("../../src/server/state.ts");
+const { svLinkEdict } = await import("../../src/sim/world.ts");
+const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
+const { prEdictNum, prEdictToProg, prGetString } = await import(
+  "../../src/vm/progs.ts"
+);
+const { svBuildPhysents, svPmove } = await import(
+  "../../src/server/pmove_driver.ts"
+);
+const { SOLID_BBOX, SOLID_BSP, SOLID_SLIDEBOX, SOLID_TRIGGER } = await import(
+  "../../src/sim/limits.ts"
+);
+const { sv_maxvelocity } = await import("../../src/sim/phys_cvars.ts");
+
+/** An edict with a box of half-size 16 at origin, linked */
+function box(origin, solid = SOLID_BBOX) {
+  const ent = edAlloc();
+  ent.v.solid = solid;
+  ent.v.mins.set([-16, -16, -16]);
+  ent.v.maxs.set([16, 16, 16]);
+  ent.v.size.set([32, 32, 32]);
+  ent.v.origin.set(origin);
+  svLinkEdict(sv.world, ent, false);
+  return ent;
+}
+
+/** The edict numbers of state's physents after the world */
+function infos() {
+  const out = [];
+  for (let i = 1; i < svPmove.numphysent; i++) {
+    out.push(svPmove.physents[i].info);
+  }
+  return out;
+}
+
+Deno.test("svBuildPhysents takes the world and the nearby solids the client would, brushes first", () => {
+  const player = prEdictNum(1);
+  player.v.solid = SOLID_SLIDEBOX;
+  player.v.mins.set([-16, -16, -24]);
+  player.v.maxs.set([16, 16, 32]);
+  player.v.size.set([32, 32, 56]);
+  player.v.health = 100;
+  player.v.origin.set([0, 0, 0]);
+  svLinkEdict(sv.world, player, false);
+
+  const made = [];
+  try {
+    const near = box([100, 0, 0]);
+    const far = box([1000, 0, 0]);
+    const back = box([-1000, 0, 0]);
+    const owned = box([0, 100, 0]);
+    owned.v.owner = prEdictToProg(player);
+    const trigger = box([0, -100, 0], SOLID_TRIGGER);
+    const point = box([-100, 0, 0]);
+    point.v.size.set([0, 0, 0]);
+    const water = box([0, 0, 100]);
+    water.v.skin = -3;
+    // a brush model's entity, as a door or lift: its own inline model
+    const brush = box([50, -50, 0], SOLID_BSP);
+    const inline = sv.models.findIndex((m) => m?.name?.startsWith("*"));
+    assert(inline > 0, "the start map has a brush model");
+    brush.v.modelindex = inline;
+    made.push(near, far, back, owned, trigger, point, water, brush);
+
+    svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+    assertEqual(svPmove.physents[0].model, sv.worldmodel, "the world");
+    const got = infos();
+    assert(got.includes(near.index), "the near box");
+    assert(got.includes(water.index), "the water box");
+    assertEqual(got[0], brush.index, "the brush first");
+    assertEqual(svPmove.physents[1].model, sv.models[inline], "its model");
+    for (
+      const [ent, why] of [
+        [far, "far"],
+        [back, "far behind"],
+        [owned, "the player's own"],
+        [trigger, "a trigger"],
+        [point, "a point"],
+        [player, "the player"],
+      ]
+    ) {
+      assert(!got.includes(ent.index), `took ${why}`);
+    }
+    const waterPe = svPmove.physents[1 + got.indexOf(water.index)];
+    assertEqual(waterPe.contents, -3, "a negative skin is the contents");
+    assertEqual(waterPe.model, null, "a box");
+    // every brush before every box
+    let boxes = false;
+    for (let i = 1; i < svPmove.numphysent; i++) {
+      const isBox = svPmove.physents[i].model === null;
+      assert(!(boxes && !isBox), `brush after a box at ${i}`);
+      boxes ||= isBox;
+    }
+
+    // a brush model with no player hull is left out, as the client does
+    const hulless = sv.models.length;
+    sv.models[hulless] = { name: "*fake", hulls: [null, { firstclipnode: 0 }] };
+    try {
+      brush.v.modelindex = hulless;
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+      assert(!infos().includes(brush.index), "a brush with no player hull");
+    } finally {
+      sv.models.length = hulless;
+      brush.v.modelindex = inline;
+    }
+
+    // a dead player is left out, as the client leaves out PF_DEAD: this
+    // realm has one client slot, so the box stands in for a second
+    const maxclients = svs.maxclients;
+    try {
+      svs.maxclients = near.index;
+      near.v.health = 100;
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+      assert(infos().includes(near.index), "a live player");
+      near.v.health = 0;
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+      assert(!infos().includes(near.index), "a dead player");
+      svs.maxclients = 0;
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+      assert(infos().includes(near.index), "not a player: health is not read");
+    } finally {
+      svs.maxclients = maxclients;
+    }
+
+    // a faster sv_maxvelocity grows the box
+    const old = sv_maxvelocity.value;
+    try {
+      sv_maxvelocity.value = 20000;
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+      assert(infos().includes(far.index), "2000 units in a step");
+    } finally {
+      sv_maxvelocity.value = old;
+    }
+  } finally {
+    for (const ent of made) edFree(ent);
+    player.v.solid = 0;
+    svLinkEdict(sv.world, player, false);
+  }
+});
+
+const svDriver = await import("../../src/server/pmove_driver.ts");
+const {
+  svPmoveEligible,
+  svPmoveFill,
+  svMovevars,
+  svPmoveLevel,
+  svPmoveSnapshot,
+  svPmoveTouched,
+  svPmoveTouches,
+  svPmoveUndoJumps,
+  svPmoveWriteBack,
+} = await import("../../src/server/pmove_driver.ts");
+const { edFindFieldOffset, prExtfields, prExtfuncs } = await import(
+  "../../src/vm/edict.ts"
+);
+const { qcvm } = await import("../../src/vm/progs_state.ts");
+const {
+  FL_JUMPRELEASED,
+  FL_ONGROUND,
+  FL_WATERJUMP,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_WALK,
+} = await import("../../src/sim/edict_constants.ts");
+const { BUTTON_JUMP } = await import("../../src/sim/pmove/pmove.ts");
+
+/** info_player_start's origin, 1 up, where a player box fits */
+function spawnSpot() {
+  for (let i = 1; i < sv.numEdicts; i++) {
+    const e = prEdictNum(i);
+    if (!e.free && prGetString(e.v.classname) === "info_player_start") {
+      return [e.v.origin[0], e.v.origin[1], e.v.origin[2] + 1];
+    }
+  }
+  throw new Error("no info_player_start");
+}
+
+/** Edict 1 as a standing WALK player */
+function walker() {
+  const ent = prEdictNum(1);
+  ent.v.movetype = MOVETYPE_WALK;
+  ent.v.mins.set([-16, -16, -24]);
+  ent.v.maxs.set([16, 16, 32]);
+  return ent;
+}
+
+Deno.test("svPmoveEligible takes a WALK player in the standard hull only", () => {
+  const ent = walker();
+  assert(svPmoveEligible(ent), "a WALK player");
+
+  ent.v.movetype = MOVETYPE_NOCLIP;
+  assert(!svPmoveEligible(ent), "noclip");
+  ent.v.movetype = MOVETYPE_WALK;
+
+  ent.v.maxs[2] = 0;
+  assert(!svPmoveEligible(ent), "a crouched hull");
+  ent.v.maxs[2] = 32;
+  ent.v.mins[0] = -15;
+  assert(!svPmoveEligible(ent), "a narrower hull");
+  ent.v.mins[0] = -16;
+
+  for (const name of ["SV_PlayerPhysics", "SV_RunClientCommand"]) {
+    const was = prExtfuncs[name];
+    try {
+      prExtfuncs[name] = 1;
+      assert(!svPmoveEligible(ent), `a progs with ${name}`);
+    } finally {
+      prExtfuncs[name] = was;
+    }
+  }
+
+  // .customphysics and .pausetime stand in on fields this progs has
+  const custom = qcvm.extfields.customphysics;
+  const pause = prExtfuncs.pausetime;
+  try {
+    qcvm.extfields.customphysics = edFindFieldOffset("think");
+    ent.v.think = 0;
+    assert(svPmoveEligible(ent), "no .customphysics function");
+    ent.v.think = 1;
+    assert(!svPmoveEligible(ent), "a .customphysics function");
+    ent.v.think = 0;
+    ent.tsPhysics = 1;
+    assert(!svPmoveEligible(ent), "a TS physics handler");
+    ent.tsPhysics = 0;
+
+    prExtfuncs.pausetime = edFindFieldOffset("teleport_time");
+    ent.v.teleport_time = sv.time + 1;
+    assert(!svPmoveEligible(ent), "paused");
+    ent.v.teleport_time = sv.time - 1;
+    assert(svPmoveEligible(ent), "the pause ran out");
+  } finally {
+    qcvm.extfields.customphysics = custom;
+    prExtfuncs.pausetime = pause;
+    ent.v.teleport_time = 0;
+  }
+  assert(svPmoveEligible(ent), "a WALK player again");
+});
+
+Deno.test("svPmoveUndoJumps takes back id1's jumps and keeps a mod's", () => {
+  const ent = walker();
+  const f32 = Math.fround;
+  const level = svPmoveLevel.waterdrag;
+  /** A standing player whose PreThink then sets velocity_z to z */
+  const jump = (z, released = false, flags = FL_ONGROUND | FL_JUMPRELEASED) => {
+    ent.v.flags = flags;
+    ent.v.velocity.set([0, 0, -10]);
+    ent.v.waterlevel = 0;
+    ent.v.teleport_time = 0;
+    svPmoveSnapshot(ent);
+    ent.v.velocity[2] = z;
+    if (!released) ent.v.flags &= ~FL_JUMPRELEASED;
+    return svPmoveUndoJumps(ent, 0, 0.1);
+  };
+  try {
+    svPmoveLevel.waterdrag = false;
+    assertEqual(jump(f32(-10 + 270)), 0, "PlayerJump: no hold");
+    assertEqual(ent.v.velocity[2], -10, "PlayerJump's 270 undone");
+
+    assertEqual(jump(300), BUTTON_JUMP, "a mod's jump holds the button");
+    assertEqual(ent.v.velocity[2], 300, "a mod's fast jump stays");
+
+    assertEqual(jump(100), 0, "a slow mod jump");
+    assertEqual(ent.v.velocity[2], 100 - 270, "playerMove's 270 makes it up");
+
+    assertEqual(jump(f32(-10 + 270), true), 0, "still released: no jump");
+    assertEqual(ent.v.velocity[2], f32(-10 + 270), "left as PreThink set it");
+
+    assertEqual(jump(f32(-10 + 270), false, FL_JUMPRELEASED), 0, "in the air");
+    assertEqual(ent.v.velocity[2], f32(-10 + 270), "not jumpable: left");
+
+    // CheckWaterJump: 225 and a new teleport_time, both put back
+    ent.v.flags = 0;
+    ent.v.velocity.set([0, 0, 40]);
+    ent.v.teleport_time = 5;
+    svPmoveSnapshot(ent);
+    ent.v.velocity[2] = 225;
+    ent.v.teleport_time = 7;
+    ent.v.flags |= FL_WATERJUMP;
+    svPmoveUndoJumps(ent, 0, 0.1);
+    assertEqual(ent.v.velocity[2], 40, "the water jump's 225 undone");
+    assertEqual(ent.v.teleport_time, 5, "teleport_time put back");
+    assertEqual(ent.v.flags & FL_WATERJUMP, 0, "FL_WATERJUMP put back");
+
+    // id1's WaterMove dragged velocity_z before the jump
+    svPmoveLevel.waterdrag = true;
+    ent.v.flags = FL_ONGROUND | FL_JUMPRELEASED;
+    ent.v.velocity.set([0, 0, -10]);
+    ent.v.waterlevel = 1;
+    svPmoveSnapshot(ent);
+    const dragged = f32(-10 - f32(f32(f32(f32(0.8) * 1) * f32(0.1)) * -10));
+    ent.v.velocity[2] = f32(dragged + 270);
+    ent.v.flags &= ~FL_JUMPRELEASED;
+    svPmoveUndoJumps(ent, 0, 0.1);
+    assertEqual(ent.v.velocity[2], dragged, "the drag kept, the jump undone");
+
+    // a progs that drags x and y but jumps from the undragged velocity_z
+    ent.v.flags = FL_ONGROUND | FL_JUMPRELEASED;
+    ent.v.velocity.set([0, 0, -10]);
+    svPmoveSnapshot(ent);
+    ent.v.velocity[2] = f32(-10 + 270);
+    ent.v.flags &= ~FL_JUMPRELEASED;
+    assertEqual(svPmoveUndoJumps(ent, 0, 0.1), 0, "an undragged jump: no hold");
+    assertEqual(ent.v.velocity[2], -10, "the undragged jump undone");
+  } finally {
+    svPmoveLevel.waterdrag = level;
+    ent.v.flags = 0;
+    ent.v.waterlevel = 0;
+    ent.v.teleport_time = 0;
+  }
+});
+
+Deno.test("svPmoveWriteBack keeps .oldorigin where the box is clear", () => {
+  const ent = walker();
+  const start = [...ent.v.origin];
+  const client = svs.clients[0];
+  try {
+    svBuildPhysents(svPmove, ent, 0.1, sv_maxvelocity.value);
+    // an open spot: the world's own origin is inside the start map's void
+    const spot = spawnSpot();
+    svPmove.origin.set(spot);
+    svPmove.oldbuttons = BUTTON_JUMP | 1;
+    svPmove.waterjumptime = 0.5;
+    ent.v.oldorigin.set([1, 2, 3]);
+    svPmoveWriteBack(client, ent);
+    assertEqual(client.jumpHeld, BUTTON_JUMP, "only the jump bit is held");
+    assertEqual(client.waterJumpTime, 0.5, "the water jump left");
+    assert((ent.v.flags & FL_WATERJUMP) !== 0, "FL_WATERJUMP while it runs");
+    assertJson([...ent.v.oldorigin], spot, "a clear box: .oldorigin moves");
+
+    svPmove.origin.set([1e5, 1e5, 1e5]); // outside the world: solid
+    svPmove.waterjumptime = 0;
+    ent.v.oldorigin.set([1, 2, 3]);
+    svPmoveWriteBack(client, ent);
+    assertJson([...ent.v.oldorigin], [1, 2, 3], "stuck: .oldorigin kept");
+    assertEqual(ent.v.flags & FL_WATERJUMP, 0, "the water jump is over");
+  } finally {
+    ent.v.origin.set(start);
+    ent.v.flags = 0;
+    client.jumpHeld = 0;
+    client.waterJumpTime = 0;
+  }
+});
+
+Deno.test("svPmoveTouches lists each touched edict once, in order", () => {
+  const s = svPmove;
+  s.numphysent = 3;
+  s.physents[0].info = 0;
+  s.physents[1].info = 7;
+  s.physents[2].info = 9;
+  s.numtouch = 5;
+  [2, 0, 2, 1, 0].forEach((v, i) => s.touchindex[i] = v);
+  assertEqual(svPmoveTouches(), 3, "three edicts");
+  assertJson(
+    [svPmoveTouched(0), svPmoveTouched(1), svPmoveTouched(2)],
+    [9, 0, 7],
+    "first touch order",
+  );
+  s.numtouch = 0;
+  assertEqual(svPmoveTouches(), 0, "no touches");
+});
+
+Deno.test("svPmoveDetectDrag notes id1's water drag once it is exact", () => {
+  const { svPmoveDetectDrag, svPmoveNewLevel } = svDriver;
+  const ent = walker();
+  const f32 = Math.fround;
+  const scale = f32(f32(f32(0.8) * 2) * f32(0.05));
+  /** PreThink in water at level 2 that leaves velocity x and y */
+  const drag = (vx, vy, x, y, flags = 0) => {
+    svPmoveNewLevel();
+    ent.v.flags = flags;
+    ent.v.waterlevel = 2;
+    ent.v.velocity.set([vx, vy, 0]);
+    svPmoveSnapshot(ent);
+    ent.v.velocity.set([x, y, 123]);
+    svPmoveDetectDrag(ent, 0.05);
+    return svPmoveLevel.waterdrag;
+  };
+  const dx = f32(100 - f32(scale * 100));
+  const dy = f32(-50 - f32(scale * -50));
+  try {
+    assert(drag(100, -50, dx, dy), "id1's drag, velocity_z aside");
+    assert(!drag(100, -50, dx, -50), "y not dragged");
+    assert(!drag(100, -50, 100, dy), "x not dragged");
+    assert(!drag(0, 0, 0, 0), "standing still proves nothing");
+    assert(!drag(100, -50, dx, dy, FL_WATERJUMP), "no drag in a water jump");
+    ent.v.waterlevel = 0;
+    svPmoveNewLevel();
+    svPmoveSnapshot(ent);
+    svPmoveDetectDrag(ent, 0.05);
+    assert(!svPmoveLevel.waterdrag, "out of water");
+    drag(100, -50, dx, dy);
+    ent.v.velocity.set([100, -50, 0]);
+    svPmoveSnapshot(ent);
+    svPmoveDetectDrag(ent, 0.05); // undragged, on the same level
+    assert(svPmoveLevel.waterdrag, "once seen, kept for the level");
+  } finally {
+    svPmoveNewLevel();
+    ent.v.flags = 0;
+    ent.v.waterlevel = 0;
+  }
+});
+
+Deno.test("svPmoveFill moves by the command and the player's own gravity", () => {
+  const ent = walker();
+  const client = svs.clients[0];
+  const field = prExtfields.gravity;
+  try {
+    ent.v.health = 100;
+    ent.v.teleport_time = sv.time + 0.25;
+    client.cmd.forwardmove = 200;
+    client.waterJumpTime = 0.3;
+    svPmoveFill(client, ent, 30, BUTTON_JUMP, 0);
+    assertEqual(svPmove.cmd.msec, 30, "the step's msec");
+    assertEqual(svPmove.cmd.forwardmove, 200, "the command's move");
+    assertEqual(svPmove.cmd.buttons, BUTTON_JUMP, "the command's buttons");
+    assertEqual(svPmove.waterjumptime, 0.3, "the client's water jump");
+    assertNear(svPmove.teleporttime, 0.25, 1e-6, "the lock left");
+    assertEqual(svMovevars.entgravity, 1, "no .gravity field: 1");
+
+    // .gravity stands in on a field this progs has
+    prExtfields.gravity = edFindFieldOffset("teleport_time");
+    ent.v.teleport_time = 0.5;
+    svPmoveFill(client, ent, 30, 0, 0);
+    assertEqual(svMovevars.entgravity, 0.5, ".gravity");
+    assertEqual(svPmove.teleporttime, 0, "an old lock is none");
+    ent.v.teleport_time = 0;
+    svPmoveFill(client, ent, 30, 0, 0);
+    assertEqual(svMovevars.entgravity, 1, ".gravity 0 is 1");
+  } finally {
+    prExtfields.gravity = field;
+    ent.v.teleport_time = 0;
+    client.cmd.forwardmove = 0;
+    client.waterJumpTime = 0;
+  }
+});

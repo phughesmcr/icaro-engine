@@ -350,6 +350,17 @@ export class Client {
   declare dropasap: boolean;
   /** @see Quakespasm-Spiked Quake/progs.h edict_t.onladder */
   declare onladder: boolean;
+  /**
+   * The jump button, held since the last jump (BUTTON_JUMP or 0): a pmove
+   * step's oldbuttons. The engine owns it, as QW's client_t.oldbuttons,
+   * because id1's PlayerJump clears FL_JUMPRELEASED and button2.
+   * @see QW/server/server.h client_t.oldbuttons
+   */
+  declare jumpHeld: number;
+  /** Seconds of pmove's water jump left, a pmove step's waterjumptime */
+  declare waterJumpTime: number;
+  /** The entgravity its last _movevars carried (svCheckEntGravity) */
+  declare entgravitySent: number;
   declare privileged: boolean;
   declare sendsignon: number;
   declare signonidx: number;
@@ -498,6 +509,9 @@ export class Client {
     this.knowntoqc = false;
     this.dropasap = false; // has been told to go to another level
     this.onladder = false;
+    this.jumpHeld = 0;
+    this.waterJumpTime = 0;
+    this.entgravitySent = 1;
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signonBuffers entry to send

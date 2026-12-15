@@ -17,6 +17,7 @@ import {
 } from "../mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 import {
+  capAcceleratedSpeed,
   nqAccelerate,
   nqAirAccelerate,
   nqDropPunchAngle,
@@ -141,6 +142,7 @@ export interface Movevars {
   bunnyspeedcap: number;
   rollangle: number;
   rollspeed: number;
+  waterdrag: number;
 }
 
 /** Movevars at QW's and WinQuake's defaults, for one side to own */
@@ -169,6 +171,10 @@ export const createMovevars = (): Movevars => ({
   bunnyspeedcap: 0, // pm_bunnyspeedcap (physics.ts); 0 is off
   rollangle: 2, // cl_rollangle (view.c), read by V_CalcRoll in SV_ClientThink
   rollspeed: 200, // cl_rollspeed (view.c)
+  // id1 QuakeC WaterMove's drag per water level, for the QW arm to predict:
+  // 0.8 when the server saw the progs apply it, else 0. The server's own
+  // movevars keep 0, as its QuakeC has already dragged the velocity.
+  waterdrag: 0,
 });
 
 // Movetypes understood by the NetQuake-physics mode (server.h values)
@@ -428,6 +434,14 @@ export function pmGetOnGround(state: PlayerMove): number {
 /** The contents at the last move's feet */
 export function pmGetWaterType(state: PlayerMove): number {
   return state.work.watertype;
+}
+/** The water level at the last move's end: 0 to 3, as NetQuake's */
+export function pmGetWaterLevel(state: PlayerMove): number {
+  return state.work.waterlevel;
+}
+/** Whether the last QW-arm move was on a ladder */
+export function pmGetOnLadder(state: PlayerMove): boolean {
+  return state.work.onladder;
 }
 
 /** a clipnode as the box hull's objects and types.ts DClipNode hold it */
@@ -1422,8 +1436,19 @@ function pmAirAccelerate(
     accelspeed = addspeed;
   }
 
+  const oldx = pmove.velocity[0];
+  const oldy = pmove.velocity[1];
   for (let i = 0; i < 3; i++) {
     pmove.velocity[i] += accelspeed * wishdir[i];
+  }
+  // pm_bunnyspeedcap, as Quakespasm-Spiked caps QuakeWorld's air control
+  if (movevars.bunnyspeedcap > 0) {
+    capAcceleratedSpeed(
+      pmove.velocity,
+      oldx,
+      oldy,
+      movevars.maxspeed * movevars.bunnyspeedcap,
+    );
   }
 }
 
@@ -1459,6 +1484,36 @@ function pmWaterMove() {
   // water acceleration
   pmAccelerate(wishdir, wishspeed, movevars.wateraccelerate);
 
+  pmStepOrFlyMove();
+}
+
+/**
+ * NetQuake's ladder: SV_WaterMove's ladder arm (nq_move.ts nqWaterMove) for
+ * the velocity, then the water move's step and fly move, with no gravity.
+ * Deviation: QW has no ladders. The branch sits where QSS's PM_LadderMove
+ * does, but keeps NetQuake's wish velocity and friction, so a ladder feels as
+ * it does on the server's NetQuake physics.
+ * @see Quakespasm-Spiked Quake/pmove.c PM_LadderMove
+ */
+function pmLadderMove() {
+  nqWaterMove(
+    pmove.velocity,
+    pmove.angles,
+    pmove.cmd.forwardmove,
+    pmove.cmd.sidemove,
+    pmove.cmd.upmove,
+    true,
+    (pmove.cmd.buttons & BUTTON_JUMP) !== 0,
+    movevars.maxspeed,
+    movevars.friction,
+    movevars.accelerate,
+    frametime,
+  );
+  pmStepOrFlyMove();
+}
+
+/** The end of QW's PM_WaterMove: a step up if one fits, else the fly move */
+function pmStepOrFlyMove() {
   // assume it is a stair or a slope, so press down from stepheight above
   const dest = _pmWatermoveDest;
   vectorMA(pmove.origin, frametime, pmove.velocity, dest);
@@ -1566,7 +1621,13 @@ function pmGroundMove() {
 
 /** @see QW/client/pmove.c PM_AirMove */
 function pmAirMove() {
-  const fmove = pmove.cmd.forwardmove;
+  let fmove = pmove.cmd.forwardmove;
+  // Deviation: QW has no teleporter lock. NetQuake ignores backward movement
+  // while sv.time < teleport_time, outside water (WinQuake/sv_user.c
+  // SV_AirMove); the swim and ladder moves don't take it.
+  if (pmove.teleporttime > 0 && fmove < 0) {
+    fmove = 0;
+  }
   const smove = pmove.cmd.sidemove;
 
   forward[2] = 0;
@@ -1643,6 +1704,15 @@ function pmCatagorizePosition() {
     }
   }
 
+  pmWaterLevel();
+}
+
+/** The water half of pmCatagorizePosition: waterlevel and watertype */
+function pmWaterLevel() {
+  const point = _pmCatposPoint;
+  point[0] = pmove.origin[0];
+  point[1] = pmove.origin[1];
+
   // get waterlevel
   waterlevel = 0;
   watertype = CONTENTS_EMPTY;
@@ -1662,6 +1732,40 @@ function pmCatagorizePosition() {
       if (cont <= CONTENTS_WATER) {
         waterlevel = 3;
       }
+    }
+  }
+}
+
+/**
+ * NetQuake's velocity clamp, with QuakeSpasm's NaN checks and without the
+ * per-frame print: both arms run it after the jumps, as svPhysicsClient
+ * runs it after PlayerPreThink's
+ * @see WinQuake/sv_phys.c SV_CheckVelocity
+ */
+function checkVelocity(): void {
+  const lengthFix = (movevars.gameplayfix & NQFIX_MAXVELOCITY_LENGTH) !== 0;
+  for (let i = 0; i < 3; i++) {
+    if (Number.isNaN(pmove.velocity[i])) {
+      pmove.velocity[i] = 0;
+    }
+    if (Number.isNaN(pmove.origin[i])) {
+      pmove.origin[i] = 0;
+    }
+    if (lengthFix) {
+      continue;
+    }
+    if (pmove.velocity[i] > movevars.maxvelocity) {
+      pmove.velocity[i] = movevars.maxvelocity;
+    } else if (pmove.velocity[i] < -movevars.maxvelocity) {
+      pmove.velocity[i] = -movevars.maxvelocity;
+    }
+  }
+  if (lengthFix) {
+    // sv_gameplayfix_maxvelocitylength (physics.ts svCheckVelocity)
+    const v = pmove.velocity;
+    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length > movevars.maxvelocity) {
+      vectorScale(v, movevars.maxvelocity / length, v);
     }
   }
 }
@@ -2456,32 +2560,7 @@ function pmNQPlayerMove() {
 
   // svPhysicsClient
 
-  // SV_CheckVelocity (QuakeSpasm's NaN checks, without the per-frame print)
-  const lengthFix = (movevars.gameplayfix & NQFIX_MAXVELOCITY_LENGTH) !== 0;
-  for (let i = 0; i < 3; i++) {
-    if (Number.isNaN(pmove.velocity[i])) {
-      pmove.velocity[i] = 0;
-    }
-    if (Number.isNaN(pmove.origin[i])) {
-      pmove.origin[i] = 0;
-    }
-    if (lengthFix) {
-      continue;
-    }
-    if (pmove.velocity[i] > movevars.maxvelocity) {
-      pmove.velocity[i] = movevars.maxvelocity;
-    } else if (pmove.velocity[i] < -movevars.maxvelocity) {
-      pmove.velocity[i] = -movevars.maxvelocity;
-    }
-  }
-  if (lengthFix) {
-    // sv_gameplayfix_maxvelocitylength (physics.ts svCheckVelocity)
-    const v = pmove.velocity;
-    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (length > movevars.maxvelocity) {
-      vectorScale(v, movevars.maxvelocity / length, v);
-    }
-  }
+  checkVelocity();
 
   if (pmove.movetype === PM_MOVETYPE_FLY) {
     // SV_FlyMove
@@ -2551,13 +2630,7 @@ function runPlayerMove(): void {
 
   if (pmove.nqphysics === true && pmove.spectator !== true) {
     pmNQPlayerMove();
-    // sv.time advances by one frame; teleport_time stays put
-    if (pmove.teleporttime > 0) {
-      pmove.teleporttime -= frametime;
-      if (pmove.teleporttime < 0) {
-        pmove.teleporttime = 0;
-      }
-    }
+    countTeleportLock();
     return;
   }
 
@@ -2573,8 +2646,28 @@ function runPlayerMove(): void {
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);
 
+  // Deviation: id1's PlayerPreThink drags velocity in water (QuakeC
+  // WaterMove) before the server's move reads it; the client never runs
+  // PreThink, so it drags here, at the start origin's water level
+  if (movevars.waterdrag > 0 && !(pmove.waterjumptime > 0)) {
+    pmWaterLevel();
+    if (waterlevel !== 0) {
+      const scale = Math.fround(
+        Math.fround(Math.fround(movevars.waterdrag) * waterlevel) *
+          Math.fround(frametime),
+      );
+      for (let i = 0; i < 3; i++) {
+        pmove.velocity[i] -= Math.fround(scale * pmove.velocity[i]);
+      }
+    }
+  }
+
   // set onground, watertype, and waterlevel
   pmCatagorizePosition();
+  // Deviation: QW has no ladders. As QSS's PM_CatagorizePosition, out of deep
+  // water; the test is NetQuake's (physics.ts ladderAhead), from the
+  // command's yaw, which the server's pmove step passes as well
+  onladder = waterlevel < 2 && ladderAheadOfPlayer(pmove.angles[YAW]);
 
   if (waterlevel === 2) {
     checkWaterJump();
@@ -2590,16 +2683,37 @@ function runPlayerMove(): void {
     pmove.oldbuttons &= ~BUTTON_JUMP;
   }
 
-  pmFriction();
+  // Deviation: QW's PlayerMove has no clamp; the server's NetQuake physics
+  // does, so a jump or a push past sv_maxvelocity predicts as it runs
+  checkVelocity();
+
+  // a ladder takes NetQuake's friction, in pmLadderMove
+  if (!onladder) {
+    pmFriction();
+  }
 
   if (waterlevel >= 2) {
     pmWaterMove();
+  } else if (onladder) {
+    pmLadderMove();
   } else {
     pmAirMove();
   }
 
   // set onground, watertype, and waterlevel for final spot
   pmCatagorizePosition();
+  countTeleportLock();
+}
+
+/** Counts the teleporter's back-move lock down by the move's length */
+function countTeleportLock(): void {
+  // sv.time advances by one frame; teleport_time stays put
+  if (pmove.teleporttime > 0) {
+    pmove.teleporttime -= frametime;
+    if (pmove.teleporttime < 0) {
+      pmove.teleporttime = 0;
+    }
+  }
 }
 
 /** @see QW/client/pmove.c Pmove_Init */

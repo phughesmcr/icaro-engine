@@ -78,7 +78,7 @@ import {
 import { svWriteClientdataToMessage } from "./client_data.ts";
 import { svWriteStats } from "./stats.ts";
 import { svSendCsprogs } from "./csprogs_send.ts";
-import { svCheckMovevars } from "./signon.ts";
+import { svCheckEntGravity, svCheckMovevars } from "./signon.ts";
 import { svDropClient } from "./client_drop.ts";
 
 // FRAME UPDATES
@@ -234,7 +234,7 @@ function svWriteUnderwaterOverride(client: Client): void {
 
 /** @see WinQuake/sv_main.c SV_UpdateToReliableMessages */
 export function svUpdateToReliableMessages() {
-  svCheckMovevars();
+  const resent = svCheckMovevars();
 
   // check for changes to be sent over the reliable streams
   for (let i = 0; i < svs.maxclients; i++) {
@@ -276,6 +276,10 @@ export function svUpdateToReliableMessages() {
       sv.reliableDatagram.data,
       sv.reliableDatagram.cursize,
     );
+    // after the broadcast, whose _movevars has entgravity 1
+    if (client.spawned && client.edict !== null) {
+      svCheckEntGravity(client, resent);
+    }
   }
 
   szClear(sv.reliableDatagram);

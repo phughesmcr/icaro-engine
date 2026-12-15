@@ -202,6 +202,26 @@ function svSameBox(a: EntityState, b: EntityState): boolean {
 }
 
 /**
+ * How clent's pmove collides with ent: PS_BSP, PS_BOX, or 0 for not at all.
+ * The one test for the solid sent to clent's prediction (svSetStateSolid)
+ * and the server's own physents (physents.ts svBuildPhysents), so both
+ * sides move against the same set.
+ * @see QW/server/sv_user.c AddLinksToPmove
+ */
+export function svPhysentSolid(ent: Edict, clent: Edict): number {
+  const s = ent.v.solid;
+  if (
+    (s === SOLID_BSP || s === SOLID_BBOX || s === SOLID_SLIDEBOX) &&
+    ent.v.size[0] !== 0 && // points never interact
+    ent.v.owner !== prEdictToProg(clent) && // don't clip against own missiles
+    !(clent.v.owner !== 0 && clent.v.owner === prEdictToProg(ent)) // or owner
+  ) {
+    return s === SOLID_BSP ? PS_BSP : PS_BOX;
+  }
+  return 0;
+}
+
+/**
  * Fills in the PS_* byte and box that client-side prediction collides with.
  * Not in QuakeWorld, whose CL_SetSolidEntities guesses from the model (QW
  * never sets U_SOLID). Uses v.solid, never the model: corpses keep their
@@ -219,18 +239,7 @@ export function svSetStateSolid(
   ent: Edict,
   clent: Edict,
 ): void {
-  let solid = 0;
-  const s = ent.v.solid;
-  const clprog = prEdictToProg(clent);
-
-  if (
-    (s === SOLID_BSP || s === SOLID_BBOX || s === SOLID_SLIDEBOX) &&
-    ent.v.size[0] !== 0 && // points never interact
-    ent.v.owner !== clprog && // don't clip against own missiles
-    !(clent.v.owner !== 0 && clent.v.owner === prEdictToProg(ent))
-  ) { // or owner
-    solid = s === SOLID_BSP ? PS_BSP : PS_BOX;
-  }
+  let solid = svPhysentSolid(ent, clent);
 
   if (solid === PS_BOX) {
     for (let i = 0; i < 3; i++) {

@@ -4,6 +4,8 @@
 import { sysError } from "../platform/sys.ts";
 import { svTeleportReset } from "./teleport.ts";
 import type { SizeBufLike } from "../net/framing.ts";
+import { createMovevars, type Movevars } from "../sim/pmove/pmove.ts";
+import { svPlayerGravity } from "./pmove_driver.ts";
 import { conDPrintf } from "../console/print.ts";
 import {
   msgWriteByte,
@@ -54,7 +56,9 @@ import {
   sv_maxspeed,
   sv_stopspeed,
   sv_waterfriction,
+  svFillMovevars,
   svMovefixMask,
+  svPredictedWaterdrag,
 } from "./physics.ts";
 import { sv_gravity, sv_maxvelocity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
@@ -152,6 +156,7 @@ export function svSendServerinfo(client: Client): void {
 
   // send movevars for client-side prediction (matches QW sv_user.c:98-108)
   svWriteMovevars(client.message);
+  client.entgravitySent = 1;
 
   msgWriteByte(client.message, svc_signonnum);
   msgWriteByte(client.message, 1);
@@ -176,35 +181,43 @@ export function svSendServerinfo(client: Client): void {
  * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.ts's
  * NetQuake-physics mode.
  */
-export function svWriteMovevars(msg: SizeBufLike): void {
-  const movefix = svMovefixMask();
-  const bunnycap = pm_bunnyspeedcap.value;
+export function svWriteMovevars(msg: SizeBufLike, entgravity = 1): void {
+  const v = svFillMovevars(_movevarsWrite);
+  v.entgravity = entgravity;
+  v.altnoclip = sv_altnoclip.value;
+  v.waterdrag = svPredictedWaterdrag();
   msgWriteByte(msg, svc_stufftext);
   msgWriteString(
     msg,
     "_movevars" +
-      " " + sv_gravity.value +
-      " " + sv_stopspeed.value +
-      " " + sv_maxspeed.value +
-      " " + 500 + // spectatormaxspeed (no cvar in NQ)
-      " " + sv_accelerate.value +
-      " " + 0.7 + // airaccelerate (no cvar in NQ)
-      " " + 10 + // wateraccelerate (no cvar in NQ)
-      " " + sv_friction.value +
-      " " + sv_waterfriction.value +
-      " " + 1.0 + // entgravity
-      " " + sv_edgefriction.value +
-      " " + sv_maxvelocity.value +
-      " " + sv_altnoclip.value +
-      // the sv_gameplayfix_* mask and pm_bunnyspeedcap: only when one is on,
-      // so the command is as it always was with all of them at their defaults
-      (movefix !== 0 || bunnycap !== 0 ? " " + movefix + " " + bunnycap : "") +
+      " " + v.gravity +
+      " " + v.stopspeed +
+      " " + v.maxspeed +
+      " " + v.spectatormaxspeed +
+      " " + v.accelerate +
+      " " + v.airaccelerate +
+      " " + v.wateraccelerate +
+      " " + v.friction +
+      " " + v.waterfriction +
+      " " + v.entgravity +
+      " " + v.edgefriction +
+      " " + v.maxvelocity +
+      " " + v.altnoclip +
+      // the sv_gameplayfix_* mask, pm_bunnyspeedcap and the water drag the
+      // client predicts: only when one is on, so the command is as it always
+      // was with all of them at their defaults
+      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 || v.waterdrag !== 0 ?
+        " " + v.gameplayfix + " " + v.bunnyspeedcap :
+        "") +
+      (v.waterdrag !== 0 ? " " + v.waterdrag : "") +
       "\n",
   );
 }
 
+const _movevarsWrite: Movevars = createMovevars();
+
 // Movevar cvar values last sent to all clients
-const _movevarsSent = new Float64Array(11);
+const _movevarsSent = new Float64Array(12);
 
 export function svSnapshotMovevars() {
   _movevarsSent[0] = sv_gravity.value;
@@ -218,13 +231,15 @@ export function svSnapshotMovevars() {
   _movevarsSent[8] = svMovefixMask();
   _movevarsSent[9] = pm_bunnyspeedcap.value;
   _movevarsSent[10] = sv_waterfriction.value;
+  _movevarsSent[11] = svPredictedWaterdrag();
 }
 
 /**
  * Re-sends _movevars on the reliable stream when one of the cvars it carries
- * changes mid-game, so prediction keeps using the server's values.
+ * changes mid-game, so prediction keeps using the server's values. Returns
+ * whether it did: that _movevars carries entgravity 1 (svCheckEntGravity).
  */
-export function svCheckMovevars() {
+export function svCheckMovevars(): boolean {
   if (
     _movevarsSent[0] === sv_gravity.value &&
     _movevarsSent[1] === sv_stopspeed.value &&
@@ -236,13 +251,30 @@ export function svCheckMovevars() {
     _movevarsSent[7] === sv_altnoclip.value &&
     _movevarsSent[8] === svMovefixMask() &&
     _movevarsSent[9] === pm_bunnyspeedcap.value &&
-    _movevarsSent[10] === sv_waterfriction.value
+    _movevarsSent[10] === sv_waterfriction.value &&
+    _movevarsSent[11] === svPredictedWaterdrag()
   ) {
-    return;
+    return false;
   }
 
   svSnapshotMovevars();
   svWriteMovevars(sv.reliableDatagram);
+  return true;
+}
+
+/**
+ * Sends client _movevars with its player's own .gravity as entgravity when
+ * that is not what it has, so its prediction falls as the server's pmove
+ * step does (svPmoveFill). Runs after the broadcast is appended: `resent`
+ * says that it carried entgravity 1.
+ * @see docs/design/stage-5-pmove-protocol.md Movevars
+ */
+export function svCheckEntGravity(client: Client, resent: boolean): void {
+  if (resent) client.entgravitySent = 1;
+  const gravity = svPlayerGravity(client.edict!);
+  if (gravity === client.entgravitySent) return;
+  client.entgravitySent = gravity;
+  svWriteMovevars(client.message, gravity);
 }
 
 /**

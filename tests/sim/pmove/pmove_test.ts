@@ -6,15 +6,21 @@
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../../support/assert.ts";
+import { assert, assertEqual, assertNear } from "../../support/assert.ts";
 import { FZ_BoundVec } from "../../support/fuzz.ts";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_LADDER,
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
 import {
+  createMovevars,
   createPlayerMove,
+  playerMove,
+  pmGetOnGround,
+  pmGetOnLadder,
+  pmGetWaterType,
   pmHullForBox,
   pmHullPointContents,
   pmInitBoxHull,
@@ -417,4 +423,289 @@ Deno.test("a rounded origin against an angled wall is moved clear of it", () => 
     pe.model = oldModel;
     pe.origin.set(oldOrigin);
   }
+});
+
+/**
+ * A world for playerMove: solid below z 0; above it, water where x > 0 and
+ * air where x < 0 (hull 0), and the player hull's floor at z 24 (hull 1)
+ */
+function waterWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const points = {
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_WATER, CONTENTS_EMPTY]),
+      },
+    ],
+    planes: [plane(2, 0), plane(0, 0)],
+  };
+  const player = {
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [plane(2, 24)],
+  };
+  return { hulls: [points, player] };
+}
+
+/** A QW-physics move state in waterWorld, at origin, with a command */
+function worldMove(world, origin, forwardmove, upmove) {
+  const state = createPlayerMove();
+  state.origin.set(origin);
+  state.numphysent = 1;
+  state.physents[0].model = world;
+  state.cmd.msec = 20;
+  state.cmd.forwardmove = forwardmove;
+  state.cmd.upmove = upmove;
+  return state;
+}
+
+/** What a move leaves in state, for an exact comparison */
+function moveResult(state) {
+  return JSON.stringify([
+    Array.from(state.origin),
+    Array.from(state.velocity),
+    pmGetOnGround(state),
+    pmGetWaterType(state),
+    state.waterjumptime,
+  ]);
+}
+
+Deno.test("two move states run interleaved as each runs alone", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  // one walks in the air side, one swims up on the water side
+  const walker = () => worldMove(world, [-200, 0, 24.5], 400, 0);
+  const swimmer = () => worldMove(world, [200, 0, 100], 200, 200);
+
+  const alone = (state) => {
+    const results = [];
+    for (let i = 0; i < 20; i++) {
+      playerMove(state, vars);
+      results.push(moveResult(state));
+    }
+    return results;
+  };
+  const walked = alone(walker());
+  const swum = alone(swimmer());
+
+  const a = walker();
+  const b = swimmer();
+  for (let i = 0; i < 20; i++) {
+    playerMove(a, vars);
+    assertEqual(moveResult(a), walked[i], `walker, move ${i}`);
+    playerMove(b, vars);
+    assertEqual(moveResult(b), swum[i], `swimmer, move ${i}`);
+  }
+});
+
+Deno.test("pmGetOnGround and pmGetWaterType read the state asked for, not the last moved", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  const walker = worldMove(world, [-200, 0, 24.5], 400, 0);
+  const swimmer = worldMove(world, [200, 0, 100], 200, 0);
+  for (let i = 0; i < 5; i++) {
+    playerMove(walker, vars);
+    playerMove(swimmer, vars);
+  }
+  // the swimmer moved last
+  assertEqual(pmGetOnGround(walker), 0, "the walker stands on the world");
+  assertEqual(pmGetWaterType(walker), CONTENTS_EMPTY, "the walker's feet");
+  assertEqual(pmGetOnGround(swimmer), -1, "the swimmer stands on nothing");
+  assertEqual(pmGetWaterType(swimmer), CONTENTS_WATER, "the swimmer's feet");
+  playerMove(walker, vars);
+  assertEqual(pmGetWaterType(swimmer), CONTENTS_WATER, "after the walker");
+  assertEqual(pmGetOnGround(walker), 0, "after its own move");
+});
+
+Deno.test("the QW arm clamps velocity to maxvelocity and clears a NaN, as svCheckVelocity", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  // in the air, over the air side, moving away from the water
+  const state = worldMove(world, [-200, 0, 100], 0, 0);
+  state.velocity[0] = -3000;
+  state.velocity[1] = NaN;
+  playerMove(state, vars);
+  assertEqual(state.velocity[0], -vars.maxvelocity, "clamped");
+  assertEqual(state.velocity[1], 0, "the NaN is cleared");
+  assertEqual(state.origin[0] < -200, true, "moved");
+});
+
+Deno.test("the QW arm holds backward movement while the teleporter lock runs, and counts it down", () => {
+  const world = waterWorld();
+  const vars = createMovevars();
+  // standing on the air side, moving backward, 50 ms of lock left
+  const state = worldMove(world, [-200, 0, 24], -400, 0);
+  state.teleporttime = 0.05;
+  for (let i = 0; i < 3; i++) {
+    playerMove(state, vars);
+    assertEqual(state.velocity[0], 0, `move ${i} is locked`);
+  }
+  // forward is not locked
+  const ahead = worldMove(world, [-200, 0, 24], 400, 0);
+  ahead.teleporttime = 0.05;
+  playerMove(ahead, vars);
+  assertEqual(ahead.velocity[0] > 0, true, "forward moves");
+  assertEqual(state.teleporttime, 0, "the lock ran out over three 20 ms moves");
+  playerMove(state, vars);
+  assertEqual(state.velocity[0] < 0, true, "the next move goes back");
+});
+
+/**
+ * A ladder world: floor at z 0 and a wall at x 0 (the player hull's at z 24
+ * and x -16), with a ladder volume, physent 1, in front of the wall
+ */
+function ladderWorld(state) {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = (floor, wall) => ({
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+      },
+    ],
+    planes: [plane(2, floor), plane(0, wall)],
+  });
+  state.numphysent = 2;
+  state.physents[0].model = { hulls: [hull(0, 0), hull(24, -16)] };
+  const ladder = state.physents[1];
+  ladder.model = null;
+  ladder.origin.fill(0);
+  ladder.mins.set([-64, -64, 0]);
+  ladder.maxs.set([0, 64, 200]);
+  ladder.contents = CONTENTS_LADDER;
+}
+
+/** A brush whose volume is everything below z 300 */
+function ladderWater() {
+  return {
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [{ type: 2, dist: 300, normal: new Float32Array([0, 0, 1]) }],
+  };
+}
+
+/** A player in the air at the ladder, facing the wall, after one move */
+function ladderMove(nq, ladder, upmove, z = 100, side = 0, flooded = false) {
+  const state = createPlayerMove();
+  state.origin.set([-30, 0, z]);
+  state.velocity[1] = side;
+  state.onground = z === 24;
+  ladderWorld(state);
+  if (flooded) {
+    // a water volume over the whole ladder, physent 2
+    const water = state.physents[2];
+    water.model = { hulls: [ladderWater(), ladderWater()] };
+    water.origin.fill(0);
+    water.contents = CONTENTS_WATER;
+    state.numphysent = 3;
+  }
+  if (!ladder) state.numphysent = 1;
+  state.nqphysics = nq;
+  state.cmd.msec = 20;
+  state.cmd.upmove = upmove;
+  playerMove(state, createMovevars());
+  return state;
+}
+
+Deno.test("the QW arm climbs a ladder with NetQuake's velocity and no gravity", () => {
+  assertEqual(
+    ladderMove(false, false, 0).velocity[2] < 0,
+    true,
+    "no ladder: falls",
+  );
+  const held = ladderMove(false, true, 0);
+  assertEqual(held.velocity[2], 0, "on the ladder: holds");
+  assertEqual(pmGetOnLadder(held), true, "on the ladder");
+  const flooded = ladderMove(false, true, 0, 100, 0, true);
+  assertEqual(pmGetOnLadder(flooded), false, "a flooded ladder is water");
+  const qw = ladderMove(false, true, 200);
+  const nq = ladderMove(true, true, 200);
+  assertEqual(qw.velocity[2] > 0, true, "climbs");
+  assertEqual(
+    Array.from(qw.velocity).join(),
+    Array.from(nq.velocity).join(),
+    "as the NQ arm",
+  );
+  assertEqual(qw.origin[2] > 100, true, "moved up");
+  // standing at its foot, sliding sideways: NetQuake's friction only
+  const foot = ladderMove(false, true, 0, 24, 100);
+  assertEqual(foot.velocity[1] < 100, true, "slowed");
+  assertEqual(
+    Array.from(foot.velocity).join(),
+    Array.from(ladderMove(true, true, 0, 24, 100).velocity).join(),
+    "at the foot, as the NQ arm",
+  );
+});
+
+Deno.test("the QW arm drags velocity at the start's water level when movevars.waterdrag is set, outside a water jump", () => {
+  const world = waterWorld();
+  const swim = (drag, vx, waterjumptime) => {
+    const vars = createMovevars();
+    vars.waterdrag = drag;
+    const state = worldMove(world, [200, 0, 100], 0, 0);
+    state.velocity[0] = vx;
+    state.waterjumptime = waterjumptime;
+    playerMove(state, vars);
+    return Array.from(state.velocity).join();
+  };
+  // fully under water: level 3, a 20 ms move
+  const scale = Math.fround(
+    Math.fround(Math.fround(0.8) * 3) * Math.fround(0.02),
+  );
+  const dragged = Math.fround(100 - Math.fround(scale * 100));
+  assertEqual(swim(0.8, 100, 0), swim(0, dragged, 0), "dragged first");
+  assertEqual(swim(0.8, 100, 0) !== swim(0, 100, 0), true, "the drag shows");
+  assertEqual(swim(0.8, 100, 1), swim(0, 100, 1), "not in a water jump");
+});
+
+Deno.test("pm_bunnyspeedcap stops air strafing from gaining speed on the QW arm, and keeps a faster velocity", () => {
+  // open space, no physents: air moves only
+  const air = (cap, vx) => {
+    const state = createPlayerMove();
+    state.cmd.msec = 20;
+    state.velocity.set([vx, 0, 0]);
+    state.cmd.forwardmove = 400;
+    const vars = createMovevars();
+    vars.bunnyspeedcap = cap;
+    for (let i = 0; i < 20; i++) {
+      // look across the velocity each move, as an air strafe turns
+      const v = state.velocity;
+      const yaw = Math.atan2(v[1], v[0]) * 180 / Math.PI + 90;
+      state.angles[1] = yaw;
+      state.cmd.angles[1] = yaw;
+      playerMove(state, vars);
+    }
+    return Math.hypot(state.velocity[0], state.velocity[1]);
+  };
+  assert(air(0, 320) > 330, "uncapped: strafing gains, " + air(0, 320));
+  assertNear(air(1, 320), 320, 1e-3, "capped at sv_maxspeed");
+  assert(air(1, 600) <= 600 + 1e-3, "a faster velocity isn't raised");
+  assert(air(1, 600) > 590, "nor cut: " + air(1, 600));
 });

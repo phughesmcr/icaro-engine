@@ -68,3 +68,24 @@ Deno.test("sv_protocol answers as QuakeSpasm's but changes nothing", async () =>
   );
   assertEqual(run("sv_protocol 15 666"), "usage: sv_protocol <protocol>\n");
 });
+
+// A server realm has no client, so nothing else builds pmove's box hull; a
+// box physent's trace would never reach a leaf (#1258's Worker hang)
+Deno.test("svInit builds pmove's box hull", async () => {
+  const { svInit } = await import("../../src/server/server_init.ts");
+  const { pmHullForBox } = await import("../../src/sim/pmove/pmove.ts");
+  const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
+    "../../src/sim/model/bspfile.ts"
+  );
+  svInit(null);
+  const hull = pmHullForBox([-16, -16, -24], [16, 16, 32]);
+  for (let i = 0; i < 6; i++) {
+    const side = i & 1;
+    assertEqual(hull.clipnodes[i].children[side], CONTENTS_EMPTY, "out " + i);
+    assertEqual(
+      hull.clipnodes[i].children[side ^ 1],
+      i !== 5 ? i + 1 : CONTENTS_SOLID,
+      "in " + i,
+    );
+  }
+});

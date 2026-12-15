@@ -283,8 +283,7 @@ export const advancedPages: MenuCvarPage[] = [
 			{ label: 'No prediction', cvar: 'cl_nopred' },
 			{ label: 'Predict others', cvar: 'cl_predict_players' },
 			{ label: 'Solid players', cvar: 'cl_solid_players' },
-			{ label: 'No lerp', cvar: 'cl_nolerp' },
-			{ label: 'NQ pmove', cvar: 'cl_nqpmove' }
+			{ label: 'No lerp', cvar: 'cl_nolerp' }
 		]
 	}
 ];

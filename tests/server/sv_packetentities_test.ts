@@ -871,3 +871,83 @@ Deno.test("MAX_EDICTS fits the packet entities protocol", () => {
     "packet cap must not bind before the edict limit",
   );
 });
+
+Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can't predict, and it reads back from the short", async () => {
+  const { PF_NOPREDICT } = await import(
+    "../../src/net/protocol/protocol_defs.ts"
+  );
+  const { MOVETYPE_FLY, MOVETYPE_NOCLIP, MOVETYPE_TOSS, MOVETYPE_WALK } =
+    await import("../../src/sim/edict_constants.ts");
+  const { prExtfuncs } = await import("../../src/vm/edict.ts");
+  const framing = await import("../../src/net/framing.ts");
+  const read = await import("../../src/net/msg_read.ts");
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+  const oldPrecache = sv.modelPrecache;
+  const oldMessage = { ...framing.netMessage };
+  const oldPhysics = prExtfuncs.SV_PlayerPhysics;
+  const edicts = prAllocEdicts(3, 105);
+  try {
+    sv.modelPrecache = ["", "progs/player.mdl"];
+    svs.maxclients = 1;
+    const ent = edicts[1];
+    ent.v.modelindex = 1;
+    ent.v.health = 100;
+    ent.v.movetype = MOVETYPE_WALK;
+    ent.v.mins.set([-16, -16, -24]);
+    ent.v.maxs.set([16, 16, 32]);
+    const client = {
+      active: true,
+      spawned: true,
+      runsMoves: true,
+      edict: ent,
+      localtime: 0,
+    };
+    svs.clients = [client];
+    /** PF_NOPREDICT as the client's msgReadShort reads the flags */
+    const noPredict = () => {
+      const msg = makeMsg(200);
+      svWritePlayersToClient(client, ent, new Uint8Array([1]), msg);
+      framing.netMessage.data = msg.data;
+      framing.netMessage.maxsize = msg.maxsize;
+      framing.netMessage.cursize = msg.cursize;
+      read.msgBeginReading();
+      read.msgReadByte(); // svc_playerinfo
+      read.msgReadByte(); // the player
+      return (read.msgReadShort() & PF_NOPREDICT) !== 0;
+    };
+
+    assert(!noPredict(), "a WALK player moved by pmove");
+    for (
+      const [movetype, name] of [[MOVETYPE_NOCLIP, "noclip"], [
+        MOVETYPE_FLY,
+        "fly",
+      ]]
+    ) {
+      ent.v.movetype = movetype;
+      assert(!noPredict(), name + ": the client's NetQuake arm");
+    }
+    ent.v.movetype = MOVETYPE_TOSS;
+    assert(noPredict(), "a dead player's toss");
+    ent.v.movetype = MOVETYPE_WALK;
+
+    client.runsMoves = false;
+    assert(noPredict(), "moves that run with the frame");
+    client.runsMoves = true;
+
+    ent.v.mins[2] = -18;
+    assert(noPredict(), "a hull pmove doesn't trace");
+    ent.v.mins[2] = -24;
+
+    prExtfuncs.SV_PlayerPhysics = 1;
+    assert(noPredict(), "a progs with SV_PlayerPhysics");
+    prExtfuncs.SV_PlayerPhysics = oldPhysics;
+    assert(!noPredict(), "pmove again");
+  } finally {
+    prExtfuncs.SV_PlayerPhysics = oldPhysics;
+    Object.assign(framing.netMessage, oldMessage);
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+    sv.modelPrecache = oldPrecache;
+  }
+});

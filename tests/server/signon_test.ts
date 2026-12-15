@@ -115,3 +115,91 @@ Deno.test("SV_CheckMovevars re-sends on a sv_waterfriction, edgefriction, sv_max
     msg.maxsize = oldMax;
   }
 });
+
+Deno.test("_movevars sends the water drag clients predict as arg 16, and svCheckMovevars re-sends it when detection or sv_predict_waterdrag changes it", async () => {
+  const { sv_predict_waterdrag } = await import("../../src/server/physics.ts");
+  const { svPmoveLevel } = await import("../../src/server/pmove_driver.ts");
+  const msg = sv.reliableDatagram;
+  const oldData = msg.data, oldMax = msg.maxsize;
+  const old = [sv_predict_waterdrag.value, svPmoveLevel.waterdrag];
+  const sent = () => {
+    const args = stufftextOf(msg).trim().split(" ");
+    szClear(msg);
+    return args;
+  };
+  try {
+    msg.data = new Uint8Array(1024);
+    msg.maxsize = 1024;
+    sv_predict_waterdrag.value = -1;
+    svPmoveLevel.waterdrag = false;
+    svCheckMovevars();
+    szClear(msg);
+
+    svPmoveLevel.waterdrag = true; // a pmove step saw id1's drag
+    svCheckMovevars();
+    let args = sent();
+    assertEqual(args.length, 17, "the mask, pm_bunnyspeedcap and the drag");
+    assertEqual(args.slice(14).join(), "0,0,0.8", "detected");
+
+    sv_predict_waterdrag.value = 0;
+    svCheckMovevars();
+    assertEqual(sent().length, 14, "never: the original 13 arguments");
+
+    svPmoveLevel.waterdrag = false;
+    sv_predict_waterdrag.value = 1;
+    svCheckMovevars();
+    args = sent();
+    assertEqual(args[16], "0.8", "always, undetected");
+
+    svCheckMovevars();
+    assertEqual(msg.cursize, 0, "nothing changed, nothing to send");
+  } finally {
+    [sv_predict_waterdrag.value, svPmoveLevel.waterdrag] = old;
+    svCheckMovevars();
+    szClear(msg);
+    msg.data = oldData;
+    msg.maxsize = oldMax;
+  }
+});
+
+Deno.test("svCheckEntGravity sends a client its player's .gravity as entgravity, once, and again after a broadcast", async () => {
+  const { svCheckEntGravity } = await import("../../src/server/signon.ts");
+  const { prExtfields } = await import("../../src/vm/edict.ts");
+  const field = prExtfields.gravity;
+  let gravity = 0;
+  const message = new SizeBuf();
+  message.data = new Uint8Array(512);
+  message.maxsize = 512;
+  const client = {
+    message,
+    entgravitySent: 1,
+    edict: { _fieldAccessor: { getFloat: () => gravity } },
+  };
+  const sent = () => {
+    if (message.cursize === 0) return null;
+    const args = stufftextOf(message).trim().split(" ");
+    szClear(message);
+    return args[10];
+  };
+  try {
+    prExtfields.gravity = 0; // a progs with .gravity
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), null, ".gravity 0 is 1: nothing to send");
+    gravity = 0.5;
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), "0.5", "low gravity sent");
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), null, "sent once");
+    svCheckEntGravity(client, true);
+    assertEqual(sent(), "0.5", "again after a broadcast's entgravity 1");
+    gravity = 0;
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), "1", "back to 1");
+    prExtfields.gravity = -1;
+    gravity = 0.5;
+    svCheckEntGravity(client, false);
+    assertEqual(sent(), null, "no .gravity field: 1");
+  } finally {
+    prExtfields.gravity = field;
+  }
+});

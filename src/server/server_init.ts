@@ -4,6 +4,7 @@
 import "../vm/progdefs.ts";
 import { sysError } from "../platform/sys.ts";
 import { conPrintf } from "../console/print.ts";
+import { pmoveInit } from "../sim/pmove/pmove.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
@@ -34,6 +35,7 @@ import {
   sv_idealpitchscale,
   sv_maxspeed,
   sv_nostep,
+  sv_predict_waterdrag,
   sv_sound_land,
   sv_sound_watersplash,
   sv_stopspeed,
@@ -144,6 +146,7 @@ export function svInit(game: GameModule | null) {
   cvarRegisterVariable(sv_maxspeed);
   cvarRegisterVariable(sv_accelerate);
   cvarRegisterVariable(sv_waterfriction);
+  cvarRegisterVariable(sv_predict_waterdrag);
   cvarRegisterVariable(sv_idealpitchscale);
   cvarRegisterVariable(sv_aim);
   svAntilagInit();
@@ -159,6 +162,9 @@ export function svInit(game: GameModule | null) {
   cvarRegisterVariable(pm_bunnyspeedcap);
   cvarRegisterVariable(sv_gameplayfix_tosssplash);
   setPhysicsSoundDefaults(svGame.module);
+  // pmove's box hull, which the driver's box physents trace against. The
+  // client builds its own in prediction's init, but a server Worker has none.
+  pmoveInit();
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);
   cmdAddCommand("sv_protocol", svProtocolF); //johnfitz (QuakeSpasm SV_Init)

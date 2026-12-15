@@ -82,6 +82,7 @@ import {
   svPlayerPostThink,
 } from "./physics.ts";
 import { moveSteps } from "../sim/pmove/move_steps.ts";
+import { svPmoveEligible } from "./pmove_driver.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { msgState } from "../net/msg_state.ts";
 import {
@@ -545,7 +546,7 @@ export function svAirMove(ent: Edict): void {
  * the angle fields specify an exact angular motion in degrees
  * @see WinQuake/sv_user.c SV_ClientThink
  */
-export function svClientThink(client: Client): void {
+export function svClientThink(client: Client, accelerate = true): void {
   const ent = client.edict!;
   // Use cached buffer instead of allocating per-call
   const v_angle = _clientthinkVAngle;
@@ -584,6 +585,11 @@ export function svClientThink(client: Client): void {
   if (ent.v.fixangle === 0) {
     angles[PITCH] = -v_angle[PITCH] / 3;
     angles[YAW] = v_angle[YAW];
+  }
+
+  // a pmove step: playerMove accelerates, after PlayerPreThink
+  if (!accelerate) {
+    return;
   }
 
   if ((ent.v.flags | 0) & FL_WATERJUMP) {
@@ -832,8 +838,17 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     svAntilagBegin(client.edict!, viewtime);
     for (let i = 0; i < steps && client.active; i++) {
       svApplyMove(client, m, i === 0 ? m.impulse : 0);
-      svClientThink(client);
-      if (svPhysicsClientStep(client.edict!, num)) {
+      // pmove or NetQuake's physics, chosen before PlayerPreThink, so a step
+      // is never accelerated twice (docs/design/stage-5-pmove-protocol.md).
+      // Deviation: a PlayerPreThink that makes the player ineligible (a
+      // .pausetime write, a movetype change) leaves that one step on
+      // NetQuake's walk without SV_ClientThink's acceleration; the next step
+      // chooses again.
+      const pmove = svPmoveEligible(client.edict!);
+      svClientThink(client, !pmove);
+      if (
+        svPhysicsClientStep(client.edict!, num, pmove ? step : 0, m.buttons)
+      ) {
         _postClient = client;
         _postFrametime = hostTiming.hostFrametime;
         _postViewtime = viewtime;

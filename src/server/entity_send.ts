@@ -44,6 +44,7 @@ import {
   PF_MODEL,
   PF_MSEC,
   PF_NOCLIP,
+  PF_NOPREDICT,
   PF_SKINNUM,
   PF_TELEPORT,
   PF_VELOCITY1,
@@ -52,6 +53,7 @@ import {
   svc_playerinfo,
 } from "../net/protocol/protocol_defs.ts";
 import { Client, sv, svs } from "./state.ts";
+import { svPmoveNoPredict } from "./pmove_driver.ts";
 import {
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,
@@ -665,6 +667,9 @@ export function svWritePlayersToClient(
     svUpdateEntAlpha(ent);
     if (ent.alpha !== ENTALPHA_DEFAULT) {
       pflags |= PF_ALPHA;
+    }
+    if (svPmoveNoPredict(cl, ent)) {
+      pflags |= PF_NOPREDICT;
     }
 
     // For self, don't send msec/command (already known), but send weaponframe
