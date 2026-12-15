@@ -52,6 +52,7 @@ import {
   clGetOutgoingSequence,
   clRunPlayerPhysics,
   PlayerState,
+  pmove,
 } from "../predict/prediction.ts";
 import {
   BUTTON_JUMP,
@@ -59,6 +60,8 @@ import {
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
   PMF_JUMP_HELD,
+  PMF_LADDER,
+  pmGetOnLadder,
   type PmUsercmd,
 } from "../../sim/pmove/pmove.ts";
 
@@ -299,14 +302,17 @@ const _cmd: PmUsercmd = {
 /**
  * runstandardplayerphysics #347: (entity) runs one move of the client's
  * player physics, the `input_*` move, on the entity's origin and velocity,
- * and puts the result back, `.pmove_flags` and the ground flag with it.
+ * and puts the result back as Quakespasm-Spiked does: the ground flag and
+ * `groundentity`, the water jump in `teleport_time` (0 without one), and the
+ * jump held and the ladder in `.pmove_flags`.
  *
  * It is the server's #347 (pmove's own for `WALK`, Quakespasm-Spiked's
  * `PM_FLY` for `FLY`) or the physics the client predicts with (NetQuake's for
  * `NOCLIP`), so a program's prediction matches the server's. Deviations from
  * Quakespasm-Spiked's `PF_both_pmove`: the hull is the standard player's
- * whatever the entity's box, the program's own entities aren't in the way,
- * and nothing is touched, nor is the entity linked again (the program
+ * whatever the entity's box, the program's own entities aren't in the way
+ * (so `groundentity` is always world, as for QSS's server entities), and
+ * nothing is touched, nor is the entity linked again (the program
  * moves it with `setorigin`).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_pmove
  */
@@ -350,6 +356,7 @@ function pfRunstandardplayerphysics(): void {
   from.weaponframe = 0;
   from.waterlevel = -1; // recomputed from the origin
   from.watertype = CONTENTS_EMPTY;
+  // the step finds the ladder itself; the server's #347 doesn't read it in
   from.onladder = false;
   from.entangles.fill(0);
   from.oldorigin.fill(0);
@@ -383,13 +390,20 @@ function pfRunstandardplayerphysics(): void {
   vectorCopy(_to.origin, v.origin);
   vectorCopy(_to.velocity, v.velocity);
   v.flags = _to.onground ? flags | FL_ONGROUND : flags & ~FL_ONGROUND;
+  // QSS's server entities have no CSQC edict: the ground is world. Left as
+  // it was in the air
+  if (_to.onground) v.groundentity = 0;
+  v.teleport_time = _to.waterjumptime > 0 ?
+    prGlobalStruct().time + _to.waterjumptime :
+    0;
   if (_to.waterlevel >= 0) v.waterlevel = _to.waterlevel;
   v.watertype = _to.watertype;
   if (flagsField >= 0) {
-    const held = (_to.oldbuttons & BUTTON_JUMP) !== 0;
-    ed._floatView[flagsField] = held ?
-      pmoveFlags | PMF_JUMP_HELD :
-      pmoveFlags & ~PMF_JUMP_HELD;
+    let pmFlags = pmoveFlags & ~(PMF_JUMP_HELD | PMF_LADDER);
+    if ((_to.oldbuttons & BUTTON_JUMP) !== 0) pmFlags |= PMF_JUMP_HELD;
+    // the step's ladder, as the server's #347 reads it (NOCLIP's arm clears it)
+    if (pmGetOnLadder(pmove)) pmFlags |= PMF_LADDER;
+    ed._floatView[flagsField] = pmFlags;
   }
 }
 

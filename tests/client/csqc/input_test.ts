@@ -22,9 +22,15 @@ import {
 } from "../../../src/client/csqc/program.ts";
 import { clSendMove } from "../../../src/client/input.ts";
 import {
+  clGetEntityFrame,
   clGetFrame,
   clGetOutgoingSequence,
+  clGetValidSequence,
+  clSetValidSequence,
 } from "../../../src/client/predict/prediction.ts";
+import { PS_BOX } from "../../../src/net/protocol/protocol_defs.ts";
+import { CONTENTS_LADDER } from "../../../src/sim/model/bspfile.ts";
+import { prGlobalStruct } from "../../../src/vm/progs_state.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
@@ -34,6 +40,7 @@ import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   FL_ONGROUND,
+  MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
@@ -374,4 +381,86 @@ Deno.test("runstandardplayerphysics keeps a held jump in .pmove_flags", () =>
     program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
     bi(N.runstandardplayerphysics, { i: ed.index });
     assertEqual(flags() & 1, 0, "jump let go");
+  }));
+
+Deno.test("runstandardplayerphysics writes back the ground entity, the water jump and the ladder as Quakespasm-Spiked does", () =>
+  withProgram((program) => {
+    const start = Float32Array.from(clEntities[cl.viewentity].origin);
+    start[2] += 120; // in the air
+    const spawned = bi(N.spawn).i;
+    const ed = inVM(() => {
+      const e = clQcvm.edictTable.edicts[spawned];
+      e.v.movetype = MOVETYPE_WALK;
+      e.v.origin.set(start);
+      e.v.velocity.fill(0);
+      e.v.flags = 0;
+      e.v.groundentity = spawned;
+      return e;
+    });
+    const time = () => inVM(() => prGlobalStruct().time);
+    const flags = () => ed._floatView[PMOVE_FLAGS] | 0;
+    const run = () => bi(N.runstandardplayerphysics, { i: ed.index });
+    program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
+
+    // in the air: the ground is left as it was, and a water jump goes on
+    ed.v.teleport_time = time() + 0.5;
+    run();
+    assertEqual(ed.v.groundentity, spawned, "the air keeps the ground");
+    const left = ed.v.teleport_time - time();
+    assert(left > 0 && left <= 0.5, "the water jump goes on: " + left);
+
+    // landed: the ground is world (no server entity has a CSQC edict), and
+    // the ground ends the water jump
+    for (let i = 0; i < 200; i++) run();
+    assert(((ed.v.flags | 0) & FL_ONGROUND) !== 0, "on the ground");
+    assertEqual(ed.v.groundentity, 0, "world");
+    assertEqual(ed.v.teleport_time, 0, "no water jump");
+    // a teleporter's lock isn't a water jump: QSS clears it
+    ed.v.teleport_time = time() + 5;
+    run();
+    assertEqual(ed.v.teleport_time, 0, "the lock cleared");
+
+    // a ladder box around the entity, as the server sends one
+    const sequence = clGetValidSequence();
+    clSetValidSequence(1);
+    const frame = clGetEntityFrame(1);
+    const pak = frame.packetEntities;
+    const [count, invalid] = [pak.numEntities, frame.invalid];
+    frame.invalid = false;
+    try {
+      const ladder = pak.state(pak.numEntities++);
+      ladder.number = 999;
+      ladder.modelindex = 0;
+      ladder.solid = PS_BOX;
+      ladder.skin = CONTENTS_LADDER & 255; // the wire's byte
+      ladder.origin.set(ed.v.origin);
+      ladder.mins.set([-64, -64, -64]);
+      ladder.maxs.set([64, 64, 64]);
+      // and a wall 24 units ahead, which pmove's ladder needs
+      const wall = pak.state(pak.numEntities++);
+      wall.number = 998;
+      wall.modelindex = 0;
+      wall.solid = PS_BOX;
+      wall.skin = 0;
+      wall.origin.set(ed.v.origin);
+      wall.origin[0] += 28;
+      wall.mins.set([-8, -64, -64]);
+      wall.maxs.set([8, 64, 64]);
+      ed._floatView[PMOVE_FLAGS] = 0;
+      program.setInput([200, 0, 0], 0, [0, 0, 0], 0.05);
+      run();
+      assertEqual(flags() & 2, 2, "on the ladder");
+      // NOCLIP's NetQuake arm has no ladder, whatever the last step left
+      inVM(() => ed.v.movetype = MOVETYPE_NOCLIP);
+      run();
+      assertEqual(flags() & 2, 0, "no ladder in NOCLIP");
+      inVM(() => ed.v.movetype = MOVETYPE_WALK);
+    } finally {
+      pak.numEntities = count;
+      frame.invalid = invalid;
+      clSetValidSequence(sequence);
+    }
+    program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
+    run();
+    assertEqual(flags() & 2, 0, "off it");
   }));
