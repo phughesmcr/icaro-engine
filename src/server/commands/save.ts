@@ -227,14 +227,8 @@ let autosaveSavedName = "";
 
 let autosaveSavedTime = -1;
 
-/** The game in memory is the live one: the next hostAutoSaveServer writes */
-export function hostAutosaveForget(): void {
-  autosaveSavedName = "";
-  autosaveSavedTime = -1;
-}
-
 /**
- * hostAutoSave's server half, also run by a server in a Worker: "written"
+ * hostAutoSave's server half, run by the server's Worker: "written"
  * when it saved the game into the autosave slot, "same" when the slot
  * already holds this moment (visibilitychange and pagehide both fire), null
  * when the game can't be saved.

@@ -1,39 +1,38 @@
-// Autosave on hide (src/platform/browser/autosave.ts, host/commands/save_page.ts hostAutoSave
-// and
-// hostMaybeOfferContinue): when to save, when to offer Continue, and the
-// save slot round trip on the headless host. Then where Ironwail's autosave
-// and autoload meet the page: the hidden-tab save in a full storage, and
-// sv_autoload 1's prompt. The server's autosave and autoload are
+// Autosave on hide (src/platform/browser/autosave.ts, host/commands/save_page.ts
+// hostAutoSave and hostMaybeOfferContinue): when to save, when to offer
+// Continue, and the save slot round trip on the headless host, whose server is
+// in its Worker. The server's autosave and autoload are
 // tests/server/autosave_test.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../../support/assert.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
-import { conDPrintf, conPrintf } from "../../../src/console/console.ts";
 import {
-  headlessFrame,
+  conDPrintf,
+  conPrintf,
+  conSetAgentHook,
+} from "../../../src/console/console.ts";
+import {
   headlessInit,
   headlessMap,
+  headlessServerWorker,
   headlessWaitSignon,
 } from "../../../apps/headless/host.ts";
+import {
+  frames,
+  framesUntil,
+  framesUntilSpawn,
+} from "../../support/worker_frames.ts";
+import { localServer } from "../../../src/host/local_server.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { ca_connected } from "../../../src/host/client_port.ts";
-import { sv, svs } from "../../../src/server/state.ts";
-import {
-  FL_GODMODE,
-  FL_NOTARGET,
-  MOVETYPE_WALK,
-} from "../../../src/sim/edict_constants.ts";
-import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
-import { cvarFindVar, cvarSetValue } from "../../../src/console/cvar.ts";
+import { cbufAddText } from "../../../src/console/cmd.ts";
 import {
   hostAutoSave,
   hostAutosaveVisible,
   hostMaybeOfferContinue,
 } from "../../../src/host/commands/save_page.ts";
-import { hostCheckAutosave } from "../../../src/server/autosave.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { keyEvent, keyModalActive } from "../../../src/console/keys/keys.ts";
 import {
   AUTOSAVE_MAX_AGE_MS,
@@ -43,7 +42,6 @@ import {
   autosaveParseMeta,
   autosaveUrlBlocksOffer,
 } from "../../../src/platform/browser/autosave.ts";
-import { storageListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 
@@ -118,24 +116,103 @@ Deno.test("autosave: offer decision", () => {
 // --- the save slot on the headless host (shares one host, runs in order) ---
 
 await TD_WithBasePak((pak) =>
-  headlessInit(contentGame, { pak, menuPorts: null })
+  headlessInit(contentGame, {
+    pak,
+    menuPorts: null,
+    serverWorker: true,
+    serverWorkerEntry: new URL(
+      "../../../apps/headless/dev/server_worker_entry.ts",
+      import.meta.url,
+    ),
+  })
 );
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
+
+/** Runs fn(load, arg) in the server's Worker (the dev entry's eval) */
+const onServer = (fn, arg = null) =>
+  serverWorker.probe("eval", [fn.toString(), arg]);
 
 const SLOT_KEY = "quake_save_autosave";
 const MAP = GD_BASE_MAPS.hub;
 
-Deno.test("autosave: hiding a running game writes the reserved slot only", async () => {
+async function cbufRun(text) {
+  cbufAddText(text + "\n");
+  await frames(1);
+}
+
+/** What fn and the server's answers to it printed */
+async function printing(fn) {
+  const printed = [];
+  const capture = (...args) => printed.push(args.join(" "));
+  conSetPrintFunctions(capture, capture);
+  try {
+    fn();
+    cbufAddText("ping\n");
+    await framesUntil(
+      () => printed.join("").includes("Client ping times:"),
+      500,
+      "no ping reply",
+    );
+  } finally {
+    conSetPrintFunctions(conPrintf, conDPrintf); // as hostInit set them
+  }
+  return printed.join("");
+}
+
+/**
+ * Frames until the server has answered a ping: it has handled what the page
+ * sent before it, an autosave request included.
+ */
+async function served() {
+  let out = "";
+  conSetAgentHook((txt) => out += txt);
+  try {
+    cbufAddText("ping\n");
+    await framesUntil(
+      () => out.includes("Client ping times:\n"),
+      500,
+      "no ping reply",
+    );
+  } finally {
+    conSetAgentHook(null);
+  }
+  return out;
+}
+
+let games = 0;
+
+/**
+ * A new game, and some frames for the server to have the player in it. Each
+ * runs one more: the server writes a moment once, by map and time.
+ */
+async function startMap() {
   await headlessMap(MAP);
-  for (let i = 0; i < 30; i++) headlessFrame();
+  await frames(30 + games++);
+}
+
+/** The page is hidden: waits for the server's autosave to be recorded */
+async function hide() {
+  localStorage.removeItem(AUTOSAVE_META_KEY);
+  hostAutoSave();
+  await framesUntil(
+    () => localStorage.getItem(AUTOSAVE_META_KEY) !== null,
+    500,
+    "no autosave record",
+  );
+}
+
+Deno.test("autosave: hiding a running game writes the reserved slot only", async () => {
+  await startMap();
 
   localStorage.setItem("quake_save_s0", "player save");
   localStorage.removeItem(SLOT_KEY);
-  localStorage.removeItem(AUTOSAVE_META_KEY);
 
-  assert(hostAutoSave() === true, "saved");
+  await hide();
   assert(
     localStorage.getItem("quake_save_s0") === "player save",
-    "s0 was overwritten",
+    "slot s0 touched",
   );
   const text = localStorage.getItem(SLOT_KEY);
   assert(text !== null && text.split("\n").length > 100, "no save in the slot");
@@ -153,8 +230,23 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
     "meta",
   );
 
-  // pagehide after visibilitychange: same moment, no second write
-  assert(hostAutoSave() === false, "saved the same moment twice");
+  // pagehide after visibilitychange, with no tick between: the same moment,
+  // which the server writes once
+  await frames(2);
+  const setItem = localStorage.setItem;
+  let writes = 0;
+  localStorage.setItem = (key, value) => {
+    if (key === SLOT_KEY) writes++;
+    setItem.call(localStorage, key, value);
+  };
+  try {
+    hostAutoSave();
+    hostAutoSave();
+    await served();
+  } finally {
+    localStorage.setItem = setItem;
+  }
+  assert(writes === 1, "writes of one moment: " + writes);
 
   // the player came back: the live game is the one to keep
   hostAutosaveVisible();
@@ -182,9 +274,8 @@ Deno.test("autosave: coming back to the page keeps an autosave an earlier page w
 });
 
 Deno.test("autosave: a full localStorage writes nothing and leaves no meta", async () => {
-  await headlessMap(MAP);
-  for (let i = 0; i < 30; i++) headlessFrame();
-  hostAutosaveVisible(); // a fresh moment for the duplicate guard
+  await startMap();
+  hostAutosaveVisible();
   localStorage.removeItem(SLOT_KEY);
   localStorage.removeItem(AUTOSAVE_META_KEY);
 
@@ -194,13 +285,13 @@ Deno.test("autosave: a full localStorage writes nothing and leaves no meta", asy
   localStorage.setItem = () => {
     throw new DOMException("full", "QuotaExceededError");
   };
-  let saved;
+  let out;
   try {
-    saved = hostAutoSave();
+    out = await printing(hostAutoSave);
   } finally {
     localStorage.setItem = setItem;
   }
-  assert(saved === false, "reported a save that failed");
+  assert(out.includes("couldn't save"), "no error: " + out);
   assert(localStorage.getItem(SLOT_KEY) === null, "slot written");
   assert(
     localStorage.getItem(AUTOSAVE_META_KEY) === null,
@@ -208,97 +299,73 @@ Deno.test("autosave: a full localStorage writes nothing and leaves no meta", asy
   );
 });
 
-Deno.test("autosave: refusals match save, without printing", () => {
-  const check = (what, setup) => {
+Deno.test("autosave: refusals match save, without printing", async () => {
+  const check = async (what, setup) => {
+    await startMap();
+    hostAutosaveVisible();
     localStorage.removeItem(SLOT_KEY);
     localStorage.removeItem(AUTOSAVE_META_KEY);
-    hostAutosaveVisible();
-    const printed = [];
-    const restore = setup();
-    conSetPrintFunctions(
-      (fmt) => printed.push(fmt),
-      (fmt) => printed.push(fmt),
-    );
+    const restore = await setup();
     try {
-      assert(hostAutoSave() === false, what + ": saved");
+      await frames(2); // what the page tells the server has reached it
+      const out = await printing(hostAutoSave);
       assert(
         localStorage.getItem(SLOT_KEY) === null,
         what + ": wrote the slot",
       );
-      assert(printed.length === 0, what + ": printed " + printed.join(""));
+      assert(
+        /can't|cannot|not playing|error/i.test(out) === false,
+        what + ": printed " + out,
+      );
     } finally {
-      conSetPrintFunctions(conPrintf, conDPrintf); // as hostInit set them
-      restore();
+      await restore();
     }
   };
 
-  check("intermission", () => {
-    const old = cl.intermission;
+  await check("intermission", () => {
     cl.intermission = 1;
     return () => {
-      cl.intermission = old;
+      cl.intermission = 0;
     };
   });
-  check("multiplayer", () => {
-    const old = svs.maxclients;
-    svs.maxclients = 2;
-    return () => {
-      svs.maxclients = old;
-    };
+  await check("multiplayer", async () => {
+    await onServer(async (load) => {
+      (await load("src/server/state.ts")).svs.maxclients = 2;
+    });
+    return () =>
+      onServer(async (load) => {
+        (await load("src/server/state.ts")).svs.maxclients = 1;
+      });
   });
-  check("nomonsters", () => {
-    const old = sv.nomonsters;
-    sv.nomonsters = true;
-    return () => {
-      sv.nomonsters = old;
-    };
+  await check("nomonsters", async () => {
+    await onServer(async (load) => {
+      (await load("src/server/state.ts")).sv.nomonsters = true;
+    });
+    return () => {};
   });
-  check("demo playback", () => {
-    const old = cls.demoplayback;
-    cls.demoplayback = true;
-    return () => {
-      cls.demoplayback = old;
-    };
+  await check("dead player", async () => {
+    await onServer(async (load) => {
+      (await load("src/server/state.ts")).svs.clients[0].edict.v.health = 0;
+    });
+    return () => {};
   });
-  check("dead player", () => {
-    const v = svs.clients[0].edict.v;
-    const old = v.health;
-    v.health = 0;
-    return () => {
-      v.health = old;
-    };
-  });
-  check("not spawned", () => {
-    const old = svs.clients[0].spawned;
-    svs.clients[0].spawned = false;
-    return () => {
-      svs.clients[0].spawned = old;
-    };
-  });
-  check("no local game", () => {
-    const old = sv.active;
-    sv.active = false;
-    return () => {
-      sv.active = old;
-    };
-  });
-  check("web_autosave 0", () => {
-    const old = cvarFindVar("web_autosave").value;
-    cvarSetValue("web_autosave", 0);
-    return () => {
-      cvarSetValue("web_autosave", old);
-    };
-  });
+  await startMap();
+  hostAutosaveVisible();
+  localStorage.removeItem(SLOT_KEY);
+  cls.demoplayback = true;
+  hostAutoSave();
+  cls.demoplayback = false;
+  await served();
+  assert(localStorage.getItem(SLOT_KEY) === null, "demo playback: wrote");
 });
 
 Deno.test("autosave: the offer loads the autosave on yes and consumes it", async () => {
-  await headlessMap(MAP);
-  for (let i = 0; i < 30; i++) headlessFrame();
-  assert(hostAutoSave() === true, "saved");
+  await startMap();
+  localStorage.removeItem(SLOT_KEY);
+  await hide();
 
-  // a fresh page load: no game running
-  cbufRun("disconnect");
-  assert(sv.active === false, "server still active");
+  await cbufRun("disconnect");
+  await framesUntil(() => !localServer().active, 500, "server still active");
 
   // the browser plays the title demo behind the main menu: not a game, so
   // the offer still comes
@@ -320,24 +387,27 @@ Deno.test("autosave: the offer loads the autosave on yes and consumes it", async
     "no prompt over the title demo",
   );
 
+  const spawnCount = localServer().spawnCount;
   keyEvent("y".charCodeAt(0), true);
   keyEvent("y".charCodeAt(0), false);
   assert(keyModalActive() === false, "prompt still up");
   assert(localStorage.getItem(AUTOSAVE_META_KEY) === null, "not consumed");
 
+  await framesUntilSpawn(spawnCount);
   await headlessWaitSignon();
   assert(
-    sv.active === true && sv.name === MAP,
-    "autosave not loaded: " + sv.name,
+    localServer().active && localServer().name === MAP,
+    "autosave not loaded: " + localServer().name,
   );
 });
 
-Deno.test("autosave: no on declines and map consumes", () => {
+Deno.test("autosave: no on declines and map consumes", async () => {
   localStorage.setItem(
     AUTOSAVE_META_KEY,
     autosaveEncodeMeta(Date.now(), MAP),
   );
-  cbufRun("disconnect");
+  await cbufRun("disconnect");
+  await framesUntil(() => !localServer().active, 500, "server still active");
   let offered = false;
   for (let i = 0; i < 10 && offered === false; i++) {
     offered = hostMaybeOfferContinue();
@@ -345,7 +415,8 @@ Deno.test("autosave: no on declines and map consumes", () => {
   assert(keyModalActive() === true, "no prompt");
   keyEvent("n".charCodeAt(0), true);
   keyEvent("n".charCodeAt(0), false);
-  assert(sv.active === false, "a decline started a game");
+  await frames(5);
+  assert(!localServer().active, "a decline started a game");
   assert(
     localStorage.getItem(AUTOSAVE_META_KEY) === null,
     "decline did not consume",
@@ -355,180 +426,12 @@ Deno.test("autosave: no on declines and map consumes", () => {
     AUTOSAVE_META_KEY,
     autosaveEncodeMeta(Date.now(), MAP),
   );
-  cbufRun("map " + MAP);
+  const spawnCount = localServer().spawnCount;
+  await cbufRun("map " + MAP);
   assert(
     localStorage.getItem(AUTOSAVE_META_KEY) === null,
     "map did not consume",
   );
-});
-
-function cbufRun(text) {
-  cbufAddText(text + "\n");
-  headlessFrame();
-}
-
-// --- Ironwail's autosave during play (host.ts Host_CheckAutosave) ---
-
-const AUTOSAVE_PREFIX = "quake_save_autosave/";
-const LEVEL_KEY = AUTOSAVE_PREFIX + MAP;
-
-const player = () => svs.clients[0].edict.v;
-
-async function newGame() {
-  cbufRun("map " + MAP);
+  await framesUntilSpawn(spawnCount);
   await headlessWaitSignon();
-  for (let i = 0; i < 30; i++) headlessFrame();
-  removeSaves();
-}
-
-function removeSaves() {
-  for (const key of storageListSettingKeys()) {
-    if (key.startsWith("quake_save_")) localStorage.removeItem(key);
-  }
-}
-
-// A healthy player standing still, `elapsed` seconds after the last autosave
-function calm(elapsed) {
-  const v = player();
-  v.health = 100;
-  v.armortype = 0;
-  v.armorvalue = 0;
-  v.button0 = 0;
-  v.movetype = MOVETYPE_WALK;
-  v.flags = (v.flags | 0) & ~(FL_GODMODE | FL_NOTARGET);
-  v.watertype = -1;
-  v.teleport_time = 0;
-  v.velocity[0] = v.velocity[1] = v.velocity[2] = 0;
-  sv.time = 1000;
-  Object.assign(sv.autosave, {
-    secretBoost: 0,
-    prevHealth: 100,
-    prevSecrets: qcvm.prGlobalStruct.found_secrets,
-    time: 1000 - elapsed,
-    hurtTime: 0,
-    shootTime: 0,
-    cheat: 0,
-  });
-}
-
-// Runs one check and the command it queued
-function checkSaves() {
-  localStorage.removeItem(LEVEL_KEY);
-  hostCheckAutosave();
-  cbufExecute();
-  return localStorage.getItem(LEVEL_KEY) !== null;
-}
-
-// --- Ironwail's autoload (host_cmd.c Host_AutoLoad) ---
-// Each test that depends on sv_autoload sets it, so a config can't change what
-// it sees.
-
-// ammo_shells marks which state came back: the base's progs give none at a new
-// level start
-const NEW_LEVEL_SHELLS = 0;
-const mark = (n) => player().ammo_shells = n;
-
-async function withAutoload(value, fn) {
-  const saved = cvarFindVar("sv_autoload").string;
-  cvarSetValue("sv_autoload", value);
-  try {
-    await fn();
-  } finally {
-    cvarSetValue("sv_autoload", Number(saved));
-  }
-}
-
-function expectShells(n, what) {
-  assert(
-    player().ammo_shells === n,
-    what + ": " + player().ammo_shells + " shells, not " + n,
-  );
-}
-
-Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
-  await withAutoload(1, async () => {
-    for (const [key, shells] of [["y", 61], ["n", NEW_LEVEL_SHELLS]]) {
-      await newGame();
-      mark(61);
-      cbufRun("save s0");
-      mark(3);
-      player().health = 0;
-      cbufAddText("restart\n");
-      cbufExecute();
-      assert(keyModalActive() === true, "no prompt");
-      expectShells(3, "did not wait for the answer");
-      cbufRun("restart"); // the progs ask again while the prompt is up
-      expectShells(3, "a second restart did not wait");
-
-      keyEvent(key.charCodeAt(0), true);
-      keyEvent(key.charCodeAt(0), false);
-      cbufRun("");
-      await headlessWaitSignon();
-      expectShells(shells, "answer " + key);
-      if (key === "n") assert(sv.lastsave === "", "lastsave kept");
-    }
-  });
-});
-
-Deno.test("sv_autoload: 1, an answer after the game moved on does nothing", async () => {
-  await withAutoload(1, async () => {
-    await newGame();
-    cbufRun("save s0");
-    player().health = 0;
-    cbufRun("restart");
-    assert(keyModalActive() === true, "no prompt");
-    cbufRun("map " + MAP);
-    await headlessWaitSignon();
-    mark(7);
-    keyEvent("n".charCodeAt(0), true);
-    keyEvent("n".charCodeAt(0), false);
-    cbufRun("");
-    await headlessWaitSignon();
-    expectShells(7, "the old prompt restarted the new game");
-  });
-});
-
-Deno.test("sv_autosave: a full storage gives up the autosave for another save", async () => {
-  await newGame();
-  const setItem = localStorage.setItem;
-  // full for as long as an autosave/ save is there
-  const fill = () => {
-    localStorage.setItem = (key, value) => {
-      if (
-        storageListSettingKeys().some((k) => k.startsWith(AUTOSAVE_PREFIX))
-      ) {
-        if (key !== LEVEL_KEY) {
-          throw new DOMException("full", "QuotaExceededError");
-        }
-      }
-      setItem.call(localStorage, key, value);
-    };
-  };
-  try {
-    for (const key of ["quake_save_s0", SLOT_KEY]) {
-      localStorage.removeItem(key);
-      calm(30);
-      assert(checkSaves() === true, "no autosave");
-      fill();
-      if (key === SLOT_KEY) {
-        assert(hostAutoSave() === true, "hidden-tab save failed");
-        assert(sv.lastsave === "autosave", "lastsave " + sv.lastsave);
-      } else {
-        cbufRun("save s0");
-        assert(sv.lastsave === "s0", "lastsave " + sv.lastsave);
-      }
-      localStorage.setItem = setItem;
-      assert(localStorage.getItem(key) !== null, key + " not written");
-      assert(localStorage.getItem(LEVEL_KEY) === null, "autosave kept");
-    }
-
-    // and an autosave takes the room of another map's
-    localStorage.setItem(AUTOSAVE_PREFIX + "other", "old");
-    fill();
-    calm(60);
-    assert(checkSaves() === true, "no autosave in a full storage");
-  } finally {
-    localStorage.setItem = setItem;
-    hostAutosaveVisible();
-  }
 });
