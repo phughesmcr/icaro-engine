@@ -1100,3 +1100,25 @@ Deno.test("abort returns its argument to the engine, and sleep returns 0", () =>
     qcvm.prThreads.length = 0;
   }, { bits: 16 });
 });
+
+// FTEQW's PR_ExecuteProgram: a function whose first statement is negative is
+// a builtin, and the engine's call runs it without a frame
+Deno.test("PR_ExecuteProgram runs a function bound to a builtin", () => {
+  const saved = {
+    prFunctions: qcvm.prFunctions,
+    prBuiltins: qcvm.prBuiltins,
+    prNumbuiltins: qcvm.prNumbuiltins,
+  };
+  const depth = qcvm.prDepth;
+  let ran = 0;
+  try {
+    qcvm.prFunctions = [null, { firstStatement: -2 }];
+    qcvm.prBuiltins = [null, null, () => ran++];
+    qcvm.prNumbuiltins = 3;
+    prExecuteProgram(1);
+    assert(ran === 1, "the builtin ran " + ran + " times");
+    assert(qcvm.prDepth === depth, "no frame left behind");
+  } finally {
+    Object.assign(qcvm, saved);
+  }
+});
