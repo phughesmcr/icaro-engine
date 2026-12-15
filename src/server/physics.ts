@@ -107,6 +107,7 @@ import {
   Trace,
 } from "../sim/trace.ts";
 import { svStartSound } from "./messages.ts";
+import { svNotePusherThink } from "./entity_send.ts";
 import type { World } from "../sim/world_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
@@ -1037,6 +1038,8 @@ export function svPhysicsPusher(ent: Edict): void {
 
   if (thinktime > oldltime && thinktime <= ent.v.ltime) {
     ent.v.nextthink = 0;
+    const vel = ent.v.velocity;
+    const movedBefore = vel[0] !== 0 || vel[1] !== 0 || vel[2] !== 0;
     const globals = prGlobalStruct();
     globals.time = sv.time;
     globals.self = prEdictToProg(ent);
@@ -1045,6 +1048,8 @@ export function svPhysicsPusher(ent: Edict): void {
     if (ent.free) {
       return;
     }
+    // Icaro (no reference): for ICARO_EXT_PUSHSTOP, whether it moves on
+    svNotePusherThink(ent, movedBefore);
   }
 }
 

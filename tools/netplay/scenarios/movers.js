@@ -1,6 +1,7 @@
 // Web-only developer tool, no Quake equivalent: Phase 9 step 9.17's lift and
-// door cells on LibreQuake (docs/netplay-baseline-2026-12.md, "G11, lifts").
-// One client rides a func_plat, or walks into a pair of sliding doors as they
+// door cells on LibreQuake (docs/netplay-baseline-2026-12.md, "G11, lifts"),
+// and train cells. One client rides a func_plat or a func_train, or walks
+// into a pair of sliding doors as they
 // open, and its prediction error is measured per acknowledged move, with the
 // view's corrections after and before smoothing. "from 3rd" leaves out each
 // run's first two acks: the first is predicted from the only snapshot there is,
@@ -18,6 +19,7 @@ import { netplay_run } from "../run.ts";
 import {
   key,
   mapEntities,
+  modelBounds,
   patchedPak,
   spawnOnLift,
   spawns,
@@ -40,7 +42,8 @@ const SEED = 1000;
 function spawnAtDoors(bsp, speed, angle) {
   const set = (entity, name, value) =>
     entity.replace(new RegExp('\\s*"' + name + '"\\s+"[^"]*"'), "")
-      .replace("{", '{\n"' + name + '" "' + value + '"');
+      // the entity's opening brace (mapEntities starts each with it)
+      .replace(/^\{/, '{\n"' + name + '" "' + value + '"');
   const kept = mapEntities(bsp).filter((e) => {
     const name = key(e, "classname") ?? "";
     return !name.startsWith("info_player") && !name.startsWith("monster_");
@@ -56,6 +59,70 @@ function spawnAtDoors(bsp, speed, angle) {
   return withEntities(bsp, kept);
 }
 
+/**
+ * lq_e1m5 with its only spawn on the func_train *16, which shuttles between
+ * p3_1 and p3_2 (up 96 and across 224), no monsters, and the train's speed
+ * set to speed. The map starts it at once, so it would be anywhere by the
+ * time the client spawns: here it waits at p3_1 for a suit of armour on it,
+ * which the player takes on spawning. wait, if given, replaces both corners'
+ * 0.8 s: a train that goes straight on at a corner, if the progs lets it.
+ */
+function spawnOnTrain(bsp, speed, wait) {
+  const set = (entity, name, value) =>
+    entity.replace(new RegExp('\\s*"' + name + '"\\s+"[^"]*"'), "")
+      // the entity's opening brace (mapEntities starts each with it)
+      .replace(/^\{/, '{\n"' + name + '" "' + value + '"');
+  const entities = mapEntities(bsp);
+  const train = entities.find((e) => key(e, "model") === "*16");
+  const start = entities.find((e) => key(e, "targetname") === "p3_1");
+  const { mins, maxs } = modelBounds(bsp, 16);
+  // func_train_find puts the train's mins at its first corner
+  const corner = key(start, "origin").split(" ").map(Number);
+  // modelBounds is a unit inside each face: the train is 96 by 64 by 16
+  const top = [
+    corner[0] + 1 + (maxs[0] - mins[0]) / 2,
+    corner[1] + 1 + (maxs[1] - mins[1]) / 2,
+    corner[2] + (maxs[2] - mins[2]) + 2,
+  ].map(Math.round);
+  const origin = [top[0], top[1], top[2] + 25].join(" ");
+  const kept = entities.filter((e) => {
+    const name = key(e, "classname") ?? "";
+    return !name.startsWith("info_player") && !name.startsWith("monster_");
+  }).map((e) => {
+    // the train and its corners are "not in deathmatch" (2048), which the
+    // room is
+    if (e === train) {
+      return set(
+        set(set(e, "speed", speed), "spawnflags", 0),
+        "targetname",
+        "netplay_ride",
+      );
+    }
+    const name = key(e, "targetname");
+    if (name === "p3_1" || name === "p3_2") {
+      const corner = set(e, "spawnflags", 0);
+      return wait === undefined ? corner : set(corner, "wait", wait);
+    }
+    return e;
+  });
+  kept.push(...spawns(origin));
+  kept.push(
+    `{\n"classname" "item_armor1"\n"origin" "${top[0]} ${top[1]} ${
+      top[2] + 2
+    }"\n"target" "netplay_ride"\n}`,
+  );
+  return withEntities(bsp, kept);
+}
+
+/** The player rides the train through a stop at p3_2 and back */
+const train = (wait) => ({
+  map: "lq_e1m5",
+  patch: (bsp, speed) => spawnOnTrain(bsp, speed, wait),
+  // the first leg (244 units), the stop, and some of the way back
+  seconds: { 100: 3.6, 150: 2.6, 400: 1.8 },
+  moves: [],
+});
+
 /** The player walks into the doors, which open at the given angle */
 const door = (angle, seconds) => ({
   map: "lq_e0m1",
@@ -64,7 +131,7 @@ const door = (angle, seconds) => ({
   moves: [{ at: 0, cmd: "+forward" }],
 });
 
-const MOVERS = {
+export const MOVERS = {
   lift: {
     map: "lqdm11",
     patch: spawnOnLift,
@@ -77,6 +144,9 @@ const MOVERS = {
   // ahead of the player, and into the player, while both are still moving
   "door-away": door(90, { 100: 2, 150: 1.5, 400: 0.8 }),
   "door-toward": door(270, { 100: 2, 150: 1.5, 400: 0.8 }),
+  // a train that stops at its corners, as the map has it, and one told not to
+  train: train(undefined),
+  "train-nowait": train(0),
 };
 
 const mean = (values) =>

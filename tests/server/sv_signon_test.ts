@@ -10,6 +10,7 @@ import * as net from "../../src/net/socket.ts";
 import {
   ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_LERPFINISH,
+  ICAP_OPT_PUSHSTOP,
   ICARO_REVISION,
   PROTOCOL_ICARO,
   svc_print,
@@ -428,8 +429,8 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     assert(m[o + 1] === 1, "one optional capability word");
     assert(
       view.getInt32(o + 2, true) ===
-        (ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS),
-      "ICAP_OPT_LERPFINISH",
+        (ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP),
+      "ICAP_OPT_LERPFINISH, ENTEFFECTS and PUSHSTOP",
     );
     assertEqual(view.getInt32(o + 6, true), sv.csprogsHash, "csprogs hash");
     assertEqual(view.getInt32(o + 10, true), sv.csprogsSize, "csprogs size");
