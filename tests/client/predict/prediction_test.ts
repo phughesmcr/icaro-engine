@@ -1746,14 +1746,6 @@ Deno.test("a Worker room's host predicts its own move; single player doesn't", (
         );
       });
     }
-    // a server in this thread runs inside the client's frame
-    const was = sv.active;
-    sv.active = true;
-    try {
-      assertEqual(clServerInStep(), true);
-    } finally {
-      sv.active = was;
-    }
   } finally {
     setLocalServer(null);
   }

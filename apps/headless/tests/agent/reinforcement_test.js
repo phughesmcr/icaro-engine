@@ -25,9 +25,11 @@ import {
   RL_REWARD,
 } from "../../agent/api.ts";
 import { cbufAddText } from "../../../../src/console/cmd.ts";
-import { prEdictNum, prGetString } from "../../../../src/vm/progs.ts";
-import { sv } from "../../../../src/server/state.ts";
-import { svLinkEdict } from "../../../../src/server/world.ts";
+import {
+  agentEdict,
+  agentEdictCount,
+  agentTruthRefresh,
+} from "../../agent/server_link.ts";
 import { clState } from "../../../../src/client/client_state.ts";
 import { scrState } from "../../../../src/ui/screen_state.ts";
 import { rRefdef } from "../../../../src/render/frontend/refdef.ts";
@@ -407,22 +409,19 @@ Deno.test({
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
     await call("cmd", { text: "god" });
     // Put the player in the exit's trigger (the server's copy)
+    await agentTruthRefresh();
     let exit = null;
-    for (let e = 1; e < sv.numEdicts && exit === null; e++) {
-      const ed = prEdictNum(e);
-      if (
-        ed.free !== true &&
-        prGetString(ed.v.classname) === "trigger_changelevel"
-      ) {
+    for (let e = 1; e < agentEdictCount() && exit === null; e++) {
+      const ed = agentEdict(e);
+      if (ed !== null && ed.v.classname === "trigger_changelevel") {
         exit = ed;
       }
     }
     assert(exit !== null, "no trigger_changelevel on " + GD_MAPS.level);
-    const player = prEdictNum(1);
-    for (let k = 0; k < 3; k++) {
-      player.v.origin[k] = (exit.v.absmin[k] + exit.v.absmax[k]) / 2;
-    }
-    svLinkEdict(sv.world, player, true);
+    const at = [0, 1, 2].map((k) => (exit.v.absmin[k] + exit.v.absmax[k]) / 2);
+    // setpos leaves the player in noclip: the second command walks again, and
+    // the server reads both before its next frame
+    cbufAddText("setpos " + at.join(" ") + "\nnoclip\n");
 
     const reward = { exit: 3, tic: 0 };
     let d = null;

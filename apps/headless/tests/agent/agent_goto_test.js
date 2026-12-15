@@ -16,8 +16,7 @@ import {
   GOTO_MAX_TICS,
 } from "../../agent/api.ts";
 import { NAV_NODE_EXIT } from "../../agent/walk_grid.ts";
-import { sv } from "../../../../src/server/state.ts";
-import { svLinkEdict } from "../../../../src/server/world.ts";
+import { agentEdict } from "../../agent/server_link.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
@@ -385,9 +384,9 @@ Deno.test({
 
 // Stands the player at a point near a button or door, then lets it settle
 async function stand(at) {
-  const me = sv.edicts[1];
-  me.v.origin.set(at);
-  svLinkEdict(sv.world, me, false);
+  // setpos leaves the player in noclip: the second command walks again
+  await call("cmd", { text: "setpos " + at.join(" ") });
+  await call("cmd", { text: "noclip" });
   await agentStep({}, 18, { ents: 0 });
 }
 const moved = (ed, from) =>
@@ -401,7 +400,7 @@ Deno.test({
     await start(1, true, "lq_e1m1");
     // button #146, which opens the secret doors #144 and #145
     await stand([64, 2144, 57]);
-    const button = sv.edicts[146], door = sv.edicts[144];
+    const button = agentEdict(146), door = agentEdict(144);
     const before = button.v.origin.slice(), shut = door.v.origin.slice();
     const early = await agentUse(144, { ents: 0 });
     assert(
@@ -414,9 +413,9 @@ Deno.test({
       /^use #146 button: fired \(\d+ tics\)$/.test(first(out)),
       first(out),
     );
-    assert(moved(button, before), "the button moved");
+    assert(moved(agentEdict(146), before), "the button moved");
     await agentStep({}, 216, { ents: 0 });
-    assert(moved(door, shut), "its door opens");
+    assert(moved(agentEdict(144), shut), "its door opens");
     const again = await agentUse(146, { ents: 0 });
     assert(first(again).includes("already"), first(again));
   },
@@ -428,12 +427,12 @@ Deno.test({
   fn: async () => {
     await start(1, true, "lq_e1m3");
     await stand([2720, -96, 89]); // by #19, which has health
-    const ed = sv.edicts[19];
+    const ed = agentEdict(19);
     assert(ed.v.takedamage !== 0, "#19 is shot");
     const before = ed.v.origin.slice();
     const out = await agentUse(19, { ents: 0, stop_on_enemy: false });
     assert(/^use #19 button: fired /.test(first(out)), first(out));
-    assert(moved(ed, before), "the button moved");
+    assert(moved(agentEdict(19), before), "the button moved");
 
     await start(1, true, "lq_e1m1");
     await stand([64, 2144, 57]);
