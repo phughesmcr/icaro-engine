@@ -552,11 +552,22 @@ fields, `gamma`, `contrast`, `forceunderwater`), the clock (`time`,
 `frontend/view_record.ts`. `renderView` fills it before it presents the view
 before, which reads it; `endFrame` writes `signon`; map load writes the clock,
 since the material frames are picked at the load's time; `warmup` writes the
-fog. The refdef, fov, skyroom and mirror fields come with the passes. `vBlend`
+fog. The skyroom and mirror fields come with the passes. `vBlend`
 stays on the client's frame until the coronas move: their screen blend
 (`AddLightBlend`) adds into the client's array, which keeps it from frame to
 frame until a colour shift changes (`vUpdatePalette`), and a copy would lose
 that.
+
+PR 5, second part: the refdef fields (`vrect`, `vrectScale`, `origin`,
+`angles`, `fovX`, `fovY`), copied from the client's `rRefdef` by the same
+fill, and by `timerefresh` on each of its turns. The backend's camera,
+frustum, viewport, skyroom pass, gun fov scale, scripted particles and brush
+sky read them; the skyroom pass swaps the record's origin and angles, not the
+client's refdef. `fovX` and `fovY` are the refdef's, without the
+`r_waterwarp 2` wobble: the wobble needs the view leaf, which `rBeginView`
+sets in the backend beside the WebXR head origin, so `rSetupFrame` keeps its
+scales until the view leaf moves. The gun fov scale and the particles' pixel
+size read the unwobbled `fovY`, as they did.
 
 ### Where each effect lives
 

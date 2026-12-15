@@ -7,12 +7,26 @@ import {
   viewRecordClock,
   viewRecordFill,
   viewRecordFog,
+  viewRecordRefdef,
   viewRecordSignon,
 } from "../../../src/render/frontend/view_record.ts";
 import type { RenderFrame } from "../../../src/platform/ports/render_port.ts";
 
+function refdef(fields: Record<string, unknown> = {}) {
+  return {
+    vrect: { x: 0, y: 0, width: 320, height: 200 },
+    vrectScale: 1,
+    vieworg: new Float32Array(3),
+    viewangles: new Float32Array(3),
+    fovX: 90,
+    fovY: 73.74,
+    ...fields,
+  };
+}
+
 function frame(fields: Record<string, unknown>): RenderFrame {
   return {
+    refdef: refdef(),
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: null,
@@ -32,6 +46,9 @@ function frame(fields: Record<string, unknown>): RenderFrame {
 
 Deno.test("a new view record draws the world to the screen, unfogged", () => {
   const view = newViewRecord();
+  assertEquals(Array.from(view.vrect), [0, 0, 0, 0]);
+  assertEquals(view.vrectScale, 1);
+  assertEquals([view.fovX, view.fovY], [0, 0]);
   assertEquals(view.drawworld, true);
   assertEquals(view.viewsdrawn, 0);
   assertEquals(view.viewtarget, -1, "the screen");
@@ -50,9 +67,19 @@ Deno.test("the fill copies the client's view fields, clock and fog", () => {
   const fogColor = new Float32Array([0.25, 0.5, 0.75, 1]);
   const angles = new Float32Array([10, 20, 30]);
   const origin = new Float32Array([1, 2, 3]);
+  const vieworg = new Float32Array([100, -200, 24]);
+  const viewangles = new Float32Array([-5, 270, 2]);
   viewRecordFill(
     view,
     frame({
+      refdef: refdef({
+        vrect: { x: 8, y: 4, width: 304, height: 152 },
+        vrectScale: 2.5,
+        vieworg,
+        viewangles,
+        fovX: 110,
+        fovY: 90,
+      }),
       drawworld: false,
       viewsdrawn: 2,
       viewtarget: { id: 7 },
@@ -68,6 +95,11 @@ Deno.test("the fill copies the client's view fields, clock and fog", () => {
       fog: { density: 0.05, color: fogColor, skyfog: 0.5 },
     }),
   );
+  assertEquals(Array.from(view.vrect), [8, 4, 304, 152]);
+  assertEquals(view.vrectScale, 2.5);
+  assertEquals(Array.from(view.origin), [100, -200, 24]);
+  assertEquals(Array.from(view.angles), [-5, 270, 2]);
+  assertEquals([view.fovX, view.fovY], [110, 90], "the refdef's, unwobbled");
   assertEquals(view.drawworld, false);
   assertEquals(view.viewsdrawn, 2);
   assertEquals(view.viewtarget, 7, "the target page's id");
@@ -86,6 +118,9 @@ Deno.test("the fill copies the client's view fields, clock and fog", () => {
 
   // copies: the client's arrays can change after the fill
   assertNotStrictEquals(view.vrbaseangles, angles);
+  assertNotStrictEquals(view.origin, vieworg);
+  viewangles[1] = 0;
+  assertEquals(view.angles[1], 270);
   assertNotStrictEquals(view.fogColor, fogColor);
   angles[0] = 99;
   fogColor[0] = 1;
@@ -114,6 +149,13 @@ Deno.test("the clock, fog and signon parts write only their fields", () => {
   assertEquals(view.signon, true);
   assertEquals(view.viewsdrawn, 1, "the view's fields stay");
   assertEquals(view.gamma, 2);
+  // timerefresh's turn of the refdef between its draws
+  viewRecordRefdef(
+    view,
+    refdef({ viewangles: new Float32Array([0, 45, 0]) }) as never,
+  );
+  assertEquals(view.angles[1], 45);
+  assertEquals(view.gamma, 2, "and only the refdef's");
 });
 
 Deno.test("a CSQC target's page id finds its page again", async () => {

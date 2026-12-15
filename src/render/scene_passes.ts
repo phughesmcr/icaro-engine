@@ -54,7 +54,6 @@ import {
   r_noshadow_list,
   r_waterwarp,
   rOrigin,
-  rRefdef,
   vpn,
   vright,
   vup,
@@ -98,11 +97,7 @@ import {
 import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
-import type {
-  CvarDesc,
-  RendererContextLike,
-  VRect,
-} from "../platform/vid_state.ts";
+import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type {
   FogScene,
@@ -254,8 +249,9 @@ function rScaleFov(fov: number, scale: number): number {
 /** @see WinQuake/gl_rmain.c R_SetFrustum */
 export function rSetFrustum(): void {
   // Ironwail's r_fovx and r_fovy: the refdef's, or the FOV warp's
-  const fovX = rScaleFov(rRefdef.fovX, rState.fovScaleX);
-  const fovY = rScaleFov(rRefdef.fovY, rState.fovScaleY);
+  const view = threeScene.tables.view;
+  const fovX = rScaleFov(view.fovX, rState.fovScaleX);
+  const fovY = rScaleFov(view.fovY, rState.fovScaleY);
   if (fovX === 90) {
     // front side is visible
     vectorAdd(vpn, vright, frustum[0].normal);
@@ -390,7 +386,7 @@ export function rSetupFrame(): void {
 
   // build the transformation matrix for the given view angles; rOrigin
   // and the view leaf were set by rBeginView
-  angleVectors(rRefdef.viewangles, vpn, vright, vup);
+  angleVectors(threeScene.tables.view.angles, vpn, vright, vup);
 
   rState.rCacheThrash = false;
 
@@ -407,8 +403,9 @@ export function rSetupFrame(): void {
 export function rSetupGL(): void {
   // r_waterwarp 2 scales tan( fov_y / 2 ) and, so the view's width follows,
   // the aspect by the ratio of the two scales (rSetupFrame)
-  const fovY = rScaleFov(rRefdef.fovY, rState.fovScaleY);
-  const screenaspect = rRefdef.vrect.width / rRefdef.vrect.height *
+  const view = threeScene.tables.view;
+  const fovY = rScaleFov(view.fovY, rState.fovScaleY);
+  const screenaspect = view.vrect[2] / view.vrect[3] *
     (rState.fovScaleX / rState.fovScaleY);
 
   // set drawing parms: glEnable/glDisable(GL_CULL_FACE) from gl_cull
@@ -476,9 +473,9 @@ export function rSetupGL(): void {
 
   // Set camera position directly in Quake coordinates
   rState.camera.position.set(
-    rRefdef.vieworg[0],
-    rRefdef.vieworg[1],
-    rRefdef.vieworg[2],
+    view.origin[0],
+    view.origin[1],
+    view.origin[2],
   );
 
   // Build orientation using angleVectors to get forward/right/up
@@ -488,7 +485,6 @@ export function rSetupGL(): void {
   // would tilt the world around the player.
   // VF_VRBASEORIENTATION: a CSQC program places the headset's room in the
   // world itself, with all three angles, as FTEQW's eye matrix times its base
-  const view = threeScene.tables.view;
   const base = isXRActive() && view.vrbaseknown;
   if (base) {
     angleVectors(
@@ -499,8 +495,8 @@ export function rSetupGL(): void {
     );
   } else if (isXRActive()) {
     _setupGLAngles[0] = 0;
-    _setupGLAngles[1] = rRefdef.viewangles[1];
-    _setupGLAngles[2] = rRefdef.viewangles[2];
+    _setupGLAngles[1] = view.angles[1];
+    _setupGLAngles[2] = view.angles[2];
     angleVectors(
       _setupGLAngles,
       _setupGLForward,
@@ -509,7 +505,7 @@ export function rSetupGL(): void {
     );
   } else {
     angleVectors(
-      rRefdef.viewangles,
+      view.angles,
       _setupGLForward,
       _setupGLRight,
       _setupGLUp,
@@ -538,7 +534,7 @@ export function rSetupGL(): void {
     const rig = getXRRig();
     if (rig != null) {
       const s = 1 / XR_SCALE;
-      const at = base ? view.vrbaseorigin : rRefdef.vieworg;
+      const at = base ? view.vrbaseorigin : view.origin;
       rig.position.set(at[0] * s, at[1] * s, at[2] * s);
 
       // Build rotation-only matrix (coord conversion + viewangles)
@@ -576,15 +572,15 @@ export function rSetupGL(): void {
       right[0],
       up[0],
       -forward[0],
-      rRefdef.vieworg[0],
+      view.origin[0],
       right[1],
       up[1],
       -forward[1],
-      rRefdef.vieworg[1],
+      view.origin[1],
       right[2],
       up[2],
       -forward[2],
-      rRefdef.vieworg[2],
+      view.origin[2],
       0,
       0,
       0,
@@ -610,8 +606,8 @@ export function rSetupGL(): void {
     vidState.renderer.getDrawingBufferSize(_setupGLDrawingBufferSize);
     rVrectToViewport(
       _setupGLViewport,
-      rRefdef.vrect,
-      rRefdef.vrectScale,
+      view.vrect,
+      view.vrectScale,
       _setupGLDrawingBufferSize.x,
       _setupGLDrawingBufferSize.y,
       vidState.renderer.getPixelRatio(),
@@ -940,8 +936,8 @@ function rViewBufferSize(): void {
   const pixelRatio = vidState.renderer!.getPixelRatio();
   rVrectToViewport(
     _setupGLViewport,
-    rRefdef.vrect,
-    rRefdef.vrectScale,
+    threeScene.tables.view.vrect,
+    threeScene.tables.view.vrectScale,
     _setupGLDrawingBufferSize.x,
     _setupGLDrawingBufferSize.y,
     pixelRatio,
@@ -966,17 +962,17 @@ function rViewBufferSize(): void {
  */
 export function rVrectToViewport(
   out: Float64Array,
-  vrect: VRect,
+  vrect: Int32Array,
   vrectScale: number,
   bufferWidth: number,
   bufferHeight: number,
   pixelRatio: number,
 ): Float64Array {
   const scale = vrectScale;
-  let x = vrect.x * scale;
-  let x2 = (vrect.x + vrect.width) * scale;
-  let y = bufferHeight - vrect.y * scale;
-  let y2 = bufferHeight - (vrect.y + vrect.height) * scale;
+  let x = vrect[0] * scale;
+  let x2 = (vrect[0] + vrect[2]) * scale;
+  let y = bufferHeight - vrect[1] * scale;
+  let y2 = bufferHeight - (vrect[1] + vrect[3]) * scale;
 
   // Match GLQuake's one-pixel expansion around fractional view boundaries.
   if (x > 0) x--;
@@ -1553,7 +1549,7 @@ export function rSetupFog(scene: FogScene | null, view: ViewRecord): void {
 
 // rRenderScene
 //
-// rRefdef must be set before the first call. A skyroom's view draws no
+// tables.view must be filled before the first call. A skyroom's view draws no
 // dynamic light coronas and moves no particles: the main view does, once a
 // frame, so the skyroom's are a frame old.
 
@@ -1658,8 +1654,9 @@ function rRenderSkyRoom(): THREE.Scene | null {
     return null;
   }
 
-  vectorCopy(rRefdef.vieworg, _skyroomSavedVieworg);
-  vectorCopy(rRefdef.viewangles, _skyroomSavedViewangles);
+  const view = threeScene.tables.view;
+  vectorCopy(view.origin, _skyroomSavedVieworg);
+  vectorCopy(view.angles, _skyroomSavedViewangles);
   vectorCopy(rOrigin, _skyroomSavedOrigin);
   const viewleaf = rState.rViewLeaf;
   const numvisedicts = cl.numvisedicts;
@@ -1667,13 +1664,13 @@ function rRenderSkyRoom(): THREE.Scene | null {
   if (csqcCamera) {
     // FTEQW: the camera's own place, with the view's angles turned by the
     // program's axis and angle
-    vectorCopy(cl.skycamera, rRefdef.vieworg);
+    vectorCopy(cl.skycamera, view.origin);
     const spin = cl.skyspin;
-    skyTurnView(rRefdef.viewangles, spin[0], spin[1], spin[2], spin[3]);
+    skyTurnView(view.angles, spin[0], spin[1], spin[2], spin[3]);
   } else {
-    skySkyRoomView(rRefdef.vieworg, rRefdef.viewangles, cl.time);
+    skySkyRoomView(view.origin, view.angles, cl.time);
   }
-  vectorCopy(rRefdef.vieworg, rOrigin);
+  vectorCopy(view.origin, rOrigin);
   rState.rViewLeaf = modPointInLeaf(rOrigin, worldmodel);
   rState.rOldViewLeaf = null; // mark its leaves
 
@@ -1686,8 +1683,8 @@ function rRenderSkyRoom(): THREE.Scene | null {
   renderer.render(rState.scene!, rState.camera!);
   renderer.clear(false, true, false); // depth only: the view goes over it
 
-  vectorCopy(_skyroomSavedVieworg, rRefdef.vieworg);
-  vectorCopy(_skyroomSavedViewangles, rRefdef.viewangles);
+  vectorCopy(_skyroomSavedVieworg, view.origin);
+  vectorCopy(_skyroomSavedViewangles, view.angles);
   vectorCopy(_skyroomSavedOrigin, rOrigin);
   rState.rViewLeaf = viewleaf;
   rState.rOldViewLeaf = null; // and the view's again
@@ -1705,7 +1702,7 @@ function rRenderSkyRoom(): THREE.Scene | null {
 
 // rRenderView
 //
-// rRefdef must be set before the first call
+// tables.view must be filled before the first call
 
 /**
 /**
@@ -1847,7 +1844,10 @@ export function rRenderView(over = false): void {
     // angles. Deviation: the refdef's (with the view's kick and roll), not
     // cl.viewangles, which the renderer doesn't see.
     conPrintf(
-      rPosLine(world.entities[frame.viewentity].origin, rRefdef.viewangles),
+      rPosLine(
+        world.entities[frame.viewentity].origin,
+        threeScene.tables.view.angles,
+      ),
     );
   } else if (r_speeds.value) {
     time2 = sysFloatTime();

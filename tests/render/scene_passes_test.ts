@@ -15,6 +15,7 @@ const { MAX_DLIGHTS } = await import("../../src/sim/limits.ts");
 const view = await import("../../src/client/view/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { gameClientState } = await import(
   "../../src/host/game_client.ts"
 );
@@ -26,7 +27,7 @@ const { vectorSubtract, vectorLength } = await import(
 );
 const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const THREE = await import("three");
-const { rRefdef, r_waterwarp } = await import(
+const { r_waterwarp } = await import(
   "../../src/render/frontend/refdef.ts"
 );
 const { rBound } = await import("../../src/render/bound.ts");
@@ -797,13 +798,12 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   gl_rmisc.rInit();
   const oldString = gl_rmain.gl_farclip.string;
   const defaultString = gl_rmain.gl_farclip.defaultString;
-  const oldRect = { ...rRefdef.vrect };
-  const oldFovY = rRefdef.fovY;
-  rRefdef.vrect.x = 0;
-  rRefdef.vrect.y = 0;
-  rRefdef.vrect.width = 320;
-  rRefdef.vrect.height = 200;
-  rRefdef.fovY = 70;
+  // the view record, which rSetupGL reads
+  const view = threeTables.view;
+  const oldRect = Int32Array.from(view.vrect);
+  const oldFovY = view.fovY;
+  view.vrect.set([0, 0, 320, 200]);
+  view.fovY = 70;
 
   try {
     cvar.cvarSet("gl_farclip", defaultString);
@@ -816,20 +816,19 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
     assertEqual(rState.camera.far, 4096, "far after gl_farclip 4096");
   } finally {
     cvar.cvarSet("gl_farclip", oldString);
-    Object.assign(rRefdef.vrect, oldRect);
-    rRefdef.fovY = oldFovY;
+    view.vrect.set(oldRect);
+    view.fovY = oldFovY;
   }
 });
 
 Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
   gl_rmisc.rInit();
-  const oldRect = { ...rRefdef.vrect };
-  const oldFovY = rRefdef.fovY;
-  rRefdef.vrect.x = 0;
-  rRefdef.vrect.y = 0;
-  rRefdef.vrect.width = 320;
-  rRefdef.vrect.height = 200;
-  rRefdef.fovY = 70;
+  // the view record, which rSetupGL reads
+  const view = threeTables.view;
+  const oldRect = Int32Array.from(view.vrect);
+  const oldFovY = view.fovY;
+  view.vrect.set([0, 0, 320, 200]);
+  view.fovY = 70;
   const oldX = rState.fovScaleX;
   const oldY = rState.fovScaleY;
 
@@ -863,8 +862,8 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
     rState.fovScaleX = oldX;
     rState.fovScaleY = oldY;
     gl_rmain.rSetupGL();
-    Object.assign(rRefdef.vrect, oldRect);
-    rRefdef.fovY = oldFovY;
+    view.vrect.set(oldRect);
+    view.fovY = oldFovY;
   }
 });
 

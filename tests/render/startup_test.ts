@@ -477,10 +477,12 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
 Deno.test("timerefresh draws to the screen after a CSQC view into a target", async () => {
   const { threeTables } = await import("../../src/render/scene_tables.ts");
   const { clFrame } = await import("../../src/client/frame.ts");
+  const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
   const view = threeTables.view;
   const savedWorld = cl.worldmodel;
   const savedEntity = rState.rWorldEntity;
   const savedLog = console.log;
+  const savedYaw = rRefdef.viewangles[1];
   try {
     // the last view went into a target page; renderscene has since put the
     // frame's target back to the screen
@@ -492,11 +494,14 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
     console.log = () => {};
     gl_rmisc.rTimeRefreshF();
     assertEqual(view.viewtarget, -1, "the record says the screen");
+    // each of the 128 draws turns the view: the record has the last turn
+    assertEqual(view.angles[1], 127 / 128 * 360, "the last frame's yaw");
   } finally {
     console.log = savedLog;
     cl.worldmodel = savedWorld;
     rState.rWorldEntity = savedEntity;
     view.viewtarget = -1;
+    rRefdef.viewangles[1] = savedYaw;
   }
 });
 

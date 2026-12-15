@@ -121,11 +121,27 @@ export interface MaterialFrames {
  * The view being drawn: one record, reused, which the front-end
  * (render/frontend/view_record.ts) fills from the client's frame before each
  * view and the backend only reads. Stage 6 PR 5, first part: the client's
- * per-view scalars, the clock and the fog. The refdef, the fov, the skyroom
- * and mirror fields and `vBlend` come with later parts (`vBlend` with the
- * coronas: their screen blend still writes the client's array).
+ * per-view scalars, the clock and the fog; second part: the refdef and the
+ * fov. The skyroom and mirror fields and `vBlend` come with later parts
+ * (`vBlend` with the coronas: their screen blend still writes the client's
+ * array).
  */
 export interface ViewRecord {
+  /** The view's rectangle in virtual 2D coordinates: x, y, width, height. */
+  readonly vrect: Int32Array;
+  /** Backing pixels per virtual 2D coordinate (refdef_t.vrectScale). */
+  vrectScale: number;
+  /** r_refdef.vieworg: the body's eye, before WebXR's head. */
+  readonly origin: Float32Array;
+  /** r_refdef.viewangles */
+  readonly angles: Float32Array;
+  /**
+   * r_refdef.fov_x and fov_y, without r_waterwarp 2's wobble: the backend
+   * still scales them by the view leaf's (scene_passes.ts rSetupFrame) until
+   * the view leaf moves to the front-end.
+   */
+  fovX: number;
+  fovY: number;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */

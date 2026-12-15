@@ -64,7 +64,7 @@ import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
 import { threeTables } from "./scene_tables.ts";
-import { viewRecordFill } from "./frontend/view_record.ts";
+import { viewRecordFill, viewRecordRefdef } from "./frontend/view_record.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 
@@ -146,6 +146,7 @@ export function rTimeRefreshF(): void {
   const start = sysFloatTime();
   for (let i = 0; i < 128; i++) {
     rRefdef.viewangles[1] = i / 128.0 * 360.0;
+    viewRecordRefdef(threeTables.view, rRefdef);
     // rSetupFrame no longer sets rOrigin and the view leaf; rBeginView
     // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).

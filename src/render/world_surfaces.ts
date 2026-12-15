@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { skyGetSkyBox } from "./sky.ts";
 import { glSetWaterWarpTime } from "./materials.ts";
 import { MAX_MODELS } from "../sim/limits.ts";
-import { rOrigin, rRefdef } from "./frontend/refdef.ts";
+import { rOrigin } from "./frontend/refdef.ts";
 // gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts
@@ -254,7 +254,7 @@ export function rDrawWorld(): void {
   rState.rWorldEntity!.model = clRef.worldmodel;
   rState.rWorldEntity!.frame = 0;
 
-  vectorCopy(rRefdef.vieworg, modelorg);
+  vectorCopy(threeScene.tables.view.origin, modelorg);
   glCheckAnisotropy();
   rUpdateWorldTextureAnimations(); // reads the frame clock into rClock
   glSetWaterWarpTime(rWaterWarpTime(rClock[1]));

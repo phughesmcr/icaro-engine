@@ -37,11 +37,11 @@ const { cl } = await import("../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../../src/sim/model/types.ts"
 );
-const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
 const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../src/sim/limits.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.ts");
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 TR_BindClient();
 
 // Tests for src/fs/image.ts (QuakeSpasm Image_LoadTGA) and
@@ -702,13 +702,13 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
   const vertex = (mesh, i) =>
     Array.from(mesh.geometry.attributes.position.array.slice(i * 3, i * 3 + 3))
       .map((v) => Math.round(v)).join(" ");
-  const oldVieworg = Array.from(rRefdef.vieworg);
+  const oldVieworg = Array.from(threeTables.view.origin);
   const oldModels = cl.modelPrecache.slice();
 
   withWorld([], () => {
     try {
       cl.modelPrecache.fill(null);
-      rRefdef.vieworg.set([100, 10, 10]);
+      threeTables.view.origin.set([100, 10, 10]);
       gl_rsurf.rDrawWorld(); // creates the world group
 
       const entity = makeEntity(100);
@@ -721,7 +721,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
 
       // a second entity of the same model has geometry of its own
       const other = makeEntity(300);
-      rRefdef.vieworg.set([300, 10, 10]);
+      threeTables.view.origin.set([300, 10, 10]);
       gl_brush.rDrawBrushModel(other, brushCache(other));
       assert(meshOf(other, 0) !== mesh, "entities share a sky mesh");
       assert(vertex(mesh, 2) === "164 0 0", "first entity's sky moved");
@@ -729,7 +729,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       const geometry = mesh.geometry;
       entity.origin[0] = 200;
       entity.angles[1] = 90; // yaw
-      rRefdef.vieworg.set([200, 10, 10]);
+      threeTables.view.origin.set([200, 10, 10]);
       gl_brush.rDrawBrushModel(entity, brushCache(entity));
       assert(mesh.geometry === geometry, "moving rebuilt the geometry");
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
@@ -746,7 +746,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       const raised = makeEntity(0);
       raised.scale = entScaleEncode(2);
       front.plane.dist = 8;
-      rRefdef.vieworg.set([0, 0, 12]);
+      threeTables.view.origin.set([0, 0, 12]);
       gl_brush.rDrawBrushModel(raised, brushCache(raised));
       assert(meshOf(raised, 0) == null, "face behind its scaled plane drawn");
       front.plane.dist = 0;
@@ -756,7 +756,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       gl_rsurf.rCleanupWaterMeshes();
       assert(mesh.parent === null, "sky of an undrawn entity stayed");
     } finally {
-      rRefdef.vieworg.set(oldVieworg);
+      threeTables.view.origin.set(oldVieworg);
       for (let i = 0; i < oldModels.length; i++) {
         cl.modelPrecache[i] = oldModels[i];
       }

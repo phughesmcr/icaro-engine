@@ -18,6 +18,7 @@ const gl_frustum = await import(
   "../../../src/render/frontend/view_frustum.ts"
 );
 const { threeScene } = await import("../../../src/render/three_scene.ts");
+const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const render = await import("../../../src/render/frontend/refdef.ts");
 const { angleVectors } = await import("../../../src/sim/mathlib.ts");
 const glquake = await import("../../../src/render/definitions.ts");
@@ -402,8 +403,8 @@ function box(origin, dir, dist) {
 // Runs fn with rSetFrustum's inputs set to the body's view, then restores them
 function withBodyView(angles, origin, fovX, fovY, fn) {
   const saved = {
-    fovX: render.rRefdef.fovX,
-    fovY: render.rRefdef.fovY,
+    fovX: threeTables.view.fovX,
+    fovY: threeTables.view.fovY,
     origin: Float32Array.from(render.rOrigin),
     vpn: Float32Array.from(render.vpn),
     vright: Float32Array.from(render.vright),
@@ -411,15 +412,15 @@ function withBodyView(angles, origin, fovX, fovY, fn) {
   };
 
   try {
-    render.rRefdef.fovX = fovX;
-    render.rRefdef.fovY = fovY;
+    threeTables.view.fovX = fovX;
+    threeTables.view.fovY = fovY;
     render.rOrigin.set(origin);
     angleVectors(angles, render.vpn, render.vright, render.vup);
     gl_rmain.rSetFrustum();
     fn();
   } finally {
-    render.rRefdef.fovX = saved.fovX;
-    render.rRefdef.fovY = saved.fovY;
+    threeTables.view.fovX = saved.fovX;
+    threeTables.view.fovY = saved.fovY;
     render.rOrigin.set(saved.origin);
     render.vpn.set(saved.vpn);
     render.vright.set(saved.vright);

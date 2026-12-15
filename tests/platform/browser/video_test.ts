@@ -173,13 +173,13 @@ Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
     rVrectToViewport(new Float64Array(4), vrect, 2, 1520, 946, 2);
 
   // viewsize 100 above an opaque status bar: the view starts at the top
-  const full = viewport({ x: 0, y: 0, width: 760, height: 425 });
+  const full = viewport(Int32Array.of(0, 0, 760, 425));
   assertEqual(full[1], 0, "full width view's top");
   assertEqual(full[3], 425, "full width view's height");
 
   // viewsize 60: screen/view_size.ts centres the view above the status bar. GLQuake's
   // one-pixel expansion is half a CSS pixel here, and only on the top edge.
-  const small = viewport({ x: 152, y: 71, width: 456, height: 283 });
+  const small = viewport(Int32Array.of(152, 71, 456, 283));
   assertEqual(small[1], 70.5, "small view's top");
   assertEqual(small[1] + small[3], 71 + 283, "small view's bottom");
 });
@@ -189,7 +189,7 @@ Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
 // and not the canvas.
 Deno.test("R_VrectToViewport scales the view rectangle to the canvas's pixels", () => {
   // 760x473 CSS page at devicePixelRatio 2, UI scale 2, status bar visible
-  const vrect = { x: 0, y: 0, width: 760, height: 402 };
+  const vrect = Int32Array.of(0, 0, 760, 402); // x, y, width, height
   const full = rVrectToViewport(new Float64Array(4), vrect, 2, 1520, 946, 2);
   assertEqual(full[2], 760, "the page's width in CSS pixels");
   assertEqual(full[3], 402, "the view's height");
