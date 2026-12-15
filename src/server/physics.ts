@@ -41,7 +41,7 @@ import {
 } from "../vm/progs.ts";
 
 import { pr_checkextension } from "../vm/builtins/core.ts";
-import { edFindFieldOffset, prExtfields, prExtfuncs } from "../vm/edict.ts";
+import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   edCallPhysics,
@@ -1313,7 +1313,7 @@ export function svPhysicsClientStep(
   svCheckVelocity(ent);
 
   // decide which move function to call
-  const movetype = svRunCustomPhysics(ent, edFindFieldOffset("customphysics")) ?
+  const movetype = svRunCustomPhysics(ent, prExtfields.customphysics) ?
     null :
     svMoveType(ent.v.movetype);
   switch (movetype) {
@@ -1716,7 +1716,7 @@ export function svPhysics(): void {
     svs.maxclients + 1 :
     sv.numEdicts;
 
-  const customphysics = edFindFieldOffset("customphysics");
+  const customphysics = prExtfields.customphysics;
 
   let ent = sv.edicts![0];
   for (let i = 0; i < entityCap; i++, ent = prNextEdict(ent)) {
