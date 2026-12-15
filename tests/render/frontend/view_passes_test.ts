@@ -646,6 +646,11 @@ it("lists each pass's entities, the weapon and the mirror's body in the view's",
   };
   assertEquals(rows(), [["alias", "brush"], ["alias", "brush", "weapon"]]);
 
+  // a view into a target has the weapon its frame asks for too
+  view().viewtarget = 3;
+  assertEquals(rows()[1], ["alias", "brush", "weapon"]);
+  view().viewtarget = -1;
+
   // a mirror in the view's leaf
   worldmodel.textures = [surfaces[3].texinfo.texture] as Model["textures"];
   (state as { mirrortexturenum: number }).mirrortexturenum = 0;
