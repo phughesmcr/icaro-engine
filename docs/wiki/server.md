@@ -42,7 +42,7 @@ server runs NetQuake physics.
 | Feature | From | Status | Notes / PR |
 | --- | --- | --- | --- |
 | Local server in a Worker | Icaro | done | #898; [design](../design/server-worker.md); PRs below |
-| Autosave, and loading it on death | IW | done | #467 |
+| Autosave, and loading it on death | IW | done | #467. One `autosave/` save is kept, and it gives way to any other save when the page's storage is full (`platform/save_store.ts`) |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, skin contents | QSS, FTE | done | #849, #847, #858, #876 |
 | Physics fix cvars (`sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`) | QSS | done | #854 |
 | Opt-in fixes for Quake Info Pool's physics bugs: `sv_gameplayfix_maxvelocitylength` (#31), `_entityground` (#73), `_creasevelocity` (#10), `pm_bunnyspeedcap` (#5), `_tosssplash` (#2) | Icaro, QSS, DP | done | #1049; all default 0; all but the last reach the client's prediction in `_movevars` arguments 14 and 15 |

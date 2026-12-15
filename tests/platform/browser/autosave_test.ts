@@ -68,6 +68,14 @@ Deno.test("autosave: meta records expire, and bad ones are ignored", () => {
       "e1m1",
     "fresh",
   );
+  const slotOf = (meta) =>
+    autosaveParseMeta(JSON.stringify({ t: now, map: "e1m1", ...meta }), now)
+      ?.slot ?? null;
+  assert(slotOf({ slot: "autosave/e1m1" }) === "autosave/e1m1", "slot");
+  assert(slotOf({}) === "autosave", "a record that names no slot");
+  assert(slotOf({ slot: 'x"; quit' }) === null, "a slot that ends the quotes");
+  assert(slotOf({ slot: "x\nquit" }) === null, "a slot with a line break");
+  assert(slotOf({ slot: 3 }) === null, "a slot that isn't text");
   assert(
     autosaveParseMeta(
       autosaveEncodeMeta(now - AUTOSAVE_MAX_AGE_MS - 1, "e1m1"),
@@ -195,12 +203,17 @@ async function startMap() {
   await frames(30 + games++);
 }
 
+/** The slot the page's record offers, null with no record */
+const recorded = () =>
+  autosaveParseMeta(localStorage.getItem(AUTOSAVE_META_KEY), Date.now())
+    ?.slot ?? null;
+
 /** The page is hidden: waits for the server's autosave to be recorded */
 async function hide() {
   localStorage.removeItem(AUTOSAVE_META_KEY);
   hostAutoSave();
   await framesUntil(
-    () => localStorage.getItem(AUTOSAVE_META_KEY) !== null,
+    () => recorded() === "autosave",
     500,
     "no autosave record",
   );
@@ -310,6 +323,147 @@ async function serverUntil(probe, max, what) {
   }
   throw new Error(what + " after " + max + " frames");
 }
+
+const LEVEL_SLOT = "autosave/" + MAP;
+const LEVEL_KEY = "quake_save_" + LEVEL_SLOT;
+
+/** The server's last save, and the save keys of its Worker's store */
+const serverSaves = () =>
+  onServer(async (load) => {
+    const { sv } = await load("src/server/state.ts");
+    const port = await load("src/platform/ports/storage_port.ts");
+    const keys = port.storageListSettingKeys();
+    return { lastsave: sv.lastsave, keys };
+  });
+
+/** Runs fn while setItem throws, as a full storage does, where full(key) */
+async function whileFull(full, fn) {
+  const setItem = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    if (full(key)) throw new DOMException("full", "QuotaExceededError");
+    setItem.call(localStorage, key, value);
+  };
+  try {
+    return await fn();
+  } finally {
+    localStorage.setItem = setItem;
+  }
+}
+
+Deno.test("autosave: a full localStorage gives up the level's autosave for the hide save", async () => {
+  await startMap();
+  hostAutosaveVisible();
+  localStorage.removeItem(SLOT_KEY);
+  await cbufRun("save " + LEVEL_SLOT + " 0");
+  await served();
+  assert(localStorage.getItem(LEVEL_KEY) !== null, "no level autosave");
+  assert((await serverSaves()).lastsave === LEVEL_SLOT, "not the last save");
+
+  // full for as long as the level's autosave is there
+  await whileFull(
+    (key) => key === SLOT_KEY && localStorage.getItem(LEVEL_KEY) !== null,
+    hide,
+  );
+  assert(localStorage.getItem(SLOT_KEY) !== null, "no room made");
+  assert(localStorage.getItem(LEVEL_KEY) === null, "level autosave kept");
+  await served();
+  const server = await serverSaves();
+  assert(server.lastsave === "autosave", "lastsave " + server.lastsave);
+  assert(server.keys.includes(LEVEL_KEY) === false, "the Worker kept it");
+});
+
+Deno.test("autosave: a save the page can't store is not the server's last one", async () => {
+  await startMap();
+  hostAutosaveVisible();
+  localStorage.removeItem(SLOT_KEY);
+  localStorage.removeItem("quake_save_s1");
+  await cbufRun("save " + LEVEL_SLOT + " 0");
+  await served();
+
+  await whileFull(
+    (key) => key.startsWith("quake_save_") && key !== LEVEL_KEY,
+    async () => {
+      await cbufRun("save s1");
+      await served();
+      await served(); // what the page answered has reached the Worker
+      const server = await serverSaves();
+      assert(server.lastsave === LEVEL_SLOT, "lastsave " + server.lastsave);
+      assert(server.keys.includes("quake_save_s1") === false, "Worker kept it");
+      assert(localStorage.getItem(LEVEL_KEY) !== null, "pruned for nothing");
+
+      // the hide save isn't stored either: the record stays with the save
+      // that is
+      hostAutoSave();
+      await served();
+      assert(recorded() === LEVEL_SLOT, "recorded " + recorded());
+    },
+  );
+
+  // with room again the same moment is written, not "already saved"
+  await onServer(async (load) => {
+    (await load("src/server/state.ts")).sv.paused = true;
+  });
+  await whileFull((key) => key === SLOT_KEY, async () => {
+    hostAutoSave();
+    await served();
+    await served();
+  });
+  assert(localStorage.getItem(SLOT_KEY) === null, "slot written when full");
+  await hide();
+  assert(localStorage.getItem(SLOT_KEY) !== null, "not written again");
+});
+
+Deno.test("autosave: a page closed outright has recorded the game's newest save", async () => {
+  await startMap();
+  hostAutosaveVisible();
+  localStorage.removeItem(AUTOSAVE_META_KEY);
+  hostAutoSave(); // as pagehide: what isn't done on return never is
+  assert(recorded() === null, "a new game offers " + recorded());
+  await served();
+
+  await cbufRun("save " + LEVEL_SLOT + " 0");
+  await served();
+  hostAutosaveVisible();
+  assert(recorded() === null, "not consumed on visible");
+  hostAutoSave();
+  assert(recorded() === LEVEL_SLOT, "recorded " + recorded());
+  await served();
+  assert(recorded() === "autosave", "the hide save didn't replace it");
+
+  // the next page offers that save, and yes loads it
+  hostAutosaveVisible();
+  await cbufRun("save " + LEVEL_SLOT + " 0");
+  await served();
+  hostAutoSave();
+  const record = localStorage.getItem(AUTOSAVE_META_KEY);
+  await served();
+  localStorage.removeItem(SLOT_KEY);
+  localStorage.setItem(AUTOSAVE_META_KEY, record);
+  await cbufRun("disconnect");
+  await framesUntil(() => !localServer().active, 500, "server still active");
+  let offered = false;
+  for (let i = 0; i < 10 && offered === false; i++) {
+    offered = hostMaybeOfferContinue();
+  }
+  assert(keyModalActive() === true, "no prompt");
+  const spawnCount = localServer().spawnCount;
+  keyEvent("y".charCodeAt(0), true);
+  keyEvent("y".charCodeAt(0), false);
+  await framesUntilSpawn(spawnCount);
+  await headlessWaitSignon();
+  assert((await serverSaves()).lastsave === LEVEL_SLOT, "another save loaded");
+
+  // a loaded game falls back on the save it came from; a deleted one, on none
+  hostAutoSave();
+  assert(recorded() === LEVEL_SLOT, "after load: " + recorded());
+  await served();
+  hostAutosaveVisible();
+  localStorage.removeItem(SLOT_KEY);
+  hostAutoSave();
+  assert(recorded() === null, "offers a deleted save: " + recorded());
+  await served();
+  hostAutosaveVisible();
+});
 
 Deno.test("autosave: refusals match save, without printing", async () => {
   // reached: null when setup changed the server's state itself, else a probe
