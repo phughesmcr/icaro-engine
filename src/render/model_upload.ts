@@ -13,7 +13,10 @@ import {
 } from "../platform/vid_state.ts";
 import { cvarSetValue } from "../console/cvar.ts";
 import { conPrintf } from "../console/print.ts";
+import { comReleaseFile } from "../fs/game_files.ts";
+import { gl_max_size } from "./shared/cvars.ts";
 import {
+  type DecodedImage,
   imageFindExternal,
   imageLoadExternal,
   texmgrAlphaEdgeFix,
@@ -21,10 +24,12 @@ import {
 import {
   _allGameTextures,
   asQuakeTexture,
+  gl_picmip,
   glRegisterTexture,
   glResampleTexture8,
   glScaledTextureSize,
   glSetTextureFilter,
+  glShrinkImage,
   glUpdateTextureFiltering,
 } from "./definitions.ts";
 import type {
@@ -73,8 +78,14 @@ export function glLoadTexture(
   keepBase = false,
   fence = false,
 ): QuakeTexture {
+  let hasTransparent = false;
   const scaled = glScaledTextureSize(width, height);
   if (scaled.width !== width || scaled.height !== height) {
+    // Asked of the whole texture, as TexMgr_LoadImage8 does: the texels kept
+    // may all be opaque, and an external image still needs the alpha test
+    if (fence && alpha) {
+      hasTransparent = data.subarray(0, width * height).includes(255);
+    }
     data = glResampleTexture8(
       data,
       width,
@@ -90,7 +101,6 @@ export function glLoadTexture(
   const rgba = new Uint8Array(width * height * 4);
   const fullbrightStart = vid.fullbright; // palette index 224+
   let hasFullbright = false;
-  let hasTransparent = false;
   let fullbrightTexture: QuakeTexture | null = null;
 
   for (let i = 0; i < width * height; i++) {
@@ -285,7 +295,9 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  *   they leave these out (_external, world_arrays.ts worldarraysAdd).
  * - A glow image on a texture with no fullbright pixels gets a blank
  *   fullbright layer now, for the same reason.
- * - gl_picmip and gl_max_size don't shrink the images.
+ *
+ * gl_picmip and gl_max_size shrink the images (glShrinkImage) as they are when
+ * the model loads, like its 8-bit textures, whenever the images arrive.
  */
 export function glLoadExternalTexture(
   handle: number,
@@ -358,10 +370,16 @@ async function glInstallExternalTexture(
   glow: string | null,
   mask: boolean,
 ): Promise<void> {
+  const mip = gl_picmip.value;
+  const maxSize = gl_max_size.value;
+  // QuakeSpasm's TEXPREF_ALPHA: fences, and every external skin (QSS)
+  const cutout = mask === true || rTexture(handle)?._cutout === true;
   try {
     const images = await Promise.all([
-      imageLoadExternal(base),
-      glow !== null ? imageLoadExternal(glow) : null,
+      _loadImage(base, cutout ? "cutout" : "opaque", mip, maxSize),
+      glow !== null ?
+        _loadImage(glow, mask === true ? "mask" : "glow", mip, maxSize) :
+        null,
     ]);
     const image = images[0];
     const glowImage = images[1];
@@ -376,8 +394,7 @@ async function glInstallExternalTexture(
       conPrintf("Couldn't load " + base + "\n");
       return;
     }
-
-    glSetTextureImage(texture, image.data, image.width, image.height);
+    glSetTextureImage(texture, image);
 
     // QuakeSpasm: an external image's fullbright layer is its glow image or
     // none; the 8-bit pixels' fullbrights don't apply to it
@@ -385,44 +402,103 @@ async function glInstallExternalTexture(
     if (fullbright === undefined || fullbright === null) {
       return;
     }
-    if (glowImage !== null) {
-      glSetTextureImage(
-        fullbright,
-        mask === true ? glGlowMask(glowImage.data) : _worldGlow(glowImage.data),
-        glowImage.width,
-        glowImage.height,
-      );
-    } else {
-      glSetTextureImage(
-        fullbright,
-        NO_GLOW,
-        1,
-        1,
-      );
-    }
+    glSetTextureImage(
+      fullbright,
+      glowImage ?? { data: NO_GLOW, width: 1, height: 1 },
+    );
   } catch (e) {
     conPrintf("Couldn't load " + base + ": " + (e as Error).message + "\n");
   }
 }
 
+/** What an image is for, which decides how its pixels are prepared */
+type ImageUse = "opaque" | "cutout" | "glow" | "mask";
+
+interface ShrunkImage {
+  /** a model has asked for it since the last loadWorld */
+  asked: boolean;
+  readonly load: Promise<DecodedImage | null>;
+}
+
+// The images gl_picmip and gl_max_size shrank, by file, use and limits, so that
+// loading the same map again (every restart) doesn't fetch them again: their
+// files' bytes are let go. The textures share the pixels, which nothing writes
+// to. loadWorld drops the ones its map didn't ask for (_dropUnasked).
+const _shrunkImages = new Map<string, ShrunkImage>();
+
+// The image file, shrunk and ready for its texture
+function _loadImage(
+  filename: string,
+  use: ImageUse,
+  mip: number,
+  maxSize: number,
+): Promise<DecodedImage | null> {
+  const key = `${filename}|${use}|${mip}|${maxSize}`;
+  const known = _shrunkImages.get(key);
+  if (known !== undefined) {
+    known.asked = true;
+    return known.load;
+  }
+  // only a shrunk image is kept: a full-size one would be a second copy of
+  // the file, whose bytes stay
+  const forget = () => {
+    if (_shrunkImages.get(key) === entry) _shrunkImages.delete(key);
+  };
+  const entry: ShrunkImage = {
+    asked: true,
+    load: _readImage(filename, use, mip, maxSize, forget),
+  };
+  _shrunkImages.set(key, entry);
+  return entry.load;
+}
+
+async function _readImage(
+  filename: string,
+  use: ImageUse,
+  mip: number,
+  maxSize: number,
+  forget: () => void,
+): Promise<DecodedImage | null> {
+  let shrunk = false;
+  try {
+    const image = await imageLoadExternal(filename);
+    if (image === null) return null;
+    const small = glShrinkImage(image, use === "cutout", mip, maxSize);
+    shrunk = small !== image;
+    // an uncompressed .tga kept in memory is as big as the pixels just saved
+    if (shrunk) comReleaseFile(filename);
+    if (use === "glow") _worldGlow(small.data);
+    if (use !== "mask") return small;
+    return {
+      data: glGlowMask(small.data),
+      width: small.width,
+      height: small.height,
+    };
+  } finally {
+    if (shrunk === false) forget();
+  }
+}
+
+// Lets go of the images no model has asked for since the last map was built
+function _dropUnasked(): void {
+  for (const [key, image] of _shrunkImages) {
+    if (image.asked === false) _shrunkImages.delete(key);
+    image.asked = false;
+  }
+}
+
 // An external glow image is added over the base, which has all its colours:
 // alpha 0 keeps gl_fullbrights 0 from adding it there too
-function _worldGlow(rgba: Uint8Array): Uint8Array {
+function _worldGlow(rgba: Uint8Array): void {
   for (let i = 3; i < rgba.length; i += 4) rgba[i] = 0;
-  return rgba;
 }
 
 // New RGBA pixels, top row first, for a texture already in use. Disposing
 // it first frees the GL texture, so the next draw allocates one of the new
 // size; the materials keep the texture object.
-function glSetTextureImage(
-  texture: THREE.Texture,
-  data: Uint8Array | Uint8ClampedArray,
-  width: number,
-  height: number,
-): void {
+function glSetTextureImage(texture: THREE.Texture, image: DecodedImage): void {
   texture.dispose();
-  texture.image = { data: data, width: width, height: height };
+  texture.image = image;
   texture.needsUpdate = true;
 }
 
@@ -552,7 +628,10 @@ export const threeResources: SceneResources = {
   createAliasMesh: (desc) =>
     desc.kind === "mdl" ? rCreateAliasMesh(desc) : glSkelCreateMesh(desc),
   disposeMesh: rMeshDispose,
-  loadWorld: rLoadWorld,
+  loadWorld(world) {
+    rLoadWorld(world);
+    _dropUnasked(); // the map's models have all been loaded by now
+  },
   loadBrushModel: rLoadBrushModel,
   clearWorld: rClearWorld,
   setSkyLayers: rSetSkyLayers,

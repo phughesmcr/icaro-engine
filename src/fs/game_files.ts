@@ -254,6 +254,11 @@ export function comEnsureFile(filename: string): Promise<boolean> {
   return defaultPakFs.ensureFile(filename);
 }
 
+/** Drops `filename`'s fetched bytes, if `comEnsureFile` can fetch them again. */
+export function comReleaseFile(filename: string): void {
+  defaultPakFs.releaseFile(filename);
+}
+
 /** Registers an in-memory loose file outside any game directory, searched after all paks (`pathId: 0`). */
 export function comAddVirtualFile(filename: string, data: Uint8Array): void {
   defaultPakFs.addVirtualFile(filename, data);
