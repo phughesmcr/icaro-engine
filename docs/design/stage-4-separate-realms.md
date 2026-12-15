@@ -179,7 +179,7 @@ the room server call them.
 As built (12a): the halves are in `server/host.ts` (`svHostInit`,
 `svAllocClients`, `svShutdownServer`), and `host/` reaches them through
 `host/server_port.ts`'s `hostServerState.server`, which `wireServerCalls`
-fills and which is null in a realm that runs no server code. It carries the
+fills (on a page, with `pageServer`, below). It carries the
 server's command registrar too. `nameArg`, `rateArg` and `colorArg`, which
 both realms' commands read, are `console/player_args.ts`.
 
@@ -189,8 +189,10 @@ realm need is `src/wire/host.ts`. In the server half's place is
 `host/page_server.ts`: it registers the server's cvars (declared in
 `sim/server_cvars.ts`, with the sounds from the manifest's `physicsSounds`) and
 its commands, which go to the Worker. The command and cvar lists are unchanged
-in both realms. What the page still reaches in `server/` is `server/state`,
-through the agent's `state_hash.ts`, so the page graph test waits for that.
+in both realms. Unlike row 12b, the headless host takes the page's wiring too,
+as a page's stand-in. What the page still reaches in `server/` is
+`server/state`, through the agent's `state_hash.ts`, so row 12b's page graph
+test waits for that.
 The `view*` commands' server half is
 `server/commands/viewthing.ts` (`svViewthingFrame`).
 
