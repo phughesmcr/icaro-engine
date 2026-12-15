@@ -581,6 +581,12 @@ export interface WorldDesc extends SurfaceRows, MaterialRows {
   readonly stylePlanes: readonly Uint8Array[];
   /** The dynamic lights' plane, laid out as a style plane; empty without pages. */
   readonly dlightPlane: Uint8Array;
+  /**
+   * For the warm-up: the first of the map's liquid textures (`*` names) with
+   * one, drawn or not, or -1; and whether it has a sky texture.
+   */
+  readonly waterTexture: number;
+  readonly hasSky: boolean;
 }
 
 /**
@@ -642,7 +648,8 @@ export interface SceneResources {
    * batches, the liquids' and sky's geometry and the inline brush models'
    * from them, and the lightmap pages' textures over its planes. Of `world`
    * it keeps only `stylePlanes` and `dlightPlane`, which the front-end goes on
-   * writing.
+   * writing. It sizes `tables.world` and `tables.lightmaps` for the map, so
+   * take those from `tables` again after it.
    */
   loadWorld(world: WorldDesc): void;
   /**
@@ -653,9 +660,10 @@ export interface SceneResources {
    */
   loadBrushModel(model: BrushModelDesc): void;
   /**
-   * Frees what the last map built for its world: the world batches, the
-   * liquids and sky, the brush entities' meshes and the lightmap pages'
-   * textures. Before the next map's lightmaps.
+   * Frees what the last map built: what each entity keeps by its render key
+   * (the keys start again, so the records go too), the sprites' materials, the
+   * world batches, the liquids and sky, the brush entities' meshes and the
+   * lightmap pages' textures. Before the next map's lightmaps.
    */
   clearWorld(): void;
   /**

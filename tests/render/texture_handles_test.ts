@@ -39,7 +39,6 @@ const { rSetAnimatedMaterialDiffuse } = await import(
 const { drawBrush } = await import("../support/brush_draw.ts");
 const sky = await import("../../src/render/sky_chain.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
-const { Texture } = await import("../../src/sim/model/types.ts");
 const {
   glTexFilter,
   GL_LINEAR,
@@ -47,7 +46,7 @@ const {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
 } = await import("../../src/render/shared/texture_filter.ts");
-const { TR_BindClient, TR_FillView } = await import(
+const { TR_BindClient, TR_BuildLightmaps, TR_FillView } = await import(
   "../support/render_bind.ts"
 );
 const { drawCache } = await import("../../src/render/draw_cache.ts");
@@ -55,7 +54,7 @@ const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
 // deno-lint-ignore no-explicit-any
 const brushCache = (e: any) => drawCache(instanceKey(e));
-const { glBuildLightmaps, rWarmupMeshes } = await import(
+const { rWarmupMeshes } = await import(
   "../../src/render/world_surfaces.ts"
 );
 const { rState } = await import("../../src/render/render_state.ts");
@@ -359,12 +358,12 @@ function withBrushMap(
     cl.worldmodel = mod;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = mod;
-    glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.scene = new THREE.Scene();
     fn(mod);
   } finally {
     cl.time = oldTime;
-    glBuildLightmaps(); // drops the brush groups and materials
+    TR_BuildLightmaps(); // drops the brush groups and materials
     rState.scene = oldScene;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
@@ -385,7 +384,7 @@ Deno.test("a brush entity draws a texture at handle 0", () => {
   // a missing texture draws the checkerboard, whose handle may be 0
   withBrushMap(["wall"], (mod) => {
     for (const t of mod.textures!) if (t !== null) t.glTexture = 0;
-    glBuildLightmaps(); // reads the textures' handles
+    TR_BuildLightmaps(); // reads the textures' handles
     const e = new Entity();
     e.model = mod;
     drawBrush(e, brushCache(e));
@@ -402,7 +401,7 @@ Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
       if (t === null) continue;
       t.glTexture = t.name === "+0wall" ? rTextureAdd(first) : 0;
     }
-    glBuildLightmaps(); // reads the textures' handles
+    TR_BuildLightmaps(); // reads the textures' handles
     const e = new Entity();
     e.model = mod;
     cl.time = 0; // frame +0 (rReadFrameClock reads the view record's time)
@@ -422,16 +421,27 @@ Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
 });
 
 Deno.test("the world's warm-up takes a water texture at handle 0", () => {
-  const water = new Texture();
-  water.name = "*water1";
-  water.glTexture = 0;
-  const meshes = rWarmupMeshes(
-    // deno-lint-ignore no-explicit-any
-    { textures: [water], numtextures: 1 } as any,
-  );
+  const meshes = rWarmupMeshes({ waterTexture: 0, hasSky: false });
   assertNotEquals(meshes.length, 0, "water warmed up");
   for (const mesh of meshes) {
     // deno-lint-ignore no-explicit-any
     assertEquals((mesh.material as any).map, skin, "handle 0's water");
+  }
+});
+
+Deno.test("the world's warm-up takes both sky layers of a map with a sky", () => {
+  sky.rDisposeSkyMaterials();
+  sky.rSetSkyLayers(0, 0);
+  try {
+    const without = rWarmupMeshes({ waterTexture: -1, hasSky: false });
+    assertEquals(without.length, 0);
+    const materials = rWarmupMeshes({ waterTexture: -1, hasSky: true })
+      .map((mesh) => mesh.material);
+    assertEquals(materials.length, 2);
+    assertEquals(materials[0] === sky.solidSkyMaterial, true);
+    assertEquals(materials[1] === sky.alphaSkyMaterial, true);
+  } finally {
+    sky.rSetSkyLayers(-1, -1);
+    sky.rDisposeSkyMaterials();
   }
 });

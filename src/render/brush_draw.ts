@@ -59,7 +59,7 @@ const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to
 // Materials are reused across frames to avoid shader recompilation
 const _brushMaterialCache = new Map<string, WorldNodeMaterial>();
 
-// Every brush group built, for disposal at glBuildLightmaps
+// Every brush group built, for disposal at clearWorld
 const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
 
 // rDrawBrushModel
@@ -393,7 +393,7 @@ function rDisposeBrushGroup(group: QuakeObject3D<THREE.Group>): void {
 
 /**
  * Disposes the brush group and sky faces a render key's record holds and
- * clears them, so the next draw builds them again. rNewMap calls it for
+ * clears them, so the next draw builds them again. clearWorld calls it for
  * each record before the records go.
  */
 export function rReleaseBrushCache(cache: DrawCache): void {
@@ -409,7 +409,7 @@ export function rReleaseBrushCache(cache: DrawCache): void {
 }
 
 /**
- * glBuildLightmaps: disposes the brush materials and every cached brush
+ * clearWorld: disposes the brush materials and every cached brush
  * entity group.
  */
 export function rDisposeBrushEntities(): void {

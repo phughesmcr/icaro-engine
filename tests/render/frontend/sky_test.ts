@@ -52,7 +52,9 @@ const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
 const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../../src/sim/limits.ts"
 );
-const { TR_BindClient } = await import("../../support/render_bind.ts");
+const { TR_BindClient, TR_BuildLightmaps } = await import(
+  "../../support/render_bind.ts"
+);
 const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const { threeResources } = await import(
   "../../../src/render/model_upload.ts"
@@ -750,7 +752,7 @@ function withWorld(textures, fn) {
     };
     fn();
   } finally {
-    gl_rsurf.glBuildLightmaps(); // drops the sky meshes and their geometry
+    TR_BuildLightmaps(); // drops the sky meshes and their geometry
     gl_texsort.value = oldTexsort;
     rState.skytexturenum = oldSkyTextureNum;
     rState.rWorldEntity = oldWorldentity;

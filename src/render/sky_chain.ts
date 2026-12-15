@@ -305,7 +305,7 @@ export function rDrawSkySurfaces(
   }
 }
 
-/** glBuildLightmaps: reset so the next map's sky and its textures are used. */
+/** clearWorld: reset so the next map's sky and its textures are used. */
 export function rDisposeSkyMaterials(): void {
   worldSky.length = 0;
   _worldSkyShown.length = 0;

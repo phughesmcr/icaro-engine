@@ -4,7 +4,6 @@ import { assertEqual } from "../../support/assert.ts";
 import { rState } from "../../../src/render/render_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 await import("../../../src/render/scene_passes.ts");
 const { cl } = await import("../../../src/client/session.ts");
@@ -17,7 +16,7 @@ const { vidState } = await import("../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../support/client_bind.ts";
 const console_ = await import("../../../src/console/console.ts");
 const cmd = await import("../../../src/console/cmd.ts");
-const { TR_BindClient, TR_BlendLightmaps } = await import(
+const { TR_BindClient, TR_BlendLightmaps, TR_BuildLightmaps } = await import(
   "../../support/render_bind.ts"
 );
 // The drivers this file loads, as a root's compose installs them
@@ -133,7 +132,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.worldmodel = world;
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
 
     const tex = gl_lightmap.lightmapTextures[0];
     const dlight = gl_lightmap.lightmapDlightTextures[0];
@@ -187,7 +186,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = oldFrame;
   }
 });

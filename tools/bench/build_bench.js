@@ -1,4 +1,4 @@
-// Headless benchmark of the client's map build: glBuildLightmaps (lightmap
+// Headless benchmark of the client's map build: buildLightmaps (lightmap
 // blocks, surface display lists, .lit lightmaps, and rBuildWorldMeshes into
 // the shim's BatchedMesh stub). Also hashes the produced buffers (lightmap
 // texels, the world's and the liquids' per-batch vertex arrays) so a change
@@ -33,7 +33,8 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const { buildLightmaps } = await import("../../src/render/frontend/new_map.ts");
+const { threeScene } = await import("../../src/render/three_scene.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const { cl } = await import("../../src/client/session.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
@@ -130,7 +131,7 @@ for (const map of MAPS) {
   let res = null, cold = 0;
   for (let r = 0; r < RUNS + 1; r++) {
     const t0 = performance.now();
-    gl_rsurf.glBuildLightmaps();
+    buildLightmaps(threeScene, rState, clWorld, clFrame);
     const dt = performance.now() - t0;
     if (r === 0) cold = dt;
     else times.push(dt); // the first run is cold (JIT, first allocations)

@@ -27,7 +27,7 @@ export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
 }
 
 /**
- * The clock fields alone: at map load (glBuildLightmaps), whose material
+ * The clock fields alone: at map load (buildLightmaps), whose material
  * frames and batches are picked at the load's time, which no view has
  * written yet.
  */

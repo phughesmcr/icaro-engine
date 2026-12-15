@@ -14,6 +14,7 @@ import {
   playerSkinsTranslate,
 } from "./frontend/player_skin.ts";
 import { rPushDlights } from "./frontend/dynamic_light.ts";
+import { rWorldWarmup } from "./world_load.ts";
 import { rWarmupCancel, rWarmupStart, rWarmupWhenReady } from "./warmup.ts";
 import { skyLoadSkyBox } from "./frontend/sky.ts";
 import { rOrigin, vpn, vright, vup } from "./frontend/refdef.ts";
@@ -45,7 +46,7 @@ const session: RenderSession = {
   warmup(frame) {
     // the first frame's fog, as the record will have it
     viewRecordFog(threeTables.view, frame.fog);
-    rWarmupStart(rBound.rWorld, threeTables.view);
+    rWarmupStart(rWorldWarmup(), threeTables.view);
   },
   whenWarm: rWarmupWhenReady,
   cancelWarmup: rWarmupCancel,

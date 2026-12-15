@@ -153,7 +153,7 @@ const worldAnimatedMeshes: {
 // order (WorldSurfaceData.order), so the ones the PVS shows sit side by side
 // and rMergeBatchDraws (world_batch.ts) draws each run as one call.
 
-/** The world batches of `desc`'s surfaces (glBuildLightmaps). */
+/** The world batches of `desc`'s surfaces (loadWorld). */
 export function rBuildWorldMeshes(desc: WorldDesc): void {
   const root = rEnsureWorldGroup();
 
@@ -784,7 +784,7 @@ export function rSetWorldBatchVisibility(
 }
 
 /**
- * glBuildLightmaps: disposes the world and water batches, the world group's
+ * clearWorld: disposes the world and water batches, the world group's
  * other meshes and the mirrors.
  */
 export function rDisposeWorldBatches(): void {
