@@ -6,7 +6,6 @@ import { rState } from "../../../src/render/render_state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import * as THREE from "three";
 
-const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
   "../../../src/platform/ports/scene_port.ts"
@@ -40,9 +39,10 @@ const { COM_LAZY_PAK_SIZE } = await import(
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const { TR_AsDedicated, TR_BindClient, TR_BlendLightmaps } = await import(
-  "../../support/render_bind.ts"
-);
+const { TR_AsDedicated, TR_BindClient, TR_BlendLightmaps, TR_BuildLightmaps } =
+  await import(
+    "../../support/render_bind.ts"
+  );
 const { TL_PlaneData, TL_Texel } = await import(
   "../../support/lightmap_sample.ts"
 );
@@ -338,7 +338,7 @@ function dlightTexel(surf, s, t) {
   return Array.from(data.subarray(p, p + 4)).join(",");
 }
 
-// Runs fn after glBuildLightmaps on a world of the given surfaces, then
+// Runs fn after buildLightmaps on a world of the given surfaces, then
 // restores the client's models and the renderer.
 function withLightmaps(litfile, surfaces, fn) {
   const oldFrame = rState.rFrameCount;
@@ -365,14 +365,14 @@ function withLightmaps(litfile, surfaces, fn) {
     cl.worldmodel = world;
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     fn();
   } finally {
     glquake.dLightStyleValue[0] = oldStyle;
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     glquake.gl_overbright.value = oldOverbright;
     rState.rFrameCount = oldFrame;
   }
@@ -748,7 +748,7 @@ Deno.test("GL_BuildLightmaps starts at the current gl_overbright", () => {
     // withLightmaps pins 0, so set it inside and rebuild as a new map would
     withLightmaps(false, [mono], () => {
       glquake.gl_overbright.value = 1;
-      gl_rsurf.glBuildLightmaps();
+      TR_BuildLightmaps();
       assertEqual(texel(mono, 0, 0), "30,30,30", "built at half scale");
       assertEqual(texel(mono, 1, 1), "200,200,200", "bright kept");
     });
@@ -854,7 +854,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     cl.worldmodel = mod;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = mod;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
 
     assertEqual(water.lightmaptexturenum >= 0, true, "lit water lightmap");
     assertEqual(gl_lightmap_fe.rIsLitTurb(slime), false, "slime");
@@ -938,7 +938,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     r_litwater.value = oldLitWater;
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = oldFrame;
   }
 });

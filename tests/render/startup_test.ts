@@ -26,7 +26,6 @@ const { mod_sprite } = await import(
   "../../src/sim/model/types.ts"
 );
 const gl_rmisc = await import("../../src/render/startup.ts");
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 await import("../../src/render/brush_draw.ts");
 const { cl, clStaticEntities, clVisedicts } = await import(
   "../../src/client/session.ts"
@@ -34,9 +33,10 @@ const { cl, clStaticEntities, clVisedicts } = await import(
 const { SPR_SINGLE } = await import(
   "../../src/sim/model/types.ts"
 );
-const { TR_BindClient, clFrame, clWorld } = await import(
-  "../support/render_bind.ts"
-);
+const { clFrame, clWorld, TR_BindClient, TR_BuildLightmaps, TR_NewMap } =
+  await import(
+    "../support/render_bind.ts"
+  );
 TR_BindClient();
 const glquake = await import("../../src/render/definitions.ts");
 const { cmdExecuteString } = await import("../../src/console/cmd.ts");
@@ -103,7 +103,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     rState.rViewLeaf = {};
     rState.rOldViewLeaf = {};
 
-    const result = gl_rmisc.rNewMap(clWorld);
+    gl_rmisc.rNewMap(clWorld);
     const worldEntity = rState.rWorldEntity;
 
     assertEqual(rState.rFrameCount, 1, "renderer frame reset");
@@ -111,8 +111,6 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     assertEqual(rState.rOldViewLeaf, null, "old view leaf reset");
     assertEqual(worldmodel.leafs[0].efrags, null, "world efrag reset");
     assertEqual(worldEntity.model, worldmodel, "world entity model");
-    assertEqual(result.worldEntity, worldEntity, "published world entity");
-    assertEqual(result.mirrortexturenum, 1, "published mirror texture index");
     assertEqual(rState.mirrortexturenum, 1, "renderer mirror texture index");
 
     worldEntity.frame = 7;
@@ -125,17 +123,12 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       textures: [{ name: "stone" }],
     };
     cl.worldmodel = nextWorldmodel;
-    const nextResult = gl_rmisc.rNewMap(clWorld);
+    gl_rmisc.rNewMap(clWorld);
 
     assertEqual(
       rState.rWorldEntity,
       worldEntity,
       "stable world entity identity",
-    );
-    assertEqual(
-      nextResult.worldEntity,
-      worldEntity,
-      "stable published world entity",
     );
     assertEqual(
       worldEntity.model,
@@ -147,11 +140,6 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       drawCachePeek(worldKey),
       null,
       "reset world entity renderer cache",
-    );
-    assertEqual(
-      nextResult.mirrortexturenum,
-      -1,
-      "published missing mirror index",
     );
     assertEqual(rState.mirrortexturenum, -1, "renderer missing mirror index");
   } finally {
@@ -243,7 +231,7 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
-    gl_rmain.rNewMap();
+    TR_NewMap();
     for (const [name, count] of disposalCounts) {
       assertEqual(count, 1, `${name} disposal`);
     }
@@ -258,7 +246,7 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
       "the key's next record is a new one",
     );
 
-    gl_rmain.rNewMap();
+    TR_NewMap();
     for (const [name, count] of disposalCounts) {
       assertEqual(count, 1, `idempotent ${name} disposal`);
     }
@@ -337,11 +325,11 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
-    gl_rmain.rNewMap();
+    TR_NewMap();
     assertEqual(geometryDisposals, 1, "unreachable sprite geometry disposal");
     assertEqual(drawCachePeek(key), null, "unreachable sprite owner cache");
   } finally {
-    gl_rmain.rNewMap();
+    TR_NewMap();
     rTextureDispose(handle);
     restoreRendererState(rendererState);
     for (let i = 0; i < oldVisedicts.length; i++) {
@@ -430,7 +418,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
       disposals++;
     };
 
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(disposals, 1, "old brush geometry disposal");
     assertEqual(cache.brushGroup, null, "brush group owner invalidation");
     assertEqual(cache.brushGroupFrame, -1, "brush frame owner invalidation");
@@ -446,7 +434,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
       throw new Error("disposed brush group was reused");
     }
   } finally {
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     restoreRendererState(rendererState);
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];

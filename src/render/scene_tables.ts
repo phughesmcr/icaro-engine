@@ -88,7 +88,7 @@ function newWorldVisibility(numsurfaces: number): WorldVisibility {
 
 /**
  * Sizes the world's visibility for a map of `numsurfaces` surfaces
- * (glBuildLightmaps). Allocates only when the map has more surfaces than any
+ * (loadWorld). Allocates only when the map has more surfaces than any
  * before it.
  */
 export function rSceneSizeWorld(numsurfaces: number): void {
@@ -98,7 +98,7 @@ export function rSceneSizeWorld(numsurfaces: number): void {
 
 /**
  * Sizes the lightmaps' changes for a map of `pages` lightmap pages
- * (glBuildLightmaps, once every surface is placed). Allocates only when the
+ * (loadWorld). Allocates only when the
  * map has more pages than any before it.
  */
 export function rSceneSizeLightmaps(pages: number): void {

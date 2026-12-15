@@ -9,7 +9,6 @@ import * as THREE from "three";
 import { rState } from "../../src/render/render_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 await import("../../src/render/brush_draw.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { drawBrush, fillMaterials } = await import(
@@ -38,7 +37,9 @@ const { SURF_DRAWTURB } = await import("../../src/sim/model/types.ts");
 const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_BuildLightmaps } = await import(
+  "../support/render_bind.ts"
+);
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -82,13 +83,13 @@ function withLiquidModel(fn) {
     cl.worldmodel = mod;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = mod;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.scene = new THREE.Scene();
     fn(mod);
   } finally {
     r_wateralpha.value = oldWaterAlpha;
     r_litwater.value = oldLitWater;
-    gl_rsurf.glBuildLightmaps(); // drops the brush groups and materials
+    TR_BuildLightmaps(); // drops the brush groups and materials
     rState.scene = oldScene;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
@@ -182,7 +183,7 @@ Deno.test("a brush entity's frame picks its liquid's alternate texture", () => {
       alternateAnims: null,
     };
     water.alternateAnims = alternate;
-    gl_rsurf.glBuildLightmaps(); // reads the textures' animations
+    TR_BuildLightmaps(); // reads the textures' animations
     const entity = makeEntity(mod);
     const materials = () => liquidMeshes(entity).map((m) => m.material);
 
@@ -226,7 +227,7 @@ Deno.test("a brush entity's liquid follows r_litwater", () => {
     // a map load picks the batches' materials by it, before any view
     for (const lit of [1, 0]) {
       r_litwater.value = lit;
-      gl_rsurf.glBuildLightmaps();
+      TR_BuildLightmaps();
       assertEqual(threeTables.view.litWater, lit === 1, "at load: " + lit);
     }
   });

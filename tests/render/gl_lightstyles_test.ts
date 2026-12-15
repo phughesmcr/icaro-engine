@@ -1,4 +1,4 @@
-// Lightstyles on the GPU: the planes glBuildLightmaps lays out, put through
+// Lightstyles on the GPU: the planes buildLightmaps lays out, put through
 // the world shader's formula (lightmap_sample.ts), against the lightmaps
 // QuakeSpasm's R_BuildLightMap (r_brush.c at 13f16f2) would build on the CPU.
 // Every surface here is synthetic.
@@ -7,7 +7,6 @@
 import { assertEqual } from "../support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const { rUpdateSurfaceLightmap } = await import(
   "../../src/render/frontend/lightmap.ts"
@@ -30,9 +29,10 @@ const { rState } = await import("../../src/render/render_state.ts");
 const { cl, clDlights, clLightstyle } = await import(
   "../../src/client/session.ts"
 );
-const { TR_BindClient, TR_BlendLightmaps, clFrame } = await import(
-  "../support/render_bind.ts"
-);
+const { clFrame, TR_BindClient, TR_BlendLightmaps, TR_BuildLightmaps } =
+  await import(
+    "../support/render_bind.ts"
+  );
 const { TL_Light, TL_PlaneData } = await import(
   "../support/lightmap_sample.ts"
 );
@@ -157,7 +157,7 @@ const STYLE_STRINGS = [
   "zzzz",
 ];
 
-// Runs fn after glBuildLightmaps on a world of the surfaces, with the lights
+// Runs fn after buildLightmaps on a world of the surfaces, with the lights
 // styles animating, then restores the client and the renderer.
 function withWorld(litfile, surfaces, fn) {
   const saved = {
@@ -196,7 +196,7 @@ function withWorld(litfile, surfaces, fn) {
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
     for (const light of clDlights) light.radius = 0;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     fn(world);
   } finally {
     saved.maps.forEach((map, i) => setStyle(i, map));
@@ -214,7 +214,7 @@ function withWorld(litfile, surfaces, fn) {
       clDlights[i].origin.set(l.origin);
       clDlights[i].color.set(l.color);
     });
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = saved.frame;
   }
 }

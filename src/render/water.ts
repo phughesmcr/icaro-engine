@@ -492,7 +492,7 @@ export function rClearWaterBatches(): void {
   _waterBatches.length = 0;
 }
 
-/** glBuildLightmaps: disposes the cached liquid materials. */
+/** clearWorld: disposes the cached liquid materials. */
 export function rDisposeWaterMaterials(): void {
   for (const mat of _waterMaterialCache.values()) mat.dispose();
   _waterMaterialCache.clear();

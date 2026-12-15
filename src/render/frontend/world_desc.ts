@@ -473,6 +473,7 @@ export function worldDescBuild(
     modelFirstSurface,
     modelSurfaceCount,
     ...worldDescPlanes(),
+    ...worldDescWarmup(model),
   };
 }
 
@@ -500,6 +501,32 @@ function worldDescPlanes(): {
     stylePlanes,
     dlightPlane,
   };
+}
+
+/**
+ * What the warm-up compiles the map's liquids and sky for: they have no mesh
+ * until a frame has drawn them. By name, so a texture no surface has counts.
+ */
+function worldDescWarmup(
+  model: Model,
+): { waterTexture: number; hasSky: boolean } {
+  let waterTexture = -1;
+  let hasSky = false;
+  const { textures } = model;
+  if (textures === null || textures === undefined) {
+    return { waterTexture, hasSky };
+  }
+  for (let i = 0; i < model.numtextures; i++) {
+    const t = textures[i];
+    if (
+      t === null || t === undefined || t.name === null || t.name === undefined
+    ) continue;
+    if (waterTexture < 0 && t.name.startsWith("*") && t.glTexture >= 0) {
+      waterTexture = t.glTexture;
+    }
+    if (t.name.startsWith("sky")) hasSky = true;
+  }
+  return { waterTexture, hasSky };
 }
 
 // surfacePlaneNormal scratch (read before the next call)

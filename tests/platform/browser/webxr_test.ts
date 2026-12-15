@@ -30,7 +30,7 @@ const { viewRecordRefdef } = await import(
 const THREE = await import("three");
 const { angleVectors } = await import("../../../src/sim/mathlib.ts");
 const glquake = await import("../../../src/render/definitions.ts");
-const { TR_BindClient } = await import(
+const { TR_BindClient, TR_NewMap } = await import(
   "../../support/render_bind.ts"
 );
 TR_BindClient();
@@ -932,7 +932,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
 
   try {
     cl.worldmodel = worldmodel;
-    gl_rmain.rNewMap(); // the world entity viewBegin checks
+    TR_NewMap(); // the world entity viewBegin checks
     render.rRefdef.vieworg.set([64, 32, 0]);
     render.rRefdef.viewangles.set([0, 0, 0]);
 
@@ -995,7 +995,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     );
 
     // A new map does the same
-    gl_rmain.rNewMap();
+    TR_NewMap();
     begin();
     assert(render.rOrigin[0] === 1064, "after R_NewMap r_origin is vieworg");
     render.rRefdef.vieworg.set([64, 32, 0]);

@@ -341,3 +341,22 @@ Deno.test("worldDescBuild says whether the pages hold one light a texel", () => 
   }
   assertEquals(worldDescBuild(model([])).monoLight, true);
 });
+
+Deno.test("worldDescBuild names the map's first liquid texture and its sky for the warm-up", () => {
+  const warm = (textures: unknown[]) => {
+    const m = { ...model([]), textures, numtextures: textures.length };
+    const { waterTexture, hasSky } = worldDescBuild(m as unknown as Model);
+    return [waterTexture, hasSky];
+  };
+  const wall = { name: "wall", glTexture: 3 };
+  const unloaded = { name: "*lava1", glTexture: -1 };
+  const water = { name: "*water1", glTexture: 0 };
+  const slime = { name: "*slime0", glTexture: 8 };
+  const sky = { name: "sky1", glTexture: 5 };
+  // no surface has any of them
+  assertEquals(warm([null, wall, unloaded, water, slime]), [0, false]);
+  assertEquals(warm([wall, sky]), [-1, true]);
+  assertEquals(warm([]), [-1, false]);
+  const none = worldDescBuild(model([]));
+  assertEquals([none.waterTexture, none.hasSky], [-1, false], "no textures");
+});

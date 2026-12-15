@@ -166,7 +166,7 @@ export interface RenderFrame {
   readonly fog: RenderFog;
 }
 
-/** What a map hands the renderer at signon (rNewMap, rWarmupStart). */
+/** What a map hands the renderer at signon (newMap, rWarmupStart). */
 export interface RenderWorld {
   readonly worldmodel: Model | null; // accessor: cl.worldmodel
   readonly modelPrecache: readonly (Model | null)[]; // accessor
@@ -279,7 +279,7 @@ export interface ModelUploader {
 
 /** Map-lifetime and on-demand calls. */
 export interface RenderSession {
-  /** clParseServerInfo, after the models are precached (rNewMap). */
+  /** clParseServerInfo, after the models are precached (newMap). */
   newMap(world: RenderWorld): void;
   /** Leaving a map or hostClearMemory (dFlushCaches). */
   clearMemory(): void;

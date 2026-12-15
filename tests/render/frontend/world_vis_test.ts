@@ -7,7 +7,6 @@
 import { assert, assertEquals } from "@std/assert";
 
 const { rState } = await import("../../../src/render/render_state.ts");
-const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 await import("../../../src/render/scene_passes.ts");
 const { frustum, rSetFrustum } = await import(
   "../../../src/render/frontend/view_frustum.ts"
@@ -57,7 +56,9 @@ const { GD_DATA_DIR, GD_PAK_PATH } = await import(
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const { TR_BindClient } = await import("../../support/render_bind.ts");
+const { TR_BindClient, TR_BuildLightmaps } = await import(
+  "../../support/render_bind.ts"
+);
 await import("../../support/model_bind.ts");
 TR_BindClient();
 rState.rWorldEntity ??= new Entity(); // rInit makes it
@@ -316,7 +317,7 @@ function views(world: Model): MLeaf[] {
  */
 function compareOnMap(world: Model): number {
   cl.worldmodel = world;
-  gl_rsurf.glBuildLightmaps(); // sizes the world's tables
+  TR_BuildLightmaps(); // sizes the world's tables
   const index = new Map<MSurface, number>();
   world.surfaces!.forEach((s, i) => index.set(s, i));
   const angles = new Float32Array(3);
@@ -375,7 +376,7 @@ function compareOnMap(world: Model): number {
 /** r_novis 1, no view leaf, and the same leaf twice (nothing to mark). */
 function compareSpecialCases(world: Model): void {
   cl.worldmodel = world;
-  gl_rsurf.glBuildLightmaps();
+  TR_BuildLightmaps();
   const index = new Map<MSurface, number>();
   world.surfaces!.forEach((s, i) => index.set(s, i));
   const leaf = views(world)[0];

@@ -17,7 +17,6 @@ import {
   xrGetControllerWorldPose,
   xrPolyBlend,
   xrRenderHUD,
-  xrResetHeadOrigin,
   xrSetCamera,
 } from "../platform/vid_state.ts";
 import {
@@ -49,15 +48,11 @@ import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
 import { angleVectors, scaleFov } from "../sim/mathlib.ts";
 import {
-  glBuildLightmaps as glBuildLightmapsRsurf,
   rCleanupSkyMeshes as rCleanupSkyMeshesRsurf,
   rDrawWorld as rDrawWorldImpl,
   rHideWorld,
 } from "./world_surfaces.ts";
-import {
-  rDrawBrushModel as rDrawBrushModelRsurf,
-  rReleaseBrushCache,
-} from "./brush_draw.ts";
+import { rDrawBrushModel as rDrawBrushModelRsurf } from "./brush_draw.ts";
 import { rMirrorItems } from "./mirror_chain.ts";
 import { rMirrorCleanup, rMirrorPass } from "./mirror.ts";
 import {
@@ -69,7 +64,7 @@ import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
 import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
-import type { FogScene, QuakeObject3D, QuakeTexture } from "./definitions.ts";
+import type { FogScene, QuakeTexture } from "./definitions.ts";
 import { rRenderDlights } from "./dynamic_light.ts";
 import {
   rDraw2DFlush,
@@ -95,7 +90,13 @@ import {
   rSetParticleScene,
   rShowParticles,
 } from "./particles/points.ts";
-import { rClearParticles, rSetParticleLimit } from "../fx/particles.ts";
+import {
+  entityMeshesInScene,
+  entityMeshesThisFrame,
+  spriteDecalMaterials,
+  spriteMaterials,
+} from "./entity_meshes.ts";
+import { rSetParticleLimit } from "../fx/particles.ts";
 import { threeScene } from "./three_scene.ts";
 import { rBlendLightmaps } from "./lightmap.ts";
 import {
@@ -112,14 +113,8 @@ import {
   type ScenePass,
   type ViewRecord,
 } from "../platform/ports/scene_port.ts";
-import { instancesNewMap } from "./frontend/instances.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
-import {
-  DrawCache,
-  drawCache,
-  drawCaches,
-  drawCachesClear,
-} from "./draw_cache.ts";
+import { drawCache } from "./draw_cache.ts";
 import { rShowScriptParticles } from "./particles/script_draw.ts";
 import {
   r_part_beams,
@@ -142,7 +137,6 @@ import {
   r_speeds,
 } from "./definitions.ts";
 import { dLightStyleValue } from "./shared/tables.ts";
-import { rBound } from "./bound.ts";
 import { rState } from "./render_state.ts";
 import { rTexture } from "./texture_handles.ts";
 
@@ -512,7 +506,7 @@ function rDrawViewModelEntity(t: InstanceTable, row: number): void {
     // Ensure weapon mesh is in the scene
     if (mesh.parent !== rState.scene && rState.scene != null) {
       rState.scene.add(mesh);
-      _entityMeshesInScene.add(mesh);
+      entityMeshesInScene.add(mesh);
     }
 
     if (xrGetControllerWorldPose(_xrControllerWorldPos, _xrControllerQuat)) {
@@ -536,7 +530,7 @@ function rDrawViewModelEntity(t: InstanceTable, row: number): void {
     if (mesh.parent !== rState.scene && rState.scene != null) {
       rState.scene.add(mesh);
       mesh.scale.setScalar(1);
-      _entityMeshesInScene.add(mesh);
+      entityMeshesInScene.add(mesh);
     }
 
     // Non-XR: apply viewmodel depth compression (0..0.3 in TSL depthNode) so
@@ -575,66 +569,6 @@ function rDrawViewModelEntity(t: InstanceTable, row: number): void {
 }
 
 // rDrawAliasModel (stub -- full implementation requires mesh.ts)
-
-// Track entity meshes currently in the scene for efficient add/remove
-const _entityMeshesInScene = new Set<THREE.Mesh>();
-const _entityMeshesThisFrame = new Set<THREE.Mesh>();
-
-function _disposeEntityGeometry(
-  geometry: THREE.BufferGeometry | null | undefined,
-  geometries: Set<THREE.BufferGeometry>,
-): void {
-  if (geometry == null || geometries.has(geometry)) return;
-  geometries.add(geometry);
-  geometry.dispose();
-}
-
-function _disposeEntityMaterial(
-  material: THREE.Material | null | undefined,
-  materials: Set<THREE.Material>,
-): void {
-  if (material == null || materials.has(material)) return;
-  materials.add(material);
-  material.dispose();
-}
-
-function _detachEntityMesh(
-  mesh: QuakeObject3D<THREE.Mesh> | null | undefined,
-): void {
-  if (mesh == null) return;
-  if (mesh.parent != null) mesh.parent.remove(mesh);
-  mesh._quakeLabel = null;
-}
-
-function _clearDrawCache(
-  cache: DrawCache,
-  geometries: Set<THREE.BufferGeometry>,
-  materials: Set<THREE.Material>,
-): void {
-  const spriteMesh = cache.spriteMesh;
-  _detachEntityMesh(spriteMesh);
-  _detachEntityMesh(cache.aliasMesh);
-  _detachEntityMesh(cache.aliasShadowMesh);
-
-  _disposeEntityGeometry(
-    spriteMesh !== null ? spriteMesh.geometry : null,
-    geometries,
-  );
-  _disposeEntityGeometry(cache.aliasGeo, geometries);
-  _disposeEntityGeometry(cache.aliasShadowGeo, geometries);
-  const viewmodelMaterials = cache.viewmodelMaterials;
-  if (viewmodelMaterials !== null) {
-    for (const clone of viewmodelMaterials.values()) {
-      _disposeEntityMaterial(clone, materials);
-    }
-  }
-
-  _disposeEntityMaterial(cache.playerMaterial, materials);
-  _disposeEntityMaterial(cache.aliasLerpMaterial, materials);
-  // the brush group's geometry and sky faces (its materials are shared, and
-  // go at glBuildLightmaps)
-  rReleaseBrushCache(cache);
-}
 
 // Cached buffers for rSetupGL (Golden Rule #4)
 const _setupGLForward = new Float32Array(3);
@@ -720,12 +654,12 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
       t.label[row];
   }
   if (mesh && rState.scene) {
-    if (!_entityMeshesInScene.has(mesh)) {
+    if (!entityMeshesInScene.has(mesh)) {
       rState.scene.add(mesh);
-      _entityMeshesInScene.add(mesh);
+      entityMeshesInScene.add(mesh);
     }
 
-    _entityMeshesThisFrame.add(mesh);
+    entityMeshesThisFrame.add(mesh);
   }
 
   // Draw shadow (Ported from WinQuake/gl_rmain.c:579-591)
@@ -736,12 +670,12 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
   ) {
     const shadowMesh = glDrawAliasShadow(t, row);
     if (shadowMesh != null) {
-      if (!_entityMeshesInScene.has(shadowMesh)) {
+      if (!entityMeshesInScene.has(shadowMesh)) {
         rState.scene.add(shadowMesh);
-        _entityMeshesInScene.add(shadowMesh);
+        entityMeshesInScene.add(shadowMesh);
       }
 
-      _entityMeshesThisFrame.add(shadowMesh);
+      entityMeshesThisFrame.add(shadowMesh);
     }
   }
 
@@ -760,18 +694,11 @@ function rDrawBrushModel(t: InstanceTable, row: number): void {
 // rDrawSpriteModel
 // Ported from: WinQuake/gl_rmain.c
 
-// Sprite material caches: texture -> material. Decals (SPR_ORIENTED) get
-// their own materials with a polygon offset.
-const _spriteMaterialCache = new Map<QuakeTexture, MeshBasicNodeMaterial>();
-const _spriteDecalMaterialCache = new Map<
-  QuakeTexture,
-  MeshBasicNodeMaterial
->();
 export function rSpriteMaterial(
   texture: QuakeTexture,
   decal: boolean,
 ): MeshBasicNodeMaterial {
-  const cache = decal ? _spriteDecalMaterialCache : _spriteMaterialCache;
+  const cache = decal ? spriteDecalMaterials : spriteMaterials;
   let material = cache.get(texture);
   if (material === undefined) {
     material = glCreateSpriteMaterial(texture, decal === true);
@@ -860,12 +787,12 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
   posAttr.needsUpdate = true;
 
   if (rState.scene) {
-    if (!_entityMeshesInScene.has(mesh)) {
+    if (!entityMeshesInScene.has(mesh)) {
       rState.scene.add(mesh);
-      _entityMeshesInScene.add(mesh);
+      entityMeshesInScene.add(mesh);
     }
 
-    _entityMeshesThisFrame.add(mesh);
+    entityMeshesThisFrame.add(mesh);
   }
 }
 
@@ -1034,7 +961,7 @@ export function rSetupFog(scene: FogScene | null, view: ViewRecord): void {
 /** @see WinQuake/gl_rmain.c R_RenderScene */
 function rRenderScene(inSkyRoom = false): void {
   // Begin new frame: clear the "this frame" set
-  _entityMeshesThisFrame.clear();
+  entityMeshesThisFrame.clear();
 
   rSetupGL();
 
@@ -1054,10 +981,10 @@ function rRenderScene(inSkyRoom = false): void {
   rBlendLightmaps();
 
   // Remove entity meshes that were in the scene last frame but not this frame
-  for (const mesh of _entityMeshesInScene) {
-    if (!_entityMeshesThisFrame.has(mesh)) {
+  for (const mesh of entityMeshesInScene) {
+    if (!entityMeshesThisFrame.has(mesh)) {
       if (rState.scene) rState.scene.remove(mesh);
-      _entityMeshesInScene.delete(mesh);
+      entityMeshesInScene.delete(mesh);
     }
   }
 
@@ -1371,13 +1298,13 @@ const _mirrorHide: (THREE.Object3D | null | undefined)[] = [null];
 
 // Take a mesh rMirror drew for the reflection out of the main view.
 function _rMirrorRemovePlayerMesh(mesh: THREE.Mesh | null | undefined): void {
-  if (mesh == null || _entityMeshesThisFrame.has(mesh) === false) {
+  if (mesh == null || entityMeshesThisFrame.has(mesh) === false) {
     return;
   }
 
   if (mesh.parent !== null) mesh.parent.remove(mesh);
-  _entityMeshesInScene.delete(mesh);
-  _entityMeshesThisFrame.delete(mesh);
+  entityMeshesInScene.delete(mesh);
+  entityMeshesThisFrame.delete(mesh);
 }
 
 // rInit
@@ -1429,74 +1356,6 @@ export function rInit(): void {
   rSetParticleScene(rState.scene);
 
   conPrintf("R_Init: Three.js renderer ready\n");
-}
-
-// rNewMap
-//
-// Called when a new map is loaded
-
-/** @see WinQuake/gl_rmisc.c R_NewMap */
-export function rNewMap(): void {
-  xrResetHeadOrigin(); // web-only: the old map's head position is meaningless
-
-  // clear old data
-  rState.rViewLeaf = null;
-  rState.rOldViewLeaf = null;
-  const resetWorldEntity = new Entity();
-  if (rState.rWorldEntity == null) {
-    rState.rWorldEntity = resetWorldEntity;
-  } else {
-    // WinQuake memsets one static entity, so preserve its published identity.
-    for (const key of Object.keys(rState.rWorldEntity)) {
-      Reflect.deleteProperty(rState.rWorldEntity, key);
-    }
-    Object.assign(rState.rWorldEntity, resetWorldEntity);
-  }
-  const cl = rBound.rWorld;
-  rState.rWorldEntity.model = cl !== null ? cl.worldmodel : null;
-
-  // reset framecount
-  rState.rFrameCount = 1;
-  rState.rVisFrameCount = 0;
-
-  rClearParticles();
-
-  // Clean up all cached entity resources from the previous map. Every
-  // entity drawn this map has a render key (frontend/instances.ts) and its
-  // record in draw_cache.ts; keys start again, so the records go too.
-  const geometries = new Set<THREE.BufferGeometry>();
-  const materials = new Set<THREE.Material>();
-  const caches = drawCaches();
-  for (let i = 0; i < caches.length; i++) {
-    const cache = caches[i];
-    if (cache !== null) _clearDrawCache(cache, geometries, materials);
-  }
-  drawCachesClear();
-  instancesNewMap(threeScene.tables.instances);
-
-  for (const mesh of _entityMeshesInScene) {
-    if (mesh.parent != null) mesh.parent.remove(mesh);
-    if (mesh.geometry != null && geometries.has(mesh.geometry) === false) {
-      geometries.add(mesh.geometry);
-      mesh.geometry.dispose();
-    }
-  }
-
-  _entityMeshesInScene.clear();
-  _entityMeshesThisFrame.clear();
-  for (const cache of [_spriteMaterialCache, _spriteDecalMaterialCache]) {
-    for (const material of cache.values()) {
-      if (materials.has(material) === false) {
-        materials.add(material);
-        material.dispose();
-      }
-    }
-
-    cache.clear();
-  }
-
-  // rebuild lightmaps
-  glBuildLightmapsRsurf();
 }
 
 // Stub functions for external dependencies

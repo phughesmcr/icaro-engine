@@ -41,12 +41,8 @@ import {
   r_speeds,
   r_wateralpha,
 } from "./definitions.ts";
-import { dLightStyleValue } from "./shared/tables.ts";
 import { gl_max_size, gl_overbright, r_fullbright } from "./shared/cvars.ts";
-import {
-  rInit as rInitRmain,
-  rNewMap as rNewMapRmain,
-} from "./scene_passes.ts";
+import { rInit as rInitRmain } from "./scene_passes.ts";
 import {
   r_dlightpvs,
   r_flatlightstyles,
@@ -56,7 +52,7 @@ import { glModelUploadInit } from "./model_upload.ts";
 import { rReadPointFileF } from "../fx/particles.ts";
 import { d2dFlushList } from "../ui/draw2d.ts";
 import { skyInit, skyNewMap } from "./sky.ts";
-import { rClearLeafEfrags } from "./frontend/efrags.ts";
+import { newMap } from "./frontend/new_map.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
@@ -65,7 +61,6 @@ import { viewRecordFill, viewRecordRefdef } from "./frontend/view_record.ts";
 import { viewPassesDraw } from "./frontend/view_passes.ts";
 import { viewBegin } from "./frontend/view_setup.ts";
 import { backendScene } from "./scene.ts";
-import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 
 // rInitParticleTexture
@@ -251,41 +246,8 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
  * RenderSession.newMap: `cl` is the client's RenderWorld.
  * @see WinQuake/gl_rmisc.c R_NewMap
  */
-export function rNewMap(cl: RenderWorld): {
-  worldEntity: Entity | null;
-  skytexturenum: number;
-  mirrortexturenum: number;
-} {
-  // Initialize light style values
-  for (let i = 0; i < 256; i++) {
-    dLightStyleValue[i] = 264; // normal light value
-  }
-
-  // clear out efrags in case the level hasn't been reloaded
-  rClearLeafEfrags(cl.worldmodel);
-
-  rNewMapRmain();
-
-  // identify sky texture
-  let skyTexNum = -1;
-  let mirrorTexNum = -1;
-  if (cl.worldmodel && cl.worldmodel.textures) {
-    for (let i = 0; i < cl.worldmodel.numtextures; i++) {
-      if (!cl.worldmodel.textures[i]) {
-        continue;
-      }
-      // textures[i] is not null: checked above
-      if (cl.worldmodel.textures[i]!.name.substring(0, 3) === "sky") {
-        skyTexNum = i;
-      }
-      if (cl.worldmodel.textures[i]!.name.substring(0, 10) === "window02_1") {
-        mirrorTexNum = i;
-      }
-    }
-  }
-
-  rState.skytexturenum = skyTexNum;
-  rState.mirrortexturenum = mirrorTexNum;
+export function rNewMap(cl: RenderWorld): void {
+  newMap(backendScene, rState, cl, rBound.rFrame);
 
   // Fog_NewMap (Ironwail gl_rmisc.c R_NewMap) runs client-side, before
   // newMap, so the warm-up frame already carries the map's fog (#346).
@@ -294,12 +256,6 @@ export function rNewMap(cl: RenderWorld): {
       cl.worldmodel.entities :
       null,
   ); // johnfitz -- skybox in worldspawn
-
-  return {
-    worldEntity: rState.rWorldEntity,
-    skytexturenum: skyTexNum,
-    mirrortexturenum: mirrorTexNum,
-  };
 }
 
 /**

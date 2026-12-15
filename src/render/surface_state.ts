@@ -57,12 +57,12 @@ export let _skyMeshesInScene = new Set<THREE.Mesh>();
 export const _skyMeshesThisFrame = new Set<THREE.Mesh>();
 
 // Surfaces holding a cached sky geometry (rBuildWorldSky, rBuildBrushSky). The renderer keeps a geometry's GL buffers until
-// dispose(), so glBuildLightmaps disposes them all, not just the meshes
+// dispose(), so clearWorld disposes them all, not just the meshes
 // still in the scene at the map change.
 export const _skySurfaces = new Set<SkySurface>();
 
 /**
- * glBuildLightmaps: takes the sky meshes out of the scene and disposes every
+ * clearWorld: takes the sky meshes out of the scene and disposes every
  * cached sky geometry.
  */
 export function rDisposeSkyMeshes(): void {

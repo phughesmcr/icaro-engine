@@ -4,7 +4,7 @@
 //
 // With TSL NodeMaterials and lightmap dynamic lights (no PointLight bucket
 // recompilation), each material compiles once per level. rWarmupStart compiles
-// the real scene (world BatchedMeshes exist once rNewMap has run) plus
+// the real scene (world BatchedMeshes exist once newMap has run) plus
 // throwaway stand-in meshes for lazily created water, sky, sprite, particle and
 // screen-warp materials so first frames do not stall on pipeline compilation.
 //
@@ -35,9 +35,8 @@ import {
   type FogScene,
   type QuakeTexture,
 } from "./definitions.ts";
-import type { RenderWorld } from "../platform/ports/render_port.ts";
 import type { ViewRecord } from "../platform/ports/scene_port.ts";
-import type { Model } from "../sim/model/types.ts";
+import type { WorldWarmup } from "./world_load.ts";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;
 
@@ -70,7 +69,7 @@ export function rWarmupCamera(): THREE.PerspectiveCamera {
 // The sprite, particle, water and sky stand-ins in one Scene so compileAsync
 // compiles them with the live scene's fog node without modifying the live
 // scene.
-function rWarmupExtras(worldmodel: Model, live: FogScene): FogScene {
+function rWarmupExtras(level: WorldWarmup, live: FogScene): FogScene {
   const extrasScene: FogScene = _extrasScene === null ?
     (_extrasScene = new THREE.Scene()) :
     _extrasScene;
@@ -129,8 +128,8 @@ function rWarmupExtras(worldmodel: Model, live: FogScene): FogScene {
   // or the first damage or pickup flash
   extrasScene.add(rPolyBlendWarmupMesh());
 
-  const level = rWarmupMeshes(worldmodel);
-  for (let i = 0; i < level.length; i++) extrasScene.add(level[i]);
+  const meshes = rWarmupMeshes(level);
+  for (let i = 0; i < meshes.length; i++) extrasScene.add(meshes[i]);
 
   return extrasScene;
 }
@@ -183,15 +182,15 @@ async function rWarmupRun(
 }
 
 /**
- * Called by clParseServerInfo after rNewMap (RenderSession.warmup). Starts
+ * Called by clParseServerInfo after newMap (RenderSession.warmup). Starts
  * compiling the pipelines the level's first frames will need via
- * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
- * worldmodel); `record` is the view record with the first frame's fog, which
+ * renderer.compileAsync(). `level` is the loaded map's (world_load.ts
+ * rWorldWarmup), null for none; `record` is the view record with the first frame's fog, which
  * the front-end has written from the client's resolved fog (fog.ts
  * fogFillFrame), or null to leave the scene's as is.
  */
 export function rWarmupStart(
-  cl: RenderWorld | null,
+  level: WorldWarmup | null,
   record: ViewRecord | null = null,
 ): void {
   // a new map drops the previous one's pending plaque callback: the new
@@ -208,7 +207,7 @@ export function rWarmupStart(
   const s = _test !== null ? _test.scene : rState.scene;
   if (
     r === null || typeof r.compileAsync !== "function" ||
-    s === null || cl === null || cl.worldmodel === null ||
+    s === null || level === null ||
     isXRActive() === true || glContextLost() === true
   ) return;
 
@@ -224,9 +223,7 @@ export function rWarmupStart(
       // on that frame, which is what compiling them here is meant to avoid.
       rSetupFog(s, record);
     }
-    extras = _test !== null ?
-      new THREE.Scene() :
-      rWarmupExtras(cl.worldmodel, s);
+    extras = _test !== null ? new THREE.Scene() : rWarmupExtras(level, s);
   } catch (e) {
     conDPrintf(
       "R_WarmupStart: %s\n",
