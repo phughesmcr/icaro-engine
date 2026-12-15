@@ -91,7 +91,7 @@ one bundle.
 | `rtc`: a joiner's channel and its events (the relay) | `rtc`: the Worker's sends and closes (the relay) |
 | `boxesback`: a `boxes` buffer, for the next | `boxes`: while `r_showbboxes` is on in single player, what `DebugServerView` reads, in one transferred buffer |
 | `fetched`: whether the page has the file | `fetch`: a map a `changelevel` must fetch, which the page fetches too, so its client finds it on the reconnect |
-|                                        | `storage`: a save or autosave the server wrote |
+| `unsaved`, `pruned`: the page's storage is full, so the save wasn't stored, or took the room of `autosave/` saves | `storage`: a save or autosave the server wrote |
 
 - **Commands** typed on the page run there and forward what is the
   server's: `changelevel`, `restart`, `save`, `kick` (while the Worker's server
@@ -232,9 +232,19 @@ more: the page posts `autosave` and the Worker answers `autosaved` within a
 few milliseconds, which `visibilitychange` (hidden) allows but `pagehide` may
 not. The page writes the autosave's record (`autosaveWriteMeta`) when the
 answer comes.
-Deviation: a page closed outright keeps the last periodic autosave
-(Ironwail's `Host_CheckAutosave`, which already runs) or the one written when
-it was hidden. Measured before shipping.
+So the event itself first records the newest save the page already holds of
+the same game (`LocalServerLink.lastSave`): the last periodic autosave
+(Ironwail's `Host_CheckAutosave`), the one written when it was hidden, or a
+save the player made or loaded. The answer's record replaces it.
+Deviation: Continue after a page closed outright loads that save, which is as
+old as the last quiet moment `sv_autosave_interval` allowed, not the moment of
+closing; with no save of the game yet, nothing is offered.
+
+Only the page's storage can be full. `saveStore` (`platform/save_store.ts`)
+then removes the `autosave/` saves to make room, as the server did on the
+page's thread, and puts them back if that isn't enough. The page answers
+`pruned` or `unsaved`, and the Worker's copy of the saves and `sv.lastsave`
+follow.
 
 ## Timing
 

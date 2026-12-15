@@ -7,10 +7,7 @@ import {
 } from "../builtins/particles.ts";
 import {
   storageGetSetting,
-  storageListSettingKeys,
-  storageRemoveSetting,
   storageRequestPersistence,
-  storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
 import { ComParser, qAtof } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
@@ -31,14 +28,14 @@ import { NUM_SPAWN_PARMS, sv, svs } from "../state.ts";
 import { svLinkEdict } from "../../sim/world.ts";
 import { serverSkill } from "../../vm/progs_state.ts";
 import {
+  AUTOSAVE_DIR,
   AUTOSAVE_SLOT,
   SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
 } from "../../platform/save_names.ts";
-import { type SaveToLoad, serverCmdDeps } from "./deps.ts";
-
-/** Ironwail host.c Host_CheckAutosave's save folder */
-const AUTOSAVE_DIR = "autosave/";
+import { savePruneAutosaves, saveStore } from "../../platform/save_store.ts";
+import type { SaveToLoad } from "../../sim/saved_game.ts";
+import { serverCmdDeps } from "./deps.ts";
 
 // Web-only (the C writes files): saves live in localStorage, which Safari may
 // evict for sites that aren't installed. Ask for persistent storage once, after
@@ -117,38 +114,17 @@ export function svSavegameF() {
 
   print("Saving game to %s...\n", name);
 
-  if (hostStoreSave(name) === false) {
+  if (hostWriteSave(name) === false) {
     conPrintf("ERROR: couldn't save (localStorage full?).\n");
     return;
   }
 
-  if (autosave) hostPruneAutosaves(name);
+  if (autosave) savePruneAutosaves(name);
+  lastsaveBefore = sv.lastsave;
   sv.lastsave = name;
   print("done.\n");
   // an automatic save is not the user's: some browsers prompt
   if (notify) hostRequestPersistentStorage();
-}
-
-/**
- * hostWriteSave, making room if storage is full: an autosave/ save (but
- * name's own) gives way to any other save
- */
-function hostStoreSave(name: string): boolean {
-  if (hostWriteSave(name)) return true;
-  hostPruneAutosaves(name);
-  return hostWriteSave(name);
-}
-
-// Deviation: browser storage holds a few MB and a save is 100-400 KB, so only
-// one autosave/ save is kept, where Ironwail keeps one per map
-/** Removes every autosave/ save but keep's (not the "autosave" slot) */
-function hostPruneAutosaves(keep: string): void {
-  const prefix = SAVE_STORAGE_PREFIX + AUTOSAVE_DIR;
-  for (const key of storageListSettingKeys()) {
-    if (key.startsWith(prefix) && key !== SAVE_STORAGE_PREFIX + keep) {
-      storageRemoveSetting(key);
-    }
-  }
 }
 
 // The refusals hostSavegameF makes before it looks at its arguments: the
@@ -182,7 +158,8 @@ function hostSaveDeadRefusal() {
   return null;
 }
 
-// Serializes the game into the slot name. Returns true if it was stored.
+// Serializes the game into the slot name. Returns true if it was stored (in a
+// Worker, whose page stores it, always: svSaveNotStored hears if it wasn't).
 function hostWriteSave(name: string): boolean {
   const lines: string[] = [];
 
@@ -219,13 +196,17 @@ function hostWriteSave(name: string): boolean {
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
 
-  return storageSetSetting(SAVE_STORAGE_PREFIX + name, saveData);
+  return saveStore(name, saveData).stored;
 }
 
-// the server's record of the moment it saved, for the server half
-let autosaveSavedName = "";
+// the moment the autosave slot holds: which game (svs.spawncount, as a loaded
+// save or a restart can reach the same sv.time) and its time
+let autosaveSavedSpawn = 0;
 
 let autosaveSavedTime = -1;
+
+// sv.lastsave before the last `save`, for svSaveNotStored
+let lastsaveBefore = "";
 
 /**
  * hostAutoSave's server half, run by the server's Worker: "written"
@@ -245,11 +226,11 @@ export function hostAutoSaveServer(): "written" | "same" | null {
   if (hostSaveDeadRefusal() !== null) return null;
 
   // visibilitychange and pagehide both fire: don't write the same moment twice
-  if (sv.name === autosaveSavedName && sv.time === autosaveSavedTime) {
+  if (svs.spawncount === autosaveSavedSpawn && sv.time === autosaveSavedTime) {
     return "same";
   }
 
-  if (hostStoreSave(AUTOSAVE_SLOT) !== true) return null;
+  if (hostWriteSave(AUTOSAVE_SLOT) !== true) return null;
   hostRequestPersistentStorage();
   // if that took the room of the save death would load, load this newer one
   if (
@@ -257,9 +238,26 @@ export function hostAutoSaveServer(): "written" | "same" | null {
     storageGetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
   ) sv.lastsave = AUTOSAVE_SLOT;
 
-  autosaveSavedName = sv.name;
+  autosaveSavedSpawn = svs.spawncount;
   autosaveSavedTime = sv.time;
   return "written";
+}
+
+/**
+ * The page, whose storage is full, couldn't store the save name: the next
+ * hide saves again, and death loads the save before it.
+ */
+export function svSaveNotStored(name: string): void {
+  if (name === AUTOSAVE_SLOT) autosaveSavedTime = -1;
+  else if (sv.lastsave === name) sv.lastsave = lastsaveBefore;
+}
+
+/**
+ * The page removed the saves names to store the save by: if death would have
+ * loaded one of them, it loads this newer one.
+ */
+export function svSavesPruned(names: readonly string[], by: string): void {
+  if (names.includes(sv.lastsave)) sv.lastsave = by;
 }
 
 export function svAutoloading(): boolean {

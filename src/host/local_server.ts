@@ -15,7 +15,6 @@
  */
 
 import { cmdArgc, cmdArgv } from "../console/cmd.ts";
-import type { Server, ServerStatic } from "../server/state.ts";
 
 /** What the client and the page read of the local server. */
 export interface LocalServer {
@@ -33,10 +32,18 @@ export interface LocalServer {
   readonly activeClients: number;
 }
 
-/** The server on this thread, or null members without one */
+/**
+ * The server on this thread, or null members without one: what the view reads
+ * of server/state.ts's Server and ServerStatic
+ */
 export interface LocalServerDeps {
-  sv: Server | null;
-  svs: ServerStatic | null;
+  sv: { readonly active: boolean; readonly name: string } | null;
+  svs: {
+    readonly maxclients: number;
+    readonly maxclientslimit: number;
+    readonly spawncount: number;
+    readonly clients: readonly { readonly active: boolean }[];
+  } | null;
 }
 
 export const localServerDeps: LocalServerDeps = { sv: null, svs: null };
@@ -127,6 +134,11 @@ export interface LocalServerLink {
    * autosave slot now holds, or done(null) when the server refused.
    */
   autosave(done: (map: string | null) => void): void;
+  /**
+   * The slot of the newest save of the game it runs, written or loaded by this
+   * page, or null with none. It outlives a level change.
+   */
+  readonly lastSave: string | null;
   /**
    * svViewthingFrame there: done(thing) with the viewthing's model and
    * frame, or done(null) with none on the map.

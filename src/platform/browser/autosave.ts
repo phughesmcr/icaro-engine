@@ -14,8 +14,13 @@
 // Rules:
 // - The save goes into the slot "autosave" (localStorage "quake_save_autosave"),
 //   which the Save/Load menus (s0-s19) never show or overwrite.
-// - A small record in AUTOSAVE_META_KEY says the slot holds a game worth
-//   offering. It is written with the save and cleared ("consumed") when the
+// - The server's Worker writes that save after the event, so a page that is
+//   closed outright is gone before it lands. The event itself records the
+//   newest save the page already holds of the same game (the periodic
+//   autosave, or one the player made or loaded), and the autosave's own
+//   record replaces that once it has landed.
+// - A small record in AUTOSAVE_META_KEY names the slot that holds a game worth
+//   offering. It is cleared ("consumed") when the
 //   player accepts or declines the offer, starts a new game with `map`, or
 //   comes back to the same page (visible again: the game is still in memory,
 //   so there is nothing to recover). A record older than AUTOSAVE_MAX_AGE_MS
@@ -34,10 +39,14 @@ export { AUTOSAVE_SLOT };
 export const AUTOSAVE_META_KEY = "quake_autosave_meta";
 export const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** A parsed AUTOSAVE_META_KEY record: when it was written and the map */
+/** A parsed AUTOSAVE_META_KEY record */
 interface AutosaveMeta {
+  /** when it was written */
   t: number;
+  /** the map being played */
   map: string;
+  /** the save slot it offers */
+  slot: string;
 }
 
 /** What autosaveOfferDecision decides from (client_port.ts ClientAutosave) */
@@ -60,11 +69,15 @@ export function autosaveUrlBlocksOffer(search: string): boolean {
   return params.has("room") || params.has("map") || params.has("agent");
 }
 
-export function autosaveEncodeMeta(now: number, mapname: string): string {
-  return JSON.stringify({ t: now, map: mapname });
+export function autosaveEncodeMeta(
+  now: number,
+  mapname: string,
+  slot: string = AUTOSAVE_SLOT,
+): string {
+  return JSON.stringify({ t: now, map: mapname, slot });
 }
 
-// Returns { t, map }, or null for a missing, malformed, stale or future record
+// Returns { t, map, slot }, or null for a missing, malformed, stale or future record
 export function autosaveParseMeta(
   text: string | null | undefined,
   now: number,
@@ -84,7 +97,11 @@ export function autosaveParseMeta(
     typeof meta.map !== "string"
   ) return null;
   if (meta.t > now || now - meta.t > AUTOSAVE_MAX_AGE_MS) return null;
-  return { t: meta.t, map: meta.map };
+  // a record from before the slot was named, or none a `load "slot"` can name
+  const slot = meta.slot ?? AUTOSAVE_SLOT;
+  // deno-lint-ignore no-control-regex -- what would end the quoted argument
+  if (typeof slot !== "string" || /["\x00-\x1f]/.test(slot)) return null;
+  return { t: meta.t, map: meta.map, slot };
 }
 
 /**
@@ -109,10 +126,19 @@ export function autosaveReadMeta(): string | null {
   return storageGetSetting(AUTOSAVE_META_KEY);
 }
 
-export function autosaveWriteMeta(now: number, mapname: string): boolean {
+/** The slot the record offers: the autosave slot with no usable record */
+export function autosaveReadSlot(now: number): string {
+  return autosaveParseMeta(autosaveReadMeta(), now)?.slot ?? AUTOSAVE_SLOT;
+}
+
+export function autosaveWriteMeta(
+  now: number,
+  mapname: string,
+  slot: string = AUTOSAVE_SLOT,
+): boolean {
   return storageSetSetting(
     AUTOSAVE_META_KEY,
-    autosaveEncodeMeta(now, mapname),
+    autosaveEncodeMeta(now, mapname, slot),
   );
 }
 
@@ -126,6 +152,6 @@ export const clientAutosave = {
   autosaveConsume,
   autosaveOfferDecision,
   autosaveReadMeta,
-  AUTOSAVE_SLOT,
+  autosaveReadSlot,
   autosaveWriteMeta,
 };

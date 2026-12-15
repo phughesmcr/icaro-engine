@@ -17,7 +17,7 @@
 //
 // Three kinds of violation are counted, as unique (importer, imported) file
 // pairs; static imports, re-exports and string-literal import() count,
-// `import type` does not:
+// `import type` does not, but for the folders in ABOVE_TYPES:
 //   upward  an import from a lower layer to a higher one
 //   target  core, render or game importing a browser-only or Deno-only module
 //   across  render and game importing each other, a file outside src/
@@ -228,6 +228,9 @@ const ABOVE = {
   host: ["server", "client", "ui", "fx"],
 };
 
+/** The folders whose ABOVE row holds for type imports too. */
+const ABOVE_TYPES = new Set(["host"]);
+
 /** A file's folder directly under src/, or null outside it. */
 function srcFolder(path) {
   const match = /^src\/([^/]+)\//.exec(path);
@@ -374,6 +377,28 @@ function readImports(ast) {
       if (a.type === "StringLiteral") {
         out.push({ spec: a.value, kind: "dynamic", names: ["*"] });
       }
+    }
+  });
+  return out;
+}
+
+/**
+ * The type imports of one parsed file: [{ spec, names }]. `import type`,
+ * `export type ... from` and `import("...").T`.
+ */
+function readTypeImports(ast) {
+  const out = [];
+  walkAst(ast.program, (n) => {
+    if (n.type === "TSImportType") {
+      out.push({ spec: (n.argument ?? n.source).value, names: ["*"] });
+    } else if (
+      (n.importKind === "type" || n.exportKind === "type") &&
+      n.source !== null && n.source !== undefined
+    ) {
+      const names = (n.specifiers ?? []).map((s) =>
+        (s.imported ?? s.local)?.name ?? "*"
+      );
+      out.push({ spec: n.source.value, names });
     }
   });
   return out;
@@ -571,7 +596,7 @@ export const DUPLICATE_GLOBALS = [
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["WATERFX_PROCESSOR_NAME"],
     files: [
-      "src/audio/waterfx_worklet.ts",
+      "src/platform/browser/audio/waterfx_worklet.ts",
       "src/platform/browser/audio/web_audio_device.ts",
     ],
   },
@@ -579,7 +604,7 @@ export const DUPLICATE_GLOBALS = [
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["STREAM_PROCESSOR_NAME"],
     files: [
-      "src/audio/stream_worklet.ts",
+      "src/platform/browser/audio/stream_worklet.ts",
       "src/platform/browser/audio/web_audio_stream.ts",
     ],
   },
@@ -686,6 +711,8 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   const files = listFiles(root);
   const known = new Set(files);
   const pairs = new Map();
+  // the type imports an ABOVE_TYPES folder may not make, by the same keys
+  const typePairs = new Map();
   const three = [];
   const quakeNames = [];
   const globals = new Map();
@@ -723,6 +750,14 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       if (imp.kind === "static") e.static = true;
       for (const n of imp.names) if (!e.names.includes(n)) e.names.push(n);
     }
+    if (!ABOVE_TYPES.has(srcFolder(f))) continue;
+    for (const imp of readTypeImports(ast)) {
+      const to = resolveSpec(f, imp.spec);
+      if (to === null || !known.has(to) || subLayerBreak(f, to) === null) {
+        continue;
+      }
+      typePairs.set(`${f}>${to}`, { from: f, to, names: imp.names });
+    }
   }
   const edges = [...pairs.values()];
   const unassigned = files.filter((f) => layerOf(f) === null);
@@ -750,6 +785,16 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     if (isAcross(e.from, e.to, a, b)) {
       violations.push({ kind: "across", ...base });
     }
+  }
+  for (const [k, e] of typePairs) {
+    if (pairs.has(k)) continue; // a value import of it counts already
+    violations.push({
+      kind: "upward",
+      ...e,
+      fromLayer: layerOf(e.from),
+      toLayer: layerOf(e.to),
+      dynamic: false,
+    });
   }
   violations.sort((x, y) => violationKey(x).localeCompare(violationKey(y)));
 

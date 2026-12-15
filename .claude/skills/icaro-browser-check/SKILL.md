@@ -69,10 +69,15 @@ the shots (`tools/dev/out/`) as well as the numbers.
   link starts the game straight away, and a plain URL shows the launcher
   once, whose focused "Play" starts Icaro's base (name `?base=librequake` for
   LibreQuake).
-- URL parameters: `?map=lq_e1m1`, `?renderer=webgpu|webgl`,
-  `?base=librequake|id1|rerelease|icaro`, `?game=rogue|hipnotic|quoth|<dir>`,
-  `?skill=0-3`, `?sw=off` (unregisters the service worker if a stale module is
-  suspected).
+- To step the game or use `goto`, open the page with `?agent=lockstep` or
+  `?agent=realtime` (`?map=lq_e1m1&skill=1&agent=realtime`). The server runs in
+  a Worker, and only `?agent=` links the agent to it: without the link a
+  lockstep step can't wait for the Worker, so it throws. `lockstep` starts
+  frozen between steps; `realtime` runs until `icaro.attach("lockstep")`.
+- URL parameters: `?map=lq_e1m1`, `?agent=lockstep|realtime`,
+  `?renderer=webgpu|webgl`, `?base=librequake|id1|rerelease|icaro`,
+  `?game=rogue|hipnotic|quoth|<dir>`, `?skill=0-3`, `?sw=off` (unregisters the
+  service worker if a stale module is suspected).
 - Drive the game through `window.icaro`, not through deep `/src/...` imports
   (paths move; the agent API doesn't). `icaro.help()` lists it. The useful
   calls:
@@ -81,8 +86,11 @@ the shots (`tools/dev/out/`) as well as the numbers.
   - `icaro.observe()`: status line, `ui=` (game, console, menu), nearby
     entities.
   - `icaro.key("escape")`, `icaro.menu("Single Player")`: menus.
-  - `await icaro.new_game("lq_e1m1", 1)`, `icaro.step(...)`, `icaro.goto(n)`:
-    move the player to what you need to see.
+  - On a page opened with `?agent=lockstep` or `?agent=realtime`:
+    `await icaro.new_game("lq_e1m1", 1)`, `icaro.attach("lockstep")`, then
+    `await icaro.step(...)` and `await icaro.goto(n)` move the player to what
+    you need to see. `goto` works in lockstep only. `icaro.attach("realtime")`
+    runs the game again.
   - `icaro.screen_rgba(84)`: a small RGBA frame, for a numeric check (mean
     brightness, "is it black") without a screenshot.
   - `window.cls`, `window.cl`, `window.renderer` are there for debugging.

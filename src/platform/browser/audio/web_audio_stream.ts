@@ -62,7 +62,7 @@ export function createWebAudioStream(nodes: WebAudioNodes): AudioStreamOut {
     }
 
     // tools/vite/plugins.ts rewrites this URL to the bundled chunk's
-    const url = new URL("../../../audio/stream_worklet.ts", import.meta.url)
+    const url = new URL("./stream_worklet.ts", import.meta.url)
       .href;
     context.audioWorklet.addModule(url).then(() => {
       if (stream !== s) return; // stopped while loading

@@ -475,6 +475,18 @@ Deno.test("sv_autosave: a full storage gives up the autosave for another save", 
   }
 });
 
+Deno.test("a hide autosave is the same moment only in the same game", () => {
+  newGame();
+  assert(hostAutoSaveServer() === "written", "not saved");
+  assert(hostAutoSaveServer() === "same", "one moment saved twice");
+  const time = sv.time;
+  // a loaded save or a restart can reach the time the last one was saved at
+  newGame();
+  sv.time = time;
+  assert(hostAutoSaveServer() === "written", "another game taken for it");
+  localStorage.removeItem(SLOT_KEY);
+});
+
 // --- sv_autoload 1's ask callback (svAutoLoad), with a fake screen ---
 // No realm has both a server and a screen: the server's Worker asks its page
 // (host/ask_load.ts hostSetAskPage), and a room's server loads without asking

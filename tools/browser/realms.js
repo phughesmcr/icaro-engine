@@ -430,7 +430,10 @@ export function autosaveProbeInit({ slotKey, metaKey, probeKey }) {
     const p = globalThis.__perfAutosave;
     if (p !== null) {
       if (key === slotKey && p.slotAt === null) p.slotAt = performance.now();
-      if (key === metaKey && p.metaAt === null) p.metaAt = performance.now();
+      // the event's own record names an older save; the slot's follows the slot
+      if (key === metaKey && (p.metaAt === null || p.slotAt !== null)) {
+        p.metaAt = performance.now();
+      }
     }
     return setItem.call(this, key, value);
   };
@@ -467,16 +470,16 @@ export function autosaveProbeInit({ slotKey, metaKey, probeKey }) {
 
 /**
  * Runs in the page: detaches the agent (an agent-driven page doesn't autosave,
- * src/platform/browser/in_web.ts handlePageHide), removes the slot and its
- * record, and arms autosaveProbeInit's listeners (adding the bubbling ones
+ * src/platform/browser/web_input.ts handlePageHide), removes the record, and
+ * the slot unless keepSlot (closing falls back on a save already stored), and arms autosaveProbeInit's listeners (adding the bubbling ones
  * the first time).
  */
-function armAutosaveProbe({ slotKey, metaKey, probeKey }) {
+function armAutosaveProbe({ slotKey, metaKey, probeKey, keepSlot = false }) {
   globalThis.icaro.detach();
   if (globalThis.__perfAfterListeners !== null) {
     globalThis.__perfAfterListeners();
   }
-  localStorage.removeItem(slotKey);
+  if (keepSlot === false) localStorage.removeItem(slotKey);
   localStorage.removeItem(metaKey);
   localStorage.removeItem(probeKey);
   globalThis.__perfAutosave = {
@@ -538,12 +541,12 @@ export async function hideAutosave(page) {
     let p = null;
     while (Date.now() - start < 5000) {
       p = await page.evaluate(() => ({ ...globalThis.__perfAutosave }));
-      if (p.metaAt !== null) break;
+      if (p.slotAt !== null && p.metaAt >= p.slotAt) break;
       await new Promise((r) => setTimeout(r, 50));
     }
     return {
       hidden: p.hiddenAt !== null,
-      landed: p.slotAt !== null && p.metaAt !== null,
+      landed: p.slotAt !== null && p.metaAt >= p.slotAt,
       ...relative(p),
     };
   } finally {
@@ -555,27 +558,33 @@ export async function hideAutosave(page) {
  * Closes the page with `close` (perf.js's closePage: Playwright's page.close,
  * which runs pagehide and visibilitychange), waits a second, then reads the
  * origin's storage from a new page on the same origin (the web manifest, so no
- * engine starts): whether the slot and the record were written, and the times
- * pagehide's listener saved. `reader` is called with that page and closes it.
+ * engine starts): whether the record was written and the save it names is
+ * stored (`offers`, its slot), and the times pagehide's listener saved. `reader` is called with that page and closes it.
  */
 export async function closeAutosave(page, context, origin, close, reader) {
-  await page.evaluate(armAutosaveProbe, KEYS);
+  await page.evaluate(armAutosaveProbe, { ...KEYS, keepSlot: true });
   await close();
   // a Worker that outlives the page a little could still answer
   await new Promise((r) => setTimeout(r, 1000));
   const view = await context.newPage();
   await view.goto(`${origin}/manifest.webmanifest`);
-  const stored = await view.evaluate(({ slotKey, metaKey, probeKey }) => ({
-    slot: localStorage.getItem(slotKey) !== null,
-    meta: localStorage.getItem(metaKey) !== null,
-    probe: localStorage.getItem(probeKey),
-  }), KEYS);
+  const stored = await view.evaluate(({ metaKey, probeKey }) => {
+    const meta = JSON.parse(localStorage.getItem(metaKey));
+    const slot = meta?.slot ?? null;
+    const held = slot !== null &&
+      localStorage.getItem("quake_save_" + slot) !== null;
+    return {
+      offers: held ? slot : null,
+      probe: localStorage.getItem(probeKey),
+    };
+  }, KEYS);
   await reader(view);
   const p = stored.probe !== null ? JSON.parse(stored.probe) : null;
   return {
     pagehide: p !== null,
     persisted: p?.persisted ?? null,
-    landed: stored.slot && stored.meta,
+    landed: stored.offers !== null,
+    offers: stored.offers,
     ...(p !== null ?
       relative(p) :
       { inEventMs: null, slotMs: null, metaMs: null }),

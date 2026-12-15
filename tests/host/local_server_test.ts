@@ -109,6 +109,7 @@ Deno.test("a link forwards the command being run, each argument quoted", () => {
     spawn() {},
     shutdown() {},
     autosave() {},
+    lastSave: null,
   };
   let ran = 0;
   const command = localServerCommand(() => ran++);
