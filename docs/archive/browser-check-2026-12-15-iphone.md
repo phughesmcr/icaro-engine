@@ -17,11 +17,13 @@ works once the agent API is detached. Five problems were found.
 
 | Measured | WebGPU | WebGL2 |
 | --- | --- | --- |
-| Frame time on `lqdm4`, median / 95th percentile | 17 / 24 ms | 17 / 32 ms |
+| Frame time on `lqdm4`, first run, median / 95th percentile | 17 / 24 ms | 17 / 32 ms |
+| The same, second run | 17 / 17 ms | 17 / 17 ms |
+| Frame time on `lq_e1m1`, median / 95th percentile | 17 / 17 ms | 17 / 17 ms |
 | Input to visible reply on `lq_e1m1`, median / 95th percentile | 34 / 36 ms | 33 / 52 ms |
 | Page loads that lost the GPU | 4 of 33 | 0 of 10 |
 
-- Each frame run is 1,440 frames. `lq_e1m1` has the same 17 ms median on both.
+- Each frame run is 1,440 frames. Why the first two were less even isn't known.
 - Input was measured with the server in its Worker.
 - Five minutes of combat on `lqdm4` with WebGPU stayed at 60 fps to the end.
   The GPU's median was about 9.8 ms a frame.
