@@ -27,7 +27,7 @@ inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
-inWebPort.movevars: client/predict/prediction#movevars
+inWebPort.movevars: client/predict/prediction#clientMovevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
 inWebPort.cl_movespeedkey: client/input#cl_movespeedkey
@@ -876,7 +876,7 @@ inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
-inWebPort.movevars: client/predict/prediction#movevars
+inWebPort.movevars: client/predict/prediction#clientMovevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
 inWebPort.cl_movespeedkey: client/input#cl_movespeedkey
@@ -1146,7 +1146,7 @@ inWebPort.csqcMouse: client/csqc/program#csqcMouseEvent
 inWebPort.csqcSensitivity: inline 6704a76c
 inWebPort.csqcCursor: inline a948e5ef
 inWebPort.scrFovScale: ui/screen/view_size#scrFovScale
-inWebPort.movevars: client/predict/prediction#movevars
+inWebPort.movevars: client/predict/prediction#clientMovevars
 inWebPort.cl_backspeed: client/input#cl_backspeed
 inWebPort.cl_forwardspeed: client/cvars#cl_forwardspeed
 inWebPort.cl_movespeedkey: client/input#cl_movespeedkey
