@@ -17,8 +17,9 @@ import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
 import {
   playerMove,
-  pmNQMove,
-  pmPointContents,
+  pmGetOnLadder,
+  pmGetWaterType,
+  pmPlayerMove,
   pmTestPlayerPosition,
 } from "../../../src/sim/pmove/pmove.ts";
 import {
@@ -1781,23 +1782,27 @@ Deno.test("a brush entity with a water skin is predicted as water, not a floor",
     clGetEntityFrame(1).packetEntities.state(0).skin = 253; // water
     clPredictMove();
     assertEqual(pmove.physents[1].contents, CONTENTS_WATER, "from the byte");
-    assertEqual(
-      pmPointContents(pmove, new Float32Array([0, 0, 0])),
-      CONTENTS_WATER,
-      "inside it",
-    );
+    // a move from inside it, as pmove categorizes its position
+    pmove.origin.fill(0);
+    pmove.velocity.fill(0);
+    pmove.nqphysics = false;
+    pmove.spectator = false;
+    pmove.cmd.msec = 14;
+    pmove.cmd.forwardmove = pmove.cmd.sidemove = pmove.cmd.upmove = 0;
+    pmove.cmd.buttons = 0;
+    playerMove(pmove, movevars);
+    assertEqual(pmGetWaterType(pmove), CONTENTS_WATER, "a move in it swims");
     assert(pmTestPlayerPosition(pmove, new Float32Array(3)), "not solid");
-    const down = pmNQMove(
+    const down = pmPlayerMove(
       pmove,
       new Float32Array([0, 0, 100]),
       new Float32Array([0, 0, -100]),
-      false,
     );
     assertEqual(down.fraction, 1, "moved through");
   });
 });
 
-Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
+Deno.test("a ladder volume with a wall ahead is climbed with jump on pmove's arm", () => {
   withBrush(brushModel(2, 24), pit, () => {
     // the world is a wall below x = -4; the ladder a box around the player
     const wall = brushModel(0, -4);
@@ -1812,7 +1817,7 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
     ladder.contents = CONTENTS_LADDER;
     pmove.numphysent = 2;
 
-    pmove.nqphysics = true;
+    pmove.nqphysics = false;
     pmove.movetype = 3; // MOVETYPE_WALK
     pmove.onground = false;
     pmove.waterlevel = -1;
@@ -1828,7 +1833,7 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
     pmove.cmd.forwardmove = pmove.cmd.sidemove = pmove.cmd.upmove = 0;
     pmove.cmd.buttons = 2; // jump
     playerMove(pmove, movevars);
-    assert(pmove.onladder, "on the ladder");
+    assert(pmGetOnLadder(pmove), "on the ladder");
     assert(pmove.velocity[2] > 0, `climbs: ${pmove.velocity[2]}`);
 
     // facing away there is nothing ahead: no ladder, and gravity returns
@@ -1837,7 +1842,7 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
     pmove.waterlevel = -1;
     pmove.velocity.fill(0);
     playerMove(pmove, movevars);
-    assert(!pmove.onladder, "off the ladder");
+    assert(!pmGetOnLadder(pmove), "off the ladder");
     assert(pmove.velocity[2] < 0, `falls: ${pmove.velocity[2]}`);
   });
 });

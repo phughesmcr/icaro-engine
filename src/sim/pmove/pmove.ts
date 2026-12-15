@@ -27,7 +27,7 @@ import {
   nqWaterMove,
   nqWishVelocity,
 } from "../nq_move.ts";
-import { nqFlyMove, type NqMover, nqWalkMove } from "../nq_phys.ts";
+import { nqFlyMove, type NqMover } from "../nq_phys.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
@@ -345,7 +345,8 @@ export function createPlayerMove(): PlayerMove {
     spectator: false,
 
     // NetQuake-physics mode (see pmNQPlayerMove). When true, PlayerMove
-    // runs one NetQuake server frame for the player instead of QW pmove.
+    // runs one NetQuake server frame for a NOCLIP or FLY player instead of
+    // QW pmove; a WALK player takes QW pmove either way.
     // These fields carry the edict state NQ keeps between frames:
     nqphysics: false,
     movetype: PM_MOVETYPE_WALK,
@@ -354,7 +355,7 @@ export function createPlayerMove(): PlayerMove {
     watertype: CONTENTS_EMPTY,
     onladder: false, // as waterlevel, of which it is part
     entangles: new Float32Array(3), // ent->v.angles from the last svClientThink
-    oldorigin: new Float32Array(3), // ent->v.oldorigin from the last svCheckStuck
+    oldorigin: new Float32Array(3), // unread: svCheckStuck's, which only the NQ walk arm ran
     nqvalid: false, // entangles and oldorigin come from a predicted step
     movedir: new Float32Array(3), // ent->v.movedir, set by QC checkWaterJump
     teleporttime: 0, // seconds left of ent->v.teleport_time (teleport back-move lock)
@@ -2029,17 +2030,18 @@ function spectatorMove() {
 //
 // The Icaro server simulates players with NetQuake physics (player.ts /
 // physics.ts, ported from WinQuake sv_user.c / sv_phys.c) plus the id1
-// QuakeC PlayerPreThink, not with QuakeWorld pmove. When pmove.nqphysics is
-// set, PlayerMove runs this client-side copy of one NetQuake server frame
-// for the player, so prediction agrees with the server:
+// QuakeC PlayerPreThink, for a NOCLIP or FLY player; a WALK player moves by
+// pmove on both sides (the server's pmove step). When pmove.nqphysics is
+// set for one of those, PlayerMove runs this client-side copy of one
+// NetQuake server frame for the player, so prediction agrees with the
+// server:
 //
 // 	svClientThink    friction / acceleration, using last frame's
 // 	                  FL_ONGROUND and waterlevel
 // 	PlayerPreThink    QC WaterMove damping, checkWaterJump, PlayerJump
-// 	svPhysicsClient svCheckVelocity, svCheckWater, svAddGravity,
-// 	                  svCheckStuck, svWalkMove (or fly / noclip)
+// 	svPhysicsClient svCheckVelocity, svCheckWater, then fly or noclip
 //
-// Traces go through pmNQMove, which keeps svMove's results for a trace
+// Traces go through nqTraceMove, which keeps svMove's results for a trace
 // that starts in solid. The QuakeC parts round each operation to float32,
 // as the QC VM does.
 //
@@ -2052,7 +2054,6 @@ const _nqStop = new Float32Array(3);
 const _nqPoint = new Float32Array(3);
 const _nqFlatforward = new Float32Array(3);
 const _nqEnd = new Float32Array(3);
-const _nqStuckOrg = new Float32Array(3);
 
 /**
  * V_CalcRoll (WinQuake view.c), which SV_ClientThink uses to roll the
@@ -2393,44 +2394,9 @@ function pmNQPushEntity(push: Vec3Read): PmTrace {
 }
 
 /**
- * SV_CheckStuck (WinQuake sv_phys.c): a player in solid goes back to
- * ent->v.oldorigin, the last origin this found clear, or else to the first
- * clear spot up to 17 units above and 1 to the side. svTestEntityPosition
- * is pmTestPlayerPosition here.
- */
-function pmNQCheckStuck() {
-  if (testPlayerPosition(pmove.origin)) {
-    vectorCopy(pmove.origin, pmove.oldorigin);
-    return;
-  }
-
-  const org = _nqStuckOrg;
-  vectorCopy(pmove.origin, org);
-  vectorCopy(pmove.oldorigin, pmove.origin);
-  if (testPlayerPosition(pmove.origin)) {
-    return; // Unstuck.
-  }
-
-  for (let z = 0; z < 18; z++) {
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
-        pmove.origin[0] = org[0] + i;
-        pmove.origin[1] = org[1] + j;
-        pmove.origin[2] = org[2] + z;
-        if (testPlayerPosition(pmove.origin)) {
-          return; // Unstuck.
-        }
-      }
-    }
-  }
-
-  vectorCopy(org, pmove.origin); // player is stuck.
-}
-
-/**
- * What SV_FlyMove and SV_WalkMove (nq_phys.ts) do with the predicted player:
- * trace the physents (pmNQMove), ground on a brush physent, and run no touch
- * or impact functions, which the client doesn't have
+ * What SV_FlyMove (nq_phys.ts nqFlyMove) does with the predicted player:
+ * trace the physents (nqTraceMove), ground on a brush physent, and run no
+ * touch or impact functions, which the client doesn't have
  */
 const PM_NQ_MOVER: NqMover<null, PmTrace> = {
   trace(_self, start, end) {
@@ -2464,47 +2430,31 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
     return waterlevel;
   },
   canStep() {
-    // sv_nostep is not known client-side; it defaults to 0
-    return pmove.movetype === PM_MOVETYPE_WALK &&
-      !(pmove.waterjumptime > 0); // FL_WATERJUMP
+    // only nqWalkMove asks, and a WALK player takes pmove's arm
+    return false;
   },
   creaseVelocity() {
     return (movevars.gameplayfix & NQFIX_CREASE_VELOCITY) !== 0;
   },
   land() {
-    // The C sets FL_ONGROUND here only if the *player* is SOLID_BSP,
-    // which a player never is, so a step-up leaves the flag as the
-    // fly moves left it.
+    // only nqWalkMove's step-up calls it, which doesn't run here
   },
 };
 
-/** SV_WalkMove (WinQuake sv_phys.c), nq_phys.ts nqWalkMove */
-function pmNQWalkMove() {
-  nqWalkMove(
-    PM_NQ_MOVER,
-    null,
-    pmove.origin,
-    pmove.velocity,
-    pmove.angles,
-    frametime,
-  );
-}
-
 /**
- * One NetQuake server frame for the player, in server order (Host_ServerFrame:
- * svRunClients, then svPhysics). In: pmove.origin, velocity, angles (v_angle),
- * cmd, onground, waterlevel / watertype (-1 = recompute), entangles,
- * oldorigin, nqvalid, movedir, waterjumptime, oldbuttons, movetype. Out: the
- * same fields.
+ * One NetQuake server frame for a NOCLIP or FLY player, in server order
+ * (Host_ServerFrame: svRunClients, then svPhysics). In: pmove.origin,
+ * velocity, angles (v_angle), cmd, onground, waterlevel / watertype (-1 =
+ * recompute), entangles, nqvalid, movedir, waterjumptime, oldbuttons,
+ * movetype. Out: the same fields.
  *
  * Also in/out: teleporttime (seconds of teleport_time left) and punchangle.
  * They come from svc_playerinfo PF_TELEPORT and svc_clientdata, and tick down
  * here as they do on the server.
  *
- * entangles (ent->v.angles, which vCalcRoll reads) and oldorigin (which
- * svCheckStuck goes back to) are never sent: they are carried from the
- * last predicted step, and until one has run (nqvalid false) this frame's
- * angles and the current origin stand in for them.
+ * entangles (ent->v.angles, which vCalcRoll reads) is never sent: it is
+ * carried from the last predicted step, and until one has run (nqvalid
+ * false) this frame's angles stand in for it.
  *
  * nudgePosition runs first, as in QW pmove: PROTOCOL_ICARO sends origins in
  * eighths, and the rounding can leave a player that the server has clear
@@ -2519,7 +2469,6 @@ function pmNQWalkMove() {
  * 	- PlayerPreThink in noclip: checkWaterJump and PlayerJump read a
  * 	  waterlevel svCheckWater no longer updates there, and the server
  * 	  doesn't send it
- * 	- sv_nostep (a server cvar _movevars doesn't carry; taken as 0)
  * 	- touch / impact functions, triggers
  * 	- dead players: clPredictMove does not predict them
  * 	- a progs.dat whose PlayerPreThink isn't id1's: this models id1's
@@ -2559,10 +2508,6 @@ function pmNQPlayerMove() {
     onladder = pmove.onladder;
   }
 
-  if (pmove.nqvalid !== true) {
-    vectorCopy(pmove.origin, pmove.oldorigin);
-  }
-
   // svRunClients -> svClientThink
   pmNQClientThink();
 
@@ -2593,28 +2538,15 @@ function pmNQPlayerMove() {
 
   checkVelocity();
 
-  if (pmove.movetype === PM_MOVETYPE_FLY) {
-    // SV_FlyMove
-    nqFlyMove(
-      PM_NQ_MOVER,
-      null,
-      pmove.origin,
-      pmove.velocity,
-      frametime,
-      null,
-    );
-  } else {
-    // MOVETYPE_WALK
-    if (
-      !pmNQCheckWater(pmove.entangles[YAW]) && !(pmove.waterjumptime > 0) &&
-      !onladder
-    ) {
-      pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime; // svAddGravity
-    }
-
-    pmNQCheckStuck();
-    pmNQWalkMove();
-  }
+  // MOVETYPE_FLY: SV_FlyMove
+  nqFlyMove(
+    PM_NQ_MOVER,
+    null,
+    pmove.origin,
+    pmove.velocity,
+    frametime,
+    null,
+  );
 
   pmove.waterlevel = waterlevel;
   pmove.onladder = onladder;
@@ -2659,7 +2591,11 @@ function runPlayerMove(): void {
   frametime = pmove.cmd.msec * 0.001;
   pmove.numtouch = 0;
 
-  if (pmove.nqphysics === true && pmove.spectator !== true) {
+  // a WALK player takes pmove's arm, as the server's pmove step runs it
+  if (
+    pmove.nqphysics === true && pmove.spectator !== true &&
+    pmove.movetype !== PM_MOVETYPE_WALK
+  ) {
     pmNQPlayerMove();
     countTeleportLock();
     return;
@@ -2781,35 +2717,6 @@ export function pmPlayerMove(
   pmBind(state, prevVars);
   try {
     return tracePlayerMove(start, end);
-  } finally {
-    pmBind(prevState, prevVars);
-  }
-}
-
-/** NetQuake's trace through state's physents (nqTraceMove) */
-export function pmNQMove(
-  state: PlayerMove,
-  start: Vec3Read,
-  end: Vec3Read,
-  nomonsters: boolean,
-): PmTrace {
-  const prevState = pmove;
-  const prevVars = movevars;
-  pmBind(state, prevVars);
-  try {
-    return nqTraceMove(start, end, nomonsters);
-  } finally {
-    pmBind(prevState, prevVars);
-  }
-}
-
-/** The contents at p over state's physents (pointContents) */
-export function pmPointContents(state: PlayerMove, p: Vec3Read): number {
-  const prevState = pmove;
-  const prevVars = movevars;
-  pmBind(state, prevVars);
-  try {
-    return pointContents(p);
   } finally {
     pmBind(prevState, prevVars);
   }
