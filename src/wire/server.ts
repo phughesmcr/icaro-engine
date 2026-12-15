@@ -9,6 +9,7 @@ import {
   pfSpawnFallback,
 } from "../server/builtins/server_builtins.ts";
 import { svParseEffectKey } from "../server/builtins/particles.ts";
+import { hostExpectSignon } from "../host/commands/connect_commands.ts";
 import { hostServerCmdsInstall } from "../host/commands/deps.ts";
 import {
   svActive,
@@ -33,6 +34,7 @@ import {
   svChangelevelF,
   svMapName,
   svMapSpawn,
+  svReconnect,
   svRestartF,
 } from "../server/commands/level.ts";
 import {
@@ -114,6 +116,7 @@ export function wireServerCalls(): void {
       const host = clientHostState.host;
       return host === null || host.cls.state === ca_dedicated;
     },
+    hostExpectSignon,
   });
   hostServerState.server = {
     init: (game) => svHostInit(serverModule(game)),
@@ -144,6 +147,7 @@ export function wireServerCalls(): void {
     map: svMapSpawn,
     changelevel: svChangelevelF,
     restart: svRestartF,
+    reconnect: svReconnect,
     autoloading: svAutoloading,
     invalidateSave: svInvalidateSave,
     savegame: svSavegameF,

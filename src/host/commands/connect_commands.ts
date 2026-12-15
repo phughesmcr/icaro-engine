@@ -1,13 +1,19 @@
-// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c; Quakespasm-Spiked Quake/host_cmd.c
 // Page. connect and reconnect.
 
 import { conPrintf } from "../../console/print.ts";
 import { cmdArgv } from "../../console/cmd.ts";
 import { clientHostState } from "../client_port.ts";
+import { localServer, localServerForward } from "../local_server.ts";
+import { hostServerCmds } from "./deps.ts";
 import { hostDemoPlayback, scrBeginLoadingPlaque } from "./local_view.ts";
 
-/** @see WinQuake/host_cmd.c Host_Reconnect_f */
-export function hostReconnectF() {
+/**
+ * The signon starts again: the server is about to send a level (sv_main.c
+ * SV_SendReconnect, and `load`).
+ * @see WinQuake/host_cmd.c Host_Reconnect_f
+ */
+export function hostExpectSignon(): void {
   if (hostDemoPlayback()) { // cross-map demo playback fix from Baker (QuakeSpasm/Ironwail)
     return;
   }
@@ -15,6 +21,24 @@ export function hostReconnectF() {
   scrBeginLoadingPlaque();
   const clhost = clientHostState.host;
   if (clhost !== null) clhost.clClearSignons(); // need new connection messages
+}
+
+/**
+ * Deviation: id's, QuakeSpasm's and Ironwail's only wait, so one that was
+ * typed, with no level on its way, hangs at the loading plaque. In a local
+ * game this one also asks the server for the level (svReconnect), which does
+ * nothing for the server's own "reconnect" at a level change. Quakespasm-Spiked
+ * connects again instead, which would end a local game.
+ * @see WinQuake/host_cmd.c Host_Reconnect_f
+ * @see Quakespasm-Spiked Quake/host_cmd.c Host_Reconnect_Con_f
+ */
+export function hostReconnectF(): void {
+  if (hostDemoPlayback()) return;
+
+  hostExpectSignon();
+  if (localServer().active === false) return;
+  if (localServerForward()) return; // web-only: a server in a Worker
+  hostServerCmds.reconnect();
 }
 
 /** @see WinQuake/host_cmd.c Host_Connect_f */

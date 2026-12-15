@@ -77,6 +77,9 @@ in the Worker, off by default (#883), the seams rooms need (#891), rooms in the
 Worker (#896) and the Worker as the default (#898). The host client first lerped
 without prediction; it predicts since #941.
 
+`reconnect` in a local game signs its own client on again to the level that is
+running (`svReconnect`); in the reference engines it hangs or ends the game.
+
 ## Open issues
 
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and

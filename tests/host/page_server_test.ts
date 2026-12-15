@@ -80,6 +80,7 @@ Deno.test("with no local server, every command with a server half still runs", (
     "changelevel",
     "changelevel start",
     "restart",
+    "reconnect",
     "save x",
     "load missing",
     "load good",

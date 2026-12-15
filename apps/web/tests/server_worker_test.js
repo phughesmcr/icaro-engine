@@ -307,6 +307,64 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 });
 
 // runs after the test above, on the host and Worker it started
+Deno.test("reconnect joins the local game again, and a level change signs on once", async () => {
+  // the signon drops, and comes back on the level the server was running
+  const rejoin = async (map) => {
+    const spawns = localServer().spawnCount;
+    const time = cl.mtime[0];
+    cbufAddText("reconnect\n");
+    headlessFrame();
+    assert(cls.signon !== SIGNONS, "still signed on");
+    await headlessWaitSignon(1000);
+    await framesUntil(() => cl.mtime[0] > time, 100, "the time went back");
+    assertEqual(cl.worldmodel.name, "maps/" + map + ".bsp", "the level");
+    assertEqual(localServer().spawnCount, spawns, "the level started again");
+    assert(cl.stats[STAT_HEALTH] > 0, "the player is dead");
+    // and only once
+    for (let i = 0; i < 50; i++) {
+      await frames(1);
+      assertEqual(cls.signon, SIGNONS, "signed on twice");
+    }
+  };
+
+  await headlessMap(GD_BASE_MAPS.hub, 3000);
+  await frames(50);
+  await rejoin(GD_BASE_MAPS.hub);
+  await rejoin(GD_BASE_MAPS.hub);
+
+  // the server's own "reconnect" isn't another one
+  const spawns = localServer().spawnCount;
+  cbufAddText("changelevel " + GD_BASE_MAPS.next + "\n");
+  await framesUntil(
+    () => localServer().spawnCount !== spawns && cls.signon !== SIGNONS,
+    2000,
+    "no level change",
+  );
+  await headlessWaitSignon(3000);
+  for (let i = 0; i < 50; i++) {
+    await frames(1);
+    assertEqual(cls.signon, SIGNONS, "signed on twice");
+  }
+  await rejoin(GD_BASE_MAPS.next);
+
+  // a loaded game's player stays as it was
+  cbufAddText("save sw_rejoin\n");
+  await framesUntil(
+    () => storageListSettingKeys().some((key) => key.includes("sw_rejoin")),
+    500,
+    "not saved",
+  );
+  cbufAddText("load sw_rejoin\n");
+  await framesUntil(() => cls.signon !== SIGNONS, 2000, "no load");
+  await headlessWaitSignon(3000);
+  await frames(50);
+  await rejoin(GD_BASE_MAPS.next);
+
+  cbufAddText("disconnect\n");
+  headlessFrame();
+});
+
+// runs after the test above, on the host and Worker it started
 Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Worker", async () => {
   const worker = headlessServerWorker();
   try {

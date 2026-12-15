@@ -9,9 +9,11 @@ import {
   cmdArgc,
   cmdArgv,
 } from "../../console/cmd.ts";
-import { svSaveSpawnparms } from "../client_drop.ts";
+import { svClientDisconnect, svSaveSpawnparms } from "../client_drop.ts";
+import { svSendServerinfo } from "../signon.ts";
 import { svSpawnServer } from "../spawn.ts";
 import { sv, svs } from "../state.ts";
+import { szClear } from "../../net/sizebuf.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import {
   type CmdExecutionContext,
@@ -192,6 +194,26 @@ export function svRestartF(ctx: CmdExecutionContext, ask: AskLoadLastSave) {
   // spawnParms (the inventory it entered the level with) survive.
   const mapname = sv.name;
   svSpawnServer(mapname);
+}
+
+/**
+ * `reconnect` in a local game: this server's own client leaves and joins
+ * again, on the same connection, with the inventory it entered the level
+ * with. One that isn't in the game yet has a level on its way already: the
+ * server's own "reconnect" at a level change ends here.
+ */
+export function svReconnect(): void {
+  if (!sv.active) return;
+  for (let i = 0; i < svs.maxclients; i++) {
+    const client = svs.clients[i];
+    if (!client.active || !client.spawned) continue;
+    if (client.netconnection?.address !== "LOCAL") continue;
+
+    // hostSpawnF leaves a loaded game's player as it is
+    if (!sv.loadgame) svClientDisconnect(client);
+    szClear(client.message);
+    svSendServerinfo(client);
+  }
 }
 
 // The page halves (docs/design/stage-4-separate-realms.md, PR 4b)

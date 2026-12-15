@@ -68,6 +68,8 @@ export interface HostServerCmds {
   map(name: string): boolean;
   changelevel(demoPlayback: boolean, ask: AskLoadLastSave): void;
   restart(ctx: CmdExecutionContext, ask: AskLoadLastSave): void;
+  /** `reconnect` in a local game: the level again, for its own client */
+  reconnect(): void;
   /** whether `load` is an autoload of the server's */
   autoloading(): boolean;
   /** forgets the last save if it is this one */
@@ -106,6 +108,7 @@ export const hostServerCmds: HostServerCmds = {
   map: missing,
   changelevel: missing,
   restart: missing,
+  reconnect: missing,
   autoloading: missing,
   invalidateSave: missing,
   savegame: missing,

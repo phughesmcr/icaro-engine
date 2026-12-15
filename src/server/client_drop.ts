@@ -8,8 +8,6 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../net/msg_write.ts";
-import { cmdExecuteString } from "../console/cmd.ts";
-import { srcCommand } from "../console/cmd_state.ts";
 import {
   svc_disconnect,
   svc_stufftext,
@@ -61,15 +59,7 @@ export function svDropClient(client: Client, crash: boolean): void {
 
   // Always call ClientDisconnect to clean up the entity
   // (original Quake skipped this on crash, but that leaves bodies solid/killable)
-  if (client.edict != null && client.spawned) {
-    // call the prog function for removing a client
-    // this will set the body to a dead frame, among other things
-    const saveSelf = prGlobalStruct().self;
-    prGlobalStruct().self = prEdictToProg(client.edict);
-    prExecuteProgram(prGlobalStruct().ClientDisconnect);
-    prGlobalStruct().self = saveSelf;
-    svSetEcValid(false); // QuakeC may have changed any entity; rebuilt per client until the frame ends
-  }
+  if (client.spawned) svClientDisconnect(client);
 
   // WinQuake host.c SV_DropClient: Sys_Printf, not the game console. C has it
   // in the !crash block with ClientDisconnect, which the port also runs for a
@@ -115,6 +105,18 @@ export function svDropClient(client: Client, crash: boolean): void {
   }
 }
 
+/** Tells the progs that a player leaves. */
+export function svClientDisconnect(client: Client): void {
+  if (client.edict === null) return;
+  // call the prog function for removing a client
+  // this will set the body to a dead frame, among other things
+  const saveSelf = prGlobalStruct().self;
+  prGlobalStruct().self = prEdictToProg(client.edict);
+  prExecuteProgram(prGlobalStruct().ClientDisconnect);
+  prGlobalStruct().self = saveSelf;
+  svSetEcValid(false); // QuakeC may have changed any entity; rebuilt per client until the frame ends
+}
+
 /**
  * Tell all the clients that the server is changing levels
  * @see WinQuake/sv_main.c SV_SendReconnect
@@ -128,11 +130,9 @@ export function svSendReconnect() {
   netSendToAll(_sendReconnectMsg, 5);
 
   // sv_main.c: run now, not queued, so the local client draws the loading
-  // plaque while still signed on, before hostClearMemory resets signon. It
-  // re-tokenizes, so a caller reads no cmdArgv after svSpawnServer
-  if (svMainDeps.dedicated() === false) {
-    cmdExecuteString("reconnect", srcCommand);
-  }
+  // plaque while still signed on, before hostClearMemory resets signon. C runs
+  // the "reconnect" command, which here may also ask for the level (svReconnect)
+  if (svMainDeps.dedicated() === false) svMainDeps.hostExpectSignon();
 }
 
 /**

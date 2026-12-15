@@ -28,7 +28,7 @@ import {
   hostSpawnInWorker,
   scrEndLoadingPlaque,
 } from "./local_view.ts";
-import { hostReconnectF } from "./connect_commands.ts";
+import { hostExpectSignon } from "./connect_commands.ts";
 import { hostServerCmds } from "./deps.ts";
 
 /** save's page half: a server in a Worker saves, else this thread's does. */
@@ -219,6 +219,6 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
 
   if (hostDedicated() === false) {
     clhost!.clEstablishConnection("local");
-    hostReconnectF();
+    hostExpectSignon();
   }
 }
