@@ -1850,6 +1850,54 @@ Deno.test("#347 moves a bot by Quakespasm-Spiked's mapping: its water jump in te
   });
 });
 
+Deno.test("#347 flies a MOVETYPE_FLY edict with no gravity, and walks the next one", async () => {
+  const { svRunStandardPlayerPhysics, svInputStep } = await import(
+    "../../src/server/qc_overrides.ts"
+  );
+  const { svPmove, svPmoveFill } = await import(
+    "../../src/server/pmove_driver.ts"
+  );
+  const { PM_MOVETYPE_WALK } = await import("../../src/sim/pmove/pmove.ts");
+  await onStartMap("pmove-fly", async (client, _queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    try {
+      svInputStep(50, 0, 0, 0);
+      ent.v.origin[2] += 20;
+      ent.v.flags &= ~m.FL_ONGROUND;
+      const start = Float32Array.from(ent.v.origin);
+      ent.v.movetype = m.MOVETYPE_FLY;
+      ent.v.velocity.set([100, 0, 0]);
+      svRunStandardPlayerPhysics(ent);
+      assertJson(
+        [ent.v.origin[0] - start[0], ent.v.origin[2] - start[2]],
+        [5, 0],
+        "flies 0.05 s at 100, level",
+      );
+      assertJson([...ent.v.velocity], [100, 0, 0], "no gravity");
+
+      // the same move walks: it falls
+      ent.v.movetype = m.MOVETYPE_WALK;
+      ent.v.origin.set(start);
+      svRunStandardPlayerPhysics(ent);
+      assert(ent.v.velocity[2] < 0, "walks: falls " + ent.v.velocity[2]);
+
+      // a pmove step after a fly walks
+      ent.v.movetype = m.MOVETYPE_FLY;
+      svRunStandardPlayerPhysics(ent);
+      svPmoveFill(client, ent, 50, 0, 0);
+      assertJson(
+        [svPmove.movetype, svPmove.nqphysics],
+        [PM_MOVETYPE_WALK, false],
+        "the step's state",
+      );
+    } finally {
+      ent.v.movetype = m.MOVETYPE_WALK;
+      state.restore();
+    }
+  });
+});
+
 Deno.test("#347 moves no MOVETYPE_NONE edict, and runs no touches for one that is not solid", async () => {
   const { svRunStandardPlayerPhysics, svInputStep } = await import(
     "../../src/server/qc_overrides.ts"

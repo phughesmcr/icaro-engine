@@ -25,12 +25,15 @@ import { prExecuteProgram } from "../vm/exec.ts";
 import {
   BUTTON_JUMP,
   playerMove,
+  PM_MOVETYPE_FLY,
+  PM_MOVETYPE_WALK,
   PMF_JUMP_HELD,
   PMF_LADDER,
   pmGetOnLadder,
 } from "../sim/pmove/pmove.ts";
 import {
   MOVETYPE_BOUNCE,
+  MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_TOSS,
   MOVETYPE_WALK,
@@ -235,7 +238,7 @@ function clientOf(ent: Edict): Client | null {
  * input_* globals (svInput's step for any the progs lacks), against the
  * physents around it, written back, then linked and touched if e is solid.
  * WALK walks (as dead for a player with no health), TOSS and BOUNCE move as
- * dead, NOCLIP as QW's spectator; nothing else moves.
+ * dead, FLY flies, NOCLIP as QW's spectator; nothing else moves.
  *
  * A client's player keeps its pmove state as a pmove step does: the water
  * jump is the client's, teleport_time only the back-move lock. Any other
@@ -243,9 +246,10 @@ function clientOf(ent: Edict): Client | null {
  * teleport_time and no lock. Jump held is .pmove_flags (and the ladder),
  * or the client's without the field.
  *
- * Deviations from Quakespasm-Spiked: no fly (its PM_FLY), one hull for any
- * box, .gravity scales gravity as on a pmove step, and a move's solid
- * touches run once each.
+ * Deviations from Quakespasm-Spiked: FLY is NetQuake's fly move (SV_FlyMove
+ * with no gravity, as CSQC's #347 and the server's MOVETYPE_FLY move it),
+ * not its PM_FLY; one hull for any box; .gravity scales gravity as on a
+ * pmove step; and a move's solid touches run once each.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_both_pmove
  */
 export function pfRunstandardplayerphysics(): void {
@@ -260,8 +264,12 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
   // health, and a bot's may be unset
   let dead = client !== null && v.health <= 0;
   let spectator = false;
+  let fly = false;
   switch (v.movetype) {
     case MOVETYPE_WALK:
+      break;
+    case MOVETYPE_FLY:
+      fly = true;
       break;
     case MOVETYPE_TOSS:
     case MOVETYPE_BOUNCE:
@@ -318,12 +326,23 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
   }
   s.dead = dead;
   s.spectator = spectator;
-  s.nqphysics = false;
+  // fly is pmove's NetQuake arm, from a clean NetQuake state as CSQC's #347
+  s.nqphysics = fly;
+  s.movetype = fly ? PM_MOVETYPE_FLY : PM_MOVETYPE_WALK;
+  if (fly) {
+    s.waterlevel = -1; // recomputed from the origin
+    s.onladder = false;
+    s.entangles.fill(0);
+    s.oldorigin.set(v.origin);
+    s.nqvalid = false;
+    s.movedir.fill(0);
+    s.punchangle.fill(0);
+  }
 
   svFillMovevars(svMovevars);
   svMovevars.entgravity = svPlayerGravity(ent);
   svBuildPhysents(s, ent, msec * 0.001, svMovevars.maxvelocity);
-  playerMove(s, svMovevars);
+  playerMove(s, svMovevars); // svPmoveFill sets the step's walk again
   svPmoveWriteBack(client, ent);
   if (flagsField >= 0) {
     let flags = pmoveFlags & ~(PMF_JUMP_HELD | PMF_LADDER);

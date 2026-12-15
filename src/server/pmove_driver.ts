@@ -14,6 +14,7 @@ import {
   playerMaxs,
   playerMins,
   type PlayerMove,
+  PM_MOVETYPE_WALK,
   pmGetOnGround,
   pmGetOnLadder,
   pmGetWaterLevel,
@@ -357,6 +358,7 @@ export function svPmoveFill(
   s.dead = ent.v.health <= 0;
   s.spectator = false;
   s.nqphysics = false;
+  s.movetype = PM_MOVETYPE_WALK;
   svMovevars.entgravity = svPlayerGravity(ent);
 }
 
