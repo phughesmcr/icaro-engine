@@ -315,7 +315,7 @@ are. A Worker boot mounts the paks again for each file; its cost in CI time is
 | Feature | How it keeps working |
 | --- | --- |
 | Save, load | Already: `save` forwards, the Worker posts `storage`; `load` reads on the page and sends the text with `spawn`. |
-| Autosave | Already asynchronous: `pagehide` may not get the answer, so a closed page keeps the last periodic or `hidden` one. Unchanged. |
+| Autosave | Already asynchronous: `pagehide` may not get the answer, so a closed page keeps the last periodic or `hidden` one. Unchanged then; since, the event records that save, so Continue offers it ([server-worker](server-worker.md#save-and-load)). |
 | `map`, `changelevel`, `restart` | Already forwarded; a missing map is fetched through `fetch`/`fetched`. |
 | Pause | `pause` goes as `clc_stringcmd`; the menu pause rides on `tick` as `inGame`, one tick late. |
 | Demos | Client only. `record <name> <map>` starts the map in the Worker and the page records; `server_worker_test.js` records and plays one back. Old protocols are playback only; recording stays ([decision 8](#owner-decisions)). |

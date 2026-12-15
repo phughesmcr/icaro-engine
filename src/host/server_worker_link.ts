@@ -51,6 +51,8 @@ import {
   storageRemoveSetting,
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
+import { AUTOSAVE_SLOT, SAVE_STORAGE_PREFIX } from "../platform/save_names.ts";
+import { saveStore } from "../platform/save_store.ts";
 import {
   SW_READY_TIMEOUT_MS,
   type SWInit,
@@ -226,6 +228,9 @@ function createServerWorker(
   let spawnDone: { id: number; done: (spawned: boolean) => void } | null = null;
   let autosaveId = 0;
   const autosaveDone = new Map<number, (map: string | null) => void>();
+  // the last write of the autosave slot reached the page's storage
+  let autosaveStored = true;
+  let lastSave: string | null = null;
   let viewthingId = 0;
   const viewthingDone = new Map<
     number,
@@ -424,6 +429,10 @@ function createServerWorker(
       }
       const id = ++requestId;
       spawnDone = { id, done };
+      // `load` carries on from its save; `map` starts a game with none
+      lastSave = save !== null ?
+        save.key.slice(SAVE_STORAGE_PREFIX.length) :
+        null;
       post({ t: "spawn", id, text, mapfile, save });
     },
     shutdown(crash) {
@@ -446,6 +455,9 @@ function createServerWorker(
       autosaveDone.set(id, done);
       post({ t: "autosave", id });
     },
+    get lastSave() {
+      return lastSave;
+    },
     viewthing(step, value, numframes, done) {
       if (stopped === true) return;
       const id = ++viewthingId;
@@ -463,6 +475,20 @@ function createServerWorker(
     } finally {
       mirroring = false;
     }
+  };
+
+  /** Stores a save the Worker wrote, and tells it what a full storage did */
+  const storeSave = (name: string, text: string): void => {
+    const { stored, pruned } = saveStore(name, text);
+    if (name === AUTOSAVE_SLOT) autosaveStored = stored;
+    if (stored === false) {
+      conPrintf("ERROR: couldn't save (localStorage full?).\n");
+      const kept = storageGetSetting(SAVE_STORAGE_PREFIX + name);
+      post({ t: "unsaved", name, kept });
+      return;
+    }
+    lastSave = name;
+    if (pruned.length > 0) post({ t: "pruned", names: pruned, by: name });
   };
 
   const onMessage = (message: SWWorkerMessage): void => {
@@ -533,6 +559,11 @@ function createServerWorker(
       case "storage":
         if (message.value === null) {
           storageRemoveSetting(message.key);
+        } else if (message.key.startsWith(SAVE_STORAGE_PREFIX)) {
+          storeSave(
+            message.key.slice(SAVE_STORAGE_PREFIX.length),
+            message.value,
+          );
         } else if (storageSetSetting(message.key, message.value) === false) {
           conPrintf("ERROR: couldn't save (localStorage full?).\n");
         }
@@ -560,7 +591,8 @@ function createServerWorker(
         const done = autosaveDone.get(message.id);
         if (done === undefined) return;
         autosaveDone.delete(message.id);
-        done(message.map);
+        // a save the page couldn't store isn't one to offer
+        done(autosaveStored ? message.map : null);
         return;
       }
       case "failed":

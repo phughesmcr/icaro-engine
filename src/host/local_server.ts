@@ -135,6 +135,11 @@ export interface LocalServerLink {
    */
   autosave(done: (map: string | null) => void): void;
   /**
+   * The slot of the newest save of the game it runs, written or loaded by this
+   * page, or null with none. It outlives a level change.
+   */
+  readonly lastSave: string | null;
+  /**
    * svViewthingFrame there: done(thing) with the viewthing's model and
    * frame, or done(null) with none on the map.
    */

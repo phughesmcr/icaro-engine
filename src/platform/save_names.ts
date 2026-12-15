@@ -17,3 +17,9 @@ export const SAVEGAME_VERSION_KEX = 6;
 
 /** The save slot autosave.ts writes and offers to load */
 export const AUTOSAVE_SLOT = "autosave";
+
+/**
+ * The folder of the periodic autosaves, one per map
+ * @see Ironwail Quake/host.c Host_CheckAutosave
+ */
+export const AUTOSAVE_DIR = "autosave/";

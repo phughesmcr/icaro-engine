@@ -27,7 +27,10 @@ import { STAT_HEALTH } from "../../../src/sim/limits.ts";
 import { hostState } from "../../../src/host/host_state.ts";
 import { storageListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
-import { AUTOSAVE_META_KEY } from "../../../src/platform/browser/autosave.ts";
+import {
+  AUTOSAVE_META_KEY,
+  autosaveParseMeta,
+} from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/server/state.ts";
 import { r_showbboxes } from "../../../src/render/debug_view.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
@@ -226,7 +229,9 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     await framesUntil(
       () => {
         if (frame++ % 20 === 0 && cls.signon === SIGNONS) hostAutoSave();
-        return storageGetSetting(AUTOSAVE_META_KEY) !== null;
+        // the event's own record may name an older save until the slot's comes
+        const record = storageGetSetting(AUTOSAVE_META_KEY);
+        return autosaveParseMeta(record, Date.now())?.slot === "autosave";
       },
       1000,
       "no autosave record",
