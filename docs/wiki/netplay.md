@@ -55,9 +55,27 @@ does. The transports, rooms and lobby have no reference.
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |
 | Joiners that stall their handshake can't lock others out of a browser-hosted room | Icaro | done | #1002; past 8 the oldest is dropped, and a joiner with its channel open has 5 s to say hello |
 | Fake lag and loss, and a headless multi-client harness | Icaro | done | #597, #603 |
+| `reconnect` typed at the console joins the last server again | QSS | done | below |
 
 Spectators are on [client](client.md), the 16-player limit on
 [server](server.md), and reconnecting from a phone on [mobile](mobile.md).
+
+`reconnect` typed outside a local game leaves the server and joins the last one
+again, by the address the player gave (a server, a `?room=` or an `rtc:` room),
+as Quakespasm-Spiked does; id's hangs. The player gets a fresh slot.
+
+- It is the automatic reconnect's connect (`src/client/net/reconnect.ts`
+  `clrReconnect`), with all its retries and the first one at once. During the
+  automatic reconnect it skips the wait.
+- While a connect is in flight it does nothing: a second one could take another
+  slot.
+- It works after a kick, a `disconnect` or a failed connect. The address is kept
+  until the page goes or a local game starts; without one it only says so. Demo
+  playback ignores it.
+- The `reconnect` a remote server sends at a level change only waits for the
+  level, on the same connection: a server can't make the client connect.
+
+In a local game it is on [server](server.md).
 
 ## Open issues
 
