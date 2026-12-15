@@ -989,16 +989,21 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
     lightS: 0,
     lightT: 0,
   };
+  // a texture with no GPU texture behind its handle: nothing to draw with
+  const unloaded = {
+    ...makeSurf(0),
+    texinfo: { texture: { name: "gone", animTotal: 0, glTexture: -1 } },
+  };
   const leaf = {
     contents: -3,
-    firstmarksurface: [dry, wet, wet2, sky, lava],
-    nummarksurfaces: 5,
+    firstmarksurface: [dry, wet, wet2, sky, lava, unloaded],
+    nummarksurfaces: 6,
   };
   const worldmodel = {
     firstmodelsurface: 0,
-    nummodelsurfaces: 6,
-    numsurfaces: 6,
-    surfaces: [dry, wet, wet2, loose, sky, lava],
+    nummodelsurfaces: 7,
+    numsurfaces: 7,
+    surfaces: [dry, wet, wet2, loose, sky, lava, unloaded],
     numleafs: 1,
     leafs: [null, leaf],
   };
