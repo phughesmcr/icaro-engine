@@ -403,6 +403,11 @@ Deno.test("a window that grows after its last resize event fires one more", () =
     window.innerHeight = 304;
     vidCheckPixelRatio();
     assertEqual(events, 1, "presenting");
+
+    // lost: there is nothing to resize until the new one is made
+    vidState.renderer = null;
+    vidCheckPixelRatio();
+    assertEqual(events, 1, "no renderer");
   } finally {
     vidSetTestCanvas(null);
     vidState.renderer = renderer;
