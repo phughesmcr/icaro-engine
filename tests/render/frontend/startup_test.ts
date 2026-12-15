@@ -1,62 +1,71 @@
-// startup.ts: rInit's cvars, player skins and the far clip.
+// The front-end's startup and new map: its cvars, timerefresh and player skins.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
-import { clState } from "../../src/client/client_state.ts";
-import { rState } from "../../src/render/render_state.ts";
+import { assertEqual } from "../../support/assert.ts";
+import { clState } from "../../../src/client/client_state.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/world_surfaces.ts");
-const gl_rmain = await import("../../src/render/scene_passes.ts");
-const { drawCache, drawCachePeek } = await import(
-  "../../src/render/draw_cache.ts"
+await import("../../../src/render/world_surfaces.ts");
+const gl_rmain = await import("../../../src/render/scene_passes.ts");
+const { drawCache, drawCaches } = await import(
+  "../../../src/render/draw_cache.ts"
 );
 const { drawBrush, loadBrushModels } = await import(
-  "../support/brush_draw.ts"
+  "../../support/brush_draw.ts"
 );
 const { instanceKey, instancesFillEntities } = await import(
-  "../../src/render/frontend/instances.ts"
+  "../../../src/render/frontend/instances.ts"
 );
-const { threeScene } = await import("../../src/render/three_scene.ts");
-const { rState } = await import("../../src/render/render_state.ts");
+const { threeScene } = await import("../../../src/render/three_scene.ts");
+const { frontState } = await import("../../../src/render/frontend/state.ts");
 const { rTextureAdd, rTextureDispose } = await import(
-  "../../src/render/texture_handles.ts"
+  "../../../src/render/texture_handles.ts"
 );
 const { mod_sprite } = await import(
-  "../../src/sim/model/types.ts"
+  "../../../src/sim/model/types.ts"
 );
-const gl_rmisc = await import("../../src/render/startup.ts");
-await import("../../src/render/brush_draw.ts");
+const { rCreateBrowserRenderer } = await import(
+  "../../../apps/web/src/render_browser.ts"
+);
+const { renderer } = rCreateBrowserRenderer();
+const { backendScene } = await import("../../../src/render/scene.ts");
+const { timeRefresh } = await import(
+  "../../../src/render/frontend/startup.ts"
+);
+await import("../../../src/render/brush_draw.ts");
 const { cl, clStaticEntities, clVisedicts } = await import(
-  "../../src/client/session.ts"
+  "../../../src/client/session.ts"
 );
 const { SPR_SINGLE } = await import(
-  "../../src/sim/model/types.ts"
+  "../../../src/sim/model/types.ts"
 );
 const { clFrame, clWorld, TR_BindClient, TR_BuildLightmaps, TR_NewMap } =
   await import(
-    "../support/render_bind.ts"
+    "../../support/render_bind.ts"
   );
 TR_BindClient();
-const glquake = await import("../../src/render/definitions.ts");
-const { cmdExecuteString } = await import("../../src/console/cmd.ts");
-const { srcCommand } = await import("../../src/console/cmd_state.ts");
+const glquake = await import("../../../src/render/definitions.ts");
+const { dLightStyleValue } = await import(
+  "../../../src/render/shared/tables.ts"
+);
+const { cmdExecuteString } = await import("../../../src/console/cmd.ts");
+const { srcCommand } = await import("../../../src/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
-  "../../src/console/cvar.ts"
+  "../../../src/console/cvar.ts"
 );
 
 function captureRendererState() {
-  const worldEntity = rState.rWorldEntity;
+  const worldEntity = frontState.rWorldEntity;
   return {
-    frame: rState.rFrameCount,
-    visFrame: rState.rVisFrameCount,
-    viewLeaf: rState.rViewLeaf,
-    oldViewLeaf: rState.rOldViewLeaf,
+    frame: frontState.rFrameCount,
+    visFrame: frontState.rVisFrameCount,
+    viewLeaf: frontState.rViewLeaf,
+    oldViewLeaf: frontState.rOldViewLeaf,
     worldEntity: worldEntity,
     worldEntityDescriptors: worldEntity != null ?
       Object.getOwnPropertyDescriptors(worldEntity) :
       null,
-    mirrorTextureNum: rState.mirrortexturenum,
+    mirrorTextureNum: frontState.mirrortexturenum,
   };
 }
 
@@ -67,18 +76,18 @@ function restoreRendererState(state) {
     }
     Object.defineProperties(state.worldEntity, state.worldEntityDescriptors);
   }
-  rState.rWorldEntity = state.worldEntity;
-  rState.rFrameCount = state.frame;
-  rState.rVisFrameCount = state.visFrame;
-  rState.rViewLeaf = state.viewLeaf;
-  rState.rOldViewLeaf = state.oldViewLeaf;
-  rState.mirrortexturenum = state.mirrorTextureNum;
+  frontState.rWorldEntity = state.worldEntity;
+  frontState.rFrameCount = state.frame;
+  frontState.rVisFrameCount = state.visFrame;
+  frontState.rViewLeaf = state.viewLeaf;
+  frontState.rOldViewLeaf = state.oldViewLeaf;
+  frontState.mirrortexturenum = state.mirrorTextureNum;
 }
 
 Deno.test("map setup runs the canonical renderer reset", () => {
   const rendererState = captureRendererState();
-  const oldLightstyles = glquake.dLightStyleValue.slice();
-  const oldSkyTextureNum = rState.skytexturenum;
+  const oldLightstyles = dLightStyleValue.slice();
+  const oldSkyTextureNum = frontState.skytexturenum;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const efrag = {};
@@ -99,19 +108,23 @@ Deno.test("map setup runs the canonical renderer reset", () => {
   try {
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
-    rState.rFrameCount = 99;
-    rState.rViewLeaf = {};
-    rState.rOldViewLeaf = {};
+    frontState.rFrameCount = 99;
+    frontState.rViewLeaf = {};
+    frontState.rOldViewLeaf = {};
 
-    gl_rmisc.rNewMap(clWorld);
-    const worldEntity = rState.rWorldEntity;
+    renderer.session.newMap(clWorld);
+    const worldEntity = frontState.rWorldEntity;
 
-    assertEqual(rState.rFrameCount, 1, "renderer frame reset");
-    assertEqual(rState.rViewLeaf, null, "view leaf reset");
-    assertEqual(rState.rOldViewLeaf, null, "old view leaf reset");
+    assertEqual(frontState.rFrameCount, 1, "renderer frame reset");
+    assertEqual(frontState.rViewLeaf, null, "view leaf reset");
+    assertEqual(frontState.rOldViewLeaf, null, "old view leaf reset");
     assertEqual(worldmodel.leafs[0].efrags, null, "world efrag reset");
     assertEqual(worldEntity.model, worldmodel, "world entity model");
-    assertEqual(rState.mirrortexturenum, 1, "renderer mirror texture index");
+    assertEqual(
+      frontState.mirrortexturenum,
+      1,
+      "renderer mirror texture index",
+    );
 
     worldEntity.frame = 7;
     const worldKey = instanceKey(worldEntity);
@@ -123,10 +136,10 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       textures: [{ name: "stone" }],
     };
     cl.worldmodel = nextWorldmodel;
-    gl_rmisc.rNewMap(clWorld);
+    renderer.session.newMap(clWorld);
 
     assertEqual(
-      rState.rWorldEntity,
+      frontState.rWorldEntity,
       worldEntity,
       "stable world entity identity",
     );
@@ -137,19 +150,23 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     );
     assertEqual(worldEntity.frame, 0, "reset world entity frame");
     assertEqual(
-      drawCachePeek(worldKey),
+      drawCaches()[worldKey] ?? null,
       null,
       "reset world entity renderer cache",
     );
-    assertEqual(rState.mirrortexturenum, -1, "renderer missing mirror index");
+    assertEqual(
+      frontState.mirrortexturenum,
+      -1,
+      "renderer missing mirror index",
+    );
   } finally {
     restoreRendererState(rendererState);
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    glquake.dLightStyleValue.set(oldLightstyles);
-    rState.skytexturenum = oldSkyTextureNum;
+    dLightStyleValue.set(oldLightstyles);
+    frontState.skytexturenum = oldSkyTextureNum;
   }
 });
 
@@ -238,7 +255,7 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
     for (const [name, count] of detachCounts) {
       assertEqual(count, 1, `${name} detach`);
     }
-    assertEqual(drawCachePeek(key), null, "the record goes");
+    assertEqual(drawCaches()[key] ?? null, null, "the record goes");
     assertEqual(entity.renderKey, 0, "and the key");
     assertEqual(
       drawCache(instanceKey(entity)) !== cache,
@@ -310,7 +327,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     clVisedicts[0] = entity;
     clState.clNumvisedicts = 1;
     const { instances } = threeScene.tables;
-    instancesFillEntities(instances, clFrame, worldmodel, rState);
+    instancesFillEntities(instances, clFrame, worldmodel, frontState);
     gl_rmain.rDrawEntitiesOnList();
     const key = entity.renderKey;
     const mesh = drawCache(key).spriteMesh;
@@ -327,7 +344,11 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
 
     TR_NewMap();
     assertEqual(geometryDisposals, 1, "unreachable sprite geometry disposal");
-    assertEqual(drawCachePeek(key), null, "unreachable sprite owner cache");
+    assertEqual(
+      drawCaches()[key] ?? null,
+      null,
+      "unreachable sprite owner cache",
+    );
   } finally {
     TR_NewMap();
     rTextureDispose(handle);
@@ -345,8 +366,8 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
 
 Deno.test("map teardown invalidates cached brush entity groups", () => {
   const rendererState = captureRendererState();
-  const oldFrame = rState.rFrameCount;
-  const oldBrushPolys = rState.cBrushPolys;
+  const oldFrame = frontState.rFrameCount;
+  const oldBrushPolys = frontState.cBrushPolys;
   const oldModels = cl.modelPrecache.slice();
   const poly = {
     numverts: 3,
@@ -439,8 +460,8 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    rState.rFrameCount = oldFrame;
-    rState.cBrushPolys = oldBrushPolys;
+    frontState.rFrameCount = oldFrame;
+    frontState.cBrushPolys = oldBrushPolys;
   }
 });
 
@@ -451,7 +472,7 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
   try {
     cl.worldmodel = null;
     console.log = (...args) => lines.push(args.join(" "));
-    gl_rmisc.rTimeRefreshF();
+    timeRefresh(backendScene, clFrame, clWorld, null);
   } finally {
     console.log = savedLog;
     cl.worldmodel = savedWorld;
@@ -466,13 +487,13 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
 });
 
 Deno.test("timerefresh draws to the screen after a CSQC view into a target", async () => {
-  const { threeTables } = await import("../../src/render/scene_tables.ts");
-  const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
-  const { vidState } = await import("../../src/platform/vid_state.ts");
-  const { d2dFlushList, d2dList } = await import("../../src/ui/draw2d.ts");
+  const { threeTables } = await import("../../../src/render/scene_tables.ts");
+  const { rRefdef } = await import("../../../src/render/frontend/refdef.ts");
+  const { vidState } = await import("../../../src/platform/vid_state.ts");
+  const { d2dFlushList, d2dList } = await import("../../../src/ui/draw2d.ts");
   const view = threeTables.view;
   const savedWorld = cl.worldmodel;
-  const savedEntity = rState.rWorldEntity;
+  const savedEntity = frontState.rWorldEntity;
   const savedLog = console.log;
   const savedYaw = rRefdef.viewangles[1];
   const savedRenderer = vidState.renderer;
@@ -492,10 +513,10 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
     view.viewtarget = 3;
     clFrame.viewtarget = null;
     cl.worldmodel = {} as typeof cl.worldmodel;
-    // rInit's, before a map: each view is refused at once
-    rState.rWorldEntity = { model: null } as typeof rState.rWorldEntity;
+    // frontInit's, before a map: each view is refused at once
+    frontState.rWorldEntity = { model: null } as typeof frontState.rWorldEntity;
     console.log = () => {};
-    gl_rmisc.rTimeRefreshF();
+    timeRefresh(backendScene, clFrame, clWorld, null);
     assertEqual(view.viewtarget, -1, "the record says the screen");
     assertEqual(view.viewsdrawn, 0, "each is the first of its frame");
     // each of the 128 draws turns the view: the record has the last turn
@@ -503,7 +524,7 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
   } finally {
     console.log = savedLog;
     cl.worldmodel = savedWorld;
-    rState.rWorldEntity = savedEntity;
+    frontState.rWorldEntity = savedEntity;
     view.viewtarget = -1;
     view.viewsdrawn = 0;
     clFrame.viewsdrawn = savedDrawn;
@@ -514,7 +535,7 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
 });
 
 Deno.test("gl_doubleeyes keeps the original console spelling", () => {
-  gl_rmisc.rInit();
+  renderer.init();
   const oldString = glquake.gl_doubleeyes.string;
 
   try {

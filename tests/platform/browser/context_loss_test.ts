@@ -1,7 +1,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { rState } from "../../../src/render/render_state.ts";
+import { frontState } from "../../../src/render/frontend/state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
@@ -112,7 +112,7 @@ function makeSurface() {
 
 Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   const warn = console.warn;
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -187,7 +187,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     TR_BuildLightmaps();
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 

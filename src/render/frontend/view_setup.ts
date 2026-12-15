@@ -53,7 +53,7 @@ export function viewRefused(
   world: RenderWorld | null,
 ): boolean {
   if (r_norefresh.value) return true;
-  // rWorldEntity is not null: rInit creates it before any view
+  // rWorldEntity is not null: frontInit creates it before any view
   return !state.rWorldEntity!.model || (world !== null && !world.worldmodel);
 }
 

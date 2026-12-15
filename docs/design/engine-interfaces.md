@@ -216,7 +216,7 @@ import type {
   Texture,
 } from "../model/mod_types.ts";
 
-/** What a map hands the renderer at signon (rNewMap, rWarmupStart). */
+/** What a map hands the renderer at signon (newMap, Scene.warmup). */
 export interface RenderWorld {
   readonly worldmodel: Model | null; // accessor: cl.worldmodel
   readonly modelPrecache: readonly (Model | null)[]; // accessor
@@ -303,7 +303,7 @@ export interface ModelUploader {
 
 /** Map-lifetime and on-demand calls. */
 export interface RenderSession {
-  /** clParseServerInfo, after the models are precached (rNewMap). */
+  /** clParseServerInfo, after the models are precached (frontend/new_map.ts newMap). */
   newMap(world: RenderWorld): void;
   /** Leaving a map or hostClearMemory (dFlushCaches). */
   clearMemory(): void;
@@ -324,7 +324,7 @@ export interface RenderSession {
 
 Notes:
 
-- **`newMap(world)`** replaces the `cl` argument of `rNewMap` and the renderer's
+- **`newMap(world)`** replaces the `cl` argument `R_NewMap` had and the renderer's
   reads of
   `cl.worldmodel` and `cl.modelPrecache`. The world object is the client's,
   allocated once and bound at registration with the frame, as `r_scene.cl` is
@@ -334,10 +334,8 @@ Notes:
   `modelPrecache` are getters over `cl`
   (`get worldmodel() { return cl.worldmodel; }`). Together, binding at
   registration and the getters keep code that assigns `cl.worldmodel` without
-  calling `rNewMap` working: three benches do exactly
-  that, and their checksums must not change. If 2D binds the world only in
-  `newMap`, or copies its fields, those benches must call `session.newMap` after
-  assigning.
+  calling `newMap` working: `world_bench.js` and `build_bench.js` do exactly
+  that, and the latter's checksums must not change.
 - **The model uploader stays a hook object**, typed. Model loading (`load.ts`,
   `alias.ts`, `brush.ts`) is core and runs on the server too; it calls
   the uploader when one is registered and loads CPU-only otherwise, as

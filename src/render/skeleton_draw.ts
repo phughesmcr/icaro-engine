@@ -150,7 +150,7 @@ export function glDrawSkelFrame(
 // such entity drawn in a frame, reused by the next frame's. Not a model's, so
 // they are not freed with one, and the most a frame drew is all there are.
 const dynamicTextures: THREE.DataTexture[] = [];
-let dynamicFrame = -1;
+let dynamicPass = -1;
 let dynamicUsed = 0;
 
 /**
@@ -159,8 +159,8 @@ let dynamicUsed = 0;
  * handed out in this frame.
  */
 export function glSkelDynamicTexture(bones: Float32Array): THREE.DataTexture {
-  if (dynamicFrame !== rState.rFrameCount) {
-    dynamicFrame = rState.rFrameCount;
+  if (dynamicPass !== rState.viewPasses) {
+    dynamicPass = rState.viewPasses;
     dynamicUsed = 0;
   }
 

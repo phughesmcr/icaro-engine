@@ -9,7 +9,6 @@ await import("../../src/render/world_surfaces.ts");
 const screenwarp = await import("../../src/render/screen_warp.ts");
 const postprocess = await import("../../src/render/post_process.ts");
 const { r_waterwarp } = await import("../../src/render/shared/cvars.ts");
-const { rBound } = await import("../../src/render/bound.ts");
 const { rGammaBeginView } = await import("../../src/render/gamma.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { gl_polyblend } = await import("../../src/render/definitions.ts");
@@ -47,7 +46,6 @@ function warpFrame(overrides, run) {
     clear: () => {},
   };
   const oldRenderer = vidState.renderer;
-  const oldFrame = rBound.rFrame;
   const oldWarp = r_waterwarp.value;
   const view = threeTables.view;
   const oldView = [
@@ -60,7 +58,7 @@ function warpFrame(overrides, run) {
     vidState.renderer = fake;
     r_waterwarp.value = 1;
     view.inLiquid = true;
-    rBound.rFrame = {
+    const frame = {
       v_gamma: 1,
       v_contrast: 1,
       vBlend: [0, 0, 0, 0],
@@ -68,10 +66,10 @@ function warpFrame(overrides, run) {
       ...overrides,
     };
     // the view record, as renderView fills it from the frame
-    view.gamma = rBound.rFrame.v_gamma;
-    view.contrast = rBound.rFrame.v_contrast;
-    view.forceunderwater = rBound.rFrame.forceunderwater;
-    view.vBlend.set(rBound.rFrame.vBlend);
+    view.gamma = frame.v_gamma;
+    view.contrast = frame.v_contrast;
+    view.forceunderwater = frame.forceunderwater;
+    view.vBlend.set(frame.vBlend);
     rGammaBeginView(view);
     postprocess.rPostprocessBeginView(fake, true, 64, 32);
     postprocess.rPostprocessEndView(fake);
@@ -83,7 +81,6 @@ function warpFrame(overrides, run) {
   } finally {
     postprocess.rPostprocessBeginView(fake, false, 0, 0);
     vidState.renderer = oldRenderer;
-    rBound.rFrame = oldFrame;
     r_waterwarp.value = oldWarp;
     [view.gamma, view.contrast, view.forceunderwater, view.inLiquid] = oldView;
   }

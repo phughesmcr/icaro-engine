@@ -42,6 +42,7 @@ function fakeResources(): {
     disposeTexture: (...args) => void calls.push(["disposeTexture", ...args]),
     setSkyLayers: (...args) => void calls.push(["setSkyLayers", ...args]),
     setSkyBox: () => {},
+    textureModeChanged: () => {},
     createAliasMesh: () => -1,
     disposeMesh: () => {},
     loadWorld: () => {},

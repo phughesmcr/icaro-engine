@@ -22,7 +22,7 @@ const { threeTables } = await import("../../src/render/scene_tables.ts");
 await import("../../src/render/water.ts");
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
-const { r_wateralpha } = await import("../../src/render/definitions.ts");
+const { r_wateralpha } = await import("../../src/render/frontend/refdef.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");

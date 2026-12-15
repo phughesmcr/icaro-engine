@@ -1,7 +1,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
-import { rState } from "../../src/render/render_state.ts";
+import { frontState } from "../../src/render/frontend/state.ts";
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
@@ -12,7 +12,8 @@ const gl_mirrorchain = await import("../../src/render/mirror_chain.ts");
 const { isMirrorTexture } = await import(
   "../../src/render/frontend/world_materials.ts"
 );
-const glquake = await import("../../src/render/definitions.ts");
+const { gl_texsort } = await import("../../src/render/frontend/refdef.ts");
+const { r_mirroralpha } = await import("../../src/render/shared/cvars.ts");
 const gl_rmirror = await import("../../src/render/mirror.ts");
 const { rSceneSizeWorld, threeTables } = await import(
   "../../src/render/scene_tables.ts"
@@ -304,19 +305,19 @@ function mirrorWorld() {
 /** Runs worldFill on mirrorWorld from x = 64, its mirror's items made. */
 function withWorld(alpha, texsort, fn) {
   const oldTables = threeTables.world;
-  const oldState = { ...rState };
-  const oldAlpha = glquake.r_mirroralpha.value;
-  const oldTexsort = glquake.gl_texsort.value;
+  const oldState = { ...frontState };
+  const oldAlpha = r_mirroralpha.value;
+  const oldTexsort = gl_texsort.value;
   const oldOrigin = Float32Array.from(threeTables.view.origin);
   const oldDrawworld = threeTables.view.drawworld;
 
   const worldmodel = mirrorWorld();
   rSceneSizeWorld(worldmodel.numsurfaces);
-  rState.rWorldEntity = { model: null, frame: 0 };
-  rState.mirrortexturenum = 1;
-  rState.cBrushPolys = 0;
-  rState.rViewLeaf = null; // marks every leaf
-  rState.rOldViewLeaf = {};
+  frontState.rWorldEntity = { model: null, frame: 0 };
+  frontState.mirrortexturenum = 1;
+  frontState.cBrushPolys = 0;
+  frontState.rViewLeaf = null; // marks every leaf
+  frontState.rOldViewLeaf = {};
   threeTables.view.mirrorPlane.fill(0);
   threeTables.view.origin.set([64, 0, 0]);
   threeTables.view.drawworld = true;
@@ -325,8 +326,8 @@ function withWorld(alpha, texsort, fn) {
     plane.dist = -1000;
     plane.signbits = 0;
   }
-  glquake.r_mirroralpha.value = alpha;
-  glquake.gl_texsort.value = texsort;
+  r_mirroralpha.value = alpha;
+  gl_texsort.value = texsort;
   for (const i of [0, 1, 3]) {
     gl_mirrorchain.worldMirrors.set(i, {
       geom: { dispose() {} },
@@ -335,17 +336,17 @@ function withWorld(alpha, texsort, fn) {
   }
 
   try {
-    worldFill({ tables: threeTables }, rState, clFrame, { worldmodel });
+    worldFill({ tables: threeTables }, frontState, clFrame, { worldmodel });
     fn(threeTables.world);
   } finally {
     gl_mirrorchain.rClearMirrors();
     threeTables.world = oldTables;
-    Object.assign(rState, oldState);
+    Object.assign(frontState, oldState);
     threeTables.view.mirrorPlane.fill(0);
     threeTables.view.origin.set(oldOrigin);
     threeTables.view.drawworld = oldDrawworld;
-    glquake.r_mirroralpha.value = oldAlpha;
-    glquake.gl_texsort.value = oldTexsort;
+    r_mirroralpha.value = oldAlpha;
+    gl_texsort.value = oldTexsort;
   }
 }
 
@@ -364,7 +365,7 @@ for (
         "no mirror plane",
       );
       assertEqual(gl_mirrorchain.rMirrorItems(mirror).length, 0, "no items");
-      assertEqual(rState.cBrushPolys, 4, "drawn as ordinary surfaces");
+      assertEqual(frontState.cBrushPolys, 4, "drawn as ordinary surfaces");
     });
   });
 }
@@ -386,7 +387,7 @@ Deno.test("r_mirroralpha below 1 lists the mirror's surfaces on its plane", () =
       "0,3",
       "their batch instances",
     );
-    assertEqual(rState.cBrushPolys, 1, "the wall alone is drawn as before");
+    assertEqual(frontState.cBrushPolys, 1, "the wall alone is drawn as before");
   });
 });
 

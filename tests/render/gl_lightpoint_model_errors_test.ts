@@ -14,7 +14,7 @@ const model_mod = await import("../../src/sim/model/load.ts");
 const gl_rlight_fe = await import(
   "../../src/render/frontend/dynamic_light.ts"
 );
-const glquake = await import("../../src/render/definitions.ts");
+const { dLightStyleValue } = await import("../../src/render/shared/tables.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
@@ -216,14 +216,14 @@ function worldOf(nodes) {
 
 function withWorld(worldmodel, fn) {
   const oldWorld = cl.worldmodel;
-  const oldStyle = glquake.dLightStyleValue[0];
+  const oldStyle = dLightStyleValue[0];
   try {
     cl.worldmodel = worldmodel;
-    glquake.dLightStyleValue[0] = 256;
+    dLightStyleValue[0] = 256;
     fn();
   } finally {
     cl.worldmodel = oldWorld;
-    glquake.dLightStyleValue[0] = oldStyle;
+    dLightStyleValue[0] = oldStyle;
   }
 }
 

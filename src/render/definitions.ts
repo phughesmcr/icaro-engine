@@ -16,44 +16,6 @@ import type { CvarDesc } from "../platform/vid_state.ts";
 import type { BrushSkyFace } from "./brush_meshes.ts";
 import type { Node } from "three/webgpu";
 import { gl_max_size } from "./shared/cvars.ts";
-export {
-  gl_flashblend,
-  mod_lightgrid,
-  r_dynamic,
-  r_novis,
-} from "./frontend/refdef.ts";
-// Both halves of the renderer read these
-export { dLightStyleValue } from "./shared/tables.ts";
-export {
-  gl_fullbrights,
-  gl_max_size,
-  gl_overbright,
-  gl_overbright_models,
-  r_fullbright,
-  r_pos,
-} from "./shared/cvars.ts";
-
-// The front-end reads these (render/frontend/instances.ts); they live in
-// refdef.ts, which is core
-export {
-  r_drawentities,
-  r_drawviewmodel,
-  r_shadows,
-} from "./frontend/refdef.ts";
-// and these the player skins (render/frontend/player_skin.ts)
-export { gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
-// and this the world's polygons (render/frontend/world_desc.ts)
-export { gl_keeptjunctions } from "./frontend/refdef.ts";
-// and these a view's head (render/frontend/view_setup.ts)
-export { r_norefresh } from "./frontend/refdef.ts";
-// and these the world's lists (render/frontend/world_fill.ts)
-export { gl_texsort, r_litwater, r_mirroralpha } from "./frontend/refdef.ts";
-// and this the view record (render/frontend/view_record.ts)
-export { r_drawworld } from "./frontend/refdef.ts";
-// and this the liquids' opacity (render/frontend/liquid_alpha.ts)
-export { r_wateralpha } from "./frontend/refdef.ts";
-// and this the water polygons (render/frontend/warp.ts)
-export { gl_subdivide_size } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //

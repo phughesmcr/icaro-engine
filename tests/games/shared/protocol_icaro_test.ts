@@ -144,9 +144,7 @@ const { LERP_FINISH } = await import("../../../src/sim/limits.ts");
 const { fogGetState, fogUpdate } = await import(
   "../../../src/render/frontend/fog.ts"
 );
-const { skyGetSkyBox, skyLoadSkyBox } = await import(
-  "../../../src/render/frontend/sky.ts"
-);
+const { clState } = await import("../../../src/client/client_state.ts");
 const { vInit } = await import("../../../src/client/view/view.ts");
 const { CSHIFT_BONUS } = await import("../../../src/client/session.ts");
 const { cvarFindVar } = await import("../../../src/console/cvar.ts");
@@ -947,13 +945,18 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
   }
 });
 
-Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () => {
+Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", () => {
   if (cvarFindVar("gl_cshiftpercent_damage") === null) {
     vInit(); // registers "bf"
   }
   const bonus = cl.cshifts[CSHIFT_BONUS];
   const savedPercent = bonus.percent;
+  const savedRenderer = clState.clRenderer;
+  const boxes = [];
   try {
+    clState.clRenderer = {
+      session: { loadSkyBox: (name) => boxes.push(name) },
+    };
     bonus.percent = 0;
     clientParse(PROTOCOL_FITZQUAKE, (m) => {
       msgIo.msgWriteByte(m, svc_fog);
@@ -964,7 +967,7 @@ Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () =>
       msgIo.msgWriteShort(m, 250); // time, hundredths
       msgIo.msgWriteByte(m, svc_bf);
       msgIo.msgWriteByte(m, svc_skybox);
-      msgIo.msgWriteString(m, "");
+      msgIo.msgWriteString(m, "night");
     }, () => {
       const fog = fogGetState();
       assertEqual(fog.density, 51 / 255, "fog density");
@@ -973,12 +976,12 @@ Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () =>
       assertEqual(fog.blue, 102 / 255, "fog blue");
       assertEqual(fog.fadeTime, 2.5, "fog time");
       assertEqual(bonus.percent, 50, "bf");
-      assertEqual(skyGetSkyBox(), null, "skybox off");
+      assertEqual(boxes.join(), "night", "skybox");
     });
   } finally {
     bonus.percent = savedPercent;
     fogUpdate(0, 0.3, 0.3, 0.3, 0);
-    await skyLoadSkyBox("");
+    clState.clRenderer = savedRenderer;
   }
 });
 

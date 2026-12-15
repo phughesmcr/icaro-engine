@@ -3,6 +3,7 @@
 import { assertEqual, assertNear } from "../support/assert.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { rState } from "../../src/render/render_state.ts";
+import { frontState } from "../../src/render/frontend/state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
@@ -42,7 +43,7 @@ function surfaceGeometry(surf) {
   return gl_world_meshes.rWorldSurfaceGeometry(worldDescBuild(model), 0);
 }
 
-const glquake = await import("../../src/render/definitions.ts");
+const { r_wateralpha } = await import("../../src/render/frontend/refdef.ts");
 const { cl } = await import("../../src/client/session.ts");
 const gl_materials = await import("../../src/render/materials.ts");
 const THREE = await import("three");
@@ -190,7 +191,7 @@ Deno.test("cached world materials advance animated textures", () => {
 });
 
 Deno.test("rebuilding lightmaps disposes old Three textures", () => {
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const textures = gl_lightmap.lightmapTextures;
   let firstDisposals = 0;
   let secondDisposals = 0;
@@ -226,7 +227,7 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
     assertEqual(secondDisposals, 1, "idempotent second texture disposal");
   } finally {
     textures.length = 0;
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
@@ -384,9 +385,9 @@ function makeBlockSizedSurface() {
 // when gl_texsort is 0 (R_BlendLightmaps returns early then), so dynamic lights
 // still show on the world.
 Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
-  const { gl_texsort } = await import("../../src/render/definitions.ts");
+  const { gl_texsort } = await import("../../src/render/frontend/refdef.ts");
   const oldTexsort = gl_texsort.value;
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -415,8 +416,12 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     assertEqual(tex.version, version, "nothing to upload yet");
 
     // a dynamic light is on the surface this frame
-    surf.dlightframe = rState.rFrameCount;
-    gl_lightmap_fe.rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
+    surf.dlightframe = frontState.rFrameCount;
+    gl_lightmap_fe.rUpdateSurfaceLightmap(
+      surf,
+      clFrame,
+      frontState.rFrameCount,
+    );
     TR_BlendLightmaps();
     assertEqual(tex.version > version, true, "changed block uploaded");
     assertEqual(tex.image.data[0], 0, "changed rows written");
@@ -432,14 +437,14 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     TR_BuildLightmaps();
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
 // A dynamic light uploads the dlight plane alone, and a stain its block's style
 // planes, not the dlight plane: the planes the front-end marked in Scene.tables.lightmaps.
 Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style planes", () => {
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -469,14 +474,22 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     let styleVersion = style.version;
     let dlightVersion = dlight.version;
 
-    surf.dlightframe = rState.rFrameCount;
-    gl_lightmap_fe.rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
+    surf.dlightframe = frontState.rFrameCount;
+    gl_lightmap_fe.rUpdateSurfaceLightmap(
+      surf,
+      clFrame,
+      frontState.rFrameCount,
+    );
     TR_BlendLightmaps();
     assertEqual(dlight.version > dlightVersion, true, "dlight plane uploaded");
     assertEqual(style.version, styleVersion, "style plane left alone");
 
-    rState.rFrameCount++; // the light has gone
-    gl_lightmap_fe.rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
+    frontState.rFrameCount++; // the light has gone
+    gl_lightmap_fe.rUpdateSurfaceLightmap(
+      surf,
+      clFrame,
+      frontState.rFrameCount,
+    );
     TR_BlendLightmaps();
     dlightVersion = dlight.version;
     styleVersion = style.version;
@@ -495,12 +508,12 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     TR_BuildLightmaps();
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
 Deno.test("loadWorld's page textures share the front-end's planes, which it marks after the load", () => {
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -547,12 +560,12 @@ Deno.test("loadWorld's page textures share the front-end's planes, which it mark
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     TR_BuildLightmaps();
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
 Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -620,13 +633,13 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     TR_BuildLightmaps();
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
 Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", async () => {
   const { r_fullbright } = await import("../../src/render/shared/cvars.ts");
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -701,7 +714,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     TR_BuildLightmaps();
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
@@ -816,12 +829,12 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   await import("../../src/host/startup.ts");
   const { _hostFilterTime } = await import("../../src/host/frame.ts");
   const oldWorldmodel = cl.worldmodel;
-  const oldWorldentity = rState.rWorldEntity;
+  const oldWorldentity = frontState.rWorldEntity;
   const oldValue = gl_materials.glGetWaterWarpTime();
   const { realtime } = hostTiming;
 
   try {
-    rState.rWorldEntity = { model: null, frame: 0 }; // rInit's Entity
+    frontState.rWorldEntity = { model: null, frame: 0 }; // frontInit's Entity
 
     _hostFilterTime(7.25); // realtime += 7.25
     const expected = gl_surf_anim.rWaterWarpTime(hostTiming.realtime);
@@ -853,7 +866,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
     gl_materials.glSetWaterWarpTime(oldValue);
     hostTiming.realtime = realtime;
     cl.worldmodel = oldWorldmodel;
-    rState.rWorldEntity = oldWorldentity;
+    frontState.rWorldEntity = oldWorldentity;
   }
 });
 
@@ -896,10 +909,10 @@ Deno.test("the world's fill walks from the view record's origin", async () => {
   );
   const view = gl_scene_tables.threeTables.view;
   const oldWorldmodel = cl.worldmodel;
-  const oldWorldentity = rState.rWorldEntity;
+  const oldWorldentity = frontState.rWorldEntity;
   const oldOrigin = Float32Array.from(view.origin);
   try {
-    rState.rWorldEntity = { model: null, frame: 0 }; // rInit's Entity
+    frontState.rWorldEntity = { model: null, frame: 0 }; // frontInit's Entity
     cl.worldmodel = {
       nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
       numleafs: 0,
@@ -914,7 +927,7 @@ Deno.test("the world's fill walks from the view record's origin", async () => {
     view.origin.set([96, -48, 24]);
     worldFill(
       { tables: gl_scene_tables.threeTables },
-      rState,
+      frontState,
       clFrame,
       clWorld,
     );
@@ -922,7 +935,7 @@ Deno.test("the world's fill walks from the view record's origin", async () => {
   } finally {
     view.origin.set(oldOrigin);
     cl.worldmodel = oldWorldmodel;
-    rState.rWorldEntity = oldWorldentity;
+    frontState.rWorldEntity = oldWorldentity;
   }
 });
 
@@ -1150,7 +1163,7 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
   const gl_sky_chain = await import("../../src/render/sky_chain.ts");
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const { _skySurfaces } = await import("../../src/render/surface_state.ts");
   const layer = () => ({
     geometry: gl_sky_chain.rSkyGeometry(
@@ -1192,7 +1205,7 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
     TR_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
@@ -1368,9 +1381,9 @@ Deno.test("a world liquid's geometry from the WorldDesc is its warp polygons'", 
 Deno.test("world liquids draw as batches whose material follows the alpha cvars", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const oldWaterAlpha = glquake.r_wateralpha.value;
+  const oldWaterAlpha = r_wateralpha.value;
   const oldLavaAlpha = mod_types.r_lavaalpha.value;
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const { worldmodel, surfaces, leaf } = waterBatchWorld(
     4,
     (i) =>
@@ -1397,7 +1410,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     assertEqual(water.parent.name, "quake_water", "not in the hashed group");
     assertEqual(water.sortObjects, false, "no sort");
 
-    glquake.r_wateralpha.value = 0.5;
+    r_wateralpha.value = 0.5;
     mod_types.r_lavaalpha.value = 0.25;
     fillMaterials();
     gl_water.rUpdateWaterBatches();
@@ -1407,16 +1420,16 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     assertEqual(lava.material.opacity, 0.25, "r_lavaalpha 0.25");
     const translucent = water.material;
 
-    glquake.r_wateralpha.value = 1;
+    r_wateralpha.value = 1;
     fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material.transparent, false, "r_wateralpha 1");
     assertEqual(water.sortObjects, false, "opaque batch skips the sort");
-    glquake.r_wateralpha.value = 0.5;
+    r_wateralpha.value = 0.5;
     fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material, translucent, "the cached material is reused");
-    glquake.r_wateralpha.value = 0.625;
+    r_wateralpha.value = 0.625;
     fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material, translucent, "for another alpha too");
@@ -1435,9 +1448,9 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     TR_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
-    glquake.r_wateralpha.value = oldWaterAlpha;
+    r_wateralpha.value = oldWaterAlpha;
     mod_types.r_lavaalpha.value = oldLavaAlpha;
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });
 
@@ -1758,15 +1771,16 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
     numsurfaces: 1,
   };
   const visible = new Uint8Array(1);
-  const mark = () => worldMarkLeaves(world, rState, rOrigin, false, visible);
+  const mark = () =>
+    worldMarkLeaves(world, frontState, rOrigin, false, visible);
 
-  const oldLeaf = rState.rViewLeaf;
-  const oldOld = rState.rOldViewLeaf;
+  const oldLeaf = frontState.rViewLeaf;
+  const oldOld = frontState.rOldViewLeaf;
   const oldOrigin = Array.from(rOrigin);
-  const marked = (leaf) => leaf.visframe === rState.rVisFrameCount;
+  const marked = (leaf) => leaf.visframe === frontState.rVisFrameCount;
   try {
-    rState.rViewLeaf = water;
-    rState.rOldViewLeaf = null;
+    frontState.rViewLeaf = water;
+    frontState.rOldViewLeaf = null;
 
     // 3 units under the surface: the air above is within 8 units
     rOrigin.set([0, 0, -3]);
@@ -1782,15 +1796,23 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
 
     // the same fat PVS in the same leaf is not marked again, however the eye
     // moved inside it; a changed one is
-    const count = rState.rVisFrameCount;
+    const count = frontState.rVisFrameCount;
     mark();
-    assertEqual(rState.rVisFrameCount, count, "same origin: not marked again");
+    assertEqual(
+      frontState.rVisFrameCount,
+      count,
+      "same origin: not marked again",
+    );
     rOrigin.set([0, 0, -25]);
     mark();
-    assertEqual(rState.rVisFrameCount, count, "moved, same PVS: not again");
+    assertEqual(frontState.rVisFrameCount, count, "moved, same PVS: not again");
     rOrigin.set([0, 0, -3]);
     mark();
-    assertEqual(rState.rVisFrameCount, count + 1, "a changed PVS marks again");
+    assertEqual(
+      frontState.rVisFrameCount,
+      count + 1,
+      "a changed PVS marks again",
+    );
     assertEqual(marked(air), true, "and sees the air");
 
     // a leaf with no liquid surface keeps its own PVS, whatever the origin
@@ -1800,14 +1822,14 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
     plain.compressedVisOffset = 0;
     plain.parent = node;
     world.leafs[1] = plain;
-    rState.rViewLeaf = plain;
-    rState.rOldViewLeaf = null;
+    frontState.rViewLeaf = plain;
+    frontState.rOldViewLeaf = null;
     rOrigin.set([0, 0, -3]);
     mark();
     assertEqual(marked(air), false, "the leaf's own PVS");
   } finally {
-    rState.rViewLeaf = oldLeaf;
-    rState.rOldViewLeaf = oldOld;
+    frontState.rViewLeaf = oldLeaf;
+    frontState.rOldViewLeaf = oldOld;
     rOrigin.set(oldOrigin);
   }
 });
@@ -1920,7 +1942,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const oldTime = cl.time;
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const draw = () => {
     TR_FillView();
     gl_surf_anim.rReadFrameClock(); // rDrawWorld
@@ -1960,6 +1982,6 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", () => {
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     cl.time = oldTime;
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });

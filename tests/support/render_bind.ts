@@ -5,11 +5,10 @@
 // import; tests now call TR_BindClient after their bootstrap imports.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-const { rBindScene } = await import("../../src/render/bound.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );
-const { glModelUploader } = await import(
+const { glModelUploader, modelUploadBind } = await import(
   "../../src/render/frontend/model_upload.ts"
 );
 const { modRegisterUploader } = await import(
@@ -23,6 +22,18 @@ const { viewRecordFill } = await import(
   "../../src/render/frontend/view_record.ts"
 );
 const { threeTables } = await import("../../src/render/scene_tables.ts");
+
+const { playerSkinsBind } = await import(
+  "../../src/render/frontend/player_skin.ts"
+);
+const { skyBind } = await import("../../src/render/frontend/sky.ts");
+const { threeResources } = await import("../../src/render/model_upload.ts");
+
+// what createRenderer binds (render/frontend/renderer.ts), for a test that
+// runs the front-end's modules without it
+modelUploadBind(threeResources);
+playerSkinsBind(threeResources);
+skyBind(threeResources);
 
 /**
  * Fills the view record from clFrame, as renderView does before a view: for
@@ -41,7 +52,11 @@ export function TR_FillView() {
  */
 export function TR_BlendLightmaps() {
   rFillStains();
-  lightmapViewFill(threeTables.view, clWorld.worldmodel, rState.rFrameCount);
+  lightmapViewFill(
+    threeTables.view,
+    clWorld.worldmodel,
+    frontState.rFrameCount,
+  );
   rBlendLightmaps();
 }
 
@@ -51,7 +66,7 @@ export function TR_FillCoronas() {
     threeTables.coronas,
     threeTables.view,
     clFrame,
-    rState.rFrameCount,
+    frontState.rFrameCount,
     rOrigin,
   );
 }
@@ -62,9 +77,8 @@ export function TR_RenderDlights(scene: Parameters<typeof rRenderDlights>[1]) {
   rRenderDlights(threeTables.coronas, scene);
 }
 
-/** Binds clFrame and clWorld and registers glModelUploader. */
+/** Registers glModelUploader, as clHostRegister does. */
 export function TR_BindClient() {
-  rBindScene(clFrame, clWorld);
   modRegisterUploader(glModelUploader);
 }
 
@@ -96,8 +110,7 @@ const { buildLightmaps, newMap } = await import(
 const { coronasFill } = await import("../../src/render/frontend/coronas.ts");
 const { rRenderDlights } = await import("../../src/render/dynamic_light.ts");
 const { rGammaBeginView } = await import("../../src/render/gamma.ts");
-const { rBound } = await import("../../src/render/bound.ts");
-const { rState } = await import("../../src/render/render_state.ts");
+const { frontState } = await import("../../src/render/frontend/state.ts");
 const { rOrigin, vpn, vright, vup } = await import(
   "../../src/render/frontend/refdef.ts"
 );
@@ -117,8 +130,7 @@ const { rShowScriptParticles } = await import(
  * from the bound frame (view_passes.ts viewPassesDraw calls it), then the draw.
  */
 export function TR_DrawParticles() {
-  const cl = rBound.rFrame;
-  if (cl === null) return;
+  const cl = clFrame;
   const pools = threeScene.tables.particles;
   rStepParticles(cl.time, cl.oldtime, cl.sv_gravity, pools);
   rDrawParticles(pools);
@@ -126,12 +138,12 @@ export function TR_DrawParticles() {
 
 /** The same for the scripted particles, into `scene`. */
 export function TR_DrawScriptParticles(scene, skyFrame = -1, skyOrigin = null) {
-  const cl = rBound.rFrame;
-  if (cl === null || scene === null) return;
+  const cl = clFrame;
+  if (scene === null) return;
   pscriptStepParticles(
-    rBound.rWorld?.worldmodel ?? null,
+    clWorld.worldmodel,
     cl.time,
-    rState.rFrameCount,
+    frontState.rFrameCount,
     rOrigin,
     skyFrame,
     skyOrigin,
@@ -146,10 +158,10 @@ export function TR_DrawScriptParticles(scene, skyFrame = -1, skyOrigin = null) {
 
 /** The renderer's new map for the bound client (RenderSession.newMap). */
 export function TR_NewMap() {
-  newMap(threeScene, rState, rBound.rWorld, rBound.rFrame);
+  newMap(threeScene, frontState, clWorld, clFrame);
 }
 
 /** A new map's lightmaps and world alone, for the bound client. */
 export function TR_BuildLightmaps() {
-  buildLightmaps(threeScene, rState, rBound.rWorld, rBound.rFrame);
+  buildLightmaps(threeScene, frontState, clWorld, clFrame);
 }

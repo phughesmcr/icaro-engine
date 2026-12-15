@@ -371,8 +371,8 @@ await TD_WithBasePak((pak) =>
 // The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (rInit) are registered here, as the
 // browser client's Renderer.init does.
-await (await import("../../../src/render/renderer.ts"))
-  .createThreeRenderer()
+await (await import("../../../apps/web/src/render_browser.ts"))
+  .rCreateBrowserRenderer()
   .renderer.init();
 // the startup configs queued by hostInit run first (they hold a wait)
 for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headlessFrame();
