@@ -18,7 +18,6 @@ import { rCustomSkinTexture } from "./csqc_skin.ts";
 import { rGetPlayerSkin } from "./player_skin.ts";
 import { glDrawMD5Frame } from "./model/md5_mesh.ts";
 import { glSkelDynamicTexture, glSkelTemplate } from "./skeleton_draw.ts";
-import {} from "../sim/model/skeleton.ts";
 import {
   gl_doubleeyes,
   gl_nocolors,
@@ -31,7 +30,6 @@ import {
   glCreateShadowMaterial,
 } from "./materials.ts";
 import { rAvertexNormals } from "./normal_dots.ts";
-import {} from "../sim/mathlib.ts";
 import {
   cl_gun_fovscale,
   cl_gun_x,
@@ -42,10 +40,10 @@ import {
   vright,
   vup,
 } from "./frontend/refdef.ts";
-import {} from "../sim/model/alias.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
 import { type AliasMeshData, rAliasMeshNew, rMesh } from "./mesh_handles.ts";
+import { DrawCache, drawCache } from "./draw_cache.ts";
 import {
   INSTANCE_GUN,
   type InstanceTable,
@@ -635,21 +633,23 @@ export function rGetAliasMaterial(
   entity: RenderEntity,
   hasLighting: boolean,
   playerSkinTexture: QuakeTexture | null,
+  cache: DrawCache,
 ): AliasMaterial {
   // Player skin textures are per-entity, not cached on the model
   if (playerSkinTexture != null) {
-    // Cache the player material on the entity to avoid per-frame creation
-    let playerMaterial = entity._playerMaterial;
+    // Cache the player material in the entity's record to avoid per-frame
+    // creation
+    let playerMaterial = cache.playerMaterial;
     if (
       playerMaterial == null ||
-      entity._playerSkinTexture !== playerSkinTexture ||
+      cache.playerSkinTexture !== playerSkinTexture ||
       playerMaterial.skinned !== (paliashdr.md5 != null)
     ) {
       if (playerMaterial != null) {
         playerMaterial.dispose();
       }
 
-      playerMaterial = entity._playerMaterial = glRegisterCullMaterial(
+      playerMaterial = cache.playerMaterial = glRegisterCullMaterial(
         glCreateAliasMaterial({
           map: playerSkinTexture,
           // a custom skin's image brings its own (no) fullbright layer
@@ -662,7 +662,7 @@ export function rGetAliasMaterial(
       );
       // MF_HOLEY isn't applied here: rTranslatePlayerSkin (player_skin.ts)
       // builds the translated skin fully opaque
-      entity._playerSkinTexture = playerSkinTexture;
+      cache.playerSkinTexture = playerSkinTexture;
     }
 
     return playerMaterial;
@@ -721,12 +721,12 @@ type LerpMaterial = AliasMaterial & { _lerpbase?: AliasMaterial | null };
  * shares a single compiled GPU pipeline across all alias models.
  */
 export function rGetAliasLerpMaterial(
-  entity: RenderEntity,
+  cache: DrawCache,
   base: AliasMaterial,
   blend: number,
 ): AliasMaterial {
   // _lerpbase is this file's own expando on the material
-  let material = entity._aliasLerpMaterial as LerpMaterial | null | undefined;
+  let material = cache.aliasLerpMaterial as LerpMaterial | null;
   // an .mdl and its skeletal replacement (r_enhancedmodels) are different
   // pipelines: the entity gets the other kind of material when it changes
   if (material != null && material.skinned !== base.skinned) {
@@ -738,7 +738,7 @@ export function rGetAliasLerpMaterial(
       glCreateAliasMaterial({ skinned: base.skinned }),
     );
     material._lerpbase = null;
-    entity._aliasLerpMaterial = material;
+    cache.aliasLerpMaterial = material;
   }
 
   if (material._lerpbase !== base) {
@@ -855,6 +855,7 @@ export function rDrawAliasModel(
   const posenum = t.pose2[row];
   const pose1 = t.pose1[row];
   const o3 = row * 3;
+  const cache = drawCache(t.key[row]);
   const hasLighting = shadedots != null && shadecolor !== undefined;
 
   // A skeletal model (an MD5 replacement, an IQM) is skinned on the GPU from
@@ -883,23 +884,23 @@ export function rDrawAliasModel(
 
   // Build or update per-entity geometry (shares all template attributes;
   // lighting runs on the GPU so no per-entity vertex color buffer is needed).
-  let geometry = entity ? entity._aliasGeo : null;
-  if (geometry == null) {
+  let geometry = cache.aliasGeo;
+  if (geometry === null) {
     geometry = new THREE.BufferGeometry();
-    if (entity != null) entity._aliasGeo = geometry;
+    cache.aliasGeo = geometry;
   }
 
   // When pose or model changes, swap to the new template's shared attributes
   if (
-    entity._aliasPosenum !== posenum || entity._aliasPose1 !== pose1 ||
-    entity._aliasPaliashdr !== paliashdr
+    cache.aliasPosenum !== posenum || cache.aliasPose1 !== pose1 ||
+    cache.aliasPaliashdr !== paliashdr
   ) {
     // Cull by a sphere that holds every pose (glAliasCullSphere), not
     // the one Three would compute from whichever pose came first. A
     // blend of two poses stays inside it too.
     const mesh = rMesh(t.mesh[row]);
     if (
-      entity._aliasPaliashdr !== paliashdr && mesh !== null &&
+      cache.aliasPaliashdr !== paliashdr && mesh !== null &&
       mesh.cullRadius >= 0
     ) {
       if (geometry.boundingSphere === null) {
@@ -934,9 +935,9 @@ export function rDrawAliasModel(
       }
     }
 
-    entity._aliasPosenum = posenum;
-    entity._aliasPose1 = pose1;
-    entity._aliasPaliashdr = paliashdr;
+    cache.aliasPosenum = posenum;
+    cache.aliasPose1 = pose1;
+    cache.aliasPaliashdr = paliashdr;
   }
 
   // Compute GPU lighting uniforms in O(1) — no CPU vertex loop or VBO upload
@@ -993,12 +994,11 @@ export function rDrawAliasModel(
     entity,
     hasLighting,
     playerSkinTexture,
+    cache,
   );
   // the front-end writes 1 with r_lerpmodels 0
   const blend = t.blend[row];
-  const material = entity != null ?
-    rGetAliasLerpMaterial(entity, baseMaterial, blend) :
-    baseMaterial;
+  const material = rGetAliasLerpMaterial(cache, baseMaterial, blend);
   // A pose a CSQC program built for the entity is one pose, in a texture of
   // its own; the shadow and the culling sphere still go by the animation
   const programBones = skel !== null && entity != null &&
@@ -1035,10 +1035,10 @@ export function rDrawAliasModel(
   );
 
   // Get or create mesh for this entity
-  let mesh = entity ? entity._aliasMesh : null;
-  if (mesh == null) {
+  let mesh = cache.aliasMesh;
+  if (mesh === null) {
     mesh = new THREE.Mesh(geometry, material);
-    if (entity != null) entity._aliasMesh = mesh;
+    cache.aliasMesh = mesh;
   } else {
     // Reuse existing mesh, update geometry and material if changed
     if (mesh.geometry !== geometry) mesh.geometry = geometry;
@@ -1151,22 +1151,23 @@ export function glDrawAliasShadow(
     template :
     glDrawAliasFrame(paliashdr, pose1);
   if (template1 == null) return null;
+  const cache = drawCache(t.key[row]);
 
   const lheight = entity.origin[2] - lightspot[2];
   const height = -lheight + 1.0;
 
   // Get or create shadow geometry for this entity
-  let shadowGeo = entity._aliasShadowGeo;
-  let shadowPosArray = entity._aliasShadowPosArray!; // set with _aliasShadowGeo
+  let shadowGeo = cache.aliasShadowGeo;
+  let shadowPosArray = cache.aliasShadowPosArray!; // set with aliasShadowGeo
 
   // the index too: an .mdl and its MD5 replacement can have as many vertices
   if (
-    shadowGeo == null ||
-    entity._aliasShadowVertCount !== template.vertexCount ||
+    shadowGeo === null ||
+    cache.aliasShadowVertCount !== template.vertexCount ||
     shadowGeo.index !== template.indexAttr
   ) {
     // The renderer keeps a geometry's GL buffers until dispose()
-    if (shadowGeo != null) shadowGeo.dispose();
+    if (shadowGeo !== null) shadowGeo.dispose();
 
     shadowPosArray = new Float32Array(template.vertexCount * 3);
     shadowGeo = new THREE.BufferGeometry();
@@ -1175,9 +1176,9 @@ export function glDrawAliasShadow(
       new THREE.BufferAttribute(shadowPosArray, 3),
     );
     shadowGeo.setIndex(template.indexAttr);
-    entity._aliasShadowGeo = shadowGeo;
-    entity._aliasShadowPosArray = shadowPosArray;
-    entity._aliasShadowVertCount = template.vertexCount;
+    cache.aliasShadowGeo = shadowGeo;
+    cache.aliasShadowPosArray = shadowPosArray;
+    cache.aliasShadowVertCount = template.vertexCount;
   }
 
   // Project vertices onto ground plane (same as C code)
@@ -1200,13 +1201,13 @@ export function glDrawAliasShadow(
   shadowGeo.attributes.position.needsUpdate = true;
 
   // Get or create shadow mesh
-  let shadowMesh = entity._aliasShadowMesh;
-  if (shadowMesh == null) {
+  let shadowMesh = cache.aliasShadowMesh;
+  if (shadowMesh === null) {
     shadowMesh = new THREE.Mesh(shadowGeo, _getShadowMaterial());
     // Its vertices move every frame with the light and the ground, and
     // Three would cull it by the sphere of the first frame's shadow.
     shadowMesh.frustumCulled = false;
-    entity._aliasShadowMesh = shadowMesh;
+    cache.aliasShadowMesh = shadowMesh;
   } else {
     if (shadowMesh.geometry !== shadowGeo) shadowMesh.geometry = shadowGeo;
   }
