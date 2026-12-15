@@ -8,7 +8,7 @@
 // (rFillWarpArrays), the light styles, the lightmap page and the leaf order.
 // No three.js.
 
-import type { MLeaf, Model, MSurface } from "../../sim/model/types.ts";
+import type { MLeaf, Model, MSurface, Texture } from "../../sim/model/types.ts";
 import {
   GLPoly,
   SURF_DRAWSKY,
@@ -272,11 +272,28 @@ export function rFillLightStyles(
  * row; one nothing draws from it (no texture, no polygon or fewer than 3
  * vertices, a brush model's sky or liquid) has no vertices. A world liquid's
  * are its warp polygons' (rFillWarpArrays), with normals of 0; a world sky's
- * are only positions (rFillSkyArrays). Allocates, once a map.
+ * are only positions (rFillSkyArrays). `externals`, the external brush
+ * models (worldDescExternals), follow the world's rows, a file after another,
+ * so world surface k is row k. A row's material is its texture, numbered in
+ * the order rows first name it. Remembers the files for worldDescFirstRow and
+ * the materials for worldDescMaterial. Allocates, once a map.
  */
-export function worldDescBuild(model: Model): WorldDesc {
-  const surfaces = model.surfaces!; // a loaded map has surfaces
-  const numSurfaces = model.numsurfaces;
+export function worldDescBuild(
+  model: Model,
+  externals: readonly Model[] = [],
+): WorldDesc {
+  const files = [model, ...externals];
+  const bases: number[] = [];
+  const surfaces: (MSurface | null)[] = [];
+  for (const file of files) {
+    bases.push(surfaces.length);
+    const own = file.surfaces!; // a loaded brush model has surfaces
+    for (let i = 0; i < file.numsurfaces; i++) surfaces.push(own[i] ?? null);
+  }
+  _descFiles = files;
+  _descBases = bases;
+  _descSurfaces = surfaces;
+  const numSurfaces = surfaces.length;
   const firstVertex = new Int32Array(numSurfaces);
   const vertexCount = new Int32Array(numSurfaces);
   const lmPage = new Int32Array(numSurfaces);
@@ -284,8 +301,12 @@ export function worldDescBuild(model: Model): WorldDesc {
   const order = new Float64Array(numSurfaces).fill(-1);
 
   // the order: the first leaf, in leaf order, that lists the surface
+  // (the world's rows only: an external model is in no leaf of the map)
   const indexOf = new Map<MSurface, number>();
-  for (let k = 0; k < numSurfaces; k++) indexOf.set(surfaces[k], k);
+  for (let k = 0; k < model.numsurfaces; k++) {
+    const surf = surfaces[k];
+    if (surf !== null) indexOf.set(surf, k);
+  }
   const leafs = model.leafs;
   for (let l = 1; leafs !== null && l <= model.numleafs; l++) {
     const leaf: MLeaf | undefined = leafs[l];
@@ -341,7 +362,7 @@ export function worldDescBuild(model: Model): WorldDesc {
   for (let k = 0; k < numSurfaces; k++) {
     const count = vertexCount[k];
     if (count === 0) continue;
-    const surf = surfaces[k];
+    const surf = surfaces[k]!; // it has vertices
     const v = firstVertex[k];
     rFillLightStyles(surf, lmStyles, v, count);
     if ((flags[k] & WORLD_SURF_SKY) !== 0) {
@@ -370,6 +391,52 @@ export function worldDescBuild(model: Model): WorldDesc {
     );
   }
 
+  // the materials: each texture the rows name, first named first, and its
+  // handle (glLoadTexture's, fixed until the next map)
+  const material = new Int32Array(numSurfaces).fill(-1);
+  const materials: Texture[] = [];
+  const materialOf = new Map<Texture, number>();
+  for (let k = 0; k < numSurfaces; k++) {
+    const texture = surfaces[k]?.texinfo?.texture ?? null;
+    if (texture === null) continue;
+    let m = materialOf.get(texture);
+    if (m === undefined) {
+      m = materials.length;
+      materials.push(texture);
+      materialOf.set(texture, m);
+    }
+    material[k] = m;
+  }
+  const materialTexture = new Int32Array(materials.length);
+  for (let m = 0; m < materials.length; m++) {
+    materialTexture[m] = materials[m].glTexture;
+  }
+  _descMaterials = materials;
+
+  // the models: the world, then its inline submodels (Mod_LoadSubmodels),
+  // then the external models, each its file's own model
+  const submodels = model.submodels;
+  const numInline = submodels !== null && model.numsubmodels > 0 ?
+    model.numsubmodels :
+    1;
+  const numModels = numInline + externals.length;
+  const modelFirstSurface = new Int32Array(numModels);
+  const modelSurfaceCount = new Int32Array(numModels);
+  if (submodels !== null && model.numsubmodels > 0) {
+    for (let i = 0; i < numInline; i++) {
+      modelFirstSurface[i] = submodels[i].firstface;
+      modelSurfaceCount[i] = submodels[i].numfaces;
+    }
+  } else {
+    modelFirstSurface[0] = model.firstmodelsurface;
+    modelSurfaceCount[0] = model.nummodelsurfaces;
+  }
+  for (let i = 0; i < externals.length; i++) {
+    const ext = externals[i];
+    modelFirstSurface[numInline + i] = bases[i + 1] + ext.firstmodelsurface;
+    modelSurfaceCount[numInline + i] = ext.nummodelsurfaces;
+  }
+
   return {
     numVerts,
     numSurfaces,
@@ -383,6 +450,12 @@ export function worldDescBuild(model: Model): WorldDesc {
     lmPage,
     flags,
     order,
+    numModels,
+    modelFirstSurface,
+    modelSurfaceCount,
+    numMaterials: materials.length,
+    material,
+    materialTexture,
   };
 }
 
@@ -406,22 +479,84 @@ function surfacePlaneNormal(surf: MSurface): ArrayLike<number> | null {
 }
 
 /**
- * Frees the polygons of the surfaces `desc` gave vertices to and placed in a
- * leaf, once SceneResources.loadWorld has built the world batches from it: the
- * batches hold the only copy the renderer needs. A brush entity's surfaces (in
- * no leaf), the liquids and the sky keep theirs, which the brush, water and
- * sky passes still read (stage 6 PR 3c moves them into the descriptor).
+ * Frees the polygons of the solid surfaces `desc` gave vertices to, once
+ * SceneResources.loadWorld has built from it the world batches (the surfaces
+ * in a leaf) and the inline submodels' geometry (models 1 on): those hold the
+ * only copy the renderer needs. The liquids and the sky keep theirs, which the
+ * water, sky and brush passes still read, and so does a world surface in no
+ * leaf. A brush entity drawing the world model builds them again. `desc` is
+ * the last worldDescBuild's.
  */
-export function worldDescReleasePolys(model: Model, desc: WorldDesc): void {
-  const surfaces = model.surfaces;
-  if (surfaces === null) return;
-  for (let k = 0; k < desc.numSurfaces; k++) {
-    if (desc.vertexCount[k] === 0 || desc.order[k] < 0) continue;
-    // the turb pass still draws a liquid from its polygons (world_surfaces.ts),
-    // and a brush entity drawing the world copies its sky's (rBuildBrushSky)
-    if ((desc.flags[k] & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
-    surfaces[k].polys = null;
+export function worldDescReleasePolys(desc: WorldDesc): void {
+  const surfaces = _descSurfaces;
+  for (let m = 0; m < desc.numModels; m++) {
+    const first = desc.modelFirstSurface[m];
+    const end = first + desc.modelSurfaceCount[m];
+    for (let k = first; k < end; k++) {
+      if (desc.vertexCount[k] === 0) continue;
+      // the world's batches hold only the surfaces in a leaf
+      if (m === 0 && desc.order[k] < 0) continue;
+      // the turb pass still draws a liquid from its polygons (world_surfaces.ts),
+      // and a brush entity drawing the world copies its sky's (rBuildBrushSky)
+      if ((desc.flags[k] & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
+      surfaces[k]!.polys = null; // it has vertices
+    }
   }
+}
+
+// the last worldDescBuild's files (the world, then the externals), the row
+// of each one's first surface, and every row's surface
+let _descFiles: readonly Model[] = [];
+let _descBases: readonly number[] = [];
+let _descSurfaces: readonly (MSurface | null)[] = [];
+// and its materials' textures
+let _descMaterials: readonly Texture[] = [];
+
+/**
+ * The external brush models of a map's precache list, in its order: the
+ * brush models of their own file (an ammo box's `.bsp`), which the world's
+ * rows are followed by. `precache[1]` is the world.
+ * @see WinQuake/gl_rsurf.c GL_BuildLightmaps
+ */
+export function worldDescExternals(
+  precache: readonly (Model | null | undefined)[],
+  world: Model,
+): Model[] {
+  const out: Model[] = [];
+  for (let j = 1; j < precache.length; j++) {
+    const m = precache[j];
+    if (m === null || m === undefined) break; // as GL_BuildLightmaps
+    if (m.surfaces === null || m.surfaces === undefined) continue; // not brush
+    // the world and its inline submodels (`*n`) share the world's surfaces
+    if (m.surfaces === world.surfaces) continue;
+    out.push(m);
+  }
+  return out;
+}
+
+/**
+ * The descriptor row of `model`'s first surface (the instance table's
+ * `firstSurface`), or -1 for a model of a file the last worldDescBuild didn't
+ * have. Per brush instance: no allocation.
+ */
+export function worldDescFirstRow(model: Model): number {
+  const surfaces = model.surfaces;
+  if (surfaces === null) return -1;
+  for (let i = 0; i < _descFiles.length; i++) {
+    if (_descFiles[i].surfaces === surfaces) {
+      return _descBases[i] + model.firstmodelsurface;
+    }
+  }
+  return -1;
+}
+
+/**
+ * The texture of material `m` of the last worldDescBuild: what the backend
+ * still reads besides the handle (its animation frames) until the view's
+ * material table carries them.
+ */
+export function worldDescMaterial(m: number): Texture {
+  return _descMaterials[m];
 }
 
 /**

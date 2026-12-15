@@ -47,6 +47,7 @@ import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
 import { svClearWorld } from "../sim/world.ts";
 import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
 import { svPmoveNewLevel } from "./pmove_driver.ts";
+import { svOverridesNewLevel } from "./qc_overrides.ts";
 import { svClearEntityCandidates } from "./candidates.ts";
 import { svClearPlayerScratch } from "./player.ts";
 import { svClearMoveScratch } from "./monster_move.ts";
@@ -185,6 +186,7 @@ export function svSpawnServer(server: string): void {
   // load progs to get entity field count
   const progsData = comLoadFile("progs.dat");
   prLoadProgs(progsData);
+  svOverridesNewLevel(); // its input_* globals
   perfMeasure("sv-progs", "sv-spawn-start");
 
   // Not in C: the client program's identity, for the hello. QSS reads the

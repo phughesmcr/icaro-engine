@@ -6,6 +6,9 @@ import {
   rFillPolyArrays,
   rFillWarpArrays,
   worldDescBuild,
+  worldDescExternals,
+  worldDescFirstRow,
+  worldDescMaterial,
   worldDescReleasePolys,
 } from "../../../src/render/frontend/world_desc.ts";
 import {
@@ -22,7 +25,7 @@ import {
   SURF_UNDERWATER,
   VERTEXSIZE,
 } from "../../../src/sim/model/types.ts";
-import type { Model, MSurface } from "../../../src/sim/model/types.ts";
+import type { Model, MSurface, Texture } from "../../../src/sim/model/types.ts";
 
 // A polygon of n vertices whose fields count up from base
 function poly(n: number, base: number) {
@@ -58,6 +61,8 @@ function model(surfaces: any[], leafs: any[] = [null]): Model {
     surfaces,
     numleafs: leafs.length - 1,
     leafs,
+    numsubmodels: 0,
+    submodels: null,
   } as unknown as Model;
 }
 
@@ -196,19 +201,113 @@ Deno.test("worldDescBuild orders each surface by the first leaf that lists it", 
   ]);
 });
 
-Deno.test("worldDescReleasePolys frees only the polygons the world batches hold", () => {
+Deno.test("worldDescReleasePolys frees only the polygons loadWorld holds", () => {
   const solid = surface();
   const water = surface({ flags: SURF_DRAWTURB });
   const sky = surface({ flags: SURF_DRAWSKY });
-  const brush = surface(); // in no leaf: a brush model's
+  const hidden = surface(); // the world's, in no leaf
+  const brush = surface(); // *1's
+  const brushWater = surface({ flags: SURF_DRAWTURB });
   const leafs = [
     null,
     { contents: -1, firstmarksurface: [solid, water, sky], nummarksurfaces: 3 },
   ];
-  const m = model([solid, water, sky, brush], leafs);
-  worldDescReleasePolys(m, worldDescBuild(m));
-  assertEquals(solid.polys, null, "in the batches");
+  const m = model([solid, water, sky, hidden, brush, brushWater], leafs);
+  m.numsubmodels = 2;
+  m.submodels = [
+    { firstface: 0, numfaces: 4 },
+    { firstface: 4, numfaces: 2 },
+  ] as unknown as Model["submodels"];
+  const desc = worldDescBuild(m);
+  assertEquals(desc.numModels, 2);
+  assertEquals(Array.from(desc.modelFirstSurface), [0, 4]);
+  assertEquals(Array.from(desc.modelSurfaceCount), [4, 2]);
+  worldDescReleasePolys(desc);
+  assertEquals(solid.polys, null, "in the world batches");
+  assertEquals(brush.polys, null, "in *1's geometry");
   assertEquals(water.polys !== null, true, "the water pass reads its own");
   assertEquals(sky.polys !== null, true, "a brush entity copies the sky's");
-  assertEquals(brush.polys !== null, true, "the brush pass reads its own");
+  assertEquals(hidden.polys !== null, true, "nothing holds a copy");
+  assertEquals(brushWater.polys !== null, true, "the brush liquids' own");
+});
+
+Deno.test("worldDescBuild gives a map without submodels one model, the world", () => {
+  const m = model([surface(), surface()]);
+  (m as { firstmodelsurface: number }).firstmodelsurface = 0;
+  (m as { nummodelsurfaces: number }).nummodelsurfaces = 2;
+  const desc = worldDescBuild(m);
+  assertEquals(desc.numModels, 1);
+  assertEquals(Array.from(desc.modelFirstSurface), [0]);
+  assertEquals(Array.from(desc.modelSurfaceCount), [2]);
+});
+
+Deno.test("worldDescBuild appends the external models' rows after the world's", () => {
+  const solid = surface();
+  const m = model([solid], [null, {
+    contents: -1,
+    firstmarksurface: [solid],
+    nummarksurfaces: 1,
+  }]);
+  (m as { firstmodelsurface: number }).firstmodelsurface = 0;
+  (m as { nummodelsurfaces: number }).nummodelsurfaces = 1;
+  const boxSolid = surface({ lightmaptexturenum: 3 });
+  const boxWater = surface({ flags: SURF_DRAWTURB });
+  const ext = {
+    ...model([surface(), boxSolid, boxWater]),
+    name: "maps/b_bh25.bsp",
+    firstmodelsurface: 1,
+    nummodelsurfaces: 2,
+  } as unknown as Model;
+  const desc = worldDescBuild(m, [ext]);
+  assertEquals(desc.numSurfaces, 4, "the world's row, then the box file's 3");
+  assertEquals(Array.from(desc.order), [16777216, -1, -1, -1], "in no leaf");
+  assertEquals(desc.numModels, 2);
+  assertEquals(Array.from(desc.modelFirstSurface), [0, 2]);
+  assertEquals(Array.from(desc.modelSurfaceCount), [1, 2]);
+  assertEquals(desc.lmPage[2], 3);
+  assertEquals(Array.from(desc.vertexCount), [6, 6, 6, 0], "no brush liquid");
+
+  assertEquals(worldDescFirstRow(m), 0);
+  assertEquals(worldDescFirstRow(ext), 2, "its file's row 1");
+  const other = { ...ext, surfaces: [] } as unknown as Model;
+  assertEquals(worldDescFirstRow(other), -1, "a file the descriptor lacks");
+
+  worldDescReleasePolys(desc);
+  assertEquals(solid.polys, null, "in the world batches");
+  assertEquals(boxSolid.polys, null, "in the box's geometry");
+  assertEquals(boxWater.polys !== null, true, "the brush liquids' own");
+});
+
+Deno.test("worldDescExternals takes the precache list's brush models of their own file", () => {
+  const world = { name: "maps/e1m1.bsp", surfaces: [] } as unknown as Model;
+  const inline = { name: "*1", surfaces: world.surfaces } as unknown as Model;
+  const box = { name: "maps/b_bh25.bsp", surfaces: [] } as unknown as Model;
+  const alias = {
+    name: "progs/player.mdl",
+    surfaces: null,
+  } as unknown as Model;
+  const late = { name: "maps/b_nail0.bsp", surfaces: [] } as unknown as Model;
+  const precache = [null, world, inline, alias, box, null, late];
+  assertEquals(worldDescExternals(precache, world), [box]);
+});
+
+Deno.test("worldDescBuild numbers each texture the rows name, first named first", () => {
+  const wall = { name: "wall", glTexture: 7 };
+  const door = { name: "door", glTexture: 9 };
+  const tex = (texture: unknown) => ({ ...surface().texinfo, texture });
+  const m = model([
+    surface({ texinfo: tex(door) }),
+    surface({ texinfo: tex(wall) }),
+    surface({ texinfo: tex(null) }),
+    surface({ texinfo: tex(door), polys: null }), // no vertices, a texture
+  ]);
+  const box = {
+    ...model([surface({ texinfo: tex(wall) })]),
+    name: "maps/b_box.bsp",
+  };
+  const desc = worldDescBuild(m, [box as unknown as Model]);
+  assertEquals(desc.numMaterials, 2);
+  assertEquals(Array.from(desc.material), [0, 1, -1, 0, 1], "across files too");
+  assertEquals(Array.from(desc.materialTexture), [9, 7], "the base handles");
+  assertEquals(worldDescMaterial(0), door as unknown as Texture);
 });

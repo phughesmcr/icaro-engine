@@ -31,8 +31,8 @@ export type RenderSurface = MSurface & {
   _skyMesh2?: THREE.Mesh | null;
 };
 
-/** A world texture with the batch key rCollectWorldBatchGroups gives it. */
-export type BatchTexture = Texture & { _buildId?: number };
+/** A world batch's texture (the WorldDesc's material, worldDescMaterial). */
+export type BatchTexture = Texture;
 
 /** A world batch instance and the surface whose visibility shows it. */
 export interface WorldInstanceVis {
@@ -120,12 +120,4 @@ function rDisposeTurbSkyGeometry(): void {
   }
 
   _turbSkySurfaces.clear();
-}
-
-// Batch key for each Texture, assigned on first use (was Math.random())
-let _batchBuildId = 0;
-
-/** The batch key of t (rCollectWorldBatchGroups, rCollectWaterBatchGroups). */
-export function rBatchTextureId(t: BatchTexture): number {
-  return t._buildId || (t._buildId = ++_batchBuildId);
 }

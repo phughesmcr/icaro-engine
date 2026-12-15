@@ -71,6 +71,11 @@ import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { svMove, svPhysicsClientStep, svPlayerPostThink } from "./physics.ts";
 import { moveSteps } from "../sim/pmove/move_steps.ts";
 import { svPmoveEligible } from "./pmove_driver.ts";
+import {
+  svInputStep,
+  svRunClientCommandStep,
+  svRunPlayerPhysics,
+} from "./qc_overrides.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { msgState } from "../net/msg_state.ts";
 import {
@@ -538,9 +543,18 @@ export function svAirMove(ent: Edict): void {
  * the move fields specify an intended velocity in pix/sec
  * the angle fields specify an exact angular motion in degrees
  * @see WinQuake/sv_user.c SV_ClientThink
+ * @see FTEQW engine/server/sv_user.c SV_ClientThink
  */
 export function svClientThink(client: Client, accelerate = true): void {
   const ent = client.edict!;
+  // FTEQW: a progs' SV_PlayerPhysics replaces all of it, unless the progs
+  // moves its players itself (SV_RunClientCommand)
+  if (
+    prExtfuncs.SV_PlayerPhysics !== 0 && prExtfuncs.SV_RunClientCommand === 0
+  ) {
+    svRunPlayerPhysics(client);
+    return;
+  }
   // Use cached buffer instead of allocating per-call
   const v_angle = _clientthinkVAngle;
 
@@ -830,7 +844,23 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     const viewtime = svAntilagClampViewtime(client, m.viewtime);
     svAntilagBegin(client.edict!, viewtime);
     for (let i = 0; i < steps && client.active; i++) {
-      svApplyMove(client, m, i === 0 ? m.impulse : 0);
+      const impulse = i === 0 ? m.impulse : 0;
+      svApplyMove(client, m, impulse);
+      svInputStep(step, m.buttons, impulse, m.sequence);
+      if (prExtfuncs.SV_RunClientCommand !== 0) {
+        // the progs' own movement: SV_ClientThink's preamble, then the
+        // function (qc_overrides.ts). Deviation: the preamble writes .angles
+        // from v_angle; Quakespasm-Spiked's path leaves them to the progs
+        svClientThink(client, false);
+        if (svRunClientCommandStep(client, client.edict!)) {
+          _postClient = client;
+          _postFrametime = hostTiming.hostFrametime;
+          _postViewtime = viewtime;
+        } else {
+          _postClient = null;
+        }
+        continue;
+      }
       // pmove or NetQuake's physics, chosen before PlayerPreThink, so a step
       // is never accelerated twice (docs/design/stage-5-pmove-protocol.md).
       // Deviation: a PlayerPreThink that makes the player ineligible (a
@@ -985,11 +1015,17 @@ export function svReadClientMove(client: Client): void {
  * SV_MOVE_LAG behind the move clock, up to that, with its last movement and
  * no buttons (QW's SV_ExecuteClientMessage repeats lastcmd with buttons
  * cleared). Its prediction is wrong for this time, as QW's is for a lost
- * packet.
+ * packet. A progs with SV_RunClientCommand gets no fill: the time passes.
  */
 function svFillMoves(client: Client): void {
   const behind = svMoveclock - SV_MOVE_LAG - client.cmdTime;
   if (!(behind > 0)) return;
+  if (prExtfuncs.SV_RunClientCommand !== 0) {
+    // the progs moves its players only by their commands, as
+    // Quakespasm-Spiked's SV_RunClientCommand does: the time passes
+    client.cmdTime += behind;
+    return;
+  }
   const m = _fillmove;
   const ent = client.edict!;
   vectorCopy(ent.v.v_angle, m.angles);
@@ -1283,6 +1319,13 @@ export function svRunClients(): void {
     } else {
       // no move yet this level: NetQuake's frame, and its moves' time
       // starts from now
+      const ent = client.edict!;
+      svInputStep(
+        hostTiming.hostFrametime * 1000,
+        (ent.v.button0 !== 0 ? 1 : 0) | (ent.v.button2 !== 0 ? 2 : 0),
+        0,
+        0,
+      );
       svClientThink(client);
       client.cmdTime = svMoveclock;
     }

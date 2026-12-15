@@ -37,7 +37,6 @@ import { rLightStylesAttribute } from "./surface_polys.ts";
 import {
   type BatchTexture,
   instanceVisInfo,
-  rBatchTextureId,
   rEnsureWorldGroup,
   rSetStatic,
   worldBatchedMeshes,
@@ -62,6 +61,8 @@ import {
 } from "./water.ts";
 import { rTexture } from "./texture_handles.ts";
 import { rBuildWorldSky } from "./sky_chain.ts";
+import { rBuildBrushModelMeshes } from "./brush_meshes.ts";
+import { worldDescMaterial } from "./frontend/world_desc.ts";
 import {
   WORLD_SURF_SKY,
   WORLD_SURF_UNDERWATER,
@@ -268,6 +269,9 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
 
   // The sky's geometries (drawn by rDrawSkyChain, not batched)
   rBuildWorldSky(worldmodel, desc);
+
+  // The inline brush models' solid geometry, shared by their entities
+  rBuildBrushModelMeshes(desc);
 
   // Batches stay visible until rUpdateWorldVisibility first runs for this map
   _worldBatchVisibleCount = new Uint32Array(worldBatchedMeshes.length);
@@ -527,8 +531,9 @@ export function rCollectWorldBatchGroups(
     // in no leaf: the PVS never shows it
     if (desc.order[k] < 0) continue;
     const surf = worldmodel.surfaces![k]; // a loaded map has surfaces
-    const t: BatchTexture = surf.texinfo!.texture!; // it has vertices
-    if (rTexture(t.glTexture) === null) continue;
+    const m = desc.material[k]; // it has vertices, so a texture
+    if (rTexture(desc.materialTexture[m]) === null) continue;
+    const t: BatchTexture = worldDescMaterial(m);
 
     // gl_rsurf.c R_RenderBrushPoly: SURF_UNDERWATER surfaces take
     // drawGLWaterPoly (the same static geometry as drawGLPoly), and their
@@ -541,9 +546,9 @@ export function rCollectWorldBatchGroups(
     const isMirrorTexture = rIsMirrorTexture(t);
 
     const lmNum = desc.lmPage[k];
-    // numeric key (texture id, lightmap block < 2^20, underwater bit): no
+    // numeric key (material, lightmap block < 2^20, underwater bit): no
     // string built per surface
-    const texKey = rBatchTextureId(t) * 2097152 +
+    const texKey = m * 2097152 +
       lmNum * 2 +
       (underwater ? 1 : 0);
 

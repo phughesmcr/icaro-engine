@@ -50,6 +50,11 @@ import {
   rReadFrameClock,
   rTextureAnimationFrame,
 } from "./surface_anim.ts";
+import {
+  type BrushModelGroup,
+  rBrushModelGroups,
+  rIsBrushModelGeometry,
+} from "./brush_meshes.ts";
 import { _mergeGLPolys } from "./surface_polys.ts";
 import { buildSurfaceDisplayList } from "./frontend/world_desc.ts";
 import { _turbSkySurfaces, rSetStatic } from "./surface_state.ts";
@@ -75,6 +80,7 @@ interface BrushSurfaceGroup {
   normals: (Vec3Read | null)[];
   baseTex: Texture;
   lmTex: THREE.DataTexture;
+  lmPage: number; // its first surface's, which lmTex is
 }
 
 const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to dispose next frame
@@ -99,6 +105,83 @@ const _brushPlaneNormal = new Float32Array(3);
 
 // Euler object reused for brush entity rotation (avoid per-frame allocation)
 const _brushEuler = new THREE.Euler(0, 0, 0, "ZYX");
+
+/**
+ * A brush model's solid surfaces merged from their polygons, a geometry a
+ * (texture, lightmap): what rBuildBrushModelMeshes builds at load for an
+ * inline submodel, for a model it hasn't (the world drawn as an entity, a
+ * model of another file). Marks the pages it uses. Its geometries are the
+ * entity's, freed with its group.
+ */
+function rMergeBrushPolys(clmodel: Model): BrushModelGroup[] {
+  const surfaces = clmodel.surfaces!; // rDrawBrushModel checked
+  const surfaceGroups: BrushSurfaceGroup[] = [];
+  const startSurf = clmodel.firstmodelsurface;
+
+  for (let i = 0; i < clmodel.nummodelsurfaces; i++) {
+    const psurf = surfaces[startSurf + i];
+    if (psurf == null) continue;
+    if (psurf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) continue;
+    // the world model drawn as an entity: loadWorld freed its polygons
+    // (frontend/world_desc.ts worldDescReleasePolys), so build them again
+    if (psurf.polys === null) buildSurfaceDisplayList(psurf, clmodel);
+    if (psurf.polys == null) continue;
+
+    // Get plane normal, flip if SURF_PLANEBACK
+    let planeNormal: Vec3Read | null = null;
+    if (psurf.plane != null) {
+      const pn = psurf.plane.normal;
+      if (psurf.flags & SURF_PLANEBACK) {
+        planeNormal = new Float32Array([-pn[0], -pn[1], -pn[2]]);
+      } else {
+        planeNormal = pn;
+      }
+    }
+
+    // buildSurfaceDisplayList read the texture of a surface with polys
+    const baseTex = psurf.texinfo?.texture ?? null;
+    if (baseTex === null) continue;
+    const lmTex = lightmapTextures[psurf.lightmaptexturenum];
+    if (lmTex != null) lightmapGpuUsed[psurf.lightmaptexturenum] = 1;
+
+    // Find existing group with same baseTex and lightmap (object reference match)
+    let group: BrushSurfaceGroup | null = null;
+    for (let g = 0; g < surfaceGroups.length; g++) {
+      if (
+        surfaceGroups[g].baseTex === baseTex &&
+        surfaceGroups[g].lmTex === lmTex
+      ) {
+        group = surfaceGroups[g];
+        break;
+      }
+    }
+
+    if (group === null) {
+      group = {
+        surfaces: [],
+        polys: [],
+        normals: [],
+        baseTex,
+        lmTex,
+        lmPage: psurf.lightmaptexturenum,
+      };
+      surfaceGroups.push(group);
+    }
+
+    group.surfaces.push(psurf);
+    group.polys.push(psurf.polys);
+    group.normals.push(planeNormal);
+  }
+
+  const groups: BrushModelGroup[] = [];
+  for (let g = 0; g < surfaceGroups.length; g++) {
+    const group = surfaceGroups[g];
+    const geometry = _mergeGLPolys(group.surfaces, group.polys, group.normals);
+    if (geometry == null) continue;
+    groups.push({ baseTex: group.baseTex, lmPage: group.lmPage, geometry });
+  }
+  return groups;
+}
 
 /**
  * Draws brush entity `e`, keeping its meshes in `cache`, its render key's
@@ -195,72 +278,24 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
     let liquids: BrushLiquid[] | null = null;
 
     if (clmodel.surfaces && clmodel.nummodelsurfaces) {
-      // First pass: collect surfaces grouped by (baseTex, lightmap)
-      const surfaceGroups: BrushSurfaceGroup[] = [];
-      const startSurf = clmodel.firstmodelsurface;
+      // the merged solid geometries: loadWorld's for an inline submodel
+      // (brush_meshes.ts), shared by its entities, else merged here from the
+      // polygons (the world drawn as an entity, a model of another file)
+      const shared = rBrushModelGroups(clmodel);
+      const groups = shared ?? rMergeBrushPolys(clmodel);
 
-      for (let i = 0; i < clmodel.nummodelsurfaces; i++) {
-        const psurf = clmodel.surfaces[startSurf + i];
-        if (psurf == null) continue;
-        if (psurf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) continue;
-        // the world model drawn as an entity: loadWorld freed its polygons
-        // (frontend/world_desc.ts worldDescReleasePolys), so build them again
-        if (psurf.polys === null) buildSurfaceDisplayList(psurf, clmodel);
-        if (psurf.polys == null) continue;
-
-        // Get plane normal, flip if SURF_PLANEBACK
-        let planeNormal: Vec3Read | null = null;
-        if (psurf.plane != null) {
-          const pn = psurf.plane.normal;
-          if (psurf.flags & SURF_PLANEBACK) {
-            planeNormal = new Float32Array([-pn[0], -pn[1], -pn[2]]);
-          } else {
-            planeNormal = pn;
-          }
-        }
-
-        // buildSurfaceDisplayList read the texture of a surface with polys
-        const baseTex = psurf.texinfo?.texture ?? null;
-        if (baseTex === null) continue;
-        const lmTex = lightmapTextures[psurf.lightmaptexturenum];
-        if (lmTex != null) lightmapGpuUsed[psurf.lightmaptexturenum] = 1;
-
-        // Find existing group with same baseTex and lightmap (object reference match)
-        let group: BrushSurfaceGroup | null = null;
-        for (let g = 0; g < surfaceGroups.length; g++) {
-          if (
-            surfaceGroups[g].baseTex === baseTex &&
-            surfaceGroups[g].lmTex === lmTex
-          ) {
-            group = surfaceGroups[g];
-            break;
-          }
-        }
-
-        if (group === null) {
-          group = { surfaces: [], polys: [], normals: [], baseTex, lmTex };
-          surfaceGroups.push(group);
-        }
-
-        group.surfaces.push(psurf);
-        group.polys.push(psurf.polys);
-        group.normals.push(planeNormal);
-      }
-
-      // Second pass: create one merged mesh per group
       let childIdx = 0;
-      for (let g = 0; g < surfaceGroups.length; g++) {
-        const group = surfaceGroups[g];
-        const geom = _mergeGLPolys(
-          group.surfaces,
-          group.polys,
-          group.normals,
-        );
-        if (geom == null) continue;
+      for (let g = 0; g < groups.length; g++) {
+        const group = groups[g];
+        const geom = group.geometry;
+        const lmTex = lightmapTextures[group.lmPage];
+        // rMergeBrushPolys marked its surfaces' pages
+        if (shared !== null && lmTex != null) {
+          lightmapGpuUsed[group.lmPage] = 1;
+        }
 
         const t = rTextureAnimationFrame(group.baseTex, e.frame);
         const diffuse = t != null ? rTexture(t.glTexture) : null;
-        const lmTex = group.lmTex;
 
         // Use cached material to avoid shader recompilation
         const diffuseId = diffuse != null ? diffuse.id : 0;
@@ -573,7 +608,10 @@ function rDisposeBrushGroup(group: QuakeObject3D<THREE.Group>): void {
   group._quakeOwner = null;
   if (group.parent) group.parent.remove(group);
   for (const child of group.children as THREE.Mesh[]) { // brush meshes
-    if (child.geometry) child.geometry.dispose();
+    // an inline submodel's are its entities' to share (brush_meshes.ts)
+    if (child.geometry && !rIsBrushModelGeometry(child.geometry)) {
+      child.geometry.dispose();
+    }
   }
 }
 

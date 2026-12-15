@@ -886,6 +886,7 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
   const oldPrecache = sv.modelPrecache;
   const oldMessage = { ...framing.netMessage };
   const oldPhysics = prExtfuncs.SV_PlayerPhysics;
+  const oldCommand = prExtfuncs.SV_RunClientCommand;
   const edicts = prAllocEdicts(3, 105);
   try {
     sv.modelPrecache = ["", "progs/player.mdl"];
@@ -943,8 +944,26 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
     assert(noPredict(), "a progs with SV_PlayerPhysics");
     prExtfuncs.SV_PlayerPhysics = oldPhysics;
     assert(!noPredict(), "pmove again");
+
+    // SV_RunClientCommand: the client predicts the walk in pmove's hull only
+    prExtfuncs.SV_RunClientCommand = 1;
+    assert(!noPredict(), "SV_RunClientCommand's walk");
+    prExtfuncs.SV_PlayerPhysics = 1;
+    assert(!noPredict(), "SV_RunClientCommand with SV_PlayerPhysics");
+    ent.v.mins[2] = -18;
+    assert(noPredict(), "SV_RunClientCommand in a hull pmove doesn't trace");
+    ent.v.mins[2] = -24;
+    for (const movetype of [MOVETYPE_NOCLIP, MOVETYPE_FLY, MOVETYPE_TOSS]) {
+      ent.v.movetype = movetype;
+      assert(noPredict(), "SV_RunClientCommand's movetype " + movetype);
+    }
+    ent.v.movetype = MOVETYPE_WALK;
+    client.runsMoves = false;
+    assert(noPredict(), "SV_RunClientCommand, moves with the frame");
+    client.runsMoves = true;
   } finally {
     prExtfuncs.SV_PlayerPhysics = oldPhysics;
+    prExtfuncs.SV_RunClientCommand = oldCommand;
     Object.assign(framing.netMessage, oldMessage);
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;

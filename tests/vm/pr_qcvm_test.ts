@@ -32,6 +32,7 @@ import {
   pfFtos,
   pfStrzone,
   pfTokenize,
+  pr_no_playerphysics,
 } from "../../src/vm/builtins/core.ts";
 import {
   edAlloc,
@@ -40,6 +41,7 @@ import {
   prAllocClientEdicts,
   prAllocEdicts,
   prExtfields,
+  prExtfuncs,
   prLoadClientProgs,
   prLoadProgs,
 } from "../../src/vm/edict.ts";
@@ -573,18 +575,21 @@ Deno.test("the server finds its extension fields once, when a progs loads", () =
   withTwoVMs(({ server }) => {
     const found = () =>
       `${prExtfields.alpha}/${prExtfields.scale}/` +
-      `${prExtfields.gravity}/${prExtfields.items2}`;
+      `${prExtfields.gravity}/${prExtfields.items2}/` +
+      `${prExtfields.customphysics}/${prExtfields.pmove_flags}`;
     const p = new ProgsWriter();
     p.field("alpha", ev_float, 104);
     p.field("scale", ev_float, 105);
     p.field("gravity", ev_float, 106);
     p.field("items2", ev_float, 107);
+    p.field("customphysics", ev_function, 108);
+    p.field("pmove_flags", ev_float, 109);
     prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
-    assertEqual(found(), "104/105/106/107", "declared");
+    assertEqual(found(), "104/105/106/107/108/109", "declared");
 
     const [, bad] = badProgs()[0];
     assertThrows(() => prLoadProgs(bad), /wrong version/);
-    assertEqual(found(), "104/105/106/107", "kept after a bad load");
+    assertEqual(found(), "104/105/106/107/108/109", "kept after a bad load");
 
     prSwitchQCVM(clQcvm);
     try {
@@ -592,10 +597,36 @@ Deno.test("the server finds its extension fields once, when a progs loads", () =
     } finally {
       prSwitchQCVM(null);
     }
-    assertEqual(found(), "104/105/106/107", "kept after a client load");
+    assertEqual(found(), "104/105/106/107/108/109", "kept after a client load");
 
     prLoadProgs(server.data);
-    assertEqual(found(), "-1/-1/-1/-1", "none declared");
+    assertEqual(found(), "-1/-1/-1/-1/-1/-1", "none declared");
+  });
+});
+
+Deno.test("pr_no_playerphysics is read as a progs loads: at 1 its SV_PlayerPhysics is not looked up", () => {
+  withTwoVMs(() => {
+    const p = new ProgsWriter();
+    p.function("SV_PlayerPhysics", {}, () => [[OP_DONE]]);
+    p.function("SV_RunClientCommand", {}, () => [[OP_DONE]]);
+    const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
+    const was = pr_no_playerphysics.value;
+    try {
+      pr_no_playerphysics.value = 0;
+      prLoadProgs(data);
+      assertEqual(prExtfuncs.SV_PlayerPhysics > 0, true, "looked up at 0");
+      const command = prExtfuncs.SV_RunClientCommand;
+      assertEqual(command > 0, true, "SV_RunClientCommand");
+
+      // a change mid-level does nothing until the next load
+      pr_no_playerphysics.value = 1;
+      assertEqual(prExtfuncs.SV_PlayerPhysics > 0, true, "latched");
+      prLoadProgs(data);
+      assertEqual(prExtfuncs.SV_PlayerPhysics, 0, "not looked up at 1");
+      assertEqual(prExtfuncs.SV_RunClientCommand, command, "still looked up");
+    } finally {
+      pr_no_playerphysics.value = was;
+    }
   });
 });
 

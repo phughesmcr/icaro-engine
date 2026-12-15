@@ -41,6 +41,7 @@ does. The transports, rooms and lobby have no reference.
 | Other players drawn between snapshots | id, IW | done | #620; `cl_predict_players 1` extrapolates, as QuakeWorld does |
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
 | The server moves walking players by pmove and prediction follows what it sends (`PF_NOPREDICT`); `cl_nqpmove` is retired, still registered and inert | QW, QSS | done | #1258 |
+| A progs with `SV_RunClientCommand` is predicted (its walk in the standard hull), as FTEQW and Quakespasm-Spiked; one with only `SV_PlayerPhysics` is lerped | FTE, QSS | done | stage 5 PR 7 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
 | The server and prediction run one copy of NetQuake's movement | Icaro | done | #1026, #1030; friction, acceleration, swimming, noclip and the punch angle (`src/sim/nq_move.ts`), and the traced moves (`SV_FlyMove`, `SV_WalkMove`, `SV_TryUnstick`, `ClipVelocity`; `src/sim/nq_phys.ts`), each side supplying its traces, impacts and ground flag |
 | Moves sent before a teleport turned with the view, so a high-ping player leaves it facing forward | MVDSV | done | #1023 |

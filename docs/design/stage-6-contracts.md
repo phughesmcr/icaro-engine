@@ -271,8 +271,25 @@ water batches read them. Fifth part: a world sky's row holds its polygons as
 a triangle list in the sky pass's winding (positions only), from which the
 backend builds both sky layers' geometry at `loadWorld`. Liquids and sky keep
 their polygons: the turb pass and a brush entity drawing the world still read
-them. A brush model's sky and liquid rows have no vertices. `material`, the
-brush models, the pages and the planes come in the rest of 3c.
+them. A brush model's sky and liquid rows have no vertices. Sixth part: the
+models are the world (0) and its inline submodels, by `submodels[i].firstface`
+and `numfaces`. At `loadWorld` the backend builds each submodel's merged
+geometry, one a (texture, lightmap page) in first-seen order, which every
+entity drawing it shares and only `clearWorld` frees; their solid polygons go
+too. The world drawn as an entity, and a model of another file, still merge
+their polygons per entity. Seventh part: the external models (the precache
+list's brush models of their own `.bsp`, `worldDescExternals`) follow the
+world's rows, a file after another, so row k is still world surface k, and
+are in no leaf. They get the same shared geometry, and their polygons go too.
+An instance's `firstSurface` is its model's row (`worldDescFirstRow`), -1 for
+a model precached after the load, which still merges its polygons per entity.
+Eighth part: `material` numbers the textures the rows name, first named first
+(one a `Texture`, so the groups and their order are today's), and
+`materialTexture` holds each one's base handle. The world, water and brush
+builds group by it and read the handle from it; they still read a material's
+animation frames from its texture (`worldDescMaterial`) until the view's
+`materialTexture` and `materialAlternate` carry them. Those, the pages and the
+planes come in the rest of 3c.
 
 ### Tables written each view
 
