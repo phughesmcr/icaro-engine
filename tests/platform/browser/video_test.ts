@@ -9,6 +9,7 @@ await import("../../../src/render/world_surfaces.ts");
 const {
   vidParsePixelRatio,
   vidComputePixelRatio,
+  vidCheckPixelRatio,
   vidGetPixelRatio,
   vidResetPixelRatio,
   vidParseRenderScale,
@@ -17,7 +18,7 @@ const {
   vidSetTestCanvas,
   vidShutdown,
 } = await import("../../../src/platform/browser/video.ts");
-const { vidSetPalette, vid, d8to24table } = await import(
+const { vidSetPalette, vid, vidState, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
 const { rVrectToViewport } = await import(
@@ -363,6 +364,53 @@ function recorder(made) {
     });
   };
 }
+
+Deno.test("a window that grows after its last resize event fires one more", () => {
+  const { renderer } = vidState;
+  const { width, height } = vid;
+  const canvas = { width: 896, height: 304 };
+  const r = { xr: null, setSize() {}, setPixelRatio() {} };
+  let events = 0;
+  globalThis.window = {
+    innerWidth: 896,
+    innerHeight: 304,
+    devicePixelRatio: 2,
+    // the page's listener, as vidInit adds it
+    dispatchEvent: (e) => {
+      assertEqual(e.type, "resize");
+      events++;
+      vidResize(r, canvas);
+      return true;
+    },
+  };
+  try {
+    vidState.renderer = r;
+    vidSetTestCanvas(canvas);
+    vidResize(r, canvas);
+    vidCheckPixelRatio(); // any vid_dprcap left by another test
+    events = 0;
+    vidCheckPixelRatio();
+    assertEqual(events, 0, "the size the event gave");
+
+    window.innerHeight = 350; // 50 ms later, with no event
+    vidCheckPixelRatio();
+    assertEqual([events, vid.height, canvas.height].join(), "1,350,350");
+    vidCheckPixelRatio();
+    assertEqual(events, 1, "once");
+
+    // a headset owns the size: sessionend resizes
+    r.xr = { isPresenting: true };
+    window.innerHeight = 304;
+    vidCheckPixelRatio();
+    assertEqual(events, 1, "presenting");
+  } finally {
+    vidSetTestCanvas(null);
+    vidState.renderer = renderer;
+    vid.width = width;
+    vid.height = height;
+    delete globalThis.window;
+  }
+});
 
 Deno.test("vidRecreateRenderer keeps the canvas and the backend", async () => {
   await withGPU([fakeAdapter()], async (gpu, vidState) => {
