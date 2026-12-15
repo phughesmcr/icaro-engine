@@ -1350,6 +1350,9 @@ function pmFriction() {
   if (speed < 1) {
     vel[0] = 0;
     vel[1] = 0;
+    if (pmFlying()) {
+      vel[2] = 0;
+    }
     return;
   }
 
@@ -1374,8 +1377,11 @@ function pmFriction() {
   let drop = 0;
 
   if (waterlevel >= 2) {
-    // apply water friction
+    // apply water friction, even if in fly mode
     drop += speed * movevars.waterfriction * waterlevel * frametime;
+  } else if (pmFlying()) {
+    // Quakespasm-Spiked's fly friction
+    drop += speed * PM_FLYFRICTION * frametime;
   } else if (onground !== -1) {
     // apply ground friction
     const control = speed < movevars.stopspeed ? movevars.stopspeed : speed;
@@ -1640,6 +1646,136 @@ function pmGroundMove() {
   }
 }
 
+/**
+ * Whether this move is Quakespasm-Spiked's PM_FLY: a FLY player on pmove's
+ * own arm, which only runstandardplayerphysics (#347) runs. A FLY player
+ * on a pmove step takes NetQuake's arm (pmNQPlayerMove) instead.
+ */
+function pmFlying(): boolean {
+  return pmove.movetype === PM_MOVETYPE_FLY;
+}
+
+/**
+ * Quakespasm-Spiked's fly friction, its pm_flyfriction cvar's default.
+ * Deviation: a constant, since the movevars don't carry it.
+ */
+const PM_FLYFRICTION = 4;
+
+/** Up from the floor that a step's top must face (QSS MIN_STEP_NORMAL) */
+const MIN_STEP_NORMAL = 0.7;
+
+const _pmFlyWishvel = new Float32Array(3);
+const _pmFlyWishdir = new Float32Array(3);
+const _pmStepOriginal = new Float32Array(3);
+const _pmStepOriginalvel = new Float32Array(3);
+const _pmStepDown = new Float32Array(3);
+const _pmStepDownvel = new Float32Array(3);
+const _pmStepDest = new Float32Array(3);
+
+/**
+ * PM_FLY's move: the command's full view direction and its up move, with
+ * no gravity, accelerated as on the ground, then a step-slide.
+ * @see Quakespasm-Spiked Quake/pmove.c PM_FlyMove
+ */
+function pmFlyModeMove() {
+  const fmove = pmove.cmd.forwardmove;
+  const smove = pmove.cmd.sidemove;
+  const wishvel = _pmFlyWishvel;
+  for (let i = 0; i < 3; i++) {
+    wishvel[i] = forward[i] * fmove + right[i] * smove;
+  }
+  // QSS adds -upmove along gravitydir, which is straight down
+  wishvel[2] += pmove.cmd.upmove;
+
+  const wishdir = _pmFlyWishdir;
+  vectorCopy(wishvel, wishdir);
+  let wishspeed = vectorNormalize(wishdir);
+  if (wishspeed > movevars.maxspeed) {
+    vectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
+    wishspeed = movevars.maxspeed;
+  }
+
+  pmAccelerate(wishdir, wishspeed, movevars.accelerate);
+  pmStepSlideMove();
+}
+
+/**
+ * Slides along what it hits, and on a wall or step tries the move again a
+ * step higher, keeping whichever went further level. Its in_air false arm,
+ * with pm_stepdown off (QSS's default), which PM_FLY alone runs here.
+ * @see Quakespasm-Spiked Quake/pmove.c PM_StepSlideMove
+ */
+function pmStepSlideMove() {
+  const original = _pmStepOriginal;
+  const originalvel = _pmStepOriginalvel;
+  vectorCopy(pmove.origin, original);
+  vectorCopy(pmove.velocity, originalvel);
+
+  const blocked = pmFlyMove();
+  if (blocked === 0) {
+    return; // moved the entire distance
+  }
+
+  const down = _pmStepDown;
+  const downvel = _pmStepDownvel;
+  vectorCopy(pmove.origin, down);
+  vectorCopy(pmove.velocity, downvel);
+  vectorCopy(original, pmove.origin);
+  vectorCopy(originalvel, pmove.velocity);
+
+  // move up a stair height
+  const dest = _pmStepDest;
+  vectorCopy(pmove.origin, dest);
+  dest[2] += STEPSIZE;
+  let trace = tracePlayerMove(pmove.origin, dest);
+  if (!trace.startsolid && !trace.allsolid) {
+    vectorCopy(trace.endpos, pmove.origin);
+  }
+
+  pmFlyMove();
+
+  // press down the stepheight
+  vectorCopy(pmove.origin, dest);
+  dest[2] -= STEPSIZE;
+  trace = tracePlayerMove(pmove.origin, dest);
+  let useDown = trace.fraction !== 1 &&
+    trace.plane.normal[2] < MIN_STEP_NORMAL;
+  if (!useDown) {
+    if (!trace.startsolid && !trace.allsolid) {
+      vectorCopy(trace.endpos, pmove.origin);
+    }
+    if (pmove.origin[2] < original[2]) {
+      useDown = true;
+    }
+  }
+
+  if (!useDown) {
+    // decide which one went further level
+    const dx = down[0] - original[0];
+    const dy = down[1] - original[1];
+    const ux = pmove.origin[0] - original[0];
+    const uy = pmove.origin[1] - original[1];
+    useDown = dx * dx + dy * dy >= ux * ux + uy * uy;
+  }
+
+  if (useDown) {
+    vectorCopy(down, pmove.origin);
+    vectorCopy(downvel, pmove.velocity);
+    return;
+  }
+
+  // copy z value from slide move
+  pmove.velocity[2] = downvel[2];
+
+  if (onground === -1 && waterlevel < 2 && (blocked & 2) !== 0) {
+    // in pm_airstep mode, walking up a 16 unit high step kills 16% of
+    // horizontal velocity
+    const scale = 1 - 0.01 * (pmove.origin[2] - original[2]);
+    pmove.velocity[0] *= scale;
+    pmove.velocity[1] *= scale;
+  }
+}
+
 /** @see QW/client/pmove.c PM_AirMove */
 function pmAirMove() {
   let fmove = pmove.cmd.forwardmove;
@@ -1711,7 +1847,8 @@ function pmCatagorizePosition() {
 
     if (onground !== -1) {
       pmove.waterjumptime = 0;
-      if (!tr.startsolid && !tr.allsolid) {
+      // PM_FLY isn't pulled onto the ground (QSS PM_CategorizePosition)
+      if (!tr.startsolid && !tr.allsolid && !pmFlying()) {
         vectorCopy(tr.endpos, pmove.origin);
       }
     }
@@ -2732,7 +2869,10 @@ function runPlayerMove(): void {
   // command's yaw, which the server's pmove step passes as well
   onladder = waterlevel < 2 && ladderAheadOfPlayer(pmove.angles[YAW]);
 
-  if (waterlevel === 2) {
+  // PM_FLY neither water jumps nor jumps, nor lets go of a held jump
+  // (Quakespasm-Spiked PM_PlayerMove, PM_CheckJump)
+  const fly = pmFlying();
+  if (waterlevel === 2 && !fly) {
     checkWaterJump();
   }
 
@@ -2740,7 +2880,9 @@ function runPlayerMove(): void {
     pmove.waterjumptime = 0;
   }
 
-  if (pmove.cmd.buttons & BUTTON_JUMP) {
+  if (fly) {
+    // no jump
+  } else if (pmove.cmd.buttons & BUTTON_JUMP) {
     jumpButton();
   } else {
     pmove.oldbuttons &= ~BUTTON_JUMP;
@@ -2750,13 +2892,16 @@ function runPlayerMove(): void {
   // does, so a jump or a push past sv_maxvelocity predicts as it runs
   checkVelocity();
 
-  // a ladder takes NetQuake's friction, in pmLadderMove
-  if (!onladder) {
+  // a ladder takes NetQuake's friction, in pmLadderMove; PM_FLY flies past
+  // one, as Quakespasm-Spiked's does
+  if (!onladder || fly) {
     pmFriction();
   }
 
   if (waterlevel >= 2) {
     pmWaterMove();
+  } else if (fly) {
+    pmFlyModeMove();
   } else if (onladder) {
     pmLadderMove();
   } else {

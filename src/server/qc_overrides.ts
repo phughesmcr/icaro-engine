@@ -250,7 +250,7 @@ function clientOf(ent: Edict): Client | null {
  * input_* globals (svInput's step for any the progs lacks), against the
  * physents around it, written back, then linked and touched if e is solid.
  * WALK walks (as dead for a player with no health), TOSS and BOUNCE move as
- * dead, FLY flies, NOCLIP as QW's spectator. Deviation: any other movetype,
+ * dead, FLY flies as Quakespasm-Spiked's PM_FLY, NOCLIP as QW's spectator. Deviation: any other movetype,
  * and a time of 0 or less, returns at once; Quakespasm-Spiked runs PM_NONE,
  * which writes back the ground and water and links the edict.
  *
@@ -260,10 +260,9 @@ function clientOf(ent: Edict): Client | null {
  * teleport_time and no lock. Jump held is .pmove_flags (and the ladder),
  * or the client's without the field.
  *
- * Deviations from Quakespasm-Spiked: FLY is NetQuake's fly move (SV_FlyMove
- * with no gravity, as CSQC's #347 and the server's MOVETYPE_FLY move it),
- * not its PM_FLY; one hull for any box; .gravity scales gravity as on a
- * pmove step; and a move's solid touches run once each.
+ * Deviations from Quakespasm-Spiked: one hull for any box; .gravity scales
+ * gravity as on a pmove step; a move's solid touches run once each; and
+ * PM_FLY's friction is pm_flyfriction's default, 4 (pmove.ts PM_FLYFRICTION).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_both_pmove
  */
 export function pfRunstandardplayerphysics(): void {
@@ -344,18 +343,9 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
   }
   s.dead = dead;
   s.spectator = spectator;
-  // fly is pmove's NetQuake arm, from a clean NetQuake state as CSQC's #347
-  s.nqphysics = fly;
+  // fly is Quakespasm-Spiked's PM_FLY, on pmove's own arm as CSQC's #347
+  s.nqphysics = false;
   s.movetype = fly ? PM_MOVETYPE_FLY : PM_MOVETYPE_WALK;
-  if (fly) {
-    s.waterlevel = -1; // recomputed from the origin
-    s.onladder = false;
-    s.entangles.fill(0);
-    s.oldorigin.set(v.origin);
-    s.nqvalid = false;
-    s.movedir.fill(0);
-    s.punchangle.fill(0);
-  }
 
   svFillMovevars(svMovevars);
   svMovevars.entgravity = svPlayerGravity(ent);

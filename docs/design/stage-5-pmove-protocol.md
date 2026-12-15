@@ -752,8 +752,8 @@ is [below](#depends-on-stage-4).
 
    Checked in PR 7: the client predicts an `SV_RunClientCommand` player only
    for the walk in the standard hull. #347 runs QW's spectator move for
-   `NOCLIP`, where the client's arm is NetQuake's, and NetQuake's fly move for
-   `FLY`, as the client's #347 does (QSS has `PM_FLY`). #347 reads
+   `NOCLIP`, where the client's arm is NetQuake's, and QSS's `PM_FLY` for `FLY`,
+   as the client's #347 does (2026-12-15; it was NetQuake's fly move). #347 reads
    `input_timelength` as written while the progs leaves it, so a function of
    only #347 lands where the pmove step does (`player_test.ts`). The solid
    touches of a step are kept before its link, as a trigger's touch may run
