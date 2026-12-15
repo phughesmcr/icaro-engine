@@ -85,7 +85,11 @@ let booted = null;
  * the game module, frame and step.
  */
 export async function serverRealm(
-  { argv = [], map = null, levelCommands = false } = {},
+  { argv = [], map = null, levelCommands = false }: {
+    argv?: string[];
+    map?: string | null;
+    levelCommands?: boolean;
+  } = {},
 ) {
   if (booted !== null) throw new Error("serverRealm: already booted");
   const args = ["quake", ...argv];

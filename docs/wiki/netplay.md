@@ -37,6 +37,7 @@ does. The transports, rooms and lobby have no reference.
 | Relay-only connections, so peers don't see each other's IP | Icaro | missing | |
 | Lobby sharding, and reporting or banning a host | Icaro | missing | one Durable Object; a name filter and a blocked-hosts list (#609) |
 | Joining stays connected while a map downloads | Icaro | done | #931 |
+| A level change while a client is joining restarts its join: the server holds the new serverinfo until the client's last `prespawn`, `spawn` or `begin` is in | Icaro | done | QuakeWorld puts `spawncount` in those commands instead (`src/server/signon.ts` `svStartSignon`) |
 | Each move runs as it arrives, with its own length | id | done | #615, #788 |
 | Numbered moves and exact acks | id | done | #623 |
 | Prediction corrections decay instead of snapping | Icaro | done | #623 |

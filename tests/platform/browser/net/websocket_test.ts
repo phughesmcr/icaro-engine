@@ -851,6 +851,45 @@ Deno.test("WS: page hide sends clc_disconnect and closes", async () => {
   }
 });
 
+Deno.test("WS: a message that comes in with the handshake reply is kept", async () => {
+  const teardown = setupServer({ maxclients: 4, sockets: 10 });
+  try {
+    const first = gameMessage(
+      net_framing.WS_CHANNEL_RELIABLE,
+      0,
+      -1,
+      new Uint8Array([11]),
+    );
+    socketFactory = (url) => {
+      const { pair } = openServerSession(url);
+      // as Deno's WebSocket can: both messages with no await run in between
+      pair.server.send = (reply) =>
+        setTimeout(() => {
+          for (const data of [reply, first]) {
+            const copy = new Uint8Array(data).buffer;
+            if (pair.client.onmessage !== null) {
+              pair.client.onmessage({ data: copy });
+            }
+          }
+        }, 1);
+      pair.client.open();
+      return pair.client;
+    };
+
+    const { result: sock } = await captureOutput(() =>
+      client.wsConnect("ws://127.0.0.1:4433")
+    );
+    assert(sock !== null, "connected");
+    const results = drainClient(sock);
+    assertEqual(results[0].ret, 1, "the server's first reliable message");
+    assertEqual(results[0].payload[0], 11, "its payload");
+
+    client.wsClose(sock);
+  } finally {
+    await captureOutput(() => teardown());
+  }
+});
+
 Deno.test("WS: protocol errors from the server disconnect the client", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {

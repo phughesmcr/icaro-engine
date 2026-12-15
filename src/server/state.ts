@@ -364,6 +364,13 @@ export class Client {
   declare entgravitySent: number;
   declare privileged: boolean;
   declare sendsignon: number;
+  /**
+   * Not in C: it has been sent an svc_signonnum and hasn't answered it
+   * (prespawn, spawn or begin). Never more than one at a time.
+   */
+  declare signonOwed: boolean;
+  /** Not in C: its serverinfo waits for that answer (svStartSignon) */
+  declare serverinfoHeld: boolean;
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
@@ -515,6 +522,8 @@ export class Client {
     this.entgravitySent = 1;
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
+    this.signonOwed = false;
+    this.serverinfoHeld = false;
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
     this.csdownloadPos = CSDOWNLOAD_NONE;
