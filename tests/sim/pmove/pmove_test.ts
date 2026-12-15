@@ -627,6 +627,50 @@ function cornerWorld() {
   return { hulls: [hull, hull] };
 }
 
+/**
+ * A floor at z -8 and a wall whose face, y 1200, looks to -y: a point on the
+ * plane is in the wall (a plane's front child), as on lq_e1m1's y 1624 face
+ */
+function northWallWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = {
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+      },
+    ],
+    planes: [plane(2, -8), plane(1, 1200)],
+  };
+  return { hulls: [hull, hull] };
+}
+
+Deno.test("a player held into a wall isn't moved along it by the snap", () => {
+  // the wire rounds y onto the wall's plane, in the wall, so the snap's nudge
+  // backs a 1/8 off it, where a trace into the wall moves a little but gets
+  // no further than the player was: the snap isn't kept, and x stays off the
+  // grid (lq_e1m1 at x 960.031, where the grid is flush with a wall across)
+  const state = worldMove(
+    northWallWorld(),
+    [1500.031, 1199.969, -7.969],
+    320,
+    0,
+  );
+  state.angles.set([0, 90, 0]);
+  state.cmd.angles.set([0, 90, 0]);
+  const vars = createMovevars();
+  for (let i = 0; i < 5; i++) playerMove(state, vars);
+  assertNear(state.origin[0], 1500.031, 0.0001, "x");
+  assertNear(state.origin[1], 1199.969, 0.0001, "y");
+});
+
 Deno.test("a walk 0.001 into a wall's corner starts from the wire's origin, clear of it, and goes on", () => {
   // lq_e1m2: moves left the player 0.001 inside the corner's x, 1/32 in
   // front of its face; walking into the face (-y) stopped it for good

@@ -107,6 +107,7 @@ const _pmWaterjumpSpot = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
 const _pmNudged = new Float32Array(3);
 const _pmWishEnd = new Float32Array(3);
+const _pmWishDir = new Float32Array(2);
 const _pmNudgeSign = [0, -1, 1];
 
 // pmUnroundOrigin's steps along each axis, within half a wire step (1/16)
@@ -1873,11 +1874,12 @@ function checkWaterJump() {
  * the origin as it was, and a player that moves drifted a fraction into a
  * wall's corner, then walks into the wall, stays stopped there. pmove's own
  * arm snaps a step that starts still and stuck (stillAndStuck), which frees
- * it, keeping a blocked step's snap only if the walk is free from there, and
- * rounding the height up (snapUp); Quakespasm-Spiked snaps every step, which loses a step's motion under
- * 1/16 unit on an axis (a slight heading, a slow walk), and snapping every
- * still step left a player flush against a wall they had stood by, to stick
- * walking along it. Its further axial and step-up tries are not ported.
+ * it, keeping a blocked step's snap only if its walk gets further from there
+ * than from where it stood (wishReach), and rounding the height up (snapUp);
+ * Quakespasm-Spiked snaps every step, which loses a step's motion under 1/16
+ * unit on an axis (a slight heading, a slow walk), and snapping every still
+ * step left a player flush against a wall they had stood by, to stick walking
+ * along it. Its further axial and step-up tries are not ported.
  * @see QW/client/pmove.c NudgePosition
  * @see Quakespasm-Spiked Quake/pmove.c PM_NudgePosition
  */
@@ -1909,11 +1911,28 @@ function wishBlocked(): boolean {
   const x = c * fmove + s * smove;
   const y = s * fmove - c * smove;
   const len = Math.hypot(x, y);
+  _pmWishDir[0] = x / len;
+  _pmWishDir[1] = y / len;
+  return wishReach(pmove.origin) === 0;
+}
+
+/**
+ * How far along the wish direction wishBlocked last found (_pmWishDir) a trace
+ * of one unit from the origin ends, measured from `from`
+ */
+function wishReach(from: Vec3Read): number {
+  const o = pmove.origin;
+  const d = _pmWishDir;
   const end = _pmWishEnd;
-  end[0] = pmove.origin[0] + x / len;
-  end[1] = pmove.origin[1] + y / len;
-  end[2] = pmove.origin[2];
-  return tracePlayerMove(pmove.origin, end).fraction === 0;
+  end[0] = o[0] + d[0];
+  end[1] = o[1] + d[1];
+  end[2] = o[2];
+  const tr = tracePlayerMove(o, end);
+  if (tr.fraction === 0) {
+    return (o[0] - from[0]) * d[0] + (o[1] - from[1]) * d[1];
+  }
+  const e = tr.endpos;
+  return (e[0] - from[0]) * d[0] + (e[1] - from[1]) * d[1];
 }
 
 const STUCK_NONE = 0;
@@ -2669,10 +2688,12 @@ function runPlayerMove(): void {
   }
 
   // a step that starts still and stuck moves from the wire's origin, or a
-  // blocked one does if that frees it: a walk into a plain wall isn't snapped
+  // blocked one does if its walk gets further from there than the player
+  // stood (more than the 1/16 the rounding can move it): a walk into a plain
+  // wall isn't snapped, nor moved along it
   const stuck = stillAndStuck();
   nudgePosition(stuck !== STUCK_NONE);
-  if (stuck === STUCK_BLOCKED && wishBlocked()) {
+  if (stuck === STUCK_BLOCKED && wishReach(_pmNudgeBase) <= 1 / 16) {
     vectorCopy(_pmNudgeBase, pmove.origin);
   }
 
