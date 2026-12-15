@@ -298,9 +298,13 @@ export function svCheckEntGravity(client: Client, resent: boolean): void {
  * Here the serverinfo waits for the answer, which the client always sends:
  * one svc_signonnum at a time is unanswered, so each answer's level is known
  * and the protocol stays as it is.
+ *
+ * rejoining: the level is the one it plays, and its player stays in it.
  * @see QW/server/sv_user.c SV_Spawn_f
  */
-export function svStartSignon(client: Client): void {
+export function svStartSignon(client: Client, rejoining = false): void {
+  client.rejoining = rejoining;
+  if (rejoining === false) client.rejoinIntermission = 0;
   if (client.signonOwed === true && client.sendsignon === PRESPAWN_DONE) {
     client.serverinfoHeld = true;
     client.spawned = false;

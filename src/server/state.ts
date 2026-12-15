@@ -371,6 +371,10 @@ export class Client {
   declare signonOwed: boolean;
   /** Not in C: its serverinfo waits for that answer (svStartSignon) */
   declare serverinfoHeld: boolean;
+  /** Not in C: it signs on again to the level it plays (svReconnect) */
+  declare rejoining: boolean;
+  /** Not in C: the cl.intermission it had when it did, 0 for none */
+  declare rejoinIntermission: number;
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
@@ -524,6 +528,8 @@ export class Client {
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonOwed = false;
     this.serverinfoHeld = false;
+    this.rejoining = false;
+    this.rejoinIntermission = 0;
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
     this.csdownloadPos = CSDOWNLOAD_NONE;

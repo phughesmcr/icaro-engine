@@ -8,8 +8,6 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../net/msg_write.ts";
-import { cmdExecuteString } from "../console/cmd.ts";
-import { srcCommand } from "../console/cmd_state.ts";
 import {
   svc_disconnect,
   svc_stufftext,
@@ -128,11 +126,9 @@ export function svSendReconnect() {
   netSendToAll(_sendReconnectMsg, 5);
 
   // sv_main.c: run now, not queued, so the local client draws the loading
-  // plaque while still signed on, before hostClearMemory resets signon. It
-  // re-tokenizes, so a caller reads no cmdArgv after svSpawnServer
-  if (svMainDeps.dedicated() === false) {
-    cmdExecuteString("reconnect", srcCommand);
-  }
+  // plaque while still signed on, before hostClearMemory resets signon. C runs
+  // the "reconnect" command, which here may also ask for the level (svReconnect)
+  if (svMainDeps.dedicated() === false) svMainDeps.hostExpectSignon();
 }
 
 /**

@@ -45,11 +45,14 @@ export interface SvMainDeps {
   hostClearMemory(): void;
   /** client.h cls.state == ca_dedicated: no local client can ever connect */
   dedicated(): boolean;
+  /** host_cmd.c Host_Reconnect_f: the local client waits for a new level */
+  hostExpectSignon(): void;
 }
 
 export const svMainDeps: SvMainDeps = {
   hostClearMemory: () => sysError("Host_ClearMemory: not registered"),
   dedicated: () => true,
+  hostExpectSignon() {},
 };
 
 /** Fills svMainDeps; the wiring calls it (src/wire/server.ts). */

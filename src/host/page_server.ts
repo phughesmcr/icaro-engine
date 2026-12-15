@@ -78,6 +78,7 @@ export const pageServerCmds: HostServerCmds = {
     conPrintf("Only the server may changelevel\n");
   },
   restart() {},
+  reconnect() {},
   savegame() {
     conPrintf("Not playing a local game.\n");
   },

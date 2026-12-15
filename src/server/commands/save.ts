@@ -136,7 +136,10 @@ function hostSaveRefusal() {
   // the loaded game
   if (sv.nomonsters) return 'Can\'t save when using "nomonsters".\n';
 
-  if (serverCmdDeps.localClient().intermission !== 0) {
+  if (
+    serverCmdDeps.localClient().intermission !== 0 ||
+    svs.clients[0].rejoinIntermission !== 0 // not at the client yet
+  ) {
     return "Can't save in intermission.\n";
   }
 

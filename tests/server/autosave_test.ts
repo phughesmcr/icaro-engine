@@ -23,6 +23,7 @@ import {
 import { cbufAddText, cbufExecute } from "../../src/console/cmd.ts";
 import { cvarFindVar, cvarSetValue } from "../../src/console/cvar.ts";
 import { hostCheckAutosave } from "../../src/server/autosave.ts";
+import { svReconnect } from "../../src/server/commands/level.ts";
 import { hostAutoSaveServer } from "../../src/server/commands/save.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
@@ -263,6 +264,51 @@ Deno.test("sv_autosave: what holds a save back", () => {
     player().movetype = MOVETYPE_WALK;
   }
   assert(sv.autosave.cheat === 0.5, "cheat time " + sv.autosave.cheat);
+});
+
+Deno.test("a save during a reconnect has the player alive, and none is made in an intermission", () => {
+  newGame();
+  const socket = peer.client.netconnection;
+  const address = socket.address;
+  socket.address = "LOCAL";
+  const save = (name) => {
+    cbufAddText("save " + name + "\n");
+    cbufExecute();
+    return storageListSettingKeys().includes("quake_save_" + name);
+  };
+  try {
+    calm(100);
+    mark(61);
+    const solid = player().solid;
+    svReconnect();
+    assert(peer.client.spawned === false, "not signing on");
+    assert(checkSaves() === true, "no autosave");
+    assert(save("rejoin") === true, "no save");
+    waitSignon();
+    for (const name of ["rejoin", "autosave/" + MAP]) {
+      mark(3);
+      cbufRun('load "' + name + '"');
+      waitSignon();
+      expectShells(61, name);
+      assert(player().deadflag === 0, name + ": dead");
+      assert(player().solid === solid, name + ": not solid");
+    }
+
+    // the page has no intermission from its serverinfo to its svc_intermission
+    local.intermission = 1;
+    svReconnect();
+    local.intermission = 0;
+    calm(100);
+    assert(checkSaves() === false, "an autosave in the intermission");
+    assert(save("inter") === false, "a save in the intermission");
+    waitSignon();
+  } finally {
+    local.intermission = 0;
+    socket.address = address;
+  }
+  newGame();
+  calm(100);
+  assert(checkSaves() === true, "no autosave on the next level");
 });
 
 Deno.test("sv_autosave: Ironwail's score", () => {
