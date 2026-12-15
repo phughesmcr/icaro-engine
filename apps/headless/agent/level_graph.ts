@@ -17,7 +17,7 @@ let navDeathmatch = false;
 // agentStatEvents' level event). agentNav builds it on first use: the
 // build is hundreds of milliseconds of main-thread time (about 1.3 s under
 // the 4x low-end throttle, tools/browser/perf.js) and a game whose agent
-// never walks or maps (`?map=` starts one through agentNewGame) never needs
+// never walks or maps (`?agent=` with `?map=` starts one) never needs
 // it. The entity lump is filtered for the game's skill and mode as the
 // server did, read now, not at first use.
 export function agentNavBuild(): void {

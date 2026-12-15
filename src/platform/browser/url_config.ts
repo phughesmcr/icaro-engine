@@ -626,6 +626,22 @@ export function urlCfgParse(search: string | URLSearchParams): URLCfgConfig {
 }
 
 /**
+ * The console commands a player's ?map= link runs: the map at that skill, in
+ * single player. With listen (?listen= beside it) the game keeps the
+ * maxplayers, deathmatch and coop it has, as `-listen <n> +map` does.
+ * Throws on a name urlCfgParse would refuse, which could end the command.
+ */
+export function urlCfgMapCommands(
+  map: string,
+  skill: number,
+  listen: boolean,
+): string {
+  if (AGENT_MAP_ARG.test(map) === false) throw new Error("bad map name");
+  const single = listen ? "" : "maxplayers 1\ndeathmatch 0\ncoop 0\n";
+  return "skill " + skill + "\n" + single + "map " + map + "\n";
+}
+
+/**
  * The command line urlCfgParse's result stands for, as comInitArgv takes
  * it: [] when there is nothing to pass, otherwise "quake" and the flags.
  * withGame false leaves ?game= out (apps/web/src/main.ts: the link asked for a pack of
