@@ -5,7 +5,7 @@
 // headless.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -62,6 +62,7 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalVector,
+  progsDeps,
   prSetGlobalFloat,
   prSetGlobalInt,
 } from "../../../src/vm/progs.ts";
@@ -100,8 +101,10 @@ const N = {
   wasfreed: 353,
   copyentity: 400,
   findchain: 402,
+  findchainfloat: 403,
   setattachment: 443,
   findflags: 449,
+  findchainflags: 450,
   edict_num: 459,
   numentityfields: 496,
   entityfieldname: 497,
@@ -303,6 +306,82 @@ Deno.test("csqc edicts: spawn, remove, find and copy on the program's own table"
     assertEqual(spawn().index, 1);
     bi(N.remove, ref(edict(0)));
     assertEqual(edict(0).free, false, "the world stays");
+  }));
+
+Deno.test("csqc edicts: the searches take any start, and chain through .chain or a field", () =>
+  withProgram(() => {
+    const world = { i: 0 };
+    const tag = { i: F.tag }, num = { i: F.num };
+    const all = Array.from({ length: 6 }, spawn); // 1 to 6
+    const red = inVM(() => prAppendString("red"));
+    const red2 = inVM(() => prAppendString("red"));
+    for (const n of [1, 3, 5]) edict(n)._intView[F.tag] = red;
+    edict(6)._intView[F.tag] = red2;
+    all.forEach((e, k) => e._floatView[F.num] = k + 1.5);
+    bi(N.remove, ref(edict(3)));
+
+    // the start is the raw number: -1 looks at the world too
+    assertEqual(bi(N.find, { i: -1 }, tag, { s: "" }).i, 0, "the world itself");
+    assertEqual(bi(N.find, { i: -1 }, tag, { s: "red" }).i, 1);
+    edict(0)._floatView[F.num] = 4;
+    assertEqual(bi(N.findfloat, { i: -1 }, num, 4).i, 0);
+    assertEqual(bi(N.findflags, { i: -1 }, num, 1).i, 1, "1.5 is 1");
+    edict(0)._floatView[F.num] = 0;
+    for (const start of [6, 7, 5000, 0x7fffffff]) {
+      assertEqual(bi(N.find, { i: start }, tag, { s: "" }).i, 0);
+      assertEqual(bi(N.findfloat, { i: start }, num, 2.5).i, 0);
+      assertEqual(bi(N.findflags, { i: start }, num, 7).i, 0);
+    }
+    const { hostError } = progsDeps;
+    progsDeps.hostError = (message) => {
+      throw new Error(message);
+    };
+    try {
+      for (const b of [N.find, N.findfloat, N.findflags]) {
+        assertThrows(() => bi(b, { i: -4 }, num, 0), /bad number -3/, "-4");
+      }
+    } finally {
+      progsDeps.hostError = hostError;
+    }
+    assertEqual(bi(N.find, ref(edict(1)), tag, { s: "red" }).i, 5, "3 is free");
+    // a field the program has none of is "", not the next edict's first word
+    const past = { i: edict(0)._entityfields };
+    edict(2)._intView[0] = red;
+    edict(2)._floatView[1] = 8;
+    assertEqual(bi(N.find, world, past, { s: "red" }).i, 0);
+    assertEqual(bi(N.find, world, past, { s: "" }).i, 1);
+    assertEqual(bi(N.findfloat, world, { i: past.i + 1 }, 8).i, 0);
+    assertEqual(bi(N.findflags, world, { i: past.i + 1 }, 8).i, 0);
+
+    const chain = (head, next) => {
+      const list = [];
+      for (let e = head; e !== 0; e = next(edict(e))) list.push(e);
+      return list.join();
+    };
+    const viaChain = (e) => e.v.chain;
+    const viaField = (e) => e._intView[F.tag_entity];
+    const field = { i: F.tag_entity };
+    // the world is never in a chain, so its own link stays
+    edict(0)._intView[F.tag] = red;
+    edict(0).v.chain = 4;
+    assertEqual(chain(bi(N.findchain, tag, { s: "red" }).i, viaChain), "6,5,1");
+    assertEqual(
+      chain(bi(N.findchain, tag, { s: "red" }, field).i, viaField),
+      "6,5,1",
+    );
+    assertEqual(edict(0).v.chain, 4);
+    assertEqual(bi(N.findchain, tag, { s: "blue" }).i, 0, "the world for none");
+    assertEqual(chain(bi(N.findchainflags, num, 2).i, viaChain), "6,2");
+    assertEqual(
+      chain(bi(N.findchainflags, num, 4.5, field).i, viaField),
+      "6,5,4",
+    );
+    edict(2)._floatView[F.num] = 5.5;
+    assertEqual(chain(bi(N.findchainfloat, num, 5.5).i, viaChain), "5,2");
+    assertEqual(
+      chain(bi(N.findchainfloat, num, 5.5, field).i, viaField),
+      "5,2",
+    );
   }));
 
 Deno.test("csqc world: findbox chains the edicts whose boxes touch it, through .chain or a field", () =>

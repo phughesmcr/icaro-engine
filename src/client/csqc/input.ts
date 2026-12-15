@@ -51,10 +51,10 @@ import {
   clGetFrame,
   clGetIncomingSequence,
   clGetOutgoingSequence,
+  clientMove,
+  clientMovevars,
   clRunPlayerPhysics,
-  movevars,
   PlayerState,
-  pmove,
 } from "../predict/prediction.ts";
 import {
   BUTTON_JUMP,
@@ -330,7 +330,7 @@ function addProgramPhysents(state: PlayerMove): void {
     _absmin,
     _absmax,
     _frametime,
-    movevars.maxvelocity,
+    clientMovevars.maxvelocity,
     0, // the program has no players' edicts
     -1,
   );
@@ -437,9 +437,9 @@ function pfRunstandardplayerphysics(): void {
   v.flags = _to.onground ? flags | FL_ONGROUND : flags & ~FL_ONGROUND;
   // a program's entity by its number; the server's have no CSQC edict, so
   // they are world, as QSS's (info < 0 there). Left as it was in the air
-  const ground = pmGetOnGround(pmove);
+  const ground = pmGetOnGround(clientMove);
   if (ground !== -1) {
-    const info = pmove.physents[ground].info;
+    const info = clientMove.physents[ground].info;
     v.groundentity = info < 0 ? -info : 0;
   }
   v.teleport_time = _to.waterjumptime > 0 ?
@@ -451,7 +451,7 @@ function pfRunstandardplayerphysics(): void {
     let pmFlags = pmoveFlags & ~(PMF_JUMP_HELD | PMF_LADDER);
     if ((_to.oldbuttons & BUTTON_JUMP) !== 0) pmFlags |= PMF_JUMP_HELD;
     // the step's ladder, as the server's #347 reads it (NOCLIP's arm clears it)
-    if (pmGetOnLadder(pmove)) pmFlags |= PMF_LADDER;
+    if (pmGetOnLadder(clientMove)) pmFlags |= PMF_LADDER;
     ed._floatView[flagsField] = pmFlags;
   }
 }

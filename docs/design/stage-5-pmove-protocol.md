@@ -738,9 +738,10 @@ is [below](#depends-on-stage-4).
    under pmove.c's names) and the test-only entry points `pmNQMove`,
    `pmPointContents` and `pmTestPlayerPosition` can go.
 
-   Checked in PR 6: the row stays while `prediction.ts` exports the client's
-   state as `pmove` and `movevars`; renaming them is a mechanical PR of its
-   own. `pmTestPlayerPosition` now has a caller (`pmove_driver.ts`).
+   Checked in PR 6: the row stayed while `prediction.ts` exported the client's
+   state as `pmove` and `movevars`. They are now `clientMove` and
+   `clientMovevars`, and the row is gone. `pmTestPlayerPosition` now has a
+   caller (`pmove_driver.ts`).
    `pmNQMove` and `pmPointContents` are still test-only, and can go with
    the NetQuake walk arm, which prediction no longer runs. Done after
    decision 2: the walk arm, `pmNQMove` and `pmPointContents` are gone,

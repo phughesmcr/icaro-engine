@@ -210,11 +210,6 @@ const sensitivity = {
     return inWebPort.sensitivity.value;
   },
 };
-const movevars = {
-  get maxspeed() {
-    return inWebPort.movevars.maxspeed;
-  },
-};
 
 // BROWSER KEY MAPPING
 //
@@ -2415,7 +2410,8 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
     // the C has no touch stick).
     const touchMove = touchGetMoveInput();
     const key = cl_movespeedkey.value;
-    const maxspeed = movevars.maxspeed > 0 ? movevars.maxspeed : Infinity;
+    const serverMax = inWebPort.movevars.maxspeed;
+    const maxspeed = serverMax > 0 ? serverMax : Infinity;
     const forwardspeed = touchMove.forward >= 0 ?
       cl_forwardspeed.value :
       cl_backspeed.value;

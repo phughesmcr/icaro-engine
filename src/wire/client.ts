@@ -65,7 +65,7 @@ import {
   hostAutoSave,
   hostAutosaveVisible,
 } from "../host/commands/save_page.ts";
-import { movevars } from "../client/predict/prediction.ts";
+import { clientMovevars } from "../client/predict/prediction.ts";
 import { scrFovScale } from "../ui/screen/view_size.ts";
 
 /**
@@ -106,7 +106,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
     csqcSensitivity: () => csqcInput.sensitivity,
     csqcCursor: () => csqcInput.cursor,
     scrFovScale,
-    movevars,
+    movevars: clientMovevars,
     cl_backspeed,
     cl_forwardspeed,
     cl_movespeedkey,
