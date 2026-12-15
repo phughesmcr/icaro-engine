@@ -1,7 +1,8 @@
 // Headless benchmark of the client's map build: glBuildLightmaps (lightmap
 // blocks, surface display lists, .lit lightmaps, and rBuildWorldMeshes into
 // the shim's BatchedMesh stub). Also hashes the produced buffers (lightmap
-// texels, per-batch vertex arrays) so a change can be checked byte for byte.
+// texels, the world's and the liquids' per-batch vertex arrays) so a change
+// can be checked byte for byte.
 //
 //   deno run --allow-read tools/bench/build_bench.js [-runs N] [-maps a,b] [-base rerelease]
 //       [-hipnotic | -rogue | -game <dir>] [-json] [-nohash]
