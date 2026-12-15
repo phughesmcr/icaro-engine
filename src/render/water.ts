@@ -49,6 +49,7 @@ import {
   rFillLightStyles,
   rFillWarpArrays,
   rWarpVertexCount,
+  worldDescMaterial,
 } from "./frontend/world_desc.ts";
 import {
   WORLD_SURF_TILED,
@@ -61,7 +62,6 @@ import {
   _waterMeshesThisFrame,
   type BatchTexture,
   instanceVisInfo,
-  rBatchTextureId,
   type RenderSurface,
   rSetStatic,
   worldBatchedMeshes,
@@ -721,12 +721,12 @@ export function rCollectWaterBatchGroups(
     // in no leaf: the PVS never shows it
     if (desc.order[k] < 0) continue;
     const surf = worldmodel.surfaces![k]; // a loaded map has surfaces
-    const t: BatchTexture = surf.texinfo!.texture!; // it has vertices
+    const m = desc.material[k]; // it has vertices, so a texture
+    const t: BatchTexture = worldDescMaterial(m);
     const lmNum = (desc.flags[k] & WORLD_SURF_TILED) === 0 ?
       desc.lmPage[k] :
       -1;
-    const key = rBatchTextureId(t) * 2097152 +
-      lmNum + 1;
+    const key = m * 2097152 + lmNum + 1;
 
     let group = groups.get(key);
     if (group === undefined) {
