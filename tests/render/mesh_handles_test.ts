@@ -124,6 +124,29 @@ Deno.test("rMesh is null for -1, past the end and freed handles, which aren't re
   assertEquals(rMesh(handle), null, "the freed one stays freed");
 });
 
+Deno.test("disposeMesh frees a skeletal model's bone texture with its mesh", () => {
+  const handle = threeResources.createAliasMesh({
+    kind: "skeletal",
+    numVerts: 3,
+    numPoses: 1,
+    numJoints: 1,
+    indices: Uint32Array.from([0, 1, 2]),
+    uv: new Float32Array(6),
+    position: new Float32Array(9),
+    normal: new Float32Array(9),
+    joints: new Uint16Array(12),
+    weights: new Float32Array(12),
+    poses: new Float32Array(12),
+    cullCenter: new Float64Array(3),
+    cullRadius: 1,
+  });
+  let freed = 0;
+  rMesh(handle)!.skel!.boneTexture.addEventListener("dispose", () => freed++);
+  threeResources.disposeMesh(handle);
+  assertEquals(freed, 1, "freed");
+  assertEquals(rMesh(handle), null, "no mesh");
+});
+
 Deno.test("a header without a mesh is not drawn", () => {
   const hdr = header();
   hdr.mesh = -1; // as with no renderer at load

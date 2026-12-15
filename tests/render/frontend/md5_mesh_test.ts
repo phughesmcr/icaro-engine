@@ -26,6 +26,9 @@ const { newInstanceTable } = await import(
   "../../../src/render/shared/tables.ts"
 );
 const gl_md5 = await import("../../../src/render/frontend/md5_mesh.ts");
+const { md5NearestNormal, md5SkinPose } = await import(
+  "../../../src/render/shared/skel_pose.ts"
+);
 const gl_skel = await import("../../../src/render/skeleton_draw.ts");
 const { LERP_EXPLICIT } = await import("../../../src/sim/limits.ts");
 const { cl, clEntities } = await import(
@@ -259,11 +262,11 @@ Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
   const normals = new Float32Array(9);
   const lni = new Uint8Array(3);
 
-  gl_md5.md5SkinPose(md5, 0, out, normals, lni);
+  md5SkinPose(md5, 0, out, normals, lni);
   assertNear(out[0], 10, 1e-4, "pose 0 v0 x");
   assertNear(out[8], 10, 1e-4, "pose 0 v2 z");
 
-  gl_md5.md5SkinPose(md5, 1, out, normals, lni);
+  md5SkinPose(md5, 1, out, normals, lni);
   assertNear(out[0], 10, 1e-4, "pose 1 v0 x (root did not move)");
   assertNear(out[4], 10, 1e-4, "pose 1 v1 y");
   assertNear(out[8], 20, 1e-4, "pose 1 v2 z (child moved up 10)");
@@ -273,7 +276,7 @@ Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
   assertNear(len, 1, 1e-4, "unit normal");
   assertEqual(
     lni[0],
-    gl_md5.md5NearestNormal(normals[0], normals[1], normals[2]),
+    md5NearestNormal(normals[0], normals[1], normals[2]),
     "lightnormalindex",
   );
 });
@@ -281,7 +284,7 @@ Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
 Deno.test("MD5_NearestNormal picks the Quake normal closest to the direction", () => {
   for (const i of [0, 5, 37, 161]) {
     const n = rAvertexNormals[i];
-    assertEqual(gl_md5.md5NearestNormal(n[0], n[1], n[2]), i, "normal " + i);
+    assertEqual(md5NearestNormal(n[0], n[1], n[2]), i, "normal " + i);
   }
 });
 
@@ -643,7 +646,7 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     const t1 = gl_skel.glDrawSkelFrame(md5.mesh, 1);
     assertEqual(
       cacheOf(e).aliasGeo!.index,
-      gl_skel.glSkelTemplate(md5.mesh).indexAttr,
+      rMesh(md5.mesh).skel.indexAttr,
       "MD5 index (the skinned template's)",
     );
     setupFrame(e, md5, 1, lerpdata);
@@ -924,8 +927,7 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
     const name = addModel();
     const mod = model_mod.modForName(name + ".mdl", true);
     const hdr = alias_mod.modEnhancedAliasHeader(mod);
-    const t = gl_skel.glSkelTemplate(hdr.mesh);
-    assertEqual(gl_skel.glSkelTemplate(hdr.mesh), t, "made once");
+    const t = rMesh(hdr.mesh).skel;
     assertEqual(t.numjoints, 2, "bones");
     assertEqual(t.numposes, 2, "poses");
     assertEqual(t.posAttr.count, 3, "vertices");
@@ -962,15 +964,12 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
     );
     assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 2), null, "no pose 2");
     assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, -1), null, "no pose -1");
-    // the bone texture is the model's, freed with it as its skins are
-    const handles = [...mod._textures].map((h) => rTexture(h));
-    assertEqual(handles.includes(tex), true, "the model owns the bone texture");
     // the sphere holds both poses: the child's vertex at z 0 and, posed, 10 up
     const mesh = rMesh(hdr.mesh);
     const pos = new Float32Array(9);
     let lo = Infinity, hi = -Infinity;
     for (let p = 0; p < 2; p++) {
-      gl_md5.md5SkinPose(hdr.md5, p, pos, null, null);
+      md5SkinPose(hdr.md5, p, pos, null, null);
       for (let i = 2; i < 9; i += 3) {
         lo = Math.min(lo, pos[i]);
         hi = Math.max(hi, pos[i]);
@@ -990,7 +989,7 @@ Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", 
   const hdr = model_mod.modExtradata(mod);
   assertEqual(hdr.md5.numjoints, 2, "its skeleton");
   assertEqual(hdr.numskins, 1, "one skin, the placeholder");
-  const t = gl_skel.glSkelTemplate(hdr.mesh);
+  const t = rMesh(hdr.mesh).skel;
   assertEqual(t.numposes, 2, "template poses");
 
   const e = buildEntity(mod);
@@ -1021,7 +1020,7 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   addPack([[name + ".iqm", writeIqm()]]);
   const mod = model_mod.modForName(name + ".iqm", true);
   const hdr = model_mod.modExtradata(mod);
-  const t = gl_skel.glSkelTemplate(hdr.mesh);
+  const t = rMesh(hdr.mesh).skel;
 
   const a = buildEntity(mod);
   const b = buildEntity(mod);
@@ -1075,7 +1074,7 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
 });
 
 // Mesh handles on the skeletal paths (skeleton_draw.ts glDrawSkelFrame and
-// glSkelTemplate). Module code runs before any test, so this
+// the mesh's own template). Module code runs before any test, so this
 // IQM, loaded through the uploader here, takes handle 0, the first one this
 // isolate mints: the guards must take it as a mesh.
 const { writeIqm: writeIqm0 } = await import("../../support/iqm_writer.ts");
@@ -1090,7 +1089,7 @@ const skel0 = loadIqmHeader();
 Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow", () => {
   const { mod, hdr } = skel0;
   assertEqual(hdr.mesh, 0, "the first handle");
-  assertEqual(gl_skel.glSkelTemplate(hdr.mesh) !== null, true, "GPU skinning");
+  assertEqual(rMesh(hdr.mesh).skel !== null, true, "GPU skinning");
   assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 0) !== null, true, "CPU pose");
   const e = buildEntity(mod);
   const t = newInstanceTable(1); // pose 0, blend 0, at the origin
@@ -1107,7 +1106,6 @@ Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow
 Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () => {
   const { mod, hdr } = loadIqmHeader();
   hdr.mesh = -1; // as with no uploader at load
-  assertEqual(gl_skel.glSkelTemplate(hdr.mesh), null, "no template");
   assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 0), null, "no pose");
   // a handle naming an .mdl's mesh: no skeletal streams to skin
   const mdl = model_mod.modExtradata(
@@ -1115,7 +1113,7 @@ Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () 
   );
   hdr.mesh = mdl.mesh;
   assertEqual(
-    gl_skel.glSkelTemplate(hdr.mesh),
+    rMesh(hdr.mesh).skel,
     null,
     "an .mdl's mesh: no template",
   );

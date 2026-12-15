@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 import type { MdlMeshDesc } from "../platform/ports/scene_port.ts";
-import type { SkelSkinStreams } from "./frontend/md5_mesh.ts";
+import type { SkelSkinStreams } from "./shared/skel_pose.ts";
 import type { SkelTemplate } from "./skeleton_draw.ts";
 import type { QuakeTexture } from "./definitions.ts";
 import type { AliasMaterial } from "./materials.ts";
@@ -76,12 +76,14 @@ export function rMesh(handle: number): AliasMeshData | null {
 }
 
 /**
- * Frees `handle`'s mesh. Its attributes are shared by the entities' geometries
- * that drew it, which free their GPU buffers; a skeletal model's bone texture
- * is a texture handle of its model. A second call, or -1, does nothing.
+ * Frees `handle`'s mesh, and a skeletal model's bone texture with it. Its
+ * attributes are shared by the entities' geometries that drew it, which free
+ * their GPU buffers. A second call, or -1, does nothing.
  */
 export function rMeshDispose(handle: number): void {
-  if (rMesh(handle) === null) return;
+  const mesh = rMesh(handle);
+  if (mesh === null) return;
+  if (mesh.skel !== null) mesh.skel.boneTexture.dispose();
   table[handle] = null;
 }
 

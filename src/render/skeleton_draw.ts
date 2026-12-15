@@ -13,7 +13,6 @@
 
 import * as THREE from "three";
 import type { SkelMeshDesc } from "../platform/ports/scene_port.ts";
-import { modelState } from "../sim/model/model_state.ts";
 import { BONE_TEXTURE_WIDTH } from "./materials.ts";
 import { rState } from "./render_state.ts";
 import {
@@ -22,9 +21,7 @@ import {
   rIndexAttr,
   rMesh,
 } from "./mesh_handles.ts";
-import { md5SkinPose } from "./frontend/md5_mesh.ts";
-import { rTextureAdd } from "./texture_handles.ts";
-import { asQuakeTexture } from "./definitions.ts";
+import { md5SkinPose } from "./shared/skel_pose.ts";
 
 /**
  * What a skeletal model is drawn from: shared by every entity drawing it.
@@ -74,8 +71,8 @@ export function glSkelBoneTexture(posedata: Float32Array): THREE.DataTexture {
  * SceneResources.createAliasMesh for a skeletal model: its template (the bind
  * pose's attributes and the bone texture of every pose), made as the model
  * loads and shared by every entity drawing it, and the streams a pose's
- * template is skinned from. The bone texture is a texture handle of the
- * loading model, so it is freed with the model, as its skins are.
+ * template is skinned from. The bone texture is the mesh's, freed with it
+ * (rMeshDispose).
  */
 export function glSkelCreateMesh(desc: SkelMeshDesc): number {
   const indexAttr = rIndexAttr(desc.numVerts, desc.indices);
@@ -94,11 +91,6 @@ export function glSkelCreateMesh(desc: SkelMeshDesc): number {
     numjoints: desc.numJoints,
     numposes: desc.numPoses,
   };
-  const loadmodel = modelState.loadmodel;
-  if (loadmodel !== null) {
-    loadmodel._textures.add(rTextureAdd(asQuakeTexture(template.boneTexture)));
-  }
-
   return rAliasMeshAdd({
     mdl: null,
     poses: new Map(),
@@ -118,15 +110,6 @@ export function glSkelCreateMesh(desc: SkelMeshDesc): number {
     cullCenter: Float64Array.from(desc.cullCenter),
     cullRadius: desc.cullRadius,
   });
-}
-
-/**
- * The template of a skeletal model's mesh handle, made with its mesh; null
- * for a handle with no mesh, or an .mdl's.
- */
-export function glSkelTemplate(handle: number): SkelTemplate | null {
-  const mesh = rMesh(handle);
-  return mesh === null ? null : mesh.skel;
 }
 
 /**
