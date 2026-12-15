@@ -94,8 +94,6 @@ import {
 } from "../sim/model/bspfile.ts";
 import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
-import {} from "../sim/model/types.ts";
-import type {} from "../sim/model/types.ts";
 import type { RenderFog } from "../platform/ports/render_port.ts";
 import type {
   CvarDesc,
@@ -162,12 +160,18 @@ import {
 } from "../platform/ports/scene_port.ts";
 import {
   instanceEntity,
-  instanceOwners,
   instancesAddMirrorBody,
   instancesAddViewModels,
   instancesFillEntities,
   instancesNewMap,
 } from "./frontend/instances.ts";
+import {
+  DrawCache,
+  drawCache,
+  drawCachePeek,
+  drawCaches,
+  drawCachesClear,
+} from "./draw_cache.ts";
 import { rShowScriptParticles } from "./particles/script_draw.ts";
 import {
   r_part_beams,
@@ -759,13 +763,12 @@ export function rDrawViewModel(): void {
 
 // The weapon model of row `row`, in front of the world
 function rDrawViewModelEntity(t: InstanceTable, row: number): void {
-  const e = instanceEntity(row);
-
   // Draw normally — stays in main scene with all lights
   rDrawAliasModel(t, row);
 
-  const mesh = e._aliasMesh;
-  if (mesh == null) {
+  const cache = drawCache(t.key[row]);
+  const mesh = cache.aliasMesh;
+  if (mesh === null) {
     return;
   }
 
@@ -810,14 +813,14 @@ function rDrawViewModelEntity(t: InstanceTable, row: number): void {
     const baseMaterial = mesh.material;
     if (rEntAlphaIsClone(baseMaterial)) {
       // SU_WEAPONALPHA: entity_alpha.ts's clone is already transparent
-    } else if (baseMaterial === e._aliasLerpMaterial) {
+    } else if (baseMaterial === cache.aliasLerpMaterial) {
       // Per-entity TSL AliasMaterial: mark transparent directly
       baseMaterial.transparent = true;
     } else {
-      let clones = e._viewmodelMaterials;
-      if (clones == null) {
+      let clones = cache.viewmodelMaterials;
+      if (clones === null) {
         clones = new Map();
-        e._viewmodelMaterials = clones;
+        cache.viewmodelMaterials = clones;
       }
 
       let clone = clones.get(baseMaterial);
@@ -871,61 +874,31 @@ function _detachEntityMesh(
   mesh._quakeOwner = null;
 }
 
-function _clearEntityMeshCache(
-  entity: RenderEntity | null,
+function _clearDrawCache(
+  cache: DrawCache,
   geometries: Set<THREE.BufferGeometry>,
   materials: Set<THREE.Material>,
 ): void {
-  if (entity == null) return;
-
-  const spriteMesh = entity._spriteMesh;
-  const aliasMesh = entity._aliasMesh;
-  const shadowMesh = entity._aliasShadowMesh;
-  const aliasGeometry = entity._aliasGeo;
-  const shadowGeometry = entity._aliasShadowGeo;
-  const viewmodelMaterials = entity._viewmodelMaterials;
-  const playerMaterial = entity._playerMaterial;
-  const lerpMaterial = entity._aliasLerpMaterial;
-  if (
-    spriteMesh == null && aliasMesh == null && shadowMesh == null &&
-    aliasGeometry == null && shadowGeometry == null &&
-    viewmodelMaterials == null && playerMaterial == null && lerpMaterial == null
-  ) return;
-
+  const spriteMesh = cache.spriteMesh;
   _detachEntityMesh(spriteMesh);
-  _detachEntityMesh(aliasMesh);
-  _detachEntityMesh(shadowMesh);
+  _detachEntityMesh(cache.aliasMesh);
+  _detachEntityMesh(cache.aliasShadowMesh);
 
   _disposeEntityGeometry(
-    spriteMesh != null ? spriteMesh.geometry : null,
+    spriteMesh !== null ? spriteMesh.geometry : null,
     geometries,
   );
-  _disposeEntityGeometry(aliasGeometry, geometries);
-  _disposeEntityGeometry(shadowGeometry, geometries);
-  if (viewmodelMaterials != null) {
+  _disposeEntityGeometry(cache.aliasGeo, geometries);
+  _disposeEntityGeometry(cache.aliasShadowGeo, geometries);
+  const viewmodelMaterials = cache.viewmodelMaterials;
+  if (viewmodelMaterials !== null) {
     for (const clone of viewmodelMaterials.values()) {
       _disposeEntityMaterial(clone, materials);
     }
   }
 
-  _disposeEntityMaterial(playerMaterial, materials);
-  _disposeEntityMaterial(lerpMaterial, materials);
-
-  entity._spriteMesh = null;
-  entity._aliasMesh = null;
-  entity._aliasGeo = null;
-  entity._aliasColorArray = null;
-  entity._aliasPaliashdr = null;
-  entity._aliasPosenum = undefined;
-  entity._aliasPose1 = undefined;
-  entity._aliasShadowMesh = null;
-  entity._aliasShadowGeo = null;
-  entity._aliasShadowPosArray = null;
-  entity._aliasShadowVertCount = undefined;
-  entity._viewmodelMaterials = null;
-  entity._playerMaterial = null;
-  entity._playerSkinTexture = null;
-  entity._aliasLerpMaterial = null;
+  _disposeEntityMaterial(cache.playerMaterial, materials);
+  _disposeEntityMaterial(cache.aliasLerpMaterial, materials);
 }
 
 // Pre-allocated vector for dynamic light distance calculation (avoid per-frame allocation)
@@ -1335,10 +1308,11 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
   );
 
   // Get or create cached geometry for this entity
-  let mesh = e._spriteMesh;
+  const cache = drawCache(t.key[row]);
+  let mesh = cache.spriteMesh;
   let positions;
 
-  if (!mesh) {
+  if (mesh === null) {
     // First time: create geometry with pre-allocated buffers
     positions = new Float32Array(12); // 4 vertices * 3
     const uvs = new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]);
@@ -1354,7 +1328,7 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
     // would test a moving sprite (or a reused entity slot) against where
     // it was first drawn. C submits sprites without culling them.
     mesh.frustumCulled = false;
-    e._spriteMesh = mesh;
+    cache.spriteMesh = mesh;
   } else if (mesh.material !== material) {
     mesh.material = material;
   }
@@ -1901,7 +1875,8 @@ function rMirror() {
   const cl = rBound.rFrame;
   const clEntities = rBound.rWorld !== null ? rBound.rWorld.entities : null;
   const alpha = Math.max(0, r_mirroralpha.value);
-  _mirrorHide[0] = cl && cl.viewent ? cl.viewent._aliasMesh : null;
+  const gun = cl !== null ? drawCachePeek(cl.viewent.renderKey) : null;
+  _mirrorHide[0] = gun !== null ? gun.aliasMesh : null;
 
   // gl_rmain.c: the player is added to the entity list for the reflected
   // view (clVisedicts[clNumvisedicts++] = &clEntities[cl.viewentity]).
@@ -1916,10 +1891,10 @@ function rMirror() {
   let playerMesh = null;
   let shadowMesh = null;
   if (row >= 0) {
-    const ent = instanceEntity(row);
     rDrawAliasModel(t, row);
-    playerMesh = ent._aliasMesh;
-    shadowMesh = ent._aliasShadowMesh;
+    const cache = drawCache(t.key[row]);
+    playerMesh = cache.aliasMesh;
+    shadowMesh = cache.aliasShadowMesh;
   }
 
   rMirrorPass(
@@ -2023,9 +1998,6 @@ export function rNewMap(): void {
     Object.assign(rState.rWorldEntity, resetWorldEntity);
   }
   const cl = rBound.rWorld;
-  const clEntities = cl !== null ? cl.entities : null;
-  const clStaticEntities = cl !== null ? cl.staticEntities : null;
-  const clTempEntities = cl !== null ? cl.tempEntities : null;
   rState.rWorldEntity.model = cl !== null ? cl.worldmodel : null;
 
   // reset framecount
@@ -2034,36 +2006,18 @@ export function rNewMap(): void {
 
   rClearParticles();
 
-  // Clean up all cached entity resources from the previous map. Static
-  // entities keep their JS identity across clClearState, so invalidate the
-  // owner-side caches as well as the scene tracking sets.
+  // Clean up all cached entity resources from the previous map. Every
+  // entity drawn this map has a render key (frontend/instances.ts) and its
+  // record in draw_cache.ts; keys start again, so the records go too.
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
-  // every entity drawn this map has a render key (frontend/instances.ts)
-  const owners = instanceOwners();
-  for (let i = 0; i < owners.length; i++) {
-    _clearEntityMeshCache(owners[i], geometries, materials);
+  const caches = drawCaches();
+  for (let i = 0; i < caches.length; i++) {
+    const cache = caches[i];
+    if (cache !== null) _clearDrawCache(cache, geometries, materials);
   }
+  drawCachesClear();
   instancesNewMap();
-
-  if (clEntities != null) {
-    for (let i = 0; i < clEntities.length; i++) {
-      _clearEntityMeshCache(clEntities[i], geometries, materials);
-    }
-  }
-  if (clStaticEntities != null) {
-    for (let i = 0; i < clStaticEntities.length; i++) {
-      _clearEntityMeshCache(clStaticEntities[i], geometries, materials);
-    }
-  }
-  if (clTempEntities != null) {
-    for (let i = 0; i < clTempEntities.length; i++) {
-      _clearEntityMeshCache(clTempEntities[i], geometries, materials);
-    }
-  }
-  if (rBound.rFrame !== null) {
-    _clearEntityMeshCache(rBound.rFrame.viewent, geometries, materials);
-  }
 
   for (const mesh of _entityMeshesInScene) {
     if (mesh.parent != null) mesh.parent.remove(mesh);
