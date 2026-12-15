@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rmisc.c; FTEQW engine/gl/gl_alias.c
+// Origin: WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_rmisc.c; FTEQW engine/gl/gl_alias.c
 // R_TranslatePlayerSkin, and a CSQC program's coloured skins, in the core
 // front-end (docs/design/stage-6-contracts.md, "Player and custom skins"):
 // the skin's pixels are rebuilt in a player's colours here and written to a
@@ -14,11 +14,14 @@
 // from the contract's "a handle per player"). New colours rebuild each one
 // into the same handle, with replaceTexture, the next time it's drawn.
 //
-// The skin is made with createTexture, so it samples as gl_rmisc.c's does:
-// gl_filter_max (gl_texturemode) both ways, repeat, as the model's own skin.
-// The three.js skin it replaces had a fixed linear filter and clamp, which
-// blurred a coloured player beside an uncoloured one under the default
-// GL_NEAREST_MIPMAP_LINEAR.
+// The skin is made with createTexture, so it samples as the model's own skin
+// does: gl_filter_max (gl_texturemode) both ways, and repeat, not the fixed
+// linear filter and clamp of the three.js skin it replaces. Deliberate
+// deviation from id, whose live R_TranslatePlayerSkin (the #else branch)
+// uploads with a fixed GL_LINEAR; it follows QuakeSpasm, which loads the skin
+// through TexMgr (TEXPREF_PAD | TEXPREF_OVERWRITE) so gl_texturemode applies,
+// and a coloured player no longer blurs beside an uncoloured one under the
+// default GL_NEAREST_MIPMAP_LINEAR.
 
 import type {
   SceneResources,

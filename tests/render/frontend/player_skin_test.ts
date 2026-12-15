@@ -147,6 +147,20 @@ Deno.test("a skin is the model's pixels in the player's colours", () => {
   }
 });
 
+Deno.test("colours 8 and up run their range backwards, as the artists drew them", () =>
+  withGreyPalette(() => {
+    // the first, second and last of the shirt (16..31) and pants (96..111)
+    const skin = new Uint8Array([16, 17, 31, 96, 111]);
+    const reds = (colors: number) => {
+      const px = skinDesc(header([skin], 5, 1), 0, colors)!.pixels;
+      return [0, 1, 2, 3, 4].map((k) => px[k * 4]);
+    };
+    // shirt 8 (128..143) and pants 12 (192..207), both backwards
+    assertEquals(reds(0x8c), [143, 142, 128, 207, 192]);
+    // shirt 7 forwards (112..127), pants 8 backwards: 8 is the first
+    assertEquals(reds(0x78), [112, 113, 127, 143, 128]);
+  }));
+
 Deno.test("a skin honours gl_max_size and gl_playermip", () => {
   const hdr = header([new Uint8Array(296 * 194)], 296, 194);
   const sizeOf = () => {
