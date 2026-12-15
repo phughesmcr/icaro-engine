@@ -147,7 +147,8 @@ export function hdTouchByName(name: string): number {
 /**
  * Whether an edict has custom physics, which replaces its movetype's: a
  * non-zero .customphysics word (`word`, 0 when the program has no such
- * field), or a TS physics id. Stage 5's pmove step requires neither.
+ * field), or a TS physics id. Either keeps a player off Stage 5's pmove
+ * step (svPmoveMovable), which runs only when neither is set.
  */
 export function edHasPhysics(ent: Edict, word: number): boolean {
   return word !== 0 || ent.tsPhysics !== 0;

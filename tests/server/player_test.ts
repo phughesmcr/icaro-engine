@@ -764,6 +764,45 @@ Deno.test("a move runs as it is read, for its own length, and SV_Physics leaves 
   });
 });
 
+Deno.test("a move runs a player's TS physics handler, not pmove", async () => {
+  await onStartMap("tsphysics", async (client, queue, m) => {
+    const { svEntityGame } = await import("../../src/server/entity_game.ts");
+    const ent = client.edict;
+    const ran = [];
+    const id = svEntityGame.registerPhysics(
+      "test_move_path",
+      (self) => ran.push(self),
+    );
+    const start = Float32Array.from(ent.v.origin);
+    ent.tsPhysics = id;
+    try {
+      queue.push(move({ sequence: 1, msec: 50, forwardmove: 400 }));
+      m.svRunClients();
+      assert(client.runsMoves, "its moves don't run as they arrive");
+      assert(ran.length > 0, "the handler didn't run");
+      for (let i = 0; i < 3; i++) {
+        assertEqual(ent.v.origin[i], start[i], "pmove moved it: " + i);
+      }
+    } finally {
+      ent.tsPhysics = 0;
+    }
+  });
+});
+
+Deno.test("spawn starts pmove's held jump and water jump over", async () => {
+  await onStartMap("respawn", (client, queue, m) => {
+    client.jumpHeld = 1;
+    client.waterJumpTime = 2;
+    client.spawned = false;
+    queue.push(
+      Uint8Array.of(clc_stringcmd, ...new TextEncoder().encode("spawn"), 0),
+    );
+    m.svRunClients();
+    assertEqual(client.jumpHeld, 0, "the held jump");
+    assertEqual(client.waterJumpTime, 0, "the water jump");
+  });
+});
+
 Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it", async () => {
   await onStartMap("split", (client, _queue, m) => {
     const ent = client.edict;

@@ -839,7 +839,11 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     for (let i = 0; i < steps && client.active; i++) {
       svApplyMove(client, m, i === 0 ? m.impulse : 0);
       // pmove or NetQuake's physics, chosen before PlayerPreThink, so a step
-      // is never accelerated twice (docs/design/stage-5-pmove-protocol.md)
+      // is never accelerated twice (docs/design/stage-5-pmove-protocol.md).
+      // Deviation: a PlayerPreThink that makes the player ineligible (a
+      // .pausetime write, a movetype change) leaves that one step on
+      // NetQuake's walk without SV_ClientThink's acceleration; the next step
+      // chooses again.
       const pmove = svPmoveEligible(client.edict!);
       svClientThink(client, !pmove);
       if (

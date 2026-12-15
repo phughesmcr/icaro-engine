@@ -31,6 +31,7 @@ import {
 import { prEdictNum, prEdictToProg } from "../vm/progs.ts";
 import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { qcvm } from "../vm/progs_state.ts";
+import { edHasPhysics } from "../vm/handlers.ts";
 import type { Client } from "./state.ts";
 import type { AreaNode } from "../sim/world_state.ts";
 import { AREA_NODES } from "../sim/world_state.ts";
@@ -134,12 +135,13 @@ export function svBuildPhysents(
       if (state.numphysent >= MAX_PHYSENTS) return;
       const pe = state.physents[state.numphysent];
       if (want === PS_BSP) {
-        const model = sv.models[ent.v.modelindex | 0];
-        if (model == null || model.hulls == null) continue;
+        const index = ent.v.modelindex | 0;
+        const model = index >= 0 && index < sv.models.length ?
+          sv.models[index] :
+          null;
+        if (model === null || model.hulls.length < 2) continue;
         const hull = model.hulls[1];
-        if (hull == null || (hull.firstclipnode === 0 && !model.clipbox)) {
-          continue;
-        }
+        if (hull.firstclipnode === 0 && !model.clipbox) continue;
         pe.model = model;
       } else {
         pe.model = null;
@@ -157,7 +159,8 @@ export function svBuildPhysents(
 
 /**
  * Whether ent's step runs pmove: a WALK player with the standard hull, no
- * .customphysics, not paused by .pausetime, in a progs with neither
+ * .customphysics or TS physics handler, not paused by .pausetime, in a progs
+ * with neither
  * SV_PlayerPhysics nor SV_RunClientCommand (those stay on NetQuake's path
  * until stage 5 PR 7). Tested before PlayerPreThink and again after it.
  */
@@ -197,8 +200,10 @@ function svPmoveMovable(ent: Edict): boolean {
   for (let i = 0; i < 3; i++) {
     if (mins[i] !== playerMins[i] || maxs[i] !== playerMaxs[i]) return false;
   }
+  // .customphysics or a TS physics handler replaces the movetype's physics
   const custom = qcvm.extfields.customphysics;
-  if (custom >= 0 && ent._fieldAccessor.getInt32(custom) !== 0) return false;
+  const word = custom >= 0 ? ent._fieldAccessor.getInt32(custom) : 0;
+  if (edHasPhysics(ent, word)) return false;
   const pause = prExtfuncs.pausetime;
   if (pause >= 0 && sv.time < ent._fieldAccessor.getFloat(pause)) {
     return false;

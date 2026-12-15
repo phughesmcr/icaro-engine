@@ -232,6 +232,9 @@ Deno.test("svPmoveEligible takes a WALK player in the standard hull only", () =>
     ent.v.think = 1;
     assert(!svPmoveEligible(ent), "a .customphysics function");
     ent.v.think = 0;
+    ent.tsPhysics = 1;
+    assert(!svPmoveEligible(ent), "a TS physics handler");
+    ent.tsPhysics = 0;
 
     prExtfuncs.pausetime = edFindFieldOffset("teleport_time");
     ent.v.teleport_time = sv.time + 1;
