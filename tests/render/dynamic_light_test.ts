@@ -7,6 +7,7 @@ import { rState } from "../../src/render/render_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const { BLOCK_WIDTH } = await import("../../src/platform/ports/scene_port.ts");
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 const { rBound } = await import("../../src/render/bound.ts");
 const glquake = await import("../../src/render/definitions.ts");
@@ -471,7 +472,7 @@ function dynamicLight(surface) {
   const out = [];
   for (let t = 0; t < tmax; t++) {
     for (let s = 0; s < smax; s++) {
-      out.push(data[(t * gl_lightmap_fe.BLOCK_WIDTH + s) * 4]);
+      out.push(data[(t * BLOCK_WIDTH + s) * 4]);
     }
   }
   return out;

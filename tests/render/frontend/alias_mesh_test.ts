@@ -3,9 +3,10 @@
 // through a SceneResources that records them.
 
 import { assertEquals, assertStrictEquals, assertThrows } from "@std/assert";
-import type {
-  MdlMeshDesc,
-  SceneResources,
+import {
+  type MdlMeshDesc,
+  POSEVERT_MISSING,
+  type SceneResources,
 } from "../../../src/platform/ports/scene_port.ts";
 import {
   aliasMakeDisplayLists,
@@ -16,7 +17,6 @@ import {
   AliasHdr,
   Model,
   MTriangle,
-  POSEVERT_MISSING,
   STVert,
 } from "../../../src/sim/model/types.ts";
 

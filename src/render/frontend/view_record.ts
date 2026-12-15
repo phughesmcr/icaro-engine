@@ -6,52 +6,11 @@
 // each once.
 
 import type { ViewRecord } from "../../platform/ports/scene_port.ts";
-import { CONTENTS_EMPTY } from "../../sim/model/bspfile.ts";
 import type {
   RefDef,
   RenderFog,
   RenderFrame,
 } from "../../platform/ports/render_port.ts";
-
-/**
- * A view record as the backend reads it before any view: an empty rectangle
- * at scale 1, the world drawn, no target, gamma and contrast 1, the clock at
- * 0 and no fog.
- */
-export function newViewRecord(): ViewRecord {
-  const fogColor = new Float32Array(4);
-  fogColor[3] = 1;
-  return {
-    vrect: new Int32Array(4),
-    vrectScale: 1,
-    origin: new Float32Array(3),
-    angles: new Float32Array(3),
-    fovX: 0,
-    fovY: 0,
-    fovScaleX: 1,
-    fovScaleY: 1,
-    contents: CONTENTS_EMPTY,
-    drawworld: true,
-    viewsdrawn: 0,
-    viewtarget: -1,
-    skyMask: false,
-    mirrorPlane: new Float32Array(4),
-    signon: false,
-    vrbaseangles: new Float32Array(3),
-    vrbaseorigin: new Float32Array(3),
-    vrbaseknown: false,
-    vBlend: new Float32Array(4),
-    showTris: 0,
-    gamma: 1,
-    contrast: 1,
-    forceunderwater: false,
-    time: 0,
-    waterTime: 0,
-    fogDensity: 0,
-    fogColor,
-    skyfog: 0,
-  };
-}
 
 /** The fog fields from the client's resolved fog (fog.ts fogFillFrame). */
 export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {

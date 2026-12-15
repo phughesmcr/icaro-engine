@@ -12,7 +12,7 @@ import {
 } from "../platform/vid_state.ts";
 import { angleVectors } from "../sim/mathlib.ts";
 import { threeTables } from "./scene_tables.ts";
-import { XR_MAX_VIEWS } from "./frontend/view_frustum.ts";
+import { XR_MAX_VIEWS } from "../platform/ports/scene_port.ts";
 
 interface Plane {
   normal: Float32Array;

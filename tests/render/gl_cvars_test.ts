@@ -11,13 +11,13 @@ await import("../../src/render/world_surfaces.ts");
 
 const {
   gl_picmip,
-  gl_max_size,
   gl_cull,
   glScaledTextureSize,
   glResampleTexture8,
   glRegisterCullMaterial,
   glUpdateCull,
 } = await import("../../src/render/definitions.ts");
+const { gl_max_size } = await import("../../src/render/shared/cvars.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 

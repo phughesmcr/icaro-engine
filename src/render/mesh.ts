@@ -9,7 +9,12 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./definitions.ts";
-import { MF_HOLEY, POSEVERT_MISSING } from "../sim/model/types.ts";
+import { MF_HOLEY } from "../sim/model/types.ts";
+import {
+  INSTANCE_GUN,
+  type InstanceTable,
+  POSEVERT_MISSING,
+} from "../platform/ports/scene_port.ts";
 import { entScaleDecode } from "../sim/limits.ts";
 import { rCustomSkinImage } from "./csqc_skin.ts";
 import {
@@ -33,19 +38,12 @@ import {
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
-  vpn,
-  vright,
-  vup,
-} from "./frontend/refdef.ts";
+} from "./shared/cvars.ts";
 import { threeTables } from "./scene_tables.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
 import { type AliasPoseTemplate, rMesh } from "./mesh_handles.ts";
 import { DrawCache, drawCache } from "./draw_cache.ts";
-import {
-  INSTANCE_GUN,
-  type InstanceTable,
-} from "../platform/ports/scene_port.ts";
 // glDrawAliasFrame
 //
 // A pose of an alias model as a geometry template: an .mdl's positions,
@@ -339,9 +337,10 @@ export function rGunOffset(
   const x = cl_gun_x.value * scale[0] * fovscale;
   const y = cl_gun_y.value * scale[1] * fovscale;
   const z = cl_gun_z.value * scale[2];
-  position.x += x * vright[0] + y * vup[0] + z * vpn[0];
-  position.y += x * vright[1] + y * vup[1] + z * vpn[1];
-  position.z += x * vright[2] + y * vup[2] + z * vpn[2];
+  const { forward, right, up } = threeTables.view;
+  position.x += x * right[0] + y * up[0] + z * forward[0];
+  position.y += x * right[1] + y * up[1] + z * forward[1];
+  position.z += x * right[2] + y * up[2] + z * forward[2];
 }
 const _DEG2RAD = Math.PI / 180;
 

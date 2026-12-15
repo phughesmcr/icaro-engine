@@ -3,7 +3,7 @@
 
 import { assertEqual, assertThrows } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
-import { glTexFilter } from "../../../src/render/frontend/texture_filter.ts";
+import { glTexFilter } from "../../../src/render/shared/texture_filter.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
@@ -14,7 +14,7 @@ const { drawSetExternals } = await import("../../../src/ui/canvas.ts");
 const { drawTextureModeF } = await import("../../../src/ui/draw_init.ts");
 const glquake = await import("../../../src/render/definitions.ts");
 const gl_texfilter_ns = await import(
-  "../../../src/render/frontend/texture_filter.ts"
+  "../../../src/render/shared/texture_filter.ts"
 );
 const cmd = await import("../../../src/console/cmd.ts");
 const THREE = await import("three");

@@ -40,14 +40,14 @@ import {
   glContextLost,
   vidState,
 } from "../../platform/vid_state.ts";
+import { rRefdef as _rRefdef } from "../../render/frontend/refdef.ts";
 import {
   cl_gun_fovscale,
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
   r_waterwarp,
-  rRefdef as _rRefdef,
-} from "../../render/frontend/refdef.ts";
+} from "../../render/shared/cvars.ts";
 import { sStopAllSounds } from "../../audio/output.ts";
 import { cl, cls } from "../../client/session.ts";
 import { vRenderView, vUpdatePalette } from "../../client/view/view.ts";

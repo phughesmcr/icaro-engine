@@ -12,10 +12,14 @@ import type {
 import {
   CONTENTS_EMPTY,
   CONTENTS_LAVA,
+  CONTENTS_SKY,
+  CONTENTS_SLIME,
+  CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
 import { angleVectors } from "../../../src/sim/mathlib.ts";
 import {
+  contentsLiquid,
   viewBegin,
   viewRefused,
   viewSetup,
@@ -24,7 +28,10 @@ import {
   waterWarpFovScaleX,
   waterWarpFovScaleY,
 } from "../../../src/render/frontend/view_setup.ts";
-import { newViewRecord } from "../../../src/render/frontend/view_record.ts";
+import {
+  dLightStyleValue,
+  newViewRecord,
+} from "../../../src/render/shared/tables.ts";
 import {
   frustum,
   rCullBox,
@@ -32,15 +39,13 @@ import {
 } from "../../../src/render/frontend/view_frustum.ts";
 import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
 import {
-  dLightStyleValue,
-  r_fullbright,
   r_norefresh,
-  r_waterwarp,
   rOrigin,
   vpn,
   vright,
   vup,
 } from "../../../src/render/frontend/refdef.ts";
+import { r_fullbright, r_waterwarp } from "../../../src/render/shared/cvars.ts";
 
 const worldmodel = {} as unknown as Model;
 const world = { worldmodel } as unknown as RenderWorld;
@@ -120,7 +125,7 @@ Deno.test("viewSetup wobbles the FOV with r_waterwarp 2 in a liquid and resets i
     assertAlmostEquals(view.fovScaleY, 1.03 - swing, 1e-12);
 
     // the pass's own leaf counts, not what the view's eye is in
-    view.contents = CONTENTS_WATER;
+    view.inLiquid = true;
     state.rViewLeaf = leaf(CONTENTS_EMPTY);
     viewSetup(scene, state, newFrame());
     assertEquals([view.fovScaleX, view.fovScaleY], [1, 1], "out of it");
@@ -266,6 +271,38 @@ Deno.test("viewSetup holds r_fullbright at 0 in multiplayer", () => {
   } finally {
     [r_fullbright.value, r_fullbright.string] = old;
   }
+});
+
+Deno.test("viewSetup gives the renderer the pass's eye and axes", () => {
+  const scene = newScene();
+  const view = scene.tables.view;
+  view.angles.set([10, 20, 30]);
+  try {
+    rOrigin.set([1, 2, 3]); // the head's, or the skyroom camera's
+    viewSetup(scene, newState(), newFrame());
+    const [forward, right, up] = [0, 1, 2].map(() => new Float32Array(3));
+    angleVectors(view.angles, forward, right, up);
+    assertEquals(view.eye, new Float32Array([1, 2, 3]));
+    assertEquals(view.forward, forward);
+    assertEquals(view.right, right);
+    assertEquals(view.up, up);
+  } finally {
+    rOrigin.fill(0);
+  }
+});
+
+Deno.test("the liquids are water, slime and lava", () => {
+  assertEquals(
+    [
+      CONTENTS_WATER,
+      CONTENTS_SLIME,
+      CONTENTS_LAVA,
+      CONTENTS_EMPTY,
+      CONTENTS_SOLID,
+      CONTENTS_SKY,
+    ].map(contentsLiquid),
+    [true, true, true, false, false, false],
+  );
 });
 
 Deno.test("r_waterwarp above 1 is the FOV warp, in a liquid or forced", () => {

@@ -3,13 +3,13 @@
 
 import { assertEquals, assertNotStrictEquals } from "@std/assert";
 import {
-  newViewRecord,
   viewRecordClock,
   viewRecordFill,
   viewRecordFog,
   viewRecordRefdef,
   viewRecordSignon,
 } from "../../../src/render/frontend/view_record.ts";
+import { newViewRecord } from "../../../src/render/shared/tables.ts";
 import type { RenderFrame } from "../../../src/platform/ports/render_port.ts";
 
 function refdef(fields: Record<string, unknown> = {}) {

@@ -5,8 +5,11 @@
 // the model's mesh from (SceneResources.createAliasMesh). Moved from
 // render/mesh.ts.
 
-import type { SceneResources } from "../../platform/ports/scene_port.ts";
-import { AliasHdr, POSEVERT_MISSING } from "../../sim/model/types.ts";
+import {
+  POSEVERT_MISSING,
+  type SceneResources,
+} from "../../platform/ports/scene_port.ts";
+import { AliasHdr } from "../../sim/model/types.ts";
 import type { Model, MTriangle, STVert } from "../../sim/model/types.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 

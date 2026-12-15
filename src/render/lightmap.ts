@@ -24,29 +24,26 @@ import {
   glSetLightstyles,
   type LightmapTextures,
 } from "./materials.ts";
-import {
-  gl_fullbrights,
-  gl_overbright,
-  r_fullbright,
-  r_lightmap,
-} from "./definitions.ts";
-import {} from "../sim/model/types.ts";
+import { gl_fullbrights, r_lightmap } from "./definitions.ts";
+import { gl_overbright, r_fullbright } from "./shared/cvars.ts";
 import {
   type RendererBackendLike,
   type RendererLike,
   vidState,
 } from "../platform/vid_state.ts";
-import type { WorldDesc } from "../platform/ports/scene_port.ts";
-import { rState } from "./render_state.ts";
-import { rBound } from "./bound.ts";
-import { rSceneSizeLightmaps, threeTables } from "./scene_tables.ts";
 import {
   BLOCK_BYTES,
   BLOCK_HEIGHT,
   BLOCK_WIDTH,
+  LM_DLIGHT,
+  type WorldDesc,
+} from "../platform/ports/scene_port.ts";
+import { rState } from "./render_state.ts";
+import { rBound } from "./bound.ts";
+import { rSceneSizeLightmaps, threeTables } from "./scene_tables.ts";
+import {
   dlightWriteFrame,
   lightmapBytes,
-  LM_DLIGHT,
   rClearLightmapChange,
   rFillStains,
   rFullLight,

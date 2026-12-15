@@ -50,6 +50,7 @@ import {
   worldDescMaterial,
 } from "./frontend/world_desc.ts";
 import {
+  MAX_SANITY_LIGHTMAPS,
   WORLD_SURF_TILED,
   WORLD_SURF_WATER,
   type WorldDesc,
@@ -65,7 +66,6 @@ import {
 } from "./surface_state.ts";
 import { lightmapGpuUsed, rBlockLightmap } from "./lightmap.ts";
 import {
-  MAX_SANITY_LIGHTMAPS,
   rIsLitTurb,
   rLitWaterActive,
   rUpdateSurfaceLightmap,

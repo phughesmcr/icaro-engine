@@ -34,11 +34,11 @@ import { modEnhancedAliasHeader } from "../../sim/model/alias.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
 import {
   BOTTOM_RANGE,
-  gl_max_size,
   gl_nocolors,
   gl_playermip,
   TOP_RANGE,
 } from "./refdef.ts";
+import { gl_max_size } from "../shared/cvars.ts";
 
 let _resources: SceneResources | null = null;
 

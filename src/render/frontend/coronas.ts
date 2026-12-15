@@ -32,16 +32,6 @@ export function rDlightCap(): number {
   return cap > MAX_DLIGHTS ? MAX_DLIGHTS : cap;
 }
 
-/** An empty list, for every dynamic light. */
-export function newCoronaList(): CoronaList {
-  return {
-    origin: new Float32Array(MAX_DLIGHTS * 3),
-    radius: new Float32Array(MAX_DLIGHTS),
-    color: new Float32Array(MAX_DLIGHTS * 3),
-    count: 0,
-  };
-}
-
 /** @see WinQuake/gl_rlight.c AddLightBlend */
 function addLightBlend(
   vBlend: Float32Array,

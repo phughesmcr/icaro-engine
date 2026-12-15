@@ -624,6 +624,15 @@ next view's record is filled first. `frontend/debug_view.ts` builds the
 constants are in the port. `readViewBuffers` reads the label each row gave its
 mesh, not the client's entities, and leaves out every weapon row.
 
+Then the halves come apart, in four PRs before PR 6. First, what both halves
+read moves out of `frontend/`: the cvars, the tables' storage and the texture
+filter state to `src/render/shared/` (a core folder with no three.js), and the
+lightmap page's constants, `XR_MAX_VIEWS` and `POSEVERT_MISSING` to
+`scene_port.ts`. The view record gains the pass's `eye`, `forward`, `right` and
+`up`, so the gun's offsets, the scripted particles and the brush sky no longer
+read the front-end's `rOrigin` and vectors, and `inLiquid` replaces `contents`,
+so the screen warp needs no `CONTENTS_*`.
+
 ### Where each effect lives
 
 | Effect                 | Front-end writes                                   | Backend does                                         |

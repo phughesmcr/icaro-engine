@@ -27,15 +27,8 @@ import {
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import { angleVectors, vectorCopy } from "../../sim/mathlib.ts";
 import { rAnimateLight } from "./dynamic_light.ts";
-import {
-  r_fullbright,
-  r_norefresh,
-  r_waterwarp,
-  rOrigin,
-  vpn,
-  vright,
-  vup,
-} from "./refdef.ts";
+import { r_norefresh, rOrigin, vpn, vright, vup } from "./refdef.ts";
+import { r_fullbright, r_waterwarp } from "../shared/cvars.ts";
 import { materialFramesFill, textureAnimationTenths } from "./texture_anim.ts";
 import { rSetFrustum, viewSetupXRFrusta } from "./view_frustum.ts";
 
@@ -138,7 +131,7 @@ export function viewSetup(
 
   // r_waterwarp above 1: Ironwail R_SetupView wobbles the FOV while the eye
   // is in a liquid (or the server forces underwater). The leaf is the pass's
-  // own, not view.contents: a skyroom wobbles by its camera's.
+  // own, not view.inLiquid: a skyroom wobbles by its camera's.
   view.fovScaleX = 1;
   view.fovScaleY = 1;
   if (
@@ -158,6 +151,10 @@ export function viewSetup(
   // the view's vectors; rOrigin and the view leaf were set by viewBegin, or
   // are the skyroom's
   angleVectors(view.angles, vpn, vright, vup);
+  vectorCopy(rOrigin, view.eye);
+  vectorCopy(vpn, view.forward);
+  vectorCopy(vright, view.right);
+  vectorCopy(vup, view.up);
 
   rSetFrustum(view);
   viewSetupXRFrusta(scene); // WebXR: cull with the headset's eyes
@@ -168,6 +165,12 @@ export function viewSetup(
     scene.tables.materials,
     textureAnimationTenths(view.time),
   );
+}
+
+/** Water, slime or lava. */
+export function contentsLiquid(contents: number): boolean {
+  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
+    contents === CONTENTS_LAVA;
 }
 
 /**
@@ -184,8 +187,7 @@ export function waterWarpFovActive(
     return false;
   }
 
-  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
-    contents === CONTENTS_LAVA || forceunderwater;
+  return contentsLiquid(contents) || forceunderwater;
 }
 
 /**

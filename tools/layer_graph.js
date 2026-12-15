@@ -71,6 +71,8 @@ const DIR_LAYERS = [
   ["src/platform/", "platform"],
   // The half of the renderer that needs no three.js; client/ and ui/ call it.
   ["src/render/frontend/", "core"],
+  // What both halves of the renderer read.
+  ["src/render/shared/", "core"],
   ["src/render/", "render"],
   ["src/games/", "game"],
   // The menus import the games' content.

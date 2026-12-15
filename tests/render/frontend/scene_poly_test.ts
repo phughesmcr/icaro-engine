@@ -4,11 +4,13 @@
 import { assertEqual } from "../../support/assert.ts";
 import { d2dCreateImage } from "../../../src/ui/draw2d.ts";
 import {
-  SCENE_POLY_MAX_VERTS,
   scenePolyAddFan,
   scenePolyClear,
-  scenePolyList,
 } from "../../../src/render/frontend/scene_poly.ts";
+import {
+  SCENE_POLY_MAX_VERTS,
+  scenePolyList,
+} from "../../../src/render/shared/tables.ts";
 import {
   SCENE_POLY_MAX_RUNS,
   SCENE_POLY_RUN_INTS,

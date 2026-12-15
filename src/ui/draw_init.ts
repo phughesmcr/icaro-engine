@@ -14,7 +14,7 @@ import {
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
   glTexFilter,
-} from "../render/frontend/texture_filter.ts";
+} from "../render/shared/texture_filter.ts";
 import {
   _calculateUIScale,
   _textureModeChanged,

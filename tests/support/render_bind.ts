@@ -81,7 +81,9 @@ const { rRenderDlights } = await import("../../src/render/dynamic_light.ts");
 const { rGammaBeginView } = await import("../../src/render/gamma.ts");
 const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");
-const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
+const { rOrigin, vpn, vright, vup } = await import(
+  "../../src/render/frontend/refdef.ts"
+);
 const { threeScene } = await import("../../src/render/three_scene.ts");
 const { rStepParticles, pscriptStepParticles } = await import(
   "../../src/fx/particles.ts"
@@ -117,5 +119,10 @@ export function TR_DrawScriptParticles(scene, skyFrame = -1, skyOrigin = null) {
     skyFrame,
     skyOrigin,
   );
+  const { view } = threeScene.tables;
+  view.eye.set(rOrigin);
+  view.forward.set(vpn);
+  view.right.set(vright);
+  view.up.set(vup);
   rShowScriptParticles(scene);
 }

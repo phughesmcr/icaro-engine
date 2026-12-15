@@ -42,10 +42,8 @@ import {
   D2D_BLEND_ADD,
   D2D_BLEND_ALPHA,
 } from "../../../src/platform/ports/draw_flags.ts";
-import {
-  scenePolyClear,
-  scenePolyList,
-} from "../../../src/render/frontend/scene_poly.ts";
+import { scenePolyClear } from "../../../src/render/frontend/scene_poly.ts";
+import { scenePolyList } from "../../../src/render/shared/tables.ts";
 import {
   SPR_BLEND,
   SPR_TWOSIDED,

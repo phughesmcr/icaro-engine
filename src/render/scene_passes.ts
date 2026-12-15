@@ -154,7 +154,6 @@ import {
 import { r_decal_noperpendicular } from "../fx/decal.ts";
 import { r_part_rain, r_part_rain_quantity } from "../fx/surface.ts";
 import {
-  dLightStyleValue,
   gl_clear,
   gl_finish,
   gl_fullbrights,
@@ -169,6 +168,7 @@ import {
   r_shadows,
   r_speeds,
 } from "./definitions.ts";
+import { dLightStyleValue } from "./shared/tables.ts";
 import { rBound } from "./bound.ts";
 import { rState } from "./render_state.ts";
 import { rTexture } from "./texture_handles.ts";

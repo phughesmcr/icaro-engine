@@ -9,9 +9,9 @@ import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
 import {
   coronasFill,
   gl_dlightcap,
-  newCoronaList,
   rDlightCap,
 } from "../../../src/render/frontend/coronas.ts";
+import { newCoronaList } from "../../../src/render/shared/tables.ts";
 import { dlightState } from "../../../src/render/frontend/dynamic_light.ts";
 import { gl_flashblend } from "../../../src/render/frontend/refdef.ts";
 

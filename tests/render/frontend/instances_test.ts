@@ -25,9 +25,9 @@ import {
   instancesAddViewModels,
   instancesFillEntities as fillEntities,
   instancesNewMap,
-  newInstanceTable,
   spriteAxes,
 } from "../../../src/render/frontend/instances.ts";
+import { newInstanceTable } from "../../../src/render/shared/tables.ts";
 import {
   gl_flashblend,
   r_drawentities,

@@ -11,10 +11,7 @@ import { v_gamma } from "../../client/view/view.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { conToggleConsoleF } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
-import {
-  GL_LINEAR,
-  glTexFilter,
-} from "../../render/frontend/texture_filter.ts";
+import { GL_LINEAR, glTexFilter } from "../../render/shared/texture_filter.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,

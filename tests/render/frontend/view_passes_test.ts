@@ -35,17 +35,17 @@ import {
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
 import { r_showbboxes } from "../../../src/render/frontend/debug_view.ts";
-import { newCoronaList } from "../../../src/render/frontend/coronas.ts";
+import {
+  INSTANCE_CAPACITY,
+  newCoronaList,
+  newInstanceTable,
+  newViewRecord,
+} from "../../../src/render/shared/tables.ts";
 import {
   type PassesState,
   viewPassesDraw,
 } from "../../../src/render/frontend/view_passes.ts";
-import { newViewRecord } from "../../../src/render/frontend/view_record.ts";
-import {
-  INSTANCE_CAPACITY,
-  instancesNewMap,
-  newInstanceTable,
-} from "../../../src/render/frontend/instances.ts";
+import { instancesNewMap } from "../../../src/render/frontend/instances.ts";
 import { DLight, Entity } from "../../../src/sim/entity_types.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
 import { cl, clEntities } from "../../../src/client/session.ts";
@@ -75,8 +75,8 @@ import { skyroom, skyroomPass } from "../../../src/render/frontend/sky_room.ts";
 interface Drawn {
   pass: ScenePass;
   skyMask: boolean;
-  /** view.contents */
-  contents: number;
+  /** view.inLiquid */
+  inLiquid: boolean;
   origin: number[];
   yaw: number;
   /** The yaw of the view's vectors: viewSetup ran for this camera. */
@@ -307,7 +307,7 @@ function setUp(): void {
       drawn.push({
         pass,
         skyMask: record.skyMask,
-        contents: record.contents,
+        inLiquid: record.inLiquid,
         origin: [...record.origin],
         yaw: Math.round(record.angles[1]),
         faces: Math.round(Math.atan2(vpn[1], vpn[0]) * 180 / Math.PI),
@@ -376,7 +376,7 @@ it("draws the view alone without a skyroom", () => {
   assertEquals(draw(), [{
     pass: "view",
     skyMask: false,
-    contents: CONTENTS_WATER,
+    inLiquid: true,
     origin: [-32, 8, 24],
     yaw: 30,
     faces: 30,
@@ -398,7 +398,7 @@ it("draws the skyroom from its camera, then the view from its own", () => {
   assertEquals(draw(), [{
     pass: "skyroom",
     skyMask: false,
-    contents: CONTENTS_WATER,
+    inLiquid: true,
     origin: [100, 200, 300],
     yaw: 30,
     faces: 30,
@@ -415,7 +415,7 @@ it("draws the skyroom from its camera, then the view from its own", () => {
   }, {
     pass: "view",
     skyMask: true,
-    contents: CONTENTS_WATER,
+    inLiquid: true,
     origin: [-32, 8, 24],
     yaw: 30,
     faces: 30,

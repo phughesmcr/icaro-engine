@@ -8,30 +8,27 @@ import { assertEqual } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
 const screenwarp = await import("../../src/render/screen_warp.ts");
 const postprocess = await import("../../src/render/post_process.ts");
-const bspfile = await import("../../src/sim/model/bspfile.ts");
-const { r_waterwarp } = await import("../../src/render/frontend/refdef.ts");
+const { r_waterwarp } = await import("../../src/render/shared/cvars.ts");
 const { rBound } = await import("../../src/render/bound.ts");
 const { rGammaBeginView } = await import("../../src/render/gamma.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { gl_polyblend } = await import("../../src/render/definitions.ts");
 const { vidState } = await import("../../src/platform/vid_state.ts");
 
-Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {
+Deno.test("r_waterwarp 1 warps in a liquid or when forced", () => {
   const active = screenwarp.rWaterWarpActive;
-  assertEqual(active(1, bspfile.CONTENTS_WATER, false), true, "water");
-  assertEqual(active(1, bspfile.CONTENTS_SLIME, false), true, "slime");
-  assertEqual(active(1, bspfile.CONTENTS_LAVA, false), true, "lava");
-  assertEqual(active(1, bspfile.CONTENTS_EMPTY, false), false, "air");
-  assertEqual(active(0, bspfile.CONTENTS_WATER, false), false, "off");
+  assertEqual(active(1, true, false), true, "in a liquid");
+  assertEqual(active(1, false, false), false, "air");
+  assertEqual(active(0, true, false), false, "off");
   assertEqual(
-    active(2, bspfile.CONTENTS_WATER, false),
+    active(2, true, false),
     false,
     "2 is the FOV warp, not the screen warp",
   );
-  assertEqual(active(1, bspfile.CONTENTS_EMPTY, true), true, "forced in air");
-  assertEqual(active(0, bspfile.CONTENTS_EMPTY, true), false, "forced, off");
+  assertEqual(active(1, false, true), true, "forced in air");
+  assertEqual(active(0, false, true), false, "forced, off");
   assertEqual(
-    active(2, bspfile.CONTENTS_EMPTY, true),
+    active(2, false, true),
     false,
     "forced, but 2 is the FOV warp",
   );
@@ -57,12 +54,12 @@ function warpFrame(overrides, run) {
     view.gamma,
     view.contrast,
     view.forceunderwater,
-    view.contents,
+    view.inLiquid,
   ];
   try {
     vidState.renderer = fake;
     r_waterwarp.value = 1;
-    view.contents = bspfile.CONTENTS_WATER;
+    view.inLiquid = true;
     rBound.rFrame = {
       v_gamma: 1,
       v_contrast: 1,
@@ -86,7 +83,7 @@ function warpFrame(overrides, run) {
     vidState.renderer = oldRenderer;
     rBound.rFrame = oldFrame;
     r_waterwarp.value = oldWarp;
-    [view.gamma, view.contrast, view.forceunderwater, view.contents] = oldView;
+    [view.gamma, view.contrast, view.forceunderwater, view.inLiquid] = oldView;
   }
 }
 

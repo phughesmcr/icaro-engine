@@ -16,7 +16,7 @@ import * as THREE from "three";
 import type { NodeMaterial } from "three/webgpu";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { gl_polyblend } from "./definitions.ts";
-import { r_waterwarp } from "./frontend/refdef.ts";
+import { r_waterwarp } from "./shared/cvars.ts";
 import {
   type GammaUniforms,
   glCreateGammaMaterial,
@@ -139,7 +139,7 @@ export function rGammaPassOnlyCopies(): boolean {
  * Whether the view pass should draw the view off-screen (post_process.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
  * r_softemu), gl_polyblend 0 with a blend to apply, r_waterwarp 1 with the eye
- * in a liquid (view.contents; Ironwail's water_warp), or a render scale below 1 (Ironwail's r_scale draws
+ * in a liquid (view.inLiquid; Ironwail's water_warp), or a render scale below 1 (Ironwail's r_scale draws
  * the view into a smaller framebuffer that R_WarpScaleView stretches back).
  * Never in WebXR.
  */
@@ -151,7 +151,7 @@ export function rPostprocessWanted(): boolean {
     rSoftEmuActive() !== 0 ||
     rWaterWarpActive(
       r_waterwarp.value,
-      threeTables.view.contents,
+      threeTables.view.inLiquid,
       threeTables.view.forceunderwater,
     );
 }

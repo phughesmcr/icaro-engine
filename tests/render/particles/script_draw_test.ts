@@ -19,6 +19,9 @@ const { glCreateScriptParticleMaterial } = await import(
 const { TR_BindClient, TR_DrawScriptParticles } = await import(
   "../../support/render_bind.ts"
 );
+const { rOrigin, vpn, vright, vup } = await import(
+  "../../../src/render/frontend/refdef.ts"
+);
 TR_BindClient();
 
 Deno.test("particles move with the client's time, not with each draw", () => {
@@ -117,6 +120,48 @@ Deno.test("particles draw after what joined the scene since the last frame", () 
     assertEqual(scene.children[1], sprite, "sprite");
     assertEqual(scene.children[2], mesh, "particles last");
   } finally {
+    pscriptClearParticles();
+    cl.time = time;
+    cl.oldtime = oldtime;
+  }
+});
+
+Deno.test("a textured particle faces the view and grows with its distance", () => {
+  const { time, oldtime } = cl;
+  const scene = new THREE.Scene();
+  const spawn = (count) =>
+    pscriptRunEffect(null, "test.face", new Float32Array(3), null, count, 10);
+  const saved = [rOrigin, vpn, vright, vup].map((v) => Array.from(v));
+  try {
+    spawn(0);
+    pscriptParseParticleEffectFile(
+      "test",
+      "r_part face\n{\ntype normal\ncount 1\ndie 100\nscale 5\nscalefactor 0\n}\n",
+    );
+    cl.oldtime = cl.time = 10;
+    spawn(1);
+    particles.org.set([0, 0, 0]);
+    particles.vel.set([0, 0, 0]);
+    particles.angle[0] = 0;
+    // looking along +x from 100 units away
+    rOrigin.set([-100, 0, 0]);
+    vpn.set([1, 0, 0]);
+    vright.set([0, -1, 0]);
+    vup.set([0, 0, 1]);
+    TR_DrawScriptParticles(scene);
+    let position = null;
+    scene.traverse((o) => {
+      position ??= o.geometry?.getAttribute("position")?.array ?? null;
+    });
+    // 1.5 * (0.25 + 100 units * scale 5 * 0.001)
+    const r = 1.125;
+    assertEqual(
+      Array.from(position.subarray(0, 12), (n) => n + 0).join(),
+      [0, 0, -r, 0, r, 0, 0, 0, r, 0, -r, 0].join(),
+      "below, left, above and right of the particle",
+    );
+  } finally {
+    [rOrigin, vpn, vright, vup].forEach((v, i) => v.set(saved[i]));
     pscriptClearParticles();
     cl.time = time;
     cl.oldtime = oldtime;
