@@ -81,10 +81,10 @@ reads the head origin from the driver until PR 5 moves it.
 A handle is a non-negative integer; `-1` is none. The backend never reuses a
 handle, so a late load for a freed one (an external image fetched after
 `modClearAll`) finds nothing and is dropped; tables that store handles are
-`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`). An
-.mdl's mesh comes from the front-end's streams (`createAliasMesh`, PR 4b,
-third part); a skeletal model's still comes from the uploader's hook until
-the MD5 and IQM parsers move to the front-end. Creating and disposing
+`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`). Every
+alias model's mesh comes from the front-end's streams (`createAliasMesh`:
+an .mdl's in PR 4b's third part, a skeletal model's in its fourth). Creating
+and disposing
 may allocate. Drawing does not, except on first use: a new entity `key`, or a
 new or resized render target.
 
@@ -110,33 +110,51 @@ export interface PalettedDesc {
 }
 
 /**
- * One model's streams, decoded by the front-end. The .mdl half landed in PR
- * 4b as `AliasMeshDesc` in scene_port.ts with one deviation: its poses are
- * the header's packed bytes (4 per vertex: x, y, z, normal index) with the
- * model's `scale` and `scaleOrigin`, not float `position` and `normal`, and
- * the backend decodes a pose the first time it is drawn, as it did before.
- * Measured on lq_e1m1 (51 models, 2552 poses): the packed poses are 4.4 MB,
- * every pose as floats 26.5 MB, and building every template up front added
- * 42 MB of heap and 56 ms to the load, while a second of play drew 47 poses.
- * The skeletal half below is still the plan.
+ * One model's streams, decoded by the front-end (scene_port.ts). An .mdl's
+ * (PR 4b, third part) has one deviation: its poses are the header's packed
+ * bytes (4 per vertex: x, y, z, normal index) with the model's `scale` and
+ * `scaleOrigin`, not float `position` and `normal`, and the backend decodes a
+ * pose the first time it is drawn, as it did before. Measured on lq_e1m1 (51
+ * models, 2552 poses): the packed poses are 4.4 MB, every pose as floats
+ * 26.5 MB, and building every template up front added 42 MB of heap and 56 ms
+ * to the load, while a second of play drew 47 poses. A skeletal model's (PR
+ * 4b, fourth part) is as planned: the bind pose, four joints and weights a
+ * vertex, and every pose's skin matrices, which the backend already uploaded
+ * whole at load (the bone texture); a pose's CPU-skinned template (the
+ * shadow's) is still made the first time it is drawn.
  */
-export interface AliasMeshDesc {
-  readonly kind: "mdl" | "skeletal";
+export interface MdlMeshDesc {
+  readonly kind: "mdl";
   readonly numVerts: number;
   readonly numPoses: number;
-  readonly numJoints: number; // 0 for an .mdl
   readonly indices: Uint32Array; // triangle list
   readonly uv: Float32Array; // 2 per vertex
-  /** 3 per vertex: every pose of an .mdl, or a skeletal bind pose. */
-  readonly position: Float32Array;
-  readonly normal: Float32Array; // as position
-  readonly joints: Uint16Array | null; // 4 per vertex
-  readonly weights: Float32Array | null; // 4 per vertex
-  /** Skin matrices, numPoses * numJoints * 12 floats. */
-  readonly poses: Float32Array | null;
+  /** Per pose, 4 bytes per vertex: x, y, z, normal index. */
+  readonly poses: readonly Uint8Array[];
+  readonly scale: ArrayLike<number>; // 3
+  readonly scaleOrigin: ArrayLike<number>; // 3
   readonly cullCenter: Float64Array; // 3
   readonly cullRadius: number;
 }
+
+export interface SkelMeshDesc {
+  readonly kind: "skeletal";
+  readonly numVerts: number;
+  readonly numPoses: number;
+  readonly numJoints: number;
+  readonly indices: Uint32Array; // triangle list
+  readonly uv: Float32Array; // 2 per vertex
+  readonly position: Float32Array; // bind pose, 3 per vertex
+  readonly normal: Float32Array; // as position
+  readonly joints: Uint16Array; // 4 per vertex
+  readonly weights: Float32Array; // 4 per vertex
+  /** Skin matrices, numPoses * numJoints * 12 floats. */
+  readonly poses: Float32Array;
+  readonly cullCenter: Float64Array; // 3
+  readonly cullRadius: number;
+}
+
+export type AliasMeshDesc = MdlMeshDesc | SkelMeshDesc;
 
 export interface SceneResources {
   /** RGBA pixels. */

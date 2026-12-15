@@ -31,6 +31,7 @@ const { cl, clEntities } = await import(
 const { playerSkinHandle, playerSkinsBind, playerSkinsTranslate } =
   await import("../../../src/render/frontend/player_skin.ts");
 const { rTexture } = await import("../../../src/render/texture_handles.ts");
+const { rMesh } = await import("../../../src/render/mesh_handles.ts");
 const { threeResources } = await import("../../../src/render/model_upload.ts");
 playerSkinsBind(threeResources);
 
@@ -635,7 +636,7 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
 
     e.frame = 1;
     drawAlias(e, md5, DOTS, SHADE);
-    const t1 = gl_md5.glDrawMD5Frame(md5, 1);
+    const t1 = gl_skel.glDrawSkelFrame(md5, 1);
     assertEqual(
       cacheOf(e).aliasGeo!.index,
       gl_skel.glSkelTemplate(md5).indexAttr,
@@ -941,6 +942,34 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
       "0,2,1",
       "winding turned like the .mdl's",
     );
+    assertEqual(
+      Array.from(hdr.md5.indexes).join(),
+      "0,1,2",
+      "turned into a copy: the model's own triangles keep the .mdl's winding",
+    );
+    // one index and one uv: the template's, a CPU pose's and the shadow's
+    const p1 = gl_skel.glDrawSkelFrame(hdr, 1);
+    assertEqual(p1.indexAttr, t.indexAttr, "one index");
+    assertEqual(p1.uvAttr, t.uvAttr, "one uv");
+    assertEqual(gl_skel.glDrawSkelFrame(hdr, 1), p1, "a pose skinned once");
+    assertEqual(gl_skel.glDrawSkelFrame(hdr, 2), null, "no pose 2");
+    assertEqual(gl_skel.glDrawSkelFrame(hdr, -1), null, "no pose -1");
+    // the bone texture is the model's, freed with it as its skins are
+    const handles = [...mod._textures].map((h) => rTexture(h));
+    assertEqual(handles.includes(tex), true, "the model owns the bone texture");
+    // the sphere holds both poses: the child's vertex at z 0 and, posed, 10 up
+    const mesh = rMesh(hdr.mesh);
+    const pos = new Float32Array(9);
+    let lo = Infinity, hi = -Infinity;
+    for (let p = 0; p < 2; p++) {
+      gl_md5.md5SkinPose(hdr.md5, p, pos, null, null);
+      for (let i = 2; i < 9; i += 3) {
+        lo = Math.min(lo, pos[i]);
+        hi = Math.max(hi, pos[i]);
+      }
+    }
+    assertNear(mesh.cullCenter[2], (lo + hi) / 2, 1e-4, "centre z");
+    assertEqual(mesh.cullRadius >= (hi - lo) / 2, true, "radius");
   }));
 
 Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", async () => {
@@ -1037,8 +1066,8 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   );
 });
 
-// Mesh handles on the skeletal paths (md5_mesh.ts glDrawMD5Frame,
-// skeleton_draw.ts glSkelTemplate). Module code runs before any test, so this
+// Mesh handles on the skeletal paths (skeleton_draw.ts glDrawSkelFrame and
+// glSkelTemplate). Module code runs before any test, so this
 // IQM, loaded through the uploader here, takes handle 0, the first one this
 // isolate mints: the guards must take it as a mesh.
 const { writeIqm: writeIqm0 } = await import("../../support/iqm_writer.ts");
@@ -1054,7 +1083,7 @@ Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow
   const { mod, hdr } = skel0;
   assertEqual(hdr.mesh, 0, "the first handle");
   assertEqual(gl_skel.glSkelTemplate(hdr) !== null, true, "GPU skinning");
-  assertEqual(gl_md5.glDrawMD5Frame(hdr, 0) !== null, true, "CPU pose");
+  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0) !== null, true, "CPU pose");
   const e = buildEntity(mod);
   const t = newInstanceTable(1); // pose 0, blend 0, at the origin
   t.key[0] = instanceKey(e);
@@ -1073,7 +1102,15 @@ Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () 
   const { mod, hdr } = loadIqmHeader();
   hdr.mesh = -1; // as with no uploader at load
   assertEqual(gl_skel.glSkelTemplate(hdr), null, "no template");
-  assertEqual(gl_md5.glDrawMD5Frame(hdr, 0), null, "no pose");
+  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0), null, "no pose");
+  // a handle naming an .mdl's mesh: no skeletal streams to skin
+  const mdl = model_mod.modExtradata(
+    model_mod.modForName(addModel() + ".mdl", true),
+  );
+  hdr.mesh = mdl.mesh;
+  assertEqual(gl_skel.glSkelTemplate(hdr), null, "an .mdl's mesh: no template");
+  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0), null, "an .mdl's mesh: no pose");
+  hdr.mesh = -1;
   assertEqual(
     drawAlias(buildEntity(mod), hdr, DOTS, SHADE),
     null,

@@ -145,9 +145,9 @@ export interface PalettedDesc {
  * poses are the header's packed vertexes, decoded by the backend the first
  * time each is drawn: every pose as floats up front costs about 26 MB on
  * lq_e1m1 (deliberate deviation from the contract's float position and
- * normal per pose). A skeletal model's streams come in a later PR.
+ * normal per pose).
  */
-export interface AliasMeshDesc {
+export interface MdlMeshDesc {
   readonly kind: "mdl";
   readonly numVerts: number;
   readonly numPoses: number;
@@ -163,10 +163,38 @@ export interface AliasMeshDesc {
 }
 
 /**
+ * A skeletal model's streams (an MD5 replacement or an IQM), made by the
+ * front-end (render/model/md5_mesh.ts skelMakeMesh): the bind pose, each
+ * vertex's four joints and weights, and every pose's skin matrices, which the
+ * backend draws from as they are (a bone texture) and skins on the CPU for a
+ * pose's template (the shadow) the first time it is drawn.
+ */
+export interface SkelMeshDesc {
+  readonly kind: "skeletal";
+  readonly numVerts: number;
+  readonly numPoses: number;
+  readonly numJoints: number;
+  readonly indices: Uint32Array; // triangle list, wound as an .mdl's
+  readonly uv: Float32Array; // 2 per vertex
+  readonly position: Float32Array; // bind pose, 3 per vertex
+  readonly normal: Float32Array; // as position
+  readonly joints: Uint16Array; // 4 per vertex
+  readonly weights: Float32Array; // 4 per vertex, summing to 1
+  /** Skin matrices, numPoses * numJoints * 12 floats. */
+  readonly poses: Float32Array;
+  /** Model space, holding every vertex of every pose */
+  readonly cullCenter: Float64Array; // 3
+  readonly cullRadius: number;
+}
+
+/** One model's streams, decoded by the front-end. */
+export type AliasMeshDesc = MdlMeshDesc | SkelMeshDesc;
+
+/**
  * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
- * may allocate; drawing doesn't. An .mdl's mesh is made from the front-end's
- * streams (createAliasMesh); a skeletal model's, the world and the sky still
- * come from the uploader's hooks until later PRs.
+ * may allocate; drawing doesn't. An alias model's mesh is made from the
+ * front-end's streams (createAliasMesh); the world and the sky come in later
+ * PRs.
  */
 export interface SceneResources {
   createTexture(desc: TextureDesc): number;
@@ -190,7 +218,7 @@ export interface SceneResources {
   /** Replaces an alias skin from an external image. */
   loadExternalSkin(handle: number, name: string): void;
   disposeTexture(handle: number): void;
-  /** An .mdl's mesh from its streams; the handle is the header's `mesh`. */
+  /** A model's mesh from its streams; the handle is the header's `mesh`. */
   createAliasMesh(desc: AliasMeshDesc): number;
   /** Frees an alias mesh; its handle then names nothing. */
   disposeMesh(handle: number): void;

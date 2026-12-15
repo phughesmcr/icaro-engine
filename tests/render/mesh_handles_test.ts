@@ -5,7 +5,7 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
 
 const {
-  rAliasMeshNew,
+  rAliasMeshAdd,
   rCreateAliasMesh,
   rMesh,
   rMeshCount,
@@ -118,10 +118,11 @@ Deno.test("a header without a mesh is not drawn", () => {
   const hdr = header();
   hdr.mesh = -1; // as with no renderer at load
   assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "no pose template");
-  const skel = { mesh: -1 };
-  // deno-lint-ignore no-explicit-any
-  rAliasMeshNew(skel as any); // a skeletal model's mesh, with no .mdl streams
-  hdr.mesh = skel.mesh;
+  // a skeletal model's mesh, with no .mdl streams
+  hdr.mesh = rAliasMeshAdd({
+    ...rMesh(withMdlMesh(header()).mesh)!,
+    mdl: null,
+  });
   assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "no .mdl streams");
   hdr.mesh = -1;
   assertEquals(
