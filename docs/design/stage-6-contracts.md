@@ -288,8 +288,17 @@ Eighth part: `material` numbers the textures the rows name, first named first
 `materialTexture` holds each one's base handle. The world, water and brush
 builds group by it and read the handle from it; they still read a material's
 animation frames from its texture (`worldDescMaterial`) until the view's
-`materialTexture` and `materialAlternate` carry them. Those, the pages and the
-planes come in the rest of 3c.
+`materialTexture` and `materialAlternate` carry them.
+Ninth part: they do, as `tables.materials.texture` and `.alternate` (nested
+like `world` and `lightmaps`). `loadWorld` sizes them (grow-only) and writes
+every material's frames at the load's clock; once a view, before the world is
+drawn or hidden, the front-end rewrites the materials that animate
+(`frontend/texture_anim.ts`, which now holds R_TextureAnimation). The world
+batches, the texture arrays' slots and the brush groups of loaded models read
+them. A brush model precached after the load, a brush entity's liquids and the
+legacy chains still animate their `Texture`s through the same function; the
+texture arrays' load still walks a material's frames from its `Texture`. The
+pages and the planes come in the rest of 3c.
 
 ### Tables written each view
 
