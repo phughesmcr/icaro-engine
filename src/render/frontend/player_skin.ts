@@ -61,8 +61,10 @@ const _translate32 = new Uint32Array(256);
 /**
  * Skin `skinnum` of `hdr` with the top and bottom colours of `colors` (the
  * top in the high nibble, the bottom in the low), as RGBA pixels, scaled down
- * by gl_max_size and gl_playermip. Null when the skin has no pixels.
+ * by gl_max_size and gl_playermip. Null when the skin has no pixels. Sampled
+ * as QuakeSpasm samples it, not with id's fixed GL_LINEAR (file header).
  * @see WinQuake/gl_rmisc.c R_TranslatePlayerSkin
+ * @see QuakeSpasm Quake/gl_rmisc.c R_TranslatePlayerSkin
  */
 export function skinDesc(
   hdr: AliasHdr,
