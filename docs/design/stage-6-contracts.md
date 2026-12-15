@@ -261,9 +261,12 @@ sky and mirror passes read their own lists.
 As built (PR 3c, second part): `order` is a `Float64Array`, since first leaf
 × 2^24 + index passes 2^31 on large maps, and -1 marks a surface in no leaf.
 A skipped surface (sky, liquid, no polygon, no texture) keeps its row with a
-`vertexCount` of 0. The world batches read the descriptor; `loadWorld`,
-`material`, the brush models, the pages, the planes and the sky and warp
-vertices come in the rest of 3c.
+`vertexCount` of 0. The world batches read the descriptor. Third part:
+`loadWorld` and `clearWorld`, without the lightmap pages, which
+`glBuildLightmaps` still frees and builds. The front-end then frees the
+polygons of the surfaces the batches hold; a brush entity that draws the world
+model builds them again. `material`, the brush models, the pages, the planes
+and the sky and warp vertices come in the rest of 3c.
 
 ### Tables written each view
 
