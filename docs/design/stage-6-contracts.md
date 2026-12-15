@@ -697,7 +697,7 @@ Today the legacy pool, its spawners and its physics are in
 | ------------------------------------------------------------------------ | -------------------------------------------- |
 | the legacy pool, `allocParticle`, the limit, `MAX_PARTICLES`             | the instanced sprite, textures and material  |
 | spawners (`points.ts:409-792`), pointfile (`points.ts:328-407`), `clear` | upload of the live range                     |
-| the physics loop, and `normal_dots.ts`                                    | scripted particle and decal quads (`layOut`) |
+| the physics loop (`normal_dots.ts` had no reader left and is deleted) | scripted particle and decal quads (`layOut`) |
 | `particle_script.ts`, `surface.ts`, `decal.ts`, weather            | pictures and blend modes                     |
 
 The client may not import `fx/` (`server|client < ui|fx < render`), so the
