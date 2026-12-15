@@ -2085,7 +2085,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 });
 
 Deno.test("touch joystick run speed in IN_Move", async () => {
-  const { movevars } = await import(
+  const { clientMovevars } = await import(
     "../../../src/client/predict/prediction.ts"
   );
   const oldFwd = cl_shared.cl_forwardspeed.value;
@@ -2110,7 +2110,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
         cl_shared.cl_forwardspeed.value = fwdspeed;
         const fwd = fwdspeed;
         const back = cl_input.cl_backspeed.value;
-        const top = Math.min(fwd * key, movevars.maxspeed);
+        const top = Math.min(fwd * key, clientMovevars.maxspeed);
         const tag = " (cl_forwardspeed " + fwd + ")";
 
         // Continuous ramp: stick magnitude (0..1 past the deadzone)
@@ -2135,7 +2135,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
         touch.touchSetJoystick(0, 1);
         near(
           move().forwardmove,
-          -Math.min(back * key, movevars.maxspeed),
+          -Math.min(back * key, clientMovevars.maxspeed),
           "full deflection backward" + tag,
         );
 
@@ -2152,7 +2152,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
 
       // Walk speed is reached mid-throw at default speeds
       cl_shared.cl_forwardspeed.value = 200;
-      const top = Math.min(200 * key, movevars.maxspeed);
+      const top = Math.min(200 * key, clientMovevars.maxspeed);
       touch.touchSetJoystick(0, -(0.15 + 0.75 * 200 / top));
       near(move().forwardmove, 200, "mid-throw walks at cl_forwardspeed");
     } finally {

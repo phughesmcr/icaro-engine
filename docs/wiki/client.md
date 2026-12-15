@@ -24,8 +24,8 @@ Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
 `PlayerMove` (`createPlayerMove`) and passes it to each call, which binds it
 for its length. `playerMove` also takes the caller's `Movevars`
 (`createMovevars`); the trace and contents entry points read none and keep
-the module's idle ones bound. The client's are `pmove` and `movevars` in
-`predict/prediction.ts`; the server gets its own with
+the module's idle ones bound. The client's are `clientMove` and
+`clientMovevars` in `predict/prediction.ts`; the server gets its own with
 [stage 5](../design/stage-5-pmove-protocol.md)'s pmove driver.
 
 ## Features

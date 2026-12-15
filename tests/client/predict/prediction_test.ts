@@ -56,6 +56,8 @@ import {
   clGetIncomingSequence,
   clGetOutgoingSequence,
   clGetPredictedPlayer,
+  clientMove,
+  clientMovevars,
   clInitPrediction,
   clNetStats,
   clPlayermoves,
@@ -76,9 +78,7 @@ import {
   clStoreCommand,
   clTakeAckedSequences,
   clViewcorrections,
-  movevars,
   PlayerState,
-  pmove,
 } from "../../../src/client/predict/prediction.ts";
 import { vUsePrediction } from "../../../src/client/view/view.ts";
 import { read as readNetplay } from "../../../apps/headless/dev/netplay.ts";
@@ -355,12 +355,12 @@ Deno.test("CL_SetUpPlayerPrediction extrapolates from the server state every cal
 Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list", () => {
   init();
   withClient(() => {
-    // solid brush entities: more than pmove.physents can hold
+    // solid brush entities: more than clientMove.physents can hold
     const brush = { name: "*1", hulls: [floorHull(-1000), floorHull(-1000)] };
     cl.modelPrecache[1] = brush;
     clSetValidSequence(1);
     const pak = clGetEntityFrame(1).packetEntities;
-    const count = pmove.physents.length + 10;
+    const count = clientMove.physents.length + 10;
     pak.numEntities = count;
     for (let i = 0; i < count; i++) {
       const s = pak.state(i);
@@ -402,8 +402,8 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
     if (cl.time !== 1234.5) {
       throw new Error(`cl.time changed to ${cl.time}`);
     }
-    if (pmove.numphysent > pmove.physents.length) {
-      throw new Error(`numphysent ${pmove.numphysent} past the array`);
+    if (clientMove.numphysent > clientMove.physents.length) {
+      throw new Error(`numphysent ${clientMove.numphysent} past the array`);
     }
     if (clSimorg[0] <= 0) {
       throw new Error(
@@ -467,7 +467,7 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     const pak = clGetEntityFrame(1).packetEntities;
 
     // a corpse, then more live monsters than physents, then a door last
-    const monsters = pmove.physents.length + 5;
+    const monsters = clientMove.physents.length + 5;
     pak.numEntities = 0;
     const add = (number, modelindex, solid) => {
       const s = pak.state(pak.numEntities++);
@@ -497,7 +497,7 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     clStoreCommand(cmd, -0.5);
     clPredictMove();
 
-    const ents = pmove.physents.slice(1, pmove.numphysent);
+    const ents = clientMove.physents.slice(1, clientMove.numphysent);
     if (ents[0].info !== 11 + monsters || ents[0].model !== door) {
       throw new Error(`expected the door first, got entity ${ents[0].info}`);
     }
@@ -512,8 +512,10 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     ) {
       throw new Error("monster box missing or wrong");
     }
-    if (pmove.numphysent !== pmove.physents.length) {
-      throw new Error(`expected a full physents list, got ${pmove.numphysent}`);
+    if (clientMove.numphysent !== clientMove.physents.length) {
+      throw new Error(
+        `expected a full physents list, got ${clientMove.numphysent}`,
+      );
     }
   });
 });
@@ -554,7 +556,11 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
     if (fly[2] <= 500) {
       throw new Error(`flying player should rise, z ${fly[2]}`);
     }
-    assertEqual(pmove.nqphysics, true, "a FLY player flies by NetQuake's arm");
+    assertEqual(
+      clientMove.nqphysics,
+      true,
+      "a FLY player flies by NetQuake's arm",
+    );
 
     const walk = predictFrom([0, 0, 500], 0, [0, 0, 200]);
     if (walk[2] >= 500) {
@@ -646,7 +652,7 @@ Deno.test("a program's #347 runs pmove's own arm for walk and fly, NetQuake's fo
     cmd.msec = 20;
     for (const [movetype, nq] of [[3, false], [5, false], [8, true]]) {
       clRunPlayerPhysics(from, to, cmd, movetype, false, null);
-      assertEqual(pmove.nqphysics, nq, "movetype " + movetype);
+      assertEqual(clientMove.nqphysics, nq, "movetype " + movetype);
     }
   });
 });
@@ -1374,10 +1380,10 @@ Deno.test("a move longer than a second is predicted as one second, not halved fo
 function predictChain(lengths, spectator) {
   // the world to walk on, as clPredictMove sets it: clPredictUsercmd doesn't,
   // so run alone the player fell, and 60 ms matched two of 30 in the air
-  pmove.physents[0].model = cl.worldmodel;
-  pmove.physents[0].origin.fill(0);
-  pmove.physents[0].contents = 0;
-  pmove.numphysent = 1;
+  clientMove.physents[0].model = cl.worldmodel;
+  clientMove.physents[0].origin.fill(0);
+  clientMove.physents[0].contents = 0;
+  clientMove.numphysent = 1;
   let from = new PlayerState();
   from.origin.set(START);
   from.onground = true;
@@ -1632,7 +1638,7 @@ for (const [name, speed] of [["rising", 100], ["descending", -400]]) {
       assertNear(predicted[2], onLift(z + speed * 0.042)[2], 0.1);
       // each replay starts from the snapshot again
       assertNear(idleThree()[2], predicted[2], 1e-4);
-      assertNear(pmove.physents[1].origin[2], z, 1e-4);
+      assertNear(clientMove.physents[1].origin[2], z, 1e-4);
     });
   });
 }
@@ -1901,22 +1907,22 @@ Deno.test("a lift is drawn with the view against a 20 Hz server", () => {
 
 Deno.test("_movevars bounds a value too long to be finite", () => {
   init();
-  const saved = { ...movevars };
+  const saved = { ...clientMovevars };
   const huge = "9".repeat(400);
   try {
     cmdExecuteString(
       `_movevars ${huge} 100 320 500 10 0.7 10 4 4 1 2 -${huge} 0`,
       srcCommand,
     );
-    assertEqual(movevars.gravity, 1e9, "gravity is bounded");
-    assertEqual(movevars.stopspeed, 100, "stopspeed");
-    assertEqual(movevars.edgefriction, 2, "edgefriction");
-    assertEqual(movevars.maxvelocity, -1e9, "maxvelocity is bounded");
-    for (const [key, value] of Object.entries(movevars)) {
+    assertEqual(clientMovevars.gravity, 1e9, "gravity is bounded");
+    assertEqual(clientMovevars.stopspeed, 100, "stopspeed");
+    assertEqual(clientMovevars.edgefriction, 2, "edgefriction");
+    assertEqual(clientMovevars.maxvelocity, -1e9, "maxvelocity is bounded");
+    for (const [key, value] of Object.entries(clientMovevars)) {
       assert(Number.isFinite(value), `${key} is finite`);
     }
   } finally {
-    Object.assign(movevars, saved);
+    Object.assign(clientMovevars, saved);
   }
 });
 
@@ -1924,23 +1930,35 @@ Deno.test("a brush entity with a water skin is predicted as water, not a floor",
   withBrush(brushModel(2, 24), pit, () => {
     // the brush's top is at its origin, 8 above the player's
     brushMessage(1, 1, [0, 0, 0], [0, 0, 8]);
-    assertEqual(pmove.physents[1].contents, 0, "a plain brush");
+    assertEqual(clientMove.physents[1].contents, 0, "a plain brush");
     clGetEntityFrame(1).packetEntities.state(0).skin = 253; // water
     clPredictMove();
-    assertEqual(pmove.physents[1].contents, CONTENTS_WATER, "from the byte");
+    assertEqual(
+      clientMove.physents[1].contents,
+      CONTENTS_WATER,
+      "from the byte",
+    );
     // a move from inside it, as pmove categorizes its position
-    pmove.origin.fill(0);
-    pmove.velocity.fill(0);
-    pmove.nqphysics = false;
-    pmove.spectator = false;
-    pmove.cmd.msec = 14;
-    pmove.cmd.forwardmove = pmove.cmd.sidemove = pmove.cmd.upmove = 0;
-    pmove.cmd.buttons = 0;
-    playerMove(pmove, movevars);
-    assertEqual(pmGetWaterType(pmove), CONTENTS_WATER, "a move in it swims");
-    assert(pmTestPlayerPosition(pmove, new Float32Array(3)), "not solid");
+    clientMove.origin.fill(0);
+    clientMove.velocity.fill(0);
+    clientMove.nqphysics = false;
+    clientMove.spectator = false;
+    clientMove.cmd.msec = 14;
+    clientMove.cmd.forwardmove =
+      clientMove.cmd.sidemove =
+      clientMove.cmd
+        .upmove =
+        0;
+    clientMove.cmd.buttons = 0;
+    playerMove(clientMove, clientMovevars);
+    assertEqual(
+      pmGetWaterType(clientMove),
+      CONTENTS_WATER,
+      "a move in it swims",
+    );
+    assert(pmTestPlayerPosition(clientMove, new Float32Array(3)), "not solid");
     const down = pmPlayerMove(
-      pmove,
+      clientMove,
       new Float32Array([0, 0, 100]),
       new Float32Array([0, 0, -100]),
     );
@@ -1952,44 +1970,48 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump on pmove's arm
   withBrush(brushModel(2, 24), pit, () => {
     // the world is a wall below x = -4; the ladder a box around the player
     const wall = brushModel(0, -4);
-    pmove.physents[0].model = wall;
-    pmove.physents[0].origin.fill(0);
-    pmove.physents[0].contents = 0;
-    const ladder = pmove.physents[1];
+    clientMove.physents[0].model = wall;
+    clientMove.physents[0].origin.fill(0);
+    clientMove.physents[0].contents = 0;
+    const ladder = clientMove.physents[1];
     ladder.model = null;
     ladder.origin.fill(0);
     ladder.mins.set([-8, -8, -64]);
     ladder.maxs.set([8, 8, 64]);
     ladder.contents = CONTENTS_LADDER;
-    pmove.numphysent = 2;
+    clientMove.numphysent = 2;
 
-    pmove.nqphysics = false;
-    pmove.movetype = 3; // MOVETYPE_WALK
-    pmove.onground = false;
-    pmove.waterlevel = -1;
-    pmove.nqvalid = false;
-    pmove.waterjumptime = 0;
-    pmove.dead = false;
-    pmove.spectator = false;
-    pmove.origin.fill(0);
-    pmove.velocity.fill(0);
-    pmove.cmd.msec = 14;
-    pmove.cmd.angles.set([0, 180, 0]); // facing the wall
-    pmove.angles.set([0, 180, 0]);
-    pmove.cmd.forwardmove = pmove.cmd.sidemove = pmove.cmd.upmove = 0;
-    pmove.cmd.buttons = 2; // jump
-    playerMove(pmove, movevars);
-    assert(pmGetOnLadder(pmove), "on the ladder");
-    assert(pmove.velocity[2] > 0, `climbs: ${pmove.velocity[2]}`);
+    clientMove.nqphysics = false;
+    clientMove.movetype = 3; // MOVETYPE_WALK
+    clientMove.onground = false;
+    clientMove.waterlevel = -1;
+    clientMove.nqvalid = false;
+    clientMove.waterjumptime = 0;
+    clientMove.dead = false;
+    clientMove.spectator = false;
+    clientMove.origin.fill(0);
+    clientMove.velocity.fill(0);
+    clientMove.cmd.msec = 14;
+    clientMove.cmd.angles.set([0, 180, 0]); // facing the wall
+    clientMove.angles.set([0, 180, 0]);
+    clientMove.cmd.forwardmove =
+      clientMove.cmd.sidemove =
+      clientMove.cmd
+        .upmove =
+        0;
+    clientMove.cmd.buttons = 2; // jump
+    playerMove(clientMove, clientMovevars);
+    assert(pmGetOnLadder(clientMove), "on the ladder");
+    assert(clientMove.velocity[2] > 0, `climbs: ${clientMove.velocity[2]}`);
 
     // facing away there is nothing ahead: no ladder, and gravity returns
-    pmove.cmd.angles.set([0, 0, 0]);
-    pmove.cmd.buttons = 0;
-    pmove.waterlevel = -1;
-    pmove.velocity.fill(0);
-    playerMove(pmove, movevars);
-    assert(!pmGetOnLadder(pmove), "off the ladder");
-    assert(pmove.velocity[2] < 0, `falls: ${pmove.velocity[2]}`);
+    clientMove.cmd.angles.set([0, 0, 0]);
+    clientMove.cmd.buttons = 0;
+    clientMove.waterlevel = -1;
+    clientMove.velocity.fill(0);
+    playerMove(clientMove, clientMovevars);
+    assert(!pmGetOnLadder(clientMove), "off the ladder");
+    assert(clientMove.velocity[2] < 0, `falls: ${clientMove.velocity[2]}`);
   });
 });
 
@@ -2179,7 +2201,7 @@ function stufftextOf(msg) {
 Deno.test("the client takes sv_altnoclip from _movevars, and an older server's leaves it alone", () => {
   init();
   const oldCvar = sv_altnoclip.value;
-  const oldMovevar = movevars.altnoclip;
+  const oldMovevar = clientMovevars.altnoclip;
   try {
     const msg = new SizeBuf();
     msg.data = new Uint8Array(256);
@@ -2187,25 +2209,31 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
 
     // signon_test.ts checks the server writes it as argument 13
     sv_altnoclip.value = 1;
-    movevars.altnoclip = 0;
+    clientMovevars.altnoclip = 0;
     svWriteMovevars(msg);
     const text = stufftextOf(msg);
     const args = text.trim().split(" ");
     cmdExecuteString(text, srcCommand);
-    assert(movevars.altnoclip === 1, `client altnoclip ${movevars.altnoclip}`);
+    assert(
+      clientMovevars.altnoclip === 1,
+      `client altnoclip ${clientMovevars.altnoclip}`,
+    );
 
     // a 13-argument _movevars from an older server leaves it alone
     cmdExecuteString(args.slice(0, 13).join(" "), srcCommand);
-    assert(movevars.altnoclip === 1, "short _movevars changed altnoclip");
+    assert(clientMovevars.altnoclip === 1, "short _movevars changed altnoclip");
 
     szClear(msg);
     sv_altnoclip.value = 0;
     svWriteMovevars(msg);
     cmdExecuteString(stufftextOf(msg), srcCommand);
-    assert(movevars.altnoclip === 0, `client altnoclip ${movevars.altnoclip}`);
+    assert(
+      clientMovevars.altnoclip === 0,
+      `client altnoclip ${clientMovevars.altnoclip}`,
+    );
   } finally {
     sv_altnoclip.value = oldCvar;
-    movevars.altnoclip = oldMovevar;
+    clientMovevars.altnoclip = oldMovevar;
   }
 });
 
@@ -2217,8 +2245,8 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     [sv_gameplayfix_creasevelocity, NQFIX_CREASE_VELOCITY],
   ];
   const oldCvars = cvars.map(([cvar]) => cvar.value);
-  const oldMask = movevars.gameplayfix;
-  const oldCap = [pm_bunnyspeedcap.value, movevars.bunnyspeedcap];
+  const oldMask = clientMovevars.gameplayfix;
+  const oldCap = [pm_bunnyspeedcap.value, clientMovevars.bunnyspeedcap];
   const send = () => {
     const msg = new SizeBuf();
     msg.data = new Uint8Array(256);
@@ -2230,36 +2258,36 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
   };
   try {
     cvars.forEach(([cvar]) => cvar.value = 0);
-    movevars.gameplayfix = 7;
-    movevars.bunnyspeedcap = 3;
+    clientMovevars.gameplayfix = 7;
+    clientMovevars.bunnyspeedcap = 3;
     assert(send().length === 14, "all at default: no 14th argument");
-    assert(movevars.gameplayfix === 0, "all at default");
+    assert(clientMovevars.gameplayfix === 0, "all at default");
 
     for (const [cvar, bit] of cvars) {
       cvar.value = 1;
       const args = send();
       assert(args[14] === String(bit), cvar.name + " sent");
-      assert(movevars.gameplayfix === bit, cvar.name + " read");
+      assert(clientMovevars.gameplayfix === bit, cvar.name + " read");
       cvar.value = 0;
     }
 
     cvars.forEach(([cvar]) => cvar.value = 1);
     send();
-    assert(movevars.gameplayfix === 7, "all on");
+    assert(clientMovevars.gameplayfix === 7, "all on");
 
     cvars.forEach(([cvar]) => cvar.value = 0);
     pm_bunnyspeedcap.value = 1.5;
     const args = send();
     assert(args.length === 16, "pm_bunnyspeedcap alone sends both");
     assert(args[14] === "0" && args[15] === "1.5", args.slice(14).join());
-    assert(movevars.bunnyspeedcap === 1.5, "client read");
+    assert(clientMovevars.bunnyspeedcap === 1.5, "client read");
     pm_bunnyspeedcap.value = 0;
     send();
-    assert(movevars.bunnyspeedcap === 0, "cleared");
+    assert(clientMovevars.bunnyspeedcap === 0, "cleared");
   } finally {
     cvars.forEach(([cvar], i) => cvar.value = oldCvars[i]);
-    movevars.gameplayfix = oldMask;
-    [pm_bunnyspeedcap.value, movevars.bunnyspeedcap] = oldCap;
+    clientMovevars.gameplayfix = oldMask;
+    [pm_bunnyspeedcap.value, clientMovevars.bunnyspeedcap] = oldCap;
   }
 });
 
@@ -2268,7 +2296,7 @@ Deno.test("the client takes the water drag to predict from _movevars argument 16
   const { sv_predict_waterdrag } = await import(
     "../../../src/sim/server_cvars.ts"
   );
-  const old = [sv_predict_waterdrag.value, movevars.waterdrag];
+  const old = [sv_predict_waterdrag.value, clientMovevars.waterdrag];
   const send = () => {
     const msg = new SizeBuf();
     msg.data = new Uint8Array(256);
@@ -2279,12 +2307,15 @@ Deno.test("the client takes the water drag to predict from _movevars argument 16
   try {
     sv_predict_waterdrag.value = 1;
     send();
-    assert(movevars.waterdrag === 0.8, "read: " + movevars.waterdrag);
+    assert(
+      clientMovevars.waterdrag === 0.8,
+      "read: " + clientMovevars.waterdrag,
+    );
     sv_predict_waterdrag.value = 0;
     send();
-    assert(movevars.waterdrag === 0, "cleared");
+    assert(clientMovevars.waterdrag === 0, "cleared");
   } finally {
-    [sv_predict_waterdrag.value, movevars.waterdrag] = old;
+    [sv_predict_waterdrag.value, clientMovevars.waterdrag] = old;
   }
 });
 
@@ -2330,9 +2361,9 @@ Deno.test("CL_QuantizeAngle matches the MSG_WriteAngle16 / MSG_ReadAngle16 round
 });
 
 Deno.test("a split runs a 255 ms command as the server does, 4 steps of 63.75 ms, and keeps a fractional msec", () => {
-  const oldNumPhysent = pmove.numphysent;
+  const oldNumPhysent = clientMove.numphysent;
   try {
-    pmove.numphysent = 0; // open space: no collisions
+    clientMove.numphysent = 0; // open space: no collisions
     const from = new PlayerState();
     const to = new PlayerState();
     from.velocity.set([100, 0, 0]);
@@ -2348,14 +2379,14 @@ Deno.test("a split runs a 255 ms command as the server does, 4 steps of 63.75 ms
     clPredictUsercmd(from, to, stillCmd(250.5), false, false);
     assertNear(to.origin[0], 100 * 0.2505, 0.001, "fractional distance");
   } finally {
-    pmove.numphysent = oldNumPhysent;
+    clientMove.numphysent = oldNumPhysent;
   }
 });
 
 Deno.test("the teleport time and punchangle run down per step, as on the server, also when a command is split", () => {
-  const oldNumPhysent = pmove.numphysent;
+  const oldNumPhysent = clientMove.numphysent;
   try {
-    pmove.numphysent = 0;
+    clientMove.numphysent = 0;
     const from = new PlayerState();
     const to = new PlayerState();
     from.origin.set([0, 0, 1000]);
@@ -2367,6 +2398,6 @@ Deno.test("the teleport time and punchangle run down per step, as on the server,
     assertNear(to.punchangle[0], -1.5, 0.001, "punch pitch after 250 ms");
     assertEqual(to.punchangle[1], 0, "punch yaw");
   } finally {
-    pmove.numphysent = oldNumPhysent;
+    clientMove.numphysent = oldNumPhysent;
   }
 });
