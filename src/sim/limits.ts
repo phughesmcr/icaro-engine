@@ -6,6 +6,8 @@
 import { CONTENTS_CLIP, CONTENTS_SOLID } from "./model/bspfile.ts";
 
 export const VERSION = 1.09;
+/** server.h: the parms a player carries to the next level */
+export const NUM_SPAWN_PARMS = 16;
 export const GLQUAKE_VERSION = 1.00;
 
 // angles

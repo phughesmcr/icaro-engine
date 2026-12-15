@@ -1,6 +1,7 @@
 // Origin: WinQuake/server.h; WinQuake/sv_user.c; QW/server/server.h; Ironwail Quake/server.h; Quakespasm-Spiked Quake/server.h
 // server structures, their state and limits
 
+import { NUM_SPAWN_PARMS } from "../sim/limits.ts";
 import {
   MAX_CL_STATS,
   MAX_DATAGRAM,
@@ -336,7 +337,7 @@ class ClientFrame {
 // Client -- per-client state on the server
 
 export const NUM_PING_TIMES = 16;
-export const NUM_SPAWN_PARMS = 16;
+export { NUM_SPAWN_PARMS };
 
 /** @see WinQuake/server.h client_t */
 export class Client {

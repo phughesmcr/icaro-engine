@@ -92,6 +92,8 @@ function withServer(active, fn) {
 }
 
 Deno.test("the server's registrar has the page registrar's client commands, flags and order", async () => {
+  // hostInitCommands reaches the server's registrar through the wiring
+  await import("../../support/server_calls.ts");
   const { hostInitCommands } = await import(
     "../../../src/host/commands/register.ts"
   );
@@ -190,11 +192,11 @@ Deno.test("the console kicks under the host player's name, the client on the loc
   const host = player("Ranger");
   const guest = player("Guest");
   host.active = guest.active = true;
+  const saved = [svs.maxclients, svs.clients, sv.active];
+  svs.maxclients = 2; // the net counts players
   loop.loopConnect("local");
   host.netconnection = loop.loopCheckNewConnections();
   assert(loop.loopIsServerSocket(host.netconnection), "on loopback");
-  const saved = [svs.maxclients, svs.clients, sv.active];
-  svs.maxclients = 2;
   svs.clients = [host, guest];
   sv.active = true;
   try {

@@ -1,16 +1,13 @@
 // Origin: WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
 // Both realms. The page registrar: the commands with a page part. It runs the
-// server's registrar (server/commands/register.ts) too.
+// server's registrar (server/commands/register.ts) too, through server_port.ts.
 
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import { cvarFindVar, cvarRegisterVariable } from "../../console/cvar.ts";
 import { cmdAddCommand } from "../../console/cmd.ts";
 import { modPrint } from "../../sim/model/load.ts";
 import type { GameModule } from "../../game-api/game_module.ts";
-import {
-  svAddGameCommands,
-  svInitCommands,
-} from "../../server/commands/register.ts";
+import { hostServerState } from "../server_port.ts";
 import { hostSayF, hostSayTeamF, hostTellF } from "./chat.ts";
 import {
   hostColorF,
@@ -61,7 +58,8 @@ export function hostInitCommands(game: GameModule): void {
   if (cvarFindVar(web_autosave.name) === null) {
     cvarRegisterVariable(web_autosave);
   }
-  svInitCommands();
+  const server = hostServerState.server;
+  if (server !== null) server.initCommands();
   // CLIENT_OK below: id's list of what a client may send (sv_user.c
   // svReadClientMessage; its ban is in svClientCommandAllowed)
   cmdAddCommand("status", hostStatusF, CLIENT_OK);
@@ -98,7 +96,7 @@ export function hostInitCommands(game: GameModule): void {
   cmdAddCommand("randmap", hostRandmapF);
   cmdAddCommand("path", comPathF);
   cmdAddCommand("version", hostVersionF);
-  svAddGameCommands(game); // the game's commands: Quake's give
+  if (server !== null) server.addGameCommands(game); // Quake's give
   cmdAddCommand("ping", hostPingF, CLIENT_OK);
   cmdAddCommand("kick", hostKickF, CLIENT_OK);
   cmdAddCommand("save", hostSavegameF);

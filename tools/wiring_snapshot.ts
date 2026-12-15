@@ -89,6 +89,7 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["svMainDeps", "server/server_init", (m) => m.svMainDeps],
   ["hostCmdDeps", "host/commands/deps", (m) => m.hostCmdDeps],
   ["hostServerCmds", "host/commands/deps", (m) => m.hostServerCmds],
+  ["hostServerState", "host/server_port", (m) => m.hostServerState],
   ["serverCmdDeps", "server/commands/deps", (m) => m.serverCmdDeps],
   ["playerDeps", "server/player", (m) => m.playerDeps],
   ["serverFrameDeps", "server/server_frame", (m) => m.serverFrameDeps],

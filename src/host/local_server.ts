@@ -125,7 +125,7 @@ export interface LocalServerLink {
    */
   autosave(done: (map: string | null) => void): void;
   /**
-   * hostViewthingFrame there: done(thing) with the viewthing's model and
+   * svViewthingFrame there: done(thing) with the viewthing's model and
    * frame, or done(null) with none on the map.
    */
   viewthing(

@@ -21,7 +21,7 @@ import {
 } from "./local_view.ts";
 import { hostServerCmds } from "./deps.ts";
 import { localServer, localServerLink } from "../local_server.ts";
-import { colorArg, nameArg, rateArg } from "../../server/commands/client.ts";
+import { colorArg, nameArg, rateArg } from "../../console/player_args.ts";
 
 /** @see WinQuake/host_cmd.c Host_Status_f */
 export function hostStatusF(ctx: CmdExecutionContext) {
