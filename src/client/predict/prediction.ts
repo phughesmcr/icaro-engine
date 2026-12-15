@@ -51,6 +51,7 @@ import { teleportOffset } from "../../sim/teleport_turn.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { clState } from "../client_state.ts";
+import { clPusherStopTime } from "../net/parse/entity_ext.ts";
 import {
   clLerpFromSequence,
   clLerpPlayer,
@@ -989,10 +990,17 @@ function clFindMovers() {
     if (speed === 0) {
       continue;
     }
-    _moverLimit[_moverCount] = Math.min(
-      MOVER_MAX_MSEC,
-      MOVER_MAX_TRAVEL / speed * 1000,
-    );
+    let limit = Math.min(MOVER_MAX_MSEC, MOVER_MAX_TRAVEL / speed * 1000);
+    // where the server stops it (ICARO_EXT_PUSHSTOP): a lift at the end of
+    // its travel, which the snapshots alone show only a snapshot later
+    const stop = clPusherStopTime(pent.info);
+    if (stop >= 0) {
+      const left = (stop - _validTime) * 1000;
+      // a stop is never before its datagram, which _validTime is; the guard
+      // keeps a negative limit from moving it backwards
+      limit = Math.min(limit, left > 0 ? left : 0);
+    }
+    _moverLimit[_moverCount] = limit;
     _moverPhysent[_moverCount] = i;
     _moverBrush[_moverCount] = brush;
     for (let j = 0; j < 3; j++) {

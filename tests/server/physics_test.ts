@@ -1056,6 +1056,67 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
   });
 });
 
+// ICARO_EXT_PUSHSTOP: a pusher whose think leaves it moving on is sent
+// uncapped; one that stops, or starts from still, at its think keeps its stop
+Deno.test("a pusher's think marks it moving on only if it moved before and after", async () => {
+  const { svPusherMovesOn } = await import(
+    "../../src/server/entity_send.ts"
+  );
+  await withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const saved = {
+      frametime: hostTiming.hostFrametime,
+      prFunctions: qcvm.prFunctions,
+      prBuiltins: qcvm.prBuiltins,
+      prNumbuiltins: qcvm.prNumbuiltins,
+    };
+    try {
+      hostTiming.hostFrametime = 0.1;
+      const pusher = edicts[1];
+      // the think, a builtin-bound function, sets the velocity it is given
+      let next = [0, 0, 0];
+      // function and builtin 0 are none
+      qcvm.prFunctions = saved.prFunctions.length > 0 ?
+        [...saved.prFunctions] :
+        [null];
+      qcvm.prBuiltins = saved.prBuiltins.length > 0 ?
+        [...saved.prBuiltins] :
+        [null];
+      qcvm.prBuiltins.push(() => pusher.v.velocity.set(next));
+      qcvm.prFunctions.push({ firstStatement: -(qcvm.prBuiltins.length - 1) });
+      qcvm.prNumbuiltins = qcvm.prBuiltins.length;
+      const think = qcvm.prFunctions.length - 1;
+      const run = (velocity, after) => {
+        setBox(pusher, [0, 0, 0], 8);
+        pusher.v.solid = SOLID_BSP;
+        pusher.v.movetype = MOVETYPE_PUSH;
+        pusher.v.velocity.set(velocity);
+        pusher.v.avelocity.fill(0);
+        pusher.v.ltime = 0;
+        pusher.v.nextthink = 0.05;
+        pusher.v.think = think;
+        next = after;
+        svLinkEdict(sv.world, pusher, false);
+        svPhysicsPusher(pusher);
+        return svPusherMovesOn(pusher);
+      };
+      assertEqual(run([0, 0, 40], [0, 0, -40]), true, "a bobber moves on");
+      assertEqual(run([0, 0, 40], [0, 0, 0]), false, "a lift stops");
+      assertEqual(run([0, 0, 0], [100, 0, 0]), false, "a train starts");
+      run([0, 0, 40], [0, 0, -40]);
+      pusher.freetime += 1; // freed and reused
+      assertEqual(svPusherMovesOn(pusher), false, "a reused slot");
+    } finally {
+      hostTiming.hostFrametime = saved.frametime;
+      qcvm.prFunctions = saved.prFunctions;
+      qcvm.prBuiltins = saved.prBuiltins;
+      qcvm.prNumbuiltins = saved.prNumbuiltins;
+      restore();
+    }
+  });
+});
+
 // The precache number of each svc_sound that `fn` writes, with sounds 1 and 2
 // precached. A sound here is 17 bytes: no optional fields, 3 int32 coords.
 function soundsOf(game, fn) {
