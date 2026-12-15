@@ -9,8 +9,10 @@ import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
+  sv_gameplayfix_maxvelocitylength,
   sv_gravity,
 } from "../sim/phys_cvars.ts";
+import { svCheckVelocity } from "../sim/check_velocity.ts";
 import {
   angleVectors,
   dotProduct,
@@ -79,7 +81,6 @@ import {
   svMove as _svMove,
   svPointContents as _svPointContents,
   svTestEntityPosition as _svTestEntityPosition,
-  worldDeps,
 } from "../sim/world.ts";
 import {
   MOVE_MISSILE,
@@ -182,8 +183,8 @@ const _pushrotateMovedEdict: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushrotateMovedFrom: Float32Array[] = [];
 
 // cvars (proper Cvar instances, registered in server_init.ts svInit)
-export const sv_maxvelocity = new Cvar("sv_maxvelocity", "2000");
-// sv_gravity is defined in ../phys_cvars.ts (the client reads it too)
+// sv_gravity, sv_maxvelocity and sv_gameplayfix_maxvelocitylength are in
+// ../sim/phys_cvars.ts (the client reads them too)
 export const sv_nostep = new Cvar("sv_nostep", "0");
 export const sv_friction = new Cvar("sv_friction", "4", false, true);
 export const sv_edgefriction = new Cvar("edgefriction", "2");
@@ -230,11 +231,6 @@ export const sv_gameplayfix_bouncedownslopes = new Cvar(
 // any reference engine, so Quake content plays as ever unless a server turns
 // one on. The ones that change player movement are also in _movevars (the
 // mask svMovefixMask builds), so pmove.ts's NetQuake prediction agrees.
-/** Bug #31: sv_maxvelocity bounds the velocity vector's length, not each component */
-export const sv_gameplayfix_maxvelocitylength = new Cvar(
-  "sv_gameplayfix_maxvelocitylength",
-  "0",
-);
 /** Bug #73: a player standing on a monster, box or player is on the ground */
 export const sv_gameplayfix_entityground = new Cvar(
   "sv_gameplayfix_entityground",
@@ -405,50 +401,6 @@ export function svCheckAllEnts(): void {
 
     if (svTestEntityPosition(sv.world, check)) {
       conPrintf("entity in invalid position\n");
-    }
-  }
-}
-
-/** @see WinQuake/sv_phys.c SV_CheckVelocity */
-export function svCheckVelocity(ent: Edict): void {
-  const lengthFix = sv_gameplayfix_maxvelocitylength.value !== 0;
-  // bound velocity
-  for (let i = 0; i < 3; i++) {
-    if (Number.isNaN(ent.v.velocity[i])) {
-      conPrintf(
-        "Got a NaN velocity on %s\n",
-        worldDeps.prGetString(ent.v.classname),
-      );
-      ent.v.velocity[i] = 0;
-    }
-
-    if (Number.isNaN(ent.v.origin[i])) {
-      conPrintf(
-        "Got a NaN origin on %s\n",
-        worldDeps.prGetString(ent.v.classname),
-      );
-      ent.v.origin[i] = 0;
-    }
-
-    if (lengthFix) {
-      continue;
-    }
-
-    if (ent.v.velocity[i] > sv_maxvelocity.value) {
-      ent.v.velocity[i] = sv_maxvelocity.value;
-    } else if (ent.v.velocity[i] < -sv_maxvelocity.value) {
-      ent.v.velocity[i] = -sv_maxvelocity.value;
-    }
-  }
-
-  if (lengthFix) {
-    // Not in id's: bug #31 (sv_gameplayfix_maxvelocitylength). id clamps each
-    // component, so a diagonal can reach sv_maxvelocity * sqrt(3) and a low
-    // setting bends the direction of a fast entity. Scale the vector instead.
-    const v = ent.v.velocity;
-    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (length > sv_maxvelocity.value) {
-      vectorScale(v, sv_maxvelocity.value / length, v);
     }
   }
 }

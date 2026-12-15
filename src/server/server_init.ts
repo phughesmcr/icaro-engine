@@ -29,19 +29,21 @@ import {
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_elevators,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxvelocitylength,
   sv_gameplayfix_spawnbeforethinks,
   sv_gameplayfix_tosssplash,
   sv_idealpitchscale,
   sv_maxspeed,
-  sv_maxvelocity,
   sv_nostep,
   sv_sound_land,
   sv_sound_watersplash,
   sv_stopspeed,
   sv_waterfriction,
 } from "./physics.ts";
-import { sv_gravity } from "../sim/phys_cvars.ts";
+import {
+  sv_gameplayfix_maxvelocitylength,
+  sv_gravity,
+  sv_maxvelocity,
+} from "../sim/phys_cvars.ts";
 import { sv_altnoclip } from "./player.ts";
 import { svAntilagInit } from "./antilag.ts";
 import type {

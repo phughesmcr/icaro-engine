@@ -89,7 +89,7 @@ netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -148,13 +148,13 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: server/world#svClearWorld
-csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
-csqcWorldCalls.svMoveInto: server/world#svMoveInto
-csqcWorldCalls.svPointContents: server/world#svPointContents
-csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
+csqcWorldCalls.svClearWorld: sim/world#svClearWorld
+csqcWorldCalls.svLinkEdict: sim/world#svLinkEdict
+csqcWorldCalls.svMoveInto: sim/world#svMoveInto
+csqcWorldCalls.svPointContents: sim/world#svPointContents
+csqcWorldCalls.svTouchLinks: sim/world#svTouchLinks
+csqcWorldCalls.svCheckVelocity: sim/check_velocity#svCheckVelocity
+csqcWorldCalls.sv_maxvelocity: sim/phys_cvars#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -395,7 +395,7 @@ netPort.giveUpReconnect: default
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -672,7 +672,7 @@ netPort.giveUpReconnect: default
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -949,7 +949,7 @@ netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -1008,13 +1008,13 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: server/world#svClearWorld
-csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
-csqcWorldCalls.svMoveInto: server/world#svMoveInto
-csqcWorldCalls.svPointContents: server/world#svPointContents
-csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
+csqcWorldCalls.svClearWorld: sim/world#svClearWorld
+csqcWorldCalls.svLinkEdict: sim/world#svLinkEdict
+csqcWorldCalls.svMoveInto: sim/world#svMoveInto
+csqcWorldCalls.svPointContents: sim/world#svPointContents
+csqcWorldCalls.svTouchLinks: sim/world#svTouchLinks
+csqcWorldCalls.svCheckVelocity: sim/check_velocity#svCheckVelocity
+csqcWorldCalls.sv_maxvelocity: sim/phys_cvars#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1226,7 +1226,7 @@ netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -1285,13 +1285,13 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: server/world#svClearWorld
-csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
-csqcWorldCalls.svMoveInto: server/world#svMoveInto
-csqcWorldCalls.svPointContents: server/world#svPointContents
-csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
+csqcWorldCalls.svClearWorld: sim/world#svClearWorld
+csqcWorldCalls.svLinkEdict: sim/world#svLinkEdict
+csqcWorldCalls.svMoveInto: sim/world#svMoveInto
+csqcWorldCalls.svPointContents: sim/world#svPointContents
+csqcWorldCalls.svTouchLinks: sim/world#svTouchLinks
+csqcWorldCalls.svCheckVelocity: sim/check_velocity#svCheckVelocity
+csqcWorldCalls.sv_maxvelocity: sim/phys_cvars#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage

@@ -106,8 +106,8 @@ import {
   pfPointparticles,
   pfTrailparticles,
 } from "./particles.ts";
-import { sv_gravity } from "../../sim/phys_cvars.ts";
-import { sv_maxvelocity, svCheckVelocity } from "../physics.ts";
+import { sv_gravity, sv_maxvelocity } from "../../sim/phys_cvars.ts";
+import { svCheckVelocity } from "../../sim/check_velocity.ts";
 import { edPrint } from "../../vm/value_print.ts";
 import { prRunError } from "../../vm/exec.ts";
 import {

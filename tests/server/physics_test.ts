@@ -14,11 +14,9 @@ import {
   sv_gameplayfix_bouncedownslopes,
   sv_gameplayfix_elevators,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxvelocitylength,
   sv_gameplayfix_spawnbeforethinks,
   sv_gameplayfix_tosssplash,
   svAddGravity,
-  svCheckVelocity,
   svCheckWater,
   svCheckWaterTransition,
   svFlyMove,
@@ -33,7 +31,11 @@ import {
   svPushRotate,
   svWalkMove,
 } from "../../src/server/physics.ts";
-import { sv_gravity } from "../../src/sim/phys_cvars.ts";
+import { svCheckVelocity } from "../../src/sim/check_velocity.ts";
+import {
+  sv_gameplayfix_maxvelocitylength,
+  sv_gravity,
+} from "../../src/sim/phys_cvars.ts";
 import * as cvar from "../../src/console/cvar.ts";
 import * as phys_cvars from "../../src/sim/phys_cvars.ts";
 import * as sv_phys from "../../src/server/physics.ts";

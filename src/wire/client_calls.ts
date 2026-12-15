@@ -16,7 +16,8 @@ import { csqcWorldInstall } from "../client/csqc/world_calls.ts";
 import { wireWorldCalls } from "./world.ts";
 import { hostClearMemory } from "../host/startup.ts";
 import { hostEndGame, hostError, hostShutdownServer } from "../host/abort.ts";
-import { sv_maxvelocity, svCheckVelocity } from "../server/physics.ts";
+import { svCheckVelocity } from "../sim/check_velocity.ts";
+import { sv_maxvelocity } from "../sim/phys_cvars.ts";
 import {
   svClearWorld,
   svLinkEdict,
