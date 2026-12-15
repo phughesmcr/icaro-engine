@@ -392,6 +392,14 @@ export interface TextureDesc {
   readonly height: number;
   readonly pixels: Uint8Array; // RGBA, width * height * 4
   readonly mipmap: boolean;
+  /**
+   * The filter, both ways, of a texture with one level (`mipmap` false) that
+   * gl_texturemode never changes. Left out, the texture follows
+   * gl_texturemode.
+   */
+  readonly filter?: "nearest" | "linear";
+  /** The pixels are plain values; left out, they are sRGB colours. */
+  readonly raw?: boolean;
 }
 
 /** 8-bit palette indexes, with the upload flags the model loaders pass. */
@@ -620,6 +628,15 @@ export interface SceneResources {
   ): void;
   /** Replaces an alias skin from an external image. */
   loadExternalSkin(handle: number, name: string): void;
+  /**
+   * A skybox's cube: six RGBA faces of `size` by `size`, top row first, in
+   * the order +X, -X, +Y, -Y, +Z, -Z. A null face is black. It is always
+   * mipmapped and linear, whatever gl_texturemode is.
+   */
+  createCubeTexture(
+    size: number,
+    faces: readonly (Uint8Array | null)[],
+  ): number;
   disposeTexture(handle: number): void;
   /** A model's mesh from its streams; the handle is the header's `mesh`. */
   createAliasMesh(desc: AliasMeshDesc): number;
@@ -649,6 +666,18 @@ export interface SceneResources {
    * lightmap pages' textures. Before the next map's lightmaps.
    */
   clearWorld(): void;
+  /**
+   * The scrolling sky's two layers (texture handles). The backend keeps the
+   * handles and makes the sky's materials from them at the next draw or
+   * warm-up after clearWorld. Disposing a layer leaves the sky without it, so
+   * a map with no sky needs no call.
+   */
+  setSkyLayers(solid: number, alpha: number): void;
+  /**
+   * The box (createCubeTexture) drawn in place of both sky layers, or -1 for
+   * the scrolling sky.
+   */
+  setSkyBox(cube: number): void;
 }
 
 /**

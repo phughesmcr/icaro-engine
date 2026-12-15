@@ -11,8 +11,7 @@
  */
 
 import type { ModelLoaders } from "./cache.ts";
-import { URL_SAFE } from "../../platform/trust.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import { gl_texture_anisotropy } from "../../platform/vid_state.ts";
 import { r_lavaalpha, r_slimealpha, r_telealpha } from "./types.ts";
 import type { MLeaf, Model, ModelCacheData, Texture } from "./types.ts";
 import { comLoadFile } from "../../fs/game_files.ts";
@@ -34,15 +33,6 @@ export const modLoaders: ModelLoaders = {
   loadIQM: modLoadIQMModel,
   loadSprite: modLoadSpriteModel,
   loadBrush: modLoadBrushModel,
-};
-
-/** QuakeSpasm `gl_texmgr.c` anisotropic filtering cvar (live check runs via uploader hook). */
-export const gl_texture_anisotropy: CvarDesc = {
-  name: "gl_texture_anisotropy",
-  string: "1",
-  value: 1,
-  archive: true,
-  flags: URL_SAFE,
 };
 
 /**

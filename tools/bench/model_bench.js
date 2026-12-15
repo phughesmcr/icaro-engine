@@ -31,9 +31,10 @@ const { md5SkinPose } = await import("../../src/render/shared/skel_pose.ts");
 const { rMesh } = await import("../../src/render/mesh_handles.ts");
 // Renderer.init registers the model uploader (docs/design/engine-interfaces.md 2.2)
 const { glModelUploader } = await import(
-  "../../src/render/model_upload.ts"
+  "../../src/render/frontend/model_upload.ts"
 );
 const { modRegisterUploader } = await import("../../src/sim/model/load.ts");
+await import("../../src/render/three_scene.ts"); // binds what it uploads to
 modRegisterUploader(glModelUploader);
 
 const pakPath = await bench_mount(BASE === null ? [] : ["-base", BASE], () => {

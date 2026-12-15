@@ -280,6 +280,20 @@ export const vid_vsync: CvarDesc = {
   archive: true,
 };
 
+/**
+ * QuakeSpasm's anisotropic filtering. The model loader registers it (modInit,
+ * with or without a renderer); the renderer clamps and applies it
+ * (model_upload.ts glCheckAnisotropy).
+ * @see QuakeSpasm Quake/gl_texmgr.c gl_texture_anisotropy
+ */
+export const gl_texture_anisotropy: CvarDesc = {
+  name: "gl_texture_anisotropy",
+  string: "1",
+  value: 1,
+  archive: true,
+  flags: URL_SAFE,
+};
+
 interface VidState {
   /** the live renderer (video.ts creates it), or null before vidInit */
   renderer: RendererLike | null;

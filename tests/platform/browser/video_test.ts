@@ -24,7 +24,7 @@ const { vidSetPalette, vid, vidState, d8to24table } = await import(
 const { rVrectToViewport } = await import(
   "../../../src/render/scene_passes.ts"
 );
-const { rInitSky } = await import("../../../src/render/warp.ts");
+const { rInitSky } = await import("../../../src/render/frontend/warp.ts");
 
 // vidGetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
 Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {
@@ -229,18 +229,18 @@ Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   data.fill(255);
   const sky = rInitSky({ data, offsets: [0], width, height }, d8to24table);
   assertEqual(
-    sky.alphaTexture.image.data[3],
+    sky.alpha[3],
     0,
     "front 255 texel stays transparent",
   );
-  assertEqual(sky.alphaTexture.image.data[0], 159, "front 255 texel keeps red");
-  assertEqual(sky.alphaTexture.image.data[2], 83, "front 255 texel keeps blue");
+  assertEqual(sky.alpha[0], 159, "front 255 texel keeps red");
+  assertEqual(sky.alpha[2], 83, "front 255 texel keeps blue");
   assertEqual(
-    sky.solidTexture.image.data[0],
+    sky.solid[0],
     159,
     "back 255 texel has the palette colour",
   );
-  assertEqual(sky.solidTexture.image.data[3], 255, "back layer is opaque");
+  assertEqual(sky.solid[3], 255, "back layer is opaque");
 });
 
 Deno.test("the resize handler skips a presenting session and resyncs afterwards", async () => {

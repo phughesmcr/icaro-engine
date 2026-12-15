@@ -1,13 +1,13 @@
 // warp.ts: splitting the sky texture into layers, and polygon bounds.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assertEqual } from "../../support/assert.ts";
 
 // Load the renderer's module cycle in its safe order.
-await import("../../src/render/world_surfaces.ts");
-const gl_warp = await import("../../src/render/warp.ts");
-const { conSetPrintFunctions } = await import("../../src/console/print.ts");
-const { TR_BindClient } = await import("../support/render_bind.ts");
+await import("../../../src/render/world_surfaces.ts");
+const gl_warp = await import("../../../src/render/frontend/warp.ts");
+const { conSetPrintFunctions } = await import("../../../src/console/print.ts");
+const { TR_BindClient } = await import("../../support/render_bind.ts");
 TR_BindClient();
 
 // Runs fn and returns what it printed through conPrintf
@@ -54,17 +54,17 @@ Deno.test("R_InitSky splits a 256x128 sky into two 128x128 layers", () => {
     }, palette);
   });
   assertEqual(printed, "", "no warning for a 256x128 sky");
-  assertEqual(sky.solidTexture.image.width, 128, "solid width");
-  assertEqual(sky.solidTexture.image.height, 128, "solid height");
-  assertEqual(sky.solidTexture.image.data[0], 7, "solid texel");
-  assertEqual(sky.alphaTexture.image.data[3], 0, "masked texel alpha");
+  assertEqual(sky.width, 128, "solid width");
+  assertEqual(sky.height, 128, "solid height");
+  assertEqual(sky.solid[0], 7, "solid texel");
+  assertEqual(sky.alpha[3], 0, "masked texel alpha");
   assertEqual(
-    sky.alphaTexture.image.data[0],
+    sky.alpha[0],
     7,
     "masked texel takes the back average",
   );
-  assertEqual(sky.alphaTexture.image.data[4], 1, "front texel");
-  assertEqual(sky.alphaTexture.image.data[7], 255, "front texel alpha");
+  assertEqual(sky.alpha[4], 1, "front texel");
+  assertEqual(sky.alpha[7], 255, "front texel alpha");
 });
 
 Deno.test("R_InitSky uses width/2 layers for other sizes, as QuakeSpasm does", () => {
@@ -84,14 +84,14 @@ Deno.test("R_InitSky uses width/2 layers for other sizes, as QuakeSpasm does", (
     "Sky texture sky_small is 64 x 32, expected 256 x 128\n",
     "size warning",
   );
-  assertEqual(sky.solidTexture.image.width, 32, "solid width");
-  assertEqual(sky.solidTexture.image.height, 32, "solid height");
-  assertEqual(sky.alphaTexture.image.width, 32, "alpha width");
-  assertEqual(sky.alphaTexture.image.data.length, 32 * 32 * 4, "alpha size");
+  assertEqual(sky.width, 32, "solid width");
+  assertEqual(sky.height, 32, "solid height");
+  assertEqual(sky.width, 32, "alpha width");
+  assertEqual(sky.alpha.length, 32 * 32 * 4, "alpha size");
   // Last texel of each layer comes from the right row and half
   const last = (32 * 32 - 1) * 4;
-  assertEqual(sky.solidTexture.image.data[last], 7, "last solid texel");
-  assertEqual(sky.alphaTexture.image.data[last], 1, "last front texel");
+  assertEqual(sky.solid[last], 7, "last solid texel");
+  assertEqual(sky.alpha[last], 1, "last front texel");
 });
 
 Deno.test("R_InitSky gives no sky for a texture too small to split", () => {

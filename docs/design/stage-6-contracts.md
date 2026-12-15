@@ -95,6 +95,10 @@ export interface TextureDesc {
   readonly height: number;
   readonly pixels: Uint8Array; // RGBA, width * height * 4
   readonly mipmap: boolean;
+  /** One level, filtered so both ways, whatever gl_texturemode is. */
+  readonly filter?: "nearest" | "linear";
+  /** Plain values, not sRGB colours. */
+  readonly raw?: boolean;
 }
 
 export interface PalettedDesc {
@@ -206,7 +210,7 @@ export interface SceneResources {
   target on first use (`rTargetFor`, `draw2d_pass.ts:212`) and disposes it when the
   page is released. There is no second create call.
 - **Skybox**: the front-end resolves the name, fetches and checks the six images
-  (`skyLoadSkyBoxFaces`, `sky.ts:80`), orders them by `cubemapOrder`, and
+  (`skyLoadSkyBoxFaces`, `frontend/sky.ts`), orders them by `cubemapOrder`, and
   calls `createCubeTexture` then `setSkyBox`. A stale load is dropped as
   today.
 - **Disposal**: `disposeTexture` at model clear. `disposeMesh` has no caller

@@ -1,13 +1,14 @@
-// Origin: WinQuake/gl_warp.c
+// Origin: WinQuake/gl_warp.c; Ironwail Quake/gl_sky.c
 // Sky drawing: EmitSkyPolys, EmitBothSkyLayers and R_DrawSkyChain. The world's
 // sky comes from the walk's list (frontend/world_vis.ts), a brush entity's from
 // brush_draw.ts.
 //
 // Split out of world_surfaces.ts: the sky layer and skybox materials, the sky
-// geometry and meshes, and their disposal (rDisposeSkyMaterials).
+// geometry and meshes, and their disposal (rDisposeSkyMaterials). The
+// front-end makes the layers' pixels (frontend/warp.ts) and chooses the box
+// (frontend/sky.ts).
 
 import * as THREE from "three";
-import { skyGetSkyBox } from "./sky.ts";
 import {
   glCreateSkyBoxMaterial,
   glCreateSkyMaterial,
@@ -18,13 +19,12 @@ import {
   type SkyBoxNodeMaterial,
 } from "./materials.ts";
 import { threeTables } from "./scene_tables.ts";
-import { type SkySurface } from "./definitions.ts";
+import { asQuakeTexture, type SkySurface } from "./definitions.ts";
 import {
   type SurfaceList,
   WORLD_SURF_SKY,
   type WorldDesc,
 } from "../platform/ports/scene_port.ts";
-import { modelState } from "../sim/model/model_state.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { rWarpTime } from "./surface_anim.ts";
 import {
@@ -34,7 +34,60 @@ import {
   rSetStatic,
   worldGroup,
 } from "./surface_state.ts";
-import { rTexture } from "./texture_handles.ts";
+import { rTexture, rTextureAdd } from "./texture_handles.ts";
+
+// SceneResources.setSkyLayers and setSkyBox: texture handles, -1 for none. A
+// freed one finds no texture, which is none too (handles are never reused).
+let _solidLayer = -1;
+let _alphaLayer = -1;
+let _skyBox = -1;
+
+/**
+ * SceneResources.setSkyLayers. rEnsureSkyMaterials reads them when it next
+ * makes the materials, so a model with a sky texture that loads during a map
+ * doesn't change the map's sky.
+ */
+export function rSetSkyLayers(solid: number, alpha: number): void {
+  _solidLayer = solid;
+  _alphaLayer = alpha;
+}
+
+/** SceneResources.setSkyBox. */
+export function rSetSkyBox(cube: number): void {
+  _skyBox = cube;
+}
+
+/** The box drawn in place of both layers, or null for the scrolling sky. */
+export function rSkyBox(): THREE.CubeTexture | null {
+  const cube = rTexture(_skyBox);
+  return cube instanceof THREE.CubeTexture ? cube : null;
+}
+
+/**
+ * SceneResources.createCubeTexture. Not registered, so gl_texturemode and
+ * gl_texture_anisotropy never change it.
+ */
+export function rCreateCubeTexture(
+  size: number,
+  faces: readonly (Uint8Array | null)[],
+): number {
+  const images: THREE.DataTexture[] = new Array(6);
+  for (let i = 0; i < 6; i++) {
+    const face = faces[i];
+    const pixels = face !== null ? face : new Uint8Array(size * size * 4);
+    images[i] = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+  }
+
+  // flipY stays false: the rows go up top first, as Ironwail's TexMgr does
+  const cubemap = new THREE.CubeTexture(images);
+  cubemap.format = THREE.RGBAFormat;
+  cubemap.colorSpace = THREE.SRGBColorSpace;
+  cubemap.magFilter = THREE.LinearFilter;
+  cubemap.minFilter = THREE.LinearMipmapLinearFilter; // TEXPREF_MIPMAP
+  cubemap.generateMipmaps = true;
+  cubemap.needsUpdate = true;
+  return rTextureAdd(asQuakeTexture(cubemap));
+}
 
 let skyBoxMaterial: SkyBoxNodeMaterial | null = null;
 
@@ -111,7 +164,7 @@ export let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
  */
 export function rEnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
-  const solid = rTexture(modelState.solidskytexture);
+  const solid = rTexture(_solidLayer);
   if (solid !== null && !solidSkyMaterial) {
     solidSkyMaterial = glCreateSkyMaterial({
       map: solid,
@@ -119,7 +172,7 @@ export function rEnsureSkyMaterials(): void {
     });
   }
 
-  const alpha = rTexture(modelState.alphaskytexture);
+  const alpha = rTexture(_alphaLayer);
   if (alpha !== null && !alphaSkyMaterial) {
     alphaSkyMaterial = glCreateSkyMaterial({
       map: alpha,
@@ -184,11 +237,9 @@ export function rDrawSkySurfaces(
 
   rEnsureSkyMaterials();
 
-  // Skybox (sky.ts): drawn on the sky surfaces in place of both layers
-  const sky = skyGetSkyBox();
-  const solidMaterial = sky !== null ?
-    rSkyBoxMaterial(sky.cubemap) :
-    solidSkyMaterial!; // rEnsureSkyMaterials made it
+  // Skybox (frontend/sky.ts): drawn on the sky surfaces in place of both layers
+  const sky = rSkyBox();
+  const solidMaterial = sky !== null ? rSkyBoxMaterial(sky) : solidSkyMaterial!; // rEnsureSkyMaterials made it
 
   // Solid sky layer (background, speed = time*8)
   const time = rWarpTime();
